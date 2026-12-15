@@ -4,7 +4,7 @@ use super::{
     Assessment, Column, Error, Index, Inventory, MAX_LOOKUP_BYTES, MAX_LOOKUPS, MAX_PAIRS,
     MAX_TABLE_COLUMNS, MAX_TABLE_ROWS, Occurrences, Pair, assess, integer,
 };
-use crate::import::batches::MAX_SOURCE_MEMBERS;
+use crate::import::{batches::MAX_SOURCE_MEMBERS, evidence};
 use serde::Serialize;
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -24,7 +24,7 @@ pub struct Path {
 }
 
 struct Table {
-    width: usize,
+    header: Vec<Box<str>>,
     rows: Vec<Vec<Box<str>>>,
 }
 
@@ -60,7 +60,20 @@ impl Budget {
             self.charge(&row)?;
             rows.push(row.into_iter().map(String::into_boxed_str).collect());
         }
-        Ok(Table { width, rows })
+        Ok(Table {
+            header: header.into_iter().map(String::into_boxed_str).collect(),
+            rows,
+        })
+    }
+
+    fn visit(&mut self, (a, b): Key<'_>) -> Result<usize, Error> {
+        let size = a.len() + b.map_or(0, str::len);
+        self.visits += 1;
+        self.components += size;
+        if self.visits > MAX_LOOKUPS || self.components > MAX_LOOKUP_BYTES {
+            return Err(Error::Budget);
+        }
+        Ok(size)
     }
 
     fn charge(&mut self, row: &[String]) -> Result<(), Error> {
@@ -84,21 +97,12 @@ impl Column {
 
     fn index<'a>(&self, tables: &'a [Table], budget: &mut Budget) -> Result<Index<Key<'a>>, Error> {
         let table = tables.get(self.member - 1).ok_or(Error::Selection)?;
-        budget.visits += table.rows.len();
-        if budget.visits > MAX_LOOKUPS {
-            return Err(Error::Budget);
-        }
         let mut profile = Self::new(self.member, self.column, self.second);
         let mut values = BTreeMap::new();
         let mut bytes = 0;
         for (number, row) in (2..).zip(&table.rows) {
             let (a, b) = self.key(row)?;
-            let size = a.len() + b.map_or(0, str::len);
-            budget.components += size;
-            if budget.components > MAX_LOOKUP_BYTES {
-                return Err(Error::Budget);
-            }
-            bytes += size;
+            bytes += budget.visit((a, b))?;
             profile.rows += 1;
             let missing = a.trim().is_empty();
             let other_missing = b.is_some_and(|v| v.trim().is_empty());
@@ -127,13 +131,40 @@ impl Column {
     }
 }
 
-struct Search {
+pub(super) struct Search {
     tables: Vec<Table>,
     budget: Budget,
-    pairs: Vec<Pair>,
+    pub(super) pairs: Vec<Pair>,
 }
 
 impl Search {
+    pub(super) fn profiles(&self) -> impl Iterator<Item = Result<evidence::Inventory, Error>> {
+        self.tables.iter().enumerate().map(|(i, table)| {
+            let rows = std::iter::once(&table.header).chain(&table.rows);
+            evidence::analyze_rows::<Box<str>, _>(rows.map(Ok::<_, ()>))
+                .map_err(|_| Error::Table(i + 1, 1))
+        })
+    }
+
+    pub(super) fn associations(
+        &mut self,
+        left: Column,
+        right: Column,
+    ) -> Result<(u64, Option<u64>), Error> {
+        let table = self.tables.get(left.member - 1).ok_or(Error::Selection)?;
+        let mut seen = BTreeSet::new();
+        let mut first_repeat = None;
+        for (number, row) in (2..).zip(&table.rows) {
+            let keys = (left.key(row)?, right.key(row)?);
+            self.budget.visit(keys.0)?;
+            self.budget.visit(keys.1)?;
+            if !seen.insert(keys) && first_repeat.is_none() {
+                first_repeat = Some(number);
+            }
+        }
+        Ok((seen.len() as u64, first_repeat))
+    }
+
     fn compare(&mut self, child: Column, parent: Column) -> Result<(), Error> {
         if self.pairs.len() >= MAX_PAIRS {
             return Err(Error::Budget);
@@ -146,9 +177,19 @@ impl Search {
 
     fn compare_from(&mut self, member: usize) -> Result<(), Error> {
         let start = self.pairs.len();
-        let width = self.tables.get(member - 1).ok_or(Error::Selection)?.width;
+        let width = self
+            .tables
+            .get(member - 1)
+            .ok_or(Error::Selection)?
+            .header
+            .len();
         for peer in (1..=self.tables.len()).filter(|n| *n != member) {
-            let other = self.tables.get(peer - 1).ok_or(Error::Selection)?.width;
+            let other = self
+                .tables
+                .get(peer - 1)
+                .ok_or(Error::Selection)?
+                .header
+                .len();
             let base = self.pairs.len();
             for i in 1..=width {
                 for j in 1..=other {
@@ -217,15 +258,11 @@ impl Search {
     }
 }
 
-/// Discover single and composite references and one further hop from their parents.
-/// The adapter verifies the set and supplies a decoded header and rows per member.
-/// # Errors
-/// Any invalid input, read failure or budget excess invalidates the entire report.
-pub fn discover<R, E, F>(
+pub(super) fn direct<R, E, F>(
     child: usize,
     members: usize,
     mut open: impl FnMut(usize) -> Result<R, F>,
-) -> Result<Inventory, Error>
+) -> Result<Search, Error>
 where
     R: IntoIterator<Item = Result<Vec<String>, E>>,
 {
@@ -243,6 +280,22 @@ where
         pairs: Vec::new(),
     };
     search.compare_from(child)?;
+    Ok(search)
+}
+
+/// Discover single and composite references and one further hop from their parents.
+/// The adapter verifies the set and supplies a decoded header and rows per member.
+/// # Errors
+/// Any invalid input, read failure or budget excess invalidates the entire report.
+pub fn discover<R, E, F>(
+    child: usize,
+    members: usize,
+    open: impl FnMut(usize) -> Result<R, F>,
+) -> Result<Inventory, Error>
+where
+    R: IntoIterator<Item = Result<Vec<String>, E>>,
+{
+    let mut search = direct(child, members, open)?;
     let direct = search.pairs.len();
     let parents: BTreeSet<_> = search
         .pairs

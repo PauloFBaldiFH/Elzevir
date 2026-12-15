@@ -23,6 +23,8 @@ pub enum Reader {
     Keys(Delimiter),
     /// Compare single and two-column keys and trace two-step references.
     Composite(Delimiter),
+    /// Review possible junctions and their endpoint classes.
+    Roles(Delimiter),
     /// Bounded MySQL-style declarations and VALUES lists.
     SqlValues,
     /// Independent MARC21 authority records.
@@ -43,6 +45,9 @@ impl Reader {
             "composite-csv" => Ok(Self::Composite(Delimiter::Comma)),
             "composite-semicolon" => Ok(Self::Composite(Delimiter::Semicolon)),
             "composite-tsv" => Ok(Self::Composite(Delimiter::Tab)),
+            "roles-csv" => Ok(Self::Roles(Delimiter::Comma)),
+            "roles-semicolon" => Ok(Self::Roles(Delimiter::Semicolon)),
+            "roles-tsv" => Ok(Self::Roles(Delimiter::Tab)),
             "columns-csv" => Ok(Self::Columns(Delimiter::Comma)),
             "columns-semicolon" => Ok(Self::Columns(Delimiter::Semicolon)),
             "columns-tsv" => Ok(Self::Columns(Delimiter::Tab)),
@@ -68,6 +73,15 @@ pub enum Report {
         /// All pairs and their competing evidence.
         #[serde(flatten)]
         inventory: evidence::keys::Inventory,
+    },
+    /// Candidate junctions with independent record evidence.
+    #[serde(rename = "roles")]
+    Roles {
+        /// Operator-selected common field separator.
+        delimiter: Delimiter,
+        /// Full value-free report.
+        #[serde(flatten)]
+        inventory: evidence::keys::roles::Report,
     },
     /// Profile-independent column evidence after inspecting the complete table.
     #[serde(rename = "columns")]
@@ -107,7 +121,9 @@ pub fn read_set<R: BufRead>(
     reader: Reader,
     mut open: impl FnMut(usize) -> Result<R, String>,
 ) -> Result<Report, String> {
-    let (Reader::Keys(delimiter) | Reader::Composite(delimiter)) = reader else {
+    let (Reader::Keys(delimiter) | Reader::Composite(delimiter) | Reader::Roles(delimiter)) =
+        reader
+    else {
         return read(open(member)?, reader);
     };
     let rows = |n| {
@@ -115,6 +131,14 @@ pub fn read_set<R: BufRead>(
             .map_err(|_| "cannot open table")?;
         Ok::<_, String>(table.map(|r| r.map(|row| row.cells)))
     };
+    if matches!(reader, Reader::Roles(_)) {
+        let inventory =
+            evidence::keys::roles::inspect(member, count, rows).map_err(|e| e.to_string())?;
+        return Ok(Report::Roles {
+            delimiter,
+            inventory,
+        });
+    }
     let inventory = match reader {
         Reader::Composite(_) => evidence::keys::discover(member, count, rows),
         _ => evidence::keys::analyze(member, count, rows),
@@ -131,7 +155,9 @@ pub fn read_set<R: BufRead>(
 /// Refuses malformed, truncated, interrupted or oversized sources.
 pub fn read(input: impl BufRead, reader: Reader) -> Result<Report, String> {
     match reader {
-        Reader::Keys(_) | Reader::Composite(_) => Err("key discovery requires a source set".into()),
+        Reader::Keys(_) | Reader::Composite(_) | Reader::Roles(_) => {
+            Err("key discovery requires a source set".into())
+        }
         Reader::Columns(delimiter) => {
             let table = TableReader::new(input, delimiter, Encoding::Utf8)
                 .map_err(|_| "cannot open table")?;

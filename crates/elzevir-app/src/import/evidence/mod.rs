@@ -195,21 +195,30 @@ pub enum Error {
 pub fn analyze<E>(
     input: impl IntoIterator<Item = Result<Vec<String>, E>>,
 ) -> Result<Inventory, Error> {
+    analyze_rows::<String, _>(input)
+}
+
+// The relationship search already owns bounded rows. Borrow them for the
+// same classification as a streamed single table.
+fn analyze_rows<C: AsRef<str>, E>(
+    input: impl IntoIterator<Item = Result<impl AsRef<[C]>, E>>,
+) -> Result<Inventory, Error> {
     let mut input = input.into_iter();
     let headers = input
         .next()
         .ok_or(Error::Header)?
         .map_err(|_| Error::Read(1))?;
+    let headers = headers.as_ref();
     if headers.is_empty() || headers.len() > MAX_TABLE_COLUMNS {
         return Err(Error::Header);
     }
     let mut fields: Vec<_> = headers
-        .into_iter()
+        .iter()
         .enumerate()
         .map(|(index, label)| Accumulator {
             column: Column {
                 position: index + 1,
-                header_target: header_target(&label),
+                header_target: header_target(label.as_ref()),
                 distinct: Some(0),
                 ..Column::default()
             },
@@ -224,13 +233,14 @@ pub fn analyze<E>(
             return Err(Error::RowLimit);
         }
         let cells = row.map_err(|_| Error::Read(rows + 1))?;
+        let cells = cells.as_ref();
         if cells.len() != fields.len() {
             return Err(Error::Width(rows + 1));
         }
         let mut evidence = records::Row::default();
         for (field, cell) in fields.iter_mut().zip(cells) {
-            field.observe(&cell);
-            records.observe(&mut evidence, rows + 1, &mut field.column, &cell);
+            field.observe(cell.as_ref());
+            records.observe(&mut evidence, rows + 1, &mut field.column, cell.as_ref());
         }
         records.rows.add(&evidence);
     }

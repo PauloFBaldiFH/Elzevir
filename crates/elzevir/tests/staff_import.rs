@@ -1025,9 +1025,9 @@ fn key_evidence_in_cli_and_staff_uses_every_verified_member() {
         ),
         (
             "b",
-            "y,i,h\nsecret1,X,A\nsecret1,X,A\nsecret2,Y,A\nsecret3,X,B\nsecret3,Y,B\n",
+            "y,i,h,j\nsecret1,X,A,R1\nsecret1,X,A,R2\nsecret2,Y,A,R2\nsecret3,X,B,R3\nsecret3,Y,B,R1\n",
         ),
-        ("c", "z,q\nsecret2,U3\nsecret3,U1\nsecret1,U2\n"),
+        ("c", "z,q,v\nsecret2,U3,R2\nsecret3,U1,R3\nsecret1,U2,R1\n"),
     ] {
         let file = dir.path().join(name);
         std::fs::write(&file, data).unwrap();
@@ -1061,7 +1061,9 @@ fn key_evidence_in_cli_and_staff_uses_every_verified_member() {
     };
     let t = elzevir_web_templates::I18n::english().unwrap();
     assert!(page.contains("value=\"composite-csv\""));
-    for reader in ["keys-csv", "composite-csv"] {
+    assert!(page.contains("value=\"roles-csv\""));
+    let readers = ["keys-csv", "composite-csv", "roles-csv"];
+    for reader in readers {
         let output = inspect(reader);
         assert!(output.status.success(), "{output:?}");
         let cli: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
@@ -1072,7 +1074,13 @@ fn key_evidence_in_cli_and_staff_uses_every_verified_member() {
         let page = submit(1, reader);
         assert_status(&page, 200);
         assert_eq!(header(&page, "cache-control"), "no-store");
-        assert!(page.contains(&t.get("import-keys-competing")));
+        if reader == "roles-csv" {
+            assert_eq!(report["junctions"][0]["rows"], serde_json::json!([2, 2, 4]));
+            assert_eq!(report["junctions"][0]["assessment"], "structural");
+            assert!(page.contains(&t.get("import-roles-structural")));
+        } else {
+            assert!(page.contains(&t.get("import-keys-competing")));
+        }
         if reader == "composite-csv" {
             assert_eq!(report["version"], 2);
             assert_eq!(report["paths"][0]["rows"], serde_json::json!([2, 2, 3]));
@@ -1085,7 +1093,7 @@ fn key_evidence_in_cli_and_staff_uses_every_verified_member() {
     let mut bytes = std::fs::read(&original).unwrap();
     *bytes.last_mut().unwrap() = b'X';
     std::fs::write(original, bytes).unwrap();
-    for reader in ["keys-csv", "composite-csv"] {
+    for reader in readers {
         assert!(!inspect(reader).status.success());
         assert_status(&submit(1, reader), 422);
     }

@@ -6,6 +6,7 @@ use serde::Serialize;
 use std::collections::{BTreeMap, btree_map::Entry};
 
 mod composite;
+pub mod roles;
 pub use composite::{Path, discover};
 
 const MAX_PAIRS: usize = 2_048;

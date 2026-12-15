@@ -8,6 +8,7 @@ use axum::{
 };
 use elzevir_app::import::{
     batches::{BatchCommand, BatchError, BatchReply, InspectedMember, SourceReview},
+    evidence::keys::roles::{self, Decision as RoleDecision, Issue},
     evidence::{Assessment, Classification, Column, Inventory, keys},
     inspection::{Decision, Reader, Report},
     relations::Cardinality,
@@ -74,6 +75,10 @@ fn view(data: SourceReview<InspectedMember>, t: &super::I18n) -> Result<ImportVi
     let mut rows = Vec::new();
     let (counts, headers) = match data.report.inventory {
         Report::Authorities { inventory, .. } => (authority_counts(&inventory, t), Vec::new()),
+        Report::Roles { inventory, .. } => (
+            junction_rows(&inventory, t, &mut rows)?,
+            JUNCTION_HEADERS.to_vec(),
+        ),
         Report::Keys { inventory, .. } => {
             (key_rows(&inventory, t, &mut rows), KEY_HEADERS.to_vec())
         }
@@ -159,6 +164,76 @@ fn view(data: SourceReview<InspectedMember>, t: &super::I18n) -> Result<ImportVi
     })
 }
 
+fn class_label(class: &Classification) -> &'static str {
+    match class {
+        Classification::Catalog => "import-evidence-catalog",
+        Classification::Authorities => "import-evidence-authorities",
+        Classification::Mixed => "import-evidence-mixed",
+        Classification::Undetermined => "import-evidence-undetermined",
+    }
+}
+
+const JUNCTION_HEADERS: [&str; 6] = [
+    "import-roles-left",
+    "import-roles-right",
+    "import-roles-witness",
+    "import-roles-distinct",
+    "import-roles-repeated",
+    "import-rel-outcome",
+];
+
+fn junction_rows(
+    report: &roles::Report,
+    t: &super::I18n,
+    rows: &mut Vec<Vec<String>>,
+) -> Result<Vec<(String, u64)>, BatchError> {
+    let mut counts = vec![(t.get("import-roles-total"), report.junctions.len() as u64)];
+    for m in &report.members {
+        let class = t.get(class_label(&m.records.classification));
+        counts.push((format!("{} · {class}", m.member), m.rows));
+    }
+    let edge = |n: usize| {
+        let p = n
+            .checked_sub(1)
+            .and_then(|i| report.pairs.get(i))
+            .ok_or_else(|| BatchError::Unavailable("missing comparison".into()))?;
+        Ok::<_, BatchError>(format!(
+            "{} → {} · {}",
+            positions(&p.child),
+            p.parent.member,
+            positions(&p.parent)
+        ))
+    };
+    for j in report.junctions.iter().take(50) {
+        let [left, right] = j.comparisons;
+        let [a, b, c] = j.rows;
+        let mut reasons = vec![t.get(match j.assessment {
+            RoleDecision::Ambiguous => "import-evidence-ambiguous",
+            RoleDecision::Structural => "import-roles-structural",
+            RoleDecision::CatalogAuthority => "import-roles-catalog",
+        })];
+        reasons.extend(j.issues.iter().map(|reason| {
+            t.get(match reason {
+                Issue::Alternatives => "import-roles-alternatives",
+                Issue::SharedColumn => "import-roles-shared",
+                Issue::Repeated => "import-roles-repeated",
+                Issue::NoBranching => "import-roles-branching",
+                Issue::JunctionRecords => "import-roles-junction-records",
+                Issue::ParentRecords => "import-roles-parent-records",
+            })
+        }));
+        rows.push(vec![
+            edge(left)?,
+            edge(right)?,
+            format!("{a}, {b}, {c}"),
+            j.distinct.to_string(),
+            j.repeated.to_string(),
+            reasons.join(" · "),
+        ]);
+    }
+    Ok(counts)
+}
+
 const KEY_HEADERS: [&str; 9] = [
     "import-keys-child",
     "import-keys-member",
@@ -232,12 +307,7 @@ fn evidence_counts(inventory: &Inventory, t: &super::I18n) -> Vec<(String, u64)>
     if records.locations.is_empty() {
         return vec![(t.get("import-evidence-data"), inventory.rows)];
     }
-    let class = match records.classification {
-        Classification::Catalog => "import-evidence-catalog",
-        Classification::Authorities => "import-evidence-authorities",
-        Classification::Mixed => "import-evidence-mixed",
-        Classification::Undetermined => "import-evidence-undetermined",
-    };
+    let class = class_label(&records.classification);
     let rows = &records.rows;
     [
         (class, inventory.rows),
