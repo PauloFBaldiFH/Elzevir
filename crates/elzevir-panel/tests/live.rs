@@ -1054,6 +1054,7 @@ fn stopped_personal_restore_requires_a_fresh_matching_review_and_explicit_choice
         let screen = sized_screen(&panel, language, 80, height);
         for key in [
             "restore-offline",
+            "restore-confirm-help",
             "restore-back",
             "restore-apply",
             "restore-confirm",

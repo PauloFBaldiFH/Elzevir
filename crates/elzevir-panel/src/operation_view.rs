@@ -372,11 +372,15 @@ pub(crate) fn form(
         1,
     );
     frame.render_widget(
-        Paragraph::new(messages.get(if form.labels.is_empty() {
-            "op-confirm"
-        } else {
-            "op-edit-help"
-        }))
+        Paragraph::new(messages.get(
+            if matches!(form.operation, crate::Operation::ApplyRestore(_)) {
+                "restore-confirm-help"
+            } else if form.labels.is_empty() {
+                "op-confirm"
+            } else {
+                "op-edit-help"
+            },
+        ))
         .style(Style::new().fg(theme::MUTED)),
         help,
     );
