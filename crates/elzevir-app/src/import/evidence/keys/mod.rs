@@ -5,6 +5,9 @@ use crate::import::relations::Cardinality;
 use serde::Serialize;
 use std::collections::{BTreeMap, btree_map::Entry};
 
+mod composite;
+pub use composite::{Path, discover};
+
 const MAX_PAIRS: usize = 2_048;
 const MAX_LOOKUPS: usize = 4_000_000;
 const MAX_LOOKUP_BYTES: usize = 256 * 1024 * 1024;
@@ -16,6 +19,9 @@ pub struct Inventory {
     pub version: u8,
     /// Ordered by child column, parent member and parent column.
     pub pairs: Vec<Pair>,
+    /// Two-step witnesses in version 2.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub paths: Option<Vec<Path>>,
 }
 
 /// Column coordinates and coverage without its label or values.
@@ -25,10 +31,16 @@ pub struct Column {
     pub member: usize,
     /// One-based column.
     pub column: usize,
+    /// Second position for a tuple, in comparison order.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub second: Option<usize>,
     /// Logical data rows.
     pub rows: u64,
     /// Missing or whitespace-only cells.
     pub blank: u64,
+    /// Blank tuples with exactly one missing component.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub partial: Option<u64>,
     /// Different nonblank spellings.
     pub distinct: u64,
     /// All nonblank values look like numeric IDs.
@@ -95,9 +107,34 @@ struct Occurrences {
     count: u64,
 }
 
-struct Index {
+impl Column {
+    fn new(member: usize, column: usize, second: Option<usize>) -> Self {
+        Self {
+            member,
+            column,
+            second,
+            rows: 0,
+            blank: 0,
+            partial: second.map(|_| 0),
+            distinct: 0,
+            numeric_only: true,
+        }
+    }
+
+    fn positions(&self) -> (usize, Option<usize>) {
+        (self.column, self.second)
+    }
+}
+
+fn integer(value: &str) -> bool {
+    let text = value.trim();
+    let digits = text.strip_prefix(['+', '-']).unwrap_or(text);
+    !digits.is_empty() && digits.chars().all(char::is_numeric)
+}
+
+struct Index<K = Box<str>> {
     profile: Column,
-    values: BTreeMap<Box<str>, Occurrences>,
+    values: BTreeMap<K, Occurrences>,
     bytes: usize,
 }
 
@@ -115,14 +152,7 @@ fn index<E>(
     }
     let mut fields: Vec<_> = (1..=width)
         .map(|column| Index {
-            profile: Column {
-                member,
-                column,
-                rows: 0,
-                blank: 0,
-                distinct: 0,
-                numeric_only: true,
-            },
+            profile: Column::new(member, column, None),
             values: BTreeMap::new(),
             bytes: 0,
         })
@@ -150,10 +180,7 @@ fn index<E>(
                     }
                     field.bytes += entry.key().len();
                     profile.distinct += 1;
-                    let text = entry.key().trim();
-                    let digits = text.strip_prefix(['+', '-']).unwrap_or(text);
-                    profile.numeric_only &=
-                        !digits.is_empty() && digits.chars().all(char::is_numeric);
+                    profile.numeric_only &= integer(entry.key());
                     entry.insert(Occurrences {
                         first: number,
                         count: 1,
@@ -172,7 +199,7 @@ fn earliest<T: Ord>(slot: &mut Option<T>, value: T) {
 }
 
 impl Pair {
-    fn compare(child: &Index, parent: &Index) -> Self {
+    fn compare<K: Ord>(child: &Index<K>, parent: &Index<K>) -> Self {
         let mut pair = Self {
             child: child.profile,
             parent: parent.profile,
@@ -269,13 +296,21 @@ where
             }
         }
     }
+    assess(&mut pairs);
+    Ok(Inventory {
+        version: 1,
+        pairs,
+        paths: None,
+    })
+}
+
+fn assess(pairs: &mut [Pair]) {
     // A late alternative can veto the first pair, even on a different table.
-    pairs.sort_by_key(|p| p.child.column);
-    for group in pairs.chunk_by_mut(|a, b| a.child.column == b.child.column) {
+    pairs.sort_by_key(|p| p.child.positions());
+    for group in pairs.chunk_by_mut(|a, b| a.child.positions() == b.child.positions()) {
         let alternatives = group.iter().filter(|p| p.covers()).count();
         for pair in group {
             pair.assess(alternatives);
         }
     }
-    Ok(Inventory { version: 1, pairs })
 }
