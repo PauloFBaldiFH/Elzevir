@@ -47,7 +47,7 @@ pub(crate) fn routes() -> Router<AppState> {
         )
         .route(
             "/equipe/periodicos/assinaturas/{id}/circulacao/guia",
-            get(super::routing_slip::slip),
+            get(super::routing_slip::slip).post(super::routing_slip::print_with_holds),
         )
 }
 
@@ -188,8 +188,24 @@ async fn page_with(
             super::routing_slip::slip_url(&routing_url(id)),
             super::routing_slip::slip_choices(state, found).await,
         ),
+        holds: state.inner.config.routing_adds_holds,
     });
     (status, body).into_response()
+}
+
+/// The page with why a change elsewhere was refused: the slip's holds (item 15).
+pub(super) async fn refused_page(
+    state: &AppState,
+    session: &ActiveSession,
+    found: &Read,
+    lists: &Arc<dyn RoutingLists>,
+    refusal: RoutingListRefusal,
+) -> Response {
+    let shown = Shown {
+        notices: vec![refused(state.inner.i18n.get(refusal.message_key()))],
+        ..Shown::default()
+    };
+    page_with(state, session, found, lists, shown).await
 }
 
 /// What the page's address says the last change did.

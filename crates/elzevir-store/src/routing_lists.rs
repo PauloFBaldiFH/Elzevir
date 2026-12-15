@@ -5,8 +5,8 @@
 
 use elzevir_app::commands::{WriteCommand, WriteOutput, WriteRefusal};
 use elzevir_app::routing_lists::{
-    RoutingChange, RoutingList, RoutingListCommand, RoutingListOutput, RoutingListRefusal,
-    RoutingLists, RoutingListsError, RoutingPatron,
+    RoutingChange, RoutingHoldsOutput, RoutingList, RoutingListCommand, RoutingListOutput,
+    RoutingListRefusal, RoutingLists, RoutingListsError, RoutingPatron,
 };
 use elzevir_app::staff::StaffId;
 use elzevir_app::subscriptions::SubscriptionId;
@@ -27,7 +27,8 @@ fn storage(error: rusqlite::Error) -> Failed {
     StoreError::from(error).into()
 }
 
-/// Applies `routing_lists.change` (items 2 to 5 and 10).
+/// Applies `routing_lists.change` (items 2 to 5 and 10) and
+/// `routing_lists.place_holds` (items 14 to 16).
 pub(crate) fn apply(tx: &WriteTx<'_>, command: &RoutingListCommand) -> Result<WriteOutput, Failed> {
     let connection = tx.connection();
     let subscription = command.subscription;
@@ -54,6 +55,7 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &RoutingListCommand) -> Result<Wr
         row_version: version + 1,
         joined: 0,
         already: 0,
+        holds: RoutingHoldsOutput::default(),
     };
     let (list, note) = match &command.change {
         RoutingChange::Add(added) => {
@@ -84,6 +86,12 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &RoutingListCommand) -> Result<Wr
             let note =
                 kept_note(note).map_err(|chars| refused(RoutingListRefusal::NoteTooLong(chars)))?;
             (list, note)
+        }
+        RoutingChange::PlaceHolds { at } => {
+            // Printing changes the holds, not the list, so its version stays.
+            output.row_version = version;
+            output.holds = crate::routing_holds::place(connection, subscription, &list, at)?;
+            return Ok(WriteOutput::RoutingLists(output));
         }
         RoutingChange::Delete => {
             connection
@@ -194,6 +202,33 @@ pub(crate) fn write(
     Ok(())
 }
 
+/// The branch a routing slip of `subscription` names (item 12); `None` when there is no
+/// such subscription.
+pub(crate) fn slip_branch(
+    connection: &Connection,
+    subscription: SubscriptionId,
+) -> rusqlite::Result<Option<BranchId>> {
+    connection
+        .query_row(
+            // A record with a subscription is a serial to Koha, whose `search_ordered`
+            // sorts its Items by their issue's published date; an Item of no issue, or of
+            // an undated one, comes first (MySQL sorts NULL first), and the Item's number
+            // breaks ties.
+            "SELECT coalesce(
+                 (SELECT i.holding_branch FROM items i
+                  LEFT JOIN serial_items si ON si.item_id = i.id
+                  LEFT JOIN serial_issues si2 ON si2.id = si.issue_id
+                  WHERE i.instance_id = s.instance_id
+                  ORDER BY si2.published IS NOT NULL, si2.published, i.id
+                  LIMIT 1),
+                 s.branch_id)
+             FROM subscriptions s WHERE s.id = ?1",
+            [subscription.0],
+            |row| row.get(0).map(BranchId),
+        )
+        .optional()
+}
+
 fn read_list(
     connection: &Connection,
     subscription: SubscriptionId,
@@ -242,27 +277,7 @@ impl RoutingLists for ElzevirStore {
         subscription: SubscriptionId,
     ) -> Result<Option<BranchId>, RoutingListsError> {
         self.readers()
-            .read(|connection| {
-                connection
-                    .query_row(
-                        // A record with a subscription is a serial to Koha, whose
-                        // `search_ordered` sorts its Items by their issue's published
-                        // date; an Item of no issue, or of an undated one, comes first
-                        // (MySQL sorts NULL first), and the Item's number breaks ties.
-                        "SELECT coalesce(
-                             (SELECT i.holding_branch FROM items i
-                              LEFT JOIN serial_items si ON si.item_id = i.id
-                              LEFT JOIN serial_issues si2 ON si2.id = si.issue_id
-                              WHERE i.instance_id = s.instance_id
-                              ORDER BY si2.published IS NOT NULL, si2.published, i.id
-                              LIMIT 1),
-                             s.branch_id)
-                         FROM subscriptions s WHERE s.id = ?1",
-                        [subscription.0],
-                        |row| row.get(0).map(BranchId),
-                    )
-                    .optional()
-            })
+            .read(|connection| slip_branch(connection, subscription))
             .map_err(|error: rusqlite::Error| unavailable(&error))
     }
 

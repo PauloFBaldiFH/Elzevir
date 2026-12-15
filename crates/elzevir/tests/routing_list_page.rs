@@ -640,4 +640,85 @@ fn staff_print_a_routing_slip_for_an_arrived_or_missing_issue() {
     let editor = sign_in(address, "editor");
     let path = format!("{ROUTING}/guia?fasciculo=10");
     assert_status(&get(address, &editor, &path), 403);
+    // Without `routing_adds_holds`, the slip only prints.
+    let print = [
+        ("csrf", token.as_str()),
+        ("row_version", "2"),
+        ("fasciculo", "10"),
+    ];
+    let guia = format!("{ROUTING}/guia");
+    assert_status(&post(address, &session, &guia, &print), 404);
+}
+
+#[test]
+fn printing_the_slip_places_holds_in_the_list_order_when_the_setting_is_on() {
+    let data = tempfile::tempdir().unwrap();
+    library(data.path());
+    rusqlite::Connection::open(data.path().join("elzevir.db"))
+        .unwrap()
+        .execute_batch(
+            "INSERT INTO serial_issues (id, subscription_id, status, planned, published,
+                                        value_x, value_y, value_z, number)
+                 VALUES (10, 1, 'arrived', '2026-02-15', '2026-02-15', 2, 0, 0, 'n. 2');",
+        )
+        .unwrap();
+    std::fs::write(
+        data.path().join("elzevir.toml"),
+        "[serials]\nrouting_adds_holds = true\n",
+    )
+    .unwrap();
+    let (_server, address) = start(data.path());
+    let session = sign_in(address, "circulacao");
+    let token = three_on_the_list(address, &session);
+    let guia = format!("{ROUTING}/guia");
+    let page = get(address, &session, ROUTING);
+    assert!(
+        page.contains(&format!("<form method=\"post\" action=\"{guia}\"")),
+        "{page}"
+    );
+    assert!(
+        page.contains("without checking the circulation rules"),
+        "{page}"
+    );
+
+    let print = |version: &'static str| {
+        let fields = [
+            ("csrf", token.as_str()),
+            ("row_version", version),
+            ("fasciculo", "10"),
+        ];
+        post(address, &session, &guia, &fields)
+    };
+    // A list read before its last change is refused, and no hold is placed.
+    let stale = print("0");
+    assert_status(&stale, 422);
+    assert!(
+        stale.contains("The routing list changed since you opened it."),
+        "{stale}"
+    );
+    let printed = print("1");
+    assert_status(&printed, 303);
+    assert_eq!(
+        location(&printed),
+        format!("{guia}?fasciculo=10&reservas=3&movidas=0&mantidas=0")
+    );
+    let slip = get(address, &session, location(&printed));
+    assert!(
+        slip.contains("Holds: 3 placed, 0 moved to the list")
+            && slip.contains("0 left as they were"),
+        "{slip}"
+    );
+    // Record-level holds in list order, picked up at the slip's branch.
+    let holds: Vec<(i64, i64, Option<i64>, i64)> =
+        rusqlite::Connection::open(data.path().join("elzevir.db"))
+            .unwrap()
+            .prepare("SELECT patron_id, priority, item_id, pickup_id FROM holds ORDER BY priority")
+            .unwrap()
+            .query_map([], |row| {
+                Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?))
+            })
+            .unwrap()
+            .collect::<Result<_, _>>()
+            .unwrap();
+    assert_eq!(holds, [(5, 1, None, 1), (6, 2, None, 1), (7, 3, None, 1)]);
 }

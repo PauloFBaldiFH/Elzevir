@@ -247,6 +247,9 @@ pub struct WebConfig {
     /// Whether staff and patrons see routing lists (docs/specs/serials/routing-lists.md,
     /// item 7; Koha: `RoutingSerials`).
     pub routing_lists: bool,
+    /// Whether printing a routing slip places holds in the list's order
+    /// (docs/specs/serials/routing-lists.md, item 14; Koha: `RoutingListAddReserves`).
+    pub routing_adds_holds: bool,
     /// How many latest issues the staff and OPAC records show
     /// (docs/specs/serials/history-and-alerts.md, item 5).
     pub issue_counts: elzevir_domain::serial::history::IssueCounts,
@@ -304,6 +307,7 @@ impl Default for WebConfig {
             previous_issue_loanable: false,
             renewal_adds_suggestion: false,
             routing_lists: true,
+            routing_adds_holds: false,
             issue_counts: elzevir_domain::serial::history::IssueCounts::default(),
             auto_barcode: elzevir_domain::barcode::AutoBarcode::Off,
             record_local_use: false,
