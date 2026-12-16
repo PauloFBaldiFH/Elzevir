@@ -509,3 +509,12 @@ The full table and the command are in
   `issn` over compact values 0, and `issn` over hyphenated values 0 at one
   row and 7 at two rows, the expected one in 121 for two passing check
   digits.
+
+## Key discovery at scale (step 4j)
+
+Roadmap step 4j moved key discovery to one pass with buckets on disk
+(ADR 0014). The table, the command and the baseline it replaces are in
+[key-scale.md](key-scale.md). With the 1 GiB spill budget, the `keys`
+reader now finishes every case that version 1 refused, up to 64 tables of
+100,000 rows at five columns, with about 27 MiB of memory; past the budget
+it reports an incomplete result instead of refusing.

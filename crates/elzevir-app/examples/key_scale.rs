@@ -10,12 +10,111 @@
 //!
 //! Arguments: reader (`keys`, `composite` or `roles`), rows per table,
 //! columns per table (3 or more) and tables (2 or more). Peak memory is read
-//! from `/proc/self/status`, so it is reported on Linux only.
+//! from `/proc/self/status`, so it is reported on Linux only. The `keys`
+//! reader spills its buckets to files in a temporary directory, with the
+//! binary's 1 GiB spill budget, and reports the most bytes they held.
 #![expect(clippy::print_stdout, reason = "example binary: prints its table row")]
 
-use elzevir_app::import::inspection::{self, Reader};
-use std::io::{self, BufReader, Read};
+use elzevir_app::import::inspection::{self, Reader, Spill};
+use elzevir_app::import::scratch::Scratch;
+use std::fs::{self, File, OpenOptions};
+use std::io::{self, BufReader, ErrorKind, Read, Seek, SeekFrom, Write};
+use std::path::PathBuf;
 use std::time::Instant;
+
+/// The spill budget of one analysis in the binary (ADR 0014).
+const SPILL_BYTES: u64 = 1024 * 1024 * 1024;
+
+/// Bucket files in a private temporary directory, removed when dropped, that
+/// remember the most bytes they held at once.
+struct DiskScratch {
+    directory: PathBuf,
+    held: u64,
+    peak: u64,
+}
+
+impl DiskScratch {
+    fn create() -> io::Result<Self> {
+        let directory = std::env::temp_dir().join(format!("key-scale-{}", std::process::id()));
+        fs::create_dir(&directory)?;
+        Ok(Self {
+            directory,
+            held: 0,
+            peak: 0,
+        })
+    }
+
+    fn path(&self, bucket: usize) -> PathBuf {
+        self.directory.join(format!("bucket-{bucket:03}"))
+    }
+
+    fn size(&self, bucket: usize) -> io::Result<u64> {
+        match fs::metadata(self.path(bucket)) {
+            Ok(meta) => Ok(meta.len()),
+            Err(error) if error.kind() == ErrorKind::NotFound => Ok(0),
+            Err(error) => Err(error),
+        }
+    }
+
+    fn open(&self, bucket: usize) -> io::Result<Option<File>> {
+        match File::open(self.path(bucket)) {
+            Ok(file) => Ok(Some(file)),
+            Err(error) if error.kind() == ErrorKind::NotFound => Ok(None),
+            Err(error) => Err(error),
+        }
+    }
+}
+
+impl Scratch for DiskScratch {
+    fn append(&mut self, bucket: usize, bytes: &[u8]) -> io::Result<()> {
+        let mut file = OpenOptions::new()
+            .append(true)
+            .create(true)
+            .open(self.path(bucket))?;
+        file.write_all(bytes)?;
+        self.held += u64::try_from(bytes.len()).unwrap_or(u64::MAX);
+        self.peak = self.peak.max(self.held);
+        Ok(())
+    }
+
+    fn take(&mut self, bucket: usize) -> io::Result<Vec<u8>> {
+        let Some(mut file) = self.open(bucket)? else {
+            return Ok(Vec::new());
+        };
+        let mut bytes = Vec::new();
+        file.read_to_end(&mut bytes)?;
+        self.remove(bucket)?;
+        Ok(bytes)
+    }
+
+    fn read(&mut self, bucket: usize, offset: u64, length: usize) -> io::Result<Vec<u8>> {
+        let Some(mut file) = self.open(bucket)? else {
+            return Ok(Vec::new());
+        };
+        file.seek(SeekFrom::Start(offset))?;
+        let mut bytes = Vec::new();
+        file.take(u64::try_from(length).unwrap_or(u64::MAX))
+            .read_to_end(&mut bytes)?;
+        Ok(bytes)
+    }
+
+    fn remove(&mut self, bucket: usize) -> io::Result<()> {
+        let size = self.size(bucket)?;
+        match fs::remove_file(self.path(bucket)) {
+            Err(error) if error.kind() != ErrorKind::NotFound => return Err(error),
+            _ => {}
+        }
+        self.held = self.held.saturating_sub(size);
+        Ok(())
+    }
+}
+
+impl Drop for DiskScratch {
+    fn drop(&mut self) {
+        // Best effort: the directory is in the system's temporary area.
+        fs::remove_dir_all(&self.directory).ok();
+    }
+}
 
 /// `SplitMix64`: small, deterministic and good enough for test data.
 struct Rng(u64);
@@ -104,13 +203,13 @@ impl Read for Table {
 
 /// Peak resident memory in KiB since the last reset, on Linux.
 fn peak_kib() -> Option<u64> {
-    let status = std::fs::read_to_string("/proc/self/status").ok()?;
+    let status = fs::read_to_string("/proc/self/status").ok()?;
     let line = status.lines().find(|l| l.starts_with("VmHWM:"))?;
     line.split_whitespace().nth(1)?.parse().ok()
 }
 
 fn current_kib() -> Option<u64> {
-    let status = std::fs::read_to_string("/proc/self/status").ok()?;
+    let status = fs::read_to_string("/proc/self/status").ok()?;
     let line = status.lines().find(|l| l.starts_with("VmRSS:"))?;
     line.split_whitespace().nth(1)?.parse().ok()
 }
@@ -127,10 +226,15 @@ fn main() -> Result<(), String> {
     let selected = Reader::parse(&format!("{reader}-csv"))?;
     // Reset the peak so it measures the inspection only (Linux 4.0 and
     // later); without it the growth is still an upper bound.
-    let reset = std::fs::write("/proc/self/clear_refs", "5").is_ok();
+    let reset = fs::write("/proc/self/clear_refs", "5").is_ok();
     let before = current_kib();
     let started = Instant::now();
-    let report = inspection::read_set(2, tables, selected, |member| {
+    let mut scratch = DiskScratch::create().map_err(|e| e.to_string())?;
+    let spill = Spill {
+        scratch: &mut scratch,
+        limit: SPILL_BYTES,
+    };
+    let report = inspection::read_set_with(2, tables, selected, spill, |member| {
         Ok(BufReader::new(Table::new(member, rows, columns, rows)))
     });
     let elapsed = started.elapsed().as_millis();
@@ -143,8 +247,9 @@ fn main() -> Result<(), String> {
         Err(error) => format!("refused: {error}"),
     };
     let peak_note = if reset { "" } else { " (peak not reset)" };
+    let disk = scratch.peak / (1024 * 1024);
     println!(
-        "| {reader} | {tables} | {rows} | {columns} | {elapsed} ms | {growth}{peak_note} | {outcome} |"
+        "| {reader} | {tables} | {rows} | {columns} | {elapsed} ms | {growth}{peak_note} | {disk} MiB | {outcome} |"
     );
     Ok(())
 }
@@ -163,5 +268,36 @@ fn summary(report: &serde_json::Value) -> String {
     if report.get("junctions").is_some() {
         parts.push(format!("{} junctions", count("junctions")));
     }
+    // Version 3 flattens its coverage into the report.
+    if report.get("complete").is_some() {
+        parts.push(coverage_note(report));
+    }
     parts.join(", ")
+}
+
+/// "complete", or how many members a budget left out and which budgets.
+fn coverage_note(coverage: &serde_json::Value) -> String {
+    if coverage
+        .get("complete")
+        .and_then(serde_json::Value::as_bool)
+        == Some(true)
+    {
+        return "complete".to_owned();
+    }
+    let dropped = coverage
+        .get("dropped")
+        .and_then(serde_json::Value::as_array)
+        .map(Vec::as_slice)
+        .unwrap_or_default();
+    let mut budgets: Vec<&str> = dropped
+        .iter()
+        .filter_map(|d| d.get("budget").and_then(serde_json::Value::as_str))
+        .collect();
+    budgets.sort_unstable();
+    budgets.dedup();
+    format!(
+        "incomplete: {} members dropped ({})",
+        dropped.len(),
+        budgets.join(", ")
+    )
 }
