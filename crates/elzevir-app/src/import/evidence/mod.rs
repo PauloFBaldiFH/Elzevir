@@ -15,6 +15,7 @@ use sha2::{Digest, Sha256};
 use std::collections::{BTreeMap, BTreeSet};
 use unicode_normalization::{UnicodeNormalization, char::is_combining_mark};
 
+pub(crate) const VERSION: u8 = 2;
 const ISBN: &str = "Instance.catalog.isbn";
 const DISTINCT_LIMIT: usize = 256;
 const MIN_ISBNS: usize = 3;
@@ -267,7 +268,7 @@ fn analyze_rows<C: AsRef<str>, E>(
     }
     records.classify(&columns, rows);
     Ok(Inventory {
-        version: 2,
+        version: VERSION,
         records,
         rows,
         columns,

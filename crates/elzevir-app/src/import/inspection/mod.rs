@@ -7,6 +7,7 @@ use super::{
 use serde::Serialize;
 use std::io::BufRead;
 
+pub mod fields;
 mod hybrid;
 mod values;
 
@@ -61,10 +62,26 @@ impl Reader {
     }
 }
 
-/// Shared inspection parameters. Only a roles reader accepts a junction plan.
-pub struct Request {
-    reader: Reader,
-    plan: Option<Box<mapping::Plan>>,
+/// Immutable identity verified by the source-set adapter.
+#[derive(Clone, Copy)]
+pub struct Scope<'a> {
+    /// Private batch identifier.
+    pub batch: &'a str,
+    /// Current revision.
+    pub revision: u64,
+    /// All members, content digests, ordering and origin.
+    pub manifest_sha256: &'a str,
+    /// Declared installation.
+    pub origin: &'a str,
+}
+
+/// Shared inspection parameters with reader-specific plans.
+pub struct Request(Selection);
+
+enum Selection {
+    Columns(Delimiter, Option<fields::Plan>),
+    Roles(Delimiter, Option<Box<mapping::Plan>>),
+    Other(Reader),
 }
 
 impl Request {
@@ -72,14 +89,35 @@ impl Request {
     /// # Errors
     /// Reject invalid plans and incompatible readers without echoing input.
     pub fn parse(name: &str, plan: Option<&[u8]>) -> Result<Self, String> {
-        let reader = Reader::parse(name)?;
-        if plan.is_some() && !matches!(reader, Reader::Roles(_)) {
-            return Err("junction plans require a roles reader".into());
-        }
-        Ok(Self {
-            reader,
-            plan: plan.map(mapping::Plan::parse).transpose()?.map(Box::new),
-        })
+        Ok(Self(match Reader::parse(name)? {
+            Reader::Columns(d) => Selection::Columns(d, plan.map(fields::Plan::parse).transpose()?),
+            Reader::Roles(d) => {
+                Selection::Roles(d, plan.map(mapping::Plan::parse).transpose()?.map(Box::new))
+            }
+            other if plan.is_none() => Selection::Other(other),
+            _ => return Err("this reader does not accept a plan".into()),
+        }))
+    }
+
+    /// Submit the same field selections as the JSON plan from a positional form.
+    /// # Errors
+    /// Only column readers support field decisions.
+    pub fn fields(
+        reader: &str,
+        binding_sha256: String,
+        targets: Vec<String>,
+    ) -> Result<Self, String> {
+        let Reader::Columns(delimiter) = Reader::parse(reader)? else {
+            return Err("field decisions require a columns reader".into());
+        };
+        Ok(Self(Selection::Columns(
+            delimiter,
+            Some(fields::Plan {
+                version: fields::VERSION,
+                binding_sha256,
+                targets,
+            }),
+        )))
     }
 
     /// Inspect a verified set and compare any plan against current evidence.
@@ -89,24 +127,28 @@ impl Request {
         self,
         member: usize,
         count: usize,
-        origin: &str,
-        open: impl FnMut(usize) -> Result<R, String>,
+        scope: Scope<'_>,
+        mut open: impl FnMut(usize) -> Result<R, String>,
     ) -> Result<Report, String> {
-        let mut report = read_set(member, count, self.reader, open)?;
-        if let Report::Roles {
-            delimiter,
-            inventory,
-            mapping,
-        } = &mut report
-        {
-            *mapping = Some(Box::new(mapping::review(
-                inventory,
-                origin,
-                *delimiter,
-                self.plan.as_deref(),
-            )));
+        match self.0 {
+            Selection::Columns(d, plan) => fields::inspect(open(member)?, d, scope, member, plan),
+            Selection::Other(reader) => read_set(member, count, reader, open),
+            Selection::Roles(d, plan) => {
+                let mut report = read_set(member, count, Reader::Roles(d), open)?;
+                if let Report::Roles {
+                    inventory, mapping, ..
+                } = &mut report
+                {
+                    *mapping = Some(Box::new(mapping::review(
+                        inventory,
+                        scope.origin,
+                        d,
+                        plan.as_deref(),
+                    )));
+                }
+                Ok(report)
+            }
         }
-        Ok(report)
     }
 }
 
@@ -143,6 +185,9 @@ pub enum Report {
         /// Aggregates and suggestions for review.
         #[serde(flatten)]
         inventory: evidence::Inventory,
+        /// Field decisions for a verified source-set member.
+        #[serde(skip_serializing_if = "Option::is_none")]
+        fields: Option<Box<fields::Review>>,
     },
     /// Named tables and the exact layouts observed in this source.
     #[serde(rename = "sql-values")]
@@ -217,6 +262,7 @@ pub fn read(input: impl BufRead, reader: Reader) -> Result<Report, String> {
             let inventory = evidence::analyze(table.map(|r| r.map(|row| row.cells)))
                 .map_err(|e| e.to_string())?;
             Ok(Report::Columns {
+                fields: None,
                 delimiter,
                 inventory,
             })

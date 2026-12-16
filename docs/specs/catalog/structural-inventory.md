@@ -325,3 +325,47 @@ elzevir import inspect "$next" "$revision" --operator "$operator" --reader roles
   plans and executable import recipes keep their separate contracts.
 
 Run the phase 4e test commands above to reproduce the checks.
+
+## Reviewing description fields (phase 4g)
+
+For a verified set the three `columns` readers return an editable, version 1
+field plan alongside the phase 4b evidence. All columns start at `pending`,
+including likely suggestions. Decisions follow the exact header order, even
+for repeated or unnamed columns. Select a native Work or Instance text
+destination, the ISBN shortcut, or `preserve` to leave a column solely in the
+private original. Show the aggregate number of preserved nonempty cells.
+Never offer an implicit exclusion. No header, sample, raw validation error
+or value hash belongs in the plan or diagnostics.
+
+The operator can choose each field in Staff or supply the same JSON through
+`import inspect --plan`. For a three-column file with a title, ISBN and a
+local field, an example using the private inspection output is
+
+```sh
+jq -e '.report.fields.plan | .targets = ["Work.title","Instance.catalog.isbn","preserve"]' review.json >fields.json
+elzevir import inspect "$id" "$rev" --operator "$operator" --reader columns-csv --sha256 "$sha" --plan fields.json
+```
+
+Bind these explicit decisions to the batch, revision, manifest digest (including
+origin and every member), member position, separator and versions of the plan
+and inspection, and the pinned BIBFRAME ontology digest. Another export needs its own approval. Reject unknown targets,
+duplicate assignments, partial vectors, stale bindings, unsupported versions
+and plans above 64 KiB. The URL-encoded inspection form allows 256 KiB, including
+escaping. The junction reader keeps its 16 KiB plan limit.
+
+Only a complete selection with a Work title enters a read-only rehearsal.
+Use the native sheet interpretation and creation checks on every nonblank
+row. Refuse embedded records and structured arrays in mapped columns.
+Require the complete ISBN spelling to satisfy the same syntax and checksum
+as the evidence reader. A valid number with an appended note needs review.
+Report valid, invalid and blank rows separately with the first failing logical
+row. An empty rehearsal cannot pass. Continue counting after a refusal and
+discard the entire report on a reader error. Keep one row at a time.
+No grouping, lookup, authority assignment, Item, relationship, catalog write,
+or approval of a future write follows from a successful check. The staged
+bytes remain subject to the existing private batch lifecycle.
+
+```sh
+cargo test --locked -p elzevir-app --test import_fields --test import_evidence --test import_roles
+cargo test --locked -p elzevir --test staff_import field_review
+```
