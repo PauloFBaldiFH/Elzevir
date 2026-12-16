@@ -14,6 +14,12 @@
     const station = document.querySelector(".photo-station:not([hidden])");
     if (station) return station.hasAttribute("data-daily-exhausted") ? "daily" : "photos";
     if (panel) return "advanced";
+    if (document.querySelector("main #guided-report")) return "report-request";
+    const editor = document.querySelector('main #report-editor[data-source-version="101"]');
+    if (editor) {
+      if (editor.contains(focused)) return "report-editor";
+      return document.querySelector("main #circulation-explanation") ? "report-preview" : "report-editor";
+    }
     if (location.pathname === "/equipe/admin/ia") return "settings";
     if (["/equipe", "/equipe/acervo"].includes(location.pathname)) return "search";
     return "other";

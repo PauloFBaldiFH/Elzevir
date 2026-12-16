@@ -3,6 +3,17 @@
 
 use crate::staff::{Permission, StaffAccount, StaffIdentity};
 
+/// Stages that share the guided circulation report access policy.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ReportStep {
+    /// Describe a branch comparison.
+    Request,
+    /// Review columns, dates and the filter parameter.
+    Editor,
+    /// Read the last executed preview.
+    Preview,
+}
+
 /// A documented staff task or the explicit lack of guidance.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Topic {
@@ -16,6 +27,8 @@ pub enum Topic {
     Daily,
     /// Choosing an institution capture profile.
     Settings,
+    /// Help for a circulation comparison. Also requires assigned branches.
+    CirculationReport(ReportStep),
     /// A screen with no documented procedure.
     Other,
 }
@@ -25,15 +38,19 @@ impl Topic {
     #[must_use]
     pub fn allowed(self, operator: &StaffIdentity, account: &StaffAccount) -> bool {
         let granted = |right| operator.can(right) && account.permissions.contains(&right);
-        account.active
-            && operator.id == account.id
-            && operator.login == account.login
-            && granted(Permission::StaffInterface)
-            && match self {
-                Self::Search | Self::Advanced | Self::Other => true,
-                Self::Photos | Self::Daily => granted(Permission::Cataloguing),
-                Self::Settings => granted(Permission::Administration),
+        match self {
+            Self::CirculationReport(_) => crate::reports::guided::allowed(operator, account),
+            _ if !account.active
+                || operator.id != account.id
+                || operator.login != account.login
+                || !granted(Permission::StaffInterface) =>
+            {
+                false
             }
+            Self::Search | Self::Advanced | Self::Other => true,
+            Self::Photos | Self::Daily => granted(Permission::Cataloguing),
+            Self::Settings => granted(Permission::Administration),
+        }
     }
 }
 
@@ -41,6 +58,45 @@ impl Topic {
 mod tests {
     use super::*;
     use crate::staff::StaffId;
+
+    #[test]
+    fn contextual_report_help_requires_every_grant_in_both_snapshots() {
+        let mut operator = StaffIdentity {
+            id: StaffId(8),
+            login: "reporter".into(),
+            permissions: [
+                Permission::StaffInterface,
+                Permission::Circulation,
+                Permission::ReportStudio,
+            ]
+            .into(),
+        };
+        let mut account = StaffAccount {
+            id: operator.id,
+            login: operator.login.clone(),
+            password_hash: String::new(),
+            active: true,
+            permissions: operator.permissions.clone(),
+        };
+        for step in [ReportStep::Request, ReportStep::Editor, ReportStep::Preview] {
+            let topic = Topic::CirculationReport(step);
+            assert!(topic.allowed(&operator, &account));
+            for right in operator.permissions.clone() {
+                account.permissions.remove(&right);
+                assert!(!topic.allowed(&operator, &account));
+                account.permissions.insert(right);
+                operator.permissions.remove(&right);
+                assert!(!topic.allowed(&operator, &account));
+                operator.permissions.insert(right);
+            }
+            account.id = StaffId(9);
+            assert!(!topic.allowed(&operator, &account));
+            account.id = operator.id;
+            account.active = false;
+            assert!(!topic.allowed(&operator, &account));
+            account.active = true;
+        }
+    }
 
     #[test]
     fn contextual_help_requires_the_same_active_account_and_both_grants() {

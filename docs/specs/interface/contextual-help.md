@@ -17,6 +17,9 @@ Keep both packs and these references together when the procedures change.
 | photos | Open photo station. [Staff activation](../catalog/ai-provider-formats.md#staff-activation) | Cataloguing and active station | Catalog |
 | daily | Station reports HTTP 429 with the daily limit header. [Authorization limit](../catalog/ai-provider-formats.md#daily-review-and-authorization-limit) | Same as photos | Catalog |
 | settings | [Capture profiles](../catalog/ai-provider-formats.md#staff-administration-of-capture-profiles) | Administration and installed settings | AI settings |
+| report-request | [Describe a circulation report](../operations/reports.md#guided-circulation-report-ia6a), including a refused request | Studio, circulation and branch assignment | Edit circulation by branch |
+| report-editor | [Editable circulation comparison](../operations/reports.md#editable-circulation-comparison), guided or manual | Same as report-request | Describe a circulation report |
+| report-preview | [Explaining displayed counts](../operations/reports.md#reading-a-circulation-preview-ia6b) | Same as report-request | Describe a circulation report |
 | other | No documented procedure yet | None | Staff home |
 
 A focused block takes priority over the screen. A daily refusal takes
@@ -34,3 +37,26 @@ Recheck the active account, identity, staff access and topic grant against
 both the session and the live directory. Deny lost rights (403), unknown
 or unavailable topics (404) and directory failures (503). Never echo input,
 cache the response or reuse earlier guidance after a failed request.
+
+## Circulation Studio (IA5b)
+
+Choose the topic from the current main element each time help opens.
+The request form takes the request topic even after a refusal. In the
+version 101 editor, use the preview procedure if the explanation exists
+unless focus is inside the editor controls. The focused staff search still
+takes priority. Other report sources keep their original fallback.
+
+- The request procedure gives a supported example with a relative period
+  and one condition. Offer manual editing in a new tab for other requests.
+- The editor procedure distinguishes saved columns and predicates from
+  runtime dates and the integer parameter. The user explicitly runs a preview.
+- Explain the scope of displayed subtotals, truncation and empty results.
+  Help describes how to check the last preview, without reading its contents.
+
+Recheck the same active identity, grants and current nonempty branch scope
+as the guided form. No export or SQL permission is required. Loss of the
+last assignment denies help (403). No report service means 404. Errors
+checking assignments return 503. Recheck the session after the lookup.
+Never include an expression, request, date, branch, result, URL or error
+message from the page in the request. Links use fixed destinations that
+authorize the operator again. Never submit a report when opening help.

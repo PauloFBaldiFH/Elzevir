@@ -15,7 +15,8 @@
 <link rel="icon" href="favicon.ico" sizes="48x48">
 <link rel="icon" type="image/svg+xml" href="assets/site/elzevir-mark.svg">
 <link rel="apple-touch-icon" href="assets/site/apple-touch-icon.png">
-<link rel="stylesheet" href="assets/site/site.css">
+<!-- Browsers and the CDN keep site.css, cords.js and copy.js apart from this page: raise v on all three, here and in the other language's page, whenever one of them changes. -->
+<link rel="stylesheet" href="assets/site/site.css?v=3">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Elzevir">
 <meta property="og:title" content="Elzevir: open-source library system built on BIBFRAME">
@@ -134,7 +135,8 @@
   ]
 }
 </script>
-<script type="module" src="assets/site/cords.js"></script>
+<script type="module" src="assets/site/cords.js?v=3"></script>
+<script type="module" src="assets/site/copy.js?v=3"></script>
 </head>
 <body>
 <svg class="sprite" width="0" height="0" aria-hidden="true" focusable="false">
@@ -703,13 +705,20 @@
     <div class="commands">
       <div>
         <h3>Linux</h3>
-        <pre tabindex="0"><code>curl -fsSL https://raw.githubusercontent.com/PauloFBaldiFH/Elzevir/main/install.sh | bash</code></pre>
+        <div class="command">
+          <pre tabindex="0"><code>curl -fsSL https://elzevir.app/install.sh | bash</code></pre>
+          <button type="button" class="copy" aria-label="Copy the Linux command" data-copied="Copied" data-failed="Press Ctrl+C" hidden>Copy</button>
+        </div>
       </div>
       <div>
         <h3>Windows, in PowerShell</h3>
-        <pre tabindex="0"><code>irm https://raw.githubusercontent.com/PauloFBaldiFH/Elzevir/main/install.ps1 -OutFile "$env:TEMP\elzevir-install.ps1"
+        <div class="command">
+          <pre tabindex="0"><code>irm https://raw.githubusercontent.com/PauloFBaldiFH/Elzevir/main/install.ps1 -OutFile "$env:TEMP\elzevir-install.ps1"
 powershell -NoProfile -ExecutionPolicy Bypass -File "$env:TEMP\elzevir-install.ps1"</code></pre>
+          <button type="button" class="copy" aria-label="Copy the Windows commands" data-copied="Copied" data-failed="Press Ctrl+C" hidden>Copy</button>
+        </div>
       </div>
+      <p class="visually-hidden" role="status"></p>
     </div>
     <div class="prose after-commands">
       <p>Then run <code>elzevir</code>. In the panel, open Settings and choose Set up library to name the library and create the administrator. Open Service and choose Start. The catalog is served to your browser and keeps running after you close the panel.</p>

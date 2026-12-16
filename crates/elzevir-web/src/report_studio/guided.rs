@@ -5,7 +5,7 @@ use axum::extract::{Form, State};
 use axum::http::{HeaderMap, StatusCode, header};
 use axum::response::{IntoResponse, Response};
 use elzevir_app::reports::guided::{Comparison, interpret_on};
-use elzevir_app::staff::{Permission, StaffAccount};
+use elzevir_app::staff::StaffAccount;
 use elzevir_web_templates::GuidedReport;
 use serde::Deserialize;
 
@@ -22,15 +22,7 @@ pub(super) struct Request {
 }
 
 pub(super) fn allowed(session: &ActiveSession, account: &StaffAccount) -> bool {
-    account.active
-        && session.identity.login == account.login
-        && [
-            Permission::StaffInterface,
-            Permission::ReportStudio,
-            Permission::Circulation,
-        ]
-        .into_iter()
-        .all(|right| session.identity.can(right) && account.permissions.contains(&right))
+    elzevir_app::reports::guided::allowed(&session.identity, account)
 }
 
 pub(super) async fn page(State(state): State<AppState>, headers: HeaderMap) -> impl IntoResponse {

@@ -122,8 +122,15 @@ async fn circulation_access(state: &AppState, account: &StaffAccount) -> Result<
     if !account.permissions.contains(&Permission::Circulation) {
         return Err(StatusCode::FORBIDDEN);
     }
+    require_assigned_branch(state, account.id).await
+}
+
+/// Require a current branch assignment after checking the operator's grants.
+pub(super) async fn require_assigned_branch(
+    state: &AppState,
+    operator: elzevir_app::staff::StaffId,
+) -> Result<(), StatusCode> {
     let reader = state.reports.clone().ok_or(StatusCode::NOT_FOUND)?;
-    let operator = account.id;
     match tokio::task::spawn_blocking(move || reader.circulation_branches(operator)).await {
         Ok(Ok(branches)) if !branches.is_empty() => Ok(()),
         Ok(Ok(_)) => Err(StatusCode::FORBIDDEN),

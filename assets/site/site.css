@@ -4,8 +4,9 @@
  * Landing page for https://elzevir.app/ (English at /, pt-BR at /pt-br/).
  * One dark theme. The colors are the product's own dark theme tokens
  * (crates/elzevir-web/assets/elzevir.css), so the page and the screens it
- * shows read as the same thing. No web fonts. The only script is cords.js,
- * which draws the cords of the live catalog examples.
+ * shows read as the same thing. No web fonts. Two scripts: cords.js draws the
+ * cords of the live catalog examples, and copy.js runs the copy buttons of the
+ * command boxes.
  */
 
 :root {
@@ -1444,6 +1445,62 @@ pre {
   tab-size: 2;
 }
 
+/*
+ * A command box: the command and its copy button side by side, so the button
+ * never covers a long command that scrolls. The box carries the frame.
+ */
+.command {
+  display: flex;
+  align-items: flex-start;
+  margin-top: 0.6rem;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--canvas);
+}
+
+.command pre {
+  flex: 1;
+  min-width: 0;
+  margin-top: 0;
+  border: 0;
+  background: transparent;
+}
+
+.command pre:focus-visible {
+  outline-offset: -2px;
+  border-radius: 10px;
+}
+
+/* copy.js reveals the button; without it the box is the command alone. */
+.copy {
+  flex: none;
+  min-width: 5rem;
+  min-height: 2.2rem;
+  margin: 0.5rem 0.5rem 0.5rem 0;
+  padding: 0.3rem 0.7rem;
+  border: 1px solid var(--line-control);
+  border-radius: 7px;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: 0.85rem;
+  line-height: 1.3;
+  cursor: pointer;
+}
+
+.copy[hidden] {
+  display: none;
+}
+
+.copy:hover {
+  border-color: var(--text);
+}
+
+.copy[data-state="copied"] {
+  border-color: var(--ok);
+  color: var(--ok-text);
+}
+
 .after-commands {
   margin-top: 2.25rem;
 }
@@ -1656,6 +1713,7 @@ thead td {
   .site-nav,
   .site-tools,
   .actions,
+  .copy,
   .skip {
     display: none;
   }
