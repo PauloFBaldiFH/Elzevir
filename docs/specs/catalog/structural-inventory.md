@@ -266,15 +266,14 @@ for version 3 merges.
   member and cancellation still refuse.
 - A blank cell never equals any value, another blank included, and the
   inventory reports `nulls: "never_equal"`.
-- Composite keys of up to four columns and overlap weighted by value
-  frequency follow in later PRs of step 4j, each listing its changed
-  expectations.
+- Overlap weighted by value frequency follows in a later PR of step 4j,
+  listing its changed expectations.
 - The engine is `keys::pass` with the scratch port in `import::scratch`.
   Until it replaces the pairwise engine, `tests/import_keys_pass.rs`
   compares both on generated source sets and requires identical inventories.
 - The `keys-*` readers in the CLI and Staff run `keys::pass` and report
   version 3: `complete`, `dropped` (each left-out member with its column
-  count and `budget`, `spill` or `pairs`) and `nulls: "never_equal"`. A
+  count and `budget`, `spill`, `pairs` or `tuples`) and `nulls: "never_equal"`. A
   member that would pass the spill or pair budget is left out whole, while
   it is still read to the end and validated, so every reported count stays
   exact; later members that fit are still compared. If the child is left
@@ -293,6 +292,32 @@ for version 3 merges.
   second byte of the value's SHA-256, then in two again, up to 256 classes.
   Each value falls in one class, so the counts are the same. A class that
   still passes the budget at 256 classes refuses the inspection.
+- Composite keys of two to four columns follow the single columns in the
+  same inventory, peer by peer. Two columns compare exactly as version 2
+  does in its first step: each component pair shares at least one value,
+  the parent column is not a complete unique key, child positions ascend
+  and both parent orders are tried. A tuple of three or four columns is
+  compared only when every tuple one column shorter inside it, aligned
+  with the same parent columns, was compared, has no orphans, shares at
+  least one value and has a parent tuple that is not a complete unique
+  key. The positions after `column` are `second`, `third` and `fourth`.
+  A tuple with any blank component counts as blank and never equals
+  anything; `partial` counts blank tuples with some but not all components
+  blank. A tuple is numeric when every component is an integer. The
+  single-column vetoes apply to whole tuples, and alternatives compete per
+  ordered child tuple, as in version 2.
+- Tuples compare position list indexes built from the buckets after the
+  single columns are counted: a second read of the buckets gives each
+  distinct value of a needed column a number, exact on the value bytes,
+  and a vector of those numbers by row replaces the values. A bucket whose
+  numbering passes 64 MiB is split by classes as above. A tuple budget
+  bounds this work: 5 bytes per row of each needed column within 256 MiB,
+  64 million row visits to build indexes, and the 2,048 comparisons shared
+  with single columns. A peer that does not fit is listed in `dropped`
+  with `budget: "tuples"` and the count of its columns that a tuple would
+  use; its single-column comparisons stand, it has no tuple comparison,
+  and the result is incomplete. Once the budget runs out, every later peer
+  with a tuple to compare is listed the same way.
 
 ## Evidence for junction tables (phase 4e)
 
