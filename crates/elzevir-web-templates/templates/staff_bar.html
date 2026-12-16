@@ -52,4 +52,19 @@
       {% for scope in scopes %}{% if scope.kind.divider_before() %}<span class="scope-divider" aria-hidden="true"></span>{% endif %}<label class="scope-btn tone-{{ scope.tone }}{% if scope.kind.is_operation() %} operation{% endif %}" data-tooltip="{{ t.get(scope.label_key) }} · Alt+{{ scope.shortcut.to_ascii_uppercase() }}{% if !scope.ready %} · {{ t.get("bar-soon") }}{% endif %}"><input type="radio" name="escopo" value="{{ scope.key }}" data-shortcut="{{ scope.shortcut }}" data-hint="{{ t.get(scope.hint_key) }}" data-label="{{ t.get(scope.label_key) }}" data-icon="{{ scope.icon }}" data-tone="{{ scope.tone }}"{% if scope.selected %} checked{% endif %}{% if !scope.ready %} disabled{% endif %}>{% call icon(scope.icon) %}{% endcall %}<span class="visually-hidden">{{ t.get(scope.label_key) }}</span></label>{% endfor %}
     </fieldset>
   </form>{% endif %}
+  <template id="guided-search">
+    <form class="guided-search" method="post" action="/equipe/ia/pesquisa" autocomplete="off" data-unsupported="{{ t.get("guided-unsupported") }}"
+          data-invalid="{{ t.get("guided-invalid") }}" data-empty="{{ t.get("guided-empty") }}"
+          data-results="{{ t.get("guided-results") }}" data-unavailable="{{ t.get("guided-unavailable") }}">
+      <label><input type="checkbox"> {{ t.get("guided-clues") }}</label>
+      <label for="guided-input">{{ t.get("guided-label") }}</label>
+      <small id="guided-example">{{ t.get("guided-example") }}<br>{{ t.get("guided-title-example") }}</small>
+      <small hidden id="guided-hint">{{ t.get("guided-hint") }}</small>
+      <textarea id="guided-input" aria-describedby="guided-example guided-privacy" rows="3" required spellcheck="false"></textarea>
+      <small id="guided-privacy">{{ t.get("guided-privacy") }}</small>
+      <button type="submit" class="tool-btn" data-find="{{ t.get("guided-find") }}">{{ t.get("guided-preview") }}</button>
+      <div role="status"></div>
+      <a hidden target="_blank" rel="noopener noreferrer" data-no-prefetch>{{ t.get("guided-open") }}</a>
+    </form>
+  </template>
 </header>

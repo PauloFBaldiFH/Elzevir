@@ -631,3 +631,18 @@ async fn discarding_during_a_lookup_prevents_a_late_result() {
     let (late, ()) = tokio::join!(send(&app, check()), concurrent);
     assert_eq!(late.status(), StatusCode::CONFLICT);
 }
+
+#[tokio::test]
+async fn discovery_clues_report_an_outage_without_index_diagnostics() {
+    let app = app();
+    let (session, token) = login(&app).await;
+    let request = Request::post("/equipe/ia/pistas")
+        .header(header::COOKIE, session)
+        .header("x-elzevir-csrf", token)
+        .body(Body::from("offlinefixture"))
+        .unwrap();
+    let response = send(&app, request).await;
+    assert_eq!(response.status(), StatusCode::SERVICE_UNAVAILABLE);
+    assert_eq!(response.headers()["cache-control"], "no-store");
+    assert!(body(response).await.is_empty());
+}

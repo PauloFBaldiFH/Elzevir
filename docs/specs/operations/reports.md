@@ -225,16 +225,33 @@ desk before reading its costs. Check assignments again before delivery.
 CSV additionally needs `report_export`. The fixed report exposes no titles,
 vendor, staff or line details. It does not register a staff SQL source.
 
-### Edit ordered amounts by fund
+### Edit fund balances
 
-The block source `fund_orders_v1` (version 103) offers `fund_code`, `fund_name`
-and `ordered_amount` in any projection order. Only the amount admits comparisons
-with the shared parameter. Use the budget form's local number rules (zero
+The block source `fund_orders_v1` (version 103) retains one row per permitted
+fund. Existing definitions keep their selected columns and filters. New
+templates offer `fund_code`, `fund_name` and four monetary fields.
+
+| Field | Meaning for this fund |
+| --- | --- |
+| `allocated_amount` | Its own allocation, including zero |
+| `ordered_amount` | Direct charges on outstanding lines as above |
+| `spent_amount` | Direct charges on received lines at the unit price under the same tax and rounding rules |
+| `available_amount` | Allocation less direct ordered and spent amounts, including overdrafts |
+
+Cancelled lines contribute nothing. Keep subtree totals separate. Exclude invoice
+adjustments and shipping until the budget page supports invoice costs. Parent allocations
+can include child allocations, so summing balances across the hierarchy can
+double count money. The editor provides no such sum.
+
+Compare any monetary field with the shared parameter. To show overdrawn
+funds, filter for available amounts below zero. Use the budget form's local number rules (zero
 through 999999999999.999999, up to six decimal places). Compare unrounded
 totals in millionths, including totals beyond the range of a single price.
 The preview and CSV, TSV, JSON, ODS and XLSX downloads carry exact decimal
 text with a point and six fractional digits. Each row represents one fund.
-Use the fixed report for the grand total.
+Keep a negative amount’s minus sign in delimited downloads. Protect text
+such as fund names against spreadsheet formulas. Use the fixed report for
+the grand total of outstanding orders.
 
 Apply the same grants and 100-fund limit before evaluating block predicates.
 Select the budget for each run. The optional prefix, budget, amount and

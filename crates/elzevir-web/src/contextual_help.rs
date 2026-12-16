@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Staff help accepts a topic, never the contents of the screen.
+//! Staff help accepts a topic. Only a separate explicit request supplies search text.
 
-use crate::{AppState, editing::CSRF_HEADER, security::tokens_match, staff::current_session};
+use crate::{
+    AppState, editing::CSRF_HEADER, facets, security::tokens_match, staff::current_session,
+};
 use axum::{
     Json,
     extract::{Path, State},
@@ -23,11 +25,7 @@ pub(crate) async fn help(
     )
 }
 
-async fn procedure(
-    state: &AppState,
-    headers: &HeaderMap,
-    name: &str,
-) -> Result<Json<Value>, StatusCode> {
+async fn authorize(state: &AppState, headers: &HeaderMap, name: &str) -> Result<Topic, StatusCode> {
     let session = current_session(state, headers).ok_or(StatusCode::UNAUTHORIZED)?;
     let token = headers
         .get(CSRF_HEADER)
@@ -61,6 +59,15 @@ async fn procedure(
         return Err(StatusCode::FORBIDDEN);
     }
 
+    Ok(topic)
+}
+
+async fn procedure(
+    state: &AppState,
+    headers: &HeaderMap,
+    name: &str,
+) -> Result<Json<Value>, StatusCode> {
+    let topic = authorize(state, headers, name).await?;
     let advanced = "/equipe/acervo?advanced=1";
     let (text, label, href) = match topic {
         Topic::Search => ("help-search", "bar-advanced", advanced),
@@ -78,4 +85,99 @@ async fn procedure(
     Ok(Json(
         json!({"text": t.get(text), "label": t.get(label), "href": href}),
     ))
+}
+
+/// Produces a public catalog link without executing the search or calling a provider.
+pub(crate) async fn discovery(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    text: String,
+) -> impl IntoResponse {
+    let result = authorize(&state, &headers, "search")
+        .await
+        .and_then(|_| preview(&state, &text));
+    ([(header::CACHE_CONTROL, "no-store")], result)
+}
+
+fn preview(state: &AppState, text: &str) -> Result<Json<Value>, StatusCode> {
+    let plan = elzevir_app::discovery::interpret(text).ok_or(StatusCode::UNPROCESSABLE_ENTITY)?;
+    let asked = facets::Asked {
+        path: facets::OPAC_SEARCH,
+        query: &plan.rows.first.text,
+        rows: &plan.rows,
+        filters: &[],
+        years: plan.years,
+        acquired: None,
+        sort: None,
+    };
+    let t = &state.inner.i18n;
+    let mut filters: Vec<_> = std::iter::once(&plan.rows.first)
+        .chain(&plan.rows.later)
+        .map(|row| (t.get(facets::field_key(row.field)), row.text.clone()))
+        .collect();
+    if let Some(years) = plan.years {
+        filters.push((t.get("facet-year"), facets::years_label(years, t)));
+    }
+    Ok(Json(
+        json!({ "filters": filters, "href": format!("{}&advanced=1", asked.url()) }),
+    ))
+}
+
+/// Search only when the operator explicitly chose the remembered-words mode.
+pub(crate) async fn clues(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    text: String,
+) -> impl IntoResponse {
+    (
+        [(header::CACHE_CONTROL, "no-store")],
+        matches_for(&state, &headers, text).await,
+    )
+}
+
+async fn matches_for(
+    state: &AppState,
+    headers: &HeaderMap,
+    text: String,
+) -> Result<Json<Value>, StatusCode> {
+    use elzevir_app::discovery::clues::{ClueError, Field, candidates};
+    authorize(state, headers, "search").await?;
+    let ports = state.inner.opac.clone();
+    let found =
+        tokio::task::spawn_blocking(move || candidates(&*ports.index, &*ports.catalog, &text))
+            .await
+            .map_err(|_| StatusCode::SERVICE_UNAVAILABLE)?
+            .map_err(|error| match error {
+                ClueError::Unsupported => StatusCode::UNPROCESSABLE_ENTITY,
+                ClueError::Search(_) | ClueError::Catalog(_) => StatusCode::SERVICE_UNAVAILABLE,
+            })?;
+    authorize(state, headers, "search").await?;
+    let t = &state.inner.i18n;
+    let question = (found.len() > 1).then(|| t.get("guided-question"));
+    let choices: Vec<_> = found
+        .into_iter()
+        .map(|candidate| {
+            let evidence: Vec<_> = candidate
+                .evidence
+                .into_iter()
+                .map(|(field, word)| {
+                    let key = match field {
+                        Field::Title => "search-field-title",
+                        Field::Contributor => "search-field-author",
+                        Field::Subject => "search-field-subject",
+                        Field::Summary => "opac-record-summary",
+                    };
+                    (t.get(key), word)
+                })
+                .collect();
+            json!({
+                "work": candidate.work.0.to_string(),
+                "title": candidate.title,
+                "contributor": candidate.contributor,
+                "href": format!("/record/{}", candidate.instance.0),
+                "evidence": evidence,
+            })
+        })
+        .collect();
+    Ok(Json(json!({"candidates": choices, "question": question})))
 }

@@ -474,3 +474,35 @@ provider, page contents, new data store or change to a shared port is needed.
 Coverage starts with catalog search, photo review and profile administration.
 Other screens report the gap explicitly. Reassess the analytical catalog
 and discovery contracts on main before choosing the next independent slice.
+
+### IA7a guided public discovery
+
+Rechecked #994 on main at `6b9bfcf6`. Reporting Studio has released
+editable patron counts and added the fixed order comparison in #995.
+On resuming at `c56d9b7f`, #997 had added the fund editor. The import
+changes in #998 and #999 use separate translation keys. The analytical
+catalog is still expanding. Follow the IA7 priority for
+this increment and revisit IA6 per supported question. #241 uses separate
+paths. No competing change to the search contracts was open.
+
+[Guided discovery](../specs/catalog/guided-discovery.md) starts with
+explicitly delimited terms and publication years. It reuses the IA5
+session check, advanced rows, year range, URL builder and public OPAC.
+No change to the search port, visibility rules, index schema, provider
+configuration or reporting contracts. The comparison for this slice is
+the set of public Instance IDs found by a manual advanced search.
+
+Keep unstructured descriptions, clarifying questions, ranked evidence
+and conversational references for later review. The first slice offers
+no interpretation of unavailable conditions or claims about individual
+records.
+
+### IA7b public candidates from remembered words
+
+Rechecked IA7a (#1001) on main at `26c411eb`. The open TUI change (#241)
+uses separate paths. [Remembered words](../specs/catalog/guided-discovery.md)
+use the existing public index and current BIBFRAME records. The operator
+sees the supporting fields and can refine ambiguous results in place.
+The first pass covers literal clues in English and Brazilian Portuguese.
+No automatic relaxation of filters, conversational memory, provider calls,
+new search contracts or dependency on ongoing Reporting Studio work.

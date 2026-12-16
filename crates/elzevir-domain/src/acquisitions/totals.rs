@@ -230,6 +230,12 @@ impl Totals {
     pub fn used(self) -> Balance {
         self.ordered + self.spent
     }
+
+    /// Remaining allocation after the charges in these totals, including overdrafts.
+    #[must_use]
+    pub fn available(self, allocated: Amount) -> Balance {
+        Balance::from(allocated) - self.used()
+    }
 }
 
 /// A fund's totals (items 17, 18 and 20).
@@ -397,10 +403,9 @@ pub fn fund_totals(
                 },
             );
         if let Some(totals) = totals.get_mut(&fund.id) {
-            let allocated = Balance::from(fund.allocated);
             totals.subtree = subtree;
-            totals.available = allocated - totals.own.used();
-            totals.available_subtree = allocated - subtree.used();
+            totals.available = totals.own.available(fund.allocated);
+            totals.available_subtree = subtree.available(fund.allocated);
         }
     }
     totals
@@ -448,7 +453,7 @@ pub struct Thresholds {
 pub fn warnings(fund: Thresholds, own: Totals, adding: Balance) -> Vec<FundWarning> {
     let used = own.used() + adding;
     let allocated = Balance::from(fund.allocated);
-    let available = allocated - own.used();
+    let available = own.available(fund.allocated);
     if adding > available {
         return vec![FundWarning::OverAvailable { available }];
     }

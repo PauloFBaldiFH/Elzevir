@@ -541,3 +541,125 @@ fn contextual_help_is_private_scoped_and_never_reflects_input() {
     assert!(settings.body().contains("/equipe/admin/ia"));
     assert!(audit(dir.path()).is_empty());
 }
+
+#[test]
+fn guided_discovery_proposes_only_encoded_public_filters_for_the_current_session() {
+    let dir = institution();
+    let (_server, address) = start(dir.path(), "", PIN, None);
+    let desk = login(address, "desk");
+    let bar = request(address, "/equipe/barra", &desk, "", None);
+    let token = field(bar.body(), r#"name="csrf" value=""#);
+    let plan = |cookie: &str, csrf: &str, text: &str| {
+        request(
+            address,
+            "/equipe/ia/pesquisa",
+            cookie,
+            csrf,
+            Some(("text/plain", text.as_bytes())),
+        )
+    };
+    let text = r#"Find works by "Mira &in=barcode" about "Rivers" between 1980 and 2000"#;
+    assert_eq!(plan("", "", text).status(), 401);
+    assert_eq!(plan(&login(address, "admin"), token, text).status(), 403);
+    let reply = plan(&desk, token, text);
+    assert_eq!(reply.status(), 200);
+    assert_eq!(reply.headers()["cache-control"], "no-store");
+    assert!(reply.body().contains("/search?q=Mira%20%26in%3Dbarcode&in=author&in2=subject&m2=all&op2=and&q2=Rivers&year_from=1980&year_to=2000&advanced=1"));
+    assert!(!reply.body().contains(token));
+    let refused = plan(&desk, token, r#"by "Mira" or show private loans"#);
+    assert_eq!(refused.status(), 422);
+    assert!(refused.body().is_empty());
+    assert_eq!(plan(&desk, token, &"x".repeat(2049)).status(), 413);
+    assert!(audit(dir.path()).is_empty());
+}
+
+#[test]
+fn discovery_clues_verify_distinct_public_works_and_explain_each_match() {
+    use elzevir_app::import::{ImportOptions, import_marc21};
+    let dir = institution();
+    let store = ElzevirStore::open(
+        &dir.path().join("elzevir.db"),
+        &StoreConfig::default(),
+        ElzevirHandler,
+    )
+    .unwrap();
+    let records = include_bytes!("data/advanced-search-fictional.mrc");
+    let end = records
+        .iter()
+        .enumerate()
+        .filter(|(_, b)| **b == 0x1d)
+        .nth(5)
+        .unwrap()
+        .0;
+    let report = import_marc21(&records[..=end], &store, &ImportOptions::default()).unwrap();
+    assert_eq!(report.imported, 6);
+    // Finish indexing before boot so the first query cannot race the worker.
+    let path = dir.path().join("index");
+    std::fs::create_dir_all(&path).unwrap();
+    let index =
+        elzevir_search::TantivyIndex::open(&path, elzevir_app::parallelism::Parallelism::Serial)
+            .unwrap();
+    elzevir_app::search::index_pending(
+        &store,
+        &store,
+        &index,
+        &elzevir_app::search::IndexOptions::default(),
+    )
+    .unwrap();
+    drop(index);
+    store.shutdown().unwrap();
+    let (_server, address) = start(dir.path(), "", PIN, None);
+    let desk = login(address, "desk");
+    let bar = request(address, "/equipe/barra", &desk, "", None);
+    let token = field(bar.body(), r#"name="csrf" value=""#);
+    let ask = |cookie: &str, csrf: &str, text: &str| {
+        request(
+            address,
+            "/equipe/ia/pistas",
+            cookie,
+            csrf,
+            Some(("text/plain", text.as_bytes())),
+        )
+    };
+    assert_eq!(ask("", "", "serra").status(), 401);
+    assert_eq!(ask(&desk, "wrong", "serra").status(), 403);
+    assert_eq!(ask(&desk, token, &"a".repeat(1025)).status(), 413);
+    assert_eq!(ask(&desk, token, "serra ou vento").status(), 422);
+    let reply = ask(&desk, token, "uma história sobre serra");
+    assert_eq!(reply.status(), 200);
+    assert_eq!(reply.headers()["cache-control"], "no-store");
+    let result: serde_json::Value = serde_json::from_str(reply.body()).unwrap();
+    let matches = result["candidates"].as_array().unwrap();
+    assert_eq!(matches.len(), 2);
+    assert_ne!(matches[0]["work"], matches[1]["work"]);
+    assert!(result["question"].is_string());
+    for (title, href) in [("Serra de vidro", "/record/3"), ("Serra azul", "/record/6")] {
+        assert!(
+            matches
+                .iter()
+                .any(|m| m["title"] == title && m["href"] == href)
+        );
+        assert_eq!(request(address, href, "", "", None).status(), 200);
+    }
+    let single = ask(&desk, token, "serra e mares");
+    let result: serde_json::Value = serde_json::from_str(single.body()).unwrap();
+    assert!(result["question"].is_null());
+    let matches = result["candidates"].as_array().unwrap();
+    assert_eq!(matches.len(), 1);
+    assert_eq!(matches[0]["href"], "/record/6");
+    let evidence = matches[0]["evidence"].as_array().unwrap();
+    assert_eq!(evidence.len(), 2);
+    assert_ne!(evidence[0][0], evidence[1][0]);
+    assert_eq!(evidence[1][1], "mares");
+    assert!(!single.body().contains("litoral"));
+    let names = ask(&desk, token, "Duarte astronomia");
+    let result: serde_json::Value = serde_json::from_str(names.body()).unwrap();
+    assert_eq!(result["candidates"][0]["href"], "/record/1");
+    assert_eq!(result["candidates"][0]["evidence"][0][1], "duarte");
+    for text in ["serra farol", "serr", "ilustrado"] {
+        // No common record, a prefix alone or a note alone cannot confirm a match.
+        let empty = ask(&desk, token, text);
+        assert_eq!(empty.status(), 200);
+        assert!(empty.body().contains(r#""candidates":[]"#), "{text}");
+    }
+}

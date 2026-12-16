@@ -1173,6 +1173,14 @@ fn staff_session_routes() -> Router<AppState> {
         .route("/equipe/login", get(staff::login_form).post(staff::log_in))
         .route("/equipe/logout", post(staff::log_out))
         .route("/equipe/ia/ajuda/{topic}", get(contextual_help::help))
+        .route(
+            "/equipe/ia/pesquisa",
+            post(contextual_help::discovery).layer(axum::extract::DefaultBodyLimit::max(2048)),
+        )
+        .route(
+            "/equipe/ia/pistas",
+            post(contextual_help::clues).layer(axum::extract::DefaultBodyLimit::max(1024)),
+        )
 }
 
 /// The patron's side of the OPAC and the staff setting their password
