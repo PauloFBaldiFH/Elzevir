@@ -16,6 +16,7 @@
   --surface: #121c2d;
   --line: #263347;
   --line-strong: #42526a;
+  --line-control: #64748b;
   --text: #e6e9ef;
   --muted: #a3abba;
   --teal: #5eead4;
@@ -149,6 +150,10 @@ code {
   font-size: 0.88em;
 }
 
+pre code {
+  font-size: inherit;
+}
+
 :not(pre) > code {
   padding: 0.1em 0.35em;
   border-radius: 4px;
@@ -173,9 +178,19 @@ code {
   white-space: nowrap;
 }
 
+/* For text that only assistive technology should read. */
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
 .skip {
   position: absolute;
-  left: var(--gutter);
+  left: max(var(--gutter), calc((100vw - var(--page)) / 2 + var(--gutter)));
   top: -4rem;
   z-index: 10;
   padding: 0.6rem 0.9rem;
@@ -243,7 +258,7 @@ code {
   margin-left: auto;
 }
 
-@media (min-width: 62rem) {
+@media (min-width: 66rem) {
   .site-nav {
     display: flex;
   }
@@ -287,7 +302,7 @@ code {
 }
 
 .button-quiet {
-  border-color: var(--line-strong);
+  border-color: var(--line-control);
   background: transparent;
   color: var(--text);
 }
@@ -341,6 +356,21 @@ figcaption {
   font-size: 0.9rem;
 }
 
+/* The hero shows a detail of the screen up to 40rem; its caption follows. */
+.caption-narrow {
+  display: none;
+}
+
+@media (max-width: 40rem) {
+  .caption-wide {
+    display: none;
+  }
+
+  .caption-narrow {
+    display: inline;
+  }
+}
+
 /* Sections */
 
 .section {
@@ -358,21 +388,22 @@ figcaption {
   gap: 2.5rem;
 }
 
-@media (min-width: 56rem) {
+@media (min-width: 64rem) {
   .split {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 24rem);
+    grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
     gap: 4.5rem;
     align-items: start;
   }
 }
 
 .facts {
+  max-width: var(--measure);
   border-top: 1px solid var(--line);
 }
 
 .facts > div {
   display: grid;
-  grid-template-columns: 9.5rem minmax(0, 1fr);
+  grid-template-columns: 8.5rem minmax(0, 1fr);
   gap: 1rem;
   padding-block: 0.7rem;
   border-bottom: 1px solid var(--line);
@@ -500,7 +531,7 @@ figcaption {
   left: calc(65% - 0.35rem);
 }
 
-.cord span {
+.cord span:not(.visually-hidden) {
   position: relative;
   z-index: 2;
   padding: 0.05rem 0.5rem;
@@ -512,10 +543,14 @@ figcaption {
   white-space: nowrap;
 }
 
-@media (min-width: 66rem) {
+@media (min-width: 75rem) {
   .chain {
-    grid-template-columns: minmax(0, 1fr) 5.5rem minmax(0, 1fr) 5.5rem minmax(0, 1fr) 5.5rem minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1fr) 6rem minmax(0, 1fr) 6rem minmax(0, 1fr) 6rem minmax(0, 1fr);
     max-width: none;
+  }
+
+  .block {
+    padding-inline: 0.8rem;
   }
 
   .cord {
@@ -607,7 +642,7 @@ figcaption {
 }
 
 .ledger dd {
-  max-width: 46rem;
+  max-width: var(--measure);
   color: var(--muted);
 }
 
@@ -708,8 +743,12 @@ td {
   vertical-align: top;
 }
 
-thead th {
+thead th,
+thead td {
   border-bottom-color: var(--line-strong);
+}
+
+thead th {
   font-family: var(--display);
   font-size: 1.2rem;
   font-weight: 400;
@@ -787,8 +826,46 @@ thead td {
     --inst-bg: #fff;
     --item: #334155;
     --item-bg: #fff;
+    --cord: #64748b;
+    --cord-auth: #7e22ce;
     --cord-label-bg: #fff;
     --cord-label-line: #94a3b8;
+    color-scheme: light;
+  }
+
+  pre {
+    overflow: visible;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+
+  .table-scroll {
+    overflow: visible;
+  }
+
+  table {
+    min-width: 0;
+  }
+
+  .cord span,
+  .cord::before,
+  .cord::after,
+  .status-mark {
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  .block,
+  .ledger > div,
+  .faq > div,
+  figure,
+  tr {
+    break-inside: avoid;
+  }
+
+  h2,
+  h3 {
+    break-after: avoid;
   }
 
   .site-nav,

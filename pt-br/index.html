@@ -12,12 +12,14 @@
 <link rel="alternate" hreflang="en" href="https://elzevir.app/">
 <link rel="alternate" hreflang="pt-BR" href="https://elzevir.app/pt-br/">
 <link rel="alternate" hreflang="x-default" href="https://elzevir.app/">
+<link rel="icon" href="../favicon.ico" sizes="48x48">
 <link rel="icon" type="image/svg+xml" href="../assets/site/elzevir-mark.svg">
+<link rel="apple-touch-icon" href="../assets/site/apple-touch-icon.png">
 <link rel="stylesheet" href="../assets/site/site.css">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Elzevir">
 <meta property="og:title" content="Elzevir: sistema de bibliotecas de código aberto em BIBFRAME">
-<meta property="og:description" content="Um sistema integrado de gestão de bibliotecas, livre: catalogação em BIBFRAME, circulação, catálogo on-line e migração do Koha ou de MARC. Um único programa para Windows ou Linux.">
+<meta property="og:description" content="Um sistema integrado de gestão de bibliotecas, livre: catalogação em BIBFRAME, circulação, catálogo público e migração do Koha ou de MARC. Um único programa para Windows ou Linux.">
 <meta property="og:url" content="https://elzevir.app/pt-br/">
 <meta property="og:locale" content="pt_BR">
 <meta property="og:locale:alternate" content="en_US">
@@ -27,7 +29,7 @@
 <meta property="og:image:alt" content="Elzevir, sistema de bibliotecas de código aberto baseado em BIBFRAME, ao lado da tela de catalogação, com autoridades ligadas a uma obra por cordas.">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="Elzevir: sistema de bibliotecas de código aberto em BIBFRAME">
-<meta name="twitter:description" content="Um sistema integrado de gestão de bibliotecas, livre: catalogação em BIBFRAME, circulação, catálogo on-line e migração do Koha ou de MARC.">
+<meta name="twitter:description" content="Um sistema integrado de gestão de bibliotecas, livre: catalogação em BIBFRAME, circulação, catálogo público e migração do Koha ou de MARC.">
 <meta name="twitter:image" content="https://elzevir.app/assets/elzevir-social-pt-br.jpg">
 <script type="application/ld+json">
 {
@@ -49,7 +51,7 @@
       "name": "Elzevir: sistema de bibliotecas de código aberto em BIBFRAME",
       "isPartOf": { "@id": "https://elzevir.app/#website" },
       "about": { "@id": "https://elzevir.app/#software" },
-      "primaryImageOfPage": "https://elzevir.app/assets/elzevir-social-pt-br.jpg",
+      "primaryImageOfPage": { "@type": "ImageObject", "url": "https://elzevir.app/assets/elzevir-social-pt-br.jpg", "width": 1200, "height": 630 },
       "inLanguage": "pt-BR",
       "dateModified": "2026-12-16"
     },
@@ -59,7 +61,7 @@
       "name": "Elzevir",
       "alternateName": ["Elzevir sistema de bibliotecas", "Elzevir SIGB", "Elzevir library system"],
       "description": "O Elzevir é um sistema integrado de gestão de bibliotecas (SIGB) livre e de código aberto, para bibliotecas escolares, públicas e universitárias. Ele guarda o catálogo em BIBFRAME 2.0, converte MARC 21 e UNIMARC na importação e na exportação e roda como um único programa no Windows ou no Linux.",
-      "url": "https://elzevir.app/pt-br/",
+      "url": "https://elzevir.app/",
       "image": "https://elzevir.app/assets/elzevir-social-pt-br.jpg",
       "screenshot": [
         "https://elzevir.app/assets/site/cataloging-canvas.webp",
@@ -79,7 +81,7 @@
         "Importação e exportação de MARC 21, MARCXML e UNIMARC, e exportação em RDF",
         "Circulação: empréstimo, devolução, renovação, reservas, multas e avisos",
         "Cadastro de leitores e perfis de equipe com permissões detalhadas",
-        "Catálogo on-line (OPAC) com conta do leitor",
+        "Catálogo público (OPAC) com conta do leitor",
         "Servidores SIP2, Z39.50, SRU e OAI-PMH e uma API REST",
         "Migração do Koha, de arquivos MARC e de planilhas",
         "Banco SQLite e busca Tantivy embutidos, sem servidores separados"
@@ -94,7 +96,7 @@
         {
           "@type": "Question",
           "name": "O que é o Elzevir?",
-          "acceptedAnswer": { "@type": "Answer", "text": "O Elzevir é um sistema integrado de gestão de bibliotecas livre e de código aberto. As bibliotecas usam o Elzevir para catalogar o acervo, emprestar exemplares, gerenciar leitores e publicar um catálogo on-line. Ele guarda os registros em BIBFRAME 2.0 e roda como um único programa no Windows ou no Linux." }
+          "acceptedAnswer": { "@type": "Answer", "text": "O Elzevir é um sistema integrado de gestão de bibliotecas livre e de código aberto. As bibliotecas usam o Elzevir para catalogar o acervo, emprestar exemplares, gerenciar leitores e oferecer um catálogo público. Ele guarda os registros em BIBFRAME 2.0 e roda como um único programa no Windows ou no Linux." }
         },
         {
           "@type": "Question",
@@ -104,7 +106,7 @@
         {
           "@type": "Question",
           "name": "O Elzevir está pronto para produção?",
-          "acceptedAnswer": { "@type": "Answer", "text": "Ainda não. O Elzevir está em versão alfa. Catalogação, circulação, cadastro de leitores e catálogo on-line estão construídos e testados, mas o software ainda não passou por uso prolongado em bibliotecas. Teste antes com uma cópia do seu catálogo." }
+          "acceptedAnswer": { "@type": "Answer", "text": "Ainda não. O Elzevir está em versão alfa. Catalogação, circulação, cadastro de leitores e catálogo público estão construídos e testados, mas o software ainda não passou por uso prolongado em bibliotecas. Teste antes com uma cópia do seu catálogo." }
         },
         {
           "@type": "Question",
@@ -166,7 +168,7 @@
 <section class="hero" aria-labelledby="hero-title">
   <div class="wrap">
     <h1 id="hero-title">O Elzevir é um sistema de bibliotecas de código aberto baseado em BIBFRAME</h1>
-    <p class="lead">Ele cataloga obras, edições e exemplares como registros ligados, empresta o acervo, publica o catálogo on-line e traz o que você já tem no Koha, em arquivos MARC ou em planilhas. É instalado como um único programa no Windows ou no Linux.</p>
+    <p class="lead">Ele cataloga obras, edições e exemplares como registros ligados, empresta o acervo, mantém o catálogo público e traz o que você já tem no Koha, em arquivos MARC ou em planilhas. É instalado como um único programa no Windows ou no Linux.</p>
     <div class="actions">
       <a class="button" href="#install">Instalar o Elzevir</a>
       <a class="button button-quiet" href="https://github.com/PauloFBaldiFH/Elzevir">Código-fonte no GitHub</a>
@@ -179,10 +181,10 @@
         <a href="../assets/site/cataloging-canvas.webp">
           <picture>
             <source media="(max-width: 40rem)" srcset="../assets/site/cataloging-canvas-detail.webp" width="850" height="580">
-            <img src="../assets/site/cataloging-canvas-1200.webp" srcset="../assets/site/cataloging-canvas-1200.webp 1200w, ../assets/site/cataloging-canvas.webp 2048w" sizes="(min-width: 77rem) 72rem, 94vw" width="2048" height="919" fetchpriority="high" alt="Tela de catalogação do Elzevir, com a interface em inglês. Dois blocos de autoridade, um agente e um assunto, estão ligados à obra “Mistress of the game” por cordas com os rótulos “written by” (escrito por) e “about” (sobre). Uma corda com o rótulo “edition” (edição) liga a obra à instância “A senhora do jogo”, e outra, “items” (exemplares), liga a instância aos seus sete exemplares.">
+            <img src="../assets/site/cataloging-canvas-1200.webp" srcset="../assets/site/cataloging-canvas-1200.webp 1200w, ../assets/site/cataloging-canvas.webp 2048w" sizes="(min-width: 77rem) 72rem, 94vw" width="2048" height="919" fetchpriority="high" alt="Tela de catalogação do Elzevir, com a interface em inglês. Dois blocos de autoridade, um agente e um assunto, estão ligados à obra “Mistress of the game” por cordas com os rótulos “written by” (escrito por) e “about” (sobre). A tela inteira mostra também uma corda com o rótulo “edition” (edição), da obra à instância “A senhora do jogo”, e outra, “items” (exemplares), da instância aos seus sete exemplares.">
           </picture>
         </a>
-        <figcaption>A tela de catalogação de “A senhora do jogo”, aqui com a interface em inglês. As cordas ligam as autoridades, a obra, a edição e os sete exemplares.</figcaption>
+        <figcaption><span class="caption-wide">A tela de catalogação de “A senhora do jogo”, aqui com a interface em inglês. As cordas ligam as autoridades, a obra, a edição e os sete exemplares.</span><span class="caption-narrow">Detalhe da tela de catalogação, com a interface em inglês: as cordas ligam duas autoridades à obra “<span lang="en">Mistress of the game</span>”. Abra a imagem para ver a tela inteira, com a edição e os sete exemplares.</span></figcaption>
       </figure>
     </div>
   </div>
@@ -193,7 +195,7 @@
     <h2 id="about-title">Um sistema de bibliotecas em um único programa</h2>
     <div class="split">
       <div class="prose">
-        <p>O Elzevir é um sistema integrado de gestão de bibliotecas (SIGB) livre, para bibliotecas escolares, públicas e universitárias. Ele cobre catalogação, circulação, cadastro de leitores e catálogo on-line (OPAC), e fala os protocolos que as bibliotecas já usam: SIP2, Z39.50, SRU e OAI-PMH. É escrito em Rust e distribuído sob a Licença Pública Geral GNU, versão 3 ou posterior.</p>
+        <p>O Elzevir é um sistema integrado de gestão de bibliotecas (SIGB) livre, para bibliotecas escolares, públicas e universitárias. Ele cobre catalogação, circulação, cadastro de leitores e catálogo público (OPAC), e fala os protocolos que as bibliotecas já usam: SIP2, Z39.50, SRU e OAI-PMH. É escrito em Rust e distribuído sob a Licença Pública Geral GNU, versão 3 ou posterior.</p>
         <p>O catálogo é guardado em BIBFRAME 2.0, o modelo da Biblioteca do Congresso dos Estados Unidos que separa a obra das suas edições e de cada exemplar na estante. Registros MARC 21 e UNIMARC são convertidos na importação e na exportação. O Elzevir guarda os dados em um banco SQLite embutido e faz as buscas com o motor Tantivy, então não há servidor de banco de dados nem servidor de busca para instalar e manter.</p>
         <p>A circulação segue o Koha. Prazos de devolução, multas e a fila de reservas são testados contra o comportamento de uma instalação real do Koha, e as diferenças intencionais ficam documentadas.</p>
       </div>
@@ -213,37 +215,37 @@
 <section class="section canvas-band" id="bibframe" aria-labelledby="bibframe-title">
   <div class="wrap">
     <h2 id="bibframe-title">O catálogo é um conjunto de registros ligados</h2>
-    <p class="prose">O BIBFRAME descreve um título em partes. A criação intelectual é a Obra (Work), cada edição dela é uma Instância (Instance) e cada cópia que a biblioteca possui é um Exemplar (Item). Nomes e assuntos são registros de autoridade. No Elzevir, cada um é um registro separado, unido aos outros por ligações, e a tela de catalogação desenha cada ligação como uma corda entre dois blocos. O exemplo é o registro mostrado no alto desta página.</p>
+    <p class="prose">O BIBFRAME descreve um título em partes. A criação intelectual é a Obra (<span lang="en">Work</span>), cada edição dela é uma Instância (<span lang="en">Instance</span>) e cada cópia que a biblioteca possui é um Exemplar (<span lang="en">Item</span>). Nomes e assuntos são registros de autoridade. No Elzevir, cada um é um registro separado, unido aos outros por ligações, e a tela de catalogação desenha cada ligação como uma corda entre dois blocos. O exemplo é o registro mostrado no alto desta página.</p>
     <div class="chain">
-      <section class="block block-auth" aria-labelledby="block-auth">
-        <h3 id="block-auth">Autoridades</h3>
+      <div class="block block-auth">
+        <h3>Autoridades</h3>
         <p>Nomes e assuntos controlados. “Sheldon, Sidney, 1917-2007” está ligado à obra como autor, e “Ficção americana”, como assunto.</p>
-      </section>
+      </div>
       <p class="cord cord-auth">
-        <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true" focusable="false"><path class="cord-across" d="M0 35 C50 35 50 65 100 65"/><path class="cord-down" d="M35 0 C35 50 65 50 65 100"/></svg>
-        <span>escrito por</span>
+        <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path class="cord-across" d="M0 35 C50 35 50 65 100 65"/><path class="cord-down" d="M35 0 C35 50 65 50 65 100"/></svg>
+        <span>escrito por</span><span class="visually-hidden">, </span>
         <span>sobre</span>
       </p>
-      <section class="block block-work" aria-labelledby="block-work">
-        <h3 id="block-work">Obra</h3>
-        <p>A criação intelectual. “Mistress of the game” reúne o título, as contribuições, o idioma e os assuntos.</p>
-      </section>
+      <div class="block block-work">
+        <h3>Obra</h3>
+        <p>A criação intelectual. “<span lang="en">Mistress of the game</span>” reúne o título, as contribuições, o idioma e os assuntos.</p>
+      </div>
       <p class="cord">
-        <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true" focusable="false"><path class="cord-across" d="M0 35 C50 35 50 65 100 65"/><path class="cord-down" d="M35 0 C35 50 65 50 65 100"/></svg>
+        <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path class="cord-across" d="M0 35 C50 35 50 65 100 65"/><path class="cord-down" d="M35 0 C35 50 65 50 65 100"/></svg>
         <span>edição</span>
       </p>
-      <section class="block block-inst" aria-labelledby="block-inst">
-        <h3 id="block-inst">Instância</h3>
+      <div class="block block-inst">
+        <h3>Instância</h3>
         <p>Uma edição da obra. “A senhora do jogo” é a 12ª edição, publicada pela Record em 2010, com ISBN próprio.</p>
-      </section>
+      </div>
       <p class="cord">
-        <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true" focusable="false"><path class="cord-across" d="M0 35 C50 35 50 65 100 65"/><path class="cord-down" d="M35 0 C35 50 65 50 65 100"/></svg>
+        <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path class="cord-across" d="M0 35 C50 35 50 65 100 65"/><path class="cord-down" d="M35 0 C35 50 65 50 65 100"/></svg>
         <span>exemplares</span>
       </p>
-      <section class="block block-item" aria-labelledby="block-item">
-        <h3 id="block-item">Exemplar</h3>
+      <div class="block block-item">
+        <h3>Exemplar</h3>
         <p>Uma cópia dessa edição. A equipe vê a unidade, o número de chamada e a situação: disponível, emprestado, reservado ou em trânsito.</p>
-      </section>
+      </div>
     </div>
     <p class="chain-note">Renomeie uma autoridade uma vez e todas as obras ligadas mostram a nova forma. Acrescente uma edição à obra a que ela pertence, em vez de copiar o registro inteiro.</p>
   </div>
@@ -270,7 +272,7 @@
           <dd>Cadastro de leitores com campos adicionais, fiadores, renovação de inscrição, segunda via da carteirinha e fusão de cadastros duplicados. Importação por planilha. Perfis de equipe com permissões detalhadas.</dd>
         </div>
         <div>
-          <dt>Catálogo on-line (OPAC)</dt>
+          <dt>Catálogo público (OPAC)</dt>
           <dd>Busca e página de cada registro. Conta do leitor com recuperação de senha, autocadastro e alteração de dados pessoais aprovada pela equipe.</dd>
         </div>
         <div>
@@ -309,7 +311,7 @@
         </div>
         <div>
           <dt>Repositório digital</dt>
-          <dd>Arquivos digitais depositados junto à edição a que pertencem e exibidos no catálogo on-line.</dd>
+          <dd>Arquivos digitais depositados junto à edição a que pertencem e exibidos no catálogo público.</dd>
         </div>
         <div>
           <dt>Mais para o catálogo e o OPAC</dt>
@@ -371,11 +373,11 @@
     <div class="commands">
       <div>
         <h3>Linux</h3>
-        <pre><code>curl -fsSL https://raw.githubusercontent.com/PauloFBaldiFH/Elzevir/main/install.sh | bash</code></pre>
+        <pre tabindex="0"><code>curl -fsSL https://raw.githubusercontent.com/PauloFBaldiFH/Elzevir/main/install.sh | bash</code></pre>
       </div>
       <div>
         <h3>Windows, no PowerShell</h3>
-        <pre><code>irm https://raw.githubusercontent.com/PauloFBaldiFH/Elzevir/main/install.ps1 -OutFile "$env:TEMP\elzevir-install.ps1"
+        <pre tabindex="0"><code>irm https://raw.githubusercontent.com/PauloFBaldiFH/Elzevir/main/install.ps1 -OutFile "$env:TEMP\elzevir-install.ps1"
 powershell -NoProfile -ExecutionPolicy Bypass -File "$env:TEMP\elzevir-install.ps1"</code></pre>
       </div>
     </div>
@@ -394,7 +396,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File "$env:TEMP\elzevir-install.p
   <div class="wrap">
     <h2 id="koha-title">Elzevir e Koha</h2>
     <p class="prose">O Koha é o sistema de bibliotecas de código aberto que muitas bibliotecas já usam. Está em produção desde 2000 e tem módulos para todo o trabalho de uma biblioteca, da catalogação aos periódicos e às aquisições. O Elzevir toma o Koha como referência para a circulação e é testado contra ele, e difere no modelo de registro, na instalação e na interface.</p>
-    <div class="table-scroll">
+    <div class="table-scroll" role="region" aria-labelledby="koha-title" tabindex="0">
       <table>
         <caption>Comparação entre o Elzevir e o Koha</caption>
         <thead>
@@ -423,7 +425,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File "$env:TEMP\elzevir-install.p
     <div class="faq">
       <div>
         <h3>O que é o Elzevir?</h3>
-        <p>O Elzevir é um sistema integrado de gestão de bibliotecas livre e de código aberto. As bibliotecas usam o Elzevir para catalogar o acervo, emprestar exemplares, gerenciar leitores e publicar um catálogo on-line. Ele guarda os registros em BIBFRAME 2.0 e roda como um único programa no Windows ou no Linux.</p>
+        <p>O Elzevir é um sistema integrado de gestão de bibliotecas livre e de código aberto. As bibliotecas usam o Elzevir para catalogar o acervo, emprestar exemplares, gerenciar leitores e oferecer um catálogo público. Ele guarda os registros em BIBFRAME 2.0 e roda como um único programa no Windows ou no Linux.</p>
       </div>
       <div>
         <h3>O Elzevir é gratuito?</h3>
@@ -431,7 +433,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File "$env:TEMP\elzevir-install.p
       </div>
       <div>
         <h3>O Elzevir está pronto para produção?</h3>
-        <p>Ainda não. O Elzevir está em versão alfa. Catalogação, circulação, cadastro de leitores e catálogo on-line estão construídos e testados, mas o software ainda não passou por uso prolongado em bibliotecas. Teste antes com uma cópia do seu catálogo.</p>
+        <p>Ainda não. O Elzevir está em versão alfa. Catalogação, circulação, cadastro de leitores e catálogo público estão construídos e testados, mas o software ainda não passou por uso prolongado em bibliotecas. Teste antes com uma cópia do seu catálogo.</p>
       </div>
       <div>
         <h3>Posso migrar do Koha para o Elzevir?</h3>
