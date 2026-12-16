@@ -26,3 +26,8 @@ Chromium in both locales.
 test reproduced HTTP 422 for a 30-day request before implementation. It
 checks the date span without relying on the host date. Next add the pure
 date resolver, parser tests, localized guidance and fuzz coverage.
+
+b9c503d4 added the red test and specification. Implemented date resolution,
+fuzz equivalence, fixed-date tests, web integration, accessible guidance
+and roadmap notes. Next verify fuzzing, Chromium and the workspace gates,
+then remove this file before review.
