@@ -399,10 +399,10 @@ fn key_rows(
 }
 
 fn positions(key: &keys::Column) -> String {
-    match key.second {
-        Some(n) => format!("{}, {n}", key.column),
-        None => key.column.to_string(),
-    }
+    key.components()
+        .map(|n| n.to_string())
+        .collect::<Vec<_>>()
+        .join(", ")
 }
 
 fn key_row(p: &keys::Pair, t: &super::I18n) -> Vec<String> {

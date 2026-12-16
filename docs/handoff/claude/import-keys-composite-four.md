@@ -9,29 +9,30 @@ version 2's first step.
 Built on `claude/import-keys-resplit` (PR #1037), which builds on #1036.
 
 **Done:**
-- Spec bullets for tuples and the `tuples` budget.
+- Spec bullets for tuples and the `tuples` budget (14cd9c05).
+- Engine, web display and tests (next commit): `Column.third/fourth`,
+  `Column::components()`, `Budget::Tuples`, `pass::Limits`,
+  `keys/tuples.rs`, `tests/import_keys_tuples.rs`, property test against
+  version 2 for two-column tuples.
 
 **Next:**
-1. `Column` gains `third` and `fourth`; a public `components()` iterator;
-   web `positions()` joins all components.
-2. `Budget::Tuples`; buckets read (not taken) during counting and removed
-   after tuples.
-3. `keys/tuples.rs`: id pass over buckets (class split on overflow), id
-   vectors with a numeric flag bit, level 2 like v2, levels 3 and 4 by
-   covered projections, budgets (memory, visits, pairs).
-4. Tests: v2 equivalence on generated sets for two-column tuples; unary
-   equivalence with v1; three- and four-column cases; each budget.
+1. Watch CI; when green, delete this file in the last commit.
+2. Then the frequency weighting PR and the key_scale rerun (see the task's
+   working notes).
 
 **Decisions:**
 - Value numbers are exact (map on value bytes), never a hash.
 - The numeric flag is the top bit of the value number.
 - A peer whose tuples do not fit is dropped whole for tuples only.
 
-**Dead ends:** none yet.
+**Dead ends:**
+- A prefix-only growth check passed the tests; the test now has a parent
+  whose last two columns are unique so only the every-projection check
+  blocks the three-column tuple.
 
 **How to check:**
 ```sh
-cargo test --locked -p elzevir-app --test import_keys_pass --test import_keys
+cargo test --locked -p elzevir-app --test import_keys_pass --test import_keys --test import_keys_tuples
 cargo clippy --workspace --all-targets --locked -- -D warnings
 cargo xtask ci
 ```

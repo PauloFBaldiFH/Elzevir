@@ -311,7 +311,7 @@ for version 3 merges.
   distinct value of a needed column a number, exact on the value bytes,
   and a vector of those numbers by row replaces the values. A bucket whose
   numbering passes 64 MiB is split by classes as above. A tuple budget
-  bounds this work: 5 bytes per row of each needed column within 256 MiB,
+  bounds this work: a 4-byte number per row of each needed column within 256 MiB,
   64 million row visits to build indexes, and the 2,048 comparisons shared
   with single columns. A peer that does not fit is listed in `dropped`
   with `budget: "tuples"` and the count of its columns that a tuple would
