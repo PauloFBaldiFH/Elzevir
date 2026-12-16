@@ -7,6 +7,9 @@ Use only typed cells from that preview. Finish after all checks and normal integ
 
 ## Done
 
+- `c28656f3` added the application calculation. The HTML preview now carries
+  localized notes after live authorization. #1006 landed in separate import sections.
+
 - `b85e1a45` added the specification and server tests. Typed counting and unit
   tests now cover omitted labels, zero, empty, malformed, partial and large counts.
 
@@ -19,8 +22,7 @@ re-exports separately. #1007 and #241 have no overlapping files. Main CI is runn
 
 ## Next
 
-1. Add localized web notes and native disclosure.
-2. Validate the merged tree. Remove this handoff in the last commit before
+1. Validate the merged tree. Remove this handoff in the last commit before
    marking ready, then confirm required checks and integration.
 
 ## Decisions

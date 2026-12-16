@@ -236,6 +236,8 @@ pub struct ReportStudio<'a> {
     pub scope: StudioScope,
     /// Matching entities by binary dimension from one full inventory snapshot.
     pub matching_items: Option<SourceCounts>,
+    /// Localized notes for the last authorized circulation preview only.
+    pub circulation_notes: Vec<String>,
     /// Rendered preview, preserving SQL NULL as a separate value.
     pub result: Option<StudioResult>,
 }

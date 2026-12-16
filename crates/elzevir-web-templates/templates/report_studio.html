@@ -153,6 +153,12 @@
 <p>{{ t.get("studio-sampled") }} {{ data.sampled }} · {{ t.get("studio-returned") }} {{ data.rows.len() }}</p>
 {% if !scope.live() && data.partial_source %}<p>{{ t.get("studio-partial-source") }}</p>{% endif %}
 {% if !scope.live() && data.partial_result %}<p>{{ t.get("studio-partial-result") }}</p>{% endif %}
+{% if !circulation_notes.is_empty() %}
+<details id="circulation-explanation">
+<summary>{{ t.get("studio-explain") }}</summary>
+<ul>{% for note in circulation_notes %}<li>{{ note }}</li>{% endfor %}</ul>
+</details>
+{% endif %}
 <div class="studio-table"><table class="report-lines"><thead><tr>{% for name in data.columns %}<th scope="col">{{ name }}</th>{% endfor %}</tr></thead>
 <tbody>{% for row in data.rows %}<tr>{% for cell in row %}<td>{% if let Some(text) = cell %}{{ text }}{% else %}<em>NULL</em>{% endif %}</td>{% endfor %}</tr>{% endfor %}</tbody></table></div>
 {% if let Some((id, position)) = scope.next_key() %}

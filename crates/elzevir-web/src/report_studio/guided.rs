@@ -4,7 +4,7 @@
 use axum::extract::{Form, State};
 use axum::http::{HeaderMap, StatusCode, header};
 use axum::response::{IntoResponse, Response};
-use elzevir_app::reports::guided::interpret;
+use elzevir_app::reports::guided::{Comparison, interpret};
 use elzevir_app::staff::{Permission, StaffAccount};
 use elzevir_web_templates::GuidedReport;
 use serde::Deserialize;
@@ -99,4 +99,71 @@ async fn prepare(state: &AppState, headers: &HeaderMap, request: Option<Request>
         ..Input::default()
     };
     render(&screen(state, &session, &account, &input)).into_response()
+}
+
+/// Retain only the bounded definition and dates for this HTML preview.
+pub(super) fn comparison(query: &super::PreviewQuery, format: &str) -> Option<Comparison> {
+    match (query, format) {
+        (
+            super::PreviewQuery::Assigned(super::BranchQuery::Circulation(period), blocks),
+            "html",
+        ) => Some(Comparison {
+            period: *period,
+            blocks: blocks.clone(),
+        }),
+        _ => None,
+    }
+}
+
+/// Describe the executed snapshot. Edits in the browser belong to the next run.
+pub(super) fn explain(
+    t: &elzevir_web_templates::I18n,
+    comparison: &Comparison,
+    result: &elzevir_app::reports::studio::Preview,
+) -> Vec<String> {
+    use elzevir_app::reports::{catalog::Field, explanation::circulation};
+    let Some(measures) = circulation(&comparison.blocks, result) else {
+        return Vec::new();
+    };
+    let shown = result.rows.len().to_string();
+    let mut notes = vec![t.get_texts(
+        "studio-explain-scope",
+        &[
+            ("from", &comparison.period.from.to_string()),
+            ("to", &comparison.period.to.to_string()),
+            ("sampled", &result.sampled.to_string()),
+            ("shown", &shown),
+        ],
+    )];
+    if comparison.blocks.filter.is_some() {
+        notes.push(t.get("studio-explain-filter"));
+    }
+    if result.partial_source {
+        notes.push(t.get("studio-partial-source"));
+    }
+    if result.partial_result {
+        notes.push(t.get("studio-partial-result"));
+    }
+    if measures.is_empty() {
+        notes.push(t.get("studio-explain-empty"));
+    }
+    for measure in measures {
+        let label = match measure.field {
+            Field::Checkouts => "studio-explain-checkouts",
+            Field::Returns => "studio-explain-returns",
+            Field::LocalUses => "studio-explain-uses",
+            _ => return Vec::new(),
+        };
+        // Keep exact integers as decimal text even beyond Fluent's float precision.
+        notes.push(t.get_texts(
+            "studio-explain-events",
+            &[
+                ("measure", &t.get(label)),
+                ("events", &measure.events.to_string()),
+                ("active", &measure.with_activity.to_string()),
+                ("shown", &shown),
+            ],
+        ));
+    }
+    notes
 }

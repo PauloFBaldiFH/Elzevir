@@ -221,6 +221,7 @@ fn screen<'a>(
         scope: StudioScope::Preview,
         result: None,
         matching_items: None,
+        circulation_notes: Vec::new(),
     }
 }
 
@@ -672,6 +673,7 @@ async fn preview(
     if input.format == "save" {
         return save(reader, slot, account.id, input, page).await;
     }
+    let comparison = guided::comparison(&query, &input.format);
     let source = query.download_source();
     let value = input.value;
     let values = state.inner.config.fund_values;
@@ -721,6 +723,9 @@ async fn preview(
     }
     if input.format != "html" {
         return super::report_download::download(source, &input.format, &result, csv);
+    }
+    if let Some(comparison) = comparison {
+        page.circulation_notes = guided::explain(page.t, &comparison, &result);
     }
     page.result = Some(display(result));
     ([(header::CACHE_CONTROL, "no-store")], render(&page)).into_response()
