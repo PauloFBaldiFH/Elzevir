@@ -85,6 +85,8 @@
       <select id="inspect-source" name="digest">{% for member in members %}<option value="{{ member.sha256 }}">{{ member.position }} · {{ member.name }}</option>{% endfor %}</select>
       <label for="inspect-reader">{{ t.get("import-inspect-reader") }}</label>
       <select id="inspect-reader" name="reader"><option value="sql-values">SQL VALUES</option><option value="columns-csv">{{ t.get("import-evidence-csv") }}</option><option value="columns-semicolon">{{ t.get("import-evidence-semicolon") }}</option><option value="columns-tsv">{{ t.get("import-evidence-tsv") }}</option><option value="keys-csv">{{ t.get("import-keys-csv") }}</option><option value="keys-semicolon">{{ t.get("import-keys-semicolon") }}</option><option value="keys-tsv">{{ t.get("import-keys-tsv") }}</option><option value="composite-csv">{{ t.get("import-composite-csv") }}</option><option value="composite-semicolon">{{ t.get("import-composite-semicolon") }}</option><option value="composite-tsv">{{ t.get("import-composite-tsv") }}</option><option value="roles-csv">{{ t.get("import-roles-csv") }}</option><option value="roles-semicolon">{{ t.get("import-roles-semicolon") }}</option><option value="roles-tsv">{{ t.get("import-roles-tsv") }}</option><option value="marcxml-report">{{ t.get("import-inspect-xml") }}</option><option value="authority-marcxml">{{ t.get("import-authority-records") }} · MARCXML</option><option value="authority-iso">{{ t.get("import-authority-records") }} · ISO 2709</option><option value="authority-mrk">{{ t.get("import-authority-records") }} · MRK</option></select>
+      <label for="inspect-plan">{{ t.get("import-junction-input") }}</label>
+      <textarea id="inspect-plan" name="plan" rows="3" spellcheck="false"></textarea>
       <button type="submit">{{ t.get("import-inspect") }}</button>
     </form>
     <form method="post" action="/equipe/acervo/importar/{{ id }}/leitores">
@@ -181,8 +183,18 @@
       <input type="hidden" name="catalog_sha256" value="{{ catalog_sha256 }}">
       {% if next_page %}<button>{{ t.get("import-page-next") }}</button>{% else %}<button name="confirm" value="{{ stamp }}">{{ t.get("import-combined-confirm") }}</button>{% endif %}
     </form>{% endif %}
-  {% when ImportView::Inspection with { batch, member, origin, counts, headers, rows, json } %}
+  {% when ImportView::Inspection with { batch, member, origin, counts, headers, rows, json, mapping } %}
     <p><a href="/equipe/acervo/importar/{{ batch }}">{{ t.get("import-source-set") }}</a> · {{ origin }} · {{ member }}</p>
+    {% if let Some(review) = mapping %}
+      <p role="status">{{ review.status }}</p>
+      {% if let Some(plan) = review.plan %}
+        <details><summary>{{ t.get("import-junction-slots") }}</summary>
+          <ol>{% for name in review.members %}<li>{{ name }}</li>{% endfor %}</ol>
+          <label for="junction-plan">{{ t.get("import-junction-copy") }}</label>
+          <textarea readonly id="junction-plan" rows="12" spellcheck="false">{{ plan }}</textarea>
+        </details>
+      {% endif %}
+    {% endif %}
     <table><caption>{{ t.get("import-inspect") }}</caption><thead><tr><th scope="col">{{ t.get("import-inspect-measure") }}</th><th scope="col">{{ t.get("import-pg-rows") }}</th></tr></thead>
     <tbody>{% for (name, count) in counts %}<tr><th scope="row">{{ name }}</th><td>{{ count }}</td></tr>{% endfor %}</tbody></table>
     {% if !rows.is_empty() %}<table>

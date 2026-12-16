@@ -6,6 +6,7 @@ use serde::Serialize;
 use std::collections::{BTreeMap, btree_map::Entry};
 
 mod composite;
+pub mod mapping;
 pub mod roles;
 pub use composite::{Path, discover};
 

@@ -32,11 +32,14 @@ pub struct Member {
     pub authorities: u64,
     /// Class and row coverage, including unresolved probes.
     pub records: Records,
+    #[serde(skip)]
+    pub(super) binding: Option<super::mapping::Binding>,
 }
 
 impl Member {
-    fn new(member: usize, profile: Inventory) -> Self {
+    fn new(member: usize, profile: Inventory, header: &[Box<str>]) -> Self {
         Self {
+            binding: super::mapping::Binding::new(header, &profile),
             member,
             rows: profile.rows,
             catalog: profile.columns.iter().map(|c| c.embedded.catalog).sum(),
@@ -49,7 +52,7 @@ impl Member {
         self.records.rows.neither != self.rows
     }
 
-    fn conflicting(&self) -> bool {
+    pub(super) fn conflicting(&self) -> bool {
         self.has_probes()
             && (self.catalog + self.authorities != self.rows
                 || matches!(
@@ -108,7 +111,7 @@ pub enum Issue {
     ParentRecords,
 }
 
-fn columns(field: Column) -> impl Iterator<Item = usize> {
+pub(super) fn columns(field: Column) -> impl Iterator<Item = usize> {
     std::iter::once(field.column).chain(field.second)
 }
 
@@ -187,11 +190,7 @@ where
     R: IntoIterator<Item = Result<Vec<String>, E>>,
 {
     let mut search = composite::direct(child, count, open)?;
-    let members = search
-        .profiles()
-        .enumerate()
-        .map(|(i, profile)| profile.map(|p| Member::new(i + 1, p)))
-        .collect::<Result<Vec<_>, _>>()?;
+    let members = search.profiles(Member::new)?;
     let edges: Vec<_> = search
         .pairs
         .iter()

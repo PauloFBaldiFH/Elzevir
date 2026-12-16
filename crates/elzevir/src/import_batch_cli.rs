@@ -88,6 +88,9 @@ enum Step {
         sha256: String,
         #[arg(long,value_parser=["sql-values","marcxml-report","columns-csv","columns-semicolon","columns-tsv","keys-csv","keys-semicolon","keys-tsv","composite-csv","composite-semicolon","composite-tsv","roles-csv","roles-semicolon","roles-tsv","authority-marcxml","authority-iso","authority-mrk"])]
         reader: String,
+        /// Recheck a JSON junction plan with a roles reader.
+        #[arg(long)]
+        plan: Option<PathBuf>,
     },
     /// Inventory a textual `PostgreSQL` COPY dump locally and print aggregate counts as JSON.
     Inventory { file: PathBuf },
@@ -242,13 +245,14 @@ fn run_step(step: Step) -> Result<(), String> {
             revision,
             sha256,
             reader,
+            plan,
         } => (
             owner,
             BatchCommand::Inspect(
                 id,
                 revision,
                 sha256,
-                elzevir_app::import::inspection::Reader::parse(&reader)?,
+                inspection_request(&reader, plan.as_deref())?,
             ),
         ),
         Step::Movements(m) => m.movements()?,
@@ -355,6 +359,16 @@ fn source_input(file: &Path) -> Result<SourceInput, String> {
         name,
         input: Box::new(open_path(file)?),
     })
+}
+
+fn inspection_request(
+    reader: &str,
+    plan: Option<&Path>,
+) -> Result<elzevir_app::import::inspection::Request, String> {
+    let bytes = plan
+        .map(|p| crate::import_batches::read_manifest_bytes(open_path(p)?))
+        .transpose()?;
+    elzevir_app::import::inspection::Request::parse(reader, bytes.as_deref())
 }
 
 fn relation_selection(

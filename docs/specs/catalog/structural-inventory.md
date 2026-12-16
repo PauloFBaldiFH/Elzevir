@@ -286,3 +286,42 @@ cell values or lookup keys.
 cargo test --locked -p elzevir-app --test import_roles --test import_keys --test import_evidence
 cargo test --locked -p elzevir --test staff_import key_evidence
 ```
+
+## Reusing a junction mapping (phase 4f)
+
+The three roles readers can propose a version 1 review plan for a single
+junction without vetoes. Save the plan separately from the private report.
+For a new export, stage a fresh set and select the junction by its current
+digest. In Staff, copy the proposed JSON and paste it into the optional plan
+field on the new set. The equivalent CLI steps are
+
+```sh
+elzevir import inspect "$id" "$rev" --operator "$operator" --reader roles-csv --sha256 "$sha" |
+  jq -e '.report.mapping.plan' >junction.json
+elzevir import inspect "$next" "$revision" --operator "$operator" --reader roles-csv --sha256 "$digest" --plan junction.json
+```
+
+* Bind the exact declared origin and ordered, decoded header fields with
+  domain-separated SHA-256 and length-prefixed UTF-8. Treat the plan as
+  private. Hashes can reveal likely labels by guessing. Omit source names,
+  file digests, cell values, row numbers and instance identifiers.
+* Sort the whole set by header digest and record evidence. Require unique
+  slots, including for tables outside the junction, and nonblank, distinct
+  headers within each table. Distinguish ordinary
+  tables from catalog and authority records. Require a single consistent
+  record column wherever probes occur. Keep both ordered key tuples and
+  the delimiter. All positions start at one. The report maps plan slots
+  to current manifest positions separately in `members_by_slot`.
+* Recompute evidence over every row before comparing plans. A change to
+  names, order of files, row order, counts or values alone is acceptable
+  if all conditions still hold. Only exact agreement gives `compatible`.
+  Any drift or veto leaves the evidence available for review and withholds
+  a replacement plan. Request a new proposal explicitly by omitting the
+  plan. Reject malformed, oversized (over 16 KiB), unsupported or misplaced
+  plans without echoing their contents.
+* This read-only check cannot verify the declared provenance, detect a
+  change of meaning invisible to the observed structure, or authorize
+  identity, a BIBFRAME predicate, or a catalog write. Existing relation
+  plans and executable import recipes keep their separate contracts.
+
+Run the phase 4e test commands above to reproduce the checks.

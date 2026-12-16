@@ -1005,6 +1005,51 @@ fn reorder_cli_sources(data: &Path, samples: &Path, id: &str) -> (String, String
     (id, plan)
 }
 
+fn check_junction_plan(
+    page: &str,
+    report: &serde_json::Value,
+    mut inspect: Command,
+    path: &Path,
+    submit: impl Fn(&str) -> String,
+) {
+    let raw = page
+        .split_once("id=\"junction-plan\"")
+        .unwrap()
+        .1
+        .split_once('>')
+        .unwrap()
+        .1
+        .split_once("</textarea>")
+        .unwrap()
+        .0
+        .replace("&#34;", "\"");
+    assert_eq!(
+        serde_json::from_str::<serde_json::Value>(&raw).unwrap(),
+        *report.pointer("/mapping/plan").unwrap()
+    );
+    assert_eq!(report.pointer("/mapping/status").unwrap(), "proposed");
+    std::fs::write(path, &raw).unwrap();
+    let output = inspect
+        .args(["--reader", "roles-csv", "--plan"])
+        .arg(path)
+        .output()
+        .unwrap();
+    assert!(output.status.success(), "{output:?}");
+    let cli: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
+    assert_eq!(cli.pointer("/report/mapping/status").unwrap(), "compatible");
+    let replay = submit(&elzevir_web_templates::url_encode(&raw));
+    assert_status(&replay, 200);
+    assert_inspection_page(&replay, &cli);
+    let invalid = submit("secret-invalid");
+    assert_status(&invalid, 422);
+    assert!(!invalid.contains("secret-invalid"));
+    std::fs::write(path, "secret-invalid").unwrap();
+    let rejected = inspect.output().unwrap();
+    assert!(!rejected.status.success());
+    assert!(rejected.stdout.is_empty());
+    assert!(!String::from_utf8_lossy(&rejected.stderr).contains("secret-invalid"));
+}
+
 #[test]
 fn key_evidence_in_cli_and_staff_uses_every_verified_member() {
     let dir = tempfile::tempdir().unwrap();
@@ -1062,6 +1107,7 @@ fn key_evidence_in_cli_and_staff_uses_every_verified_member() {
     let t = elzevir_web_templates::I18n::english().unwrap();
     assert!(page.contains("value=\"composite-csv\""));
     assert!(page.contains("value=\"roles-csv\""));
+    assert!(page.contains("id=\"inspect-plan\""));
     let readers = ["keys-csv", "composite-csv", "roles-csv"];
     for reader in readers {
         let output = inspect(reader);
@@ -1078,6 +1124,15 @@ fn key_evidence_in_cli_and_staff_uses_every_verified_member() {
             assert_eq!(report["junctions"][0]["rows"], serde_json::json!([2, 2, 4]));
             assert_eq!(report["junctions"][0]["assessment"], "structural");
             assert!(page.contains(&t.get("import-roles-structural")));
+            let mut command = run("inspect");
+            command.args([id, "1", "--sha256", digest]);
+            check_junction_plan(
+                &page,
+                report,
+                command,
+                &dir.path().join("plan.json"),
+                |plan| submit(1, &format!("roles-csv&plan={plan}")),
+            );
         } else {
             assert!(page.contains(&t.get("import-keys-competing")));
         }
