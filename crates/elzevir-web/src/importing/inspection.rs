@@ -10,10 +10,10 @@ use elzevir_app::import::{
     batches::{BatchCommand, BatchError, BatchReply, InspectedMember, SourceReview},
     evidence::keys::roles::{self, Decision as RoleDecision, Issue},
     evidence::{Assessment, Classification, Column, Inventory, keys},
-    inspection::{Decision, Reader, Report},
+    inspection::{Decision, Report, Request},
     relations::Cardinality,
 };
-use elzevir_web_templates::ImportView;
+use elzevir_web_templates::{ImportView, JunctionMapping};
 use serde::Deserialize;
 
 #[derive(Deserialize)]
@@ -22,6 +22,7 @@ pub(super) struct Review {
     revision: u64,
     digest: String,
     reader: String,
+    plan: Option<String>,
 }
 
 pub(super) async fn preview(
@@ -33,7 +34,12 @@ pub(super) async fn preview(
     if !session.can_inventory_sources() || !tokens_match(&session.active.csrf, &form.csrf) {
         return session.error(&state, StatusCode::FORBIDDEN, "import-forbidden", None);
     }
-    let reader = match Reader::parse(&form.reader) {
+    let plan = form
+        .plan
+        .as_deref()
+        .filter(|s| !s.is_empty())
+        .map(str::as_bytes);
+    let request = match Request::parse(&form.reader, plan) {
         Ok(r) => r,
         Err(e) => return session.failure(&state, BatchError::Invalid(e)),
     };
@@ -42,7 +48,7 @@ pub(super) async fn preview(
             id,
             form.revision,
             form.digest,
-            reader,
+            request,
         ))
         .await;
     let data = match reply {
@@ -72,6 +78,7 @@ fn view(data: SourceReview<InspectedMember>, t: &super::I18n) -> Result<ImportVi
         .iter()
         .find(|m| m.position == data.report.member)
         .ok_or_else(|| BatchError::Unavailable("missing inspected member".into()))?;
+    let mapping = mapping_view(&data, t)?;
     let mut rows = Vec::new();
     let (counts, headers) = match data.report.inventory {
         Report::Authorities { inventory, .. } => (authority_counts(&inventory, t), Vec::new()),
@@ -154,6 +161,7 @@ fn view(data: SourceReview<InspectedMember>, t: &super::I18n) -> Result<ImportVi
     };
     let headers = headers.into_iter().map(|key| t.get(key)).collect();
     Ok(ImportView::Inspection {
+        mapping,
         batch: data.batch,
         origin: data.sources.origin,
         member: member.name.clone(),
@@ -162,6 +170,53 @@ fn view(data: SourceReview<InspectedMember>, t: &super::I18n) -> Result<ImportVi
         rows,
         json,
     })
+}
+
+fn mapping_view(
+    data: &SourceReview<InspectedMember>,
+    t: &super::I18n,
+) -> Result<Option<Box<JunctionMapping>>, BatchError> {
+    use keys::mapping::Status;
+    let Report::Roles {
+        mapping: Some(review),
+        ..
+    } = &data.report.inventory
+    else {
+        return Ok(None);
+    };
+    let status = t.get(match review.status {
+        Status::Proposed => "import-junction-proposed",
+        Status::Compatible => "import-junction-compatible",
+        Status::OriginChanged => "import-junction-origin",
+        Status::DelimiterChanged => "import-junction-delimiter",
+        Status::NoCandidate => "import-junction-none",
+        Status::AmbiguousLayout => "import-junction-ambiguous",
+        Status::LayoutChanged => "import-junction-layout",
+        Status::MappingChanged => "import-junction-changed",
+    });
+    let plan = review
+        .plan
+        .as_ref()
+        .map(serde_json::to_string_pretty)
+        .transpose()
+        .map_err(|_| BatchError::Unavailable("cannot encode junction plan".into()))?;
+    let members = review
+        .members_by_slot
+        .iter()
+        .map(|&position| {
+            data.sources
+                .members
+                .iter()
+                .find(|m| m.position == position)
+                .map(|m| m.name.clone())
+                .ok_or_else(|| BatchError::Unavailable("missing mapped member".into()))
+        })
+        .collect::<Result<_, _>>()?;
+    Ok(Some(Box::new(JunctionMapping {
+        status,
+        plan,
+        members,
+    })))
 }
 
 fn class_label(class: &Classification) -> &'static str {

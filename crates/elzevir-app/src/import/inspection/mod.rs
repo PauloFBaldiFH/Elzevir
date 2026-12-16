@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Read-only inventories of preserved members of a verified source set.
 use super::{
-    evidence,
+    evidence::{self, keys::mapping},
     table::{Delimiter, Encoding, TableReader},
 };
 use serde::Serialize;
@@ -61,6 +61,55 @@ impl Reader {
     }
 }
 
+/// Shared inspection parameters. Only a roles reader accepts a junction plan.
+pub struct Request {
+    reader: Reader,
+    plan: Option<Box<mapping::Plan>>,
+}
+
+impl Request {
+    /// Parse explicit parameters before opening any source.
+    /// # Errors
+    /// Reject invalid plans and incompatible readers without echoing input.
+    pub fn parse(name: &str, plan: Option<&[u8]>) -> Result<Self, String> {
+        let reader = Reader::parse(name)?;
+        if plan.is_some() && !matches!(reader, Reader::Roles(_)) {
+            return Err("junction plans require a roles reader".into());
+        }
+        Ok(Self {
+            reader,
+            plan: plan.map(mapping::Plan::parse).transpose()?.map(Box::new),
+        })
+    }
+
+    /// Inspect a verified set and compare any plan against current evidence.
+    /// # Errors
+    /// An incomplete read or exhausted budget invalidates the whole report.
+    pub fn read_set<R: BufRead>(
+        self,
+        member: usize,
+        count: usize,
+        origin: &str,
+        open: impl FnMut(usize) -> Result<R, String>,
+    ) -> Result<Report, String> {
+        let mut report = read_set(member, count, self.reader, open)?;
+        if let Report::Roles {
+            delimiter,
+            inventory,
+            mapping,
+        } = &mut report
+        {
+            *mapping = Some(Box::new(mapping::review(
+                inventory,
+                origin,
+                *delimiter,
+                self.plan.as_deref(),
+            )));
+        }
+        Ok(report)
+    }
+}
+
 /// Source-specific structural evidence without field values.
 #[derive(Serialize)]
 #[serde(tag = "reader")]
@@ -82,6 +131,9 @@ pub enum Report {
         /// Full value-free report.
         #[serde(flatten)]
         inventory: evidence::keys::roles::Report,
+        /// Present only for inspections scoped to a verified origin.
+        #[serde(skip_serializing_if = "Option::is_none")]
+        mapping: Option<Box<mapping::Review>>,
     },
     /// Profile-independent column evidence after inspecting the complete table.
     #[serde(rename = "columns")]
@@ -135,6 +187,7 @@ pub fn read_set<R: BufRead>(
         let inventory =
             evidence::keys::roles::inspect(member, count, rows).map_err(|e| e.to_string())?;
         return Ok(Report::Roles {
+            mapping: None,
             delimiter,
             inventory,
         });

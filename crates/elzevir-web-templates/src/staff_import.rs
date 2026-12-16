@@ -29,6 +29,16 @@ pub enum ImportDetail {
     Technical(String),
 }
 
+/// Review-only mapping and its correspondence with this source set.
+pub struct JunctionMapping {
+    /// Localized result of inspecting the current evidence.
+    pub status: String,
+    /// JSON for copying to another inspection.
+    pub plan: Option<String>,
+    /// Current source names in canonical plan order.
+    pub members: Vec<String>,
+}
+
 /// Contents of the import workspace.
 pub enum ImportView {
     /// Review or receipt for the complete registration selection.
@@ -114,6 +124,8 @@ pub enum ImportView {
         headers: Vec<String>,
         /// Up to fifty source locations and their structural evidence.
         rows: Vec<Vec<String>>,
+        /// Read-only proposal or reason for withholding it.
+        mapping: Option<Box<JunctionMapping>>,
         /// Complete located evidence shared with the CLI.
         json: String,
     },
