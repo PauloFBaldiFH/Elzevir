@@ -19,3 +19,8 @@ Dead ends: none.
 Check: cargo fmt --all --check, cargo clippy --workspace --all-targets
 --locked -- -D warnings, cargo xtask ci, cargo deny check, cargo nextest run
 --workspace --all-targets --locked --no-fail-fast and Chromium keyboard flow.
+
+12a0f6b6 opened draft #1014. Added the procedure and access specification
+and installed-server tests. Chromium against #1012 sent the fallback
+topic when pressing Alt+I in the request field. Next implement fixed
+topics, bilingual text and current scope verification.

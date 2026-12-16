@@ -671,3 +671,67 @@ fn guided_count_filter_runs_on_assigned_totals_with_an_editable_parameter() {
     assert_status(&propose(""), 403);
     assert_status(&run(2), 403);
 }
+
+#[test]
+fn contextual_help_for_reports_rechecks_permissions_and_branch_scope() {
+    let data = tempfile::tempdir().unwrap();
+    let db = studio_library(data.path());
+    db.execute(
+        "DELETE FROM staff_permissions WHERE permission='report_export'",
+        [],
+    )
+    .unwrap();
+    let (_server, address) = start(data.path());
+    let cir = sign_in(address, "cir");
+    let cat = sign_in(address, "cat");
+    let bar = |cookie| request(address, "GET", "/equipe/barra", cookie, "");
+    let cir_bar = bar(&cir);
+    let cat_bar = bar(&cat);
+    let token = csrf(&cir_bar);
+    let read = |topic: &str, cookie: &str, csrf: &str| {
+        let response = request(
+            address,
+            "GET",
+            &format!("/equipe/ia/ajuda/{topic}?q=PrivateSentinel"),
+            &format!("{cookie}x-elzevir-csrf: {csrf}\r\n"),
+            "",
+        );
+        assert!(response.contains("cache-control: no-store"));
+        assert!(!response.contains("PrivateSentinel") && !response.contains(token));
+        assert!(!response.contains("Biblioteca Central") && !response.contains("Anexo"));
+        response
+    };
+    let topics = [
+        (
+            "report-request",
+            "modelo?template=circulation",
+            "last month",
+        ),
+        ("report-editor", "assistente", "integer parameter"),
+        ("report-preview", "assistente", "displayed rows"),
+    ];
+    assert_status(&read("report-request", "", ""), 401);
+    for (topic, page, phrase) in topics {
+        assert_status(&read(topic, &cir, csrf(&cat_bar)), 403);
+        assert_status(&read(topic, &cat, csrf(&cat_bar)), 403);
+        let response = read(topic, &cir, token);
+        assert_status(&response, 200);
+        assert!(response.contains(phrase));
+        assert!(response.contains(&format!(r#""href":"/equipe/relatorios/estudio/{page}""#)));
+        let link = format!("/equipe/relatorios/estudio/{page}");
+        assert_status(&request(address, "GET", &link, &cir, ""), 200);
+    }
+    db.execute(
+        "DELETE FROM staff_permissions WHERE permission='report_studio'",
+        [],
+    )
+    .unwrap();
+    assert_status(&read("report-editor", &cir, token), 403);
+    db.execute("INSERT INTO staff_permissions SELECT id,'report_studio' FROM staff_accounts WHERE login='cir'", []).unwrap();
+    assert_status(&read("report-preview", &cir, token), 200);
+    db.execute("DELETE FROM report_branch_grants", []).unwrap();
+    for (topic, _, _) in topics {
+        assert_status(&read(topic, &cir, token), 403);
+    }
+    assert_status(&read("search", &cir, token), 200);
+}
