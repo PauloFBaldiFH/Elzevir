@@ -301,10 +301,17 @@ fn run_step(step: Step) -> Result<(), String> {
             BatchCommand::Cancel(id, None, acknowledge_interrupted),
         ),
     };
-    let reply =
-        crate::import_service::execute(&owner.data_dir, owner.operator, None, true, command)
+    print_reply(execute(&owner, command)?)
+}
+
+fn execute(owner: &Owner, command: BatchCommand) -> Result<BatchReply, String> {
+    // Staff decides mixed-source access from the signed-in account; the CLI
+    // applies the same rule to an existing account (B-03).
+    let mixed_access =
+        elzevir_store::cli_mixed_import_access(&owner.data_dir.join("elzevir.db"), owner.operator)
             .map_err(|error| error.to_string())?;
-    print_reply(reply)
+    crate::import_service::execute(&owner.data_dir, owner.operator, None, mixed_access, command)
+        .map_err(|error| error.to_string())
 }
 
 #[derive(Args)]

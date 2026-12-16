@@ -23,7 +23,11 @@ another object has the same name or number.
 
 The server checks class permissions, session, batch ownership, revision, and
 CSRF on every Staff operation. The CLI enforces the same personal data access
-policy and uses the same application port. Catalog access does not grant access
+policy and uses the same application port. When `--operator` names an existing
+staff account, the CLI refuses source sets (staging, preview, inspection and
+mixed review) unless the account is active and holds the permissions Staff
+requires; an ID with no staff account is a local operator, as for CLI
+registrations. Catalog access does not grant access
 to the patron grid. Restrict mixed originals and staging to staff authorized
 for the classes present, even for a bibliographic-only preview. Show counts
 and technical locations to users with inventory access. Forbid credentials,

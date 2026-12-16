@@ -755,7 +755,17 @@ fn staff_source_sets_require_current_permissions_and_complete_uploads() {
     let data = tempfile::tempdir().unwrap();
     let ana_id = account(data.path());
     let fixture = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../samples-import-tool");
-    // A pre-existing batch owned by an operator who now only has cataloguing.
+    // A pre-existing batch owned by an operator who now only has cataloguing:
+    // the CLI applies the same rule as Staff, so stage it while Ana still has
+    // patrons and circulation, then take them away.
+    let db = rusqlite::Connection::open(data.path().join("elzevir.db")).unwrap();
+    let grant = |sql: &str| {
+        for permission in ["patrons", "circulation"] {
+            db.execute(sql, rusqlite::params![ana_id.0, permission])
+                .unwrap();
+        }
+    };
+    grant("INSERT INTO staff_permissions VALUES (?1, ?2)");
     let staged = Command::new(env!("CARGO_BIN_EXE_elzevir"))
         .args(["import", "stage-set", "--data-dir"])
         .arg(data.path())
@@ -764,6 +774,8 @@ fn staff_source_sets_require_current_permissions_and_complete_uploads() {
         .output()
         .unwrap();
     assert!(staged.status.success(), "{staged:?}");
+    grant("DELETE FROM staff_permissions WHERE staff_id = ?1 AND permission = ?2");
+    drop(db);
     let staged = String::from_utf8(staged.stdout).unwrap();
     let private_id = staged.split_whitespace().nth(1).unwrap();
     let (server, address) = start(data.path());
