@@ -26,3 +26,10 @@ server tests. The focused parser test fails on the first supported clause
 before implementation. Next implement the five comparisons, verify the
 threshold is separate from definition JSON, update the fuzz invariant,
 editor, localized guidance and preview evidence.
+
+3fe8c31c recorded the failing test. Implemented bounded bilingual filter
+parsing with the Studio dictionary, edited the sole preview constructor
+and request consumer, extended fuzz invariants and added localized help.
+The initial compile needed BlockSource::Assigned around the branch source.
+Focused tests and fuzzing are running. Next verify browser behavior and
+workspace checks, then remove this handoff and request review.
