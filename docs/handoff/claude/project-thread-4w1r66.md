@@ -22,19 +22,23 @@ Done means:
 
 ## Done
 
-Nothing is committed yet besides this file.
+- `0988659`: the live examples. Cover thumbnails and their note under
+  `assets/site/covers/`, `assets/site/cords.js` (a copy of the product's
+  module), the canvas and listing styles in `assets/site/site.css` scoped to
+  `.catalog-demo`, the hero canvas and the three-row listing in both pages,
+  the updated texts of the `#bibframe` section and captions, the JSON-LD
+  without `screenshot`, and the five screenshot files removed.
+- `cargo xtask ci` and `cargo fmt --all --check` pass on that commit. A
+  structural check of both pages passes too: balanced tags, every icon has its
+  symbol, every `data-parent` names a block of the same canvas, the label
+  count matches the parent count, and both pages have the same structure.
 
 ## Next
 
-1. Add the cover thumbnails under `assets/site/covers/`.
-2. Add `assets/site/cords.js`, a copy of
-   `crates/elzevir-web/assets/elzevir-cords.js`.
-3. Port the canvas and listing styles into `assets/site/site.css`, scoped to
-   `.catalog-demo`.
-4. Replace the hero figure and the listing figure in both pages.
-5. Update the texts, the JSON-LD and the print styles, and remove the unused
-   screenshots.
-6. Run the checks, then delete this file in the last commit.
+1. Paulo looks at the pages (a private preview exists) and releases the pull
+   request. Nobody has seen the examples rendered yet: see "Dead ends".
+2. Fix what he or the checks find.
+3. Delete this file in the last commit.
 
 ## Decisions
 
@@ -56,6 +60,12 @@ Nothing is committed yet besides this file.
 - Hero record: "The elite" / "A elite" (a Hub, three authorities, one
   edition, four items). Listing: "Sun zi bing fa", "The darkest hour" and
   "A influenza espanhola e a cidade planejada" (the last one has no Hub).
+- **The hero canvas is wider than the text column** (up to 88rem), because
+  the product's canvas takes the whole window and the blocks need the room.
+- **The markup of both pages comes from one generator** kept outside the
+  repository, so the two languages cannot drift. Edit both pages together.
+- **Cords start at 68rem**, not at the product's 60rem, because the page's
+  column is narrower than the product's window.
 
 ## Dead ends
 
