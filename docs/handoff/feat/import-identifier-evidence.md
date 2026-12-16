@@ -1,0 +1,34 @@
+# Phase 4h · Bibliographic identifier evidence
+
+## Goal
+
+Detect ISSN and DOI values in source tables even with unfamiliar headings. Make the evidence and explicit review available through the existing private CLI and Staff reader. No catalog writes or identity decisions.
+
+## Done
+
+The base e0324848 includes #1006. Checked the native identifier model, the private inspection and the concurrent report work in #1008. Only unrelated Fluent keys overlap.
+
+## Next
+
+1. Specify full-cell evidence, confidence limits and how old plans are invalidated. Add failing tests.
+2. Reuse the native ISSN checksum, extend value evidence and bind explicit decisions to the new version. Show counts in Staff.
+3. Check CLI and authenticated Staff equivalence, the full workspace, cross targets and reference data. Attach evidence and remove this file before marking ready.
+
+## Decisions and dead ends
+
+A checksum alone is weak for short numeric keys. Keep alternatives and withhold likely status on weak or mixed signals. The editor accepts arbitrary DOI text, so it cannot serve as a content detector. Keep DOI syntax evidence separate from registry verification. Leave sheet write profiles and authority identities unchanged.
+
+## How to check
+
+Run from the repository root.
+
+```sh
+cargo test --locked -p elzevir-app --test import_evidence --test import_fields --test import_roles --test import_keys
+cargo test --locked -p elzevir --test staff_import field_review
+cargo fmt --all --check
+cargo clippy --workspace --all-targets --locked -- -D warnings
+cargo xtask ci
+cargo deny check
+cargo nextest run --workspace --all-targets --locked --no-fail-fast
+cargo check --locked -p elzevir-app --all-targets --target x86_64-pc-windows-msvc --target aarch64-pc-windows-msvc --target aarch64-unknown-linux-gnu
+```
