@@ -11,6 +11,10 @@ targets, and remove the #1009 handoff file that reached `main`.
 
 Branch started from `main` at d7cd6d7b, which already contains #1009 (632030d3).
 
+- 81916f45, 37958255: this handoff and the approved plan.
+- Staff column evidence now shows ISSN and DOI counts (`crates/elzevir-web/src/importing/inspection.rs`, keys `import-evidence-issn` and `import-evidence-doi` beside `import-evidence-isbn` in both languages). The field review help now names ISSN and DOI, which #1009 already accepted as targets.
+- `staff_import.rs`: the inspection test table gained ISSN and DOI columns, with CLI counts and Staff labels checked; the field review test maps an ISSN column and replays the plan in the CLI.
+
 ## Context from the conversation with Paulo (2026-12-16)
 
 This section exists only here. A later agent cannot read the chat, so it is
@@ -115,11 +119,9 @@ production lines and 12k test lines in paths containing "import".
 
 ## Next
 
-1. Read how Staff renders the column evidence and the field plan.
-2. Add ISSN and DOI counts to the Staff view and the Fluent messages beside the ISBN ones.
-3. Extend `crates/elzevir/tests/staff_import.rs` so Staff and the CLI give the same identifier evidence.
-4. Run the focused suites and the checks in `CLAUDE.md`; try the cross targets.
-5. Delete `docs/handoff/feat/import-identifier-evidence.md` and this file in the last commit.
+1. Build and run the two changed `staff_import` tests; fix what fails.
+2. Run the focused suites and the checks in `CLAUDE.md`; try the cross targets.
+3. Delete `docs/handoff/feat/import-identifier-evidence.md` and this file in the last commit.
 
 ## Decisions
 

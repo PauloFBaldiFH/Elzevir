@@ -1180,7 +1180,9 @@ fn field_review_rechecks_staff_decisions_in_the_cli_and_rejects_ambiguous_forms(
     };
     let file = dir.path().join("opaque");
     let peer = dir.path().join("peer");
-    let data = "Titre,opaque,secret\nBook,9780306406157,0001\nOther,9780140328721,0002\n";
+    let data = "Titre,opaque,secret,serial\n\
+        Book,9780306406157,0001,0317-8471\n\
+        Other,9780140328721,0002,2049-3630\n";
     std::fs::write(&file, data).unwrap();
     std::fs::write(&peer, "another").unwrap();
     let output = run("stage-set")
@@ -1217,13 +1219,14 @@ fn field_review_rechecks_staff_decisions_in_the_cli_and_rejects_ambiguous_forms(
         .unwrap()
         .0;
     let picks = format!(
-        "&binding={binding}&target-2=Instance.catalog.isbn&target-1=Work.title&target-3=preserve"
+        "&binding={binding}&target-2=Instance.catalog.isbn&target-1=Work.title&target-3=preserve\
+         &target-4=Instance.catalog.issn"
     );
     assert_status(&submit(2, &picks), 409);
     for bad in [
         format!("{picks}&target-1=secret"),
         format!("{picks}&plan=secret"),
-        picks.replace("target-2", "target-4"),
+        picks.replace("target-2", "target-5"),
         picks.replace("Work.title", "secret"),
     ] {
         let rejected = submit(1, &bad);
@@ -1233,7 +1236,7 @@ fn field_review_rechecks_staff_decisions_in_the_cli_and_rejects_ambiguous_forms(
     let page = submit(1, &picks);
     assert_status(&page, 200);
     assert_eq!(header(&page, "cache-control"), "no-store");
-    for hidden in ["secret", "9780306406157", "Titre"] {
+    for hidden in ["secret", "9780306406157", "0317-8471", "Titre"] {
         assert!(!page.contains(hidden));
     }
     let raw = inspection_plan(&page, "field-plan");
@@ -1276,12 +1279,12 @@ fn inspected_source_is_private_scoped_and_identical_in_cli_and_staff() {
     let table = dir.path().join("opaque");
     std::fs::write(
         &table,
-        br#"secret,q
+        br#"secret,q,issn,doi
 9780306406157,"=LDR  00000nam a2200000 a 4500
-=245  10$asecret"
+=245  10$asecret",0317-8471,10.1000/182
 9780140328721,"=LDR  00000nz  a2200000n  4500
-=100  1\$asecret"
-9780321496942,<secret
+=100  1\$asecret",2049-3630,10.1038/nphys1170
+9780321496942,<secret,1050-124X,10.1016/j.cell.2009.01.002
 "#,
     )
     .unwrap();
@@ -1375,9 +1378,15 @@ fn assert_inspection_page(page: &str, cli: &serde_json::Value) {
         .and_then(serde_json::Value::as_str)
         == Some("columns")
     {
-        assert!(!page.contains("9780306406157"));
+        for raw in ["9780306406157", "0317-8471", "10.1000/182"] {
+            assert!(!page.contains(raw));
+        }
         assert!(page.contains("Instance.catalog.isbn"));
+        assert!(page.contains("Instance.catalog.issn"));
+        assert!(page.contains("Instance.catalog.doi"));
         let t = elzevir_web_templates::I18n::english().unwrap();
+        assert!(page.contains(&t.get("import-evidence-issn")));
+        assert!(page.contains(&t.get("import-evidence-doi")));
         assert!(page.contains(&t.get("import-evidence-likely")));
         assert!(page.contains(&t.get("import-evidence-mixed")));
         assert!(page.contains(&t.get("import-evidence-review-records")));
@@ -1391,6 +1400,19 @@ fn assert_inspection_page(page: &str, cli: &serde_json::Value) {
                 .and_then(serde_json::Value::as_u64),
             Some(1)
         );
+        for (pointer, count) in [
+            ("/report/columns/2/valid_issns", 3),
+            ("/report/columns/2/hyphenated_issns", 3),
+            ("/report/columns/3/doi_patterns", 3),
+            ("/report/columns/0/valid_issns", 0),
+            ("/report/columns/2/valid_isbns", 0),
+        ] {
+            assert_eq!(
+                cli.pointer(pointer).and_then(serde_json::Value::as_u64),
+                Some(count),
+                "{pointer}"
+            );
+        }
     }
     assert_eq!(inspection_json(page), *cli);
     assert!(!page.contains("secret"));

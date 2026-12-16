@@ -450,13 +450,15 @@ fn evidence_counts(inventory: &Inventory, t: &super::I18n) -> Vec<(String, u64)>
     .collect()
 }
 
-const COLUMN_HEADERS: [&str; 9] = [
+const COLUMN_HEADERS: [&str; 11] = [
     "import-columns-header",
     "import-evidence-filled",
     "import-evidence-distinct",
     "import-evidence-zeroes",
     "import-evidence-label",
     "import-evidence-isbn",
+    "import-evidence-issn",
+    "import-evidence-doi",
     "import-evidence-targets",
     "import-evidence-records",
     "import-rel-outcome",
@@ -480,6 +482,8 @@ fn column_row(c: &Column, t: &super::I18n) -> Vec<String> {
         c.leading_zeroes.to_string(),
         c.header_target.clone().unwrap_or_default(),
         c.valid_isbns.to_string(),
+        c.valid_issns.to_string(),
+        c.doi_patterns.to_string(),
         c.candidates.join(", "),
         if e.is_empty() {
             String::new()
