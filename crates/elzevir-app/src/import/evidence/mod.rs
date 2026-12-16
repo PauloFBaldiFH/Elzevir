@@ -111,6 +111,14 @@ struct Accumulator {
     invalid_isbns: BTreeSet<String>,
     /// Cells whose check digit passes behind the 979-0 music prefix.
     ismn_prefixes: u64,
+    /// Distinct ISSNs that carry weight, and whether one was hyphenated.
+    issn_values: BTreeMap<String, bool>,
+    /// Distinct ISSN-shaped spellings whose check digit fails.
+    invalid_issns: BTreeSet<String>,
+    /// Cells holding the all-zero ISSN placeholder.
+    issn_placeholders: u64,
+    /// Distinct DOI names, folded to ASCII lowercase, that carry weight.
+    doi_values: BTreeSet<String>,
 }
 
 impl Accumulator {

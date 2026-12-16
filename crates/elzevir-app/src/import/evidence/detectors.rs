@@ -7,7 +7,7 @@
 use serde::Serialize;
 
 /// Name and revision of the rules below, reported with every inventory.
-pub const DEFINITION: &str = "identifiers-1";
+pub const DEFINITION: &str = "identifiers-2";
 
 /// log2(λ / (1 − λ)) for λ = 0.05, the share of identifier columns expected
 /// among all columns.
@@ -42,8 +42,8 @@ pub(super) struct Feature {
     pub weight: i32,
 }
 
-/// A heading that names the destination.
-pub(super) const ISBN_HEADING: Feature = Feature {
+/// A heading that names the destination, for every scheme.
+pub(super) const HEADING: Feature = Feature {
     name: "heading",
     m: (9, 10),
     u: (1, 50),
@@ -68,8 +68,8 @@ pub(super) const ISBN10: Feature = Feature {
     weight: 344,
 };
 
-/// A distinct ISBN-shaped value whose check digit fails.
-pub(super) const ISBN_INVALID: Feature = Feature {
+/// A distinct value shaped like the scheme whose check digit fails.
+pub(super) const INVALID_CHECK_DIGIT: Feature = Feature {
     name: "invalid_check_digit",
     m: (1, 100),
     u: (10, 11),
@@ -79,6 +79,38 @@ pub(super) const ISBN_INVALID: Feature = Feature {
 /// A 979-0 value is a printed music number (ISMN), never an ISBN, so u is
 /// zero for ISBN and the feature refutes it.
 pub(super) const ISMN_PREFIX: &str = "ismn_prefix";
+
+/// A distinct valid ISSN written with its hyphen or space after digit four.
+/// u is high on purpose: year ranges such as 1998-2005 pass one time in
+/// eleven.
+pub(super) const ISSN_HYPHENATED: Feature = Feature {
+    name: "issn_check_digit_hyphenated",
+    m: (4, 5),
+    u: (1, 50),
+    weight: 532,
+};
+
+/// A distinct valid ISSN written as eight characters. Any eight-digit code
+/// passes the check digit one time in eleven.
+pub(super) const ISSN_COMPACT: Feature = Feature {
+    name: "issn_check_digit_compact",
+    m: (1, 2),
+    u: (1, 11),
+    weight: 246,
+};
+
+/// The all-zero ISSN is a placeholder, never a serial number, so it refutes
+/// ISSN.
+pub(super) const ISSN_PLACEHOLDER: &str = "issn_placeholder";
+
+/// A distinct bare DOI name in the conservative syntax of the spec. It makes
+/// no claim about registration.
+pub(super) const DOI_SYNTAX: Feature = Feature {
+    name: "doi_syntax",
+    m: (99, 100),
+    u: (1, 100),
+    weight: 663,
+};
 
 /// How a column's evidence for one destination adds up.
 #[derive(Clone, Serialize)]
@@ -148,7 +180,15 @@ mod tests {
 
     #[test]
     fn weights_match_their_probabilities() {
-        for f in [ISBN_HEADING, ISBN13, ISBN10, ISBN_INVALID] {
+        for f in [
+            HEADING,
+            ISBN13,
+            ISBN10,
+            INVALID_CHECK_DIGIT,
+            ISSN_HYPHENATED,
+            ISSN_COMPACT,
+            DOI_SYNTAX,
+        ] {
             assert_eq!(f.weight, centibits(f.m, f.u), "{}", f.name);
         }
         assert_eq!(PRIOR, centibits((1, 20), (19, 20)));
@@ -163,7 +203,7 @@ mod tests {
         };
         let h = Hypothesis::new(
             "Instance.catalog.isbn",
-            vec![one("heading", ISBN_HEADING.weight), one("x", ISBN13.weight)],
+            vec![one("heading", HEADING.weight), one("x", ISBN13.weight)],
         );
         assert_eq!(h.score, 787);
         assert!(!h.passes_threshold);

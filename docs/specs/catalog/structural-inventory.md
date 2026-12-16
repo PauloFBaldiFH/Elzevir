@@ -416,8 +416,8 @@ cargo test --locked -p elzevir --test staff_import field_review
 ## Identifier detector contract (version 4)
 
 Status: accepted with [ADR 0013](../../adr/0013-identifier-detector-contract.md)
-(Paulo, 2026-12-16) for roadmap step 4i. ISBN follows it from evidence
-version 4; ISSN and DOI keep the version 3 rules above until they move to it.
+(Paulo, 2026-12-16) for roadmap step 4i. ISBN, ISSN and DOI follow it from
+evidence version 4.
 
 Version 4 keeps the destinations, coverage rules, vetoes and privacy rules
 of version 3 and changes how a column earns a likely proposal.
@@ -451,32 +451,48 @@ of version 3 and changes how a column earns a likely proposal.
 - The evidence version becomes 4. Plans reviewed under version 3 need a
   fresh review. The version 3 counters remain in the output for now.
 
-### Definition `identifiers-1`
+### Definition `identifiers-2`
 
-ISBN follows this contract. ISSN and DOI keep the version 3 rules until
-they move to it, and Staff does not list the contributions yet.
+Definition `identifiers-1` covered ISBN alone; `identifiers-2` adds ISSN
+and DOI and keeps every ISBN value. Staff does not list the contributions
+yet.
 
 | Value | m | u | Centibits |
 |---|---|---|---|
 | Prior, λ = 1/20 | | | −425 |
 | Threshold | | | 1000 |
-| `heading` names ISBN | 9/10 | 1/50 | +549 |
+| `heading` names the destination | 9/10 | 1/50 | +549 |
 | `isbn13_check_digit`, per distinct value | 99/100 | 1/100 | +663 |
 | `isbn10_check_digit`, per distinct value | 99/100 | 1/11 | +344 |
 | `invalid_check_digit`, per distinct spelling | 1/100 | 10/11 | −651 |
-| `ismn_prefix` (979-0), per cell | | 0 | refutes |
+| `ismn_prefix` (979-0), per cell | | 0 | refutes ISBN |
+| `issn_check_digit_hyphenated`, per distinct value | 4/5 | 1/50 | +532 |
+| `issn_check_digit_compact`, per distinct value | 1/2 | 1/11 | +246 |
+| `issn_placeholder` (all zeros), per cell | | 0 | refutes ISSN |
+| `doi_syntax`, per distinct name | 99/100 | 1/100 | +663 |
 
-A distinct value seen in both forms counts as ISBN-13. Up to 16 distinct
-values and 16 distinct failing spellings carry weight. An ISBN-shaped
-spelling has ten or thirteen digits, a final X allowed for ten, with
-optional hyphens or spaces. A 979-0 value no longer counts as a valid ISBN.
+A distinct value seen in both forms counts as ISBN-13, and an ISSN seen
+with and without its hyphen or space counts as hyphenated. DOI names fold
+ASCII case before counting. Up to 16 distinct values and 16 distinct
+failing spellings carry weight per scheme. An ISBN-shaped spelling has ten
+or thirteen digits, a final X allowed for ten, with optional hyphens or
+spaces. An ISSN-shaped spelling has eight characters, a final X allowed,
+with an optional hyphen or space after the fourth. A 979-0 value no longer
+counts as a valid ISBN. The u for a hyphenated ISSN is high on purpose:
+year ranges such as 1998-2005 pass the check digit one time in eleven.
 
 What this means for a column with no other veto:
 
-- A heading and one value: at most 787, so ambiguous (closes B-12).
-- A heading and two distinct ISBN-13 values: 1450, likely.
-- No heading: three distinct ISBN-13 values (1564) are likely, two (901)
-  are not, and ISBN-10 values alone need at least five.
+- A heading and one value: ISBN at most 787, ISSN at most 656 and DOI 787,
+  so ambiguous (closes B-12 for all three).
+- A heading and two distinct values: ISBN-13 1450, hyphenated ISSN 1188 and
+  DOI 1450, likely.
+- No heading: three distinct ISBN-13 values (1564), hyphenated ISSNs (1171)
+  or DOI names (1564) are likely, two are not, and ISBN-10 values alone need
+  at least five.
+- Compact ISSNs need a heading and four distinct values (1108). Without a
+  heading, the version 3 rule still requires every value to be hyphenated
+  for a likely proposal, whatever the score.
 
 The false-positive rate on synthetic numeric columns is measured in a later
 step of 4i.

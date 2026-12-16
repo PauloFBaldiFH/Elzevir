@@ -1,20 +1,22 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Combine whole-cell identifier evidence with heading and table evidence.
-//! ISBN follows the weighted contract of ADR 0013; ISSN and DOI keep the
-//! version 3 rules until they move to it.
+//! ISBN, ISSN and DOI follow the weighted contract of ADR 0013.
 use super::detectors::{
-    Contribution, DISTINCT_CAP, Hypothesis, ISBN_HEADING, ISBN_INVALID, ISBN10, ISBN13, ISMN_PREFIX,
+    Contribution, DISTINCT_CAP, DOI_SYNTAX, HEADING, Hypothesis, INVALID_CHECK_DIGIT, ISBN10,
+    ISBN13, ISMN_PREFIX, ISSN_COMPACT, ISSN_HYPHENATED, ISSN_PLACEHOLDER,
 };
 use super::{Accumulator, Assessment, Column, Scheme};
 use elzevir_domain::capture::capture_isbn;
+use std::collections::BTreeMap;
 
 const MIN_EXAMPLES: usize = 3;
 
 impl Accumulator {
     pub(super) fn observe_identifier(&mut self, text: &str) {
-        // Every cell is an ISBN candidate, whatever its length or another
-        // scheme's reading of it.
+        // Every cell is a candidate for every scheme, whatever its length
+        // or another scheme's reading of it.
         self.observe_isbn(text);
+        self.observe_issn_shape(text);
         let c = &mut self.column;
         let Some((scheme, value)) = Scheme::recognize(text) else {
             return;
@@ -26,10 +28,15 @@ impl Accumulator {
                 if text.contains('-') {
                     c.hyphenated_issns += 1;
                 }
+                // The feature also accepts the space the spec allows.
+                remember(&mut self.issn_values, &value, text.len() == 9);
                 (&mut self.issns, &mut c.canonical_issns_up_to_three)
             }
             Scheme::Doi => {
                 c.doi_patterns += 1;
+                if self.doi_values.len() < DISTINCT_CAP {
+                    self.doi_values.insert(value.clone());
+                }
                 (&mut self.dois, &mut c.canonical_dois_up_to_three)
             }
         };
@@ -62,53 +69,130 @@ impl Accumulator {
             self.isbns.insert(key.clone());
             c.canonical_isbns_up_to_three = self.isbns.len();
         }
-        if self.isbn_values.len() < DISTINCT_CAP || self.isbn_values.contains_key(&key) {
-            *self.isbn_values.entry(key).or_default() |= thirteen;
+        remember(&mut self.isbn_values, &key, thirteen);
+    }
+
+    /// Count the ISSN spellings that `Scheme::recognize` rejects: the
+    /// all-zero placeholder and failing check digits.
+    fn observe_issn_shape(&mut self, text: &str) {
+        let Some(compact) = issn_shaped(text) else {
+            return;
+        };
+        if compact == "00000000" {
+            self.issn_placeholders += 1;
+        } else if !matches!(Scheme::recognize(text), Some((Scheme::Issn, _)))
+            && self.invalid_issns.len() < DISTINCT_CAP
+        {
+            self.invalid_issns.insert(compact);
         }
     }
 
     /// Close the column and add its weighted hypotheses.
     pub(super) fn finish(self) -> Column {
         let mut c = self.column;
-        let mut features = Vec::new();
-        let mut add = |name, count: usize, weight| {
-            if count > 0 {
-                features.push(Contribution {
-                    name,
-                    count: u64::try_from(count).unwrap_or(u64::MAX),
-                    weight,
-                });
+        let heading =
+            |scheme: Scheme| usize::from(c.header_target.as_deref() == Some(scheme.target()));
+        let isbn13 = flagged(&self.isbn_values);
+        let issn_hyphenated = flagged(&self.issn_values);
+        let hypotheses = [
+            (
+                Scheme::Isbn,
+                vec![
+                    weighed(HEADING.name, heading(Scheme::Isbn), HEADING.weight),
+                    weighed(ISBN13.name, isbn13, ISBN13.weight),
+                    weighed(ISBN10.name, self.isbn_values.len() - isbn13, ISBN10.weight),
+                    weighed(
+                        INVALID_CHECK_DIGIT.name,
+                        self.invalid_isbns.len(),
+                        INVALID_CHECK_DIGIT.weight,
+                    ),
+                    refuting(ISMN_PREFIX, self.ismn_prefixes),
+                ],
+            ),
+            (
+                Scheme::Issn,
+                vec![
+                    weighed(HEADING.name, heading(Scheme::Issn), HEADING.weight),
+                    weighed(
+                        ISSN_HYPHENATED.name,
+                        issn_hyphenated,
+                        ISSN_HYPHENATED.weight,
+                    ),
+                    weighed(
+                        ISSN_COMPACT.name,
+                        self.issn_values.len() - issn_hyphenated,
+                        ISSN_COMPACT.weight,
+                    ),
+                    weighed(
+                        INVALID_CHECK_DIGIT.name,
+                        self.invalid_issns.len(),
+                        INVALID_CHECK_DIGIT.weight,
+                    ),
+                    refuting(ISSN_PLACEHOLDER, self.issn_placeholders),
+                ],
+            ),
+            (
+                Scheme::Doi,
+                vec![
+                    weighed(HEADING.name, heading(Scheme::Doi), HEADING.weight),
+                    weighed(DOI_SYNTAX.name, self.doi_values.len(), DOI_SYNTAX.weight),
+                ],
+            ),
+        ];
+        for (scheme, features) in hypotheses {
+            let features: Vec<Contribution> = features.into_iter().flatten().collect();
+            if !features.is_empty() {
+                c.hypotheses
+                    .push(Hypothesis::new(scheme.target(), features));
             }
-        };
-        let named = c.header_target.as_deref() == Some(Scheme::Isbn.target());
-        add(
-            ISBN_HEADING.name,
-            usize::from(named),
-            Some(ISBN_HEADING.weight),
-        );
-        let thirteen = self.isbn_values.values().filter(|t| **t).count();
-        add(ISBN13.name, thirteen, Some(ISBN13.weight));
-        add(
-            ISBN10.name,
-            self.isbn_values.len() - thirteen,
-            Some(ISBN10.weight),
-        );
-        add(
-            ISBN_INVALID.name,
-            self.invalid_isbns.len(),
-            Some(ISBN_INVALID.weight),
-        );
-        add(
-            ISMN_PREFIX,
-            usize::try_from(self.ismn_prefixes).unwrap_or(usize::MAX),
-            None,
-        );
-        if !features.is_empty() {
-            c.hypotheses
-                .push(Hypothesis::new(Scheme::Isbn.target(), features));
         }
         c
     }
+}
+
+/// Keep a distinct value up to the cap, noting whether any spelling of it
+/// carried the flag (13 digits for ISBN, a hyphen for ISSN).
+fn remember(values: &mut BTreeMap<String, bool>, key: &str, flag: bool) {
+    if let Some(seen) = values.get_mut(key) {
+        *seen |= flag;
+    } else if values.len() < DISTINCT_CAP {
+        values.insert(key.to_owned(), flag);
+    }
+}
+
+fn flagged(values: &BTreeMap<String, bool>) -> usize {
+    values.values().filter(|flag| **flag).count()
+}
+
+fn weighed(name: &'static str, count: usize, weight: i32) -> Option<Contribution> {
+    (count > 0).then(|| Contribution {
+        name,
+        count: u64::try_from(count).unwrap_or(u64::MAX),
+        weight: Some(weight),
+    })
+}
+
+fn refuting(name: &'static str, cells: u64) -> Option<Contribution> {
+    (cells > 0).then_some(Contribution {
+        name,
+        count: cells,
+        weight: None,
+    })
+}
+
+/// Eight digits (a final X allowed), with an optional hyphen or space after
+/// digit four: a spelling that claims to be an ISSN. Returns the compact
+/// uppercase form.
+fn issn_shaped(text: &str) -> Option<String> {
+    let mut compact = text.to_ascii_uppercase();
+    if compact.len() == 9 && matches!(compact.as_bytes().get(4), Some(b'-' | b' ')) {
+        compact.remove(4);
+    }
+    let (last, body) = compact.as_bytes().split_last()?;
+    (compact.len() == 8
+        && body.iter().all(u8::is_ascii_digit)
+        && (last.is_ascii_digit() || *last == b'X'))
+        .then_some(compact)
 }
 
 /// Ten or thirteen digits (a final X allowed), with optional hyphens or
@@ -150,24 +234,19 @@ impl Column {
         }
     }
 
+    /// A likely proposal needs the scheme's hypothesis to pass its
+    /// threshold; the heading alone never corroborates (ADR 0013).
     fn corroborated(&self, scheme: Scheme) -> bool {
-        if matches!(scheme, Scheme::Isbn) {
-            return self
+        // Version 3 veto kept: without an ISSN heading, every value must be
+        // hyphenated, because any eight-digit code passes one time in eleven.
+        let issn_veto = matches!(scheme, Scheme::Issn)
+            && self.header_target.as_deref() != Some(scheme.target())
+            && self.hyphenated_issns != self.filled;
+        !issn_veto
+            && self
                 .hypotheses
                 .iter()
-                .any(|h| h.target == scheme.target() && h.passes_threshold);
-        }
-        if self.header_target.as_deref() == Some(scheme.target()) {
-            return true;
-        }
-        match scheme {
-            Scheme::Isbn => false,
-            Scheme::Issn => {
-                self.hyphenated_issns == self.filled
-                    && self.canonical_issns_up_to_three == MIN_EXAMPLES
-            }
-            Scheme::Doi => self.canonical_dois_up_to_three == MIN_EXAMPLES,
-        }
+                .any(|h| h.target == scheme.target() && h.passes_threshold)
     }
 
     pub(super) fn assess(&self, rows: u64) -> Assessment {

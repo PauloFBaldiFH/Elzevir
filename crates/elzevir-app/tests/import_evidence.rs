@@ -16,7 +16,7 @@ fn opaque_fields_use_all_rows_without_exposing_the_header_or_values() {
     let report = inspect("columns-csv", data).unwrap();
     assert_eq!(report["rows"], 3);
     assert_eq!(report["version"], 4);
-    assert_eq!(report["detectors"], "identifiers-1");
+    assert_eq!(report["detectors"], "identifiers-2");
     let columns = &report["columns"];
     assert_eq!(columns[0]["candidates"], json!(["Instance.catalog.isbn"]));
     assert_eq!(columns[0]["assessment"], "likely");
@@ -293,7 +293,9 @@ fn opaque_serials_and_dois_need_independent_complete_spellings() {
 #[test]
 fn labels_sparsity_and_canonical_duplicates_limit_identifier_evidence() {
     for (name, values, expected) in [
-        ("ISSN", "2434 561x", "likely"),
+        // One row under a heading stays below the threshold (B-12).
+        ("ISSN", "2434 561x", "ambiguous"),
+        ("ISSN", "2434 561x\n0378-5955", "likely"),
         (
             "ISSN",
             "0000-0000\n0378-5956\n0378-5955 note",
@@ -301,7 +303,8 @@ fn labels_sparsity_and_canonical_duplicates_limit_identifier_evidence() {
         ),
         ("x", "03785955\n2434561X\n20493630", "ambiguous"),
         ("x", "2434-561X\n2434-561x\n0378-5955", "ambiguous"),
-        ("DOI", "10.1234/journal_1", "likely"),
+        ("DOI", "10.1234/journal_1", "ambiguous"),
+        ("DOI", "10.1234/journal_1\n10.1234/journal_2", "likely"),
         (
             "DOI",
             "10.123/x\n10.1234567890/a\n10.1000/\n10.1000/x note",
@@ -319,6 +322,66 @@ fn labels_sparsity_and_canonical_duplicates_limit_identifier_evidence() {
         let r = inspect("columns-tsv", &format!("{name}\n{values}\n")).unwrap();
         assert_eq!(r["columns"][0]["assessment"], expected, "{r}");
     }
+}
+
+#[test]
+fn issn_and_doi_hypotheses_weigh_spellings_and_refute_the_placeholder() {
+    let score = |name: &str, values: &str| {
+        let r = inspect("columns-tsv", &format!("{name}\n{values}\n")).unwrap();
+        let column = &r["columns"][0];
+        (
+            column["assessment"].as_str().unwrap().to_owned(),
+            column["hypotheses"][0]["score"].as_i64().unwrap(),
+        )
+    };
+    // Three hyphenated values without a heading reach the threshold, two
+    // do not.
+    assert_eq!(
+        score("x", "0378-5955\n2434-561X\n2049-3630"),
+        ("likely".to_owned(), -425 + 3 * 532)
+    );
+    assert_eq!(
+        score("x", "0378-5955\n2434-561X"),
+        ("ambiguous".to_owned(), -425 + 2 * 532)
+    );
+    // Compact values weigh less, and without a hyphen and a heading the
+    // column is not even proposed as ISSN (version 3 veto).
+    assert_eq!(
+        score("ISSN", "03785955\n2434561X\n20493630"),
+        ("ambiguous".to_owned(), -425 + 549 + 3 * 246)
+    );
+    assert_eq!(
+        score("ISSN", "03785955\n2434561X\n20493630\n00287644"),
+        ("likely".to_owned(), -425 + 549 + 4 * 246)
+    );
+    // Without a heading, compact values never make ISSN likely, however
+    // many there are.
+    let compact: Vec<String> = (0..8)
+        .map(|n| issn_with_check_digit(&format!("1234{n:03}")))
+        .collect();
+    let r = inspect("columns-tsv", &format!("x\n{}\n", compact.join("\n"))).unwrap();
+    assert_eq!(r["columns"][0]["hypotheses"][0]["passes_threshold"], true);
+    assert_eq!(r["columns"][0]["assessment"], "ambiguous");
+    // A failing check digit counts against ISSN.
+    assert_eq!(
+        score("ISSN", "0378-5955\n2434-561X\n0378-5956"),
+        ("ambiguous".to_owned(), -425 + 549 + 2 * 532 - 651)
+    );
+    // DOI names fold case before counting.
+    assert_eq!(
+        score("x", "10.1234/a\n10.1234/A\n10.1234/b\n10.1234/c"),
+        ("likely".to_owned(), -425 + 3 * 663)
+    );
+
+    let r = inspect("columns-tsv", "ISSN\n0000-0000\n0378-5955\n2434-561X\n").unwrap();
+    let h = &r["columns"][0]["hypotheses"][0];
+    assert_eq!(h["refuted"], true);
+    assert_eq!(h["passes_threshold"], false);
+    assert_eq!(
+        h["features"][2],
+        json!({"name": "issn_placeholder", "count": 1})
+    );
+    assert_ne!(r["columns"][0]["assessment"], "likely");
 }
 
 #[test]
@@ -452,4 +515,17 @@ fn distinct_values_saturate_at_the_cap() {
     assert_eq!(c["hypotheses"][0]["features"][0]["count"], 16);
     assert_eq!(c["hypotheses"][0]["score"], -425 + 16 * 663);
     assert_eq!(c["assessment"], "likely");
+}
+
+/// Append the ISSN check digit to seven digits.
+fn issn_with_check_digit(seven: &str) -> String {
+    let sum: u32 = seven
+        .bytes()
+        .zip((2..=8).rev())
+        .map(|(digit, weight)| u32::from(digit - b'0') * weight)
+        .sum();
+    match (11 - sum % 11) % 11 {
+        10 => format!("{seven}X"),
+        check => format!("{seven}{check}"),
+    }
 }
