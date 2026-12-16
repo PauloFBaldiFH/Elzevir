@@ -21,6 +21,7 @@ use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 
 mod relations;
+mod scratch;
 mod source_set;
 
 const MAX_STAGED_BATCHES: usize = 10;
@@ -101,13 +102,45 @@ impl Batches {
         }
         let root = open_private_dir(&data, ROOT)?;
         let lock = lock_file(&root, LOCK)?;
-        Ok(Self {
+        let batches = Self {
             data,
             root,
             _lock: lock,
             institution,
             operator,
-        })
+        };
+        batches.sweep_scratch();
+        Ok(batches)
+    }
+
+    /// Removes key scratch left by a crash, unless an analysis is running now.
+    ///
+    /// Best effort: a batch whose scratch cannot be removed here still counts
+    /// it against the quota, and its next analysis or cleanup removes it.
+    fn sweep_scratch(&self) {
+        // A busy relation lock means a live analysis owns its scratch.
+        let Ok(_analysis) = lock_file(&self.data, RELATION_LOCK) else {
+            return;
+        };
+        let Ok(entries) = self.root.entries() else {
+            return;
+        };
+        for name in entries.filter_map(|entry| entry.ok().map(|e| e.file_name())) {
+            if let Some(Ok(dir)) = name
+                .to_str()
+                .filter(|id| valid_id(id))
+                .map(|id| self.batch_dir(id))
+            {
+                // Ignored on purpose, as the doc comment explains.
+                scratch::remove(&dir).ok();
+            }
+        }
+    }
+
+    /// Spill budget for one key inspection: never more than the quota left.
+    fn spill_limit(&self) -> Result<u64, String> {
+        let left = MAX_STAGED_TOTAL_BYTES.saturating_sub(self.usage()?.1);
+        Ok(scratch::MAX_KEY_SPILL_BYTES.min(left))
     }
 
     /// Stages one original. `mixed_access` says whether the operator may hold
@@ -486,6 +519,7 @@ impl Batches {
         }
         remove_if_present(&dir, SOURCE)?;
         remove_if_present(&dir, NEXT)?;
+        scratch::remove(&dir)?;
         if dir.entries().map_err(io_error)?.count() != 1 {
             return Err("unexpected batch files prevented cleanup".into());
         }
@@ -659,6 +693,10 @@ fn size(dir: &Dir) -> Result<u64, String> {
     let mut length = MANIFEST_RESERVATION;
     for entry in dir.entries().map_err(io_error)? {
         let name = entry.map_err(io_error)?.file_name();
+        if name == scratch::SCRATCH {
+            length = length.saturating_add(scratch::size(dir)?);
+            continue;
+        }
         let review_file = name == READER_LOCK || name == CANCEL_READ;
         if !review_file && name != SOURCE && name != MANIFEST && name != NEXT {
             return Err("unrecognized file in an import batch".into());

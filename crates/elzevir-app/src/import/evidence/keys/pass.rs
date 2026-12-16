@@ -32,7 +32,7 @@ const HEADER_BYTES: usize = 2 + 2 + 8 + 4;
 /// # Errors
 /// Refuses an invalid selection, incomplete or ragged input, a failing
 /// scratch port and exhausted budgets.
-pub fn analyze<R, E, F, S: Scratch>(
+pub fn analyze<R, E, F, S: Scratch + ?Sized>(
     child: usize,
     members: usize,
     mut open: impl FnMut(usize) -> Result<R, F>,
@@ -71,14 +71,14 @@ where
 }
 
 /// Buffers emissions per bucket and hands them to the scratch port.
-struct Spill<'s, S> {
+struct Spill<'s, S: ?Sized> {
     scratch: &'s mut S,
     buffers: Vec<Vec<u8>>,
     written: u64,
     limit: u64,
 }
 
-impl<'s, S: Scratch> Spill<'s, S> {
+impl<'s, S: Scratch + ?Sized> Spill<'s, S> {
     fn new(scratch: &'s mut S, limit: u64) -> Self {
         Self {
             scratch,

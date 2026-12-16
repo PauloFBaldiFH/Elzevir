@@ -2,7 +2,7 @@
 //! Release the institution mutation lock while scanning private, immutable ranges.
 use super::{
     Batch, Batches, CANCEL_READ, HashInput, MANIFEST, READER_LOCK, RELATION_LOCK, SOURCE, State,
-    create_file, io_error, load_json, lock_file, read_file, source_set,
+    create_file, io_error, load_json, lock_file, read_file, scratch, source_set,
 };
 use cap_std::fs::Dir;
 use elzevir_app::import::batches::{InspectedMember, RelationPreview, SourceReview, SourceSet};
@@ -191,12 +191,14 @@ impl Batches {
         request: inspection::Request,
     ) -> Result<Box<SourceReview<InspectedMember>>, String> {
         let (id, revision, manifest) = (batch.id.clone(), batch.revision, batch.sha256.clone());
+        let limit = self.spill_limit()?;
         self.review_sources(batch, |directory, sources| {
             let member = unique_member(sources, digest)?;
+            let mut scratch = scratch::KeyScratch::create(directory)?;
             Ok(InspectedMember {
                 member_sha256: member.sha256.clone(),
                 member: member.position,
-                inventory: request.read_set(
+                inventory: request.read_set_with(
                     member.position,
                     sources.members.len(),
                     inspection::Scope {
@@ -204,6 +206,10 @@ impl Batches {
                         revision,
                         manifest_sha256: &manifest,
                         origin: &sources.origin,
+                    },
+                    inspection::Spill {
+                        scratch: &mut scratch,
+                        limit,
                     },
                     |pos| member_bytes(directory, sources, pos),
                 )?,
