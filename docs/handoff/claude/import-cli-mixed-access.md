@@ -23,16 +23,15 @@ accounts, tests prove it, and the checks pass.
 
 ## Done
 
-- (nothing committed yet)
+- Store `cli_mixed_import_access`, disabled check in `mixed_permissions`,
+  CLI `execute` helper in `import_batch_cli.rs`, tests in
+  `crates/elzevir/tests/import_cli_access.rs` (both fail without the fix),
+  spec paragraph in `universal-import-v4.md`. See `git log`.
 
 ## Next
 
-1. Store: `cli_mixed_import_access` and the disabled check in
-   `mixed_permissions` (`crates/elzevir-store/src/elzevir.rs`).
-2. CLI: compute `mixed_access` from it in `import_batch_cli.rs`.
-3. Tests: `crates/elzevir/tests/import_cli_access.rs`.
-4. Spec paragraph in `docs/specs/catalog/universal-import-v4.md`.
-5. Checks, then delete this file.
+1. Full `cargo test -p elzevir-store -p elzevir` and `cargo xtask ci`.
+2. Open the draft PR, then delete this file.
 
 ## Dead ends
 
