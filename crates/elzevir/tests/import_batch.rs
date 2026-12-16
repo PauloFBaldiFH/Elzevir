@@ -1348,9 +1348,19 @@ fn explicit_recipe_replays_by_content_and_refuses_changed_or_ambiguous_sources()
 fn one_record_batch(data: &Path, operator: &str) -> String {
     let input = data.join("input");
     fs::write(&input, record("Attributed import")).unwrap();
-    let output = success(command(data, operator, "stage").arg(&input).output().unwrap());
+    let output = success(
+        command(data, operator, "stage")
+            .arg(&input)
+            .output()
+            .unwrap(),
+    );
     let id = output.split_ascii_whitespace().nth(1).unwrap().to_owned();
-    success(command(data, operator, "preview").arg(&id).output().unwrap());
+    success(
+        command(data, operator, "preview")
+            .arg(&id)
+            .output()
+            .unwrap(),
+    );
     id
 }
 
@@ -1364,14 +1374,12 @@ fn staff_account(data: &Path, permissions: &[&str], disabled: bool) {
     )
     .unwrap();
     for permission in permissions {
-        db.execute(
-            "INSERT INTO staff_permissions VALUES (7, ?1)",
-            [permission],
-        )
-        .unwrap();
+        db.execute("INSERT INTO staff_permissions VALUES (7, ?1)", [permission])
+            .unwrap();
     }
     if disabled {
-        db.execute("INSERT INTO disabled_staff VALUES (7)", []).unwrap();
+        db.execute("INSERT INTO disabled_staff VALUES (7)", [])
+            .unwrap();
     }
 }
 
@@ -1393,7 +1401,12 @@ fn cli_catalog_confirmation_records_the_operator_as_actor() {
     let data = dir.path();
     staff_account(data, &["staff_interface", "cataloguing"], false);
     let id = one_record_batch(data, "7");
-    let receipt = success(command(data, "7", "confirm").args([&id, "1"]).output().unwrap());
+    let receipt = success(
+        command(data, "7", "confirm")
+            .args([&id, "1"])
+            .output()
+            .unwrap(),
+    );
     assert!(receipt.contains("\"stored\":1"), "{receipt}");
     assert_eq!(catalog_actors(data), [Some(7)]);
 }
@@ -1408,7 +1421,10 @@ fn cli_catalog_confirmation_refuses_operators_staff_could_not_write_as() {
         let data = dir.path();
         staff_account(data, permissions, disabled);
         let id = one_record_batch(data, "7");
-        let output = command(data, "7", "confirm").args([&id, "1"]).output().unwrap();
+        let output = command(data, "7", "confirm")
+            .args([&id, "1"])
+            .output()
+            .unwrap();
         let receipt = String::from_utf8_lossy(&output.stdout);
         assert!(!output.status.success(), "{output:?}");
         assert!(receipt.contains("\"stored\":0"), "{output:?}");
