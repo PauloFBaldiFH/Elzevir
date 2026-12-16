@@ -568,3 +568,7 @@ uses the current screen and focus to choose among request, editor and
 preview. Reuse the guided form's account policy and Studio's assignment
 check. A link opens a separately authorized page. No provider, stored
 conversation, form text or row content is needed to choose a procedure.
+
+During review, #1015 added import-specific messages to the same two
+Fluent packs. Its keys are independent of the help messages. #1016
+updates asset links on the public website only.

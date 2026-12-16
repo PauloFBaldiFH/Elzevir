@@ -30,3 +30,8 @@ shared account checks for help and guided Studio, the existing assignment
 check, fixed destinations, translations and topic selection by focus.
 Next confirm both browser locales and workspace verification, then remove
 the temporary handoff and request review.
+
+ebfcab62 passed contextual server and grant tests, both Chromium locales,
+Clippy, formatting, dependency and documentation checks. Checked #1015
+(import-only Fluent keys). Merged #1016 (f0b0fa74, only the public site
+asset versions). Revalidate workspace on the merged base before review.
