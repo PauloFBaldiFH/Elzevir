@@ -794,8 +794,9 @@ fn an_unedited_batch_keeps_the_i1_digest_and_the_original_iso_records() {
     success(run(data, &["confirm", &id, "1"]));
     let catalog = store(data);
     // The fifteen records with a uniform title (`130`, `240`) join their Hubs
-    // (marc21-mapping.md, §1.2), which the digest counts.
-    assert_eq!(catalog.digest().unwrap(), "ef2773e0b9ec8523");
+    // (marc21-mapping.md, §1.2), which the digest counts. The digest also
+    // counts `audit_log.actor`, which names the CLI operator (1).
+    assert_eq!(catalog.digest().unwrap(), "a6784f20da4bacaf");
     catalog.shutdown().unwrap();
     assert!(
         export(data) == FIXTURE,
@@ -1341,4 +1342,77 @@ fn explicit_recipe_replays_by_content_and_refuses_changed_or_ambiguous_sources()
         json!({"resolved":1})
     );
     assert!(!data.join("elzevir.db").exists());
+}
+
+/// Prepares a one-record batch for `operator` and returns its id.
+fn one_record_batch(data: &Path, operator: &str) -> String {
+    let input = data.join("input");
+    fs::write(&input, record("Attributed import")).unwrap();
+    let output = success(command(data, operator, "stage").arg(&input).output().unwrap());
+    let id = output.split_ascii_whitespace().nth(1).unwrap().to_owned();
+    success(command(data, operator, "preview").arg(&id).output().unwrap());
+    id
+}
+
+/// Creates staff account 7 with `permissions`, disabled when asked.
+fn staff_account(data: &Path, permissions: &[&str], disabled: bool) {
+    drop(store(data));
+    let db = rusqlite::Connection::open(data.join("elzevir.db")).unwrap();
+    db.execute(
+        "INSERT INTO staff_accounts (id, login, password_hash) VALUES (7, 'cli', 'x')",
+        [],
+    )
+    .unwrap();
+    for permission in permissions {
+        db.execute(
+            "INSERT INTO staff_permissions VALUES (7, ?1)",
+            [permission],
+        )
+        .unwrap();
+    }
+    if disabled {
+        db.execute("INSERT INTO disabled_staff VALUES (7)", []).unwrap();
+    }
+}
+
+fn catalog_actors(data: &Path) -> Vec<Option<i64>> {
+    let db = rusqlite::Connection::open(data.join("elzevir.db")).unwrap();
+    let mut statement = db
+        .prepare("SELECT actor FROM audit_log WHERE kind = 'catalog.add_record' ORDER BY seq")
+        .unwrap();
+    statement
+        .query_map([], |row| row.get(0))
+        .unwrap()
+        .map(Result::unwrap)
+        .collect()
+}
+
+#[test]
+fn cli_catalog_confirmation_records_the_operator_as_actor() {
+    let dir = tempfile::tempdir().unwrap();
+    let data = dir.path();
+    staff_account(data, &["staff_interface", "cataloguing"], false);
+    let id = one_record_batch(data, "7");
+    let receipt = success(command(data, "7", "confirm").args([&id, "1"]).output().unwrap());
+    assert!(receipt.contains("\"stored\":1"), "{receipt}");
+    assert_eq!(catalog_actors(data), [Some(7)]);
+}
+
+#[test]
+fn cli_catalog_confirmation_refuses_operators_staff_could_not_write_as() {
+    for (permissions, disabled) in [
+        (&["staff_interface"][..], false),
+        (&["staff_interface", "cataloguing"][..], true),
+    ] {
+        let dir = tempfile::tempdir().unwrap();
+        let data = dir.path();
+        staff_account(data, permissions, disabled);
+        let id = one_record_batch(data, "7");
+        let output = command(data, "7", "confirm").args([&id, "1"]).output().unwrap();
+        let receipt = String::from_utf8_lossy(&output.stdout);
+        assert!(!output.status.success(), "{output:?}");
+        assert!(receipt.contains("\"stored\":0"), "{output:?}");
+        assert!(catalog_actors(data).is_empty(), "{output:?}");
+        assert!(export(data).is_empty(), "{output:?}");
+    }
 }

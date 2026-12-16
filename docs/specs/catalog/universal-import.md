@@ -266,6 +266,12 @@ elzevir import preview --data-dir DIR --operator 1 ID
 elzevir import confirm --data-dir DIR --operator 1 ID 1
 ```
 
+The CLI confirmation writes as `--operator`. The audit log records that ID
+as the actor of each catalog write, and the writer applies the same account
+checks as Staff: a disabled account, or one without the cataloguing
+permission, has every record refused and nothing is stored. An ID with no
+staff account is recorded as given, as for CLI registrations.
+
 For your own file with the `Título` column, save the recipe below.
 Each additional column needs a `[[table.profile.columns]]` entry.
 Delimiters are `comma`, `semicolon`, and `tab`. Declare `latin1`

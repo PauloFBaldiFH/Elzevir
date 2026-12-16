@@ -198,7 +198,7 @@ fn execute_batch(
         }
         BatchCommand::Confirm(id, revision) => {
             let batch = load_revision(&id, revision)?;
-            confirm(data_dir, live, &batches, batch).map(BatchReply::Completed)
+            confirm(data_dir, operator, live, &batches, batch).map(BatchReply::Completed)
         }
         BatchCommand::Cancel(id, revision, acknowledge) => {
             cancel(&batches, load(&id)?, revision, acknowledge)
@@ -738,6 +738,7 @@ fn catalog_stamp(
 
 fn confirm(
     data_dir: &Path,
+    operator: u64,
     live: LiveStore<'_>,
     batches: &Batches,
     mut batch: Batch,
@@ -772,11 +773,17 @@ fn confirm(
         Ok(ImportReport::default())
     } else {
         let local;
+        // The CLI writes as its `--operator`, like CLI registrations, so the
+        // audit log names it and the writer applies the same account checks
+        // as Staff (disabled accounts, cataloguing permission).
         let (store, actor) = if let Some((imports, actor)) = live {
-            (imports.store.as_ref(), Some(actor))
+            (imports.store.as_ref(), actor)
         } else {
+            let actor = i64::try_from(operator)
+                .map(StaffId)
+                .map_err(|_| BatchError::Missing("invalid operator".into()))?;
             local = crate::open_store(data_dir).map_err(BatchError::Unavailable)?;
-            (&local.store, None)
+            (&local.store, actor)
         };
         let mut options = options(&batch);
         options.originals = std::mem::take(&mut preview.rendered.originals);
@@ -796,10 +803,7 @@ fn confirm(
         batches
             .save_reserved(&batch, reserved)
             .map_err(BatchError::Unavailable)?;
-        match actor {
-            Some(actor) => input.submit(&store.import_as(actor), &options),
-            None => input.submit(store, &options),
-        }
+        input.submit(&store.import_as(actor), &options)
     };
     let report = match report {
         Ok(report) => report,
