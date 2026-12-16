@@ -82,6 +82,27 @@ Task 2.5 has three parts, each in its own PR:
 39. An invalid ISBN is marked in the field before saving, with "This ISBN is invalid." The edit command still rejects it (item 19). A valid ISBN-10 becomes an ISBN-13 in the field with the note "Converted from ISBN-10 …," and is stored and matched in that form. A valid `978` ISBN-13 shows its corresponding ISBN-10 as a note. `979` has no ISBN-10.
 40. Without the script, the command stores the ISBN as typed, without separators. Matching already compares it as ISBN-13. Imported records keep the ISBN as it came in the MARC record. Only the field the cataloger visited changes.
 
+#### ISBN review (IA8a)
+
+When the field check in item 38 refuses an Instance ISBN, help the
+cataloguer compare the entry with the publication. Only explain a checksum
+mismatch for one complete ISBN-shaped entry of at most 64 bytes. Accept
+ASCII digits, spaces and hyphens with X/x only as the last ISBN-10 symbol.
+For ISBN-13 require 978 or 979 and exclude the 9790 music identifier range.
+Use the catalog's existing check digit calculation. A matching checksum
+does not establish assignment, publisher range or identity of an edition.
+
+Show the compact input, the expected last character assuming the preceding
+digits are correct, and the resulting candidate. Ask for verification of
+the entire number against the publication. Keep this in the localized
+error only. Never populate the field, check for duplicates, ask a provider
+or save on the strength of a candidate. Malformed values keep the generic
+error. Empty and valid values keep the existing behavior.
+
+Bind each answer to its own identifier row and the checked value. Changing
+the kind or value clears the old feedback immediately, even if the next
+check fails. Editing a different row must not cancel this one.
+
 #### The authority component (catalog review, part 8)
 
 41. One component serves every name of an authority typed in the catalog: the contribution and subject rows of the Work form and of the new-record form, and the heading of the "+ Authority" panel. It is the list of items 33 to 35, with what follows.

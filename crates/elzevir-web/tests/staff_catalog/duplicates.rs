@@ -181,3 +181,22 @@ async fn the_isbn_field_of_a_new_instance_names_the_stored_one() {
     let unknown = check("/equipe/acervo/isbn?q=9788560342013&nova=1".to_owned()).await;
     assert!(!unknown.contains("existing"));
 }
+
+#[tokio::test]
+async fn a_check_digit_candidate_never_names_a_stored_instance_or_changes_the_value() {
+    let editor = Arc::new(common::Editor::default());
+    let app = router(with_dom_casmurro(editor.clone()));
+    let session = signed_in(&app).await;
+    let before = edits(&editor);
+    let uri = "/equipe/acervo/isbn?q=978-85-359-1066-8&nova=1";
+    let response = send(&app, get(uri, Some(&session), None)).await;
+    assert_eq!(response.status(), StatusCode::OK);
+    let answer: serde_json::Value = serde_json::from_str(&body(response).await).unwrap();
+    assert_eq!(
+        answer,
+        serde_json::json!({"error": format!(
+            "Invalid ISBN 9788535910668. If the preceding digits are correct, the check digit is 7. Compare {STORED_ISBN} with the full number on the publication."
+        )})
+    );
+    assert_eq!(edits(&editor), before);
+}
