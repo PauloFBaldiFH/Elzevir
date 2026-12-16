@@ -272,14 +272,21 @@ for version 3 merges.
 - The engine is `keys::pass` with the scratch port in `import::scratch`.
   Until it replaces the pairwise engine, `tests/import_keys_pass.rs`
   compares both on generated source sets and requires identical inventories.
-- The `keys-*` readers in the CLI and Staff already run `keys::pass`, still
-  reporting version 1. The binary keeps its buckets as private files in the
+- The `keys-*` readers in the CLI and Staff run `keys::pass` and report
+  version 3: `complete`, `dropped` (each left-out member with its column
+  count and `budget`, `spill` or `pairs`) and `nulls: "never_equal"`. A
+  member that would pass the spill or pair budget is left out whole, while
+  it is still read to the end and validated, so every reported count stays
+  exact; later members that fit are still compared. If the child is left
+  out, nothing is compared and every peer is listed as left out. Staff
+  shows how many files were left out. The `composite-*` and `roles-*`
+  readers keep versions 2 and 1. The binary keeps its buckets as private files in the
   batch's `key-scratch` subdirectory, which counts against the staging quota
   while it exists. The spill budget is 1 GiB or the quota left, whichever is
   smaller. The subdirectory is removed when the inspection ends, by the next
   analysis of that batch, by cleanup, and when the batches are opened while
-  no analysis holds the relation lock. Until the `complete: false` result
-  lands, reaching a budget still refuses the inspection, as in version 1.
+  no analysis holds the relation lock. A bucket over its memory budget
+  still refuses the inspection until splitting buckets again lands.
 
 ## Evidence for junction tables (phase 4e)
 

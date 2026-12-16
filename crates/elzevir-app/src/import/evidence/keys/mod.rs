@@ -25,6 +25,49 @@ pub struct Inventory {
     /// Two-step witnesses in version 2.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub paths: Option<Vec<Path>>,
+    /// What version 3 covered and how it treats blanks.
+    #[serde(flatten, skip_serializing_if = "Option::is_none")]
+    pub coverage: Option<Coverage>,
+}
+
+/// Coverage of a version 3 inventory (ADR 0014, decisions 4 and 5).
+#[derive(Serialize)]
+pub struct Coverage {
+    /// Every member was compared. When false, no pair is a `candidate`.
+    pub complete: bool,
+    /// Members left out, in reading order, with the budget that left them out.
+    pub dropped: Vec<Dropped>,
+    /// How missing or whitespace-only cells compare.
+    pub nulls: Nulls,
+}
+
+/// One member that a budget left out of the comparison.
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize)]
+pub struct Dropped {
+    /// One-based member in the same manifest.
+    pub member: usize,
+    /// Columns of that member, none of which was compared.
+    pub columns: usize,
+    /// The budget that was reached.
+    pub budget: Budget,
+}
+
+/// A named budget of one-pass key discovery.
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Budget {
+    /// Bytes this inspection may spill to scratch storage.
+    Spill,
+    /// Child and parent column pairs compared.
+    Pairs,
+}
+
+/// Null semantics of an inventory.
+#[derive(Clone, Copy, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Nulls {
+    /// A blank cell equals nothing, another blank included.
+    NeverEqual,
 }
 
 /// Column coordinates and coverage without its label or values.
@@ -307,6 +350,7 @@ where
         version: 1,
         pairs,
         paths: None,
+        coverage: None,
     })
 }
 

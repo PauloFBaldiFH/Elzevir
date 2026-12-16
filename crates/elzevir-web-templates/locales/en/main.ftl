@@ -3319,6 +3319,7 @@ import-roles-junction-records = Record content in the possible junction
 import-roles-parent-records = Incomplete or conflicting parent records
 import-keys-compared = Column pairs compared
 import-keys-overlap = Pairs sharing values · no links created
+import-keys-dropped = Files left out by a comparison limit · no pair is a candidate
 import-keys-child = Child file · columns
 import-keys-member = Parent file number
 import-keys-parent = Parent columns

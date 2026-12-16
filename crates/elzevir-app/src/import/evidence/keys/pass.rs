@@ -6,7 +6,10 @@
 //! its bytes. Buckets are grouped one at a time, so memory holds one bucket
 //! and the counters, never a whole member. Buckets keep the value bytes, so
 //! grouping is exact and the hash only routes.
-use super::{Column, Error, Inventory, MAX_PAIRS, Pair, assess, earliest, integer};
+use super::{
+    Assessment, Budget, Column, Coverage, Dropped, Error, Inventory, MAX_PAIRS, Nulls, Pair,
+    assess, earliest, integer,
+};
 use crate::import::{
     scratch::Scratch,
     table::{MAX_TABLE_COLUMNS, MAX_TABLE_ROWS},
@@ -26,12 +29,17 @@ const HEADER_BYTES: usize = 2 + 2 + 8 + 4;
 
 /// Compare one child against every other table, reading each member once.
 ///
-/// For every input that [`super::analyze`] accepts, the inventory is the
-/// same: pairs, counts, first rows and assessments. `spill_limit` is the
-/// most bytes this inspection may write to `scratch`.
+/// For every input that [`super::analyze`] accepts, the pairs are the same:
+/// counts, first rows and assessments. The inventory is version 3: blanks
+/// never equal anything, and a member that would pass `spill_limit` (the
+/// most bytes this inspection may write to `scratch`) or the pair budget is
+/// left out whole, so every reported count stays exact. Every member is
+/// still read to the end and validated. When a member is left out, the
+/// result is incomplete and no pair is a candidate. If the child is left
+/// out, nothing is compared.
 /// # Errors
 /// Refuses an invalid selection, incomplete or ragged input, a failing
-/// scratch port and exhausted budgets.
+/// scratch port and a bucket over its memory budget.
 pub fn analyze<R, E, F, S: Scratch + ?Sized>(
     child: usize,
     members: usize,
@@ -47,10 +55,29 @@ where
     }
     let mut spill = Spill::new(scratch, spill_limit);
     let mut layout = Layout::new(child, members);
+    let mut dropped: Vec<Dropped> = Vec::new();
     for member in std::iter::once(child).chain((1..=members).filter(|n| *n != child)) {
         let rows = open(member).map_err(|_| Error::Table(member, 1))?;
-        let profiles = spill.member(member, rows)?;
-        layout.add(member, profiles)?;
+        // Without the child there is nothing to compare a peer against.
+        let child_out = dropped.first().is_some_and(|d| d.member == child);
+        let admit = |width| {
+            if child_out {
+                Some(Budget::Spill)
+            } else {
+                layout.fits(width)
+            }
+        };
+        let (profiles, budget) = spill.member(member, rows, admit)?;
+        match budget {
+            // A left-out member keeps no profile, so the records it already
+            // spilled match no column when the buckets are grouped.
+            Some(budget) => dropped.push(Dropped {
+                member,
+                columns: profiles.len(),
+                budget,
+            }),
+            None => layout.add(member, profiles)?,
+        }
     }
     spill.flush()?;
     let mut counters = Counters::new(&layout);
@@ -63,10 +90,23 @@ where
     }
     let mut pairs = counters.pairs(&layout);
     assess(&mut pairs);
+    if !dropped.is_empty() {
+        // A left-out column could have competed with any of them.
+        for pair in &mut pairs {
+            if matches!(pair.assessment, Assessment::Candidate) {
+                pair.assessment = Assessment::Ambiguous;
+            }
+        }
+    }
     Ok(Inventory {
-        version: 1,
+        version: 3,
         pairs,
         paths: None,
+        coverage: Some(Coverage {
+            complete: dropped.is_empty(),
+            dropped,
+            nulls: Nulls::NeverEqual,
+        }),
     })
 }
 
@@ -88,12 +128,14 @@ impl<'s, S: Scratch + ?Sized> Spill<'s, S> {
         }
     }
 
-    /// Reads one member completely, emitting every nonblank cell.
+    /// Reads one member completely, emitting every nonblank cell until a
+    /// budget leaves the member out; `admit` decides from its width.
     fn member<E>(
         &mut self,
         member: usize,
         rows: impl IntoIterator<Item = Result<Vec<String>, E>>,
-    ) -> Result<Vec<Column>, Error> {
+        admit: impl FnOnce(usize) -> Option<Budget>,
+    ) -> Result<(Vec<Column>, Option<Budget>), Error> {
         let mut rows = rows.into_iter();
         let Some(Ok(header)) = rows.next() else {
             return Err(Error::Table(member, 1));
@@ -102,6 +144,7 @@ impl<'s, S: Scratch + ?Sized> Spill<'s, S> {
         if width == 0 || width > MAX_TABLE_COLUMNS {
             return Err(Error::Table(member, 1));
         }
+        let mut budget = admit(width);
         let mut profiles: Vec<_> = (1..=width)
             .map(|column| Column::new(member, column, None))
             .collect();
@@ -114,25 +157,27 @@ impl<'s, S: Scratch + ?Sized> Spill<'s, S> {
                 profile.rows += 1;
                 if value.trim().is_empty() {
                     profile.blank += 1;
-                } else {
-                    self.emit(member, profile.column, number, &value)?;
+                } else if budget.is_none() && !self.emit(member, profile.column, number, &value)? {
+                    budget = Some(Budget::Spill);
                 }
             }
         }
-        Ok(profiles)
+        Ok((profiles, budget))
     }
 
-    fn emit(&mut self, member: usize, column: usize, row: u64, value: &str) -> Result<(), Error> {
+    /// Spills one cell, or returns false when it would pass the spill budget.
+    fn emit(&mut self, member: usize, column: usize, row: u64, value: &str) -> Result<bool, Error> {
         let digest = Sha256::digest(value.as_bytes());
         let bucket = usize::from(digest.as_slice().first().copied().unwrap_or_default());
         let member = u16::try_from(member).map_err(|_| Error::Selection)?;
         let column = u16::try_from(column).map_err(|_| Error::Table(member.into(), 1))?;
         let length = u32::try_from(value.len()).map_err(|_| Error::Budget)?;
         let record = u64::try_from(HEADER_BYTES + value.len()).map_err(|_| Error::Budget)?;
-        self.written = self.written.saturating_add(record);
-        if self.written > self.limit {
-            return Err(Error::Budget);
+        let written = self.written.saturating_add(record);
+        if written > self.limit {
+            return Ok(false);
         }
+        self.written = written;
         // The bucket comes from one byte, and there are 256 buffers.
         let buffer = self.buffers.get_mut(bucket).ok_or(Error::Budget)?;
         buffer.extend_from_slice(&member.to_le_bytes());
@@ -146,7 +191,7 @@ impl<'s, S: Scratch + ?Sized> Spill<'s, S> {
                 .map_err(|_| Error::Scratch)?;
             buffer.clear();
         }
-        Ok(())
+        Ok(true)
     }
 
     fn flush(&mut self) -> Result<(), Error> {
@@ -190,11 +235,16 @@ impl Layout {
             self.parents += profiles.len();
         }
         *self.profiles.get_mut(index).ok_or(Error::Selection)? = profiles;
-        // Same order as the pairwise engine: the child, then each peer.
-        if self.child_width().saturating_mul(self.parents) > MAX_PAIRS {
-            return Err(Error::Budget);
-        }
         Ok(())
+    }
+
+    /// Whether a peer of `width` columns keeps the pairs within budget. The
+    /// child comes first, when no parent column exists yet.
+    fn fits(&self, width: usize) -> Option<Budget> {
+        let pairs = self
+            .child_width()
+            .saturating_mul(self.parents.saturating_add(width));
+        (pairs > MAX_PAIRS).then_some(Budget::Pairs)
     }
 
     fn child_width(&self) -> usize {
@@ -386,7 +436,7 @@ fn pair(child: Column, parent: Column, counter: Counter) -> Pair {
         first_multiple: counter.first_multiple,
         cardinality: None,
         competing: false,
-        assessment: super::Assessment::Unmapped,
+        assessment: Assessment::Unmapped,
     }
 }
 
