@@ -99,3 +99,32 @@ fn the_tail_and_the_whole_isbn_matter_even_when_the_first_page_is_valid() {
     assert!(review(&input, Some(&plan), "all").is_err());
     assert!(Request::parse("columns-csv", Some(&vec![b' '; 65537])).is_err());
 }
+
+#[test]
+fn native_serial_and_doi_choices_rehearse_every_row_without_widening_sheet_profiles() {
+    let data = "title,u,v\nAlpha,0378-5955,10.1234/a\nBeta,2434561x,10.55555/B-2\n";
+    let mut plan = review(data, None, "a").unwrap()["fields"]["plan"].clone();
+    assert_eq!(plan["targets"], json!(["pending", "pending", "pending"]));
+    plan["targets"] = json!([
+        "Work.title",
+        "Instance.catalog.issn",
+        "Instance.catalog.doi"
+    ]);
+    let good = review(data, Some(&plan), "a").unwrap();
+    assert_eq!(good["fields"]["status"], "checked");
+    assert_eq!(good["fields"]["valid"], 2);
+    let late = format!("{data}Bad,0378-5956,\nBad,,10.1234/a secret\nOk,2434 561X,10.1234/x\n");
+    let result = review(&late, Some(&plan), "a").unwrap();
+    assert_eq!(result["fields"]["status"], "refused");
+    assert_eq!(result["fields"]["first_invalid"], 4);
+    assert_eq!(result["fields"]["invalid"], 2);
+    assert_eq!(result["fields"]["valid"], 3);
+    assert!(!result.to_string().contains("secret"));
+    for name in ["Instance.catalog.issn", "Instance.catalog.doi"] {
+        assert!(
+            !elzevir_app::import::sheet::mapping_targets()
+                .iter()
+                .any(|target| target == name)
+        );
+    }
+}

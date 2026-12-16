@@ -369,3 +369,46 @@ bytes remain subject to the existing private batch lifecycle.
 cargo test --locked -p elzevir-app --test import_fields --test import_evidence --test import_roles
 cargo test --locked -p elzevir --test staff_import field_review
 ```
+
+## Bibliographic identifier evidence (phase 4h)
+
+Version 3 of column evidence extends the private column readers and the
+description review above. Each detector considers the entire trimmed value
+without consulting a network, profile or filename. Keep the ISBN rules.
+Report counts, competing destinations and at most three distinct canonical
+examples per scheme as a count only. No examples, labels or digests of
+individual values leave the inspector.
+
+- `Instance.catalog.issn` uses the native ISSN checksum. Accept eight
+  characters with an optional single hyphen or space after digit four.
+  Fold a final x to X. Reject the all-zero placeholder. Report checksum
+  matches even for compact numbers. An isolated match on a short numeric
+  code is weak. Suggest this destination only with an ISSN heading, a
+  hyphenated match or at least three distinct valid examples covering
+  every nonblank cell. Without an ISSN heading, a likely suggestion also
+  requires all those values to use the hyphenated spelling.
+- `Instance.catalog.doi` recognizes a conservative subset of bare DOI names,
+  up to 256 ASCII bytes. Require `10.`, four to nine digits, one slash and
+  a suffix starting and ending with an alphanumeric character. Internal
+  dots, hyphens, underscores and single slashes are allowed. Exclude lists,
+  resolver URLs and annotations. Fold ASCII case only for counting distinct
+  evidence. A syntax match makes no assertion about registration. An
+  unfamiliar heading requires three distinct examples for a likely proposal.
+
+A likely proposal requires at least half the rows filled, every filled
+cell supported, one destination, no competing position or record probe.
+A named identifier with data and no supporting values is incompatible.
+Keep all supported alternatives in a mixed column. Empty headers and
+duplicate labels retain their positions. Every choice starts pending.
+
+An operator can rehearse these identifiers as native Instance identifiers
+together with a Work title. Apply the same full-cell tests to explicit
+choices. An unrecognized spelling stays in the private original and fails
+that row when mapped. Earlier field plans need a fresh review because the
+evidence version is part of the binding. Executable sheet profiles,
+authority identity, junction plans and catalog data remain unchanged.
+
+```sh
+cargo test --locked -p elzevir-app --test import_evidence --test import_fields
+cargo test --locked -p elzevir --test staff_import field_review
+```

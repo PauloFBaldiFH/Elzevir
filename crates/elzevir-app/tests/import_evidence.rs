@@ -15,7 +15,7 @@ fn opaque_fields_use_all_rows_without_exposing_the_header_or_values() {
     let data = "secret,secret,\n9780306406157,0007,\"first\nline\"\n978-0-321-49694-2,0008,private\n9780140328721,0007,\n";
     let report = inspect("columns-csv", data).unwrap();
     assert_eq!(report["rows"], 3);
-    assert_eq!(report["version"], 2);
+    assert_eq!(report["version"], 3);
     let columns = &report["columns"];
     assert_eq!(columns[0]["candidates"], json!(["Instance.catalog.isbn"]));
     assert_eq!(columns[0]["assessment"], "likely");
@@ -265,4 +265,96 @@ fn record_evidence_observes_late_changes_beyond_the_location_page() {
             .unwrap_err()
             .contains("Private")
     );
+}
+
+#[test]
+fn opaque_serials_and_dois_need_independent_complete_spellings() {
+    let input = "x,x,\n0378-5955,10.1000/Private.A,03785955\n2434-561x,10.12345/b-c,42\n2049-3630,10.9999/v2/3,17\n";
+    let report = inspect("columns-csv", input).unwrap();
+    let c = &report["columns"];
+    assert_eq!(c[0]["candidates"], json!(["Instance.catalog.issn"]));
+    assert_eq!(c[0]["valid_issns"], 3);
+    assert_eq!(c[0]["hyphenated_issns"], 3);
+    assert_eq!(c[0]["assessment"], "likely");
+    assert_eq!(c[1]["candidates"], json!(["Instance.catalog.doi"]));
+    assert_eq!(c[1]["doi_patterns"], 3);
+    assert_eq!(c[1]["assessment"], "likely");
+    assert_eq!(c[2]["valid_issns"], 1);
+    assert_eq!(c[2]["assessment"], "unmapped");
+    for s in ["0378", "2434", "Private", "10.9999"] {
+        assert!(!report.to_string().contains(s));
+    }
+}
+
+#[test]
+fn labels_sparsity_and_canonical_duplicates_limit_identifier_evidence() {
+    for (name, values, expected) in [
+        ("ISSN", "2434 561x", "likely"),
+        (
+            "ISSN",
+            "0000-0000\n0378-5956\n0378-5955 note",
+            "incompatible",
+        ),
+        ("x", "03785955\n2434561X\n20493630", "ambiguous"),
+        ("x", "2434-561X\n2434-561x\n0378-5955", "ambiguous"),
+        ("DOI", "10.1234/journal_1", "likely"),
+        (
+            "DOI",
+            "10.123/x\n10.1234567890/a\n10.1000/\n10.1000/x note",
+            "incompatible",
+        ),
+        (
+            "DOI",
+            "https://doi.org/10.1234/abc\n10.1234/x;10.4567/y",
+            "incompatible",
+        ),
+        ("x", "10.1234/a\n10.1234/A\n10.1234/b", "ambiguous"),
+        ("doi", "10.1234/a\n \n ", "ambiguous"),
+        ("ISSN", "0378-5955\n10.1000/example", "ambiguous"),
+    ] {
+        let r = inspect("columns-tsv", &format!("{name}\n{values}\n")).unwrap();
+        assert_eq!(r["columns"][0]["assessment"], expected, "{r}");
+    }
+}
+
+#[test]
+fn mixed_and_competing_identifier_columns_keep_all_candidates_and_late_failures() {
+    let report = inspect(
+        "columns-semicolon",
+        "x;DOI;ISSN\n9780306406157;10.1234/a;0378-5955\n0378-5955;;\n10.1234/b;;\n",
+    )
+    .unwrap();
+    let c = &report["columns"];
+    assert_eq!(
+        c[0]["candidates"],
+        json!([
+            "Instance.catalog.isbn",
+            "Instance.catalog.issn",
+            "Instance.catalog.doi"
+        ])
+    );
+    for field in c.as_array().unwrap() {
+        assert_eq!(field["competing"], true);
+        assert_eq!(field["assessment"], "ambiguous");
+    }
+    let mut values = String::from("a,b\n");
+    for n in 0..300 {
+        writeln!(values, "10.1234/id-{n},0378-5955").unwrap();
+    }
+    values.push_str("10.1234/a note,2434-561x\n");
+    let report = inspect("columns-csv", &values).unwrap();
+    assert_eq!(report["columns"][0]["doi_patterns"], 300);
+    assert_eq!(report["columns"][0]["canonical_dois_up_to_three"], 3);
+    assert_eq!(report["columns"][0]["assessment"], "ambiguous");
+    assert_eq!(report["columns"][1]["canonical_issns_up_to_three"], 2);
+}
+
+#[test]
+fn doi_recognition_stops_at_the_byte_limit_and_keeps_unsupported_syntax_private() {
+    let at_limit = format!("10.1234/{}", "a".repeat(248));
+    let data = format!("doi\n{at_limit}\n{at_limit}x\n10.1234/x//y\n10.1234/é\n10.1234/end.\n");
+    let report = inspect("columns-tsv", &data).unwrap();
+    assert_eq!(report["columns"][0]["doi_patterns"], 1);
+    assert_eq!(report["columns"][0]["assessment"], "ambiguous");
+    assert!(!report.to_string().contains("10.1234"));
 }

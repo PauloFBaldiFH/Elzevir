@@ -1,24 +1,23 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Versioned, read-only field evidence for a stream of decoded rows.
 //! See docs/specs/catalog/structural-inventory.md for thresholds and vetoes.
+mod identifiers;
 pub mod keys;
 mod records;
 pub use records::{Classification, Embedded, Location, Outcome, Records, RowCounts};
 
+use super::identifiers::Scheme;
 use super::{
     sheet::suggested_target,
     table::{MAX_TABLE_COLUMNS, MAX_TABLE_ROWS},
 };
-use elzevir_domain::capture::capture_isbn;
 use serde::Serialize;
 use sha2::{Digest, Sha256};
 use std::collections::{BTreeMap, BTreeSet};
 use unicode_normalization::{UnicodeNormalization, char::is_combining_mark};
 
-pub(crate) const VERSION: u8 = 2;
-const ISBN: &str = "Instance.catalog.isbn";
+pub(crate) const VERSION: u8 = 3;
 const DISTINCT_LIMIT: usize = 256;
-const MIN_ISBNS: usize = 3;
 
 /// Strength of a field proposal. No assessment permits a write.
 #[derive(Clone, Copy, Default, Serialize)]
@@ -69,6 +68,16 @@ pub struct Column {
     pub isbn13: u64,
     /// Independent ISBNs after normalization, saturated at three.
     pub canonical_isbns_up_to_three: usize,
+    /// Complete non-placeholder ISSNs with a valid check digit.
+    pub valid_issns: u64,
+    /// Valid serial numbers in the hyphenated spelling.
+    pub hyphenated_issns: u64,
+    /// Independent ISSNs after normalization, saturated at three.
+    pub canonical_issns_up_to_three: usize,
+    /// Bare DOI spellings in the supported syntax subset.
+    pub doi_patterns: u64,
+    /// Independent DOI spellings ignoring ASCII case, saturated at three.
+    pub canonical_dois_up_to_three: usize,
     /// Recognized native destination from the label alone.
     pub header_target: Option<String>,
     /// All proposed destinations, without selecting one.
@@ -86,7 +95,9 @@ pub struct Column {
 struct Accumulator {
     column: Column,
     spellings: BTreeSet<[u8; 32]>,
-    canonical: BTreeSet<String>,
+    isbns: BTreeSet<String>,
+    issns: BTreeSet<String>,
+    dois: BTreeSet<String>,
 }
 
 impl Accumulator {
@@ -112,18 +123,7 @@ impl Accumulator {
         if text.len() > 1 && text.starts_with('0') && text.bytes().all(|b| b.is_ascii_digit()) {
             c.leading_zeroes += 1;
         }
-        if text.len() >= 10
-            && let Some(isbn) = capture_isbn(text)
-        {
-            c.valid_isbns += 1;
-            if text.bytes().filter(u8::is_ascii_digit).count() == 13 {
-                c.isbn13 += 1;
-            }
-            if self.canonical.len() < MIN_ISBNS {
-                self.canonical.insert(isbn);
-                c.canonical_isbns_up_to_three = self.canonical.len();
-            }
-        }
+        self.observe_identifier(text);
     }
 }
 
@@ -140,36 +140,18 @@ fn header_target(label: &str) -> Option<String> {
     let words = normalized.split_whitespace().collect::<Vec<_>>().join(" ");
     // Additional hints apply only to inspection, never to saved sheet mappings.
     let alias = match words.as_str() {
+        "issn" => return Some(Scheme::Issn.target().to_owned()),
+        "doi" => return Some(Scheme::Doi.target().to_owned()),
         "titre" => "title",
         "code barres" | "code a barres" => "barcode",
         "edicion" => "edition",
         other => other,
     };
-    suggested_target(label)
+    Scheme::named(label.trim())
+        .map(|s| s.target().to_owned())
+        .or_else(|| suggested_target(label))
         .or_else(|| suggested_target(alias))
         .filter(|s| s != "ignore")
-}
-
-impl Column {
-    fn assess(&self, rows: u64) -> Assessment {
-        let labeled = self.header_target.as_deref() == Some(ISBN);
-        if self.candidates.is_empty() {
-            Assessment::Unmapped
-        } else if labeled && self.filled > 0 && self.valid_isbns == 0 {
-            Assessment::Incompatible
-        } else if self.embedded.is_empty()
-            && !self.competing
-            && self.candidates.len() == 1
-            && self.valid_isbns > 0
-            && self.valid_isbns == self.filled
-            && self.filled * 2 >= rows
-            && (labeled || (self.isbn13 > 0 && self.canonical_isbns_up_to_three == MIN_ISBNS))
-        {
-            Assessment::Likely
-        } else {
-            Assessment::Ambiguous
-        }
-    }
 }
 
 /// Value-free refusal while inspecting decoded rows.
@@ -250,10 +232,7 @@ fn analyze_rows<C: AsRef<str>, E>(
     let mut columns = Vec::with_capacity(fields.len());
     for field in fields {
         let mut c = field.column;
-        c.candidates.extend(c.header_target.clone());
-        if c.valid_isbns > 0 && c.header_target.as_deref() != Some(ISBN) {
-            c.candidates.push(ISBN.to_owned());
-        }
+        c.propose();
         for target in &c.candidates {
             *claims.entry(target.clone()).or_default() += 1;
         }
