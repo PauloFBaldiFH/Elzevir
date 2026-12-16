@@ -7,6 +7,7 @@ use std::collections::{BTreeMap, btree_map::Entry};
 
 mod composite;
 pub mod mapping;
+pub mod pass;
 pub mod roles;
 pub use composite::{Path, discover};
 
@@ -102,6 +103,9 @@ pub enum Error {
     /// The analysis exceeded a fixed resource limit.
     #[error("key comparison budget exceeded")]
     Budget,
+    /// Temporary bucket storage failed or returned unreadable bytes.
+    #[error("key comparison scratch storage failed")]
+    Scratch,
 }
 
 struct Occurrences {

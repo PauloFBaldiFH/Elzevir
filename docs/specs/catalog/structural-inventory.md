@@ -269,6 +269,9 @@ for version 3 merges.
 - Composite keys of up to four columns and overlap weighted by value
   frequency follow in later PRs of step 4j, each listing its changed
   expectations.
+- The engine is `keys::pass` with the scratch port in `import::scratch`.
+  Until it replaces the pairwise engine, `tests/import_keys_pass.rs`
+  compares both on generated source sets and requires identical inventories.
 
 ## Evidence for junction tables (phase 4e)
 
