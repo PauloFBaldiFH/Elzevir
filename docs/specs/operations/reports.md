@@ -162,7 +162,7 @@ The introductory `compare` is optional. Choose one to three different measures
 in display order, separated by commas or the language's conjunction. The third
 measure is `in-house uses` or `usos locais`. Require the branch grouping and
 both inclusive ISO dates. Ignore case and accents. Accept up to 256 characters
-without controls. Reject the entire request on unknown fields, extra conditions,
+without controls. Reject the entire request on unknown fields, unsupported conditions,
 individual records, invalid dates or periods outside the Studio limit.
 
 GET and POST `/equipe/relatorios/estudio/assistente` require the same access.
@@ -172,6 +172,36 @@ echoing an unsupported request. The branch name comes first. Only the selected
 counts follow. Dates are editable runtime parameters. No SQL input, provider
 calls, transcript, preview, save or export on submission. Each later action
 uses the ordinary Studio controls, current grants and limits described above.
+
+### One count condition in a guided request (IA6c)
+
+After the end date, optionally add one condition on a selected measure.
+For example, append `with at least 10 checkouts` or
+`com pelo menos 10 empréstimos` to the corresponding example above.
+The condition applies to each assigned branch's total for that period.
+
+| English after `with` | Brazilian Portuguese after `com` | Studio predicate |
+| --- | --- | --- |
+| at least | pelo menos | greater_or_equal |
+| more than | mais de | greater |
+| at most | no máximo | less_or_equal |
+| fewer than | menos de | less |
+| exactly | exatamente | equal |
+
+Require the same language throughout. Follow the comparison with an unsigned
+decimal integer from 0 through 4294967295 (exact in browser number controls)
+and the measure. Allow singular names for 1. Reject signs, leading zeroes,
+fractions, ranges, repeated conditions and trailing instructions. Never
+drop a rejected condition or silently add a column.
+
+Show the editable predicate in the blocks and the number in the separate
+runtime parameter. With no condition, keep the original unfiltered blocks
+and default parameter. Saving preserves only the predicate and columns.
+For a single numeric comparison the preview explanation also identifies
+the executed operator and integer. Label them with the field when rows
+are present. For an empty sample label them as a filter so the threshold
+cannot be mistaken for a reported count. Retain the general filter notice
+for compound expressions.
 
 ### Reading a circulation preview (IA6b)
 

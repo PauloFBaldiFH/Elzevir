@@ -519,15 +519,7 @@ fn guided_report_opens_scoped_blocks_without_running_or_saving_them() {
     assert!(page.contains(r#"name="to" value="2026-03-31""#));
     assert!(!page.contains("preview-title") && !page.contains("studio-sql"));
     assert!(!page.contains("circulation-explanation"));
-    let definition = page
-        .split_once(r#"name="definition" value=""#)
-        .unwrap()
-        .1
-        .split_once('"')
-        .unwrap()
-        .0
-        .replace("&#34;", "\"")
-        .replace("&quot;", "\"");
+    let definition = editor_definition(&page);
     assert_eq!(
         definition,
         r#"{"version":101,"columns":["branch_name","local_uses","returns"],"filter":null}"#
@@ -577,4 +569,80 @@ fn explanation(page: &str) -> &str {
         .split_once("</details>")
         .unwrap()
         .0
+}
+
+fn editor_definition(page: &str) -> String {
+    page.split_once(r#"name="definition" value=""#)
+        .unwrap()
+        .1
+        .split_once('"')
+        .unwrap()
+        .0
+        .replace("&#34;", "\"")
+        .replace("&quot;", "\"")
+}
+
+#[test]
+fn guided_count_filter_runs_on_assigned_totals_with_an_editable_parameter() {
+    let data = tempfile::tempdir().unwrap();
+    let db = studio_library(data.path());
+    db.execute_batch(
+        "INSERT INTO local_uses(item_id,branch_id,used_at)
+         VALUES (1,1,'2026-03-01'),(1,1,'2026-03-31'),(1,1,'2026-04-01'),
+                (1,2,'2026-03-01'),(1,2,'2026-03-31');",
+    )
+    .unwrap();
+    let (_server, address) = start(data.path());
+    let studio = "/equipe/relatorios/estudio";
+    let path = format!("{studio}/assistente");
+    let cir = sign_in(address, "cir");
+    let form = request(address, "GET", &path, &cir, "");
+    let token = csrf(&form);
+    let headers = format!("{cir}Content-Type: application/x-www-form-urlencoded\r\n");
+    let propose = |suffix: &str| {
+        request(
+            address,
+            "POST",
+            &path,
+            &headers,
+            &format!(
+                "csrf={token}&text=usos locais por unidade de 2026-03-01 a 2026-03-31 com pelo menos 2 usos locais{suffix}"
+            ),
+        )
+    };
+    let refused = propose(" ou nomes Sentinel");
+    assert_status(&refused, 422);
+    assert!(!refused.contains("Sentinel") && !refused.contains("report-editor"));
+    let editor = propose("");
+    assert_status(&editor, 200);
+    assert!(editor.contains(r#"name="value" value="2""#));
+    assert!(!editor.contains("preview-title"));
+    let definition = editor_definition(&editor);
+    assert_eq!(
+        definition,
+        r#"{"version":101,"columns":["branch_name","local_uses"],"filter":{"greater_or_equal":"local_uses"}}"#
+    );
+    let run = |value: i64| {
+        request(
+            address,
+            "POST",
+            studio,
+            &headers,
+            &format!(
+                "csrf={token}&name=March&mode=blocks&definition={definition}&value={value}&from=2026-03-01&to=2026-03-31&format=html"
+            ),
+        )
+    };
+    let included = run(2);
+    assert_status(&included, 200);
+    assert!(included.contains("<td>Biblioteca Central</td><td>2</td>"));
+    assert!(!included.contains("Anexo"));
+    assert!(explanation(&included).contains("In-house uses · At least the parameter · 2"));
+    let excluded = run(3);
+    assert!(explanation(&excluded).contains("No matching rows"));
+    assert!(explanation(&excluded).contains("Filter expression · At least the parameter · 3"));
+    assert_eq!(editor_definition(&excluded), definition);
+    db.execute("DELETE FROM report_branch_grants", []).unwrap();
+    assert_status(&propose(""), 403);
+    assert_status(&run(2), 403);
 }

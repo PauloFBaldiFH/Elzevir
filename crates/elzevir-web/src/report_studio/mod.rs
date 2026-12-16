@@ -673,7 +673,7 @@ async fn preview(
     if input.format == "save" {
         return save(reader, slot, account.id, input, page).await;
     }
-    let comparison = guided::comparison(&query, &input.format);
+    let comparison = guided::comparison(&query, input);
     let source = query.download_source();
     let value = input.value;
     let values = state.inner.config.fund_values;

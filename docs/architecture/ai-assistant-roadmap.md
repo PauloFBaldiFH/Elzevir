@@ -528,3 +528,15 @@ to event records. The only workspace constructor of the Studio page supplies
 an initially empty list of localized notes. Other analytical sources and all
 downloads keep their current behavior. Extending this to other measures
 requires checking their own counting units and privacy constraints first.
+
+### IA6c filtering a guided circulation comparison
+
+IA6b (#1008) passed Main at `7ab836cc`. #1009 (import) and #241 (TUI)
+use other paths. The released version 101 editor already accepts one
+runtime integer. A [guided condition](../specs/operations/reports.md#one-count-condition-in-a-guided-request-ia6c)
+uses that parameter and an existing comparison block on a selected count.
+The Studio request and HTML preview use the same parameter. Updated the
+guided parser fuzz target and checked both constructors of `Comparison`.
+The saved definition format, branch grants, grouping, preview limits and
+export checks remain unchanged. Multiple thresholds would require a
+separate review of Studio's parameter contract.
