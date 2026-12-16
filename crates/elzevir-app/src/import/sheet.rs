@@ -9,6 +9,7 @@ use elzevir_domain::catalog::{BranchId, HubId, IdentifierKind};
 use elzevir_domain::statement::{Description, EntityKind, Statement, Value, check_description};
 use serde::{Deserialize, Serialize};
 
+use super::identifiers::Scheme;
 use super::preview::MAX_IMPORT_RECORDS;
 use super::table::{
     Delimiter, Encoding, ITEM_CATALOG_COLUMNS, TableError, TableReader, TableRow, model_columns,
@@ -436,7 +437,7 @@ enum Target {
     Marker,
     Classes(EntityKind),
     Property(EntityKind, &'static Property),
-    Isbn,
+    Identifier(Scheme),
     Item(&'static str),
 }
 
@@ -495,7 +496,7 @@ fn bindings(header: &[String], profile: Option<&Profile>) -> Result<Vec<Binding>
 /// the qualified columns of the generated model, in model order.
 #[must_use]
 pub fn mapping_targets() -> Vec<String> {
-    let mut targets = vec!["ignore".to_owned(), "Instance.catalog.isbn".to_owned()];
+    let mut targets = vec!["ignore".to_owned(), Scheme::Isbn.target().to_owned()];
     // The first two model columns are version markers, not destinations.
     targets.extend(model_columns().into_iter().skip(2));
     targets
@@ -507,7 +508,7 @@ pub fn description_targets() -> Vec<String> {
     mapping_targets()
         .into_iter()
         .filter(|name| match target(name) {
-            Ok(Target::Isbn) => true,
+            Ok(Target::Identifier(_)) => true,
             Ok(Target::Property(EntityKind::Work | EntityKind::Instance, p)) => {
                 p.kind == PropertyKind::Datatype
                     || matches!(
@@ -522,6 +523,7 @@ pub fn description_targets() -> Vec<String> {
             }
             _ => false,
         })
+        .chain([Scheme::Issn, Scheme::Doi].map(|s| s.target().to_owned()))
         .collect()
 }
 
@@ -538,7 +540,11 @@ impl DescriptionMapping {
                 bindings.push(Target::Ignore);
             } else if allowed.contains(name) && used.insert(name) {
                 // A refusal cannot echo an untrusted target into a private report.
-                bindings.push(target(name).ok()?);
+                let field = match Scheme::named(name) {
+                    Some(scheme) => Target::Identifier(scheme),
+                    None => target(name).ok()?,
+                };
+                bindings.push(field);
             } else {
                 return None;
             }
@@ -552,11 +558,14 @@ impl DescriptionMapping {
             if matches!(field, Target::Ignore) || raw.is_empty() {
                 continue;
             }
+            if let Target::Identifier(scheme) = field
+                && Scheme::recognize(raw.trim()).is_none_or(|(found, _)| found != scheme)
+            {
+                return false;
+            }
             // Structured statements and records need their own mapping.
             if super::evidence::Embedded::transport(raw).is_some()
                 || raw.trim_start().starts_with('[')
-                || (matches!(field, Target::Isbn)
-                    && elzevir_domain::capture::capture_isbn(raw.trim()).is_none())
                 || draft.apply(field, raw).is_err()
             {
                 return false;
@@ -604,8 +613,8 @@ fn target(name: &str) -> Result<Target, SheetError> {
     if name == "ignore" {
         return Ok(Target::Ignore);
     }
-    if name == "Instance.catalog.isbn" {
-        return Ok(Target::Isbn);
+    if name == Scheme::Isbn.target() {
+        return Ok(Target::Identifier(Scheme::Isbn));
     }
     if let Some(field) = name.strip_prefix("Item.catalog.") {
         return ITEM_CATALOG_COLUMNS
@@ -657,9 +666,9 @@ impl Draft {
                     });
                 }
             }
-            Target::Isbn => self
+            Target::Identifier(scheme) => self
                 .identifiers
-                .push(identifier(IdentifierKind::Isbn, value.to_owned())),
+                .push(identifier(scheme.kind(), value.to_owned())),
             Target::Classes(entity) => {
                 let classes: Vec<String> = if value.trim_start().starts_with('[') {
                     serde_json::from_str(value).map_err(json_error)?

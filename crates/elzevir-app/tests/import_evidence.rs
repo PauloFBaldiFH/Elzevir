@@ -348,3 +348,13 @@ fn mixed_and_competing_identifier_columns_keep_all_candidates_and_late_failures(
     assert_eq!(report["columns"][0]["assessment"], "ambiguous");
     assert_eq!(report["columns"][1]["canonical_issns_up_to_three"], 2);
 }
+
+#[test]
+fn doi_recognition_stops_at_the_byte_limit_and_keeps_unsupported_syntax_private() {
+    let at_limit = format!("10.1234/{}", "a".repeat(248));
+    let data = format!("doi\n{at_limit}\n{at_limit}x\n10.1234/x//y\n10.1234/é\n10.1234/end.\n");
+    let report = inspect("columns-tsv", &data).unwrap();
+    assert_eq!(report["columns"][0]["doi_patterns"], 1);
+    assert_eq!(report["columns"][0]["assessment"], "ambiguous");
+    assert!(!report.to_string().contains("10.1234"));
+}

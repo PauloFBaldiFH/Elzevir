@@ -11,6 +11,7 @@ pub mod biblivre;
 pub mod containers;
 pub mod edits;
 pub mod evidence;
+mod identifiers;
 pub mod independent;
 pub mod inspection;
 pub mod joint_catalog;

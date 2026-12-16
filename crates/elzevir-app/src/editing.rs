@@ -463,7 +463,8 @@ pub fn check_isbn(typed: &str) -> IsbnCheck {
     }
 }
 
-fn is_issn(value: &str) -> bool {
+/// Validate a compact ISSN with an uppercase check character.
+pub(crate) fn is_issn(value: &str) -> bool {
     value.len() == 8
         && digit_values(value).is_some_and(|digits| {
             // Weights 8 down to 1; the sum is a multiple of 11.
