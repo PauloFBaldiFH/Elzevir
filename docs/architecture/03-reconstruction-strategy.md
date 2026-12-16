@@ -605,18 +605,27 @@ After Phase 12: AI assistant, WhatsApp and Telegram (the label designer became t
 
 ### Universal import v4 track
 
-**Increment 1a approved by Paulo on 2026-11-28.** This track has its own numbering. Approval for dedicated migration of a Koha installation remains recorded in global Phase 5.
+**Increment 1a approved by Paulo on 2026-11-28. Revised phase 4 order (steps 0 and 4i to 4p) approved by Paulo on 2026-12-16**, from the universal import audit (PRs #1018 to #1021). This track has its own numbering. Approval for dedicated migration of a Koha installation remains recorded in global Phase 5.
 The 2026-11-28 revision adds independent authority and patron imports to the universal tool contract. Phase 0 gathers evidence and tests that protect current behavior. [Study and inventory](../evidence/import-v4/README.md) and [proposed contract](../specs/catalog/universal-import-v4.md).
 
 | Order | First verifiable delivery and phase boundary |
 |---|---|
 | 1a, approved | Private inventory of PostgreSQL text in CLI and Staff. Stream `COPY ... FROM stdin`, distinguish an empty table, row, null, and escaped text, and show counts and diagnostics by source. Prove 11,561 + 5 in the sample and refuse commands, exceeded limits, and stale previews. Inventory produces no entities. |
-| 1b | Private set of standalone files or selected container members, with stable source, bytes, and SHA-256 by member in CLI and Staff. Verification rereads each original. Evidence with three Cornell TSVs and two sheets from the Evergreen ZIP. |
-| 1c | Preview identities and relationships by recipe, with single or composite key and explicit cardinality. FOLIO profile proposes roles from structure. Evidence with Cornell, 5kItems, and an independent schema. [Contract and limits](../specs/catalog/cross-source-relationships.md) |
-| 1d | [SQL VALUES inventory and hybrid MARCXML report](../specs/catalog/structural-inventory.md) with source-isolation, truncation, and cancellation tests. |
-| 2 | One class per vertical delivery. Patrons with approved permissions and references. Authorities with identity, variants, relationships, and later reconciliation. Reuse the bibliographic projection. Exercise each isolated class in CLI and Staff. |
-| 3 | Combined selection and optional movements. Oracle for the seven combinations, resumption and reimport, versions revalidated in the transaction. |
-| 4 | Declarative recipe and conservative inference in the same runner. Evaluation by family with profile disabled and blind testing before claiming generalization. |
+| 1b, merged | Private set of standalone files or selected container members, with stable source, bytes, and SHA-256 by member in CLI and Staff. Verification rereads each original. Evidence with three Cornell TSVs and two sheets from the Evergreen ZIP. |
+| 1c, merged | Preview identities and relationships by recipe, with single or composite key and explicit cardinality. FOLIO profile proposes roles from structure. Evidence with Cornell, 5kItems, and an independent schema. [Contract and limits](../specs/catalog/cross-source-relationships.md) |
+| 1d, merged | [SQL VALUES inventory and hybrid MARCXML report](../specs/catalog/structural-inventory.md) with source-isolation, truncation, and cancellation tests. |
+| 2, merged | One class per vertical delivery. Patrons with approved permissions and references. Authorities with identity, variants, relationships, and later reconciliation. Reuse the bibliographic projection. Exercise each isolated class in CLI and Staff. |
+| 3, merged | Combined selection and optional movements. Oracle for the seven combinations, resumption and reimport, versions revalidated in the transaction. |
+| 4a to 4h, merged | Read-only inference: column roles, entity roles, single and composite keys, junctions and their reuse, staff field review, and identifier evidence (ISBN, ISSN, DOI). No inferred plan reaches a writer. |
+| 0 | Before any new step: CLI catalog confirmation records the actor and checks permission (B-01); the CLI applies the mixed-source access policy (B-03); a catalog batch refuses a dump with patron tables unless the operator can inventory sources (B-04). |
+| 4i | Detector contract without new detectors: several hypotheses per value and column, named features and counter-evidence, summed log2 weights with a versioned definition. Migrate ISBN, ISSN, and DOI; a header plus one checksum is no longer "likely". |
+| 4j | Key and relation discovery at scale: one value-grouping pass with disk spill, results marked incomplete instead of refused, composite keys beyond two columns. Measure 100k and 1M rows and 100 tables. |
+| 4k | Read-only executable recipe: versioned source description (members, columns, nulls, keys, foreign keys) plus a separate BIBFRAME mapping, identical in CLI and Staff. One header thesaurus. Requires 4i. |
+| 4l | Narrow write slice: one profile-less tabular source, Work and Instance with title and identifiers, recipe, native preview, writer confirmation, and re-import without duplicates through the existing executor and matching. Requires 0, 4i, and 4k. |
+| 4m | Permanent home for unprojected ("preserve") data and import lineage, with retention per batch kind. Requires 4l. |
+| 4n | Widen: Items and 1:N, then N:N and authorities by role, then patrons behind the permission boundary. |
+| 4o | More detectors under the 4i contract, ISMN first. |
+| 4p | Holdout evaluation as the phase 4 exit: freeze engine and thresholds, then import a data family no agent has seen, with every profile disabled, after approval. |
 | 5 | Advanced review and binaries in separate deliveries. Require a layout and oracle before accepting Biblioteca Fácil, PGDMP, or ISIS records. |
 | 6 | Measure scale, authorized pilot, operation, and retention. Optional AI can propose a reviewable recipe using permitted data. |
 
