@@ -524,6 +524,11 @@ fn guided_report_opens_scoped_blocks_without_running_or_saving_them() {
         definition,
         r#"{"version":101,"columns":["branch_name","local_uses","returns"],"filter":null}"#
     );
+    let relative = "Compare usos locais e devoluções por unidade nos últimos 30 dias";
+    assert_rolling_draft(&propose(token, relative), &definition);
+    let unsupported = propose(token, &format!("{relative} ou Sentinel"));
+    assert_status(&unsupported, 422);
+    assert!(!unsupported.contains("Sentinel") && !unsupported.contains("report-editor"));
     let count = || {
         db.query_row("SELECT count(*) FROM report_definitions", [], |r| {
             r.get::<_, i64>(0)
@@ -557,6 +562,7 @@ fn guided_report_opens_scoped_blocks_without_running_or_saving_them() {
     db.execute("DELETE FROM report_branch_grants", []).unwrap();
     assert_status(&get(&cir), 403);
     assert_status(&propose(token, text), 403);
+    assert_status(&propose(token, relative), 403);
     assert_status(&submit("html"), 403);
     assert_status(&submit("save"), 403);
     assert!(!list(&cir).contains(path));
@@ -569,6 +575,25 @@ fn explanation(page: &str) -> &str {
         .split_once("</details>")
         .unwrap()
         .0
+}
+
+fn assert_rolling_draft(draft: &str, definition: &str) {
+    assert_status(draft, 200);
+    assert_eq!(editor_definition(draft), definition);
+    assert!(!draft.contains("preview-title") && !draft.contains("últimos 30 dias"));
+    let date_input = |name: &str| {
+        draft
+            .split_once(&format!(r#"name="{name}" value=""#))
+            .unwrap()
+            .1
+            .split_once('"')
+            .unwrap()
+            .0
+            .parse::<jiff::civil::Date>()
+            .unwrap()
+    };
+    let span = date_input("from").until(date_input("to")).unwrap();
+    assert_eq!(span.get_days() + 1, 30);
 }
 
 fn editor_definition(page: &str) -> String {

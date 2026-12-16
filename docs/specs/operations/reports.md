@@ -161,7 +161,7 @@ can ask for a new editable comparison. This local assistant has no Koha counterp
 The introductory `compare` is optional. Choose one to three different measures
 in display order, separated by commas or the language's conjunction. The third
 measure is `in-house uses` or `usos locais`. Require the branch grouping and
-both inclusive ISO dates. Ignore case and accents. Accept up to 256 characters
+either two inclusive ISO dates or a supported relative period. Ignore case and accents. Accept up to 256 characters
 without controls. Reject the entire request on unknown fields, unsupported conditions,
 individual records, invalid dates or periods outside the Studio limit.
 
@@ -175,7 +175,7 @@ uses the ordinary Studio controls, current grants and limits described above.
 
 ### One count condition in a guided request (IA6c)
 
-After the end date, optionally add one condition on a selected measure.
+After the period, optionally add one condition on a selected measure.
 For example, append `with at least 10 checkouts` or
 `com pelo menos 10 empréstimos` to the corresponding example above.
 The condition applies to each assigned branch's total for that period.
@@ -202,6 +202,35 @@ the executed operator and integer. Label them with the field when rows
 are present. For an empty sample label them as a filter so the threshold
 cannot be mistaken for a reported count. Retain the general filter notice
 for compound expressions.
+
+### Relative circulation periods (IA6d)
+
+After `by branch` or `por unidade`, replace the entire date range with one
+of the following phrases in the request language.
+
+| English phrase | Inclusive local days |
+| --- | --- |
+| today | The submission date |
+| yesterday | The previous calendar day |
+| this month | First of this month through today |
+| last month | The previous calendar month in full |
+| in the last N days | Today and the preceding N minus one days |
+
+The request form lists the corresponding phrases in the operator's language
+(`studio-guided-period` in the English and Brazilian Portuguese language packs).
+For example, `Compare returns by branch last month with at least 10 returns`
+and `Compare devoluções por unidade no mês passado com pelo menos 10 devoluções`
+prepare the same comparison. The rolling window accepts 2 through 366
+in ASCII decimal without signs, separators or leading zeroes. Use `today`
+or `hoje` for one day. Refuse ambiguous periods, mixed languages, trailing
+instructions and out-of-range dates as a whole.
+
+Use the library's civil date at submission. Count calendar days across
+year boundaries, leap days and clock changes. The editor shows the two
+resolved dates before execution. Preview, explanation and downloads use
+the dates submitted from the editor, including any manual edits. A saved
+definition keeps neither these dates nor a rolling period. No implicit
+execution or extra data access.
 
 ### Reading a circulation preview (IA6b)
 

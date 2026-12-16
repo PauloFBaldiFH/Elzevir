@@ -4,7 +4,7 @@
 use axum::extract::{Form, State};
 use axum::http::{HeaderMap, StatusCode, header};
 use axum::response::{IntoResponse, Response};
-use elzevir_app::reports::guided::{Comparison, interpret};
+use elzevir_app::reports::guided::{Comparison, interpret_on};
 use elzevir_app::staff::{Permission, StaffAccount};
 use elzevir_web_templates::GuidedReport;
 use serde::Deserialize;
@@ -84,7 +84,7 @@ async fn prepare(state: &AppState, headers: &HeaderMap, request: Option<Request>
     let Some(request) = request else {
         return form(false).into_response();
     };
-    let Some(plan) = interpret(&request.text) else {
+    let Some(plan) = interpret_on(&request.text, crate::patrons::today(state)) else {
         return (StatusCode::UNPROCESSABLE_ENTITY, form(true)).into_response();
     };
     let Ok(definition) = serde_json::to_string(&plan.blocks) else {
