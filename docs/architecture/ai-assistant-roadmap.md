@@ -555,3 +555,16 @@ shares the original explicit-range parser. The web handler supplies
 the civil date and the fuzz target compares both paths. Version 101
 definitions, count filters, permissions and ordinary editor actions are
 unchanged. Saved reports do not gain scheduled or rolling execution.
+
+### IA5b circulation procedures in staff help
+
+IA6d (#1012) passed Main at `53256ba1`. Rechecked main at `d7cd6d7b`
+after #1009 (import identifiers) and #1013 (site), with separate paths
+from #241. Revisited the application topic and its web consumer, including
+the shared authorization path for search and remembered words.
+
+The [local procedure](../specs/interface/contextual-help.md#circulation-studio-ia5b)
+uses the current screen and focus to choose among request, editor and
+preview. Reuse the guided form's account policy and Studio's assignment
+check. A link opens a separately authorized page. No provider, stored
+conversation, form text or row content is needed to choose a procedure.

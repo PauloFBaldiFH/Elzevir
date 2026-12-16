@@ -10,7 +10,7 @@ use axum::{
     http::{HeaderMap, StatusCode, header},
     response::IntoResponse,
 };
-use elzevir_app::contextual_help::Topic;
+use elzevir_app::contextual_help::{ReportStep, Topic};
 use serde_json::{Value, json};
 use std::sync::Arc;
 
@@ -40,6 +40,9 @@ async fn authorize(state: &AppState, headers: &HeaderMap, name: &str) -> Result<
         "photos" => Topic::Photos,
         "daily" => Topic::Daily,
         "settings" => Topic::Settings,
+        "report-request" => Topic::CirculationReport(ReportStep::Request),
+        "report-editor" => Topic::CirculationReport(ReportStep::Editor),
+        "report-preview" => Topic::CirculationReport(ReportStep::Preview),
         "other" => Topic::Other,
         _ => return Err(StatusCode::NOT_FOUND),
     };
@@ -53,9 +56,15 @@ async fn authorize(state: &AppState, headers: &HeaderMap, name: &str) -> Result<
     .await
     .map_err(|_| StatusCode::SERVICE_UNAVAILABLE)?
     .map_err(|_| StatusCode::SERVICE_UNAVAILABLE)?;
-    // Logout or a profile edit can race the directory lookup.
+    if !allowed {
+        return Err(StatusCode::FORBIDDEN);
+    }
+    if matches!(topic, Topic::CirculationReport(_)) {
+        crate::report_studio::require_assigned_branch(state, session.identity.id).await?;
+    }
+    // Logout or a profile edit can race either lookup.
     let current = current_session(state, headers).ok_or(StatusCode::UNAUTHORIZED)?;
-    if !allowed || current.identity != session.identity || !tokens_match(&current.csrf, token) {
+    if current.identity != session.identity || !tokens_match(&current.csrf, token) {
         return Err(StatusCode::FORBIDDEN);
     }
 
@@ -69,6 +78,7 @@ async fn procedure(
 ) -> Result<Json<Value>, StatusCode> {
     let topic = authorize(state, headers, name).await?;
     let advanced = "/equipe/acervo?advanced=1";
+    let guided = "/equipe/relatorios/estudio/assistente";
     let (text, label, href) = match topic {
         Topic::Search => ("help-search", "bar-advanced", advanced),
         Topic::Advanced => ("help-advanced", "bar-advanced", advanced),
@@ -79,6 +89,17 @@ async fn procedure(
         Topic::Daily => ("help-daily", "staff-home-catalog", "/equipe/acervo"),
         Topic::Settings if state.capture_settings.is_none() => return Err(StatusCode::NOT_FOUND),
         Topic::Settings => ("help-settings", "ai-settings-title", "/equipe/admin/ia"),
+        Topic::CirculationReport(ReportStep::Request) => (
+            "help-report-request",
+            "studio-circulation-editor",
+            "/equipe/relatorios/estudio/modelo?template=circulation",
+        ),
+        Topic::CirculationReport(ReportStep::Editor) => {
+            ("help-report-editor", "studio-guided", guided)
+        }
+        Topic::CirculationReport(ReportStep::Preview) => {
+            ("help-report-preview", "studio-guided", guided)
+        }
         Topic::Other => ("help-other", "staff-home-title", "/equipe"),
     };
     let t = &state.inner.i18n;

@@ -24,3 +24,9 @@ Check: cargo fmt --all --check, cargo clippy --workspace --all-targets
 and installed-server tests. Chromium against #1012 sent the fallback
 topic when pressing Alt+I in the request field. Next implement fixed
 topics, bilingual text and current scope verification.
+
+3c799e02 recorded the failing test (HTTP 404). Added typed procedures,
+shared account checks for help and guided Studio, the existing assignment
+check, fixed destinations, translations and topic selection by focus.
+Next confirm both browser locales and workspace verification, then remove
+the temporary handoff and request review.
