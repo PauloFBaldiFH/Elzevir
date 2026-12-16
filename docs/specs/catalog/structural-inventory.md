@@ -247,7 +247,7 @@ cargo test --locked -p elzevir --test staff_import key_evidence
 
 ## Key discovery in one pass (version 3)
 
-Status: proposed with [ADR 0014](../../adr/0014-key-discovery-in-one-pass.md)
+Status: accepted with [ADR 0014](../../adr/0014-key-discovery-in-one-pass.md)
 for roadmap step 4j. Versions 1 and 2 above stay in force until the code
 for version 3 merges.
 
