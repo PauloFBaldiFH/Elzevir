@@ -1,6 +1,7 @@
 # ADR 0014: Key discovery in one pass with bounded spill
 
-- **Status:** proposed on 2026-12-16 for roadmap step 4j.
+- **Status:** accepted by Paulo on 2026-12-16 for roadmap step 4j (proposed
+  the same day in PR #1032).
 - **Specification:** [structural inventory](../specs/catalog/structural-inventory.md),
   section "Key discovery in one pass (version 3)".
 - **Basis:** [audit part B](../evidence/import-v4/audit/part-b-findings.md)
