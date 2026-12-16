@@ -68,7 +68,7 @@ async fn branches(state: &AppState) -> Result<Vec<(i64, String)>, StatusCode> {
 }
 
 pub(super) async fn list(State(state): State<AppState>, headers: HeaderMap) -> Response {
-    let (_, account) = match access(&state, &headers).await {
+    let (session, account) = match access(&state, &headers).await {
         Ok(pair) => pair,
         Err(response) => return *response,
     };
@@ -87,6 +87,9 @@ pub(super) async fn list(State(state): State<AppState>, headers: HeaderMap) -> R
     if account.permissions.contains(&Permission::Circulation) {
         operational.push(("circulacao", "studio-circulation"));
         if super::circulation_access(&state, &account).await.is_ok() {
+            if super::guided::allowed(&session, &account) {
+                operational.push(("assistente", "studio-guided"));
+            }
             operational.push(("modelo?template=circulation", "studio-circulation-editor"));
             operational.push(("modelo?template=patrons", "studio-patrons-editor"));
         }

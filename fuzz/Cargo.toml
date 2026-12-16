@@ -132,3 +132,10 @@ path = "fuzz_targets/ai_proposal.rs"
 test = false
 doc = false
 bench = false
+
+[[bin]]
+name = "guided_report"
+path = "fuzz_targets/guided_report.rs"
+test = false
+doc = false
+bench = false

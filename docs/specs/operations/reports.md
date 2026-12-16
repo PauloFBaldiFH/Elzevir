@@ -149,6 +149,30 @@ paging, counts or full exports with this source. Only validated blocks execute
 on a disposable database populated with branch labels and counts. Event rows,
 patrons, items and branch identifiers never enter the editor projection.
 
+### Guided circulation report (IA6a)
+
+In Report templates choose **Describe a circulation report**. An operator with
+current staff, Studio and circulation access and at least one assigned branch
+can ask for a new editable comparison. This local assistant has no Koha counterpart.
+
+- `Compare checkouts and returns by branch from 2026-03-01 to 2026-03-31`
+- `Compare empréstimos e devoluções por unidade de 2026-03-01 a 2026-03-31`
+
+The introductory `compare` is optional. Choose one to three different measures
+in display order, separated by commas or the language's conjunction. The third
+measure is `in-house uses` or `usos locais`. Require the branch grouping and
+both inclusive ISO dates. Ignore case and accents. Accept up to 256 characters
+without controls. Reject the entire request on unknown fields, extra conditions,
+individual records, invalid dates or periods outside the Studio limit.
+
+GET and POST `/equipe/relatorios/estudio/assistente` require the same access.
+Submit only the request and CSRF token by form POST (4 KiB maximum). Return
+an uncached unsaved version 101 block editor, or 422 with guidance without
+echoing an unsupported request. The branch name comes first. Only the selected
+counts follow. Dates are editable runtime parameters. No SQL input, provider
+calls, transcript, preview, save or export on submission. Each later action
+uses the ordinary Studio controls, current grants and limits described above.
+
 ### Registered and active patrons in Report Studio
 
 Open **Report templates** and choose **Registered and active patrons**. Select

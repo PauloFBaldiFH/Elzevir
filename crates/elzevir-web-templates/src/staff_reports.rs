@@ -98,6 +98,18 @@ pub struct StudioCirculation<'a> {
     pub can_export: bool,
 }
 
+/// Local request for an unsaved comparison in the ordinary Studio editor.
+#[derive(Template)]
+#[template(path = "studio_guided.html")]
+pub struct GuidedReport<'a> {
+    /// Interface language.
+    pub t: &'a I18n,
+    /// Session form token.
+    pub csrf: &'a str,
+    /// Show help for an unsupported request without echoing the input.
+    pub refused: bool,
+}
+
 /// Choose a report template and its starting branch.
 #[derive(Template)]
 #[template(path = "report_templates.html")]

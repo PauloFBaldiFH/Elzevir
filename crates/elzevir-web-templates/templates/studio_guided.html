@@ -1,0 +1,18 @@
+{% extends "staff_base.html" %}
+{% block title %}{{ t.get("studio-guided") }}{% endblock %}
+{% block content %}
+<div class="reports">
+<nav><a href="/equipe/relatorios/estudio/modelos">{{ t.get("studio-templates") }}</a></nav>
+<h1>{{ t.get("studio-guided") }}</h1>
+{% if refused %}<p role="alert">{{ t.get("studio-guided-refused") }}</p>{% endif %}
+<form method="post" action="/equipe/relatorios/estudio/assistente" autocomplete="off">
+<input type="hidden" name="csrf" value="{{ csrf }}">
+<label for="guided-report">{{ t.get("studio-guided-request") }}</label>
+<div id="report-hint" class="form-hint">{{ t.get("studio-guided-hint") }}</div>
+<div id="report-example"><em>{{ t.get("studio-guided-example") }}</em></div>
+<textarea id="guided-report" name="text" rows="3" aria-describedby="report-hint report-example report-private" required spellcheck="false"></textarea>
+<div id="report-private" class="form-hint">{{ t.get("studio-guided-private") }}</div>
+<div><button>{{ t.get("studio-guided-open") }}</button></div>
+</form>
+</div>
+{% endblock %}
