@@ -1864,7 +1864,7 @@ async fn the_isbn_field_is_checked_by_the_server_s_rule() {
     assert_eq!(check("").await, "{}");
     assert_eq!(
         check("85-60342-01-3").await,
-        r#"{"error":"This ISBN is not valid: check the digits."}"#
+        r#"{"error":"Invalid ISBN 8560342013. If the preceding digits are correct, the check digit is X. Compare 856034201X with the full number on the publication."}"#
     );
     assert_eq!(
         check("85-60342-01-x").await,

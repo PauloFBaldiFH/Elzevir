@@ -318,6 +318,29 @@ pub fn isbn10(isbn13: &str) -> Option<String> {
     Some(text)
 }
 
+/// Compute the last character from nine or twelve decimal digits for a
+/// transcription check. This calculation alone cannot validate a prefix
+/// or establish that the number belongs to a publication. See [`isbn13`].
+#[must_use]
+pub fn isbn_check_digit(stem: &str) -> Option<char> {
+    if !matches!(stem.len(), 9 | 12) {
+        return None;
+    }
+    let digits = stem
+        .chars()
+        .map(|c| c.to_digit(10))
+        .collect::<Option<Vec<_>>>()?;
+    let check = match digits.len() {
+        9 => isbn10_check(&digits),
+        12 => isbn13_check(&digits),
+        _ => return None,
+    };
+    match check {
+        10 => Some('X'),
+        _ => char::from_digit(check, 10),
+    }
+}
+
 /// Check digit of an ISBN-10 from its first nine digits; 10 stands for `X`.
 fn isbn10_check(digits: &[u32]) -> u32 {
     let sum: u32 = digits.iter().zip((2..=10).rev()).map(|(d, w)| d * w).sum();
@@ -393,6 +416,22 @@ mod tests {
             SourceFormat::from_code,
         );
         round_trips(MatchRule::ALL, MatchRule::code, MatchRule::from_code);
+    }
+
+    proptest::proptest! {
+        #[test]
+        fn computed_isbn_digits_agree_with_catalog_validation(
+            stem in "(97[89])?[0-9]{9}",
+        ) {
+            let check = isbn_check_digit(&stem).unwrap();
+            let number = format!("{stem}{check}");
+            let canonical = isbn13(&number).unwrap();
+            if stem.len() == 9 {
+                assert_eq!(isbn10(&canonical), Some(number));
+            } else {
+                assert_eq!(canonical, number);
+            }
+        }
     }
 
     #[test]

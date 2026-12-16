@@ -9,9 +9,11 @@ Verified IA5b integration and reviewed the field and all consumers at 9a5c61ec.
 Only #1015 overlaps (different import keys in the language packs).
 Started with a8ba1f07. Added the field contract and acceptance tests. Chromium
 failed on the unchanged server because the alert lacked the candidate.
+Acceptance contract cb21085c. The HTTP test also reproduced the generic alert.
+Added the domain calculation, guarded review, localized alert and per-row requests.
 
 ## Next
-Implement, test and recheck main.
+Finish workspace and browser checks, recheck main and remove this file.
 
 ## Decisions
 Use the catalog checksum rules. No provider, write, new wire field or change

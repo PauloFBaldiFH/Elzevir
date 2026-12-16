@@ -198,5 +198,18 @@ async fn a_check_digit_candidate_never_names_a_stored_instance_or_changes_the_va
             "Invalid ISBN 9788535910668. If the preceding digits are correct, the check digit is 7. Compare {STORED_ISBN} with the full number on the publication."
         )})
     );
+    for malformed in [
+        "85603X2016",
+        "9778535910668",
+        "978853591066",
+        "9790535910668",
+    ] {
+        let uri = format!("/equipe/acervo/isbn?q={malformed}&nova=1");
+        let response = send(&app, get(&uri, Some(&session), None)).await;
+        assert_eq!(
+            body(response).await,
+            r#"{"error":"This ISBN is not valid: check the digits."}"#
+        );
+    }
     assert_eq!(edits(&editor), before);
 }

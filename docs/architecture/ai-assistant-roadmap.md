@@ -572,3 +572,21 @@ conversation, form text or row content is needed to choose a procedure.
 During review, #1015 added import-specific messages to the same two
 Fluent packs. Its keys are independent of the help messages. #1016
 updates asset links on the public website only.
+
+### IA8a check digit evidence in the Instance ISBN field
+
+IA5b (#1014) passed Main at `ef3ea605`. At `9a5c61ec`, the identifier work
+in #1009 and #1015 concerns import, ISSNs and DOIs. The only overlap with
+#1015 is in the two language packs, under separate keys. #1020–#1023
+cover import planning and CLI attribution. #241 concerns the TUI.
+
+The [field review](../specs/catalog/editing.md#isbn-review-ia8a) uses the
+catalog's checksum and the edit command's ISBN rule. The evidence belongs
+to the current `Instance.identifiedBy` ISBN row. The existing error conveys
+a conditional comparison. Its candidate cannot become a field value or a
+duplicate lookup through that response. A valid field retains its normal
+conversion. There is no model request, new permission or write.
+
+Broader findings need their own deterministic evidence and stable field
+references. A check digit alone cannot identify a wrong source digit or
+justify a batch replacement.

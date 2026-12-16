@@ -463,6 +463,44 @@ pub fn check_isbn(typed: &str) -> IsbnCheck {
     }
 }
 
+/// Evidence for manual review of an Instance ISBN. A checksum cannot
+/// identify which character was transcribed incorrectly.
+#[derive(Debug, PartialEq, Eq)]
+pub struct IsbnReview {
+    /// Original symbols, without separators.
+    pub entered: String,
+    /// Last character implied by the other digits.
+    pub expected: char,
+    /// Same length and stem, for comparison with the publication only.
+    pub candidate: String,
+}
+
+/// Explain a refused field only when replacing its final symbol would
+/// pass the edit command. Do not suggest ISBNs for the ISMN range.
+#[must_use]
+pub fn review_isbn(typed: &str) -> Option<IsbnReview> {
+    if typed.len() > 64
+        || !typed
+            .bytes()
+            .all(|b| matches!(b, b'0'..=b'9' | b'X' | b'x' | b'-' | b' '))
+    {
+        return None;
+    }
+    let entered = compact(typed);
+    let last = entered.chars().next_back()?;
+    let stem = entered.strip_suffix(last)?;
+    if entered.len() == 13 && (entered.starts_with("9790") || last == 'X') {
+        return None;
+    }
+    let expected = elzevir_domain::catalog::isbn_check_digit(stem)?;
+    let candidate = format!("{stem}{expected}");
+    (candidate != entered && is_isbn(&candidate)).then_some(IsbnReview {
+        entered,
+        expected,
+        candidate,
+    })
+}
+
 /// Validate a compact ISSN with an uppercase check character.
 pub(crate) fn is_issn(value: &str) -> bool {
     value.len() == 8
@@ -591,6 +629,42 @@ mod tests {
                 isbn10: None,
             }
         );
+    }
+
+    #[test]
+    fn isbn_review_only_explains_a_mismatch_in_a_complete_number() {
+        for (input, entered, expected, candidate) in [
+            ("85-60342-01-3", "8560342013", 'X', "856034201X"),
+            ("853591066x", "853591066X", '2', "8535910662"),
+            ("9788535910668", "9788535910668", '7', "9788535910667"),
+            ("979 10 90636 07 2", "9791090636072", '1', "9791090636071"),
+        ] {
+            assert_eq!(check_isbn(input), IsbnCheck::Invalid);
+            let review = review_isbn(input).unwrap();
+            assert_eq!(review.entered, entered);
+            assert_eq!(review.expected, expected);
+            assert_eq!(review.candidate, candidate);
+            assert!(matches!(check_isbn(candidate), IsbnCheck::Valid { .. }));
+        }
+        for input in [
+            "",
+            "85-60342-01-x",
+            "9788535910667",
+            "9791090636071",
+            "856034201",
+            "978853591066",
+            "97885359106681",
+            "85603X2016",
+            "978853591066X",
+            "9790535910668",
+            "9778535910668",
+            "ISBN:8560342013",
+            "8560342013\n",
+            "8560342013💡",
+            &format!("{:>65}", "8560342013"),
+        ] {
+            assert_eq!(review_isbn(input), None, "{input:?}");
+        }
     }
 
     #[test]

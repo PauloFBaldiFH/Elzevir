@@ -3527,6 +3527,7 @@ edit-error-subject-taken = Outro assunto do mesmo tipo e tesauro já tem esse ca
 edit-error-subdivisions = Mantenha o mesmo número de subdivisões do assunto (partes após --). Altere-as no formulário da Obra.
 edit-error-language-code = Use códigos de idioma de três letras, como por ou eng.
 edit-error-isbn = Este ISBN é inválido. Confira os dígitos.
+edit-isbn-review = ISBN inválido { $entered }. Se os dígitos anteriores estiverem corretos, o dígito verificador é { $expected }. Compare { $candidate } com o número completo na publicação.
 edit-isbn-converted = Convertido do ISBN-10 { $isbn10 }.
 edit-isbn-ten = ISBN-10: { $isbn10 }
 edit-error-issn = Este ISSN é inválido. Confira os dígitos.
