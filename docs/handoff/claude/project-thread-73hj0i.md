@@ -108,7 +108,7 @@ generates a sealed synthetic schema), with the key and relation oracle kept out
 of the repository. Freeze the engine commit and thresholds before receiving it.
 
 PRs: always draft. The repository auto-merges, so marking ready is merging;
-the agent never marks ready and tells Paulo "pronto para você marcar" with the
+the agent never marks ready; it tells Paulo in Portuguese that the PR is ready for him to mark, with the
 link. Stop and ask on scope change, new crate, new public contract, database
 migration, workflow or ruleset change, oracle use, or real data. Generic
 inference does not need the oracle.
