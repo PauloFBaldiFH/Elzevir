@@ -36,3 +36,8 @@ ee696eb7 passed 50,000 fuzz runs, formatting, dependency checks, BIBFRAME
 extraction and 62 Python tests. Clippy flagged the expanded server test
 at 101 lines. Extracted the rolling draft assertions and reran the gates.
 Next verify browser behavior in two library zones and the full suites.
+
+3315cbbf fixed Clippy. The English prose check flagged the translated
+month phrase in the Markdown table. Pointed the spec to both Fluent
+packs for the localized phrase list. Clippy, xtask CI and the eight
+translation tests passed. Waiting on doctests, nextest and browser checks.

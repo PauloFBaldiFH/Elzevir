@@ -208,14 +208,16 @@ for compound expressions.
 After `by branch` or `por unidade`, replace the entire date range with one
 of the following phrases in the request language.
 
-| English | Brazilian Portuguese | Inclusive local days |
-| --- | --- | --- |
-| today | hoje | The submission date |
-| yesterday | ontem | The previous calendar day |
-| this month | neste mês | First of this month through today |
-| last month | no mês passado | The previous calendar month in full |
-| in the last N days | nos últimos N dias | Today and the preceding N minus one days |
+| English phrase | Inclusive local days |
+| --- | --- |
+| today | The submission date |
+| yesterday | The previous calendar day |
+| this month | First of this month through today |
+| last month | The previous calendar month in full |
+| in the last N days | Today and the preceding N minus one days |
 
+The request form lists the corresponding phrases in the operator's language
+(`studio-guided-period` in the English and Brazilian Portuguese language packs).
 For example, `Compare returns by branch last month with at least 10 returns`
 and `Compare devoluções por unidade no mês passado com pelo menos 10 devoluções`
 prepare the same comparison. The rolling window accepts 2 through 366
