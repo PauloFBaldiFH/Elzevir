@@ -540,3 +540,18 @@ guided parser fuzz target and checked both constructors of `Comparison`.
 The saved definition format, branch grants, grouping, preview limits and
 export checks remain unchanged. Multiple thresholds would require a
 separate review of Studio's parameter contract.
+
+### IA6d relative dates for circulation comparisons
+
+IA6c (#1010) passed Main at `f470ec7a`. Rechecked main at `06ade848`
+(#1011, site only, Main in progress at planning). #1009 touches catalog
+editing and import identifier evidence. Recheck that work and the owner
+of any proposed finding before integrating identifier review under IA8.
+#241 uses other paths.
+
+[Relative periods](../specs/operations/reports.md#relative-circulation-periods-ia6d)
+use Studio's library date at submission. The new date-aware entry point
+shares the original explicit-range parser. The web handler supplies
+the civil date and the fuzz target compares both paths. Version 101
+definitions, count filters, permissions and ordinary editor actions are
+unchanged. Saved reports do not gain scheduled or rolling execution.
