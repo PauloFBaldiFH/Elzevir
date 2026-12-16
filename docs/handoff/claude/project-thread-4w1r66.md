@@ -22,16 +22,16 @@ Paulo marks it ready. Do not mark it ready or merge it.
 
 ## Done
 
-- Handoff file created (this commit).
+- Handoff file created (`e3f14c4`).
+- Product screens, the mascot and both social images are files under `assets/` (next commit).
+  The engraved book and the two light-theme screens of the old page are not carried over.
 
 ## Next
 
-1. Move the four product screens and the mascot out of the old `index.html` into `assets/site/`.
-2. Write `assets/site/site.css` and the English `index.html`.
-3. Write `pt-br/index.html` with the same structure.
-4. Rebuild `assets/elzevir-social.jpg` and add the pt-BR variant.
-5. Add `llms.txt`, update `sitemap.xml` and `robots.txt`.
-6. Validate (see "How to check"), update the pull request description, delete this file.
+1. Write `assets/site/site.css` and the English `index.html`.
+2. Write `pt-br/index.html` with the same structure.
+3. Add `llms.txt`, update `sitemap.xml` and `robots.txt`.
+4. Validate (see "How to check"), update the pull request description, delete this file.
 
 ## Decisions
 
@@ -56,7 +56,8 @@ Paulo marks it ready. Do not mark it ready or merge it.
 
 ## Dead ends
 
-- None yet.
+- ImageMagick here has no SVG delegate, so the mascot in the social images was rasterized
+  from its path data with Pillow (the file only uses straight `M`/`L`/`Z` segments).
 
 ## How to check
 
