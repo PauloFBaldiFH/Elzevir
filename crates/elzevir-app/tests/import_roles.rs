@@ -166,3 +166,130 @@ fn all_combinations_count_towards_the_budget_and_bad_tails_invalidate_the_set() 
     let error = inspect(&[LINKS, left, right, "x\n\"private"], 1).unwrap_err();
     assert!(!error.contains("private"));
 }
+
+fn review(
+    members: &[&str],
+    selected: usize,
+    origin: &str,
+    plan: Option<&[u8]>,
+) -> Result<Value, String> {
+    let request = inspection::Request::parse("roles-csv", plan)?;
+    let report = request.read_set(selected, members.len(), origin, |n| {
+        members
+            .get(n - 1)
+            .map(|s| s.as_bytes())
+            .ok_or_else(String::new)
+    })?;
+    serde_json::to_value(report)
+        .map_err(|e| e.to_string())?
+        .get_mut("mapping")
+        .map(Value::take)
+        .ok_or_else(|| "missing mapping".into())
+}
+
+#[test]
+fn a_junction_plan_survives_new_values_and_order_but_never_swaps_roles() {
+    let books = table("ABC", BOOK);
+    let auth = table("PQR", AUTH);
+    let source = [LINKS, &books, &auth];
+    let proposed = review(&source, 1, "PrivateOrigin", None).unwrap();
+    assert_eq!(proposed["status"], "proposed");
+    let plan = proposed["plan"].to_string();
+    assert!(!plan.contains("Private"));
+    let prior = Some(plan.as_bytes());
+    let fresh = review(
+        &[
+            &table("zyx", AUTH),
+            "x,y\nE,z\nF,x\nD,x\nD,y\nE,x\nF,y",
+            &table("FED", BOOK),
+        ],
+        2,
+        "PrivateOrigin",
+        prior,
+    )
+    .unwrap();
+    assert_eq!(fresh["status"], "compatible");
+    assert_eq!(fresh["plan"], proposed["plan"]);
+    let slot = usize::try_from(fresh["plan"]["junction_slot"].as_u64().unwrap()).unwrap();
+    assert_eq!(fresh["members_by_slot"][slot - 1], 2);
+    let switched = [LINKS, &table("ABC", AUTH), &table("PQR", BOOK)];
+    for (members, origin, status) in [
+        (source, "Other", "origin_changed"),
+        (switched, "PrivateOrigin", "mapping_changed"),
+        (
+            ["y,x\nC,Q\nA,P\nA,Q\nB,R\nB,P", &books, &auth],
+            "PrivateOrigin",
+            "layout_changed",
+        ),
+        (
+            [&format!("{LINKS}A,P\n"), &books, &auth],
+            "PrivateOrigin",
+            "no_candidate",
+        ),
+        (
+            [&format!("{LINKS}A,S\n"), &books, &auth],
+            "PrivateOrigin",
+            "no_candidate",
+        ),
+    ] {
+        let result = review(&members, 1, origin, prior).unwrap();
+        assert_eq!(result["status"], status);
+        assert!(result.get("plan").is_none());
+        assert!(result.get("members_by_slot").is_none());
+    }
+}
+
+#[test]
+fn ambiguous_schemas_and_unstable_record_positions_withhold_a_plan() {
+    let first = "id\nA\nB\nC";
+    let second = "id\nP\nQ\nR";
+    let books = table("ABC", BOOK)
+        .replace("a,b\n", "a,b,c\n")
+        .replace("\"\n", "\",\n");
+    let moving = books.replace("C,\"", "C,,\"").replace(" C\",", " C\"");
+    for input in [
+        [LINKS, first, second],
+        [&LINKS.replace("x,y", "x,x"), first, &table("PQR", AUTH)],
+        [LINKS, &moving, second],
+    ] {
+        let result = review(&input, 1, "library", None).unwrap();
+        assert_eq!(result, json!({"status":"ambiguous_layout"}));
+    }
+}
+
+#[test]
+fn only_valid_versioned_plans_can_be_submitted_to_roles_readers() {
+    let source = [LINKS, "a\nA\nB\nC", "b\nP\nQ\nR"];
+    let proposal = review(&source, 1, "library", None).unwrap();
+    let plan = &proposal["plan"];
+    let encoded = plan.to_string();
+    assert!(inspection::Request::parse("keys-csv", Some(encoded.as_bytes())).is_err());
+    let mut future = plan.clone();
+    future["version"] = json!(2);
+    let mut extra = plan.clone();
+    extra["references"][0]["secret"] = json!("private");
+    let mut invalid = plan.clone();
+    invalid["references"][0]["foreign"] = json!([0]);
+    for bad in [
+        String::new(),
+        format!("{encoded}{}", " ".repeat(16384)),
+        future.to_string(),
+        extra.to_string(),
+        invalid.to_string(),
+    ] {
+        let error = inspection::Request::parse("roles-csv", Some(bad.as_bytes()))
+            .err()
+            .unwrap();
+        assert!(!error.contains("private"));
+    }
+    let result = inspection::Request::parse("roles-tsv", Some(encoded.as_bytes()))
+        .unwrap()
+        .read_set(1, 3, "library", |n| {
+            Ok(std::io::Cursor::new(source[n - 1].replace(',', "\t")))
+        })
+        .unwrap();
+    assert_eq!(
+        serde_json::to_value(result).unwrap()["mapping"],
+        json!({"status":"delimiter_changed"})
+    );
+}

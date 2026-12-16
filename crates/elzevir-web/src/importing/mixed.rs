@@ -86,6 +86,7 @@ pub(super) async fn review(
     session.page(
         &state,
         ImportView::Inspection {
+            mapping: None,
             batch: data.batch,
             origin: data.sources.origin,
             member: data.report.member_sha256,

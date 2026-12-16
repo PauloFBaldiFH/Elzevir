@@ -183,8 +183,8 @@ pub use staff_hub_series::{HubSeriesDialog, SeriesWorkView};
 pub use staff_import::{
     BiblivreForm, ImportBatchLink, ImportChoice, ImportColumn, ImportColumns, ImportDetail,
     ImportDraft, ImportMatching, ImportPage, ImportPreview, ImportReceipt, ImportRule,
-    ImportSample, ImportUpload, ImportView, PostgresTable, RecordBlocks, RelationView,
-    RelationsView, SourceMemberRow,
+    ImportSample, ImportUpload, ImportView, JunctionMapping, PostgresTable, RecordBlocks,
+    RelationView, RelationsView, SourceMemberRow,
 };
 pub use staff_instance_move::{InstanceMoveDialog, MoveWorkView};
 pub use staff_instance_subscriptions::{InstanceSubscriptionView, InstanceSubscriptionsDialog};

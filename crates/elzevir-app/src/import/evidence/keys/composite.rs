@@ -138,12 +138,20 @@ pub(super) struct Search {
 }
 
 impl Search {
-    pub(super) fn profiles(&self) -> impl Iterator<Item = Result<evidence::Inventory, Error>> {
-        self.tables.iter().enumerate().map(|(i, table)| {
-            let rows = std::iter::once(&table.header).chain(&table.rows);
-            evidence::analyze_rows::<Box<str>, _>(rows.map(Ok::<_, ()>))
-                .map_err(|_| Error::Table(i + 1, 1))
-        })
+    pub(super) fn profiles<T>(
+        &self,
+        project: impl Fn(usize, evidence::Inventory, &[Box<str>]) -> T,
+    ) -> Result<Vec<T>, Error> {
+        self.tables
+            .iter()
+            .enumerate()
+            .map(|(i, table)| {
+                let rows = std::iter::once(&table.header).chain(&table.rows);
+                evidence::analyze_rows::<Box<str>, _>(rows.map(Ok::<_, ()>))
+                    .map(|profile| project(i + 1, profile, &table.header))
+                    .map_err(|_| Error::Table(i + 1, 1))
+            })
+            .collect()
     }
 
     pub(super) fn associations(

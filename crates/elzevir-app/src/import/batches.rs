@@ -249,7 +249,7 @@ pub enum BatchCommand {
     /// Create a separate source set from one-based positions in a reviewed inventory.
     ArchiveSet(String, u64, String, Vec<usize>),
     /// Inspect one verified original by digest and reader.
-    Inspect(String, u64, String, super::inspection::Reader),
+    Inspect(String, u64, String, super::inspection::Request),
     /// Review typed source dependencies within a selected member.
     MixedReview(
         String,
