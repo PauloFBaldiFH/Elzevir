@@ -392,6 +392,9 @@ fn key_rows(
     if let Some(paths) = &inventory.paths {
         counts.push((t.get("import-composite-paths"), paths.len() as u64));
     }
+    if let Some(coverage) = inventory.coverage.as_ref().filter(|c| !c.complete) {
+        counts.push((t.get("import-keys-dropped"), coverage.dropped.len() as u64));
+    }
     counts
 }
 
@@ -518,4 +521,38 @@ fn authority_counts(
     .into_iter()
     .map(|(key, n)| (t.get(key), n as u64))
     .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use keys::{Budget, Coverage, Dropped, Inventory, Nulls};
+
+    fn inventory(dropped: Vec<Dropped>) -> Inventory {
+        Inventory {
+            version: 3,
+            pairs: Vec::new(),
+            paths: None,
+            coverage: Some(Coverage {
+                complete: dropped.is_empty(),
+                dropped,
+                nulls: Nulls::NeverEqual,
+            }),
+        }
+    }
+
+    #[test]
+    fn an_incomplete_key_inventory_says_how_many_files_were_left_out() {
+        let t = super::super::I18n::english().unwrap();
+        let label = t.get("import-keys-dropped");
+        let complete = key_rows(&inventory(Vec::new()), &t, &mut Vec::new());
+        assert!(complete.iter().all(|(name, _)| *name != label));
+        let left_out = Dropped {
+            member: 3,
+            columns: 32,
+            budget: Budget::Pairs,
+        };
+        let counts = key_rows(&inventory(vec![left_out]), &t, &mut Vec::new());
+        assert!(counts.contains(&(label, 1)));
+    }
 }

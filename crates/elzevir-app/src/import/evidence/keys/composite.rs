@@ -319,5 +319,6 @@ where
         version: 2,
         pairs: search.pairs,
         paths: Some(paths),
+        coverage: None,
     })
 }

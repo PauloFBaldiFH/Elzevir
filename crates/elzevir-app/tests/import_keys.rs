@@ -18,7 +18,9 @@ fn opaque_many_to_one_requires_value_matches_across_independent_row_orders() {
     let child = "a\nX7\nX9\nX7\nX2\n";
     let parent = "secret,q\nprivate,X2\nx,X7\ny,X9\n";
     let report = inspect("keys-csv", &[parent, child], 2).unwrap();
-    assert_eq!(report["version"], 1);
+    assert_eq!(report["version"], 3);
+    assert_eq!(report["complete"], true);
+    assert_eq!(report["nulls"], "never_equal");
     assert!(report.get("paths").is_none());
     assert!(report["pairs"][0]["child"].get("second").is_none());
     assert_eq!(report["pairs"][0]["assessment"], "unmapped");
@@ -92,13 +94,20 @@ fn blank_orphan_multiple_and_unique_counts_partition_the_rows_without_coercion()
 }
 
 #[test]
-fn a_failed_last_member_or_a_budget_overrun_discards_the_report() {
+fn a_failed_last_member_discards_the_report_and_a_budget_leaves_it_incomplete() {
     let wide = "s,".repeat(45);
     for broken in ["private\n\"truncated", "private\np,q", ""] {
         let error = inspect("keys-csv", &["x\nA", "y\nA", broken], 1).unwrap_err();
         assert!(!error.contains("private"));
     }
-    assert!(inspect("keys-csv", &[&wide, &wide], 1).is_err());
+    // 46 × 46 pairs pass the pair budget (ADR 0014, decision 4).
+    let report = inspect("keys-csv", &[&wide, &wide], 1).unwrap();
+    assert_eq!(report["complete"], false);
+    assert_eq!(
+        report["dropped"],
+        json!([{"member": 2, "columns": 46, "budget": "pairs"}])
+    );
+    assert!(inspect("composite-csv", &[&wide, &wide], 1).is_err());
     assert!(inspect("keys-csv", &["x\nA"], 1).is_err());
     assert!(inspect("keys-csv", &["x\nA", "y\nB"], 0).is_err());
 }

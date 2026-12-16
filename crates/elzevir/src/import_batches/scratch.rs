@@ -6,7 +6,7 @@
 //! they exist, and are removed when the inspection ends, on error too, by the
 //! next analysis and when the batches are opened after a crash.
 
-use std::io::{self, ErrorKind, Read, Write};
+use std::io::{self, ErrorKind, Read, Seek, SeekFrom, Write};
 
 use cap_fs_ext::DirExt as _;
 use cap_std::fs::Dir;
@@ -70,6 +70,28 @@ impl Scratch for KeyScratch<'_> {
         directory.remove_file(name(bucket))?;
         Ok(bytes)
     }
+
+    fn read(&mut self, bucket: usize, offset: u64, length: usize) -> io::Result<Vec<u8>> {
+        let mut options = private_options();
+        options.read(true);
+        let mut file = match self.directory()?.open_with(name(bucket), &options) {
+            Ok(file) => file,
+            Err(error) if error.kind() == ErrorKind::NotFound => return Ok(Vec::new()),
+            Err(error) => return Err(error),
+        };
+        file.seek(SeekFrom::Start(offset))?;
+        let mut bytes = Vec::new();
+        file.take(u64::try_from(length).unwrap_or(u64::MAX))
+            .read_to_end(&mut bytes)?;
+        Ok(bytes)
+    }
+
+    fn remove(&mut self, bucket: usize) -> io::Result<()> {
+        match self.directory()?.remove_file(name(bucket)) {
+            Err(error) if error.kind() == ErrorKind::NotFound => Ok(()),
+            other => other,
+        }
+    }
 }
 
 impl Drop for KeyScratch<'_> {
@@ -132,10 +154,17 @@ mod tests {
         scratch.append(7, b"de").unwrap();
         scratch.append(9, b"x").unwrap();
         assert_eq!(size(&dir).unwrap(), 6);
+        assert_eq!(scratch.read(7, 1, 3).unwrap(), b"bcd");
+        assert_eq!(scratch.read(7, 4, 9).unwrap(), b"e");
+        assert_eq!(scratch.read(7, 9, 9).unwrap(), b"");
+        assert_eq!(scratch.read(6, 0, 9).unwrap(), b"");
         assert_eq!(scratch.take(7).unwrap(), b"abcde");
         assert_eq!(scratch.take(7).unwrap(), b"");
         assert_eq!(scratch.take(8).unwrap(), b"");
         assert_eq!(size(&dir).unwrap(), 1);
+        scratch.remove(9).unwrap();
+        scratch.remove(9).unwrap();
+        assert_eq!(size(&dir).unwrap(), 0);
         drop(scratch);
         assert!(!temp.path().join(SCRATCH).exists());
         assert_eq!(size(&dir).unwrap(), 0);

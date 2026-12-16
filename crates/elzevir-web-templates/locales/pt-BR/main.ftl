@@ -2426,6 +2426,7 @@ import-roles-junction-records = Registros na possível tabela de associação
 import-roles-parent-records = Registros incompletos ou conflitantes nos arquivos pais
 import-keys-compared = Pares de colunas comparados
 import-keys-overlap = Pares com valores em comum · nenhum vínculo criado
+import-keys-dropped = Arquivos deixados de fora por um limite da comparação · nenhum par é candidato
 import-keys-child = Arquivo filho · colunas
 import-keys-member = Número do arquivo pai
 import-keys-parent = Colunas do pai
