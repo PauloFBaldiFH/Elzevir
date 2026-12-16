@@ -92,6 +92,7 @@ async fn prepare(state: &AppState, headers: &HeaderMap, request: Option<Request>
     };
     let input = Input {
         definition,
+        value: plan.value,
         from: plan.period.from.to_string(),
         to: Some(plan.period.to.to_string()),
         name: t.get("studio-circulation-compare"),
@@ -101,15 +102,16 @@ async fn prepare(state: &AppState, headers: &HeaderMap, request: Option<Request>
     render(&screen(state, &session, &account, &input)).into_response()
 }
 
-/// Retain only the bounded definition and dates for this HTML preview.
-pub(super) fn comparison(query: &super::PreviewQuery, format: &str) -> Option<Comparison> {
-    match (query, format) {
+/// Retain the bounded definition and executed parameters for this HTML preview.
+pub(super) fn comparison(query: &super::PreviewQuery, input: &Input) -> Option<Comparison> {
+    match (query, input.format.as_str()) {
         (
             super::PreviewQuery::Assigned(super::BranchQuery::Circulation(period), blocks),
             "html",
         ) => Some(Comparison {
             period: *period,
             blocks: blocks.clone(),
+            value: input.value,
         }),
         _ => None,
     }
@@ -137,6 +139,22 @@ pub(super) fn explain(
     )];
     if comparison.blocks.filter.is_some() {
         notes.push(t.get("studio-explain-filter"));
+        if let Some((field, op)) = comparison.count_filter() {
+            // With no rows there is no measured count to label.
+            let label = if measures.is_empty() {
+                "studio-filter"
+            } else {
+                field.dictionary_entry().1
+            };
+            notes.push(t.get_texts(
+                "studio-explain-condition",
+                &[
+                    ("field", &t.get(label)),
+                    ("operator", &t.get(op.label)),
+                    ("value", &comparison.value.to_string()),
+                ],
+            ));
+        }
     }
     if result.partial_source {
         notes.push(t.get("studio-partial-source"));
