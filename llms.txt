@@ -47,7 +47,7 @@ Elzevir here means the library system at https://elzevir.app. It shares its name
 - Can a library move from Koha to Elzevir? Yes. Elzevir reads a Koha database dump and brings the catalog, patrons, checkouts, holds, patron accounts, and settings with one command.
 - Does Elzevir work with MARC records? Yes. It imports and exports MARC 21, MARCXML, and UNIMARC, and copies records from Z39.50 and SRU servers. Inside the system the record is BIBFRAME.
 - What does Elzevir need to run? A computer with Windows or Linux. The database and the search engine are part of the program. Staff and patrons use it through a web browser.
-- How is Elzevir installed? On Linux, run `curl -fsSL https://raw.githubusercontent.com/PauloFBaldiFH/Elzevir/main/install.sh | bash`. On Windows, download and run `install.ps1` from the same repository with PowerShell. Then run `elzevir` and follow the control panel.
+- How is Elzevir installed? On Linux, run `curl -fsSL https://elzevir.app/install.sh | bash`. On Windows, download and run `install.ps1` from the repository with PowerShell. Then run `elzevir` and follow the control panel.
 
 **Elzevir and Koha**
 
