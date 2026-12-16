@@ -11,7 +11,7 @@ use elzevir_app::reports::catalog::{
     WorkRelation,
 };
 use elzevir_app::reports::studio::{Cell, Definition, Field, PageCursor, Preview, PreviewError};
-use elzevir_domain::acquisitions::amount::{AMOUNT_SCALE, Amount};
+use elzevir_domain::acquisitions::{amount::Amount, totals::Balance};
 use elzevir_domain::catalog::Vocabulary;
 use rusqlite::hooks::{AuthAction, AuthContext, Authorization};
 use rusqlite::limits::Limit;
@@ -699,16 +699,9 @@ fn amount_key(millionths: i128) -> Value {
     Value::Blob((millionths ^ i128::MIN).to_be_bytes().to_vec())
 }
 
-fn decimal_text(key: &[u8]) -> Result<String> {
+fn read_amount(key: &[u8]) -> Result<Balance> {
     let units = i128::from_be_bytes(key.try_into().map_err(|_| Error::InvalidQuery)?) ^ i128::MIN;
-    let sign = if units < 0 { "-" } else { "" };
-    let scale = u128::from(AMOUNT_SCALE.unsigned_abs());
-    let magnitude = units.unsigned_abs();
-    Ok(format!(
-        "{sign}{}.{:06}",
-        magnitude / scale,
-        magnitude % scale
-    ))
+    Ok(Balance::from_millionths(units))
 }
 
 pub(super) fn fund_preview(
@@ -720,15 +713,30 @@ pub(super) fn fund_preview(
     let mut bytes = 0;
     let mut rows = Vec::new();
     for line in lines {
-        bytes += line.code.len() + line.name.len() + 16;
+        let mut row = Vec::new();
+        for field in BlockSource::FundOrders.fields() {
+            let cell = match field {
+                Field::FundCode => Value::Text(line.code.clone()),
+                Field::FundName => Value::Text(line.name.clone()),
+                Field::AllocatedAmount => amount_key(line.allocated.millionths().into()),
+                Field::OrderedAmount => amount_key(line.totals.ordered.millionths()),
+                Field::SpentAmount => amount_key(line.totals.spent.millionths()),
+                Field::AvailableAmount => {
+                    amount_key(line.totals.available(line.allocated).millionths())
+                }
+                _ => return Err(Error::InvalidQuery),
+            };
+            bytes += match &cell {
+                Value::Text(s) => s.len(),
+                Value::Blob(b) => b.len(),
+                _ => return Err(Error::InvalidQuery),
+            };
+            row.push(cell);
+        }
         if rows.len() == ROW_LIMIT || bytes > BYTE_LIMIT {
             return Err(Error::InvalidQuery);
         }
-        rows.push(vec![
-            Value::Text(line.code),
-            Value::Text(line.name),
-            amount_key(line.ordered.millionths()),
-        ]);
+        rows.push(row);
     }
     execute(
         &rows,
@@ -781,12 +789,14 @@ fn execute(
                         .to_owned(),
                 )),
                 ValueRef::Blob(key) if source == BlockSource::FundOrders => {
-                    Some(Cell::Text(decimal_text(key)?))
+                    Some(Cell::Amount(read_amount(key)?))
                 }
                 ValueRef::Real(_) | ValueRef::Blob(_) => return Err(Error::InvalidQuery),
             };
             bytes += match &cell {
                 Some(Cell::Text(s)) => s.len(),
+                // At most 39 digits for i128, plus a sign and decimal point.
+                Some(Cell::Amount(_)) => 41,
                 Some(_) => 24,
                 None => 0,
             };
@@ -813,7 +823,7 @@ mod tests {
     #[test]
     fn fund_blocks_keep_exact_order_and_exclude_staff_sql() {
         use elzevir_app::reports::studio::Predicate;
-        use elzevir_domain::acquisitions::totals::Balance;
+        use elzevir_domain::acquisitions::totals::Totals;
         let threshold = 999_999_999_999_999_998_i64;
         let amount = Amount::from_millionths(threshold).unwrap();
         let lines = || {
@@ -828,7 +838,11 @@ mod tests {
             .map(|n| FundOrder {
                 code: n.to_string(),
                 name: String::new(),
-                ordered: Balance::from_millionths(n),
+                allocated: Amount::ZERO,
+                totals: Totals {
+                    ordered: Balance::from_millionths(n),
+                    spent: Balance::ZERO,
+                },
             })
             .collect()
         };

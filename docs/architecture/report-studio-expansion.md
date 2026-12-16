@@ -82,7 +82,9 @@ The five integer fields of `inventory_v1` form a released contract with one row 
 
    **Ordered amount by fund.** Start with a fixed template at the fund grain using the same direct order charges and fund access rules as acquisitions. Use the configured tax and rounding basis and accumulate in millionths of the library currency. Keep this amount separate from integer counts. Test equal prices, quantities, revoked grants, zero balances, child funds and the result bound. Reconcile CSV with the budget page.
 
-   **Editable order amounts.** Compare the monetary field in `fund_orders_v1` at six decimal places in the isolated projection. Verify adjacent millionths, values beyond SQLite integer precision, export as exact decimal text, grant changes and transfer without runtime parameters. Keep the 100-fund check ahead of block filters. [Precision and access](../specs/operations/reports.md#edit-ordered-amounts-by-fund)
+   **Editable order amounts.** Compare the monetary field in `fund_orders_v1` at six decimal places in the isolated projection. Verify adjacent millionths, values beyond SQLite integer precision, export as exact decimal text, grant changes and transfer without runtime parameters. Keep the 100-fund check ahead of block filters. [Precision and access](../specs/operations/reports.md#edit-fund-balances)
+
+   **Direct fund balances.** Extend the same fund row with allocation, spending and availability. Reconcile direct charges with the budget page for parent and child funds. Check receipts, cancellations and overdrafts to a millionth. Keep the original column set when reopening saved orders. Verify signed balances and formula protection in the same export.
 
 ## Checks for each new source
 

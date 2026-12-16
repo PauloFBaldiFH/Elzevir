@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Bounded block report definitions compiled against a versioned analytical source.
 
+use elzevir_domain::acquisitions::{amount::AMOUNT_SCALE, totals::Balance};
 use serde::{Deserialize, Serialize};
 
 pub use super::catalog::Field;
@@ -192,10 +193,12 @@ pub enum PreviewError {
     Unavailable,
 }
 
-/// SQLite result storage class. NULL is represented by the outer Option.
+/// Typed preview cell. NULL is represented by the outer Option.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(untagged)]
 pub enum Cell {
+    /// A verified balance, exported as exact decimal text in JSON and spreadsheets.
+    Amount(#[serde(serialize_with = "serialize_amount")] Balance),
     /// Exact SQLite integer.
     Integer(i64),
     /// Finite SQLite floating point value.
@@ -204,9 +207,23 @@ pub enum Cell {
     Text(String),
 }
 
+fn serialize_amount<S: serde::Serializer>(
+    amount: &Balance,
+    serializer: S,
+) -> Result<S::Ok, S::Error> {
+    serializer.collect_str(&Cell::Amount(*amount))
+}
+
 impl std::fmt::Display for Cell {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
+            Self::Amount(amount) => {
+                let units = amount.millionths();
+                let sign = if units < 0 { "-" } else { "" };
+                let scale = u128::from(AMOUNT_SCALE.unsigned_abs());
+                let magnitude = units.unsigned_abs();
+                write!(f, "{sign}{}.{:06}", magnitude / scale, magnitude % scale)
+            }
             Self::Integer(n) => n.fmt(f),
             Self::Real(n) => n.fmt(f),
             Self::Text(s) => s.fmt(f),

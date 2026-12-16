@@ -1044,3 +1044,74 @@ fn check_fund_revision(address: SocketAddr, user: &str, editor: &str, token: &st
         file.contains("ordered_amount") && !file.contains("189.000001") && !file.contains("budget")
     );
 }
+
+#[test]
+fn studio_reconciles_direct_fund_balances_and_preserves_overdrafts() {
+    let data = tempfile::tempdir().unwrap();
+    let (basket, instance) = library(data.path());
+    let db = rusqlite::Connection::open(data.path().join("elzevir.db")).unwrap();
+    db.execute_batch(
+        "INSERT INTO staff_permissions SELECT id,'report_studio' FROM staff_accounts WHERE login='orcamento';
+         INSERT INTO staff_permissions SELECT id,'report_export' FROM staff_accounts WHERE login='orcamento';
+         INSERT INTO funds(id,budget_id,code,code_key,name,allocated,access,parent_id)
+         VALUES(4,1,'SUB','sub','=Child',100000000,'anyone',1),
+         (5,1,'HID','hid','Hidden',567890000,'owner_users',1),
+         (6,1,'ZERO','zero','Empty',0,'anyone',NULL);"
+    ).unwrap();
+    let (_server, address) = start(data.path());
+    let buyer = sign_in(address, "compras");
+    let add = format!("/equipe/aquisicao/cestas/{}/linhas/nova", basket.0);
+    for _ in 0..3 {
+        line_is_added(address, &buyer, &add, instance);
+    }
+    db.execute_batch(
+        "UPDATE order_lines SET fund_id=4,received=2,unit_tax_included=75000001 WHERE id=2;
+         UPDATE order_lines SET status='cancelled' WHERE id=3;",
+    )
+    .unwrap();
+    let user = sign_in(address, "orcamento");
+    let editor = "/equipe/relatorios/estudio";
+    let token = csrf(&get(
+        address,
+        &user,
+        &format!("{editor}/modelo?template=fund_orders"),
+    ));
+    let run = |format: &str, filter: &str, amount: &str| {
+        let blocks = format!(
+            r#"{{"version":103,"columns":["fund_code","fund_name","allocated_amount","ordered_amount","spent_amount","available_amount"],"filter":{filter}}}"#
+        );
+        post(
+            address,
+            &user,
+            editor,
+            &[
+                ("csrf", &token),
+                ("budget", "1"),
+                ("definition", &blocks),
+                ("format", format),
+                ("amount", amount),
+            ],
+        )
+    };
+    let csv = run("csv", "null", "0");
+    assert_status(&csv, 200);
+    let parent = "LIV,Livros,1000.000000,189.000000,0.000000,811.000000\r\n";
+    let child = "SUB,'=Child,100.000000,0.000000,150.000002,-50.000002\r\n";
+    let zero = "ZERO,Empty,0.000000,0.000000,0.000000,0.000000\r\n";
+    assert!(csv.ends_with(&format!("{parent}{child}{zero}")), "{csv}");
+    assert!(!csv.contains("Hidden") && !csv.contains("Antigo"));
+    let funds = get(address, &user, "/equipe/aquisicao/orcamentos/1");
+    for value in [">811.00<", ">150.00<", ">-50.00<"] {
+        assert!(funds.contains(value), "{value}");
+    }
+    let negative = r#"{"less":"available_amount"}"#;
+    let json = run("json", negative, "0");
+    assert!(json.contains(r#""-50.000002""#) && !json.contains("LIV") && !json.contains("ZERO"));
+    assert!(run("tsv", negative, "0").ends_with("\t-50.000002\r\n"));
+    assert!(run("csv", r#"{"greater":"spent_amount"}"#, "150.000001").ends_with(child));
+    assert!(run("csv", r#"{"equal":"allocated_amount"}"#, "1000").ends_with(parent));
+    db.execute("UPDATE funds SET access='owner_users' WHERE id=4", [])
+        .unwrap();
+    let csv = run("csv", "null", "0");
+    assert!(csv.ends_with(&format!("{parent}{zero}")) && !csv.contains("Child"));
+}

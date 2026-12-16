@@ -11,8 +11,10 @@ pub struct FundOrder {
     pub code: String,
     /// Display name of this fund.
     pub name: String,
-    /// Unreceived, uncancelled line charges at full precision.
-    pub ordered: elzevir_domain::acquisitions::totals::Balance,
+    /// The fund's own allocation in the selected budget.
+    pub allocated: elzevir_domain::acquisitions::amount::Amount,
+    /// Direct ordered and spent charges at full precision.
+    pub totals: elzevir_domain::acquisitions::totals::Totals,
 }
 
 /// A financial report never silently truncates a total.
@@ -183,7 +185,14 @@ impl BlockSource {
     pub const fn fields(self) -> &'static [Field] {
         match self {
             Self::Inventory(source) => source.fields(),
-            Self::FundOrders => &[Field::FundCode, Field::FundName, Field::OrderedAmount],
+            Self::FundOrders => &[
+                Field::FundCode,
+                Field::FundName,
+                Field::AllocatedAmount,
+                Field::OrderedAmount,
+                Field::SpentAmount,
+                Field::AvailableAmount,
+            ],
             Self::Assigned(BranchSource::Patrons) => {
                 &[Field::BranchName, Field::Registered, Field::Active]
             }
@@ -444,6 +453,12 @@ pub enum Field {
     FundCode,
     /// Fund label.
     FundName,
+    /// Allocation for this fund.
+    AllocatedAmount,
+    /// Direct charges on received lines.
+    SpentAmount,
+    /// Allocation less direct charges, possibly negative.
+    AvailableAmount,
     /// Unreceived direct order charges in the library currency.
     OrderedAmount,
     /// Non-anonymized registrations at this home branch.
@@ -517,7 +532,10 @@ impl Field {
         match self {
             Self::LanguageCode => FieldType::LanguageCode,
             Self::BranchName | Self::FundCode | Self::FundName => FieldType::Text,
-            Self::OrderedAmount => FieldType::Amount,
+            Self::AllocatedAmount
+            | Self::OrderedAmount
+            | Self::SpentAmount
+            | Self::AvailableAmount => FieldType::Amount,
             _ => FieldType::Integer,
         }
     }
@@ -559,6 +577,9 @@ impl Field {
         match self {
             Self::FundCode => ("fund_code", "funds-code"),
             Self::FundName => ("fund_name", "funds-name"),
+            Self::AllocatedAmount => ("allocated_amount", "studio-fund-allocated"),
+            Self::SpentAmount => ("spent_amount", "funds-spent"),
+            Self::AvailableAmount => ("available_amount", "funds-available"),
             Self::OrderedAmount => ("ordered_amount", "funds-ordered"),
             Self::Registered => ("registered", "reports-patron-count"),
             Self::Active => ("active", "reports-active"),
