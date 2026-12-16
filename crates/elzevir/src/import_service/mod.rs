@@ -2,6 +2,8 @@
 //! Shared prepared import operations for the local CLI and the running institution.
 
 mod catalog_pages;
+#[cfg(test)]
+mod catalog_sql_tests;
 mod movements;
 mod registration;
 
@@ -163,7 +165,7 @@ fn execute_batch(
         BatchCommand::Stage(input, selected) => Ok(view(
             &batches,
             batches
-                .stage(input, selected)
+                .stage(input, selected, mixed_access)
                 .map_err(BatchError::Invalid)?,
             None,
         )),
@@ -191,14 +193,14 @@ fn execute_batch(
             Ok(view(&batches, batch, preview))
         }
         BatchCommand::Edit(id, revision, recipe, format) => {
-            edit(&batches, load(&id)?, revision, recipe, format)
+            edit(&batches, load(&id)?, revision, recipe, format, mixed_access)
         }
         BatchCommand::Preview(id, revision, from) => {
             preview(data_dir, live, &batches, load(&id)?, revision, from)
         }
         BatchCommand::Confirm(id, revision) => {
             let batch = load_revision(&id, revision)?;
-            confirm(data_dir, live, &batches, batch).map(BatchReply::Completed)
+            confirm(data_dir, operator, live, &batches, batch).map(BatchReply::Completed)
         }
         BatchCommand::Cancel(id, revision, acknowledge) => {
             cancel(&batches, load(&id)?, revision, acknowledge)
@@ -331,6 +333,7 @@ fn edit(
     revision: u64,
     recipe: Recipe,
     format: FormatChoice,
+    mixed_access: bool,
 ) -> Result<BatchReply, BatchError> {
     check_revision(&batch, revision)?;
     batch.check_review().map_err(BatchError::Conflict)?;
@@ -339,8 +342,8 @@ fn edit(
         .map_err(|error| BatchError::Invalid(error.to_string()))?;
     let selection = match format {
         FormatChoice::Keep => Ok(()),
-        FormatChoice::Detect => batches.choose_format(&mut batch, None),
-        FormatChoice::Use(format) => batches.choose_format(&mut batch, Some(format)),
+        FormatChoice::Detect => batches.choose_format(&mut batch, None, mixed_access),
+        FormatChoice::Use(format) => batches.choose_format(&mut batch, Some(format), mixed_access),
     };
     selection.map_err(BatchError::Invalid)?;
     if batch.archive.is_none()
@@ -738,6 +741,7 @@ fn catalog_stamp(
 
 fn confirm(
     data_dir: &Path,
+    operator: u64,
     live: LiveStore<'_>,
     batches: &Batches,
     mut batch: Batch,
@@ -772,11 +776,17 @@ fn confirm(
         Ok(ImportReport::default())
     } else {
         let local;
+        // The CLI writes as its `--operator`, like CLI registrations, so the
+        // audit log names it and the writer applies the same account checks
+        // as Staff (disabled accounts, cataloguing permission).
         let (store, actor) = if let Some((imports, actor)) = live {
-            (imports.store.as_ref(), Some(actor))
+            (imports.store.as_ref(), actor)
         } else {
+            let actor = i64::try_from(operator)
+                .map(StaffId)
+                .map_err(|_| BatchError::Missing("invalid operator".into()))?;
             local = crate::open_store(data_dir).map_err(BatchError::Unavailable)?;
-            (&local.store, None)
+            (&local.store, actor)
         };
         let mut options = options(&batch);
         options.originals = std::mem::take(&mut preview.rendered.originals);
@@ -796,10 +806,7 @@ fn confirm(
         batches
             .save_reserved(&batch, reserved)
             .map_err(BatchError::Unavailable)?;
-        match actor {
-            Some(actor) => input.submit(&store.import_as(actor), &options),
-            None => input.submit(store, &options),
-        }
+        input.submit(&store.import_as(actor), &options)
     };
     let report = match report {
         Ok(report) => report,

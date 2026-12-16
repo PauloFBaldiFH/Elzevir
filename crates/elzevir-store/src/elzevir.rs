@@ -316,7 +316,46 @@ pub fn can_review_mixed_import(path: &std::path::Path, operator: u64) -> Result<
     mixed_permissions(&c, actor)
 }
 
+/// Check whether a CLI operator may stage and inspect mixed import sources.
+///
+/// An ID with no staff account is a local operator and keeps access, as for
+/// CLI registrations and catalog confirmations (`check_actor` in
+/// `staff_profiles`); so does a data directory with no database yet, which
+/// has no accounts. An existing account needs the same current permissions
+/// as Staff and must not be disabled.
+/// # Errors
+/// Returns a storage error if the institution cannot be read.
+pub fn cli_mixed_import_access(path: &std::path::Path, operator: u64) -> Result<bool, StoreError> {
+    let Ok(actor) = i64::try_from(operator) else {
+        return Ok(false);
+    };
+    if !path
+        .try_exists()
+        .map_err(|error| StoreError::Sqlite(format!("cannot open the database: {error}")))?
+    {
+        return Ok(true);
+    }
+    let c = crate::schema::open_reader(path)?;
+    let account: bool = c.query_row(
+        "SELECT EXISTS(SELECT 1 FROM staff_accounts WHERE id = ?1)",
+        [actor],
+        |row| row.get(0),
+    )?;
+    if !account {
+        return Ok(true);
+    }
+    mixed_permissions(&c, actor)
+}
+
 pub(crate) fn mixed_permissions(c: &rusqlite::Connection, actor: i64) -> Result<bool, StoreError> {
+    let disabled: bool = c.query_row(
+        "SELECT EXISTS(SELECT 1 FROM disabled_staff WHERE staff_id = ?1)",
+        [actor],
+        |row| row.get(0),
+    )?;
+    if disabled {
+        return Ok(false);
+    }
     let mut statement = c.prepare("SELECT permission FROM staff_permissions WHERE staff_id=?1")?;
     let names = statement.query_map([actor], |row| row.get::<_, String>(0))?;
     let mut permissions = BTreeSet::new();

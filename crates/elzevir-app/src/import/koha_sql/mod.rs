@@ -8,6 +8,7 @@ use elzevir_marc::Record;
 use super::preview::MAX_IMPORT_RECORDS;
 
 mod assemble;
+mod catalog_tables;
 mod database;
 mod parser;
 
@@ -93,6 +94,7 @@ pub fn prepare(input: impl BufRead) -> Result<Vec<(Record, u64)>, DumpError> {
         .collect())
 }
 
+pub use catalog_tables::declares_only_catalog_tables;
 pub use database::{DatabaseCatalog, KohaCatalogItem, KohaCatalogRecord, read_database_catalog};
 
 pub(super) struct MetadataRecord {
