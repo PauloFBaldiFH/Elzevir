@@ -90,6 +90,8 @@ struct Peer {
     child_rows: u64,
     rows: u64,
     links: Vec<Link>,
+    /// Frequency weight of each link, which tuples add up.
+    weights: BTreeMap<Link, u64>,
 }
 
 /// Peers in order, each with the single-column pairs that may start a tuple:
@@ -105,13 +107,16 @@ fn peers(pairs: &[Pair]) -> Vec<Peer> {
                 child_rows: pair.child.rows,
                 rows: pair.parent.rows,
                 links: Vec::new(),
+                weights: BTreeMap::new(),
             });
         }
         if pair.matched + pair.multiple > 0
             && pair.parent.distinct < pair.parent.rows
             && let Some(peer) = peers.last_mut()
         {
-            peer.links.push((pair.child.column, pair.parent.column));
+            let link = (pair.child.column, pair.parent.column);
+            peer.links.push(link);
+            peer.weights.insert(link, pair.weight.unwrap_or_default());
         }
     }
     peers.retain(|p| p.pairs_of_two().next().is_some());
@@ -161,7 +166,14 @@ impl Peer {
                 }
                 let left = store.index(self.child, &child)?;
                 let right = store.index(self.member, &parent)?;
-                let pair = Pair::compare(&left, &right);
+                let mut pair = Pair::compare(&left, &right);
+                pair.weight = Some(
+                    child
+                        .iter()
+                        .zip(&parent)
+                        .map(|(c, p)| self.weights.get(&(*c, *p)).copied().unwrap_or_default())
+                        .sum(),
+                );
                 // A tuple grows only from one that holds every child value
                 // and whose parent tuple is not yet a complete unique key.
                 if pair.covers()

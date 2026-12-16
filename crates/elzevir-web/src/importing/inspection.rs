@@ -526,7 +526,7 @@ fn authority_counts(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use keys::{Budget, Coverage, Dropped, Inventory, Nulls};
+    use keys::{Budget, Coverage, Dropped, Inventory, Nulls, WEIGHTS};
 
     fn inventory(dropped: Vec<Dropped>) -> Inventory {
         Inventory {
@@ -537,6 +537,7 @@ mod tests {
                 complete: dropped.is_empty(),
                 dropped,
                 nulls: Nulls::NeverEqual,
+                weights: WEIGHTS,
             }),
         }
     }

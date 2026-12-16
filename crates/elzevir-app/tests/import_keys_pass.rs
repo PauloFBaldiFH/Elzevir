@@ -44,9 +44,22 @@ fn one_pass(tables: &[Table], child: usize, scratch: &mut impl Scratch) -> Resul
     spill(tables, child, scratch, u64::MAX)
 }
 
-/// The pairs, which both engines must report alike.
+/// The pairs as every engine must report them alike: version 3 adds a
+/// frequency weight, which decides between `candidate` and `ambiguous`
+/// where earlier versions looked at integers alone.
 fn pairs(report: Result<Value, String>) -> Result<Value, String> {
-    report.map(|r| r.get("pairs").cloned().unwrap_or(Value::Null))
+    report.map(|r| {
+        let mut pairs = r.get("pairs").cloned().unwrap_or(Value::Null);
+        for pair in pairs.as_array_mut().into_iter().flatten() {
+            if let Some(pair) = pair.as_object_mut() {
+                pair.remove("weight");
+                if pair.get("assessment") == Some(&json!("candidate")) {
+                    pair.insert("assessment".into(), json!("ambiguous"));
+                }
+            }
+        }
+        pairs
+    })
 }
 
 /// The pairs whose child satisfies `keep`.
@@ -141,7 +154,9 @@ proptest! {
         let mut scratch = MemoryScratch::default();
         let report = split(&tables, child, &mut scratch, budget);
         let whole = one_pass(&tables, child, &mut MemoryScratch::default());
-        prop_assert_eq!(pairs(report), pairs(whole));
+        // Weights and assessments too: the split must not change a thing.
+        let raw = |r: Result<Value, String>| r.map(|r| r.get("pairs").cloned());
+        prop_assert_eq!(raw(report), raw(whole));
         prop_assert_eq!(scratch.held(), 0);
     }
 }

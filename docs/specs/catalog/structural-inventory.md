@@ -253,8 +253,9 @@ for version 3 merges.
 
 - Read each member once and group every nonblank value by a stable hash
   into buckets, one bucket in memory at a time. Every child and parent
-  column pair that shares a value gets the same counts, first rows and
-  assessment as versions 1 and 2 give for inputs they accept.
+  column pair that shares a value gets the same counts and first rows as
+  versions 1 and 2 give for inputs they accept. Assessments differ only
+  where the frequency weight below replaces the integer veto.
 - Bucket files live in a scratch subdirectory of the batch's staging
   directory, through a port that the binary implements. They are removed
   when the inspection ends, on error or cancellation too, and at start-up
@@ -266,11 +267,25 @@ for version 3 merges.
   member and cancellation still refuse.
 - A blank cell never equals any value, another blank included, and the
   inventory reports `nulls: "never_equal"`.
-- Overlap weighted by value frequency follows in a later PR of step 4j,
-  listing its changed expectations.
+- Overlap is weighted by value frequency (definition `keys-1`) in place of
+  the integer veto. For a child column and a parent column, each distinct
+  child value that the parent column holds adds
+  log2((O + 2) / (o + 1)), where `o` counts the cells holding that value in
+  every compared column except these two and `O` counts all nonblank cells
+  of those other columns. The weight is in whole centibits (hundredths of a
+  bit, computed with integers, rounded down) and one value adds at most
+  2,000. A value repeated across the set, like "1" or "2", adds little; a
+  value held by these two columns alone adds the most the set can show. A
+  tuple's weight is the sum of its components' weights. A pair whose
+  weight is below 600 centibits (shared values that chance alone would
+  give about once in 64) is `ambiguous` where version 1 would have made a
+  numeric column ambiguous; `numeric_only` stays in the
+  profile but no longer decides. Each pair reports `weight`, and the
+  inventory reports `weights: "keys-1"`. Any change to these numbers is a
+  new definition version.
 - The engine is `keys::pass` with the scratch port in `import::scratch`.
   Until it replaces the pairwise engine, `tests/import_keys_pass.rs`
-  compares both on generated source sets and requires identical inventories.
+  compares both on generated source sets and requires identical counts.
 - The `keys-*` readers in the CLI and Staff run `keys::pass` and report
   version 3: `complete`, `dropped` (each left-out member with its column
   count and `budget`, `spill`, `pairs` or `tuples`) and `nulls: "never_equal"`. A
