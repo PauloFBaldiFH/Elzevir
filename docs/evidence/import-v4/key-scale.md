@@ -56,8 +56,9 @@ A table holds at most 1,000,000 lines with its header
 - The 64-member staging limit is checked by the binary when files are
   staged, not by the engine, so the example could run 100 tables; that
   size cannot be staged and is left out of the table.
-- The `composite` and `roles` readers still refuse as before; moving them to
-  version 3 is the remaining work of this step.
+- The `composite` and `roles` readers still refuse as before: their paths
+  and junctions still come from the version 2 and version 1 engines, which
+  ADR 0014 replaces with the one-pass groups but which have not moved yet.
 
 ## Baseline before one-pass discovery
 
