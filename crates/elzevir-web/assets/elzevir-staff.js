@@ -18,6 +18,74 @@
     if (["/equipe", "/equipe/acervo"].includes(location.pathname)) return "search";
     return "other";
   };
+  const offerSearch = (dialog, csrf, signal) => {
+    const template = document.getElementById("guided-search");
+    if (!template) return;
+    const form = template.content.querySelector("form").cloneNode(true);
+    const input = form.querySelector("textarea");
+    const status = form.querySelector("[role=status]");
+    const link = form.querySelector("a");
+    let preview;
+    const clear = () => {
+      preview?.abort();
+      status.replaceChildren();
+      link.hidden = true;
+      link.removeAttribute("href");
+    };
+    signal.addEventListener("abort", () => {
+      clear();
+      form.remove();
+    }, { once: true });
+    input.addEventListener("input", clear);
+    input.addEventListener("keydown", event => {
+      if (event.key === "Enter" && !event.isComposing) {
+        event.preventDefault();
+        form.requestSubmit();
+      }
+    });
+    form.addEventListener("submit", async event => {
+      event.preventDefault();
+      clear();
+      // A maxlength attribute would silently truncate pasted conditions.
+      const text = input.value;
+      if (text.length > 1024 || [...text].length > 512) {
+        status.textContent = form.dataset.unsupported;
+        return;
+      }
+      const request = new AbortController();
+      preview = request;
+      status.textContent = dialog.dataset.loading;
+      try {
+        const response = await fetch(form.action, {
+          method: "POST", body: text, headers: { "x-elzevir-csrf": csrf },
+          mode: "same-origin", cache: "no-store", redirect: "error",
+          referrerPolicy: "no-referrer", signal: request.signal,
+        });
+        if (request.signal.aborted) return;
+        if (response.status === 422) {
+          status.textContent = form.dataset.unsupported;
+          return;
+        }
+        if (!response.ok) throw new Error();
+        const result = await response.json();
+        if (request.signal.aborted) return;
+        const list = document.createElement("ul");
+        for (const [field, value] of result.filters) {
+          const item = document.createElement("li");
+          const term = document.createElement("bdi");
+          term.textContent = value;
+          item.append(field, " · ", term);
+          list.append(item);
+        }
+        status.replaceChildren(list);
+        link.href = result.href;
+        link.hidden = false;
+      } catch {
+        if (!request.signal.aborted) status.textContent = dialog.dataset.failed;
+      }
+    });
+    dialog.append(form);
+  };
   let pending;
   const closeHelp = () => {
     pending?.abort();
@@ -54,6 +122,7 @@
       link.textContent = result.label + " · " + dialog.dataset.tab;
       link.href = result.href;
       link.hidden = false;
+      if (topic === "search" || topic === "advanced") offerSearch(dialog, csrf.value, request.signal);
     } catch {
       if (!request.signal.aborted) status.textContent = dialog.dataset.failed;
     }
@@ -103,7 +172,7 @@
   document.addEventListener("click", (event) => {
     if (!(event.target instanceof Element)) return;
     if (event.target.closest('button[aria-controls="staff-help"]')) openHelp();
-    if (event.target.closest("#staff-help button")) closeHelp();
+    if (event.target.closest("#staff-help .card-dialog-head button")) closeHelp();
     const filter = event.target.closest(".search-filter[data-advanced]");
     if (filter && document.getElementById("advanced-panel")) {
       event.preventDefault();

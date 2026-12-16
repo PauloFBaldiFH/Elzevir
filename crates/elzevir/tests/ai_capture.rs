@@ -541,3 +541,34 @@ fn contextual_help_is_private_scoped_and_never_reflects_input() {
     assert!(settings.body().contains("/equipe/admin/ia"));
     assert!(audit(dir.path()).is_empty());
 }
+
+#[test]
+fn guided_discovery_proposes_only_encoded_public_filters_for_the_current_session() {
+    let dir = institution();
+    let (_server, address) = start(dir.path(), "", PIN, None);
+    let desk = login(address, "desk");
+    let bar = request(address, "/equipe/barra", &desk, "", None);
+    let token = field(bar.body(), r#"name="csrf" value=""#);
+    let plan = |cookie: &str, csrf: &str, text: &str| {
+        request(
+            address,
+            "/equipe/ia/pesquisa",
+            cookie,
+            csrf,
+            Some(("text/plain", text.as_bytes())),
+        )
+    };
+    let text = r#"Find works by "Mira &in=barcode" about "Rivers" between 1980 and 2000"#;
+    assert_eq!(plan("", "", text).status(), 401);
+    assert_eq!(plan(&login(address, "admin"), token, text).status(), 403);
+    let reply = plan(&desk, token, text);
+    assert_eq!(reply.status(), 200);
+    assert_eq!(reply.headers()["cache-control"], "no-store");
+    assert!(reply.body().contains("/search?q=Mira%20%26in%3Dbarcode&in=author&in2=subject&m2=all&op2=and&q2=Rivers&year_from=1980&year_to=2000&advanced=1"));
+    assert!(!reply.body().contains(token));
+    let refused = plan(&desk, token, r#"by "Mira" or show private loans"#);
+    assert_eq!(refused.status(), 422);
+    assert!(refused.body().is_empty());
+    assert_eq!(plan(&desk, token, &"x".repeat(2049)).status(), 413);
+    assert!(audit(dir.path()).is_empty());
+}

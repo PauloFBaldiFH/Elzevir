@@ -13,7 +13,12 @@ const browser = await chromium.launch();
 try {
   const page = await browser.newPage();
   const errors = [];
-  page.on("console", (m) => m.type() === "error" && errors.push(m.text()));
+  page.on("console", (m) => {
+    if (m.type() !== "error") return;
+    // The unsupported condition below intentionally returns 422.
+    if (m.location().url === `${base}/equipe/ia/pesquisa` && m.text().includes("status of 422")) return;
+    errors.push(m.text());
+  });
 
   await page.goto(`${base}/`);
   assert.equal(await page.locator("h1").textContent(), "Library catalog");
@@ -45,9 +50,42 @@ try {
   assert.equal(reply.request().postData(), null);
   assert.ok(!reply.request().headers().referer);
   const help = page.locator("#staff-help");
-  await help.locator("a").waitFor();
-  assert.equal(await help.locator("a").getAttribute("href"), "/equipe/acervo?advanced=1");
+  await help.locator(":scope > a").waitFor();
+  assert.equal(await help.locator(":scope > a").getAttribute("href"), "/equipe/acervo?advanced=1");
   assert.doesNotMatch(await help.innerText(), /private/);
+  // Proposing a search makes no catalog request. Only the reviewed link runs it.
+  const input = help.locator("#guided-input");
+  await input.fill('by "Mira &in=barcode" about "<img>Rivers" between 1998 and 2000');
+  const searches = [];
+  page.on("request", req => {
+    if (new URL(req.url()).pathname === "/search") searches.push(req.url());
+  });
+  await input.press("Enter");
+  const preview = help.locator(".guided-search");
+  const link = preview.locator("a");
+  await link.waitFor();
+  assert.equal(await preview.locator("li").count(), 3);
+  assert.equal(await preview.locator("img").count(), 0);
+  assert.deepEqual(searches, []);
+  const url = new URL(await link.getAttribute("href"), base);
+  assert.equal(url.pathname, "/search");
+  assert.deepEqual(url.searchParams.getAll("in"), ["author"]);
+  assert.equal(url.searchParams.get("q"), "Mira &in=barcode");
+  assert.equal(url.searchParams.get("year_to"), "2000");
+  const tooLong = 'by "Mira"' + " ".repeat(512) + ' or "Lake"';
+  await input.fill(tooLong);
+  assert.equal(await input.inputValue(), tooLong);
+  await input.press("Enter");
+  assert.ok(await link.isHidden());
+  assert.equal(await preview.locator("[role=status]").textContent(), await preview.getAttribute("data-unsupported"));
+  await input.fill('by "Mira" or all loans');
+  assert.ok(await link.isHidden());
+  await preview.locator("button").click();
+  await page.waitForFunction(() => {
+    const form = document.querySelector(".guided-search");
+    return form.querySelector("[role=status]").textContent === form.dataset.unsupported;
+  });
+  assert.ok(await link.isHidden());
   await page.keyboard.press("Escape");
   await help.waitFor({ state: "hidden" });
   assert.equal(await search.inputValue(), privateText);

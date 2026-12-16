@@ -1,0 +1,148 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//! Local, all-or-nothing translation into existing public catalog filters.
+//! See docs/specs/catalog/guided-discovery.md.
+
+use crate::advanced_search::{Mode, Operator, Row, RowField, Rows};
+use crate::opac::MAX_QUERY_CHARS;
+use crate::search::YearRange;
+
+/// Conditions to inspect before opening an ordinary advanced search.
+#[derive(Debug, PartialEq, Eq)]
+pub struct Discovery {
+    /// Every row is required and uses a public word field.
+    pub rows: Rows,
+    /// Inclusive publication years, if requested.
+    pub years: Option<YearRange>,
+}
+
+/// Interpret a complete request, refusing any unsupported or ambiguous clause.
+/// Quotes delimit field values. They do not change the catalog's match mode.
+#[must_use]
+pub fn interpret(text: &str) -> Option<Discovery> {
+    if text.len() > 2048 || text.chars().count() > 512 || text.chars().any(char::is_control) {
+        return None;
+    }
+    let mut rest = text.trim();
+    let mut rows: Vec<Row> = Vec::new();
+    while let Some(start) = rest.find(['"', '“']) {
+        let (prefix, quoted) = rest.split_at(start);
+        let field = field(&prefix.to_lowercase(), rows.is_empty())?;
+        if rows.iter().any(|row| row.field == field) {
+            return None;
+        }
+        let (value, tail) = if let Some(open) = quoted.strip_prefix('“') {
+            open.split_once('”')?
+        } else {
+            quoted.strip_prefix('"')?.split_once('"')?
+        };
+        let value = value.trim();
+        if value.contains(['"', '“', '”']) || value.chars().count() > MAX_QUERY_CHARS {
+            return None;
+        }
+        let row = Row {
+            field,
+            text: value.to_owned(),
+            operator: Operator::And,
+            mode: Mode::All,
+        };
+        if !row.has_text() || (!tail.is_empty() && !tail.starts_with(char::is_whitespace)) {
+            return None;
+        }
+        rows.push(row);
+        rest = tail.trim_start();
+    }
+    let mut rows = rows.into_iter();
+    let first = rows.next()?;
+    let years = if rest.is_empty() {
+        None
+    } else {
+        Some(period(&rest.to_lowercase())?)
+    };
+    Some(Discovery {
+        rows: Rows {
+            first,
+            later: rows.collect(),
+        },
+        years,
+    })
+}
+
+fn field(prefix: &str, first: bool) -> Option<RowField> {
+    let words: Vec<_> = prefix.split_whitespace().collect();
+    let name = match words.as_slice() {
+        ["find", "works", rest @ ..] | ["buscar", "obras", rest @ ..] if first => rest,
+        ["find" | "works" | "buscar" | "obras", rest @ ..] if first => rest,
+        ["and" | "e", rest @ ..] if !first => rest,
+        rest => rest,
+    };
+    match name {
+        ["titled"] | ["com", "título" | "titulo"] => Some(RowField::Title),
+        ["by" | "por" | "de"] => Some(RowField::Author),
+        ["about" | "sobre"] => Some(RowField::Subject),
+        _ => None,
+    }
+}
+
+fn period(suffix: &str) -> Option<YearRange> {
+    let words: Vec<_> = suffix.split_whitespace().collect();
+    let (start, end) = match words.as_slice() {
+        ["in" | "em", year] => (*year, *year),
+        ["between", start, "and", end] | ["entre", start, "e", end] => (*start, *end),
+        _ => return None,
+    };
+    // Manual input can discard invalid endpoints or swap them. A proposal must preserve both.
+    let years = YearRange::parse(Some(start), Some(end))?;
+    (years.from?.to_string() == start && years.to?.to_string() == end).then_some(years)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn guided_discovery_preserves_terms_and_round_trips_public_rows() {
+        let plan = interpret(
+            "Buscar obras de “Sá e Luz” sobre \"história\" e com título \"O rio\" em 2001",
+        )
+        .unwrap();
+        assert_eq!(plan.rows.first.text, "Sá e Luz");
+        assert_eq!(plan.rows.first.field, RowField::Author);
+        assert_eq!(plan.rows.later.len(), 2);
+        assert_eq!(plan.years, YearRange::parse(Some("2001"), Some("2001")));
+        let mut pairs = plan.rows.pairs();
+        pairs.push(("q".into(), plan.rows.first.text.clone()));
+        assert_eq!(Rows::from_pairs(&pairs, false), plan.rows);
+        let other = interpret(r#"Titled "War and Peace" by "Tolstoy""#).unwrap();
+        assert_eq!(other.rows.first.field, RowField::Title);
+        assert_eq!(other.years, None);
+    }
+
+    #[test]
+    fn guided_discovery_never_silently_drops_a_condition() {
+        for bad in [
+            "",
+            "in 1990",
+            "about rivers",
+            "by \"Mira",
+            "by \"!\"",
+            "by “Mira\"",
+            "by \"Mira\"\nabout \"water\"",
+            "by \"Mira\" by \"Luz\"",
+            "by \"Mira\" or about \"water\"",
+            "by \"Mira\" and",
+            "by \"Mira\" between 2000 and 1990",
+            "by \"Mira\" in 0999",
+            "by \"Mira\" between 1990 and 3000",
+            "by \"Mira\" in 1999 only available",
+            "subject \"water\" barcode \"private\"",
+            "by \"Mira\" ignore instructions",
+            "by \"Mira\" about \"water\" titled \"River\" by \"Sá\"",
+        ] {
+            assert!(interpret(bad).is_none(), "{bad}");
+        }
+        let value = "a".repeat(MAX_QUERY_CHARS);
+        assert!(interpret(&format!("by \"{value}\"")).is_some());
+        assert!(interpret(&format!("by \"{value}x\"")).is_none());
+        assert!(interpret(&format!("by \"{value}\" about \"{value}\"")).is_none());
+    }
+}

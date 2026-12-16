@@ -1069,6 +1069,51 @@ mod tests {
     }
 
     #[test]
+    fn guided_discovery_matches_the_manual_public_search() {
+        use elzevir_app::discovery::interpret;
+
+        let books = (1..=6).map(|id| SearchDocument {
+            contributors: vec![if id == 2 { "Lake" } else { "Mira" }.to_owned()],
+            subjects: vec![if id == 3 { "Clouds" } else { "Rivers" }.to_owned()],
+            year: Some(if id == 4 { "1999" } else { "1998" }.to_owned()),
+            opac_hidden: id == 5,
+            ..document(id, id, None, &[], &[])
+        });
+        let index = indexed(books.collect());
+        let find = |rows: &Rows, years| {
+            let terms = rows.query();
+            let query = SearchQuery {
+                rows: terms.as_ref(),
+                years,
+                ..SearchQuery::words("")
+            };
+            let results = index.search(&query, SearchScope::Public, 0, 10).unwrap();
+            let mut ids: Vec<_> = results.hits.iter().map(|hit| hit.instance.0).collect();
+            ids.sort_unstable();
+            ids
+        };
+        let plan = interpret(r#"by "Mira" about "Rivers" between 1990 and 1998"#).unwrap();
+        let manual = Rows::from_pairs(
+            &[
+                ("in".into(), "author".into()),
+                ("q".into(), "Mira".into()),
+                ("in2".into(), "subject".into()),
+                ("q2".into(), "Rivers".into()),
+                ("op2".into(), "and".into()),
+            ],
+            false,
+        );
+        let hits = find(&plan.rows, plan.years);
+        assert_eq!(hits, [1, 6]);
+        assert_eq!(
+            hits,
+            find(&manual, YearRange::parse(Some("1990"), Some("1998")))
+        );
+        let empty = interpret(r#"by "Mira" about "Rivers" in 1997"#).unwrap();
+        assert!(find(&empty.rows, empty.years).is_empty());
+    }
+
+    #[test]
     fn advanced_rows_join_fields_top_to_bottom() {
         let book = |instance: i64, title: &str, author: &str, subject: &str| SearchDocument {
             title: title.to_owned(),
