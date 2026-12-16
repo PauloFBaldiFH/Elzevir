@@ -7,6 +7,9 @@ Use only typed cells from that preview. Finish after all checks and normal integ
 
 ## Done
 
+- `b85e1a45` added the specification and server tests. Typed counting and unit
+  tests now cover omitted labels, zero, empty, malformed, partial and large counts.
+
 - `e40f9a60` opened #1008 in draft. Specification and two red server tests added.
   Both fail on the missing disclosure as expected before implementation.
 
@@ -16,7 +19,7 @@ re-exports separately. #1007 and #241 have no overlapping files. Main CI is runn
 
 ## Next
 
-1. Add the typed application calculation, localized web notes and native disclosure.
+1. Add localized web notes and native disclosure.
 2. Validate the merged tree. Remove this handoff in the last commit before
    marking ready, then confirm required checks and integration.
 
