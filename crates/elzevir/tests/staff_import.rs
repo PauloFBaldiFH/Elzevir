@@ -252,6 +252,34 @@ fn selecting_a_marc_reader_does_not_override_container_evidence() {
     }
 }
 
+#[test]
+fn staff_catalog_upload_refuses_sql_with_patron_tables_without_mixed_access() {
+    // Fictional values; Ana catalogues but has no patron or circulation permission.
+    const MIXED: &str = "INSERT INTO borrower_attributes (note) VALUES ('SYNTHETIC_PRIVATE');\n\
+                         INSERT INTO biblio_metadata (metadata,biblionumber) VALUES ('<record/>',1);";
+    let data = tempfile::tempdir().unwrap();
+    account(data.path());
+    let (_server, address) = start(data.path());
+    let get = |cookie: &str| request(address, "GET", IMPORT, &format!("Cookie: {cookie}\r\n"), "");
+    let ana = sign_in(address, "ana");
+    let refused = upload(address, &ana, csrf(&get(&ana)), MIXED, false);
+    assert_status(&refused, 422);
+    assert!(!refused.contains("SYNTHETIC_PRIVATE"));
+    let staged = || {
+        std::fs::read_dir(data.path().join("imports")).map_or(0, |entries| {
+            entries
+                .filter_map(Result::ok)
+                .filter(|e| e.path().is_dir())
+                .count()
+        })
+    };
+    assert_eq!(staged(), 0);
+    // Bia holds every permission Staff asks for mixed sources.
+    let bia = sign_in(address, "bia");
+    assert_status(&upload(address, &bia, csrf(&get(&bia)), MIXED, false), 303);
+    assert_eq!(staged(), 1);
+}
+
 fn form(address: SocketAddr, url: &str, cookie: &str, data: &str) -> String {
     request(
         address,

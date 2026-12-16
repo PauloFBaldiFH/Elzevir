@@ -2,6 +2,8 @@
 //! Shared prepared import operations for the local CLI and the running institution.
 
 mod catalog_pages;
+#[cfg(test)]
+mod catalog_sql_tests;
 mod movements;
 mod registration;
 
@@ -163,7 +165,7 @@ fn execute_batch(
         BatchCommand::Stage(input, selected) => Ok(view(
             &batches,
             batches
-                .stage(input, selected)
+                .stage(input, selected, mixed_access)
                 .map_err(BatchError::Invalid)?,
             None,
         )),
@@ -191,7 +193,7 @@ fn execute_batch(
             Ok(view(&batches, batch, preview))
         }
         BatchCommand::Edit(id, revision, recipe, format) => {
-            edit(&batches, load(&id)?, revision, recipe, format)
+            edit(&batches, load(&id)?, revision, recipe, format, mixed_access)
         }
         BatchCommand::Preview(id, revision, from) => {
             preview(data_dir, live, &batches, load(&id)?, revision, from)
@@ -331,6 +333,7 @@ fn edit(
     revision: u64,
     recipe: Recipe,
     format: FormatChoice,
+    mixed_access: bool,
 ) -> Result<BatchReply, BatchError> {
     check_revision(&batch, revision)?;
     batch.check_review().map_err(BatchError::Conflict)?;
@@ -339,8 +342,8 @@ fn edit(
         .map_err(|error| BatchError::Invalid(error.to_string()))?;
     let selection = match format {
         FormatChoice::Keep => Ok(()),
-        FormatChoice::Detect => batches.choose_format(&mut batch, None),
-        FormatChoice::Use(format) => batches.choose_format(&mut batch, Some(format)),
+        FormatChoice::Detect => batches.choose_format(&mut batch, None, mixed_access),
+        FormatChoice::Use(format) => batches.choose_format(&mut batch, Some(format), mixed_access),
     };
     selection.map_err(BatchError::Invalid)?;
     if batch.archive.is_none()
