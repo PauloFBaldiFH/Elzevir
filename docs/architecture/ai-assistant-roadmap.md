@@ -517,3 +517,14 @@ there. A local request picks measures and a period. Studio owns the editor,
 authorization, calculations, truncation notices, save and download. No new
 join, permission, SQL surface or provider exchange. Keep interpretation
 of preview results and other analytical sources for separate reviews.
+
+### IA6b interpreting a circulation preview
+
+Rechecked IA6a (#1005) on main at `faf972c1`. #1006 changes import-specific
+messages in the shared Fluent files. #1007 and #241 use separate paths.
+The [explanation](../specs/operations/reports.md#reading-a-circulation-preview-ia6b)
+uses the existing authorized HTML preview. No provider, new query or access
+to event records. The only workspace constructor of the Studio page supplies
+an initially empty list of localized notes. Other analytical sources and all
+downloads keep their current behavior. Extending this to other measures
+requires checking their own counting units and privacy constraints first.

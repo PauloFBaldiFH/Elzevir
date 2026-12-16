@@ -317,8 +317,17 @@ fn circulation_blocks_keep_periods_and_grants_out_of_saved_revisions() {
     assert_status(&html, 200);
     assert!(html.contains("<td>1</td><td>Biblioteca Central</td>"));
     assert!(!html.contains("Anexo") && !html.contains("studio-generated-sql"));
+    let notes = explanation(&html);
+    assert!(notes.contains("2026-03-02") && notes.contains("In-house uses"));
+    assert!(notes.contains("Block filters applied"));
+    assert!(!notes.contains("Biblioteca Central") && !notes.contains("Checkouts"));
+    let empty = post(&blocks.replace("greater", "less"), "2026-03-02", "html");
+    assert!(explanation(&empty).contains("No matching rows"));
+    assert!(!explanation(&empty).contains("In-house uses"));
+
     let json = post(blocks, "2026-03-03", "json");
     assert_status(&json, 200);
+    assert!(!json.contains("circulation-explanation"));
     assert!(json.contains("circulation-preview.json") && json.contains("cache-control: no-store"));
     assert!(json.contains(r#""rows":[[2,"Biblioteca Central"]]"#));
     assert_status(&post(blocks, "2027-03-03", "html"), 422);
@@ -410,6 +419,7 @@ fn patron_blocks_use_current_home_grants_and_an_inclusive_activity_threshold() {
     let run = |format: &str| post(blocks, "2026-03-02", format);
     let csv = run("csv");
     assert_status(&csv, 200);
+    assert!(!run("html").contains("circulation-explanation"));
     assert!(csv.contains("patrons-preview.csv") && csv.ends_with("Biblioteca Central,2,1\r\n"));
     for excluded in ["Silva", "Expired", "Anexo", "Estudante", "2026-03-02"] {
         assert!(!csv.contains(excluded));
@@ -508,6 +518,7 @@ fn guided_report_opens_scoped_blocks_without_running_or_saving_them() {
     assert!(page.contains(r#"name="from" value="2026-03-01""#));
     assert!(page.contains(r#"name="to" value="2026-03-31""#));
     assert!(!page.contains("preview-title") && !page.contains("studio-sql"));
+    assert!(!page.contains("circulation-explanation"));
     let definition = page
         .split_once(r#"name="definition" value=""#)
         .unwrap()
@@ -543,6 +554,10 @@ fn guided_report_opens_scoped_blocks_without_running_or_saving_them() {
     assert_status(&preview, 200);
     assert!(preview.contains("<td>Biblioteca Central</td><td>2</td><td>0</td>"));
     assert!(!preview.contains("Anexo"));
+    let notes = explanation(&preview);
+    assert!(notes.contains("2026-03-01") && notes.contains("2026-03-31"));
+    assert!(notes.contains("In-house uses") && notes.contains("Returns"));
+    assert!(!notes.contains("Block filters applied") && !notes.contains("Checkouts"));
     assert_status(&submit("csv"), 403);
     assert_eq!(count(), 0);
     assert_status(&submit("save"), 303);
@@ -553,4 +568,13 @@ fn guided_report_opens_scoped_blocks_without_running_or_saving_them() {
     assert_status(&submit("html"), 403);
     assert_status(&submit("save"), 403);
     assert!(!list(&cir).contains(path));
+}
+
+fn explanation(page: &str) -> &str {
+    page.split_once(r#"<details id="circulation-explanation">"#)
+        .unwrap()
+        .1
+        .split_once("</details>")
+        .unwrap()
+        .0
 }
