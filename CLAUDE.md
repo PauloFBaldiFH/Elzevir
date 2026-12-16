@@ -45,6 +45,22 @@ Elzevir is a Rust library system that reconstructs Koha's **behavior** from spec
 
 If a task is ambiguous, choose the most likely interpretation, state that choice, and proceed. Ask if the choice changes the objective.
 
+## Handoff between agents
+
+Any agent may run out of quota in the middle of a task, and another agent (another tool, or a later session) must be able to finish it without asking Paulo to explain it again.
+
+1. **Keep a handoff file from the first step.** Create `docs/handoff/<branch-name>.md` on the task's branch before writing code, and update it after every step, not only at the end.
+2. **Push early and often.** Commit and push the branch after each step, with the handoff file, and open the pull request as a draft. Unpushed work is lost when a session ends.
+3. **What the file holds:**
+   - **Goal:** the task and what counts as done.
+   - **Done:** what is committed, with the commit hashes.
+   - **Next:** the remaining steps, in order.
+   - **Decisions:** what you chose and why, so the next agent does not undo it.
+   - **Dead ends:** what you tried that did not work, and why.
+   - **How to check:** the exact commands and scenarios that prove the work.
+4. **Picking up a task.** Check out the branch, read its handoff file and the code, run the checks, and continue from **Next**. Keep updating the same file.
+5. **Finishing.** Delete the handoff file in the last commit, before marking the pull request ready, so `main` never carries it.
+
 ## Koha parity
 
 - **Parity required:** due dates and the calendar, fines, the hold queue, MARC export, SIP2, and Z39.50. Koha is the oracle in these areas. Every difference is either a bug or a documented deviation.
