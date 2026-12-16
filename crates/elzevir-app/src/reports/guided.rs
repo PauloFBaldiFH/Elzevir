@@ -4,8 +4,25 @@
 use super::Period;
 use super::catalog::{BlockSource, BranchSource, Field, FieldComparison};
 use super::studio::{Definition, Predicate};
+use crate::staff::{Permission, StaffAccount, StaffIdentity};
 use jiff::civil::Date;
 use unicode_normalization::{UnicodeNormalization, char::is_combining_mark};
+
+/// Shared account check for the guided form and its local procedures.
+/// The caller must also check current branch assignments.
+#[must_use]
+pub fn allowed(operator: &StaffIdentity, account: &StaffAccount) -> bool {
+    account.active
+        && operator.id == account.id
+        && operator.login == account.login
+        && [
+            Permission::StaffInterface,
+            Permission::ReportStudio,
+            Permission::Circulation,
+        ]
+        .into_iter()
+        .all(|right| operator.can(right) && account.permissions.contains(&right))
+}
 
 /// A new Studio draft and its separate, unsaved runtime parameters.
 #[derive(Debug)]
