@@ -21,3 +21,8 @@ Check: cargo fmt --all --check, cargo clippy --workspace --all-targets
 --locked -- -D warnings, cargo xtask ci, cargo deny check, cargo nextest run
 --workspace --all-targets --locked --no-fail-fast, guided_report fuzzing,
 Chromium in both locales.
+
+42aa81a3 opened #1012. Specified inclusive date semantics. Installed-server
+test reproduced HTTP 422 for a 30-day request before implementation. It
+checks the date span without relying on the host date. Next add the pure
+date resolver, parser tests, localized guidance and fuzz coverage.
