@@ -494,5 +494,6 @@ What this means for a column with no other veto:
   heading, the version 3 rule still requires every value to be hyphenated
   for a likely proposal, whatever the score.
 
-The false-positive rate on synthetic numeric columns is measured in a later
-step of 4i.
+The false-positive rates on synthetic numeric columns are in the
+[import evidence](../../evidence/import-v4/README.md#identifier-detector-false-positives-step-4i);
+no column without an identifier heading reached `likely`.
