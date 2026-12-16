@@ -506,3 +506,14 @@ sees the supporting fields and can refine ambiguous results in place.
 The first pass covers literal clues in English and Brazilian Portuguese.
 No automatic relaxation of filters, conversational memory, provider calls,
 new search contracts or dependency on ongoing Reporting Studio work.
+
+### IA6a guided circulation comparison
+
+IA7b (#1002) passed the Main workflow at `d58a7772`. The open TUI work
+(#241) has no overlapping paths. Studio now has a released, editable
+`branch_circulation_v1` projection with assigned-branch checks and bounded
+previews. Start [guided reports](../specs/operations/reports.md#guided-circulation-report-ia6a)
+there. A local request picks measures and a period. Studio owns the editor,
+authorization, calculations, truncation notices, save and download. No new
+join, permission, SQL surface or provider exchange. Keep interpretation
+of preview results and other analytical sources for separate reviews.

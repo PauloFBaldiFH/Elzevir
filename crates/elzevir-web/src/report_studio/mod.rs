@@ -3,6 +3,7 @@
 
 mod circulation;
 mod fund_orders;
+mod guided;
 mod templates;
 mod transfer;
 
@@ -964,6 +965,12 @@ pub(crate) fn routes() -> axum::Router<AppState> {
                 .layer(axum::extract::DefaultBodyLimit::max(40 * 1024)),
         )
         .route("/equipe/relatorios/estudio/modelos", get(templates::list))
+        .route(
+            "/equipe/relatorios/estudio/assistente",
+            get(guided::page)
+                .post(guided::propose)
+                .layer(axum::extract::DefaultBodyLimit::max(4096)),
+        )
         .route(
             "/equipe/relatorios/estudio/pedidos-por-fundo",
             fund_orders::route(),

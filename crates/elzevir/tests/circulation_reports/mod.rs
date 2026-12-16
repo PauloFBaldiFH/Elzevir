@@ -456,3 +456,101 @@ fn patron_blocks_use_current_home_grants_and_an_inclusive_activity_threshold() {
     assert_status(&get(&cir, "/1/definicao"), 404);
     assert!(!get(&cir, "").contains("PatronTotals"));
 }
+
+#[test]
+fn guided_report_opens_scoped_blocks_without_running_or_saving_them() {
+    let data = tempfile::tempdir().unwrap();
+    let db = studio_library(data.path());
+    db.execute_batch(
+        "INSERT INTO local_uses(item_id,branch_id,used_at)
+         VALUES (1,1,'2026-03-01'),(1,1,'2026-03-31'),(1,1,'2026-04-01'),(1,2,'2026-03-02');
+         DELETE FROM staff_permissions WHERE permission='report_export';",
+    )
+    .unwrap();
+    let (_server, address) = start(data.path());
+    let studio = "/equipe/relatorios/estudio";
+    let path = "/equipe/relatorios/estudio/assistente";
+    let cir = sign_in(address, "cir");
+    let cat = sign_in(address, "cat");
+    let get = |cookie: &str| request(address, "GET", path, cookie, "");
+    let list = |cookie: &str| request(address, "GET", &format!("{studio}/modelos"), cookie, "");
+    assert_status(&get(""), 303);
+    assert_status(&get(&cat), 403);
+    assert!(!list(&cat).contains(path));
+    assert!(list(&cir).contains(path));
+    let form = get(&cir);
+    assert_status(&form, 200);
+    assert!(form.contains("cache-control: no-store"));
+    let token = csrf(&form);
+    let headers = format!("{cir}Content-Type: application/x-www-form-urlencoded\r\n");
+    let propose = |csrf: &str, text: &str| {
+        request(
+            address,
+            "POST",
+            path,
+            &headers,
+            &format!("csrf={csrf}&text={text}"),
+        )
+    };
+    let text = "Compare usos locais e devoluções por unidade de 2026-03-01 a 2026-03-31";
+    assert_status(&propose("wrong", text), 403);
+    assert_status(&propose(token, &"x".repeat(4097)), 413);
+    let forged = propose(token, &format!("{text}&format=save"));
+    assert_status(&forged, 422);
+    assert!(!forged.contains("unknown field") && forged.contains("cache-control: no-store"));
+    let refused = propose(token, &format!("{text} <untrustedSentinel>"));
+    assert_status(&refused, 422);
+    assert!(!refused.contains("untrustedSentinel") && !refused.contains("report-editor"));
+    let page = propose(token, text);
+    assert_status(&page, 200);
+    assert!(page.contains("cache-control: no-store"));
+    assert!(page.contains(r#"data-source-version="101""#));
+    assert!(page.contains(r#"name="from" value="2026-03-01""#));
+    assert!(page.contains(r#"name="to" value="2026-03-31""#));
+    assert!(!page.contains("preview-title") && !page.contains("studio-sql"));
+    let definition = page
+        .split_once(r#"name="definition" value=""#)
+        .unwrap()
+        .1
+        .split_once('"')
+        .unwrap()
+        .0
+        .replace("&#34;", "\"")
+        .replace("&quot;", "\"");
+    assert_eq!(
+        definition,
+        r#"{"version":101,"columns":["branch_name","local_uses","returns"],"filter":null}"#
+    );
+    let count = || {
+        db.query_row("SELECT count(*) FROM report_definitions", [], |r| {
+            r.get::<_, i64>(0)
+        })
+        .unwrap()
+    };
+    assert_eq!(count(), 0);
+    let submit = |action: &str| {
+        request(
+            address,
+            "POST",
+            studio,
+            &headers,
+            &format!(
+                "csrf={token}&name=March&mode=blocks&definition={definition}&from=2026-03-01&to=2026-03-31&format={action}"
+            ),
+        )
+    };
+    let preview = submit("html");
+    assert_status(&preview, 200);
+    assert!(preview.contains("<td>Biblioteca Central</td><td>2</td><td>0</td>"));
+    assert!(!preview.contains("Anexo"));
+    assert_status(&submit("csv"), 403);
+    assert_eq!(count(), 0);
+    assert_status(&submit("save"), 303);
+    assert_eq!(count(), 1);
+    db.execute("DELETE FROM report_branch_grants", []).unwrap();
+    assert_status(&get(&cir), 403);
+    assert_status(&propose(token, text), 403);
+    assert_status(&submit("html"), 403);
+    assert_status(&submit("save"), 403);
+    assert!(!list(&cir).contains(path));
+}

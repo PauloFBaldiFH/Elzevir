@@ -3,6 +3,7 @@
 
 pub mod catalog;
 mod conversion;
+pub mod guided;
 pub use conversion::{ConversionDiagnostic, ConversionError, SqlPosition};
 pub mod spreadsheet;
 pub mod studio;
