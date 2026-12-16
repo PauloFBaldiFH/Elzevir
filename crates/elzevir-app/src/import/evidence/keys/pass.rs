@@ -19,9 +19,16 @@ use std::collections::BTreeMap;
 
 /// Buckets per inspection, chosen by the first byte of the value's SHA-256.
 pub const BUCKETS: usize = 256;
-/// Largest bucket grouped in memory. Splitting a larger bucket again comes
-/// with incomplete results in a later PR; until then it refuses.
+/// Memory for grouping one bucket. A larger bucket is read back in chunks,
+/// keeping one entry per value and column, and split again by a later byte
+/// of the hash when those entries still pass this budget.
 pub const BUCKET_BYTES: usize = 64 * 1024 * 1024;
+/// Most classes a bucket is split into, chosen by the hash's second byte.
+const MAX_CLASSES: usize = 256;
+/// Bytes counted for one grouped value and column besides the value itself.
+const GROUP_BYTES: usize = 64;
+/// Bytes read back from a large bucket at a time.
+const CHUNK_BYTES: usize = 1024 * 1024;
 /// Buffered bytes per bucket before they go to the scratch port.
 const FLUSH_BYTES: usize = 64 * 1024;
 /// Member, column, row and length before the value bytes.
@@ -39,13 +46,32 @@ const HEADER_BYTES: usize = 2 + 2 + 8 + 4;
 /// out, nothing is compared.
 /// # Errors
 /// Refuses an invalid selection, incomplete or ragged input, a failing
-/// scratch port and a bucket over its memory budget.
+/// scratch port and a bucket whose values pass [`BUCKET_BYTES`] even when
+/// split into its most classes.
 pub fn analyze<R, E, F, S: Scratch + ?Sized>(
+    child: usize,
+    members: usize,
+    open: impl FnMut(usize) -> Result<R, F>,
+    scratch: &mut S,
+    spill_limit: u64,
+) -> Result<Inventory, Error>
+where
+    R: IntoIterator<Item = Result<Vec<String>, E>>,
+{
+    analyze_with(child, members, open, scratch, spill_limit, BUCKET_BYTES)
+}
+
+/// [`analyze`] with another memory budget for one bucket, so tests can
+/// split small buckets.
+/// # Errors
+/// As [`analyze`].
+pub fn analyze_with<R, E, F, S: Scratch + ?Sized>(
     child: usize,
     members: usize,
     mut open: impl FnMut(usize) -> Result<R, F>,
     scratch: &mut S,
     spill_limit: u64,
+    bucket_bytes: usize,
 ) -> Result<Inventory, Error>
 where
     R: IntoIterator<Item = Result<Vec<String>, E>>,
@@ -81,12 +107,19 @@ where
     }
     spill.flush()?;
     let mut counters = Counters::new(&layout);
-    for bucket in 0..BUCKETS {
-        let bytes = spill.scratch.take(bucket).map_err(|_| Error::Scratch)?;
-        if bytes.len() > BUCKET_BYTES {
-            return Err(Error::Budget);
+    for (bucket, size) in spill.sizes.iter().copied().enumerate() {
+        if usize::try_from(size).is_ok_and(|size| size <= bucket_bytes) {
+            let bytes = spill.scratch.take(bucket).map_err(|_| Error::Scratch)?;
+            counters.bucket(&mut layout, &bytes)?;
+        } else {
+            let mut large = Large {
+                scratch: &mut *spill.scratch,
+                bucket,
+                budget: bucket_bytes,
+            };
+            large.group(&mut counters, &mut layout, 1, 0)?;
+            spill.scratch.remove(bucket).map_err(|_| Error::Scratch)?;
         }
-        counters.bucket(&mut layout, &bytes)?;
     }
     let mut pairs = counters.pairs(&layout);
     assess(&mut pairs);
@@ -114,6 +147,8 @@ where
 struct Spill<'s, S: ?Sized> {
     scratch: &'s mut S,
     buffers: Vec<Vec<u8>>,
+    /// Bytes of each bucket, buffered or written.
+    sizes: Vec<u64>,
     written: u64,
     limit: u64,
 }
@@ -123,6 +158,7 @@ impl<'s, S: Scratch + ?Sized> Spill<'s, S> {
         Self {
             scratch,
             buffers: vec![Vec::new(); BUCKETS],
+            sizes: vec![0; BUCKETS],
             written: 0,
             limit,
         }
@@ -178,6 +214,9 @@ impl<'s, S: Scratch + ?Sized> Spill<'s, S> {
             return Ok(false);
         }
         self.written = written;
+        if let Some(size) = self.sizes.get_mut(bucket) {
+            *size += record;
+        }
         // The bucket comes from one byte, and there are 256 buffers.
         let buffer = self.buffers.get_mut(bucket).ok_or(Error::Budget)?;
         buffer.extend_from_slice(&member.to_le_bytes());
@@ -320,6 +359,16 @@ impl Counters {
                     first: row,
                 });
         }
+        self.groups(layout, groups);
+        Ok(())
+    }
+
+    /// Counts sorted groups, one value at a time.
+    fn groups<'v>(
+        &mut self,
+        layout: &mut Layout,
+        groups: impl IntoIterator<Item = ((&'v [u8], u16, u16), Occurrence)>,
+    ) {
         let mut holders: Vec<Holder> = Vec::new();
         let mut current: Option<&[u8]> = None;
         for ((value, member, column), occurrence) in groups {
@@ -333,7 +382,6 @@ impl Counters {
         if let Some(value) = current {
             self.value(layout, value, &holders);
         }
-        Ok(())
     }
 
     /// Updates profiles and every pair for one distinct value.
@@ -438,6 +486,101 @@ fn pair(child: Column, parent: Column, counter: Counter) -> Pair {
         competing: false,
         assessment: Assessment::Unmapped,
     }
+}
+
+/// A bucket over its memory budget, read back in chunks.
+struct Large<'s, S: ?Sized> {
+    scratch: &'s mut S,
+    bucket: usize,
+    budget: usize,
+}
+
+/// One entry per value, member and column, owning the value.
+type Owned = BTreeMap<(Vec<u8>, u16, u16), Occurrence>;
+
+impl<S: Scratch + ?Sized> Large<'_, S> {
+    /// Groups the values whose class, the hash's second byte modulo
+    /// `classes`, is `class`; splits the class in two when its entries pass
+    /// the budget. Every value falls in exactly one class, so counting the
+    /// classes one after another counts every value once.
+    fn group(
+        &mut self,
+        counters: &mut Counters,
+        layout: &mut Layout,
+        classes: usize,
+        class: usize,
+    ) -> Result<(), Error> {
+        if let Some(groups) = self.collect(classes, class)? {
+            counters.groups(
+                layout,
+                groups
+                    .iter()
+                    .map(|((value, member, column), o)| ((value.as_slice(), *member, *column), *o)),
+            );
+            return Ok(());
+        }
+        if classes >= MAX_CLASSES {
+            return Err(Error::Budget);
+        }
+        self.group(counters, layout, classes * 2, class)?;
+        self.group(counters, layout, classes * 2, class + classes)
+    }
+
+    /// Entries of one class, or `None` once they pass the budget.
+    fn collect(&mut self, classes: usize, class: usize) -> Result<Option<Owned>, Error> {
+        let mut groups = Owned::new();
+        let mut cost = 0_usize;
+        let mut carry: Vec<u8> = Vec::new();
+        let mut offset = 0_u64;
+        loop {
+            let chunk = self
+                .scratch
+                .read(self.bucket, offset, CHUNK_BYTES)
+                .map_err(|_| Error::Scratch)?;
+            if chunk.is_empty() {
+                break;
+            }
+            offset += u64::try_from(chunk.len()).map_err(|_| Error::Scratch)?;
+            carry.extend_from_slice(&chunk);
+            let mut rest = carry.as_slice();
+            while let Some(((value, member, column, row), tail)) = decode(rest) {
+                rest = tail;
+                if class_of(value, classes) != class {
+                    continue;
+                }
+                match groups.entry((value.to_vec(), member, column)) {
+                    std::collections::btree_map::Entry::Occupied(mut entry) => {
+                        let o = entry.get_mut();
+                        o.count += 1;
+                        o.first = o.first.min(row);
+                    }
+                    std::collections::btree_map::Entry::Vacant(entry) => {
+                        cost = cost.saturating_add(value.len() + GROUP_BYTES);
+                        entry.insert(Occurrence {
+                            count: 1,
+                            first: row,
+                        });
+                    }
+                }
+                if cost > self.budget {
+                    return Ok(None);
+                }
+            }
+            carry = rest.to_vec();
+        }
+        // A record cut short means the scratch storage lost bytes.
+        if carry.is_empty() {
+            Ok(Some(groups))
+        } else {
+            Err(Error::Scratch)
+        }
+    }
+}
+
+/// Class of a value among `classes`, a power of two up to [`MAX_CLASSES`].
+fn class_of(value: &[u8], classes: usize) -> usize {
+    let digest = Sha256::digest(value);
+    usize::from(digest.as_slice().get(1).copied().unwrap_or_default()) % classes
 }
 
 /// Value bytes, member, column and row of one emitted cell.

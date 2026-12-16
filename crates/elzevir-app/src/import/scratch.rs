@@ -22,6 +22,17 @@ pub trait Scratch {
     /// # Errors
     /// Returns the storage failure; the inspection then refuses.
     fn take(&mut self, bucket: usize) -> io::Result<Vec<u8>>;
+
+    /// Reads at most `length` bytes of a bucket from `offset` and keeps the
+    /// bucket. Past its end, or for a bucket never written, reads as empty.
+    /// # Errors
+    /// Returns the storage failure; the inspection then refuses.
+    fn read(&mut self, bucket: usize, offset: u64, length: usize) -> io::Result<Vec<u8>>;
+
+    /// Removes a bucket. A bucket that was never written is already removed.
+    /// # Errors
+    /// Returns the storage failure; the inspection then refuses.
+    fn remove(&mut self, bucket: usize) -> io::Result<()>;
 }
 
 /// Buckets kept in memory, for tests and small inputs.
@@ -49,5 +60,17 @@ impl Scratch for MemoryScratch {
 
     fn take(&mut self, bucket: usize) -> io::Result<Vec<u8>> {
         Ok(self.buckets.remove(&bucket).unwrap_or_default())
+    }
+
+    fn read(&mut self, bucket: usize, offset: u64, length: usize) -> io::Result<Vec<u8>> {
+        let bytes = self.buckets.get(&bucket).map_or(&[][..], Vec::as_slice);
+        let start = usize::try_from(offset).map_or(bytes.len(), |o| o.min(bytes.len()));
+        let rest = bytes.get(start..).unwrap_or_default();
+        Ok(rest.get(..length).unwrap_or(rest).to_vec())
+    }
+
+    fn remove(&mut self, bucket: usize) -> io::Result<()> {
+        self.buckets.remove(&bucket);
+        Ok(())
     }
 }

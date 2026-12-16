@@ -64,12 +64,18 @@ fn table(width: usize, max_rows: usize) -> impl Strategy<Value = Table> {
 }
 
 fn source_set() -> impl Strategy<Value = (Vec<Table>, usize)> {
-    prop::collection::vec((1usize..=3).prop_flat_map(|width| table(width, 9)), 2..=4).prop_flat_map(
-        |tables| {
-            let members = tables.len();
-            (Just(tables), 1..=members)
-        },
+    sized_set(9)
+}
+
+fn sized_set(max_rows: usize) -> impl Strategy<Value = (Vec<Table>, usize)> {
+    prop::collection::vec(
+        (1usize..=3).prop_flat_map(move |width| table(width, max_rows)),
+        2..=4,
     )
+    .prop_flat_map(|tables| {
+        let members = tables.len();
+        (Just(tables), 1..=members)
+    })
 }
 
 proptest! {
@@ -85,6 +91,80 @@ proptest! {
         prop_assert_eq!(pairs(report), pairs(expected));
         prop_assert_eq!(scratch.held(), 0);
     }
+
+    #[test]
+    fn split_buckets_answer_alike((tables, child) in sized_set(60), budget in 800usize..3000) {
+        // One value is in at most 12 columns: 12 × (2 + 64) bytes fit in 800,
+        // while 60 rows repeat a value often enough to pass the budget.
+        let mut scratch = MemoryScratch::default();
+        let report = split(&tables, child, &mut scratch, budget);
+        prop_assert_eq!(pairs(report), pairs(pairwise(&tables, child)));
+        prop_assert_eq!(scratch.held(), 0);
+    }
+}
+
+fn split(
+    tables: &[Table],
+    child: usize,
+    scratch: &mut impl Scratch,
+    budget: usize,
+) -> Result<Value, String> {
+    let inventory = pass::analyze_with(
+        child,
+        tables.len(),
+        |n| tables.get(n - 1).map(rows).ok_or(()),
+        scratch,
+        u64::MAX,
+        budget,
+    )
+    .map_err(|e| e.to_string())?;
+    serde_json::to_value(&inventory).map_err(|e| e.to_string())
+}
+
+/// Distinct values that all fall in the first bucket.
+fn one_bucket(count: usize) -> Vec<String> {
+    use sha2::{Digest, Sha256};
+    (0..)
+        .map(|n| format!("v{n}"))
+        .filter(|v| Sha256::digest(v.as_bytes()).first() == Some(&0))
+        .take(count)
+        .collect()
+}
+
+#[test]
+fn a_bucket_over_its_budget_is_split_until_it_fits() {
+    let values = one_bucket(200);
+    let column = |name: &str, values: &[String]| {
+        std::iter::once(vec![name.to_owned()])
+            .chain(values.iter().map(|v| vec![v.clone()]))
+            .collect::<Table>()
+    };
+    let mut repeated = values.clone();
+    repeated.extend(values.iter().take(50).cloned());
+    let tables = [column("child", &repeated), column("parent", &values)];
+    // 400 entries of about 68 bytes need at least 16 classes of 2,000 bytes.
+    let mut scratch = MemoryScratch::default();
+    let report = split(&tables, 1, &mut scratch, 2_000).unwrap();
+    assert_eq!(pairs(Ok(report.clone())), pairs(pairwise(&tables, 1)));
+    assert_eq!(report["pairs"][0]["matched"], 250);
+    assert_eq!(report["pairs"][0]["assessment"], "candidate");
+    assert_eq!(scratch.held(), 0);
+}
+
+#[test]
+fn a_repeated_value_needs_one_entry_and_one_too_large_refuses() {
+    let many = |name: &str| {
+        std::iter::once(vec![name.to_owned()])
+            .chain(std::iter::repeat_n(vec!["S".to_owned()], 1_000))
+            .collect::<Table>()
+    };
+    let tables = [many("a"), many("b")];
+    // 2,000 cells spill 34,000 bytes; the value has two entries of 65 bytes.
+    let report = split(&tables, 1, &mut MemoryScratch::default(), 200).unwrap();
+    assert_eq!(pairs(Ok(report)), pairs(pairwise(&tables, 1)));
+    let mut scratch = MemoryScratch::default();
+    let error = split(&tables, 1, &mut scratch, 100);
+    assert_eq!(error.unwrap_err(), "key comparison budget exceeded");
 }
 
 fn csv(text: &str) -> Table {
@@ -230,6 +310,14 @@ impl Scratch for Broken {
 
     fn take(&mut self, _: usize) -> io::Result<Vec<u8>> {
         Ok(Vec::new())
+    }
+
+    fn read(&mut self, _: usize, _: u64, _: usize) -> io::Result<Vec<u8>> {
+        Ok(Vec::new())
+    }
+
+    fn remove(&mut self, _: usize) -> io::Result<()> {
+        Ok(())
     }
 }
 

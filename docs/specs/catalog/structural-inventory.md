@@ -285,8 +285,14 @@ for version 3 merges.
   while it exists. The spill budget is 1 GiB or the quota left, whichever is
   smaller. The subdirectory is removed when the inspection ends, by the next
   analysis of that batch, by cleanup, and when the batches are opened while
-  no analysis holds the relation lock. A bucket over its memory budget
-  still refuses the inspection until splitting buckets again lands.
+  no analysis holds the relation lock.
+- A bucket of more than 64 MiB is read back in 1 MiB chunks and grouped
+  with one entry per value, member and column, so a value repeated in
+  millions of rows costs one entry. When those entries still pass 64 MiB
+  (64 bytes plus the value each), the bucket is split in two classes by the
+  second byte of the value's SHA-256, then in two again, up to 256 classes.
+  Each value falls in one class, so the counts are the same. A class that
+  still passes the budget at 256 classes refuses the inspection.
 
 ## Evidence for junction tables (phase 4e)
 
