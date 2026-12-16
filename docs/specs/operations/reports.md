@@ -198,8 +198,10 @@ Show the editable predicate in the blocks and the number in the separate
 runtime parameter. With no condition, keep the original unfiltered blocks
 and default parameter. Saving preserves only the predicate and columns.
 For a single numeric comparison the preview explanation also identifies
-the executed field, operator and integer, even for an empty result. Retain
-the general filter notice for compound expressions.
+the executed operator and integer. Label them with the field when rows
+are present. For an empty sample label them as a filter so the threshold
+cannot be mistaken for a reported count. Retain the general filter notice
+for compound expressions.
 
 ### Reading a circulation preview (IA6b)
 

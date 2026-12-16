@@ -234,9 +234,9 @@ mod tests {
     #[test]
     fn guided_report_parameters_stay_out_of_the_saved_blocks() {
         let base = "usos locais por unidade de 2026-01-01 a 2026-01-01";
-        let plain = interpret(base).unwrap();
-        assert!(plain.blocks.filter.is_none());
-        assert_eq!(plain.value, 0);
+        let unfiltered = interpret(base).unwrap();
+        assert!(unfiltered.blocks.filter.is_none());
+        assert_eq!(unfiltered.value, 0);
         let mut definitions = Vec::new();
         for (value, name) in [
             (0, "usos locais"),

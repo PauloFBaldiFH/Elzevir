@@ -637,10 +637,10 @@ fn guided_count_filter_runs_on_assigned_totals_with_an_editable_parameter() {
     assert_status(&included, 200);
     assert!(included.contains("<td>Biblioteca Central</td><td>2</td>"));
     assert!(!included.contains("Anexo"));
-    assert!(explanation(&included).contains("At least the parameter"));
+    assert!(explanation(&included).contains("In-house uses · At least the parameter · 2"));
     let excluded = run(3);
     assert!(explanation(&excluded).contains("No matching rows"));
-    assert!(explanation(&excluded).contains("parameter · 3"));
+    assert!(explanation(&excluded).contains("Filter expression · At least the parameter · 3"));
     assert_eq!(editor_definition(&excluded), definition);
     db.execute("DELETE FROM report_branch_grants", []).unwrap();
     assert_status(&propose(""), 403);

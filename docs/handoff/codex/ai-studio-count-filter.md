@@ -33,3 +33,10 @@ and request consumer, extended fuzz invariants and added localized help.
 The initial compile needed BlockSource::Assigned around the branch source.
 Focused tests and fuzzing are running. Next verify browser behavior and
 workspace checks, then remove this handoff and request review.
+
+ae6793fd passed 40,000 guided_report fuzz runs, dependency checks,
+formatting, Python tests and both browser locales. First focused run
+exposed a regression on empty previews. Keep the old assertion and label
+only the filter when there are no rows. Tightened the new assertions and
+renamed a test binding flagged by Clippy. Full revalidation in progress.
+Next confirm the updated browser flow, gates, main and competing branches.

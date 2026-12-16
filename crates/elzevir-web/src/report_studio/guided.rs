@@ -140,10 +140,16 @@ pub(super) fn explain(
     if comparison.blocks.filter.is_some() {
         notes.push(t.get("studio-explain-filter"));
         if let Some((field, op)) = comparison.count_filter() {
+            // With no rows there is no measured count to label.
+            let label = if measures.is_empty() {
+                "studio-filter"
+            } else {
+                field.dictionary_entry().1
+            };
             notes.push(t.get_texts(
                 "studio-explain-condition",
                 &[
-                    ("field", &t.get(field.dictionary_entry().1)),
+                    ("field", &t.get(label)),
                     ("operator", &t.get(op.label)),
                     ("value", &comparison.value.to_string()),
                 ],
