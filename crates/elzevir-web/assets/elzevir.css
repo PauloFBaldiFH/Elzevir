@@ -313,6 +313,11 @@ body {
 #staff-help { width: min(520px, calc(100vw - 32px)); padding: 20px; border: 1px solid var(--elzevir-color-border); border-radius: 12px; background: var(--elzevir-color-surface); color: var(--elzevir-color-text); line-height: 1.5; overflow-wrap: anywhere; }
 #staff-help::backdrop { background: rgb(0 0 0 / 0.35); }
 #staff-help button { background: var(--elzevir-color-soft); color: inherit; }
+.guided-search { margin-top: 1rem; padding-top: 1rem; border-top: 1px solid var(--elzevir-color-border); gap: 0.5rem; }
+.guided-search label { font-weight: 650; }
+.guided-search textarea { min-width: 0; resize: vertical; }
+#staff-help .guided-search button { justify-self: start; background: var(--elzevir-color-primary); color: var(--elzevir-color-primary-text); }
+.guided-search ul { margin: 0; padding-inline-start: 1.25rem; }
 .advanced-head .help-sheet { display: none; }
 .staff-bar .ai-btn { border-color: var(--elzevir-tone-catalog-border); background: var(--elzevir-tone-catalog-soft); color: var(--elzevir-tone-catalog); }
 .icon-btn:disabled, .tool-btn:disabled, .search-filter:disabled { cursor: not-allowed; opacity: 0.55; }
@@ -341,7 +346,7 @@ a.search-filter:hover, a.search-filter:focus-visible { background: var(--elzevir
 a { color: var(--elzevir-color-primary); }
 main { max-width: var(--elzevir-measure); margin: 0 auto; padding: var(--elzevir-space); }
 form { display: grid; gap: calc(var(--elzevir-space) / 2); }
-input {
+input, .guided-search textarea {
   font: inherit;
   padding: 0.5rem 0.75rem;
   border: 1px solid var(--elzevir-color-border);

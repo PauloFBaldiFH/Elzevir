@@ -48,6 +48,7 @@ pub mod creating;
 pub mod currencies;
 pub mod description;
 pub mod desk_day;
+pub mod discovery;
 pub mod drafts;
 pub mod duplicates;
 pub mod editing;

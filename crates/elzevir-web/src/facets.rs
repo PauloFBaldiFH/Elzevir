@@ -243,7 +243,7 @@ impl Asked<'_> {
 }
 
 /// A range as the strip's chip says it: "1950–1970", "from 1950", "until 1970".
-fn years_label(years: YearRange, t: &I18n) -> String {
+pub(crate) fn years_label(years: YearRange, t: &I18n) -> String {
     match (years.from, years.to) {
         (Some(from), Some(to)) if from == to => from.to_string(),
         (Some(from), Some(to)) => format!("{from}–{to}"),
