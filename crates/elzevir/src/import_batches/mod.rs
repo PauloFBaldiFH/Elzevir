@@ -110,10 +110,13 @@ impl Batches {
         })
     }
 
+    /// Stages one original. `mixed_access` says whether the operator may hold
+    /// mixed sources; without it, a SQL dump must declare catalog tables only.
     pub(crate) fn stage(
         &self,
         source: impl Read,
         selected: Option<ImportFormat>,
+        mixed_access: bool,
     ) -> Result<Batch, String> {
         self.stage_with("", |batch, dir, available| {
             let mut output = create_file(dir, SOURCE)?;
@@ -121,7 +124,7 @@ impl Batches {
             copy_bounded(&mut source, &mut output, available)?;
             output.sync_all().map_err(io_error)?;
             drop(output);
-            self.choose_format(batch, selected)?;
+            self.choose_format(batch, selected, mixed_access)?;
             batch.sha256 = source.digest();
             Ok(())
         })
@@ -274,6 +277,7 @@ impl Batches {
         &self,
         batch: &mut Batch,
         selected: Option<ImportFormat>,
+        mixed_access: bool,
     ) -> Result<(), String> {
         let input = read_file(&self.batch_dir(&batch.id)?, SOURCE)?;
         let mut prefix = Vec::new();
@@ -312,6 +316,9 @@ impl Batches {
                 })?
                 .format
         };
+        if format == ImportFormat::KohaSqlDump && !mixed_access {
+            self.require_catalog_tables(batch)?;
+        }
         batch.format = format!("{format:?}");
         batch.archive = None;
         batch.selected = selected;
@@ -323,6 +330,21 @@ impl Batches {
             })
             .flatten();
         Ok(())
+    }
+
+    /// Refuses a partial SQL dump that declares a table outside the catalog, or that
+    /// cannot be read far enough to tell (B-04): staff with cataloguing alone must
+    /// not hold patron rows in a private batch.
+    fn require_catalog_tables(&self, batch: &Batch) -> Result<(), String> {
+        let input = BufReader::new(read_file(&self.batch_dir(&batch.id)?, SOURCE)?);
+        match elzevir_app::import::koha_sql::declares_only_catalog_tables(input) {
+            Ok(true) => Ok(()),
+            Ok(false) | Err(_) => Err(
+                "this SQL dump declares tables outside the catalog; stage it as a source set \
+                 with permission for patrons and circulation"
+                    .into(),
+            ),
+        }
     }
 
     pub(crate) fn load(&self, id: &str) -> Result<Batch, String> {

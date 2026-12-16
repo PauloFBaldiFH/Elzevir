@@ -28,16 +28,19 @@ operator has mixed-source access, with tests, spec text and passing checks.
 
 ## Done
 
-- (nothing committed yet)
+- The closed list, staging check, tests and spec text are in the commit
+  that follows `26dbbbe4` (see `git log`).
+- Tests: `catalog_tables` unit tests (app), `catalog_sql_tests` (service,
+  staging and format edit), and the Staff upload test
+  `staff_catalog_upload_refuses_sql_with_patron_tables_without_mixed_access`.
+  The service tests fail with the check disabled.
 
 ## Next
 
-1. App: `CATALOG_TABLES` and `declares_only_catalog_tables` in
-   `crates/elzevir-app/src/import/koha_sql/mod.rs`, with unit tests.
-2. Binary: `mixed_access` into `Batches::stage` and `choose_format`.
-3. Tests: CLI test with a cataloguing-only account; Staff upload test.
-4. Spec text in `docs/specs/catalog/universal-import-v4.md`.
-5. Checks, open the draft PR, delete this file.
+1. Wait for the full `cargo test -p elzevir` run and CI.
+2. Open the draft PR, delete this file in the last commit.
+3. Follow-up (not this PR): a dump picked inside an archive is not checked.
+   CLI refusal for cataloguing-only accounts comes from PR #1025 (B-03).
 
 ## Dead ends
 
@@ -47,7 +50,8 @@ operator has mixed-source access, with tests, spec text and passing checks.
 
 ```sh
 cargo test -p elzevir-app koha_sql
-cargo test -p elzevir --test import_sql_access
+cargo test -p elzevir catalog_sql
+cargo test -p elzevir --test staff_import staff_catalog_upload_refuses
 cargo fmt --all --check
 cargo clippy --workspace --all-targets --locked -- -D warnings
 cargo xtask ci
