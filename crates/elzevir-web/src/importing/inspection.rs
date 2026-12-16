@@ -13,44 +13,55 @@ use elzevir_app::import::{
     inspection::{Decision, Report, Request},
     relations::Cardinality,
 };
-use elzevir_web_templates::{ImportView, JunctionMapping};
-use serde::Deserialize;
+use elzevir_web_templates::{FieldMapping, ImportView, JunctionMapping};
+use std::collections::BTreeMap;
 
-#[derive(Deserialize)]
-pub(super) struct Review {
-    csrf: String,
-    revision: u64,
-    digest: String,
-    reader: String,
-    plan: Option<String>,
+fn submission(id: String, form: Vec<(String, String)>) -> Result<BatchCommand, String> {
+    let invalid = "invalid inspection form";
+    let mut fields = BTreeMap::new();
+    for (key, value) in form {
+        if fields.insert(key, value).is_some() {
+            return Err(invalid.into());
+        }
+    }
+    fields.remove("csrf");
+    let revision = fields
+        .remove("revision")
+        .ok_or(invalid)?
+        .parse()
+        .map_err(|_| invalid)?;
+    let digest = fields.remove("digest").ok_or(invalid)?;
+    let reader = fields.remove("reader").ok_or(invalid)?;
+    let request = if let Some(binding) = fields.remove("binding") {
+        let targets = (1..=fields.len())
+            .map(|n| fields.remove(&format!("target-{n}")).ok_or(invalid))
+            .collect::<Result<_, _>>()?;
+        Request::fields(&reader, binding, targets)?
+    } else {
+        let plan = fields.remove("plan").filter(|s| !s.is_empty());
+        if !fields.is_empty() {
+            return Err(invalid.into());
+        }
+        Request::parse(&reader, plan.as_deref().map(str::as_bytes))?
+    };
+    Ok(BatchCommand::Inspect(id, revision, digest, request))
 }
 
 pub(super) async fn preview(
     State(state): State<AppState>,
     session: ImportSession,
     Path(id): Path<String>,
-    Form(form): Form<Review>,
+    Form(form): Form<Vec<(String, String)>>,
 ) -> Response {
-    if !session.can_inventory_sources() || !tokens_match(&session.active.csrf, &form.csrf) {
+    let csrf = crate::import_sheets::field(&form, "csrf").unwrap_or_default();
+    if !session.can_inventory_sources() || !tokens_match(&session.active.csrf, csrf) {
         return session.error(&state, StatusCode::FORBIDDEN, "import-forbidden", None);
     }
-    let plan = form
-        .plan
-        .as_deref()
-        .filter(|s| !s.is_empty())
-        .map(str::as_bytes);
-    let request = match Request::parse(&form.reader, plan) {
+    let command = match submission(id, form) {
         Ok(r) => r,
         Err(e) => return session.failure(&state, BatchError::Invalid(e)),
     };
-    let reply = session
-        .run(BatchCommand::Inspect(
-            id,
-            form.revision,
-            form.digest,
-            request,
-        ))
-        .await;
+    let reply = session.run(command).await;
     let data = match reply {
         Ok(BatchReply::Inspection(data)) => data,
         Err(e) => return session.failure(&state, e),
@@ -69,16 +80,24 @@ pub(super) async fn preview(
     }
 }
 
+fn member_name(
+    data: &SourceReview<InspectedMember>,
+    position: usize,
+) -> Result<String, BatchError> {
+    data.sources
+        .members
+        .iter()
+        .find(|m| m.position == position)
+        .map(|m| m.name.clone())
+        .ok_or_else(|| BatchError::Unavailable("missing inspected member".into()))
+}
+
 fn view(data: SourceReview<InspectedMember>, t: &super::I18n) -> Result<ImportView, BatchError> {
     let json = serde_json::to_string_pretty(&data)
         .map_err(|_| BatchError::Unavailable("cannot encode inspection".into()))?;
-    let member = data
-        .sources
-        .members
-        .iter()
-        .find(|m| m.position == data.report.member)
-        .ok_or_else(|| BatchError::Unavailable("missing inspected member".into()))?;
+    let member = member_name(&data, data.report.member)?;
     let mapping = mapping_view(&data, t)?;
+    let fields = field_view(&data, t)?;
     let mut rows = Vec::new();
     let (counts, headers) = match data.report.inventory {
         Report::Authorities { inventory, .. } => (authority_counts(&inventory, t), Vec::new()),
@@ -162,14 +181,75 @@ fn view(data: SourceReview<InspectedMember>, t: &super::I18n) -> Result<ImportVi
     let headers = headers.into_iter().map(|key| t.get(key)).collect();
     Ok(ImportView::Inspection {
         mapping,
+        fields,
         batch: data.batch,
         origin: data.sources.origin,
-        member: member.name.clone(),
+        member,
         counts,
         headers,
         rows,
         json,
     })
+}
+
+fn field_view(
+    data: &SourceReview<InspectedMember>,
+    t: &super::I18n,
+) -> Result<Option<Box<FieldMapping>>, BatchError> {
+    use elzevir_app::import::{inspection::fields::Status, sheet, table::Delimiter};
+    let Report::Columns {
+        delimiter,
+        fields: Some(review),
+        inventory,
+    } = &data.report.inventory
+    else {
+        return Ok(None);
+    };
+    let reader = match delimiter {
+        Delimiter::Comma => "columns-csv",
+        Delimiter::Semicolon => "columns-semicolon",
+        Delimiter::Tab => "columns-tsv",
+    };
+    let status = t.get(match review.status {
+        Status::Pending => "import-fields-pending",
+        Status::Checked => "import-fields-checked",
+        Status::MissingTitle => "import-fields-title",
+        Status::Refused => "import-fields-refused",
+    });
+    let mut counts = vec![
+        (t.get("import-fields-valid"), review.valid),
+        (t.get("import-fields-invalid"), review.invalid),
+        (t.get("import-fields-blank"), review.blank),
+        (t.get("import-fields-preserved"), review.preserved_cells),
+    ];
+    if let Some(n) = review.first_invalid {
+        counts.push((t.get("import-fields-first"), n));
+    }
+    let choices = inventory
+        .columns
+        .iter()
+        .zip(&review.plan.targets)
+        .map(|(column, target)| {
+            (
+                column.position,
+                column.candidates.join(", "),
+                target.clone(),
+            )
+        })
+        .collect();
+    let plan = serde_json::to_string(&review.plan)
+        .map_err(|_| BatchError::Unavailable("cannot encode field plan".into()))?;
+    Ok(Some(Box::new(FieldMapping {
+        status,
+        counts,
+        choices,
+        plan,
+        reader,
+        revision: data.revision,
+        digest: data.report.member_sha256.clone(),
+        binding: review.plan.binding_sha256.clone(),
+        targets: sheet::description_targets(),
+    })))
 }
 
 fn mapping_view(
@@ -203,14 +283,7 @@ fn mapping_view(
     let members = review
         .members_by_slot
         .iter()
-        .map(|&position| {
-            data.sources
-                .members
-                .iter()
-                .find(|m| m.position == position)
-                .map(|m| m.name.clone())
-                .ok_or_else(|| BatchError::Unavailable("missing mapped member".into()))
-        })
+        .map(|&position| member_name(data, position))
         .collect::<Result<_, _>>()?;
     Ok(Some(Box::new(JunctionMapping {
         status,

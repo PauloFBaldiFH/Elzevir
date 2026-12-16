@@ -167,6 +167,15 @@ fn all_combinations_count_towards_the_budget_and_bad_tails_invalidate_the_set() 
     assert!(!error.contains("private"));
 }
 
+fn scope(origin: &str) -> inspection::Scope<'_> {
+    inspection::Scope {
+        batch: "batch",
+        revision: 1,
+        manifest_sha256: "set",
+        origin,
+    }
+}
+
 fn review(
     members: &[&str],
     selected: usize,
@@ -174,7 +183,7 @@ fn review(
     plan: Option<&[u8]>,
 ) -> Result<Value, String> {
     let request = inspection::Request::parse("roles-csv", plan)?;
-    let report = request.read_set(selected, members.len(), origin, |n| {
+    let report = request.read_set(selected, members.len(), scope(origin), |n| {
         members
             .get(n - 1)
             .map(|s| s.as_bytes())
@@ -284,7 +293,7 @@ fn only_valid_versioned_plans_can_be_submitted_to_roles_readers() {
     }
     let result = inspection::Request::parse("roles-tsv", Some(encoded.as_bytes()))
         .unwrap()
-        .read_set(1, 3, "library", |n| {
+        .read_set(1, 3, scope("library"), |n| {
             Ok(std::io::Cursor::new(source[n - 1].replace(',', "\t")))
         })
         .unwrap();

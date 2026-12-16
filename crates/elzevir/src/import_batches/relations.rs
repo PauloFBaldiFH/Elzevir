@@ -190,6 +190,7 @@ impl Batches {
         digest: &str,
         request: inspection::Request,
     ) -> Result<Box<SourceReview<InspectedMember>>, String> {
+        let (id, revision, manifest) = (batch.id.clone(), batch.revision, batch.sha256.clone());
         self.review_sources(batch, |directory, sources| {
             let member = unique_member(sources, digest)?;
             Ok(InspectedMember {
@@ -198,7 +199,12 @@ impl Batches {
                 inventory: request.read_set(
                     member.position,
                     sources.members.len(),
-                    &sources.origin,
+                    inspection::Scope {
+                        batch: &id,
+                        revision,
+                        manifest_sha256: &manifest,
+                        origin: &sources.origin,
+                    },
                     |pos| member_bytes(directory, sources, pos),
                 )?,
             })

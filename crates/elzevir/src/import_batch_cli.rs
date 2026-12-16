@@ -88,7 +88,7 @@ enum Step {
         sha256: String,
         #[arg(long,value_parser=["sql-values","marcxml-report","columns-csv","columns-semicolon","columns-tsv","keys-csv","keys-semicolon","keys-tsv","composite-csv","composite-semicolon","composite-tsv","roles-csv","roles-semicolon","roles-tsv","authority-marcxml","authority-iso","authority-mrk"])]
         reader: String,
-        /// Recheck a JSON junction plan with a roles reader.
+        /// Review a JSON field plan with a columns reader or a junction plan with a roles reader.
         #[arg(long)]
         plan: Option<PathBuf>,
     },

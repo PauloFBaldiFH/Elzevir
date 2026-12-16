@@ -1,0 +1,101 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//! Manual decisions over a complete private source.
+use elzevir_app::import::inspection::{Request, Scope};
+use serde_json::{Value, json};
+
+const FILE: &str = "Titre,opaque,opaque\nPrivate,9780306406157,0001\nTwo,9780140328721,0002\nThree,9780321496942,0003\n";
+const TARGETS: [&str; 3] = ["Work.title", "Instance.catalog.isbn", "preserve"];
+
+fn review(input: &str, plan: Option<&Value>, manifest: &str) -> Result<Value, String> {
+    let bytes = plan.map(Value::to_string);
+    let request = Request::parse("columns-csv", bytes.as_deref().map(str::as_bytes))?;
+    let scope = Scope {
+        batch: "current",
+        revision: 2,
+        manifest_sha256: manifest,
+        origin: "private",
+    };
+    let report = request.read_set(1, 2, scope, |_| Ok(input.as_bytes()))?;
+    serde_json::to_value(report).map_err(|e| e.to_string())
+}
+
+#[test]
+fn opaque_evidence_needs_a_decision_for_every_position_before_checking_native_rows() {
+    let first = review(FILE, None, "all").unwrap();
+    assert_eq!(first["columns"][1]["assessment"], "likely");
+    let mut plan = first["fields"]["plan"].clone();
+    assert_eq!(plan["targets"], json!(["pending", "pending", "pending"]));
+    plan["targets"] = json!(TARGETS);
+    let result = review(FILE, Some(&plan), "all").unwrap();
+    let fields = &result["fields"];
+    assert_eq!(fields["status"], "checked");
+    assert_eq!(fields["valid"], 3);
+    assert_eq!(fields["preserved_cells"], 3);
+    for value in ["Titre", "opaque", "Private", "9780306406157", "0001"] {
+        assert!(!result.to_string().contains(value));
+    }
+    assert!(review(FILE, Some(&plan), "changed-peer").is_err());
+}
+
+#[test]
+fn native_checks_continue_past_invalid_rows_and_never_echo_the_cells() {
+    let data = format!("{FILE},9780306406157,x\nBad,9780306406150,y\n,,\n<private>,,z\nLast,,\n");
+    let mut plan = review(&data, None, "source").unwrap()["fields"]["plan"].clone();
+    plan["targets"] = json!(TARGETS);
+    let result = review(&data, Some(&plan), "source").unwrap();
+    let fields = &result["fields"];
+    assert_eq!(fields["status"], "refused");
+    assert_eq!(fields["valid"], 4);
+    assert_eq!(fields["invalid"], 3);
+    assert_eq!(fields["first_invalid"], 5);
+    assert_eq!(fields["blank"], 1);
+    assert_eq!(fields["preserved_cells"], 6);
+    assert!(!result.to_string().contains("private"));
+    assert!(review(&format!("{data}\"private"), Some(&plan), "source").is_err());
+}
+
+#[test]
+fn pending_is_distinct_from_preserving_and_neither_can_create_an_empty_description() {
+    let mut plan = review(FILE, None, "source").unwrap()["fields"]["plan"].clone();
+    plan["targets"] = json!(["Work.title", "pending", "preserve"]);
+    let partial = review(FILE, Some(&plan), "source").unwrap();
+    assert_eq!(partial["fields"]["status"], "pending");
+    assert_eq!(partial["fields"]["valid"], 0);
+    for targets in [
+        json!(["Work.title", "Work.title", "preserve"]),
+        json!(["Work.title", "private", "preserve"]),
+        json!(["Work.title", "Item.catalog.barcode", "preserve"]),
+        json!(["Work.title", "Work.contribution", "preserve"]),
+        json!(["Work.title", "ignore", "preserve"]),
+        json!(["Work.title", "preserve"]),
+    ] {
+        plan["targets"] = targets;
+        assert!(
+            !review(FILE, Some(&plan), "source")
+                .unwrap_err()
+                .contains("private")
+        );
+    }
+    plan["targets"] = json!(["preserve", "preserve", "preserve"]);
+    assert_eq!(
+        review(FILE, Some(&plan), "source").unwrap()["fields"]["status"],
+        "missing_title"
+    );
+}
+
+#[test]
+fn the_tail_and_the_whole_isbn_matter_even_when_the_first_page_is_valid() {
+    let input = format!(
+        "a,b,c\n{}Last,9780306406157 private,end\n",
+        "Title,9780306406157,\n".repeat(300)
+    );
+    let mut plan = review(&input, None, "all").unwrap()["fields"]["plan"].clone();
+    plan["targets"] = json!(TARGETS);
+    let result = review(&input, Some(&plan), "all").unwrap();
+    assert_eq!(result["fields"]["first_invalid"], 302);
+    assert_eq!(result["fields"]["valid"], 300);
+    assert_eq!(result["fields"]["status"], "refused");
+    plan["unknown"] = json!("private");
+    assert!(review(&input, Some(&plan), "all").is_err());
+    assert!(Request::parse("columns-csv", Some(&vec![b' '; 65537])).is_err());
+}

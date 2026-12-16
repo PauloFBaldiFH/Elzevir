@@ -183,8 +183,33 @@
       <input type="hidden" name="catalog_sha256" value="{{ catalog_sha256 }}">
       {% if next_page %}<button>{{ t.get("import-page-next") }}</button>{% else %}<button name="confirm" value="{{ stamp }}">{{ t.get("import-combined-confirm") }}</button>{% endif %}
     </form>{% endif %}
-  {% when ImportView::Inspection with { batch, member, origin, counts, headers, rows, json, mapping } %}
+  {% when ImportView::Inspection with { batch, member, origin, counts, headers, rows, json, mapping, fields } %}
     <p><a href="/equipe/acervo/importar/{{ batch }}">{{ t.get("import-source-set") }}</a> · {{ origin }} · {{ member }}</p>
+    {% if let Some(f) = fields %}
+      <form method="post" action="/equipe/acervo/importar/{{ batch }}/inspecionar" class="import-columns">
+        <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="revision" value="{{ f.revision }}">
+        <input type="hidden" name="digest" value="{{ f.digest }}"><input type="hidden" name="reader" value="{{ f.reader }}">
+        <input type="hidden" name="binding" value="{{ f.binding }}">
+        <h2>{{ t.get("import-fields-review") }}</h2>
+        <p>{{ t.get("import-fields-help") }}</p>
+        <datalist id="field-targets">
+          <option value="pending">{{ t.get("import-fields-wait") }}</option><option value="preserve">{{ t.get("import-fields-keep") }}</option>
+          {% for target in f.targets %}<option value="{{ target }}"></option>{% endfor %}
+        </datalist>
+        <table><thead><tr><th scope="col">#</th><th scope="col">{{ t.get("import-evidence-targets") }}</th><th scope="col">{{ t.get("import-columns-target") }}</th></tr></thead>
+          <tbody>{% for (position, suggestions, target) in f.choices %}
+            <tr><th scope="row"><label for="field-{{ position }}">{{ position }}</label></th><td>{{ suggestions }}</td>
+              <td><input id="field-{{ position }}" name="target-{{ position }}" list="field-targets" value="{{ target }}" required></td></tr>
+          {% endfor %}</tbody>
+        </table>
+        <button type="submit">{{ t.get("import-fields-check") }}</button>
+        <p role="status">{{ f.status }}</p>
+        <dl>{% for (label, count) in f.counts %}<dt>{{ label }}</dt><dd>{{ count }}</dd>{% endfor %}</dl>
+        <details><summary>{{ t.get("import-fields-plan") }}</summary>
+          <textarea readonly id="field-plan" aria-label="{{ t.get("import-fields-plan") }}" rows="5" spellcheck="false">{{ f.plan }}</textarea>
+        </details>
+      </form>
+    {% endif %}
     {% if let Some(review) = mapping %}
       <p role="status">{{ review.status }}</p>
       {% if let Some(plan) = review.plan %}

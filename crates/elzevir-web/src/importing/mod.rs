@@ -302,7 +302,7 @@ pub(crate) fn routes() -> Router<AppState> {
         )
         .route(
             "/equipe/acervo/importar/{id}/inspecionar",
-            post(inspection::preview).layer(DefaultBodyLimit::max(4096)),
+            post(inspection::preview).layer(DefaultBodyLimit::max(256 * 1024)),
         )
         .route(
             "/equipe/acervo/importar/{id}/leitores",

@@ -39,6 +39,28 @@ pub struct JunctionMapping {
     pub members: Vec<String>,
 }
 
+/// Decisions and counts for one private description rehearsal.
+pub struct FieldMapping {
+    /// Current revision.
+    pub revision: u64,
+    /// Verified source member.
+    pub digest: String,
+    /// Column reader selected by the operator.
+    pub reader: &'static str,
+    /// Exact inspection to which choices apply.
+    pub binding: String,
+    /// Localized rehearsal result.
+    pub status: String,
+    /// Review counts and first refusal.
+    pub counts: Vec<(String, u64)>,
+    /// One-based position, suggestions and current decision.
+    pub choices: Vec<(usize, String, String)>,
+    /// Supported description fields.
+    pub targets: Vec<String>,
+    /// Value-free plan for use in the CLI.
+    pub plan: String,
+}
+
 /// Contents of the import workspace.
 pub enum ImportView {
     /// Review or receipt for the complete registration selection.
@@ -126,6 +148,8 @@ pub enum ImportView {
         rows: Vec<Vec<String>>,
         /// Read-only proposal or reason for withholding it.
         mapping: Option<Box<JunctionMapping>>,
+        /// Explicit choices for each inspected column.
+        fields: Option<Box<FieldMapping>>,
         /// Complete located evidence shared with the CLI.
         json: String,
     },
