@@ -8,28 +8,28 @@ engine, web, tests and the list of changed expectations merge.
 Built on `claude/import-keys-composite-four` (PR #1038).
 
 **Done:**
-- Spec bullet (this commit).
+- Spec bullet (e5f30769).
+- Engine, web test fixture, tests (`import_keys_weights.rs`, unit tests for
+  `centibits`) in the next commit.
 
 **Next:**
-1. `Pair.weight: Option<u64>` (centibits), `Coverage.weights`, integer
-   `centibits(num, den)`.
-2. pass.rs: per value, total occurrences over kept columns; per pair add
-   min(2000, centibits(O + 2, o + 1)) for each distinct child value held by
-   the parent column.
-3. tuples.rs: tuple weight = sum of component link weights.
-4. `Pair::assess`: weight below 1000 → ambiguous when weight is Some;
-   numeric_only only when None (versions 1 and 2).
-5. Tests and the list of changed expectations in the PR body.
+1. Open the draft PR with the list of changed expectations; wait for CI.
+2. Remove this file in the last commit before Paulo marks it ready.
 
 **Decisions:** integer log2 so results are the same everywhere; the
 child and parent columns are left out of `o` and `O` so a many-to-one
 reference does not dilute its own evidence.
 
-**Dead ends:** none yet.
+The threshold is 600 centibits (about one chance in 64), not 1,000: the
+existing fixture with codes X7, X9, X2 reaches 696 and is a real reference.
+Candidates are for review, so a lower bar is acceptable.
+
+**Dead ends:** a threshold of 1,000 turned that fixture's candidate into
+ambiguous.
 
 **How to check:**
 ```sh
-cargo test --locked -p elzevir-app --test import_keys_pass --test import_keys --test import_keys_tuples
+cargo test --locked -p elzevir-app --test import_keys_pass --test import_keys --test import_keys_tuples --test import_keys_weights
 cargo clippy --workspace --all-targets --locked -- -D warnings
 cargo xtask ci
 ```

@@ -8,7 +8,7 @@
 //! grouping is exact and the hash only routes.
 use super::{
     Assessment, Budget, Column, Coverage, Dropped, Error, Inventory, MAX_PAIRS, Nulls, Pair,
-    assess, earliest, integer, tuples,
+    WEIGHTS, assess, earliest, integer, tuples, value_weight,
 };
 use crate::import::{
     scratch::Scratch,
@@ -189,6 +189,7 @@ where
             complete: dropped.is_empty(),
             dropped,
             nulls: Nulls::NeverEqual,
+            weights: WEIGHTS,
         }),
     })
 }
@@ -370,6 +371,7 @@ struct Counter {
     first_match: Option<(u64, u64)>,
     first_multiple: Option<u64>,
     first_orphan: Option<u64>,
+    weight: u64,
 }
 
 /// Every child and parent column pair, filled one value at a time.
@@ -377,16 +379,39 @@ struct Counters {
     parents: usize,
     pairs: Vec<Counter>,
     present: Vec<bool>,
+    /// Nonblank cells of every kept column.
+    cells: u64,
+    /// Nonblank cells of each child column, then of each parent position.
+    child_cells: Vec<u64>,
+    parent_cells: Vec<u64>,
 }
 
 type Holder = (u16, u16, Occurrence);
 
 impl Counters {
     fn new(layout: &Layout) -> Self {
+        let nonblank = |c: &Column| c.rows.saturating_sub(c.blank);
+        let mut child_cells = Vec::new();
+        let mut parent_cells = vec![0; layout.parents];
+        for (member, columns) in (1..).zip(&layout.profiles) {
+            for column in columns {
+                if member == layout.child {
+                    child_cells.push(nonblank(column));
+                } else if let Some(slot) = layout
+                    .parent(member, column.column)
+                    .and_then(|p| parent_cells.get_mut(p))
+                {
+                    *slot = nonblank(column);
+                }
+            }
+        }
         Self {
             parents: layout.parents,
             pairs: vec![Counter::default(); layout.child_width() * layout.parents],
             present: vec![false; layout.parents],
+            cells: child_cells.iter().chain(&parent_cells).sum(),
+            child_cells,
+            parent_cells,
         }
     }
 
@@ -454,6 +479,16 @@ impl Counters {
                 *slot = true;
             }
         }
+        // Cells holding the value in kept columns; a left-out member's
+        // records match no profile and do not count.
+        let holding: u64 = holders
+            .iter()
+            .filter(|&&(member, column, _)| {
+                usize::from(member) == layout.child
+                    || layout.parent(member.into(), column.into()).is_some()
+            })
+            .map(|(.., o)| o.count)
+            .sum();
         let child = holders
             .iter()
             .filter(|(member, ..)| usize::from(*member) == layout.child);
@@ -462,6 +497,7 @@ impl Counters {
                 continue;
             };
             let start = index * self.parents;
+            let child_cells = self.child_cells.get(index).copied().unwrap_or_default();
             let Some(row) = self.pairs.get_mut(start..start + self.parents) else {
                 continue;
             };
@@ -469,6 +505,10 @@ impl Counters {
                 let Some(counter) = row.get_mut(parent) else {
                     continue;
                 };
+                let parent_cells = self.parent_cells.get(parent).copied().unwrap_or_default();
+                let others = self.cells.saturating_sub(child_cells + parent_cells);
+                let elsewhere = holding.saturating_sub(rows.count + target.count);
+                counter.weight += value_weight(others, elsewhere);
                 if target.count == 1 {
                     counter.matched += rows.count;
                     earliest(&mut counter.first_match, (rows.first, target.first));
@@ -533,6 +573,7 @@ fn pair(child: Column, parent: Column, counter: Counter) -> Pair {
         first_orphan: counter.first_orphan,
         first_multiple: counter.first_multiple,
         cardinality: None,
+        weight: Some(counter.weight),
         competing: false,
         assessment: Assessment::Unmapped,
     }

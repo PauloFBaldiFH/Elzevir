@@ -277,8 +277,9 @@ for version 3 merges.
   2,000. A value repeated across the set, like "1" or "2", adds little; a
   value held by these two columns alone adds the most the set can show. A
   tuple's weight is the sum of its components' weights. A pair whose
-  weight is below 1,000 centibits is `ambiguous` where version 1 would
-  have made a numeric column ambiguous; `numeric_only` stays in the
+  weight is below 600 centibits (shared values that chance alone would
+  give about once in 64) is `ambiguous` where version 1 would have made a
+  numeric column ambiguous; `numeric_only` stays in the
   profile but no longer decides. Each pair reports `weight`, and the
   inventory reports `weights: "keys-1"`. Any change to these numbers is a
   new definition version.
