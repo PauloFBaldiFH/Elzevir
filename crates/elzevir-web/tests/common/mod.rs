@@ -253,6 +253,9 @@ impl SearchIndex for Index {
         offset: usize,
         limit: usize,
     ) -> Result<SearchResults, SearchError> {
+        if asked.text == "offlinefixture" {
+            return Err(SearchError("private index diagnostic".into()));
+        }
         // A misspelt word finds nothing; its spelling suggestion is below.
         if asked.text.contains("vemto") {
             return Ok(SearchResults {

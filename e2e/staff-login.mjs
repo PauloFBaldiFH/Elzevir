@@ -86,6 +86,20 @@ try {
     return form.querySelector("[role=status]").textContent === form.dataset.unsupported;
   });
   assert.ok(await link.isHidden());
+  // Explicit mode only. The smoke institution has no matching catalog record.
+  const clues = preview.getByRole("checkbox");
+  await clues.check();
+  assert.equal(await input.inputValue(), 'by "Mira" or all loans');
+  await input.fill("a story about lighthouses");
+  const result = page.waitForResponse(r => r.url().endsWith("/equipe/ia/pistas"));
+  await input.press("Enter");
+  const clueReply = await result;
+  assert.equal(clueReply.status(), 200);
+  assert.ok(!clueReply.request().headers().referer);
+  await preview.getByText(await preview.getAttribute("data-empty")).waitFor();
+  assert.ok(await link.isHidden());
+  await clues.uncheck();
+  assert.equal(await preview.locator("[role=status]").textContent(), "");
   await page.keyboard.press("Escape");
   await help.waitFor({ state: "hidden" });
   assert.equal(await search.inputValue(), privateText);
