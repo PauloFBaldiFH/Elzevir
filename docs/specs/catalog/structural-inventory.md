@@ -245,6 +245,31 @@ cargo test --locked -p elzevir-app --test import_keys
 cargo test --locked -p elzevir --test staff_import key_evidence
 ```
 
+## Key discovery in one pass (version 3)
+
+Status: proposed with [ADR 0014](../../adr/0014-key-discovery-in-one-pass.md)
+for roadmap step 4j. Versions 1 and 2 above stay in force until the code
+for version 3 merges.
+
+- Read each member once and group every nonblank value by a stable hash
+  into buckets, one bucket in memory at a time. Every child and parent
+  column pair that shares a value gets the same counts, first rows and
+  assessment as versions 1 and 2 give for inputs they accept.
+- Bucket files live in a scratch subdirectory of the batch's staging
+  directory, through a port that the binary implements. They are removed
+  when the inspection ends, on error or cancellation too, and at start-up
+  after a crash.
+- Budgets are named: memory for one bucket, spill bytes per inspection
+  (no more than the staging quota has left) and comparison pairs. Reaching
+  one returns `complete: false` with the budget and what was dropped, and
+  no pair in such a result is a `candidate`. Invalid input, a changed
+  member and cancellation still refuse.
+- A blank cell never equals any value, another blank included, and the
+  inventory reports `nulls: "never_equal"`.
+- Composite keys of up to four columns and overlap weighted by value
+  frequency follow in later PRs of step 4j, each listing its changed
+  expectations.
+
 ## Evidence for junction tables (phase 4e)
 
 Select a possible junction in a verified set and choose `roles-csv`,
