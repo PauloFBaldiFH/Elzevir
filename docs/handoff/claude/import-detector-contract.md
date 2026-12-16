@@ -20,14 +20,14 @@ section are in a draft PR and Paulo has the decision to approve.
 
 ## Done
 
-- (nothing committed yet)
+- ADR 0013 (proposed) and the version 4 section of
+  `structural-inventory.md`, in the commit after `f22c7ddf`.
 
 ## Next
 
-1. Write `docs/adr/0013-identifier-detector-contract.md` (status proposed).
-2. Add the version 4 section to `docs/specs/catalog/structural-inventory.md`.
-3. `cargo xtask ci`, push, open the draft PR, ask Paulo.
-4. After approval: contract with ISBN; ISSN and DOI; measurement (see
+1. Wait for Paulo's answer on the ADR. If accepted, set its status to
+   accepted with the date and remove "proposed" from the spec heading.
+2. After approval: contract with ISBN; ISSN and DOI; measurement (see
    `docs/evidence/import-v4/audit/part-d-roadmap.md`, step 4i).
 
 ## Dead ends

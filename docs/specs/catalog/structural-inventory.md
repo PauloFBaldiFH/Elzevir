@@ -412,3 +412,43 @@ authority identity, junction plans and catalog data remain unchanged.
 cargo test --locked -p elzevir-app --test import_evidence --test import_fields
 cargo test --locked -p elzevir --test staff_import field_review
 ```
+
+## Identifier detector contract (version 4, proposed)
+
+Status: proposed with [ADR 0013](../../adr/0013-identifier-detector-contract.md)
+for roadmap step 4i. Version 3 above stays in force until Paulo accepts it.
+
+Version 4 keeps the destinations, coverage rules, vetoes and privacy rules
+of version 3 and changes how a column earns a likely proposal.
+
+- Test every whole trimmed cell against every scheme (ISBN, ISSN, DOI). A
+  value may support one scheme and refute another; length alone never
+  chooses the scheme.
+- Each scheme has named features with an m and a u probability and a
+  weight of log2(m / u) in integer centibits. Features cover the check
+  digit (pass or fail), the spelling (ISBN-13 form, hyphen after the fourth
+  ISSN digit, compact short number), the DOI syntax and a heading that names
+  the destination. A feature whose u is zero refutes the scheme for the
+  whole column: the 979-0 prefix refutes ISBN, and the all-zero ISSN
+  refutes ISSN.
+- Value features count once per distinct canonical value, up to a bounded
+  number of distinct values. Repeated spellings add coverage only.
+- A column's score for a scheme is the prior, plus the heading weight, plus
+  the weights of its distinct values. A heading is one feature and never
+  corroborates alone, so one row with a heading and a valid check digit
+  stays ambiguous.
+- `likely` needs the score to reach the threshold and every version 3 veto
+  to pass. A named identifier with data and no supporting values stays
+  incompatible.
+- The prior, threshold, distinct cap, features, m, u and weights form one
+  detector definition with its own version. The inventory reports it. Any
+  change to a value changes that version.
+- Each column lists its hypotheses: destination, score, features with counts
+  and weights, a refutation flag and the decision. No values, labels,
+  examples or digests leave the inspector. Staff lists the contributions in
+  order so a reviewer sees why a column was proposed.
+- The evidence version becomes 4. Plans reviewed under version 3 need a
+  fresh review. The version 3 counters remain in the output for now.
+
+The frozen values, the tests whose expectations change and the measured
+false-positive rate on synthetic numeric columns arrive with the code.
