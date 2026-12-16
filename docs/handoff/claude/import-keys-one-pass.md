@@ -11,16 +11,14 @@ or Staff yet. Done when the property test and all checks pass.
 ## Done
 
 - Branch created from `origin/main`.
+- c45bc094: `import::scratch` (`Scratch`, `MemoryScratch`), `keys::pass::analyze`,
+  `Error::Scratch`, property test `tests/import_keys_pass.rs` (512 cases
+  identical to `keys::analyze`; mutations of the orphan and match rules fail it).
 
 ## Next
 
-1. `crates/elzevir-app/src/import/scratch.rs`: `Scratch` trait (append,
-   take) and `MemoryScratch`.
-2. `crates/elzevir-app/src/import/evidence/keys/pass.rs`: read each member
-   once, route nonblank cells by SHA-256 into 256 buckets, group one bucket
-   at a time, accumulate pairs, reuse `assess`.
-3. Property test in `crates/elzevir-app/tests/import_keys_pass.rs`.
-4. Later PRs: binary scratch in staging, incomplete results and version 3,
+1. Wait for CI, then delete this file as the last commit.
+2. Later PRs: binary scratch in staging, incomplete results and version 3,
    composite keys, frequency weighting, rerun `key_scale`.
 
 ## Decisions
