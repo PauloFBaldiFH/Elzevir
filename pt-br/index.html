@@ -63,10 +63,6 @@
       "description": "O Elzevir é um sistema integrado de gestão de bibliotecas (SIGB) livre e de código aberto, para bibliotecas escolares, públicas e universitárias. Ele guarda o catálogo em BIBFRAME 2.0, converte MARC 21 e UNIMARC na importação e na exportação e roda como um único programa no Windows ou no Linux.",
       "url": "https://elzevir.app/",
       "image": "https://elzevir.app/assets/elzevir-social-pt-br.jpg",
-      "screenshot": [
-        "https://elzevir.app/assets/site/cataloging-canvas.webp",
-        "https://elzevir.app/assets/site/catalog-listing.webp"
-      ],
       "applicationCategory": "BusinessApplication",
       "applicationSubCategory": "Sistema integrado de gestão de bibliotecas",
       "operatingSystem": "Windows, Linux",
@@ -138,8 +134,17 @@
   ]
 }
 </script>
+<script type="module" src="../assets/site/cords.js"></script>
 </head>
 <body>
+<svg class="sprite" width="0" height="0" aria-hidden="true" focusable="false">
+  <symbol id="icon-content-text" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 19V5a2 2 0 0 1 2-2h12v14H7a2 2 0 0 0-2 2Zm0 0a2 2 0 0 0 2 2h12v-4"/></symbol>
+  <symbol id="icon-agent-person" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></symbol>
+  <symbol id="icon-agent-organization" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21h18M5 21V7l7-4 7 4v14"/><path d="M9 21v-5h6v5M9 10h.01M15 10h.01"/></symbol>
+  <symbol id="icon-subject-topic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9h16M4 15h16M10 3 8 21M16 3l-2 18"/></symbol>
+  <symbol id="icon-subject-place" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/></symbol>
+  <symbol id="icon-status-available" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="6" fill="currentColor"/></symbol>
+</svg>
 <a class="skip" href="#main">Ir para o conteúdo</a>
 
 <header class="site-header">
@@ -177,14 +182,75 @@
   </div>
   <div class="canvas-band hero-shot">
     <div class="wrap">
-      <figure class="shot">
-        <a href="../assets/site/cataloging-canvas.webp">
-          <picture>
-            <source media="(max-width: 40rem)" srcset="../assets/site/cataloging-canvas-detail.webp" width="850" height="580">
-            <img src="../assets/site/cataloging-canvas-1200.webp" srcset="../assets/site/cataloging-canvas-1200.webp 1200w, ../assets/site/cataloging-canvas.webp 2048w" sizes="(min-width: 77rem) 72rem, 94vw" width="2048" height="919" fetchpriority="high" alt="Tela de catalogação do Elzevir, com a interface em inglês. Dois blocos de autoridade, um agente e um assunto, estão ligados à obra “Mistress of the game” por cordas com os rótulos “written by” (escrito por) e “about” (sobre). A tela inteira mostra também uma corda com o rótulo “edition” (edição), da obra à instância “A senhora do jogo”, e outra, “items” (exemplares), da instância aos seus sete exemplares.">
-          </picture>
-        </a>
-        <figcaption><span class="caption-wide">A tela de catalogação de “A senhora do jogo”, aqui com a interface em inglês. As cordas ligam as autoridades, a obra, a edição e os sete exemplares.</span><span class="caption-narrow">Detalhe da tela de catalogação, com a interface em inglês: as cordas ligam duas autoridades à obra “<span lang="en">Mistress of the game</span>”. Abra a imagem para ver a tela inteira, com a edição e os sete exemplares.</span></figcaption>
+      <figure class="demo">
+        <div class="catalog-demo" data-nosnippet>
+          <div class="family-grid">
+            <div class="track track-auth">
+              <div class="col-header">Autoridades</div>
+              <div class="card card-auth" data-level="auth" data-node="a0">
+                <div class="card-top"><span class="entity-pill"><svg class="badge-icon" width="14" height="14" aria-hidden="true" focusable="false"><use href="#icon-agent-person"></use></svg>Agente</span></div>
+                <div class="field-row"><span class="field-label">Nome autorizado</span><span class="field-value">Cass, Kiera 1981-</span></div>
+              </div>
+              <div class="card card-auth" data-level="auth" data-node="a1">
+                <div class="card-top"><span class="entity-pill"><svg class="badge-icon" width="14" height="14" aria-hidden="true" focusable="false"><use href="#icon-agent-person"></use></svg>Agente</span></div>
+                <div class="field-row"><span class="field-label">Nome autorizado</span><span class="field-value">Clemente, Cristian</span></div>
+              </div>
+              <div class="card card-auth" data-level="auth" data-node="a2">
+                <div class="card-top"><span class="entity-pill"><svg class="badge-icon" width="14" height="14" aria-hidden="true" focusable="false"><use href="#icon-subject-topic"></use></svg>Assunto</span></div>
+                <div class="field-row"><span class="field-label">Nome autorizado</span><span class="field-value">Literatura infantojuvenil americana</span></div>
+              </div>
+            </div>
+            <div class="track track-hub">
+              <div class="col-header">Hub</div>
+              <div class="card card-hub" data-level="hub" data-node="hub">
+                <div class="card-top"><span class="entity-pill">Hub</span></div>
+                <div class="field-row"><span class="field-label">Título uniforme</span><span class="field-value title-main" lang="en">The elite</span></div>
+              </div>
+            </div>
+            <div class="track track-work">
+              <div class="col-header">Obra</div>
+              <div class="card card-work" data-level="work" data-node="work" data-parent="hub a0 a1 a2" data-cord-label="obra|escrito por|contribuição|sobre">
+                <div class="card-top"><span class="entity-pill">Obra • por</span></div>
+                <div class="field-row"><span class="field-label">Título da Obra</span><span class="field-value title-main">A elite</span></div>
+                <dl class="card-summary">
+                  <div class="summary-row summary-chips"><dt class="field-label">Contribuições</dt><dd class="field-value chips"><span class="chip">Cass, Kiera 1981- <span class="chip-qualifier">entrada principal</span></span><span class="chip">Clemente, Cristian</span></dd></div>
+                  <div class="summary-row"><dt class="field-label">Classificação</dt><dd class="field-value call-number">808.899282</dd></div>
+                  <div class="summary-row"><dt class="field-label">Gênero ou forma</dt><dd class="field-value" lang="en">Novels</dd></div>
+                  <div class="summary-row summary-chips"><dt class="field-label">Assuntos</dt><dd class="field-value chips"><span class="chip">Literatura infantojuvenil americana</span></dd></div>
+                </dl>
+              </div>
+            </div>
+            <div class="track track-editions">
+              <div class="col-header">Instância</div>
+              <div class="col-header">Exemplares</div>
+              <div class="card card-instance" data-level="instance" data-node="inst" data-parent="work" data-cord-label="edição">
+                <div class="card-top"><span class="entity-pill">Instância • 21. reimpr.</span></div>
+                <div class="instance-body">
+                  <div class="cover-stack card-cover"><img class="cover-picture" src="../assets/site/covers/a-elite.jpg" width="73" height="110" alt=""></div>
+                  <div class="field-list">
+                    <div class="field-row"><span class="field-label">Título</span><span class="field-value title-main">A elite</span></div>
+                    <dl class="card-summary">
+                      <div class="summary-row"><dt class="field-label">Indicação de responsabilidade</dt><dd class="field-value">Kiera Cass ; tradução Cristian Clemente</dd></div>
+                      <div class="summary-row"><dt class="field-label">Publicação</dt><dd class="field-value">São Paulo : Seguinte, 2015</dd></div>
+                      <div class="summary-row"><dt class="field-label">Edição</dt><dd class="field-value">21. reimpr.</dd></div>
+                      <div class="summary-row"><dt class="field-label">Identificadores</dt><dd class="field-value">9788565765121 (ISBN)</dd></div>
+                      <div class="summary-row"><dt class="field-label">Extensão</dt><dd class="field-value">355p. ; 21cm</dd></div>
+                      <div class="summary-row"><dt class="field-label">Indicação de série</dt><dd class="field-value">A seleção ; 2</dd></div>
+                    </dl>
+                  </div>
+                </div>
+              </div>
+              <ul class="items-stack">
+                <li class="items-summary" aria-label="Exemplares por situação"><strong>4 exemplares</strong> <span class="signal-count signal-available"><svg class="signal-icon" width="14" height="14" aria-hidden="true" focusable="false"><use href="#icon-status-available"></use></svg>4 disponíveis</span></li>
+                <li class="item-pill signal-available" title="Disponível" data-item="1" data-parent="inst" data-cord-label="exemplares"><svg class="item-icon" width="16" height="16" aria-hidden="true" focusable="false"><use href="#icon-content-text"></use></svg><svg class="signal-icon" width="14" height="14" aria-hidden="true" focusable="false"><use href="#icon-status-available"></use></svg><span class="item-signal visually-hidden">Disponível: </span><span class="item-pill-text">JV 808.899 C33</span></li>
+                <li class="item-pill signal-available" title="Disponível" data-item="2" data-parent="inst"><svg class="item-icon" width="16" height="16" aria-hidden="true" focusable="false"><use href="#icon-content-text"></use></svg><svg class="signal-icon" width="14" height="14" aria-hidden="true" focusable="false"><use href="#icon-status-available"></use></svg><span class="item-signal visually-hidden">Disponível: </span><span class="item-pill-text">JV 808.899 C33</span></li>
+                <li class="item-pill signal-available" title="Disponível" data-item="3" data-parent="inst"><svg class="item-icon" width="16" height="16" aria-hidden="true" focusable="false"><use href="#icon-content-text"></use></svg><svg class="signal-icon" width="14" height="14" aria-hidden="true" focusable="false"><use href="#icon-status-available"></use></svg><span class="item-signal visually-hidden">Disponível: </span><span class="item-pill-text">JV 808.899 C33</span></li>
+                <li class="item-pill signal-available" title="Disponível" data-item="4" data-parent="inst"><svg class="item-icon" width="16" height="16" aria-hidden="true" focusable="false"><use href="#icon-content-text"></use></svg><svg class="signal-icon" width="14" height="14" aria-hidden="true" focusable="false"><use href="#icon-status-available"></use></svg><span class="item-signal visually-hidden">Disponível: </span><span class="item-pill-text">JV 808.899 C33</span></li>
+              </ul>
+            </div>
+          </div>
+        </div>
+        <figcaption>A tela de catalogação, aqui com “A elite”: três autoridades, o Hub, a obra, uma edição e seus quatro exemplares. Em tela larga, as cordas ligam os blocos, e apontar para um bloco acende tudo o que está ligado a ele. Imagem da capa: Seguinte.</figcaption>
       </figure>
     </div>
   </div>
@@ -215,11 +281,11 @@
 <section class="section canvas-band" id="bibframe" aria-labelledby="bibframe-title">
   <div class="wrap">
     <h2 id="bibframe-title">O catálogo é um conjunto de registros ligados</h2>
-    <p class="prose">O BIBFRAME descreve um título em partes. A criação intelectual é a Obra (<span lang="en">Work</span>), cada edição dela é uma Instância (<span lang="en">Instance</span>) e cada cópia que a biblioteca possui é um Exemplar (<span lang="en">Item</span>). Nomes e assuntos são registros de autoridade. No Elzevir, cada um é um registro separado, unido aos outros por ligações, e a tela de catalogação desenha cada ligação como uma corda entre dois blocos. O exemplo é o registro mostrado no alto desta página.</p>
+    <p class="prose">O BIBFRAME descreve um título em partes. A criação intelectual é a Obra (<span lang="en">Work</span>), cada edição dela é uma Instância (<span lang="en">Instance</span>) e cada cópia que a biblioteca possui é um Exemplar (<span lang="en">Item</span>). Nomes e assuntos são registros de autoridade. No Elzevir, cada um é um registro separado, unido aos outros por ligações, e a tela de catalogação desenha cada ligação como uma corda entre dois blocos. O exemplo é o registro mostrado no alto desta página, que tem também um Hub: um registro opcional que reúne as obras com o mesmo título uniforme, como um romance e suas traduções.</p>
     <div class="chain">
       <div class="block block-auth">
         <h3>Autoridades</h3>
-        <p>Nomes e assuntos controlados. “Sheldon, Sidney, 1917-2007” está ligado à obra como autor, e “Ficção americana”, como assunto.</p>
+        <p>Nomes e assuntos controlados. “Cass, Kiera 1981-” está ligado à obra pela autoria, e “Literatura infantojuvenil americana”, como assunto.</p>
       </div>
       <p class="cord cord-auth">
         <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path class="cord-across" d="M0 35 C50 35 50 65 100 65"/><path class="cord-down" d="M35 0 C35 50 65 50 65 100"/></svg>
@@ -228,7 +294,7 @@
       </p>
       <div class="block block-work">
         <h3>Obra</h3>
-        <p>A criação intelectual. “<span lang="en">Mistress of the game</span>” reúne o título, as contribuições, o idioma e os assuntos.</p>
+        <p>A criação intelectual. “A elite”, a tradução para o português de “<span lang="en">The elite</span>”, reúne o título, as contribuições, o idioma e os assuntos.</p>
       </div>
       <p class="cord">
         <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path class="cord-across" d="M0 35 C50 35 50 65 100 65"/><path class="cord-down" d="M35 0 C35 50 65 50 65 100"/></svg>
@@ -236,7 +302,7 @@
       </p>
       <div class="block block-inst">
         <h3>Instância</h3>
-        <p>Uma edição da obra. “A senhora do jogo” é a 12ª edição, publicada pela Record em 2010, com ISBN próprio.</p>
+        <p>Uma edição da obra. Esta “A elite” foi publicada pela Seguinte, em São Paulo, em 2015, com ISBN próprio.</p>
       </div>
       <p class="cord">
         <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path class="cord-across" d="M0 35 C50 35 50 65 100 65"/><path class="cord-down" d="M35 0 C35 50 65 50 65 100"/></svg>
@@ -357,11 +423,264 @@
       <li>Confirme a importação.</li>
     </ol>
     <p class="prose">O Elzevir lê arquivos MARC 21 em ISO 2709, MARCXML e MRK e planilhas CSV, TSV, XLSX e ODS. Para quem vem do Koha, um comando lê o dump do banco e traz acervo, leitores e circulação de uma vez, e uma exportação parcial também serve. Os detalhes estão na <a href="https://github.com/PauloFBaldiFH/Elzevir/blob/main/docs/specs/catalog/universal-import.md" hreflang="en">especificação da importação</a>, em inglês.</p>
-    <figure class="shot">
-      <a href="../assets/site/catalog-listing.webp">
-        <img src="../assets/site/catalog-listing-1200.webp" srcset="../assets/site/catalog-listing-1200.webp 1200w, ../assets/site/catalog-listing.webp 2048w" sizes="(min-width: 77rem) 72rem, 94vw" width="2048" height="1422" loading="lazy" alt="Listagem do catálogo do Elzevir na área da equipe, com a interface em inglês. Cada linha mostra à esquerda a obra com suas autoridades e à direita a instância, com imprenta, ISBN e os exemplares de cada unidade com a situação.">
-      </a>
-      <figcaption>A listagem do catálogo na área da equipe, aqui com a interface em inglês. “A aventura da universidade” tem uma edição com dois exemplares, um disponível e um baixado.</figcaption>
+    <figure class="demo">
+      <div class="catalog-demo demo-listing" data-nosnippet>
+        <details class="family-focus" name="demo-record">
+          <summary class="family-row">
+            <span class="compact-work">
+              <span class="compact-work-top"><svg class="row-icon" width="18" height="18" aria-hidden="true" focusable="false"><use href="#icon-content-text"></use></svg><span class="entity-pill">Hub · por</span><span class="row-class call-number">355 B98</span></span>
+              <strong class="row-title" lang="zh-Latn">Sun zi bing fa</strong>
+              <span class="row-shape">Uma obra, uma instância</span>
+              <span class="row-agents"><span class="chip chip-agent"><svg class="badge-icon" width="14" height="14" aria-hidden="true" focusable="false"><use href="#icon-agent-person"></use></svg>Bueno, André da Silva</span><span class="chip chip-agent"><svg class="badge-icon" width="14" height="14" aria-hidden="true" focusable="false"><use href="#icon-agent-person"></use></svg>Sunzi, séc. VI A.C.</span><span class="chip chip-subject"><svg class="badge-icon" width="14" height="14" aria-hidden="true" focusable="false"><use href="#icon-subject-topic"></use></svg>Ciência militar -- Obras anteriores a 1800</span><span class="chip chip-subject"><svg class="badge-icon" width="14" height="14" aria-hidden="true" focusable="false"><use href="#icon-subject-topic"></use></svg>Estratégia militar</span></span>
+            </span>
+            <span class="compact-editions">
+              <span class="compact-instance">
+                <span class="cover-stack compact-cover"><img class="cover-picture" src="../assets/site/covers/a-arte-da-guerra.jpg" width="137" height="200" loading="lazy" alt=""></span>
+                <span class="compact-instance-body">
+                  <span class="compact-instance-head"><svg class="badge-icon" width="14" height="14" aria-hidden="true" focusable="false"><use href="#icon-content-text"></use></svg><span class="entity-pill">Instância</span><strong>A arte da guerra : os treze capítulos originais</strong></span>
+                  <span class="compact-responsibility">Sun Tzu ; tradução e adaptação de André da Silva Bueno</span>
+                  <span class="compact-meta"><span><strong>Imprenta:</strong> São Paulo : Jardim dos Livros, 2007</span><span><strong>Físico:</strong> 125, [2] p. ; 22 cm</span><span><strong>ISBN:</strong> <span class="mono">9788560018000</span></span></span>
+                </span>
+                <span class="compact-items">
+                  <span class="items-summary"><strong>1 exemplar</strong> <span class="signal-count signal-available"><svg class="signal-icon" width="14" height="14" aria-hidden="true" focusable="false"><use href="#icon-status-available"></use></svg>1 disponível</span></span>
+                  <span class="compact-pill-row"><span class="compact-pill signal-available" title="Disponível"><svg class="signal-icon" width="14" height="14" aria-hidden="true" focusable="false"><use href="#icon-status-available"></use></svg><span class="visually-hidden">Disponível: </span><span class="compact-pill-text">355 B98</span></span></span>
+                </span>
+              </span>
+            </span>
+          </summary>
+          <div class="family-grid">
+            <div class="track track-auth">
+              <div class="col-header">Autoridades</div>
+              <div class="card card-auth" data-level="auth" data-node="a0">
+                <div class="card-top"><span class="entity-pill"><svg class="badge-icon" width="14" height="14" aria-hidden="true" focusable="false"><use href="#icon-agent-person"></use></svg>Agente</span></div>
+                <div class="field-row"><span class="field-label">Nome autorizado</span><span class="field-value">Bueno, André da Silva</span></div>
+              </div>
+              <div class="card card-auth" data-level="auth" data-node="a1">
+                <div class="card-top"><span class="entity-pill"><svg class="badge-icon" width="14" height="14" aria-hidden="true" focusable="false"><use href="#icon-agent-person"></use></svg>Agente</span></div>
+                <div class="field-row"><span class="field-label">Nome autorizado</span><span class="field-value">Sunzi, séc. VI A.C.</span></div>
+              </div>
+              <div class="card card-auth" data-level="auth" data-node="a2">
+                <div class="card-top"><span class="entity-pill"><svg class="badge-icon" width="14" height="14" aria-hidden="true" focusable="false"><use href="#icon-subject-topic"></use></svg>Assunto</span></div>
+                <div class="field-row"><span class="field-label">Nome autorizado</span><span class="field-value">Ciência militar -- Obras anteriores a 1800</span></div>
+              </div>
+              <div class="card card-auth" data-level="auth" data-node="a3">
+                <div class="card-top"><span class="entity-pill"><svg class="badge-icon" width="14" height="14" aria-hidden="true" focusable="false"><use href="#icon-subject-topic"></use></svg>Assunto</span></div>
+                <div class="field-row"><span class="field-label">Nome autorizado</span><span class="field-value">Estratégia militar</span></div>
+              </div>
+            </div>
+            <div class="track track-hub">
+              <div class="col-header">Hub</div>
+              <div class="card card-hub" data-level="hub" data-node="hub">
+                <div class="card-top"><span class="entity-pill">Hub</span></div>
+                <div class="field-row"><span class="field-label">Título uniforme</span><span class="field-value title-main" lang="zh-Latn">Sun zi bing fa</span></div>
+              </div>
+            </div>
+            <div class="track track-work">
+              <div class="col-header">Obra</div>
+              <div class="card card-work" data-level="work" data-node="work" data-parent="hub a0 a1 a2 a3" data-cord-label="obra|escrito por|contribuição|sobre|sobre">
+                <div class="card-top"><span class="entity-pill">Obra • por</span></div>
+                <div class="field-row"><span class="field-label">Título da Obra</span><span class="field-value title-main">A arte da guerra : os treze capítulos originais</span></div>
+                <div class="card-summary">
+                  <div class="field-row"><span class="field-label">Agentes</span><span class="field-value">Bueno, André da Silva</span></div>
+                  <div class="field-row"><span class="field-label">Classificação</span><span class="field-value call-number">355</span></div>
+                  <div class="field-row"><span class="field-label">Assuntos</span><span class="field-value chips"><span class="chip">Ciência militar -- Obras anteriores a 1800</span><span class="chip">Estratégia militar</span></span></div>
+                </div>
+              </div>
+            </div>
+            <div class="track track-editions">
+              <div class="col-header">Instância</div>
+              <div class="col-header">Exemplares</div>
+              <div class="card card-instance" data-level="instance" data-node="inst" data-parent="work" data-cord-label="edição">
+                <div class="card-top"><span class="entity-pill">Instância</span></div>
+                <div class="instance-body">
+                  <div class="cover-stack card-cover"><img class="cover-picture" src="../assets/site/covers/a-arte-da-guerra.jpg" width="137" height="200" loading="lazy" alt=""></div>
+                  <div class="field-list">
+                    <div class="field-row"><span class="field-label">Título</span><span class="field-value title-main">A arte da guerra : os treze capítulos originais</span></div>
+                    <div class="card-summary">
+                      <div class="field-row"><span class="field-label">Dados de publicação</span><span class="field-value">São Paulo : Jardim dos Livros, 2007</span></div>
+                      <div class="field-row"><span class="field-label">ISBN</span><span class="field-value">9788560018000</span></div>
+                      <div class="field-row"><span class="field-label">Material</span><span class="field-value"><span class="material-badge"><svg class="badge-icon" width="14" height="14" aria-hidden="true" focusable="false"><use href="#icon-content-text"></use></svg>Texto</span></span></div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+              <ul class="items-stack">
+                <li class="items-summary" aria-label="Exemplares por situação"><strong>1 exemplar</strong> <span class="signal-count signal-available"><svg class="signal-icon" width="14" height="14" aria-hidden="true" focusable="false"><use href="#icon-status-available"></use></svg>1 disponível</span></li>
+                <li class="item-pill signal-available" title="Disponível" data-item="1" data-parent="inst" data-cord-label="exemplares"><svg class="item-icon" width="16" height="16" aria-hidden="true" focusable="false"><use href="#icon-content-text"></use></svg><svg class="signal-icon" width="14" height="14" aria-hidden="true" focusable="false"><use href="#icon-status-available"></use></svg><span class="item-signal visually-hidden">Disponível: </span><span class="item-pill-text">355 B98</span></li>
+              </ul>
+            </div>
+          </div>
+        </details>
+        <details class="family-focus" name="demo-record">
+          <summary class="family-row">
+            <span class="compact-work">
+              <span class="compact-work-top"><svg class="row-icon" width="18" height="18" aria-hidden="true" focusable="false"><use href="#icon-content-text"></use></svg><span class="entity-pill">Hub · por</span><span class="row-class call-number">JV 808.899 C11</span></span>
+              <strong class="row-title" lang="en">The darkest hour</strong>
+              <span class="row-meta"><span><strong>Forma:</strong> <span lang="en">Fiction</span></span><span><strong>Público:</strong> <span lang="en">juvenile</span></span></span>
+              <span class="row-shape">Uma obra, uma instância</span>
+              <span class="row-agents"><span class="chip chip-agent"><svg class="badge-icon" width="14" height="14" aria-hidden="true" focusable="false"><use href="#icon-agent-person"></use></svg>Cabot, Meg, 1967-</span><span class="chip chip-subject"><svg class="badge-icon" width="14" height="14" aria-hidden="true" focusable="false"><use href="#icon-subject-topic"></use></svg>Literatura infantojuvenil</span></span>
+            </span>
+            <span class="compact-editions">
+              <span class="compact-instance">
+                <span class="cover-stack compact-cover"><img class="cover-picture" src="../assets/site/covers/a-hora-mais-sombria.jpg" width="71" height="110" loading="lazy" alt=""></span>
+                <span class="compact-instance-body">
+                  <span class="compact-instance-head"><svg class="badge-icon" width="14" height="14" aria-hidden="true" focusable="false"><use href="#icon-content-text"></use></svg><span class="entity-pill">Instância</span><strong>A hora mais sombria 4</strong> <span class="muted">7. ed</span></span>
+                  <span class="compact-responsibility">Meg Cabot ; tradução: Alves Calado</span>
+                  <span class="compact-meta"><span><strong>Imprenta:</strong> Rio de Janeiro : Galera Record, 2010</span><span><strong>Físico:</strong> 271 p. ; 21 cm</span><span><strong>ISBN:</strong> <span class="mono">9788501073471</span></span><span><strong>Série:</strong> A mediadora ; 4</span></span>
+                </span>
+                <span class="compact-items">
+                  <span class="items-summary"><strong>1 exemplar</strong> <span class="signal-count signal-available"><svg class="signal-icon" width="14" height="14" aria-hidden="true" focusable="false"><use href="#icon-status-available"></use></svg>1 disponível</span></span>
+                  <span class="compact-pill-row"><span class="compact-pill signal-available" title="Disponível"><svg class="signal-icon" width="14" height="14" aria-hidden="true" focusable="false"><use href="#icon-status-available"></use></svg><span class="visually-hidden">Disponível: </span><span class="compact-pill-text">JV 808.899 C11</span></span></span>
+                </span>
+              </span>
+            </span>
+          </summary>
+          <div class="family-grid">
+            <div class="track track-auth">
+              <div class="col-header">Autoridades</div>
+              <div class="card card-auth" data-level="auth" data-node="a0">
+                <div class="card-top"><span class="entity-pill"><svg class="badge-icon" width="14" height="14" aria-hidden="true" focusable="false"><use href="#icon-agent-person"></use></svg>Agente</span></div>
+                <div class="field-row"><span class="field-label">Nome autorizado</span><span class="field-value">Cabot, Meg, 1967-</span></div>
+              </div>
+              <div class="card card-auth" data-level="auth" data-node="a1">
+                <div class="card-top"><span class="entity-pill"><svg class="badge-icon" width="14" height="14" aria-hidden="true" focusable="false"><use href="#icon-subject-topic"></use></svg>Assunto</span></div>
+                <div class="field-row"><span class="field-label">Nome autorizado</span><span class="field-value">Literatura infantojuvenil</span></div>
+              </div>
+            </div>
+            <div class="track track-hub">
+              <div class="col-header">Hub</div>
+              <div class="card card-hub" data-level="hub" data-node="hub">
+                <div class="card-top"><span class="entity-pill">Hub</span></div>
+                <div class="field-row"><span class="field-label">Título uniforme</span><span class="field-value title-main" lang="en">The darkest hour</span></div>
+              </div>
+            </div>
+            <div class="track track-work">
+              <div class="col-header">Obra</div>
+              <div class="card card-work" data-level="work" data-node="work" data-parent="hub a0 a1" data-cord-label="obra|escrito por|sobre">
+                <div class="card-top"><span class="entity-pill">Obra • por</span></div>
+                <div class="field-row"><span class="field-label">Título da Obra</span><span class="field-value title-main">A hora mais sombria 4</span></div>
+                <div class="card-summary">
+                  <div class="field-row"><span class="field-label">Agentes</span><span class="field-value">Cabot, Meg, 1967-</span></div>
+                  <div class="field-row"><span class="field-label">Classificação</span><span class="field-value call-number">82-93</span></div>
+                  <div class="field-row"><span class="field-label">Assuntos</span><span class="field-value chips"><span class="chip">Literatura infantojuvenil</span></span></div>
+                </div>
+              </div>
+            </div>
+            <div class="track track-editions">
+              <div class="col-header">Instância</div>
+              <div class="col-header">Exemplares</div>
+              <div class="card card-instance" data-level="instance" data-node="inst" data-parent="work" data-cord-label="edição">
+                <div class="card-top"><span class="entity-pill">Instância • 7. ed</span></div>
+                <div class="instance-body">
+                  <div class="cover-stack card-cover"><img class="cover-picture" src="../assets/site/covers/a-hora-mais-sombria.jpg" width="71" height="110" loading="lazy" alt=""></div>
+                  <div class="field-list">
+                    <div class="field-row"><span class="field-label">Título</span><span class="field-value title-main">A hora mais sombria 4</span></div>
+                    <div class="card-summary">
+                      <div class="field-row"><span class="field-label">Dados de publicação</span><span class="field-value">Rio de Janeiro : Galera Record, 2010</span></div>
+                      <div class="field-row"><span class="field-label">ISBN</span><span class="field-value">9788501073471</span></div>
+                      <div class="field-row"><span class="field-label">Material</span><span class="field-value"><span class="material-badge"><svg class="badge-icon" width="14" height="14" aria-hidden="true" focusable="false"><use href="#icon-content-text"></use></svg>Texto</span></span></div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+              <ul class="items-stack">
+                <li class="items-summary" aria-label="Exemplares por situação"><strong>1 exemplar</strong> <span class="signal-count signal-available"><svg class="signal-icon" width="14" height="14" aria-hidden="true" focusable="false"><use href="#icon-status-available"></use></svg>1 disponível</span></li>
+                <li class="item-pill signal-available" title="Disponível" data-item="1" data-parent="inst" data-cord-label="exemplares"><svg class="item-icon" width="16" height="16" aria-hidden="true" focusable="false"><use href="#icon-content-text"></use></svg><svg class="signal-icon" width="14" height="14" aria-hidden="true" focusable="false"><use href="#icon-status-available"></use></svg><span class="item-signal visually-hidden">Disponível: </span><span class="item-pill-text">JV 808.899 C11</span></li>
+              </ul>
+            </div>
+          </div>
+        </details>
+        <details class="family-focus" name="demo-record">
+          <summary class="family-row">
+            <span class="compact-work">
+              <span class="compact-work-top"><svg class="row-icon" width="18" height="18" aria-hidden="true" focusable="false"><use href="#icon-content-text"></use></svg><span class="entity-pill">Obra · por</span><span class="row-class call-number">614.5 S59</span></span>
+              <strong class="row-title">A influenza espanhola e a cidade planejada</strong>
+              <span class="row-agents"><span class="chip chip-agent"><svg class="badge-icon" width="14" height="14" aria-hidden="true" focusable="false"><use href="#icon-agent-person"></use></svg>Silveira, Anny Jackeline Torres</span><span class="chip chip-agent"><svg class="badge-icon" width="14" height="14" aria-hidden="true" focusable="false"><use href="#icon-agent-organization"></use></svg>Brasil Coordenação do Aperfeiçoamento de Pessoal de Nível Superior</span><span class="chip chip-agent"><svg class="badge-icon" width="14" height="14" aria-hidden="true" focusable="false"><use href="#icon-agent-organization"></use></svg>Fundação de Amparo à Pesquisa do Estado de Minas Gerais</span><span class="chip chip-subject"><svg class="badge-icon" width="14" height="14" aria-hidden="true" focusable="false"><use href="#icon-subject-topic"></use></svg>Gripe Espanhola, 1918-1919 -- Belo Horizonte (MG) -- História</span><span class="chip chip-subject"><svg class="badge-icon" width="14" height="14" aria-hidden="true" focusable="false"><use href="#icon-subject-topic"></use></svg>Saúde pública -- Belo Horizonte (MG) -- História</span><span class="chip chip-subject"><svg class="badge-icon" width="14" height="14" aria-hidden="true" focusable="false"><use href="#icon-subject-place"></use></svg>Belo Horizonte (MG) -- História</span></span>
+            </span>
+            <span class="compact-editions">
+              <span class="compact-instance">
+                <span class="cover-stack compact-cover"><img class="cover-picture" src="../assets/site/covers/a-influenza-espanhola.jpg" width="140" height="197" loading="lazy" alt=""></span>
+                <span class="compact-instance-body">
+                  <span class="compact-instance-head"><svg class="badge-icon" width="14" height="14" aria-hidden="true" focusable="false"><use href="#icon-content-text"></use></svg><span class="entity-pill">Instância</span><strong>A influenza espanhola e a cidade planejada : Belo Horizonte, 1918</strong></span>
+                  <span class="compact-responsibility">Anny Jackeline Torres Silveira</span>
+                  <span class="compact-meta"><span><strong>Imprenta:</strong> Belo Horizonte ; Brasília : Argvmentvm : CAPES, 2007</span><span><strong>Físico:</strong> 302p. ; 21cm</span><span><strong>ISBN:</strong> <span class="mono">9788598885254</span></span><span><strong>Série:</strong> (Scientia UFMG)</span></span>
+                </span>
+                <span class="compact-items">
+                  <span class="items-summary"><strong>1 exemplar</strong> <span class="signal-count signal-available"><svg class="signal-icon" width="14" height="14" aria-hidden="true" focusable="false"><use href="#icon-status-available"></use></svg>1 disponível</span></span>
+                  <span class="compact-pill-row"><span class="compact-pill signal-available" title="Disponível"><svg class="signal-icon" width="14" height="14" aria-hidden="true" focusable="false"><use href="#icon-status-available"></use></svg><span class="visually-hidden">Disponível: </span><span class="compact-pill-text">614.5 S59</span></span></span>
+                </span>
+              </span>
+            </span>
+          </summary>
+          <div class="family-grid no-hub">
+            <div class="track track-auth">
+              <div class="col-header">Autoridades</div>
+              <div class="card card-auth" data-level="auth" data-node="a0">
+                <div class="card-top"><span class="entity-pill"><svg class="badge-icon" width="14" height="14" aria-hidden="true" focusable="false"><use href="#icon-agent-person"></use></svg>Agente</span></div>
+                <div class="field-row"><span class="field-label">Nome autorizado</span><span class="field-value">Silveira, Anny Jackeline Torres</span></div>
+              </div>
+              <div class="card card-auth" data-level="auth" data-node="a1">
+                <div class="card-top"><span class="entity-pill"><svg class="badge-icon" width="14" height="14" aria-hidden="true" focusable="false"><use href="#icon-agent-organization"></use></svg>Agente</span></div>
+                <div class="field-row"><span class="field-label">Nome autorizado</span><span class="field-value">Brasil Coordenação do Aperfeiçoamento de Pessoal de Nível Superior</span></div>
+              </div>
+              <div class="card card-auth" data-level="auth" data-node="a2">
+                <div class="card-top"><span class="entity-pill"><svg class="badge-icon" width="14" height="14" aria-hidden="true" focusable="false"><use href="#icon-agent-organization"></use></svg>Agente</span></div>
+                <div class="field-row"><span class="field-label">Nome autorizado</span><span class="field-value">Fundação de Amparo à Pesquisa do Estado de Minas Gerais</span></div>
+              </div>
+              <div class="card card-auth" data-level="auth" data-node="a3">
+                <div class="card-top"><span class="entity-pill"><svg class="badge-icon" width="14" height="14" aria-hidden="true" focusable="false"><use href="#icon-subject-topic"></use></svg>Assunto</span></div>
+                <div class="field-row"><span class="field-label">Nome autorizado</span><span class="field-value">Gripe Espanhola, 1918-1919 -- Belo Horizonte (MG) -- História</span></div>
+              </div>
+              <div class="card card-auth" data-level="auth" data-node="a4">
+                <div class="card-top"><span class="entity-pill"><svg class="badge-icon" width="14" height="14" aria-hidden="true" focusable="false"><use href="#icon-subject-topic"></use></svg>Assunto</span></div>
+                <div class="field-row"><span class="field-label">Nome autorizado</span><span class="field-value">Saúde pública -- Belo Horizonte (MG) -- História</span></div>
+              </div>
+              <div class="card card-auth" data-level="auth" data-node="a5">
+                <div class="card-top"><span class="entity-pill"><svg class="badge-icon" width="14" height="14" aria-hidden="true" focusable="false"><use href="#icon-subject-place"></use></svg>Assunto</span></div>
+                <div class="field-row"><span class="field-label">Nome autorizado</span><span class="field-value">Belo Horizonte (MG) -- História</span></div>
+              </div>
+            </div>
+            <div class="track track-hub">
+              <div class="col-header">Hub</div>
+            </div>
+            <div class="track track-work">
+              <div class="col-header">Obra</div>
+              <div class="card card-work" data-level="work" data-node="work" data-parent="a0 a1 a2 a3 a4 a5" data-cord-label="escrito por|contribuição|contribuição|sobre|sobre|sobre">
+                <div class="card-top"><span class="entity-pill">Obra • por</span></div>
+                <div class="field-row"><span class="field-label">Título da Obra</span><span class="field-value title-main">A influenza espanhola e a cidade planejada</span></div>
+                <div class="card-summary">
+                  <div class="field-row"><span class="field-label">Agentes</span><span class="field-value">Silveira, Anny Jackeline Torres</span></div>
+                  <div class="field-row"><span class="field-label">Classificação</span><span class="field-value call-number">614.518098151</span></div>
+                  <div class="field-row"><span class="field-label">Assuntos</span><span class="field-value chips"><span class="chip">Gripe Espanhola, 1918-1919 -- Belo Horizonte (MG) -- História</span><span class="chip">Saúde pública -- Belo Horizonte (MG) -- História</span><span class="chip">Belo Horizonte (MG) -- História</span></span></div>
+                </div>
+              </div>
+            </div>
+            <div class="track track-editions">
+              <div class="col-header">Instância</div>
+              <div class="col-header">Exemplares</div>
+              <div class="card card-instance" data-level="instance" data-node="inst" data-parent="work" data-cord-label="edição">
+                <div class="card-top"><span class="entity-pill">Instância</span></div>
+                <div class="instance-body">
+                  <div class="cover-stack card-cover"><img class="cover-picture" src="../assets/site/covers/a-influenza-espanhola.jpg" width="140" height="197" loading="lazy" alt=""></div>
+                  <div class="field-list">
+                    <div class="field-row"><span class="field-label">Título</span><span class="field-value title-main">A influenza espanhola e a cidade planejada : Belo Horizonte, 1918</span></div>
+                    <div class="card-summary">
+                      <div class="field-row"><span class="field-label">Dados de publicação</span><span class="field-value">Belo Horizonte ; Brasília : Argvmentvm : CAPES, 2007</span></div>
+                      <div class="field-row"><span class="field-label">ISBN</span><span class="field-value">9788598885254</span></div>
+                      <div class="field-row"><span class="field-label">Material</span><span class="field-value"><span class="material-badge"><svg class="badge-icon" width="14" height="14" aria-hidden="true" focusable="false"><use href="#icon-content-text"></use></svg>Texto</span></span></div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+              <ul class="items-stack">
+                <li class="items-summary" aria-label="Exemplares por situação"><strong>1 exemplar</strong> <span class="signal-count signal-available"><svg class="signal-icon" width="14" height="14" aria-hidden="true" focusable="false"><use href="#icon-status-available"></use></svg>1 disponível</span></li>
+                <li class="item-pill signal-available" title="Disponível" data-item="1" data-parent="inst" data-cord-label="exemplares"><svg class="item-icon" width="16" height="16" aria-hidden="true" focusable="false"><use href="#icon-content-text"></use></svg><svg class="signal-icon" width="14" height="14" aria-hidden="true" focusable="false"><use href="#icon-status-available"></use></svg><span class="item-signal visually-hidden">Disponível: </span><span class="item-pill-text">614.5 S59</span></li>
+              </ul>
+            </div>
+          </div>
+        </details>
+      </div>
+      <figcaption>A listagem do catálogo na área da equipe, com três registros. Selecione uma linha para abrir a tela de catalogação dela. Imagens das capas: Jardim dos Livros, Galera Record e Argvmentvm.</figcaption>
     </figure>
   </div>
 </section>
