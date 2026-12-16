@@ -15,7 +15,8 @@ fn opaque_fields_use_all_rows_without_exposing_the_header_or_values() {
     let data = "secret,secret,\n9780306406157,0007,\"first\nline\"\n978-0-321-49694-2,0008,private\n9780140328721,0007,\n";
     let report = inspect("columns-csv", data).unwrap();
     assert_eq!(report["rows"], 3);
-    assert_eq!(report["version"], 3);
+    assert_eq!(report["version"], 4);
+    assert_eq!(report["detectors"], "identifiers-1");
     let columns = &report["columns"];
     assert_eq!(columns[0]["candidates"], json!(["Instance.catalog.isbn"]));
     assert_eq!(columns[0]["assessment"], "likely");
@@ -52,7 +53,10 @@ fn alternatives_and_repeated_destinations_never_resolve_by_position() {
 #[test]
 fn contradictory_sparse_and_repeated_values_hold_back_a_suggestion() {
     for (name, values, assessment) in [
-        ("isbn", "9780306406157", "likely"),
+        // A heading and one check digit stay below the threshold (B-12).
+        ("isbn", "9780306406157", "ambiguous"),
+        ("isbn", "9780306406157\n9780140328721", "likely"),
+        ("isbn", "9780306406157\n9780306406157", "ambiguous"),
         ("isbn", "9780306406158", "incompatible"),
         ("isbn", "private9780306406157", "incompatible"),
         ("isbn", "9780306406157\nx\nwrong", "ambiguous"),
@@ -357,4 +361,95 @@ fn doi_recognition_stops_at_the_byte_limit_and_keeps_unsupported_syntax_private(
     assert_eq!(report["columns"][0]["doi_patterns"], 1);
     assert_eq!(report["columns"][0]["assessment"], "ambiguous");
     assert!(!report.to_string().contains("10.1234"));
+}
+
+#[test]
+fn isbn_hypotheses_sum_named_features_without_values() {
+    let report = inspect(
+        "columns-tsv",
+        "isbn\tx\n9780306406157\t0-306-40615-2\n0-14-032872-6\t0306406152\n",
+    )
+    .unwrap();
+    let h = &report["columns"][0]["hypotheses"][0];
+    assert_eq!(h["target"], "Instance.catalog.isbn");
+    assert_eq!(
+        h["features"],
+        json!([
+            {"name": "heading", "count": 1, "weight": 549},
+            {"name": "isbn13_check_digit", "count": 1, "weight": 663},
+            {"name": "isbn10_check_digit", "count": 1, "weight": 344},
+        ])
+    );
+    assert_eq!(h["score"], -425 + 549 + 663 + 344);
+    assert_eq!(h["passes_threshold"], true);
+    // The score passes, but the second column also claims ISBN: the policy
+    // keeps its veto.
+    assert_eq!(report["columns"][0]["competing"], true);
+    assert_eq!(report["columns"][0]["assessment"], "ambiguous");
+    // Two spellings of one number are one distinct value.
+    let other = &report["columns"][1]["hypotheses"][0];
+    assert_eq!(
+        other["features"],
+        json!([{"name": "isbn10_check_digit", "count": 1, "weight": 344}])
+    );
+    assert_eq!(other["passes_threshold"], false);
+    assert!(!report.to_string().contains("9780306406157"));
+}
+
+#[test]
+fn an_ismn_refutes_the_isbn_hypothesis() {
+    let ismns = "x\n979-0-060-11561-5\n9790001234566\n9790500018766\n";
+    let report = inspect("columns-tsv", ismns).unwrap();
+    let c = &report["columns"][0];
+    assert_eq!(c["valid_isbns"], 0);
+    assert_eq!(c["assessment"], "unmapped");
+    assert_eq!(c["hypotheses"][0]["refuted"], true);
+    assert_eq!(
+        c["hypotheses"][0]["features"],
+        json!([{"name": "ismn_prefix", "count": 3}])
+    );
+    let mixed = "isbn\n9780306406157\n9780140328721\n9790060115615\n";
+    let report = inspect("columns-tsv", mixed).unwrap();
+    assert_eq!(report["columns"][0]["assessment"], "ambiguous");
+    assert_eq!(
+        report["columns"][0]["hypotheses"][0]["passes_threshold"],
+        false
+    );
+}
+
+#[test]
+fn invalid_check_digits_count_against_isbn_and_other_numbers_say_nothing() {
+    let report = inspect(
+        "columns-tsv",
+        "x\ty\n9780306406158\t2023-11\n0306406153\t20231\n",
+    )
+    .unwrap();
+    let c = &report["columns"];
+    assert_eq!(
+        c[0]["hypotheses"][0]["features"],
+        json!([{"name": "invalid_check_digit", "count": 2, "weight": -651}])
+    );
+    assert_eq!(c[0]["hypotheses"][0]["score"], -425 - 2 * 651);
+    assert_eq!(c[0]["assessment"], "unmapped");
+    assert!(c[1].get("hypotheses").is_none());
+}
+
+#[test]
+fn distinct_values_saturate_at_the_cap() {
+    let mut data = String::from("x\n");
+    for n in 0..40u64 {
+        let first12 = format!("978{n:09}");
+        let sum: u32 = first12
+            .bytes()
+            .enumerate()
+            .map(|(i, b)| u32::from(b - b'0') * if i % 2 == 0 { 1 } else { 3 })
+            .sum();
+        writeln!(data, "{first12}{}", (10 - sum % 10) % 10).unwrap();
+    }
+    let report = inspect("columns-tsv", &data).unwrap();
+    let c = &report["columns"][0];
+    assert_eq!(c["valid_isbns"], 40);
+    assert_eq!(c["hypotheses"][0]["features"][0]["count"], 16);
+    assert_eq!(c["hypotheses"][0]["score"], -425 + 16 * 663);
+    assert_eq!(c["assessment"], "likely");
 }

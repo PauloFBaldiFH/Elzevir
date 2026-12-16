@@ -1,9 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Versioned, read-only field evidence for a stream of decoded rows.
 //! See docs/specs/catalog/structural-inventory.md for thresholds and vetoes.
+mod detectors;
 mod identifiers;
 pub mod keys;
 mod records;
+pub use detectors::{Contribution, DEFINITION, Hypothesis};
 pub use records::{Classification, Embedded, Location, Outcome, Records, RowCounts};
 
 use super::identifiers::Scheme;
@@ -16,7 +18,7 @@ use sha2::{Digest, Sha256};
 use std::collections::{BTreeMap, BTreeSet};
 use unicode_normalization::{UnicodeNormalization, char::is_combining_mark};
 
-pub(crate) const VERSION: u8 = 3;
+pub(crate) const VERSION: u8 = 4;
 const DISTINCT_LIMIT: usize = 256;
 
 /// Strength of a field proposal. No assessment permits a write.
@@ -39,6 +41,8 @@ pub enum Assessment {
 pub struct Inventory {
     /// Rules used for this inspection.
     pub version: u8,
+    /// Identifier detector definition used for the hypotheses.
+    pub detectors: &'static str,
     /// Logical rows after the header.
     pub rows: u64,
     /// One report per position, including empty columns.
@@ -84,6 +88,9 @@ pub struct Column {
     pub candidates: Vec<String>,
     /// Another position claims at least one of these destinations.
     pub competing: bool,
+    /// Weighted evidence per destination, omitted when no detector saw any.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub hypotheses: Vec<Hypothesis>,
     /// Decision after combining column and table evidence.
     pub assessment: Assessment,
     /// Probed record cells at this position, omitted when no cell was probed.
@@ -98,6 +105,12 @@ struct Accumulator {
     isbns: BTreeSet<String>,
     issns: BTreeSet<String>,
     dois: BTreeSet<String>,
+    /// Distinct ISBNs that carry weight, and whether one was seen as ISBN-13.
+    isbn_values: BTreeMap<String, bool>,
+    /// Distinct ISBN-shaped spellings whose check digit fails.
+    invalid_isbns: BTreeSet<String>,
+    /// Cells whose check digit passes behind the 979-0 music prefix.
+    ismn_prefixes: u64,
 }
 
 impl Accumulator {
@@ -231,7 +244,7 @@ fn analyze_rows<C: AsRef<str>, E>(
     let mut claims = BTreeMap::<String, usize>::new();
     let mut columns = Vec::with_capacity(fields.len());
     for field in fields {
-        let mut c = field.column;
+        let mut c = field.finish();
         c.propose();
         for target in &c.candidates {
             *claims.entry(target.clone()).or_default() += 1;
@@ -248,6 +261,7 @@ fn analyze_rows<C: AsRef<str>, E>(
     records.classify(&columns, rows);
     Ok(Inventory {
         version: VERSION,
+        detectors: DEFINITION,
         records,
         rows,
         columns,
