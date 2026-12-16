@@ -1005,6 +1005,29 @@ fn reorder_cli_sources(data: &Path, samples: &Path, id: &str) -> (String, String
     (id, plan)
 }
 
+fn inspection_plan(page: &str, id: &str) -> String {
+    let element = page.split_once(&format!("id=\"{id}\"")).unwrap().1;
+    element
+        .split_once('>')
+        .unwrap()
+        .1
+        .split_once("</textarea>")
+        .unwrap()
+        .0
+        .replace("&#34;", "\"")
+}
+
+fn inspection_json(page: &str) -> serde_json::Value {
+    let raw = page
+        .split_once("<pre>")
+        .unwrap()
+        .1
+        .split_once("</pre>")
+        .unwrap()
+        .0;
+    serde_json::from_str(&raw.replace("&#34;", "\"")).unwrap()
+}
+
 fn check_junction_plan(
     page: &str,
     report: &serde_json::Value,
@@ -1012,17 +1035,7 @@ fn check_junction_plan(
     path: &Path,
     submit: impl Fn(&str) -> String,
 ) {
-    let raw = page
-        .split_once("id=\"junction-plan\"")
-        .unwrap()
-        .1
-        .split_once('>')
-        .unwrap()
-        .1
-        .split_once("</textarea>")
-        .unwrap()
-        .0
-        .replace("&#34;", "\"");
+    let raw = inspection_plan(page, "junction-plan");
     assert_eq!(
         serde_json::from_str::<serde_json::Value>(&raw).unwrap(),
         *report.pointer("/mapping/plan").unwrap()
@@ -1155,6 +1168,104 @@ fn key_evidence_in_cli_and_staff_uses_every_verified_member() {
 }
 
 #[test]
+fn field_review_rechecks_staff_decisions_in_the_cli_and_rejects_ambiguous_forms() {
+    let dir = tempfile::tempdir().unwrap();
+    account(dir.path());
+    let run = |step| {
+        let mut cmd = Command::new(env!("CARGO_BIN_EXE_elzevir"));
+        cmd.args(["import", step, "--data-dir"])
+            .arg(dir.path())
+            .args(["--operator", "2"]);
+        cmd
+    };
+    let file = dir.path().join("opaque");
+    let peer = dir.path().join("peer");
+    let data = "Titre,opaque,secret\nBook,9780306406157,0001\nOther,9780140328721,0002\n";
+    std::fs::write(&file, data).unwrap();
+    std::fs::write(&peer, "another").unwrap();
+    let output = run("stage-set")
+        .args(["--origin", "library"])
+        .args([&file, &peer])
+        .output()
+        .unwrap();
+    assert!(output.status.success(), "{output:?}");
+    let text = String::from_utf8(output.stdout).unwrap();
+    let id = text.split_whitespace().nth(1).unwrap();
+    let manifest: serde_json::Value = serde_json::from_str(text.lines().nth(1).unwrap()).unwrap();
+    let sha = manifest["members"][0]["sha256"].as_str().unwrap();
+    let (_server, address) = start(dir.path());
+    let cookie = sign_in(address, "bia");
+    let url = format!("{IMPORT}/{id}");
+    let home = request(address, "GET", &url, &format!("Cookie: {cookie}\r\n"), "");
+    let token = csrf(&home);
+    let submit = |revision, extra: &str| {
+        form(
+            address,
+            &format!("{url}/inspecionar"),
+            &cookie,
+            &format!("csrf={token}&revision={revision}&digest={sha}&reader=columns-csv{extra}"),
+        )
+    };
+    let draft = submit(1, "");
+    assert_status(&draft, 200);
+    assert!(draft.contains("name=\"target-1\""));
+    let binding = draft
+        .split_once("name=\"binding\" value=\"")
+        .unwrap()
+        .1
+        .split_once('"')
+        .unwrap()
+        .0;
+    let picks = format!(
+        "&binding={binding}&target-2=Instance.catalog.isbn&target-1=Work.title&target-3=preserve"
+    );
+    assert_status(&submit(2, &picks), 409);
+    for bad in [
+        format!("{picks}&target-1=secret"),
+        format!("{picks}&plan=secret"),
+        picks.replace("target-2", "target-4"),
+        picks.replace("Work.title", "secret"),
+    ] {
+        let rejected = submit(1, &bad);
+        assert_status(&rejected, 422);
+        assert!(!rejected.contains("secret"));
+    }
+    let page = submit(1, &picks);
+    assert_status(&page, 200);
+    assert_eq!(header(&page, "cache-control"), "no-store");
+    for hidden in ["secret", "9780306406157", "Titre"] {
+        assert!(!page.contains(hidden));
+    }
+    let raw = inspection_plan(&page, "field-plan");
+    let plan = dir.path().join("review.json");
+    std::fs::write(&plan, &raw).unwrap();
+    let output = run("inspect")
+        .args([id, "1", "--sha256", sha])
+        .args(["--reader", "columns-csv", "--plan"])
+        .arg(plan)
+        .output()
+        .unwrap();
+    assert!(output.status.success(), "{output:?}");
+    let cli: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
+    assert_eq!(cli["report"]["fields"]["status"], "checked");
+    assert_eq!(cli["report"]["fields"]["preserved_cells"], 2);
+    let replay = submit(
+        1,
+        &format!(
+            "&plan={}",
+            elzevir_web_templates::url_encode(&format!("{raw}{}", " ".repeat(5000)))
+        ),
+    );
+    assert_status(&replay, 200);
+    assert_eq!(inspection_json(&page), cli);
+    assert_eq!(inspection_json(&replay), cli);
+    assert_eq!(
+        std::fs::read_to_string(dir.path().join("imports").join(id).join("original")).unwrap(),
+        format!("{data}another")
+    );
+}
+
+#[test]
 fn inspected_source_is_private_scoped_and_identical_in_cli_and_staff() {
     let dir = tempfile::tempdir().unwrap();
     account(dir.path());
@@ -1281,18 +1392,7 @@ fn assert_inspection_page(page: &str, cli: &serde_json::Value) {
             Some(1)
         );
     }
-    let raw = page
-        .split_once("<pre>")
-        .unwrap()
-        .1
-        .split_once("</pre>")
-        .unwrap()
-        .0
-        .replace("&#34;", "\"");
-    assert_eq!(
-        serde_json::from_str::<serde_json::Value>(&raw).unwrap(),
-        *cli
-    );
+    assert_eq!(inspection_json(page), *cli);
     assert!(!page.contains("secret"));
 }
 

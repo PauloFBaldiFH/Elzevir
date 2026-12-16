@@ -501,6 +501,71 @@ pub fn mapping_targets() -> Vec<String> {
     targets
 }
 
+/// Description fields with a native plain text interpretation.
+#[must_use]
+pub fn description_targets() -> Vec<String> {
+    mapping_targets()
+        .into_iter()
+        .filter(|name| match target(name) {
+            Ok(Target::Isbn) => true,
+            Ok(Target::Property(EntityKind::Work | EntityKind::Instance, p)) => {
+                p.kind == PropertyKind::Datatype
+                    || matches!(
+                        name.as_str(),
+                        "Work.title"
+                            | "Instance.title"
+                            | "Work.summary"
+                            | "Work.intendedAudience"
+                            | "Instance.editionStatement"
+                            | "Instance.seriesStatement"
+                    )
+            }
+            _ => false,
+        })
+        .collect()
+}
+
+/// Compiled once per rehearsal. The writer and review share the native draft.
+pub(super) struct DescriptionMapping(Vec<Target>);
+
+impl DescriptionMapping {
+    pub(super) fn compile(names: &[String]) -> Option<Self> {
+        let allowed: BTreeSet<_> = description_targets().into_iter().collect();
+        let mut used = BTreeSet::new();
+        let mut bindings = Vec::new();
+        for name in names {
+            if matches!(name.as_str(), "pending" | "preserve") {
+                bindings.push(Target::Ignore);
+            } else if allowed.contains(name) && used.insert(name) {
+                // A refusal cannot echo an untrusted target into a private report.
+                bindings.push(target(name).ok()?);
+            } else {
+                return None;
+            }
+        }
+        Some(Self(bindings))
+    }
+
+    pub(super) fn accepts(&self, cells: &[String]) -> bool {
+        let mut draft = Draft::default();
+        for (&field, raw) in self.0.iter().zip(cells) {
+            if matches!(field, Target::Ignore) || raw.is_empty() {
+                continue;
+            }
+            // Structured statements and records need their own mapping.
+            if super::evidence::Embedded::transport(raw).is_some()
+                || raw.trim_start().starts_with('[')
+                || (matches!(field, Target::Isbn)
+                    && elzevir_domain::capture::capture_isbn(raw.trim()).is_none())
+                || draft.apply(field, raw).is_err()
+            {
+                return false;
+            }
+        }
+        draft.finish(&CodeLists::default(), false).is_ok()
+    }
+}
+
 /// The destination of a header that already names one, or of a known alias
 /// such as `Título` or `código de barras`.
 #[must_use]

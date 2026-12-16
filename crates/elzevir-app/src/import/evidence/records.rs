@@ -95,17 +95,22 @@ impl Embedded {
         self.marcxml + self.mnemonic == 0
     }
 
-    fn probe(&mut self, raw: &str) -> Option<(Transport, Outcome)> {
+    pub(crate) fn transport(raw: &str) -> Option<Transport> {
         let prefix = raw.strip_prefix('\u{feff}').unwrap_or(raw).trim_start();
-        let transport = if prefix.starts_with('<') {
-            self.marcxml += 1;
-            Transport::Xml
-        } else if prefix.starts_with("=LDR") {
-            self.mnemonic += 1;
-            Transport::Mnemonic
+        if prefix.starts_with('<') {
+            Some(Transport::Xml)
         } else {
-            return None;
-        };
+            prefix.starts_with("=LDR").then_some(Transport::Mnemonic)
+        }
+    }
+
+    fn probe(&mut self, raw: &str) -> Option<(Transport, Outcome)> {
+        let transport = Self::transport(raw)?;
+        if matches!(transport, Transport::Xml) {
+            self.marcxml += 1;
+        } else {
+            self.mnemonic += 1;
+        }
         let outcome = self.project(raw, transport);
         match outcome {
             Outcome::Catalog => self.catalog += 1,
