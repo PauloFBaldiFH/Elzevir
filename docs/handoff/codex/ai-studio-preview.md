@@ -7,23 +7,20 @@ Use only typed cells from that preview. Finish after all checks and normal integ
 
 ## Done
 
-- `c28656f3` added the application calculation. The HTML preview now carries
-  localized notes after live authorization. #1006 landed in separate import sections.
-
-- `b85e1a45` added the specification and server tests. Typed counting and unit
-  tests now cover omitted labels, zero, empty, malformed, partial and large counts.
-
-- `e40f9a60` opened #1008 in draft. Specification and two red server tests added.
-  Both fail on the missing disclosure as expected before implementation.
-
-IA6a #1005 merged at `faf972c1`. Reviewed the roadmap, report spec, architecture
-vision, Studio preview, templates and reads. #1006 adds import messages and
-re-exports separately. #1007 and #241 have no overlapping files. Main CI is running.
+- IA6a #1005 merged at `faf972c1`. #1007, #1009 and #241 currently use
+  separate paths.
+- `e40f9a60` opened draft #1008. `b85e1a45` added the specification and two
+  failing HTTP tests. `c28656f3` added typed subtotals and unit tests.
+- `5b9308a1` wired localized HTML notes. `a103e7f1` integrated #1006 with
+  separate import keys. 33 targeted tests, cargo-deny, BIBFRAME extraction,
+  62 Python tests and Chromium passed. Keyboard disclosure made no request,
+  edits preserved the last snapshot and 1,001 branches triggered both notices.
 
 ## Next
 
-1. Validate the merged tree. Remove this handoff in the last commit before
-   marking ready, then confirm required checks and integration.
+1. Check the remaining gates and workspace nextest. Recheck main and open work.
+2. Remove this handoff in the final commit. Push before marking ready.
+3. Monitor required checks and confirm integration.
 
 ## Decisions
 
