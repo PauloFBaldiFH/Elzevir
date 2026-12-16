@@ -11,7 +11,8 @@ assert.ok(password, "ELZEVIR_PASSWORD is required");
 
 const browser = await chromium.launch();
 try {
-  const page = await browser.newPage();
+  const context = await browser.newContext();
+  const page = await context.newPage();
   const errors = [];
   page.on("console", (m) => {
     if (m.type() !== "error") return;
@@ -105,6 +106,8 @@ try {
   assert.equal(await search.inputValue(), privateText);
   assert.ok(await search.evaluate(el => document.activeElement === el));
 
+  await checkIsbnRows(await context.newPage());
+
   await page.click("#staff-bar .user-chip");
   await page.click("text=Sign out");
   await page.waitForURL(`${base}/equipe/login`);
@@ -115,4 +118,41 @@ try {
   console.log("e2e: staff sign-in and sign-out passed");
 } finally {
   await browser.close();
+}
+
+// The first reply arrives after the second. Each belongs to its own row.
+async function checkIsbnRows(page) {
+  await page.goto(`${base}/equipe/acervo`);
+  await page.click('[data-action="new-family"]');
+  const field = page.locator('.record-form [data-change="Identifiers"]');
+  const add = field.locator('[data-action="add-row"]');
+  await add.click();
+  await add.click();
+  const rows = field.locator(".form-row");
+  const first = rows.first().locator('[data-name="value"]');
+  const second = rows.last().locator('[data-name="value"]');
+  let release;
+  const held = new Promise(resolve => { release = resolve; });
+  await page.route("**/acervo/isbn?q=85-60342-01-3*", async route => {
+    await held;
+    await route.continue();
+  }, { times: 1 });
+  await first.fill("85-60342-01-3");
+  await first.press("Tab");
+  await second.fill("9788535910668");
+  await second.press("Tab");
+  await rows.last().getByRole("alert").filter({ hasText: /9788535910667/ }).waitFor();
+  release();
+  await rows.first().getByRole("alert").filter({ hasText: /856034201X/ }).waitFor();
+  assert.equal(await first.inputValue(), "85-60342-01-3");
+  assert.equal(await first.getAttribute("aria-invalid"), "true");
+  await first.fill("85-60342-01-X");
+  assert.equal(await rows.first().locator(".isbn-note").count(), 0);
+  await first.press("Tab");
+  await rows.first().getByRole("status").waitFor();
+  assert.equal(await first.inputValue(), "9788560342013");
+  await rows.last().locator('[data-name="kind"]').selectOption("issn");
+  assert.equal(await second.getAttribute("aria-invalid"), null);
+  assert.equal(await rows.last().locator(".isbn-note").count(), 0);
+  await page.close();
 }

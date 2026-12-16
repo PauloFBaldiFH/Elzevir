@@ -105,6 +105,10 @@ The screen is a small state machine stored in the URL (for going back, reloading
 5. Repeatable fields (agents, subjects, identifiers, languages, tags) are chip lists with keyboard reordering (`Alt+↑/↓`) and autocomplete from existing vocabularies (agents, subjects, `terms`).
 6. Agents and subjects are **entities**. Typing a name suggests existing entities, selecting one links to it, and creating a new one is explicit ("Create agent 'Baldi, Paulo'"). This prevents duplicates at the source, before a merge is needed.
 
+For an Instance ISBN, show a [check digit discrepancy](specs/catalog/editing.md#isbn-review-ia8a)
+in the existing row alert. Keep the operator's value editable. Discard the
+alert and any pending answer for that row when its value or kind changes.
+
 ### 4.2 Profiles
 
 Profiles are **typed data**, one file per category, loaded on startup and checked against the model in tests. Each profile field points exclusively to a model property. The "MARC" column below is only for catalogers who think in MARC and for contextual help.

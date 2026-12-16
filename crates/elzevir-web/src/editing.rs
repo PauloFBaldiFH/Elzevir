@@ -16,7 +16,7 @@ use elzevir_app::catalog::{
 };
 use elzevir_app::classification_rows::{ClassificationRow, changes_of};
 use elzevir_app::editing::{
-    Edit, EditFailed, FieldError, IsbnCheck, check_isbn, validate_instance_changes,
+    Edit, EditFailed, FieldError, IsbnCheck, check_isbn, review_isbn, validate_instance_changes,
     validate_work_changes,
 };
 use elzevir_app::host_editing::{HostRefusal, HostRow};
@@ -835,7 +835,19 @@ pub(crate) async fn check_isbn_field(
     let mut answer = match check_isbn(&params.q) {
         IsbnCheck::Empty => IsbnAnswer::default(),
         IsbnCheck::Invalid => IsbnAnswer {
-            error: Some(t.get("edit-error-isbn")),
+            error: Some(review_isbn(&params.q).map_or_else(
+                || t.get("edit-error-isbn"),
+                |review| {
+                    t.get_texts(
+                        "edit-isbn-review",
+                        &[
+                            ("entered", &review.entered),
+                            ("expected", &review.expected.to_string()),
+                            ("candidate", &review.candidate),
+                        ],
+                    )
+                },
+            )),
             ..IsbnAnswer::default()
         },
         IsbnCheck::Valid {

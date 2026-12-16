@@ -1776,7 +1776,7 @@ document.addEventListener("click", async (event) => {
 
 // The ISBN field is checked when the cataloguer leaves it (edicao.md, item 38). The server
 // says what the field holds and what to show; nothing is decided here.
-let isbnRound = 0;
+const isbnRequests = new WeakMap();
 
 function isbnInput(target) {
   if (!(target instanceof HTMLInputElement) || !target.matches('.cell[data-name="value"]')) return null;
@@ -1815,17 +1815,36 @@ function showIsbn(input, answer) {
 }
 
 async function checkIsbn(input) {
-  const round = ++isbnRound;
+  isbnRequests.get(input)?.abort();
+  const request = new AbortController();
+  isbnRequests.set(input, request);
+  const value = input.value;
   try {
     // A new Instance also asks whether the catalog has the ISBN (criacao.md, item 35).
     const fresh = input.closest("form")?.dataset.create ? "&nova=1" : "";
-    const response = await fetch(`/equipe/acervo/isbn?q=${encodeURIComponent(input.value)}${fresh}`, { credentials: "same-origin" });
-    if (!response.ok || round !== isbnRound) return;
-    showIsbn(input, await response.json());
+    const response = await fetch(`/equipe/acervo/isbn?q=${encodeURIComponent(value)}${fresh}`, {
+      credentials: "same-origin", signal: request.signal,
+    });
+    if (!response.ok) return;
+    const answer = await response.json();
+    if (request.signal.aborted || !input.isConnected || !isbnInput(input) || input.value !== value) return;
+    showIsbn(input, answer);
   } catch {
     // No check this time; the edit command checks the ISBN again when the form is sent.
+  } finally {
+    if (isbnRequests.get(input) === request) isbnRequests.delete(input);
   }
 }
+
+// Editing the value or selecting another identifier kind invalidates only this row.
+document.addEventListener("input", ({ target }) => {
+  if (!target.matches?.('[data-name="value"], [data-name="kind"]')) return;
+  if (target.closest(".form-field")?.dataset.change !== "Identifiers") return;
+  const input = target.closest(".form-row")?.querySelector('input[data-name="value"]');
+  if (!input) return;
+  isbnRequests.get(input)?.abort();
+  showIsbn(input, {});
+});
 
 document.addEventListener("focusout", (event) => {
   const input = isbnInput(event.target);

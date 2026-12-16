@@ -863,6 +863,7 @@ edit-error-subject-taken = Another subject of this kind and thesaurus already ha
 edit-error-subdivisions = Keep as many subdivisions (parts after --) as the subject has; change them in the Work's form.
 edit-error-language-code = Use three-letter language codes, such as por or eng.
 edit-error-isbn = This ISBN is not valid: check the digits.
+edit-isbn-review = Invalid ISBN { $entered }. If the preceding digits are correct, the check digit is { $expected }. Compare { $candidate } with the full number on the publication.
 edit-isbn-converted = Converted from the ISBN-10 { $isbn10 }.
 edit-isbn-ten = ISBN-10: { $isbn10 }
 edit-error-issn = This ISSN is not valid: check the digits.
