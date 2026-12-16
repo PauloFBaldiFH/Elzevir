@@ -25,9 +25,10 @@ section are in a draft PR and Paulo has the decision to approve.
 
 ## Next
 
-1. Wait for Paulo's answer on the ADR. If accepted, set its status to
-   accepted with the date and remove "proposed" from the spec heading.
-2. After approval: contract with ISBN; ISSN and DOI; measurement (see
+1. Done: Paulo accepted ADR 0013 on 2026-12-16 ("Aprovo"); status and spec
+   heading updated.
+2. Mark this PR ready for Paulo (he marks it), delete this file first.
+3. Next PRs, each on its own branch from this one:  approval: contract with ISBN; ISSN and DOI; measurement (see
    `docs/evidence/import-v4/audit/part-d-roadmap.md`, step 4i).
 
 ## Dead ends

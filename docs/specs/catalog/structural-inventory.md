@@ -413,10 +413,11 @@ cargo test --locked -p elzevir-app --test import_evidence --test import_fields
 cargo test --locked -p elzevir --test staff_import field_review
 ```
 
-## Identifier detector contract (version 4, proposed)
+## Identifier detector contract (version 4)
 
-Status: proposed with [ADR 0013](../../adr/0013-identifier-detector-contract.md)
-for roadmap step 4i. Version 3 above stays in force until Paulo accepts it.
+Status: accepted with [ADR 0013](../../adr/0013-identifier-detector-contract.md)
+(Paulo, 2026-12-16) for roadmap step 4i. Version 3 above stays in force until
+the code for version 4 merges.
 
 Version 4 keeps the destinations, coverage rules, vetoes and privacy rules
 of version 3 and changes how a column earns a likely proposal.

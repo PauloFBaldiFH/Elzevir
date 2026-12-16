@@ -1,9 +1,9 @@
 # ADR 0013: Identifier detector contract with weighted evidence
 
-- **Status:** proposed on 2026-12-16 for roadmap step 4i, awaiting Paulo's
-  review. No code changes until it is accepted.
+- **Status:** accepted by Paulo on 2026-12-16 for roadmap step 4i (proposed
+  the same day in PR #1027).
 - **Specification:** [structural inventory](../specs/catalog/structural-inventory.md),
-  section "Identifier detector contract (version 4, proposed)".
+  section "Identifier detector contract (version 4)".
 - **Basis:** [audit part B](../evidence/import-v4/audit/part-b-findings.md)
   (B-02 and B-12) and part C, sections 3, 4 and 7 (PR #1020). The roadmap
   in part D (PR #1021) names this step 4i.
