@@ -20,3 +20,9 @@ Dead ends: none.
 Check: cargo nextest run --workspace --all-targets --locked --no-fail-fast,
 cargo fmt --all --check, cargo clippy --workspace --all-targets --locked -- -D warnings,
 cargo xtask ci, cargo deny check, guided_report fuzzing and Chromium in both locales.
+
+66534dbb opened #1010. Added the specification and parser and installed
+server tests. The focused parser test fails on the first supported clause
+before implementation. Next implement the five comparisons, verify the
+threshold is separate from definition JSON, update the fuzz invariant,
+editor, localized guidance and preview evidence.

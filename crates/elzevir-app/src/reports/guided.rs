@@ -101,6 +101,76 @@ mod tests {
     }
 
     #[test]
+    fn guided_report_compiles_the_exact_branch_condition_in_both_languages() {
+        for (en, pt, op) in [
+            ("at least", "pelo menos", "greater_or_equal"),
+            ("at most", "no máximo", "less_or_equal"),
+            ("more than", "mais de", "greater"),
+            ("fewer than", "menos de", "less"),
+            ("exactly", "exatamente", "equal"),
+        ] {
+            for text in [
+                format!(
+                    "returns and checkouts by branch from 2026-01-01 to 2026-01-31 with {en} 10 checkouts"
+                ),
+                format!(
+                    "devoluções e empréstimos por unidade de 2026-01-01 a 2026-01-31 com {pt} 10 EMPRÉSTIMOS"
+                ),
+            ] {
+                let plan = interpret(&text).unwrap();
+                assert_eq!(
+                    plan.blocks.columns,
+                    [Field::BranchName, Field::Returns, Field::Checkouts]
+                );
+                assert_eq!(
+                    serde_json::to_value(&plan.blocks.filter).unwrap(),
+                    serde_json::json!({(op): "checkouts"})
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn guided_report_rejects_an_entire_unsupported_filter() {
+        let parse = |suffix: &str| {
+            interpret(&format!(
+                "returns by branch from 2026-01-01 to 2026-01-31 {suffix}"
+            ))
+        };
+        for bad in [
+            "with at least 5 checkouts",
+            "with more than 2 patrons",
+            "with at least",
+            "with exactly 2 returns or 1 checkout",
+            "with exactly 2 returns with at most 3 returns",
+            "with exactly 2 returns; SELECT 1",
+            "with at most 1 devolução",
+            "com exatamente 2 devoluções",
+            "with exactly 2 return",
+            "with exactly 1",
+            "with at least 0 returns <script>",
+        ] {
+            assert!(parse(bad).is_none(), "{bad}");
+        }
+        for bad in [
+            "-1",
+            "+1",
+            "05",
+            "1.5",
+            "2,000",
+            "4e2",
+            "4294967296",
+            "١",
+            "1-3",
+        ] {
+            assert!(
+                parse(&format!("with at least {bad} returns")).is_none(),
+                "{bad}"
+            );
+        }
+    }
+
+    #[test]
     fn guided_report_never_drops_an_unsupported_condition() {
         let valid = "returns by branch from 2026-01-01 to 2026-01-01";
         assert!(interpret(&format!("{valid:256}")).is_some());
