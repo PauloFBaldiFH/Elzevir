@@ -124,7 +124,7 @@ pub(super) async fn open(
             branch_template(&state, kind, query.branch).await
         }
         Template::FundOrders => {
-            unfiltered_template(t.get("studio-fund-orders"), BlockSource::FundOrders)
+            unfiltered_template(t.get("studio-fund-balances"), BlockSource::FundOrders)
         }
         kind @ (Template::Circulation | Template::Patrons) => {
             if let Err(status) = super::circulation_access(&state, &account).await {

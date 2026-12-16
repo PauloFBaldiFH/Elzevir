@@ -3,6 +3,7 @@
 
 use elzevir_app::reports::catalog::{FundOrder, FundOrders};
 use elzevir_app::staff::StaffId;
+use elzevir_domain::acquisitions::amount::Amount;
 use elzevir_domain::acquisitions::budget::BudgetId;
 use elzevir_domain::acquisitions::fund::FundId;
 use elzevir_domain::acquisitions::totals::FundValues;
@@ -17,6 +18,7 @@ struct VisibleFund {
     id: FundId,
     code: String,
     name: String,
+    allocated: Amount,
 }
 
 pub(super) fn allowed(db: &Connection, operator: StaffId) -> Result<bool> {
@@ -47,7 +49,7 @@ fn visible(
         return Ok(None);
     }
     let mut query = db.prepare(
-        "SELECT id,code,name FROM funds WHERE budget_id=?1
+        "SELECT id,code,name,allocated FROM funds WHERE budget_id=?1
          AND substr(code_key,1,length(?2))=?2 ORDER BY code_key,id",
     )?;
     let mut rows = query.query(params![budget.0, prefix])?;
@@ -60,6 +62,13 @@ fn visible(
                 id,
                 code: row.get(1)?,
                 name: row.get(2)?,
+                allocated: Amount::from_millionths(row.get(3)?).map_err(|error| {
+                    rusqlite::Error::FromSqlConversionFailure(
+                        3,
+                        rusqlite::types::Type::Integer,
+                        Box::new(error),
+                    )
+                })?,
             });
             if visible.len() > ROW_LIMIT {
                 break;
@@ -93,7 +102,8 @@ pub(super) fn read<T>(
             rows.push(FundOrder {
                 code: fund.code.clone(),
                 name: fund.name.clone(),
-                ordered: totals.ordered,
+                allocated: fund.allocated,
+                totals,
             });
         }
         FundOrders::Complete(project(rows)?)

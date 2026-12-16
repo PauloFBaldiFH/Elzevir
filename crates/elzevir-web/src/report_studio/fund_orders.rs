@@ -74,8 +74,12 @@ fn table(t: &I18n, funds: Vec<FundOrder>) -> ReportTable {
     let mut total = Balance::ZERO;
     let mut rows = Vec::with_capacity(funds.len() + 1);
     for fund in funds {
-        total = total + fund.ordered;
-        rows.push(vec![fund.code, fund.name, balance_text(t, fund.ordered)]);
+        total = total + fund.totals.ordered;
+        rows.push(vec![
+            fund.code,
+            fund.name,
+            balance_text(t, fund.totals.ordered),
+        ]);
     }
     rows.push(vec![
         t.get("reports-total"),
