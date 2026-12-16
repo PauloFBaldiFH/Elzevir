@@ -10,7 +10,7 @@ The base e0324848 includes #1006. Checked the native identifier model, the priva
 
 ## Next
 
-1. Specify full-cell evidence, confidence limits and how old plans are invalidated. Add failing tests.
+1. Handoff 6a49f65b is on draft #1009. The version 3 specification and tests are in this step. The pre-implementation run failed on the version assertion and four new cases as expected (13 passed).
 2. Reuse the native ISSN checksum, extend value evidence and bind explicit decisions to the new version. Show counts in Staff.
 3. Check CLI and authenticated Staff equivalence, the full workspace, cross targets and reference data. Attach evidence and remove this file before marking ready.
 
