@@ -49,6 +49,38 @@ fn pairs(report: Result<Value, String>) -> Result<Value, String> {
     report.map(|r| r.get("pairs").cloned().unwrap_or(Value::Null))
 }
 
+/// The pairs whose child satisfies `keep`.
+fn kept(report: Result<Value, String>, keep: impl Fn(&Value) -> bool) -> Result<Value, String> {
+    pairs(report).map(|pairs| {
+        let all = pairs.as_array().cloned().unwrap_or_default();
+        Value::Array(
+            all.into_iter()
+                .filter(|p| p.get("child").is_some_and(&keep))
+                .collect(),
+        )
+    })
+}
+
+/// Single-column pairs, which version 1 reports.
+fn single(report: Result<Value, String>) -> Result<Value, String> {
+    kept(report, |c| c.get("second").is_none())
+}
+
+/// Pairs of at most two columns from `child`, which version 2's first step reports.
+fn up_to_two(report: Result<Value, String>, child: usize) -> Result<Value, String> {
+    kept(report, |c| {
+        c.get("third").is_none() && c.get("member") == Some(&json!(child))
+    })
+}
+
+fn version_two(tables: &[Table], child: usize) -> Result<Value, String> {
+    let inventory = keys::discover(child, tables.len(), |n| {
+        tables.get(n - 1).map(rows).ok_or(())
+    })
+    .map_err(|e| e.to_string())?;
+    serde_json::to_value(&inventory).map_err(|e| e.to_string())
+}
+
 fn table(width: usize, max_rows: usize) -> impl Strategy<Value = Table> {
     // Few spellings, blanks and numbers, so values repeat within and across tables.
     let cell = prop::sample::select(vec!["", " ", "A", "B", "C", "a", "1", "2", "01", "X7"]);
@@ -88,7 +120,17 @@ proptest! {
         prop_assert!(expected.is_ok());
         let report = one_pass(&tables, child, &mut scratch);
         prop_assert_eq!(report.as_ref().map(|r| r["complete"].clone()), Ok(json!(true)));
-        prop_assert_eq!(pairs(report), pairs(expected));
+        prop_assert_eq!(single(report), pairs(expected));
+        prop_assert_eq!(scratch.held(), 0);
+    }
+
+    #[test]
+    fn two_column_tuples_match_version_two((tables, child) in source_set()) {
+        let expected = version_two(&tables, child);
+        prop_assume!(expected.is_ok());
+        let mut scratch = MemoryScratch::default();
+        let report = one_pass(&tables, child, &mut scratch);
+        prop_assert_eq!(up_to_two(report, child), up_to_two(expected, child));
         prop_assert_eq!(scratch.held(), 0);
     }
 
@@ -98,7 +140,8 @@ proptest! {
         // while 60 rows repeat a value often enough to pass the budget.
         let mut scratch = MemoryScratch::default();
         let report = split(&tables, child, &mut scratch, budget);
-        prop_assert_eq!(pairs(report), pairs(pairwise(&tables, child)));
+        let whole = one_pass(&tables, child, &mut MemoryScratch::default());
+        prop_assert_eq!(pairs(report), pairs(whole));
         prop_assert_eq!(scratch.held(), 0);
     }
 }
@@ -115,7 +158,10 @@ fn split(
         |n| tables.get(n - 1).map(rows).ok_or(()),
         scratch,
         u64::MAX,
-        budget,
+        pass::Limits {
+            bucket_bytes: budget,
+            ..pass::Limits::default()
+        },
     )
     .map_err(|e| e.to_string())?;
     serde_json::to_value(&inventory).map_err(|e| e.to_string())

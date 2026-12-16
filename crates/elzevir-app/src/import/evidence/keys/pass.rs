@@ -8,7 +8,7 @@
 //! grouping is exact and the hash only routes.
 use super::{
     Assessment, Budget, Column, Coverage, Dropped, Error, Inventory, MAX_PAIRS, Nulls, Pair,
-    assess, earliest, integer,
+    assess, earliest, integer, tuples,
 };
 use crate::import::{
     scratch::Scratch,
@@ -24,9 +24,9 @@ pub const BUCKETS: usize = 256;
 /// of the hash when those entries still pass this budget.
 pub const BUCKET_BYTES: usize = 64 * 1024 * 1024;
 /// Most classes a bucket is split into, chosen by the hash's second byte.
-const MAX_CLASSES: usize = 256;
+pub(super) const MAX_CLASSES: usize = 256;
 /// Bytes counted for one grouped value and column besides the value itself.
-const GROUP_BYTES: usize = 64;
+pub(super) const GROUP_BYTES: usize = 64;
 /// Bytes read back from a large bucket at a time.
 const CHUNK_BYTES: usize = 1024 * 1024;
 /// Buffered bytes per bucket before they go to the scratch port.
@@ -58,11 +58,39 @@ pub fn analyze<R, E, F, S: Scratch + ?Sized>(
 where
     R: IntoIterator<Item = Result<Vec<String>, E>>,
 {
-    analyze_with(child, members, open, scratch, spill_limit, BUCKET_BYTES)
+    analyze_with(
+        child,
+        members,
+        open,
+        scratch,
+        spill_limit,
+        Limits::default(),
+    )
 }
 
-/// [`analyze`] with another memory budget for one bucket, so tests can
-/// split small buckets.
+/// Memory and work budgets of one inspection. Tests lower them to reach
+/// each budget with small inputs.
+#[derive(Clone, Copy, Debug)]
+pub struct Limits {
+    /// Memory for grouping or numbering one bucket.
+    pub bucket_bytes: usize,
+    /// Memory for the value numbers of tuple columns.
+    pub tuple_bytes: u64,
+    /// Rows visited to build tuple indexes.
+    pub tuple_visits: u64,
+}
+
+impl Default for Limits {
+    fn default() -> Self {
+        Self {
+            bucket_bytes: BUCKET_BYTES,
+            tuple_bytes: tuples::TUPLE_BYTES,
+            tuple_visits: tuples::MAX_VISITS,
+        }
+    }
+}
+
+/// [`analyze`] with other budgets.
 /// # Errors
 /// As [`analyze`].
 pub fn analyze_with<R, E, F, S: Scratch + ?Sized>(
@@ -71,11 +99,12 @@ pub fn analyze_with<R, E, F, S: Scratch + ?Sized>(
     mut open: impl FnMut(usize) -> Result<R, F>,
     scratch: &mut S,
     spill_limit: u64,
-    bucket_bytes: usize,
+    limits: Limits,
 ) -> Result<Inventory, Error>
 where
     R: IntoIterator<Item = Result<Vec<String>, E>>,
 {
+    let bucket_bytes = limits.bucket_bytes;
     if members < 2 || !(1..=members).contains(&child) {
         return Err(Error::Selection);
     }
@@ -107,21 +136,42 @@ where
     }
     spill.flush()?;
     let mut counters = Counters::new(&layout);
+    // Buckets stay until the tuples have numbered their values.
     for (bucket, size) in spill.sizes.iter().copied().enumerate() {
-        if usize::try_from(size).is_ok_and(|size| size <= bucket_bytes) {
-            let bytes = spill.scratch.take(bucket).map_err(|_| Error::Scratch)?;
-            counters.bucket(&mut layout, &bytes)?;
-        } else {
-            let mut large = Large {
-                scratch: &mut *spill.scratch,
-                bucket,
-                budget: bucket_bytes,
-            };
-            large.group(&mut counters, &mut layout, 1, 0)?;
-            spill.scratch.remove(bucket).map_err(|_| Error::Scratch)?;
+        match usize::try_from(size) {
+            Ok(0) => {}
+            Ok(size) if size <= bucket_bytes => {
+                let bytes = spill
+                    .scratch
+                    .read(bucket, 0, size)
+                    .map_err(|_| Error::Scratch)?;
+                counters.bucket(&mut layout, &bytes)?;
+            }
+            _ => {
+                let mut large = Large {
+                    scratch: &mut *spill.scratch,
+                    bucket,
+                    budget: bucket_bytes,
+                };
+                large.group(&mut counters, &mut layout, 1, 0)?;
+            }
         }
     }
     let mut pairs = counters.pairs(&layout);
+    let buckets = spill.sizes.iter().map(|size| *size > 0);
+    let filled: Vec<usize> = (0..)
+        .zip(buckets)
+        .filter_map(|(b, f)| f.then_some(b))
+        .collect();
+    dropped.extend(tuples::extend(
+        &mut pairs,
+        &mut *spill.scratch,
+        &filled,
+        limits,
+    )?);
+    for bucket in filled {
+        spill.scratch.remove(bucket).map_err(|_| Error::Scratch)?;
+    }
     assess(&mut pairs);
     if !dropped.is_empty() {
         // A left-out column could have competed with any of them.
@@ -489,10 +539,10 @@ fn pair(child: Column, parent: Column, counter: Counter) -> Pair {
 }
 
 /// A bucket over its memory budget, read back in chunks.
-struct Large<'s, S: ?Sized> {
-    scratch: &'s mut S,
-    bucket: usize,
-    budget: usize,
+pub(super) struct Large<'s, S: ?Sized> {
+    pub(super) scratch: &'s mut S,
+    pub(super) bucket: usize,
+    pub(super) budget: usize,
 }
 
 /// One entry per value, member and column, owning the value.
@@ -530,6 +580,36 @@ impl<S: Scratch + ?Sized> Large<'_, S> {
     fn collect(&mut self, classes: usize, class: usize) -> Result<Option<Owned>, Error> {
         let mut groups = Owned::new();
         let mut cost = 0_usize;
+        let budget = self.budget;
+        let complete = self.each(|(value, member, column, row)| {
+            if class_of(value, classes) != class {
+                return true;
+            }
+            match groups.entry((value.to_vec(), member, column)) {
+                std::collections::btree_map::Entry::Occupied(mut entry) => {
+                    let o = entry.get_mut();
+                    o.count += 1;
+                    o.first = o.first.min(row);
+                }
+                std::collections::btree_map::Entry::Vacant(entry) => {
+                    cost = cost.saturating_add(value.len() + GROUP_BYTES);
+                    entry.insert(Occurrence {
+                        count: 1,
+                        first: row,
+                    });
+                }
+            }
+            cost <= budget
+        })?;
+        Ok(complete.then_some(groups))
+    }
+
+    /// Visits every record in order until `visit` returns false; returns
+    /// whether every record was visited.
+    pub(super) fn each(
+        &mut self,
+        mut visit: impl FnMut(Record<'_>) -> bool,
+    ) -> Result<bool, Error> {
         let mut carry: Vec<u8> = Vec::new();
         let mut offset = 0_u64;
         loop {
@@ -543,34 +623,17 @@ impl<S: Scratch + ?Sized> Large<'_, S> {
             offset += u64::try_from(chunk.len()).map_err(|_| Error::Scratch)?;
             carry.extend_from_slice(&chunk);
             let mut rest = carry.as_slice();
-            while let Some(((value, member, column, row), tail)) = decode(rest) {
+            while let Some((record, tail)) = decode(rest) {
                 rest = tail;
-                if class_of(value, classes) != class {
-                    continue;
-                }
-                match groups.entry((value.to_vec(), member, column)) {
-                    std::collections::btree_map::Entry::Occupied(mut entry) => {
-                        let o = entry.get_mut();
-                        o.count += 1;
-                        o.first = o.first.min(row);
-                    }
-                    std::collections::btree_map::Entry::Vacant(entry) => {
-                        cost = cost.saturating_add(value.len() + GROUP_BYTES);
-                        entry.insert(Occurrence {
-                            count: 1,
-                            first: row,
-                        });
-                    }
-                }
-                if cost > self.budget {
-                    return Ok(None);
+                if !visit(record) {
+                    return Ok(false);
                 }
             }
             carry = rest.to_vec();
         }
         // A record cut short means the scratch storage lost bytes.
         if carry.is_empty() {
-            Ok(Some(groups))
+            Ok(true)
         } else {
             Err(Error::Scratch)
         }
@@ -578,13 +641,16 @@ impl<S: Scratch + ?Sized> Large<'_, S> {
 }
 
 /// Class of a value among `classes`, a power of two up to [`MAX_CLASSES`].
-fn class_of(value: &[u8], classes: usize) -> usize {
+pub(super) fn class_of(value: &[u8], classes: usize) -> usize {
+    if classes == 1 {
+        return 0;
+    }
     let digest = Sha256::digest(value);
     usize::from(digest.as_slice().get(1).copied().unwrap_or_default()) % classes
 }
 
 /// Value bytes, member, column and row of one emitted cell.
-type Record<'a> = (&'a [u8], u16, u16, u64);
+pub(super) type Record<'a> = (&'a [u8], u16, u16, u64);
 
 /// One record, then the rest.
 fn decode(bytes: &[u8]) -> Option<(Record<'_>, &[u8])> {

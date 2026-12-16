@@ -9,6 +9,7 @@ mod composite;
 pub mod mapping;
 pub mod pass;
 pub mod roles;
+mod tuples;
 pub use composite::{Path, discover};
 
 const MAX_PAIRS: usize = 2_048;
@@ -60,6 +61,9 @@ pub enum Budget {
     Spill,
     /// Child and parent column pairs compared.
     Pairs,
+    /// Memory, row visits and comparisons for composite keys. Only the
+    /// member's tuples are left out; its single columns stand.
+    Tuples,
 }
 
 /// Null semantics of an inventory.
@@ -80,11 +84,17 @@ pub struct Column {
     /// Second position for a tuple, in comparison order.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub second: Option<usize>,
+    /// Third position for a tuple of three or four columns.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub third: Option<usize>,
+    /// Fourth position for a tuple of four columns.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub fourth: Option<usize>,
     /// Logical data rows.
     pub rows: u64,
     /// Missing or whitespace-only cells.
     pub blank: u64,
-    /// Blank tuples with exactly one missing component.
+    /// Blank tuples with some but not all components missing.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub partial: Option<u64>,
     /// Different nonblank spellings.
@@ -162,6 +172,8 @@ impl Column {
             member,
             column,
             second,
+            third: None,
+            fourth: None,
             rows: 0,
             blank: 0,
             partial: second.map(|_| 0),
@@ -170,8 +182,15 @@ impl Column {
         }
     }
 
-    fn positions(&self) -> (usize, Option<usize>) {
-        (self.column, self.second)
+    /// One-based positions of every component, in comparison order.
+    pub fn components(&self) -> impl Iterator<Item = usize> {
+        [Some(self.column), self.second, self.third, self.fourth]
+            .into_iter()
+            .flatten()
+    }
+
+    fn positions(&self) -> (usize, Option<usize>, Option<usize>, Option<usize>) {
+        (self.column, self.second, self.third, self.fourth)
     }
 }
 
