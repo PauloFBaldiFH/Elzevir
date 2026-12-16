@@ -122,3 +122,62 @@ fn preview(state: &AppState, text: &str) -> Result<Json<Value>, StatusCode> {
         json!({ "filters": filters, "href": format!("{}&advanced=1", asked.url()) }),
     ))
 }
+
+/// Search only when the operator explicitly chose the remembered-words mode.
+pub(crate) async fn clues(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    text: String,
+) -> impl IntoResponse {
+    (
+        [(header::CACHE_CONTROL, "no-store")],
+        matches_for(&state, &headers, text).await,
+    )
+}
+
+async fn matches_for(
+    state: &AppState,
+    headers: &HeaderMap,
+    text: String,
+) -> Result<Json<Value>, StatusCode> {
+    use elzevir_app::discovery::clues::{ClueError, Field, candidates};
+    authorize(state, headers, "search").await?;
+    let ports = state.inner.opac.clone();
+    let found =
+        tokio::task::spawn_blocking(move || candidates(&*ports.index, &*ports.catalog, &text))
+            .await
+            .map_err(|_| StatusCode::SERVICE_UNAVAILABLE)?
+            .map_err(|error| match error {
+                ClueError::Unsupported => StatusCode::UNPROCESSABLE_ENTITY,
+                ClueError::Search(_) | ClueError::Catalog(_) => StatusCode::SERVICE_UNAVAILABLE,
+            })?;
+    authorize(state, headers, "search").await?;
+    let t = &state.inner.i18n;
+    let question = (found.len() > 1).then(|| t.get("guided-question"));
+    let choices: Vec<_> = found
+        .into_iter()
+        .map(|candidate| {
+            let evidence: Vec<_> = candidate
+                .evidence
+                .into_iter()
+                .map(|(field, word)| {
+                    let key = match field {
+                        Field::Title => "search-field-title",
+                        Field::Contributor => "search-field-author",
+                        Field::Subject => "search-field-subject",
+                        Field::Summary => "opac-record-summary",
+                    };
+                    (t.get(key), word)
+                })
+                .collect();
+            json!({
+                "work": candidate.work.0.to_string(),
+                "title": candidate.title,
+                "contributor": candidate.contributor,
+                "href": format!("/record/{}", candidate.instance.0),
+                "evidence": evidence,
+            })
+        })
+        .collect();
+    Ok(Json(json!({"candidates": choices, "question": question})))
+}

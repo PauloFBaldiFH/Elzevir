@@ -18,6 +18,36 @@
     if (["/equipe", "/equipe/acervo"].includes(location.pathname)) return "search";
     return "other";
   };
+  const showCandidates = (form, status, { candidates, question }) => {
+    if (!candidates.length) {
+      status.textContent = form.dataset.empty;
+      return;
+    }
+    const list = document.createElement("ul");
+    for (const match of candidates) {
+      if (!/^\/record\/[0-9]+$/.test(match.href)) throw new Error();
+      const item = document.createElement("li");
+      const record = document.createElement("a");
+      record.href = match.href;
+      record.target = "_blank";
+      record.rel = "noopener noreferrer";
+      record.dataset.noPrefetch = "";
+      const label = document.createElement("bdi");
+      label.textContent = match.title;
+      record.append(label);
+      item.append(record);
+      if (match.contributor) {
+        const name = document.createElement("bdi");
+        name.textContent = match.contributor;
+        item.append(" · ", name);
+      }
+      const evidence = document.createElement("small");
+      evidence.textContent = match.evidence.map(([field, word]) => field + " · " + word).join(" / ");
+      item.append(document.createElement("br"), evidence);
+      list.append(item);
+    }
+    status.replaceChildren(form.dataset.results, list, question || "");
+  };
   const offerSearch = (dialog, csrf, signal) => {
     const template = document.getElementById("guided-search");
     if (!template) return;
@@ -25,6 +55,9 @@
     const input = form.querySelector("textarea");
     const status = form.querySelector("[role=status]");
     const link = form.querySelector("a");
+    const clues = form.querySelector("input[type=checkbox]");
+    const submit = form.querySelector("button");
+    const original = submit.textContent;
     let preview;
     const clear = () => {
       preview?.abort();
@@ -36,6 +69,14 @@
       clear();
       form.remove();
     }, { once: true });
+    clues.addEventListener("change", () => {
+      clear();
+      form.querySelector("#guided-example").hidden = clues.checked;
+      form.querySelector("#guided-privacy").hidden = clues.checked;
+      form.querySelector("#guided-hint").hidden = !clues.checked;
+      input.setAttribute("aria-describedby", clues.checked ? "guided-hint" : "guided-example guided-privacy");
+      submit.textContent = clues.checked ? submit.dataset.find : original;
+    });
     input.addEventListener("input", clear);
     input.addEventListener("keydown", event => {
       if (event.key === "Enter" && !event.isComposing) {
@@ -48,27 +89,33 @@
       clear();
       // A maxlength attribute would silently truncate pasted conditions.
       const text = input.value;
-      if (text.length > 1024 || [...text].length > 512) {
-        status.textContent = form.dataset.unsupported;
+      const invalid = clues.checked ? form.dataset.invalid : form.dataset.unsupported;
+      if (text.length > 1024 || [...text].length > (clues.checked ? 256 : 512)) {
+        status.textContent = invalid;
         return;
       }
       const request = new AbortController();
       preview = request;
       status.textContent = dialog.dataset.loading;
       try {
-        const response = await fetch(form.action, {
+        const response = await fetch(clues.checked ? "/equipe/ia/pistas" : form.action, {
           method: "POST", body: text, headers: { "x-elzevir-csrf": csrf },
           mode: "same-origin", cache: "no-store", redirect: "error",
           referrerPolicy: "no-referrer", signal: request.signal,
         });
         if (request.signal.aborted) return;
         if (response.status === 422) {
-          status.textContent = form.dataset.unsupported;
+          status.textContent = invalid;
+          return;
+        }
+        if (response.status === 503 && clues.checked) {
+          status.textContent = form.dataset.unavailable;
           return;
         }
         if (!response.ok) throw new Error();
         const result = await response.json();
         if (request.signal.aborted) return;
+        if (clues.checked) return showCandidates(form, status, result);
         const list = document.createElement("ul");
         for (const [field, value] of result.filters) {
           const item = document.createElement("li");

@@ -246,6 +246,10 @@ fn an_instance_hidden_from_the_opac_is_found_only_by_the_staff() {
         .unwrap()
         .hits[0]
         .instance;
+    let clues = || {
+        elzevir_app::discovery::clues::candidates(&*index, &*store, "anuario estatistico").unwrap()
+    };
+    assert!(clues().iter().any(|hit| hit.instance == instance));
     let version = store.instance(instance).unwrap().unwrap().version;
     store
         .submit(WriteCommand::Catalog(CatalogCommand::UpdateInstance(
@@ -258,6 +262,8 @@ fn an_instance_hidden_from_the_opac_is_found_only_by_the_staff() {
         .unwrap()
         .wait()
         .unwrap();
+    // The search index still says the Instance is public.
+    assert!(clues().iter().all(|hit| hit.instance != instance));
     index_pending(&*store, &*store, &*index, &options()).unwrap();
 
     let (status, results) = get(&app, "/search?q=anuario+estatistico");

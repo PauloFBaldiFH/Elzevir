@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Local, all-or-nothing translation into existing public catalog filters.
+//! Guided public discovery through explicit filters or remembered words.
 //! See docs/specs/catalog/guided-discovery.md.
+pub mod clues;
 
 use crate::advanced_search::{Mode, Operator, Row, RowField, Rows};
 use crate::opac::MAX_QUERY_CHARS;

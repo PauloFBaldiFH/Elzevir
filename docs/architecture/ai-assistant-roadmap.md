@@ -496,3 +496,13 @@ Keep unstructured descriptions, clarifying questions, ranked evidence
 and conversational references for later review. The first slice offers
 no interpretation of unavailable conditions or claims about individual
 records.
+
+### IA7b public candidates from remembered words
+
+Rechecked IA7a (#1001) on main at `26c411eb`. The open TUI change (#241)
+uses separate paths. [Remembered words](../specs/catalog/guided-discovery.md)
+use the existing public index and current BIBFRAME records. The operator
+sees the supporting fields and can refine ambiguous results in place.
+The first pass covers literal clues in English and Brazilian Portuguese.
+No automatic relaxation of filters, conversational memory, provider calls,
+new search contracts or dependency on ongoing Reporting Studio work.

@@ -43,3 +43,30 @@ normal OPAC query parameters and can appear in history.
 No external provider, persistence, query execution, record links, repository
 filters or patron data lookup in the interpreter. The OPAC applies current
 public visibility at execution. Render values as plain text.
+
+## Finding candidates from remembered words (IA7b)
+
+An explicit second mode in the same help dialog searches the public catalog
+locally. Never fall back to it from a rejected filter request. Submit plain
+text to POST `/equipe/ia/pistas` under the same authorization and no-store
+rules. Check access again after the search. No provider, history or writes.
+
+Accept one to six alphabetic words (up to 32 letters each, 256 characters
+and 1024 bytes total), optionally after `a story about` or `uma história sobre`.
+Ignore case and accents. Accept `and` or `e` between words. Reject unsupported
+syntax, negation, alternatives and filter markers with 422. This mode matches
+literal words, with no inference of dates, phrases or synonyms.
+
+Search once through the public search port. Review at most the first twelve
+hits in relevance order. Reread each Instance and check its identity, Work
+and OPAC visibility. Require whole-word evidence for every clue in its current
+title, first 16 contributors, first 16 subjects or summary. Skip individual
+fields over 16 KiB. Limit displayed titles to 256 characters and names to 128. Never use indexed snippets, notes,
+items or repository files as evidence. Return at most three distinct Works
+with one public record link each and label the field supporting each clue.
+The ordinary OPAC checks access again when opening a record.
+
+Present possibilities, ask for another distinguishing word for multiple Works
+and explicitly scope an empty result to the reviewed matches. An unavailable
+index or catalog returns 503, never partial or empty success. Editing, switching
+mode or closing the dialog discards the results and any outstanding response.
