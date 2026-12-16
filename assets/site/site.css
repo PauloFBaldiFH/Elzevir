@@ -362,10 +362,11 @@ figcaption {
  *
  * The markup and the class names are the product's own (the staff catalog
  * template and crates/elzevir-web/assets/elzevir.css), so the product's cord
- * module, copied to cords.js, draws the cords here as it does there. Every
- * rule is scoped to .catalog-demo, and the sizes are the product's. Below
- * 68rem the canvas stacks its blocks, as the product does on a narrow screen,
- * and the script draws no cords.
+ * module, copied to cords.js, draws the cords here as it does there. The
+ * rules for the product's class names are scoped to .catalog-demo. The sizes
+ * are the product's in rem, so they follow this page's root size, which is a
+ * little larger than the product's. Below 75rem the canvas stacks its blocks,
+ * as the product does on a narrow screen, and the script draws no cords.
  */
 
 .sprite {
@@ -437,7 +438,7 @@ figcaption {
 }
 
 .catalog-demo .track-auth > .card {
-  flex: 1 1 9rem;
+  flex: 1 1 8rem;
 }
 
 .catalog-demo .family-grid.no-hub > .track-hub {
@@ -573,6 +574,11 @@ figcaption {
   font-weight: 700;
 }
 
+.catalog-demo .card-hub .title-main {
+  font-size: 0.85rem;
+  line-height: 1.3;
+}
+
 .catalog-demo .call-number {
   font-variant-numeric: tabular-nums;
 }
@@ -580,7 +586,7 @@ figcaption {
 .catalog-demo .card-summary {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 6px 14px;
+  gap: 8px 14px;
   min-width: 0;
 }
 
@@ -601,6 +607,10 @@ figcaption {
   color: var(--auth);
   font-size: 0.74rem;
   font-weight: 500;
+}
+
+.catalog-demo .card .chip {
+  font-size: 0.7rem;
 }
 
 .catalog-demo .chip .badge-icon {
@@ -654,18 +664,6 @@ figcaption {
   border-radius: 4px;
   object-fit: contain;
   object-position: top;
-}
-
-.catalog-demo .material-badge {
-  display: inline-flex;
-  gap: 4px;
-  align-items: center;
-}
-
-.catalog-demo .material-badge .badge-icon {
-  width: 16px;
-  height: 16px;
-  color: var(--muted);
 }
 
 /* Items: one pill for each copy, colored by its status. */
@@ -730,10 +728,6 @@ figcaption {
   width: 16px;
   height: 16px;
   color: var(--signal-line);
-}
-
-.catalog-demo .item-pill .signal-icon {
-  margin-right: 0;
 }
 
 .catalog-demo .item-pill-text,
@@ -842,6 +836,7 @@ figcaption {
 
 .catalog-demo .family-row:hover {
   border-color: var(--work);
+  box-shadow: 0 4px 14px rgb(37 99 235 / 0.08);
 }
 
 .catalog-demo .family-row:focus-visible {
@@ -867,6 +862,7 @@ figcaption {
   min-width: 0;
   padding-bottom: 8px;
   border-bottom: 1px solid var(--line);
+  border-bottom-color: color-mix(in srgb, var(--line) 60%, transparent);
 }
 
 .catalog-demo .row-icon {
@@ -957,6 +953,7 @@ figcaption {
   align-items: center;
   padding-bottom: 4px;
   border-bottom: 1px solid var(--line);
+  border-bottom-color: color-mix(in srgb, var(--line) 60%, transparent);
   font-size: 0.85rem;
 }
 
@@ -1043,7 +1040,7 @@ figcaption {
 }
 
 /* On a mid-width screen a block is wide enough for two columns of fields. */
-@media (min-width: 34rem) and (max-width: 67.99rem) {
+@media (min-width: 34rem) and (max-width: 74.99rem) {
   .catalog-demo dl.card-summary {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
@@ -1078,8 +1075,11 @@ figcaption {
   }
 }
 
-/* From here the canvas has room for its columns, and the cords are drawn. */
-@media (min-width: 68rem) {
+/*
+ * From here the canvas has room for its columns, and the cords are drawn. Any
+ * narrower and the pills and field labels of the narrow columns are cut short.
+ */
+@media (min-width: 75rem) {
   .catalog-demo .family-grid {
     grid-template-columns: 0.95fr 0.8fr 1.5fr 1.65fr 1.3fr;
     gap: 56px;
@@ -1629,6 +1629,16 @@ thead td {
   /* Paper has no pointer, and the stacked canvas has no cords. */
   .catalog-demo .cords {
     display: none;
+  }
+
+  .catalog-demo .family-grid[data-lit] .card[data-level]:not(.lit),
+  .catalog-demo .family-grid[data-lit] .item-pill:not(.lit) {
+    opacity: 1;
+  }
+
+  .catalog-demo .family-grid[data-lit] .card.lit {
+    border-color: var(--card-line);
+    box-shadow: none;
   }
 
   .catalog-demo .card,

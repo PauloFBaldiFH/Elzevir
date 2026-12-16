@@ -15,4 +15,4 @@ GPL-3.0-or-later license:
 | `a-influenza-espanhola.jpg` | Anny Jackeline Torres Silveira, "A influenza espanhola e a cidade planejada" | Argvmentvm |
 
 To remove a cover, delete the file and its `<img>` in both pages. The examples
-keep working without the image.
+keep working without the image; the cover's frame stays empty.
