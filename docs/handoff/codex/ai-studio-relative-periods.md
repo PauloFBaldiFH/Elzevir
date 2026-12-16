@@ -31,3 +31,8 @@ b9c503d4 added the red test and specification. Implemented date resolution,
 fuzz equivalence, fixed-date tests, web integration, accessible guidance
 and roadmap notes. Next verify fuzzing, Chromium and the workspace gates,
 then remove this file before review.
+
+ee696eb7 passed 50,000 fuzz runs, formatting, dependency checks, BIBFRAME
+extraction and 62 Python tests. Clippy flagged the expanded server test
+at 101 lines. Extracted the rolling draft assertions and reran the gates.
+Next verify browser behavior in two library zones and the full suites.

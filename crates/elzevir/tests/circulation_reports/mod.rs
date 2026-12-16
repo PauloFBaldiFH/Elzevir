@@ -525,11 +525,7 @@ fn guided_report_opens_scoped_blocks_without_running_or_saving_them() {
         r#"{"version":101,"columns":["branch_name","local_uses","returns"],"filter":null}"#
     );
     let relative = "Compare usos locais e devoluções por unidade nos últimos 30 dias";
-    let draft = propose(token, relative);
-    assert_status(&draft, 200);
-    assert_eq!(editor_definition(&draft), definition);
-    assert!(!draft.contains("preview-title") && !draft.contains("últimos 30 dias"));
-    assert_eq!(editor_days(&draft), 30);
+    assert_rolling_draft(&propose(token, relative), &definition);
     let unsupported = propose(token, &format!("{relative} ou Sentinel"));
     assert_status(&unsupported, 422);
     assert!(!unsupported.contains("Sentinel") && !unsupported.contains("report-editor"));
@@ -581,7 +577,10 @@ fn explanation(page: &str) -> &str {
         .0
 }
 
-fn editor_days(draft: &str) -> i32 {
+fn assert_rolling_draft(draft: &str, definition: &str) {
+    assert_status(draft, 200);
+    assert_eq!(editor_definition(draft), definition);
+    assert!(!draft.contains("preview-title") && !draft.contains("últimos 30 dias"));
     let date_input = |name: &str| {
         draft
             .split_once(&format!(r#"name="{name}" value=""#))
@@ -593,11 +592,8 @@ fn editor_days(draft: &str) -> i32 {
             .parse::<jiff::civil::Date>()
             .unwrap()
     };
-    date_input("from")
-        .until(date_input("to"))
-        .unwrap()
-        .get_days()
-        + 1
+    let span = date_input("from").until(date_input("to")).unwrap();
+    assert_eq!(span.get_days() + 1, 30);
 }
 
 fn editor_definition(page: &str) -> String {
