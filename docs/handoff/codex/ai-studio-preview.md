@@ -7,15 +7,17 @@ Use only typed cells from that preview. Finish after all checks and normal integ
 
 ## Done
 
+- `e40f9a60` opened #1008 in draft. Specification and two red server tests added.
+  Both fail on the missing disclosure as expected before implementation.
+
 IA6a #1005 merged at `faf972c1`. Reviewed the roadmap, report spec, architecture
 vision, Studio preview, templates and reads. #1006 adds import messages and
 re-exports separately. #1007 and #241 have no overlapping files. Main CI is running.
 
 ## Next
 
-1. Specify the behavior and establish a failing installed-server test.
-2. Add the typed application calculation, localized web notes and native disclosure.
-3. Validate the merged tree. Remove this handoff in the last commit before
+1. Add the typed application calculation, localized web notes and native disclosure.
+2. Validate the merged tree. Remove this handoff in the last commit before
    marking ready, then confirm required checks and integration.
 
 ## Decisions

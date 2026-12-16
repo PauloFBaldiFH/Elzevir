@@ -173,6 +173,28 @@ counts follow. Dates are editable runtime parameters. No SQL input, provider
 calls, transcript, preview, save or export on submission. Each later action
 uses the ordinary Studio controls, current grants and limits described above.
 
+### Reading a circulation preview (IA6b)
+
+After a successful HTML preview of editable circulation blocks, open
+**Explain this preview** by keyboard or pointer. Both guided and manual
+definitions use the same explanation. Opening it makes no request. It
+describes the last executed period and projection even after unsent edits.
+
+- Show the inclusive dates, the number of assigned branches sampled, how
+  many rows are shown and whether a block filter was applied. Distinguish
+  source truncation from omitted matching rows. Never extrapolate.
+- For each selected count in column order, give its exact subtotal across
+  the displayed rows and the number of those branches with activity. Explain
+  the counting unit. Repeated events count separately. Different branches
+  with identical labels remain different rows. Branch names are optional
+  in the projection and never copied into the explanation.
+- With no matching rows, say so without inferring zero activity. With rows
+  but no measures, do not offer a numeric explanation. Invalid cells or a
+  mismatch with the executed columns suppress the explanation entirely.
+- Derive notes only from the authorized version 101 preview already returned
+  by Studio. No reads, provider, persisted summary, patron information or new
+  permissions. Keep other sources, export files and save operations unchanged.
+
 ### Registered and active patrons in Report Studio
 
 Open **Report templates** and choose **Registered and active patrons**. Select
