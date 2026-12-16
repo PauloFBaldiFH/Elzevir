@@ -1,0 +1,412 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//! Key discovery in one grouping pass over bucketed values (ADR 0014).
+//!
+//! Each member is read once. Every nonblank cell goes, with its member,
+//! column and row, into one of [`BUCKETS`] buckets chosen by the SHA-256 of
+//! its bytes. Buckets are grouped one at a time, so memory holds one bucket
+//! and the counters, never a whole member. Buckets keep the value bytes, so
+//! grouping is exact and the hash only routes.
+use super::{Column, Error, Inventory, MAX_PAIRS, Pair, assess, earliest, integer};
+use crate::import::{
+    scratch::Scratch,
+    table::{MAX_TABLE_COLUMNS, MAX_TABLE_ROWS},
+};
+use sha2::{Digest, Sha256};
+use std::collections::BTreeMap;
+
+/// Buckets per inspection, chosen by the first byte of the value's SHA-256.
+pub const BUCKETS: usize = 256;
+/// Largest bucket grouped in memory. Splitting a larger bucket again comes
+/// with incomplete results in a later PR; until then it refuses.
+pub const BUCKET_BYTES: usize = 64 * 1024 * 1024;
+/// Buffered bytes per bucket before they go to the scratch port.
+const FLUSH_BYTES: usize = 64 * 1024;
+/// Member, column, row and length before the value bytes.
+const HEADER_BYTES: usize = 2 + 2 + 8 + 4;
+
+/// Compare one child against every other table, reading each member once.
+///
+/// For every input that [`super::analyze`] accepts, the inventory is the
+/// same: pairs, counts, first rows and assessments. `spill_limit` is the
+/// most bytes this inspection may write to `scratch`.
+/// # Errors
+/// Refuses an invalid selection, incomplete or ragged input, a failing
+/// scratch port and exhausted budgets.
+pub fn analyze<R, E, F, S: Scratch>(
+    child: usize,
+    members: usize,
+    mut open: impl FnMut(usize) -> Result<R, F>,
+    scratch: &mut S,
+    spill_limit: u64,
+) -> Result<Inventory, Error>
+where
+    R: IntoIterator<Item = Result<Vec<String>, E>>,
+{
+    if members < 2 || !(1..=members).contains(&child) {
+        return Err(Error::Selection);
+    }
+    let mut spill = Spill::new(scratch, spill_limit);
+    let mut layout = Layout::new(child, members);
+    for member in std::iter::once(child).chain((1..=members).filter(|n| *n != child)) {
+        let rows = open(member).map_err(|_| Error::Table(member, 1))?;
+        let profiles = spill.member(member, rows)?;
+        layout.add(member, profiles)?;
+    }
+    spill.flush()?;
+    let mut counters = Counters::new(&layout);
+    for bucket in 0..BUCKETS {
+        let bytes = spill.scratch.take(bucket).map_err(|_| Error::Scratch)?;
+        if bytes.len() > BUCKET_BYTES {
+            return Err(Error::Budget);
+        }
+        counters.bucket(&mut layout, &bytes)?;
+    }
+    let mut pairs = counters.pairs(&layout);
+    assess(&mut pairs);
+    Ok(Inventory {
+        version: 1,
+        pairs,
+        paths: None,
+    })
+}
+
+/// Buffers emissions per bucket and hands them to the scratch port.
+struct Spill<'s, S> {
+    scratch: &'s mut S,
+    buffers: Vec<Vec<u8>>,
+    written: u64,
+    limit: u64,
+}
+
+impl<'s, S: Scratch> Spill<'s, S> {
+    fn new(scratch: &'s mut S, limit: u64) -> Self {
+        Self {
+            scratch,
+            buffers: vec![Vec::new(); BUCKETS],
+            written: 0,
+            limit,
+        }
+    }
+
+    /// Reads one member completely, emitting every nonblank cell.
+    fn member<E>(
+        &mut self,
+        member: usize,
+        rows: impl IntoIterator<Item = Result<Vec<String>, E>>,
+    ) -> Result<Vec<Column>, Error> {
+        let mut rows = rows.into_iter();
+        let Some(Ok(header)) = rows.next() else {
+            return Err(Error::Table(member, 1));
+        };
+        let width = header.len();
+        if width == 0 || width > MAX_TABLE_COLUMNS {
+            return Err(Error::Table(member, 1));
+        }
+        let mut profiles: Vec<_> = (1..=width)
+            .map(|column| Column::new(member, column, None))
+            .collect();
+        for (number, row) in (2..).zip(rows) {
+            let row = row.map_err(|_| Error::Table(member, number))?;
+            if number > MAX_TABLE_ROWS || row.len() != width {
+                return Err(Error::Table(member, number));
+            }
+            for (profile, value) in profiles.iter_mut().zip(row) {
+                profile.rows += 1;
+                if value.trim().is_empty() {
+                    profile.blank += 1;
+                } else {
+                    self.emit(member, profile.column, number, &value)?;
+                }
+            }
+        }
+        Ok(profiles)
+    }
+
+    fn emit(&mut self, member: usize, column: usize, row: u64, value: &str) -> Result<(), Error> {
+        let digest = Sha256::digest(value.as_bytes());
+        let bucket = usize::from(digest.as_slice().first().copied().unwrap_or_default());
+        let member = u16::try_from(member).map_err(|_| Error::Selection)?;
+        let column = u16::try_from(column).map_err(|_| Error::Table(member.into(), 1))?;
+        let length = u32::try_from(value.len()).map_err(|_| Error::Budget)?;
+        let record = u64::try_from(HEADER_BYTES + value.len()).map_err(|_| Error::Budget)?;
+        self.written = self.written.saturating_add(record);
+        if self.written > self.limit {
+            return Err(Error::Budget);
+        }
+        // The bucket comes from one byte, and there are 256 buffers.
+        let buffer = self.buffers.get_mut(bucket).ok_or(Error::Budget)?;
+        buffer.extend_from_slice(&member.to_le_bytes());
+        buffer.extend_from_slice(&column.to_le_bytes());
+        buffer.extend_from_slice(&row.to_le_bytes());
+        buffer.extend_from_slice(&length.to_le_bytes());
+        buffer.extend_from_slice(value.as_bytes());
+        if buffer.len() >= FLUSH_BYTES {
+            self.scratch
+                .append(bucket, buffer)
+                .map_err(|_| Error::Scratch)?;
+            buffer.clear();
+        }
+        Ok(())
+    }
+
+    fn flush(&mut self) -> Result<(), Error> {
+        for (bucket, buffer) in self.buffers.iter_mut().enumerate() {
+            if !buffer.is_empty() {
+                self.scratch
+                    .append(bucket, buffer)
+                    .map_err(|_| Error::Scratch)?;
+            }
+            *buffer = Vec::new();
+        }
+        Ok(())
+    }
+}
+
+/// Column profiles and where each parent column sits among all parents.
+struct Layout {
+    child: usize,
+    /// Profiles by member, one-based member minus one.
+    profiles: Vec<Vec<Column>>,
+    /// First parent position of each member; `None` for the child.
+    offsets: Vec<Option<usize>>,
+    /// Parent columns seen so far.
+    parents: usize,
+}
+
+impl Layout {
+    fn new(child: usize, members: usize) -> Self {
+        Self {
+            child,
+            profiles: vec![Vec::new(); members],
+            offsets: vec![None; members],
+            parents: 0,
+        }
+    }
+
+    fn add(&mut self, member: usize, profiles: Vec<Column>) -> Result<(), Error> {
+        let index = member.checked_sub(1).ok_or(Error::Selection)?;
+        if member != self.child {
+            *self.offsets.get_mut(index).ok_or(Error::Selection)? = Some(self.parents);
+            self.parents += profiles.len();
+        }
+        *self.profiles.get_mut(index).ok_or(Error::Selection)? = profiles;
+        // Same order as the pairwise engine: the child, then each peer.
+        if self.child_width().saturating_mul(self.parents) > MAX_PAIRS {
+            return Err(Error::Budget);
+        }
+        Ok(())
+    }
+
+    fn child_width(&self) -> usize {
+        self.child
+            .checked_sub(1)
+            .and_then(|index| self.profiles.get(index))
+            .map_or(0, Vec::len)
+    }
+
+    fn profile(&mut self, member: usize, column: usize) -> Option<&mut Column> {
+        self.profiles
+            .get_mut(member.checked_sub(1)?)?
+            .get_mut(column.checked_sub(1)?)
+    }
+
+    fn parent(&self, member: usize, column: usize) -> Option<usize> {
+        let offset = (*self.offsets.get(member.checked_sub(1)?)?)?;
+        Some(offset + column.checked_sub(1)?)
+    }
+}
+
+/// Rows of one value in one column.
+#[derive(Clone, Copy)]
+struct Occurrence {
+    count: u64,
+    first: u64,
+}
+
+/// Counters for one child column and one parent column.
+#[derive(Clone, Copy, Default)]
+struct Counter {
+    matched: u64,
+    multiple: u64,
+    first_match: Option<(u64, u64)>,
+    first_multiple: Option<u64>,
+    first_orphan: Option<u64>,
+}
+
+/// Every child and parent column pair, filled one value at a time.
+struct Counters {
+    parents: usize,
+    pairs: Vec<Counter>,
+    present: Vec<bool>,
+}
+
+type Holder = (u16, u16, Occurrence);
+
+impl Counters {
+    fn new(layout: &Layout) -> Self {
+        Self {
+            parents: layout.parents,
+            pairs: vec![Counter::default(); layout.child_width() * layout.parents],
+            present: vec![false; layout.parents],
+        }
+    }
+
+    /// Groups one bucket by value and counts each value once.
+    fn bucket(&mut self, layout: &mut Layout, bytes: &[u8]) -> Result<(), Error> {
+        let mut groups: BTreeMap<(&[u8], u16, u16), Occurrence> = BTreeMap::new();
+        let mut rest = bytes;
+        while !rest.is_empty() {
+            let (record, tail) = decode(rest).ok_or(Error::Scratch)?;
+            rest = tail;
+            let (value, member, column, row) = record;
+            groups
+                .entry((value, member, column))
+                .and_modify(|o| {
+                    o.count += 1;
+                    o.first = o.first.min(row);
+                })
+                .or_insert(Occurrence {
+                    count: 1,
+                    first: row,
+                });
+        }
+        let mut holders: Vec<Holder> = Vec::new();
+        let mut current: Option<&[u8]> = None;
+        for ((value, member, column), occurrence) in groups {
+            if current.is_some_and(|c| c != value) {
+                self.value(layout, current.unwrap_or_default(), &holders);
+                holders.clear();
+            }
+            current = Some(value);
+            holders.push((member, column, occurrence));
+        }
+        if let Some(value) = current {
+            self.value(layout, value, &holders);
+        }
+        Ok(())
+    }
+
+    /// Updates profiles and every pair for one distinct value.
+    fn value(&mut self, layout: &mut Layout, value: &[u8], holders: &[Holder]) {
+        let numeric = std::str::from_utf8(value).is_ok_and(integer);
+        for &(member, column, _) in holders {
+            if let Some(profile) = layout.profile(member.into(), column.into()) {
+                profile.distinct += 1;
+                profile.numeric_only &= numeric;
+            }
+        }
+        let parents: Vec<_> = holders
+            .iter()
+            .filter_map(|&(member, column, o)| {
+                Some((layout.parent(member.into(), column.into())?, o))
+            })
+            .collect();
+        for &(parent, _) in &parents {
+            if let Some(slot) = self.present.get_mut(parent) {
+                *slot = true;
+            }
+        }
+        let child = holders
+            .iter()
+            .filter(|(member, ..)| usize::from(*member) == layout.child);
+        for &(_, column, rows) in child {
+            let Some(index) = usize::from(column).checked_sub(1) else {
+                continue;
+            };
+            let start = index * self.parents;
+            let Some(row) = self.pairs.get_mut(start..start + self.parents) else {
+                continue;
+            };
+            for &(parent, target) in &parents {
+                let Some(counter) = row.get_mut(parent) else {
+                    continue;
+                };
+                if target.count == 1 {
+                    counter.matched += rows.count;
+                    earliest(&mut counter.first_match, (rows.first, target.first));
+                } else {
+                    counter.multiple += rows.count;
+                    earliest(&mut counter.first_multiple, rows.first);
+                }
+            }
+            for (counter, present) in row.iter_mut().zip(&self.present) {
+                if !present {
+                    earliest(&mut counter.first_orphan, rows.first);
+                }
+            }
+        }
+        for &(parent, _) in &parents {
+            if let Some(slot) = self.present.get_mut(parent) {
+                *slot = false;
+            }
+        }
+    }
+
+    /// Pairs in the pairwise engine's order: each peer, child column, parent column.
+    fn pairs(&self, layout: &Layout) -> Vec<Pair> {
+        let empty = Vec::new();
+        let child = layout
+            .child
+            .checked_sub(1)
+            .and_then(|index| layout.profiles.get(index))
+            .unwrap_or(&empty);
+        let mut pairs = Vec::new();
+        for (member, columns) in (1..).zip(&layout.profiles) {
+            if member == layout.child {
+                continue;
+            }
+            for (index, child) in child.iter().enumerate() {
+                for parent in columns {
+                    let Some(position) = layout.parent(member, parent.column) else {
+                        continue;
+                    };
+                    let counter = self
+                        .pairs
+                        .get(index * self.parents + position)
+                        .copied()
+                        .unwrap_or_default();
+                    pairs.push(pair(*child, *parent, counter));
+                }
+            }
+        }
+        pairs
+    }
+}
+
+fn pair(child: Column, parent: Column, counter: Counter) -> Pair {
+    let nonblank = child.rows.saturating_sub(child.blank);
+    Pair {
+        child,
+        parent,
+        matched: counter.matched,
+        orphans: nonblank.saturating_sub(counter.matched + counter.multiple),
+        multiple: counter.multiple,
+        first_match: counter.first_match,
+        first_orphan: counter.first_orphan,
+        first_multiple: counter.first_multiple,
+        cardinality: None,
+        competing: false,
+        assessment: super::Assessment::Unmapped,
+    }
+}
+
+/// Value bytes, member, column and row of one emitted cell.
+type Record<'a> = (&'a [u8], u16, u16, u64);
+
+/// One record, then the rest.
+fn decode(bytes: &[u8]) -> Option<(Record<'_>, &[u8])> {
+    let (member, rest) = bytes.split_first_chunk::<2>()?;
+    let (column, rest) = rest.split_first_chunk::<2>()?;
+    let (row, rest) = rest.split_first_chunk::<8>()?;
+    let (length, rest) = rest.split_first_chunk::<4>()?;
+    let length = usize::try_from(u32::from_le_bytes(*length)).ok()?;
+    let value = rest.get(..length)?;
+    let rest = rest.get(length..)?;
+    let record = (
+        value,
+        u16::from_le_bytes(*member),
+        u16::from_le_bytes(*column),
+        u64::from_le_bytes(*row),
+    );
+    Some((record, rest))
+}

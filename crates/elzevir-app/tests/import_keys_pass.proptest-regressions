@@ -1,0 +1,7 @@
+# Seeds for failure cases proptest has generated in the past. It is
+# automatically read and these particular cases re-run before any
+# novel cases are generated.
+#
+# It is recommended to check this file in to source control so that
+# everyone who runs the test benefits from these saved cases.
+cc e3b0e953fb0b60fb0f9212dab00dd92fbb22eaffeaa3941ce24cfb5f71715d82 # shrinks to (tables, child) = ([[["h1"]], [["h1", "h2"], ["X7", "1"]]], 2)
