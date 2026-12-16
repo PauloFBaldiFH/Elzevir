@@ -94,6 +94,7 @@ pub(super) fn inspect(
         "description-fields",
         VERSION,
         evidence::VERSION,
+        evidence::DEFINITION,
         elzevir_data::bibframe::ontology().source_sha256,
         scope.batch,
         scope.revision,
