@@ -11,6 +11,8 @@ Started with a8ba1f07. Added the field contract and acceptance tests. Chromium
 failed on the unchanged server because the alert lacked the candidate.
 Acceptance contract cb21085c. The HTTP test also reproduced the generic alert.
 Added the domain calculation, guarded review, localized alert and per-row requests.
+Implementation 8f64af3a. Clippy flagged a test clone. Use Arc::clone and rerun.
+Python tooling (62), formatting, syntax, vocabulary extraction and deny passed.
 
 ## Next
 Finish workspace and browser checks, recheck main and remove this file.

@@ -185,7 +185,7 @@ async fn the_isbn_field_of_a_new_instance_names_the_stored_one() {
 #[tokio::test]
 async fn a_check_digit_candidate_never_names_a_stored_instance_or_changes_the_value() {
     let editor = Arc::new(common::Editor::default());
-    let app = router(with_dom_casmurro(editor.clone()));
+    let app = router(with_dom_casmurro(Arc::clone(&editor)));
     let session = signed_in(&app).await;
     let before = edits(&editor);
     let uri = "/equipe/acervo/isbn?q=978-85-359-1066-8&nova=1";
