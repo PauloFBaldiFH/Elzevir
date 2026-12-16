@@ -1104,6 +1104,10 @@ fn check_junction_plan(
 }
 
 #[test]
+#[expect(
+    clippy::too_many_lines,
+    reason = "one staged set crosses every key reader in the CLI and staff"
+)]
 fn key_evidence_in_cli_and_staff_uses_every_verified_member() {
     let dir = tempfile::tempdir().unwrap();
     account(dir.path());
@@ -1198,6 +1202,7 @@ fn key_evidence_in_cli_and_staff_uses_every_verified_member() {
         assert_inspection_page(&page, &cli);
     }
     let original = dir.path().join("imports").join(id).join("original");
+    assert!(!original.with_file_name("key-scratch").exists());
     let mut bytes = std::fs::read(&original).unwrap();
     *bytes.last_mut().unwrap() = b'X';
     std::fs::write(original, bytes).unwrap();

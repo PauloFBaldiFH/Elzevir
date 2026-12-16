@@ -75,6 +75,17 @@ pub struct Scope<'a> {
     pub origin: &'a str,
 }
 
+/// Temporary storage for key discovery and the most bytes it may hold.
+pub struct Spill<'a> {
+    /// Bucket storage owned by the caller for this inspection only.
+    pub scratch: &'a mut dyn super::scratch::Scratch,
+    /// Spill budget: the smaller of the inspection budget and the quota left.
+    pub limit: u64,
+}
+
+/// Spill budget for inspections that keep their buckets in memory.
+pub const MEMORY_SPILL_BYTES: u64 = 64 * 1024 * 1024;
+
 /// Shared inspection parameters with reader-specific plans.
 pub struct Request(Selection);
 
@@ -120,7 +131,8 @@ impl Request {
         )))
     }
 
-    /// Inspect a verified set and compare any plan against current evidence.
+    /// Inspect a verified set and compare any plan against current evidence,
+    /// keeping key discovery buckets in memory.
     /// # Errors
     /// An incomplete read or exhausted budget invalidates the whole report.
     pub fn read_set<R: BufRead>(
@@ -128,13 +140,33 @@ impl Request {
         member: usize,
         count: usize,
         scope: Scope<'_>,
+        open: impl FnMut(usize) -> Result<R, String>,
+    ) -> Result<Report, String> {
+        let mut scratch = super::scratch::MemoryScratch::default();
+        let spill = Spill {
+            scratch: &mut scratch,
+            limit: MEMORY_SPILL_BYTES,
+        };
+        self.read_set_with(member, count, scope, spill, open)
+    }
+
+    /// Inspect a verified set with caller-owned scratch storage for key discovery.
+    /// # Errors
+    /// An incomplete read, a failing scratch store or an exhausted budget
+    /// invalidates the whole report.
+    pub fn read_set_with<R: BufRead>(
+        self,
+        member: usize,
+        count: usize,
+        scope: Scope<'_>,
+        spill: Spill<'_>,
         mut open: impl FnMut(usize) -> Result<R, String>,
     ) -> Result<Report, String> {
         match self.0 {
             Selection::Columns(d, plan) => fields::inspect(open(member)?, d, scope, member, plan),
-            Selection::Other(reader) => read_set(member, count, reader, open),
+            Selection::Other(reader) => read_set_with(member, count, reader, spill, open),
             Selection::Roles(d, plan) => {
-                let mut report = read_set(member, count, Reader::Roles(d), open)?;
+                let mut report = read_set_with(member, count, Reader::Roles(d), spill, open)?;
                 if let Report::Roles {
                     inventory, mapping, ..
                 } = &mut report
@@ -209,15 +241,35 @@ pub enum Report {
     },
 }
 
-/// Read a selected member and, for key discovery, all its peers in one set.
+/// Read a selected member and, for key discovery, all its peers in one set,
+/// keeping key discovery buckets in memory.
 /// # Errors
 /// Returns no report if any required input or comparison fails.
 pub fn read_set<R: BufRead>(
     member: usize,
     count: usize,
     reader: Reader,
+    open: impl FnMut(usize) -> Result<R, String>,
+) -> Result<Report, String> {
+    let mut scratch = super::scratch::MemoryScratch::default();
+    let spill = Spill {
+        scratch: &mut scratch,
+        limit: MEMORY_SPILL_BYTES,
+    };
+    read_set_with(member, count, reader, spill, open)
+}
+
+/// Read a selected member and its peers with caller-owned scratch storage.
+/// # Errors
+/// Returns no report if any required input or comparison fails.
+pub fn read_set_with<R: BufRead>(
+    member: usize,
+    count: usize,
+    reader: Reader,
+    spill: Spill<'_>,
     mut open: impl FnMut(usize) -> Result<R, String>,
 ) -> Result<Report, String> {
+    let Spill { scratch, limit } = spill;
     let (Reader::Keys(delimiter) | Reader::Composite(delimiter) | Reader::Roles(delimiter)) =
         reader
     else {
@@ -239,7 +291,7 @@ pub fn read_set<R: BufRead>(
     }
     let inventory = match reader {
         Reader::Composite(_) => evidence::keys::discover(member, count, rows),
-        _ => evidence::keys::analyze(member, count, rows),
+        _ => evidence::keys::pass::analyze(member, count, rows, scratch, limit),
     }
     .map_err(|e| e.to_string())?;
     Ok(Report::Keys {
