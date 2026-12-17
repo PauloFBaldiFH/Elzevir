@@ -31,6 +31,7 @@
     <th scope="col">{{ t.get("vendors-name") }}</th>
     <th scope="col">{{ t.get("vendors-state") }}</th>
     <th scope="col">{{ t.get("vendors-contacts") }}</th>
+    {% if invoices %}<th scope="col">{{ t.get("vendors-invoices") }}</th>{% endif %}
   </tr></thead>
   <tbody>
   {% for row in rows %}
@@ -38,6 +39,7 @@
     <th scope="row"><a class="currency-link vendor-name" href="{{ row.href }}">{{ row.name }}</a>{% if !row.other_names.is_empty() %}<span class="vendor-other-names">{{ row.other_names }}</span>{% endif %}</th>
     <td>{% if row.active %}<span class="currency-state state-active">{{ t.get("vendors-active") }}</span>{% else %}<span class="currency-state state-archived">{{ t.get("vendors-inactive") }}</span>{% endif %}</td>
     <td class="vendor-contact-count">{{ row.contacts }}</td>
+    {% if let Some(text) = row.invoices %}<td class="vendor-contact-count">{{ text }}</td>{% endif %}
   </tr>
   {% endfor %}
   </tbody>

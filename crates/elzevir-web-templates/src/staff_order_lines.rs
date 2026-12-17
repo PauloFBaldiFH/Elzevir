@@ -205,6 +205,21 @@ pub struct StaffOrderLine<'a> {
     pub form: Option<OrderLineForm>,
     /// The button that removes a stored line that may be.
     pub remove: Option<OrderLineRemoval>,
+    /// The form that cancels a stored line that may be (item 19).
+    pub cancel: Option<OrderLineCancelling>,
+}
+
+/// The form that cancels a line (docs/specs/acquisitions/orders.md, item 19).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct OrderLineCancelling {
+    /// Where it is sent.
+    pub action: String,
+    /// The version read.
+    pub row_version: i64,
+    /// The library's reasons, by id and name.
+    pub reasons: Vec<(i64, String)>,
+    /// Whether the line still has a record that may be deleted with it.
+    pub record: bool,
 }
 
 /// The removal of a line.

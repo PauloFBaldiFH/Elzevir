@@ -87,7 +87,23 @@ providers and Koha. A checksum cannot establish the correct replacement.
   match keys and reindex effect. Audit the operator and exact correction once.
 - A lost reply requires a fresh review and inspection of history. Never
   resubmit automatically. A stale command cannot apply at a newer revision.
-  There is no multi-record commit or automatic acceptance of other findings.
+  This single-row protocol remains available.
+
+### Verified subset (IA9c)
+
+The same proposal endpoint also accepts `action: "batch"` with `rows`
+containing one to five preview inputs, one per distinct Instance. Keep the
+1 KiB limit. Validate the entire selection before issuing one session token.
+Return the count, publication verification instructions, edition titles,
+revisions, positions, schemes and exact before/after values from the server.
+Reject stale rows and duplicate editions. Unselected findings stay untouched.
+
+Use the same single-use decision and deadline. Commit multiple corrections in
+one writer savepoint with the same per-row checks as IA9b. A stale revision,
+lost grant or key collision (including within the selection) rolls back
+every change, match key, history link and reindex effect. Record one audit
+event with the approved transcriptions linked to every affected Instance.
+One-row decisions retain the original command and audit format.
 
 ## 2. Origin in Koha
 

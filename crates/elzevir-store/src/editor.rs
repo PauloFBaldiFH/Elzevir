@@ -13,6 +13,7 @@ impl CatalogEditor for ElzevirStore {
     fn apply(&self, actor: StaffId, edit: Edit) -> Result<CatalogOutput, EditFailed> {
         let command = match edit {
             Edit::Work(update) => CatalogCommand::UpdateWork(Box::new(update)),
+            Edit::ConfirmIdentifiers(changes) => CatalogCommand::ConfirmIdentifiers(changes),
             Edit::ConfirmIdentifier(change) => CatalogCommand::ConfirmIdentifier(change),
             Edit::Instance(update) => CatalogCommand::UpdateInstance(Box::new(update)),
             Edit::NewRecord(record) => CatalogCommand::AddRecord(record),

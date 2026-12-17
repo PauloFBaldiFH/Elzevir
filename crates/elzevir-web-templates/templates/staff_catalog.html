@@ -78,24 +78,27 @@
   <p class="muted">{{ t.get("identifier-review-hint") }}</p>
   <p role="status"></p>
   <form method="dialog"><button autofocus>{{ t.get("bar-close") }}</button></form>
-  <ol></ol>
   <template>
-    <button type="button" class="identifier-correct">{{ t.get("identifier-correct") }}</button>
-    <form class="identifier-proposal" hidden data-invalid="{{ t.get("identifier-invalid") }}"
+    <form class="identifier-proposal" data-invalid="{{ t.get("identifier-invalid") }}"
           data-conflict="{{ t.get("identifier-conflict") }}" data-uncertain="{{ t.get("identifier-uncertain") }}"
           data-saved="{{ t.get("identifier-saved") }}">
-      <div>
-        <label>{{ t.get("identifier-transcribe") }}<input required maxlength="64" autocomplete="off"></label>
-        <button type="submit">{{ t.get("identifier-compare") }}</button>
-      </div>
+      <ol></ol>
+      <button type="submit" hidden>{{ t.get("identifier-compare") }}</button>
       <section hidden>
-        <dl><dt>{{ t.get("identifier-stored") }}</dt><dd></dd>
-            <dt>{{ t.get("identifier-proposed") }}</dt><dd></dd></dl>
+        <p></p>
+        <ol></ol>
+        <button type="button" class="identifier-reject">{{ t.get("identifier-reject") }}</button>
         <button type="button" class="identifier-approve">{{ t.get("identifier-approve") }}</button>
       </section>
-      <button type="button" class="identifier-reject">{{ t.get("identifier-reject") }}</button>
       <p role="alert"></p>
     </form>
+    <button type="button" class="identifier-correct">{{ t.get("identifier-correct") }}</button>
+    <div hidden>
+      <label>{{ t.get("identifier-transcribe") }}<input required maxlength="64" autocomplete="off" disabled></label>
+      <button type="button" class="identifier-remove">{{ t.get("identifier-remove") }}</button>
+    </div>
+    <dl><dt>{{ t.get("identifier-stored") }}</dt><dd></dd>
+        <dt>{{ t.get("identifier-proposed") }}</dt><dd></dd></dl>
   </template>
 </dialog>
 {% endif %}

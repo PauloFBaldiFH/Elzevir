@@ -445,6 +445,24 @@ const INDEX_INTERVAL: Duration = Duration::from_secs(1);
 /// commits took a fifth of an import with its index (task 9.9).
 const INDEX_BATCH: NonZeroUsize = NonZeroUsize::new(8192).unwrap();
 
+/// Most threads the server keeps for blocking work (store reads, searches, rendering):
+/// eight per core, between 32 and 128. Tokio's own limit is 512, and under a burst every
+/// one of those threads keeps its stack and its allocator heap after the burst
+/// (docs/performance/2026-12-otimizacao.md, step 1).
+fn blocking_threads(cores: NonZeroUsize) -> usize {
+    cores.get().saturating_mul(8).clamp(32, 128)
+}
+
+/// The server's async runtime, with its blocking pool capped by [`blocking_threads`].
+fn server_runtime() -> Result<tokio::runtime::Runtime, String> {
+    let cores = std::thread::available_parallelism().unwrap_or(NonZeroUsize::MIN);
+    tokio::runtime::Builder::new_multi_thread()
+        .enable_all()
+        .max_blocking_threads(blocking_threads(cores))
+        .build()
+        .map_err(|e| e.to_string())
+}
+
 /// Opens the search index in `data_dir/index`.
 fn open_index(data_dir: &Path) -> Result<(TantivyIndex, Parallelism), String> {
     let cores = std::thread::available_parallelism().unwrap_or(NonZeroUsize::MIN);
@@ -802,6 +820,7 @@ fn web_config(settings: &server_config::Settings, loaded: &config::Loaded) -> We
         record_local_use: loaded.record_local_use,
         fund_values: loaded.fund_values,
         items_made: loaded.items_made,
+        receipt_item_statuses: loaded.receipt_item_statuses,
         marc_order: loaded.marc_order.clone(),
         enrolment_renewal_base: loaded.enrolment_renewal_base,
         patron_details: loaded.patron_details,
@@ -939,6 +958,8 @@ fn web_app(
     .with_vendors(Arc::clone(store) as _)
     .with_baskets(Arc::clone(store) as _)
     .with_order_lines(Arc::clone(store) as _)
+    .with_invoices(Arc::clone(store) as _)
+    .with_late_orders(Arc::clone(store) as _)
     .with_library_lists(Arc::clone(store) as _)
     .with_patron_lists(Arc::clone(store) as _)
     .with_print_settings(Arc::clone(store) as _)
@@ -1270,7 +1291,7 @@ fn serve_controlled(
                 loaded.phone.clone(),
             ),
         )?;
-        let runtime = tokio::runtime::Runtime::new().map_err(|e| e.to_string())?;
+        let runtime = server_runtime()?;
         let mut runs = background.spawn(&runtime, &store, &settings.lang, (&instance, control))?;
         runs.push(runtime.spawn(import_expiry_run::run(
             data_dir.clone(),
@@ -1520,6 +1541,28 @@ fn panel_text(value: &str, limit: usize) -> String {
         })
         .take(limit)
         .collect()
+}
+
+#[cfg(test)]
+mod runtime_tests {
+    use super::*;
+
+    #[test]
+    fn blocking_threads_follow_the_cores_within_bounds() {
+        let of = |cores: usize| blocking_threads(NonZeroUsize::new(cores).unwrap());
+        assert_eq!(of(1), 32);
+        assert_eq!(of(4), 32);
+        assert_eq!(of(8), 64);
+        assert_eq!(of(16), 128);
+        assert_eq!(of(96), 128);
+    }
+
+    #[test]
+    fn the_server_runtime_runs_blocking_work() {
+        let runtime = server_runtime().unwrap();
+        let answer = runtime.block_on(async { tokio::task::spawn_blocking(|| 7).await });
+        assert_eq!(answer.unwrap(), 7);
+    }
 }
 
 #[cfg(test)]

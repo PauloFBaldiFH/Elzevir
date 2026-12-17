@@ -1056,6 +1056,42 @@ fn migration_186_gives_the_contracts_permission_to_vendors_holders_and_runs_agai
 }
 
 #[test]
+fn migration_203_gives_delete_baskets_to_administration_holders_and_runs_again() {
+    let mut connection = Connection::open_in_memory().unwrap();
+    migrate_range(&mut connection, 0, 60, true).unwrap();
+    migrate_range(&mut connection, 60, 202, false).unwrap();
+    connection
+        .execute_batch(
+            "INSERT INTO staff_accounts (id, login, password_hash) VALUES
+                 (1, 'chefia', ''), (2, 'compras', '');
+             INSERT INTO staff_permissions (staff_id, permission) VALUES
+                 (1, 'administration'), (2, 'orders');
+             INSERT INTO staff_profiles (id, name) VALUES (1, 'Chefia'), (2, 'Compras');
+             INSERT INTO staff_profile_permissions (profile_id, permission) VALUES
+                 (1, 'administration'), (2, 'orders');",
+        )
+        .unwrap();
+    let holders = |connection: &Connection, sql: &str| -> Vec<i64> {
+        let mut statement = connection.prepare(sql).unwrap();
+        statement
+            .query_map([], |row| row.get(0))
+            .unwrap()
+            .map(Result::unwrap)
+            .collect()
+    };
+    let accounts = "SELECT staff_id FROM staff_permissions
+                    WHERE permission = 'delete_baskets' ORDER BY 1";
+    let profiles = "SELECT profile_id FROM staff_profile_permissions
+                    WHERE permission = 'delete_baskets' ORDER BY 1";
+    for _ in 0..2 {
+        // The step runs again, for fixtures that rebuild an older schema.
+        migrate_range(&mut connection, 202, 203, false).unwrap();
+        assert_eq!(holders(&connection, accounts), [1]);
+        assert_eq!(holders(&connection, profiles), [1]);
+    }
+}
+
+#[test]
 fn migration_190_gives_the_order_permissions_to_administration_holders_and_runs_again() {
     let mut connection = Connection::open_in_memory().unwrap();
     migrate_range(&mut connection, 0, 60, true).unwrap();
@@ -1090,6 +1126,40 @@ fn migration_190_gives_the_order_permissions_to_administration_holders_and_runs_
     // The step runs again, for fixtures that rebuild an older schema.
     migrate_range(&mut connection, 189, 190, false).unwrap();
     assert_eq!(holders(&connection, accounts), granted);
+}
+
+#[test]
+fn migration_200_gives_receiving_to_administration_holders_and_runs_again() {
+    let mut connection = Connection::open_in_memory().unwrap();
+    migrate_range(&mut connection, 0, 60, true).unwrap();
+    migrate_range(&mut connection, 60, 199, false).unwrap();
+    connection
+        .execute_batch(
+            "INSERT INTO staff_accounts (id, login, password_hash) VALUES
+                 (1, 'chefia', ''), (2, 'compras', '');
+             INSERT INTO staff_permissions (staff_id, permission) VALUES
+                 (1, 'administration'), (2, 'orders');
+             INSERT INTO staff_profiles (id, name) VALUES (1, 'Chefia'), (2, 'Compras');
+             INSERT INTO staff_profile_permissions (profile_id, permission) VALUES
+                 (1, 'administration'), (2, 'orders');",
+        )
+        .unwrap();
+    migrate_range(&mut connection, 199, 200, false).unwrap();
+    let holders = |connection: &Connection, sql: &str| -> Vec<i64> {
+        let mut statement = connection.prepare(sql).unwrap();
+        statement
+            .query_map([], |row| row.get(0))
+            .unwrap()
+            .map(Result::unwrap)
+            .collect()
+    };
+    let accounts = "SELECT staff_id FROM staff_permissions WHERE permission = 'receive'";
+    let profiles = "SELECT profile_id FROM staff_profile_permissions WHERE permission = 'receive'";
+    assert_eq!(holders(&connection, accounts), [1]);
+    assert_eq!(holders(&connection, profiles), [1]);
+    // The step runs again, for fixtures that rebuild an older schema.
+    migrate_range(&mut connection, 199, 200, false).unwrap();
+    assert_eq!(holders(&connection, accounts), [1]);
 }
 
 #[test]
@@ -1237,4 +1307,126 @@ fn migration_196_keeps_import_lineage_as_long_as_the_record() {
         .collect::<Result<_, _>>()
         .unwrap();
     assert_eq!(left, vec![2]);
+}
+
+#[test]
+fn migration_199_gives_the_invoice_permissions_to_administration_holders_and_runs_again() {
+    let mut connection = Connection::open_in_memory().unwrap();
+    migrate_range(&mut connection, 0, 60, true).unwrap();
+    migrate_range(&mut connection, 60, 198, false).unwrap();
+    connection
+        .execute_batch(
+            "INSERT INTO staff_accounts (id, login, password_hash) VALUES
+                 (1, 'chefia', ''), (2, 'compras', '');
+             INSERT INTO staff_permissions (staff_id, permission) VALUES
+                 (1, 'administration'), (2, 'orders');
+             INSERT INTO staff_profiles (id, name) VALUES (1, 'Chefia'), (2, 'Compras');
+             INSERT INTO staff_profile_permissions (profile_id, permission) VALUES
+                 (1, 'administration'), (2, 'orders');",
+        )
+        .unwrap();
+    migrate_range(&mut connection, 198, 199, false).unwrap();
+    let holders = |connection: &Connection, sql: &str| -> Vec<(i64, String)> {
+        let mut statement = connection.prepare(sql).unwrap();
+        statement
+            .query_map([], |row| Ok((row.get(0)?, row.get(1)?)))
+            .unwrap()
+            .map(Result::unwrap)
+            .collect()
+    };
+    let accounts = "SELECT staff_id, permission FROM staff_permissions
+                    WHERE permission LIKE '%invoices' ORDER BY 1, 2";
+    let profiles = "SELECT profile_id, permission FROM staff_profile_permissions
+                    WHERE permission LIKE '%invoices' ORDER BY 1, 2";
+    let granted = [
+        (1, "delete_invoices".to_owned()),
+        (1, "invoices".to_owned()),
+        (1, "reopen_invoices".to_owned()),
+    ];
+    assert_eq!(holders(&connection, accounts), granted);
+    assert_eq!(holders(&connection, profiles), granted);
+    // The step runs again, for fixtures that rebuild an older schema.
+    migrate_range(&mut connection, 198, 199, false).unwrap();
+    assert_eq!(holders(&connection, accounts), granted);
+}
+
+#[test]
+fn migration_201_keeps_adjustments_with_their_invoice_and_runs_again() {
+    let mut connection = Connection::open_in_memory().unwrap();
+    migrate_range(&mut connection, 0, 60, true).unwrap();
+    migrate_range(&mut connection, 60, 201, false).unwrap();
+    connection
+        .execute_batch(
+            "INSERT INTO vendors (id, name, active, notes) VALUES (1, 'Livraria', 1, '');
+             INSERT INTO invoices (id, vendor_id, number, number_key) VALUES (1, 1, 'A', 'a');
+             INSERT INTO invoice_adjustments (invoice_id, amount, reason, encumber_while_open)
+                 VALUES (1, -2500000, NULL, 0), (1, 0, 'Desconto', 1);
+             INSERT INTO adjustment_reasons (name, name_key) VALUES ('Desconto', 'desconto');",
+        )
+        .unwrap();
+    // Neither an amount nor a reason is not kept.
+    assert!(
+        connection
+            .execute(
+                "INSERT INTO invoice_adjustments (invoice_id, amount, encumber_while_open)
+                 VALUES (1, 0, 0)",
+                [],
+            )
+            .is_err()
+    );
+    // A reason's key is unique.
+    assert!(
+        connection
+            .execute(
+                "INSERT INTO adjustment_reasons (name, name_key) VALUES ('DESCONTO', 'desconto')",
+                [],
+            )
+            .is_err()
+    );
+    connection
+        .execute("DELETE FROM invoices WHERE id = 1", [])
+        .unwrap();
+    let left: i64 = connection
+        .query_row("SELECT count(*) FROM invoice_adjustments", [], |row| {
+            row.get(0)
+        })
+        .unwrap();
+    assert_eq!(left, 0, "adjustments go with their invoice");
+    // The step runs again, for fixtures that rebuild an older schema.
+    migrate_range(&mut connection, 200, 201, false).unwrap();
+}
+
+#[test]
+fn migration_202_gives_merging_invoices_to_administration_holders_and_runs_again() {
+    let mut connection = Connection::open_in_memory().unwrap();
+    migrate_range(&mut connection, 0, 60, true).unwrap();
+    migrate_range(&mut connection, 60, 201, false).unwrap();
+    connection
+        .execute_batch(
+            "INSERT INTO staff_accounts (id, login, password_hash) VALUES
+                 (1, 'chefia', ''), (2, 'notas', '');
+             INSERT INTO staff_permissions (staff_id, permission) VALUES
+                 (1, 'administration'), (2, 'invoices');
+             INSERT INTO staff_profiles (id, name) VALUES (1, 'Chefia'), (2, 'Notas');
+             INSERT INTO staff_profile_permissions (profile_id, permission) VALUES
+                 (1, 'administration'), (2, 'invoices');",
+        )
+        .unwrap();
+    migrate_range(&mut connection, 201, 202, false).unwrap();
+    let holders = |connection: &Connection, sql: &str| -> Vec<i64> {
+        let mut statement = connection.prepare(sql).unwrap();
+        statement
+            .query_map([], |row| row.get(0))
+            .unwrap()
+            .map(Result::unwrap)
+            .collect()
+    };
+    let accounts = "SELECT staff_id FROM staff_permissions WHERE permission = 'merge_invoices'";
+    let profiles =
+        "SELECT profile_id FROM staff_profile_permissions WHERE permission = 'merge_invoices'";
+    assert_eq!(holders(&connection, accounts), [1]);
+    assert_eq!(holders(&connection, profiles), [1]);
+    // The step runs again, for fixtures that rebuild an older schema.
+    migrate_range(&mut connection, 201, 202, false).unwrap();
+    assert_eq!(holders(&connection, accounts), [1]);
 }

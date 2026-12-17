@@ -1,0 +1,61 @@
+{% extends "staff_base.html" %}
+{% block scope %}{% endblock %}
+{% block title %}{{ t.get("invoices-title") }}{% endblock %}
+{% block content %}
+<div class="currencies vendors invoices">
+<div class="vendors-head">
+  <h1>{{ t.get("invoices-title") }}</h1>
+  {% if let Some(url) = new_invoice %}<a class="vendors-add" href="{{ url }}">{{ t.get("invoices-new") }}</a>{% endif %}
+</div>
+{% for notice in notices %}<p class="codes-alert{% if notice.refused %} codes-refused{% endif %}" role="{% if notice.refused %}alert{% else %}status{% endif %}">{{ notice.text }}</p>{% endfor %}
+<form class="currency-form invoice-filter" method="get" action="/equipe/aquisicao/notas-fiscais" role="search" aria-label="{{ t.get("invoices-filter") }}">
+  <div class="currency-fields vendor-fields">
+    <label class="currency-field"><span>{{ t.get("invoice-vendor") }}</span><select name="fornecedor">{% for choice in filter.vendors %}<option value="{{ choice.value }}"{% if choice.selected %} selected{% endif %}>{{ choice.label }}</option>{% endfor %}</select></label>
+    <label class="currency-field"><span>{{ t.get("invoice-number") }}</span><input type="search" name="numero" value="{{ filter.number }}" maxlength="100" autocomplete="off"></label>
+    <label class="currency-field"><span>{{ t.get("invoices-shipped-from") }}</span><input type="date" name="envio_de" value="{{ filter.shipped_from }}"></label>
+    <label class="currency-field"><span>{{ t.get("invoices-shipped-to") }}</span><input type="date" name="envio_ate" value="{{ filter.shipped_to }}"></label>
+    <label class="currency-field"><span>{{ t.get("invoices-billed-from") }}</span><input type="date" name="cobranca_de" value="{{ filter.billed_from }}"></label>
+    <label class="currency-field"><span>{{ t.get("invoices-billed-to") }}</span><input type="date" name="cobranca_ate" value="{{ filter.billed_to }}"></label>
+    <label class="currency-field"><span>{{ t.get("invoice-state") }}</span><select name="situacao">{% for choice in filter.states %}<option value="{{ choice.value }}"{% if choice.selected %} selected{% endif %}>{{ choice.label }}</option>{% endfor %}</select></label>
+  </div>
+  <div class="currency-buttons"><button type="submit">{{ t.get("invoices-filter") }}</button></div>
+</form>
+<p class="form-hint">{{ count }}</p>
+{% if !rows.is_empty() %}
+{% if let Some(url) = merge %}<form class="invoice-merge-pick" method="get" action="{{ url }}">{% endif %}
+<table class="currency-table invoice-table">
+  <thead><tr>
+    {% if merge.is_some() %}<th scope="col"><span class="visually-hidden">{{ t.get("invoice-merge-choose") }}</span></th>{% endif %}
+    <th scope="col">{{ t.get("invoice-number") }}</th>
+    <th scope="col">{{ t.get("invoice-vendor") }}</th>
+    <th scope="col">{{ t.get("invoice-shipped") }}</th>
+    <th scope="col">{{ t.get("invoice-billed") }}</th>
+    <th scope="col" class="currency-rate">{{ t.get("invoice-shipping") }}</th>
+    <th scope="col">{{ t.get("invoice-state") }}</th>
+  </tr></thead>
+  <tbody>
+  {% for row in rows %}
+  <tr>
+    {% if merge.is_some() %}<td><input type="checkbox" name="nota" value="{{ row.id }}" aria-label="{{ t.get_with("invoice-merge-choose-one", "number", row.number) }}"></td>{% endif %}
+    <th scope="row"><a class="currency-link" href="{{ row.href }}">{{ row.number }}</a></th>
+    <td data-label="{{ t.get("invoice-vendor") }}">{{ row.vendor }}</td>
+    <td data-label="{{ t.get("invoice-shipped") }}">{{ row.shipped }}</td>
+    <td data-label="{{ t.get("invoice-billed") }}">{{ row.billed }}</td>
+    <td class="currency-rate" data-label="{{ t.get("invoice-shipping") }}">{{ row.shipping }}</td>
+    <td data-label="{{ t.get("invoice-state") }}"><span class="currency-state {% if row.closed.is_empty() %}state-active{% else %}state-archived{% endif %}">{% if row.closed.is_empty() %}{{ t.get("invoice-open") }}{% else %}{{ row.closed }}{% endif %}</span></td>
+  </tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% if merge.is_some() %}<p class="form-hint">{{ t.get("invoice-merge-pick-hint") }}</p>
+<div class="currency-buttons"><button type="submit" class="quiet">{{ t.get("invoice-merge-selected") }}</button></div>
+</form>{% endif %}
+{% endif %}
+{% if previous.is_some() || next.is_some() %}
+<nav class="invoice-pages" aria-label="{{ t.get("invoices-pages") }}">
+  {% if let Some(url) = previous %}<a class="currency-link" href="{{ url }}" rel="prev">{{ t.get("invoices-previous") }}</a>{% endif %}
+  {% if let Some(url) = next %}<a class="currency-link" href="{{ url }}" rel="next">{{ t.get("invoices-next") }}</a>{% endif %}
+</nav>
+{% endif %}
+</div>
+{% endblock %}

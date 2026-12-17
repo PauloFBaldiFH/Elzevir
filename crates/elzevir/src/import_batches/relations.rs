@@ -2,8 +2,8 @@
 //! Release the institution mutation lock while scanning private, immutable ranges.
 use super::{
     Batch, Batches, CANCEL_READ, HashInput, MANIFEST, READER_LOCK, RECIPE, RECIPE_NEXT,
-    RELATION_LOCK, SOURCE, State, create_file, io_error, load_json, lock_file, read_file,
-    remove_if_present, scratch, source_set, sync_dir,
+    RELATION_LOCK, SOURCE, State, create_file, io_error, item_index, load_json, lock_file,
+    read_file, remove_if_present, scratch, source_set, sync_dir,
 };
 use cap_std::fs::Dir;
 use elzevir_app::import::batches::{
@@ -13,7 +13,7 @@ use elzevir_app::import::inspection;
 use elzevir_app::import::recipe::project::{Projector, Window};
 use elzevir_app::import::recipe::{Engine, Recipe as ImportRecipe, RecipeError, rehearse};
 use elzevir_app::import::relations::{self, Selection};
-use elzevir_app::import::table::{Encoding, TableReader};
+use elzevir_app::import::table::{Encoding, TableError, TableReader};
 use sha2::Digest;
 use std::fs::File;
 use std::io::{self, BufReader, Read, Seek, SeekFrom, Take};
@@ -261,6 +261,10 @@ impl Batches {
     /// Rehearses a complete recipe again and, when it is offerable, reads
     /// the window of its subject member that starts at `committed`.
     /// Nothing is stored.
+    /// A recipe whose Items are in a member of their own reads each title's
+    /// copies from the index beside the batch, built first when it is
+    /// missing or was built from another recipe or member (spec
+    /// `import-recipe.md`, Writing items, point 5).
     pub(crate) fn recipe_window(
         self,
         batch: Batch,
@@ -268,17 +272,35 @@ impl Batches {
         recipe: &ImportRecipe,
         committed: usize,
     ) -> Result<Box<SourceReview<Window>>, String> {
+        let limit = self.spill_limit()?;
         self.review_sources(batch, |directory, sources| {
             if !rehearse_members(recipe, directory, sources)?.offerable() {
                 return Err("the recipe is not offerable for writing".into());
             }
-            let subject = projector.subject();
-            let (position, delimiter) = recipe_member(sources, &subject.sha256, subject.reader)?;
-            let bytes = member_bytes(directory, sources, position)?;
-            let rows = TableReader::new(bytes, delimiter, Encoding::Utf8)
-                .map_err(|error| error.to_string())?;
+            let Some(item) = projector.item_member() else {
+                return projector
+                    .window(
+                        member_rows(directory, sources, projector.subject())?,
+                        committed,
+                    )
+                    .map_err(|error| error.to_string());
+            };
+            if !item_index::current(directory, projector)? {
+                item_index::build(
+                    directory,
+                    limit,
+                    projector,
+                    member_rows(directory, sources, item.member())?,
+                    member_rows(directory, sources, projector.subject())?,
+                )?;
+            }
+            let mut copies = item_index::page(directory, committed)?;
             projector
-                .window(rows.map(|row| row.map(|row| row.cells)), committed)
+                .window_with(
+                    member_rows(directory, sources, projector.subject())?,
+                    committed,
+                    |index, row| copies.copies(item, index, row),
+                )
                 .map_err(|error| error.to_string())
         })
     }
@@ -429,6 +451,19 @@ fn rehearse_members(
     })
     .map_err(|error| error.to_string())?;
     Ok(rehearsal)
+}
+
+/// The decoded rows of one recipe member, header first.
+fn member_rows<'a>(
+    directory: &'a Dir,
+    sources: &'a SourceSet,
+    member: &elzevir_app::import::recipe::Member,
+) -> Result<impl Iterator<Item = Result<Vec<String>, TableError>> + 'a, String> {
+    let (position, delimiter) = recipe_member(sources, &member.sha256, member.reader)?;
+    let bytes = member_bytes(directory, sources, position)?;
+    Ok(TableReader::new(bytes, delimiter, Encoding::Utf8)
+        .map_err(|error| error.to_string())?
+        .map(|row| row.map(|row| row.cells)))
 }
 
 /// The staged position and delimiter of the member with `sha256`.

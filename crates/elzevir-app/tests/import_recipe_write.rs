@@ -50,6 +50,8 @@ fn recipe(targets: &[&str]) -> Recipe {
                     target: (*target).to_owned(),
                 })
                 .collect(),
+            items: None,
+            links: None,
         },
     }
 }
@@ -283,6 +285,7 @@ fn a_review_lists_each_preserved_column_with_the_cells_the_page_keeps() {
         refused: Vec::new(),
         sample: Vec::new(),
         preserved: Vec::new(),
+        items: None,
     };
     let written = row(&plan, "1,Dom Casmurro,9780306406157,").unwrap();
     let matched = row(&plan, "2,Iracema,9781234567897,").unwrap();

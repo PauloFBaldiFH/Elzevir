@@ -1,0 +1,781 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//! The invoice pages through the running server (docs/specs/acquisitions/receiving.md,
+//! items 1 to 5 and 9).
+#![expect(
+    clippy::unwrap_used,
+    clippy::panic,
+    reason = "integration helpers fail the test on error"
+)]
+
+use std::fmt::Write as _;
+use std::io::{Read, Write};
+use std::net::{SocketAddr, TcpStream};
+use std::path::Path;
+use std::process::{Child, Command};
+use std::time::{Duration, Instant};
+
+use elzevir_app::commands::{StaffCommand, WriteCommand, WriteOutput};
+use elzevir_app::staff::{Permission, hash_password};
+use elzevir_app::vendors::{VendorCommand, VendorId, VendorOutput, Vendors};
+use elzevir_domain::acquisitions::purchasing::Purchasing;
+use elzevir_domain::acquisitions::vendor::Vendor;
+use elzevir_store::{ElzevirHandler, ElzevirStore, StoreConfig};
+
+struct Server(Child);
+
+impl Drop for Server {
+    fn drop(&mut self) {
+        drop(self.0.kill());
+        drop(self.0.wait());
+    }
+}
+
+fn start(data: &Path) -> (Server, SocketAddr) {
+    let path = data.join("output.log");
+    let output = std::fs::File::create(&path).unwrap();
+    let mut server = Server(
+        Command::new(env!("CARGO_BIN_EXE_elzevir"))
+            .args(["serve", "--data-dir"])
+            .arg(data)
+            .args(["--listen", "127.0.0.1:0"])
+            .stdout(output.try_clone().unwrap())
+            .stderr(output)
+            .spawn()
+            .unwrap(),
+    );
+    let deadline = Instant::now() + Duration::from_mins(1);
+    loop {
+        let output = std::fs::read_to_string(&path).unwrap();
+        if let Some(address) = output
+            .lines()
+            .find_map(|line| line.strip_prefix("elzevir: listening on http://"))
+        {
+            return (server, address.parse().unwrap());
+        }
+        assert!(server.0.try_wait().unwrap().is_none(), "{output}");
+        assert!(Instant::now() < deadline, "{output}");
+        std::thread::sleep(Duration::from_millis(20));
+    }
+}
+
+fn request(address: SocketAddr, method: &str, path: &str, headers: &str, body: &str) -> String {
+    let mut stream = TcpStream::connect_timeout(&address, Duration::from_secs(5)).unwrap();
+    stream
+        .set_read_timeout(Some(Duration::from_secs(10)))
+        .unwrap();
+    write!(
+        stream,
+        "{method} {path} HTTP/1.0\r\nHost: localhost\r\n{headers}Content-Length: {}\r\n\r\n{body}",
+        body.len(),
+    )
+    .unwrap();
+    let mut response = String::new();
+    stream.read_to_string(&mut response).unwrap();
+    response
+}
+
+fn csrf(page: &str) -> String {
+    page.split_once("name=\"csrf\" value=\"")
+        .unwrap()
+        .1
+        .split_once('"')
+        .unwrap()
+        .0
+        .to_owned()
+}
+
+fn cookie(response: &str, name: &str) -> String {
+    let line = response
+        .lines()
+        .find(|line| {
+            line.to_ascii_lowercase()
+                .starts_with(&format!("set-cookie: {name}="))
+        })
+        .unwrap();
+    line.split_once(": ")
+        .unwrap()
+        .1
+        .split_once(';')
+        .unwrap()
+        .0
+        .to_owned()
+}
+
+fn assert_status(response: &str, expected: u16) {
+    assert!(
+        response.starts_with(&format!("HTTP/1.0 {expected} ")),
+        "{response}"
+    );
+}
+
+/// Signs in and returns the `Cookie:` header line of the session.
+fn sign_in(address: SocketAddr, login: &str) -> String {
+    let page = request(address, "GET", "/equipe/login", "", "");
+    let login_cookie = cookie(&page, "elzevir_login_csrf");
+    let headers =
+        format!("Cookie: {login_cookie}\r\nContent-Type: application/x-www-form-urlencoded\r\n");
+    let signed = request(
+        address,
+        "POST",
+        "/equipe/login",
+        &headers,
+        &format!(
+            "login={login}&password=synthetic-password&csrf={}",
+            csrf(&page)
+        ),
+    );
+    assert_status(&signed, 303);
+    format!("Cookie: {}\r\n", cookie(&signed, "elzevir_session"))
+}
+
+fn encoded(fields: &[(&str, &str)]) -> String {
+    let mut body = String::new();
+    for (name, value) in fields {
+        if !body.is_empty() {
+            body.push('&');
+        }
+        body.push_str(name);
+        body.push('=');
+        for byte in value.bytes() {
+            if byte.is_ascii_alphanumeric() {
+                body.push(char::from(byte));
+            } else {
+                write!(body, "%{byte:02X}").unwrap();
+            }
+        }
+    }
+    body
+}
+
+fn post(address: SocketAddr, session: &str, path: &str, fields: &[(&str, &str)]) -> String {
+    let headers = format!("{session}Content-Type: application/x-www-form-urlencoded\r\n");
+    request(address, "POST", path, &headers, &encoded(fields))
+}
+
+/// The `Location:` of a redirect.
+fn location(response: &str) -> String {
+    response
+        .lines()
+        .find(|line| line.to_ascii_lowercase().starts_with("location: "))
+        .and_then(|line| line.split_once(": "))
+        .unwrap()
+        .1
+        .trim()
+        .to_owned()
+}
+
+fn body(response: &str) -> &str {
+    response.split_once("\r\n\r\n").unwrap().1
+}
+
+fn get(address: SocketAddr, session: &str, path: &str) -> String {
+    request(address, "GET", path, session, "")
+}
+
+/// Staff with `invoices`, with every invoice permission, with `budgets` only, and with
+/// cataloguing; a vendor; a budget with a fund anyone may use.
+fn library(data: &Path) -> VendorId {
+    let store = ElzevirStore::open(
+        &data.join("elzevir.db"),
+        &StoreConfig::default(),
+        ElzevirHandler,
+    )
+    .unwrap();
+    let mut keeper = None;
+    for (login, permissions) in [
+        ("notas", vec![Permission::Invoices]),
+        (
+            "chefia",
+            vec![
+                Permission::Invoices,
+                Permission::ReopenInvoices,
+                Permission::DeleteInvoices,
+            ],
+        ),
+        ("orcamentos", vec![Permission::Budgets]),
+        (
+            "juntar",
+            vec![Permission::Invoices, Permission::MergeInvoices],
+        ),
+        ("cat", vec![Permission::Cataloguing]),
+        ("fornecedores", vec![Permission::Vendors]),
+    ] {
+        let created = store
+            .submit(WriteCommand::Staff(StaffCommand::Create {
+                login: login.to_owned(),
+                password_hash: hash_password("synthetic-password").unwrap(),
+                permissions: permissions
+                    .into_iter()
+                    .chain([Permission::StaffInterface])
+                    .collect(),
+            }))
+            .unwrap()
+            .wait()
+            .unwrap();
+        let WriteOutput::StaffCreated(id) = created else {
+            panic!("expected an account")
+        };
+        keeper = Some(id);
+    }
+    let saved = store
+        .change(
+            keeper.unwrap(),
+            VendorCommand::Add(Vendor {
+                name: "Livraria Fictícia".to_owned(),
+                active: true,
+                notes: String::new(),
+                contacts: Vec::new(),
+                purchasing: Purchasing::new_vendor(),
+            }),
+        )
+        .unwrap();
+    let VendorOutput::Saved { id: vendor, .. } = saved else {
+        panic!("expected a vendor")
+    };
+    drop(store);
+    rusqlite::Connection::open(data.join("elzevir.db"))
+        .unwrap()
+        .execute_batch(
+            "INSERT INTO budgets (id, description, first_day, last_day, active, locked)
+                 VALUES (1, 'Livros 2027', '2027-01-01', '2027-12-31', 1, 0);
+             INSERT INTO funds (id, budget_id, code, code_key, name, allocated, access)
+                 VALUES (1, 1, 'FRE', 'fre', 'Frete geral', 0, 'anyone');",
+        )
+        .unwrap();
+    vendor
+}
+
+const LIST: &str = "/equipe/aquisicao/notas-fiscais";
+
+#[test]
+fn invoices_are_created_warned_listed_closed_reopened_and_deleted() {
+    let data = tempfile::tempdir().unwrap();
+    let vendor = library(data.path());
+    let (_server, address) = start(data.path());
+    let clerk = sign_in(address, "notas");
+
+    let first = created(address, &clerk, vendor);
+    repeated_number_warns(address, &clerk, vendor, &first);
+    listed_and_filtered(address, &clerk, vendor);
+    closed_then_reopened(address, &clerk, &first);
+    deleted(address, &first);
+    others_are_checked(address, &first);
+}
+
+/// A new invoice with its days, shipping cost and fund; a bad amount is refused first.
+fn created(address: SocketAddr, clerk: &str, vendor: VendorId) -> String {
+    let list = get(address, clerk, LIST);
+    assert_status(&list, 200);
+    assert!(body(&list).contains("/equipe/aquisicao/notas-fiscais/nova\""));
+    let form = get(
+        address,
+        clerk,
+        &format!("{LIST}/nova?fornecedor={}", vendor.0),
+    );
+    assert_status(&form, 200);
+    let page = body(&form);
+    assert!(
+        page.contains(&format!("<option value=\"{}\" selected>", vendor.0)),
+        "{page}"
+    );
+    assert!(page.contains("FRE – Frete geral"), "{page}");
+    let token = csrf(page);
+    let vendor = vendor.0.to_string();
+    let mut fields = vec![
+        ("csrf", token.as_str()),
+        ("fornecedor", vendor.as_str()),
+        ("numero", "NF 100"),
+        ("envio", "2027-01-05"),
+        ("cobranca", ""),
+        ("frete", "twelve"),
+        ("fundo", "1"),
+    ];
+    let refused = post(address, clerk, &format!("{LIST}/nova"), &fields);
+    assert_status(&refused, 422);
+    assert!(body(&refused).contains("aria-invalid"));
+    assert!(
+        body(&refused).contains("value=\"NF 100\""),
+        "the typed values stay"
+    );
+    *fields.get_mut(5).unwrap() = ("frete", "12.5");
+    let saved = post(address, clerk, &format!("{LIST}/nova"), &fields);
+    assert_status(&saved, 303);
+    let invoice = location(&saved);
+    assert!(invoice.ends_with("?salva=1"), "{invoice}");
+    let page = get(address, clerk, &invoice);
+    assert_status(&page, 200);
+    let shown = body(&page);
+    assert!(shown.contains("Invoice NF 100"), "{shown}");
+    assert!(shown.contains("12.50"), "{shown}");
+    assert!(shown.contains("FRE – Frete geral"), "{shown}");
+    assert!(shown.contains("/fechar\""), "{shown}");
+    assert!(
+        !shown.contains("/apagar\""),
+        "deleting needs delete_invoices"
+    );
+    invoice.split('?').next().unwrap().to_owned()
+}
+
+/// Another invoice with the same number warns and lists the first; saving again keeps it.
+fn repeated_number_warns(address: SocketAddr, clerk: &str, vendor: VendorId, first: &str) {
+    let form = get(address, clerk, &format!("{LIST}/nova"));
+    let token = csrf(body(&form));
+    let vendor = vendor.0.to_string();
+    let fields = vec![
+        ("csrf", token.as_str()),
+        ("fornecedor", vendor.as_str()),
+        ("numero", " nf 100 "),
+    ];
+    let warned = post(address, clerk, &format!("{LIST}/nova"), &fields);
+    assert_status(&warned, 422);
+    let shown = body(&warned);
+    assert!(shown.contains(&format!("href=\"{first}\"")), "{shown}");
+    assert!(shown.contains("name=\"confirmado\""), "{shown}");
+    let mut confirmed = fields.clone();
+    confirmed.push(("confirmado", "1"));
+    let saved = post(address, clerk, &format!("{LIST}/nova"), &confirmed);
+    assert_status(&saved, 303);
+    assert_ne!(location(&saved).split('?').next().unwrap(), first);
+}
+
+/// Both invoices are listed; the filters narrow the list.
+fn listed_and_filtered(address: SocketAddr, clerk: &str, vendor: VendorId) {
+    let all = get(address, clerk, LIST);
+    assert!(body(&all).contains("2 invoices found."), "{}", body(&all));
+    let shipped = get(
+        address,
+        clerk,
+        &format!(
+            "{LIST}?fornecedor={}&envio_de=2027-01-01&envio_ate=2027-01-31",
+            vendor.0
+        ),
+    );
+    assert!(
+        body(&shipped).contains("One invoice found."),
+        "{}",
+        body(&shipped)
+    );
+    let closed = get(address, clerk, &format!("{LIST}?situacao=fechadas"));
+    assert!(body(&closed).contains("No invoice found."));
+
+    // The vendor list counts them, and the vendor's page links them.
+    let keeper = sign_in(address, "fornecedores");
+    let vendors = get(address, &keeper, "/equipe/aquisicao/fornecedores");
+    assert!(body(&vendors).contains("2 invoices"), "{}", body(&vendors));
+    let page = get(
+        address,
+        &keeper,
+        &format!("/equipe/aquisicao/fornecedores/{}", vendor.0),
+    );
+    assert!(
+        body(&page).contains(&format!("href=\"{LIST}?fornecedor={}\"", vendor.0)),
+        "{}",
+        body(&page)
+    );
+}
+
+/// Closing; reopening needs `reopen_invoices`; a stale form is refused.
+fn closed_then_reopened(address: SocketAddr, clerk: &str, invoice: &str) {
+    let page = get(address, clerk, invoice);
+    let token = csrf(body(&page));
+    let close = format!("{invoice}/fechar");
+    let closed = post(
+        address,
+        clerk,
+        &close,
+        &[("csrf", &token), ("row_version", "1")],
+    );
+    assert_status(&closed, 303);
+    let page = get(address, clerk, invoice);
+    assert!(body(&page).contains("Closed on"), "{}", body(&page));
+    assert!(
+        !body(&page).contains("/reabrir\""),
+        "reopening needs reopen_invoices"
+    );
+    let stale = post(
+        address,
+        clerk,
+        &close,
+        &[("csrf", &token), ("row_version", "1")],
+    );
+    assert_status(&stale, 422);
+    let reopen = format!("{invoice}/reabrir");
+    let refused = post(
+        address,
+        clerk,
+        &reopen,
+        &[("csrf", &token), ("row_version", "2")],
+    );
+    assert_status(&refused, 403);
+
+    let chief = sign_in(address, "chefia");
+    let page = get(address, &chief, invoice);
+    assert!(body(&page).contains("/reabrir\""));
+    let token = csrf(body(&page));
+    let reopened = post(
+        address,
+        &chief,
+        &reopen,
+        &[("csrf", &token), ("row_version", "2")],
+    );
+    assert_status(&reopened, 303);
+    let page = get(address, &chief, invoice);
+    assert!(body(&page).contains("/fechar\""));
+}
+
+/// Deleting needs `delete_invoices` and returns to the list.
+fn deleted(address: SocketAddr, invoice: &str) {
+    let chief = sign_in(address, "chefia");
+    let page = get(address, &chief, invoice);
+    let token = csrf(body(&page));
+    let gone = post(
+        address,
+        &chief,
+        &format!("{invoice}/apagar"),
+        &[("csrf", &token), ("row_version", "3")],
+    );
+    assert_status(&gone, 303);
+    let list = location(&gone);
+    assert!(list.starts_with(&format!("{LIST}?apagada=")), "{list}");
+    let shown = get(address, &chief, &list);
+    assert!(
+        body(&shown).contains("Invoice NF 100 deleted."),
+        "{}",
+        body(&shown)
+    );
+    assert_status(&get(address, &chief, invoice), 404);
+}
+
+/// Another acquisitions permission sees invoices without their forms; cataloguing alone
+/// does not.
+fn others_are_checked(address: SocketAddr, invoice: &str) {
+    let budgets = sign_in(address, "orcamentos");
+    let list = get(address, &budgets, LIST);
+    assert_status(&list, 200);
+    assert!(!body(&list).contains("/nova\""));
+    assert_status(&get(address, &budgets, &format!("{LIST}/nova")), 403);
+    let other = location_of_first(body(&list));
+    let page = get(address, &budgets, &other);
+    assert_status(&page, 200);
+    assert!(!body(&page).contains("name=\"numero\""));
+    assert_ne!(other, invoice);
+    let cataloguer = sign_in(address, "cat");
+    assert_status(&get(address, &cataloguer, LIST), 403);
+}
+
+/// The first invoice the list links.
+fn location_of_first(list: &str) -> String {
+    let (_, rest) = list.split_once(&format!("href=\"{LIST}/")).unwrap();
+    format!("{LIST}/{}", rest.split('"').next().unwrap())
+}
+
+/// The library's reasons: one added, the same name in other case refused. Returns the
+/// form token.
+fn reasons_are_kept(address: SocketAddr, clerk: &str) -> String {
+    let reasons = get(address, clerk, "/equipe/aquisicao/motivos-de-ajuste");
+    assert_status(&reasons, 200);
+    let token = csrf(body(&reasons));
+    let added = post(
+        address,
+        clerk,
+        "/equipe/aquisicao/motivos-de-ajuste",
+        &[("csrf", &token), ("name", "Desconto")],
+    );
+    assert_status(&added, 200);
+    assert!(body(&added).contains("value=\"Desconto\""));
+    let repeated = post(
+        address,
+        clerk,
+        "/equipe/aquisicao/motivos-de-ajuste",
+        &[("csrf", &token), ("name", "desconto")],
+    );
+    assert_status(&repeated, 422);
+    token
+}
+
+#[test]
+fn adjustments_are_added_refused_changed_and_deleted_with_their_reasons() {
+    let data = tempfile::tempdir().unwrap();
+    let vendor = library(data.path());
+    let (_server, address) = start(data.path());
+    let clerk = sign_in(address, "notas");
+    let token = reasons_are_kept(address, &clerk);
+
+    let vendor = vendor.0.to_string();
+    let saved = post(
+        address,
+        &clerk,
+        &format!("{LIST}/nova"),
+        &[
+            ("csrf", &token),
+            ("fornecedor", &vendor),
+            ("numero", "NF 9"),
+        ],
+    );
+    let invoice = location(&saved).split('?').next().unwrap().to_owned();
+    let adjustments = format!("{invoice}/ajustes");
+
+    let empty = post(
+        address,
+        &clerk,
+        &adjustments,
+        &[("csrf", &token), ("valor", "")],
+    );
+    assert_status(&empty, 422);
+    assert!(body(&empty).contains("Give the adjustment an amount or a reason."));
+    let credit = post(
+        address,
+        &clerk,
+        &adjustments,
+        &[
+            ("csrf", &token),
+            ("valor", "-2.5"),
+            ("motivo", "Desconto"),
+            ("fundo", "1"),
+            ("empenhar", "1"),
+            ("nota", "Promoção"),
+        ],
+    );
+    assert_status(&credit, 303);
+    let page = get(address, &clerk, &location(&credit));
+    let shown = body(&page);
+    assert!(shown.contains("Adjustments saved."), "{shown}");
+    assert!(shown.contains("value=\"-2.50\""), "{shown}");
+    assert!(shown.contains("Adjustments in all: -2.50"), "{shown}");
+    assert!(
+        shown.contains("<option value=\"Desconto\" selected>"),
+        "{shown}"
+    );
+    let one = format!("{adjustments}/1");
+    assert!(shown.contains(&format!("action=\"{one}\"")), "{shown}");
+
+    let changed = post(
+        address,
+        &clerk,
+        &one,
+        &[("csrf", &token), ("row_version", "1"), ("valor", "4")],
+    );
+    assert_status(&changed, 303);
+    let stale = post(
+        address,
+        &clerk,
+        &one,
+        &[("csrf", &token), ("row_version", "1"), ("valor", "5")],
+    );
+    assert_status(&stale, 422);
+    assert!(
+        body(&stale).contains("value=\"5\""),
+        "the typed value stays"
+    );
+
+    // Another acquisitions permission sees the adjustments without their forms.
+    let budgets = sign_in(address, "orcamentos");
+    let seen = get(address, &budgets, &invoice);
+    assert!(body(&seen).contains("4.00"), "{}", body(&seen));
+    assert!(!body(&seen).contains("name=\"valor\""));
+    let list = get(address, &budgets, "/equipe/aquisicao/motivos-de-ajuste");
+    assert_status(&list, 200);
+    assert!(body(&list).contains("Desconto"));
+    assert!(!body(&list).contains("method=\"post\""), "{}", body(&list));
+    let refused = post(
+        address,
+        &budgets,
+        "/equipe/aquisicao/motivos-de-ajuste",
+        &[("csrf", "any"), ("name", "Frete")],
+    );
+    assert_status(&refused, 403);
+
+    let deleted = post(
+        address,
+        &clerk,
+        &one,
+        &[("csrf", &token), ("row_version", "2"), ("apagar", "1")],
+    );
+    assert_status(&deleted, 303);
+    let page = get(address, &clerk, &invoice);
+    assert!(body(&page).contains("No adjustments."), "{}", body(&page));
+}
+
+/// Item 8: the budget's page counts an invoice's shipping cost as spent and an adjustment
+/// that encumbers as ordered, each linked to its invoice.
+#[test]
+fn the_budget_page_counts_the_invoices_charges() {
+    let data = tempfile::tempdir().unwrap();
+    let vendor = library(data.path());
+    let (_server, address) = start(data.path());
+    let clerk = sign_in(address, "notas");
+    let form = get(address, &clerk, &format!("{LIST}/nova"));
+    let token = csrf(body(&form));
+    let vendor = vendor.0.to_string();
+    let saved = post(
+        address,
+        &clerk,
+        &format!("{LIST}/nova"),
+        &[
+            ("csrf", &token),
+            ("fornecedor", &vendor),
+            ("numero", "NF 7"),
+            ("frete", "12.5"),
+            ("fundo", "1"),
+        ],
+    );
+    assert_status(&saved, 303);
+    let invoice = location(&saved).split('?').next().unwrap().to_owned();
+    let encumbering = post(
+        address,
+        &clerk,
+        &format!("{invoice}/ajustes"),
+        &[
+            ("csrf", &token),
+            ("valor", "3"),
+            ("fundo", "1"),
+            ("empenhar", "1"),
+        ],
+    );
+    assert_status(&encumbering, 303);
+    let waiting = post(
+        address,
+        &clerk,
+        &format!("{invoice}/ajustes"),
+        &[("csrf", &token), ("valor", "40"), ("fundo", "1")],
+    );
+    assert_status(&waiting, 303);
+
+    let budgets = sign_in(address, "orcamentos");
+    let shown = get(address, &budgets, "/equipe/aquisicao/orcamentos/1");
+    assert_status(&shown, 200);
+    let page = body(&shown);
+    for fact in [
+        "Use of the funds",
+        ">3.00<",
+        ">12.50<",
+        ">-15.50<",
+        "2 entries",
+        "Shipping of invoice NF 7",
+        "Adjustment of invoice NF 7",
+        &format!("href=\"{invoice}\""),
+    ] {
+        assert!(page.contains(fact), "{fact}: {page}");
+    }
+    assert!(!page.contains(">40.00<"), "{page}");
+}
+
+/// Invoices NF 21 and NF 22 of `vendor`, the second with a credit of 1.25; their pages.
+fn two_invoices(address: SocketAddr, clerk: &str, vendor: VendorId) -> (String, String) {
+    let token = csrf(body(&get(address, clerk, &format!("{LIST}/nova"))));
+    let vendor = vendor.0.to_string();
+    let mut made = Vec::new();
+    for number in ["NF 21", "NF 22"] {
+        let saved = post(
+            address,
+            clerk,
+            &format!("{LIST}/nova"),
+            &[
+                ("csrf", &token),
+                ("fornecedor", &vendor),
+                ("numero", number),
+            ],
+        );
+        made.push(location(&saved).split('?').next().unwrap().to_owned());
+    }
+    let credit = post(
+        address,
+        clerk,
+        &format!("{}/ajustes", made.get(1).unwrap()),
+        &[("csrf", &token), ("valor", "-1.25"), ("nota", "Brinde")],
+    );
+    assert_status(&credit, 303);
+    let second = made.pop().unwrap();
+    (made.pop().unwrap(), second)
+}
+
+/// Item 5: invoices chosen on the list merge into the one kept, which takes the typed
+/// header and the others' adjustments.
+#[test]
+fn invoices_chosen_on_the_list_merge_into_the_one_kept() {
+    let data = tempfile::tempdir().unwrap();
+    let vendor = library(data.path());
+    let (_server, address) = start(data.path());
+    let clerk = sign_in(address, "notas");
+    let (first, second) = two_invoices(address, &clerk, vendor);
+    let id = |page: &str| page.rsplit('/').next().unwrap().to_owned();
+    let (kept, other) = (id(&first), id(&second));
+
+    // Only `merge_invoices` chooses invoices on the list.
+    assert!(!body(&get(address, &clerk, LIST)).contains("name=\"nota\""));
+    assert_status(
+        &get(address, &clerk, "/equipe/aquisicao/notas-fiscais/juntar"),
+        403,
+    );
+    let merger = sign_in(address, "juntar");
+    let list = get(address, &merger, LIST);
+    assert!(body(&list).contains(&format!("name=\"nota\" value=\"{kept}\"")));
+    assert!(body(&list).contains("action=\"/equipe/aquisicao/notas-fiscais/juntar\""));
+
+    let alone = get(
+        address,
+        &merger,
+        &format!("/equipe/aquisicao/notas-fiscais/juntar?nota={kept}"),
+    );
+    assert_status(&alone, 422);
+    assert!(body(&alone).contains("Choose at least two invoices to merge."));
+    assert!(!body(&alone).contains("name=\"manter\""));
+
+    let chosen = format!("/equipe/aquisicao/notas-fiscais/juntar?nota={kept}&nota={other}");
+    let page = get(address, &merger, &chosen);
+    assert_status(&page, 200);
+    let shown = body(&page);
+    assert!(
+        shown.contains(&format!("name=\"manter\" value=\"{kept}\"")),
+        "{shown}"
+    );
+    assert!(
+        shown.contains(&format!("name=\"outra\" value=\"{other}:1\"")),
+        "{shown}"
+    );
+    assert!(shown.contains("value=\"NF 21\""), "{shown}");
+    let switched = get(address, &merger, &format!("{chosen}&manter={other}"));
+    assert!(body(&switched).contains(&format!("name=\"manter\" value=\"{other}\"")));
+    assert!(body(&switched).contains("value=\"NF 22\""));
+
+    let token = csrf(shown);
+    let other_version = format!("{other}:1");
+    let fields = |shipping: &'static str| {
+        vec![
+            ("csrf", token.clone()),
+            ("manter", kept.clone()),
+            ("row_version", "1".to_owned()),
+            ("outra", other_version.clone()),
+            ("numero", "NF 21-22".to_owned()),
+            ("frete", shipping.to_owned()),
+        ]
+    };
+    let posted = |fields: Vec<(&'static str, String)>| {
+        let borrowed: Vec<(&str, &str)> = fields
+            .iter()
+            .map(|(name, value)| (*name, value.as_str()))
+            .collect();
+        post(
+            address,
+            &merger,
+            "/equipe/aquisicao/notas-fiscais/juntar",
+            &borrowed,
+        )
+    };
+    let bad = posted(fields("lots"));
+    assert_status(&bad, 422);
+    assert!(body(&bad).contains("aria-invalid"), "{}", body(&bad));
+    assert!(
+        body(&bad).contains("value=\"NF 21-22\""),
+        "the typed values stay"
+    );
+    let done = posted(fields(""));
+    assert_status(&done, 303);
+    let page = location(&done);
+    assert_eq!(page, format!("{first}?juntada=1"));
+    let shown = get(address, &merger, &page);
+    assert!(body(&shown).contains("Invoices merged."));
+    assert!(body(&shown).contains("Invoice NF 21-22"));
+    assert!(body(&shown).contains("value=\"-1.25\""), "{}", body(&shown));
+    assert_status(&get(address, &merger, &second), 404);
+}

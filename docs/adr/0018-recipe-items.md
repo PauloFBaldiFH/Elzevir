@@ -1,8 +1,11 @@
 # ADR 0018: Items from an import recipe
 
-- **Status:** proposed on 2026-12-17 for roadmap step 4n, increment 1.
-- **Specification:** [executable import recipe](../specs/catalog/import-recipe.md);
-  a section "Writing items" follows once this ADR is accepted.
+- **Status:** accepted by Paulo on 2026-12-17 for roadmap step 4n, increment
+  1 (proposed the same day in PR #1108).
+- **Specification:** [executable import recipe](../specs/catalog/import-recipe.md),
+  section "Writing items". The specification places the Item targets of the
+  subject member in `mapping.columns`, so `mapping.items` always names
+  another member and no column has two decisions.
 - **Basis:** [ADR 0015](0015-executable-import-recipe.md),
   [ADR 0016](0016-recipe-catalog-write.md),
   [ADR 0017](0017-import-preserved-data-and-lineage.md) and the roadmap in

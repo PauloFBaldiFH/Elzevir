@@ -1,26 +1,37 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Executable import recipe, version 1 (ADR 0015, step 4k).
+//! Executable import recipe, versions 1 (ADR 0015, step 4k), 2 (ADR 0018,
+//! step 4n) and 3 (ADR 0019, step 4n, increment 2).
 //!
 //! A recipe states what a staged tabular source is and where each column of
-//! its subject member goes. This module parses, validates and writes the
+//! its subject member goes. Version 2 also says where the columns of its
+//! Items go, on the subject member or on one item member, and version 3 where
+//! each title's contributions, subjects and place are. This module parses,
+//! validates and writes the
 //! canonical form, and checks a recipe against the decoded headers of a
 //! batch. It reads no rows and writes nothing to the catalog.
 use super::evidence::{self, keys::pass};
 use super::sheet::description_targets;
-use super::table::Delimiter;
+use super::table::{Delimiter, ITEM_CATALOG_COLUMNS};
 use super::thesaurus;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use std::collections::BTreeSet;
 
+pub use links::{LINK, LinkMapping, LinkProblem, VERSION_LINKS};
+
 pub mod convert;
+pub mod item_write;
+pub mod link_values;
+pub mod links;
 pub mod project;
 pub mod propose;
 pub mod rehearse;
 pub mod write;
 
-/// Format version this module reads and writes.
+/// Format version of a recipe without Items.
 pub const VERSION: u8 = 1;
+/// Format version of a recipe with Items (ADR 0018).
+pub const VERSION_ITEMS: u8 = 2;
 /// Largest accepted recipe document.
 pub const MAX_BYTES: usize = 256 * 1024;
 /// Most members one recipe may list.
@@ -41,15 +52,39 @@ const PRESERVE: &str = "preserve";
 const IGNORE: &str = "ignore";
 const PENDING: &str = "pending";
 const TITLE: &str = "Work.title";
+const ITEM_PREFIX: &str = "Item.catalog.";
+
+/// The `Item.catalog.*` targets a version 2 recipe can hold, in form order.
+#[must_use]
+pub fn item_targets() -> Vec<String> {
+    ITEM_CATALOG_COLUMNS
+        .iter()
+        .map(|field| format!("{ITEM_PREFIX}{field}"))
+        .collect()
+}
+
+pub(super) fn is_item_target(target: &str) -> bool {
+    item_field(target).is_some()
+}
+
+/// The Item field an `Item.catalog.*` target names.
+pub(super) fn item_field(target: &str) -> Option<&'static str> {
+    let field = target.strip_prefix(ITEM_PREFIX)?;
+    ITEM_CATALOG_COLUMNS
+        .iter()
+        .copied()
+        .find(|allowed| *allowed == field)
+}
 
 /// The decisions' targets as the description mapping reads them. `ignore` writes
 /// nothing into the description, as `preserve` does; the field review (4h) has no
-/// `ignore`, so the shared mapping is given `preserve` in its place.
+/// `ignore`, so the shared mapping is given `preserve` in its place. Item targets
+/// write nothing into the description either; their cells are read as Items.
 fn description_names(decisions: &[&Decision]) -> Vec<String> {
     decisions
         .iter()
         .map(|d| {
-            if d.target == IGNORE {
+            if matches!(d.target.as_str(), IGNORE | LINK) || is_item_target(&d.target) {
                 PRESERVE
             } else {
                 d.target.as_str()
@@ -122,6 +157,12 @@ pub enum RecipeError {
     /// The mapping does not fit the subject member.
     #[error("mapping: {0}")]
     Mapping(MappingProblem),
+    /// The Items of a version 2 recipe are not mapped as the format requires.
+    #[error("items: {0}")]
+    Items(ItemProblem),
+    /// The link mappings of a version 3 recipe break a rule.
+    #[error("links: {0}")]
+    Links(LinkProblem),
     /// A member is not among the batch's verified members.
     #[error("member {member} is not in the batch")]
     MissingMember {
@@ -182,8 +223,8 @@ pub enum MappingProblem {
     /// Decisions do not cover each column once, in order.
     #[error("decisions must cover each column of the subject once, in order")]
     Coverage,
-    /// A target is not available in version 1.
-    #[error("column {position} has a target outside version 1")]
+    /// A target is not available in this recipe's version.
+    #[error("column {position} has a target this recipe version cannot hold")]
     Target {
         /// 1-based column.
         position: usize,
@@ -196,6 +237,43 @@ pub enum MappingProblem {
     },
 }
 
+/// Items mapped in a way version 2 does not allow.
+#[derive(Debug, thiserror::Error, PartialEq, Eq, Clone, Copy)]
+pub enum ItemProblem {
+    /// A version 1 recipe names Items.
+    #[error("Item targets and an item member need version 2 or 3")]
+    NeedsVersionTwo,
+    /// A version 2 recipe names no Item target and no item member.
+    #[error("a version 2 recipe maps Items")]
+    NoItems,
+    /// Item targets appear both on the subject and on an item member.
+    #[error("Items are mapped on the subject or on an item member, not both")]
+    Both,
+    /// The item member is not listed, or is the subject.
+    #[error("the item member is not a listed member other than the subject")]
+    Member,
+    /// The item member has no primary key, or not exactly one foreign key to
+    /// the subject's primary key.
+    #[error("the item member needs a primary key and one foreign key to the subject's primary key")]
+    Key,
+    /// Decisions do not cover each column of the item member once, in order.
+    #[error("decisions must cover each column of the item member once, in order")]
+    Coverage,
+    /// An item member column has a target other than an Item target,
+    /// `preserve`, `ignore` or `pending`.
+    #[error("item member column {position} has a target outside the Item fields")]
+    Target {
+        /// 1-based column of the item member.
+        position: usize,
+    },
+    /// An Item target appears twice on the item member.
+    #[error("item member column {position} repeats an earlier target")]
+    RepeatedTarget {
+        /// 1-based column of the item member.
+        position: usize,
+    },
+}
+
 /// The only accepted value of the `recipe` field.
 #[derive(Deserialize, Serialize, Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Format {
@@ -204,13 +282,14 @@ pub enum Format {
     ElzevirImport,
 }
 
-/// Executable import recipe, version 1.
+/// Executable import recipe, version 1, 2 or 3.
 #[derive(Deserialize, Serialize, Debug, Clone, PartialEq, Eq)]
 #[serde(deny_unknown_fields)]
 pub struct Recipe {
     /// Always [`Format::ElzevirImport`].
     pub recipe: Format,
-    /// Always [`VERSION`].
+    /// [`VERSION_LINKS`] when links are mapped, else [`VERSION_ITEMS`] when
+    /// Items are, otherwise [`VERSION`].
     pub version: u8,
     /// Versions the recipe was reviewed under.
     pub engine: Engine,
@@ -359,6 +438,23 @@ pub struct Mapping {
     pub subject: usize,
     /// One decision per column of the subject, in position order.
     pub columns: Vec<Decision>,
+    /// Version 2: the member whose rows each describe one Item.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub items: Option<ItemMapping>,
+    /// Version 3: where each title's contributions, subjects and place are.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub links: Option<Vec<LinkMapping>>,
+}
+
+/// Decisions for the item member of a version 2 recipe.
+#[derive(Deserialize, Serialize, Debug, Clone, PartialEq, Eq)]
+#[serde(deny_unknown_fields)]
+pub struct ItemMapping {
+    /// 1-based member, not the subject, whose rows each describe one Item of
+    /// the Instance its foreign key points to.
+    pub member: usize,
+    /// One decision per column of that member, in position order.
+    pub columns: Vec<Decision>,
 }
 
 /// One column decision.
@@ -367,7 +463,7 @@ pub struct Mapping {
 pub struct Decision {
     /// 1-based column of the subject member.
     pub position: usize,
-    /// A native target, `preserve` or `pending`.
+    /// A native target, `preserve`, `ignore`, `link` or `pending`.
     pub target: String,
 }
 
@@ -375,7 +471,8 @@ pub struct Decision {
 #[derive(Serialize, Debug, Clone, Copy, PartialEq, Eq)]
 #[serde(rename_all = "snake_case")]
 pub enum Status {
-    /// A decision is pending, or no column maps to the Work title.
+    /// A decision, item decisions included, is pending, or no column maps to
+    /// the Work title.
     Draft,
     /// Every decision is made and the Work title is mapped.
     Complete,
@@ -416,7 +513,7 @@ impl Recipe {
     /// # Errors
     /// Returns the first rule the recipe breaks.
     pub fn validate(&self) -> Result<(), RecipeError> {
-        if self.version != VERSION {
+        if !matches!(self.version, VERSION | VERSION_ITEMS | VERSION_LINKS) {
             return Err(RecipeError::Version {
                 found: self.version,
             });
@@ -440,6 +537,8 @@ impl Recipe {
             validate_keys(number, member, members)?;
         }
         self.validate_mapping()?;
+        self.validate_items()?;
+        self.validate_links()?;
         let written = self.canonical()?;
         if written.len() > MAX_BYTES {
             return Err(RecipeError::TooLarge);
@@ -449,10 +548,7 @@ impl Recipe {
 
     fn validate_mapping(&self) -> Result<(), RecipeError> {
         let subject = self
-            .mapping
-            .subject
-            .checked_sub(1)
-            .and_then(|index| self.source.members.get(index))
+            .subject()
             .ok_or(RecipeError::Mapping(MappingProblem::Subject))?;
         let decisions = &self.mapping.columns;
         if decisions.len() != subject.columns.len()
@@ -463,11 +559,16 @@ impl Recipe {
         {
             return Err(RecipeError::Mapping(MappingProblem::Coverage));
         }
-        let targets: BTreeSet<String> = description_targets().into_iter().collect();
+        let mut targets: BTreeSet<String> = description_targets().into_iter().collect();
+        if self.version >= VERSION_ITEMS {
+            targets.extend(item_targets());
+        }
         let mut used = BTreeSet::new();
         for decision in decisions {
             let target = decision.target.as_str();
-            if matches!(target, PRESERVE | IGNORE | PENDING) {
+            if matches!(target, PRESERVE | IGNORE | PENDING)
+                || (target == LINK && self.version == VERSION_LINKS)
+            {
                 continue;
             }
             if !targets.contains(target) {
@@ -484,11 +585,82 @@ impl Recipe {
         Ok(())
     }
 
+    /// The version 2 rules on where Items are mapped.
+    fn validate_items(&self) -> Result<(), RecipeError> {
+        let problem = |problem| Err(RecipeError::Items(problem));
+        let on_subject = self
+            .mapping
+            .columns
+            .iter()
+            .any(|decision| is_item_target(&decision.target));
+        let Some(items) = &self.mapping.items else {
+            return match (self.version, on_subject) {
+                (VERSION_ITEMS, false) => problem(ItemProblem::NoItems),
+                _ => Ok(()),
+            };
+        };
+        if self.version == VERSION {
+            return problem(ItemProblem::NeedsVersionTwo);
+        }
+        if on_subject {
+            return problem(ItemProblem::Both);
+        }
+        let members = &self.source.members;
+        let member = items
+            .member
+            .checked_sub(1)
+            .and_then(|index| members.get(index))
+            .filter(|_| items.member != self.mapping.subject);
+        let (Some(member), Some(subject)) = (member, self.subject()) else {
+            return problem(ItemProblem::Member);
+        };
+        let mut to_subject = member
+            .foreign_keys
+            .iter()
+            .flatten()
+            .filter(|reference| reference.member == self.mapping.subject);
+        let reference = to_subject.next();
+        if member.primary_key.is_none()
+            || to_subject.next().is_some()
+            || subject
+                .primary_key
+                .as_deref()
+                .is_none_or(|primary| reference.is_none_or(|reference| reference.key != primary))
+        {
+            return problem(ItemProblem::Key);
+        }
+        validate_item_decisions(&items.columns, member.columns.len())
+    }
+
+    /// The subject member, when the mapping names a listed one.
+    fn subject(&self) -> Option<&Member> {
+        self.mapping
+            .subject
+            .checked_sub(1)
+            .and_then(|index| self.source.members.get(index))
+    }
+
+    /// Whether this valid recipe maps Items.
+    #[must_use]
+    pub fn has_items(&self) -> bool {
+        self.mapping.items.is_some()
+            || self
+                .mapping
+                .columns
+                .iter()
+                .any(|decision| is_item_target(&decision.target))
+    }
+
     /// Whether this valid recipe is still a draft.
     #[must_use]
     pub fn status(&self) -> Status {
         let decisions = &self.mapping.columns;
-        if decisions.iter().any(|d| d.target == PENDING)
+        let item_decisions = self.mapping.items.iter().flat_map(|items| &items.columns);
+        if decisions
+            .iter()
+            .chain(item_decisions)
+            .any(|d| d.target == PENDING)
+            || self.links().iter().any(LinkMapping::pending)
             || !decisions.iter().any(|d| d.target == TITLE)
         {
             Status::Draft
@@ -549,6 +721,35 @@ impl Recipe {
         }
         Ok(())
     }
+}
+
+fn validate_item_decisions(decisions: &[Decision], width: usize) -> Result<(), RecipeError> {
+    if decisions.len() != width
+        || decisions
+            .iter()
+            .enumerate()
+            .any(|(index, decision)| decision.position != index + 1)
+    {
+        return Err(RecipeError::Items(ItemProblem::Coverage));
+    }
+    let mut used = BTreeSet::new();
+    for decision in decisions {
+        let target = decision.target.as_str();
+        if matches!(target, PRESERVE | IGNORE | PENDING) {
+            continue;
+        }
+        if !is_item_target(target) {
+            return Err(RecipeError::Items(ItemProblem::Target {
+                position: decision.position,
+            }));
+        }
+        if !used.insert(target) {
+            return Err(RecipeError::Items(ItemProblem::RepeatedTarget {
+                position: decision.position,
+            }));
+        }
+    }
+    Ok(())
 }
 
 fn is_digest(text: &str) -> bool {

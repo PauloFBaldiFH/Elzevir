@@ -941,7 +941,9 @@ fn from_identifier(value: Value) -> Result<NewIdentifier, CellReason> {
     Err(CellReason::Identifier)
 }
 
-fn resolve_item(
+/// Resolves the Item cells of one row through the registries, as the sheet
+/// form does.
+pub(crate) fn resolve_item(
     values: &BTreeMap<&str, String>,
     codes: &CodeLists,
 ) -> Result<crate::items::ItemFields, CellReason> {

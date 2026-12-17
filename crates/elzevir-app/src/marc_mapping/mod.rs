@@ -63,6 +63,13 @@ pub enum MappingError {
     },
 }
 
+/// A heading cleaned as MARC import cleans one: spaces and trailing ISBD
+/// punctuation removed; `None` when nothing is left. Import recipes read
+/// their link headings through it.
+pub(crate) fn clean_heading(value: &str) -> Option<String> {
+    text::clean(value.as_bytes())
+}
+
 /// Keep unmapped local MARC fields across overlay. Source identifiers and holdings
 /// are resolved by the matching and Item writers.
 ///

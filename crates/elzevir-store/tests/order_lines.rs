@@ -11,8 +11,8 @@ use std::collections::BTreeSet;
 
 use elzevir_app::basket_mail::prepare_order;
 use elzevir_app::baskets::{
-    BasketChangeRefusal, BasketCommand, BasketHeader, BasketId, BasketOutput, Baskets,
-    BasketsError, OrderMailed,
+    BasketChangeRefusal, BasketCommand, BasketDeletion, BasketHeader, BasketId, BasketOutput,
+    Baskets, BasketsError, OrderMailed,
 };
 use elzevir_app::budgets::{BudgetChangeRefusal, BudgetCommand, Budgets, BudgetsError};
 use elzevir_app::catalog::CatalogReader;
@@ -33,9 +33,10 @@ use elzevir_app::order_line_items::{
 };
 use elzevir_app::order_lines::{
     FromSuggestion, FundCheck, FundWarned, LineChangeRefusal, LineCommand, LineId, LineOrder,
-    LineOutput, LinesError, OrderLines,
+    LineOutput, LinesError, OrderLines, StoredLine,
 };
 use elzevir_app::order_record::ShortRecord;
+use elzevir_app::order_transfers::{LineTransfer, TransferEnd, Transferred};
 use elzevir_app::purchase_suggestions::SuggestionId;
 use elzevir_app::serial_items::ItemsProblem;
 use elzevir_app::staff::{Permission, StaffId};
@@ -1497,4 +1498,295 @@ fn cancelling_deletes_the_record_only_when_nothing_else_uses_it() {
         )
         .unwrap();
     assert_eq!(left, 1);
+}
+
+#[test]
+fn deleting_a_basket_cancels_its_lines_then_deletes_them_with_it() {
+    let library = library_with_places();
+    let with_copies = saved(add(
+        &library,
+        library.buyer,
+        with_items(2, ItemsMade::Ordering, Some(copies(Some("B100")))),
+    ));
+    let plain = saved(add(&library, library.buyer, order(1, 1)));
+    let gone = saved(add(&library, library.buyer, order(1, 1)));
+    cancelled(cancel(&library, library.buyer, (gone, 1), None, false));
+    library
+        .connection()
+        .execute_batch(
+            "INSERT INTO staff_permissions (staff_id, permission)
+                 SELECT staff_id, 'delete_baskets' FROM staff_permissions
+                 WHERE permission = 'orders';
+             UPDATE baskets SET closed_on = '2027-03-10';",
+        )
+        .unwrap();
+    let delete = |actor: StaffId, row_version: i64| {
+        library.store.change_baskets(
+            actor,
+            BasketCommand::Delete(BasketDeletion {
+                id: library.basket,
+                row_version,
+                delete_records: true,
+                at: noon(),
+            }),
+        )
+    };
+    let basket_refusal = |result: Result<BasketOutput, BasketsError>| match result {
+        Err(BasketsError::Refused(refusal)) => refusal,
+        other => panic!("expected a refusal, got {other:?}"),
+    };
+    assert_eq!(
+        basket_refusal(delete(library.buyer, 9)),
+        BasketChangeRefusal::Stale
+    );
+    assert_eq!(
+        basket_refusal(delete(library.colleague, 1)),
+        BasketChangeRefusal::NotYours
+    );
+
+    // A closed basket goes too; the line already cancelled is not cancelled again.
+    let deleted = match delete(library.buyer, 1).unwrap() {
+        BasketOutput::Deleted(deleted) => deleted,
+        other => panic!("expected a deletion, got {other:?}"),
+    };
+    let ids: Vec<LineId> = deleted.lines.iter().map(|line| line.id).collect();
+    assert_eq!(ids, [with_copies, plain]);
+    assert_eq!(deleted.lines[0].items.len(), 2);
+    // The record still bought by the next line stays; the last line's goes.
+    assert_eq!(
+        deleted.lines[0].record,
+        CancelledRecord::Kept {
+            instance: NOVEL,
+            reason: RecordKept::OtherLines
+        }
+    );
+    assert!(matches!(
+        deleted.lines[1].record,
+        CancelledRecord::Deleted {
+            instance: NOVEL,
+            ..
+        }
+    ));
+    let count = |sql: &str| -> i64 {
+        library
+            .connection()
+            .query_row(sql, [], |row| row.get(0))
+            .unwrap()
+    };
+    assert_eq!(count("SELECT count(*) FROM baskets"), 0);
+    assert_eq!(count("SELECT count(*) FROM order_lines"), 0);
+    assert_eq!(count("SELECT count(*) FROM order_line_cancellations"), 0);
+    assert_eq!(count("SELECT count(*) FROM items"), 0);
+    assert_eq!(
+        basket_refusal(delete(library.buyer, 1)),
+        BasketChangeRefusal::Unknown(library.basket)
+    );
+}
+
+/// Line `id` at `row_version` moved to `basket` by `actor` today.
+fn transfer(
+    library: &Library,
+    actor: StaffId,
+    (id, row_version): (LineId, i64),
+    basket: BasketId,
+) -> Result<LineOutput, LinesError> {
+    library.store.change_lines(
+        actor,
+        LineCommand::Transfer(LineTransfer {
+            id,
+            row_version,
+            basket,
+            at: noon(),
+        }),
+    )
+}
+
+/// Another vendor of `library` named `name`, with an open basket of the buyer's.
+fn other_vendor(library: &Library, name: &str) -> BasketId {
+    let keeper = account(&library.store, name, &[Permission::Vendors]);
+    let added = Vendors::change(
+        &library.store,
+        keeper,
+        VendorCommand::Add(Vendor {
+            name: name.to_owned(),
+            active: true,
+            notes: String::new(),
+            contacts: Vec::new(),
+            purchasing: Purchasing::new_vendor(),
+        }),
+    )
+    .unwrap();
+    let VendorOutput::Saved { id: vendor, .. } = added else {
+        panic!("expected a vendor, got {added:?}")
+    };
+    basket(&library.store, library.buyer, vendor, false)
+}
+
+/// A line of two Items on order for a suggestion, in the buyer's basket now closed, so
+/// it waits to be received (Koha moves such lines).
+fn ordered_line(library: &Library) -> StoredLine {
+    let line = saved(add(
+        library,
+        library.buyer,
+        with_items(2, ItemsMade::Ordering, Some(copies(Some("A100")))),
+    ));
+    // The line was ordered for a suggestion.
+    library
+        .connection()
+        .execute_batch(&format!(
+            "INSERT INTO suggestions (id, title, quantity, status, suggested_on)
+                 VALUES (5, 'Atlas fictício', 2, 'ordered', '2027-03-01');
+             INSERT INTO order_line_suggestions (line_id, suggestion_id) VALUES ({}, 5);",
+            line.0
+        ))
+        .unwrap();
+    let row_version = library
+        .store
+        .basket(library.basket)
+        .unwrap()
+        .unwrap()
+        .row_version;
+    library
+        .store
+        .change_baskets(
+            library.buyer,
+            BasketCommand::Close {
+                id: library.basket,
+                row_version,
+                today: TODAY,
+            },
+        )
+        .unwrap();
+    let before = library.store.line(line).unwrap().unwrap();
+    assert_eq!(before.status, LineStatus::Ordered);
+    before
+}
+
+#[test]
+fn a_line_moves_only_to_another_open_basket_its_buyer_manages() {
+    let library = library_with_places();
+    let other = other_vendor(&library, "Distribuidora Fictícia");
+    let before = ordered_line(&library);
+    let line = before.id;
+    let current = (line, before.row_version);
+
+    assert_eq!(
+        refusal(transfer(&library, library.buyer, current, library.basket)),
+        LineChangeRefusal::SameBasket
+    );
+    assert_eq!(
+        refusal(transfer(&library, library.buyer, (line, 0), other)),
+        LineChangeRefusal::Stale
+    );
+    assert_eq!(
+        refusal(transfer(&library, library.colleague, current, other)),
+        LineChangeRefusal::NotYours
+    );
+    assert_eq!(
+        refusal(transfer(&library, library.buyer, current, BasketId(99))),
+        LineChangeRefusal::UnknownBasket(BasketId(99))
+    );
+    library
+        .connection()
+        .execute(
+            "UPDATE baskets SET closed_on = '2027-03-09' WHERE id = ?1",
+            [other.0],
+        )
+        .unwrap();
+    assert_eq!(
+        refusal(transfer(&library, library.buyer, current, other)),
+        LineChangeRefusal::BasketClosed
+    );
+    library
+        .connection()
+        .execute(
+            "UPDATE baskets SET closed_on = NULL WHERE id = ?1",
+            [other.0],
+        )
+        .unwrap();
+    // A line with copies received and a cancelled line stay.
+    library
+        .connection()
+        .execute(
+            "UPDATE order_lines SET received = 1 WHERE id = ?1",
+            [line.0],
+        )
+        .unwrap();
+    assert_eq!(
+        refusal(transfer(&library, library.buyer, current, other)),
+        LineChangeRefusal::Received
+    );
+    library
+        .connection()
+        .execute(
+            "UPDATE order_lines SET received = 0, status = 'cancelled' WHERE id = ?1",
+            [line.0],
+        )
+        .unwrap();
+    assert_eq!(
+        refusal(transfer(&library, library.buyer, current, other)),
+        LineChangeRefusal::AlreadyCancelled
+    );
+}
+
+#[test]
+fn a_line_moves_to_another_vendor_s_open_basket_with_its_items() {
+    let library = library_with_places();
+    let other = other_vendor(&library, "Distribuidora Fictícia");
+    let before = ordered_line(&library);
+    let line = before.id;
+    let current = (line, before.row_version);
+    let moved = transfer(&library, library.buyer, current, other).unwrap();
+    let LineOutput::Transferred(Transferred { from, to }) = moved else {
+        panic!("expected a move, got {moved:?}")
+    };
+    assert_eq!(from, line);
+    // The old line is cancelled with no reason and keeps nothing.
+    assert_eq!(
+        cancel_row(&library, line),
+        ("cancelled".to_owned(), Some("2027-03-10".to_owned()), None)
+    );
+    assert!(line_items(&library, line).is_empty());
+    // The copy is new in the other basket, with the same record, fund, terms and prices,
+    // and the Items.
+    let copy = library.store.line(to).unwrap().unwrap();
+    assert_eq!(copy.basket, other);
+    assert_eq!(copy.status, LineStatus::New);
+    assert_eq!(copy.instance, before.instance);
+    assert_eq!(copy.fund, before.fund);
+    assert_eq!(copy.terms, before.terms);
+    assert_eq!(copy.prices, before.prices);
+    assert_eq!(copy.created_on, before.created_on);
+    assert_eq!(
+        line_items(&library, to),
+        [on_order(Some("A100")), on_order(Some("A101"))]
+    );
+    // The suggestion stays ordered, now by the copy.
+    let ordered_by: (i64, String) = library
+        .connection()
+        .query_row(
+            "SELECT o.line_id, s.status FROM order_line_suggestions o
+             JOIN suggestions s ON s.id = o.suggestion_id WHERE s.id = 5",
+            [],
+            |row| Ok((row.get(0)?, row.get(1)?)),
+        )
+        .unwrap();
+    assert_eq!(ordered_by, (to.0, "ordered".to_owned()));
+    // Both lines name the move.
+    let end = |line: LineId, basket: BasketId, vendor: &str| TransferEnd {
+        line,
+        basket,
+        basket_name: "Livros 2027".to_owned(),
+        vendor_name: vendor.to_owned(),
+        on: TODAY,
+    };
+    let away = library.store.transfers(line).unwrap();
+    assert_eq!(away.to, Some(end(to, other, "Distribuidora Fictícia")));
+    assert_eq!(away.from, None);
+    let arrived = library.store.transfers(to).unwrap();
+    assert_eq!(
+        arrived.from,
+        Some(end(line, library.basket, "Livraria Fictícia"))
+    );
+    assert_eq!(arrived.to, None);
 }

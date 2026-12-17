@@ -142,6 +142,13 @@ pub enum VendorChangeRefusal {
         /// How many baskets name it.
         baskets: usize,
     },
+    /// Invoices name the vendor, so it cannot be deleted (item 7;
+    /// docs/specs/acquisitions/receiving.md, item 5).
+    #[error("{invoices} invoices name the vendor")]
+    HasInvoices {
+        /// How many invoices name it.
+        invoices: usize,
+    },
     /// The currency registry has no such currency (item 15).
     #[error("there is no currency {0}")]
     UnknownCurrency(CurrencyCode),
@@ -186,6 +193,7 @@ impl VendorChangeRefusal {
             Self::Stale => "vendor-error-stale",
             Self::InUse { .. } => "vendor-error-in-use",
             Self::HasBaskets { .. } => "vendor-error-has-baskets",
+            Self::HasInvoices { .. } => "vendor-error-has-invoices",
             Self::UnknownCurrency(_) => "vendor-error-unknown-currency",
             Self::ArchivedCurrency(_) => "vendor-error-archived-currency",
             Self::UnlistedPaymentMethod => "vendor-error-unlisted-payment-method",

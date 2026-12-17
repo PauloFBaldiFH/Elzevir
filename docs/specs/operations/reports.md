@@ -321,8 +321,8 @@ for each fund in the library's currency. Count each unreceived, uncancelled
 order line once, including lines of open baskets. Apply the configured tax
 basis and price rounding before multiplying by quantity. Equal amounts from
 different lines count separately. Never join copies or roll a child into its
-parent. This first report covers order lines only. Revisit adjustments when
-invoices arrive in task 11.5.
+parent. Add the adjustments of open invoices that encumber, charged to the
+fund, as the budget page does ([receiving](../acquisitions/receiving.md), item 8).
 
 Require staff and Studio access and one of the existing budget permissions
 (`budgets`, `funds`, `all_funds`). Apply the fund use rule without a claimed
@@ -339,12 +339,12 @@ templates offer `fund_code`, `fund_name` and four monetary fields.
 | Field | Meaning for this fund |
 | --- | --- |
 | `allocated_amount` | Its own allocation, including zero |
-| `ordered_amount` | Direct charges on outstanding lines as above |
-| `spent_amount` | Direct charges on received lines at the unit price under the same tax and rounding rules |
+| `ordered_amount` | Direct charges on outstanding lines and encumbering adjustments of open invoices, as above |
+| `spent_amount` | Direct charges on received lines at the unit price under the same tax and rounding rules, plus invoices' shipping costs and the adjustments of closed invoices |
 | `available_amount` | Allocation less direct ordered and spent amounts, including overdrafts |
 
-Cancelled lines contribute nothing. Keep subtree totals separate. Exclude invoice
-adjustments and shipping until the budget page supports invoice costs. Parent allocations
+Cancelled lines contribute nothing. Keep subtree totals separate. Invoice shipping
+costs and adjustments count as on the budget page, never rounded. Parent allocations
 can include child allocations, so summing balances across the hierarchy can
 double count money. The editor provides no such sum.
 

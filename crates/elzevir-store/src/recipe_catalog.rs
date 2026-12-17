@@ -12,6 +12,7 @@ use elzevir_app::{
         independent::fingerprint,
         joint_catalog::Checkpoint,
         recipe::{
+            item_write::{ItemChoice, ItemOutcome, ItemReview},
             project::{ProjectedRow, SYSTEM},
             write::{Choice, Counts, Lineage, OnMatch, Outcome, Page, Review, Seen, classify},
         },
@@ -23,6 +24,8 @@ use std::{collections::BTreeSet, num::NonZeroUsize, path::Path};
 
 // A sibling file keeps the lineage writer apart without turning this
 // module into a directory.
+#[path = "recipe_items.rs"]
+mod items;
 #[path = "recipe_lineage.rs"]
 mod lineage;
 
@@ -82,15 +85,47 @@ fn seen(c: &Connection, origin: &str, row: &ProjectedRow, choice: Choice) -> Res
     })
 }
 
+/// What a page writes besides its rows: the source set, the matching, the
+/// mapped targets and, for a recipe that maps Items, their choice.
+#[derive(Clone, Copy)]
+struct Plan<'a> {
+    origin: &'a str,
+    choice: Choice,
+    targets: &'a [String],
+    items: Option<&'a ItemChoice>,
+}
+
+impl<'a> Plan<'a> {
+    fn of(page: &'a Page) -> Self {
+        Self {
+            origin: &page.origin,
+            choice: page.choice,
+            targets: &page.targets,
+            items: page.items.as_ref(),
+        }
+    }
+}
+
+/// Each row's outcome and Item outcome, and the stamp over what was read.
+struct Observed {
+    outcomes: Vec<Outcome>,
+    items: Vec<Vec<ItemOutcome>>,
+    stamp: String,
+}
+
 /// Every row's outcome and the stamp over what was read.
 fn observe(
     c: &Connection,
-    origin: &str,
-    choice: Choice,
-    targets: &[String],
+    plan: Plan<'_>,
     rows: &[ProjectedRow],
     checkpoint: &Checkpoint,
-) -> Result<(Vec<Outcome>, String), String> {
+) -> Result<Observed, String> {
+    let Plan {
+        origin,
+        choice,
+        targets,
+        items,
+    } = plan;
     if !choice.is_valid() {
         return Err("invalid recipe matching".into());
     }
@@ -105,17 +140,38 @@ fn observe(
         outcomes.push(classify(row, &seen, choice, targets));
         observed.push(seen);
     }
-    let stamp = fingerprint(&(
-        "recipe-catalog-v1",
-        origin,
-        choice,
-        targets,
-        rows,
-        observed,
-        checkpoint,
-    ))
+    let stamp = match items {
+        // A page without Items keeps the stamp it had before Items existed.
+        None => fingerprint(&(
+            "recipe-catalog-v1",
+            origin,
+            choice,
+            targets,
+            rows,
+            observed,
+            checkpoint,
+        )),
+        Some(item_choice) => {
+            let (decided, seen_items) =
+                items::decide(c, origin, (item_choice, choice.on_match), rows, &outcomes)?;
+            let stamp = fingerprint(&(
+                "recipe-catalog-v2",
+                (origin, choice, targets, rows, observed, checkpoint),
+                (item_choice, seen_items, &decided),
+            ));
+            return Ok(Observed {
+                outcomes,
+                items: decided,
+                stamp: stamp.map_err(|_| UNAVAILABLE)?,
+            });
+        }
+    }
     .map_err(|_| UNAVAILABLE)?;
-    Ok((outcomes, stamp))
+    Ok(Observed {
+        items: vec![Vec::new(); outcomes.len()],
+        outcomes,
+        stamp,
+    })
 }
 
 /// Reviews one page in a single read snapshot.
@@ -127,7 +183,7 @@ pub fn review_recipe_page(
     path: &Path,
     actor: i64,
     origin: &str,
-    (choice, targets): (Choice, Vec<String>),
+    (choice, targets, items): (Choice, Vec<String>, Option<ItemChoice>),
     rows: Vec<ProjectedRow>,
     checkpoint: Checkpoint,
     lineage: Lineage,
@@ -140,7 +196,13 @@ pub fn review_recipe_page(
                 return Err("inaccessible batch".into());
             }
             crate::joint_catalog::verify_window(&tx, Some(&checkpoint), rows.len())?;
-            let (outcomes, stamp) = observe(&tx, origin, choice, &targets, &rows, &checkpoint)?;
+            let plan = Plan {
+                origin,
+                choice,
+                targets: &targets,
+                items: items.as_ref(),
+            };
+            let observed = observe(&tx, plan, &rows, &checkpoint)?;
             let mut review = Review {
                 page: checkpoint.page,
                 choice,
@@ -149,9 +211,16 @@ pub fn review_recipe_page(
                 refused: Vec::new(),
                 sample: Vec::new(),
                 preserved: Vec::new(),
+                items: items.as_ref().map(|_| ItemReview::default()),
             };
-            for (row, outcome) in rows.iter().zip(&outcomes) {
+            for ((row, outcome), copies) in rows.iter().zip(&observed.outcomes).zip(&observed.items)
+            {
                 review.add(row, outcome);
+                if let Some(listed) = review.items.as_mut() {
+                    for (projected, item) in row.items.iter().zip(copies) {
+                        listed.add(projected, item);
+                    }
+                }
             }
             Ok((
                 review,
@@ -161,8 +230,9 @@ pub fn review_recipe_page(
                     targets,
                     rows,
                     checkpoint,
-                    stamp,
+                    stamp: observed.stamp,
                     lineage,
+                    items,
                 },
             ))
         })
@@ -172,7 +242,8 @@ fn refused(reason: &str) -> CommandFailed<WriteRefusal> {
     catalog::refused(CatalogRefusal::ImportConflict(reason.into()))
 }
 
-/// Writes one reviewed page: new records, row identities and the cursor.
+/// Writes one reviewed page: new records, row identities, Items and the
+/// cursor.
 pub(crate) fn write(
     tx: &WriteTx<'_>,
     page: &Page,
@@ -188,29 +259,35 @@ pub(crate) fn write(
     let changed = || refused("recipe page changed");
     crate::joint_catalog::verify_window(c, Some(&page.checkpoint), page.rows.len())
         .map_err(|_| changed())?;
-    let (outcomes, stamp) = observe(
-        c,
-        &page.origin,
-        page.choice,
-        &page.targets,
-        &page.rows,
-        &page.checkpoint,
-    )
-    .map_err(|_| changed())?;
+    let Observed {
+        outcomes,
+        items: decided,
+        stamp,
+    } = observe(c, Plan::of(page), &page.rows, &page.checkpoint).map_err(|_| changed())?;
     if stamp != page.stamp {
         return Err(changed());
     }
     if outcomes
         .iter()
         .any(|outcome| matches!(outcome, Outcome::Refused { .. }))
+        || decided
+            .iter()
+            .flatten()
+            .any(|item| matches!(item, ItemOutcome::Refused(_)))
     {
         return Err(refused("recipe page has refused rows"));
     }
     let activity = lineage::open(c, tx.actor(), page)?;
     let (mut created, mut bound) = (0, 0);
+    let mut instances = Vec::with_capacity(page.rows.len());
     for (row, outcome) in page.rows.iter().zip(outcomes) {
         let instance = match (outcome, page.choice.on_match) {
-            (Outcome::Imported { .. } | Outcome::Differs { .. } | Outcome::Refused { .. }, _) => {
+            (Outcome::Imported { instance } | Outcome::Differs { instance, .. }, _) => {
+                instances.push(Some(instance));
+                continue;
+            }
+            (Outcome::Refused { .. }, _) => {
+                instances.push(None);
                 continue;
             }
             (Outcome::Matched { instance }, OnMatch::Keep) => instance,
@@ -226,11 +303,27 @@ pub(crate) fn write(
         )
         .map_err(crate::StoreError::from)?;
         lineage::keep(c, &page.origin, row, instance, activity)?;
+        instances.push(Some(instance));
         bound += 1;
     }
+    let items = items::write(
+        tx,
+        &page.origin,
+        &page.rows,
+        &decided,
+        &items::Written {
+            instances: &instances,
+            activity,
+        },
+    )?;
     lineage::close(c, activity, page)?;
     advance(c, &page.checkpoint)?;
-    Ok(WriteOutput::RecipeImported { created, bound })
+    Ok(WriteOutput::RecipeImported {
+        created,
+        bound,
+        items_created: items.created,
+        items_bound: items.bound,
+    })
 }
 
 fn create(

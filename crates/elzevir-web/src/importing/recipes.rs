@@ -8,11 +8,15 @@ use axum::response::{IntoResponse, Response};
 use elzevir_app::import::batches::{
     BatchCommand, BatchError, BatchReply, RecipeReview, SourceReview,
 };
+use elzevir_app::import::recipe::item_write::ItemRefusal;
+use elzevir_app::import::recipe::rehearse::ItemCount;
 use elzevir_app::import::recipe::write::{Change, Matching, OnMatch, PageReview, WriteRequest};
-use elzevir_app::import::recipe::{Recipe, Status};
+use elzevir_app::import::recipe::{Recipe, Status, item_targets};
 use elzevir_app::import::sheet;
 use elzevir_domain::catalog::MatchRule;
-use elzevir_web_templates::{ImportView, RecipeView, RecipeWriteView};
+use elzevir_web_templates::{
+    ImportView, RecipeItemsView, RecipeView, RecipeWriteItems, RecipeWriteView,
+};
 use std::collections::BTreeMap;
 
 /// A posted recipe with optional column destinations that replace its own.
@@ -43,6 +47,13 @@ fn submission(form: Vec<(String, String)>) -> Result<Review, String> {
     for decision in &mut recipe.mapping.columns {
         if let Some(target) = fields.remove(&format!("target-{}", decision.position)) {
             target.trim().clone_into(&mut decision.target);
+        }
+    }
+    if let Some(items) = &mut recipe.mapping.items {
+        for decision in &mut items.columns {
+            if let Some(target) = fields.remove(&format!("item-target-{}", decision.position)) {
+                target.trim().clone_into(&mut decision.target);
+            }
         }
     }
     if !fields.is_empty() {
@@ -135,6 +146,11 @@ fn write_submission(form: Vec<(String, String)>) -> Result<WriteForm, String> {
         Some("on") => OnMatch::Create,
         Some(_) => return Err(invalid.into()),
     };
+    let allow_missing_barcode = match fields.remove("without_barcode").as_deref() {
+        None => false,
+        Some("on") => true,
+        Some(_) => return Err(invalid.into()),
+    };
     let approval = fields.remove("approval");
     if !fields.is_empty() {
         return Err(invalid.into());
@@ -146,6 +162,7 @@ fn write_submission(form: Vec<(String, String)>) -> Result<WriteForm, String> {
             matching,
             on_match,
             approval,
+            allow_missing_barcode,
         },
     })
 }
@@ -183,7 +200,11 @@ pub(super) async fn write(
             BatchError::Unavailable("cannot write the canonical recipe".into()),
         );
     };
-    let picked = (request.matching, request.on_match);
+    let picked = (
+        request.matching,
+        request.on_match,
+        request.allow_missing_barcode,
+    );
     match session
         .run(BatchCommand::RecipeWrite(
             id.clone(),
@@ -217,7 +238,7 @@ fn present_page(
     batch: String,
     revision: u64,
     canonical: String,
-    (matching, on_match): (Matching, OnMatch),
+    (matching, on_match, without_barcode): (Matching, OnMatch, bool),
     page: PageReview,
 ) -> RecipeWriteView {
     let review = page.review;
@@ -283,6 +304,49 @@ fn present_page(
             .collect(),
         stamp: page.stamp,
         written: page.written.map(|written| (written.created, written.bound)),
+        without_barcode,
+        items: review.items.as_ref().map(|items| RecipeWriteItems {
+            counts: vec![
+                ("import-recipe-items-new", items.counts.new),
+                ("import-recipe-items-imported", items.counts.imported),
+                ("import-recipe-items-differs", items.counts.differs),
+                ("import-recipe-items-matched", items.counts.matched),
+                ("import-recipe-items-refused", items.counts.refused),
+            ],
+            differs: items
+                .differs
+                .iter()
+                .map(|listed| (listed.row, listed.fields.join(", ")))
+                .collect(),
+            refused: items
+                .refused
+                .iter()
+                .map(|listed| (listed.row, refusal_key(listed.refusal.as_ref())))
+                .collect(),
+            sample: items
+                .sample
+                .iter()
+                .map(|fields| (fields.barcode.clone(), fields.call_number.clone()))
+                .collect(),
+            written: page
+                .written
+                .as_ref()
+                .map(|written| (written.items_created, written.items_bound)),
+        }),
+    }
+}
+
+/// The translated key of why an Item row cannot be written.
+fn refusal_key(refusal: Option<&ItemRefusal>) -> &'static str {
+    match refusal {
+        Some(ItemRefusal::Title) => "import-recipe-item-refused-title",
+        Some(ItemRefusal::RepeatedIdentity) => "import-recipe-item-refused-repeated-identity",
+        // The sheet form's detail is English text, so only its kind is shown.
+        Some(ItemRefusal::Field { .. }) | None => "import-recipe-item-refused-field",
+        Some(ItemRefusal::MissingBarcode) => "import-recipe-item-refused-missing-barcode",
+        Some(ItemRefusal::RepeatedBarcode) => "import-recipe-item-refused-repeated-barcode",
+        Some(ItemRefusal::BarcodeTaken) => "import-recipe-item-refused-barcode-taken",
+        Some(ItemRefusal::OtherInstance) => "import-recipe-item-refused-other-instance",
     }
 }
 
@@ -347,6 +411,7 @@ fn present(review: SourceReview<RecipeReview>) -> Result<RecipeView, BatchError>
             (decision.position, header, decision.target.clone())
         })
         .collect();
+    let items = items_view(recipe, review.report.rehearsal.items.as_ref());
     let rehearsal = review.report.rehearsal;
     Ok(RecipeView {
         batch: review.batch,
@@ -378,5 +443,53 @@ fn present(review: SourceReview<RecipeReview>) -> Result<RecipeView, BatchError>
         canonical,
         columns,
         targets: sheet::description_targets(),
+        items,
+        item_targets: item_targets(),
+    })
+}
+
+/// The Items part of a recipe review: the item member's columns with their
+/// targets, or a note that the Items are on the subject, and the rehearsal's
+/// item row counts.
+fn items_view(recipe: &Recipe, counted: Option<&ItemCount>) -> Option<RecipeItemsView> {
+    let mapping = recipe.mapping.items.as_ref();
+    let member = mapping
+        .map(|items| items.member)
+        .or_else(|| counted.map(|count| count.member))?;
+    let headers = member
+        .checked_sub(1)
+        .and_then(|index| recipe.source.members.get(index))
+        .map(|member| member.columns.as_slice())
+        .unwrap_or_default();
+    let columns = mapping
+        .map(|items| {
+            items
+                .columns
+                .iter()
+                .map(|decision| {
+                    let header = headers
+                        .iter()
+                        .find(|column| column.position == decision.position)
+                        .map(|column| column.header.clone())
+                        .unwrap_or_default();
+                    (decision.position, header, decision.target.clone())
+                })
+                .collect()
+        })
+        .unwrap_or_default();
+    Some(RecipeItemsView {
+        member,
+        on_subject: mapping.is_none(),
+        counts: counted
+            .map(|count| {
+                vec![
+                    ("import-recipe-valid", count.valid),
+                    ("import-recipe-invalid", count.invalid),
+                    ("import-recipe-blank", count.blank),
+                ]
+            })
+            .unwrap_or_default(),
+        first_invalid: counted.and_then(|count| count.first_invalid),
+        columns,
     })
 }

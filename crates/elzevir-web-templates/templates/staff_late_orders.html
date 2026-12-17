@@ -1,0 +1,82 @@
+{# Late orders (docs/specs/acquisitions/late-orders.md, items 5 to 7 and 10 to 14). #}
+{% extends "staff_base.html" %}
+{% block scope %}{% endblock %}
+{% block title %}{{ t.get("late-orders-title") }}{% endblock %}
+{% block content %}
+<div class="contents-admin subscription-page late-orders-page">
+<p class="cancel-reasons-back"><a href="/equipe/aquisicao/cestas">{{ t.get("cancel-reasons-back") }}</a></p>
+<h1>{{ t.get("late-orders-title") }}</h1>
+<p class="form-hint">{{ t.get("late-orders-hint") }}</p>
+{% for notice in notices %}<p class="codes-alert{% if notice.refused %} codes-refused{% endif %}" role="{% if notice.refused %}alert{% else %}status{% endif %}">{{ notice.text }}</p>{% endfor %}
+<form method="get" action="/equipe/aquisicao/pedidos-atrasados" class="late-orders-filter">
+  <label><span>{{ t.get("late-orders-delay") }}</span><input type="text" name="atraso" value="{{ delay }}" inputmode="numeric" maxlength="3" size="4"></label>
+  <label><span>{{ t.get("late-orders-from") }}</span><input type="date" name="de" value="{{ from }}"></label>
+  <label><span>{{ t.get("late-orders-to") }}</span><input type="date" name="ate" value="{{ to }}"></label>
+  <label><span>{{ t.get("late-orders-vendor") }}</span><select name="fornecedor"><option value="">{{ t.get("late-orders-all-vendors") }}</option>{% for vendor in vendors %}<option value="{{ vendor.id }}"{% if vendor.chosen %} selected{% endif %}>{{ vendor.name }}</option>{% endfor %}</select></label>
+  <button type="submit" class="tool-btn">{{ t.get("late-orders-filter") }}</button>
+</form>
+{% if !can_claim %}<p class="codes-alert" role="status">{{ t.get("late-orders-no-mail") }}</p>{% endif %}
+{% if rows.is_empty() %}<p class="muted late-orders-none">{{ t.get("late-orders-none") }}</p>{% else %}
+<form method="post" action="/equipe/aquisicao/pedidos-atrasados/csv?{{ filter }}" id="late-orders-export" class="subscription-actions late-orders-export">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  {% if let Some(href) = tick_all %}<a class="currency-link" href="{{ href }}">{{ t.get("late-orders-tick-all") }}</a>{% endif %}
+  <button type="submit" class="tool-btn">{{ t.get("late-orders-export") }}</button>
+  {% if can_claim %}<button type="submit" class="tool-btn tool-primary" formaction="/equipe/aquisicao/pedidos-atrasados/reclamar?{{ filter }}">{{ t.get("late-orders-claim") }}</button>{% endif %}
+</form>
+<div class="contents-scroll"><table class="issue-table late-orders-table">
+  <thead><tr>
+    <th scope="col" class="issue-tick"><span class="visually-hidden">{{ t.get("late-orders-tick") }}</span></th>
+    <th scope="col">{{ t.get("late-orders-line") }}</th>
+    <th scope="col">{{ t.get("late-orders-closed") }}</th>
+    <th scope="col">{{ t.get("late-orders-expected") }}</th>
+    <th scope="col">{{ t.get("late-orders-vendor") }}</th>
+    <th scope="col">{{ t.get("late-orders-information") }}</th>
+    <th scope="col">{{ t.get("late-orders-quantity") }}</th>
+    <th scope="col">{{ t.get("late-orders-cost") }}</th>
+    <th scope="col">{{ t.get("late-orders-basket") }}</th>
+    <th scope="col">{{ t.get("late-orders-basket-created") }}</th>
+    <th scope="col">{{ t.get("late-orders-branch") }}</th>
+    <th scope="col">{{ t.get("late-orders-budget") }}</th>
+    <th scope="col">{{ t.get("late-orders-fund") }}</th>
+    <th scope="col">{{ t.get("late-orders-claims") }}</th>
+    <th scope="col">{{ t.get("late-orders-claimed") }}</th>
+    <th scope="col">{{ t.get("late-orders-note") }}</th>
+    <th scope="col">{{ t.get("late-orders-vendor-note") }}</th>
+    <th scope="col">{{ t.get("late-orders-isbn") }}</th>
+  </tr></thead>
+  <tbody>{% for row in rows %}<tr id="linha-{{ row.line }}">
+    <td class="issue-tick"><input type="checkbox" name="linha" value="{{ row.line }}" form="late-orders-export"{% if row.ticked %} checked{% endif %} aria-label="{{ t.get("late-orders-tick") }}: {{ row.title }}"></td>
+    <th scope="row">{{ row.line }}</th>
+    <td class="subscription-day" data-label="{{ t.get("late-orders-closed") }}">{{ row.closed }}</td>
+    <td class="subscription-day" data-label="{{ t.get("late-orders-expected") }}">{% if changes_dates %}<form method="post" action="/equipe/aquisicao/pedidos-atrasados/data-prevista?{{ filter }}" class="late-order-date">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <input type="hidden" name="linha" value="{{ row.line }}">
+      <input type="hidden" name="versao" value="{{ row.row_version }}">
+      <input type="date" name="data" value="{{ row.expected_value }}" aria-label="{{ t.get("late-orders-expected") }}: {{ row.title }}">
+      <button type="submit" class="quiet">{{ t.get("registries-save") }}</button>
+    </form>{% else %}{{ row.expected }}{% endif %}</td>
+    <td data-label="{{ t.get("late-orders-vendor") }}">{{ row.vendor }}</td>
+    <td data-label="{{ t.get("late-orders-information") }}"><span class="claim-title">{{ row.title }}</span>{% if !row.author.is_empty() %}<span class="issue-printed">{{ row.author }}</span>{% endif %}{% if !row.published.is_empty() %}<span class="issue-printed">{{ row.published }}</span>{% endif %}</td>
+    <td class="claim-count" data-label="{{ t.get("late-orders-quantity") }}">{{ row.quantity }}</td>
+    <td data-label="{{ t.get("late-orders-cost") }}">{{ row.cost }}</td>
+    <td data-label="{{ t.get("late-orders-basket") }}"><a href="{{ row.basket_href }}">{{ row.basket }}</a></td>
+    <td class="subscription-day" data-label="{{ t.get("late-orders-basket-created") }}">{{ row.basket_created }}</td>
+    <td data-label="{{ t.get("late-orders-branch") }}">{{ row.branch }}</td>
+    <td data-label="{{ t.get("late-orders-budget") }}">{{ row.budget }}</td>
+    <td data-label="{{ t.get("late-orders-fund") }}">{{ row.fund }}</td>
+    <td class="claim-count" data-label="{{ t.get("late-orders-claims") }}">{{ row.claims }}</td>
+    <td class="subscription-day" data-label="{{ t.get("late-orders-claimed") }}">{{ row.claimed }}</td>
+    <td class="issue-note" data-label="{{ t.get("late-orders-note") }}">{{ row.note }}</td>
+    <td class="issue-note" data-label="{{ t.get("late-orders-vendor-note") }}">{{ row.vendor_note }}</td>
+    <td data-label="{{ t.get("late-orders-isbn") }}">{{ row.isbn }}</td>
+  </tr>{% endfor %}</tbody>
+  <tfoot><tr>
+    <th scope="row" colspan="6">{{ t.get("late-orders-total") }}</th>
+    <td class="claim-count">{{ total_quantity }}</td>
+    <td>{{ total }}</td>
+    <td colspan="10"></td>
+  </tr></tfoot>
+</table></div>
+{% endif %}
+</div>
+{% endblock %}

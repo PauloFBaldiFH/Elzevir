@@ -625,7 +625,7 @@ fn facts(t: &I18n, line: &StoredLine, choices: &CostChoices) -> Vec<BasketFact> 
 }
 
 /// The line a page shows: a new one for a record, or a stored one.
-enum Shown {
+pub(crate) enum Shown {
     New {
         basket: StoredBasket,
         record: InstanceId,
@@ -657,6 +657,11 @@ async fn line_page(
         Shown::New { basket, .. } | Shown::NewRecord { basket, .. } => (basket, None),
         Shown::Stored { basket, line } => (basket, Some(&**line)),
     };
+    let (cancel, cancelled) =
+        match crate::order_line_cancel::cancelling(t, opened, &lines, basket, line).await {
+            Ok(part) => part,
+            Err(response) => return *response,
+        };
     let staff = opened.session.identity.id;
     let kept = line.map(|line| (line.fund, line.currency));
     let choices = match blocking(move || {
@@ -714,18 +719,14 @@ async fn line_page(
             }
         }
     }
-    if !changes {
-        notices.push(Notice {
-            text: t.get("order-line-read-only"),
-            refused: false,
-        });
-    }
+    read_only(t, changes, &mut notices);
+    let claimed = crate::late_orders::claim_facts(state, line.map(|line| line.id)).await;
     let (heading, facts, remove) = match &shown {
         Shown::New { title, .. } => (title.clone(), Vec::new(), None),
         Shown::NewRecord { .. } => (t.get("order-record-heading"), Vec::new(), None),
         Shown::Stored { line, .. } => (
             line.title.clone(),
-            facts(t, line, &choices),
+            [facts(t, line, &choices), cancelled, claimed].concat(),
             changes.then(|| OrderLineRemoval {
                 action: format!("{}/remover", line_page_of(line.id)),
                 row_version: line.row_version,
@@ -743,11 +744,36 @@ async fn line_page(
         facts,
         form,
         remove,
+        cancel,
     });
     if refusal && warned.is_none() && response.status() == StatusCode::OK {
         *response.status_mut() = StatusCode::UNPROCESSABLE_ENTITY;
     }
     response
+}
+
+/// Says why the form is not shown, to staff who may not change the line.
+fn read_only(t: &I18n, changes: bool, notices: &mut Vec<Notice>) {
+    if !changes {
+        notices.push(Notice {
+            text: t.get("order-line-read-only"),
+            refused: false,
+        });
+    }
+}
+
+/// The page of stored line `id`, read again, with `notices`; for the cancel form.
+pub(crate) async fn stored_line_page(
+    state: &AppState,
+    opened: &Opened,
+    lines: Arc<dyn OrderLines>,
+    id: LineId,
+    notices: Vec<Notice>,
+) -> Response {
+    match stored_line(opened, &lines, id).await {
+        Ok(shown) => line_page(state, opened, lines, shown, None, notices, None).await,
+        Err(response) => *response,
+    }
 }
 
 /// The Items' part of a line's form, when `basket` makes them on ordering (item 18):
@@ -1042,7 +1068,8 @@ async fn add_with_record(
                     Ok(Ok(
                         LineOutput::Removed(_)
                         | LineOutput::Cancelled(_)
-                        | LineOutput::CancelReasonChanged,
+                        | LineOutput::CancelReasonChanged
+                        | LineOutput::Transferred(_),
                     )) => {
                         return unavailable();
                     }
@@ -1185,7 +1212,8 @@ pub(crate) async fn add(
                 Ok(Ok(
                     LineOutput::Removed(_)
                     | LineOutput::Cancelled(_)
-                    | LineOutput::CancelReasonChanged,
+                    | LineOutput::CancelReasonChanged
+                    | LineOutput::Transferred(_),
                 )) => {
                     return unavailable();
                 }
@@ -1221,7 +1249,7 @@ pub(crate) struct LineParams {
 
 /// The operator, the lines, line `id` and its basket; the answer that ends the request
 /// otherwise.
-async fn open_line(
+pub(crate) async fn open_line(
     state: &AppState,
     headers: &HeaderMap,
     id: i64,

@@ -23,12 +23,14 @@
       "nota": "Acquisitions are outside v1."
     },
     "AcqItemSetSubfieldsWhenReceiptIsCancelled": {
-      "destino": "fora-v1",
-      "nota": "Acquisitions are outside v1."
+      "destino": "config",
+      "campo": "[acquisitions] undone_receipt_item_status",
+      "nota": "See docs/specs/acquisitions/receiving.md, item 20."
     },
     "AcqItemSetSubfieldsWhenReceived": {
-      "destino": "fora-v1",
-      "nota": "Acquisitions are outside v1."
+      "destino": "config",
+      "campo": "[acquisitions] received_item_status",
+      "nota": "See docs/specs/acquisitions/receiving.md, item 16."
     },
     "AcquisitionDetails": {
       "destino": "revisar",

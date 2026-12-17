@@ -104,6 +104,8 @@ fn recipe() -> Recipe {
                     target: (*target).to_owned(),
                 })
                 .collect(),
+            items: None,
+            links: None,
         },
     }
 }
@@ -157,7 +159,7 @@ impl Library {
             &self.dir.path().join("elzevir.db"),
             actor.0,
             origin,
-            (choice, targets),
+            (choice, targets, None),
             rows,
             window,
             lineage(),
@@ -202,7 +204,9 @@ fn a_page_creates_records_and_a_second_import_finds_them() {
         library.write(page).unwrap(),
         WriteOutput::RecipeImported {
             created: 2,
-            bound: 2
+            bound: 2,
+            items_created: 0,
+            items_bound: 0,
         }
     );
 
@@ -309,7 +313,9 @@ fn another_origin_matches_by_isbn_and_keeps_the_stored_record() {
         library.write(page).unwrap(),
         WriteOutput::RecipeImported {
             created: 0,
-            bound: 2
+            bound: 2,
+            items_created: 0,
+            items_bound: 0,
         }
     );
     let (review, _) = library
@@ -340,7 +346,9 @@ fn another_origin_matches_by_isbn_and_keeps_the_stored_record() {
         library.write(page).unwrap(),
         WriteOutput::RecipeImported {
             created: 1,
-            bound: 1
+            bound: 1,
+            items_created: 0,
+            items_bound: 0,
         }
     );
     let (review, _) = library

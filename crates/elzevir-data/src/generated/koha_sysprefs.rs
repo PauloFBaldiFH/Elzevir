@@ -40,13 +40,13 @@ pub const KOHA_SYSPREFS: &[KohaSyspref] = &[
     KohaSyspref {
         name: "AcqItemSetSubfieldsWhenReceiptIsCancelled",
         default: "",
-        field: None,
+        field: Some("[acquisitions] undone_receipt_item_status"),
         secret: false,
     },
     KohaSyspref {
         name: "AcqItemSetSubfieldsWhenReceived",
         default: "",
-        field: None,
+        field: Some("[acquisitions] received_item_status"),
         secret: false,
     },
     KohaSyspref {

@@ -8,6 +8,7 @@
   <h1>{{ heading }}</h1>
   {% if let Some(url) = new_basket %}<a class="vendors-add" href="{{ url }}">{{ t.get("baskets-new") }}</a>{% endif %}
 </div>
+{% for notice in notices %}<p class="codes-alert{% if notice.refused %} codes-refused{% endif %}" role="{% if notice.refused %}alert{% else %}status{% endif %}">{{ notice.text }}</p>{% endfor %}
 {% if new_basket.is_none() %}<p class="form-hint">{{ t.get("baskets-vendor-inactive") }}</p>{% endif %}
 {% if rows.is_empty() %}
 <p class="currency-empty">{{ t.get("baskets-empty") }}</p>

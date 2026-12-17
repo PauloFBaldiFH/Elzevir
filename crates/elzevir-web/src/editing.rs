@@ -603,6 +603,9 @@ fn accepted(output: CatalogOutput, new_title: Option<String>) -> Response {
         CatalogOutput::SavedListChanged(list) => {
             Json(crate::batch::list_answer(list)).into_response()
         }
+        CatalogOutput::IdentifiersConfirmed(instances) => {
+            Json(serde_json::json!({"instances": instances.len()})).into_response()
+        }
         CatalogOutput::ItemsChanged { instances, items } => Json(ChangedItems {
             instances: instances.len(),
             items,

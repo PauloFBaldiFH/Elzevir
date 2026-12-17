@@ -1689,6 +1689,7 @@ dependencies = [
  "stats_alloc",
  "sys-locale",
  "sysinfo",
+ "tantivy",
  "tar",
  "tempfile",
  "thiserror 2.0.21",

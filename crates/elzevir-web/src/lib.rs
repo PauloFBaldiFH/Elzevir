@@ -19,6 +19,7 @@ mod authority_station;
 mod authority_unlink;
 mod authority_unused;
 mod authority_works;
+mod basket_deletion;
 mod basket_order_mail;
 mod baskets;
 mod batch;
@@ -85,6 +86,9 @@ mod importing;
 mod instance_move;
 mod inventory;
 mod inventory_snapshot;
+mod invoice_adjustments;
+mod invoice_merge;
+mod invoices;
 mod item_batch_change;
 mod item_batch_delete;
 mod item_batches;
@@ -103,6 +107,7 @@ mod label_designs;
 mod label_print;
 mod label_print_defaults;
 mod label_ranges;
+mod late_orders;
 mod library_list_adding;
 mod library_lists;
 mod move_search;
@@ -118,6 +123,7 @@ mod opac_lists;
 mod opac_suggestions;
 mod order_cancel_reasons;
 mod order_file_page;
+mod order_line_cancel;
 mod order_line_items;
 mod order_line_pages;
 mod order_line_record;
@@ -269,6 +275,9 @@ pub struct WebConfig {
     /// When the Items of a basket that names no moment are made
     /// (docs/specs/acquisitions/orders.md, item 3; Koha: `AcqCreateItem`).
     pub items_made: elzevir_domain::acquisitions::basket::ItemsMade,
+    /// What receiving and undoing a receipt do to the Items' status
+    /// (docs/specs/acquisitions/receiving.md, items 16 and 20).
+    pub receipt_item_statuses: elzevir_domain::acquisitions::receipt::ReceiptItemStatuses,
     /// Which fields and subfields of a MARC file's records give their lines and Items
     /// (docs/specs/acquisitions/orders.md, item 15; Koha: `MarcFieldsToOrder`,
     /// `MarcItemFieldsToOrder`).
@@ -321,6 +330,8 @@ impl Default for WebConfig {
             record_local_use: false,
             fund_values: elzevir_domain::acquisitions::totals::FundValues::default(),
             items_made: elzevir_domain::acquisitions::basket::ItemsMade::Ordering,
+            receipt_item_statuses:
+                elzevir_domain::acquisitions::receipt::ReceiptItemStatuses::default(),
             marc_order: elzevir_app::order_file::MarcOrderMapping::default(),
             enrolment_renewal_base: elzevir_domain::patron::EnrolmentRenewalBase::Now,
             patron_details: None,
@@ -365,6 +376,10 @@ pub struct AppState {
     baskets: Option<Arc<dyn elzevir_app::baskets::Baskets>>,
     /// The lines of the baskets (docs/specs/acquisitions/orders.md, items 10 to 18).
     order_lines: Option<Arc<dyn elzevir_app::order_lines::OrderLines>>,
+    /// Vendors' invoices (docs/specs/acquisitions/receiving.md, items 1 to 9).
+    invoices: Option<Arc<dyn elzevir_app::invoices::Invoices>>,
+    /// Late order lines and their claims (docs/specs/acquisitions/late-orders.md).
+    late_orders: Option<Arc<dyn elzevir_app::late_orders::LateOrders>>,
     /// The library's lists of Instances (docs/specs/opac/lists.md).
     library_lists: Option<Arc<dyn elzevir_app::record_lists::LibraryLists>>,
     /// Patrons' own lists (docs/specs/opac/lists.md, items 15 to 20).
@@ -438,6 +453,8 @@ struct Inner {
     /// The API's patron tokens, apart from the OPAC's cookie sessions (api.md, item 9).
     api_tokens: session::SessionStore<elzevir_app::patron_account::PatronIdentity>,
     report_slots: Arc<tokio::sync::Semaphore>,
+    /// How many searches count their facets at once (see [`AppState::search_slot`]).
+    search_slots: Arc<tokio::sync::Semaphore>,
     attempts: patron_login::Attempts,
     i18n: I18n,
     /// The home carousel's titles, kept until the index commits
@@ -446,7 +463,26 @@ struct Inner {
     config: WebConfig,
 }
 
+/// Searches that may read their page and count their facets at once: two per core, and
+/// never fewer than four. A search already spreads its facet counts over every core, so
+/// more of them at once only hold more memory while they take turns on the same cores.
+/// With one per core the pages waited on each other's rendering and fewer were answered
+/// per second (docs/performance/2026-12-otimizacao.md, step 1).
+fn search_slots(cores: usize) -> usize {
+    cores.saturating_mul(2).max(4)
+}
+
 impl AppState {
+    /// Waits for a turn to search and count facets. The caller moves the permit into its
+    /// blocking work, so the turn ends with the work, not with the request. `None` only
+    /// if the semaphore were closed, which never happens: the search then runs unlimited.
+    pub(crate) async fn search_slot(&self) -> Option<tokio::sync::OwnedSemaphorePermit> {
+        Arc::clone(&self.inner.search_slots)
+            .acquire_owned()
+            .await
+            .ok()
+    }
+
     /// Number of unexpired staff sessions, for local operational confirmation only.
     #[must_use]
     pub fn staff_session_count(&self) -> usize {
@@ -487,6 +523,8 @@ impl AppState {
             vendors: None,
             baskets: None,
             order_lines: None,
+            invoices: None,
+            late_orders: None,
             library_lists: None,
             patron_lists: None,
             print_settings: None,
@@ -532,6 +570,9 @@ impl AppState {
                 patron_sessions: session::SessionStore::new(patron_login::PATRON_IDLE),
                 api_tokens: session::SessionStore::new(patron_login::PATRON_IDLE),
                 report_slots: Arc::new(tokio::sync::Semaphore::new(2)),
+                search_slots: Arc::new(tokio::sync::Semaphore::new(search_slots(
+                    std::thread::available_parallelism().map_or(1, std::num::NonZeroUsize::get),
+                ))),
                 attempts: patron_login::Attempts::default(),
                 i18n,
                 carousel: elzevir_app::carousel::Carousel::new(&config.cover_links),
@@ -801,6 +842,14 @@ impl AppState {
         self
     }
 
+    /// Connects vendors' invoices (docs/specs/acquisitions/receiving.md, items 1 to 9).
+    /// Without it, or without the vendor registry, their pages answer 404.
+    #[must_use]
+    pub fn with_invoices(mut self, invoices: Arc<dyn elzevir_app::invoices::Invoices>) -> Self {
+        self.invoices = Some(invoices);
+        self
+    }
+
     /// Connects the lines of the baskets (docs/specs/acquisitions/orders.md, items 10 to
     /// 18). Without it, the baskets' pages list no lines and the line pages answer 404.
     #[must_use]
@@ -809,6 +858,17 @@ impl AppState {
         order_lines: Arc<dyn elzevir_app::order_lines::OrderLines>,
     ) -> Self {
         self.order_lines = Some(order_lines);
+        self
+    }
+
+    /// Connects late order lines and their claims (docs/specs/acquisitions/late-orders.md).
+    /// Without it, the late orders page answers 404.
+    #[must_use]
+    pub fn with_late_orders(
+        mut self,
+        late_orders: Arc<dyn elzevir_app::late_orders::LateOrders>,
+    ) -> Self {
+        self.late_orders = Some(late_orders);
         self
     }
 
@@ -1165,7 +1225,7 @@ pub fn router(state: AppState) -> Router {
         .merge(block_routes())
         .merge(board_routes())
         .merge(content_routes())
-        .merge(suggestion_routes())
+        .merge(suggestion_routes().merge(invoice_routes()))
         .merge(appearance_routes())
         .merge(patron_routes())
         .merge(admin_routes())
@@ -1476,8 +1536,58 @@ fn basket_routes() -> Router<AppState> {
             post(basket_order_mail::send_order),
         )
         .route(
+            "/equipe/aquisicao/cestas/{id}/apagar",
+            post(basket_deletion::delete),
+        )
+        .route(
+            "/equipe/aquisicao/linhas/{id}/cancelar",
+            post(order_line_cancel::cancel),
+        )
+        .route(
             order_cancel_reasons::PAGE,
             get(order_cancel_reasons::show).post(order_cancel_reasons::change),
+        )
+}
+
+/// The pages of vendors' invoices (docs/specs/acquisitions/receiving.md, item 9).
+fn invoice_routes() -> Router<AppState> {
+    Router::new()
+        .route(invoices::LIST, get(invoices::list))
+        .route(
+            "/equipe/aquisicao/notas-fiscais/nova",
+            get(invoices::new).post(invoices::add),
+        )
+        .route(
+            invoice_merge::MERGE,
+            get(invoice_merge::show).post(invoice_merge::merge),
+        )
+        .route(
+            "/equipe/aquisicao/notas-fiscais/{id}",
+            get(invoices::show).post(invoices::save),
+        )
+        .route(
+            "/equipe/aquisicao/notas-fiscais/{id}/fechar",
+            post(invoices::close),
+        )
+        .route(
+            "/equipe/aquisicao/notas-fiscais/{id}/reabrir",
+            post(invoices::reopen),
+        )
+        .route(
+            "/equipe/aquisicao/notas-fiscais/{id}/apagar",
+            post(invoices::delete),
+        )
+        .route(
+            "/equipe/aquisicao/notas-fiscais/{id}/ajustes",
+            post(invoice_adjustments::add),
+        )
+        .route(
+            "/equipe/aquisicao/notas-fiscais/{id}/ajustes/{adjustment}",
+            post(invoice_adjustments::save),
+        )
+        .route(
+            invoice_adjustments::REASONS,
+            get(invoice_adjustments::reasons).post(invoice_adjustments::change_reason),
         )
 }
 
@@ -1577,6 +1687,7 @@ fn suggestion_routes() -> Router<AppState> {
             get(suggestion_page::edit_form).post(suggestion_page::save),
         )
         .merge(basket_routes())
+        .merge(late_orders::routes())
 }
 
 /// The staff pages of the news and pages (docs/specs/interface/news-and-pages.md, item 8),
@@ -1888,5 +1999,19 @@ fn render(page: &impl Template) -> Response {
     match page.render() {
         Ok(html) => Html(html).into_response(),
         Err(_) => (StatusCode::INTERNAL_SERVER_ERROR, "internal error").into_response(),
+    }
+}
+
+#[cfg(test)]
+mod search_slot_tests {
+    use super::search_slots;
+
+    #[test]
+    fn two_searches_per_core_and_never_fewer_than_four() {
+        assert_eq!(search_slots(1), 4);
+        assert_eq!(search_slots(2), 4);
+        assert_eq!(search_slots(4), 8);
+        assert_eq!(search_slots(16), 32);
+        assert_eq!(search_slots(usize::MAX), usize::MAX);
     }
 }

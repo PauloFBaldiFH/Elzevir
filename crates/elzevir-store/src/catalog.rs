@@ -78,6 +78,9 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &CatalogCommand) -> Applied {
             replace_record(tx, *instance, record)?
         }
         CatalogCommand::UpdateWork(update) => crate::editing::update_work(tx, update)?,
+        CatalogCommand::ConfirmIdentifiers(changes) => {
+            crate::editing::confirm_identifiers(tx, changes)?
+        }
         CatalogCommand::ConfirmIdentifier(change) => {
             crate::editing::confirm_identifier(tx, change)?
         }

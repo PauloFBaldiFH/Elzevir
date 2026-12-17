@@ -9,7 +9,9 @@ use elzevir_domain::catalog::{IdentifierKind, MatchRule};
 use elzevir_domain::statement::{Description, Resource, Statement, Value};
 use serde::{Deserialize, Serialize};
 
+use super::item_write::{ItemChoice, ItemReview};
 use super::project::{ProjectedRow, SYSTEM};
+use super::rehearse::RefusedLink;
 use crate::catalog::NewRecord;
 use crate::import::identifiers::Scheme;
 use crate::import::joint_catalog;
@@ -135,6 +137,10 @@ pub enum Seen {
 pub enum Refusal {
     /// Its identifier matches more than one stored Instance.
     Ambiguous,
+    /// The item member has more copies of it than one page writes.
+    TooManyCopies,
+    /// One of its link rows is refused; [`Listed::link`] names it.
+    Link,
 }
 
 /// Why an already imported row now differs (spec `import-recipe.md`,
@@ -183,9 +189,21 @@ pub enum Outcome {
     },
 }
 
-/// Decides one row from what the catalog showed.
+/// Decides one row from what the catalog showed. A row with more copies
+/// than one page writes, or with a refused link row, is refused whatever
+/// the catalog showed.
 #[must_use]
 pub fn classify(row: &ProjectedRow, seen: &Seen, choice: Choice, targets: &[String]) -> Outcome {
+    if row.too_many_items {
+        return Outcome::Refused {
+            reason: Refusal::TooManyCopies,
+        };
+    }
+    if row.link_refusal.is_some() {
+        return Outcome::Refused {
+            reason: Refusal::Link,
+        };
+    }
     match seen {
         Seen::Bound {
             instance,
@@ -225,14 +243,56 @@ pub fn classify(row: &ProjectedRow, seen: &Seen, choice: Choice, targets: &[Stri
 }
 
 /// Mapped targets whose values differ between the two records, in the
-/// order given. Order and repetition of values do not count.
+/// order given. Order and repetition of values do not count, except for
+/// the links (`contribution`, `subject` and `place`), which compare in
+/// order (spec `import-recipe.md`, Writing links, point 6).
 #[must_use]
 pub fn differences(projected: &NewRecord, stored: &NewRecord, targets: &[String]) -> Vec<String> {
     targets
         .iter()
-        .filter(|target| values(projected, target) != values(stored, target))
+        .filter(
+            |target| match (links(projected, target), links(stored, target)) {
+                (Some(projected), Some(stored)) => projected != stored,
+                _ => values(projected, target) != values(stored, target),
+            },
+        )
         .cloned()
         .collect()
+}
+
+/// The links a record holds for a link target, in order, each as the
+/// fields the comparison reads; `None` for any other target.
+fn links(record: &NewRecord, target: &str) -> Option<Vec<String>> {
+    let json = |value: serde_json::Value| value.to_string();
+    Some(match target {
+        "contribution" => record
+            .contributions
+            .iter()
+            .map(|link| {
+                json(serde_json::json!([
+                    link.heading,
+                    link.kind,
+                    link.role,
+                    link.role_term,
+                    link.primary
+                ]))
+            })
+            .collect(),
+        "subject" => record
+            .subjects
+            .iter()
+            .map(|link| {
+                json(serde_json::json!([
+                    link.heading,
+                    link.kind,
+                    link.thesaurus,
+                    link.uncontrolled
+                ]))
+            })
+            .collect(),
+        "place" => record.instance.place.iter().cloned().collect(),
+        _ => return None,
+    })
 }
 
 /// The values a record holds for one mapping target.
@@ -300,7 +360,7 @@ pub struct Counts {
     pub blank: u64,
     /// Subject columns marked `preserve`, kept outside the description.
     pub preserved_columns: usize,
-    /// Members other than the subject, not written.
+    /// Members other than the subject and the item member, not written.
     pub other_members: usize,
 }
 
@@ -332,6 +392,12 @@ pub struct Listed {
     /// For `differs`, which side changed, when that is known.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub change: Option<Change>,
+    /// For `refused`, why.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub reason: Option<Refusal>,
+    /// For a row refused for a link, the refused link row.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub link: Option<RefusedLink>,
 }
 
 /// One `preserve` column in a page review: its header and how many
@@ -363,6 +429,9 @@ pub struct Review {
     pub sample: Vec<NewRecord>,
     /// Each `preserve` column with the cells this page keeps.
     pub preserved: Vec<Kept>,
+    /// What the page does to Items, for a recipe that maps them.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub items: Option<ItemReview>,
 }
 
 impl Review {
@@ -376,11 +445,15 @@ impl Review {
                 row: row.row,
                 properties: properties.clone(),
                 change: *change,
+                reason: None,
+                link: None,
             }),
-            Outcome::Refused { .. } => self.refused.push(Listed {
+            Outcome::Refused { reason } => self.refused.push(Listed {
                 row: row.row,
                 properties: Vec::new(),
                 change: None,
+                reason: Some(*reason),
+                link: row.link_refusal,
             }),
             Outcome::New if self.sample.len() < SAMPLE => self.sample.push(row.record.clone()),
             _ => {}
@@ -443,6 +516,8 @@ pub struct Page {
     pub stamp: String,
     /// The import the page belongs to.
     pub lineage: Lineage,
+    /// The Item side of the stamp, for a recipe that maps Items.
+    pub items: Option<ItemChoice>,
 }
 
 /// What a written page records about its import (spec `import-recipe.md`,
@@ -539,6 +614,9 @@ pub struct WriteRequest {
     pub on_match: OnMatch,
     /// The stamp of the reviewed page, which confirms it.
     pub approval: Option<String>,
+    /// Whether staff accept Items without a barcode (spec
+    /// `import-recipe.md`, Writing items, point 1).
+    pub allow_missing_barcode: bool,
 }
 
 /// What a confirmed page wrote.
@@ -548,6 +626,20 @@ pub struct Written {
     pub created: usize,
     /// Row identities bound, to new or to matched records.
     pub bound: usize,
+    /// Items created.
+    #[serde(skip_serializing_if = "is_zero")]
+    pub items_created: usize,
+    /// Item identities bound to stored Items by barcode.
+    #[serde(skip_serializing_if = "is_zero")]
+    pub items_bound: usize,
+}
+
+#[expect(
+    clippy::trivially_copy_pass_by_ref,
+    reason = "serde passes skipped fields by reference"
+)]
+fn is_zero(count: &usize) -> bool {
+    *count == 0
 }
 
 /// One page as the operator sees it, with the stamp that confirms it.

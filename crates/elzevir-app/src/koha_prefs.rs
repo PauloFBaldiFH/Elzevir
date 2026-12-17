@@ -8,6 +8,7 @@ use std::fmt::Write as _;
 use std::io::BufRead;
 
 use elzevir_data::{KOHA_SYSPREFS, KohaSyspref, koha_syspref};
+use elzevir_domain::acquisitions::receipt::{ItemStatusChange, ReceiptItemStatuses};
 use elzevir_domain::serial::history::IssueCount;
 
 use crate::cover_lookup::OutsideSource;
@@ -332,6 +333,11 @@ impl<'a> Values<'a> {
     /// The value of `name`, empty when the dump lacks it.
     fn get(&self, name: &str) -> &'a str {
         self.by_name.get(name).copied().unwrap_or_default()
+    }
+
+    /// Whether the dump has `name`.
+    fn has(&self, name: &str) -> bool {
+        self.by_name.contains_key(name)
     }
 
     /// Notes that `name` went to its field.
@@ -665,6 +671,26 @@ fn issue_count(values: &mut Values, name: &str) -> Option<Setting> {
     Some(Setting::Integer(i64::from(count.get())))
 }
 
+/// The status change `name` gives, when the dump has it and a setting takes its value:
+/// empty leaves the status unchanged, and `7=N` (the not-for-loan subfield of Koha's
+/// default MARC21 framework) sets `N`, `0` making the Item available
+/// (docs/specs/acquisitions/receiving.md, item 16).
+fn item_status_change(values: &Values, name: &str) -> Option<ItemStatusChange> {
+    if !values.has(name) {
+        return None;
+    }
+    let value = values.get(name).trim();
+    if value.is_empty() {
+        return Some(ItemStatusChange::Unchanged);
+    }
+    let number = value.strip_prefix("7=")?.trim().parse::<i64>().ok()?;
+    Some(if number == 0 {
+        ItemStatusChange::Available
+    } else {
+        ItemStatusChange::NotForLoan(number)
+    })
+}
+
 /// `[acquisitions]` (docs/specs/acquisitions/budgets.md, item 19, and orders.md, item 3):
 /// only what differs from the defaults, with tax, no rounding and Items made on ordering
 /// on both sides.
@@ -684,6 +710,37 @@ fn acquisitions(values: &mut Values) -> Vec<(&'static str, Setting)> {
         let create_items = create_items.to_owned();
         values.place("AcqCreateItem");
         settings.push(("create_items", Setting::Text(create_items)));
+    }
+    // The Items' status on receiving and on undoing a receipt (receiving.md, items 16
+    // and 20); a value no setting takes stays in `[koha_legacy]`.
+    let defaults = ReceiptItemStatuses::default();
+    for (name, key, default) in [
+        (
+            "AcqItemSetSubfieldsWhenReceived",
+            "received_item_status",
+            defaults.received,
+        ),
+        (
+            "AcqItemSetSubfieldsWhenReceiptIsCancelled",
+            "undone_receipt_item_status",
+            defaults.undone,
+        ),
+    ] {
+        if let Some(change) = item_status_change(values, name) {
+            values.place(name);
+            match change {
+                _ if change == default => {}
+                ItemStatusChange::NotForLoan(number) => {
+                    settings.push((key, Setting::Integer(number)));
+                }
+                ItemStatusChange::Unchanged => {
+                    settings.push((key, Setting::Text("unchanged".to_owned())));
+                }
+                ItemStatusChange::Available => {
+                    settings.push((key, Setting::Text("available".to_owned())));
+                }
+            }
+        }
     }
     // The order e-mail (orders.md, item 8): an address that does not read as one stays in
     // `[koha_legacy]`, as the claims' addresses do.
@@ -1188,6 +1245,43 @@ mod tests {
         assert_eq!(config.report.at_default, 22);
         assert!(config.report.placed.is_empty());
         assert_eq!(table(&config.toml), toml::Table::new());
+    }
+
+    #[test]
+    fn receipt_item_statuses_come_from_the_two_preferences() {
+        // Koha's empty default leaves received Items on order, where the Elzevir's
+        // default makes them available; undoing keeps them as they are on both sides.
+        let config = prefs_config(&preferences(&[
+            ("AcqItemSetSubfieldsWhenReceived", ""),
+            ("AcqItemSetSubfieldsWhenReceiptIsCancelled", " "),
+        ]));
+        assert_eq!(
+            table(&config.toml)["acquisitions"],
+            table("received_item_status = \"unchanged\"").into()
+        );
+        let config = prefs_config(&preferences(&[
+            ("AcqItemSetSubfieldsWhenReceived", "7=0"),
+            ("AcqItemSetSubfieldsWhenReceiptIsCancelled", "7=-1"),
+        ]));
+        assert_eq!(
+            table(&config.toml)["acquisitions"],
+            table("undone_receipt_item_status = -1").into()
+        );
+        let config = prefs_config(&preferences(&[
+            ("AcqItemSetSubfieldsWhenReceived", "7=5"),
+            ("AcqItemSetSubfieldsWhenReceiptIsCancelled", "7=0"),
+        ]));
+        assert_eq!(
+            table(&config.toml)["acquisitions"],
+            table("received_item_status = 5\nundone_receipt_item_status = \"available\"").into()
+        );
+        // Another subfield, or more than one, is for review.
+        let config = prefs_config(&preferences(&[
+            ("AcqItemSetSubfieldsWhenReceived", "7=0|y=BK"),
+            ("AcqItemSetSubfieldsWhenReceiptIsCancelled", "o=1"),
+        ]));
+        assert!(!table(&config.toml).contains_key("acquisitions"));
+        assert_eq!(config.report.legacy.len(), 2);
     }
 
     #[test]
