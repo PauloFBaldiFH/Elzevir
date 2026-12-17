@@ -238,8 +238,8 @@ pub use staff_order_file::{
 };
 pub use staff_order_lines::{
     BasketSumsRow, BasketTotalsView, OrderLineCancelling, OrderLineChoice, OrderLineDuplicate,
-    OrderLineForm, OrderLineItems, OrderLineRemoval, OrderLineRow, StaffOrderLine,
-    StaffOrderLinePick,
+    OrderLineForm, OrderLineItems, OrderLineMove, OrderLineRemoval, OrderLineRow, StaffOrderLine,
+    StaffOrderLinePick, StaffOrderLineTransfer, TransferBasket, TransferVendor,
 };
 pub use staff_patrons::{
     AccountRow, AnonymizeSection, AsideForm, CategoryLine, DeskOption, ExtraInput, GuarantorRow,
