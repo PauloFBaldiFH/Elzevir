@@ -4,12 +4,12 @@
 Report one row per ordered, directed Work relationship, including its BIBFRAME property, stored code, related Work and whether the related Work has Items. Preserve the row key across blocks, SQL, counts and full exports.
 
 ## Done
+7ac2c747 implemented the typed projection. Added the keyboard template in English and pt-BR, chart, SQL conversion and full JSON scope. Browser regression added. Browser and workspace checks pending.
 3ba3de6a specified the source. Implemented the catalog, snapshot and shared BIBFRAME property mapping, with a --work-relations benchmark. Twelve population tests passed, including both new tests.
 47b75606 opened draft PR #1083. Added the specification, ADR extension and regression cases. The new population tests failed with Columns before implementation. Ten existing population tests passed.
 Reviewed the expansion plan, Work storage, RDF and the shared Studio catalog. PR #1082 touches the translation files for unrelated import messages. No Studio overlap.
 
 ## Next
-2. Add the keyboard template, chart, exports, permissions checks and benchmark.
 3. Run all gates, compare against distinct keys and remove this file before marking ready.
 
 ## Decisions
