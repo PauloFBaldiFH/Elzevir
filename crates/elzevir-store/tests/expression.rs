@@ -163,6 +163,19 @@ fn a_first_expression_creates_the_hub_and_the_stored_work_joins_it() {
             Some(Cell::Integer(original.0)),
         ]]
     );
+    let by_target =
+        "SELECT work_id FROM works_v1 WHERE has_any_related_work(work_id,:value) ORDER BY work_id";
+    assert_eq!(
+        store.inventory_preview(by_target, original.0).unwrap().rows,
+        [vec![Some(Cell::Integer(work.0))]]
+    );
+    assert!(
+        store
+            .inventory_preview(by_target, work.0)
+            .unwrap()
+            .rows
+            .is_empty()
+    );
 }
 
 #[test]
