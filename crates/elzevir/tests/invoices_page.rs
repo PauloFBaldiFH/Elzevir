@@ -193,6 +193,10 @@ fn library(data: &Path) -> VendorId {
             ],
         ),
         ("orcamentos", vec![Permission::Budgets]),
+        (
+            "juntar",
+            vec![Permission::Invoices, Permission::MergeInvoices],
+        ),
         ("cat", vec![Permission::Cataloguing]),
         ("fornecedores", vec![Permission::Vendors]),
     ] {
@@ -654,4 +658,124 @@ fn the_budget_page_counts_the_invoices_charges() {
         assert!(page.contains(fact), "{fact}: {page}");
     }
     assert!(!page.contains(">40.00<"), "{page}");
+}
+
+/// Invoices NF 21 and NF 22 of `vendor`, the second with a credit of 1.25; their pages.
+fn two_invoices(address: SocketAddr, clerk: &str, vendor: VendorId) -> (String, String) {
+    let token = csrf(body(&get(address, clerk, &format!("{LIST}/nova"))));
+    let vendor = vendor.0.to_string();
+    let mut made = Vec::new();
+    for number in ["NF 21", "NF 22"] {
+        let saved = post(
+            address,
+            clerk,
+            &format!("{LIST}/nova"),
+            &[
+                ("csrf", &token),
+                ("fornecedor", &vendor),
+                ("numero", number),
+            ],
+        );
+        made.push(location(&saved).split('?').next().unwrap().to_owned());
+    }
+    let credit = post(
+        address,
+        clerk,
+        &format!("{}/ajustes", made.get(1).unwrap()),
+        &[("csrf", &token), ("valor", "-1.25"), ("nota", "Brinde")],
+    );
+    assert_status(&credit, 303);
+    let second = made.pop().unwrap();
+    (made.pop().unwrap(), second)
+}
+
+/// Item 5: invoices chosen on the list merge into the one kept, which takes the typed
+/// header and the others' adjustments.
+#[test]
+fn invoices_chosen_on_the_list_merge_into_the_one_kept() {
+    let data = tempfile::tempdir().unwrap();
+    let vendor = library(data.path());
+    let (_server, address) = start(data.path());
+    let clerk = sign_in(address, "notas");
+    let (first, second) = two_invoices(address, &clerk, vendor);
+    let id = |page: &str| page.rsplit('/').next().unwrap().to_owned();
+    let (kept, other) = (id(&first), id(&second));
+
+    // Only `merge_invoices` chooses invoices on the list.
+    assert!(!body(&get(address, &clerk, LIST)).contains("name=\"nota\""));
+    assert_status(
+        &get(address, &clerk, "/equipe/aquisicao/notas-fiscais/juntar"),
+        403,
+    );
+    let merger = sign_in(address, "juntar");
+    let list = get(address, &merger, LIST);
+    assert!(body(&list).contains(&format!("name=\"nota\" value=\"{kept}\"")));
+    assert!(body(&list).contains("action=\"/equipe/aquisicao/notas-fiscais/juntar\""));
+
+    let alone = get(
+        address,
+        &merger,
+        &format!("/equipe/aquisicao/notas-fiscais/juntar?nota={kept}"),
+    );
+    assert_status(&alone, 422);
+    assert!(body(&alone).contains("Choose at least two invoices to merge."));
+    assert!(!body(&alone).contains("name=\"manter\""));
+
+    let chosen = format!("/equipe/aquisicao/notas-fiscais/juntar?nota={kept}&nota={other}");
+    let page = get(address, &merger, &chosen);
+    assert_status(&page, 200);
+    let shown = body(&page);
+    assert!(
+        shown.contains(&format!("name=\"manter\" value=\"{kept}\"")),
+        "{shown}"
+    );
+    assert!(
+        shown.contains(&format!("name=\"outra\" value=\"{other}:1\"")),
+        "{shown}"
+    );
+    assert!(shown.contains("value=\"NF 21\""), "{shown}");
+    let switched = get(address, &merger, &format!("{chosen}&manter={other}"));
+    assert!(body(&switched).contains(&format!("name=\"manter\" value=\"{other}\"")));
+    assert!(body(&switched).contains("value=\"NF 22\""));
+
+    let token = csrf(shown);
+    let other_version = format!("{other}:1");
+    let fields = |shipping: &'static str| {
+        vec![
+            ("csrf", token.clone()),
+            ("manter", kept.clone()),
+            ("row_version", "1".to_owned()),
+            ("outra", other_version.clone()),
+            ("numero", "NF 21-22".to_owned()),
+            ("frete", shipping.to_owned()),
+        ]
+    };
+    let posted = |fields: Vec<(&'static str, String)>| {
+        let borrowed: Vec<(&str, &str)> = fields
+            .iter()
+            .map(|(name, value)| (*name, value.as_str()))
+            .collect();
+        post(
+            address,
+            &merger,
+            "/equipe/aquisicao/notas-fiscais/juntar",
+            &borrowed,
+        )
+    };
+    let bad = posted(fields("lots"));
+    assert_status(&bad, 422);
+    assert!(body(&bad).contains("aria-invalid"), "{}", body(&bad));
+    assert!(
+        body(&bad).contains("value=\"NF 21-22\""),
+        "the typed values stay"
+    );
+    let done = posted(fields(""));
+    assert_status(&done, 303);
+    let page = location(&done);
+    assert_eq!(page, format!("{first}?juntada=1"));
+    let shown = get(address, &merger, &page);
+    assert!(body(&shown).contains("Invoices merged."));
+    assert!(body(&shown).contains("Invoice NF 21-22"));
+    assert!(body(&shown).contains("value=\"-1.25\""), "{}", body(&shown));
+    assert_status(&get(address, &merger, &second), 404);
 }

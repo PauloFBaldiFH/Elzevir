@@ -40,14 +40,7 @@
     <p>{{ t.get("invoice-duplicate-confirm") }}</p>
   </div>
   {% endif %}
-  <div class="currency-fields vendor-fields">
-    {% if let Some(vendors) = form.vendors %}<label class="currency-field vendor-name-field"><span>{{ t.get("invoice-vendor") }}</span><select name="fornecedor" required{% if form.refused("vendor") %} aria-invalid="true"{% endif %}>{% for choice in vendors %}<option value="{{ choice.value }}"{% if choice.selected %} selected{% endif %}>{{ choice.label }}</option>{% endfor %}</select></label>{% endif %}
-    <label class="currency-field"><span>{{ t.get("invoice-number") }}</span><input type="text" name="numero" value="{{ form.number }}" maxlength="100" required autocomplete="off"{% if form.refused("number") %} aria-invalid="true"{% endif %}></label>
-    <label class="currency-field"><span>{{ t.get("invoice-shipped") }}</span><input type="date" name="envio" value="{{ form.shipped_on }}"{% if form.refused("shipped_on") %} aria-invalid="true"{% endif %}></label>
-    <label class="currency-field"><span>{{ t.get("invoice-billed") }}</span><input type="date" name="cobranca" value="{{ form.billed_on }}"{% if form.refused("billed_on") %} aria-invalid="true"{% endif %}></label>
-    <label class="currency-field"><span>{{ t.get("invoice-shipping") }}</span><input type="text" name="frete" value="{{ form.shipping }}" inputmode="decimal" autocomplete="off"{% if form.refused("shipping") %} aria-invalid="true"{% endif %}></label>
-    <label class="currency-field"><span>{{ t.get("invoice-shipping-fund") }}</span><select name="fundo"{% if form.refused("fund") %} aria-invalid="true"{% endif %}><option value=""{% if form.no_fund %} selected{% endif %}>{{ t.get("invoice-no-fund") }}</option>{% for group in form.funds %}<optgroup label="{{ group.budget }}">{% for choice in group.choices %}<option value="{{ choice.value }}"{% if choice.selected %} selected{% endif %}>{{ choice.label }}</option>{% endfor %}</optgroup>{% endfor %}</select></label>
-  </div>
+  {% include "staff_invoice_fields.html" %}
   <div class="currency-buttons"><button type="submit">{% if form.duplicates.is_empty() %}{{ t.get("registries-save") }}{% else %}{{ t.get("invoice-save-anyway") }}{% endif %}</button></div>
 </form>
 {% endif %}
