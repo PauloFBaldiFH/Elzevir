@@ -1,0 +1,27 @@
+# Report Studio contribution roles
+
+## Goal
+
+Filter Works, Instances and Items by controlled contribution role through the shared catalog, SQL and keyboard editor. Count each parent once and preserve saved definitions and exports.
+
+## Done
+
+- Reviewed the expansion plan, BIBFRAME role storage, existing language and agent membership, PR overlap and repository rules at c644a912. No overlapping PR.
+
+## Next
+
+1. Specify the relation and add a failing distinct-parent test.
+2. Share the projection, SQL validation and term picker with the existing membership filters.
+3. Verify cross-source counts, keyboard editing, transfer, export and all gates. Remove this file in the last commit and mark the PR ready.
+
+## Decisions
+
+Use the contribution's local role term ID in the Relator vocabulary. A separate Agent predicate tests Work membership independently. Keep display labels outside SQL and saved operands.
+
+## Dead ends
+
+No invoice data source is available yet. No changes to acquisition accounting.
+
+## How to check
+
+Run `cargo fmt --all --check`, `cargo clippy --workspace --all-targets --locked -- -D warnings`, `cargo deny check`, `cargo xtask ci`, `cargo nextest run --workspace --all-targets --locked --no-fail-fast`, `cargo test --doc --workspace --locked` and the Studio browser flow. Compare repeated roles and multiple matching IDs with a distinct-parent query.
