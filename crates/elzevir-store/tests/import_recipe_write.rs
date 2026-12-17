@@ -12,7 +12,7 @@ use elzevir_app::import::joint_catalog::{Checkpoint, Page as Window};
 use elzevir_app::import::recipe::{
     Column, Decision, Engine, Format, Mapping, Member, Reader, Recipe, Source, VERSION,
     project::{ProjectedRow, Projector},
-    write::{Choice, OnMatch, Page, Review},
+    write::{Choice, Lineage, OnMatch, Page, Review},
 };
 use elzevir_app::staff::{Permission, StaffId};
 use elzevir_store::{ElzevirHandler, ElzevirStore, StoreConfig, review_recipe_page};
@@ -133,6 +133,16 @@ fn checkpoint(batch: &str, committed: usize, end: usize, total: usize) -> Checkp
     }
 }
 
+fn lineage() -> Lineage {
+    Lineage {
+        kind: "source_set".to_owned(),
+        member_sha256: DIGEST.to_owned(),
+        recipe_sha256: "b".repeat(64),
+        engine: "{}".to_owned(),
+        at: "2026-12-17T12:00:00Z".to_owned(),
+    }
+}
+
 impl Library {
     fn review(
         &self,
@@ -150,7 +160,12 @@ impl Library {
             (choice, targets),
             rows,
             window,
+            lineage(),
         )
+    }
+
+    fn db(&self) -> rusqlite::Connection {
+        rusqlite::Connection::open(self.dir.path().join("elzevir.db")).unwrap()
     }
 
     fn write(&self, page: Page) -> Result<WriteOutput, String> {
@@ -375,4 +390,105 @@ fn only_staff_who_may_inventory_sources_review_or_write() {
         .unwrap()
         .wait();
     assert!(refused.is_err());
+}
+
+/// One activity per cursor, ended by the last page, with a source row for
+/// every created or bound record (spec `import-recipe.md`, Keeping preserved
+/// cells and lineage, points 1 and 2).
+#[test]
+fn each_page_keeps_its_source_rows_under_one_activity() {
+    let library = library();
+    let plan = recipe();
+    for (committed, end) in [(0, 1), (1, 2)] {
+        let (_, page) = library
+            .review(
+                library.operator,
+                "origin-a",
+                keep(),
+                rows(&plan, &BOOKS[committed..end]),
+                checkpoint("first", committed, end, 2),
+            )
+            .unwrap();
+        library.write(page).unwrap();
+        let ended: Option<String> = library
+            .db()
+            .query_row("SELECT ended_at FROM import_activities", [], |row| {
+                row.get(0)
+            })
+            .unwrap();
+        assert_eq!(ended.is_some(), end == 2, "only the last page ends it");
+    }
+
+    let db = library.db();
+    let (activities, staff): (i64, Option<i64>) = db
+        .query_row(
+            "SELECT count(*), max(staff_id) FROM import_activities",
+            [],
+            |row| Ok((row.get(0)?, row.get(1)?)),
+        )
+        .unwrap();
+    assert_eq!((activities, staff), (1, Some(library.operator.0)));
+    let kept: Vec<(String, String)> = db
+        .prepare("SELECT external_id, preserved FROM import_source_rows ORDER BY external_id")
+        .unwrap()
+        .query_map([], |row| Ok((row.get(0)?, row.get(1)?)))
+        .unwrap()
+        .collect::<Result<_, _>>()
+        .unwrap();
+    assert_eq!(
+        kept,
+        [
+            (r#"[["id","1"]]"#.to_owned(), r#"[["id","1"]]"#.to_owned()),
+            (r#"[["id","2"]]"#.to_owned(), r#"[["id","2"]]"#.to_owned()),
+        ]
+    );
+    let digests: i64 = db
+        .query_row(
+            "SELECT count(*) FROM import_source_rows WHERE length(row_sha256) = 64",
+            [],
+            |row| row.get(0),
+        )
+        .unwrap();
+    assert_eq!(digests, 2);
+
+    let (_, page) = library
+        .review(
+            library.operator,
+            "origin-b",
+            keep(),
+            rows(&plan, &BOOKS),
+            checkpoint("bound", 0, 2, 2),
+        )
+        .unwrap();
+    library.write(page).unwrap();
+    let (activities, rows_kept): (i64, i64) = db
+        .query_row(
+            "SELECT (SELECT count(*) FROM import_activities),
+                    (SELECT count(*) FROM import_source_rows WHERE origin = 'origin-b')",
+            [],
+            |row| Ok((row.get(0)?, row.get(1)?)),
+        )
+        .unwrap();
+    assert_eq!(
+        (activities, rows_kept),
+        (2, 2),
+        "bound rows keep their source"
+    );
+
+    let (_, page) = library
+        .review(
+            library.operator,
+            "origin-a",
+            keep(),
+            rows(&plan, &BOOKS),
+            checkpoint("again", 0, 2, 2),
+        )
+        .unwrap();
+    library.write(page).unwrap();
+    let activities: i64 = db
+        .query_row("SELECT count(*) FROM import_activities", [], |row| {
+            row.get(0)
+        })
+        .unwrap();
+    assert_eq!(activities, 2, "an activity that kept no row is removed");
 }

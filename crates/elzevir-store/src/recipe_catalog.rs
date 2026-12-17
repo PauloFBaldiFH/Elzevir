@@ -13,13 +13,18 @@ use elzevir_app::{
         joint_catalog::Checkpoint,
         recipe::{
             project::{ProjectedRow, SYSTEM},
-            write::{Choice, Counts, OnMatch, Outcome, Page, Review, Seen, classify},
+            write::{Choice, Counts, Lineage, OnMatch, Outcome, Page, Review, Seen, classify},
         },
     },
 };
 use elzevir_domain::catalog::InstanceId;
 use rusqlite::{Connection, params};
 use std::{collections::BTreeSet, num::NonZeroUsize, path::Path};
+
+// A sibling file keeps the lineage writer apart without turning this
+// module into a directory.
+#[path = "recipe_lineage.rs"]
+mod lineage;
 
 const UNAVAILABLE: &str = "recipe catalog observation unavailable";
 
@@ -115,6 +120,7 @@ pub fn review_recipe_page(
     (choice, targets): (Choice, Vec<String>),
     rows: Vec<ProjectedRow>,
     checkpoint: Checkpoint,
+    lineage: Lineage,
 ) -> Result<(Review, Page), String> {
     ReadPool::open(path, NonZeroUsize::MIN)
         .map_err(|_| UNAVAILABLE)?
@@ -145,6 +151,7 @@ pub fn review_recipe_page(
                     rows,
                     checkpoint,
                     stamp,
+                    lineage,
                 },
             ))
         })
@@ -188,6 +195,7 @@ pub(crate) fn write(
     {
         return Err(refused("recipe page has refused rows"));
     }
+    let activity = lineage::open(c, tx.actor(), page)?;
     let (mut created, mut bound) = (0, 0);
     for (row, outcome) in page.rows.iter().zip(outcomes) {
         let instance = match (outcome, page.choice.on_match) {
@@ -206,8 +214,10 @@ pub(crate) fn write(
             params![page.origin, SYSTEM, row.external_id, instance],
         )
         .map_err(crate::StoreError::from)?;
+        lineage::keep(c, &page.origin, row, instance, activity)?;
         bound += 1;
     }
+    lineage::close(c, activity, page)?;
     advance(c, &page.checkpoint)?;
     Ok(WriteOutput::RecipeImported { created, bound })
 }
