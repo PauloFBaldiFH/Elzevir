@@ -180,6 +180,10 @@ pub enum LineCommand {
     /// Adds, renames or removes a reason of the library's list for cancelling a line
     /// (item 19; Koha: `ORDER_CANCELLATION_REASON`).
     ChangeCancelReason(crate::order_cancellations::CancelReasonChange),
+    /// Moves a line that has not been received to another open basket (item 20): it is
+    /// cancelled and a copy with its record, fund, terms, prices, Items and suggestion
+    /// takes its place. Koha: `TransferOrder`.
+    Transfer(crate::order_transfers::LineTransfer),
 }
 
 impl LineCommand {
@@ -193,6 +197,7 @@ impl LineCommand {
             Self::Remove { .. } => "acquisitions.remove_order_line",
             Self::Cancel(_) => "acquisitions.cancel_order_line",
             Self::ChangeCancelReason(_) => "acquisitions.change_cancel_reason",
+            Self::Transfer(_) => "acquisitions.transfer_order_line",
         }
     }
 }
@@ -213,6 +218,8 @@ pub enum LineOutput {
     Cancelled(Box<crate::order_cancellations::Cancellation>),
     /// The list of reasons for cancelling is changed (item 19).
     CancelReasonChanged,
+    /// The line moved to another basket.
+    Transferred(crate::order_transfers::Transferred),
 }
 
 /// Why an order line write was refused.
@@ -281,6 +288,13 @@ pub enum LineChangeRefusal {
     /// The line is already cancelled. Koha: `error_order_already_cancelled`.
     #[error("the order line is already cancelled")]
     AlreadyCancelled,
+    /// A line with copies received stays where it is (item 20; Koha: `TransferOrder`
+    /// returns for a received order).
+    #[error("the order line has copies received")]
+    Received,
+    /// A line moves to another basket than its own.
+    #[error("the order line is already in that basket")]
+    SameBasket,
 }
 
 impl LineChangeRefusal {
@@ -309,6 +323,8 @@ impl LineChangeRefusal {
             Self::CancelReasonTaken => "cancel-reason-error-taken",
             Self::UnknownCancelReason => "cancel-reason-error-unknown",
             Self::AlreadyCancelled => "order-line-error-already-cancelled",
+            Self::Received => "order-line-error-received",
+            Self::SameBasket => "order-line-error-same-basket",
         }
     }
 }
@@ -445,6 +461,12 @@ pub trait OrderLines: Send + Sync {
         &self,
         id: LineId,
     ) -> Result<Option<crate::order_cancellations::LineCancelled>, LinesError>;
+
+    /// Where line `id` came from and went to by a move (item 20).
+    ///
+    /// # Errors
+    /// [`LinesError::Unavailable`] when storage fails.
+    fn transfers(&self, id: LineId) -> Result<crate::order_transfers::LineTransfers, LinesError>;
 
     /// Applies `command` as `actor`, waiting for the writer.
     ///

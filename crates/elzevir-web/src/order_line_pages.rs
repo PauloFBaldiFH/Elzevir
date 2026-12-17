@@ -1068,7 +1068,8 @@ async fn add_with_record(
                     Ok(Ok(
                         LineOutput::Removed(_)
                         | LineOutput::Cancelled(_)
-                        | LineOutput::CancelReasonChanged,
+                        | LineOutput::CancelReasonChanged
+                        | LineOutput::Transferred(_),
                     )) => {
                         return unavailable();
                     }
@@ -1211,7 +1212,8 @@ pub(crate) async fn add(
                 Ok(Ok(
                     LineOutput::Removed(_)
                     | LineOutput::Cancelled(_)
-                    | LineOutput::CancelReasonChanged,
+                    | LineOutput::CancelReasonChanged
+                    | LineOutput::Transferred(_),
                 )) => {
                     return unavailable();
                 }
