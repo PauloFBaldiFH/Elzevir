@@ -9,9 +9,11 @@ Allow an initialized personal library to be restored safely in the panel while s
 - 42e50676 binds the review to the offline installation and launches the existing transaction in a detached host job.
 - 147c6dec adds mouse coverage and help. 6a6947dc incorporates the main branch through #1146.
 
+- ccab84ae opened draft PR #1150. Both snapshots now reflect only the new hint. The test selects the button after the help text. All seven targeted UI tests passed.
+
 ## Next
 
-Update the two reviewed terminal snapshots for the revised hint. Target the confirmation button in the terminal exercise. Run checks on the merged branch. Remove this handoff before marking the PR ready.
+Run the PTY exercise and complete the checks on the merged branch. Remove this handoff before marking the PR ready.
 
 ## Decisions
 

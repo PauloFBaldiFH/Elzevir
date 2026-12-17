@@ -20,7 +20,7 @@ expression: "screen(&panel, lang)"
                                 |                                                                          |ter: Não lido
                                 | Escolha com as setas e confirme com Enter                                | MiB
                                 |              (*) Voltar                         ( ) Restaurar            |
-                                | Clique num campo para editar · Tab: próximo · Esc: cancelar              |
+                                | Clique na opção e em Confirmar escolha · Esc para cancelar               |
                                 |                                                                          |
                                 |                                                                          |
                                 |           Confirmar escolha                       Cancelar               |

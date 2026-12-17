@@ -126,7 +126,7 @@ def exercise(binary, root, output, baseline):
         capture(term, output, "confirmacao-pessoal-80x24")
         term.click("Restaurar", last=True)
         assert b"Nome temporario" in config.read_bytes()
-        term.click("Confirmar escolha")
+        term.click("Confirmar escolha", last=True)
         term.wait_for("Revise os ajustes, inicie em Serviço e confira o catálogo.")
         assert b"Biblioteca Horizonte" in config.read_bytes()
         assert not (data / "elzevir-restore.json").exists()
