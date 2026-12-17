@@ -1,0 +1,21 @@
+# Work relationships in Report Studio
+
+## Goal
+Report one row per ordered, directed Work relationship, including its BIBFRAME property, stored code, related Work and whether the related Work has Items. Preserve the row key across blocks, SQL, counts and full exports.
+
+## Done
+Reviewed the expansion plan, Work storage, RDF and the shared Studio catalog. PR #1082 touches the translation files for unrelated import messages. No Studio overlap.
+
+## Next
+1. Specify the source, write failing tests, then implement the shared typed projection.
+2. Add the keyboard template, chart, exports, permissions checks and benchmark.
+3. Run all gates, compare against distinct keys and remove this file before marking ready.
+
+## Decisions
+Use the existing source table and the native Work relation kinds. Share the RDF mapping. Preserve repeated positions and directions. Keep raw titles and staff SQL out of the catalog lookup.
+
+## Dead ends
+A join to all destination Items would duplicate relationships. Koha guided report catalog joins do not model BIBFRAME Work links.
+
+## How to check
+Run `cargo test --locked -p elzevir-store --lib reports::population_tests`, `cargo test --locked -p elzevir-store --test expression`, the Studio Chromium flow, `cargo fmt --all --check`, `cargo deny check`, `cargo clippy --workspace --all-targets --locked -- -D warnings`, `cargo xtask ci`, `cargo nextest run --workspace --all-targets --locked --no-fail-fast`, `cargo test --doc --workspace --locked`. Exercise pagination within a Work and check inventory latency.
