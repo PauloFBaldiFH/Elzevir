@@ -836,6 +836,8 @@ impl WriteCommand {
             Self::Vendors(command) if command.changes_a_contract() => Permission::Contracts,
             // Koha: `acquisition.vendors_manage` (vendors.md, item 8).
             Self::Vendors(_) => Permission::Vendors,
+            // Koha: `acquisition.delete_baskets` (orders.md, item 7).
+            Self::Baskets(crate::baskets::BasketCommand::Delete(_)) => Permission::DeleteBaskets,
             // Koha: `acquisition.order_manage` (orders.md, item 4).
             Self::Baskets(_) | Self::OrderLines(_) => Permission::Orders,
             // Koha: `acquisition.delete_invoices` and `reopen_closed_invoices`; the rest
@@ -942,6 +944,13 @@ impl WriteCommand {
             // item 15); the writer then checks the fund itself.
             Self::Budgets(command) if command.changes_a_fund() => {
                 granted.contains(&Permission::Funds) || granted.contains(&Permission::AllFunds)
+            }
+            // Koha's basket page needs `order_manage` and a basket the staff member may
+            // manage before `delete_baskets` (orders.md, item 7).
+            Self::Baskets(crate::baskets::BasketCommand::Delete(_)) => {
+                granted.contains(&Permission::DeleteBaskets)
+                    && (granted.contains(&Permission::Orders)
+                        || granted.contains(&Permission::AllOrders))
             }
             // Koha: `order_manage_all` passes where `order_manage` is missing, as
             // `CanUserManageBasket` lets it; the writer then checks the basket itself

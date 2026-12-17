@@ -6,12 +6,14 @@
 //! people and the version read are checked here, in the command's transaction.
 
 use elzevir_app::baskets::{
-    BasketChangeRefusal, BasketCommand, BasketCount, BasketHeader, BasketId, BasketLine,
-    BasketOutput, Baskets, BasketsError, OrderMailed, StoredBasket,
+    BasketChangeRefusal, BasketCommand, BasketCount, BasketDeleted, BasketDeletion, BasketHeader,
+    BasketId, BasketLine, BasketOutput, Baskets, BasketsError, OrderMailed, StoredBasket,
 };
 use std::collections::BTreeMap;
 
 use elzevir_app::commands::{WriteCommand, WriteOutput, WriteRefusal};
+use elzevir_app::order_cancellations::LineCancel;
+use elzevir_app::order_lines::LineId;
 use elzevir_app::staff::{Permission, StaffId};
 use elzevir_app::vendors::{ContractId, VendorId};
 use elzevir_domain::acquisitions::basket::{
@@ -78,8 +80,62 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &BasketCommand) -> Checked<WriteO
         BasketCommand::RecordOrderMail { id, sent_at, to } => {
             record_order_mail(connection, tx.actor(), *id, manager.as_ref(), *sent_at, to)?
         }
+        BasketCommand::Delete(deletion) => delete(tx, manager.as_ref(), deletion)?,
     };
     Ok(WriteOutput::Baskets(output))
+}
+
+/// Deletes a basket after cancelling each of its lines that is not cancelled, then its
+/// lines, cancelled ones too, as Koha's foreign keys delete its orders (item 7). Koha:
+/// `basket.pl`, `cud-delete`.
+fn delete(
+    tx: &WriteTx<'_>,
+    manager: Option<&Manager>,
+    deletion: &BasketDeletion,
+) -> Checked<BasketOutput> {
+    let connection = tx.connection();
+    let current = current(connection, deletion.id, deletion.row_version, manager)?;
+    let mut lines = Vec::new();
+    for (line, row_version) in lines_to_cancel(connection, deletion.id)? {
+        let cancel = LineCancel {
+            id: line,
+            row_version,
+            reason: None,
+            delete_record: deletion.delete_records,
+            at: deletion.at.clone(),
+        };
+        lines.push(crate::order_cancellations::cancel(tx, manager, &cancel)?);
+    }
+    connection
+        .execute(
+            "DELETE FROM order_lines WHERE basket_id = ?1",
+            [deletion.id.0],
+        )
+        .map_err(storage)?;
+    connection
+        .execute("DELETE FROM baskets WHERE id = ?1", [deletion.id.0])
+        .map_err(storage)?;
+    Ok(BasketOutput::Deleted(Box::new(BasketDeleted {
+        id: deletion.id,
+        vendor: current.vendor,
+        lines,
+    })))
+}
+
+/// The lines of basket `id` that are not cancelled, with their versions, in line order.
+fn lines_to_cancel(connection: &Connection, id: BasketId) -> Checked<Vec<(LineId, i64)>> {
+    let mut statement = connection
+        .prepare(
+            "SELECT id, row_version FROM order_lines
+             WHERE basket_id = ?1 AND status <> ?2 ORDER BY id",
+        )
+        .map_err(storage)?;
+    statement
+        .query_map(params![id.0, LineStatus::Cancelled.as_str()], |row| {
+            Ok((LineId(row.get(0)?), row.get(1)?))
+        })
+        .and_then(Iterator::collect)
+        .map_err(storage)
 }
 
 /// Who sends a basket or order line command: `None` for the command line and the switch,

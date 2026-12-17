@@ -631,6 +631,8 @@ pub(crate) async fn add(
         Ok(Ok(BasketOutput::Saved { id, .. } | BasketOutput::OrderMailed(id))) => {
             Redirect::to(&format!("{}?salvo=1", basket_page(id))).into_response()
         }
+        // Not sent from this form.
+        Ok(Ok(BasketOutput::Deleted(_))) => unavailable(),
         Ok(Err(refusal)) => new_page(&state, &opened, vendor, &posted, Some(refusal)).await,
         Err(response) => *response,
     }
@@ -1022,9 +1024,9 @@ async fn changed(
     posted: Option<Posted>,
 ) -> Response {
     match send(opened, command).await {
-        Ok(Ok(BasketOutput::Saved { .. } | BasketOutput::OrderMailed(_))) => {
-            Redirect::to(&format!("{}?{flag}=1", basket_page(id))).into_response()
-        }
+        Ok(Ok(
+            BasketOutput::Saved { .. } | BasketOutput::OrderMailed(_) | BasketOutput::Deleted(_),
+        )) => Redirect::to(&format!("{}?{flag}=1", basket_page(id))).into_response(),
         Ok(Err(BasketChangeRefusal::Unknown(_))) => StatusCode::NOT_FOUND.into_response(),
         Ok(Err(refusal)) => {
             let stored = match stored_basket(opened, id).await {

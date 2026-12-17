@@ -4325,6 +4325,7 @@ staff-permission-all_orders = Every basket, whoever created it
 staff-permission-invoices = Invoices: create, change and close them
 staff-permission-reopen_invoices = Reopen closed invoices
 staff-permission-delete_invoices = Delete invoices
+staff-permission-delete_baskets = Delete baskets they manage, cancelling their lines
 staff-login-disabled = This account is disabled. Ask whoever manages staff accounts.
 staff-account-password = Password
 staff-account-set-password = Set password

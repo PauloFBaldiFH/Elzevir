@@ -113,6 +113,7 @@ pub fn koha_permissions(flags: u64, granted: &BTreeSet<(u32, String)>) -> BTreeS
             Permission::Invoices => sub(ACQUISITION, "edit_invoices"),
             Permission::ReopenInvoices => sub(ACQUISITION, "reopen_closed_invoices"),
             Permission::DeleteInvoices => sub(ACQUISITION, "delete_invoices"),
+            Permission::DeleteBaskets => sub(ACQUISITION, "delete_baskets"),
             Permission::Cataloguing => sub(EDIT_CATALOGUE, "edit_catalogue"),
             Permission::Circulation => sub(CIRCULATE, "circulate_remaining_permissions"),
             Permission::Holds => sub(RESERVE_FOR_OTHERS, "place_holds"),

@@ -122,9 +122,9 @@ pub(crate) async fn send_order(
         to,
     };
     match send(&opened, command).await {
-        Ok(Ok(BasketOutput::OrderMailed(_) | BasketOutput::Saved { .. })) => {
-            Redirect::to(&format!("{}?enviado=1", basket_page(id))).into_response()
-        }
+        Ok(Ok(
+            BasketOutput::OrderMailed(_) | BasketOutput::Saved { .. } | BasketOutput::Deleted(_),
+        )) => Redirect::to(&format!("{}?enviado=1", basket_page(id))).into_response(),
         // The e-mail went: the page says it was not recorded rather than sending again.
         Ok(Err(_)) => {
             let notices = vec![refused(t.get("basket-order-mail-unrecorded"))];
