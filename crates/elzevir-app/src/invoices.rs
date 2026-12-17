@@ -259,6 +259,17 @@ pub struct InvoicePage {
     pub total: usize,
 }
 
+/// What one invoice charges the funds besides its lines, for the fund totals (item 8).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct FundInvoiceCost {
+    /// The invoice.
+    pub invoice: InvoiceId,
+    /// Its number, to name it beside the totals.
+    pub number: String,
+    /// Its shipping cost and adjustments.
+    pub cost: elzevir_domain::acquisitions::totals::InvoiceCost,
+}
+
 /// The invoices, read and changed.
 pub trait Invoices: Send + Sync {
     /// One invoice, or `None` when there is no such invoice.
@@ -314,6 +325,16 @@ pub trait Invoices: Send + Sync {
         staff: crate::staff::StaffId,
         kept: Option<FundId>,
     ) -> Result<Vec<crate::suggestion_cost::FundChoice>, InvoicesError>;
+
+    /// The invoices whose shipping cost or adjustments are charged to a fund of budget
+    /// `budget`, in the order they were added (item 8).
+    ///
+    /// # Errors
+    /// [`InvoicesError::Unavailable`] when storage fails.
+    fn budget_invoices(
+        &self,
+        budget: elzevir_domain::acquisitions::budget::BudgetId,
+    ) -> Result<Vec<FundInvoiceCost>, InvoicesError>;
 
     /// The adjustments of invoice `invoice`, in the order they were added (item 6).
     ///

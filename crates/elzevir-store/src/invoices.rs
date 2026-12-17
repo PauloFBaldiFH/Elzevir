@@ -11,13 +11,14 @@ use std::collections::BTreeMap;
 use elzevir_app::commands::{WriteCommand, WriteOutput, WriteRefusal};
 use elzevir_app::invoice_adjustments::{AdjustmentReason, StoredAdjustment};
 use elzevir_app::invoices::{
-    INVOICES_PER_PAGE, InvoiceChangeRefusal, InvoiceCommand, InvoiceFilter, InvoiceHeader,
-    InvoiceId, InvoiceOutput, InvoicePage, Invoices, InvoicesError, StoredInvoice,
+    FundInvoiceCost, INVOICES_PER_PAGE, InvoiceChangeRefusal, InvoiceCommand, InvoiceFilter,
+    InvoiceHeader, InvoiceId, InvoiceOutput, InvoicePage, Invoices, InvoicesError, StoredInvoice,
 };
 use elzevir_app::staff::StaffId;
 use elzevir_app::suggestion_cost::FundChoice;
 use elzevir_app::vendors::VendorId;
 use elzevir_domain::acquisitions::amount::Amount;
+use elzevir_domain::acquisitions::budget::BudgetId;
 use elzevir_domain::acquisitions::fund::FundId;
 use elzevir_domain::acquisitions::invoice::{Invoice, InvoiceState, number_key};
 use jiff::civil::Date;
@@ -486,6 +487,12 @@ impl Invoices for ElzevirStore {
     fn adjustments(&self, invoice: InvoiceId) -> Result<Vec<StoredAdjustment>, InvoicesError> {
         self.readers()
             .read(|connection| crate::invoice_adjustments::read_adjustments(connection, invoice))
+            .map_err(|error: rusqlite::Error| unavailable(&error))
+    }
+
+    fn budget_invoices(&self, budget: BudgetId) -> Result<Vec<FundInvoiceCost>, InvoicesError> {
+        self.readers()
+            .read(|connection| crate::invoice_costs::budget_invoices(connection, budget))
             .map_err(|error: rusqlite::Error| unavailable(&error))
     }
 

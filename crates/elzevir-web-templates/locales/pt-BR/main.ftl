@@ -2888,12 +2888,12 @@ studio-fund-editor = Editar saldos por fundo
 studio-fund-balances = Saldos por fundo
 studio-fund-allocated = Alocado
 studio-fund-grain = Uma linha por fundo permitido, incluindo valores zerados.
-studio-fund-scope = Selecione um orçamento e até 100 fundos pelo prefixo do código. O saldo disponível é o valor alocado menos os pedidos pendentes e os gastos do próprio fundo. Pedidos cancelados ficam de fora. Para encontrar fundos com saldo negativo, filtre o valor disponível abaixo de zero. Filtros e exportações usam seis casas decimais. Ao reabrir, escolha novamente o orçamento e o prefixo. O valor volta a zero.
+studio-fund-scope = Selecione um orçamento e até 100 fundos pelo prefixo do código. O saldo disponível é o valor alocado menos os pedidos pendentes e os gastos do próprio fundo, com o que as notas fiscais cobram dele. Pedidos cancelados ficam de fora. Para encontrar fundos com saldo negativo, filtre o valor disponível abaixo de zero. Filtros e exportações usam seis casas decimais. Ao reabrir, escolha novamente o orçamento e o prefixo. O valor volta a zero.
 studio-fund-select = Selecione um orçamento
 studio-amount = Valor (:value)
 studio-amount-invalid = Informe um valor não negativo com até 12 dígitos inteiros e 6 casas decimais, como 1234,567891.
 studio-fund-orders = Valor pedido por fundo
-studio-fund-hint = Cada fundo inclui apenas suas próprias linhas de pedido sem recebimento, na moeda da biblioteca. Linhas canceladas ficam de fora. O total soma os fundos filtrados que você pode usar, antes do arredondamento para centavos.
+studio-fund-hint = Cada fundo inclui apenas suas próprias linhas de pedido sem recebimento, na moeda da biblioteca, e os ajustes de notas fiscais abertas que o empenham. Linhas canceladas ficam de fora. O total soma os fundos filtrados que você pode usar, antes do arredondamento para centavos.
 studio-fund-budget = Orçamento
 studio-fund-prefix = Código do fundo começa com (opcional)
 studio-fund-limit = Há mais de 100 fundos correspondentes. Digite um prefixo mais longo para ver ou baixar o total completo.
@@ -6446,16 +6446,18 @@ funds-desk-apply = Aplicar
 funds-desk-hint = Os fundos abertos à equipe da unidade deles levam em conta a unidade onde você trabalha.
 funds-error-staff = Esta pessoa da equipe não está mais na lista.
 funds-use-title = Uso dos fundos
-funds-use-with-tax = As linhas encomendadas contam o custo estimado e as recebidas o preço unitário, com imposto, vezes os exemplares. O disponível é o que foi dado menos os dois.
-funds-use-without-tax = As linhas encomendadas contam o custo estimado e as recebidas o preço unitário, sem imposto, vezes os exemplares. O disponível é o que foi dado menos os dois.
+funds-use-with-tax = As linhas encomendadas contam o custo estimado e as recebidas o preço unitário, com imposto, vezes os exemplares. O frete de uma nota fiscal conta como gasto; os ajustes contam como gasto depois que ela é fechada e, enquanto está aberta, como encomendado quando pedem isso. O disponível é o que foi dado menos os dois.
+funds-use-without-tax = As linhas encomendadas contam o custo estimado e as recebidas o preço unitário, sem imposto, vezes os exemplares. O frete de uma nota fiscal conta como gasto; os ajustes contam como gasto depois que ela é fechada e, enquanto está aberta, como encomendado quando pedem isso. O disponível é o que foi dado menos os dois.
 funds-ordered = Encomendado
 funds-spent = Gasto
 funds-available = Disponível
 funds-with-below = { $amount } com os fundos abaixo
 funds-lines-behind = { $count ->
-    [one] { $count } linha
-   *[other] { $count } linhas
+    [one] { $count } lançamento
+   *[other] { $count } lançamentos
 }
+funds-use-shipping = Frete da nota fiscal { $number }
+funds-use-adjustment = Ajuste da nota fiscal { $number }
 funds-warning-overdrawn = Usa mais do que recebeu.
 funds-warning-over-percent = Passou de { $percent }% do que foi dado.
 funds-warning-over-amount = Passou do valor de alerta de { $amount }.

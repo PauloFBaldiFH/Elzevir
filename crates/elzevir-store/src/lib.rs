@@ -103,6 +103,7 @@ mod instance_deletion;
 mod instance_move;
 mod inventory;
 mod invoice_adjustments;
+mod invoice_costs;
 mod invoices;
 mod item_deletion;
 mod item_list;

@@ -3808,12 +3808,12 @@ studio-fund-editor = Edit fund balances
 studio-fund-balances = Fund balances
 studio-fund-allocated = Allocated
 studio-fund-grain = One row per permitted fund, including zero amounts.
-studio-fund-scope = Select a budget and up to 100 funds by code prefix. Available equals allocated minus ordered and spent on the fund’s own lines. Cancelled lines are excluded. To find overdrawn funds, filter for available amounts below zero. Filters and exports use six decimal places. Reopening clears the budget and prefix and resets the amount to zero.
+studio-fund-scope = Select a budget and up to 100 funds by code prefix. Available equals allocated minus ordered and spent on the fund’s own lines and invoice charges. Cancelled lines are excluded. To find overdrawn funds, filter for available amounts below zero. Filters and exports use six decimal places. Reopening clears the budget and prefix and resets the amount to zero.
 studio-fund-select = Select a budget
 studio-amount = Amount (:value)
 studio-amount-invalid = Enter a non-negative amount with up to 12 whole digits and 6 decimal places, such as 1234.567891.
 studio-fund-orders = Ordered amount by fund
-studio-fund-hint = Each fund includes only its own unreceived order lines in the library’s currency. Cancelled lines are excluded. The total covers the matching funds you may use, before rounding to cents.
+studio-fund-hint = Each fund includes only its own unreceived order lines in the library’s currency, and the adjustments of open invoices that encumber it. Cancelled lines are excluded. The total covers the matching funds you may use, before rounding to cents.
 studio-fund-budget = Budget
 studio-fund-prefix = Fund code starts with (optional)
 studio-fund-limit = More than 100 funds match. Enter a longer code prefix to show or download a complete total.
@@ -6450,16 +6450,18 @@ funds-desk-apply = Apply
 funds-desk-hint = Funds open to the staff of their branch take the branch you work at.
 funds-error-staff = This staff member is no longer on the list.
 funds-use-title = Use of the funds
-funds-use-with-tax = Ordered lines count their estimated cost and received lines their unit price, with tax, times their copies. Available is what was given less both.
-funds-use-without-tax = Ordered lines count their estimated cost and received lines their unit price, without tax, times their copies. Available is what was given less both.
+funds-use-with-tax = Ordered lines count their estimated cost and received lines their unit price, with tax, times their copies. An invoice's shipping cost counts as spent; its adjustments count as spent once it is closed and, while it is open, as ordered when they say so. Available is what was given less both.
+funds-use-without-tax = Ordered lines count their estimated cost and received lines their unit price, without tax, times their copies. An invoice's shipping cost counts as spent; its adjustments count as spent once it is closed and, while it is open, as ordered when they say so. Available is what was given less both.
 funds-ordered = Ordered
 funds-spent = Spent
 funds-available = Available
 funds-with-below = { $amount } with the funds under it
 funds-lines-behind = { $count ->
-    [one] { $count } line
-   *[other] { $count } lines
+    [one] { $count } entry
+   *[other] { $count } entries
 }
+funds-use-shipping = Shipping of invoice { $number }
+funds-use-adjustment = Adjustment of invoice { $number }
 funds-warning-overdrawn = Uses more than it was given.
 funds-warning-over-percent = Past { $percent }% of what it was given.
 funds-warning-over-amount = Past the warning amount of { $amount }.

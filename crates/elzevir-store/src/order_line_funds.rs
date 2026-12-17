@@ -3,15 +3,15 @@
 //!
 //! The warnings themselves are [`elzevir_domain::acquisitions::totals::warnings`]; this
 //! reads what they compare, in the command's transaction: the fund's thresholds and the
-//! lines already charged to it.
+//! lines and invoice charges already on it.
 
 use elzevir_app::order_lines::LineId;
 use elzevir_domain::acquisitions::amount::Amount;
 use elzevir_domain::acquisitions::fund::{FundId, Percent};
 use elzevir_domain::acquisitions::order_line::LineStatus;
 use elzevir_domain::acquisitions::totals::{
-    Balance, FundValues, FundWarning, LineCost, LineState, Price, Thresholds, Totals, line_charge,
-    warnings,
+    Balance, FundValues, FundWarning, LineCost, LineState, Price, Thresholds, Totals,
+    invoice_totals, line_charge, warnings,
 };
 use rusqlite::types::Type;
 use rusqlite::{Connection, OptionalExtension};
@@ -70,9 +70,10 @@ fn thresholds(
     }))
 }
 
-/// What the fund's own lines, but `excluded`, have ordered and spent.
+/// What the fund's own lines, but `excluded`, and the invoices' shipping costs and
+/// adjustments charged to it have ordered and spent.
 ///
-/// Koha: `C4::Budgets::GetBudgetOrdered`, `GetBudgetSpent`, the `aqorders` part.
+/// Koha: `C4::Budgets::GetBudgetOrdered`, `GetBudgetSpent`.
 pub(crate) fn own_totals(
     connection: &Connection,
     fund: FundId,
@@ -103,7 +104,10 @@ pub(crate) fn own_totals(
             })
         },
     )?;
-    let mut totals = Totals::default();
+    let mut totals = invoice_totals(
+        fund,
+        &crate::invoice_costs::fund_invoices(connection, fund)?,
+    );
     for line in lines {
         match line_charge(&line?, values) {
             Some((charge, true)) => totals.spent = totals.spent + charge,

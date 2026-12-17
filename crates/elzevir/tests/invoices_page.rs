@@ -586,3 +586,67 @@ fn adjustments_are_added_refused_changed_and_deleted_with_their_reasons() {
     let page = get(address, &clerk, &invoice);
     assert!(body(&page).contains("No adjustments."), "{}", body(&page));
 }
+
+/// Item 8: the budget's page counts an invoice's shipping cost as spent and an adjustment
+/// that encumbers as ordered, each linked to its invoice.
+#[test]
+fn the_budget_page_counts_the_invoices_charges() {
+    let data = tempfile::tempdir().unwrap();
+    let vendor = library(data.path());
+    let (_server, address) = start(data.path());
+    let clerk = sign_in(address, "notas");
+    let form = get(address, &clerk, &format!("{LIST}/nova"));
+    let token = csrf(body(&form));
+    let vendor = vendor.0.to_string();
+    let saved = post(
+        address,
+        &clerk,
+        &format!("{LIST}/nova"),
+        &[
+            ("csrf", &token),
+            ("fornecedor", &vendor),
+            ("numero", "NF 7"),
+            ("frete", "12.5"),
+            ("fundo", "1"),
+        ],
+    );
+    assert_status(&saved, 303);
+    let invoice = location(&saved).split('?').next().unwrap().to_owned();
+    let encumbering = post(
+        address,
+        &clerk,
+        &format!("{invoice}/ajustes"),
+        &[
+            ("csrf", &token),
+            ("valor", "3"),
+            ("fundo", "1"),
+            ("empenhar", "1"),
+        ],
+    );
+    assert_status(&encumbering, 303);
+    let waiting = post(
+        address,
+        &clerk,
+        &format!("{invoice}/ajustes"),
+        &[("csrf", &token), ("valor", "40"), ("fundo", "1")],
+    );
+    assert_status(&waiting, 303);
+
+    let budgets = sign_in(address, "orcamentos");
+    let shown = get(address, &budgets, "/equipe/aquisicao/orcamentos/1");
+    assert_status(&shown, 200);
+    let page = body(&shown);
+    for fact in [
+        "Use of the funds",
+        ">3.00<",
+        ">12.50<",
+        ">-15.50<",
+        "2 entries",
+        "Shipping of invoice NF 7",
+        "Adjustment of invoice NF 7",
+        &format!("href=\"{invoice}\""),
+    ] {
+        assert!(page.contains(fact), "{fact}: {page}");
+    }
+    assert!(!page.contains(">40.00<"), "{page}");
+}

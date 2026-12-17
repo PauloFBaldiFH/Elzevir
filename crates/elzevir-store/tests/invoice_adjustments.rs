@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Invoices' adjustments and the reasons for them through the writer
-//! (docs/specs/acquisitions/receiving.md, items 5 to 7).
+//! (docs/specs/acquisitions/receiving.md, items 5 to 8).
 #![expect(
     clippy::unwrap_used,
     clippy::panic,
@@ -18,12 +18,16 @@ use elzevir_app::invoices::{
     InvoiceChangeRefusal, InvoiceCommand, InvoiceHeader, InvoiceId, InvoiceOutput, Invoices,
     InvoicesError,
 };
+use elzevir_app::reports::ReportReader;
+use elzevir_app::reports::catalog::FundOrders;
 use elzevir_app::staff::{Permission, StaffId};
 use elzevir_app::vendors::{VendorCommand, VendorOutput, Vendors};
 use elzevir_domain::acquisitions::adjustment::{Adjustment, AdjustmentRefusal};
+use elzevir_domain::acquisitions::budget::BudgetId;
 use elzevir_domain::acquisitions::fund::FundId;
 use elzevir_domain::acquisitions::invoice::InvoiceDraft;
 use elzevir_domain::acquisitions::purchasing::Purchasing;
+use elzevir_domain::acquisitions::totals::{Balance, FundValues, Totals};
 use elzevir_domain::acquisitions::vendor::Vendor;
 use elzevir_store::{ElzevirHandler, ElzevirStore, StoreConfig};
 use rusqlite::Connection;
@@ -400,5 +404,84 @@ fn the_reasons_are_unique_without_case_and_renamed_or_removed() {
     assert_eq!(
         refusal(reason(AdjustmentReasonChange::Remove { id: first })),
         InvoiceChangeRefusal::UnknownReason(first)
+    );
+}
+
+/// Item 8: the budget's page reads the invoices charged to its funds, and the fund
+/// report counts them as the page does.
+#[test]
+fn invoice_charges_reach_the_budget_page_and_the_fund_report() {
+    let library = library();
+    // The open invoice: 3.00 that encumbers fund 1, and 50.00 that does not.
+    add(&library, adjustment(3_000_000, None, Some(1)));
+    let mut waiting = adjustment(50_000_000, None, Some(1));
+    waiting.adjustment.encumber_while_open = false;
+    add(&library, waiting);
+    // A closed invoice with 15.00 shipping on fund 1 and a credit of 4.00 on fund 2, and
+    // an open one whose shipping goes to the locked budget's fund.
+    Connection::open(library._dir.path().join("elzevir.db"))
+        .unwrap()
+        .execute_batch(
+            "INSERT INTO invoices (id, vendor_id, number, number_key, shipping,
+                                   shipping_fund_id, closed_on)
+                 SELECT 2, vendor_id, 'NF 2', 'nf 2', 15000000, 1, '2027-02-01'
+                 FROM invoices WHERE id = 1;
+             INSERT INTO invoices (id, vendor_id, number, number_key, shipping,
+                                   shipping_fund_id)
+                 SELECT 3, vendor_id, 'NF 3', 'nf 3', 7000000, 3 FROM invoices WHERE id = 1;
+             INSERT INTO invoice_adjustments (invoice_id, amount, fund_id, encumber_while_open)
+                 VALUES (2, -4000000, 2, 0);",
+        )
+        .unwrap();
+
+    let read = library.store.budget_invoices(BudgetId(1)).unwrap();
+    let numbers: Vec<_> = read.iter().map(|invoice| invoice.number.as_str()).collect();
+    assert_eq!(numbers, ["NF 1", "NF 2"]);
+    let first = &read[0].cost;
+    assert!(!first.closed);
+    assert_eq!(first.shipping, None);
+    assert_eq!(first.adjustments.len(), 2);
+    let second = &read[1].cost;
+    assert!(second.closed);
+    assert_eq!(second.shipping, Some((FundId(1), 15_000_000)));
+    assert_eq!(second.adjustments[0].amount, -4_000_000);
+    let locked = library.store.budget_invoices(BudgetId(2)).unwrap();
+    assert_eq!(locked.len(), 1);
+    assert_eq!(locked[0].cost.shipping, Some((FundId(3), 7_000_000)));
+
+    let reader = account(
+        &library.store,
+        "relatorios",
+        &[Permission::ReportStudio, Permission::AllFunds],
+    );
+    let Some(FundOrders::Complete(rows)) = library
+        .store
+        .fund_orders(reader, BudgetId(1), "", FundValues::default())
+        .unwrap()
+    else {
+        panic!("expected the funds")
+    };
+    let totals: Vec<_> = rows
+        .iter()
+        .map(|row| (row.code.as_str(), row.totals))
+        .collect();
+    assert_eq!(
+        totals,
+        [
+            (
+                "GER",
+                Totals {
+                    ordered: Balance::from_millionths(3_000_000),
+                    spent: Balance::from_millionths(15_000_000),
+                }
+            ),
+            (
+                "RAR",
+                Totals {
+                    ordered: Balance::ZERO,
+                    spent: Balance::from_millionths(-4_000_000),
+                }
+            ),
+        ]
     );
 }
