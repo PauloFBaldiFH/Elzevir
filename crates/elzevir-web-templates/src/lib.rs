@@ -248,8 +248,8 @@ pub use staff_record_fields::{FieldEntry, FieldGroup, FieldValue, ItemFields, Re
 pub use staff_record_form::{
     AuthorityApproval, AuthorityNote, AuthorityStation, ColumnKind, DraftAnswer, DraftLine,
     DraftNote, DraftOutcome, DraftStation, FormCell, FormColumn, FormField, FormInput, FormOption,
-    FormPart, FormSection, History, HistoryLine, IdentifierChip, NewRecordForm, RecordForm,
-    RelationChoice, RelationOption, RelatorList,
+    FormPart, FormSection, History, HistoryLine, IdentifierChip, ImportOriginPanel, NewRecordForm,
+    OriginLine, RecordForm, RelationChoice, RelationOption, RelatorList,
 };
 pub use staff_registries::{BranchPart, RegistryRow, StaffRegistries};
 pub use staff_reports::{

@@ -342,7 +342,11 @@ came from and the `preserve` cells no property received.
    date and staff member, the origin, the row identity and the preserved
    cells, as text. It needs the cataloguing permission. The OPAC, OAI-PMH,
    SRU, Z39.50, SIP2 and the public API never read these tables, and the
-   catalog search index does not include preserved cells.
+   catalog search index does not include preserved cells. The panel sits
+   beside History in the record's toolbar, for the family's first
+   Instance, and is read from `GET /equipe/acervo/instancia/{id}/origem`
+   (newest import first, at most 64 rows, `Cache-Control: no-store`); an
+   Instance with no source row says so.
 8. **Export.** Staff MARC export writes each preserved cell as a field 887
    with blank indicators, `$a` holding `header: value` and `$2`
    `elzevir-import`, after the record's other fields. Staff RDF export
