@@ -24,14 +24,23 @@ the code, CLI, Staff, search test and MARC export test are merged.
   `rehearse/links.rs`; `rehearse.rs` moved to `rehearse/mod.rs` for the
   workspace's `mod.rs` lint). Spec point 5 gains the reason `unpaired`,
   point 8 the report fields. Tests:
-  `crates/elzevir-app/tests/import_recipe_link_rehearsal.rs`.
+  `crates/elzevir-app/tests/import_recipe_link_rehearsal.rs`. PR 1143.
+- Branch `claude/import-recipe-links-project` (on top of 1143): links on
+  the subject member go into the record (module `recipe/link_values.rs`,
+  shared with the rehearsal); `ProjectedRow.link_refusal` and `links`;
+  `PAGE_LINKS` and `too_many_links`; `Refusal::Link` and `Listed.link`;
+  `contribution`, `subject` and `place` targets compared in order.
+  `LinksNotWritten` now refuses only N:1 and N:N mappings. Tests:
+  `crates/elzevir-app/tests/import_recipe_link_projection.rs`,
+  `crates/elzevir-store/tests/import_recipe_link_write.rs`.
 
 ## Next
 
-1. Projection into `NewRecord.contributions`, `subjects` and
-   `NewInstance.place`; `differs` on links. Remove
-   `ProjectionError::LinksNotWritten` here.
-2. Link index for N:1 and N:N, beside the item index.
+1. Link index for N:1 and N:N, beside the item index
+   (`crates/elzevir/src/import_batches/item_index.rs` is the model); then
+   remove `ProjectionError::LinksNotWritten`.
+2. The reason `heading` (spec point 5): a heading the catalog command
+   refuses should refuse the title in the preview, not fail the page.
 3. CLI and Staff parts; search and MARC export tests. Delete this file in
    the last pull request.
 
@@ -55,6 +64,13 @@ the code, CLI, Staff, search test and MARC export test are merged.
   Any relator value can be kept as a term, so nothing else is unreadable.
 - The rehearsal leaves the reason `heading` to the write preview, which is
   the step that reads the catalog.
+- Pairing is judged on the parts as read; a part whose heading the MARC
+  clean-up leaves empty is then dropped, so it gives no link.
+- The main entry is the first link of the `primary` mapping.
+- `differences` compares link targets in order (heading, kind, relator code
+  and term, main entry; heading, kind, thesaurus, uncontrolled; place);
+  identifiers are not compared, since the store may link a heading to an
+  authority by them.
 
 ## Dead ends
 
@@ -65,4 +81,5 @@ the code, CLI, Staff, search test and MARC export test are merged.
 ```sh
 cargo xtask ci
 CARGO_INCREMENTAL=0 cargo test -p elzevir-app --test 'import_recipe*'
+CARGO_INCREMENTAL=0 cargo test -p elzevir-store --test 'import_recipe*'
 ```

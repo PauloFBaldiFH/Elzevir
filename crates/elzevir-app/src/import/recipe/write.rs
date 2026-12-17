@@ -11,6 +11,7 @@ use serde::{Deserialize, Serialize};
 
 use super::item_write::{ItemChoice, ItemReview};
 use super::project::{ProjectedRow, SYSTEM};
+use super::rehearse::RefusedLink;
 use crate::catalog::NewRecord;
 use crate::import::identifiers::Scheme;
 use crate::import::joint_catalog;
@@ -138,6 +139,8 @@ pub enum Refusal {
     Ambiguous,
     /// The item member has more copies of it than one page writes.
     TooManyCopies,
+    /// One of its link rows is refused; [`Listed::link`] names it.
+    Link,
 }
 
 /// Why an already imported row now differs (spec `import-recipe.md`,
@@ -187,12 +190,18 @@ pub enum Outcome {
 }
 
 /// Decides one row from what the catalog showed. A row with more copies
-/// than one page writes is refused whatever the catalog showed.
+/// than one page writes, or with a refused link row, is refused whatever
+/// the catalog showed.
 #[must_use]
 pub fn classify(row: &ProjectedRow, seen: &Seen, choice: Choice, targets: &[String]) -> Outcome {
     if row.too_many_items {
         return Outcome::Refused {
             reason: Refusal::TooManyCopies,
+        };
+    }
+    if row.link_refusal.is_some() {
+        return Outcome::Refused {
+            reason: Refusal::Link,
         };
     }
     match seen {
@@ -234,14 +243,56 @@ pub fn classify(row: &ProjectedRow, seen: &Seen, choice: Choice, targets: &[Stri
 }
 
 /// Mapped targets whose values differ between the two records, in the
-/// order given. Order and repetition of values do not count.
+/// order given. Order and repetition of values do not count, except for
+/// the links (`contribution`, `subject` and `place`), which compare in
+/// order (spec `import-recipe.md`, Writing links, point 6).
 #[must_use]
 pub fn differences(projected: &NewRecord, stored: &NewRecord, targets: &[String]) -> Vec<String> {
     targets
         .iter()
-        .filter(|target| values(projected, target) != values(stored, target))
+        .filter(
+            |target| match (links(projected, target), links(stored, target)) {
+                (Some(projected), Some(stored)) => projected != stored,
+                _ => values(projected, target) != values(stored, target),
+            },
+        )
         .cloned()
         .collect()
+}
+
+/// The links a record holds for a link target, in order, each as the
+/// fields the comparison reads; `None` for any other target.
+fn links(record: &NewRecord, target: &str) -> Option<Vec<String>> {
+    let json = |value: serde_json::Value| value.to_string();
+    Some(match target {
+        "contribution" => record
+            .contributions
+            .iter()
+            .map(|link| {
+                json(serde_json::json!([
+                    link.heading,
+                    link.kind,
+                    link.role,
+                    link.role_term,
+                    link.primary
+                ]))
+            })
+            .collect(),
+        "subject" => record
+            .subjects
+            .iter()
+            .map(|link| {
+                json(serde_json::json!([
+                    link.heading,
+                    link.kind,
+                    link.thesaurus,
+                    link.uncontrolled
+                ]))
+            })
+            .collect(),
+        "place" => record.instance.place.iter().cloned().collect(),
+        _ => return None,
+    })
 }
 
 /// The values a record holds for one mapping target.
@@ -344,6 +395,9 @@ pub struct Listed {
     /// For `refused`, why.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub reason: Option<Refusal>,
+    /// For a row refused for a link, the refused link row.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub link: Option<RefusedLink>,
 }
 
 /// One `preserve` column in a page review: its header and how many
@@ -392,12 +446,14 @@ impl Review {
                 properties: properties.clone(),
                 change: *change,
                 reason: None,
+                link: None,
             }),
             Outcome::Refused { reason } => self.refused.push(Listed {
                 row: row.row,
                 properties: Vec::new(),
                 change: None,
                 reason: Some(*reason),
+                link: row.link_refusal,
             }),
             Outcome::New if self.sample.len() < SAMPLE => self.sample.push(row.record.clone()),
             _ => {}
