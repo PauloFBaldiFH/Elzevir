@@ -4,10 +4,10 @@
 Match one Agent and one controlled role on the same Work contribution, once per Work, Instance or Item. Keep independent predicates unchanged.
 
 ## Done
+bd1f5129 opened draft PR #1072. Added the specification and red tests. Conversion rejected the new filter. 12 related tests passed and two failed as expected.
 Reviewed PR #1049, the expansion plan, role lookup and SQL isolation. No overlapping PRs.
 
 ## Next
-1. Specify the condition and reproduce a cross-credit false positive with tests.
 2. Implement typed inputs and bounded matching in the shared analytical catalog and store.
 3. Reuse the keyboard selectors, verify SQL conversion, saving, exports, accessibility, cost and CI. Remove this file in the last commit.
 
