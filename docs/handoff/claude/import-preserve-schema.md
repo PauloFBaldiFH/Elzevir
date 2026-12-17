@@ -20,13 +20,18 @@ check passing. Nothing writes to the tables yet.
 - Branch `claude/import-preserve-project` (stacked on this one): each
   `ProjectedRow` carries `row_sha256` (JSON array of every cell, untrimmed)
   and `preserved` (non-blank `preserve` cells as `[header, value]`).
+- Same branch: the recipe writer keeps lineage. `Page` carries a
+  `Lineage` (kind, member and recipe digests, engine JSON, time) built in
+  `crates/elzevir/src/import_service/recipe_write.rs`;
+  `crates/elzevir-store/src/recipe_lineage.rs` opens or reuses the
+  cursor's activity, keeps a source row for each `new` and `matched` row,
+  and ends the activity on the member's last page (removed when it kept no
+  row). Store test `each_page_keeps_its_source_rows_under_one_activity`.
 
 ## Next
 
-1. Writer (after `claude/import-preserve-project`): in `crates/elzevir-store/src/recipe_catalog.rs`,
-   open or reuse the activity for the cursor, insert a source row for each
-   `new` and `matched` row, end the activity on the member's last page,
-   AdminMetadata on created Instances, `differs` reason from `row_sha256`.
+1. Next branch: AdminMetadata on created Instances and the `differs`
+   reason from `row_sha256` (spec points 3 to 5).
 2. Personal-data detector, staff panel, MARC 887 export, retention and
    per-operator quota, each its own pull request.
 3. Delete this file in the last pull request of the chain.
@@ -40,6 +45,11 @@ check passing. Nothing writes to the tables yet.
   stays for its next page. The writer deletes an ended activity that wrote
   no rows.
 - `staff_id` is `ON DELETE SET NULL`, so removing an account keeps lineage.
+- The page's time comes from the service (`jiff::Timestamp::now()` at the
+  boundary), not from the store, so tests pass a fixed time.
+- The lineage writer lives in the sibling file `recipe_lineage.rs` with
+  `#[path]`, since a `recipe_catalog/` directory beside `recipe_catalog.rs`
+  is denied by `self_named_module_files`.
 
 ## Dead ends
 

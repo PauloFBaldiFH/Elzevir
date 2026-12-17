@@ -356,6 +356,26 @@ pub struct Page {
     pub checkpoint: joint_catalog::Checkpoint,
     /// Stamp of the reviewed page.
     pub stamp: String,
+    /// The import the page belongs to.
+    pub lineage: Lineage,
+}
+
+/// What a written page records about its import (spec `import-recipe.md`,
+/// Keeping preserved cells and lineage, point 1). The writer opens one
+/// activity per cursor and reuses it for every later page.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Lineage {
+    /// Kind of the batch the member was read from, such as `source_set`.
+    pub kind: String,
+    /// Digest of the subject member.
+    pub member_sha256: String,
+    /// Digest of the canonical recipe.
+    pub recipe_sha256: String,
+    /// Canonical JSON object naming the recipe version, the reader and the
+    /// engine versions.
+    pub engine: String,
+    /// Time of the page, RFC 3339 in UTC.
+    pub at: String,
 }
 
 impl std::fmt::Debug for Page {

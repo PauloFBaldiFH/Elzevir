@@ -290,8 +290,9 @@ came from and the `preserve` cells no property received.
    SHA-256, the `recipe_sha256`, the engine (reader, detector definition
    and recipe versions), the staff member who confirmed it, and the time it
    started. Each later page of the same cursor uses the same activity; the
-   page that ends the member records the end time. Each page's `audit_log`
-   row names the activity.
+   page that ends the member records the end time. The activity keeps the
+   batch and the cursor's selection digest, so one activity is open per
+   cursor; an ended activity that kept no source row is removed.
 2. **Source row.** Each row the page creates or binds (outcomes `new` and
    `matched`) gets one row in `import_source_rows`, in the same writer
    transaction: the activity, the Instance, the row identity (the
