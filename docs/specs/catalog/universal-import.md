@@ -202,7 +202,9 @@ and exact header, the target, and whether to trim spaces. Columns with the
 same header are identified separately. The version is required. An unknown
 version or invalid target blocks staging. Without a profile, reviewing a
 user-supplied spreadsheet offers suggestions by position from the
-[published aliases](../../../crates/elzevir-app/data/import-header-aliases.tsv).
+[header thesaurus](../../../crates/elzevir-app/data/import-header-thesaurus.tsv),
+limited to targets a profile can hold. Headers are compared after removing
+accents, case and punctuation, as in inspection (ADR 0015, decision 8).
 The cataloger declares each target or uses `target = "ignore"`.
 
 Home and current branches, location, collection, and policy are resolved by

@@ -28,6 +28,7 @@ pub mod sheet;
 mod sql_lexer;
 mod sql_rows;
 pub mod table;
+pub mod thesaurus;
 mod unimarc;
 
 use std::collections::VecDeque;
