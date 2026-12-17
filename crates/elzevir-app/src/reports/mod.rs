@@ -185,7 +185,8 @@ pub struct ReportError(pub String);
 
 /// Port: reading the reports. The store implements it from the read pool.
 pub trait ReportReader: Send + Sync {
-    /// Direct order charges for permitted funds in one budget. No result on revoked access.
+    /// Direct charges of order lines and invoices for permitted funds in one budget. No
+    /// result on revoked access.
     ///
     /// # Errors
     /// On storage failure or interruption.

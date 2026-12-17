@@ -1056,10 +1056,10 @@ fn migration_186_gives_the_contracts_permission_to_vendors_holders_and_runs_agai
 }
 
 #[test]
-fn migration_201_gives_delete_baskets_to_administration_holders_and_runs_again() {
+fn migration_202_gives_delete_baskets_to_administration_holders_and_runs_again() {
     let mut connection = Connection::open_in_memory().unwrap();
     migrate_range(&mut connection, 0, 60, true).unwrap();
-    migrate_range(&mut connection, 60, 200, false).unwrap();
+    migrate_range(&mut connection, 60, 201, false).unwrap();
     connection
         .execute_batch(
             "INSERT INTO staff_accounts (id, login, password_hash) VALUES
@@ -1085,7 +1085,7 @@ fn migration_201_gives_delete_baskets_to_administration_holders_and_runs_again()
                     WHERE permission = 'delete_baskets' ORDER BY 1";
     for _ in 0..2 {
         // The step runs again, for fixtures that rebuild an older schema.
-        migrate_range(&mut connection, 200, 201, false).unwrap();
+        migrate_range(&mut connection, 201, 202, false).unwrap();
         assert_eq!(holders(&connection, accounts), [1]);
         assert_eq!(holders(&connection, profiles), [1]);
     }
@@ -1348,4 +1348,50 @@ fn migration_199_gives_the_invoice_permissions_to_administration_holders_and_run
     // The step runs again, for fixtures that rebuild an older schema.
     migrate_range(&mut connection, 198, 199, false).unwrap();
     assert_eq!(holders(&connection, accounts), granted);
+}
+
+#[test]
+fn migration_201_keeps_adjustments_with_their_invoice_and_runs_again() {
+    let mut connection = Connection::open_in_memory().unwrap();
+    migrate_range(&mut connection, 0, 60, true).unwrap();
+    migrate_range(&mut connection, 60, 201, false).unwrap();
+    connection
+        .execute_batch(
+            "INSERT INTO vendors (id, name, active, notes) VALUES (1, 'Livraria', 1, '');
+             INSERT INTO invoices (id, vendor_id, number, number_key) VALUES (1, 1, 'A', 'a');
+             INSERT INTO invoice_adjustments (invoice_id, amount, reason, encumber_while_open)
+                 VALUES (1, -2500000, NULL, 0), (1, 0, 'Desconto', 1);
+             INSERT INTO adjustment_reasons (name, name_key) VALUES ('Desconto', 'desconto');",
+        )
+        .unwrap();
+    // Neither an amount nor a reason is not kept.
+    assert!(
+        connection
+            .execute(
+                "INSERT INTO invoice_adjustments (invoice_id, amount, encumber_while_open)
+                 VALUES (1, 0, 0)",
+                [],
+            )
+            .is_err()
+    );
+    // A reason's key is unique.
+    assert!(
+        connection
+            .execute(
+                "INSERT INTO adjustment_reasons (name, name_key) VALUES ('DESCONTO', 'desconto')",
+                [],
+            )
+            .is_err()
+    );
+    connection
+        .execute("DELETE FROM invoices WHERE id = 1", [])
+        .unwrap();
+    let left: i64 = connection
+        .query_row("SELECT count(*) FROM invoice_adjustments", [], |row| {
+            row.get(0)
+        })
+        .unwrap();
+    assert_eq!(left, 0, "adjustments go with their invoice");
+    // The step runs again, for fixtures that rebuild an older schema.
+    migrate_range(&mut connection, 200, 201, false).unwrap();
 }

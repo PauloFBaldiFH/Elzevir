@@ -124,7 +124,7 @@ fn tables(connection: &Connection) -> Result<Vec<String>, rusqlite::Error> {
                             'serial_frequencies', 'serial_patterns', 'serial_pattern_counters',
                             'subscriptions', 'subscription_renewals', 'subscription_irregular', 'serial_issues', 'subscription_history',
                             'suggestions', 'suggestion_reasons', 'availability_changes', 'suggestion_changes',
-                            'authority_distinct', 'currencies', 'koha_currencies', 'vendors', 'vendor_contacts', 'subscription_vendors', 'vendor_purchasing', 'vendor_payment_methods', 'vendor_other_names', 'vendor_contact_acquisitions', 'payment_methods', 'vendor_contracts', 'baskets', 'basket_users', 'order_lines', 'order_line_suggestions', 'order_line_items', 'basket_order_mails', 'order_cancel_reasons', 'order_line_cancellations', 'order_line_claims', 'invoices', 'vendor_changes',
+                            'authority_distinct', 'currencies', 'koha_currencies', 'vendors', 'vendor_contacts', 'subscription_vendors', 'vendor_purchasing', 'vendor_payment_methods', 'vendor_other_names', 'vendor_contact_acquisitions', 'payment_methods', 'vendor_contracts', 'baskets', 'basket_users', 'order_lines', 'order_line_suggestions', 'order_line_items', 'basket_order_mails', 'order_cancel_reasons', 'order_line_cancellations', 'order_line_claims', 'invoices', 'invoice_adjustments', 'adjustment_reasons', 'vendor_changes',
                             'record_lists', 'record_list_entries', 'record_list_sharees',
                             'record_list_invitations',
                             'print_sheets', 'printer_adjustments', 'label_designs',

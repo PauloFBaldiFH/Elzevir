@@ -48,11 +48,6 @@ pub enum ProjectionError {
     /// A draft recipe is never written.
     #[error("the recipe is a draft")]
     Draft,
-    /// The recipe describes Items in a member of their own, which this
-    /// build does not write yet (step 4n writes Items on the subject
-    /// first; a separate member waits for the grouping index).
-    #[error("the recipe describes Items in a member of their own, which is not written yet")]
-    Items,
     /// The decoded header of the item member differs from the recipe.
     #[error("the header of the item member differs from the recipe")]
     ItemHeader,
@@ -214,25 +209,11 @@ pub struct Projector<'r> {
 }
 
 impl<'r> Projector<'r> {
-    /// Compiles `recipe` for writing.
-    /// # Errors
-    /// Refuses an invalid or draft recipe, a subject member without a
-    /// primary key, and a recipe whose Items are in a member of their own,
-    /// which this build does not write yet: writing titles without their
-    /// Items would leave copies behind.
-    pub fn new(recipe: &'r Recipe) -> Result<Self, ProjectionError> {
-        let projector = Self::compile(recipe)?;
-        if projector.item_member.is_some() {
-            return Err(ProjectionError::Items);
-        }
-        Ok(projector)
-    }
-
-    /// Compiles `recipe`, Items included, for reading its rows.
+    /// Compiles `recipe`, Items included, for writing its rows.
     /// # Errors
     /// Refuses an invalid or draft recipe and a subject member without a
     /// primary key.
-    pub fn compile(recipe: &'r Recipe) -> Result<Self, ProjectionError> {
+    pub fn new(recipe: &'r Recipe) -> Result<Self, ProjectionError> {
         recipe.validate()?;
         if recipe.status() != Status::Complete {
             return Err(ProjectionError::Draft);
@@ -321,10 +302,13 @@ impl<'r> Projector<'r> {
             .collect()
     }
 
-    /// Members other than the subject, which version 1 does not write.
+    /// Members other than the subject and the item member, which are not
+    /// written.
     #[must_use]
     pub fn other_members(&self) -> usize {
-        self.members.saturating_sub(1)
+        self.members
+            .saturating_sub(1)
+            .saturating_sub(usize::from(self.item_member.is_some()))
     }
 
     /// The member whose rows are written.
@@ -344,15 +328,16 @@ impl<'r> Projector<'r> {
         rows: impl IntoIterator<Item = Result<Vec<String>, E>>,
         committed: usize,
     ) -> Result<Window, ProjectionError> {
-        self.window_with(rows, committed, |_| Ok(Vec::new()))
+        self.window_with(rows, committed, |_, _| Ok(Copies::Rows(Vec::new())))
     }
 
     /// As [`Self::window`], with the copies of each title row read from the
-    /// item member: `copies` gives, for a 0-based data row of the subject,
-    /// the rows of the item member that refer to it, in member order. It is
-    /// asked only for the rows of the window. The window ends before the
-    /// title row whose copies would pass [`PAGE_ITEMS`]; a title row with
-    /// more copies than that is kept without them and refused.
+    /// item member: `copies` gives, for a 0-based data row of the subject
+    /// and its logical row, the rows of the item member that refer to it, in
+    /// member order. It is asked only for the rows of the window, in order.
+    /// The window ends before the title row whose copies would pass
+    /// [`PAGE_ITEMS`]; a title row with more copies than that is kept
+    /// without them and refused.
     /// # Errors
     /// As [`Self::window`], any refusal of `copies`, and a copy that refers
     /// to another title.
@@ -360,7 +345,7 @@ impl<'r> Projector<'r> {
         &self,
         rows: impl IntoIterator<Item = Result<Vec<String>, E>>,
         committed: usize,
-        mut copies: impl FnMut(usize) -> Result<Vec<ItemRow>, ProjectionError>,
+        mut copies: impl FnMut(usize, u64) -> Result<Copies, ProjectionError>,
     ) -> Result<Window, ProjectionError> {
         let mut rows = rows.into_iter();
         let header = rows
@@ -392,22 +377,26 @@ impl<'r> Projector<'r> {
                 continue;
             };
             if self.item_member.is_some() {
-                let found = copies(index)?;
-                if found.len() > PAGE_ITEMS {
-                    projected.too_many_items = true;
-                } else if items.saturating_add(found.len()) > PAGE_ITEMS && !window.rows.is_empty()
-                {
+                let found = match copies(index, row)? {
+                    Copies::Rows(found) if found.len() <= PAGE_ITEMS => found,
+                    Copies::Rows(_) | Copies::TooMany => {
+                        projected.too_many_items = true;
+                        window.end = window.total;
+                        window.rows.push(projected);
+                        continue;
+                    }
+                };
+                if items.saturating_add(found.len()) > PAGE_ITEMS && !window.rows.is_empty() {
                     // The next page starts with this title and its copies.
                     ended = true;
                     continue;
-                } else {
-                    items = items.saturating_add(found.len());
-                    for copy in found {
-                        if copy.title != projected.external_id {
-                            return Err(ProjectionError::ItemIndex { row });
-                        }
-                        projected.items.push(copy.item);
+                }
+                items = items.saturating_add(found.len());
+                for copy in found {
+                    if copy.title != projected.external_id {
+                        return Err(ProjectionError::ItemIndex { row });
                     }
+                    projected.items.push(copy.item);
                 }
             }
             window.end = window.total;
@@ -502,6 +491,16 @@ pub struct ItemProjector<'r> {
     fields: Vec<(usize, &'static str)>,
     /// Zero-based positions of the `preserve` columns, in column order.
     preserved: Vec<usize>,
+}
+
+/// The copies of one title row, as [`Projector::window_with`] asks for
+/// them.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Copies {
+    /// The rows of the item member that refer to the title, in member order.
+    Rows(Vec<ItemRow>),
+    /// More than [`PAGE_ITEMS`] rows refer to the title; none is read.
+    TooMany,
 }
 
 /// One row of the item member as it will be written.

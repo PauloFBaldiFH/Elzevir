@@ -120,6 +120,54 @@ pub struct InvoiceButton {
     pub row_version: i64,
 }
 
+/// One adjustment of an invoice, as stored or as typed (item 6).
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct AdjustmentView {
+    /// Where its form posts; none for staff who only see it.
+    pub action: Option<String>,
+    /// The version read, for an adjustment that exists.
+    pub row_version: Option<i64>,
+    /// Its amount, as typed or with every decimal place it holds.
+    pub amount: String,
+    /// Its amount as the language writes it, for staff who only see it.
+    pub amount_text: String,
+    /// The reasons to choose from, "none" first, its own selected.
+    pub reasons: Vec<BasketChoice>,
+    /// Its reason, or empty.
+    pub reason: String,
+    /// Its note.
+    pub note: String,
+    /// The funds it may be charged to, by budget.
+    pub funds: Vec<FundGroup>,
+    /// Whether no fund is chosen.
+    pub no_fund: bool,
+    /// Its fund, `CODE – Name`, or empty.
+    pub fund: String,
+    /// Whether it counts as ordered while the invoice is open.
+    pub encumber: bool,
+    /// The field a refusal names, or empty.
+    pub refused_field: String,
+}
+
+impl AdjustmentView {
+    /// Whether the last refusal names `field`.
+    #[must_use]
+    pub fn refused(&self, field: &str) -> bool {
+        self.refused_field == field
+    }
+}
+
+/// An invoice's adjustments (items 6 and 7).
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct AdjustmentsView {
+    /// The adjustments, in the order they were added.
+    pub rows: Vec<AdjustmentView>,
+    /// The form of a new one, for staff with `invoices`.
+    pub new: Option<AdjustmentView>,
+    /// Their sum, as the language writes it.
+    pub total: String,
+}
+
 /// One invoice: a new one's form, or a stored one's facts and, for staff who may, its
 /// forms (items 1, 2, 4 and 5; Koha: `invoice.pl`).
 #[derive(Template)]
@@ -143,4 +191,22 @@ pub struct StaffInvoice<'a> {
     pub reopen: Option<InvoiceButton>,
     /// Deletes the invoice, for staff with `delete_invoices`.
     pub delete: Option<InvoiceButton>,
+    /// Its adjustments, for an invoice that exists.
+    pub adjustments: Option<AdjustmentsView>,
+}
+
+/// The library's list of reasons for adjustments (item 7).
+#[derive(Template)]
+#[template(path = "staff_adjustment_reasons.html")]
+pub struct StaffAdjustmentReasons<'a> {
+    /// Interface texts.
+    pub t: &'a I18n,
+    /// Anti-forgery token of the session.
+    pub csrf: &'a str,
+    /// What the last change did.
+    pub notices: Vec<Notice>,
+    /// Each reason, by id and name, by name.
+    pub reasons: Vec<(i64, String)>,
+    /// Whether the staff member may change the list (`invoices`).
+    pub changes: bool,
 }

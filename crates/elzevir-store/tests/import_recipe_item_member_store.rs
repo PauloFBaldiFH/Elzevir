@@ -15,7 +15,7 @@ use elzevir_app::import::recipe::{
     Column, Decision, Engine, ForeignKey, Format, ItemMapping, Mapping, Member, Reader, Recipe,
     Source, VERSION_ITEMS,
     item_write::{ItemChoice, ItemRefusal},
-    project::{ItemRow, PAGE_ITEMS, Projector},
+    project::{Copies, ItemRow, PAGE_ITEMS, Projector},
     write::{Choice, Lineage, Page, Refusal, Review},
 };
 use elzevir_app::staff::{Permission, StaffId};
@@ -174,13 +174,17 @@ impl Library {
     /// Reviews titles `1..=lists.len()`, title `n` with copies `lists[n-1]`.
     fn review(&self, batch: &str, lists: &[Vec<(&str, &str)>]) -> (Review, Page) {
         let plan = recipe();
-        let projector = Projector::compile(&plan).unwrap();
+        let projector = Projector::new(&plan).unwrap();
         let subject = std::iter::once(["id", "titulo"].map(str::to_owned))
             .chain((1..=lists.len()).map(|id| [id.to_string(), format!("Título {id}")]))
             .map(|cells| Ok::<_, ()>(cells.to_vec()));
         let window = projector
-            .window_with(subject, 0, |index| {
-                Ok(copies(&projector, index + 1, lists.get(index).unwrap()))
+            .window_with(subject, 0, |index, _| {
+                Ok(Copies::Rows(copies(
+                    &projector,
+                    index + 1,
+                    lists.get(index).unwrap(),
+                )))
             })
             .unwrap();
         let items = ItemChoice {

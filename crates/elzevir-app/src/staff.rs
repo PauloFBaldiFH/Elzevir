@@ -335,7 +335,7 @@ impl Permission {
     /// checking the expiry of subscriptions in 10.6b1, routing lists in 10.7b1, receiving orders
     /// in 11.6a1, deleting baskets in 11.4a4), which the
     /// command line still gives along with it, as migrations 91, 108, 117, 120, 133, 139,
-    /// 142, 144, 152, 155, 156, 164, 182, 192, 200 and 201 did
+    /// 142, 144, 152, 155, 156, 164, 182, 192, 200 and 202 did
     /// for the accounts of their time
     /// (docs/specs/operations/staff-profiles.md, item 10).
     #[must_use]

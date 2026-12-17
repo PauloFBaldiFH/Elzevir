@@ -14,7 +14,7 @@ pub struct FundOrder {
     pub name: String,
     /// The fund's own allocation in the selected budget.
     pub allocated: elzevir_domain::acquisitions::amount::Amount,
-    /// Direct ordered and spent charges at full precision.
+    /// Direct ordered and spent charges of lines and invoices at full precision.
     pub totals: elzevir_domain::acquisitions::totals::Totals,
 }
 

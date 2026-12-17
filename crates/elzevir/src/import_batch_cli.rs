@@ -339,9 +339,13 @@ struct RecipeArgs {
     /// Create a record even when a row matches a stored one.
     #[arg(long, requires = "write")]
     create_anyway: bool,
+    /// Accept Items without a barcode; they stay without one. The review's
+    /// stamp covers this choice, so `--approve` repeats it.
+    #[arg(long, requires = "write")]
+    without_barcode: bool,
     id: String,
     revision: u64,
-    /// Recipe file, `elzevir-import` version 1.
+    /// Recipe file, `elzevir-import` version 1 or 2.
     recipe: PathBuf,
 }
 
@@ -380,8 +384,7 @@ impl RecipeArgs {
                 OnMatch::Keep
             },
             approval: self.approve,
-            // `--without-barcode` sets this once the CLI offers it.
-            allow_missing_barcode: false,
+            allow_missing_barcode: self.without_barcode,
         };
         Ok((
             self.owner,

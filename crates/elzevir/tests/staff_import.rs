@@ -7,6 +7,8 @@
 
 #[path = "staff_import/movements.rs"]
 mod movements;
+#[path = "staff_import/recipe_items.rs"]
+mod recipe_items;
 #[path = "staff_import/registration.rs"]
 mod registration;
 #[path = "staff_import/selection.rs"]

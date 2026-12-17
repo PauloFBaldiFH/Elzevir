@@ -111,22 +111,19 @@ fn on_subject() -> Recipe {
 }
 
 #[test]
-fn items_on_the_subject_are_written_and_an_item_member_waits() {
+fn items_on_the_subject_or_in_a_member_of_their_own_are_both_written() {
     let recipe = on_subject();
     let projector = Projector::new(&recipe).ok();
     assert!(projector.is_some_and(|p| p.item_member().is_none()));
     let separate = with_copies();
-    assert_eq!(
-        Projector::new(&separate).err(),
-        Some(ProjectionError::Items)
-    );
-    assert!(Projector::compile(&separate).is_ok());
+    let projector = Projector::new(&separate).ok();
+    assert!(projector.is_some_and(|p| p.item_member().is_some()));
 }
 
 #[test]
 fn a_subject_row_carries_its_copy_under_the_title_identity() {
     let recipe = on_subject();
-    let Ok(projector) = Projector::compile(&recipe) else {
+    let Ok(projector) = Projector::new(&recipe) else {
         panic!("the recipe compiles");
     };
     // Item targets are read as Items, never as description targets.
@@ -156,7 +153,7 @@ fn a_subject_row_carries_its_copy_under_the_title_identity() {
 #[test]
 fn a_subject_row_without_item_cells_has_no_copy() {
     let recipe = on_subject();
-    let Ok(projector) = Projector::compile(&recipe) else {
+    let Ok(projector) = Projector::new(&recipe) else {
         panic!("the recipe compiles");
     };
     let Ok(Some(row)) = projector.project(3, &cells("8,Ubirajara,,  ,")) else {
@@ -168,7 +165,7 @@ fn a_subject_row_without_item_cells_has_no_copy() {
 #[test]
 fn item_member_rows_point_to_their_title() {
     let recipe = with_copies();
-    let Ok(projector) = Projector::compile(&recipe) else {
+    let Ok(projector) = Projector::new(&recipe) else {
         panic!("the recipe compiles");
     };
     let Some(items) = projector.item_member() else {
@@ -221,7 +218,7 @@ fn item_member_rows_point_to_their_title() {
 #[test]
 fn item_member_refusals_name_the_row() {
     let recipe = with_copies();
-    let Ok(projector) = Projector::compile(&recipe) else {
+    let Ok(projector) = Projector::new(&recipe) else {
         panic!("the recipe compiles");
     };
     let Some(items) = projector.item_member() else {
@@ -256,7 +253,7 @@ fn an_invalid_copy_refuses_its_subject_row() {
     {
         column.separator = Some('|');
     }
-    let Ok(projector) = Projector::compile(&recipe) else {
+    let Ok(projector) = Projector::new(&recipe) else {
         panic!("the recipe compiles");
     };
     assert_eq!(
