@@ -4,6 +4,7 @@
 Filter Works, Instances and Items by one or more direct target Work IDs. Keep each parent once even if several outgoing links match.
 
 ## Done
+1d386c43 added the templates. The English and pt-BR Chromium flows passed, including downloads and definition transfer. All six expression tests passed. Clippy reported 105 lines in open. Shared the unfiltered inventory template setup and started a new build.
 dc3ddcb0 added the typed filter. Implemented all three templates, localized the controls and extended Chromium coverage to check exact IDs and domain changes.
 855f5320 specified the filter. Integrated upstream Koha preferences. The new Work target predicate uses a bound existence probe. All 15 membership tests passed, including the new reference cases.
 67b50e89 opened draft PR #1103. Specified direct targeting, added reference queries at all three grains and a translation fixture. The new test fails with Filter before implementation.
