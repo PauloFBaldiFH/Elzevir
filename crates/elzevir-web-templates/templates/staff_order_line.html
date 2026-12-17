@@ -74,5 +74,18 @@
   <div class="currency-buttons"><button type="submit" class="danger">{{ t.get("order-line-remove") }}</button></div>
 </form>
 {% endif %}
+{% if let Some(cancel) = cancel %}
+<form class="currency-form order-line-cancel" method="post" action="{{ cancel.action }}" aria-labelledby="order-line-cancel-title">
+  <h2 id="order-line-cancel-title">{{ t.get("order-line-cancel-title") }}</h2>
+  <p class="form-hint">{{ t.get("order-line-cancel-hint") }}</p>
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <input type="hidden" name="row_version" value="{{ cancel.row_version }}">
+  <div class="currency-fields vendor-fields">
+    <label class="currency-field"><span>{{ t.get("order-line-cancel-reason") }}</span><select name="motivo"><option value="">{{ t.get("order-line-cancel-no-reason") }}</option>{% for (id, name) in cancel.reasons %}<option value="{{ id }}">{{ name }}</option>{% endfor %}</select>{% if cancel.reasons.is_empty() %}<span class="form-hint"><a class="currency-link" href="/equipe/aquisicao/motivos-de-cancelamento">{{ t.get("order-line-cancel-reasons-link") }}</a></span>{% endif %}</label>
+    {% if cancel.record %}<label class="currency-check"><input type="checkbox" name="apagar_registro" value="1"><span>{{ t.get("order-line-cancel-delete-record") }}</span></label>{% endif %}
+  </div>
+  <div class="currency-buttons"><button type="submit" class="danger">{{ t.get("order-line-cancel") }}</button></div>
+</form>
+{% endif %}
 </div>
 {% endblock %}
