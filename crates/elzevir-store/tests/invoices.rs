@@ -53,7 +53,7 @@ fn account(store: &ElzevirStore, login: &str, permissions: &[Permission]) -> Sta
 }
 
 struct Library {
-    _dir: tempfile::TempDir,
+    dir: tempfile::TempDir,
     store: ElzevirStore,
     keeper: StaffId,
     clerk: StaffId,
@@ -113,7 +113,7 @@ fn library() -> Library {
         .unwrap();
     let vendor = vendor(&store, keeper, "Livraria Fictícia", true);
     Library {
-        _dir: dir,
+        dir,
         store,
         keeper,
         clerk,
@@ -228,7 +228,7 @@ fn the_shipping_fund_must_be_open_and_usable_unless_already_named() {
     assert_eq!(refusal(try_add(2)), InvoiceChangeRefusal::FundNotYours);
     // A fund locked after the invoice named it stays on it.
     let id = add(&library, library.vendor, with(1));
-    Connection::open(library._dir.path().join("elzevir.db"))
+    Connection::open(library.dir.path().join("elzevir.db"))
         .unwrap()
         .execute("UPDATE budgets SET locked = 1 WHERE id = 1", [])
         .unwrap();
