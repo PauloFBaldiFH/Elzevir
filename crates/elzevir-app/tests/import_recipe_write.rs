@@ -50,6 +50,7 @@ fn recipe(targets: &[&str]) -> Recipe {
                     target: (*target).to_owned(),
                 })
                 .collect(),
+            items: None,
         },
     }
 }
