@@ -1,115 +1,121 @@
-# Elzevir
-A modern and lightweight library system
+<p align="right"><strong>English</strong> · <a href="README.pt-BR.md" lang="pt-BR">Português (Brasil)</a></p>
 
-## Quick installation
+# <img src="assets/site/elzevir-mark.svg" width="48" height="48" alt=""> Elzevir
 
-**Linux (Bash)**
+**Elzevir is an open-source library system built on BIBFRAME 2.0.** Catalog a collection, lend books and publish a searchable catalog from one Windows or Linux computer. Staff and patrons use a browser. The Rust executable includes the SQLite database engine and Tantivy search engine.
+
+[Website](https://elzevir.app/) · [Releases](https://github.com/PauloFBaldiFH/Elzevir/releases) · [Operations guide](docs/operations.md) · [GPL-3.0-or-later](LICENSE)
+
+> [!IMPORTANT]
+> **Alpha software.** Try the demo or test with a copy of your catalog before considering production use.
+
+## Install Elzevir
+
+Choose the command for your system. The installers verify the package against its SHA-256 checksum and add `elzevir` to your PATH. They prefer the latest stable release and fall back to a prerelease if no stable version exists.
+
+### Linux · Bash
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/PauloFBaldiFH/Elzevir/main/install.sh | bash
+curl -fsSL https://elzevir.app/install.sh | bash
 ```
 
-**Windows (PowerShell)**
+### Windows · PowerShell
 
 ```powershell
 irm https://raw.githubusercontent.com/PauloFBaldiFH/Elzevir/main/install.ps1 -OutFile "$env:TEMP\elzevir-install.ps1"
 powershell -NoProfile -ExecutionPolicy Bypass -File "$env:TEMP\elzevir-install.ps1"
 ```
 
-If your antivirus blocks the script, keep protection enabled. To install
-without the script, download `elzevir-windows-x86_64.zip` e `SHA256SUMS` from the
-[latest release](https://github.com/PauloFBaldiFH/Elzevir/releases),
-check the hash with `Get-FileHash elzevir-windows-x86_64.zip` (it must
-match the file's entry in `SHA256SUMS`), extract the archive, and run
-`.\elzevir.exe start` in the extracted directory.
+<details>
+<summary>Install manually on Windows x64</summary>
 
-The installers verify the package's SHA-256 hash and add `elzevir` to the user's
-PATH. They look up the latest stable release. Until there is a stable release,
-they use the latest prerelease. On Linux, run `source ~/.bashrc` in the
-terminal where the installer ran or open another terminal, as the installer
-indicates, to make the command available.
+If antivirus software blocks the script, keep protection enabled. Download `elzevir-windows-x86_64.zip` and `SHA256SUMS` from the [same release](https://github.com/PauloFBaldiFH/Elzevir/releases). In the download folder, run
 
-Open Elzevir from the terminal.
-
-```sh
-elzevir
+```powershell
+Get-FileHash elzevir-windows-x86_64.zip -Algorithm SHA256
 ```
 
-On the first run, the panel shows the selected directory. You can explore
-the tabs or exit. To create the library, open **Settings → Set up library** and
-choose the name, administrator username, password, and initial profile. When
-you finish, open **Service → Start** to serve the catalog.
+Only if the hash matches the archive's entry in `SHA256SUMS`, extract the ZIP and run `.\elzevir.exe start` in the extracted folder.
 
-On subsequent launches, `elzevir` and `elzevir start` automatically start
-a healthy personal installation that is stopped. The server keeps running
-when the panel closes. Use `elzevir stop` to shut it down. You can also
-run `elzevir serve` and `elzevir panel` in separate terminals or use
-`elzevir panel --demo` to explore with simulated data.
+</details>
 
-## First startup
+## Open your first catalog
+
+Open a new terminal after installation. To explore the administration panel with simulated data, run
 
 ```sh
-elzevir init
-elzevir start --lang pt-BR
+elzevir panel --demo --lang en
 ```
 
-The default directory is `$XDG_DATA_HOME/elzevir` or
-`~/.local/share/elzevir` on Linux and macOS, and
-`%LOCALAPPDATA%\Elzevir\data` on Windows. The operational configuration
-is in `server.toml` in that directory. `--data-dir` and `--config`
-accept explicit paths. `--lang` overrides the system language.
-
-For automation, pass `--name` and read the password from
-`ELZEVIR_STAFF_PASSWORD` or use `--password-stdin` with redirected
-input. `--profile public`, `school`, and `university` are optional.
+To create your own library, exit the demo and run
 
 ```sh
-elzevir init --name "Minha biblioteca" --password-stdin < senha.txt
-elzevir serve
+elzevir start --lang en
 ```
 
-To update a personal installation, stop the server and run
-`elzevir update`. The command verifies the official package's SHA-256 hash,
-takes a precautionary backup, and replaces the executable. Use
-`update --data-dir CAMINHO` to update a personal installation with data outside
-the default directory. WinGet continues to manage its own installations. Use
-`elzevir update --no-self-update` to decline the replacement. See the
-[operations guide](docs/operations.md) and the
-[startup specification](docs/specs/operations/startup.md).
+1. Open **Settings → Set up library**. Confirm the data directory, name your library, choose a profile and create the administrator account.
+2. Select **Service → Start**.
+3. Open the catalog address shown in the panel in your browser. The default is `http://127.0.0.1:7390/` on the same computer.
 
-## Local health
+Closing the panel leaves the server running. Run `elzevir` to return to the panel in your system language.
 
-`serve` announces a health URL at `127.0.0.1` on a port selected by the
-system. It returns JSON and HTTP 200 when the database and indexer are ready
-and 503 otherwise. The route is unavailable at the catalog address.
-See the [local health contract](docs/specs/operations/local-health.md).
+## What you can do
 
-## Check the status
+A novel can have several editions, and each edition can have several copies. Elzevir links the **Work** (the novel) to each **Instance** (an edition) and **Item** (a copy). A librarian can correct the title once and still track which copy is on loan.
+
+| Task | Available tools |
+| --- | --- |
+| Cataloging | Authority records, batch editing, copy cataloging via Z39.50 and SRU, MARC 21, MARCXML, UNIMARC and RDF exports. |
+| Circulation | Loans, returns, automatic renewals, holds, fines, branch transfers and notices by email, SMS, WhatsApp or Telegram. |
+| [Public catalog](docs/specs/opac/search-and-record.md) | Search, record details, self-registration, password recovery and staff review of profile changes. |
+| Import | Preview MARC 21, MARCXML, MRK, CSV, TSV, XLSX and ODS files before confirming an import. |
+| [Koha migration](docs/specs/migration/koha-cutover.md) | Transfer the collection, patrons, loans, holds and settings from a database dump. |
+| Integrations | SIP2 for self-checkout, OAI-PMH for metadata harvesting and a [REST API](docs/specs/opac/api.md) with OpenAPI. |
+
+## Manage a personal installation
+
+Check whether the server is ready. Add `--json` for scripts.
 
 ```sh
-elzevir status --config elzevir.toml
-elzevir status --config elzevir.toml --json
+elzevir status
 ```
 
-The query reports `running`, `degraded`, `stopped`, or `unavailable` without
-opening SQLite or creating files. It returns a zero exit code only when the server
-is ready. See the [local status contract](docs/specs/operations/local-status.md).
-
-## Operational logs
-
-`serve` writes JSON events to `DATA_DIR/logs/elzevir.DATA.jsonl` with a UTC
-date, daily rotation, and retention configured for seven files. Startup,
-shutdown, and indexing events omit request contents. See the
-[operational logs contract](docs/specs/operations/operational-logs.md).
-
-## Administration panel
+Stop the background server.
 
 ```sh
-elzevir panel --demo --lang pt-BR
-elzevir panel --lang pt-BR
+elzevir stop
 ```
 
-Demo mode uses simulated data. Connected mode queries the selected institution
-and shows the actions available in each section. Operations that control services
-and installation files require operator privileges. See the
-[guide and operational roadmap status](docs/operations.md).
+With the server stopped, update a personal installation. Elzevir verifies the package and makes a backup before replacing the executable. For installations managed by WinGet, use WinGet instead.
+
+```sh
+elzevir update
+```
+
+<details>
+<summary>Configuration, automation and diagnostics</summary>
+
+The default data directory contains `server.toml`. Use `--data-dir` to select a different directory or `--config` to specify the configuration file.
+
+- **Linux:** `$XDG_DATA_HOME/elzevir` or `~/.local/share/elzevir`
+- **Windows:** `%LOCALAPPDATA%\Elzevir\data`
+
+For a new library, `elzevir init` is the command-line alternative to panel setup. For automation, use `--name` with `ELZEVIR_STAFF_PASSWORD` or pipe a password from a trusted source via `--password-stdin`. Optional profiles are `public`, `school` and `university`.
+
+Run `elzevir serve` in the foreground and `elzevir panel` in a separate terminal. The server prints a separate [local health URL](docs/specs/operations/local-health.md) that returns HTTP 200 when SQLite and the indexer are ready, or 503 otherwise. See [status codes](docs/specs/operations/local-status.md) and [daily JSON logs](docs/specs/operations/operational-logs.md) for troubleshooting.
+
+</details>
+
+## Build from source
+
+From the repository root, use Rust via [rustup](https://rustup.rs/) with the [pinned toolchain](rust-toolchain.toml). Build the executable in `target/debug/`.
+
+```sh
+cargo build --locked -p elzevir
+```
+
+Run the server health integration tests.
+
+```sh
+cargo test --locked -p elzevir --test health
+```
