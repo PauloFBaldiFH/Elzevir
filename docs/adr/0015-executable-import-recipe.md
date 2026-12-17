@@ -2,9 +2,8 @@
 
 - **Status:** accepted by Paulo on 2026-12-16 for roadmap step 4k (proposed
   the same day in PR #1044).
-- **Specification:** to be written in
-  [universal import](../specs/catalog/universal-import-v4.md) after this
-  decision is accepted.
+- **Specification:** [executable import recipe](../specs/catalog/import-recipe.md),
+  linked from [universal import](../specs/catalog/universal-import-v4.md).
 - **Basis:** [audit part A](../evidence/import-v4/audit/part-a-map.md)
   (rows 15, 17, 39, 42 and 89), part B (B-08 and B-09), part C, sections 2
   and 5, and the roadmap in part D, step 4k.
