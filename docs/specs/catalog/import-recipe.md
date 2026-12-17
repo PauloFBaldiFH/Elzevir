@@ -173,7 +173,11 @@ member with a key and every referenced member, each once. In a version 2
 recipe it also reads the item member and counts its valid, invalid and
 blank rows the same way: an item row is invalid when a cell cannot take
 its field (a price that is not an amount of money, a list on a field that
-takes one value). Names of branches, policies, locations and collections
+takes one value). When the Item targets are on the subject, the item rows
+are the title rows with a nonblank Item cell, and a title row whose Item
+cells are all missing counts as a blank item row (a title without a copy).
+An invalid item row makes the recipe not offerable, and the personal data
+rule reads the item member's `preserve` columns as it reads the subject's. Names of branches, policies, locations and collections
 are read from the catalog only by the write preview, so the rehearsal does
 not resolve them. An item row whose foreign key points to no subject row is
 an unresolved reference, which makes the recipe not offerable. A key component

@@ -2,17 +2,19 @@
 //! Read-only rehearsal of a recipe against its verified members.
 //!
 //! Each member the recipe needs is read once. The subject member's rows go
-//! through the native description checks, and every declared key and
-//! foreign key is counted. Violations are reported, never repaired, and no
+//! through the native description checks, the rows that describe Items
+//! (version 2) through the Item field checks that need no catalog, and every
+//! declared key and foreign key is counted. Violations are reported, never repaired, and no
 //! row reaches a writer. The report holds counts and row numbers only.
 use std::collections::{BTreeMap, BTreeSet, HashSet};
 
 use serde::Serialize;
 use sha2::{Digest, Sha256};
 
-use super::{Column, Member, PRESERVE, Recipe, RecipeError, Status};
+use super::{Column, Decision, Member, PRESERVE, Recipe, RecipeError, Status, item_field};
 use crate::import::evidence::PersonalCount;
 use crate::import::sheet::DescriptionMapping;
+use crate::marc_mapping::items::cents;
 
 /// Key tuples one rehearsal may hold in memory across all members.
 pub const MAX_KEY_ENTRIES: u64 = 16_000_000;
@@ -66,10 +68,42 @@ pub struct ReferenceCount {
     pub unresolved: u64,
 }
 
+/// Counts for the rows that describe Items, in a version 2 recipe.
+#[derive(Serialize, Debug, Clone, PartialEq, Eq)]
+pub struct ItemCount {
+    /// 1-based member read: the item member, or the subject when the Item
+    /// targets are on it.
+    pub member: usize,
+    /// Item rows whose cells each fit their Item field.
+    pub valid: u64,
+    /// Item rows with a cell its field cannot take: a price that is not an
+    /// amount of money, or more than one value for one field.
+    pub invalid: u64,
+    /// First invalid logical row of that member, counting the header as 1.
+    pub first_invalid: Option<u64>,
+    /// Rows that describe no Item: on the item member, rows whose cells are
+    /// all missing; on the subject, title rows whose Item cells are all missing.
+    pub blank: u64,
+}
+
+impl ItemCount {
+    const fn empty(member: usize) -> Self {
+        Self {
+            member,
+            valid: 0,
+            invalid: 0,
+            first_invalid: None,
+            blank: 0,
+        }
+    }
+}
+
 /// A `preserve` column whose cells mostly read as personal data.
 #[derive(Serialize, Debug, Clone, PartialEq, Eq)]
 pub struct PersonalColumn {
-    /// 1-based column of the subject member.
+    /// 1-based member: the subject, or the item member.
+    pub member: usize,
+    /// 1-based column of that member.
     pub position: usize,
     /// The column's header, so the reason names it without any cell value.
     pub header: String,
@@ -94,14 +128,34 @@ pub struct Rehearsal {
     pub keys: Vec<KeyCount>,
     /// One entry per declared foreign key, in member order.
     pub references: Vec<ReferenceCount>,
-    /// `preserve` columns refused as personal data, in position order.
+    /// `preserve` columns refused as personal data, in member and position
+    /// order.
     pub personal: Vec<PersonalColumn>,
+    /// Version 2: the rows that describe Items. Names of branches, policies,
+    /// locations and collections are resolved by the write preview, not here.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub items: Option<ItemCount>,
 }
 
 impl Rehearsal {
+    fn empty(recipe_sha256: String, status: Status) -> Self {
+        Self {
+            recipe_sha256,
+            status,
+            valid: 0,
+            invalid: 0,
+            first_invalid: None,
+            blank: 0,
+            keys: Vec::new(),
+            references: Vec::new(),
+            personal: Vec::new(),
+            items: None,
+        }
+    }
+
     /// Whether step 4l may be offered this recipe: complete, at least one
-    /// valid row, no invalid row, no duplicate, blank or unresolved key, and
-    /// no `preserve` column that reads as personal data.
+    /// valid row, no invalid title or item row, no duplicate, blank or
+    /// unresolved key, and no `preserve` column that reads as personal data.
     #[must_use]
     pub fn offerable(&self) -> bool {
         self.status == Status::Complete
@@ -110,6 +164,7 @@ impl Rehearsal {
             && self.keys.iter().all(|k| k.blank == 0 && k.duplicate == 0)
             && self.references.iter().all(|r| r.unresolved == 0)
             && self.personal.is_empty()
+            && self.items.as_ref().is_none_or(|items| items.invalid == 0)
     }
 }
 
@@ -217,29 +272,22 @@ where
         .flat_map(|member| member.foreign_keys.iter().flatten())
         .map(|reference| (reference.member, reference.key.as_slice()))
         .collect();
-    let mut report = Rehearsal {
-        recipe_sha256: recipe.recipe_sha256()?,
-        status,
-        valid: 0,
-        invalid: 0,
-        first_invalid: None,
-        blank: 0,
-        keys: Vec::new(),
-        references: Vec::new(),
-        personal: Vec::new(),
-    };
-    let mut preserved: Vec<(usize, PersonalCount)> = decisions
-        .iter()
-        .filter(|decision| decision.target == PRESERVE)
-        .map(|decision| (decision.position, PersonalCount::default()))
-        .collect();
+    let mut report = Rehearsal::empty(recipe.recipe_sha256()?, status);
+    let mut preserved = personal_counts(decisions.iter().copied());
+    let plan = ItemPlan::of(recipe);
+    let mut item_count = plan.as_ref().map(|plan| ItemCount::empty(plan.member));
+    let mut item_preserved = plan.as_ref().map_or_else(Vec::new, |plan| {
+        personal_counts(plan.preserved.iter().copied())
+    });
     let mut budget = Budget { left: key_entries };
     let mut seen: BTreeMap<Target<'_>, HashSet<Tuple>> = BTreeMap::new();
     let mut waiting: Vec<Waiting<'_>> = Vec::new();
     for (index, member) in members.iter().enumerate() {
         let number = index + 1;
         let subject = (number == recipe.mapping.subject).then_some(mapping.as_ref());
+        let item_plan = plan.as_ref().filter(|plan| plan.member == number);
         let needed = subject.is_some()
+            || item_plan.is_some()
             || member.primary_key.is_some()
             || member.foreign_keys.is_some()
             || targets.iter().any(|(target, _)| *target == number);
@@ -251,6 +299,14 @@ where
             row: 1,
         })?;
         let mut scan = Scan::new(number, member, &targets);
+        let items = item_plan
+            .zip(item_count.as_mut())
+            .map(|(plan, count)| ItemSide {
+                plan,
+                count,
+                check: status == Status::Complete,
+                preserved: &mut item_preserved,
+            });
         scan.read(
             rows,
             &mut budget,
@@ -259,9 +315,15 @@ where
                 mapping,
                 preserved: &mut preserved,
             }),
+            items,
         )?;
         if subject.is_some() {
-            report.personal = refused(member, &preserved);
+            report.personal.extend(refused(number, member, &preserved));
+        }
+        if item_plan.is_some() {
+            report
+                .personal
+                .extend(refused(number, member, &item_preserved));
         }
         report
             .keys
@@ -273,16 +335,139 @@ where
         );
         waiting.extend(scan.waiting);
     }
-    for mut reference in waiting {
-        let found = seen.get(&reference.target);
-        reference.count.unresolved = reference
-            .tuples
-            .iter()
-            .filter(|tuple| !found.is_some_and(|found| found.contains(*tuple)))
-            .count() as u64;
-        report.references.push(reference.count);
-    }
+    report.references = resolve(waiting, &seen);
+    report.items = item_count;
     Ok(report)
+}
+
+/// Counts, for each foreign key, the tuples no row of its target key has.
+fn resolve(
+    waiting: Vec<Waiting<'_>>,
+    seen: &BTreeMap<Target<'_>, HashSet<Tuple>>,
+) -> Vec<ReferenceCount> {
+    waiting
+        .into_iter()
+        .map(|mut reference| {
+            let found = seen.get(&reference.target);
+            reference.count.unresolved = reference
+                .tuples
+                .iter()
+                .filter(|tuple| !found.is_some_and(|found| found.contains(*tuple)))
+                .count() as u64;
+            reference.count
+        })
+        .collect()
+}
+
+/// An empty personal data count for each `preserve` decision.
+fn personal_counts<'d>(
+    decisions: impl Iterator<Item = &'d Decision>,
+) -> Vec<(usize, PersonalCount)> {
+    decisions
+        .filter(|decision| decision.target == PRESERVE)
+        .map(|decision| (decision.position, PersonalCount::default()))
+        .collect()
+}
+
+/// Where a version 2 recipe's Items are read.
+struct ItemPlan<'r> {
+    /// 1-based member whose rows describe Items.
+    member: usize,
+    /// Zero-based column and the Item field it fills.
+    fields: Vec<(usize, &'static str)>,
+    /// True on an item member, whose whole row describes the Item; false on
+    /// the subject, where only the Item columns do.
+    whole_row: bool,
+    /// The item member's `preserve` decisions; none on the subject, whose
+    /// `preserve` columns are counted as the title row's.
+    preserved: Vec<&'r Decision>,
+}
+
+impl<'r> ItemPlan<'r> {
+    fn of(recipe: &'r Recipe) -> Option<Self> {
+        let fields = |decisions: &[Decision]| -> Vec<(usize, &'static str)> {
+            decisions
+                .iter()
+                .filter_map(|d| Some((d.position.checked_sub(1)?, item_field(&d.target)?)))
+                .collect()
+        };
+        if let Some(items) = &recipe.mapping.items {
+            return Some(Self {
+                member: items.member,
+                fields: fields(&items.columns),
+                whole_row: true,
+                preserved: items.columns.iter().collect(),
+            });
+        }
+        let on_subject = fields(&recipe.mapping.columns);
+        (!on_subject.is_empty()).then(|| Self {
+            member: recipe.mapping.subject,
+            fields: on_subject,
+            whole_row: false,
+            preserved: Vec::new(),
+        })
+    }
+}
+
+/// The item side of a read: the plan, its counts, whether rows are checked
+/// (only in a complete recipe) and the item member's `preserve` counts.
+struct ItemSide<'a> {
+    plan: &'a ItemPlan<'a>,
+    count: &'a mut ItemCount,
+    check: bool,
+    preserved: &'a mut [(usize, PersonalCount)],
+}
+
+impl ItemSide<'_> {
+    /// Counts one row of the member that describes Items.
+    fn observe(&mut self, row: u64, columns: &[Column], cells: &[String]) {
+        let lists: Vec<(&'static str, Vec<String>)> = self
+            .plan
+            .fields
+            .iter()
+            .filter_map(|&(index, field)| {
+                Some((field, values(columns.get(index)?, cells.get(index)?)))
+            })
+            .collect();
+        let blank = if self.plan.whole_row {
+            columns
+                .iter()
+                .zip(cells)
+                .all(|(column, cell)| values(column, cell).is_empty())
+        } else {
+            lists.iter().all(|(_, list)| list.is_empty())
+        };
+        if blank {
+            self.count.blank += 1;
+            return;
+        }
+        if self.plan.whole_row {
+            count_personal(self.preserved, columns, cells);
+        }
+        if !self.check {
+            return;
+        }
+        if lists
+            .iter()
+            .all(|(field, list)| item_values_fit(field, list))
+        {
+            self.count.valid += 1;
+        } else {
+            self.count.invalid += 1;
+            self.count.first_invalid.get_or_insert(row);
+        }
+    }
+}
+
+/// Whether one Item field can take these values without the catalog: at most
+/// one value, and a price that is an amount of money. Registry names are
+/// resolved by the write preview.
+fn item_values_fit(field: &str, values: &[String]) -> bool {
+    match values {
+        [] => true,
+        [value] => field != "price" || cents(value.trim()).is_some(),
+        _ => false,
+    }
 }
 
 /// The subject member's side of a read: its report, its mapping when the
@@ -294,11 +479,16 @@ struct Subject<'a> {
 }
 
 /// The `preserve` columns of `member` whose counts refuse them.
-fn refused(member: &Member, preserved: &[(usize, PersonalCount)]) -> Vec<PersonalColumn> {
+fn refused(
+    number: usize,
+    member: &Member,
+    preserved: &[(usize, PersonalCount)],
+) -> Vec<PersonalColumn> {
     preserved
         .iter()
         .filter(|(_, count)| count.refused())
         .map(|&(position, _)| PersonalColumn {
+            member: number,
             position,
             header: member
                 .columns
@@ -402,6 +592,7 @@ impl<'r> Scan<'r> {
         rows: R,
         budget: &mut Budget,
         mut subject: Option<Subject<'_>>,
+        mut items: Option<ItemSide<'_>>,
     ) -> Result<(), RehearsalError>
     where
         R: IntoIterator<Item = Result<Vec<String>, E>>,
@@ -431,6 +622,9 @@ impl<'r> Scan<'r> {
             if let Some(subject) = &mut subject {
                 observe(subject.report, row, self.columns, &cells, subject.mapping);
                 count_personal(subject.preserved, self.columns, &cells);
+            }
+            if let Some(items) = &mut items {
+                items.observe(row, self.columns, &cells);
             }
         }
         Ok(())

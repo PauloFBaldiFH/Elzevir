@@ -56,10 +56,17 @@ pub fn item_targets() -> Vec<String> {
         .collect()
 }
 
-fn is_item_target(target: &str) -> bool {
-    target
-        .strip_prefix(ITEM_PREFIX)
-        .is_some_and(|field| ITEM_CATALOG_COLUMNS.contains(&field))
+pub(super) fn is_item_target(target: &str) -> bool {
+    item_field(target).is_some()
+}
+
+/// The Item field an `Item.catalog.*` target names.
+pub(super) fn item_field(target: &str) -> Option<&'static str> {
+    let field = target.strip_prefix(ITEM_PREFIX)?;
+    ITEM_CATALOG_COLUMNS
+        .iter()
+        .copied()
+        .find(|allowed| *allowed == field)
 }
 
 /// The decisions' targets as the description mapping reads them. `ignore` writes
