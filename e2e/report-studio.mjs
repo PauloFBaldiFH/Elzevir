@@ -366,7 +366,11 @@ try {
     await page.locator('button[value="browse"]').click();
     if (detail.rows.length > 100) {
       assert.equal(Number(await page.locator('input[name="after_position"]').inputValue()), detail.rows[99][1]);
-      await page.locator('form:has(input[name="after_position"]) button').click();
+      const next = page.locator('form:has(input[name="after_position"])');
+      assert.equal(Number(await next.locator('[name="after"]').inputValue()), detail.rows[99][0]);
+      assert.equal(await next.locator('[name="id"]').inputValue(),"0");
+      await next.locator("button").press("Enter");
+      assert.equal(await page.locator('#report-editor [name="id"]').inputValue(),"0");
       assert.deepEqual(await page.locator(".studio-table tbody tr").first().locator("td").allTextContents(),
         detail.rows[100].map(value => value === null ? "NULL" : String(value)));
     }

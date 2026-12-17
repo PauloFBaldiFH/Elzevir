@@ -764,6 +764,9 @@ The blocks' **Browse full inventory** mode can advance beyond the
 sample. Each page reads up to the next 1,000 items in ID order and
 shows up to 100 matches. An empty page may have a continuation if items
 remain. This is a live read, so changes between pages may affect results.
+The next page uses the last source key only as a cursor. It retains the
+report ID and revision separately so that saving after browsing still creates
+a new report or updates the open one.
 Operator SQL and preview downloads use the sample.
 
 **Count all matching items** returns the exact number of inventory items that
