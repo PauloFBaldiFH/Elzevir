@@ -1,10 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Late order lines and their claims (docs/specs/acquisitions/late-orders.md, items 1 to 4,
-//! 9, 10, 13 and 14): which lines the late list shows, which vendors it offers, and what the
-//! writer records when lines are claimed from their vendor.
+//! 6, 9, 10, 13 and 14): which lines the late list shows, which vendors it offers, what the
+//! writer records when lines are claimed from their vendor, and the expected date staff
+//! change from the list.
 
 use std::collections::BTreeSet;
 
+use elzevir_domain::acquisitions::amount::Amount;
 use elzevir_domain::acquisitions::late_order::{Delay, LineWait, Window};
 use jiff::civil::Date;
 use serde::{Deserialize, Serialize};
@@ -22,6 +24,8 @@ pub const MAX_CLAIMED: usize = 1_000;
 pub struct WaitingLine {
     /// The line.
     pub line: LineId,
+    /// Its version, which a change of its expected date must name (item 6).
+    pub row_version: i64,
     /// Its basket.
     pub basket: BasketId,
     /// The basket's name.
@@ -36,6 +40,36 @@ pub struct WaitingLine {
     pub wait: LineWait,
     /// The day of each claim, oldest first (Koha: `aqorders_claims.claimed_on`).
     pub claims: Vec<Date>,
+    /// What the page and the export show besides (items 5 and 7).
+    pub details: LineDetails,
+}
+
+/// What the late list shows of a line besides the late rule, as Koha's columns
+/// (`acqui/lateorders.tt`, items 5 and 7).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct LineDetails {
+    /// The record's main contributor.
+    pub author: Option<String>,
+    /// The record's publisher.
+    pub publisher: Option<String>,
+    /// The record's date of publication, as written.
+    pub published: Option<String>,
+    /// The record's first ISBN.
+    pub isbn: Option<String>,
+    /// The day the basket was created.
+    pub basket_created_on: Date,
+    /// The library that manages the basket.
+    pub branch: Option<String>,
+    /// The budget of the line's fund.
+    pub budget: String,
+    /// The line's fund.
+    pub fund: String,
+    /// The line's internal note.
+    pub note: String,
+    /// The line's note for the vendor.
+    pub vendor_note: String,
+    /// The retail price of one copy (Koha: `rrp`).
+    pub retail: Amount,
 }
 
 impl WaitingLine {
@@ -119,12 +153,26 @@ pub struct OrderClaim {
     pub today: Date,
 }
 
+/// A new expected date for a line waiting for its copies (item 6).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct DeliveryChange {
+    /// The line.
+    pub line: LineId,
+    /// The version the form was read at.
+    pub row_version: i64,
+    /// The day typed; `None` clears it, so the line again takes its basket's closing day
+    /// plus the vendor's delivery time (item 3).
+    pub delivery_on: Option<Date>,
+}
+
 /// A change made from the late list.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub enum LateOrderCommand {
     /// Records one claim for each of the vendor's lines that can still be claimed
     /// (items 13 and 14).
     Claim(OrderClaim),
+    /// Changes a waiting line's expected date (item 6).
+    ChangeDelivery(DeliveryChange),
 }
 
 impl LateOrderCommand {
@@ -133,7 +181,15 @@ impl LateOrderCommand {
     pub const fn kind(&self) -> &'static str {
         match self {
             Self::Claim(_) => "acquisitions.claim_order_lines",
+            Self::ChangeDelivery(_) => "acquisitions.change_delivery_date",
         }
+    }
+
+    /// Whether the command changes a line's expected date, which needs basket management
+    /// rather than receiving (items 6 and 8).
+    #[must_use]
+    pub const fn changes_a_delivery_date(&self) -> bool {
+        matches!(self, Self::ChangeDelivery(_))
     }
 }
 
@@ -151,9 +207,17 @@ pub struct ClaimRecorded {
 pub enum LateOrderOutput {
     /// The claims were recorded.
     Claimed(ClaimRecorded),
+    /// The expected date was saved; the line is now at `row_version`.
+    DeliveryChanged {
+        /// The line.
+        line: LineId,
+        /// Its new version.
+        row_version: i64,
+    },
 }
 
-/// Why a claim is refused before anything is recorded (item 10).
+/// Why a claim or a change of expected date is refused before anything is recorded
+/// (items 6 and 10).
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error, Serialize, Deserialize)]
 pub enum LateOrderRefusal {
     /// No such vendor.
@@ -174,6 +238,16 @@ pub enum LateOrderRefusal {
     /// The line is in a basket of another vendor.
     #[error("the line is another vendor's")]
     OtherVendor(LineId),
+    /// The line changed since the form was read.
+    #[error("the line changed since it was read")]
+    Stale(LineId),
+    /// The line waits for nothing: its basket is open, or it is new, received in full or
+    /// cancelled.
+    #[error("the line is not waiting for copies")]
+    NotWaiting(LineId),
+    /// The staff member may not manage the line's basket (orders.md, item 4).
+    #[error("the line's basket is not yours to manage")]
+    NotYours(LineId),
 }
 
 impl LateOrderRefusal {
@@ -187,6 +261,9 @@ impl LateOrderRefusal {
             Self::Repeated(_) => "late-order-error-repeated",
             Self::UnknownLine(_) => "late-order-error-unknown-line",
             Self::OtherVendor(_) => "late-order-error-other-vendor",
+            Self::Stale(_) => "late-order-error-stale",
+            Self::NotWaiting(_) => "late-order-error-not-waiting",
+            Self::NotYours(_) => "late-order-error-not-yours",
         }
     }
 }
@@ -266,6 +343,7 @@ mod tests {
     fn waiting(line: i64, vendor: i64, name: &str, closed: i64, own: Option<i64>) -> WaitingLine {
         WaitingLine {
             line: LineId(line),
+            row_version: 1,
             basket: BasketId(vendor),
             basket_name: "Cesta".to_owned(),
             vendor: VendorId(vendor),
@@ -280,6 +358,19 @@ mod tests {
                 delivery_days: None,
             },
             claims: Vec::new(),
+            details: LineDetails {
+                author: None,
+                publisher: None,
+                published: None,
+                isbn: None,
+                basket_created_on: TODAY,
+                branch: None,
+                budget: "Livros 2027".to_owned(),
+                fund: "Livros".to_owned(),
+                note: String::new(),
+                vendor_note: String::new(),
+                retail: Amount::default(),
+            },
         }
     }
 
