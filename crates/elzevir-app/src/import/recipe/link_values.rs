@@ -9,11 +9,11 @@
 use elzevir_domain::catalog::{AgentKind, AuthorityLinkKind};
 use serde::Serialize;
 
-use super::Column;
 use super::links::{
     LinkKind, LinkMapping, LinkRelator, LinkRole, agent_kind, is_relator, subject_kind,
 };
-use super::rehearse::values;
+use super::rehearse::{RefusedLink, values};
+use super::{Column, Member};
 use crate::catalog::{AuthorityLink, NewContribution, NewRecord, NewSubject};
 use crate::marc_mapping::clean_heading;
 
@@ -162,6 +162,95 @@ pub fn check_part(link: &LinkMapping, number: usize, part: &LinkPart) -> Result<
         return Err(LinkRefusal::BadIdentifier);
     }
     Ok(())
+}
+
+/// One row of another member that gives a title a link, as the caller of
+/// [`crate::import::recipe::project::Projector::window_linked`] reads it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct LinkRow {
+    /// 0-based place of its mapping in `mapping.links`.
+    pub mapping: usize,
+    /// For an N:N mapping, the junction row: its logical row, counting the
+    /// header as 1, and its cells.
+    pub via: Option<(u64, Vec<String>)>,
+    /// The row the reference points to, as for `via`; `None` when it
+    /// points to no row.
+    pub authority: Option<(u64, Vec<String>)>,
+}
+
+/// The rows of other members that give one title its links.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum LinkRows {
+    /// In mapping order, and for N:N in the order of the junction's rows.
+    Rows(Vec<LinkRow>),
+    /// More than [`MAX_TITLE_LINKS`] rows refer to the title; none is read.
+    TooMany,
+}
+
+/// The part one row of another member gives `mapping`: the heading and
+/// the columns on the authority member, with those on the junction row.
+/// `None` for a blank heading. `subject` is the subject member and the
+/// title's logical row, where an N:1 reference to no row is refused.
+/// # Errors
+/// The refused link row: the junction row for its own cells or a reference
+/// to no row, the authority row for its cells.
+pub fn outside_part(
+    mapping: &LinkMapping,
+    subject: (usize, u64),
+    row: &LinkRow,
+    members: &[Member],
+) -> Result<Option<LinkPart>, RefusedLink> {
+    let columns = |number: usize| {
+        number
+            .checked_sub(1)
+            .and_then(|index| members.get(index))
+            .map_or(&[][..], |member| member.columns.as_slice())
+    };
+    let at = |member: usize, row: u64| {
+        move |reason| RefusedLink {
+            member,
+            row,
+            reason,
+        }
+    };
+    let via = match (mapping.via, &row.via) {
+        (Some(number), Some((via_row, cells))) => {
+            let refuse = at(number, *via_row);
+            // The heading is not on the junction, so it gives one part.
+            let part = parts(mapping, number, false, columns(number), cells)
+                .map_err(refuse)?
+                .into_iter()
+                .next()
+                .unwrap_or_default();
+            check_part(mapping, number, &part).map_err(refuse)?;
+            Some((part, number, *via_row))
+        }
+        _ => None,
+    };
+    let Some((authority_row, cells)) = &row.authority else {
+        let (member, place) = via
+            .as_ref()
+            .map_or(subject, |&(_, number, via_row)| (number, via_row));
+        return Err(at(member, place)(LinkRefusal::DanglingReference));
+    };
+    let refuse = at(mapping.member, *authority_row);
+    let Some(part) = parts(
+        mapping,
+        mapping.member,
+        false,
+        columns(mapping.member),
+        cells,
+    )
+    .map_err(refuse)?
+    .into_iter()
+    .next() else {
+        return Ok(None);
+    };
+    check_part(mapping, mapping.member, &part).map_err(refuse)?;
+    Ok(Some(match via {
+        Some((junction, ..)) => part.or(junction),
+        None => part,
+    }))
 }
 
 /// What one link becomes.
