@@ -8,11 +8,19 @@
 //! its primary key gives it. Step 4m adds what the import keeps about the
 //! row (spec `import-recipe.md`, Keeping preserved cells and lineage,
 //! point 2): the digest of the row as read and its `preserve` cells.
+//! Step 4n reads the Items of a version 2 recipe (spec `import-recipe.md`,
+//! Writing items, point 2): on the subject each row carries its copy, and an
+//! item member is read by [`ItemProjector`]. Registry names are resolved by
+//! the write preview, which reads the catalog.
 //! Nothing here reads or writes the catalog.
+use std::collections::BTreeMap;
+
 use sha2::{Digest, Sha256};
 
-use super::rehearse::{present, values};
-use super::{Column, IGNORE, Member, PRESERVE, Recipe, RecipeError, Status};
+use super::rehearse::{item_values_fit, present, values};
+use super::{
+    Column, IGNORE, Member, PRESERVE, Recipe, RecipeError, Status, is_item_target, item_field,
+};
 use crate::catalog::NewRecord;
 use crate::import::sheet::DescriptionMapping;
 
@@ -35,6 +43,18 @@ pub enum ProjectionError {
     /// (step 4n, increment 1, writes them with their titles).
     #[error("the recipe maps Items, which are not written yet")]
     Items,
+    /// The decoded header of the item member differs from the recipe.
+    #[error("the header of the item member differs from the recipe")]
+    ItemHeader,
+    /// A row that describes an Item cannot be projected.
+    #[error("item row {row} cannot be projected: {problem}")]
+    Item {
+        /// Logical row of the member that describes Items, counting the
+        /// header as 1.
+        row: u64,
+        /// What is wrong with it.
+        problem: ItemRowProblem,
+    },
     /// The subject member declares no primary key, so rows have no identity.
     #[error("the subject member has no primary key")]
     NoPrimaryKey,
@@ -70,6 +90,26 @@ pub enum ProjectionError {
     Range,
 }
 
+/// Why one row that describes an Item cannot be projected.
+#[derive(Debug, Clone, Copy, thiserror::Error, PartialEq, Eq)]
+pub enum ItemRowProblem {
+    /// The row has another width than the header.
+    #[error("another number of columns")]
+    Width,
+    /// The row could not be decoded.
+    #[error("unreadable")]
+    Read,
+    /// A component of the item member's primary key is missing.
+    #[error("blank key")]
+    BlankKey,
+    /// A component of the foreign key to the subject is missing.
+    #[error("blank reference to its title")]
+    BlankTitle,
+    /// A field has more than one value, or a price is not an amount.
+    #[error("invalid field")]
+    Invalid,
+}
+
 /// One window of the subject member, ready to review.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Window {
@@ -101,6 +141,24 @@ pub struct ProjectedRow {
     /// The non-blank cells of `preserve` columns, as read, as
     /// `[header, value]` pairs in column order.
     pub preserved: Vec<[String; 2]>,
+    /// The row's copy when the recipe maps Items on the subject and one of
+    /// their cells is present.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub item: Option<ProjectedItem>,
+}
+
+/// One Item as read from its row, before registry names are resolved.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
+pub struct ProjectedItem {
+    /// Logical row of the member that describes it, counting the header
+    /// as 1.
+    pub row: u64,
+    /// Canonical JSON array of `[header, value]` pairs of its key columns,
+    /// stored in `item_origins`.
+    pub external_id: String,
+    /// The value of each mapped Item field present in the row, by field
+    /// name (`ITEM_CATALOG_COLUMNS`).
+    pub fields: BTreeMap<&'static str, String>,
 }
 
 /// A complete recipe compiled once for its subject member.
@@ -113,21 +171,35 @@ pub struct Projector<'r> {
     targets: Vec<String>,
     /// Zero-based positions of the `preserve` columns, in column order.
     preserved: Vec<usize>,
+    /// Zero-based subject columns mapped to an Item field.
+    item_fields: Vec<(usize, &'static str)>,
+    /// The member that describes Items, when it is not the subject.
+    item_member: Option<ItemProjector<'r>>,
 }
 
 impl<'r> Projector<'r> {
     /// Compiles `recipe` for writing.
     /// # Errors
+    /// Refuses an invalid or draft recipe, a subject member without a
+    /// primary key, and a recipe that maps Items, which this build does not
+    /// write yet: writing titles without their Items would leave copies
+    /// behind.
+    pub fn new(recipe: &'r Recipe) -> Result<Self, ProjectionError> {
+        let projector = Self::compile(recipe)?;
+        if recipe.has_items() {
+            return Err(ProjectionError::Items);
+        }
+        Ok(projector)
+    }
+
+    /// Compiles `recipe`, Items included, for reading its rows.
+    /// # Errors
     /// Refuses an invalid or draft recipe and a subject member without a
     /// primary key.
-    pub fn new(recipe: &'r Recipe) -> Result<Self, ProjectionError> {
+    pub fn compile(recipe: &'r Recipe) -> Result<Self, ProjectionError> {
         recipe.validate()?;
         if recipe.status() != Status::Complete {
             return Err(ProjectionError::Draft);
-        }
-        // Writing titles without their Items would leave copies behind.
-        if recipe.has_items() {
-            return Err(ProjectionError::Items);
         }
         let subject = recipe
             .mapping
@@ -157,10 +229,19 @@ impl<'r> Projector<'r> {
             targets: decisions
                 .iter()
                 .map(|decision| decision.target.as_str())
-                .filter(|name| !matches!(*name, PRESERVE | IGNORE))
+                .filter(|name| !matches!(*name, PRESERVE | IGNORE) && !is_item_target(name))
                 .map(str::to_owned)
                 .collect(),
+            item_fields: item_fields(&recipe.mapping.columns),
+            item_member: ItemProjector::of(recipe, subject, key),
         })
+    }
+
+    /// The member that describes Items, when the recipe maps them on a
+    /// member other than the subject.
+    #[must_use]
+    pub fn item_member(&self) -> Option<&ItemProjector<'r>> {
+        self.item_member.as_ref()
     }
 
     /// Digest of the canonical recipe this projector was compiled from.
@@ -254,13 +335,7 @@ impl<'r> Projector<'r> {
     /// # Errors
     /// Refuses a header that differs from the recipe's columns.
     pub fn check_header(&self, header: &[String]) -> Result<(), ProjectionError> {
-        let columns = &self.subject.columns;
-        if header.len() == columns.len()
-            && header
-                .iter()
-                .zip(columns)
-                .all(|(text, column)| *text == column.header)
-        {
+        if same_header(&self.subject.columns, header) {
             Ok(())
         } else {
             Err(ProjectionError::Header)
@@ -296,45 +371,252 @@ impl<'r> Projector<'r> {
             .mapping
             .record(lists.iter().map(Vec::as_slice))
             .ok_or(ProjectionError::Invalid { row })?;
+        let item = item_cells(&self.item_fields, columns, cells)
+            .map_err(|problem| ProjectionError::Item { row, problem })?
+            .map(|fields| ProjectedItem {
+                row,
+                // On the subject, the title's key identifies its one copy.
+                external_id: external_id.clone(),
+                fields,
+            });
         Ok(Some(ProjectedRow {
             row,
             external_id,
             record,
             row_sha256: row_sha256(cells),
-            preserved: self.preserved_cells(cells),
+            preserved: preserved_cells(columns, &self.preserved, cells),
+            item,
         }))
-    }
-
-    /// The non-blank cells of the `preserve` columns, untouched.
-    fn preserved_cells(&self, cells: &[String]) -> Vec<[String; 2]> {
-        let columns = &self.subject.columns;
-        self.preserved
-            .iter()
-            .filter_map(|&index| {
-                let cell = cells.get(index)?;
-                let column = columns.get(index)?;
-                (!cell.trim().is_empty()).then(|| [column.header.clone(), cell.clone()])
-            })
-            .collect()
     }
 
     /// The key's `[header, value]` pairs in key order, each value read as
     /// the rehearsal reads it, or `None` when a component is missing.
     fn identity(&self, cells: &[String]) -> Option<String> {
-        let columns = &self.subject.columns;
-        let pairs = self
-            .key
+        identity(&self.subject.columns, self.key, cells)
+    }
+}
+
+/// The member that describes Items in a version 2 recipe, when it is not
+/// the subject, compiled once (spec `import-recipe.md`, Writing items).
+pub struct ItemProjector<'r> {
+    number: usize,
+    member: &'r Member,
+    key: &'r [usize],
+    /// Zero-based referring columns, in the order of the subject's key, each
+    /// with the header of the subject key column it refers to.
+    link: Vec<(usize, &'r str)>,
+    fields: Vec<(usize, &'static str)>,
+    /// Zero-based positions of the `preserve` columns, in column order.
+    preserved: Vec<usize>,
+}
+
+/// One row of the item member as it will be written.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
+pub struct ItemRow {
+    /// The `external_id` of the title row its foreign key refers to.
+    pub title: String,
+    /// The Item the row describes.
+    pub item: ProjectedItem,
+    /// SHA-256 of the row as read, as for a title row.
+    pub row_sha256: String,
+    /// The non-blank cells of the member's `preserve` columns, as read.
+    pub preserved: Vec<[String; 2]>,
+}
+
+impl<'r> ItemProjector<'r> {
+    /// The item member of a valid recipe; `None` without one.
+    fn of(recipe: &'r Recipe, subject: &'r Member, subject_key: &'r [usize]) -> Option<Self> {
+        let items = recipe.mapping.items.as_ref()?;
+        let member = items
+            .member
+            .checked_sub(1)
+            .and_then(|index| recipe.source.members.get(index))?;
+        // Validation leaves exactly one reference to the subject, whose
+        // referenced columns are the subject's key in its order.
+        let reference = member
+            .foreign_keys
             .iter()
-            .map(|&position| {
-                let index = position.checked_sub(1)?;
-                let column: &Column = columns.get(index)?;
-                let value = present(column, cells.get(index)?)?;
-                Some([column.header.as_str(), value])
+            .flatten()
+            .find(|reference| reference.member == recipe.mapping.subject)?;
+        let link = reference
+            .columns
+            .iter()
+            .zip(subject_key)
+            .map(|(&column, &position)| {
+                let header = subject.columns.get(position.checked_sub(1)?)?;
+                Some((column.checked_sub(1)?, header.header.as_str()))
             })
             .collect::<Option<Vec<_>>>()?;
-        // An array of string pairs serializes the same way every time.
+        Some(Self {
+            number: items.member,
+            member,
+            key: member.primary_key.as_deref()?,
+            link,
+            fields: item_fields(&items.columns),
+            preserved: items
+                .columns
+                .iter()
+                .filter(|decision| decision.target == PRESERVE)
+                .filter_map(|decision| decision.position.checked_sub(1))
+                .collect(),
+        })
+    }
+
+    /// The 1-based place of the member in the recipe's source.
+    #[must_use]
+    pub fn number(&self) -> usize {
+        self.number
+    }
+
+    /// The member whose rows describe Items.
+    #[must_use]
+    pub fn member(&self) -> &Member {
+        self.member
+    }
+
+    /// Headers of the member's `preserve` columns, in column order.
+    #[must_use]
+    pub fn preserved_headers(&self) -> Vec<String> {
+        self.preserved
+            .iter()
+            .filter_map(|&index| self.member.columns.get(index))
+            .map(|column| column.header.clone())
+            .collect()
+    }
+
+    /// Checks the decoded header of the item member.
+    /// # Errors
+    /// Refuses a header that differs from the recipe's columns.
+    pub fn check_header(&self, header: &[String]) -> Result<(), ProjectionError> {
+        if same_header(&self.member.columns, header) {
+            Ok(())
+        } else {
+            Err(ProjectionError::ItemHeader)
+        }
+    }
+
+    /// Projects one data row of the item member; `None` for a row whose
+    /// cells are all missing, which the rehearsal counts as blank.
+    /// # Errors
+    /// Refuses a row of another width, a blank key or reference to its
+    /// title, and a field the rehearsal counts as invalid.
+    pub fn project(&self, row: u64, cells: &[String]) -> Result<Option<ItemRow>, ProjectionError> {
+        let failed = |problem| ProjectionError::Item { row, problem };
+        let columns = &self.member.columns;
+        if cells.len() != columns.len() {
+            return Err(failed(ItemRowProblem::Width));
+        }
+        if columns
+            .iter()
+            .zip(cells)
+            .all(|(column, cell)| values(column, cell).is_empty())
+        {
+            // The rehearsal's test for a blank row, so both count alike.
+            return Ok(None);
+        }
+        let external_id =
+            identity(columns, self.key, cells).ok_or(failed(ItemRowProblem::BlankKey))?;
+        let title = self
+            .title(cells)
+            .ok_or(failed(ItemRowProblem::BlankTitle))?;
+        let fields = item_cells(&self.fields, columns, cells)
+            .map_err(failed)?
+            .unwrap_or_default();
+        Ok(Some(ItemRow {
+            title,
+            item: ProjectedItem {
+                row,
+                external_id,
+                fields,
+            },
+            row_sha256: row_sha256(cells),
+            preserved: preserved_cells(columns, &self.preserved, cells),
+        }))
+    }
+
+    /// The `external_id` of the title row the foreign key refers to: the
+    /// subject key's headers with this row's values.
+    fn title(&self, cells: &[String]) -> Option<String> {
+        let columns = &self.member.columns;
+        let pairs = self
+            .link
+            .iter()
+            .map(|&(index, header)| {
+                let value = present(columns.get(index)?, cells.get(index)?)?;
+                Some([header, value])
+            })
+            .collect::<Option<Vec<_>>>()?;
         serde_json::to_string(&pairs).ok()
     }
+}
+
+/// Whether a decoded header is the recipe's, column by column.
+fn same_header(columns: &[Column], header: &[String]) -> bool {
+    header.len() == columns.len()
+        && header
+            .iter()
+            .zip(columns)
+            .all(|(text, column)| *text == column.header)
+}
+
+/// The zero-based columns of `decisions` mapped to an Item field.
+fn item_fields(decisions: &[super::Decision]) -> Vec<(usize, &'static str)> {
+    decisions
+        .iter()
+        .filter_map(|d| Some((d.position.checked_sub(1)?, item_field(&d.target)?)))
+        .collect()
+}
+
+/// The Item fields of one row, `None` when every one of them is missing.
+fn item_cells(
+    fields: &[(usize, &'static str)],
+    columns: &[Column],
+    cells: &[String],
+) -> Result<Option<BTreeMap<&'static str, String>>, ItemRowProblem> {
+    let mut read = BTreeMap::new();
+    for &(index, field) in fields {
+        let (Some(column), Some(cell)) = (columns.get(index), cells.get(index)) else {
+            return Err(ItemRowProblem::Width);
+        };
+        let list = values(column, cell);
+        if !item_values_fit(field, &list) {
+            return Err(ItemRowProblem::Invalid);
+        }
+        if let Some(value) = list.into_iter().next() {
+            read.insert(field, value);
+        }
+    }
+    Ok((!read.is_empty()).then_some(read))
+}
+
+/// The non-blank cells of the `preserve` columns, untouched, as
+/// `[header, value]` pairs.
+fn preserved_cells(columns: &[Column], preserved: &[usize], cells: &[String]) -> Vec<[String; 2]> {
+    preserved
+        .iter()
+        .filter_map(|&index| {
+            let cell = cells.get(index)?;
+            let column = columns.get(index)?;
+            (!cell.trim().is_empty()).then(|| [column.header.clone(), cell.clone()])
+        })
+        .collect()
+}
+
+/// The `[header, value]` pairs of the 1-based `key` columns, in key order,
+/// each value read as the rehearsal reads it, or `None` when a component is
+/// missing.
+fn identity(columns: &[Column], key: &[usize], cells: &[String]) -> Option<String> {
+    let pairs = key
+        .iter()
+        .map(|&position| {
+            let index = position.checked_sub(1)?;
+            let column = columns.get(index)?;
+            let value = present(column, cells.get(index)?)?;
+            Some([column.header.as_str(), value])
+        })
+        .collect::<Option<Vec<_>>>()?;
+    // An array of string pairs serializes the same way every time.
+    serde_json::to_string(&pairs).ok()
 }
 
 /// SHA-256 of a row as read, over the JSON array of its cells.

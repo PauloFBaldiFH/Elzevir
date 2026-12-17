@@ -462,7 +462,7 @@ impl ItemSide<'_> {
 /// Whether one Item field can take these values without the catalog: at most
 /// one value, and a price that is an amount of money. Registry names are
 /// resolved by the write preview.
-fn item_values_fit(field: &str, values: &[String]) -> bool {
+pub(super) fn item_values_fit(field: &str, values: &[String]) -> bool {
     match values {
         [] => true,
         [value] => field != "price" || cents(value.trim()).is_some(),

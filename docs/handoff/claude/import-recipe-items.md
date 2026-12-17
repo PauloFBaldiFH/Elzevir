@@ -26,14 +26,24 @@ no duplicates, and Items are found by barcode.
   convert to a version 2 recipe. Tests in
   `crates/elzevir-app/tests/import_recipe_item_rehearsal.rs` and
   `import_recipe_convert.rs`.
+- Branch `claude/import-recipe-item-projection` (stacked on the one
+  above): `Projector::compile` reads recipes with Items (`new` still
+  refuses them); a subject row carries `ProjectedRow::item` under the
+  title's identity; `ItemProjector` (from `Projector::item_member`) turns
+  item member rows into `ItemRow` with the title's `external_id`, the
+  item's own key, its digest and preserved cells. Item fields keep the
+  library's words (`ProjectedItem::fields`). Item targets are left out of
+  `Projector::targets`. Tests in
+  `crates/elzevir-app/tests/import_recipe_item_projection.rs`.
 
 ## Next
 
-3. Projection of item rows through the sheet item code (`Draft` Item
-   fields, `resolve_item`), with registries read in the write preview.
-4. Write: identities in `item_origins`, outcomes, pages of 1,024 titles and
-   8,192 Items, barcode choice in the stamp, grouping index for the item
-   member, preserved item cells (`tabular.item-key`).
+4. Write: resolve `ProjectedItem::fields` through the sheet item code
+   (`resolve_item` in `import/sheet`, with `CodeLists` read from the
+   catalog) in the write preview; identities in `item_origins`, outcomes,
+   pages of 1,024 titles and 8,192 Items, barcode choice in the stamp,
+   grouping index for the item member, preserved item cells
+   (`tabular.item-key`).
 5. CLI `--without-barcode`, Staff "Items" part and write step counts.
 6. Search test by barcode; delete this file in the last pull request.
 
@@ -50,6 +60,9 @@ no duplicates, and Items are found by barcode.
 - Until step 4 lands, `Projector::new` refuses a recipe with Items
   (`ProjectionError::Items`), so titles are never written without their
   copies. Remove that refusal when the write handles Items.
+- Projection keeps registry names as typed; the item row's refusals that
+  need no catalog are `ProjectionError::Item` with an `ItemRowProblem`,
+  the same checks the rehearsal counts as invalid.
 - `description_names` reads Item targets as `preserve`, so the subject
   rehearsal of a version 2 recipe still checks the description; Item cells
   are checked by the item rehearsal (step 2).
@@ -65,5 +78,6 @@ cargo fmt --all --check
 cargo xtask ci
 CARGO_INCREMENTAL=0 cargo test -p elzevir-app --test import_recipe_items \
   --test import_recipe --test import_recipe_rehearse --test import_recipe_project \
-  --test import_recipe_item_rehearsal --test import_recipe_convert
+  --test import_recipe_item_rehearsal --test import_recipe_convert \
+  --test import_recipe_item_projection
 ```
