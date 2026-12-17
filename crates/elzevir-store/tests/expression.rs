@@ -176,6 +176,21 @@ fn a_first_expression_creates_the_hub_and_the_stored_work_joins_it() {
             .rows
             .is_empty()
     );
+    let by_kind = format!(
+        "SELECT work_id FROM works_v1 WHERE has_work_relation(work_id,{},:value) ORDER BY work_id",
+        original.0
+    );
+    assert_eq!(
+        store.inventory_preview(&by_kind, 1).unwrap().rows,
+        [vec![Some(Cell::Integer(work.0))]]
+    );
+    assert!(
+        store
+            .inventory_preview(&by_kind, 3)
+            .unwrap()
+            .rows
+            .is_empty()
+    );
 }
 
 #[test]
