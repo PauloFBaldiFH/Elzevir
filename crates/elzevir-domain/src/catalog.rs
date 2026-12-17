@@ -246,6 +246,20 @@ stable_enum! {
     }
 }
 
+impl WorkRelationKind {
+    /// Local BIBFRAME property name in the stored direction, from this Work to its target.
+    #[must_use]
+    pub const fn bibframe_property(self) -> &'static str {
+        match self {
+            Self::TranslationOf => "translationOf",
+            Self::AdaptationOf => "derivativeOf",
+            Self::PartOf => "partOf",
+            Self::SupplementTo => "supplementTo",
+            Self::ContinuationOf => "continues",
+        }
+    }
+}
+
 stable_enum! {
     /// A rule for finding a stored record equal to one being imported (Koha's default
     /// matching rules, docs/specs/catalog/record-matching.md).

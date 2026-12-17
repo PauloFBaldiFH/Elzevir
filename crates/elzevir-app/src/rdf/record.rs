@@ -5,7 +5,7 @@
 
 use elzevir_data::vocabulary;
 use elzevir_domain::catalog::{
-    AgentKind, AuthorityLinkKind, IdentifierKind, NoteKind, SubjectKind, WorkRelationKind,
+    AgentKind, AuthorityLinkKind, IdentifierKind, NoteKind, SubjectKind,
 };
 use elzevir_domain::statement::{Description, EntityKind, EntityRef, Statement, Value};
 
@@ -130,7 +130,7 @@ fn work_node(record: &NewRecord, base: &IriBase) -> Node {
     }
     for relation in &record.relations {
         work.add(
-            relation_property(relation.kind),
+            relation.kind.bibframe_property(),
             Object::Iri(base.entity(entity(EntityKind::Work, relation.work.0))),
         );
     }
@@ -390,16 +390,6 @@ const fn identifier_class(kind: IdentifierKind) -> &'static str {
     }
 }
 
-const fn relation_property(kind: WorkRelationKind) -> &'static str {
-    match kind {
-        WorkRelationKind::TranslationOf => "translationOf",
-        WorkRelationKind::AdaptationOf => "derivativeOf",
-        WorkRelationKind::PartOf => "partOf",
-        WorkRelationKind::SupplementTo => "supplementTo",
-        WorkRelationKind::ContinuationOf => "continues",
-    }
-}
-
 /// The `bf:` classes and properties of `nodes` that the ontology does not have, in the
 /// order met; empty when the graph uses only the ontology's terms.
 #[must_use]
@@ -431,7 +421,7 @@ pub fn foreign_terms(nodes: &[Node]) -> Vec<String> {
 
 #[cfg(test)]
 pub(super) mod tests {
-    use elzevir_domain::catalog::{BranchId, HubId, InstanceId, ItemId, WorkId};
+    use elzevir_domain::catalog::{BranchId, HubId, InstanceId, ItemId, WorkId, WorkRelationKind};
     use elzevir_domain::statement::Resource;
 
     use super::*;
