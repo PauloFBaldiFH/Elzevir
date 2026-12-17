@@ -613,7 +613,9 @@ async fn make_record(
                     instance = stored_instance(context, id).await.map_err(Left::Ended)?;
                 }
             }
-            Ok(Ok(LineOutput::Removed(_))) => return Err(Left::Ended(unavailable())),
+            Ok(Ok(LineOutput::Removed(_) | LineOutput::CancelReasonChanged)) => {
+                return Err(Left::Ended(unavailable()));
+            }
             Ok(Err(refusal)) => {
                 let reason = t.get(refusal.message_key());
                 return Err(if made == 0 {

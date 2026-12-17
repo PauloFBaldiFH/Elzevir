@@ -146,7 +146,7 @@ pub use staff_authority_works::{AuthorityWorkView, AuthorityWorksDialog};
 pub use staff_bar::{BarLink, BarScope, BarSearch, ScopeKind, StaffBar};
 pub use staff_baskets::{
     BasketChoice, BasketClosing, BasketFact, BasketForm, BasketRow, BasketUsersForm,
-    OrderVendorRow, StaffBasket, StaffOrderVendors, StaffVendorBaskets,
+    OrderVendorRow, StaffBasket, StaffCancelReasons, StaffOrderVendors, StaffVendorBaskets,
 };
 pub use staff_budget_copy::{BudgetCopyForm, StaffBudgetCopy};
 pub use staff_budget_funds::{

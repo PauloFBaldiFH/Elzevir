@@ -140,6 +140,10 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &LineCommand) -> Checked<WriteOut
                 .map_err(storage)?;
             LineOutput::Removed(*id)
         }
+        LineCommand::ChangeCancelReason(change) => {
+            crate::order_cancellations::change(connection, change)?;
+            LineOutput::CancelReasonChanged
+        }
     };
     Ok(WriteOutput::OrderLines(output))
 }
@@ -785,6 +789,14 @@ impl OrderLines for ElzevirStore {
     fn line(&self, id: LineId) -> Result<Option<StoredLine>, LinesError> {
         self.readers()
             .read(|connection| read_line(connection, id))
+            .map_err(|error: rusqlite::Error| unavailable(&error))
+    }
+
+    fn cancel_reasons(
+        &self,
+    ) -> Result<Vec<elzevir_app::order_cancellations::CancelReason>, LinesError> {
+        self.readers()
+            .read(crate::order_cancellations::read)
             .map_err(|error: rusqlite::Error| unavailable(&error))
     }
 

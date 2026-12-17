@@ -5,6 +5,7 @@
 <div class="currencies vendors baskets">
 <h1>{{ t.get("baskets-title") }}</h1>
 <p class="form-hint">{{ t.get("baskets-hint") }}</p>
+<p class="form-hint"><a href="/equipe/aquisicao/motivos-de-cancelamento">{{ t.get("cancel-reasons-link") }}</a></p>
 {% if rows.is_empty() %}
 <p class="currency-empty">{{ t.get("baskets-no-vendors") }}</p>
 {% else %}

@@ -172,6 +172,9 @@ pub enum LineCommand {
         /// Now in the library time zone, for the suggestion's status change.
         at: Zoned,
     },
+    /// Adds, renames or removes a reason of the library's list for cancelling a line
+    /// (item 19; Koha: `ORDER_CANCELLATION_REASON`).
+    ChangeCancelReason(crate::order_cancellations::CancelReasonChange),
 }
 
 impl LineCommand {
@@ -183,6 +186,7 @@ impl LineCommand {
             Self::AddWithRecord { .. } => "acquisitions.add_order_line_and_record",
             Self::Edit { .. } => "acquisitions.edit_order_line",
             Self::Remove { .. } => "acquisitions.remove_order_line",
+            Self::ChangeCancelReason(_) => "acquisitions.change_cancel_reason",
         }
     }
 }
@@ -199,6 +203,8 @@ pub enum LineOutput {
     },
     /// The line is gone.
     Removed(LineId),
+    /// The list of reasons for cancelling is changed (item 19).
+    CancelReasonChanged,
 }
 
 /// Why an order line write was refused.
@@ -255,6 +261,15 @@ pub enum LineChangeRefusal {
     /// No currency has this code, or it is archived and the line did not name it.
     #[error("the currency is not offered")]
     UnknownCurrency,
+    /// A reason's name is empty, too long or has a control character (item 19).
+    #[error("the reason's name does not fit")]
+    BadCancelReasonName,
+    /// Another reason has this name, compared without case (item 19).
+    #[error("another reason has this name")]
+    CancelReasonTaken,
+    /// No reason of the list has this number (item 19).
+    #[error("there is no such reason")]
+    UnknownCancelReason,
 }
 
 impl LineChangeRefusal {
@@ -279,6 +294,9 @@ impl LineChangeRefusal {
             Self::FundNotYours => "order-line-error-fund-not-yours",
             Self::FundClosed => "order-line-error-fund-closed",
             Self::UnknownCurrency => "order-line-error-unknown-currency",
+            Self::BadCancelReasonName => "cancel-reason-error-name",
+            Self::CancelReasonTaken => "cancel-reason-error-taken",
+            Self::UnknownCancelReason => "cancel-reason-error-unknown",
         }
     }
 }
@@ -400,6 +418,12 @@ pub trait OrderLines: Send + Sync {
         &self,
         id: SuggestionId,
     ) -> Result<Option<SuggestionToOrder>, LinesError>;
+
+    /// The library's reasons for cancelling a line, by name (item 19).
+    ///
+    /// # Errors
+    /// [`LinesError::Unavailable`] when storage fails.
+    fn cancel_reasons(&self) -> Result<Vec<crate::order_cancellations::CancelReason>, LinesError>;
 
     /// Applies `command` as `actor`, waiting for the writer.
     ///

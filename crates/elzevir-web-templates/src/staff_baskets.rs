@@ -179,3 +179,18 @@ pub struct StaffBasket<'a> {
     /// The totals of the lines, when there are lines (item 24).
     pub totals: Option<BasketTotalsView>,
 }
+
+/// The library's reasons for cancelling an order line
+/// (docs/specs/acquisitions/orders.md, item 19).
+#[derive(Template)]
+#[template(path = "staff_cancel_reasons.html")]
+pub struct StaffCancelReasons<'a> {
+    /// Interface texts.
+    pub t: &'a I18n,
+    /// Anti-forgery token of the session.
+    pub csrf: &'a str,
+    /// What the last change did.
+    pub notices: Vec<Notice>,
+    /// Each reason, by id and name, by name.
+    pub reasons: Vec<(i64, String)>,
+}

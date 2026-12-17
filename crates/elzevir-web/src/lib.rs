@@ -116,6 +116,7 @@ mod opac_holds;
 mod opac_hosts;
 mod opac_lists;
 mod opac_suggestions;
+mod order_cancel_reasons;
 mod order_file_page;
 mod order_line_items;
 mod order_line_pages;
@@ -1473,6 +1474,10 @@ fn basket_routes() -> Router<AppState> {
         .route(
             "/equipe/aquisicao/cestas/{id}/enviar",
             post(basket_order_mail::send_order),
+        )
+        .route(
+            order_cancel_reasons::PAGE,
+            get(order_cancel_reasons::show).post(order_cancel_reasons::change),
         )
 }
 
