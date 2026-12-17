@@ -11,6 +11,7 @@ use elzevir_app::serials::{FrequencyId, PatternId, SerialCommand, SerialRow};
 use std::collections::BTreeSet;
 
 use elzevir_app::accounts::{AccountLineId, VoidRequest};
+use elzevir_app::basket_groups::{GroupCommand, GroupId};
 use elzevir_app::baskets::{BasketCommand, BasketDeletion, BasketId};
 use elzevir_app::board::{Audience, BoardCommand, NoteContent, NoteKind, NoteText};
 use elzevir_app::budgets::BudgetCommand;
@@ -176,7 +177,8 @@ fn command_for(permission: Permission, author: StaffId) -> WriteCommand {
         | Permission::MergeInvoices
         | Permission::DeleteInvoices
         | Permission::ReceiveOrders
-        | Permission::DeleteBaskets => acquisitions_command(permission),
+        | Permission::DeleteBaskets
+        | Permission::BasketGroups => acquisitions_command(permission),
         Permission::DeleteItems => delete_command(),
         // The report permissions guard reads, tested with the report studio; checking
         // expiry guards the expiry worklist (renewal-and-expiry.md, item 14).
@@ -297,6 +299,10 @@ fn acquisitions_command(permission: Permission) -> WriteCommand {
             delete_records: false,
             at: jiff::Timestamp::UNIX_EPOCH.in_tz("UTC").unwrap(),
         })),
+        Permission::BasketGroups => WriteCommand::BasketGroups(GroupCommand::Delete {
+            id: GroupId(1),
+            row_version: 1,
+        }),
         other => panic!("{} is not an acquisitions permission", other.as_str()),
     }
 }
@@ -419,6 +425,7 @@ fn each_permission_is_needed_for_its_commands_and_enough_for_them() {
         Permission::Contracts,
         Permission::Budgets,
         Permission::ReceiveOrders,
+        Permission::BasketGroups,
         Permission::PublicLists,
         Permission::LabelsAndCards,
         Permission::DeleteItems,

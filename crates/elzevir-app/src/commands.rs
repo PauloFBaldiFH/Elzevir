@@ -112,6 +112,9 @@ pub enum WriteCommand {
     Vendors(crate::vendors::VendorCommand),
     /// Creates or changes a basket of orders (docs/specs/acquisitions/orders.md).
     Baskets(crate::baskets::BasketCommand),
+    /// Creates, changes or deletes a basket group (docs/specs/acquisitions/orders.md,
+    /// item 9).
+    BasketGroups(crate::basket_groups::GroupCommand),
     /// Adds, changes or removes an order line (docs/specs/acquisitions/orders.md).
     OrderLines(crate::order_lines::LineCommand),
     /// Creates, changes, closes, reopens or deletes an invoice
@@ -330,6 +333,8 @@ pub enum WriteOutput {
     Vendors(crate::vendors::VendorOutput),
     /// A basket command succeeded.
     Baskets(crate::baskets::BasketOutput),
+    /// A basket group command succeeded.
+    BasketGroups(crate::basket_groups::GroupOutput),
     /// An order line command succeeded.
     OrderLines(crate::order_lines::LineOutput),
     /// An invoice command succeeded.
@@ -443,6 +448,9 @@ pub enum WriteRefusal {
     /// A basket command was refused.
     #[error(transparent)]
     Baskets(#[from] crate::baskets::BasketChangeRefusal),
+    /// A basket group command was refused.
+    #[error(transparent)]
+    BasketGroups(#[from] crate::basket_groups::GroupChangeRefusal),
     /// An order line command was refused.
     #[error(transparent)]
     OrderLines(#[from] crate::order_lines::LineChangeRefusal),
@@ -783,6 +791,7 @@ impl WriteCommand {
             Self::Currencies(command) => command.kind(),
             Self::Vendors(command) => command.kind(),
             Self::Baskets(command) => command.kind(),
+            Self::BasketGroups(command) => command.kind(),
             Self::OrderLines(command) => command.kind(),
             Self::Invoices(command) => command.kind(),
             Self::LateOrders(command) => command.kind(),
@@ -862,6 +871,8 @@ impl WriteCommand {
             Self::Vendors(command) if command.changes_a_contract() => Permission::Contracts,
             // Koha: `acquisition.vendors_manage` (vendors.md, item 8).
             Self::Vendors(_) => Permission::Vendors,
+            // Koha: `acquisition.group_manage` (orders.md, item 9).
+            Self::BasketGroups(_) => Permission::BasketGroups,
             // Koha: `acquisition.delete_baskets` (orders.md, item 7).
             Self::Baskets(crate::baskets::BasketCommand::Delete(_)) => Permission::DeleteBaskets,
             // Koha: `acquisition.order_manage` (orders.md, item 4).

@@ -8,6 +8,7 @@
 pub mod adjustment;
 pub mod amount;
 pub mod basket;
+pub mod basket_group;
 pub mod basket_totals;
 pub mod budget;
 pub mod budget_copy;

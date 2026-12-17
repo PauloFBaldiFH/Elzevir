@@ -15,6 +15,7 @@ pub mod authority_sources;
 pub mod authority_unlink;
 pub mod authority_unused;
 pub mod authority_works;
+pub mod basket_groups;
 pub mod basket_mail;
 pub mod baskets;
 pub mod batch;
