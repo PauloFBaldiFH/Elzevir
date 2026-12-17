@@ -1901,6 +1901,8 @@ notice-order-body =
     { $lines }
 
     Obrigado.
+notice-order-line = { $title }: { $quantity } × { $price } { $currency }
+notice-order-line-no-currency = { $title }: { $quantity } × { $price }
 notice-mobile-suggestion-accepted = { $library }: sua sugestão { $title } foi aceita.
 notice-mobile-suggestion-rejected = { $library }: sua sugestão { $title } foi recusada. Motivo: { $reason }
 notice-mobile-suggestion-ordered = { $library }: sua sugestão { $title } foi encomendada.
@@ -5968,6 +5970,13 @@ basket-reopen = Reabrir a cesta
 basket-reopen-hint = Reabrir volta as linhas que não estão completas nem canceladas a linhas novas, que podem ser mudadas.
 basket-closed-now = A cesta foi fechada.
 basket-reopened = A cesta foi reaberta.
+basket-send-order = Enviar o pedido
+basket-send-order-hint = Envia por e-mail as linhas novas ou encomendadas aos contatos de pedidos do fornecedor, o principal primeiro.
+basket-order-mail-sent = O pedido foi enviado ao fornecedor.
+basket-order-mail-failed = O pedido não pôde ser enviado; nada foi registrado. Verifique o servidor de e-mail e tente de novo.
+basket-order-mail-unrecorded = O pedido foi enviado, mas a cesta não conseguiu registrá-lo. Não o envie de novo.
+basket-order-mailed = Pedido enviado
+basket-order-mailed-to = { $day } para { $address }
 basket-line-total = Total com imposto
 basket-totals = Totais
 basket-totals-in = Totais em { $currency }
