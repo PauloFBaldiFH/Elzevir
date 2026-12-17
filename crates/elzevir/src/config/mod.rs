@@ -750,6 +750,11 @@ struct Acquisitions {
     /// absent), `receiving` or `cataloguing` (docs/specs/acquisitions/orders.md, item 3;
     /// Koha: `AcqCreateItem`).
     create_items: Option<elzevir_domain::acquisitions::basket::ItemsMade>,
+    /// Which fields and subfields of a MARC file's records give their lines and Items
+    /// (docs/specs/acquisitions/orders.md, item 15; Koha: `MarcFieldsToOrder`,
+    /// `MarcItemFieldsToOrder`).
+    #[serde(default)]
+    marc_order: elzevir_app::order_file::MarcOrderMapping,
 }
 
 impl Acquisitions {
@@ -949,6 +954,8 @@ pub(crate) struct Loaded {
     pub(crate) fund_values: elzevir_domain::acquisitions::totals::FundValues,
     /// When the Items of a basket that names no moment are made.
     pub(crate) items_made: elzevir_domain::acquisitions::basket::ItemsMade,
+    /// What a MARC file's records give their lines and Items.
+    pub(crate) marc_order: elzevir_app::order_file::MarcOrderMapping,
     /// Whether an Item made without a barcode is numbered automatically.
     pub(crate) auto_barcode: elzevir_domain::barcode::AutoBarcode,
     /// How long history and expired patrons are kept.
@@ -1141,6 +1148,7 @@ pub(crate) fn from_text(
         claim_addresses: config.serials.claim_addresses(path)?,
         fund_values: config.acquisitions.fund_values(),
         items_made: config.acquisitions.items_made(),
+        marc_order: config.acquisitions.marc_order.clone(),
         auto_barcode: config.catalog.auto_barcode.unwrap_or_default(),
         retention,
         mail,
@@ -1683,6 +1691,29 @@ mod tests {
         std::fs::write(&path, "[acquisitions]\ncreate_items = \"cataloguing\"\n").unwrap();
         assert_eq!(load(dir.path()).unwrap().items_made, ItemsMade::Cataloguing);
         std::fs::write(&path, "[acquisitions]\ncreate_items = \"never\"\n").unwrap();
+        assert!(load(dir.path()).is_err());
+    }
+
+    #[test]
+    fn marc_order_mappings_are_fields_and_subfields() {
+        let dir = tempfile::tempdir().unwrap();
+        assert_eq!(
+            load(dir.path()).unwrap().marc_order,
+            elzevir_app::order_file::MarcOrderMapping::default()
+        );
+        let path = dir.path().join("elzevir.toml");
+        std::fs::write(
+            &path,
+            "[acquisitions.marc_order]\nprice = \"947$a|947$c\"\n\
+             [acquisitions.marc_order.items]\nhome_branch = \"975$a\"\n",
+        )
+        .unwrap();
+        let mapping = load(dir.path()).unwrap().marc_order;
+        assert_eq!(mapping.price.unwrap().to_string(), "947$a|947$c");
+        assert_eq!(mapping.items.home_branch.unwrap().to_string(), "975$a");
+        std::fs::write(&path, "[acquisitions.marc_order]\nprice = \"947\"\n").unwrap();
+        assert!(load(dir.path()).is_err());
+        std::fs::write(&path, "[acquisitions.marc_order]\nsort1 = \"947$s\"\n").unwrap();
         assert!(load(dir.path()).is_err());
     }
 

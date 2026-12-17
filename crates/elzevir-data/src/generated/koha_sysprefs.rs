@@ -2386,13 +2386,13 @@ pub const KOHA_SYSPREFS: &[KohaSyspref] = &[
     KohaSyspref {
         name: "MarcFieldsToOrder",
         default: "",
-        field: None,
+        field: Some("[acquisitions.marc_order]"),
         secret: false,
     },
     KohaSyspref {
         name: "MarcItemFieldsToOrder",
         default: "",
-        field: None,
+        field: Some("[acquisitions.marc_order.items]"),
         secret: false,
     },
     KohaSyspref {
