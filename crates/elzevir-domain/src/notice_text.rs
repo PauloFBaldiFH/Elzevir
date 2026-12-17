@@ -45,11 +45,14 @@ pub enum NoticeTextKind {
     /// A new issue of a subscription a patron asked to be told about (Koha: `SERIAL_ALERT`
     /// of the `serial` module; docs/specs/serials/history-and-alerts.md, item 27).
     SerialAlert,
+    /// A basket's order sent to its vendor (Koha: `ACQORDER` of the `orderacquisition`
+    /// module; docs/specs/acquisitions/orders.md, item 8).
+    Order,
 }
 
 impl NoticeTextKind {
     /// Every kind, in the order the screen shows them.
-    pub const ALL: [Self; 15] = [
+    pub const ALL: [Self; 16] = [
         Self::Checkout,
         Self::Checkin,
         Self::Advance,
@@ -65,6 +68,7 @@ impl NoticeTextKind {
         Self::Suggestion(SuggestionDecision::Available),
         Self::Claim,
         Self::SerialAlert,
+        Self::Order,
     ];
 
     /// The name stored and sent by forms.
@@ -86,6 +90,7 @@ impl NoticeTextKind {
             Self::Suggestion(SuggestionDecision::Available) => "SUGGESTION_AVAILABLE",
             Self::Claim => "CLAIM",
             Self::SerialAlert => "SERIAL_ALERT",
+            Self::Order => "ORDER",
         }
     }
 
@@ -109,15 +114,16 @@ impl NoticeTextKind {
             Self::Suggestion(_) => &["name", "library", "title", "author", "reason"],
             Self::Claim => &["vendor", "contact", "issues"],
             Self::SerialAlert => &["name", "library", "title", "issue", "published", "branch"],
+            Self::Order => &["vendor", "contact", "basket", "lines"],
         }
     }
 
     /// Whether the notice also goes to patrons' phones, so it has a short text
-    /// (docs/specs/circulation/message-preferences.md, item 23): a claim goes to a
-    /// vendor's e-mail only.
+    /// (docs/specs/circulation/message-preferences.md, item 23): a claim and an order go
+    /// to a vendor's e-mail only.
     #[must_use]
     pub const fn has_short_text(self) -> bool {
-        !matches!(self, Self::Claim)
+        !matches!(self, Self::Claim | Self::Order)
     }
 }
 
@@ -372,6 +378,7 @@ mod tests {
             Some(NoticeTextKind::Claim)
         );
         assert!(!NoticeTextKind::Claim.has_short_text());
+        assert!(!NoticeTextKind::Order.has_short_text());
         assert!(NoticeTextKind::Hold.has_short_text());
         assert_eq!(
             NoticeTextKind::from_name("SERIAL_ALERT"),

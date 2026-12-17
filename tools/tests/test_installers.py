@@ -70,6 +70,37 @@ esac
             self.assertIn("version=v1.2.3-beta.1", result.stdout.splitlines())
             self.assertIn("request failed: https://github.com/PauloFBaldiFH/Elzevir/releases/latest", result.stderr)
 
+    def resolve_with(self, curl_script):
+        with tempfile.TemporaryDirectory() as tmp:
+            curl = Path(tmp) / "curl"
+            curl.write_text(curl_script)
+            curl.chmod(0o700)
+            result = subprocess.run(
+                ["bash", str(ROOT / "install.sh"), "--dry-run"],
+                env={**os.environ, "PATH": tmp + os.pathsep + os.environ["PATH"]},
+                capture_output=True, text=True, check=True,
+            )
+            return result.stdout.splitlines()
+
+    def test_latest_skips_the_dev_build_in_the_release_list(self):
+        plan = self.resolve_with("""#!/usr/bin/env bash
+case ${!#} in
+    */releases/latest) printf '%s' https://github.com/PauloFBaldiFH/Elzevir/releases ;;
+    */releases?per_page=10) echo '[{"tag_name": "dev-build", "prerelease": true}, {"tag_name": "v1.2.3-beta.2", "draft": true}, {"tag_name": "v1.2.3-beta.1", "prerelease": true}]' ;;
+    *) exit 22 ;;
+esac
+""")
+        self.assertIn("version=v1.2.3-beta.1", plan)
+
+    def test_latest_skips_the_dev_build_in_the_feed(self):
+        plan = self.resolve_with("""#!/usr/bin/env bash
+case ${!#} in
+    */releases.atom) printf '%s\\n' '<id>tag:github.com,2008:Repository/123/dev-build</id>' '<id>tag:github.com,2008:Repository/123/v1.2.3-beta.1</id>' ;;
+    *) exit 22 ;;
+esac
+""")
+        self.assertIn("version=v1.2.3-beta.1", plan)
+
     def download(self, *, bad_hash=False, symlink=False, quick_install=False, latest=None, launcher=False):
         with tempfile.TemporaryDirectory() as temporary:
             directory = Path(temporary)

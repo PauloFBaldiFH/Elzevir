@@ -157,6 +157,8 @@ pub enum ImportView {
     Relations(Box<RelationsView>),
     /// An import recipe checked and rehearsed against one source set.
     Recipe(Box<RecipeView>),
+    /// The review of the next recipe page, or what writing it did.
+    RecipeWrite(Box<RecipeWriteView>),
     /// Structural counts for a private `PostgreSQL` upload.
     Postgres(Vec<PostgresTable>),
     /// A draft or review page.
@@ -201,6 +203,8 @@ pub struct RecipeView {
     pub keys: Vec<(usize, u64, u64)>,
     /// Member position, reference number, blank and unresolved references.
     pub references: Vec<(usize, usize, u64, u64)>,
+    /// Position and header of each `preserve` column refused as personal data.
+    pub personal: Vec<(usize, String)>,
     /// Whether step 4l may be offered this recipe.
     pub offerable: bool,
     /// Canonical recipe, editable and sent back for a new rehearsal.
@@ -209,6 +213,57 @@ pub struct RecipeView {
     pub columns: Vec<(usize, String, String)>,
     /// Native targets a column can take besides `pending` and `preserve`.
     pub targets: Vec<String>,
+}
+
+/// The review of one recipe page before it is written, or after.
+pub struct RecipeWriteView {
+    /// Batch ID for the forms and navigation.
+    pub batch: String,
+    /// Reviewed revision.
+    pub revision: u64,
+    /// Canonical recipe, sent back with every confirmation.
+    pub canonical: String,
+    /// The operator's matching pick: `default`, `isbn`, `issn` or `none`.
+    pub matching: &'static str,
+    /// Whether a match creates a new record anyway.
+    pub create: bool,
+    /// Translated key of the matching rule in force.
+    pub rule: &'static str,
+    /// Rows written before this page, the page's end and the member's total.
+    pub committed: usize,
+    /// Exclusive end of this page.
+    pub end: usize,
+    /// Data rows in the subject member.
+    pub total: usize,
+    /// Translated outcome keys and counts.
+    pub counts: Vec<(&'static str, u64)>,
+    /// Logical rows already imported whose values differ, with the targets
+    /// and the translated key of which side changed, when known.
+    pub differs: Vec<(u64, String, Option<&'static str>)>,
+    /// Logical rows that cannot be written.
+    pub refused: Vec<u64>,
+    /// Headers of the `preserve` columns with the cells this page keeps.
+    pub preserved: Vec<(String, u64)>,
+    /// Work titles of the first records the page creates.
+    pub sample: Vec<String>,
+    /// Stamp the confirmation must carry.
+    pub stamp: String,
+    /// Records created and identities bound, once the page is written.
+    pub written: Option<(usize, usize)>,
+}
+
+impl RecipeWriteView {
+    /// Whether the reviewed page may be confirmed.
+    #[must_use]
+    pub fn confirmable(&self) -> bool {
+        self.written.is_none() && self.refused.is_empty()
+    }
+
+    /// Whether another page follows the one just written.
+    #[must_use]
+    pub fn more(&self) -> bool {
+        self.written.is_some() && self.committed < self.total
+    }
 }
 
 /// Summary of one directed join.

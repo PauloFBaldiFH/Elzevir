@@ -9,7 +9,11 @@
 
 use std::collections::BTreeSet;
 
-use elzevir_app::baskets::{BasketCommand, BasketHeader, BasketId, BasketOutput, Baskets};
+use elzevir_app::basket_mail::prepare_order;
+use elzevir_app::baskets::{
+    BasketChangeRefusal, BasketCommand, BasketHeader, BasketId, BasketOutput, Baskets,
+    BasketsError, OrderMailed,
+};
 use elzevir_app::budgets::{BudgetChangeRefusal, BudgetCommand, Budgets, BudgetsError};
 use elzevir_app::catalog::CatalogReader;
 use elzevir_app::codes::CodeTable;
@@ -42,9 +46,10 @@ use elzevir_domain::acquisitions::order_line::{LineDraft, LineRefusal, LineStatu
 use elzevir_domain::acquisitions::purchasing::Purchasing;
 use elzevir_domain::acquisitions::rate::{Discount, TaxRate};
 use elzevir_domain::acquisitions::totals::{Balance, FundWarning, LineState, PriceRounding};
-use elzevir_domain::acquisitions::vendor::Vendor;
+use elzevir_domain::acquisitions::vendor::{Contact, Vendor};
 use elzevir_domain::barcode::AutoBarcode;
 use elzevir_domain::catalog::{BranchId, InstanceId, Money, PolicyId};
+use elzevir_domain::notice_text::NoticeText;
 use elzevir_domain::statement::{EntityKind, EntityRef};
 use elzevir_store::{ElzevirHandler, ElzevirStore, StoreConfig};
 use jiff::civil::{Date, date};
@@ -175,7 +180,9 @@ fn basket(store: &ElzevirStore, buyer: StaffId, vendor: VendorId, standing: bool
             },
         )
         .unwrap();
-    let BasketOutput::Saved { id, .. } = saved;
+    let BasketOutput::Saved { id, .. } = saved else {
+        panic!("expected a basket, got {saved:?}")
+    };
     id
 }
 
@@ -1040,4 +1047,219 @@ fn copies_from_a_file_take_their_own_codes_and_barcodes() {
         .query_row("SELECT count(*) FROM items", [], |row| row.get(0))
         .unwrap();
     assert_eq!(count, 2);
+}
+
+#[test]
+fn closing_orders_the_lines_and_reopening_makes_them_new_again() {
+    let library = library();
+    let version = || {
+        library
+            .store
+            .basket(library.basket)
+            .unwrap()
+            .unwrap()
+            .row_version
+    };
+    let close = |actor: StaffId, row_version: i64| {
+        library.store.change_baskets(
+            actor,
+            BasketCommand::Close {
+                id: library.basket,
+                row_version,
+                today: TODAY,
+            },
+        )
+    };
+    let reopen = |row_version: i64| {
+        library.store.change_baskets(
+            library.buyer,
+            BasketCommand::Reopen {
+                id: library.basket,
+                row_version,
+            },
+        )
+    };
+    let refused = |result: Result<BasketOutput, BasketsError>| match result {
+        Err(BasketsError::Refused(refusal)) => refusal,
+        other => panic!("expected a refusal, got {other:?}"),
+    };
+    assert_eq!(
+        refused(close(library.buyer, 1)),
+        BasketChangeRefusal::NoLines
+    );
+    let certain = saved(add(&library, library.buyer, order(1, 2)));
+    let mut unsure = order(1, 1);
+    unsure.terms.uncertain = true;
+    let unsure = saved(add(&library, library.buyer, unsure));
+    assert_eq!(
+        refused(close(library.colleague, 1)),
+        BasketChangeRefusal::NotYours
+    );
+    assert_eq!(
+        refused(close(library.buyer, 1)),
+        BasketChangeRefusal::UncertainPrice
+    );
+    // A cancelled line keeps its uncertain price without holding the basket open.
+    library
+        .connection()
+        .execute(
+            "UPDATE order_lines SET status = 'cancelled' WHERE id = ?1",
+            [unsure.0],
+        )
+        .unwrap();
+    assert_eq!(refused(close(library.buyer, 7)), BasketChangeRefusal::Stale);
+    assert!(matches!(
+        close(library.buyer, 1),
+        Ok(BasketOutput::Saved { row_version: 2, .. })
+    ));
+    let status = |id: LineId| library.store.line(id).unwrap().unwrap().status;
+    assert_eq!(status(certain), LineStatus::Ordered);
+    assert_eq!(status(unsure), LineStatus::Cancelled);
+    let stored = library.store.basket(library.basket).unwrap().unwrap();
+    assert_eq!(stored.closed_on, Some(TODAY));
+    assert_eq!(
+        refused(close(library.buyer, version())),
+        BasketChangeRefusal::AlreadyClosed
+    );
+    // Reopening makes a partly received line new again, as Koha's `ReopenBasket` does.
+    library
+        .connection()
+        .execute(
+            "UPDATE order_lines SET status = 'partial', received = 1 WHERE id = ?1",
+            [certain.0],
+        )
+        .unwrap();
+    assert!(matches!(
+        reopen(version()),
+        Ok(BasketOutput::Saved { row_version: 3, .. })
+    ));
+    assert_eq!(status(certain), LineStatus::New);
+    assert_eq!(status(unsure), LineStatus::Cancelled);
+    assert_eq!(
+        library
+            .store
+            .basket(library.basket)
+            .unwrap()
+            .unwrap()
+            .closed_on,
+        None
+    );
+    assert_eq!(refused(reopen(version())), BasketChangeRefusal::NotClosed);
+}
+
+#[test]
+fn a_standing_basket_is_never_closed() {
+    let library = library();
+    let standing = basket(&library.store, library.buyer, VendorId(1), true);
+    saved(add_to(&library, standing, library.buyer, order(1, 1)));
+    let refusal = library.store.change_baskets(
+        library.buyer,
+        BasketCommand::Close {
+            id: standing,
+            row_version: 1,
+            today: TODAY,
+        },
+    );
+    assert!(
+        matches!(
+            refusal,
+            Err(BasketsError::Refused(BasketChangeRefusal::Standing))
+        ),
+        "{refusal:?}"
+    );
+}
+
+#[test]
+fn an_order_lists_new_and_ordered_lines_and_its_mail_is_recorded() {
+    let library = library();
+    let stored_basket = || library.store.basket(library.basket).unwrap().unwrap();
+    let mut vendor = Vendors::vendor(&library.store, VendorId(1))
+        .unwrap()
+        .unwrap();
+    let no_lines = Vec::new();
+    assert_eq!(
+        prepare_order(&vendor, &stored_basket(), &no_lines),
+        Err(BasketChangeRefusal::NothingToOrder)
+    );
+    let ordered = saved(add(&library, library.buyer, order(1, 2)));
+    let cancelled = saved(add(&library, library.buyer, order(1, 1)));
+    library
+        .connection()
+        .execute(
+            "UPDATE order_lines SET status = 'cancelled' WHERE id = ?1",
+            [cancelled.0],
+        )
+        .unwrap();
+    let lines = library.store.lines(library.basket).unwrap();
+    assert_eq!(
+        prepare_order(&vendor, &stored_basket(), &lines),
+        Err(BasketChangeRefusal::NoOrdersContact)
+    );
+    vendor.vendor.contacts = vec![
+        Contact {
+            name: "Vendas".to_owned(),
+            email: "vendas@example.org".to_owned(),
+            orders: true,
+            ..Contact::default()
+        },
+        Contact {
+            name: "Compras".to_owned(),
+            email: "compras@example.org".to_owned(),
+            orders: true,
+            acquisitions_primary: true,
+            ..Contact::default()
+        },
+    ];
+    let prepared = prepare_order(&vendor, &stored_basket(), &lines).unwrap();
+    assert_eq!(prepared.to.email, "compras@example.org");
+    assert_eq!(prepared.copies.len(), 1);
+    let listed: Vec<LineId> = prepared.lines.iter().map(|line| line.id).collect();
+    assert_eq!(listed, [ordered]);
+    let message = prepared.message(
+        &NoticeText {
+            subject: "Pedido {basket}".to_owned(),
+            body: "{contact}, {vendor}:\n{lines}".to_owned(),
+        },
+        &["Romance {fictício} x 2".to_owned()],
+    );
+    assert_eq!(message.subject, "Pedido Livros 2027");
+    assert_eq!(
+        message.body,
+        "Compras, Livraria Fictícia:\nRomance {fictício} x 2"
+    );
+
+    assert_eq!(stored_basket().order_mail, None);
+    let sent_at: jiff::Timestamp = "2027-03-10T15:00:00Z".parse().unwrap();
+    let record = |actor: StaffId, to: &str| {
+        library.store.change_baskets(
+            actor,
+            BasketCommand::RecordOrderMail {
+                id: library.basket,
+                sent_at,
+                to: to.to_owned(),
+            },
+        )
+    };
+    assert!(matches!(
+        record(library.colleague, "compras@example.org"),
+        Err(BasketsError::Refused(BasketChangeRefusal::NotYours))
+    ));
+    assert!(matches!(
+        record(library.buyer, " "),
+        Err(BasketsError::Refused(BasketChangeRefusal::MailAddress))
+    ));
+    assert_eq!(
+        record(library.buyer, "compras@example.org").unwrap(),
+        BasketOutput::OrderMailed(library.basket)
+    );
+    let stored = stored_basket();
+    assert_eq!(
+        stored.order_mail,
+        Some(OrderMailed {
+            sent_at,
+            to: "compras@example.org".to_owned()
+        })
+    );
+    // Recording checks no version and changes none.
+    assert_eq!(stored.row_version, 1);
 }

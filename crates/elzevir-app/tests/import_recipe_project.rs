@@ -88,6 +88,40 @@ fn a_row_becomes_its_record_and_identity() {
     let json = serde_json::to_string(&row.record).unwrap();
     assert!(json.contains("Dom Casmurro"));
     assert!(!json.contains("frágil"), "preserve columns are not written");
+    assert_eq!(
+        row.preserved,
+        vec![
+            ["acervo".to_owned(), "A".to_owned()],
+            ["id".to_owned(), " 7 ".to_owned()],
+            ["notas".to_owned(), "frágil".to_owned()],
+        ],
+        "preserved cells keep their headers, order and spaces"
+    );
+    assert_eq!(row.row_sha256.len(), 64);
+}
+
+#[test]
+fn the_row_digest_reads_every_cell_and_blank_preserved_cells_are_left_out() {
+    let plan = keyed(vec![1, 2]);
+    let projector = Projector::new(&plan).unwrap();
+    let project = |line: &str| projector.project(2, &cells(line)).unwrap().unwrap();
+    let bare = project("A,7,Dom Casmurro,");
+    let spaced = project("A, 7,Dom Casmurro,");
+    let noted = project("A,7,Dom Casmurro, ");
+    assert_eq!(bare.external_id, spaced.external_id);
+    assert_ne!(
+        bare.row_sha256, spaced.row_sha256,
+        "cells are read untrimmed"
+    );
+    assert_ne!(bare.row_sha256, noted.row_sha256);
+    assert_eq!(bare.row_sha256, project("A,7,Dom Casmurro,").row_sha256);
+    assert_eq!(
+        noted.preserved,
+        vec![
+            ["acervo".to_owned(), "A".to_owned()],
+            ["id".to_owned(), "7".to_owned()]
+        ]
+    );
 }
 
 #[test]

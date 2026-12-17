@@ -886,6 +886,9 @@ edit-error-class = Choose classes of this entity from the list.
 edit-done = Done
 history-heading = History
 history-empty = No change recorded yet.
+import-origin-heading = Import origin
+import-origin-empty = No import kept a source row for this Instance.
+import-origin-key = Key
 history-unknown-time = before the history
 history-system = import or command line
 history-created = Created
@@ -1582,6 +1585,7 @@ notices-text-suggestion-rejected = Purchase suggestion declined
 notices-text-suggestion-ordered = Purchase suggestion ordered
 notices-text-suggestion-available = Purchase suggestion available
 notices-text-claim = Claim of serial issues to a vendor
+notices-text-order = Order sent to a vendor
 notices-text-serial-alert = New serial issue
 notices-text-own = library text
 notices-text-built-in = built-in text
@@ -2831,6 +2835,17 @@ notice-claim-body =
     { $issues }
 
     Thank you.
+notice-order-subject = Order { $basket }
+notice-order-body =
+    To { $vendor },
+
+    Please order for the library:
+
+    { $lines }
+
+    Thank you.
+notice-order-line = { $title }: { $quantity } × { $price } { $currency }
+notice-order-line-no-currency = { $title }: { $quantity } × { $price }
 notice-mobile-suggestion-accepted = { $library }: your suggestion { $title } was accepted.
 notice-mobile-suggestion-rejected = { $library }: your suggestion { $title } was declined. Reason: { $reason }
 notice-mobile-suggestion-ordered = { $library }: your suggestion { $title } was ordered.
@@ -3294,12 +3309,49 @@ import-recipe-duplicate-keys = Duplicate keys
 import-recipe-references = References
 import-recipe-blank-references = Blank references
 import-recipe-unresolved = References without a parent
+import-recipe-personal = Preserved columns that look like personal data
+import-recipe-personal-hint = Most cells in these columns look like e-mail addresses, CPFs or phone numbers, and an import does not keep personal data. Remove these columns from the source file and stage it again.
 import-recipe-download = Download the saved recipe
 import-recipe-columns = Destination of each column
 import-recipe-header = Header
 import-recipe-apply = Rehearse with these destinations
 import-recipe-canonical = Recipe in canonical form
 import-recipe-again = Rehearse again
+import-recipe-write = Write to catalog
+import-recipe-write-help = Writes the main table's rows in pages of 1,024. Each page shows what it will do and is written only when you confirm it. Stored records are never changed.
+import-recipe-match = Match existing records by
+import-recipe-match-default = ISBN, then ISSN, when the recipe maps them
+import-recipe-match-isbn = ISBN
+import-recipe-match-issn = ISSN
+import-recipe-match-none = No matching
+import-recipe-create-anyway = Create a new record even when one matches
+import-recipe-write-review = Review the next page
+import-recipe-page-review = Review of the next page
+import-recipe-written = Page written to the catalog
+import-recipe-page = Rows
+import-recipe-rule = Matching:
+import-recipe-created = Records created
+import-recipe-bound = Rows linked to records
+import-recipe-sample = First new records
+import-recipe-new = New records
+import-recipe-imported = Already imported, unchanged
+import-recipe-differs = Already imported, different
+import-recipe-matched = Matched to existing records
+import-recipe-refused = Refused
+import-recipe-preserved = Preserved columns, kept outside the description
+import-recipe-other-members = Other tables, not written
+import-recipe-kept = Preserved columns kept with the records of this page
+import-recipe-kept-column = Column
+import-recipe-kept-cells = Filled cells kept
+import-recipe-differs-rows = Rows already imported with different values
+import-recipe-row = Row
+import-recipe-properties = Differing fields
+import-recipe-change = What changed
+import-recipe-edited-here = Edited in Elzevir
+import-recipe-changed-source = Changed in the source
+import-recipe-refused-rows = Rows that cannot be written, so this page cannot be confirmed:
+import-recipe-confirm = Write this page
+import-recipe-next = Review the next page
 
 import-inspect = Inspect source
 import-inspect-reader = Structural reader
@@ -5925,10 +5977,31 @@ basket-error-unknown-contract = This contract is not one of the vendor's.
 basket-error-contract-ended = This contract has ended. Choose one in force, or none.
 basket-error-unknown-branch = This branch is no longer on the list.
 basket-error-unknown-staff = A staff account chosen no longer exists.
+basket-error-already-closed = This basket is closed already.
+basket-error-not-closed = This basket is open, so there is nothing to reopen.
+basket-error-standing = A standing basket stays open and is never closed.
+basket-error-no-lines = A basket without lines cannot be closed.
+basket-error-uncertain-price = A line's price is marked uncertain. Confirm the price before closing the basket.
+basket-error-nothing-to-order = No line is new or ordered, so there is nothing to order.
+basket-error-no-orders-contact = The vendor has no contact marked to receive orders.
+basket-error-mail-address = The address the order went to does not read as an e-mail address.
 basket-lines = Lines
 basket-add-line = Add a line
 basket-lines-none = No lines yet.
 basket-line-removed = The line was removed.
+basket-close = Close the basket
+basket-close-hint = Closing marks the lines as ordered. No line can be added or changed until the basket is reopened.
+basket-reopen = Reopen the basket
+basket-reopen-hint = Reopening turns the lines that are not complete or cancelled back into new lines that can be changed.
+basket-closed-now = The basket was closed.
+basket-reopened = The basket was reopened.
+basket-send-order = Send the order
+basket-send-order-hint = Sends the lines that are new or ordered by e-mail to the vendor's contacts for orders, the primary one first.
+basket-order-mail-sent = The order was sent to the vendor.
+basket-order-mail-failed = The order could not be sent; nothing was recorded. Check the mail server and try again.
+basket-order-mail-unrecorded = The order was sent, but the basket could not record it. Do not send it again.
+basket-order-mailed = Order sent
+basket-order-mailed-to = { $day } to { $address }
 basket-line-total = Total with tax
 basket-totals = Totals
 basket-totals-in = Totals in { $currency }

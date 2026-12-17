@@ -199,3 +199,52 @@ fn another_header_a_ragged_row_or_too_many_keys_stop_the_rehearsal() {
         Err(RehearsalError::Table { member: 1, row: 1 })
     ));
 }
+
+#[test]
+fn a_preserved_column_of_personal_data_is_named_and_blocks_the_recipe() {
+    // Fictional contacts; 529.982.247-25 is a CPF with valid check digits.
+    let rows = table(
+        "contato,titulo,cpf,notas\n\
+         ana@example.org,Dom Casmurro,529.982.247-25,(11) 98765-4321\n\
+         s/n,Iracema,52998224725,primeira edição\n\
+         bia@example.org,O Guarani,,\n\
+         ,Senhora,111.111.111-11,+55 21 3456-7890",
+    );
+    let mut members = vec![member(DIGESTS[0], &["contato", "titulo", "cpf", "notas"])];
+    members[0].columns[0].null = vec!["s/n".to_owned()];
+    let plan = recipe(members, &["preserve", "Work.title", "preserve", "preserve"]);
+    let report = run(&plan, &[rows]).unwrap();
+    // contato: 2 of 2 non-blank cells (the null token is blank); cpf: 2 of 3;
+    // notas: 2 of 3, all phones. Each is past half.
+    let named: Vec<(usize, &str)> = report
+        .personal
+        .iter()
+        .map(|column| (column.position, column.header.as_str()))
+        .collect();
+    assert_eq!(named, [(1, "contato"), (3, "cpf"), (4, "notas")]);
+    assert_eq!((report.valid, report.invalid), (4, 0));
+    assert!(!report.offerable());
+    let json = serde_json::to_string(&report).unwrap();
+    for value in ["ana@example.org", "529.982.247-25", "98765-4321"] {
+        assert!(!json.contains(value), "{value}");
+    }
+}
+
+#[test]
+fn identifiers_and_half_personal_columns_are_kept() {
+    // Valid ISBN-13, ISBN-10 and ISSN written with a phone's leading +.
+    let rows = table(
+        "isbn,titulo,contato\n\
+         +9780306406157,Dom Casmurro,ana@example.org\n\
+         +0306406152,Iracema,sem contato\n\
+         (0378) 5955,O Guarani,\n\
+         +978-85-359-0277-8,Senhora,",
+    );
+    let plan = recipe(
+        vec![member(DIGESTS[0], &["isbn", "titulo", "contato"])],
+        &["preserve", "Work.title", "preserve"],
+    );
+    let report = run(&plan, &[rows]).unwrap();
+    assert!(report.personal.is_empty(), "{:?}", report.personal);
+    assert!(report.offerable());
+}

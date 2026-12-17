@@ -24,8 +24,9 @@ use elzevir_domain::acquisitions::basket::{
 use elzevir_domain::acquisitions::currency::CurrencyState;
 use elzevir_domain::catalog::BranchId;
 use elzevir_web_templates::{
-    BasketChoice, BasketFact, BasketForm, BasketRow, BasketTotalsView, BasketUsersForm, I18n,
-    Notice, OrderLineRow, OrderVendorRow, StaffBasket, StaffOrderVendors, StaffVendorBaskets,
+    BasketChoice, BasketClosing, BasketFact, BasketForm, BasketRow, BasketTotalsView,
+    BasketUsersForm, I18n, Notice, OrderLineRow, OrderVendorRow, StaffBasket, StaffOrderVendors,
+    StaffVendorBaskets,
 };
 use jiff::civil::Date;
 use serde::Deserialize;
@@ -266,7 +267,7 @@ async fn offered(
 
 /// The basket form as posted, field by field.
 #[derive(Debug, Default, Clone, PartialEq, Eq)]
-struct Posted {
+pub(crate) struct Posted {
     csrf: String,
     row_version: Option<i64>,
     name: String,
@@ -470,6 +471,8 @@ struct Page {
     managed_by: Option<String>,
     form: Option<BasketForm>,
     users: Option<BasketUsersForm>,
+    closing: Option<BasketClosing>,
+    send_order: Option<String>,
     lines: Option<Vec<OrderLineRow>>,
     new_line: Option<String>,
     totals: Option<BasketTotalsView>,
@@ -489,6 +492,8 @@ fn basket_response(state: &AppState, session: &ActiveSession, page: Page) -> Res
         managed_by: page.managed_by,
         form: page.form,
         users: page.users,
+        closing: page.closing,
+        send_order: page.send_order,
         lines: page.lines,
         new_line: page.new_line,
         totals: page.totals,
@@ -559,6 +564,8 @@ async fn new_page(
         managed_by: None,
         form: Some(form),
         users: None,
+        closing: None,
+        send_order: None,
         lines: None,
         new_line: None,
         totals: None,
@@ -567,7 +574,7 @@ async fn new_page(
 }
 
 /// Reads a posted form, checking its token; the answer that ends the request otherwise.
-fn posted_form(
+pub(crate) fn posted_form(
     session: &ActiveSession,
     pairs: Vec<(String, String)>,
 ) -> Result<Posted, Box<Response>> {
@@ -581,7 +588,7 @@ fn posted_form(
 }
 
 /// Sends `command` as the operator; the writer's answer.
-async fn send(
+pub(crate) async fn send(
     opened: &Opened,
     command: BasketCommand,
 ) -> Result<Result<BasketOutput, BasketChangeRefusal>, Box<Response>> {
@@ -621,7 +628,7 @@ pub(crate) async fn add(
         today: today(&state),
     };
     match send(&opened, command).await {
-        Ok(Ok(BasketOutput::Saved { id, .. })) => {
+        Ok(Ok(BasketOutput::Saved { id, .. } | BasketOutput::OrderMailed(id))) => {
             Redirect::to(&format!("{}?salvo=1", basket_page(id))).into_response()
         }
         Ok(Err(refusal)) => new_page(&state, &opened, vendor, &posted, Some(refusal)).await,
@@ -638,6 +645,12 @@ pub(crate) struct BasketParams {
     usuarios: Option<String>,
     #[serde(default, rename = "linha-retirada")]
     line_removed: Option<String>,
+    #[serde(default)]
+    fechada: Option<String>,
+    #[serde(default)]
+    reaberta: Option<String>,
+    #[serde(default)]
+    enviado: Option<String>,
 }
 
 /// Whether the operator may manage `stored` (item 4).
@@ -684,7 +697,7 @@ fn facts(
 }
 
 /// The page of `stored`, with `posted` in its header form and `refusal` explained.
-async fn basket_page_of(
+pub(crate) async fn basket_page_of(
     state: &AppState,
     opened: &Opened,
     stored: StoredBasket,
@@ -705,7 +718,20 @@ async fn basket_page_of(
     if let Some(refusal) = refusal {
         notices.push(refused(t.get(refusal.message_key())));
     }
-    let facts = facts(t, &stored, &vendor, &offered);
+    let mut facts = facts(t, &stored, &vendor, &offered);
+    if let Some(mailed) = &stored.order_mail {
+        let day = mailed
+            .sent_at
+            .to_zoned(state.inner.config.time_zone.clone())
+            .date();
+        facts.push(BasketFact {
+            label: t.get("basket-order-mailed"),
+            value: t.get_texts(
+                "basket-order-mailed-to",
+                &[("day", shown(t, day).as_str()), ("address", &mailed.to)],
+            ),
+        });
+    }
     let manage = manages(&opened.session, &stored);
     let action = basket_page(stored.id);
     let (form, users, managed_by) = if manage {
@@ -756,6 +782,13 @@ async fn basket_page_of(
     };
     let new_line =
         (lines.is_some() && manage && stored.closed_on.is_none()).then(|| new_line_of(stored.id));
+    let closing = closing_of(&stored, manage);
+    // Koha shows "E-mail order" for a basket with lines; Elzevir also needs the mail
+    // server (item 8).
+    let send_order = (manage
+        && state.order_mail.is_some()
+        && lines.as_ref().is_some_and(|lines| !lines.is_empty()))
+    .then(|| crate::basket_order_mail::send_order_of(stored.id));
     let page = Page {
         heading: stored.basket.name.clone(),
         vendor,
@@ -764,11 +797,28 @@ async fn basket_page_of(
         managed_by,
         form,
         users,
+        closing,
+        send_order,
         lines,
         new_line,
         totals,
     };
     basket_response(state, &opened.session, page)
+}
+
+/// The button that closes or reopens `stored`, for staff who `manage` it; none for a
+/// standing basket, which is never closed (items 5 and 6).
+fn closing_of(stored: &StoredBasket, manage: bool) -> Option<BasketClosing> {
+    let close = stored.closed_on.is_none();
+    (manage && !(close && stored.basket.standing)).then(|| BasketClosing {
+        action: format!(
+            "{}/{}",
+            basket_page(stored.id),
+            if close { "fechar" } else { "reabrir" }
+        ),
+        row_version: stored.row_version,
+        close,
+    })
 }
 
 /// The rows and totals of basket `id`'s lines; `None` when the library keeps no lines.
@@ -836,6 +886,15 @@ pub(crate) async fn show(
     if params.line_removed.is_some() {
         notices.push(ok(t.get("basket-line-removed")));
     }
+    if params.fechada.is_some() {
+        notices.push(ok(t.get("basket-closed-now")));
+    }
+    if params.reaberta.is_some() {
+        notices.push(ok(t.get("basket-reopened")));
+    }
+    if params.enviado.is_some() {
+        notices.push(ok(t.get("basket-order-mail-sent")));
+    }
     basket_page_of(&state, &opened, stored, None, notices, None).await
 }
 
@@ -894,6 +953,64 @@ pub(crate) async fn users(
     changed(&state, &opened, id, command, "usuarios", None).await
 }
 
+/// `POST /equipe/aquisicao/cestas/{id}/fechar` (item 5): closes the basket.
+pub(crate) async fn close(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Path(id): Path<i64>,
+    Form(pairs): Form<Vec<(String, String)>>,
+) -> Response {
+    let today = today(&state);
+    closing(state, headers, id, pairs, |id, row_version| {
+        (
+            BasketCommand::Close {
+                id,
+                row_version,
+                today,
+            },
+            "fechada",
+        )
+    })
+    .await
+}
+
+/// `POST /equipe/aquisicao/cestas/{id}/reabrir` (item 6): reopens the basket.
+pub(crate) async fn reopen(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Path(id): Path<i64>,
+    Form(pairs): Form<Vec<(String, String)>>,
+) -> Response {
+    closing(state, headers, id, pairs, |id, row_version| {
+        (BasketCommand::Reopen { id, row_version }, "reaberta")
+    })
+    .await
+}
+
+/// Sends the closing or reopening `command` makes of basket `id` and the version posted.
+async fn closing(
+    state: AppState,
+    headers: HeaderMap,
+    id: i64,
+    pairs: Vec<(String, String)>,
+    command: impl FnOnce(BasketId, i64) -> (BasketCommand, &'static str),
+) -> Response {
+    let opened = match open(&state, &headers) {
+        Ok(opened) => opened,
+        Err(response) => return *response,
+    };
+    let posted = match posted_form(&opened.session, pairs) {
+        Ok(posted) => posted,
+        Err(response) => return *response,
+    };
+    let Some(row_version) = posted.row_version else {
+        return StatusCode::BAD_REQUEST.into_response();
+    };
+    let id = BasketId(id);
+    let (command, flag) = command(id, row_version);
+    changed(&state, &opened, id, command, flag, None).await
+}
+
 /// Sends a change of basket `id`: back to its page with `flag` when saved, or the page
 /// with the refusal and `posted` kept.
 async fn changed(
@@ -905,7 +1022,7 @@ async fn changed(
     posted: Option<Posted>,
 ) -> Response {
     match send(opened, command).await {
-        Ok(Ok(BasketOutput::Saved { .. })) => {
+        Ok(Ok(BasketOutput::Saved { .. } | BasketOutput::OrderMailed(_))) => {
             Redirect::to(&format!("{}?{flag}=1", basket_page(id))).into_response()
         }
         Ok(Err(BasketChangeRefusal::Unknown(_))) => StatusCode::NOT_FOUND.into_response(),

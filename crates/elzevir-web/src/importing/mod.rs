@@ -308,6 +308,11 @@ pub(crate) fn routes() -> Router<AppState> {
             post(mixed::review).layer(DefaultBodyLimit::max(256 * 1024)),
         )
         .route("/equipe/acervo/importar/{id}", get(batch))
+        // The record's "Import origin" panel, beside its History.
+        .route(
+            "/equipe/acervo/instancia/{id}/origem",
+            get(crate::history::instance_origin),
+        )
         .route("/equipe/acervo/importar/modelo/{format}", get(model))
         .route("/equipe/acervo/importar/{id}/resultado", get(result))
         .route("/equipe/acervo/importar/{id}/regra", post(rule))
@@ -319,6 +324,10 @@ pub(crate) fn routes() -> Router<AppState> {
             "/equipe/acervo/importar/{id}/receita",
             get(recipes::download)
                 .merge(post(recipes::review).layer(DefaultBodyLimit::max(1024 * 1024))),
+        )
+        .route(
+            "/equipe/acervo/importar/{id}/receita/gravar",
+            post(recipes::write).layer(DefaultBodyLimit::max(1024 * 1024)),
         )
         .route(
             "/equipe/acervo/importar/{id}/inspecionar",

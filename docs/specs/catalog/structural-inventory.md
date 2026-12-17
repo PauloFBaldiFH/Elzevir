@@ -619,3 +619,24 @@ What this means for a column with no other veto:
 The false-positive rates on synthetic numeric columns are in the
 [import evidence](../../evidence/import-v4/README.md#identifier-detector-false-positives-step-4i);
 no column without an identifier heading reached `likely`.
+
+### Definition `identifiers-3`
+
+Definition `identifiers-3` keeps every weight, threshold and veto of
+`identifiers-2`, so its scores and false-positive rates still hold. It adds
+the personal-data rules that a recipe rehearsal applies to `preserve`
+columns ([import recipe](import-recipe.md#keeping-preserved-cells-and-lineage),
+point 6). The cell is trimmed and read whole; a value inside a longer text
+never counts.
+
+| Kind | Reads as personal data when the cell is |
+|---|---|
+| E-mail | one `@` between a local part and a domain, neither with spaces, the domain holding a dot between non-empty labels |
+| CPF | 11 digits, bare or as `000.000.000-00`, not all the same digit, with both mod-11 check digits valid |
+| Phone | a leading `+` or an area code of 1 to 4 digits in brackets, then digits separated only by spaces, hyphens, dots or brackets, 8 to 13 digits in all with the area code |
+
+A phone whose digits form a valid ISBN-10, ISBN-13 or ISSN never counts.
+A column is refused when the personal cells are more than half of its
+non-blank cells; a cell equal to one of the column's missing-value tokens is
+blank. Exactly half is not refused, and a column with no non-blank cell
+never is.

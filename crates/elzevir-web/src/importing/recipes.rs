@@ -8,9 +8,11 @@ use axum::response::{IntoResponse, Response};
 use elzevir_app::import::batches::{
     BatchCommand, BatchError, BatchReply, RecipeReview, SourceReview,
 };
+use elzevir_app::import::recipe::write::{Change, Matching, OnMatch, PageReview, WriteRequest};
 use elzevir_app::import::recipe::{Recipe, Status};
 use elzevir_app::import::sheet;
-use elzevir_web_templates::{ImportView, RecipeView};
+use elzevir_domain::catalog::MatchRule;
+use elzevir_web_templates::{ImportView, RecipeView, RecipeWriteView};
 use std::collections::BTreeMap;
 
 /// A posted recipe with optional column destinations that replace its own.
@@ -97,6 +99,193 @@ pub(super) async fn review(
     }
 }
 
+/// A posted request to review, or to confirm, the next recipe page.
+struct WriteForm {
+    revision: u64,
+    request: WriteRequest,
+}
+
+/// Reads the write form once: a repeated, unknown or out-of-range field refuses it.
+fn write_submission(form: Vec<(String, String)>) -> Result<WriteForm, String> {
+    let invalid = "invalid recipe form";
+    let mut fields = BTreeMap::new();
+    for (key, value) in form {
+        if fields.insert(key, value).is_some() {
+            return Err(invalid.into());
+        }
+    }
+    // The handler checked the token before the form was read.
+    fields.remove("csrf");
+    let revision = fields
+        .remove("revision")
+        .ok_or(invalid)?
+        .parse()
+        .map_err(|_| invalid)?;
+    let text = fields.remove("recipe").ok_or(invalid)?;
+    let recipe = Recipe::parse(text.as_bytes()).map_err(|error| error.to_string())?;
+    let matching = match fields.remove("match").as_deref() {
+        None | Some("default") => Matching::Default,
+        Some("isbn") => Matching::Isbn,
+        Some("issn") => Matching::Issn,
+        Some("none") => Matching::None,
+        Some(_) => return Err(invalid.into()),
+    };
+    let on_match = match fields.remove("create").as_deref() {
+        None => OnMatch::Keep,
+        Some("on") => OnMatch::Create,
+        Some(_) => return Err(invalid.into()),
+    };
+    let approval = fields.remove("approval");
+    if !fields.is_empty() {
+        return Err(invalid.into());
+    }
+    Ok(WriteForm {
+        revision,
+        request: WriteRequest {
+            recipe,
+            matching,
+            on_match,
+            approval,
+        },
+    })
+}
+
+/// Reviews the next page of an offerable recipe, or writes it when the form
+/// carries the stamp of that review.
+pub(super) async fn write(
+    State(state): State<AppState>,
+    session: ImportSession,
+    Path(id): Path<String>,
+    Form(form): Form<Vec<(String, String)>>,
+) -> Response {
+    let csrf = form
+        .iter()
+        .find(|(key, _)| key == "csrf")
+        .map(|(_, v)| v.as_str());
+    if !session.can_inventory_sources()
+        || !csrf.is_some_and(|c| tokens_match(&session.active.csrf, c))
+    {
+        return session.error(&state, StatusCode::FORBIDDEN, "import-forbidden", None);
+    }
+    let form = match write_submission(form) {
+        Ok(form) => form,
+        Err(err) => return session.failure(&state, BatchError::Invalid(err)),
+    };
+    let request = form.request;
+    let Some(canonical) = request
+        .recipe
+        .canonical()
+        .ok()
+        .and_then(|bytes| String::from_utf8(bytes).ok())
+    else {
+        return session.failure(
+            &state,
+            BatchError::Unavailable("cannot write the canonical recipe".into()),
+        );
+    };
+    let picked = (request.matching, request.on_match);
+    match session
+        .run(BatchCommand::RecipeWrite(
+            id.clone(),
+            form.revision,
+            Box::new(request),
+        ))
+        .await
+    {
+        Ok(BatchReply::RecipeWrite(review)) => {
+            let view = present_page(id, form.revision, canonical, picked, *review);
+            session.page(
+                &state,
+                ImportView::RecipeWrite(Box::new(view)),
+                StatusCode::OK,
+                None,
+                None,
+            )
+        }
+        Err(err) => session.failure(&state, err),
+        Ok(_) => session.error(
+            &state,
+            StatusCode::SERVICE_UNAVAILABLE,
+            "import-unavailable",
+            None,
+        ),
+    }
+}
+
+/// Shapes one page review for the staff screen.
+fn present_page(
+    batch: String,
+    revision: u64,
+    canonical: String,
+    (matching, on_match): (Matching, OnMatch),
+    page: PageReview,
+) -> RecipeWriteView {
+    let review = page.review;
+    let counts = &review.counts;
+    let rule = match review.choice.rule {
+        Some(MatchRule::Isbn) => "import-recipe-match-isbn",
+        Some(MatchRule::Issn) => "import-recipe-match-issn",
+        // A recipe's choice never holds the Koha record-number rule.
+        Some(MatchRule::KohaBiblionumber) | None => "import-recipe-match-none",
+    };
+    RecipeWriteView {
+        batch,
+        revision,
+        canonical,
+        matching: match matching {
+            Matching::Default => "default",
+            Matching::Isbn => "isbn",
+            Matching::Issn => "issn",
+            Matching::None => "none",
+        },
+        create: on_match == OnMatch::Create,
+        rule,
+        committed: review.page.committed,
+        end: review.page.end,
+        total: review.page.total,
+        counts: vec![
+            ("import-recipe-new", counts.new),
+            ("import-recipe-imported", counts.imported),
+            ("import-recipe-differs", counts.differs),
+            ("import-recipe-matched", counts.matched),
+            ("import-recipe-refused", counts.refused),
+            ("import-recipe-blank", counts.blank),
+            (
+                "import-recipe-preserved",
+                u64::try_from(counts.preserved_columns).unwrap_or(u64::MAX),
+            ),
+            (
+                "import-recipe-other-members",
+                u64::try_from(counts.other_members).unwrap_or(u64::MAX),
+            ),
+        ],
+        differs: review
+            .differs
+            .iter()
+            .map(|listed| {
+                let change = listed.change.map(|change| match change {
+                    Change::EditedInElzevir => "import-recipe-edited-here",
+                    Change::ChangedInSource => "import-recipe-changed-source",
+                });
+                (listed.row, listed.properties.join(", "), change)
+            })
+            .collect(),
+        refused: review.refused.iter().map(|listed| listed.row).collect(),
+        preserved: review
+            .preserved
+            .iter()
+            .map(|kept| (kept.header.clone(), kept.cells))
+            .collect(),
+        sample: review
+            .sample
+            .iter()
+            .map(|record| record.work_title.clone())
+            .collect(),
+        stamp: page.stamp,
+        written: page.written.map(|written| (written.created, written.bound)),
+    }
+}
+
 /// Downloads the canonical recipe last rehearsed against the batch.
 pub(super) async fn download(
     State(state): State<AppState>,
@@ -179,6 +368,11 @@ fn present(review: SourceReview<RecipeReview>) -> Result<RecipeView, BatchError>
             .references
             .iter()
             .map(|r| (r.member, r.index, r.blank, r.unresolved))
+            .collect(),
+        personal: rehearsal
+            .personal
+            .iter()
+            .map(|column| (column.position, column.header.clone()))
             .collect(),
         offerable: review.report.offerable,
         canonical,

@@ -905,7 +905,9 @@ fn iri_base(state: &AppState, headers: &HeaderMap) -> Option<IriBase> {
 }
 
 /// The staff's records with the address a deposit's `856` is written with: the configured
-/// public address, else the requested host (docs/specs/repository/deposit.md, item 26).
+/// public address, else the requested host (docs/specs/repository/deposit.md, item 26);
+/// with the imports' preserved cells only for a session that may catalogue
+/// (docs/specs/catalog/import-recipe.md, Keeping preserved cells and lineage, point 8).
 pub(crate) fn addressed_records(
     state: &AppState,
     headers: &HeaderMap,
@@ -916,7 +918,15 @@ pub(crate) fn addressed_records(
         .public_address
         .clone()
         .or_else(|| request_origin(state, headers));
-    Addressed::new(Arc::clone(&state.inner.staff_ports.records), address)
+    let records = Addressed::new(Arc::clone(&state.inner.staff_ports.records), address);
+    // Preserved import cells are for cataloguers, as the "Import origin" panel is.
+    let cataloguer = current_session(state, headers)
+        .is_some_and(|session| session.identity.can(Permission::Cataloguing));
+    if cataloguer {
+        records
+    } else {
+        records.without_preserved()
+    }
 }
 
 /// `https://` (or `http://` without secure cookies) and the requested host. A host with

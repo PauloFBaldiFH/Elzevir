@@ -1,0 +1,4 @@
+{% if rows.is_empty() %}<p class="history-empty">{{ t.get("import-origin-empty") }}</p>{% else %}<ol class="history-list import-origin">
+  {% for row in rows %}<li><time class="history-when" datetime="{{ row.at }}">{{ row.when }}</time> <span class="history-who">{{ row.who }}</span> <span class="history-what">{{ row.origin }}</span>
+    <dl class="import-origin-cells">{% for (header, value) in row.identity %}<dt>{{ t.get("import-origin-key") }} {{ header }}</dt><dd>{{ value }}</dd>{% endfor %}{% for (header, value) in row.preserved %}<dt>{{ header }}</dt><dd>{{ value }}</dd>{% endfor %}</dl></li>
+  {% endfor %}</ol>{% endif %}
