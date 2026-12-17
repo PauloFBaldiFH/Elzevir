@@ -678,7 +678,9 @@ struct OpacExtras {
     /// The staff's "Look for covers", when Open Library or the Archive is a source.
     cover_finder: Option<cover_finder::NetworkFinder>,
     /// The mail server of claims of serial issues, when the library has one.
-    claims: Option<notice_mail::ClaimMailer>,
+    claims: Option<notice_mail::VendorMailer>,
+    /// The mail server of baskets' orders, when the library has one.
+    orders: Option<notice_mail::VendorMailer>,
 }
 
 impl OpacExtras {
@@ -700,7 +702,8 @@ impl OpacExtras {
             suggestions: loaded.suggestions.clone(),
             registration,
             cover_finder: cover_finder::NetworkFinder::of(&loaded.covers),
-            claims: notice_mail::ClaimMailer::of(loaded, instance),
+            claims: notice_mail::VendorMailer::claims(loaded, instance),
+            orders: notice_mail::VendorMailer::orders(loaded, instance),
         }
     }
 
@@ -725,6 +728,10 @@ impl OpacExtras {
         };
         let state = match self.claims {
             Some(mail) => state.with_claim_mail(Arc::new(mail)),
+            None => state,
+        };
+        let state = match self.orders {
+            Some(mail) => state.with_order_mail(Arc::new(mail)),
             None => state,
         };
         let Some((names, mail)) = self.registration else {

@@ -1,0 +1,168 @@
+name: Dev build
+
+# Test downloads (distribution.md, "Test builds"): a button under Actions that
+# compiles elzevir from the chosen branch for Windows and Linux, x86_64 and
+# ARM64, and publishes the packages under the fixed `dev-build` pre-release, so
+# the download addresses never change. It is not a release: the tag is not
+# SemVer, so installers and updates never offer it.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# One build at a time; a second click waits instead of cancelling a publish
+# halfway through.
+concurrency:
+  group: dev-build
+  cancel-in-progress: false
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: '0'
+
+jobs:
+  build:
+    name: Package (${{ matrix.name }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # Static musl programs run on any Linux distribution.
+          - { name: linux-x86_64, os: ubuntu-24.04, target: x86_64-unknown-linux-musl }
+          - { name: linux-arm64, os: ubuntu-24.04-arm, target: aarch64-unknown-linux-musl }
+          - { name: windows-x86_64, os: windows-2025, target: x86_64-pc-windows-msvc }
+          - { name: windows-arm64, os: windows-11-arm, target: aarch64-pc-windows-msvc }
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install toolchain and target
+        shell: bash
+        run: |
+          rustup toolchain install
+          rustup target add '${{ matrix.target }}'
+      - name: Install musl compiler
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install --yes musl-tools
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: dev-build-${{ matrix.target }}
+      - name: Build
+        env:
+          CC_x86_64_unknown_linux_musl: musl-gcc
+          CC_aarch64_unknown_linux_musl: musl-gcc
+          CARGO_TARGET_X86_64_UNKNOWN_LINUX_MUSL_LINKER: musl-gcc
+          CARGO_TARGET_AARCH64_UNKNOWN_LINUX_MUSL_LINKER: musl-gcc
+          RUSTFLAGS: ${{ runner.os == 'Windows' && '-C target-feature=+crt-static' || '' }}
+        # Windows also gets elzevir-tray.exe, which starts the tray without a console window.
+        run: cargo build --release --locked --package elzevir --bin elzevir ${{ runner.os == 'Windows' && '--bin elzevir-tray' || '' }} --target ${{ matrix.target }}
+      - name: Read the version the program reports
+        shell: bash
+        run: |
+          version="$(sed -n 's/^version = "\([0-9][^"]*\)"/\1/p' Cargo.toml | head -n 1)"
+          test -n "$version"
+          echo "PROGRAM_VERSION=v$version" >> "$GITHUB_ENV"
+      - name: Package Linux
+        if: runner.os == 'Linux'
+        shell: bash
+        env:
+          BUILD_NAME: ${{ matrix.name }}
+          BUILD_TARGET: ${{ matrix.target }}
+        run: |
+          mkdir -p package dist
+          cp "target/$BUILD_TARGET/release/elzevir" README.md LICENSE package/
+          printf '\nThird-party notice for x25519-dalek\n\n' >> package/LICENSE
+          cat vendor/x25519-dalek/LICENSE >> package/LICENSE
+          archive="dist/elzevir-$BUILD_NAME.tar.gz"
+          tar -C package -czf "$archive" elzevir README.md LICENSE
+          extracted=$(mktemp -d)
+          tar -C "$extracted" -xzf "$archive"
+          python3 tools/smoke-release.py "$extracted/elzevir" "$PROGRAM_VERSION"
+      - name: Package Windows
+        if: runner.os == 'Windows'
+        shell: pwsh
+        env:
+          BUILD_NAME: ${{ matrix.name }}
+          BUILD_TARGET: ${{ matrix.target }}
+        run: |
+          New-Item -ItemType Directory package, dist | Out-Null
+          Copy-Item "target/$env:BUILD_TARGET/release/elzevir.exe", "target/$env:BUILD_TARGET/release/elzevir-tray.exe", README.md, LICENSE package/
+          Add-Content -LiteralPath package/LICENSE -Value "`nThird-party notice for x25519-dalek`n"
+          Get-Content -Raw vendor/x25519-dalek/LICENSE | Add-Content -LiteralPath package/LICENSE
+          $archive = "dist/elzevir-$env:BUILD_NAME.zip"
+          Compress-Archive -Path package/* -DestinationPath $archive
+          $extracted = Join-Path $env:RUNNER_TEMP 'elzevir-dev-build'
+          Expand-Archive -LiteralPath $archive -DestinationPath $extracted
+          python tools/smoke-release.py (Join-Path $extracted 'elzevir.exe') $env:PROGRAM_VERSION
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dev-build-${{ matrix.name }}
+          path: dist/*
+          if-no-files-found: error
+          retention-days: 7
+
+  publish:
+    name: Publish the dev-build downloads
+    needs: build
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: dev-build-*
+          merge-multiple: true
+          path: dist
+      - name: Verify the packages and write the notes
+        env:
+          BUILD_BRANCH: ${{ github.ref_name }}
+          BUILD_COMMIT: ${{ github.sha }}
+          REPOSITORY: ${{ github.repository }}
+        run: |
+          for package in windows-x86_64.zip windows-arm64.zip linux-x86_64.tar.gz linux-arm64.tar.gz; do
+            test -s "dist/elzevir-$package"
+          done
+          (cd dist && sha256sum elzevir-* > SHA256SUMS && sha256sum --check SHA256SUMS)
+          version="$(sed -n 's/^version = "\([0-9][^"]*\)"/\1/p' Cargo.toml | head -n 1)"
+          download="https://github.com/$REPOSITORY/releases/download/dev-build"
+          {
+            echo "Test build of \`$BUILD_BRANCH\` at $BUILD_COMMIT, compiled $(date -u '+%Y-%m-%d %H:%M UTC')."
+            echo "The program reports version $version. This is not an official release:"
+            echo "installers and \`elzevir update\` never offer it."
+            echo
+            echo "| System | Download |"
+            echo "| --- | --- |"
+            echo "| Windows x86_64 | [elzevir-windows-x86_64.zip]($download/elzevir-windows-x86_64.zip) |"
+            echo "| Windows ARM64 | [elzevir-windows-arm64.zip]($download/elzevir-windows-arm64.zip) |"
+            echo "| Linux x86_64 | [elzevir-linux-x86_64.tar.gz]($download/elzevir-linux-x86_64.tar.gz) |"
+            echo "| Linux ARM64 | [elzevir-linux-arm64.tar.gz]($download/elzevir-linux-arm64.tar.gz) |"
+            echo
+            echo "\`SHA256SUMS\` holds the checksum of each file."
+          } > notes.md
+      - name: Move the dev-build tag and replace the files
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BUILD_BRANCH: ${{ github.ref_name }}
+          BUILD_COMMIT: ${{ github.sha }}
+          REPOSITORY: ${{ github.repository }}
+        run: |
+          title="Dev build ($BUILD_BRANCH, ${BUILD_COMMIT:0:7})"
+          if gh api "repos/$REPOSITORY/git/ref/tags/dev-build" > /dev/null 2>&1; then
+            gh api --method PATCH "repos/$REPOSITORY/git/refs/tags/dev-build" -f sha="$BUILD_COMMIT" -F force=true > /dev/null
+          else
+            gh api --method POST "repos/$REPOSITORY/git/refs" -f ref=refs/tags/dev-build -f sha="$BUILD_COMMIT" > /dev/null
+          fi
+          if gh release view dev-build > /dev/null 2>&1; then
+            # Same names, so the addresses stay; anything an older build had
+            # that this one does not is removed.
+            gh release upload dev-build dist/* --clobber
+            gh release view dev-build --json assets --jq '.assets[].name' | while IFS= read -r name; do
+              if [[ ! -e "dist/$name" ]]; then
+                gh release delete-asset dev-build "$name" --yes
+              fi
+            done
+            gh release edit dev-build --title "$title" --notes-file notes.md --prerelease --latest=false
+          else
+            gh release create dev-build --verify-tag --prerelease --latest=false --title "$title" --notes-file notes.md dist/*
+          fi

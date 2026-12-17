@@ -759,6 +759,12 @@ struct Acquisitions {
     /// `MarcItemFieldsToOrder`).
     #[serde(default)]
     marc_order: elzevir_app::order_file::MarcOrderMapping,
+    /// The sender of baskets' orders to vendors; `[notices.email] from` when absent
+    /// (docs/specs/acquisitions/orders.md, item 8; Koha: `AcquisitionsDefaultEmailAddress`).
+    orders_from: Option<String>,
+    /// Where vendors' replies to orders go; nowhere else when absent (Koha:
+    /// `AcquisitionsDefaultReplyTo`).
+    orders_reply_to: Option<String>,
 }
 
 impl Acquisitions {
@@ -768,6 +774,17 @@ impl Acquisitions {
             include_tax: self.fund_values_include_tax.unwrap_or(true),
             rounding: self.price_rounding.unwrap_or_default(),
         }
+    }
+
+    /// The sender and the reply address of orders, or why one in `path` is not an e-mail
+    /// address.
+    fn order_addresses(&self, path: &Path) -> Result<SenderAddresses, String> {
+        sender_addresses(
+            path,
+            "acquisitions",
+            ("orders_from", self.orders_from.as_deref()),
+            ("orders_reply_to", self.orders_reply_to.as_deref()),
+        )
     }
 
     /// When Items are made, on ordering where absent as Koha's default.
@@ -828,24 +845,13 @@ impl Serials {
 
     /// The sender and the reply address of claims, or why one in `path` is not an e-mail
     /// address.
-    fn claim_addresses(&self, path: &Path) -> Result<ClaimAddresses, String> {
-        let read = |value: &Option<String>, name: &str| {
-            value
-                .as_deref()
-                .map(|text| {
-                    text.parse().map_err(|_| {
-                        format!(
-                            "{}: serials: {name} is not an e-mail address: {text}",
-                            path.display()
-                        )
-                    })
-                })
-                .transpose()
-        };
-        Ok(ClaimAddresses {
-            from: read(&self.claims_from, "claims_from")?,
-            reply_to: read(&self.claims_reply_to, "claims_reply_to")?,
-        })
+    fn claim_addresses(&self, path: &Path) -> Result<SenderAddresses, String> {
+        sender_addresses(
+            path,
+            "serials",
+            ("claims_from", self.claims_from.as_deref()),
+            ("claims_reply_to", self.claims_reply_to.as_deref()),
+        )
     }
 }
 
@@ -876,9 +882,36 @@ fn issue_counts(config: &Config, path: &Path) -> Result<IssueCounts, String> {
     })
 }
 
-/// The addresses of claims to vendors, from `[serials]`.
+/// The sender `from` and the reply address `reply_to` of section `section`, each named and
+/// typed, or why one in `path` is not an e-mail address.
+fn sender_addresses(
+    path: &Path,
+    section: &str,
+    from: (&str, Option<&str>),
+    reply_to: (&str, Option<&str>),
+) -> Result<SenderAddresses, String> {
+    let read = |(name, value): (&str, Option<&str>)| {
+        value
+            .map(|text| {
+                text.parse().map_err(|_| {
+                    format!(
+                        "{}: {section}: {name} is not an e-mail address: {text}",
+                        path.display()
+                    )
+                })
+            })
+            .transpose()
+    };
+    Ok(SenderAddresses {
+        from: read(from)?,
+        reply_to: read(reply_to)?,
+    })
+}
+
+/// The addresses of mail sent at once to vendors: claims from `[serials]`, orders from
+/// `[acquisitions]`.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
-pub(crate) struct ClaimAddresses {
+pub(crate) struct SenderAddresses {
     /// The sender in place of the notices' one.
     pub(crate) from: Option<lettre::message::Mailbox>,
     /// The reply address.
@@ -963,7 +996,9 @@ pub(crate) struct Loaded {
     /// How many latest issues the staff and OPAC records show.
     pub(crate) issue_counts: IssueCounts,
     /// The sender and the reply address of claims to vendors.
-    pub(crate) claim_addresses: ClaimAddresses,
+    pub(crate) claim_addresses: SenderAddresses,
+    /// The sender and the reply address of baskets' orders to vendors.
+    pub(crate) order_addresses: SenderAddresses,
     /// How acquisitions sum and round prices.
     pub(crate) fund_values: elzevir_domain::acquisitions::totals::FundValues,
     /// When the Items of a basket that names no moment are made.
@@ -1098,15 +1133,7 @@ pub(crate) fn from_text(
         .map(LongOverdue::settings)
         .transpose()
         .map_err(|e| format!("{}: circulation.long_overdue: {e}", path.display()))?;
-    let retention = elzevir_app::patrons::Retention {
-        reading_history_days: config.privacy.reading_history_days,
-        anonymize_expired_days: config.privacy.anonymize_expired_days,
-        suggestions_days: config
-            .suggestions
-            .keep_days()
-            .map_err(|e| format!("{}: {e}", path.display()))?,
-        ..elzevir_app::patrons::Retention::default()
-    };
+    let retention = retention(&config, path)?;
     let (mail, numbers, phone) = config.notices.settings(path)?;
     let (password_reset, self_registration, list_sharing) = config
         .opac
@@ -1160,6 +1187,7 @@ pub(crate) fn from_text(
         routing: config.serials.routing(),
         issue_counts,
         claim_addresses: config.serials.claim_addresses(path)?,
+        order_addresses: config.acquisitions.order_addresses(path)?,
         fund_values: config.acquisitions.fund_values(),
         items_made: config.acquisitions.items_made(),
         marc_order: config.acquisitions.marc_order.clone(),
@@ -1183,6 +1211,20 @@ pub(crate) fn from_text(
         oai,
         sru,
         z3950,
+    })
+}
+
+/// How long patrons' data is kept, from `[privacy]` and `[suggestions]`, or why a
+/// period in `path` does not read.
+fn retention(config: &Config, path: &Path) -> Result<elzevir_app::patrons::Retention, String> {
+    Ok(elzevir_app::patrons::Retention {
+        reading_history_days: config.privacy.reading_history_days,
+        anonymize_expired_days: config.privacy.anonymize_expired_days,
+        suggestions_days: config
+            .suggestions
+            .keep_days()
+            .map_err(|e| format!("{}: {e}", path.display()))?,
+        ..elzevir_app::patrons::Retention::default()
     })
 }
 
@@ -1650,7 +1692,7 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         assert_eq!(
             load(dir.path()).unwrap().claim_addresses,
-            ClaimAddresses::default()
+            SenderAddresses::default()
         );
         std::fs::write(
             dir.path().join("elzevir.toml"),
@@ -1673,6 +1715,39 @@ mod tests {
         .unwrap();
         let refused = load(dir.path()).unwrap_err();
         assert!(refused.contains("claims_reply_to"), "{refused}");
+    }
+
+    #[test]
+    fn orders_go_from_and_reply_to_their_own_addresses_when_set() {
+        let dir = tempfile::tempdir().unwrap();
+        assert_eq!(
+            load(dir.path()).unwrap().order_addresses,
+            SenderAddresses::default()
+        );
+        std::fs::write(
+            dir.path().join("elzevir.toml"),
+            "[acquisitions]\norders_from = \"Compras <compras@example.org>\"\norders_reply_to = \"aquisicao@example.org\"\n",
+        )
+        .unwrap();
+        let addresses = load(dir.path()).unwrap().order_addresses;
+        assert_eq!(
+            addresses.from.unwrap().to_string(),
+            "Compras <compras@example.org>"
+        );
+        assert_eq!(
+            addresses.reply_to.unwrap().to_string(),
+            "aquisicao@example.org"
+        );
+        std::fs::write(
+            dir.path().join("elzevir.toml"),
+            "[acquisitions]\norders_from = \"no address\"\n",
+        )
+        .unwrap();
+        let refused = load(dir.path()).unwrap_err();
+        assert!(
+            refused.contains("acquisitions: orders_from is not an e-mail address"),
+            "{refused}"
+        );
     }
 
     #[test]

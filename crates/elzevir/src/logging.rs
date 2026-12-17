@@ -93,6 +93,9 @@ pub(crate) enum Event {
     /// A claim of serial issues did not go to the vendor; nothing was recorded, and never
     /// the addresses (docs/specs/serials/late-issues.md, item 14).
     ClaimMailFailed,
+    /// A basket's order did not go to the vendor; nothing was recorded, and never the
+    /// addresses (docs/specs/acquisitions/orders.md, item 8).
+    OrderMailFailed,
     /// One draft source answered the capture station (estacao-de-captura.md, item 15):
     /// its position in `elzevir.toml`, never its name or the query.
     DraftSourceAnswered {
@@ -161,6 +164,9 @@ fn mail_failed(instance: &str, event: Event) {
         Event::ClaimMailFailed => {
             tracing::error!(target: TARGET, institution = "local", instance, event = "serials.claim_mail_failed", "serial claim mail not sent; nothing was recorded");
         }
+        Event::OrderMailFailed => {
+            tracing::error!(target: TARGET, institution = "local", instance, event = "acquisitions.order_mail_failed", "basket order mail not sent; nothing was recorded");
+        }
         _ => {
             tracing::error!(target: TARGET, institution = "local", instance, event = "patrons.recovery_mail_failed", "password recovery mail not sent; the link was taken back");
         }
@@ -228,6 +234,21 @@ fn late_issues(instance: &str, event: LateEvent) {
     }
 }
 
+/// What the indexer did: a batch committed, failed or its worker panicked.
+fn indexer(instance: &str, event: Event) {
+    match event {
+        Event::IndexerCommitted { effects } => {
+            tracing::info!(target: TARGET, institution = "local", instance, event = "indexer.committed", effects, "index batch committed");
+        }
+        Event::IndexerFailed => {
+            tracing::warn!(target: TARGET, institution = "local", instance, event = "indexer.failed", "indexing failed; retry scheduled");
+        }
+        _ => {
+            tracing::warn!(target: TARGET, institution = "local", instance, event = "indexer.panicked", "indexer worker panicked");
+        }
+    }
+}
+
 pub(crate) fn emit(instance: &str, event: Event) {
     match event {
         Event::ServerStarted | Event::ServerStopped | Event::ServerFailed => {
@@ -236,14 +257,8 @@ pub(crate) fn emit(instance: &str, event: Event) {
         Event::CaptureUnavailable => {
             tracing::warn!(target: TARGET, institution = "local", instance, event = "catalog.capture_unavailable", "staff photo capture unavailable at startup");
         }
-        Event::IndexerCommitted { effects } => {
-            tracing::info!(target: TARGET, institution = "local", instance, event = "indexer.committed", effects, "index batch committed");
-        }
-        Event::IndexerFailed => {
-            tracing::warn!(target: TARGET, institution = "local", instance, event = "indexer.failed", "indexing failed; retry scheduled");
-        }
-        Event::IndexerPanicked => {
-            tracing::warn!(target: TARGET, institution = "local", instance, event = "indexer.panicked", "indexer worker panicked");
+        Event::IndexerCommitted { .. } | Event::IndexerFailed | Event::IndexerPanicked => {
+            indexer(instance, event);
         }
         Event::AdminHandlerFailed => {
             tracing::warn!(target: TARGET, institution = "local", instance, event = "admin.handler_failed", "administrative handler failed");
@@ -323,7 +338,10 @@ pub(crate) fn emit(instance: &str, event: Event) {
         Event::NoticesSendFailed { by } => {
             tracing::warn!(target: TARGET, institution = "local", instance, event = "notices.send_failed", by, "notices not sent; tried again in 15 minutes");
         }
-        Event::RecoveryMailFailed | Event::RegistrationMailFailed | Event::ClaimMailFailed => {
+        Event::RecoveryMailFailed
+        | Event::RegistrationMailFailed
+        | Event::ClaimMailFailed
+        | Event::OrderMailFailed => {
             mail_failed(instance, event);
         }
         Event::RuntimeCleanupFailed => runtime_cleanup_failed(instance),

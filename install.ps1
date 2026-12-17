@@ -67,16 +67,19 @@ function Get-ElzevirLatest([string] $Repository) {
         $tag = $resolved.Substring($prefix.Length)
     } elseif ($resolved -ceq "$Repository/releases") {
         # No stable release yet: /latest skips pre-releases, so ask the API for
-        # the newest published one instead of pinning an old tag.
+        # the newest published one instead of pinning an old tag. Tags outside
+        # SemVer, such as the test build's dev-build, are skipped.
         $api = $Repository.Replace('https://github.com/', 'https://api.github.com/repos/')
-        $listing = Get-ElzevirResponse -Uri "$api/releases?per_page=1"
+        $listing = Get-ElzevirResponse -Uri "$api/releases?per_page=10"
         try {
             if ($listing.ContentLength -gt 1048576) { throw 'Release listing exceeds size limit' }
             $reader = New-Object IO.StreamReader($listing.GetResponseStream())
             try { $json = $reader.ReadToEnd() | ConvertFrom-Json } finally { $reader.Dispose() }
         } finally { $listing.Dispose() }
         # Windows PowerShell 5.1 emits a JSON array as one object; enumerate it.
-        $newest = @($json | ForEach-Object { $_ }) | Select-Object -First 1
+        $newest = @($json | ForEach-Object { $_ }) |
+            Where-Object { -not $_.draft -and (Test-ElzevirVersion ([string]$_.tag_name)) } |
+            Select-Object -First 1
         if (-not $newest) { throw 'No published release; pass -Version vX.Y.Z' }
         $tag = [string]$newest.tag_name
     } else {
