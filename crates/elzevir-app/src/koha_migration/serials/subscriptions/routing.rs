@@ -78,19 +78,26 @@ pub(in crate::koha_migration) fn read(tables: &BTreeMap<Table, Vec<Row>>, plan: 
     }
 }
 
-/// The lists of `subscriptions` with their notes, and what does not come (item 20).
+/// The rows in Koha's order of each list: by ranking, an empty one first, then by
+/// `routingid`.
 ///
 /// Koha: `C4::Serials::getroutinglist` (`ORDER BY ranking ASC`: `MySQL` puts an empty
 /// ranking first; rows of the same ranking keep the order of `routingid`).
+#[must_use]
+pub fn routing_order(rows: &[KohaRoutingRow]) -> Vec<&KohaRoutingRow> {
+    let mut sorted: Vec<_> = rows.iter().collect();
+    sorted.sort_by_key(|row| (row.ranking.is_some(), row.ranking, row.id));
+    sorted
+}
+
+/// The lists of `subscriptions` with their notes, and what does not come (item 20).
 pub(super) fn by_subscription(
     rows: &[KohaRoutingRow],
     serials: &[KohaSerialRow],
     subscriptions: &BTreeSet<u64>,
 ) -> RoutingRead {
-    let mut sorted: Vec<_> = rows.iter().collect();
-    sorted.sort_by_key(|row| (row.ranking.is_some(), row.ranking, row.id));
     let mut read = RoutingRead::default();
-    for row in sorted {
+    for row in routing_order(rows) {
         let list = row
             .subscription
             .filter(|id| subscriptions.contains(id))

@@ -242,6 +242,27 @@ pub(crate) fn koha_alerts(
     Ok(found)
 }
 
+/// The patrons of each routing list in order, under the subscription's Koha number: their
+/// `borrowernumber`, or `#` and the Elzevir id (item 29).
+pub(crate) fn koha_routing_lists(
+    connection: &Connection,
+) -> rusqlite::Result<BTreeMap<String, Vec<String>>> {
+    let mut statement = connection.prepare(
+        "SELECT k.koha_key,
+                coalesce((SELECT koha_key FROM koha_keys WHERE kind = ?2 AND local_id = r.patron_id
+                          ORDER BY koha_key LIMIT 1), '#' || r.patron_id)
+         FROM koha_keys k JOIN routing_list_patrons r ON r.subscription_id = k.local_id
+         WHERE k.kind = ?1
+         ORDER BY k.koha_key, r.position",
+    )?;
+    let mut found: BTreeMap<String, Vec<String>> = BTreeMap::new();
+    let mut rows = statement.query(params![SUBSCRIPTION_KEY, Keyed::Patron as i64])?;
+    while let Some(row) = rows.next()? {
+        found.entry(row.get(0)?).or_default().push(row.get(1)?);
+    }
+    Ok(found)
+}
+
 /// The permissions of each staff account, by login (item 27).
 pub(crate) fn staff_permissions(
     connection: &Connection,

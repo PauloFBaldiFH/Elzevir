@@ -21,7 +21,7 @@ pub(in crate::koha_migration) mod alerts;
 pub(in crate::koha_migration) mod routing;
 
 pub use alerts::{KohaAlert, KohaAlertRow};
-pub use routing::{KohaRouting, KohaRoutingPlace, KohaRoutingRow};
+pub use routing::{KohaRouting, KohaRoutingPlace, KohaRoutingRow, routing_order};
 
 /// The letter Koha's own alerts use; another code has a text the library copies by hand
 /// (docs/specs/serials/history-and-alerts.md, item 30).

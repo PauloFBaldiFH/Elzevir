@@ -58,6 +58,7 @@ impl crate::ElzevirStore {
                 histories: crate::koha_serials_verify::koha_histories(connection)?,
                 alerts: crate::koha_serials_verify::koha_alerts(connection)?,
                 staff_permissions: crate::koha_serials_verify::staff_permissions(connection)?,
+                routing_lists: crate::koha_serials_verify::koha_routing_lists(connection)?,
             })
         })
     }
