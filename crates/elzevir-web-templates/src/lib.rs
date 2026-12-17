@@ -228,8 +228,9 @@ pub use staff_order_file::{
     OrderFileBatch, OrderFileChosen, OrderFileMade, OrderFileRecord, StaffOrderFile,
 };
 pub use staff_order_lines::{
-    BasketSumsRow, BasketTotalsView, OrderLineChoice, OrderLineDuplicate, OrderLineForm,
-    OrderLineItems, OrderLineRemoval, OrderLineRow, StaffOrderLine, StaffOrderLinePick,
+    BasketSumsRow, BasketTotalsView, OrderLineCancelling, OrderLineChoice, OrderLineDuplicate,
+    OrderLineForm, OrderLineItems, OrderLineRemoval, OrderLineRow, StaffOrderLine,
+    StaffOrderLinePick,
 };
 pub use staff_patrons::{
     AccountRow, AnonymizeSection, AsideForm, CategoryLine, DeskOption, ExtraInput, GuarantorRow,

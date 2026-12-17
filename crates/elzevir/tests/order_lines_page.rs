@@ -1483,3 +1483,73 @@ fn the_reasons_for_cancelling_are_kept_on_their_page() {
     let cataloguer = sign_in(address, "cat");
     assert_status(&get(address, &cataloguer, REASONS), 403);
 }
+
+/// Item 19: a line is cancelled from its page with a reason of the library's list, its
+/// record deleted on request; the page then shows when and why, and offers no form.
+#[test]
+fn a_line_is_cancelled_from_its_page() {
+    let data = tempfile::tempdir().unwrap();
+    let (basket, instance) = library(data.path());
+    let (_server, address) = start(data.path());
+    let buyer = sign_in(address, "compras");
+    let new_line = format!("/equipe/aquisicao/cestas/{}/linhas/nova", basket.0);
+    let line = line_is_added(address, &buyer, &new_line, instance);
+    let cancel = format!("{line}/cancelar");
+
+    let shown = get(address, &buyer, &line);
+    let page = body(&shown);
+    assert!(page.contains(&format!("action=\"{cancel}\"")), "{page}");
+    assert!(page.contains("Add reasons for cancelling"), "{page}");
+    let token = csrf(page);
+    post(
+        address,
+        &buyer,
+        REASONS,
+        &[("csrf", &token), ("name", "Esgotado")],
+    );
+    let reasons = get(address, &buyer, REASONS);
+    let reason = reason_id(body(&reasons), "Esgotado");
+
+    let colleague = sign_in(address, "colega");
+    let other = get(address, &colleague, &line);
+    assert!(!body(&other).contains(&format!("action=\"{cancel}\"")));
+    let stale = post(
+        address,
+        &buyer,
+        &cancel,
+        &[("csrf", &token), ("row_version", "9"), ("motivo", &reason)],
+    );
+    assert_status(&stale, 422);
+
+    let done = post(
+        address,
+        &buyer,
+        &cancel,
+        &[
+            ("csrf", &token),
+            ("row_version", "1"),
+            ("motivo", &reason),
+            ("apagar_registro", "1"),
+        ],
+    );
+    assert_status(&done, 200);
+    let page = body(&done);
+    for text in [
+        "The line is cancelled.",
+        "The record was deleted.",
+        "Cancelled on",
+        "Esgotado",
+        ">cancelled<",
+    ] {
+        assert!(page.contains(text), "{text}: {page}");
+    }
+    assert!(!page.contains(&format!("action=\"{cancel}\"")), "{page}");
+    let again = post(
+        address,
+        &buyer,
+        &cancel,
+        &[("csrf", &token), ("row_version", "2")],
+    );
+    assert_status(&again, 422);
+    assert!(body(&again).contains("This line is already cancelled."));
+}

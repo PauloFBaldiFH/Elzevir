@@ -813,6 +813,15 @@ impl OrderLines for ElzevirStore {
             .map_err(|error: rusqlite::Error| unavailable(&error))
     }
 
+    fn cancellation(
+        &self,
+        id: LineId,
+    ) -> Result<Option<elzevir_app::order_cancellations::LineCancelled>, LinesError> {
+        self.readers()
+            .read(|connection| crate::order_cancellations::cancellation(connection, id))
+            .map_err(|error: rusqlite::Error| unavailable(&error))
+    }
+
     fn line_choices(
         &self,
         staff: StaffId,
