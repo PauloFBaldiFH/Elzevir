@@ -6,8 +6,9 @@ use elzevir_app::acquisition_search::{
     LineDocument, LineDocuments, REINDEX_ORDER_LINE, SuggestionDocument,
 };
 use elzevir_app::baskets::BasketId;
-use elzevir_app::order_lines::LineId;
+use elzevir_app::order_lines::{FoundLine, LineId};
 use elzevir_app::search::SearchError;
+use elzevir_app::vendors::VendorId;
 use elzevir_domain::acquisitions::fund::FundId;
 use elzevir_domain::acquisitions::order_line::LineStatus;
 use elzevir_domain::catalog::{IdentifierKind, InstanceId};
@@ -88,6 +89,47 @@ fn document(connection: &Connection, id: LineId) -> rusqlite::Result<Option<Line
             .collect::<rusqlite::Result<Vec<String>>>()?;
     }
     Ok(Some(document))
+}
+
+/// The lines `ids` that still exist, in the order given, as a search lists them.
+pub(crate) fn found(connection: &Connection, ids: &[LineId]) -> rusqlite::Result<Vec<FoundLine>> {
+    let mut read = connection.prepare_cached(
+        "SELECT coalesce(i.title, d.title, ''), l.basket_id, b.name, b.vendor_id, v.name,
+                f.code, l.status, l.quantity, l.received, b.created_on
+         FROM order_lines l
+         JOIN baskets b ON b.id = l.basket_id
+         JOIN vendors v ON v.id = b.vendor_id
+         JOIN funds f ON f.id = l.fund_id
+         LEFT JOIN instances i ON i.id = l.instance_id
+         LEFT JOIN deleted_instances d ON d.id = l.deleted_instance_id
+         WHERE l.id = ?1",
+    )?;
+    let mut found = Vec::with_capacity(ids.len());
+    for &id in ids {
+        let line = read
+            .query_row([id.0], |row| {
+                let status: String = row.get(6)?;
+                let status = LineStatus::from_name(&status).ok_or_else(|| {
+                    rusqlite::Error::FromSqlConversionFailure(6, Type::Text, status.into())
+                })?;
+                Ok(FoundLine {
+                    id,
+                    title: row.get(0)?,
+                    basket: BasketId(row.get(1)?),
+                    basket_name: row.get(2)?,
+                    vendor: VendorId(row.get(3)?),
+                    vendor_name: row.get(4)?,
+                    fund_code: row.get(5)?,
+                    status,
+                    quantity: row.get(7)?,
+                    received: row.get(8)?,
+                    ordered_on: crate::baskets::day(row, 9)?,
+                })
+            })
+            .optional()?;
+        found.extend(line);
+    }
+    Ok(found)
 }
 
 impl<H: CommandHandler> LineDocuments for Store<H>

@@ -6390,6 +6390,32 @@ cancel-reasons-name = Nome do motivo
 cancel-reasons-new = Novo motivo
 cancel-reasons-saved = Salvo.
 cancel-reasons-link = Motivos de cancelamento de pedidos
+order-search-link = Buscar linhas de pedido
+order-search-title = Linhas de pedido
+order-search-hint = Encontre as linhas de todas as cestas por título, ISBN, fornecedor, cesta, fundo, situação ou dia do pedido. Todos os critérios informados devem valer; linhas canceladas só aparecem quando a situação as pede.
+order-search-field-title = Título
+order-search-field-isbn = ISBN
+order-search-field-vendor = Fornecedor
+order-search-field-basket = Nome ou número da cesta
+order-search-field-from = Pedido desde
+order-search-field-to = Pedido até
+order-search-any-fund = Qualquer fundo
+order-search-not-cancelled = Todas menos canceladas
+order-search-any-status = Qualquer situação
+order-search-submit = Buscar
+order-search-column-title = Título
+order-search-column-basket = Cesta
+order-search-column-copies = Recebidos
+order-search-column-ordered = Pedido em
+order-search-copies = { $received } de { $quantity }
+order-search-count = { $count ->
+    [0] Nenhuma linha encontrada.
+    [one] Uma linha encontrada.
+   *[other] { $count } linhas encontradas.
+}
+order-search-capped = Só as { $count } linhas mais novas aparecem; refine a busca para ver as outras.
+order-search-unavailable = O índice de busca não está disponível, então não dá para buscar linhas agora.
+order-search-bad-day = Um dia não foi entendido; escreva ano, mês e dia.
 cancel-reason-error-name = Um motivo precisa de um nome de 1 a 100 caracteres.
 cancel-reason-error-taken = Outro motivo já tem este nome.
 cancel-reason-error-unknown = Este motivo não está mais na lista.

@@ -127,6 +127,7 @@ mod order_line_cancel;
 mod order_line_items;
 mod order_line_pages;
 mod order_line_record;
+mod order_line_search;
 mod order_line_transfer;
 mod own_list_adding;
 mod own_list_invitation;
@@ -1652,6 +1653,7 @@ fn suggestion_routes() -> Router<AppState> {
             "/equipe/aquisicao/cestas/{id}/linhas/arquivo",
             get(order_file_page::show).post(order_file_page::make),
         )
+        .route("/equipe/aquisicao/linhas", get(order_line_search::search))
         .route(
             "/equipe/aquisicao/linhas/{id}",
             get(order_line_pages::show).post(order_line_pages::save),
