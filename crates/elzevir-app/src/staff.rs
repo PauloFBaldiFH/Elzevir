@@ -192,11 +192,15 @@ pub enum Permission {
     ///
     /// Koha: the `acquisition.order_receive` permission.
     ReceiveOrders,
+    /// May delete a basket they manage, cancelling its lines (orders.md, item 7).
+    ///
+    /// Koha: the `acquisition.delete_baskets` permission.
+    DeleteBaskets,
 }
 
 impl Permission {
     /// Every permission, in the order the staff interface lists them.
-    pub const ALL: [Self; 38] = [
+    pub const ALL: [Self; 39] = [
         Self::StaffInterface,
         Self::Administration,
         Self::StaffAccounts,
@@ -215,6 +219,7 @@ impl Permission {
         Self::MergeInvoices,
         Self::DeleteInvoices,
         Self::ReceiveOrders,
+        Self::DeleteBaskets,
         Self::Cataloguing,
         Self::PublicLists,
         Self::LabelsAndCards,
@@ -279,6 +284,7 @@ impl Permission {
             Self::MergeInvoices => "merge_invoices",
             Self::DeleteInvoices => "delete_invoices",
             Self::ReceiveOrders => "receive",
+            Self::DeleteBaskets => "delete_baskets",
         }
     }
 
@@ -324,6 +330,7 @@ impl Permission {
             "merge_invoices" => Some(Self::MergeInvoices),
             "delete_invoices" => Some(Self::DeleteInvoices),
             "receive" => Some(Self::ReceiveOrders),
+            "delete_baskets" => Some(Self::DeleteBaskets),
             _ => None,
         }
     }
@@ -332,9 +339,10 @@ impl Permission {
     /// settings in 10.1, purchase suggestions in 11.1a, subscriptions in 10.2c, currencies in
     /// 11.3a, budgets and funds in 11.3b, receiving issues in 10.3b, vendors in 10.4a, library
     /// lists in 9.8a, labels and cards in 9.14a, deleting Items in 9.6b1, renewing and
-    /// checking the expiry of subscriptions in 10.6b1, routing lists in 10.7b1, receiving orders in 11.6a1), which the
+    /// checking the expiry of subscriptions in 10.6b1, routing lists in 10.7b1, receiving orders
+    /// in 11.6a1, deleting baskets in 11.4a4), which the
     /// command line still gives along with it, as migrations 91, 108, 117, 120, 133, 139,
-    /// 142, 144, 152, 155, 156, 164, 182, 192 and 200 did
+    /// 142, 144, 152, 155, 156, 164, 182, 192, 200 and 203 did
     /// for the accounts of their time
     /// (docs/specs/operations/staff-profiles.md, item 10).
     #[must_use]
@@ -368,6 +376,7 @@ impl Permission {
                 Self::MergeInvoices,
                 Self::DeleteInvoices,
                 Self::ReceiveOrders,
+                Self::DeleteBaskets,
             ],
             _ => &[],
         }

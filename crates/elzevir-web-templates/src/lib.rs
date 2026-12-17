@@ -11,7 +11,8 @@ mod staff_invoices;
 mod staff_repository;
 pub use staff_invoices::{
     AdjustmentView, AdjustmentsView, InvoiceButton, InvoiceDuplicate, InvoiceFilterView,
-    InvoiceForm, InvoiceRow, StaffAdjustmentReasons, StaffInvoice, StaffInvoices,
+    InvoiceForm, InvoiceRow, MergeRow, StaffAdjustmentReasons, StaffInvoice, StaffInvoiceMerge,
+    StaffInvoices,
 };
 pub use staff_repository::{
     DepositCardFile, DepositCardVersion, DepositCardView, DeskFileFormat, DeskVersionRow,

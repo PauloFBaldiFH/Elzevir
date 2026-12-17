@@ -22,8 +22,10 @@
 </form>
 <p class="form-hint">{{ count }}</p>
 {% if !rows.is_empty() %}
+{% if let Some(url) = merge %}<form class="invoice-merge-pick" method="get" action="{{ url }}">{% endif %}
 <table class="currency-table invoice-table">
   <thead><tr>
+    {% if merge.is_some() %}<th scope="col"><span class="visually-hidden">{{ t.get("invoice-merge-choose") }}</span></th>{% endif %}
     <th scope="col">{{ t.get("invoice-number") }}</th>
     <th scope="col">{{ t.get("invoice-vendor") }}</th>
     <th scope="col">{{ t.get("invoice-shipped") }}</th>
@@ -34,6 +36,7 @@
   <tbody>
   {% for row in rows %}
   <tr>
+    {% if merge.is_some() %}<td><input type="checkbox" name="nota" value="{{ row.id }}" aria-label="{{ t.get_with("invoice-merge-choose-one", "number", row.number) }}"></td>{% endif %}
     <th scope="row"><a class="currency-link" href="{{ row.href }}">{{ row.number }}</a></th>
     <td data-label="{{ t.get("invoice-vendor") }}">{{ row.vendor }}</td>
     <td data-label="{{ t.get("invoice-shipped") }}">{{ row.shipped }}</td>
@@ -44,6 +47,9 @@
   {% endfor %}
   </tbody>
 </table>
+{% if merge.is_some() %}<p class="form-hint">{{ t.get("invoice-merge-pick-hint") }}</p>
+<div class="currency-buttons"><button type="submit" class="quiet">{{ t.get("invoice-merge-selected") }}</button></div>
+</form>{% endif %}
 {% endif %}
 {% if previous.is_some() || next.is_some() %}
 <nav class="invoice-pages" aria-label="{{ t.get("invoices-pages") }}">

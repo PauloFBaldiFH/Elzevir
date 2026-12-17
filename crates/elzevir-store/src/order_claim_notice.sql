@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: GPL-3.0-or-later
--- 203: the claim of late order lines sent to a vendor (docs/specs/acquisitions/late-orders.md,
+-- 204: the claim of late order lines sent to a vendor (docs/specs/acquisitions/late-orders.md,
 -- item 12). Texts take the kind `ORDER_CLAIM`, the library's own `ACQCLAIM`, so they are
 -- rebuilt; a claim goes to a vendor's e-mail only and has no short text.
 CREATE TABLE notice_texts_new (

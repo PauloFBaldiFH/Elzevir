@@ -86,6 +86,7 @@ mod instance_move;
 mod inventory;
 mod inventory_snapshot;
 mod invoice_adjustments;
+mod invoice_merge;
 mod invoices;
 mod item_batch_change;
 mod item_batch_delete;
@@ -1521,6 +1522,10 @@ fn invoice_routes() -> Router<AppState> {
         .route(
             "/equipe/aquisicao/notas-fiscais/nova",
             get(invoices::new).post(invoices::add),
+        )
+        .route(
+            invoice_merge::MERGE,
+            get(invoice_merge::show).post(invoice_merge::merge),
         )
         .route(
             "/equipe/aquisicao/notas-fiscais/{id}",
