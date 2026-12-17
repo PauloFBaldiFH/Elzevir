@@ -2,15 +2,16 @@
 //! Release the institution mutation lock while scanning private, immutable ranges.
 use super::{
     Batch, Batches, CANCEL_READ, HashInput, MANIFEST, READER_LOCK, RECIPE, RECIPE_NEXT,
-    RELATION_LOCK, SOURCE, State, create_file, io_error, item_index, load_json, lock_file,
-    read_file, remove_if_present, scratch, source_set, sync_dir,
+    RELATION_LOCK, SOURCE, State, create_file, io_error, item_index, link_index, load_json,
+    lock_file, read_file, remove_if_present, scratch, source_set, sync_dir,
 };
 use cap_std::fs::Dir;
 use elzevir_app::import::batches::{
     InspectedMember, RecipeReview, RelationPreview, SourceReview, SourceSet,
 };
 use elzevir_app::import::inspection;
-use elzevir_app::import::recipe::project::{Projector, Window};
+use elzevir_app::import::recipe::link_values::LinkRows;
+use elzevir_app::import::recipe::project::{Copies, Projector, Window};
 use elzevir_app::import::recipe::{Engine, Recipe as ImportRecipe, RecipeError, rehearse};
 use elzevir_app::import::relations::{self, Selection};
 use elzevir_app::import::table::{Encoding, TableError, TableReader};
@@ -264,7 +265,9 @@ impl Batches {
     /// A recipe whose Items are in a member of their own reads each title's
     /// copies from the index beside the batch, built first when it is
     /// missing or was built from another recipe or member (spec
-    /// `import-recipe.md`, Writing items, point 5).
+    /// `import-recipe.md`, Writing items, point 5). A recipe with N:1 or
+    /// N:N links reads each title's link rows from the link index, kept the
+    /// same way (Writing links, point 7).
     pub(crate) fn recipe_window(
         self,
         batch: Batch,
@@ -277,29 +280,52 @@ impl Batches {
             if !rehearse_members(recipe, directory, sources)?.offerable() {
                 return Err("the recipe is not offerable for writing".into());
             }
-            let Some(item) = projector.item_member() else {
-                return projector
-                    .window(
-                        member_rows(directory, sources, projector.subject())?,
-                        committed,
-                    )
-                    .map_err(|error| error.to_string());
+            let mut limit = limit;
+            let mut copies = match projector.item_member() {
+                Some(item) => {
+                    if !item_index::current(directory, projector)? {
+                        item_index::build(
+                            directory,
+                            limit,
+                            projector,
+                            member_rows(directory, sources, item.member())?,
+                            member_rows(directory, sources, projector.subject())?,
+                        )?;
+                        // The link index shares what the quota left.
+                        limit = limit.saturating_sub(item_index::size(directory)?);
+                    }
+                    Some((item, item_index::page(directory, committed)?))
+                }
+                None => None,
             };
-            if !item_index::current(directory, projector)? {
-                item_index::build(
-                    directory,
-                    limit,
-                    projector,
-                    member_rows(directory, sources, item.member())?,
-                    member_rows(directory, sources, projector.subject())?,
-                )?;
-            }
-            let mut copies = item_index::page(directory, committed)?;
+            let members = &recipe.source.members;
+            let mut links = if projector.reads_other_members() {
+                if !link_index::current(directory, projector, members)? {
+                    link_index::build(directory, limit, projector, members, |number| {
+                        let member = number
+                            .checked_sub(1)
+                            .and_then(|index| members.get(index))
+                            .ok_or("the recipe names a member it does not have")?;
+                        member_rows(directory, sources, member)
+                    })?;
+                }
+                Some(link_index::page(directory, committed)?)
+            } else {
+                None
+            };
             projector
-                .window_with(
+                .window_linked(
                     member_rows(directory, sources, projector.subject())?,
                     committed,
-                    |index, row| copies.copies(item, index, row),
+                    |index, row| match copies.as_mut() {
+                        Some((item, page)) => page.copies(item, index, row),
+                        None => Ok(Copies::Rows(Vec::new())),
+                    },
+                    |index, _| {
+                        Ok(links
+                            .as_mut()
+                            .map_or(LinkRows::Rows(Vec::new()), |page| page.rows(index)))
+                    },
                 )
                 .map_err(|error| error.to_string())
         })

@@ -39,9 +39,10 @@ const MANIFEST_NEXT: &str = "manifest.next";
 const FORMAT: u32 = 1;
 /// Hash buckets of the grouping; each holds about this share of the
 /// member while it is joined, so the join stays small in memory.
-const BUCKETS: usize = 64;
-/// Most bytes a manifest may take; it holds three digests.
-const MAX_MANIFEST_BYTES: u64 = 4096;
+pub(super) const BUCKETS: usize = 64;
+/// Most bytes a manifest may take; it holds a digest of the recipe and one
+/// per member it read, and a source set has at most 64 members.
+const MAX_MANIFEST_BYTES: u64 = 16 * 1024;
 
 /// What an index was built from.
 #[derive(Debug, Serialize, Deserialize, PartialEq, Eq)]
@@ -69,51 +70,73 @@ pub(super) fn current(batch: &Dir, projector: &Projector<'_>) -> Result<bool, St
     let Some(item) = projector.item_member() else {
         return Ok(false);
     };
-    let directory = match batch.open_dir_nofollow(DIRECTORY) {
+    let bytes = read_manifest(batch, DIRECTORY)?;
+    // A manifest that cannot be read describes no usable index.
+    Ok(
+        bytes.and_then(|bytes| serde_json::from_slice::<Manifest>(&bytes).ok())
+            == Some(Manifest::of(projector, item)),
+    )
+}
+
+/// The manifest of the index directory `name`, `None` when there is none.
+pub(super) fn read_manifest(batch: &Dir, name: &str) -> Result<Option<Vec<u8>>, String> {
+    let directory = match batch.open_dir_nofollow(name) {
         Ok(directory) => directory,
-        Err(error) if error.kind() == ErrorKind::NotFound => return Ok(false),
+        Err(error) if error.kind() == ErrorKind::NotFound => return Ok(None),
         Err(error) => return Err(io_error(error)),
     };
     if !directory.try_exists(MANIFEST).map_err(io_error)? {
-        return Ok(false);
+        return Ok(None);
     }
     let mut bytes = Vec::new();
     read_file(&directory, MANIFEST)?
         .take(MAX_MANIFEST_BYTES)
         .read_to_end(&mut bytes)
         .map_err(io_error)?;
-    // A manifest that cannot be read describes no usable index.
-    Ok(serde_json::from_slice::<Manifest>(&bytes).ok() == Some(Manifest::of(projector, item)))
+    Ok(Some(bytes))
+}
+
+/// Writes an index's manifest last, so an index without one is never used.
+pub(super) fn write_manifest(directory: &Dir, manifest: &impl Serialize) -> Result<(), String> {
+    let mut file = create_file(directory, MANIFEST_NEXT)?;
+    file.write_all(&line(manifest)?)
+        .and_then(|()| file.sync_all())
+        .map_err(io_error)?;
+    drop(file);
+    directory
+        .rename(MANIFEST_NEXT, directory, MANIFEST)
+        .map_err(io_error)?;
+    sync_dir(directory)
 }
 
 /// Bytes the grouping may still write before it passes its budget.
-struct Budget(u64);
+pub(super) struct Budget(pub(super) u64);
 
 impl Budget {
-    fn spend(&mut self, bytes: usize) -> Result<(), String> {
+    pub(super) fn spend(&mut self, bytes: usize) -> Result<(), String> {
         let bytes = u64::try_from(bytes).unwrap_or(u64::MAX);
         self.0 = self
             .0
             .checked_sub(bytes)
-            .ok_or("grouping the copies by title needs more disk than the import budget leaves")?;
+            .ok_or("grouping the rows by title needs more disk than the import budget leaves")?;
         Ok(())
     }
 }
 
-fn bucket(title: &str) -> usize {
+pub(super) fn bucket(title: &str) -> usize {
     let mut hasher = DefaultHasher::new();
     title.hash(&mut hasher);
     // The remainder is below BUCKETS, so it always fits.
     usize::try_from(hasher.finish() % BUCKETS as u64).unwrap_or(0)
 }
 
-fn line(value: &impl Serialize) -> Result<Vec<u8>, String> {
+pub(super) fn line(value: &impl Serialize) -> Result<Vec<u8>, String> {
     let mut bytes = serde_json::to_vec(value).map_err(|error| error.to_string())?;
     bytes.push(b'\n');
     Ok(bytes)
 }
 
-fn chunk_name(chunk: usize) -> String {
+pub(super) fn chunk_name(chunk: usize) -> String {
     format!("chunk-{chunk:06}")
 }
 
@@ -143,15 +166,7 @@ pub(super) fn build<E, F>(
     for number in 0..BUCKETS {
         join(&directory, &mut scratch, number, &mut budget)?;
     }
-    let mut file = create_file(&directory, MANIFEST_NEXT)?;
-    file.write_all(&line(&Manifest::of(projector, item))?)
-        .and_then(|()| file.sync_all())
-        .map_err(io_error)?;
-    drop(file);
-    directory
-        .rename(MANIFEST_NEXT, &directory, MANIFEST)
-        .map_err(io_error)?;
-    sync_dir(&directory)
+    write_manifest(&directory, &Manifest::of(projector, item))
 }
 
 /// Pass 1: each copy, as `[title, row, cells]`, into its title's bucket.
@@ -365,9 +380,9 @@ pub(super) fn page(batch: &Dir, committed: usize) -> Result<PageCopies, String> 
     Ok(copies)
 }
 
-/// Calls `visit` with each line of one chunk; a chunk no copy reached has
+/// Calls `visit` with each line of one chunk; a chunk no row reached has
 /// no file.
-fn each_line(
+pub(super) fn each_line(
     directory: &Dir,
     chunk: usize,
     mut visit: impl FnMut(&[u8]) -> Result<(), String>,
@@ -385,16 +400,22 @@ fn each_line(
         }
         let trimmed = text.strip_suffix(b"\n").unwrap_or(&text);
         if !trimmed.is_empty() {
-            visit(trimmed).map_err(|error| format!("the index of copies is damaged: {error}"))?;
+            visit(trimmed)
+                .map_err(|error| format!("an index beside the batch is damaged: {error}"))?;
         }
     }
 }
 
 /// Removes a batch's index and every file in it.
 pub(super) fn remove(batch: &Dir) -> Result<(), String> {
-    match batch.symlink_metadata(DIRECTORY) {
-        Ok(meta) if meta.is_dir() => batch.remove_dir_all(DIRECTORY).map_err(io_error),
-        Ok(_) => Err("item index must be a directory".into()),
+    remove_directory(batch, DIRECTORY)
+}
+
+/// Removes the index directory `name` of a batch and every file in it.
+pub(super) fn remove_directory(batch: &Dir, name: &str) -> Result<(), String> {
+    match batch.symlink_metadata(name) {
+        Ok(meta) if meta.is_dir() => batch.remove_dir_all(name).map_err(io_error),
+        Ok(_) => Err("an index beside the batch must be a directory".into()),
         Err(error) if error.kind() == ErrorKind::NotFound => Ok(()),
         Err(error) => Err(io_error(error)),
     }
@@ -404,7 +425,12 @@ pub(super) fn remove(batch: &Dir) -> Result<(), String> {
 /// removing files while another operator stages, so a file that vanishes
 /// while it is counted counts as zero.
 pub(super) fn size(batch: &Dir) -> Result<u64, String> {
-    let directory = match batch.open_dir_nofollow(DIRECTORY) {
+    directory_size(batch, DIRECTORY)
+}
+
+/// Bytes held by the index directory `name` of a batch, as [`size`].
+pub(super) fn directory_size(batch: &Dir, name: &str) -> Result<u64, String> {
+    let directory = match batch.open_dir_nofollow(name) {
         Ok(directory) => directory,
         Err(error) if error.kind() == ErrorKind::NotFound => return Ok(0),
         Err(error) => return Err(io_error(error)),
@@ -414,7 +440,7 @@ pub(super) fn size(batch: &Dir) -> Result<u64, String> {
         let name = entry.map_err(io_error)?.file_name();
         match directory.symlink_metadata(&name) {
             Ok(meta) if meta.is_file() => bytes = bytes.saturating_add(meta.len()),
-            Ok(_) => return Err("item index entries must be regular files".into()),
+            Ok(_) => return Err("index entries must be regular files".into()),
             Err(error) if error.kind() == ErrorKind::NotFound => {}
             Err(error) => return Err(io_error(error)),
         }

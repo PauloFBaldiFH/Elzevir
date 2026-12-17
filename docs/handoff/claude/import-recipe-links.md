@@ -37,19 +37,20 @@ the code, CLI, Staff, search test and MARC export test are merged.
   projector takes the rows of other members (`link_values::LinkRow`,
   `LinkRows`; `Projector::linked`, `project_linked`, `window_linked`,
   `reads_other_members`). `Projector::new` still refuses N:1 and N:N.
-  Tests: `crates/elzevir-app/tests/import_recipe_link_outside.rs`.
+  Tests: `crates/elzevir-app/tests/import_recipe_link_outside.rs`. PR 1149.
+- Branch `claude/import-recipe-links-index` (on top of 1149): the link
+  index beside the batch (`crates/elzevir/src/import_batches/link_index.rs`,
+  keys from `recipe/link_keys.rs`), built in `relations.rs` after the item
+  index and paged with `LinkRows::Later`; `ProjectionError::LinksNotWritten`
+  removed, `Projector::linked` folded into `new`. Tests: unit tests in
+  `link_index.rs`, `crates/elzevir/tests/import_recipe_link_member_cli.rs`
+  (N:N contributions with relators, N:1 place, search by author).
 
 ## Next
 
-1. Link index for N:1 and N:N, beside the item index
-   (`crates/elzevir/src/import_batches/item_index.rs` is the model): give
-   each title its `LinkRows` in mapping order, junction rows in member
-   order, `TooMany` past 512 rows; build it in `relations.rs` where the
-   item index is built, use `Projector::linked` there, then remove
-   `ProjectionError::LinksNotWritten`.
-2. The reason `heading` (spec point 5): a heading the catalog command
+1. The reason `heading` (spec point 5): a heading the catalog command
    refuses should refuse the title in the preview, not fail the page.
-3. CLI and Staff parts; search and MARC export tests. Delete this file in
+2. CLI and Staff "Links" parts; MARC export test. Delete this file in
    the last pull request.
 
 ## Decisions
@@ -63,8 +64,12 @@ the code, CLI, Staff, search test and MARC export test are merged.
   so `ignore` keeps its meaning (left out of everything).
 - Column references in a mapping are `{"member", "column"}` pairs, on
   `member` or `via`, so relators on junction rows need no extra field.
-- Orphan junction rows refuse the title or page, like orphan item rows;
-  revisit only if Paulo asks.
+- Orphan junction rows link nothing in the index; the rehearsal counts
+  them as dangling, so such a recipe is not offered. A repeated authority
+  key keeps its first row.
+- The link index decides which titles it read for a page; a title it left
+  for later (`LinkRows::Later`) ends the window, so subject-member links
+  and indexed links share one page budget.
 
 - "A relator column value it cannot read" (spec point 8) is read as
   `unpaired`: a `kind`, `relator` or `identifier` cell whose values cannot
