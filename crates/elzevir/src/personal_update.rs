@@ -178,7 +178,7 @@ fn apply(
     crate::installation::sync_directory(parent)
 }
 
-fn require_personal(
+pub(crate) fn require_personal(
     executable: &Path,
     directory: &Path,
     config: &Path,

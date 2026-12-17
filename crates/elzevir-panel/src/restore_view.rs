@@ -135,7 +135,9 @@ pub(super) fn draw(ui: &mut Controls<'_, '_>, area: Rect, panel: &Panel, obs: Op
             } else {
                 match ops.and_then(|o| o.result) {
                     Some(
-                        reason @ ("restore-invalid"
+                        reason @ ("restore-offline-done"
+                        | "restore-stale"
+                        | "restore-invalid"
                         | "storage-recovered-changed"
                         | "restore-invalid-key"
                         | "restore-private-key"

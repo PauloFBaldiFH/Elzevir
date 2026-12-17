@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Exercise the restore workspace and the personal CLI on a disposable institution."""
+"""Exercise personal restore through the panel and CLI on a disposable institution."""
 import argparse
 import json
 import os
@@ -112,11 +112,35 @@ def exercise(binary, root, output, baseline):
         cli("backup", "restore", "--input", archive,
             "--config", config, "--data-dir", data, "--confirm-restore")
         assert b"Biblioteca Horizonte" in config.read_bytes()
+        config.write_bytes(original.replace(b"Biblioteca Horizonte", b"Nome temporario"))
+        term = Terminal(binary, ["panel", "--config", config, "--lang", "pt-BR"], env)
+        term.size(80, 24)
+        term.wait_for("Parado")
+        term.click("Central de backups")
+        term.click("Restaurar dados")
+        term.click("Escolher cópia")
+        term.send(b"\x1b[200~" + os.fsencode(archive) + b"\x1b[201~")
+        term.wait_for("Arquivo regular legível")
+        term.click("Validar cópia", last=True)
+        term.wait_for("O serviço continuará parado.")
+        capture(term, output, "confirmacao-pessoal-80x24")
+        term.click("Restaurar", last=True)
+        assert b"Nome temporario" in config.read_bytes()
+        term.click("Confirmar escolha", last=True)
+        term.wait_for("Revise os ajustes, inicie em Serviço e confira o catálogo.")
+        assert b"Biblioteca Horizonte" in config.read_bytes()
+        assert not (data / "elzevir-restore.json").exists()
+        capture(term, output, "resultado-pessoal-80x24")
+        term.send(b"6")
+        term.send(b"c")
+        term.wait_for("Biblioteca Horizonte")
+        term.close()
+        term = None
         server = serve()
         wait_for(lambda: (data / "elzevir-runtime.json").exists(), "restored service started")
         assert "policy" in json.loads(cli("operations", "--data-dir", data, "list"))
         print("PTY OK: archive by mouse, verification, personal review, return. "
-              "Personal CLI restored the saved configuration and the restarted service answered IPC.")
+              "Both the CLI and the panel restored the saved configuration and the restarted service answered IPC.")
     finally:
         if term:
             term.close()

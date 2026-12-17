@@ -20,7 +20,7 @@ expression: "screen(&panel, lang)"
                                 |                                                                          |ain: Not read
                                 | Choose with the arrows and confirm with Enter                            |B
                                 |               (*) Back                           ( ) Restore             |
-                                | Click a field to edit · Tab: next · Esc: cancel                          |
+                                | Click an option, then Confirm selection · Esc to cancel                  |
                                 |                                                                          |
                                 |                                                                          |
                                 |           Confirm selection                        Cancel                |

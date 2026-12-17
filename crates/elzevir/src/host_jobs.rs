@@ -21,6 +21,12 @@ pub(crate) enum Task {
         key: PathBuf,
         config: Option<PathBuf>,
     },
+    PersonalRestore {
+        reviewed: String,
+        input: PathBuf,
+        key: PathBuf,
+        config: PathBuf,
+    },
     Restart {
         name: String,
     },
@@ -85,7 +91,7 @@ fn result_path(directory: &Path, id: &str) -> Result<PathBuf, String> {
 fn action(task: &Task) -> &'static str {
     match task {
         Task::ExportBackup { .. } => "export_backup",
-        Task::Restore { .. } => "restore",
+        Task::Restore { .. } | Task::PersonalRestore { .. } => "restore",
         Task::Restart { .. } => "restart",
         Task::Reboot => "reboot",
         Task::InstallTool { tool } => match tool {
@@ -446,6 +452,12 @@ fn execute(directory: &Path, task: Task) -> Result<(), String> {
             config,
             reviewed,
         } => crate::managed_restore::execute(directory, &input, &key, config.as_deref(), &reviewed),
+        Task::PersonalRestore {
+            input,
+            key,
+            config,
+            reviewed,
+        } => crate::backup_cli::restore_personal(directory, &input, &key, &config, &reviewed),
         Task::Restart { name } => {
             crate::service::native_action("restart", &name)?;
             wait_healthy(directory)
