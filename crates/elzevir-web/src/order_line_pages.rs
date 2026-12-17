@@ -1039,7 +1039,11 @@ async fn add_with_record(
                         return Redirect::to(&format!("{}?salvo=1", line_page_of(id)))
                             .into_response();
                     }
-                    Ok(Ok(LineOutput::Removed(_) | LineOutput::CancelReasonChanged)) => {
+                    Ok(Ok(
+                        LineOutput::Removed(_)
+                        | LineOutput::Cancelled(_)
+                        | LineOutput::CancelReasonChanged,
+                    )) => {
                         return unavailable();
                     }
                     Ok(Err(refusal)) => Some(Refusal::from(refusal)),
@@ -1178,7 +1182,11 @@ pub(crate) async fn add(
                 Ok(Ok(LineOutput::Saved { id, .. })) => {
                     return Redirect::to(&format!("{}?salvo=1", line_page_of(id))).into_response();
                 }
-                Ok(Ok(LineOutput::Removed(_) | LineOutput::CancelReasonChanged)) => {
+                Ok(Ok(
+                    LineOutput::Removed(_)
+                    | LineOutput::Cancelled(_)
+                    | LineOutput::CancelReasonChanged,
+                )) => {
                     return unavailable();
                 }
                 Ok(Err(refusal)) => Refusal::from(refusal),
