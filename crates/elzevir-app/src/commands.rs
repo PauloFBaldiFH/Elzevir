@@ -67,6 +67,10 @@ pub enum WriteCommand {
     /// Confirm both independent entity classes in one writer transaction.
     #[serde(skip)]
     ImportRegistrations(Box<crate::import::independent::RegistrationCommand>),
+    /// Another operator's staged import batch removed from the library-wide list; the
+    /// audit log keeps who removed whose batch (ADR 0017). Accepted only in process.
+    #[serde(skip)]
+    CancelImportBatch(Box<crate::import::batches::LibraryCancellation>),
     /// One reviewed page of a recipe written to the catalog (ADR 0016).
     #[serde(skip)]
     ImportRecipe(Box<crate::import::recipe::write::Page>),
@@ -190,6 +194,9 @@ enum AuditPayload<'a> {
     Registration {
         rows: usize,
     },
+    /// Whose staged import batch was removed, its format and size, never its contents
+    /// (import-recipe.md, step 4m, point 10).
+    ImportBatch(&'a crate::import::batches::LibraryCancellation),
     /// The late run's day, without the language packs it carries (late-issues.md, item 7).
     LateRun {
         today: jiff::civil::Date,
@@ -268,6 +275,8 @@ pub enum WriteOutput {
     MovementsImported,
     /// Both reviewed class imports committed.
     RegistrationsImported,
+    /// The removal of another operator's import batch was audited.
+    ImportBatchCancelled,
     /// One reviewed recipe page committed.
     RecipeImported {
         /// Records created.
@@ -599,6 +608,7 @@ impl WriteCommand {
             Self::ImportRecipe(page) => AuditPayload::Registration {
                 rows: page.rows.len(),
             },
+            Self::CancelImportBatch(removed) => AuditPayload::ImportBatch(removed),
             Self::ImportPatrons(cmd) => AuditPayload::Registration {
                 rows: cmd.rows.len(),
             },
@@ -678,6 +688,7 @@ impl WriteCommand {
             Self::ImportMovements(_) => "movements.import",
             Self::ImportRegistrations(_) => "registrations.import",
             Self::ImportRecipe(_) => "recipe.import",
+            Self::CancelImportBatch(_) => "import.batch_cancelled",
             Self::ImportAuthorities(_) => "authorities.import",
             Self::MigrateKohaAuthorities(_) => "catalog.migrate_koha_authorities",
             Self::MigrateKohaList(_) => "catalog.migrate_koha_list",
@@ -883,7 +894,8 @@ impl WriteCommand {
             | Self::ImportAuthorities(_)
             | Self::MigrateKohaAuthorities(_)
             | Self::ImportRegistrations(_)
-            | Self::ImportRecipe(_) => Permission::Cataloguing,
+            | Self::ImportRecipe(_)
+            | Self::CancelImportBatch(_) => Permission::Cataloguing,
         }
     }
 
@@ -902,6 +914,9 @@ impl WriteCommand {
             | Self::CardBatches(_) => {
                 granted.contains(&Permission::Circulation) || granted.contains(&Permission::Patrons)
             }
+            // A batch of any operator may hold patrons and loans, so removing one needs
+            // what reads such sources (import-recipe.md, step 4m, point 10).
+            Self::CancelImportBatch(_) => crate::staff::can_inventory_sources(granted),
             // No staff page changes a patron's lists (lists.md, item 26), and only the
             // switch brings Koha's.
             Self::PatronLists(_) | Self::MigrateKohaList(_) => false,

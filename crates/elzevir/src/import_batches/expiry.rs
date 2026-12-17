@@ -107,6 +107,38 @@ impl Batches {
         Ok(found)
     }
 
+    /// Every operator's staged batches, by identity, for the library-wide list. A
+    /// manifest that cannot be read is left out, as the removal leaves it.
+    pub(crate) fn library(&self) -> Result<Vec<(Batch, u64, Option<Timestamp>)>, String> {
+        let mut found = Vec::new();
+        for entry in self.root.entries().map_err(io_error)? {
+            let name = entry.map_err(io_error)?.file_name();
+            let Some(id) = name.to_str().filter(|id| *id != LOCK && valid_id(id)) else {
+                continue;
+            };
+            let dir = self.batch_dir(id)?;
+            let Ok(batch) = self.load_any(&dir, id) else {
+                continue;
+            };
+            let activity = last_activity(&dir)
+                .ok()
+                .and_then(|time| Timestamp::try_from(time).ok());
+            found.push((batch, super::size(&dir)?, activity));
+        }
+        found.sort_unstable_by(|left, right| left.0.id.cmp(&right.0.id));
+        Ok(found)
+    }
+
+    /// Another operator's batch, with what it takes on disk, for an audited removal.
+    pub(crate) fn any(&self, id: &str) -> Result<(Batch, u64), String> {
+        if id == LOCK || !valid_id(id) {
+            return Err("unknown batch".into());
+        }
+        let dir = self.batch_dir(id)?;
+        let batch = self.load_any(&dir, id)?;
+        Ok((batch, super::size(&dir)?))
+    }
+
     /// Any operator's batch of this institution.
     fn load_any(&self, dir: &Dir, id: &str) -> Result<Batch, String> {
         let batch: Batch = load_json(read_file(dir, MANIFEST)?)?;
@@ -154,6 +186,28 @@ fn being_read(dir: &Dir) -> Result<bool, String> {
     }
     // The lock is released at once: the institution lock keeps a new review out.
     Ok(read_file(dir, READER_LOCK)?.try_lock().is_err())
+}
+
+impl Batch {
+    /// The removal record a library-wide cancel writes to `audit_log`.
+    pub(crate) fn cancellation(
+        &self,
+        bytes: u64,
+    ) -> Option<elzevir_app::import::batches::LibraryCancellation> {
+        Some(elzevir_app::import::batches::LibraryCancellation {
+            batch: self.id.clone(),
+            owner: elzevir_app::staff::StaffId(i64::try_from(self.operator).ok()?),
+            format: self.format.clone(),
+            bytes,
+        })
+    }
+
+    /// The staff member who staged the batch.
+    pub(crate) fn owner(&self) -> Option<elzevir_app::staff::StaffId> {
+        i64::try_from(self.operator)
+            .ok()
+            .map(elzevir_app::staff::StaffId)
+    }
 }
 
 #[cfg(test)]

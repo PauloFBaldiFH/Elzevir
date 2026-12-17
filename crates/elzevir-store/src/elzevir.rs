@@ -146,6 +146,9 @@ fn dispatch(
         WriteCommand::SaveReport(owner, draft) => crate::reports::library::save(tx, *owner, draft),
         WriteCommand::ImportMovements(cmd) => crate::movement_import::apply(tx, cmd),
         WriteCommand::ImportRecipe(page) => crate::recipe_catalog::write(tx, page),
+        // The audit row written before every command is the whole record: the batch's
+        // files are removed by the import service once this commits.
+        WriteCommand::CancelImportBatch(_) => Ok(WriteOutput::ImportBatchCancelled),
         WriteCommand::ImportRegistrations(command) => import_registrations(tx, command),
         WriteCommand::ImportAuthorities(cmd) => crate::authority_import::apply(tx, cmd),
         WriteCommand::MigrateKohaAuthorities(batch) => crate::koha_authorities::apply(tx, batch),
@@ -265,6 +268,23 @@ fn create_staff(
             .map_err(StoreError::from)?;
     }
     Ok(WriteOutput::StaffCreated(StaffId(id)))
+}
+
+impl ElzevirStore {
+    /// Every staff account's login by id, to name the owners of staged import batches.
+    ///
+    /// # Errors
+    ///
+    /// Storage failures.
+    pub fn staff_logins(&self) -> Result<std::collections::BTreeMap<i64, String>, StoreError> {
+        self.readers()
+            .read(|c| {
+                c.prepare("SELECT id, login FROM staff_accounts")?
+                    .query_map([], |row| Ok((row.get(0)?, row.get(1)?)))?
+                    .collect::<Result<_, rusqlite::Error>>()
+            })
+            .map_err(StoreError::from)
+    }
 }
 
 impl StaffDirectory for ElzevirStore {

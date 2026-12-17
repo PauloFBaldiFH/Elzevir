@@ -535,7 +535,10 @@ fn print_reply(reply: BatchReply) -> Result<(), String> {
             }
             completion.error.map_or(Ok(()), Err)
         }
-        BatchReply::Cancelled | BatchReply::List(_) | BatchReply::Order(_) => Ok(()),
+        BatchReply::Cancelled
+        | BatchReply::List(_)
+        | BatchReply::Library(_)
+        | BatchReply::Order(_) => Ok(()),
     }
 }
 
