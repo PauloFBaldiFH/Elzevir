@@ -2695,3 +2695,81 @@ fn the_opac_search_offers_the_library_pages_with_its_words() {
     let other = request(address, "GET", "/search?q=biblioteca", "", "");
     assert!(!other.contains("library-pages"), "{other}");
 }
+
+#[test]
+fn a_calendar_suggestion_is_private_editable_and_never_saves_itself() {
+    let data = tempfile::tempdir().unwrap();
+    library(data.path());
+    let db = rusqlite::Connection::open(data.path().join("elzevir.db")).unwrap();
+    db.execute_batch(
+        "INSERT INTO branches(id,name) VALUES(1,'<em>East</em>'),(2,'West');
+         INSERT INTO calendar_dates(branch_id,day,open,title,description) VALUES
+            (1,'2099-02-10',0,'private meeting','staff only'),
+            (1,'2099-02-11',0,'repairs',NULL),
+            (1,'2099-02-12',1,'exception',NULL);",
+    )
+    .unwrap();
+    let (_server, address) = start(data.path());
+    let listing = "/equipe/conteudo";
+    let url = "/equipe/conteudo/nova?kind=news&closure_branch=1&closed_from=2099-02-10";
+    let get = |session: &str, path: &str| request(address, "GET", path, session, "");
+    assert_status(&get("", url), 303);
+    let editor = sign_in(address, "editor");
+    assert!(!get(&editor, listing).contains("closure_branch"));
+    assert_status(&get(&editor, url), 403);
+    db.execute("INSERT INTO staff_permissions SELECT id,'administration' FROM staff_accounts WHERE login='editor'",[]).unwrap();
+    let editor = sign_in(address, "editor");
+    assert!(get(&editor, listing).contains("closure_branch"));
+    let count = || {
+        db.query_row("SELECT count(*) FROM contents", [], |r| r.get::<_, i64>(0))
+            .unwrap()
+    };
+    for (path, status) in [
+        (url.replace("branch=1", "branch=2"), 422),
+        (url.replace("branch=1", "branch=9"), 404),
+        (url.replace("kind=news", "kind=page"), 400),
+        (url.replace("2099-02-10", "2000-01-01"), 422),
+        (format!("{url}&closed_through=2099-02-12"), 422),
+    ] {
+        assert_status(&get(&editor, &path), status);
+    }
+    let single = get(&editor, url);
+    assert_status(&single, 200);
+    assert!(single.contains("closed on 2099-02-10"));
+    let suggestion = get(&editor, &format!("{url}&closed_through=2099-02-11"));
+    assert_status(&suggestion, 200);
+    assert!(suggestion.contains("private, no-store"));
+    assert!(suggestion.contains("&lt;em&gt;East&lt;"));
+    assert!(!suggestion.contains("<em>East") && !suggestion.contains("private meeting"));
+    assert!(!suggestion.contains("staff only"));
+    assert!(suggestion.contains("closed from 2099-02-10 through 2099-02-11"));
+    assert!(suggestion.contains("name=\"expires\" type=\"date\" value=\"2099-02-11\""));
+    assert!(suggestion.contains("value=\"1\" selected"));
+    assert!(suggestion.contains("href=\"/equipe/conteudo\""));
+    let token = csrf(&suggestion);
+    let fields = [
+        ("csrf", token.as_str()),
+        ("kind", "news"),
+        ("branch", "1"),
+        ("audience", "opac"),
+        ("published", "2099-02-09"),
+        ("expires", "2099-02-11"),
+        ("title", "<em>East</em>"),
+        ("text", "Edited by staff"),
+    ];
+    let preview = post(address, &editor, "/equipe/conteudo/previa", &fields);
+    assert_status(&preview, 200);
+    assert!(preview.contains("Edited by staff") && !preview.contains("<em>East"));
+    assert_status(&get(&editor, listing), 200);
+    assert_eq!(count(), 0);
+    assert_status(&post(address, &editor, listing, &fields[1..]), 403);
+    assert_eq!(count(), 0);
+    assert_status(&post(address, &editor, listing, &fields), 303);
+    assert_eq!(count(), 1);
+    db.execute(
+        "DELETE FROM staff_permissions WHERE permission='administration'",
+        [],
+    )
+    .unwrap();
+    assert_status(&get(&editor, url), 403);
+}
