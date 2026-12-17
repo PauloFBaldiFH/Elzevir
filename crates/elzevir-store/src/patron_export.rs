@@ -123,6 +123,9 @@ const LISTS: &[(&str, &str)] = &[
     // The card batches that name them, by number, description and position
     // (docs/specs/circulation/patron-cards.md, item 33).
     ("card_batches", crate::card_batches::EXPORTED),
+    // The routing lists that name them, by title, branch and position
+    // (docs/specs/serials/routing-lists.md, item 19).
+    ("routing_lists", crate::routing_list_privacy::EXPORTED),
     // The numbers of replaced cards (patrons.md, item 30).
     (
         "former_cards",

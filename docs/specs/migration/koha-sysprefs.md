@@ -63,8 +63,8 @@ All 915 Koha system preferences and their destinations in Elzevir. Preferences w
 | `EdifactLSQ` | `location` | Outside v1: Acquisitions are outside v1. |
 | `EmailAddressForSuggestions` | (empty) | Outside v1: Acquisitions are outside v1. |
 | `EmailPurchaseSuggestions` | `0` | Outside v1: Acquisitions are outside v1. |
-| `MarcFieldsToOrder` | (empty) | Outside v1: Acquisitions are outside v1. |
-| `MarcItemFieldsToOrder` | (empty) | Outside v1: Acquisitions are outside v1. |
+| `MarcFieldsToOrder` | (empty) | **`[acquisitions.marc_order]`**. See docs/specs/acquisitions/orders.md, item 15. sort1 and sort2 are not kept. |
+| `MarcItemFieldsToOrder` | (empty) | **`[acquisitions.marc_order.items]`**. See docs/specs/acquisitions/orders.md, item 15. Notes, not-for-loan status, URI, replacement price, coded location qualifier and enumeration are not kept. |
 | `MarcOrderingAutomation` | `0` | Outside v1: Acquisitions are outside v1. |
 | `OrderPdfFormat` | `pdfformat::layout3pages` | Outside v1: Acquisitions are outside v1. |
 | `OrderPriceRounding` | (empty) | **`[acquisitions] price_rounding`**. See docs/specs/acquisitions/budgets.md, item 19. |
