@@ -71,9 +71,12 @@ pub(super) fn run(
         page,
     };
     let mapped = projector.item_fields();
-    let items = (!mapped.is_empty()).then_some(ItemChoice {
+    let items = (!mapped.is_empty()).then(|| ItemChoice {
         mapped,
         allow_missing_barcode: request.allow_missing_barcode,
+        member_sha256: projector
+            .item_member()
+            .map(|member| member.member().sha256.clone()),
     });
     let (mut review, command) = elzevir_store::review_recipe_page(
         &db,

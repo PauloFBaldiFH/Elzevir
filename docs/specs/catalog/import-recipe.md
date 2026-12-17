@@ -370,7 +370,8 @@ recipe".
 4. **Pages.** A page is at most 1,024 title rows, with all their copies,
    and at most 8,192 Items. A page ends before the title row whose copies
    would pass 8,192 Items; a title row with more than 8,192 copies is
-   refused. A page with a refused item row cannot be confirmed. The stamp
+   refused with the reason `too_many_copies`. A page with a refused title
+   or item row cannot be confirmed. The stamp
    also covers the item member's digest, the barcode choice and the catalog
    evidence read for each item row (identities, barcodes and compared
    values); the writer refuses the page, writing nothing, when it changed.
@@ -385,7 +386,9 @@ recipe".
    On another member, each item row that is `new` or `matched` gets a row in
    `import_source_rows` under its Instance, with the system
    `tabular.item-key`, the item identity as external id, the SHA-256 of the
-   item row as read and its preserved cells. The "Import origin" panel,
+   item row as read and its preserved cells. A source row left by an earlier
+   import of the same identity on that Instance, whose Item was deleted
+   since, is replaced. The "Import origin" panel,
    the field 887 export, retention and the personal data rule cover these
    rows without change; the personal data rule reads `preserve` columns of
    the item member the same way.
