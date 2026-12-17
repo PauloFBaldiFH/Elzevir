@@ -325,3 +325,79 @@ async fn identifier_proposal_is_session_bound_and_only_approved_once() {
     assert_eq!(statuses, [200, 409]);
     assert_eq!(editor.0.lock().unwrap().len(), 1);
 }
+
+#[tokio::test]
+async fn selected_transcriptions_share_one_comparison_and_one_decision() {
+    use serde_json::{Value, json};
+    let catalog = catalog_with_record();
+    let editor = Arc::new(common::Editor::default());
+    {
+        let mut records = catalog.records.lock().unwrap();
+        for id in [10, 11, 12] {
+            records.get_mut(&id).unwrap().1.identifiers = vec![
+                (IdentifierKind::Isbn, "85-60342-01-3".into()),
+                (IdentifierKind::Issn, "24345610".into()),
+            ];
+        }
+    }
+    let app = router(state_with_catalog(
+        Arc::clone(&editor),
+        vec![family(1, "A", false)],
+        vec![],
+        WebConfig::default(),
+        catalog,
+    ));
+    let session = signed_in(&app).await;
+    let csrf = page_token(&app, &session).await;
+    let post = |data: Value| {
+        post_json(
+            "/equipe/acervo/lote/identificadores/proposta",
+            Some(&session),
+            Some(&csrf),
+            &data.to_string(),
+        )
+    };
+    let first = json!({"instance":"10","version":"1","position":1,"value":"856034201X"});
+    let last = json!({"instance":"12","version":"1","position":2,"value":"2434561x"});
+    let batch = |rows: Value| post(json!({"action":"batch","rows":rows}));
+    let prepare = || async {
+        let reply = send(&app, batch(json!([first, last]))).await;
+        assert_eq!(reply.status(), 200);
+        assert_eq!(reply.headers()[header::CACHE_CONTROL], "private, no-store");
+        let data: Value = serde_json::from_str(&body(reply).await).unwrap();
+        let rows = data["rows"].as_array().unwrap();
+        assert_eq!(rows.len(), 2);
+        assert!(data["summary"].as_str().unwrap().contains('2'));
+        assert_eq!(rows[0]["title"], "Dom Casmurro");
+        assert_eq!(rows[0]["before"], "85-60342-01-3");
+        assert_eq!(rows[0]["after"], "9788560342013");
+        assert!(rows[1]["label"].as_str().unwrap().contains("12"));
+        assert_eq!(rows[1]["scheme"], "ISSN");
+        assert_eq!(rows[1]["after"], "2434-561X");
+        data["token"].clone()
+    };
+    let token = prepare().await;
+    for rows in [
+        json!([]),
+        json!([first, first]),
+        json!(vec![first.clone(); 6]),
+    ] {
+        assert_eq!(send(&app, batch(rows)).await.status(), 422);
+    }
+    let mut stale = last.clone();
+    stale["version"] = json!("2");
+    assert_eq!(send(&app, batch(json!([first, stale]))).await.status(), 409);
+    let approve = |token: &Value| post(json!({"action":"approve","token":token}));
+    assert_eq!(
+        send(&app, post(json!({"action":"reject","token":token})))
+            .await
+            .status(),
+        204
+    );
+    assert_eq!(send(&app, approve(&token)).await.status(), 409);
+    assert!(editor.0.lock().unwrap().is_empty());
+    let token = prepare().await;
+    assert_eq!(send(&app, approve(&token)).await.status(), 200);
+    assert_eq!(send(&app, approve(&token)).await.status(), 409);
+    assert_eq!(editor.0.lock().unwrap().len(), 1);
+}
