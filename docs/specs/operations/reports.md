@@ -435,6 +435,37 @@ full counts and block downloads cover every matching entity. The full-count
 chart groups by presence of Items. Full JSON downloads identify these populations
 with `scope` values `full_works` and `full_instances`.
 
+**Relationships between Works** opens a version 11 block report on
+`work_relations_v1`. Each row represents one stored link from `work_id`
+to `related_work_id`. For example, the translation points to its original.
+The report keeps each stored position, including repeated links, in
+`work_id, relation_position` order. It adds no inverse links and does not
+follow a link through another Work. Works with no outgoing links contribute
+no rows.
+
+`relation_kind` is the numeric filter value. `relation_property` is the
+local name of the corresponding BIBFRAME property.
+
+| Kind | Property | Meaning of the source Work |
+| ---: | --- | --- |
+| 1 | `translationOf` | Translation of the target |
+| 2 | `derivativeOf` | Adaptation of the target |
+| 3 | `partOf` | Part of the target |
+| 4 | `supplementTo` | Supplement to the target |
+| 5 | `continues` | Continuation of the target |
+
+An unknown kind retains its number with a NULL property. The count chart
+groups links by `related_has_items`. It is 1 if any Instance of the target
+has an Item, including a withdrawn Item, otherwise 0. Several Items never
+multiply a link. Full JSON uses `full_work_relations`. To compare links with
+distinct source and target Works in the preview sample, run
+
+```sql
+SELECT relation_property, count(*), count(DISTINCT work_id), count(DISTINCT related_work_id)
+FROM work_relations_v1
+GROUP BY relation_property
+```
+
 **Languages by Work** opens a version 10 block report on `work_languages_v1`.
 Each row represents one ordered content language (`bf:language`), keyed by
 `work_id, language_position`. A Work with no content language contributes no

@@ -2568,6 +2568,13 @@ fn check_inventory_templates(
     assert_status(&chooser(cataloguer), 403);
     assert_status(&get("template=subjects", cataloguer), 403);
     assert_status(&get("template=work_languages", cataloguer), 403);
+    assert_status(&get("template=work_relations", cataloguer), 403);
+    let relations = get("template=work_relations", designer);
+    assert_status(&relations, 200);
+    assert!(
+        relations.contains("Relationships between Works")
+            && relations.contains("relation_property")
+    );
     let subjects = get("template=subjects", designer);
     assert_status(&subjects, 200);
     assert!(subjects.contains("Catalog subjects") && subjects.contains("has_assignments"));
@@ -2962,6 +2969,7 @@ fn check_full_inventory_exports(
     let reports = [
         (9, "subject_id", "full_subjects"),
         (10, "language_code", "full_work_languages"),
+        (11, "relation_property", "full_work_relations"),
     ]
     .map(|(version, field, scope)| {
         let definition = format!(r#"definition={{"version":{version},"columns":["{field}"]}}"#);
