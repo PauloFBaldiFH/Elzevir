@@ -309,7 +309,7 @@ pub struct Counts {
     pub blank: u64,
     /// Subject columns marked `preserve`, kept outside the description.
     pub preserved_columns: usize,
-    /// Members other than the subject, not written.
+    /// Members other than the subject and the item member, not written.
     pub other_members: usize,
 }
 

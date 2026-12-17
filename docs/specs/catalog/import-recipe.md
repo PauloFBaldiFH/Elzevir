@@ -268,10 +268,10 @@ member.
    mapping as the sheet form, so a recipe and a sheet profile with the same
    decisions build the same record. Only the native targets of version 1
    are written. `preserve` cells are kept with the record, as described in
-   "Keeping preserved cells and lineage". Columns of other members and
-   rows of other members are not written; the preview and the
-   confirmation give their counts and say that they are not kept once the
-   batch ends.
+   "Keeping preserved cells and lineage". Members other than the subject
+   and the item member (see "Writing items") are not written; the preview
+   and the confirmation give their counts and say that they are not kept
+   once the batch ends.
 3. **Row identity.** The row's identity is the batch origin, the system
    `tabular.key`, and an external id: the canonical JSON array of
    `[header, value]` pairs for the key columns, in key order, each value as
@@ -379,8 +379,13 @@ recipe".
    the first write preview reads that member once and groups its rows by
    the foreign key into an index beside the batch, spilling to disk within
    the 1 GB per analysis of key discovery (ADR 0014). Later pages read their
-   copies from the index, which goes with the batch. The index records the
-   member digest and is rebuilt when the digest differs.
+   copies from the index, which goes with the batch, counts against its
+   staging quota and is removed with it. The index records the digests of
+   the recipe, the subject member and the item member, and is rebuilt when
+   any of them differs, since the recipe's `null` and `trim` rules shape
+   the keys. A copy whose key refers to no title, or a subject key that
+   repeats, refuses the page. A page reads each title's copies in member
+   order and holds at most twice the page limit of copies in memory.
 6. **Preserved item cells and lineage.** When the Item targets are on the
    subject member, its `preserve` cells are the title row's, as in step 4m.
    On another member, each item row that is `new` or `matched` gets a row in

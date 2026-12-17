@@ -69,13 +69,22 @@ no duplicates, and Items are found by barcode.
   `crates/elzevir-app/tests/import_recipe_item_pages.rs` and
   `crates/elzevir-store/tests/import_recipe_item_member_store.rs`.
 
+- Branch `claude/import-recipe-item-index` (stacked on
+  `claude/import-recipe-item-member`): `import_batches/item_index.rs`
+  groups the item member by title into `item-index/` beside the batch
+  (hash buckets in the key scratch, then chunk files of 1,024 titles, a
+  manifest with the recipe, subject and item digests written last).
+  `recipe_window` builds it when it is missing or stale and feeds a page's
+  copies to `Projector::window_with`, whose closure now gets
+  `(index, row)` and returns `Copies` (`Rows` or `TooMany`).
+  `Projector::compile` is gone: `Projector::new` accepts an item member,
+  and `ProjectionError::Items` is removed. `other_members` no longer
+  counts the item member. The index counts in `size()` and is removed by
+  `clean()`. Tests: unit tests in `item_index.rs` and
+  `crates/elzevir/tests/import_recipe_item_member_cli.rs`.
+
 ## Next
 
-4. Item member index: in `crates/elzevir/src/import_batches/`, read the
-   item member once, group its rows by title into an index beside the
-   batch (disk spill within the 1 GB of ADR 0014, member digest recorded,
-   rebuilt when it differs), feed it to `Projector::window_with` from
-   `recipe_window`, then lift the `ProjectionError::Items` refusal.
 5. CLI `--without-barcode`, Staff "Items" part and write step counts.
 6. Search test by barcode; delete this file in the last pull request.
 
@@ -89,9 +98,14 @@ no duplicates, and Items are found by barcode.
 - Names of branches, policies, locations and collections are resolved only
   by the write preview, not by the rehearsal (the rehearsal reads no
   catalog).
-- `Projector::new` refuses a recipe whose Items are in a member of their
-  own (`ProjectionError::Items`), so titles are never written without
-  their copies. Remove that refusal when the item member is written.
+- The index keeps cells, not projections, and re-projects a page's copies
+  with `ItemProjector::project`, so a page reads the same values as the
+  build. A page counts copies per title first, then keeps the cells only
+  of titles it can carry; a title it cannot reach is marked unread and
+  refuses the page (`ItemIndex`) if the window ever asks for it.
+- Orphan copies and repeated subject keys are already refused by the
+  rehearsal (`offerable`); the index refuses them again so it never
+  guesses.
 - New Items are saved without automatic barcodes: an Item without a
   barcode passes only when staff accepted it, and then stays without one.
 - Until step 5, the Staff form and the CLI cannot accept Items without a
@@ -132,5 +146,7 @@ CARGO_INCREMENTAL=0 cargo test -p elzevir-app --test import_recipe_items \
   --test import_recipe_item_pages
 CARGO_INCREMENTAL=0 cargo test -p elzevir-store --test import_recipe_item_store \
   --test import_recipe_item_member_store --test import_recipe_write
-CARGO_INCREMENTAL=0 cargo test -p elzevir --test import_recipe_cli
+CARGO_INCREMENTAL=0 cargo test -p elzevir --test import_recipe_cli \
+  --test import_recipe_item_member_cli
+CARGO_INCREMENTAL=0 cargo test -p elzevir --bin elzevir item_index
 ```

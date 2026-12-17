@@ -9,7 +9,7 @@
 use elzevir_app::import::recipe::{
     Column, Decision, Engine, ForeignKey, Format, ItemMapping, Mapping, Member, Reader, Recipe,
     Source, VERSION, VERSION_ITEMS,
-    project::{ItemRow, PAGE_ITEMS, ProjectionError, Projector},
+    project::{Copies, ItemRow, PAGE_ITEMS, ProjectionError, Projector},
     write::{Choice, OnMatch, Outcome, Refusal, Seen, classify},
 };
 
@@ -103,15 +103,15 @@ fn copies(projector: &Projector<'_>, title: usize, count: usize) -> Vec<ItemRow>
 #[test]
 fn a_page_carries_every_copy_and_ends_before_passing_the_item_limit() {
     let plan = recipe();
-    let Ok(projector) = Projector::compile(&plan) else {
+    let Ok(projector) = Projector::new(&plan) else {
         panic!("the recipe compiles");
     };
     let counts = [5000, 3000, 500, 10];
     let mut asked = Vec::new();
     let window = projector
-        .window_with(subject(4), 0, |index| {
+        .window_with(subject(4), 0, |index, _| {
             asked.push(index);
-            Ok(copies(&projector, index + 1, counts[index]))
+            Ok(Copies::Rows(copies(&projector, index + 1, counts[index])))
         })
         .unwrap();
     // The third title's 500 copies would pass 8,192, so it opens the next page.
@@ -124,8 +124,8 @@ fn a_page_carries_every_copy_and_ends_before_passing_the_item_limit() {
     assert!(first.lineage.is_some(), "a copy keeps its source row");
 
     let next = projector
-        .window_with(subject(4), 2, |index| {
-            Ok(copies(&projector, index + 1, counts[index]))
+        .window_with(subject(4), 2, |index, _| {
+            Ok(Copies::Rows(copies(&projector, index + 1, counts[index])))
         })
         .unwrap();
     assert_eq!((next.committed, next.end, next.rows.len()), (2, 4, 2));
@@ -135,13 +135,13 @@ fn a_page_carries_every_copy_and_ends_before_passing_the_item_limit() {
 #[test]
 fn a_title_with_more_copies_than_a_page_is_refused_alone() {
     let plan = recipe();
-    let Ok(projector) = Projector::compile(&plan) else {
+    let Ok(projector) = Projector::new(&plan) else {
         panic!("the recipe compiles");
     };
     let counts = [PAGE_ITEMS + 1, 2];
     let window = projector
-        .window_with(subject(2), 0, |index| {
-            Ok(copies(&projector, index + 1, counts[index]))
+        .window_with(subject(2), 0, |index, _| {
+            Ok(Copies::Rows(copies(&projector, index + 1, counts[index])))
         })
         .unwrap();
     assert_eq!((window.end, window.rows.len()), (2, 2));
@@ -171,13 +171,13 @@ fn a_title_with_more_copies_than_a_page_is_refused_alone() {
 #[test]
 fn a_page_of_exactly_the_item_limit_keeps_its_last_title() {
     let plan = recipe();
-    let Ok(projector) = Projector::compile(&plan) else {
+    let Ok(projector) = Projector::new(&plan) else {
         panic!("the recipe compiles");
     };
     let counts = [PAGE_ITEMS - 1, 1, 1];
     let window = projector
-        .window_with(subject(3), 0, |index| {
-            Ok(copies(&projector, index + 1, counts[index]))
+        .window_with(subject(3), 0, |index, _| {
+            Ok(Copies::Rows(copies(&projector, index + 1, counts[index])))
         })
         .unwrap();
     assert_eq!((window.end, window.rows.len()), (2, 2));
@@ -186,13 +186,13 @@ fn a_page_of_exactly_the_item_limit_keeps_its_last_title() {
 #[test]
 fn copies_of_another_title_refuse_the_page() {
     let plan = recipe();
-    let Ok(projector) = Projector::compile(&plan) else {
+    let Ok(projector) = Projector::new(&plan) else {
         panic!("the recipe compiles");
     };
     let refused = projector
-        .window_with(subject(2), 0, |index| {
+        .window_with(subject(2), 0, |index, _| {
             // A stale index gives the second title's copies to the first.
-            Ok(copies(&projector, index + 2, 1))
+            Ok(Copies::Rows(copies(&projector, index + 2, 1)))
         })
         .err();
     assert_eq!(refused, Some(ProjectionError::ItemIndex { row: 2 }));
@@ -208,13 +208,9 @@ fn titles_on_the_subject_ask_for_no_copies() {
         panic!("the recipe compiles");
     };
     let window = projector
-        .window_with(
-            subject(3),
-            0,
-            |_| -> Result<Vec<ItemRow>, ProjectionError> {
-                panic!("a recipe without an item member reads no copies")
-            },
-        )
+        .window_with(subject(3), 0, |_, _| -> Result<Copies, ProjectionError> {
+            panic!("a recipe without an item member reads no copies")
+        })
         .unwrap();
     assert_eq!(window.rows.len(), 3);
 }
