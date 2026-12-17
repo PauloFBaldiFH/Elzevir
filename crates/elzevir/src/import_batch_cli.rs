@@ -92,6 +92,8 @@ enum Step {
         #[arg(long)]
         plan: Option<PathBuf>,
     },
+    /// Check and rehearse an import recipe (JSON) against a staged source set.
+    Recipe(RecipeArgs),
     /// Inventory a textual `PostgreSQL` COPY dump locally and print aggregate counts as JSON.
     Inventory { file: PathBuf },
     /// Review source-local dependencies in a mixed text COPY dump.
@@ -255,6 +257,7 @@ fn run_step(step: Step) -> Result<(), String> {
                 inspection_request(&reader, plan.as_deref())?,
             ),
         ),
+        Step::Recipe(args) => args.command()?,
         Step::Movements(m) => m.movements()?,
         Step::RegisterBoth(args) => args.command(true)?,
         Step::RegisterSelected(args) => args.command(false)?,
@@ -312,6 +315,28 @@ fn execute(owner: &Owner, command: BatchCommand) -> Result<BatchReply, String> {
             .map_err(|error| error.to_string())?;
     crate::import_service::execute(&owner.data_dir, owner.operator, None, mixed_access, command)
         .map_err(|error| error.to_string())
+}
+
+#[derive(Args)]
+struct RecipeArgs {
+    #[command(flatten)]
+    owner: Owner,
+    id: String,
+    revision: u64,
+    /// Recipe file, `elzevir-import` version 1.
+    recipe: PathBuf,
+}
+
+impl RecipeArgs {
+    fn command(self) -> Result<(Owner, BatchCommand), String> {
+        let bytes = crate::import_batches::read_manifest_bytes(open_path(&self.recipe)?)?;
+        let recipe =
+            elzevir_app::import::recipe::Recipe::parse(&bytes).map_err(|e| e.to_string())?;
+        Ok((
+            self.owner,
+            BatchCommand::Recipe(self.id, self.revision, Box::new(recipe)),
+        ))
+    }
 }
 
 #[derive(Args)]
@@ -403,6 +428,9 @@ fn print_reply(reply: BatchReply) -> Result<(), String> {
         }
         BatchReply::MixedReview(preview) => {
             serde_json::to_writer(std::io::stdout().lock(), &preview).map_err(|e| e.to_string())
+        }
+        BatchReply::Recipe(review) => {
+            serde_json::to_writer(std::io::stdout().lock(), &review).map_err(|e| e.to_string())
         }
         BatchReply::Inspection(preview) => {
             serde_json::to_writer(std::io::stdout().lock(), &preview).map_err(|e| e.to_string())

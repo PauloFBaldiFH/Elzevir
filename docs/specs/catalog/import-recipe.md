@@ -149,7 +149,10 @@ the member and logical row.
   another key discovery version is refused.
 - **Editing.** The Staff review edits the mapping and the optional source
   fields and shows the canonical recipe with its digest. The CLI accepts the
-  same file.
+  same file: `elzevir import recipe --data-dir DIR --operator N ID REVISION
+  FILE` checks and rehearses it against a reviewable source set and prints
+  the recipe with its rehearsal as JSON. A set captured for patrons or
+  authorities is refused, and the source set is not changed.
 - **Reuse.** Given an earlier recipe and a new batch, a new draft keeps each
   decision whose member, position and header still match, and turns every
   other decision into `pending`. Both digests are shown. The new draft

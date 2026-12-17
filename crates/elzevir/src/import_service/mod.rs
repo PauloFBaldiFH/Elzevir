@@ -176,6 +176,10 @@ fn execute_batch(
                 .map(BatchReply::Inspection)
                 .map_err(BatchError::Invalid)
         }
+        BatchCommand::Recipe(id, revision, recipe) => {
+            let batch = load_revision(&id, revision)?;
+            rehearse_recipe(batches, batch, *recipe)
+        }
         BatchCommand::Relations(id, revision, selection, from) => {
             let batch = load_revision(&id, revision)?;
             batches
@@ -206,6 +210,21 @@ fn execute_batch(
             cancel(&batches, load(&id)?, revision, acknowledge)
         }
     }
+}
+
+/// A catalog recipe never reads a set captured for patrons or authorities.
+fn rehearse_recipe(
+    batches: Batches,
+    batch: Batch,
+    recipe: elzevir_app::import::recipe::Recipe,
+) -> Result<BatchReply, BatchError> {
+    if batch.class.is_some() {
+        return Err(BatchError::Missing("inaccessible batch".into()));
+    }
+    batches
+        .rehearse_recipe(batch, recipe)
+        .map(BatchReply::Recipe)
+        .map_err(BatchError::Invalid)
 }
 
 fn load_for_access(batches: &Batches, id: &str, mixed_access: bool) -> Result<Batch, BatchError> {
