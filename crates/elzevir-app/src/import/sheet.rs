@@ -575,11 +575,11 @@ impl DescriptionMapping {
     }
 }
 
-/// The destination of a header that already names one, or of a known alias
-/// such as `Título` or `código de barras`.
+/// The destination of a header that already names one, or of a thesaurus
+/// alias such as `Título` or `código de barras` that a sheet profile can
+/// hold. Identifier aliases a profile cannot hold (ISSN, DOI) stay out.
 #[must_use]
 pub fn suggested_target(header: &str) -> Option<String> {
-    const ALIASES: &str = include_str!("../../data/import-header-aliases.tsv");
     let name = header.trim();
     if name.len() > 128 {
         return None;
@@ -587,11 +587,9 @@ pub fn suggested_target(header: &str) -> Option<String> {
     if target(name).is_ok() {
         return Some(name.to_owned());
     }
-    let lower = name.to_lowercase();
-    ALIASES
-        .lines()
-        .filter_map(|line| line.split_once('\t'))
-        .find_map(|(alias, destination)| (alias == lower).then(|| destination.to_owned()))
+    super::thesaurus::lookup(name)
+        .filter(|destination| target(destination).is_ok())
+        .map(str::to_owned)
 }
 
 fn mapping_help(header: &[String]) -> String {

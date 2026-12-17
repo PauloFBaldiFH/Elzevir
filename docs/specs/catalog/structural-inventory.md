@@ -86,9 +86,12 @@ After a 257th distinct spelling report an unknown count (JSON null) and
 continue all other checks to the end. Do not emit labels, samples, cell
 hashes or private decoder errors. The original stays in private staging.
 
-Keep known native sheet targets and aliases as lexical evidence, including
-case, accent and separator variants and additional French and Spanish
-terms. Never suggest discarding a column. Independently test complete
+Keep known native sheet targets and the aliases of the
+[header thesaurus](../../../crates/elzevir-app/data/import-header-thesaurus.tsv)
+(version 1, Portuguese, English, Spanish and French) as lexical evidence.
+The sheet form and inspection compare headers through one normalization
+that ignores case, accents and separators (ADR 0015, decision 8).
+Never suggest discarding a column. Independently test complete
 values for ISBN syntax and check digits with the domain rules. Count
 canonical ISBNs up to three, so an ISBN-10 and its ISBN-13 equivalent
 cannot supply two independent examples. This first detector considers

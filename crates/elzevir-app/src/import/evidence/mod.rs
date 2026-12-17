@@ -12,11 +12,11 @@ use super::identifiers::Scheme;
 use super::{
     sheet::suggested_target,
     table::{MAX_TABLE_COLUMNS, MAX_TABLE_ROWS},
+    thesaurus,
 };
 use serde::Serialize;
 use sha2::{Digest, Sha256};
 use std::collections::{BTreeMap, BTreeSet};
-use unicode_normalization::{UnicodeNormalization, char::is_combining_mark};
 
 pub(crate) const VERSION: u8 = 4;
 const DISTINCT_LIMIT: usize = 256;
@@ -149,29 +149,11 @@ impl Accumulator {
 }
 
 fn header_target(label: &str) -> Option<String> {
-    if label.len() > 128 {
-        return None;
-    }
-    let normalized: String = label
-        .nfd()
-        .filter(|c| !is_combining_mark(*c))
-        .flat_map(char::to_lowercase)
-        .map(|c| if c.is_alphanumeric() { c } else { ' ' })
-        .collect();
-    let words = normalized.split_whitespace().collect::<Vec<_>>().join(" ");
-    // Additional hints apply only to inspection, never to saved sheet mappings.
-    let alias = match words.as_str() {
-        "issn" => return Some(Scheme::Issn.target().to_owned()),
-        "doi" => return Some(Scheme::Doi.target().to_owned()),
-        "titre" => "title",
-        "code barres" | "code a barres" => "barcode",
-        "edicion" => "edition",
-        other => other,
-    };
-    Scheme::named(label.trim())
+    let name = label.trim();
+    Scheme::named(name)
         .map(|s| s.target().to_owned())
-        .or_else(|| suggested_target(label))
-        .or_else(|| suggested_target(alias))
+        .or_else(|| suggested_target(name))
+        .or_else(|| thesaurus::lookup(name).map(str::to_owned))
         .filter(|s| s != "ignore")
 }
 

@@ -1,0 +1,32 @@
+# Elzevir import header thesaurus, version 1 (ADR 0015, decision 8).
+# Columns: language tag, alias, target. Aliases are compared after
+# normalization (Unicode decomposition, marks removed, lowercase,
+# punctuation to spaces, spaces collapsed), so one spelling per word is
+# enough. A match is a suggestion only.
+pt	título	Work.title
+en	title	Work.title
+fr	titre	Work.title
+en	isbn	Instance.catalog.isbn
+en	issn	Instance.catalog.issn
+en	doi	Instance.catalog.doi
+pt	edição	Instance.editionStatement
+en	edition	Instance.editionStatement
+es	edición	Instance.editionStatement
+pt	resumo	Work.summary
+en	summary	Work.summary
+pt	código de barras	Item.catalog.barcode
+en	barcode	Item.catalog.barcode
+fr	code barres	Item.catalog.barcode
+fr	code à barres	Item.catalog.barcode
+pt	tombo	Item.catalog.inventory_number
+en	inventory number	Item.catalog.inventory_number
+pt	unidade de origem	Item.catalog.home_branch
+en	home branch	Item.catalog.home_branch
+pt	unidade atual	Item.catalog.holding_branch
+en	holding branch	Item.catalog.holding_branch
+pt	política de circulação	Item.catalog.policy
+en	circulation policy	Item.catalog.policy
+pt	localização	Item.catalog.location
+en	shelving location	Item.catalog.location
+pt	coleção	Item.catalog.collection
+en	collection	Item.catalog.collection
