@@ -122,7 +122,7 @@ fn routes(child: usize, pairs: &[Pair], direct: usize) -> Vec<(usize, usize)> {
 
 /// The key of a column or tuple in one row, or `None` when any component
 /// is blank: a blank never equals anything.
-fn key(column: &Column, row: &[String]) -> Result<Option<Vec<String>>, Error> {
+pub(super) fn key(column: &Column, row: &[String]) -> Result<Option<Vec<String>>, Error> {
     let mut values = Vec::new();
     for position in column.components() {
         let value = position

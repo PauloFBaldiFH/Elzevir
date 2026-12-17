@@ -281,8 +281,8 @@ pub fn read_set_with<R: BufRead>(
         Ok::<_, String>(table.map(|r| r.map(|row| row.cells)))
     };
     if matches!(reader, Reader::Roles(_)) {
-        let inventory =
-            evidence::keys::roles::inspect(member, count, rows).map_err(|e| e.to_string())?;
+        let inventory = evidence::keys::roles::inspect_with(member, count, rows, scratch, limit)
+            .map_err(|e| e.to_string())?;
         return Ok(Report::Roles {
             mapping: None,
             delimiter,

@@ -16,14 +16,15 @@ spec section. Merge order: #1042 first.
 ## Done
 
 - Branch created from `claude/import-keys-paths-v3`.
+- Spec (version 3 section, phase 4f plan version), `roles::inspect_with`,
+  reader wired, plan `VERSION` 2, `tests/import_roles_pass.rs` (3 pass),
+  `tests/import_roles.rs` moved to version 2. Staff key tests pass unchanged.
 
 ## Next
 
-1. Spec: `docs/specs/catalog/structural-inventory.md` (phase 4e and the
-   version 3 section) and the plan version (phase 4f).
-2. Failing tests: `crates/elzevir-app/tests/import_roles_pass.rs`.
-3. Code in `keys/roles.rs`; wire `Reader::Roles` in `import/inspection/mod.rs`.
-4. Update `tests/import_roles.rs` and `staff_import` expectations.
+1. Once #1042 merges, merge `origin/main` here.
+2. Rerun `examples/key_scale.rs` for the composite and roles readers and
+   update `docs/evidence/import-v4/key-scale.md` (needs #1041 merged).
 
 ## Decisions
 
