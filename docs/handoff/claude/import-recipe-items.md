@@ -55,11 +55,27 @@ no duplicates, and Items are found by barcode.
   and the web form). `Projector::new` now refuses only an item member.
   Tests in `crates/elzevir-store/tests/import_recipe_item_store.rs`.
 
+- Branch `claude/import-recipe-item-member` (from `main` after #1123):
+  a title carries all its copies (`ProjectedRow::items`, a `Vec`), and
+  `Projector::window_with` asks a `copies` closure for each title of the
+  window, ending the page before the title whose copies would pass
+  `PAGE_ITEMS` (8,192); a title with more is kept without them,
+  `too_many_items`, and refused (`Refusal::TooManyCopies`). A refused title
+  is now listed with its reason (`Listed::reason`). A copy read from the
+  item member keeps `ProjectedItem::lineage`, and the writer keeps it in
+  `import_source_rows` under `ITEM_SYSTEM` (`tabular.item-key`).
+  `ItemChoice::member_sha256` puts the item member digest in the stamp.
+  `Projector::identity` is public for the index. Tests in
+  `crates/elzevir-app/tests/import_recipe_item_pages.rs` and
+  `crates/elzevir-store/tests/import_recipe_item_member_store.rs`.
+
 ## Next
 
-4. Item member: grouping index with disk spill, pages of 1,024 titles and
-   8,192 Items, the item member digest in the stamp, preserved item cells
-   (`tabular.item-key`), then lift the `ProjectionError::Items` refusal.
+4. Item member index: in `crates/elzevir/src/import_batches/`, read the
+   item member once, group its rows by title into an index beside the
+   batch (disk spill within the 1 GB of ADR 0014, member digest recorded,
+   rebuilt when it differs), feed it to `Projector::window_with` from
+   `recipe_window`, then lift the `ProjectionError::Items` refusal.
 5. CLI `--without-barcode`, Staff "Items" part and write step counts.
 6. Search test by barcode; delete this file in the last pull request.
 
@@ -84,6 +100,13 @@ no duplicates, and Items are found by barcode.
 - Projection keeps registry names as typed; the item row's refusals that
   need no catalog are `ProjectionError::Item` with an `ItemRowProblem`,
   the same checks the rehearsal counts as invalid.
+- The index lookup is by the subject's 0-based data row, and the window
+  checks that each copy's title is the row's identity
+  (`ProjectionError::ItemIndex`), so a stale index refuses the page
+  instead of moving copies.
+- A copy's source row is an upsert on its primary key: an earlier import
+  of the same identity on the same Instance, whose Item was deleted since,
+  left a row that `item_origins` no longer has.
 - An item identity repeated in the batch refuses the later row
   (`ItemRefusal::RepeatedIdentity`), so the page cannot be confirmed, as a
   refused item row blocks it (spec point 4).
@@ -105,8 +128,9 @@ cargo xtask ci
 CARGO_INCREMENTAL=0 cargo test -p elzevir-app --test import_recipe_items \
   --test import_recipe --test import_recipe_rehearse --test import_recipe_project \
   --test import_recipe_item_rehearsal --test import_recipe_convert \
-  --test import_recipe_item_projection --test import_recipe_item_write
+  --test import_recipe_item_projection --test import_recipe_item_write \
+  --test import_recipe_item_pages
 CARGO_INCREMENTAL=0 cargo test -p elzevir-store --test import_recipe_item_store \
-  --test import_recipe_write
+  --test import_recipe_item_member_store --test import_recipe_write
 CARGO_INCREMENTAL=0 cargo test -p elzevir --test import_recipe_cli
 ```

@@ -174,6 +174,7 @@ fn command_for(permission: Permission, author: StaffId) -> WriteCommand {
         | Permission::Invoices
         | Permission::ReopenInvoices
         | Permission::DeleteInvoices
+        | Permission::ReceiveOrders
         | Permission::DeleteBaskets => acquisitions_command(permission),
         Permission::DeleteItems => delete_command(),
         // The report permissions guard reads, tested with the report studio; checking
@@ -267,6 +268,16 @@ fn acquisitions_command(permission: Permission) -> WriteCommand {
             id: InvoiceId(1),
             row_version: 1,
         }),
+        // A claim that the store refuses for its unknown vendor, after the permission.
+        Permission::ReceiveOrders => {
+            WriteCommand::LateOrders(elzevir_app::late_orders::LateOrderCommand::Claim(
+                elzevir_app::late_orders::OrderClaim {
+                    vendor: VendorId(1),
+                    lines: vec![elzevir_app::order_lines::LineId(1)],
+                    today: jiff::civil::date(2026, 1, 1),
+                },
+            ))
+        }
         Permission::DeleteBaskets => WriteCommand::Baskets(BasketCommand::Delete(BasketDeletion {
             id: BasketId(1),
             row_version: 1,
@@ -394,6 +405,7 @@ fn each_permission_is_needed_for_its_commands_and_enough_for_them() {
         Permission::Vendors,
         Permission::Contracts,
         Permission::Budgets,
+        Permission::ReceiveOrders,
         Permission::PublicLists,
         Permission::LabelsAndCards,
         Permission::DeleteItems,

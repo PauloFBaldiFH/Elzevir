@@ -988,6 +988,7 @@ const MIGRATIONS: &[&str] = &[
     include_str!("basket_order_mail.sql"),
     include_str!("order_cancellations.sql"),
     include_str!("invoices.sql"),
+    include_str!("order_claims.sql"),
     include_str!("basket_deletion.sql"),
 ];
 

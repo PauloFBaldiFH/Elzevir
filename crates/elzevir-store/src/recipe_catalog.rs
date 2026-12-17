@@ -109,7 +109,7 @@ impl<'a> Plan<'a> {
 /// Each row's outcome and Item outcome, and the stamp over what was read.
 struct Observed {
     outcomes: Vec<Outcome>,
-    items: Vec<Option<ItemOutcome>>,
+    items: Vec<Vec<ItemOutcome>>,
     stamp: String,
 }
 
@@ -168,7 +168,7 @@ fn observe(
     }
     .map_err(|_| UNAVAILABLE)?;
     Ok(Observed {
-        items: vec![None; outcomes.len()],
+        items: vec![Vec::new(); outcomes.len()],
         outcomes,
         stamp,
     })
@@ -213,12 +213,13 @@ pub fn review_recipe_page(
                 preserved: Vec::new(),
                 items: items.as_ref().map(|_| ItemReview::default()),
             };
-            for ((row, outcome), item) in rows.iter().zip(&observed.outcomes).zip(&observed.items) {
+            for ((row, outcome), copies) in rows.iter().zip(&observed.outcomes).zip(&observed.items)
+            {
                 review.add(row, outcome);
-                if let (Some(listed), Some(projected), Some(item)) =
-                    (review.items.as_mut(), &row.item, item)
-                {
-                    listed.add(projected, item);
+                if let Some(listed) = review.items.as_mut() {
+                    for (projected, item) in row.items.iter().zip(copies) {
+                        listed.add(projected, item);
+                    }
                 }
             }
             Ok((
@@ -271,7 +272,8 @@ pub(crate) fn write(
         .any(|outcome| matches!(outcome, Outcome::Refused { .. }))
         || decided
             .iter()
-            .any(|item| matches!(item, Some(ItemOutcome::Refused(_))))
+            .flatten()
+            .any(|item| matches!(item, ItemOutcome::Refused(_)))
     {
         return Err(refused("recipe page has refused rows"));
     }
@@ -304,7 +306,16 @@ pub(crate) fn write(
         instances.push(Some(instance));
         bound += 1;
     }
-    let items = items::write(tx, &page.origin, &page.rows, &decided, &instances)?;
+    let items = items::write(
+        tx,
+        &page.origin,
+        &page.rows,
+        &decided,
+        &items::Written {
+            instances: &instances,
+            activity,
+        },
+    )?;
     lineage::close(c, activity, page)?;
     advance(c, &page.checkpoint)?;
     Ok(WriteOutput::RecipeImported {

@@ -171,6 +171,7 @@ impl Library {
         let items = ItemChoice {
             mapped: projector.item_fields(),
             allow_missing_barcode,
+            member_sha256: None,
         };
         review_recipe_page(
             &self.dir.path().join("elzevir.db"),
