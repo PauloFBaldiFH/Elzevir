@@ -86,6 +86,17 @@ and target Work and kind on one outgoing link. The snapshot tests both
 values on a single row. The isolated query receives only matched keys
 scoped to the predicate. Independent matches could cross unrelated rows.
 
+### Work link lookup cost
+
+The preview bounds the number of source Works and requested pairs. One
+pair can still have many positions. An index on the destination alone
+implicitly includes the source and position in this WITHOUT ROWID table.
+It must visit the records to exclude an absent kind. Replace that index
+with `(related_work_id, work_id, kind)`. This retains incoming and target-only
+lookups, keeps position as a tie breaker and bounds the lookup of an absent
+kind to an index seek. The tradeoff is more index space and a one-time
+rebuild. Compare both layouts with the [Studio benchmark](../../crates/elzevir/benches/work_links.rs).
+
 ## Technical references
 
 - [Authorization during preparation](https://sqlite.org/c3ref/set_authorizer.html)

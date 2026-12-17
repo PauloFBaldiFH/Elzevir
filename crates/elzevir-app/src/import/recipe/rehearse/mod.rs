@@ -6,6 +6,9 @@
 //! (version 2) through the Item field checks that need no catalog, and every
 //! declared key and foreign key is counted. Violations are reported, never repaired, and no
 //! row reaches a writer. The report holds counts and row numbers only.
+//! Version 3 link mappings are counted by [`links`].
+mod links;
+
 use std::collections::{BTreeMap, BTreeSet, HashSet};
 
 use serde::Serialize;
@@ -15,6 +18,8 @@ use super::{Column, Decision, Member, PRESERVE, Recipe, RecipeError, Status, ite
 use crate::import::evidence::PersonalCount;
 use crate::import::sheet::DescriptionMapping;
 use crate::marc_mapping::items::cents;
+
+pub use links::{LinkCount, LinkRefusal, MAX_CONTROL_NUMBER_CHARS, RefusedLink, valid_identifier};
 
 /// Key tuples one rehearsal may hold in memory across all members.
 pub const MAX_KEY_ENTRIES: u64 = 16_000_000;
@@ -135,6 +140,9 @@ pub struct Rehearsal {
     /// locations and collections are resolved by the write preview, not here.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub items: Option<ItemCount>,
+    /// Version 3: one entry per link mapping, in mapping order.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub links: Vec<LinkCount>,
 }
 
 impl Rehearsal {
@@ -150,12 +158,14 @@ impl Rehearsal {
             references: Vec::new(),
             personal: Vec::new(),
             items: None,
+            links: Vec::new(),
         }
     }
 
     /// Whether step 4l may be offered this recipe: complete, at least one
     /// valid row, no invalid title or item row, no duplicate, blank or
-    /// unresolved key, and no `preserve` column that reads as personal data.
+    /// unresolved key, no `preserve` column that reads as personal data, and
+    /// no refused link row.
     #[must_use]
     pub fn offerable(&self) -> bool {
         self.status == Status::Complete
@@ -165,6 +175,7 @@ impl Rehearsal {
             && self.references.iter().all(|r| r.unresolved == 0)
             && self.personal.is_empty()
             && self.items.as_ref().is_none_or(|items| items.invalid == 0)
+            && self.links.iter().all(|links| links.refused == 0)
     }
 }
 
@@ -279,6 +290,7 @@ where
     let mut item_preserved = plan.as_ref().map_or_else(Vec::new, |plan| {
         personal_counts(plan.preserved.iter().copied())
     });
+    let mut link_plans = links::plans(recipe);
     let mut budget = Budget { left: key_entries };
     let mut seen: BTreeMap<Target<'_>, HashSet<Tuple>> = BTreeMap::new();
     let mut waiting: Vec<Waiting<'_>> = Vec::new();
@@ -310,6 +322,7 @@ where
         scan.read(
             rows,
             &mut budget,
+            &mut link_plans,
             subject.map(|mapping| Subject {
                 report: &mut report,
                 mapping,
@@ -335,6 +348,7 @@ where
         );
         waiting.extend(scan.waiting);
     }
+    report.links = links::resolve(link_plans, &seen);
     report.references = resolve(waiting, &seen);
     report.items = item_count;
     Ok(report)
@@ -591,6 +605,7 @@ impl<'r> Scan<'r> {
         &mut self,
         rows: R,
         budget: &mut Budget,
+        link_plans: &mut [links::Plan<'_>],
         mut subject: Option<Subject<'_>>,
         mut items: Option<ItemSide<'_>>,
     ) -> Result<(), RehearsalError>
@@ -619,6 +634,7 @@ impl<'r> Scan<'r> {
                 return Err(self.refused(row));
             }
             self.count_keys(&cells, budget)?;
+            links::observe(link_plans, self.number, row, self.columns, &cells, budget)?;
             if let Some(subject) = &mut subject {
                 observe(subject.report, row, self.columns, &cells, subject.mapping);
                 count_personal(subject.preserved, self.columns, &cells);

@@ -822,6 +822,7 @@ fn web_config(settings: &server_config::Settings, loaded: &config::Loaded) -> We
         record_local_use: loaded.record_local_use,
         fund_values: loaded.fund_values,
         items_made: loaded.items_made,
+        receipt_item_statuses: loaded.receipt_item_statuses,
         marc_order: loaded.marc_order.clone(),
         enrolment_renewal_base: loaded.enrolment_renewal_base,
         patron_details: loaded.patron_details,

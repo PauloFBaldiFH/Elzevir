@@ -127,6 +127,7 @@ mod order_line_cancel;
 mod order_line_items;
 mod order_line_pages;
 mod order_line_record;
+mod order_line_transfer;
 mod own_list_adding;
 mod own_list_invitation;
 mod own_lists;
@@ -275,6 +276,9 @@ pub struct WebConfig {
     /// When the Items of a basket that names no moment are made
     /// (docs/specs/acquisitions/orders.md, item 3; Koha: `AcqCreateItem`).
     pub items_made: elzevir_domain::acquisitions::basket::ItemsMade,
+    /// What receiving and undoing a receipt do to the Items' status
+    /// (docs/specs/acquisitions/receiving.md, items 16 and 20).
+    pub receipt_item_statuses: elzevir_domain::acquisitions::receipt::ReceiptItemStatuses,
     /// Which fields and subfields of a MARC file's records give their lines and Items
     /// (docs/specs/acquisitions/orders.md, item 15; Koha: `MarcFieldsToOrder`,
     /// `MarcItemFieldsToOrder`).
@@ -327,6 +331,8 @@ impl Default for WebConfig {
             record_local_use: false,
             fund_values: elzevir_domain::acquisitions::totals::FundValues::default(),
             items_made: elzevir_domain::acquisitions::basket::ItemsMade::Ordering,
+            receipt_item_statuses:
+                elzevir_domain::acquisitions::receipt::ReceiptItemStatuses::default(),
             marc_order: elzevir_app::order_file::MarcOrderMapping::default(),
             enrolment_renewal_base: elzevir_domain::patron::EnrolmentRenewalBase::Now,
             patron_details: None,
@@ -1540,6 +1546,10 @@ fn basket_routes() -> Router<AppState> {
         .route(
             "/equipe/aquisicao/linhas/{id}/cancelar",
             post(order_line_cancel::cancel),
+        )
+        .route(
+            "/equipe/aquisicao/linhas/{id}/transferir",
+            get(order_line_transfer::show).post(order_line_transfer::transfer),
         )
         .route(
             order_cancel_reasons::PAGE,

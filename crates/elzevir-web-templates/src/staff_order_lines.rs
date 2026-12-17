@@ -207,6 +207,10 @@ pub struct StaffOrderLine<'a> {
     pub remove: Option<OrderLineRemoval>,
     /// The form that cancels a stored line that may be (item 19).
     pub cancel: Option<OrderLineCancelling>,
+    /// The page that moves a stored line that may move (item 20).
+    pub transfer: Option<String>,
+    /// Where the line came from and went to by a move (item 20).
+    pub moves: Vec<OrderLineMove>,
 }
 
 /// The form that cancels a line (docs/specs/acquisitions/orders.md, item 19).
@@ -229,4 +233,63 @@ pub struct OrderLineRemoval {
     pub action: String,
     /// The version read.
     pub row_version: i64,
+}
+
+/// One end of a line's move to another basket, linking the other line
+/// (docs/specs/acquisitions/orders.md, item 20).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct OrderLineMove {
+    /// "Moved from" or "Moved to".
+    pub label: String,
+    /// The vendor, the basket and the day.
+    pub text: String,
+    /// The other line's page.
+    pub href: String,
+}
+
+/// A vendor offered on the move page.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct TransferVendor {
+    /// The vendor's number.
+    pub id: i64,
+    /// Its name.
+    pub name: String,
+    /// Whether it is the one chosen.
+    pub selected: bool,
+}
+
+/// An open basket offered on the move page.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct TransferBasket {
+    /// The basket's number.
+    pub id: i64,
+    /// Its name.
+    pub name: String,
+}
+
+/// `/equipe/aquisicao/linhas/{id}/transferir`: moving a line to another vendor's open
+/// basket, the vendor chosen first (docs/specs/acquisitions/orders.md, item 20).
+#[derive(Template)]
+#[template(path = "staff_order_line_transfer.html")]
+pub struct StaffOrderLineTransfer<'a> {
+    /// The language.
+    pub t: &'a I18n,
+    /// The form token.
+    pub csrf: &'a str,
+    /// The record's title.
+    pub heading: String,
+    /// The line's page.
+    pub line_page: String,
+    /// The page itself, where both forms are sent.
+    pub action: String,
+    /// The line's version read.
+    pub row_version: i64,
+    /// Refused.
+    pub notices: Vec<Notice>,
+    /// The vendors with an open basket.
+    pub vendors: Vec<TransferVendor>,
+    /// The vendor chosen.
+    pub chosen: Option<i64>,
+    /// The chosen vendor's open baskets, once one is chosen.
+    pub baskets: Option<Vec<TransferBasket>>,
 }

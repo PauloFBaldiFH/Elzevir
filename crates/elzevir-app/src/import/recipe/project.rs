@@ -11,13 +11,20 @@
 //! Step 4n reads the Items of a version 2 recipe (spec `import-recipe.md`,
 //! Writing items, point 2): on the subject each row carries its copy, and an
 //! item member is read by [`ItemProjector`]. Registry names are resolved by
-//! the write preview, which reads the catalog.
+//! the write preview, which reads the catalog. Step 4n, increment 2, adds
+//! the links of a version 3 recipe (spec `import-recipe.md`, Writing links,
+//! points 3 to 5 and 7); those of the N:1 and N:N shapes are read from a
+//! link index, whose keys [`super::link_keys`] gives.
 //! Nothing here reads or writes the catalog.
 use std::collections::BTreeMap;
 
 use sha2::{Digest, Sha256};
 
-use super::rehearse::{item_values_fit, present, values};
+use super::link_values::{
+    self, HeadingRow, HeadingRows, Link, LinkPart, LinkRefusal, LinkRows, MAX_TITLE_LINKS,
+};
+use super::links::{LinkMapping, LinkRole, LinkShape, shape as link_shape};
+use super::rehearse::{RefusedLink, item_values_fit, present, values};
 use super::{
     Column, IGNORE, Member, PRESERVE, Recipe, RecipeError, Status, is_item_target, item_field,
 };
@@ -34,6 +41,10 @@ pub const PAGE_ROWS: usize = 1024;
 /// point 4).
 pub const PAGE_ITEMS: usize = 8192;
 
+/// Most links one page writes (spec `import-recipe.md`, Writing links,
+/// point 7).
+pub const PAGE_LINKS: usize = 16_384;
+
 /// The identity system of an item row read through the item member's own
 /// primary key, as `import_source_rows` keeps it (spec `import-recipe.md`,
 /// Writing items, point 6).
@@ -48,10 +59,20 @@ pub enum ProjectionError {
     /// A draft recipe is never written.
     #[error("the recipe is a draft")]
     Draft,
-    /// This build reads link mappings but does not write them yet, so a
-    /// recipe with links is not written rather than written without them.
-    #[error("this build does not write the links of a recipe yet")]
-    LinksNotWritten,
+    /// The decoded header of a member that a link mapping reads differs
+    /// from the recipe, or its keys are not in place.
+    #[error("the header of member {member} differs from the recipe")]
+    LinkHeader {
+        /// 1-based member.
+        member: usize,
+    },
+    /// The link index did not read the links of a title the page needs, so
+    /// it no longer matches the members.
+    #[error("the links of row {row} were not read from the link index")]
+    LinkIndex {
+        /// Logical row of the subject, counting the header as 1.
+        row: u64,
+    },
     /// The decoded header of the item member differs from the recipe.
     #[error("the header of the item member differs from the recipe")]
     ItemHeader,
@@ -166,6 +187,17 @@ pub struct ProjectedRow {
     /// this title, which refuses the row; `items` is then empty.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub too_many_items: bool,
+    /// The first refused link row of the title, which refuses it; the
+    /// record then carries none of its links.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub link_refusal: Option<RefusedLink>,
+    /// Links the record carries, counted against [`PAGE_LINKS`].
+    #[serde(skip)]
+    pub links: usize,
+    /// Where the headings of the record's links were read, which the write
+    /// preview names when the catalog would refuse one.
+    #[serde(skip)]
+    pub heading_rows: HeadingRows,
 }
 
 /// One Item as read from its row, before registry names are resolved.
@@ -210,20 +242,24 @@ pub struct Projector<'r> {
     item_fields: Vec<(usize, &'static str)>,
     /// The member that describes Items, when it is not the subject.
     item_member: Option<ItemProjector<'r>>,
+    /// 1-based subject member.
+    subject_number: usize,
+    /// The link mappings, in recipe order.
+    links: &'r [LinkMapping],
+    /// Every member, for the columns of the links' other members.
+    sources: &'r [Member],
 }
 
 impl<'r> Projector<'r> {
     /// Compiles `recipe`, Items included, for writing its rows.
     /// # Errors
     /// Refuses an invalid or draft recipe and a subject member without a
-    /// primary key.
+    /// primary key. A recipe with N:1 or N:N link mappings needs a caller
+    /// that gives each title their rows through [`Self::window_linked`].
     pub fn new(recipe: &'r Recipe) -> Result<Self, ProjectionError> {
         recipe.validate()?;
         if recipe.status() != Status::Complete {
             return Err(ProjectionError::Draft);
-        }
-        if !recipe.links().is_empty() {
-            return Err(ProjectionError::LinksNotWritten);
         }
         let subject = recipe
             .mapping
@@ -257,10 +293,39 @@ impl<'r> Projector<'r> {
                     !matches!(*name, PRESERVE | IGNORE | super::LINK) && !is_item_target(name)
                 })
                 .map(str::to_owned)
+                .chain(link_targets(recipe.links()))
                 .collect(),
             item_fields: item_fields(&recipe.mapping.columns),
             item_member: ItemProjector::of(recipe, subject, key),
+            subject_number: recipe.mapping.subject,
+            links: recipe.links(),
+            sources: &recipe.source.members,
         })
+    }
+
+    /// Whether a link mapping reads another member (N:1 or N:N), so each
+    /// title needs its rows from a link index.
+    #[must_use]
+    pub fn reads_other_members(&self) -> bool {
+        self.links
+            .iter()
+            .any(|link| !matches!(link_shape(self.subject_number, link), LinkShape::Subject))
+    }
+
+    /// The 1-based subject member.
+    #[must_use]
+    pub fn subject_number(&self) -> usize {
+        self.subject_number
+    }
+
+    /// Every member of the recipe's source.
+    pub(super) fn sources(&self) -> &'r [Member] {
+        self.sources
+    }
+
+    /// The link mappings, in recipe order.
+    pub(super) fn link_mappings(&self) -> &'r [LinkMapping] {
+        self.links
     }
 
     /// The member that describes Items, when the recipe maps them on a
@@ -311,13 +376,19 @@ impl<'r> Projector<'r> {
             .collect()
     }
 
-    /// Members other than the subject and the item member, which are not
-    /// written.
+    /// Members other than the subject, the item member and those a link
+    /// mapping reads, which are not written.
     #[must_use]
     pub fn other_members(&self) -> usize {
-        self.members
-            .saturating_sub(1)
-            .saturating_sub(usize::from(self.item_member.is_some()))
+        let mut read: std::collections::BTreeSet<usize> = self
+            .links
+            .iter()
+            .flat_map(|link| [Some(link.member), link.via])
+            .flatten()
+            .collect();
+        read.insert(self.subject_number);
+        read.extend(self.item_member.as_ref().map(ItemProjector::number));
+        self.members.saturating_sub(read.len())
     }
 
     /// The member whose rows are written.
@@ -354,7 +425,28 @@ impl<'r> Projector<'r> {
         &self,
         rows: impl IntoIterator<Item = Result<Vec<String>, E>>,
         committed: usize,
+        copies: impl FnMut(usize, u64) -> Result<Copies, ProjectionError>,
+    ) -> Result<Window, ProjectionError> {
+        self.window_linked(rows, committed, copies, |_, _| {
+            Ok(LinkRows::Rows(Vec::new()))
+        })
+    }
+
+    /// As [`Self::window_with`], with the rows of other members that give
+    /// each title its N:1 and N:N links: `link_rows` gives them for a 0-based
+    /// data row of the subject and its logical row, asked only for the rows
+    /// of the window, in order. The window also ends before the title whose
+    /// links would pass [`PAGE_LINKS`], and before a title for which
+    /// `link_rows` answers [`LinkRows::Later`].
+    /// # Errors
+    /// As [`Self::window_with`], any refusal of `link_rows`, and
+    /// [`LinkRows::Later`] for the first title of the window.
+    pub fn window_linked<E>(
+        &self,
+        rows: impl IntoIterator<Item = Result<Vec<String>, E>>,
+        committed: usize,
         mut copies: impl FnMut(usize, u64) -> Result<Copies, ProjectionError>,
+        mut link_rows: impl FnMut(usize, u64) -> Result<LinkRows, ProjectionError>,
     ) -> Result<Window, ProjectionError> {
         let mut rows = rows.into_iter();
         let header = rows
@@ -370,7 +462,7 @@ impl<'r> Projector<'r> {
             rows: Vec::new(),
             blank: 0,
         };
-        let (mut items, mut ended) = (0_usize, false);
+        let (mut items, mut links, mut ended) = (0_usize, 0_usize, false);
         let mut row = 1_u64;
         for cells in rows {
             row = row.saturating_add(1);
@@ -380,11 +472,29 @@ impl<'r> Projector<'r> {
             if ended || index < committed || index >= end_limit {
                 continue;
             }
-            let Some(mut projected) = self.project(row, &cells)? else {
+            let outside = if self.reads_other_members() {
+                link_rows(index, row)?
+            } else {
+                LinkRows::Rows(Vec::new())
+            };
+            if outside == LinkRows::Later {
+                if window.rows.is_empty() {
+                    return Err(ProjectionError::LinkIndex { row });
+                }
+                // The next page starts with this title and its links.
+                ended = true;
+                continue;
+            }
+            let Some(mut projected) = self.project_linked(row, &cells, outside)? else {
                 window.end = window.total;
                 window.blank = window.blank.saturating_add(1);
                 continue;
             };
+            if links.saturating_add(projected.links) > PAGE_LINKS && !window.rows.is_empty() {
+                // The next page starts with this title and its links.
+                ended = true;
+                continue;
+            }
             if self.item_member.is_some() {
                 let found = match copies(index, row)? {
                     Copies::Rows(found) if found.len() <= PAGE_ITEMS => found,
@@ -408,6 +518,7 @@ impl<'r> Projector<'r> {
                     projected.items.push(copy.item);
                 }
             }
+            links = links.saturating_add(projected.links);
             window.end = window.total;
             window.rows.push(projected);
         }
@@ -438,6 +549,19 @@ impl<'r> Projector<'r> {
         row: u64,
         cells: &[String],
     ) -> Result<Option<ProjectedRow>, ProjectionError> {
+        self.project_linked(row, cells, LinkRows::Rows(Vec::new()))
+    }
+
+    /// As [`Self::project`], with the rows of other members that give the
+    /// title its N:1 and N:N links.
+    /// # Errors
+    /// As [`Self::project`].
+    pub fn project_linked(
+        &self,
+        row: u64,
+        cells: &[String],
+        outside: LinkRows,
+    ) -> Result<Option<ProjectedRow>, ProjectionError> {
         let columns = &self.subject.columns;
         if cells.len() != columns.len() {
             return Err(ProjectionError::Width { row });
@@ -453,10 +577,16 @@ impl<'r> Projector<'r> {
         let external_id = self
             .identity(cells)
             .ok_or(ProjectionError::BlankKey { row })?;
-        let record = self
+        let mut record = self
             .mapping
             .record(lists.iter().map(Vec::as_slice))
             .ok_or(ProjectionError::Invalid { row })?;
+        let (links, link_refusal) = match self.links(row, cells, outside) {
+            Ok(links) => (links, None),
+            Err(refused) => (Vec::new(), Some(refused)),
+        };
+        let link_count = links.len();
+        let heading_rows = link_values::apply(&mut record, links);
         let items = item_cells(&self.item_fields, columns, cells)
             .map_err(|problem| ProjectionError::Item { row, problem })?
             .map(|fields| ProjectedItem {
@@ -476,7 +606,73 @@ impl<'r> Projector<'r> {
             preserved: preserved_cells(columns, &self.preserved, cells),
             items,
             too_many_items: false,
+            link_refusal,
+            links: link_count,
+            heading_rows,
         }))
+    }
+
+    /// The links of one subject row, in mapping order then link order; the
+    /// first link of the `primary` mapping is the main entry.
+    /// # Errors
+    /// The first refused link row.
+    fn links(
+        &self,
+        row: u64,
+        cells: &[String],
+        outside: LinkRows,
+    ) -> Result<Vec<(Link, HeadingRow)>, RefusedLink> {
+        let member = self.subject_number;
+        let refuse = |reason| RefusedLink {
+            member,
+            row,
+            reason,
+        };
+        let outside = match outside {
+            LinkRows::Rows(outside) => outside,
+            LinkRows::TooMany => return Err(refuse(LinkRefusal::TooManyLinks)),
+            // The window ends before such a title, so it is never projected.
+            LinkRows::Later => Vec::new(),
+        };
+        let mut found = Vec::new();
+        for (index, mapping) in self.links.iter().enumerate() {
+            let parts: Vec<(LinkPart, HeadingRow)> = if link_shape(member, mapping)
+                == LinkShape::Subject
+            {
+                let parts = link_values::parts(mapping, member, true, &self.subject.columns, cells)
+                    .map_err(refuse)?;
+                for part in &parts {
+                    link_values::check_part(mapping, member, part).map_err(refuse)?;
+                }
+                let at = HeadingRow { member, row };
+                parts.into_iter().map(|part| (part, at)).collect()
+            } else {
+                let mut parts = Vec::new();
+                for link_row in outside.iter().filter(|link_row| link_row.mapping == index) {
+                    let part =
+                        link_values::outside_part(mapping, (member, row), link_row, self.sources)?;
+                    // A part is read only from a row the reference points to.
+                    if let (Some(part), Some((authority_row, _))) = (part, &link_row.authority) {
+                        let at = HeadingRow {
+                            member: mapping.member,
+                            row: *authority_row,
+                        };
+                        parts.push((part, at));
+                    }
+                }
+                parts
+            };
+            for (place, (part, at)) in parts.iter().enumerate() {
+                let primary = mapping.primary && place == 0;
+                if let Some(link) = link_values::link(mapping, part, primary).map_err(refuse)? {
+                    found.push((link, *at));
+                }
+            }
+            if found.len() > MAX_TITLE_LINKS {
+                return Err(refuse(LinkRefusal::TooManyLinks));
+            }
+        }
+        Ok(found)
     }
 
     /// The identity of one subject row: its key's `[header, value]` pairs
@@ -725,4 +921,17 @@ fn row_sha256(cells: &[String]) -> String {
     // and would still give a fixed digest.
     let canonical = serde_json::to_vec(cells).unwrap_or_default();
     format!("{:x}", Sha256::digest(canonical))
+}
+
+/// The targets the link mappings write, in a fixed order, for the write
+/// preview's comparison.
+fn link_targets(links: &[LinkMapping]) -> impl Iterator<Item = String> + '_ {
+    [
+        (LinkRole::Contribution, "contribution"),
+        (LinkRole::Subject, "subject"),
+        (LinkRole::Place, "place"),
+    ]
+    .into_iter()
+    .filter(|(role, _)| links.iter().any(|link| link.role == *role))
+    .map(|(_, name)| name.to_owned())
 }

@@ -31,9 +31,9 @@ use elzevir_domain::barcode::AutoBarcode;
 use elzevir_domain::catalog::InstanceId;
 use elzevir_domain::suggestion::SuggestionStatus;
 use elzevir_web_templates::{
-    BasketFact, BasketSumsRow, BasketTotalsView, I18n, Notice, OrderLineChoice, OrderLineDuplicate,
-    OrderLineForm, OrderLineItems, OrderLineRemoval, OrderLineRow, StaffOrderLine,
-    StaffOrderLinePick, SuggestionChoice,
+    BasketFact, BasketSumsRow, BasketTotalsView, I18n, Notice, OrderLineCancelling,
+    OrderLineChoice, OrderLineDuplicate, OrderLineForm, OrderLineItems, OrderLineMove,
+    OrderLineRemoval, OrderLineRow, StaffOrderLine, StaffOrderLinePick, SuggestionChoice,
 };
 use jiff::civil::Date;
 use serde::Deserialize;
@@ -105,7 +105,7 @@ fn include_tax(state: &AppState) -> bool {
 }
 
 /// Where line `id`'s page is.
-fn line_page_of(id: LineId) -> String {
+pub(crate) fn line_page_of(id: LineId) -> String {
     format!("{LINES}/{}", id.0)
 }
 
@@ -657,11 +657,10 @@ async fn line_page(
         Shown::New { basket, .. } | Shown::NewRecord { basket, .. } => (basket, None),
         Shown::Stored { basket, line } => (basket, Some(&**line)),
     };
-    let (cancel, cancelled) =
-        match crate::order_line_cancel::cancelling(t, opened, &lines, basket, line).await {
-            Ok(part) => part,
-            Err(response) => return *response,
-        };
+    let actions = match actions(t, opened, &lines, basket, line).await {
+        Ok(actions) => actions,
+        Err(response) => return *response,
+    };
     let staff = opened.session.identity.id;
     let kept = line.map(|line| (line.fund, line.currency));
     let choices = match blocking(move || {
@@ -726,7 +725,7 @@ async fn line_page(
         Shown::NewRecord { .. } => (t.get("order-record-heading"), Vec::new(), None),
         Shown::Stored { line, .. } => (
             line.title.clone(),
-            [facts(t, line, &choices), cancelled, claimed].concat(),
+            [facts(t, line, &choices), actions.cancelled, claimed].concat(),
             changes.then(|| OrderLineRemoval {
                 action: format!("{}/remover", line_page_of(line.id)),
                 row_version: line.row_version,
@@ -744,12 +743,43 @@ async fn line_page(
         facts,
         form,
         remove,
-        cancel,
+        cancel: actions.cancel,
+        transfer: actions.transfer,
+        moves: actions.moves,
     });
     if refusal && warned.is_none() && response.status() == StatusCode::OK {
         *response.status_mut() = StatusCode::UNPROCESSABLE_ENTITY;
     }
     response
+}
+
+/// What a stored line's page offers and says besides its form: the cancel form or the
+/// cancelling's facts (item 19), and the move page and the moves (item 20).
+struct LineActions {
+    cancel: Option<OrderLineCancelling>,
+    cancelled: Vec<BasketFact>,
+    transfer: Option<String>,
+    moves: Vec<OrderLineMove>,
+}
+
+/// The actions of `line` in `basket`; none for a new line.
+async fn actions(
+    t: &I18n,
+    opened: &Opened,
+    lines: &Arc<dyn OrderLines>,
+    basket: &StoredBasket,
+    line: Option<&StoredLine>,
+) -> Result<LineActions, Box<Response>> {
+    let (cancel, cancelled) =
+        crate::order_line_cancel::cancelling(t, opened, lines, basket, line).await?;
+    let (transfer, moves) =
+        crate::order_line_transfer::moving(t, opened, lines, basket, line).await?;
+    Ok(LineActions {
+        cancel,
+        cancelled,
+        transfer,
+        moves,
+    })
 }
 
 /// Says why the form is not shown, to staff who may not change the line.
@@ -1068,7 +1098,8 @@ async fn add_with_record(
                     Ok(Ok(
                         LineOutput::Removed(_)
                         | LineOutput::Cancelled(_)
-                        | LineOutput::CancelReasonChanged,
+                        | LineOutput::CancelReasonChanged
+                        | LineOutput::Transferred(_),
                     )) => {
                         return unavailable();
                     }
@@ -1211,7 +1242,8 @@ pub(crate) async fn add(
                 Ok(Ok(
                     LineOutput::Removed(_)
                     | LineOutput::Cancelled(_)
-                    | LineOutput::CancelReasonChanged,
+                    | LineOutput::CancelReasonChanged
+                    | LineOutput::Transferred(_),
                 )) => {
                     return unavailable();
                 }
@@ -1243,6 +1275,8 @@ pub(crate) async fn add(
 pub(crate) struct LineParams {
     #[serde(default)]
     salvo: Option<String>,
+    #[serde(default)]
+    transferida: Option<String>,
 }
 
 /// The operator, the lines, line `id` and its basket; the answer that ends the request
@@ -1289,6 +1323,8 @@ pub(crate) async fn show(
     };
     let notices = if params.salvo.is_some() {
         vec![ok(state.inner.i18n.get("order-line-saved"))]
+    } else if params.transferida.is_some() {
+        vec![ok(state.inner.i18n.get("order-line-transferred"))]
     } else {
         Vec::new()
     };

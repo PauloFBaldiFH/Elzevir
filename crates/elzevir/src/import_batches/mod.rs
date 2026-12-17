@@ -23,6 +23,7 @@ use sha2::{Digest, Sha256};
 
 mod expiry;
 mod item_index;
+mod link_index;
 mod relations;
 mod scratch;
 mod source_set;
@@ -545,6 +546,7 @@ impl Batches {
         remove_if_present(&dir, RECIPE_NEXT)?;
         scratch::remove(&dir)?;
         item_index::remove(&dir)?;
+        link_index::remove(&dir)?;
         if dir.entries().map_err(io_error)?.count() != 1 {
             return Err("unexpected batch files prevented cleanup".into());
         }
@@ -787,6 +789,10 @@ fn size(dir: &Dir) -> Result<u64, String> {
         }
         if name == item_index::DIRECTORY {
             length = length.saturating_add(item_index::size(dir)?);
+            continue;
+        }
+        if name == link_index::DIRECTORY {
+            length = length.saturating_add(link_index::size(dir)?);
             continue;
         }
         let review_file = name == READER_LOCK || name == CANCEL_READ;

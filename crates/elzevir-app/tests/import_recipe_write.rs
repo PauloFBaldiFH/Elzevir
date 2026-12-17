@@ -181,7 +181,8 @@ fn an_unknown_identity_is_new_matched_or_refused() {
     assert_eq!(
         classify(&projected, &seen(vec![4, 5]), choice, &mapped),
         Outcome::Refused {
-            reason: Refusal::Ambiguous
+            reason: Refusal::Ambiguous,
+            link: None,
         }
     );
     let unmatched = Choice {
@@ -209,6 +210,7 @@ fn counts_add_each_outcome_and_carry_no_values() {
         Outcome::Matched { instance: 3 },
         Outcome::Refused {
             reason: Refusal::Ambiguous,
+            link: None,
         },
     ] {
         counts.add(&outcome);

@@ -124,6 +124,15 @@ pub enum LinkShape {
     },
 }
 
+/// The shape of `link` in a recipe whose subject is member `subject`.
+pub(super) fn shape(subject: usize, link: &LinkMapping) -> LinkShape {
+    match link.via {
+        Some(via) => LinkShape::Junction { via },
+        None if link.member == subject => LinkShape::Subject,
+        None => LinkShape::ToOne,
+    }
+}
+
 /// A link mapping that breaks a rule of "Writing links".
 #[derive(Debug, thiserror::Error, PartialEq, Eq, Clone, Copy)]
 pub enum LinkProblem {
@@ -255,11 +264,7 @@ impl Recipe {
     /// The shape of a link mapping of this valid recipe.
     #[must_use]
     pub fn link_shape(&self, link: &LinkMapping) -> LinkShape {
-        match link.via {
-            Some(via) => LinkShape::Junction { via },
-            None if link.member == self.mapping.subject => LinkShape::Subject,
-            None => LinkShape::ToOne,
-        }
+        shape(self.mapping.subject, link)
     }
 
     /// The version 3 rules on link mappings and `link` decisions.
