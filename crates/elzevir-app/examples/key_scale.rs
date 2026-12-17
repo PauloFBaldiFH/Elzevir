@@ -10,8 +10,8 @@
 //!
 //! Arguments: reader (`keys`, `composite` or `roles`), rows per table,
 //! columns per table (3 or more) and tables (2 or more). Peak memory is read
-//! from `/proc/self/status`, so it is reported on Linux only. The `keys`
-//! reader spills its buckets to files in a temporary directory, with the
+//! from `/proc/self/status`, so it is reported on Linux only. Each reader
+//! spills its buckets to files in a temporary directory, with the
 //! binary's 1 GiB spill budget, and reports the most bytes they held.
 #![expect(clippy::print_stdout, reason = "example binary: prints its table row")]
 

@@ -8,7 +8,8 @@ Measured with the same example on `main` at b855f607 (after PRs #1034 to
 engine with its buckets in files, under the binary's 1 GiB spill budget
 (`MAX_KEY_SPILL_BYTES`); the example keeps them in a temporary directory
 and reports the most bytes they held at once in the Disk column. The
-`composite` and `roles` readers keep versions 2 and 1 and use no disk.
+`composite` and `roles` rows were measured later, with #1042 and #1043
+(paths and junctions on the one-pass engine), on the same machine.
 
 ```sh
 cargo run --release -p elzevir-app --example key_scale -- keys <rows> <columns> <tables>
@@ -31,16 +32,28 @@ A table holds at most 1,000,000 lines with its header
 | keys | 64 | 100000 | 3 | 10502 ms | 27 MiB | 443 MiB | 567 pairs, complete |
 | keys | 64 | 100000 | 5 | 19480 ms | 27 MiB | 770 MiB | 1575 pairs, complete |
 | keys | 64 | 150000 | 5 | 27194 ms | 27 MiB | 1023 MiB | 1375 pairs, incomplete: 8 members dropped (spill) |
-| composite | 2 | 100000 | 3 | 611 ms | 62 MiB | 0 MiB | 9 pairs, 0 paths |
-| composite | 2 | 100000 | 5 | 1705 ms | 93 MiB | 0 MiB | refused: key comparison budget exceeded |
-| composite | 2 | 999999 | 3 | 479 ms | 147 MiB | 0 MiB | refused: key comparison budget exceeded |
-| composite | 64 | 10000 | 3 | 1440 ms | 144 MiB | 0 MiB | refused: key comparison budget exceeded |
-| composite | 64 | 1000 | 5 | 677 ms | 25 MiB | 0 MiB | 1575 pairs, 0 paths |
-| roles | 2 | 100000 | 3 | 930 ms | 62 MiB | 0 MiB | 9 pairs, 0 junctions |
-| roles | 2 | 100000 | 5 | 1731 ms | 93 MiB | 0 MiB | refused: key comparison budget exceeded |
-| roles | 2 | 999999 | 3 | 478 ms | 147 MiB | 0 MiB | refused: key comparison budget exceeded |
-| roles | 64 | 10000 | 3 | 1510 ms | 144 MiB | 0 MiB | refused: key comparison budget exceeded |
-| roles | 64 | 1000 | 5 | 664 ms | 25 MiB | 0 MiB | 1575 pairs, 0 junctions |
+| composite | 2 | 100000 | 3 | 606 ms | 17 MiB | 14 MiB | 18 pairs, 0 paths, complete |
+| composite | 2 | 100000 | 5 | 1058 ms | 26 MiB | 24 MiB | 50 pairs, 0 paths, complete |
+| composite | 2 | 999999 | 3 | 6444 ms | 27 MiB | 145 MiB | 18 pairs, 0 paths, complete |
+| composite | 2 | 999999 | 5 | 11765 ms | 27 MiB | 248 MiB | 50 pairs, 0 paths, complete |
+| composite | 2 | 999999 | 8 | 19861 ms | 27 MiB | 401 MiB | 128 pairs, 0 paths, complete |
+| composite | 64 | 1000 | 3 | 205 ms | 7 MiB | 4 MiB | 1134 pairs, 0 paths, complete |
+| composite | 64 | 1000 | 5 | 331 ms | 10 MiB | 7 MiB | 3150 pairs, 0 paths, complete |
+| composite | 64 | 10000 | 3 | 1974 ms | 28 MiB | 43 MiB | 1134 pairs, 0 paths, complete |
+| composite | 64 | 10000 | 5 | 3613 ms | 27 MiB | 74 MiB | 3150 pairs, 0 paths, complete |
+| composite | 64 | 100000 | 3 | 21606 ms | 28 MiB | 443 MiB | 1134 pairs, 0 paths, complete |
+| composite | 64 | 100000 | 5 | 39823 ms | 28 MiB | 770 MiB | 3150 pairs, 0 paths, complete |
+| roles | 2 | 100000 | 3 | 491 ms | 17 MiB | 14 MiB | 9 pairs, 0 junctions, complete |
+| roles | 2 | 100000 | 5 | 870 ms | 26 MiB | 24 MiB | 25 pairs, 0 junctions, complete |
+| roles | 2 | 999999 | 3 | 4933 ms | 27 MiB | 145 MiB | 9 pairs, 0 junctions, complete |
+| roles | 2 | 999999 | 5 | 8892 ms | 27 MiB | 248 MiB | 25 pairs, 0 junctions, complete |
+| roles | 2 | 999999 | 8 | 14910 ms | 27 MiB | 401 MiB | 64 pairs, 0 junctions, complete |
+| roles | 64 | 1000 | 3 | 156 ms | 6 MiB | 4 MiB | 567 pairs, 0 junctions, complete |
+| roles | 64 | 1000 | 5 | 281 ms | 9 MiB | 7 MiB | 1575 pairs, 0 junctions, complete |
+| roles | 64 | 10000 | 3 | 1514 ms | 27 MiB | 43 MiB | 567 pairs, 0 junctions, complete |
+| roles | 64 | 10000 | 5 | 2755 ms | 27 MiB | 74 MiB | 1575 pairs, 0 junctions, complete |
+| roles | 64 | 100000 | 3 | 15965 ms | 26 MiB | 443 MiB | 567 pairs, 0 junctions, complete |
+| roles | 64 | 100000 | 5 | 29444 ms | 27 MiB | 770 MiB | 1575 pairs, 0 junctions, complete |
 
 - Every case that version 1 refused now finishes in the `keys` reader:
   five columns at 100,000 rows, any width at 999,999 rows, and 64 tables of
@@ -56,9 +69,18 @@ A table holds at most 1,000,000 lines with its header
 - The 64-member staging limit is checked by the binary when files are
   staged, not by the engine, so the example could run 100 tables; that
   size cannot be staged and is left out of the table.
-- The `composite` and `roles` readers still refuse as before: their paths
-  and junctions still come from the version 2 and version 1 engines, which
-  ADR 0014 replaces with the one-pass groups but which have not moved yet.
+- The `composite` and `roles` readers now finish every size that the `keys`
+  reader finishes, with the same flat memory and the same disk peak, since
+  each member's analysis frees its buckets before the next one starts.
+- The `composite` reader analyzes the child and then each candidate parent
+  once, so it reports both sets of pairs (18 where `keys` reports 9) and
+  takes about twice the time. The `roles` reader adds one counting pass
+  over the child, about 1.5 times the time of `keys`.
+- The generated tables have no chains and no junction tables, so these runs
+  measure the cost of looking for them, not of following them; the
+  property tests of #1042 and #1043 check that paths and junctions match
+  the earlier engines.
+- B-07 is closed for all three readers.
 
 ## Baseline before one-pass discovery
 
