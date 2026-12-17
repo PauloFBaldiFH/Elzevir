@@ -194,6 +194,13 @@ pub enum BudgetChangeRefusal {
         /// How many lines name it.
         lines: usize,
     },
+    /// Invoices charge their shipping cost to the fund, so it is not deleted
+    /// (receiving.md, item 5; Koha's foreign key sets the invoice's fund to NULL).
+    #[error("{invoices} invoices name the fund")]
+    FundHasInvoices {
+        /// How many invoices name it.
+        invoices: usize,
+    },
 }
 
 /// A storage failure, or a refusal, while reading or changing budgets.

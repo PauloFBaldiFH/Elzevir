@@ -784,10 +784,12 @@ pub enum WorkRelation {
     Language,
     /// Direct destinations of links stored on the source Work.
     RelatedWork,
+    /// Destination and kind on one direct link from the Work.
+    WorkLink,
 }
 
 impl WorkRelation {
-    const ALL: [Self; 7] = [
+    const ALL: [Self; 8] = [
         Self::Subject,
         Self::Agent,
         Self::PrimaryAgent,
@@ -795,9 +797,10 @@ impl WorkRelation {
         Self::Contribution,
         Self::Language,
         Self::RelatedWork,
+        Self::WorkLink,
     ];
 
-    /// Ordered identifier domains. A single domain accepts a list of alternatives.
+    /// Ordered operand fields. One field accepts alternatives, two require a pair.
     #[must_use]
     pub const fn targets(self) -> &'static [Field] {
         match self {
@@ -807,7 +810,14 @@ impl WorkRelation {
             Self::Contribution => &[Field::AgentId, Field::RoleId],
             Self::Language => &[Field::LanguageId],
             Self::RelatedWork => &[Field::RelatedWorkId],
+            Self::WorkLink => &[Field::RelatedWorkId, Field::RelationKind],
         }
+    }
+
+    /// Both operands must match the same stored relationship.
+    #[must_use]
+    pub const fn requires_pair(self) -> bool {
+        self.targets().len() == 2
     }
 
     /// Stable SQL function and saved block name.
@@ -821,6 +831,7 @@ impl WorkRelation {
             Self::Contribution => "has_contribution",
             Self::Language => "has_any_language",
             Self::RelatedWork => "has_any_related_work",
+            Self::WorkLink => "has_work_relation",
         }
     }
 
@@ -835,18 +846,18 @@ impl WorkRelation {
     /// Build a block from the list edited by staff.
     #[must_use]
     pub fn predicate(self, list: String) -> Option<Predicate> {
+        fn pair(list: &str) -> Option<[String; 2]> {
+            let (first, second) = list.split_once(',')?;
+            Some([first, second].map(|value| value.trim_ascii().to_owned()))
+        }
+
         Some(match self {
             Self::Subject => Predicate::HasAnySubject(list),
             Self::Agent => Predicate::HasAnyAgent(list),
             Self::PrimaryAgent => Predicate::HasAnyPrimaryAgent(list),
             Self::Role => Predicate::HasAnyRole(list),
-            Self::Contribution => {
-                let (agent, role) = list.split_once(',')?;
-                Predicate::HasContribution([
-                    agent.trim_ascii().to_owned(),
-                    role.trim_ascii().to_owned(),
-                ])
-            }
+            Self::Contribution => Predicate::HasContribution(pair(&list)?),
+            Self::WorkLink => Predicate::HasWorkRelation(pair(&list)?),
             Self::Language => Predicate::HasAnyLanguage(list),
             Self::RelatedWork => Predicate::HasAnyRelatedWork(list),
         })
@@ -923,7 +934,7 @@ pub const MAX_OPERANDS: usize = 16;
 pub enum MembershipOperand {
     /// The report's runtime integer parameter.
     Parameter,
-    /// Local identifier in the selected relationship.
+    /// Local identifier or stored code in the selected relationship.
     Id(i64),
 }
 
@@ -934,8 +945,8 @@ pub enum MembershipOperand {
 pub enum MembershipKey<T> {
     /// A single ID in the selected relationship.
     Id(T),
-    /// Agent ID followed by role ID, on one credit.
-    Credit([T; 2]),
+    /// Two values on the same relationship in catalog order.
+    Pair([T; 2]),
 }
 
 impl MembershipKey<MembershipOperand> {
@@ -948,7 +959,7 @@ impl MembershipKey<MembershipOperand> {
         };
         match self {
             Self::Id(id) => MembershipKey::Id(resolve(id)),
-            Self::Credit(pair) => MembershipKey::Credit(pair.map(resolve)),
+            Self::Pair(pair) => MembershipKey::Pair(pair.map(resolve)),
         }
     }
 }
@@ -990,12 +1001,12 @@ impl MembershipOperand {
                 all.push((relation, key));
             }
         };
-        if relation == WorkRelation::Contribution {
+        if relation.requires_pair() {
             let pair: [Self; 2] = operands.try_into().ok()?;
             if pair == [Self::Parameter; 2] {
                 return None;
             }
-            insert(MembershipKey::Credit(pair));
+            insert(MembershipKey::Pair(pair));
         } else {
             for &id in operands {
                 insert(MembershipKey::Id(id));

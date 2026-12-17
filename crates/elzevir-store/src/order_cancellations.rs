@@ -2,12 +2,22 @@
 //! The library's reasons for cancelling an order line on SQLite
 //! (docs/specs/acquisitions/orders.md, item 19), kept as the payment methods are.
 
+use elzevir_app::baskets::BasketId;
 use elzevir_app::commands::WriteRefusal;
-use elzevir_app::order_cancellations::{CancelReason, CancelReasonChange, CancelReasonId};
-use elzevir_app::order_lines::LineChangeRefusal;
-use rusqlite::{Connection, params};
+use elzevir_app::item_deletion::KeepRecord;
+use elzevir_app::order_cancellations::{
+    CancelReason, CancelReasonChange, CancelReasonId, Cancellation, CancelledRecord, LineCancel,
+    RecordKept,
+};
+use elzevir_app::order_lines::{LineChangeRefusal, LineId, LineOutput};
+use elzevir_domain::acquisitions::order_line::LineStatus;
+use elzevir_domain::catalog::{InstanceId, WorkId};
+use jiff::Zoned;
+use rusqlite::{Connection, OptionalExtension, params};
 
-use crate::{CommandFailed, StoreError};
+use crate::baskets::Manager;
+use crate::instance_deletion::{delete_instance, first_keep, keeps};
+use crate::{CommandFailed, StoreError, WriteTx};
 
 type Checked<T> = Result<T, CommandFailed<WriteRefusal>>;
 
@@ -44,7 +54,7 @@ fn taken(connection: &Connection, name: &str, id: Option<CancelReasonId>) -> Che
 }
 
 /// Adds, renames or removes a reason (item 19).
-pub(crate) fn change(connection: &Connection, change: &CancelReasonChange) -> Checked<()> {
+pub(crate) fn change(connection: &Connection, change: &CancelReasonChange) -> Checked<LineOutput> {
     let change = change.clone().checked().map_err(refused)?;
     let changed = match &change {
         CancelReasonChange::Add { name } => {
@@ -73,5 +83,141 @@ pub(crate) fn change(connection: &Connection, change: &CancelReasonChange) -> Ch
     if changed == 0 {
         return Err(refused(LineChangeRefusal::UnknownCancelReason));
     }
+    Ok(LineOutput::CancelReasonChanged)
+}
+
+/// What cancelling reads of a line.
+struct ToCancel {
+    basket: BasketId,
+    row_version: i64,
+    status: String,
+    instance: Option<InstanceId>,
+}
+
+/// Cancels the line `asked` names (item 19): the version and who may manage the basket checked, the
+/// reason's name read, the line marked cancelled with its day, its Items deleted when
+/// nothing keeps them, its suggestion accepted again and, when asked, its record deleted
+/// when nothing uses it. Koha: `Koha::Acquisition::Order::cancel`, `cancelorder.pl`.
+pub(crate) fn cancel(
+    tx: &WriteTx<'_>,
+    manager: Option<&Manager>,
+    asked: &LineCancel,
+) -> Checked<Cancellation> {
+    let (id, row_version) = (asked.id, asked.row_version);
+    let connection = tx.connection();
+    let line = to_cancel(connection, id)?;
+    crate::order_lines::basket_facts(connection, line.basket, manager)?;
+    if line.row_version != row_version {
+        return Err(refused(LineChangeRefusal::Stale));
+    }
+    if line.status == LineStatus::Cancelled.as_str() {
+        return Err(refused(LineChangeRefusal::AlreadyCancelled));
+    }
+    let reason = asked
+        .reason
+        .map(|reason| reason_name(connection, reason))
+        .transpose()?;
+    // Marked first, so the record's other lines are counted without this one.
+    mark(connection, id, &asked.at, reason.as_deref())?;
+    let items = crate::order_line_items::of_line(connection, id)?;
+    let items = crate::item_deletion::delete_each(tx, &items)?;
+    crate::order_line_suggestions::unorder(connection, tx.actor(), id, &asked.at)?;
+    let record = match line.instance {
+        Some(instance) if asked.delete_record => record_fate(tx, instance)?,
+        Some(_) | None => CancelledRecord::Untouched,
+    };
+    Ok(Cancellation {
+        id,
+        row_version: row_version + 1,
+        items,
+        record,
+    })
+}
+
+/// The line as cancelling reads it.
+fn to_cancel(connection: &Connection, id: LineId) -> Checked<ToCancel> {
+    connection
+        .query_row(
+            "SELECT basket_id, row_version, status, instance_id FROM order_lines WHERE id = ?1",
+            [id.0],
+            |row| {
+                Ok(ToCancel {
+                    basket: BasketId(row.get(0)?),
+                    row_version: row.get(1)?,
+                    status: row.get(2)?,
+                    instance: row.get::<_, Option<i64>>(3)?.map(InstanceId),
+                })
+            },
+        )
+        .optional()
+        .map_err(storage)?
+        .ok_or_else(|| refused(LineChangeRefusal::Unknown(id)))
+}
+
+/// The name of reason `id`.
+fn reason_name(connection: &Connection, id: CancelReasonId) -> Checked<String> {
+    connection
+        .query_row(
+            "SELECT name FROM order_cancel_reasons WHERE id = ?1",
+            [id.0],
+            |row| row.get(0),
+        )
+        .optional()
+        .map_err(storage)?
+        .ok_or_else(|| refused(LineChangeRefusal::UnknownCancelReason))
+}
+
+/// Marks line `id` cancelled on today with `reason`; a day already recorded stays, as
+/// Koha keeps an older `datecancellationprinted`.
+fn mark(connection: &Connection, id: LineId, at: &Zoned, reason: Option<&str>) -> Checked<()> {
+    connection
+        .execute(
+            "UPDATE order_lines SET status = ?2, row_version = row_version + 1 WHERE id = ?1",
+            params![id.0, LineStatus::Cancelled.as_str()],
+        )
+        .map_err(storage)?;
+    connection
+        .execute(
+            "INSERT INTO order_line_cancellations (line_id, cancelled_on, reason)
+             VALUES (?1, ?2, ?3)
+             ON CONFLICT (line_id) DO UPDATE SET reason = excluded.reason",
+            params![id.0, at.date().to_string(), reason],
+        )
+        .map_err(storage)?;
     Ok(())
+}
+
+/// Deletes the record of a cancelled line unless something keeps it: Koha's reasons in
+/// its order (another line that is not cancelled, a subscription, an Item), then the
+/// catalog's own.
+fn record_fate(tx: &WriteTx<'_>, instance: InstanceId) -> Checked<CancelledRecord> {
+    let connection = tx.connection();
+    let kept = |reason| Ok(CancelledRecord::Kept { instance, reason });
+    if keeps(connection, KeepRecord::Order, instance)? {
+        return kept(RecordKept::OtherLines);
+    }
+    if keeps(connection, KeepRecord::Subscription, instance)? {
+        return kept(RecordKept::Subscription);
+    }
+    let Some(work) = work_without_items(connection, instance)? else {
+        return kept(RecordKept::Items);
+    };
+    if let Some(reason) = first_keep(connection, instance)? {
+        return kept(RecordKept::Catalog(reason));
+    }
+    let work = delete_instance(tx, instance, work)?;
+    Ok(CancelledRecord::Deleted { instance, work })
+}
+
+/// The Work of `instance` when it has no Item, else `None`.
+fn work_without_items(connection: &Connection, instance: InstanceId) -> Checked<Option<WorkId>> {
+    connection
+        .query_row(
+            "SELECT work_id FROM instances n
+             WHERE id = ?1 AND NOT EXISTS (SELECT 1 FROM items WHERE instance_id = n.id)",
+            [instance.0],
+            |row| Ok(WorkId(row.get(0)?)),
+        )
+        .optional()
+        .map_err(storage)
 }

@@ -489,6 +489,24 @@ the 16-operand budget and is available only on `works_v1`, `instances_v1`
 and `inventory_v2`. Changing from another ID domain resets the list to
 `:value`. Only integer operands and the parameter marker enter a definition.
 
+To require a particular link, choose **Work has this relationship
+to another Work** in the same three editors. Enter a target Work ID and a
+relationship code from **Relationships between Works**. Both must occur
+on one outgoing link. For example, this query finds Items of translations
+of the Work whose ID is supplied at execution.
+
+```sql
+SELECT item_id, work_id FROM inventory_v2
+WHERE has_work_relation(work_id, :value, 1) ORDER BY item_id
+```
+
+A translation of Work 7 that is also part of Work 8 does not match
+`has_work_relation(work_id, 8, 1)`. Repeating a matching link still counts
+the parent once. Codes match the stored integer exactly, including unknown
+positive codes. Use positive integers for both fields or replace one with
+`:value`. Each distinct ordered pair costs two of the 16 shared operands.
+Combine pairs with AND or OR. Use `has_any_related_work` for any kind.
+
 **Languages by Work** opens a version 10 block report on `work_languages_v1`.
 Each row represents one ordered content language (`bf:language`), keyed by
 `work_id, language_position`. A Work with no content language contributes no

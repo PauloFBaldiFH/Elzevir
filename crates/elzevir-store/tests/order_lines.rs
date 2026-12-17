@@ -22,9 +22,12 @@ use elzevir_app::currencies::{
     Currencies, CurrenciesError, CurrencyChangeRefusal, CurrencyCommand,
 };
 use elzevir_app::history::{Change, HistoryReader, entry};
-use elzevir_app::item_deletion::DeleteRefusal;
+use elzevir_app::item_deletion::{DeleteRefusal, DeletedResult};
 use elzevir_app::items::ItemFields;
 use elzevir_app::material::ContentKind;
+use elzevir_app::order_cancellations::{
+    CancelReasonId, Cancellation, CancelledRecord, LineCancel, RecordKept,
+};
 use elzevir_app::order_line_items::{
     FileCopies, FileCopy, ItemsRefusal, LineCopies, ON_ORDER, OrderItems,
 };
@@ -1262,4 +1265,236 @@ fn an_order_lists_new_and_ordered_lines_and_its_mail_is_recorded() {
     );
     // Recording checks no version and changes none.
     assert_eq!(stored.row_version, 1);
+}
+
+/// Line `id` cancelled at noon, with `reason` and, when asked, its record.
+fn cancel(
+    library: &Library,
+    actor: StaffId,
+    (id, row_version): (LineId, i64),
+    reason: Option<CancelReasonId>,
+    delete_record: bool,
+) -> Result<LineOutput, LinesError> {
+    library.store.change_lines(
+        actor,
+        LineCommand::Cancel(LineCancel {
+            id,
+            row_version,
+            reason,
+            delete_record,
+            at: noon(),
+        }),
+    )
+}
+
+fn cancelled(result: Result<LineOutput, LinesError>) -> Cancellation {
+    match result {
+        Ok(LineOutput::Cancelled(cancellation)) => *cancellation,
+        other => panic!("expected a cancellation, got {other:?}"),
+    }
+}
+
+/// The status of line `id`, and its cancellation day and reason.
+fn cancel_row(library: &Library, id: LineId) -> (String, Option<String>, Option<String>) {
+    library
+        .connection()
+        .query_row(
+            "SELECT l.status, c.cancelled_on, c.reason FROM order_lines l
+             LEFT JOIN order_line_cancellations c ON c.line_id = l.id WHERE l.id = ?1",
+            [id.0],
+            |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)),
+        )
+        .unwrap()
+}
+
+#[test]
+fn cancelling_deletes_the_items_nothing_keeps_and_records_the_reason() {
+    let library = library_with_places();
+    let line = saved(add(
+        &library,
+        library.buyer,
+        with_items(2, ItemsMade::Ordering, Some(copies(Some("A100")))),
+    ));
+    library
+        .connection()
+        .execute_batch(
+            "INSERT INTO patron_categories (id, name, enrolment_months) VALUES (1, 'Leitores', 12);
+             INSERT INTO patrons (id, cardnumber, surname, branch_id, category_id, enrolled, expires)
+                 VALUES (5, 'L-5', 'Fictícia', 1, 1, '2027-01-01', '2028-01-01');
+             INSERT INTO holds (patron_id, instance_id, item_id, pickup_id, priority, placed_on,
+                                created_at, item_level)
+                 SELECT 5, instance_id, id, 1, 1, '2027-03-10', '2027-03-10', 1
+                 FROM items WHERE barcode = 'A101';
+             INSERT INTO order_cancel_reasons (id, name) VALUES (4, 'Esgotado');
+             UPDATE baskets SET closed_on = '2027-03-10';
+             UPDATE order_lines SET status = 'ordered';",
+        )
+        .unwrap();
+    assert_eq!(
+        refusal(cancel(
+            &library,
+            library.buyer,
+            (line, 1),
+            Some(CancelReasonId(9)),
+            false
+        )),
+        LineChangeRefusal::UnknownCancelReason
+    );
+    assert_eq!(
+        refusal(cancel(&library, library.buyer, (line, 7), None, false)),
+        LineChangeRefusal::Stale
+    );
+    assert_eq!(
+        refusal(cancel(&library, library.colleague, (line, 1), None, false)),
+        LineChangeRefusal::NotYours
+    );
+    assert_eq!(
+        cancel_row(&library, line),
+        ("ordered".to_owned(), None, None)
+    );
+
+    // A closed basket's line is cancelled; the Item a hold asks for stays, and so does
+    // the record that still has it.
+    let done = cancelled(cancel(
+        &library,
+        library.buyer,
+        (line, 1),
+        Some(CancelReasonId(4)),
+        true,
+    ));
+    let results: Vec<(String, DeletedResult)> = done
+        .items
+        .iter()
+        .map(|outcome| (outcome.label.clone(), outcome.result))
+        .collect();
+    assert_eq!(
+        results,
+        [
+            ("A100".to_owned(), DeletedResult::Deleted),
+            (
+                "A101".to_owned(),
+                DeletedResult::Refused(DeleteRefusal::HasHolds)
+            ),
+        ]
+    );
+    assert_eq!(done.items_kept(), 1);
+    assert_eq!(
+        done.record,
+        CancelledRecord::Kept {
+            instance: NOVEL,
+            reason: RecordKept::Items
+        }
+    );
+    assert_eq!(done.row_version, 2);
+    assert_eq!(
+        cancel_row(&library, line),
+        (
+            "cancelled".to_owned(),
+            Some("2027-03-10".to_owned()),
+            Some("Esgotado".to_owned())
+        )
+    );
+    assert_eq!(
+        line_items(&library, line).len(),
+        1,
+        "the kept Item stays linked"
+    );
+    // Renaming or removing the reason changes no line.
+    library
+        .connection()
+        .execute("DELETE FROM order_cancel_reasons", [])
+        .unwrap();
+    assert_eq!(cancel_row(&library, line).2.as_deref(), Some("Esgotado"));
+    assert_eq!(
+        refusal(cancel(&library, library.buyer, (line, 2), None, false)),
+        LineChangeRefusal::AlreadyCancelled
+    );
+}
+
+#[test]
+fn cancelling_deletes_the_record_only_when_nothing_else_uses_it() {
+    let library = library();
+    library
+        .connection()
+        .execute_batch(
+            "INSERT INTO suggestions (id, title, author, quantity, status, suggested_on)
+                 VALUES (5, 'Atlas fictício', NULL, NULL, 'accepted', '2027-03-01');",
+        )
+        .unwrap();
+    let first = saved(add(&library, library.buyer, order(1, 1)));
+    let second = saved(add(&library, library.buyer, order(1, 1)));
+    let typed = saved(
+        library.store.change_lines(
+            library.buyer,
+            LineCommand::AddWithRecord {
+                basket: library.basket,
+                record: Box::new(
+                    ShortRecord {
+                        title: "Atlas fictício".to_owned(),
+                        ..ShortRecord::default()
+                    }
+                    .record()
+                    .unwrap(),
+                ),
+                order: order(1, 1),
+                rounding: PriceRounding::Exact,
+                today: TODAY,
+                suggestion: Some(FromSuggestion {
+                    suggestion: SuggestionId(5),
+                    at: noon(),
+                }),
+            },
+        ),
+    );
+    let atlas = library
+        .store
+        .line(typed)
+        .unwrap()
+        .unwrap()
+        .instance
+        .unwrap();
+
+    // Another line still buys the record.
+    let kept = cancelled(cancel(&library, library.buyer, (first, 1), None, true));
+    assert_eq!(
+        kept.record,
+        CancelledRecord::Kept {
+            instance: NOVEL,
+            reason: RecordKept::OtherLines
+        }
+    );
+    assert_eq!(cancel_row(&library, first).2, None, "no reason given");
+    // Not asked: the record stays.
+    let untouched = cancelled(cancel(&library, library.buyer, (second, 1), None, false));
+    assert_eq!(untouched.record, CancelledRecord::Untouched);
+
+    // The suggestion is accepted again and the record goes, with its Work.
+    let gone = cancelled(cancel(&library, library.buyer, (typed, 1), None, true));
+    let CancelledRecord::Deleted { instance, work } = gone.record else {
+        panic!("expected the record deleted, got {:?}", gone.record)
+    };
+    assert_eq!(instance, atlas);
+    assert!(work.is_some());
+    let (status, line_instance, deleted): (String, Option<i64>, Option<i64>) = library
+        .connection()
+        .query_row(
+            "SELECT s.status, l.instance_id, l.deleted_instance_id FROM suggestions s, order_lines l
+             WHERE s.id = 5 AND l.id = ?1",
+            [typed.0],
+            |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)),
+        )
+        .unwrap();
+    assert_eq!(
+        (status.as_str(), line_instance, deleted),
+        ("accepted", None, Some(atlas.0))
+    );
+    let left: i64 = library
+        .connection()
+        .query_row(
+            "SELECT count(*) FROM deleted_instances WHERE id = ?1",
+            [atlas.0],
+            |row| row.get(0),
+        )
+        .unwrap();
+    assert_eq!(left, 1);
 }

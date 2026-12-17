@@ -121,6 +121,7 @@ fn benchmark_mode() -> Option<String> {
                 | "--work-languages"
                 | "--work-relations"
                 | "--related-work-filter"
+                | "--work-link-filter"
                 | "--language-filter"
                 | "--role-filter"
                 | "--credit-filter"
@@ -158,6 +159,9 @@ fn preview_query(mode: Option<&str>) -> &'static str {
         }
         Some("--subjects") => {
             "SELECT has_items, count(*) FROM works_v1 WHERE has_any_subject(work_id,1,2) GROUP BY has_items"
+        }
+        Some("--work-link-filter") => {
+            "SELECT has_items, count(*) FROM works_v1 WHERE has_work_relation(work_id,1001,1) GROUP BY has_items"
         }
         Some("--related-work-filter") => {
             "SELECT has_items, count(*) FROM works_v1 WHERE has_any_related_work(work_id,1001,1002) GROUP BY has_items"
@@ -248,6 +252,7 @@ fn populate_filter_works(db: &Connection, mode: Option<&str>, items: i64) -> rus
                 | "--subjects"
                 | "--language-filter"
                 | "--related-work-filter"
+                | "--work-link-filter"
         )
     ) {
         // The first parent carries all Items. The other parents are empty.
@@ -257,7 +262,7 @@ fn populate_filter_works(db: &Connection, mode: Option<&str>, items: i64) -> rus
                      INSERT INTO instances(work_id,title) SELECT id,'Empty' FROM works WHERE id>1;",
         )?;
     }
-    if mode == Some("--related-work-filter") {
+    if matches!(mode, Some("--related-work-filter" | "--work-link-filter")) {
         // Every sampled Work points to the same target, with up to 1,000 repeated links.
         db.execute(
             "WITH RECURSIVE seq(n) AS (VALUES(0) UNION ALL SELECT n+1 FROM seq WHERE n+1<?1)

@@ -186,6 +186,7 @@ fn screen<'a>(
                     WorkRelation::Agent => ("studio-has-any-agent", "studio-agent-ids"),
                     WorkRelation::Contribution => ("studio-has-contribution", "studio-credit-hint"),
                     WorkRelation::Role => ("studio-has-any-role", "studio-role-ids"),
+                    WorkRelation::WorkLink => ("studio-has-work-relation", "studio-link-hint"),
                     WorkRelation::RelatedWork => {
                         ("studio-has-any-related-work", "studio-related-work-ids")
                     }
