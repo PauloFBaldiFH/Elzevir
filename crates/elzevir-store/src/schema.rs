@@ -993,6 +993,7 @@ const MIGRATIONS: &[&str] = &[
     include_str!("merge_invoices.sql"),
     include_str!("basket_deletion.sql"),
     include_str!("order_claim_notice.sql"),
+    include_str!("order_line_transfers.sql"),
 ];
 
 /// The migration that creates `match_keys`.

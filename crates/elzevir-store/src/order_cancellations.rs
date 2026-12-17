@@ -188,7 +188,12 @@ fn reason_name(connection: &Connection, id: CancelReasonId) -> Checked<String> {
 
 /// Marks line `id` cancelled on today with `reason`; a day already recorded stays, as
 /// Koha keeps an older `datecancellationprinted`.
-fn mark(connection: &Connection, id: LineId, at: &Zoned, reason: Option<&str>) -> Checked<()> {
+pub(crate) fn mark(
+    connection: &Connection,
+    id: LineId,
+    at: &Zoned,
+    reason: Option<&str>,
+) -> Checked<()> {
     connection
         .execute(
             "UPDATE order_lines SET status = ?2, row_version = row_version + 1 WHERE id = ?1",
