@@ -42,16 +42,24 @@ no duplicates, and Items are found by barcode.
   `imported`, `differs`, `matched` or `refused` from `SeenItem` and the
   title's `Title`), `ItemCounts`, and `Projector::item_fields`. Tests in
   `crates/elzevir-app/tests/import_recipe_item_write.rs`.
+- Branch `claude/import-recipe-item-store` (stacked on the one above):
+  Items on the subject member are written with their titles.
+  `crates/elzevir-store/src/recipe_items.rs` reads `SeenItem` and
+  `CodeLists`, decides with `ItemBatch`, and after the titles saves new
+  Items per Instance with `CatalogCommand::SaveItems` and binds each new or
+  matched Item in `item_origins` (system `tabular.key`). The page stamp
+  becomes `recipe-catalog-v2` with the `ItemChoice`, what was read and the
+  outcomes (pages without Items keep the v1 stamp). `Page::items`,
+  `Review::items` (`ItemReview`), `Written::items_created/items_bound`,
+  `WriteRequest::allow_missing_barcode` (still always `false` from the CLI
+  and the web form). `Projector::new` now refuses only an item member.
+  Tests in `crates/elzevir-store/tests/import_recipe_item_store.rs`.
 
 ## Next
 
-4. Write, in the store and service: read `SeenItem` for each item row
-   (`item_origins` with system `tabular.key`, then `items.barcode`) and
-   `CodeLists` in the preview and again in the writer; feed
-   `ItemBatch::classify` with each title's `Title`; item outcomes and
-   pages of 1,024 titles and 8,192 Items, barcode choice in the stamp,
-   grouping index for the item member, preserved item cells
-   (`tabular.item-key`).
+4. Item member: grouping index with disk spill, pages of 1,024 titles and
+   8,192 Items, the item member digest in the stamp, preserved item cells
+   (`tabular.item-key`), then lift the `ProjectionError::Items` refusal.
 5. CLI `--without-barcode`, Staff "Items" part and write step counts.
 6. Search test by barcode; delete this file in the last pull request.
 
@@ -65,9 +73,14 @@ no duplicates, and Items are found by barcode.
 - Names of branches, policies, locations and collections are resolved only
   by the write preview, not by the rehearsal (the rehearsal reads no
   catalog).
-- Until step 4 lands, `Projector::new` refuses a recipe with Items
-  (`ProjectionError::Items`), so titles are never written without their
-  copies. Remove that refusal when the write handles Items.
+- `Projector::new` refuses a recipe whose Items are in a member of their
+  own (`ProjectionError::Items`), so titles are never written without
+  their copies. Remove that refusal when the item member is written.
+- New Items are saved without automatic barcodes: an Item without a
+  barcode passes only when staff accepted it, and then stays without one.
+- Until step 5, the Staff form and the CLI cannot accept Items without a
+  barcode, and Staff shows no Item counts; a refused Item row still blocks
+  the page there.
 - Projection keeps registry names as typed; the item row's refusals that
   need no catalog are `ProjectionError::Item` with an `ItemRowProblem`,
   the same checks the rehearsal counts as invalid.
@@ -93,4 +106,7 @@ CARGO_INCREMENTAL=0 cargo test -p elzevir-app --test import_recipe_items \
   --test import_recipe --test import_recipe_rehearse --test import_recipe_project \
   --test import_recipe_item_rehearsal --test import_recipe_convert \
   --test import_recipe_item_projection --test import_recipe_item_write
+CARGO_INCREMENTAL=0 cargo test -p elzevir-store --test import_recipe_item_store \
+  --test import_recipe_write
+CARGO_INCREMENTAL=0 cargo test -p elzevir --test import_recipe_cli
 ```
