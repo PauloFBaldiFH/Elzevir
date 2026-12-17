@@ -78,22 +78,74 @@ Asked of the allocator per request (`--features alloc-count`):
 Stages slower than 8 seconds for 300 runs stop at 20 runs, so the p95 of the slow rows is
 the slowest of 20.
 
+Asked of the allocator per request (`--features alloc-count`):
+
+| Case | Facet counts | Index search |
+|---|---|---|
+| Broad words | 5 149 MB in 2 362 704 allocations | 1.3 MB |
+| Narrow words | 97 MB in 42 442 allocations | 1.4 MB |
+| No words | 6 KB | 2.5 MB |
+| Language filter alone | 11 873 MB in 5 461 400 allocations | 2.6 MB |
+| Broad words and a filter | 5 132 MB in 2 355 341 allocations | 1.3 MB |
+
+These are totals over the request, not memory held at one moment.
+
+### Concurrent load
+
+`scripts/perf/load.py` against a test server on each synthetic catalog, 1, 10, 30 and 60
+clients for 10 seconds each, twelve scenarios in a row on the same process. No request
+failed in either run. Peak memory is the server's resident memory, read while the round
+runs; it carries over from earlier rounds.
+
+| | 20 000 records | 1 000 000 records |
+|---|---|---|
+| At rest before the load | 152 MB, 48 threads | 487 MB, 48 threads |
+| Highest resident memory | 1 153 MB | 2 863 MB |
+| Most threads | 121 | 198 |
+| 30 seconds after the load | 297 MB, 46 threads | 775 MB, 46 threads |
+
+Broad search, first page:
+
+| Catalog | Clients | p50 | p95 | Requests/s | CPU per request |
+|---|---|---|---|---|---|
+| 20 000 | 1 | 45.7 ms | 58.9 ms | 21 | 50.6 ms |
+| 20 000 | 10 | 120.3 ms | 197.1 ms | 79 | 49.7 ms |
+| 20 000 | 30 | 368.5 ms | 461.0 ms | 80 | 49.5 ms |
+| 20 000 | 60 | 730.8 ms | 905.4 ms | 79 | 49.7 ms |
+| 1 000 000 | 1 | 2.07 s | 2.23 s | under 1 | 6.3 s |
+| 1 000 000 | 10 | 13.2 s | 16.6 s | 1 | 5.5 s |
+| 1 000 000 | 30 | 26.5 s | 44.8 s | 1 | 5.6 s |
+| 1 000 000 | 60 | 45.3 s | 76.5 s | 1 | 5.0 s |
+
+Other scenarios at 60 clients:
+
+| Scenario | 20 000: p50, CPU per request | 1 000 000: p50, CPU per request |
+|---|---|---|
+| Broad search, htmx | 755.7 ms, 51.2 ms | 39.6 s, 4.4 s |
+| Facet filter | 745.0 ms, 51.1 ms | 87.9 s, 5.8 s |
+| Year filter | 722.0 ms, 48.1 ms | 48.1 s, 5.6 s |
+| Live count | 582.1 ms, 38.6 ms | 38.3 s, 4.3 s |
+| Narrow search | 152.6 ms, 10.6 ms | 1 105.5 ms, 73.6 ms |
+| No result | 110.0 ms, 7.6 ms | 211.7 ms, 14.1 ms |
+| Whole catalog, no words | 15.4 ms, 0.4 ms | 14.5 ms, 0.4 ms |
+| Record page | 28.7 ms, 1.3 ms | 29.6 ms, 1.3 ms |
+
 ### What the baseline shows
 
 - Finding the 20 hits is not the cost: 2 to 4 ms in a million records. Counting the
   facets is nearly all of a broad search at both sizes.
 - The cost of counting grows faster than the catalog: 50 times the records take 45 times
   longer for broad words and 71 times longer under a filter.
+- One broad search at a million records uses all four cores for a second (5 to 6 seconds
+  of CPU), so ten clients already wait 13 seconds and sixty wait 45.
 - A filter doubles the work, because the facet that carries the filter is counted again
   without it.
-- A broad search asks the allocator for 55 MB at 20 000 records. This is consistent with the
+- A broad search asks the allocator for 55 MB at 20 000 records and 5 GB at a million;
+  a filtered one, 113 MB and 12 GB. This is consistent with the
   memory that grew with concurrent searches in the battery of 2026-12-16.
 
 ### Still to add to the baseline
 
-- `load.py` at 1, 10, 30 and 60 clients on both synthetic catalogs (peak resident memory,
-  threads, CPU per request, memory after 30 seconds of rest).
-- Allocations per request in the million-record catalog.
 - The real catalog, measured where its data already is.
 
 ## Left out
