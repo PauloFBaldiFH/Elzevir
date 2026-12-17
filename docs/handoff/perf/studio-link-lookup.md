@@ -4,6 +4,7 @@
 Measure lookup, write and replacement costs on sparse and repeated BIBFRAME Work links. Keep the same direction, count semantics, foreign keys and digest. Change the index only if measurements justify it.
 
 ## Done
+f8e488b0 opened draft PR #1116. Isolated WAL fixtures show a large gap on a missed kind at 1,000 repeats. Gathered insert, rebuild, storage and read measurements at four densities. Added a Criterion benchmark to the existing elzevir harness and started it in the dev profile.
 Inspected the target index, the #1107 predicate and the existing Criterion harness. #1115 proposes invoice migration 199. Do not reuse its slot.
 
 ## Next
