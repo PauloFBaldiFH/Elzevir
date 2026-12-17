@@ -856,6 +856,9 @@ impl WriteCommand {
             Self::Invoices(InvoiceCommand::Delete { .. }) => Permission::DeleteInvoices,
             Self::Invoices(InvoiceCommand::Reopen { .. }) => Permission::ReopenInvoices,
             Self::Invoices(_) => Permission::Invoices,
+            // Koha: `acquisition.order_manage`, which `moddeliverydate.pl` asks; the writer
+            // then checks the basket (late-orders.md, item 6).
+            Self::LateOrders(command) if command.changes_a_delivery_date() => Permission::Orders,
             // Koha: `acquisition.order_receive`, which `lateorders.pl` asks
             // (late-orders.md, item 8).
             Self::LateOrders(_) => Permission::ReceiveOrders,
@@ -963,6 +966,11 @@ impl WriteCommand {
             // `CanUserManageBasket` lets it; the writer then checks the basket itself
             // (orders.md, item 4).
             Self::Baskets(_) | Self::OrderLines(_) => {
+                granted.contains(&Permission::Orders) || granted.contains(&Permission::AllOrders)
+            }
+            // The same for an expected date changed from the late list (late-orders.md,
+            // item 6).
+            Self::LateOrders(command) if command.changes_a_delivery_date() => {
                 granted.contains(&Permission::Orders) || granted.contains(&Permission::AllOrders)
             }
             // Koha's page offers "Reopen" only with `edit_invoices` as well
