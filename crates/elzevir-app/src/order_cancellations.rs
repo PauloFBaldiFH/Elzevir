@@ -7,6 +7,7 @@
 
 use elzevir_domain::catalog::{InstanceId, WorkId};
 use jiff::Zoned;
+use jiff::civil::Date;
 use serde::{Deserialize, Serialize};
 
 use crate::item_deletion::{DeletedOutcome, KeepRecord};
@@ -79,6 +80,16 @@ impl CancelReasonChange {
             Self::Remove { id } => Self::Remove { id },
         })
     }
+}
+
+/// When and why a line was cancelled (item 19). Koha: `datecancellationprinted`,
+/// `cancellationreason`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct LineCancelled {
+    /// The day it was cancelled on.
+    pub on: Date,
+    /// The reason's name when it was cancelled, if one was given.
+    pub reason: Option<String>,
 }
 
 /// A line to cancel (item 19).

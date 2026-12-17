@@ -1,13 +1,14 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Conversion of earlier plans into recipe version 1 drafts.
+//! Conversion of earlier plans into recipe drafts.
 //!
-//! Each conversion keeps every decision that has a place in version 1 and
-//! lists the rest; nothing is dropped silently. The caller has already
+//! Each conversion keeps every decision that has a place in a recipe and
+//! lists the rest. A sheet profile's Item targets make a version 2 recipe;
+//! nothing is dropped silently. The caller has already
 //! bound the earlier plan to the batch (its own review accepted it), and
 //! passes the members it was bound to.
 use super::{
     Column, Decision, Engine, ForeignKey, Format, IGNORE, Mapping, Member, PENDING, PRESERVE,
-    Reader, Recipe, RecipeError, Source, VERSION,
+    Reader, Recipe, RecipeError, Source, VERSION, VERSION_ITEMS, is_item_target, item_targets,
 };
 use crate::import::evidence::keys::mapping::Plan as JunctionPlan;
 use crate::import::sheet::{Profile, description_targets};
@@ -29,7 +30,8 @@ pub struct Staged<'a> {
 #[derive(Serialize, Debug, Clone, Copy, PartialEq, Eq)]
 #[serde(rename_all = "snake_case")]
 pub enum Reason {
-    /// An Item, Hub or unknown target, which version 1 cannot hold.
+    /// A Hub, unknown or (outside a sheet profile) Item target, which the
+    /// recipe cannot hold.
     OutsideVersionOne,
     /// The same target was already given to an earlier column.
     Repeated,
@@ -95,10 +97,14 @@ pub(super) fn recipe(members: Vec<Member>, subject: usize, decisions: Vec<Decisi
     }
 }
 
-/// Turns earlier targets into decisions, demoting what version 1 refuses. A sheet
-/// profile's `ignore` stays `ignore`: nothing of the column is kept.
-fn decide(targets: &[&str]) -> (Vec<Decision>, Vec<Unconverted>) {
-    let allowed: BTreeSet<String> = description_targets().into_iter().collect();
+/// Turns earlier targets into decisions, demoting what the recipe refuses. A sheet
+/// profile's `ignore` stays `ignore`: nothing of the column is kept. `items` keeps
+/// Item targets, which only a sheet profile can hold.
+fn decide(targets: &[&str], items: bool) -> (Vec<Decision>, Vec<Unconverted>) {
+    let mut allowed: BTreeSet<String> = description_targets().into_iter().collect();
+    if items {
+        allowed.extend(item_targets());
+    }
     let mut used = BTreeSet::new();
     let mut unconverted = Vec::new();
     let decisions = targets
@@ -152,7 +158,7 @@ pub fn from_field_plan(targets: &[String], staged: &Staged<'_>) -> Result<Conver
         return Err(RecipeError::Header { member: 1 });
     }
     let names: Vec<&str> = targets.iter().map(String::as_str).collect();
-    let (decisions, unconverted) = decide(&names);
+    let (decisions, unconverted) = decide(&names, false);
     finish(
         recipe(vec![member(staged)], 1, decisions),
         unconverted,
@@ -162,8 +168,8 @@ pub fn from_field_plan(targets: &[String], staged: &Staged<'_>) -> Result<Conver
 
 /// Converts a sheet profile for the member it describes.
 ///
-/// `ignore` becomes `preserve`, `trim` moves to the source column, and Item
-/// targets are listed as not converted.
+/// `ignore` stays `ignore`, `trim` moves to the source column, and Item targets
+/// stay on the subject, which makes the recipe version 2.
 ///
 /// # Errors
 /// [`RecipeError::Header`] when the profile's positions or headers differ
@@ -185,8 +191,17 @@ pub fn from_sheet_profile(
         column.trim = from.trim;
     }
     let names: Vec<&str> = profile.columns.iter().map(|c| c.target.as_str()).collect();
-    let (decisions, unconverted) = decide(&names);
-    finish(recipe(vec![source], 1, decisions), unconverted, false)
+    let (decisions, unconverted) = decide(&names, true);
+    let mut recipe = recipe(vec![source], 1, decisions);
+    if recipe
+        .mapping
+        .columns
+        .iter()
+        .any(|decision| is_item_target(&decision.target))
+    {
+        recipe.version = VERSION_ITEMS;
+    }
+    finish(recipe, unconverted, false)
 }
 
 /// Converts a junction plan (step 4f) for the members of its slots.
