@@ -1235,6 +1235,7 @@ pub(crate) async fn add(
                 rounding: rounding(&state),
                 today: today(&state),
                 suggestion: from_suggestion(&state, posted.suggestion),
+                subscription: None,
             };
             match send(&opened, &lines, command).await {
                 Ok(Ok(LineOutput::Saved { id, .. })) => {
@@ -1640,6 +1641,7 @@ mod tests {
             creator: None,
             created_on: jiff::civil::date(2027, 1, 1),
             items: 0,
+            subscription: None,
         }
     }
 }
