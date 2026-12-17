@@ -560,6 +560,16 @@ impl DescriptionMapping {
     /// Every value of a column is applied to its field, so a list on a
     /// field that takes one value is refused like a repeated value.
     pub(super) fn accepts_values<'a>(&self, cells: impl IntoIterator<Item = &'a [String]>) -> bool {
+        self.record(cells).is_some()
+    }
+
+    /// The native record the row's values describe, or `None` exactly when
+    /// [`Self::accepts_values`] refuses them. Rehearsal and writing share it,
+    /// so a row that rehearsed as valid builds the record that is written.
+    pub(super) fn record<'a>(
+        &self,
+        cells: impl IntoIterator<Item = &'a [String]>,
+    ) -> Option<NewRecord> {
         let mut draft = Draft::default();
         for (&field, values) in self.0.iter().zip(cells) {
             if matches!(field, Target::Ignore) {
@@ -569,18 +579,22 @@ impl DescriptionMapping {
                 if let Target::Identifier(scheme) = field
                     && Scheme::recognize(raw.trim()).is_none_or(|(found, _)| found != scheme)
                 {
-                    return false;
+                    return None;
                 }
                 // Structured statements and records need their own mapping.
                 if super::evidence::Embedded::transport(raw).is_some()
                     || raw.trim_start().starts_with('[')
                     || draft.apply(field, raw).is_err()
                 {
-                    return false;
+                    return None;
                 }
             }
         }
-        draft.finish(&CodeLists::default(), false).is_ok()
+        // Description targets name no Item field, so no Item is ever built.
+        draft
+            .finish(&CodeLists::default(), false)
+            .ok()
+            .map(|(record, _item)| record)
     }
 }
 

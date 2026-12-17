@@ -6027,6 +6027,10 @@ order-file-count = { $count ->
     [one] O lote tem 1 registro.
    *[other] O lote tem { $count } registros.
 }
+order-file-ordered = { $count ->
+    [one] 1 deles já foi encomendado e não aparece.
+   *[other] { $count } deles já foram encomendados e não aparecem.
+}
 order-file-review = Revisar o lote
 order-file-other = Escolher outro lote
 order-file-records = Registros

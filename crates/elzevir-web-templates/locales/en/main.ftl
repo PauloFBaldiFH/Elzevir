@@ -6031,6 +6031,10 @@ order-file-count = { $count ->
     [one] The batch has 1 record.
    *[other] The batch has { $count } records.
 }
+order-file-ordered = { $count ->
+    [one] 1 of them was ordered already and is not listed.
+   *[other] { $count } of them were ordered already and are not listed.
+}
 order-file-review = Review the batch
 order-file-other = Choose another batch
 order-file-records = Records
