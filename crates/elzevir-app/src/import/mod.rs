@@ -22,6 +22,7 @@ pub mod movements;
 pub mod patron;
 pub mod postgres;
 pub mod preview;
+pub mod recipe;
 pub mod relations;
 pub mod scratch;
 pub mod sheet;

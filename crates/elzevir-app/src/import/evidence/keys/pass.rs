@@ -18,6 +18,9 @@ use crate::import::{
 use sha2::{Digest, Sha256};
 use std::collections::BTreeMap;
 
+/// Version of the one-pass key inventory this module writes (ADR 0014).
+pub const VERSION: u8 = 3;
+
 /// Buckets per inspection, chosen by the first byte of the value's SHA-256.
 pub const BUCKETS: usize = 256;
 /// Memory for grouping one bucket. A larger bucket is read back in chunks,
@@ -183,7 +186,7 @@ where
         }
     }
     Ok(Inventory {
-        version: 3,
+        version: VERSION,
         pairs,
         paths: None,
         coverage: Some(Coverage {
