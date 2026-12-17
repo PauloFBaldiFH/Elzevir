@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The CLI writes titles with the copies an item member lists for them, in
 //! any order, through the index of copies beside the batch (spec
-//! `import-recipe.md`, Writing items, points 4 to 6).
+//! `import-recipe.md`, Writing items, points 4 to 8).
 #![expect(
     clippy::unwrap_used,
     reason = "test fixtures, CLI processes and database setup must succeed"
@@ -14,6 +14,9 @@ use std::process::{Command, Output};
 use elzevir_app::catalog::CatalogCommand;
 use elzevir_app::commands::WriteCommand;
 use elzevir_app::import::recipe::Engine;
+use elzevir_app::parallelism::Parallelism;
+use elzevir_app::search::{IndexOptions, SearchIndex, SearchQuery, SearchScope, index_pending};
+use elzevir_search::TantivyIndex;
 use elzevir_store::{ElzevirHandler, ElzevirStore, StoreConfig};
 use serde_json::{Value, json};
 
@@ -304,4 +307,46 @@ fn items_without_a_barcode_are_written_only_when_the_review_accepted_them() {
         )
         .unwrap();
     assert_eq!(without, 1);
+}
+
+#[test]
+fn written_items_are_found_by_barcode() {
+    let dir = tempfile::tempdir().unwrap();
+    let sources = tempfile::tempdir().unwrap();
+    let data = dir.path();
+    library(data);
+    let (batch, recipe) = staged(data, sources.path(), COPIES);
+    let review = success(&write(data, &batch, &recipe, &[]));
+    let stamp = review["stamp"].as_str().unwrap().to_owned();
+    success(&write(data, &batch, &recipe, &["--approve", &stamp]));
+
+    let store = ElzevirStore::open(
+        &data.join("elzevir.db"),
+        &StoreConfig::default(),
+        ElzevirHandler,
+    )
+    .unwrap();
+    let index = TantivyIndex::in_memory(Parallelism::Serial).unwrap();
+    let options = IndexOptions {
+        parallelism: Parallelism::Serial,
+        batch: std::num::NonZeroUsize::new(1024).unwrap(),
+    };
+    index_pending(&store, &store, &index, &options).unwrap();
+    let found = |text: &str, scope: SearchScope| {
+        index
+            .search(&SearchQuery::words(text), scope, 0, 5)
+            .unwrap()
+            .hits
+            .into_iter()
+            .map(|hit| hit.title)
+            .collect::<Vec<_>>()
+    };
+    // Each copy's barcode finds its own title, whichever row listed it.
+    assert_eq!(found("B-101", SearchScope::Staff), ["Dom Casmurro"]);
+    assert_eq!(found("B-201", SearchScope::Staff), ["Iracema"]);
+    assert_eq!(found("B-202", SearchScope::Staff), ["Iracema"]);
+    // The OPAC finds the written titles too, the one with no copy included.
+    assert_eq!(found("Iracema", SearchScope::Public), ["Iracema"]);
+    assert_eq!(found("Senhora", SearchScope::Public), ["Senhora"]);
+    store.shutdown().unwrap();
 }
