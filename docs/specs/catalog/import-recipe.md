@@ -514,8 +514,12 @@ same writer transactions as "Writing a recipe" (Paulo approved ADR 0019 on
    and reason, when its `kind` value is not in the map (`unknown_kind`), a
    reference points to no row (`dangling_reference`), its identifier is
    neither an `http` or `https` IRI nor a control number of at most 64
-   printable characters (`bad_identifier`), or the catalog command refuses
-   the heading (`heading`, with the command's reason). A title with a
+   printable characters (`bad_identifier`), a `kind`, `relator` or
+   `identifier` cell gives values it cannot pair with the headings (on the
+   subject member, a number of parts other than one or the heading's;
+   elsewhere, more than one value, or more than one heading in the row)
+   (`unpaired`), or the catalog command refuses the heading (`heading`,
+   with the command's reason). A title with a
    refused link row is refused, and a page with a refused title cannot be
    confirmed.
 6. **Outcomes.** Links are part of the record the write preview compares.
@@ -541,8 +545,24 @@ same writer transactions as "Writing a recipe" (Paulo approved ADR 0019 on
 8. **Rehearsal.** The rehearsal also checks each link mapping against the
    members, and counts per mapping the link rows, blank headings and
    refused link rows, with the first refused row. A refused link row, or a
-   relator column value it cannot read, makes the recipe not offerable.
-   Catalog evidence is read only by the write preview.
+   relator column value it cannot read (`unpaired`), makes the recipe not
+   offerable. Catalog evidence is read only by the write preview, so the
+   rehearsal never gives the reason `heading`.
+   - The rehearsal lists `links`, one entry per mapping in order, with
+     `index`, `links` (links the mapping gives), `blank`, `refused` and
+     `first_refused` (member, row and reason). A recipe without link
+     mappings has no `links`.
+   - On the subject member a link row is one heading part, at the subject
+     row. For N:1 it is one subject row with a reference: a reference to no
+     row is refused at the subject row, and a refused authority row is
+     refused at its own row, once for each title that points to it. For
+     N:N it is one row of `via` whose two references are not blank: a
+     reference to no row is refused at the `via` row, and so is a `kind`,
+     `relator` or `identifier` cell of `via`.
+   - The first refused row is the first in the order the titles' links
+     are read (subject rows for the first two shapes, `via` rows for N:N).
+   - Authority rows and junction rows count toward the rehearsal's bound on
+     key tuples held in memory.
 9. **Preview, CLI and Staff.** The CLI preview and its JSON add, per
    mapping, the link counts and the first links of the page under their
    titles. Staff adds a "Links" part to the recipe page, listing each
