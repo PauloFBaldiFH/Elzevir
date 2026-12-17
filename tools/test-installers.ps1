@@ -28,9 +28,19 @@ $originalResponse = (Get-Item Function:Get-ElzevirResponse).ScriptBlock
 try {
     function Get-ElzevirResponse([uri] $Uri, [switch] $Head) {
         if (-not $Head) {
-            Assert-True ($Uri.AbsoluteUri -ceq 'https://api.github.com/repos/PauloFBaldiFH/Elzevir/releases?per_page=1') 'Unexpected release listing'
+            Assert-True ($Uri.AbsoluteUri -ceq 'https://api.github.com/repos/PauloFBaldiFH/Elzevir/releases?per_page=10') 'Unexpected release listing'
             $response = New-Object PSObject -Property @{ ContentLength=-1 }
-            $response | Add-Member ScriptMethod GetResponseStream { return [IO.MemoryStream]::new([Text.Encoding]::UTF8.GetBytes('[{"tag_name":"v0.1.0-alpha.2","prerelease":true}]'), $false) }
+            $response | Add-Member ScriptMethod GetResponseStream {
+                $listing = @'
+[
+    {"tag_name":"dev-build","draft":false,"prerelease":true},
+    {"tag_name":"v0.1.0-alpha.3","draft":true,"prerelease":true},
+    {"tag_name":"v0.1.0-alpha.2","draft":false,"prerelease":true},
+    {"tag_name":"v0.1.0-alpha.1","draft":false,"prerelease":true}
+]
+'@
+                return [IO.MemoryStream]::new([Text.Encoding]::UTF8.GetBytes($listing), $false)
+            }
             $response | Add-Member ScriptMethod Dispose {}
             return $response
         }
