@@ -7,9 +7,12 @@ identifier without changing the value, importing, looking up or saving.
 ## Done
 Verified #1024 and its Main run. Rechecked c644a912 and open work.
 The import and edit paths share is_issn. No open PR overlaps.
+Handoff 5e90d3a6. Documented the behavior, moved the unchanged ISBN test
+into the identifier suite and added HTTP and Chromium cases. Chromium timed
+out waiting for the ISSN response against the previous binary.
 
 ## Next
-Specify the alert, reproduce missing behavior, implement and verify both consumers.
+Confirm the HTTP failure, implement and verify both consumers.
 Check the latest main before removing this handoff.
 
 ## Decisions

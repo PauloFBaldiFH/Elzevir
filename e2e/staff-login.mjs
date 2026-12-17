@@ -106,7 +106,7 @@ try {
   assert.equal(await search.inputValue(), privateText);
   assert.ok(await search.evaluate(el => document.activeElement === el));
 
-  await checkIsbnRows(await context.newPage());
+  await checkIdentifierRows(await context.newPage());
 
   await page.click("#staff-bar .user-chip");
   await page.click("text=Sign out");
@@ -121,7 +121,7 @@ try {
 }
 
 // The first reply arrives after the second. Each belongs to its own row.
-async function checkIsbnRows(page) {
+async function checkIdentifierRows(page) {
   await page.goto(`${base}/equipe/acervo`);
   await page.click('[data-action="new-family"]');
   const field = page.locator('.record-form [data-change="Identifiers"]');
@@ -153,6 +153,25 @@ async function checkIsbnRows(page) {
   assert.equal(await first.inputValue(), "9788560342013");
   await rows.last().locator('[data-name="kind"]').selectOption("issn");
   assert.equal(await second.getAttribute("aria-invalid"), null);
+  assert.equal(await rows.last().locator(".isbn-note").count(), 0);
+
+  const review = page.waitForResponse(r => r.url() === `${base}/equipe/acervo/issn`);
+  await second.fill("2434-5610");
+  await second.press("Tab");
+  const response = await review;
+  assert.equal(response.status(), 200);
+  assert.equal(response.request().method(), "POST");
+  assert.equal(response.request().postData(), "2434-5610");
+  assert.ok(!response.request().headers().referer);
+  await rows.last().getByRole("alert").filter({ hasText: /2434-561X/ }).waitFor();
+  assert.equal(await second.inputValue(), "2434-5610");
+  assert.equal(await second.getAttribute("aria-invalid"), "true");
+  assert.equal(await first.inputValue(), "9788560342013");
+  await second.fill("0000-0000");
+  assert.equal(await second.getAttribute("aria-invalid"), null);
+  await second.press("Tab");
+  await rows.last().getByRole("status").filter({ hasText: /placeholder/ }).waitFor();
+  await rows.last().locator('[data-name="kind"]').selectOption("doi");
   assert.equal(await rows.last().locator(".isbn-note").count(), 0);
   await page.close();
 }
