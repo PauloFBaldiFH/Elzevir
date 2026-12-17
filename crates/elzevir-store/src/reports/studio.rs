@@ -7,8 +7,7 @@ use std::time::{Duration, Instant};
 use elzevir_app::authority_search::AuthorityClass;
 use elzevir_app::reports::catalog::{
     BlockSource, FieldType, FundOrder, HeadingChoice, HeadingLookup, HeadingPage,
-    INTEGER_AGGREGATES, InventorySource, LanguageChoice, MAX_OPERANDS, MembershipOperand,
-    WorkRelation,
+    INTEGER_AGGREGATES, InventorySource, MAX_OPERANDS, MembershipOperand, TermChoice, WorkRelation,
 };
 use elzevir_app::reports::studio::{Cell, Definition, Field, PageCursor, Preview, PreviewError};
 use elzevir_domain::acquisitions::{amount::Amount, totals::Balance};
@@ -97,15 +96,15 @@ pub(super) fn heading_choices(
 
 /// The unique vocabulary/code index bounds the result to one ID per public code.
 /// This fixed read never copies local labels or runs a staff query.
-pub(super) fn language_choices(db: &Connection) -> Result<Vec<LanguageChoice>> {
+pub(super) fn term_choices(db: &Connection, vocabulary: Vocabulary) -> Result<Vec<TermChoice>> {
     let mut stmt = db.prepare_cached(
         "SELECT id, code FROM terms WHERE vocabulary=?1 AND id>0 AND octet_length(code)=3 ORDER BY code",
     )?;
-    let mut rows = stmt.query([Vocabulary::Language.code()])?;
+    let mut rows = stmt.query([vocabulary.code()])?;
     let mut choices = Vec::new();
     while let Some(row) = rows.next()? {
         if let Ok(code) = row.get_ref(1)?.as_str()
-            && let Some(choice) = LanguageChoice::from_term(row.get(0)?, code)
+            && let Some(choice) = TermChoice::from_term(vocabulary, row.get(0)?, code)
         {
             choices.push(choice);
         }
@@ -259,6 +258,7 @@ impl QueryPlan {
                 }
                 let requested = serde_json::json!(ids).to_string();
                 let language = Vocabulary::Language.code();
+                let role = Vocabulary::Relator.code();
                 let mut params: Vec<&dyn rusqlite::ToSql> = vec![&parents, &requested];
                 // Across all relationships, at most 1,000 parents x 16 requested IDs.
                 // Only fixed existence probes run on the catalog connection.
@@ -274,6 +274,11 @@ impl QueryPlan {
                     WorkRelation::PrimaryAgent => {
                         "SELECT 1 FROM contributions
                         WHERE work_id=w.value AND agent_id=r.value AND is_primary=1"
+                    }
+                    WorkRelation::Role => {
+                        params.push(&role);
+                        "SELECT 1 FROM contributions c JOIN terms t ON t.id=c.role
+                         WHERE c.work_id=w.value AND c.role=r.value AND t.vocabulary=?3"
                     }
                     WorkRelation::Language => {
                         params.push(&language);

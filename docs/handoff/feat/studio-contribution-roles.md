@@ -7,13 +7,15 @@ Filter Works, Instances and Items by controlled contribution role through the sh
 ## Done
 
 - 2c078303 recorded the plan in draft PR #1049.
-- Added the specification and failing distinct-parent regression. The initial SQL conversion refused the new predicate with Filter.
+- 2e21087e added the specification and failing distinct-parent regression. The initial SQL conversion refused the new predicate with Filter.
 
 - Reviewed the expansion plan, BIBFRAME role storage, existing language and agent membership, PR overlap and repository rules at c644a912. No overlapping PR.
 
+- Implemented catalog, predicate, vocabulary lookup, reader and Studio route. All 13 relation tests and the two-role BIBFRAME fixture pass.
+
 ## Next
 
-1. Share the projection, SQL validation and term picker with the existing membership filters.
+1. Add role templates and share the keyboard picker with languages.
 2. Verify cross-source counts, keyboard editing, transfer, export and all gates. Remove this file in the last commit and mark the PR ready.
 
 ## Decisions
@@ -26,4 +28,4 @@ No invoice data source is available yet. No changes to acquisition accounting.
 
 ## How to check
 
-Run `cargo fmt --all --check`, `cargo clippy --workspace --all-targets --locked -- -D warnings`, `cargo deny check`, `cargo xtask ci`, `cargo nextest run --workspace --all-targets --locked --no-fail-fast`, `cargo test --doc --workspace --locked` and the Studio browser flow. Compare repeated roles and multiple matching IDs with a distinct-parent query.
+Run `cargo test --locked -p elzevir-store --lib reports::subject_tests`, `cargo test --locked -p elzevir-store --test bibframe_coverage`, `cargo fmt --all --check`, `cargo clippy --workspace --all-targets --locked -- -D warnings`, `cargo deny check`, `cargo xtask ci`, `cargo nextest run --workspace --all-targets --locked --no-fail-fast`, `cargo test --doc --workspace --locked` and the Studio browser flow. Compare repeated roles and multiple matching IDs with a distinct-parent query.

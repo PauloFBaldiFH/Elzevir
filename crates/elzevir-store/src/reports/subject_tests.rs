@@ -3,6 +3,7 @@
 use elzevir_app::authority_search::AuthorityClass;
 use elzevir_app::reports::catalog::{HeadingLookup, MembershipOperand};
 use elzevir_app::reports::studio::{Cell, Definition};
+use elzevir_domain::catalog::Vocabulary;
 use rusqlite::Connection;
 
 use super::studio;
@@ -111,7 +112,7 @@ fn language_choices_keep_local_ids_and_only_public_vocabulary_names() {
              (6,1,zeroblob(100000),'Oversized'),(0,1,'ita','Invalid ID');",
     )
     .unwrap();
-    let choices = studio::language_choices(&db).unwrap();
+    let choices = studio::term_choices(&db, Vocabulary::Language).unwrap();
     let public = serde_json::to_value(&choices).unwrap();
     assert_eq!(
         public,
@@ -130,6 +131,21 @@ fn language_choices_keep_local_ids_and_only_public_vocabulary_names() {
             .sql()
             .unwrap()
             .contains("9007199254740993")
+    );
+}
+
+#[test]
+fn role_choices_only_show_current_public_relators() {
+    let db = Connection::open_in_memory().unwrap();
+    db.execute_batch("CREATE TABLE terms(id INTEGER PRIMARY KEY,vocabulary,code,label,UNIQUE(vocabulary,code));
+        INSERT INTO terms VALUES (9007199254740993,2,'trl','Local name'),(1,1,'aut','Wrong vocabulary'),
+        (2,2,'aft','Deprecated'),(3,2,'local','Free term'),(4,2,'=xx','Invalid');").unwrap();
+    let choices = studio::term_choices(&db, Vocabulary::Relator).unwrap();
+    assert_eq!(
+        serde_json::to_value(choices).unwrap(),
+        serde_json::json!([
+            {"id":"9007199254740993","code":"trl","label":"translator"}
+        ])
     );
 }
 
@@ -530,6 +546,10 @@ fn language_filter_pages_items_by_hidden_key_after_an_empty_sample() {
 #[test]
 fn membership_budget_counts_each_relationship_separately() {
     for sql in [
+        "SELECT work_id FROM works_v1 WHERE has_any_role(work_id,1,2,3,4,5,6,7,8,9) AND has_any_agent(work_id,1,2,3,4,5,6,7,8) ORDER BY work_id",
+        "SELECT work_id FROM works_v1 WHERE has_any_role(work_id,trl) ORDER BY work_id",
+        "SELECT instance_id FROM instances_v1 WHERE has_any_role(instance_id,1) ORDER BY instance_id",
+        "SELECT work_id FROM contributions_v1 WHERE has_any_role(work_id,1) ORDER BY work_id,contribution_position",
         "SELECT work_id FROM works_v1 WHERE has_any_language(work_id,1,2,3,4,5,6,7,8) AND has_any_subject(work_id,1,2,3,4,5,6,7,8,9) ORDER BY work_id",
         "SELECT work_id FROM works_v1 WHERE has_any_language(work_id,por) ORDER BY work_id",
         "SELECT item_id FROM inventory_v1 WHERE has_any_language(work_id,1) ORDER BY item_id",

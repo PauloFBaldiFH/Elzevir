@@ -21,6 +21,7 @@ use elzevir_app::reports::studio::{Definition, Draft, PageCursor, PreviewError};
 use elzevir_app::reports::{BranchQuery, ConversionError, ReportError, ReportReader};
 use elzevir_app::staff::{Permission, StaffAccount};
 use elzevir_domain::acquisitions::{amount::Amount, budget::BudgetId};
+use elzevir_domain::catalog::Vocabulary;
 use elzevir_web_templates::{CsvOptions, ReportHistory, ReportStudio, StudioResult, StudioScope};
 use serde::Deserialize;
 
@@ -183,6 +184,7 @@ fn screen<'a>(
                 let (label, ids) = match relation {
                     WorkRelation::Subject => ("studio-has-any-subject", "studio-subject-ids"),
                     WorkRelation::Agent => ("studio-has-any-agent", "studio-agent-ids"),
+                    WorkRelation::Role => ("studio-has-any-role", "studio-role-ids"),
                     WorkRelation::Language => ("studio-has-any-language", "studio-language-ids"),
                     WorkRelation::PrimaryAgent => {
                         ("studio-has-any-primary-agent", "studio-agent-ids")
@@ -870,14 +872,6 @@ async fn browse(state: &AppState, input: &Input, mut page: ReportStudio<'_>) -> 
     }
 }
 
-async fn language_choices(State(state): State<AppState>, headers: HeaderMap) -> Response {
-    choices(state, headers, None, |reader| {
-        let languages = reader.language_choices()?;
-        Ok(serde_json::json!({"languages": languages, "limit": MAX_OPERANDS}))
-    })
-    .await
-}
-
 #[derive(Deserialize)]
 struct HeadingInput {
     csrf: String,
@@ -960,6 +954,14 @@ async fn choices(
 
 pub(crate) fn routes() -> axum::Router<AppState> {
     use axum::routing::get;
+    let terms = |vocabulary: Vocabulary, key: &'static str| {
+        get(move |State(state), headers| {
+            choices(state, headers, None, move |reader| {
+                let terms = reader.term_choices(vocabulary)?;
+                Ok(serde_json::json!({(key): terms, "limit": MAX_OPERANDS}))
+            })
+        })
+    };
     let headings = |class: AuthorityClass| {
         axum::routing::post(move |state, headers, form| {
             heading_choices(state, headers, class, form)
@@ -999,7 +1001,14 @@ pub(crate) fn routes() -> axum::Router<AppState> {
             "/equipe/relatorios/estudio/leitores",
             circulation::route(circulation::Template::Patrons),
         )
-        .route("/equipe/relatorios/estudio/idiomas", get(language_choices))
+        .route(
+            "/equipe/relatorios/estudio/idiomas",
+            terms(Vocabulary::Language, "languages"),
+        )
+        .route(
+            "/equipe/relatorios/estudio/funcoes",
+            terms(Vocabulary::Relator, "roles"),
+        )
         .route(
             "/equipe/relatorios/estudio/assuntos",
             headings(AuthorityClass::Subject),

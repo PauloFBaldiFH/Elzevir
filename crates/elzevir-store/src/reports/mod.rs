@@ -312,11 +312,12 @@ impl ReportReader for ElzevirStore {
             .map_err(failed)
     }
 
-    fn language_choices(
+    fn term_choices(
         &self,
-    ) -> Result<Vec<elzevir_app::reports::catalog::LanguageChoice>, ReportError> {
+        vocabulary: elzevir_domain::catalog::Vocabulary,
+    ) -> Result<Vec<elzevir_app::reports::catalog::TermChoice>, ReportError> {
         self.readers()
-            .read(studio::language_choices)
+            .read(|db| studio::term_choices(db, vocabulary))
             .map_err(failed)
     }
 
