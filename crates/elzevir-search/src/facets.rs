@@ -11,7 +11,7 @@
 //! in the catalog (docs/performance/2026-12-otimizacao.md, step 2). Each value of a facet
 //! gets a number the first time a segment with it is searched ([`FacetTerms`]), and each
 //! segment keeps the number of each of its term ordinals. A search then counts by
-//! ordinal in each segment, in a map of the ordinals seen that becomes one counter per
+//! ordinal in each segment, in a list of the ordinals seen that becomes one counter per
 //! ordinal only when a good share of the column is seen, and adds the segments up by
 //! number, in buffers kept between searches. No value is read from a dictionary during a
 //! search, and a `String` is made only for a value that is shown.
@@ -46,11 +46,11 @@ pub(crate) fn shared_families(searcher: &Searcher) -> tantivy::Result<HashSet<u6
 
 /// A column with at most this many terms counts in a buffer from the start: the buffer
 /// is smaller than the map would soon be. The tests' catalogs are small, so there the
-/// size is too: their columns start as maps and become buffers, as a large catalog's do.
+/// size is too: their columns start as lists and become buffers, as a large catalog's do.
 const SMALL_COLUMN: usize = if cfg!(test) { 16 } else { 4096 };
-/// A map of counters gives way to one counter per term when it holds more than one
-/// ordinal in this many of the column's terms: from there the map is the larger of the two.
-const DENSE_SHARE: usize = 8;
+/// A list of the ordinals seen gives way to one counter per term when it is longer than
+/// one in this many of the column's terms: the list stays a small share of the buffer.
+const DENSE_SHARE: usize = 16;
 /// The most counters kept between searches (32 MiB of them).
 const POOL_COUNTERS: usize = 8 << 20;
 /// The number of a term that could not be numbered: it counts nowhere.
@@ -188,26 +188,30 @@ impl FacetTerms {
 
 /// How many times each term ordinal of a column was seen in families with one Instance.
 enum Counters {
-    /// Few ordinals seen: only those.
-    Sparse(HashMap<u64, u32>),
+    /// Few ordinals seen: each one written down every time it is seen.
+    Sparse(Vec<u32>),
     /// One counter per term of the column.
     Dense(Vec<u32>),
 }
 
 impl Counters {
     fn new(terms: usize) -> Self {
-        if terms <= SMALL_COLUMN {
+        // The list holds ordinals as `u32`; no column has more terms than that, and one
+        // that did would count in a buffer.
+        if terms <= SMALL_COLUMN || u32::try_from(terms).is_err() {
             Self::Dense(zeroed_counters(terms))
         } else {
-            Self::Sparse(HashMap::new())
+            Self::Sparse(Vec::new())
         }
     }
 
     fn add(&mut self, ord: u64) {
         match self {
             Self::Sparse(seen) => {
-                let count = seen.entry(ord).or_insert(0);
-                *count = count.saturating_add(1);
+                // An ordinal past the column's terms names nothing, as in the buffer.
+                if let Ok(ord) = u32::try_from(ord) {
+                    seen.push(ord);
+                }
             }
             Self::Dense(counters) => {
                 if let Some(count) = usize::try_from(ord)
@@ -220,7 +224,7 @@ impl Counters {
         }
     }
 
-    /// Moves to one counter per term once the map holds a good share of the `terms`.
+    /// Moves to one counter per term once the list is a good share of the `terms`.
     fn settle(&mut self, terms: usize) {
         let Self::Sparse(seen) = self else {
             return;
@@ -229,12 +233,12 @@ impl Counters {
             return;
         }
         let mut counters = zeroed_counters(terms);
-        for (ord, count) in seen.drain() {
-            if let Some(into) = usize::try_from(ord)
+        for ord in seen.drain(..) {
+            if let Some(count) = usize::try_from(ord)
                 .ok()
                 .and_then(|ord| counters.get_mut(ord))
             {
-                *into = count;
+                *count = count.saturating_add(1);
             }
         }
         *self = Self::Dense(counters);
@@ -253,8 +257,8 @@ struct SegmentPart {
 
 /// The counts of the families with one Instance, read in the order of the ordinals.
 enum Singles {
-    /// The ordinals seen, and how many times.
-    Listed(HashMap<u64, u32>),
+    /// Each ordinal seen, once every time.
+    Listed(Vec<u32>),
     /// One counter per term.
     Dense(Vec<u32>),
 }
@@ -519,8 +523,8 @@ fn each_value(
         };
         match part.single {
             Singles::Listed(listed) => {
-                for (ord, seen) in listed {
-                    add(ord, seen);
+                for ord in listed {
+                    add(u64::from(ord), 1);
                 }
             }
             Singles::Dense(mut counters) => {
