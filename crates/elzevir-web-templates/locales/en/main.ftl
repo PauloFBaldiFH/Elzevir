@@ -5994,6 +5994,50 @@ order-record-edition = Edition
 order-record-use = Use this record
 order-record-duplicates-hint = Use a record listed here, or create the typed one anyway.
 order-record-error-long = Each field of the record takes at most 255 characters.
+order-file-title = Lines from a MARC file
+order-file-link = Make lines from a MARC file
+order-file-intro = Stage the vendor's file on the import page, with the matching rule that finds records already in the catalog, and review it there. Then choose it here: each record makes a line, or one line per fund its Items name.
+order-file-none = You have no staged batch.
+order-file-stage = Stage a file on the import page
+order-file-batch = Batch { $id } · { $format }
+order-file-needs-review = review it on the import page first
+order-file-not-marc = only MARC files make lines
+order-file-count = { $count ->
+    [one] The batch has 1 record.
+   *[other] The batch has { $count } records.
+}
+order-file-review = Review the batch
+order-file-other = Choose another batch
+order-file-records = Records
+order-file-pages = Pages of records
+order-file-previous = Previous records
+order-file-next = Next records
+order-file-fund = Fund for records whose file names none
+order-file-fund-hint = A fund code in the file wins; a code you may not order from leaves its record out.
+order-file-make = Make the lines of the chosen records
+order-file-target-stored = uses the record already in the catalog
+order-file-target-new = creates the record with its line
+order-file-target-skipped = makes no line: the batch stores no record its rule does not find
+order-file-unreadable = The import could not read this record.
+order-file-line = { $fund } · { $copies } · { $price }
+order-file-page-fund = the fund chosen below
+order-file-no-price = uncertain price
+order-file-problem-uneven = Field { $tag } does not occur as many times as the other mapped fields.
+order-file-problem-item-quantity = The Item quantity “{ $value }” is not a whole number from 1.
+order-file-problem-too-many = The Items ask for { $copies } copies, more than a line orders.
+order-file-problem-fund = No fund you may order from has the code “{ $code }”.
+order-file-problem-quantity = The quantity “{ $value }” is not a whole number.
+order-file-problem-price = The price “{ $value }” is not a number.
+order-file-problem-discount = The discount “{ $value }” is not a percentage.
+order-file-problem-places = An Item has no home branch or circulation policy code, and the basket makes its Items when ordering.
+order-file-problem-no-copies = The basket makes its Items when ordering, and the file gives none for this record.
+order-file-made = { $count ->
+    [one] 1 line was made.
+   *[other] { $count } lines were made.
+}
+order-file-left = { $title }: { $reason }
+order-file-fund-missing = Choose the fund for records whose file names none.
+order-file-stale = The batch changed since this page was read. Choose it again.
 tool-budgets = Budgets
 budgets-title = Budgets
 budgets-hint = A budget is the money of one period, usually a year, split into funds. Funds of active budgets are offered for new orders; a locked budget's funds cannot be changed.

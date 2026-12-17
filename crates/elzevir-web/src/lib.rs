@@ -115,6 +115,7 @@ mod opac_holds;
 mod opac_hosts;
 mod opac_lists;
 mod opac_suggestions;
+mod order_file_page;
 mod order_line_items;
 mod order_line_pages;
 mod order_line_record;
@@ -1496,6 +1497,10 @@ fn suggestion_routes() -> Router<AppState> {
         .route(
             "/equipe/aquisicao/cestas/{id}/linhas/nova",
             get(order_line_pages::new).post(order_line_pages::add),
+        )
+        .route(
+            "/equipe/aquisicao/cestas/{id}/linhas/arquivo",
+            get(order_file_page::show).post(order_file_page::make),
         )
         .route(
             "/equipe/aquisicao/linhas/{id}",

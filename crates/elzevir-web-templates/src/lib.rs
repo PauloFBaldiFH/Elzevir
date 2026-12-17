@@ -77,6 +77,7 @@ mod staff_label_print;
 mod staff_label_range;
 mod staff_library_lists;
 mod staff_notice_rules;
+mod staff_order_file;
 mod staff_order_lines;
 mod staff_patrons;
 mod staff_print_images;
@@ -221,6 +222,9 @@ pub use staff_library_lists::{
 pub use staff_notice_rules::{
     NoticeLevelRow, NoticeRuleLine, NoticeTextForm, PrintedNotice, StaffNoticeRules,
     StaffPrintNotices,
+};
+pub use staff_order_file::{
+    OrderFileBatch, OrderFileChosen, OrderFileMade, OrderFileRecord, StaffOrderFile,
 };
 pub use staff_order_lines::{
     BasketSumsRow, BasketTotalsView, OrderLineChoice, OrderLineDuplicate, OrderLineForm,
