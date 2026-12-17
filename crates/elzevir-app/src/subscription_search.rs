@@ -243,6 +243,7 @@ where
                 }
                 Effect::ReindexSuggestion(_)
                 | Effect::ReindexVendor(_)
+                | Effect::ReindexOrderLine(_)
                 | Effect::ReindexAuthority(_)
                 | Effect::ReindexPages
                 | Effect::Other => {}
