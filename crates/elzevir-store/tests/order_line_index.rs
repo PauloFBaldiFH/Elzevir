@@ -302,6 +302,7 @@ fn a_basket_or_vendor_change_reindexes_its_lines_and_a_removed_line_leaves() {
                 id: library.basket,
                 row_version: version(),
                 today: TODAY,
+                group: false,
             },
         )
         .unwrap();

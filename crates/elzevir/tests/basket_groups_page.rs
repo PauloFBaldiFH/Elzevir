@@ -358,11 +358,27 @@ fn a_basket_group_of_closed_baskets_is_made_from_its_form() {
 #[test]
 fn a_basket_group_is_saved_closed_reopened_and_deleted_from_its_page() {
     let data = tempfile::tempdir().unwrap();
-    let (vendor, [march, april, _open]) = library(data.path());
+    let (vendor, [march, april, open]) = library(data.path());
     let (_server, address) = start(data.path());
     let groups = format!("/equipe/aquisicao/fornecedores/{}/grupos", vendor.0);
     let buyer = sign_in(address, "compras");
+    // Closing an open basket offers a new group to staff who keep groups.
+    let open_page = get(
+        address,
+        &buyer,
+        &format!("/equipe/aquisicao/cestas/{}", open.0),
+    );
+    assert!(body(&open_page).contains("name=\"grupo\""), "{open_page}");
     let group = made_group(address, &buyer, &groups, &[march, april]);
+    // A grouped basket names its group and is not reopened.
+    let march_page = format!("/equipe/aquisicao/cestas/{}", march.0);
+    let page = get(address, &buyer, &march_page);
+    assert!(body(&page).contains("Remessa de março (Open)"), "{page}");
+    assert!(body(&page).contains("cannot be reopened"), "{page}");
+    assert!(
+        !body(&page).contains(&format!("action=\"{march_page}/reabrir\"")),
+        "{page}"
+    );
     let group_path = group.split_once('?').unwrap().0.to_owned();
     let token = csrf(body(&get(address, &buyer, &group_path)));
 
