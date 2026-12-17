@@ -460,6 +460,16 @@ fn a_reviewed_file_s_records_make_their_lines_and_items() {
         again.contains(&format!("location: /equipe/acervo/importar/{batch}")),
         "{again}"
     );
+    // The batch remembers the two records ordered, and stays listed for the third.
+    let manifest = std::fs::read_to_string(
+        data.path()
+            .join("imports")
+            .join(&batch)
+            .join("manifest.json"),
+    )
+    .unwrap();
+    assert!(manifest.contains("\"ordered\":[0,1]"), "{manifest}");
+    assert!(body(&made).contains(&format!("?lote={batch}")), "{made}");
     let data = data.path();
     assert_eq!(count(data, "SELECT count(*) FROM order_lines"), 3);
     // The second record was created once, for both its lines.

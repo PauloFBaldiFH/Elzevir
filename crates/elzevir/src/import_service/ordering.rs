@@ -3,16 +3,39 @@
 //! (docs/specs/acquisitions/orders.md, item 15): the same preparation and checks as
 //! confirming the batch, without storing anything.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::io::BufReader;
 use std::path::Path;
 
-use elzevir_app::import::batches::{BatchError, BatchState as State, OrderBatch, OrderPick};
+use elzevir_app::import::batches::{
+    BatchCommand, BatchError, BatchReply, BatchState as State, OrderBatch, OrderPick,
+};
 use elzevir_app::import::ordering::{OrderTarget, order_sources};
 use elzevir_app::koha_types::TypeTranslationSource;
 
 use super::{LiveStore, Prepared, PreparedInput, options, prepare};
 use crate::import_batches::{Batch, Batches};
+
+/// Runs an ordering step on the batch it names at its revision, read by `load`.
+pub(super) fn run(
+    data_dir: &Path,
+    live: LiveStore<'_>,
+    batches: &Batches,
+    load: &dyn Fn(&str, u64) -> Result<Batch, BatchError>,
+    command: BatchCommand,
+) -> Result<BatchReply, BatchError> {
+    match command {
+        BatchCommand::Order(id, revision, pick) => {
+            order(data_dir, live, batches, &load(&id, revision)?, &pick)
+                .map(|order| BatchReply::Order(Box::new(order)))
+        }
+        BatchCommand::Ordered(id, revision, positions, records) => {
+            ordered(batches, load(&id, revision)?, positions, records)
+                .map(|batch| super::view(batches, batch, None))
+        }
+        _ => Err(BatchError::Unavailable("not an ordering step".into())),
+    }
+}
 
 /// Reads the records `pick` names from `batch`, which must be a MARC batch reviewed at
 /// the catalog's present state, as confirming it requires.
@@ -72,7 +95,8 @@ pub(super) fn order(
     for (index, instance) in preview.report.matches {
         found.entry(index).or_insert(instance);
     }
-    let (read, sources) = order_sources(BufReader::new(file), &options, |index| pick.wants(index))
+    let wanted = |index| pick.wants(index) && !batch.ordered.contains(&index);
+    let (read, sources) = order_sources(BufReader::new(file), &options, wanted)
         .map_err(|error| BatchError::Invalid(error.to_string()))?;
     let matching = batch.recipe.matching;
     let sources = sources
@@ -86,12 +110,37 @@ pub(super) fn order(
         batch: batch.summary(),
         read,
         sources,
+        ordered: batch.ordered.clone(),
     })
+}
+
+/// Remembers that the records at `positions` were ordered, of the `records` the batch's
+/// ordering read; once every record is ordered the batch closes, as Koha's
+/// `addorderiso2709.pl` sets a batch whose records are all imported to `imported`.
+pub(super) fn ordered(
+    batches: &Batches,
+    mut batch: Batch,
+    positions: BTreeSet<u64>,
+    records: u64,
+) -> Result<Batch, BatchError> {
+    if batch.state == State::Closed {
+        return Err(BatchError::Conflict("the batch is closed".into()));
+    }
+    if positions.iter().any(|position| *position >= records) {
+        return Err(BatchError::Invalid(
+            "a position past the batch's records".into(),
+        ));
+    }
+    batch.ordered.extend(positions);
+    if u64::try_from(batch.ordered.len()).is_ok_and(|ordered| ordered >= records) {
+        batch.state = State::Closed;
+    }
+    batches.save(&batch).map_err(BatchError::Unavailable)?;
+    Ok(batch)
 }
 
 #[cfg(test)]
 mod tests {
-    use elzevir_app::import::batches::{BatchCommand, BatchReply};
     use elzevir_app::import::ordering::OrderTarget;
     use elzevir_marc::{Field, Record, Subfield, Tag};
 
@@ -164,5 +213,55 @@ mod tests {
                 (2, "Terceiro livro", OrderTarget::New)
             ]
         );
+    }
+
+    #[test]
+    fn records_ordered_are_left_out_and_a_batch_wholly_ordered_closes() {
+        let dir = tempfile::tempdir().unwrap();
+        let data = dir.path();
+        let input = file(&["Primeiro livro", "Segundo livro"]);
+        let Ok(BatchReply::Batch(view)) = run(
+            data,
+            BatchCommand::Stage(Box::new(std::io::Cursor::new(input)), None),
+        ) else {
+            panic!("staged");
+        };
+        let (id, revision) = (view.batch.id.clone(), view.batch.revision);
+        run(
+            data,
+            BatchCommand::Preview(id.clone(), Some(revision), None),
+        )
+        .unwrap();
+        let ordered = |positions: &[u64]| {
+            run(
+                data,
+                BatchCommand::Ordered(id.clone(), revision, positions.iter().copied().collect(), 2),
+            )
+        };
+        assert!(matches!(ordered(&[2]), Err(BatchError::Invalid(_))));
+        ordered(&[0]).unwrap();
+        let each = OrderPick::Each([0, 1].into());
+        let Ok(BatchReply::Order(order)) =
+            run(data, BatchCommand::Order(id.clone(), revision, each))
+        else {
+            panic!("read for ordering");
+        };
+        assert_eq!(order.ordered, [0].into());
+        let left: Vec<u64> = order
+            .sources
+            .iter()
+            .map(|(source, _)| source.index)
+            .collect();
+        assert_eq!(left, [1]);
+        // Its ordered records were made with their lines: the batch is not imported.
+        assert!(matches!(
+            run(data, BatchCommand::Confirm(id.clone(), revision)),
+            Err(BatchError::Conflict(_))
+        ));
+        let Ok(BatchReply::Batch(closed)) = ordered(&[1]) else {
+            panic!("ordered");
+        };
+        assert_eq!(closed.batch.state, State::Closed);
+        assert!(matches!(ordered(&[1]), Err(BatchError::Conflict(_))));
     }
 }
