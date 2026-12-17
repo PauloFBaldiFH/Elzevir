@@ -99,4 +99,6 @@ pub struct StaffLateOrders<'a> {
     pub filter: String,
     /// With a vendor chosen, the address that lists its lines all ticked (item 5).
     pub tick_all: Option<String>,
+    /// Whether the library can e-mail claims (item 12).
+    pub can_claim: bool,
 }

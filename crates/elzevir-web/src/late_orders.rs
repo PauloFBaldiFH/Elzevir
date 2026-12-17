@@ -13,14 +13,15 @@ use axum::response::{IntoResponse, Redirect, Response};
 use axum::routing::{get, post};
 use axum::{Form, Router};
 use elzevir_app::late_orders::{
-    DeliveryChange, LateList, LateOrderCommand, LateOrderOutput, LateOrders, LateOrdersError,
-    LateQuery, WaitingLine,
+    ClaimRecorded, DeliveryChange, LateList, LateOrderCommand, LateOrderOutput, LateOrderRefusal,
+    LateOrders, LateOrdersError, LateQuery, OrderClaim, WaitingLine, prepare_claim,
 };
 use elzevir_app::order_lines::LineId;
 use elzevir_app::staff::Permission;
 use elzevir_app::vendors::VendorId;
 use elzevir_domain::acquisitions::late_order::{Delay, Window};
 use elzevir_domain::acquisitions::totals::Balance;
+use elzevir_domain::notice_text::NoticeTextKind;
 use elzevir_web_templates::{I18n, LateOrderRow, LateVendorChoice, Notice, StaffLateOrders};
 use jiff::civil::Date;
 use serde::Deserialize;
@@ -30,6 +31,7 @@ use crate::budgets::{amount_text, balance_text};
 use crate::circulation::{ok, refused};
 use crate::inventory::cell;
 use crate::patrons::{shown, today};
+use crate::print_notices::built_in_text;
 use crate::security::tokens_match;
 use crate::session::ActiveSession;
 use crate::staff::current_session;
@@ -41,6 +43,9 @@ const PATH: &str = "/equipe/aquisicao/pedidos-atrasados";
 /// Where the expected date's form is sent.
 const DATE_PATH: &str = "/equipe/aquisicao/pedidos-atrasados/data-prevista";
 
+/// Where the ticked lines are sent to be claimed.
+const CLAIM_PATH: &str = "/equipe/aquisicao/pedidos-atrasados/reclamar";
+
 /// Where the ticked lines are sent for the CSV export.
 const CSV_PATH: &str = "/equipe/aquisicao/pedidos-atrasados/csv";
 
@@ -50,6 +55,7 @@ pub(crate) fn routes() -> Router<AppState> {
         .route(PATH, get(show))
         .route(DATE_PATH, post(change_date))
         .route(CSV_PATH, post(export))
+        .route(CLAIM_PATH, post(claim))
 }
 
 /// Whether the staff member may see late orders, so the tools list the page (item 8).
@@ -235,7 +241,7 @@ async fn page(
     session: &ActiveSession,
     late_orders: Arc<dyn LateOrders>,
     filter: &Filter,
-    mut notices: Vec<Notice>,
+    (mut notices, ticked): (Vec<Notice>, &[LineId]),
 ) -> Response {
     let t = &state.inner.i18n;
     let today = today(state);
@@ -258,7 +264,7 @@ async fn page(
     let rows: Vec<LateOrderRow> = list
         .lines
         .iter()
-        .map(|line| row(t, line, today, all_ticked))
+        .map(|line| row(t, line, today, all_ticked || ticked.contains(&line.line)))
         .collect();
     let total = list
         .lines
@@ -291,6 +297,7 @@ async fn page(
         changes_dates: changes_dates(session),
         filter: filter.query_string(),
         tick_all: chosen.map(|_| format!("{PATH}?{}&todas=1", filter.query_string())),
+        can_claim: state.order_mail.is_some() && state.vendors.is_some(),
     });
     if refusal && response.status() == StatusCode::OK {
         *response.status_mut() = StatusCode::UNPROCESSABLE_ENTITY;
@@ -318,7 +325,7 @@ pub(crate) async fn show(
         })
         .into_iter()
         .collect();
-    page(&state, &session, late_orders, &filter, notices).await
+    page(&state, &session, late_orders, &filter, (notices, &[])).await
 }
 
 /// The expected date's form (item 6).
@@ -357,7 +364,7 @@ pub(crate) async fn change_date(
         Some(day)
     } else {
         let notices = vec![refused(t.get("late-orders-error-day"))];
-        return page(&state, &session, late_orders, &filter, notices).await;
+        return page(&state, &session, late_orders, &filter, (notices, &[])).await;
     };
     let command = LateOrderCommand::ChangeDelivery(DeliveryChange {
         line: LineId(form.linha),
@@ -377,11 +384,11 @@ pub(crate) async fn change_date(
         .into_response(),
         Ok(Err(LateOrdersError::Refused(refusal))) => {
             let notices = vec![refused(t.get(refusal.message_key()))];
-            page(&state, &session, late_orders, &filter, notices).await
+            page(&state, &session, late_orders, &filter, (notices, &[])).await
         }
         Ok(Err(LateOrdersError::Busy)) => {
             let notices = vec![refused(t.get("circulation-busy"))];
-            page(&state, &session, late_orders, &filter, notices).await
+            page(&state, &session, late_orders, &filter, (notices, &[])).await
         }
         _ => StatusCode::SERVICE_UNAVAILABLE.into_response(),
     }
@@ -506,22 +513,13 @@ pub(crate) async fn export(
         Ok(opened) => opened,
         Err(response) => return *response,
     };
-    let mut token = String::new();
-    let mut ticked: Vec<LineId> = Vec::new();
-    for (name, value) in pairs {
-        match name.as_str() {
-            "csrf" => token = value,
-            "linha" => ticked.extend(value.trim().parse().ok().map(LineId)),
-            _ => {}
-        }
-    }
-    if !tokens_match(&token, &session.csrf) {
+    let Some(ticked) = ticked_lines(&session, pairs) else {
         return StatusCode::FORBIDDEN.into_response();
-    }
+    };
     let t = &state.inner.i18n;
     if ticked.is_empty() {
         let notices = vec![refused(t.get("late-orders-error-none-ticked"))];
-        return page(&state, &session, late_orders, &filter, notices).await;
+        return page(&state, &session, late_orders, &filter, (notices, &[])).await;
     }
     let read = tokio::task::spawn_blocking(move || late_orders.waiting_lines()).await;
     let Ok(Ok(waiting)) = read else {
@@ -534,4 +532,190 @@ pub(crate) async fn export(
         .filter_map(|line| by_line.remove(line))
         .collect();
     csv(t, &lines, today(&state))
+}
+
+/// The ticked lines of a posted form, in their order; `None` when the form's token is not
+/// the session's.
+fn ticked_lines(session: &ActiveSession, pairs: Vec<(String, String)>) -> Option<Vec<LineId>> {
+    let mut token = String::new();
+    let mut ticked: Vec<LineId> = Vec::new();
+    for (name, value) in pairs {
+        match name.as_str() {
+            "csrf" => token = value,
+            "linha" => ticked.extend(value.trim().parse().ok().map(LineId)),
+            _ => {}
+        }
+    }
+    tokens_match(&token, &session.csrf).then_some(ticked)
+}
+
+/// One line of the claim's e-mail: title, ISBN, basket, closing day, copies ordered and
+/// still to come, and the list price in the line's currency (item 12; Koha's `ACQCLAIM`
+/// `<order>` loop).
+fn claim_line(t: &I18n, line: &WaitingLine) -> String {
+    let details = &line.details;
+    let price = amount_text(t, details.list_price);
+    let price = match &details.currency {
+        Some(currency) => t.get_texts(
+            "notice-order-claim-price",
+            &[("price", &price), ("currency", currency)],
+        ),
+        None => price,
+    };
+    let closed = line
+        .wait
+        .closed_on
+        .map(|day| shown(t, day))
+        .unwrap_or_default();
+    let remaining = line
+        .wait
+        .quantity
+        .saturating_sub(line.wait.received)
+        .to_string();
+    let quantity = line.wait.quantity.to_string();
+    let title = title_text(t, line);
+    let mut values = vec![
+        ("title", title.as_str()),
+        ("basket", line.basket_name.as_str()),
+        ("closed", closed.as_str()),
+        ("remaining", remaining.as_str()),
+        ("quantity", quantity.as_str()),
+        ("price", price.as_str()),
+    ];
+    match &details.isbn {
+        Some(isbn) => {
+            values.push(("isbn", isbn.as_str()));
+            t.get_texts("notice-order-claim-line-isbn", &values)
+        }
+        None => t.get_texts("notice-order-claim-line", &values),
+    }
+}
+
+/// What a claim read before it is written: every waiting line, the library's text and the
+/// vendor of the first line ticked (Koha: the vendor of the first order).
+struct ClaimRead {
+    waiting: Vec<WaitingLine>,
+    text: Option<elzevir_domain::notice_text::NoticeText>,
+    vendor: Option<elzevir_app::vendors::StoredVendor>,
+}
+
+async fn claim_read(
+    late_orders: Arc<dyn LateOrders>,
+    vendors: Arc<dyn elzevir_app::vendors::Vendors>,
+    first: LineId,
+) -> Option<ClaimRead> {
+    tokio::task::spawn_blocking(move || {
+        let waiting = late_orders.waiting_lines().ok()?;
+        let text = late_orders.claim_text().ok()?;
+        let vendor = match waiting.iter().find(|line| line.line == first) {
+            Some(line) => vendors.vendor(line.vendor).ok()?,
+            None => None,
+        };
+        Some(ClaimRead {
+            waiting,
+            text,
+            vendor,
+        })
+    })
+    .await
+    .ok()
+    .flatten()
+}
+
+/// What the page says after a claim was recorded: to whom it went, how many lines got a
+/// claim, and which were no longer waiting (item 14).
+fn claimed_notices(t: &I18n, to: &str, recorded: &ClaimRecorded) -> Vec<Notice> {
+    let mut notices = vec![ok(t.get_texts(
+        "late-orders-claimed-to",
+        &[("count", &recorded.claimed.len().to_string()), ("to", to)],
+    ))];
+    if !recorded.kept.is_empty() {
+        let kept: Vec<String> = recorded
+            .kept
+            .iter()
+            .map(|line| line.0.to_string())
+            .collect();
+        notices.push(refused(t.get_with(
+            "late-orders-claim-kept",
+            "lines",
+            &kept.join(", "),
+        )));
+    }
+    notices
+}
+
+/// `POST /equipe/aquisicao/pedidos-atrasados/reclamar` (items 10 to 14): e-mails the claim
+/// of the ticked lines to their vendor at once, then records one claim per line that still
+/// waits; nothing is recorded unless the e-mail went, and a refusal keeps the ticks.
+pub(crate) async fn claim(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Query(filter): Query<Filter>,
+    Form(pairs): Form<Vec<(String, String)>>,
+) -> Response {
+    let (session, late_orders) = match open(&state, &headers) {
+        Ok(opened) => opened,
+        Err(response) => return *response,
+    };
+    let Some(ticked) = ticked_lines(&session, pairs) else {
+        return StatusCode::FORBIDDEN.into_response();
+    };
+    let (Some(mail), Some(vendors)) = (state.order_mail.clone(), state.vendors.clone()) else {
+        return StatusCode::NOT_FOUND.into_response();
+    };
+    let t = &state.inner.i18n;
+    let port = Arc::clone(&late_orders);
+    let refusal = |refusal: LateOrderRefusal| {
+        let notices = vec![refused(t.get(refusal.message_key()))];
+        page(
+            &state,
+            &session,
+            Arc::clone(&port),
+            &filter,
+            (notices, &ticked),
+        )
+    };
+    let Some(&first) = ticked.first() else {
+        return refusal(LateOrderRefusal::Empty).await;
+    };
+    let Some(read) = claim_read(Arc::clone(&late_orders), vendors, first).await else {
+        return StatusCode::SERVICE_UNAVAILABLE.into_response();
+    };
+    let Some(vendor) = read.vendor else {
+        return refusal(LateOrderRefusal::UnknownLine(first)).await;
+    };
+    let prepared = match prepare_claim(&vendor, &ticked, &read.waiting) {
+        Ok(prepared) => prepared,
+        Err(refused) => return refusal(refused).await,
+    };
+    let text = read
+        .text
+        .unwrap_or_else(|| built_in_text(t, NoticeTextKind::OrderClaim));
+    let written: Vec<String> = prepared
+        .lines
+        .iter()
+        .map(|line| claim_line(t, line))
+        .collect();
+    let message = prepared.message(&text, &written);
+    let to = message.to.email.clone();
+    let sent = tokio::task::spawn_blocking(move || mail.send_order(&message)).await;
+    if !matches!(sent, Ok(Ok(()))) {
+        let notices = vec![refused(t.get("late-orders-claim-mail-failed"))];
+        return page(&state, &session, late_orders, &filter, (notices, &ticked)).await;
+    }
+    let command = LateOrderCommand::Claim(OrderClaim {
+        vendor: vendor.id,
+        lines: ticked.clone(),
+        today: today(&state),
+    });
+    let actor = session.identity.id;
+    let writer = Arc::clone(&late_orders);
+    let recorded =
+        tokio::task::spawn_blocking(move || writer.change_late_orders(actor, command)).await;
+    let notices = match recorded {
+        Ok(Ok(LateOrderOutput::Claimed(recorded))) => claimed_notices(t, &to, &recorded),
+        // The e-mail went: the page says it was not recorded rather than sending again.
+        _ => vec![refused(t.get("late-orders-claim-unrecorded"))],
+    };
+    page(&state, &session, late_orders, &filter, (notices, &[])).await
 }

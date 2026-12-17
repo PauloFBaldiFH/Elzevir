@@ -20,6 +20,7 @@ use elzevir_domain::acquisitions::amount::Amount;
 use elzevir_domain::acquisitions::late_order::LineWait;
 use elzevir_domain::acquisitions::order_line::LineStatus;
 use elzevir_domain::catalog::IdentifierKind;
+use elzevir_domain::notice_text::{NoticeText, NoticeTextKind};
 use jiff::civil::Date;
 use rusqlite::types::Type;
 use rusqlite::{Connection, OptionalExtension, Row, params};
@@ -48,7 +49,8 @@ const WAITING: &str = "SELECT l.id, l.basket_id, b.name, b.vendor_id, v.name, i.
         i.publisher, i.date,
         (SELECT value FROM instance_identifiers
          WHERE instance_id = i.id AND kind = ?1 ORDER BY position LIMIT 1),
-        b.created_on, br.name, bu.description, f.name, l.note, l.vendor_note, l.retail
+        b.created_on, br.name, bu.description, f.name, l.note, l.vendor_note, l.retail,
+        l.list_price, l.currency
      FROM order_lines l
      JOIN baskets b ON b.id = l.basket_id
      JOIN vendors v ON v.id = b.vendor_id
@@ -66,6 +68,13 @@ fn conversion(at: usize, text: &str) -> rusqlite::Error {
         Type::Text,
         format!("unknown line status {text}").into(),
     )
+}
+
+/// A stored price; the table's checks keep it in range.
+fn amount(row: &Row<'_>, at: usize) -> Result<Amount, rusqlite::Error> {
+    Amount::from_millionths(row.get(at)?).map_err(|_| {
+        rusqlite::Error::FromSqlConversionFailure(at, Type::Integer, "a price out of range".into())
+    })
 }
 
 fn waiting_line(row: &Row<'_>) -> Result<WaitingLine, rusqlite::Error> {
@@ -98,13 +107,9 @@ fn waiting_line(row: &Row<'_>) -> Result<WaitingLine, rusqlite::Error> {
             fund: row.get(20)?,
             note: row.get(21)?,
             vendor_note: row.get(22)?,
-            retail: Amount::from_millionths(row.get(23)?).map_err(|_| {
-                rusqlite::Error::FromSqlConversionFailure(
-                    23,
-                    Type::Integer,
-                    "a retail price out of range".into(),
-                )
-            })?,
+            retail: amount(row, 23)?,
+            list_price: amount(row, 24)?,
+            currency: row.get(25)?,
         },
     })
 }
@@ -269,6 +274,25 @@ impl LateOrders for ElzevirStore {
     fn waiting_lines(&self) -> Result<Vec<WaitingLine>, LateOrdersError> {
         self.readers()
             .read(waiting)
+            .map_err(|error: rusqlite::Error| unavailable(&error))
+    }
+
+    fn claim_text(&self) -> Result<Option<NoticeText>, LateOrdersError> {
+        self.readers()
+            .read(|connection| {
+                connection
+                    .query_row(
+                        "SELECT subject, body FROM notice_texts WHERE kind = ?1",
+                        [NoticeTextKind::OrderClaim.as_str()],
+                        |row| {
+                            Ok(NoticeText {
+                                subject: row.get(0)?,
+                                body: row.get(1)?,
+                            })
+                        },
+                    )
+                    .optional()
+            })
             .map_err(|error: rusqlite::Error| unavailable(&error))
     }
 

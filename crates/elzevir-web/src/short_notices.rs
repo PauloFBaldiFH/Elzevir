@@ -55,8 +55,10 @@ pub fn short_notice_text(t: &I18n, notice: &PendingNotice, time_zone: &TimeZone)
 #[must_use]
 pub(crate) fn built_in_short_text(t: &I18n, kind: NoticeTextKind) -> String {
     let key = match kind {
-        // A claim and an order go to a vendor's e-mail only, so they have no short text.
-        NoticeTextKind::Claim | NoticeTextKind::Order => return String::new(),
+        // Claims and orders go to a vendor's e-mail only, so they have no short text.
+        NoticeTextKind::Claim | NoticeTextKind::Order | NoticeTextKind::OrderClaim => {
+            return String::new();
+        }
         NoticeTextKind::Overdue(_) => "notice-mobile-overdue",
         NoticeTextKind::Hold => "notice-mobile-hold",
         NoticeTextKind::Advance => "notice-mobile-advance",

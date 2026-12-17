@@ -1,4 +1,4 @@
-{# Late orders (docs/specs/acquisitions/late-orders.md, items 5 to 7). #}
+{# Late orders (docs/specs/acquisitions/late-orders.md, items 5 to 7 and 10 to 14). #}
 {% extends "staff_base.html" %}
 {% block scope %}{% endblock %}
 {% block title %}{{ t.get("late-orders-title") }}{% endblock %}
@@ -15,11 +15,13 @@
   <label><span>{{ t.get("late-orders-vendor") }}</span><select name="fornecedor"><option value="">{{ t.get("late-orders-all-vendors") }}</option>{% for vendor in vendors %}<option value="{{ vendor.id }}"{% if vendor.chosen %} selected{% endif %}>{{ vendor.name }}</option>{% endfor %}</select></label>
   <button type="submit" class="tool-btn">{{ t.get("late-orders-filter") }}</button>
 </form>
+{% if !can_claim %}<p class="codes-alert" role="status">{{ t.get("late-orders-no-mail") }}</p>{% endif %}
 {% if rows.is_empty() %}<p class="muted late-orders-none">{{ t.get("late-orders-none") }}</p>{% else %}
 <form method="post" action="/equipe/aquisicao/pedidos-atrasados/csv?{{ filter }}" id="late-orders-export" class="subscription-actions late-orders-export">
   <input type="hidden" name="csrf" value="{{ csrf }}">
   {% if let Some(href) = tick_all %}<a class="currency-link" href="{{ href }}">{{ t.get("late-orders-tick-all") }}</a>{% endif %}
   <button type="submit" class="tool-btn">{{ t.get("late-orders-export") }}</button>
+  {% if can_claim %}<button type="submit" class="tool-btn tool-primary" formaction="/equipe/aquisicao/pedidos-atrasados/reclamar?{{ filter }}">{{ t.get("late-orders-claim") }}</button>{% endif %}
 </form>
 <div class="contents-scroll"><table class="issue-table late-orders-table">
   <thead><tr>
