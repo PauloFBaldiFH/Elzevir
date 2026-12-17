@@ -275,6 +275,9 @@ pub struct WebConfig {
     /// When the Items of a basket that names no moment are made
     /// (docs/specs/acquisitions/orders.md, item 3; Koha: `AcqCreateItem`).
     pub items_made: elzevir_domain::acquisitions::basket::ItemsMade,
+    /// What receiving and undoing a receipt do to the Items' status
+    /// (docs/specs/acquisitions/receiving.md, items 16 and 20).
+    pub receipt_item_statuses: elzevir_domain::acquisitions::receipt::ReceiptItemStatuses,
     /// Which fields and subfields of a MARC file's records give their lines and Items
     /// (docs/specs/acquisitions/orders.md, item 15; Koha: `MarcFieldsToOrder`,
     /// `MarcItemFieldsToOrder`).
@@ -327,6 +330,8 @@ impl Default for WebConfig {
             record_local_use: false,
             fund_values: elzevir_domain::acquisitions::totals::FundValues::default(),
             items_made: elzevir_domain::acquisitions::basket::ItemsMade::Ordering,
+            receipt_item_statuses:
+                elzevir_domain::acquisitions::receipt::ReceiptItemStatuses::default(),
             marc_order: elzevir_app::order_file::MarcOrderMapping::default(),
             enrolment_renewal_base: elzevir_domain::patron::EnrolmentRenewalBase::Now,
             patron_details: None,
