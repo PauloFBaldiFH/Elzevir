@@ -529,3 +529,57 @@ fn each_page_keeps_its_source_rows_under_one_activity() {
         .unwrap();
     assert_eq!(activities, 2, "an activity that kept no row is removed");
 }
+
+#[test]
+fn the_import_origin_panel_reads_each_source_row_with_its_import() {
+    use elzevir_app::history::{HistoryReader, ImportOrigin};
+    use elzevir_domain::catalog::InstanceId;
+    let library = library();
+    let plan = recipe();
+    let (_, page) = library
+        .review(
+            library.operator,
+            "origin-a",
+            keep(),
+            rows(&plan, &BOOKS[..1]),
+            checkpoint("first", 0, 1, 1),
+        )
+        .unwrap();
+    library.write(page).unwrap();
+    let instance: i64 = library
+        .db()
+        .query_row("SELECT instance_id FROM import_source_rows", [], |row| {
+            row.get(0)
+        })
+        .unwrap();
+
+    let origin = library
+        .store
+        .import_origin(InstanceId(instance), 64)
+        .unwrap();
+    assert_eq!(
+        origin,
+        [ImportOrigin {
+            at: "2026-12-17T12:00:00Z".to_owned(),
+            staff: Some("operator".to_owned()),
+            origin: "origin-a".to_owned(),
+            identity: vec![["id".to_owned(), "1".to_owned()]],
+            preserved: vec![["id".to_owned(), "1".to_owned()]],
+        }]
+    );
+    assert!(
+        library
+            .store
+            .import_origin(InstanceId(instance + 1000), 64)
+            .unwrap()
+            .is_empty(),
+        "an Instance no import wrote has no source rows"
+    );
+    assert!(
+        library
+            .store
+            .import_origin(InstanceId(instance), 0)
+            .unwrap()
+            .is_empty()
+    );
+}

@@ -1911,4 +1911,46 @@ fn staff_reviews_then_writes_a_recipe_page_with_the_session_actor() {
 
     // The member is done, so there is no page left to review.
     assert!(!post(&bia, &token, "").starts_with("HTTP/1.0 200"));
+
+    // The record's "Import origin" panel shows the source row, for cataloguers only.
+    let origin = format!(
+        "/equipe/acervo/instancia/{}/origem",
+        source_instance(dir.path())
+    );
+    let panel = request(address, "GET", &origin, &format!("Cookie: {bia}\r\n"), "");
+    assert_status(&panel, 200);
+    assert_eq!(header(&panel, "cache-control"), "no-store");
+    assert!(panel.contains("test-library") && panel.contains(">bia<"));
+    assert!(
+        panel.contains("<dt>id</dt><dd>"),
+        "the preserved cell is shown"
+    );
+    assert_status(&request(address, "GET", &origin, "", ""), 401);
+    let shelf = sign_in(address, "leo");
+    assert_status(
+        &request(address, "GET", &origin, &format!("Cookie: {shelf}\r\n"), ""),
+        403,
+    );
+}
+
+/// The lowest Instance an import kept a source row for.
+fn source_instance(data: &Path) -> i64 {
+    let store = elzevir_store::ElzevirStore::open(
+        &data.join("elzevir.db"),
+        &elzevir_store::StoreConfig::default(),
+        elzevir_store::ElzevirHandler,
+    )
+    .unwrap();
+    let instance = store
+        .readers()
+        .read(|connection| {
+            connection.query_row(
+                "SELECT min(instance_id) FROM import_source_rows",
+                [],
+                |row| row.get(0),
+            )
+        })
+        .unwrap();
+    store.shutdown().unwrap();
+    instance
 }

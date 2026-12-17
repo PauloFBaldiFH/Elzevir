@@ -42,12 +42,16 @@ check passing. Nothing writes to the tables yet.
   `Rehearsal.personal` names each `preserve` column whose personal cells
   are more than half of its non-blank cells, and blocks `offerable()`;
   the Staff rehearsal lists them by position and header.
+- Branch `claude/import-preserve-panel` (stacked on the personal branch):
+  `HistoryReader::import_origin` (default empty; the store reads
+  `import_source_rows` with their activity and staff login) and
+  `GET /equipe/acervo/instancia/{id}/origem`, shown as an "Import origin"
+  box beside History in the record toolbar.
 
 ## Next
 
-1. Staff "Import origin" panel (spec point 7), then MARC 887 and RDF
-   export (point 8), then retention and per-operator quota (points 10-11),
-   each its own pull request.
+1. MARC 887 and RDF export (point 8), then retention and per-operator
+   quota (points 10-11), each its own pull request.
 2. Asked Paulo: the recipe format has no `ignore` target (version 1
    refuses it), but spec point 6 says changing a refused column to
    `ignore` makes the recipe offerable. Until he answers, the Staff hint
@@ -81,6 +85,10 @@ check passing. Nothing writes to the tables yet.
 - Phone digits count the bracketed area code, so `(0378) 5955` is read as
   the ISSN it is and never as a phone. Cells are read as the recipe keeps
   them (`present`: trimmed when the column trims, missing tokens blank).
+
+- The panel's read is a default method on `HistoryReader` rather than a
+  new `StaffPorts` field, so the dozen test and bench constructors of
+  `StaffPorts` stay untouched.
 
 ## Dead ends
 

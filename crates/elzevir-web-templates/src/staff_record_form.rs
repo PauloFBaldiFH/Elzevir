@@ -67,6 +67,34 @@ pub struct History<'a> {
     pub lines: Vec<HistoryLine>,
 }
 
+/// The source rows an import kept for an Instance (docs/specs/catalog/import-recipe.md,
+/// Keeping preserved cells and lineage, point 7).
+#[derive(Template)]
+#[template(path = "staff_import_origin.html")]
+pub struct ImportOriginPanel<'a> {
+    /// Interface texts.
+    pub t: &'a I18n,
+    /// Its rows, newest import first.
+    pub rows: Vec<OriginLine>,
+}
+
+/// One source row of the "Import origin" panel, as text.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct OriginLine {
+    /// When the import started, as stored (`YYYY-MM-DDTHH:MM:SSZ`).
+    pub at: String,
+    /// When, as shown.
+    pub when: String,
+    /// The staff member who ran it.
+    pub who: String,
+    /// The origin named when the batch was staged.
+    pub origin: String,
+    /// The row identity, each key header with its value.
+    pub identity: Vec<(String, String)>,
+    /// The preserved cells, each header with its value.
+    pub preserved: Vec<(String, String)>,
+}
+
 /// One line of a history, its texts already in the screen's language.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct HistoryLine {
