@@ -244,6 +244,18 @@ impl<'r> Projector<'r> {
         self.item_member.as_ref()
     }
 
+    /// The Item fields the recipe maps, on the subject or on the item
+    /// member, in column order; empty for a recipe without Items.
+    #[must_use]
+    pub fn item_fields(&self) -> Vec<&'static str> {
+        self.item_member
+            .as_ref()
+            .map_or(&self.item_fields, |member| &member.fields)
+            .iter()
+            .map(|&(_, field)| field)
+            .collect()
+    }
+
     /// Digest of the canonical recipe this projector was compiled from.
     #[must_use]
     pub fn recipe_sha256(&self) -> &str {
