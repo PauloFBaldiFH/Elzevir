@@ -132,6 +132,44 @@ pub(crate) fn found(connection: &Connection, ids: &[LineId]) -> rusqlite::Result
     Ok(found)
 }
 
+/// How many lines buy each of `records` that any line buys (item 24).
+pub(crate) fn record_counts(
+    connection: &Connection,
+    records: &[InstanceId],
+) -> rusqlite::Result<std::collections::BTreeMap<InstanceId, usize>> {
+    let mut count =
+        connection.prepare_cached("SELECT count(*) FROM order_lines WHERE instance_id = ?1")?;
+    let mut counts = std::collections::BTreeMap::new();
+    for &record in records {
+        let lines: i64 = count.query_row([record.0], |row| row.get(0))?;
+        if let Ok(lines @ 1..) = usize::try_from(lines) {
+            counts.insert(record, lines);
+        }
+    }
+    Ok(counts)
+}
+
+/// Every line that buys `record`, by vendor name without case and then oldest first
+/// (item 24).
+///
+/// Koha: `catalogue/detail.pl`, the acquisition details, `order_by` the vendor.
+pub(crate) fn record_lines(
+    connection: &Connection,
+    record: InstanceId,
+) -> rusqlite::Result<Vec<FoundLine>> {
+    let mut statement = connection.prepare_cached(
+        "SELECT l.id FROM order_lines l
+         JOIN baskets b ON b.id = l.basket_id
+         JOIN vendors v ON v.id = b.vendor_id
+         WHERE l.instance_id = ?1
+         ORDER BY lower(v.name), l.id",
+    )?;
+    let ids: Vec<LineId> = statement
+        .query_map([record.0], |row| Ok(LineId(row.get(0)?)))?
+        .collect::<rusqlite::Result<_>>()?;
+    found(connection, &ids)
+}
+
 impl<H: CommandHandler> LineDocuments for Store<H>
 where
     Store<H>: Send + Sync,

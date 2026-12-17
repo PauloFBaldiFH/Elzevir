@@ -6917,6 +6917,19 @@ parts-dialog-more = { $count ->
 }
 parts-dialog-search = Search every part of this record
 parts-dialog-close = Close
+staff-instance-orders = { $count ->
+    [one] Order line (1)
+   *[other] Order lines ({ $count })
+}
+staff-instance-orders-label = See the order lines that buy this record
+instance-orders-title = Order lines of the record
+instance-orders-total = { $count ->
+    [0] no order lines
+    [one] one order line
+   *[other] { $count } order lines
+}
+instance-orders-none = No order line buys this record.
+instance-orders-line = Line
 staff-instance-subscriptions = { $count ->
     [one] Subscription (1)
    *[other] Subscriptions ({ $count })

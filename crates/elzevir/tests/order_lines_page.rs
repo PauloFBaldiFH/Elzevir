@@ -1939,3 +1939,44 @@ fn chosen_lines_are_copied_into_an_open_basket_from_the_search() {
     );
     assert_status(&refused, 403);
 }
+
+#[test]
+fn the_record_s_block_lists_the_lines_that_buy_it() {
+    // Item 24: the count on the record's block and its dialog, for staff who work with
+    // baskets only.
+    let data = tempfile::tempdir().unwrap();
+    let (basket, instance) = library(data.path());
+    let (_server, address) = start(data.path());
+    let buyer = sign_in(address, "compras");
+    let cataloguer = sign_in(address, "cat");
+    let new_line = format!("/equipe/aquisicao/cestas/{}/linhas/nova", basket.0);
+    line_is_added(address, &buyer, &new_line, instance);
+    let dialog = format!("/equipe/acervo/instancia/{}/pedidos", instance.0);
+
+    let catalog = get(address, &buyer, "/equipe/acervo");
+    let page = body(&catalog);
+    assert!(
+        page.contains(&format!("data-subscriptions=\"{dialog}\""))
+            && page.contains("Order line (1)"),
+        "{page}"
+    );
+    let shown = get(address, &buyer, &dialog);
+    assert_status(&shown, 200);
+    let page = body(&shown);
+    assert!(
+        page.contains("Romance Fictício das Marés")
+            && page.contains("one order line")
+            && page.contains("Livraria Fictícia")
+            && page.contains(&format!("href=\"/equipe/aquisicao/cestas/{}\"", basket.0))
+            && page.contains("LIV"),
+        "{page}"
+    );
+
+    let catalog = get(address, &cataloguer, "/equipe/acervo");
+    let page = body(&catalog);
+    assert!(
+        page.contains("Romance Fictício das Marés") && !page.contains("Order line ("),
+        "{page}"
+    );
+    assert_status(&get(address, &cataloguer, &dialog), 403);
+}

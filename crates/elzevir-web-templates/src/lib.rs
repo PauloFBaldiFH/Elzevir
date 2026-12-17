@@ -75,6 +75,7 @@ mod staff_expiry_worklist;
 mod staff_hub_series;
 mod staff_import;
 mod staff_instance_move;
+mod staff_instance_orders;
 mod staff_instance_subscriptions;
 mod staff_inventory;
 mod staff_item_batches;
@@ -208,6 +209,7 @@ pub use staff_import::{
     RecordBlocks, RefusedLinkRow, RefusedTitle, RelationView, RelationsView, SourceMemberRow,
 };
 pub use staff_instance_move::{InstanceMoveDialog, MoveWorkView};
+pub use staff_instance_orders::InstanceOrdersDialog;
 pub use staff_instance_subscriptions::{InstanceSubscriptionView, InstanceSubscriptionsDialog};
 pub use staff_inventory::{
     InventoryChoice, InventoryForm, InventoryRow, InventoryView, StaffInventory,

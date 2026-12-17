@@ -6913,6 +6913,19 @@ parts-dialog-more = { $count ->
 }
 parts-dialog-search = Buscar todas as partes deste registro
 parts-dialog-close = Fechar
+staff-instance-orders = { $count ->
+    [one] Linha de pedido (1)
+   *[other] Linhas de pedido ({ $count })
+}
+staff-instance-orders-label = Ver as linhas de pedido que compram este registro
+instance-orders-title = Linhas de pedido do registro
+instance-orders-total = { $count ->
+    [0] nenhuma linha de pedido
+    [one] uma linha de pedido
+   *[other] { $count } linhas de pedido
+}
+instance-orders-none = Nenhuma linha de pedido compra este registro.
+instance-orders-line = Linha
 staff-instance-subscriptions = { $count ->
     [one] Assinatura (1)
    *[other] Assinaturas ({ $count })
