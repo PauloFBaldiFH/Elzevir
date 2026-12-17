@@ -507,6 +507,13 @@ positive codes. Use positive integers for both fields or replace one with
 `:value`. Each distinct ordered pair costs two of the 16 shared operands.
 Combine pairs with AND or OR. Use `has_any_related_work` for any kind.
 
+For `has_work_relation`, rejecting an absent kind must not require reading
+every repeated link between the same two Works. The target index covers
+destination, source and kind, in that order. Its leading columns also
+serve incoming references and `has_any_related_work`. Upgrading rebuilds
+only this index in the migration transaction. All positions, including
+repetitions, the catalog digest and saved reports remain unchanged.
+
 **Languages by Work** opens a version 10 block report on `work_languages_v1`.
 Each row represents one ordered content language (`bf:language`), keyed by
 `work_id, language_position`. A Work with no content language contributes no
