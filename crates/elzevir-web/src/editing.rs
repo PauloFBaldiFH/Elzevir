@@ -711,9 +711,9 @@ pub(crate) async fn apply(state: &AppState, session: &ActiveSession, edit: Edit)
             | CatalogRefusal::UnknownItem(_)
             | CatalogRefusal::UnknownHub(_),
         ))) => StatusCode::NOT_FOUND.into_response(),
-        Ok(Err(EditFailed::Refused(CatalogRefusal::HubWorksChanged(_)))) => {
-            StatusCode::CONFLICT.into_response()
-        }
+        Ok(Err(EditFailed::Refused(
+            CatalogRefusal::HubWorksChanged(_) | CatalogRefusal::IdentifierConflict,
+        ))) => StatusCode::CONFLICT.into_response(),
         Ok(Err(EditFailed::Refused(
             refusal @ (CatalogRefusal::AgentHeadingTaken { .. }
             | CatalogRefusal::SubjectHeadingTaken { .. }),
@@ -788,6 +788,10 @@ const fn field_refusal(refusal: &CatalogRefusal) -> Option<(&'static str, &'stat
 /// Instance identifier checks for the form and the staff selection.
 pub(crate) fn identifier_routes() -> Router<AppState> {
     Router::new()
+        .route(
+            "/equipe/acervo/lote/identificadores/proposta",
+            post(crate::batch::identifiers::proposal).layer(DefaultBodyLimit::max(1024)),
+        )
         .route(
             "/equipe/acervo/lote/identificadores",
             post(crate::batch::identifiers::review).layer(DefaultBodyLimit::max(4096)),

@@ -13,8 +13,13 @@ Edit, CatalogCommand, writer permissions, history, IA8 checks and IA9a.
 SQLite scenarios for approval, rejection, grants, retries and qualifiers.
 The new Chromium scenario timed out on the missing correction action.
 
+d09f04df recorded the specification and tests. Merged bb99d171. Added the
+session preview, staff action, typed command and writer checks. Browser
+syntax, formatting, Python tests and dependency checks passed. Rebuilding
+from a consistent checkout after the import templates changed mid-build.
+
 ## Next
-Implement review and commit,
+Check the focused tests,
 verify the whole workspace and browser, remove this handoff before ready.
 
 ## Decisions

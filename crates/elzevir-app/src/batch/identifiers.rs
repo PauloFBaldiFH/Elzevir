@@ -148,3 +148,76 @@ pub fn review(
     }
     Ok(result)
 }
+
+/// One operator transcription, bound to an exact Instance identifier for audit.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct Correction {
+    /// Operator who verified the publication.
+    pub actor: crate::staff::StaffId,
+    /// Edition under review.
+    pub instance: InstanceId,
+    /// Reviewed record version.
+    pub version: i64,
+    /// One-based position among all identifiers.
+    pub position: usize,
+    /// Identifier scheme, unchanged.
+    pub kind: IdentifierKind,
+    /// Exact stored symbols including separators.
+    pub before: String,
+    /// Verified value in catalog storage form.
+    pub after: String,
+    /// Exclusive deadline in Unix seconds.
+    pub expires: i64,
+}
+
+/// Only supported checksum mismatches admit a transcription.
+fn replacement(kind: IdentifierKind, before: &str, typed: &str) -> Option<String> {
+    if typed.len() > 64 || !crate::editing::review_symbols(typed) {
+        return None;
+    }
+    match kind {
+        IdentifierKind::Isbn if review_isbn(before).is_some() => {}
+        IdentifierKind::Issn if matches!(review_issn(before), IssnReview::Mismatch { .. }) => {}
+        _ => return None,
+    }
+    let mut new = crate::catalog::NewIdentifier {
+        kind,
+        value: typed.to_owned(),
+        qualifier: None,
+    };
+    // An invalid transcription cannot produce a comparison.
+    crate::editing::normalize_identifier(&mut new).ok()?;
+    (!matches!(new.value.as_str(), "0000-0000" | "0000000000")).then_some(new.value)
+}
+
+impl Correction {
+    /// Prepare a comparison from a current edition and the operator's own transcription.
+    #[must_use]
+    pub fn prepare(
+        view: &crate::catalog::InstanceView,
+        position: usize,
+        typed: &str,
+        actor: crate::staff::StaffId,
+        expires: i64,
+    ) -> Option<Self> {
+        let (kind, before) = view.identifiers.get(position.checked_sub(1)?)?;
+        Some(Self {
+            actor,
+            instance: view.id,
+            version: view.version,
+            position,
+            kind: *kind,
+            after: replacement(*kind, before, typed)?,
+            before: before.clone(),
+            expires,
+        })
+    }
+
+    /// Recheck the exact stored row and normalization inside the writer.
+    #[must_use]
+    pub fn matches(&self, row: &crate::catalog::NewIdentifier) -> bool {
+        row.kind == self.kind
+            && row.value == self.before
+            && replacement(row.kind, &row.value, &self.after).as_ref() == Some(&self.after)
+    }
+}

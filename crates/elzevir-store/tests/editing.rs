@@ -999,6 +999,15 @@ fn confirmed_identifier_preserves_qualifiers_checks_grants_and_commits_once() {
     assert!(apply(proposal.clone()).is_err());
     db.execute("INSERT INTO staff_permissions VALUES(1,'cataloguing')", [])
         .unwrap();
+    let rule = elzevir_domain::catalog::MatchRule::Issn.code();
+    db.execute("INSERT INTO match_keys VALUES(?1,'2434561X',1)", [rule])
+        .unwrap();
+    assert!(apply(proposal.clone()).is_err());
+    db.execute("DELETE FROM match_keys WHERE instance_id=1", [])
+        .unwrap();
+    let mut invalid = proposal.clone();
+    invalid.after = "0000-0000".into();
+    assert!(apply(invalid).is_err());
     let mut changed = proposal.clone();
     changed.before = "24345611".into();
     assert!(apply(changed).is_err());

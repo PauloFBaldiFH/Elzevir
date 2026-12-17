@@ -483,6 +483,7 @@ impl elzevir_app::editing::CatalogEditor for Editor {
         }
         let read = match &edit {
             Edit::Work(update) => update.row_version,
+            Edit::ConfirmIdentifier(change) => change.version,
             Edit::Instance(update) => update.row_version,
             Edit::Items(update) => update.row_version,
             Edit::MoveItem(movement) => movement.version,
@@ -1344,6 +1345,10 @@ fn output_of(edit: &elzevir_app::editing::Edit) -> elzevir_app::catalog::Catalog
         Edit::SavedSearch(change) => saved_search_output(change),
         Edit::Work(update) => CatalogOutput::WorkUpdated {
             work: update.work,
+            row_version: 2,
+        },
+        Edit::ConfirmIdentifier(change) => CatalogOutput::InstanceUpdated {
+            instance: change.instance,
             row_version: 2,
         },
         Edit::Instance(update) => CatalogOutput::InstanceUpdated {

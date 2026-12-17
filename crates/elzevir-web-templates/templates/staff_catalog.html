@@ -79,6 +79,24 @@
   <p role="status"></p>
   <form method="dialog"><button autofocus>{{ t.get("bar-close") }}</button></form>
   <ol></ol>
+  <template>
+    <button type="button" class="identifier-correct">{{ t.get("identifier-correct") }}</button>
+    <form class="identifier-proposal" hidden data-invalid="{{ t.get("identifier-invalid") }}"
+          data-conflict="{{ t.get("identifier-conflict") }}" data-uncertain="{{ t.get("identifier-uncertain") }}"
+          data-saved="{{ t.get("identifier-saved") }}">
+      <div>
+        <label>{{ t.get("identifier-transcribe") }}<input required maxlength="64" autocomplete="off"></label>
+        <button type="submit">{{ t.get("identifier-compare") }}</button>
+      </div>
+      <section hidden>
+        <dl><dt>{{ t.get("identifier-stored") }}</dt><dd></dd>
+            <dt>{{ t.get("identifier-proposed") }}</dt><dd></dd></dl>
+        <button type="button" class="identifier-approve">{{ t.get("identifier-approve") }}</button>
+      </section>
+      <button type="button" class="identifier-reject">{{ t.get("identifier-reject") }}</button>
+      <p role="alert"></p>
+    </form>
+  </template>
 </dialog>
 {% endif %}
 <section id="families" aria-live="polite"{% if let Some(scan) = scan %} data-scan="{{ scan.kind }}"{% if let Some(instance) = scan.instance %} data-scan-instance="{{ instance }}"{% endif %}{% if let Some(item) = scan.item %} data-scan-item="{{ item }}"{% endif %}{% if let Some(isbn) = scan.isbn %} data-scan-isbn="{{ isbn }}"{% endif %}{% endif %}>

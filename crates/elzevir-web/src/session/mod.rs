@@ -23,11 +23,14 @@ pub struct SessionStore<T> {
 /// The staff's sessions.
 pub type Sessions = SessionStore<StaffIdentity>;
 
+type PendingCorrection = Option<(String, Box<elzevir_app::batch::identifiers::Correction>)>;
+
 struct Session<T> {
     identity: T,
     csrf: String,
     last_seen: Instant,
     capture: Option<Box<capture::Held>>,
+    correction: PendingCorrection,
     capture_generation: u64,
     reading: Option<capture::Reading>,
 }
@@ -66,6 +69,7 @@ impl<T: Clone> SessionStore<T> {
                 csrf,
                 last_seen: now,
                 capture: None,
+                correction: None,
                 reading: None,
                 capture_generation: 0,
             },
@@ -114,6 +118,25 @@ impl<T: Clone> SessionStore<T> {
 }
 
 impl Sessions {
+    /// Replace or consume the pending transcription under the same lock as logout.
+    pub(crate) fn with_correction<T>(
+        &self,
+        id: &str,
+        operator: &StaffIdentity,
+        action: impl FnOnce(&mut PendingCorrection) -> T,
+    ) -> Option<T> {
+        let mut active = self.lock();
+        let session = active.get_mut(id)?;
+        if session.last_seen.elapsed() >= self.idle
+            || session.identity != *operator
+            || !operator.can(Permission::StaffInterface)
+            || !operator.can(Permission::Cataloguing)
+        {
+            return None;
+        }
+        Some(action(&mut session.correction))
+    }
+
     /// Ends every open session of the `accounts` (docs/specs/operations/staff-profiles.md,
     /// items 14 and 15).
     pub(crate) fn end_accounts(&self, accounts: &[StaffId]) {
@@ -139,6 +162,7 @@ impl Sessions {
             };
             if !permissions.contains(&Permission::Cataloguing) {
                 session.capture = None;
+                session.correction = None;
                 session.reading = None;
                 session.capture_generation += 1;
             }
@@ -166,6 +190,7 @@ mod operational_tests {
                 csrf: "fictional-csrf".to_owned(),
                 last_seen: now,
                 capture: None,
+                correction: None,
                 reading: None,
                 capture_generation: 0,
             },

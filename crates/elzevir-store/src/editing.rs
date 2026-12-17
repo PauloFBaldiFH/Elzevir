@@ -500,3 +500,50 @@ fn store_error(failure: crate::catalog::ReadFailure) -> StoreError {
         other => StoreError::Sqlite(other.to_string()),
     }
 }
+
+/// Staff grants are checked by the writer. Also exclude system and import actors.
+/// Read the full list here because the listing omits qualifiers.
+pub(crate) fn confirm_identifier(
+    tx: &WriteTx<'_>,
+    change: &elzevir_app::batch::identifiers::Correction,
+) -> Edited {
+    let db = tx.connection();
+    let conflict = || refused(CatalogRefusal::IdentifierConflict);
+    let permitted: bool = db
+        .query_row(
+            "SELECT EXISTS(SELECT 1 FROM staff_accounts WHERE id=?1) AND unixepoch() < ?2",
+            params![change.actor.0, change.expires],
+            |row| row.get(0),
+        )
+        .map_err(StoreError::from)?;
+    if !permitted || tx.actor() != Some(change.actor.0) {
+        return Err(conflict());
+    }
+    let mut identifiers = crate::export::identifiers(db, change.instance.0)
+        .map_err(|error| StoreError::Sqlite(error.to_string()))?;
+    let index = change.position.checked_sub(1).ok_or_else(conflict)?;
+    let row = identifiers.get_mut(index).ok_or_else(conflict)?;
+    if !change.matches(row) {
+        return Err(conflict());
+    }
+    let key = identifier_key(change.kind, &change.after).ok_or_else(conflict)?;
+    let matched: bool = db
+        .query_row(
+            "SELECT EXISTS(SELECT 1 FROM match_keys WHERE rule=?1 AND key=?2)",
+            params![key.rule.code(), key.key],
+            |r| r.get(0),
+        )
+        .map_err(StoreError::from)?;
+    if matched {
+        return Err(conflict());
+    }
+    row.value.clone_from(&change.after);
+    update_instance(
+        tx,
+        &InstanceUpdate {
+            instance: change.instance,
+            row_version: change.version,
+            changes: vec![InstanceChange::Identifiers(identifiers)],
+        },
+    )
+}
