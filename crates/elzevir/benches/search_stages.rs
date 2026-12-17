@@ -48,7 +48,11 @@ static GLOBAL: mimalloc::MiMalloc = mimalloc::MiMalloc;
 const NARROW: &str = include_str!("../tests/data/koha-opac-search.tsv");
 /// Words in most titles: a search for one matches a large share of the catalog.
 const BROAD: [&str; 3] = ["a", "de", "o"];
+/// Most runs of a stage, and the fewest once a stage has used its [`BUDGET`].
 const REQUESTS: usize = 300;
+const FEWEST: usize = 20;
+/// Time after which a slow stage stops at [`FEWEST`] runs.
+const BUDGET: Duration = Duration::from_secs(8);
 
 fn main() {
     // `cargo bench` passes `--bench`; test runners that list every target get nothing.
@@ -85,9 +89,9 @@ fn main() {
     ];
     println!();
     println!(
-        "| Case | Stage | Matches | p50 ms | p95 ms | KB allocated | Allocations | Answer KB |"
+        "| Case | Stage | Matches | Runs | p50 ms | p95 ms | KB allocated | Allocations | Answer KB |"
     );
-    println!("|---|---|---|---|---|---|---|---|");
+    println!("|---|---|---|---|---|---|---|---|---|");
     for (case, queries, filters) in cases {
         measure_case(&runtime, &app, (&store, &index), case, queries, filters);
     }
@@ -179,24 +183,29 @@ struct Sample {
     answer: usize,
 }
 
-/// [`REQUESTS`] runs of `request`, which gives its answer's size, after one warm-up run.
+/// Up to [`REQUESTS`] runs of `request`, which gives its answer's size, after one warm-up
+/// run; a stage past its [`BUDGET`] stops at [`FEWEST`].
 fn measured(mut request: impl FnMut(usize) -> usize) -> Vec<Sample> {
     request(0);
-    (0..REQUESTS)
-        .map(|n| {
-            let before = allocated();
-            let started = Instant::now();
-            let answer = request(n);
-            let took = started.elapsed();
-            let after = allocated();
-            Sample {
-                took,
-                bytes: after.0 - before.0,
-                allocations: after.1 - before.1,
-                answer,
-            }
-        })
-        .collect()
+    let begun = Instant::now();
+    let mut samples = Vec::with_capacity(REQUESTS);
+    for n in 0..REQUESTS {
+        if n >= FEWEST && begun.elapsed() > BUDGET {
+            break;
+        }
+        let before = allocated();
+        let started = Instant::now();
+        let answer = request(n);
+        let took = started.elapsed();
+        let after = allocated();
+        samples.push(Sample {
+            took,
+            bytes: after.0 - before.0,
+            allocations: after.1 - before.1,
+            answer,
+        });
+    }
+    samples
 }
 
 /// Bytes and allocations asked of the allocator so far, on every thread.
@@ -252,7 +261,8 @@ fn report(case: &str, stage: &str, matches: usize, mut samples: Vec<Sample>) {
         }
     };
     println!(
-        "| {case} | {stage} | {matches} | {:.2} | {:.2} | {} | {} | {:.1} |",
+        "| {case} | {stage} | {matches} | {} | {:.2} | {:.2} | {} | {} | {:.1} |",
+        samples.len(),
         at(50),
         at(95),
         counted(mean(|sample| sample.bytes) / 1024.0),

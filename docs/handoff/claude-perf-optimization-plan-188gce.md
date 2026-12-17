@@ -20,8 +20,9 @@ See the commits of this branch.
 
 ## Next
 
-1. Fill the baseline tables in `docs/performance/2026-12-otimizacao.md` from runs on the
-   20 000 and 1 000 000 record catalogs with distinct terms.
+1. Add to `docs/performance/2026-12-otimizacao.md` what its "Still to add" list names:
+   `load.py` on both synthetic catalogs and allocations at a million records. The stage
+   tables of both catalogs are in.
 2. Paulo runs the batteries on the real catalog (his PC and the oracle container) and the
    numbers are added to the report.
 
@@ -35,7 +36,10 @@ See the commits of this branch.
 
 ## Dead ends
 
-None yet.
+- The first push cited `docs/performance/2026-12-otimizacao.md` before the file existed;
+  `cargo xtask ci` (check-links) fails on a cited path that is missing.
+- 300 runs of every stage at a million records would take over an hour; slow stages now
+  stop at 20 runs after 8 seconds.
 
 ## How to check
 
