@@ -564,6 +564,15 @@ a separate approval or rejection. Never prefill a candidate. Recheck the
 selection after saving before approving another change. Closing or Escape
 discards a pending preview. Once sent, an approval may already have committed.
 
+### Selected corrections (IA9c)
+
+Allow up to five blank transcriptions at once, one per edition. Explain
+the limit and allow individual removal before comparison. Show only the
+chosen rows together for the decision, with count, source, edition,
+revision, identifier position, scheme and old and new numbers. Default
+focus to discard. Approve the entire comparison explicitly or discard it
+and start again. Preserve the family selection for a fresh check.
+
 ## 21. Universal import in the staff interface
 
 Proposal I0. Screen implementation belongs to I7 of the

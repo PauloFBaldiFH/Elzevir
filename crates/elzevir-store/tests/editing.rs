@@ -1046,3 +1046,76 @@ fn confirmed_identifier_preserves_qualifiers_checks_grants_and_commits_once() {
         (SELECT count(*) FROM match_keys WHERE key='2434561X')",[],|r|Ok((r.get(0)?,r.get(1)?,r.get(2)?))).unwrap();
     assert_eq!(counts, (1, 1, 1));
 }
+
+#[test]
+fn selected_corrections_commit_together_or_leave_no_trace_on_any_edition() {
+    use elzevir_app::batch::identifiers::Correction;
+    use elzevir_app::editing::{CatalogEditor, Edit};
+    use elzevir_app::staff::StaffId;
+
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("library.db");
+    let store = ElzevirStore::open(&path, &StoreConfig::default(), ElzevirHandler).unwrap();
+    let db = rusqlite::Connection::open(path).unwrap();
+    db.execute_batch(
+        "INSERT INTO staff_accounts(id,login,password_hash) VALUES(1,'operator','fixture');
+         INSERT INTO staff_permissions VALUES(1,'staff_interface'),(1,'cataloguing');
+         INSERT INTO works(id,title) VALUES(1,'Work');
+         INSERT INTO instances(id,work_id,title) VALUES(1,1,'First'),(2,1,'Skipped'),(3,1,'Last');
+         INSERT INTO instance_identifiers VALUES(1,0,1,'8560342013','print'),
+            (2,0,1,'8560342013','other'),(3,0,2,'24345610','online'),(3,1,1,'8560342013','print');",
+    )
+    .unwrap();
+    let actor = StaffId(1);
+    let prepare = |id, position, value: &str| {
+        Correction::prepare(&view(&store, id), position, value, actor, i64::MAX).unwrap()
+    };
+    let first = prepare(1, 1, "856034201X");
+    let last = prepare(3, 1, "2434-561X");
+    let apply = |changes| store.apply(actor, Edit::ConfirmIdentifiers(changes));
+    let counts = || {
+        db.query_row(
+            "SELECT
+        (SELECT count(*) FROM audit_log WHERE kind='catalog.confirm_identifiers' AND actor=1),
+        (SELECT group_concat(entity_id,',' ORDER BY entity_id) FROM audit_entities),
+        (SELECT count(*) FROM effect_outbox),
+        (SELECT count(*) FROM match_keys)",
+            [],
+            |r| {
+                Ok((
+                    r.get::<_, i64>(0)?,
+                    r.get::<_, Option<String>>(1)?,
+                    r.get::<_, i64>(2)?,
+                    r.get::<_, i64>(3)?,
+                ))
+            },
+        )
+        .unwrap()
+    };
+
+    assert!(apply(vec![]).is_err());
+    assert!(apply(vec![first.clone(), first.clone()]).is_err());
+    assert!(apply(vec![first.clone(), prepare(3, 2, "9788560342013")]).is_err());
+    let mut stale = last.clone();
+    stale.version += 1;
+    assert!(apply(vec![first.clone(), stale]).is_err());
+    let mut changed = last.clone();
+    changed.before = "24345611".into();
+    assert!(apply(vec![first.clone(), changed]).is_err());
+    assert_eq!(counts(), (0, None, 0, 0));
+    assert_eq!(view(&store, 1).version, first.version);
+    assert_eq!(view(&store, 1).identifiers[0].1, first.before);
+    assert_eq!(view(&store, 3).version, last.version);
+    let selection = vec![first.clone(), last.clone()];
+    assert_eq!(
+        apply(selection.clone()).unwrap(),
+        CatalogOutput::IdentifiersConfirmed(vec![InstanceId(1), InstanceId(3)])
+    );
+    assert!(apply(selection).is_err());
+    assert_eq!(view(&store, 1).identifiers[0].1, first.after);
+    assert_eq!(view(&store, 2).identifiers[0].1, first.before);
+    assert_eq!(view(&store, 2).version, 1);
+    assert_eq!(view(&store, 3).identifiers[0].1, last.after);
+    assert_eq!(view(&store, 3).version, last.version + 1);
+    assert_eq!(counts(), (1, Some("1,3".into()), 2, 3));
+}

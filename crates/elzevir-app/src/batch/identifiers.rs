@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Read-only evidence for selected families (docs/specs/catalog/batch.md, `IA9a`).
+//! Review and verified transcriptions for selected families (docs/specs/catalog/batch.md).
 
 use elzevir_domain::catalog::{IdentifierKind, InstanceId};
 
@@ -220,4 +220,22 @@ impl Correction {
             && row.value == self.before
             && replacement(row.kind, &row.value, &self.after).as_ref() == Some(&self.after)
     }
+}
+
+/// Bound interactive comparisons and writer time per approval.
+pub const MAX_CORRECTIONS: usize = 5;
+
+/// Each edition gets one revision. The same operator and deadline cover the entire decision.
+#[must_use]
+pub fn valid_selection(changes: &[Correction]) -> bool {
+    let Some(first) = changes.first() else {
+        return false;
+    };
+    let mut seen = std::collections::BTreeSet::new();
+    changes.len() <= MAX_CORRECTIONS
+        && changes.iter().all(|change| {
+            change.actor == first.actor
+                && change.expires == first.expires
+                && seen.insert(change.instance.0)
+        })
 }
