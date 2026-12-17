@@ -50,8 +50,8 @@ All 915 Koha system preferences and their destinations in Elzevir. Preferences w
 | `AcqItemSetSubfieldsWhenReceived` | (empty) | Outside v1: Acquisitions are outside v1. |
 | `AcqViewBaskets` | `user` | Outside v1: Acquisitions are outside v1. |
 | `AcqWarnOnDuplicateInvoice` | `0` | Outside v1: Acquisitions are outside v1. |
-| `AcquisitionsDefaultEmailAddress` | (empty) | Outside v1: Acquisitions are outside v1. |
-| `AcquisitionsDefaultReplyTo` | (empty) | Outside v1: Acquisitions are outside v1. |
+| `AcquisitionsDefaultEmailAddress` | (empty) | **`[acquisitions] orders_from`**. See docs/specs/acquisitions/orders.md, item 8. |
+| `AcquisitionsDefaultReplyTo` | (empty) | **`[acquisitions] orders_reply_to`**. See docs/specs/acquisitions/orders.md, item 8. |
 | `BasketConfirmations` | `1` | Outside v1: Acquisitions are outside v1. |
 | `CalculateFundValuesIncludingTax` | `1` | **`[acquisitions] fund_values_include_tax`**. See docs/specs/acquisitions/budgets.md, item 19. |
 | `CancelOrdersInClosedBaskets` | `0` | Outside v1: Acquisitions are outside v1. |
