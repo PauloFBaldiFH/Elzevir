@@ -313,6 +313,22 @@ pub(super) fn submit(
     actor: i64,
     command: WriteCommand,
 ) -> Result<(), BatchError> {
+    match submit_output(data, live, actor, command)? {
+        WriteOutput::PatronsImported(_)
+        | WriteOutput::AuthoritiesImported(_)
+        | WriteOutput::RegistrationsImported
+        | WriteOutput::MovementsImported => Ok(()),
+        _ => Err(BatchError::Conflict("entities require a new review".into())),
+    }
+}
+
+/// Submits an import command and returns what the writer reported.
+pub(super) fn submit_output(
+    data: &Path,
+    live: LiveStore<'_>,
+    actor: i64,
+    command: WriteCommand,
+) -> Result<WriteOutput, BatchError> {
     let local;
     let store = if let Some((imports, _)) = live {
         imports.store.as_ref()
@@ -324,13 +340,5 @@ pub(super) fn submit(
         .submit_as(actor, command)
         .map_err(|_| BatchError::Unavailable("entity writer unavailable".into()))?
         .wait();
-    match result {
-        Ok(
-            WriteOutput::PatronsImported(_)
-            | WriteOutput::AuthoritiesImported(_)
-            | WriteOutput::RegistrationsImported
-            | WriteOutput::MovementsImported,
-        ) => Ok(()),
-        _ => Err(BatchError::Conflict("entities require a new review".into())),
-    }
+    result.map_err(|_| BatchError::Conflict("entities require a new review".into()))
 }

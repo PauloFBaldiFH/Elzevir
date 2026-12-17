@@ -14,6 +14,9 @@ use crate::import::sheet::DescriptionMapping;
 /// The identity system of a row read through a recipe's primary key.
 pub const SYSTEM: &str = "tabular.key";
 
+/// Most data rows one page writes (ADR 0016).
+pub const PAGE_ROWS: usize = 1024;
+
 /// Why a recipe or one of its rows cannot be projected.
 #[derive(Debug, thiserror::Error, PartialEq, Eq)]
 pub enum ProjectionError {
@@ -47,6 +50,30 @@ pub enum ProjectionError {
         /// Logical row, counting the header as 1.
         row: u64,
     },
+    /// The subject member could not be decoded at this row.
+    #[error("row {row} could not be read")]
+    Read {
+        /// Logical row, counting the header as 1.
+        row: u64,
+    },
+    /// The member has no data rows, or the cursor lies past its end.
+    #[error("the page lies outside the subject member")]
+    Range,
+}
+
+/// One window of the subject member, ready to review.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Window {
+    /// Data rows before the window.
+    pub committed: usize,
+    /// Exclusive end of the window, in data rows.
+    pub end: usize,
+    /// Data rows in the member.
+    pub total: usize,
+    /// Rows of the window that write something, in source order.
+    pub rows: Vec<ProjectedRow>,
+    /// Rows of the window whose cells are all missing.
+    pub blank: usize,
 }
 
 /// One subject row as it will be written.
@@ -129,6 +156,58 @@ impl<'r> Projector<'r> {
     #[must_use]
     pub fn other_members(&self) -> usize {
         self.members.saturating_sub(1)
+    }
+
+    /// The member whose rows are written.
+    #[must_use]
+    pub fn subject(&self) -> &Member {
+        self.subject
+    }
+
+    /// Reads the subject member, header first, and projects the data rows
+    /// from `committed` up to [`PAGE_ROWS`] of them. Rows outside the
+    /// window are only counted, so the total is known on every page.
+    /// # Errors
+    /// Refuses a header that differs from the recipe, a row that cannot be
+    /// decoded, a cursor past the end and any refusal of [`Self::project`].
+    pub fn window<E>(
+        &self,
+        rows: impl IntoIterator<Item = Result<Vec<String>, E>>,
+        committed: usize,
+    ) -> Result<Window, ProjectionError> {
+        let mut rows = rows.into_iter();
+        let header = rows
+            .next()
+            .and_then(Result::ok)
+            .ok_or(ProjectionError::Read { row: 1 })?;
+        self.check_header(&header)?;
+        let end_limit = committed.saturating_add(PAGE_ROWS);
+        let mut window = Window {
+            committed,
+            end: committed,
+            total: 0,
+            rows: Vec::new(),
+            blank: 0,
+        };
+        let mut row = 1_u64;
+        for cells in rows {
+            row = row.saturating_add(1);
+            let cells = cells.map_err(|_| ProjectionError::Read { row })?;
+            let index = window.total;
+            window.total = window.total.saturating_add(1);
+            if index < committed || index >= end_limit {
+                continue;
+            }
+            window.end = window.total;
+            match self.project(row, &cells)? {
+                Some(projected) => window.rows.push(projected),
+                None => window.blank = window.blank.saturating_add(1),
+            }
+        }
+        if window.total == 0 || committed >= window.total {
+            return Err(ProjectionError::Range);
+        }
+        Ok(window)
     }
 
     /// Checks the decoded header of the subject member.

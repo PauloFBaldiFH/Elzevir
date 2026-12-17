@@ -25,6 +25,21 @@ pub enum OnMatch {
     Create,
 }
 
+/// The matching an operator picks; `Default` leaves it to the recipe.
+#[derive(Serialize, Deserialize, Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+#[serde(rename_all = "snake_case")]
+pub enum Matching {
+    /// ISBN when the recipe maps it, then ISSN, then none.
+    #[default]
+    Default,
+    /// Match by ISBN.
+    Isbn,
+    /// Match by ISSN.
+    Issn,
+    /// No matching: every row without a known identity is new.
+    None,
+}
+
 /// How rows without a known identity meet the catalog.
 #[derive(Serialize, Deserialize, Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct Choice {
@@ -51,6 +66,22 @@ impl Choice {
             rule,
             on_match: OnMatch::Keep,
         }
+    }
+
+    /// The choice an operator made for a recipe writing `targets`.
+    #[must_use]
+    pub fn picked<'a>(
+        matching: Matching,
+        on_match: OnMatch,
+        targets: impl IntoIterator<Item = &'a str>,
+    ) -> Self {
+        let rule = match matching {
+            Matching::Default => Self::default_for(targets).rule,
+            Matching::Isbn => Some(MatchRule::Isbn),
+            Matching::Issn => Some(MatchRule::Issn),
+            Matching::None => None,
+        };
+        Self { rule, on_match }
     }
 
     /// Whether the rule is one a recipe can match by.
@@ -333,4 +364,41 @@ impl std::fmt::Debug for Page {
             .field("row_count", &self.rows.len())
             .finish_non_exhaustive()
     }
+}
+
+/// A request to review, or with `approval` to confirm, the next page of a
+/// recipe (spec `import-recipe.md`, Writing a recipe, points 5 and 6).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct WriteRequest {
+    /// The recipe to write; it is rehearsed again before anything is read.
+    pub recipe: super::Recipe,
+    /// The identifier rows are matched by.
+    pub matching: Matching,
+    /// What a match leads to.
+    pub on_match: OnMatch,
+    /// The stamp of the reviewed page, which confirms it.
+    pub approval: Option<String>,
+}
+
+/// What a confirmed page wrote.
+#[derive(Serialize, Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Written {
+    /// Records created.
+    pub created: usize,
+    /// Row identities bound, to new or to matched records.
+    pub bound: usize,
+}
+
+/// One page as the operator sees it, with the stamp that confirms it.
+#[derive(Serialize, Clone, PartialEq, Eq)]
+pub struct PageReview {
+    /// Outcomes of the page's rows.
+    pub review: Review,
+    /// Digest of the canonical recipe the page was read with.
+    pub recipe_sha256: String,
+    /// Stamp to send back to confirm this page.
+    pub stamp: String,
+    /// Set once the page was confirmed and written.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub written: Option<Written>,
 }

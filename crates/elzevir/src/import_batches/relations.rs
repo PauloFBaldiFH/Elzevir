@@ -10,6 +10,7 @@ use elzevir_app::import::batches::{
     InspectedMember, RecipeReview, RelationPreview, SourceReview, SourceSet,
 };
 use elzevir_app::import::inspection;
+use elzevir_app::import::recipe::project::{Projector, Window};
 use elzevir_app::import::recipe::{Engine, Recipe as ImportRecipe, RecipeError, rehearse};
 use elzevir_app::import::relations::{self, Selection};
 use elzevir_app::import::table::{Encoding, TableReader};
@@ -245,38 +246,7 @@ impl Batches {
         }
         drop(dir);
         self.review_sources(batch, |directory, sources| {
-            recipe.validate().map_err(|error| error.to_string())?;
-            if recipe.engine != Engine::current() {
-                return Err(RecipeError::Engine.to_string());
-            }
-            let positions = recipe
-                .source
-                .members
-                .iter()
-                .enumerate()
-                .map(|(index, member)| {
-                    let number = index + 1;
-                    let mut found = sources.members.iter().filter(|m| m.sha256 == member.sha256);
-                    match (found.next(), found.next()) {
-                        (Some(found), None) => Ok((found.position, member.reader.delimiter())),
-                        (None, _) => Err(RecipeError::MissingMember { member: number }),
-                        (Some(_), Some(_)) => Err(RecipeError::AmbiguousMember { member: number }),
-                    }
-                })
-                .collect::<Result<Vec<_>, _>>()
-                .map_err(|error| error.to_string())?;
-            let rehearsal = rehearse::rehearse(&recipe, |number| {
-                let (position, delimiter) = number
-                    .checked_sub(1)
-                    .and_then(|index| positions.get(index))
-                    .copied()
-                    .ok_or("unknown recipe member")?;
-                let bytes = member_bytes(directory, sources, position)?;
-                let rows = TableReader::new(bytes, delimiter, Encoding::Utf8)
-                    .map_err(|error| error.to_string())?;
-                Ok::<_, String>(rows.map(|row| row.map(|row| row.cells)))
-            })
-            .map_err(|error| error.to_string())?;
+            let rehearsal = rehearse_members(&recipe, directory, sources)?;
             let offerable = rehearsal.offerable();
             // The analysis lock is held here, so two rehearsals never write at once.
             store_recipe(directory, &canonical)?;
@@ -285,6 +255,31 @@ impl Batches {
                 rehearsal,
                 offerable,
             })
+        })
+    }
+
+    /// Rehearses a complete recipe again and, when it is offerable, reads
+    /// the window of its subject member that starts at `committed`.
+    /// Nothing is stored.
+    pub(crate) fn recipe_window(
+        self,
+        batch: Batch,
+        projector: &Projector<'_>,
+        recipe: &ImportRecipe,
+        committed: usize,
+    ) -> Result<Box<SourceReview<Window>>, String> {
+        self.review_sources(batch, |directory, sources| {
+            if !rehearse_members(recipe, directory, sources)?.offerable() {
+                return Err("the recipe is not offerable for writing".into());
+            }
+            let subject = projector.subject();
+            let (position, delimiter) = recipe_member(sources, &subject.sha256, subject.reader)?;
+            let bytes = member_bytes(directory, sources, position)?;
+            let rows = TableReader::new(bytes, delimiter, Encoding::Utf8)
+                .map_err(|error| error.to_string())?;
+            projector
+                .window(rows.map(|row| row.map(|row| row.cells)), committed)
+                .map_err(|error| error.to_string())
         })
     }
 
@@ -392,6 +387,61 @@ fn store_recipe(directory: &Dir, canonical: &[u8]) -> Result<(), String> {
         .rename(RECIPE_NEXT, directory, RECIPE)
         .map_err(io_error)?;
     sync_dir(directory)
+}
+
+/// Rehearses `recipe` against the members of `sources`, each found by
+/// digest exactly once and decoded with the reader the recipe names.
+fn rehearse_members(
+    recipe: &ImportRecipe,
+    directory: &Dir,
+    sources: &SourceSet,
+) -> Result<rehearse::Rehearsal, String> {
+    recipe.validate().map_err(|error| error.to_string())?;
+    if recipe.engine != Engine::current() {
+        return Err(RecipeError::Engine.to_string());
+    }
+    let positions = recipe
+        .source
+        .members
+        .iter()
+        .enumerate()
+        .map(|(index, member)| {
+            let number = index + 1;
+            let mut found = sources.members.iter().filter(|m| m.sha256 == member.sha256);
+            match (found.next(), found.next()) {
+                (Some(found), None) => Ok((found.position, member.reader.delimiter())),
+                (None, _) => Err(RecipeError::MissingMember { member: number }),
+                (Some(_), Some(_)) => Err(RecipeError::AmbiguousMember { member: number }),
+            }
+        })
+        .collect::<Result<Vec<_>, _>>()
+        .map_err(|error| error.to_string())?;
+    let rehearsal = rehearse::rehearse(recipe, |number| {
+        let (position, delimiter) = number
+            .checked_sub(1)
+            .and_then(|index| positions.get(index))
+            .copied()
+            .ok_or("unknown recipe member")?;
+        let bytes = member_bytes(directory, sources, position)?;
+        let rows = TableReader::new(bytes, delimiter, Encoding::Utf8)
+            .map_err(|error| error.to_string())?;
+        Ok::<_, String>(rows.map(|row| row.map(|row| row.cells)))
+    })
+    .map_err(|error| error.to_string())?;
+    Ok(rehearsal)
+}
+
+/// The staged position and delimiter of the member with `sha256`.
+fn recipe_member(
+    sources: &SourceSet,
+    sha256: &str,
+    reader: elzevir_app::import::recipe::Reader,
+) -> Result<(usize, elzevir_app::import::table::Delimiter), String> {
+    let mut found = sources.members.iter().filter(|m| m.sha256 == sha256);
+    match (found.next(), found.next()) {
+        (Some(found), None) => Ok((found.position, reader.delimiter())),
+        _ => Err("the recipe's subject member is not in the source set exactly once".into()),
+    }
 }
 
 #[cfg(test)]
