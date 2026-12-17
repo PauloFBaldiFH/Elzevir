@@ -277,6 +277,20 @@ impl LateOrders for ElzevirStore {
             .map_err(|error: rusqlite::Error| unavailable(&error))
     }
 
+    fn claims_of(&self, line: LineId) -> Result<Vec<Date>, LateOrdersError> {
+        self.readers()
+            .read(|connection| {
+                let mut statement = connection.prepare(
+                    "SELECT claimed_on FROM order_line_claims WHERE line_id = ?1
+                     ORDER BY claimed_on, id",
+                )?;
+                statement
+                    .query_map([line.0], |row| day(row, 0))?
+                    .collect::<Result<Vec<_>, _>>()
+            })
+            .map_err(|error: rusqlite::Error| unavailable(&error))
+    }
+
     fn claim_text(&self) -> Result<Option<NoticeText>, LateOrdersError> {
         self.readers()
             .read(|connection| {
