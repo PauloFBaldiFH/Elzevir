@@ -218,6 +218,30 @@ try {
         assert.equal(Number(await chart.getAttribute("value")), body.rows.filter(row => row[3] === flag).length);
       }
     }
+    if (relation === "related_work") {
+      await page.getByRole("button",{name:"Work has this relationship to another Work",exact:true}).press("Enter");
+      await page.locator("#socket-1").press("Enter");
+      const target = page.getByRole("textbox",{name:"Target Work ID",exact:true});
+      const kind = page.getByRole("textbox",{name:/^Relationship code/});
+      assert.equal(await target.inputValue(),"");
+      assert.equal(await kind.inputValue(),"");
+      await target.fill("9007199254740993");
+      await target.press("Tab");
+      assert.ok(await kind.evaluate(el => el === document.activeElement));
+      await kind.fill(":value");
+      const link = {has_work_relation:["9007199254740993",":value"]};
+      assert.deepEqual(JSON.parse(await definition.inputValue()).filter,link);
+      await page.locator("#studio-undo").press("Enter");
+      assert.equal(await kind.inputValue(),"");
+      await page.locator("#studio-redo").press("Enter");
+      await page.locator('button[value="to_sql"]').press("Enter");
+      assert.match(await page.locator("#studio-sql").inputValue(), /has_work_relation\(work_id, 9007199254740993, :value\)/);
+      await page.locator('button[value="to_blocks"]').press("Enter");
+      assert.deepEqual(JSON.parse(await definition.inputValue()).filter,link);
+      await page.getByRole("button",{name:"Work links directly to any selected Work",exact:true}).press("Enter");
+      await page.locator("#socket-1").press("Enter");
+      assert.equal(await ids.inputValue(),":value");
+    }
     if (name === "Works by subject") {
       await page.locator('button[value="to_sql"]').click();
       const query = page.locator("#studio-sql");
