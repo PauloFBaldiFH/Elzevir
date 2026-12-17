@@ -1,0 +1,27 @@
+# IA9b · Verified corrections in the staff review
+
+## Goal
+Let the cataloguer transcribe one verified ISBN or ISSN, compare the exact
+change, reject it or approve once through the current writer.
+
+## Done
+Verified #1074 and Main at bd5fdb8c. Started from ca1fe8be. Open changes
+#1082, #1083, #1084 and #1086 touch unrelated translation keys. Reviewed
+Edit, CatalogCommand, writer permissions, history, IA8 checks and IA9a.
+
+## Next
+Specify the interaction, write failing tests, implement review and commit,
+verify the whole workspace and browser, remove this handoff before ready.
+
+## Decisions
+Keep the approval in the staff session. Require the reviewed revision,
+field and original value again at commit. Reuse catalog history, audit and
+reindex. No provider calls, bulk replacement, schema or dependency change.
+
+## Dead ends
+Rebuilding all identifiers from InstanceView would lose qualifiers.
+
+## How to check
+Run cargo nextest run --workspace --all-targets --locked --no-fail-fast,
+cargo fmt --all --check, cargo clippy --workspace --all-targets --locked -- -D warnings,
+cargo deny check, cargo xtask ci and Chromium against a disposable library.
