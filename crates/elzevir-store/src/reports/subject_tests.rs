@@ -548,3 +548,69 @@ fn membership_budget_counts_each_relationship_separately() {
         assert!(Definition::try_from_sql(sql).is_err(), "{sql}");
     }
 }
+
+#[test]
+fn role_membership_preserves_parent_grain_and_checks_the_term_vocabulary() {
+    let mut db = Connection::open_in_memory().unwrap();
+    db.execute_batch(
+        "CREATE TABLE works(id INTEGER PRIMARY KEY,hub_id);
+         CREATE TABLE instances(id INTEGER PRIMARY KEY,work_id);
+         CREATE TABLE items(id INTEGER PRIMARY KEY,instance_id,home_branch,holding_branch,withdrawn);
+         CREATE TABLE terms(id INTEGER PRIMARY KEY,vocabulary,code);
+         CREATE TABLE contributions(work_id,position,agent_id,role,is_primary,PRIMARY KEY(work_id,position)) WITHOUT ROWID;
+         INSERT INTO works VALUES(1,NULL),(2,NULL),(3,NULL),(4,NULL),(5,NULL);
+         INSERT INTO instances VALUES(10,1),(11,1),(20,2),(30,3),(40,4),(50,5);
+         INSERT INTO items VALUES(100,10,1,1,0),(101,10,1,1,1),(200,20,1,1,0),(300,30,1,1,0);
+         INSERT INTO terms VALUES(7,2,'aut'),(8,2,'trl'),(9,1,'eng'),(10,2,'local');
+         INSERT INTO contributions VALUES(1,0,7,7,1),(1,1,7,8,0),(1,2,11,8,0),
+         (2,0,12,8,0),(3,0,8,9,1),(4,0,7,NULL,0),(4,1,12,10,0);"
+    ).unwrap();
+    for (source, key, table, work) in [
+        ("works_v1", "work_id", "works e", "e.id"),
+        ("instances_v1", "instance_id", "instances e", "e.work_id"),
+        (
+            "inventory_v2",
+            "item_id",
+            "items e JOIN instances i ON i.id=e.instance_id",
+            "i.work_id",
+        ),
+    ] {
+        let sql = format!(
+            "SELECT {key} FROM {source} WHERE has_any_role(work_id, :value, 8, 8, 9) ORDER BY {key}"
+        );
+        let blocks = Definition::try_from_sql(&sql).unwrap();
+        let plan = studio::query_plan(&sql).unwrap();
+        let expected: Vec<_> = db
+            .prepare(&format!(
+                "SELECT DISTINCT e.id FROM {table} JOIN contributions c ON c.work_id={work}
+             JOIN terms t ON t.id=c.role WHERE t.vocabulary=2 AND c.role IN (7,8,9) ORDER BY e.id"
+            ))
+            .unwrap()
+            .query_map([], |r| Ok(vec![Some(Cell::Integer(r.get(0)?))]))
+            .unwrap()
+            .collect::<rusqlite::Result<_>>()
+            .unwrap();
+        let preview =
+            studio::run_sample(plan.sample(&db, None, 7).unwrap(), &sql, 7, &plan).unwrap();
+        assert_eq!(preview.rows, expected);
+        let mut exported = Vec::new();
+        studio::visit_snapshot(&mut db, &blocks, 7, &mut |page, _| {
+            exported.extend_from_slice(&page.rows);
+            Ok(())
+        })
+        .unwrap();
+        assert_eq!(exported, expected);
+    }
+    for (filter, count) in [
+        ("has_any_role(work_id,7) AND has_any_role(work_id,8)", 1),
+        ("has_any_agent(work_id,7) AND has_any_role(work_id,10)", 1),
+        ("has_any_role(work_id,9,999)", 0),
+        ("NOT (has_any_role(work_id,7,8))", 3),
+    ] {
+        let sql = format!("SELECT count(*) FROM works_v1 WHERE {filter}");
+        let plan = studio::query_plan(&sql).unwrap();
+        let result =
+            studio::run_sample(plan.sample(&db, None, 0).unwrap(), &sql, 0, &plan).unwrap();
+        assert_eq!(result.rows, [vec![Some(Cell::Integer(count))]], "{filter}");
+    }
+}

@@ -6,13 +6,15 @@ Filter Works, Instances and Items by controlled contribution role through the sh
 
 ## Done
 
+- 2c078303 recorded the plan in draft PR #1049.
+- Added the specification and failing distinct-parent regression. The initial SQL conversion refused the new predicate with Filter.
+
 - Reviewed the expansion plan, BIBFRAME role storage, existing language and agent membership, PR overlap and repository rules at c644a912. No overlapping PR.
 
 ## Next
 
-1. Specify the relation and add a failing distinct-parent test.
-2. Share the projection, SQL validation and term picker with the existing membership filters.
-3. Verify cross-source counts, keyboard editing, transfer, export and all gates. Remove this file in the last commit and mark the PR ready.
+1. Share the projection, SQL validation and term picker with the existing membership filters.
+2. Verify cross-source counts, keyboard editing, transfer, export and all gates. Remove this file in the last commit and mark the PR ready.
 
 ## Decisions
 

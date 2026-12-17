@@ -539,6 +539,24 @@ the primary flag on the same contribution. A secondary credit alone fails
 even when a different Agent has the primary credit. Several matching primary
 credits still select a Work or Item only once.
 
+**Works by contribution role**, **Instances by contribution role** and
+**Items by contribution role** test the Work's `bf:contribution` links for
+any selected `bf:role`. Use `has_any_role(work_id, :value, 23)` in the same
+three sources as the Agent filter. The arguments are local `role_id` values
+from **Contributions by Work**. Each Work, Instance or Item qualifies once, even with
+several matching credits. An absent role or a term from another vocabulary
+cannot match. The shared limit of 16 operands includes role IDs.
+
+Search for a role by its Library of Congress name or code, such as `trl`
+for translator. Offer current relator codes present in this catalog. Older
+or local relator terms can still be entered by ID. Saved blocks and SQL
+contain the IDs only. Switching from a different identifier type resets
+the list to `:value`.
+
+A separate Agent condition and role condition can match different credits
+on the same Work. To require the same credit, filter `agent_id` and
+`role_id` on the same row of `contributions_v1` in analytical SQL.
+
 **Works by language**, **Instances by Work language** and **Items by Work
 language** start with the same ID list editor. Use the local `language_id`
 shown in **Languages by Work**. For example, `has_any_language(work_id, :value, 23)`
