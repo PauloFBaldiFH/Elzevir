@@ -19,11 +19,12 @@ use elzevir_app::import::batches::{
 use elzevir_app::import::ordering::{OrderRecord, OrderSource, OrderTarget};
 use elzevir_app::import_detection::ImportFormat;
 use elzevir_app::order_file::{FileOrderProblem, read};
-use elzevir_app::order_line_items::{FileCopies, OrderItems, made_on_ordering};
+use elzevir_app::order_line_items::{FileCopies, LineCopies, OrderItems, made_on_ordering};
 use elzevir_app::order_lines::{LineCommand, LineOrder, LineOutput, OrderLines};
 use elzevir_app::suggestion_cost::{CostChoices, FundChoice};
 use elzevir_domain::acquisitions::fund::FundId;
 use elzevir_domain::acquisitions::purchasing::Purchasing;
+use elzevir_domain::barcode::AutoBarcode;
 use elzevir_domain::catalog::InstanceId;
 use elzevir_web_templates::{
     I18n, OrderFileBatch, OrderFileChosen, OrderFileMade, OrderFileRecord, StaffOrderFile,
@@ -32,6 +33,7 @@ use serde::Deserialize;
 
 use crate::baskets::{Opened, basket_page, blocking, unavailable};
 use crate::budgets::{amount_text, decimal_mark};
+use crate::order_line_items::{self, ItemsTyped};
 use crate::order_line_pages::{open_basket, rounding, send};
 use crate::security::tokens_match;
 use crate::serials::patterns::today;
@@ -41,8 +43,8 @@ use crate::{AppState, render};
 /// How many records a page shows.
 const PAGE: u64 = 20;
 
-/// Most records one form may send: a page's.
-const MAX_FIELDS: usize = 30;
+/// Most fields one form may send: a page's records, the fund, the token and the Items'.
+const MAX_FIELDS: usize = 40;
 
 /// Where the page of basket `id` is.
 fn page_of(basket: &StoredBasket) -> String {
@@ -263,6 +265,23 @@ async fn chosen(
         .iter()
         .map(|(source, target)| shown(state, context, source, *target))
         .collect();
+    let items = if context.terms(state).items_now {
+        let catalog = Arc::clone(&state.inner.opac.catalog);
+        let codes = blocking(move || catalog.codes()).await.map_err(|r| *r)?;
+        let auto_barcode = crate::catalog_settings::auto_barcode(state)
+            .await
+            .map_err(|r| *r)?;
+        let typed = ItemsTyped::default();
+        Some(order_line_items::fields(
+            t,
+            &codes,
+            &typed,
+            (0, None),
+            auto_barcode,
+        ))
+    } else {
+        None
+    };
     Ok(OrderFileChosen {
         id: batch.clone(),
         revision,
@@ -279,6 +298,7 @@ async fn chosen(
             )
         }),
         records,
+        items,
         previous: (from > 0).then(|| link(from.saturating_sub(PAGE))),
         next: (from.saturating_add(PAGE) < order.read).then(|| link(from + PAGE)),
     })
@@ -307,10 +327,11 @@ fn shown(
     let planned = planned(state, context, record);
     let (lines, problem) = match (target, planned) {
         (OrderTarget::Skipped, _) => (Vec::new(), Some(target_text.clone())),
-        (_, Ok(lines)) => (
-            lines.iter().map(|line| said(t, context, line)).collect(),
-            None,
-        ),
+        (_, Ok(lines)) => {
+            let items_now = context.terms(state).items_now;
+            let said = lines.iter().map(|line| said(t, context, line, items_now));
+            (said.collect(), None)
+        }
         (_, Err(problem)) => (Vec::new(), Some(problem)),
     };
     OrderFileRecord {
@@ -358,12 +379,12 @@ fn problem_text(t: &I18n, problem: &PlanProblem) -> String {
             t.get_texts("order-file-problem-discount", &[("value", value)])
         }
         PlanProblem::CopyWithoutPlaces => t.get("order-file-problem-places"),
-        PlanProblem::NoCopies => t.get("order-file-problem-no-copies"),
     }
 }
 
-/// One planned line: its fund, copies and price.
-fn said(t: &I18n, context: &Context, line: &PlannedLine) -> String {
+/// One planned line: its fund, copies and price, and whether its Items take the fields
+/// typed on the page.
+fn said(t: &I18n, context: &Context, line: &PlannedLine, items_now: bool) -> String {
     let fund = match &line.fund {
         FileFund::Named(id) => context
             .funds
@@ -382,10 +403,15 @@ fn said(t: &I18n, context: &Context, line: &PlannedLine) -> String {
     } else {
         amount_text(t, line.terms.list_price)
     };
-    t.get_texts(
+    let said = t.get_texts(
         "order-file-line",
         &[("fund", &fund), ("copies", &copies), ("price", &price)],
-    )
+    );
+    if items_now && line.copies.is_empty() {
+        format!("{said} · {}", t.get("order-file-typed-items"))
+    } else {
+        said
+    }
 }
 
 /// The form as posted.
@@ -396,6 +422,8 @@ struct Posted {
     revision: Option<u64>,
     fund: Option<FundId>,
     records: BTreeSet<u64>,
+    /// The Items' fields for records whose file gives none.
+    items: ItemsTyped,
 }
 
 impl Posted {
@@ -406,6 +434,9 @@ impl Posted {
         }
         let mut posted = Self::default();
         for (name, value) in pairs {
+            if posted.items.read(&name, &value) {
+                continue;
+            }
             match name.as_str() {
                 "csrf" => posted.csrf = value,
                 "lote" => posted.batch = value,
@@ -450,6 +481,16 @@ pub(crate) async fn make(
         Err(response) => return response,
     };
     let t = &state.inner.i18n;
+    // When the catalog settings cannot be read the file's format numbers the copies; the
+    // writer still refuses a barcode another Item has.
+    let auto_barcode = crate::catalog_settings::auto_barcode(&state)
+        .await
+        .unwrap_or(state.inner.config.auto_barcode);
+    let chosen = Chosen {
+        fund: posted.fund,
+        typed: posted.items.copies(auto_barcode, today(&state)),
+        auto_barcode,
+    };
     let mut made = 0_u64;
     let mut left = Vec::new();
     let mut ordered = BTreeSet::new();
@@ -460,7 +501,7 @@ pub(crate) async fn make(
             .as_ref()
             .map(|record| record.record.work_title.clone())
             .unwrap_or_default();
-        match make_record(&state, &context, posted.fund, source, target).await {
+        match make_record(&state, &context, &chosen, source, target).await {
             Ok(count) => {
                 made += count;
                 ordered.insert(index);
@@ -506,11 +547,21 @@ enum Left {
     Ended(Response),
 }
 
+/// What the page chose for every record.
+struct Chosen {
+    /// The fund of lines whose file names none.
+    fund: Option<FundId>,
+    /// The Items' fields of lines whose file gives no Items, or the field missing.
+    typed: Result<Option<LineCopies>, &'static str>,
+    /// How copies without a barcode are numbered.
+    auto_barcode: AutoBarcode,
+}
+
 /// Makes the lines of one record; how many it made.
 async fn make_record(
     state: &AppState,
     context: &Context,
-    page_fund: Option<FundId>,
+    chosen: &Chosen,
     source: OrderSource,
     target: OrderTarget,
 ) -> Result<u64, Left> {
@@ -532,10 +583,10 @@ async fn make_record(
         let fund = match line.fund {
             FileFund::Named(fund) => fund,
             FileFund::Page | FileFund::NotOffered(_) => {
-                page_fund.ok_or_else(|| Left::Said(t.get("order-file-fund-missing")))?
+                (chosen.fund).ok_or_else(|| Left::Said(t.get("order-file-fund-missing")))?
             }
         };
-        let order = line_order(state, context, fund, line).await;
+        let order = line_order(state, context, chosen, fund, line).map_err(Left::Said)?;
         let command = match (instance, new_record.take()) {
             (Some(instance), _) => LineCommand::Add {
                 basket: context.basket.id,
@@ -587,40 +638,44 @@ async fn stored_instance(
     Ok(line.and_then(|line| line.instance))
 }
 
-/// The line `line` asks for, charged to `fund`; the file's copies only count when the
-/// basket makes its Items later.
-async fn line_order(
+/// The line `line` asks for, charged to `fund`: its copies take the file's Items, or else
+/// the fields typed on the page, and the file's copies only count when the basket makes
+/// its Items later; the reason, said, when the typed fields lack one.
+fn line_order(
     state: &AppState,
     context: &Context,
+    chosen: &Chosen,
     fund: FundId,
     line: PlannedLine,
-) -> LineOrder {
-    let items = if line.copies.is_empty() || !context.terms(state).items_now {
+) -> Result<LineOrder, String> {
+    let library = state.inner.config.items_made;
+    let items = if !context.terms(state).items_now {
         OrderItems::Checked {
-            library: state.inner.config.items_made,
+            library,
             copies: None,
         }
+    } else if line.copies.is_empty() {
+        let copies = chosen
+            .typed
+            .clone()
+            .map_err(|_| state.inner.i18n.get("receive-items-required"))?;
+        OrderItems::Checked { library, copies }
     } else {
-        // When the catalog settings cannot be read the file's format numbers them; the
-        // writer still refuses a barcode another Item has.
-        let auto_barcode = crate::catalog_settings::auto_barcode(state)
-            .await
-            .unwrap_or(state.inner.config.auto_barcode);
         OrderItems::File {
-            library: state.inner.config.items_made,
+            library,
             copies: FileCopies {
                 copies: line.copies,
-                auto_barcode,
+                auto_barcode: chosen.auto_barcode,
                 acquired_on: today(state),
             },
         }
     };
-    LineOrder {
+    Ok(LineOrder {
         fund,
         currency: None,
         terms: line.terms,
         // Koha's `addorderiso2709.pl` asks no confirmation over the fund's limits.
         fund_check: elzevir_app::order_lines::FundCheck::Confirmed,
         items,
-    }
+    })
 }

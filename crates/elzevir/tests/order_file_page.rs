@@ -336,8 +336,9 @@ fn library(data: &Path) -> (BasketId, String) {
     (basket, staged_batch(data, buyer))
 }
 
-/// Three records staged by `buyer` and reviewed under Koha's record number: the stored
-/// one, a new one with Items of two funds, and one naming a fund nobody has.
+/// Four records staged by `buyer` and reviewed under Koha's record number: the stored
+/// one, a new one with Items of two funds, one naming a fund nobody has, and one without
+/// Items.
 fn staged_batch(data: &Path, buyer: StaffId) -> String {
     let file = data.join("pedido.mrc");
     std::fs::write(
@@ -346,6 +347,7 @@ fn staged_batch(data: &Path, buyer: StaffId) -> String {
             record("Atlas Fictício", "123", &[("LIV", "10.00")]),
             record("Mar de Papel", "456", &[("LIV", "20.00"), ("INF", "25.00")]),
             record("Sem Fundo", "789", &[("XYZ", "5.00")]),
+            record("Sem Exemplares", "321", &[]),
         ]),
     )
     .unwrap();
@@ -383,6 +385,19 @@ fn field(page: &str, name: &str) -> String {
         .to_owned()
 }
 
+/// The id of the row of `table` named `name`.
+fn id_of(data: &Path, table: &str, name: &str) -> String {
+    let sql = match table {
+        "branches" => "SELECT id FROM branches WHERE name = ?1",
+        _ => "SELECT id FROM circulation_policies WHERE name = ?1",
+    };
+    rusqlite::Connection::open(data.join("elzevir.db"))
+        .unwrap()
+        .query_row(sql, [name], |row| row.get::<_, i64>(0))
+        .unwrap()
+        .to_string()
+}
+
 fn count(data: &Path, sql: &str) -> i64 {
     rusqlite::Connection::open(data.join("elzevir.db"))
         .unwrap()
@@ -416,7 +431,10 @@ fn a_reviewed_file_s_records_make_their_lines_and_items() {
     let shown = get(address, &buyer, &format!("{page}?lote={batch}"));
     assert_status(&shown, 200);
     let shown = body(&shown);
-    assert!(shown.contains("The batch has 3 records."), "{shown}");
+    assert!(shown.contains("The batch has 4 records."), "{shown}");
+    // The record without Items takes the fields typed on the page.
+    assert!(shown.contains("its Items take the fields below"), "{shown}");
+    assert!(shown.contains("name=\"item_branch\""), "{shown}");
     assert!(
         shown.contains("uses the record already in the catalog"),
         "{shown}"
@@ -445,10 +463,17 @@ fn a_reviewed_file_s_records_make_their_lines_and_items() {
             ("registro", "0"),
             ("registro", "1"),
             ("registro", "2"),
+            ("registro", "3"),
+            ("item_branch", &id_of(data.path(), "branches", "Central")),
+            (
+                "item_policy",
+                &id_of(data.path(), "circulation_policies", "Livro"),
+            ),
+            ("item_barcode", "ARQ-100"),
         ],
     );
     assert_status(&made, 200);
-    assert!(body(&made).contains("3 lines were made."), "{made}");
+    assert!(body(&made).contains("4 lines were made."), "{made}");
     assert!(
         body(&made).contains("Sem Fundo: No fund you may order from"),
         "{made}"
@@ -468,19 +493,27 @@ fn a_reviewed_file_s_records_make_their_lines_and_items() {
             .join("manifest.json"),
     )
     .unwrap();
-    assert!(manifest.contains("\"ordered\":[0,1]"), "{manifest}");
+    assert!(manifest.contains("\"ordered\":[0,1,3]"), "{manifest}");
     assert!(body(&made).contains(&format!("?lote={batch}")), "{made}");
-    let data = data.path();
-    assert_eq!(count(data, "SELECT count(*) FROM order_lines"), 3);
+    lines_and_items_made(data.path());
+}
+
+/// The four lines made, the new records created once, and their Items on order.
+fn lines_and_items_made(data: &Path) {
+    assert_eq!(count(data, "SELECT count(*) FROM order_lines"), 4);
     // The second record was created once, for both its lines.
     assert_eq!(
         count(data, "SELECT count(DISTINCT instance_id) FROM order_lines"),
-        2
+        3
     );
-    assert_eq!(count(data, "SELECT count(*) FROM order_line_items"), 3);
+    assert_eq!(count(data, "SELECT count(*) FROM order_line_items"), 4);
     assert_eq!(
         count(data, "SELECT count(*) FROM items WHERE not_for_loan = -1"),
-        3
+        4
+    );
+    assert_eq!(
+        count(data, "SELECT count(*) FROM items WHERE barcode = 'ARQ-100'"),
+        1
     );
     assert_eq!(
         count(

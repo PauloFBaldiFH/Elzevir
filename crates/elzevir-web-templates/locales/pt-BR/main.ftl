@@ -6064,7 +6064,8 @@ order-file-problem-quantity = A quantidade “{ $value }” não é um número i
 order-file-problem-price = O preço “{ $value }” não é um número.
 order-file-problem-discount = O desconto “{ $value }” não é uma porcentagem.
 order-file-problem-places = Um exemplar não tem código de biblioteca ou de política de circulação, e a cesta cria os exemplares ao encomendar.
-order-file-problem-no-copies = A cesta cria os exemplares ao encomendar, e o arquivo não traz nenhum para este registro.
+order-file-typed-items = os exemplares recebem os campos abaixo
+order-file-items-hint = Registros cujo arquivo não traz exemplares criam um exemplar por cópia com estes campos; os códigos de barras seguem a partir do digitado.
 order-file-made = { $count ->
     [one] 1 linha foi criada.
    *[other] { $count } linhas foram criadas.

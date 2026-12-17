@@ -6068,7 +6068,8 @@ order-file-problem-quantity = The quantity “{ $value }” is not a whole numbe
 order-file-problem-price = The price “{ $value }” is not a number.
 order-file-problem-discount = The discount “{ $value }” is not a percentage.
 order-file-problem-places = An Item has no home branch or circulation policy code, and the basket makes its Items when ordering.
-order-file-problem-no-copies = The basket makes its Items when ordering, and the file gives none for this record.
+order-file-typed-items = its Items take the fields below
+order-file-items-hint = Records whose file gives no Items make one Item per copy with these fields; the barcodes count on from the one typed.
 order-file-made = { $count ->
     [one] 1 line was made.
    *[other] { $count } lines were made.
