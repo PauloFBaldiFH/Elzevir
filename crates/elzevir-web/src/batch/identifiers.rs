@@ -8,11 +8,31 @@ use axum::response::IntoResponse;
 use elzevir_app::batch::identifiers::{self, Finding, Issue, ReviewError};
 use elzevir_app::editing::IssnReview;
 use elzevir_app::listing::FamilyHead;
-use elzevir_app::staff::Permission;
+use elzevir_app::staff::{Permission, StaffIdentity};
 use elzevir_web_templates::I18n;
 use serde_json::{Value, json};
 
 use crate::{AppState, editing};
+
+fn check_directory(state: &AppState, operator: &StaffIdentity) -> Result<(), StatusCode> {
+    let account = state
+        .inner
+        .staff
+        .by_login(&operator.login)
+        .map_err(|_| StatusCode::SERVICE_UNAVAILABLE)?
+        .ok_or(StatusCode::FORBIDDEN)?;
+    if account.active
+        && account.id == operator.id
+        && account.login == operator.login
+        && [Permission::StaffInterface, Permission::Cataloguing]
+            .iter()
+            .all(|&right| operator.can(right) && account.permissions.contains(&right))
+    {
+        Ok(())
+    } else {
+        Err(StatusCode::FORBIDDEN)
+    }
+}
 
 pub(crate) async fn review(
     State(state): State<AppState>,
@@ -23,26 +43,7 @@ pub(crate) async fn review(
     let operator = session.identity.clone();
     let source = state.clone();
     let result = tokio::task::spawn_blocking(move || {
-        let check = || {
-            let account = source
-                .inner
-                .staff
-                .by_login(&operator.login)
-                .map_err(|_| StatusCode::SERVICE_UNAVAILABLE)?
-                .ok_or(StatusCode::FORBIDDEN)?;
-            if account.active
-                && account.id == operator.id
-                && account.login == operator.login
-                && [Permission::StaffInterface, Permission::Cataloguing]
-                    .iter()
-                    .all(|&right| operator.can(right) && account.permissions.contains(&right))
-            {
-                Ok(())
-            } else {
-                Err(StatusCode::FORBIDDEN)
-            }
-        };
-        check()?;
+        check_directory(&source, &operator)?;
         let result = identifiers::review(
             source.inner.staff_ports.listing.as_ref(),
             source.inner.opac.catalog.as_ref(),
@@ -54,7 +55,7 @@ pub(crate) async fn review(
             ReviewError::Stale => StatusCode::CONFLICT,
             ReviewError::Catalog(_) => StatusCode::SERVICE_UNAVAILABLE,
         })?;
-        check()?;
+        check_directory(&source, &operator)?;
         Ok::<_, StatusCode>(result)
     })
     .await
@@ -126,6 +127,128 @@ fn row(t: &I18n, finding: &Finding) -> Value {
             ("position", &finding.position.to_string()),
         ],
     );
-    json!({"title": finding.title, "instance": instance, "version": version,
+    let correctable = matches!(
+        finding.issue,
+        Issue::Isbn(Some(_)) | Issue::Issn(IssnReview::Mismatch { .. })
+    );
+    json!({"correctable": correctable, "title": finding.title, "instance": instance, "version": version,
         "position": finding.position, "href": href, "label": label, "message": message})
+}
+
+#[derive(serde::Deserialize)]
+#[serde(tag = "action", rename_all = "lowercase", deny_unknown_fields)]
+pub(crate) enum Proposal {
+    Preview {
+        instance: String,
+        version: String,
+        position: usize,
+        value: String,
+    },
+    Reject {
+        token: String,
+    },
+    Approve {
+        token: String,
+    },
+}
+
+enum Decision {
+    Preview(Value),
+    Reject,
+    Approve(Box<identifiers::Correction>),
+}
+
+pub(crate) async fn proposal(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Json(request): Json<Proposal>,
+) -> Result<axum::response::Response, StatusCode> {
+    use crate::staff::{SESSION_COOKIE, cookie};
+    use StatusCode as Status;
+    use elzevir_app::editing::Edit;
+    use elzevir_domain::catalog::InstanceId;
+
+    let session = editing::authorize(&state, &headers)?;
+    let id = cookie(&headers, SESSION_COOKIE).ok_or(Status::UNAUTHORIZED)?;
+    let operator = session.identity.clone();
+    let source = state.clone();
+    let approve = matches!(request, Proposal::Approve { .. });
+    let decision = tokio::task::spawn_blocking(move || {
+        check_directory(&source, &operator)?;
+        match request {
+            Proposal::Preview {
+                instance,
+                version,
+                position,
+                value,
+            } => {
+                let instance = InstanceId(instance.parse().map_err(|_| Status::BAD_REQUEST)?);
+                let view = source
+                    .inner
+                    .opac
+                    .catalog
+                    .instance(instance)
+                    .map_err(|_| Status::SERVICE_UNAVAILABLE)?
+                    .ok_or(Status::CONFLICT)?;
+                if view.id != instance || view.version.to_string() != version {
+                    return Err(Status::CONFLICT);
+                }
+                let expires = jiff::Timestamp::now().as_second() + 600;
+                let correction =
+                    identifiers::Correction::prepare(&view, position, &value, operator.id, expires)
+                        .ok_or(Status::UNPROCESSABLE_ENTITY)?;
+                check_directory(&source, &operator)?;
+                let token =
+                    crate::security::random_token().map_err(|_| Status::SERVICE_UNAVAILABLE)?;
+                let preview =
+                    json!({"before":correction.before,"after":correction.after,"token":token});
+                source
+                    .inner
+                    .sessions
+                    .with_correction(&id, &operator, |slot| {
+                        *slot = Some((token, Box::new(correction)));
+                    })
+                    .ok_or(Status::FORBIDDEN)?;
+                Ok(Decision::Preview(preview))
+            }
+            Proposal::Reject { token } | Proposal::Approve { token } => {
+                let change = source
+                    .inner
+                    .sessions
+                    .with_correction(&id, &operator, |slot| {
+                        if slot
+                            .as_ref()
+                            .is_some_and(|(key, _)| crate::security::tokens_match(key, &token))
+                        {
+                            slot.take().map(|(_, change)| change)
+                        } else {
+                            None
+                        }
+                    })
+                    .ok_or(Status::FORBIDDEN)?
+                    .ok_or(Status::CONFLICT)?;
+                if change.expires <= jiff::Timestamp::now().as_second() {
+                    return Err(Status::CONFLICT);
+                }
+                Ok(if approve {
+                    Decision::Approve(change)
+                } else {
+                    Decision::Reject
+                })
+            }
+        }
+    })
+    .await
+    .map_err(|_| Status::SERVICE_UNAVAILABLE)??;
+    if editing::authorize(&state, &headers)?.identity != session.identity {
+        return Err(Status::FORBIDDEN);
+    }
+    let reply = match decision {
+        Decision::Preview(preview) => Json(preview).into_response(),
+        Decision::Approve(change) => {
+            editing::apply(&state, &session, Edit::ConfirmIdentifier(change)).await
+        }
+        Decision::Reject => Status::NO_CONTENT.into_response(),
+    };
+    Ok(([(header::CACHE_CONTROL, "private, no-store")], reply).into_response())
 }

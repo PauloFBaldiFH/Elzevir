@@ -585,7 +585,10 @@ pub(crate) fn notes(c: &Connection, instance: i64) -> Result<Vec<NewNote>, ReadF
         .collect()
 }
 
-fn identifiers(c: &Connection, instance: i64) -> Result<Vec<NewIdentifier>, ReadFailure> {
+pub(crate) fn identifiers(
+    c: &Connection,
+    instance: i64,
+) -> Result<Vec<NewIdentifier>, ReadFailure> {
     let mut statement = c.prepare_cached(
         "SELECT kind, value, qualifier FROM instance_identifiers
          WHERE instance_id = ?1 ORDER BY position",

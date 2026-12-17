@@ -292,6 +292,9 @@ fn change_of(command: &WriteCommand) -> Change {
         CatalogCommand::UpdateWork(update) => {
             Change::Edited(update.changes.iter().map(part).collect())
         }
+        CatalogCommand::ConfirmIdentifier(_) => {
+            Change::Edited(vec![Part::Field("Identifiers".into())])
+        }
         CatalogCommand::UpdateInstance(update) => {
             Change::Edited(update.changes.iter().map(part).collect())
         }

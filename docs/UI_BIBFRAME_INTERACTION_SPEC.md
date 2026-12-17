@@ -553,7 +553,16 @@ The selection bar lets cataloguers [check ISBNs and ISSNs](specs/catalog/batch.m
 Open a keyboard-accessible dialog with counts, the edition, identifier position
 and evidence for each finding. Open a family in a separate tab to preserve
 selection and edits. Closing or pressing Escape discards the review without
-changing records. The dialog has no apply action.
+changing records. The review itself cannot apply a candidate.
+
+### Verified identifier correction (IA9b)
+
+For one flagged checksum mismatch, offer an empty input for the number
+verified on the publication. Show the exact stored value and proposed
+normalized value together, alongside the edition and position. Require
+a separate approval or rejection. Never prefill a candidate. Recheck the
+selection after saving before approving another change. Closing or Escape
+discards a pending preview. Once sent, an approval may already have committed.
 
 ## 21. Universal import in the staff interface
 

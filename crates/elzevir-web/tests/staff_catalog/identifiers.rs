@@ -241,3 +241,87 @@ fn selected_identifiers_require_matching_revisions_and_bound_the_whole_review() 
     instances.resize(61, instances[0].clone());
     assert!(matches!(review(&listing, "h9"), Err(ReviewError::TooLarge)));
 }
+
+#[tokio::test]
+async fn identifier_proposal_is_session_bound_and_only_approved_once() {
+    const URL: &str = "/equipe/acervo/lote/identificadores/proposta";
+    let catalog = catalog_with_record();
+    catalog
+        .records
+        .lock()
+        .unwrap()
+        .get_mut(&10)
+        .unwrap()
+        .1
+        .identifiers = vec![(IdentifierKind::Isbn, "85-60342-01-3".into())];
+    let editor = Arc::new(common::Editor::default());
+    let app = router(state_with_catalog(
+        Arc::clone(&editor),
+        vec![family(1, "A", false)],
+        vec![],
+        WebConfig::default(),
+        catalog,
+    ));
+    let session = signed_in(&app).await;
+    let csrf = page_token(&app, &session).await;
+    let other = signed_in(&app).await;
+    let other_csrf = page_token(&app, &other).await;
+    let post = |data: &str| post_json(URL, Some(&session), Some(&csrf), data);
+    let preview = r#"{"action":"preview","instance":"10","version":"1","position":1,"value":"978-85-359-1066-7"}"#;
+    for (request, status) in [
+        (post_json(URL, None, None, preview), 401),
+        (
+            post_json(URL, Some(&session), Some(&other_csrf), preview),
+            403,
+        ),
+        (post(&preview.replace("978-85-359-1066-7", "bad")), 422),
+        (
+            post(&preview.replace(r#""version":"1""#, r#""version":"2""#)),
+            409,
+        ),
+        (post(&" ".repeat(1025)), 413),
+    ] {
+        assert_eq!(send(&app, request).await.status(), status);
+    }
+    let prepare = || async {
+        let reply = send(&app, post(preview)).await;
+        assert_eq!(reply.status(), 200);
+        assert_eq!(reply.headers()[header::CACHE_CONTROL], "private, no-store");
+        let json: serde_json::Value = serde_json::from_str(&body(reply).await).unwrap();
+        assert_eq!(json["before"], "85-60342-01-3");
+        assert_eq!(json["after"], "9788535910667");
+        serde_json::json!({"action":"approve","token":json["token"]}).to_string()
+    };
+    let first = prepare().await;
+    let second = prepare().await;
+    assert_eq!(send(&app, post(&first)).await.status(), 409);
+    assert_eq!(
+        send(&app, post(&second.replace("approve", "reject")))
+            .await
+            .status(),
+        204
+    );
+    assert_eq!(send(&app, post(&second)).await.status(), 409);
+    let approval = prepare().await;
+    assert_eq!(
+        send(
+            &app,
+            post_json(URL, Some(&other), Some(&other_csrf), &approval)
+        )
+        .await
+        .status(),
+        409
+    );
+    assert_eq!(
+        send(&app, post(&approval.replace('}', r#","value":"other"}"#)))
+            .await
+            .status(),
+        422
+    );
+    assert!(editor.0.lock().unwrap().is_empty());
+    let (a, b) = tokio::join!(send(&app, post(&approval)), send(&app, post(&approval)));
+    let mut statuses = [a.status().as_u16(), b.status().as_u16()];
+    statuses.sort_unstable();
+    assert_eq!(statuses, [200, 409]);
+    assert_eq!(editor.0.lock().unwrap().len(), 1);
+}

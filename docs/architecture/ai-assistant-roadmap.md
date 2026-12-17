@@ -625,3 +625,21 @@ A future write needs independently verified values, an explicit decision
 bound to the exact changes, and permission and revision checks at commit.
 Use the native writer with audit, recovery and duplicate prevention before
 offering such a decision.
+
+### IA9b verified identifier corrections
+
+IA9a (#1074) passed all seven Main checks at `bd5fdb8c`. Rechecked
+`ca1fe8be` and the concurrent import, Studio and acquisitions work.
+Their translation keys are independent.
+
+[Verified corrections](../specs/catalog/batch.md#verified-identifier-correction-ia9b)
+start with one operator transcription for one flagged row. The login
+session holds a ten-minute comparison. A single use releases the exact
+command to the existing editor. The catalog writer checks the current
+record and matching keys and preserves qualifiers. Recovery uses the
+record history and a fresh review after an uncertain response.
+
+The additive edit and command variants affect the SQLite editor, writer
+dispatch, audit kind, history and staff test editor. Existing command
+formats and the regular Instance edit endpoint remain unchanged. No new
+model, permission, provider, schema or general batch approval path is needed.

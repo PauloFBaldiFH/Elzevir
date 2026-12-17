@@ -64,6 +64,31 @@ is outside Koha parity. It never submits an edit or contacts a provider.
 - Render text safely. Closing cancels the pending response. A new review
   reads current records and never reuses earlier findings.
 
+### Verified identifier correction (IA9b)
+
+From an IA9a checksum mismatch, a cataloguer can propose one ISBN or ISSN
+transcribed from the publication. This staff-only action is independent of
+providers and Koha. A checksum cannot establish the correct replacement.
+
+- POST JSON to `/equipe/acervo/lote/identificadores/proposta` with the same
+  session, grant and CSRF protection as the review. Limit requests to 1 KiB.
+  A preview names the Instance, revision, one-based position and verified
+  number. Reread the record. Accept only bounded IA8 comparisons and valid
+  replacements of the same kind. Exclude placeholders. Show the exact old
+  and normalized new values. A preview never writes.
+- Keep one pending proposal per login session for at most ten minutes.
+  Approval or rejection supplies only its random token and the decision.
+  Consume it atomically before dispatch. Reject stale, expired, replaced,
+  cross-session and repeated decisions. Rejection makes no catalog change.
+- The writer checks the actor, active grants, expiry, revision, identifier
+  kind, position, original value and validation rules in the same savepoint.
+  Refuse an existing match key, including another edition. Preserve qualifiers
+  and unrelated identifiers. Use the normal Instance edit, revision, history,
+  match keys and reindex effect. Audit the operator and exact correction once.
+- A lost reply requires a fresh review and inspection of history. Never
+  resubmit automatically. A stale command cannot apply at a newer revision.
+  There is no multi-record commit or automatic acceptance of other findings.
+
 ## 2. Origin in Koha
 
 Koha batch item modification (`tools/batchMod.pl`, `Koha::Items::batch_update`) takes barcodes or item numbers, shows a form with `952` subfields, and applies them to each item, skipping failures. In Elzevir the change starts from selected families, only changes branch, policy, location, and collection in this part, and is all or nothing.

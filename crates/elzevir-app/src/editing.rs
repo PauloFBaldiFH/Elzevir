@@ -24,6 +24,8 @@ pub enum Edit {
     Work(WorkUpdate),
     /// Parts of an Instance.
     Instance(InstanceUpdate),
+    /// One verified transcription from the staff identifier review.
+    ConfirmIdentifier(Box<crate::batch::identifiers::Correction>),
     /// A new family: a Work and its first Instance (docs/specs/catalog/record-creation.md).
     NewRecord(Box<NewRecord>),
     /// A new family contained in other records (docs/specs/catalog/parts-and-host.md,
@@ -361,7 +363,7 @@ pub fn is_language_code(code: &str) -> bool {
 
 /// ISBN and ISSN are stored without separators (ISBN) or as `NNNN-NNNC` (ISSN), with a
 /// right check digit; other identifiers are stored as written.
-fn normalize_identifier(identifier: &mut NewIdentifier) -> Result<(), &'static str> {
+pub(crate) fn normalize_identifier(identifier: &mut NewIdentifier) -> Result<(), &'static str> {
     match identifier.kind {
         IdentifierKind::Isbn => {
             let compact = compact(&identifier.value);
@@ -463,7 +465,7 @@ pub struct IsbnReview {
 }
 
 // Suggestions must never quote arbitrary text or control characters.
-fn review_symbols(typed: &str) -> bool {
+pub(crate) fn review_symbols(typed: &str) -> bool {
     typed
         .bytes()
         .all(|b| matches!(b, b'0'..=b'9' | b'X' | b'x' | b'-' | b' '))

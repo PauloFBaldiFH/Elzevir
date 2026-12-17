@@ -2719,7 +2719,7 @@ document.addEventListener("click", async (event) => {
     }
     const { summary, findings } = await response.json();
     if (!active()) return;
-    list.replaceChildren(...findings.map(({ href, title, label, message }) => {
+    list.replaceChildren(...findings.map(({ href, title, label, message, correctable, instance, version, position }) => {
       const item = document.createElement("li");
       const link = document.createElement("a");
       link.href = href;
@@ -2729,6 +2729,7 @@ document.addEventListener("click", async (event) => {
       const note = document.createElement("p");
       note.textContent = message;
       item.append(link, note);
+      if (correctable) offerCorrection(dialog, item, { instance, version, position }, token, active);
       return item;
     }));
     status.textContent = summary;
@@ -2736,6 +2737,89 @@ document.addEventListener("click", async (event) => {
     if (active()) status.textContent = dialog.dataset.failed;
   }
 });
+
+// The browser never supplies the replacement again at approval.
+function offerCorrection(dialog, item, row, csrf, active) {
+  const template = dialog.querySelector("template").content;
+  const open = template.querySelector("button").cloneNode(true);
+  item.append(open);
+  open.onclick = () => {
+    const form = template.querySelector("form").cloneNode(true);
+    const input = form.querySelector("input");
+    const reject = form.querySelector(".identifier-reject");
+    const approve = form.querySelector(".identifier-approve");
+    const alert = form.querySelector('[role="alert"]');
+    const post = body => fetch("/equipe/acervo/lote/identificadores/proposta", {
+      method: "POST", referrerPolicy: "no-referrer",
+      headers: { "content-type": "application/json", "x-elzevir-csrf": csrf },
+      body: JSON.stringify(body),
+    });
+    let token;
+    const discard = () => token && post({ action: "reject", token }).catch(() => {
+      // A discarded token cannot approve itself and expires on the server.
+    });
+    dialog.addEventListener("close", discard, { once: true });
+    const buttons = dialog.querySelectorAll(".identifier-correct");
+    buttons.forEach(button => { button.disabled = true; });
+    item.append(form);
+    form.hidden = false;
+    input.focus();
+    reject.onclick = () => {
+      dialog.removeEventListener("close", discard);
+      discard();
+      form.remove();
+      buttons.forEach(button => { button.disabled = false; });
+      open.focus();
+    };
+    form.onsubmit = async event => {
+      event.preventDefault();
+      if (input.disabled) return;
+      input.disabled = true;
+      alert.textContent = "";
+      try {
+        const reply = await post({ action: "preview", ...row, value: input.value });
+        if (!reply.ok) {
+          alert.textContent = reply.status === 422 ? form.dataset.invalid
+            : reply.status === 409 ? form.dataset.conflict : dialog.dataset.failed;
+        } else {
+          const preview = await reply.json();
+          token = preview.token;
+          if (!active() || !form.isConnected) return discard();
+          const [before, after] = form.querySelectorAll("dd");
+          before.textContent = preview.before;
+          after.textContent = preview.after;
+          form.querySelector("div").hidden = true;
+          form.querySelector("section").hidden = false;
+          reject.focus();
+          return;
+        }
+      } catch {
+        alert.textContent = dialog.dataset.failed;
+      }
+      input.disabled = false;
+      if (active() && form.isConnected) input.focus();
+    };
+    approve.onclick = async () => {
+      if (!token || !active()) return;
+      const request = { action: "approve", token };
+      token = null;
+      approve.disabled = reject.disabled = true;
+      let outcome = form.dataset.uncertain;
+      try {
+        const reply = await post(request);
+        if (reply.ok) outcome = form.dataset.saved;
+        else if (reply.status === 409) outcome = form.dataset.conflict;
+        else if (reply.status === 403) outcome = dialog.dataset.failed;
+      } catch {
+        // The writer may have committed before the reply was lost.
+      }
+      if (!active()) return;
+      dialog.querySelector("ol").replaceChildren();
+      dialog.querySelector('[role="status"]').textContent = outcome;
+      dialog.querySelector("[autofocus]").focus();
+    };
+  };
+}
 
 // The items of the selected families changed at once (lote.md, items 9 to 14): the
 // server checks every Item and answers all refusals together.
