@@ -183,7 +183,9 @@ fn library(data: &Path) -> (BasketId, InstanceId) {
             },
         )
         .unwrap();
-    let BasketOutput::Saved { id: basket, .. } = saved;
+    let BasketOutput::Saved { id: basket, .. } = saved else {
+        panic!("expected a basket, got {saved:?}")
+    };
     store.shutdown().unwrap();
     (basket, instance)
 }

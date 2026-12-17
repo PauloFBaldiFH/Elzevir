@@ -82,6 +82,16 @@ pub enum BasketCommand {
         /// The version the person read.
         row_version: i64,
     },
+    /// Records that the basket's order went to its vendor by e-mail (item 8; Koha logs
+    /// `ACQUISITION ORDER`). It is sent after the e-mail went, so it checks no version.
+    RecordOrderMail {
+        /// The basket.
+        id: BasketId,
+        /// When the e-mail went.
+        sent_at: jiff::Timestamp,
+        /// The address it went to.
+        to: String,
+    },
 }
 
 impl BasketCommand {
@@ -94,6 +104,7 @@ impl BasketCommand {
             Self::SetUsers { .. } => "acquisitions.set_basket_users",
             Self::Close { .. } => "acquisitions.close_basket",
             Self::Reopen { .. } => "acquisitions.reopen_basket",
+            Self::RecordOrderMail { .. } => "acquisitions.mail_basket_order",
         }
     }
 }
@@ -108,6 +119,8 @@ pub enum BasketOutput {
         /// Its version now.
         row_version: i64,
     },
+    /// The order's e-mail is recorded on basket `0` (item 8).
+    OrderMailed(BasketId),
 }
 
 /// Why a basket write was refused.
@@ -158,6 +171,15 @@ pub enum BasketChangeRefusal {
     /// A line that is not cancelled has an uncertain price (item 5).
     #[error("a line's price is uncertain")]
     UncertainPrice,
+    /// No line is new or ordered, so the order would list nothing (item 8).
+    #[error("no line to order")]
+    NothingToOrder,
+    /// No contact of the vendor receives orders (item 8; Koha: `no_email`).
+    #[error("the vendor has no contact for orders")]
+    NoOrdersContact,
+    /// The address the order went to is empty or longer than an e-mail address can be.
+    #[error("the order's address does not fit")]
+    MailAddress,
 }
 
 impl BasketChangeRefusal {
@@ -180,6 +202,9 @@ impl BasketChangeRefusal {
             Self::Standing => "basket-error-standing",
             Self::NoLines => "basket-error-no-lines",
             Self::UncertainPrice => "basket-error-uncertain-price",
+            Self::NothingToOrder => "basket-error-nothing-to-order",
+            Self::NoOrdersContact => "basket-error-no-orders-contact",
+            Self::MailAddress => "basket-error-mail-address",
         }
     }
 }
@@ -219,6 +244,17 @@ pub struct StoredBasket {
     pub created_on: Date,
     /// The day it was closed (Koha: `closedate`).
     pub closed_on: Option<Date>,
+    /// The last time its order went to the vendor by e-mail (item 8).
+    pub order_mail: Option<OrderMailed>,
+}
+
+/// An order's e-mail as recorded on its basket (item 8).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct OrderMailed {
+    /// When it went.
+    pub sent_at: jiff::Timestamp,
+    /// The address it went to.
+    pub to: String,
 }
 
 /// One line of a vendor's list of baskets.

@@ -634,6 +634,7 @@ notices-text-suggestion-rejected = Sugestão de aquisição recusada
 notices-text-suggestion-ordered = Sugestão de aquisição encomendada
 notices-text-suggestion-available = Sugestão de aquisição disponível
 notices-text-claim = Reclamação de fascículos ao fornecedor
+notices-text-order = Pedido enviado ao fornecedor
 notices-text-serial-alert = Novo fascículo de periódico
 notices-text-own = texto da biblioteca
 notices-text-built-in = texto padrão
@@ -1889,6 +1890,15 @@ notice-claim-body =
     Não recebemos os fascículos abaixo. Pedimos que os enviem ou nos informem quando serão enviados.
 
     { $issues }
+
+    Obrigado.
+notice-order-subject = Pedido { $basket }
+notice-order-body =
+    À { $vendor },
+
+    Pedimos que forneçam à biblioteca:
+
+    { $lines }
 
     Obrigado.
 notice-mobile-suggestion-accepted = { $library }: sua sugestão { $title } foi aceita.
@@ -5945,6 +5955,9 @@ basket-error-not-closed = Esta cesta está aberta, então não há o que reabrir
 basket-error-standing = Uma cesta permanente fica aberta e nunca é fechada.
 basket-error-no-lines = Uma cesta sem linhas não pode ser fechada.
 basket-error-uncertain-price = O preço de uma linha está marcado como incerto. Confirme o preço antes de fechar a cesta.
+basket-error-nothing-to-order = Nenhuma linha é nova ou encomendada, então não há o que pedir.
+basket-error-no-orders-contact = O fornecedor não tem contato marcado para receber pedidos.
+basket-error-mail-address = O endereço para onde o pedido foi não é um endereço de e-mail.
 basket-lines = Linhas
 basket-add-line = Acrescentar uma linha
 basket-lines-none = Ainda sem linhas.

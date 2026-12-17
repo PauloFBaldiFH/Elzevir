@@ -625,7 +625,7 @@ pub(crate) async fn add(
         today: today(&state),
     };
     match send(&opened, command).await {
-        Ok(Ok(BasketOutput::Saved { id, .. })) => {
+        Ok(Ok(BasketOutput::Saved { id, .. } | BasketOutput::OrderMailed(id))) => {
             Redirect::to(&format!("{}?salvo=1", basket_page(id))).into_response()
         }
         Ok(Err(refusal)) => new_page(&state, &opened, vendor, &posted, Some(refusal)).await,
@@ -994,7 +994,7 @@ async fn changed(
     posted: Option<Posted>,
 ) -> Response {
     match send(opened, command).await {
-        Ok(Ok(BasketOutput::Saved { .. })) => {
+        Ok(Ok(BasketOutput::Saved { .. } | BasketOutput::OrderMailed(_))) => {
             Redirect::to(&format!("{}?{flag}=1", basket_page(id))).into_response()
         }
         Ok(Err(BasketChangeRefusal::Unknown(_))) => StatusCode::NOT_FOUND.into_response(),

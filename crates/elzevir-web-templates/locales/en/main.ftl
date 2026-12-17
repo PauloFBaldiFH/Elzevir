@@ -1582,6 +1582,7 @@ notices-text-suggestion-rejected = Purchase suggestion declined
 notices-text-suggestion-ordered = Purchase suggestion ordered
 notices-text-suggestion-available = Purchase suggestion available
 notices-text-claim = Claim of serial issues to a vendor
+notices-text-order = Order sent to a vendor
 notices-text-serial-alert = New serial issue
 notices-text-own = library text
 notices-text-built-in = built-in text
@@ -2829,6 +2830,15 @@ notice-claim-body =
     We have not received the issues below. Please send them, or tell us when they will be sent.
 
     { $issues }
+
+    Thank you.
+notice-order-subject = Order { $basket }
+notice-order-body =
+    To { $vendor },
+
+    Please order for the library:
+
+    { $lines }
 
     Thank you.
 notice-mobile-suggestion-accepted = { $library }: your suggestion { $title } was accepted.
@@ -5949,6 +5959,9 @@ basket-error-not-closed = This basket is open, so there is nothing to reopen.
 basket-error-standing = A standing basket stays open and is never closed.
 basket-error-no-lines = A basket without lines cannot be closed.
 basket-error-uncertain-price = A line's price is marked uncertain. Confirm the price before closing the basket.
+basket-error-nothing-to-order = No line is new or ordered, so there is nothing to order.
+basket-error-no-orders-contact = The vendor has no contact marked to receive orders.
+basket-error-mail-address = The address the order went to does not read as an e-mail address.
 basket-lines = Lines
 basket-add-line = Add a line
 basket-lines-none = No lines yet.

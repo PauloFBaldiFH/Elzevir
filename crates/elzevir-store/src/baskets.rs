@@ -7,7 +7,7 @@
 
 use elzevir_app::baskets::{
     BasketChangeRefusal, BasketCommand, BasketCount, BasketHeader, BasketId, BasketLine,
-    BasketOutput, Baskets, BasketsError, StoredBasket,
+    BasketOutput, Baskets, BasketsError, OrderMailed, StoredBasket,
 };
 use std::collections::BTreeMap;
 
@@ -73,6 +73,9 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &BasketCommand) -> Checked<WriteO
         BasketCommand::Reopen { id, row_version } => {
             let current = current(connection, *id, *row_version, manager.as_ref())?;
             reopen(connection, *id, &current)?
+        }
+        BasketCommand::RecordOrderMail { id, sent_at, to } => {
+            record_order_mail(connection, tx.actor(), *id, manager.as_ref(), *sent_at, to)?
         }
     };
     Ok(WriteOutput::Baskets(output))
@@ -410,6 +413,50 @@ fn reopen(connection: &Connection, id: BasketId, current: &Current) -> Checked<B
     Ok(BasketOutput::Saved { id, row_version })
 }
 
+/// Records that the order of basket `id` went to `to` at `sent_at`, sent by `actor`
+/// (item 8). The e-mail went before, so no version is checked; the basket must still
+/// exist and be `manager`'s.
+fn record_order_mail(
+    connection: &Connection,
+    actor: Option<i64>,
+    id: BasketId,
+    manager: Option<&Manager>,
+    sent_at: jiff::Timestamp,
+    to: &str,
+) -> Checked<BasketOutput> {
+    let to = to.trim();
+    if to.is_empty() || to.chars().count() > MAX_ADDRESS {
+        return Err(refused(BasketChangeRefusal::MailAddress));
+    }
+    let creator: Option<Option<i64>> = connection
+        .query_row(
+            "SELECT creator_id FROM baskets WHERE id = ?1",
+            [id.0],
+            |row| row.get(0),
+        )
+        .optional()
+        .map_err(storage)?;
+    let Some(creator) = creator else {
+        return Err(refused(BasketChangeRefusal::Unknown(id)));
+    };
+    if let Some(manager) = manager
+        && !manager.manages(connection, id, creator.map(StaffId))?
+    {
+        return Err(refused(BasketChangeRefusal::NotYours));
+    }
+    connection
+        .execute(
+            "INSERT INTO basket_order_mails (basket_id, sent_at, staff_id, recipient)
+             VALUES (?1, ?2, ?3, ?4)",
+            params![id.0, sent_at.to_string(), actor, to],
+        )
+        .map_err(storage)?;
+    Ok(BasketOutput::OrderMailed(id))
+}
+
+/// Most characters of an e-mail address (RFC 5321's path, less its brackets).
+const MAX_ADDRESS: usize = 254;
+
 /// Gives every line of basket `id` that is neither complete nor cancelled `status`, a new
 /// version for those it changes.
 fn set_line_status(connection: &Connection, id: BasketId, status: LineStatus) -> Checked<()> {
@@ -544,6 +591,7 @@ fn read_basket(
                     users: Vec::new(),
                     created_on: day(row, 12)?,
                     closed_on: closed_day(row, 13)?,
+                    order_mail: None,
                 })
             },
         )
@@ -552,7 +600,32 @@ fn read_basket(
         return Ok(None);
     };
     basket.users = read_users(connection, id)?;
+    basket.order_mail = read_order_mail(connection, id)?;
     Ok(Some(basket))
+}
+
+/// The last e-mail of basket `id`'s order (item 8).
+fn read_order_mail(
+    connection: &Connection,
+    id: BasketId,
+) -> Result<Option<OrderMailed>, rusqlite::Error> {
+    connection
+        .query_row(
+            "SELECT sent_at, recipient FROM basket_order_mails WHERE basket_id = ?1
+             ORDER BY id DESC LIMIT 1",
+            [id.0],
+            |row| {
+                let text: String = row.get(0)?;
+                let sent_at = text.parse().map_err(|error| {
+                    rusqlite::Error::FromSqlConversionFailure(0, Type::Text, Box::new(error))
+                })?;
+                Ok(OrderMailed {
+                    sent_at,
+                    to: row.get(1)?,
+                })
+            },
+        )
+        .optional()
 }
 
 fn unavailable(error: &impl std::fmt::Display) -> BasketsError {
