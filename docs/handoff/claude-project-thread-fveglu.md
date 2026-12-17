@@ -18,9 +18,7 @@ report). Done when the checks in CLAUDE.md pass and the PR is ready.
 
 ## Next
 
-1. When PR #1124 (lane 11.6, migration 200 `order_claims.sql`) merges, merge main and
-   move this migration to 201 (schema list order, rewind headers and DROPs, digest list,
-   schema test name, .sql header).
+1. Done: #1124 took migration 200; this one is now 201 after the merge of main.
 2. Run clippy, the whole suite and `cargo xtask ci`; delete this file; mark ready.
 
 ## Decisions

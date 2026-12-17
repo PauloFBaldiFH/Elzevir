@@ -2693,12 +2693,13 @@ document.addEventListener("click", async (event) => {
   const dialog = document.querySelector("dialog.identifier-review");
   if (!dialog || dialog.open) return;
   const status = dialog.querySelector('[role="status"]');
-  const list = dialog.querySelector("ol");
+  const form = dialog.querySelector("template").content.querySelector("form").cloneNode(true);
+  const list = form.querySelector("ol");
   const controller = new AbortController();
   dialog.addEventListener("close", () => {
     controller.abort();
     status.textContent = "";
-    list.replaceChildren();
+    form.remove();
   }, { once: true });
   dialog.showModal();
   dialog.scrollTop = 0;
@@ -2719,6 +2720,7 @@ document.addEventListener("click", async (event) => {
     }
     const { summary, findings } = await response.json();
     if (!active()) return;
+    const offer = offerCorrections(dialog, form, token, active);
     list.replaceChildren(...findings.map(({ href, title, label, message, correctable, instance, version, position }) => {
       const item = document.createElement("li");
       const link = document.createElement("a");
@@ -2729,94 +2731,141 @@ document.addEventListener("click", async (event) => {
       const note = document.createElement("p");
       note.textContent = message;
       item.append(link, note);
-      if (correctable) offerCorrection(dialog, item, { instance, version, position }, token, active);
+      if (correctable) offer(item, { instance, version, position });
       return item;
     }));
+    dialog.append(form);
     status.textContent = summary;
   } catch {
     if (active()) status.textContent = dialog.dataset.failed;
   }
 });
 
-// The browser never supplies the replacement again at approval.
-function offerCorrection(dialog, item, row, csrf, active) {
+// One pending decision per session. Only the server's token returns at approval.
+function offerCorrections(dialog, form, csrf, active) {
   const template = dialog.querySelector("template").content;
-  const open = template.querySelector("button").cloneNode(true);
-  item.append(open);
-  open.onclick = () => {
-    const form = template.querySelector("form").cloneNode(true);
-    const input = form.querySelector("input");
-    const reject = form.querySelector(".identifier-reject");
-    const approve = form.querySelector(".identifier-approve");
-    const alert = form.querySelector('[role="alert"]');
-    const post = body => fetch("/equipe/acervo/lote/identificadores/proposta", {
-      method: "POST", referrerPolicy: "no-referrer",
-      headers: { "content-type": "application/json", "x-elzevir-csrf": csrf },
-      body: JSON.stringify(body),
+  const list = form.querySelector("ol");
+  const compare = form.querySelector('[type="submit"]');
+  const section = form.querySelector("section");
+  const reject = form.querySelector(".identifier-reject");
+  const approve = form.querySelector(".identifier-approve");
+  const alert = form.querySelector('[role="alert"]');
+  const choices = new Map();
+  const buttons = new Map();
+  const post = body => fetch("/equipe/acervo/lote/identificadores/proposta", {
+    method: "POST", referrerPolicy: "no-referrer",
+    headers: { "content-type": "application/json", "x-elzevir-csrf": csrf },
+    body: JSON.stringify(body),
+  });
+  let token;
+  const discard = () => {
+    if (token) post({ action: "reject", token }).catch(() => {
+      // An abandoned token expires on the server.
     });
-    let token;
-    const discard = () => token && post({ action: "reject", token }).catch(() => {
-      // A discarded token cannot approve itself and expires on the server.
-    });
-    dialog.addEventListener("close", discard, { once: true });
-    const buttons = dialog.querySelectorAll(".identifier-correct");
-    buttons.forEach(button => { button.disabled = true; });
-    item.append(form);
-    form.hidden = false;
-    input.focus();
-    reject.onclick = () => {
-      dialog.removeEventListener("close", discard);
+    token = null;
+  };
+  dialog.addEventListener("close", discard, { once: true });
+  function refresh(busy = false) {
+    compare.hidden = !choices.size;
+    compare.disabled = busy;
+    for (const [button, instance] of buttons) {
+      button.disabled = busy || choices.size >= 5 || choices.has(instance);
+    }
+    for (const { input, remove } of choices.values()) {
+      input.disabled = remove.disabled = busy;
+    }
+  }
+  reject.onclick = () => {
+    discard();
+    section.hidden = true;
+    section.querySelector("ol").replaceChildren();
+    for (const { fields, open } of choices.values()) {
+      fields.remove();
+      open.hidden = false;
+    }
+    choices.clear();
+    refresh();
+    list.hidden = false;
+    dialog.querySelector("[autofocus]").focus();
+  };
+  form.onsubmit = async event => {
+    event.preventDefault();
+    if (compare.disabled || !choices.size) return;
+    refresh(true);
+    alert.textContent = "";
+    const rows = Array.from(choices.values(), ({ row, input }) => ({ ...row, value: input.value }));
+    try {
+      const reply = await post({ action: "batch", rows });
+      if (!reply.ok) {
+        alert.textContent = reply.status === 422 ? form.dataset.invalid
+          : reply.status === 409 ? form.dataset.conflict : dialog.dataset.failed;
+      } else {
+        const preview = await reply.json();
+        token = preview.token;
+        if (!active()) return discard();
+        section.querySelector("p").textContent = preview.summary;
+        section.querySelector("ol").replaceChildren(...preview.rows.map(row => {
+          const item = document.createElement("li");
+          item.textContent = [row.title, row.label, row.scheme].filter(Boolean).join(" · ");
+          const values = template.querySelector("dl").cloneNode(true);
+          const [before, after] = values.querySelectorAll("dd");
+          before.textContent = row.before;
+          after.textContent = row.after;
+          item.append(values);
+          return item;
+        }));
+        compare.hidden = list.hidden = true;
+        section.hidden = false;
+        reject.focus();
+        return;
+      }
+    } catch {
       discard();
-      form.remove();
-      buttons.forEach(button => { button.disabled = false; });
-      open.focus();
-    };
-    form.onsubmit = async event => {
-      event.preventDefault();
-      if (input.disabled) return;
-      input.disabled = true;
-      alert.textContent = "";
-      try {
-        const reply = await post({ action: "preview", ...row, value: input.value });
-        if (!reply.ok) {
-          alert.textContent = reply.status === 422 ? form.dataset.invalid
-            : reply.status === 409 ? form.dataset.conflict : dialog.dataset.failed;
-        } else {
-          const preview = await reply.json();
-          token = preview.token;
-          if (!active() || !form.isConnected) return discard();
-          const [before, after] = form.querySelectorAll("dd");
-          before.textContent = preview.before;
-          after.textContent = preview.after;
-          form.querySelector("div").hidden = true;
-          form.querySelector("section").hidden = false;
-          reject.focus();
-          return;
-        }
-      } catch {
-        alert.textContent = dialog.dataset.failed;
-      }
-      input.disabled = false;
-      if (active() && form.isConnected) input.focus();
-    };
-    approve.onclick = async () => {
-      if (!token || !active()) return;
-      const request = { action: "approve", token };
-      token = null;
-      approve.disabled = reject.disabled = true;
-      let outcome = form.dataset.uncertain;
-      try {
-        const reply = await post(request);
-        if (reply.ok) outcome = form.dataset.saved;
-        else if (reply.status === 409) outcome = form.dataset.conflict;
-        else if (reply.status === 403) outcome = dialog.dataset.failed;
-      } catch {
-        // The writer may have committed before the reply was lost.
-      }
-      if (!active()) return;
-      dialog.querySelector("ol").replaceChildren();
-      dialog.querySelector('[role="status"]').textContent = outcome;
-      dialog.querySelector("[autofocus]").focus();
+      alert.textContent = dialog.dataset.failed;
+    }
+    refresh();
+    if (active()) list.querySelector("input:enabled")?.focus();
+  };
+  approve.onclick = async () => {
+    if (!token || !active()) return;
+    const request = { action: "approve", token };
+    token = null;
+    approve.disabled = reject.disabled = true;
+    let outcome = form.dataset.uncertain;
+    try {
+      const reply = await post(request);
+      if (reply.ok) outcome = form.dataset.saved;
+      else if (reply.status === 409) outcome = form.dataset.conflict;
+      else if (reply.status === 403) outcome = dialog.dataset.failed;
+    } catch {
+      // The writer may have committed before the reply was lost.
+    }
+    if (!active()) return;
+    form.remove();
+    dialog.querySelector('[role="status"]').textContent = outcome;
+    dialog.querySelector("[autofocus]").focus();
+  };
+  return (item, row) => {
+    const open = template.querySelector(".identifier-correct").cloneNode(true);
+    buttons.set(open, row.instance);
+    item.append(open);
+    open.onclick = () => {
+      const fields = template.querySelector("div").cloneNode(true);
+      const input = fields.querySelector("input");
+      const remove = fields.querySelector("button");
+      choices.set(row.instance, { row, input, remove, fields, open });
+      open.hidden = true;
+      fields.hidden = false;
+      item.append(fields);
+      refresh();
+      input.focus();
+      remove.onclick = () => {
+        choices.delete(row.instance);
+        fields.remove();
+        open.hidden = false;
+        refresh();
+        open.focus();
+      };
     };
   };
 }

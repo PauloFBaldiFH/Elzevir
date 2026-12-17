@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: GPL-3.0-or-later
--- 200: invoices' adjustments and the library's reasons for them
+-- 201: invoices' adjustments and the library's reasons for them
 -- (docs/specs/acquisitions/receiving.md, items 6 and 7). An adjustment has an amount in
 -- millionths that may be negative (a credit), the name of its reason as the list named
 -- it then, a note of up to 2,000 characters, the fund it is charged to and whether it

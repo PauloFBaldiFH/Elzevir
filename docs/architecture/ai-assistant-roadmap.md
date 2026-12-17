@@ -643,3 +643,20 @@ The additive edit and command variants affect the SQLite editor, writer
 dispatch, audit kind, history and staff test editor. Existing command
 formats and the regular Instance edit endpoint remain unchanged. No new
 model, permission, provider, schema or general batch approval path is needed.
+
+### IA9c approval of selected corrections
+
+Rechecked IA9b (#1087) on `e59458de` and concurrent Studio, import
+and acquisitions work. Only unrelated translation keys overlapped.
+[Selected corrections](../specs/catalog/batch.md#verified-subset-ia9c)
+reuse the login session, staff editor and IA9b writer checks. The operator
+chooses the subset before comparison and transcribes each full number
+from the publication. Five editions fit the existing request budget.
+One change per edition avoids competing edits against the same revision.
+
+The additional edit, command and result variants cover the staff HTTP
+adapter, SQLite editor, audit kind, Instance history and test editor.
+Single-row command and response formats stay intact. A batch has one
+decision, one transaction and one history event across all affected
+editions. Any conflict requires another review. No model participates
+in transcription, permission checks or execution.

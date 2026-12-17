@@ -15,6 +15,7 @@ pub mod contract;
 pub mod currency;
 pub mod fund;
 pub mod invoice;
+pub mod late_order;
 pub mod order_line;
 pub mod order_price;
 pub mod purchasing;

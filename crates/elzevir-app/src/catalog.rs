@@ -72,6 +72,8 @@ pub enum CatalogCommand {
     UpdateInstance(Box<InstanceUpdate>),
     /// One verified transcription from the staff identifier review.
     ConfirmIdentifier(Box<crate::batch::identifiers::Correction>),
+    /// A single decision covering verified transcriptions on distinct Instances.
+    ConfirmIdentifiers(Vec<crate::batch::identifiers::Correction>),
     /// Adds an Instance, without Items, to an existing Work
     /// (docs/specs/catalog/record-creation.md).
     AddInstance(Box<NewInstanceOfWork>),
@@ -1042,6 +1044,8 @@ impl ItemData {
 /// What a catalog command created.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum CatalogOutput {
+    /// Editions whose verified identifier corrections committed together.
+    IdentifiersConfirmed(Vec<InstanceId>),
     /// A branch was created.
     Branch(BranchId),
     /// A circulation policy was created.

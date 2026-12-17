@@ -6,9 +6,10 @@ use axum::extract::State;
 use axum::http::{HeaderMap, StatusCode, header};
 use axum::response::IntoResponse;
 use elzevir_app::batch::identifiers::{self, Finding, Issue, ReviewError};
-use elzevir_app::editing::IssnReview;
+use elzevir_app::editing::{Edit, IssnReview};
 use elzevir_app::listing::FamilyHead;
 use elzevir_app::staff::{Permission, StaffIdentity};
+use elzevir_domain::catalog::InstanceId;
 use elzevir_web_templates::I18n;
 use serde_json::{Value, json};
 
@@ -119,14 +120,7 @@ fn row(t: &I18n, finding: &Finding) -> Value {
     };
     let instance = finding.instance.0.to_string();
     let version = finding.version.to_string();
-    let label = t.get_texts(
-        "identifier-review-row",
-        &[
-            ("instance", &instance),
-            ("version", &version),
-            ("position", &finding.position.to_string()),
-        ],
-    );
+    let label = row_label(t, &instance, &version, finding.position);
     let correctable = matches!(
         finding.issue,
         Issue::Isbn(Some(_)) | Issue::Issn(IssnReview::Mismatch { .. })
@@ -135,27 +129,39 @@ fn row(t: &I18n, finding: &Finding) -> Value {
         "position": finding.position, "href": href, "label": label, "message": message})
 }
 
+fn row_label(t: &I18n, instance: &str, version: &str, position: usize) -> String {
+    t.get_texts(
+        "identifier-review-row",
+        &[
+            ("instance", instance),
+            ("version", version),
+            ("position", &position.to_string()),
+        ],
+    )
+}
+
+#[derive(serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct Transcription {
+    instance: String,
+    version: String,
+    position: usize,
+    value: String,
+}
+
 #[derive(serde::Deserialize)]
 #[serde(tag = "action", rename_all = "lowercase", deny_unknown_fields)]
 pub(crate) enum Proposal {
-    Preview {
-        instance: String,
-        version: String,
-        position: usize,
-        value: String,
-    },
-    Reject {
-        token: String,
-    },
-    Approve {
-        token: String,
-    },
+    Preview(Transcription),
+    Batch { rows: Vec<Transcription> },
+    Reject { token: String },
+    Approve { token: String },
 }
 
 enum Decision {
     Preview(Value),
     Reject,
-    Approve(Box<identifiers::Correction>),
+    Approve(Vec<identifiers::Correction>),
 }
 
 pub(crate) async fn proposal(
@@ -165,8 +171,6 @@ pub(crate) async fn proposal(
 ) -> Result<axum::response::Response, StatusCode> {
     use crate::staff::{SESSION_COOKIE, cookie};
     use StatusCode as Status;
-    use elzevir_app::editing::Edit;
-    use elzevir_domain::catalog::InstanceId;
 
     let session = editing::authorize(&state, &headers)?;
     let id = cookie(&headers, SESSION_COOKIE).ok_or(Status::UNAUTHORIZED)?;
@@ -176,41 +180,8 @@ pub(crate) async fn proposal(
     let decision = tokio::task::spawn_blocking(move || {
         check_directory(&source, &operator)?;
         match request {
-            Proposal::Preview {
-                instance,
-                version,
-                position,
-                value,
-            } => {
-                let instance = InstanceId(instance.parse().map_err(|_| Status::BAD_REQUEST)?);
-                let view = source
-                    .inner
-                    .opac
-                    .catalog
-                    .instance(instance)
-                    .map_err(|_| Status::SERVICE_UNAVAILABLE)?
-                    .ok_or(Status::CONFLICT)?;
-                if view.id != instance || view.version.to_string() != version {
-                    return Err(Status::CONFLICT);
-                }
-                let expires = jiff::Timestamp::now().as_second() + 600;
-                let correction =
-                    identifiers::Correction::prepare(&view, position, &value, operator.id, expires)
-                        .ok_or(Status::UNPROCESSABLE_ENTITY)?;
-                check_directory(&source, &operator)?;
-                let token =
-                    crate::security::random_token().map_err(|_| Status::SERVICE_UNAVAILABLE)?;
-                let preview =
-                    json!({"before":correction.before,"after":correction.after,"token":token});
-                source
-                    .inner
-                    .sessions
-                    .with_correction(&id, &operator, |slot| {
-                        *slot = Some((token, Box::new(correction)));
-                    })
-                    .ok_or(Status::FORBIDDEN)?;
-                Ok(Decision::Preview(preview))
-            }
+            Proposal::Preview(row) => preview(&source, &operator, &id, vec![row], true),
+            Proposal::Batch { rows } => preview(&source, &operator, &id, rows, false),
             Proposal::Reject { token } | Proposal::Approve { token } => {
                 let change = source
                     .inner
@@ -227,7 +198,8 @@ pub(crate) async fn proposal(
                     })
                     .ok_or(Status::FORBIDDEN)?
                     .ok_or(Status::CONFLICT)?;
-                if change.expires <= jiff::Timestamp::now().as_second() {
+                let now = jiff::Timestamp::now().as_second();
+                if change.iter().any(|row| row.expires <= now) {
                     return Err(Status::CONFLICT);
                 }
                 Ok(if approve {
@@ -245,10 +217,78 @@ pub(crate) async fn proposal(
     }
     let reply = match decision {
         Decision::Preview(preview) => Json(preview).into_response(),
-        Decision::Approve(change) => {
-            editing::apply(&state, &session, Edit::ConfirmIdentifier(change)).await
+        Decision::Approve(mut changes) => {
+            let edit = if changes.len() == 1 {
+                Edit::ConfirmIdentifier(Box::new(changes.pop().ok_or(Status::CONFLICT)?))
+            } else {
+                Edit::ConfirmIdentifiers(changes)
+            };
+            editing::apply(&state, &session, edit).await
         }
         Decision::Reject => Status::NO_CONTENT.into_response(),
     };
     Ok(([(header::CACHE_CONTROL, "private, no-store")], reply).into_response())
+}
+
+fn preview(
+    state: &AppState,
+    operator: &StaffIdentity,
+    id: &str,
+    rows: Vec<Transcription>,
+    singleton: bool,
+) -> Result<Decision, StatusCode> {
+    use StatusCode as Status;
+    if !(1..=identifiers::MAX_CORRECTIONS).contains(&rows.len()) {
+        return Err(Status::UNPROCESSABLE_ENTITY);
+    }
+    let t = &state.inner.i18n;
+    let expires = jiff::Timestamp::now().as_second() + 600;
+    let mut changes = Vec::with_capacity(rows.len());
+    let mut comparisons = Vec::with_capacity(rows.len());
+    for row in rows {
+        let instance = InstanceId(row.instance.parse().map_err(|_| Status::BAD_REQUEST)?);
+        let view = state
+            .inner
+            .opac
+            .catalog
+            .instance(instance)
+            .map_err(|_| Status::SERVICE_UNAVAILABLE)?
+            .ok_or(Status::CONFLICT)?;
+        if view.id != instance || view.version.to_string() != row.version {
+            return Err(Status::CONFLICT);
+        }
+        let change =
+            identifiers::Correction::prepare(&view, row.position, &row.value, operator.id, expires)
+                .ok_or(Status::UNPROCESSABLE_ENTITY)?;
+        let label = row_label(t, &instance.0.to_string(), &row.version, row.position);
+        comparisons.push(json!({
+            "title": view.title.chars().take(180).collect::<String>(), "label": label,
+            "scheme": t.get(crate::record_fields::identifier_key(change.kind)),
+            "before": change.before, "after": change.after
+        }));
+        changes.push(change);
+    }
+    if !identifiers::valid_selection(&changes) {
+        return Err(Status::UNPROCESSABLE_ENTITY);
+    }
+    check_directory(state, operator)?;
+    let token = crate::security::random_token().map_err(|_| Status::SERVICE_UNAVAILABLE)?;
+    let preview = if singleton {
+        let change = changes.first().ok_or(Status::UNPROCESSABLE_ENTITY)?;
+        json!({"before":change.before,"after":change.after,"token":token})
+    } else {
+        let summary = t.get_texts(
+            "identifier-comparison",
+            &[("count", &changes.len().to_string())],
+        );
+        json!({"rows":comparisons,"summary":summary,"token":token})
+    };
+    state
+        .inner
+        .sessions
+        .with_correction(id, operator, |slot| {
+            *slot = Some((token, changes));
+        })
+        .ok_or(Status::FORBIDDEN)?;
+    Ok(Decision::Preview(preview))
 }

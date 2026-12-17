@@ -136,6 +136,8 @@ pub enum Seen {
 pub enum Refusal {
     /// Its identifier matches more than one stored Instance.
     Ambiguous,
+    /// The item member has more copies of it than one page writes.
+    TooManyCopies,
 }
 
 /// Why an already imported row now differs (spec `import-recipe.md`,
@@ -184,9 +186,15 @@ pub enum Outcome {
     },
 }
 
-/// Decides one row from what the catalog showed.
+/// Decides one row from what the catalog showed. A row with more copies
+/// than one page writes is refused whatever the catalog showed.
 #[must_use]
 pub fn classify(row: &ProjectedRow, seen: &Seen, choice: Choice, targets: &[String]) -> Outcome {
+    if row.too_many_items {
+        return Outcome::Refused {
+            reason: Refusal::TooManyCopies,
+        };
+    }
     match seen {
         Seen::Bound {
             instance,
@@ -333,6 +341,9 @@ pub struct Listed {
     /// For `differs`, which side changed, when that is known.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub change: Option<Change>,
+    /// For `refused`, why.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub reason: Option<Refusal>,
 }
 
 /// One `preserve` column in a page review: its header and how many
@@ -380,11 +391,13 @@ impl Review {
                 row: row.row,
                 properties: properties.clone(),
                 change: *change,
+                reason: None,
             }),
-            Outcome::Refused { .. } => self.refused.push(Listed {
+            Outcome::Refused { reason } => self.refused.push(Listed {
                 row: row.row,
                 properties: Vec::new(),
                 change: None,
+                reason: Some(*reason),
             }),
             Outcome::New if self.sample.len() < SAMPLE => self.sample.push(row.record.clone()),
             _ => {}

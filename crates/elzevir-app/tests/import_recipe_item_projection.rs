@@ -136,9 +136,10 @@ fn a_subject_row_carries_its_copy_under_the_title_identity() {
         panic!("the row projects");
     };
     assert_eq!(row.preserved, [["notas".to_owned(), "doação".to_owned()]]);
-    let Some(item) = row.item else {
-        panic!("the row has a copy");
+    let [item] = &row.items[..] else {
+        panic!("the row has one copy");
     };
+    let item = item.clone();
     assert_eq!(item.row, 2);
     assert_eq!(item.external_id, row.external_id);
     assert_eq!(item.external_id, r#"[["id","7"]]"#);
@@ -161,7 +162,7 @@ fn a_subject_row_without_item_cells_has_no_copy() {
     let Ok(Some(row)) = projector.project(3, &cells("8,Ubirajara,,  ,")) else {
         panic!("the row projects");
     };
-    assert_eq!(row.item, None);
+    assert_eq!(row.items, []);
 }
 
 #[test]
@@ -198,11 +199,14 @@ fn item_member_rows_point_to_their_title() {
     assert_eq!(copy.title, r#"[["id","7"],["ano","1899"]]"#);
     assert_eq!(copy.item.external_id, r#"[["tombo","T1"]]"#);
     assert_eq!(copy.item.row, 2);
+    let Some(lineage) = &copy.item.lineage else {
+        panic!("a copy of the item member keeps its source row");
+    };
     assert_eq!(
-        copy.preserved,
+        lineage.preserved,
         [["notas".to_owned(), "estante 3".to_owned()]]
     );
-    assert_eq!(copy.row_sha256.len(), 64);
+    assert_eq!(lineage.row_sha256.len(), 64);
     assert_eq!(
         copy.item.fields.into_iter().collect::<Vec<_>>(),
         [
@@ -211,7 +215,7 @@ fn item_member_rows_point_to_their_title() {
             ("price", "12.50".to_owned())
         ]
     );
-    assert_eq!(title.item, None, "copies come only from the item member");
+    assert_eq!(title.items, [], "copies come only from the item member");
 }
 
 #[test]

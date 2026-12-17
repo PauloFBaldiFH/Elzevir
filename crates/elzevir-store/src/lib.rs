@@ -138,6 +138,7 @@ mod label_batch_reads;
 mod label_batches;
 mod label_designs;
 mod label_reading;
+mod late_orders;
 mod listing;
 mod loan_desk;
 mod loans;
