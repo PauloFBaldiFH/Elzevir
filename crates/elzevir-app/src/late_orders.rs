@@ -411,6 +411,12 @@ pub trait LateOrders: Send + Sync {
     /// [`LateOrdersError::Unavailable`] when storage fails.
     fn waiting_lines(&self) -> Result<Vec<WaitingLine>, LateOrdersError>;
 
+    /// The day of each claim of `line`, oldest first, whatever the line's state (item 14).
+    ///
+    /// # Errors
+    /// [`LateOrdersError::Unavailable`] when storage fails.
+    fn claims_of(&self, line: LineId) -> Result<Vec<Date>, LateOrdersError>;
+
     /// The library's own text of the claim's e-mail (`ORDER_CLAIM`, item 12); `None` keeps
     /// the built-in one.
     ///

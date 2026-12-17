@@ -476,6 +476,21 @@ fn a_claim_goes_by_e_mail_to_the_vendor_and_then_is_recorded() {
         ),
         1
     );
+    // The list counts the claim, and the line's own page shows it with its day.
+    assert_has(
+        body(&sent),
+        "<td class=\"claim-count\" data-label=\"Claims\">1</td>",
+    );
+    let buyer = sign_in(address, "compras");
+    let line = get(address, &buyer, "/equipe/aquisicao/linhas/1");
+    assert_status(&line, 200);
+    assert_has(body(&line), "Claims");
+    assert_has(body(&line), "1: 20");
+    let other = get(address, &buyer, "/equipe/aquisicao/linhas/2");
+    assert!(
+        !body(&other).contains("1: 20"),
+        "a line without claims shows none"
+    );
 }
 
 #[test]

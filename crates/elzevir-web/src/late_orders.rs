@@ -22,7 +22,9 @@ use elzevir_app::vendors::VendorId;
 use elzevir_domain::acquisitions::late_order::{Delay, Window};
 use elzevir_domain::acquisitions::totals::Balance;
 use elzevir_domain::notice_text::NoticeTextKind;
-use elzevir_web_templates::{I18n, LateOrderRow, LateVendorChoice, Notice, StaffLateOrders};
+use elzevir_web_templates::{
+    BasketFact, I18n, LateOrderRow, LateVendorChoice, Notice, StaffLateOrders,
+};
 use jiff::civil::Date;
 use serde::Deserialize;
 
@@ -718,4 +720,32 @@ pub(crate) async fn claim(
         _ => vec![refused(t.get("late-orders-claim-unrecorded"))],
     };
     page(&state, &session, late_orders, &filter, (notices, &[])).await
+}
+
+/// The claims of a stored line as its page shows them: how many and their days, nothing
+/// without claims or when they cannot be read (item 14).
+pub(crate) async fn claim_facts(state: &AppState, line: Option<LineId>) -> Vec<BasketFact> {
+    let (Some(late_orders), Some(line)) = (state.late_orders.clone(), line) else {
+        return Vec::new();
+    };
+    let read = tokio::task::spawn_blocking(move || late_orders.claims_of(line)).await;
+    // The claims add to the line's page; a failed read leaves them out rather than the page.
+    let Ok(Ok(days)) = read else {
+        return Vec::new();
+    };
+    if days.is_empty() {
+        return Vec::new();
+    }
+    let t = &state.inner.i18n;
+    let shown_days: Vec<String> = days.iter().map(|day| shown(t, *day)).collect();
+    vec![BasketFact {
+        label: t.get("late-orders-line-claims"),
+        value: t.get_texts(
+            "late-orders-line-claims-value",
+            &[
+                ("count", &days.len().to_string()),
+                ("days", &shown_days.join(", ")),
+            ],
+        ),
+    }]
 }
