@@ -607,3 +607,21 @@ Explain it without changing save rules or the import detector's exclusion.
 The bounded field check uses the existing catalog edit authorization.
 It reads no record and invokes no model, matching service or writer.
 A checksum is insufficient evidence to change an edition in a batch.
+
+### IA9a review of selected families
+
+IA8b (#1048) passed Main at `d2f94aea`. Rechecked `6efde187` and the
+concurrent import, Studio and TUI changes. They leave the catalog readers
+and selection contract intact.
+
+[Review selected identifiers](../specs/catalog/batch.md#identifier-review-ia9a)
+reuses the staff selection, current permissions and IA8 field evidence.
+The family link, edition revision and row position let the operator check
+a finding against the publication. The review neither persists proposals
+nor sends records to a provider. Separate reader calls can detect a
+revision mismatch but do not provide a snapshot of the entire selection.
+
+A future write needs independently verified values, an explicit decision
+bound to the exact changes, and permission and revision checks at commit.
+Use the native writer with audit, recovery and duplicate prevention before
+offering such a decision.

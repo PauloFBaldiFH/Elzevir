@@ -204,3 +204,40 @@ async fn selected_identifiers_reject_stale_or_invalid_requests_in_full() {
     let json: serde_json::Value = serde_json::from_str(&body(clean).await).unwrap();
     assert_eq!(json["findings"], serde_json::json!([]));
 }
+
+#[test]
+fn selected_identifiers_require_matching_revisions_and_bound_the_whole_review() {
+    use elzevir_app::batch::identifiers::{ReviewError, review as inspect};
+    use elzevir_domain::catalog::HubId;
+
+    let catalog = catalog_with_record();
+    let mut listing = common::Families(vec![family(1, "A", false)]);
+    let review =
+        |listing: &common::Families, name: &str| inspect(listing, &catalog, &[name.into()]);
+    for name in ["w0", "w01", "h0", "w-1"] {
+        assert!(matches!(review(&listing, name), Err(ReviewError::Invalid)));
+    }
+    listing.0[0].works[0].instances[0].version += 1;
+    assert!(matches!(review(&listing, "w1"), Err(ReviewError::Stale)));
+    listing.0[0].works[0].instances[0].version -= 1;
+    listing.0[0].cursor.head = FamilyHead::Hub(HubId(9));
+    assert!(matches!(review(&listing, "h9"), Err(ReviewError::Stale)));
+    let set_rows = |kind, count| {
+        let mut records = catalog.records.lock().unwrap();
+        let view = &mut records.get_mut(&10).unwrap().1;
+        view.hub = Some(HubId(9));
+        view.identifiers = vec![(kind, "bad".into()); count];
+    };
+    set_rows(IdentifierKind::Lccn, 1000);
+    assert_eq!(review(&listing, "h9").unwrap().checked, 0);
+    set_rows(IdentifierKind::Lccn, 1001);
+    assert!(matches!(review(&listing, "h9"), Err(ReviewError::TooLarge)));
+    set_rows(IdentifierKind::Issn, 101);
+    assert!(matches!(review(&listing, "h9"), Err(ReviewError::TooLarge)));
+    set_rows(IdentifierKind::Issn, 100);
+    assert_eq!(review(&listing, "h9").unwrap().findings.len(), 100);
+    set_rows(IdentifierKind::Issn, 0);
+    let instances = &mut listing.0[0].works[0].instances;
+    instances.resize(61, instances[0].clone());
+    assert!(matches!(review(&listing, "h9"), Err(ReviewError::TooLarge)));
+}

@@ -13,8 +13,12 @@ and catalog readers, field checks, staff authorization and consumers.
 HTTP tests failed with the expected missing route (404). Chromium timed
 out waiting for the action on the unmodified catalog.
 
+a31635e4 recorded the specification and failing tests. Added the read-only
+review, directory checks, staff dialog, language keys and limit tests.
+The 62 Python tests passed. Rust and workspace checks are running.
+
 ## Next
-Implement the review. Check
+Check
 the workspace, browser and integration before removing this file.
 
 ## Decisions

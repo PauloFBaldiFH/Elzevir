@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Batch actions on the families selected in the listing (docs/specs/catalog/batch.md).
 
+pub(crate) mod identifiers;
+
 use std::sync::Arc;
 
 use axum::Json;
