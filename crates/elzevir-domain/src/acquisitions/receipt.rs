@@ -1,0 +1,203 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//! Which order lines wait to be received and what a receipt does to one: receive it in
+//! full or split it (docs/specs/acquisitions/receiving.md, items 11, 12 and 15). The
+//! prices of the receipt are in [`super::receiving_price`].
+
+use serde::{Deserialize, Serialize};
+
+use super::order_line::{LineStatus, MAX_QUANTITY};
+
+/// Most copies one receipt of a standing line takes (item 12).
+pub const MAX_STANDING_COPIES: u16 = MAX_QUANTITY;
+
+/// What a receipt needs to know of a line.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Receivable {
+    /// The line's status.
+    pub status: LineStatus,
+    /// Copies ordered.
+    pub quantity: u16,
+    /// Copies received.
+    pub received: u16,
+    /// Whether its basket is a standing one.
+    pub standing: bool,
+}
+
+/// What a receipt does to the line (item 12).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ReceiptShape {
+    /// The line itself is received: every copy it still orders came.
+    InFull,
+    /// The line keeps `left` copies, still awaited, and a new line split from it takes
+    /// the copies received, with `quantity` copies ordered.
+    Split {
+        /// The copies the line keeps.
+        left: u16,
+        /// The quantity of the new line: the copies received, or 1 in a standing basket.
+        quantity: u16,
+    },
+}
+
+/// Why a receipt was refused (items 11 and 12).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, thiserror::Error)]
+pub enum ReceiptRefusal {
+    /// The line does not wait to be received.
+    #[error("the line does not wait to be received")]
+    NotAwaited,
+    /// No copies received.
+    #[error("a receipt takes at least one copy")]
+    NoCopies,
+    /// More copies than the line still awaits, or than a standing receipt takes.
+    #[error("the line awaits at most {most} copies")]
+    TooMany {
+        /// The most copies the receipt may take.
+        most: u16,
+    },
+}
+
+impl ReceiptRefusal {
+    /// The Fluent key that explains it.
+    #[must_use]
+    pub const fn message_key(self) -> &'static str {
+        match self {
+            Self::NotAwaited => "receipt-error-not-awaited",
+            Self::NoCopies => "receipt-error-no-copies",
+            Self::TooMany { .. } => "receipt-error-too-many",
+        }
+    }
+}
+
+impl Receivable {
+    /// Whether the line waits to be received: ordered or partly received (its basket
+    /// closed), or new too in a standing basket, with fewer copies received than ordered.
+    ///
+    /// Koha: `Koha::Acquisition::Orders::filter_by_active`.
+    #[must_use]
+    pub fn awaits(&self) -> bool {
+        let status = match self.status {
+            LineStatus::Ordered | LineStatus::PartlyReceived => true,
+            LineStatus::New => self.standing,
+            LineStatus::Complete | LineStatus::Cancelled => false,
+        };
+        status && self.received < self.quantity
+    }
+
+    /// The most copies one receipt takes: those still awaited, or up to
+    /// [`MAX_STANDING_COPIES`] for a standing line, which is received again and again.
+    #[must_use]
+    pub const fn most_copies(&self) -> u16 {
+        if self.standing {
+            MAX_STANDING_COPIES
+        } else {
+            self.quantity.saturating_sub(self.received)
+        }
+    }
+
+    /// What receiving `copies` does to the line. A standing line is always split and
+    /// keeps one copy; any other line is received in full when `copies` are all it still
+    /// awaits, and split otherwise.
+    ///
+    /// Koha: `C4::Acquisition::ModReceiveOrder`, and `Koha::Acquisition::Order::store`,
+    /// which sets the quantity of a standing basket's line to 1.
+    ///
+    /// # Errors
+    /// [`ReceiptRefusal::NotAwaited`] for a line that does not wait,
+    /// [`ReceiptRefusal::NoCopies`] for none, and [`ReceiptRefusal::TooMany`] above
+    /// [`Self::most_copies`].
+    pub fn receive(&self, copies: u16) -> Result<ReceiptShape, ReceiptRefusal> {
+        if !self.awaits() {
+            return Err(ReceiptRefusal::NotAwaited);
+        }
+        if copies == 0 {
+            return Err(ReceiptRefusal::NoCopies);
+        }
+        let most = self.most_copies();
+        if copies > most {
+            return Err(ReceiptRefusal::TooMany { most });
+        }
+        Ok(if self.standing {
+            ReceiptShape::Split {
+                left: 1,
+                quantity: 1,
+            }
+        } else if copies == most {
+            ReceiptShape::InFull
+        } else {
+            ReceiptShape::Split {
+                left: most - copies,
+                quantity: copies,
+            }
+        })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn line(status: LineStatus, quantity: u16, received: u16, standing: bool) -> Receivable {
+        Receivable {
+            status,
+            quantity,
+            received,
+            standing,
+        }
+    }
+
+    #[test]
+    fn ordered_and_partly_received_lines_wait_and_new_ones_only_when_standing() {
+        assert!(line(LineStatus::Ordered, 3, 0, false).awaits());
+        assert!(line(LineStatus::PartlyReceived, 3, 0, false).awaits());
+        assert!(!line(LineStatus::New, 3, 0, false).awaits());
+        assert!(line(LineStatus::New, 1, 0, true).awaits());
+        assert!(!line(LineStatus::Complete, 3, 3, false).awaits());
+        assert!(!line(LineStatus::Cancelled, 3, 0, false).awaits());
+        // Every copy received, whatever the status says.
+        assert!(!line(LineStatus::Ordered, 3, 3, false).awaits());
+    }
+
+    #[test]
+    fn receiving_some_copies_splits_the_line_and_the_rest_receives_it() {
+        let ordered = line(LineStatus::Ordered, 5, 0, false);
+        assert_eq!(
+            ordered.receive(2),
+            Ok(ReceiptShape::Split {
+                left: 3,
+                quantity: 2
+            })
+        );
+        let rest = line(LineStatus::PartlyReceived, 3, 0, false);
+        assert_eq!(rest.receive(3), Ok(ReceiptShape::InFull));
+    }
+
+    #[test]
+    fn a_standing_line_is_always_split_and_keeps_one_copy() {
+        let standing = line(LineStatus::New, 1, 0, true);
+        let split = Ok(ReceiptShape::Split {
+            left: 1,
+            quantity: 1,
+        });
+        assert_eq!(standing.receive(1), split);
+        assert_eq!(standing.receive(MAX_STANDING_COPIES), split);
+    }
+
+    #[test]
+    fn a_receipt_takes_from_one_copy_to_those_awaited() {
+        let ordered = line(LineStatus::Ordered, 4, 0, false);
+        assert_eq!(ordered.receive(0), Err(ReceiptRefusal::NoCopies));
+        assert_eq!(ordered.receive(5), Err(ReceiptRefusal::TooMany { most: 4 }));
+        let standing = line(LineStatus::Ordered, 1, 0, true);
+        assert_eq!(
+            standing.receive(MAX_STANDING_COPIES + 1),
+            Err(ReceiptRefusal::TooMany {
+                most: MAX_STANDING_COPIES
+            })
+        );
+        let done = line(LineStatus::Complete, 4, 4, false);
+        assert_eq!(done.receive(1), Err(ReceiptRefusal::NotAwaited));
+        assert_eq!(
+            ReceiptRefusal::TooMany { most: 4 }.message_key(),
+            "receipt-error-too-many"
+        );
+    }
+}
