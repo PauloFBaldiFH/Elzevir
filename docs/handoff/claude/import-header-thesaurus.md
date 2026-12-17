@@ -11,12 +11,12 @@ the checks pass.
 ## Done
 
 - Branch cut from `origin/main` after #1042.
+- Thesaurus file, `import/thesaurus.rs`, both callers, `tests/import_thesaurus.rs`,
+  spec notes; app, web, staff_import and import_batch tests pass.
 
 ## Next
 
-1. Add `import-header-thesaurus.tsv` and `import/thesaurus.rs`.
-2. Use it in `sheet::suggested_target` and `evidence::header_target`.
-3. Tests, spec note, checks, draft pull request.
+1. Remove this file before the pull request is marked ready.
 
 ## Decisions
 
