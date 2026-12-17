@@ -213,6 +213,9 @@ pub struct OpacAccount<'a> {
     /// Where the patron's new-issue alerts are, while the library keeps subscriptions
     /// (docs/specs/serials/history-and-alerts.md, item 21).
     pub serial_alerts: Option<&'static str>,
+    /// Where the routing lists that name the patron are, while the patron is on one
+    /// (docs/specs/serials/routing-lists.md, item 17).
+    pub routing_lists: Option<&'static str>,
 }
 
 /// A loan on the patron's account page.

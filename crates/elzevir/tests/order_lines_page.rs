@@ -21,7 +21,7 @@ use elzevir_app::creating::new_record;
 use elzevir_app::staff::{Permission, StaffId, hash_password};
 use elzevir_app::vendors::{VendorCommand, VendorOutput, Vendors};
 use elzevir_domain::acquisitions::amount::DecimalMark;
-use elzevir_domain::acquisitions::basket::BasketDraft;
+use elzevir_domain::acquisitions::basket::{BasketDraft, ItemsMade};
 use elzevir_domain::acquisitions::currency::CurrencyCode;
 use elzevir_domain::acquisitions::purchasing::Purchasing;
 use elzevir_domain::acquisitions::rate::{Discount, TaxRate};
@@ -172,6 +172,9 @@ fn library(data: &Path) -> (BasketId, InstanceId) {
                 header: BasketHeader {
                     basket: BasketDraft {
                         name: "Livros 2027".to_owned(),
+                        // Items come on receiving here; a_line_makes_its_items_on_order
+                        // takes the library's default, on ordering.
+                        items_made: Some(ItemsMade::Receiving),
                         ..BasketDraft::default()
                     },
                     contract: None,
@@ -1114,4 +1117,103 @@ fn studio_reconciles_direct_fund_balances_and_preserves_overdrafts() {
         .unwrap();
     let csv = run("csv", "null", "0");
     assert!(csv.ends_with(&format!("{parent}{zero}")) && !csv.contains("Child"));
+}
+
+/// A basket that names no moment makes its lines' Items on ordering, the library's
+/// default: the form asks for their fields, and the OPAC shows them on order
+/// (orders.md, items 3 and 18).
+#[test]
+fn a_line_makes_its_items_on_order() {
+    let data = tempfile::tempdir().unwrap();
+    let (basket, instance) = library(data.path());
+    rusqlite::Connection::open(data.path().join("elzevir.db"))
+        .unwrap()
+        .execute_batch(
+            "UPDATE baskets SET items_made = NULL;
+             INSERT INTO branches (id, name) VALUES (1, 'Biblioteca Central');
+             INSERT INTO circulation_policies (id, name) VALUES (1, 'Empréstimo');",
+        )
+        .unwrap();
+    let (_server, address) = start(data.path());
+    let buyer = sign_in(address, "compras");
+    let new_line = format!("/equipe/aquisicao/cestas/{}/linhas/nova", basket.0);
+    let form = get(
+        address,
+        &buyer,
+        &format!("{new_line}?registro={}", instance.0),
+    );
+    let page = body(&form);
+    for fact in [
+        "Items made with the line",
+        "name=\"item_branch\"",
+        "Biblioteca Central",
+    ] {
+        assert!(page.contains(fact), "{fact}: {page}");
+    }
+    let token = csrf(page);
+    let record = instance.0.to_string();
+    let send = |policy: &str| {
+        post(
+            address,
+            &buyer,
+            &new_line,
+            &[
+                ("csrf", &token),
+                ("record", &record),
+                ("fund", "1"),
+                ("currency", "BRL"),
+                ("quantity", "2"),
+                ("list_price", "10"),
+                ("item_branch", "1"),
+                ("item_policy", policy),
+                ("item_call_number", "869.3 R766"),
+                ("item_barcode", "FICT-100"),
+            ],
+        )
+    };
+    let missing = send("");
+    assert_status(&missing, 422);
+    assert!(
+        body(&missing).contains("Choose the library and the circulation policy"),
+        "{missing}"
+    );
+    let saved = send("1");
+    assert_status(&saved, 303);
+    let line = location(&saved);
+    let shown = get(address, &buyer, &line);
+    assert!(body(&shown).contains("This line made 2 Items."), "{shown}");
+    // An edit that adds no copy leaves the Items' fields empty.
+    let line = line.split('?').next().unwrap().to_owned();
+    let edited = post(
+        address,
+        &buyer,
+        &line,
+        &[
+            ("csrf", &csrf(body(&shown))),
+            ("row_version", "1"),
+            ("fund", "1"),
+            ("currency", "BRL"),
+            ("quantity", "2"),
+            ("list_price", "11"),
+            ("item_branch", ""),
+            ("item_policy", ""),
+            ("item_barcode", ""),
+        ],
+    );
+    assert_status(&edited, 303);
+    let barcodes: Vec<(String, i64)> = rusqlite::Connection::open(data.path().join("elzevir.db"))
+        .unwrap()
+        .prepare("SELECT barcode, not_for_loan FROM items ORDER BY id")
+        .unwrap()
+        .query_map([], |row| Ok((row.get(0)?, row.get(1)?)))
+        .unwrap()
+        .collect::<Result<_, _>>()
+        .unwrap();
+    assert_eq!(
+        barcodes,
+        [("FICT-100".to_owned(), -1), ("FICT-101".to_owned(), -1)]
+    );
+    // The public sees them on order.
+    let opac = request(address, "GET", &format!("/record/{}", instance.0), "", "");
+    assert!(body(&opac).contains("On order"), "{opac}");
 }

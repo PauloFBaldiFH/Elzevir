@@ -49,6 +49,9 @@ pub struct StaffRoutingList<'a> {
     pub confirm_delete: bool,
     /// The slip's address and the issues it may be printed for, newest first (item 11).
     pub slip: (String, Vec<SlipIssue>),
+    /// Whether printing the slip places holds in the list's order (item 14), so the
+    /// slip's form posts and says so.
+    pub holds: bool,
 }
 
 /// An issue the routing slip may be printed for (item 11).
@@ -82,4 +85,6 @@ pub struct StaffRoutingSlip<'a> {
     pub blocks: Vec<String>,
     /// The list's note.
     pub note: Option<String>,
+    /// What printing did to the holds, shown on screen only (item 15).
+    pub done: Option<String>,
 }

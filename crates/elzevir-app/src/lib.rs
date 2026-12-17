@@ -95,6 +95,8 @@ pub mod notices;
 pub mod oai;
 pub mod opac;
 pub mod opac_lists;
+pub mod order_file;
+pub mod order_line_items;
 pub mod order_lines;
 pub mod order_record;
 pub mod page_address;

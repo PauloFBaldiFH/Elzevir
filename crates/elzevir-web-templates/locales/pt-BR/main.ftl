@@ -2952,6 +2952,7 @@ opac-not-found-title = Registro não encontrado
 opac-not-found-back = Voltar ao catálogo
 item-status-available = Disponível
 item-status-not-for-loan = Não circula
+item-status-on-order = Encomendado
 item-status-damaged = Danificado
 item-status-lost = Perdido
 item-status-withdrawn = Retirado
@@ -3108,6 +3109,7 @@ opac-own-list-delete-warning = A lista some para você e para as pessoas com que
 opac-own-list-delete-confirm = Apagar a lista
 opac-account-lists = Minhas listas
 opac-account-serial-alerts = Avisos de novos fascículos
+opac-account-routing-lists = Listas de circulação
 opac-own-list-added = Os títulos foram salvos nesta lista.
 opac-own-list-share-title = Compartilhar
 opac-own-list-share-hint = Gere um link e envie a uma pessoa como preferir. Ele funciona uma vez, por 14 dias; quem abrir verá o nome da lista e o seu primeiro nome.
@@ -4889,6 +4891,17 @@ routing-slip-issue = Fascículo
 routing-slip-name = Nome
 routing-slip-date-due = Data de devolução
 routing-slip-heading = Guia de circulação de { $title }
+routing-list-holds-hint = Imprimir a guia também faz reservas deste registro na ordem da lista, para retirar na biblioteca da guia, sem verificar as regras de circulação nem os bloqueios dos leitores.
+routing-slip-holds-done = Reservas: { $placed } feitas, { $moved } movidas para a ordem da lista, { $left } mantidas como estavam (de um exemplar ou já separadas).
+opac-routing-lists-title = Listas de circulação
+opac-routing-lists-intro = Você está nas listas de circulação destes periódicos. Para mudar algo, fale com a biblioteca.
+opac-routing-lists-none = Você não está em nenhuma lista de circulação.
+opac-routing-lists-record = Título da assinatura
+patron-routing-lists-title = { $count ->
+    [one] Em 1 lista de circulação
+   *[other] Em { $count } listas de circulação
+}
+patron-routing-lists-position = Posição
 subscription-routing-list = Lista de circulação ({ $count })
 subscription-routing-create = Criar lista de circulação
 opac-serial-alert-sign-in = Entre para ser avisado de novos fascículos
@@ -5969,6 +5982,17 @@ order-line-warning-over-available = Esta linha custa mais do que resta no fundo 
 order-line-warning-over-percent = Com esta linha, o fundo passa de { $percent }% do que recebeu.
 order-line-warning-over-amount = Com esta linha, o fundo passa do valor de alerta de { $amount }.
 order-line-save-anyway = Salvar mesmo assim
+order-line-items-title = Exemplares criados com a linha
+order-line-items-hint = A cesta cria os exemplares no pedido: um por exemplar encomendado, com a situação "encomendado" até o recebimento, cada um com estes campos.
+order-line-items-made = { $count ->
+    [one] Esta linha criou 1 exemplar.
+   *[other] Esta linha criou { $count } exemplares.
+}
+order-line-items-missing = Esta cesta cria os exemplares no pedido: preencha os campos dos exemplares.
+order-line-items-not-now = Esta cesta não cria exemplares no pedido, então a linha não leva campos de exemplares.
+order-line-items-below = A linha já criou mais exemplares do que isso: não pode encomendar menos.
+order-line-items-barcode-taken = Outro exemplar tem este código de barras.
+order-line-items-kept = Um exemplar desta linha não pode ser excluído, então a linha fica.
 order-line-suggestions = Sugestões aceitas
 order-line-suggestion-copies = { $count ->
     [one] { $count } exemplar

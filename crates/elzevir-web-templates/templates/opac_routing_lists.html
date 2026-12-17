@@ -1,0 +1,22 @@
+{# The routing lists that name the patron (docs/specs/serials/routing-lists.md, item 17). #}
+{% extends "base.html" %}
+{% block title %}{{ t.get("opac-routing-lists-title") }}{% endblock %}
+{% block content %}
+<div class="content-reading opac-routing-lists">
+<p class="eyebrow"><a href="/conta">{{ t.get("opac-account") }}</a></p>
+<h1>{{ t.get("opac-routing-lists-title") }}</h1>
+{% if rows.is_empty() %}<p class="muted">{{ t.get("opac-routing-lists-none") }}</p>{% else %}
+<p class="muted">{{ t.get("opac-routing-lists-intro") }}</p>
+<div class="contents-scroll"><table class="account-lines">
+  <thead><tr>
+    <th scope="col">{{ t.get("opac-routing-lists-record") }}</th>
+    <th scope="col">{{ t.get("subscription-page-branch") }}</th>
+  </tr></thead>
+  <tbody>{% for row in rows %}<tr>
+    <th scope="row">{% if let Some(href) = row.record_url %}<a href="{{ href }}">{{ row.title }}</a>{% else %}{{ row.title }}{% endif %}</th>
+    <td data-label="{{ t.get("subscription-page-branch") }}">{{ row.library }}</td>
+  </tr>{% endfor %}</tbody>
+</table></div>
+{% endif %}
+</div>
+{% endblock %}

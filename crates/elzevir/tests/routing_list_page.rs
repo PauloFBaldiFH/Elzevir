@@ -640,4 +640,180 @@ fn staff_print_a_routing_slip_for_an_arrived_or_missing_issue() {
     let editor = sign_in(address, "editor");
     let path = format!("{ROUTING}/guia?fasciculo=10");
     assert_status(&get(address, &editor, &path), 403);
+    // Without `routing_adds_holds`, the slip only prints.
+    let print = [
+        ("csrf", token.as_str()),
+        ("row_version", "2"),
+        ("fasciculo", "10"),
+    ];
+    let guia = format!("{ROUTING}/guia");
+    assert_status(&post(address, &session, &guia, &print), 404);
+}
+
+#[test]
+fn printing_the_slip_places_holds_in_the_list_order_when_the_setting_is_on() {
+    let data = tempfile::tempdir().unwrap();
+    library(data.path());
+    rusqlite::Connection::open(data.path().join("elzevir.db"))
+        .unwrap()
+        .execute_batch(
+            "INSERT INTO serial_issues (id, subscription_id, status, planned, published,
+                                        value_x, value_y, value_z, number)
+                 VALUES (10, 1, 'arrived', '2026-02-15', '2026-02-15', 2, 0, 0, 'n. 2');",
+        )
+        .unwrap();
+    std::fs::write(
+        data.path().join("elzevir.toml"),
+        "[serials]\nrouting_adds_holds = true\n",
+    )
+    .unwrap();
+    let (_server, address) = start(data.path());
+    let session = sign_in(address, "circulacao");
+    let token = three_on_the_list(address, &session);
+    let guia = format!("{ROUTING}/guia");
+    let page = get(address, &session, ROUTING);
+    assert!(
+        page.contains(&format!("<form method=\"post\" action=\"{guia}\"")),
+        "{page}"
+    );
+    assert!(
+        page.contains("without checking the circulation rules"),
+        "{page}"
+    );
+
+    let print = |version: &'static str| {
+        let fields = [
+            ("csrf", token.as_str()),
+            ("row_version", version),
+            ("fasciculo", "10"),
+        ];
+        post(address, &session, &guia, &fields)
+    };
+    // A list read before its last change is refused, and no hold is placed.
+    let stale = print("0");
+    assert_status(&stale, 422);
+    assert!(
+        stale.contains("The routing list changed since you opened it."),
+        "{stale}"
+    );
+    let printed = print("1");
+    assert_status(&printed, 303);
+    assert_eq!(
+        location(&printed),
+        format!("{guia}?fasciculo=10&reservas=3&movidas=0&mantidas=0")
+    );
+    let slip = get(address, &session, location(&printed));
+    assert!(
+        slip.contains("Holds: 3 placed, 0 moved to the list")
+            && slip.contains("0 left as they were"),
+        "{slip}"
+    );
+    // Record-level holds in list order, picked up at the slip's branch.
+    let holds: Vec<(i64, i64, Option<i64>, i64)> =
+        rusqlite::Connection::open(data.path().join("elzevir.db"))
+            .unwrap()
+            .prepare("SELECT patron_id, priority, item_id, pickup_id FROM holds ORDER BY priority")
+            .unwrap()
+            .query_map([], |row| {
+                Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?))
+            })
+            .unwrap()
+            .collect::<Result<_, _>>()
+            .unwrap();
+    assert_eq!(holds, [(5, 1, None, 1), (6, 2, None, 1), (7, 3, None, 1)]);
+}
+
+/// Signs a patron in on the OPAC; the `Cookie:` line of the session.
+fn reader(address: SocketAddr, card: &str) -> String {
+    let page = get(address, "", "/conta/entrar");
+    let session = format!("Cookie: {}\r\n", cookie(&page, "elzevir_patron_csrf"));
+    let signed = post(
+        address,
+        &session,
+        "/conta/entrar",
+        &[
+            ("csrf", csrf(&page).as_str()),
+            ("card", card),
+            ("password", "leitura-segura"),
+        ],
+    );
+    assert_status(&signed, 303);
+    format!("Cookie: {}\r\n", cookie(&signed, "elzevir_patron"))
+}
+
+/// Rui first and Lia second on the list; Lia and Eva may sign in on the OPAC; the list
+/// keeper also works the desk.
+fn two_on_the_list(data: &Path) {
+    let db = rusqlite::Connection::open(data.join("elzevir.db")).unwrap();
+    db.execute_batch(
+        "INSERT INTO routing_lists (subscription_id, note, row_version) VALUES (1, NULL, 1);
+         INSERT INTO routing_list_patrons (subscription_id, patron_id, position)
+             VALUES (1, 6, 1), (1, 5, 2);
+         INSERT INTO staff_permissions (staff_id, permission)
+             SELECT id, 'circulation' FROM staff_accounts WHERE login IN ('circulacao', 'editor');",
+    )
+    .unwrap();
+    let password = hash_password("leitura-segura").unwrap();
+    db.execute(
+        "UPDATE patrons SET password_hash = ?1 WHERE id IN (5, 7)",
+        [password],
+    )
+    .unwrap();
+}
+
+#[test]
+fn patrons_see_their_lists_on_the_opac_and_staff_on_the_patron_page() {
+    let data = tempfile::tempdir().unwrap();
+    library(data.path());
+    two_on_the_list(data.path());
+    let lists = "/conta/listas-de-circulacao";
+    {
+        let (_server, address) = start(data.path());
+        let lia = reader(address, "FIC-5");
+        let account = get(address, &lia, "/conta");
+        assert!(account.contains(&format!("href=\"{lists}\"")), "{account}");
+        let page = get(address, &lia, lists);
+        assert_status(&page, 200);
+        assert!(page.contains("please contact the library"), "{page}");
+        assert!(page.contains(">Revista Fictícia de Letras</a>"), "{page}");
+        assert!(
+            page.contains("<td data-label=\"Library\">Central</td>"),
+            "{page}"
+        );
+        // Eva is on no list: no link, and the page says so.
+        let eva = reader(address, "FIC-7");
+        assert!(!get(address, &eva, "/conta").contains(lists));
+        let page = get(address, &eva, lists);
+        assert!(page.contains("not listed on any routing lists"), "{page}");
+        // Staff see the list on the patron's page, linked for those who keep lists.
+        let keeper = sign_in(address, "circulacao");
+        let patron = get(address, &keeper, "/equipe/leitores/5");
+        assert!(patron.contains("On 1 routing list"), "{patron}");
+        assert!(
+            patron.contains(&format!(
+                "<a href=\"{ROUTING}\">Revista Fictícia de Letras</a>"
+            )),
+            "{patron}"
+        );
+        assert!(patron.contains("<td>2</td>"), "{patron}");
+        let editor = sign_in(address, "editor");
+        let patron = get(address, &editor, "/equipe/leitores/5");
+        assert!(patron.contains("On 1 routing list"), "{patron}");
+        assert!(!patron.contains(ROUTING), "{patron}");
+        // Without a session the OPAC page asks to sign in.
+        assert_status(&get(address, "", lists), 303);
+    }
+    // Turned off, the lists are kept but shown nowhere.
+    std::fs::write(
+        data.path().join("elzevir.toml"),
+        "[serials]\nrouting_lists = false\n",
+    )
+    .unwrap();
+    let (_server, address) = start(data.path());
+    let lia = reader(address, "FIC-5");
+    assert!(!get(address, &lia, "/conta").contains(lists));
+    assert_status(&get(address, &lia, lists), 404);
+    let keeper = sign_in(address, "circulacao");
+    let patron = get(address, &keeper, "/equipe/leitores/5");
+    assert!(!patron.contains("patron-routing-lists"), "{patron}");
 }
