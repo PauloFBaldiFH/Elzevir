@@ -78,6 +78,20 @@ fn note(audience: Audience, author: StaffId) -> WriteCommand {
     }))
 }
 
+/// A report draft, saved with the report studio permission.
+fn report_command(author: StaffId) -> WriteCommand {
+    WriteCommand::SaveReport(
+        author,
+        elzevir_app::reports::studio::Draft {
+            id: 0,
+            revision: 0,
+            name: "Acervo".to_owned(),
+            mode: "blocks".to_owned(),
+            body: "{}".to_owned(),
+        },
+    )
+}
+
 /// A command that needs `permission`, and nothing in the store to succeed or fail on.
 fn command_for(permission: Permission, author: StaffId) -> WriteCommand {
     let at: jiff::Zoned = "2026-12-04T10:00:00-03:00[America/Sao_Paulo]"
@@ -126,16 +140,7 @@ fn command_for(permission: Permission, author: StaffId) -> WriteCommand {
             patron: PatronId(1),
             password_hash: None,
         }),
-        Permission::ReportStudio => WriteCommand::SaveReport(
-            author,
-            elzevir_app::reports::studio::Draft {
-                id: 0,
-                revision: 0,
-                name: "Acervo".to_owned(),
-                mode: "blocks".to_owned(),
-                body: "{}".to_owned(),
-            },
-        ),
+        Permission::ReportStudio => report_command(author),
         Permission::NewsAndPages => WriteCommand::Content(ContentCommand::Remove {
             id: ContentId(1),
             row_version: 1,
