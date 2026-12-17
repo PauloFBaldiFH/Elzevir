@@ -65,7 +65,9 @@ its operational contract and permissions.
    recipe version, chosen registry entries, and batch revision. Invalidate
    preview if any change. Use the same deterministic staging in CLI and Staff.
    Any AI suggestion goes through the same checks and changes a proposal only
-   after review. Execution depends solely on the approved plan.
+   after review. Execution depends solely on the approved plan. The
+   tabular form of that plan, version 1, is the
+   [executable import recipe](import-recipe.md).
 5. The writer revalidates version, candidates, permission, libraries, and
    dependencies in the affected unit's transaction. It writes identity,
    pending reindex effects, and a durable outcome together with the unit.
