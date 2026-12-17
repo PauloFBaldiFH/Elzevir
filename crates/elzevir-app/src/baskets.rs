@@ -92,6 +92,34 @@ pub enum BasketCommand {
         /// The address it went to.
         to: String,
     },
+    /// Deletes a basket, open or closed, after cancelling each of its lines that is not
+    /// cancelled (item 7). Koha: `basket.pl`, `cud-delete`.
+    Delete(BasketDeletion),
+}
+
+/// A basket to delete (item 7).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct BasketDeletion {
+    /// The basket.
+    pub id: BasketId,
+    /// The version the person read.
+    pub row_version: i64,
+    /// Whether each line's record goes too when nothing else uses it (item 19).
+    pub delete_records: bool,
+    /// Now in the library time zone, for the lines' cancelling.
+    pub at: jiff::Zoned,
+}
+
+/// What deleting a basket did (item 7): what cancelling did to each line that was not
+/// cancelled yet. Koha: `cannotdelbiblios`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct BasketDeleted {
+    /// The basket, now gone.
+    pub id: BasketId,
+    /// Its vendor.
+    pub vendor: VendorId,
+    /// Each line cancelled on the way, in line order.
+    pub lines: Vec<crate::order_cancellations::Cancellation>,
 }
 
 impl BasketCommand {
@@ -105,12 +133,13 @@ impl BasketCommand {
             Self::Close { .. } => "acquisitions.close_basket",
             Self::Reopen { .. } => "acquisitions.reopen_basket",
             Self::RecordOrderMail { .. } => "acquisitions.mail_basket_order",
+            Self::Delete(_) => "acquisitions.delete_basket",
         }
     }
 }
 
 /// What a basket write did.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum BasketOutput {
     /// The basket is saved, at this version.
     Saved {
@@ -121,6 +150,8 @@ pub enum BasketOutput {
     },
     /// The order's e-mail is recorded on basket `0` (item 8).
     OrderMailed(BasketId),
+    /// The basket is gone, its lines cancelled first (item 7).
+    Deleted(Box<BasketDeleted>),
 }
 
 /// Why a basket write was refused.

@@ -127,7 +127,7 @@ pub(crate) async fn cancel(
 }
 
 /// What the cancelling did, as the page says it. Koha: `cancelorder.pl`'s messages.
-fn outcome(t: &I18n, done: &Cancellation) -> Vec<Notice> {
+pub(crate) fn outcome(t: &I18n, done: &Cancellation) -> Vec<Notice> {
     let mut notices = vec![ok(t.get("order-line-cancelled"))];
     for item in &done.items {
         if let DeletedResult::Refused(reason) = item.result {

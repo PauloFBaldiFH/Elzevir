@@ -57,6 +57,7 @@ fn recipe(members: Vec<Member>, targets: &[&str]) -> Recipe {
                 })
                 .collect(),
             items: None,
+            links: None,
         },
     }
 }

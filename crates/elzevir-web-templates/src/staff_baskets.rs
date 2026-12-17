@@ -68,6 +68,8 @@ pub struct StaffVendorBaskets<'a> {
     pub vendor_page: Option<String>,
     /// Where a new basket starts; none for an inactive vendor (item 1).
     pub new_basket: Option<String>,
+    /// What the last change did, such as deleting a basket (item 7).
+    pub notices: Vec<Notice>,
     /// The baskets, newest first.
     pub rows: Vec<BasketRow>,
 }
@@ -131,6 +133,16 @@ pub struct BasketClosing {
     pub close: bool,
 }
 
+/// The form that deletes a basket, for staff with `delete_baskets` who manage it
+/// (item 7).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct BasketDeleting {
+    /// Where it posts.
+    pub action: String,
+    /// The version read.
+    pub row_version: i64,
+}
+
 /// One fact of a basket shown to staff who may not change it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct BasketFact {
@@ -168,6 +180,8 @@ pub struct StaffBasket<'a> {
     /// Closing or reopening, for staff who may manage a stored basket that is not
     /// standing (items 5 and 6).
     pub closing: Option<BasketClosing>,
+    /// The form that deletes the basket (item 7).
+    pub deleting: Option<BasketDeleting>,
     /// Where "Send order" posts, for staff who may manage a basket with lines when the
     /// library has a mail server (item 8).
     pub send_order: Option<String>,

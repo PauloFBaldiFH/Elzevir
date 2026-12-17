@@ -58,6 +58,7 @@ fn recipe(members: Vec<Member>, subject: &[&str], items: Option<&[&str]>) -> Rec
                 member: 2,
                 columns: decisions(targets),
             }),
+            links: None,
         },
     }
 }

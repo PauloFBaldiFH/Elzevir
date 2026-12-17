@@ -204,6 +204,7 @@ pub(crate) fn built_in_text(t: &I18n, kind: NoticeTextKind) -> NoticeText {
         }
         NoticeTextKind::Claim => return built_in_claim_text(t),
         NoticeTextKind::Order => return built_in_order_text(t),
+        NoticeTextKind::OrderClaim => return built_in_order_claim_text(t),
         NoticeTextKind::SerialAlert => return built_in_serial_alert_text(t),
     };
     let placeholders =
@@ -247,6 +248,20 @@ fn built_in_order_text(t: &I18n) -> NoticeText {
     NoticeText {
         subject: t.get_texts("notice-order-subject", &values),
         body: t.get_texts("notice-order-body", &values),
+    }
+}
+
+/// The built-in text of a claim of late order lines, written after Koha's `ACQCLAIM`
+/// letter (docs/specs/acquisitions/late-orders.md, item 12).
+fn built_in_order_claim_text(t: &I18n) -> NoticeText {
+    let values = [
+        ("vendor", "{vendor}"),
+        ("contact", "{contact}"),
+        ("lines", "{lines}"),
+    ];
+    NoticeText {
+        subject: t.get_texts("notice-order-claim-subject", &values),
+        body: t.get_texts("notice-order-claim-body", &values),
     }
 }
 

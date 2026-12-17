@@ -11,7 +11,8 @@ mod staff_invoices;
 mod staff_repository;
 pub use staff_invoices::{
     AdjustmentView, AdjustmentsView, InvoiceButton, InvoiceDuplicate, InvoiceFilterView,
-    InvoiceForm, InvoiceRow, StaffAdjustmentReasons, StaffInvoice, StaffInvoices,
+    InvoiceForm, InvoiceRow, MergeRow, StaffAdjustmentReasons, StaffInvoice, StaffInvoiceMerge,
+    StaffInvoices,
 };
 pub use staff_repository::{
     DepositCardFile, DepositCardVersion, DepositCardView, DeskFileFormat, DeskVersionRow,
@@ -80,6 +81,7 @@ mod staff_label_batches;
 mod staff_label_designs;
 mod staff_label_print;
 mod staff_label_range;
+mod staff_late_orders;
 mod staff_library_lists;
 mod staff_notice_rules;
 mod staff_order_file;
@@ -150,8 +152,9 @@ pub use staff_authority_unused::{UnusedAuthoritiesPage, UnusedAuthorityView, Unu
 pub use staff_authority_works::{AuthorityWorkView, AuthorityWorksDialog};
 pub use staff_bar::{BarLink, BarScope, BarSearch, ScopeKind, StaffBar};
 pub use staff_baskets::{
-    BasketChoice, BasketClosing, BasketFact, BasketForm, BasketRow, BasketUsersForm,
-    OrderVendorRow, StaffBasket, StaffCancelReasons, StaffOrderVendors, StaffVendorBaskets,
+    BasketChoice, BasketClosing, BasketDeleting, BasketFact, BasketForm, BasketRow,
+    BasketUsersForm, OrderVendorRow, StaffBasket, StaffCancelReasons, StaffOrderVendors,
+    StaffVendorBaskets,
 };
 pub use staff_budget_copy::{BudgetCopyForm, StaffBudgetCopy};
 pub use staff_budget_funds::{
@@ -221,6 +224,7 @@ pub use staff_label_designs::{
 };
 pub use staff_label_print::{StaffLabelPrint, StartPosition};
 pub use staff_label_range::StaffLabelRange;
+pub use staff_late_orders::{LateOrderRow, LateVendorChoice, StaffLateOrders};
 pub use staff_library_lists::{
     LibraryListChoice, LibraryListEntryRow, LibraryListOption, LibraryListRow, ListSortChoice,
     StaffLibraryList, StaffLibraryLists,

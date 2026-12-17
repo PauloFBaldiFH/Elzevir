@@ -20,5 +20,7 @@ pub mod order_line;
 pub mod order_price;
 pub mod purchasing;
 pub mod rate;
+pub mod receipt;
+pub mod receiving_price;
 pub mod totals;
 pub mod vendor;

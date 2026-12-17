@@ -45,7 +45,7 @@ pub(crate) const LIST: &str = "/equipe/aquisicao/notas-fiscais";
 const NEW: &str = "/equipe/aquisicao/notas-fiscais/nova";
 
 /// The acquisitions permissions, any of which shows invoices (item 2).
-const ACQUISITIONS: [Permission; 11] = [
+const ACQUISITIONS: [Permission; 13] = [
     Permission::Currencies,
     Permission::Vendors,
     Permission::Contracts,
@@ -56,7 +56,9 @@ const ACQUISITIONS: [Permission; 11] = [
     Permission::AllOrders,
     Permission::Invoices,
     Permission::ReopenInvoices,
+    Permission::MergeInvoices,
     Permission::DeleteInvoices,
+    Permission::ReceiveOrders,
 ];
 
 /// Where invoice `id`'s page is.
@@ -165,7 +167,7 @@ pub(crate) fn open_to_post(
 }
 
 /// Every vendor's name by number.
-async fn vendor_names(
+pub(crate) async fn vendor_names(
     vendors: &Arc<dyn Vendors>,
 ) -> Result<Vec<(VendorId, String, bool)>, Box<Response>> {
     let vendors = Arc::clone(vendors);
@@ -323,13 +325,19 @@ pub(crate) async fn list(
             .identity
             .can(Permission::Invoices)
             .then(|| NEW.to_owned()),
+        merge: opened
+            .session
+            .identity
+            .can(Permission::MergeInvoices)
+            .then(|| crate::invoice_merge::MERGE.to_owned()),
     })
 }
 
 /// One invoice as the list shows it.
-fn row(t: &I18n, stored: &StoredInvoice, vendor: &str) -> InvoiceRow {
+pub(crate) fn row(t: &I18n, stored: &StoredInvoice, vendor: &str) -> InvoiceRow {
     let day = |day: Option<Date>| day.map(|day| shown(t, day)).unwrap_or_default();
     InvoiceRow {
+        id: stored.id.0,
         href: invoice_page(stored.id),
         number: stored.invoice.number.clone(),
         vendor: vendor.to_owned(),
@@ -378,35 +386,35 @@ fn filter_view(
 /// The header form as posted.
 #[derive(Debug, Default, Clone, Deserialize)]
 pub(crate) struct Posted {
-    csrf: String,
+    pub(crate) csrf: String,
     #[serde(default)]
-    row_version: Option<i64>,
+    pub(crate) row_version: Option<i64>,
     #[serde(default)]
     fornecedor: String,
     #[serde(default)]
-    numero: String,
+    pub(crate) numero: String,
     #[serde(default)]
-    envio: String,
+    pub(crate) envio: String,
     #[serde(default)]
-    cobranca: String,
+    pub(crate) cobranca: String,
     #[serde(default)]
-    frete: String,
+    pub(crate) frete: String,
     #[serde(default)]
-    fundo: String,
+    pub(crate) fundo: String,
     /// Sent once the warning of a repeated number was shown (item 3).
     #[serde(default)]
     confirmado: Option<String>,
 }
 
 /// A field the form cannot read, and the Fluent key that says why.
-struct Problem {
-    field: &'static str,
-    key: &'static str,
+pub(crate) struct Problem {
+    pub(crate) field: &'static str,
+    pub(crate) key: &'static str,
 }
 
 impl Posted {
     /// The fields of a stored invoice, the shipping cost with every decimal place it holds.
-    fn of(t: &I18n, stored: &StoredInvoice) -> Self {
+    pub(crate) fn of(t: &I18n, stored: &StoredInvoice) -> Self {
         let day = |day: Option<Date>| day.map(|day| day.to_string()).unwrap_or_default();
         Self {
             row_version: Some(stored.row_version),
@@ -433,7 +441,7 @@ impl Posted {
     }
 
     /// The header typed.
-    fn header(&self, t: &I18n) -> Result<InvoiceHeader, Problem> {
+    pub(crate) fn header(&self, t: &I18n) -> Result<InvoiceHeader, Problem> {
         let shipped_on = typed_day(&self.envio).map_err(|()| Problem {
             field: "shipped_on",
             key: "invoice-error-day",
@@ -469,7 +477,7 @@ impl Posted {
 }
 
 /// The field a refusal names.
-const fn refused_field(refusal: InvoiceChangeRefusal) -> &'static str {
+pub(crate) const fn refused_field(refusal: InvoiceChangeRefusal) -> &'static str {
     match refusal {
         InvoiceChangeRefusal::Invalid(
             InvoiceRefusal::NumberMissing | InvoiceRefusal::NumberTooLong,
@@ -485,7 +493,11 @@ const fn refused_field(refusal: InvoiceChangeRefusal) -> &'static str {
         | InvoiceChangeRefusal::UnknownAdjustment(_)
         | InvoiceChangeRefusal::BadReasonName
         | InvoiceChangeRefusal::ReasonTaken
-        | InvoiceChangeRefusal::UnknownReason(_) => "",
+        | InvoiceChangeRefusal::UnknownReason(_)
+        | InvoiceChangeRefusal::MergeAlone
+        | InvoiceChangeRefusal::MergeTooMany
+        | InvoiceChangeRefusal::MergeVendors
+        | InvoiceChangeRefusal::MergeStates => "",
     }
 }
 
@@ -600,7 +612,7 @@ pub(crate) async fn page(
 }
 
 /// A refused or warned form answers 422, so tests and tools can tell it from a page.
-fn with_status(mut response: Response, notices: &[Notice], warned: bool) -> Response {
+pub(crate) fn with_status(mut response: Response, notices: &[Notice], warned: bool) -> Response {
     let refusal = warned || notices.iter().any(|notice| notice.refused);
     if refusal && response.status() == StatusCode::OK {
         *response.status_mut() = StatusCode::UNPROCESSABLE_ENTITY;
@@ -684,6 +696,8 @@ pub(crate) struct PageParams {
     salva: Option<String>,
     #[serde(default)]
     ajuste: Option<String>,
+    #[serde(default)]
+    juntada: Option<String>,
     #[serde(default)]
     fornecedor: Option<String>,
 }
@@ -827,6 +841,7 @@ pub(crate) async fn show(
             .map(|_| ok(t.get("invoice-saved")))
             .into_iter()
             .chain(params.ajuste.map(|_| ok(t.get("adjustment-saved"))))
+            .chain(params.juntada.map(|_| ok(t.get("invoice-merged"))))
             .collect(),
         ..Page::default()
     };

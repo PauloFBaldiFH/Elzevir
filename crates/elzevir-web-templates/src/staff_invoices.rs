@@ -29,6 +29,8 @@ pub struct InvoiceFilterView {
 /// One invoice in the list.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct InvoiceRow {
+    /// Its number in the Elzevir, which the merge form sends.
+    pub id: i64,
     /// Where its page is.
     pub href: String,
     /// Its number.
@@ -65,6 +67,37 @@ pub struct StaffInvoices<'a> {
     pub next: Option<String>,
     /// Where a new invoice starts, for staff with `invoices`.
     pub new_invoice: Option<String>,
+    /// Where the chosen invoices are merged, for staff with `merge_invoices` (item 5).
+    pub merge: Option<String>,
+}
+
+/// One invoice chosen for a merge (item 5).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct MergeRow {
+    /// The invoice as the list shows it.
+    pub invoice: InvoiceRow,
+    /// Where the page keeps this one instead, or `None` for the one kept.
+    pub keep: Option<String>,
+}
+
+/// The merge of invoices (item 5; Koha: `invoices.pl`, "Merge selected invoices").
+#[derive(Template)]
+#[template(path = "staff_invoice_merge.html")]
+pub struct StaffInvoiceMerge<'a> {
+    /// Interface texts.
+    pub t: &'a I18n,
+    /// The session's form token.
+    pub csrf: &'a str,
+    /// Notices of the last attempt.
+    pub notices: Vec<Notice>,
+    /// The invoices chosen, the kept one first.
+    pub rows: Vec<MergeRow>,
+    /// The header of the kept invoice, unless the invoices cannot be merged.
+    pub form: Option<InvoiceForm>,
+    /// The kept invoice's number in the Elzevir.
+    pub kept: i64,
+    /// The others, each as `id:row_version`.
+    pub others: Vec<String>,
 }
 
 /// An invoice that already has the number typed (item 3).

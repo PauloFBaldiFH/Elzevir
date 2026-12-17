@@ -849,13 +849,19 @@ impl WriteCommand {
             Self::Vendors(command) if command.changes_a_contract() => Permission::Contracts,
             // Koha: `acquisition.vendors_manage` (vendors.md, item 8).
             Self::Vendors(_) => Permission::Vendors,
+            // Koha: `acquisition.delete_baskets` (orders.md, item 7).
+            Self::Baskets(crate::baskets::BasketCommand::Delete(_)) => Permission::DeleteBaskets,
             // Koha: `acquisition.order_manage` (orders.md, item 4).
             Self::Baskets(_) | Self::OrderLines(_) => Permission::Orders,
-            // Koha: `acquisition.delete_invoices` and `reopen_closed_invoices`; the rest
-            // `edit_invoices` (receiving.md, item 2).
+            // Koha: `acquisition.delete_invoices`, `reopen_closed_invoices` and
+            // `merge_invoices`; the rest `edit_invoices` (receiving.md, item 2).
             Self::Invoices(InvoiceCommand::Delete { .. }) => Permission::DeleteInvoices,
+            Self::Invoices(InvoiceCommand::Merge { .. }) => Permission::MergeInvoices,
             Self::Invoices(InvoiceCommand::Reopen { .. }) => Permission::ReopenInvoices,
             Self::Invoices(_) => Permission::Invoices,
+            // Koha: `acquisition.order_manage`, which `moddeliverydate.pl` asks; the writer
+            // then checks the basket (late-orders.md, item 6).
+            Self::LateOrders(command) if command.changes_a_delivery_date() => Permission::Orders,
             // Koha: `acquisition.order_receive`, which `lateorders.pl` asks
             // (late-orders.md, item 8).
             Self::LateOrders(_) => Permission::ReceiveOrders,
@@ -959,10 +965,22 @@ impl WriteCommand {
             Self::Budgets(command) if command.changes_a_fund() => {
                 granted.contains(&Permission::Funds) || granted.contains(&Permission::AllFunds)
             }
+            // Koha's basket page needs `order_manage` and a basket the staff member may
+            // manage before `delete_baskets` (orders.md, item 7).
+            Self::Baskets(crate::baskets::BasketCommand::Delete(_)) => {
+                granted.contains(&Permission::DeleteBaskets)
+                    && (granted.contains(&Permission::Orders)
+                        || granted.contains(&Permission::AllOrders))
+            }
             // Koha: `order_manage_all` passes where `order_manage` is missing, as
             // `CanUserManageBasket` lets it; the writer then checks the basket itself
             // (orders.md, item 4).
             Self::Baskets(_) | Self::OrderLines(_) => {
+                granted.contains(&Permission::Orders) || granted.contains(&Permission::AllOrders)
+            }
+            // The same for an expected date changed from the late list (late-orders.md,
+            // item 6).
+            Self::LateOrders(command) if command.changes_a_delivery_date() => {
                 granted.contains(&Permission::Orders) || granted.contains(&Permission::AllOrders)
             }
             // Koha's page offers "Reopen" only with `edit_invoices` as well

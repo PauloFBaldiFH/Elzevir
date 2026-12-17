@@ -720,12 +720,13 @@ async fn line_page(
         }
     }
     read_only(t, changes, &mut notices);
+    let claimed = crate::late_orders::claim_facts(state, line.map(|line| line.id)).await;
     let (heading, facts, remove) = match &shown {
         Shown::New { title, .. } => (title.clone(), Vec::new(), None),
         Shown::NewRecord { .. } => (t.get("order-record-heading"), Vec::new(), None),
         Shown::Stored { line, .. } => (
             line.title.clone(),
-            [facts(t, line, &choices), cancelled].concat(),
+            [facts(t, line, &choices), cancelled, claimed].concat(),
             changes.then(|| OrderLineRemoval {
                 action: format!("{}/remover", line_page_of(line.id)),
                 row_version: line.row_version,
