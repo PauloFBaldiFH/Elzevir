@@ -76,7 +76,7 @@ check passing. Nothing writes to the tables yet.
   (`import-removal` in both languages). The review snapshot masks the
   date (`mask_removal` in `tests/staff_import.rs`).
 
-- Branch `claude/import-preserve-library-batches` (stacked on the removal
+- Branch `claude/import-preserve-library-batches` (42ca1059, stacked on the removal
   date branch): `BatchCommand::Library` and `LibraryCancel`, run by
   `import_service/library.rs` before the operator's batches are opened
   (the lock on `imports/.lock` conflicts even within one process);
