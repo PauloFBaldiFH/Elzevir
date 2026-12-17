@@ -222,7 +222,7 @@ pub use staff_notice_rules::{
 };
 pub use staff_order_lines::{
     BasketSumsRow, BasketTotalsView, OrderLineChoice, OrderLineDuplicate, OrderLineForm,
-    OrderLineRemoval, OrderLineRow, StaffOrderLine, StaffOrderLinePick,
+    OrderLineItems, OrderLineRemoval, OrderLineRow, StaffOrderLine, StaffOrderLinePick,
 };
 pub use staff_patrons::{
     AccountRow, AnonymizeSection, AsideForm, CategoryLine, DeskOption, ExtraInput, GuarantorRow,
