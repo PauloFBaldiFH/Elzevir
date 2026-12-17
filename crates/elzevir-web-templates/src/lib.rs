@@ -48,6 +48,7 @@ mod staff_authority_unlink;
 mod staff_authority_unused;
 mod staff_authority_works;
 mod staff_bar;
+mod staff_basket_groups;
 mod staff_baskets;
 mod staff_budget_copy;
 mod staff_budget_funds;
@@ -154,6 +155,10 @@ pub use staff_authority_unlink::{AuthorityUnlinkDialog, UnlinkWorkView};
 pub use staff_authority_unused::{UnusedAuthoritiesPage, UnusedAuthorityView, UnusedNotice};
 pub use staff_authority_works::{AuthorityWorkView, AuthorityWorksDialog};
 pub use staff_bar::{BarLink, BarScope, BarSearch, ScopeKind, StaffBar};
+pub use staff_basket_groups::{
+    BasketGroupForm, BasketGroupRow, GroupActions, GroupBasketLink, StaffBasketGroup,
+    StaffBasketGroups,
+};
 pub use staff_baskets::{
     BasketChoice, BasketClosing, BasketDeleting, BasketFact, BasketForm, BasketRow,
     BasketUsersForm, OrderVendorRow, StaffBasket, StaffCancelReasons, StaffOrderVendors,

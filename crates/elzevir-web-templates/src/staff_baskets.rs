@@ -68,6 +68,8 @@ pub struct StaffVendorBaskets<'a> {
     pub vendor_page: Option<String>,
     /// Where a new basket starts; none for an inactive vendor (item 1).
     pub new_basket: Option<String>,
+    /// Where the vendor's basket groups are, for staff who keep them (item 9).
+    pub groups_page: Option<String>,
     /// What the last change did, such as deleting a basket (item 7).
     pub notices: Vec<Notice>,
     /// The baskets, newest first.

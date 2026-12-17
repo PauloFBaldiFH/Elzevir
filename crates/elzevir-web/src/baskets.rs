@@ -212,6 +212,8 @@ pub(crate) async fn vendor_baskets(
             .vendor
             .active
             .then(|| format!("{}/nova", baskets_of(vendor))),
+        groups_page: crate::basket_groups::keeps_groups(state, &opened.session)
+            .then(|| crate::basket_groups::groups_of(vendor)),
         notices,
         rows,
     })
