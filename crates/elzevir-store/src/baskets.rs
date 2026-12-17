@@ -7,7 +7,7 @@
 
 use elzevir_app::baskets::{
     BasketChangeRefusal, BasketCommand, BasketCount, BasketHeader, BasketId, BasketLine,
-    BasketOutput, Baskets, BasketsError, StoredBasket,
+    BasketOutput, Baskets, BasketsError, OrderMailed, StoredBasket,
 };
 use std::collections::BTreeMap;
 
@@ -17,7 +17,9 @@ use elzevir_app::vendors::{ContractId, VendorId};
 use elzevir_domain::acquisitions::basket::{
     Basket, BasketPeople, ItemsMade, OrderManager, may_manage,
 };
+use elzevir_domain::acquisitions::order_line::LineStatus;
 use elzevir_domain::catalog::BranchId;
+use elzevir_domain::notice_text::{NoticeText, NoticeTextKind};
 use jiff::civil::Date;
 use rusqlite::types::Type;
 use rusqlite::{Connection, OptionalExtension, Row, params};
@@ -60,6 +62,21 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &BasketCommand) -> Checked<WriteO
         } => {
             current(connection, *id, *row_version, manager.as_ref())?;
             set_users(connection, *id, users)?
+        }
+        BasketCommand::Close {
+            id,
+            row_version,
+            today,
+        } => {
+            let current = current(connection, *id, *row_version, manager.as_ref())?;
+            close(connection, *id, &current, *today)?
+        }
+        BasketCommand::Reopen { id, row_version } => {
+            let current = current(connection, *id, *row_version, manager.as_ref())?;
+            reopen(connection, *id, &current)?
+        }
+        BasketCommand::RecordOrderMail { id, sent_at, to } => {
+            record_order_mail(connection, tx.actor(), *id, manager.as_ref(), *sent_at, to)?
         }
     };
     Ok(WriteOutput::Baskets(output))
@@ -121,6 +138,8 @@ impl Manager {
 struct Current {
     vendor: VendorId,
     contract: Option<ContractId>,
+    standing: bool,
+    closed: bool,
 }
 
 /// Refuses an unknown basket, one changed since `row_version` was read, or one that
@@ -133,12 +152,18 @@ fn current(
 ) -> Checked<Current> {
     let found = connection
         .query_row(
-            "SELECT vendor_id, contract_id, creator_id, row_version FROM baskets WHERE id = ?1",
+            "SELECT vendor_id, contract_id, creator_id, row_version, standing,
+                 closed_on IS NOT NULL
+             FROM baskets WHERE id = ?1",
             [id.0],
             |row| {
                 Ok((
-                    VendorId(row.get(0)?),
-                    row.get::<_, Option<i64>>(1)?.map(ContractId),
+                    Current {
+                        vendor: VendorId(row.get(0)?),
+                        contract: row.get::<_, Option<i64>>(1)?.map(ContractId),
+                        standing: row.get(4)?,
+                        closed: row.get(5)?,
+                    },
                     row.get::<_, Option<i64>>(2)?.map(StaffId),
                     row.get::<_, i64>(3)?,
                 ))
@@ -146,7 +171,7 @@ fn current(
         )
         .optional()
         .map_err(storage)?;
-    let Some((vendor, contract, creator, stored_version)) = found else {
+    let Some((current, creator, stored_version)) = found else {
         return Err(refused(BasketChangeRefusal::Unknown(id)));
     };
     if let Some(manager) = manager
@@ -157,7 +182,7 @@ fn current(
     if stored_version != row_version {
         return Err(refused(BasketChangeRefusal::Stale));
     }
-    Ok(Current { vendor, contract })
+    Ok(current)
 }
 
 /// The basket of `header`, checked with its branches and its contract, which must be one of
@@ -328,6 +353,124 @@ fn set_users(connection: &Connection, id: BasketId, users: &[StaffId]) -> Checke
     Ok(BasketOutput::Saved { id, row_version })
 }
 
+/// Closes basket `id` on `today`: its lines that are neither complete nor cancelled become
+/// ordered (item 5; Koha: `Koha::Acquisition::Basket::close`). Refused for a closed or
+/// standing basket, one without any line (Koha's `unclosable` counts cancelled lines), and
+/// one with a line not cancelled whose price is uncertain (Koha's page hides the button).
+fn close(
+    connection: &Connection,
+    id: BasketId,
+    current: &Current,
+    today: Date,
+) -> Checked<BasketOutput> {
+    if current.closed {
+        return Err(refused(BasketChangeRefusal::AlreadyClosed));
+    }
+    if current.standing {
+        return Err(refused(BasketChangeRefusal::Standing));
+    }
+    let (lines, uncertain): (i64, bool) = connection
+        .query_row(
+            "SELECT count(*),
+                 coalesce(max(uncertain = 1 AND status <> 'cancelled'), 0)
+             FROM order_lines WHERE basket_id = ?1",
+            [id.0],
+            |row| Ok((row.get(0)?, row.get(1)?)),
+        )
+        .map_err(storage)?;
+    if lines == 0 {
+        return Err(refused(BasketChangeRefusal::NoLines));
+    }
+    if uncertain {
+        return Err(refused(BasketChangeRefusal::UncertainPrice));
+    }
+    set_line_status(connection, id, LineStatus::Ordered)?;
+    let row_version: i64 = connection
+        .query_row(
+            "UPDATE baskets SET closed_on = ?2, row_version = row_version + 1 WHERE id = ?1
+             RETURNING row_version",
+            params![id.0, today.to_string()],
+            |row| row.get(0),
+        )
+        .map_err(storage)?;
+    Ok(BasketOutput::Saved { id, row_version })
+}
+
+/// Reopens closed basket `id`: its lines that are neither complete nor cancelled become new
+/// again, partly received ones included (item 6; Koha: `ReopenBasket`).
+fn reopen(connection: &Connection, id: BasketId, current: &Current) -> Checked<BasketOutput> {
+    if !current.closed {
+        return Err(refused(BasketChangeRefusal::NotClosed));
+    }
+    set_line_status(connection, id, LineStatus::New)?;
+    let row_version: i64 = connection
+        .query_row(
+            "UPDATE baskets SET closed_on = NULL, row_version = row_version + 1 WHERE id = ?1
+             RETURNING row_version",
+            [id.0],
+            |row| row.get(0),
+        )
+        .map_err(storage)?;
+    Ok(BasketOutput::Saved { id, row_version })
+}
+
+/// Records that the order of basket `id` went to `to` at `sent_at`, sent by `actor`
+/// (item 8). The e-mail went before, so no version is checked; the basket must still
+/// exist and be `manager`'s.
+fn record_order_mail(
+    connection: &Connection,
+    actor: Option<i64>,
+    id: BasketId,
+    manager: Option<&Manager>,
+    sent_at: jiff::Timestamp,
+    to: &str,
+) -> Checked<BasketOutput> {
+    let to = to.trim();
+    if to.is_empty() || to.chars().count() > MAX_ADDRESS {
+        return Err(refused(BasketChangeRefusal::MailAddress));
+    }
+    let creator: Option<Option<i64>> = connection
+        .query_row(
+            "SELECT creator_id FROM baskets WHERE id = ?1",
+            [id.0],
+            |row| row.get(0),
+        )
+        .optional()
+        .map_err(storage)?;
+    let Some(creator) = creator else {
+        return Err(refused(BasketChangeRefusal::Unknown(id)));
+    };
+    if let Some(manager) = manager
+        && !manager.manages(connection, id, creator.map(StaffId))?
+    {
+        return Err(refused(BasketChangeRefusal::NotYours));
+    }
+    connection
+        .execute(
+            "INSERT INTO basket_order_mails (basket_id, sent_at, staff_id, recipient)
+             VALUES (?1, ?2, ?3, ?4)",
+            params![id.0, sent_at.to_string(), actor, to],
+        )
+        .map_err(storage)?;
+    Ok(BasketOutput::OrderMailed(id))
+}
+
+/// Most characters of an e-mail address (RFC 5321's path, less its brackets).
+const MAX_ADDRESS: usize = 254;
+
+/// Gives every line of basket `id` that is neither complete nor cancelled `status`, a new
+/// version for those it changes.
+fn set_line_status(connection: &Connection, id: BasketId, status: LineStatus) -> Checked<()> {
+    connection
+        .execute(
+            "UPDATE order_lines SET status = ?2, row_version = row_version + 1
+             WHERE basket_id = ?1 AND status NOT IN ('complete', 'cancelled') AND status <> ?2",
+            params![id.0, status.as_str()],
+        )
+        .map_err(storage)?;
+    Ok(())
+}
+
 /// How many baskets name vendor `vendor`, which then cannot be deleted
 /// (docs/specs/acquisitions/vendors.md, item 7).
 pub(crate) fn baskets_of_vendor(
@@ -449,6 +592,7 @@ fn read_basket(
                     users: Vec::new(),
                     created_on: day(row, 12)?,
                     closed_on: closed_day(row, 13)?,
+                    order_mail: None,
                 })
             },
         )
@@ -457,7 +601,32 @@ fn read_basket(
         return Ok(None);
     };
     basket.users = read_users(connection, id)?;
+    basket.order_mail = read_order_mail(connection, id)?;
     Ok(Some(basket))
+}
+
+/// The last e-mail of basket `id`'s order (item 8).
+fn read_order_mail(
+    connection: &Connection,
+    id: BasketId,
+) -> Result<Option<OrderMailed>, rusqlite::Error> {
+    connection
+        .query_row(
+            "SELECT sent_at, recipient FROM basket_order_mails WHERE basket_id = ?1
+             ORDER BY id DESC LIMIT 1",
+            [id.0],
+            |row| {
+                let text: String = row.get(0)?;
+                let sent_at = text.parse().map_err(|error| {
+                    rusqlite::Error::FromSqlConversionFailure(0, Type::Text, Box::new(error))
+                })?;
+                Ok(OrderMailed {
+                    sent_at,
+                    to: row.get(1)?,
+                })
+            },
+        )
+        .optional()
 }
 
 fn unavailable(error: &impl std::fmt::Display) -> BasketsError {
@@ -501,6 +670,25 @@ impl Baskets for ElzevirStore {
     fn basket(&self, id: BasketId) -> Result<Option<StoredBasket>, BasketsError> {
         self.readers()
             .read(|connection| read_basket(connection, id))
+            .map_err(|error: rusqlite::Error| unavailable(&error))
+    }
+
+    fn order_text(&self) -> Result<Option<NoticeText>, BasketsError> {
+        self.readers()
+            .read(|connection| {
+                connection
+                    .query_row(
+                        "SELECT subject, body FROM notice_texts WHERE kind = ?1",
+                        [NoticeTextKind::Order.as_str()],
+                        |row| {
+                            Ok(NoticeText {
+                                subject: row.get(0)?,
+                                body: row.get(1)?,
+                            })
+                        },
+                    )
+                    .optional()
+            })
             .map_err(|error: rusqlite::Error| unavailable(&error))
     }
 

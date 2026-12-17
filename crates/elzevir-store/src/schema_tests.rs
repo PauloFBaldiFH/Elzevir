@@ -1179,3 +1179,62 @@ fn migration_194_adds_the_routing_slip_place_and_keeps_pages_with_their_names_an
             .is_err()
     );
 }
+
+/// Migration 196 (docs/specs/catalog/import-recipe.md, "Keeping preserved cells and
+/// lineage", points 9 and 12): a source row goes with its Instance, the last row of an
+/// ended activity takes the activity, an open one stays, and one cursor has one open
+/// activity.
+#[test]
+fn migration_196_keeps_import_lineage_as_long_as_the_record() {
+    let dir = tempfile::tempdir().unwrap();
+    let connection = open_writer(&dir.path().join("elzevir.db")).unwrap();
+    let digest = "a".repeat(64);
+    connection
+        .execute_batch(&format!(
+            "INSERT INTO works (id, title) VALUES (1, 'Dom Casmurro'), (2, 'Iracema');
+             INSERT INTO instances (id, work_id, title) VALUES (1, 1, 'Dom Casmurro'), (2, 2, 'Iracema');
+             INSERT INTO import_activities (id, batch, selection, kind, origin, member_sha256,
+                 recipe_sha256, engine, started_at, ended_at)
+             VALUES (1, 'b1', 's1', 'source_set', 'planilha', '{digest}', '{digest}', '{{}}',
+                     '2026-12-17T10:00:00Z', '2026-12-17T10:05:00Z'),
+                    (2, 'b2', 's2', 'source_set', 'planilha', '{digest}', '{digest}', '{{}}',
+                     '2026-12-17T11:00:00Z', NULL);
+             INSERT INTO import_source_rows (origin, system, external_id, instance_id,
+                 activity_id, row_sha256, preserved)
+             VALUES ('planilha', 'tabular.key', '[[\"id\",\"1\"]]', 1, 1, '{digest}',
+                     '[[\"estante\",\"A3\"]]'),
+                    ('planilha', 'tabular.key', '[[\"id\",\"2\"]]', 2, 2, '{digest}', '[]');"
+        ))
+        .unwrap();
+    let count = |table: &str| -> i64 {
+        connection
+            .query_row(&format!("SELECT count(*) FROM {table}"), [], |row| {
+                row.get(0)
+            })
+            .unwrap()
+    };
+    let duplicate_open = connection.execute(
+        "INSERT INTO import_activities (batch, selection, kind, origin, member_sha256,
+             recipe_sha256, engine, started_at)
+         VALUES ('b2', 's2', 'source_set', 'planilha', ?1, ?1, '{}', '2026-12-17T11:01:00Z')",
+        [&digest],
+    );
+    assert!(duplicate_open.is_err());
+    let not_an_array = connection.execute(
+        "UPDATE import_source_rows SET preserved = '{\"estante\":\"A3\"}' WHERE instance_id = 1",
+        [],
+    );
+    assert!(not_an_array.is_err());
+    connection
+        .execute_batch("DELETE FROM instances WHERE id = 1; DELETE FROM instances WHERE id = 2;")
+        .unwrap();
+    assert_eq!(count("import_source_rows"), 0);
+    let left: Vec<i64> = connection
+        .prepare("SELECT id FROM import_activities")
+        .unwrap()
+        .query_map([], |row| row.get(0))
+        .unwrap()
+        .collect::<Result<_, _>>()
+        .unwrap();
+    assert_eq!(left, vec![2]);
+}

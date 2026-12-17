@@ -8,8 +8,11 @@ use elzevir_app::{
         independent::fingerprint,
         joint_catalog::{Checkpoint, Page},
         recipe::{
+            Recipe,
             project::Projector,
-            write::{Choice, Page as WritePage, PageReview, Review, WriteRequest, Written},
+            write::{
+                Choice, Lineage, Page as WritePage, PageReview, Review, WriteRequest, Written,
+            },
         },
     },
 };
@@ -73,10 +76,12 @@ pub(super) fn run(
         (choice, targets),
         window.rows,
         checkpoint,
+        lineage(&projector, &request.recipe)?,
     )
     .map_err(BatchError::Conflict)?;
     review.counts.blank = u64::try_from(window.blank).unwrap_or(u64::MAX);
     review.counts.preserved_columns = projector.preserved_columns();
+    review.list_preserved(&projector.preserved_headers());
     review.counts.other_members = projector.other_members();
     let stamp = fingerprint(&(
         "recipe-catalog-page-v1",
@@ -112,6 +117,26 @@ pub(super) fn run(
         stamp,
         written,
     })))
+}
+
+/// What a written page records about its import (spec `import-recipe.md`,
+/// Keeping preserved cells and lineage, point 1). The clock is read here,
+/// at the boundary.
+fn lineage(projector: &Projector<'_>, recipe: &Recipe) -> Result<Lineage, BatchError> {
+    let subject = projector.subject();
+    let engine = serde_json::to_string(&serde_json::json!({
+        "recipe": recipe.version,
+        "reader": subject.reader,
+        "engine": recipe.engine,
+    }))
+    .map_err(|_| BatchError::Invalid("invalid recipe engine".into()))?;
+    Ok(Lineage {
+        kind: "source_set".into(),
+        member_sha256: subject.sha256.clone(),
+        recipe_sha256: projector.recipe_sha256().to_owned(),
+        engine,
+        at: jiff::Timestamp::now().to_string(),
+    })
 }
 
 /// Writes a reviewed page; a page with a refused row is never written.

@@ -13,13 +13,18 @@ use elzevir_app::{
         joint_catalog::Checkpoint,
         recipe::{
             project::{ProjectedRow, SYSTEM},
-            write::{Choice, Counts, OnMatch, Outcome, Page, Review, Seen, classify},
+            write::{Choice, Counts, Lineage, OnMatch, Outcome, Page, Review, Seen, classify},
         },
     },
 };
 use elzevir_domain::catalog::InstanceId;
-use rusqlite::{Connection, params};
+use rusqlite::{Connection, OptionalExtension, params};
 use std::{collections::BTreeSet, num::NonZeroUsize, path::Path};
+
+// A sibling file keeps the lineage writer apart without turning this
+// module into a directory.
+#[path = "recipe_lineage.rs"]
+mod lineage;
 
 const UNAVAILABLE: &str = "recipe catalog observation unavailable";
 
@@ -46,9 +51,19 @@ fn seen(c: &Connection, origin: &str, row: &ProjectedRow, choice: Choice) -> Res
                 .into_iter()
                 .find(|stored| stored.instance.0 == instance)
                 .ok_or(UNAVAILABLE)?;
+        let source_row = c
+            .query_row(
+                "SELECT row_sha256 FROM import_source_rows
+                 WHERE origin=?1 AND system=?2 AND external_id=?3 AND instance_id=?4",
+                params![origin, SYSTEM, row.external_id, instance],
+                |r| r.get(0),
+            )
+            .optional()
+            .map_err(|_| UNAVAILABLE)?;
         return Ok(Seen::Bound {
             instance,
             stored: Box::new(stored.record),
+            source_row,
         });
     }
     let mut candidates = BTreeSet::new();
@@ -115,6 +130,7 @@ pub fn review_recipe_page(
     (choice, targets): (Choice, Vec<String>),
     rows: Vec<ProjectedRow>,
     checkpoint: Checkpoint,
+    lineage: Lineage,
 ) -> Result<(Review, Page), String> {
     ReadPool::open(path, NonZeroUsize::MIN)
         .map_err(|_| UNAVAILABLE)?
@@ -132,6 +148,7 @@ pub fn review_recipe_page(
                 differs: Vec::new(),
                 refused: Vec::new(),
                 sample: Vec::new(),
+                preserved: Vec::new(),
             };
             for (row, outcome) in rows.iter().zip(&outcomes) {
                 review.add(row, outcome);
@@ -145,6 +162,7 @@ pub fn review_recipe_page(
                     rows,
                     checkpoint,
                     stamp,
+                    lineage,
                 },
             ))
         })
@@ -188,6 +206,7 @@ pub(crate) fn write(
     {
         return Err(refused("recipe page has refused rows"));
     }
+    let activity = lineage::open(c, tx.actor(), page)?;
     let (mut created, mut bound) = (0, 0);
     for (row, outcome) in page.rows.iter().zip(outcomes) {
         let instance = match (outcome, page.choice.on_match) {
@@ -197,7 +216,7 @@ pub(crate) fn write(
             (Outcome::Matched { instance }, OnMatch::Keep) => instance,
             (Outcome::New | Outcome::Matched { .. }, _) => {
                 created += 1;
-                create(tx, &page.origin, row)?
+                create(tx, page, row)?
             }
         };
         c.execute(
@@ -206,19 +225,26 @@ pub(crate) fn write(
             params![page.origin, SYSTEM, row.external_id, instance],
         )
         .map_err(crate::StoreError::from)?;
+        lineage::keep(c, &page.origin, row, instance, activity)?;
         bound += 1;
     }
+    lineage::close(c, activity, page)?;
     advance(c, &page.checkpoint)?;
     Ok(WriteOutput::RecipeImported { created, bound })
 }
 
 fn create(
     tx: &WriteTx<'_>,
-    origin: &str,
+    page: &Page,
     row: &ProjectedRow,
 ) -> Result<i64, CommandFailed<WriteRefusal>> {
     let mut record = row.record.clone();
-    record.instance.origin = Some(origin.to_owned());
+    record.instance.origin = Some(page.origin.clone());
+    record
+        .instance
+        .description
+        .statements
+        .push(page.lineage.admin_metadata(&page.origin, &row.external_id));
     let output = catalog::apply(tx, &CatalogCommand::AddRecord(Box::new(record)))?;
     match output {
         WriteOutput::Catalog(CatalogOutput::Record { instance, .. }) => Ok(instance.0),

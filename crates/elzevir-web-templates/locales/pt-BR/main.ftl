@@ -634,6 +634,7 @@ notices-text-suggestion-rejected = Sugestão de aquisição recusada
 notices-text-suggestion-ordered = Sugestão de aquisição encomendada
 notices-text-suggestion-available = Sugestão de aquisição disponível
 notices-text-claim = Reclamação de fascículos ao fornecedor
+notices-text-order = Pedido enviado ao fornecedor
 notices-text-serial-alert = Novo fascículo de periódico
 notices-text-own = texto da biblioteca
 notices-text-built-in = texto padrão
@@ -1891,6 +1892,17 @@ notice-claim-body =
     { $issues }
 
     Obrigado.
+notice-order-subject = Pedido { $basket }
+notice-order-body =
+    À { $vendor },
+
+    Pedimos que forneçam à biblioteca:
+
+    { $lines }
+
+    Obrigado.
+notice-order-line = { $title }: { $quantity } × { $price } { $currency }
+notice-order-line-no-currency = { $title }: { $quantity } × { $price }
 notice-mobile-suggestion-accepted = { $library }: sua sugestão { $title } foi aceita.
 notice-mobile-suggestion-rejected = { $library }: sua sugestão { $title } foi recusada. Motivo: { $reason }
 notice-mobile-suggestion-ordered = { $library }: sua sugestão { $title } foi encomendada.
@@ -2388,6 +2400,8 @@ import-recipe-duplicate-keys = Chaves repetidas
 import-recipe-references = Referências
 import-recipe-blank-references = Referências vazias
 import-recipe-unresolved = Referências sem tabela-mãe
+import-recipe-personal = Colunas preservadas que parecem dados pessoais
+import-recipe-personal-hint = A maior parte das células destas colunas parece e-mail, CPF ou telefone, e a importação não guarda dados pessoais. Tire essas colunas do arquivo de origem e envie de novo.
 import-recipe-download = Baixar a receita guardada
 import-recipe-columns = Destino de cada coluna
 import-recipe-header = Cabeçalho
@@ -2415,11 +2429,17 @@ import-recipe-imported = Já importadas, sem mudança
 import-recipe-differs = Já importadas, com diferenças
 import-recipe-matched = Casadas com registros existentes
 import-recipe-refused = Recusadas
-import-recipe-preserved = Colunas preservadas, não gravadas
+import-recipe-preserved = Colunas preservadas, guardadas fora da descrição
 import-recipe-other-members = Outras tabelas, não gravadas
+import-recipe-kept = Colunas preservadas guardadas com os registros desta página
+import-recipe-kept-column = Coluna
+import-recipe-kept-cells = Células preenchidas guardadas
 import-recipe-differs-rows = Linhas já importadas com valores diferentes
 import-recipe-row = Linha
 import-recipe-properties = Campos diferentes
+import-recipe-change = O que mudou
+import-recipe-edited-here = Editado no Elzevir
+import-recipe-changed-source = Mudou na origem
 import-recipe-refused-rows = Linhas que não podem ser gravadas; por isso esta página não pode ser confirmada:
 import-recipe-confirm = Gravar esta página
 import-recipe-next = Revisar a próxima página
@@ -3630,6 +3650,9 @@ edit-error-class = Selecione na lista as classes desta entidade.
 edit-done = Concluir
 history-heading = Histórico
 history-empty = Ainda não há alterações registradas.
+import-origin-heading = Origem da importação
+import-origin-empty = Nenhuma importação guardou uma linha de origem para esta instância.
+import-origin-key = Chave
 history-unknown-time = anterior ao histórico
 history-system = importação ou linha de comando
 history-created = Criado
@@ -5951,10 +5974,31 @@ basket-error-unknown-contract = Este contrato não é deste fornecedor.
 basket-error-contract-ended = Este contrato terminou. Escolha um em vigor, ou nenhum.
 basket-error-unknown-branch = Esta unidade não está mais na lista.
 basket-error-unknown-staff = Uma conta da equipe escolhida não existe mais.
+basket-error-already-closed = Esta cesta já está fechada.
+basket-error-not-closed = Esta cesta está aberta, então não há o que reabrir.
+basket-error-standing = Uma cesta permanente fica aberta e nunca é fechada.
+basket-error-no-lines = Uma cesta sem linhas não pode ser fechada.
+basket-error-uncertain-price = O preço de uma linha está marcado como incerto. Confirme o preço antes de fechar a cesta.
+basket-error-nothing-to-order = Nenhuma linha é nova ou encomendada, então não há o que pedir.
+basket-error-no-orders-contact = O fornecedor não tem contato marcado para receber pedidos.
+basket-error-mail-address = O endereço para onde o pedido foi não é um endereço de e-mail.
 basket-lines = Linhas
 basket-add-line = Acrescentar uma linha
 basket-lines-none = Ainda sem linhas.
 basket-line-removed = A linha foi retirada.
+basket-close = Fechar a cesta
+basket-close-hint = Fechar marca as linhas como encomendadas. Nenhuma linha pode ser acrescentada ou mudada até a cesta ser reaberta.
+basket-reopen = Reabrir a cesta
+basket-reopen-hint = Reabrir volta as linhas que não estão completas nem canceladas a linhas novas, que podem ser mudadas.
+basket-closed-now = A cesta foi fechada.
+basket-reopened = A cesta foi reaberta.
+basket-send-order = Enviar o pedido
+basket-send-order-hint = Envia por e-mail as linhas novas ou encomendadas aos contatos de pedidos do fornecedor, o principal primeiro.
+basket-order-mail-sent = O pedido foi enviado ao fornecedor.
+basket-order-mail-failed = O pedido não pôde ser enviado; nada foi registrado. Verifique o servidor de e-mail e tente de novo.
+basket-order-mail-unrecorded = O pedido foi enviado, mas a cesta não conseguiu registrá-lo. Não o envie de novo.
+basket-order-mailed = Pedido enviado
+basket-order-mailed-to = { $day } para { $address }
 basket-line-total = Total com imposto
 basket-totals = Totais
 basket-totals-in = Totais em { $currency }

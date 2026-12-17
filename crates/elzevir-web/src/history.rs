@@ -7,10 +7,15 @@ use std::sync::Arc;
 use axum::extract::{Path, State};
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Response};
-use elzevir_app::history::{Change, HISTORY_LIMIT, HistoryEntry, Part, entry};
+use elzevir_app::history::{
+    Change, HISTORY_LIMIT, HistoryEntry, ImportOrigin, ORIGIN_LIMIT, Part, entry,
+};
 use elzevir_app::staff::Permission;
+use elzevir_domain::catalog::InstanceId;
 use elzevir_domain::statement::{EntityKind, EntityRef};
-use elzevir_web_templates::{FormSection, History, HistoryLine, I18n};
+use elzevir_web_templates::{
+    FormSection, History, HistoryLine, I18n, ImportOriginPanel, OriginLine,
+};
 
 use crate::form_sections::work_sections;
 use crate::new_record::blank;
@@ -33,6 +38,64 @@ pub(crate) async fn instance_history(
     Path(id): Path<i64>,
 ) -> Response {
     history(&state, &headers, EntityKind::Instance, id).await
+}
+
+/// `GET /equipe/acervo/instancia/{id}/origem`: the source rows an import kept for the
+/// Instance, with their preserved cells (import-recipe.md, Keeping preserved cells and
+/// lineage, point 7). Cataloguers only, like the history beside it.
+pub(crate) async fn instance_origin(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Path(id): Path<i64>,
+) -> Response {
+    let Some(session) = current_session(&state, &headers) else {
+        return StatusCode::UNAUTHORIZED.into_response();
+    };
+    if !session.identity.can(Permission::Cataloguing) {
+        return StatusCode::FORBIDDEN.into_response();
+    }
+    let port = Arc::clone(&state.inner.staff_ports.history);
+    let read =
+        tokio::task::spawn_blocking(move || port.import_origin(InstanceId(id), ORIGIN_LIMIT)).await;
+    let Ok(Ok(rows)) = read else {
+        return (StatusCode::SERVICE_UNAVAILABLE, "catalog unavailable").into_response();
+    };
+    let t = &state.inner.i18n;
+    let rows = rows.into_iter().map(|row| origin_line(t, row)).collect();
+    let mut response = render(&ImportOriginPanel { t, rows });
+    // Preserved cells may hold what a library chose to keep about the row; never cache it.
+    response.headers_mut().insert(
+        axum::http::header::CACHE_CONTROL,
+        axum::http::HeaderValue::from_static("no-store"),
+    );
+    response
+}
+
+fn origin_line(t: &I18n, row: ImportOrigin) -> OriginLine {
+    let pairs = |cells: Vec<[String; 2]>| {
+        cells
+            .into_iter()
+            .map(|[header, value]| (header, value))
+            .collect()
+    };
+    OriginLine {
+        when: shown(&row.at),
+        at: row.at,
+        who: row.staff.unwrap_or_else(|| t.get("history-system")),
+        origin: row.origin,
+        identity: pairs(row.identity),
+        preserved: pairs(row.preserved),
+    }
+}
+
+/// `2026-11-16T15:32:22Z` reads `2026-11-16 15:32 UTC`; the script shows it in the
+/// viewer's own time.
+fn shown(at: &str) -> String {
+    format!(
+        "{} {} UTC",
+        at.get(..10).unwrap_or(at),
+        at.get(11..16).unwrap_or("")
+    )
 }
 
 async fn history(state: &AppState, headers: &HeaderMap, entity: EntityKind, id: i64) -> Response {
@@ -62,18 +125,10 @@ async fn history(state: &AppState, headers: &HeaderMap, entity: EntityKind, id: 
 }
 
 fn line(t: &I18n, sections: &[FormSection], entry: HistoryEntry) -> HistoryLine {
-    let when = entry.at.as_deref().map_or_else(
-        || t.get("history-unknown-time"),
-        // `2026-11-16T15:32:22Z` reads `2026-11-16 15:32 UTC`; the script shows it in the
-        // viewer's own time.
-        |at| {
-            format!(
-                "{} {} UTC",
-                at.get(..10).unwrap_or(at),
-                at.get(11..16).unwrap_or("")
-            )
-        },
-    );
+    let when = entry
+        .at
+        .as_deref()
+        .map_or_else(|| t.get("history-unknown-time"), shown);
     HistoryLine {
         at: entry.at.unwrap_or_default(),
         when,

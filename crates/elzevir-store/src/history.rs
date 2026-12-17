@@ -3,7 +3,8 @@
 //! (docs/specs/catalog/history.md).
 
 use elzevir_app::catalog::CatalogReadError;
-use elzevir_app::history::{HistoryReader, LoggedCommand};
+use elzevir_app::history::{HistoryReader, ImportOrigin, LoggedCommand, pairs};
+use elzevir_domain::catalog::InstanceId;
 use elzevir_domain::statement::{EntityKind, EntityRef};
 use rusqlite::{Connection, params};
 
@@ -52,6 +53,39 @@ impl HistoryReader for ElzevirStore {
                         Ok(logged)
                     })
                     .collect::<rusqlite::Result<Vec<_>>>()
+            })
+            .map_err(|e| CatalogReadError(e.to_string()))
+    }
+
+    /// Reads `import_source_rows` and their activity, never the batch, so the panel
+    /// outlives the staged files (import-recipe.md, Keeping preserved cells, point 7).
+    fn import_origin(
+        &self,
+        instance: InstanceId,
+        limit: usize,
+    ) -> Result<Vec<ImportOrigin>, CatalogReadError> {
+        let limit = i64::try_from(limit).unwrap_or(i64::MAX);
+        self.readers()
+            .read(|c| {
+                c.prepare_cached(
+                    "SELECT a.started_at, s.login, r.origin, r.external_id, r.preserved
+                     FROM import_source_rows r
+                     JOIN import_activities a ON a.id = r.activity_id
+                     LEFT JOIN staff_accounts s ON s.id = a.staff_id
+                     WHERE r.instance_id = ?1
+                     ORDER BY a.started_at DESC, a.id DESC, r.origin, r.external_id
+                     LIMIT ?2",
+                )?
+                .query_map(params![instance.0, limit], |row| {
+                    Ok(ImportOrigin {
+                        at: row.get(0)?,
+                        staff: row.get(1)?,
+                        origin: row.get(2)?,
+                        identity: pairs(&row.get::<_, String>(3)?),
+                        preserved: pairs(&row.get::<_, String>(4)?),
+                    })
+                })?
+                .collect()
             })
             .map_err(|e| CatalogReadError(e.to_string()))
     }

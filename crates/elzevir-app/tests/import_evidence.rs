@@ -16,7 +16,7 @@ fn opaque_fields_use_all_rows_without_exposing_the_header_or_values() {
     let report = inspect("columns-csv", data).unwrap();
     assert_eq!(report["rows"], 3);
     assert_eq!(report["version"], 4);
-    assert_eq!(report["detectors"], "identifiers-2");
+    assert_eq!(report["detectors"], "identifiers-3");
     let columns = &report["columns"];
     assert_eq!(columns[0]["candidates"], json!(["Instance.catalog.isbn"]));
     assert_eq!(columns[0]["assessment"], "likely");

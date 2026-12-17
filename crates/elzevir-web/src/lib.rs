@@ -19,6 +19,7 @@ mod authority_station;
 mod authority_unlink;
 mod authority_unused;
 mod authority_works;
+mod basket_order_mail;
 mod baskets;
 mod batch;
 mod board;
@@ -381,6 +382,8 @@ pub struct AppState {
     /// The mail server of claims of serial issues (docs/specs/serials/late-issues.md,
     /// item 18).
     claim_mail: Option<Arc<dyn elzevir_app::serial_claims::ClaimMail>>,
+    /// The mail server of baskets' orders (docs/specs/acquisitions/orders.md, item 8).
+    order_mail: Option<Arc<dyn elzevir_app::basket_mail::OrderMail>>,
     /// `[suggestions]` when readers suggest purchases on the OPAC.
     suggestion_settings: Option<Arc<elzevir_app::purchase_suggestions::SuggestionSettings>>,
     /// The acquisitions' search index, for the suggestion worklist's search box.
@@ -491,6 +494,7 @@ impl AppState {
             label_reader: None,
             serial_claims: None,
             claim_mail: None,
+            order_mail: None,
             suggestion_settings: None,
             acquisitions: None,
             pages: None,
@@ -761,6 +765,14 @@ impl AppState {
     #[must_use]
     pub fn with_claim_mail(mut self, mail: Arc<dyn elzevir_app::serial_claims::ClaimMail>) -> Self {
         self.claim_mail = Some(mail);
+        self
+    }
+
+    /// Connects the mail server of baskets' orders (docs/specs/acquisitions/orders.md,
+    /// item 8). Without it the order's text is not on the notices screen.
+    #[must_use]
+    pub fn with_order_mail(mut self, mail: Arc<dyn elzevir_app::basket_mail::OrderMail>) -> Self {
+        self.order_mail = Some(mail);
         self
     }
 
@@ -1449,6 +1461,21 @@ fn serial_routes() -> Router<AppState> {
 }
 
 /// The pages of purchase suggestions (docs/specs/acquisitions/suggestions.md).
+/// What staff do to a whole basket: close, reopen and send its order
+/// (docs/specs/acquisitions/orders.md, items 5, 6 and 8).
+fn basket_routes() -> Router<AppState> {
+    Router::new()
+        .route("/equipe/aquisicao/cestas/{id}/fechar", post(baskets::close))
+        .route(
+            "/equipe/aquisicao/cestas/{id}/reabrir",
+            post(baskets::reopen),
+        )
+        .route(
+            "/equipe/aquisicao/cestas/{id}/enviar",
+            post(basket_order_mail::send_order),
+        )
+}
+
 fn suggestion_routes() -> Router<AppState> {
     Router::new()
         .route(
@@ -1544,6 +1571,7 @@ fn suggestion_routes() -> Router<AppState> {
             "/equipe/aquisicao/sugestoes/{id}",
             get(suggestion_page::edit_form).post(suggestion_page::save),
         )
+        .merge(basket_routes())
 }
 
 /// The staff pages of the news and pages (docs/specs/interface/news-and-pages.md, item 8),

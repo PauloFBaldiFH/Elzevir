@@ -203,6 +203,7 @@ pub(crate) fn built_in_text(t: &I18n, kind: NoticeTextKind) -> NoticeText {
             return built_in_suggestion_text(t, decision);
         }
         NoticeTextKind::Claim => return built_in_claim_text(t),
+        NoticeTextKind::Order => return built_in_order_text(t),
         NoticeTextKind::SerialAlert => return built_in_serial_alert_text(t),
     };
     let placeholders =
@@ -228,6 +229,24 @@ fn built_in_claim_text(t: &I18n) -> NoticeText {
     NoticeText {
         subject: t.get_texts("notice-claim-subject", &values),
         body: t.get_texts("notice-claim-body", &values),
+    }
+}
+
+/// The built-in text of a basket's order to its vendor, written after Koha's `ACQORDER`
+/// letter (docs/specs/acquisitions/orders.md, item 8).
+fn built_in_order_text(t: &I18n) -> NoticeText {
+    let placeholders: Vec<(&str, String)> = NoticeTextKind::Order
+        .placeholders()
+        .iter()
+        .map(|name| (*name, format!("{{{name}}}")))
+        .collect();
+    let values: Vec<(&str, &str)> = placeholders
+        .iter()
+        .map(|(name, value)| (*name, value.as_str()))
+        .collect();
+    NoticeText {
+        subject: t.get_texts("notice-order-subject", &values),
+        body: t.get_texts("notice-order-body", &values),
     }
 }
 

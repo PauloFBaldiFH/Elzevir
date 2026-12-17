@@ -1368,6 +1368,7 @@ async fn an_open_family_has_a_record_toolbar_column_adds_and_edit_apart_from_foc
     ));
     assert!(page.contains(r#"data-action="family-to-list" data-head="w1""#));
     assert!(page.contains(r#"data-history="/equipe/acervo/obra/1/historico""#));
+    assert!(page.contains(r#"data-history="/equipe/acervo/instancia/10/origem""#));
     // What is still to come is shown, disabled.
     assert!(page.contains(
         r#"<button type="button" class="tool-btn tool-ai" disabled title="Coming soon">"#
@@ -1877,6 +1878,14 @@ async fn the_history_of_a_block_is_shown_to_cataloguers_only() {
     )
     .await;
     assert!(work.contains("No change recorded yet."));
+    // The import origin beside it follows the same permission; no import wrote here.
+    let origin = "/equipe/acervo/instancia/10/origem";
+    assert_eq!(
+        send(&app, get(origin, Some(&bia), None)).await.status(),
+        StatusCode::FORBIDDEN
+    );
+    let origin = body(send(&app, get(origin, Some(&ana), None)).await).await;
+    assert!(origin.contains("No import kept a source row for this Instance."));
     // The form of the block says where its history is.
     let form = body(
         send(

@@ -1699,6 +1699,65 @@ fn staff_recipe_rehearsal_checks_permission_and_shows_no_cell_values() {
     assert_status(&post(&bia, token, 1, &other), 422);
 }
 
+#[test]
+fn staff_recipe_rehearsal_names_a_preserved_column_of_personal_data() {
+    use elzevir_app::import::recipe::Engine;
+    use sha2::Digest;
+    let dir = tempfile::tempdir().unwrap();
+    account(dir.path());
+    // Fictional contacts.
+    let rows = "id,titulo,contato\n1,Dom Casmurro,ana@example.org\n2,Iracema,bia@example.org\n";
+    let file = dir.path().join("contatos.csv");
+    std::fs::write(&file, rows).unwrap();
+    let output = Command::new(env!("CARGO_BIN_EXE_elzevir"))
+        .args(["import", "stage-set", "--data-dir"])
+        .arg(dir.path())
+        .args(["--operator", "2", "--origin", "test-library"])
+        .arg(&file)
+        .output()
+        .unwrap();
+    assert!(output.status.success(), "{output:?}");
+    let text = String::from_utf8(output.stdout).unwrap();
+    let id = text.split_whitespace().nth(1).unwrap().to_owned();
+    let recipe = format!(
+        r#"{{"recipe":"elzevir-import","version":1,"engine":{},
+        "source":{{"members":[{{"sha256":"{:x}","reader":"columns-csv",
+          "columns":[{{"position":1,"header":"id"}},{{"position":2,"header":"titulo"}},
+            {{"position":3,"header":"contato"}}],
+          "primary_key":[1]}}]}},
+        "mapping":{{"subject":1,"columns":[
+          {{"position":1,"target":"preserve"}},{{"position":2,"target":"Work.title"}},
+          {{"position":3,"target":"preserve"}}]}}}}"#,
+        serde_json::to_string(&Engine::current()).unwrap(),
+        sha2::Sha256::digest(rows.as_bytes()),
+    );
+
+    let (_server, address) = start(dir.path());
+    let bia = sign_in(address, "bia");
+    let url = format!("{IMPORT}/{id}");
+    let page = request(address, "GET", &url, &format!("Cookie: {bia}\r\n"), "");
+    let review = form(
+        address,
+        &format!("{url}/receita"),
+        &bia,
+        &format!(
+            "csrf={}&revision=1&recipe={}",
+            csrf(&page),
+            elzevir_web_templates::url_encode(&recipe)
+        ),
+    );
+    assert_status(&review, 200);
+    let t = elzevir_web_templates::I18n::english().unwrap();
+    assert!(review.contains(&t.get("import-recipe-blocked")));
+    assert!(review.contains(&t.get("import-recipe-personal")));
+    assert!(review.contains("<li>3. contato</li>"));
+    assert!(
+        !review.contains("receita/gravar"),
+        "nothing is offered for writing"
+    );
+    assert!(!review.contains("ana@example.org") && !review.contains("bia@example.org"));
+}
+
 /// Stages one CSV of fictional titles with a unique key and an ISBN column, and
 /// returns its batch and a recipe the rehearsal can offer for writing.
 fn writable_source(data: &Path) -> Result<(String, String), Box<dyn std::error::Error>> {
@@ -1828,6 +1887,9 @@ fn staff_reviews_then_writes_a_recipe_page_with_the_session_actor() {
     assert!(review.contains(&t.get("import-recipe-page-review")));
     assert!(review.contains(&t.get("import-recipe-match-isbn")));
     assert!(review.contains("Dom Casmurro") && review.contains("Iracema"));
+    // The preserved key column is listed with the cells it keeps, never its values.
+    assert!(review.contains(&t.get("import-recipe-kept")));
+    assert!(review.contains("<th scope=\"row\">id</th><td>2</td>"));
     let stamp = approval(&review).unwrap().to_owned();
     assert_eq!(recipe_imports(dir.path()), (Vec::new(), 0));
 
@@ -1849,4 +1911,57 @@ fn staff_reviews_then_writes_a_recipe_page_with_the_session_actor() {
 
     // The member is done, so there is no page left to review.
     assert!(!post(&bia, &token, "").starts_with("HTTP/1.0 200"));
+
+    // The record's "Import origin" panel shows the source row, for cataloguers only.
+    let origin = format!(
+        "/equipe/acervo/instancia/{}/origem",
+        source_instance(dir.path())
+    );
+    let panel = request(address, "GET", &origin, &format!("Cookie: {bia}\r\n"), "");
+    assert_status(&panel, 200);
+    assert_eq!(header(&panel, "cache-control"), "no-store");
+    assert!(panel.contains("test-library") && panel.contains(">bia<"));
+    assert!(
+        panel.contains("<dt>id</dt><dd>"),
+        "the preserved cell is shown"
+    );
+    assert_status(&request(address, "GET", &origin, "", ""), 401);
+    let shelf = sign_in(address, "leo");
+    assert_status(
+        &request(address, "GET", &origin, &format!("Cookie: {shelf}\r\n"), ""),
+        403,
+    );
+
+    // The record's MARC export carries the preserved cells as 887 for cataloguers only.
+    let marc = origin.replace("/origem", "/marc?format=marcxml");
+    let export =
+        |cookie: &str| request(address, "GET", &marc, &format!("Cookie: {cookie}\r\n"), "");
+    let catalogued = export(&bia);
+    assert_status(&catalogued, 200);
+    assert!(catalogued.contains("tag=\"887\"") && catalogued.contains("elzevir-import"));
+    let shelved = export(&shelf);
+    assert_status(&shelved, 200);
+    assert!(!shelved.contains("elzevir-import"));
+}
+
+/// The lowest Instance an import kept a source row for.
+fn source_instance(data: &Path) -> i64 {
+    let store = elzevir_store::ElzevirStore::open(
+        &data.join("elzevir.db"),
+        &elzevir_store::StoreConfig::default(),
+        elzevir_store::ElzevirHandler,
+    )
+    .unwrap();
+    let instance = store
+        .readers()
+        .read(|connection| {
+            connection.query_row(
+                "SELECT min(instance_id) FROM import_source_rows",
+                [],
+                |row| row.get(0),
+            )
+        })
+        .unwrap();
+    store.shutdown().unwrap();
+    instance
 }
