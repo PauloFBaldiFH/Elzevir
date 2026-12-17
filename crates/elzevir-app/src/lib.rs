@@ -70,6 +70,7 @@ pub mod import;
 pub mod import_detection;
 pub mod instance_move;
 pub mod inventory;
+pub mod invoice_adjustments;
 pub mod invoices;
 pub mod item_copies;
 pub mod item_deletion;

@@ -85,6 +85,7 @@ mod importing;
 mod instance_move;
 mod inventory;
 mod inventory_snapshot;
+mod invoice_adjustments;
 mod invoices;
 mod item_batch_change;
 mod item_batch_delete;
@@ -1521,6 +1522,18 @@ fn invoice_routes() -> Router<AppState> {
         .route(
             "/equipe/aquisicao/notas-fiscais/{id}/apagar",
             post(invoices::delete),
+        )
+        .route(
+            "/equipe/aquisicao/notas-fiscais/{id}/ajustes",
+            post(invoice_adjustments::add),
+        )
+        .route(
+            "/equipe/aquisicao/notas-fiscais/{id}/ajustes/{adjustment}",
+            post(invoice_adjustments::save),
+        )
+        .route(
+            invoice_adjustments::REASONS,
+            get(invoice_adjustments::reasons).post(invoice_adjustments::change_reason),
         )
 }
 

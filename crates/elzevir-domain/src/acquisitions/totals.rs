@@ -340,6 +340,31 @@ fn invoice_charges(invoices: &[InvoiceCost]) -> impl Iterator<Item = Charge> + '
     })
 }
 
+/// What `invoices` charge fund `fund` itself: their shipping costs and adjustments, as
+/// [`fund_totals`] counts them, for a total read one fund at a time (the fund's warnings
+/// when a line is saved, the fund report).
+///
+/// Koha: `C4::Budgets::GetBudgetSpent` and `GetBudgetOrdered`, the invoice part.
+#[must_use]
+pub fn invoice_totals(fund: FundId, invoices: &[InvoiceCost]) -> Totals {
+    invoice_charges(invoices)
+        .filter(|charge| charge.fund == fund)
+        .fold(Totals::default(), |sum, charge| {
+            let amount = Balance(charge.amount);
+            if charge.spent {
+                Totals {
+                    spent: sum.spent + amount,
+                    ..sum
+                }
+            } else {
+                Totals {
+                    ordered: sum.ordered + amount,
+                    ..sum
+                }
+            }
+        })
+}
+
 /// Every fund under `fund`, at any depth, not counting it. A loop in the parents, which
 /// the writer never stores, stops at the first fund seen twice.
 fn descendants(fund: FundId, children: &BTreeMap<FundId, Vec<FundId>>) -> BTreeSet<FundId> {
@@ -616,6 +641,43 @@ mod tests {
                 }
             ]
         );
+    }
+
+    #[test]
+    fn one_fund_reads_what_invoices_charge_it_as_the_tree_does() {
+        let invoices = [
+            InvoiceCost {
+                closed: false,
+                shipping: Some((FundId(1), 15 * UNIT)),
+                adjustments: vec![
+                    AdjustmentCost {
+                        fund: Some(FundId(1)),
+                        amount: 3 * UNIT,
+                        encumber_while_open: true,
+                    },
+                    AdjustmentCost {
+                        fund: Some(FundId(2)),
+                        amount: 7 * UNIT,
+                        encumber_while_open: true,
+                    },
+                ],
+            },
+            InvoiceCost {
+                closed: true,
+                shipping: Some((FundId(2), UNIT)),
+                adjustments: vec![AdjustmentCost {
+                    fund: Some(FundId(1)),
+                    amount: -4 * UNIT,
+                    encumber_while_open: false,
+                }],
+            },
+        ];
+        let funds = [node(1, None, 100), node(2, None, 100)];
+        let tree = fund_totals(&funds, &[], &invoices, FundValues::default());
+        for fund in [FundId(1), FundId(2)] {
+            assert_eq!(invoice_totals(fund, &invoices), tree[&fund].own);
+        }
+        assert_eq!(invoice_totals(FundId(3), &invoices), Totals::default());
     }
 
     #[test]

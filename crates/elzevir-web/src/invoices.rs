@@ -121,15 +121,15 @@ pub(crate) fn count_text(t: &I18n, count: usize) -> String {
 }
 
 /// What an invoice page reads through.
-struct Opened {
-    session: ActiveSession,
-    invoices: Arc<dyn Invoices>,
-    vendors: Arc<dyn Vendors>,
+pub(crate) struct Opened {
+    pub(crate) session: ActiveSession,
+    pub(crate) invoices: Arc<dyn Invoices>,
+    pub(crate) vendors: Arc<dyn Vendors>,
 }
 
 /// The signed-in operator who sees invoices and the stores; or the answer that ends the
 /// request.
-fn open(state: &AppState, headers: &HeaderMap) -> Result<Opened, Box<Response>> {
+pub(crate) fn open(state: &AppState, headers: &HeaderMap) -> Result<Opened, Box<Response>> {
     let Some(session) = current_session(state, headers) else {
         return Err(Box::new(Redirect::to("/equipe/login").into_response()));
     };
@@ -148,7 +148,7 @@ fn open(state: &AppState, headers: &HeaderMap) -> Result<Opened, Box<Response>> 
 
 /// The operator signed in with `invoices`, checked against the form's token; or the
 /// answer that ends the request.
-fn open_to_post(
+pub(crate) fn open_to_post(
     state: &AppState,
     headers: &HeaderMap,
     csrf: &str,
@@ -480,21 +480,33 @@ const fn refused_field(refusal: InvoiceChangeRefusal) -> &'static str {
         | InvoiceChangeRefusal::FundNotYours => "fund",
         InvoiceChangeRefusal::State(_)
         | InvoiceChangeRefusal::Unknown(_)
-        | InvoiceChangeRefusal::Stale => "",
+        | InvoiceChangeRefusal::Stale
+        | InvoiceChangeRefusal::Adjustment(_)
+        | InvoiceChangeRefusal::UnknownAdjustment(_)
+        | InvoiceChangeRefusal::BadReasonName
+        | InvoiceChangeRefusal::ReasonTaken
+        | InvoiceChangeRefusal::UnknownReason(_) => "",
     }
 }
 
 /// What the page of one invoice, or of a new one, shows besides its form.
 #[derive(Default)]
-struct Page {
-    stored: Option<StoredInvoice>,
-    notices: Vec<Notice>,
-    refused_field: &'static str,
-    duplicates: Vec<StoredInvoice>,
+pub(crate) struct Page {
+    pub(crate) stored: Option<StoredInvoice>,
+    pub(crate) notices: Vec<Notice>,
+    pub(crate) refused_field: &'static str,
+    pub(crate) duplicates: Vec<StoredInvoice>,
+    /// An adjustment's form as typed, shown again after a refusal.
+    pub(crate) adjustment: Option<crate::invoice_adjustments::Typed>,
 }
 
 /// The page with `posted` in its form; a stored invoice's own values when none.
-async fn page(state: &AppState, opened: &Opened, posted: Option<Posted>, page: Page) -> Response {
+pub(crate) async fn page(
+    state: &AppState,
+    opened: &Opened,
+    posted: Option<Posted>,
+    page: Page,
+) -> Response {
     let t = &state.inner.i18n;
     let identity = &opened.session.identity;
     let stored = page.stored.as_ref();
@@ -545,6 +557,17 @@ async fn page(state: &AppState, opened: &Opened, posted: Option<Posted>, page: P
         action: format!("{}/{suffix}", invoice_page(stored.id)),
         row_version: stored.row_version,
     };
+    let adjustments = match stored {
+        Some(stored) => {
+            match crate::invoice_adjustments::view(state, opened, stored, page.adjustment.as_ref())
+                .await
+            {
+                Ok(view) => Some(view),
+                Err(response) => return *response,
+            }
+        }
+        None => None,
+    };
     let is_open = stored.is_some_and(|stored| stored.state.closed_on().is_none());
     let response = render(&StaffInvoice {
         t,
@@ -571,6 +594,7 @@ async fn page(state: &AppState, opened: &Opened, posted: Option<Posted>, page: P
         delete: stored
             .filter(|_| identity.can(Permission::DeleteInvoices))
             .map(|stored| button("apagar", stored)),
+        adjustments,
     });
     with_status(response, &page.notices, !page.duplicates.is_empty())
 }
@@ -642,7 +666,10 @@ fn facts(
 
 /// Reads invoice `id`; the answer that ends the request when it is unknown or storage
 /// fails.
-async fn read(invoices: &Arc<dyn Invoices>, id: InvoiceId) -> Result<StoredInvoice, Box<Response>> {
+pub(crate) async fn read(
+    invoices: &Arc<dyn Invoices>,
+    id: InvoiceId,
+) -> Result<StoredInvoice, Box<Response>> {
     let invoices = Arc::clone(invoices);
     match blocking(move || invoices.invoice(id)).await? {
         Some(stored) => Ok(stored),
@@ -655,6 +682,8 @@ async fn read(invoices: &Arc<dyn Invoices>, id: InvoiceId) -> Result<StoredInvoi
 pub(crate) struct PageParams {
     #[serde(default)]
     salva: Option<String>,
+    #[serde(default)]
+    ajuste: Option<String>,
     #[serde(default)]
     fornecedor: Option<String>,
 }
@@ -697,7 +726,7 @@ async fn duplicates(
 }
 
 /// Sends `command` as the operator.
-async fn send(
+pub(crate) async fn send(
     opened: &Opened,
     command: InvoiceCommand,
 ) -> Result<Result<InvoiceOutput, InvoiceChangeRefusal>, Box<Response>> {
@@ -713,12 +742,17 @@ async fn send(
 }
 
 /// The form again with the problem `field` and `key`.
-fn problem_page(t: &I18n, stored: Option<StoredInvoice>, field: &'static str, key: &str) -> Page {
+pub(crate) fn problem_page(
+    t: &I18n,
+    stored: Option<StoredInvoice>,
+    field: &'static str,
+    key: &str,
+) -> Page {
     Page {
         stored,
         notices: vec![refused(t.get(key))],
         refused_field: field,
-        duplicates: Vec::new(),
+        ..Page::default()
     }
 }
 
@@ -764,8 +798,8 @@ pub(crate) async fn add(
             let shown = problem_page(t, None, refused_field(refusal), refusal.message_key());
             page(&state, &opened, Some(posted), shown).await
         }
-        // An add never answers "deleted".
-        Ok(Ok(InvoiceOutput::Deleted(_))) => unavailable(),
+        // An add answers only "saved".
+        Ok(Ok(_)) => unavailable(),
         Err(response) => *response,
     }
 }
@@ -790,8 +824,10 @@ pub(crate) async fn show(
         stored: Some(stored),
         notices: params
             .salva
-            .map(|_| vec![ok(t.get("invoice-saved"))])
-            .unwrap_or_default(),
+            .map(|_| ok(t.get("invoice-saved")))
+            .into_iter()
+            .chain(params.ajuste.map(|_| ok(t.get("adjustment-saved"))))
+            .collect(),
         ..Page::default()
     };
     page(&state, &opened, None, shown).await
@@ -853,8 +889,8 @@ pub(crate) async fn save(
             );
             page(&state, &opened, Some(posted), shown).await
         }
-        // A save never answers "deleted".
-        Ok(Ok(InvoiceOutput::Deleted(_))) => unavailable(),
+        // A save answers only "saved".
+        Ok(Ok(_)) => unavailable(),
         Err(response) => *response,
     }
 }
@@ -919,6 +955,12 @@ async fn press(
         Ok(Ok(InvoiceOutput::Saved { id, .. })) => {
             Redirect::to(&format!("{}?salva=1", invoice_page(id))).into_response()
         }
+        // A button never changes an adjustment or a reason.
+        Ok(Ok(
+            InvoiceOutput::AdjustmentSaved { .. }
+            | InvoiceOutput::AdjustmentDeleted(_)
+            | InvoiceOutput::ReasonChanged,
+        )) => unavailable(),
         Ok(Err(refusal)) => {
             // Show the invoice as it is now, since a refusal is mostly a stale page.
             let now = match read(&opened.invoices, id).await {

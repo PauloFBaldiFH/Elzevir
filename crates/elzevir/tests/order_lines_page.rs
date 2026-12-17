@@ -648,7 +648,7 @@ fn budget_counts_the_line(address: SocketAddr, line: &str) {
         "Use of the funds",
         ">150.00<",
         ">850.00<",
-        "1 line",
+        "1 entry",
         &format!("href=\"{line}\""),
         "Romance Fictício das Marés",
     ] {
