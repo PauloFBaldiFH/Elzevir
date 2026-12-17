@@ -284,8 +284,9 @@ member.
    mapping as the sheet form, so a recipe and a sheet profile with the same
    decisions build the same record. Only the native targets of version 1
    are written. `preserve` cells are kept with the record, as described in
-   "Keeping preserved cells and lineage". Members other than the subject
-   and the item member (see "Writing items") are not written; the preview
+   "Keeping preserved cells and lineage". Members other than the subject,
+   the item member (see "Writing items") and the members a link mapping
+   reads (see "Writing links") are not written; the preview
    and the confirmation give their counts and say that they are not kept
    once the batch ends.
 3. **Row identity.** The row's identity is the batch origin, the system
@@ -435,9 +436,8 @@ publication of each title of a version 3 recipe, in the same pages and the
 same writer transactions as "Writing a recipe" (Paulo approved ADR 0019 on
 2026-12-17).
 
-Links on the subject member are written first. Until the link index of
-point 7 is in place, a recipe with an N:1 or N:N mapping is refused before
-its first page, rather than written without those links.
+Links on the subject member are read from the title's own row; the N:1 and
+N:N shapes are read from the link index of point 7.
 
 1. **Link mappings.** Each entry of `mapping.links` has these fields, in
    this order:
@@ -522,8 +522,13 @@ its first page, rather than written without those links.
    `identifier` cell gives values it cannot pair with the headings (on the
    subject member, a number of parts other than one or the heading's;
    elsewhere, more than one value, or more than one heading in the row)
-   (`unpaired`), or the catalog command refuses the heading (`heading`,
-   with the command's reason). A title with a
+   (`unpaired`), or the catalog command would refuse the heading
+   (`heading`): its identifiers point, in the recipe's origin, to an
+   authority of another kind or to more than one authority. The write
+   preview checks the headings of each title it would create, names the
+   row that holds the refused heading (the subject row, or the row of the
+   authority member) and lists the title as refused rather than failing the
+   page. A title with a
    refused link row is refused, and a page with a refused title cannot be
    confirmed.
 6. **Outcomes.** Links are part of the record the write preview compares.
@@ -538,14 +543,22 @@ its first page, rather than written without those links.
    mappings is refused with the reason `too_many_links`. A page is at most
    1,024 titles and ends before the title whose links would pass 16,384.
    Links of the N:1 and N:N shapes are read through a link index beside the
-   batch, built by the first write preview as the item index is (one pass,
-   spilling within the 1 GB per analysis of ADR 0014), with the junction
-   joined to the authority member. It records the digests of the recipe and
-   of every member it read, goes with the batch, counts against its staging
-   quota, and is rebuilt when a digest differs. The stamp also covers the
-   digest of every link member and the catalog evidence read for each
-   title's links; the writer refuses the page, writing nothing, when it
-   changed.
+   batch, built by the first write preview as the item index is (one pass
+   over each member it reads, spilling within the 1 GB per analysis of ADR
+   0014, less what the item index took in the same preview). Authority rows
+   meet the references to them by mapping and authority key, the first row
+   standing for a repeated key as in the rehearsal; a junction row then
+   meets its title by the subject's key, and a junction row whose title is
+   not in the subject links nothing (the rehearsal counts it as
+   `dangling_reference`). A reference whose authority row is missing is
+   kept, so the title is refused with `dangling_reference`. A page reads
+   the link rows of its titles in order until the next title would pass
+   16,384 rows, and ends before that title. The index records the digests
+   of the recipe and of every member it read, goes with the batch, counts
+   against its staging quota, and is rebuilt when a digest differs. The
+   stamp also covers the digest of every link member and the catalog
+   evidence read for each title's links; the writer refuses the page,
+   writing nothing, when it changed.
 8. **Rehearsal.** The rehearsal also checks each link mapping against the
    members, and counts per mapping the link rows, blank headings and
    refused link rows, with the first refused row. A refused link row, or a

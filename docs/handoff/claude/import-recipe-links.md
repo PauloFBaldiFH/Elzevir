@@ -37,19 +37,24 @@ the code, CLI, Staff, search test and MARC export test are merged.
   projector takes the rows of other members (`link_values::LinkRow`,
   `LinkRows`; `Projector::linked`, `project_linked`, `window_linked`,
   `reads_other_members`). `Projector::new` still refuses N:1 and N:N.
-  Tests: `crates/elzevir-app/tests/import_recipe_link_outside.rs`.
+  Tests: `crates/elzevir-app/tests/import_recipe_link_outside.rs`. PR 1149.
+- Branch `claude/import-recipe-links-index` (on top of 1149): the link
+  index beside the batch (`crates/elzevir/src/import_batches/link_index.rs`,
+  keys from `recipe/link_keys.rs`), built in `relations.rs` after the item
+  index and paged with `LinkRows::Later`; `ProjectionError::LinksNotWritten`
+  removed, `Projector::linked` folded into `new`. Tests: unit tests in
+  `link_index.rs`, `crates/elzevir/tests/import_recipe_link_member_cli.rs`
+  (N:N contributions with relators, N:1 place, search by author). PR 1152.
+- Branch `claude/import-recipe-links-heading` (on top of 1152): the reason
+  `heading`. `ProjectedRow.heading_rows` names where each linked heading
+  was read; the store's preview (`recipe_catalog::refused_heading`) asks
+  `authority_matching::resolve` for each title it would create and lists
+  it as refused; `Outcome::Refused` carries the refused link row. Tests:
+  `crates/elzevir-store/tests/import_recipe_link_heading.rs`.
 
 ## Next
 
-1. Link index for N:1 and N:N, beside the item index
-   (`crates/elzevir/src/import_batches/item_index.rs` is the model): give
-   each title its `LinkRows` in mapping order, junction rows in member
-   order, `TooMany` past 512 rows; build it in `relations.rs` where the
-   item index is built, use `Projector::linked` there, then remove
-   `ProjectionError::LinksNotWritten`.
-2. The reason `heading` (spec point 5): a heading the catalog command
-   refuses should refuse the title in the preview, not fail the page.
-3. CLI and Staff parts; search and MARC export tests. Delete this file in
+1. CLI and Staff "Links" parts; MARC export test. Delete this file in
    the last pull request.
 
 ## Decisions
@@ -63,15 +68,22 @@ the code, CLI, Staff, search test and MARC export test are merged.
   so `ignore` keeps its meaning (left out of everything).
 - Column references in a mapping are `{"member", "column"}` pairs, on
   `member` or `via`, so relators on junction rows need no extra field.
-- Orphan junction rows refuse the title or page, like orphan item rows;
-  revisit only if Paulo asks.
+- Orphan junction rows link nothing in the index; the rehearsal counts
+  them as dangling, so such a recipe is not offered. A repeated authority
+  key keeps its first row.
+- The link index decides which titles it read for a page; a title it left
+  for later (`LinkRows::Later`) ends the window, so subject-member links
+  and indexed links share one page budget.
 
 - "A relator column value it cannot read" (spec point 8) is read as
   `unpaired`: a `kind`, `relator` or `identifier` cell whose values cannot
   be paired with the headings, or two headings in a row that gives one link.
   Any relator value can be kept as a term, so nothing else is unreadable.
 - The rehearsal leaves the reason `heading` to the write preview, which is
-  the step that reads the catalog.
+  the step that reads the catalog. The only refusal the store's heading
+  path gives today is an authority identifier of another kind or of more
+  than one authority, in the record's origin; the preview checks only
+  titles it would create (`new`, or `matched` unless kept).
 - Pairing is judged on the parts as read; a part whose heading the MARC
   clean-up leaves empty is then dropped, so it gives no link.
 - The main entry is the first link of the `primary` mapping.

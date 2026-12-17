@@ -186,6 +186,9 @@ pub enum Outcome {
     Refused {
         /// Why.
         reason: Refusal,
+        /// For [`Refusal::Link`], the refused link row.
+        #[serde(skip_serializing_if = "Option::is_none")]
+        link: Option<RefusedLink>,
     },
 }
 
@@ -197,11 +200,13 @@ pub fn classify(row: &ProjectedRow, seen: &Seen, choice: Choice, targets: &[Stri
     if row.too_many_items {
         return Outcome::Refused {
             reason: Refusal::TooManyCopies,
+            link: None,
         };
     }
-    if row.link_refusal.is_some() {
+    if let Some(link) = row.link_refusal {
         return Outcome::Refused {
             reason: Refusal::Link,
+            link: Some(link),
         };
     }
     match seen {
@@ -237,6 +242,7 @@ pub fn classify(row: &ProjectedRow, seen: &Seen, choice: Choice, targets: &[Stri
             },
             (Some(_), _) => Outcome::Refused {
                 reason: Refusal::Ambiguous,
+                link: None,
             },
         },
     }
@@ -360,7 +366,8 @@ pub struct Counts {
     pub blank: u64,
     /// Subject columns marked `preserve`, kept outside the description.
     pub preserved_columns: usize,
-    /// Members other than the subject and the item member, not written.
+    /// Members other than the subject, the item member and the members
+    /// links read, not written.
     pub other_members: usize,
 }
 
@@ -448,12 +455,12 @@ impl Review {
                 reason: None,
                 link: None,
             }),
-            Outcome::Refused { reason } => self.refused.push(Listed {
+            Outcome::Refused { reason, link } => self.refused.push(Listed {
                 row: row.row,
                 properties: Vec::new(),
                 change: None,
                 reason: Some(*reason),
-                link: row.link_refusal,
+                link: *link,
             }),
             Outcome::New if self.sample.len() < SAMPLE => self.sample.push(row.record.clone()),
             _ => {}

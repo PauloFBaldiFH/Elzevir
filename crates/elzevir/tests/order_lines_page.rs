@@ -1615,3 +1615,126 @@ fn a_basket_is_deleted_from_its_page() {
     assert!(page.contains("No baskets yet."), "{page}");
     assert_status(&get(address, &buyer, &basket_page), 404);
 }
+
+/// Vendor 50 with an open basket of the buyer's (60) and a closed one (61), and vendor 51
+/// with none; the vendor of `basket`.
+fn other_vendors(data: &Path, basket: BasketId) -> i64 {
+    let connection = rusqlite::Connection::open(data.join("elzevir.db")).unwrap();
+    connection
+        .execute_batch(
+            "INSERT INTO vendors (id, name, active, notes)
+                 VALUES (50, 'Distribuidora Fictícia', 1, ''), (51, 'Editora Sem Cestas', 1, '');
+             INSERT INTO baskets (id, vendor_id, name, creator_id, created_on, closed_on)
+                 SELECT 60, 50, 'Remessa aberta', id, '2027-03-01', NULL
+                 FROM staff_accounts WHERE login = 'compras';
+             INSERT INTO baskets (id, vendor_id, name, creator_id, created_on, closed_on)
+                 SELECT 61, 50, 'Remessa fechada', id, '2027-03-01', '2027-03-02'
+                 FROM staff_accounts WHERE login = 'compras';",
+        )
+        .unwrap();
+    let own_vendor: i64 = connection
+        .query_row(
+            "SELECT vendor_id FROM baskets WHERE id = ?1",
+            [basket.0],
+            |row| row.get(0),
+        )
+        .unwrap();
+    own_vendor
+}
+
+/// Item 20: a line moves to another vendor's open basket from its own page, the vendor
+/// chosen first, and both lines name the move.
+#[test]
+fn a_line_moves_to_another_vendor_s_basket_from_its_page() {
+    let data = tempfile::tempdir().unwrap();
+    let (basket, instance) = library(data.path());
+    let own_vendor = other_vendors(data.path(), basket);
+    let (_server, address) = start(data.path());
+    let buyer = sign_in(address, "compras");
+    let new_line = format!("/equipe/aquisicao/cestas/{}/linhas/nova", basket.0);
+    let line = line_is_added(address, &buyer, &new_line, instance);
+    let move_page = format!("{line}/transferir");
+
+    let shown = get(address, &buyer, &line);
+    assert!(
+        body(&shown).contains(&format!("href=\"{move_page}\"")),
+        "{shown}"
+    );
+    // Staff who do not manage the basket are sent back to the line.
+    let colleague = sign_in(address, "colega");
+    assert!(!body(&get(address, &colleague, &line)).contains(&move_page));
+    let away = get(address, &colleague, &move_page);
+    assert_status(&away, 303);
+    assert_eq!(location(&away), line);
+
+    // Vendors with an open basket are offered, then the chosen one's open baskets.
+    let vendors = get(address, &buyer, &move_page);
+    let page = body(&vendors);
+    assert!(page.contains("Distribuidora Fictícia"), "{page}");
+    assert!(!page.contains("Editora Sem Cestas"), "{page}");
+    let token = csrf(body(&shown));
+    let own = get(
+        address,
+        &buyer,
+        &format!("{move_page}?fornecedor={own_vendor}"),
+    );
+    assert!(
+        body(&own).contains("This vendor has no other open basket."),
+        "{own}"
+    );
+    let baskets = get(address, &buyer, &format!("{move_page}?fornecedor=50"));
+    let page = body(&baskets);
+    assert!(page.contains("name=\"cesta\" value=\"60\""), "{page}");
+    assert!(!page.contains("value=\"61\""), "{page}");
+
+    let stale = post(
+        address,
+        &buyer,
+        &move_page,
+        &[
+            ("csrf", &token),
+            ("row_version", "9"),
+            ("cesta", "60"),
+            ("fornecedor", "50"),
+        ],
+    );
+    assert_status(&stale, 422);
+    assert!(
+        body(&stale).contains("name=\"cesta\" value=\"60\""),
+        "{stale}"
+    );
+    let moved = post(
+        address,
+        &buyer,
+        &move_page,
+        &[
+            ("csrf", &token),
+            ("row_version", "1"),
+            ("cesta", "60"),
+            ("fornecedor", "50"),
+        ],
+    );
+    assert_status(&moved, 303);
+    let copy = location(&moved);
+    assert!(copy.ends_with("?transferida=1"), "{copy}");
+    let arrived = get(address, &buyer, &copy);
+    let page = body(&arrived);
+    for text in [
+        "The line was moved here; the old line is cancelled.",
+        "Moved from",
+        "Livraria Fictícia · Livros 2027",
+        &format!("href=\"{line}\""),
+    ] {
+        assert!(page.contains(text), "{text}: {page}");
+    }
+    let left = get(address, &buyer, &line);
+    let page = body(&left);
+    for text in [
+        "Moved to",
+        "Distribuidora Fictícia · Remessa aberta",
+        ">cancelled<",
+    ] {
+        assert!(page.contains(text), "{text}: {page}");
+    }
+    assert!(!page.contains(&format!("href=\"{move_page}\"")), "{page}");
+}
