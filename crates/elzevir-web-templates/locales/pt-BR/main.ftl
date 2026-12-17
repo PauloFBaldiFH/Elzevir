@@ -646,6 +646,7 @@ notices-text-suggestion-ordered = Sugestão de aquisição encomendada
 notices-text-suggestion-available = Sugestão de aquisição disponível
 notices-text-claim = Reclamação de fascículos ao fornecedor
 notices-text-order = Pedido enviado ao fornecedor
+notices-text-order-claim = Reclamação de pedidos atrasados ao fornecedor
 notices-text-serial-alert = Novo fascículo de periódico
 notices-text-own = texto da biblioteca
 notices-text-built-in = texto padrão
@@ -1914,6 +1915,18 @@ notice-order-body =
     Obrigado.
 notice-order-line = { $title }: { $quantity } × { $price } { $currency }
 notice-order-line-no-currency = { $title }: { $quantity } × { $price }
+notice-order-claim-subject = Item não recebido
+notice-order-claim-body =
+    À { $vendor },
+
+    Não recebemos os itens abaixo. Pedimos que os enviem ou nos digam quando serão enviados.
+
+    { $lines }
+
+    Obrigado.
+notice-order-claim-line = { $title }: cesta { $basket }, fechada em { $closed }; { $remaining } de { $quantity } exemplares não recebidos; { $price } cada.
+notice-order-claim-line-isbn = { $title } (ISBN { $isbn }): cesta { $basket }, fechada em { $closed }; { $remaining } de { $quantity } exemplares não recebidos; { $price } cada.
+notice-order-claim-price = { $price } { $currency }
 notice-mobile-suggestion-accepted = { $library }: sua sugestão { $title } foi aceita.
 notice-mobile-suggestion-rejected = { $library }: sua sugestão { $title } foi recusada. Motivo: { $reason }
 notice-mobile-suggestion-ordered = { $library }: sua sugestão { $title } foi encomendada.
@@ -5348,6 +5361,33 @@ late-orders-date-saved = A data prevista da linha { $line } foi salva.
 late-orders-error-delay = O atraso deve ser um número inteiro de dias, de 0 a 999.
 late-orders-error-day = Digite o dia como data.
 late-orders-error-window = O primeiro dia previsto vem depois do último.
+late-orders-tick = Marcar para exportar
+late-orders-tick-all = Marcar todas as linhas deste fornecedor
+late-orders-export = Exportar como CSV
+late-orders-error-none-ticked = Marque ao menos uma linha para exportar.
+late-orders-csv-closed = Data do pedido
+late-orders-csv-expected = Data prevista de entrega
+late-orders-csv-vendor = Fornecedor
+late-orders-csv-information = Informações
+late-orders-csv-cost = Custo total
+late-orders-csv-basket = Cesta
+late-orders-csv-claims = Reclamações
+late-orders-csv-claimed = Data da reclamação
+late-orders-csv-note = Nota interna
+late-orders-csv-vendor-note = Nota para o fornecedor
+late-orders-csv-isbn = ISBN
+late-orders-csv-vendor-text = { $name } ({ $number })
+late-orders-csv-author = Autor: { $author }.
+late-orders-csv-publisher = Publicado por: { $publisher }.
+late-orders-csv-cost-text = { $price } x { $copies } = { $total } ({ $fund })
+late-orders-csv-count = Total de pedidos atrasados
+late-orders-claim = Reclamar ao fornecedor
+late-orders-no-mail = Não é possível enviar reclamações: o servidor não tem e-mail configurado.
+late-orders-claimed-to = Reclamação enviada para { $to }: { $count } linhas reclamadas.
+late-orders-claim-kept = Estas linhas não esperavam mais exemplares e não foram reclamadas: { $lines }.
+late-orders-claim-mail-failed = A reclamação não foi enviada: o servidor de e-mail não a aceitou. Nada foi registrado.
+late-orders-claim-unrecorded = A reclamação foi enviada, mas não pôde ser registrada. Não a envie de novo; confira as reclamações das linhas.
+late-order-error-no-contact = O fornecedor não tem contato para reclamações de aquisição com endereço de e-mail.
 claims-title = Reclamações aos fornecedores
 claims-intro = Fascículos atrasados e em falta das assinaturas abertas, por fornecedor. Marque os fascículos a reclamar e envie um e-mail aos contatos do fornecedor para reclamações.
 claims-no-mail = Não é possível enviar reclamações: o servidor não tem e-mail configurado. Peça a quem administra o servidor que configure o e-mail dos avisos.

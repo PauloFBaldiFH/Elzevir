@@ -1610,6 +1610,7 @@ notices-text-suggestion-ordered = Purchase suggestion ordered
 notices-text-suggestion-available = Purchase suggestion available
 notices-text-claim = Claim of serial issues to a vendor
 notices-text-order = Order sent to a vendor
+notices-text-order-claim = Claim of late orders to a vendor
 notices-text-serial-alert = New serial issue
 notices-text-own = library text
 notices-text-built-in = built-in text
@@ -2870,6 +2871,18 @@ notice-order-body =
     Thank you.
 notice-order-line = { $title }: { $quantity } × { $price } { $currency }
 notice-order-line-no-currency = { $title }: { $quantity } × { $price }
+notice-order-claim-subject = Item not received
+notice-order-claim-body =
+    To { $vendor },
+
+    We have not received the items below. Please send them, or tell us when they will be sent.
+
+    { $lines }
+
+    Thank you.
+notice-order-claim-line = { $title }: basket { $basket }, closed on { $closed }; { $remaining } of { $quantity } copies not received; { $price } each.
+notice-order-claim-line-isbn = { $title } (ISBN { $isbn }): basket { $basket }, closed on { $closed }; { $remaining } of { $quantity } copies not received; { $price } each.
+notice-order-claim-price = { $price } { $currency }
 notice-mobile-suggestion-accepted = { $library }: your suggestion { $title } was accepted.
 notice-mobile-suggestion-rejected = { $library }: your suggestion { $title } was declined. Reason: { $reason }
 notice-mobile-suggestion-ordered = { $library }: your suggestion { $title } was ordered.
@@ -5354,6 +5367,33 @@ late-orders-date-saved = The expected date of line { $line } was saved.
 late-orders-error-delay = The delay must be a whole number of days from 0 to 999.
 late-orders-error-day = Type the day as a date.
 late-orders-error-window = The first expected day comes after the last.
+late-orders-tick = Tick for the export
+late-orders-tick-all = Tick all of this vendor's lines
+late-orders-export = Export as CSV
+late-orders-error-none-ticked = Tick at least one line to export.
+late-orders-csv-closed = Order date
+late-orders-csv-expected = Estimated delivery date
+late-orders-csv-vendor = Vendor
+late-orders-csv-information = Information
+late-orders-csv-cost = Total cost
+late-orders-csv-basket = Basket
+late-orders-csv-claims = Claims count
+late-orders-csv-claimed = Claimed date
+late-orders-csv-note = Internal note
+late-orders-csv-vendor-note = Vendor note
+late-orders-csv-isbn = ISBN
+late-orders-csv-vendor-text = { $name } ({ $number })
+late-orders-csv-author = Author: { $author }.
+late-orders-csv-publisher = Published by: { $publisher }.
+late-orders-csv-cost-text = { $price } x { $copies } = { $total } ({ $fund })
+late-orders-csv-count = Total orders in late
+late-orders-claim = Claim from the vendor
+late-orders-no-mail = Claims cannot be sent: the server has no e-mail set up.
+late-orders-claimed-to = Claim sent to { $to }: { $count } lines claimed.
+late-orders-claim-kept = These lines were no longer waiting and got no claim: { $lines }.
+late-orders-claim-mail-failed = The claim was not sent: the mail server did not take it. Nothing was recorded.
+late-orders-claim-unrecorded = The claim was sent, but it could not be recorded. Do not send it again; check the lines' claims.
+late-order-error-no-contact = The vendor has no contact for acquisitions claims with an e-mail address.
 claims-title = Claims to vendors
 claims-intro = Late and missing issues of open subscriptions, by vendor. Tick the issues to claim and send one e-mail to the vendor's contacts for serial claims.
 claims-no-mail = Claims cannot be sent: the server has no e-mail set up. Ask whoever runs the server to set up the notices' e-mail.
