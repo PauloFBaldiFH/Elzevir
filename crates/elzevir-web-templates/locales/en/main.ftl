@@ -3635,6 +3635,8 @@ studio-template-related-items = Items by related Work
 studio-template-language-works = Works by language
 studio-template-language-instances = Instances by Work language
 studio-template-language-items = Items by Work language
+studio-has-work-relation = Work has this relationship to another Work
+studio-link-hint = Enter a target Work ID and a relationship code from the same row in Relationships between Works. You can use :value in one field.
 studio-has-any-related-work = Work links directly to any selected Work
 studio-related-work-ids = Catalog target Work IDs from Relationships between Works (up to 16, separated by commas). Use :value for the run’s integer parameter.
 studio-has-any-language = Work has content in any selected language
@@ -4320,6 +4322,9 @@ staff-permission-funds = Funds one may use
 staff-permission-all_funds = Every fund, whoever it names
 staff-permission-orders = Baskets one created or is a user of
 staff-permission-all_orders = Every basket, whoever created it
+staff-permission-invoices = Invoices: create, change and close them
+staff-permission-reopen_invoices = Reopen closed invoices
+staff-permission-delete_invoices = Delete invoices
 staff-login-disabled = This account is disabled. Ask whoever manages staff accounts.
 staff-account-password = Password
 staff-account-set-password = Set password
@@ -5824,6 +5829,10 @@ vendor-error-has-baskets = { $count ->
     [one] One basket names this vendor, so it cannot be deleted. Make it inactive instead.
    *[other] { $count } baskets name this vendor, so it cannot be deleted. Make it inactive instead.
 }
+vendor-error-has-invoices = { $count ->
+    [one] One invoice names this vendor, so it cannot be deleted. Make it inactive instead.
+   *[other] { $count } invoices name this vendor, so it cannot be deleted. Make it inactive instead.
+}
 vendor-error-in-contact = Contact { $number }: { $reason }
 vendor-error-in-other-name = Other name { $number }: { $reason }
 vendors-title = Vendors
@@ -6013,6 +6022,16 @@ basket-error-uncertain-price = A line's price is marked uncertain. Confirm the p
 basket-error-nothing-to-order = No line is new or ordered, so there is nothing to order.
 basket-error-no-orders-contact = The vendor has no contact marked to receive orders.
 basket-error-mail-address = The address the order went to does not read as an e-mail address.
+invoice-error-number-missing = The invoice needs a number.
+invoice-error-number-too-long = The invoice's number takes 1 to 100 characters.
+invoice-error-already-closed = This invoice is closed already.
+invoice-error-not-closed = This invoice is open, so there is nothing to reopen.
+invoice-error-unknown = This invoice no longer exists.
+invoice-error-stale = Someone changed this invoice meanwhile. Read it again and repeat the change.
+invoice-error-unknown-vendor = This vendor is no longer on the list.
+invoice-error-unknown-fund = This fund no longer exists.
+invoice-error-fund-closed = The fund's budget is inactive or locked.
+invoice-error-fund-not-yours = You may not use this fund.
 basket-lines = Lines
 basket-add-line = Add a line
 basket-lines-none = No lines yet.
@@ -6104,6 +6123,20 @@ order-line-error-record-refused = The catalog refused this record. Check its fie
 order-line-error-unknown-suggestion = This suggestion no longer exists.
 order-line-error-suggestion-not-accepted = This suggestion is no longer accepted, so no line is ordered for it.
 order-line-error-fund-warned = This line takes its fund past its limits. Read the fund's warnings below, then save anyway or change the line.
+order-line-error-already-cancelled = This line is already cancelled.
+order-line-cancel-title = Cancel the line
+order-line-cancel-hint = Cancelling deletes the line's Items, unless something such as a loan or a hold keeps one, and sets the suggestion it was ordered for back to accepted. The line stays in the basket, cancelled.
+order-line-cancel-reason = Reason for cancelling
+order-line-cancel-no-reason = No reason given
+order-line-cancel-reasons-link = Add reasons for cancelling
+order-line-cancel-delete-record = Delete the record too, when no other line, subscription or Item uses it
+order-line-cancel = Cancel the line
+order-line-cancelled = The line is cancelled.
+order-line-cancelled-on = Cancelled on
+order-line-cancel-item-kept = The Item { $item } stays: { $reason }.
+order-line-cancel-record-deleted = The record was deleted.
+order-line-cancel-record-kept = The record stays: { $reason }.
+order-line-cancel-keep-items = It still has Items
 cancel-reasons-title = Reasons for cancelling orders
 cancel-reasons-back = Back to the baskets
 cancel-reasons-hint = Why the library cancels an order line, such as out of stock or out of print. The list starts empty. A cancelled line keeps the reason it was cancelled with, so renaming or removing a reason here changes no line.
@@ -6297,6 +6330,10 @@ funds-error-has-children = A fund with funds under it cannot be deleted. Delete 
 funds-error-has-lines = { $count ->
     [one] One order line names this fund, so it cannot be deleted.
    *[other] { $count } order lines name this fund, so it cannot be deleted.
+}
+funds-error-has-invoices = { $count ->
+    [one] One invoice charges its shipping to this fund, so it cannot be deleted.
+   *[other] { $count } invoices charge their shipping to this fund, so it cannot be deleted.
 }
 funds-error-code-taken = The code { $code } is already used in this budget.
 funds-error-not-yours = You may not change this fund.

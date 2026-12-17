@@ -31,6 +31,7 @@ use rusqlite::types::{Type, Value};
 use rusqlite::{Connection, OptionalExtension, Row, params_from_iter};
 
 use crate::baskets::{Manager, closed_day, day};
+use crate::order_cancellations::cancel;
 use crate::order_line_items::{self, Moment};
 use crate::{CommandFailed, ElzevirStore, StoreError, SubmitError, WriteTx};
 use crate::{order_line_funds, order_line_suggestions};
@@ -131,21 +132,33 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &LineCommand) -> Checked<WriteOut
             id,
             row_version,
             at,
-        } => {
-            current(connection, *id, *row_version, manager.as_ref())?;
-            order_line_items::delete_with(tx, *id)?;
-            order_line_suggestions::unorder(connection, tx.actor(), *id, at)?;
-            connection
-                .execute("DELETE FROM order_lines WHERE id = ?1", [id.0])
-                .map_err(storage)?;
-            LineOutput::Removed(*id)
+        } => remove(tx, manager.as_ref(), (*id, *row_version), at)?,
+        LineCommand::Cancel(asked) => {
+            LineOutput::Cancelled(Box::new(cancel(tx, manager.as_ref(), asked)?))
         }
         LineCommand::ChangeCancelReason(change) => {
-            crate::order_cancellations::change(connection, change)?;
-            LineOutput::CancelReasonChanged
+            crate::order_cancellations::change(connection, change)?
         }
     };
     Ok(WriteOutput::OrderLines(output))
+}
+
+/// Takes line `id` out of its open basket, its Items deleted unless one is kept, and its
+/// suggestion accepted again (items 10 and 14).
+fn remove(
+    tx: &WriteTx<'_>,
+    manager: Option<&Manager>,
+    (id, row_version): (LineId, i64),
+    at: &jiff::Zoned,
+) -> Checked<LineOutput> {
+    let connection = tx.connection();
+    current(connection, id, row_version, manager)?;
+    order_line_items::delete_with(tx, id)?;
+    order_line_suggestions::unorder(connection, tx.actor(), id, at)?;
+    connection
+        .execute("DELETE FROM order_lines WHERE id = ?1", [id.0])
+        .map_err(storage)?;
+    Ok(LineOutput::Removed(id))
 }
 
 /// Refuses a record that does not exist.
@@ -200,7 +213,7 @@ fn completed(
 }
 
 /// What a line reads of its basket.
-struct BasketFacts {
+pub(crate) struct BasketFacts {
     vendor: i64,
     standing: bool,
     /// When it makes its lines' Items (item 18).
@@ -209,7 +222,7 @@ struct BasketFacts {
 
 /// Refuses an unknown basket and one that `manager` may not manage; the basket's facts
 /// and whether it is closed.
-fn basket_facts(
+pub(crate) fn basket_facts(
     connection: &Connection,
     id: BasketId,
     manager: Option<&Manager>,
@@ -797,6 +810,15 @@ impl OrderLines for ElzevirStore {
     ) -> Result<Vec<elzevir_app::order_cancellations::CancelReason>, LinesError> {
         self.readers()
             .read(crate::order_cancellations::read)
+            .map_err(|error: rusqlite::Error| unavailable(&error))
+    }
+
+    fn cancellation(
+        &self,
+        id: LineId,
+    ) -> Result<Option<elzevir_app::order_cancellations::LineCancelled>, LinesError> {
+        self.readers()
+            .read(|connection| crate::order_cancellations::cancellation(connection, id))
             .map_err(|error: rusqlite::Error| unavailable(&error))
     }
 

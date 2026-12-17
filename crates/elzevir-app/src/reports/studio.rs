@@ -44,6 +44,8 @@ pub enum Predicate {
     HasAnyLanguage(String),
     /// Whether a direct outgoing link points to any listed Work ID.
     HasAnyRelatedWork(String),
+    /// Target Work ID and relationship code required on one outgoing link.
+    HasWorkRelation([String; 2]),
     /// Both children are true.
     And(Box<[Self; 2]>),
     /// At least one child is true.
@@ -89,6 +91,12 @@ impl Predicate {
             Self::HasAnyLanguage(list) => {
                 MembershipOperand::sql(source.inventory()?, WorkRelation::Language, list, operands)?
             }
+            Self::HasWorkRelation(pair) => MembershipOperand::sql(
+                source.inventory()?,
+                WorkRelation::WorkLink,
+                &pair.join(", "),
+                operands,
+            )?,
             Self::HasAnyRelatedWork(list) => MembershipOperand::sql(
                 source.inventory()?,
                 WorkRelation::RelatedWork,

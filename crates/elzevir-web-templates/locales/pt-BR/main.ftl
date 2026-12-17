@@ -2715,6 +2715,8 @@ studio-template-related-items = Exemplares por obra de destino
 studio-template-language-works = Obras por idioma
 studio-template-language-instances = Instâncias por idioma da obra
 studio-template-language-items = Exemplares por idioma da obra
+studio-has-work-relation = A obra tem esta relação com outra obra
+studio-link-hint = Informe o ID da obra de destino e o código da relação da mesma linha em “Relações entre obras”. Você pode usar :value em um dos campos.
 studio-has-any-related-work = A obra aponta diretamente para alguma das obras selecionadas
 studio-related-work-ids = IDs das obras de destino em “Relações entre obras” (até 16, separados por vírgulas). Use :value para o parâmetro inteiro da execução.
 studio-has-any-language = A obra tem conteúdo em algum dos idiomas selecionados
@@ -4314,6 +4316,9 @@ staff-permission-funds = Fundos que pode usar
 staff-permission-all_funds = Todos os fundos, de qualquer responsável
 staff-permission-orders = Cestas que criou ou de que é usuário
 staff-permission-all_orders = Todas as cestas, de quem quer que as tenha criado
+staff-permission-invoices = Notas fiscais: criar, alterar e fechar
+staff-permission-reopen_invoices = Reabrir notas fiscais fechadas
+staff-permission-delete_invoices = Apagar notas fiscais
 staff-login-disabled = Esta conta está desativada. Fale com quem cuida das contas da equipe.
 staff-account-password = Senha
 staff-account-set-password = Trocar senha
@@ -5820,6 +5825,10 @@ vendor-error-has-baskets = { $count ->
     [one] { $count } cesta usa este fornecedor, por isso ele não pode ser apagado. Torne-o inativo.
    *[other] { $count } cestas usam este fornecedor, por isso ele não pode ser apagado. Torne-o inativo.
 }
+vendor-error-has-invoices = { $count ->
+    [one] { $count } nota fiscal usa este fornecedor, por isso ele não pode ser apagado. Torne-o inativo.
+   *[other] { $count } notas fiscais usam este fornecedor, por isso ele não pode ser apagado. Torne-o inativo.
+}
 vendor-error-in-contact = Contato { $number }: { $reason }
 vendor-error-in-other-name = Outro nome { $number }: { $reason }
 vendors-title = Fornecedores
@@ -6009,6 +6018,16 @@ basket-error-uncertain-price = O preço de uma linha está marcado como incerto.
 basket-error-nothing-to-order = Nenhuma linha é nova ou encomendada, então não há o que pedir.
 basket-error-no-orders-contact = O fornecedor não tem contato marcado para receber pedidos.
 basket-error-mail-address = O endereço para onde o pedido foi não é um endereço de e-mail.
+invoice-error-number-missing = A nota fiscal precisa de um número.
+invoice-error-number-too-long = O número da nota fiscal tem de 1 a 100 caracteres.
+invoice-error-already-closed = Esta nota fiscal já está fechada.
+invoice-error-not-closed = Esta nota fiscal está aberta; não há o que reabrir.
+invoice-error-unknown = Esta nota fiscal não existe mais.
+invoice-error-stale = Alguém alterou esta nota fiscal enquanto isso. Leia-a de novo e repita a alteração.
+invoice-error-unknown-vendor = Este fornecedor não está mais na lista.
+invoice-error-unknown-fund = Este fundo não existe mais.
+invoice-error-fund-closed = O orçamento do fundo está inativo ou bloqueado.
+invoice-error-fund-not-yours = Você não pode usar este fundo.
 basket-lines = Linhas
 basket-add-line = Acrescentar uma linha
 basket-lines-none = Ainda sem linhas.
@@ -6100,6 +6119,20 @@ order-line-error-record-refused = O catálogo recusou este registro. Confira os 
 order-line-error-unknown-suggestion = Esta sugestão não existe mais.
 order-line-error-suggestion-not-accepted = Esta sugestão não está mais aceita, então não se faz linha para ela.
 order-line-error-fund-warned = Esta linha leva o fundo além dos limites. Leia os avisos do fundo abaixo e salve mesmo assim ou mude a linha.
+order-line-error-already-cancelled = Esta linha já está cancelada.
+order-line-cancel-title = Cancelar a linha
+order-line-cancel-hint = Cancelar apaga os exemplares da linha, a menos que algo como um empréstimo ou uma reserva mantenha algum, e volta para aceita a sugestão de que ela veio. A linha fica na cesta, cancelada.
+order-line-cancel-reason = Motivo do cancelamento
+order-line-cancel-no-reason = Sem motivo informado
+order-line-cancel-reasons-link = Cadastrar motivos de cancelamento
+order-line-cancel-delete-record = Apagar também o registro, quando nenhuma outra linha, assinatura ou exemplar o usar
+order-line-cancel = Cancelar a linha
+order-line-cancelled = A linha foi cancelada.
+order-line-cancelled-on = Cancelada em
+order-line-cancel-item-kept = O exemplar { $item } continua: { $reason }.
+order-line-cancel-record-deleted = O registro foi apagado.
+order-line-cancel-record-kept = O registro continua: { $reason }.
+order-line-cancel-keep-items = Ainda tem exemplares
 cancel-reasons-title = Motivos de cancelamento de pedidos
 cancel-reasons-back = Voltar às cestas
 cancel-reasons-hint = Por que a biblioteca cancela uma linha de pedido, como esgotado ou fora de catálogo. A lista começa vazia. Uma linha cancelada mantém o motivo com que foi cancelada, então renomear ou remover um motivo aqui não muda nenhuma linha.
@@ -6293,6 +6326,10 @@ funds-error-has-children = Um fundo com fundos abaixo dele não pode ser apagado
 funds-error-has-lines = { $count ->
     [one] { $count } linha de pedido usa este fundo, por isso ele não pode ser apagado.
    *[other] { $count } linhas de pedido usam este fundo, por isso ele não pode ser apagado.
+}
+funds-error-has-invoices = { $count ->
+    [one] { $count } nota fiscal cobra o frete neste fundo, por isso ele não pode ser apagado.
+   *[other] { $count } notas fiscais cobram o frete neste fundo, por isso ele não pode ser apagado.
 }
 funds-error-code-taken = O código { $code } já é usado neste orçamento.
 funds-error-not-yours = Você não pode alterar este fundo.

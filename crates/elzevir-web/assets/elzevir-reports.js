@@ -386,7 +386,7 @@
         if (Object.hasOwn(termSources, kind) || Object.hasOwn(headingSources, kind)) {
           operandPicker(region, input, position, update, kind, single);
         }
-        const caption = node("label", (single ? label(kind + "Id") : idsLabel(op)) + " ");
+        const caption = node("label", (single ? label(field) : idsLabel(op)) + " ");
         caption.append(input);
         region.append(caption);
         // Keep focus and make one undo step for this editing session.

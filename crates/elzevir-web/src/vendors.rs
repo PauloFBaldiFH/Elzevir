@@ -649,6 +649,13 @@ fn refusal_text(t: &I18n, refusal: VendorChangeRefusal) -> (String, Mark) {
             ),
             Mark::Nothing,
         ),
+        VendorChangeRefusal::HasInvoices { invoices } => (
+            t.get_numbers(
+                "vendor-error-has-invoices",
+                &[("count", u64::try_from(invoices).unwrap_or(u64::MAX))],
+            ),
+            Mark::Nothing,
+        ),
         _ => (reason, Mark::Nothing),
     }
 }
