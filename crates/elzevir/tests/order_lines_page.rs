@@ -1553,3 +1553,65 @@ fn a_line_is_cancelled_from_its_page() {
     assert_status(&again, 422);
     assert!(body(&again).contains("This line is already cancelled."));
 }
+
+/// Item 7: a basket is deleted from its page by staff with `delete_baskets` who manage it;
+/// its lines are cancelled first and the vendor's baskets page says what stayed.
+#[test]
+fn a_basket_is_deleted_from_its_page() {
+    let data = tempfile::tempdir().unwrap();
+    let (basket, instance) = library(data.path());
+    let (_server, address) = start(data.path());
+    let buyer = sign_in(address, "compras");
+    let basket_page = format!("/equipe/aquisicao/cestas/{}", basket.0);
+    let delete = format!("{basket_page}/apagar");
+    line_is_added(
+        address,
+        &buyer,
+        &format!("{basket_page}/linhas/nova"),
+        instance,
+    );
+
+    // Without `delete_baskets`, no form and no deletion.
+    let shown = get(address, &buyer, &basket_page);
+    assert!(!body(&shown).contains(&format!("action=\"{delete}\"")));
+    let token = csrf(body(&shown));
+    let refused = post(
+        address,
+        &buyer,
+        &delete,
+        &[("csrf", &token), ("row_version", "1")],
+    );
+    assert_status(&refused, 403);
+    rusqlite::Connection::open(data.path().join("elzevir.db"))
+        .unwrap()
+        .execute(
+            "INSERT INTO staff_permissions (staff_id, permission)
+             SELECT id, 'delete_baskets' FROM staff_accounts WHERE login = 'compras'",
+            [],
+        )
+        .unwrap();
+    let buyer = sign_in(address, "compras");
+    let shown = get(address, &buyer, &basket_page);
+    let page = body(&shown);
+    assert!(page.contains(&format!("action=\"{delete}\"")), "{page}");
+    let token = csrf(page);
+    let stale = post(
+        address,
+        &buyer,
+        &delete,
+        &[("csrf", &token), ("row_version", "9")],
+    );
+    assert_status(&stale, 422);
+
+    let deleted = post(
+        address,
+        &buyer,
+        &delete,
+        &[("csrf", &token), ("row_version", "1")],
+    );
+    assert_status(&deleted, 200);
+    let page = body(&deleted);
+    assert!(page.contains("The basket was deleted."), "{page}");
+    assert!(page.contains("No baskets yet."), "{page}");
+    assert_status(&get(address, &buyer, &basket_page), 404);
+}

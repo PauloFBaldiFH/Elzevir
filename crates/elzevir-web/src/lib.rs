@@ -19,6 +19,7 @@ mod authority_station;
 mod authority_unlink;
 mod authority_unused;
 mod authority_works;
+mod basket_deletion;
 mod basket_order_mail;
 mod baskets;
 mod batch;
@@ -1504,6 +1505,10 @@ fn basket_routes() -> Router<AppState> {
         .route(
             "/equipe/aquisicao/cestas/{id}/enviar",
             post(basket_order_mail::send_order),
+        )
+        .route(
+            "/equipe/aquisicao/cestas/{id}/apagar",
+            post(basket_deletion::delete),
         )
         .route(
             "/equipe/aquisicao/linhas/{id}/cancelar",
