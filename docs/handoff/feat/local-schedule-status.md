@@ -6,11 +6,11 @@ Show when the local daily backup is next eligible and what happened to the last 
 
 ## Done
 
-Inspected the worker, policy, history, CLI and live panel. The history has a durable calendar claim but no reliable distinction between manual and daily local requests. The initial specification below precedes implementation.
+Inspected the worker, policy, history, CLI and live panel. The history has a durable calendar claim but no reliable distinction between manual and daily local requests. The specification is in cab78907. Draft PR #1157 now includes the forecast, latest local result, calendar and terminal tests and a live late-start scenario.
 
 ## Next
 
-Test calendar and terminal behavior, implement observation without changing the scheduler, extend the live exercise, run the checks, remove this file and mark the PR ready.
+Verify calendar and terminal tests, run the live failure and restart scenario, run the checks, remove this file and mark the PR ready.
 
 ## Decisions
 

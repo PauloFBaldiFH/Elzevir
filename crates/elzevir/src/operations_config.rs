@@ -46,6 +46,50 @@ impl Policy {
         Ok(())
     }
 
+    /// Predict eligibility without taking a claim or modifying the policy.
+    pub(crate) fn next(
+        &self,
+        now: jiff::Timestamp,
+        last: Option<jiff::civil::Date>,
+    ) -> Option<elzevir_panel::DailyRun> {
+        use elzevir_panel::DailyRun;
+        let daily = self.daily.as_ref()?;
+        let zone = jiff::tz::TimeZone::get(&daily.time_zone).ok()?;
+        if self.due(now, last).is_some() {
+            return Some(DailyRun::Due);
+        }
+        let today = now.to_zoned(zone.clone()).date();
+        let mut date = match last {
+            Some(claimed) if claimed >= today => claimed.tomorrow().ok()?,
+            _ => today,
+        };
+        let time = jiff::civil::Time::new(
+            daily.hour.try_into().ok()?,
+            daily.minute.try_into().ok()?,
+            0,
+            0,
+        )
+        .ok()?;
+        // A zone can skip an entire date. In that case the next day has its own schedule.
+        for _ in 0..2 {
+            let target = date.to_datetime(time);
+            let candidate = zone.to_ambiguous_zoned(target);
+            if !matches!(candidate.offset(), jiff::tz::AmbiguousOffset::Gap { .. }) {
+                return Some(DailyRun::At(target));
+            }
+            // The worker compares civil minutes. A 02:30 gap ending at 03:00
+            // becomes eligible at 03:00, without adding the gap to 02:30.
+            let before = candidate.earlier().ok()?.timestamp();
+            let transition = zone.following(before).next()?.timestamp();
+            let after = transition.to_zoned(zone.clone()).datetime();
+            if after.date() == date {
+                return Some(DailyRun::At(after));
+            }
+            date = after.date();
+        }
+        None
+    }
+
     /// Returns the civil date to claim, never a duplicate or a backwards date.
     pub(crate) fn due(
         &self,
@@ -112,6 +156,44 @@ pub(crate) fn save(directory: &Path, policy: &Policy) -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn schedule_forecast_handles_missed_runs_clock_changes_and_dst() {
+        use elzevir_panel::DailyRun;
+        let mut policy = Policy {
+            daily: Some(Daily {
+                hour: 2,
+                minute: 30,
+                time_zone: "America/New_York".into(),
+            }),
+            ..Policy::default()
+        };
+        let at = |s: &str| s.parse::<jiff::Timestamp>().unwrap();
+        let date = |s: &str| Some(s.parse::<jiff::civil::Date>().unwrap());
+        let expected = |s: &str| Some(DailyRun::At(s.parse().unwrap()));
+        let morning = at("2026-03-08T06:59:00Z");
+        assert_eq!(policy.next(morning, None), expected("2026-03-08T03:00"));
+        let late = at("2026-03-08T07:12:00Z");
+        assert_eq!(policy.next(late, date("2026-03-01")), Some(DailyRun::Due));
+        assert_eq!(
+            policy.next(late, date("2026-03-08")),
+            expected("2026-03-09T02:30")
+        );
+        assert_eq!(
+            policy.next(late, date("2026-03-10")),
+            expected("2026-03-11T02:30")
+        );
+        policy.daily.as_mut().unwrap().hour = 1;
+        let second = at("2026-11-01T06:10:00Z");
+        assert_eq!(policy.next(second, None), expected("2026-11-01T01:30"));
+        assert_eq!(
+            policy.next(second, date("2026-11-01")),
+            expected("2026-11-02T01:30")
+        );
+        assert_eq!(Policy::default().next(second, None), None);
+        policy.daily.as_mut().unwrap().time_zone = "Invalid/Zone".into();
+        assert_eq!(policy.next(second, None), None);
+    }
+
     #[test]
     fn scheduling_survives_late_start_dst_fallback_and_clock_reversal() {
         let policy = Policy {

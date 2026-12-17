@@ -5,13 +5,88 @@ import argparse
 import hashlib
 import json
 import os
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
+from zoneinfo import ZoneInfo
 import secrets
 import subprocess
 import tempfile
 
 from capture_backups import wait_for
 from capture_dashboard import Terminal, capture
+
+
+def exercise_late_start(binary, output, root):
+    """Block a real due backup, then recover without replaying the same day."""
+    data = root / "library"
+    config = root / "server.toml"
+    env = dict(os.environ, HOME=str(root), TERM="xterm-256color", LC_ALL="C.UTF-8",
+               XDG_DATA_HOME=str(root), XDG_CONFIG_HOME=str(root / "config"))
+
+    def cli(*args, stdin=None):
+        return subprocess.run([binary, *map(str, args)], input=stdin, capture_output=True,
+                              check=True, timeout=20, env=env).stdout
+
+    def operations(*args):
+        return json.loads(cli("operations", "--data-dir", data, *args))
+
+    def jobs():
+        return operations("list")["jobs"]
+
+    cli("init", "--config", config, "--data-dir", data, "--name", "Late startup",
+        "--password-stdin", stdin=(secrets.token_urlsafe(24) + "\n").encode())
+    # Keep the fixture away from midnight without adjusting the machine's clock.
+    zone = "UTC" if datetime.now(timezone.utc).hour != 23 else "Pacific/Honolulu"
+    tomorrow = datetime.now(ZoneInfo(zone)).date() + timedelta(days=1)
+    (data / "operations.toml").write_text(
+        f'keep = 7\n[daily]\nhour = 0\nminute = 0\ntime_zone = "{zone}"\n')
+    folder = data / "backups"
+    if folder.is_dir():
+        folder.rename(root / "initial-backups")
+    folder.write_bytes(b"unrelated operator file")
+    for attempt in range(2):
+        term = None
+        server = subprocess.Popen([binary, "serve", "--config", config, "--listen", "127.0.0.1:0"],
+                                  env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        try:
+            wait_for(lambda: (data / "elzevir-runtime.json").exists(), "server started")
+            wait_for(lambda: jobs() and jobs()[0]["state"] == "failed", "real backup failure")
+            failure, = jobs()
+            assert failure["task"]["type"] == "backup"
+            term = Terminal(binary, ["panel", "--config", config, "--lang", "pt-BR"], env)
+            term.size(80, 24)
+            term.wait_for("Em execução")
+            term.click("Central de backups")
+            term.click("Agendamentos", last=True)
+            term.wait_for("Último pedido local · Falhou")
+            term.wait_for(f"Próxima · {tomorrow} 00:00")
+            if attempt == 0:
+                assert folder.read_bytes() == b"unrelated operator file"
+                failed_id = failure["id"]
+                capture(term, output, "agenda-falha-80x24")
+            else:
+                assert failure["id"] == failed_id
+                manual = json.loads(cli("backup", "now", "--config", config))["id"]
+                wait_for(lambda: jobs()[-1]["state"] == "completed", "manual recovery")
+                assert [job["id"] for job in jobs()] == [failed_id, manual]
+                cli("backup", "verify", "--input", folder / f"elzevir-{manual}.elzevir.zst")
+                term.wait_for("Último pedido local · Concluído")
+                term.wait_for(f"Próxima · {tomorrow} 00:00")
+                capture(term, output, "agenda-recuperada-80x24")
+                operations("policy", "--disable-daily")
+                term.wait_for("Sem agenda diária")
+                assert not term.contains("Próxima ·")
+                term.wait_for("Último pedido local · Concluído")
+        finally:
+            if term:
+                term.close()
+            if server.poll() is None:
+                cli("stop", "--data-dir", data)
+            server.wait(timeout=15)
+        if attempt == 0:
+            folder.rename(root / "preserved-file")
+    assert (root / "preserved-file").read_bytes() == b"unrelated operator file"
+    print("Late start, failure, restart, no duplicate, manual recovery and pause OK.")
 
 
 def exercise_existing_connection(program, root, data, config, cli, term, output):
@@ -337,5 +412,8 @@ if __name__ == "__main__":
                         help="Use rclone's real public provider catalogue to exercise an existing cache.")
     args = parser.parse_args()
     args.output.mkdir(parents=True, exist_ok=True)
+    if not args.baseline:
+        with tempfile.TemporaryDirectory(prefix="elzevir-late-") as tmp:
+            exercise_late_start(args.binary.resolve(), args.output, Path(tmp))
     with tempfile.TemporaryDirectory(prefix="elzevir-agenda-") as tmp:
         exercise(args.binary.resolve(), args.output, Path(tmp), args.baseline, args.catalogue_program)

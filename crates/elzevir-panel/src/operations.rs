@@ -285,6 +285,15 @@ pub struct WebdavRecovery {
     pub retry: Option<crate::CloudOperation>,
 }
 
+/// Next local backup eligibility in the policy's time zone.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum DailyRun {
+    /// Today's time has passed and the worker has not claimed it yet.
+    Due,
+    /// The next eligible wall clock time. The worker may be busy then.
+    At(jiff::civil::DateTime),
+}
+
 /// Operational state from the selected institution.
 #[derive(Debug, Clone, Default)]
 pub struct Operations {
@@ -322,6 +331,10 @@ pub struct Operations {
     pub keep: Option<u16>,
     /// Daily wall-clock time and IANA time zone, when enabled.
     pub daily: Option<String>,
+    /// Daily forecast when both the policy and durable calendar were observed.
+    pub next_daily: Option<DailyRun>,
+    /// UTC acceptance time and state of the last local request, manual or scheduled.
+    pub last_local_request: Option<(String, &'static str)>,
     /// At most 64 recognized job observations.
     pub jobs: Vec<Job>,
     /// Latest request per plan, absent when the worker history could not be read.

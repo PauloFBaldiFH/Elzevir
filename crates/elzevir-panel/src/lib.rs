@@ -58,8 +58,8 @@ pub use live::{
 };
 pub use messages::Messages;
 pub use operations::{
-    BackupArtifact, BackupFormat, Form, Job, LocalBackup, Operation, Operations, PlanAttempt,
-    RestoreReview, ServerAction, WebdavAttempt, WebdavRecovery,
+    BackupArtifact, BackupFormat, DailyRun, Form, Job, LocalBackup, Operation, Operations,
+    PlanAttempt, RestoreReview, ServerAction, WebdavAttempt, WebdavRecovery,
 };
 pub use runtime::{inspect_installation, run, run_live, run_live_until};
 pub use view::draw;
