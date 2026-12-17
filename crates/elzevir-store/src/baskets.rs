@@ -19,6 +19,7 @@ use elzevir_domain::acquisitions::basket::{
 };
 use elzevir_domain::acquisitions::order_line::LineStatus;
 use elzevir_domain::catalog::BranchId;
+use elzevir_domain::notice_text::{NoticeText, NoticeTextKind};
 use jiff::civil::Date;
 use rusqlite::types::Type;
 use rusqlite::{Connection, OptionalExtension, Row, params};
@@ -669,6 +670,25 @@ impl Baskets for ElzevirStore {
     fn basket(&self, id: BasketId) -> Result<Option<StoredBasket>, BasketsError> {
         self.readers()
             .read(|connection| read_basket(connection, id))
+            .map_err(|error: rusqlite::Error| unavailable(&error))
+    }
+
+    fn order_text(&self) -> Result<Option<NoticeText>, BasketsError> {
+        self.readers()
+            .read(|connection| {
+                connection
+                    .query_row(
+                        "SELECT subject, body FROM notice_texts WHERE kind = ?1",
+                        [NoticeTextKind::Order.as_str()],
+                        |row| {
+                            Ok(NoticeText {
+                                subject: row.get(0)?,
+                                body: row.get(1)?,
+                            })
+                        },
+                    )
+                    .optional()
+            })
             .map_err(|error: rusqlite::Error| unavailable(&error))
     }
 

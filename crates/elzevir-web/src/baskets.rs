@@ -267,7 +267,7 @@ async fn offered(
 
 /// The basket form as posted, field by field.
 #[derive(Debug, Default, Clone, PartialEq, Eq)]
-struct Posted {
+pub(crate) struct Posted {
     csrf: String,
     row_version: Option<i64>,
     name: String,
@@ -472,6 +472,7 @@ struct Page {
     form: Option<BasketForm>,
     users: Option<BasketUsersForm>,
     closing: Option<BasketClosing>,
+    send_order: Option<String>,
     lines: Option<Vec<OrderLineRow>>,
     new_line: Option<String>,
     totals: Option<BasketTotalsView>,
@@ -492,6 +493,7 @@ fn basket_response(state: &AppState, session: &ActiveSession, page: Page) -> Res
         form: page.form,
         users: page.users,
         closing: page.closing,
+        send_order: page.send_order,
         lines: page.lines,
         new_line: page.new_line,
         totals: page.totals,
@@ -563,6 +565,7 @@ async fn new_page(
         form: Some(form),
         users: None,
         closing: None,
+        send_order: None,
         lines: None,
         new_line: None,
         totals: None,
@@ -571,7 +574,7 @@ async fn new_page(
 }
 
 /// Reads a posted form, checking its token; the answer that ends the request otherwise.
-fn posted_form(
+pub(crate) fn posted_form(
     session: &ActiveSession,
     pairs: Vec<(String, String)>,
 ) -> Result<Posted, Box<Response>> {
@@ -585,7 +588,7 @@ fn posted_form(
 }
 
 /// Sends `command` as the operator; the writer's answer.
-async fn send(
+pub(crate) async fn send(
     opened: &Opened,
     command: BasketCommand,
 ) -> Result<Result<BasketOutput, BasketChangeRefusal>, Box<Response>> {
@@ -646,6 +649,8 @@ pub(crate) struct BasketParams {
     fechada: Option<String>,
     #[serde(default)]
     reaberta: Option<String>,
+    #[serde(default)]
+    enviado: Option<String>,
 }
 
 /// Whether the operator may manage `stored` (item 4).
@@ -692,7 +697,7 @@ fn facts(
 }
 
 /// The page of `stored`, with `posted` in its header form and `refusal` explained.
-async fn basket_page_of(
+pub(crate) async fn basket_page_of(
     state: &AppState,
     opened: &Opened,
     stored: StoredBasket,
@@ -713,7 +718,20 @@ async fn basket_page_of(
     if let Some(refusal) = refusal {
         notices.push(refused(t.get(refusal.message_key())));
     }
-    let facts = facts(t, &stored, &vendor, &offered);
+    let mut facts = facts(t, &stored, &vendor, &offered);
+    if let Some(mailed) = &stored.order_mail {
+        let day = mailed
+            .sent_at
+            .to_zoned(state.inner.config.time_zone.clone())
+            .date();
+        facts.push(BasketFact {
+            label: t.get("basket-order-mailed"),
+            value: t.get_texts(
+                "basket-order-mailed-to",
+                &[("day", shown(t, day).as_str()), ("address", &mailed.to)],
+            ),
+        });
+    }
     let manage = manages(&opened.session, &stored);
     let action = basket_page(stored.id);
     let (form, users, managed_by) = if manage {
@@ -765,6 +783,12 @@ async fn basket_page_of(
     let new_line =
         (lines.is_some() && manage && stored.closed_on.is_none()).then(|| new_line_of(stored.id));
     let closing = closing_of(&stored, manage);
+    // Koha shows "E-mail order" for a basket with lines; Elzevir also needs the mail
+    // server (item 8).
+    let send_order = (manage
+        && state.order_mail.is_some()
+        && lines.as_ref().is_some_and(|lines| !lines.is_empty()))
+    .then(|| crate::basket_order_mail::send_order_of(stored.id));
     let page = Page {
         heading: stored.basket.name.clone(),
         vendor,
@@ -774,6 +798,7 @@ async fn basket_page_of(
         form,
         users,
         closing,
+        send_order,
         lines,
         new_line,
         totals,
@@ -866,6 +891,9 @@ pub(crate) async fn show(
     }
     if params.reaberta.is_some() {
         notices.push(ok(t.get("basket-reopened")));
+    }
+    if params.enviado.is_some() {
+        notices.push(ok(t.get("basket-order-mail-sent")));
     }
     basket_page_of(&state, &opened, stored, None, notices, None).await
 }

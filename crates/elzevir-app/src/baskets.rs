@@ -301,6 +301,12 @@ pub trait Baskets: Send + Sync {
     /// [`BasketsError::Unavailable`] when storage fails.
     fn basket(&self, id: BasketId) -> Result<Option<StoredBasket>, BasketsError>;
 
+    /// The library's text of the order e-mail, if it wrote one (item 8).
+    ///
+    /// # Errors
+    /// [`BasketsError::Unavailable`] when storage fails.
+    fn order_text(&self) -> Result<Option<elzevir_domain::notice_text::NoticeText>, BasketsError>;
+
     /// Applies `command` as `actor`, waiting for the writer.
     ///
     /// # Errors
