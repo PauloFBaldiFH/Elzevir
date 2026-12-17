@@ -145,7 +145,10 @@ pub(crate) const fn refused_field(refusal: ItemsRefusal) -> &'static str {
             elzevir_app::items::ItemColumn::Policy => "item_policy",
             _ => "item_branch",
         },
-        ItemsRefusal::NotNow | ItemsRefusal::Copies(_) | ItemsRefusal::Kept(_) => "",
+        ItemsRefusal::NotNow
+        | ItemsRefusal::Copies(_)
+        | ItemsRefusal::Kept(_)
+        | ItemsRefusal::UnknownCode(_) => "",
     }
 }
 

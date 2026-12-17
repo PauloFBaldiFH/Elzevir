@@ -14,7 +14,8 @@ use elzevir_app::order_lines::{LineChangeRefusal, LineId};
 use elzevir_app::serial_items::{ItemsProblem, copy_barcodes};
 use elzevir_domain::acquisitions::basket::ItemsMade;
 use elzevir_domain::barcode_format::AutomaticRefusal;
-use elzevir_domain::catalog::{InstanceId, ItemId};
+use elzevir_domain::catalog::{InstanceId, ItemId, Money};
+use jiff::civil::Date;
 use rusqlite::{Connection, OptionalExtension, params};
 
 use crate::automatic_barcodes::AutomaticRun;
@@ -22,6 +23,8 @@ use crate::catalog::{Places, insert_item, record_changed};
 use crate::items::check_places;
 use crate::registries::barcode_prefix;
 use crate::{CommandFailed, StoreError, WriteTx};
+
+mod file_copies;
 
 type Checked<T> = Result<T, CommandFailed<WriteRefusal>>;
 
@@ -57,27 +60,51 @@ pub(crate) fn make(
     items: &OrderItems,
     quantity: u16,
 ) -> Checked<()> {
-    let OrderItems::Checked { library, copies } = items else {
-        return Ok(());
+    let (library, brings) = match items {
+        OrderItems::Unchecked => return Ok(()),
+        OrderItems::Checked { library, copies } => (*library, copies.is_some()),
+        OrderItems::File { library, copies } => (*library, !copies.copies.is_empty()),
     };
     let connection = tx.connection();
     let existing = count(connection, line)?;
     if existing > quantity {
         return Err(refused(ItemsRefusal::BelowItems { items: existing }));
     }
-    if !made_on_ordering(moment.basket, *library, moment.standing) {
-        return match copies {
-            Some(_) => Err(refused(ItemsRefusal::NotNow)),
-            None => Ok(()),
+    if !made_on_ordering(moment.basket, library, moment.standing) {
+        return if brings {
+            Err(refused(ItemsRefusal::NotNow))
+        } else {
+            Ok(())
         };
     }
     let needed = quantity - existing;
     if needed == 0 {
         return Ok(());
     }
-    let Some(copies) = copies else {
-        return Err(refused(ItemsRefusal::Missing));
-    };
+    match items {
+        OrderItems::Checked {
+            copies: Some(copies),
+            ..
+        } => make_alike(connection, line, instance, copies, needed)?,
+        OrderItems::File { copies, .. } => {
+            file_copies::make(connection, line, instance, copies, needed)?;
+        }
+        OrderItems::Unchecked | OrderItems::Checked { copies: None, .. } => {
+            return Err(refused(ItemsRefusal::Missing));
+        }
+    }
+    record_changed(tx, instance)?;
+    Ok(())
+}
+
+/// Makes `needed` copies that all take `copies`' fields.
+fn make_alike(
+    connection: &Connection,
+    line: LineId,
+    instance: InstanceId,
+    copies: &LineCopies,
+    needed: u16,
+) -> Checked<()> {
     let rule = CopiesFormat {
         format: copies.auto_barcode,
         today: copies.acquired_on,
@@ -97,14 +124,19 @@ pub(crate) fn make(
             return Err(refused(ItemsRefusal::BarcodeTaken));
         }
         let item = make_copy(connection, instance, copies, barcode)?;
-        connection
-            .execute(
-                "INSERT INTO order_line_items (item_id, line_id) VALUES (?1, ?2)",
-                params![item.0, line.0],
-            )
-            .map_err(storage)?;
+        link(connection, item, line)?;
     }
-    record_changed(tx, instance)?;
+    Ok(())
+}
+
+/// Links Item `item` to line `line`.
+fn link(connection: &Connection, item: ItemId, line: LineId) -> Checked<()> {
+    connection
+        .execute(
+            "INSERT INTO order_line_items (item_id, line_id) VALUES (?1, ?2)",
+            params![item.0, line.0],
+        )
+        .map_err(storage)?;
     Ok(())
 }
 
@@ -157,31 +189,53 @@ fn make_copy(
         location: fields.location.map(|id| id.0),
         collection: fields.collection.map(|id| id.0),
     };
-    let item = ItemData {
+    let item = on_order(OnOrder {
+        barcode,
+        inventory_number: fields.inventory_number.clone(),
+        call_number: fields.call_number.clone(),
+        copy_number: fields.copy_number.clone(),
+        price: fields.price,
+        acquired_on: copies.acquired_on,
+    });
+    insert_item(connection, instance, &item, &places)
+}
+
+/// What a copy made on ordering takes besides its places.
+struct OnOrder {
+    barcode: Option<String>,
+    inventory_number: Option<String>,
+    call_number: Option<String>,
+    copy_number: Option<String>,
+    price: Option<Money>,
+    acquired_on: Date,
+}
+
+/// The Item of a copy on order.
+fn on_order(copy: OnOrder) -> ItemData {
+    ItemData {
         issue_statement: None,
         enumeration: None,
         chronology: None,
-        barcode,
-        inventory_number: fields.inventory_number.clone(),
-        // The places above stand for the codes, which only an import reads.
+        barcode: copy.barcode,
+        inventory_number: copy.inventory_number,
+        // The places, given apart, stand for the codes, which only an import reads.
         home_branch: String::new(),
         holding_branch: String::new(),
         item_type: String::new(),
-        call_number: fields.call_number.clone(),
+        call_number: copy.call_number,
         location: None,
         collection: None,
-        price: fields.price,
+        price: copy.price,
         replacement_price: None,
-        copy_number: fields.copy_number.clone(),
+        copy_number: copy.copy_number,
         status: ItemStatus {
             not_for_loan: ON_ORDER,
             ..ItemStatus::default()
         },
         // Koha's `AddItem` dates the Item's accession today.
-        acquired_on: Some(copies.acquired_on.to_string()),
+        acquired_on: Some(copy.acquired_on.to_string()),
         notes: ItemNotes::default(),
-    };
-    insert_item(connection, instance, &item, &places)
+    }
 }
 
 /// Deletes the Items of line `line` before it is removed, each as the catalog deletes

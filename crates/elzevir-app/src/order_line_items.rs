@@ -4,9 +4,11 @@
 
 use elzevir_domain::acquisitions::basket::ItemsMade;
 use elzevir_domain::barcode::AutoBarcode;
+use elzevir_domain::catalog::Money;
 use jiff::civil::Date;
 use serde::{Deserialize, Serialize};
 
+use crate::codes::CodeTable;
 use crate::item_copies::CopiesFormat;
 use crate::item_deletion::DeleteRefusal;
 use crate::items::ItemFields;
@@ -72,6 +74,50 @@ pub enum OrderItems {
         /// What the copies take, when the line makes Items now.
         copies: Option<LineCopies>,
     },
+    /// As [`Self::Checked`], with each copy's fields read from a MARC file by their
+    /// codes (item 15): one Item per entry, in order.
+    File {
+        /// The library's default moment (`[acquisitions] create_items`).
+        library: ItemsMade,
+        /// The copies.
+        copies: FileCopies,
+    },
+}
+
+/// The copies a MARC file gives a line (item 15; Koha: `MarcItemFieldsToOrder`), each
+/// with its own fields named by the codes records carry, as an import reads them.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct FileCopies {
+    /// One entry per copy.
+    pub copies: Vec<FileCopy>,
+    /// How a copy without a barcode is numbered: the format in force.
+    pub auto_barcode: AutoBarcode,
+    /// The date the Items are acquired: the library's today.
+    pub acquired_on: Date,
+}
+
+/// One copy a file gives.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct FileCopy {
+    /// The home branch's code.
+    pub home_branch: String,
+    /// The holding branch's code; none takes the home branch.
+    pub holding_branch: Option<String>,
+    /// The circulation policy's code (Koha: `itype`).
+    pub policy: String,
+    /// The shelving location's code, created in the home branch when it has none, as an
+    /// import does.
+    pub location: Option<String>,
+    /// The collection's code, created likewise.
+    pub collection: Option<String>,
+    /// The call number.
+    pub call_number: Option<String>,
+    /// The barcode; none takes the format's next.
+    pub barcode: Option<String>,
+    /// The copy number.
+    pub copy_number: Option<String>,
+    /// The purchase price.
+    pub price: Option<Money>,
 }
 
 /// Why a line's Items were refused (item 18).
@@ -91,6 +137,8 @@ pub enum ItemsRefusal {
     Copies(ItemsProblem),
     /// A barcode another Item has.
     BarcodeTaken,
+    /// A copy from a file names a branch or circulation policy code the library lacks.
+    UnknownCode(CodeTable),
     /// An Item of the line cannot be deleted with it.
     Kept(DeleteRefusal),
 }
@@ -105,6 +153,8 @@ impl ItemsRefusal {
             Self::BelowItems { .. } => "order-line-items-below",
             Self::Copies(problem) => problem.message_key(),
             Self::BarcodeTaken => "order-line-items-barcode-taken",
+            Self::UnknownCode(CodeTable::Branch) => "order-line-items-unknown-branch",
+            Self::UnknownCode(_) => "order-line-items-unknown-policy",
             Self::Kept(_) => "order-line-items-kept",
         }
     }
