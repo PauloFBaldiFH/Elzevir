@@ -127,6 +127,7 @@ mod order_line_cancel;
 mod order_line_items;
 mod order_line_pages;
 mod order_line_record;
+mod order_line_transfer;
 mod own_list_adding;
 mod own_list_invitation;
 mod own_lists;
@@ -1542,6 +1543,10 @@ fn basket_routes() -> Router<AppState> {
         .route(
             "/equipe/aquisicao/linhas/{id}/cancelar",
             post(order_line_cancel::cancel),
+        )
+        .route(
+            "/equipe/aquisicao/linhas/{id}/transferir",
+            get(order_line_transfer::show).post(order_line_transfer::transfer),
         )
         .route(
             order_cancel_reasons::PAGE,
