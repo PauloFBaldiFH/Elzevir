@@ -386,6 +386,18 @@ came from and the `preserve` cells no property received.
       confirmed page.
     - The scheduler runs the removal once a day; it uses the same lock as
       cancellation and skips a batch that is being read.
+    - Implementation: the server tries ten minutes after it starts and then
+      every hour, and removes once per day in the library's time zone; a try
+      that finds the batches held by a command is repeated the next hour.
+      Last activity is when the batch's manifest or stored recipe was last
+      written: staging, a preview (also of a source set), an edit and a
+      confirmed page rewrite the manifest, and a rehearsal the stored
+      recipe. A batch goes as a cancellation takes it (closed, then its
+      files removed). A batch whose confirmation was interrupted stays until
+      an operator acknowledges it, and a manifest that cannot be read stays
+      as it is. The log event `import.batches_expired` counts the batches
+      removed, the source sets left because a review reads them, and the
+      removals that failed.
     - Each batch page shows the date it will be removed.
     - Staff with the source inventory permission can list every
       operator's staged batches, with owner, kind, size, last activity and

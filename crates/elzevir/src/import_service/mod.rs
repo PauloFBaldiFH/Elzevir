@@ -4,10 +4,13 @@
 mod catalog_pages;
 #[cfg(test)]
 mod catalog_sql_tests;
+mod expiry;
 mod movements;
 mod ordering;
 mod recipe_write;
 mod registration;
+
+pub(crate) use expiry::remove_expired;
 
 use std::fs::File;
 use std::io::{BufRead, BufReader, Cursor, Seek};
@@ -432,6 +435,8 @@ fn preview(
         batches
             .verify_set(&batch, set)
             .map_err(BatchError::Invalid)?;
+        // A preview counts as activity for the retention (import-recipe.md, point 10).
+        batches.save(&batch).map_err(BatchError::Unavailable)?;
         return Ok(view(batches, batch, None));
     }
     batch.check_review().map_err(BatchError::Conflict)?;

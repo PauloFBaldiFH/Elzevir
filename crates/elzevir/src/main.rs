@@ -35,6 +35,8 @@ mod host_jobs;
 mod http_client;
 mod import_batch_cli;
 mod import_batches;
+mod import_config;
+mod import_expiry_run;
 mod import_service;
 mod init;
 mod installation;
@@ -1249,7 +1251,13 @@ fn serve_controlled(
             ),
         )?;
         let runtime = tokio::runtime::Runtime::new().map_err(|e| e.to_string())?;
-        let runs = background.spawn(&runtime, &store, &settings.lang, (&instance, control))?;
+        let mut runs = background.spawn(&runtime, &store, &settings.lang, (&instance, control))?;
+        runs.push(runtime.spawn(import_expiry_run::run(
+            data_dir.clone(),
+            (loaded.import_retention, loaded.time_zone.clone()),
+            instance.clone(),
+            control.receiver(),
+        )));
         let result = runtime.block_on(run_http(
             settings,
             control,

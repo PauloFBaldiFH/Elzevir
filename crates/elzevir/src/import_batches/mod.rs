@@ -21,6 +21,7 @@ use elzevir_app::import_detection::{
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 
+mod expiry;
 mod relations;
 mod scratch;
 mod source_set;
@@ -87,7 +88,17 @@ pub(crate) struct Batches {
 
 impl Batches {
     pub(crate) fn open(data: &Path, operator: u64, create: bool) -> Result<Self, String> {
-        if operator == 0 || !std::fs::symlink_metadata(data).is_ok_and(|meta| meta.is_dir()) {
+        if operator == 0 {
+            return Err(
+                "an existing institution directory and positive operator are required".into(),
+            );
+        }
+        Self::open_as(data, operator, create)
+    }
+
+    /// Opens the batches as `operator`, 0 for the daily removal, which owns none.
+    fn open_as(data: &Path, operator: u64, create: bool) -> Result<Self, String> {
+        if !std::fs::symlink_metadata(data).is_ok_and(|meta| meta.is_dir()) {
             return Err(
                 "an existing institution directory and positive operator are required".into(),
             );
