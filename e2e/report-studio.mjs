@@ -72,6 +72,9 @@ try {
     ["Works by contribution role","works_v1","role"],
     ["Instances by contribution role","instances_v1","role"],
     ["Items by contribution role","inventory_v2","role"],
+    ["Works by related Work","works_v1","related_work"],
+    ["Instances by related Work","instances_v1","related_work"],
+    ["Items by related Work","inventory_v2","related_work"],
     ["Works by language","works_v1","language"],
     ["Instances by Work language","instances_v1","language"],
     ["Items by Work language","inventory_v2","language"],
@@ -82,7 +85,17 @@ try {
       ? page.waitForResponse(base + "/equipe/relatorios/estudio/" + termPath) : null;
     await link.focus();
     await page.keyboard.press("Enter");
-    const ids = page.getByRole("textbox",{name:new RegExp("Catalog " + relation + " IDs", "i")});
+    const idLabel = relation === "related_work" ? "target Work" : relation;
+    const ids = page.getByRole("textbox",{name:new RegExp("Catalog " + idLabel + " IDs", "i")});
+    if (relation === "related_work") {
+      await ids.fill("9007199254740993, :value");
+      await page.locator('button[value="to_sql"]').press("Enter");
+      assert.match(await page.locator("#studio-sql").inputValue(), /has_any_related_work\(work_id, 9007199254740993, :value\)/);
+      await page.locator('button[value="to_blocks"]').press("Enter");
+      assert.equal(await ids.inputValue(),"9007199254740993, :value");
+      await ids.fill(":value");
+      await ids.press("Tab");
+    }
     if (relation === "subject" || relation === "agent") {
       const agent = relation === "agent";
       const prefix = agent ? "Ca" : "Ad";
@@ -226,6 +239,10 @@ try {
       assert.deepEqual(JSON.parse(await definition.inputValue()).filter, {has_any_primary_agent:"1, 2"});
       await apply("Work has a contribution in any selected role");
       assert.equal(await page.getByRole("textbox", {name:/Catalog role IDs/}).inputValue(), ":value");
+      await page.locator("#studio-undo").press("Enter");
+      assert.equal(await ids.inputValue(), "1, 2");
+      await apply("Work links directly to any selected Work");
+      assert.equal(await page.getByRole("textbox", {name:/Catalog target Work IDs/}).inputValue(), ":value");
       await page.locator("#studio-undo").press("Enter");
       assert.equal(await ids.inputValue(), "1, 2");
       await apply("Work has content in any selected language");
