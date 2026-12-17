@@ -28,6 +28,7 @@ use elzevir_app::material::ContentKind;
 use elzevir_app::order_cancellations::{
     CancelReasonId, Cancellation, CancelledRecord, LineCancel, RecordKept,
 };
+use elzevir_app::order_duplicates::LineDuplication;
 use elzevir_app::order_line_items::{
     FileCopies, FileCopy, ItemsRefusal, LineCopies, ON_ORDER, OrderItems,
 };
@@ -1789,4 +1790,149 @@ fn a_line_moves_to_another_vendor_s_open_basket_with_its_items() {
         Some(end(line, library.basket, "Livraria Fictícia"))
     );
     assert_eq!(arrived.to, None);
+}
+
+/// Lines `lines` copied into `basket` by `actor`, paid by `fund` when one is given.
+fn duplicate(
+    library: &Library,
+    actor: StaffId,
+    lines: &[LineId],
+    basket: BasketId,
+    fund: Option<i64>,
+) -> Result<LineOutput, LinesError> {
+    library.store.change_lines(
+        actor,
+        LineCommand::Duplicate(LineDuplication {
+            lines: lines.to_vec(),
+            basket,
+            fund: fund.map(FundId),
+            note: Some(" Cópia para a filial ".to_owned()),
+            vendor_note: None,
+            today: date(2027, 3, 12),
+        }),
+    )
+}
+
+#[test]
+fn a_line_is_copied_only_into_an_open_basket_its_buyer_manages() {
+    let library = library_with_places();
+    let line = saved(add(&library, library.buyer, order(1, 2)));
+    let other = other_vendor(&library, "Distribuidora Fictícia");
+    for (actor, lines, basket, fund, expected) in [
+        (
+            library.buyer,
+            vec![],
+            other,
+            None,
+            LineChangeRefusal::NoLinesChosen,
+        ),
+        (
+            library.colleague,
+            vec![line],
+            other,
+            None,
+            LineChangeRefusal::NotYours,
+        ),
+        (
+            library.buyer,
+            vec![line, LineId(99)],
+            other,
+            None,
+            LineChangeRefusal::Unknown(LineId(99)),
+        ),
+        (
+            library.buyer,
+            vec![line],
+            other,
+            Some(3),
+            LineChangeRefusal::FundClosed,
+        ),
+        (
+            library.buyer,
+            vec![line],
+            other,
+            Some(2),
+            LineChangeRefusal::FundNotYours,
+        ),
+        (
+            library.buyer,
+            vec![line],
+            BasketId(99),
+            None,
+            LineChangeRefusal::UnknownBasket(BasketId(99)),
+        ),
+    ] {
+        assert_eq!(
+            refusal(duplicate(&library, actor, &lines, basket, fund)),
+            expected
+        );
+    }
+    library
+        .connection()
+        .execute(
+            "UPDATE baskets SET closed_on = '2027-03-11' WHERE id = ?1",
+            [other.0],
+        )
+        .unwrap();
+    assert_eq!(
+        refusal(duplicate(&library, library.buyer, &[line], other, None)),
+        LineChangeRefusal::BasketClosed
+    );
+    // Nothing was copied by the refused attempts, the one with a good first line too.
+    let count: i64 = library
+        .connection()
+        .query_row("SELECT count(*) FROM order_lines", [], |row| row.get(0))
+        .unwrap();
+    assert_eq!(count, 1);
+}
+
+#[test]
+fn chosen_lines_are_copied_with_their_items_unnumbered() {
+    let library = library_with_places();
+    let with_copies = saved(add(
+        &library,
+        library.buyer,
+        with_items(2, ItemsMade::Ordering, Some(copies(Some("A100")))),
+    ));
+    let plain = saved(add(&library, library.buyer, order(1, 3)));
+    let other = other_vendor(&library, "Distribuidora Fictícia");
+    let done = duplicate(
+        &library,
+        library.buyer,
+        &[plain, with_copies, plain],
+        other,
+        None,
+    );
+    let Ok(LineOutput::Duplicated(copies)) = done else {
+        panic!("expected copies, got {done:?}")
+    };
+    // Each line once, in the order given.
+    let [plain_copy, items_copy] = copies[..] else {
+        panic!("expected two copies, got {copies:?}")
+    };
+    let source = library.store.line(plain).unwrap().unwrap();
+    let copy = library.store.line(plain_copy).unwrap().unwrap();
+    assert_eq!(copy.basket, other);
+    assert_eq!(copy.status, LineStatus::New);
+    assert_eq!(copy.instance, source.instance);
+    assert_eq!(copy.fund, source.fund);
+    assert_eq!(copy.prices, source.prices);
+    assert_eq!(copy.terms.quantity, 3);
+    assert_eq!(copy.terms.note, "Cópia para a filial");
+    assert_eq!(copy.terms.vendor_note, source.terms.vendor_note);
+    assert_eq!(copy.created_on, date(2027, 3, 12));
+    assert_eq!(copy.creator, Some(library.buyer));
+    assert_eq!(source.basket, library.basket);
+    assert_eq!(source.terms.note, "Para a sala infantil");
+    // The Items are copied without barcodes, on order; the line's own stay.
+    let unnumbered = (None, ON_ORDER, "2027-03-12".to_owned());
+    assert_eq!(
+        line_items(&library, items_copy),
+        [unnumbered.clone(), unnumbered]
+    );
+    assert_eq!(
+        line_items(&library, with_copies),
+        [on_order(Some("A100")), on_order(Some("A101"))]
+    );
+    assert!(line_items(&library, plain_copy).is_empty());
 }
