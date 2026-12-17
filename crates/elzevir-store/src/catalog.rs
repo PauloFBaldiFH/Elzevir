@@ -837,7 +837,7 @@ fn picked_agent(
 /// The subject with subdivisions of topics only stated as none, as import writes them, so
 /// a heading of topics typed with its kinds and the same heading imported are one Subject
 /// (editing.md, item 47).
-fn as_stored(subject: &NewSubject) -> std::borrow::Cow<'_, NewSubject> {
+pub(crate) fn as_stored(subject: &NewSubject) -> std::borrow::Cow<'_, NewSubject> {
     if !subject.subdivisions.is_empty()
         && subject
             .subdivisions

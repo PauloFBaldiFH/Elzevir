@@ -160,7 +160,8 @@ fn a_title_with_more_copies_than_a_page_is_refused_alone() {
     assert_eq!(
         classify(crowded, &unbound, choice, projector.targets()),
         Outcome::Refused {
-            reason: Refusal::TooManyCopies
+            reason: Refusal::TooManyCopies,
+            link: None,
         }
     );
     assert_eq!(

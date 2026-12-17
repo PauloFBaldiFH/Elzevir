@@ -226,7 +226,8 @@ fn a_refused_link_row_refuses_the_title_with_its_member_row_and_reason() {
         assert_eq!(
             outcome,
             Outcome::Refused {
-                reason: Refusal::Link
+                reason: Refusal::Link,
+                link: Some(refused),
             }
         );
     }
