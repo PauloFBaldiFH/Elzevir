@@ -1,0 +1,221 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//! What writing a recipe would do to each row, decided from what the
+//! catalog showed (spec `import-recipe.md`, Writing a recipe).
+use elzevir_app::import::recipe::{
+    Column, Decision, Engine, Format, Mapping, Member, Reader, Recipe, Source, VERSION,
+    project::{ProjectedRow, Projector},
+    write::{Choice, Counts, OnMatch, Outcome, Refusal, Seen, classify, differences},
+};
+use elzevir_domain::catalog::MatchRule;
+
+const DIGEST: &str = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+const ISBN: &str = "Instance.catalog.isbn";
+
+fn recipe(targets: &[&str]) -> Recipe {
+    let header = ["id", "titulo", "isbn", "edicao"];
+    Recipe {
+        recipe: Format::ElzevirImport,
+        version: VERSION,
+        engine: Engine::current(),
+        source: Source {
+            members: vec![Member {
+                sha256: DIGEST.to_owned(),
+                reader: Reader::Csv,
+                columns: header
+                    .iter()
+                    .enumerate()
+                    .map(|(index, text)| Column {
+                        position: index + 1,
+                        header: (*text).to_owned(),
+                        null: Vec::new(),
+                        separator: None,
+                        trim: false,
+                    })
+                    .collect(),
+                primary_key: Some(vec![1]),
+                foreign_keys: None,
+            }],
+        },
+        mapping: Mapping {
+            subject: 1,
+            columns: targets
+                .iter()
+                .enumerate()
+                .map(|(index, target)| Decision {
+                    position: index + 1,
+                    target: (*target).to_owned(),
+                })
+                .collect(),
+        },
+    }
+}
+
+fn standard() -> Recipe {
+    recipe(&["preserve", "Work.title", ISBN, "Instance.editionStatement"])
+}
+
+fn row(plan: &Recipe, line: &str) -> Option<ProjectedRow> {
+    let cells: Vec<String> = line.split(',').map(str::to_owned).collect();
+    Projector::new(plan).ok()?.project(2, &cells).ok()?
+}
+
+fn targets(plan: &Recipe) -> Option<Vec<String>> {
+    Some(Projector::new(plan).ok()?.targets().to_vec())
+}
+
+#[test]
+fn the_default_matches_by_isbn_then_issn_then_not_at_all() {
+    let plan = standard();
+    let mapped = targets(&plan).unwrap();
+    assert_eq!(mapped, ["Work.title", ISBN, "Instance.editionStatement"]);
+    let choice = Choice::default_for(mapped.iter().map(String::as_str));
+    assert_eq!(choice.rule, Some(MatchRule::Isbn));
+    assert_eq!(choice.on_match, OnMatch::Keep);
+    let issn = Choice::default_for(["Work.title", "Instance.catalog.issn"]);
+    assert_eq!(issn.rule, Some(MatchRule::Issn));
+    assert_eq!(Choice::default_for(["Work.title"]).rule, None);
+    let biblionumber = Choice {
+        rule: Some(MatchRule::KohaBiblionumber),
+        on_match: OnMatch::Keep,
+    };
+    assert!(!biblionumber.is_valid());
+}
+
+#[test]
+fn keys_follow_the_rule() {
+    let plan = standard();
+    let projected = row(&plan, "1,Dom Casmurro,978-0-306-40615-7,2. ed.").unwrap();
+    let choice = Choice::default_for(targets(&plan).unwrap().iter().map(String::as_str));
+    let keys = choice.keys(&projected.record);
+    assert_eq!(keys.len(), 1);
+    assert_eq!(keys[0].key, "9780306406157");
+    let none = Choice {
+        rule: None,
+        on_match: OnMatch::Keep,
+    };
+    assert!(none.keys(&projected.record).is_empty());
+}
+
+#[test]
+fn a_known_identity_is_imported_or_differs_never_matched() {
+    let plan = standard();
+    let mapped = targets(&plan).unwrap();
+    let choice = Choice::default_for(mapped.iter().map(String::as_str));
+    let projected = row(&plan, "1,Dom Casmurro,9780306406157,2. ed.").unwrap();
+    let same = Seen::Bound {
+        instance: 7,
+        stored: Box::new(projected.record.clone()),
+    };
+    assert_eq!(
+        classify(&projected, &same, choice, &mapped),
+        Outcome::Imported { instance: 7 }
+    );
+    let edited = row(&plan, "1,Dom Casmurro,9780306406157,3. ed.").unwrap();
+    let changed = Seen::Bound {
+        instance: 7,
+        stored: Box::new(edited.record),
+    };
+    assert_eq!(
+        classify(&projected, &changed, choice, &mapped),
+        Outcome::Differs {
+            instance: 7,
+            properties: vec!["Instance.editionStatement".to_owned()],
+        }
+    );
+}
+
+#[test]
+fn values_outside_the_mapping_do_not_count() {
+    let plan = standard();
+    let projected = row(&plan, "1,Dom Casmurro,9780306406157,2. ed.").unwrap();
+    let mut stored = projected.record.clone();
+    stored.instance.extent = Some("208 p.".to_owned());
+    stored.instance.notes.clear();
+    assert!(differences(&projected.record, &stored, &targets(&plan).unwrap()).is_empty());
+}
+
+#[test]
+fn an_unknown_identity_is_new_matched_or_refused() {
+    let plan = standard();
+    let mapped = targets(&plan).unwrap();
+    let choice = Choice::default_for(mapped.iter().map(String::as_str));
+    let projected = row(&plan, "1,Dom Casmurro,9780306406157,").unwrap();
+    let seen = |candidates: Vec<i64>| Seen::Unbound { candidates };
+    assert_eq!(
+        classify(&projected, &seen(vec![]), choice, &mapped),
+        Outcome::New
+    );
+    assert_eq!(
+        classify(&projected, &seen(vec![4]), choice, &mapped),
+        Outcome::Matched { instance: 4 }
+    );
+    assert_eq!(
+        classify(&projected, &seen(vec![4, 5]), choice, &mapped),
+        Outcome::Refused {
+            reason: Refusal::Ambiguous
+        }
+    );
+    let unmatched = Choice {
+        rule: None,
+        on_match: OnMatch::Keep,
+    };
+    assert_eq!(
+        classify(&projected, &seen(vec![4, 5]), unmatched, &mapped),
+        Outcome::New
+    );
+}
+
+#[test]
+fn counts_add_each_outcome_and_carry_no_values() {
+    let mut counts = Counts::default();
+    for outcome in [
+        Outcome::New,
+        Outcome::New,
+        Outcome::Imported { instance: 1 },
+        Outcome::Differs {
+            instance: 2,
+            properties: vec!["Work.title".to_owned()],
+        },
+        Outcome::Matched { instance: 3 },
+        Outcome::Refused {
+            reason: Refusal::Ambiguous,
+        },
+    ] {
+        counts.add(&outcome);
+    }
+    assert_eq!(
+        (
+            counts.new,
+            counts.imported,
+            counts.differs,
+            counts.matched,
+            counts.refused
+        ),
+        (2, 1, 1, 1, 1)
+    );
+    let json = serde_json::to_value(Outcome::Differs {
+        instance: 2,
+        properties: vec!["Work.title".to_owned()],
+    })
+    .unwrap();
+    assert_eq!(json["outcome"], "differs");
+}
+
+#[test]
+fn datatype_statements_compare_by_their_values() {
+    let plan = recipe(&[
+        "preserve",
+        "Work.title",
+        ISBN,
+        "Instance.responsibilityStatement",
+    ]);
+    let mapped = targets(&plan).unwrap();
+    let projected = row(&plan, "1,Dom Casmurro,9780306406157,Machado de Assis").unwrap();
+    let same = row(&plan, "1,Dom Casmurro,9780306406157,Machado de Assis").unwrap();
+    assert!(differences(&projected.record, &same.record, &mapped).is_empty());
+    let other = row(&plan, "1,Dom Casmurro,9780306406157,M. de Assis").unwrap();
+    assert_eq!(
+        differences(&projected.record, &other.record, &mapped),
+        ["Instance.responsibilityStatement"]
+    );
+}

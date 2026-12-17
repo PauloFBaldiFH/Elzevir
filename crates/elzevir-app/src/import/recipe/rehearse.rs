@@ -126,7 +126,7 @@ impl Key<'_> {
 }
 
 /// The cell as interpreted, or `None` when it counts as missing.
-fn present<'c>(column: &Column, cell: &'c str) -> Option<&'c str> {
+pub(super) fn present<'c>(column: &Column, cell: &'c str) -> Option<&'c str> {
     let trimmed = cell.trim();
     if trimmed.is_empty() || column.null.iter().any(|token| token == trimmed) {
         return None;
@@ -135,7 +135,7 @@ fn present<'c>(column: &Column, cell: &'c str) -> Option<&'c str> {
 }
 
 /// The values a description cell carries, after `separator` and `null`.
-fn values(column: &Column, cell: &str) -> Vec<String> {
+pub(super) fn values(column: &Column, cell: &str) -> Vec<String> {
     let parts: Vec<&str> = match column.separator {
         Some(separator) => cell.split(separator).collect(),
         None => vec![cell],

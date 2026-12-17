@@ -1,0 +1,144 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//! A complete recipe projects each subject row into the record the
+//! rehearsal checked, with the identity its primary key gives it (spec
+//! `import-recipe.md`, Writing a recipe).
+use elzevir_app::import::recipe::{
+    Column, Decision, Engine, Format, Mapping, Member, Reader, Recipe, Source, VERSION,
+    project::{ProjectionError, Projector, SYSTEM},
+};
+
+const DIGESTS: [&str; 2] = [
+    "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+];
+
+fn cells(line: &str) -> Vec<String> {
+    line.split(',').map(str::to_owned).collect()
+}
+
+fn member(digest: &str, header: &[&str]) -> Member {
+    Member {
+        sha256: digest.to_owned(),
+        reader: Reader::Csv,
+        columns: header
+            .iter()
+            .enumerate()
+            .map(|(index, text)| Column {
+                position: index + 1,
+                header: (*text).to_owned(),
+                null: Vec::new(),
+                separator: None,
+                trim: false,
+            })
+            .collect(),
+        primary_key: None,
+        foreign_keys: None,
+    }
+}
+
+fn recipe(members: Vec<Member>, targets: &[&str]) -> Recipe {
+    Recipe {
+        recipe: Format::ElzevirImport,
+        version: VERSION,
+        engine: Engine::current(),
+        source: Source { members },
+        mapping: Mapping {
+            subject: 1,
+            columns: targets
+                .iter()
+                .enumerate()
+                .map(|(index, target)| Decision {
+                    position: index + 1,
+                    target: (*target).to_owned(),
+                })
+                .collect(),
+        },
+    }
+}
+
+fn keyed(key: Vec<usize>) -> Recipe {
+    let mut subject = member(DIGESTS[0], &["acervo", "id", "titulo", "notas"]);
+    subject.primary_key = Some(key);
+    for column in subject.columns.iter_mut().skip(1).take(2) {
+        column.trim = true;
+    }
+    recipe(
+        vec![subject, member(DIGESTS[1], &["x"])],
+        &["preserve", "preserve", "Work.title", "preserve"],
+    )
+}
+
+#[test]
+fn a_row_becomes_its_record_and_identity() {
+    let plan = keyed(vec![1, 2]);
+    let projector = Projector::new(&plan).unwrap();
+    assert_eq!(SYSTEM, "tabular.key");
+    assert_eq!(projector.recipe_sha256(), plan.recipe_sha256().unwrap());
+    assert_eq!(projector.preserved_columns(), 3);
+    assert_eq!(projector.other_members(), 1);
+    projector
+        .check_header(&cells("acervo,id,titulo,notas"))
+        .unwrap();
+    let row = projector
+        .project(2, &cells("A, 7 ,Dom Casmurro,frágil"))
+        .unwrap()
+        .unwrap();
+    assert_eq!(row.row, 2);
+    assert_eq!(row.external_id, r#"[["acervo","A"],["id","7"]]"#);
+    let json = serde_json::to_string(&row.record).unwrap();
+    assert!(json.contains("Dom Casmurro"));
+    assert!(!json.contains("frágil"), "preserve columns are not written");
+}
+
+#[test]
+fn key_order_and_untrimmed_values_shape_the_identity() {
+    let plan = keyed(vec![2, 1]);
+    let projector = Projector::new(&plan).unwrap();
+    let row = projector
+        .project(3, &cells(" A , 7 ,Iracema,"))
+        .unwrap()
+        .unwrap();
+    assert_eq!(row.external_id, r#"[["id","7"],["acervo"," A "]]"#);
+}
+
+#[test]
+fn a_blank_row_is_skipped_and_a_blank_key_refused() {
+    let plan = keyed(vec![1, 2]);
+    let projector = Projector::new(&plan).unwrap();
+    assert!(projector.project(4, &cells(",,,")).unwrap().is_none());
+    assert_eq!(
+        projector.project(5, &cells("A,,Iracema,")).unwrap_err(),
+        ProjectionError::BlankKey { row: 5 }
+    );
+}
+
+#[test]
+fn rows_the_rehearsal_refuses_are_refused() {
+    let plan = keyed(vec![1, 2]);
+    let projector = Projector::new(&plan).unwrap();
+    assert_eq!(
+        projector.project(6, &cells("A,8,,nota")).unwrap_err(),
+        ProjectionError::Invalid { row: 6 }
+    );
+    assert_eq!(
+        projector.project(7, &cells("A,8,Iracema")).unwrap_err(),
+        ProjectionError::Width { row: 7 }
+    );
+    assert_eq!(
+        projector.check_header(&cells("acervo,id,title,notas")),
+        Err(ProjectionError::Header)
+    );
+}
+
+#[test]
+fn only_a_complete_recipe_with_a_key_is_projected() {
+    let mut plan = keyed(vec![1, 2]);
+    plan.source.members[0].primary_key = None;
+    assert_eq!(
+        Projector::new(&plan).err(),
+        Some(ProjectionError::NoPrimaryKey)
+    );
+    let mut draft = keyed(vec![1, 2]);
+    draft.mapping.columns[3].target = "pending".to_owned();
+    assert_eq!(Projector::new(&draft).err(), Some(ProjectionError::Draft));
+}
