@@ -754,6 +754,14 @@ struct Acquisitions {
     /// absent), `receiving` or `cataloguing` (docs/specs/acquisitions/orders.md, item 3;
     /// Koha: `AcqCreateItem`).
     create_items: Option<elzevir_domain::acquisitions::basket::ItemsMade>,
+    /// What receiving does to the not-for-loan number of the Items received: `available`
+    /// (when absent), `unchanged` or a number (docs/specs/acquisitions/receiving.md, item
+    /// 16; Koha: `AcqItemSetSubfieldsWhenReceived`).
+    received_item_status: Option<elzevir_domain::acquisitions::receipt::ItemStatusChange>,
+    /// What undoing a receipt does to the not-for-loan number of the Items kept:
+    /// `unchanged` (when absent), `available` or a number (receiving.md, item 20; Koha:
+    /// `AcqItemSetSubfieldsWhenReceiptIsCancelled`).
+    undone_receipt_item_status: Option<elzevir_domain::acquisitions::receipt::ItemStatusChange>,
     /// Which fields and subfields of a MARC file's records give their lines and Items
     /// (docs/specs/acquisitions/orders.md, item 15; Koha: `MarcFieldsToOrder`,
     /// `MarcItemFieldsToOrder`).
@@ -785,6 +793,16 @@ impl Acquisitions {
             ("orders_from", self.orders_from.as_deref()),
             ("orders_reply_to", self.orders_reply_to.as_deref()),
         )
+    }
+
+    /// What receiving and undoing a receipt do to the Items' status, `available` and
+    /// `unchanged` where absent.
+    fn item_statuses(&self) -> elzevir_domain::acquisitions::receipt::ReceiptItemStatuses {
+        let defaults = elzevir_domain::acquisitions::receipt::ReceiptItemStatuses::default();
+        elzevir_domain::acquisitions::receipt::ReceiptItemStatuses {
+            received: self.received_item_status.unwrap_or(defaults.received),
+            undone: self.undone_receipt_item_status.unwrap_or(defaults.undone),
+        }
     }
 
     /// When Items are made, on ordering where absent as Koha's default.
@@ -1003,6 +1021,8 @@ pub(crate) struct Loaded {
     pub(crate) fund_values: elzevir_domain::acquisitions::totals::FundValues,
     /// When the Items of a basket that names no moment are made.
     pub(crate) items_made: elzevir_domain::acquisitions::basket::ItemsMade,
+    /// What receiving and undoing a receipt do to the Items' status.
+    pub(crate) receipt_item_statuses: elzevir_domain::acquisitions::receipt::ReceiptItemStatuses,
     /// What a MARC file's records give their lines and Items.
     pub(crate) marc_order: elzevir_app::order_file::MarcOrderMapping,
     /// Whether an Item made without a barcode is numbered automatically.
@@ -1190,6 +1210,7 @@ pub(crate) fn from_text(
         order_addresses: config.acquisitions.order_addresses(path)?,
         fund_values: config.acquisitions.fund_values(),
         items_made: config.acquisitions.items_made(),
+        receipt_item_statuses: config.acquisitions.item_statuses(),
         marc_order: config.acquisitions.marc_order.clone(),
         auto_barcode: config.catalog.auto_barcode.unwrap_or_default(),
         retention,
@@ -1781,6 +1802,31 @@ mod tests {
         std::fs::write(&path, "[acquisitions]\ncreate_items = \"cataloguing\"\n").unwrap();
         assert_eq!(load(dir.path()).unwrap().items_made, ItemsMade::Cataloguing);
         std::fs::write(&path, "[acquisitions]\ncreate_items = \"never\"\n").unwrap();
+        assert!(load(dir.path()).is_err());
+    }
+
+    #[test]
+    fn received_items_become_available_unless_set() {
+        use elzevir_domain::acquisitions::receipt::{ItemStatusChange, ReceiptItemStatuses};
+        let dir = tempfile::tempdir().unwrap();
+        assert_eq!(
+            load(dir.path()).unwrap().receipt_item_statuses,
+            ReceiptItemStatuses::default()
+        );
+        let path = dir.path().join("elzevir.toml");
+        std::fs::write(
+            &path,
+            "[acquisitions]\nreceived_item_status = \"unchanged\"\nundone_receipt_item_status = -1\n",
+        )
+        .unwrap();
+        assert_eq!(
+            load(dir.path()).unwrap().receipt_item_statuses,
+            ReceiptItemStatuses {
+                received: ItemStatusChange::Unchanged,
+                undone: ItemStatusChange::NotForLoan(-1),
+            }
+        );
+        std::fs::write(&path, "[acquisitions]\nreceived_item_status = \"lent\"\n").unwrap();
         assert!(load(dir.path()).is_err());
     }
 

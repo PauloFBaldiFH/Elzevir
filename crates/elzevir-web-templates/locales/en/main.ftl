@@ -1610,6 +1610,7 @@ notices-text-suggestion-ordered = Purchase suggestion ordered
 notices-text-suggestion-available = Purchase suggestion available
 notices-text-claim = Claim of serial issues to a vendor
 notices-text-order = Order sent to a vendor
+notices-text-order-claim = Claim of late orders to a vendor
 notices-text-serial-alert = New serial issue
 notices-text-own = library text
 notices-text-built-in = built-in text
@@ -2870,6 +2871,18 @@ notice-order-body =
     Thank you.
 notice-order-line = { $title }: { $quantity } × { $price } { $currency }
 notice-order-line-no-currency = { $title }: { $quantity } × { $price }
+notice-order-claim-subject = Item not received
+notice-order-claim-body =
+    To { $vendor },
+
+    We have not received the items below. Please send them, or tell us when they will be sent.
+
+    { $lines }
+
+    Thank you.
+notice-order-claim-line = { $title }: basket { $basket }, closed on { $closed }; { $remaining } of { $quantity } copies not received; { $price } each.
+notice-order-claim-line-isbn = { $title } (ISBN { $isbn }): basket { $basket }, closed on { $closed }; { $remaining } of { $quantity } copies not received; { $price } each.
+notice-order-claim-price = { $price } { $currency }
 notice-mobile-suggestion-accepted = { $library }: your suggestion { $title } was accepted.
 notice-mobile-suggestion-rejected = { $library }: your suggestion { $title } was declined. Reason: { $reason }
 notice-mobile-suggestion-ordered = { $library }: your suggestion { $title } was ordered.
@@ -5354,6 +5367,35 @@ late-orders-date-saved = The expected date of line { $line } was saved.
 late-orders-error-delay = The delay must be a whole number of days from 0 to 999.
 late-orders-error-day = Type the day as a date.
 late-orders-error-window = The first expected day comes after the last.
+late-orders-tick = Tick for the export
+late-orders-tick-all = Tick all of this vendor's lines
+late-orders-export = Export as CSV
+late-orders-error-none-ticked = Tick at least one line to export.
+late-orders-csv-closed = Order date
+late-orders-csv-expected = Estimated delivery date
+late-orders-csv-vendor = Vendor
+late-orders-csv-information = Information
+late-orders-csv-cost = Total cost
+late-orders-csv-basket = Basket
+late-orders-csv-claims = Claims count
+late-orders-csv-claimed = Claimed date
+late-orders-csv-note = Internal note
+late-orders-csv-vendor-note = Vendor note
+late-orders-csv-isbn = ISBN
+late-orders-csv-vendor-text = { $name } ({ $number })
+late-orders-csv-author = Author: { $author }.
+late-orders-csv-publisher = Published by: { $publisher }.
+late-orders-csv-cost-text = { $price } x { $copies } = { $total } ({ $fund })
+late-orders-csv-count = Total orders in late
+late-orders-claim = Claim from the vendor
+late-orders-no-mail = Claims cannot be sent: the server has no e-mail set up.
+late-orders-claimed-to = Claim sent to { $to }: { $count } lines claimed.
+late-orders-claim-kept = These lines were no longer waiting and got no claim: { $lines }.
+late-orders-claim-mail-failed = The claim was not sent: the mail server did not take it. Nothing was recorded.
+late-orders-claim-unrecorded = The claim was sent, but it could not be recorded. Do not send it again; check the lines' claims.
+late-orders-line-claims = Claims
+late-orders-line-claims-value = { $count }: { $days }
+late-order-error-no-contact = The vendor has no contact for acquisitions claims with an e-mail address.
 claims-title = Claims to vendors
 claims-intro = Late and missing issues of open subscriptions, by vendor. Tick the issues to claim and send one e-mail to the vendor's contacts for serial claims.
 claims-no-mail = Claims cannot be sent: the server has no e-mail set up. Ask whoever runs the server to set up the notices' e-mail.
@@ -6218,6 +6260,12 @@ basket-close = Close the basket
 basket-close-hint = Closing marks the lines as ordered. No line can be added or changed until the basket is reopened.
 basket-reopen = Reopen the basket
 basket-reopen-hint = Reopening turns the lines that are not complete or cancelled back into new lines that can be changed.
+basket-delete-title = Delete the basket
+basket-delete-hint = Deleting cancels each line that is not cancelled, as cancelling a line does, then deletes the basket and its lines. It cannot be undone.
+basket-delete-records = Delete the lines' records too, when no other line, subscription or Item uses them
+basket-delete = Delete the basket
+basket-deleted = The basket was deleted.
+basket-deleted-line = { $title }: { $text }
 basket-closed-now = The basket was closed.
 basket-reopened = The basket was reopened.
 basket-send-order = Send the order
@@ -6286,6 +6334,9 @@ order-line-error-tax-rate = Type the tax rate as a percentage from 0 to 99.99, s
 order-line-error-delivery = Type the expected day as a date.
 order-line-error-note-too-long = The note for staff takes at most 2,000 characters.
 order-line-error-vendor-note-too-long = The note for the vendor takes at most 2,000 characters.
+receipt-error-not-awaited = This line does not wait to be received.
+receipt-error-no-copies = Receive at least one copy.
+receipt-error-too-many = More copies than the line still awaits.
 order-line-error-unknown = This line no longer exists.
 order-line-error-stale = Someone changed this line while you were editing it. Open it again to see the changes.
 order-line-error-unknown-basket = This basket no longer exists.
@@ -6302,6 +6353,8 @@ order-line-error-unknown-suggestion = This suggestion no longer exists.
 order-line-error-suggestion-not-accepted = This suggestion is no longer accepted, so no line is ordered for it.
 order-line-error-fund-warned = This line takes its fund past its limits. Read the fund's warnings below, then save anyway or change the line.
 order-line-error-already-cancelled = This line is already cancelled.
+order-line-error-received = Copies of this line were received, so it stays with its vendor.
+order-line-error-same-basket = The line is already in that basket.
 order-line-cancel-title = Cancel the line
 order-line-cancel-hint = Cancelling deletes the line's Items, unless something such as a loan or a hold keeps one, and sets the suggestion it was ordered for back to accepted. The line stays in the basket, cancelled.
 order-line-cancel-reason = Reason for cancelling

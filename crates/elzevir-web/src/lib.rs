@@ -19,6 +19,7 @@ mod authority_station;
 mod authority_unlink;
 mod authority_unused;
 mod authority_works;
+mod basket_deletion;
 mod basket_order_mail;
 mod baskets;
 mod batch;
@@ -274,6 +275,9 @@ pub struct WebConfig {
     /// When the Items of a basket that names no moment are made
     /// (docs/specs/acquisitions/orders.md, item 3; Koha: `AcqCreateItem`).
     pub items_made: elzevir_domain::acquisitions::basket::ItemsMade,
+    /// What receiving and undoing a receipt do to the Items' status
+    /// (docs/specs/acquisitions/receiving.md, items 16 and 20).
+    pub receipt_item_statuses: elzevir_domain::acquisitions::receipt::ReceiptItemStatuses,
     /// Which fields and subfields of a MARC file's records give their lines and Items
     /// (docs/specs/acquisitions/orders.md, item 15; Koha: `MarcFieldsToOrder`,
     /// `MarcItemFieldsToOrder`).
@@ -326,6 +330,8 @@ impl Default for WebConfig {
             record_local_use: false,
             fund_values: elzevir_domain::acquisitions::totals::FundValues::default(),
             items_made: elzevir_domain::acquisitions::basket::ItemsMade::Ordering,
+            receipt_item_statuses:
+                elzevir_domain::acquisitions::receipt::ReceiptItemStatuses::default(),
             marc_order: elzevir_app::order_file::MarcOrderMapping::default(),
             enrolment_renewal_base: elzevir_domain::patron::EnrolmentRenewalBase::Now,
             patron_details: None,
@@ -457,13 +463,16 @@ struct Inner {
     config: WebConfig,
 }
 
-/// Searches that may read their page and count their facets at once: two per core, and
-/// never fewer than four. A search already spreads its facet counts over every core, so
-/// more of them at once only hold more memory while they take turns on the same cores.
-/// With one per core the pages waited on each other's rendering and fewer were answered
-/// per second (docs/performance/2026-12-otimizacao.md, step 1).
+/// Searches that may read their page and count their facets at once: one and a half per
+/// core, rounded up. More of them at once only hold more memory while they take turns on
+/// the same cores. With exactly one per core a fifth of the processor stayed idle, since
+/// part of each request (rendering, the reply) runs outside its turn, and fewer pages
+/// were answered per second. The blocking pool's default (two threads per core) is
+/// larger than this, so pages that do not search are not left waiting behind the
+/// searches (docs/performance/2026-12-otimizacao.md, step 1).
 fn search_slots(cores: usize) -> usize {
-    cores.saturating_mul(2).max(4)
+    let cores = cores.max(1);
+    cores.saturating_add(cores.div_ceil(2))
 }
 
 impl AppState {
@@ -1530,6 +1539,10 @@ fn basket_routes() -> Router<AppState> {
             post(basket_order_mail::send_order),
         )
         .route(
+            "/equipe/aquisicao/cestas/{id}/apagar",
+            post(basket_deletion::delete),
+        )
+        .route(
             "/equipe/aquisicao/linhas/{id}/cancelar",
             post(order_line_cancel::cancel),
         )
@@ -1997,11 +2010,12 @@ mod search_slot_tests {
     use super::search_slots;
 
     #[test]
-    fn two_searches_per_core_and_never_fewer_than_four() {
-        assert_eq!(search_slots(1), 4);
-        assert_eq!(search_slots(2), 4);
-        assert_eq!(search_slots(4), 8);
-        assert_eq!(search_slots(16), 32);
+    fn three_searches_for_every_two_cores_rounded_up() {
+        assert_eq!(search_slots(0), 2);
+        assert_eq!(search_slots(1), 2);
+        assert_eq!(search_slots(2), 3);
+        assert_eq!(search_slots(4), 6);
+        assert_eq!(search_slots(16), 24);
         assert_eq!(search_slots(usize::MAX), usize::MAX);
     }
 }

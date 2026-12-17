@@ -24,9 +24,9 @@ use elzevir_domain::acquisitions::basket::{
 use elzevir_domain::acquisitions::currency::CurrencyState;
 use elzevir_domain::catalog::BranchId;
 use elzevir_web_templates::{
-    BasketChoice, BasketClosing, BasketFact, BasketForm, BasketRow, BasketTotalsView,
-    BasketUsersForm, I18n, Notice, OrderLineRow, OrderVendorRow, StaffBasket, StaffOrderVendors,
-    StaffVendorBaskets,
+    BasketChoice, BasketClosing, BasketDeleting, BasketFact, BasketForm, BasketRow,
+    BasketTotalsView, BasketUsersForm, I18n, Notice, OrderLineRow, OrderVendorRow, StaffBasket,
+    StaffOrderVendors, StaffVendorBaskets,
 };
 use jiff::civil::Date;
 use serde::Deserialize;
@@ -166,7 +166,16 @@ pub(crate) async fn list(
         Ok(opened) => opened,
         Err(response) => return *response,
     };
-    let vendor = VendorId(id);
+    vendor_baskets(&state, &opened, VendorId(id), Vec::new()).await
+}
+
+/// The page of vendor `vendor`'s baskets, with `notices`.
+pub(crate) async fn vendor_baskets(
+    state: &AppState,
+    opened: &Opened,
+    vendor: VendorId,
+    notices: Vec<Notice>,
+) -> Response {
     let stored = match vendor_of(&opened.vendors, vendor).await {
         Ok(stored) => stored,
         Err(response) => return *response,
@@ -203,6 +212,7 @@ pub(crate) async fn list(
             .vendor
             .active
             .then(|| format!("{}/nova", baskets_of(vendor))),
+        notices,
         rows,
     })
 }
@@ -472,6 +482,7 @@ struct Page {
     form: Option<BasketForm>,
     users: Option<BasketUsersForm>,
     closing: Option<BasketClosing>,
+    deleting: Option<BasketDeleting>,
     send_order: Option<String>,
     lines: Option<Vec<OrderLineRow>>,
     new_line: Option<String>,
@@ -493,6 +504,7 @@ fn basket_response(state: &AppState, session: &ActiveSession, page: Page) -> Res
         form: page.form,
         users: page.users,
         closing: page.closing,
+        deleting: page.deleting,
         send_order: page.send_order,
         lines: page.lines,
         new_line: page.new_line,
@@ -565,6 +577,7 @@ async fn new_page(
         form: Some(form),
         users: None,
         closing: None,
+        deleting: None,
         send_order: None,
         lines: None,
         new_line: None,
@@ -800,6 +813,7 @@ pub(crate) async fn basket_page_of(
         form,
         users,
         closing,
+        deleting: deleting_of(&opened.session, &stored, manage),
         send_order,
         lines,
         new_line,
@@ -820,6 +834,18 @@ fn closing_of(stored: &StoredBasket, manage: bool) -> Option<BasketClosing> {
         ),
         row_version: stored.row_version,
         close,
+    })
+}
+
+/// The form that deletes `stored`, for staff with `delete_baskets` who `manage` it (item 7).
+fn deleting_of(
+    session: &ActiveSession,
+    stored: &StoredBasket,
+    manage: bool,
+) -> Option<BasketDeleting> {
+    (manage && session.identity.can(Permission::DeleteBaskets)).then(|| BasketDeleting {
+        action: format!("{}/apagar", basket_page(stored.id)),
+        row_version: stored.row_version,
     })
 }
 

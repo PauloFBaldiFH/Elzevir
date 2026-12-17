@@ -614,7 +614,10 @@ async fn make_record(
                 }
             }
             Ok(Ok(
-                LineOutput::Removed(_) | LineOutput::Cancelled(_) | LineOutput::CancelReasonChanged,
+                LineOutput::Removed(_)
+                | LineOutput::Cancelled(_)
+                | LineOutput::CancelReasonChanged
+                | LineOutput::Transferred(_),
             )) => {
                 return Err(Left::Ended(unavailable()));
             }

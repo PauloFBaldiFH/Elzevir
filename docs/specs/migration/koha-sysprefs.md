@@ -46,8 +46,8 @@ All 915 Koha system preferences and their destinations in Elzevir. Preferences w
 | `1PageOrderPDFText` | `Order number must appear on all related correspondence, ship…` | Outside v1: Acquisitions are outside v1. |
 | `AcqCreateItem` | `ordering` | **`[acquisitions] create_items`**. See docs/specs/acquisitions/orders.md, item 3. |
 | `AcqEnableFiles` | `0` | Outside v1: Acquisitions are outside v1. |
-| `AcqItemSetSubfieldsWhenReceiptIsCancelled` | (empty) | Outside v1: Acquisitions are outside v1. |
-| `AcqItemSetSubfieldsWhenReceived` | (empty) | Outside v1: Acquisitions are outside v1. |
+| `AcqItemSetSubfieldsWhenReceiptIsCancelled` | (empty) | **`[acquisitions] undone_receipt_item_status`**. See docs/specs/acquisitions/receiving.md, item 20. |
+| `AcqItemSetSubfieldsWhenReceived` | (empty) | **`[acquisitions] received_item_status`**. See docs/specs/acquisitions/receiving.md, item 16. |
 | `AcqViewBaskets` | `user` | Outside v1: Acquisitions are outside v1. |
 | `AcqWarnOnDuplicateInvoice` | `0` | Outside v1: Acquisitions are outside v1. |
 | `AcquisitionsDefaultEmailAddress` | (empty) | **`[acquisitions] orders_from`**. See docs/specs/acquisitions/orders.md, item 8. |

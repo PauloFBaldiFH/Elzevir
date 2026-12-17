@@ -139,6 +139,11 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &LineCommand) -> Checked<WriteOut
         LineCommand::ChangeCancelReason(change) => {
             crate::order_cancellations::change(connection, change)?
         }
+        LineCommand::Transfer(asked) => LineOutput::Transferred(crate::order_transfers::transfer(
+            tx,
+            manager.as_ref(),
+            asked,
+        )?),
     };
     Ok(WriteOutput::OrderLines(output))
 }
@@ -819,6 +824,15 @@ impl OrderLines for ElzevirStore {
     ) -> Result<Option<elzevir_app::order_cancellations::LineCancelled>, LinesError> {
         self.readers()
             .read(|connection| crate::order_cancellations::cancellation(connection, id))
+            .map_err(|error: rusqlite::Error| unavailable(&error))
+    }
+
+    fn transfers(
+        &self,
+        id: LineId,
+    ) -> Result<elzevir_app::order_transfers::LineTransfers, LinesError> {
+        self.readers()
+            .read(|connection| crate::order_transfers::transfers(connection, id))
             .map_err(|error: rusqlite::Error| unavailable(&error))
     }
 

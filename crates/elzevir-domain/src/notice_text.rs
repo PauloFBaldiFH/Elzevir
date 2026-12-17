@@ -48,11 +48,14 @@ pub enum NoticeTextKind {
     /// A basket's order sent to its vendor (Koha: `ACQORDER` of the `orderacquisition`
     /// module; docs/specs/acquisitions/orders.md, item 8).
     Order,
+    /// A claim of late order lines sent to a vendor (Koha: `ACQCLAIM` of the
+    /// `claimacquisition` module; docs/specs/acquisitions/late-orders.md, item 12).
+    OrderClaim,
 }
 
 impl NoticeTextKind {
     /// Every kind, in the order the screen shows them.
-    pub const ALL: [Self; 16] = [
+    pub const ALL: [Self; 17] = [
         Self::Checkout,
         Self::Checkin,
         Self::Advance,
@@ -69,6 +72,7 @@ impl NoticeTextKind {
         Self::Claim,
         Self::SerialAlert,
         Self::Order,
+        Self::OrderClaim,
     ];
 
     /// The name stored and sent by forms.
@@ -91,6 +95,7 @@ impl NoticeTextKind {
             Self::Claim => "CLAIM",
             Self::SerialAlert => "SERIAL_ALERT",
             Self::Order => "ORDER",
+            Self::OrderClaim => "ORDER_CLAIM",
         }
     }
 
@@ -115,15 +120,16 @@ impl NoticeTextKind {
             Self::Claim => &["vendor", "contact", "issues"],
             Self::SerialAlert => &["name", "library", "title", "issue", "published", "branch"],
             Self::Order => &["vendor", "contact", "basket", "lines"],
+            Self::OrderClaim => &["vendor", "contact", "lines"],
         }
     }
 
     /// Whether the notice also goes to patrons' phones, so it has a short text
-    /// (docs/specs/circulation/message-preferences.md, item 23): a claim and an order go
-    /// to a vendor's e-mail only.
+    /// (docs/specs/circulation/message-preferences.md, item 23): claims and orders go to a
+    /// vendor's e-mail only.
     #[must_use]
     pub const fn has_short_text(self) -> bool {
-        !matches!(self, Self::Claim | Self::Order)
+        !matches!(self, Self::Claim | Self::Order | Self::OrderClaim)
     }
 }
 

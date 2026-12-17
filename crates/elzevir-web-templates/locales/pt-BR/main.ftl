@@ -646,6 +646,7 @@ notices-text-suggestion-ordered = Sugestão de aquisição encomendada
 notices-text-suggestion-available = Sugestão de aquisição disponível
 notices-text-claim = Reclamação de fascículos ao fornecedor
 notices-text-order = Pedido enviado ao fornecedor
+notices-text-order-claim = Reclamação de pedidos atrasados ao fornecedor
 notices-text-serial-alert = Novo fascículo de periódico
 notices-text-own = texto da biblioteca
 notices-text-built-in = texto padrão
@@ -1914,6 +1915,18 @@ notice-order-body =
     Obrigado.
 notice-order-line = { $title }: { $quantity } × { $price } { $currency }
 notice-order-line-no-currency = { $title }: { $quantity } × { $price }
+notice-order-claim-subject = Item não recebido
+notice-order-claim-body =
+    À { $vendor },
+
+    Não recebemos os itens abaixo. Pedimos que os enviem ou nos digam quando serão enviados.
+
+    { $lines }
+
+    Obrigado.
+notice-order-claim-line = { $title }: cesta { $basket }, fechada em { $closed }; { $remaining } de { $quantity } exemplares não recebidos; { $price } cada.
+notice-order-claim-line-isbn = { $title } (ISBN { $isbn }): cesta { $basket }, fechada em { $closed }; { $remaining } de { $quantity } exemplares não recebidos; { $price } cada.
+notice-order-claim-price = { $price } { $currency }
 notice-mobile-suggestion-accepted = { $library }: sua sugestão { $title } foi aceita.
 notice-mobile-suggestion-rejected = { $library }: sua sugestão { $title } foi recusada. Motivo: { $reason }
 notice-mobile-suggestion-ordered = { $library }: sua sugestão { $title } foi encomendada.
@@ -5348,6 +5361,35 @@ late-orders-date-saved = A data prevista da linha { $line } foi salva.
 late-orders-error-delay = O atraso deve ser um número inteiro de dias, de 0 a 999.
 late-orders-error-day = Digite o dia como data.
 late-orders-error-window = O primeiro dia previsto vem depois do último.
+late-orders-tick = Marcar para exportar
+late-orders-tick-all = Marcar todas as linhas deste fornecedor
+late-orders-export = Exportar como CSV
+late-orders-error-none-ticked = Marque ao menos uma linha para exportar.
+late-orders-csv-closed = Data do pedido
+late-orders-csv-expected = Data prevista de entrega
+late-orders-csv-vendor = Fornecedor
+late-orders-csv-information = Informações
+late-orders-csv-cost = Custo total
+late-orders-csv-basket = Cesta
+late-orders-csv-claims = Reclamações
+late-orders-csv-claimed = Data da reclamação
+late-orders-csv-note = Nota interna
+late-orders-csv-vendor-note = Nota para o fornecedor
+late-orders-csv-isbn = ISBN
+late-orders-csv-vendor-text = { $name } ({ $number })
+late-orders-csv-author = Autor: { $author }.
+late-orders-csv-publisher = Publicado por: { $publisher }.
+late-orders-csv-cost-text = { $price } x { $copies } = { $total } ({ $fund })
+late-orders-csv-count = Total de pedidos atrasados
+late-orders-claim = Reclamar ao fornecedor
+late-orders-no-mail = Não é possível enviar reclamações: o servidor não tem e-mail configurado.
+late-orders-claimed-to = Reclamação enviada para { $to }: { $count } linhas reclamadas.
+late-orders-claim-kept = Estas linhas não esperavam mais exemplares e não foram reclamadas: { $lines }.
+late-orders-claim-mail-failed = A reclamação não foi enviada: o servidor de e-mail não a aceitou. Nada foi registrado.
+late-orders-claim-unrecorded = A reclamação foi enviada, mas não pôde ser registrada. Não a envie de novo; confira as reclamações das linhas.
+late-orders-line-claims = Reclamações
+late-orders-line-claims-value = { $count }: { $days }
+late-order-error-no-contact = O fornecedor não tem contato para reclamações de aquisição com endereço de e-mail.
 claims-title = Reclamações aos fornecedores
 claims-intro = Fascículos atrasados e em falta das assinaturas abertas, por fornecedor. Marque os fascículos a reclamar e envie um e-mail aos contatos do fornecedor para reclamações.
 claims-no-mail = Não é possível enviar reclamações: o servidor não tem e-mail configurado. Peça a quem administra o servidor que configure o e-mail dos avisos.
@@ -6214,6 +6256,12 @@ basket-close = Fechar a cesta
 basket-close-hint = Fechar marca as linhas como encomendadas. Nenhuma linha pode ser acrescentada ou mudada até a cesta ser reaberta.
 basket-reopen = Reabrir a cesta
 basket-reopen-hint = Reabrir volta as linhas que não estão completas nem canceladas a linhas novas, que podem ser mudadas.
+basket-delete-title = Apagar a cesta
+basket-delete-hint = Apagar cancela cada linha que não está cancelada, como cancelar uma linha faz, e depois apaga a cesta e as linhas. Não pode ser desfeito.
+basket-delete-records = Apagar também os registros das linhas, quando nenhuma outra linha, assinatura ou exemplar os usar
+basket-delete = Apagar a cesta
+basket-deleted = A cesta foi apagada.
+basket-deleted-line = { $title }: { $text }
 basket-closed-now = A cesta foi fechada.
 basket-reopened = A cesta foi reaberta.
 basket-send-order = Enviar o pedido
@@ -6282,6 +6330,9 @@ order-line-error-tax-rate = Digite a alíquota como porcentagem de 0 a 99,99, po
 order-line-error-delivery = Digite o dia previsto como data.
 order-line-error-note-too-long = A nota para a equipe tem no máximo 2.000 caracteres.
 order-line-error-vendor-note-too-long = A nota para o fornecedor tem no máximo 2.000 caracteres.
+receipt-error-not-awaited = Esta linha não aguarda recebimento.
+receipt-error-no-copies = Receba pelo menos um exemplar.
+receipt-error-too-many = Mais exemplares do que a linha ainda aguarda.
 order-line-error-unknown = Esta linha não existe mais.
 order-line-error-stale = Alguém mudou esta linha enquanto você a editava. Abra-a de novo para ver as mudanças.
 order-line-error-unknown-basket = Esta cesta não existe mais.
@@ -6298,6 +6349,8 @@ order-line-error-unknown-suggestion = Esta sugestão não existe mais.
 order-line-error-suggestion-not-accepted = Esta sugestão não está mais aceita, então não se faz linha para ela.
 order-line-error-fund-warned = Esta linha leva o fundo além dos limites. Leia os avisos do fundo abaixo e salve mesmo assim ou mude a linha.
 order-line-error-already-cancelled = Esta linha já está cancelada.
+order-line-error-received = Exemplares desta linha já foram recebidos, então ela fica com o seu fornecedor.
+order-line-error-same-basket = A linha já está nessa cesta.
 order-line-cancel-title = Cancelar a linha
 order-line-cancel-hint = Cancelar apaga os exemplares da linha, a menos que algo como um empréstimo ou uma reserva mantenha algum, e volta para aceita a sugestão de que ela veio. A linha fica na cesta, cancelada.
 order-line-cancel-reason = Motivo do cancelamento

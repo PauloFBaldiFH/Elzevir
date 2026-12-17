@@ -13,7 +13,12 @@
    most 200 characters; the exports write a deposit's `856` with it, see
    [deposit](../repository/deposit.md), item 26), and `lang` (`en` or
    `pt-BR`. `--lang` takes precedence and the system language applies when
-   neither is set).
+   neither is set), and `blocking_threads` (the most threads the server
+   keeps for blocking work: store reads, searches and page rendering; a
+   whole number from 1 to 512, `--blocking-threads` takes precedence, and
+   without either the server uses two per logical core, never fewer than 4
+   or more than 16. Requests beyond the limit wait for a free thread. See
+   the [performance report](../../performance/2026-12-otimizacao.md), step 1).
    The example file is `elzevir.example.toml`.
 3. Precedence is explicit CLI options, then the file, then internal defaults.
    `listen` defaults to `127.0.0.1:7390` (an available IANA
