@@ -4316,6 +4316,9 @@ staff-permission-funds = Fundos que pode usar
 staff-permission-all_funds = Todos os fundos, de qualquer responsável
 staff-permission-orders = Cestas que criou ou de que é usuário
 staff-permission-all_orders = Todas as cestas, de quem quer que as tenha criado
+staff-permission-invoices = Notas fiscais: criar, alterar e fechar
+staff-permission-reopen_invoices = Reabrir notas fiscais fechadas
+staff-permission-delete_invoices = Apagar notas fiscais
 staff-login-disabled = Esta conta está desativada. Fale com quem cuida das contas da equipe.
 staff-account-password = Senha
 staff-account-set-password = Trocar senha
@@ -5822,6 +5825,10 @@ vendor-error-has-baskets = { $count ->
     [one] { $count } cesta usa este fornecedor, por isso ele não pode ser apagado. Torne-o inativo.
    *[other] { $count } cestas usam este fornecedor, por isso ele não pode ser apagado. Torne-o inativo.
 }
+vendor-error-has-invoices = { $count ->
+    [one] { $count } nota fiscal usa este fornecedor, por isso ele não pode ser apagado. Torne-o inativo.
+   *[other] { $count } notas fiscais usam este fornecedor, por isso ele não pode ser apagado. Torne-o inativo.
+}
 vendor-error-in-contact = Contato { $number }: { $reason }
 vendor-error-in-other-name = Outro nome { $number }: { $reason }
 vendors-title = Fornecedores
@@ -6011,6 +6018,16 @@ basket-error-uncertain-price = O preço de uma linha está marcado como incerto.
 basket-error-nothing-to-order = Nenhuma linha é nova ou encomendada, então não há o que pedir.
 basket-error-no-orders-contact = O fornecedor não tem contato marcado para receber pedidos.
 basket-error-mail-address = O endereço para onde o pedido foi não é um endereço de e-mail.
+invoice-error-number-missing = A nota fiscal precisa de um número.
+invoice-error-number-too-long = O número da nota fiscal tem de 1 a 100 caracteres.
+invoice-error-already-closed = Esta nota fiscal já está fechada.
+invoice-error-not-closed = Esta nota fiscal está aberta; não há o que reabrir.
+invoice-error-unknown = Esta nota fiscal não existe mais.
+invoice-error-stale = Alguém alterou esta nota fiscal enquanto isso. Leia-a de novo e repita a alteração.
+invoice-error-unknown-vendor = Este fornecedor não está mais na lista.
+invoice-error-unknown-fund = Este fundo não existe mais.
+invoice-error-fund-closed = O orçamento do fundo está inativo ou bloqueado.
+invoice-error-fund-not-yours = Você não pode usar este fundo.
 basket-lines = Linhas
 basket-add-line = Acrescentar uma linha
 basket-lines-none = Ainda sem linhas.
@@ -6296,6 +6313,10 @@ funds-error-has-children = Um fundo com fundos abaixo dele não pode ser apagado
 funds-error-has-lines = { $count ->
     [one] { $count } linha de pedido usa este fundo, por isso ele não pode ser apagado.
    *[other] { $count } linhas de pedido usam este fundo, por isso ele não pode ser apagado.
+}
+funds-error-has-invoices = { $count ->
+    [one] { $count } nota fiscal cobra o frete neste fundo, por isso ele não pode ser apagado.
+   *[other] { $count } notas fiscais cobram o frete neste fundo, por isso ele não pode ser apagado.
 }
 funds-error-code-taken = O código { $code } já é usado neste orçamento.
 funds-error-not-yours = Você não pode alterar este fundo.

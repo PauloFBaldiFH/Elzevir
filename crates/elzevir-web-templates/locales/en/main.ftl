@@ -4322,6 +4322,9 @@ staff-permission-funds = Funds one may use
 staff-permission-all_funds = Every fund, whoever it names
 staff-permission-orders = Baskets one created or is a user of
 staff-permission-all_orders = Every basket, whoever created it
+staff-permission-invoices = Invoices: create, change and close them
+staff-permission-reopen_invoices = Reopen closed invoices
+staff-permission-delete_invoices = Delete invoices
 staff-login-disabled = This account is disabled. Ask whoever manages staff accounts.
 staff-account-password = Password
 staff-account-set-password = Set password
@@ -5826,6 +5829,10 @@ vendor-error-has-baskets = { $count ->
     [one] One basket names this vendor, so it cannot be deleted. Make it inactive instead.
    *[other] { $count } baskets name this vendor, so it cannot be deleted. Make it inactive instead.
 }
+vendor-error-has-invoices = { $count ->
+    [one] One invoice names this vendor, so it cannot be deleted. Make it inactive instead.
+   *[other] { $count } invoices name this vendor, so it cannot be deleted. Make it inactive instead.
+}
 vendor-error-in-contact = Contact { $number }: { $reason }
 vendor-error-in-other-name = Other name { $number }: { $reason }
 vendors-title = Vendors
@@ -6015,6 +6022,16 @@ basket-error-uncertain-price = A line's price is marked uncertain. Confirm the p
 basket-error-nothing-to-order = No line is new or ordered, so there is nothing to order.
 basket-error-no-orders-contact = The vendor has no contact marked to receive orders.
 basket-error-mail-address = The address the order went to does not read as an e-mail address.
+invoice-error-number-missing = The invoice needs a number.
+invoice-error-number-too-long = The invoice's number takes 1 to 100 characters.
+invoice-error-already-closed = This invoice is closed already.
+invoice-error-not-closed = This invoice is open, so there is nothing to reopen.
+invoice-error-unknown = This invoice no longer exists.
+invoice-error-stale = Someone changed this invoice meanwhile. Read it again and repeat the change.
+invoice-error-unknown-vendor = This vendor is no longer on the list.
+invoice-error-unknown-fund = This fund no longer exists.
+invoice-error-fund-closed = The fund's budget is inactive or locked.
+invoice-error-fund-not-yours = You may not use this fund.
 basket-lines = Lines
 basket-add-line = Add a line
 basket-lines-none = No lines yet.
@@ -6300,6 +6317,10 @@ funds-error-has-children = A fund with funds under it cannot be deleted. Delete 
 funds-error-has-lines = { $count ->
     [one] One order line names this fund, so it cannot be deleted.
    *[other] { $count } order lines name this fund, so it cannot be deleted.
+}
+funds-error-has-invoices = { $count ->
+    [one] One invoice charges its shipping to this fund, so it cannot be deleted.
+   *[other] { $count } invoices charge their shipping to this fund, so it cannot be deleted.
 }
 funds-error-code-taken = The code { $code } is already used in this budget.
 funds-error-not-yours = You may not change this fund.

@@ -59,6 +59,9 @@ Task 8.1 is delivered in four parts:
     | all funds | `acquisition.budget_manage_all` | `admin/aqbudgets.pl` |
     | orders | `acquisition.order_manage` | `acqui/basket.pl` |
     | all orders | `acquisition.order_manage_all` | `acqui/basket.pl` |
+    | invoices | `acquisition.edit_invoices` | `acqui/invoice.pl` |
+    | reopen invoices | `acquisition.reopen_closed_invoices` | `acqui/invoice.pl` |
+    | delete invoices | `acquisition.delete_invoices` | `acqui/invoice.pl` |
     | cataloguing | `editcatalogue.edit_catalogue` | `cataloguing/addbiblio.pl` |
     | library lists | `lists.edit_public_lists` | `virtualshelves/shelves.pl` on a public list |
     | circulation | `circulate.circulate_remaining_permissions` | `circ/circulation.pl` |
