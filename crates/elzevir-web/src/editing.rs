@@ -4,10 +4,11 @@
 
 use std::sync::Arc;
 
-use axum::Json;
-use axum::extract::{Path, Query, State};
+use axum::extract::{DefaultBodyLimit, Path, Query, State};
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Response};
+use axum::routing::{get, post};
+use axum::{Json, Router};
 use elzevir_app::authority_unlink::LinkedAuthority;
 use elzevir_app::batch::ItemRefusal;
 use elzevir_app::catalog::{
@@ -784,6 +785,18 @@ const fn field_refusal(refusal: &CatalogRefusal) -> Option<(&'static str, &'stat
     })
 }
 
+/// Field checks for Instance identifiers. Only ISSN takes a request body.
+pub(crate) fn identifier_routes() -> Router<AppState> {
+    Router::new()
+        .route("/equipe/acervo/isbn", get(check_isbn_field))
+        .route(
+            "/equipe/acervo/issn",
+            post(check_issn_field).layer(DefaultBodyLimit::max(
+                elzevir_app::editing::ISSN_REVIEW_LIMIT,
+            )),
+        )
+}
+
 /// What the ISBN field shows when the cataloguer leaves it: the value it holds, and a
 /// note or a refusal, already in the screen's language.
 #[derive(Serialize, Default)]
@@ -813,7 +826,7 @@ struct StoredIsbn {
 
 /// The query of the ISBN check.
 #[derive(Deserialize)]
-pub(crate) struct IsbnParams {
+struct IsbnParams {
     #[serde(default)]
     q: String,
     /// Present for a new Instance, which also asks for a stored one (item 35).
@@ -823,7 +836,7 @@ pub(crate) struct IsbnParams {
 
 /// `GET /equipe/acervo/isbn?q=` (docs/specs/catalog/editing.md, item 38): the check the
 /// field runs when the cataloguer leaves it, by the rule of the edit command.
-pub(crate) async fn check_isbn_field(
+async fn check_isbn_field(
     State(state): State<AppState>,
     headers: HeaderMap,
     Query(params): Query<IsbnParams>,
@@ -877,4 +890,37 @@ pub(crate) async fn check_isbn_field(
         });
     }
     Json(answer).into_response()
+}
+
+/// Review one serial identifier without loading or modifying an Instance.
+async fn check_issn_field(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    typed: String,
+) -> Result<impl IntoResponse, StatusCode> {
+    use elzevir_app::editing::{IssnReview, review_issn};
+    use serde_json::json;
+
+    authorize(&state, &headers)?;
+    let t = &state.inner.i18n;
+    let answer = match review_issn(&typed) {
+        IssnReview::Clear => json!({}),
+        IssnReview::Placeholder => json!({"note": t.get("edit-issn-placeholder")}),
+        IssnReview::Invalid => json!({"error": t.get("edit-error-issn")}),
+        IssnReview::Mismatch {
+            entered,
+            expected,
+            candidate,
+        } => json!({
+            "error": t.get_texts("edit-issn-review", &[
+                ("entered", &entered),
+                ("expected", &expected.to_string()),
+                ("candidate", &candidate),
+            ])
+        }),
+    };
+    Ok((
+        [(axum::http::header::CACHE_CONTROL, "private, no-store")],
+        Json(answer),
+    ))
 }

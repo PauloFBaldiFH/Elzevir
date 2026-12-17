@@ -590,3 +590,20 @@ conversion. There is no model request, new permission or write.
 Broader findings need their own deterministic evidence and stable field
 references. A check digit alone cannot identify a wrong source digit or
 justify a batch replacement.
+
+### IA8b check digit evidence for serials
+
+IA8a (#1024) passed Main at `fb43c49d`. Rechecked `c644a912` after the
+import changes through #1047. #241 covers the TUI. #1049 concerns
+contribution roles in Studio. Neither changes the ISSN field contract.
+
+[ISSN review](../specs/catalog/editing.md#issn-review-ia8b) uses the same
+Instance identifier row as ISBN review. One calculation now supplies both
+the edit and import validator and the conditional comparison. The operator
+checks the serial before editing. Empty and valid entries stay untouched.
+An all-zero value passes the arithmetic check but provides no identity.
+Explain it without changing save rules or the import detector's exclusion.
+
+The bounded field check uses the existing catalog edit authorization.
+It reads no record and invokes no model, matching service or writer.
+A checksum is insufficient evidence to change an edition in a batch.

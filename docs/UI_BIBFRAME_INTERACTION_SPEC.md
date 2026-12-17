@@ -105,8 +105,9 @@ The screen is a small state machine stored in the URL (for going back, reloading
 5. Repeatable fields (agents, subjects, identifiers, languages, tags) are chip lists with keyboard reordering (`Alt+↑/↓`) and autocomplete from existing vocabularies (agents, subjects, `terms`).
 6. Agents and subjects are **entities**. Typing a name suggests existing entities, selecting one links to it, and creating a new one is explicit ("Create agent 'Baldi, Paulo'"). This prevents duplicates at the source, before a merge is needed.
 
-For an Instance ISBN, show a [check digit discrepancy](specs/catalog/editing.md#isbn-review-ia8a)
-in the existing row alert. Keep the operator's value editable. Discard the
+For an Instance [ISBN](specs/catalog/editing.md#isbn-review-ia8a) or
+[ISSN](specs/catalog/editing.md#issn-review-ia8b), show a check digit
+discrepancy in the row alert. Keep the operator's value editable. Discard the
 alert and any pending answer for that row when its value or kind changes.
 
 ### 4.2 Profiles

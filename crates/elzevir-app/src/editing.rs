@@ -392,19 +392,6 @@ fn compact(value: &str) -> String {
         .collect()
 }
 
-/// The value of each character of an ISBN-10 or ISSN, `X` counting 10 in the last place.
-fn digit_values(value: &str) -> Option<Vec<u32>> {
-    let last = value.len().checked_sub(1)?;
-    value
-        .chars()
-        .enumerate()
-        .map(|(index, character)| match character {
-            'X' if index == last => Some(10),
-            _ => character.to_digit(10),
-        })
-        .collect()
-}
-
 /// The rule of [`isbn13`], on a value already without separators: digits only, `X` only
 /// as the last character of an ISBN-10.
 fn is_isbn(value: &str) -> bool {
@@ -475,15 +462,18 @@ pub struct IsbnReview {
     pub candidate: String,
 }
 
+// Suggestions must never quote arbitrary text or control characters.
+fn review_symbols(typed: &str) -> bool {
+    typed
+        .bytes()
+        .all(|b| matches!(b, b'0'..=b'9' | b'X' | b'x' | b'-' | b' '))
+}
+
 /// Explain a refused field only when replacing its final symbol would
 /// pass the edit command. Do not suggest ISBNs for the ISMN range.
 #[must_use]
 pub fn review_isbn(typed: &str) -> Option<IsbnReview> {
-    if typed.len() > 64
-        || !typed
-            .bytes()
-            .all(|b| matches!(b, b'0'..=b'9' | b'X' | b'x' | b'-' | b' '))
-    {
+    if typed.len() > 64 || !review_symbols(typed) {
         return None;
     }
     let entered = compact(typed);
@@ -503,17 +493,84 @@ pub fn review_isbn(typed: &str) -> Option<IsbnReview> {
 
 /// Validate a compact ISSN with an uppercase check character.
 pub(crate) fn is_issn(value: &str) -> bool {
-    value.len() == 8
-        && digit_values(value).is_some_and(|digits| {
-            // Weights 8 down to 1; the sum is a multiple of 11.
-            digits
-                .iter()
-                .zip((1..=8).rev())
-                .map(|(digit, weight)| digit * weight)
-                .sum::<u32>()
-                % 11
-                == 0
-        })
+    issn_check_digit(value).is_some_and(|expected| value.ends_with(expected))
+}
+
+/// Compute the check character only for a complete, well-formed number.
+/// The first seven digits carry weights 8 through 2. With the last character
+/// (weight 1, X counts as 10), the total must be divisible by 11.
+fn issn_check_digit(value: &str) -> Option<char> {
+    let (last, stem) = value.as_bytes().split_last()?;
+    if stem.len() != 7 || !(last.is_ascii_digit() || *last == b'X') {
+        return None;
+    }
+    let sum = stem
+        .iter()
+        .zip((2..=8).rev())
+        .try_fold(0, |total, (&byte, weight)| {
+            char::from(byte)
+                .to_digit(10)
+                .map(|digit| total + digit * weight)
+        })?;
+    match (11 - sum % 11) % 11 {
+        10 => Some('X'),
+        digit => char::from_digit(digit, 10),
+    }
+}
+
+/// Read-only feedback for an Instance ISSN field.
+#[derive(Debug, PartialEq, Eq)]
+pub enum IssnReview {
+    /// Empty or consistent with the command's check digit rule.
+    Clear,
+    /// All zeros pass the checksum but do not identify a serial.
+    Placeholder,
+    /// No safe comparison to offer.
+    Invalid,
+    /// A comparison based on the first seven digits, never a replacement.
+    Mismatch {
+        /// Symbols entered by the cataloguer, in four-character groups.
+        entered: String,
+        /// Last character implied by the first seven digits.
+        expected: char,
+        /// Number to verify against the serial.
+        candidate: String,
+    },
+}
+
+/// Maximum bytes for a single ISSN field review.
+pub const ISSN_REVIEW_LIMIT: usize = 64;
+
+/// Review a single value without guessing missing digits or assignment.
+#[must_use]
+pub fn review_issn(typed: &str) -> IssnReview {
+    if typed.len() > ISSN_REVIEW_LIMIT {
+        return IssnReview::Invalid;
+    }
+    if typed.trim().is_empty() {
+        return IssnReview::Clear;
+    }
+    let value = compact(typed);
+    if value == "00000000" {
+        return IssnReview::Placeholder;
+    }
+    let Some(expected) = issn_check_digit(&value) else {
+        return IssnReview::Invalid;
+    };
+    if value.ends_with(expected) {
+        return IssnReview::Clear;
+    }
+    if value.starts_with("0000000") || !review_symbols(typed) {
+        return IssnReview::Invalid;
+    }
+    // The checksum check established eight ASCII characters.
+    let (left, right) = value.split_at(4);
+    let (middle, _) = right.split_at(3);
+    IssnReview::Mismatch {
+        entered: format!("{left}-{right}"),
+        expected,
+        candidate: format!("{left}-{middle}{expected}"),
+    }
 }
 
 #[cfg(test)]
@@ -679,6 +736,64 @@ mod tests {
         assert!(is_issn("03785955"));
         assert!(is_issn("2434561X"));
         assert!(!is_issn("03785956"));
+    }
+
+    #[test]
+    fn issn_review_distinguishes_mismatches_from_placeholders_and_malformed_values() {
+        for (typed, entered, expected, candidate) in [
+            ("0378-5956", "0378-5956", '5', "0378-5955"),
+            ("2434 5610", "2434-5610", 'X', "2434-561X"),
+            ("2049363x", "2049-363X", '0', "2049-3630"),
+        ] {
+            assert_eq!(
+                review_issn(typed),
+                IssnReview::Mismatch {
+                    entered: entered.to_owned(),
+                    expected,
+                    candidate: candidate.to_owned(),
+                }
+            );
+            assert_eq!(review_issn(candidate), IssnReview::Clear);
+        }
+        for typed in ["", "   ", "2434-561x", "03785955"] {
+            assert_eq!(review_issn(typed), IssnReview::Clear);
+        }
+        assert_eq!(review_issn("0000-0000"), IssnReview::Placeholder);
+        assert!(is_issn("00000000"));
+        assert_eq!(
+            review_issn(&format!("{:>64}", "03785955")),
+            IssnReview::Clear
+        );
+        assert_eq!(
+            review_issn(&format!("{:>65}", "03785955")),
+            IssnReview::Invalid
+        );
+        for typed in [
+            "-",
+            "00000001",
+            "0000-000X",
+            "2434561",
+            "2434561XX",
+            "X4345610",
+            "0378595A",
+            "03785956\n",
+            "0378595é",
+            "0378595０",
+        ] {
+            assert_eq!(review_issn(typed), IssnReview::Invalid, "{typed:?}");
+        }
+    }
+
+    proptest::proptest! {
+        #[test]
+        fn edit_and_import_keep_the_original_issn_weighted_sum_rule(stem in "[0-9]{7}") {
+            for last in "0123456789X".chars() {
+                let value = format!("{stem}{last}");
+                let total: u32 = value.chars().zip((1..=8).rev())
+                    .map(|(c, weight)| c.to_digit(10).unwrap_or(10) * weight).sum();
+                assert_eq!(is_issn(&value), total.is_multiple_of(11), "{value}");
+            }
+        }
     }
 
     #[test]

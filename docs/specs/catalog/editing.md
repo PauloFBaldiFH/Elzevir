@@ -103,6 +103,29 @@ Bind each answer to its own identifier row and the checked value. Changing
 the kind or value clears the old feedback immediately, even if the next
 check fails. Editing a different row must not cancel this one.
 
+#### ISSN review (IA8b)
+
+When the cataloguer leaves an Instance ISSN value, check that row with
+`POST /equipe/acervo/issn`. Send only the field as UTF-8 text, never in
+the URL. Require the edit session (401), cataloguing permission and the
+current catalog CSRF token (403). Bound the body to 64 bytes (413).
+The result is private and must not be cached.
+
+- Use the edit command's checksum, also used by import recognition.
+  Leave empty and valid entries alone, including a lowercase final x.
+  For the all-zero placeholder, explain that it does not identify a serial
+  in a status note. Preserve the edit and import policies for that value.
+- For a complete number with an incorrect check character, show the entered
+  and comparison numbers in four-character groups. Explain which character
+  follows from the first seven digits and ask staff to check the entire
+  number on the serial. Limit candidates to ASCII digits, hyphens, spaces
+  and an optional final X/x. Never propose the all-zero placeholder.
+  Other invalid values receive the ordinary error without echoing them.
+- Return only an error, a note or an empty object. No replacement, matching,
+  provider call or write. Changes to the value or kind clear the alert and
+  invalidate the pending answer for that row. The command always validates
+  on save, including when the review is unavailable.
+
 #### The authority component (catalog review, part 8)
 
 41. One component serves every name of an authority typed in the catalog: the contribution and subject rows of the Work form and of the new-record form, and the heading of the "+ Authority" panel. It is the list of items 33 to 35, with what follows.

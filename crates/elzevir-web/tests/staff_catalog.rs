@@ -1837,44 +1837,8 @@ async fn suggestions_list_existing_agents_and_subjects_by_prefix() {
     );
 }
 
-#[tokio::test]
-async fn the_isbn_field_is_checked_by_the_server_s_rule() {
-    let app = app();
-    let anonymous = send(&app, get("/equipe/acervo/isbn?q=8560342013", None, None)).await;
-    assert_eq!(anonymous.status(), StatusCode::UNAUTHORIZED);
-    let session = signed_in(&app).await;
-    let check = |typed: &'static str| {
-        let app = app.clone();
-        let session = session.clone();
-        async move {
-            body(
-                send(
-                    &app,
-                    get(
-                        &format!("/equipe/acervo/isbn?q={typed}"),
-                        Some(&session),
-                        None,
-                    ),
-                )
-                .await,
-            )
-            .await
-        }
-    };
-    assert_eq!(check("").await, "{}");
-    assert_eq!(
-        check("85-60342-01-3").await,
-        r#"{"error":"Invalid ISBN 8560342013. If the preceding digits are correct, the check digit is X. Compare 856034201X with the full number on the publication."}"#
-    );
-    assert_eq!(
-        check("85-60342-01-x").await,
-        r#"{"value":"9788560342013","note":"Converted from the ISBN-10 856034201X."}"#
-    );
-    assert_eq!(
-        check("978-85-60342-01-3").await,
-        r#"{"value":"9788560342013","note":"ISBN-10: 856034201X"}"#
-    );
-}
+#[path = "staff_catalog/identifiers.rs"]
+mod identifiers;
 
 #[tokio::test]
 async fn the_history_of_a_block_is_shown_to_cataloguers_only() {

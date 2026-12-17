@@ -1774,18 +1774,17 @@ document.addEventListener("click", async (event) => {
   }
 });
 
-// The ISBN field is checked when the cataloguer leaves it (edicao.md, item 38). The server
-// says what the field holds and what to show; nothing is decided here.
-const isbnRequests = new WeakMap();
+// ISBN and ISSN checks share cancellation and alerts, with one request per row.
+const identifierRequests = new WeakMap();
 
-function isbnInput(target) {
+function identifierKind(target) {
   if (!(target instanceof HTMLInputElement) || !target.matches('.cell[data-name="value"]')) return null;
   if (target.closest(".form-field")?.dataset.change !== "Identifiers") return null;
   const kind = target.closest(".form-row")?.querySelector('[data-name="kind"]');
-  return kind?.value === "isbn" ? target : null;
+  return kind?.value === "isbn" || kind?.value === "issn" ? kind.value : null;
 }
 
-function showIsbn(input, answer) {
+function showIdentifier(input, answer) {
   const row = input.closest(".form-row");
   row?.querySelector(":scope > .isbn-note")?.remove();
   input.classList.toggle("invalid", Boolean(answer.error));
@@ -1814,25 +1813,37 @@ function showIsbn(input, answer) {
   row.append(note);
 }
 
-async function checkIsbn(input) {
-  isbnRequests.get(input)?.abort();
+function requestIdentifierCheck(input, kind, value, signal) {
+  if (kind === "issn") {
+    const token = input.closest(".catalog")?.dataset.csrf ?? "";
+    return fetch("/equipe/acervo/issn", {
+      method: "POST", credentials: "same-origin", referrerPolicy: "no-referrer",
+      headers: { "x-elzevir-csrf": token }, body: value, signal,
+    });
+  }
+  // Only a new Instance asks whether the catalog already has the ISBN.
+  const fresh = input.closest("form")?.dataset.create ? "&nova=1" : "";
+  return fetch(`/equipe/acervo/isbn?q=${encodeURIComponent(value)}${fresh}`, {
+    credentials: "same-origin", signal,
+  });
+}
+
+async function checkIdentifier(input, kind) {
+  identifierRequests.get(input)?.abort();
   const request = new AbortController();
-  isbnRequests.set(input, request);
+  identifierRequests.set(input, request);
   const value = input.value;
   try {
-    // A new Instance also asks whether the catalog has the ISBN (criacao.md, item 35).
-    const fresh = input.closest("form")?.dataset.create ? "&nova=1" : "";
-    const response = await fetch(`/equipe/acervo/isbn?q=${encodeURIComponent(value)}${fresh}`, {
-      credentials: "same-origin", signal: request.signal,
-    });
+    const response = await requestIdentifierCheck(input, kind, value, request.signal);
     if (!response.ok) return;
     const answer = await response.json();
-    if (request.signal.aborted || !input.isConnected || !isbnInput(input) || input.value !== value) return;
-    showIsbn(input, answer);
+    if (request.signal.aborted || !input.isConnected || identifierKind(input) !== kind || input.value !== value) return;
+    // Serial review can only annotate the field, even if the server adds new keys.
+    showIdentifier(input, kind === "issn" ? { error: answer.error, note: answer.note } : answer);
   } catch {
-    // No check this time; the edit command checks the ISBN again when the form is sent.
+    // No check this time; the edit command checks again when the form is sent.
   } finally {
-    if (isbnRequests.get(input) === request) isbnRequests.delete(input);
+    if (identifierRequests.get(input) === request) identifierRequests.delete(input);
   }
 }
 
@@ -1842,13 +1853,13 @@ document.addEventListener("input", ({ target }) => {
   if (target.closest(".form-field")?.dataset.change !== "Identifiers") return;
   const input = target.closest(".form-row")?.querySelector('input[data-name="value"]');
   if (!input) return;
-  isbnRequests.get(input)?.abort();
-  showIsbn(input, {});
+  identifierRequests.get(input)?.abort();
+  showIdentifier(input, {});
 });
 
 document.addEventListener("focusout", (event) => {
-  const input = isbnInput(event.target);
-  if (input) checkIsbn(input);
+  const kind = identifierKind(event.target);
+  if (kind) checkIdentifier(event.target, kind);
 });
 
 // The grid of an Instance's Items (exemplares.md, items 17 to 28): a spreadsheet in the

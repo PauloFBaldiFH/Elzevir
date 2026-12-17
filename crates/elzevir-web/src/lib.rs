@@ -1085,7 +1085,7 @@ pub fn router(state: AppState) -> Router {
         .route(saved_searches::SAVED_SEARCHES, post(saved_searches::change))
         .merge(suggesting::routes())
         .merge(detail_lines::routes())
-        .route("/equipe/acervo/isbn", get(editing::check_isbn_field))
+        .merge(editing::identifier_routes())
         .route(
             "/equipe/acervo/inventario",
             get(inventory::form).post(inventory::read),
