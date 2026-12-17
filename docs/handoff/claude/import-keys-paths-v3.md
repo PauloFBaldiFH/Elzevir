@@ -14,14 +14,16 @@ The `roles-*` readers (junctions) are a separate, later PR.
 ## Done
 
 - Branch created from `origin/main` at b855f607.
+- Spec in `docs/specs/catalog/structural-inventory.md` (version 3 section).
+- `keys::pass::discover` in `keys/paths.rs`, tests in
+  `tests/import_keys_paths.rs` (11 pass), `Reader::Composite` wired.
+- Version 2 expectations in `tests/import_keys.rs` and
+  `crates/elzevir/tests/staff_import.rs` moved to version 3.
 
 ## Next
 
-1. Spec: `docs/specs/catalog/structural-inventory.md`, version 3 section.
-2. Failing tests: `crates/elzevir-app/tests/import_keys_paths.rs`.
-3. `keys::pass::discover` in `crates/elzevir-app/src/import/evidence/keys/paths.rs`.
-4. Wire `Reader::Composite` in `import/inspection/mod.rs`.
-5. Rerun `examples/key_scale.rs` for the composite reader and update
+1. Run every check and push.
+2. Rerun `examples/key_scale.rs` for the composite reader and update
    `docs/evidence/import-v4/key-scale.md`.
 
 ## Decisions
@@ -33,16 +35,17 @@ The `roles-*` readers (junctions) are a separate, later PR.
 - Coverage merges every analysis. If any is incomplete, the whole result is
   incomplete, no pair is a candidate (ADR 0014, decision 4) and no path is
   reported.
-- Witness: the earliest child row whose middle row has a complete key for
-  the next comparison; the end row is the first target row with that key.
-  Where version 2 answered, this is the same witness (its first matched row).
-  Found by streaming: the first matched row first, and only when its middle
-  key is blank, a join in memory-bounded chunks of child keys.
+- Witness: the first match of the first comparison and the first target
+  row with the middle row's onward key, as in version 2. A candidate has no
+  blank child key and no orphan (`Pair::assess`), so that key always exists.
+  Middle and target members are streamed once each for all their paths.
 - More than 256 paths still refuses, as in version 2.
 
 ## Dead ends
 
-None yet.
+- A chunked join to find a later child row when the middle row's onward
+  key is blank: unreachable, because a blank child key makes a pair
+  ambiguous. Removed.
 
 ## How to check
 

@@ -6,6 +6,7 @@
 //! its bytes. Buckets are grouped one at a time, so memory holds one bucket
 //! and the counters, never a whole member. Buckets keep the value bytes, so
 //! grouping is exact and the hash only routes.
+pub use super::paths::{discover, discover_with};
 use super::{
     Assessment, Budget, Column, Coverage, Dropped, Error, Inventory, MAX_PAIRS, Nulls, Pair,
     WEIGHTS, assess, earliest, integer, tuples, value_weight,

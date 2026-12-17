@@ -293,8 +293,8 @@ for version 3 merges.
   it is still read to the end and validated, so every reported count stays
   exact; later members that fit are still compared. If the child is left
   out, nothing is compared and every peer is listed as left out. Staff
-  shows how many files were left out. The `composite-*` and `roles-*`
-  readers keep versions 2 and 1. The binary keeps its buckets as private files in the
+  shows how many files were left out. The `roles-*` readers keep
+  version 1. The binary keeps its buckets as private files in the
   batch's `key-scratch` subdirectory, which counts against the staging quota
   while it exists. The spill budget is 1 GiB or the quota left, whichever is
   smaller. The subdirectory is removed when the inspection ends, by the next
@@ -333,6 +333,24 @@ for version 3 merges.
   use; its single-column comparisons stand, it has no tuple comparison,
   and the result is incomplete. Once the budget runs out, every later peer
   with a tuple to compare is listed the same way.
+- The `composite-*` readers run `keys::pass::discover` and report
+  version 3 with paths. It analyzes the selected child once, then each
+  direct candidate parent once, in member order, with the same scratch
+  storage; buckets are removed after each analysis, so the spill budget
+  bounds the peak of the whole inspection. `pairs` lists the child's
+  comparisons first, then each candidate parent's. `complete` and
+  `dropped` cover every analysis (a member left out twice for the same
+  budget is listed once). When any analysis is incomplete, no pair is a
+  `candidate` and no path is reported.
+- A path needs a candidate from the child to a middle member and a
+  candidate from that middle member to a third member. A candidate has no
+  blank child key and no orphan, so every middle row reached has a key for
+  the second comparison and the third member holds it. The witness is the
+  first match of the first comparison (child row and middle row) and the
+  first row of the third member with the middle row's key, as in version 2.
+  It is found by reading the middle and third members again one row at a
+  time, each once for all paths through it, never by holding a member.
+  More than 256 paths still refuses the inspection.
 
 ## Evidence for junction tables (phase 4e)
 

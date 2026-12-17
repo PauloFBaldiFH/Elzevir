@@ -1,0 +1,8 @@
+# Seeds for failure cases proptest has generated in the past. It is
+# automatically read and these particular cases re-run before any
+# novel cases are generated.
+#
+# It is recommended to check this file in to source control so that
+# everyone who runs the test benefits from these saved cases.
+cc a900286f95885e30ab3f3db98cfc59b93e9fc539f75acfcf16ee07be03e30ac7 # shrinks to (tables, child) = ([[["loan", "item"], ["L1", "itm-2"], ["L2", "itm-3"], ["L3", "itm-1"], ["L4", "itm-1"]], [["item", "record"], ["itm-1", "rec-1"], ["itm-2", "rec-3"], ["itm-3", "rec-2"], ["itm-4", "rec-1"]], [["record", "title"], ["rec-1", "T"], ["rec-2", "T"], ["rec-3", "T"]], [["h1"]]], 1)
+cc 77d7e9d84e32ed1c5e4f8378853a7f3bcb6a20178b2326d1998ab5c34b095d09 # shrinks to (tables, child) = ([[["loan", "item"], ["L1", "itm-2"], ["L2", "itm-3"], ["L3", "itm-1"], ["L4", "itm-1"]], [["item", "record"], ["itm-1", "rec-1"], ["itm-2", "rec-1"], ["itm-3", "rec-2"], ["itm-4", "rec-3"]], [["record", "title"], ["rec-1", "T"], ["rec-2", "T"], ["rec-3", "T"]], [["h1"]]], 1)
