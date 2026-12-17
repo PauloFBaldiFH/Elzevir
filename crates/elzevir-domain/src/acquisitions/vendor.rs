@@ -154,6 +154,29 @@ impl Vendor {
         Some((to, claims.collect()))
     }
 
+    /// Who a basket's order goes to: the primary contact for acquisitions among those
+    /// that receive orders, or else the first of them, and the others in copy; `None`
+    /// when no contact receives orders (docs/specs/acquisitions/orders.md, item 8). A
+    /// contact that receives orders always has an address ([`Contact::checked`]), so
+    /// Koha's refusal when the first one has none cannot arise.
+    ///
+    /// Koha: `C4::Letters::SendAlerts` (`orderacquisition`: contacts with
+    /// `orderacquisition`, ordered `acqprimary DESC`, the first in `To` and the rest in
+    /// `Cc`)
+    #[must_use]
+    pub fn order_recipients(&self) -> Option<(&Contact, Vec<&Contact>)> {
+        let mut orders: Vec<&Contact> = self
+            .contacts
+            .iter()
+            .filter(|contact| contact.orders && !contact.email.is_empty())
+            .collect();
+        // A stable sort keeps the staff's order among the others, as for claims.
+        orders.sort_by_key(|contact| !contact.acquisitions_primary);
+        let mut orders = orders.into_iter();
+        let to = orders.next()?;
+        Some((to, orders.collect()))
+    }
+
     /// The vendor as stored: texts trimmed and empty contact rows dropped (items 1 to 4,
     /// 14 to 20).
     ///
@@ -583,5 +606,38 @@ mod tests {
                 .is_none()
         );
         assert!(vendor(Vec::new()).claim_recipients().is_none());
+    }
+
+    #[test]
+    fn an_order_goes_to_the_primary_orders_contact_with_the_others_in_copy() {
+        let orders = |email: &str| Contact {
+            email: email.into(),
+            orders: true,
+            ..Contact::default()
+        };
+        let primary = Contact {
+            acquisitions_primary: true,
+            ..orders("compras@example.org")
+        };
+        let claims_only = claims("reclamacoes@example.org");
+        let sent = vendor(vec![
+            claims_only.clone(),
+            orders("primeiro@example.org"),
+            primary.clone(),
+            orders("outro@example.org"),
+        ]);
+        let (to, copies) = sent.order_recipients().unwrap();
+        assert_eq!(to.email, "compras@example.org");
+        let copies: Vec<&str> = copies.iter().map(|c| c.email.as_str()).collect();
+        assert_eq!(copies, ["primeiro@example.org", "outro@example.org"]);
+        let primary_only = Contact {
+            orders: false,
+            ..primary
+        };
+        assert!(
+            vendor(vec![primary_only, claims_only])
+                .order_recipients()
+                .is_none()
+        );
     }
 }
