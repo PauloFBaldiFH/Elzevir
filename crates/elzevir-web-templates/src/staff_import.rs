@@ -155,6 +155,8 @@ pub enum ImportView {
     },
     /// Private relation preview and inspectable evidence.
     Relations(Box<RelationsView>),
+    /// An import recipe checked and rehearsed against one source set.
+    Recipe(Box<RecipeView>),
     /// Structural counts for a private `PostgreSQL` upload.
     Postgres(Vec<PostgresTable>),
     /// A draft or review page.
@@ -179,6 +181,30 @@ pub struct RelationsView {
     pub edges: Vec<RelationView>,
     /// Complete private evidence with field paths, digest and record positions.
     pub json: String,
+}
+
+/// Value-free rehearsal of an import recipe and its canonical text.
+pub struct RecipeView {
+    /// Batch ID for review and navigation.
+    pub batch: String,
+    /// Reviewed revision.
+    pub revision: u64,
+    /// Digest of the canonical recipe.
+    pub sha256: String,
+    /// Whether every decision is made and the Work title is mapped.
+    pub complete: bool,
+    /// Translated row count keys and totals: valid, invalid and blank rows.
+    pub counts: Vec<(&'static str, u64)>,
+    /// First failing logical row, counting the header as 1.
+    pub first_invalid: Option<u64>,
+    /// Member position, blank keys and duplicate keys per declared primary key.
+    pub keys: Vec<(usize, u64, u64)>,
+    /// Member position, reference number, blank and unresolved references.
+    pub references: Vec<(usize, usize, u64, u64)>,
+    /// Whether step 4l may be offered this recipe.
+    pub offerable: bool,
+    /// Canonical recipe, editable and sent back for a new rehearsal.
+    pub canonical: String,
 }
 
 /// Summary of one directed join.

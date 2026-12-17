@@ -10,16 +10,15 @@ recipe, which they can edit and rehearse again.
 ## Done
 
 - Stacked on `claude/import-recipe-batch` (PR 1054).
+- `RecipeView` and the template section, route `/receita` with
+  `importing/recipes.rs`, Fluent messages in both languages, spec line,
+  and the test `staff_recipe_rehearsal_checks_permission_and_shows_no_cell_values`.
 
 ## Next
 
-1. Template view `RecipeView`, route `/equipe/acervo/importar/{id}/receita`,
-   handler in `elzevir-web/src/importing/recipes.rs`, Fluent messages in
-   English and pt-BR next to the relation messages.
-2. Staff test in `crates/elzevir/tests/staff_import.rs`.
-3. Push, open the draft pull request (merge after PR 1054).
-4. Remove this file before the pull request is marked ready.
-5. Then, in a later pull request: per-column selects for the mapping and
+1. Push, open the draft pull request (merge after PR 1054).
+2. Remove this file before the pull request is marked ready.
+3. Then, in a later pull request: per-column selects for the mapping and
    storing the canonical recipe in the batch directory with a download.
 
 ## Decisions

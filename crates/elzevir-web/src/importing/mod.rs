@@ -39,6 +39,7 @@ use crate::{AppState, render, staff::current_session};
 
 mod inspection;
 mod mixed;
+mod recipes;
 mod registration;
 mod relations;
 mod scoped;
@@ -299,6 +300,10 @@ pub(crate) fn routes() -> Router<AppState> {
         .route(
             "/equipe/acervo/importar/{id}/relacoes",
             post(relations::preview).layer(DefaultBodyLimit::max(256 * 1024)),
+        )
+        .route(
+            "/equipe/acervo/importar/{id}/receita",
+            post(recipes::review).layer(DefaultBodyLimit::max(1024 * 1024)),
         )
         .route(
             "/equipe/acervo/importar/{id}/inspecionar",
