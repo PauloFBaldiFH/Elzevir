@@ -36,14 +36,25 @@ check passing. Nothing writes to the tables yet.
   `Review.preserved` lists each `preserve` header with the non-blank cells
   that `new` and `matched` rows keep (`Review::list_preserved` adds the
   empty ones in column order); the Staff review shows it as a table.
+- Branch `claude/import-preserve-personal` (stacked on the review
+  branch): detector definition `identifiers-3` adds
+  `evidence/personal.rs` (e-mail, CPF, phone; ISBN and ISSN excluded);
+  `Rehearsal.personal` names each `preserve` column whose personal cells
+  are more than half of its non-blank cells, and blocks `offerable()`;
+  the Staff rehearsal lists them by position and header.
 
 ## Next
 
-1. Next: the personal-data detector for `preserve` columns (spec point 6;
-   a detector definition under ADR 0013, with fixtures for each kind and
-   for the ISBN and ISSN exclusions).
-2. Personal-data detector, staff panel, MARC 887 export, retention and
-   per-operator quota, each its own pull request.
+1. Staff "Import origin" panel (spec point 7), then MARC 887 and RDF
+   export (point 8), then retention and per-operator quota (points 10-11),
+   each its own pull request.
+2. Asked Paulo: the recipe format has no `ignore` target (version 1
+   refuses it), but spec point 6 says changing a refused column to
+   `ignore` makes the recipe offerable. Until he answers, the Staff hint
+   says to remove the column from the source file. If he approves an
+   `ignore` target, add it to `validate_mapping`, `DescriptionMapping::
+   compile` and the projector, map a sheet plan's `ignore` to it in
+   `convert.rs`, and change the hint and the recipe spec.
 3. Delete this file in the last pull request of the chain.
 
 ## Decisions
@@ -66,6 +77,10 @@ check passing. Nothing writes to the tables yet.
   `001`. The export step must still check what this AdminMetadata does to
   Leader/18 (`export/admin.rs` writes it whenever an AdminMetadata exists)
   and leave the import AdminMetadata out of public exports (point 8).
+
+- Phone digits count the bracketed area code, so `(0378) 5955` is read as
+  the ISSN it is and never as a phone. Cells are read as the recipe keeps
+  them (`present`: trimmed when the column trims, missing tokens blank).
 
 ## Dead ends
 

@@ -369,6 +369,11 @@ fn present(review: SourceReview<RecipeReview>) -> Result<RecipeView, BatchError>
             .iter()
             .map(|r| (r.member, r.index, r.blank, r.unresolved))
             .collect(),
+        personal: rehearsal
+            .personal
+            .iter()
+            .map(|column| (column.position, column.header.clone()))
+            .collect(),
         offerable: review.report.offerable,
         canonical,
         columns,

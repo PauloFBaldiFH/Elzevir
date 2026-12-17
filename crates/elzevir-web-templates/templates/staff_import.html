@@ -170,6 +170,8 @@
     {% if !recipe.references.is_empty() %}<table><caption>{{ t.get("import-recipe-references") }}</caption>
     <thead><tr><th>{{ t.get("import-source-position") }}</th><th>#</th><th>{{ t.get("import-recipe-blank-references") }}</th><th>{{ t.get("import-recipe-unresolved") }}</th></tr></thead>
     <tbody>{% for (member, index, blank, unresolved) in recipe.references %}<tr><th scope="row">{{ member }}</th><td>{{ index }}</td><td>{{ blank }}</td><td>{{ unresolved }}</td></tr>{% endfor %}</tbody></table>{% endif %}
+    {% if !recipe.personal.is_empty() %}<section class="import-personal"><h3>{{ t.get("import-recipe-personal") }}</h3><p>{{ t.get("import-recipe-personal-hint") }}</p>
+    <ul>{% for (position, header) in recipe.personal %}<li>{{ position }}. {{ header }}</li>{% endfor %}</ul></section>{% endif %}
     <form method="post" action="/equipe/acervo/importar/{{ recipe.batch }}/receita" class="import-columns">
       <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="revision" value="{{ recipe.revision }}">
       <input type="hidden" name="recipe" value="{{ recipe.canonical }}">

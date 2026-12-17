@@ -203,6 +203,8 @@ pub struct RecipeView {
     pub keys: Vec<(usize, u64, u64)>,
     /// Member position, reference number, blank and unresolved references.
     pub references: Vec<(usize, usize, u64, u64)>,
+    /// Position and header of each `preserve` column refused as personal data.
+    pub personal: Vec<(usize, String)>,
     /// Whether step 4l may be offered this recipe.
     pub offerable: bool,
     /// Canonical recipe, editable and sent back for a new rehearsal.

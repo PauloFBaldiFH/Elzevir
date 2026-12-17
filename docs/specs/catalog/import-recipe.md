@@ -26,7 +26,7 @@ this order:
   "version": 1,
   "engine": {
     "evidence": 4,
-    "detectors": "identifiers-2",
+    "detectors": "identifiers-3",
     "keys": 3,
     "thesaurus": 1,
     "ontology_sha256": "…"
@@ -332,7 +332,11 @@ came from and the `preserve` cells no property received.
    The reason is shown with the column name and no cell values. Changing
    the column to `ignore` makes the recipe offerable again. The rule is a
    detector definition under ADR 0013 and has fixtures for each kind and
-   for the ISBN and ISSN exclusions.
+   for the ISBN and ISSN exclusions. It is part of definition
+   `identifiers-3` ([structural inventory](structural-inventory.md#definition-identifiers-3)),
+   so a recipe that names `identifiers-2` is refused as made by another
+   engine and has to be drafted again. The rehearsal lists the refused columns as
+   `personal`, each with its position and header.
 7. **Staff display.** The staff record view shows an "Import origin"
    panel for an Instance that has source rows: per row, the activity's
    date and staff member, the origin, the row identity and the preserved
