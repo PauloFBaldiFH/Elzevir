@@ -12,13 +12,15 @@ no duplicates, and Items are found by barcode.
 
 ## Done
 
-- Branch `claude/import-recipe-items-spec`: ADR 0018 marked accepted,
-  specification for version 2 and "Writing items".
+- Branch `claude/import-recipe-items-spec` (PR #1111): ADR 0018 marked
+  accepted, specification for version 2 and "Writing items".
+- Branch `claude/import-recipe-v2` (stacked on #1111): recipe version 2
+  parse, serialize and validate (`ItemMapping`, `ItemProblem`,
+  `item_targets`, `Recipe::has_items`); tests in
+  `crates/elzevir-app/tests/import_recipe_items.rs`.
 
 ## Next
 
-1. Recipe version 2: parse and serialize `Item.catalog.*` targets in
-   `mapping.columns` and `mapping.items`; checks of the specification.
 2. Rehearsal of the item member (valid, invalid, blank rows; foreign key
    references); sheet profile conversion keeps Item targets.
 3. Projection of item rows through the sheet item code (`Draft` Item
@@ -39,6 +41,12 @@ no duplicates, and Items are found by barcode.
 - Names of branches, policies, locations and collections are resolved only
   by the write preview, not by the rehearsal (the rehearsal reads no
   catalog).
+- Until step 4 lands, `Projector::new` refuses a recipe with Items
+  (`ProjectionError::Items`), so titles are never written without their
+  copies. Remove that refusal when the write handles Items.
+- `description_names` reads Item targets as `preserve`, so the subject
+  rehearsal of a version 2 recipe still checks the description; Item cells
+  are checked by the item rehearsal (step 2).
 
 ## Dead ends
 
@@ -49,4 +57,6 @@ no duplicates, and Items are found by barcode.
 ```sh
 cargo fmt --all --check
 cargo xtask ci
+CARGO_INCREMENTAL=0 cargo test -p elzevir-app --test import_recipe_items \
+  --test import_recipe --test import_recipe_rehearse --test import_recipe_project
 ```

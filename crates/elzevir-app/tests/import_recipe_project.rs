@@ -52,6 +52,7 @@ fn recipe(members: Vec<Member>, targets: &[&str]) -> Recipe {
                     target: (*target).to_owned(),
                 })
                 .collect(),
+            items: None,
         },
     }
 }

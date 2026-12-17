@@ -31,6 +31,10 @@ pub enum ProjectionError {
     /// A draft recipe is never written.
     #[error("the recipe is a draft")]
     Draft,
+    /// The recipe maps Items, which this build does not write yet
+    /// (step 4n, increment 1, writes them with their titles).
+    #[error("the recipe maps Items, which are not written yet")]
+    Items,
     /// The subject member declares no primary key, so rows have no identity.
     #[error("the subject member has no primary key")]
     NoPrimaryKey,
@@ -120,6 +124,10 @@ impl<'r> Projector<'r> {
         recipe.validate()?;
         if recipe.status() != Status::Complete {
             return Err(ProjectionError::Draft);
+        }
+        // Writing titles without their Items would leave copies behind.
+        if recipe.has_items() {
+            return Err(ProjectionError::Items);
         }
         let subject = recipe
             .mapping

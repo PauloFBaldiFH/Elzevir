@@ -90,6 +90,7 @@ pub(super) fn recipe(members: Vec<Member>, subject: usize, decisions: Vec<Decisi
         mapping: Mapping {
             subject,
             columns: decisions,
+            items: None,
         },
     }
 }
