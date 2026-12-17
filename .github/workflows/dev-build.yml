@@ -7,9 +7,6 @@ name: Dev build
 # SemVer, so installers and updates never offer it.
 on:
   workflow_dispatch:
-  # Temporary: proves the four builds on the pull request branch; removed before merge.
-  push:
-    branches: [claude/project-thread-hww60o]
 
 permissions:
   contents: read
@@ -107,7 +104,6 @@ jobs:
   publish:
     name: Publish the dev-build downloads
     needs: build
-    if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-24.04
     permissions:
       contents: write
