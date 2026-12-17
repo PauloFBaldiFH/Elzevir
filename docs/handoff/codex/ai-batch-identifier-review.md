@@ -17,6 +17,12 @@ a31635e4 recorded the specification and failing tests. Added the read-only
 review, directory checks, staff dialog, language keys and limit tests.
 The 62 Python tests passed. Rust and workspace checks are running.
 
+6365d59f added the review. The three focused Rust tests, Chromium smoke
+and synthetic en and pt-BR checks passed, including permission revocation,
+HTML as text and following the family link. Merged documentation through
+8cbf2911. Clippy requires mod.rs for modules with children and code spans
+for mixed-case identifiers. Fixed both and started a second lint run.
+
 ## Next
 Check
 the workspace, browser and integration before removing this file.

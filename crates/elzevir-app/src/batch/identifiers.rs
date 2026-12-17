@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Read-only evidence for selected families (docs/specs/catalog/batch.md, IA9a).
+//! Read-only evidence for selected families (docs/specs/catalog/batch.md, `IA9a`).
 
 use elzevir_domain::catalog::{IdentifierKind, InstanceId};
 
