@@ -324,6 +324,16 @@ fn state_with_hits(
     hits: Vec<SearchHit>,
     config: WebConfig,
 ) -> AppState {
+    state_with_catalog(editor, families, hits, config, catalog_with_record())
+}
+
+fn state_with_catalog(
+    editor: Arc<common::Editor>,
+    families: Vec<Family>,
+    hits: Vec<SearchHit>,
+    config: WebConfig,
+    catalog: common::Catalog,
+) -> AppState {
     let accounts = Accounts(vec![
         StaffAccount {
             id: StaffId(1),
@@ -367,7 +377,7 @@ fn state_with_hits(
         Arc::new(accounts),
         Arc::new(NoCounters),
         OpacPorts {
-            catalog: Arc::new(catalog_with_record()),
+            catalog: Arc::new(catalog),
             index: Arc::new(common::Index(hits)),
         },
         StaffPorts {

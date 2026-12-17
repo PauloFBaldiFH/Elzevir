@@ -173,7 +173,7 @@ Each row is a review unit. Split a row at a real interface boundary when its tes
 | IA6 · Reporting Studio | IA2 and a released analytical catalog for the requested fields. Use `elzevir-app/src/reports`, native web editor and store preview/export. | A supported request opens editable blocks, round-trips to the same definition and yields expected counts in a synthetic dataset. Test duplicate-producing joins, truncation and out-of-scope fields. Preserve unsupported-conversion diagnostics, SQL sandbox and download grants. Explain authorized aggregate results using values computed by the engine. |
 | IA7 · Discovery | IA2, typed search and existing visibility scopes. Application search → Tantivy via its normal port. | Translate text into inspectable filters. Compare results with the equivalent manual query. Hidden deposits, restricted files and patron data stay outside the caller's projection. Unsupported expressions can return to ordinary search. |
 | IA8 · Bibliographic quality | IA2 and an identifiable deterministic finding with stable field references. Integrate with the owner of that finding. | Given a known inconsistency, show the original finding, evidence and a reviewable correction. On a clean control record show no invented finding. A dedicated quality engine remains a dependency for broader coverage. |
-| IA9 · Batch proposals | IA8 where findings drive selection, existing `elzevir-app/src/batch.rs`, preview, permissions and writer. | List selected records, old/new values, provenance and counts. Test partial selection, rejection, changed revisions and duplicate submission. Commit only confirmed changes with native audit and recovery semantics. |
+| IA9 · Batch proposals | IA8 where findings drive selection, existing `elzevir-app/src/batch/mod.rs`, preview, permissions and writer. | List selected records, old/new values, provenance and counts. Test partial selection, rejection, changed revisions and duplicate submission. Commit only confirmed changes with native audit and recovery semantics. |
 | IA10 · Institutional content | IA2 and an actual editable page, notice or template with an authorized preview and publisher. | A staff editor can review a proposed text in the existing preview. Escaping, access checks, cancellation and confirmation are tested. No model-generated executable markup or publication as a side effect of generation. |
 | IA11 · Authority reconciliation | IA2 and established authority/enrichment contracts. Reuse authority sources, local roles and IDs. | Test homonyms, conflicting dates, incompatible roles, identifiers and ambiguous names. Only confirmed matches reach normal linking commands. External providers require configured sources and terms. Revisit absent enrichment/name modules when their owners deliver them. |
 | IA12 · Operational assistance | IA2 and the specific approved circulation, patron, acquisition or communication workflow. | Explain a policy or an aggregate indicator using synthetic records and native results. Prove fines, eligibility, holds and due dates are identical with the assistant enabled, disabled or unavailable. Record parity dependencies in the corresponding specification. |
@@ -607,3 +607,21 @@ Explain it without changing save rules or the import detector's exclusion.
 The bounded field check uses the existing catalog edit authorization.
 It reads no record and invokes no model, matching service or writer.
 A checksum is insufficient evidence to change an edition in a batch.
+
+### IA9a review of selected families
+
+IA8b (#1048) passed Main at `d2f94aea`. Rechecked `6efde187` and the
+concurrent import, Studio and TUI changes. They leave the catalog readers
+and selection contract intact.
+
+[Review selected identifiers](../specs/catalog/batch.md#identifier-review-ia9a)
+reuses the staff selection, current permissions and IA8 field evidence.
+The family link, edition revision and row position let the operator check
+a finding against the publication. The review neither persists proposals
+nor sends records to a provider. Separate reader calls can detect a
+revision mismatch but do not provide a snapshot of the entire selection.
+
+A future write needs independently verified values, an explicit decision
+bound to the exact changes, and permission and revision checks at commit.
+Use the native writer with audit, recovery and duplicate prevention before
+offering such a decision.

@@ -785,9 +785,13 @@ const fn field_refusal(refusal: &CatalogRefusal) -> Option<(&'static str, &'stat
     })
 }
 
-/// Field checks for Instance identifiers. Only ISSN takes a request body.
+/// Instance identifier checks for the form and the staff selection.
 pub(crate) fn identifier_routes() -> Router<AppState> {
     Router::new()
+        .route(
+            "/equipe/acervo/lote/identificadores",
+            post(crate::batch::identifiers::review).layer(DefaultBodyLimit::max(4096)),
+        )
         .route("/equipe/acervo/isbn", get(check_isbn_field))
         .route(
             "/equipe/acervo/issn",

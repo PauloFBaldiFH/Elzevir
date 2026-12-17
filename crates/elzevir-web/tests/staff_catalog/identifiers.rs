@@ -111,3 +111,133 @@ async fn issn_review_requires_the_cataloguer_and_token_and_bounds_the_request() 
         assert_eq!(send(&app, request).await.status(), expected);
     }
 }
+
+const BATCH: &str = "/equipe/acervo/lote/identificadores";
+
+#[tokio::test]
+async fn selected_identifiers_keep_positions_and_versions_without_applying_candidates() {
+    let catalog = catalog_with_record();
+    let editor = Arc::new(common::Editor::default());
+    {
+        let mut records = catalog.records.lock().unwrap();
+        let edition = &mut records.get_mut(&10).unwrap().1;
+        edition.title = "<img> Test edition".into();
+        edition.identifiers = vec![
+            (IdentifierKind::Lccn, "private".into()),
+            (IdentifierKind::Isbn, "85-60342-01-3".into()),
+            (IdentifierKind::Issn, "24345610".into()),
+            (IdentifierKind::Issn, "0000-0000".into()),
+            (IdentifierKind::Isbn, "9788560342013".into()),
+            (IdentifierKind::Issn, "<img>private".into()),
+        ];
+    }
+    let app = router(state_with_catalog(
+        Arc::clone(&editor),
+        vec![family(1, "Title", false)],
+        vec![],
+        WebConfig::default(),
+        catalog,
+    ));
+    let session = signed_in(&app).await;
+    let token = page_token(&app, &session).await;
+    let request = || post_json(BATCH, Some(&session), Some(&token), r#"["w1","w1"]"#);
+    for _ in 0..2 {
+        let result = send(&app, request()).await;
+        assert_eq!(result.status(), StatusCode::OK);
+        assert_eq!(result.headers()[header::CACHE_CONTROL], "private, no-store");
+        let text = body(result).await;
+        assert!(!text.contains("private"));
+        let json: serde_json::Value = serde_json::from_str(&text).unwrap();
+        assert_eq!(json["instances"], 1);
+        assert_eq!(json["checked"], 5);
+        let rows = json["findings"].as_array().unwrap();
+        assert_eq!(rows.len(), 4);
+        for (row, position) in rows.iter().zip([2, 3, 4, 6]) {
+            assert_eq!(row["position"], position);
+            assert_eq!(row["instance"], "10");
+            assert_eq!(row["version"], "1");
+            assert_eq!(row["title"], "<img> Test edition");
+            assert!(row["href"].as_str().unwrap().ends_with("#f-w1"));
+        }
+        assert!(text.contains("856034201X") && text.contains("2434-561X"));
+        assert!(text.contains("placeholder"));
+    }
+    assert!(editor.0.lock().unwrap().is_empty());
+}
+
+#[tokio::test]
+async fn selected_identifiers_reject_stale_or_invalid_requests_in_full() {
+    let app = app();
+    let ana = signed_in(&app).await;
+    let token = page_token(&app, &ana).await;
+    let bia = signed_in_as(&app, "bia").await;
+    let other = page_token(&app, &bia).await;
+    let heads = r#"["w1"]"#;
+    let post = |input: &str| post_json(BATCH, Some(&ana), Some(&token), input);
+    for (request, expected) in [
+        (
+            post_json(BATCH, None, None, heads),
+            StatusCode::UNAUTHORIZED,
+        ),
+        (
+            post_json(BATCH, Some(&bia), Some(&other), heads),
+            StatusCode::FORBIDDEN,
+        ),
+        (
+            post_json(BATCH, Some(&ana), Some(&other), heads),
+            StatusCode::FORBIDDEN,
+        ),
+        (post("[]"), StatusCode::BAD_REQUEST),
+        (post(r#"["w1","bad"]"#), StatusCode::BAD_REQUEST),
+        (post(r#"["w1","w99"]"#), StatusCode::CONFLICT),
+        (post(r#"["w1","w2"]"#), StatusCode::CONFLICT),
+        (
+            post(&serde_json::to_string(&vec!["w1"; 31]).unwrap()),
+            StatusCode::PAYLOAD_TOO_LARGE,
+        ),
+        (post(&" ".repeat(4097)), StatusCode::PAYLOAD_TOO_LARGE),
+    ] {
+        assert_eq!(send(&app, request).await.status(), expected);
+    }
+    let clean = send(&app, post(heads)).await;
+    assert_eq!(clean.status(), StatusCode::OK);
+    let json: serde_json::Value = serde_json::from_str(&body(clean).await).unwrap();
+    assert_eq!(json["findings"], serde_json::json!([]));
+}
+
+#[test]
+fn selected_identifiers_require_matching_revisions_and_bound_the_whole_review() {
+    use elzevir_app::batch::identifiers::{ReviewError, review as inspect};
+    use elzevir_domain::catalog::HubId;
+
+    let catalog = catalog_with_record();
+    let mut listing = common::Families(vec![family(1, "A", false)]);
+    let review =
+        |listing: &common::Families, name: &str| inspect(listing, &catalog, &[name.into()]);
+    for name in ["w0", "w01", "h0", "w-1"] {
+        assert!(matches!(review(&listing, name), Err(ReviewError::Invalid)));
+    }
+    listing.0[0].works[0].instances[0].version += 1;
+    assert!(matches!(review(&listing, "w1"), Err(ReviewError::Stale)));
+    listing.0[0].works[0].instances[0].version -= 1;
+    listing.0[0].cursor.head = FamilyHead::Hub(HubId(9));
+    assert!(matches!(review(&listing, "h9"), Err(ReviewError::Stale)));
+    let set_rows = |kind, count| {
+        let mut records = catalog.records.lock().unwrap();
+        let view = &mut records.get_mut(&10).unwrap().1;
+        view.hub = Some(HubId(9));
+        view.identifiers = vec![(kind, "bad".into()); count];
+    };
+    set_rows(IdentifierKind::Lccn, 1000);
+    assert_eq!(review(&listing, "h9").unwrap().checked, 0);
+    set_rows(IdentifierKind::Lccn, 1001);
+    assert!(matches!(review(&listing, "h9"), Err(ReviewError::TooLarge)));
+    set_rows(IdentifierKind::Issn, 101);
+    assert!(matches!(review(&listing, "h9"), Err(ReviewError::TooLarge)));
+    set_rows(IdentifierKind::Issn, 100);
+    assert_eq!(review(&listing, "h9").unwrap().findings.len(), 100);
+    set_rows(IdentifierKind::Issn, 0);
+    let instances = &mut listing.0[0].works[0].instances;
+    instances.resize(61, instances[0].clone());
+    assert!(matches!(review(&listing, "h9"), Err(ReviewError::TooLarge)));
+}

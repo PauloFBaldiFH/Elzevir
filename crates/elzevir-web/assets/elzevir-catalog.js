@@ -2687,6 +2687,56 @@ document.addEventListener("change", (event) => {
 showSelection();
 document.addEventListener("htmx:afterSettle", showSelection);
 
+// Every review reads the current selection again. Discard late answers on close.
+document.addEventListener("click", async (event) => {
+  if (!event.target.closest(".selection-identifiers")) return;
+  const dialog = document.querySelector("dialog.identifier-review");
+  if (!dialog || dialog.open) return;
+  const status = dialog.querySelector('[role="status"]');
+  const list = dialog.querySelector("ol");
+  const controller = new AbortController();
+  dialog.addEventListener("close", () => {
+    controller.abort();
+    status.textContent = "";
+    list.replaceChildren();
+  }, { once: true });
+  dialog.showModal();
+  dialog.scrollTop = 0;
+  status.textContent = dialog.dataset.loading;
+  const active = () => dialog.open && dialog.isConnected && !controller.signal.aborted;
+  try {
+    const token = document.querySelector(".catalog")?.dataset.csrf ?? "";
+    const response = await fetch("/equipe/acervo/lote/identificadores", {
+      method: "POST", referrerPolicy: "no-referrer", signal: controller.signal,
+      headers: { "content-type": "application/json", "x-elzevir-csrf": token },
+      body: JSON.stringify(selectedHeads()),
+    });
+    if (!active()) return;
+    if (!response.ok) {
+      status.textContent = response.status === 409 ? dialog.dataset.stale
+        : response.status === 413 ? dialog.dataset.limit : dialog.dataset.failed;
+      return;
+    }
+    const { summary, findings } = await response.json();
+    if (!active()) return;
+    list.replaceChildren(...findings.map(({ href, title, label, message }) => {
+      const item = document.createElement("li");
+      const link = document.createElement("a");
+      link.href = href;
+      link.target = "_blank";
+      link.rel = "noopener";
+      link.textContent = [title, label, dialog.dataset.link].filter(Boolean).join(" · ");
+      const note = document.createElement("p");
+      note.textContent = message;
+      item.append(link, note);
+      return item;
+    }));
+    status.textContent = summary;
+  } catch {
+    if (active()) status.textContent = dialog.dataset.failed;
+  }
+});
+
 // The items of the selected families changed at once (lote.md, items 9 to 14): the
 // server checks every Item and answers all refusals together.
 document.addEventListener("click", async (event) => {

@@ -38,6 +38,32 @@
 21. A single command, `catalog.change_saved_list`, has four changes: create with families, add, remove, and delete. It is recorded in `audit_log` with the person who ran it. It does not appear in an Instance's history or in "My recent" because it does not change the record.
 22. `POST /equipe/acervo/listas` receives JSON `{"action": "create", "name": ..., "heads": [...]}`, `{"action": "add" | "remove", "list": n, "heads": [...]}`, or `{"action": "delete", "list": n}`, with a session, cataloging permission, and CSRF token. It returns `{"list": n, "url": ...}`, 422 with the `name` field and reason if the name is rejected or the list would exceed its limit, or 404 if the list does not exist.
 
+### Identifier review (IA9a)
+
+An explicit selection action checks stored Instance identifiers against the
+[ISBN and ISSN field rules](editing.md#isbn-review-ia8a). This local review
+is outside Koha parity. It never submits an edit or contacts a provider.
+
+- POST a JSON array of family names to `/equipe/acervo/lote/identificadores`
+  (4 KiB maximum). Require the staff session, matching CSRF token and
+  cataloguing grant. Check the active directory identity and rights before
+  reading and again before returning private, non-cacheable results.
+- Reject empty or malformed selections (400). Read each family once in
+  selection order. Limit the request to 30 names and the review to 60
+  Instances, 1,000 identifier rows and 100 findings. Reject excess (413)
+  without a partial report. These limits do not change other batch actions.
+- Compare the family, Work, Instance and revision between the listing and
+  record reads. Missing or changed records require a new review (409).
+  Storage errors yield 503. No result authorizes a later change.
+- Count Instances and ISBN/ISSN fields examined. Ignore other identifier
+  kinds but count their positions. For each finding identify the family,
+  Instance title, ID, revision and one-based row in Instance.identifiedBy.
+  Show a conditional comparison, an ISSN placeholder note or a request
+  for manual inspection. Never quote unsupported input. Include valid
+  identifiers only in the totals. A clean review makes no assignment claim.
+- Render text safely. Closing cancels the pending response. A new review
+  reads current records and never reuses earlier findings.
+
 ## 2. Origin in Koha
 
 Koha batch item modification (`tools/batchMod.pl`, `Koha::Items::batch_update`) takes barcodes or item numbers, shows a form with `952` subfields, and applies them to each item, skipping failures. In Elzevir the change starts from selected families, only changes branch, policy, location, and collection in this part, and is all or nothing.

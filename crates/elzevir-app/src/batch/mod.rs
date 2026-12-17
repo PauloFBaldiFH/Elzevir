@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Families selected in the listing, for the batch actions (docs/specs/catalog/batch.md).
 
+pub mod identifiers;
+
 use elzevir_domain::catalog::{
     BranchId, CollectionId, InstanceId, ItemId, PolicyId, SublocationId,
 };

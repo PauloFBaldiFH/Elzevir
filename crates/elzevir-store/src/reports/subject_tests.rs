@@ -582,7 +582,7 @@ fn role_membership_preserves_parent_grain_and_checks_the_term_vocabulary() {
          INSERT INTO instances VALUES(10,1),(11,1),(20,2),(30,3),(40,4),(50,5);
          INSERT INTO items VALUES(100,10,1,1,0),(101,10,1,1,1),(200,20,1,1,0),(300,30,1,1,0);
          INSERT INTO terms VALUES(7,2,'aut'),(8,2,'trl'),(9,1,'eng'),(10,2,'local');
-         INSERT INTO contributions VALUES(1,0,7,7,1),(1,1,7,8,0),(1,2,11,8,0),
+         INSERT INTO contributions VALUES(1,0,7,7,1),(1,1,7,8,0),(1,2,11,8,0),(1,3,7,8,0),
          (2,0,12,8,0),(3,0,8,9,1),(4,0,7,NULL,0),(4,1,12,10,0);"
     ).unwrap();
     for (source, key, table, work) in [
@@ -595,35 +595,60 @@ fn role_membership_preserves_parent_grain_and_checks_the_term_vocabulary() {
             "i.work_id",
         ),
     ] {
-        let sql = format!(
-            "SELECT {key} FROM {source} WHERE has_any_role(work_id, :value, 8, 8, 9) ORDER BY {key}"
-        );
-        let blocks = Definition::try_from_sql(&sql).unwrap();
-        let plan = studio::query_plan(&sql).unwrap();
-        let expected: Vec<_> = db
-            .prepare(&format!(
-                "SELECT DISTINCT e.id FROM {table} JOIN contributions c ON c.work_id={work}
-             JOIN terms t ON t.id=c.role WHERE t.vocabulary=2 AND c.role IN (7,8,9) ORDER BY e.id"
-            ))
-            .unwrap()
-            .query_map([], |r| Ok(vec![Some(Cell::Integer(r.get(0)?))]))
-            .unwrap()
-            .collect::<rusqlite::Result<_>>()
+        for (condition, reference) in [
+            (
+                "has_any_role(work_id, :value, 8, 8, 9)",
+                "c.role IN (7,8,9)",
+            ),
+            (
+                "has_contribution(work_id, :value, 8)",
+                "c.agent_id=7 AND c.role=8",
+            ),
+            (
+                "has_contribution(work_id, 11, :value)",
+                "c.agent_id=11 AND c.role=7",
+            ),
+        ] {
+            let sql = format!("SELECT {key} FROM {source} WHERE {condition} ORDER BY {key}");
+            let blocks = Definition::try_from_sql(&sql).unwrap();
+            let plan = studio::query_plan(&sql).unwrap();
+            let expected: Vec<_> = db
+                .prepare(&format!(
+                    "SELECT DISTINCT e.id FROM {table} JOIN contributions c ON c.work_id={work}
+             JOIN terms t ON t.id=c.role WHERE t.vocabulary=2 AND {reference} ORDER BY e.id"
+                ))
+                .unwrap()
+                .query_map([], |r| Ok(vec![Some(Cell::Integer(r.get(0)?))]))
+                .unwrap()
+                .collect::<rusqlite::Result<_>>()
+                .unwrap();
+            let preview =
+                studio::run_sample(plan.sample(&db, None, 7).unwrap(), &sql, 7, &plan).unwrap();
+            assert_eq!(preview.rows, expected);
+            let mut exported = Vec::new();
+            studio::visit_snapshot(&mut db, &blocks, 7, &mut |page, _| {
+                exported.extend_from_slice(&page.rows);
+                Ok(())
+            })
             .unwrap();
-        let preview =
-            studio::run_sample(plan.sample(&db, None, 7).unwrap(), &sql, 7, &plan).unwrap();
-        assert_eq!(preview.rows, expected);
-        let mut exported = Vec::new();
-        studio::visit_snapshot(&mut db, &blocks, 7, &mut |page, _| {
-            exported.extend_from_slice(&page.rows);
-            Ok(())
-        })
-        .unwrap();
-        assert_eq!(exported, expected);
+            assert_eq!(exported, expected);
+        }
     }
     for (filter, count) in [
         ("has_any_role(work_id,7) AND has_any_role(work_id,8)", 1),
         ("has_any_agent(work_id,7) AND has_any_role(work_id,10)", 1),
+        ("has_contribution(work_id,7,10)", 0),
+        ("has_contribution(work_id,8,9)", 0),
+        ("has_contribution(work_id,12,10)", 1),
+        (
+            "has_contribution(work_id,7,8) AND has_contribution(work_id,12,7)",
+            0,
+        ),
+        (
+            "has_contribution(work_id,7,8) OR has_contribution(work_id,12,8)",
+            2,
+        ),
+        ("NOT (has_contribution(work_id,7,8))", 4),
         ("has_any_role(work_id,9,999)", 0),
         ("NOT (has_any_role(work_id,7,8))", 3),
     ] {
@@ -633,4 +658,31 @@ fn role_membership_preserves_parent_grain_and_checks_the_term_vocabulary() {
             studio::run_sample(plan.sample(&db, None, 0).unwrap(), &sql, 0, &plan).unwrap();
         assert_eq!(result.rows, [vec![Some(Cell::Integer(count))]], "{filter}");
     }
+}
+
+#[test]
+fn same_credit_checks_arity_source_and_pair_budget() {
+    let ids = "has_any_agent(work_id,1,2,3,4,5,6,7,8,9,10,11,12,13,14)";
+    let pair = "has_contribution(work_id,1,2)";
+    let sql = format!(
+        "SELECT work_id FROM works_v1 WHERE {ids} AND ({pair} AND {pair}) ORDER BY work_id"
+    );
+    assert!(Definition::try_from_sql(&sql).is_ok());
+    assert!(studio::accepts_sql(&sql));
+    for filter in [
+        "has_contribution(work_id,1)",
+        "has_contribution(work_id,1,2,3)",
+        "has_contribution(work_id,:value,:value)",
+        "has_contribution(work_id,0,2)",
+        "has_contribution(work_id,1,role_id)",
+        "has_contribution(hub_id,1,2)",
+        &format!("{ids} AND ({pair} AND has_contribution(work_id,2,1))"),
+    ] {
+        let sql = format!("SELECT work_id FROM works_v1 WHERE {filter} ORDER BY work_id");
+        assert!(Definition::try_from_sql(&sql).is_err(), "{sql}");
+        assert!(studio::query_plan(&sql).is_none(), "{sql}");
+    }
+    let sql = "SELECT work_id FROM contributions_v1 WHERE has_contribution(work_id,1,2) ORDER BY work_id,contribution_position";
+    assert!(Definition::try_from_sql(sql).is_err());
+    assert!(studio::query_plan(sql).is_none());
 }

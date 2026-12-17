@@ -27,6 +27,7 @@
   <a class="selection-export" data-format="unimarc" href="/equipe/acervo/lote/marc" download>{{ t.get("selection-export-unimarc") }}</a>
   <a class="selection-labels" href="/equipe/acervo/lote/etiquetas" download>{{ t.get("selection-spine-labels") }}</a>
   {% if let Some(batch) = batch %}
+  <button type="button" class="selection-identifiers" aria-haspopup="dialog">{{ t.get("identifier-review-open") }}</button>
   <button type="button" class="selection-items">{{ t.get("batch-items-open") }}</button>
   <a class="selection-item-batch" href="/equipe/acervo/exemplares/lote">{{ t.get("batch-items-open-list") }}</a>
   <a class="selection-label-batch" href="/equipe/etiquetas/lotes/adicionar">{{ t.get("label-batch-add-to") }}</a>
@@ -68,6 +69,16 @@
       <button type="button" class="batch-items-apply">{{ t.get("batch-items-apply") }}</button>
     </div>
   </form>
+</dialog>
+<dialog class="batch-items identifier-review" aria-labelledby="identifier-review-title"
+        data-loading="{{ t.get("identifier-review-loading") }}" data-stale="{{ t.get("identifier-review-stale") }}"
+        data-limit="{{ t.get("identifier-review-limit") }}" data-failed="{{ t.get("identifier-review-failed") }}"
+        data-link="{{ t.get("identifier-review-link") }}">
+  <h2 id="identifier-review-title">{{ t.get("identifier-review-open") }}</h2>
+  <p class="muted">{{ t.get("identifier-review-hint") }}</p>
+  <p role="status"></p>
+  <form method="dialog"><button autofocus>{{ t.get("bar-close") }}</button></form>
+  <ol></ol>
 </dialog>
 {% endif %}
 <section id="families" aria-live="polite"{% if let Some(scan) = scan %} data-scan="{{ scan.kind }}"{% if let Some(instance) = scan.instance %} data-scan-instance="{{ instance }}"{% endif %}{% if let Some(item) = scan.item %} data-scan-item="{{ item }}"{% endif %}{% if let Some(isbn) = scan.isbn %} data-scan-isbn="{{ isbn }}"{% endif %}{% endif %}>
