@@ -104,6 +104,7 @@ fn recipe() -> Recipe {
                     target: (*target).to_owned(),
                 })
                 .collect(),
+            items: None,
         },
     }
 }

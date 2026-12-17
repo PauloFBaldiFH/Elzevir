@@ -6104,6 +6104,7 @@ order-line-error-record-refused = O catálogo recusou este registro. Confira os 
 order-line-error-unknown-suggestion = Esta sugestão não existe mais.
 order-line-error-suggestion-not-accepted = Esta sugestão não está mais aceita, então não se faz linha para ela.
 order-line-error-fund-warned = Esta linha leva o fundo além dos limites. Leia os avisos do fundo abaixo e salve mesmo assim ou mude a linha.
+order-line-error-already-cancelled = Esta linha já está cancelada.
 cancel-reasons-title = Motivos de cancelamento de pedidos
 cancel-reasons-back = Voltar às cestas
 cancel-reasons-hint = Por que a biblioteca cancela uma linha de pedido, como esgotado ou fora de catálogo. A lista começa vazia. Uma linha cancelada mantém o motivo com que foi cancelada, então renomear ou remover um motivo aqui não muda nenhuma linha.

@@ -172,6 +172,11 @@ pub enum LineCommand {
         /// Now in the library time zone, for the suggestion's status change.
         at: Zoned,
     },
+    /// Cancels a line that is not cancelled, of an open or closed basket (item 19): its
+    /// Items deleted when nothing keeps them, its suggestion accepted again, and its
+    /// record deleted on request when nothing uses it. Koha:
+    /// `Koha::Acquisition::Order::cancel`, `cancelorder.pl`.
+    Cancel(crate::order_cancellations::LineCancel),
     /// Adds, renames or removes a reason of the library's list for cancelling a line
     /// (item 19; Koha: `ORDER_CANCELLATION_REASON`).
     ChangeCancelReason(crate::order_cancellations::CancelReasonChange),
@@ -186,13 +191,14 @@ impl LineCommand {
             Self::AddWithRecord { .. } => "acquisitions.add_order_line_and_record",
             Self::Edit { .. } => "acquisitions.edit_order_line",
             Self::Remove { .. } => "acquisitions.remove_order_line",
+            Self::Cancel(_) => "acquisitions.cancel_order_line",
             Self::ChangeCancelReason(_) => "acquisitions.change_cancel_reason",
         }
     }
 }
 
 /// What an order line write did.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum LineOutput {
     /// The line is saved, at this version.
     Saved {
@@ -203,6 +209,8 @@ pub enum LineOutput {
     },
     /// The line is gone.
     Removed(LineId),
+    /// The line is cancelled, with what became of its Items and record (item 19).
+    Cancelled(Box<crate::order_cancellations::Cancellation>),
     /// The list of reasons for cancelling is changed (item 19).
     CancelReasonChanged,
 }
@@ -270,6 +278,9 @@ pub enum LineChangeRefusal {
     /// No reason of the list has this number (item 19).
     #[error("there is no such reason")]
     UnknownCancelReason,
+    /// The line is already cancelled. Koha: `error_order_already_cancelled`.
+    #[error("the order line is already cancelled")]
+    AlreadyCancelled,
 }
 
 impl LineChangeRefusal {
@@ -297,6 +308,7 @@ impl LineChangeRefusal {
             Self::BadCancelReasonName => "cancel-reason-error-name",
             Self::CancelReasonTaken => "cancel-reason-error-taken",
             Self::UnknownCancelReason => "cancel-reason-error-unknown",
+            Self::AlreadyCancelled => "order-line-error-already-cancelled",
         }
     }
 }
