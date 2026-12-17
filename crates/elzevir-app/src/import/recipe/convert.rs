@@ -6,8 +6,8 @@
 //! bound the earlier plan to the batch (its own review accepted it), and
 //! passes the members it was bound to.
 use super::{
-    Column, Decision, Engine, ForeignKey, Format, Mapping, Member, PENDING, PRESERVE, Reader,
-    Recipe, RecipeError, Source, VERSION,
+    Column, Decision, Engine, ForeignKey, Format, IGNORE, Mapping, Member, PENDING, PRESERVE,
+    Reader, Recipe, RecipeError, Source, VERSION,
 };
 use crate::import::evidence::keys::mapping::Plan as JunctionPlan;
 use crate::import::sheet::{Profile, description_targets};
@@ -94,7 +94,8 @@ pub(super) fn recipe(members: Vec<Member>, subject: usize, decisions: Vec<Decisi
     }
 }
 
-/// Turns earlier targets into decisions, demoting what version 1 refuses.
+/// Turns earlier targets into decisions, demoting what version 1 refuses. A sheet
+/// profile's `ignore` stays `ignore`: nothing of the column is kept.
 fn decide(targets: &[&str]) -> (Vec<Decision>, Vec<Unconverted>) {
     let allowed: BTreeSet<String> = description_targets().into_iter().collect();
     let mut used = BTreeSet::new();
@@ -105,8 +106,7 @@ fn decide(targets: &[&str]) -> (Vec<Decision>, Vec<Unconverted>) {
         .map(|(index, &target)| {
             let position = index + 1;
             let kept = match target {
-                PRESERVE | PENDING => Ok(target),
-                "ignore" => Ok(PRESERVE),
+                PRESERVE | IGNORE | PENDING => Ok(target),
                 _ if !allowed.contains(target) => Err(Reason::OutsideVersionOne),
                 _ if !used.insert(target) => Err(Reason::Repeated),
                 _ => Ok(target),

@@ -1928,6 +1928,35 @@ fn staff_recipe_rehearsal_names_a_preserved_column_of_personal_data() {
         "nothing is offered for writing"
     );
     assert!(!review.contains("ana@example.org") && !review.contains("bia@example.org"));
+    assert!(review.contains(r#"<option value="ignore">"#));
+
+    // Ignoring the column keeps nothing of it, so the recipe is offered again.
+    let ignored = recipe.replace(
+        r#"{"position":3,"target":"preserve"}"#,
+        r#"{"position":3,"target":"ignore"}"#,
+    );
+    assert_ne!(ignored, recipe);
+    let revision = review
+        .split(r#"name="revision" value=""#)
+        .nth(1)
+        .and_then(|rest| rest.split('"').next())
+        .unwrap();
+    let review = form(
+        address,
+        &format!("{url}/receita"),
+        &bia,
+        &format!(
+            "csrf={}&revision={revision}&recipe={}",
+            csrf(&page),
+            elzevir_web_templates::url_encode(&ignored)
+        ),
+    );
+    assert_status(&review, 200);
+    assert!(
+        !review.contains(&t.get("import-recipe-personal")),
+        "{review}"
+    );
+    assert!(review.contains("receita/gravar"), "{review}");
 }
 
 /// Stages one CSV of fictional titles with a unique key and an ISBN column, and

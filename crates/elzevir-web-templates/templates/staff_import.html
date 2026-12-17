@@ -190,7 +190,7 @@
       <input type="hidden" name="recipe" value="{{ recipe.canonical }}">
       <h2>{{ t.get("import-recipe-columns") }}</h2>
       <datalist id="recipe-targets">
-        <option value="pending">{{ t.get("import-fields-wait") }}</option><option value="preserve">{{ t.get("import-fields-keep") }}</option>
+        <option value="pending">{{ t.get("import-fields-wait") }}</option><option value="preserve">{{ t.get("import-fields-keep") }}</option><option value="ignore">{{ t.get("import-recipe-ignore") }}</option>
         {% for target in recipe.targets %}<option value="{{ target }}"></option>{% endfor %}
       </datalist>
       <table><thead><tr><th scope="col">#</th><th scope="col">{{ t.get("import-recipe-header") }}</th><th scope="col">{{ t.get("import-columns-target") }}</th></tr></thead>

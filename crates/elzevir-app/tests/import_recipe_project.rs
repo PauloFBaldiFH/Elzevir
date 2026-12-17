@@ -100,6 +100,30 @@ fn a_row_becomes_its_record_and_identity() {
     assert_eq!(row.row_sha256.len(), 64);
 }
 
+/// Spec `import-recipe.md`, Writing a recipe: an `ignore` column is neither written
+/// nor kept, and still counts in the row's digest.
+#[test]
+fn an_ignored_column_is_neither_written_nor_kept() {
+    let mut subject = member(DIGESTS[0], &["id", "titulo", "contato"]);
+    subject.primary_key = Some(vec![1]);
+    let plan = recipe(vec![subject], &["preserve", "Work.title", "ignore"]);
+    plan.validate().unwrap();
+    let projector = Projector::new(&plan).unwrap();
+    assert_eq!(projector.preserved_columns(), 1);
+    assert_eq!(projector.targets(), ["Work.title"]);
+    let project = |line: &str| projector.project(2, &cells(line)).unwrap().unwrap();
+    let row = project("7,Dom Casmurro,ana@example.org");
+    let json = serde_json::to_string(&row.record).unwrap();
+    assert!(json.contains("Dom Casmurro"));
+    assert!(!json.contains("ana@example.org"));
+    assert_eq!(row.preserved, vec![["id".to_owned(), "7".to_owned()]]);
+    assert_ne!(
+        row.row_sha256,
+        project("7,Dom Casmurro,bia@example.org").row_sha256,
+        "an ignored cell still counts in the row's digest"
+    );
+}
+
 #[test]
 fn the_row_digest_reads_every_cell_and_blank_preserved_cells_are_left_out() {
     let plan = keyed(vec![1, 2]);

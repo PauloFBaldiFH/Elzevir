@@ -82,14 +82,23 @@ this order:
 - `mapping.subject` is the member whose rows each describe one Work and one
   Instance. `mapping.columns` has exactly one decision per column of that
   member, in position order. A decision is a target from the list below,
-  `preserve` (keep the cell only in the private original) or `pending`.
+  `preserve` (keep the cell only in the private original), `ignore`
+  (leave the cell out of the record and of everything kept with it) or
+  `pending`.
 
 Targets are the description targets with a native Work or Instance
 interpretation (`sheet::description_targets`). They include
 `Instance.catalog.issn` and `Instance.catalog.doi`, which become executable
-with this format (B-08). Item, Hub and `ignore` targets are refused in
-version 1. A target
-other than `preserve` or `pending` appears at most once.
+with this format (B-08). Item and Hub targets are refused in version 1. A
+target other than `preserve`, `ignore` or `pending` appears at most once.
+
+`ignore` (Paulo, 2026-12-17) is the decision for a column nobody needs, or
+one the personal data rule refuses to keep: its cells are not written into
+the description, are not kept with the record as preserved cells, are not
+read by the personal data rule, and do not count toward the write review's
+preserved cells. They stay in the staged source until the batch is removed,
+like every other cell, and they still count in the row's digest, so a source
+row changed only in an ignored column says "changed in the source".
 
 ## Canonical form
 
@@ -178,7 +187,7 @@ the member and logical row.
 | Plan | Becomes |
 |---|---|
 | Field plan (4g), version 1 | Source part from the bound member's header; `targets` become mapping decisions one for one. ISSN and DOI become executable. |
-| Sheet profile, version 1 | One member; `header` and `trim` go to the source columns; `target` to the mapping; `ignore` becomes `preserve`. Item targets have no place in version 1 and are listed as not converted. |
+| Sheet profile, version 1 | One member; `header` and `trim` go to the source columns; `target` to the mapping; `ignore` stays `ignore`. Item targets have no place in version 1 and are listed as not converted. |
 | Junction plan (4f), version 2 | Source part with the junction member's two references as foreign keys. The plan has no mapping: the first referenced parent becomes the subject, marked as assumed for review, and every decision is `pending`. |
 | Relation recipe (1c), version 2 | Not converted in version 1: its JSON Pointer keys need a JSON member kind. |
 
