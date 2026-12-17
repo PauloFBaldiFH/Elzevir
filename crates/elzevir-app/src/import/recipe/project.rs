@@ -30,6 +30,15 @@ pub const SYSTEM: &str = "tabular.key";
 /// Most data rows one page writes (ADR 0016).
 pub const PAGE_ROWS: usize = 1024;
 
+/// Most Items one page writes (spec `import-recipe.md`, Writing items,
+/// point 4).
+pub const PAGE_ITEMS: usize = 8192;
+
+/// The identity system of an item row read through the item member's own
+/// primary key, as `import_source_rows` keeps it (spec `import-recipe.md`,
+/// Writing items, point 6).
+pub const ITEM_SYSTEM: &str = "tabular.item-key";
+
 /// Why a recipe or one of its rows cannot be projected.
 #[derive(Debug, thiserror::Error, PartialEq, Eq)]
 pub enum ProjectionError {
@@ -47,6 +56,13 @@ pub enum ProjectionError {
     /// The decoded header of the item member differs from the recipe.
     #[error("the header of the item member differs from the recipe")]
     ItemHeader,
+    /// The copies read for a title row belong to another title, so the
+    /// index of copies no longer matches the members.
+    #[error("the copies of row {row} belong to another title")]
+    ItemIndex {
+        /// Logical row of the subject, counting the header as 1.
+        row: u64,
+    },
     /// A row that describes an Item cannot be projected.
     #[error("item row {row} cannot be projected: {problem}")]
     Item {
@@ -142,10 +158,15 @@ pub struct ProjectedRow {
     /// The non-blank cells of `preserve` columns, as read, as
     /// `[header, value]` pairs in column order.
     pub preserved: Vec<[String; 2]>,
-    /// The row's copy when the recipe maps Items on the subject and one of
-    /// their cells is present.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub item: Option<ProjectedItem>,
+    /// The row's copies, in source order: its one copy when the recipe maps
+    /// Items on the subject and one of their cells is present, or the rows
+    /// of the item member that refer to it.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub items: Vec<ProjectedItem>,
+    /// Set when the item member has more than [`PAGE_ITEMS`] copies of
+    /// this title, which refuses the row; `items` is then empty.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub too_many_items: bool,
 }
 
 /// One Item as read from its row, before registry names are resolved.
@@ -160,6 +181,20 @@ pub struct ProjectedItem {
     /// The value of each mapped Item field present in the row, by field
     /// name (`ITEM_CATALOG_COLUMNS`).
     pub fields: BTreeMap<&'static str, String>,
+    /// What the import keeps about a row of the item member; `None` on the
+    /// subject, whose title row keeps its own.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub lineage: Option<ItemLineage>,
+}
+
+/// What `import_source_rows` keeps about one row of the item member (spec
+/// `import-recipe.md`, Writing items, point 6).
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
+pub struct ItemLineage {
+    /// SHA-256 of the item row as read, as for a title row.
+    pub row_sha256: String,
+    /// The non-blank cells of the member's `preserve` columns, as read.
+    pub preserved: Vec<[String; 2]>,
 }
 
 /// A complete recipe compiled once for its subject member.
@@ -309,6 +344,24 @@ impl<'r> Projector<'r> {
         rows: impl IntoIterator<Item = Result<Vec<String>, E>>,
         committed: usize,
     ) -> Result<Window, ProjectionError> {
+        self.window_with(rows, committed, |_| Ok(Vec::new()))
+    }
+
+    /// As [`Self::window`], with the copies of each title row read from the
+    /// item member: `copies` gives, for a 0-based data row of the subject,
+    /// the rows of the item member that refer to it, in member order. It is
+    /// asked only for the rows of the window. The window ends before the
+    /// title row whose copies would pass [`PAGE_ITEMS`]; a title row with
+    /// more copies than that is kept without them and refused.
+    /// # Errors
+    /// As [`Self::window`], any refusal of `copies`, and a copy that refers
+    /// to another title.
+    pub fn window_with<E>(
+        &self,
+        rows: impl IntoIterator<Item = Result<Vec<String>, E>>,
+        committed: usize,
+        mut copies: impl FnMut(usize) -> Result<Vec<ItemRow>, ProjectionError>,
+    ) -> Result<Window, ProjectionError> {
         let mut rows = rows.into_iter();
         let header = rows
             .next()
@@ -323,20 +376,42 @@ impl<'r> Projector<'r> {
             rows: Vec::new(),
             blank: 0,
         };
+        let (mut items, mut ended) = (0_usize, false);
         let mut row = 1_u64;
         for cells in rows {
             row = row.saturating_add(1);
             let cells = cells.map_err(|_| ProjectionError::Read { row })?;
             let index = window.total;
             window.total = window.total.saturating_add(1);
-            if index < committed || index >= end_limit {
+            if ended || index < committed || index >= end_limit {
                 continue;
             }
-            window.end = window.total;
-            match self.project(row, &cells)? {
-                Some(projected) => window.rows.push(projected),
-                None => window.blank = window.blank.saturating_add(1),
+            let Some(mut projected) = self.project(row, &cells)? else {
+                window.end = window.total;
+                window.blank = window.blank.saturating_add(1);
+                continue;
+            };
+            if self.item_member.is_some() {
+                let found = copies(index)?;
+                if found.len() > PAGE_ITEMS {
+                    projected.too_many_items = true;
+                } else if items.saturating_add(found.len()) > PAGE_ITEMS && !window.rows.is_empty()
+                {
+                    // The next page starts with this title and its copies.
+                    ended = true;
+                    continue;
+                } else {
+                    items = items.saturating_add(found.len());
+                    for copy in found {
+                        if copy.title != projected.external_id {
+                            return Err(ProjectionError::ItemIndex { row });
+                        }
+                        projected.items.push(copy.item);
+                    }
+                }
             }
+            window.end = window.total;
+            window.rows.push(projected);
         }
         if window.total == 0 || committed >= window.total {
             return Err(ProjectionError::Range);
@@ -384,27 +459,33 @@ impl<'r> Projector<'r> {
             .mapping
             .record(lists.iter().map(Vec::as_slice))
             .ok_or(ProjectionError::Invalid { row })?;
-        let item = item_cells(&self.item_fields, columns, cells)
+        let items = item_cells(&self.item_fields, columns, cells)
             .map_err(|problem| ProjectionError::Item { row, problem })?
             .map(|fields| ProjectedItem {
                 row,
                 // On the subject, the title's key identifies its one copy.
                 external_id: external_id.clone(),
                 fields,
-            });
+                lineage: None,
+            })
+            .into_iter()
+            .collect();
         Ok(Some(ProjectedRow {
             row,
             external_id,
             record,
             row_sha256: row_sha256(cells),
             preserved: preserved_cells(columns, &self.preserved, cells),
-            item,
+            items,
+            too_many_items: false,
         }))
     }
 
-    /// The key's `[header, value]` pairs in key order, each value read as
-    /// the rehearsal reads it, or `None` when a component is missing.
-    fn identity(&self, cells: &[String]) -> Option<String> {
+    /// The identity of one subject row: its key's `[header, value]` pairs
+    /// in key order, each value read as the rehearsal reads it, or `None`
+    /// when a component is missing. Copies of the item member refer to it.
+    #[must_use]
+    pub fn identity(&self, cells: &[String]) -> Option<String> {
         identity(&self.subject.columns, self.key, cells)
     }
 }
@@ -428,12 +509,8 @@ pub struct ItemProjector<'r> {
 pub struct ItemRow {
     /// The `external_id` of the title row its foreign key refers to.
     pub title: String,
-    /// The Item the row describes.
+    /// The Item the row describes, with its lineage.
     pub item: ProjectedItem,
-    /// SHA-256 of the row as read, as for a title row.
-    pub row_sha256: String,
-    /// The non-blank cells of the member's `preserve` columns, as read.
-    pub preserved: Vec<[String; 2]>,
 }
 
 impl<'r> ItemProjector<'r> {
@@ -541,9 +618,11 @@ impl<'r> ItemProjector<'r> {
                 row,
                 external_id,
                 fields,
+                lineage: Some(ItemLineage {
+                    row_sha256: row_sha256(cells),
+                    preserved: preserved_cells(columns, &self.preserved, cells),
+                }),
             },
-            row_sha256: row_sha256(cells),
-            preserved: preserved_cells(columns, &self.preserved, cells),
         }))
     }
 

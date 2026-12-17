@@ -48,6 +48,7 @@ fn item(id: &str, cells: &[(&'static str, &str)]) -> ProjectedItem {
             .iter()
             .map(|&(field, value)| (field, value.to_owned()))
             .collect::<BTreeMap<_, _>>(),
+        lineage: None,
     }
 }
 

@@ -290,6 +290,10 @@ pub struct ItemChoice {
     pub mapped: Vec<&'static str>,
     /// Whether staff accept Items without a barcode.
     pub allow_missing_barcode: bool,
+    /// Digest of the item member, when the Items are on a member of their
+    /// own: the copies a page reads come from it.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub member_sha256: Option<String>,
 }
 
 impl ItemChoice {

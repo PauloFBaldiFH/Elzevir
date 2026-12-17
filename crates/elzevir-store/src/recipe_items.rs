@@ -9,7 +9,7 @@ use elzevir_app::{
     commands::{WriteOutput, WriteRefusal},
     import::recipe::{
         item_write::{Holder, ItemBatch, ItemChoice, ItemOutcome, SeenItem, Title, barcode},
-        project::{ProjectedItem, ProjectedRow, SYSTEM},
+        project::{ITEM_SYSTEM, ProjectedItem, ProjectedRow, SYSTEM},
         write::{OnMatch, Outcome},
     },
     items::{ItemFields, ItemRow, ItemsUpdate},
@@ -75,32 +75,28 @@ fn fields(r: &Row<'_>) -> rusqlite::Result<ItemFields> {
     })
 }
 
-/// Each row's Item outcome, `None` for a row without an Item, and what was
-/// read for the stamp.
+/// The outcome of each copy of each row, in row and copy order, and what
+/// was read for the stamp.
 pub(super) fn decide(
     c: &Connection,
     origin: &str,
     (choice, on_match): (&ItemChoice, OnMatch),
     rows: &[ProjectedRow],
     outcomes: &[Outcome],
-) -> Result<(Vec<Option<ItemOutcome>>, Vec<SeenItem>), String> {
+) -> Result<(Vec<Vec<ItemOutcome>>, Vec<SeenItem>), String> {
     let codes = crate::items::code_lists(c).map_err(|_| UNAVAILABLE)?;
     let mut batch: ItemBatch = choice.batch();
     let mut decided = Vec::with_capacity(rows.len());
     let mut observed = Vec::new();
     for (row, outcome) in rows.iter().zip(outcomes) {
-        let Some(item) = &row.item else {
-            decided.push(None);
-            continue;
-        };
-        let seen = seen(c, origin, item)?;
-        decided.push(Some(batch.classify(
-            item,
-            &codes,
-            &seen,
-            Title::of(outcome, on_match),
-        )));
-        observed.push(seen);
+        let title = Title::of(outcome, on_match);
+        let mut copies = Vec::with_capacity(row.items.len());
+        for item in &row.items {
+            let seen = seen(c, origin, item)?;
+            copies.push(batch.classify(item, &codes, &seen, title));
+            observed.push(seen);
+        }
+        decided.push(copies);
     }
     Ok((decided, observed))
 }
@@ -112,51 +108,96 @@ pub(super) struct Wrote {
     pub(super) bound: usize,
 }
 
-/// Writes the Items of a confirmed page once its titles are written:
-/// `instances` holds, for each row, the Instance its title now has. New
+/// The Instance and import activity a written page's copies go with.
+pub(super) struct Written<'a> {
+    /// For each row, the Instance its title now has.
+    pub(super) instances: &'a [Option<i64>],
+    /// The page's import activity.
+    pub(super) activity: i64,
+}
+
+/// Writes the Items of a confirmed page once its titles are written. New
 /// Items are saved per Instance in row order, and every new or matched Item
-/// gets the row's identity.
+/// gets its identity; a copy read from the item member also gets its source
+/// row.
 pub(super) fn write(
     tx: &WriteTx<'_>,
     origin: &str,
     rows: &[ProjectedRow],
-    decided: &[Option<ItemOutcome>],
-    instances: &[Option<i64>],
+    decided: &[Vec<ItemOutcome>],
+    written: &Written<'_>,
 ) -> Result<Wrote, CommandFailed<WriteRefusal>> {
     let c = tx.connection();
     let mut wrote = Wrote::default();
     // New Items grouped by Instance, each group in row order.
-    let mut groups: Vec<(i64, Vec<(&str, ItemFields)>)> = Vec::new();
-    for ((row, outcome), instance) in rows.iter().zip(decided).zip(instances) {
-        let (Some(item), Some(outcome)) = (&row.item, outcome) else {
-            continue;
-        };
-        match (outcome, instance) {
-            (ItemOutcome::New { fields }, Some(instance)) => {
-                let entry = (item.external_id.as_str(), (**fields).clone());
-                match groups.iter_mut().find(|(id, _)| id == instance) {
-                    Some((_, group)) => group.push(entry),
-                    None => groups.push((*instance, vec![entry])),
+    let mut groups: Vec<(i64, Vec<(&ProjectedItem, ItemFields)>)> = Vec::new();
+    for ((row, outcomes), instance) in rows.iter().zip(decided).zip(written.instances) {
+        for (item, outcome) in row.items.iter().zip(outcomes) {
+            match (outcome, instance) {
+                (ItemOutcome::New { fields }, Some(instance)) => {
+                    let entry = (item, (**fields).clone());
+                    match groups.iter_mut().find(|(id, _)| id == instance) {
+                        Some((_, group)) => group.push(entry),
+                        None => groups.push((*instance, vec![entry])),
+                    }
                 }
+                (ItemOutcome::Matched { item: stored }, Some(instance)) => {
+                    bind(c, origin, &item.external_id, *stored)?;
+                    keep(c, origin, item, *instance, written.activity)?;
+                    wrote.bound += 1;
+                }
+                (ItemOutcome::New { .. } | ItemOutcome::Matched { .. }, None) => {
+                    return Err(super::refused("recipe item without title"));
+                }
+                _ => {}
             }
-            (ItemOutcome::Matched { item: stored }, _) => {
-                bind(c, origin, &item.external_id, *stored)?;
-                wrote.bound += 1;
-            }
-            (ItemOutcome::New { .. }, None) => {
-                return Err(super::refused("recipe item without title"));
-            }
-            _ => {}
         }
     }
     for (instance, group) in groups {
         let saved = save(tx, instance, &group)?;
-        for ((external_id, _), item) in group.iter().zip(saved) {
-            bind(c, origin, external_id, item)?;
+        for ((item, _), id) in group.iter().zip(saved) {
+            bind(c, origin, &item.external_id, id)?;
+            keep(c, origin, item, instance, written.activity)?;
             wrote.created += 1;
         }
     }
     Ok(wrote)
+}
+
+/// Keeps the source row of a copy read from the item member; a copy on the
+/// subject has its title row's. A row kept by an earlier import of the same
+/// identity on this Instance, whose Item was since deleted, is replaced.
+fn keep(
+    c: &Connection,
+    origin: &str,
+    item: &ProjectedItem,
+    instance: i64,
+    activity: i64,
+) -> Result<(), CommandFailed<WriteRefusal>> {
+    let Some(lineage) = &item.lineage else {
+        return Ok(());
+    };
+    let preserved = serde_json::to_string(&lineage.preserved)
+        .map_err(|_| super::refused("invalid preserved cells"))?;
+    c.execute(
+        "INSERT INTO import_source_rows (origin, system, external_id, instance_id,
+             activity_id, row_sha256, preserved)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)
+         ON CONFLICT (origin, system, external_id, instance_id) DO UPDATE SET
+             activity_id = excluded.activity_id, row_sha256 = excluded.row_sha256,
+             preserved = excluded.preserved",
+        params![
+            origin,
+            ITEM_SYSTEM,
+            item.external_id,
+            instance,
+            activity,
+            lineage.row_sha256,
+            preserved
+        ],
+    )
+    .map_err(StoreError::from)?;
+    Ok(())
 }
 
 /// Adds the new Items of one Instance as the sheet form does, without
@@ -164,7 +205,7 @@ pub(super) fn write(
 fn save(
     tx: &WriteTx<'_>,
     instance: i64,
-    group: &[(&str, ItemFields)],
+    group: &[(&ProjectedItem, ItemFields)],
 ) -> Result<Vec<i64>, CommandFailed<WriteRefusal>> {
     let row_version = tx
         .connection()
