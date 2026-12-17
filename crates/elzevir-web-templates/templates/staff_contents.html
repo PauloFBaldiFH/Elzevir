@@ -11,7 +11,7 @@
 {% if let Some(message) = notice %}<p class="codes-alert" role="status">{{ message }}</p>{% endif %}
 <nav class="contents-tabs" aria-label="{{ t.get("contents-tabs") }}">{% for each in ContentTab::ALL %}<a href="/equipe/conteudo?tab={{ each.as_str() }}"{% if each == tab %} aria-current="page"{% endif %}>{{ t.get(each.label_key()) }}</a>{% endfor %}</nav>
 {% if !closure_branches.is_empty() %}
-<details class="content-history">
+<details class="content-history content-form">
   <summary>{{ t.get("contents-closure") }}</summary>
   <p class="form-hint" id="closure-hint">{{ t.get("contents-closure-hint") }}</p>
   <form method="get" action="/equipe/conteudo/nova" aria-describedby="closure-hint">

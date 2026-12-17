@@ -742,7 +742,7 @@ async fn form_with_branches(
         "/page/"
     };
     let page = StaffContentForm {
-        review_closure,
+        closure_confirmation: review_closure.then(|| t.get("contents-closure-confirm")),
         t,
         csrf: &session.csrf,
         kind: kind.as_str(),

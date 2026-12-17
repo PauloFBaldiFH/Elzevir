@@ -62,7 +62,7 @@
     <span class="form-hint" id="content-footer-hint">{{ t.get("contents-link-footer-hint") }}</span>
     <p class="form-hint">{{ t.get("contents-links-standalone") }}</p>
   </fieldset>{% endif %}
-  {% if review_closure %}<label><input type="checkbox" id="closure-reviewed" required> {{ t.get("contents-closure-confirm") }}</label>{% endif %}
+  {% if let Some(confirmation) = closure_confirmation %}<label><input type="checkbox" id="closure-reviewed" required> {{ confirmation }}</label>{% endif %}
   <div class="form-actions">
     {% if page_state == Some(PageStateForm::Draft) %}<button type="submit" name="action" value="save" class="quiet">{{ t.get("contents-save-draft") }}</button>
     <button type="submit" name="action" value="publish">{{ t.get("contents-publish") }}</button>

@@ -132,7 +132,7 @@ pub struct ContentChoice {
 #[template(path = "staff_content_form.html")]
 pub struct StaffContentForm<'a> {
     /// Guard the initial suggestion against an accidental Enter in a field.
-    pub review_closure: bool,
+    pub closure_confirmation: Option<String>,
     /// Interface texts.
     pub t: &'a I18n,
     /// The texts the editor's script fills in, with `{number}`, `{type}`, `{position}`

@@ -2740,7 +2740,7 @@ fn a_calendar_suggestion_is_private_editable_and_never_saves_itself() {
     assert_status(&suggestion, 200);
     assert!(suggestion.contains("private, no-store"));
     assert!(suggestion.contains("id=\"closure-reviewed\" required"));
-    assert!(suggestion.contains("&lt;em&gt;East&lt;"));
+    assert!(suggestion.contains("&#60;em&#62;East&#60;/em&#62;"));
     assert!(!suggestion.contains("<em>East") && !suggestion.contains("private meeting"));
     assert!(!suggestion.contains("staff only"));
     assert!(suggestion.contains("closed from 2099-02-10 through 2099-02-11"));
@@ -2760,7 +2760,9 @@ fn a_calendar_suggestion_is_private_editable_and_never_saves_itself() {
     ];
     let preview = post(address, &editor, "/equipe/conteudo/previa", &fields);
     assert_status(&preview, 200);
-    assert!(preview.contains("Edited by staff") && !preview.contains("<em>East"));
+    assert!(
+        preview.contains("Edited by staff") && preview.contains("&#60;em&#62;East&#60;/em&#62;")
+    );
     assert_status(&get(&editor, listing), 200);
     assert_eq!(count(), 0);
     assert_status(&post(address, &editor, listing, &fields[1..]), 403);
