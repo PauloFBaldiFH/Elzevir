@@ -1217,3 +1217,64 @@ fn a_line_makes_its_items_on_order() {
     let opac = request(address, "GET", &format!("/record/{}", instance.0), "", "");
     assert!(body(&opac).contains("On order"), "{opac}");
 }
+
+/// The basket's manager closes it once it has a line, its lines becoming ordered, and
+/// reopens it (orders.md, items 5 and 6).
+#[test]
+fn a_basket_is_closed_and_reopened() {
+    let data = tempfile::tempdir().unwrap();
+    let (basket, instance) = library(data.path());
+    let (_server, address) = start(data.path());
+    let buyer = sign_in(address, "compras");
+    let basket_page = format!("/equipe/aquisicao/cestas/{}", basket.0);
+    let new_line = format!("{basket_page}/linhas/nova");
+    let close = format!("{basket_page}/fechar");
+
+    let empty = get(address, &buyer, &basket_page);
+    assert!(body(&empty).contains(&format!("action=\"{close}\"")));
+    let token = csrf(body(&empty));
+    let refused = post(
+        address,
+        &buyer,
+        &close,
+        &[("csrf", &token), ("row_version", "1")],
+    );
+    assert_status(&refused, 422);
+    assert!(
+        body(&refused).contains("A basket without lines cannot be closed."),
+        "{refused}"
+    );
+
+    line_is_added(address, &buyer, &new_line, instance);
+    let closed = post(
+        address,
+        &buyer,
+        &close,
+        &[("csrf", &token), ("row_version", "1")],
+    );
+    assert_status(&closed, 303);
+    assert!(location(&closed).ends_with("?fechada=1"));
+    let shown = get(address, &buyer, &location(&closed));
+    let page = body(&shown);
+    for fact in ["The basket was closed.", "Closed on", ">ordered<"] {
+        assert!(page.contains(fact), "{fact}: {page}");
+    }
+    assert!(!page.contains(&format!("href=\"{new_line}\"")), "{page}");
+    let reopen = format!("{basket_page}/reabrir");
+    assert!(page.contains(&format!("action=\"{reopen}\"")), "{page}");
+
+    let reopened = post(
+        address,
+        &buyer,
+        &reopen,
+        &[("csrf", &token), ("row_version", "2")],
+    );
+    assert_status(&reopened, 303);
+    let shown = get(address, &buyer, &location(&reopened));
+    let page = body(&shown);
+    for fact in ["The basket was reopened.", ">new<"] {
+        assert!(page.contains(fact), "{fact}: {page}");
+    }
+    assert!(page.contains(&format!("href=\"{new_line}\"")), "{page}");
+    assert!(!page.contains("Closed on"), "{page}");
+}

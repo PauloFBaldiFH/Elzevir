@@ -120,6 +120,17 @@ pub struct BasketUsersForm {
     pub staff: Vec<BasketChoice>,
 }
 
+/// The button that closes an open basket or reopens a closed one (items 5 and 6).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct BasketClosing {
+    /// Where it posts.
+    pub action: String,
+    /// The version read.
+    pub row_version: i64,
+    /// Whether it closes the basket; reopens it otherwise.
+    pub close: bool,
+}
+
 /// One fact of a basket shown to staff who may not change it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct BasketFact {
@@ -154,6 +165,9 @@ pub struct StaffBasket<'a> {
     pub form: Option<BasketForm>,
     /// The users form, for staff who may manage a stored basket.
     pub users: Option<BasketUsersForm>,
+    /// Closing or reopening, for staff who may manage a stored basket that is not
+    /// standing (items 5 and 6).
+    pub closing: Option<BasketClosing>,
     /// A stored basket's lines; `None` for a new basket, or when the library keeps no
     /// lines (item 24).
     pub lines: Option<Vec<OrderLineRow>>,

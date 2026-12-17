@@ -1494,6 +1494,11 @@ fn suggestion_routes() -> Router<AppState> {
             "/equipe/aquisicao/cestas/{id}/usuarios",
             post(baskets::users),
         )
+        .route("/equipe/aquisicao/cestas/{id}/fechar", post(baskets::close))
+        .route(
+            "/equipe/aquisicao/cestas/{id}/reabrir",
+            post(baskets::reopen),
+        )
         .route(
             "/equipe/aquisicao/cestas/{id}/linhas/nova",
             get(order_line_pages::new).post(order_line_pages::add),
