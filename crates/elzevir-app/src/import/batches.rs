@@ -77,6 +77,17 @@ pub struct SourceReview<T> {
     pub report: T,
 }
 
+/// An import recipe checked and rehearsed against one source set.
+#[derive(Serialize)]
+pub struct RecipeReview {
+    /// The recipe as rehearsed, written canonically when shown or stored.
+    pub recipe: super::recipe::Recipe,
+    /// Value-free counts from reading every member the recipe needs.
+    pub rehearsal: super::recipe::rehearse::Rehearsal,
+    /// Whether step 4l may be offered this recipe.
+    pub offerable: bool,
+}
+
 /// Mixed dependency counts and the exact member examined in the enclosing set.
 #[derive(Serialize)]
 pub struct MixedMember {
@@ -250,6 +261,8 @@ pub enum BatchCommand {
     ArchiveSet(String, u64, String, Vec<usize>),
     /// Inspect one verified original by digest and reader.
     Inspect(String, u64, String, super::inspection::Request),
+    /// Check and rehearse an import recipe against a reviewable source set.
+    Recipe(String, u64, Box<super::recipe::Recipe>),
     /// Review typed source dependencies within a selected member.
     MixedReview(
         String,
@@ -326,6 +339,8 @@ pub struct OrderBatch {
 pub enum BatchReply {
     /// Inventory of a verified original.
     Inspection(Box<SourceReview<InspectedMember>>),
+    /// A recipe's rehearsal against the source set.
+    Recipe(Box<SourceReview<RecipeReview>>),
     /// Reviewed dependencies of a mixed source.
     MixedReview(Box<SourceReview<MixedMember>>),
     /// Value-free patron registration counts and confirmation token.

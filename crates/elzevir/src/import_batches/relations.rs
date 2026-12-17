@@ -5,9 +5,13 @@ use super::{
     create_file, io_error, load_json, lock_file, read_file, scratch, source_set,
 };
 use cap_std::fs::Dir;
-use elzevir_app::import::batches::{InspectedMember, RelationPreview, SourceReview, SourceSet};
+use elzevir_app::import::batches::{
+    InspectedMember, RecipeReview, RelationPreview, SourceReview, SourceSet,
+};
 use elzevir_app::import::inspection;
+use elzevir_app::import::recipe::{Engine, Recipe as ImportRecipe, RecipeError, rehearse};
 use elzevir_app::import::relations::{self, Selection};
+use elzevir_app::import::table::{Encoding, TableReader};
 use sha2::Digest;
 use std::fs::File;
 use std::io::{self, BufReader, Read, Seek, SeekFrom, Take};
@@ -217,6 +221,56 @@ impl Batches {
         })
     }
 
+    /// Rehearses an import recipe against this source set. Each recipe
+    /// member is found by digest, exactly once, and decoded with the reader
+    /// the recipe names; nothing is written.
+    pub(crate) fn rehearse_recipe(
+        self,
+        batch: Batch,
+        recipe: ImportRecipe,
+    ) -> Result<Box<SourceReview<RecipeReview>>, String> {
+        self.review_sources(batch, |directory, sources| {
+            recipe.validate().map_err(|error| error.to_string())?;
+            if recipe.engine != Engine::current() {
+                return Err(RecipeError::Engine.to_string());
+            }
+            let positions = recipe
+                .source
+                .members
+                .iter()
+                .enumerate()
+                .map(|(index, member)| {
+                    let number = index + 1;
+                    let mut found = sources.members.iter().filter(|m| m.sha256 == member.sha256);
+                    match (found.next(), found.next()) {
+                        (Some(found), None) => Ok((found.position, member.reader.delimiter())),
+                        (None, _) => Err(RecipeError::MissingMember { member: number }),
+                        (Some(_), Some(_)) => Err(RecipeError::AmbiguousMember { member: number }),
+                    }
+                })
+                .collect::<Result<Vec<_>, _>>()
+                .map_err(|error| error.to_string())?;
+            let rehearsal = rehearse::rehearse(&recipe, |number| {
+                let (position, delimiter) = number
+                    .checked_sub(1)
+                    .and_then(|index| positions.get(index))
+                    .copied()
+                    .ok_or("unknown recipe member")?;
+                let bytes = member_bytes(directory, sources, position)?;
+                let rows = TableReader::new(bytes, delimiter, Encoding::Utf8)
+                    .map_err(|error| error.to_string())?;
+                Ok::<_, String>(rows.map(|row| row.map(|row| row.cells)))
+            })
+            .map_err(|error| error.to_string())?;
+            let offerable = rehearsal.offerable();
+            Ok(RecipeReview {
+                recipe,
+                rehearsal,
+                offerable,
+            })
+        })
+    }
+
     pub(crate) fn review_registration_members<T>(
         self,
         batch: Batch,
@@ -353,6 +407,108 @@ mod tests {
         result.recv_timeout(timeout).map_err(|e| e.to_string())??;
         worker.join().map_err(|_| "cancel worker panicked")?;
         assert!(!path.try_exists().map_err(io_error)?);
+        Ok(())
+    }
+
+    fn staged(batches: &Batches, files: &[(&str, &str)]) -> Result<Batch, String> {
+        let inputs: Vec<_> = files
+            .iter()
+            .map(|(name, text)| {
+                Ok(SourceInput {
+                    name: (*name).into(),
+                    input: Box::new(io::Cursor::new(text.as_bytes().to_vec())),
+                })
+            })
+            .collect();
+        batches.stage_set("test".into(), Box::new(inputs.into_iter()))
+    }
+
+    fn rehearse_in(
+        data: &std::path::Path,
+        batch: &Batch,
+        recipe: ImportRecipe,
+    ) -> Result<RecipeReview, String> {
+        let reply = crate::import_service::execute(
+            data,
+            1,
+            None,
+            true,
+            BatchCommand::Recipe(batch.id.clone(), batch.revision, Box::new(recipe)),
+        )
+        .map_err(|e| e.to_string())?;
+        match reply {
+            elzevir_app::import::batches::BatchReply::Recipe(review) => Ok(review.report),
+            _ => Err("expected a recipe review".into()),
+        }
+    }
+
+    #[test]
+    fn a_recipe_finds_its_members_by_digest_and_reports_without_values() -> Result<(), String> {
+        let parent = "id,titulo\n1,Dom Casmurro\n2,Iracema\n";
+        let child = "livro\n1\n3\n";
+        let dir = tempfile::tempdir().map_err(io_error)?;
+        let batches = Batches::open(dir.path(), 1, true)?;
+        let batch = staged(
+            &batches,
+            &[("obras.csv", parent), ("exemplares.csv", child)],
+        )?;
+        drop(batches);
+        let digest = |text: &str| format!("{:x}", sha2::Sha256::digest(text.as_bytes()));
+        // The recipe lists the members in another order than the batch.
+        let json = format!(
+            r#"{{"recipe":"elzevir-import","version":1,
+            "engine":{engine},
+            "source":{{"members":[
+              {{"sha256":"{child}","reader":"columns-csv",
+                "columns":[{{"position":1,"header":"livro"}}],
+                "foreign_keys":[{{"columns":[1],"member":2,"key":[1]}}]}},
+              {{"sha256":"{parent}","reader":"columns-csv",
+                "columns":[{{"position":1,"header":"id"}},{{"position":2,"header":"titulo"}}],
+                "primary_key":[1]}}]}},
+            "mapping":{{"subject":2,"columns":[
+              {{"position":1,"target":"preserve"}},{{"position":2,"target":"Work.title"}}]}}}}"#,
+            engine = serde_json::to_string(&Engine::current()).map_err(|e| e.to_string())?,
+            child = digest(child),
+            parent = digest(parent),
+        );
+        let recipe = ImportRecipe::parse(json.as_bytes()).map_err(|e| e.to_string())?;
+        let review = rehearse_in(dir.path(), &batch, recipe)?;
+        let rehearsal = &review.rehearsal;
+        assert_eq!(
+            (rehearsal.valid, rehearsal.invalid, rehearsal.blank),
+            (2, 0, 0)
+        );
+        assert_eq!(rehearsal.references.len(), 1);
+        assert_eq!(rehearsal.references[0].unresolved, 1);
+        assert!(!review.offerable);
+        let text = serde_json::to_string(&review).map_err(|e| e.to_string())?;
+        assert!(!text.contains("Iracema") && !text.contains("Dom Casmurro"));
+        Ok(())
+    }
+
+    #[test]
+    fn a_recipe_for_another_member_or_header_is_refused() -> Result<(), String> {
+        let rows = "id,titulo\n1,A\n";
+        let dir = tempfile::tempdir().map_err(io_error)?;
+        let batches = Batches::open(dir.path(), 1, true)?;
+        let batch = staged(&batches, &[("obras.csv", rows), ("outra.csv", "x\n1\n")])?;
+        drop(batches);
+        let engine = serde_json::to_string(&Engine::current()).map_err(|e| e.to_string())?;
+        let recipe = |digest: String, header: &str| {
+            let json = format!(
+                r#"{{"recipe":"elzevir-import","version":1,"engine":{engine},
+                "source":{{"members":[{{"sha256":"{digest}","reader":"columns-csv",
+                  "columns":[{{"position":1,"header":"id"}},{{"position":2,"header":"{header}"}}]}}]}},
+                "mapping":{{"subject":1,"columns":[
+                  {{"position":1,"target":"preserve"}},{{"position":2,"target":"Work.title"}}]}}}}"#
+            );
+            ImportRecipe::parse(json.as_bytes()).map_err(|e| e.to_string())
+        };
+        let own = format!("{:x}", sha2::Sha256::digest(rows.as_bytes()));
+        let review = rehearse_in(dir.path(), &batch, recipe(own.clone(), "titulo")?)?;
+        assert!(review.offerable);
+        assert!(rehearse_in(dir.path(), &batch, recipe("0".repeat(64), "titulo")?).is_err());
+        assert!(rehearse_in(dir.path(), &batch, recipe(own, "title")?).is_err());
         Ok(())
     }
 }

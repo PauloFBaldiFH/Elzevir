@@ -713,6 +713,7 @@ async fn change(
             | BatchReply::Registration(_)
             | BatchReply::MixedReview(_)
             | BatchReply::Inspection(_)
+            | BatchReply::Recipe(_)
             | BatchReply::Order(_),
         ) => session.error(
             &state,
