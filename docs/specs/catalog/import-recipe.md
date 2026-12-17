@@ -1,13 +1,15 @@
-# Executable import recipe, version 1 (step 4k)
+# Executable import recipe, version 1 (steps 4k and 4l)
 
-Decision record: [ADR 0015](../../adr/0015-executable-import-recipe.md).
+Decision records: [ADR 0015](../../adr/0015-executable-import-recipe.md)
+(the recipe) and [ADR 0016](../../adr/0016-recipe-catalog-write.md) (the
+first catalog write).
 Inference that feeds it: [structural inventory](structural-inventory.md),
 phases 4a to 4j. Private batches: [universal import](universal-import-v4.md).
 
 A recipe says what a staged source is and where each of its columns goes.
-Step 4k proposes, checks, edits and rehearses recipes. Nothing in this step
-writes to the catalog; step 4l executes a complete recipe through the
-existing executor and matching.
+Step 4k proposes, checks, edits and rehearses recipes without writing to
+the catalog. Step 4l writes the Works and Instances of a complete recipe,
+as described in "Writing a recipe".
 
 ## Document
 
@@ -195,8 +197,77 @@ recipe is refused rather than offered. It holds
 headers and decisions, never cell values, row numbers or counts; the
 rehearsal report is separate and stays private.
 
+## Writing a recipe
+
+Step 4l writes one Work and one Instance for each row of the subject
+member.
+
+1. **What can be written.** The recipe is `complete`, its subject member
+   has a `primary_key`, and a rehearsal of the same `recipe_sha256` on the
+   same batch revision is offerable (no invalid row, no blank or duplicate
+   key, no other key violation). Anything else is refused before the
+   catalog is read. The member is read from the source-set batch, by the
+   digest the recipe names; a set captured for patrons or authorities is
+   refused.
+2. **Records.** Each row becomes a record through the same description
+   mapping as the sheet form, so a recipe and a sheet profile with the same
+   decisions build the same record. Only the native targets of version 1
+   are written. `preserve` columns, columns of other members and rows of
+   other members are not written; the preview and the confirmation give
+   their counts and say that they are not kept once the batch ends
+   (until step 4m).
+3. **Row identity.** The row's identity is the batch origin, the system
+   `tabular.key`, and an external id: the canonical JSON array of
+   `[header, value]` pairs for the key columns, in key order, each value as
+   the rehearsal reads it (after `trim`; a key value is never blank). It is
+   stored in `import_identities` for the Instance the row creates or keeps.
+4. **Matching.** A row with a known identity is never matched again by
+   identifier. Other rows can be matched by ISBN or by ISSN when the recipe
+   maps that identifier; the default is ISBN when mapped, then ISSN, then
+   no matching. On a match, the default keeps the stored record and binds
+   the row identity to it; "create anyway" creates a new record and binds
+   the identity to the new one. A row whose identifier matches more than
+   one stored Instance is refused.
+5. **Preview.** For each row the preview gives one outcome:
+   - `new`: it will be created;
+   - `imported`: its identity is known and every mapped property has the
+     same values on the stored Work and Instance; nothing is written;
+   - `differs`: its identity is known but a mapped property has other
+     values on the stored record (a changed source or a later edit); the
+     row number and the property names are listed, and nothing is written;
+   - `matched`: an identifier match under the chosen rule; the default
+     writes only the identity;
+   - `refused`: the row cannot be written, with its number and reason.
+
+   The preview also shows the first records as they will be written. It
+   returns a stamp over the actor, batch, revision, `recipe_sha256`,
+   member digest, matching choice, page and the catalog evidence it read
+   for each row (identities, identifier candidates and the compared
+   values).
+6. **Confirmation.** Repeating the request with the stamp writes one page
+   of at most 1,024 rows in one writer transaction: the new records, the
+   identities and the cursor in `import_catalog_cursors`. The writer reads
+   the evidence again and refuses the page, writing nothing, when it
+   changed. The cursor's selection digest binds the batch, `recipe_sha256`
+   and the matching choice; another recipe or choice after a committed page
+   is refused. The next preview starts at the cursor.
+7. **Access.** Previewing and confirming need the source inventory
+   permission that staging needs and the cataloguing permission that table
+   batches need. The confirmation records the actor in `audit_log`.
+8. **CLI.** `elzevir import recipe --data-dir DIR --operator N --write ID
+   REVISION FILE` prints the preview and its stamp as JSON; adding
+   `--approve STAMP` confirms the page. Without `--write` the command
+   rehearses, as in step 4k.
+9. **Staff.** The recipe page of an offerable recipe has a "Write to
+   catalog" step with the matching choice, the outcome counts, the
+   `differs` and `refused` rows, the first records and a confirmation
+   button that carries the stamp.
+10. **Search.** Created records are indexed like any catalog record and
+    found by title and by identifier.
+
 ## Out of scope for version 1
 
 Items, holdings, several mapped members, Hubs, authorities, patrons, JSON
 and SQL members, transformations other than `trim`, `null` and `separator`,
-and any catalog write.
+updating a record that `differs`, and keeping `preserve` cells after the
+batch ends.

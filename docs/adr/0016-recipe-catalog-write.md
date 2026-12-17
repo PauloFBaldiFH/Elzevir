@@ -1,8 +1,9 @@
 # ADR 0016: First catalog write from an import recipe
 
-- **Status:** proposed for roadmap step 4l, waiting for Paulo's approval.
-- **Specification:** [executable import recipe](../specs/catalog/import-recipe.md)
-  gets a "Writing a recipe" section once this decision is accepted.
+- **Status:** accepted by Paulo on 2026-12-17 for roadmap step 4l (proposed
+  the same day in PR #1060).
+- **Specification:** [executable import recipe](../specs/catalog/import-recipe.md),
+  section "Writing a recipe".
 - **Basis:** [ADR 0015](0015-executable-import-recipe.md), the roadmap in
   [audit part D](../evidence/import-v4/audit/part-d-roadmap.md), step 4l,
   and finding B-06 in [part B](../evidence/import-v4/audit/part-b-findings.md).
