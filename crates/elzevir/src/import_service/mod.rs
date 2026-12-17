@@ -203,10 +203,8 @@ fn execute_batch(
         BatchCommand::Cancel(id, revision, acknowledge) => {
             cancel(&batches, load(&id)?, revision, acknowledge)
         }
-        BatchCommand::Order(id, revision, pick) => {
-            let batch = load_revision(&id, revision)?;
-            ordering::order(data_dir, live, &batches, &batch, &pick)
-                .map(|order| BatchReply::Order(Box::new(order)))
+        command @ (BatchCommand::Order(..) | BatchCommand::Ordered(..)) => {
+            ordering::run(data_dir, live, &batches, &load_revision, command)
         }
     }
 }
@@ -820,6 +818,13 @@ fn confirm(
     if batch.is_source_set() {
         return Err(BatchError::Conflict(
             "source sets are inventory only".into(),
+        ));
+    }
+    if !batch.ordered.is_empty() {
+        // Its ordered records were created or found with their lines; confirming the rest
+        // would import those again (docs/specs/acquisitions/orders.md, item 15).
+        return Err(BatchError::Conflict(
+            "records of this batch were ordered, so it is not imported".into(),
         ));
     }
     if batch.state != State::Ready {

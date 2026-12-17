@@ -68,7 +68,7 @@ const MAX_FIELDS: usize = 40;
 
 /// The library's rounding of unit prices and the tax value (item 16; Koha:
 /// `OrderPriceRounding`).
-fn rounding(state: &AppState) -> PriceRounding {
+pub(crate) fn rounding(state: &AppState) -> PriceRounding {
     state.inner.config.fund_values.rounding
 }
 
@@ -783,7 +783,7 @@ async fn items_part(
 }
 
 /// Sends `command` as the operator; the writer's answer.
-async fn send(
+pub(crate) async fn send(
     opened: &Opened,
     lines: &Arc<dyn OrderLines>,
     command: LineCommand,
@@ -823,7 +823,7 @@ async fn record(lines: &Arc<dyn OrderLines>, id: InstanceId) -> Result<String, B
 
 /// The operator, the lines and basket `id`, which they may add lines to; the answer that
 /// ends the request otherwise.
-async fn open_basket(
+pub(crate) async fn open_basket(
     state: &AppState,
     headers: &HeaderMap,
     id: i64,

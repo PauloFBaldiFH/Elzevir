@@ -6012,6 +6012,54 @@ order-record-edition = Edição
 order-record-use = Usar este registro
 order-record-duplicates-hint = Use um dos registros listados ou crie o digitado mesmo assim.
 order-record-error-long = Cada campo do registro aceita no máximo 255 caracteres.
+order-file-title = Linhas de um arquivo MARC
+order-file-link = Criar linhas de um arquivo MARC
+order-file-intro = Prepare o arquivo do fornecedor na página de importação, com a regra de correspondência que encontra os registros já catalogados, e revise-o lá. Depois escolha-o aqui: cada registro cria uma linha, ou uma linha por fundo indicado nos seus exemplares.
+order-file-none = Você não tem lote preparado.
+order-file-stage = Preparar um arquivo na página de importação
+order-file-batch = Lote { $id } · { $format }
+order-file-needs-review = revise-o antes na página de importação
+order-file-not-marc = só arquivos MARC criam linhas
+order-file-count = { $count ->
+    [one] O lote tem 1 registro.
+   *[other] O lote tem { $count } registros.
+}
+order-file-ordered = { $count ->
+    [one] 1 deles já foi encomendado e não aparece.
+   *[other] { $count } deles já foram encomendados e não aparecem.
+}
+order-file-review = Revisar o lote
+order-file-other = Escolher outro lote
+order-file-records = Registros
+order-file-pages = Páginas de registros
+order-file-previous = Registros anteriores
+order-file-next = Próximos registros
+order-file-fund = Fundo dos registros cujo arquivo não indica nenhum
+order-file-fund-hint = O código de fundo do arquivo prevalece; um código de fundo que você não pode usar deixa o registro de fora.
+order-file-make = Criar as linhas dos registros marcados
+order-file-target-stored = usa o registro que já está no catálogo
+order-file-target-new = cria o registro junto com a linha
+order-file-target-skipped = não cria linha: o lote não grava registros que sua regra não encontra
+order-file-unreadable = A importação não conseguiu ler este registro.
+order-file-line = { $fund } · { $copies } · { $price }
+order-file-page-fund = o fundo escolhido abaixo
+order-file-no-price = preço incerto
+order-file-problem-uneven = O campo { $tag } não aparece tantas vezes quanto os outros campos mapeados.
+order-file-problem-item-quantity = A quantidade de exemplares “{ $value }” não é um número inteiro a partir de 1.
+order-file-problem-too-many = Os exemplares pedem { $copies } cópias, mais do que uma linha encomenda.
+order-file-problem-fund = Nenhum fundo que você pode usar tem o código “{ $code }”.
+order-file-problem-quantity = A quantidade “{ $value }” não é um número inteiro.
+order-file-problem-price = O preço “{ $value }” não é um número.
+order-file-problem-discount = O desconto “{ $value }” não é uma porcentagem.
+order-file-problem-places = Um exemplar não tem código de biblioteca ou de política de circulação, e a cesta cria os exemplares ao encomendar.
+order-file-problem-no-copies = A cesta cria os exemplares ao encomendar, e o arquivo não traz nenhum para este registro.
+order-file-made = { $count ->
+    [one] 1 linha foi criada.
+   *[other] { $count } linhas foram criadas.
+}
+order-file-left = { $title }: { $reason }
+order-file-fund-missing = Escolha o fundo dos registros cujo arquivo não indica nenhum.
+order-file-stale = O lote mudou desde que esta página foi lida. Escolha-o de novo.
 tool-budgets = Orçamentos
 budgets-title = Orçamentos
 budgets-hint = Um orçamento é o dinheiro de um período, em geral um ano, dividido em fundos. Os fundos dos orçamentos ativos aparecem nos novos pedidos; os fundos de um orçamento travado não podem ser alterados.
