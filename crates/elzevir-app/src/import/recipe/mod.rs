@@ -37,8 +37,27 @@ pub const MAX_NULL_TOKENS: usize = 16;
 pub const MAX_NULL_BYTES: usize = 64;
 
 const PRESERVE: &str = "preserve";
+/// Leaves the column out of the record and of what is kept with it.
+const IGNORE: &str = "ignore";
 const PENDING: &str = "pending";
 const TITLE: &str = "Work.title";
+
+/// The decisions' targets as the description mapping reads them. `ignore` writes
+/// nothing into the description, as `preserve` does; the field review (4h) has no
+/// `ignore`, so the shared mapping is given `preserve` in its place.
+fn description_names(decisions: &[&Decision]) -> Vec<String> {
+    decisions
+        .iter()
+        .map(|d| {
+            if d.target == IGNORE {
+                PRESERVE
+            } else {
+                d.target.as_str()
+            }
+            .to_owned()
+        })
+        .collect()
+}
 
 /// Why a recipe was refused. Variants never carry document text.
 #[derive(Debug, thiserror::Error, PartialEq, Eq)]
@@ -448,7 +467,7 @@ impl Recipe {
         let mut used = BTreeSet::new();
         for decision in decisions {
             let target = decision.target.as_str();
-            if target == PRESERVE || target == PENDING {
+            if matches!(target, PRESERVE | IGNORE | PENDING) {
                 continue;
             }
             if !targets.contains(target) {

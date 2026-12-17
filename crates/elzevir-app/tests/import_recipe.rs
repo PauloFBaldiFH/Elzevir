@@ -298,12 +298,7 @@ fn mapping_covers_the_subject_with_version_one_targets() {
         RecipeError::Mapping(MappingProblem::Coverage)
     );
 
-    for target in [
-        "ignore",
-        "Item.catalog.call_number",
-        "Hub.title",
-        "nonsense",
-    ] {
+    for target in ["Item.catalog.call_number", "Hub.title", "nonsense"] {
         let mut recipe = sample();
         recipe.mapping.columns[3].target = target.into();
         assert_eq!(
@@ -325,6 +320,12 @@ fn mapping_covers_the_subject_with_version_one_targets() {
         recipe.mapping.columns[3].target = target.into();
         recipe.validate().unwrap();
     }
+
+    // `ignore`, like `preserve` and `pending`, may stand on any number of columns.
+    let mut recipe = sample();
+    recipe.mapping.columns[2].target = "ignore".into();
+    recipe.mapping.columns[3].target = "ignore".into();
+    recipe.validate().unwrap();
 }
 
 #[test]

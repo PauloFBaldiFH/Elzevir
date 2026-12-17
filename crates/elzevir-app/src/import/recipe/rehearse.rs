@@ -204,7 +204,7 @@ where
     let status = recipe.status();
     let mut decisions: Vec<_> = recipe.mapping.columns.iter().collect();
     decisions.sort_by_key(|decision| decision.position);
-    let names: Vec<String> = decisions.iter().map(|d| d.target.clone()).collect();
+    let names = super::description_names(&decisions);
     let mapping = match status {
         Status::Complete => Some(
             DescriptionMapping::compile(&names)
