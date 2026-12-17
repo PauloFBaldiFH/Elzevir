@@ -11,6 +11,7 @@ use axum::extract::{Path, Query, State};
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Redirect, Response};
 use elzevir_app::baskets::{BasketId, StoredBasket};
+use elzevir_app::order_line_items::OrderItems;
 use elzevir_app::order_lines::{
     FromSuggestion, FundCheck, FundWarned, LineChangeRefusal, LineCommand, LineId, LineOrder,
     LineOutput, LinesError, OrderLines, StoredLine,
@@ -415,6 +416,8 @@ impl Posted {
             } else {
                 FundCheck::Warn { include_tax }
             },
+            // The form's Item fields come with the next part (item 18).
+            items: OrderItems::Unchecked,
             terms: LineDraft {
                 quantity,
                 list_price,

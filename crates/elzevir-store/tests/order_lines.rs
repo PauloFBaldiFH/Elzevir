@@ -17,17 +17,21 @@ use elzevir_app::currencies::{
     Currencies, CurrenciesError, CurrencyChangeRefusal, CurrencyCommand,
 };
 use elzevir_app::history::{Change, HistoryReader, entry};
+use elzevir_app::item_deletion::DeleteRefusal;
+use elzevir_app::items::ItemFields;
 use elzevir_app::material::ContentKind;
+use elzevir_app::order_line_items::{ItemsRefusal, LineCopies, ON_ORDER, OrderItems};
 use elzevir_app::order_lines::{
     FromSuggestion, FundCheck, FundWarned, LineChangeRefusal, LineCommand, LineId, LineOrder,
     LineOutput, LinesError, OrderLines,
 };
 use elzevir_app::order_record::ShortRecord;
 use elzevir_app::purchase_suggestions::SuggestionId;
+use elzevir_app::serial_items::ItemsProblem;
 use elzevir_app::staff::{Permission, StaffId};
 use elzevir_app::vendors::{VendorCommand, VendorId, VendorOutput, Vendors};
 use elzevir_domain::acquisitions::amount::{Amount, DecimalMark};
-use elzevir_domain::acquisitions::basket::BasketDraft;
+use elzevir_domain::acquisitions::basket::{BasketDraft, ItemsMade};
 use elzevir_domain::acquisitions::budget::BudgetId;
 use elzevir_domain::acquisitions::currency::CurrencyCode;
 use elzevir_domain::acquisitions::fund::{FundId, Percent};
@@ -36,7 +40,8 @@ use elzevir_domain::acquisitions::purchasing::Purchasing;
 use elzevir_domain::acquisitions::rate::{Discount, TaxRate};
 use elzevir_domain::acquisitions::totals::{Balance, FundWarning, LineState, PriceRounding};
 use elzevir_domain::acquisitions::vendor::Vendor;
-use elzevir_domain::catalog::InstanceId;
+use elzevir_domain::barcode::AutoBarcode;
+use elzevir_domain::catalog::{BranchId, InstanceId, PolicyId};
 use elzevir_domain::statement::{EntityKind, EntityRef};
 use elzevir_store::{ElzevirHandler, ElzevirStore, StoreConfig};
 use jiff::civil::{Date, date};
@@ -176,6 +181,7 @@ fn order(fund: i64, quantity: u16) -> LineOrder {
         fund: FundId(fund),
         currency: None,
         fund_check: FundCheck::Confirmed,
+        items: OrderItems::Unchecked,
         terms: LineDraft {
             quantity,
             list_price: amount("20"),
@@ -721,4 +727,201 @@ fn a_line_past_its_fund_s_limits_waits_for_confirmation() {
         )
         .unwrap();
     saved(edit(warned(false, 1)));
+}
+
+/// Copies of branch 1 under policy 1, numbered from `barcode` when one is typed.
+fn copies(barcode: Option<&str>) -> LineCopies {
+    LineCopies {
+        fields: ItemFields {
+            barcode: barcode.map(str::to_owned),
+            inventory_number: None,
+            home_branch: BranchId(1),
+            holding_branch: BranchId(1),
+            policy: PolicyId(1),
+            call_number: Some("869.3 R766".to_owned()),
+            location: None,
+            collection: None,
+            copy_number: None,
+            price: None,
+        },
+        auto_barcode: AutoBarcode::Off,
+        acquired_on: TODAY,
+    }
+}
+
+fn with_items(quantity: u16, library: ItemsMade, copies: Option<LineCopies>) -> LineOrder {
+    LineOrder {
+        items: OrderItems::Checked { library, copies },
+        ..order(1, quantity)
+    }
+}
+
+/// The barcode, status and acquisition day of line `line`'s Items.
+fn line_items(library: &Library, line: LineId) -> Vec<(Option<String>, i64, String)> {
+    let connection = library.connection();
+    let mut statement = connection
+        .prepare(
+            "SELECT i.barcode, i.not_for_loan, i.acquired_on FROM order_line_items o
+             JOIN items i ON i.id = o.item_id WHERE o.line_id = ?1 ORDER BY i.id",
+        )
+        .unwrap();
+    statement
+        .query_map([line.0], |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)))
+        .unwrap()
+        .collect::<Result<_, _>>()
+        .unwrap()
+}
+
+/// A library with a branch and a policy for Items.
+fn library_with_places() -> Library {
+    let library = library();
+    library
+        .connection()
+        .execute_batch(
+            "INSERT INTO branches (id, name) VALUES (1, 'Central');
+             INSERT INTO circulation_policies (id, name) VALUES (1, 'Empréstimo');",
+        )
+        .unwrap();
+    library
+}
+
+fn on_order(barcode: Option<&str>) -> (Option<String>, i64, String) {
+    (
+        barcode.map(str::to_owned),
+        ON_ORDER,
+        "2027-03-10".to_owned(),
+    )
+}
+
+#[test]
+fn a_line_ordered_makes_its_items_on_order() {
+    let library = library_with_places();
+    // The basket names no moment: the library's, on ordering, asks for the fields.
+    assert_eq!(
+        refusal(add(
+            &library,
+            library.buyer,
+            with_items(2, ItemsMade::Ordering, None)
+        )),
+        LineChangeRefusal::Items(ItemsRefusal::Missing)
+    );
+    let line = saved(add(
+        &library,
+        library.buyer,
+        with_items(2, ItemsMade::Ordering, Some(copies(Some("A100")))),
+    ));
+    assert_eq!(
+        line_items(&library, line),
+        [on_order(Some("A100")), on_order(Some("A101"))]
+    );
+    // A barcode another Item has refuses the whole line.
+    assert_eq!(
+        refusal(add(
+            &library,
+            library.buyer,
+            with_items(1, ItemsMade::Ordering, Some(copies(Some("a101")))),
+        )),
+        LineChangeRefusal::Items(ItemsRefusal::BarcodeTaken)
+    );
+    // A place the catalog does not have is the grid's refusal.
+    let mut nowhere = copies(None);
+    nowhere.fields.home_branch = BranchId(9);
+    assert!(matches!(
+        refusal(add(
+            &library,
+            library.buyer,
+            with_items(1, ItemsMade::Ordering, Some(nowhere)),
+        )),
+        LineChangeRefusal::Items(ItemsRefusal::Copies(ItemsProblem::Place { .. }))
+    ));
+
+    // On receiving, a line makes none and refuses fields for them.
+    assert_eq!(
+        refusal(add(
+            &library,
+            library.buyer,
+            with_items(1, ItemsMade::Receiving, Some(copies(None))),
+        )),
+        LineChangeRefusal::Items(ItemsRefusal::NotNow)
+    );
+    let later = saved(add(
+        &library,
+        library.buyer,
+        with_items(1, ItemsMade::Receiving, None),
+    ));
+    assert!(line_items(&library, later).is_empty());
+}
+
+#[test]
+fn an_edit_adds_items_and_a_removal_deletes_them() {
+    let library = library_with_places();
+    let line = saved(add(
+        &library,
+        library.buyer,
+        with_items(2, ItemsMade::Ordering, Some(copies(Some("A100")))),
+    ));
+    // An edit makes the copies added, never orders fewer than the Items made.
+    let edit = |order: LineOrder| {
+        library.store.change_lines(
+            library.buyer,
+            LineCommand::Edit {
+                id: line,
+                row_version: 1,
+                order,
+                rounding: PriceRounding::Exact,
+            },
+        )
+    };
+    assert_eq!(
+        refusal(edit(with_items(1, ItemsMade::Ordering, None))),
+        LineChangeRefusal::Items(ItemsRefusal::BelowItems { items: 2 })
+    );
+    saved(edit(with_items(3, ItemsMade::Ordering, Some(copies(None)))));
+    assert_eq!(
+        line_items(&library, line),
+        [
+            on_order(Some("A100")),
+            on_order(Some("A101")),
+            on_order(None)
+        ]
+    );
+
+    // Removing the line deletes its Items, unless the catalog keeps one.
+    library
+        .connection()
+        .execute_batch(
+            "INSERT INTO patron_categories (id, name, enrolment_months) VALUES (1, 'Leitores', 12);
+             INSERT INTO patrons (id, cardnumber, surname, branch_id, category_id, enrolled, expires)
+                 VALUES (5, 'L-5', 'Fictícia', 1, 1, '2027-01-01', '2028-01-01');
+             INSERT INTO holds (patron_id, instance_id, item_id, pickup_id, priority, placed_on,
+                                created_at, item_level)
+                 SELECT 5, instance_id, id, 1, 1, '2027-03-10', '2027-03-10', 1
+                 FROM items WHERE barcode = 'A101';",
+        )
+        .unwrap();
+    let remove = || {
+        library.store.change_lines(
+            library.buyer,
+            LineCommand::Remove {
+                id: line,
+                row_version: 2,
+                at: noon(),
+            },
+        )
+    };
+    assert_eq!(
+        refusal(remove()),
+        LineChangeRefusal::Items(ItemsRefusal::Kept(DeleteRefusal::HasHolds))
+    );
+    assert_eq!(line_items(&library, line).len(), 3);
+    library
+        .connection()
+        .execute("DELETE FROM holds", [])
+        .unwrap();
+    assert!(matches!(remove(), Ok(LineOutput::Removed(_))));
+    let left: i64 = library
+        .connection()
+        .query_row("SELECT count(*) FROM items", [], |row| row.get(0))
+        .unwrap();
+    assert_eq!(left, 0);
 }

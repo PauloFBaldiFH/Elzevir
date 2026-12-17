@@ -9,13 +9,14 @@
 use elzevir_app::baskets::BasketId;
 use elzevir_app::commands::{WriteCommand, WriteOutput, WriteRefusal};
 use elzevir_app::order_lines::{
-    FundCheck, FundLineCost, FundWarned, LineChangeRefusal, LineCommand, LineId, LineOrder,
-    LineOutput, LinesError, OrderLines, StoredLine, SuggestionToOrder,
+    FromSuggestion, FundCheck, FundLineCost, FundWarned, LineChangeRefusal, LineCommand, LineId,
+    LineOrder, LineOutput, LinesError, OrderLines, StoredLine, SuggestionToOrder,
 };
 use elzevir_app::purchase_suggestions::SuggestionId;
 use elzevir_app::staff::StaffId;
 use elzevir_app::suggestion_cost::{CostChoices, FundChoice};
 use elzevir_domain::acquisitions::amount::Amount;
+use elzevir_domain::acquisitions::basket::ItemsMade;
 use elzevir_domain::acquisitions::budget::BudgetId;
 use elzevir_domain::acquisitions::currency::{CurrencyCode, CurrencyState, ExchangeRate};
 use elzevir_domain::acquisitions::fund::FundId;
@@ -30,6 +31,7 @@ use rusqlite::types::{Type, Value};
 use rusqlite::{Connection, OptionalExtension, Row, params_from_iter};
 
 use crate::baskets::{Manager, closed_day, day};
+use crate::order_line_items::{self, Moment};
 use crate::{CommandFailed, ElzevirStore, StoreError, SubmitError, WriteTx};
 use crate::{order_line_funds, order_line_suggestions};
 
@@ -56,30 +58,19 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &LineCommand) -> Checked<WriteOut
             today,
             suggestion,
         } => {
-            let (facts, closed) = basket_facts(connection, *basket, manager.as_ref())?;
-            if closed {
-                return Err(refused(LineChangeRefusal::BasketClosed));
-            }
-            if let Some(from) = suggestion {
-                order_line_suggestions::check(connection, from)?;
-            }
-            let exists: bool = connection
-                .query_row(
-                    "SELECT EXISTS(SELECT 1 FROM instances WHERE id = ?1)",
-                    [instance.0],
-                    |row| row.get(0),
-                )
-                .map_err(storage)?;
-            if !exists {
-                return Err(refused(LineChangeRefusal::UnknownInstance(*instance)));
-            }
+            let facts = open_basket(connection, *basket, manager.as_ref(), suggestion.as_ref())?;
+            check_instance(connection, *instance)?;
             let priced = priced(connection, tx.actor(), &facts, order, None, *rounding)?;
             check_limits(connection, &priced, order.fund_check, *rounding, None)?;
             let id = insert(connection, *basket, *instance, &priced, tx.actor(), *today)?;
-            if let Some(from) = suggestion {
-                order_line_suggestions::order(connection, tx.actor(), id, *instance, from)?;
-            }
-            LineOutput::Saved { id, row_version: 1 }
+            completed(
+                tx,
+                &facts,
+                id,
+                *instance,
+                (order, &priced),
+                suggestion.as_ref(),
+            )?
         }
         LineCommand::AddWithRecord {
             basket,
@@ -89,13 +80,7 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &LineCommand) -> Checked<WriteOut
             today,
             suggestion,
         } => {
-            let (facts, closed) = basket_facts(connection, *basket, manager.as_ref())?;
-            if closed {
-                return Err(refused(LineChangeRefusal::BasketClosed));
-            }
-            if let Some(from) = suggestion {
-                order_line_suggestions::check(connection, from)?;
-            }
+            let facts = open_basket(connection, *basket, manager.as_ref(), suggestion.as_ref())?;
             // Priced first: a refused line is answered before the record is built.
             let priced = priced(connection, tx.actor(), &facts, order, None, *rounding)?;
             check_limits(connection, &priced, order.fund_check, *rounding, None)?;
@@ -105,10 +90,14 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &LineCommand) -> Checked<WriteOut
                     failure => failure,
                 })?;
             let id = insert(connection, *basket, instance, &priced, tx.actor(), *today)?;
-            if let Some(from) = suggestion {
-                order_line_suggestions::order(connection, tx.actor(), id, instance, from)?;
-            }
-            LineOutput::Saved { id, row_version: 1 }
+            completed(
+                tx,
+                &facts,
+                id,
+                instance,
+                (order, &priced),
+                suggestion.as_ref(),
+            )?
         }
         LineCommand::Edit {
             id,
@@ -127,6 +116,12 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &LineCommand) -> Checked<WriteOut
             )?;
             check_limits(connection, &priced, order.fund_check, *rounding, Some(*id))?;
             update(connection, *id, &priced)?;
+            // A line whose record was deleted makes no more Items.
+            if let Some(instance) = current.instance {
+                let quantity = priced.terms.quantity;
+                let moment = current.basket.items;
+                order_line_items::make(tx, moment, *id, instance, &order.items, quantity)?;
+            }
             LineOutput::Saved {
                 id: *id,
                 row_version: row_version + 1,
@@ -138,6 +133,7 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &LineCommand) -> Checked<WriteOut
             at,
         } => {
             current(connection, *id, *row_version, manager.as_ref())?;
+            order_line_items::delete_with(tx, *id)?;
             order_line_suggestions::unorder(connection, tx.actor(), *id, at)?;
             connection
                 .execute("DELETE FROM order_lines WHERE id = ?1", [id.0])
@@ -148,10 +144,63 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &LineCommand) -> Checked<WriteOut
     Ok(WriteOutput::OrderLines(output))
 }
 
+/// Refuses a record that does not exist.
+fn check_instance(connection: &Connection, instance: InstanceId) -> Checked<()> {
+    let exists: bool = connection
+        .query_row(
+            "SELECT EXISTS(SELECT 1 FROM instances WHERE id = ?1)",
+            [instance.0],
+            |row| row.get(0),
+        )
+        .map_err(storage)?;
+    if exists {
+        Ok(())
+    } else {
+        Err(refused(LineChangeRefusal::UnknownInstance(instance)))
+    }
+}
+
+/// The facts of an open basket that `manager` may manage, the suggestion `from` checked.
+fn open_basket(
+    connection: &Connection,
+    basket: BasketId,
+    manager: Option<&Manager>,
+    from: Option<&FromSuggestion>,
+) -> Checked<BasketFacts> {
+    let (facts, closed) = basket_facts(connection, basket, manager)?;
+    if closed {
+        return Err(refused(LineChangeRefusal::BasketClosed));
+    }
+    if let Some(from) = from {
+        order_line_suggestions::check(connection, from)?;
+    }
+    Ok(facts)
+}
+
+/// A new line `id` of `instance` stored: its Items made (item 18) and its suggestion
+/// ordered (item 14).
+fn completed(
+    tx: &WriteTx<'_>,
+    facts: &BasketFacts,
+    id: LineId,
+    instance: InstanceId,
+    (order, priced): (&LineOrder, &Priced),
+    from: Option<&FromSuggestion>,
+) -> Checked<LineOutput> {
+    let quantity = priced.terms.quantity;
+    order_line_items::make(tx, facts.items, id, instance, &order.items, quantity)?;
+    if let Some(from) = from {
+        order_line_suggestions::order(tx.connection(), tx.actor(), id, instance, from)?;
+    }
+    Ok(LineOutput::Saved { id, row_version: 1 })
+}
+
 /// What a line reads of its basket.
 struct BasketFacts {
     vendor: i64,
     standing: bool,
+    /// When it makes its lines' Items (item 18).
+    items: Moment,
 }
 
 /// Refuses an unknown basket and one that `manager` may not manage; the basket's facts
@@ -163,7 +212,8 @@ fn basket_facts(
 ) -> Checked<(BasketFacts, bool)> {
     let found = connection
         .query_row(
-            "SELECT vendor_id, standing, creator_id, closed_on FROM baskets WHERE id = ?1",
+            "SELECT vendor_id, standing, creator_id, closed_on, items_made FROM baskets
+             WHERE id = ?1",
             [id.0],
             |row| {
                 Ok((
@@ -171,12 +221,13 @@ fn basket_facts(
                     row.get::<_, bool>(1)?,
                     row.get::<_, Option<i64>>(2)?.map(StaffId),
                     row.get::<_, Option<String>>(3)?.is_some(),
+                    row.get::<_, Option<String>>(4)?,
                 ))
             },
         )
         .optional()
         .map_err(storage)?;
-    let Some((vendor, standing, creator, closed)) = found else {
+    let Some((vendor, standing, creator, closed, items_made)) = found else {
         return Err(refused(LineChangeRefusal::UnknownBasket(id)));
     };
     if let Some(manager) = manager
@@ -184,12 +235,24 @@ fn basket_facts(
     {
         return Err(refused(LineChangeRefusal::NotYours));
     }
-    Ok((BasketFacts { vendor, standing }, closed))
+    let items = Moment {
+        basket: items_made.as_deref().and_then(ItemsMade::from_name),
+        standing,
+    };
+    Ok((
+        BasketFacts {
+            vendor,
+            standing,
+            items,
+        },
+        closed,
+    ))
 }
 
 /// What a change reads of a stored line.
 struct Current {
     basket: BasketFacts,
+    instance: Option<InstanceId>,
     fund: FundId,
     currency: Option<CurrencyCode>,
 }
@@ -204,8 +267,8 @@ fn current(
 ) -> Checked<Current> {
     let stored = connection
         .query_row(
-            "SELECT basket_id, fund_id, currency, status, row_version FROM order_lines
-             WHERE id = ?1",
+            "SELECT basket_id, fund_id, currency, status, row_version, instance_id
+             FROM order_lines WHERE id = ?1",
             [id.0],
             |row| {
                 Ok((
@@ -214,12 +277,13 @@ fn current(
                     row.get::<_, Option<String>>(2)?,
                     row.get::<_, String>(3)?,
                     row.get::<_, i64>(4)?,
+                    row.get::<_, Option<i64>>(5)?.map(InstanceId),
                 ))
             },
         )
         .optional()
         .map_err(storage)?;
-    let Some((basket_id, fund, currency, status, stored_version)) = stored else {
+    let Some((basket_id, fund, currency, status, stored_version, instance)) = stored else {
         return Err(refused(LineChangeRefusal::Unknown(id)));
     };
     let (basket, closed) = basket_facts(connection, basket_id, manager)?;
@@ -237,6 +301,7 @@ fn current(
         .transpose()?;
     Ok(Current {
         basket,
+        instance,
         fund,
         currency,
     })

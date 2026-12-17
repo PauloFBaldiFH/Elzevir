@@ -5947,6 +5947,11 @@ order-line-warning-over-available = Esta linha custa mais do que resta no fundo 
 order-line-warning-over-percent = Com esta linha, o fundo passa de { $percent }% do que recebeu.
 order-line-warning-over-amount = Com esta linha, o fundo passa do valor de alerta de { $amount }.
 order-line-save-anyway = Salvar mesmo assim
+order-line-items-missing = Esta cesta cria os exemplares no pedido: preencha os campos dos exemplares.
+order-line-items-not-now = Esta cesta não cria exemplares no pedido, então a linha não leva campos de exemplares.
+order-line-items-below = A linha já criou { $items } exemplares: não pode encomendar menos.
+order-line-items-barcode-taken = Outro exemplar tem este código de barras.
+order-line-items-kept = Um exemplar desta linha não pode ser excluído, então a linha fica.
 order-line-suggestions = Sugestões aceitas
 order-line-suggestion-copies = { $count ->
     [one] { $count } exemplar
