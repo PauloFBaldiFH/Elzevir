@@ -48,6 +48,10 @@ pub enum ProjectionError {
     /// A draft recipe is never written.
     #[error("the recipe is a draft")]
     Draft,
+    /// This build reads link mappings but does not write them yet, so a
+    /// recipe with links is not written rather than written without them.
+    #[error("this build does not write the links of a recipe yet")]
+    LinksNotWritten,
     /// The decoded header of the item member differs from the recipe.
     #[error("the header of the item member differs from the recipe")]
     ItemHeader,
@@ -218,6 +222,9 @@ impl<'r> Projector<'r> {
         if recipe.status() != Status::Complete {
             return Err(ProjectionError::Draft);
         }
+        if !recipe.links().is_empty() {
+            return Err(ProjectionError::LinksNotWritten);
+        }
         let subject = recipe
             .mapping
             .subject
@@ -246,7 +253,9 @@ impl<'r> Projector<'r> {
             targets: decisions
                 .iter()
                 .map(|decision| decision.target.as_str())
-                .filter(|name| !matches!(*name, PRESERVE | IGNORE) && !is_item_target(name))
+                .filter(|name| {
+                    !matches!(*name, PRESERVE | IGNORE | super::LINK) && !is_item_target(name)
+                })
                 .map(str::to_owned)
                 .collect(),
             item_fields: item_fields(&recipe.mapping.columns),

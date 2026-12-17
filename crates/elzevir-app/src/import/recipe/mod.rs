@@ -1,10 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Executable import recipe, versions 1 (ADR 0015, step 4k) and 2 (ADR 0018,
-//! step 4n).
+//! Executable import recipe, versions 1 (ADR 0015, step 4k), 2 (ADR 0018,
+//! step 4n) and 3 (ADR 0019, step 4n, increment 2).
 //!
 //! A recipe states what a staged tabular source is and where each column of
 //! its subject member goes. Version 2 also says where the columns of its
-//! Items go, on the subject member or on one item member. This module parses, validates and writes the
+//! Items go, on the subject member or on one item member, and version 3 where
+//! each title's contributions, subjects and place are. This module parses,
+//! validates and writes the
 //! canonical form, and checks a recipe against the decoded headers of a
 //! batch. It reads no rows and writes nothing to the catalog.
 use super::evidence::{self, keys::pass};
@@ -15,8 +17,11 @@ use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use std::collections::BTreeSet;
 
+pub use links::{LINK, LinkMapping, LinkProblem, VERSION_LINKS};
+
 pub mod convert;
 pub mod item_write;
+pub mod links;
 pub mod project;
 pub mod propose;
 pub mod rehearse;
@@ -78,7 +83,7 @@ fn description_names(decisions: &[&Decision]) -> Vec<String> {
     decisions
         .iter()
         .map(|d| {
-            if d.target == IGNORE || is_item_target(&d.target) {
+            if matches!(d.target.as_str(), IGNORE | LINK) || is_item_target(&d.target) {
                 PRESERVE
             } else {
                 d.target.as_str()
@@ -154,6 +159,9 @@ pub enum RecipeError {
     /// The Items of a version 2 recipe are not mapped as the format requires.
     #[error("items: {0}")]
     Items(ItemProblem),
+    /// The link mappings of a version 3 recipe break a rule.
+    #[error("links: {0}")]
+    Links(LinkProblem),
     /// A member is not among the batch's verified members.
     #[error("member {member} is not in the batch")]
     MissingMember {
@@ -232,7 +240,7 @@ pub enum MappingProblem {
 #[derive(Debug, thiserror::Error, PartialEq, Eq, Clone, Copy)]
 pub enum ItemProblem {
     /// A version 1 recipe names Items.
-    #[error("Item targets and an item member need version 2")]
+    #[error("Item targets and an item member need version 2 or 3")]
     NeedsVersionTwo,
     /// A version 2 recipe names no Item target and no item member.
     #[error("a version 2 recipe maps Items")]
@@ -273,13 +281,14 @@ pub enum Format {
     ElzevirImport,
 }
 
-/// Executable import recipe, version 1 or 2.
+/// Executable import recipe, version 1, 2 or 3.
 #[derive(Deserialize, Serialize, Debug, Clone, PartialEq, Eq)]
 #[serde(deny_unknown_fields)]
 pub struct Recipe {
     /// Always [`Format::ElzevirImport`].
     pub recipe: Format,
-    /// [`VERSION_ITEMS`] when Items are mapped, otherwise [`VERSION`].
+    /// [`VERSION_LINKS`] when links are mapped, else [`VERSION_ITEMS`] when
+    /// Items are, otherwise [`VERSION`].
     pub version: u8,
     /// Versions the recipe was reviewed under.
     pub engine: Engine,
@@ -431,6 +440,9 @@ pub struct Mapping {
     /// Version 2: the member whose rows each describe one Item.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub items: Option<ItemMapping>,
+    /// Version 3: where each title's contributions, subjects and place are.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub links: Option<Vec<LinkMapping>>,
 }
 
 /// Decisions for the item member of a version 2 recipe.
@@ -450,7 +462,7 @@ pub struct ItemMapping {
 pub struct Decision {
     /// 1-based column of the subject member.
     pub position: usize,
-    /// A native target, `preserve`, `ignore` or `pending`.
+    /// A native target, `preserve`, `ignore`, `link` or `pending`.
     pub target: String,
 }
 
@@ -500,7 +512,7 @@ impl Recipe {
     /// # Errors
     /// Returns the first rule the recipe breaks.
     pub fn validate(&self) -> Result<(), RecipeError> {
-        if !matches!(self.version, VERSION | VERSION_ITEMS) {
+        if !matches!(self.version, VERSION | VERSION_ITEMS | VERSION_LINKS) {
             return Err(RecipeError::Version {
                 found: self.version,
             });
@@ -525,6 +537,7 @@ impl Recipe {
         }
         self.validate_mapping()?;
         self.validate_items()?;
+        self.validate_links()?;
         let written = self.canonical()?;
         if written.len() > MAX_BYTES {
             return Err(RecipeError::TooLarge);
@@ -546,13 +559,15 @@ impl Recipe {
             return Err(RecipeError::Mapping(MappingProblem::Coverage));
         }
         let mut targets: BTreeSet<String> = description_targets().into_iter().collect();
-        if self.version == VERSION_ITEMS {
+        if self.version >= VERSION_ITEMS {
             targets.extend(item_targets());
         }
         let mut used = BTreeSet::new();
         for decision in decisions {
             let target = decision.target.as_str();
-            if matches!(target, PRESERVE | IGNORE | PENDING) {
+            if matches!(target, PRESERVE | IGNORE | PENDING)
+                || (target == LINK && self.version == VERSION_LINKS)
+            {
                 continue;
             }
             if !targets.contains(target) {
@@ -583,7 +598,7 @@ impl Recipe {
                 _ => Ok(()),
             };
         };
-        if self.version != VERSION_ITEMS {
+        if self.version == VERSION {
             return problem(ItemProblem::NeedsVersionTwo);
         }
         if on_subject {
@@ -627,7 +642,12 @@ impl Recipe {
     /// Whether this valid recipe maps Items.
     #[must_use]
     pub fn has_items(&self) -> bool {
-        self.version == VERSION_ITEMS
+        self.mapping.items.is_some()
+            || self
+                .mapping
+                .columns
+                .iter()
+                .any(|decision| is_item_target(&decision.target))
     }
 
     /// Whether this valid recipe is still a draft.
@@ -639,6 +659,7 @@ impl Recipe {
             .iter()
             .chain(item_decisions)
             .any(|d| d.target == PENDING)
+            || self.links().iter().any(LinkMapping::pending)
             || !decisions.iter().any(|d| d.target == TITLE)
         {
             Status::Draft

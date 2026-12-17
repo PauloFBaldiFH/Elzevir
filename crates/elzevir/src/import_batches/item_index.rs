@@ -482,6 +482,7 @@ mod tests {
                     member: 2,
                     columns: decisions(&["ignore", "ignore", "Item.catalog.barcode"]),
                 }),
+                links: None,
             },
         }
     }

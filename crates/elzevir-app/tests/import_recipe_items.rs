@@ -74,6 +74,7 @@ fn with_item_member() -> Recipe {
                     "preserve",
                 ]),
             }),
+            links: None,
         },
     }
 }
@@ -92,6 +93,7 @@ fn on_subject() -> Recipe {
         subject: 1,
         columns: decisions(&["preserve", "Work.title", "Item.catalog.barcode"]),
         items: None,
+        links: None,
     };
     recipe
 }

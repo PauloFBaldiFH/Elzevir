@@ -11,17 +11,23 @@ the code, CLI, Staff, search test and MARC export test are merged.
 
 - PR 1133 (merged): ADR 0019, proposed.
 - Paulo approved ADR 0019 on 2026-12-17 21:32Z, in the main chat.
-- Branch `claude/import-recipe-links-spec`: ADR accepted, spec section
+- PR 1141 (`claude/import-recipe-links-spec`): ADR accepted, spec section
   "Writing links".
+- Branch `claude/import-recipe-links-parse` (on top of 1141): `mapping.links`
+  parsed and validated in `crates/elzevir-app/src/import/recipe/links.rs`,
+  decision `link`, `Status::Draft` for a subject mapping without a
+  thesaurus; `Projector::new` refuses a recipe with links
+  (`ProjectionError::LinksNotWritten`) until step 3 below lands. Tests:
+  `crates/elzevir-app/tests/import_recipe_links.rs`.
 
 ## Next
 
-1. Recipe version 3 parsing and validation of `mapping.links`.
-2. Rehearsal counts per link mapping.
-3. Projection into `NewRecord.contributions`, `subjects` and
-   `NewInstance.place`; `differs` on links.
-4. Link index for N:1 and N:N, beside the item index.
-5. CLI and Staff parts; search and MARC export tests. Delete this file in
+1. Rehearsal counts per link mapping.
+2. Projection into `NewRecord.contributions`, `subjects` and
+   `NewInstance.place`; `differs` on links. Remove
+   `ProjectionError::LinksNotWritten` here.
+3. Link index for N:1 and N:N, beside the item index.
+4. CLI and Staff parts; search and MARC export tests. Delete this file in
    the last pull request.
 
 ## Decisions
@@ -46,4 +52,5 @@ the code, CLI, Staff, search test and MARC export test are merged.
 
 ```sh
 cargo xtask ci
+CARGO_INCREMENTAL=0 cargo test -p elzevir-app --test 'import_recipe*'
 ```
