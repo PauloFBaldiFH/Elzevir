@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The late orders page through the running server
-//! (docs/specs/acquisitions/late-orders.md, items 5, 6 and 8).
+//! (docs/specs/acquisitions/late-orders.md, items 5 to 8).
 #![expect(
     clippy::unwrap_used,
     clippy::panic,
@@ -437,6 +437,82 @@ fn staff_who_manage_the_basket_change_the_expected_date() {
     );
     assert_status(&complete, 422);
     assert_has(body(&complete), "no longer waiting for copies");
+}
+
+#[test]
+fn the_ticked_lines_export_as_csv() {
+    let data = tempfile::tempdir().unwrap();
+    library(data.path());
+    let (_server, address) = start(data.path());
+    let page = "/equipe/aquisicao/pedidos-atrasados";
+    let alfa = id_of(data.path(), "Agência Alfa");
+    let reader = sign_in(address, "leitura");
+    let receiver = sign_in(address, "recebimento");
+
+    let listed = get(address, &receiver, page);
+    assert!(
+        !body(&listed).contains("todas=1"),
+        "tick all needs a vendor"
+    );
+    let chosen = get(address, &receiver, &format!("{page}?fornecedor={alfa}"));
+    let tick_all = format!("{page}?atraso=&#38;de=&#38;ate=&#38;fornecedor={alfa}&#38;todas=1");
+    assert_has(body(&chosen), &tick_all);
+    let ticked = get(address, &receiver, &tick_all.replace("&#38;", "&"));
+    assert_has(
+        body(&ticked),
+        "value=\"1\" form=\"late-orders-export\" checked",
+    );
+    let token = csrf(body(&listed));
+    let action = format!("{page}/csv?atraso=&de=&ate=&fornecedor=");
+
+    assert_status(&post(address, &reader, &action, &[("csrf", &token)]), 403);
+    let none = post(address, &receiver, &action, &[("csrf", &token)]);
+    assert_status(&none, 422);
+    assert_has(body(&none), "Tick at least one line to export.");
+
+    let exported = post(
+        address,
+        &receiver,
+        &action,
+        &[
+            ("csrf", &token),
+            ("linha", "2"),
+            ("linha", "1"),
+            ("linha", "3"),
+        ],
+    );
+    assert_status(&exported, 200);
+    assert_has(&exported, "attachment; filename=\"late-orders.csv\"");
+    let rows: Vec<&str> = body(&exported).lines().collect();
+    assert_eq!(rows.len(), 4, "{rows:?}");
+    assert_eq!(
+        rows[0],
+        "Order date,Estimated delivery date,Vendor,Information,Total cost,Basket,\
+         Claims count,Claimed date,Internal note,Vendor note,ISBN"
+    );
+    let beta = id_of(data.path(), "Livraria Beta");
+    assert!(rows[1].starts_with("2020-01-10 ("), "{}", rows[1]);
+    assert!(
+        rows[1].ends_with(&format!(
+            "2020-01-10,Livraria Beta ({beta}),Atlas fictício,\
+             20.00 x 2 = 40.00 (Livros),Cesta 2 (2),0,,Nota interna,,"
+        )),
+        "{}",
+        rows[1]
+    );
+    assert!(
+        rows[2].ends_with(&format!(
+            "2020-01-20,Agência Alfa ({alfa}),\
+             Romance fictício Published by: Editora Fictícia.,\
+             20.00 x 3 = 60.00 (Livros),Cesta 1 (1),0,,Nota interna,,9788500000000"
+        )),
+        "{}",
+        rows[2]
+    );
+    assert_eq!(
+        rows[3], ",,Total orders in late,2",
+        "the received line is left out"
+    );
 }
 
 fn id_of(data: &Path, name: &str) -> String {

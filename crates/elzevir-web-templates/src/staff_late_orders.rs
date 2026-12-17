@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! The late orders page (docs/specs/acquisitions/late-orders.md, items 5 and 6): the
-//! filter form, the late lines with Koha's columns and their totals, and the expected
-//! date's field on each line.
+//! The late orders page (docs/specs/acquisitions/late-orders.md, items 5 to 7): the
+//! filter form, the late lines with Koha's columns and their totals, the expected date's
+//! field on each line, and the tick boxes of the CSV export.
 
 use askama::Template;
 
@@ -23,6 +23,8 @@ pub struct LateVendorChoice {
 pub struct LateOrderRow {
     /// The line's number.
     pub line: i64,
+    /// Whether its tick box starts ticked.
+    pub ticked: bool,
     /// The version the expected date's form names.
     pub row_version: i64,
     /// The basket's closing day with the days since.
@@ -95,4 +97,6 @@ pub struct StaffLateOrders<'a> {
     pub changes_dates: bool,
     /// The filter as a query string, for the forms to come back to the same list.
     pub filter: String,
+    /// With a vendor chosen, the address that lists its lines all ticked (item 5).
+    pub tick_all: Option<String>,
 }

@@ -1,12 +1,14 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! The late orders page (docs/specs/acquisitions/late-orders.md, items 5, 6 and 8): the
-//! lines of closed baskets still waiting for copies, filtered by delay, expected window and
-//! vendor, with the expected date's field for staff who may manage the basket.
+//! The late orders page (docs/specs/acquisitions/late-orders.md, items 5 to 8): the lines
+//! of closed baskets still waiting for copies, filtered by delay, expected window and
+//! vendor, with the expected date's field for staff who may manage the basket, and the
+//! ticked lines exported as CSV.
 
+use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use axum::extract::{Query, State};
-use axum::http::{HeaderMap, StatusCode};
+use axum::http::{HeaderMap, StatusCode, header};
 use axum::response::{IntoResponse, Redirect, Response};
 use axum::routing::{get, post};
 use axum::{Form, Router};
@@ -26,6 +28,7 @@ use serde::Deserialize;
 use crate::baskets::basket_page;
 use crate::budgets::{amount_text, balance_text};
 use crate::circulation::{ok, refused};
+use crate::inventory::cell;
 use crate::patrons::{shown, today};
 use crate::security::tokens_match;
 use crate::session::ActiveSession;
@@ -38,11 +41,15 @@ const PATH: &str = "/equipe/aquisicao/pedidos-atrasados";
 /// Where the expected date's form is sent.
 const DATE_PATH: &str = "/equipe/aquisicao/pedidos-atrasados/data-prevista";
 
+/// Where the ticked lines are sent for the CSV export.
+const CSV_PATH: &str = "/equipe/aquisicao/pedidos-atrasados/csv";
+
 /// The page's routes.
 pub(crate) fn routes() -> Router<AppState> {
     Router::new()
         .route(PATH, get(show))
         .route(DATE_PATH, post(change_date))
+        .route(CSV_PATH, post(export))
 }
 
 /// Whether the staff member may see late orders, so the tools list the page (item 8).
@@ -88,6 +95,9 @@ pub(crate) struct Filter {
     /// The line whose expected date was just saved.
     #[serde(default)]
     salva: Option<i64>,
+    /// Whether the chosen vendor's lines start ticked.
+    #[serde(default)]
+    todas: Option<String>,
 }
 
 impl Filter {
@@ -132,20 +142,50 @@ fn field_day(day: Option<Date>) -> String {
     day.map(|day| day.to_string()).unwrap_or_default()
 }
 
-/// The page's row for `line` (Koha: `acqui/lateorders.tt`).
-fn row(t: &I18n, line: &WaitingLine, today: Date) -> LateOrderRow {
-    let details = &line.details;
-    let closed = line.wait.closed_on.map_or_else(String::new, |closed_on| {
+/// The basket's closing day with the days since, as the page and the export say it.
+fn closed_text(t: &I18n, line: &WaitingLine, today: Date) -> String {
+    line.wait.closed_on.map_or_else(String::new, |closed_on| {
         let days = line.wait.days_since_closed(today).unwrap_or(0).to_string();
         t.get_texts(
             "late-orders-closed-days",
             &[("day", &shown(t, closed_on)), ("days", &days)],
         )
-    });
-    let expected = line.expected_on();
+    })
+}
+
+/// The copies still to receive and their retail cost (Koha: `rrp` times
+/// `quantity - quantityreceived`).
+fn still_to_come(line: &WaitingLine) -> (u32, Balance) {
     let remaining = line.wait.quantity.saturating_sub(line.wait.received);
-    let subtotal =
-        Balance::from_millionths(i128::from(details.retail.millionths()) * i128::from(remaining));
+    let cost = Balance::from_millionths(
+        i128::from(line.details.retail.millionths()) * i128::from(remaining),
+    );
+    (remaining, cost)
+}
+
+/// The record's title, or what the page says of a deleted record.
+fn title_text(t: &I18n, line: &WaitingLine) -> String {
+    line.title
+        .clone()
+        .unwrap_or_else(|| t.get("late-orders-no-record"))
+}
+
+/// The basket's name and number.
+fn basket_text(t: &I18n, line: &WaitingLine) -> String {
+    t.get_texts(
+        "late-orders-basket-text",
+        &[
+            ("name", &line.basket_name),
+            ("number", &line.basket.0.to_string()),
+        ],
+    )
+}
+
+/// The page's row for `line` (Koha: `acqui/lateorders.tt`).
+fn row(t: &I18n, line: &WaitingLine, today: Date, ticked: bool) -> LateOrderRow {
+    let details = &line.details;
+    let expected = line.expected_on();
+    let (remaining, subtotal) = still_to_come(line);
     let published = [details.publisher.as_deref(), details.published.as_deref()]
         .into_iter()
         .flatten()
@@ -153,15 +193,13 @@ fn row(t: &I18n, line: &WaitingLine, today: Date) -> LateOrderRow {
         .join(", ");
     LateOrderRow {
         line: line.line.0,
+        ticked,
         row_version: line.row_version,
-        closed,
+        closed: closed_text(t, line, today),
         expected: expected.map(|day| shown(t, day)).unwrap_or_default(),
         expected_value: field_day(expected),
         vendor: line.vendor_name.clone(),
-        title: line
-            .title
-            .clone()
-            .unwrap_or_else(|| t.get("late-orders-no-record")),
+        title: title_text(t, line),
         author: details.author.clone().unwrap_or_default(),
         published,
         quantity: line.wait.quantity,
@@ -173,13 +211,7 @@ fn row(t: &I18n, line: &WaitingLine, today: Date) -> LateOrderRow {
                 ("total", &balance_text(t, subtotal)),
             ],
         ),
-        basket: t.get_texts(
-            "late-orders-basket-text",
-            &[
-                ("name", &line.basket_name),
-                ("number", &line.basket.0.to_string()),
-            ],
-        ),
+        basket: basket_text(t, line),
         basket_href: basket_page(line.basket),
         basket_created: shown(t, details.basket_created_on),
         branch: details.branch.clone().unwrap_or_default(),
@@ -222,13 +254,16 @@ async fn page(
         }
     };
     let chosen = filter.fornecedor.trim().parse::<i64>().ok();
-    let rows: Vec<LateOrderRow> = list.lines.iter().map(|line| row(t, line, today)).collect();
-    let total = list.lines.iter().fold(Balance::ZERO, |sum, line| {
-        let remaining = line.wait.quantity.saturating_sub(line.wait.received);
-        sum + Balance::from_millionths(
-            i128::from(line.details.retail.millionths()) * i128::from(remaining),
-        )
-    });
+    let all_ticked = chosen.is_some() && filter.todas.is_some();
+    let rows: Vec<LateOrderRow> = list
+        .lines
+        .iter()
+        .map(|line| row(t, line, today, all_ticked))
+        .collect();
+    let total = list
+        .lines
+        .iter()
+        .fold(Balance::ZERO, |sum, line| sum + still_to_come(line).1);
     let refusal = notices.iter().any(|notice| notice.refused);
     let mut response = render(&StaffLateOrders {
         t,
@@ -255,6 +290,7 @@ async fn page(
         rows,
         changes_dates: changes_dates(session),
         filter: filter.query_string(),
+        tick_all: chosen.map(|_| format!("{PATH}?{}&todas=1", filter.query_string())),
     });
     if refusal && response.status() == StatusCode::OK {
         *response.status_mut() = StatusCode::UNPROCESSABLE_ENTITY;
@@ -349,4 +385,153 @@ pub(crate) async fn change_date(
         }
         _ => StatusCode::SERVICE_UNAVAILABLE.into_response(),
     }
+}
+
+/// The CSV export's headings, as Koha's default columns (`csv/lateorders.tt`, item 7).
+const CSV_HEADINGS: [&str; 11] = [
+    "late-orders-csv-closed",
+    "late-orders-csv-expected",
+    "late-orders-csv-vendor",
+    "late-orders-csv-information",
+    "late-orders-csv-cost",
+    "late-orders-csv-basket",
+    "late-orders-csv-claims",
+    "late-orders-csv-claimed",
+    "late-orders-csv-note",
+    "late-orders-csv-vendor-note",
+    "late-orders-csv-isbn",
+];
+
+/// The record as Koha's export writes it: the title, then the author and the publisher
+/// when known.
+fn information_text(t: &I18n, line: &WaitingLine) -> String {
+    let details = &line.details;
+    let mut parts = vec![title_text(t, line)];
+    if let Some(author) = &details.author {
+        parts.push(t.get_with("late-orders-csv-author", "author", author));
+    }
+    if let Some(publisher) = &details.publisher {
+        parts.push(t.get_with("late-orders-csv-publisher", "publisher", publisher));
+    }
+    parts.join(" ")
+}
+
+/// One line of the export.
+fn csv_line(t: &I18n, line: &WaitingLine, today: Date) -> [String; 11] {
+    let details = &line.details;
+    let (remaining, subtotal) = still_to_come(line);
+    [
+        closed_text(t, line, today),
+        line.expected_on()
+            .map(|day| shown(t, day))
+            .unwrap_or_default(),
+        t.get_texts(
+            "late-orders-csv-vendor-text",
+            &[
+                ("name", &line.vendor_name),
+                ("number", &line.vendor.0.to_string()),
+            ],
+        ),
+        information_text(t, line),
+        t.get_texts(
+            "late-orders-csv-cost-text",
+            &[
+                ("price", &amount_text(t, details.retail)),
+                ("copies", &remaining.to_string()),
+                ("total", &balance_text(t, subtotal)),
+                ("fund", &details.fund),
+            ],
+        ),
+        basket_text(t, line),
+        line.claims.len().to_string(),
+        line.claims
+            .last()
+            .map(|day| shown(t, *day))
+            .unwrap_or_default(),
+        details.note.clone(),
+        details.vendor_note.clone(),
+        details.isbn.clone().unwrap_or_default(),
+    ]
+}
+
+/// The export of `lines` as `late-orders.csv`: the headings, one row per line, and a last
+/// row with the number of lines (item 7).
+///
+/// Koha: `acqui/lateorders-export.pl` with `csv/lateorders.tt`
+fn csv(t: &I18n, lines: &[WaitingLine], today: Date) -> Response {
+    let joined = |cells: &[String]| {
+        cells
+            .iter()
+            .map(|value| cell(value))
+            .collect::<Vec<_>>()
+            .join(",")
+    };
+    let headings: Vec<String> = CSV_HEADINGS.iter().map(|key| t.get(key)).collect();
+    let mut body = format!("{}\r\n", joined(&headings));
+    for line in lines {
+        body.push_str(&joined(&csv_line(t, line, today)));
+        body.push_str("\r\n");
+    }
+    let count = [
+        String::new(),
+        String::new(),
+        t.get("late-orders-csv-count"),
+        lines.len().to_string(),
+    ];
+    body.push_str(&joined(&count));
+    body.push_str("\r\n");
+    (
+        [
+            (header::CONTENT_TYPE, "text/csv; charset=utf-8"),
+            (
+                header::CONTENT_DISPOSITION,
+                "attachment; filename=\"late-orders.csv\"",
+            ),
+            (header::CACHE_CONTROL, "no-store"),
+        ],
+        body,
+    )
+        .into_response()
+}
+
+/// `POST /equipe/aquisicao/pedidos-atrasados/csv` (item 7): the ticked lines that still
+/// wait for copies, in the page's order; none ticked is refused on the page.
+pub(crate) async fn export(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Query(filter): Query<Filter>,
+    Form(pairs): Form<Vec<(String, String)>>,
+) -> Response {
+    let (session, late_orders) = match open(&state, &headers) {
+        Ok(opened) => opened,
+        Err(response) => return *response,
+    };
+    let mut token = String::new();
+    let mut ticked: Vec<LineId> = Vec::new();
+    for (name, value) in pairs {
+        match name.as_str() {
+            "csrf" => token = value,
+            "linha" => ticked.extend(value.trim().parse().ok().map(LineId)),
+            _ => {}
+        }
+    }
+    if !tokens_match(&token, &session.csrf) {
+        return StatusCode::FORBIDDEN.into_response();
+    }
+    let t = &state.inner.i18n;
+    if ticked.is_empty() {
+        let notices = vec![refused(t.get("late-orders-error-none-ticked"))];
+        return page(&state, &session, late_orders, &filter, notices).await;
+    }
+    let read = tokio::task::spawn_blocking(move || late_orders.waiting_lines()).await;
+    let Ok(Ok(waiting)) = read else {
+        return StatusCode::SERVICE_UNAVAILABLE.into_response();
+    };
+    let mut by_line: BTreeMap<LineId, WaitingLine> =
+        waiting.into_iter().map(|line| (line.line, line)).collect();
+    let lines: Vec<WaitingLine> = ticked
+        .iter()
+        .filter_map(|line| by_line.remove(line))
+        .collect();
+    csv(t, &lines, today(&state))
 }
