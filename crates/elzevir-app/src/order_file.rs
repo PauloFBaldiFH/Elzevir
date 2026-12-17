@@ -483,6 +483,62 @@ fn munged_price(text: &str) -> Option<Amount> {
     Amount::parse(&kept, DecimalMark::Point).ok()
 }
 
+/// One line a record makes, before its values are read as numbers.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct FileLine<F> {
+    /// The fund, as the caller resolved the code (none: the fund chosen on the page).
+    pub fund: F,
+    /// The record's quantity as written, used when the line has no Items from the file.
+    pub quantity: Option<String>,
+    /// The list price of one copy.
+    pub price: Option<FilePrice>,
+    /// The replacement price.
+    pub replacement_price: Option<String>,
+    /// The discount.
+    pub discount: Option<String>,
+    /// The Items the file gives for this line; the line orders one copy for each.
+    pub items: Vec<ItemOrder>,
+}
+
+/// The lines `order` makes: one for the record, or, when the file gives Items, one per
+/// fund they name, in the order the funds first appear, each ordering a copy per Item.
+///
+/// `fund` resolves a fund code, none when neither the Item nor the record names one, so
+/// that two codes for one fund share a line. The price of a line with Items is the last
+/// of its Items' prices, or else the record's (Koha:
+/// `Koha::MarcOrder::create_items_and_generate_order_hash`, whose `budget_hash` keeps
+/// the last Item's price).
+pub fn lines<F: Clone + PartialEq>(
+    order: &FileOrder,
+    fund: impl Fn(Option<&str>) -> F,
+) -> Vec<FileLine<F>> {
+    let line = |fund: F, items: Vec<ItemOrder>| FileLine {
+        fund,
+        quantity: order.record.quantity.clone(),
+        price: order.record.price.clone(),
+        replacement_price: order.record.replacement_price.clone(),
+        discount: order.record.discount.clone(),
+        items,
+    };
+    if order.items.is_empty() {
+        return vec![line(fund(order.record.fund.as_deref()), Vec::new())];
+    }
+    let mut lines: Vec<FileLine<F>> = Vec::new();
+    for item in &order.items {
+        let key = fund(item.fund.as_deref());
+        match lines.iter_mut().find(|line| line.fund == key) {
+            Some(line) => line.items.push(item.clone()),
+            None => lines.push(line(key, vec![item.clone()])),
+        }
+    }
+    for line in &mut lines {
+        if let Some(price) = line.items.last().and_then(|item| item.price.clone()) {
+            line.price = Some(FilePrice::Mapped(price));
+        }
+    }
+    lines
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -653,5 +709,47 @@ mod tests {
         );
         let zero = record(vec![field("975", &[(b'a', "CEN"), (b'q', "0")])]);
         assert_eq!(read(&zero, &mapping).unwrap().items.len(), 1);
+    }
+
+    #[test]
+    fn items_make_one_line_per_fund_with_the_last_item_s_price() {
+        let mapping = mapping(
+            "price = \"922$p\"\nfund = \"922$a\"\nquantity = \"922$q\"\n[items]\n\
+             home_branch = \"975$a\"\nprice = \"975$p\"\nfund = \"975$f\"\n",
+        );
+        let file = record(vec![
+            field("922", &[(b'a', "LIV"), (b'p', "30,00"), (b'q', "7")]),
+            field("975", &[(b'a', "CEN"), (b'p', "10,00")]),
+            field("975", &[(b'a', "CEN"), (b'f', "INF")]),
+            field("975", &[(b'a', "NOR"), (b'f', "liv")]),
+        ]);
+        let order = read(&file, &mapping).unwrap();
+        // Codes of one fund in other cases still share its line.
+        let lines = lines(&order, |code| code.map(str::to_uppercase));
+        assert_eq!(lines.len(), 2);
+        assert_eq!(lines[0].fund.as_deref(), Some("LIV"));
+        assert_eq!(lines[0].items.len(), 2);
+        assert_eq!(lines[0].price, Some(FilePrice::Mapped("30,00".into())));
+        assert_eq!(lines[1].fund.as_deref(), Some("INF"));
+        assert_eq!(lines[1].items.len(), 1);
+        assert_eq!(lines[1].price, Some(FilePrice::Mapped("30,00".into())));
+        let mut first_priced = order.clone();
+        first_priced.items.truncate(1);
+        let lines = super::lines(&first_priced, |code| code.map(str::to_owned));
+        assert_eq!(lines[0].price, Some(FilePrice::Mapped("10,00".into())));
+        assert_eq!(lines[0].quantity.as_deref(), Some("7"));
+    }
+
+    #[test]
+    fn a_record_without_items_makes_one_line_with_its_own_fund() {
+        let mapping = mapping("fund = \"922$a\"\n");
+        let bare = record(vec![field("020", &[(b'c', "R$ 45,90")])]);
+        let lines = lines(&read(&bare, &mapping).unwrap(), |code| {
+            code.map(str::to_owned)
+        });
+        assert_eq!(lines.len(), 1);
+        assert_eq!(lines[0].fund, None);
+        assert!(lines[0].items.is_empty());
+        assert!(matches!(lines[0].price, Some(FilePrice::Found(_))));
     }
 }

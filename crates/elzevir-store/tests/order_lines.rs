@@ -12,6 +12,7 @@ use std::collections::BTreeSet;
 use elzevir_app::baskets::{BasketCommand, BasketHeader, BasketId, BasketOutput, Baskets};
 use elzevir_app::budgets::{BudgetChangeRefusal, BudgetCommand, Budgets, BudgetsError};
 use elzevir_app::catalog::CatalogReader;
+use elzevir_app::codes::CodeTable;
 use elzevir_app::commands::{StaffCommand, WriteCommand, WriteOutput};
 use elzevir_app::currencies::{
     Currencies, CurrenciesError, CurrencyChangeRefusal, CurrencyCommand,
@@ -20,7 +21,9 @@ use elzevir_app::history::{Change, HistoryReader, entry};
 use elzevir_app::item_deletion::DeleteRefusal;
 use elzevir_app::items::ItemFields;
 use elzevir_app::material::ContentKind;
-use elzevir_app::order_line_items::{ItemsRefusal, LineCopies, ON_ORDER, OrderItems};
+use elzevir_app::order_line_items::{
+    FileCopies, FileCopy, ItemsRefusal, LineCopies, ON_ORDER, OrderItems,
+};
 use elzevir_app::order_lines::{
     FromSuggestion, FundCheck, FundWarned, LineChangeRefusal, LineCommand, LineId, LineOrder,
     LineOutput, LinesError, OrderLines,
@@ -41,7 +44,7 @@ use elzevir_domain::acquisitions::rate::{Discount, TaxRate};
 use elzevir_domain::acquisitions::totals::{Balance, FundWarning, LineState, PriceRounding};
 use elzevir_domain::acquisitions::vendor::Vendor;
 use elzevir_domain::barcode::AutoBarcode;
-use elzevir_domain::catalog::{BranchId, InstanceId, PolicyId};
+use elzevir_domain::catalog::{BranchId, InstanceId, Money, PolicyId};
 use elzevir_domain::statement::{EntityKind, EntityRef};
 use elzevir_store::{ElzevirHandler, ElzevirStore, StoreConfig};
 use jiff::civil::{Date, date};
@@ -924,4 +927,117 @@ fn an_edit_adds_items_and_a_removal_deletes_them() {
         .query_row("SELECT count(*) FROM items", [], |row| row.get(0))
         .unwrap();
     assert_eq!(left, 0);
+}
+
+/// A copy from a file, of branch `CEN` under policy `LIVRO`.
+fn file_copy(barcode: Option<&str>) -> FileCopy {
+    FileCopy {
+        home_branch: "CEN".to_owned(),
+        holding_branch: None,
+        policy: "LIVRO".to_owned(),
+        location: Some("EST".to_owned()),
+        collection: None,
+        call_number: Some("869.3 R766".to_owned()),
+        barcode: barcode.map(str::to_owned),
+        copy_number: None,
+        price: Some(Money(3_990)),
+    }
+}
+
+fn from_file(quantity: u16, library: ItemsMade, copies: Vec<FileCopy>) -> LineOrder {
+    LineOrder {
+        items: OrderItems::File {
+            library,
+            copies: FileCopies {
+                copies,
+                auto_barcode: AutoBarcode::Off,
+                acquired_on: TODAY,
+            },
+        },
+        ..order(1, quantity)
+    }
+}
+
+#[test]
+fn copies_from_a_file_take_their_own_codes_and_barcodes() {
+    let library = library_with_places();
+    library
+        .connection()
+        .execute_batch(
+            "INSERT INTO branches (id, name) VALUES (2, 'Norte');
+             INSERT INTO koha_codes (kind, code, local_id) VALUES (1, 'CEN', 1), (1, 'NOR', 2),
+                 (4, 'LIVRO', 1);",
+        )
+        .unwrap();
+    let mut north = file_copy(Some("F-9"));
+    north.home_branch = "NOR".to_owned();
+    north.holding_branch = Some("CEN".to_owned());
+    let line = saved(add(
+        &library,
+        library.buyer,
+        from_file(
+            2,
+            ItemsMade::Ordering,
+            vec![file_copy(None), north, file_copy(Some("unused"))],
+        ),
+    ));
+    assert_eq!(
+        line_items(&library, line),
+        [on_order(None), on_order(Some("F-9"))]
+    );
+    let places: Vec<(i64, i64, Option<i64>, Option<i64>)> = library
+        .connection()
+        .prepare(
+            "SELECT i.home_branch, i.holding_branch, i.sublocation_id, i.price_cents
+             FROM order_line_items o JOIN items i ON i.id = o.item_id ORDER BY i.id",
+        )
+        .unwrap()
+        .query_map([], |row| {
+            Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?))
+        })
+        .unwrap()
+        .collect::<Result<_, _>>()
+        .unwrap();
+    assert_eq!(places[0].0, 1);
+    assert_eq!(places[1], (2, 1, places[1].2, Some(3_990)));
+    // The location code is created in each home branch, as an import does.
+    assert!(places[0].2.is_some() && places[1].2.is_some() && places[0].2 != places[1].2);
+
+    // Codes the library lacks, too few copies and a taken barcode refuse the line.
+    let mut stranger = file_copy(None);
+    stranger.home_branch = "XYZ".to_owned();
+    let mut odd_policy = file_copy(None);
+    odd_policy.policy = "DVD".to_owned();
+    for (copies, refused) in [
+        (vec![stranger], ItemsRefusal::UnknownCode(CodeTable::Branch)),
+        (
+            vec![odd_policy],
+            ItemsRefusal::UnknownCode(CodeTable::ItemType),
+        ),
+        (vec![], ItemsRefusal::Missing),
+        (vec![file_copy(Some("f-9"))], ItemsRefusal::BarcodeTaken),
+    ] {
+        assert_eq!(
+            refusal(add(
+                &library,
+                library.buyer,
+                from_file(1, ItemsMade::Ordering, copies)
+            )),
+            LineChangeRefusal::Items(refused)
+        );
+    }
+    // On receiving, the file's copies are refused like typed ones.
+    assert_eq!(
+        refusal(add(
+            &library,
+            library.buyer,
+            from_file(1, ItemsMade::Receiving, vec![file_copy(None)])
+        )),
+        LineChangeRefusal::Items(ItemsRefusal::NotNow)
+    );
+    let count: i64 = library
+        .connection()
+        .query_row("SELECT count(*) FROM items", [], |row| row.get(0))
+        .unwrap();
+    assert_eq!(count, 2);
 }
