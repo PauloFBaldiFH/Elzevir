@@ -148,11 +148,14 @@ step 4l.
 |---|---|
 | Field plan (4g), version 1 | Source part from the bound member's header; `targets` become mapping decisions one for one. ISSN and DOI become executable. |
 | Sheet profile, version 1 | One member; `header` and `trim` go to the source columns; `target` to the mapping; `ignore` becomes `preserve`. Item targets have no place in version 1 and are listed as not converted. |
-| Junction plan (4f), version 2 | Source part with the junction member's two references as foreign keys. The plan has no mapping, so every decision is `pending`. |
+| Junction plan (4f), version 2 | Source part with the junction member's two references as foreign keys. The plan has no mapping: the first referenced parent becomes the subject, marked as assumed for review, and every decision is `pending`. |
 | Relation recipe (1c), version 2 | Not converted in version 1: its JSON Pointer keys need a JSON member kind. |
 
 A conversion never drops a decision silently: anything without a place in
-version 1 is listed in the conversion report. The earlier plan formats keep
+version 1 is listed in the conversion report. A repeated target keeps its
+first column; later ones become `pending` and are listed too. Conversion
+takes the members the earlier plan is bound to, after that plan's own review
+accepted them. The earlier plan formats keep
 working.
 
 ## Where recipes live
