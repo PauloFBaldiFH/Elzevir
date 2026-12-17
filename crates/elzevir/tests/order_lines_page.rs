@@ -1280,3 +1280,121 @@ fn a_basket_is_closed_and_reopened() {
     assert!(page.contains(&format!("href=\"{new_line}\"")), "{page}");
     assert!(!page.contains("Closed on"), "{page}");
 }
+
+/// A mail server that answers one session and hands back what it was given.
+fn mail_server() -> (u16, std::thread::JoinHandle<String>) {
+    use std::io::{BufRead, BufReader};
+    let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let port = listener.local_addr().unwrap().port();
+    let server = std::thread::spawn(move || {
+        let (stream, _) = listener.accept().unwrap();
+        let mut writer = stream.try_clone().unwrap();
+        let mut reader = BufReader::new(stream);
+        let mut seen = String::new();
+        writer.write_all(b"220 localhost ESMTP\r\n").unwrap();
+        let mut line = String::new();
+        while reader.read_line(&mut line).unwrap() > 0 {
+            let command = line.to_ascii_uppercase();
+            let answer: &[u8] = if command.starts_with("EHLO") {
+                b"250-localhost\r\n250 8BITMIME\r\n"
+            } else if command.starts_with("DATA") {
+                writer.write_all(b"354 go on\r\n").unwrap();
+                loop {
+                    line.clear();
+                    reader.read_line(&mut line).unwrap();
+                    if line == ".\r\n" {
+                        break;
+                    }
+                    seen.push_str(&line);
+                }
+                b"250 queued\r\n"
+            } else if command.starts_with("QUIT") {
+                writer.write_all(b"221 bye\r\n").unwrap();
+                break;
+            } else {
+                b"250 ok\r\n"
+            };
+            writer.write_all(answer).unwrap();
+            line.clear();
+        }
+        seen
+    });
+    (port, server)
+}
+
+/// "Send order" e-mails the basket's lines to the vendor's contacts for orders and
+/// records it on the basket (orders.md, item 8).
+#[test]
+fn a_basket_s_order_is_sent_to_the_vendor() {
+    let data = tempfile::tempdir().unwrap();
+    let (basket, instance) = library(data.path());
+    let (port, mail) = mail_server();
+    std::fs::write(
+        data.path().join("elzevir.toml"),
+        format!(
+            "[notices.email]\nfrom = \"biblioteca@example.org\"\nhost = \"127.0.0.1\"\n\
+             port = {port}\nsecurity = \"none\"\n\
+             [acquisitions]\norders_from = \"Compras <compras@example.org>\"\n\
+             orders_reply_to = \"aquisicao@example.org\"\n"
+        ),
+    )
+    .unwrap();
+    let (_server, address) = start(data.path());
+    let buyer = sign_in(address, "compras");
+    let basket_page = format!("/equipe/aquisicao/cestas/{}", basket.0);
+    let send_order = format!("{basket_page}/enviar");
+
+    // No line yet: no button.
+    let empty = get(address, &buyer, &basket_page);
+    assert!(!body(&empty).contains(&send_order), "{empty}");
+    line_is_added(
+        address,
+        &buyer,
+        &format!("{basket_page}/linhas/nova"),
+        instance,
+    );
+    let page = get(address, &buyer, &basket_page);
+    assert!(body(&page).contains(&format!("action=\"{send_order}\"")));
+    let token = csrf(body(&page));
+
+    // The vendor has no contact for orders yet.
+    let refused = post(address, &buyer, &send_order, &[("csrf", &token)]);
+    assert_status(&refused, 422);
+    assert!(
+        body(&refused).contains("The vendor has no contact marked to receive orders."),
+        "{refused}"
+    );
+    rusqlite::Connection::open(data.path().join("elzevir.db"))
+        .unwrap()
+        .execute_batch(
+            "INSERT INTO vendor_contacts VALUES
+                 (1, 0, 'Vendas', '', '', '', 'vendas@livraria.example', '', 0, 0),
+                 (1, 1, 'Rita Compras', '', '', '', 'rita@livraria.example', '', 0, 0);
+             INSERT INTO vendor_contact_acquisitions VALUES (1, 0, '', 1, 0, 0),
+                 (1, 1, '', 1, 0, 1);",
+        )
+        .unwrap();
+    let sent = post(address, &buyer, &send_order, &[("csrf", &token)]);
+    assert_status(&sent, 303);
+    assert!(location(&sent).ends_with("?enviado=1"), "{sent}");
+    let seen = mail.join().unwrap();
+    for header in [
+        "To: \"Rita Compras\" <rita@livraria.example>",
+        "Cc: Vendas <vendas@livraria.example>",
+        "Reply-To: aquisicao@example.org",
+        "compras@example.org>",
+        "Subject: Order Livros 2027",
+        "Romance Fict",
+    ] {
+        assert!(seen.contains(header), "{header} in {seen}");
+    }
+    let shown = get(address, &buyer, &location(&sent));
+    let page = body(&shown);
+    for fact in [
+        "The order was sent to the vendor.",
+        "Order sent",
+        "to rita@livraria.example",
+    ] {
+        assert!(page.contains(fact), "{fact}: {page}");
+    }
+}

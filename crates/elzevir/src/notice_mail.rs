@@ -8,6 +8,7 @@
 use std::sync::Arc;
 use std::time::Duration;
 
+use elzevir_app::basket_mail::{OrderMail, OrderMessage};
 use elzevir_app::circulation_rules::{CirculationCommand, CirculationOutput};
 use elzevir_app::commands::{WriteCommand, WriteOutput};
 use elzevir_app::notices::{MailNow, MailNowError, NoticeOutcome, NoticeQueue, PendingNotice};
@@ -144,42 +145,101 @@ impl RecoveryMail {
     }
 }
 
-/// The mail server for claims of serial issues: at once, from the claims sender, with
-/// the claims reply address (docs/specs/serials/late-issues.md, item 18).
-pub(crate) struct ClaimMailer {
-    /// The mail server, its sender already the claims one.
+/// The mail server for what goes at once to a vendor's contacts: claims of serial issues
+/// (docs/specs/serials/late-issues.md, item 18) or baskets' orders
+/// (docs/specs/acquisitions/orders.md, item 8), each from its own sender, with its own
+/// reply address.
+pub(crate) struct VendorMailer {
+    /// The mail server, its sender already the claims' or the orders' one.
     pub(crate) settings: MailSettings,
     /// Where vendors' replies go.
     pub(crate) reply_to: Option<Mailbox>,
     /// The instance named in the log.
     pub(crate) instance: String,
+    /// What the log says when a message does not go.
+    pub(crate) failed: Event,
 }
 
-impl ClaimMailer {
+impl VendorMailer {
     /// The claims' mail server when the library has one: `[notices.email]`, with
     /// `[serials] claims_from` as the sender when set (Koha: `SerialsDefaultEmailAddress`,
     /// else the library's address).
-    pub(crate) fn of(loaded: &crate::config::Loaded, instance: &str) -> Option<Self> {
+    pub(crate) fn claims(loaded: &crate::config::Loaded, instance: &str) -> Option<Self> {
+        Self::of(
+            loaded,
+            &loaded.claim_addresses,
+            instance,
+            Event::ClaimMailFailed,
+        )
+    }
+
+    /// The orders' mail server when the library has one: `[notices.email]`, with
+    /// `[acquisitions] orders_from` as the sender when set (Koha:
+    /// `AcquisitionsDefaultEmailAddress`, else the library's address).
+    pub(crate) fn orders(loaded: &crate::config::Loaded, instance: &str) -> Option<Self> {
+        Self::of(
+            loaded,
+            &loaded.order_addresses,
+            instance,
+            Event::OrderMailFailed,
+        )
+    }
+
+    fn of(
+        loaded: &crate::config::Loaded,
+        addresses: &crate::config::SenderAddresses,
+        instance: &str,
+        failed: Event,
+    ) -> Option<Self> {
         let mut settings = loaded.mail.clone()?;
-        if let Some(from) = &loaded.claim_addresses.from {
+        if let Some(from) = &addresses.from {
             settings.from = from.clone();
         }
         Some(Self {
             settings,
-            reply_to: loaded.claim_addresses.reply_to.clone(),
+            reply_to: addresses.reply_to.clone(),
             instance: instance.to_owned(),
+            failed,
+        })
+    }
+
+    /// Sends the message to `to`, `copies` in copy, or why it did not go.
+    fn send(
+        &self,
+        to: &Recipient,
+        copies: &[Recipient],
+        subject: &str,
+        body: &str,
+    ) -> Result<(), MailNowError> {
+        let sent = (|| {
+            let message = vendor_message(
+                &self.settings.from,
+                self.reply_to.as_ref(),
+                (to, copies),
+                subject,
+                body,
+            )?;
+            let transport = self.settings.transport().map_err(|e| e.to_string())?;
+            transport.send(&message).map_err(|e| e.to_string())?;
+            Ok(())
+        })();
+        sent.map_err(|reason: String| {
+            logging::emit(&self.instance, self.failed);
+            MailNowError(reason)
         })
     }
 }
 
-/// The e-mail of a claim: to the first claims contact, the others in copy, each with
+/// The e-mail of a claim or an order: to the first contact, the others in copy, each with
 /// their name when they have one.
 ///
-/// Koha: `C4::Letters::SendAlerts` (`claimissues`)
-fn claim_message(
+/// Koha: `C4::Letters::SendAlerts` (`claimissues`, `orderacquisition`)
+fn vendor_message(
     from: &Mailbox,
     reply_to: Option<&Mailbox>,
-    claim: &ClaimMessage,
+    (to, copies): (&Recipient, &[Recipient]),
+    subject: &str,
+    body: &str,
 ) -> Result<Message, String> {
     let mailbox = |recipient: &Recipient| {
         let address = recipient
@@ -194,30 +254,27 @@ fn claim_message(
     };
     let mut builder = Message::builder()
         .from(from.clone())
-        .to(mailbox(&claim.to)?)
-        .subject(claim.subject.as_str())
+        .to(mailbox(to)?)
+        .subject(subject)
         .header(ContentType::TEXT_PLAIN);
-    for copy in &claim.copies {
+    for copy in copies {
         builder = builder.cc(mailbox(copy)?);
     }
     if let Some(reply_to) = reply_to {
         builder = builder.reply_to(reply_to.clone());
     }
-    builder.body(claim.body.clone()).map_err(|e| e.to_string())
+    builder.body(body.to_owned()).map_err(|e| e.to_string())
 }
 
-impl ClaimMail for ClaimMailer {
+impl ClaimMail for VendorMailer {
     fn send_claim(&self, claim: &ClaimMessage) -> Result<(), MailNowError> {
-        let sent = (|| {
-            let message = claim_message(&self.settings.from, self.reply_to.as_ref(), claim)?;
-            let transport = self.settings.transport().map_err(|e| e.to_string())?;
-            transport.send(&message).map_err(|e| e.to_string())?;
-            Ok(())
-        })();
-        sent.map_err(|reason: String| {
-            logging::emit(&self.instance, Event::ClaimMailFailed);
-            MailNowError(reason)
-        })
+        self.send(&claim.to, &claim.copies, &claim.subject, &claim.body)
+    }
+}
+
+impl OrderMail for VendorMailer {
+    fn send_order(&self, order: &OrderMessage) -> Result<(), MailNowError> {
+        self.send(&order.to, &order.copies, &order.subject, &order.body)
     }
 }
 
@@ -607,13 +664,14 @@ mod tests {
     #[test]
     fn a_claim_goes_to_its_contacts_from_the_claims_sender() {
         let (port, server) = mail_server(false);
-        let mailer = ClaimMailer {
+        let mailer = VendorMailer {
             settings: MailSettings {
                 from: "Periódicos <periodicos@example.org>".parse().unwrap(),
                 ..settings(port)
             },
             reply_to: Some("aquisicao@example.org".parse().unwrap()),
             instance: "test".to_owned(),
+            failed: Event::ClaimMailFailed,
         };
         let recipient = |name: &str, email: &str| Recipient {
             name: name.to_owned(),
@@ -643,6 +701,40 @@ mod tests {
             ..claim
         };
         assert!(mailer.send_claim(&refused).is_err());
+    }
+
+    #[test]
+    fn an_order_goes_to_its_contacts_from_the_orders_sender() {
+        let (port, server) = mail_server(false);
+        let mailer = VendorMailer {
+            settings: MailSettings {
+                from: "Compras <compras@example.org>".parse().unwrap(),
+                ..settings(port)
+            },
+            reply_to: None,
+            instance: "test".to_owned(),
+            failed: Event::OrderMailFailed,
+        };
+        let order = OrderMessage {
+            to: Recipient {
+                name: "Vendas".to_owned(),
+                email: "vendas@livraria.example".to_owned(),
+            },
+            copies: Vec::new(),
+            subject: "Pedido Livros 2027".to_owned(),
+            body: "Romance fictício (2 exemplares)".to_owned(),
+        };
+        mailer.send_order(&order).unwrap();
+        let seen = server.join().unwrap();
+        for header in [
+            "To: Vendas <vendas@livraria.example>",
+            "compras@example.org>",
+            "Subject: Pedido Livros 2027",
+        ] {
+            assert!(seen.contains(header), "{header} in {seen}");
+        }
+        assert!(!seen.contains("Reply-To"), "{seen}");
+        assert!(!seen.contains("Cc:"), "{seen}");
     }
 
     #[test]

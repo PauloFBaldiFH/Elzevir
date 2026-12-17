@@ -20,6 +20,13 @@
   <div class="currency-buttons"><button type="submit">{{ t.get("basket-reopen") }}</button></div>{% endif %}
 </form>
 {% endif %}
+{% if let Some(send_order) = send_order %}
+<form class="basket-send-order" method="post" action="{{ send_order }}">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <p class="form-hint">{{ t.get("basket-send-order-hint") }}</p>
+  <div class="currency-buttons"><button type="submit">{{ t.get("basket-send-order") }}</button></div>
+</form>
+{% endif %}
 {% if let Some(lines) = lines %}
 <section class="basket-lines" aria-labelledby="basket-lines-title">
   <h2 id="basket-lines-title">{{ t.get("basket-lines") }}</h2>

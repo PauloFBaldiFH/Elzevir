@@ -168,6 +168,9 @@ pub struct StaffBasket<'a> {
     /// Closing or reopening, for staff who may manage a stored basket that is not
     /// standing (items 5 and 6).
     pub closing: Option<BasketClosing>,
+    /// Where "Send order" posts, for staff who may manage a basket with lines when the
+    /// library has a mail server (item 8).
+    pub send_order: Option<String>,
     /// A stored basket's lines; `None` for a new basket, or when the library keeps no
     /// lines (item 24).
     pub lines: Option<Vec<OrderLineRow>>,

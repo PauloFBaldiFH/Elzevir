@@ -19,6 +19,7 @@ mod authority_station;
 mod authority_unlink;
 mod authority_unused;
 mod authority_works;
+mod basket_order_mail;
 mod baskets;
 mod batch;
 mod board;
@@ -1460,6 +1461,21 @@ fn serial_routes() -> Router<AppState> {
 }
 
 /// The pages of purchase suggestions (docs/specs/acquisitions/suggestions.md).
+/// What staff do to a whole basket: close, reopen and send its order
+/// (docs/specs/acquisitions/orders.md, items 5, 6 and 8).
+fn basket_routes() -> Router<AppState> {
+    Router::new()
+        .route("/equipe/aquisicao/cestas/{id}/fechar", post(baskets::close))
+        .route(
+            "/equipe/aquisicao/cestas/{id}/reabrir",
+            post(baskets::reopen),
+        )
+        .route(
+            "/equipe/aquisicao/cestas/{id}/enviar",
+            post(basket_order_mail::send_order),
+        )
+}
+
 fn suggestion_routes() -> Router<AppState> {
     Router::new()
         .route(
@@ -1504,11 +1520,6 @@ fn suggestion_routes() -> Router<AppState> {
         .route(
             "/equipe/aquisicao/cestas/{id}/usuarios",
             post(baskets::users),
-        )
-        .route("/equipe/aquisicao/cestas/{id}/fechar", post(baskets::close))
-        .route(
-            "/equipe/aquisicao/cestas/{id}/reabrir",
-            post(baskets::reopen),
         )
         .route(
             "/equipe/aquisicao/cestas/{id}/linhas/nova",
@@ -1560,6 +1571,7 @@ fn suggestion_routes() -> Router<AppState> {
             "/equipe/aquisicao/sugestoes/{id}",
             get(suggestion_page::edit_form).post(suggestion_page::save),
         )
+        .merge(basket_routes())
 }
 
 /// The staff pages of the news and pages (docs/specs/interface/news-and-pages.md, item 8),

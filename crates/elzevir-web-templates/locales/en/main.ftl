@@ -2844,6 +2844,8 @@ notice-order-body =
     { $lines }
 
     Thank you.
+notice-order-line = { $title }: { $quantity } × { $price } { $currency }
+notice-order-line-no-currency = { $title }: { $quantity } × { $price }
 notice-mobile-suggestion-accepted = { $library }: your suggestion { $title } was accepted.
 notice-mobile-suggestion-rejected = { $library }: your suggestion { $title } was declined. Reason: { $reason }
 notice-mobile-suggestion-ordered = { $library }: your suggestion { $title } was ordered.
@@ -5983,6 +5985,13 @@ basket-reopen = Reopen the basket
 basket-reopen-hint = Reopening turns the lines that are not complete or cancelled back into new lines that can be changed.
 basket-closed-now = The basket was closed.
 basket-reopened = The basket was reopened.
+basket-send-order = Send the order
+basket-send-order-hint = Sends the lines that are new or ordered by e-mail to the vendor's contacts for orders, the primary one first.
+basket-order-mail-sent = The order was sent to the vendor.
+basket-order-mail-failed = The order could not be sent; nothing was recorded. Check the mail server and try again.
+basket-order-mail-unrecorded = The order was sent, but the basket could not record it. Do not send it again.
+basket-order-mailed = Order sent
+basket-order-mailed-to = { $day } to { $address }
 basket-line-total = Total with tax
 basket-totals = Totals
 basket-totals-in = Totals in { $currency }
