@@ -120,7 +120,7 @@ fn query_of(params: &SearchParams) -> (LineQuery, bool) {
 
 /// Every fund of every budget, active budgets first: a line is searched by the fund it was
 /// ordered on, however old its budget.
-fn every_fund(budgets: &dyn Budgets) -> Result<Vec<FundChoice>, BudgetsError> {
+pub(crate) fn every_fund(budgets: &dyn Budgets) -> Result<Vec<FundChoice>, BudgetsError> {
     let mut funds = Vec::new();
     for line in budgets.budgets()? {
         for fund in budgets.funds(line.id)? {
@@ -137,8 +137,9 @@ fn every_fund(budgets: &dyn Budgets) -> Result<Vec<FundChoice>, BudgetsError> {
 }
 
 /// One line found, as the table shows it.
-fn row(t: &I18n, line: FoundLine) -> FoundLineRow {
+pub(crate) fn row(t: &I18n, line: FoundLine) -> FoundLineRow {
     FoundLineRow {
+        id: line.id.0,
         href: line_page_of(line.id),
         title: line.title,
         vendor: line.vendor_name,

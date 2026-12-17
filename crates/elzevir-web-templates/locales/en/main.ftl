@@ -6631,6 +6631,22 @@ order-search-count = { $count ->
 order-search-capped = Only the newest { $count } lines are shown; narrow the search to see the others.
 order-search-unavailable = The search index is not available, so lines cannot be searched now.
 order-search-bad-day = A day was not understood; write it as year, month and day.
+order-copy-chosen = Copy the chosen lines…
+order-copy-choose = Choose
+order-copy-choose-line = Choose { $title }
+order-copy-title = Copy order lines
+order-copy-back = Back to the search
+order-copy-hint = Each copy is a new line in the basket you choose, with the same record, terms and prices, nothing received, and its Items without barcodes. Leave the fund or a note empty to keep each line's own.
+order-copy-basket = Copy into the basket
+order-copy-keep-fund = Each line's own fund
+order-copy-note = Note for every copy
+order-copy-vendor-note = Note for the vendor for every copy
+order-copy-submit = Copy the lines
+order-copy-no-basket = Choose the basket the copies go to.
+basket-lines-copied = { $count ->
+    [one] One line was copied into this basket.
+   *[other] { $count } lines were copied into this basket.
+}
 cancel-reason-error-name = A reason needs a name of 1 to 100 characters.
 cancel-reason-error-taken = Another reason already has this name.
 cancel-reason-error-unknown = This reason is no longer on the list.

@@ -671,6 +671,8 @@ pub(crate) struct BasketParams {
     reaberta: Option<String>,
     #[serde(default)]
     enviado: Option<String>,
+    #[serde(default)]
+    copiadas: Option<u64>,
 }
 
 /// Whether the operator may manage `stored` (item 4).
@@ -943,6 +945,9 @@ pub(crate) async fn show(
     }
     if params.enviado.is_some() {
         notices.push(ok(t.get("basket-order-mail-sent")));
+    }
+    if let Some(count) = params.copiadas {
+        notices.push(ok(t.get_numbers("basket-lines-copied", &[("count", count)])));
     }
     basket_page_of(&state, &opened, stored, None, notices, None).await
 }

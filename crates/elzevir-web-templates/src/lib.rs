@@ -250,7 +250,7 @@ pub use staff_order_lines::{
     OrderLineForm, OrderLineItems, OrderLineMove, OrderLineRemoval, OrderLineRow, StaffOrderLine,
     StaffOrderLinePick, StaffOrderLineTransfer, TransferBasket, TransferVendor,
 };
-pub use staff_order_search::{FoundLineRow, StaffOrderLineSearch};
+pub use staff_order_search::{FoundLineRow, StaffOrderLineCopy, StaffOrderLineSearch};
 pub use staff_patrons::{
     AccountRow, AnonymizeSection, AsideForm, CategoryLine, DeskOption, ExtraInput, GuarantorRow,
     HoldHistoryRow, HoldRow, HoldSuspensionAction, LoanLine, Notice, PasswordSection,

@@ -20,8 +20,10 @@
 {% if searched %}
 <p class="vendors-count" role="status">{{ count }}</p>
 {% if !rows.is_empty() %}
+<form method="get" action="/equipe/aquisicao/linhas/copiar" aria-label="{{ t.get("order-copy-title") }}">
 <table class="currency-table vendor-table order-search-table">
   <thead><tr>
+    <th scope="col"><span class="visually-hidden">{{ t.get("order-copy-choose") }}</span></th>
     <th scope="col">{{ t.get("order-search-column-title") }}</th>
     <th scope="col">{{ t.get("order-search-field-vendor") }}</th>
     <th scope="col">{{ t.get("order-search-column-basket") }}</th>
@@ -33,6 +35,7 @@
   <tbody>
   {% for row in rows %}
   <tr{% if row.cancelled %} class="vendor-inactive"{% endif %}>
+    <td><input type="checkbox" name="linha" value="{{ row.id }}" aria-label="{{ t.get_with("order-copy-choose-line", "title", row.title) }}"></td>
     <th scope="row"><a class="currency-link" href="{{ row.href }}">{{ row.title }}</a></th>
     <td><a href="{{ row.vendor_href }}">{{ row.vendor }}</a></td>
     <td><a href="{{ row.basket_href }}">{{ row.basket }}</a></td>
@@ -44,6 +47,8 @@
   {% endfor %}
   </tbody>
 </table>
+<div class="currency-buttons"><button type="submit" class="quiet">{{ t.get("order-copy-chosen") }}</button></div>
+</form>
 {% endif %}
 {% endif %}
 </div>

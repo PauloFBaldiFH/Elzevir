@@ -6627,6 +6627,22 @@ order-search-count = { $count ->
 order-search-capped = Só as { $count } linhas mais novas aparecem; refine a busca para ver as outras.
 order-search-unavailable = O índice de busca não está disponível, então não dá para buscar linhas agora.
 order-search-bad-day = Um dia não foi entendido; escreva ano, mês e dia.
+order-copy-chosen = Copiar as linhas escolhidas…
+order-copy-choose = Escolher
+order-copy-choose-line = Escolher { $title }
+order-copy-title = Copiar linhas de pedido
+order-copy-back = Voltar à busca
+order-copy-hint = Cada cópia é uma nova linha na cesta escolhida, com o mesmo registro, condições e preços, nada recebido, e seus exemplares sem código de barras. Deixe o fundo ou uma nota em branco para manter os de cada linha.
+order-copy-basket = Copiar para a cesta
+order-copy-keep-fund = O fundo de cada linha
+order-copy-note = Nota para todas as cópias
+order-copy-vendor-note = Nota para o fornecedor em todas as cópias
+order-copy-submit = Copiar as linhas
+order-copy-no-basket = Escolha a cesta para onde vão as cópias.
+basket-lines-copied = { $count ->
+    [one] Uma linha foi copiada para esta cesta.
+   *[other] { $count } linhas foram copiadas para esta cesta.
+}
 cancel-reason-error-name = Um motivo precisa de um nome de 1 a 100 caracteres.
 cancel-reason-error-taken = Outro motivo já tem este nome.
 cancel-reason-error-unknown = Este motivo não está mais na lista.
