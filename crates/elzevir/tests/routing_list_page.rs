@@ -722,3 +722,98 @@ fn printing_the_slip_places_holds_in_the_list_order_when_the_setting_is_on() {
             .unwrap();
     assert_eq!(holds, [(5, 1, None, 1), (6, 2, None, 1), (7, 3, None, 1)]);
 }
+
+/// Signs a patron in on the OPAC; the `Cookie:` line of the session.
+fn reader(address: SocketAddr, card: &str) -> String {
+    let page = get(address, "", "/conta/entrar");
+    let session = format!("Cookie: {}\r\n", cookie(&page, "elzevir_patron_csrf"));
+    let signed = post(
+        address,
+        &session,
+        "/conta/entrar",
+        &[
+            ("csrf", csrf(&page).as_str()),
+            ("card", card),
+            ("password", "leitura-segura"),
+        ],
+    );
+    assert_status(&signed, 303);
+    format!("Cookie: {}\r\n", cookie(&signed, "elzevir_patron"))
+}
+
+/// Rui first and Lia second on the list; Lia and Eva may sign in on the OPAC; the list
+/// keeper also works the desk.
+fn two_on_the_list(data: &Path) {
+    let db = rusqlite::Connection::open(data.join("elzevir.db")).unwrap();
+    db.execute_batch(
+        "INSERT INTO routing_lists (subscription_id, note, row_version) VALUES (1, NULL, 1);
+         INSERT INTO routing_list_patrons (subscription_id, patron_id, position)
+             VALUES (1, 6, 1), (1, 5, 2);
+         INSERT INTO staff_permissions (staff_id, permission)
+             SELECT id, 'circulation' FROM staff_accounts WHERE login IN ('circulacao', 'editor');",
+    )
+    .unwrap();
+    let password = hash_password("leitura-segura").unwrap();
+    db.execute(
+        "UPDATE patrons SET password_hash = ?1 WHERE id IN (5, 7)",
+        [password],
+    )
+    .unwrap();
+}
+
+#[test]
+fn patrons_see_their_lists_on_the_opac_and_staff_on_the_patron_page() {
+    let data = tempfile::tempdir().unwrap();
+    library(data.path());
+    two_on_the_list(data.path());
+    let lists = "/conta/listas-de-circulacao";
+    {
+        let (_server, address) = start(data.path());
+        let lia = reader(address, "FIC-5");
+        let account = get(address, &lia, "/conta");
+        assert!(account.contains(&format!("href=\"{lists}\"")), "{account}");
+        let page = get(address, &lia, lists);
+        assert_status(&page, 200);
+        assert!(page.contains("please contact the library"), "{page}");
+        assert!(page.contains(">Revista Fictícia de Letras</a>"), "{page}");
+        assert!(
+            page.contains("<td data-label=\"Library\">Central</td>"),
+            "{page}"
+        );
+        // Eva is on no list: no link, and the page says so.
+        let eva = reader(address, "FIC-7");
+        assert!(!get(address, &eva, "/conta").contains(lists));
+        let page = get(address, &eva, lists);
+        assert!(page.contains("not listed on any routing lists"), "{page}");
+        // Staff see the list on the patron's page, linked for those who keep lists.
+        let keeper = sign_in(address, "circulacao");
+        let patron = get(address, &keeper, "/equipe/leitores/5");
+        assert!(patron.contains("On 1 routing list"), "{patron}");
+        assert!(
+            patron.contains(&format!(
+                "<a href=\"{ROUTING}\">Revista Fictícia de Letras</a>"
+            )),
+            "{patron}"
+        );
+        assert!(patron.contains("<td>2</td>"), "{patron}");
+        let editor = sign_in(address, "editor");
+        let patron = get(address, &editor, "/equipe/leitores/5");
+        assert!(patron.contains("On 1 routing list"), "{patron}");
+        assert!(!patron.contains(ROUTING), "{patron}");
+        // Without a session the OPAC page asks to sign in.
+        assert_status(&get(address, "", lists), 303);
+    }
+    // Turned off, the lists are kept but shown nowhere.
+    std::fs::write(
+        data.path().join("elzevir.toml"),
+        "[serials]\nrouting_lists = false\n",
+    )
+    .unwrap();
+    let (_server, address) = start(data.path());
+    let lia = reader(address, "FIC-5");
+    assert!(!get(address, &lia, "/conta").contains(lists));
+    assert_status(&get(address, &lia, lists), 404);
+    let keeper = sign_in(address, "circulacao");
+    let patron = get(address, &keeper, "/equipe/leitores/5");
+    assert!(!patron.contains("patron-routing-lists"), "{patron}");
+}

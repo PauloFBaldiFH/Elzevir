@@ -58,8 +58,8 @@ A routing list says who reads a subscription's issues, and in which order: each 
 
 ## 5. The patron's side (10.7d)
 
-17. **On the OPAC** (`/conta/listas-de-circulacao`, Koha's `opac-routing-lists.pl`, shown only while the setting is on). "Your routing lists" lists the titles of the subscriptions whose lists name the patron, each linking to its record, with "If you wish to make changes, please contact the library." A patron on no list reads "You are currently not listed on any routing lists." The account menu shows the page only to a patron on a list.
-18. **For staff, on the patron's page.** Staff with the patrons permission see the lists that name the patron, each linking to its routing list page for staff who may keep lists.
+17. **On the OPAC** (`/conta/listas-de-circulacao`, Koha's `opac-routing-lists.pl`, shown only while the setting is on). "Your routing lists" lists the titles of the subscriptions whose lists name the patron, by title and with the subscription's library, each linking to its record (a record hidden from the OPAC shows its title unlinked), with "If you wish to make changes, please contact the library." A patron on no list reads "You are currently not listed on any routing lists." The account menu shows the page only to a patron on a list.
+18. **For staff, on the patron's page.** Staff with the patrons permission see the lists that name the patron, with the library and the patron's position, each linking to its routing list page for staff who may keep lists.
 19. **Privacy** ([LGPD](../circulation/lgpd.md)). A place on a list is personal data:
     - anonymizing a patron removes them from every list, and each list is numbered again;
     - the patron's export carries their lists (title, branch and position);
