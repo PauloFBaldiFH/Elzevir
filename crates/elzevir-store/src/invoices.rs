@@ -9,6 +9,7 @@
 use std::collections::BTreeMap;
 
 use elzevir_app::commands::{WriteCommand, WriteOutput, WriteRefusal};
+use elzevir_app::invoice_adjustments::{AdjustmentReason, StoredAdjustment};
 use elzevir_app::invoices::{
     INVOICES_PER_PAGE, InvoiceChangeRefusal, InvoiceCommand, InvoiceFilter, InvoiceHeader,
     InvoiceId, InvoiceOutput, InvoicePage, Invoices, InvoicesError, StoredInvoice,
@@ -25,13 +26,13 @@ use rusqlite::{Connection, OptionalExtension, Row, params, params_from_iter};
 
 use crate::{CommandFailed, ElzevirStore, StoreError, SubmitError, WriteTx};
 
-type Checked<T> = Result<T, CommandFailed<WriteRefusal>>;
+pub(crate) type Checked<T> = Result<T, CommandFailed<WriteRefusal>>;
 
-fn refused(refusal: impl Into<InvoiceChangeRefusal>) -> CommandFailed<WriteRefusal> {
+pub(crate) fn refused(refusal: impl Into<InvoiceChangeRefusal>) -> CommandFailed<WriteRefusal> {
     CommandFailed::Rejected(WriteRefusal::Invoices(refusal.into()))
 }
 
-fn storage(error: rusqlite::Error) -> CommandFailed<WriteRefusal> {
+pub(crate) fn storage(error: rusqlite::Error) -> CommandFailed<WriteRefusal> {
     StoreError::from(error).into()
 }
 
@@ -64,10 +65,17 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &InvoiceCommand) -> Checked<Write
         }
         InvoiceCommand::Delete { id, row_version } => {
             current(connection, *id, *row_version)?;
+            // Its adjustments go with it, by the foreign key's cascade (item 5).
             connection
                 .execute("DELETE FROM invoices WHERE id = ?1", [id.0])
                 .map_err(storage)?;
             InvoiceOutput::Deleted(*id)
+        }
+        InvoiceCommand::Adjustment(change) => {
+            crate::invoice_adjustments::apply(connection, tx.actor(), change)?
+        }
+        InvoiceCommand::AdjustmentReason(change) => {
+            crate::invoice_adjustments::change_reason(connection, change)?
         }
     };
     Ok(WriteOutput::Invoices(output))
@@ -107,9 +115,7 @@ fn current(connection: &Connection, id: InvoiceId, row_version: i64) -> Checked<
     })
 }
 
-/// The invoice of `header`, checked with its shipping fund, which a new one must be in an
-/// active budget that is not locked and one `actor` may use; the fund the invoice already
-/// names stays (item 1). The command line, without an actor, needs only an open budget.
+/// The invoice of `header`, checked with its shipping fund (item 1).
 fn checked(
     connection: &Connection,
     actor: Option<i64>,
@@ -117,11 +123,24 @@ fn checked(
     named: Option<FundId>,
 ) -> Checked<Invoice> {
     let invoice = header.invoice.clone().checked().map_err(refused)?;
-    let Some(fund) = header.shipping_fund else {
-        return Ok(invoice);
+    check_fund(connection, actor, header.shipping_fund, named)?;
+    Ok(invoice)
+}
+
+/// Refuses `fund` for a shipping cost or an adjustment unless it is in an active budget
+/// that is not locked and one `actor` may use; the fund already `named` stays (items 1 and
+/// 6). The command line, without an actor, needs only an open budget.
+pub(crate) fn check_fund(
+    connection: &Connection,
+    actor: Option<i64>,
+    fund: Option<FundId>,
+    named: Option<FundId>,
+) -> Checked<()> {
+    let Some(fund) = fund else {
+        return Ok(());
     };
     if named == Some(fund) {
-        return Ok(invoice);
+        return Ok(());
     }
     let open = connection
         .query_row(
@@ -143,7 +162,7 @@ fn checked(
     {
         return Err(refused(InvoiceChangeRefusal::FundNotYours));
     }
-    Ok(invoice)
+    Ok(())
 }
 
 /// Creates an open invoice for `vendor` (item 1). Koha creates one for any vendor, active
@@ -254,14 +273,15 @@ pub(crate) fn count_for_vendor(
     Ok(usize::try_from(count).unwrap_or(0))
 }
 
-/// How many invoices charge their shipping cost to fund `fund`, for the refusal to delete
-/// it (item 5).
+/// How many shipping costs and adjustments of invoices charge fund `fund`, for the
+/// refusal to delete it (item 5).
 pub(crate) fn count_for_fund(
     connection: &Connection,
     fund: FundId,
 ) -> Result<usize, rusqlite::Error> {
     let count: i64 = connection.query_row(
-        "SELECT count(*) FROM invoices WHERE shipping_fund_id = ?1",
+        "SELECT (SELECT count(*) FROM invoices WHERE shipping_fund_id = ?1)
+              + (SELECT count(*) FROM invoice_adjustments WHERE fund_id = ?1)",
         [fund.0],
         |row| row.get(0),
     )?;
@@ -460,6 +480,18 @@ impl Invoices for ElzevirStore {
     ) -> Result<Vec<StoredInvoice>, InvoicesError> {
         self.readers()
             .read(|connection| read_same_number(connection, vendor, number, except))
+            .map_err(|error: rusqlite::Error| unavailable(&error))
+    }
+
+    fn adjustments(&self, invoice: InvoiceId) -> Result<Vec<StoredAdjustment>, InvoicesError> {
+        self.readers()
+            .read(|connection| crate::invoice_adjustments::read_adjustments(connection, invoice))
+            .map_err(|error: rusqlite::Error| unavailable(&error))
+    }
+
+    fn adjustment_reasons(&self) -> Result<Vec<AdjustmentReason>, InvoicesError> {
+        self.readers()
+            .read(crate::invoice_adjustments::read_reasons)
             .map_err(|error: rusqlite::Error| unavailable(&error))
     }
 

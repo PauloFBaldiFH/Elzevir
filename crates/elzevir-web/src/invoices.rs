@@ -480,7 +480,12 @@ const fn refused_field(refusal: InvoiceChangeRefusal) -> &'static str {
         | InvoiceChangeRefusal::FundNotYours => "fund",
         InvoiceChangeRefusal::State(_)
         | InvoiceChangeRefusal::Unknown(_)
-        | InvoiceChangeRefusal::Stale => "",
+        | InvoiceChangeRefusal::Stale
+        | InvoiceChangeRefusal::Adjustment(_)
+        | InvoiceChangeRefusal::UnknownAdjustment(_)
+        | InvoiceChangeRefusal::BadReasonName
+        | InvoiceChangeRefusal::ReasonTaken
+        | InvoiceChangeRefusal::UnknownReason(_) => "",
     }
 }
 
@@ -764,8 +769,8 @@ pub(crate) async fn add(
             let shown = problem_page(t, None, refused_field(refusal), refusal.message_key());
             page(&state, &opened, Some(posted), shown).await
         }
-        // An add never answers "deleted".
-        Ok(Ok(InvoiceOutput::Deleted(_))) => unavailable(),
+        // An add answers only "saved".
+        Ok(Ok(_)) => unavailable(),
         Err(response) => *response,
     }
 }
@@ -853,8 +858,8 @@ pub(crate) async fn save(
             );
             page(&state, &opened, Some(posted), shown).await
         }
-        // A save never answers "deleted".
-        Ok(Ok(InvoiceOutput::Deleted(_))) => unavailable(),
+        // A save answers only "saved".
+        Ok(Ok(_)) => unavailable(),
         Err(response) => *response,
     }
 }
@@ -919,6 +924,12 @@ async fn press(
         Ok(Ok(InvoiceOutput::Saved { id, .. })) => {
             Redirect::to(&format!("{}?salva=1", invoice_page(id))).into_response()
         }
+        // A button never changes an adjustment or a reason.
+        Ok(Ok(
+            InvoiceOutput::AdjustmentSaved { .. }
+            | InvoiceOutput::AdjustmentDeleted(_)
+            | InvoiceOutput::ReasonChanged,
+        )) => unavailable(),
         Ok(Err(refusal)) => {
             // Show the invoice as it is now, since a refusal is mostly a stale page.
             let now = match read(&opened.invoices, id).await {

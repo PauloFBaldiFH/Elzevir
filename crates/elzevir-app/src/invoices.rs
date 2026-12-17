@@ -6,6 +6,7 @@
 //! writer checks the vendor, the shipping fund and the version read in the command's
 //! transaction.
 
+use elzevir_domain::acquisitions::adjustment::AdjustmentRefusal;
 use elzevir_domain::acquisitions::fund::FundId;
 use elzevir_domain::acquisitions::invoice::{
     Invoice, InvoiceDraft, InvoiceRefusal, InvoiceState, InvoiceStateRefusal,
@@ -13,6 +14,10 @@ use elzevir_domain::acquisitions::invoice::{
 use jiff::civil::Date;
 use serde::{Deserialize, Serialize};
 
+use crate::invoice_adjustments::{
+    AdjustmentChange, AdjustmentId, AdjustmentReason, AdjustmentReasonChange, AdjustmentReasonId,
+    StoredAdjustment,
+};
 use crate::vendors::VendorId;
 
 /// Internal identifier of an invoice.
@@ -71,6 +76,10 @@ pub enum InvoiceCommand {
         /// The version the person read.
         row_version: i64,
     },
+    /// Adds, changes or deletes an invoice's adjustment (item 6).
+    Adjustment(AdjustmentChange),
+    /// Changes the library's list of reasons for adjustments (item 7).
+    AdjustmentReason(AdjustmentReasonChange),
 }
 
 impl InvoiceCommand {
@@ -83,6 +92,8 @@ impl InvoiceCommand {
             Self::Close { .. } => "acquisitions.close_invoice",
             Self::Reopen { .. } => "acquisitions.reopen_invoice",
             Self::Delete { .. } => "acquisitions.delete_invoice",
+            Self::Adjustment(_) => "acquisitions.change_invoice_adjustment",
+            Self::AdjustmentReason(_) => "acquisitions.change_adjustment_reason",
         }
     }
 }
@@ -99,6 +110,17 @@ pub enum InvoiceOutput {
     },
     /// The invoice is gone.
     Deleted(InvoiceId),
+    /// The adjustment is saved, at this version.
+    AdjustmentSaved {
+        /// The adjustment.
+        id: AdjustmentId,
+        /// Its version now.
+        row_version: i64,
+    },
+    /// The adjustment is gone.
+    AdjustmentDeleted(AdjustmentId),
+    /// The list of reasons changed.
+    ReasonChanged,
 }
 
 /// Why an invoice write was refused.
@@ -129,6 +151,21 @@ pub enum InvoiceChangeRefusal {
     /// The staff member may not use the fund (item 1).
     #[error("the fund is not one you may use")]
     FundNotYours,
+    /// The adjustment breaks a rule of item 6.
+    #[error(transparent)]
+    Adjustment(#[from] AdjustmentRefusal),
+    /// No adjustment has this number.
+    #[error("there is no adjustment {}", .0.0)]
+    UnknownAdjustment(AdjustmentId),
+    /// A reason's name is empty, longer than 100 characters or holds a control character.
+    #[error("a reason's name takes 1 to 100 characters")]
+    BadReasonName,
+    /// Another reason has this name, without regard to case (item 7).
+    #[error("another reason has this name")]
+    ReasonTaken,
+    /// No reason has this number.
+    #[error("there is no reason {}", .0.0)]
+    UnknownReason(AdjustmentReasonId),
 }
 
 impl InvoiceChangeRefusal {
@@ -144,6 +181,11 @@ impl InvoiceChangeRefusal {
             Self::UnknownFund(_) => "invoice-error-unknown-fund",
             Self::FundClosed => "invoice-error-fund-closed",
             Self::FundNotYours => "invoice-error-fund-not-yours",
+            Self::Adjustment(refusal) => refusal.message_key(),
+            Self::UnknownAdjustment(_) => "adjustment-error-unknown",
+            Self::BadReasonName => "adjustment-reasons-error-name",
+            Self::ReasonTaken => "adjustment-reasons-error-taken",
+            Self::UnknownReason(_) => "adjustment-reasons-error-unknown",
         }
     }
 }
@@ -272,6 +314,18 @@ pub trait Invoices: Send + Sync {
         staff: crate::staff::StaffId,
         kept: Option<FundId>,
     ) -> Result<Vec<crate::suggestion_cost::FundChoice>, InvoicesError>;
+
+    /// The adjustments of invoice `invoice`, in the order they were added (item 6).
+    ///
+    /// # Errors
+    /// [`InvoicesError::Unavailable`] when storage fails.
+    fn adjustments(&self, invoice: InvoiceId) -> Result<Vec<StoredAdjustment>, InvoicesError>;
+
+    /// The library's reasons for adjustments, by name (item 7).
+    ///
+    /// # Errors
+    /// [`InvoicesError::Unavailable`] when storage fails.
+    fn adjustment_reasons(&self) -> Result<Vec<AdjustmentReason>, InvoicesError>;
 
     /// Applies `command` as `actor`, waiting for the writer.
     ///
