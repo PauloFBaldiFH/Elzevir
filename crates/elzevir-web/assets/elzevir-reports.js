@@ -125,15 +125,19 @@
     remember(before);
     paint(focus);
   }
-  let languages;
-  async function loadLanguages() {
-    const response = await fetch("/equipe/relatorios/estudio/idiomas", {cache:"no-store"});
+  const termSources = {
+    language: {path:"idiomas", key:"languages"},
+    role: {path:"funcoes", key:"roles"}
+  };
+  async function loadTerms(kind) {
+    const {path, key} = termSources[kind];
+    const response = await fetch("/equipe/relatorios/estudio/" + path, {cache:"no-store"});
     if (!response.ok) throw new Error();
     const data = await response.json();
     const locale = document.documentElement.lang || "en";
-    const names = typeof Intl.DisplayNames === "function"
+    const names = kind === "language" && typeof Intl.DisplayNames === "function"
       ? new Intl.DisplayNames(locale, {type:"language", fallback:"none"}) : null;
-    const choices = data.languages.map(({id, code, label}) => {
+    const choices = data[key].map(({id, code, label}) => {
       const name = names?.of(code) || label;
       const title = name + " (" + code + ")";
       return {id, code, title, search:normalize(title + " " + label)};
@@ -146,7 +150,7 @@
     const search = node("input");
     search.type = "search";
     search.autocomplete = "off";
-    search.maxLength = kind === "language" ? 80 : 128;
+    search.maxLength = Object.hasOwn(termSources, kind) ? 80 : 128;
     search.id = kind + "-" + position;
     const name = kind[0].toUpperCase() + kind.slice(1);
     const caption = node("label", label("find" + name) + " ");
@@ -192,10 +196,10 @@
       return true;
     }
     const picker = {search, results, status, ids, showSelected, showMatches};
-    if (kind === "language") languagePicker(region, input, picker);
+    if (Object.hasOwn(termSources, kind)) termPicker(region, input, picker, kind, name);
     else headingPicker(region, input, picker, kind, name);
   }
-  async function languagePicker(region, input, {search, results, status, ids, showSelected, showMatches}) {
+  async function termPicker(region, input, {search, results, status, ids, showSelected, showMatches}, kind, name) {
     search.addEventListener("keydown", event => {
       if (event.key !== "Enter" || event.isComposing) return;
       event.preventDefault();
@@ -203,12 +207,12 @@
     });
     let data;
     try {
-      languages ??= loadLanguages();
-      data = await languages;
+      termSources[kind].data ??= loadTerms(kind);
+      data = await termSources[kind].data;
     } catch {
-      languages = undefined;
+      termSources[kind].data = undefined;
       search.disabled = true;
-      status.textContent = label("languageUnavailable");
+      status.textContent = label(kind + "Unavailable");
       return;
     }
     if (!region.isConnected) return;
@@ -223,8 +227,8 @@
         else if (choice.search.includes(term)) matches.push(choice);
       }
       if (!showMatches(matches.slice(0, 8), data.limit)) return;
-      status.textContent = matches.length > 8 ? label("moreLanguages")
-        : !matches.length && (term || !data.choices.length) ? label("noLanguage") : "";
+      status.textContent = matches.length > 8 ? label("more" + name + "s")
+        : !matches.length && (term || !data.choices.length) ? label("no" + name) : "";
     }
     search.addEventListener("input", refresh);
     input.addEventListener("input", refresh);
@@ -364,7 +368,7 @@
       input.maxLength = 384;
       input.value = arg;
       const kind = ops.get(op).dataset.idField.replace(/_id$/, "");
-      if (kind === "language" || Object.hasOwn(headingSources, kind)) {
+      if (Object.hasOwn(termSources, kind) || Object.hasOwn(headingSources, kind)) {
         operandPicker(region, input, position, value => set({[op]:value}), kind);
       }
       const caption = node("label", idsLabel(op) + " ");

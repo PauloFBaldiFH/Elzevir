@@ -1,6 +1,6 @@
 {% extends "staff_base.html" %}
 {% block title %}{{ t.get("studio-title") }}{% endblock %}
-{% block head %}<script src="/static/elzevir-reports.js?v=11" defer></script>{% endblock %}
+{% block head %}<script src="/static/elzevir-reports.js?v=12" defer></script>{% endblock %}
 {% block content %}
 <div class="report-studio">
 <nav><a href="/equipe/relatorios">{{ t.get("reports-title") }}</a></nav>
@@ -181,6 +181,11 @@
     ("languageHint","studio-language-hint"), ("noLanguage","studio-no-language"),
     ("languageUnavailable","studio-language-unavailable"), ("languageLimit","studio-language-limit"),
     ("moreLanguages","studio-more-languages"),
+    ("findRole","studio-find-role"), ("removeRole","studio-remove-role"),
+    ("addedRole","studio-added-role"), ("removedRole","studio-removed-role"),
+    ("roleHint","studio-role-hint"), ("noRole","studio-no-role"),
+    ("roleUnavailable","studio-role-unavailable"), ("roleLimit","studio-role-limit"),
+    ("moreRoles","studio-more-roles"),
     ("findSubject","studio-find-subject"), ("removeSubject","studio-remove-subject"),
     ("addedSubject","studio-added-subject"), ("removedSubject","studio-removed-subject"),
     ("subjectHint","studio-subject-hint"), ("noSubject","studio-no-subject"),

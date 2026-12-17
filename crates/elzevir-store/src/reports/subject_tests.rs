@@ -3,6 +3,7 @@
 use elzevir_app::authority_search::AuthorityClass;
 use elzevir_app::reports::catalog::{HeadingLookup, MembershipOperand};
 use elzevir_app::reports::studio::{Cell, Definition};
+use elzevir_domain::catalog::Vocabulary;
 use rusqlite::Connection;
 
 use super::studio;
@@ -111,7 +112,7 @@ fn language_choices_keep_local_ids_and_only_public_vocabulary_names() {
              (6,1,zeroblob(100000),'Oversized'),(0,1,'ita','Invalid ID');",
     )
     .unwrap();
-    let choices = studio::language_choices(&db).unwrap();
+    let choices = studio::term_choices(&db, Vocabulary::Language).unwrap();
     let public = serde_json::to_value(&choices).unwrap();
     assert_eq!(
         public,
@@ -130,6 +131,21 @@ fn language_choices_keep_local_ids_and_only_public_vocabulary_names() {
             .sql()
             .unwrap()
             .contains("9007199254740993")
+    );
+}
+
+#[test]
+fn role_choices_only_show_current_public_relators() {
+    let db = Connection::open_in_memory().unwrap();
+    db.execute_batch("CREATE TABLE terms(id INTEGER PRIMARY KEY,vocabulary,code,label,UNIQUE(vocabulary,code));
+        INSERT INTO terms VALUES (9007199254740993,2,'trl','Local name'),(1,1,'aut','Wrong vocabulary'),
+        (2,2,'aft','Deprecated'),(3,2,'local','Free term'),(4,2,'=xx','Invalid');").unwrap();
+    let choices = studio::term_choices(&db, Vocabulary::Relator).unwrap();
+    assert_eq!(
+        serde_json::to_value(choices).unwrap(),
+        serde_json::json!([
+            {"id":"9007199254740993","code":"trl","label":"translator"}
+        ])
     );
 }
 
@@ -530,6 +546,10 @@ fn language_filter_pages_items_by_hidden_key_after_an_empty_sample() {
 #[test]
 fn membership_budget_counts_each_relationship_separately() {
     for sql in [
+        "SELECT work_id FROM works_v1 WHERE has_any_role(work_id,1,2,3,4,5,6,7,8,9) AND has_any_agent(work_id,1,2,3,4,5,6,7,8) ORDER BY work_id",
+        "SELECT work_id FROM works_v1 WHERE has_any_role(work_id,trl) ORDER BY work_id",
+        "SELECT instance_id FROM instances_v1 WHERE has_any_role(instance_id,1) ORDER BY instance_id",
+        "SELECT work_id FROM contributions_v1 WHERE has_any_role(work_id,1) ORDER BY work_id,contribution_position",
         "SELECT work_id FROM works_v1 WHERE has_any_language(work_id,1,2,3,4,5,6,7,8) AND has_any_subject(work_id,1,2,3,4,5,6,7,8,9) ORDER BY work_id",
         "SELECT work_id FROM works_v1 WHERE has_any_language(work_id,por) ORDER BY work_id",
         "SELECT item_id FROM inventory_v1 WHERE has_any_language(work_id,1) ORDER BY item_id",
@@ -546,5 +566,71 @@ fn membership_budget_counts_each_relationship_separately() {
     ] {
         assert!(!studio::accepts_sql(sql), "{sql}");
         assert!(Definition::try_from_sql(sql).is_err(), "{sql}");
+    }
+}
+
+#[test]
+fn role_membership_preserves_parent_grain_and_checks_the_term_vocabulary() {
+    let mut db = Connection::open_in_memory().unwrap();
+    db.execute_batch(
+        "CREATE TABLE works(id INTEGER PRIMARY KEY,hub_id);
+         CREATE TABLE instances(id INTEGER PRIMARY KEY,work_id);
+         CREATE TABLE items(id INTEGER PRIMARY KEY,instance_id,home_branch,holding_branch,withdrawn);
+         CREATE TABLE terms(id INTEGER PRIMARY KEY,vocabulary,code);
+         CREATE TABLE contributions(work_id,position,agent_id,role,is_primary,PRIMARY KEY(work_id,position)) WITHOUT ROWID;
+         INSERT INTO works VALUES(1,NULL),(2,NULL),(3,NULL),(4,NULL),(5,NULL);
+         INSERT INTO instances VALUES(10,1),(11,1),(20,2),(30,3),(40,4),(50,5);
+         INSERT INTO items VALUES(100,10,1,1,0),(101,10,1,1,1),(200,20,1,1,0),(300,30,1,1,0);
+         INSERT INTO terms VALUES(7,2,'aut'),(8,2,'trl'),(9,1,'eng'),(10,2,'local');
+         INSERT INTO contributions VALUES(1,0,7,7,1),(1,1,7,8,0),(1,2,11,8,0),
+         (2,0,12,8,0),(3,0,8,9,1),(4,0,7,NULL,0),(4,1,12,10,0);"
+    ).unwrap();
+    for (source, key, table, work) in [
+        ("works_v1", "work_id", "works e", "e.id"),
+        ("instances_v1", "instance_id", "instances e", "e.work_id"),
+        (
+            "inventory_v2",
+            "item_id",
+            "items e JOIN instances i ON i.id=e.instance_id",
+            "i.work_id",
+        ),
+    ] {
+        let sql = format!(
+            "SELECT {key} FROM {source} WHERE has_any_role(work_id, :value, 8, 8, 9) ORDER BY {key}"
+        );
+        let blocks = Definition::try_from_sql(&sql).unwrap();
+        let plan = studio::query_plan(&sql).unwrap();
+        let expected: Vec<_> = db
+            .prepare(&format!(
+                "SELECT DISTINCT e.id FROM {table} JOIN contributions c ON c.work_id={work}
+             JOIN terms t ON t.id=c.role WHERE t.vocabulary=2 AND c.role IN (7,8,9) ORDER BY e.id"
+            ))
+            .unwrap()
+            .query_map([], |r| Ok(vec![Some(Cell::Integer(r.get(0)?))]))
+            .unwrap()
+            .collect::<rusqlite::Result<_>>()
+            .unwrap();
+        let preview =
+            studio::run_sample(plan.sample(&db, None, 7).unwrap(), &sql, 7, &plan).unwrap();
+        assert_eq!(preview.rows, expected);
+        let mut exported = Vec::new();
+        studio::visit_snapshot(&mut db, &blocks, 7, &mut |page, _| {
+            exported.extend_from_slice(&page.rows);
+            Ok(())
+        })
+        .unwrap();
+        assert_eq!(exported, expected);
+    }
+    for (filter, count) in [
+        ("has_any_role(work_id,7) AND has_any_role(work_id,8)", 1),
+        ("has_any_agent(work_id,7) AND has_any_role(work_id,10)", 1),
+        ("has_any_role(work_id,9,999)", 0),
+        ("NOT (has_any_role(work_id,7,8))", 3),
+    ] {
+        let sql = format!("SELECT count(*) FROM works_v1 WHERE {filter}");
+        let plan = studio::query_plan(&sql).unwrap();
+        let result =
+            studio::run_sample(plan.sample(&db, None, 0).unwrap(), &sql, 0, &plan).unwrap();
+        assert_eq!(result.rows, [vec![Some(Cell::Integer(count))]], "{filter}");
     }
 }

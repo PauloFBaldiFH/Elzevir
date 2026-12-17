@@ -32,6 +32,9 @@ enum Template {
     WorksByAgent,
     InstancesByAgent,
     ItemsByAgent,
+    WorksByRole,
+    InstancesByRole,
+    ItemsByRole,
     WorksByLanguage,
     InstancesByLanguage,
     ItemsByLanguage,
@@ -111,7 +114,7 @@ pub(super) async fn open(
     Query(query): Query<TemplateQuery>,
 ) -> Response {
     use InventorySource::{Bibliographic, Instances, Works};
-    use WorkRelation::{Agent, Language, Subject};
+    use WorkRelation::{Agent, Language, Role, Subject};
 
     let (session, account) = match access(&state, &headers).await {
         Ok(pair) => pair,
@@ -147,6 +150,9 @@ pub(super) async fn open(
         Template::WorksByAgent => by(Works, Agent, "studio-template-agent-works"),
         Template::InstancesByAgent => by(Instances, Agent, "studio-template-agent-instances"),
         Template::ItemsByAgent => by(Bibliographic, Agent, "studio-template-agent-items"),
+        Template::WorksByRole => by(Works, Role, "studio-template-role-works"),
+        Template::InstancesByRole => by(Instances, Role, "studio-template-role-instances"),
+        Template::ItemsByRole => by(Bibliographic, Role, "studio-template-role-items"),
         Template::WorksByLanguage => by(Works, Language, "studio-template-language-works"),
         Template::InstancesByLanguage => {
             by(Instances, Language, "studio-template-language-instances")

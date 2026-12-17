@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Typed analytical vocabulary for reporting. Each source declares its row key.
 
+use elzevir_domain::catalog::Vocabulary;
 use serde::{Deserialize, Serialize};
 
 use super::studio::Predicate;
@@ -738,15 +739,18 @@ pub enum WorkRelation {
     Agent,
     /// Agents credited through a primary contribution to the Work.
     PrimaryAgent,
+    /// Relator terms identifying the roles of contributors to the Work.
+    Role,
     /// Language vocabulary terms assigned to the content of the Work.
     Language,
 }
 
 impl WorkRelation {
-    const ALL: [Self; 4] = [
+    const ALL: [Self; 5] = [
         Self::Subject,
         Self::Agent,
         Self::PrimaryAgent,
+        Self::Role,
         Self::Language,
     ];
 
@@ -756,6 +760,7 @@ impl WorkRelation {
         match self {
             Self::Subject => Field::SubjectId,
             Self::Agent | Self::PrimaryAgent => Field::AgentId,
+            Self::Role => Field::RoleId,
             Self::Language => Field::LanguageId,
         }
     }
@@ -767,6 +772,7 @@ impl WorkRelation {
             Self::Subject => "has_any_subject",
             Self::Agent => "has_any_agent",
             Self::PrimaryAgent => "has_any_primary_agent",
+            Self::Role => "has_any_role",
             Self::Language => "has_any_language",
         }
     }
@@ -786,6 +792,7 @@ impl WorkRelation {
             Self::Subject => Predicate::HasAnySubject(list),
             Self::Agent => Predicate::HasAnyAgent(list),
             Self::PrimaryAgent => Predicate::HasAnyPrimaryAgent(list),
+            Self::Role => Predicate::HasAnyRole(list),
             Self::Language => Predicate::HasAnyLanguage(list),
         }
     }
@@ -821,25 +828,30 @@ pub struct HeadingPage {
     pub more: bool,
 }
 
-/// Public vocabulary data for choosing a local language operand in the editor.
+/// Public vocabulary data for choosing a local term in the editor.
 #[derive(Debug, Serialize)]
-pub struct LanguageChoice {
+pub struct TermChoice {
     /// Decimal text preserves the full SQLite ID in the browser.
     pub id: String,
-    /// Three-letter content language code.
+    /// Three-letter language or relator code.
     pub code: &'static str,
     /// Library of Congress name for display and search.
     pub label: &'static str,
 }
 
-impl LanguageChoice {
+impl TermChoice {
     /// Only current, recognized codes are offered. Other IDs remain editable by hand.
     #[must_use]
-    pub fn from_term(id: i64, code: &str) -> Option<Self> {
-        if id <= 0 || !crate::editing::is_language_code(code) {
+    pub fn from_term(vocabulary: Vocabulary, id: i64, code: &str) -> Option<Self> {
+        if id <= 0 {
             return None;
         }
-        let concept = elzevir_data::vocabulary::scheme("languages")?.concept(code)?;
+        let scheme = match vocabulary {
+            Vocabulary::Language if crate::editing::is_language_code(code) => "languages",
+            Vocabulary::Relator => "relators",
+            _ => return None,
+        };
+        let concept = elzevir_data::vocabulary::scheme(scheme)?.concept(code)?;
         (!concept.deprecated).then(|| Self {
             id: id.to_string(),
             code: concept.code,
