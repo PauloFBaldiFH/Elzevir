@@ -6103,6 +6103,7 @@ order-line-error-record-refused = The catalog refused this record. Check its fie
 order-line-error-unknown-suggestion = This suggestion no longer exists.
 order-line-error-suggestion-not-accepted = This suggestion is no longer accepted, so no line is ordered for it.
 order-line-error-fund-warned = This line takes its fund past its limits. Read the fund's warnings below, then save anyway or change the line.
+order-line-error-already-cancelled = This line is already cancelled.
 cancel-reasons-title = Reasons for cancelling orders
 cancel-reasons-back = Back to the baskets
 cancel-reasons-hint = Why the library cancels an order line, such as out of stock or out of print. The list starts empty. A cancelled line keeps the reason it was cancelled with, so renaming or removing a reason here changes no line.
