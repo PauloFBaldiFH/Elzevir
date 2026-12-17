@@ -298,7 +298,9 @@ impl<'a> Tokens<'a> {
             let (list, rest) = self.0.split_once(')').ok_or(ConversionError::Filter)?;
             MembershipOperand::parse(list).ok_or(ConversionError::Filter)?;
             self.0 = rest;
-            return Ok(relation.predicate(list.trim().to_owned()));
+            return relation
+                .predicate(list.trim().to_owned())
+                .ok_or(ConversionError::Filter);
         }
         let field = self.peek_field(source).ok_or(ConversionError::Filter)?;
         self.next();

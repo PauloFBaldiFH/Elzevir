@@ -7,7 +7,8 @@ use std::time::{Duration, Instant};
 use elzevir_app::authority_search::AuthorityClass;
 use elzevir_app::reports::catalog::{
     BlockSource, FieldType, FundOrder, HeadingChoice, HeadingLookup, HeadingPage,
-    INTEGER_AGGREGATES, InventorySource, MAX_OPERANDS, MembershipOperand, TermChoice, WorkRelation,
+    INTEGER_AGGREGATES, InventorySource, MAX_OPERANDS, MembershipKey, MembershipOperand,
+    TermChoice, WorkRelation,
 };
 use elzevir_app::reports::studio::{Cell, Definition, Field, PageCursor, Preview, PreviewError};
 use elzevir_domain::acquisitions::{amount::Amount, totals::Balance};
@@ -201,12 +202,12 @@ pub(super) fn sample_after(
     .collect()
 }
 
-type MembershipMatches = HashMap<WorkRelation, HashSet<(i64, i64)>>;
+type MembershipMatches = HashMap<WorkRelation, HashSet<(i64, MembershipKey<i64>)>>;
 
 /// Only references in validated calls may cause Work relationships to be copied.
 pub(super) struct QueryPlan {
     pub(super) source: InventorySource,
-    operands: Vec<(WorkRelation, MembershipOperand)>,
+    operands: Vec<(WorkRelation, MembershipKey<MembershipOperand>)>,
 }
 
 pub(super) struct Sample {
@@ -244,14 +245,11 @@ impl QueryPlan {
                 .collect();
             let parents = serde_json::json!(works).to_string();
             for &relation in self.source.work_relations() {
-                let ids: BTreeSet<_> = self
+                let ids: Vec<_> = self
                     .operands
                     .iter()
                     .filter(|(kind, _)| *kind == relation)
-                    .map(|(_, operand)| match operand {
-                        MembershipOperand::Parameter => value,
-                        MembershipOperand::Id(id) => *id,
-                    })
+                    .map(|(_, key)| key.bind(value))
                     .collect();
                 if ids.is_empty() {
                     continue;
@@ -280,6 +278,12 @@ impl QueryPlan {
                         "SELECT 1 FROM contributions c JOIN terms t ON t.id=c.role
                          WHERE c.work_id=w.value AND c.role=r.value AND t.vocabulary=?3"
                     }
+                    WorkRelation::Contribution => {
+                        params.push(&role);
+                        "SELECT 1 FROM contributions c JOIN terms t ON t.id=c.role
+                         WHERE c.work_id=w.value AND c.agent_id=json_extract(r.value,'$[0]')
+                         AND c.role=json_extract(r.value,'$[1]') AND t.vocabulary=?3"
+                    }
                     WorkRelation::Language => {
                         params.push(&language);
                         "SELECT 1 FROM work_languages l JOIN terms t ON t.id=l.language
@@ -287,11 +291,15 @@ impl QueryPlan {
                     }
                 };
                 let mut stmt = db.prepare(&format!(
-                    "SELECT w.value,r.value FROM json_each(?1) w CROSS JOIN json_each(?2) r
+                    "SELECT w.value,r.key FROM json_each(?1) w CROSS JOIN json_each(?2) r
                      WHERE EXISTS({lookup})"
                 ))?;
-                let pairs =
-                    stmt.query_map(params.as_slice(), |row| Ok((row.get(0)?, row.get(1)?)))?;
+                // json_each returns the array index, preserving each requested key intact.
+                let pairs = stmt.query_map(params.as_slice(), |row| {
+                    let index = usize::from(row.get::<_, u8>(1)?);
+                    let key = ids.get(index).ok_or(Error::InvalidQuery)?;
+                    Ok((row.get(0)?, *key))
+                })?;
                 matches.insert(relation, pairs.collect::<Result<_>>()?);
             }
         }
@@ -435,12 +443,20 @@ fn isolate(
         let pairs = matches.remove(&relation).unwrap_or_default();
         db.create_scalar_function(
             relation.name(),
-            -1,
+            if relation == WorkRelation::Contribution {
+                3
+            } else {
+                -1
+            },
             rusqlite::functions::FunctionFlags::SQLITE_DETERMINISTIC,
             move |ctx| {
                 let work: i64 = ctx.get(0)?;
+                if relation == WorkRelation::Contribution {
+                    let credit = MembershipKey::Credit([ctx.get(1)?, ctx.get(2)?]);
+                    return Ok(pairs.contains(&(work, credit)));
+                }
                 for index in 1..ctx.len() {
-                    if pairs.contains(&(work, ctx.get(index)?)) {
+                    if pairs.contains(&(work, MembershipKey::Id(ctx.get(index)?))) {
                         return Ok(true);
                     }
                 }

@@ -272,7 +272,11 @@ fn membership_template(
         name,
         source,
         source.fields().to_vec(),
-        Some(relation.predicate(":value".into())),
+        Some(
+            relation
+                .predicate(":value".into())
+                .ok_or(StatusCode::INTERNAL_SERVER_ERROR)?,
+        ),
     )
 }
 

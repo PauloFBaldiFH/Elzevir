@@ -245,6 +245,25 @@ try {
       const primary = JSON.parse(await readFile(await (await download).path(), "utf8"));
       const primaryIds = new Set(primary.rows.map(row => row[0]));
       assert.deepEqual(primary.rows, body.rows.filter(row => primaryIds.has(row[0])));
+      await apply("Work credits this Agent in this role");
+      const creditAgent = page.getByRole("textbox",{name:"Bibliographic Agent ID",exact:true});
+      const creditRole = page.getByRole("textbox",{name:"Contribution role ID",exact:true});
+      assert.equal(await creditAgent.inputValue(),"");
+      assert.equal(await creditRole.inputValue(),"");
+      await creditAgent.fill("9007199254740993");
+      await creditRole.fill(":value");
+      const credit = {has_contribution:["9007199254740993",":value"]};
+      assert.deepEqual(JSON.parse(await definition.inputValue()).filter,credit);
+      await page.locator("#studio-undo").press("Enter");
+      assert.equal(await creditRole.inputValue(),"");
+      await page.locator("#studio-redo").press("Enter");
+      await page.locator('button[value="to_sql"]').press("Enter");
+      assert.match(await page.locator("#studio-sql").inputValue(), /has_contribution\(work_id, 9007199254740993, :value\)/);
+      await page.locator('button[value="to_blocks"]').press("Enter");
+      assert.deepEqual(JSON.parse(await definition.inputValue()).filter,credit);
+      await apply("Work credits any selected Agent as primary");
+      assert.equal(await ids.inputValue(),":value");
+      await ids.fill("1, 2");
       if (source === "works_v1") {
         await page.locator('button[value="to_sql"]').click();
         const query = page.locator("#studio-sql");

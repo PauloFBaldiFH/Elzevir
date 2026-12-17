@@ -54,7 +54,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             if mode.as_deref() == Some("--work-languages") {
                 populate_work_languages(&db, items)?;
             }
-            if mode.as_deref() == Some("--role-filter") {
+            if matches!(mode.as_deref(), Some("--role-filter" | "--credit-filter")) {
                 populate_work_roles(&db, items)?;
             }
             if mode.as_deref() == Some("--language-filter") {
@@ -126,6 +126,7 @@ fn benchmark_mode() -> Option<String> {
                 | "--work-languages"
                 | "--language-filter"
                 | "--role-filter"
+                | "--credit-filter"
                 | "--agents"
                 | "--hubs"
         )
@@ -160,6 +161,9 @@ fn preview_query(mode: Option<&str>) -> &'static str {
         }
         Some("--language-filter") => {
             "SELECT has_items, count(*) FROM works_v1 WHERE has_any_language(work_id,1,2) GROUP BY has_items"
+        }
+        Some("--credit-filter") => {
+            "SELECT has_items, count(*) FROM works_v1 WHERE has_contribution(work_id,1,2) GROUP BY has_items"
         }
         Some("--role-filter") => {
             "SELECT has_items, count(*) FROM works_v1 WHERE has_any_role(work_id,1,2) GROUP BY has_items"
@@ -210,7 +214,7 @@ fn populate_subjects(db: &Connection, count: i64) -> rusqlite::Result<()> {
 }
 
 fn populate_work_roles(db: &Connection, count: i64) -> rusqlite::Result<()> {
-    // The first Work already exists. Give every Work two matching credits.
+    // The first Work already exists. Both roles match the list, only the second matches the pair.
     db.execute(
         "WITH RECURSIVE seq(n) AS (VALUES(2) UNION ALL SELECT n+1 FROM seq WHERE n<?1)
          INSERT INTO works(title) SELECT 'Synthetic' FROM seq",
