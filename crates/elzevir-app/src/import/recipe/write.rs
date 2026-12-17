@@ -25,6 +25,21 @@ pub enum OnMatch {
     Create,
 }
 
+/// The matching an operator picks; `Default` leaves it to the recipe.
+#[derive(Serialize, Deserialize, Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+#[serde(rename_all = "snake_case")]
+pub enum Matching {
+    /// ISBN when the recipe maps it, then ISSN, then none.
+    #[default]
+    Default,
+    /// Match by ISBN.
+    Isbn,
+    /// Match by ISSN.
+    Issn,
+    /// No matching: every row without a known identity is new.
+    None,
+}
+
 /// How rows without a known identity meet the catalog.
 #[derive(Serialize, Deserialize, Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct Choice {
@@ -51,6 +66,22 @@ impl Choice {
             rule,
             on_match: OnMatch::Keep,
         }
+    }
+
+    /// The choice an operator made for a recipe writing `targets`.
+    #[must_use]
+    pub fn picked<'a>(
+        matching: Matching,
+        on_match: OnMatch,
+        targets: impl IntoIterator<Item = &'a str>,
+    ) -> Self {
+        let rule = match matching {
+            Matching::Default => Self::default_for(targets).rule,
+            Matching::Isbn => Some(MatchRule::Isbn),
+            Matching::Issn => Some(MatchRule::Issn),
+            Matching::None => None,
+        };
+        Self { rule, on_match }
     }
 
     /// Whether the rule is one a recipe can match by.
@@ -341,8 +372,10 @@ impl std::fmt::Debug for Page {
 pub struct WriteRequest {
     /// The recipe to write; it is rehearsed again before anything is read.
     pub recipe: super::Recipe,
-    /// The matching choice, or `None` for the default of the recipe.
-    pub choice: Option<Choice>,
+    /// The identifier rows are matched by.
+    pub matching: Matching,
+    /// What a match leads to.
+    pub on_match: OnMatch,
     /// The stamp of the reviewed page, which confirms it.
     pub approval: Option<String>,
 }

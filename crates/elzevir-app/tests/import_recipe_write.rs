@@ -219,3 +219,19 @@ fn datatype_statements_compare_by_their_values() {
         ["Instance.responsibilityStatement"]
     );
 }
+
+#[test]
+fn the_picked_matching_resolves_against_the_mapped_targets() {
+    use elzevir_app::import::recipe::write::Matching;
+    let mapped = ["Work.title", "Instance.catalog.issn"];
+    let default = Choice::picked(Matching::Default, OnMatch::Create, mapped);
+    assert_eq!(default.rule, Some(MatchRule::Issn));
+    assert_eq!(default.on_match, OnMatch::Create);
+    let isbn = Choice::picked(Matching::Isbn, OnMatch::Keep, mapped);
+    assert_eq!(isbn.rule, Some(MatchRule::Isbn));
+    assert_eq!(
+        Choice::picked(Matching::None, OnMatch::Keep, mapped).rule,
+        None
+    );
+    assert!(isbn.is_valid());
+}

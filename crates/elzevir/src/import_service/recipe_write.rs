@@ -34,12 +34,11 @@ pub(super) fn run(
     let projector =
         Projector::new(&request.recipe).map_err(|error| BatchError::Invalid(error.to_string()))?;
     let targets = projector.targets().to_vec();
-    let choice = request
-        .choice
-        .unwrap_or_else(|| Choice::default_for(targets.iter().map(String::as_str)));
-    if !choice.is_valid() {
-        return Err(BatchError::Invalid("invalid recipe matching".into()));
-    }
+    let choice = Choice::picked(
+        request.matching,
+        request.on_match,
+        targets.iter().map(String::as_str),
+    );
     let id = batch.summary().id;
     let selection = fingerprint(&(
         "recipe-catalog-cursor-v1",

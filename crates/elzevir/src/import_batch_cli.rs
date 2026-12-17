@@ -329,8 +329,13 @@ struct RecipeArgs {
     approve: Option<String>,
     /// Identifier that matches rows to stored records; the default is ISBN
     /// when mapped, then ISSN, then none.
-    #[arg(long = "match", requires = "write", value_enum)]
-    matching: Option<RecipeMatch>,
+    #[arg(
+        long = "match",
+        requires = "write",
+        value_enum,
+        default_value = "default"
+    )]
+    matching: RecipeMatch,
     /// Create a record even when a row matches a stored one.
     #[arg(long, requires = "write")]
     create_anyway: bool,
@@ -343,6 +348,7 @@ struct RecipeArgs {
 /// Matching a recipe page can use.
 #[derive(Clone, Copy, clap::ValueEnum)]
 enum RecipeMatch {
+    Default,
     Isbn,
     Issn,
     None,
@@ -350,8 +356,7 @@ enum RecipeMatch {
 
 impl RecipeArgs {
     fn command(self) -> Result<(Owner, BatchCommand), String> {
-        use elzevir_app::import::recipe::write::{Choice, OnMatch, WriteRequest};
-        use elzevir_domain::catalog::MatchRule;
+        use elzevir_app::import::recipe::write::{Matching, OnMatch, WriteRequest};
         let bytes = crate::import_batches::read_manifest_bytes(open_path(&self.recipe)?)?;
         let recipe =
             elzevir_app::import::recipe::Recipe::parse(&bytes).map_err(|e| e.to_string())?;
@@ -361,32 +366,19 @@ impl RecipeArgs {
                 BatchCommand::Recipe(self.id, self.revision, Box::new(recipe)),
             ));
         }
-        let on_match = if self.create_anyway {
-            OnMatch::Create
-        } else {
-            OnMatch::Keep
-        };
-        let choice = match (self.matching, self.create_anyway) {
-            (None, false) => None,
-            (None, true) => {
-                let mut choice = elzevir_app::import::recipe::project::Projector::new(&recipe)
-                    .map(|p| Choice::default_for(p.targets().iter().map(String::as_str)))
-                    .map_err(|e| e.to_string())?;
-                choice.on_match = on_match;
-                Some(choice)
-            }
-            (Some(matching), _) => Some(Choice {
-                rule: match matching {
-                    RecipeMatch::Isbn => Some(MatchRule::Isbn),
-                    RecipeMatch::Issn => Some(MatchRule::Issn),
-                    RecipeMatch::None => None,
-                },
-                on_match,
-            }),
-        };
         let request = WriteRequest {
             recipe,
-            choice,
+            matching: match self.matching {
+                RecipeMatch::Default => Matching::Default,
+                RecipeMatch::Isbn => Matching::Isbn,
+                RecipeMatch::Issn => Matching::Issn,
+                RecipeMatch::None => Matching::None,
+            },
+            on_match: if self.create_anyway {
+                OnMatch::Create
+            } else {
+                OnMatch::Keep
+            },
             approval: self.approve,
         };
         Ok((
