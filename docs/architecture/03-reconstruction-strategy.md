@@ -496,7 +496,7 @@ Out of this phase: housebound patrons, patron cards in bulk (done in 5.6b), patr
 
 ### Phase 9: catalog and OPAC
 
-> Status: **approved** by Paulo on 2026-12-05 (PR #490). Phase 8 closed with task 8.6c (PR #488). Basis: [cutover gaps](../specs/migration/gaps.md), §2 and §3 (G6, G7, G8 and G10; inventory items A25, A17, A18, A19, A20, A27 and A16, in the order approved on 2026-11-27).
+> Status: **complete** on 2026-12-15 with task 9.14, part f (PR #964), except the patron photo on cards, which Paulo left on 2026-12-15 for a later item with its own decision (consent under the LGPD). Approved by Paulo on 2026-12-05 (PR #490), after Phase 8 closed with task 8.6c (PR #488). Basis: [cutover gaps](../specs/migration/gaps.md), §2 and §3 (G6, G7, G8 and G10; inventory items A25, A17, A18, A19, A20, A27 and A16, in the order approved on 2026-11-27).
 
 None of these tasks blocks the switch, but this is the phase the public sees: the OPAC home page, covers, subjects that a search finds, lists. On the oracle copy the catalog is the library's real one (18,919 records, 30,034 Items), while patrons were removed. The copy has 16 rows in `additional_contents`, `OPACUserCSS` in use with a carousel of new titles (drawn by Koha Nexus, Paulo's own installer, not by Koha), `OpenLibraryCovers` on and 2 local covers (`cover_images`), and 3, 115 and 21 records with `773`, `690` and `653`. It has no lists, but lists belong to patrons, and the copy lost them with the patrons, so the count must come from production (9.0). The switch reports standalone authorities (`auth_header`) as outside its migration ([koha-cutover.md](../specs/migration/koha-cutover.md), item 8), so task 9.4 also decides how they move.
 
