@@ -344,3 +344,7 @@ pub(crate) fn keep_chosen(values: &mut Vec<FacetValue>, facet: Facet, filters: &
         }
     }
 }
+
+#[cfg(test)]
+#[path = "facets_tests.rs"]
+mod tests;
