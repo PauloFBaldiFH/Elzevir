@@ -73,7 +73,7 @@ fn profile(targets: [&str; 4]) -> Profile {
 }
 
 #[test]
-fn sheet_profile_moves_trim_and_lists_item_targets() {
+fn sheet_profile_moves_trim_and_keeps_item_targets() {
     let header = header();
     let profile = profile([
         "Work.title",
@@ -85,20 +85,38 @@ fn sheet_profile_moves_trim_and_lists_item_targets() {
     let recipe = &conversion.recipe;
     assert_eq!(
         targets(recipe),
-        ["Work.title", "Instance.catalog.isbn", "pending", "ignore"]
+        [
+            "Work.title",
+            "Instance.catalog.isbn",
+            "Item.catalog.barcode",
+            "ignore"
+        ]
     );
-    assert_eq!(
-        conversion.unconverted,
-        [Unconverted {
-            position: 3,
-            target: "Item.catalog.barcode".into(),
-            reason: Reason::OutsideVersionOne,
-        }]
-    );
+    assert!(conversion.unconverted.is_empty());
+    assert_eq!(recipe.version, 2);
+    assert!(recipe.has_items());
     let columns = &recipe.source.members[0].columns;
     assert!(columns[1].trim);
     assert!(!columns[0].trim);
-    assert_eq!(recipe.status(), Status::Draft);
+    assert_eq!(recipe.status(), Status::Complete);
+    let bytes = recipe.canonical().unwrap();
+    assert_eq!(&Recipe::parse(&bytes).unwrap(), recipe);
+}
+
+#[test]
+fn sheet_profile_hub_targets_are_listed() {
+    let header = header();
+    let profile = profile(["Work.title", "Hub.title", "ignore", "ignore"]);
+    let conversion = from_sheet_profile(&profile, &staged(&header)).unwrap();
+    assert_eq!(conversion.recipe.version, 1);
+    assert_eq!(
+        conversion.unconverted,
+        [Unconverted {
+            position: 2,
+            target: "Hub.title".into(),
+            reason: Reason::OutsideVersionOne,
+        }]
+    );
 }
 
 #[test]

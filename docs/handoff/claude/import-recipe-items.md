@@ -18,11 +18,17 @@ no duplicates, and Items are found by barcode.
   parse, serialize and validate (`ItemMapping`, `ItemProblem`,
   `item_targets`, `Recipe::has_items`); tests in
   `crates/elzevir-app/tests/import_recipe_items.rs`.
+- Branch `claude/import-recipe-item-rehearsal` (stacked on the one above):
+  the rehearsal counts item rows (`Rehearsal::items`, `ItemCount`) with the
+  checks that need no catalog (one value per field, price as money), reads
+  the item member's `preserve` columns for personal data
+  (`PersonalColumn::member` is new), and a sheet profile's Item targets now
+  convert to a version 2 recipe. Tests in
+  `crates/elzevir-app/tests/import_recipe_item_rehearsal.rs` and
+  `import_recipe_convert.rs`.
 
 ## Next
 
-2. Rehearsal of the item member (valid, invalid, blank rows; foreign key
-   references); sheet profile conversion keeps Item targets.
 3. Projection of item rows through the sheet item code (`Draft` Item
    fields, `resolve_item`), with registries read in the write preview.
 4. Write: identities in `item_origins`, outcomes, pages of 1,024 titles and
@@ -58,5 +64,6 @@ no duplicates, and Items are found by barcode.
 cargo fmt --all --check
 cargo xtask ci
 CARGO_INCREMENTAL=0 cargo test -p elzevir-app --test import_recipe_items \
-  --test import_recipe --test import_recipe_rehearse --test import_recipe_project
+  --test import_recipe --test import_recipe_rehearse --test import_recipe_project \
+  --test import_recipe_item_rehearsal --test import_recipe_convert
 ```
