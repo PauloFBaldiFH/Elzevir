@@ -15,9 +15,9 @@ use super::rate::{Discount, TaxRate};
 use super::totals::PriceRounding;
 
 /// Millionths in a cent.
-const CENT: i128 = 10_000;
+pub(super) const CENT: i128 = 10_000;
 /// The scale of a tax rate.
-const TAX_SCALE: i128 = 10_000;
+pub(super) const TAX_SCALE: i128 = 10_000;
 /// The scale of a discount: ten-thousandths of a percentage point.
 const DISCOUNT_SCALE: i128 = 1_000_000;
 
@@ -180,25 +180,25 @@ fn taxed(included: Ratio, excluded: Ratio) -> Taxed {
 /// stay small enough for `i128`: an amount below 10¹⁸ times a rate below 10¹⁰ and a
 /// discount and tax scale of 10⁶ and 10⁴.
 #[derive(Debug, Clone, Copy)]
-struct Ratio {
+pub(super) struct Ratio {
     numerator: i128,
     denominator: i128,
 }
 
 impl Ratio {
-    const fn new(numerator: i128, denominator: i128) -> Self {
+    pub(super) const fn new(numerator: i128, denominator: i128) -> Self {
         Self {
             numerator,
             denominator,
         }
     }
 
-    fn whole(amount: Amount) -> Self {
+    pub(super) fn whole(amount: Amount) -> Self {
         Self::new(i128::from(amount.millionths()), 1)
     }
 
     /// The ratio times `by / over`.
-    const fn times(self, by: i128, over: i128) -> Self {
+    pub(super) const fn times(self, by: i128, over: i128) -> Self {
         Self::new(
             self.numerator.saturating_mul(by),
             self.denominator.saturating_mul(over),
@@ -207,12 +207,12 @@ impl Ratio {
 
     /// Rounded to the millionth, halves away from zero, as `MariaDB` stores a number in
     /// `decimal(28,6)`.
-    const fn to_millionths(self) -> i128 {
+    pub(super) const fn to_millionths(self) -> i128 {
         rounded(self.numerator, self.denominator)
     }
 
     /// Rounded to the cent, halves away from zero, in millionths.
-    const fn to_cents(self) -> i128 {
+    pub(super) const fn to_cents(self) -> i128 {
         rounded(self.numerator, self.denominator.saturating_mul(CENT)) * CENT
     }
 
