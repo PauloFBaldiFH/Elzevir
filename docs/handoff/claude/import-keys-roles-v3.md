@@ -23,8 +23,11 @@ spec section. Merge order: #1042 first.
 ## Next
 
 1. Once #1042 merges, merge `origin/main` here.
-2. Rerun `examples/key_scale.rs` for the composite and roles readers and
-   update `docs/evidence/import-v4/key-scale.md` (needs #1041 merged).
+2. Remove this handoff file before the pull request is marked ready.
+
+Done since: `origin/main` merged after #1041; the composite and roles rows
+of `docs/evidence/import-v4/key-scale.md` were measured on this branch
+(all sizes complete, 27 MiB flat, same disk peaks as `keys`).
 
 ## Decisions
 
