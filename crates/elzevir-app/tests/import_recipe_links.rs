@@ -7,7 +7,7 @@
     reason = "integration test: helper functions fail the test on error"
 )]
 
-use elzevir_app::import::recipe::project::{ProjectionError, Projector};
+use elzevir_app::import::recipe::project::Projector;
 use elzevir_app::import::recipe::{Engine, LinkProblem, Recipe, RecipeError, Status};
 use serde_json::{Value, json};
 
@@ -217,10 +217,7 @@ fn members_and_keys_fit_one_shape() {
 }
 
 #[test]
-fn a_recipe_with_links_is_not_written_by_this_build() {
+fn a_recipe_with_links_on_other_members_reads_the_link_index() {
     let recipe = parse(&document()).unwrap();
-    assert_eq!(
-        Projector::new(&recipe).err(),
-        Some(ProjectionError::LinksNotWritten)
-    );
+    assert!(Projector::new(&recipe).unwrap().reads_other_members());
 }

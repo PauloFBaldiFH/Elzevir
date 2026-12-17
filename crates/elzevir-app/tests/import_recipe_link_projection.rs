@@ -297,7 +297,7 @@ fn a_reimport_compares_links_in_order() {
 }
 
 #[test]
-fn a_mapping_on_another_member_still_waits_for_the_link_index() {
+fn a_mapping_on_another_member_reads_the_link_index() {
     let mut document = document();
     document["source"]["members"].as_array_mut().unwrap().push(
         json!({"sha256": "2".repeat(64), "reader": "columns-csv",
@@ -309,8 +309,5 @@ fn a_mapping_on_another_member_still_waits_for_the_link_index() {
     document["mapping"]["links"][2] = json!({"role": "place", "member": 2, "heading": 2});
     document["mapping"]["columns"][6]["target"] = json!("ignore");
     let recipe = Recipe::parse(&serde_json::to_vec(&document).unwrap()).unwrap();
-    assert_eq!(
-        Projector::new(&recipe).err(),
-        Some(ProjectionError::LinksNotWritten)
-    );
+    assert!(Projector::new(&recipe).unwrap().reads_other_members());
 }

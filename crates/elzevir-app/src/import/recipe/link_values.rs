@@ -185,6 +185,8 @@ pub enum LinkRows {
     Rows(Vec<LinkRow>),
     /// More than [`MAX_TITLE_LINKS`] rows refer to the title; none is read.
     TooMany,
+    /// The rows were not read for this page: the title starts the next one.
+    Later,
 }
 
 /// The part one row of another member gives `mapping`: the heading and

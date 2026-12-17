@@ -89,7 +89,7 @@ fn place(row: u64, values: &[&str]) -> LinkRow {
 
 fn project(rows: LinkRows) -> ProjectedRow {
     let recipe = recipe();
-    Projector::linked(&recipe)
+    Projector::new(&recipe)
         .unwrap()
         .project_linked(
             2,
@@ -101,13 +101,47 @@ fn project(rows: LinkRows) -> ProjectedRow {
 }
 
 #[test]
-fn only_a_caller_with_a_link_index_compiles_other_members() {
+fn a_reference_and_the_row_it_points_to_give_the_same_key() {
     let recipe = recipe();
+    let projector = Projector::new(&recipe).unwrap();
+    assert!(projector.reads_other_members());
+    let sources = projector.link_sources().unwrap();
+    let shapes: Vec<_> = sources
+        .iter()
+        .map(|source| (source.mapping(), source.authority(), source.via()))
+        .collect();
+    assert_eq!(shapes, [(1, 3, Some(4)), (2, 2, None)]);
+    let (junction, place) = (&sources[0], &sources[1]);
+    let title = cells(&["Dom Casmurro", "Assis, Machado de", "1", "rj"]);
+    let via = cells(&["1", "7", "ilustrador"]);
     assert_eq!(
-        Projector::new(&recipe).err(),
-        Some(ProjectionError::LinksNotWritten)
+        junction.refers_to_title(&via),
+        projector.identity(&title),
+        "the junction names the title by its external_id"
     );
-    assert!(Projector::linked(&recipe).unwrap().reads_other_members());
+    assert_eq!(
+        junction.refers_to_authority(&via),
+        junction.authority_key(&cells(&["7", "Lima, Rui", "p", ""]))
+    );
+    assert_eq!(
+        place.refers_to_authority(&title),
+        place.authority_key(&cells(&["rj", "Rio de Janeiro"]))
+    );
+    assert_eq!(place.refers_to_title(&title), None);
+    // A blank reference gives no link.
+    assert_eq!(
+        junction.refers_to_authority(&cells(&["1", "", "aut"])),
+        None
+    );
+    assert!(
+        projector
+            .check_link_header(3, &cells(&["id", "nome", "tipo", "viaf"]))
+            .is_ok()
+    );
+    assert_eq!(
+        projector.check_link_header(2, &cells(&["id", "cidade"])),
+        Err(ProjectionError::LinkHeader { member: 2 })
+    );
 }
 
 #[test]
@@ -259,7 +293,7 @@ fn a_title_with_too_many_link_rows_is_refused_without_reading_them() {
 #[test]
 fn the_window_asks_for_the_link_rows_of_its_titles_in_order() {
     let recipe = recipe();
-    let projector = Projector::linked(&recipe).unwrap();
+    let projector = Projector::new(&recipe).unwrap();
     let rows = [
         cells(&["Título", "Autor", "Código", "Local"]),
         cells(&["Dom Casmurro", "Assis, Machado de", "1", "rj"]),
@@ -279,4 +313,38 @@ fn the_window_asks_for_the_link_rows_of_its_titles_in_order() {
         .unwrap();
     assert_eq!(asked, [(0, 2), (1, 3)]);
     assert_eq!(window.rows.len(), 2);
+}
+
+#[test]
+fn a_title_the_link_index_left_for_later_starts_the_next_page() {
+    let recipe = recipe();
+    let projector = Projector::new(&recipe).unwrap();
+    let rows = || {
+        [
+            cells(&["Título", "Autor", "Código", "Local"]),
+            cells(&["Dom Casmurro", "Assis, Machado de", "1", "rj"]),
+            cells(&["Iracema", "Alencar, José de", "2", ""]),
+        ]
+        .into_iter()
+        .map(Ok::<_, ProjectionError>)
+    };
+    let later = |index: usize, _| {
+        Ok(if index == 1 {
+            LinkRows::Later
+        } else {
+            LinkRows::Rows(Vec::new())
+        })
+    };
+    let first = projector
+        .window_linked(rows(), 0, |_, _| Ok(Copies::Rows(Vec::new())), later)
+        .unwrap();
+    assert_eq!((first.rows.len(), first.end), (1, 1));
+    // The first title of a window is always read, so Later there means the
+    // index no longer matches the members.
+    assert_eq!(
+        projector
+            .window_linked(rows(), 1, |_, _| Ok(Copies::Rows(Vec::new())), later)
+            .err(),
+        Some(ProjectionError::LinkIndex { row: 3 })
+    );
 }
