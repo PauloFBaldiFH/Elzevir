@@ -114,6 +114,8 @@ pub enum WriteCommand {
     /// Creates, changes, closes, reopens or deletes an invoice
     /// (docs/specs/acquisitions/receiving.md).
     Invoices(InvoiceCommand),
+    /// Records claims of late order lines (docs/specs/acquisitions/late-orders.md).
+    LateOrders(crate::late_orders::LateOrderCommand),
     /// Creates, changes, publishes or deletes a library list (docs/specs/opac/lists.md,
     /// item 13).
     LibraryLists(crate::record_lists::LibraryListCommand),
@@ -320,6 +322,8 @@ pub enum WriteOutput {
     OrderLines(crate::order_lines::LineOutput),
     /// An invoice command succeeded.
     Invoices(crate::invoices::InvoiceOutput),
+    /// A late order command succeeded.
+    LateOrders(crate::late_orders::LateOrderOutput),
     /// A library list command succeeded.
     LibraryLists(crate::record_lists::LibraryListOutput),
     /// A patron list command succeeded.
@@ -433,6 +437,9 @@ pub enum WriteRefusal {
     /// An invoice command was refused.
     #[error(transparent)]
     Invoices(#[from] crate::invoices::InvoiceChangeRefusal),
+    /// A late order command was refused.
+    #[error(transparent)]
+    LateOrders(#[from] crate::late_orders::LateOrderRefusal),
     /// A library list command was refused.
     #[error(transparent)]
     LibraryLists(#[from] crate::record_lists::LibraryListRefusal),
@@ -761,6 +768,7 @@ impl WriteCommand {
             Self::Baskets(command) => command.kind(),
             Self::OrderLines(command) => command.kind(),
             Self::Invoices(command) => command.kind(),
+            Self::LateOrders(command) => command.kind(),
             Self::LibraryLists(command) => command.kind(),
             Self::PatronLists(command) => command.kind(),
             Self::SerialAlerts(command) => command.kind(),
@@ -843,6 +851,9 @@ impl WriteCommand {
             Self::Invoices(InvoiceCommand::Delete { .. }) => Permission::DeleteInvoices,
             Self::Invoices(InvoiceCommand::Reopen { .. }) => Permission::ReopenInvoices,
             Self::Invoices(_) => Permission::Invoices,
+            // Koha: `acquisition.order_receive`, which `lateorders.pl` asks
+            // (late-orders.md, item 8).
+            Self::LateOrders(_) => Permission::ReceiveOrders,
             // Koha: `lists.edit_public_lists` and its siblings, kept as one (lists.md, item 8).
             // The switch runs with no staff member, as the rest of the switch does.
             Self::LibraryLists(_) | Self::MigrateKohaList(_) => Permission::PublicLists,
