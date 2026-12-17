@@ -4,6 +4,7 @@
 Match one Agent and one controlled role on the same Work contribution, once per Work, Instance or Item. Keep independent predicates unchanged.
 
 ## Done
+30893d30 delivered the editor. The corrected operand-budget test now passes with all 14 relationship tests, both browser checks, formatting, Clippy and deny. Added a fixture note for the two benchmark modes.
 41ad93e2 implemented the core. Added two single-selection pickers to the existing keyboard editor and the English Chromium regression. Both the full English flow and a pt-BR fixture with crossed and repeated credits passed, including two 64-bit IDs, replacement, undo, SQL conversion, count, preview, full JSON, save, reopen and definition import.
 85d73a46 records the red tests. Added the typed membership key, fixed same-credit lookup, block conversion, benchmark and field metadata. All distinct-parent and export checks passed. The three-clause budget test needed grouping for the block parser. Rerun pending.
 bd1f5129 opened draft PR #1072. Added the specification and red tests. Conversion rejected the new filter. 12 related tests passed and two failed as expected.

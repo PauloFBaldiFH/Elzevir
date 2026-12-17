@@ -214,7 +214,7 @@ fn populate_subjects(db: &Connection, count: i64) -> rusqlite::Result<()> {
 }
 
 fn populate_work_roles(db: &Connection, count: i64) -> rusqlite::Result<()> {
-    // The first Work already exists. Give every Work two matching credits.
+    // The first Work already exists. Both roles match the list, only the second matches the pair.
     db.execute(
         "WITH RECURSIVE seq(n) AS (VALUES(2) UNION ALL SELECT n+1 FROM seq WHERE n<?1)
          INSERT INTO works(title) SELECT 'Synthetic' FROM seq",
