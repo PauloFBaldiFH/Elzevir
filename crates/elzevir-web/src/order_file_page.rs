@@ -152,8 +152,10 @@ async fn page(
     } else {
         match batches(state, &context.opened, BatchCommand::List).await {
             None => return StatusCode::NOT_FOUND.into_response(),
+            // A closed batch has nothing left to order (Koha lists staged batches only).
             Some(Ok(BatchReply::List(summaries))) => summaries
                 .iter()
+                .filter(|summary| summary.state != BatchState::Closed)
                 .map(|summary| listed(t, &action, summary))
                 .collect(),
             Some(_) => return unavailable(),
@@ -267,6 +269,15 @@ async fn chosen(
         review: format!("/equipe/acervo/importar/{batch}"),
         funds: fund_groups(t, &context.funds, ""),
         count: t.get_numbers("order-file-count", &[("count", order.read)]),
+        ordered: (!order.ordered.is_empty()).then(|| {
+            t.get_numbers(
+                "order-file-ordered",
+                &[(
+                    "count",
+                    u64::try_from(order.ordered.len()).unwrap_or(u64::MAX),
+                )],
+            )
+        }),
         records,
         previous: (from > 0).then(|| link(from.saturating_sub(PAGE))),
         next: (from.saturating_add(PAGE) < order.read).then(|| link(from + PAGE)),
@@ -441,20 +452,39 @@ pub(crate) async fn make(
     let t = &state.inner.i18n;
     let mut made = 0_u64;
     let mut left = Vec::new();
+    let mut ordered = BTreeSet::new();
     for (source, target) in order.sources {
+        let index = source.index;
         let title = source
             .read
             .as_ref()
             .map(|record| record.record.work_title.clone())
             .unwrap_or_default();
         match make_record(&state, &context, posted.fund, source, target).await {
-            Ok(count) => made += count,
+            Ok(count) => {
+                made += count;
+                ordered.insert(index);
+            }
+            Err(Left::Made(count, reason)) => {
+                made += count;
+                ordered.insert(index);
+                left.push(
+                    t.get_texts("order-file-left", &[("title", &title), ("reason", &reason)]),
+                );
+            }
             Err(Left::Said(reason)) => {
                 left.push(
                     t.get_texts("order-file-left", &[("title", &title), ("reason", &reason)]),
                 );
             }
             Err(Left::Ended(response)) => return response,
+        }
+    }
+    if !ordered.is_empty() {
+        let command = BatchCommand::Ordered(posted.batch.clone(), revision, ordered, order.read);
+        match batches(&state, &context.opened, command).await {
+            Some(Ok(_)) => {}
+            None | Some(Err(_)) => return unavailable(),
         }
     }
     let made = OrderFileMade {
@@ -466,10 +496,12 @@ pub(crate) async fn make(
     page(&state, &context, Some(made), None).await
 }
 
-/// Why a record was left without its lines.
+/// Why a record was left without its lines, or without some of them.
 enum Left {
     /// The reason, said.
     Said(String),
+    /// The lines made before one was refused, and the reason, said.
+    Made(u64, String),
     /// The answer that ends the request.
     Ended(Response),
 }
@@ -531,7 +563,14 @@ async fn make_record(
                 }
             }
             Ok(Ok(LineOutput::Removed(_))) => return Err(Left::Ended(unavailable())),
-            Ok(Err(refusal)) => return Err(Left::Said(t.get(refusal.message_key()))),
+            Ok(Err(refusal)) => {
+                let reason = t.get(refusal.message_key());
+                return Err(if made == 0 {
+                    Left::Said(reason)
+                } else {
+                    Left::Made(made, reason)
+                });
+            }
             Err(response) => return Err(Left::Ended(*response)),
         }
     }

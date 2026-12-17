@@ -12,7 +12,7 @@
 </div>
 {% endif %}
 {% if let Some(chosen) = chosen %}
-<p class="muted">{{ chosen.count }} <a class="currency-link" href="{{ chosen.review }}">{{ t.get("order-file-review") }}</a> · <a class="currency-link" href="{{ action }}">{{ t.get("order-file-other") }}</a></p>
+<p class="muted">{{ chosen.count }}{% if let Some(ordered) = chosen.ordered %} {{ ordered }}{% endif %} <a class="currency-link" href="{{ chosen.review }}">{{ t.get("order-file-review") }}</a> · <a class="currency-link" href="{{ action }}">{{ t.get("order-file-other") }}</a></p>
 <form class="currency-form basket-form order-file-form" method="post" action="{{ action }}" aria-labelledby="order-file-records-title">
   <input type="hidden" name="csrf" value="{{ csrf }}">
   <input type="hidden" name="lote" value="{{ chosen.id }}">

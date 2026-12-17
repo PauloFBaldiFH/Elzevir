@@ -53,6 +53,8 @@ pub struct OrderFileChosen {
     pub funds: Vec<FundGroup>,
     /// How many records the batch has, said.
     pub count: String,
+    /// How many of them were ordered already, said, when any were.
+    pub ordered: Option<String>,
     /// This page's records.
     pub records: Vec<OrderFileRecord>,
     /// The previous page, if any.
