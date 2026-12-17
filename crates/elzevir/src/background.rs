@@ -57,6 +57,12 @@ fn child_arguments(settings: &Settings, config: Option<&Path>) -> Vec<OsString> 
     arguments.push(format!("--insecure-cookies={}", settings.insecure_cookies).into());
     arguments.push("--lang".into());
     arguments.push(settings.lang.clone().into());
+    // With a configuration file the child reads the number there; this carries a number
+    // given on the command line.
+    if let Some(threads) = settings.blocking_threads {
+        arguments.push("--blocking-threads".into());
+        arguments.push(threads.to_string().into());
+    }
     arguments
 }
 
