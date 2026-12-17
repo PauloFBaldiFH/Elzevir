@@ -5,6 +5,7 @@ mod catalog_pages;
 #[cfg(test)]
 mod catalog_sql_tests;
 mod expiry;
+mod library;
 mod movements;
 mod ordering;
 mod recipe_write;
@@ -91,6 +92,20 @@ pub(crate) fn execute(
         return Err(BatchError::Unavailable(
             "interrupted restore requires recovery before managing import batches".into(),
         ));
+    }
+    if matches!(
+        command,
+        BatchCommand::Library | BatchCommand::LibraryCancel(..)
+    ) {
+        // The session may be older than a permission change, so the store decides too; the
+        // writer checks the remover's permissions again when it audits a removal.
+        if !mixed_access
+            || !elzevir_store::can_review_mixed_import(&data_dir.join("elzevir.db"), operator)
+                .map_err(|e| BatchError::Unavailable(e.to_string()))?
+        {
+            return Err(BatchError::Missing("inaccessible batch".into()));
+        }
+        return library::run(data_dir, live, command);
     }
     let mut batches = open_batches(data_dir, operator, &command)?;
     // The command line runs no daily removal, so only Staff pages show its date.
@@ -215,6 +230,10 @@ fn execute_batch(
         }
         command @ (BatchCommand::Order(..) | BatchCommand::Ordered(..)) => {
             ordering::run(data_dir, live, &batches, &load_revision, command)
+        }
+        // `execute` sends these to `library::run` before it opens the operator's batches.
+        BatchCommand::Library | BatchCommand::LibraryCancel(..) => {
+            Err(BatchError::Missing("inaccessible batch".into()))
         }
     }
 }

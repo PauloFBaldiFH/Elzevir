@@ -76,16 +76,21 @@ check passing. Nothing writes to the tables yet.
   (`import-removal` in both languages). The review snapshot masks the
   date (`mask_removal` in `tests/staff_import.rs`).
 
+- Branch `claude/import-preserve-library-batches` (42ca1059, stacked on the removal
+  date branch): `BatchCommand::Library` and `LibraryCancel`, run by
+  `import_service/library.rs` before the operator's batches are opened
+  (the lock on `imports/.lock` conflicts even within one process);
+  `WriteCommand::CancelImportBatch` writes only its audit entry
+  (`import.batch_cancelled`, `AuditPayload::ImportBatch`); the Staff page
+  is `elzevir-web/src/importing/library.rs`.
+
 ## Next
 
-1. Retention, third pull request: the all-operators list for staff with
-   the source inventory permission (owner, kind, size, last activity,
-   removal date) and cancel recorded in `audit_log`.
-2. Paulo chose to create the `ignore` target (2026-12-17): add it to
+1. Paulo chose to create the `ignore` target (2026-12-17): add it to
    `validate_mapping`, `DescriptionMapping::compile` and the projector,
    map a sheet plan's `ignore` to it in `convert.rs`, and change the
    Staff hint and the recipe spec.
-3. Delete this file in the last pull request of the chain.
+2. Delete this file in the last pull request of the chain.
 
 ## Decisions
 
