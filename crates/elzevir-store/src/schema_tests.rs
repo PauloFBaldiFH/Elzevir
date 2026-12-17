@@ -1238,3 +1238,44 @@ fn migration_196_keeps_import_lineage_as_long_as_the_record() {
         .unwrap();
     assert_eq!(left, vec![2]);
 }
+
+#[test]
+fn migration_199_gives_the_invoice_permissions_to_administration_holders_and_runs_again() {
+    let mut connection = Connection::open_in_memory().unwrap();
+    migrate_range(&mut connection, 0, 60, true).unwrap();
+    migrate_range(&mut connection, 60, 198, false).unwrap();
+    connection
+        .execute_batch(
+            "INSERT INTO staff_accounts (id, login, password_hash) VALUES
+                 (1, 'chefia', ''), (2, 'compras', '');
+             INSERT INTO staff_permissions (staff_id, permission) VALUES
+                 (1, 'administration'), (2, 'orders');
+             INSERT INTO staff_profiles (id, name) VALUES (1, 'Chefia'), (2, 'Compras');
+             INSERT INTO staff_profile_permissions (profile_id, permission) VALUES
+                 (1, 'administration'), (2, 'orders');",
+        )
+        .unwrap();
+    migrate_range(&mut connection, 198, 199, false).unwrap();
+    let holders = |connection: &Connection, sql: &str| -> Vec<(i64, String)> {
+        let mut statement = connection.prepare(sql).unwrap();
+        statement
+            .query_map([], |row| Ok((row.get(0)?, row.get(1)?)))
+            .unwrap()
+            .map(Result::unwrap)
+            .collect()
+    };
+    let accounts = "SELECT staff_id, permission FROM staff_permissions
+                    WHERE permission LIKE '%invoices' ORDER BY 1, 2";
+    let profiles = "SELECT profile_id, permission FROM staff_profile_permissions
+                    WHERE permission LIKE '%invoices' ORDER BY 1, 2";
+    let granted = [
+        (1, "delete_invoices".to_owned()),
+        (1, "invoices".to_owned()),
+        (1, "reopen_invoices".to_owned()),
+    ];
+    assert_eq!(holders(&connection, accounts), granted);
+    assert_eq!(holders(&connection, profiles), granted);
+    // The step runs again, for fixtures that rebuild an older schema.
+    migrate_range(&mut connection, 198, 199, false).unwrap();
+    assert_eq!(holders(&connection, accounts), granted);
+}

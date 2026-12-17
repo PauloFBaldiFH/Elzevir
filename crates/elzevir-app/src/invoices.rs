@@ -1,0 +1,218 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//! Vendors' invoices, as commands and a read port (docs/specs/acquisitions/receiving.md,
+//! items 1 to 5).
+//!
+//! The rules of one invoice are pure, in [`elzevir_domain::acquisitions::invoice`]; the
+//! writer checks the vendor, the shipping fund and the version read in the command's
+//! transaction.
+
+use elzevir_domain::acquisitions::fund::FundId;
+use elzevir_domain::acquisitions::invoice::{
+    Invoice, InvoiceDraft, InvoiceRefusal, InvoiceState, InvoiceStateRefusal,
+};
+use jiff::civil::Date;
+use serde::{Deserialize, Serialize};
+
+use crate::vendors::VendorId;
+
+/// Internal identifier of an invoice.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+pub struct InvoiceId(pub i64);
+
+/// An invoice's header as staff filled it in: its fields and the fund its shipping cost
+/// is charged to.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct InvoiceHeader {
+    /// Its fields.
+    pub invoice: InvoiceDraft,
+    /// The fund the shipping cost is charged to (Koha: `shipmentcost_budgetid`).
+    pub shipping_fund: Option<FundId>,
+}
+
+/// A change to the invoices.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub enum InvoiceCommand {
+    /// Creates an open invoice for a vendor (item 1; Koha: `AddInvoice`).
+    Add {
+        /// The vendor.
+        vendor: VendorId,
+        /// Its header.
+        header: InvoiceHeader,
+    },
+    /// Saves an invoice's header (item 1; Koha: `ModInvoice`).
+    Edit {
+        /// The invoice.
+        id: InvoiceId,
+        /// The version the person read.
+        row_version: i64,
+        /// What it becomes.
+        header: InvoiceHeader,
+    },
+    /// Closes an open invoice on `today` (item 4; Koha: `CloseInvoice`).
+    Close {
+        /// The invoice.
+        id: InvoiceId,
+        /// The version the person read.
+        row_version: i64,
+        /// The library's today, the closing day.
+        today: Date,
+    },
+    /// Reopens a closed invoice (item 4; Koha: `ReopenInvoice`).
+    Reopen {
+        /// The invoice.
+        id: InvoiceId,
+        /// The version the person read.
+        row_version: i64,
+    },
+    /// Deletes an invoice with its adjustments (item 5; Koha: `DelInvoice`).
+    Delete {
+        /// The invoice.
+        id: InvoiceId,
+        /// The version the person read.
+        row_version: i64,
+    },
+}
+
+impl InvoiceCommand {
+    /// Short, stable name for the audit log.
+    #[must_use]
+    pub const fn kind(&self) -> &'static str {
+        match self {
+            Self::Add { .. } => "acquisitions.add_invoice",
+            Self::Edit { .. } => "acquisitions.edit_invoice",
+            Self::Close { .. } => "acquisitions.close_invoice",
+            Self::Reopen { .. } => "acquisitions.reopen_invoice",
+            Self::Delete { .. } => "acquisitions.delete_invoice",
+        }
+    }
+}
+
+/// What an invoice write did.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum InvoiceOutput {
+    /// The invoice is saved, at this version.
+    Saved {
+        /// The invoice.
+        id: InvoiceId,
+        /// Its version now.
+        row_version: i64,
+    },
+    /// The invoice is gone.
+    Deleted(InvoiceId),
+}
+
+/// Why an invoice write was refused.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
+pub enum InvoiceChangeRefusal {
+    /// The header breaks a rule of item 1.
+    #[error(transparent)]
+    Invalid(#[from] InvoiceRefusal),
+    /// It is already in the state asked for (item 4).
+    #[error(transparent)]
+    State(#[from] InvoiceStateRefusal),
+    /// No invoice has this number.
+    #[error("there is no invoice {}", .0.0)]
+    Unknown(InvoiceId),
+    /// Someone changed the invoice since it was read.
+    #[error("the invoice changed since it was read")]
+    Stale,
+    /// No vendor has this number.
+    #[error("there is no vendor {}", .0.0)]
+    UnknownVendor(VendorId),
+    /// No fund has this number.
+    #[error("there is no fund {}", .0.0)]
+    UnknownFund(FundId),
+    /// The fund's budget is inactive or locked, and the invoice did not already name it
+    /// (item 1).
+    #[error("the fund's budget is closed")]
+    FundClosed,
+    /// The staff member may not use the fund (item 1).
+    #[error("the fund is not one you may use")]
+    FundNotYours,
+}
+
+impl InvoiceChangeRefusal {
+    /// The Fluent key that explains it.
+    #[must_use]
+    pub const fn message_key(self) -> &'static str {
+        match self {
+            Self::Invalid(refusal) => refusal.message_key(),
+            Self::State(refusal) => refusal.message_key(),
+            Self::Unknown(_) => "invoice-error-unknown",
+            Self::Stale => "invoice-error-stale",
+            Self::UnknownVendor(_) => "invoice-error-unknown-vendor",
+            Self::UnknownFund(_) => "invoice-error-unknown-fund",
+            Self::FundClosed => "invoice-error-fund-closed",
+            Self::FundNotYours => "invoice-error-fund-not-yours",
+        }
+    }
+}
+
+/// A storage failure, or a refusal, while reading or changing invoices.
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+pub enum InvoicesError {
+    /// The writer refused the change.
+    #[error(transparent)]
+    Refused(#[from] InvoiceChangeRefusal),
+    /// The writer's queue is full; try again.
+    #[error("the writer is busy")]
+    Busy,
+    /// Storage failed.
+    #[error("invoices unavailable: {0}")]
+    Unavailable(String),
+}
+
+/// An invoice as stored, with its version.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct StoredInvoice {
+    /// The invoice.
+    pub id: InvoiceId,
+    /// Its version, sent back with a change.
+    pub row_version: i64,
+    /// Its vendor.
+    pub vendor: VendorId,
+    /// Its header.
+    pub invoice: Invoice,
+    /// The fund its shipping cost is charged to.
+    pub shipping_fund: Option<FundId>,
+    /// Whether it is open or closed.
+    pub state: InvoiceState,
+}
+
+/// The invoices, read and changed.
+pub trait Invoices: Send + Sync {
+    /// One invoice, or `None` when there is no such invoice.
+    ///
+    /// # Errors
+    /// [`InvoicesError::Unavailable`] when storage fails.
+    fn invoice(&self, id: InvoiceId) -> Result<Option<StoredInvoice>, InvoicesError>;
+
+    /// The invoices of vendor `vendor`, open ones first, newest shipment first, then by
+    /// number.
+    ///
+    /// # Errors
+    /// [`InvoicesError::Unavailable`] when storage fails.
+    fn vendor_invoices(&self, vendor: VendorId) -> Result<Vec<StoredInvoice>, InvoicesError>;
+
+    /// The invoices of `vendor` whose number is `number` without regard to case and
+    /// surrounding spaces, but `except`, for the warning of a repeated number (item 3).
+    ///
+    /// # Errors
+    /// [`InvoicesError::Unavailable`] when storage fails.
+    fn same_number(
+        &self,
+        vendor: VendorId,
+        number: &str,
+        except: Option<InvoiceId>,
+    ) -> Result<Vec<StoredInvoice>, InvoicesError>;
+
+    /// Applies `command` as `actor`, waiting for the writer.
+    ///
+    /// # Errors
+    /// [`InvoicesError`] when it is refused or storage fails.
+    fn change_invoices(
+        &self,
+        actor: crate::staff::StaffId,
+        command: InvoiceCommand,
+    ) -> Result<InvoiceOutput, InvoicesError>;
+}
