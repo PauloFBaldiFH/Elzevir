@@ -283,6 +283,10 @@ pub enum WriteOutput {
         created: usize,
         /// Row identities bound to records.
         bound: usize,
+        /// Items created.
+        items_created: usize,
+        /// Item identities bound to stored Items by barcode.
+        items_bound: usize,
     },
     /// A report branch assignment was applied.
     ReportBranchUpdated,

@@ -146,6 +146,8 @@ fn write_submission(form: Vec<(String, String)>) -> Result<WriteForm, String> {
             matching,
             on_match,
             approval,
+            // Staff choose this on the form once the Items part exists.
+            allow_missing_barcode: false,
         },
     })
 }
