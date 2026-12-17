@@ -47,11 +47,20 @@ check passing. Nothing writes to the tables yet.
   `import_source_rows` with their activity and staff login) and
   `GET /equipe/acervo/instancia/{id}/origem`, shown as an "Import origin"
   box beside History in the record toolbar.
+- Branch `claude/import-preserve-export` (stacked on the panel branch):
+  `RecordSource::preserved_cells` (default none; the store reads every
+  source row, newest import first) feeds the staff `Additions`, which
+  append one `887` per cell (`export/preserved.rs`, `$2 elzevir-import`)
+  to MARC21 and MARCXML, never to UNIMARC or `marc_record`. The web
+  downloads drop them without the cataloguing permission
+  (`Addressed::without_preserved`). Store test
+  `staff_exports_write_preserved_cells_and_lineage_and_public_ones_leave_them_out`
+  covers MARC, MARCXML, UNIMARC, public, RDF and the round trip.
 
 ## Next
 
-1. MARC 887 and RDF export (point 8), then retention and per-operator
-   quota (points 10-11), each its own pull request.
+1. Retention and per-operator quota (points 10-11), each its own pull
+   request.
 2. Asked Paulo: the recipe format has no `ignore` target (version 1
    refuses it), but spec point 6 says changing a refused column to
    `ignore` makes the recipe offerable. Until he answers, the Staff hint
@@ -78,9 +87,15 @@ check passing. Nothing writes to the tables yet.
 
 - The import AdminMetadata keeps its `bf:identifiedBy` inside
   `bf:derivedFrom`, so the MARC export never reads the external id as
-  `001`. The export step must still check what this AdminMetadata does to
-  Leader/18 (`export/admin.rs` writes it whenever an AdminMetadata exists)
-  and leave the import AdminMetadata out of public exports (point 8).
+  `001`. Checked in the export step: it leaves Leader/18 at `i`, which a
+  new record has anyway, and writes no MARC21 field, so public MARC never
+  carries it; only the staff RDF and the staff forms show it.
+- A MARC import keeps an `887` in the stored source and creates no source
+  row (the spec defines no activity or key for a MARC import); the export
+  skips a cell the record already carries, so it is never doubled.
+- `Within` (the MARCXML kept of a deleted Instance) gives no preserved
+  cells, since they go with the Instance (point 9). Not tested apart: it is
+  the trait's default.
 
 - Phone digits count the bracketed area code, so `(0378) 5955` is read as
   the ISSN it is and never as a phone. Cells are read as the recipe keeps

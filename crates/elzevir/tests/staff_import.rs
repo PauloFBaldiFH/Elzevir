@@ -1931,6 +1931,17 @@ fn staff_reviews_then_writes_a_recipe_page_with_the_session_actor() {
         &request(address, "GET", &origin, &format!("Cookie: {shelf}\r\n"), ""),
         403,
     );
+
+    // The record's MARC export carries the preserved cells as 887 for cataloguers only.
+    let marc = origin.replace("/origem", "/marc?format=marcxml");
+    let export =
+        |cookie: &str| request(address, "GET", &marc, &format!("Cookie: {cookie}\r\n"), "");
+    let catalogued = export(&bia);
+    assert_status(&catalogued, 200);
+    assert!(catalogued.contains("tag=\"887\"") && catalogued.contains("elzevir-import"));
+    let shelved = export(&shelf);
+    assert_status(&shelved, 200);
+    assert!(!shelved.contains("elzevir-import"));
 }
 
 /// The lowest Instance an import kept a source row for.

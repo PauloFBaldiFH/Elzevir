@@ -68,6 +68,12 @@ impl RecordSource for ElzevirStore {
             .read(|c| holdings(c, instance))
             .map_err(|e| CatalogReadError(e.to_string()))
     }
+
+    fn preserved_cells(&self, instance: InstanceId) -> Result<Vec<[String; 2]>, CatalogReadError> {
+        self.readers()
+            .read(|c| preserved_cells(c, instance))
+            .map_err(|e| CatalogReadError(e.to_string()))
+    }
 }
 
 /// The stored records as one connection reads them: the writer's, inside its
@@ -107,6 +113,27 @@ impl RecordSource for Within<'_> {
     fn holdings(&self, instance: InstanceId) -> Result<Vec<HoldingsSummary>, CatalogReadError> {
         holdings(self.0, instance).map_err(read_error)
     }
+}
+
+/// The cells the imports preserved for `instance`, newest import first, each source row's
+/// in column order (docs/specs/catalog/import-recipe.md, Keeping preserved cells and
+/// lineage, point 8). [`Within`] leaves them out on purpose: the MARCXML it keeps of a
+/// deleted Instance must not outlive the source rows, which go with the Instance (point 9).
+fn preserved_cells(c: &Connection, instance: InstanceId) -> rusqlite::Result<Vec<[String; 2]>> {
+    let rows: Vec<String> = c
+        .prepare_cached(
+            "SELECT r.preserved
+             FROM import_source_rows r
+             JOIN import_activities a ON a.id = r.activity_id
+             WHERE r.instance_id = ?1
+             ORDER BY a.started_at DESC, a.id DESC, r.origin, r.external_id",
+        )?
+        .query_map([instance.0], |row| row.get(0))?
+        .collect::<rusqlite::Result<_>>()?;
+    Ok(rows
+        .iter()
+        .flat_map(|preserved| elzevir_app::history::pairs(preserved))
+        .collect())
 }
 
 /// The summary holdings of `instance`'s subscriptions whose received list is not blank, in

@@ -354,6 +354,22 @@ came from and the `preserve` cells no property received.
    `$2` is `elzevir-import` reads it back as a preserved cell (the text
    before the first `: ` is the header), so export and import round trip.
    Public exports leave field 887 and the AdminMetadata out.
+   - The staff exports are the record's MARC21 and MARCXML download, the
+     batch export of selected families and the command-line export. UNIMARC
+     has no field 887, so its exports write none.
+   - The web downloads write field 887 only for a session with the
+     cataloguing permission, as the "Import origin" panel does.
+   - The cells come from every source row of the Instance, newest import
+     first, each row's cells in column order. A cell the record already
+     carries as a field 887 is not written twice.
+   - A MARC import keeps a field 887 in the stored source record, like any
+     field the mapping does not read, so it creates no source row. Each later
+     export writes it again unchanged.
+   - The MARCXML kept of a deleted Instance leaves field 887 out: the cells
+     go with the Instance (point 9).
+   - The AdminMetadata of point 3 is part of the Instance description, so the
+     staff RDF export writes it. No MARC21 field carries its generation
+     process, date or source row.
 9. **Lifetime.** Source rows live as long as their Instance: deleting the
    Instance deletes them in the same transaction, and an activity with no
    source rows left is deleted with the last one. Cancelling, confirming or

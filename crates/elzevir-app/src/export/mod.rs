@@ -21,12 +21,15 @@ use crate::rdf::HeldItem;
 mod deposit;
 mod holdings;
 mod holdings_import;
+mod preserved;
 
 pub use deposit::{Addressed, deposit_of_page};
 use deposit::{DepositLocator, locator, place};
 pub use holdings::HoldingsSummary;
 use holdings::place_holdings;
 pub use holdings_import::{RecordedSummary, recorded_summaries, remove_summaries};
+use preserved::place_preserved;
+pub use preserved::{PRESERVED_SOURCE, preserved_cells};
 
 /// One stored record, as the model holds it.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -100,6 +103,18 @@ pub trait RecordSource {
     ///
     /// When storage fails.
     fn holdings(&self, _instance: InstanceId) -> Result<Vec<HoldingsSummary>, CatalogReadError> {
+        Ok(Vec::new())
+    }
+
+    /// The cells the imports preserved for `instance`, as `[header, value]` pairs, newest
+    /// import first, for the staff's MARC21 exports (docs/specs/catalog/import-recipe.md,
+    /// Keeping preserved cells and lineage, point 8). The default, for sources without
+    /// imports, gives none.
+    ///
+    /// # Errors
+    ///
+    /// When storage fails.
+    fn preserved_cells(&self, _instance: InstanceId) -> Result<Vec<[String; 2]>, CatalogReadError> {
         Ok(Vec::new())
     }
 
@@ -569,28 +584,33 @@ fn to_marc(record: &NewRecord, limits: &Limits, out: &mut Vec<u8>) -> Result<(),
         .map_err(ExportFailure::Write)
 }
 
-/// What the staff's exports add to a record at the boundary: its deposit's `856` and its
-/// subscriptions' summary holdings (docs/specs/serials/history-and-alerts.md, item 32).
-/// The public readings of a record ([`marc_record`]: OAI-PMH, citations, OPAC lists)
-/// take the `856` only, since `866 $x` is a staff note.
+/// What the staff's exports add to a record at the boundary: its deposit's `856`, its
+/// subscriptions' summary holdings (docs/specs/serials/history-and-alerts.md, item 32) and
+/// its imports' preserved cells as `887` (import-recipe.md, Keeping preserved cells and
+/// lineage, point 8). The public readings of a record ([`marc_record`]: OAI-PMH, citations,
+/// OPAC lists) take the `856` only, since `866 $x` is a staff note and preserved cells
+/// are for the staff alone.
 struct Additions {
     deposit: Option<DepositLocator>,
     holdings: Vec<HoldingsSummary>,
+    preserved: Vec<[String; 2]>,
 }
 
 impl Additions {
     fn is_empty(&self) -> bool {
-        self.deposit.is_none() && self.holdings.is_empty()
+        self.deposit.is_none() && self.holdings.is_empty() && self.preserved.is_empty()
     }
 
     /// Puts the additions in `record`. UNIMARC takes the `856` only: the summary holdings
-    /// are MARC21 holdings fields, which UNIMARC's bibliographic format does not have.
+    /// are MARC21 holdings fields, which UNIMARC's bibliographic format does not have, and
+    /// `887` is a MARC21 field.
     fn place(&self, record: &mut Record, unimarc: bool) {
         if let Some(deposit) = &self.deposit {
             place(record, deposit, unimarc);
         }
         if !unimarc {
             place_holdings(record, &self.holdings);
+            place_preserved(record, &self.preserved);
         }
     }
 }
@@ -602,6 +622,7 @@ fn additions<S: RecordSource + ?Sized>(
     Ok(Additions {
         deposit: locator(source, instance)?,
         holdings: source.holdings(instance)?,
+        preserved: source.preserved_cells(instance)?,
     })
 }
 
