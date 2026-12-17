@@ -115,6 +115,28 @@ impl Plan {
             .ok_or_else(|| "invalid junction plan".into())
     }
 
+    /// Separator the plan was reviewed with.
+    pub(crate) const fn delimiter(&self) -> Delimiter {
+        self.delimiter
+    }
+
+    /// Column count of each table slot, in slot order.
+    pub(crate) fn widths(&self) -> impl Iterator<Item = usize> + '_ {
+        self.layout.iter().map(|binding| binding.width)
+    }
+
+    /// 1-based slot of the junction table.
+    pub(crate) const fn junction_slot(&self) -> usize {
+        self.junction_slot
+    }
+
+    /// Both references as foreign columns, parent slot and key columns.
+    pub(crate) fn references(&self) -> impl Iterator<Item = (&[usize], usize, &[usize])> {
+        self.references
+            .iter()
+            .map(|r| (r.foreign.as_slice(), r.parent_slot, r.key.as_slice()))
+    }
+
     fn valid(&self) -> bool {
         let table = |n: usize| self.layout.get(n.checked_sub(1)?);
         let Some(child) = table(self.junction_slot) else {

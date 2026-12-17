@@ -13,6 +13,8 @@ use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use std::collections::BTreeSet;
 
+pub mod convert;
+
 /// Format version this module reads and writes.
 pub const VERSION: u8 = 1;
 /// Largest accepted recipe document.
@@ -273,6 +275,16 @@ impl Reader {
             Self::Csv => Delimiter::Comma,
             Self::Semicolon => Delimiter::Semicolon,
             Self::Tsv => Delimiter::Tab,
+        }
+    }
+
+    /// The reader for a table delimiter.
+    #[must_use]
+    pub const fn for_delimiter(delimiter: Delimiter) -> Self {
+        match delimiter {
+            Delimiter::Comma => Self::Csv,
+            Delimiter::Semicolon => Self::Semicolon,
+            Delimiter::Tab => Self::Tsv,
         }
     }
 
