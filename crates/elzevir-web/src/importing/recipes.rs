@@ -3,7 +3,8 @@
 use super::{AppState, ImportSession, tokens_match};
 use axum::extract::{Form, Path, State};
 use axum::http::StatusCode;
-use axum::response::Response;
+use axum::http::header::{CONTENT_DISPOSITION, CONTENT_TYPE};
+use axum::response::{IntoResponse, Response};
 use elzevir_app::import::batches::{
     BatchCommand, BatchError, BatchReply, RecipeReview, SourceReview,
 };
@@ -47,6 +48,38 @@ pub(super) async fn review(
             ),
             Err(err) => session.failure(&state, err),
         },
+        Err(err) => session.failure(&state, err),
+        Ok(_) => session.error(
+            &state,
+            StatusCode::SERVICE_UNAVAILABLE,
+            "import-unavailable",
+            None,
+        ),
+    }
+}
+
+/// Downloads the canonical recipe last rehearsed against the batch.
+pub(super) async fn download(
+    State(state): State<AppState>,
+    session: ImportSession,
+    Path(id): Path<String>,
+) -> Response {
+    if !session.can_inventory_sources() {
+        return session.error(&state, StatusCode::FORBIDDEN, "import-forbidden", None);
+    }
+    match session.run(BatchCommand::StoredRecipe(id.clone())).await {
+        // The batch was found by this identity, so it is a valid file name.
+        Ok(BatchReply::StoredRecipe(bytes)) => (
+            [
+                (CONTENT_TYPE, "application/json".to_owned()),
+                (
+                    CONTENT_DISPOSITION,
+                    format!("attachment; filename=\"recipe-{id}.json\""),
+                ),
+            ],
+            bytes,
+        )
+            .into_response(),
         Err(err) => session.failure(&state, err),
         Ok(_) => session.error(
             &state,

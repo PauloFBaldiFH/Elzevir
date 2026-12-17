@@ -303,7 +303,8 @@ pub(crate) fn routes() -> Router<AppState> {
         )
         .route(
             "/equipe/acervo/importar/{id}/receita",
-            post(recipes::review).layer(DefaultBodyLimit::max(1024 * 1024)),
+            get(recipes::download)
+                .merge(post(recipes::review).layer(DefaultBodyLimit::max(1024 * 1024))),
         )
         .route(
             "/equipe/acervo/importar/{id}/inspecionar",
@@ -719,6 +720,7 @@ async fn change(
             | BatchReply::MixedReview(_)
             | BatchReply::Inspection(_)
             | BatchReply::Recipe(_)
+            | BatchReply::StoredRecipe(_)
             | BatchReply::Order(_),
         ) => session.error(
             &state,

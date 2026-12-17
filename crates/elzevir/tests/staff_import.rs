@@ -1634,6 +1634,9 @@ fn staff_recipe_rehearsal_checks_permission_and_shows_no_cell_values() {
     assert_status(&post(&bia, "stale", 1, &recipe), 403);
     assert_status(&post(&bia, token, 2, &recipe), 409);
 
+    let download =
+        |cookie: &str| request(address, "GET", &route, &format!("Cookie: {cookie}\r\n"), "");
+    assert_status(&download(&bia), 404);
     let t = elzevir_web_templates::I18n::english().unwrap();
     let review = post(&bia, token, 1, &recipe);
     assert_status(&review, 200);
@@ -1643,6 +1646,19 @@ fn staff_recipe_rehearsal_checks_permission_and_shows_no_cell_values() {
     assert!(review.contains(&t.get("import-recipe-duplicate-keys")));
     assert!(review.contains("titulo"));
     assert!(!review.contains("Iracema") && !review.contains("Dom Casmurro"));
+    let saved = download(&bia);
+    assert_status(&saved, 200);
+    assert_eq!(header(&saved, "cache-control"), "no-store");
+    assert!(header(&saved, "content-disposition").starts_with("attachment"));
+    let canonical = String::from_utf8(
+        Recipe::parse(recipe.as_bytes())
+            .unwrap()
+            .canonical()
+            .unwrap(),
+    )
+    .unwrap();
+    assert!(saved.ends_with(&canonical));
+    assert_status(&download(&ana), 403);
 
     let broken = post(&bia, token, 1, "{\"recipe\": \"Iracema\"");
     assert_status(&broken, 422);

@@ -432,6 +432,9 @@ fn print_reply(reply: BatchReply) -> Result<(), String> {
         BatchReply::Recipe(review) => {
             serde_json::to_writer(std::io::stdout().lock(), &review).map_err(|e| e.to_string())
         }
+        BatchReply::StoredRecipe(bytes) => {
+            std::io::Write::write_all(&mut std::io::stdout(), &bytes).map_err(|e| e.to_string())
+        }
         BatchReply::Inspection(preview) => {
             serde_json::to_writer(std::io::stdout().lock(), &preview).map_err(|e| e.to_string())
         }

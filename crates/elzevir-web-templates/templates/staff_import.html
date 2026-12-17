@@ -161,7 +161,7 @@
   {% when ImportView::Recipe with (recipe) %}
     <p><a href="/equipe/acervo/importar/{{ recipe.batch }}">{{ t.get("import-source-set") }}</a></p>
     <h2>{% if recipe.offerable %}{{ t.get("import-recipe-offerable") }}{% else if recipe.complete %}{{ t.get("import-recipe-blocked") }}{% else %}{{ t.get("import-recipe-draft") }}{% endif %}</h2>
-    <p>{{ t.get("import-recipe-digest") }} <code>{{ recipe.sha256 }}</code></p>
+    <p>{{ t.get("import-recipe-digest") }} <code>{{ recipe.sha256 }}</code> · <a href="/equipe/acervo/importar/{{ recipe.batch }}/receita" download>{{ t.get("import-recipe-download") }}</a></p>
     <dl>{% for (key, count) in recipe.counts %}<dt>{{ t.get(key) }}</dt><dd>{{ count }}</dd>{% endfor %}
     {% if let Some(row) = recipe.first_invalid %}<dt>{{ t.get("import-recipe-first-invalid") }}</dt><dd>{{ row }}</dd>{% endif %}</dl>
     {% if !recipe.keys.is_empty() %}<table><caption>{{ t.get("import-recipe-keys") }}</caption>

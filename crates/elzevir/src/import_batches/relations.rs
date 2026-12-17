@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Release the institution mutation lock while scanning private, immutable ranges.
 use super::{
-    Batch, Batches, CANCEL_READ, HashInput, MANIFEST, READER_LOCK, RELATION_LOCK, SOURCE, State,
-    create_file, io_error, load_json, lock_file, read_file, scratch, source_set,
+    Batch, Batches, CANCEL_READ, HashInput, MANIFEST, READER_LOCK, RECIPE, RECIPE_NEXT,
+    RELATION_LOCK, SOURCE, State, create_file, io_error, load_json, lock_file, read_file,
+    remove_if_present, scratch, source_set, sync_dir,
 };
 use cap_std::fs::Dir;
 use elzevir_app::import::batches::{
@@ -224,11 +225,25 @@ impl Batches {
     /// Rehearses an import recipe against this source set. Each recipe
     /// member is found by digest, exactly once, and decoded with the reader
     /// the recipe names; nothing is written.
+    /// Checks and rehearses a recipe, then keeps its canonical bytes in the
+    /// batch directory in place of the one rehearsed before.
     pub(crate) fn rehearse_recipe(
         self,
         batch: Batch,
         recipe: ImportRecipe,
     ) -> Result<Box<SourceReview<RecipeReview>>, String> {
+        let canonical = recipe.canonical().map_err(|error| error.to_string())?;
+        let dir = self.batch_dir(&batch.id)?;
+        // The stored recipe is replaced, so its bytes count as available.
+        let held = match dir.metadata(RECIPE) {
+            Ok(meta) => meta.len(),
+            Err(error) if error.kind() == io::ErrorKind::NotFound => 0,
+            Err(error) => return Err(io_error(error)),
+        };
+        if canonical.len() as u64 > self.available(&dir)?.saturating_add(held) {
+            return Err("recipe exceeds the available import quota".into());
+        }
+        drop(dir);
         self.review_sources(batch, |directory, sources| {
             recipe.validate().map_err(|error| error.to_string())?;
             if recipe.engine != Engine::current() {
@@ -263,6 +278,8 @@ impl Batches {
             })
             .map_err(|error| error.to_string())?;
             let offerable = rehearsal.offerable();
+            // The analysis lock is held here, so two rehearsals never write at once.
+            store_recipe(directory, &canonical)?;
             Ok(RecipeReview {
                 recipe,
                 rehearsal,
@@ -297,6 +314,25 @@ impl Batches {
                 &mut member_bytes(directory, sources, member.position)?,
             )
         })
+    }
+
+    /// Canonical bytes of the recipe last rehearsed against `batch`, if any.
+    pub(crate) fn stored_recipe(&self, batch: &Batch) -> Result<Option<Vec<u8>>, String> {
+        let dir = self.batch_dir(&batch.id)?;
+        if !dir.try_exists(RECIPE).map_err(io_error)? {
+            return Ok(None);
+        }
+        let mut bytes = Vec::new();
+        read_file(&dir, RECIPE)?
+            .take(elzevir_app::import::recipe::MAX_BYTES as u64 + 1)
+            .read_to_end(&mut bytes)
+            .map_err(io_error)?;
+        // A file changed outside Elzevir is refused rather than offered.
+        let recipe = ImportRecipe::parse(&bytes).map_err(|error| error.to_string())?;
+        if recipe.canonical().map_err(|error| error.to_string())? != bytes {
+            return Err("stored recipe is not canonical".into());
+        }
+        Ok(Some(bytes))
     }
 
     fn review_sources<T>(
@@ -343,6 +379,19 @@ impl Batches {
             report,
         }))
     }
+}
+
+fn store_recipe(directory: &Dir, canonical: &[u8]) -> Result<(), String> {
+    remove_if_present(directory, RECIPE_NEXT)?;
+    let mut file = create_file(directory, RECIPE_NEXT)?;
+    io::Write::write_all(&mut file, canonical)
+        .and_then(|()| file.sync_all())
+        .map_err(io_error)?;
+    drop(file);
+    directory
+        .rename(RECIPE_NEXT, directory, RECIPE)
+        .map_err(io_error)?;
+    sync_dir(directory)
 }
 
 #[cfg(test)]
@@ -509,6 +558,71 @@ mod tests {
         assert!(review.offerable);
         assert!(rehearse_in(dir.path(), &batch, recipe("0".repeat(64), "titulo")?).is_err());
         assert!(rehearse_in(dir.path(), &batch, recipe(own, "title")?).is_err());
+        Ok(())
+    }
+
+    fn stored(data: &std::path::Path, batch: &Batch) -> Result<Vec<u8>, String> {
+        match crate::import_service::execute(
+            data,
+            1,
+            None,
+            true,
+            BatchCommand::StoredRecipe(batch.id.clone()),
+        )
+        .map_err(|e| e.to_string())?
+        {
+            elzevir_app::import::batches::BatchReply::StoredRecipe(bytes) => Ok(bytes),
+            _ => Err("expected a stored recipe".into()),
+        }
+    }
+
+    #[test]
+    fn the_last_rehearsed_recipe_is_kept_and_removed_with_the_batch() -> Result<(), String> {
+        let rows = "id,titulo,autor\n1,A,B\n";
+        let dir = tempfile::tempdir().map_err(io_error)?;
+        let batches = Batches::open(dir.path(), 1, true)?;
+        let batch = staged(&batches, &[("obras.csv", rows)])?;
+        drop(batches);
+        assert!(stored(dir.path(), &batch).is_err());
+        let engine = serde_json::to_string(&Engine::current()).map_err(|e| e.to_string())?;
+        let digest = format!("{:x}", sha2::Sha256::digest(rows.as_bytes()));
+        let recipe = |third: &str, header: &str| {
+            let json = format!(
+                r#"{{"recipe":"elzevir-import","version":1,"engine":{engine},
+                "source":{{"members":[{{"sha256":"{digest}","reader":"columns-csv",
+                  "columns":[{{"position":1,"header":"id"}},{{"position":2,"header":"titulo"}},
+                    {{"position":3,"header":"{header}"}}]}}]}},
+                "mapping":{{"subject":1,"columns":[
+                  {{"position":1,"target":"preserve"}},{{"position":2,"target":"Work.title"}},
+                  {{"position":3,"target":"{third}"}}]}}}}"#
+            );
+            ImportRecipe::parse(json.as_bytes()).map_err(|e| e.to_string())
+        };
+        // A compact recipe is kept in canonical form.
+        let first = recipe("pending", "autor")?;
+        let canonical = first.canonical().map_err(|e| e.to_string())?;
+        rehearse_in(dir.path(), &batch, first)?;
+        assert_eq!(stored(dir.path(), &batch)?, canonical);
+        let second = recipe("preserve", "autor")?;
+        let replaced = second.canonical().map_err(|e| e.to_string())?;
+        rehearse_in(dir.path(), &batch, second)?;
+        assert_eq!(stored(dir.path(), &batch)?, replaced);
+        // A refused recipe leaves the kept one in place.
+        assert!(rehearse_in(dir.path(), &batch, recipe("preserve", "editora")?).is_err());
+        assert_eq!(stored(dir.path(), &batch)?, replaced);
+
+        let path = dir.path().join("imports").join(&batch.id).join(RECIPE);
+        std::fs::write(&path, b"{}").map_err(io_error)?;
+        assert!(stored(dir.path(), &batch).is_err());
+        crate::import_service::execute(
+            dir.path(),
+            1,
+            None,
+            true,
+            BatchCommand::Cancel(batch.id.clone(), Some(batch.revision), false),
+        )
+        .map_err(|e| e.to_string())?;
+        assert!(!dir.path().join("imports").join(&batch.id).exists());
         Ok(())
     }
 }
