@@ -35,6 +35,9 @@ enum Template {
     WorksByRole,
     InstancesByRole,
     ItemsByRole,
+    WorksByRelatedWork,
+    InstancesByRelatedWork,
+    ItemsByRelatedWork,
     WorksByLanguage,
     InstancesByLanguage,
     ItemsByLanguage,
@@ -115,7 +118,7 @@ pub(super) async fn open(
     Query(query): Query<TemplateQuery>,
 ) -> Response {
     use InventorySource::{Bibliographic, Instances, Works};
-    use WorkRelation::{Agent, Language, Role, Subject};
+    use WorkRelation::{Agent, Language, RelatedWork, Role, Subject};
 
     let (session, account) = match access(&state, &headers).await {
         Ok(pair) => pair,
@@ -125,6 +128,7 @@ pub(super) async fn open(
         return StatusCode::NOT_FOUND.into_response();
     }
     let t = &state.inner.i18n;
+    let all = |source, title| unfiltered_template(t.get(title), source);
     let by = |source, relation, title| membership_template(t.get(title), source, relation);
     let input = match query.template {
         kind @ (Template::OwningBranch | Template::HoldingBranch) => {
@@ -154,6 +158,13 @@ pub(super) async fn open(
         Template::WorksByRole => by(Works, Role, "studio-template-role-works"),
         Template::InstancesByRole => by(Instances, Role, "studio-template-role-instances"),
         Template::ItemsByRole => by(Bibliographic, Role, "studio-template-role-items"),
+        Template::WorksByRelatedWork => by(Works, RelatedWork, "studio-template-related-works"),
+        Template::InstancesByRelatedWork => {
+            by(Instances, RelatedWork, "studio-template-related-instances")
+        }
+        Template::ItemsByRelatedWork => {
+            by(Bibliographic, RelatedWork, "studio-template-related-items")
+        }
         Template::WorksByLanguage => by(Works, Language, "studio-template-language-works"),
         Template::InstancesByLanguage => {
             by(Instances, Language, "studio-template-language-instances")
@@ -165,27 +176,14 @@ pub(super) async fn open(
         Template::WorksWithoutItems => {
             without_children_template(t.get("studio-template-works"), Works)
         }
-        Template::WorkSubjects => unfiltered_template(
-            t.get("studio-template-assignments"),
-            InventorySource::WorkSubjects,
-        ),
-        Template::WorkRelations => unfiltered_template(
-            t.get("studio-template-relations"),
-            InventorySource::WorkRelations,
-        ),
-        Template::WorkLanguages => unfiltered_template(
-            t.get("studio-template-languages"),
-            InventorySource::WorkLanguages,
-        ),
-        Template::Subjects => {
-            unfiltered_template(t.get("studio-template-subjects"), InventorySource::Subjects)
-        }
-        Template::Agents => {
-            unfiltered_template(t.get("studio-template-agents"), InventorySource::Agents)
-        }
-        Template::Contributions => unfiltered_template(
-            t.get("studio-template-contributions"),
+        Template::WorkSubjects => all(InventorySource::WorkSubjects, "studio-template-assignments"),
+        Template::WorkRelations => all(InventorySource::WorkRelations, "studio-template-relations"),
+        Template::WorkLanguages => all(InventorySource::WorkLanguages, "studio-template-languages"),
+        Template::Subjects => all(InventorySource::Subjects, "studio-template-subjects"),
+        Template::Agents => all(InventorySource::Agents, "studio-template-agents"),
+        Template::Contributions => all(
             InventorySource::Contributions,
+            "studio-template-contributions",
         ),
         Template::InstancesWithoutItems => {
             without_children_template(t.get("studio-template-instances"), Instances)

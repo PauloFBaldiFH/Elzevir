@@ -782,16 +782,19 @@ pub enum WorkRelation {
     Contribution,
     /// Language vocabulary terms assigned to the content of the Work.
     Language,
+    /// Direct destinations of links stored on the source Work.
+    RelatedWork,
 }
 
 impl WorkRelation {
-    const ALL: [Self; 6] = [
+    const ALL: [Self; 7] = [
         Self::Subject,
         Self::Agent,
         Self::PrimaryAgent,
         Self::Role,
         Self::Contribution,
         Self::Language,
+        Self::RelatedWork,
     ];
 
     /// Ordered identifier domains. A single domain accepts a list of alternatives.
@@ -803,6 +806,7 @@ impl WorkRelation {
             Self::Role => &[Field::RoleId],
             Self::Contribution => &[Field::AgentId, Field::RoleId],
             Self::Language => &[Field::LanguageId],
+            Self::RelatedWork => &[Field::RelatedWorkId],
         }
     }
 
@@ -816,6 +820,7 @@ impl WorkRelation {
             Self::Role => "has_any_role",
             Self::Contribution => "has_contribution",
             Self::Language => "has_any_language",
+            Self::RelatedWork => "has_any_related_work",
         }
     }
 
@@ -843,6 +848,7 @@ impl WorkRelation {
                 ])
             }
             Self::Language => Predicate::HasAnyLanguage(list),
+            Self::RelatedWork => Predicate::HasAnyRelatedWork(list),
         })
     }
 }

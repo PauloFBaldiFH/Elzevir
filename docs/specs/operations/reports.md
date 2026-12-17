@@ -466,6 +466,29 @@ FROM work_relations_v1
 GROUP BY relation_property
 ```
 
+**Works by related Work**, **Instances by related Work** and **Items by
+related Work** start with a filter on the destination of a direct link.
+Enter the local `related_work_id` from **Relationships between Works**.
+For example, to find copies of Works pointing to either of two originals,
+set the run parameter to the first original's ID and use 23 for the second.
+
+```sql
+SELECT item_id, work_id FROM inventory_v2
+WHERE has_any_related_work(work_id, :value, 23) ORDER BY item_id
+```
+
+This filter accepts any stored kind, including an unknown one. It follows
+only outgoing links. A translation matches its original's ID. The original
+does not automatically match the translation's ID. A shared Hub alone
+does not qualify either Work. Use the detail report to inspect link kinds.
+
+Each qualifying Work, Instance or Item appears once at its own grain even
+when several links match. Combine two filters with AND to require both
+destinations. A Work without links matches none. This predicate shares
+the 16-operand budget and is available only on `works_v1`, `instances_v1`
+and `inventory_v2`. Changing from another ID domain resets the list to
+`:value`. Only integer operands and the parameter marker enter a definition.
+
 **Languages by Work** opens a version 10 block report on `work_languages_v1`.
 Each row represents one ordered content language (`bf:language`), keyed by
 `work_id, language_position`. A Work with no content language contributes no
