@@ -147,7 +147,7 @@ fn on_list(list: &[PatronId], patron: PatronId) -> Result<(), Failed> {
 }
 
 /// The list's note and version, when the subscription has a list.
-fn head(
+pub(crate) fn head(
     connection: &Connection,
     subscription: SubscriptionId,
 ) -> rusqlite::Result<Option<(Option<String>, i64)>> {

@@ -65,6 +65,8 @@ A routing list says who reads a subscription's issues, and in which order: each 
     - the patron's export carries their lists (title, branch and position);
     - merging patrons gives the kept patron the merged one's places; on a list naming both, the kept patron keeps the better position, and the list is numbered again.
 
+    A list changed this way keeps its note and gets a new version, so a routing list page read before refuses its change.
+
     Koha removes a patron from every list only when the patron is deleted (`ON DELETE CASCADE`), and its merge deletes the merged patron with their places, which section 6 records.
 
 ## 6. The switch and the proof (10.7e)

@@ -190,6 +190,7 @@ pub mod repository;
 mod restrictions;
 mod returns;
 mod routing_holds;
+mod routing_list_privacy;
 mod routing_lists;
 mod saved_lists;
 mod saved_searches;
