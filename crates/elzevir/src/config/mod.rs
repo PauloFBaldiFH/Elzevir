@@ -750,6 +750,11 @@ struct Acquisitions {
     /// absent), `receiving` or `cataloguing` (docs/specs/acquisitions/orders.md, item 3;
     /// Koha: `AcqCreateItem`).
     create_items: Option<elzevir_domain::acquisitions::basket::ItemsMade>,
+    /// Which fields and subfields of a MARC file's records give their lines and Items
+    /// (docs/specs/acquisitions/orders.md, item 15; Koha: `MarcFieldsToOrder`,
+    /// `MarcItemFieldsToOrder`).
+    #[serde(default)]
+    marc_order: elzevir_app::order_file::MarcOrderMapping,
 }
 
 impl Acquisitions {
@@ -784,6 +789,9 @@ struct Serials {
     /// Whether staff and patrons see routing lists; on when absent
     /// (docs/specs/serials/routing-lists.md, item 7; Koha: `RoutingSerials`).
     routing_lists: Option<bool>,
+    /// Whether printing a routing slip places holds in the list's order; off when absent
+    /// (docs/specs/serials/routing-lists.md, item 14; Koha: `RoutingListAddReserves`).
+    routing_adds_holds: Option<bool>,
     /// The sender of claims to vendors; `[notices.email] from` when absent
     /// (docs/specs/serials/late-issues.md, item 18; Koha: `SerialsDefaultEmailAddress`).
     claims_from: Option<String>,
@@ -796,7 +804,24 @@ struct Serials {
     staff_issue_count: Option<u8>,
 }
 
+/// The routing list settings (docs/specs/serials/routing-lists.md, items 7 and 14).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct Routing {
+    /// Whether staff and patrons see routing lists.
+    pub(crate) shown: bool,
+    /// Whether printing a routing slip places holds in the list's order.
+    pub(crate) adds_holds: bool,
+}
+
 impl Serials {
+    /// The routing list settings: shown and without holds when absent.
+    fn routing(&self) -> Routing {
+        Routing {
+            shown: self.routing_lists.unwrap_or(true),
+            adds_holds: self.routing_adds_holds.unwrap_or(false),
+        }
+    }
+
     /// The sender and the reply address of claims, or why one in `path` is not an e-mail
     /// address.
     fn claim_addresses(&self, path: &Path) -> Result<ClaimAddresses, String> {
@@ -919,8 +944,8 @@ pub(crate) struct Loaded {
     pub(crate) previous_issue_loanable: bool,
     /// Whether renewing a subscription adds a purchase suggestion for the library.
     pub(crate) renewal_adds_suggestion: bool,
-    /// Whether staff and patrons see routing lists.
-    pub(crate) routing_lists: bool,
+    /// The routing list settings.
+    pub(crate) routing: Routing,
     /// How many latest issues the staff and OPAC records show.
     pub(crate) issue_counts: IssueCounts,
     /// The sender and the reply address of claims to vendors.
@@ -929,6 +954,8 @@ pub(crate) struct Loaded {
     pub(crate) fund_values: elzevir_domain::acquisitions::totals::FundValues,
     /// When the Items of a basket that names no moment are made.
     pub(crate) items_made: elzevir_domain::acquisitions::basket::ItemsMade,
+    /// What a MARC file's records give their lines and Items.
+    pub(crate) marc_order: elzevir_app::order_file::MarcOrderMapping,
     /// Whether an Item made without a barcode is numbered automatically.
     pub(crate) auto_barcode: elzevir_domain::barcode::AutoBarcode,
     /// How long history and expired patrons are kept.
@@ -1116,11 +1143,12 @@ pub(crate) fn from_text(
         carry_notes: config.serials.carry_notes.unwrap_or(true),
         previous_issue_loanable: config.serials.previous_issue_loanable.unwrap_or(false),
         renewal_adds_suggestion: config.serials.renewal_adds_suggestion.unwrap_or(false),
-        routing_lists: config.serials.routing_lists.unwrap_or(true),
+        routing: config.serials.routing(),
         issue_counts,
         claim_addresses: config.serials.claim_addresses(path)?,
         fund_values: config.acquisitions.fund_values(),
         items_made: config.acquisitions.items_made(),
+        marc_order: config.acquisitions.marc_order.clone(),
         auto_barcode: config.catalog.auto_barcode.unwrap_or_default(),
         retention,
         mail,
@@ -1497,15 +1525,17 @@ mod tests {
     }
 
     #[test]
-    fn routing_lists_show_unless_turned_off() {
+    fn routing_lists_show_unless_turned_off_and_add_holds_only_when_asked() {
         let dir = tempfile::tempdir().unwrap();
-        assert!(load(dir.path()).unwrap().routing_lists);
+        let routing = load(dir.path()).unwrap().routing;
+        assert!(routing.shown && !routing.adds_holds);
         std::fs::write(
             dir.path().join("elzevir.toml"),
-            "[serials]\nrouting_lists = false\n",
+            "[serials]\nrouting_lists = false\nrouting_adds_holds = true\n",
         )
         .unwrap();
-        assert!(!load(dir.path()).unwrap().routing_lists);
+        let routing = load(dir.path()).unwrap().routing;
+        assert!(!routing.shown && routing.adds_holds);
     }
 
     #[test]
@@ -1661,6 +1691,29 @@ mod tests {
         std::fs::write(&path, "[acquisitions]\ncreate_items = \"cataloguing\"\n").unwrap();
         assert_eq!(load(dir.path()).unwrap().items_made, ItemsMade::Cataloguing);
         std::fs::write(&path, "[acquisitions]\ncreate_items = \"never\"\n").unwrap();
+        assert!(load(dir.path()).is_err());
+    }
+
+    #[test]
+    fn marc_order_mappings_are_fields_and_subfields() {
+        let dir = tempfile::tempdir().unwrap();
+        assert_eq!(
+            load(dir.path()).unwrap().marc_order,
+            elzevir_app::order_file::MarcOrderMapping::default()
+        );
+        let path = dir.path().join("elzevir.toml");
+        std::fs::write(
+            &path,
+            "[acquisitions.marc_order]\nprice = \"947$a|947$c\"\n\
+             [acquisitions.marc_order.items]\nhome_branch = \"975$a\"\n",
+        )
+        .unwrap();
+        let mapping = load(dir.path()).unwrap().marc_order;
+        assert_eq!(mapping.price.unwrap().to_string(), "947$a|947$c");
+        assert_eq!(mapping.items.home_branch.unwrap().to_string(), "975$a");
+        std::fs::write(&path, "[acquisitions.marc_order]\nprice = \"947\"\n").unwrap();
+        assert!(load(dir.path()).is_err());
+        std::fs::write(&path, "[acquisitions.marc_order]\nsort1 = \"947$s\"\n").unwrap();
         assert!(load(dir.path()).is_err());
     }
 

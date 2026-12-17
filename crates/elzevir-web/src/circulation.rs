@@ -538,6 +538,7 @@ pub(crate) async fn page(
         may_hold: session.identity.can(Permission::Holds),
         may_pay: session.identity.can(Permission::Fines),
         serial_alerts,
+        routing_lists: crate::serials::routing_patron::patron_rows(state, session, id).await,
     });
     if response.status() == StatusCode::OK {
         *response.status_mut() = status;

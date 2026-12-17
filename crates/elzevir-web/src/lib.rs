@@ -115,6 +115,7 @@ mod opac_holds;
 mod opac_hosts;
 mod opac_lists;
 mod opac_suggestions;
+mod order_line_items;
 mod order_line_pages;
 mod order_line_record;
 mod own_list_adding;
@@ -247,6 +248,9 @@ pub struct WebConfig {
     /// Whether staff and patrons see routing lists (docs/specs/serials/routing-lists.md,
     /// item 7; Koha: `RoutingSerials`).
     pub routing_lists: bool,
+    /// Whether printing a routing slip places holds in the list's order
+    /// (docs/specs/serials/routing-lists.md, item 14; Koha: `RoutingListAddReserves`).
+    pub routing_adds_holds: bool,
     /// How many latest issues the staff and OPAC records show
     /// (docs/specs/serials/history-and-alerts.md, item 5).
     pub issue_counts: elzevir_domain::serial::history::IssueCounts,
@@ -262,6 +266,10 @@ pub struct WebConfig {
     /// When the Items of a basket that names no moment are made
     /// (docs/specs/acquisitions/orders.md, item 3; Koha: `AcqCreateItem`).
     pub items_made: elzevir_domain::acquisitions::basket::ItemsMade,
+    /// Which fields and subfields of a MARC file's records give their lines and Items
+    /// (docs/specs/acquisitions/orders.md, item 15; Koha: `MarcFieldsToOrder`,
+    /// `MarcItemFieldsToOrder`).
+    pub marc_order: elzevir_app::order_file::MarcOrderMapping,
     /// Where a renewed enrolment's new period starts (docs/specs/circulation/patrons.md,
     /// item 27; Koha: `BorrowerRenewalPeriodBase`).
     pub enrolment_renewal_base: elzevir_domain::patron::EnrolmentRenewalBase,
@@ -304,11 +312,13 @@ impl Default for WebConfig {
             previous_issue_loanable: false,
             renewal_adds_suggestion: false,
             routing_lists: true,
+            routing_adds_holds: false,
             issue_counts: elzevir_domain::serial::history::IssueCounts::default(),
             auto_barcode: elzevir_domain::barcode::AutoBarcode::Off,
             record_local_use: false,
             fund_values: elzevir_domain::acquisitions::totals::FundValues::default(),
             items_made: elzevir_domain::acquisitions::basket::ItemsMade::Ordering,
+            marc_order: elzevir_app::order_file::MarcOrderMapping::default(),
             enrolment_renewal_base: elzevir_domain::patron::EnrolmentRenewalBase::Now,
             patron_details: None,
             list_sharing: None,
@@ -1434,6 +1444,7 @@ fn serial_routes() -> Router<AppState> {
         .merge(serials::staff_alerts::routes())
         // A subscription's routing list (routing-lists.md, items 8 to 10).
         .merge(serials::routing::routes())
+        .merge(serials::routing_patron::routes())
 }
 
 /// The pages of purchase suggestions (docs/specs/acquisitions/suggestions.md).

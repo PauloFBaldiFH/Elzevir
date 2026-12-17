@@ -6,6 +6,7 @@ use askama::Template;
 
 use crate::purchase_suggestions::SuggestionInputKind;
 use crate::{BasketFact, FundGroup, I18n, Notice, SuggestionChoice, SuggestionInput};
+use crate::{ChoiceGroup, ContentChoice};
 
 /// A line of a basket as its page lists it.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -130,6 +131,31 @@ pub struct OrderLineForm {
     pub confirmed: bool,
     /// The fund's warnings, with "Save anyway" (item 17).
     pub fund_warnings: Vec<String>,
+    /// The Items' fields, when the basket makes them on ordering (item 18).
+    pub items: Option<OrderLineItems>,
+}
+
+/// The fields every copy a line makes takes (item 18), and the Items it already made.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct OrderLineItems {
+    /// The branches, home and holding branch of each copy.
+    pub branches: Vec<ContentChoice>,
+    /// The shelving places, under their branches.
+    pub locations: Vec<ChoiceGroup>,
+    /// The collections, under their branches.
+    pub collections: Vec<ChoiceGroup>,
+    /// The circulation policies.
+    pub policies: Vec<ContentChoice>,
+    /// The call number field.
+    pub call_number: String,
+    /// The first copy's barcode field.
+    pub barcode: String,
+    /// What an empty barcode does.
+    pub barcode_hint: String,
+    /// The copy number field.
+    pub copy_number: String,
+    /// How many Items the line made and where they are listed, once it made some.
+    pub made: Option<(String, String)>,
 }
 
 /// A stored record that a record typed for a line may repeat (item 12).

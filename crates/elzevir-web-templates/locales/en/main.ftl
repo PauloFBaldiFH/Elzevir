@@ -249,6 +249,7 @@ opac-not-found-back = Back to the catalog
 ## Item status
 item-status-available = Available
 item-status-not-for-loan = Not for loan
+item-status-on-order = On order
 item-status-damaged = Damaged
 item-status-lost = Lost
 item-status-withdrawn = Withdrawn
@@ -412,6 +413,7 @@ opac-own-list-delete-warning = The list goes for you and for the people you shar
 opac-own-list-delete-confirm = Delete the list
 opac-account-lists = My lists
 opac-account-serial-alerts = Alerts of new issues
+opac-account-routing-lists = Routing lists
 opac-own-list-added = The titles were saved to this list.
 opac-own-list-share-title = Share
 opac-own-list-share-hint = Make a link and send it to one person as you like. It works once, for 14 days; whoever opens it sees the list's name and your given name.
@@ -4891,6 +4893,17 @@ routing-slip-issue = Issue
 routing-slip-name = Name
 routing-slip-date-due = Date due
 routing-slip-heading = Routing slip for { $title }
+routing-list-holds-hint = Printing the slip also places holds on this record in the list's order, picked up at the slip's library, without checking the circulation rules or the patrons' blocks.
+routing-slip-holds-done = Holds: { $placed } placed, { $moved } moved to the list's order, { $left } left as they were (held for one item or already set aside).
+opac-routing-lists-title = Routing lists
+opac-routing-lists-intro = You are on the routing lists of these serial titles. If you wish to make changes, please contact the library.
+opac-routing-lists-none = You are currently not listed on any routing lists.
+opac-routing-lists-record = Subscription title
+patron-routing-lists-title = { $count ->
+    [one] On 1 routing list
+   *[other] On { $count } routing lists
+}
+patron-routing-lists-position = Position
 subscription-routing-list = Routing list ({ $count })
 subscription-routing-create = Create routing list
 opac-serial-alert-sign-in = Sign in to be told of new issues
@@ -5969,6 +5982,17 @@ order-line-warning-over-available = This line costs more than the fund has left 
 order-line-warning-over-percent = With this line, the fund passes { $percent }% of what it was given.
 order-line-warning-over-amount = With this line, the fund passes its warning amount of { $amount }.
 order-line-save-anyway = Save anyway
+order-line-items-title = Items made with the line
+order-line-items-hint = The basket makes its Items when ordering: one per copy, on order until received, each with these fields.
+order-line-items-made = { $count ->
+    [one] This line made 1 Item.
+   *[other] This line made { $count } Items.
+}
+order-line-items-missing = This basket makes its Items when ordering: fill in the Items' fields.
+order-line-items-not-now = This basket does not make Items when ordering, so the line takes no Items' fields.
+order-line-items-below = The line already made more Items than that: it cannot order fewer copies.
+order-line-items-barcode-taken = Another Item has this barcode.
+order-line-items-kept = An Item of this line cannot be deleted, so the line stays.
 order-line-suggestions = Accepted suggestions
 order-line-suggestion-copies = { $count ->
     [one] { $count } copy

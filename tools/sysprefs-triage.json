@@ -1747,12 +1747,14 @@
       "nota": "Decide in the cataloging spec (Phase 1)."
     },
     "MarcFieldsToOrder": {
-      "destino": "fora-v1",
-      "nota": "Acquisitions are outside v1."
+      "destino": "config",
+      "campo": "[acquisitions.marc_order]",
+      "nota": "See docs/specs/acquisitions/orders.md, item 15. sort1 and sort2 are not kept."
     },
     "MarcItemFieldsToOrder": {
-      "destino": "fora-v1",
-      "nota": "Acquisitions are outside v1."
+      "destino": "config",
+      "campo": "[acquisitions.marc_order.items]",
+      "nota": "See docs/specs/acquisitions/orders.md, item 15. Notes, not-for-loan status, URI, replacement price, coded location qualifier and enumeration are not kept."
     },
     "MarcOrderingAutomation": {
       "destino": "fora-v1",
