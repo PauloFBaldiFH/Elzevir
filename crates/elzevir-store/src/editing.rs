@@ -501,6 +501,23 @@ fn store_error(failure: crate::catalog::ReadFailure) -> StoreError {
     }
 }
 
+/// Every edit uses this command's savepoint. A later refusal rolls back earlier
+/// revisions and effects, including any newly conflicting match keys.
+pub(crate) fn confirm_identifiers(
+    tx: &WriteTx<'_>,
+    changes: &[elzevir_app::batch::identifiers::Correction],
+) -> Edited {
+    if changes.len() < 2 || !elzevir_app::batch::identifiers::valid_selection(changes) {
+        return Err(refused(CatalogRefusal::IdentifierConflict));
+    }
+    let mut instances = Vec::with_capacity(changes.len());
+    for change in changes {
+        confirm_identifier(tx, change)?;
+        instances.push(change.instance);
+    }
+    Ok(CatalogOutput::IdentifiersConfirmed(instances))
+}
+
 /// Staff grants are checked by the writer. Also exclude system and import actors.
 /// Read the full list here because the listing omits qualifiers.
 pub(crate) fn confirm_identifier(

@@ -487,17 +487,19 @@ selection-spine-labels = Spine labels (PDF)
 selection-clear = Clear selection
 identifier-correct = Verify on publication
 identifier-transcribe = Enter the full number from the publication
-identifier-compare = Compare
+identifier-compare = Compare selected numbers
+identifier-remove = Remove from selection
+identifier-comparison = Numbers transcribed from publications by you: { $count }. Check each change before saving them together.
 identifier-stored = Stored number
 identifier-proposed = Verified number to save
-identifier-approve = Approve and save this number
+identifier-approve = Approve and save selection
 identifier-reject = Discard
 identifier-invalid = Check the full number on the publication and try again.
 identifier-conflict = Review again. The record or approval changed, expired, or this number already has a match.
 identifier-uncertain = Could not confirm the result. Check the record history before trying again.
-identifier-saved = Number saved. Refresh the catalog before further edits.
+identifier-saved = Selection saved. Refresh the catalog before further edits.
 identifier-review-open = Check ISBNs and ISSNs
-identifier-review-hint = Check any flagged numbers against the publication. A check digit cannot confirm assignment. Only the number you explicitly approve will change.
+identifier-review-hint = Check each full number on the publication. A check digit cannot confirm assignment. Select up to five corrections, one per edition.
 identifier-review-loading = Checking the selected families…
 identifier-review-stale = The selection changed. Refresh the catalog and select the families again.
 identifier-review-limit = Select fewer families. One review covers up to 30 families, 60 instances, 1,000 identifiers and 100 findings.
@@ -5749,6 +5751,7 @@ suggestion-edit-changed = Last edited on { $day } by { $login }.
 tool-currencies = Currencies
 tool-vendors = Vendors
 tool-baskets = Baskets and orders
+tool-invoices = Invoices
 currencies-title = Currencies
 currencies-hint = The active currency is the library's own: budgets, funds and prices are kept in it, and its rate is always 1. A foreign price times its currency's rate is the price in the library's currency.
 currencies-empty = No currency yet. Add the library's own first: it becomes the active one.
@@ -5850,6 +5853,7 @@ vendors-count = { $total ->
 vendors-name = Name
 vendors-state = State
 vendors-contacts = Contacts
+vendors-invoices = Invoices
 vendors-other-names = Also { $names }
 vendors-active = Active
 vendors-inactive = Inactive
@@ -5963,6 +5967,11 @@ baskets-count = { $open ->
 }
 baskets-of = Baskets of { $vendor }
 vendor-baskets = This vendor's baskets
+vendor-invoices = { $count ->
+    [0] No invoices
+    [one] One invoice
+   *[other] { $count } invoices
+}
 baskets-back = All vendors
 baskets-new = New basket
 baskets-vendor-inactive = This vendor is inactive, so it takes no new basket.
@@ -6033,6 +6042,60 @@ invoice-error-unknown-vendor = This vendor is no longer on the list.
 invoice-error-unknown-fund = This fund no longer exists.
 invoice-error-fund-closed = The fund's budget is inactive or locked.
 invoice-error-fund-not-yours = You may not use this fund.
+invoice-error-day = Type a day, or leave it empty.
+invoice-error-shipping = Type the shipping cost as an amount, such as 12.50, or leave it empty.
+invoice-error-vendor-missing = Choose the vendor.
+invoices-title = Invoices
+invoices-new = New invoice
+invoices-filter = Filter
+invoices-any-vendor = Any vendor
+invoices-shipped-from = Shipped from
+invoices-shipped-to = Shipped until
+invoices-billed-from = Billed from
+invoices-billed-to = Billed until
+invoices-any-state = Open or closed
+invoices-open = Open
+invoices-closed = Closed
+invoices-count = { $count ->
+    [0] No invoice found.
+    [one] One invoice found.
+   *[other] { $count } invoices found.
+}
+invoices-pages = Pages of the list
+invoices-previous = Previous page
+invoices-next = Next page
+invoices-back = All invoices
+invoice-vendor = Vendor
+invoice-number = Number
+invoice-shipped = Shipment date
+invoice-billed = Billing date
+invoice-shipping = Shipping cost
+invoice-shipping-fund = Fund of the shipping cost
+invoice-no-fund = No fund
+invoice-no-day = None
+invoice-state = State
+invoice-open = Open
+invoice-closed-on = Closed on { $day }
+invoice-heading = Invoice { $number }
+invoice-new-heading = New invoice
+invoice-choose-vendor = Choose the vendor
+invoice-header = Invoice details
+invoice-saved = Invoice saved.
+invoice-deleted = Invoice { $number } deleted.
+invoice-close = Close invoice
+invoice-close-hint = A closed invoice receives no more orders. Its details can still be changed.
+invoice-reopen = Reopen invoice
+invoice-reopen-hint = Reopening lets the invoice receive orders again.
+invoice-delete = Delete invoice
+invoice-delete-warning = The invoice is deleted for good.
+invoice-delete-confirm = Delete this invoice
+invoice-duplicate-warning = { $count ->
+    [one] This vendor already has an invoice with this number:
+   *[other] This vendor already has { $count } invoices with this number:
+}
+invoice-duplicate-shipped = { $number }, shipped on { $day }
+invoice-duplicate-confirm = Check the number. Saving again keeps it anyway.
+invoice-save-anyway = Save anyway
 basket-lines = Lines
 basket-add-line = Add a line
 basket-lines-none = No lines yet.

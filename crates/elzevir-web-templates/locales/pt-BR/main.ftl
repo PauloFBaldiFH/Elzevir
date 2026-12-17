@@ -3263,17 +3263,19 @@ selection-export-unimarc = Exportar UNIMARC
 selection-clear = Limpar seleção
 identifier-correct = Conferir na publicação
 identifier-transcribe = Digite o número completo que consta na publicação
-identifier-compare = Comparar
+identifier-compare = Comparar números selecionados
+identifier-remove = Remover da seleção
+identifier-comparison = Números que você transcreveu das publicações: { $count }. Confira cada alteração antes de salvar o conjunto.
 identifier-stored = Número registrado
 identifier-proposed = Número conferido para salvar
-identifier-approve = Aprovar e salvar este número
+identifier-approve = Aprovar e salvar seleção
 identifier-reject = Descartar
 identifier-invalid = Confira o número completo na publicação e tente novamente.
 identifier-conflict = Revise novamente. O registro mudou, a aprovação expirou ou foi substituída, ou já existe uma correspondência para esse número.
 identifier-uncertain = Não foi possível confirmar o resultado. Confira o histórico do registro antes de tentar novamente.
-identifier-saved = Número salvo. Atualize o catálogo antes de fazer novas edições.
+identifier-saved = Seleção salva. Atualize o catálogo antes de fazer novas edições.
 identifier-review-open = Conferir ISBNs e ISSNs
-identifier-review-hint = Confira os números sinalizados na publicação. O dígito verificador não confirma a atribuição. Só será alterado o número que você aprovar.
+identifier-review-hint = Confira cada número completo na publicação. O dígito verificador não confirma a atribuição. Selecione até cinco correções, uma por edição.
 identifier-review-loading = Conferindo as famílias selecionadas…
 identifier-review-stale = A seleção mudou. Atualize o catálogo e selecione as famílias novamente.
 identifier-review-limit = Selecione menos famílias. Cada revisão abrange até 30 famílias, 60 instâncias, 1.000 identificadores e 100 ocorrências.
@@ -5745,6 +5747,7 @@ suggestion-edit-changed = Editada por último em { $day } por { $login }.
 tool-currencies = Moedas
 tool-vendors = Fornecedores
 tool-baskets = Cestas e pedidos
+tool-invoices = Notas fiscais
 currencies-title = Moedas
 currencies-hint = A moeda ativa é a da biblioteca: orçamentos, fundos e preços ficam nela, e sua taxa é sempre 1. Um preço estrangeiro vezes a taxa da sua moeda dá o preço na moeda da biblioteca.
 currencies-empty = Nenhuma moeda ainda. Cadastre primeiro a da biblioteca: ela será a ativa.
@@ -5846,6 +5849,7 @@ vendors-count = { $total ->
 vendors-name = Nome
 vendors-state = Situação
 vendors-contacts = Contatos
+vendors-invoices = Notas fiscais
 vendors-other-names = Também { $names }
 vendors-active = Ativo
 vendors-inactive = Inativo
@@ -5959,6 +5963,11 @@ baskets-count = { $open ->
 }
 baskets-of = Cestas de { $vendor }
 vendor-baskets = Cestas deste fornecedor
+vendor-invoices = { $count ->
+    [0] Nenhuma nota fiscal
+    [one] Uma nota fiscal
+   *[other] { $count } notas fiscais
+}
 baskets-back = Todos os fornecedores
 baskets-new = Nova cesta
 baskets-vendor-inactive = Este fornecedor está inativo e não recebe cestas novas.
@@ -6029,6 +6038,60 @@ invoice-error-unknown-vendor = Este fornecedor não está mais na lista.
 invoice-error-unknown-fund = Este fundo não existe mais.
 invoice-error-fund-closed = O orçamento do fundo está inativo ou bloqueado.
 invoice-error-fund-not-yours = Você não pode usar este fundo.
+invoice-error-day = Digite um dia ou deixe em branco.
+invoice-error-shipping = Digite o frete como um valor, como 12,50, ou deixe em branco.
+invoice-error-vendor-missing = Escolha o fornecedor.
+invoices-title = Notas fiscais
+invoices-new = Nova nota fiscal
+invoices-filter = Filtrar
+invoices-any-vendor = Qualquer fornecedor
+invoices-shipped-from = Enviada desde
+invoices-shipped-to = Enviada até
+invoices-billed-from = Faturada desde
+invoices-billed-to = Faturada até
+invoices-any-state = Abertas ou fechadas
+invoices-open = Abertas
+invoices-closed = Fechadas
+invoices-count = { $count ->
+    [0] Nenhuma nota fiscal encontrada.
+    [one] Uma nota fiscal encontrada.
+   *[other] { $count } notas fiscais encontradas.
+}
+invoices-pages = Páginas da lista
+invoices-previous = Página anterior
+invoices-next = Próxima página
+invoices-back = Todas as notas fiscais
+invoice-vendor = Fornecedor
+invoice-number = Número
+invoice-shipped = Data de envio
+invoice-billed = Data de faturamento
+invoice-shipping = Frete
+invoice-shipping-fund = Fundo do frete
+invoice-no-fund = Nenhum fundo
+invoice-no-day = Nenhuma
+invoice-state = Situação
+invoice-open = Aberta
+invoice-closed-on = Fechada em { $day }
+invoice-heading = Nota fiscal { $number }
+invoice-new-heading = Nova nota fiscal
+invoice-choose-vendor = Escolha o fornecedor
+invoice-header = Dados da nota fiscal
+invoice-saved = Nota fiscal salva.
+invoice-deleted = Nota fiscal { $number } apagada.
+invoice-close = Fechar nota fiscal
+invoice-close-hint = Uma nota fiscal fechada não recebe mais pedidos. Seus dados ainda podem ser alterados.
+invoice-reopen = Reabrir nota fiscal
+invoice-reopen-hint = Reabrir permite que a nota fiscal receba pedidos de novo.
+invoice-delete = Apagar nota fiscal
+invoice-delete-warning = A nota fiscal é apagada de vez.
+invoice-delete-confirm = Apagar esta nota fiscal
+invoice-duplicate-warning = { $count ->
+    [one] Este fornecedor já tem uma nota fiscal com este número:
+   *[other] Este fornecedor já tem { $count } notas fiscais com este número:
+}
+invoice-duplicate-shipped = { $number }, enviada em { $day }
+invoice-duplicate-confirm = Confira o número. Salvar de novo o mantém mesmo assim.
+invoice-save-anyway = Salvar mesmo assim
 basket-lines = Linhas
 basket-add-line = Acrescentar uma linha
 basket-lines-none = Ainda sem linhas.

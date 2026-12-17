@@ -111,11 +111,16 @@ fn on_subject() -> Recipe {
 }
 
 #[test]
-fn recipes_with_items_compile_but_are_not_written_yet() {
+fn items_on_the_subject_are_written_and_an_item_member_waits() {
     let recipe = on_subject();
-    assert_eq!(Projector::new(&recipe).err(), Some(ProjectionError::Items));
-    let projector = Projector::compile(&recipe).ok();
+    let projector = Projector::new(&recipe).ok();
     assert!(projector.is_some_and(|p| p.item_member().is_none()));
+    let separate = with_copies();
+    assert_eq!(
+        Projector::new(&separate).err(),
+        Some(ProjectionError::Items)
+    );
+    assert!(Projector::compile(&separate).is_ok());
 }
 
 #[test]

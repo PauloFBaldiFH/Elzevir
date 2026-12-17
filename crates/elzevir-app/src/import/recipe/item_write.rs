@@ -8,6 +8,7 @@ use std::collections::BTreeSet;
 use serde::Serialize;
 
 use super::project::ProjectedItem;
+use super::write::{OnMatch, Outcome, SAMPLE};
 use crate::catalog::CodeLists;
 use crate::import::sheet::resolve_item;
 use crate::items::ItemFields;
@@ -206,6 +207,16 @@ impl ItemBatch {
     }
 }
 
+/// The barcode an Item row gives, as the sheet form reads it: trimmed, and
+/// none when blank. The store looks it up before deciding the row.
+#[must_use]
+pub fn barcode(item: &ProjectedItem) -> Option<&str> {
+    item.fields
+        .get("barcode")
+        .map(|value| value.trim())
+        .filter(|value| !value.is_empty())
+}
+
 /// Whether one Item field has another value on the two sides.
 fn differs(field: &str, read: &ItemFields, stored: &ItemFields) -> bool {
     match field {
@@ -250,5 +261,92 @@ impl ItemCounts {
             ItemOutcome::Refused(_) => &mut self.refused,
         };
         *count += 1;
+    }
+}
+
+impl Title {
+    /// The Instance a title row's outcome leads to, under `on_match`.
+    #[must_use]
+    pub fn of(outcome: &Outcome, on_match: OnMatch) -> Self {
+        match (outcome, on_match) {
+            (Outcome::New, _) | (Outcome::Matched { .. }, OnMatch::Create) => Self::Creates,
+            (
+                Outcome::Imported { instance }
+                | Outcome::Differs { instance, .. }
+                | Outcome::Matched { instance },
+                _,
+            ) => Self::Stored(*instance),
+            (Outcome::Refused { .. }, _) => Self::Refused,
+        }
+    }
+}
+
+/// What the stamp covers about a page's Items besides the catalog evidence:
+/// the mapped fields and the staff choice on barcodes.
+#[derive(Serialize, Debug, Clone, PartialEq, Eq)]
+pub struct ItemChoice {
+    /// Item fields the recipe maps, as [`super::project::Projector::item_fields`]
+    /// lists them.
+    pub mapped: Vec<&'static str>,
+    /// Whether staff accept Items without a barcode.
+    pub allow_missing_barcode: bool,
+}
+
+impl ItemChoice {
+    /// A fresh batch for this choice.
+    #[must_use]
+    pub fn batch(&self) -> ItemBatch {
+        ItemBatch::new(&self.mapped, self.allow_missing_barcode)
+    }
+}
+
+/// An Item row the preview lists by number, with no cell values.
+#[derive(Serialize, Debug, Clone, PartialEq, Eq)]
+pub struct ItemListed {
+    /// Logical row of the member that describes it, counting the header
+    /// as 1.
+    pub row: u64,
+    /// For `differs`, the mapped fields whose values differ.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub fields: Vec<&'static str>,
+    /// For `refused`, why.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub refusal: Option<ItemRefusal>,
+}
+
+/// What confirming one page would do to its Items.
+#[derive(Serialize, Debug, Clone, Default, PartialEq, Eq)]
+pub struct ItemReview {
+    /// Outcome counts.
+    pub counts: ItemCounts,
+    /// Item rows already imported whose values differ.
+    pub differs: Vec<ItemListed>,
+    /// Item rows that cannot be written; while any is listed, the page
+    /// cannot be confirmed.
+    pub refused: Vec<ItemListed>,
+    /// The first Items the page creates, as they will be written.
+    pub sample: Vec<ItemFields>,
+}
+
+impl ItemReview {
+    /// Lists one decided Item row.
+    pub fn add(&mut self, item: &ProjectedItem, outcome: &ItemOutcome) {
+        self.counts.add(outcome);
+        match outcome {
+            ItemOutcome::Differs { fields, .. } => self.differs.push(ItemListed {
+                row: item.row,
+                fields: fields.clone(),
+                refusal: None,
+            }),
+            ItemOutcome::Refused(refusal) => self.refused.push(ItemListed {
+                row: item.row,
+                fields: Vec::new(),
+                refusal: Some(refusal.clone()),
+            }),
+            ItemOutcome::New { fields } if self.sample.len() < SAMPLE => {
+                self.sample.push((**fields).clone());
+            }
+            _ => {}
+        }
     }
 }

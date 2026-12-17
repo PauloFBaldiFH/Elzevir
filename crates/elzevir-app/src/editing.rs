@@ -26,6 +26,8 @@ pub enum Edit {
     Instance(InstanceUpdate),
     /// One verified transcription from the staff identifier review.
     ConfirmIdentifier(Box<crate::batch::identifiers::Correction>),
+    /// A single decision covering verified transcriptions on distinct Instances.
+    ConfirmIdentifiers(Vec<crate::batch::identifiers::Correction>),
     /// A new family: a Work and its first Instance (docs/specs/catalog/record-creation.md).
     NewRecord(Box<NewRecord>),
     /// A new family contained in other records (docs/specs/catalog/parts-and-host.md,

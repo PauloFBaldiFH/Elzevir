@@ -9,6 +9,7 @@ use elzevir_app::{
         joint_catalog::{Checkpoint, Page},
         recipe::{
             Recipe,
+            item_write::ItemChoice,
             project::Projector,
             write::{
                 Choice, Lineage, Page as WritePage, PageReview, Review, WriteRequest, Written,
@@ -69,11 +70,16 @@ pub(super) fn run(
         selection,
         page,
     };
+    let mapped = projector.item_fields();
+    let items = (!mapped.is_empty()).then_some(ItemChoice {
+        mapped,
+        allow_missing_barcode: request.allow_missing_barcode,
+    });
     let (mut review, command) = elzevir_store::review_recipe_page(
         &db,
         actor,
         &origin,
-        (choice, targets),
+        (choice, targets, items),
         window.rows,
         checkpoint,
         lineage(&projector, &request.recipe)?,
@@ -147,7 +153,11 @@ fn confirm(
     review: &Review,
     command: WritePage,
 ) -> Result<Written, BatchError> {
-    if review.counts.refused > 0 {
+    let items_refused = review
+        .items
+        .as_ref()
+        .is_some_and(|items| items.counts.refused > 0);
+    if review.counts.refused > 0 || items_refused {
         return Err(BatchError::Conflict(
             "a page with a refused row cannot be confirmed".into(),
         ));
@@ -159,7 +169,17 @@ fn confirm(
         WriteCommand::ImportRecipe(Box::new(command)),
     )?;
     match output {
-        WriteOutput::RecipeImported { created, bound } => Ok(Written { created, bound }),
+        WriteOutput::RecipeImported {
+            created,
+            bound,
+            items_created,
+            items_bound,
+        } => Ok(Written {
+            created,
+            bound,
+            items_created,
+            items_bound,
+        }),
         _ => Err(BatchError::Conflict(
             "the page requires a new review".into(),
         )),

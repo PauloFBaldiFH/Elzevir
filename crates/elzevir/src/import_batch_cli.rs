@@ -380,6 +380,8 @@ impl RecipeArgs {
                 OnMatch::Keep
             },
             approval: self.approve,
+            // `--without-barcode` sets this once the CLI offers it.
+            allow_missing_barcode: false,
         };
         Ok((
             self.owner,

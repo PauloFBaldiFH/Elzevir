@@ -179,6 +179,44 @@ pub struct StoredInvoice {
     pub state: InvoiceState,
 }
 
+/// How many invoices one page of the list shows (item 9).
+pub const INVOICES_PER_PAGE: usize = 20;
+
+/// Days from one to another, both included; either end may be open.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct DayRange {
+    /// The first day, or none.
+    pub from: Option<Date>,
+    /// The last day, or none.
+    pub to: Option<Date>,
+}
+
+/// Which invoices the list shows (item 9; Koha: `invoices.pl`, `GetInvoices`).
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct InvoiceFilter {
+    /// Only this vendor's invoices.
+    pub vendor: Option<VendorId>,
+    /// Only invoices whose number contains this text, without regard to case and
+    /// surrounding spaces (Koha: `invoicenumber LIKE '%...%'`); empty for any.
+    pub number: String,
+    /// Only invoices shipped within these days; an invoice without a shipment day is left
+    /// out when either end is given.
+    pub shipped: DayRange,
+    /// Only invoices billed within these days, as `shipped` is read.
+    pub billed: DayRange,
+    /// Only open invoices (`Some(true)`) or only closed ones (`Some(false)`).
+    pub open: Option<bool>,
+}
+
+/// One page of the invoice list.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct InvoicePage {
+    /// The invoices of the page, open ones first, newest shipment first, then by number.
+    pub invoices: Vec<StoredInvoice>,
+    /// How many invoices the filter finds on every page.
+    pub total: usize,
+}
+
 /// The invoices, read and changed.
 pub trait Invoices: Send + Sync {
     /// One invoice, or `None` when there is no such invoice.
@@ -205,6 +243,35 @@ pub trait Invoices: Send + Sync {
         number: &str,
         except: Option<InvoiceId>,
     ) -> Result<Vec<StoredInvoice>, InvoicesError>;
+
+    /// Page `page` (from 0) of the invoices `filter` finds, [`INVOICES_PER_PAGE`] to a
+    /// page (item 9).
+    ///
+    /// # Errors
+    /// [`InvoicesError::Unavailable`] when storage fails.
+    fn find_invoices(
+        &self,
+        filter: &InvoiceFilter,
+        page: usize,
+    ) -> Result<InvoicePage, InvoicesError>;
+
+    /// How many invoices each vendor has, for vendors with any (item 9).
+    ///
+    /// # Errors
+    /// [`InvoicesError::Unavailable`] when storage fails.
+    fn invoice_counts(&self) -> Result<std::collections::BTreeMap<VendorId, usize>, InvoicesError>;
+
+    /// The funds `staff` may charge an invoice's shipping cost to, in active budgets that
+    /// are not locked, keeping `kept`, which the invoice already names (item 1), grouped
+    /// by budget.
+    ///
+    /// # Errors
+    /// [`InvoicesError::Unavailable`] when storage fails.
+    fn fund_choices(
+        &self,
+        staff: crate::staff::StaffId,
+        kept: Option<FundId>,
+    ) -> Result<Vec<crate::suggestion_cost::FundChoice>, InvoicesError>;
 
     /// Applies `command` as `actor`, waiting for the writer.
     ///

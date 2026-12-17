@@ -287,6 +287,10 @@ pub enum WriteOutput {
         created: usize,
         /// Row identities bound to records.
         bound: usize,
+        /// Items created.
+        items_created: usize,
+        /// Item identities bound to stored Items by barcode.
+        items_bound: usize,
     },
     /// A report branch assignment was applied.
     ReportBranchUpdated,
@@ -718,6 +722,7 @@ impl WriteCommand {
             Self::Catalog(CatalogCommand::ImportRecord(_)) => "catalog.import_record",
             Self::Catalog(CatalogCommand::ReplaceRecord { .. }) => "catalog.replace_record",
             Self::Catalog(CatalogCommand::UpdateWork(_)) => "catalog.update_work",
+            Self::Catalog(CatalogCommand::ConfirmIdentifiers(_)) => "catalog.confirm_identifiers",
             Self::Catalog(CatalogCommand::ConfirmIdentifier(_)) => "catalog.confirm_identifier",
             Self::Catalog(CatalogCommand::UpdateInstance(_)) => "catalog.update_instance",
             Self::Catalog(CatalogCommand::AddInstance(_)) => "catalog.add_instance",

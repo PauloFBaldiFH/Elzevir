@@ -270,7 +270,11 @@ fn unknown_fields_in_items_are_refused() {
 #[test]
 fn titles_are_not_written_without_their_items() {
     use elzevir_app::import::recipe::project::{ProjectionError, Projector};
-    for recipe in [with_item_member(), on_subject()] {
-        assert_eq!(Projector::new(&recipe).err(), Some(ProjectionError::Items));
-    }
+    // Items on the subject are written with their titles; an item member
+    // waits for the grouping index.
+    assert_eq!(
+        Projector::new(&with_item_member()).err(),
+        Some(ProjectionError::Items)
+    );
+    assert!(Projector::new(&on_subject()).is_ok());
 }

@@ -1,0 +1,347 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//! Writing the Items a recipe maps on its subject member, with their titles
+//! (ADR 0018; spec `import-recipe.md`, Writing items).
+#![expect(
+    clippy::unwrap_used,
+    clippy::panic,
+    reason = "integration test: helper functions fail the test on error"
+)]
+
+use elzevir_app::catalog::CatalogCommand;
+use elzevir_app::commands::{StaffCommand, WriteCommand, WriteOutput};
+use elzevir_app::import::joint_catalog::{Checkpoint, Page as Window};
+use elzevir_app::import::recipe::{
+    Column, Decision, Engine, Format, Mapping, Member, Reader, Recipe, Source, VERSION_ITEMS,
+    item_write::{ItemChoice, ItemRefusal},
+    project::{ProjectedRow, Projector},
+    write::{Choice, Lineage, OnMatch, Page, Review},
+};
+use elzevir_app::staff::{Permission, StaffId};
+use elzevir_store::{ElzevirHandler, ElzevirStore, StoreConfig, review_recipe_page};
+
+const DIGEST: &str = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+
+struct Library {
+    dir: tempfile::TempDir,
+    store: ElzevirStore,
+    operator: StaffId,
+}
+
+fn library() -> Library {
+    let dir = tempfile::tempdir().unwrap();
+    let store = ElzevirStore::open(
+        &dir.path().join("elzevir.db"),
+        &StoreConfig::default(),
+        ElzevirHandler,
+    )
+    .unwrap();
+    for command in [
+        CatalogCommand::CreateBranch {
+            name: "Central".to_owned(),
+        },
+        CatalogCommand::CreatePolicy {
+            name: "Normal".to_owned(),
+        },
+    ] {
+        store
+            .submit(WriteCommand::Catalog(command))
+            .unwrap()
+            .wait()
+            .unwrap();
+    }
+    let created = store
+        .submit(WriteCommand::Staff(StaffCommand::Create {
+            login: "operator".to_owned(),
+            password_hash: String::new(),
+            permissions: [
+                Permission::Cataloguing,
+                Permission::Patrons,
+                Permission::Circulation,
+                Permission::StaffInterface,
+            ]
+            .into_iter()
+            .collect(),
+        }))
+        .unwrap()
+        .wait()
+        .unwrap();
+    let WriteOutput::StaffCreated(operator) = created else {
+        panic!("expected an account, got {created:?}")
+    };
+    Library {
+        dir,
+        store,
+        operator,
+    }
+}
+
+const HEADER: [&str; 7] = [
+    "id", "titulo", "isbn", "barcode", "casa", "acervo", "politica",
+];
+const TARGETS: [&str; 7] = [
+    "preserve",
+    "Work.title",
+    "Instance.catalog.isbn",
+    "Item.catalog.barcode",
+    "Item.catalog.home_branch",
+    "Item.catalog.holding_branch",
+    "Item.catalog.policy",
+];
+
+fn recipe() -> Recipe {
+    let numbered = |index: usize| index + 1;
+    Recipe {
+        recipe: Format::ElzevirImport,
+        version: VERSION_ITEMS,
+        engine: Engine::current(),
+        source: Source {
+            members: vec![Member {
+                sha256: DIGEST.to_owned(),
+                reader: Reader::Csv,
+                columns: HEADER
+                    .iter()
+                    .enumerate()
+                    .map(|(index, text)| Column {
+                        position: numbered(index),
+                        header: (*text).to_owned(),
+                        null: Vec::new(),
+                        separator: None,
+                        trim: false,
+                    })
+                    .collect(),
+                primary_key: Some(vec![1]),
+                foreign_keys: None,
+            }],
+        },
+        mapping: Mapping {
+            subject: 1,
+            columns: TARGETS
+                .iter()
+                .enumerate()
+                .map(|(index, target)| Decision {
+                    position: numbered(index),
+                    target: (*target).to_owned(),
+                })
+                .collect(),
+            items: None,
+        },
+    }
+}
+
+fn rows(lines: &[&str]) -> Vec<ProjectedRow> {
+    let plan = recipe();
+    let projector = Projector::new(&plan).unwrap();
+    lines
+        .iter()
+        .zip(2..)
+        .map(|(line, number)| {
+            let cells: Vec<String> = line.split(',').map(str::to_owned).collect();
+            projector.project(number, &cells).unwrap().unwrap()
+        })
+        .collect()
+}
+
+fn checkpoint(batch: &str, total: usize) -> Checkpoint {
+    Checkpoint {
+        batch: batch.to_owned(),
+        selection: format!("{batch}-selection"),
+        page: Window {
+            committed: 0,
+            end: total,
+            total,
+            source_without_barcode: None,
+        },
+    }
+}
+
+fn keep() -> Choice {
+    Choice::default_for(["Work.title", "Instance.catalog.isbn"])
+}
+
+impl Library {
+    fn review(
+        &self,
+        origin: &str,
+        choice: Choice,
+        lines: &[&str],
+        allow_missing_barcode: bool,
+    ) -> (Review, Page) {
+        let plan = recipe();
+        let projector = Projector::new(&plan).unwrap();
+        let items = ItemChoice {
+            mapped: projector.item_fields(),
+            allow_missing_barcode,
+        };
+        review_recipe_page(
+            &self.dir.path().join("elzevir.db"),
+            self.operator.0,
+            // A `#` names another batch of the same source set.
+            origin.split('#').next().unwrap_or(origin),
+            (choice, projector.targets().to_vec(), Some(items)),
+            rows(lines),
+            checkpoint(origin, lines.len()),
+            Lineage {
+                kind: "source_set".to_owned(),
+                member_sha256: DIGEST.to_owned(),
+                recipe_sha256: "b".repeat(64),
+                engine: "{}".to_owned(),
+                at: "2026-12-17T12:00:00Z".to_owned(),
+            },
+        )
+        .unwrap()
+    }
+
+    fn write(&self, page: Page) -> Result<WriteOutput, String> {
+        self.store
+            .submit_as(self.operator.0, WriteCommand::ImportRecipe(Box::new(page)))
+            .unwrap()
+            .wait()
+            .map_err(|failure| format!("{failure:?}"))
+    }
+
+    /// Each stored Item as (Instance, barcode), in Item order.
+    fn items(&self) -> Vec<(i64, Option<String>)> {
+        let db = rusqlite::Connection::open(self.dir.path().join("elzevir.db")).unwrap();
+        let mut query = db
+            .prepare("SELECT instance_id, barcode FROM items ORDER BY id")
+            .unwrap();
+        query
+            .query_map([], |r| Ok((r.get(0)?, r.get(1)?)))
+            .unwrap()
+            .collect::<Result<_, _>>()
+            .unwrap()
+    }
+
+    fn origins(&self) -> i64 {
+        let db = rusqlite::Connection::open(self.dir.path().join("elzevir.db")).unwrap();
+        db.query_row(
+            "SELECT count(*) FROM item_origins WHERE system = 'tabular.key'",
+            [],
+            |r| r.get(0),
+        )
+        .unwrap()
+    }
+}
+
+fn imported(created: usize, items_created: usize, items_bound: usize) -> WriteOutput {
+    WriteOutput::RecipeImported {
+        created,
+        bound: 2,
+        items_created,
+        items_bound,
+    }
+}
+
+const BOOKS: [&str; 2] = [
+    "1,Dom Casmurro,9780306406157,CA-001,Central,Central,Normal",
+    "2,Iracema,9781234567897,CA-002,Central,Central,Normal",
+];
+
+/// Spec `import-recipe.md`, Writing items, points 2 and 3.
+#[test]
+fn subject_items_are_written_with_their_titles_and_found_again() {
+    let library = library();
+    let (review, page) = library.review("origin-a", keep(), &BOOKS, false);
+    let items = review.items.unwrap();
+    assert_eq!(items.counts.new, 2);
+    assert_eq!(items.sample.len(), 2);
+    assert_eq!(library.write(page).unwrap(), imported(2, 2, 0));
+    let stored = library.items();
+    assert_eq!(
+        stored
+            .iter()
+            .map(|(_, barcode)| barcode.as_deref())
+            .collect::<Vec<_>>(),
+        [Some("CA-001"), Some("CA-002")]
+    );
+    assert_ne!(stored[0].0, stored[1].0);
+    assert_eq!(library.origins(), 2);
+
+    let (again, _) = library.review("origin-a#2", keep(), &BOOKS, false);
+    assert_eq!(again.counts.imported, 2);
+    assert_eq!(again.items.unwrap().counts.imported, 2);
+}
+
+/// Spec `import-recipe.md`, Writing items, point 3: a stored barcode on
+/// the same title binds the identity; on another title it refuses the row.
+#[test]
+fn a_stored_barcode_binds_on_its_title_and_refuses_elsewhere() {
+    let library = library();
+    let (_, page) = library.review("origin-a", keep(), &BOOKS, false);
+    library.write(page).unwrap();
+
+    let (review, page) = library.review("origin-b", keep(), &BOOKS, false);
+    assert_eq!(review.counts.matched, 2);
+    assert_eq!(review.items.unwrap().counts.matched, 2);
+    assert_eq!(library.write(page).unwrap(), imported(0, 0, 2));
+    assert_eq!(library.items().len(), 2);
+    assert_eq!(library.origins(), 4);
+
+    let create = Choice {
+        on_match: OnMatch::Create,
+        ..keep()
+    };
+    let (review, page) = library.review("origin-c", create, &BOOKS, false);
+    let items = review.items.unwrap();
+    assert_eq!(items.counts.refused, 2);
+    assert_eq!(items.refused[0].refusal, Some(ItemRefusal::BarcodeTaken));
+    assert!(library.write(page).is_err());
+    assert_eq!(library.items().len(), 2);
+}
+
+/// Spec `import-recipe.md`, Writing items, point 1.
+#[test]
+fn a_refused_item_row_writes_nothing_of_the_page() {
+    let library = library();
+    let lines = [
+        BOOKS[0],
+        "2,Iracema,9781234567897,CA-002,Anexo,Central,Normal",
+    ];
+    let (review, page) = library.review("origin-a", keep(), &lines, false);
+    assert_eq!(review.counts.new, 2);
+    let items = review.items.unwrap();
+    assert_eq!(items.counts.new, 1);
+    assert_eq!(items.refused.len(), 1);
+    assert_eq!(items.refused[0].row, 3);
+    assert!(matches!(
+        &items.refused[0].refusal,
+        Some(ItemRefusal::Field { detail }) if detail.contains("Anexo")
+    ));
+    assert!(library.write(page).is_err());
+    assert!(library.items().is_empty());
+}
+
+/// Spec `import-recipe.md`, Writing items, points 1 and 4: an Item without
+/// a barcode needs staff to accept it, and the stamp covers that choice.
+#[test]
+fn an_item_without_barcode_needs_staff_to_accept_it() {
+    let library = library();
+    let lines = [BOOKS[0], "2,Iracema,9781234567897,,Central,Central,Normal"];
+    let (review, refused_page) = library.review("origin-a", keep(), &lines, false);
+    assert_eq!(
+        review.items.unwrap().refused[0].refusal,
+        Some(ItemRefusal::MissingBarcode)
+    );
+    let (review, page) = library.review("origin-a", keep(), &lines, true);
+    assert_eq!(review.items.unwrap().counts.new, 2);
+    assert_ne!(page.stamp, refused_page.stamp);
+    assert_eq!(library.write(page).unwrap(), imported(2, 2, 0));
+    assert_eq!(library.items()[1].1, None);
+}
+
+/// Spec `import-recipe.md`, Writing items, point 4.
+#[test]
+fn a_barcode_stored_after_the_review_refuses_the_page() {
+    let library = library();
+    // Without matching, only the barcode ties the two pages together.
+    let unmatched = Choice {
+        rule: None,
+        on_match: OnMatch::Keep,
+    };
+    let (_, stale) = library.review("origin-a", unmatched, &BOOKS, false);
+    let (_, other) = library.review("origin-b", unmatched, &BOOKS, false);
+    library.write(other).unwrap();
+    let refused = library.write(stale).unwrap_err();
+    assert!(refused.contains("recipe page changed"), "{refused}");
+    assert_eq!(library.items().len(), 2);
+}

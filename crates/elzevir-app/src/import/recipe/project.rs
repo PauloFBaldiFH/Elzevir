@@ -39,9 +39,10 @@ pub enum ProjectionError {
     /// A draft recipe is never written.
     #[error("the recipe is a draft")]
     Draft,
-    /// The recipe maps Items, which this build does not write yet
-    /// (step 4n, increment 1, writes them with their titles).
-    #[error("the recipe maps Items, which are not written yet")]
+    /// The recipe describes Items in a member of their own, which this
+    /// build does not write yet (step 4n writes Items on the subject
+    /// first; a separate member waits for the grouping index).
+    #[error("the recipe describes Items in a member of their own, which is not written yet")]
     Items,
     /// The decoded header of the item member differs from the recipe.
     #[error("the header of the item member differs from the recipe")]
@@ -181,12 +182,12 @@ impl<'r> Projector<'r> {
     /// Compiles `recipe` for writing.
     /// # Errors
     /// Refuses an invalid or draft recipe, a subject member without a
-    /// primary key, and a recipe that maps Items, which this build does not
-    /// write yet: writing titles without their Items would leave copies
-    /// behind.
+    /// primary key, and a recipe whose Items are in a member of their own,
+    /// which this build does not write yet: writing titles without their
+    /// Items would leave copies behind.
     pub fn new(recipe: &'r Recipe) -> Result<Self, ProjectionError> {
         let projector = Self::compile(recipe)?;
-        if recipe.has_items() {
+        if projector.item_member.is_some() {
             return Err(ProjectionError::Items);
         }
         Ok(projector)

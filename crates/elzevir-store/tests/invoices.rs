@@ -12,8 +12,8 @@ use std::collections::BTreeSet;
 use elzevir_app::budgets::{BudgetChangeRefusal, BudgetCommand, Budgets, BudgetsError};
 use elzevir_app::commands::{StaffCommand, WriteCommand, WriteOutput};
 use elzevir_app::invoices::{
-    InvoiceChangeRefusal, InvoiceCommand, InvoiceHeader, InvoiceId, InvoiceOutput, Invoices,
-    InvoicesError,
+    DayRange, InvoiceChangeRefusal, InvoiceCommand, InvoiceFilter, InvoiceHeader, InvoiceId,
+    InvoiceOutput, Invoices, InvoicesError,
 };
 use elzevir_app::staff::{Permission, StaffId};
 use elzevir_app::vendors::{
@@ -447,5 +447,147 @@ fn deleting_an_invoice_removes_it_and_frees_its_vendor_and_fund() {
             },
         )
         .is_ok()
+    );
+}
+
+/// Twenty-one open invoices of the library's vendor, shipped on 1 to 21 January, and a
+/// closed one of `other`, shipped on 1 February and billed on 20 February.
+fn seed_list(library: &Library, other: VendorId) {
+    let dated = |number: &str, shipped: Date, billed: Option<Date>| InvoiceHeader {
+        invoice: InvoiceDraft {
+            number: number.to_owned(),
+            shipped_on: Some(shipped),
+            billed_on: billed,
+            ..InvoiceDraft::default()
+        },
+        shipping_fund: None,
+    };
+    for day in 1..=21 {
+        add(
+            library,
+            library.vendor,
+            dated(&format!("NF-{day}"), date(2027, 1, day), None),
+        );
+    }
+    let billed = add(
+        library,
+        other,
+        dated("Ab-77", date(2027, 2, 1), Some(date(2027, 2, 20))),
+    );
+    library
+        .store
+        .change_invoices(
+            library.clerk,
+            InvoiceCommand::Close {
+                id: billed,
+                row_version: 1,
+                today: TODAY,
+            },
+        )
+        .unwrap();
+}
+
+#[test]
+fn the_list_filters_by_vendor_number_days_and_state_twenty_to_a_page() {
+    let library = library();
+    let other = vendor(
+        &library.store,
+        library.keeper,
+        "Distribuidora Fictícia",
+        true,
+    );
+    seed_list(&library, other);
+    let found = |filter: InvoiceFilter, page: usize| {
+        let found = library.store.find_invoices(&filter, page).unwrap();
+        let numbers: Vec<_> = found
+            .invoices
+            .into_iter()
+            .map(|stored| stored.invoice.number)
+            .collect();
+        (numbers, found.total)
+    };
+
+    let (first, total) = found(InvoiceFilter::default(), 0);
+    assert_eq!((first.len(), total), (20, 22));
+    assert_eq!(first[0], "NF-21", "open ones first, newest shipment first");
+    let (second, _) = found(InvoiceFilter::default(), 1);
+    assert_eq!(second, ["NF-1", "Ab-77"], "the closed one comes last");
+
+    let by_vendor = InvoiceFilter {
+        vendor: Some(other),
+        ..InvoiceFilter::default()
+    };
+    assert_eq!(found(by_vendor, 0), (vec!["Ab-77".to_owned()], 1));
+    let by_number = InvoiceFilter {
+        number: " aB-7 ".to_owned(),
+        ..InvoiceFilter::default()
+    };
+    assert_eq!(
+        found(by_number, 0).1,
+        1,
+        "contained, without case or spaces"
+    );
+    let shipped = InvoiceFilter {
+        shipped: DayRange {
+            from: Some(date(2027, 1, 20)),
+            to: Some(date(2027, 1, 21)),
+        },
+        ..InvoiceFilter::default()
+    };
+    assert_eq!(
+        found(shipped, 0).0,
+        ["NF-21", "NF-20"],
+        "both ends are included"
+    );
+    let billed_from = InvoiceFilter {
+        billed: DayRange {
+            from: Some(date(2027, 2, 1)),
+            to: None,
+        },
+        ..InvoiceFilter::default()
+    };
+    assert_eq!(
+        found(billed_from, 0).1,
+        1,
+        "an invoice without a billing day is left out"
+    );
+    let open = InvoiceFilter {
+        open: Some(true),
+        ..InvoiceFilter::default()
+    };
+    assert_eq!(found(open, 0).1, 21);
+    let closed = InvoiceFilter {
+        open: Some(false),
+        ..InvoiceFilter::default()
+    };
+    assert_eq!(found(closed, 0).0, ["Ab-77"]);
+}
+
+#[test]
+fn the_shipping_funds_offered_are_open_and_usable_or_already_named() {
+    let library = library();
+    let offered = |staff: StaffId, kept: Option<FundId>| -> Vec<i64> {
+        library
+            .store
+            .fund_choices(staff, kept)
+            .unwrap()
+            .into_iter()
+            .map(|choice| choice.id.0)
+            .collect()
+    };
+    assert_eq!(
+        offered(library.clerk, None),
+        [1],
+        "not the owner's fund, nor a locked or inactive budget's"
+    );
+    assert_eq!(
+        offered(library.keeper, None),
+        [1, 2],
+        "all_funds uses them all"
+    );
+    assert_eq!(
+        offered(library.clerk, Some(FundId(3))),
+        [1, 3],
+        "the fund already named stays"
     );
 }

@@ -67,7 +67,8 @@ pub fn touched(command: &CatalogCommand, output: &CatalogOutput) -> Vec<EntityRe
             }
             entities
         }
-        CatalogOutput::ItemsChanged { instances, .. } => {
+        CatalogOutput::IdentifiersConfirmed(instances)
+        | CatalogOutput::ItemsChanged { instances, .. } => {
             instances.iter().map(|i| instance(i.0)).collect()
         }
         CatalogOutput::ItemListChanged(outcomes) => {
@@ -292,7 +293,7 @@ fn change_of(command: &WriteCommand) -> Change {
         CatalogCommand::UpdateWork(update) => {
             Change::Edited(update.changes.iter().map(part).collect())
         }
-        CatalogCommand::ConfirmIdentifier(_) => {
+        CatalogCommand::ConfirmIdentifier(_) | CatalogCommand::ConfirmIdentifiers(_) => {
             Change::Edited(vec![Part::Field("Identifiers".into())])
         }
         CatalogCommand::UpdateInstance(update) => {
