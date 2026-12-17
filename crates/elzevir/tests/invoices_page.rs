@@ -465,32 +465,37 @@ fn location_of_first(list: &str) -> String {
     format!("{LIST}/{}", rest.split('"').next().unwrap())
 }
 
+/// The library's reasons: one added, the same name in other case refused. Returns the
+/// form token.
+fn reasons_are_kept(address: SocketAddr, clerk: &str) -> String {
+    let reasons = get(address, clerk, "/equipe/aquisicao/motivos-de-ajuste");
+    assert_status(&reasons, 200);
+    let token = csrf(body(&reasons));
+    let added = post(
+        address,
+        clerk,
+        "/equipe/aquisicao/motivos-de-ajuste",
+        &[("csrf", &token), ("name", "Desconto")],
+    );
+    assert_status(&added, 200);
+    assert!(body(&added).contains("value=\"Desconto\""));
+    let repeated = post(
+        address,
+        clerk,
+        "/equipe/aquisicao/motivos-de-ajuste",
+        &[("csrf", &token), ("name", "desconto")],
+    );
+    assert_status(&repeated, 422);
+    token
+}
+
 #[test]
 fn adjustments_are_added_refused_changed_and_deleted_with_their_reasons() {
     let data = tempfile::tempdir().unwrap();
     let vendor = library(data.path());
     let (_server, address) = start(data.path());
     let clerk = sign_in(address, "notas");
-
-    // The library's reasons.
-    let reasons = get(address, &clerk, "/equipe/aquisicao/motivos-de-ajuste");
-    assert_status(&reasons, 200);
-    let token = csrf(body(&reasons));
-    let added = post(
-        address,
-        &clerk,
-        "/equipe/aquisicao/motivos-de-ajuste",
-        &[("csrf", &token), ("name", "Desconto")],
-    );
-    assert_status(&added, 200);
-    assert!(body(&added).contains("value=\"Desconto\""));
-    let taken = post(
-        address,
-        &clerk,
-        "/equipe/aquisicao/motivos-de-ajuste",
-        &[("csrf", &token), ("name", "desconto")],
-    );
-    assert_status(&taken, 422);
+    let token = reasons_are_kept(address, &clerk);
 
     let vendor = vendor.0.to_string();
     let saved = post(

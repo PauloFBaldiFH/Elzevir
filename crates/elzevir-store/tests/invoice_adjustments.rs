@@ -53,7 +53,7 @@ fn account(store: &ElzevirStore, login: &str, permissions: &[Permission]) -> Sta
 }
 
 struct Library {
-    _dir: tempfile::TempDir,
+    dir: tempfile::TempDir,
     store: ElzevirStore,
     keeper: StaffId,
     clerk: StaffId,
@@ -128,7 +128,7 @@ fn library() -> Library {
         panic!("expected an invoice")
     };
     Library {
-        _dir: dir,
+        dir,
         store,
         keeper,
         clerk,
@@ -419,7 +419,7 @@ fn invoice_charges_reach_the_budget_page_and_the_fund_report() {
     add(&library, waiting);
     // A closed invoice with 15.00 shipping on fund 1 and a credit of 4.00 on fund 2, and
     // an open one whose shipping goes to the locked budget's fund.
-    Connection::open(library._dir.path().join("elzevir.db"))
+    Connection::open(library.dir.path().join("elzevir.db"))
         .unwrap()
         .execute_batch(
             "INSERT INTO invoices (id, vendor_id, number, number_key, shipping,

@@ -115,7 +115,7 @@ fn checked(
 /// The fund of adjustment `id`; refuses an unknown adjustment, or one changed since
 /// `row_version` was read.
 fn current(connection: &Connection, id: AdjustmentId, row_version: i64) -> Checked<Option<FundId>> {
-    let found = connection
+    let stored = connection
         .query_row(
             "SELECT fund_id, row_version FROM invoice_adjustments WHERE id = ?1",
             [id.0],
@@ -123,7 +123,7 @@ fn current(connection: &Connection, id: AdjustmentId, row_version: i64) -> Check
         )
         .optional()
         .map_err(storage)?;
-    let Some((fund, stored_version)) = found else {
+    let Some((fund, stored_version)) = stored else {
         return Err(refused(InvoiceChangeRefusal::UnknownAdjustment(id)));
     };
     if stored_version != row_version {
