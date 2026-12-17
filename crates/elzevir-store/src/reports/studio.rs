@@ -294,6 +294,10 @@ impl QueryPlan {
                          WHERE c.work_id=w.value AND c.agent_id=json_extract(r.value,'$[0]')
                          AND c.role=json_extract(r.value,'$[1]') AND t.vocabulary=?3"
                     }
+                    WorkRelation::RelatedWork => {
+                        "SELECT 1 FROM work_relations
+                         WHERE work_id=w.value AND related_work_id=r.value"
+                    }
                     WorkRelation::Language => {
                         params.push(&language);
                         "SELECT 1 FROM work_languages l JOIN terms t ON t.id=l.language

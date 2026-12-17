@@ -42,6 +42,8 @@ pub enum Predicate {
     HasContribution([String; 2]),
     /// Whether any listed language term describes the content of the Work.
     HasAnyLanguage(String),
+    /// Whether a direct outgoing link points to any listed Work ID.
+    HasAnyRelatedWork(String),
     /// Both children are true.
     And(Box<[Self; 2]>),
     /// At least one child is true.
@@ -87,6 +89,12 @@ impl Predicate {
             Self::HasAnyLanguage(list) => {
                 MembershipOperand::sql(source.inventory()?, WorkRelation::Language, list, operands)?
             }
+            Self::HasAnyRelatedWork(list) => MembershipOperand::sql(
+                source.inventory()?,
+                WorkRelation::RelatedWork,
+                list,
+                operands,
+            )?,
             Self::Equal(field) => FieldComparison::EQ.sql(*field, source)?,
             Self::Greater(field) => FieldComparison::GT.sql(*field, source)?,
             Self::NotEqual(field) => FieldComparison::NE.sql(*field, source)?,

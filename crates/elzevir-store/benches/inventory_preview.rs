@@ -32,15 +32,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
               INSERT INTO works(title) VALUES ('Synthetic');
               INSERT INTO instances(work_id,title) VALUES (1,'Synthetic');",
             )?;
-            if matches!(
-                mode.as_deref(),
-                Some("--works" | "--instances" | "--subjects" | "--language-filter")
-            ) {
-                // The first parent carries all Items. The other parents are empty.
-                db.execute_batch("WITH RECURSIVE seq(n) AS (VALUES(2) UNION ALL SELECT n+1 FROM seq WHERE n<1001)
-                     INSERT INTO works(title) SELECT 'Empty' FROM seq;
-                     INSERT INTO instances(work_id,title) SELECT id,'Empty' FROM works WHERE id>1;")?;
-            }
+            populate_filter_works(&db, mode.as_deref(), items)?;
             if mode.as_deref() == Some("--subjects") {
                 db.execute_batch(
                     "INSERT INTO subjects(kind,heading) VALUES(1,'First'),(1,'Second');
@@ -128,6 +120,7 @@ fn benchmark_mode() -> Option<String> {
                 | "--work-subjects"
                 | "--work-languages"
                 | "--work-relations"
+                | "--related-work-filter"
                 | "--language-filter"
                 | "--role-filter"
                 | "--credit-filter"
@@ -165,6 +158,9 @@ fn preview_query(mode: Option<&str>) -> &'static str {
         }
         Some("--subjects") => {
             "SELECT has_items, count(*) FROM works_v1 WHERE has_any_subject(work_id,1,2) GROUP BY has_items"
+        }
+        Some("--related-work-filter") => {
+            "SELECT has_items, count(*) FROM works_v1 WHERE has_any_related_work(work_id,1001,1002) GROUP BY has_items"
         }
         Some("--language-filter") => {
             "SELECT has_items, count(*) FROM works_v1 WHERE has_any_language(work_id,1,2) GROUP BY has_items"
@@ -241,6 +237,36 @@ fn language_terms(db: &Connection) -> rusqlite::Result<()> {
         "INSERT INTO terms(id,vocabulary,code,label) VALUES
         (1,1,'por','Portuguese'),(2,1,'eng','English');",
     )
+}
+
+fn populate_filter_works(db: &Connection, mode: Option<&str>, items: i64) -> rusqlite::Result<()> {
+    if matches!(
+        mode,
+        Some(
+            "--works"
+                | "--instances"
+                | "--subjects"
+                | "--language-filter"
+                | "--related-work-filter"
+        )
+    ) {
+        // The first parent carries all Items. The other parents are empty.
+        db.execute_batch(
+            "WITH RECURSIVE seq(n) AS (VALUES(2) UNION ALL SELECT n+1 FROM seq WHERE n<1001)
+                     INSERT INTO works(title) SELECT 'Empty' FROM seq;
+                     INSERT INTO instances(work_id,title) SELECT id,'Empty' FROM works WHERE id>1;",
+        )?;
+    }
+    if mode == Some("--related-work-filter") {
+        // Every sampled Work points to the same target, with up to 1,000 repeated links.
+        db.execute(
+            "WITH RECURSIVE seq(n) AS (VALUES(0) UNION ALL SELECT n+1 FROM seq WHERE n+1<?1)
+                     INSERT INTO work_relations(work_id,position,kind,related_work_id)
+                     SELECT 1+n%1000,n/1000,1,1001 FROM seq",
+            [items],
+        )?;
+    }
+    Ok(())
 }
 
 fn populate_work_relations(db: &Connection, count: i64) -> rusqlite::Result<()> {
