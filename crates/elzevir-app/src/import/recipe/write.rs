@@ -418,6 +418,16 @@ pub struct Kept {
     pub cells: u64,
 }
 
+/// The links one link mapping gives the titles of a page (spec
+/// `import-recipe.md`, Writing links, point 9).
+#[derive(Serialize, Debug, Clone, PartialEq, Eq)]
+pub struct PageLinks {
+    /// 1-based place in `mapping.links`.
+    pub index: usize,
+    /// Links the page's titles carry, refused titles left out.
+    pub links: u64,
+}
+
 /// What confirming one page would do.
 #[derive(Serialize, Clone, PartialEq, Eq)]
 pub struct Review {
@@ -439,12 +449,29 @@ pub struct Review {
     /// What the page does to Items, for a recipe that maps them.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub items: Option<ItemReview>,
+    /// Per link mapping, in order, the links of the page; empty for a
+    /// recipe without link mappings.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub links: Vec<PageLinks>,
 }
 
 impl Review {
     /// Lists one decided row.
     pub fn add(&mut self, row: &ProjectedRow, outcome: &Outcome) {
         self.counts.add(outcome);
+        for (index, given) in row.mapping_links.iter().enumerate() {
+            if self.links.len() <= index {
+                self.links.push(PageLinks {
+                    index: index + 1,
+                    links: 0,
+                });
+            }
+            if let Some(tally) = self.links.get_mut(index)
+                && !matches!(outcome, Outcome::Refused { .. })
+            {
+                tally.links += given;
+            }
+        }
         match outcome {
             Outcome::Differs {
                 properties, change, ..
