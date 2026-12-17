@@ -741,27 +741,31 @@ pub enum WorkRelation {
     PrimaryAgent,
     /// Relator terms identifying the roles of contributors to the Work.
     Role,
+    /// One Agent and role on the same contribution.
+    Contribution,
     /// Language vocabulary terms assigned to the content of the Work.
     Language,
 }
 
 impl WorkRelation {
-    const ALL: [Self; 5] = [
+    const ALL: [Self; 6] = [
         Self::Subject,
         Self::Agent,
         Self::PrimaryAgent,
         Self::Role,
+        Self::Contribution,
         Self::Language,
     ];
 
-    /// Identifier domain of the list edited for this relationship.
+    /// Ordered identifier domains. A single domain accepts a list of alternatives.
     #[must_use]
-    pub const fn target(self) -> Field {
+    pub const fn targets(self) -> &'static [Field] {
         match self {
-            Self::Subject => Field::SubjectId,
-            Self::Agent | Self::PrimaryAgent => Field::AgentId,
-            Self::Role => Field::RoleId,
-            Self::Language => Field::LanguageId,
+            Self::Subject => &[Field::SubjectId],
+            Self::Agent | Self::PrimaryAgent => &[Field::AgentId],
+            Self::Role => &[Field::RoleId],
+            Self::Contribution => &[Field::AgentId, Field::RoleId],
+            Self::Language => &[Field::LanguageId],
         }
     }
 
@@ -773,6 +777,7 @@ impl WorkRelation {
             Self::Agent => "has_any_agent",
             Self::PrimaryAgent => "has_any_primary_agent",
             Self::Role => "has_any_role",
+            Self::Contribution => "has_contribution",
             Self::Language => "has_any_language",
         }
     }
@@ -787,14 +792,21 @@ impl WorkRelation {
 
     /// Build a block from the list edited by staff.
     #[must_use]
-    pub fn predicate(self, list: String) -> Predicate {
-        match self {
+    pub fn predicate(self, list: String) -> Option<Predicate> {
+        Some(match self {
             Self::Subject => Predicate::HasAnySubject(list),
             Self::Agent => Predicate::HasAnyAgent(list),
             Self::PrimaryAgent => Predicate::HasAnyPrimaryAgent(list),
             Self::Role => Predicate::HasAnyRole(list),
+            Self::Contribution => {
+                let (agent, role) = list.split_once(',')?;
+                Predicate::HasContribution([
+                    agent.trim_ascii().to_owned(),
+                    role.trim_ascii().to_owned(),
+                ])
+            }
             Self::Language => Predicate::HasAnyLanguage(list),
-        }
+        })
     }
 }
 
@@ -872,6 +884,32 @@ pub enum MembershipOperand {
     Id(i64),
 }
 
+/// An indivisible existence check before or after binding the report parameter.
+/// The trusted SQLite lookup receives a JSON array of IDs or ordered pairs.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Serialize)]
+#[serde(untagged)]
+pub enum MembershipKey<T> {
+    /// A single ID in the selected relationship.
+    Id(T),
+    /// Agent ID followed by role ID, on one credit.
+    Credit([T; 2]),
+}
+
+impl MembershipKey<MembershipOperand> {
+    /// Bind the parameter without losing the association between identifiers.
+    #[must_use]
+    pub fn bind(self, value: i64) -> MembershipKey<i64> {
+        let resolve = |operand| match operand {
+            MembershipOperand::Parameter => value,
+            MembershipOperand::Id(id) => id,
+        };
+        match self {
+            Self::Id(id) => MembershipKey::Id(resolve(id)),
+            Self::Credit(pair) => MembershipKey::Credit(pair.map(resolve)),
+        }
+    }
+}
+
 impl MembershipOperand {
     /// Parse the shared SQL and visual-editor operand list.
     #[must_use]
@@ -900,17 +938,33 @@ impl MembershipOperand {
 
     /// Keep the union of referenced operands within the per-query budget.
     pub fn include(
-        all: &mut Vec<(WorkRelation, Self)>,
+        all: &mut Vec<(WorkRelation, MembershipKey<Self>)>,
         relation: WorkRelation,
         operands: &[Self],
     ) -> Option<()> {
-        for operand in operands {
-            if !all.contains(&(relation, *operand)) {
-                if all.len() == MAX_OPERANDS {
-                    return None;
-                }
-                all.push((relation, *operand));
+        let mut insert = |key| {
+            if !all.contains(&(relation, key)) {
+                all.push((relation, key));
             }
+        };
+        if relation == WorkRelation::Contribution {
+            let pair: [Self; 2] = operands.try_into().ok()?;
+            if pair == [Self::Parameter; 2] {
+                return None;
+            }
+            insert(MembershipKey::Credit(pair));
+        } else {
+            for &id in operands {
+                insert(MembershipKey::Id(id));
+            }
+        }
+        if all
+            .iter()
+            .map(|(kind, _)| kind.targets().len())
+            .sum::<usize>()
+            > MAX_OPERANDS
+        {
+            return None;
         }
         Some(())
     }
@@ -921,7 +975,7 @@ impl MembershipOperand {
         source: InventorySource,
         relation: WorkRelation,
         list: &str,
-        all: &mut Vec<(WorkRelation, Self)>,
+        all: &mut Vec<(WorkRelation, MembershipKey<Self>)>,
     ) -> Option<String> {
         if !source.work_relations().contains(&relation) {
             return None;

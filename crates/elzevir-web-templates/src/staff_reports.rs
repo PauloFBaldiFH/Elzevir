@@ -179,7 +179,7 @@ pub struct ReportStudio<'a> {
     /// Field identifiers, Fluent keys, nullability and parameter comparison support.
     pub fields: Vec<(&'static str, &'static str, bool, bool)>,
     /// Relationship operators, target identifiers and Fluent labels for the button and ID input.
-    pub membership_filters: Vec<(&'static str, &'static str, &'static str, &'static str)>,
+    pub membership_filters: Vec<(&'static str, String, &'static str, &'static str)>,
     /// Block identifiers, Fluent labels and SQL symbols for field comparisons.
     pub comparisons: Vec<(&'static str, &'static str, &'static str, bool)>,
     /// Open definition or zero for a new draft.

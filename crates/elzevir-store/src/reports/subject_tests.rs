@@ -665,7 +665,7 @@ fn same_credit_checks_arity_source_and_pair_budget() {
     let ids = "has_any_agent(work_id,1,2,3,4,5,6,7,8,9,10,11,12,13,14)";
     let pair = "has_contribution(work_id,1,2)";
     let sql =
-        format!("SELECT work_id FROM works_v1 WHERE {ids} AND {pair} AND {pair} ORDER BY work_id");
+        format!("SELECT work_id FROM works_v1 WHERE {ids} AND ({pair} AND {pair}) ORDER BY work_id");
     assert!(Definition::try_from_sql(&sql).is_ok());
     assert!(studio::accepts_sql(&sql));
     for filter in [
@@ -675,7 +675,7 @@ fn same_credit_checks_arity_source_and_pair_budget() {
         "has_contribution(work_id,0,2)",
         "has_contribution(work_id,1,role_id)",
         "has_contribution(hub_id,1,2)",
-        &format!("{ids} AND {pair} AND has_contribution(work_id,2,1)"),
+        &format!("{ids} AND ({pair} AND has_contribution(work_id,2,1))"),
     ] {
         let sql = format!("SELECT work_id FROM works_v1 WHERE {filter} ORDER BY work_id");
         assert!(Definition::try_from_sql(&sql).is_err(), "{sql}");

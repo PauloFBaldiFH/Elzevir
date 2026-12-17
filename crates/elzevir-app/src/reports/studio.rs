@@ -6,7 +6,8 @@ use serde::{Deserialize, Serialize};
 
 pub use super::catalog::Field;
 use super::catalog::{
-    BlockSource, BranchSource, FieldComparison, InventorySource, MembershipOperand, WorkRelation,
+    BlockSource, BranchSource, FieldComparison, InventorySource, MembershipKey, MembershipOperand,
+    WorkRelation,
 };
 
 /// A field predicate or a Boolean combination of child predicates.
@@ -37,6 +38,8 @@ pub enum Predicate {
     HasAnyPrimaryAgent(String),
     /// Whether a contribution has any of the listed local role IDs.
     HasAnyRole(String),
+    /// Agent ID and role ID required on one contribution, in that order.
+    HasContribution([String; 2]),
     /// Whether any listed language term describes the content of the Work.
     HasAnyLanguage(String),
     /// Both children are true.
@@ -53,7 +56,7 @@ impl Predicate {
         source: BlockSource,
         depth: usize,
         nodes: &mut usize,
-        operands: &mut Vec<(WorkRelation, MembershipOperand)>,
+        operands: &mut Vec<(WorkRelation, MembershipKey<MembershipOperand>)>,
     ) -> Option<String> {
         *nodes += 1;
         if depth > 8 || *nodes > 32 {
@@ -75,6 +78,12 @@ impl Predicate {
             Self::HasAnyRole(list) => {
                 MembershipOperand::sql(source.inventory()?, WorkRelation::Role, list, operands)?
             }
+            Self::HasContribution(pair) => MembershipOperand::sql(
+                source.inventory()?,
+                WorkRelation::Contribution,
+                &pair.join(", "),
+                operands,
+            )?,
             Self::HasAnyLanguage(list) => {
                 MembershipOperand::sql(source.inventory()?, WorkRelation::Language, list, operands)?
             }
