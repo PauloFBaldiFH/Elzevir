@@ -583,3 +583,104 @@ fn the_import_origin_panel_reads_each_source_row_with_its_import() {
             .is_empty()
     );
 }
+
+#[test]
+fn staff_exports_write_preserved_cells_and_lineage_and_public_ones_leave_them_out() {
+    use elzevir_app::export::{
+        Addressed, ExportOptions, RecordFormat, export_marc21, export_record, marc_record,
+        preserved_cells,
+    };
+    use elzevir_app::import::{ImportOptions, import_marc21};
+    use elzevir_app::rdf::{IriBase, RdfFormat, export_rdf};
+    use elzevir_domain::catalog::InstanceId;
+    use elzevir_marc::{Limits, Record, RecordRef};
+    let library = library();
+    let plan = recipe();
+    let (_, page) = library
+        .review(
+            library.operator,
+            "origin-a",
+            keep(),
+            rows(&plan, &BOOKS[..1]),
+            checkpoint("first", 0, 1, 1),
+        )
+        .unwrap();
+    library.write(page).unwrap();
+    let instance = InstanceId(
+        library
+            .db()
+            .query_row("SELECT instance_id FROM import_source_rows", [], |row| {
+                row.get(0)
+            })
+            .unwrap(),
+    );
+    let limits = Limits::default();
+    let read = |bytes: &[u8]| Record::from_ref(&RecordRef::parse(bytes, &limits).unwrap());
+    let kept = vec![["id".to_owned(), "1".to_owned()]];
+
+    // The staff's MARC21 ends with one 887 per preserved cell.
+    let staff = export_record(&library.store, instance, RecordFormat::Marc21, &limits)
+        .unwrap()
+        .unwrap();
+    let record = read(&staff);
+    assert_eq!(
+        record.fields.last().map(|field| *field.tag().as_bytes()),
+        Some(*b"887")
+    );
+    assert_eq!(preserved_cells(&record), kept);
+    // The lineage writes no MARC21 field and leaves Leader/18 as a new record has it.
+    assert_eq!(record.leader.get(18), Some(&b'i'));
+    let tags: Vec<[u8; 3]> = record.fields.iter().map(|f| *f.tag().as_bytes()).collect();
+    assert_eq!(tags, [*b"008", *b"020", *b"245", *b"887"]);
+    let xml = export_record(&library.store, instance, RecordFormat::MarcXml, &limits)
+        .unwrap()
+        .unwrap();
+    let xml = String::from_utf8(xml).unwrap();
+    assert!(xml.contains("tag=\"887\"") && xml.contains("elzevir-import"));
+    // UNIMARC has no 887; a reader who may not catalogue and the public readings get none.
+    let unimarc = export_record(&library.store, instance, RecordFormat::Unimarc, &limits)
+        .unwrap()
+        .unwrap();
+    assert!(!String::from_utf8_lossy(&unimarc).contains("elzevir-import"));
+    let hidden = Addressed::new(&library.store, None).without_preserved();
+    let hidden = export_record(&hidden, instance, RecordFormat::Marc21, &limits)
+        .unwrap()
+        .unwrap();
+    assert!(preserved_cells(&read(&hidden)).is_empty());
+    let public = marc_record(&library.store, instance, &limits)
+        .unwrap()
+        .unwrap();
+    assert!(preserved_cells(&public).is_empty());
+
+    // The staff's RDF writes the lineage the page recorded.
+    let base = IriBase::new("https://library.example");
+    let turtle = export_rdf(&library.store, instance, RdfFormat::Turtle, &base)
+        .unwrap()
+        .unwrap();
+    for part in [
+        "generationProcess",
+        "Elzevir import",
+        "derivedFrom",
+        "tabular.key",
+    ] {
+        assert!(turtle.contains(part), "{part} in {turtle}");
+    }
+
+    // Imported elsewhere, the record keeps its 887 and exports it once again.
+    let mut file = Vec::new();
+    export_marc21(&library.store, &mut file, &ExportOptions::default()).unwrap();
+    let other = tempfile::tempdir().unwrap();
+    let elsewhere = ElzevirStore::open(
+        &other.path().join("elzevir.db"),
+        &StoreConfig::default(),
+        ElzevirHandler,
+    )
+    .unwrap();
+    let report = import_marc21(file.as_slice(), &elsewhere, &ImportOptions::default()).unwrap();
+    assert_eq!(report.imported, 1, "{report:?}");
+    let mut again = Vec::new();
+    export_marc21(&elsewhere, &mut again, &ExportOptions::default()).unwrap();
+    assert_eq!(preserved_cells(&read(&again)), kept);
+    assert_eq!(read(&again).fields, read(&file).fields);
+    elsewhere.shutdown().unwrap();
+}
