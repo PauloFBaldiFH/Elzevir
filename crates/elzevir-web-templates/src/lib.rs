@@ -7,7 +7,13 @@
 mod advanced_panel;
 mod browse_headings;
 pub use browse_headings::{HeadingLine, HeadingsView, Suggestion};
+mod staff_invoices;
 mod staff_repository;
+pub use staff_invoices::{
+    AdjustmentView, AdjustmentsView, InvoiceButton, InvoiceDuplicate, InvoiceFilterView,
+    InvoiceForm, InvoiceRow, MergeRow, StaffAdjustmentReasons, StaffInvoice, StaffInvoiceMerge,
+    StaffInvoices,
+};
 pub use staff_repository::{
     DepositCardFile, DepositCardVersion, DepositCardView, DeskFileFormat, DeskVersionRow,
     StaffDeposit, StaffDepositCard, StaffDepositFile,
@@ -29,6 +35,7 @@ mod markdown;
 mod opac_account;
 pub use home_carousel::{CarouselCover, HomeCarouselView};
 mod opac_lists;
+mod opac_routing_lists;
 mod opac_serial_alerts;
 mod opac_subscriptions;
 mod patron_details;
@@ -74,8 +81,10 @@ mod staff_label_batches;
 mod staff_label_designs;
 mod staff_label_print;
 mod staff_label_range;
+mod staff_late_orders;
 mod staff_library_lists;
 mod staff_notice_rules;
+mod staff_order_file;
 mod staff_order_lines;
 mod staff_patrons;
 mod staff_print_images;
@@ -119,6 +128,7 @@ pub use opac_lists::{
     OpacLists, OpacOwnList, OpacOwnLists, OwnListForms, OwnListRow, OwnListSharing, RemovableTitle,
     SharedWith,
 };
+pub use opac_routing_lists::{OpacRoutingLists, OpacRoutingRow, PatronRoutingRow};
 pub use opac_serial_alerts::{
     AlertOffer, OpacSerialAlertAsk, OpacSerialAlertRow, OpacSerialAlerts,
 };
@@ -142,8 +152,9 @@ pub use staff_authority_unused::{UnusedAuthoritiesPage, UnusedAuthorityView, Unu
 pub use staff_authority_works::{AuthorityWorkView, AuthorityWorksDialog};
 pub use staff_bar::{BarLink, BarScope, BarSearch, ScopeKind, StaffBar};
 pub use staff_baskets::{
-    BasketChoice, BasketFact, BasketForm, BasketRow, BasketUsersForm, OrderVendorRow, StaffBasket,
-    StaffOrderVendors, StaffVendorBaskets,
+    BasketChoice, BasketClosing, BasketDeleting, BasketFact, BasketForm, BasketRow,
+    BasketUsersForm, OrderVendorRow, StaffBasket, StaffCancelReasons, StaffOrderVendors,
+    StaffVendorBaskets,
 };
 pub use staff_budget_copy::{BudgetCopyForm, StaffBudgetCopy};
 pub use staff_budget_funds::{
@@ -181,10 +192,11 @@ pub use staff_holds_to_pull::{PullItemView, PullRowView, StaffHoldsToPull};
 pub use staff_host_parts::{HostChoiceDialog, HostPartView, HostPartsDialog};
 pub use staff_hub_series::{HubSeriesDialog, SeriesWorkView};
 pub use staff_import::{
-    BiblivreForm, ImportBatchLink, ImportChoice, ImportColumn, ImportColumns, ImportDetail,
-    ImportDraft, ImportMatching, ImportPage, ImportPreview, ImportReceipt, ImportRule,
-    ImportSample, ImportUpload, ImportView, PostgresTable, RecordBlocks, RelationView,
-    RelationsView, SourceMemberRow,
+    BiblivreForm, FieldMapping, ImportBatchLink, ImportChoice, ImportColumn, ImportColumns,
+    ImportDetail, ImportDraft, ImportMatching, ImportPage, ImportPreview, ImportReceipt,
+    ImportRule, ImportSample, ImportUpload, ImportView, JunctionMapping, LibraryBatchRow,
+    PostgresTable, RecipeItemsView, RecipeView, RecipeWriteItems, RecipeWriteView, RecordBlocks,
+    RelationView, RelationsView, SourceMemberRow,
 };
 pub use staff_instance_move::{InstanceMoveDialog, MoveWorkView};
 pub use staff_instance_subscriptions::{InstanceSubscriptionView, InstanceSubscriptionsDialog};
@@ -212,6 +224,7 @@ pub use staff_label_designs::{
 };
 pub use staff_label_print::{StaffLabelPrint, StartPosition};
 pub use staff_label_range::StaffLabelRange;
+pub use staff_late_orders::{LateOrderRow, LateVendorChoice, StaffLateOrders};
 pub use staff_library_lists::{
     LibraryListChoice, LibraryListEntryRow, LibraryListOption, LibraryListRow, ListSortChoice,
     StaffLibraryList, StaffLibraryLists,
@@ -220,9 +233,13 @@ pub use staff_notice_rules::{
     NoticeLevelRow, NoticeRuleLine, NoticeTextForm, PrintedNotice, StaffNoticeRules,
     StaffPrintNotices,
 };
+pub use staff_order_file::{
+    OrderFileBatch, OrderFileChosen, OrderFileMade, OrderFileRecord, StaffOrderFile,
+};
 pub use staff_order_lines::{
-    BasketSumsRow, BasketTotalsView, OrderLineChoice, OrderLineDuplicate, OrderLineForm,
-    OrderLineRemoval, OrderLineRow, StaffOrderLine, StaffOrderLinePick,
+    BasketSumsRow, BasketTotalsView, OrderLineCancelling, OrderLineChoice, OrderLineDuplicate,
+    OrderLineForm, OrderLineItems, OrderLineRemoval, OrderLineRow, StaffOrderLine,
+    StaffOrderLinePick,
 };
 pub use staff_patrons::{
     AccountRow, AnonymizeSection, AsideForm, CategoryLine, DeskOption, ExtraInput, GuarantorRow,
@@ -242,14 +259,14 @@ pub use staff_record_fields::{FieldEntry, FieldGroup, FieldValue, ItemFields, Re
 pub use staff_record_form::{
     AuthorityApproval, AuthorityNote, AuthorityStation, ColumnKind, DraftAnswer, DraftLine,
     DraftNote, DraftOutcome, DraftStation, FormCell, FormColumn, FormField, FormInput, FormOption,
-    FormPart, FormSection, History, HistoryLine, IdentifierChip, NewRecordForm, RecordForm,
-    RelationChoice, RelationOption, RelatorList,
+    FormPart, FormSection, History, HistoryLine, IdentifierChip, ImportOriginPanel, NewRecordForm,
+    OriginLine, RecordForm, RelationChoice, RelationOption, RelatorList,
 };
 pub use staff_registries::{BranchPart, RegistryRow, StaffRegistries};
 pub use staff_reports::{
-    CsvOptions, DailyReturns, OpenLoans, ReportChart, ReportHistory, ReportStudio, ReportTable,
-    ReportTemplates, SourceCounts, StaffReports, StudioCirculation, StudioFundOrders, StudioResult,
-    StudioScope,
+    CsvOptions, DailyReturns, FundParameters, GuidedReport, OpenLoans, ReportChart, ReportHistory,
+    ReportStudio, ReportTable, ReportTemplates, SourceCounts, StaffReports, StudioCirculation,
+    StudioFundOrders, StudioResult, StudioScope,
 };
 pub use staff_routing_list::{RoutingRow, SlipIssue, StaffRoutingList, StaffRoutingSlip};
 pub use staff_serial_alerts::{AlertPatronRow, PatronAlertRow, SubscriptionAlerts};
@@ -1111,6 +1128,7 @@ mod tests {
             include_str!("../templates/staff_item_batches.html"),
             include_str!("../templates/staff_reports.html"),
             include_str!("../templates/report_templates.html"),
+            include_str!("../templates/studio_guided.html"),
             include_str!("../templates/studio_circulation.html"),
             include_str!("../templates/report_table.html"),
             include_str!("../templates/open_loans.html"),

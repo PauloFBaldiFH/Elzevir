@@ -1,11 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Bounded block report definitions compiled against a versioned analytical source.
 
+use elzevir_domain::acquisitions::{amount::AMOUNT_SCALE, totals::Balance};
 use serde::{Deserialize, Serialize};
 
 pub use super::catalog::Field;
 use super::catalog::{
-    BlockSource, BranchSource, IntegerComparison, InventorySource, MembershipOperand, WorkRelation,
+    BlockSource, BranchSource, FieldComparison, InventorySource, MembershipKey, MembershipOperand,
+    WorkRelation,
 };
 
 /// A field predicate or a Boolean combination of child predicates.
@@ -34,8 +36,16 @@ pub enum Predicate {
     HasAnyAgent(String),
     /// Whether a primary contribution credits one of the listed catalog Agents.
     HasAnyPrimaryAgent(String),
+    /// Whether a contribution has any of the listed local role IDs.
+    HasAnyRole(String),
+    /// Agent ID and role ID required on one contribution, in that order.
+    HasContribution([String; 2]),
     /// Whether any listed language term describes the content of the Work.
     HasAnyLanguage(String),
+    /// Whether a direct outgoing link points to any listed Work ID.
+    HasAnyRelatedWork(String),
+    /// Target Work ID and relationship code required on one outgoing link.
+    HasWorkRelation([String; 2]),
     /// Both children are true.
     And(Box<[Self; 2]>),
     /// At least one child is true.
@@ -50,7 +60,7 @@ impl Predicate {
         source: BlockSource,
         depth: usize,
         nodes: &mut usize,
-        operands: &mut Vec<(WorkRelation, MembershipOperand)>,
+        operands: &mut Vec<(WorkRelation, MembershipKey<MembershipOperand>)>,
     ) -> Option<String> {
         *nodes += 1;
         if depth > 8 || *nodes > 32 {
@@ -69,17 +79,38 @@ impl Predicate {
                 list,
                 operands,
             )?,
+            Self::HasAnyRole(list) => {
+                MembershipOperand::sql(source.inventory()?, WorkRelation::Role, list, operands)?
+            }
+            Self::HasContribution(pair) => MembershipOperand::sql(
+                source.inventory()?,
+                WorkRelation::Contribution,
+                &pair.join(", "),
+                operands,
+            )?,
             Self::HasAnyLanguage(list) => {
                 MembershipOperand::sql(source.inventory()?, WorkRelation::Language, list, operands)?
             }
-            Self::Equal(field) => IntegerComparison::EQ.sql(*field, source)?,
-            Self::Greater(field) => IntegerComparison::GT.sql(*field, source)?,
-            Self::NotEqual(field) => IntegerComparison::NE.sql(*field, source)?,
-            Self::Less(field) => IntegerComparison::LT.sql(*field, source)?,
-            Self::LessOrEqual(field) => IntegerComparison::LE.sql(*field, source)?,
-            Self::GreaterOrEqual(field) => IntegerComparison::GE.sql(*field, source)?,
-            Self::IsNull(field) => IntegerComparison::IS_NULL.sql(*field, source)?,
-            Self::IsNotNull(field) => IntegerComparison::IS_NOT_NULL.sql(*field, source)?,
+            Self::HasWorkRelation(pair) => MembershipOperand::sql(
+                source.inventory()?,
+                WorkRelation::WorkLink,
+                &pair.join(", "),
+                operands,
+            )?,
+            Self::HasAnyRelatedWork(list) => MembershipOperand::sql(
+                source.inventory()?,
+                WorkRelation::RelatedWork,
+                list,
+                operands,
+            )?,
+            Self::Equal(field) => FieldComparison::EQ.sql(*field, source)?,
+            Self::Greater(field) => FieldComparison::GT.sql(*field, source)?,
+            Self::NotEqual(field) => FieldComparison::NE.sql(*field, source)?,
+            Self::Less(field) => FieldComparison::LT.sql(*field, source)?,
+            Self::LessOrEqual(field) => FieldComparison::LE.sql(*field, source)?,
+            Self::GreaterOrEqual(field) => FieldComparison::GE.sql(*field, source)?,
+            Self::IsNull(field) => FieldComparison::IS_NULL.sql(*field, source)?,
+            Self::IsNotNull(field) => FieldComparison::IS_NOT_NULL.sql(*field, source)?,
             Self::Not(child) => {
                 format!("NOT ({})", child.emit(source, depth + 1, nodes, operands)?)
             }
@@ -124,6 +155,15 @@ impl Definition {
         self.compile(BlockSource::Assigned(BranchSource::for_version(
             self.version,
         )?))
+    }
+
+    /// Only for the isolated fund projection after budget and fund authorization.
+    #[must_use]
+    pub fn fund_sql(&self) -> Option<String> {
+        if self.version != BlockSource::FUND_VERSION {
+            return None;
+        }
+        self.compile(BlockSource::FundOrders)
     }
 
     fn compile(&self, source: BlockSource) -> Option<String> {
@@ -183,10 +223,12 @@ pub enum PreviewError {
     Unavailable,
 }
 
-/// SQLite result storage class. NULL is represented by the outer Option.
+/// Typed preview cell. NULL is represented by the outer Option.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(untagged)]
 pub enum Cell {
+    /// A verified balance, exported as exact decimal text in JSON and spreadsheets.
+    Amount(#[serde(serialize_with = "serialize_amount")] Balance),
     /// Exact SQLite integer.
     Integer(i64),
     /// Finite SQLite floating point value.
@@ -195,9 +237,23 @@ pub enum Cell {
     Text(String),
 }
 
+fn serialize_amount<S: serde::Serializer>(
+    amount: &Balance,
+    serializer: S,
+) -> Result<S::Ok, S::Error> {
+    serializer.collect_str(&Cell::Amount(*amount))
+}
+
 impl std::fmt::Display for Cell {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
+            Self::Amount(amount) => {
+                let units = amount.millionths();
+                let sign = if units < 0 { "-" } else { "" };
+                let scale = u128::from(AMOUNT_SCALE.unsigned_abs());
+                let magnitude = units.unsigned_abs();
+                write!(f, "{sign}{}.{:06}", magnitude / scale, magnitude % scale)
+            }
             Self::Integer(n) => n.fmt(f),
             Self::Real(n) => n.fmt(f),
             Self::Text(s) => s.fmt(f),

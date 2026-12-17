@@ -68,6 +68,8 @@ pub struct StaffVendorBaskets<'a> {
     pub vendor_page: Option<String>,
     /// Where a new basket starts; none for an inactive vendor (item 1).
     pub new_basket: Option<String>,
+    /// What the last change did, such as deleting a basket (item 7).
+    pub notices: Vec<Notice>,
     /// The baskets, newest first.
     pub rows: Vec<BasketRow>,
 }
@@ -120,6 +122,27 @@ pub struct BasketUsersForm {
     pub staff: Vec<BasketChoice>,
 }
 
+/// The button that closes an open basket or reopens a closed one (items 5 and 6).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct BasketClosing {
+    /// Where it posts.
+    pub action: String,
+    /// The version read.
+    pub row_version: i64,
+    /// Whether it closes the basket; reopens it otherwise.
+    pub close: bool,
+}
+
+/// The form that deletes a basket, for staff with `delete_baskets` who manage it
+/// (item 7).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct BasketDeleting {
+    /// Where it posts.
+    pub action: String,
+    /// The version read.
+    pub row_version: i64,
+}
+
 /// One fact of a basket shown to staff who may not change it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct BasketFact {
@@ -154,6 +177,14 @@ pub struct StaffBasket<'a> {
     pub form: Option<BasketForm>,
     /// The users form, for staff who may manage a stored basket.
     pub users: Option<BasketUsersForm>,
+    /// Closing or reopening, for staff who may manage a stored basket that is not
+    /// standing (items 5 and 6).
+    pub closing: Option<BasketClosing>,
+    /// The form that deletes the basket (item 7).
+    pub deleting: Option<BasketDeleting>,
+    /// Where "Send order" posts, for staff who may manage a basket with lines when the
+    /// library has a mail server (item 8).
+    pub send_order: Option<String>,
     /// A stored basket's lines; `None` for a new basket, or when the library keeps no
     /// lines (item 24).
     pub lines: Option<Vec<OrderLineRow>>,
@@ -161,4 +192,19 @@ pub struct StaffBasket<'a> {
     pub new_line: Option<String>,
     /// The totals of the lines, when there are lines (item 24).
     pub totals: Option<BasketTotalsView>,
+}
+
+/// The library's reasons for cancelling an order line
+/// (docs/specs/acquisitions/orders.md, item 19).
+#[derive(Template)]
+#[template(path = "staff_cancel_reasons.html")]
+pub struct StaffCancelReasons<'a> {
+    /// Interface texts.
+    pub t: &'a I18n,
+    /// Anti-forgery token of the session.
+    pub csrf: &'a str,
+    /// What the last change did.
+    pub notices: Vec<Notice>,
+    /// Each reason, by id and name, by name.
+    pub reasons: Vec<(i64, String)>,
 }

@@ -1,0 +1,48 @@
+{% extends "staff_base.html" %}
+{% block scope %}{% endblock %}
+{% block title %}{{ t.get("invoice-merge-title") }}{% endblock %}
+{% block content %}
+<div class="currencies vendors invoices">
+<p class="vendors-back"><a class="currency-link" href="/equipe/aquisicao/notas-fiscais">{{ t.get("invoices-back") }}</a></p>
+<h1>{{ t.get("invoice-merge-title") }}</h1>
+{% for notice in notices %}<p class="codes-alert{% if notice.refused %} codes-refused{% endif %}" role="{% if notice.refused %}alert{% else %}status{% endif %}">{{ notice.text }}</p>{% endfor %}
+{% if !rows.is_empty() %}
+<table class="currency-table invoice-table invoice-merge-table">
+  <thead><tr>
+    <th scope="col">{{ t.get("invoice-number") }}</th>
+    <th scope="col">{{ t.get("invoice-vendor") }}</th>
+    <th scope="col">{{ t.get("invoice-shipped") }}</th>
+    <th scope="col">{{ t.get("invoice-billed") }}</th>
+    <th scope="col" class="currency-rate">{{ t.get("invoice-shipping") }}</th>
+    <th scope="col">{{ t.get("invoice-state") }}</th>
+    <th scope="col">{{ t.get("invoice-merge-kept") }}</th>
+  </tr></thead>
+  <tbody>
+  {% for row in rows %}
+  <tr>
+    <th scope="row"><a class="currency-link" href="{{ row.invoice.href }}">{{ row.invoice.number }}</a></th>
+    <td data-label="{{ t.get("invoice-vendor") }}">{{ row.invoice.vendor }}</td>
+    <td data-label="{{ t.get("invoice-shipped") }}">{{ row.invoice.shipped }}</td>
+    <td data-label="{{ t.get("invoice-billed") }}">{{ row.invoice.billed }}</td>
+    <td class="currency-rate" data-label="{{ t.get("invoice-shipping") }}">{{ row.invoice.shipping }}</td>
+    <td data-label="{{ t.get("invoice-state") }}">{% if row.invoice.closed.is_empty() %}{{ t.get("invoice-open") }}{% else %}{{ row.invoice.closed }}{% endif %}</td>
+    <td data-label="{{ t.get("invoice-merge-kept") }}">{% if let Some(url) = row.keep %}<a class="currency-link" href="{{ url }}">{{ t.get("invoice-merge-keep") }}</a>{% else %}<strong>{{ t.get("invoice-merge-this") }}</strong>{% endif %}</td>
+  </tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% endif %}
+{% if let Some(form) = form %}
+<form class="currency-form invoice-form" method="post" action="{{ form.action }}" aria-labelledby="invoice-form-title">
+  <h2 id="invoice-form-title">{{ t.get("invoice-merge-header") }}</h2>
+  <p class="form-hint">{{ t.get("invoice-merge-hint") }}</p>
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <input type="hidden" name="manter" value="{{ kept }}">
+  {% if let Some(row_version) = form.row_version %}<input type="hidden" name="row_version" value="{{ row_version }}">{% endif %}
+  {% for other in others %}<input type="hidden" name="outra" value="{{ other }}">{% endfor %}
+  {% include "staff_invoice_fields.html" %}
+  <div class="currency-buttons"><button type="submit">{{ t.get("invoice-merge") }}</button></div>
+</form>
+{% endif %}
+</div>
+{% endblock %}

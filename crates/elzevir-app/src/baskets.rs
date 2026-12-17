@@ -64,6 +64,62 @@ pub enum BasketCommand {
         /// Its users, without repeats.
         users: Vec<StaffId>,
     },
+    /// Closes the basket on `today`, its lines that are neither complete nor cancelled
+    /// becoming ordered (item 5; Koha: `Koha::Acquisition::Basket::close`).
+    Close {
+        /// The basket.
+        id: BasketId,
+        /// The version the person read.
+        row_version: i64,
+        /// The library's today, the closing day.
+        today: Date,
+    },
+    /// Reopens a closed basket, its lines that are neither complete nor cancelled becoming
+    /// new again (item 6; Koha: `ReopenBasket`).
+    Reopen {
+        /// The basket.
+        id: BasketId,
+        /// The version the person read.
+        row_version: i64,
+    },
+    /// Records that the basket's order went to its vendor by e-mail (item 8; Koha logs
+    /// `ACQUISITION ORDER`). It is sent after the e-mail went, so it checks no version.
+    RecordOrderMail {
+        /// The basket.
+        id: BasketId,
+        /// When the e-mail went.
+        sent_at: jiff::Timestamp,
+        /// The address it went to.
+        to: String,
+    },
+    /// Deletes a basket, open or closed, after cancelling each of its lines that is not
+    /// cancelled (item 7). Koha: `basket.pl`, `cud-delete`.
+    Delete(BasketDeletion),
+}
+
+/// A basket to delete (item 7).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct BasketDeletion {
+    /// The basket.
+    pub id: BasketId,
+    /// The version the person read.
+    pub row_version: i64,
+    /// Whether each line's record goes too when nothing else uses it (item 19).
+    pub delete_records: bool,
+    /// Now in the library time zone, for the lines' cancelling.
+    pub at: jiff::Zoned,
+}
+
+/// What deleting a basket did (item 7): what cancelling did to each line that was not
+/// cancelled yet. Koha: `cannotdelbiblios`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct BasketDeleted {
+    /// The basket, now gone.
+    pub id: BasketId,
+    /// Its vendor.
+    pub vendor: VendorId,
+    /// Each line cancelled on the way, in line order.
+    pub lines: Vec<crate::order_cancellations::Cancellation>,
 }
 
 impl BasketCommand {
@@ -74,12 +130,16 @@ impl BasketCommand {
             Self::Add { .. } => "acquisitions.add_basket",
             Self::Edit { .. } => "acquisitions.edit_basket",
             Self::SetUsers { .. } => "acquisitions.set_basket_users",
+            Self::Close { .. } => "acquisitions.close_basket",
+            Self::Reopen { .. } => "acquisitions.reopen_basket",
+            Self::RecordOrderMail { .. } => "acquisitions.mail_basket_order",
+            Self::Delete(_) => "acquisitions.delete_basket",
         }
     }
 }
 
 /// What a basket write did.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum BasketOutput {
     /// The basket is saved, at this version.
     Saved {
@@ -88,6 +148,10 @@ pub enum BasketOutput {
         /// Its version now.
         row_version: i64,
     },
+    /// The order's e-mail is recorded on basket `0` (item 8).
+    OrderMailed(BasketId),
+    /// The basket is gone, its lines cancelled first (item 7).
+    Deleted(Box<BasketDeleted>),
 }
 
 /// Why a basket write was refused.
@@ -123,6 +187,30 @@ pub enum BasketChangeRefusal {
     /// No staff account has this number.
     #[error("there is no staff account {}", .0.0)]
     UnknownStaff(StaffId),
+    /// The basket is closed already (item 5; Koha: `Basket::AlreadyClosed`).
+    #[error("the basket is closed already")]
+    AlreadyClosed,
+    /// The basket is open, so there is nothing to reopen (item 6).
+    #[error("the basket is open")]
+    NotClosed,
+    /// A standing basket is never closed (item 5).
+    #[error("a standing basket is not closed")]
+    Standing,
+    /// The basket has no line, not even a cancelled one (item 5; Koha: `unclosable`).
+    #[error("the basket has no line")]
+    NoLines,
+    /// A line that is not cancelled has an uncertain price (item 5).
+    #[error("a line's price is uncertain")]
+    UncertainPrice,
+    /// No line is new or ordered, so the order would list nothing (item 8).
+    #[error("no line to order")]
+    NothingToOrder,
+    /// No contact of the vendor receives orders (item 8; Koha: `no_email`).
+    #[error("the vendor has no contact for orders")]
+    NoOrdersContact,
+    /// The address the order went to is empty or longer than an e-mail address can be.
+    #[error("the order's address does not fit")]
+    MailAddress,
 }
 
 impl BasketChangeRefusal {
@@ -140,6 +228,14 @@ impl BasketChangeRefusal {
             Self::ContractEnded => "basket-error-contract-ended",
             Self::UnknownBranch(_) => "basket-error-unknown-branch",
             Self::UnknownStaff(_) => "basket-error-unknown-staff",
+            Self::AlreadyClosed => "basket-error-already-closed",
+            Self::NotClosed => "basket-error-not-closed",
+            Self::Standing => "basket-error-standing",
+            Self::NoLines => "basket-error-no-lines",
+            Self::UncertainPrice => "basket-error-uncertain-price",
+            Self::NothingToOrder => "basket-error-nothing-to-order",
+            Self::NoOrdersContact => "basket-error-no-orders-contact",
+            Self::MailAddress => "basket-error-mail-address",
         }
     }
 }
@@ -179,6 +275,17 @@ pub struct StoredBasket {
     pub created_on: Date,
     /// The day it was closed (Koha: `closedate`).
     pub closed_on: Option<Date>,
+    /// The last time its order went to the vendor by e-mail (item 8).
+    pub order_mail: Option<OrderMailed>,
+}
+
+/// An order's e-mail as recorded on its basket (item 8).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct OrderMailed {
+    /// When it went.
+    pub sent_at: jiff::Timestamp,
+    /// The address it went to.
+    pub to: String,
 }
 
 /// One line of a vendor's list of baskets.
@@ -224,6 +331,12 @@ pub trait Baskets: Send + Sync {
     /// # Errors
     /// [`BasketsError::Unavailable`] when storage fails.
     fn basket(&self, id: BasketId) -> Result<Option<StoredBasket>, BasketsError>;
+
+    /// The library's text of the order e-mail, if it wrote one (item 8).
+    ///
+    /// # Errors
+    /// [`BasketsError::Unavailable`] when storage fails.
+    fn order_text(&self) -> Result<Option<elzevir_domain::notice_text::NoticeText>, BasketsError>;
 
     /// Applies `command` as `actor`, waiting for the writer.
     ///

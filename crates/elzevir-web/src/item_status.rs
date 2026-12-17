@@ -50,13 +50,19 @@ pub(crate) fn label(t: &I18n, names: &[StatusName], kind: StatusKind, number: i6
     if number == 0 {
         return t.get("item-status-none");
     }
-    names
+    let found = names
         .iter()
-        .find(|name| name.kind == kind && name.number == number)
-        .map_or_else(
-            || format!("{} ({number})", t.get(generic_key(kind))),
-            |name| name.label.clone(),
-        )
+        .find(|name| name.kind == kind && name.number == number);
+    match found {
+        Some(name) => name.label.clone(),
+        // An Item made when its order line was saved (orders.md, item 18).
+        None if kind == StatusKind::NotForLoan
+            && number == elzevir_app::order_line_items::ON_ORDER =>
+        {
+            t.get("item-status-on-order")
+        }
+        None => format!("{} ({number})", t.get(generic_key(kind))),
+    }
 }
 
 fn view(t: &I18n, item: ItemAtTheDesk, names: &[StatusName]) -> ItemStatusView {

@@ -645,6 +645,20 @@ fn the_report_counts_one_agent_in_two_contribution_roles() {
         let works = catalog.store.inventory_preview(&sql, *agent).unwrap();
         assert_eq!(works.rows, [vec![Some(Cell::Integer(work.0))]]);
     }
+    let roles = catalog
+        .store
+        .term_choices(elzevir_domain::catalog::Vocabulary::Relator)
+        .unwrap();
+    let role_ids =
+        ["aut", "ill"].map(|code| roles.iter().find(|r| r.code == code).unwrap().id.as_str());
+    let sql = format!(
+        "SELECT work_id FROM works_v1 WHERE has_any_role(work_id, {}) ORDER BY work_id",
+        role_ids.join(", ")
+    );
+    assert_eq!(
+        catalog.store.inventory_preview(&sql, 0).unwrap().rows,
+        [vec![Some(Cell::Integer(work.0))]]
+    );
     let result = catalog.store.inventory_preview(
         "SELECT count(DISTINCT agent_id),count(*),count(DISTINCT role_id),sum(is_primary) FROM contributions_v1 WHERE work_id=:value",
         work.0).unwrap();
@@ -713,7 +727,10 @@ fn work_language_entries_exclude_the_language_of_the_original() {
         "SELECT DISTINCT work_id, language_id FROM work_languages_v1 ORDER BY work_id, language_id",0
     ).unwrap();
     assert_eq!(ids.rows.len(), 3);
-    let choices = catalog.store.language_choices().unwrap();
+    let choices = catalog
+        .store
+        .term_choices(elzevir_domain::catalog::Vocabulary::Language)
+        .unwrap();
     let portuguese = choices.iter().find(|choice| choice.code == "por").unwrap();
     assert_eq!(portuguese.label, "Portuguese");
     let selected = catalog

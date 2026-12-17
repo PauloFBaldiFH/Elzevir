@@ -465,7 +465,7 @@ fn observe(
     Ok((stamp, create, pending, shared))
 }
 
-fn verify_window(
+pub(crate) fn verify_window(
     c: &Connection,
     checkpoint: Option<&Checkpoint>,
     count: usize,

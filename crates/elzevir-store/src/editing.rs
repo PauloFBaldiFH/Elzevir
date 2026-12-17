@@ -500,3 +500,67 @@ fn store_error(failure: crate::catalog::ReadFailure) -> StoreError {
         other => StoreError::Sqlite(other.to_string()),
     }
 }
+
+/// Every edit uses this command's savepoint. A later refusal rolls back earlier
+/// revisions and effects, including any newly conflicting match keys.
+pub(crate) fn confirm_identifiers(
+    tx: &WriteTx<'_>,
+    changes: &[elzevir_app::batch::identifiers::Correction],
+) -> Edited {
+    if changes.len() < 2 || !elzevir_app::batch::identifiers::valid_selection(changes) {
+        return Err(refused(CatalogRefusal::IdentifierConflict));
+    }
+    let mut instances = Vec::with_capacity(changes.len());
+    for change in changes {
+        confirm_identifier(tx, change)?;
+        instances.push(change.instance);
+    }
+    Ok(CatalogOutput::IdentifiersConfirmed(instances))
+}
+
+/// Staff grants are checked by the writer. Also exclude system and import actors.
+/// Read the full list here because the listing omits qualifiers.
+pub(crate) fn confirm_identifier(
+    tx: &WriteTx<'_>,
+    change: &elzevir_app::batch::identifiers::Correction,
+) -> Edited {
+    let db = tx.connection();
+    let conflict = || refused(CatalogRefusal::IdentifierConflict);
+    let permitted: bool = db
+        .query_row(
+            "SELECT EXISTS(SELECT 1 FROM staff_accounts WHERE id=?1) AND unixepoch() < ?2",
+            params![change.actor.0, change.expires],
+            |row| row.get(0),
+        )
+        .map_err(StoreError::from)?;
+    if !permitted || tx.actor() != Some(change.actor.0) {
+        return Err(conflict());
+    }
+    let mut identifiers = crate::export::identifiers(db, change.instance.0)
+        .map_err(|error| StoreError::Sqlite(error.to_string()))?;
+    let index = change.position.checked_sub(1).ok_or_else(conflict)?;
+    let row = identifiers.get_mut(index).ok_or_else(conflict)?;
+    if !change.matches(row) {
+        return Err(conflict());
+    }
+    let key = identifier_key(change.kind, &change.after).ok_or_else(conflict)?;
+    let matched: bool = db
+        .query_row(
+            "SELECT EXISTS(SELECT 1 FROM match_keys WHERE rule=?1 AND key=?2)",
+            params![key.rule.code(), key.key],
+            |r| r.get(0),
+        )
+        .map_err(StoreError::from)?;
+    if matched {
+        return Err(conflict());
+    }
+    row.value.clone_from(&change.after);
+    update_instance(
+        tx,
+        &InstanceUpdate {
+            instance: change.instance,
+            row_version: change.version,
+            changes: vec![InstanceChange::Identifiers(identifiers)],
+        },
+    )
+}

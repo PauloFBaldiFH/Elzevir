@@ -8,6 +8,7 @@ use std::fmt::Write as _;
 use std::io::BufRead;
 
 use elzevir_data::{KOHA_SYSPREFS, KohaSyspref, koha_syspref};
+use elzevir_domain::acquisitions::receipt::{ItemStatusChange, ReceiptItemStatuses};
 use elzevir_domain::serial::history::IssueCount;
 
 use crate::cover_lookup::OutsideSource;
@@ -332,6 +333,11 @@ impl<'a> Values<'a> {
     /// The value of `name`, empty when the dump lacks it.
     fn get(&self, name: &str) -> &'a str {
         self.by_name.get(name).copied().unwrap_or_default()
+    }
+
+    /// Whether the dump has `name`.
+    fn has(&self, name: &str) -> bool {
+        self.by_name.contains_key(name)
     }
 
     /// Notes that `name` went to its field.
@@ -665,6 +671,26 @@ fn issue_count(values: &mut Values, name: &str) -> Option<Setting> {
     Some(Setting::Integer(i64::from(count.get())))
 }
 
+/// The status change `name` gives, when the dump has it and a setting takes its value:
+/// empty leaves the status unchanged, and `7=N` (the not-for-loan subfield of Koha's
+/// default MARC21 framework) sets `N`, `0` making the Item available
+/// (docs/specs/acquisitions/receiving.md, item 16).
+fn item_status_change(values: &Values, name: &str) -> Option<ItemStatusChange> {
+    if !values.has(name) {
+        return None;
+    }
+    let value = values.get(name).trim();
+    if value.is_empty() {
+        return Some(ItemStatusChange::Unchanged);
+    }
+    let number = value.strip_prefix("7=")?.trim().parse::<i64>().ok()?;
+    Some(if number == 0 {
+        ItemStatusChange::Available
+    } else {
+        ItemStatusChange::NotForLoan(number)
+    })
+}
+
 /// `[acquisitions]` (docs/specs/acquisitions/budgets.md, item 19, and orders.md, item 3):
 /// only what differs from the defaults, with tax, no rounding and Items made on ordering
 /// on both sides.
@@ -685,7 +711,164 @@ fn acquisitions(values: &mut Values) -> Vec<(&'static str, Setting)> {
         values.place("AcqCreateItem");
         settings.push(("create_items", Setting::Text(create_items)));
     }
+    // The Items' status on receiving and on undoing a receipt (receiving.md, items 16
+    // and 20); a value no setting takes stays in `[koha_legacy]`.
+    let defaults = ReceiptItemStatuses::default();
+    for (name, key, default) in [
+        (
+            "AcqItemSetSubfieldsWhenReceived",
+            "received_item_status",
+            defaults.received,
+        ),
+        (
+            "AcqItemSetSubfieldsWhenReceiptIsCancelled",
+            "undone_receipt_item_status",
+            defaults.undone,
+        ),
+    ] {
+        if let Some(change) = item_status_change(values, name) {
+            values.place(name);
+            match change {
+                _ if change == default => {}
+                ItemStatusChange::NotForLoan(number) => {
+                    settings.push((key, Setting::Integer(number)));
+                }
+                ItemStatusChange::Unchanged => {
+                    settings.push((key, Setting::Text("unchanged".to_owned())));
+                }
+                ItemStatusChange::Available => {
+                    settings.push((key, Setting::Text("available".to_owned())));
+                }
+            }
+        }
+    }
+    // The order e-mail (orders.md, item 8): an address that does not read as one stays in
+    // `[koha_legacy]`, as the claims' addresses do.
+    for (name, key) in [
+        ("AcquisitionsDefaultEmailAddress", "orders_from"),
+        ("AcquisitionsDefaultReplyTo", "orders_reply_to"),
+    ] {
+        let address = values.get(name).trim();
+        if elzevir_domain::acquisitions::vendor::Contact::accepts_email(address) {
+            values.place(name);
+            settings.push((key, Setting::Text(address.to_owned())));
+        }
+    }
     settings
+}
+
+/// `[acquisitions]` and its MARC file mappings, each when it has something.
+fn acquisition_sections(values: &mut Values) -> Vec<Section> {
+    let order = marc_order(values, "MarcFieldsToOrder", MARC_ORDER_NAMES);
+    let items = marc_order(values, "MarcItemFieldsToOrder", MARC_ITEM_NAMES);
+    [
+        ("acquisitions", acquisitions(values)),
+        ("acquisitions.marc_order", order),
+        ("acquisitions.marc_order.items", items),
+    ]
+    .into_iter()
+    .filter(|(_, settings)| !settings.is_empty())
+    .map(|(name, settings)| Section::new(name, settings))
+    .collect()
+}
+
+/// What Koha's `MarcFieldsToOrder` names that `[acquisitions.marc_order]` keeps, and the
+/// names it leaves (orders.md, item 15).
+const MARC_ORDER_NAMES: &[(&str, Option<&str>)] = &[
+    ("price", Some("price")),
+    ("replacementprice", Some("replacement_price")),
+    ("quantity", Some("quantity")),
+    ("budget_code", Some("fund")),
+    ("discount", Some("discount")),
+    ("sort1", None),
+    ("sort2", None),
+];
+
+/// The same for `MarcItemFieldsToOrder` and `[acquisitions.marc_order.items]`; Koha
+/// reads `loc` and `location` alike.
+const MARC_ITEM_NAMES: &[(&str, Option<&str>)] = &[
+    ("homebranch", Some("home_branch")),
+    ("holdingbranch", Some("holding_branch")),
+    ("itype", Some("policy")),
+    ("loc", Some("location")),
+    ("location", Some("location")),
+    ("ccode", Some("collection")),
+    ("itemcallnumber", Some("call_number")),
+    ("barcode", Some("barcode")),
+    ("copyno", Some("copy_number")),
+    ("price", Some("price")),
+    ("quantity", Some("quantity")),
+    ("budget_code", Some("fund")),
+    ("nonpublic_note", None),
+    ("public_note", None),
+    ("notforloan", None),
+    ("uri", None),
+    ("replacementprice", None),
+    ("coded_location_qualifier", None),
+    ("enumchron", None),
+];
+
+/// The mapped places of Koha's `name` (a YAML mapping of names to `tag$code|...`), as
+/// settings named by `names`. The preference is placed only when every name it maps is
+/// kept and readable; otherwise it also stays in `[koha_legacy]` for review.
+fn marc_order(
+    values: &mut Values,
+    name: &str,
+    names: &[(&str, Option<&'static str>)],
+) -> Vec<(&'static str, Setting)> {
+    let Some(pairs) = simple_yaml(values.get(name)) else {
+        return Vec::new();
+    };
+    let mut settings: Vec<(&'static str, Setting)> = Vec::new();
+    let mut whole = !pairs.is_empty();
+    for (koha, text) in pairs {
+        let kept = names
+            .iter()
+            .find(|(known, _)| *known == koha)
+            .and_then(|(_, ours)| *ours);
+        let places = text.parse::<crate::order_file::Places>().ok();
+        match (kept, places) {
+            (Some(ours), Some(places)) if !settings.iter().any(|(set, _)| *set == ours) => {
+                settings.push((ours, Setting::Text(places.to_string())));
+            }
+            _ => whole = false,
+        }
+    }
+    if whole {
+        values.place(name);
+    }
+    settings
+}
+
+/// The `name: value` lines of a flat YAML mapping, blank lines and comments skipped;
+/// `None` when a line is anything else.
+fn simple_yaml(text: &str) -> Option<Vec<(&str, &str)>> {
+    let mut pairs = Vec::new();
+    for line in text.lines() {
+        let line = line.trim_end();
+        if line.trim().is_empty() || line.trim_start().starts_with('#') {
+            continue;
+        }
+        let (name, value) = line.split_once(':')?;
+        let named = !name.is_empty()
+            && name
+                .bytes()
+                .all(|byte| byte.is_ascii_alphanumeric() || byte == b'_');
+        if !named {
+            return None;
+        }
+        let value = value.trim();
+        let value = ['"', '\'']
+            .iter()
+            .find_map(|quote| {
+                value
+                    .strip_prefix(*quote)
+                    .and_then(|rest| rest.strip_suffix(*quote))
+            })
+            .unwrap_or(value);
+        pairs.push((name, value));
+    }
+    Some(pairs)
 }
 
 /// `[serials]`: only what differs from the Elzevir's defaults is written.
@@ -728,6 +911,16 @@ fn serials(values: &mut Values) -> Vec<(&'static str, Setting)> {
     if is_on(values.get("RenewSerialAddsSuggestion")) {
         values.place("RenewSerialAddsSuggestion");
         serials.push(("renewal_adds_suggestion", Setting::Boolean(true)));
+    }
+    // Routing lists, items 7 and 14 (docs/specs/serials/routing-lists.md): shown and
+    // without holds by default on both sides.
+    if values.get("RoutingSerials").trim() == "0" {
+        values.place("RoutingSerials");
+        serials.push(("routing_lists", Setting::Boolean(false)));
+    }
+    if is_on(values.get("RoutingListAddReserves")) {
+        values.place("RoutingListAddReserves");
+        serials.push(("routing_adds_holds", Setting::Boolean(true)));
     }
     // Claims to vendors (late-issues.md, item 22): an address that does not read as one
     // stays in `[koha_legacy]`, where the server does not refuse it.
@@ -786,10 +979,7 @@ pub fn prefs_config(dump: &PrefsDump) -> PrefsConfig {
     if !serials.is_empty() {
         sections.push(Section::new("serials", serials));
     }
-    let acquisitions = acquisitions(&mut values);
-    if !acquisitions.is_empty() {
-        sections.push(Section::new("acquisitions", acquisitions));
-    }
+    sections.extend(acquisition_sections(&mut values));
     if let Ok(days) = values.get("PatronAnonymizeDelay").trim().parse::<u32>() {
         values.place("PatronAnonymizeDelay");
         let settings = vec![("anonymize_expired_days", Setting::Integer(i64::from(days)))];
@@ -1031,6 +1221,8 @@ mod tests {
             ("PreserveSerialNotes", "1"),
             ("makePreviousSerialAvailable", "0"),
             ("RenewSerialAddsSuggestion", "0"),
+            ("RoutingSerials", "1"),
+            ("RoutingListAddReserves", "0"),
             ("CalculateFundValuesIncludingTax", "1"),
             ("OrderPriceRounding", ""),
             ("AcqCreateItem", "ordering"),
@@ -1050,9 +1242,46 @@ mod tests {
                 "Order number must appear on all related correspondence, shipping papers and invoices. Notify us immediately if \n you are unable to supply item(s).",
             ),
         ]));
-        assert_eq!(config.report.at_default, 20);
+        assert_eq!(config.report.at_default, 22);
         assert!(config.report.placed.is_empty());
         assert_eq!(table(&config.toml), toml::Table::new());
+    }
+
+    #[test]
+    fn receipt_item_statuses_come_from_the_two_preferences() {
+        // Koha's empty default leaves received Items on order, where the Elzevir's
+        // default makes them available; undoing keeps them as they are on both sides.
+        let config = prefs_config(&preferences(&[
+            ("AcqItemSetSubfieldsWhenReceived", ""),
+            ("AcqItemSetSubfieldsWhenReceiptIsCancelled", " "),
+        ]));
+        assert_eq!(
+            table(&config.toml)["acquisitions"],
+            table("received_item_status = \"unchanged\"").into()
+        );
+        let config = prefs_config(&preferences(&[
+            ("AcqItemSetSubfieldsWhenReceived", "7=0"),
+            ("AcqItemSetSubfieldsWhenReceiptIsCancelled", "7=-1"),
+        ]));
+        assert_eq!(
+            table(&config.toml)["acquisitions"],
+            table("undone_receipt_item_status = -1").into()
+        );
+        let config = prefs_config(&preferences(&[
+            ("AcqItemSetSubfieldsWhenReceived", "7=5"),
+            ("AcqItemSetSubfieldsWhenReceiptIsCancelled", "7=0"),
+        ]));
+        assert_eq!(
+            table(&config.toml)["acquisitions"],
+            table("received_item_status = 5\nundone_receipt_item_status = \"available\"").into()
+        );
+        // Another subfield, or more than one, is for review.
+        let config = prefs_config(&preferences(&[
+            ("AcqItemSetSubfieldsWhenReceived", "7=0|y=BK"),
+            ("AcqItemSetSubfieldsWhenReceiptIsCancelled", "o=1"),
+        ]));
+        assert!(!table(&config.toml).contains_key("acquisitions"));
+        assert_eq!(config.report.legacy.len(), 2);
     }
 
     #[test]
@@ -1075,6 +1304,8 @@ mod tests {
             ("PreserveSerialNotes", "0"),
             ("makePreviousSerialAvailable", "1"),
             ("RenewSerialAddsSuggestion", "1"),
+            ("RoutingSerials", "0"),
+            ("RoutingListAddReserves", "1"),
             ("SerialsDefaultEmailAddress", " periodicos@example.org "),
             ("SerialsDefaultReplyTo", "respostas@example.org"),
             ("autoBarcode", "incremental"),
@@ -1083,6 +1314,8 @@ mod tests {
             ("CalculateFundValuesIncludingTax", "0"),
             ("OrderPriceRounding", "nearest_cent"),
             ("AcqCreateItem", "receiving"),
+            ("AcquisitionsDefaultEmailAddress", " compras@example.org"),
+            ("AcquisitionsDefaultReplyTo", "aquisicao@example.org"),
         ]));
         let toml = table(&config.toml);
         assert_eq!(
@@ -1117,12 +1350,15 @@ mod tests {
             toml["acquisitions"],
             table(
                 "fund_values_include_tax = false\nprice_rounding = \"nearest_cent\"\n\
-                 create_items = \"receiving\""
+                 create_items = \"receiving\"\norders_from = \"compras@example.org\"\n\
+                 orders_reply_to = \"aquisicao@example.org\""
             )
             .into()
         );
         assert_eq!(toml["serials"]["previous_issue_loanable"], true.into());
         assert_eq!(toml["serials"]["renewal_adds_suggestion"], true.into());
+        assert_eq!(toml["serials"]["routing_lists"], false.into());
+        assert_eq!(toml["serials"]["routing_adds_holds"], true.into());
         assert_eq!(
             toml["serials"]["claims_from"],
             "periodicos@example.org".into()
@@ -1134,7 +1370,7 @@ mod tests {
         assert_eq!(toml["catalog"]["auto_barcode"], "incremental".into());
         assert_eq!(toml["serials"]["staff_issue_count"], 10.into());
         assert_eq!(toml["opac"]["serial_issue_count"], 100.into());
-        assert_eq!(config.report.placed.len(), 25);
+        assert_eq!(config.report.placed.len(), 29);
         assert!(!toml.contains_key("koha_legacy"));
     }
 
@@ -1180,6 +1416,60 @@ mod tests {
             toml["koha_legacy"]["SerialsDefaultEmailAddress"],
             "not an address".into()
         );
+        assert!(config.report.placed.is_empty());
+        let orders = prefs_config(&preferences(&[(
+            "AcquisitionsDefaultReplyTo",
+            "not an address",
+        )]));
+        let toml = table(&orders.toml);
+        assert!(!toml.contains_key("acquisitions"));
+        assert_eq!(
+            toml["koha_legacy"]["AcquisitionsDefaultReplyTo"],
+            "not an address".into()
+        );
+    }
+
+    #[test]
+    fn marc_order_mappings_keep_what_lines_and_items_have() {
+        let config = prefs_config(&preferences(&[
+            (
+                "MarcFieldsToOrder",
+                "# vendor file\nprice: 947$a|947$c\nquantity: \"969$h\"\nbudget_code: 922$a\n",
+            ),
+            (
+                "MarcItemFieldsToOrder",
+                "homebranch: 975$a\nitype: 975$y\nloc: 975$c\nnotforloan: 975$7\n",
+            ),
+        ]));
+        let toml = table(&config.toml);
+        assert_eq!(
+            toml["acquisitions"]["marc_order"],
+            table(
+                "price = \"947$a|947$c\"\nquantity = \"969$h\"\nfund = \"922$a\"\n\
+                 [items]\nhome_branch = \"975$a\"\npolicy = \"975$y\"\nlocation = \"975$c\""
+            )
+            .into()
+        );
+        let placed: Vec<&str> = config
+            .report
+            .placed
+            .iter()
+            .map(|(name, _)| name.as_str())
+            .collect();
+        assert_eq!(placed, ["MarcFieldsToOrder"]);
+        // `notforloan` has no column here, so the whole mapping stays for review too.
+        assert!(
+            toml["koha_legacy"]["MarcItemFieldsToOrder"]
+                .as_str()
+                .unwrap()
+                .contains("notforloan")
+        );
+        let config = prefs_config(&preferences(&[(
+            "MarcFieldsToOrder",
+            "price:\n  - 947$a\n",
+        )]));
+        let toml = table(&config.toml);
+        assert!(!toml.contains_key("acquisitions"));
         assert!(config.report.placed.is_empty());
     }
 

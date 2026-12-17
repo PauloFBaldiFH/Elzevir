@@ -1,0 +1,80 @@
+{% extends "staff_base.html" %}
+{% block scope %}{% endblock %}
+{% block title %}{{ heading }}{% endblock %}
+{% block content %}
+<div class="currencies vendors invoices">
+<p class="vendors-back"><a class="currency-link" href="/equipe/aquisicao/notas-fiscais">{{ t.get("invoices-back") }}</a></p>
+<h1>{{ heading }}</h1>
+{% for notice in notices %}<p class="codes-alert{% if notice.refused %} codes-refused{% endif %}" role="{% if notice.refused %}alert{% else %}status{% endif %}">{{ notice.text }}</p>{% endfor %}
+{% if !facts.is_empty() %}
+<dl class="basket-facts">
+{% for fact in facts %}<div><dt>{{ fact.label }}</dt><dd>{{ fact.value }}</dd></div>{% endfor %}
+</dl>
+{% endif %}
+{% if let Some(button) = close %}
+<form class="basket-closing" method="post" action="{{ button.action }}">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <input type="hidden" name="row_version" value="{{ button.row_version }}">
+  <p class="form-hint">{{ t.get("invoice-close-hint") }}</p>
+  <div class="currency-buttons"><button type="submit">{{ t.get("invoice-close") }}</button></div>
+</form>
+{% endif %}
+{% if let Some(button) = reopen %}
+<form class="basket-closing" method="post" action="{{ button.action }}">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <input type="hidden" name="row_version" value="{{ button.row_version }}">
+  <p class="form-hint">{{ t.get("invoice-reopen-hint") }}</p>
+  <div class="currency-buttons"><button type="submit">{{ t.get("invoice-reopen") }}</button></div>
+</form>
+{% endif %}
+{% if let Some(form) = form %}
+<form class="currency-form invoice-form" method="post" action="{{ form.action }}" aria-labelledby="invoice-form-title">
+  <h2 id="invoice-form-title">{{ t.get("invoice-header") }}</h2>
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  {% if let Some(row_version) = form.row_version %}<input type="hidden" name="row_version" value="{{ row_version }}">{% endif %}
+  {% if !form.duplicates.is_empty() %}
+  <div class="codes-alert codes-refused invoice-duplicates" role="alert">
+    <p>{{ t.get_numbers("invoice-duplicate-warning", [("count", form.duplicates.len() as u64)]) }}</p>
+    <ul>{% for duplicate in form.duplicates %}<li><a class="currency-link" href="{{ duplicate.href }}">{{ duplicate.label }}</a></li>{% endfor %}</ul>
+    <input type="hidden" name="confirmado" value="1">
+    <p>{{ t.get("invoice-duplicate-confirm") }}</p>
+  </div>
+  {% endif %}
+  {% include "staff_invoice_fields.html" %}
+  <div class="currency-buttons"><button type="submit">{% if form.duplicates.is_empty() %}{{ t.get("registries-save") }}{% else %}{{ t.get("invoice-save-anyway") }}{% endif %}</button></div>
+</form>
+{% endif %}
+{% if let Some(adjustments) = adjustments %}
+<section class="invoice-adjustments" aria-labelledby="invoice-adjustments-title">
+  <h2 id="invoice-adjustments-title">{{ t.get("adjustments-title") }}</h2>
+  <p class="form-hint">{{ t.get("adjustments-hint") }} <a class="currency-link" href="/equipe/aquisicao/motivos-de-ajuste">{{ t.get("adjustment-reasons-title") }}</a></p>
+  {% if adjustments.rows.is_empty() %}<p class="currency-empty">{{ t.get("adjustments-none") }}</p>{% else %}
+  {% for row in adjustments.rows %}
+  {% if row.action.is_some() %}{% include "staff_invoice_adjustment.html" %}{% else %}
+  <dl class="basket-facts invoice-adjustment-facts">
+    <div><dt>{{ t.get("adjustment-amount") }}</dt><dd>{{ row.amount_text }}</dd></div>
+    <div><dt>{{ t.get("adjustment-reason") }}</dt><dd>{{ row.reason }}</dd></div>
+    <div><dt>{{ t.get("adjustment-fund") }}</dt><dd>{{ row.fund }}</dd></div>
+    <div><dt>{{ t.get("adjustment-encumber") }}</dt><dd>{% if row.encumber %}{{ t.get("adjustment-yes") }}{% else %}{{ t.get("adjustment-no") }}{% endif %}</dd></div>
+    {% if !row.note.is_empty() %}<div><dt>{{ t.get("adjustment-note") }}</dt><dd>{{ row.note }}</dd></div>{% endif %}
+  </dl>
+  {% endif %}
+  {% endfor %}
+  <p class="invoice-adjustments-total">{{ t.get_with("adjustments-total", "amount", adjustments.total) }}</p>
+  {% endif %}
+  {% if let Some(row) = adjustments.new %}<h3>{{ t.get("adjustment-new") }}</h3>{% include "staff_invoice_adjustment.html" %}{% endif %}
+</section>
+{% endif %}
+{% if let Some(button) = delete %}
+<details class="content-remove vendor-remove">
+  <summary>{{ t.get("invoice-delete") }}</summary>
+  <form method="post" action="{{ button.action }}">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <input type="hidden" name="row_version" value="{{ button.row_version }}">
+    <p>{{ t.get("invoice-delete-warning") }}</p>
+    <button type="submit" class="danger">{{ t.get("invoice-delete-confirm") }}</button>
+  </form>
+</details>
+{% endif %}
+</div>
+{% endblock %}

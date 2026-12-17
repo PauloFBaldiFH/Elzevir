@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The application boundary for prepared imports.
 
+use std::collections::BTreeSet;
 use std::io::Read;
 
 use serde::{Deserialize, Serialize};
@@ -77,6 +78,17 @@ pub struct SourceReview<T> {
     pub report: T,
 }
 
+/// An import recipe checked and rehearsed against one source set.
+#[derive(Serialize)]
+pub struct RecipeReview {
+    /// The recipe as rehearsed, written canonically when shown or stored.
+    pub recipe: super::recipe::Recipe,
+    /// Value-free counts from reading every member the recipe needs.
+    pub rehearsal: super::recipe::rehearse::Rehearsal,
+    /// Whether step 4l may be offered this recipe.
+    pub offerable: bool,
+}
+
 /// Mixed dependency counts and the exact member examined in the enclosing set.
 #[derive(Serialize)]
 pub struct MixedMember {
@@ -132,6 +144,37 @@ pub struct BatchSummary {
     pub format: String,
     /// Format explicitly selected by the operator.
     pub selected: Option<ImportFormat>,
+    /// When the daily removal deletes the batch if nobody touches it before then.
+    /// `None` once confirmation began, or where no removal runs (the command line).
+    pub removal: Option<jiff::Timestamp>,
+}
+
+/// One operator's staged batch, as the library-wide list shows it.
+pub struct LibraryBatch {
+    /// The batch, with its removal date.
+    pub batch: BatchSummary,
+    /// The staff account that staged it.
+    pub owner: crate::staff::StaffId,
+    /// That account's login, when it still exists.
+    pub login: Option<String>,
+    /// Bytes the batch takes on disk.
+    pub bytes: u64,
+    /// When the batch was last worked on.
+    pub activity: Option<jiff::Timestamp>,
+}
+
+/// The audit entry of a batch removed from the library-wide list: what went and
+/// whose it was, never its contents.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct LibraryCancellation {
+    /// Opaque batch identity.
+    pub batch: String,
+    /// The staff account that staged it.
+    pub owner: crate::staff::StaffId,
+    /// Format detected at capture.
+    pub format: String,
+    /// Bytes the batch took on disk.
+    pub bytes: u64,
 }
 
 /// Results of applying the recipe and inspecting a catalog snapshot.
@@ -249,7 +292,13 @@ pub enum BatchCommand {
     /// Create a separate source set from one-based positions in a reviewed inventory.
     ArchiveSet(String, u64, String, Vec<usize>),
     /// Inspect one verified original by digest and reader.
-    Inspect(String, u64, String, super::inspection::Reader),
+    Inspect(String, u64, String, super::inspection::Request),
+    /// Check and rehearse an import recipe against a reviewable source set.
+    Recipe(String, u64, Box<super::recipe::Recipe>),
+    /// Review, or with a stamp confirm, the next page a recipe writes.
+    RecipeWrite(String, u64, Box<super::recipe::write::WriteRequest>),
+    /// Read the canonical recipe last rehearsed against a batch.
+    StoredRecipe(String),
     /// Review typed source dependencies within a selected member.
     MixedReview(
         String,
@@ -282,12 +331,68 @@ pub enum BatchCommand {
     Confirm(String, u64),
     /// Remove a batch, explicitly acknowledging an interrupted confirmation when applicable.
     Cancel(String, Option<u64>, bool),
+    /// Read the records of a reviewed MARC batch for ordering, at its revision
+    /// (docs/specs/acquisitions/orders.md, item 15).
+    Order(String, u64, OrderPick),
+    /// Remember the records whose lines were made, by zero-based position, at the batch's
+    /// revision, out of the records its ordering read; they are not ordered again, and a
+    /// batch whose every record is ordered closes (orders.md, item 15).
+    Ordered(String, u64, BTreeSet<u64>, u64),
+    /// Every operator's staged batches, for staff with the source inventory permission
+    /// (import-recipe.md, step 4m, point 10).
+    Library,
+    /// Remove another operator's batch at its revision; the cancellation is audited.
+    LibraryCancel(String, u64),
+}
+
+/// Which records of a batch ordering reads, by zero-based position.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum OrderPick {
+    /// `count` records from `from`, for a page.
+    Page {
+        /// The first position.
+        from: u64,
+        /// How many.
+        count: u64,
+    },
+    /// These positions, for making their lines.
+    Each(BTreeSet<u64>),
+}
+
+impl OrderPick {
+    /// Whether the record at `index` is read.
+    #[must_use]
+    pub fn wants(&self, index: u64) -> bool {
+        match self {
+            Self::Page { from, count } => index >= *from && index - from < *count,
+            Self::Each(indexes) => indexes.contains(&index),
+        }
+    }
+}
+
+/// A reviewed MARC batch's records, read for ordering.
+pub struct OrderBatch {
+    /// The batch.
+    pub batch: BatchSummary,
+    /// How many records the batch has.
+    pub read: u64,
+    /// The records picked, in batch order, each with what its line is for; records
+    /// already ordered are left out.
+    pub sources: Vec<(super::ordering::OrderSource, super::ordering::OrderTarget)>,
+    /// The positions of the records already ordered.
+    pub ordered: BTreeSet<u64>,
 }
 
 /// Result of the requested operation.
 pub enum BatchReply {
     /// Inventory of a verified original.
     Inspection(Box<SourceReview<InspectedMember>>),
+    /// A recipe's rehearsal against the source set.
+    Recipe(Box<SourceReview<RecipeReview>>),
+    /// The next page a recipe writes, or the page it just wrote.
+    RecipeWrite(Box<super::recipe::write::PageReview>),
+    /// Canonical bytes of the recipe last rehearsed against a batch.
+    StoredRecipe(Vec<u8>),
     /// Reviewed dependencies of a mixed source.
     MixedReview(Box<SourceReview<MixedMember>>),
     /// Value-free patron registration counts and confirmation token.
@@ -300,12 +405,16 @@ pub enum BatchReply {
     Relations(Box<RelationPreview>),
     /// Visible batch summaries.
     List(Vec<BatchSummary>),
+    /// Every operator's staged batches.
+    Library(Vec<LibraryBatch>),
     /// The prepared revision, possibly including a preview.
     Batch(Box<BatchView>),
     /// The confirmation status.
     Completed(Completion),
     /// The batch was removed explicitly.
     Cancelled,
+    /// The records read for ordering.
+    Order(Box<OrderBatch>),
 }
 
 /// A request that could not proceed.

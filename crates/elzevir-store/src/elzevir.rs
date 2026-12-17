@@ -90,6 +90,53 @@ impl CommandHandler for ElzevirHandler {
     }
 }
 
+// Kept apart so that `dispatch` stays within the function length limit.
+fn import_registrations(
+    tx: &WriteTx<'_>,
+    command: &elzevir_app::import::independent::RegistrationCommand,
+) -> Result<WriteOutput, CommandFailed<WriteRefusal>> {
+    let elzevir_app::import::independent::RegistrationCommand {
+        origin,
+        patrons,
+        authorities,
+        catalog,
+    } = command;
+    let actor = tx.actor();
+    let refused = || CommandFailed::Rejected(WriteRefusal::AuthorityImport);
+    if !mixed_permissions(tx.connection(), actor.ok_or_else(refused)?)?
+        || (patrons.is_none() && authorities.is_none() && catalog.is_none())
+        || (catalog.as_ref().is_some_and(|c| c.checkpoint.is_some())
+            && (patrons.is_some() || authorities.is_some()))
+        || patrons
+            .as_ref()
+            .is_some_and(|p| !p.mixed || &p.origin != origin)
+        || authorities.as_ref().is_some_and(|a| &a.origin != origin)
+    {
+        return Err(refused());
+    }
+    let selection = catalog
+        .as_ref()
+        .map(|c| {
+            crate::joint_catalog::revalidate(
+                tx,
+                origin,
+                c,
+                authorities.as_ref().map(|a| &a.document),
+            )
+        })
+        .transpose()?;
+    if let Some(p) = patrons {
+        crate::patron_import::apply(tx, p)?;
+    }
+    if let Some(a) = authorities {
+        crate::authority_import::apply(tx, a)?;
+    }
+    if let (Some(command), Some(create)) = (catalog, selection) {
+        crate::joint_catalog::apply(tx, command, create)?;
+    }
+    Ok(WriteOutput::RegistrationsImported)
+}
+
 /// Applies one command of the application.
 fn dispatch(
     tx: &WriteTx<'_>,
@@ -98,48 +145,11 @@ fn dispatch(
     match command {
         WriteCommand::SaveReport(owner, draft) => crate::reports::library::save(tx, *owner, draft),
         WriteCommand::ImportMovements(cmd) => crate::movement_import::apply(tx, cmd),
-        WriteCommand::ImportRegistrations(command) => {
-            let elzevir_app::import::independent::RegistrationCommand {
-                origin,
-                patrons,
-                authorities,
-                catalog,
-            } = command.as_ref();
-            let actor = tx.actor();
-            let refused = || CommandFailed::Rejected(WriteRefusal::AuthorityImport);
-            if !mixed_permissions(tx.connection(), actor.ok_or_else(refused)?)?
-                || (patrons.is_none() && authorities.is_none() && catalog.is_none())
-                || (catalog.as_ref().is_some_and(|c| c.checkpoint.is_some())
-                    && (patrons.is_some() || authorities.is_some()))
-                || patrons
-                    .as_ref()
-                    .is_some_and(|p| !p.mixed || &p.origin != origin)
-                || authorities.as_ref().is_some_and(|a| &a.origin != origin)
-            {
-                return Err(refused());
-            }
-            let selection = catalog
-                .as_ref()
-                .map(|c| {
-                    crate::joint_catalog::revalidate(
-                        tx,
-                        origin,
-                        c,
-                        authorities.as_ref().map(|a| &a.document),
-                    )
-                })
-                .transpose()?;
-            if let Some(p) = patrons {
-                crate::patron_import::apply(tx, p)?;
-            }
-            if let Some(a) = authorities {
-                crate::authority_import::apply(tx, a)?;
-            }
-            if let (Some(command), Some(create)) = (catalog, selection) {
-                crate::joint_catalog::apply(tx, command, create)?;
-            }
-            Ok(WriteOutput::RegistrationsImported)
-        }
+        WriteCommand::ImportRecipe(page) => crate::recipe_catalog::write(tx, page),
+        // The audit row written before every command is the whole record: the batch's
+        // files are removed by the import service once this commits.
+        WriteCommand::CancelImportBatch(_) => Ok(WriteOutput::ImportBatchCancelled),
+        WriteCommand::ImportRegistrations(command) => import_registrations(tx, command),
         WriteCommand::ImportAuthorities(cmd) => crate::authority_import::apply(tx, cmd),
         WriteCommand::MigrateKohaAuthorities(batch) => crate::koha_authorities::apply(tx, batch),
         WriteCommand::MigrateKohaList(list) => crate::koha_lists::apply(tx, list),
@@ -183,6 +193,8 @@ fn dispatch(
         WriteCommand::Vendors(command) => crate::vendors::apply(tx, command),
         WriteCommand::Baskets(command) => crate::baskets::apply(tx, command),
         WriteCommand::OrderLines(command) => crate::order_lines::apply(tx, command),
+        WriteCommand::Invoices(command) => crate::invoices::apply(tx, command),
+        WriteCommand::LateOrders(command) => crate::late_orders::apply(tx, command),
         WriteCommand::LibraryLists(command) => crate::record_lists::apply(tx, command),
         WriteCommand::PatronLists(command) => crate::patron_lists::apply(tx, command),
         WriteCommand::SerialAlerts(command) => crate::serial_alerts::apply(tx, command),
@@ -260,6 +272,23 @@ fn create_staff(
     Ok(WriteOutput::StaffCreated(StaffId(id)))
 }
 
+impl ElzevirStore {
+    /// Every staff account's login by id, to name the owners of staged import batches.
+    ///
+    /// # Errors
+    ///
+    /// Storage failures.
+    pub fn staff_logins(&self) -> Result<std::collections::BTreeMap<i64, String>, StoreError> {
+        self.readers()
+            .read(|c| {
+                c.prepare("SELECT id, login FROM staff_accounts")?
+                    .query_map([], |row| Ok((row.get(0)?, row.get(1)?)))?
+                    .collect::<Result<_, rusqlite::Error>>()
+            })
+            .map_err(StoreError::from)
+    }
+}
+
 impl StaffDirectory for ElzevirStore {
     fn by_login(&self, login: &str) -> Result<Option<StaffAccount>, StaffDirectoryError> {
         self.readers()
@@ -316,7 +345,46 @@ pub fn can_review_mixed_import(path: &std::path::Path, operator: u64) -> Result<
     mixed_permissions(&c, actor)
 }
 
+/// Check whether a CLI operator may stage and inspect mixed import sources.
+///
+/// An ID with no staff account is a local operator and keeps access, as for
+/// CLI registrations and catalog confirmations (`check_actor` in
+/// `staff_profiles`); so does a data directory with no database yet, which
+/// has no accounts. An existing account needs the same current permissions
+/// as Staff and must not be disabled.
+/// # Errors
+/// Returns a storage error if the institution cannot be read.
+pub fn cli_mixed_import_access(path: &std::path::Path, operator: u64) -> Result<bool, StoreError> {
+    let Ok(actor) = i64::try_from(operator) else {
+        return Ok(false);
+    };
+    if !path
+        .try_exists()
+        .map_err(|error| StoreError::Sqlite(format!("cannot open the database: {error}")))?
+    {
+        return Ok(true);
+    }
+    let c = crate::schema::open_reader(path)?;
+    let account: bool = c.query_row(
+        "SELECT EXISTS(SELECT 1 FROM staff_accounts WHERE id = ?1)",
+        [actor],
+        |row| row.get(0),
+    )?;
+    if !account {
+        return Ok(true);
+    }
+    mixed_permissions(&c, actor)
+}
+
 pub(crate) fn mixed_permissions(c: &rusqlite::Connection, actor: i64) -> Result<bool, StoreError> {
+    let disabled: bool = c.query_row(
+        "SELECT EXISTS(SELECT 1 FROM disabled_staff WHERE staff_id = ?1)",
+        [actor],
+        |row| row.get(0),
+    )?;
+    if disabled {
+        return Ok(false);
+    }
     let mut statement = c.prepare("SELECT permission FROM staff_permissions WHERE staff_id=?1")?;
     let names = statement.query_map([actor], |row| row.get::<_, String>(0))?;
     let mut permissions = BTreeSet::new();

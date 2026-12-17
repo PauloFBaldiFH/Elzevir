@@ -477,3 +477,44 @@ MARC interpretation and native catalog writes are subsequent operations.
   "items": {"table": "items", "id": "itemnumber", "description": "biblionumber"}
 }
 ```
+
+## Identifier detector false positives (step 4i)
+
+Roadmap step 4i measured how often the weighted identifier detectors
+(ADR 0013, definition `identifiers-2`) propose a synthetic numeric column.
+The full table and the command are in
+[detector-rates.md](detector-rates.md); 1,000 columns per line, seeded.
+
+| Column, without an identifier heading | Proposed at 3 / 20 rows | Likely, any size |
+|---|---|---|
+| Mobile phone, 11 digits | 0 / 0 | 0 |
+| Landline phone, 10 digits | 238 / 865 | 0 |
+| Phone, 8 digits with hyphen | 270 / 861 | 0 |
+| Enrolment, year and 4 digits | 0 / 0 | 0 |
+| Enrolment, year and 6 digits | 250 / 863 | 0 |
+| Accession, 8 digits in sequence | 0 / 0 | 0 |
+| Accession, 10 digits in sequence | 263 / 957 | 0 |
+| Retail barcode, EAN-13 789 | 0 / 0 | 0 |
+
+- No column without an identifier heading reached `likely` at 1, 2, 3, 5 or
+  20 rows. A chance check digit still adds an ISBN or ISSN candidate, so
+  ten-digit and hyphenated eight-digit columns are often proposed and stay
+  `ambiguous` for the operator to reject.
+- Eight-digit codes without a hyphen are not proposed: the version 3 rule
+  keeps ISSN out unless a hyphen, a heading or three distinct valid values
+  cover the column.
+- Under a misleading heading, B-12 measured 82 and 11 per 1,000 for `isbn`
+  over random ten-digit values at one and two rows, and 82 and 8 for
+  `issn`. Now `isbn` gives 0, 0 and 1 per 1,000 at one, two and three rows,
+  `issn` over compact values 0, and `issn` over hyphenated values 0 at one
+  row and 7 at two rows, the expected one in 121 for two passing check
+  digits.
+
+## Key discovery at scale (step 4j)
+
+Roadmap step 4j moved key discovery to one pass with buckets on disk
+(ADR 0014). The table, the command and the baseline it replaces are in
+[key-scale.md](key-scale.md). With the 1 GiB spill budget, the `keys`
+reader now finishes every case that version 1 refused, up to 64 tables of
+100,000 rows at five columns, with about 27 MiB of memory; past the budget
+it reports an incomplete result instead of refusing.

@@ -1,0 +1,204 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//! A proposed recipe takes its structure from key discovery and leaves every
+//! mapping decision to the operator (spec `import-recipe.md`, Proposing).
+use elzevir_app::import::{
+    evidence::keys::{self, Assessment, Column, Inventory, Pair, pass},
+    recipe::{
+        ForeignKey, Reader, Recipe, RecipeError, Status,
+        convert::Staged,
+        propose::{Left, PrimaryCandidate, propose},
+    },
+    scratch::MemoryScratch,
+};
+
+const A: &str = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+const B: &str = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb";
+const C: &str = "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc";
+
+type Table = Vec<Vec<String>>;
+
+fn table(text: &str) -> Table {
+    text.lines()
+        .map(|line| line.split(',').map(str::to_owned).collect())
+        .collect()
+}
+
+fn inventory(tables: &[Table], child: usize) -> Result<Inventory, keys::Error> {
+    pass::analyze(
+        child,
+        tables.len(),
+        |n| {
+            tables
+                .get(n - 1)
+                .map(|t| t.iter().cloned().map(Ok::<_, ()>))
+                .ok_or(())
+        },
+        &mut MemoryScratch::default(),
+        u64::MAX,
+    )
+}
+
+fn staged<'a>(digest: &'a str, table: &'a Table) -> Staged<'a> {
+    Staged {
+        sha256: digest,
+        reader: Reader::Csv,
+        header: table.first().map_or(&[], Vec::as_slice),
+    }
+}
+
+fn column(member: usize, column: usize) -> Column {
+    Column {
+        member,
+        column,
+        second: None,
+        third: None,
+        fourth: None,
+        rows: 4,
+        blank: 0,
+        partial: None,
+        distinct: 4,
+        numeric_only: false,
+    }
+}
+
+fn candidate(child: Column, parent: Column) -> Pair {
+    Pair {
+        child,
+        parent,
+        matched: 4,
+        orphans: 0,
+        multiple: 0,
+        first_match: Some((2, 2)),
+        first_orphan: None,
+        first_multiple: None,
+        cardinality: None,
+        weight: Some(1_000),
+        competing: false,
+        assessment: Assessment::Candidate,
+    }
+}
+
+fn synthetic(pairs: Vec<Pair>) -> Inventory {
+    Inventory {
+        version: pass::VERSION,
+        pairs,
+        paths: None,
+        coverage: None,
+    }
+}
+
+#[test]
+fn candidate_pairs_become_foreign_keys_and_every_decision_waits() {
+    let parent = table("secret,q\nprivate,X2\nx,X7\ny,X9");
+    let child = table("a\nX7\nX9\nX7\nX2");
+    let found = inventory(&[parent.clone(), child.clone()], 2).unwrap();
+    let members = [staged(A, &parent), staged(B, &child)];
+    let mut proposal = propose(&members, &[found], 1).unwrap();
+    let recipe = &proposal.recipe;
+    assert_eq!(
+        recipe.source.members[1].foreign_keys,
+        Some(vec![ForeignKey {
+            columns: vec![1],
+            member: 1,
+            key: vec![2],
+        }])
+    );
+    assert!(recipe.source.members[0].primary_key.is_none());
+    assert!(recipe.mapping.columns.iter().all(|d| d.target == "pending"));
+    assert_eq!(recipe.mapping.columns.len(), 2);
+    assert_eq!(recipe.status(), Status::Draft);
+    assert!(proposal.unwritten.is_empty());
+
+    let key = PrimaryCandidate {
+        member: 1,
+        columns: vec![2],
+    };
+    assert_eq!(proposal.primary_candidates, vec![key.clone()]);
+    let other = PrimaryCandidate {
+        member: 1,
+        columns: vec![1],
+    };
+    assert!(proposal.keep_primary(&other).is_err());
+    assert!(proposal.recipe.source.members[0].primary_key.is_none());
+    proposal.keep_primary(&key).unwrap();
+    assert_eq!(proposal.recipe.source.members[0].primary_key, Some(vec![2]));
+
+    let canonical = proposal.recipe.canonical().unwrap();
+    assert_eq!(Recipe::parse(&canonical).unwrap(), proposal.recipe);
+    for value in ["private", "X2", "X7", "X9"] {
+        assert!(!String::from_utf8_lossy(&canonical).contains(value));
+    }
+}
+
+#[test]
+fn ambiguous_pairs_stay_evidence_and_write_no_structure() {
+    let child = table("q\nA\nA\nB\nC");
+    let p = table("p\nB\nC\nA");
+    let found = inventory(&[child.clone(), p.clone()], 1).unwrap();
+    assert!(
+        found
+            .pairs
+            .iter()
+            .all(|pair| !matches!(pair.assessment, Assessment::Candidate))
+    );
+    let members = [staged(A, &child), staged(B, &p)];
+    let proposal = propose(&members, &[found], 1).unwrap();
+    assert!(
+        proposal
+            .recipe
+            .source
+            .members
+            .iter()
+            .all(|m| m.foreign_keys.is_none() && m.primary_key.is_none())
+    );
+    assert!(proposal.primary_candidates.is_empty());
+}
+
+#[test]
+fn one_child_key_for_several_parents_is_listed_not_chosen() {
+    let header = table("a,b\nx,y");
+    let members = [staged(A, &header), staged(B, &header), staged(C, &header)];
+    let pairs = vec![
+        candidate(column(3, 1), column(1, 1)),
+        candidate(column(3, 1), column(2, 1)),
+    ];
+    let proposal = propose(&members, &[synthetic(pairs)], 1).unwrap();
+    assert!(proposal.recipe.source.members[2].foreign_keys.is_none());
+    assert_eq!(proposal.unwritten.len(), 1);
+    assert_eq!(proposal.unwritten[0].member, 3);
+    assert_eq!(proposal.unwritten[0].columns, vec![1]);
+    assert_eq!(proposal.unwritten[0].reason, Left::SeveralParents);
+}
+
+#[test]
+fn foreign_keys_past_the_recipe_limit_are_listed() {
+    let header: Table = vec![(1..=70).map(|n| format!("c{n}")).collect()];
+    let parent = table("k\nx");
+    let members = [staged(A, &header), staged(B, &parent)];
+    let pairs = (1..=70)
+        .map(|n| candidate(column(1, n), column(2, 1)))
+        .collect();
+    let proposal = propose(&members, &[synthetic(pairs)], 1).unwrap();
+    let written = proposal.recipe.source.members[0]
+        .foreign_keys
+        .as_ref()
+        .unwrap();
+    assert_eq!(written.len(), 64);
+    assert_eq!(proposal.unwritten.len(), 6);
+    assert!(proposal.unwritten.iter().all(|u| u.reason == Left::Limit));
+}
+
+#[test]
+fn another_key_version_or_a_subject_outside_the_batch_is_refused() {
+    let header = table("a\nx");
+    let members = [staged(A, &header), staged(B, &header)];
+    let mut old = synthetic(Vec::new());
+    old.version = 2;
+    assert!(matches!(
+        propose(&members, &[old], 1),
+        Err(RecipeError::Engine)
+    ));
+    assert!(propose(&members, &[synthetic(Vec::new())], 3).is_err());
+    let outside = vec![candidate(column(2, 1), column(5, 1))];
+    assert!(propose(&members, &[synthetic(outside)], 1).is_err());
+}

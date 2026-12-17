@@ -1,0 +1,744 @@
+# Executable import recipe, versions 1 to 3 (steps 4k to 4n)
+
+Decision records: [ADR 0015](../../adr/0015-executable-import-recipe.md)
+(the recipe), [ADR 0016](../../adr/0016-recipe-catalog-write.md) (the
+first catalog write) and
+[ADR 0017](../../adr/0017-import-preserved-data-and-lineage.md) (preserved
+cells, lineage and batch retention) and
+[ADR 0018](../../adr/0018-recipe-items.md) (Items) and
+[ADR 0019](../../adr/0019-recipe-links-by-role.md) (contributions, subjects
+and places).
+Inference that feeds it: [structural inventory](structural-inventory.md),
+phases 4a to 4j. Private batches: [universal import](universal-import-v4.md).
+
+A recipe says what a staged source is and where each of its columns goes.
+Step 4k proposes, checks, edits and rehearses recipes without writing to
+the catalog. Step 4l writes the Works and Instances of a complete recipe,
+as described in "Writing a recipe". Step 4m keeps the `preserve` cells and
+each record's import lineage, and gives staged batches a retention period,
+as described in "Keeping preserved cells and lineage". Step 4n, increment 1,
+adds the copies of each title, as described in "Writing items", and
+increment 2 adds the contributions, subjects and place of publication of
+each title, as described in "Writing links".
+
+## Document
+
+A recipe is one UTF-8 JSON object of at most 256 KiB, with these fields in
+this order:
+
+```json
+{
+  "recipe": "elzevir-import",
+  "version": 1,
+  "engine": {
+    "evidence": 4,
+    "detectors": "identifiers-3",
+    "keys": 3,
+    "thesaurus": 1,
+    "ontology_sha256": "…"
+  },
+  "source": {
+    "members": [
+      {
+        "sha256": "…",
+        "reader": "columns-csv",
+        "columns": [
+          {"position": 1, "header": "Título"},
+          {"position": 2, "header": "ISBN", "null": ["s/n"], "trim": true},
+          {"position": 3, "header": "Assuntos", "separator": "|"},
+          {"position": 4, "header": "Código"}
+        ],
+        "primary_key": [4]
+      }
+    ]
+  },
+  "mapping": {
+    "subject": 1,
+    "columns": [
+      {"position": 1, "target": "Work.title"},
+      {"position": 2, "target": "Instance.catalog.isbn"},
+      {"position": 3, "target": "preserve"},
+      {"position": 4, "target": "pending"}
+    ]
+  }
+}
+```
+
+- `recipe` and `version` identify the format. Any other value is refused.
+- `engine` names the versions the recipe was reviewed under: inspection
+  evidence, detector definition, key discovery, header thesaurus and the
+  pinned BIBFRAME ontology digest.
+- `source.members` lists every staged member the recipe uses, at most 64.
+  A member is referred to elsewhere by its 1-based place in this list.
+  `sha256` is the digest of the member's bytes; `reader` is one of
+  `columns-csv`, `columns-semicolon` or `columns-tsv`.
+- `columns` lists every column of the member in header order, positions
+  `1` to `n` without gaps, at most 1,024. `header` is the exact decoded
+  header text, which can be empty or repeated.
+- `null` adds tokens that count as missing, at most 16 of at most 64 bytes
+  each, compared after trimming. A blank or whitespace-only cell is always
+  missing. `separator` is one character, other than the reader's delimiter,
+  that splits a cell into a list. `trim` removes surrounding whitespace
+  before interpretation. All three are optional.
+- `primary_key` is an ordered list of 1 to 8 distinct column positions.
+  `foreign_keys` is a list of 1 to 64 references
+  `{"columns": [...], "member": m, "key": [...]}`, each with the same number
+  of distinct positions on both sides; `m` can be the member itself. Both
+  are optional; an empty list is refused.
+- `mapping.subject` is the member whose rows each describe one Work and one
+  Instance. `mapping.columns` has exactly one decision per column of that
+  member, in position order. A decision is a target from the list below,
+  `preserve` (keep the cell only in the private original), `ignore`
+  (leave the cell out of the record and of everything kept with it) or
+  `pending`.
+
+Targets are the description targets with a native Work or Instance
+interpretation (`sheet::description_targets`). They include
+`Instance.catalog.issn` and `Instance.catalog.doi`, which become executable
+with this format (B-08). Item and Hub targets are refused in version 1. A
+target other than `preserve`, `ignore` or `pending` appears at most once.
+
+Version 2 (step 4n) adds Items. A version 2 recipe is a version 1 recipe
+with `"version": 2` and one of:
+
+- `Item.catalog.*` targets in `mapping.columns`: the ten item fields of the
+  sheet form (`barcode`, `inventory_number`, `home_branch`,
+  `holding_branch`, `policy`, `call_number`, `location`, `collection`,
+  `copy_number`, `price`), each at most once. Each subject row with any
+  nonblank item cell describes one Item of its Instance.
+- `mapping.items`, after `mapping.columns`:
+  `{"member": m, "columns": [...]}`, with one decision per column of member
+  `m` in position order. `m` is not the subject; it has a `primary_key` and
+  exactly one foreign key whose `member` is the subject and whose `key` is
+  the subject's `primary_key`. Each row of `m` describes one Item of the
+  Instance its foreign key points to, so a title can have any number of
+  copies. Its decisions are the ten `Item.catalog.*` targets, each at most
+  once, `preserve`, `ignore` or `pending`.
+
+A recipe uses one of the two, never both, and has at most one item member.
+A version 1 recipe keeps its bytes and its `recipe_sha256`; a recipe with
+Item targets or `items` must say version 2, and a version 2 recipe without
+either is refused, so each recipe has one canonical form.
+
+Version 3 (step 4n, increment 2) adds `mapping.links`, after
+`mapping.columns` and `mapping.items`: a list of 1 to 16 link mappings,
+described in "Writing links". A recipe with `links` must say
+`"version": 3`, and a version 3 recipe without `links` is refused. A
+version 3 recipe may also have Items, in either of the two forms above.
+In a version 3 recipe a subject column can take the decision `link`: the
+column is read only by the link mapping that names it.
+
+`ignore` (Paulo, 2026-12-17) is the decision for a column nobody needs, or
+one the personal data rule refuses to keep: its cells are not written into
+the description, are not kept with the record as preserved cells, are not
+read by the personal data rule, and do not count toward the write review's
+preserved cells. They stay in the staged source until the batch is removed,
+like every other cell, and they still count in the row's digest, so a source
+row changed only in an ignored column says "changed in the source".
+
+## Canonical form
+
+The serializer writes the field order above with two-space indentation, one
+object or array element per line, no optional field at its default (`null`
+empty, no `separator`, `trim` false, no keys), and a final line feed. The
+example above is compacted for reading; it is not the canonical layout.
+Parsing a canonical recipe and writing it again gives the same bytes.
+`recipe_sha256` is the SHA-256 of the canonical bytes; reports show it so
+that staff can tell two recipes apart at a glance. CLI and Staff write the
+same bytes for the same decisions. A recipe that is valid but not
+canonical is accepted and shown in canonical form.
+
+## Checking a recipe
+
+A recipe is checked against one private batch. The check refuses, without
+echoing the document, when:
+
+1. the document is larger than 256 KiB, is not JSON, has an unknown or
+   duplicate field, or has another `recipe` or `version`;
+2. a member digest is repeated, or does not occur exactly once among the
+   batch's verified members;
+3. a reader does not decode the member, or a column count or header text
+   differs from the member's decoded header;
+4. a position, key or foreign key is out of range, empty, longer than eight
+   positions, or refers to a member outside the list;
+5. a mapping covers a column twice, misses one, uses an unknown target or
+   repeats a target;
+6. an `engine` version differs from the running engine.
+
+A version 2 recipe is also refused when its item member has no
+`primary_key`, has no foreign key to the subject's `primary_key` or more
+than one, or is the subject; or when Item targets appear in both
+`mapping.columns` and `mapping.items`.
+
+A version 3 recipe is also refused when a link mapping breaks a rule of
+"Writing links", point 1 or 2, or when a subject column's decision is
+`link` and no link mapping names it, or more than one does.
+
+A recipe that passes is `draft` while any decision, item decisions
+and link mappings included, is `pending` or no column maps to `Work.title`, and `complete`
+otherwise. A rehearsal reads
+every row of the subject member once, as the phase 4g rehearsal does, and
+counts valid, invalid and blank rows with the first failing logical row.
+It also counts, per declared key and foreign key, duplicate and blank keys
+and unresolved references. Violations are reported, never repaired. Only a
+complete recipe with at least one valid row, no invalid row and no key
+violation can be offered to step 4l.
+
+The rehearsal reads only the members the recipe needs: the subject, every
+member with a key and every referenced member, each once. In a version 2
+recipe it also reads the item member and counts its valid, invalid and
+blank rows the same way: an item row is invalid when a cell cannot take
+its field (a price that is not an amount of money, a list on a field that
+takes one value). When the Item targets are on the subject, the item rows
+are the title rows with a nonblank Item cell, and a title row whose Item
+cells are all missing counts as a blank item row (a title without a copy).
+An invalid item row makes the recipe not offerable, and the personal data
+rule reads the item member's `preserve` columns as it reads the subject's. Names of branches, policies, locations and collections
+are read from the catalog only by the write preview, so the rehearsal does
+not resolve them. An item row whose foreign key points to no subject row is
+an unresolved reference, which makes the recipe not offerable. A key component
+that is blank or a `null` token makes the key blank. A blank primary key is
+a violation; a blank reference is counted but allowed, as an optional link.
+A cell with a `separator` gives each nonblank part to its field, so a list on
+a field that takes one value fails like a repeated value. Key tuples are held
+as 128-bit digests, at most 16 million per rehearsal; past that the
+rehearsal stops without a report instead of answering in part. A header that
+differs from the recipe, or a row of another width, also stops it, naming
+the member and logical row.
+
+## Proposing and editing
+
+- **Proposal.** Inspecting a verified member can return a proposed recipe:
+  the source part comes from the member's header and the key candidates of
+  key discovery version 3 (a candidate pair becomes a foreign key, a unique
+  nonblank column a primary key only when the operator keeps it); every
+  mapping decision starts `pending`, as in the phase 4g review. Suggestions
+  from evidence and the thesaurus are shown beside each column, never
+  written into the recipe. Only `candidate` pairs become structure; ambiguous,
+  incompatible and unmapped pairs stay evidence. Child columns that are a
+  candidate for more than one parent, and references past the limit of 64
+  per member, are listed by position and not written. An inventory from
+  another key discovery version is refused.
+- **Editing.** The Staff review edits the mapping and the optional source
+  fields and shows the canonical recipe with its digest. Its first form
+  takes the recipe text on the source set page, needs the source inventory
+  permission, rehearses it, and shows the counts, the key and reference
+  violations and the canonical text, which can be edited and rehearsed
+  again. The review also lists each subject column with its header and
+  destination; a destination chosen there replaces the recipe's own for that
+  position, and a field for another position or a repeated field refuses
+  the form. The CLI accepts the
+  same file: `elzevir import recipe --data-dir DIR --operator N ID REVISION
+  FILE` checks and rehearses it against a reviewable source set and prints
+  the recipe with its rehearsal as JSON. A set captured for patrons or
+  authorities is refused, and the source set is not changed.
+- **Reuse.** Given an earlier recipe and a new batch, a new draft keeps each
+  decision whose member, position and header still match, and turns every
+  other decision into `pending`. Both digests are shown. The new draft
+  needs its own review.
+- **Engine change.** A recipe refused only for its `engine` versions can be
+  re-proposed with the same rule as reuse.
+
+## Earlier plans
+
+| Plan | Becomes |
+|---|---|
+| Field plan (4g), version 1 | Source part from the bound member's header; `targets` become mapping decisions one for one. ISSN and DOI become executable. |
+| Sheet profile, version 1 | One member; `header` and `trim` go to the source columns; `target` to the mapping; `ignore` stays `ignore`. Item targets make the result a version 2 recipe with the Item targets in `mapping.columns`. |
+| Junction plan (4f), version 2 | Source part with the junction member's two references as foreign keys. The plan has no mapping: the first referenced parent becomes the subject, marked as assumed for review, and every decision is `pending`. |
+| Relation recipe (1c), version 2 | Not converted in version 1: its JSON Pointer keys need a JSON member kind. |
+
+A conversion never drops a decision silently: anything without a place in
+version 1 is listed in the conversion report. A repeated target keeps its
+first column; later ones become `pending` and are listed too. Conversion
+takes the members the earlier plan is bound to, after that plan's own review
+accepted them. The earlier plan formats keep
+working.
+
+## Where recipes live
+
+A recipe is stored in the batch's private directory and removed with the
+batch; once a page is written, the import activity keeps its
+`recipe_sha256` (see "Keeping preserved cells and lineage"). Each check that passes and finishes its rehearsal, from
+the CLI or Staff, replaces the stored recipe with its canonical bytes; a
+refused recipe leaves the stored one in place. The stored file counts toward
+the batch quota. Staff with import permission can download it from
+`/equipe/acervo/importar/{id}/receita`; a stored file that is not a canonical
+recipe is refused rather than offered. It holds
+headers and decisions, never cell values, row numbers or counts; the
+rehearsal report is separate and stays private.
+
+## Writing a recipe
+
+Step 4l writes one Work and one Instance for each row of the subject
+member.
+
+1. **What can be written.** The recipe is `complete`, its subject member
+   has a `primary_key`, and a rehearsal of the same `recipe_sha256` on the
+   same batch revision is offerable (no invalid row, no blank or duplicate
+   key, no other key violation). Anything else is refused before the
+   catalog is read. The member is read from the source-set batch, by the
+   digest the recipe names; a set captured for patrons or authorities is
+   refused.
+2. **Records.** Each row becomes a record through the same description
+   mapping as the sheet form, so a recipe and a sheet profile with the same
+   decisions build the same record. Only the native targets of version 1
+   are written. `preserve` cells are kept with the record, as described in
+   "Keeping preserved cells and lineage". Members other than the subject
+   and the item member (see "Writing items") are not written; the preview
+   and the confirmation give their counts and say that they are not kept
+   once the batch ends.
+3. **Row identity.** The row's identity is the batch origin, the system
+   `tabular.key`, and an external id: the canonical JSON array of
+   `[header, value]` pairs for the key columns, in key order, each value as
+   the rehearsal reads it (after `trim`; a key value is never blank). It is
+   stored in `import_identities` for the Instance the row creates or keeps.
+4. **Matching.** A row with a known identity is never matched again by
+   identifier. Other rows can be matched by ISBN or by ISSN when the recipe
+   maps that identifier; the default is ISBN when mapped, then ISSN, then
+   no matching. On a match, the default keeps the stored record and binds
+   the row identity to it; "create anyway" creates a new record and binds
+   the identity to the new one. A row whose identifier matches more than
+   one stored Instance is refused; a page that holds a refused row cannot
+   be confirmed, and choosing no matching writes those rows as new.
+5. **Preview.** For each row the preview gives one outcome:
+   - `new`: it will be created;
+   - `imported`: its identity is known and every mapped property has the
+     same values on the stored Work and Instance; nothing is written;
+   - `differs`: its identity is known but a mapped property has other
+     values on the stored record (a changed source or a later edit); the
+     row number and the property names are listed, and nothing is written;
+   - `matched`: an identifier match under the chosen rule; the default
+     writes only the identity;
+   - `refused`: the row cannot be written, with its number and reason.
+
+   The preview also shows the first records as they will be written. It
+   returns a stamp over the actor, batch, revision, `recipe_sha256`,
+   member digest, matching choice, page and the catalog evidence it read
+   for each row (identities, identifier candidates and the compared
+   values).
+6. **Confirmation.** Repeating the request with the stamp writes one page
+   of at most 1,024 rows in one writer transaction: the new records, the
+   identities and the cursor in `import_catalog_cursors`. The writer reads
+   the evidence again and refuses the page, writing nothing, when it
+   changed. The cursor's selection digest binds the batch, `recipe_sha256`
+   and the matching choice; another recipe or choice after a committed page
+   is refused. The next preview starts at the cursor.
+7. **Access.** Previewing and confirming need the source inventory
+   permission that staging needs and the cataloguing permission that table
+   batches need. The confirmation records the actor in `audit_log`.
+8. **CLI.** `elzevir import recipe --data-dir DIR --operator N --write ID
+   REVISION FILE` prints the preview and its stamp as JSON; adding
+   `--approve STAMP` confirms the page. `--match isbn|issn|none` sets the
+   rule and `--create-anyway` creates a record on a match; both are part of
+   what the stamp covers, so they are repeated with `--approve`. A review
+   after the last page is refused. Without `--write` the command
+   rehearses, as in step 4k.
+9. **Staff.** The recipe page of an offerable recipe has a "Write to
+   catalog" step with the matching choice, the outcome counts, the
+   `differs` and `refused` rows, the first records and a confirmation
+   button that carries the stamp. The matching choice and "create a new
+   record even when one matches" are posted with the confirmation, so the
+   stamp covers them as in the CLI. A page with `refused` rows offers no
+   confirmation. After a page is written, the screen shows what it created
+   and offers the review of the next page until the member is done. The
+   route is `POST /equipe/acervo/importar/{id}/receita/gravar`.
+10. **Search.** Created records are indexed like any catalog record and
+    found by title and by identifier.
+
+## Writing items
+
+Step 4n, increment 1, writes the Items of a version 2 recipe with their
+titles, in the same pages and the same writer transactions as "Writing a
+recipe".
+
+1. **Same item rules as the sheet form.** Each item row goes through the
+   sheet form's item code for the same ten fields. Branches, circulation
+   policies, shelving locations and collections are named by the readable
+   name of a record staff created; an unknown or ambiguous name refuses the
+   item row, and nothing is created. The recipe holds what the library
+   typed, never a code list. A barcode already on another Item, in the
+   catalog or earlier in the batch, refuses the row. A row without a
+   barcode is refused unless staff accept Items without one; that choice is
+   part of what the stamp covers, as the matching choice is.
+2. **Item identity.** An item row's identity is the batch origin, the
+   system `tabular.key` and the canonical JSON array of `[header, value]`
+   pairs of its key columns, as for a title row. When the Item targets are
+   on the subject member the key is the subject's `primary_key`; otherwise
+   it is the item member's own. The identity is stored in `item_origins`.
+3. **Outcomes.** Each item row gets one outcome, listed under its title's:
+   - `new`: no identity; it will be created on the Instance its title row
+     creates, keeps or matches;
+   - `imported`: its identity is known and every mapped field has the same
+     value on the stored Item; nothing is written;
+   - `differs`: its identity is known but a mapped field has another value
+     on the stored Item; the row number and the field names are listed, and
+     nothing is written;
+   - `matched`: no identity, and its barcode belongs to an Item of the same
+     Instance; only the identity is written;
+   - `refused`: with its row number and reason, for example a barcode that
+     belongs to an Item of another Instance, an Item whose stored identity
+     is on another Instance, or a title row that is itself refused.
+
+   An Item never moves to another Instance, and a copy missing from a later
+   export is not deleted. A title row whose outcome is `imported` or
+   `differs` can still have `new` and `matched` copies, which are written.
+4. **Pages.** A page is at most 1,024 title rows, with all their copies,
+   and at most 8,192 Items. A page ends before the title row whose copies
+   would pass 8,192 Items; a title row with more than 8,192 copies is
+   refused with the reason `too_many_copies`. A page with a refused title
+   or item row cannot be confirmed. The stamp
+   also covers the item member's digest, the barcode choice and the catalog
+   evidence read for each item row (identities, barcodes and compared
+   values); the writer refuses the page, writing nothing, when it changed.
+5. **Reading copies by title.** When the Item targets are on another member,
+   the first write preview reads that member once and groups its rows by
+   the foreign key into an index beside the batch, spilling to disk within
+   the 1 GB per analysis of key discovery (ADR 0014). Later pages read their
+   copies from the index, which goes with the batch, counts against its
+   staging quota and is removed with it. The index records the digests of
+   the recipe, the subject member and the item member, and is rebuilt when
+   any of them differs, since the recipe's `null` and `trim` rules shape
+   the keys. A copy whose key refers to no title, or a subject key that
+   repeats, refuses the page. A page reads each title's copies in member
+   order and holds at most twice the page limit of copies in memory.
+6. **Preserved item cells and lineage.** When the Item targets are on the
+   subject member, its `preserve` cells are the title row's, as in step 4m.
+   On another member, each item row that is `new` or `matched` gets a row in
+   `import_source_rows` under its Instance, with the system
+   `tabular.item-key`, the item identity as external id, the SHA-256 of the
+   item row as read and its preserved cells. A source row left by an earlier
+   import of the same identity on that Instance, whose Item was deleted
+   since, is replaced. The "Import origin" panel,
+   the field 887 export, retention and the personal data rule cover these
+   rows without change; the personal data rule reads `preserve` columns of
+   the item member the same way.
+7. **Preview and confirmation.** Both give the item counts by outcome,
+   the `differs` and `refused` item rows, and the first Items as they will
+   be written, under their titles. The CLI adds `--without-barcode`, which
+   the stamp covers and `--approve` repeats; its JSON adds the item
+   outcomes beside the title outcomes. Staff adds an "Items" part to the
+   recipe page, with the item member's columns and their destinations
+   (editable like the subject's) and the rehearsal's item row counts, and
+   the write step shows the item counts, the `differs` and `refused` item
+   rows with the reason, and a checkbox to accept Items without a barcode.
+   The checkbox is carried with the confirmation, so the stamp covers it;
+   while the page is not written, the Items part offers to review the same
+   page again with the other choice.
+8. **Search.** Created Items are indexed like any Item: staff search finds
+   them by barcode and the OPAC shows them on their record.
+
+## Writing links
+
+Step 4n, increment 2, writes the contributions, subjects and place of
+publication of each title of a version 3 recipe, in the same pages and the
+same writer transactions as "Writing a recipe" (Paulo approved ADR 0019 on
+2026-12-17).
+
+Links on the subject member are written first. Until the link index of
+point 7 is in place, a recipe with an N:1 or N:N mapping is refused before
+its first page, rather than written without those links.
+
+1. **Link mappings.** Each entry of `mapping.links` has these fields, in
+   this order:
+
+   ```json
+   {"role": "contribution", "member": 3, "via": 4, "heading": 2,
+    "kind": {"member": 3, "column": 3, "values": {"p": "person", "c": "organization"}},
+    "relator": {"member": 4, "column": 3},
+    "identifier": {"member": 3, "column": 4},
+    "primary": true}
+   ```
+
+   - `role` is `contribution`, `subject` or `place`.
+   - `member` holds the headings and `heading` is the position of their
+     column. `via` is optional and names a junction member (point 2).
+   - `kind`: for `contribution`, an agent kind (`person`, `organization`,
+     `meeting` or `family`), or a column with a map of 1 to 64 values, each
+     of at most 64 bytes, to agent kinds; a value is looked up after the
+     column's `trim` and `null` rules. For `subject`, a subject kind
+     (`topic`, `place`, `person`, `title`, `genre_form`, `temporal`,
+     `organization`, `meeting` or `family`). `place` takes no kind.
+   - `thesaurus` (only `subject`): a code of 1 to 32 ASCII letters, digits
+     or `-`, such as `lcsh` or `local`; or `"uncontrolled": true` instead.
+     A subject mapping with neither is `pending`: the recipe is `draft`
+     until staff state it. There is no default.
+   - `relator` (only `contribution`, optional): a code of the LC relator
+     list, such as `aut`, for every link, or a column.
+   - `identifier` (`contribution` and `subject`, optional): a column holding
+     one IRI or control number per heading.
+   - `primary` (only `contribution`, optional, at most one mapping): the
+     first link this mapping gives a title is its main entry.
+
+   A column named in `kind`, `relator` or `identifier` is on `member` or on
+   `via`. The `kind` map is written with its keys in byte order. Optional
+   fields at their default are left out of the canonical form.
+2. **Shapes.** A mapping is refused unless it has one of three shapes:
+   - **on the subject member**: `member` is the subject and there is no
+     `via`. Each column it names has the decision `link` in
+     `mapping.columns`, and each of those columns is named by one mapping
+     only;
+   - **N:1**: `member` is another member with a `primary_key`, the subject
+     has exactly one foreign key whose `key` is that `primary_key`, and
+     there is no `via`;
+   - **N:N**: `member` is another member with a `primary_key`, and `via` is
+     a third member with exactly one foreign key to the subject's
+     `primary_key` and exactly one to `member`'s.
+
+   A member other than the subject and the item member can serve several
+   mappings. Its columns not named by a mapping are left out, like
+   `ignore`; `preserve` is not available there.
+3. **Reading the links of a title.** On the subject member, each non-blank
+   part of the heading cell, split by the column's `separator` when it has
+   one, is one link, in order; a `kind`, `relator` or `identifier` column
+   on the subject gives its part at the same place, or its one value to
+   every part. N:1 gives the one row the foreign key points to; a blank
+   reference gives no link. N:N gives one link per row of `via` whose
+   subject key is the title's, in the order of `via`'s rows. A blank
+   heading gives no link and is counted.
+4. **What a link becomes.** After the column's `trim` and `null` rules, a
+   heading goes through the clean-up MARC import applies to a heading
+   before it links it.
+   - A `contribution` link becomes a `NewContribution` of the row's record,
+     in mapping order then link order. A relator value whose lowercase form
+     is on the LC relator list is the code, and the value as written is
+     kept as the relator term when it says more, as MARC `$e` is read; any
+     other value is kept as the term.
+   - A `subject` link becomes a `NewSubject` with the mapping's kind and
+     thesaurus, or marked uncontrolled.
+   - A `place` link becomes the Instance's place of publication; several
+     are joined with ` ; ` in order, as MARC `260`/`264` `$a` are.
+   - An identifier is passed as a MARC `$0` is (an authority record link).
+
+   The store links each heading through the path every import uses: first
+   by identifiers, then by an agent or subject already beside the same
+   Work, then by kind, heading and identity. Nothing else resolves a
+   heading or creates an authority row.
+5. **Refused link rows.** A link row is refused, with its member, row number
+   and reason, when its `kind` value is not in the map (`unknown_kind`), a
+   reference points to no row (`dangling_reference`), its identifier is
+   neither an `http` or `https` IRI nor a control number of at most 64
+   printable characters (`bad_identifier`), a `kind`, `relator` or
+   `identifier` cell gives values it cannot pair with the headings (on the
+   subject member, a number of parts other than one or the heading's;
+   elsewhere, more than one value, or more than one heading in the row)
+   (`unpaired`), or the catalog command refuses the heading (`heading`,
+   with the command's reason). A title with a
+   refused link row is refused, and a page with a refused title cannot be
+   confirmed.
+6. **Outcomes.** Links are part of the record the write preview compares.
+   A title already imported is `imported` only when its stored
+   contributions (heading, kind, relator and main entry, in order), its
+   subjects (heading, kind and thesaurus, in order) and its place read the
+   same as the links; otherwise it is `differs`, naming `contribution`,
+   `subject` or `place`, and nothing is written. A `matched` title keeps
+   the stored record and gets no links. A `new` title is written with its
+   links.
+7. **Pages and the link index.** A title with more than 512 links over all
+   mappings is refused with the reason `too_many_links`. A page is at most
+   1,024 titles and ends before the title whose links would pass 16,384.
+   Links of the N:1 and N:N shapes are read through a link index beside the
+   batch, built by the first write preview as the item index is (one pass,
+   spilling within the 1 GB per analysis of ADR 0014), with the junction
+   joined to the authority member. It records the digests of the recipe and
+   of every member it read, goes with the batch, counts against its staging
+   quota, and is rebuilt when a digest differs. The stamp also covers the
+   digest of every link member and the catalog evidence read for each
+   title's links; the writer refuses the page, writing nothing, when it
+   changed.
+8. **Rehearsal.** The rehearsal also checks each link mapping against the
+   members, and counts per mapping the link rows, blank headings and
+   refused link rows, with the first refused row. A refused link row, or a
+   relator column value it cannot read (`unpaired`), makes the recipe not
+   offerable. Catalog evidence is read only by the write preview, so the
+   rehearsal never gives the reason `heading`.
+   - The rehearsal lists `links`, one entry per mapping in order, with
+     `index`, `links` (links the mapping gives), `blank`, `refused` and
+     `first_refused` (member, row and reason). A recipe without link
+     mappings has no `links`.
+   - On the subject member a link row is one heading part, at the subject
+     row. For N:1 it is one subject row with a reference: a reference to no
+     row is refused at the subject row, and a refused authority row is
+     refused at its own row, once for each title that points to it. For
+     N:N it is one row of `via` whose two references are not blank: a
+     reference to no row is refused at the `via` row, and so is a `kind`,
+     `relator` or `identifier` cell of `via`.
+   - The first refused row is the first in the order the titles' links
+     are read (subject rows for the first two shapes, `via` rows for N:N).
+   - Authority rows and junction rows count toward the rehearsal's bound on
+     key tuples held in memory.
+9. **Preview, CLI and Staff.** The CLI preview and its JSON add, per
+   mapping, the link counts and the first links of the page under their
+   titles. Staff adds a "Links" part to the recipe page, listing each
+   mapping with its role, shape, member and columns, and the decision
+   `link` for subject columns; mappings are added and changed in the
+   recipe text. The write step shows the link counts and the titles that
+   `differs` or are refused for a link, with the reason.
+10. **Search and export.** Written contributions and subjects are indexed
+    as any record's: staff and OPAC search find a title by an author or
+    subject it got from a recipe, and MARC export writes them as 1XX, 7XX
+    and 6XX, and the place in `$a` of the publication field (`260` or
+    `264`).
+
+## Keeping preserved cells and lineage
+
+Step 4m records, for every row a confirmed page writes or binds, where it
+came from and the `preserve` cells no property received.
+
+1. **Import activity.** The first confirmed page of a member creates one
+   row in `import_activities`: the batch kind, the origin, the member
+   SHA-256, the `recipe_sha256`, the engine (reader, detector definition
+   and recipe versions), the staff member who confirmed it, and the time it
+   started. Each later page of the same cursor uses the same activity; the
+   page that ends the member records the end time. The activity keeps the
+   batch and the cursor's selection digest, so one activity is open per
+   cursor; an ended activity that kept no source row is removed.
+2. **Source row.** Each row the page creates or binds (outcomes `new` and
+   `matched`) gets one row in `import_source_rows`, in the same writer
+   transaction: the activity, the Instance, the row identity (the
+   `tabular.key` external id), the SHA-256 of the row as read (every cell
+   of the member's row, in column order, before transformations), and the
+   preserved cells. Preserved cells are a JSON array of `[header, value]`
+   pairs, in column order, holding each non-blank cell of a `preserve`
+   column as read; blank cells are left out. Rows that are `imported`,
+   `differs` or `refused` write nothing here. Columns and rows of other
+   members are not kept.
+3. **Lineage on the record.** Each Instance a page creates gets one
+   `bf:AdminMetadata` with `bf:generationProcess` (the Elzevir import
+   engine and its version: a `bf:GenerationProcess` labelled
+   `Elzevir import` followed by the canonical engine JSON),
+   `bf:generationDate` (the time of the page) and `bf:derivedFrom` (a
+   `bf:AdminMetadata` whose `bf:identifiedBy` is a `bf:Local` with the
+   external id as its value, `bf:source` the system `tabular.key` and
+   `bf:assigner` the origin). A `matched` row keeps the stored
+   record's description unchanged and adds no AdminMetadata; its source
+   row still links to the Instance.
+4. **Changed source or local edit.** In the preview, a `differs` row whose
+   stored row SHA-256 equals the SHA-256 of the row now read says "edited
+   in Elzevir"; a different digest says "changed in the source". A record
+   with no stored source row (bound before step 4m) says neither. Nothing
+   is overwritten in either case.
+5. **Write review.** The preview and the confirmation list each preserved
+   header and the number of non-blank cells it will keep on this page.
+6. **Personal data.** A rehearsal makes the recipe not offerable, naming
+   the column, when more than half of the non-blank cells of a `preserve`
+   column read as one of:
+   - an e-mail address (a local part, one `@`, and a domain with a dot);
+   - a CPF with valid check digits, with or without its punctuation;
+   - a phone number written as one: a leading `+` or a bracketed area
+     code, then 8 to 13 digits in groups, that is not a valid ISBN or
+     ISSN.
+
+   The reason is shown with the column name and no cell values. Changing
+   the column to `ignore` makes the recipe offerable again. The rule is a
+   detector definition under ADR 0013 and has fixtures for each kind and
+   for the ISBN and ISSN exclusions. It is part of definition
+   `identifiers-3` ([structural inventory](structural-inventory.md#definition-identifiers-3)),
+   so a recipe that names `identifiers-2` is refused as made by another
+   engine and has to be drafted again. The rehearsal lists the refused columns as
+   `personal`, each with its position and header.
+7. **Staff display.** The staff record view shows an "Import origin"
+   panel for an Instance that has source rows: per row, the activity's
+   date and staff member, the origin, the row identity and the preserved
+   cells, as text. It needs the cataloguing permission. The OPAC, OAI-PMH,
+   SRU, Z39.50, SIP2 and the public API never read these tables, and the
+   catalog search index does not include preserved cells. The panel sits
+   beside History in the record's toolbar, for the family's first
+   Instance, and is read from `GET /equipe/acervo/instancia/{id}/origem`
+   (newest import first, at most 64 rows, `Cache-Control: no-store`); an
+   Instance with no source row says so.
+8. **Export.** Staff MARC export writes each preserved cell as a field 887
+   with blank indicators, `$a` holding `header: value` and `$2`
+   `elzevir-import`, after the record's other fields. Staff RDF export
+   writes the AdminMetadata of point 3. A MARC import of a field 887 whose
+   `$2` is `elzevir-import` reads it back as a preserved cell (the text
+   before the first `: ` is the header), so export and import round trip.
+   Public exports leave field 887 and the AdminMetadata out.
+   - The staff exports are the record's MARC21 and MARCXML download, the
+     batch export of selected families and the command-line export. UNIMARC
+     has no field 887, so its exports write none.
+   - The web downloads write field 887 only for a session with the
+     cataloguing permission, as the "Import origin" panel does.
+   - The cells come from every source row of the Instance, newest import
+     first, each row's cells in column order. A cell the record already
+     carries as a field 887 is not written twice.
+   - A MARC import keeps a field 887 in the stored source record, like any
+     field the mapping does not read, so it creates no source row. Each later
+     export writes it again unchanged.
+   - The MARCXML kept of a deleted Instance leaves field 887 out: the cells
+     go with the Instance (point 9).
+   - The AdminMetadata of point 3 is part of the Instance description, so the
+     staff RDF export writes it. No MARC21 field carries its generation
+     process, date or source row.
+9. **Lifetime.** Source rows live as long as their Instance: deleting the
+   Instance deletes them in the same transaction, and an activity with no
+   source rows left is deleted with the last one. Cancelling, confirming or
+   expiring a batch never touches activities or source rows.
+10. **Batch retention.** `elzevir.toml` has an `[import]` table with
+    `batch_retention_days` and `source_set_retention_days`, each a whole
+    number of days from 1 to 365, default 30.
+    - A catalog or table batch is removed on confirmation, as today, or
+      when it has had no activity for `batch_retention_days`.
+    - A source set is removed when it has had no activity for
+      `source_set_retention_days`. While a recipe cursor on it is open,
+      the last committed page counts as activity.
+    - Activity is staging, a preview, an edit, a rehearsal or a
+      confirmed page.
+    - The scheduler runs the removal once a day; it uses the same lock as
+      cancellation and skips a batch that is being read.
+    - Implementation: the server tries ten minutes after it starts and then
+      every hour, and removes once per day in the library's time zone; a try
+      that finds the batches held by a command is repeated the next hour.
+      Last activity is when the batch's manifest or stored recipe was last
+      written: staging, a preview (also of a source set), an edit and a
+      confirmed page rewrite the manifest, and a rehearsal the stored
+      recipe. A batch goes as a cancellation takes it (closed, then its
+      files removed). A batch whose confirmation was interrupted stays until
+      an operator acknowledges it, and a manifest that cannot be read stays
+      as it is. The log event `import.batches_expired` counts the batches
+      removed, the source sets left because a review reads them, and the
+      removals that failed.
+    - Each batch page shows the date it will be removed.
+    - Implementation: the Staff draft page, the source set page and the
+      list of the operator's batches show "Removed on (date) if nobody
+      works on it before then", the date being the last activity plus the
+      retention, in the library's time zone. A batch whose confirmation
+      was interrupted shows no date, since the removal leaves it. The
+      command line shows none, since no daily removal runs there.
+    - Staff with the source inventory permission can list every
+      operator's staged batches, with owner, kind, size, last activity and
+      removal date, and cancel any of them; the cancellation is recorded
+      in `audit_log`.
+    - Implementation: the Staff page `/equipe/acervo/importar/todos`,
+      linked from the import page, lists every staged batch with the
+      operator's login (or "Account removed"), its format and state, its
+      size on disk, its last activity and its removal date. Without the
+      permission the page and its form answer as unknown pages. A cancel
+      checks the revision the list showed, so a batch worked on since is
+      kept. A batch whose confirmation was interrupted cannot be cancelled
+      there, since only its operator can check the catalog and acknowledge
+      it. The writer first records `import.batch_cancelled` with the
+      batch, its owner, its format and its size, never its contents, and
+      the batch then goes as a cancellation takes it. The store checks the
+      remover's current permissions both before the list and when it
+      writes the record.
+11. **Quota.** Today's staging limits (10 batches and 4 GiB) apply to each
+    operator instead of the whole library. The library as a whole keeps a
+    ceiling of 16 GiB of staged batches; staging past either limit is
+    refused with the limit named.
+12. **Migration.** One migration adds `import_activities` and
+    `import_source_rows`, with indexes on the Instance and on the row
+    identity, and its rewind file. Records imported before step 4m get no
+    lineage.
+
+## Out of scope for versions 1 to 3
+
+Holdings statements, item status (lost, damaged, withdrawn), loans and
+their history, notes on Items, more than one item member, patrons (increment 3),
+Hubs, JSON and SQL members, transformations other than `trim`, `null` and
+`separator`, updating a record or an Item that `differs`, and keeping
+columns or rows of members other than the subject and item members.
+For links (ADR 0019): `preserve` on link members, authority records with
+their own data beyond the heading and one identifier, relator lists other
+than the LC list, Work-to-Work relations, more than one subject member, and
+proposing link mappings from evidence.

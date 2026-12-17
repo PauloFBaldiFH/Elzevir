@@ -281,5 +281,4 @@ fn lists_dates_and_notes_come_as_written_and_long_notes_are_cut() {
         }
     );
     assert_eq!(read.shortened_notes, 1);
-    assert_eq!(read.routing_notes, [2]);
 }

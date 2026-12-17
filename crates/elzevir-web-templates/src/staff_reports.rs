@@ -98,6 +98,18 @@ pub struct StudioCirculation<'a> {
     pub can_export: bool,
 }
 
+/// Local request for an unsaved comparison in the ordinary Studio editor.
+#[derive(Template)]
+#[template(path = "studio_guided.html")]
+pub struct GuidedReport<'a> {
+    /// Interface language.
+    pub t: &'a I18n,
+    /// Session form token.
+    pub csrf: &'a str,
+    /// Show help for an unsupported request without echoing the input.
+    pub refused: bool,
+}
+
 /// Choose a report template and its starting branch.
 #[derive(Template)]
 #[template(path = "report_templates.html")]
@@ -134,6 +146,18 @@ pub struct StudioFundOrders<'a> {
     pub table: Option<ReportTable>,
 }
 
+/// Runtime inputs for the editor's financial projection.
+pub struct FundParameters<'a> {
+    /// Budget ID, description and start date.
+    pub budgets: Vec<(i64, String, String)>,
+    /// Budget selected for this run.
+    pub selected: Option<i64>,
+    /// Literal prefix of eligible codes.
+    pub prefix: &'a str,
+    /// Decimal parameter in the operator's language.
+    pub amount: &'a str,
+}
+
 /// Staff report designer.
 #[derive(Template)]
 #[template(path = "report_studio.html")]
@@ -144,17 +168,19 @@ pub struct ReportStudio<'a> {
     pub sql_sources: String,
     /// Activity threshold, with an end date only for circulation events.
     pub period: Option<(String, Option<String>)>,
+    /// Inputs for fund totals only.
+    pub funds: Option<FundParameters<'a>>,
     /// Block version used by this source dictionary.
     pub source_version: u8,
     /// Field used to initialize comparisons and group the full count.
     pub default_field: &'static str,
     /// Description of the source population.
     pub grain_label: &'static str,
-    /// Field identifiers, Fluent keys, nullability and integer comparison support.
+    /// Field identifiers, Fluent keys, nullability and parameter comparison support.
     pub fields: Vec<(&'static str, &'static str, bool, bool)>,
     /// Relationship operators, target identifiers and Fluent labels for the button and ID input.
-    pub membership_filters: Vec<(&'static str, &'static str, &'static str, &'static str)>,
-    /// Block identifiers, Fluent labels and SQL symbols for integer comparisons.
+    pub membership_filters: Vec<(&'static str, String, &'static str, &'static str)>,
+    /// Block identifiers, Fluent labels and SQL symbols for field comparisons.
     pub comparisons: Vec<(&'static str, &'static str, &'static str, bool)>,
     /// Open definition or zero for a new draft.
     pub id: i64,
@@ -210,6 +236,8 @@ pub struct ReportStudio<'a> {
     pub scope: StudioScope,
     /// Matching entities by binary dimension from one full inventory snapshot.
     pub matching_items: Option<SourceCounts>,
+    /// Localized notes for the last authorized circulation preview only.
+    pub circulation_notes: Vec<String>,
     /// Rendered preview, preserving SQL NULL as a separate value.
     pub result: Option<StudioResult>,
 }
@@ -264,6 +292,11 @@ impl SourceCounts {
 
     fn chart(&self, dimension: &str) -> (&'static str, [(&'static str, u64); 2]) {
         let (caption, zero, one) = match dimension {
+            "related_has_items" => (
+                "studio-relation-chart",
+                "studio-related-no-items",
+                "studio-related-with-items",
+            ),
             "is_first" => (
                 "studio-language-chart",
                 "studio-language-subsequent",

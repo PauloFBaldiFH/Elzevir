@@ -1,0 +1,1720 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+
+/*
+ * Landing page for https://elzevir.app/ (English at /, pt-BR at /pt-br/).
+ * One dark theme. The colors are the product's own dark theme tokens
+ * (crates/elzevir-web/assets/elzevir.css), so the page and the screens it
+ * shows read as the same thing. No web fonts. Two scripts: cords.js draws the
+ * cords of the live catalog examples, and copy.js runs the copy buttons of the
+ * command boxes.
+ */
+
+:root {
+  color-scheme: dark;
+
+  --ink: #0b1120;
+  --canvas: #0d1118;
+  --canvas-dot: #263041;
+  --surface: #121c2d;
+  --line: #263347;
+  --line-strong: #42526a;
+  --line-control: #64748b;
+  --text: #e6e9ef;
+  --muted: #a3abba;
+  --teal: #5eead4;
+  --on-teal: #042f2e;
+
+  /* Entity colors of the cataloging canvas. */
+  --auth: #d8b4fe;
+  --auth-bg: #2a1a3d;
+  --auth-line: #7e22ce;
+  --work: #93c5fd;
+  --work-bg: #172338;
+  --work-line: #2563eb;
+  --inst: #86efac;
+  --inst-bg: #14301f;
+  --inst-line: #16a34a;
+  --item: #cbd5e1;
+  --item-bg: #1e2533;
+  --item-line: #64748b;
+  --cord: #94a3b8;
+  --cord-auth: #c084fc;
+  --cord-label-bg: #151b26;
+  --cord-label-line: #334155;
+
+  /* Live catalog examples: the remaining colors of the product's blocks. */
+  --card: #151b26;
+  --auth-pill: #3b2157;
+  --hub: #cbd5e1;
+  --hub-bg: #1e2533;
+  --hub-line: #64748b;
+  --hub-pill: #334155;
+  --work-pill: #1e3a8a;
+  --inst-pill: #14532d;
+  --ok: #4ade80;
+  --ok-bg: #14301f;
+  --ok-text: #bbf7d0;
+  --found: #fde047;
+  --cord-quiet: #64748b;
+  --cord-label-text: #cbd5e1;
+
+  /* Old-style serif for headings: the type genre the name Elzevir stands for. */
+  --display: "Palatino Linotype", Palatino, "Book Antiqua", "URW Palladio L", P052, "Noto Serif", Georgia, serif;
+  --body: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+
+  --page: 72rem;
+  --measure: 38rem;
+  --gutter: clamp(1.25rem, 4vw, 2.5rem);
+  --section: clamp(3.5rem, 8vw, 6.5rem);
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  font-size: 106.25%;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  html {
+    scroll-behavior: smooth;
+  }
+}
+
+body {
+  margin: 0;
+  background: var(--ink);
+  color: var(--text);
+  font-family: var(--body);
+  line-height: 1.6;
+}
+
+img,
+svg,
+picture {
+  display: block;
+  max-width: 100%;
+}
+
+img {
+  height: auto;
+}
+
+/* Zero specificity, so the flow rule for sections can set margins. */
+:where(h1, h2, h3, p, ol, ul, dl, dd, figure, pre, table) {
+  margin: 0;
+}
+
+h1,
+h2,
+h3 {
+  font-family: var(--display);
+  font-weight: 400;
+  text-wrap: balance;
+}
+
+h1 {
+  max-width: 19ch;
+  font-size: clamp(2.15rem, 1.2rem + 4.8vw, 4.25rem);
+  line-height: 1.06;
+  letter-spacing: -0.012em;
+}
+
+:lang(pt-BR) h1 {
+  max-width: 22ch;
+}
+
+h2 {
+  max-width: 24ch;
+  font-size: clamp(1.85rem, 1.3rem + 2.1vw, 2.6rem);
+  line-height: 1.14;
+  letter-spacing: -0.008em;
+}
+
+h3 {
+  font-size: 1.35rem;
+  line-height: 1.25;
+}
+
+a {
+  color: var(--teal);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.2em;
+}
+
+a:hover {
+  text-decoration-thickness: 2px;
+}
+
+:focus-visible {
+  outline: 2px solid var(--teal);
+  outline-offset: 3px;
+  border-radius: 4px;
+}
+
+::selection {
+  background: var(--teal);
+  color: var(--on-teal);
+}
+
+code {
+  font-family: var(--mono);
+  font-size: 0.88em;
+}
+
+pre code {
+  font-size: inherit;
+}
+
+:not(pre) > code {
+  padding: 0.1em 0.35em;
+  border-radius: 4px;
+  background: var(--surface);
+}
+
+.wrap {
+  max-width: var(--page);
+  margin-inline: auto;
+  padding-inline: var(--gutter);
+}
+
+.prose > * + * {
+  margin-top: 1.1em;
+}
+
+.prose {
+  max-width: var(--measure);
+}
+
+.nowrap {
+  white-space: nowrap;
+}
+
+/* For text that only assistive technology should read. */
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.skip {
+  position: absolute;
+  left: max(var(--gutter), calc((100vw - var(--page)) / 2 + var(--gutter)));
+  top: -4rem;
+  z-index: 10;
+  padding: 0.6rem 0.9rem;
+  border-radius: 8px;
+  background: var(--teal);
+  color: var(--on-teal);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.skip:focus {
+  top: 0.75rem;
+}
+
+/* Header */
+
+.site-header .wrap {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1.5rem;
+  padding-block: 1.1rem;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  color: var(--text);
+  font-family: var(--display);
+  font-size: 1.6rem;
+  line-height: 1;
+  text-decoration: none;
+}
+
+.brand img {
+  width: 2.5rem;
+  height: 2.5rem;
+}
+
+.site-nav {
+  display: none;
+  flex-wrap: wrap;
+  gap: 0.25rem 1.4rem;
+  margin-left: 1rem;
+}
+
+.site-nav a,
+.site-tools a {
+  color: var(--muted);
+  font-size: 0.94rem;
+  text-decoration: none;
+}
+
+.site-nav a:hover,
+.site-tools a:hover {
+  color: var(--text);
+  text-decoration: underline;
+}
+
+.site-tools {
+  display: flex;
+  align-items: center;
+  gap: 1.25rem;
+  margin-left: auto;
+}
+
+@media (min-width: 66rem) {
+  .site-nav {
+    display: flex;
+  }
+}
+
+/* Hero */
+
+.hero {
+  padding-top: clamp(2.5rem, 7vw, 5.5rem);
+}
+
+.lead {
+  max-width: 36rem;
+  margin-top: 1.5rem;
+  font-size: 1.22rem;
+  line-height: 1.5;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  margin-top: 2rem;
+}
+
+.button {
+  display: inline-block;
+  padding: 0.68rem 1.15rem;
+  border: 1px solid var(--teal);
+  border-radius: 8px;
+  background: var(--teal);
+  color: var(--on-teal);
+  font-weight: 600;
+  line-height: 1.3;
+  text-decoration: none;
+}
+
+.button:hover {
+  background: #99f6e4;
+  border-color: #99f6e4;
+}
+
+.button-quiet {
+  border-color: var(--line-control);
+  background: transparent;
+  color: var(--text);
+}
+
+.button-quiet:hover {
+  border-color: var(--text);
+  background: transparent;
+}
+
+.release-note {
+  max-width: var(--measure);
+  margin-top: 1.25rem;
+  color: var(--muted);
+  font-size: 0.94rem;
+}
+
+/* The dotted band is the product's cataloging canvas. */
+
+.canvas-band {
+  border-block: 1px solid var(--line);
+  background-color: var(--canvas);
+  background-image: radial-gradient(var(--canvas-dot) 1px, transparent 1px);
+  background-size: 22px 22px;
+}
+
+.hero-shot {
+  margin-top: clamp(2.5rem, 6vw, 4.5rem);
+  padding-block: clamp(1.25rem, 4vw, 2.75rem);
+}
+
+figcaption {
+  max-width: var(--measure);
+  margin-top: 0.9rem;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+/*
+ * Live catalog examples: the cataloging canvas and the catalog listing.
+ *
+ * The markup and the class names are the product's own (the staff catalog
+ * template and crates/elzevir-web/assets/elzevir.css), so the product's cord
+ * module, copied to cords.js, draws the cords here as it does there. The
+ * rules for the product's class names are scoped to .catalog-demo. The sizes
+ * are the product's in rem, so they follow this page's root size, which is a
+ * little larger than the product's. Below 75rem the canvas stacks its blocks,
+ * as the product does on a narrow screen, and the script draws no cords.
+ */
+
+.sprite {
+  position: absolute;
+  width: 0;
+  height: 0;
+  overflow: hidden;
+}
+
+.catalog-demo {
+  color: var(--text);
+  font-family: var(--body);
+  line-height: 1.5;
+}
+
+/* Icons sit in the text line; the page's own rule makes every svg a block. */
+.catalog-demo svg:not(.cords) {
+  display: inline-block;
+  flex: none;
+  max-width: none;
+}
+
+.catalog-demo .signal-available {
+  --signal-bg: var(--ok-bg);
+  --signal-line: var(--ok);
+  --signal-text: var(--ok-text);
+}
+
+/* The canvas: one column of blocks for each kind of record. */
+
+.catalog-demo .family-grid {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  align-items: start;
+  padding: 16px 0 26px;
+}
+
+.hero-shot .family-grid {
+  padding: 0;
+}
+
+/*
+ * The product's canvas takes the whole window, so the one in the hero is wider
+ * than the text column. Its caption stays in line with the text above it.
+ */
+.hero-shot > .wrap {
+  max-width: 88rem;
+}
+
+.hero-shot figcaption {
+  margin-inline-start: max(0px, calc((100% - (var(--page) - 2 * var(--gutter))) / 2));
+}
+
+.catalog-demo .track {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+
+.catalog-demo .track-auth {
+  flex-flow: row wrap;
+}
+
+.catalog-demo .track-auth > .col-header {
+  flex-basis: 100%;
+}
+
+.catalog-demo .track-auth > .card {
+  flex: 1 1 8rem;
+}
+
+.catalog-demo .family-grid.no-hub > .track-hub {
+  display: none;
+}
+
+.catalog-demo .track-editions {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  align-items: start;
+}
+
+.catalog-demo .track-editions > * {
+  min-width: 0;
+}
+
+/* Stacked, the items follow their edition under one heading. */
+.catalog-demo .track-editions > .col-header + .col-header {
+  display: none;
+}
+
+.catalog-demo .col-header {
+  margin-bottom: -2px;
+  padding: 0 2px;
+  color: var(--muted);
+  font-size: 0.71rem;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.catalog-demo .card {
+  position: relative;
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 12px 14px;
+  border: 2px solid var(--card-line);
+  border-radius: 14px;
+  background: linear-gradient(to bottom, var(--card-tint), var(--card) 40px);
+  box-shadow: 0 4px 14px -2px rgb(15 23 42 / 0.07), 0 1px 3px rgb(15 23 42 / 0.05);
+  font-size: 0.81rem;
+  overflow-wrap: break-word;
+}
+
+.catalog-demo .card-auth {
+  --card-line: var(--auth-line);
+  --card-tint: var(--auth-bg);
+  --pill-bg: var(--auth-pill);
+  --pill-text: var(--auth);
+}
+
+.catalog-demo .card-hub {
+  --card-line: var(--hub-line);
+  --card-tint: var(--hub-bg);
+  --pill-bg: var(--hub-pill);
+  --pill-text: var(--hub);
+  border-style: dashed;
+}
+
+.catalog-demo .card-work {
+  --card-line: var(--work-line);
+  --card-tint: var(--work-bg);
+  --pill-bg: var(--work-pill);
+  --pill-text: var(--work);
+}
+
+.catalog-demo .card-instance {
+  --card-line: var(--inst-line);
+  --card-tint: var(--inst-bg);
+  --pill-bg: var(--inst-pill);
+  --pill-text: var(--inst);
+}
+
+.catalog-demo .card-top {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+  margin-bottom: 10px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid rgb(148 163 184 / 0.2);
+}
+
+.catalog-demo .entity-pill {
+  min-width: 0;
+  overflow: hidden;
+  padding: 2px 8px;
+  border-radius: 6px;
+  background: var(--pill-bg);
+  color: var(--pill-text);
+  font-size: 0.65rem;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  text-overflow: ellipsis;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.catalog-demo .entity-pill .badge-icon {
+  width: 12px;
+  height: 12px;
+  margin-right: 4px;
+  vertical-align: -2px;
+}
+
+.catalog-demo .field-row,
+.catalog-demo .summary-row {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.catalog-demo .field-label {
+  color: var(--muted);
+  font-size: 0.65rem;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+}
+
+.catalog-demo .field-value {
+  color: var(--text);
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+
+.catalog-demo .title-main {
+  font-size: 0.93rem;
+  font-weight: 700;
+}
+
+.catalog-demo .card-hub .title-main {
+  font-size: 0.85rem;
+  line-height: 1.3;
+}
+
+.catalog-demo .call-number {
+  font-variant-numeric: tabular-nums;
+}
+
+.catalog-demo .card-summary {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px 14px;
+  min-width: 0;
+}
+
+.catalog-demo .chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 2px;
+}
+
+.catalog-demo .chip {
+  display: inline-block;
+  max-width: 100%;
+  padding: 2px 9px;
+  border: 1px solid var(--auth-line);
+  border-radius: 999px;
+  background: var(--auth-bg);
+  color: var(--auth);
+  font-size: 0.74rem;
+  font-weight: 500;
+}
+
+.catalog-demo .card .chip {
+  font-size: 0.7rem;
+}
+
+.catalog-demo .chip .badge-icon {
+  width: 14px;
+  height: 14px;
+  margin-right: 4px;
+  vertical-align: -2px;
+}
+
+.catalog-demo .chip-qualifier {
+  font-size: 0.85em;
+  opacity: 0.75;
+}
+
+.catalog-demo .instance-body {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+}
+
+.catalog-demo .field-list {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.catalog-demo .cover-stack {
+  position: relative;
+  display: block;
+  flex: none;
+}
+
+.catalog-demo .card-cover {
+  width: 54px;
+  height: 80px;
+}
+
+.catalog-demo .compact-cover {
+  width: 48px;
+  height: 68px;
+}
+
+.catalog-demo .cover-picture {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  max-width: none;
+  height: 100%;
+  border-radius: 4px;
+  object-fit: contain;
+  object-position: top;
+}
+
+/* Items: one pill for each copy, colored by its status. */
+
+.catalog-demo .items-stack {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(10rem, 1fr));
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.catalog-demo .items-summary {
+  display: flex;
+  flex-wrap: wrap;
+  grid-column: 1 / -1;
+  gap: 4px 10px;
+  align-items: center;
+  color: var(--muted);
+  font-size: 0.78rem;
+}
+
+.catalog-demo .items-summary strong {
+  color: var(--text);
+}
+
+.catalog-demo .signal-count {
+  display: inline-flex;
+  align-items: center;
+  color: var(--signal-text);
+  font-weight: 600;
+}
+
+.catalog-demo .signal-icon {
+  width: 14px;
+  height: 14px;
+  margin-right: 3px;
+  color: var(--signal-line);
+  vertical-align: -2px;
+}
+
+.catalog-demo .item-pill {
+  position: relative;
+  z-index: 3;
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  min-width: 0;
+  padding: 7px 9px;
+  border: 1.5px solid var(--signal-line);
+  border-radius: 10px;
+  background: var(--signal-bg);
+  box-shadow: 0 2px 5px rgb(15 23 42 / 0.04);
+  color: var(--signal-text);
+  font-size: 0.73rem;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+
+.catalog-demo .item-icon {
+  width: 16px;
+  height: 16px;
+  color: var(--signal-line);
+}
+
+.catalog-demo .item-pill-text,
+.catalog-demo .compact-pill-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Cords: cords.js adds the svg and sizes it to the canvas. */
+
+.catalog-demo .cords {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  max-width: none;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.catalog-demo .cord-path {
+  fill: none;
+  stroke: var(--cord-quiet);
+  stroke-width: 2;
+}
+
+.catalog-demo .cord-path.primary {
+  stroke: var(--cord);
+  stroke-width: 2.2;
+}
+
+.catalog-demo .cord-path.dashed {
+  stroke: var(--cord-auth);
+  stroke-dasharray: 5 4;
+}
+
+.catalog-demo .cord-port {
+  fill: var(--work);
+  stroke: var(--card);
+  stroke-width: 2;
+}
+
+.catalog-demo .cord-port.auth {
+  fill: var(--auth);
+}
+
+.catalog-demo .cord-label-bg {
+  fill: var(--cord-label-bg);
+  stroke: var(--cord-label-line);
+  stroke-width: 1;
+}
+
+/* cords.js measures each label at this size and weight. */
+.catalog-demo .cord-label-text {
+  fill: var(--cord-label-text);
+  font: 600 11px var(--body);
+}
+
+/* Pointing at a block lights its chain and fades the rest (cords.js). */
+
+.catalog-demo .family-grid[data-lit] .card[data-level]:not(.lit),
+.catalog-demo .family-grid[data-lit] .item-pill:not(.lit) {
+  opacity: 0.45;
+}
+
+.catalog-demo .family-grid[data-lit] .card.lit {
+  border-color: var(--pill-text);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--pill-text) 22%, transparent), 0 4px 14px -2px rgb(15 23 42 / 0.07);
+}
+
+.catalog-demo .family-grid[data-lit] .cords [data-from]:not(.lit) {
+  opacity: 0.18;
+}
+
+.catalog-demo .family-grid[data-lit] .cord-path.lit {
+  stroke-width: 3;
+}
+
+/* The listing: one row for each record, which opens the record's canvas. */
+
+.demo-listing {
+  padding: 4px 10px;
+  border: 1px solid var(--line-strong);
+  border-radius: 14px;
+  background-color: var(--canvas);
+  background-image: radial-gradient(var(--canvas-dot) 1px, transparent 1px);
+  background-size: 22px 22px;
+}
+
+.catalog-demo .family-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  margin: 10px 0;
+  overflow: hidden;
+  border: 1.5px solid var(--work-line);
+  border-radius: 10px;
+  background: var(--card);
+  box-shadow: 0 1px 4px rgb(15 23 42 / 0.04);
+  cursor: pointer;
+  list-style: none;
+}
+
+.catalog-demo .family-row::-webkit-details-marker {
+  display: none;
+}
+
+.catalog-demo .family-row:hover {
+  border-color: var(--work);
+  box-shadow: 0 4px 14px rgb(37 99 235 / 0.08);
+}
+
+.catalog-demo .family-row:focus-visible {
+  outline-offset: 2px;
+  border-radius: 10px;
+}
+
+.catalog-demo .compact-work {
+  --pill-bg: var(--work-pill);
+  --pill-text: var(--work);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  padding: 12px 14px;
+  border-bottom: 1px solid var(--line);
+}
+
+.catalog-demo .compact-work-top {
+  display: flex;
+  gap: 7px;
+  align-items: center;
+  min-width: 0;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--line);
+  border-bottom-color: color-mix(in srgb, var(--line) 60%, transparent);
+}
+
+.catalog-demo .row-icon {
+  width: 18px;
+  height: 18px;
+  color: var(--muted);
+}
+
+.catalog-demo .row-class {
+  margin-left: auto;
+  font-size: 0.8rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.catalog-demo .row-title {
+  font-size: 1rem;
+  line-height: 1.3;
+}
+
+.catalog-demo .row-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  color: var(--muted);
+  font-size: 0.74rem;
+}
+
+.catalog-demo .row-meta strong,
+.catalog-demo .compact-meta strong {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.catalog-demo .row-shape {
+  color: var(--muted);
+  font-size: 0.82rem;
+}
+
+.catalog-demo .row-agents {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.catalog-demo .chip-agent {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.catalog-demo .compact-editions {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  padding: 10px 12px;
+  background: var(--card);
+  background: color-mix(in srgb, var(--card) 97%, var(--muted));
+}
+
+.catalog-demo .compact-instance {
+  --pill-bg: var(--inst-pill);
+  --pill-text: var(--inst);
+  display: grid;
+  grid-template-columns: 48px minmax(0, 1fr);
+  gap: 13px;
+  align-items: start;
+  padding: 10px 13px;
+  border: 1.5px solid var(--inst-line);
+  border-radius: 8px;
+  background: var(--card);
+  box-shadow: 0 0 0 1px var(--found);
+}
+
+.catalog-demo .compact-instance-body {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  font-size: 0.78rem;
+}
+
+.catalog-demo .compact-instance-head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+  padding-bottom: 4px;
+  border-bottom: 1px solid var(--line);
+  border-bottom-color: color-mix(in srgb, var(--line) 60%, transparent);
+  font-size: 0.85rem;
+}
+
+.catalog-demo .compact-instance-head .badge-icon {
+  width: 14px;
+  height: 14px;
+  color: var(--inst);
+}
+
+.catalog-demo .muted {
+  color: var(--muted);
+}
+
+.catalog-demo .compact-responsibility {
+  font-size: 0.74rem;
+}
+
+.catalog-demo .compact-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 12px;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
+.catalog-demo .mono {
+  color: var(--text);
+  font-family: var(--mono);
+}
+
+.catalog-demo .compact-items {
+  display: flex;
+  flex-direction: column;
+  grid-column: 1 / -1;
+  gap: 4px;
+  min-width: 0;
+}
+
+.catalog-demo .compact-items .items-summary {
+  padding: 0 2px 3px;
+  font-size: 0.74rem;
+}
+
+.catalog-demo .compact-pill-row {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  min-width: 0;
+}
+
+.catalog-demo .compact-pill {
+  display: flex;
+  flex: 1;
+  gap: 6px;
+  align-items: center;
+  min-width: 0;
+  padding: 4px 9px;
+  border: 1px solid var(--signal-line);
+  border-radius: 6px;
+  background: var(--signal-bg);
+  color: var(--signal-text);
+  font-family: var(--mono);
+  font-size: 0.72rem;
+  font-weight: 600;
+}
+
+/* An open row keeps only its heading line above the canvas it opened. */
+
+.catalog-demo .family-focus[open] > .family-row {
+  grid-template-columns: minmax(0, 1fr);
+  border-color: var(--work);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--work) 18%, transparent);
+}
+
+.catalog-demo .family-focus[open] > .family-row .compact-editions,
+.catalog-demo .family-focus[open] > .family-row .row-agents,
+.catalog-demo .family-focus[open] > .family-row .row-shape,
+.catalog-demo .family-focus[open] > .family-row .row-meta {
+  display: none;
+}
+
+.catalog-demo .family-focus[open] > .family-row .compact-work {
+  border: 0;
+}
+
+/* On a mid-width screen a block is wide enough for two columns of fields. */
+@media (min-width: 34rem) and (max-width: 74.99rem) {
+  .catalog-demo dl.card-summary {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .catalog-demo .summary-chips {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (min-width: 52rem) {
+  .demo-listing {
+    padding-inline: 14px;
+  }
+
+  .catalog-demo .family-row {
+    grid-template-columns: minmax(18rem, 23rem) minmax(0, 1fr);
+  }
+
+  .catalog-demo .compact-work {
+    border-right: 1px solid var(--line);
+    border-bottom: 0;
+  }
+}
+
+@media (min-width: 64rem) {
+  .catalog-demo .compact-instance {
+    grid-template-columns: 48px minmax(0, 1.2fr) minmax(0, 1fr);
+  }
+
+  .catalog-demo .compact-items {
+    grid-column: auto;
+  }
+}
+
+/*
+ * From here the canvas has room for its columns, and the cords are drawn. Any
+ * narrower and the pills and field labels of the narrow columns are cut short.
+ */
+@media (min-width: 75rem) {
+  .catalog-demo .family-grid {
+    grid-template-columns: 0.95fr 0.8fr 1.5fr 1.65fr 1.3fr;
+    gap: 56px;
+  }
+
+  .catalog-demo .family-grid.no-hub {
+    grid-template-columns: 0.95fr 1.5fr 1.65fr 1.3fr;
+  }
+
+  .catalog-demo .track-auth {
+    flex-flow: column nowrap;
+  }
+
+  .catalog-demo .track-auth > .col-header,
+  .catalog-demo .track-auth > .card {
+    flex: none;
+  }
+
+  /* The edition and its items share the last two columns of the canvas. */
+  .catalog-demo .track-editions {
+    grid-column: span 2;
+    grid-template-columns: 1.65fr 1.3fr;
+    grid-template-columns: subgrid;
+    gap: 12px 56px;
+  }
+
+  .catalog-demo .track-editions > .col-header + .col-header {
+    display: block;
+  }
+
+  .catalog-demo .items-stack {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* Sections */
+
+.section {
+  padding-block: var(--section);
+}
+
+/* Default space between the parts of a section; classes below override it. */
+:where(.section > .wrap > * + *) {
+  margin-top: 1.5rem;
+}
+
+.split {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 2.5rem;
+}
+
+@media (min-width: 64rem) {
+  .split {
+    grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
+    gap: 4.5rem;
+    align-items: start;
+  }
+}
+
+.facts {
+  max-width: var(--measure);
+  border-top: 1px solid var(--line);
+}
+
+.facts > div {
+  display: grid;
+  grid-template-columns: 8.5rem minmax(0, 1fr);
+  gap: 1rem;
+  padding-block: 0.7rem;
+  border-bottom: 1px solid var(--line);
+}
+
+.facts dt {
+  color: var(--muted);
+  font-size: 0.9rem;
+  line-height: 1.6;
+}
+
+.facts dd {
+  font-size: 0.94rem;
+}
+
+/* BIBFRAME chain: four blocks joined by cords, as on the cataloging canvas. */
+
+.chain {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  max-width: 30rem;
+  margin-top: 2.75rem;
+}
+
+.block {
+  position: relative;
+  padding: 1rem 1.1rem 1.15rem;
+  border: 2px solid var(--block-line);
+  border-radius: 12px;
+  background: var(--block-bg);
+}
+
+.block h3 {
+  color: var(--block-ink);
+}
+
+.block p {
+  margin-top: 0.5rem;
+  font-size: 0.94rem;
+  line-height: 1.5;
+}
+
+.block-auth {
+  --block-ink: var(--auth);
+  --block-bg: var(--auth-bg);
+  --block-line: var(--auth-line);
+}
+
+.block-work {
+  --block-ink: var(--work);
+  --block-bg: var(--work-bg);
+  --block-line: var(--work-line);
+}
+
+.block-inst {
+  --block-ink: var(--inst);
+  --block-bg: var(--inst-bg);
+  --block-line: var(--inst-line);
+}
+
+.block-item {
+  --block-ink: var(--item);
+  --block-bg: var(--item-bg);
+  --block-line: var(--item-line);
+}
+
+.cord {
+  --cord-ink: var(--cord);
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  height: 4.25rem;
+}
+
+.cord-auth {
+  --cord-ink: var(--cord-auth);
+}
+
+.cord svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.cord path {
+  fill: none;
+  stroke: var(--cord-ink);
+  stroke-width: 2;
+  vector-effect: non-scaling-stroke;
+}
+
+.cord-auth path {
+  stroke-dasharray: 5 5;
+}
+
+.cord .cord-across {
+  display: none;
+}
+
+/* Ports: the dots where a cord meets a block. */
+
+.cord::before,
+.cord::after {
+  content: "";
+  position: absolute;
+  z-index: 1;
+  width: 0.7rem;
+  height: 0.7rem;
+  border: 2px solid var(--canvas);
+  border-radius: 50%;
+  background: var(--cord-ink);
+}
+
+.cord::before {
+  top: -0.35rem;
+  left: calc(35% - 0.35rem);
+}
+
+.cord::after {
+  bottom: -0.35rem;
+  left: calc(65% - 0.35rem);
+}
+
+.cord span:not(.visually-hidden) {
+  position: relative;
+  z-index: 2;
+  padding: 0.05rem 0.5rem;
+  border: 1px solid var(--cord-label-line);
+  border-radius: 6px;
+  background: var(--cord-label-bg);
+  color: var(--item);
+  font-size: 0.8rem;
+  white-space: nowrap;
+}
+
+@media (min-width: 75rem) {
+  .chain {
+    grid-template-columns: minmax(0, 1fr) 6rem minmax(0, 1fr) 6rem minmax(0, 1fr) 6rem minmax(0, 1fr);
+    max-width: none;
+  }
+
+  .block {
+    padding-inline: 0.8rem;
+  }
+
+  .cord {
+    flex-direction: column;
+    height: auto;
+    min-height: 9rem;
+  }
+
+  .cord .cord-across {
+    display: block;
+  }
+
+  .cord .cord-down {
+    display: none;
+  }
+
+  .cord::before {
+    top: calc(35% - 0.35rem);
+    left: -0.35rem;
+  }
+
+  .cord::after {
+    top: calc(65% - 0.35rem);
+    bottom: auto;
+    left: auto;
+    right: -0.35rem;
+  }
+}
+
+.chain-note {
+  max-width: var(--measure);
+  margin-top: 2.25rem;
+}
+
+/* Features: one list per status. */
+
+.status-group {
+  margin-top: 3.25rem;
+}
+
+.status-group > h3 {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  font-size: 1.5rem;
+}
+
+.status-group > p {
+  max-width: var(--measure);
+  margin-top: 0.6rem;
+  color: var(--muted);
+}
+
+.status-mark {
+  flex: none;
+  width: 0.8rem;
+  height: 0.8rem;
+  border: 2px solid var(--teal);
+  border-radius: 50%;
+}
+
+.status-available .status-mark {
+  background: var(--teal);
+}
+
+.status-building .status-mark {
+  background: linear-gradient(90deg, var(--teal) 50%, transparent 50%);
+}
+
+.status-planned .status-mark {
+  border-style: dashed;
+  border-color: var(--muted);
+}
+
+.ledger {
+  margin-top: 1.25rem;
+  border-top: 1px solid var(--line);
+}
+
+.ledger > div {
+  display: grid;
+  gap: 0.25rem;
+  padding-block: 1rem;
+  border-bottom: 1px solid var(--line);
+}
+
+.ledger dt {
+  font-weight: 600;
+}
+
+.ledger dd {
+  max-width: var(--measure);
+  color: var(--muted);
+}
+
+@media (min-width: 48rem) {
+  .ledger > div {
+    grid-template-columns: 15rem minmax(0, 1fr);
+    gap: 2rem;
+  }
+}
+
+/* Migration and install */
+
+.steps {
+  max-width: var(--measure);
+  padding-left: 1.3rem;
+}
+
+.steps li {
+  padding-left: 0.35rem;
+}
+
+.steps li + li {
+  margin-top: 0.4rem;
+}
+
+.steps li::marker {
+  color: var(--muted);
+  font-family: var(--display);
+}
+
+.section .demo {
+  margin-top: 2.75rem;
+}
+
+.commands {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1.75rem;
+  margin-top: 2.25rem;
+}
+
+.commands h3 {
+  font-size: 1.2rem;
+}
+
+pre {
+  margin-top: 0.6rem;
+  padding: 0.95rem 1.1rem;
+  overflow-x: auto;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--canvas);
+  font-size: 0.94rem;
+  line-height: 1.55;
+  tab-size: 2;
+}
+
+/*
+ * A command box: the command and its copy button side by side, so the button
+ * never covers a long command that scrolls. The box carries the frame.
+ */
+.command {
+  display: flex;
+  align-items: flex-start;
+  margin-top: 0.6rem;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--canvas);
+}
+
+.command pre {
+  flex: 1;
+  min-width: 0;
+  margin-top: 0;
+  border: 0;
+  background: transparent;
+}
+
+.command pre:focus-visible {
+  outline-offset: -2px;
+  border-radius: 10px;
+}
+
+/* copy.js reveals the button; without it the box is the command alone. */
+.copy {
+  flex: none;
+  min-width: 5rem;
+  min-height: 2.2rem;
+  margin: 0.5rem 0.5rem 0.5rem 0;
+  padding: 0.3rem 0.7rem;
+  border: 1px solid var(--line-control);
+  border-radius: 7px;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: 0.85rem;
+  line-height: 1.3;
+  cursor: pointer;
+}
+
+.copy[hidden] {
+  display: none;
+}
+
+.copy:hover {
+  border-color: var(--text);
+}
+
+.copy[data-state="copied"] {
+  border-color: var(--ok);
+  color: var(--ok-text);
+}
+
+.after-commands {
+  margin-top: 2.25rem;
+}
+
+.links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1.75rem;
+  padding: 0;
+  list-style: none;
+}
+
+/* Comparison table */
+
+.table-scroll {
+  margin-top: 2.25rem;
+  overflow-x: auto;
+}
+
+table {
+  width: 100%;
+  min-width: 36rem;
+  border-collapse: collapse;
+  font-size: 0.94rem;
+  text-align: left;
+}
+
+caption {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+th,
+td {
+  padding: 0.75rem 1rem 0.75rem 0;
+  border-bottom: 1px solid var(--line);
+  vertical-align: top;
+}
+
+thead th,
+thead td {
+  border-bottom-color: var(--line-strong);
+}
+
+thead th {
+  font-family: var(--display);
+  font-size: 1.2rem;
+  font-weight: 400;
+}
+
+tbody th {
+  width: 24%;
+  color: var(--muted);
+  font-weight: 400;
+}
+
+td {
+  width: 38%;
+}
+
+thead td {
+  width: 24%;
+}
+
+.table-note {
+  margin-top: 2rem;
+}
+
+/* Questions */
+
+.faq {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 2.25rem 4rem;
+  margin-top: 2.5rem;
+}
+
+.faq p {
+  max-width: var(--measure);
+  margin-top: 0.5rem;
+  color: var(--muted);
+}
+
+@media (min-width: 56rem) {
+  .faq {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* Footer */
+
+.site-footer {
+  padding-block: 2.5rem 3.5rem;
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+.site-footer .wrap {
+  display: grid;
+  gap: 1rem;
+}
+
+@media print {
+  :root {
+    --ink: #fff;
+    --canvas: #fff;
+    --canvas-dot: transparent;
+    --surface: #f1f5f9;
+    --line: #cbd5e1;
+    --line-strong: #94a3b8;
+    --text: #0f172a;
+    --muted: #334155;
+    --teal: #0f766e;
+    --auth: #6b21a8;
+    --auth-bg: #fff;
+    --work: #1d4ed8;
+    --work-bg: #fff;
+    --inst: #15803d;
+    --inst-bg: #fff;
+    --item: #334155;
+    --item-bg: #fff;
+    --cord: #64748b;
+    --cord-auth: #7e22ce;
+    --cord-label-bg: #fff;
+    --cord-label-line: #94a3b8;
+    --card: #fff;
+    --auth-pill: #f3e8ff;
+    --hub: #475569;
+    --hub-bg: #fff;
+    --hub-line: #94a3b8;
+    --hub-pill: #e2e8f0;
+    --work-pill: #dbeafe;
+    --inst-pill: #dcfce7;
+    --ok: #16a34a;
+    --ok-bg: #fff;
+    --ok-text: #14532d;
+    --found: transparent;
+    --cord-quiet: #94a3b8;
+    --cord-label-text: #334155;
+    color-scheme: light;
+  }
+
+  pre {
+    overflow: visible;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+
+  .table-scroll {
+    overflow: visible;
+  }
+
+  table {
+    min-width: 0;
+  }
+
+  .cord span,
+  .cord::before,
+  .cord::after,
+  .status-mark,
+  .catalog-demo .entity-pill,
+  .catalog-demo .chip,
+  .catalog-demo .item-pill,
+  .catalog-demo .compact-pill {
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  .block,
+  .ledger > div,
+  .faq > div,
+  .catalog-demo .card,
+  .catalog-demo .family-row,
+  tr {
+    break-inside: avoid;
+  }
+
+  /* Paper has no pointer, and the stacked canvas has no cords. */
+  .catalog-demo .cords {
+    display: none;
+  }
+
+  .catalog-demo .family-grid[data-lit] .card[data-level]:not(.lit),
+  .catalog-demo .family-grid[data-lit] .item-pill:not(.lit) {
+    opacity: 1;
+  }
+
+  .catalog-demo .family-grid[data-lit] .card.lit {
+    border-color: var(--card-line);
+    box-shadow: none;
+  }
+
+  .catalog-demo .card,
+  .catalog-demo .item-pill,
+  .catalog-demo .family-row,
+  .catalog-demo .compact-instance {
+    box-shadow: none;
+  }
+
+  h2,
+  h3 {
+    break-after: avoid;
+  }
+
+  .site-nav,
+  .site-tools,
+  .actions,
+  .copy,
+  .skip {
+    display: none;
+  }
+}

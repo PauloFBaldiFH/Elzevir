@@ -63,7 +63,7 @@ fn emptied(
 }
 
 /// The first reason to keep `instance`, in the order of [`KeepRecord::ALL`].
-fn first_keep(
+pub(crate) fn first_keep(
     connection: &Connection,
     instance: InstanceId,
 ) -> Result<Option<KeepRecord>, StoreError> {
@@ -76,7 +76,7 @@ fn first_keep(
 }
 
 /// Whether `reason` keeps `instance`.
-fn keeps(
+pub(crate) fn keeps(
     connection: &Connection,
     reason: KeepRecord,
     instance: InstanceId,
@@ -124,7 +124,7 @@ fn keeps(
 /// forgets its statements and classes, deletes it, and deletes its Work when nothing
 /// else is left of it (item 32); the Work deleted, if any. Its list memberships and the
 /// rows keyed to it go with it (`ON DELETE CASCADE`). Koha: `C4::Biblio::DelBiblio`.
-fn delete_instance(
+pub(crate) fn delete_instance(
     tx: &WriteTx<'_>,
     instance: InstanceId,
     work: WorkId,

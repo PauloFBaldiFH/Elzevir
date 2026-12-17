@@ -1,0 +1,12 @@
+<form class="currency-form invoice-adjustment" method="post" action="{{ row.action.as_deref().unwrap_or_default() }}">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  {% if let Some(row_version) = row.row_version %}<input type="hidden" name="row_version" value="{{ row_version }}">{% endif %}
+  <div class="currency-fields vendor-fields">
+    <label class="currency-field"><span>{{ t.get("adjustment-amount") }}</span><input type="text" name="valor" value="{{ row.amount }}" inputmode="decimal" autocomplete="off"{% if row.refused("amount") %} aria-invalid="true"{% endif %}></label>
+    <label class="currency-field"><span>{{ t.get("adjustment-reason") }}</span><select name="motivo"{% if row.refused("reason") %} aria-invalid="true"{% endif %}>{% for choice in row.reasons %}<option value="{{ choice.value }}"{% if choice.selected %} selected{% endif %}>{{ choice.label }}</option>{% endfor %}</select></label>
+    <label class="currency-field"><span>{{ t.get("adjustment-fund") }}</span><select name="fundo"{% if row.refused("fund") %} aria-invalid="true"{% endif %}><option value=""{% if row.no_fund %} selected{% endif %}>{{ t.get("invoice-no-fund") }}</option>{% for group in row.funds %}<optgroup label="{{ group.budget }}">{% for choice in group.choices %}<option value="{{ choice.value }}"{% if choice.selected %} selected{% endif %}>{{ choice.label }}</option>{% endfor %}</optgroup>{% endfor %}</select></label>
+    <label class="currency-check"><input type="checkbox" name="empenhar" value="1"{% if row.encumber %} checked{% endif %}><span>{{ t.get("adjustment-encumber") }}</span></label>
+    <label class="currency-field vendor-notes-field"><span>{{ t.get("adjustment-note") }}</span><textarea name="nota" rows="2" maxlength="2000"{% if row.refused("note") %} aria-invalid="true"{% endif %}>{{ row.note }}</textarea></label>
+  </div>
+  <div class="currency-buttons">{% if row.row_version.is_some() %}<button type="submit">{{ t.get("registries-save") }}</button> <button type="submit" name="apagar" value="1" class="quiet danger">{{ t.get("adjustment-delete") }}</button>{% else %}<button type="submit">{{ t.get("adjustment-add") }}</button>{% endif %}</div>
+</form>

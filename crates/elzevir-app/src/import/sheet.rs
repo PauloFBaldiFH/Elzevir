@@ -9,6 +9,7 @@ use elzevir_domain::catalog::{BranchId, HubId, IdentifierKind};
 use elzevir_domain::statement::{Description, EntityKind, Statement, Value, check_description};
 use serde::{Deserialize, Serialize};
 
+use super::identifiers::Scheme;
 use super::preview::MAX_IMPORT_RECORDS;
 use super::table::{
     Delimiter, Encoding, ITEM_CATALOG_COLUMNS, TableError, TableReader, TableRow, model_columns,
@@ -436,7 +437,7 @@ enum Target {
     Marker,
     Classes(EntityKind),
     Property(EntityKind, &'static Property),
-    Isbn,
+    Identifier(Scheme),
     Item(&'static str),
 }
 
@@ -495,17 +496,113 @@ fn bindings(header: &[String], profile: Option<&Profile>) -> Result<Vec<Binding>
 /// the qualified columns of the generated model, in model order.
 #[must_use]
 pub fn mapping_targets() -> Vec<String> {
-    let mut targets = vec!["ignore".to_owned(), "Instance.catalog.isbn".to_owned()];
+    let mut targets = vec!["ignore".to_owned(), Scheme::Isbn.target().to_owned()];
     // The first two model columns are version markers, not destinations.
     targets.extend(model_columns().into_iter().skip(2));
     targets
 }
 
-/// The destination of a header that already names one, or of a known alias
-/// such as `Título` or `código de barras`.
+/// Description fields with a native plain text interpretation.
+#[must_use]
+pub fn description_targets() -> Vec<String> {
+    mapping_targets()
+        .into_iter()
+        .filter(|name| match target(name) {
+            Ok(Target::Identifier(_)) => true,
+            Ok(Target::Property(EntityKind::Work | EntityKind::Instance, p)) => {
+                p.kind == PropertyKind::Datatype
+                    || matches!(
+                        name.as_str(),
+                        "Work.title"
+                            | "Instance.title"
+                            | "Work.summary"
+                            | "Work.intendedAudience"
+                            | "Instance.editionStatement"
+                            | "Instance.seriesStatement"
+                    )
+            }
+            _ => false,
+        })
+        .chain([Scheme::Issn, Scheme::Doi].map(|s| s.target().to_owned()))
+        .collect()
+}
+
+/// Compiled once per rehearsal. The writer and review share the native draft.
+pub(super) struct DescriptionMapping(Vec<Target>);
+
+impl DescriptionMapping {
+    pub(super) fn compile(names: &[String]) -> Option<Self> {
+        let allowed: BTreeSet<_> = description_targets().into_iter().collect();
+        let mut used = BTreeSet::new();
+        let mut bindings = Vec::new();
+        for name in names {
+            if matches!(name.as_str(), "pending" | "preserve") {
+                bindings.push(Target::Ignore);
+            } else if allowed.contains(name) && used.insert(name) {
+                // A refusal cannot echo an untrusted target into a private report.
+                let field = match Scheme::named(name) {
+                    Some(scheme) => Target::Identifier(scheme),
+                    None => target(name).ok()?,
+                };
+                bindings.push(field);
+            } else {
+                return None;
+            }
+        }
+        Some(Self(bindings))
+    }
+
+    pub(super) fn accepts(&self, cells: &[String]) -> bool {
+        self.accepts_values(cells.iter().map(std::slice::from_ref))
+    }
+
+    /// As [`Self::accepts`], with each cell already split into its values.
+    /// Every value of a column is applied to its field, so a list on a
+    /// field that takes one value is refused like a repeated value.
+    pub(super) fn accepts_values<'a>(&self, cells: impl IntoIterator<Item = &'a [String]>) -> bool {
+        self.record(cells).is_some()
+    }
+
+    /// The native record the row's values describe, or `None` exactly when
+    /// [`Self::accepts_values`] refuses them. Rehearsal and writing share it,
+    /// so a row that rehearsed as valid builds the record that is written.
+    pub(super) fn record<'a>(
+        &self,
+        cells: impl IntoIterator<Item = &'a [String]>,
+    ) -> Option<NewRecord> {
+        let mut draft = Draft::default();
+        for (&field, values) in self.0.iter().zip(cells) {
+            if matches!(field, Target::Ignore) {
+                continue;
+            }
+            for raw in values.iter().filter(|raw| !raw.is_empty()) {
+                if let Target::Identifier(scheme) = field
+                    && Scheme::recognize(raw.trim()).is_none_or(|(found, _)| found != scheme)
+                {
+                    return None;
+                }
+                // Structured statements and records need their own mapping.
+                if super::evidence::Embedded::transport(raw).is_some()
+                    || raw.trim_start().starts_with('[')
+                    || draft.apply(field, raw).is_err()
+                {
+                    return None;
+                }
+            }
+        }
+        // Description targets name no Item field, so no Item is ever built.
+        draft
+            .finish(&CodeLists::default(), false)
+            .ok()
+            .map(|(record, _item)| record)
+    }
+}
+
+/// The destination of a header that already names one, or of a thesaurus
+/// alias such as `Título` or `código de barras` that a sheet profile can
+/// hold. Identifier aliases a profile cannot hold (ISSN, DOI) stay out.
 #[must_use]
 pub fn suggested_target(header: &str) -> Option<String> {
-    const ALIASES: &str = include_str!("../../data/import-header-aliases.tsv");
     let name = header.trim();
     if name.len() > 128 {
         return None;
@@ -513,11 +610,9 @@ pub fn suggested_target(header: &str) -> Option<String> {
     if target(name).is_ok() {
         return Some(name.to_owned());
     }
-    let lower = name.to_lowercase();
-    ALIASES
-        .lines()
-        .filter_map(|line| line.split_once('\t'))
-        .find_map(|(alias, destination)| (alias == lower).then(|| destination.to_owned()))
+    super::thesaurus::lookup(name)
+        .filter(|destination| target(destination).is_ok())
+        .map(str::to_owned)
 }
 
 fn mapping_help(header: &[String]) -> String {
@@ -539,8 +634,8 @@ fn target(name: &str) -> Result<Target, SheetError> {
     if name == "ignore" {
         return Ok(Target::Ignore);
     }
-    if name == "Instance.catalog.isbn" {
-        return Ok(Target::Isbn);
+    if name == Scheme::Isbn.target() {
+        return Ok(Target::Identifier(Scheme::Isbn));
     }
     if let Some(field) = name.strip_prefix("Item.catalog.") {
         return ITEM_CATALOG_COLUMNS
@@ -592,9 +687,9 @@ impl Draft {
                     });
                 }
             }
-            Target::Isbn => self
+            Target::Identifier(scheme) => self
                 .identifiers
-                .push(identifier(IdentifierKind::Isbn, value.to_owned())),
+                .push(identifier(scheme.kind(), value.to_owned())),
             Target::Classes(entity) => {
                 let classes: Vec<String> = if value.trim_start().starts_with('[') {
                     serde_json::from_str(value).map_err(json_error)?
@@ -846,7 +941,9 @@ fn from_identifier(value: Value) -> Result<NewIdentifier, CellReason> {
     Err(CellReason::Identifier)
 }
 
-fn resolve_item(
+/// Resolves the Item cells of one row through the registries, as the sheet
+/// form does.
+pub(crate) fn resolve_item(
     values: &BTreeMap<&str, String>,
     codes: &CodeLists,
 ) -> Result<crate::items::ItemFields, CellReason> {

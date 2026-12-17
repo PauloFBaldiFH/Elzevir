@@ -324,6 +324,16 @@ fn state_with_hits(
     hits: Vec<SearchHit>,
     config: WebConfig,
 ) -> AppState {
+    state_with_catalog(editor, families, hits, config, catalog_with_record())
+}
+
+fn state_with_catalog(
+    editor: Arc<common::Editor>,
+    families: Vec<Family>,
+    hits: Vec<SearchHit>,
+    config: WebConfig,
+    catalog: common::Catalog,
+) -> AppState {
     let accounts = Accounts(vec![
         StaffAccount {
             id: StaffId(1),
@@ -367,7 +377,7 @@ fn state_with_hits(
         Arc::new(accounts),
         Arc::new(NoCounters),
         OpacPorts {
-            catalog: Arc::new(catalog_with_record()),
+            catalog: Arc::new(catalog),
             index: Arc::new(common::Index(hits)),
         },
         StaffPorts {
@@ -1358,6 +1368,7 @@ async fn an_open_family_has_a_record_toolbar_column_adds_and_edit_apart_from_foc
     ));
     assert!(page.contains(r#"data-action="family-to-list" data-head="w1""#));
     assert!(page.contains(r#"data-history="/equipe/acervo/obra/1/historico""#));
+    assert!(page.contains(r#"data-history="/equipe/acervo/instancia/10/origem""#));
     // What is still to come is shown, disabled.
     assert!(page.contains(
         r#"<button type="button" class="tool-btn tool-ai" disabled title="Coming soon">"#
@@ -1837,44 +1848,8 @@ async fn suggestions_list_existing_agents_and_subjects_by_prefix() {
     );
 }
 
-#[tokio::test]
-async fn the_isbn_field_is_checked_by_the_server_s_rule() {
-    let app = app();
-    let anonymous = send(&app, get("/equipe/acervo/isbn?q=8560342013", None, None)).await;
-    assert_eq!(anonymous.status(), StatusCode::UNAUTHORIZED);
-    let session = signed_in(&app).await;
-    let check = |typed: &'static str| {
-        let app = app.clone();
-        let session = session.clone();
-        async move {
-            body(
-                send(
-                    &app,
-                    get(
-                        &format!("/equipe/acervo/isbn?q={typed}"),
-                        Some(&session),
-                        None,
-                    ),
-                )
-                .await,
-            )
-            .await
-        }
-    };
-    assert_eq!(check("").await, "{}");
-    assert_eq!(
-        check("85-60342-01-3").await,
-        r#"{"error":"This ISBN is not valid: check the digits."}"#
-    );
-    assert_eq!(
-        check("85-60342-01-x").await,
-        r#"{"value":"9788560342013","note":"Converted from the ISBN-10 856034201X."}"#
-    );
-    assert_eq!(
-        check("978-85-60342-01-3").await,
-        r#"{"value":"9788560342013","note":"ISBN-10: 856034201X"}"#
-    );
-}
+#[path = "staff_catalog/identifiers.rs"]
+mod identifiers;
 
 #[tokio::test]
 async fn the_history_of_a_block_is_shown_to_cataloguers_only() {
@@ -1903,6 +1878,14 @@ async fn the_history_of_a_block_is_shown_to_cataloguers_only() {
     )
     .await;
     assert!(work.contains("No change recorded yet."));
+    // The import origin beside it follows the same permission; no import wrote here.
+    let origin = "/equipe/acervo/instancia/10/origem";
+    assert_eq!(
+        send(&app, get(origin, Some(&bia), None)).await.status(),
+        StatusCode::FORBIDDEN
+    );
+    let origin = body(send(&app, get(origin, Some(&ana), None)).await).await;
+    assert!(origin.contains("No import kept a source row for this Instance."));
     // The form of the block says where its history is.
     let form = body(
         send(

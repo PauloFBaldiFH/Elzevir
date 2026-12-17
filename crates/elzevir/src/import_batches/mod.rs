@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Private, revisioned staging and the on-disk confirmation boundary.
 
+use std::collections::BTreeSet;
 use std::io::{self, BufRead, BufReader, ErrorKind, Read, Seek, Write};
 use std::path::Path;
 
@@ -20,13 +21,22 @@ use elzevir_app::import_detection::{
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 
+mod expiry;
+mod item_index;
 mod relations;
+mod scratch;
 mod source_set;
 
+// Staging limits (docs/specs/catalog/import-recipe.md, Keeping preserved cells and
+// lineage, point 11): each operator may hold 10 batches and 4 GiB, and the library as a
+// whole 16 GiB; one batch holds at most 1 GiB.
 const MAX_STAGED_BATCHES: usize = 10;
 const MAX_STAGED_BATCH_BYTES: u64 = 1024 * 1024 * 1024;
-const MAX_STAGED_TOTAL_BYTES: u64 = 4 * MAX_STAGED_BATCH_BYTES;
+const MAX_OPERATOR_BYTES: u64 = 4 * MAX_STAGED_BATCH_BYTES;
+const MAX_LIBRARY_BYTES: u64 = 16 * MAX_STAGED_BATCH_BYTES;
 const MANIFEST_RESERVATION: u64 = 2 * MAX_BATCH_MANIFEST_BYTES;
+// Every batch reserves its manifest slots, so the library ceiling bounds the batches too.
+const MAX_LIBRARY_BATCHES: u64 = MAX_LIBRARY_BYTES / MANIFEST_RESERVATION;
 const VERSION: u32 = 1;
 const ROOT: &str = "imports";
 const LOCK: &str = ".lock";
@@ -36,6 +46,8 @@ const CANCEL_READ: &str = "review.cancel";
 const SOURCE: &str = "original";
 const MANIFEST: &str = "manifest.json";
 const NEXT: &str = "manifest.next";
+const RECIPE: &str = "recipe.json";
+const RECIPE_NEXT: &str = "recipe.next";
 
 #[derive(Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -61,6 +73,10 @@ pub(crate) struct Batch {
     pub(crate) recipe: Recipe,
     pub(crate) preview_sha256: Option<String>,
     pub(crate) receipt: Option<serde_json::Value>,
+    /// The records whose order lines were made, by zero-based position
+    /// (docs/specs/acquisitions/orders.md, item 15).
+    #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
+    pub(crate) ordered: BTreeSet<u64>,
 }
 
 pub(crate) struct Batches {
@@ -69,11 +85,23 @@ pub(crate) struct Batches {
     _lock: std::fs::File,
     institution: String,
     operator: u64,
+    /// Set where the daily removal runs, so summaries carry its date.
+    retention: Option<crate::import_config::ImportRetention>,
 }
 
 impl Batches {
     pub(crate) fn open(data: &Path, operator: u64, create: bool) -> Result<Self, String> {
-        if operator == 0 || !std::fs::symlink_metadata(data).is_ok_and(|meta| meta.is_dir()) {
+        if operator == 0 {
+            return Err(
+                "an existing institution directory and positive operator are required".into(),
+            );
+        }
+        Self::open_as(data, operator, create)
+    }
+
+    /// Opens the batches as `operator`, 0 for the daily removal, which owns none.
+    fn open_as(data: &Path, operator: u64, create: bool) -> Result<Self, String> {
+        if !std::fs::symlink_metadata(data).is_ok_and(|meta| meta.is_dir()) {
             return Err(
                 "an existing institution directory and positive operator are required".into(),
             );
@@ -101,19 +129,54 @@ impl Batches {
         }
         let root = open_private_dir(&data, ROOT)?;
         let lock = lock_file(&root, LOCK)?;
-        Ok(Self {
+        let batches = Self {
             data,
             root,
             _lock: lock,
             institution,
             operator,
-        })
+            retention: None,
+        };
+        batches.sweep_scratch();
+        Ok(batches)
     }
 
+    /// Removes key scratch left by a crash, unless an analysis is running now.
+    ///
+    /// Best effort: a batch whose scratch cannot be removed here still counts
+    /// it against the quota, and its next analysis or cleanup removes it.
+    fn sweep_scratch(&self) {
+        // A busy relation lock means a live analysis owns its scratch.
+        let Ok(_analysis) = lock_file(&self.data, RELATION_LOCK) else {
+            return;
+        };
+        let Ok(entries) = self.root.entries() else {
+            return;
+        };
+        for name in entries.filter_map(|entry| entry.ok().map(|e| e.file_name())) {
+            if let Some(Ok(dir)) = name
+                .to_str()
+                .filter(|id| valid_id(id))
+                .map(|id| self.batch_dir(id))
+            {
+                // Ignored on purpose, as the doc comment explains.
+                scratch::remove(&dir).ok();
+            }
+        }
+    }
+
+    /// Spill budget for one key inspection: never more than the quota left.
+    fn spill_limit(&self) -> Result<u64, String> {
+        Ok(scratch::MAX_KEY_SPILL_BYTES.min(self.usage()?.left()))
+    }
+
+    /// Stages one original. `mixed_access` says whether the operator may hold
+    /// mixed sources; without it, a SQL dump must declare catalog tables only.
     pub(crate) fn stage(
         &self,
         source: impl Read,
         selected: Option<ImportFormat>,
+        mixed_access: bool,
     ) -> Result<Batch, String> {
         self.stage_with("", |batch, dir, available| {
             let mut output = create_file(dir, SOURCE)?;
@@ -121,7 +184,7 @@ impl Batches {
             copy_bounded(&mut source, &mut output, available)?;
             output.sync_all().map_err(io_error)?;
             drop(output);
-            self.choose_format(batch, selected)?;
+            self.choose_format(batch, selected, mixed_access)?;
             batch.sha256 = source.digest();
             Ok(())
         })
@@ -217,13 +280,7 @@ impl Batches {
         format: &str,
         capture: impl FnOnce(&mut Batch, &Dir, u64) -> Result<(), String>,
     ) -> Result<Batch, String> {
-        let (count, bytes) = self.usage()?;
-        if count >= MAX_STAGED_BATCHES {
-            return Err("import batch count limit exceeded".into());
-        }
-        if bytes > MAX_STAGED_TOTAL_BYTES - MANIFEST_RESERVATION {
-            return Err("no import quota available for a new batch".into());
-        }
+        self.usage()?.room_for_a_batch()?;
         let id = crate::backup_archive::identifier()?;
         create_dir(&self.root, &id).map_err(io_error)?;
         match sync_dir(&self.root).and_then(|()| self.capture(&id, format, capture)) {
@@ -260,6 +317,7 @@ impl Batches {
             recipe: Recipe::default(),
             preview_sha256: None,
             receipt: None,
+            ordered: BTreeSet::new(),
         };
         self.save(&batch)?;
         let dir = self.batch_dir(id)?;
@@ -274,6 +332,7 @@ impl Batches {
         &self,
         batch: &mut Batch,
         selected: Option<ImportFormat>,
+        mixed_access: bool,
     ) -> Result<(), String> {
         let input = read_file(&self.batch_dir(&batch.id)?, SOURCE)?;
         let mut prefix = Vec::new();
@@ -312,6 +371,9 @@ impl Batches {
                 })?
                 .format
         };
+        if format == ImportFormat::KohaSqlDump && !mixed_access {
+            self.require_catalog_tables(batch)?;
+        }
         batch.format = format!("{format:?}");
         batch.archive = None;
         batch.selected = selected;
@@ -323,6 +385,21 @@ impl Batches {
             })
             .flatten();
         Ok(())
+    }
+
+    /// Refuses a partial SQL dump that declares a table outside the catalog, or that
+    /// cannot be read far enough to tell (B-04): staff with cataloguing alone must
+    /// not hold patron rows in a private batch.
+    fn require_catalog_tables(&self, batch: &Batch) -> Result<(), String> {
+        let input = BufReader::new(read_file(&self.batch_dir(&batch.id)?, SOURCE)?);
+        match elzevir_app::import::koha_sql::declares_only_catalog_tables(input) {
+            Ok(true) => Ok(()),
+            Ok(false) | Err(_) => Err(
+                "this SQL dump declares tables outside the catalog; stage it as a source set \
+                 with permission for patrons and circulation"
+                    .into(),
+            ),
+        }
     }
 
     pub(crate) fn load(&self, id: &str) -> Result<Batch, String> {
@@ -348,7 +425,7 @@ impl Batches {
             if let Some(id) = name.to_str()
                 && let Ok(batch) = self.load(id)
             {
-                batches.push(batch.summary());
+                batches.push(self.summary(&batch));
             }
         }
         batches.sort_unstable_by(|left, right| left.id.cmp(&right.id));
@@ -464,6 +541,10 @@ impl Batches {
         }
         remove_if_present(&dir, SOURCE)?;
         remove_if_present(&dir, NEXT)?;
+        remove_if_present(&dir, RECIPE)?;
+        remove_if_present(&dir, RECIPE_NEXT)?;
+        scratch::remove(&dir)?;
+        item_index::remove(&dir)?;
         if dir.entries().map_err(io_error)?.count() != 1 {
             return Err("unexpected batch files prevented cleanup".into());
         }
@@ -483,28 +564,86 @@ impl Batches {
         open_private_dir(&self.root, id)
     }
 
-    fn usage(&self) -> Result<(usize, u64), String> {
-        let (mut count, mut bytes) = (0, 0_u64);
+    /// What this operator's batches and the whole library's hold. A batch whose manifest
+    /// cannot be read counts for the library only.
+    fn usage(&self) -> Result<Usage, String> {
+        let mut usage = Usage::default();
+        let mut entries = 0_u64;
         for entry in self.root.entries().map_err(io_error)? {
             let name = entry.map_err(io_error)?.file_name();
             if name == LOCK {
                 continue;
             }
             let id = name.to_str().ok_or("invalid import directory entry")?;
-            count += 1;
-            if count > MAX_STAGED_BATCHES {
-                return Err("import batch count limit exceeded".into());
+            entries += 1;
+            if entries > MAX_LIBRARY_BATCHES {
+                return Err(LIBRARY_FULL.into());
             }
-            bytes = bytes.saturating_add(size(&self.batch_dir(id)?)?);
+            let dir = self.batch_dir(id)?;
+            let bytes = size(&dir)?;
+            usage.library = usage.library.saturating_add(bytes);
+            if owner(&dir) == Some(self.operator) {
+                usage.batches += 1;
+                usage.operator = usage.operator.saturating_add(bytes);
+            }
         }
-        Ok((count, bytes))
+        Ok(usage)
     }
 
     fn available(&self, dir: &Dir) -> Result<u64, String> {
         Ok(MAX_STAGED_BATCH_BYTES
             .saturating_sub(size(dir)?)
-            .min(MAX_STAGED_TOTAL_BYTES.saturating_sub(self.usage()?.1)))
+            .min(self.usage()?.left()))
     }
+}
+
+const LIBRARY_FULL: &str =
+    "no import quota available for a new batch: the library holds 16 GiB of staged batches";
+
+/// The staged bytes of one operator and of the library, and the operator's batches.
+#[derive(Default)]
+struct Usage {
+    batches: usize,
+    operator: u64,
+    library: u64,
+}
+
+impl Usage {
+    /// The bytes either limit still leaves.
+    fn left(&self) -> u64 {
+        MAX_OPERATOR_BYTES
+            .saturating_sub(self.operator)
+            .min(MAX_LIBRARY_BYTES.saturating_sub(self.library))
+    }
+
+    /// Refuses a new batch past either limit, naming it.
+    fn room_for_a_batch(&self) -> Result<(), String> {
+        if self.batches >= MAX_STAGED_BATCHES {
+            return Err("import batch count limit exceeded: 10 staged batches per operator".into());
+        }
+        if self.operator > MAX_OPERATOR_BYTES - MANIFEST_RESERVATION {
+            return Err(
+                "no import quota available for a new batch: 4 GiB of staged batches per operator"
+                    .into(),
+            );
+        }
+        if self.library > MAX_LIBRARY_BYTES - MANIFEST_RESERVATION {
+            return Err(LIBRARY_FULL.into());
+        }
+        Ok(())
+    }
+}
+
+/// The operator a batch's manifest names; `None` when it cannot be read.
+fn owner(dir: &Dir) -> Option<u64> {
+    #[derive(Deserialize)]
+    struct Owner {
+        operator: u64,
+    }
+    read_file(dir, MANIFEST)
+        .ok()
+        .and_then(|file| load_json::<Owner>(file).ok())
+        .map(|owner| owner.operator)
 }
 
 impl Batch {
@@ -540,6 +679,7 @@ impl Batch {
             state: self.state,
             format: self.format.clone(),
             selected: self.selected,
+            removal: None,
         }
     }
 
@@ -627,7 +767,11 @@ fn read_archive(input: impl Read) -> Result<Vec<u8>, String> {
 fn copy_bounded(input: &mut impl Read, output: &mut impl Write, limit: u64) -> Result<u64, String> {
     let bytes = io::copy(&mut (&mut *input).take(limit), output).map_err(io_error)?;
     if input.read(&mut [0]).map_err(io_error)? != 0 {
-        return Err("source exceeds the available import quota".into());
+        return Err(
+            "source exceeds the available import quota: 1 GiB per batch, 4 GiB of \
+             staged batches per operator and 16 GiB for the library"
+                .into(),
+        );
     }
     Ok(bytes)
 }
@@ -637,8 +781,17 @@ fn size(dir: &Dir) -> Result<u64, String> {
     let mut length = MANIFEST_RESERVATION;
     for entry in dir.entries().map_err(io_error)? {
         let name = entry.map_err(io_error)?.file_name();
+        if name == scratch::SCRATCH {
+            length = length.saturating_add(scratch::size(dir)?);
+            continue;
+        }
+        if name == item_index::DIRECTORY {
+            length = length.saturating_add(item_index::size(dir)?);
+            continue;
+        }
         let review_file = name == READER_LOCK || name == CANCEL_READ;
-        if !review_file && name != SOURCE && name != MANIFEST && name != NEXT {
+        let recipe = name == RECIPE || name == RECIPE_NEXT;
+        if !review_file && !recipe && name != SOURCE && name != MANIFEST && name != NEXT {
             return Err("unrecognized file in an import batch".into());
         }
         let metadata = dir.symlink_metadata(&name).map_err(io_error)?;
@@ -649,6 +802,11 @@ fn size(dir: &Dir) -> Result<u64, String> {
             return Err("batch review files must be empty".into());
         }
         if name == SOURCE {
+            length = length.saturating_add(metadata.len());
+        } else if recipe {
+            if metadata.len() > elzevir_app::import::recipe::MAX_BYTES as u64 {
+                return Err("batch recipe exceeds its byte limit".into());
+            }
             length = length.saturating_add(metadata.len());
         } else if metadata.len() > MAX_BATCH_MANIFEST_BYTES {
             return Err("batch manifest exceeds its byte limit".into());
@@ -804,5 +962,52 @@ impl<W: Write> Write for HashInput<W> {
 
     fn flush(&mut self) -> io::Result<()> {
         self.input.flush()
+    }
+}
+
+#[cfg(test)]
+mod quota_tests {
+    use super::{
+        MANIFEST_RESERVATION, MAX_LIBRARY_BYTES, MAX_OPERATOR_BYTES, MAX_STAGED_BATCHES, Usage,
+    };
+
+    #[test]
+    fn a_new_batch_is_refused_past_each_limit_with_its_name() {
+        let room = Usage::default();
+        assert!(room.room_for_a_batch().is_ok());
+        assert_eq!(room.left(), MAX_OPERATOR_BYTES);
+        let full_count = Usage {
+            batches: MAX_STAGED_BATCHES,
+            ..Usage::default()
+        };
+        assert!(
+            full_count
+                .room_for_a_batch()
+                .unwrap_err()
+                .contains("10 staged batches per operator")
+        );
+        let full_operator = Usage {
+            operator: MAX_OPERATOR_BYTES,
+            library: MAX_OPERATOR_BYTES,
+            ..Usage::default()
+        };
+        assert!(
+            full_operator
+                .room_for_a_batch()
+                .unwrap_err()
+                .contains("4 GiB of staged batches per operator")
+        );
+        assert_eq!(full_operator.left(), 0);
+        let full_library = Usage {
+            library: MAX_LIBRARY_BYTES - MANIFEST_RESERVATION + 1,
+            ..Usage::default()
+        };
+        assert!(
+            full_library
+                .room_for_a_batch()
+                .unwrap_err()
+                .contains("the library holds 16 GiB")
+        );
+        assert_eq!(full_library.left(), MANIFEST_RESERVATION - 1);
     }
 }

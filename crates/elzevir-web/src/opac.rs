@@ -338,7 +338,9 @@ pub(crate) async fn search(
         .as_ref()
         .map(|access| Arc::clone(&access.port));
     let covers = state.covers.clone();
+    let slot = state.search_slot().await;
     let found = tokio::task::spawn_blocking(move || {
+        let _slot = slot;
         let reader = repository
             .as_deref()
             .map(|port| port as &dyn DiscoveryReader);
@@ -423,7 +425,9 @@ pub(crate) async fn count(
 ) -> Response {
     let index = Arc::clone(&state.inner.opac.index);
     let repository = state.repository.is_some();
+    let slot = state.search_slot().await;
     let counted = tokio::task::spawn_blocking(move || {
+        let _slot = slot;
         let params = SearchParams::from_pairs(&pairs, repository);
         index.facets(&params.query(), SearchScope::Public)
     })
@@ -949,6 +953,9 @@ pub(crate) const fn status_key(status: ItemStatus) -> &'static str {
         "item-status-damaged"
     } else if status.restricted != 0 {
         "item-status-restricted"
+    } else if status.not_for_loan == elzevir_app::order_line_items::ON_ORDER {
+        // Made when its order line was saved, until it is received (orders.md, item 18).
+        "item-status-on-order"
     } else if status.not_for_loan != 0 {
         "item-status-not-for-loan"
     } else {

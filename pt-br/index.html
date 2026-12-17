@@ -1,0 +1,816 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Elzevir: sistema de bibliotecas de código aberto em BIBFRAME</title>
+<meta name="description" content="O Elzevir é um sistema de gestão de bibliotecas livre e de código aberto: catalogação em BIBFRAME, circulação, OPAC e migração do Koha. Para Windows e Linux.">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#0b1120">
+<link rel="canonical" href="https://elzevir.app/pt-br/">
+<link rel="alternate" hreflang="en" href="https://elzevir.app/">
+<link rel="alternate" hreflang="pt-BR" href="https://elzevir.app/pt-br/">
+<link rel="alternate" hreflang="x-default" href="https://elzevir.app/">
+<link rel="icon" href="../favicon.ico" sizes="48x48">
+<link rel="icon" type="image/svg+xml" href="../assets/site/elzevir-mark.svg">
+<link rel="apple-touch-icon" href="../assets/site/apple-touch-icon.png">
+<!-- Browsers and the CDN keep site.css, cords.js and copy.js apart from this page: raise v on all three, here and in the other language's page, whenever one of them changes. -->
+<link rel="stylesheet" href="../assets/site/site.css?v=3">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Elzevir">
+<meta property="og:title" content="Elzevir: sistema de bibliotecas de código aberto em BIBFRAME">
+<meta property="og:description" content="Um sistema integrado de gestão de bibliotecas, livre: catalogação em BIBFRAME, circulação, catálogo público e migração do Koha ou de MARC. Um único programa para Windows ou Linux.">
+<meta property="og:url" content="https://elzevir.app/pt-br/">
+<meta property="og:locale" content="pt_BR">
+<meta property="og:locale:alternate" content="en_US">
+<meta property="og:image" content="https://elzevir.app/assets/elzevir-social-pt-br.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Elzevir, sistema de bibliotecas de código aberto baseado em BIBFRAME, ao lado da tela de catalogação, com autoridades ligadas a uma obra por cordas.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Elzevir: sistema de bibliotecas de código aberto em BIBFRAME">
+<meta name="twitter:description" content="Um sistema integrado de gestão de bibliotecas, livre: catalogação em BIBFRAME, circulação, catálogo público e migração do Koha ou de MARC.">
+<meta name="twitter:image" content="https://elzevir.app/assets/elzevir-social-pt-br.jpg">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "WebSite",
+      "@id": "https://elzevir.app/#website",
+      "url": "https://elzevir.app/",
+      "name": "Elzevir",
+      "alternateName": "Elzevir library system",
+      "description": "Elzevir is a free, open-source integrated library system built on BIBFRAME.",
+      "inLanguage": ["en", "pt-BR"]
+    },
+    {
+      "@type": "WebPage",
+      "@id": "https://elzevir.app/pt-br/#webpage",
+      "url": "https://elzevir.app/pt-br/",
+      "name": "Elzevir: sistema de bibliotecas de código aberto em BIBFRAME",
+      "isPartOf": { "@id": "https://elzevir.app/#website" },
+      "about": { "@id": "https://elzevir.app/#software" },
+      "primaryImageOfPage": { "@type": "ImageObject", "url": "https://elzevir.app/assets/elzevir-social-pt-br.jpg", "width": 1200, "height": 630 },
+      "inLanguage": "pt-BR",
+      "dateModified": "2026-12-16"
+    },
+    {
+      "@type": "SoftwareApplication",
+      "@id": "https://elzevir.app/#software",
+      "name": "Elzevir",
+      "alternateName": ["Elzevir sistema de bibliotecas", "Elzevir SIGB", "Elzevir library system"],
+      "description": "O Elzevir é um sistema integrado de gestão de bibliotecas (SIGB) livre e de código aberto, para bibliotecas escolares, públicas e universitárias. Ele guarda o catálogo em BIBFRAME 2.0, converte MARC 21 e UNIMARC na importação e na exportação e roda como um único programa no Windows ou no Linux.",
+      "url": "https://elzevir.app/",
+      "image": "https://elzevir.app/assets/elzevir-social-pt-br.jpg",
+      "applicationCategory": "BusinessApplication",
+      "applicationSubCategory": "Sistema integrado de gestão de bibliotecas",
+      "operatingSystem": "Windows, Linux",
+      "inLanguage": ["en", "pt-BR"],
+      "isAccessibleForFree": true,
+      "license": "https://spdx.org/licenses/GPL-3.0-or-later.html",
+      "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
+      "downloadUrl": "https://github.com/PauloFBaldiFH/Elzevir/releases",
+      "sameAs": ["https://github.com/PauloFBaldiFH/Elzevir"],
+      "featureList": [
+        "Catalogação em BIBFRAME 2.0, com obras, instâncias, exemplares e registros de autoridade",
+        "Importação e exportação de MARC 21, MARCXML e UNIMARC, e exportação em RDF",
+        "Circulação: empréstimo, devolução, renovação, reservas, multas e avisos",
+        "Cadastro de leitores e perfis de equipe com permissões detalhadas",
+        "Catálogo público (OPAC) com conta do leitor",
+        "Servidores SIP2, Z39.50, SRU e OAI-PMH e uma API REST",
+        "Migração do Koha, de arquivos MARC e de planilhas",
+        "Banco SQLite e busca Tantivy embutidos, sem servidores separados"
+      ],
+      "dateModified": "2026-12-16"
+    },
+    {
+      "@type": "FAQPage",
+      "@id": "https://elzevir.app/pt-br/#faq",
+      "inLanguage": "pt-BR",
+      "mainEntity": [
+        {
+          "@type": "Question",
+          "name": "O que é o Elzevir?",
+          "acceptedAnswer": { "@type": "Answer", "text": "O Elzevir é um sistema integrado de gestão de bibliotecas livre e de código aberto. As bibliotecas usam o Elzevir para catalogar o acervo, emprestar exemplares, gerenciar leitores e oferecer um catálogo público. Ele guarda os registros em BIBFRAME 2.0 e roda como um único programa no Windows ou no Linux." }
+        },
+        {
+          "@type": "Question",
+          "name": "O Elzevir é gratuito?",
+          "acceptedAnswer": { "@type": "Answer", "text": "Sim. O Elzevir é software livre sob a Licença Pública Geral GNU, versão 3 ou posterior. Não há taxa de licença, e o código-fonte está no GitHub." }
+        },
+        {
+          "@type": "Question",
+          "name": "O Elzevir está pronto para produção?",
+          "acceptedAnswer": { "@type": "Answer", "text": "Ainda não. O Elzevir está em versão alfa. Catalogação, circulação, cadastro de leitores e catálogo público estão construídos e testados, mas o software ainda não passou por uso prolongado em bibliotecas. Teste antes com uma cópia do seu catálogo." }
+        },
+        {
+          "@type": "Question",
+          "name": "Posso migrar do Koha para o Elzevir?",
+          "acceptedAnswer": { "@type": "Answer", "text": "Sim. O Elzevir lê um dump do banco do Koha e traz o acervo, os leitores, os empréstimos, as reservas, as contas dos leitores e as configurações com um comando. Prazos de devolução, multas e fila de reservas são testados contra o Koha, então se comportam do mesmo jeito." }
+        },
+        {
+          "@type": "Question",
+          "name": "O Elzevir trabalha com registros MARC?",
+          "acceptedAnswer": { "@type": "Answer", "text": "Sim. O Elzevir importa e exporta MARC 21, MARCXML e UNIMARC e copia registros de servidores Z39.50 e SRU. Dentro do sistema o registro é BIBFRAME, e ele volta a ser MARC na exportação." }
+        },
+        {
+          "@type": "Question",
+          "name": "O que é preciso para rodar o Elzevir?",
+          "acceptedAnswer": { "@type": "Answer", "text": "Um computador com Windows ou Linux. O banco de dados e o motor de busca fazem parte do programa, então não há mais nada para instalar. A equipe e os leitores usam o Elzevir pelo navegador." }
+        },
+        {
+          "@type": "Question",
+          "name": "Em que idiomas o Elzevir está disponível?",
+          "acceptedAnswer": { "@type": "Answer", "text": "A interface está disponível em português do Brasil e em inglês." }
+        },
+        {
+          "@type": "Question",
+          "name": "O Elzevir tem relação com os impressores Elzevir ou com a Elsevier?",
+          "acceptedAnswer": { "@type": "Answer", "text": "Não. O sistema de bibliotecas Elzevir tem o mesmo nome da Casa Elzevir, a família holandesa de impressores e livreiros do século XVII. Ele não tem ligação com a editora Elsevier." }
+        }
+      ]
+    }
+  ]
+}
+</script>
+<script type="module" src="../assets/site/cords.js?v=3"></script>
+<script type="module" src="../assets/site/copy.js?v=3"></script>
+</head>
+<body>
+<svg class="sprite" width="0" height="0" aria-hidden="true" focusable="false">
+  <symbol id="icon-content-text" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 19V5a2 2 0 0 1 2-2h12v14H7a2 2 0 0 0-2 2Zm0 0a2 2 0 0 0 2 2h12v-4"/></symbol>
+  <symbol id="icon-agent-person" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></symbol>
+  <symbol id="icon-agent-organization" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21h18M5 21V7l7-4 7 4v14"/><path d="M9 21v-5h6v5M9 10h.01M15 10h.01"/></symbol>
+  <symbol id="icon-subject-topic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9h16M4 15h16M10 3 8 21M16 3l-2 18"/></symbol>
+  <symbol id="icon-subject-place" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/></symbol>
+  <symbol id="icon-status-available" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="6" fill="currentColor"/></symbol>
+</svg>
+<a class="skip" href="#main">Ir para o conteúdo</a>
+
+<header class="site-header">
+  <div class="wrap">
+    <a class="brand" href="./">
+      <img src="../assets/site/elzevir-mark.svg" alt="" width="40" height="40">
+      Elzevir
+    </a>
+    <nav class="site-nav" aria-label="Seções">
+      <a href="#bibframe">BIBFRAME</a>
+      <a href="#features">Recursos</a>
+      <a href="#migration">Migração</a>
+      <a href="#install">Instalação</a>
+      <a href="#koha">Elzevir e Koha</a>
+      <a href="#faq">Perguntas</a>
+    </nav>
+    <div class="site-tools">
+      <a href="../" lang="en" hreflang="en">English</a>
+      <a href="https://github.com/PauloFBaldiFH/Elzevir">GitHub</a>
+    </div>
+  </div>
+</header>
+
+<main id="main">
+
+<section class="hero" aria-labelledby="hero-title">
+  <div class="wrap">
+    <h1 id="hero-title">O Elzevir é um sistema de bibliotecas de código aberto baseado em BIBFRAME</h1>
+    <p class="lead">Ele cataloga obras, edições e exemplares como registros ligados, empresta o acervo, mantém o catálogo público e traz o que você já tem no Koha, em arquivos MARC ou em planilhas. É instalado como um único programa no Windows ou no Linux.</p>
+    <div class="actions">
+      <a class="button" href="#install">Instalar o Elzevir</a>
+      <a class="button button-quiet" href="https://github.com/PauloFBaldiFH/Elzevir">Código-fonte no GitHub</a>
+    </div>
+    <p class="release-note">O Elzevir está em versão alfa. Teste com uma cópia do seu catálogo antes de depender dele.</p>
+  </div>
+  <div class="canvas-band hero-shot">
+    <div class="wrap">
+      <figure class="demo">
+        <div class="catalog-demo" data-nosnippet>
+          <div class="family-grid">
+            <div class="track track-auth">
+              <div class="col-header">Autoridades</div>
+              <div class="card card-auth" data-level="auth" data-node="a0">
+                <div class="card-top"><span class="entity-pill"><svg class="badge-icon" width="14" height="14" aria-hidden="true" focusable="false"><use href="#icon-agent-person"></use></svg>Agente</span></div>
+                <div class="field-row"><span class="field-label">Nome autorizado</span><span class="field-value">Cass, Kiera 1981-</span></div>
+              </div>
+              <div class="card card-auth" data-level="auth" data-node="a1">
+                <div class="card-top"><span class="entity-pill"><svg class="badge-icon" width="14" height="14" aria-hidden="true" focusable="false"><use href="#icon-agent-person"></use></svg>Agente</span></div>
+                <div class="field-row"><span class="field-label">Nome autorizado</span><span class="field-value">Clemente, Cristian</span></div>
+              </div>
+              <div class="card card-auth" data-level="auth" data-node="a2">
+                <div class="card-top"><span class="entity-pill"><svg class="badge-icon" width="14" height="14" aria-hidden="true" focusable="false"><use href="#icon-subject-topic"></use></svg>Assunto</span></div>
+                <div class="field-row"><span class="field-label">Nome autorizado</span><span class="field-value">Literatura infantojuvenil americana</span></div>
+              </div>
+            </div>
+            <div class="track track-hub">
+              <div class="col-header">Hub</div>
+              <div class="card card-hub" data-level="hub" data-node="hub">
+                <div class="card-top"><span class="entity-pill">Hub</span></div>
+                <div class="field-row"><span class="field-label">Título uniforme</span><span class="field-value title-main" lang="en">The elite</span></div>
+              </div>
+            </div>
+            <div class="track track-work">
+              <div class="col-header">Obra</div>
+              <div class="card card-work" data-level="work" data-node="work" data-parent="hub a0 a1 a2" data-cord-label="obra|escrito por|contribuição|sobre">
+                <div class="card-top"><span class="entity-pill">Obra • por</span></div>
+                <div class="field-row"><span class="field-label">Título da Obra</span><span class="field-value title-main">A elite</span></div>
+                <dl class="card-summary">
+                  <div class="summary-row summary-chips"><dt class="field-label">Contribuições</dt><dd class="field-value chips"><span class="chip">Cass, Kiera 1981- <span class="chip-qualifier">entrada principal</span></span> <span class="chip">Clemente, Cristian</span></dd></div>
+                  <div class="summary-row"><dt class="field-label">Classificação</dt><dd class="field-value call-number">808.899282</dd></div>
+                  <div class="summary-row"><dt class="field-label">Gênero ou forma</dt><dd class="field-value" lang="en">Novels</dd></div>
+                  <div class="summary-row summary-chips"><dt class="field-label">Assuntos</dt><dd class="field-value chips"><span class="chip">Literatura infantojuvenil americana</span></dd></div>
+                </dl>
+              </div>
+            </div>
+            <div class="track track-editions">
+              <div class="col-header">Instância</div>
+              <div class="col-header">Exemplares</div>
+              <div class="card card-instance" data-level="instance" data-node="inst" data-parent="work" data-cord-label="edição">
+                <div class="card-top"><span class="entity-pill">Instância • 21. reimpr.</span></div>
+                <div class="instance-body">
+                  <div class="cover-stack card-cover"><img class="cover-picture" src="../assets/site/covers/a-elite.jpg" width="73" height="110" alt=""></div>
+                  <div class="field-list">
+                    <div class="field-row"><span class="field-label">Título</span><span class="field-value title-main">A elite</span></div>
+                    <dl class="card-summary">
+                      <div class="summary-row"><dt class="field-label">Indicação de responsabilidade</dt><dd class="field-value">Kiera Cass ; tradução Cristian Clemente</dd></div>
+                      <div class="summary-row"><dt class="field-label">Publicação</dt><dd class="field-value">São Paulo : Seguinte, 2015</dd></div>
+                      <div class="summary-row"><dt class="field-label">Edição</dt><dd class="field-value">21. reimpr.</dd></div>
+                      <div class="summary-row"><dt class="field-label">Identificadores</dt><dd class="field-value">9788565765121 (ISBN)</dd></div>
+                      <div class="summary-row"><dt class="field-label">Extensão</dt><dd class="field-value">355p. ; 21cm</dd></div>
+                      <div class="summary-row"><dt class="field-label">Indicação de série</dt><dd class="field-value">A seleção ; 2</dd></div>
+                    </dl>
+                  </div>
+                </div>
+              </div>
+              <ul class="items-stack">
+                <li class="items-summary" aria-label="Exemplares por situação"><strong>4 exemplares</strong> <span class="signal-count signal-available"><svg class="signal-icon" width="14" height="14" aria-hidden="true" focusable="false"><use href="#icon-status-available"></use></svg>4 disponíveis</span></li>
+                <li class="item-pill signal-available" title="Disponível" data-item="1" data-parent="inst" data-cord-label="exemplares"><svg class="item-icon" width="16" height="16" aria-hidden="true" focusable="false"><use href="#icon-content-text"></use></svg> <svg class="signal-icon" width="14" height="14" aria-hidden="true" focusable="false"><use href="#icon-status-available"></use></svg> <span class="item-signal visually-hidden">Disponível: </span><span class="item-pill-text">JV 808.899 C33</span></li>
+                <li class="item-pill signal-available" title="Disponível" data-item="2" data-parent="inst"><svg class="item-icon" width="16" height="16" aria-hidden="true" focusable="false"><use href="#icon-content-text"></use></svg> <svg class="signal-icon" width="14" height="14" aria-hidden="true" focusable="false"><use href="#icon-status-available"></use></svg> <span class="item-signal visually-hidden">Disponível: </span><span class="item-pill-text">JV 808.899 C33</span></li>
+                <li class="item-pill signal-available" title="Disponível" data-item="3" data-parent="inst"><svg class="item-icon" width="16" height="16" aria-hidden="true" focusable="false"><use href="#icon-content-text"></use></svg> <svg class="signal-icon" width="14" height="14" aria-hidden="true" focusable="false"><use href="#icon-status-available"></use></svg> <span class="item-signal visually-hidden">Disponível: </span><span class="item-pill-text">JV 808.899 C33</span></li>
+                <li class="item-pill signal-available" title="Disponível" data-item="4" data-parent="inst"><svg class="item-icon" width="16" height="16" aria-hidden="true" focusable="false"><use href="#icon-content-text"></use></svg> <svg class="signal-icon" width="14" height="14" aria-hidden="true" focusable="false"><use href="#icon-status-available"></use></svg> <span class="item-signal visually-hidden">Disponível: </span><span class="item-pill-text">JV 808.899 C33</span></li>
+              </ul>
+            </div>
+          </div>
+        </div>
+        <figcaption>A tela de catalogação, aqui com “A elite”: três autoridades, o Hub, a obra, uma edição e seus quatro exemplares. Em tela larga, as cordas ligam os blocos, e apontar para um bloco acende tudo o que está ligado a ele. Imagem da capa: Seguinte.</figcaption>
+      </figure>
+    </div>
+  </div>
+</section>
+
+<section class="section" id="about" aria-labelledby="about-title">
+  <div class="wrap">
+    <h2 id="about-title">Um sistema de bibliotecas em um único programa</h2>
+    <div class="split">
+      <div class="prose">
+        <p>O Elzevir é um sistema integrado de gestão de bibliotecas (SIGB) livre, para bibliotecas escolares, públicas e universitárias. Ele cobre catalogação, circulação, cadastro de leitores e catálogo público (OPAC), e fala os protocolos que as bibliotecas já usam: SIP2, Z39.50, SRU e OAI-PMH. É escrito em Rust e distribuído sob a Licença Pública Geral GNU, versão 3 ou posterior.</p>
+        <p>O catálogo é guardado em BIBFRAME 2.0, o modelo da Biblioteca do Congresso dos Estados Unidos que separa a obra das suas edições e de cada exemplar na estante. Registros MARC 21 e UNIMARC são convertidos na importação e na exportação. O Elzevir guarda os dados em um banco SQLite embutido e faz as buscas com o motor Tantivy, então não há servidor de banco de dados nem servidor de busca para instalar e manter.</p>
+        <p>A circulação segue o Koha. Prazos de devolução, multas e a fila de reservas são testados contra o comportamento de uma instalação real do Koha, e as diferenças intencionais ficam documentadas.</p>
+      </div>
+      <dl class="facts">
+        <div><dt>Licença</dt><dd>GPL-3.0-or-later, sem custo</dd></div>
+        <div><dt>Onde roda</dt><dd>Windows e Linux, x86-64 e ARM64</dd></div>
+        <div><dt>Modelo de registro</dt><dd>BIBFRAME 2.0, com importação e exportação em MARC 21 e UNIMARC</dd></div>
+        <div><dt>Dados e busca</dt><dd>SQLite e Tantivy, embutidos</dd></div>
+        <div><dt>Protocolos</dt><dd>SIP2, Z39.50, SRU, OAI-PMH e uma API REST</dd></div>
+        <div><dt>Interface</dt><dd>Português do Brasil e inglês</dd></div>
+        <div><dt>Situação</dt><dd>Alfa (0.1.0)</dd></div>
+      </dl>
+    </div>
+  </div>
+</section>
+
+<section class="section canvas-band" id="bibframe" aria-labelledby="bibframe-title">
+  <div class="wrap">
+    <h2 id="bibframe-title">O catálogo é um conjunto de registros ligados</h2>
+    <p class="prose">O BIBFRAME descreve um título em partes. A criação intelectual é a Obra (<span lang="en">Work</span>), cada edição dela é uma Instância (<span lang="en">Instance</span>) e cada cópia que a biblioteca possui é um Exemplar (<span lang="en">Item</span>). Nomes e assuntos são registros de autoridade. No Elzevir, cada um é um registro separado, unido aos outros por ligações, e a tela de catalogação desenha cada ligação como uma corda entre dois blocos. O exemplo é o registro mostrado no alto desta página, que tem também um Hub: um registro opcional que reúne as obras com o mesmo título uniforme, como um romance e suas traduções.</p>
+    <div class="chain">
+      <div class="block block-auth">
+        <h3>Autoridades</h3>
+        <p>Nomes e assuntos controlados. “Cass, Kiera 1981-” está ligado à obra pela autoria, e “Literatura infantojuvenil americana”, como assunto.</p>
+      </div>
+      <p class="cord cord-auth">
+        <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path class="cord-across" d="M0 35 C50 35 50 65 100 65"/><path class="cord-down" d="M35 0 C35 50 65 50 65 100"/></svg>
+        <span>escrito por</span><span class="visually-hidden">, </span>
+        <span>sobre</span>
+      </p>
+      <div class="block block-work">
+        <h3>Obra</h3>
+        <p>A criação intelectual. “A elite”, a tradução para o português de “<span lang="en">The elite</span>”, reúne o título, as contribuições, o idioma e os assuntos.</p>
+      </div>
+      <p class="cord">
+        <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path class="cord-across" d="M0 35 C50 35 50 65 100 65"/><path class="cord-down" d="M35 0 C35 50 65 50 65 100"/></svg>
+        <span>edição</span>
+      </p>
+      <div class="block block-inst">
+        <h3>Instância</h3>
+        <p>Uma edição da obra. Esta “A elite” foi publicada pela Seguinte, em São Paulo, em 2015, com ISBN próprio.</p>
+      </div>
+      <p class="cord">
+        <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path class="cord-across" d="M0 35 C50 35 50 65 100 65"/><path class="cord-down" d="M35 0 C35 50 65 50 65 100"/></svg>
+        <span>exemplares</span>
+      </p>
+      <div class="block block-item">
+        <h3>Exemplar</h3>
+        <p>Uma cópia dessa edição. A equipe vê a unidade, o número de chamada e a situação: disponível, emprestado, reservado ou em trânsito.</p>
+      </div>
+    </div>
+    <p class="chain-note">Renomeie uma autoridade uma vez e todas as obras ligadas mostram a nova forma. Acrescente uma edição à obra a que ela pertence, em vez de copiar o registro inteiro.</p>
+  </div>
+</section>
+
+<section class="section" id="features" aria-labelledby="features-title">
+  <div class="wrap">
+    <h2 id="features-title">O que o Elzevir faz</h2>
+    <p class="prose">As listas seguem o código do ramo principal em dezembro de 2026. O Elzevir está em versão alfa, então “disponível” quer dizer construído e testado, e não comprovado por anos de uso em bibliotecas.</p>
+
+    <div class="status-group status-available">
+      <h3><span class="status-mark" aria-hidden="true"></span>Disponível hoje</h3>
+      <dl class="ledger">
+        <div>
+          <dt>Catalogação</dt>
+          <dd>Registros BIBFRAME 2.0 de obras, instâncias e exemplares, com registros de autoridade para nomes e assuntos. Edição em blocos, alterações em lote e catalogação por cópia a partir de fontes Z39.50 e SRU. Exportação em MARC 21, MARCXML, UNIMARC e RDF, e formatos de citação.</dd>
+        </div>
+        <div>
+          <dt>Circulação</dt>
+          <dd>Empréstimo, devolução e renovação, inclusive automática. Reservas com a lista de exemplares a separar. Multas, exemplares perdidos e danificados, suspensões, empréstimo para consulta local e transferências entre unidades. Calendário de dias fechados. Avisos por e-mail, SMS, WhatsApp ou Telegram, conforme a preferência de cada leitor.</dd>
+        </div>
+        <div>
+          <dt>Leitores e equipe</dt>
+          <dd>Cadastro de leitores com campos adicionais, fiadores, renovação de inscrição, segunda via da carteirinha e fusão de cadastros duplicados. Importação por planilha. Perfis de equipe com permissões detalhadas.</dd>
+        </div>
+        <div>
+          <dt>Catálogo público (OPAC)</dt>
+          <dd>Busca e página de cada registro. Conta do leitor com recuperação de senha, autocadastro e alteração de dados pessoais aprovada pela equipe.</dd>
+        </div>
+        <div>
+          <dt>Interoperabilidade</dt>
+          <dd>SIP2 para terminais de autoatendimento. Servidores Z39.50 e SRU. OAI-PMH para coleta de metadados. API REST com descrição OpenAPI.</dd>
+        </div>
+        <div>
+          <dt>Migração e importação</dt>
+          <dd>Arquivos MARC 21, MARCXML e MRK e planilhas CSV, TSV, XLSX e ODS, com prévia antes de confirmar a importação. Um dump do banco do Koha traz o acervo, os leitores, os empréstimos, as reservas, as contas dos leitores e as configurações.</dd>
+        </div>
+        <div>
+          <dt>Operação</dt>
+          <dd>Painel de controle, serviço em segundo plano, backups, agendador de tarefas de rotina, atualizações e relatórios fixos de circulação e do acervo.</dd>
+        </div>
+      </dl>
+    </div>
+
+    <div class="status-group status-building">
+      <h3><span class="status-mark" aria-hidden="true"></span>Em desenvolvimento</h3>
+      <dl class="ledger">
+        <div>
+          <dt>Periódicos</dt>
+          <dd>Assinaturas, previsão de fascículos, recebimento, fascículos atrasados e reclamações, e listas de circulação.</dd>
+        </div>
+        <div>
+          <dt>Aquisições</dt>
+          <dd>Sugestões de compra, fornecedores, orçamentos e fundos, cestas e pedidos, recebimento e faturas.</dd>
+        </div>
+        <div>
+          <dt>Relatórios</dt>
+          <dd>Relatórios definidos pela própria equipe, além dos fixos.</dd>
+        </div>
+        <div>
+          <dt>Assistente de IA</dt>
+          <dd>Ajuda na catalogação a partir de uma foto do livro. Ele propõe um rascunho, marca cada campo como lido da foto ou sugerido, e a equipe aprova o registro antes de salvar.</dd>
+        </div>
+        <div>
+          <dt>Repositório digital</dt>
+          <dd>Arquivos digitais depositados junto à edição a que pertencem e exibidos no catálogo público.</dd>
+        </div>
+        <div>
+          <dt>Mais para o catálogo e o OPAC</dt>
+          <dd>Listas, capas, notícias e páginas próprias, busca avançada, etiquetas e carteirinhas, e inventário do acervo.</dd>
+        </div>
+      </dl>
+    </div>
+
+    <div class="status-group status-planned">
+      <h3><span class="status-mark" aria-hidden="true"></span>Planejado</h3>
+      <p>Estes itens fazem parte do segundo roadmap, que ainda está sendo escrito. A lista pode mudar.</p>
+      <dl class="ledger">
+        <div>
+          <dt>Consórcios</dt>
+          <dd>Várias instituições em uma mesma instalação, com um banco de dados maior, opcional, para catálogos muito grandes.</dd>
+        </div>
+        <div>
+          <dt>Compartilhamento de recursos</dt>
+          <dd>Empréstimo entre bibliotecas com os padrões NCIP e ISO 18626.</dd>
+        </div>
+        <div>
+          <dt>Recursos eletrônicos e pedidos</dt>
+          <dd>Gestão de recursos eletrônicos com KBART, e EDIFACT para pedidos.</dd>
+        </div>
+        <div>
+          <dt>Reservas de curso e clubes de leitura</dt>
+          <dd>Estantes reservadas para disciplinas e apoio a clubes de leitura.</dd>
+        </div>
+      </dl>
+    </div>
+  </div>
+</section>
+
+<section class="section" id="migration" aria-labelledby="migration-title">
+  <div class="wrap">
+    <h2 id="migration-title">Traga o acervo que você já tem</h2>
+    <p class="prose">O Elzevir importa um catálogo em cinco passos, e você revisa os registros antes de qualquer gravação.</p>
+    <ol class="steps">
+      <li>Exporte o catálogo do sistema atual.</li>
+      <li>Abra o arquivo no Elzevir e confira o formato detectado e a prévia.</li>
+      <li>Se for uma planilha, relacione cada coluna a um campo.</li>
+      <li>Corrija os registros que a prévia apontar.</li>
+      <li>Confirme a importação.</li>
+    </ol>
+    <p class="prose">O Elzevir lê arquivos MARC 21 em ISO 2709, MARCXML e MRK e planilhas CSV, TSV, XLSX e ODS. Para quem vem do Koha, um comando lê o dump do banco e traz acervo, leitores e circulação de uma vez, e uma exportação parcial também serve. Os detalhes estão na <a href="https://github.com/PauloFBaldiFH/Elzevir/blob/main/docs/specs/catalog/universal-import.md" hreflang="en">especificação da importação</a>, em inglês.</p>
+    <figure class="demo">
+      <div class="catalog-demo demo-listing" data-nosnippet>
+        <details class="family-focus">
+          <summary class="family-row">
+            <span class="compact-work">
+              <span class="compact-work-top"><svg class="row-icon" width="18" height="18" aria-hidden="true" focusable="false"><use href="#icon-content-text"></use></svg> <span class="entity-pill">Hub · por</span> <span class="row-class call-number">355 B98</span></span>
+              <strong class="row-title" lang="zh-Latn">Sun zi bing fa</strong>
+              <span class="row-shape">Uma obra, uma instância</span>
+              <span class="row-agents"><span class="chip chip-agent"><svg class="badge-icon" width="14" height="14" aria-hidden="true" focusable="false"><use href="#icon-agent-person"></use></svg>Bueno, André da Silva</span> <span class="chip chip-agent"><svg class="badge-icon" width="14" height="14" aria-hidden="true" focusable="false"><use href="#icon-agent-person"></use></svg>Sunzi, séc. VI A.C.</span> <span class="chip chip-subject"><svg class="badge-icon" width="14" height="14" aria-hidden="true" focusable="false"><use href="#icon-subject-topic"></use></svg>Ciência militar -- Obras anteriores a 1800</span> <span class="chip chip-subject"><svg class="badge-icon" width="14" height="14" aria-hidden="true" focusable="false"><use href="#icon-subject-topic"></use></svg>Estratégia militar</span></span>
+            </span>
+            <span class="compact-editions">
+              <span class="compact-instance">
+                <span class="cover-stack compact-cover"><img class="cover-picture" src="../assets/site/covers/a-arte-da-guerra.jpg" width="137" height="200" loading="lazy" alt=""></span>
+                <span class="compact-instance-body">
+                  <span class="compact-instance-head"><svg class="badge-icon" width="14" height="14" aria-hidden="true" focusable="false"><use href="#icon-content-text"></use></svg> <span class="entity-pill">Instância</span> <strong>A arte da guerra : os treze capítulos originais</strong></span>
+                  <span class="compact-responsibility">Sun Tzu ; tradução e adaptação de André da Silva Bueno</span>
+                  <span class="compact-meta"><span><strong>Imprenta:</strong> São Paulo : Jardim dos Livros, 2007</span> <span><strong>Físico:</strong> 125, [2] p. ; 22 cm</span></span>
+                  <span class="compact-meta"><span><strong>ISBN:</strong> <span class="mono">9788560018000</span></span> <span><strong>Suporte:</strong> Texto</span></span>
+                </span>
+                <span class="compact-items">
+                  <span class="items-summary"><strong>1 exemplar</strong> <span class="signal-count signal-available"><svg class="signal-icon" width="14" height="14" aria-hidden="true" focusable="false"><use href="#icon-status-available"></use></svg>1 disponível</span></span>
+                  <span class="compact-pill-row"><span class="compact-pill signal-available" title="Disponível"><svg class="signal-icon" width="14" height="14" aria-hidden="true" focusable="false"><use href="#icon-status-available"></use></svg> <span class="visually-hidden">Disponível: </span><span class="compact-pill-text">355 B98</span></span></span>
+                </span>
+              </span>
+            </span>
+          </summary>
+          <div class="family-grid">
+            <div class="track track-auth">
+              <div class="col-header">Autoridades</div>
+              <div class="card card-auth" data-level="auth" data-node="a0">
+                <div class="card-top"><span class="entity-pill"><svg class="badge-icon" width="14" height="14" aria-hidden="true" focusable="false"><use href="#icon-agent-person"></use></svg>Agente</span></div>
+                <div class="field-row"><span class="field-label">Nome autorizado</span><span class="field-value">Bueno, André da Silva</span></div>
+              </div>
+              <div class="card card-auth" data-level="auth" data-node="a1">
+                <div class="card-top"><span class="entity-pill"><svg class="badge-icon" width="14" height="14" aria-hidden="true" focusable="false"><use href="#icon-agent-person"></use></svg>Agente</span></div>
+                <div class="field-row"><span class="field-label">Nome autorizado</span><span class="field-value">Sunzi, séc. VI A.C.</span></div>
+              </div>
+              <div class="card card-auth" data-level="auth" data-node="a2">
+                <div class="card-top"><span class="entity-pill"><svg class="badge-icon" width="14" height="14" aria-hidden="true" focusable="false"><use href="#icon-subject-topic"></use></svg>Assunto</span></div>
+                <div class="field-row"><span class="field-label">Nome autorizado</span><span class="field-value">Ciência militar -- Obras anteriores a 1800</span></div>
+              </div>
+              <div class="card card-auth" data-level="auth" data-node="a3">
+                <div class="card-top"><span class="entity-pill"><svg class="badge-icon" width="14" height="14" aria-hidden="true" focusable="false"><use href="#icon-subject-topic"></use></svg>Assunto</span></div>
+                <div class="field-row"><span class="field-label">Nome autorizado</span><span class="field-value">Estratégia militar</span></div>
+              </div>
+            </div>
+            <div class="track track-hub">
+              <div class="col-header">Hub</div>
+              <div class="card card-hub" data-level="hub" data-node="hub">
+                <div class="card-top"><span class="entity-pill">Hub</span></div>
+                <div class="field-row"><span class="field-label">Título uniforme</span><span class="field-value title-main" lang="zh-Latn">Sun zi bing fa</span></div>
+              </div>
+            </div>
+            <div class="track track-work">
+              <div class="col-header">Obra</div>
+              <div class="card card-work" data-level="work" data-node="work" data-parent="hub a0 a1 a2 a3" data-cord-label="obra|escrito por|contribuição|sobre|sobre">
+                <div class="card-top"><span class="entity-pill">Obra • por</span></div>
+                <div class="field-row"><span class="field-label">Título da Obra</span><span class="field-value title-main">A arte da guerra : os treze capítulos originais</span></div>
+                <dl class="card-summary">
+                  <div class="summary-row summary-chips"><dt class="field-label">Contribuições</dt><dd class="field-value chips"><span class="chip">Bueno, André da Silva <span class="chip-qualifier">entrada principal</span></span> <span class="chip">Sunzi, séc. VI A.C.</span></dd></div>
+                  <div class="summary-row"><dt class="field-label">Classificação</dt><dd class="field-value call-number">355</dd></div>
+                  <div class="summary-row summary-chips"><dt class="field-label">Assuntos</dt><dd class="field-value chips"><span class="chip">Ciência militar -- Obras anteriores a 1800</span> <span class="chip">Estratégia militar</span></dd></div>
+                </dl>
+              </div>
+            </div>
+            <div class="track track-editions">
+              <div class="col-header">Instância</div>
+              <div class="col-header">Exemplares</div>
+              <div class="card card-instance" data-level="instance" data-node="inst" data-parent="work" data-cord-label="edição">
+                <div class="card-top"><span class="entity-pill">Instância</span></div>
+                <div class="instance-body">
+                  <div class="cover-stack card-cover"><img class="cover-picture" src="../assets/site/covers/a-arte-da-guerra.jpg" width="137" height="200" loading="lazy" alt=""></div>
+                  <div class="field-list">
+                    <div class="field-row"><span class="field-label">Título</span><span class="field-value title-main">A arte da guerra : os treze capítulos originais</span></div>
+                    <dl class="card-summary">
+                      <div class="summary-row"><dt class="field-label">Indicação de responsabilidade</dt><dd class="field-value">Sun Tzu ; tradução e adaptação de André da Silva Bueno</dd></div>
+                      <div class="summary-row"><dt class="field-label">Publicação</dt><dd class="field-value">São Paulo : Jardim dos Livros, 2007</dd></div>
+                      <div class="summary-row"><dt class="field-label">Identificadores</dt><dd class="field-value">9788560018000 (ISBN)</dd></div>
+                      <div class="summary-row"><dt class="field-label">Extensão</dt><dd class="field-value">125, [2] p. ; 22 cm</dd></div>
+                    </dl>
+                  </div>
+                </div>
+              </div>
+              <ul class="items-stack">
+                <li class="items-summary" aria-label="Exemplares por situação"><strong>1 exemplar</strong> <span class="signal-count signal-available"><svg class="signal-icon" width="14" height="14" aria-hidden="true" focusable="false"><use href="#icon-status-available"></use></svg>1 disponível</span></li>
+                <li class="item-pill signal-available" title="Disponível" data-item="1" data-parent="inst" data-cord-label="exemplares"><svg class="item-icon" width="16" height="16" aria-hidden="true" focusable="false"><use href="#icon-content-text"></use></svg> <svg class="signal-icon" width="14" height="14" aria-hidden="true" focusable="false"><use href="#icon-status-available"></use></svg> <span class="item-signal visually-hidden">Disponível: </span><span class="item-pill-text">355 B98</span></li>
+              </ul>
+            </div>
+          </div>
+        </details>
+        <details class="family-focus">
+          <summary class="family-row">
+            <span class="compact-work">
+              <span class="compact-work-top"><svg class="row-icon" width="18" height="18" aria-hidden="true" focusable="false"><use href="#icon-content-text"></use></svg> <span class="entity-pill">Hub · por</span> <span class="row-class call-number">JV 808.899 C11</span></span>
+              <strong class="row-title" lang="en">The darkest hour</strong>
+              <span class="row-meta"><span><strong>Forma:</strong> <span lang="en">Fiction</span></span> <span><strong>Público:</strong> <span lang="en">juvenile</span></span></span>
+              <span class="row-shape">Uma obra, uma instância</span>
+              <span class="row-agents"><span class="chip chip-agent"><svg class="badge-icon" width="14" height="14" aria-hidden="true" focusable="false"><use href="#icon-agent-person"></use></svg>Cabot, Meg, 1967-</span> <span class="chip chip-subject"><svg class="badge-icon" width="14" height="14" aria-hidden="true" focusable="false"><use href="#icon-subject-topic"></use></svg>Literatura infantojuvenil</span></span>
+            </span>
+            <span class="compact-editions">
+              <span class="compact-instance">
+                <span class="cover-stack compact-cover"><img class="cover-picture" src="../assets/site/covers/a-hora-mais-sombria.jpg" width="71" height="110" loading="lazy" alt=""></span>
+                <span class="compact-instance-body">
+                  <span class="compact-instance-head"><svg class="badge-icon" width="14" height="14" aria-hidden="true" focusable="false"><use href="#icon-content-text"></use></svg> <span class="entity-pill">Instância</span> <strong>A hora mais sombria 4</strong> <span class="muted">7. ed</span></span>
+                  <span class="compact-responsibility">Meg Cabot ; tradução: Alves Calado</span>
+                  <span class="compact-meta"><span><strong>Imprenta:</strong> Rio de Janeiro : Galera Record, 2010</span> <span><strong>Físico:</strong> 271 p. ; 21 cm</span></span>
+                  <span class="compact-meta"><span><strong>ISBN:</strong> <span class="mono">9788501073471</span></span> <span><strong>Suporte:</strong> Texto</span></span>
+                  <span class="compact-meta"><span><strong>Série:</strong> A mediadora ; 4</span></span>
+                </span>
+                <span class="compact-items">
+                  <span class="items-summary"><strong>1 exemplar</strong> <span class="signal-count signal-available"><svg class="signal-icon" width="14" height="14" aria-hidden="true" focusable="false"><use href="#icon-status-available"></use></svg>1 disponível</span></span>
+                  <span class="compact-pill-row"><span class="compact-pill signal-available" title="Disponível"><svg class="signal-icon" width="14" height="14" aria-hidden="true" focusable="false"><use href="#icon-status-available"></use></svg> <span class="visually-hidden">Disponível: </span><span class="compact-pill-text">JV 808.899 C11</span></span></span>
+                </span>
+              </span>
+            </span>
+          </summary>
+          <div class="family-grid">
+            <div class="track track-auth">
+              <div class="col-header">Autoridades</div>
+              <div class="card card-auth" data-level="auth" data-node="a0">
+                <div class="card-top"><span class="entity-pill"><svg class="badge-icon" width="14" height="14" aria-hidden="true" focusable="false"><use href="#icon-agent-person"></use></svg>Agente</span></div>
+                <div class="field-row"><span class="field-label">Nome autorizado</span><span class="field-value">Cabot, Meg, 1967-</span></div>
+              </div>
+              <div class="card card-auth" data-level="auth" data-node="a1">
+                <div class="card-top"><span class="entity-pill"><svg class="badge-icon" width="14" height="14" aria-hidden="true" focusable="false"><use href="#icon-subject-topic"></use></svg>Assunto</span></div>
+                <div class="field-row"><span class="field-label">Nome autorizado</span><span class="field-value">Literatura infantojuvenil</span></div>
+              </div>
+            </div>
+            <div class="track track-hub">
+              <div class="col-header">Hub</div>
+              <div class="card card-hub" data-level="hub" data-node="hub">
+                <div class="card-top"><span class="entity-pill">Hub</span></div>
+                <div class="field-row"><span class="field-label">Título uniforme</span><span class="field-value title-main" lang="en">The darkest hour</span></div>
+              </div>
+            </div>
+            <div class="track track-work">
+              <div class="col-header">Obra</div>
+              <div class="card card-work" data-level="work" data-node="work" data-parent="hub a0 a1" data-cord-label="obra|escrito por|sobre">
+                <div class="card-top"><span class="entity-pill">Obra • por</span></div>
+                <div class="field-row"><span class="field-label">Título da Obra</span><span class="field-value title-main">A hora mais sombria 4</span></div>
+                <dl class="card-summary">
+                  <div class="summary-row summary-chips"><dt class="field-label">Contribuições</dt><dd class="field-value chips"><span class="chip">Cabot, Meg, 1967- <span class="chip-qualifier">entrada principal</span></span></dd></div>
+                  <div class="summary-row"><dt class="field-label">Classificação</dt><dd class="field-value call-number">82-93</dd></div>
+                  <div class="summary-row summary-chips"><dt class="field-label">Assuntos</dt><dd class="field-value chips"><span class="chip">Literatura infantojuvenil</span></dd></div>
+                </dl>
+              </div>
+            </div>
+            <div class="track track-editions">
+              <div class="col-header">Instância</div>
+              <div class="col-header">Exemplares</div>
+              <div class="card card-instance" data-level="instance" data-node="inst" data-parent="work" data-cord-label="edição">
+                <div class="card-top"><span class="entity-pill">Instância • 7. ed</span></div>
+                <div class="instance-body">
+                  <div class="cover-stack card-cover"><img class="cover-picture" src="../assets/site/covers/a-hora-mais-sombria.jpg" width="71" height="110" loading="lazy" alt=""></div>
+                  <div class="field-list">
+                    <div class="field-row"><span class="field-label">Título</span><span class="field-value title-main">A hora mais sombria 4</span></div>
+                    <dl class="card-summary">
+                      <div class="summary-row"><dt class="field-label">Indicação de responsabilidade</dt><dd class="field-value">Meg Cabot ; tradução: Alves Calado</dd></div>
+                      <div class="summary-row"><dt class="field-label">Publicação</dt><dd class="field-value">Rio de Janeiro : Galera Record, 2010</dd></div>
+                      <div class="summary-row"><dt class="field-label">Edição</dt><dd class="field-value">7. ed</dd></div>
+                      <div class="summary-row"><dt class="field-label">Identificadores</dt><dd class="field-value">9788501073471 (ISBN)</dd></div>
+                      <div class="summary-row"><dt class="field-label">Extensão</dt><dd class="field-value">271 p. ; 21 cm</dd></div>
+                      <div class="summary-row"><dt class="field-label">Indicação de série</dt><dd class="field-value">A mediadora ; 4</dd></div>
+                    </dl>
+                  </div>
+                </div>
+              </div>
+              <ul class="items-stack">
+                <li class="items-summary" aria-label="Exemplares por situação"><strong>1 exemplar</strong> <span class="signal-count signal-available"><svg class="signal-icon" width="14" height="14" aria-hidden="true" focusable="false"><use href="#icon-status-available"></use></svg>1 disponível</span></li>
+                <li class="item-pill signal-available" title="Disponível" data-item="1" data-parent="inst" data-cord-label="exemplares"><svg class="item-icon" width="16" height="16" aria-hidden="true" focusable="false"><use href="#icon-content-text"></use></svg> <svg class="signal-icon" width="14" height="14" aria-hidden="true" focusable="false"><use href="#icon-status-available"></use></svg> <span class="item-signal visually-hidden">Disponível: </span><span class="item-pill-text">JV 808.899 C11</span></li>
+              </ul>
+            </div>
+          </div>
+        </details>
+        <details class="family-focus">
+          <summary class="family-row">
+            <span class="compact-work">
+              <span class="compact-work-top"><svg class="row-icon" width="18" height="18" aria-hidden="true" focusable="false"><use href="#icon-content-text"></use></svg> <span class="entity-pill">Obra · por</span> <span class="row-class call-number">614.5 S59</span></span>
+              <strong class="row-title">A influenza espanhola e a cidade planejada</strong>
+              <span class="row-agents"><span class="chip chip-agent"><svg class="badge-icon" width="14" height="14" aria-hidden="true" focusable="false"><use href="#icon-agent-person"></use></svg>Silveira, Anny Jackeline Torres</span> <span class="chip chip-agent"><svg class="badge-icon" width="14" height="14" aria-hidden="true" focusable="false"><use href="#icon-agent-organization"></use></svg>Brasil Coordenação do Aperfeiçoamento de Pessoal de Nível Superior</span> <span class="chip chip-agent"><svg class="badge-icon" width="14" height="14" aria-hidden="true" focusable="false"><use href="#icon-agent-organization"></use></svg>Fundação de Amparo à Pesquisa do Estado de Minas Gerais</span> <span class="chip chip-subject"><svg class="badge-icon" width="14" height="14" aria-hidden="true" focusable="false"><use href="#icon-subject-topic"></use></svg>Gripe Espanhola, 1918-1919 -- Belo Horizonte (MG) -- História</span> <span class="chip chip-subject"><svg class="badge-icon" width="14" height="14" aria-hidden="true" focusable="false"><use href="#icon-subject-topic"></use></svg>Saúde pública -- Belo Horizonte (MG) -- História</span> <span class="chip chip-subject"><svg class="badge-icon" width="14" height="14" aria-hidden="true" focusable="false"><use href="#icon-subject-place"></use></svg>Belo Horizonte (MG) -- História</span></span>
+            </span>
+            <span class="compact-editions">
+              <span class="compact-instance">
+                <span class="cover-stack compact-cover"><img class="cover-picture" src="../assets/site/covers/a-influenza-espanhola.jpg" width="140" height="197" loading="lazy" alt=""></span>
+                <span class="compact-instance-body">
+                  <span class="compact-instance-head"><svg class="badge-icon" width="14" height="14" aria-hidden="true" focusable="false"><use href="#icon-content-text"></use></svg> <span class="entity-pill">Instância</span> <strong>A influenza espanhola e a cidade planejada : Belo Horizonte, 1918</strong></span>
+                  <span class="compact-responsibility">Anny Jackeline Torres Silveira</span>
+                  <span class="compact-meta"><span><strong>Imprenta:</strong> Belo Horizonte ; Brasília : Argvmentvm : CAPES, 2007</span> <span><strong>Físico:</strong> 302p. ; 21cm</span></span>
+                  <span class="compact-meta"><span><strong>ISBN:</strong> <span class="mono">9788598885254</span></span> <span><strong>Suporte:</strong> Texto</span></span>
+                  <span class="compact-meta"><span><strong>Série:</strong> (Scientia UFMG)</span></span>
+                </span>
+                <span class="compact-items">
+                  <span class="items-summary"><strong>1 exemplar</strong> <span class="signal-count signal-available"><svg class="signal-icon" width="14" height="14" aria-hidden="true" focusable="false"><use href="#icon-status-available"></use></svg>1 disponível</span></span>
+                  <span class="compact-pill-row"><span class="compact-pill signal-available" title="Disponível"><svg class="signal-icon" width="14" height="14" aria-hidden="true" focusable="false"><use href="#icon-status-available"></use></svg> <span class="visually-hidden">Disponível: </span><span class="compact-pill-text">614.5 S59</span></span></span>
+                </span>
+              </span>
+            </span>
+          </summary>
+          <div class="family-grid no-hub">
+            <div class="track track-auth">
+              <div class="col-header">Autoridades</div>
+              <div class="card card-auth" data-level="auth" data-node="a0">
+                <div class="card-top"><span class="entity-pill"><svg class="badge-icon" width="14" height="14" aria-hidden="true" focusable="false"><use href="#icon-agent-person"></use></svg>Agente</span></div>
+                <div class="field-row"><span class="field-label">Nome autorizado</span><span class="field-value">Silveira, Anny Jackeline Torres</span></div>
+              </div>
+              <div class="card card-auth" data-level="auth" data-node="a1">
+                <div class="card-top"><span class="entity-pill"><svg class="badge-icon" width="14" height="14" aria-hidden="true" focusable="false"><use href="#icon-agent-organization"></use></svg>Agente</span></div>
+                <div class="field-row"><span class="field-label">Nome autorizado</span><span class="field-value">Brasil Coordenação do Aperfeiçoamento de Pessoal de Nível Superior</span></div>
+              </div>
+              <div class="card card-auth" data-level="auth" data-node="a2">
+                <div class="card-top"><span class="entity-pill"><svg class="badge-icon" width="14" height="14" aria-hidden="true" focusable="false"><use href="#icon-agent-organization"></use></svg>Agente</span></div>
+                <div class="field-row"><span class="field-label">Nome autorizado</span><span class="field-value">Fundação de Amparo à Pesquisa do Estado de Minas Gerais</span></div>
+              </div>
+              <div class="card card-auth" data-level="auth" data-node="a3">
+                <div class="card-top"><span class="entity-pill"><svg class="badge-icon" width="14" height="14" aria-hidden="true" focusable="false"><use href="#icon-subject-topic"></use></svg>Assunto</span></div>
+                <div class="field-row"><span class="field-label">Nome autorizado</span><span class="field-value">Gripe Espanhola, 1918-1919 -- Belo Horizonte (MG) -- História</span></div>
+              </div>
+              <div class="card card-auth" data-level="auth" data-node="a4">
+                <div class="card-top"><span class="entity-pill"><svg class="badge-icon" width="14" height="14" aria-hidden="true" focusable="false"><use href="#icon-subject-topic"></use></svg>Assunto</span></div>
+                <div class="field-row"><span class="field-label">Nome autorizado</span><span class="field-value">Saúde pública -- Belo Horizonte (MG) -- História</span></div>
+              </div>
+              <div class="card card-auth" data-level="auth" data-node="a5">
+                <div class="card-top"><span class="entity-pill"><svg class="badge-icon" width="14" height="14" aria-hidden="true" focusable="false"><use href="#icon-subject-place"></use></svg>Assunto</span></div>
+                <div class="field-row"><span class="field-label">Nome autorizado</span><span class="field-value">Belo Horizonte (MG) -- História</span></div>
+              </div>
+            </div>
+            <div class="track track-hub">
+              <div class="col-header">Hub</div>
+            </div>
+            <div class="track track-work">
+              <div class="col-header">Obra</div>
+              <div class="card card-work" data-level="work" data-node="work" data-parent="a0 a1 a2 a3 a4 a5" data-cord-label="escrito por|contribuição|contribuição|sobre|sobre|sobre">
+                <div class="card-top"><span class="entity-pill">Obra • por</span></div>
+                <div class="field-row"><span class="field-label">Título da Obra</span><span class="field-value title-main">A influenza espanhola e a cidade planejada</span></div>
+                <dl class="card-summary">
+                  <div class="summary-row summary-chips"><dt class="field-label">Contribuições</dt><dd class="field-value chips"><span class="chip">Silveira, Anny Jackeline Torres <span class="chip-qualifier">entrada principal</span></span> <span class="chip">Brasil Coordenação do Aperfeiçoamento de Pessoal de Nível Superior</span> <span class="chip">Fundação de Amparo à Pesquisa do Estado de Minas Gerais</span></dd></div>
+                  <div class="summary-row"><dt class="field-label">Classificação</dt><dd class="field-value call-number">614.518098151</dd></div>
+                  <div class="summary-row summary-chips"><dt class="field-label">Assuntos</dt><dd class="field-value chips"><span class="chip">Gripe Espanhola, 1918-1919 -- Belo Horizonte (MG) -- História</span> <span class="chip">Saúde pública -- Belo Horizonte (MG) -- História</span> <span class="chip">Belo Horizonte (MG) -- História</span></dd></div>
+                </dl>
+              </div>
+            </div>
+            <div class="track track-editions">
+              <div class="col-header">Instância</div>
+              <div class="col-header">Exemplares</div>
+              <div class="card card-instance" data-level="instance" data-node="inst" data-parent="work" data-cord-label="edição">
+                <div class="card-top"><span class="entity-pill">Instância</span></div>
+                <div class="instance-body">
+                  <div class="cover-stack card-cover"><img class="cover-picture" src="../assets/site/covers/a-influenza-espanhola.jpg" width="140" height="197" loading="lazy" alt=""></div>
+                  <div class="field-list">
+                    <div class="field-row"><span class="field-label">Título</span><span class="field-value title-main">A influenza espanhola e a cidade planejada : Belo Horizonte, 1918</span></div>
+                    <dl class="card-summary">
+                      <div class="summary-row"><dt class="field-label">Indicação de responsabilidade</dt><dd class="field-value">Anny Jackeline Torres Silveira</dd></div>
+                      <div class="summary-row"><dt class="field-label">Publicação</dt><dd class="field-value">Belo Horizonte ; Brasília : Argvmentvm : CAPES, 2007</dd></div>
+                      <div class="summary-row"><dt class="field-label">Identificadores</dt><dd class="field-value">9788598885254 (ISBN)</dd></div>
+                      <div class="summary-row"><dt class="field-label">Extensão</dt><dd class="field-value">302p. ; 21cm</dd></div>
+                      <div class="summary-row"><dt class="field-label">Indicação de série</dt><dd class="field-value">(Scientia UFMG)</dd></div>
+                    </dl>
+                  </div>
+                </div>
+              </div>
+              <ul class="items-stack">
+                <li class="items-summary" aria-label="Exemplares por situação"><strong>1 exemplar</strong> <span class="signal-count signal-available"><svg class="signal-icon" width="14" height="14" aria-hidden="true" focusable="false"><use href="#icon-status-available"></use></svg>1 disponível</span></li>
+                <li class="item-pill signal-available" title="Disponível" data-item="1" data-parent="inst" data-cord-label="exemplares"><svg class="item-icon" width="16" height="16" aria-hidden="true" focusable="false"><use href="#icon-content-text"></use></svg> <svg class="signal-icon" width="14" height="14" aria-hidden="true" focusable="false"><use href="#icon-status-available"></use></svg> <span class="item-signal visually-hidden">Disponível: </span><span class="item-pill-text">614.5 S59</span></li>
+              </ul>
+            </div>
+          </div>
+        </details>
+      </div>
+      <figcaption>A listagem do catálogo na área da equipe, com três registros. Selecione uma linha para abrir a tela de catalogação dela. Imagens das capas: Jardim dos Livros, Galera Record e Argvmentvm.</figcaption>
+    </figure>
+  </div>
+</section>
+
+<section class="section" id="install" aria-labelledby="install-title">
+  <div class="wrap">
+    <h2 id="install-title">Instale no Windows ou no Linux</h2>
+    <p class="prose">O instalador baixa a versão mais recente, confere a soma SHA-256 e deixa o comando <code>elzevir</code> disponível no terminal.</p>
+    <div class="commands">
+      <div>
+        <h3>Linux</h3>
+        <div class="command">
+          <pre tabindex="0"><code>curl -fsSL https://elzevir.app/install.sh | bash</code></pre>
+          <button type="button" class="copy" aria-label="Copiar o comando do Linux" data-copied="Copiado" data-failed="Tecle Ctrl+C" hidden>Copiar</button>
+        </div>
+      </div>
+      <div>
+        <h3>Windows, no PowerShell</h3>
+        <div class="command">
+          <pre tabindex="0"><code>irm https://raw.githubusercontent.com/PauloFBaldiFH/Elzevir/main/install.ps1 -OutFile "$env:TEMP\elzevir-install.ps1"
+powershell -NoProfile -ExecutionPolicy Bypass -File "$env:TEMP\elzevir-install.ps1"</code></pre>
+          <button type="button" class="copy" aria-label="Copiar os comandos do Windows" data-copied="Copiado" data-failed="Tecle Ctrl+C" hidden>Copiar</button>
+        </div>
+      </div>
+      <p class="visually-hidden" role="status"></p>
+    </div>
+    <div class="prose after-commands">
+      <p>Depois, execute <code>elzevir</code>. No painel, abra Ajustes e escolha Configurar biblioteca para dar nome à biblioteca e criar o administrador. Abra Serviço e escolha Iniciar. O catálogo passa a ser servido ao navegador e continua atendendo depois que você fecha o painel.</p>
+      <ul class="links">
+        <li><a href="https://github.com/PauloFBaldiFH/Elzevir/releases">Todas as versões</a></li>
+        <li><a href="https://github.com/PauloFBaldiFH/Elzevir/blob/main/docs/operations.md" hreflang="en">Guia de operação, em inglês</a></li>
+        <li><a href="https://github.com/PauloFBaldiFH/Elzevir/tree/main/docs" hreflang="en">Documentação, em inglês</a></li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<section class="section" id="koha" aria-labelledby="koha-title">
+  <div class="wrap">
+    <h2 id="koha-title">Elzevir e Koha</h2>
+    <p class="prose">O Koha é o sistema de bibliotecas de código aberto que muitas bibliotecas já usam. Está em produção desde 2000 e tem módulos para todo o trabalho de uma biblioteca, da catalogação aos periódicos e às aquisições. O Elzevir toma o Koha como referência para a circulação e é testado contra ele, e difere no modelo de registro, na instalação e na interface.</p>
+    <div class="table-scroll" role="region" aria-labelledby="koha-title" tabindex="0">
+      <table>
+        <caption>Comparação entre o Elzevir e o Koha</caption>
+        <thead>
+          <tr><td></td><th scope="col">Elzevir</th><th scope="col">Koha</th></tr>
+        </thead>
+        <tbody>
+          <tr><th scope="row">Modelo de registro</th><td>BIBFRAME 2.0, com MARC 21 e UNIMARC na importação e na exportação</td><td>MARC 21 ou UNIMARC, com estruturas de catalogação</td></tr>
+          <tr><th scope="row">Banco de dados</th><td>SQLite, embutido no programa</td><td>Um servidor MariaDB ou MySQL</td></tr>
+          <tr><th scope="row">Busca</th><td>Tantivy, embutido no programa</td><td>Zebra ou Elasticsearch</td></tr>
+          <tr><th scope="row">Onde roda</th><td>Windows ou Linux, como um único programa</td><td>Um servidor Linux</td></tr>
+          <tr><th scope="row">Linguagem</th><td>Rust</td><td>Perl</td></tr>
+          <tr><th scope="row">Configuração</th><td>Um arquivo de configuração tipado e as telas de ajustes</td><td>Preferências do sistema na interface da equipe</td></tr>
+          <tr><th scope="row">Módulos</th><td>Catalogação, circulação, leitores, OPAC e protocolos. Periódicos e aquisições estão em desenvolvimento</td><td>Catalogação, circulação, leitores, OPAC, periódicos, aquisições, relatórios e outros</td></tr>
+          <tr><th scope="row">Maturidade</th><td>Alfa</td><td>Em produção desde 2000</td></tr>
+          <tr><th scope="row">Licença</th><td>GPL, versão 3 ou posterior</td><td>GPL, versão 3 ou posterior</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="prose table-note">Escolha o Koha hoje se você precisa de um sistema maduro, com periódicos, aquisições e uma grande comunidade por trás. Considere o Elzevir se você quer um catálogo em BIBFRAME e uma instalação sem servidores para administrar, e pode trabalhar com um software em versão alfa.</p>
+  </div>
+</section>
+
+<section class="section" id="faq" aria-labelledby="faq-title">
+  <div class="wrap">
+    <h2 id="faq-title">Perguntas</h2>
+    <div class="faq">
+      <div>
+        <h3>O que é o Elzevir?</h3>
+        <p>O Elzevir é um sistema integrado de gestão de bibliotecas livre e de código aberto. As bibliotecas usam o Elzevir para catalogar o acervo, emprestar exemplares, gerenciar leitores e oferecer um catálogo público. Ele guarda os registros em BIBFRAME 2.0 e roda como um único programa no Windows ou no Linux.</p>
+      </div>
+      <div>
+        <h3>O Elzevir é gratuito?</h3>
+        <p>Sim. O Elzevir é software livre sob a Licença Pública Geral GNU, versão 3 ou posterior. Não há taxa de licença, e o código-fonte está no GitHub.</p>
+      </div>
+      <div>
+        <h3>O Elzevir está pronto para produção?</h3>
+        <p>Ainda não. O Elzevir está em versão alfa. Catalogação, circulação, cadastro de leitores e catálogo público estão construídos e testados, mas o software ainda não passou por uso prolongado em bibliotecas. Teste antes com uma cópia do seu catálogo.</p>
+      </div>
+      <div>
+        <h3>Posso migrar do Koha para o Elzevir?</h3>
+        <p>Sim. O Elzevir lê um dump do banco do Koha e traz o acervo, os leitores, os empréstimos, as reservas, as contas dos leitores e as configurações com um comando. Prazos de devolução, multas e fila de reservas são testados contra o Koha, então se comportam do mesmo jeito.</p>
+      </div>
+      <div>
+        <h3>O Elzevir trabalha com registros MARC?</h3>
+        <p>Sim. O Elzevir importa e exporta MARC 21, MARCXML e UNIMARC e copia registros de servidores Z39.50 e SRU. Dentro do sistema o registro é BIBFRAME, e ele volta a ser MARC na exportação.</p>
+      </div>
+      <div>
+        <h3>O que é preciso para rodar o Elzevir?</h3>
+        <p>Um computador com Windows ou Linux. O banco de dados e o motor de busca fazem parte do programa, então não há mais nada para instalar. A equipe e os leitores usam o Elzevir pelo navegador.</p>
+      </div>
+      <div>
+        <h3>Em que idiomas o Elzevir está disponível?</h3>
+        <p>A interface está disponível em português do Brasil e em inglês.</p>
+      </div>
+      <div>
+        <h3>O Elzevir tem relação com os impressores Elzevir ou com a Elsevier?</h3>
+        <p>Não. O sistema de bibliotecas Elzevir tem o mesmo nome da Casa Elzevir, a família holandesa de impressores e livreiros do século XVII. Ele não tem ligação com a editora Elsevier.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+</main>
+
+<footer class="site-footer">
+  <div class="wrap">
+    <p>O Elzevir é software livre sob a Licença Pública Geral GNU, versão 3 ou posterior.</p>
+    <ul class="links">
+      <li><a href="https://github.com/PauloFBaldiFH/Elzevir">Código-fonte</a></li>
+      <li><a href="https://github.com/PauloFBaldiFH/Elzevir/tree/main/docs" hreflang="en">Documentação, em inglês</a></li>
+      <li><a href="https://github.com/PauloFBaldiFH/Elzevir/releases">Versões</a></li>
+      <li><a href="../" lang="en" hreflang="en">English</a></li>
+    </ul>
+    <p>Página atualizada em <time datetime="2026-12-16">16 de dezembro de 2026</time>.</p>
+  </div>
+</footer>
+</body>
+</html>

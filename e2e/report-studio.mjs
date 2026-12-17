@@ -69,16 +69,33 @@ try {
     ["Works by Agent","works_v1","agent"],
     ["Instances by Work Agent","instances_v1","agent"],
     ["Items by Work Agent","inventory_v2","agent"],
+    ["Works by contribution role","works_v1","role"],
+    ["Instances by contribution role","instances_v1","role"],
+    ["Items by contribution role","inventory_v2","role"],
+    ["Works by related Work","works_v1","related_work"],
+    ["Instances by related Work","instances_v1","related_work"],
+    ["Items by related Work","inventory_v2","related_work"],
     ["Works by language","works_v1","language"],
     ["Instances by Work language","instances_v1","language"],
     ["Items by Work language","inventory_v2","language"],
   ]) {
     const link = page.getByRole("link",{name,exact:true});
-    const choices = relation === "language"
-      ? page.waitForResponse(base + "/equipe/relatorios/estudio/idiomas") : null;
+    const termPath = {language:"idiomas", role:"funcoes"}[relation];
+    const choices = termPath
+      ? page.waitForResponse(base + "/equipe/relatorios/estudio/" + termPath) : null;
     await link.focus();
     await page.keyboard.press("Enter");
-    const ids = page.getByRole("textbox",{name:new RegExp("Catalog " + relation + " IDs", "i")});
+    const idLabel = relation === "related_work" ? "target Work" : relation;
+    const ids = page.getByRole("textbox",{name:new RegExp("Catalog " + idLabel + " IDs", "i")});
+    if (relation === "related_work") {
+      await ids.fill("9007199254740993, :value");
+      await page.locator('button[value="to_sql"]').press("Enter");
+      assert.match(await page.locator("#studio-sql").inputValue(), /has_any_related_work\(work_id, 9007199254740993, :value\)/);
+      await page.locator('button[value="to_blocks"]').press("Enter");
+      assert.equal(await ids.inputValue(),"9007199254740993, :value");
+      await ids.fill(":value");
+      await ids.press("Tab");
+    }
     if (relation === "subject" || relation === "agent") {
       const agent = relation === "agent";
       const prefix = agent ? "Ca" : "Ad";
@@ -143,14 +160,14 @@ try {
       const response = await choices;
       assert.equal(response.status(),200);
       assert.equal(response.headers()["cache-control"],"no-store");
-      const {languages,limit} = await response.json();
-      const find = page.getByRole("searchbox",{name:"Find a language",exact:true});
-      if (languages.length) {
-        const {code,id,label} = languages[0];
+      const {[relation + "s"]:terms,limit} = await response.json();
+      const find = page.getByRole("searchbox",{name:"Find a " + relation,exact:true});
+      if (terms.length) {
+        const {code,id,label} = terms[0];
         assert.match(id,/^[1-9][0-9]*$/);
         assert.match(code,/^[a-z]{3}$/);
         await find.fill(code.toUpperCase());
-        const option = page.locator("#language-1-results button").first();
+        const option = page.locator("#" + relation + "-1-results button").first();
         await option.waitFor();
         assert.ok((await option.innerText()).endsWith("(" + code + ")"));
         await find.press("Enter");
@@ -163,17 +180,17 @@ try {
         assert.equal(await ids.inputValue(),":value");
         await page.locator("#studio-redo").press("Enter");
         assert.equal(await ids.inputValue(),id);
-        await page.getByRole("button",{name:/^Remove language /}).press("Enter");
+        await page.getByRole("button",{name:new RegExp("^Remove " + relation + " ")}).press("Enter");
         assert.equal(await ids.inputValue(),":value");
         assert.match(await page.locator("#studio-status").innerText(),/^Removed/);
         await find.fill(label);
-        await page.locator("#language-1-results button").filter({hasText:"(" + code + ")"}).waitFor();
+        await page.locator("#" + relation + "-1-results button").filter({hasText:"(" + code + ")"}).waitFor();
         await ids.fill(Array.from({length:limit},(_,i) => String(i + 1)).join(", "));
-        assert.equal(await page.locator("#language-1-results button").count(),0);
+        assert.equal(await page.locator("#" + relation + "-1-results button").count(),0);
         await ids.fill(":value");
         await ids.press("Tab");
       } else {
-        await page.getByText("No matching catalog language.",{exact:true}).waitFor();
+        await page.getByText("No matching catalog " + relation + ".",{exact:true}).waitFor();
       }
     }
     await ids.fill("1, 2");
@@ -201,6 +218,30 @@ try {
         assert.equal(Number(await chart.getAttribute("value")), body.rows.filter(row => row[3] === flag).length);
       }
     }
+    if (relation === "related_work") {
+      await page.getByRole("button",{name:"Work has this relationship to another Work",exact:true}).press("Enter");
+      await page.locator("#socket-1").press("Enter");
+      const target = page.getByRole("textbox",{name:"Target Work ID",exact:true});
+      const kind = page.getByRole("textbox",{name:/^Relationship code/});
+      assert.equal(await target.inputValue(),"");
+      assert.equal(await kind.inputValue(),"");
+      await target.fill("9007199254740993");
+      await target.press("Tab");
+      assert.ok(await kind.evaluate(el => el === document.activeElement));
+      await kind.fill(":value");
+      const link = {has_work_relation:["9007199254740993",":value"]};
+      assert.deepEqual(JSON.parse(await definition.inputValue()).filter,link);
+      await page.locator("#studio-undo").press("Enter");
+      assert.equal(await kind.inputValue(),"");
+      await page.locator("#studio-redo").press("Enter");
+      await page.locator('button[value="to_sql"]').press("Enter");
+      assert.match(await page.locator("#studio-sql").inputValue(), /has_work_relation\(work_id, 9007199254740993, :value\)/);
+      await page.locator('button[value="to_blocks"]').press("Enter");
+      assert.deepEqual(JSON.parse(await definition.inputValue()).filter,link);
+      await page.getByRole("button",{name:"Work links directly to any selected Work",exact:true}).press("Enter");
+      await page.locator("#socket-1").press("Enter");
+      assert.equal(await ids.inputValue(),":value");
+    }
     if (name === "Works by subject") {
       await page.locator('button[value="to_sql"]').click();
       const query = page.locator("#studio-sql");
@@ -220,6 +261,14 @@ try {
       await apply("Work credits any selected Agent as primary");
       assert.equal(await ids.inputValue(), "1, 2");
       assert.deepEqual(JSON.parse(await definition.inputValue()).filter, {has_any_primary_agent:"1, 2"});
+      await apply("Work has a contribution in any selected role");
+      assert.equal(await page.getByRole("textbox", {name:/Catalog role IDs/}).inputValue(), ":value");
+      await page.locator("#studio-undo").press("Enter");
+      assert.equal(await ids.inputValue(), "1, 2");
+      await apply("Work links directly to any selected Work");
+      assert.equal(await page.getByRole("textbox", {name:/Catalog target Work IDs/}).inputValue(), ":value");
+      await page.locator("#studio-undo").press("Enter");
+      assert.equal(await ids.inputValue(), "1, 2");
       await apply("Work has content in any selected language");
       assert.equal(await page.getByRole("textbox", {name:/Catalog language IDs/}).inputValue(), ":value");
       await page.locator("#studio-undo").press("Enter");
@@ -237,6 +286,25 @@ try {
       const primary = JSON.parse(await readFile(await (await download).path(), "utf8"));
       const primaryIds = new Set(primary.rows.map(row => row[0]));
       assert.deepEqual(primary.rows, body.rows.filter(row => primaryIds.has(row[0])));
+      await apply("Work credits this Agent in this role");
+      const creditAgent = page.getByRole("textbox",{name:"Bibliographic Agent ID",exact:true});
+      const creditRole = page.getByRole("textbox",{name:"Contribution role ID",exact:true});
+      assert.equal(await creditAgent.inputValue(),"");
+      assert.equal(await creditRole.inputValue(),"");
+      await creditAgent.fill("9007199254740993");
+      await creditRole.fill(":value");
+      const credit = {has_contribution:["9007199254740993",":value"]};
+      assert.deepEqual(JSON.parse(await definition.inputValue()).filter,credit);
+      await page.locator("#studio-undo").press("Enter");
+      assert.equal(await creditRole.inputValue(),"");
+      await page.locator("#studio-redo").press("Enter");
+      await page.locator('button[value="to_sql"]').press("Enter");
+      assert.match(await page.locator("#studio-sql").inputValue(), /has_contribution\(work_id, 9007199254740993, :value\)/);
+      await page.locator('button[value="to_blocks"]').press("Enter");
+      assert.deepEqual(JSON.parse(await definition.inputValue()).filter,credit);
+      await apply("Work credits any selected Agent as primary");
+      assert.equal(await ids.inputValue(),":value");
+      await ids.fill("1, 2");
       if (source === "works_v1") {
         await page.locator('button[value="to_sql"]').click();
         const query = page.locator("#studio-sql");
@@ -296,6 +364,9 @@ try {
     {name:"Subject assignments by Work", scope:"full_work_subjects",
       columns:["work_id","subject_position","subject_id","thesaurus_id","is_uncontrolled"],
       one:"Uncontrolled index terms", zero:"Subject headings"},
+    {name:"Relationships between Works", scope:"full_work_relations",
+      columns:["work_id","relation_position","relation_kind","related_work_id","relation_property","related_has_items"],
+      one:"Links to Works with Items", zero:"Links to Works without Items"},
     {name:"Languages by Work", scope:"full_work_languages",
       columns:["work_id","language_position","language_id","language_code","is_first"],
       one:"First entries", zero:"Subsequent entries"},
@@ -315,13 +386,16 @@ try {
     const detail = JSON.parse(await readFile(await (await download).path(), "utf8"));
     assert.equal(detail.scope, scope);
     assert.deepEqual(detail.columns, columns);
-    assert.equal(detail.rows.filter(row => row[4] === 1).length, flagged);
+    assert.equal(detail.rows.filter(row => row.at(-1) === 1).length, flagged);
     assert.equal(detail.rows.length, flagged + others);
     assert.equal(new Set(detail.rows.map(row => row.slice(0,2).join(","))).size, detail.rows.length);
     if (scope === "full_work_languages") {
       assert.equal(flagged, new Set(detail.rows.map(row => row[0])).size);
       assert.ok(detail.rows.every(row => row[3] === null || /^[a-z]{3}$/.test(row[3])));
-      for (const [op,options] of [["equal",columns.filter(c => c !== "language_code")],["is_null",["language_code"]]]) {
+    }
+    if (scope === "full_work_relations" || scope === "full_work_languages") {
+      const textField = scope === "full_work_relations" ? "relation_property" : "language_code";
+      for (const [op,options] of [["equal",columns.filter(c => c !== textField)],["is_null",[textField]]]) {
         await page.locator('[data-op="' + op + '"]').press("Enter");
         await page.locator("#socket-1").press("Enter");
         const picker = page.getByRole("combobox", {name:"Field · Condition 1",exact:true});
@@ -333,7 +407,11 @@ try {
     await page.locator('button[value="browse"]').click();
     if (detail.rows.length > 100) {
       assert.equal(Number(await page.locator('input[name="after_position"]').inputValue()), detail.rows[99][1]);
-      await page.locator('form:has(input[name="after_position"]) button').click();
+      const next = page.locator('form:has(input[name="after_position"])');
+      assert.equal(Number(await next.locator('[name="after"]').inputValue()), detail.rows[99][0]);
+      assert.equal(await next.locator('[name="id"]').inputValue(),"0");
+      await next.locator("button").press("Enter");
+      assert.equal(await page.locator('#report-editor [name="id"]').inputValue(),"0");
       assert.deepEqual(await page.locator(".studio-table tbody tr").first().locator("td").allTextContents(),
         detail.rows[100].map(value => value === null ? "NULL" : String(value)));
     }

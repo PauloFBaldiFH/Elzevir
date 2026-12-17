@@ -86,9 +86,14 @@ enum Step {
         revision: u64,
         #[arg(long)]
         sha256: String,
-        #[arg(long,value_parser=["sql-values","marcxml-report","columns-csv","columns-semicolon","columns-tsv","keys-csv","keys-semicolon","keys-tsv","authority-marcxml","authority-iso","authority-mrk"])]
+        #[arg(long,value_parser=["sql-values","marcxml-report","columns-csv","columns-semicolon","columns-tsv","keys-csv","keys-semicolon","keys-tsv","composite-csv","composite-semicolon","composite-tsv","roles-csv","roles-semicolon","roles-tsv","authority-marcxml","authority-iso","authority-mrk"])]
         reader: String,
+        /// Review a JSON field plan with a columns reader or a junction plan with a roles reader.
+        #[arg(long)]
+        plan: Option<PathBuf>,
     },
+    /// Check and rehearse an import recipe (JSON) against a staged source set.
+    Recipe(RecipeArgs),
     /// Inventory a textual `PostgreSQL` COPY dump locally and print aggregate counts as JSON.
     Inventory { file: PathBuf },
     /// Review source-local dependencies in a mixed text COPY dump.
@@ -242,15 +247,17 @@ fn run_step(step: Step) -> Result<(), String> {
             revision,
             sha256,
             reader,
+            plan,
         } => (
             owner,
             BatchCommand::Inspect(
                 id,
                 revision,
                 sha256,
-                elzevir_app::import::inspection::Reader::parse(&reader)?,
+                inspection_request(&reader, plan.as_deref())?,
             ),
         ),
+        Step::Recipe(args) => args.command()?,
         Step::Movements(m) => m.movements()?,
         Step::RegisterBoth(args) => args.command(true)?,
         Step::RegisterSelected(args) => args.command(false)?,
@@ -297,10 +304,93 @@ fn run_step(step: Step) -> Result<(), String> {
             BatchCommand::Cancel(id, None, acknowledge_interrupted),
         ),
     };
-    let reply =
-        crate::import_service::execute(&owner.data_dir, owner.operator, None, true, command)
+    print_reply(execute(&owner, command)?)
+}
+
+fn execute(owner: &Owner, command: BatchCommand) -> Result<BatchReply, String> {
+    // Staff decides mixed-source access from the signed-in account; the CLI
+    // applies the same rule to an existing account (B-03).
+    let mixed_access =
+        elzevir_store::cli_mixed_import_access(&owner.data_dir.join("elzevir.db"), owner.operator)
             .map_err(|error| error.to_string())?;
-    print_reply(reply)
+    crate::import_service::execute(&owner.data_dir, owner.operator, None, mixed_access, command)
+        .map_err(|error| error.to_string())
+}
+
+#[derive(Args)]
+struct RecipeArgs {
+    #[command(flatten)]
+    owner: Owner,
+    /// Review the next page the recipe writes to the catalog.
+    #[arg(long)]
+    write: bool,
+    /// Confirm the reviewed page with the stamp its review printed.
+    #[arg(long, requires = "write")]
+    approve: Option<String>,
+    /// Identifier that matches rows to stored records; the default is ISBN
+    /// when mapped, then ISSN, then none.
+    #[arg(
+        long = "match",
+        requires = "write",
+        value_enum,
+        default_value = "default"
+    )]
+    matching: RecipeMatch,
+    /// Create a record even when a row matches a stored one.
+    #[arg(long, requires = "write")]
+    create_anyway: bool,
+    /// Accept Items without a barcode; they stay without one. The review's
+    /// stamp covers this choice, so `--approve` repeats it.
+    #[arg(long, requires = "write")]
+    without_barcode: bool,
+    id: String,
+    revision: u64,
+    /// Recipe file, `elzevir-import` version 1 or 2.
+    recipe: PathBuf,
+}
+
+/// Matching a recipe page can use.
+#[derive(Clone, Copy, clap::ValueEnum)]
+enum RecipeMatch {
+    Default,
+    Isbn,
+    Issn,
+    None,
+}
+
+impl RecipeArgs {
+    fn command(self) -> Result<(Owner, BatchCommand), String> {
+        use elzevir_app::import::recipe::write::{Matching, OnMatch, WriteRequest};
+        let bytes = crate::import_batches::read_manifest_bytes(open_path(&self.recipe)?)?;
+        let recipe =
+            elzevir_app::import::recipe::Recipe::parse(&bytes).map_err(|e| e.to_string())?;
+        if !self.write {
+            return Ok((
+                self.owner,
+                BatchCommand::Recipe(self.id, self.revision, Box::new(recipe)),
+            ));
+        }
+        let request = WriteRequest {
+            recipe,
+            matching: match self.matching {
+                RecipeMatch::Default => Matching::Default,
+                RecipeMatch::Isbn => Matching::Isbn,
+                RecipeMatch::Issn => Matching::Issn,
+                RecipeMatch::None => Matching::None,
+            },
+            on_match: if self.create_anyway {
+                OnMatch::Create
+            } else {
+                OnMatch::Keep
+            },
+            approval: self.approve,
+            allow_missing_barcode: self.without_barcode,
+        };
+        Ok((
+            self.owner,
+            BatchCommand::RecipeWrite(self.id, self.revision, Box::new(request)),
+        ))
+    }
 }
 
 #[derive(Args)]
@@ -357,6 +447,16 @@ fn source_input(file: &Path) -> Result<SourceInput, String> {
     })
 }
 
+fn inspection_request(
+    reader: &str,
+    plan: Option<&Path>,
+) -> Result<elzevir_app::import::inspection::Request, String> {
+    let bytes = plan
+        .map(|p| crate::import_batches::read_manifest_bytes(open_path(p)?))
+        .transpose()?;
+    elzevir_app::import::inspection::Request::parse(reader, bytes.as_deref())
+}
+
 fn relation_selection(
     plan: Option<&Path>,
 ) -> Result<elzevir_app::import::relations::Selection, String> {
@@ -382,6 +482,15 @@ fn print_reply(reply: BatchReply) -> Result<(), String> {
         }
         BatchReply::MixedReview(preview) => {
             serde_json::to_writer(std::io::stdout().lock(), &preview).map_err(|e| e.to_string())
+        }
+        BatchReply::Recipe(review) => {
+            serde_json::to_writer(std::io::stdout().lock(), &review).map_err(|e| e.to_string())
+        }
+        BatchReply::RecipeWrite(review) => {
+            serde_json::to_writer(std::io::stdout().lock(), &review).map_err(|e| e.to_string())
+        }
+        BatchReply::StoredRecipe(bytes) => {
+            std::io::Write::write_all(&mut std::io::stdout(), &bytes).map_err(|e| e.to_string())
         }
         BatchReply::Inspection(preview) => {
             serde_json::to_writer(std::io::stdout().lock(), &preview).map_err(|e| e.to_string())
@@ -431,7 +540,10 @@ fn print_reply(reply: BatchReply) -> Result<(), String> {
             }
             completion.error.map_or(Ok(()), Err)
         }
-        BatchReply::Cancelled | BatchReply::List(_) => Ok(()),
+        BatchReply::Cancelled
+        | BatchReply::List(_)
+        | BatchReply::Library(_)
+        | BatchReply::Order(_) => Ok(()),
     }
 }
 

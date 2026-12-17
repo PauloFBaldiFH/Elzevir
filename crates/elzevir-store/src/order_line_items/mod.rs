@@ -1,0 +1,295 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//! The Items of order lines on SQLite (docs/specs/acquisitions/orders.md, item 18):
+//! made when a line of a basket that makes them on ordering is saved, linked to the line,
+//! and deleted with it.
+
+use elzevir_app::catalog::{ItemData, ItemNotes, ItemStatus};
+use elzevir_app::commands::WriteRefusal;
+use elzevir_app::item_copies::CopiesFormat;
+use elzevir_app::item_deletion::DeletedResult;
+use elzevir_app::order_line_items::{
+    ItemsRefusal, LineCopies, ON_ORDER, OrderItems, made_on_ordering,
+};
+use elzevir_app::order_lines::{LineChangeRefusal, LineId};
+use elzevir_app::serial_items::{ItemsProblem, copy_barcodes};
+use elzevir_domain::acquisitions::basket::ItemsMade;
+use elzevir_domain::barcode_format::AutomaticRefusal;
+use elzevir_domain::catalog::{InstanceId, ItemId, Money};
+use jiff::civil::Date;
+use rusqlite::{Connection, OptionalExtension, params};
+
+use crate::automatic_barcodes::AutomaticRun;
+use crate::catalog::{Places, insert_item, record_changed};
+use crate::items::check_places;
+use crate::registries::barcode_prefix;
+use crate::{CommandFailed, StoreError, WriteTx};
+
+mod file_copies;
+
+type Checked<T> = Result<T, CommandFailed<WriteRefusal>>;
+
+fn refused(refusal: ItemsRefusal) -> CommandFailed<WriteRefusal> {
+    CommandFailed::Rejected(WriteRefusal::OrderLines(LineChangeRefusal::Items(refusal)))
+}
+
+fn storage(error: impl Into<StoreError>) -> CommandFailed<WriteRefusal> {
+    error.into().into()
+}
+
+/// When a basket makes its lines' Items.
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct Moment {
+    /// The basket's own moment, none for the library's.
+    pub(crate) basket: Option<ItemsMade>,
+    /// Whether the basket is standing, which makes none on ordering.
+    pub(crate) standing: bool,
+}
+
+/// Makes the Items line `line` of `instance` lacks for `quantity` copies, when its
+/// basket makes them on ordering (item 18): each new copy takes `items`' fields, the
+/// status "on order" and today as its acquisition date. A line never orders fewer copies
+/// than it has Items.
+///
+/// Koha: `acqui/addorder.pl` with `AcqCreateItem` set to `ordering`: `AddItemFromMarc`
+/// for each Item block, then `Koha::Acquisition::Order::add_item`.
+pub(crate) fn make(
+    tx: &WriteTx<'_>,
+    moment: Moment,
+    line: LineId,
+    instance: InstanceId,
+    items: &OrderItems,
+    quantity: u16,
+) -> Checked<()> {
+    let (library, brings) = match items {
+        OrderItems::Unchecked => return Ok(()),
+        OrderItems::Checked { library, copies } => (*library, copies.is_some()),
+        OrderItems::File { library, copies } => (*library, !copies.copies.is_empty()),
+    };
+    let connection = tx.connection();
+    let existing = count(connection, line)?;
+    if existing > quantity {
+        return Err(refused(ItemsRefusal::BelowItems { items: existing }));
+    }
+    if !made_on_ordering(moment.basket, library, moment.standing) {
+        return if brings {
+            Err(refused(ItemsRefusal::NotNow))
+        } else {
+            Ok(())
+        };
+    }
+    let needed = quantity - existing;
+    if needed == 0 {
+        return Ok(());
+    }
+    match items {
+        OrderItems::Checked {
+            copies: Some(copies),
+            ..
+        } => make_alike(connection, line, instance, copies, needed)?,
+        OrderItems::File { copies, .. } => {
+            file_copies::make(connection, line, instance, copies, needed)?;
+        }
+        OrderItems::Unchecked | OrderItems::Checked { copies: None, .. } => {
+            return Err(refused(ItemsRefusal::Missing));
+        }
+    }
+    record_changed(tx, instance)?;
+    Ok(())
+}
+
+/// Makes `needed` copies that all take `copies`' fields.
+fn make_alike(
+    connection: &Connection,
+    line: LineId,
+    instance: InstanceId,
+    copies: &LineCopies,
+    needed: u16,
+) -> Checked<()> {
+    let rule = CopiesFormat {
+        format: copies.auto_barcode,
+        today: copies.acquired_on,
+        prefix: barcode_prefix(connection, copies.fields.home_branch).map_err(storage)?,
+    };
+    let mut problems = copies.problems(needed, &rule);
+    check_places(connection, &copies.fields, |column, problem| {
+        problems.push(ItemsProblem::Place { column, problem });
+    })?;
+    if let Some(problem) = problems.first() {
+        return Err(refused(ItemsRefusal::Copies(*problem)));
+    }
+    for barcode in barcodes(connection, copies, needed, &rule)? {
+        if let Some(code) = barcode.as_deref()
+            && taken(connection, code).map_err(storage)?
+        {
+            return Err(refused(ItemsRefusal::BarcodeTaken));
+        }
+        let item = make_copy(connection, instance, copies, barcode)?;
+        link(connection, item, line)?;
+    }
+    Ok(())
+}
+
+/// Links Item `item` to line `line`.
+fn link(connection: &Connection, item: ItemId, line: LineId) -> Checked<()> {
+    connection
+        .execute(
+            "INSERT INTO order_line_items (item_id, line_id) VALUES (?1, ?2)",
+            params![item.0, line.0],
+        )
+        .map_err(storage)?;
+    Ok(())
+}
+
+/// The barcodes of `needed` copies: counted on from the one typed, or else each the
+/// format's next (automatic-barcodes.md, items 10 and 12).
+fn barcodes(
+    connection: &Connection,
+    copies: &LineCopies,
+    needed: u16,
+    rule: &CopiesFormat,
+) -> Checked<Vec<Option<String>>> {
+    if let Some(first) = copies.barcode() {
+        return Ok(copy_barcodes(Some(first.to_owned()), needed, |barcode| {
+            rule.next(barcode)
+        }));
+    }
+    let mut run = AutomaticRun::new(copies.auto_barcode, copies.acquired_on);
+    let mut barcodes = Vec::with_capacity(usize::from(needed));
+    for _ in 0..needed {
+        let problem = match run
+            .next(connection, rule.prefix.as_ref())
+            .map_err(storage)?
+        {
+            Ok(barcode) => {
+                barcodes.push(barcode);
+                continue;
+            }
+            Err(AutomaticRefusal::NoPrefix) => ItemsProblem::NoBarcodePrefix,
+            Err(AutomaticRefusal::Exhausted | AutomaticRefusal::AllTaken) => {
+                ItemsProblem::NoAutomaticBarcode
+            }
+        };
+        return Err(refused(ItemsRefusal::Copies(problem)));
+    }
+    Ok(barcodes)
+}
+
+/// One copy, on order.
+fn make_copy(
+    connection: &Connection,
+    instance: InstanceId,
+    copies: &LineCopies,
+    barcode: Option<String>,
+) -> Checked<ItemId> {
+    let fields = &copies.fields;
+    let places = Places {
+        home: fields.home_branch.0,
+        holding: fields.holding_branch.0,
+        policy: fields.policy.0,
+        location: fields.location.map(|id| id.0),
+        collection: fields.collection.map(|id| id.0),
+    };
+    let item = on_order(OnOrder {
+        barcode,
+        inventory_number: fields.inventory_number.clone(),
+        call_number: fields.call_number.clone(),
+        copy_number: fields.copy_number.clone(),
+        price: fields.price,
+        acquired_on: copies.acquired_on,
+    });
+    insert_item(connection, instance, &item, &places)
+}
+
+/// What a copy made on ordering takes besides its places.
+struct OnOrder {
+    barcode: Option<String>,
+    inventory_number: Option<String>,
+    call_number: Option<String>,
+    copy_number: Option<String>,
+    price: Option<Money>,
+    acquired_on: Date,
+}
+
+/// The Item of a copy on order.
+fn on_order(copy: OnOrder) -> ItemData {
+    ItemData {
+        issue_statement: None,
+        enumeration: None,
+        chronology: None,
+        barcode: copy.barcode,
+        inventory_number: copy.inventory_number,
+        // The places, given apart, stand for the codes, which only an import reads.
+        home_branch: String::new(),
+        holding_branch: String::new(),
+        item_type: String::new(),
+        call_number: copy.call_number,
+        location: None,
+        collection: None,
+        price: copy.price,
+        replacement_price: None,
+        copy_number: copy.copy_number,
+        status: ItemStatus {
+            not_for_loan: ON_ORDER,
+            ..ItemStatus::default()
+        },
+        // Koha's `AddItem` dates the Item's accession today.
+        acquired_on: Some(copy.acquired_on.to_string()),
+        notes: ItemNotes::default(),
+    }
+}
+
+/// Deletes the Items of line `line` before it is removed, each as the catalog deletes
+/// one; any Item the catalog keeps refuses the removal, which then leaves everything as
+/// it was (deviation: Koha's `Koha::Acquisition::Order::cancel` keeps such an Item and
+/// cancels the line all the same).
+pub(crate) fn delete_with(tx: &WriteTx<'_>, line: LineId) -> Checked<()> {
+    let items = of_line(tx.connection(), line)?;
+    if items.is_empty() {
+        return Ok(());
+    }
+    let outcomes = crate::item_deletion::delete_each(tx, &items)?;
+    let kept = outcomes.iter().find_map(|outcome| match outcome.result {
+        DeletedResult::Refused(reason) => Some(reason),
+        DeletedResult::Deleted | DeletedResult::Gone => None,
+    });
+    match kept {
+        Some(reason) => Err(refused(ItemsRefusal::Kept(reason))),
+        None => Ok(()),
+    }
+}
+
+/// The Items line `line` made, in the order they were made.
+pub(crate) fn of_line(connection: &Connection, line: LineId) -> Checked<Vec<ItemId>> {
+    let mut statement = connection
+        .prepare_cached("SELECT item_id FROM order_line_items WHERE line_id = ?1 ORDER BY item_id")
+        .map_err(storage)?;
+    statement
+        .query_map([line.0], |row| Ok(ItemId(row.get(0)?)))
+        .and_then(Iterator::collect)
+        .map_err(storage)
+}
+
+/// How many Items line `line` has.
+fn count(connection: &Connection, line: LineId) -> Checked<u16> {
+    let count: i64 = connection
+        .query_row(
+            "SELECT count(*) FROM order_line_items WHERE line_id = ?1",
+            [line.0],
+            |row| row.get(0),
+        )
+        .map_err(storage)?;
+    // A line has at most 1,000 copies, so its Items fit.
+    Ok(u16::try_from(count).unwrap_or(u16::MAX))
+}
+
+/// Whether an Item has `barcode`, regardless of case, as Koha's database finds it.
+fn taken(connection: &Connection, barcode: &str) -> rusqlite::Result<bool> {
+    Ok(connection
+        .query_row(
+            "SELECT 1 FROM items WHERE barcode = ?1 COLLATE NOCASE LIMIT 1",
+            params![barcode],
+            |_| Ok(()),
+        )
+        .optional()?
+        .is_some())
+}

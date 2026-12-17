@@ -34,7 +34,8 @@ INSERT INTO `additional_contents` VALUES
   (12,'html_customizations','b12','opacheader',NULL,'2026-12-01',NULL,NULL,NULL,NULL),
   (13,'html_customizations','b13','opaccredits',NULL,'2026-11-01',NULL,'2026-12-05',NULL,NULL),
   (14,'html_customizations','b14','StaffLoginInstructions',NULL,'2026-12-06',NULL,'2026-12-06',NULL,NULL),
-  (15,'html_customizations','b15','opaccredits',NULL,'2026-12-07',NULL,NULL,NULL,NULL);
+  (15,'html_customizations','b15','opaccredits',NULL,'2026-12-07',NULL,NULL,NULL,NULL),
+  (16,'html_customizations','b16','RoutingListNote','CTR','2026-12-01',NULL,NULL,NULL,NULL);
 CREATE TABLE `additional_contents_localizations` (`id` int, `additional_content_id` int,
   `title` varchar(250), `content` mediumtext, `lang` varchar(50));
 INSERT INTO `additional_contents_localizations` VALUES
@@ -53,7 +54,8 @@ INSERT INTO `additional_contents_localizations` VALUES
   (13,12,'Topo','<p>Cabeçalho</p>','default'),
   (14,13,'Antigo','<p>Rodapé antigo</p>','default'),
   (15,14,'','<p>Use seu login da rede.</p>','default'),
-  (16,15,'Futuro','<p>Rodapé novo</p>','default');
+  (16,15,'Futuro','<p>Rodapé novo</p>','default'),
+  (17,16,'Prazo','<p>Devolva em <strong>dois</strong> dias.</p>','default');
 ";
 
 /// The library's day of the switch in these tests.
@@ -76,7 +78,7 @@ fn news_and_pages_come_with_their_days_branch_position_and_author() {
         .iter()
         .map(|content| content.koha_id)
         .collect();
-    assert_eq!(ids, [1, 2, 3, 10, 11, 14]);
+    assert_eq!(ids, [1, 2, 3, 10, 11, 14, 16]);
     let first = &batch.contents[0];
     assert_eq!(first.title.as_str(), "Férias");
     assert_eq!(first.text.markdown(&[]), "Fechado de **20** a 31.");
@@ -117,6 +119,13 @@ fn html_customizations_with_a_place_come_as_blocks_when_koha_shows_them() {
     assert_eq!(sign_in.audience, ContentAudience::Staff);
     assert_eq!(sign_in.title.as_str(), "Use seu login da rede.");
     assert_eq!(read.untitled, 2);
+    // Koha's `RoutingListNote` of one branch prints on that branch's routing slips
+    // (docs/specs/serials/routing-lists.md, item 21).
+    let slip = &batch.contents[6];
+    assert_eq!(slip.dates, ContentDates::Block(BlockPlace::RoutingSlip));
+    assert_eq!(slip.audience, ContentAudience::Staff);
+    assert_eq!(slip.branch.as_deref(), Some("CTR"));
+    assert_eq!(slip.text.markdown(&[]), "Devolva em **dois** dias.");
 }
 
 #[test]

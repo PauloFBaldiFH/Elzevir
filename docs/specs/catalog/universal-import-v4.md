@@ -23,10 +23,19 @@ another object has the same name or number.
 
 The server checks class permissions, session, batch ownership, revision, and
 CSRF on every Staff operation. The CLI enforces the same personal data access
-policy and uses the same application port. Catalog access does not grant access
+policy and uses the same application port. When `--operator` names an existing
+staff account, the CLI refuses source sets (staging, preview, inspection and
+mixed review) unless the account is active and holds the permissions Staff
+requires; an ID with no staff account is a local operator, as for CLI
+registrations. Catalog access does not grant access
 to the patron grid. Restrict mixed originals and staging to staff authorized
-for the classes present, even for a bibliographic-only preview. Show counts
-and technical locations to users with inventory access. Forbid credentials,
+for the classes present, even for a bibliographic-only preview. A partial Koha
+SQL dump staged as a single catalog file may declare only tables on a closed
+list of catalog tables (records, items, authorities, frameworks, item types,
+branches, and authorized values). Any other declared table, or a dump that
+cannot be read to the end, needs mixed-source access. Without it, staging
+refuses the file and keeps no batch, and switching a staged file to the SQL
+reader is refused. Show counts and technical locations to users with inventory access. Forbid credentials,
 privileges, tokens, and PII in logs, exportable recipes, RDF, public search,
 and AI services. Incidental secrets stay in the private original during its
 retention period. Test retention, expiration, directory permissions, recovery,
@@ -56,7 +65,9 @@ its operational contract and permissions.
    recipe version, chosen registry entries, and batch revision. Invalidate
    preview if any change. Use the same deterministic staging in CLI and Staff.
    Any AI suggestion goes through the same checks and changes a proposal only
-   after review. Execution depends solely on the approved plan.
+   after review. Execution depends solely on the approved plan. The
+   tabular form of that plan, version 1, is the
+   [executable import recipe](import-recipe.md).
 5. The writer revalidates version, candidates, permission, libraries, and
    dependencies in the affected unit's transaction. It writes identity,
    pending reindex effects, and a durable outcome together with the unit.

@@ -2,8 +2,16 @@
 //! Shared prepared import operations for the local CLI and the running institution.
 
 mod catalog_pages;
+#[cfg(test)]
+mod catalog_sql_tests;
+mod expiry;
+mod library;
 mod movements;
+mod ordering;
+mod recipe_write;
 mod registration;
+
+pub(crate) use expiry::remove_expired;
 
 use std::fs::File;
 use std::io::{BufRead, BufReader, Cursor, Seek};
@@ -36,6 +44,9 @@ pub(crate) struct WebImports {
     pub(crate) store: Arc<ElzevirStore>,
     pub(crate) zone: jiff::tz::TimeZone,
     pub(crate) history_days: Option<u32>,
+    /// How long staged batches and source sets stay untouched before the daily
+    /// removal, shown on each batch page.
+    pub(crate) retention: crate::import_config::ImportRetention,
 }
 
 impl BatchPort for WebImports {
@@ -82,7 +93,25 @@ pub(crate) fn execute(
             "interrupted restore requires recovery before managing import batches".into(),
         ));
     }
-    let batches = open_batches(data_dir, operator, &command)?;
+    if matches!(
+        command,
+        BatchCommand::Library | BatchCommand::LibraryCancel(..)
+    ) {
+        // The session may be older than a permission change, so the store decides too; the
+        // writer checks the remover's permissions again when it audits a removal.
+        if !mixed_access
+            || !elzevir_store::can_review_mixed_import(&data_dir.join("elzevir.db"), operator)
+                .map_err(|e| BatchError::Unavailable(e.to_string()))?
+        {
+            return Err(BatchError::Missing("inaccessible batch".into()));
+        }
+        return library::run(data_dir, live, command);
+    }
+    let mut batches = open_batches(data_dir, operator, &command)?;
+    // The command line runs no daily removal, so only Staff pages show its date.
+    if let Some((web, _)) = live {
+        batches.show_removal(web.retention);
+    }
     let copy_registration =
         matches!(&command, BatchCommand::Register(_, _, plan, _) if plan.is_mixed_source());
     if (copy_registration
@@ -91,6 +120,7 @@ pub(crate) fn execute(
             BatchCommand::MixedReview(..)
                 | BatchCommand::RegisterBoth(..)
                 | BatchCommand::Movements(..)
+                | BatchCommand::RecipeWrite(..)
         ))
         && (!mixed_access
             || !elzevir_store::can_review_mixed_import(&data_dir.join("elzevir.db"), operator)
@@ -163,46 +193,100 @@ fn execute_batch(
         BatchCommand::Stage(input, selected) => Ok(view(
             &batches,
             batches
-                .stage(input, selected)
+                .stage(input, selected, mixed_access)
                 .map_err(BatchError::Invalid)?,
             None,
         )),
         BatchCommand::Inspect(id, revision, digest, reader) => {
             let batch = load_revision(&id, revision)?;
-            batches
-                .inspect(batch, &digest, reader)
-                .map(BatchReply::Inspection)
-                .map_err(BatchError::Invalid)
+            inspect(batches, batch, &digest, reader)
         }
+        BatchCommand::Recipe(id, revision, recipe) => {
+            let batch = load_revision(&id, revision)?;
+            rehearse_recipe(batches, batch, *recipe)
+        }
+        BatchCommand::RecipeWrite(id, revision, request) => {
+            let batch = load_revision(&id, revision)?;
+            recipe_write::run(data_dir, operator, live, batches, batch, &request)
+        }
+        BatchCommand::StoredRecipe(id) => stored_recipe(&batches, &load(&id)?),
         BatchCommand::Relations(id, revision, selection, from) => {
             let batch = load_revision(&id, revision)?;
-            batches
-                .relations(batch, selection, from)
-                .map(BatchReply::Relations)
-                .map_err(BatchError::Invalid)
+            relations(batches, batch, selection, from)
         }
-        BatchCommand::View(id, from) => {
-            let batch = load(&id)?;
-            let preview = if let Some(from) = from.filter(|_| batch.check_review().is_ok()) {
-                Some(prepare(data_dir, live, &batches, &batch, Some(from))?.preview)
-            } else {
-                None
-            };
-            Ok(view(&batches, batch, preview))
-        }
+        BatchCommand::View(id, from) => view_from(data_dir, live, &batches, load(&id)?, from),
         BatchCommand::Edit(id, revision, recipe, format) => {
-            edit(&batches, load(&id)?, revision, recipe, format)
+            edit(&batches, load(&id)?, revision, recipe, format, mixed_access)
         }
         BatchCommand::Preview(id, revision, from) => {
             preview(data_dir, live, &batches, load(&id)?, revision, from)
         }
         BatchCommand::Confirm(id, revision) => {
             let batch = load_revision(&id, revision)?;
-            confirm(data_dir, live, &batches, batch).map(BatchReply::Completed)
+            confirm(data_dir, operator, live, &batches, batch).map(BatchReply::Completed)
         }
         BatchCommand::Cancel(id, revision, acknowledge) => {
             cancel(&batches, load(&id)?, revision, acknowledge)
         }
+        command @ (BatchCommand::Order(..) | BatchCommand::Ordered(..)) => {
+            ordering::run(data_dir, live, &batches, &load_revision, command)
+        }
+        // `execute` sends these to `library::run` before it opens the operator's batches.
+        BatchCommand::Library | BatchCommand::LibraryCancel(..) => {
+            Err(BatchError::Missing("inaccessible batch".into()))
+        }
+    }
+}
+
+// The two analyses below keep `execute_batch` within the function length limit.
+fn inspect(
+    batches: Batches,
+    batch: Batch,
+    digest: &str,
+    request: elzevir_app::import::inspection::Request,
+) -> Result<BatchReply, BatchError> {
+    batches
+        .inspect(batch, digest, request)
+        .map(BatchReply::Inspection)
+        .map_err(BatchError::Invalid)
+}
+
+fn relations(
+    batches: Batches,
+    batch: Batch,
+    selection: elzevir_app::import::relations::Selection,
+    from: u64,
+) -> Result<BatchReply, BatchError> {
+    batches
+        .relations(batch, selection, from)
+        .map(BatchReply::Relations)
+        .map_err(BatchError::Invalid)
+}
+
+/// A catalog recipe never reads a set captured for patrons or authorities.
+fn rehearse_recipe(
+    batches: Batches,
+    batch: Batch,
+    recipe: elzevir_app::import::recipe::Recipe,
+) -> Result<BatchReply, BatchError> {
+    if batch.class.is_some() {
+        return Err(BatchError::Missing("inaccessible batch".into()));
+    }
+    batches
+        .rehearse_recipe(batch, recipe)
+        .map(BatchReply::Recipe)
+        .map_err(BatchError::Invalid)
+}
+
+/// The recipe last rehearsed against a catalog batch.
+fn stored_recipe(batches: &Batches, batch: &Batch) -> Result<BatchReply, BatchError> {
+    if batch.class.is_some() {
+        return Err(BatchError::Missing("inaccessible batch".into()));
+    }
+    match batches.stored_recipe(batch) {
+        Ok(Some(bytes)) => Ok(BatchReply::StoredRecipe(bytes)),
+        Ok(None) => Err(BatchError::Missing("no recipe stored".into())),
+        Err(error) => Err(BatchError::Unavailable(error)),
     }
 }
 
@@ -331,6 +415,7 @@ fn edit(
     revision: u64,
     recipe: Recipe,
     format: FormatChoice,
+    mixed_access: bool,
 ) -> Result<BatchReply, BatchError> {
     check_revision(&batch, revision)?;
     batch.check_review().map_err(BatchError::Conflict)?;
@@ -339,8 +424,8 @@ fn edit(
         .map_err(|error| BatchError::Invalid(error.to_string()))?;
     let selection = match format {
         FormatChoice::Keep => Ok(()),
-        FormatChoice::Detect => batches.choose_format(&mut batch, None),
-        FormatChoice::Use(format) => batches.choose_format(&mut batch, Some(format)),
+        FormatChoice::Detect => batches.choose_format(&mut batch, None, mixed_access),
+        FormatChoice::Use(format) => batches.choose_format(&mut batch, Some(format), mixed_access),
     };
     selection.map_err(BatchError::Invalid)?;
     if batch.archive.is_none()
@@ -376,6 +461,8 @@ fn preview(
         batches
             .verify_set(&batch, set)
             .map_err(BatchError::Invalid)?;
+        // A preview counts as activity for the retention (import-recipe.md, point 10).
+        batches.save(&batch).map_err(BatchError::Unavailable)?;
         return Ok(view(batches, batch, None));
     }
     batch.check_review().map_err(BatchError::Conflict)?;
@@ -387,10 +474,26 @@ fn preview(
     Ok(view(batches, batch, Some(preview)))
 }
 
+// Kept apart so that `execute_batch` stays within the function length limit.
+fn view_from(
+    data_dir: &Path,
+    live: LiveStore<'_>,
+    batches: &Batches,
+    batch: Batch,
+    from: Option<u64>,
+) -> Result<BatchReply, BatchError> {
+    let preview = if let Some(from) = from.filter(|_| batch.check_review().is_ok()) {
+        Some(prepare(data_dir, live, batches, &batch, Some(from))?.preview)
+    } else {
+        None
+    };
+    Ok(view(batches, batch, preview))
+}
+
 fn view(batches: &Batches, batch: Batch, preview: Option<BatchPreview>) -> BatchReply {
     let table = table_source(batches, &batch);
     BatchReply::Batch(Box::new(BatchView {
-        batch: batch.summary(),
+        batch: batches.summary(&batch),
         sources: batch.sources,
         recipe: batch.recipe,
         archive: batch.archive,
@@ -738,6 +841,7 @@ fn catalog_stamp(
 
 fn confirm(
     data_dir: &Path,
+    operator: u64,
     live: LiveStore<'_>,
     batches: &Batches,
     mut batch: Batch,
@@ -745,6 +849,13 @@ fn confirm(
     if batch.is_source_set() {
         return Err(BatchError::Conflict(
             "source sets are inventory only".into(),
+        ));
+    }
+    if !batch.ordered.is_empty() {
+        // Its ordered records were created or found with their lines; confirming the rest
+        // would import those again (docs/specs/acquisitions/orders.md, item 15).
+        return Err(BatchError::Conflict(
+            "records of this batch were ordered, so it is not imported".into(),
         ));
     }
     if batch.state != State::Ready {
@@ -772,11 +883,17 @@ fn confirm(
         Ok(ImportReport::default())
     } else {
         let local;
+        // The CLI writes as its `--operator`, like CLI registrations, so the
+        // audit log names it and the writer applies the same account checks
+        // as Staff (disabled accounts, cataloguing permission).
         let (store, actor) = if let Some((imports, actor)) = live {
-            (imports.store.as_ref(), Some(actor))
+            (imports.store.as_ref(), actor)
         } else {
+            let actor = i64::try_from(operator)
+                .map(StaffId)
+                .map_err(|_| BatchError::Missing("invalid operator".into()))?;
             local = crate::open_store(data_dir).map_err(BatchError::Unavailable)?;
-            (&local.store, None)
+            (&local.store, actor)
         };
         let mut options = options(&batch);
         options.originals = std::mem::take(&mut preview.rendered.originals);
@@ -796,10 +913,7 @@ fn confirm(
         batches
             .save_reserved(&batch, reserved)
             .map_err(BatchError::Unavailable)?;
-        match actor {
-            Some(actor) => input.submit(&store.import_as(actor), &options),
-            None => input.submit(store, &options),
-        }
+        input.submit(&store.import_as(actor), &options)
     };
     let report = match report {
         Ok(report) => report,

@@ -22,6 +22,7 @@ use crate::repository::DepositId;
 pub struct Addressed<S> {
     source: S,
     address: Option<String>,
+    preserved: bool,
 }
 
 impl<S> Addressed<S> {
@@ -29,7 +30,22 @@ impl<S> Addressed<S> {
     #[must_use]
     pub fn new(source: S, address: Option<String>) -> Self {
         let address = address.map(|address| address.trim_end_matches('/').to_owned());
-        Self { source, address }
+        Self {
+            source,
+            address,
+            preserved: true,
+        }
+    }
+
+    /// The same source without the imports' preserved cells, for a reader who may not see
+    /// them (docs/specs/catalog/import-recipe.md, Keeping preserved cells and lineage,
+    /// points 7 and 8: they are for cataloguers).
+    #[must_use]
+    pub fn without_preserved(self) -> Self {
+        Self {
+            preserved: false,
+            ..self
+        }
     }
 }
 
@@ -67,6 +83,14 @@ where
         instance: InstanceId,
     ) -> Result<Vec<super::HoldingsSummary>, CatalogReadError> {
         self.source.holdings(instance)
+    }
+
+    fn preserved_cells(&self, instance: InstanceId) -> Result<Vec<[String; 2]>, CatalogReadError> {
+        if self.preserved {
+            self.source.preserved_cells(instance)
+        } else {
+            Ok(Vec::new())
+        }
     }
 
     fn public_address(&self) -> Option<&str> {

@@ -7,6 +7,8 @@
 
 #[path = "staff_import/movements.rs"]
 mod movements;
+#[path = "staff_import/recipe_items.rs"]
+mod recipe_items;
 #[path = "staff_import/registration.rs"]
 mod registration;
 #[path = "staff_import/selection.rs"]
@@ -196,6 +198,7 @@ fn snapshot(response: &str, token: &str, id: &str, name: &str, expected: &str) {
     if !id.is_empty() {
         html = html.replace(id, "BATCH-ID");
     }
+    html = mask_removal(&html);
     html = html
         .lines()
         .map(str::trim_end)
@@ -210,6 +213,177 @@ fn snapshot(response: &str, token: &str, id: &str, name: &str, expected: &str) {
     } else {
         assert_eq!(html, expected, "{name}");
     }
+}
+
+/// Replaces the daily removal's ten-character date, which moves with the clock.
+fn mask_removal(html: &str) -> String {
+    let mut masked = html.to_owned();
+    for marker in ["Removed on ", "Será removido em "] {
+        let mut parts = masked.split(marker);
+        let mut next = parts.next().unwrap_or_default().to_owned();
+        for part in parts {
+            next.push_str(marker);
+            next.push_str("YYYY-MM-DD");
+            next.extend(part.chars().skip(10));
+        }
+        masked = next;
+    }
+    masked
+}
+
+/// The removal notice a page shows for this retention, allowing a day either way
+/// for the library's time zone.
+fn removal_notices(days: i64) -> Vec<String> {
+    let today = jiff::Timestamp::now()
+        .to_zoned(jiff::tz::TimeZone::UTC)
+        .date();
+    (days - 1..=days + 1)
+        .map(|day| {
+            let date = today.checked_add(jiff::Span::new().days(day)).unwrap();
+            format!("Removed on {date} if nobody works on it before then")
+        })
+        .collect()
+}
+
+#[test]
+fn each_batch_page_shows_the_day_the_daily_removal_deletes_it() {
+    let data = tempfile::tempdir().unwrap();
+    let ana = account(data.path());
+    std::fs::write(
+        data.path().join("elzevir.toml"),
+        "[import]\nbatch_retention_days = 7\nsource_set_retention_days = 3\n",
+    )
+    .unwrap();
+    // Source sets are shown only with the source inventory permission.
+    let db = rusqlite::Connection::open(data.path().join("elzevir.db")).unwrap();
+    for permission in ["patrons", "circulation"] {
+        db.execute(
+            "INSERT INTO staff_permissions VALUES (?1, ?2)",
+            rusqlite::params![ana.0, permission],
+        )
+        .unwrap();
+    }
+    drop(db);
+    let fixture = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../samples-import-tool/02-folio/datasets/cornell/instances.tsv");
+    let staged = Command::new(env!("CARGO_BIN_EXE_elzevir"))
+        .args(["import", "stage-set", "--data-dir"])
+        .arg(data.path())
+        .args(["--operator", &ana.0.to_string(), "--origin", "retention"])
+        .arg(fixture)
+        .output()
+        .unwrap();
+    assert!(staged.status.success(), "{staged:?}");
+    // The command line runs no daily removal, so it promises no date.
+    let staged = String::from_utf8(staged.stdout).unwrap();
+    assert!(!staged.contains("Removed on"), "{staged}");
+    let set = staged.split_whitespace().nth(1).unwrap().to_owned();
+    let (_server, address) = start(data.path());
+    let cookie = sign_in(address, "ana");
+    let get = |url: &str| request(address, "GET", url, &format!("Cookie: {cookie}\r\n"), "");
+    let marc = "=LDR  00000nam a2200000 a 4500\n=245  10$aRetained synthetic record\n";
+    let created = upload(address, &cookie, csrf(&get(IMPORT)), marc, false);
+    assert_status(&created, 303);
+    let draft = header(&created, "location").to_owned();
+    let shows = |page: &str, days| removal_notices(days).iter().any(|n| page.contains(n));
+
+    let page = get(&draft);
+    assert_status(&page, 200);
+    assert!(shows(&page, 7), "{page}");
+    let page = get(&format!("{IMPORT}/{set}"));
+    assert_status(&page, 200);
+    assert!(shows(&page, 3) && !shows(&page, 7), "{page}");
+    let home = get(IMPORT);
+    assert!(shows(&home, 7) && shows(&home, 3), "{home}");
+}
+
+#[test]
+fn source_inventory_staff_list_every_operators_batches_and_audit_a_removal() {
+    let data = tempfile::tempdir().unwrap();
+    account(data.path());
+    std::fs::write(
+        data.path().join("elzevir.toml"),
+        "[import]\nbatch_retention_days = 7\n",
+    )
+    .unwrap();
+    let (_server, address) = start(data.path());
+    let ana = sign_in(address, "ana");
+    let bia = sign_in(address, "bia");
+    let leo = sign_in(address, "leo");
+    let get = |cookie: &str, url: &str| {
+        request(address, "GET", url, &format!("Cookie: {cookie}\r\n"), "")
+    };
+    let marc = "=LDR  00000nam a2200000 a 4500\n=245  10$aStaged by another operator\n";
+    let created = upload(address, &ana, csrf(&get(&ana, IMPORT)), marc, false);
+    assert_status(&created, 303);
+    let draft = header(&created, "location").to_owned();
+    let id = draft.rsplit('/').next().unwrap().to_owned();
+    let all = format!("{IMPORT}/todos");
+
+    // Cataloguing alone does not reveal other operators' batches; without cataloguing
+    // the whole import workspace is closed.
+    assert_status(&get(&ana, &all), 404);
+    assert_status(&get(&leo, &all), 403);
+    assert!(!get(&ana, IMPORT).contains(&all));
+    assert!(get(&bia, IMPORT).contains(&all));
+    let page = get(&bia, &all);
+    assert_status(&page, 200);
+    let row = page
+        .split("<tr>")
+        .find(|row| row.contains(&id))
+        .expect("the list shows ana's batch");
+    assert!(row.contains("<td>ana</td>"), "{row}");
+    assert!(removal_notices(7).iter().any(|n| row.contains(n)), "{row}");
+    let token = csrf(&page).to_owned();
+    let cancel = format!("{all}/{id}/cancelar");
+    let refused = form(
+        address,
+        &cancel,
+        &ana,
+        &format!("csrf={}&revision=1", csrf(&get(&ana, IMPORT))),
+    );
+    assert_status(&refused, 404);
+    // A revision other than the one shown keeps the batch.
+    let stale = form(address, &cancel, &bia, &format!("csrf={token}&revision=99"));
+    assert!(!stale.starts_with("HTTP/1.1 303"), "{stale}");
+    assert_status(&get(&ana, &draft), 200);
+    let revision = row
+        .split("name=\"revision\" value=\"")
+        .nth(1)
+        .and_then(|rest| rest.split('"').next())
+        .unwrap();
+    let removed = form(
+        address,
+        &cancel,
+        &bia,
+        &format!("csrf={token}&revision={revision}"),
+    );
+    assert_status(&removed, 303);
+    assert_eq!(header(&removed, "location"), all);
+    assert!(!get(&bia, &all).contains(&id));
+    assert!(!get(&ana, IMPORT).contains(&id));
+    assert_ne!(get(&ana, &draft).split_whitespace().nth(1), Some("200"));
+
+    let db = rusqlite::Connection::open(data.path().join("elzevir.db")).unwrap();
+    let (actor, payload): (i64, String) = db
+        .query_row(
+            "SELECT actor, command FROM audit_log WHERE kind = 'import.batch_cancelled'",
+            [],
+            |row| Ok((row.get(0)?, row.get(1)?)),
+        )
+        .unwrap();
+    let bia_id: i64 = db
+        .query_row(
+            "SELECT id FROM staff_accounts WHERE login = 'bia'",
+            [],
+            |r| r.get(0),
+        )
+        .unwrap();
+    assert_eq!(actor, bia_id);
+    assert!(
+        payload.contains(&id) && !payload.contains("Staged by"),
+        "{payload}"
+    );
 }
 
 fn upload(address: SocketAddr, cookie: &str, token: &str, marc: &str, duplicate: bool) -> String {
@@ -250,6 +424,34 @@ fn selecting_a_marc_reader_does_not_override_container_evidence() {
         let detected = detect_format(prefix);
         assert!(select_marc(detected, Some(ImportFormat::MarcText)).is_none());
     }
+}
+
+#[test]
+fn staff_catalog_upload_refuses_sql_with_patron_tables_without_mixed_access() {
+    // Fictional values; Ana catalogues but has no patron or circulation permission.
+    const MIXED: &str = "INSERT INTO borrower_attributes (note) VALUES ('SYNTHETIC_PRIVATE');\n\
+                         INSERT INTO biblio_metadata (metadata,biblionumber) VALUES ('<record/>',1);";
+    let data = tempfile::tempdir().unwrap();
+    account(data.path());
+    let (_server, address) = start(data.path());
+    let get = |cookie: &str| request(address, "GET", IMPORT, &format!("Cookie: {cookie}\r\n"), "");
+    let ana = sign_in(address, "ana");
+    let refused = upload(address, &ana, csrf(&get(&ana)), MIXED, false);
+    assert_status(&refused, 422);
+    assert!(!refused.contains("SYNTHETIC_PRIVATE"));
+    let staged = || {
+        std::fs::read_dir(data.path().join("imports")).map_or(0, |entries| {
+            entries
+                .filter_map(Result::ok)
+                .filter(|e| e.path().is_dir())
+                .count()
+        })
+    };
+    assert_eq!(staged(), 0);
+    // Bia holds every permission Staff asks for mixed sources.
+    let bia = sign_in(address, "bia");
+    assert_status(&upload(address, &bia, csrf(&get(&bia)), MIXED, false), 303);
+    assert_eq!(staged(), 1);
 }
 
 fn form(address: SocketAddr, url: &str, cookie: &str, data: &str) -> String {
@@ -755,7 +957,17 @@ fn staff_source_sets_require_current_permissions_and_complete_uploads() {
     let data = tempfile::tempdir().unwrap();
     let ana_id = account(data.path());
     let fixture = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../samples-import-tool");
-    // A pre-existing batch owned by an operator who now only has cataloguing.
+    // A pre-existing batch owned by an operator who now only has cataloguing:
+    // the CLI applies the same rule as Staff, so stage it while Ana still has
+    // patrons and circulation, then take them away.
+    let db = rusqlite::Connection::open(data.path().join("elzevir.db")).unwrap();
+    let grant = |sql: &str| {
+        for permission in ["patrons", "circulation"] {
+            db.execute(sql, rusqlite::params![ana_id.0, permission])
+                .unwrap();
+        }
+    };
+    grant("INSERT INTO staff_permissions VALUES (?1, ?2)");
     let staged = Command::new(env!("CARGO_BIN_EXE_elzevir"))
         .args(["import", "stage-set", "--data-dir"])
         .arg(data.path())
@@ -764,6 +976,8 @@ fn staff_source_sets_require_current_permissions_and_complete_uploads() {
         .output()
         .unwrap();
     assert!(staged.status.success(), "{staged:?}");
+    grant("DELETE FROM staff_permissions WHERE staff_id = ?1 AND permission = ?2");
+    drop(db);
     let staged = String::from_utf8(staged.stdout).unwrap();
     let private_id = staged.split_whitespace().nth(1).unwrap();
     let (server, address) = start(data.path());
@@ -1005,7 +1219,69 @@ fn reorder_cli_sources(data: &Path, samples: &Path, id: &str) -> (String, String
     (id, plan)
 }
 
+fn inspection_plan(page: &str, id: &str) -> String {
+    let element = page.split_once(&format!("id=\"{id}\"")).unwrap().1;
+    element
+        .split_once('>')
+        .unwrap()
+        .1
+        .split_once("</textarea>")
+        .unwrap()
+        .0
+        .replace("&#34;", "\"")
+}
+
+fn inspection_json(page: &str) -> serde_json::Value {
+    let raw = page
+        .split_once("<pre>")
+        .unwrap()
+        .1
+        .split_once("</pre>")
+        .unwrap()
+        .0;
+    serde_json::from_str(&raw.replace("&#34;", "\"")).unwrap()
+}
+
+fn check_junction_plan(
+    page: &str,
+    report: &serde_json::Value,
+    mut inspect: Command,
+    path: &Path,
+    submit: impl Fn(&str) -> String,
+) {
+    let raw = inspection_plan(page, "junction-plan");
+    assert_eq!(
+        serde_json::from_str::<serde_json::Value>(&raw).unwrap(),
+        *report.pointer("/mapping/plan").unwrap()
+    );
+    assert_eq!(report.pointer("/mapping/status").unwrap(), "proposed");
+    std::fs::write(path, &raw).unwrap();
+    let output = inspect
+        .args(["--reader", "roles-csv", "--plan"])
+        .arg(path)
+        .output()
+        .unwrap();
+    assert!(output.status.success(), "{output:?}");
+    let cli: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
+    assert_eq!(cli.pointer("/report/mapping/status").unwrap(), "compatible");
+    let replay = submit(&elzevir_web_templates::url_encode(&raw));
+    assert_status(&replay, 200);
+    assert_inspection_page(&replay, &cli);
+    let invalid = submit("secret-invalid");
+    assert_status(&invalid, 422);
+    assert!(!invalid.contains("secret-invalid"));
+    std::fs::write(path, "secret-invalid").unwrap();
+    let rejected = inspect.output().unwrap();
+    assert!(!rejected.status.success());
+    assert!(rejected.stdout.is_empty());
+    assert!(!String::from_utf8_lossy(&rejected.stderr).contains("secret-invalid"));
+}
+
 #[test]
+#[expect(
+    clippy::too_many_lines,
+    reason = "one staged set crosses every key reader in the CLI and staff"
+)]
 fn key_evidence_in_cli_and_staff_uses_every_verified_member() {
     let dir = tempfile::tempdir().unwrap();
     account(dir.path());
@@ -1019,9 +1295,15 @@ fn key_evidence_in_cli_and_staff_uses_every_verified_member() {
     let mut stage = run("stage-set");
     stage.args(["--origin", "test-library"]);
     for (name, data) in [
-        ("a", "x\nsecret1\nsecret2\nsecret3\n"),
-        ("b", "y\nsecret1\nsecret1\nsecret2\nsecret3\n"),
-        ("c", "z\nsecret2\nsecret3\nsecret1\n"),
+        (
+            "a",
+            "x,j,k,l\nsecret1,A,X,U1\nsecret2,A,Y,U2\nsecret3,B,X,U3\nother,B,Y,U1\n",
+        ),
+        (
+            "b",
+            "y,i,h,j\nsecret1,X,A,R1\nsecret1,X,A,R2\nsecret2,Y,A,R2\nsecret3,X,B,R3\nsecret3,Y,B,R1\n",
+        ),
+        ("c", "z,q,v\nsecret2,U3,R2\nsecret3,U1,R3\nsecret1,U2,R1\n"),
     ] {
         let file = dir.path().join(name);
         std::fs::write(&file, data).unwrap();
@@ -1033,49 +1315,177 @@ fn key_evidence_in_cli_and_staff_uses_every_verified_member() {
     let id = text.split_whitespace().nth(1).unwrap();
     let manifest: serde_json::Value = serde_json::from_str(text.lines().nth(1).unwrap()).unwrap();
     let digest = manifest["members"][1]["sha256"].as_str().unwrap();
-    let inspect = || {
+    let inspect = |reader: &str| {
         run("inspect")
-            .args([id, "1", "--sha256", digest, "--reader", "keys-csv"])
+            .args([id, "1", "--sha256", digest, "--reader", reader])
             .output()
             .unwrap()
     };
-    let output = inspect();
-    assert!(output.status.success(), "{output:?}");
-    let cli: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
-    assert_eq!(cli["report"]["pairs"][0]["competing"], true);
-    assert_eq!(cli["report"]["pairs"][1]["assessment"], "ambiguous");
     let (_server, address) = start(dir.path());
     let cookie = sign_in(address, "bia");
     let url = format!("{IMPORT}/{id}");
     let page = request(address, "GET", &url, &format!("Cookie: {cookie}\r\n"), "");
     assert!(page.contains("value=\"keys-csv\""));
     let token = csrf(&page);
-    let submit = |rev| {
+    let submit = |rev, reader: &str| {
         form(
             address,
             &format!("{url}/inspecionar"),
             &cookie,
-            &format!("csrf={token}&revision={rev}&digest={digest}&reader=keys-csv"),
+            &format!("csrf={token}&revision={rev}&digest={digest}&reader={reader}"),
         )
     };
-    assert_status(&submit(2), 409);
-    let page = submit(1);
-    assert_status(&page, 200);
-    assert_eq!(header(&page, "cache-control"), "no-store");
-    assert!(
-        page.contains(
-            &elzevir_web_templates::I18n::english()
-                .unwrap()
-                .get("import-keys-competing")
-        )
-    );
-    assert_inspection_page(&page, &cli);
+    let t = elzevir_web_templates::I18n::english().unwrap();
+    assert!(page.contains("value=\"composite-csv\""));
+    assert!(page.contains("value=\"roles-csv\""));
+    assert!(page.contains("id=\"inspect-plan\""));
+    let readers = ["keys-csv", "composite-csv", "roles-csv"];
+    for reader in readers {
+        let output = inspect(reader);
+        assert!(output.status.success(), "{output:?}");
+        let cli: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
+        let report = &cli["report"];
+        assert_eq!(report["pairs"][0]["competing"], true);
+        assert_eq!(report["pairs"][4]["assessment"], "ambiguous");
+        assert_status(&submit(2, reader), 409);
+        let page = submit(1, reader);
+        assert_status(&page, 200);
+        assert_eq!(header(&page, "cache-control"), "no-store");
+        if reader == "roles-csv" {
+            assert_eq!(report["junctions"][0]["rows"], serde_json::json!([2, 2, 4]));
+            assert_eq!(report["junctions"][0]["assessment"], "structural");
+            assert!(page.contains(&t.get("import-roles-structural")));
+            let mut command = run("inspect");
+            command.args([id, "1", "--sha256", digest]);
+            check_junction_plan(
+                &page,
+                report,
+                command,
+                &dir.path().join("plan.json"),
+                |plan| submit(1, &format!("roles-csv&plan={plan}")),
+            );
+        } else {
+            assert!(page.contains(&t.get("import-keys-competing")));
+        }
+        if reader == "composite-csv" {
+            assert_eq!(report["version"], 3);
+            assert_eq!(report["complete"], true);
+            assert_eq!(report["paths"][0]["rows"], serde_json::json!([2, 2, 3]));
+            assert!(page.contains(&t.get("import-composite-paths")));
+            assert!(page.contains("2 · 2, 3"));
+        }
+        assert_inspection_page(&page, &cli);
+    }
     let original = dir.path().join("imports").join(id).join("original");
+    assert!(!original.with_file_name("key-scratch").exists());
     let mut bytes = std::fs::read(&original).unwrap();
     *bytes.last_mut().unwrap() = b'X';
     std::fs::write(original, bytes).unwrap();
-    assert!(!inspect().status.success());
-    assert_status(&submit(1), 422);
+    for reader in readers {
+        assert!(!inspect(reader).status.success());
+        assert_status(&submit(1, reader), 422);
+    }
+}
+
+#[test]
+fn field_review_rechecks_staff_decisions_in_the_cli_and_rejects_ambiguous_forms() {
+    let dir = tempfile::tempdir().unwrap();
+    account(dir.path());
+    let run = |step| {
+        let mut cmd = Command::new(env!("CARGO_BIN_EXE_elzevir"));
+        cmd.args(["import", step, "--data-dir"])
+            .arg(dir.path())
+            .args(["--operator", "2"]);
+        cmd
+    };
+    let file = dir.path().join("opaque");
+    let peer = dir.path().join("peer");
+    let data = "Titre,opaque,secret,serial\n\
+        Book,9780306406157,0001,0317-8471\n\
+        Other,9780140328721,0002,2049-3630\n";
+    std::fs::write(&file, data).unwrap();
+    std::fs::write(&peer, "another").unwrap();
+    let output = run("stage-set")
+        .args(["--origin", "library"])
+        .args([&file, &peer])
+        .output()
+        .unwrap();
+    assert!(output.status.success(), "{output:?}");
+    let text = String::from_utf8(output.stdout).unwrap();
+    let id = text.split_whitespace().nth(1).unwrap();
+    let manifest: serde_json::Value = serde_json::from_str(text.lines().nth(1).unwrap()).unwrap();
+    let sha = manifest["members"][0]["sha256"].as_str().unwrap();
+    let (_server, address) = start(dir.path());
+    let cookie = sign_in(address, "bia");
+    let url = format!("{IMPORT}/{id}");
+    let home = request(address, "GET", &url, &format!("Cookie: {cookie}\r\n"), "");
+    let token = csrf(&home);
+    let submit = |revision, extra: &str| {
+        form(
+            address,
+            &format!("{url}/inspecionar"),
+            &cookie,
+            &format!("csrf={token}&revision={revision}&digest={sha}&reader=columns-csv{extra}"),
+        )
+    };
+    let draft = submit(1, "");
+    assert_status(&draft, 200);
+    assert!(draft.contains("name=\"target-1\""));
+    let binding = draft
+        .split_once("name=\"binding\" value=\"")
+        .unwrap()
+        .1
+        .split_once('"')
+        .unwrap()
+        .0;
+    let picks = format!(
+        "&binding={binding}&target-2=Instance.catalog.isbn&target-1=Work.title&target-3=preserve\
+         &target-4=Instance.catalog.issn"
+    );
+    assert_status(&submit(2, &picks), 409);
+    for bad in [
+        format!("{picks}&target-1=secret"),
+        format!("{picks}&plan=secret"),
+        picks.replace("target-2", "target-5"),
+        picks.replace("Work.title", "secret"),
+    ] {
+        let rejected = submit(1, &bad);
+        assert_status(&rejected, 422);
+        assert!(!rejected.contains("secret"));
+    }
+    let page = submit(1, &picks);
+    assert_status(&page, 200);
+    assert_eq!(header(&page, "cache-control"), "no-store");
+    for hidden in ["secret", "9780306406157", "0317-8471", "Titre"] {
+        assert!(!page.contains(hidden));
+    }
+    let raw = inspection_plan(&page, "field-plan");
+    let plan = dir.path().join("review.json");
+    std::fs::write(&plan, &raw).unwrap();
+    let output = run("inspect")
+        .args([id, "1", "--sha256", sha])
+        .args(["--reader", "columns-csv", "--plan"])
+        .arg(plan)
+        .output()
+        .unwrap();
+    assert!(output.status.success(), "{output:?}");
+    let cli: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
+    assert_eq!(cli["report"]["fields"]["status"], "checked");
+    assert_eq!(cli["report"]["fields"]["preserved_cells"], 2);
+    let replay = submit(
+        1,
+        &format!(
+            "&plan={}",
+            elzevir_web_templates::url_encode(&format!("{raw}{}", " ".repeat(5000)))
+        ),
+    );
+    assert_status(&replay, 200);
+    assert_eq!(inspection_json(&page), cli);
+    assert_eq!(inspection_json(&replay), cli);
+    assert_eq!(
+        std::fs::read_to_string(dir.path().join("imports").join(id).join("original")).unwrap(),
+        format!("{data}another")
+    );
 }
 
 #[test]
@@ -1089,12 +1499,12 @@ fn inspected_source_is_private_scoped_and_identical_in_cli_and_staff() {
     let table = dir.path().join("opaque");
     std::fs::write(
         &table,
-        br#"secret,q
+        br#"secret,q,issn,doi
 9780306406157,"=LDR  00000nam a2200000 a 4500
-=245  10$asecret"
+=245  10$asecret",0317-8471,10.1000/182
 9780140328721,"=LDR  00000nz  a2200000n  4500
-=100  1\$asecret"
-9780321496942,<secret
+=100  1\$asecret",2049-3630,10.1038/nphys1170
+9780321496942,<secret,1050-124X,10.1016/j.cell.2009.01.002
 "#,
     )
     .unwrap();
@@ -1188,9 +1598,15 @@ fn assert_inspection_page(page: &str, cli: &serde_json::Value) {
         .and_then(serde_json::Value::as_str)
         == Some("columns")
     {
-        assert!(!page.contains("9780306406157"));
+        for raw in ["9780306406157", "0317-8471", "10.1000/182"] {
+            assert!(!page.contains(raw));
+        }
         assert!(page.contains("Instance.catalog.isbn"));
+        assert!(page.contains("Instance.catalog.issn"));
+        assert!(page.contains("Instance.catalog.doi"));
         let t = elzevir_web_templates::I18n::english().unwrap();
+        assert!(page.contains(&t.get("import-evidence-issn")));
+        assert!(page.contains(&t.get("import-evidence-doi")));
         assert!(page.contains(&t.get("import-evidence-likely")));
         assert!(page.contains(&t.get("import-evidence-mixed")));
         assert!(page.contains(&t.get("import-evidence-review-records")));
@@ -1204,19 +1620,21 @@ fn assert_inspection_page(page: &str, cli: &serde_json::Value) {
                 .and_then(serde_json::Value::as_u64),
             Some(1)
         );
+        for (pointer, count) in [
+            ("/report/columns/2/valid_issns", 3),
+            ("/report/columns/2/hyphenated_issns", 3),
+            ("/report/columns/3/doi_patterns", 3),
+            ("/report/columns/0/valid_issns", 0),
+            ("/report/columns/2/valid_isbns", 0),
+        ] {
+            assert_eq!(
+                cli.pointer(pointer).and_then(serde_json::Value::as_u64),
+                Some(count),
+                "{pointer}"
+            );
+        }
     }
-    let raw = page
-        .split_once("<pre>")
-        .unwrap()
-        .1
-        .split_once("</pre>")
-        .unwrap()
-        .0
-        .replace("&#34;", "\"");
-    assert_eq!(
-        serde_json::from_str::<serde_json::Value>(&raw).unwrap(),
-        *cli
-    );
+    assert_eq!(inspection_json(page), *cli);
     assert!(!page.contains("secret"));
 }
 
@@ -1330,4 +1748,423 @@ fn mixed_dependency_review_replays_the_same_private_member_in_cli_and_staff() {
     assert_eq!(header(&report, "cache-control"), "no-store");
     assert!(report.contains(digest) && report.contains(second));
     assert!(!report.contains("Nome de teste"));
+}
+
+/// Stages one CSV with a repeated key and returns its batch and a recipe for it.
+fn recipe_source(data: &Path) -> Result<(String, String), Box<dyn std::error::Error>> {
+    use elzevir_app::import::recipe::Engine;
+    use sha2::Digest;
+    let rows = "id,titulo\n1,Dom Casmurro\n1,Iracema\n";
+    let file = data.join("obras.csv");
+    std::fs::write(&file, rows)?;
+    let output = Command::new(env!("CARGO_BIN_EXE_elzevir"))
+        .args(["import", "stage-set", "--data-dir"])
+        .arg(data)
+        .args(["--operator", "2", "--origin", "test-library"])
+        .arg(&file)
+        .output()?;
+    if !output.status.success() {
+        return Err(format!("{output:?}").into());
+    }
+    let text = String::from_utf8(output.stdout)?;
+    let id = text
+        .split_whitespace()
+        .nth(1)
+        .ok_or("missing batch id")?
+        .to_owned();
+    let recipe = format!(
+        r#"{{"recipe":"elzevir-import","version":1,"engine":{},
+        "source":{{"members":[{{"sha256":"{:x}","reader":"columns-csv",
+          "columns":[{{"position":1,"header":"id"}},{{"position":2,"header":"titulo"}}],
+          "primary_key":[1]}}]}},
+        "mapping":{{"subject":1,"columns":[
+          {{"position":1,"target":"preserve"}},{{"position":2,"target":"Work.title"}}]}}}}"#,
+        serde_json::to_string(&Engine::current())?,
+        sha2::Sha256::digest(rows.as_bytes()),
+    );
+    Ok((id, recipe))
+}
+
+#[test]
+fn staff_recipe_rehearsal_checks_permission_and_shows_no_cell_values() {
+    use elzevir_app::import::recipe::Recipe;
+    let dir = tempfile::tempdir().unwrap();
+    account(dir.path());
+    let (id, recipe) = recipe_source(dir.path()).unwrap();
+    let sha256 = Recipe::parse(recipe.as_bytes())
+        .unwrap()
+        .recipe_sha256()
+        .unwrap();
+
+    let (_server, address) = start(dir.path());
+    let bia = sign_in(address, "bia");
+    let ana = sign_in(address, "ana");
+    let url = format!("{IMPORT}/{id}");
+    let route = format!("{url}/receita");
+    let page = request(address, "GET", &url, &format!("Cookie: {bia}\r\n"), "");
+    assert!(page.contains(&route));
+    let token = csrf(&page);
+    let post = |cookie: &str, token: &str, revision: u64, body: &str| {
+        form(
+            address,
+            &route,
+            cookie,
+            &format!(
+                "csrf={token}&revision={revision}&recipe={}",
+                elzevir_web_templates::url_encode(body)
+            ),
+        )
+    };
+    let ana_home = request(address, "GET", IMPORT, &format!("Cookie: {ana}\r\n"), "");
+    assert_status(&post(&ana, csrf(&ana_home), 1, &recipe), 403);
+    assert_status(&post(&bia, "stale", 1, &recipe), 403);
+    assert_status(&post(&bia, token, 2, &recipe), 409);
+
+    let download =
+        |cookie: &str| request(address, "GET", &route, &format!("Cookie: {cookie}\r\n"), "");
+    assert_status(&download(&bia), 404);
+    let t = elzevir_web_templates::I18n::english().unwrap();
+    let review = post(&bia, token, 1, &recipe);
+    assert_status(&review, 200);
+    assert_eq!(header(&review, "cache-control"), "no-store");
+    assert!(review.contains(&sha256));
+    assert!(review.contains(&t.get("import-recipe-blocked")));
+    assert!(review.contains(&t.get("import-recipe-duplicate-keys")));
+    assert!(review.contains("titulo"));
+    assert!(!review.contains("Iracema") && !review.contains("Dom Casmurro"));
+    let saved = download(&bia);
+    assert_status(&saved, 200);
+    assert_eq!(header(&saved, "cache-control"), "no-store");
+    assert!(header(&saved, "content-disposition").starts_with("attachment"));
+    let canonical = String::from_utf8(
+        Recipe::parse(recipe.as_bytes())
+            .unwrap()
+            .canonical()
+            .unwrap(),
+    )
+    .unwrap();
+    assert!(saved.ends_with(&canonical));
+    assert_status(&download(&ana), 403);
+
+    // Column destinations replace the recipe's own; anything else refuses the form.
+    let choose = |extra: &str| {
+        form(
+            address,
+            &route,
+            &bia,
+            &format!(
+                "csrf={token}&revision=1&recipe={}&{extra}",
+                elzevir_web_templates::url_encode(&canonical)
+            ),
+        )
+    };
+    let draft = choose("target-2=pending");
+    assert_status(&draft, 200);
+    assert!(draft.contains(&t.get("import-recipe-draft")));
+    assert!(draft.contains("name=\"target-2\"") && draft.contains("list=\"recipe-targets\""));
+    assert!(download(&bia).contains("\"target\": \"pending\""));
+    assert_status(&choose("target-9=pending"), 422);
+    assert_status(&choose("target-2=pending&target-2=preserve"), 422);
+
+    let broken = post(&bia, token, 1, "{\"recipe\": \"Iracema\"");
+    assert_status(&broken, 422);
+    assert!(!broken.contains("Iracema"));
+    let other = recipe.replace("\"titulo\"", "\"autor\"");
+    assert_status(&post(&bia, token, 1, &other), 422);
+}
+
+#[test]
+fn staff_recipe_rehearsal_names_a_preserved_column_of_personal_data() {
+    use elzevir_app::import::recipe::Engine;
+    use sha2::Digest;
+    let dir = tempfile::tempdir().unwrap();
+    account(dir.path());
+    // Fictional contacts.
+    let rows = "id,titulo,contato\n1,Dom Casmurro,ana@example.org\n2,Iracema,bia@example.org\n";
+    let file = dir.path().join("contatos.csv");
+    std::fs::write(&file, rows).unwrap();
+    let output = Command::new(env!("CARGO_BIN_EXE_elzevir"))
+        .args(["import", "stage-set", "--data-dir"])
+        .arg(dir.path())
+        .args(["--operator", "2", "--origin", "test-library"])
+        .arg(&file)
+        .output()
+        .unwrap();
+    assert!(output.status.success(), "{output:?}");
+    let text = String::from_utf8(output.stdout).unwrap();
+    let id = text.split_whitespace().nth(1).unwrap().to_owned();
+    let recipe = format!(
+        r#"{{"recipe":"elzevir-import","version":1,"engine":{},
+        "source":{{"members":[{{"sha256":"{:x}","reader":"columns-csv",
+          "columns":[{{"position":1,"header":"id"}},{{"position":2,"header":"titulo"}},
+            {{"position":3,"header":"contato"}}],
+          "primary_key":[1]}}]}},
+        "mapping":{{"subject":1,"columns":[
+          {{"position":1,"target":"preserve"}},{{"position":2,"target":"Work.title"}},
+          {{"position":3,"target":"preserve"}}]}}}}"#,
+        serde_json::to_string(&Engine::current()).unwrap(),
+        sha2::Sha256::digest(rows.as_bytes()),
+    );
+
+    let (_server, address) = start(dir.path());
+    let bia = sign_in(address, "bia");
+    let url = format!("{IMPORT}/{id}");
+    let page = request(address, "GET", &url, &format!("Cookie: {bia}\r\n"), "");
+    let review = form(
+        address,
+        &format!("{url}/receita"),
+        &bia,
+        &format!(
+            "csrf={}&revision=1&recipe={}",
+            csrf(&page),
+            elzevir_web_templates::url_encode(&recipe)
+        ),
+    );
+    assert_status(&review, 200);
+    let t = elzevir_web_templates::I18n::english().unwrap();
+    assert!(review.contains(&t.get("import-recipe-blocked")));
+    assert!(review.contains(&t.get("import-recipe-personal")));
+    assert!(review.contains("<li>3. contato</li>"));
+    assert!(
+        !review.contains("receita/gravar"),
+        "nothing is offered for writing"
+    );
+    assert!(!review.contains("ana@example.org") && !review.contains("bia@example.org"));
+    assert!(review.contains(r#"<option value="ignore">"#));
+
+    // Ignoring the column keeps nothing of it, so the recipe is offered again.
+    let ignored = recipe.replace(
+        r#"{"position":3,"target":"preserve"}"#,
+        r#"{"position":3,"target":"ignore"}"#,
+    );
+    assert_ne!(ignored, recipe);
+    let revision = review
+        .split(r#"name="revision" value=""#)
+        .nth(1)
+        .and_then(|rest| rest.split('"').next())
+        .unwrap();
+    let review = form(
+        address,
+        &format!("{url}/receita"),
+        &bia,
+        &format!(
+            "csrf={}&revision={revision}&recipe={}",
+            csrf(&page),
+            elzevir_web_templates::url_encode(&ignored)
+        ),
+    );
+    assert_status(&review, 200);
+    assert!(
+        !review.contains(&t.get("import-recipe-personal")),
+        "{review}"
+    );
+    assert!(review.contains("receita/gravar"), "{review}");
+}
+
+/// Stages one CSV of fictional titles with a unique key and an ISBN column, and
+/// returns its batch and a recipe the rehearsal can offer for writing.
+fn writable_source(data: &Path) -> Result<(String, String), Box<dyn std::error::Error>> {
+    use elzevir_app::import::recipe::Engine;
+    use sha2::Digest;
+    let rows = "id,titulo,isbn\n1,Dom Casmurro,9780306406157\n2,Iracema,\n";
+    let file = data.join("livros.csv");
+    std::fs::write(&file, rows)?;
+    let output = Command::new(env!("CARGO_BIN_EXE_elzevir"))
+        .args(["import", "stage-set", "--data-dir"])
+        .arg(data)
+        .args(["--operator", "2", "--origin", "test-library"])
+        .arg(&file)
+        .output()?;
+    if !output.status.success() {
+        return Err(format!("{output:?}").into());
+    }
+    let text = String::from_utf8(output.stdout)?;
+    let id = text
+        .split_whitespace()
+        .nth(1)
+        .ok_or("missing batch id")?
+        .to_owned();
+    let recipe = format!(
+        r#"{{"recipe":"elzevir-import","version":1,"engine":{},
+        "source":{{"members":[{{"sha256":"{:x}","reader":"columns-csv",
+          "columns":[{{"position":1,"header":"id"}},{{"position":2,"header":"titulo"}},
+            {{"position":3,"header":"isbn"}}],
+          "primary_key":[1]}}]}},
+        "mapping":{{"subject":1,"columns":[
+          {{"position":1,"target":"preserve"}},{{"position":2,"target":"Work.title"}},
+          {{"position":3,"target":"Instance.catalog.isbn"}}]}}}}"#,
+        serde_json::to_string(&Engine::current())?,
+        sha2::Sha256::digest(rows.as_bytes()),
+    );
+    Ok((id, recipe))
+}
+
+/// Actors of the audited recipe pages and the row identities they bound.
+fn recipe_imports(data: &Path) -> (Vec<Option<i64>>, i64) {
+    let store = elzevir_store::ElzevirStore::open(
+        &data.join("elzevir.db"),
+        &elzevir_store::StoreConfig::default(),
+        elzevir_store::ElzevirHandler,
+    )
+    .unwrap();
+    let found = store
+        .readers()
+        .read(|connection| {
+            let mut query =
+                connection.prepare("SELECT actor FROM audit_log WHERE kind = 'recipe.import'")?;
+            let actors: Vec<Option<i64>> = query
+                .query_map([], |row| row.get(0))?
+                .collect::<Result<_, _>>()?;
+            let bound: i64 = connection.query_row(
+                "SELECT count(*) FROM import_identities WHERE system = 'tabular.key'",
+                [],
+                |row| row.get(0),
+            )?;
+            Ok::<_, rusqlite::Error>((actors, bound))
+        })
+        .unwrap();
+    store.shutdown().unwrap();
+    found
+}
+
+/// The stamp the confirm form carries, when the page offers one.
+fn approval(page: &str) -> Option<&str> {
+    let start = page.find("name=\"approval\" value=\"")? + "name=\"approval\" value=\"".len();
+    let rest = page.get(start..)?;
+    rest.get(..rest.find('"')?)
+}
+
+#[test]
+fn staff_reviews_then_writes_a_recipe_page_with_the_session_actor() {
+    use elzevir_app::import::recipe::Recipe;
+    let dir = tempfile::tempdir().unwrap();
+    account(dir.path());
+    let (id, recipe) = writable_source(dir.path()).unwrap();
+    let canonical = String::from_utf8(
+        Recipe::parse(recipe.as_bytes())
+            .unwrap()
+            .canonical()
+            .unwrap(),
+    )
+    .unwrap();
+    let encoded = elzevir_web_templates::url_encode(&canonical);
+
+    let (_server, address) = start(dir.path());
+    let bia = sign_in(address, "bia");
+    let ana = sign_in(address, "ana");
+    let url = format!("{IMPORT}/{id}");
+    let route = format!("{url}/receita/gravar");
+    let page = request(address, "GET", &url, &format!("Cookie: {bia}\r\n"), "");
+    let token = csrf(&page).to_owned();
+    let t = elzevir_web_templates::I18n::english().unwrap();
+
+    // The rehearsal of an offerable recipe offers the write form.
+    let rehearsal = form(
+        address,
+        &format!("{url}/receita"),
+        &bia,
+        &format!("csrf={token}&revision=1&recipe={encoded}"),
+    );
+    assert_status(&rehearsal, 200);
+    assert!(rehearsal.contains(&t.get("import-recipe-offerable")));
+    assert!(rehearsal.contains(&route) && rehearsal.contains("name=\"match\""));
+
+    let post = |cookie: &str, token: &str, extra: &str| {
+        form(
+            address,
+            &route,
+            cookie,
+            &format!("csrf={token}&revision=1&recipe={encoded}{extra}"),
+        )
+    };
+    // Catalogue access alone cannot reach a private source set; nor can a stale token.
+    let ana_home = request(address, "GET", IMPORT, &format!("Cookie: {ana}\r\n"), "");
+    assert_status(&post(&ana, csrf(&ana_home), ""), 403);
+    assert_status(&post(&bia, "stale", ""), 403);
+    assert_status(&post(&bia, &token, "&match=title"), 422);
+    assert_status(&post(&bia, &token, "&create=yes"), 422);
+
+    let review = post(&bia, &token, "");
+    assert_status(&review, 200);
+    assert_eq!(header(&review, "cache-control"), "no-store");
+    assert!(review.contains(&t.get("import-recipe-page-review")));
+    assert!(review.contains(&t.get("import-recipe-match-isbn")));
+    assert!(review.contains("Dom Casmurro") && review.contains("Iracema"));
+    // The preserved key column is listed with the cells it keeps, never its values.
+    assert!(review.contains(&t.get("import-recipe-kept")));
+    assert!(review.contains("<th scope=\"row\">id</th><td>2</td>"));
+    let stamp = approval(&review).unwrap().to_owned();
+    assert_eq!(recipe_imports(dir.path()), (Vec::new(), 0));
+
+    // The stamp covers the matching pick; another stamp or pick is refused.
+    assert_status(&post(&bia, &token, "&approval=0000"), 409);
+    assert_status(
+        &post(&bia, &token, &format!("&match=none&approval={stamp}")),
+        409,
+    );
+    assert_eq!(recipe_imports(dir.path()), (Vec::new(), 0));
+
+    let written = post(&bia, &token, &format!("&match=default&approval={stamp}"));
+    assert_status(&written, 200);
+    assert!(written.contains(&t.get("import-recipe-written")));
+    assert!(approval(&written).is_none());
+    assert!(!written.contains(&t.get("import-recipe-next")));
+    // One audited page, by the session's staff member, binds both rows.
+    assert_eq!(recipe_imports(dir.path()), (vec![Some(2)], 2));
+
+    // The member is done, so there is no page left to review.
+    assert!(!post(&bia, &token, "").starts_with("HTTP/1.0 200"));
+
+    // The record's "Import origin" panel shows the source row, for cataloguers only.
+    let origin = format!(
+        "/equipe/acervo/instancia/{}/origem",
+        source_instance(dir.path())
+    );
+    let panel = request(address, "GET", &origin, &format!("Cookie: {bia}\r\n"), "");
+    assert_status(&panel, 200);
+    assert_eq!(header(&panel, "cache-control"), "no-store");
+    assert!(panel.contains("test-library") && panel.contains(">bia<"));
+    assert!(
+        panel.contains("<dt>id</dt><dd>"),
+        "the preserved cell is shown"
+    );
+    assert_status(&request(address, "GET", &origin, "", ""), 401);
+    let shelf = sign_in(address, "leo");
+    assert_status(
+        &request(address, "GET", &origin, &format!("Cookie: {shelf}\r\n"), ""),
+        403,
+    );
+
+    // The record's MARC export carries the preserved cells as 887 for cataloguers only.
+    let marc = origin.replace("/origem", "/marc?format=marcxml");
+    let export =
+        |cookie: &str| request(address, "GET", &marc, &format!("Cookie: {cookie}\r\n"), "");
+    let catalogued = export(&bia);
+    assert_status(&catalogued, 200);
+    assert!(catalogued.contains("tag=\"887\"") && catalogued.contains("elzevir-import"));
+    let shelved = export(&shelf);
+    assert_status(&shelved, 200);
+    assert!(!shelved.contains("elzevir-import"));
+}
+
+/// The lowest Instance an import kept a source row for.
+fn source_instance(data: &Path) -> i64 {
+    let store = elzevir_store::ElzevirStore::open(
+        &data.join("elzevir.db"),
+        &elzevir_store::StoreConfig::default(),
+        elzevir_store::ElzevirHandler,
+    )
+    .unwrap();
+    let instance = store
+        .readers()
+        .read(|connection| {
+            connection.query_row(
+                "SELECT min(instance_id) FROM import_source_rows",
+                [],
+                |row| row.get(0),
+            )
+        })
+        .unwrap();
+    store.shutdown().unwrap();
+    instance
 }

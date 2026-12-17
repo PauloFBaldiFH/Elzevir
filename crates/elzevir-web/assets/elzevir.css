@@ -313,6 +313,11 @@ body {
 #staff-help { width: min(520px, calc(100vw - 32px)); padding: 20px; border: 1px solid var(--elzevir-color-border); border-radius: 12px; background: var(--elzevir-color-surface); color: var(--elzevir-color-text); line-height: 1.5; overflow-wrap: anywhere; }
 #staff-help::backdrop { background: rgb(0 0 0 / 0.35); }
 #staff-help button { background: var(--elzevir-color-soft); color: inherit; }
+.guided-search { margin-top: 1rem; padding-top: 1rem; border-top: 1px solid var(--elzevir-color-border); gap: 0.5rem; }
+.guided-search label { font-weight: 650; }
+.guided-search textarea, #guided-report { min-width: 0; resize: vertical; }
+#staff-help .guided-search button { justify-self: start; background: var(--elzevir-color-primary); color: var(--elzevir-color-primary-text); }
+.guided-search ul { margin: 0; padding-inline-start: 1.25rem; }
 .advanced-head .help-sheet { display: none; }
 .staff-bar .ai-btn { border-color: var(--elzevir-tone-catalog-border); background: var(--elzevir-tone-catalog-soft); color: var(--elzevir-tone-catalog); }
 .icon-btn:disabled, .tool-btn:disabled, .search-filter:disabled { cursor: not-allowed; opacity: 0.55; }
@@ -341,7 +346,7 @@ a.search-filter:hover, a.search-filter:focus-visible { background: var(--elzevir
 a { color: var(--elzevir-color-primary); }
 main { max-width: var(--elzevir-measure); margin: 0 auto; padding: var(--elzevir-space); }
 form { display: grid; gap: calc(var(--elzevir-space) / 2); }
-input {
+input, .guided-search textarea, #guided-report {
   font: inherit;
   padding: 0.5rem 0.75rem;
   border: 1px solid var(--elzevir-color-border);
@@ -2922,7 +2927,7 @@ main:has(.print-sheet-layout) { max-width: 84rem; }
 .vendor-other-names { display: block; font-weight: 400; font-size: 0.875rem; color: var(--elzevir-color-muted); }
 .vendor-contact-count { color: var(--elzevir-color-muted); white-space: nowrap; }
 .vendors-more { margin: 4px 0 12px; }
-.payment-methods-back { margin: 0 0 8px; }
+.payment-methods-back, .cancel-reasons-back { margin: 0 0 8px; }
 .basket-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr)); gap: 10px 20px; margin: 8px 0 16px; padding: 12px 14px; border: 1px solid var(--elzevir-color-border); border-radius: 12px; background: var(--elzevir-color-surface); }
 .basket-facts dt { font-size: 0.82rem; color: var(--elzevir-color-muted); }
 .basket-facts dd { margin: 2px 0 0; font-weight: 600; overflow-wrap: anywhere; }

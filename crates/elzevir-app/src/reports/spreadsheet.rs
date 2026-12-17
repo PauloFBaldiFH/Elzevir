@@ -109,7 +109,7 @@ fn write_cell(xml: &mut String, cell: Option<&Cell>, format: Format) -> std::io:
         return Ok(());
     };
     // Excel retains 15 significant decimal digits. Preserve longer integer IDs exactly.
-    let text = matches!(cell, Cell::Text(_))
+    let text = matches!(cell, Cell::Text(_) | Cell::Amount(_))
         || matches!(cell, Cell::Integer(i) if i.unsigned_abs() >= 1_000_000_000_000_000);
     let value = cell.to_string();
     if value.chars().any(

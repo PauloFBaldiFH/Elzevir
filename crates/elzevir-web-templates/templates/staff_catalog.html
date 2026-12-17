@@ -27,6 +27,7 @@
   <a class="selection-export" data-format="unimarc" href="/equipe/acervo/lote/marc" download>{{ t.get("selection-export-unimarc") }}</a>
   <a class="selection-labels" href="/equipe/acervo/lote/etiquetas" download>{{ t.get("selection-spine-labels") }}</a>
   {% if let Some(batch) = batch %}
+  <button type="button" class="selection-identifiers" aria-haspopup="dialog">{{ t.get("identifier-review-open") }}</button>
   <button type="button" class="selection-items">{{ t.get("batch-items-open") }}</button>
   <a class="selection-item-batch" href="/equipe/acervo/exemplares/lote">{{ t.get("batch-items-open-list") }}</a>
   <a class="selection-label-batch" href="/equipe/etiquetas/lotes/adicionar">{{ t.get("label-batch-add-to") }}</a>
@@ -68,6 +69,37 @@
       <button type="button" class="batch-items-apply">{{ t.get("batch-items-apply") }}</button>
     </div>
   </form>
+</dialog>
+<dialog class="batch-items identifier-review" aria-labelledby="identifier-review-title"
+        data-loading="{{ t.get("identifier-review-loading") }}" data-stale="{{ t.get("identifier-review-stale") }}"
+        data-limit="{{ t.get("identifier-review-limit") }}" data-failed="{{ t.get("identifier-review-failed") }}"
+        data-link="{{ t.get("identifier-review-link") }}">
+  <h2 id="identifier-review-title">{{ t.get("identifier-review-open") }}</h2>
+  <p class="muted">{{ t.get("identifier-review-hint") }}</p>
+  <p role="status"></p>
+  <form method="dialog"><button autofocus>{{ t.get("bar-close") }}</button></form>
+  <template>
+    <form class="identifier-proposal" data-invalid="{{ t.get("identifier-invalid") }}"
+          data-conflict="{{ t.get("identifier-conflict") }}" data-uncertain="{{ t.get("identifier-uncertain") }}"
+          data-saved="{{ t.get("identifier-saved") }}">
+      <ol></ol>
+      <button type="submit" hidden>{{ t.get("identifier-compare") }}</button>
+      <section hidden>
+        <p></p>
+        <ol></ol>
+        <button type="button" class="identifier-reject">{{ t.get("identifier-reject") }}</button>
+        <button type="button" class="identifier-approve">{{ t.get("identifier-approve") }}</button>
+      </section>
+      <p role="alert"></p>
+    </form>
+    <button type="button" class="identifier-correct">{{ t.get("identifier-correct") }}</button>
+    <div hidden>
+      <label>{{ t.get("identifier-transcribe") }}<input required maxlength="64" autocomplete="off" disabled></label>
+      <button type="button" class="identifier-remove">{{ t.get("identifier-remove") }}</button>
+    </div>
+    <dl><dt>{{ t.get("identifier-stored") }}</dt><dd></dd>
+        <dt>{{ t.get("identifier-proposed") }}</dt><dd></dd></dl>
+  </template>
 </dialog>
 {% endif %}
 <section id="families" aria-live="polite"{% if let Some(scan) = scan %} data-scan="{{ scan.kind }}"{% if let Some(instance) = scan.instance %} data-scan-instance="{{ instance }}"{% endif %}{% if let Some(item) = scan.item %} data-scan-item="{{ item }}"{% endif %}{% if let Some(isbn) = scan.isbn %} data-scan-isbn="{{ isbn }}"{% endif %}{% endif %}>
@@ -173,6 +205,7 @@
           {% if let Some(first) = family.first_instance() %}<button type="button" class="tool-btn" data-action="card-dialog" data-from="{{ first }}"><svg class="badge-icon" aria-hidden="true" focusable="false"><use href="/static/elzevir-icons.svg#circ-slip"></use></svg>{{ t.get("record-card") }}</button>{% endif %}
           <button type="button" class="tool-btn" data-action="family-to-list" data-head="{{ family.head }}"><svg class="badge-icon" aria-hidden="true" focusable="false"><use href="/static/elzevir-icons.svg#tool-lists"></use></svg>+ {{ t.get("record-list") }}</button>
           {% if can_catalogue %}{% if let Some(work) = family.first_work() %}<section class="history-box record-history" data-history="/equipe/acervo/obra/{{ work }}/historico"><button type="button" class="tool-btn history-toggle" aria-expanded="false"><svg class="badge-icon" aria-hidden="true" focusable="false"><use href="/static/elzevir-icons.svg#circ-clock"></use></svg>{{ t.get("history-heading") }}</button><div class="history-body" hidden></div></section>{% endif %}{% endif %}
+          {% if can_catalogue %}{% if let Some(first) = family.first_instance() %}<section class="history-box record-history record-origin" data-history="/equipe/acervo/instancia/{{ first }}/origem"><button type="button" class="tool-btn history-toggle" aria-expanded="false"><svg class="badge-icon" aria-hidden="true" focusable="false"><use href="/static/elzevir-icons.svg#mod-import"></use></svg>{{ t.get("import-origin-heading") }}</button><div class="history-body" hidden></div></section>{% endif %}{% endif %}
         </span>
       </div>
       <div class="family-grid{% if family.hub.is_none() %} no-hub{% endif %}">

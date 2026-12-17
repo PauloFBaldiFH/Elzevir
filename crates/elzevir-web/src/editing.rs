@@ -4,10 +4,11 @@
 
 use std::sync::Arc;
 
-use axum::Json;
-use axum::extract::{Path, Query, State};
+use axum::extract::{DefaultBodyLimit, Path, Query, State};
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Response};
+use axum::routing::{get, post};
+use axum::{Json, Router};
 use elzevir_app::authority_unlink::LinkedAuthority;
 use elzevir_app::batch::ItemRefusal;
 use elzevir_app::catalog::{
@@ -16,7 +17,7 @@ use elzevir_app::catalog::{
 };
 use elzevir_app::classification_rows::{ClassificationRow, changes_of};
 use elzevir_app::editing::{
-    Edit, EditFailed, FieldError, IsbnCheck, check_isbn, validate_instance_changes,
+    Edit, EditFailed, FieldError, IsbnCheck, check_isbn, review_isbn, validate_instance_changes,
     validate_work_changes,
 };
 use elzevir_app::host_editing::{HostRefusal, HostRow};
@@ -602,6 +603,9 @@ fn accepted(output: CatalogOutput, new_title: Option<String>) -> Response {
         CatalogOutput::SavedListChanged(list) => {
             Json(crate::batch::list_answer(list)).into_response()
         }
+        CatalogOutput::IdentifiersConfirmed(instances) => {
+            Json(serde_json::json!({"instances": instances.len()})).into_response()
+        }
         CatalogOutput::ItemsChanged { instances, items } => Json(ChangedItems {
             instances: instances.len(),
             items,
@@ -710,9 +714,9 @@ pub(crate) async fn apply(state: &AppState, session: &ActiveSession, edit: Edit)
             | CatalogRefusal::UnknownItem(_)
             | CatalogRefusal::UnknownHub(_),
         ))) => StatusCode::NOT_FOUND.into_response(),
-        Ok(Err(EditFailed::Refused(CatalogRefusal::HubWorksChanged(_)))) => {
-            StatusCode::CONFLICT.into_response()
-        }
+        Ok(Err(EditFailed::Refused(
+            CatalogRefusal::HubWorksChanged(_) | CatalogRefusal::IdentifierConflict,
+        ))) => StatusCode::CONFLICT.into_response(),
         Ok(Err(EditFailed::Refused(
             refusal @ (CatalogRefusal::AgentHeadingTaken { .. }
             | CatalogRefusal::SubjectHeadingTaken { .. }),
@@ -784,6 +788,26 @@ const fn field_refusal(refusal: &CatalogRefusal) -> Option<(&'static str, &'stat
     })
 }
 
+/// Instance identifier checks for the form and the staff selection.
+pub(crate) fn identifier_routes() -> Router<AppState> {
+    Router::new()
+        .route(
+            "/equipe/acervo/lote/identificadores/proposta",
+            post(crate::batch::identifiers::proposal).layer(DefaultBodyLimit::max(1024)),
+        )
+        .route(
+            "/equipe/acervo/lote/identificadores",
+            post(crate::batch::identifiers::review).layer(DefaultBodyLimit::max(4096)),
+        )
+        .route("/equipe/acervo/isbn", get(check_isbn_field))
+        .route(
+            "/equipe/acervo/issn",
+            post(check_issn_field).layer(DefaultBodyLimit::max(
+                elzevir_app::editing::ISSN_REVIEW_LIMIT,
+            )),
+        )
+}
+
 /// What the ISBN field shows when the cataloguer leaves it: the value it holds, and a
 /// note or a refusal, already in the screen's language.
 #[derive(Serialize, Default)]
@@ -813,7 +837,7 @@ struct StoredIsbn {
 
 /// The query of the ISBN check.
 #[derive(Deserialize)]
-pub(crate) struct IsbnParams {
+struct IsbnParams {
     #[serde(default)]
     q: String,
     /// Present for a new Instance, which also asks for a stored one (item 35).
@@ -823,7 +847,7 @@ pub(crate) struct IsbnParams {
 
 /// `GET /equipe/acervo/isbn?q=` (docs/specs/catalog/editing.md, item 38): the check the
 /// field runs when the cataloguer leaves it, by the rule of the edit command.
-pub(crate) async fn check_isbn_field(
+async fn check_isbn_field(
     State(state): State<AppState>,
     headers: HeaderMap,
     Query(params): Query<IsbnParams>,
@@ -835,7 +859,19 @@ pub(crate) async fn check_isbn_field(
     let mut answer = match check_isbn(&params.q) {
         IsbnCheck::Empty => IsbnAnswer::default(),
         IsbnCheck::Invalid => IsbnAnswer {
-            error: Some(t.get("edit-error-isbn")),
+            error: Some(review_isbn(&params.q).map_or_else(
+                || t.get("edit-error-isbn"),
+                |review| {
+                    t.get_texts(
+                        "edit-isbn-review",
+                        &[
+                            ("entered", &review.entered),
+                            ("expected", &review.expected.to_string()),
+                            ("candidate", &review.candidate),
+                        ],
+                    )
+                },
+            )),
             ..IsbnAnswer::default()
         },
         IsbnCheck::Valid {
@@ -865,4 +901,37 @@ pub(crate) async fn check_isbn_field(
         });
     }
     Json(answer).into_response()
+}
+
+/// Review one serial identifier without loading or modifying an Instance.
+async fn check_issn_field(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    typed: String,
+) -> Result<impl IntoResponse, StatusCode> {
+    use elzevir_app::editing::{IssnReview, review_issn};
+    use serde_json::json;
+
+    authorize(&state, &headers)?;
+    let t = &state.inner.i18n;
+    let answer = match review_issn(&typed) {
+        IssnReview::Clear => json!({}),
+        IssnReview::Placeholder => json!({"note": t.get("edit-issn-placeholder")}),
+        IssnReview::Invalid => json!({"error": t.get("edit-error-issn")}),
+        IssnReview::Mismatch {
+            entered,
+            expected,
+            candidate,
+        } => json!({
+            "error": t.get_texts("edit-issn-review", &[
+                ("entered", &entered),
+                ("expected", &expected.to_string()),
+                ("candidate", &candidate),
+            ])
+        }),
+    };
+    Ok((
+        [(axum::http::header::CACHE_CONTROL, "private, no-store")],
+        Json(answer),
+    ))
 }

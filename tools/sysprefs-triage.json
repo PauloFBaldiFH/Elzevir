@@ -23,12 +23,14 @@
       "nota": "Acquisitions are outside v1."
     },
     "AcqItemSetSubfieldsWhenReceiptIsCancelled": {
-      "destino": "fora-v1",
-      "nota": "Acquisitions are outside v1."
+      "destino": "config",
+      "campo": "[acquisitions] undone_receipt_item_status",
+      "nota": "See docs/specs/acquisitions/receiving.md, item 20."
     },
     "AcqItemSetSubfieldsWhenReceived": {
-      "destino": "fora-v1",
-      "nota": "Acquisitions are outside v1."
+      "destino": "config",
+      "campo": "[acquisitions] received_item_status",
+      "nota": "See docs/specs/acquisitions/receiving.md, item 16."
     },
     "AcquisitionDetails": {
       "destino": "revisar",
@@ -39,12 +41,14 @@
       "nota": "The audit_log records every write. There is no setting to enable or disable."
     },
     "AcquisitionsDefaultEmailAddress": {
-      "destino": "fora-v1",
-      "nota": "Acquisitions are outside v1."
+      "destino": "config",
+      "campo": "[acquisitions] orders_from",
+      "nota": "See docs/specs/acquisitions/orders.md, item 8."
     },
     "AcquisitionsDefaultReplyTo": {
-      "destino": "fora-v1",
-      "nota": "Acquisitions are outside v1."
+      "destino": "config",
+      "campo": "[acquisitions] orders_reply_to",
+      "nota": "See docs/specs/acquisitions/orders.md, item 8."
     },
     "AcqViewBaskets": {
       "destino": "fora-v1",
@@ -1747,12 +1751,14 @@
       "nota": "Decide in the cataloging spec (Phase 1)."
     },
     "MarcFieldsToOrder": {
-      "destino": "fora-v1",
-      "nota": "Acquisitions are outside v1."
+      "destino": "config",
+      "campo": "[acquisitions.marc_order]",
+      "nota": "See docs/specs/acquisitions/orders.md, item 15. sort1 and sort2 are not kept."
     },
     "MarcItemFieldsToOrder": {
-      "destino": "fora-v1",
-      "nota": "Acquisitions are outside v1."
+      "destino": "config",
+      "campo": "[acquisitions.marc_order.items]",
+      "nota": "See docs/specs/acquisitions/orders.md, item 15. Notes, not-for-loan status, URI, replacement price, coded location qualifier and enumeration are not kept."
     },
     "MarcOrderingAutomation": {
       "destino": "fora-v1",
@@ -2976,12 +2982,14 @@
       "nota": "Decide in the fines and payments spec (Phase 3)."
     },
     "RoutingListAddReserves": {
-      "destino": "fora-v1",
-      "nota": "Serials are outside v1."
+      "destino": "config",
+      "campo": "[serials] routing_adds_holds",
+      "nota": "See docs/specs/serials/routing-lists.md, item 14."
     },
     "RoutingSerials": {
-      "destino": "fora-v1",
-      "nota": "Serials are outside v1."
+      "destino": "config",
+      "campo": "[serials] routing_lists",
+      "nota": "See docs/specs/serials/routing-lists.md, item 7."
     },
     "SavedSearchFilters": {
       "destino": "revisar",

@@ -22,6 +22,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::baskets::BasketId;
 use crate::catalog::NewRecord;
+use crate::order_line_items::{ItemsRefusal, OrderItems};
 use crate::purchase_suggestions::{Suggestion, SuggestionId};
 use crate::staff::StaffId;
 use crate::suggestion_cost::{CostChoices, SuggestionCost};
@@ -44,6 +45,9 @@ pub struct LineOrder {
     /// Whether the writer first warns about the fund's limits (item 17).
     #[serde(default)]
     pub fund_check: FundCheck,
+    /// The Items the line makes now, when its basket makes them on ordering (item 18).
+    #[serde(default)]
+    pub items: OrderItems,
 }
 
 /// Whether the writer warns before saving a line that takes its fund past what it has
@@ -168,6 +172,18 @@ pub enum LineCommand {
         /// Now in the library time zone, for the suggestion's status change.
         at: Zoned,
     },
+    /// Cancels a line that is not cancelled, of an open or closed basket (item 19): its
+    /// Items deleted when nothing keeps them, its suggestion accepted again, and its
+    /// record deleted on request when nothing uses it. Koha:
+    /// `Koha::Acquisition::Order::cancel`, `cancelorder.pl`.
+    Cancel(crate::order_cancellations::LineCancel),
+    /// Adds, renames or removes a reason of the library's list for cancelling a line
+    /// (item 19; Koha: `ORDER_CANCELLATION_REASON`).
+    ChangeCancelReason(crate::order_cancellations::CancelReasonChange),
+    /// Moves a line that has not been received to another open basket (item 20): it is
+    /// cancelled and a copy with its record, fund, terms, prices, Items and suggestion
+    /// takes its place. Koha: `TransferOrder`.
+    Transfer(crate::order_transfers::LineTransfer),
 }
 
 impl LineCommand {
@@ -179,12 +195,15 @@ impl LineCommand {
             Self::AddWithRecord { .. } => "acquisitions.add_order_line_and_record",
             Self::Edit { .. } => "acquisitions.edit_order_line",
             Self::Remove { .. } => "acquisitions.remove_order_line",
+            Self::Cancel(_) => "acquisitions.cancel_order_line",
+            Self::ChangeCancelReason(_) => "acquisitions.change_cancel_reason",
+            Self::Transfer(_) => "acquisitions.transfer_order_line",
         }
     }
 }
 
 /// What an order line write did.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum LineOutput {
     /// The line is saved, at this version.
     Saved {
@@ -195,6 +214,12 @@ pub enum LineOutput {
     },
     /// The line is gone.
     Removed(LineId),
+    /// The line is cancelled, with what became of its Items and record (item 19).
+    Cancelled(Box<crate::order_cancellations::Cancellation>),
+    /// The list of reasons for cancelling is changed (item 19).
+    CancelReasonChanged,
+    /// The line moved to another basket.
+    Transferred(crate::order_transfers::Transferred),
 }
 
 /// Why an order line write was refused.
@@ -230,6 +255,9 @@ pub enum LineChangeRefusal {
     /// The catalog refused the new record (item 12).
     #[error("the new record was refused")]
     RecordRefused,
+    /// The line's Items were refused (item 18).
+    #[error("the line's Items were refused")]
+    Items(ItemsRefusal),
     /// No suggestion has this number (item 14).
     #[error("there is no suggestion {}", .0.0)]
     UnknownSuggestion(SuggestionId),
@@ -248,6 +276,25 @@ pub enum LineChangeRefusal {
     /// No currency has this code, or it is archived and the line did not name it.
     #[error("the currency is not offered")]
     UnknownCurrency,
+    /// A reason's name is empty, too long or has a control character (item 19).
+    #[error("the reason's name does not fit")]
+    BadCancelReasonName,
+    /// Another reason has this name, compared without case (item 19).
+    #[error("another reason has this name")]
+    CancelReasonTaken,
+    /// No reason of the list has this number (item 19).
+    #[error("there is no such reason")]
+    UnknownCancelReason,
+    /// The line is already cancelled. Koha: `error_order_already_cancelled`.
+    #[error("the order line is already cancelled")]
+    AlreadyCancelled,
+    /// A line with copies received stays where it is (item 20; Koha: `TransferOrder`
+    /// returns for a received order).
+    #[error("the order line has copies received")]
+    Received,
+    /// A line moves to another basket than its own.
+    #[error("the order line is already in that basket")]
+    SameBasket,
 }
 
 impl LineChangeRefusal {
@@ -264,6 +311,7 @@ impl LineChangeRefusal {
             Self::NotNew => "order-line-error-not-new",
             Self::UnknownInstance(_) => "order-line-error-unknown-record",
             Self::RecordRefused => "order-line-error-record-refused",
+            Self::Items(refusal) => refusal.message_key(),
             Self::FundWarned(_) => "order-line-error-fund-warned",
             Self::UnknownSuggestion(_) => "order-line-error-unknown-suggestion",
             Self::SuggestionNotAccepted => "order-line-error-suggestion-not-accepted",
@@ -271,6 +319,12 @@ impl LineChangeRefusal {
             Self::FundNotYours => "order-line-error-fund-not-yours",
             Self::FundClosed => "order-line-error-fund-closed",
             Self::UnknownCurrency => "order-line-error-unknown-currency",
+            Self::BadCancelReasonName => "cancel-reason-error-name",
+            Self::CancelReasonTaken => "cancel-reason-error-taken",
+            Self::UnknownCancelReason => "cancel-reason-error-unknown",
+            Self::AlreadyCancelled => "order-line-error-already-cancelled",
+            Self::Received => "order-line-error-received",
+            Self::SameBasket => "order-line-error-same-basket",
         }
     }
 }
@@ -324,6 +378,8 @@ pub struct StoredLine {
     pub creator: Option<StaffId>,
     /// The day it was created (Koha: `entrydate`).
     pub created_on: Date,
+    /// How many Items it made on ordering (item 18).
+    pub items: u16,
 }
 
 /// An order line as its fund's totals read it (docs/specs/acquisitions/budgets.md,
@@ -390,6 +446,27 @@ pub trait OrderLines: Send + Sync {
         &self,
         id: SuggestionId,
     ) -> Result<Option<SuggestionToOrder>, LinesError>;
+
+    /// The library's reasons for cancelling a line, by name (item 19).
+    ///
+    /// # Errors
+    /// [`LinesError::Unavailable`] when storage fails.
+    fn cancel_reasons(&self) -> Result<Vec<crate::order_cancellations::CancelReason>, LinesError>;
+
+    /// When and why line `id` was cancelled; `None` for a line never cancelled (item 19).
+    ///
+    /// # Errors
+    /// [`LinesError::Unavailable`] when storage fails.
+    fn cancellation(
+        &self,
+        id: LineId,
+    ) -> Result<Option<crate::order_cancellations::LineCancelled>, LinesError>;
+
+    /// Where line `id` came from and went to by a move (item 20).
+    ///
+    /// # Errors
+    /// [`LinesError::Unavailable`] when storage fails.
+    fn transfers(&self, id: LineId) -> Result<crate::order_transfers::LineTransfers, LinesError>;
 
     /// Applies `command` as `actor`, waiting for the writer.
     ///

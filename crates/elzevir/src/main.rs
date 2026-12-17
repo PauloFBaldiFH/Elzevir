@@ -35,6 +35,8 @@ mod host_jobs;
 mod http_client;
 mod import_batch_cli;
 mod import_batches;
+mod import_config;
+mod import_expiry_run;
 mod import_service;
 mod init;
 mod installation;
@@ -443,6 +445,24 @@ const INDEX_INTERVAL: Duration = Duration::from_secs(1);
 /// commits took a fifth of an import with its index (task 9.9).
 const INDEX_BATCH: NonZeroUsize = NonZeroUsize::new(8192).unwrap();
 
+/// Most threads the server keeps for blocking work (store reads, searches, rendering):
+/// eight per core, between 32 and 128. Tokio's own limit is 512, and under a burst every
+/// one of those threads keeps its stack and its allocator heap after the burst
+/// (docs/performance/2026-12-otimizacao.md, step 1).
+fn blocking_threads(cores: NonZeroUsize) -> usize {
+    cores.get().saturating_mul(8).clamp(32, 128)
+}
+
+/// The server's async runtime, with its blocking pool capped by [`blocking_threads`].
+fn server_runtime() -> Result<tokio::runtime::Runtime, String> {
+    let cores = std::thread::available_parallelism().unwrap_or(NonZeroUsize::MIN);
+    tokio::runtime::Builder::new_multi_thread()
+        .enable_all()
+        .max_blocking_threads(blocking_threads(cores))
+        .build()
+        .map_err(|e| e.to_string())
+}
+
 /// Opens the search index in `data_dir/index`.
 fn open_index(data_dir: &Path) -> Result<(TantivyIndex, Parallelism), String> {
     let cores = std::thread::available_parallelism().unwrap_or(NonZeroUsize::MIN);
@@ -676,7 +696,9 @@ struct OpacExtras {
     /// The staff's "Look for covers", when Open Library or the Archive is a source.
     cover_finder: Option<cover_finder::NetworkFinder>,
     /// The mail server of claims of serial issues, when the library has one.
-    claims: Option<notice_mail::ClaimMailer>,
+    claims: Option<notice_mail::VendorMailer>,
+    /// The mail server of baskets' orders, when the library has one.
+    orders: Option<notice_mail::VendorMailer>,
 }
 
 impl OpacExtras {
@@ -698,7 +720,8 @@ impl OpacExtras {
             suggestions: loaded.suggestions.clone(),
             registration,
             cover_finder: cover_finder::NetworkFinder::of(&loaded.covers),
-            claims: notice_mail::ClaimMailer::of(loaded, instance),
+            claims: notice_mail::VendorMailer::claims(loaded, instance),
+            orders: notice_mail::VendorMailer::orders(loaded, instance),
         }
     }
 
@@ -723,6 +746,10 @@ impl OpacExtras {
         };
         let state = match self.claims {
             Some(mail) => state.with_claim_mail(Arc::new(mail)),
+            None => state,
+        };
+        let state = match self.orders {
+            Some(mail) => state.with_order_mail(Arc::new(mail)),
             None => state,
         };
         let Some((names, mail)) = self.registration else {
@@ -786,12 +813,15 @@ fn web_config(settings: &server_config::Settings, loaded: &config::Loaded) -> We
         carry_notes: loaded.carry_notes,
         previous_issue_loanable: loaded.previous_issue_loanable,
         renewal_adds_suggestion: loaded.renewal_adds_suggestion,
-        routing_lists: loaded.routing_lists,
+        routing_lists: loaded.routing.shown,
+        routing_adds_holds: loaded.routing.adds_holds,
         issue_counts: loaded.issue_counts,
         auto_barcode: loaded.auto_barcode,
         record_local_use: loaded.record_local_use,
         fund_values: loaded.fund_values,
         items_made: loaded.items_made,
+        receipt_item_statuses: loaded.receipt_item_statuses,
+        marc_order: loaded.marc_order.clone(),
         enrolment_renewal_base: loaded.enrolment_renewal_base,
         patron_details: loaded.patron_details,
         list_sharing: loaded.list_sharing.clone(),
@@ -843,12 +873,31 @@ fn with_catalog_extras(state: AppState, store: &Arc<ElzevirStore>) -> AppState {
         .with_catalog_settings(Arc::clone(store) as _)
 }
 
+/// How long reading history and staged import batches are kept.
+type KeptDays = (Option<u32>, import_config::ImportRetention);
+
+/// The Staff import screens' access to batches and the catalog.
+fn web_imports(
+    data_dir: &Path,
+    store: &Arc<ElzevirStore>,
+    zone: jiff::tz::TimeZone,
+    (history_days, retention): KeptDays,
+) -> Arc<import_service::WebImports> {
+    Arc::new(import_service::WebImports {
+        data_dir: data_dir.to_owned(),
+        store: Arc::clone(store),
+        zone,
+        history_days,
+        retention,
+    })
+}
+
 fn web_app(
     lock: Arc<InstitutionLock>,
     store: &Arc<ElzevirStore>,
     (index, acquisitions, subscriptions, authorities, pages): SharedIndexes<TantivyIndex>,
     data_dir: &Path,
-    (config, history_days, ai, instance): (WebConfig, Option<u32>, &config::ai::Section, &str),
+    (config, kept, ai, instance): (WebConfig, KeptDays, &config::ai::Section, &str),
     (language, extras): (&str, OpacExtras),
     (sources, oai, sru, printer, phone): (
         draft_search::ScreenSources,
@@ -888,12 +937,7 @@ fn web_app(
         i18n,
         config,
     )
-    .with_imports(Arc::new(import_service::WebImports {
-        data_dir: data_dir.to_owned(),
-        store: Arc::clone(store),
-        zone,
-        history_days,
-    }))
+    .with_imports(web_imports(data_dir, store, zone, kept))
     .map_err(|error| error.to_string())?
     .with_repository_desk(repository_desk(store, data_dir, lock)?)
     .with_repository(Arc::new(repository_public::Public::new(
@@ -914,6 +958,8 @@ fn web_app(
     .with_vendors(Arc::clone(store) as _)
     .with_baskets(Arc::clone(store) as _)
     .with_order_lines(Arc::clone(store) as _)
+    .with_invoices(Arc::clone(store) as _)
+    .with_late_orders(Arc::clone(store) as _)
     .with_library_lists(Arc::clone(store) as _)
     .with_patron_lists(Arc::clone(store) as _)
     .with_print_settings(Arc::clone(store) as _)
@@ -1226,17 +1272,16 @@ fn serve_controlled(
         let catalog = public_catalog(&store, settings);
         let (oai, sru) = public_services(&loaded, &catalog, &index, &instance);
         let listeners = Listeners::open(&loaded, (&store, &catalog), &index, &instance)?;
+        let kept = (
+            loaded.retention.reading_history_days,
+            loaded.import_retention,
+        );
         let app = web_app(
             Arc::clone(&lock),
             &store,
             all_indexes,
             data_dir,
-            (
-                web_config(settings, &loaded),
-                loaded.retention.reading_history_days,
-                &loaded.ai,
-                &instance,
-            ),
+            (web_config(settings, &loaded), kept, &loaded.ai, &instance),
             (&settings.lang, OpacExtras::of(&loaded, &instance)),
             (
                 draft_search::ScreenSources::new(drafts, authorities, &instance)?,
@@ -1246,8 +1291,14 @@ fn serve_controlled(
                 loaded.phone.clone(),
             ),
         )?;
-        let runtime = tokio::runtime::Runtime::new().map_err(|e| e.to_string())?;
-        let runs = background.spawn(&runtime, &store, &settings.lang, (&instance, control))?;
+        let runtime = server_runtime()?;
+        let mut runs = background.spawn(&runtime, &store, &settings.lang, (&instance, control))?;
+        runs.push(runtime.spawn(import_expiry_run::run(
+            data_dir.clone(),
+            (loaded.import_retention, loaded.time_zone.clone()),
+            instance.clone(),
+            control.receiver(),
+        )));
         let result = runtime.block_on(run_http(
             settings,
             control,
@@ -1490,6 +1541,28 @@ fn panel_text(value: &str, limit: usize) -> String {
         })
         .take(limit)
         .collect()
+}
+
+#[cfg(test)]
+mod runtime_tests {
+    use super::*;
+
+    #[test]
+    fn blocking_threads_follow_the_cores_within_bounds() {
+        let of = |cores: usize| blocking_threads(NonZeroUsize::new(cores).unwrap());
+        assert_eq!(of(1), 32);
+        assert_eq!(of(4), 32);
+        assert_eq!(of(8), 64);
+        assert_eq!(of(16), 128);
+        assert_eq!(of(96), 128);
+    }
+
+    #[test]
+    fn the_server_runtime_runs_blocking_work() {
+        let runtime = server_runtime().unwrap();
+        let answer = runtime.block_on(async { tokio::task::spawn_blocking(|| 7).await });
+        assert_eq!(answer.unwrap(), 7);
+    }
 }
 
 #[cfg(test)]

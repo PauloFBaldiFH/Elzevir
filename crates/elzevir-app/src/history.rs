@@ -67,7 +67,8 @@ pub fn touched(command: &CatalogCommand, output: &CatalogOutput) -> Vec<EntityRe
             }
             entities
         }
-        CatalogOutput::ItemsChanged { instances, .. } => {
+        CatalogOutput::IdentifiersConfirmed(instances)
+        | CatalogOutput::ItemsChanged { instances, .. } => {
             instances.iter().map(|i| instance(i.0)).collect()
         }
         CatalogOutput::ItemListChanged(outcomes) => {
@@ -158,6 +159,49 @@ pub trait HistoryReader: Send + Sync {
         entity: EntityRef,
         limit: usize,
     ) -> Result<Vec<LoggedCommand>, CatalogReadError>;
+
+    /// Up to `limit` source rows an import kept for `instance`, newest import first
+    /// (docs/specs/catalog/import-recipe.md, Keeping preserved cells and lineage,
+    /// point 7). A store that keeps no lineage has none.
+    ///
+    /// # Errors
+    ///
+    /// When storage fails.
+    fn import_origin(
+        &self,
+        instance: InstanceId,
+        limit: usize,
+    ) -> Result<Vec<ImportOrigin>, CatalogReadError> {
+        // Only the catalog store keeps lineage; other readers have nothing to show.
+        let _ = (instance, limit);
+        Ok(Vec::new())
+    }
+}
+
+/// Most source rows the "Import origin" panel shows for one Instance.
+pub const ORIGIN_LIMIT: usize = 64;
+
+/// One source row an import kept for an Instance, for staff only.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ImportOrigin {
+    /// When the import activity started, `YYYY-MM-DDTHH:MM:SSZ` in UTC.
+    pub at: String,
+    /// The login of the staff account that ran it; `None` for the command line, or
+    /// when the account is gone.
+    pub staff: Option<String>,
+    /// The origin the operator named when staging the batch.
+    pub origin: String,
+    /// The row identity: each key header with its value, in key order.
+    pub identity: Vec<[String; 2]>,
+    /// The preserved cells, each header with its value, in column order.
+    pub preserved: Vec<[String; 2]>,
+}
+
+/// The `[header, value]` pairs of a stored JSON array; empty when the text is not one,
+/// so a damaged row still shows its date and origin.
+#[must_use]
+pub fn pairs(text: &str) -> Vec<[String; 2]> {
+    serde_json::from_str(text).unwrap_or_default()
 }
 
 /// A part of a Work or an Instance that a change named.
@@ -248,6 +292,9 @@ fn change_of(command: &WriteCommand) -> Change {
         CatalogCommand::ImportRecord(_) | CatalogCommand::ReplaceRecord { .. } => Change::Imported,
         CatalogCommand::UpdateWork(update) => {
             Change::Edited(update.changes.iter().map(part).collect())
+        }
+        CatalogCommand::ConfirmIdentifier(_) | CatalogCommand::ConfirmIdentifiers(_) => {
+            Change::Edited(vec![Part::Field("Identifiers".into())])
         }
         CatalogCommand::UpdateInstance(update) => {
             Change::Edited(update.changes.iter().map(part).collect())

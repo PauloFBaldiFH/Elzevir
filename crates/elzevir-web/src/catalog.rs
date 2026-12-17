@@ -422,20 +422,15 @@ fn read_page(
     let mut codes = catalog.codes().map_err(drop)?;
     let asked = params.asked();
     let plain = asked.is_plain();
-    // The facets are counted on other cores while the page is read: over a filter that
-    // matches most of a large catalog they take as long as the rest of the page
-    // (facetas.md, item 12). A work list has none; a scanned code's are dropped.
+    // A work list has no facets; a scanned code's are dropped below. The counts already
+    // use every core, so they run after the rows instead of on a thread of their own
+    // (docs/performance/2026-12-otimizacao.md, step 1).
     let faceted = !(rows_only || plain && list.is_some());
-    let (page, counts) = std::thread::scope(|scope| {
-        let counting = faceted.then(|| scope.spawn(|| index.facets(&asked, SearchScope::Staff)));
-        let page = read_rows(readers, &params, list, plain);
-        let counts = match counting.map(std::thread::ScopedJoinHandle::join) {
-            Some(Ok(Ok(counts))) => Some(counts),
-            Some(_) => return Err(()),
-            None => None,
-        };
-        Ok((page?, counts))
-    })?;
+    let page = read_rows(readers, &params, list, plain)?;
+    let counts = faceted
+        .then(|| index.facets(&asked, SearchScope::Staff))
+        .transpose()
+        .map_err(drop)?;
     // A scanned code's page is that family alone.
     let counts = counts.filter(|_| !matches!(&page, Page::Search(_, Scan::Known(_))));
     codes.digital_collections =
@@ -644,7 +639,9 @@ async fn read_with_covers(
     catalogues: bool,
 ) -> Option<(Read, Decor)> {
     let reading = state.clone();
+    let slot = state.search_slot().await;
     tokio::task::spawn_blocking(move || {
+        let _slot = slot;
         let read = read_page(&Readers::of(&reading), params, list, rows_only).ok()?;
         let covers = main_covers(&reading, &read.page);
         let instances = page_instances(&read.page);
@@ -905,7 +902,9 @@ fn iri_base(state: &AppState, headers: &HeaderMap) -> Option<IriBase> {
 }
 
 /// The staff's records with the address a deposit's `856` is written with: the configured
-/// public address, else the requested host (docs/specs/repository/deposit.md, item 26).
+/// public address, else the requested host (docs/specs/repository/deposit.md, item 26);
+/// with the imports' preserved cells only for a session that may catalogue
+/// (docs/specs/catalog/import-recipe.md, Keeping preserved cells and lineage, point 8).
 pub(crate) fn addressed_records(
     state: &AppState,
     headers: &HeaderMap,
@@ -916,7 +915,15 @@ pub(crate) fn addressed_records(
         .public_address
         .clone()
         .or_else(|| request_origin(state, headers));
-    Addressed::new(Arc::clone(&state.inner.staff_ports.records), address)
+    let records = Addressed::new(Arc::clone(&state.inner.staff_ports.records), address);
+    // Preserved import cells are for cataloguers, as the "Import origin" panel is.
+    let cataloguer = current_session(state, headers)
+        .is_some_and(|session| session.identity.can(Permission::Cataloguing));
+    if cataloguer {
+        records
+    } else {
+        records.without_preserved()
+    }
 }
 
 /// `https://` (or `http://` without secure cookies) and the requested host. A host with

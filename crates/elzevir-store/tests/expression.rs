@@ -15,6 +15,7 @@ use elzevir_app::commands::{WriteCommand, WriteOutput, WriteRefusal};
 use elzevir_app::editing::Edit;
 use elzevir_app::expression::NewWorkKind;
 use elzevir_app::listing::{FamilyHead, browse};
+use elzevir_app::reports::{ReportReader, studio::Cell};
 use elzevir_domain::catalog::{AgentKind, SubjectKind};
 use elzevir_domain::catalog::{InstanceId, WorkId, WorkRelationKind};
 use elzevir_store::{CommandFailed, ElzevirHandler, ElzevirStore, StoreConfig};
@@ -150,6 +151,45 @@ fn a_first_expression_creates_the_hub_and_the_stored_work_joins_it() {
             i64::from(WorkRelationKind::TranslationOf.code()),
             original.0
         )
+    );
+    let report = store.inventory_preview(
+        "SELECT work_id,relation_property,related_work_id FROM work_relations_v1 ORDER BY work_id,relation_position",0
+    ).unwrap();
+    assert_eq!(
+        report.rows,
+        [vec![
+            Some(Cell::Integer(work.0)),
+            Some(Cell::Text("translationOf".into())),
+            Some(Cell::Integer(original.0)),
+        ]]
+    );
+    let by_target =
+        "SELECT work_id FROM works_v1 WHERE has_any_related_work(work_id,:value) ORDER BY work_id";
+    assert_eq!(
+        store.inventory_preview(by_target, original.0).unwrap().rows,
+        [vec![Some(Cell::Integer(work.0))]]
+    );
+    assert!(
+        store
+            .inventory_preview(by_target, work.0)
+            .unwrap()
+            .rows
+            .is_empty()
+    );
+    let by_kind = format!(
+        "SELECT work_id FROM works_v1 WHERE has_work_relation(work_id,{},:value) ORDER BY work_id",
+        original.0
+    );
+    assert_eq!(
+        store.inventory_preview(&by_kind, 1).unwrap().rows,
+        [vec![Some(Cell::Integer(work.0))]]
+    );
+    assert!(
+        store
+            .inventory_preview(&by_kind, 3)
+            .unwrap()
+            .rows
+            .is_empty()
     );
 }
 

@@ -1,0 +1,68 @@
+{# Lines from a staged MARC file (docs/specs/acquisitions/orders.md, item 15). #}
+{% extends "staff_base.html" %}
+{% block scope %}{% endblock %}
+{% block title %}{{ t.get("order-file-title") }}{% endblock %}
+{% block content %}
+<div class="currencies vendors baskets order-file">
+<p class="vendors-back"><a class="currency-link" href="{{ basket_page }}">{{ t.get_with("order-line-back", "basket", basket) }}</a></p>
+<h1>{{ t.get("order-file-title") }}</h1>
+{% if let Some(made) = made %}
+<div class="codes-alert" role="status"><p>{{ made.summary }}</p>
+{% if !made.left.is_empty() %}<ul>{% for left in made.left %}<li>{{ left }}</li>{% endfor %}</ul>{% endif %}
+</div>
+{% endif %}
+{% if let Some(chosen) = chosen %}
+<p class="muted">{{ chosen.count }}{% if let Some(ordered) = chosen.ordered %} {{ ordered }}{% endif %} <a class="currency-link" href="{{ chosen.review }}">{{ t.get("order-file-review") }}</a> · <a class="currency-link" href="{{ action }}">{{ t.get("order-file-other") }}</a></p>
+<form class="currency-form basket-form order-file-form" method="post" action="{{ action }}" aria-labelledby="order-file-records-title">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <input type="hidden" name="lote" value="{{ chosen.id }}">
+  <input type="hidden" name="revisao" value="{{ chosen.revision }}">
+  <h2 id="order-file-records-title">{{ t.get("order-file-records") }}</h2>
+  <ul class="order-file-records">
+  {% for record in chosen.records %}<li>
+    <label><input type="checkbox" name="registro" value="{{ record.index }}"{% if record.problem.is_none() %} checked{% else %} disabled{% endif %}> <strong>{{ record.title }}</strong></label>
+    <span class="muted">{{ record.target }}</span>
+    {% if let Some(problem) = record.problem %}<p class="codes-alert codes-refused">{{ problem }}</p>
+    {% else %}<ul>{% for line in record.lines %}<li>{{ line }}</li>{% endfor %}</ul>{% endif %}
+  </li>{% endfor %}
+  </ul>
+  {% if chosen.previous.is_some() || chosen.next.is_some() %}<nav class="order-file-pages" aria-label="{{ t.get("order-file-pages") }}">
+    {% if let Some(previous) = chosen.previous %}<a class="currency-link" href="{{ previous }}">{{ t.get("order-file-previous") }}</a>{% endif %}
+    {% if let Some(next) = chosen.next %}<a class="currency-link" href="{{ next }}">{{ t.get("order-file-next") }}</a>{% endif %}
+  </nav>{% endif %}
+  <label class="currency-field"><span>{{ t.get("order-file-fund") }}</span><select name="fund"><option value="">{{ t.get("order-line-choose-fund") }}</option>{% for group in chosen.funds %}<optgroup label="{{ group.budget }}">{% for choice in group.choices %}<option value="{{ choice.value }}"{% if choice.selected %} selected{% endif %}>{{ choice.label }}</option>{% endfor %}</optgroup>{% endfor %}</select><span class="form-hint">{{ t.get("order-file-fund-hint") }}</span></label>
+  {% if let Some(items) = chosen.items %}
+  <fieldset class="receive-items order-line-items">
+    <legend>{{ t.get("order-line-items-title") }}</legend>
+    <p class="muted receive-hint">{{ t.get("order-file-items-hint") }}</p>
+    <div class="receive-fields">
+      <label>{{ t.get("receive-items-branch") }}
+        <select name="item_branch"><option value="">{{ t.get("receive-items-choose") }}</option>{% for branch in items.branches %}<option value="{{ branch.value }}"{% if branch.selected %} selected{% endif %}>{{ branch.label }}</option>{% endfor %}</select></label>
+      <label>{{ t.get("subscription-page-sublocation") }}
+        <select name="item_location"><option value="">{{ t.get("subscription-page-none") }}</option>{% for group in items.locations %}<optgroup label="{{ group.label }}">{% for place in group.choices %}<option value="{{ place.value }}"{% if place.selected %} selected{% endif %}>{{ place.label }}</option>{% endfor %}</optgroup>{% endfor %}</select></label>
+      <label>{{ t.get("subscription-page-collection") }}
+        <select name="item_collection"><option value="">{{ t.get("subscription-page-none") }}</option>{% for group in items.collections %}<optgroup label="{{ group.label }}">{% for place in group.choices %}<option value="{{ place.value }}"{% if place.selected %} selected{% endif %}>{{ place.label }}</option>{% endfor %}</optgroup>{% endfor %}</select></label>
+      <label>{{ t.get("receive-items-policy") }}
+        <select name="item_policy"><option value="">{{ t.get("receive-items-choose") }}</option>{% for policy in items.policies %}<option value="{{ policy.value }}"{% if policy.selected %} selected{% endif %}>{{ policy.label }}</option>{% endfor %}</select></label>
+      <label>{{ t.get("receive-items-call-number") }}
+        <input name="item_call_number" type="text" maxlength="250" value="{{ items.call_number }}"></label>
+      <label>{{ t.get("receive-items-copy-number") }}
+        <input name="item_copy_number" type="text" maxlength="250" value="{{ items.copy_number }}"></label>
+      <label class="receive-barcode">{{ t.get("receive-items-barcode") }}
+        <input name="item_barcode" type="text" maxlength="250" value="{{ items.barcode }}" aria-describedby="order-file-barcode-hint">
+        <span class="receive-field-hint" id="order-file-barcode-hint">{{ items.barcode_hint }}</span></label>
+    </div>
+  </fieldset>
+  {% endif %}
+  <div class="vendor-actions"><button type="submit" class="tool-btn primary">{{ t.get("order-file-make") }}</button></div>
+</form>
+{% else %}
+<p class="muted">{{ t.get("order-file-intro") }}</p>
+{% if batches.is_empty() %}<p class="worklist-empty" role="status">{{ t.get("order-file-none") }}</p>
+{% else %}<ul class="subscription-choices">
+{% for batch in batches %}<li><a href="{{ batch.url }}"><strong>{{ batch.label }}</strong>{% if !batch.detail.is_empty() %}<span class="muted">{{ batch.detail }}</span>{% endif %}</a></li>{% endfor %}
+</ul>{% endif %}
+<p><a class="currency-link" href="/equipe/acervo/importar">{{ t.get("order-file-stage") }}</a></p>
+{% endif %}
+</div>
+{% endblock %}

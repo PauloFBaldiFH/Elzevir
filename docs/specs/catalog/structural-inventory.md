@@ -86,9 +86,12 @@ After a 257th distinct spelling report an unknown count (JSON null) and
 continue all other checks to the end. Do not emit labels, samples, cell
 hashes or private decoder errors. The original stays in private staging.
 
-Keep known native sheet targets and aliases as lexical evidence, including
-case, accent and separator variants and additional French and Spanish
-terms. Never suggest discarding a column. Independently test complete
+Keep known native sheet targets and the aliases of the
+[header thesaurus](../../../crates/elzevir-app/data/import-header-thesaurus.tsv)
+(version 1, Portuguese, English, Spanish and French) as lexical evidence.
+The sheet form and inspection compare headers through one normalization
+that ignores case, accents and separators (ADR 0015, decision 8).
+Never suggest discarding a column. Independently test complete
 values for ISBN syntax and check digits with the domain rules. Count
 canonical ISBNs up to three, so an ISBN-10 and its ISBN-13 equivalent
 cannot supply two independent examples. This first detector considers
@@ -202,3 +205,438 @@ first 50 overlapping pairs. JSON retains all comparisons.
 cargo test --locked -p elzevir-app --test import_keys
 cargo test --locked -p elzevir --test staff_import key_evidence
 ```
+
+## Composite keys and two-step references (phase 4d)
+
+Choose `composite-csv`, `composite-semicolon` or `composite-tsv` in
+`import inspect` or the corresponding Staff option. Version 2 of key
+discovery starts at the selected member of one verified source set. The
+single-column readers retain their version 1 contract and streaming limits.
+
+1. Compare single columns with every other table. Within each parent table,
+   try pairs of distinct columns whose corresponding components each share
+   at least one value. Skip supersets of complete unique parent keys. Keep
+   child positions in ascending order and test both possible parent orders
+   when eligible. The optional `second` position belongs to the same row
+   as `column`. Compare exact tuples, preserving component boundaries and
+   spelling. A missing component counts the row as blank. Count partially
+   blank tuples separately within that total.
+2. Apply the single-column vetoes to whole tuples. Two integer components
+   count as numeric. Complete alternatives for the same ordered child key
+   compete across files and alignments before any candidate is shown.
+   Report every comparison, including eligible pairs whose components
+   overlap separately but never together. JSON orders the root comparisons
+   first, then the direct candidate parents in member order.
+3. Compare each direct candidate parent against all peers under the same
+   rules. A path requires two candidate relationships and three different
+   members. Report the one-based positions of both comparisons in `pairs`
+   and one witness of the three logical rows. Follow the actual middle row
+   reached from the first child. Each edge has full coverage across all
+   rows. A path describes structure only. No semantic roles, identity
+   assignments, transitive merges or writes follow from it.
+
+The decoded tables are private to one invocation. Limit the set to two
+million cells and 48 MiB of decoded values. Bound the search to 2,048
+comparisons and 256 paths. Index construction across all comparisons and
+witness checks may visit four million keys and 256 MiB of components.
+Refuse the entire inspection on excess work, cancellation or invalid input.
+Staff summarizes the paths and shows up to 50 overlapping comparisons.
+The complete JSON is available in both interfaces.
+
+```sh
+cargo test --locked -p elzevir-app --test import_keys
+cargo test --locked -p elzevir --test staff_import key_evidence
+```
+
+## Key discovery in one pass (version 3)
+
+Status: accepted with [ADR 0014](../../adr/0014-key-discovery-in-one-pass.md)
+for roadmap step 4j. Versions 1 and 2 above stay in force until the code
+for version 3 merges.
+
+- Read each member once and group every nonblank value by a stable hash
+  into buckets, one bucket in memory at a time. Every child and parent
+  column pair that shares a value gets the same counts and first rows as
+  versions 1 and 2 give for inputs they accept. Assessments differ only
+  where the frequency weight below replaces the integer veto.
+- Bucket files live in a scratch subdirectory of the batch's staging
+  directory, through a port that the binary implements. They are removed
+  when the inspection ends, on error or cancellation too, and at start-up
+  after a crash.
+- Budgets are named: memory for one bucket, spill bytes per inspection
+  (no more than the staging quota has left) and comparison pairs. Reaching
+  one returns `complete: false` with the budget and what was dropped, and
+  no pair in such a result is a `candidate`. Invalid input, a changed
+  member and cancellation still refuse.
+- A blank cell never equals any value, another blank included, and the
+  inventory reports `nulls: "never_equal"`.
+- Overlap is weighted by value frequency (definition `keys-1`) in place of
+  the integer veto. For a child column and a parent column, each distinct
+  child value that the parent column holds adds
+  log2((O + 2) / (o + 1)), where `o` counts the cells holding that value in
+  every compared column except these two and `O` counts all nonblank cells
+  of those other columns. The weight is in whole centibits (hundredths of a
+  bit, computed with integers, rounded down) and one value adds at most
+  2,000. A value repeated across the set, like "1" or "2", adds little; a
+  value held by these two columns alone adds the most the set can show. A
+  tuple's weight is the sum of its components' weights. A pair whose
+  weight is below 600 centibits (shared values that chance alone would
+  give about once in 64) is `ambiguous` where version 1 would have made a
+  numeric column ambiguous; `numeric_only` stays in the
+  profile but no longer decides. Each pair reports `weight`, and the
+  inventory reports `weights: "keys-1"`. Any change to these numbers is a
+  new definition version.
+- The engine is `keys::pass` with the scratch port in `import::scratch`.
+  Until it replaces the pairwise engine, `tests/import_keys_pass.rs`
+  compares both on generated source sets and requires identical counts.
+- The `keys-*` readers in the CLI and Staff run `keys::pass` and report
+  version 3: `complete`, `dropped` (each left-out member with its column
+  count and `budget`, `spill`, `pairs` or `tuples`) and `nulls: "never_equal"`. A
+  member that would pass the spill or pair budget is left out whole, while
+  it is still read to the end and validated, so every reported count stays
+  exact; later members that fit are still compared. If the child is left
+  out, nothing is compared and every peer is listed as left out. Staff
+  shows how many files were left out. The binary keeps its buckets as private files in the
+  batch's `key-scratch` subdirectory, which counts against the staging quota
+  while it exists. The spill budget is 1 GiB or the quota left, whichever is
+  smaller. The subdirectory is removed when the inspection ends, by the next
+  analysis of that batch, by cleanup, and when the batches are opened while
+  no analysis holds the relation lock.
+- A bucket of more than 64 MiB is read back in 1 MiB chunks and grouped
+  with one entry per value, member and column, so a value repeated in
+  millions of rows costs one entry. When those entries still pass 64 MiB
+  (64 bytes plus the value each), the bucket is split in two classes by the
+  second byte of the value's SHA-256, then in two again, up to 256 classes.
+  Each value falls in one class, so the counts are the same. A class that
+  still passes the budget at 256 classes refuses the inspection.
+- Composite keys of two to four columns follow the single columns in the
+  same inventory, peer by peer. Two columns compare exactly as version 2
+  does in its first step: each component pair shares at least one value,
+  the parent column is not a complete unique key, child positions ascend
+  and both parent orders are tried. A tuple of three or four columns is
+  compared only when every tuple one column shorter inside it, aligned
+  with the same parent columns, was compared, has no orphans, shares at
+  least one value and has a parent tuple that is not a complete unique
+  key. The positions after `column` are `second`, `third` and `fourth`.
+  A tuple with any blank component counts as blank and never equals
+  anything; `partial` counts blank tuples with some but not all components
+  blank. A tuple is numeric when every component is an integer. The
+  single-column vetoes apply to whole tuples, and alternatives compete per
+  ordered child tuple, as in version 2.
+- Tuples compare position list indexes built from the buckets after the
+  single columns are counted: a second read of the buckets gives each
+  distinct value of a needed column a number, exact on the value bytes,
+  and a vector of those numbers by row replaces the values. A bucket whose
+  numbering passes 64 MiB is split by classes as above. A tuple budget
+  bounds this work: a 4-byte number per row of each needed column within 256 MiB,
+  64 million row visits to build indexes, and the 2,048 comparisons shared
+  with single columns. A peer that does not fit is listed in `dropped`
+  with `budget: "tuples"` and the count of its columns that a tuple would
+  use; its single-column comparisons stand, it has no tuple comparison,
+  and the result is incomplete. Once the budget runs out, every later peer
+  with a tuple to compare is listed the same way.
+- The `composite-*` readers run `keys::pass::discover` and report
+  version 3 with paths. It analyzes the selected child once, then each
+  direct candidate parent once, in member order, with the same scratch
+  storage; buckets are removed after each analysis, so the spill budget
+  bounds the peak of the whole inspection. `pairs` lists the child's
+  comparisons first, then each candidate parent's. `complete` and
+  `dropped` cover every analysis (a member left out twice for the same
+  budget is listed once). When any analysis is incomplete, no pair is a
+  `candidate` and no path is reported.
+- A path needs a candidate from the child to a middle member and a
+  candidate from that middle member to a third member. A candidate has no
+  blank child key and no orphan, so every middle row reached has a key for
+  the second comparison and the third member holds it. The witness is the
+  first match of the first comparison (child row and middle row) and the
+  first row of the third member with the middle row's key, as in version 2.
+  It is found by reading the middle and third members again one row at a
+  time, each once for all paths through it, never by holding a member.
+  More than 256 paths still refuses the inspection.
+- The `roles-*` readers report version 2 of the junction rules with the
+  same coverage fields. The comparisons are one one-pass analysis of the
+  selected junction. Each member is then profiled by reading it once more
+  with the column evidence reader. Associations are counted exactly
+  without holding the junction: each row's two keys, length-prefixed, go to
+  a scratch bucket chosen by the SHA-256 of the pair, and each bucket is
+  grouped on its own, so `distinct`, `repeated` and `first_repeat` are the
+  same as in version 1. A complete analysis already spilled every cell of
+  the junction, so its associations fit the same spill budget; a bucket
+  whose distinct associations pass 64 MiB refuses the inspection. The rules
+  of phase 4e are otherwise unchanged. An incomplete analysis has no
+  candidate and therefore no junction. Junction plans move to version 2,
+  and a version 1 plan is refused and needs a fresh review.
+
+## Evidence for junction tables (phase 4e)
+
+Select a possible junction in a verified set and choose `roles-csv`,
+`roles-semicolon` or `roles-tsv` in the CLI or Staff. Version 1 of the
+`roles` report combines the complete record classification from phase 4b
+for **each** member with the direct key comparisons from phase 4d. A common
+delimiter and headers are required. The existing readers remain unchanged.
+
+1. Consider each unordered pair of direct candidate references from the
+   selected member to two different parent members. Retain every direct
+   comparison, including refusals. A numeric coincidence, an orphan or
+   another complete key competing for the same reference cannot be rescued
+   by the record classes.
+2. Count distinct associations using both exact keys from the same row.
+   Record the number of repeated associations and the first repeated row.
+   The distinct association count must exceed each side's distinct reference
+   count to demonstrate branching in both directions. Report the one-based
+   comparison positions and the first left parent, junction and right
+   parent rows as a witness. Headers count as row one.
+3. Keep every alternative ambiguous when there is more than one possible
+   junction. Also withhold a suggestion for shared key components, repeated
+   associations, missing branching, any record probe in the junction or
+   conflicting parent evidence. A parent with probes must contain exactly
+   one supported record of a single class per row. Count the projections
+   independently of the bounded page of probe locations.
+4. Without vetoes, report a structural candidate. When one parent carries
+   catalog records and the other authorities, suggest a catalog–authority
+   association for review. This cannot establish identity, the meaning
+   of an extra field, or a BIBFRAME role such as contribution, subject or
+   place of publication. Never create links, mappings or catalog records.
+
+Reuse the set and key budgets from phase 4d. Charge both keys on each
+association visit and refuse more than 256 possible junctions. Any failure
+invalidates the report. Staff shows member classes and the first 50
+junctions. JSON includes all positions, counts and reasons without headers,
+cell values or lookup keys.
+
+```sh
+cargo test --locked -p elzevir-app --test import_roles --test import_keys --test import_evidence
+cargo test --locked -p elzevir --test staff_import key_evidence
+```
+
+## Reusing a junction mapping (phase 4f)
+
+The three roles readers can propose a review plan (version 2 since key
+discovery version 3) for a single junction without vetoes. Save the plan separately from the private report.
+For a new export, stage a fresh set and select the junction by its current
+digest. In Staff, copy the proposed JSON and paste it into the optional plan
+field on the new set. The equivalent CLI steps are
+
+```sh
+elzevir import inspect "$id" "$rev" --operator "$operator" --reader roles-csv --sha256 "$sha" |
+  jq -e '.report.mapping.plan' >junction.json
+elzevir import inspect "$next" "$revision" --operator "$operator" --reader roles-csv --sha256 "$digest" --plan junction.json
+```
+
+* Bind the exact declared origin and ordered, decoded header fields with
+  domain-separated SHA-256 and length-prefixed UTF-8. Treat the plan as
+  private. Hashes can reveal likely labels by guessing. Omit source names,
+  file digests, cell values, row numbers and instance identifiers.
+* Sort the whole set by header digest and record evidence. Require unique
+  slots, including for tables outside the junction, and nonblank, distinct
+  headers within each table. Distinguish ordinary
+  tables from catalog and authority records. Require a single consistent
+  record column wherever probes occur. Keep both ordered key tuples and
+  the delimiter. All positions start at one. The report maps plan slots
+  to current manifest positions separately in `members_by_slot`.
+* Recompute evidence over every row before comparing plans. A change to
+  names, order of files, row order, counts or values alone is acceptable
+  if all conditions still hold. Only exact agreement gives `compatible`.
+  Any drift or veto leaves the evidence available for review and withholds
+  a replacement plan. Request a new proposal explicitly by omitting the
+  plan. Reject malformed, oversized (over 16 KiB), unsupported or misplaced
+  plans without echoing their contents.
+* This read-only check cannot verify the declared provenance, detect a
+  change of meaning invisible to the observed structure, or authorize
+  identity, a BIBFRAME predicate, or a catalog write. Existing relation
+  plans and executable import recipes keep their separate contracts.
+
+Run the phase 4e test commands above to reproduce the checks.
+
+## Reviewing description fields (phase 4g)
+
+For a verified set the three `columns` readers return an editable, version 1
+field plan alongside the phase 4b evidence. All columns start at `pending`,
+including likely suggestions. Decisions follow the exact header order, even
+for repeated or unnamed columns. Select a native Work or Instance text
+destination, the ISBN shortcut, or `preserve` to leave a column solely in the
+private original. Show the aggregate number of preserved nonempty cells.
+Never offer an implicit exclusion. No header, sample, raw validation error
+or value hash belongs in the plan or diagnostics.
+
+The operator can choose each field in Staff or supply the same JSON through
+`import inspect --plan`. For a three-column file with a title, ISBN and a
+local field, an example using the private inspection output is
+
+```sh
+jq -e '.report.fields.plan | .targets = ["Work.title","Instance.catalog.isbn","preserve"]' review.json >fields.json
+elzevir import inspect "$id" "$rev" --operator "$operator" --reader columns-csv --sha256 "$sha" --plan fields.json
+```
+
+Bind these explicit decisions to the batch, revision, manifest digest (including
+origin and every member), member position, separator and versions of the plan
+and inspection, and the pinned BIBFRAME ontology digest. Another export needs its own approval. Reject unknown targets,
+duplicate assignments, partial vectors, stale bindings, unsupported versions
+and plans above 64 KiB. The URL-encoded inspection form allows 256 KiB, including
+escaping. The junction reader keeps its 16 KiB plan limit.
+
+Only a complete selection with a Work title enters a read-only rehearsal.
+Use the native sheet interpretation and creation checks on every nonblank
+row. Refuse embedded records and structured arrays in mapped columns.
+Require the complete ISBN spelling to satisfy the same syntax and checksum
+as the evidence reader. A valid number with an appended note needs review.
+Report valid, invalid and blank rows separately with the first failing logical
+row. An empty rehearsal cannot pass. Continue counting after a refusal and
+discard the entire report on a reader error. Keep one row at a time.
+No grouping, lookup, authority assignment, Item, relationship, catalog write,
+or approval of a future write follows from a successful check. The staged
+bytes remain subject to the existing private batch lifecycle.
+
+```sh
+cargo test --locked -p elzevir-app --test import_fields --test import_evidence --test import_roles
+cargo test --locked -p elzevir --test staff_import field_review
+```
+
+## Bibliographic identifier evidence (phase 4h)
+
+Version 3 of column evidence extends the private column readers and the
+description review above. Each detector considers the entire trimmed value
+without consulting a network, profile or filename. Keep the ISBN rules.
+Report counts, competing destinations and at most three distinct canonical
+examples per scheme as a count only. No examples, labels or digests of
+individual values leave the inspector.
+
+- `Instance.catalog.issn` uses the native ISSN checksum. Accept eight
+  characters with an optional single hyphen or space after digit four.
+  Fold a final x to X. Reject the all-zero placeholder. Report checksum
+  matches even for compact numbers. An isolated match on a short numeric
+  code is weak. Suggest this destination only with an ISSN heading, a
+  hyphenated match or at least three distinct valid examples covering
+  every nonblank cell. Without an ISSN heading, a likely suggestion also
+  requires all those values to use the hyphenated spelling.
+- `Instance.catalog.doi` recognizes a conservative subset of bare DOI names,
+  up to 256 ASCII bytes. Require `10.`, four to nine digits, one slash and
+  a suffix starting and ending with an alphanumeric character. Internal
+  dots, hyphens, underscores and single slashes are allowed. Exclude lists,
+  resolver URLs and annotations. Fold ASCII case only for counting distinct
+  evidence. A syntax match makes no assertion about registration. An
+  unfamiliar heading requires three distinct examples for a likely proposal.
+
+A likely proposal requires at least half the rows filled, every filled
+cell supported, one destination, no competing position or record probe.
+A named identifier with data and no supporting values is incompatible.
+Keep all supported alternatives in a mixed column. Empty headers and
+duplicate labels retain their positions. Every choice starts pending.
+
+An operator can rehearse these identifiers as native Instance identifiers
+together with a Work title. Apply the same full-cell tests to explicit
+choices. An unrecognized spelling stays in the private original and fails
+that row when mapped. Earlier field plans need a fresh review because the
+evidence version is part of the binding. Executable sheet profiles,
+authority identity, junction plans and catalog data remain unchanged.
+
+```sh
+cargo test --locked -p elzevir-app --test import_evidence --test import_fields
+cargo test --locked -p elzevir --test staff_import field_review
+```
+
+## Identifier detector contract (version 4)
+
+Status: accepted with [ADR 0013](../../adr/0013-identifier-detector-contract.md)
+(Paulo, 2026-12-16) for roadmap step 4i. ISBN, ISSN and DOI follow it from
+evidence version 4.
+
+Version 4 keeps the destinations, coverage rules, vetoes and privacy rules
+of version 3 and changes how a column earns a likely proposal.
+
+- Test every whole trimmed cell against every scheme (ISBN, ISSN, DOI). A
+  value may support one scheme and refute another; length alone never
+  chooses the scheme.
+- Each scheme has named features with an m and a u probability and a
+  weight of log2(m / u) in integer centibits. Features cover the check
+  digit (pass or fail), the spelling (ISBN-13 form, hyphen after the fourth
+  ISSN digit, compact short number), the DOI syntax and a heading that names
+  the destination. A feature whose u is zero refutes the scheme for the
+  whole column: the 979-0 prefix refutes ISBN, and the all-zero ISSN
+  refutes ISSN.
+- Value features count once per distinct canonical value, up to a bounded
+  number of distinct values. Repeated spellings add coverage only.
+- A column's score for a scheme is the prior, plus the heading weight, plus
+  the weights of its distinct values. A heading is one feature and never
+  corroborates alone, so one row with a heading and a valid check digit
+  stays ambiguous.
+- `likely` needs the score to reach the threshold and every version 3 veto
+  to pass. A named identifier with data and no supporting values stays
+  incompatible.
+- The prior, threshold, distinct cap, features, m, u and weights form one
+  detector definition with its own version. The inventory reports it. Any
+  change to a value changes that version.
+- Each column lists its hypotheses: destination, score, features with counts
+  and weights, a refutation flag and the decision. No values, labels,
+  examples or digests leave the inspector. Staff lists the contributions in
+  order so a reviewer sees why a column was proposed.
+- The evidence version becomes 4. Plans reviewed under version 3 need a
+  fresh review. The version 3 counters remain in the output for now.
+
+### Definition `identifiers-2`
+
+Definition `identifiers-1` covered ISBN alone; `identifiers-2` adds ISSN
+and DOI and keeps every ISBN value. Staff does not list the contributions
+yet.
+
+| Value | m | u | Centibits |
+|---|---|---|---|
+| Prior, λ = 1/20 | | | −425 |
+| Threshold | | | 1000 |
+| `heading` names the destination | 9/10 | 1/50 | +549 |
+| `isbn13_check_digit`, per distinct value | 99/100 | 1/100 | +663 |
+| `isbn10_check_digit`, per distinct value | 99/100 | 1/11 | +344 |
+| `invalid_check_digit`, per distinct spelling | 1/100 | 10/11 | −651 |
+| `ismn_prefix` (979-0), per cell | | 0 | refutes ISBN |
+| `issn_check_digit_hyphenated`, per distinct value | 4/5 | 1/50 | +532 |
+| `issn_check_digit_compact`, per distinct value | 1/2 | 1/11 | +246 |
+| `issn_placeholder` (all zeros), per cell | | 0 | refutes ISSN |
+| `doi_syntax`, per distinct name | 99/100 | 1/100 | +663 |
+
+A distinct value seen in both forms counts as ISBN-13, and an ISSN seen
+with and without its hyphen or space counts as hyphenated. DOI names fold
+ASCII case before counting. Up to 16 distinct values and 16 distinct
+failing spellings carry weight per scheme. An ISBN-shaped spelling has ten
+or thirteen digits, a final X allowed for ten, with optional hyphens or
+spaces. An ISSN-shaped spelling has eight characters, a final X allowed,
+with an optional hyphen or space after the fourth. A 979-0 value no longer
+counts as a valid ISBN. The u for a hyphenated ISSN is high on purpose:
+year ranges such as 1998-2005 pass the check digit one time in eleven.
+
+What this means for a column with no other veto:
+
+- A heading and one value: ISBN at most 787, ISSN at most 656 and DOI 787,
+  so ambiguous (closes B-12 for all three).
+- A heading and two distinct values: ISBN-13 1450, hyphenated ISSN 1188 and
+  DOI 1450, likely.
+- No heading: three distinct ISBN-13 values (1564), hyphenated ISSNs (1171)
+  or DOI names (1564) are likely, two are not, and ISBN-10 values alone need
+  at least five.
+- Compact ISSNs need a heading and four distinct values (1108). Without a
+  heading, the version 3 rule still requires every value to be hyphenated
+  for a likely proposal, whatever the score.
+
+The false-positive rates on synthetic numeric columns are in the
+[import evidence](../../evidence/import-v4/README.md#identifier-detector-false-positives-step-4i);
+no column without an identifier heading reached `likely`.
+
+### Definition `identifiers-3`
+
+Definition `identifiers-3` keeps every weight, threshold and veto of
+`identifiers-2`, so its scores and false-positive rates still hold. It adds
+the personal-data rules that a recipe rehearsal applies to `preserve`
+columns ([import recipe](import-recipe.md#keeping-preserved-cells-and-lineage),
+point 6). The cell is trimmed and read whole; a value inside a longer text
+never counts.
+
+| Kind | Reads as personal data when the cell is |
+|---|---|
+| E-mail | one `@` between a local part and a domain, neither with spaces, the domain holding a dot between non-empty labels |
+| CPF | 11 digits, bare or as `000.000.000-00`, not all the same digit, with both mod-11 check digits valid |
+| Phone | a leading `+` or an area code of 1 to 4 digits in brackets, then digits separated only by spaces, hyphens, dots or brackets, 8 to 13 digits in all with the area code |
+
+A phone whose digits form a valid ISBN-10, ISBN-13 or ISSN never counts.
+A column is refused when the personal cells are more than half of its
+non-blank cells; a cell equal to one of the column's missing-value tokens is
+blank. Exactly half is not refused, and a column with no non-blank cell
+never is.

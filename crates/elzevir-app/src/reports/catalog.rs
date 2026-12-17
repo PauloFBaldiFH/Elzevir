@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Typed analytical vocabulary for reporting. Each source declares its row key.
 
+use elzevir_domain::catalog::Vocabulary;
 use serde::{Deserialize, Serialize};
 
 use super::studio::Predicate;
@@ -11,14 +12,16 @@ pub struct FundOrder {
     pub code: String,
     /// Display name of this fund.
     pub name: String,
-    /// Unreceived, uncancelled line charges at full precision.
-    pub ordered: elzevir_domain::acquisitions::totals::Balance,
+    /// The fund's own allocation in the selected budget.
+    pub allocated: elzevir_domain::acquisitions::amount::Amount,
+    /// Direct ordered and spent charges of lines and invoices at full precision.
+    pub totals: elzevir_domain::acquisitions::totals::Totals,
 }
 
 /// A financial report never silently truncates a total.
-pub enum FundOrders {
+pub enum FundOrders<T = Vec<FundOrder>> {
     /// All visible funds matching the prefix.
-    Complete(Vec<FundOrder>),
+    Complete(T),
     /// The operator must narrow the code prefix.
     TooMany,
 }
@@ -143,6 +146,8 @@ pub enum BlockSource {
     Inventory(InventorySource),
     /// One aggregate row per assigned branch.
     Assigned(BranchSource),
+    /// Direct charges per permitted fund in one budget.
+    FundOrders,
 }
 
 impl From<InventorySource> for BlockSource {
@@ -152,6 +157,9 @@ impl From<InventorySource> for BlockSource {
 }
 
 impl BlockSource {
+    /// Block definition version for the budget-scoped projection.
+    pub const FUND_VERSION: u8 = 103;
+
     /// SQL name and localized description in this source's dictionary.
     #[must_use]
     pub fn dictionary_entry(self, field: Field) -> (&'static str, &'static str) {
@@ -167,6 +175,7 @@ impl BlockSource {
     pub const fn name(self) -> &'static str {
         match self {
             Self::Inventory(source) => source.name(),
+            Self::FundOrders => "fund_orders_v1",
             Self::Assigned(BranchSource::Circulation) => "branch_circulation_v1",
             Self::Assigned(BranchSource::Patrons) => "branch_patrons_v1",
         }
@@ -177,6 +186,14 @@ impl BlockSource {
     pub const fn fields(self) -> &'static [Field] {
         match self {
             Self::Inventory(source) => source.fields(),
+            Self::FundOrders => &[
+                Field::FundCode,
+                Field::FundName,
+                Field::AllocatedAmount,
+                Field::OrderedAmount,
+                Field::SpentAmount,
+                Field::AvailableAmount,
+            ],
             Self::Assigned(BranchSource::Patrons) => {
                 &[Field::BranchName, Field::Registered, Field::Active]
             }
@@ -192,7 +209,7 @@ impl BlockSource {
     pub(super) fn inventory(self) -> Option<InventorySource> {
         match self {
             Self::Inventory(source) => Some(source),
-            Self::Assigned(_) => None,
+            Self::Assigned(_) | Self::FundOrders => None,
         }
     }
 
@@ -209,7 +226,7 @@ impl BlockSource {
             .map_or(&[], InventorySource::work_relations)
     }
 
-    /// Preserve insertion order for assigned branches, whose names need not be unique.
+    /// Preserve the authorized insertion order for operational rows.
     #[must_use]
     pub fn key_sql(self) -> String {
         self.inventory()
@@ -241,11 +258,13 @@ pub enum InventorySource {
     Subjects = 9,
     /// One row per ordered content language of a Work.
     WorkLanguages = 10,
+    /// One row per stored, directed relationship between Works.
+    WorkRelations = 11,
 }
 
 impl InventorySource {
     /// Published sources understood by the SQL and block editors.
-    pub const ALL: [Self; 10] = [
+    pub const ALL: [Self; 11] = [
         Self::Inventory,
         Self::Bibliographic,
         Self::Works,
@@ -256,6 +275,7 @@ impl InventorySource {
         Self::WorkSubjects,
         Self::Subjects,
         Self::WorkLanguages,
+        Self::WorkRelations,
     ];
 
     /// Source used by a saved block definition.
@@ -272,6 +292,7 @@ impl InventorySource {
             8 => Some(Self::WorkSubjects),
             9 => Some(Self::Subjects),
             10 => Some(Self::WorkLanguages),
+            11 => Some(Self::WorkRelations),
             _ => None,
         }
     }
@@ -290,6 +311,7 @@ impl InventorySource {
             Self::WorkSubjects => "work_subjects_v1",
             Self::Subjects => "subjects_v1",
             Self::WorkLanguages => "work_languages_v1",
+            Self::WorkRelations => "work_relations_v1",
         }
     }
 
@@ -311,6 +333,7 @@ impl InventorySource {
             Self::WorkSubjects => &[Field::WorkId, Field::SubjectPosition],
             Self::Subjects => &[Field::SubjectId],
             Self::WorkLanguages => &[Field::WorkId, Field::LanguagePosition],
+            Self::WorkRelations => &[Field::WorkId, Field::RelationPosition],
             Self::Agents => &[Field::AgentId],
             Self::Instances => &[Field::InstanceId],
             Self::Contributions => &[Field::WorkId, Field::ContributionPosition],
@@ -339,6 +362,7 @@ impl InventorySource {
             Self::WorkSubjects => Field::IsUncontrolled,
             Self::Subjects => Field::HasAssignments,
             Self::WorkLanguages => Field::IsFirst,
+            Self::WorkRelations => Field::RelatedHasItems,
         }
     }
 
@@ -377,6 +401,14 @@ impl InventorySource {
                 Field::ThesaurusId,
                 Field::IsUncontrolled,
                 Field::HasAssignments,
+            ],
+            Self::WorkRelations => &[
+                Field::WorkId,
+                Field::RelationPosition,
+                Field::RelationKind,
+                Field::RelatedWorkId,
+                Field::RelationProperty,
+                Field::RelatedHasItems,
             ],
             Self::WorkLanguages => &[
                 Field::WorkId,
@@ -419,10 +451,14 @@ pub const INTEGER_AGGREGATES: [&str; 5] = ["count", "sum", "min", "max", "avg"];
 /// Values admitted to the isolated reporting projection.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum FieldType {
+    /// Exact millionths of the library currency.
+    Amount,
     /// Display text, with no integer comparisons.
     Text,
     /// Integer identifier, position or flag.
     Integer,
+    /// A BIBFRAME property derived from a known Work relationship kind.
+    RelationProperty,
     /// A validated three-letter language code.
     LanguageCode,
 }
@@ -431,6 +467,18 @@ pub enum FieldType {
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Deserialize, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Field {
+    /// Budget-local code.
+    FundCode,
+    /// Fund label.
+    FundName,
+    /// Allocation for this fund.
+    AllocatedAmount,
+    /// Direct charges on received lines.
+    SpentAmount,
+    /// Allocation less direct charges, possibly negative.
+    AvailableAmount,
+    /// Unreceived direct order charges in the library currency.
+    OrderedAmount,
     /// Non-anonymized registrations at this home branch.
     Registered,
     /// Registrations with a checkout on or after the threshold.
@@ -465,6 +513,16 @@ pub enum Field {
     ContributionPosition,
     /// Stored ordinal of a subject assignment within the Work.
     SubjectPosition,
+    /// Stored ordinal of a relationship within the source Work.
+    RelationPosition,
+    /// Stable numeric code of the Work relationship.
+    RelationKind,
+    /// Identifier of the target Work.
+    RelatedWorkId,
+    /// Local BIBFRAME property name, absent for an unknown kind.
+    RelationProperty,
+    /// Whether the target Work has any Items across its Instances.
+    RelatedHasItems,
     /// Stored ordinal of a content language within the Work.
     LanguagePosition,
     /// Local language vocabulary term ID.
@@ -501,7 +559,12 @@ impl Field {
     pub const fn field_type(self) -> FieldType {
         match self {
             Self::LanguageCode => FieldType::LanguageCode,
-            Self::BranchName => FieldType::Text,
+            Self::RelationProperty => FieldType::RelationProperty,
+            Self::BranchName | Self::FundCode | Self::FundName => FieldType::Text,
+            Self::AllocatedAmount
+            | Self::OrderedAmount
+            | Self::SpentAmount
+            | Self::AvailableAmount => FieldType::Amount,
             _ => FieldType::Integer,
         }
     }
@@ -533,7 +596,11 @@ impl Field {
     pub const fn nullable(self) -> bool {
         matches!(
             self,
-            Self::HubId | Self::RoleId | Self::ThesaurusId | Self::LanguageCode
+            Self::HubId
+                | Self::RoleId
+                | Self::ThesaurusId
+                | Self::LanguageCode
+                | Self::RelationProperty
         )
     }
 
@@ -541,6 +608,12 @@ impl Field {
     #[must_use]
     pub const fn dictionary_entry(self) -> (&'static str, &'static str) {
         match self {
+            Self::FundCode => ("fund_code", "funds-code"),
+            Self::FundName => ("fund_name", "funds-name"),
+            Self::AllocatedAmount => ("allocated_amount", "studio-fund-allocated"),
+            Self::SpentAmount => ("spent_amount", "funds-spent"),
+            Self::AvailableAmount => ("available_amount", "funds-available"),
+            Self::OrderedAmount => ("ordered_amount", "funds-ordered"),
             Self::Registered => ("registered", "reports-patron-count"),
             Self::Active => ("active", "reports-active"),
             Self::BranchName => ("branch_name", "reports-branch"),
@@ -563,6 +636,11 @@ impl Field {
             Self::HasContributions => ("has_contributions", "studio-has-contributions"),
             Self::IsPrimary => ("is_primary", "studio-primary-flag"),
             Self::SubjectPosition => ("subject_position", "studio-subject-position"),
+            Self::RelationPosition => ("relation_position", "studio-relation-position"),
+            Self::RelationKind => ("relation_kind", "studio-relation-kind"),
+            Self::RelatedWorkId => ("related_work_id", "studio-related-work-id"),
+            Self::RelationProperty => ("relation_property", "studio-relation-property"),
+            Self::RelatedHasItems => ("related_has_items", "studio-related-has-items"),
             Self::LanguagePosition => ("language_position", "studio-language-position"),
             Self::LanguageId => ("language_id", "studio-language-id"),
             Self::LanguageCode => ("language_code", "studio-language-code"),
@@ -590,7 +668,7 @@ impl Field {
 
 /// A field predicate offered by the block editor.
 #[derive(Clone, Copy)]
-pub struct IntegerComparison {
+pub struct FieldComparison {
     /// Stable key in the saved block JSON.
     pub block: &'static str,
     /// Fluent label for the operator palette.
@@ -602,7 +680,7 @@ pub struct IntegerComparison {
     pub(super) build: fn(Field) -> Predicate,
 }
 
-impl IntegerComparison {
+impl FieldComparison {
     const fn new(
         block: &'static str,
         label: &'static str,
@@ -617,7 +695,8 @@ impl IntegerComparison {
             build,
         }
     }
-    pub(super) const EQ: Self = Self::new("equal", "studio-equal", "=", Predicate::Equal);
+    /// Tests whether a field can be compared with the parameter.
+    pub const EQ: Self = Self::new("equal", "studio-equal", "=", Predicate::Equal);
     pub(super) const GT: Self = Self::new("greater", "studio-greater", ">", Predicate::Greater);
     pub(super) const NE: Self =
         Self::new("not_equal", "studio-not-equal", "<>", Predicate::NotEqual);
@@ -669,7 +748,7 @@ impl IntegerComparison {
             && if self.presence {
                 source.nullable(field)
             } else {
-                field.field_type() == FieldType::Integer
+                matches!(field.field_type(), FieldType::Integer | FieldType::Amount)
             }
     }
 
@@ -697,26 +776,48 @@ pub enum WorkRelation {
     Agent,
     /// Agents credited through a primary contribution to the Work.
     PrimaryAgent,
+    /// Relator terms identifying the roles of contributors to the Work.
+    Role,
+    /// One Agent and role on the same contribution.
+    Contribution,
     /// Language vocabulary terms assigned to the content of the Work.
     Language,
+    /// Direct destinations of links stored on the source Work.
+    RelatedWork,
+    /// Destination and kind on one direct link from the Work.
+    WorkLink,
 }
 
 impl WorkRelation {
-    const ALL: [Self; 4] = [
+    const ALL: [Self; 8] = [
         Self::Subject,
         Self::Agent,
         Self::PrimaryAgent,
+        Self::Role,
+        Self::Contribution,
         Self::Language,
+        Self::RelatedWork,
+        Self::WorkLink,
     ];
 
-    /// Identifier domain of the list edited for this relationship.
+    /// Ordered operand fields. One field accepts alternatives, two require a pair.
     #[must_use]
-    pub const fn target(self) -> Field {
+    pub const fn targets(self) -> &'static [Field] {
         match self {
-            Self::Subject => Field::SubjectId,
-            Self::Agent | Self::PrimaryAgent => Field::AgentId,
-            Self::Language => Field::LanguageId,
+            Self::Subject => &[Field::SubjectId],
+            Self::Agent | Self::PrimaryAgent => &[Field::AgentId],
+            Self::Role => &[Field::RoleId],
+            Self::Contribution => &[Field::AgentId, Field::RoleId],
+            Self::Language => &[Field::LanguageId],
+            Self::RelatedWork => &[Field::RelatedWorkId],
+            Self::WorkLink => &[Field::RelatedWorkId, Field::RelationKind],
         }
+    }
+
+    /// Both operands must match the same stored relationship.
+    #[must_use]
+    pub const fn requires_pair(self) -> bool {
+        self.targets().len() == 2
     }
 
     /// Stable SQL function and saved block name.
@@ -726,7 +827,11 @@ impl WorkRelation {
             Self::Subject => "has_any_subject",
             Self::Agent => "has_any_agent",
             Self::PrimaryAgent => "has_any_primary_agent",
+            Self::Role => "has_any_role",
+            Self::Contribution => "has_contribution",
             Self::Language => "has_any_language",
+            Self::RelatedWork => "has_any_related_work",
+            Self::WorkLink => "has_work_relation",
         }
     }
 
@@ -740,13 +845,22 @@ impl WorkRelation {
 
     /// Build a block from the list edited by staff.
     #[must_use]
-    pub fn predicate(self, list: String) -> Predicate {
-        match self {
+    pub fn predicate(self, list: String) -> Option<Predicate> {
+        fn pair(list: &str) -> Option<[String; 2]> {
+            let (first, second) = list.split_once(',')?;
+            Some([first, second].map(|value| value.trim_ascii().to_owned()))
+        }
+
+        Some(match self {
             Self::Subject => Predicate::HasAnySubject(list),
             Self::Agent => Predicate::HasAnyAgent(list),
             Self::PrimaryAgent => Predicate::HasAnyPrimaryAgent(list),
+            Self::Role => Predicate::HasAnyRole(list),
+            Self::Contribution => Predicate::HasContribution(pair(&list)?),
+            Self::WorkLink => Predicate::HasWorkRelation(pair(&list)?),
             Self::Language => Predicate::HasAnyLanguage(list),
-        }
+            Self::RelatedWork => Predicate::HasAnyRelatedWork(list),
+        })
     }
 }
 
@@ -780,25 +894,30 @@ pub struct HeadingPage {
     pub more: bool,
 }
 
-/// Public vocabulary data for choosing a local language operand in the editor.
+/// Public vocabulary data for choosing a local term in the editor.
 #[derive(Debug, Serialize)]
-pub struct LanguageChoice {
+pub struct TermChoice {
     /// Decimal text preserves the full SQLite ID in the browser.
     pub id: String,
-    /// Three-letter content language code.
+    /// Three-letter language or relator code.
     pub code: &'static str,
     /// Library of Congress name for display and search.
     pub label: &'static str,
 }
 
-impl LanguageChoice {
+impl TermChoice {
     /// Only current, recognized codes are offered. Other IDs remain editable by hand.
     #[must_use]
-    pub fn from_term(id: i64, code: &str) -> Option<Self> {
-        if id <= 0 || !crate::editing::is_language_code(code) {
+    pub fn from_term(vocabulary: Vocabulary, id: i64, code: &str) -> Option<Self> {
+        if id <= 0 {
             return None;
         }
-        let concept = elzevir_data::vocabulary::scheme("languages")?.concept(code)?;
+        let scheme = match vocabulary {
+            Vocabulary::Language if crate::editing::is_language_code(code) => "languages",
+            Vocabulary::Relator => "relators",
+            _ => return None,
+        };
+        let concept = elzevir_data::vocabulary::scheme(scheme)?.concept(code)?;
         (!concept.deprecated).then(|| Self {
             id: id.to_string(),
             code: concept.code,
@@ -815,8 +934,34 @@ pub const MAX_OPERANDS: usize = 16;
 pub enum MembershipOperand {
     /// The report's runtime integer parameter.
     Parameter,
-    /// Local identifier in the selected relationship.
+    /// Local identifier or stored code in the selected relationship.
     Id(i64),
+}
+
+/// An indivisible existence check before or after binding the report parameter.
+/// The trusted SQLite lookup receives a JSON array of IDs or ordered pairs.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Serialize)]
+#[serde(untagged)]
+pub enum MembershipKey<T> {
+    /// A single ID in the selected relationship.
+    Id(T),
+    /// Two values on the same relationship in catalog order.
+    Pair([T; 2]),
+}
+
+impl MembershipKey<MembershipOperand> {
+    /// Bind the parameter without losing the association between identifiers.
+    #[must_use]
+    pub fn bind(self, value: i64) -> MembershipKey<i64> {
+        let resolve = |operand| match operand {
+            MembershipOperand::Parameter => value,
+            MembershipOperand::Id(id) => id,
+        };
+        match self {
+            Self::Id(id) => MembershipKey::Id(resolve(id)),
+            Self::Pair(pair) => MembershipKey::Pair(pair.map(resolve)),
+        }
+    }
 }
 
 impl MembershipOperand {
@@ -847,17 +992,33 @@ impl MembershipOperand {
 
     /// Keep the union of referenced operands within the per-query budget.
     pub fn include(
-        all: &mut Vec<(WorkRelation, Self)>,
+        all: &mut Vec<(WorkRelation, MembershipKey<Self>)>,
         relation: WorkRelation,
         operands: &[Self],
     ) -> Option<()> {
-        for operand in operands {
-            if !all.contains(&(relation, *operand)) {
-                if all.len() == MAX_OPERANDS {
-                    return None;
-                }
-                all.push((relation, *operand));
+        let mut insert = |key| {
+            if !all.contains(&(relation, key)) {
+                all.push((relation, key));
             }
+        };
+        if relation.requires_pair() {
+            let pair: [Self; 2] = operands.try_into().ok()?;
+            if pair == [Self::Parameter; 2] {
+                return None;
+            }
+            insert(MembershipKey::Pair(pair));
+        } else {
+            for &id in operands {
+                insert(MembershipKey::Id(id));
+            }
+        }
+        if all
+            .iter()
+            .map(|(kind, _)| kind.targets().len())
+            .sum::<usize>()
+            > MAX_OPERANDS
+        {
+            return None;
         }
         Some(())
     }
@@ -868,7 +1029,7 @@ impl MembershipOperand {
         source: InventorySource,
         relation: WorkRelation,
         list: &str,
-        all: &mut Vec<(WorkRelation, Self)>,
+        all: &mut Vec<(WorkRelation, MembershipKey<Self>)>,
     ) -> Option<String> {
         if !source.work_relations().contains(&relation) {
             return None;

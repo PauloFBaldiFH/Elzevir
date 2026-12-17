@@ -29,6 +29,38 @@ pub enum ImportDetail {
     Technical(String),
 }
 
+/// Review-only mapping and its correspondence with this source set.
+pub struct JunctionMapping {
+    /// Localized result of inspecting the current evidence.
+    pub status: String,
+    /// JSON for copying to another inspection.
+    pub plan: Option<String>,
+    /// Current source names in canonical plan order.
+    pub members: Vec<String>,
+}
+
+/// Decisions and counts for one private description rehearsal.
+pub struct FieldMapping {
+    /// Current revision.
+    pub revision: u64,
+    /// Verified source member.
+    pub digest: String,
+    /// Column reader selected by the operator.
+    pub reader: &'static str,
+    /// Exact inspection to which choices apply.
+    pub binding: String,
+    /// Localized rehearsal result.
+    pub status: String,
+    /// Review counts and first refusal.
+    pub counts: Vec<(String, u64)>,
+    /// One-based position, suggestions and current decision.
+    pub choices: Vec<(usize, String, String)>,
+    /// Supported description fields.
+    pub targets: Vec<String>,
+    /// Value-free plan for use in the CLI.
+    pub plan: String,
+}
+
 /// Contents of the import workspace.
 pub enum ImportView {
     /// Review or receipt for the complete registration selection.
@@ -98,8 +130,18 @@ pub enum ImportView {
     },
     /// Upload and list of the operator's drafts.
     Home(Vec<ImportBatchLink>, Vec<String>, ImportUpload, bool),
+    /// Every operator's staged batches, for staff with the source inventory permission.
+    Library(Vec<LibraryBatchRow>),
     /// Scoped member identities in a private batch.
-    Sources(String, u64, String, Option<String>, Vec<SourceMemberRow>),
+    /// The last field is the localized removal notice, when the daily removal runs.
+    Sources(
+        String,
+        u64,
+        String,
+        Option<String>,
+        Vec<SourceMemberRow>,
+        Option<String>,
+    ),
     /// Structural counts for a preserved source with its complete evidence.
     Inspection {
         /// Private batch identifier.
@@ -114,11 +156,19 @@ pub enum ImportView {
         headers: Vec<String>,
         /// Up to fifty source locations and their structural evidence.
         rows: Vec<Vec<String>>,
+        /// Read-only proposal or reason for withholding it.
+        mapping: Option<Box<JunctionMapping>>,
+        /// Explicit choices for each inspected column.
+        fields: Option<Box<FieldMapping>>,
         /// Complete located evidence shared with the CLI.
         json: String,
     },
     /// Private relation preview and inspectable evidence.
     Relations(Box<RelationsView>),
+    /// An import recipe checked and rehearsed against one source set.
+    Recipe(Box<RecipeView>),
+    /// The review of the next recipe page, or what writing it did.
+    RecipeWrite(Box<RecipeWriteView>),
     /// Structural counts for a private `PostgreSQL` upload.
     Postgres(Vec<PostgresTable>),
     /// A draft or review page.
@@ -143,6 +193,134 @@ pub struct RelationsView {
     pub edges: Vec<RelationView>,
     /// Complete private evidence with field paths, digest and record positions.
     pub json: String,
+}
+
+/// Value-free rehearsal of an import recipe and its canonical text.
+pub struct RecipeView {
+    /// Batch ID for review and navigation.
+    pub batch: String,
+    /// Reviewed revision.
+    pub revision: u64,
+    /// Digest of the canonical recipe.
+    pub sha256: String,
+    /// Whether every decision is made and the Work title is mapped.
+    pub complete: bool,
+    /// Translated row count keys and totals: valid, invalid and blank rows.
+    pub counts: Vec<(&'static str, u64)>,
+    /// First failing logical row, counting the header as 1.
+    pub first_invalid: Option<u64>,
+    /// Member position, blank keys and duplicate keys per declared primary key.
+    pub keys: Vec<(usize, u64, u64)>,
+    /// Member position, reference number, blank and unresolved references.
+    pub references: Vec<(usize, usize, u64, u64)>,
+    /// Position and header of each `preserve` column refused as personal data.
+    pub personal: Vec<(usize, String)>,
+    /// Whether step 4l may be offered this recipe.
+    pub offerable: bool,
+    /// Canonical recipe, editable and sent back for a new rehearsal.
+    pub canonical: String,
+    /// Position, header and chosen target of each subject column.
+    pub columns: Vec<(usize, String, String)>,
+    /// Native targets a column can take besides `pending` and `preserve`.
+    pub targets: Vec<String>,
+    /// What the recipe says about Items, when it maps them.
+    pub items: Option<RecipeItemsView>,
+    /// The `Item.catalog.*` targets a column of the item member can take.
+    pub item_targets: Vec<String>,
+}
+
+/// The Items part of a recipe review: where the Items are read and how many
+/// rows describe one.
+pub struct RecipeItemsView {
+    /// 1-based member whose rows describe the Items.
+    pub member: usize,
+    /// Whether that member is the subject: the Item columns are then among
+    /// the subject's columns.
+    pub on_subject: bool,
+    /// Translated row count keys and totals: valid, invalid and blank rows.
+    pub counts: Vec<(&'static str, u64)>,
+    /// First failing logical row of that member, counting the header as 1.
+    pub first_invalid: Option<u64>,
+    /// Position, header and chosen target of each column of the item
+    /// member; empty when the Items are on the subject.
+    pub columns: Vec<(usize, String, String)>,
+}
+
+/// The review of one recipe page before it is written, or after.
+pub struct RecipeWriteView {
+    /// Batch ID for the forms and navigation.
+    pub batch: String,
+    /// Reviewed revision.
+    pub revision: u64,
+    /// Canonical recipe, sent back with every confirmation.
+    pub canonical: String,
+    /// The operator's matching pick: `default`, `isbn`, `issn` or `none`.
+    pub matching: &'static str,
+    /// Whether a match creates a new record anyway.
+    pub create: bool,
+    /// Translated key of the matching rule in force.
+    pub rule: &'static str,
+    /// Rows written before this page, the page's end and the member's total.
+    pub committed: usize,
+    /// Exclusive end of this page.
+    pub end: usize,
+    /// Data rows in the subject member.
+    pub total: usize,
+    /// Translated outcome keys and counts.
+    pub counts: Vec<(&'static str, u64)>,
+    /// Logical rows already imported whose values differ, with the targets
+    /// and the translated key of which side changed, when known.
+    pub differs: Vec<(u64, String, Option<&'static str>)>,
+    /// Logical rows that cannot be written.
+    pub refused: Vec<u64>,
+    /// Headers of the `preserve` columns with the cells this page keeps.
+    pub preserved: Vec<(String, u64)>,
+    /// Work titles of the first records the page creates.
+    pub sample: Vec<String>,
+    /// Stamp the confirmation must carry.
+    pub stamp: String,
+    /// Records created and identities bound, once the page is written.
+    pub written: Option<(usize, usize)>,
+    /// Whether staff accept Items without a barcode; the stamp covers it.
+    pub without_barcode: bool,
+    /// What the page does to Items, for a recipe that maps them.
+    pub items: Option<RecipeWriteItems>,
+}
+
+/// The Items part of one page review.
+pub struct RecipeWriteItems {
+    /// Translated outcome keys and counts.
+    pub counts: Vec<(&'static str, u64)>,
+    /// Logical rows of Items already imported whose values differ, with the
+    /// differing fields.
+    pub differs: Vec<(u64, String)>,
+    /// Logical rows of Items that cannot be written, with the translated key
+    /// of the reason.
+    pub refused: Vec<(u64, &'static str)>,
+    /// Barcode and call number of the first Items the page creates.
+    pub sample: Vec<(Option<String>, Option<String>)>,
+    /// Items created and Item rows bound to stored Items, once the page is
+    /// written.
+    pub written: Option<(usize, usize)>,
+}
+
+impl RecipeWriteView {
+    /// Whether the reviewed page may be confirmed.
+    #[must_use]
+    pub fn confirmable(&self) -> bool {
+        self.written.is_none()
+            && self.refused.is_empty()
+            && self
+                .items
+                .as_ref()
+                .is_none_or(|items| items.refused.is_empty())
+    }
+
+    /// Whether another page follows the one just written.
+    #[must_use]
+    pub fn more(&self) -> bool {
+        self.written.is_some() && self.committed < self.total
+    }
 }
 
 /// Summary of one directed join.
@@ -234,6 +412,28 @@ pub struct ImportBatchLink {
     pub id: String,
     /// Localized format and state.
     pub label: String,
+    /// Localized day the daily removal deletes the batch, when one runs.
+    pub removal: Option<String>,
+}
+
+/// One operator's staged batch in the library-wide list.
+pub struct LibraryBatchRow {
+    /// Opaque batch id.
+    pub id: String,
+    /// Revision the removal form checks.
+    pub revision: u64,
+    /// Login of the operator who staged it, or a localized note when the account is gone.
+    pub owner: String,
+    /// Localized format and state.
+    pub label: String,
+    /// Localized size on disk.
+    pub size: String,
+    /// Localized moment of the last work on it.
+    pub activity: Option<String>,
+    /// Localized day the daily removal deletes it, when one runs.
+    pub removal: Option<String>,
+    /// Whether it can be removed here: an interrupted confirmation is its operator's.
+    pub removable: bool,
 }
 
 /// Editable batch revision.

@@ -82,6 +82,50 @@ Task 2.5 has three parts, each in its own PR:
 39. An invalid ISBN is marked in the field before saving, with "This ISBN is invalid." The edit command still rejects it (item 19). A valid ISBN-10 becomes an ISBN-13 in the field with the note "Converted from ISBN-10 …," and is stored and matched in that form. A valid `978` ISBN-13 shows its corresponding ISBN-10 as a note. `979` has no ISBN-10.
 40. Without the script, the command stores the ISBN as typed, without separators. Matching already compares it as ISBN-13. Imported records keep the ISBN as it came in the MARC record. Only the field the cataloger visited changes.
 
+#### ISBN review (IA8a)
+
+When the field check in item 38 refuses an Instance ISBN, help the
+cataloguer compare the entry with the publication. Only explain a checksum
+mismatch for one complete ISBN-shaped entry of at most 64 bytes. Accept
+ASCII digits, spaces and hyphens with X/x only as the last ISBN-10 symbol.
+For ISBN-13 require 978 or 979 and exclude the 9790 music identifier range.
+Use the catalog's existing check digit calculation. A matching checksum
+does not establish assignment, publisher range or identity of an edition.
+
+Show the compact input, the expected last character assuming the preceding
+digits are correct, and the resulting candidate. Ask for verification of
+the entire number against the publication. Keep this in the localized
+error only. Never populate the field, check for duplicates, ask a provider
+or save on the strength of a candidate. Malformed values keep the generic
+error. Empty and valid values keep the existing behavior.
+
+Bind each answer to its own identifier row and the checked value. Changing
+the kind or value clears the old feedback immediately, even if the next
+check fails. Editing a different row must not cancel this one.
+
+#### ISSN review (IA8b)
+
+When the cataloguer leaves an Instance ISSN value, check that row with
+`POST /equipe/acervo/issn`. Send only the field as UTF-8 text, never in
+the URL. Require the edit session (401), cataloguing permission and the
+current catalog CSRF token (403). Bound the body to 64 bytes (413).
+The result is private and must not be cached.
+
+- Use the edit command's checksum, also used by import recognition.
+  Leave empty and valid entries alone, including a lowercase final x.
+  For the all-zero placeholder, explain that it does not identify a serial
+  in a status note. Preserve the edit and import policies for that value.
+- For a complete number with an incorrect check character, show the entered
+  and comparison numbers in four-character groups. Explain which character
+  follows from the first seven digits and ask staff to check the entire
+  number on the serial. Limit candidates to ASCII digits, hyphens, spaces
+  and an optional final X/x. Never propose the all-zero placeholder.
+  Other invalid values receive the ordinary error without echoing them.
+- Return only an error, a note or an empty object. No replacement, matching,
+  provider call or write. Changes to the value or kind clear the alert and
+  invalidate the pending answer for that row. The command always validates
+  on save, including when the review is unavailable.
+
 #### The authority component (catalog review, part 8)
 
 41. One component serves every name of an authority typed in the catalog: the contribution and subject rows of the Work form and of the new-record form, and the heading of the "+ Authority" panel. It is the list of items 33 to 35, with what follows.

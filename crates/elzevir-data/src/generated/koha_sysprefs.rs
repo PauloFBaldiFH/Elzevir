@@ -40,13 +40,13 @@ pub const KOHA_SYSPREFS: &[KohaSyspref] = &[
     KohaSyspref {
         name: "AcqItemSetSubfieldsWhenReceiptIsCancelled",
         default: "",
-        field: None,
+        field: Some("[acquisitions] undone_receipt_item_status"),
         secret: false,
     },
     KohaSyspref {
         name: "AcqItemSetSubfieldsWhenReceived",
         default: "",
-        field: None,
+        field: Some("[acquisitions] received_item_status"),
         secret: false,
     },
     KohaSyspref {
@@ -76,13 +76,13 @@ pub const KOHA_SYSPREFS: &[KohaSyspref] = &[
     KohaSyspref {
         name: "AcquisitionsDefaultEmailAddress",
         default: "",
-        field: None,
+        field: Some("[acquisitions] orders_from"),
         secret: false,
     },
     KohaSyspref {
         name: "AcquisitionsDefaultReplyTo",
         default: "",
-        field: None,
+        field: Some("[acquisitions] orders_reply_to"),
         secret: false,
     },
     KohaSyspref {
@@ -2386,13 +2386,13 @@ pub const KOHA_SYSPREFS: &[KohaSyspref] = &[
     KohaSyspref {
         name: "MarcFieldsToOrder",
         default: "",
-        field: None,
+        field: Some("[acquisitions.marc_order]"),
         secret: false,
     },
     KohaSyspref {
         name: "MarcItemFieldsToOrder",
         default: "",
-        field: None,
+        field: Some("[acquisitions.marc_order.items]"),
         secret: false,
     },
     KohaSyspref {
@@ -4060,13 +4060,13 @@ pub const KOHA_SYSPREFS: &[KohaSyspref] = &[
     KohaSyspref {
         name: "RoutingListAddReserves",
         default: "0",
-        field: None,
+        field: Some("[serials] routing_adds_holds"),
         secret: false,
     },
     KohaSyspref {
         name: "RoutingSerials",
         default: "1",
-        field: None,
+        field: Some("[serials] routing_lists"),
         secret: false,
     },
     KohaSyspref {

@@ -173,7 +173,7 @@ Each row is a review unit. Split a row at a real interface boundary when its tes
 | IA6 · Reporting Studio | IA2 and a released analytical catalog for the requested fields. Use `elzevir-app/src/reports`, native web editor and store preview/export. | A supported request opens editable blocks, round-trips to the same definition and yields expected counts in a synthetic dataset. Test duplicate-producing joins, truncation and out-of-scope fields. Preserve unsupported-conversion diagnostics, SQL sandbox and download grants. Explain authorized aggregate results using values computed by the engine. |
 | IA7 · Discovery | IA2, typed search and existing visibility scopes. Application search → Tantivy via its normal port. | Translate text into inspectable filters. Compare results with the equivalent manual query. Hidden deposits, restricted files and patron data stay outside the caller's projection. Unsupported expressions can return to ordinary search. |
 | IA8 · Bibliographic quality | IA2 and an identifiable deterministic finding with stable field references. Integrate with the owner of that finding. | Given a known inconsistency, show the original finding, evidence and a reviewable correction. On a clean control record show no invented finding. A dedicated quality engine remains a dependency for broader coverage. |
-| IA9 · Batch proposals | IA8 where findings drive selection, existing `elzevir-app/src/batch.rs`, preview, permissions and writer. | List selected records, old/new values, provenance and counts. Test partial selection, rejection, changed revisions and duplicate submission. Commit only confirmed changes with native audit and recovery semantics. |
+| IA9 · Batch proposals | IA8 where findings drive selection, existing `elzevir-app/src/batch/mod.rs`, preview, permissions and writer. | List selected records, old/new values, provenance and counts. Test partial selection, rejection, changed revisions and duplicate submission. Commit only confirmed changes with native audit and recovery semantics. |
 | IA10 · Institutional content | IA2 and an actual editable page, notice or template with an authorized preview and publisher. | A staff editor can review a proposed text in the existing preview. Escaping, access checks, cancellation and confirmation are tested. No model-generated executable markup or publication as a side effect of generation. |
 | IA11 · Authority reconciliation | IA2 and established authority/enrichment contracts. Reuse authority sources, local roles and IDs. | Test homonyms, conflicting dates, incompatible roles, identifiers and ambiguous names. Only confirmed matches reach normal linking commands. External providers require configured sources and terms. Revisit absent enrichment/name modules when their owners deliver them. |
 | IA12 · Operational assistance | IA2 and the specific approved circulation, patron, acquisition or communication workflow. | Explain a policy or an aggregate indicator using synthetic records and native results. Prove fines, eligibility, holds and due dates are identical with the assistant enabled, disabled or unavailable. Record parity dependencies in the corresponding specification. |
@@ -474,3 +474,189 @@ provider, page contents, new data store or change to a shared port is needed.
 Coverage starts with catalog search, photo review and profile administration.
 Other screens report the gap explicitly. Reassess the analytical catalog
 and discovery contracts on main before choosing the next independent slice.
+
+### IA7a guided public discovery
+
+Rechecked #994 on main at `6b9bfcf6`. Reporting Studio has released
+editable patron counts and added the fixed order comparison in #995.
+On resuming at `c56d9b7f`, #997 had added the fund editor. The import
+changes in #998 and #999 use separate translation keys. The analytical
+catalog is still expanding. Follow the IA7 priority for
+this increment and revisit IA6 per supported question. #241 uses separate
+paths. No competing change to the search contracts was open.
+
+[Guided discovery](../specs/catalog/guided-discovery.md) starts with
+explicitly delimited terms and publication years. It reuses the IA5
+session check, advanced rows, year range, URL builder and public OPAC.
+No change to the search port, visibility rules, index schema, provider
+configuration or reporting contracts. The comparison for this slice is
+the set of public Instance IDs found by a manual advanced search.
+
+Keep unstructured descriptions, clarifying questions, ranked evidence
+and conversational references for later review. The first slice offers
+no interpretation of unavailable conditions or claims about individual
+records.
+
+### IA7b public candidates from remembered words
+
+Rechecked IA7a (#1001) on main at `26c411eb`. The open TUI change (#241)
+uses separate paths. [Remembered words](../specs/catalog/guided-discovery.md)
+use the existing public index and current BIBFRAME records. The operator
+sees the supporting fields and can refine ambiguous results in place.
+The first pass covers literal clues in English and Brazilian Portuguese.
+No automatic relaxation of filters, conversational memory, provider calls,
+new search contracts or dependency on ongoing Reporting Studio work.
+
+### IA6a guided circulation comparison
+
+IA7b (#1002) passed the Main workflow at `d58a7772`. The open TUI work
+(#241) has no overlapping paths. Studio now has a released, editable
+`branch_circulation_v1` projection with assigned-branch checks and bounded
+previews. Start [guided reports](../specs/operations/reports.md#guided-circulation-report-ia6a)
+there. A local request picks measures and a period. Studio owns the editor,
+authorization, calculations, truncation notices, save and download. No new
+join, permission, SQL surface or provider exchange. Keep interpretation
+of preview results and other analytical sources for separate reviews.
+
+### IA6b interpreting a circulation preview
+
+Rechecked IA6a (#1005) on main at `faf972c1`. #1006 changes import-specific
+messages in the shared Fluent files. #1007 and #241 use separate paths.
+The [explanation](../specs/operations/reports.md#reading-a-circulation-preview-ia6b)
+uses the existing authorized HTML preview. No provider, new query or access
+to event records. The only workspace constructor of the Studio page supplies
+an initially empty list of localized notes. Other analytical sources and all
+downloads keep their current behavior. Extending this to other measures
+requires checking their own counting units and privacy constraints first.
+
+### IA6c filtering a guided circulation comparison
+
+IA6b (#1008) passed Main at `7ab836cc`. #1009 (import) and #241 (TUI)
+use other paths. The released version 101 editor already accepts one
+runtime integer. A [guided condition](../specs/operations/reports.md#one-count-condition-in-a-guided-request-ia6c)
+uses that parameter and an existing comparison block on a selected count.
+The Studio request and HTML preview use the same parameter. Updated the
+guided parser fuzz target and checked both constructors of `Comparison`.
+The saved definition format, branch grants, grouping, preview limits and
+export checks remain unchanged. Multiple thresholds would require a
+separate review of Studio's parameter contract.
+
+### IA6d relative dates for circulation comparisons
+
+IA6c (#1010) passed Main at `f470ec7a`. Rechecked main at `06ade848`
+(#1011, site only, Main in progress at planning). #1009 touches catalog
+editing and import identifier evidence. Recheck that work and the owner
+of any proposed finding before integrating identifier review under IA8.
+#241 uses other paths.
+
+[Relative periods](../specs/operations/reports.md#relative-circulation-periods-ia6d)
+use Studio's library date at submission. The new date-aware entry point
+shares the original explicit-range parser. The web handler supplies
+the civil date and the fuzz target compares both paths. Version 101
+definitions, count filters, permissions and ordinary editor actions are
+unchanged. Saved reports do not gain scheduled or rolling execution.
+
+### IA5b circulation procedures in staff help
+
+IA6d (#1012) passed Main at `53256ba1`. Rechecked main at `d7cd6d7b`
+after #1009 (import identifiers) and #1013 (site), with separate paths
+from #241. Revisited the application topic and its web consumer, including
+the shared authorization path for search and remembered words.
+
+The [local procedure](../specs/interface/contextual-help.md#circulation-studio-ia5b)
+uses the current screen and focus to choose among request, editor and
+preview. Reuse the guided form's account policy and Studio's assignment
+check. A link opens a separately authorized page. No provider, stored
+conversation, form text or row content is needed to choose a procedure.
+
+During review, #1015 added import-specific messages to the same two
+Fluent packs. Its keys are independent of the help messages. #1016
+updates asset links on the public website only.
+
+### IA8a check digit evidence in the Instance ISBN field
+
+IA5b (#1014) passed Main at `ef3ea605`. At `9a5c61ec`, the identifier work
+in #1009 and #1015 concerns import, ISSNs and DOIs. The only overlap with
+#1015 is in the two language packs, under separate keys. #1020–#1023
+cover import planning and CLI attribution. #241 concerns the TUI.
+
+The [field review](../specs/catalog/editing.md#isbn-review-ia8a) uses the
+catalog's checksum and the edit command's ISBN rule. The evidence belongs
+to the current `Instance.identifiedBy` ISBN row. The existing error conveys
+a conditional comparison. Its candidate cannot become a field value or a
+duplicate lookup through that response. A valid field retains its normal
+conversion. There is no model request, new permission or write.
+
+Broader findings need their own deterministic evidence and stable field
+references. A check digit alone cannot identify a wrong source digit or
+justify a batch replacement.
+
+### IA8b check digit evidence for serials
+
+IA8a (#1024) passed Main at `fb43c49d`. Rechecked `c644a912` after the
+import changes through #1047. #241 covers the TUI. #1049 concerns
+contribution roles in Studio. Neither changes the ISSN field contract.
+
+[ISSN review](../specs/catalog/editing.md#issn-review-ia8b) uses the same
+Instance identifier row as ISBN review. One calculation now supplies both
+the edit and import validator and the conditional comparison. The operator
+checks the serial before editing. Empty and valid entries stay untouched.
+An all-zero value passes the arithmetic check but provides no identity.
+Explain it without changing save rules or the import detector's exclusion.
+
+The bounded field check uses the existing catalog edit authorization.
+It reads no record and invokes no model, matching service or writer.
+A checksum is insufficient evidence to change an edition in a batch.
+
+### IA9a review of selected families
+
+IA8b (#1048) passed Main at `d2f94aea`. Rechecked `6efde187` and the
+concurrent import, Studio and TUI changes. They leave the catalog readers
+and selection contract intact.
+
+[Review selected identifiers](../specs/catalog/batch.md#identifier-review-ia9a)
+reuses the staff selection, current permissions and IA8 field evidence.
+The family link, edition revision and row position let the operator check
+a finding against the publication. The review neither persists proposals
+nor sends records to a provider. Separate reader calls can detect a
+revision mismatch but do not provide a snapshot of the entire selection.
+
+A future write needs independently verified values, an explicit decision
+bound to the exact changes, and permission and revision checks at commit.
+Use the native writer with audit, recovery and duplicate prevention before
+offering such a decision.
+
+### IA9b verified identifier corrections
+
+IA9a (#1074) passed all seven Main checks at `bd5fdb8c`. Rechecked
+`ca1fe8be` and the concurrent import, Studio and acquisitions work.
+Their translation keys are independent.
+
+[Verified corrections](../specs/catalog/batch.md#verified-identifier-correction-ia9b)
+start with one operator transcription for one flagged row. The login
+session holds a ten-minute comparison. A single use releases the exact
+command to the existing editor. The catalog writer checks the current
+record and matching keys and preserves qualifiers. Recovery uses the
+record history and a fresh review after an uncertain response.
+
+The additive edit and command variants affect the SQLite editor, writer
+dispatch, audit kind, history and staff test editor. Existing command
+formats and the regular Instance edit endpoint remain unchanged. No new
+model, permission, provider, schema or general batch approval path is needed.
+
+### IA9c approval of selected corrections
+
+Rechecked IA9b (#1087) on `e59458de` and concurrent Studio, import
+and acquisitions work. Only unrelated translation keys overlapped.
+[Selected corrections](../specs/catalog/batch.md#verified-subset-ia9c)
+reuse the login session, staff editor and IA9b writer checks. The operator
+chooses the subset before comparison and transcribes each full number
+from the publication. Five editions fit the existing request budget.
+One change per edition avoids competing edits against the same revision.
+
+The additional edit, command and result variants cover the staff HTTP
+adapter, SQLite editor, audit kind, Instance history and test editor.
+Single-row command and response formats stay intact. A batch has one
+decision, one transaction and one history event across all affected
+editions. Any conflict requires another review. No model participates
+in transcription, permission checks or execution.

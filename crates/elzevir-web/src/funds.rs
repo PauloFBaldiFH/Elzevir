@@ -13,6 +13,7 @@ use elzevir_app::budgets::{
     BudgetChangeRefusal, BudgetCommand, BudgetLine, BudgetOutput, Budgets, BudgetsError, FundLine,
 };
 use elzevir_app::catalog::Named;
+use elzevir_app::invoices::FundInvoiceCost;
 use elzevir_app::order_lines::FundLineCost;
 use elzevir_app::staff::Permission;
 use elzevir_domain::acquisitions::amount::Amount;
@@ -95,6 +96,10 @@ fn refusal_text(t: &I18n, refusal: &BudgetChangeRefusal) -> String {
         BudgetChangeRefusal::FundHasLines { lines } => t.get_numbers(
             "funds-error-has-lines",
             &[("count", u64::try_from(*lines).unwrap_or(u64::MAX))],
+        ),
+        BudgetChangeRefusal::FundHasInvoices { invoices } => t.get_numbers(
+            "funds-error-has-invoices",
+            &[("count", u64::try_from(*invoices).unwrap_or(u64::MAX))],
         ),
         // This page sends no budget change.
         BudgetChangeRefusal::UnknownFund(_)
@@ -236,6 +241,8 @@ struct Stored {
     active_staff: Vec<StaffName>,
     /// The order lines charged to its funds; `None` when the library keeps no lines.
     lines: Option<Vec<FundLineCost>>,
+    /// The invoices' shipping costs and adjustments charged to its funds.
+    invoices: Vec<FundInvoiceCost>,
 }
 
 /// Reads the budget, its funds, the branches and the staff; `Err` ends the request.
@@ -243,6 +250,7 @@ async fn stored(state: &AppState, budgets: Arc<dyn Budgets>, id: i64) -> Result<
     let catalog = Arc::clone(&state.inner.opac.catalog);
     let profiles = state.staff_profiles.clone();
     let order_lines = state.order_lines.clone();
+    let invoices = state.invoices.clone();
     let read = tokio::task::spawn_blocking(move || {
         let budget = budgets.budgets()?.into_iter().find(|line| line.id.0 == id);
         let funds = match &budget {
@@ -252,12 +260,13 @@ async fn stored(state: &AppState, budgets: Arc<dyn Budgets>, id: i64) -> Result<
         // Without the staff directory the form offers nobody to name.
         let members = profiles.map(|profiles| profiles.members());
         let lines = order_lines.map(|lines| lines.budget_lines(BudgetId(id)));
-        Ok::<_, BudgetsError>((budget, funds, catalog.codes(), members, lines))
+        let charged = invoices.map(|invoices| invoices.budget_invoices(BudgetId(id)));
+        Ok::<_, BudgetsError>((budget, funds, catalog.codes(), members, (lines, charged)))
     })
     .await;
-    let (budget, funds, codes, members, lines) = match read {
-        Ok(Ok((Some(budget), funds, Ok(codes), members, lines))) => {
-            (budget, funds, codes, members, lines)
+    let (budget, funds, codes, members, (lines, invoices)) = match read {
+        Ok(Ok((Some(budget), funds, Ok(codes), members, read_costs))) => {
+            (budget, funds, codes, members, read_costs)
         }
         Ok(Ok((None, ..))) => return Err(StatusCode::NOT_FOUND.into_response()),
         _ => return Err(StatusCode::SERVICE_UNAVAILABLE.into_response()),
@@ -265,6 +274,11 @@ async fn stored(state: &AppState, budgets: Arc<dyn Budgets>, id: i64) -> Result<
     let lines = match lines {
         Some(Ok(lines)) => Some(lines),
         None => None,
+        Some(Err(_)) => return Err(StatusCode::SERVICE_UNAVAILABLE.into_response()),
+    };
+    let invoices = match invoices {
+        Some(Ok(invoices)) => invoices,
+        None => Vec::new(),
         Some(Err(_)) => return Err(StatusCode::SERVICE_UNAVAILABLE.into_response()),
     };
     let members = match members {
@@ -288,6 +302,7 @@ async fn stored(state: &AppState, budgets: Arc<dyn Budgets>, id: i64) -> Result<
             .collect(),
         every_staff: every_staff.into_iter().map(|(name, _)| name).collect(),
         lines,
+        invoices,
     })
 }
 
@@ -381,6 +396,7 @@ async fn page(
                 &ordered,
                 |line| tree.has_children(line.id),
                 lines,
+                &stored.invoices,
                 values,
                 MAX_DRAWN_DEPTH,
             )

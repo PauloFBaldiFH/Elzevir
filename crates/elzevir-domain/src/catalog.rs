@@ -246,6 +246,20 @@ stable_enum! {
     }
 }
 
+impl WorkRelationKind {
+    /// Local BIBFRAME property name in the stored direction, from this Work to its target.
+    #[must_use]
+    pub const fn bibframe_property(self) -> &'static str {
+        match self {
+            Self::TranslationOf => "translationOf",
+            Self::AdaptationOf => "derivativeOf",
+            Self::PartOf => "partOf",
+            Self::SupplementTo => "supplementTo",
+            Self::ContinuationOf => "continues",
+        }
+    }
+}
+
 stable_enum! {
     /// A rule for finding a stored record equal to one being imported (Koha's default
     /// matching rules, docs/specs/catalog/record-matching.md).
@@ -316,6 +330,29 @@ pub fn isbn10(isbn13: &str) -> Option<String> {
         check => text.push_str(&check.to_string()),
     }
     Some(text)
+}
+
+/// Compute the last character from nine or twelve decimal digits for a
+/// transcription check. This calculation alone cannot validate a prefix
+/// or establish that the number belongs to a publication. See [`isbn13`].
+#[must_use]
+pub fn isbn_check_digit(stem: &str) -> Option<char> {
+    if !matches!(stem.len(), 9 | 12) {
+        return None;
+    }
+    let digits = stem
+        .chars()
+        .map(|c| c.to_digit(10))
+        .collect::<Option<Vec<_>>>()?;
+    let check = match digits.len() {
+        9 => isbn10_check(&digits),
+        12 => isbn13_check(&digits),
+        _ => return None,
+    };
+    match check {
+        10 => Some('X'),
+        _ => char::from_digit(check, 10),
+    }
 }
 
 /// Check digit of an ISBN-10 from its first nine digits; 10 stands for `X`.
@@ -393,6 +430,22 @@ mod tests {
             SourceFormat::from_code,
         );
         round_trips(MatchRule::ALL, MatchRule::code, MatchRule::from_code);
+    }
+
+    proptest::proptest! {
+        #[test]
+        fn computed_isbn_digits_agree_with_catalog_validation(
+            stem in "(97[89])?[0-9]{9}",
+        ) {
+            let check = isbn_check_digit(&stem).unwrap();
+            let number = format!("{stem}{check}");
+            let canonical = isbn13(&number).unwrap();
+            if stem.len() == 9 {
+                assert_eq!(isbn10(&canonical), Some(number));
+            } else {
+                assert_eq!(canonical, number);
+            }
+        }
     }
 
     #[test]

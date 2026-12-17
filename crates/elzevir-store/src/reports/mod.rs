@@ -133,7 +133,23 @@ impl ReportReader for ElzevirStore {
         values: elzevir_domain::acquisitions::totals::FundValues,
     ) -> Result<Option<elzevir_app::reports::catalog::FundOrders>, ReportError> {
         let mut reader = self.readers().export_reader().map_err(failed)?;
-        fund_orders::read(&mut reader, operator, budget, prefix, values).map_err(failed)
+        fund_orders::read(&mut reader, operator, budget, prefix, values, Ok).map_err(failed)
+    }
+
+    fn fund_preview(
+        &self,
+        operator: StaffId,
+        budget: elzevir_domain::acquisitions::budget::BudgetId,
+        prefix: &str,
+        values: elzevir_domain::acquisitions::totals::FundValues,
+        definition: &Definition,
+        amount: elzevir_domain::acquisitions::amount::Amount,
+    ) -> Result<Option<elzevir_app::reports::catalog::FundOrders<Preview>>, ReportError> {
+        let mut reader = self.readers().export_reader().map_err(failed)?;
+        fund_orders::read(&mut reader, operator, budget, prefix, values, |lines| {
+            studio::fund_preview(lines, definition, amount)
+        })
+        .map_err(failed)
     }
 
     fn circulation_branches(
@@ -296,11 +312,12 @@ impl ReportReader for ElzevirStore {
             .map_err(failed)
     }
 
-    fn language_choices(
+    fn term_choices(
         &self,
-    ) -> Result<Vec<elzevir_app::reports::catalog::LanguageChoice>, ReportError> {
+        vocabulary: elzevir_domain::catalog::Vocabulary,
+    ) -> Result<Vec<elzevir_app::reports::catalog::TermChoice>, ReportError> {
         self.readers()
-            .read(studio::language_choices)
+            .read(|db| studio::term_choices(db, vocabulary))
             .map_err(failed)
     }
 

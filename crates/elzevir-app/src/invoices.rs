@@ -1,0 +1,394 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//! Vendors' invoices, as commands and a read port (docs/specs/acquisitions/receiving.md,
+//! items 1 to 5).
+//!
+//! The rules of one invoice are pure, in [`elzevir_domain::acquisitions::invoice`]; the
+//! writer checks the vendor, the shipping fund and the version read in the command's
+//! transaction.
+
+use elzevir_domain::acquisitions::adjustment::AdjustmentRefusal;
+use elzevir_domain::acquisitions::fund::FundId;
+use elzevir_domain::acquisitions::invoice::{
+    Invoice, InvoiceDraft, InvoiceRefusal, InvoiceState, InvoiceStateRefusal,
+};
+use jiff::civil::Date;
+use serde::{Deserialize, Serialize};
+
+use crate::invoice_adjustments::{
+    AdjustmentChange, AdjustmentId, AdjustmentReason, AdjustmentReasonChange, AdjustmentReasonId,
+    StoredAdjustment,
+};
+use crate::vendors::VendorId;
+
+/// Internal identifier of an invoice.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+pub struct InvoiceId(pub i64);
+
+/// An invoice's header as staff filled it in: its fields and the fund its shipping cost
+/// is charged to.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct InvoiceHeader {
+    /// Its fields.
+    pub invoice: InvoiceDraft,
+    /// The fund the shipping cost is charged to (Koha: `shipmentcost_budgetid`).
+    pub shipping_fund: Option<FundId>,
+}
+
+/// A change to the invoices.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub enum InvoiceCommand {
+    /// Creates an open invoice for a vendor (item 1; Koha: `AddInvoice`).
+    Add {
+        /// The vendor.
+        vendor: VendorId,
+        /// Its header.
+        header: InvoiceHeader,
+    },
+    /// Saves an invoice's header (item 1; Koha: `ModInvoice`).
+    Edit {
+        /// The invoice.
+        id: InvoiceId,
+        /// The version the person read.
+        row_version: i64,
+        /// What it becomes.
+        header: InvoiceHeader,
+    },
+    /// Closes an open invoice on `today` (item 4; Koha: `CloseInvoice`).
+    Close {
+        /// The invoice.
+        id: InvoiceId,
+        /// The version the person read.
+        row_version: i64,
+        /// The library's today, the closing day.
+        today: Date,
+    },
+    /// Reopens a closed invoice (item 4; Koha: `ReopenInvoice`).
+    Reopen {
+        /// The invoice.
+        id: InvoiceId,
+        /// The version the person read.
+        row_version: i64,
+    },
+    /// Merges invoices of one vendor, all open or all closed, into invoice `id`, whose
+    /// header becomes `header`; the others' adjustments move to it and the others are
+    /// deleted (item 5; Koha: `MergeInvoices`).
+    Merge {
+        /// The invoice that stays.
+        id: InvoiceId,
+        /// The version the person read.
+        row_version: i64,
+        /// What its header becomes.
+        header: InvoiceHeader,
+        /// The other invoices, each with the version the person read; at most
+        /// [`MAX_MERGED`].
+        others: Vec<(InvoiceId, i64)>,
+    },
+    /// Deletes an invoice with its adjustments (item 5; Koha: `DelInvoice`).
+    Delete {
+        /// The invoice.
+        id: InvoiceId,
+        /// The version the person read.
+        row_version: i64,
+    },
+    /// Adds, changes or deletes an invoice's adjustment (item 6).
+    Adjustment(AdjustmentChange),
+    /// Changes the library's list of reasons for adjustments (item 7).
+    AdjustmentReason(AdjustmentReasonChange),
+}
+
+impl InvoiceCommand {
+    /// Short, stable name for the audit log.
+    #[must_use]
+    pub const fn kind(&self) -> &'static str {
+        match self {
+            Self::Add { .. } => "acquisitions.add_invoice",
+            Self::Edit { .. } => "acquisitions.edit_invoice",
+            Self::Close { .. } => "acquisitions.close_invoice",
+            Self::Reopen { .. } => "acquisitions.reopen_invoice",
+            Self::Merge { .. } => "acquisitions.merge_invoices",
+            Self::Delete { .. } => "acquisitions.delete_invoice",
+            Self::Adjustment(_) => "acquisitions.change_invoice_adjustment",
+            Self::AdjustmentReason(_) => "acquisitions.change_adjustment_reason",
+        }
+    }
+}
+
+/// What an invoice write did.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum InvoiceOutput {
+    /// The invoice is saved, at this version.
+    Saved {
+        /// The invoice.
+        id: InvoiceId,
+        /// Its version now.
+        row_version: i64,
+    },
+    /// The invoice is gone.
+    Deleted(InvoiceId),
+    /// The adjustment is saved, at this version.
+    AdjustmentSaved {
+        /// The adjustment.
+        id: AdjustmentId,
+        /// Its version now.
+        row_version: i64,
+    },
+    /// The adjustment is gone.
+    AdjustmentDeleted(AdjustmentId),
+    /// The list of reasons changed.
+    ReasonChanged,
+}
+
+/// Why an invoice write was refused.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
+pub enum InvoiceChangeRefusal {
+    /// The header breaks a rule of item 1.
+    #[error(transparent)]
+    Invalid(#[from] InvoiceRefusal),
+    /// It is already in the state asked for (item 4).
+    #[error(transparent)]
+    State(#[from] InvoiceStateRefusal),
+    /// No invoice has this number.
+    #[error("there is no invoice {}", .0.0)]
+    Unknown(InvoiceId),
+    /// Someone changed the invoice since it was read.
+    #[error("the invoice changed since it was read")]
+    Stale,
+    /// No vendor has this number.
+    #[error("there is no vendor {}", .0.0)]
+    UnknownVendor(VendorId),
+    /// No fund has this number.
+    #[error("there is no fund {}", .0.0)]
+    UnknownFund(FundId),
+    /// The fund's budget is inactive or locked, and the invoice did not already name it
+    /// (item 1).
+    #[error("the fund's budget is closed")]
+    FundClosed,
+    /// The staff member may not use the fund (item 1).
+    #[error("the fund is not one you may use")]
+    FundNotYours,
+    /// The adjustment breaks a rule of item 6.
+    #[error(transparent)]
+    Adjustment(#[from] AdjustmentRefusal),
+    /// A merge names no invoice besides the one that stays (item 5).
+    #[error("merging needs another invoice")]
+    MergeAlone,
+    /// A merge names more than [`MAX_MERGED`] other invoices.
+    #[error("a merge takes at most {MAX_MERGED} other invoices")]
+    MergeTooMany,
+    /// The invoices of a merge belong to different vendors (item 5).
+    #[error("the invoices belong to different vendors")]
+    MergeVendors,
+    /// Some invoices of a merge are open and others closed (item 5).
+    #[error("some invoices are open and others closed")]
+    MergeStates,
+    /// No adjustment has this number.
+    #[error("there is no adjustment {}", .0.0)]
+    UnknownAdjustment(AdjustmentId),
+    /// A reason's name is empty, longer than 100 characters or holds a control character.
+    #[error("a reason's name takes 1 to 100 characters")]
+    BadReasonName,
+    /// Another reason has this name, without regard to case (item 7).
+    #[error("another reason has this name")]
+    ReasonTaken,
+    /// No reason has this number.
+    #[error("there is no reason {}", .0.0)]
+    UnknownReason(AdjustmentReasonId),
+}
+
+impl InvoiceChangeRefusal {
+    /// The Fluent key that explains it.
+    #[must_use]
+    pub const fn message_key(self) -> &'static str {
+        match self {
+            Self::Invalid(refusal) => refusal.message_key(),
+            Self::State(refusal) => refusal.message_key(),
+            Self::Unknown(_) => "invoice-error-unknown",
+            Self::Stale => "invoice-error-stale",
+            Self::UnknownVendor(_) => "invoice-error-unknown-vendor",
+            Self::UnknownFund(_) => "invoice-error-unknown-fund",
+            Self::FundClosed => "invoice-error-fund-closed",
+            Self::FundNotYours => "invoice-error-fund-not-yours",
+            Self::Adjustment(refusal) => refusal.message_key(),
+            Self::MergeAlone => "invoice-error-merge-alone",
+            Self::MergeTooMany => "invoice-error-merge-too-many",
+            Self::MergeVendors => "invoice-error-merge-vendors",
+            Self::MergeStates => "invoice-error-merge-states",
+            Self::UnknownAdjustment(_) => "adjustment-error-unknown",
+            Self::BadReasonName => "adjustment-reasons-error-name",
+            Self::ReasonTaken => "adjustment-reasons-error-taken",
+            Self::UnknownReason(_) => "adjustment-reasons-error-unknown",
+        }
+    }
+}
+
+/// A storage failure, or a refusal, while reading or changing invoices.
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+pub enum InvoicesError {
+    /// The writer refused the change.
+    #[error(transparent)]
+    Refused(#[from] InvoiceChangeRefusal),
+    /// The writer's queue is full; try again.
+    #[error("the writer is busy")]
+    Busy,
+    /// Storage failed.
+    #[error("invoices unavailable: {0}")]
+    Unavailable(String),
+}
+
+/// An invoice as stored, with its version.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct StoredInvoice {
+    /// The invoice.
+    pub id: InvoiceId,
+    /// Its version, sent back with a change.
+    pub row_version: i64,
+    /// Its vendor.
+    pub vendor: VendorId,
+    /// Its header.
+    pub invoice: Invoice,
+    /// The fund its shipping cost is charged to.
+    pub shipping_fund: Option<FundId>,
+    /// Whether it is open or closed.
+    pub state: InvoiceState,
+}
+
+/// How many other invoices one merge takes (item 5).
+pub const MAX_MERGED: usize = 100;
+
+/// How many invoices one page of the list shows (item 9).
+pub const INVOICES_PER_PAGE: usize = 20;
+
+/// Days from one to another, both included; either end may be open.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct DayRange {
+    /// The first day, or none.
+    pub from: Option<Date>,
+    /// The last day, or none.
+    pub to: Option<Date>,
+}
+
+/// Which invoices the list shows (item 9; Koha: `invoices.pl`, `GetInvoices`).
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct InvoiceFilter {
+    /// Only this vendor's invoices.
+    pub vendor: Option<VendorId>,
+    /// Only invoices whose number contains this text, without regard to case and
+    /// surrounding spaces (Koha: `invoicenumber LIKE '%...%'`); empty for any.
+    pub number: String,
+    /// Only invoices shipped within these days; an invoice without a shipment day is left
+    /// out when either end is given.
+    pub shipped: DayRange,
+    /// Only invoices billed within these days, as `shipped` is read.
+    pub billed: DayRange,
+    /// Only open invoices (`Some(true)`) or only closed ones (`Some(false)`).
+    pub open: Option<bool>,
+}
+
+/// One page of the invoice list.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct InvoicePage {
+    /// The invoices of the page, open ones first, newest shipment first, then by number.
+    pub invoices: Vec<StoredInvoice>,
+    /// How many invoices the filter finds on every page.
+    pub total: usize,
+}
+
+/// What one invoice charges the funds besides its lines, for the fund totals (item 8).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct FundInvoiceCost {
+    /// The invoice.
+    pub invoice: InvoiceId,
+    /// Its number, to name it beside the totals.
+    pub number: String,
+    /// Its shipping cost and adjustments.
+    pub cost: elzevir_domain::acquisitions::totals::InvoiceCost,
+}
+
+/// The invoices, read and changed.
+pub trait Invoices: Send + Sync {
+    /// One invoice, or `None` when there is no such invoice.
+    ///
+    /// # Errors
+    /// [`InvoicesError::Unavailable`] when storage fails.
+    fn invoice(&self, id: InvoiceId) -> Result<Option<StoredInvoice>, InvoicesError>;
+
+    /// The invoices of vendor `vendor`, open ones first, newest shipment first, then by
+    /// number.
+    ///
+    /// # Errors
+    /// [`InvoicesError::Unavailable`] when storage fails.
+    fn vendor_invoices(&self, vendor: VendorId) -> Result<Vec<StoredInvoice>, InvoicesError>;
+
+    /// The invoices of `vendor` whose number is `number` without regard to case and
+    /// surrounding spaces, but `except`, for the warning of a repeated number (item 3).
+    ///
+    /// # Errors
+    /// [`InvoicesError::Unavailable`] when storage fails.
+    fn same_number(
+        &self,
+        vendor: VendorId,
+        number: &str,
+        except: Option<InvoiceId>,
+    ) -> Result<Vec<StoredInvoice>, InvoicesError>;
+
+    /// Page `page` (from 0) of the invoices `filter` finds, [`INVOICES_PER_PAGE`] to a
+    /// page (item 9).
+    ///
+    /// # Errors
+    /// [`InvoicesError::Unavailable`] when storage fails.
+    fn find_invoices(
+        &self,
+        filter: &InvoiceFilter,
+        page: usize,
+    ) -> Result<InvoicePage, InvoicesError>;
+
+    /// How many invoices each vendor has, for vendors with any (item 9).
+    ///
+    /// # Errors
+    /// [`InvoicesError::Unavailable`] when storage fails.
+    fn invoice_counts(&self) -> Result<std::collections::BTreeMap<VendorId, usize>, InvoicesError>;
+
+    /// The funds `staff` may charge an invoice's shipping cost to, in active budgets that
+    /// are not locked, keeping `kept`, which the invoice already names (item 1), grouped
+    /// by budget.
+    ///
+    /// # Errors
+    /// [`InvoicesError::Unavailable`] when storage fails.
+    fn fund_choices(
+        &self,
+        staff: crate::staff::StaffId,
+        kept: Option<FundId>,
+    ) -> Result<Vec<crate::suggestion_cost::FundChoice>, InvoicesError>;
+
+    /// The invoices whose shipping cost or adjustments are charged to a fund of budget
+    /// `budget`, in the order they were added (item 8).
+    ///
+    /// # Errors
+    /// [`InvoicesError::Unavailable`] when storage fails.
+    fn budget_invoices(
+        &self,
+        budget: elzevir_domain::acquisitions::budget::BudgetId,
+    ) -> Result<Vec<FundInvoiceCost>, InvoicesError>;
+
+    /// The adjustments of invoice `invoice`, in the order they were added (item 6).
+    ///
+    /// # Errors
+    /// [`InvoicesError::Unavailable`] when storage fails.
+    fn adjustments(&self, invoice: InvoiceId) -> Result<Vec<StoredAdjustment>, InvoicesError>;
+
+    /// The library's reasons for adjustments, by name (item 7).
+    ///
+    /// # Errors
+    /// [`InvoicesError::Unavailable`] when storage fails.
+    fn adjustment_reasons(&self) -> Result<Vec<AdjustmentReason>, InvoicesError>;
+
+    /// Applies `command` as `actor`, waiting for the writer.
+    ///
+    /// # Errors
+    /// [`InvoicesError`] when it is refused or storage fails.
+    fn change_invoices(
+        &self,
+        actor: crate::staff::StaffId,
+        command: InvoiceCommand,
+    ) -> Result<InvoiceOutput, InvoicesError>;
+}

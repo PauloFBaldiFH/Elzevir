@@ -3,6 +3,8 @@
 
 pub mod catalog;
 mod conversion;
+pub mod explanation;
+pub mod guided;
 pub use conversion::{ConversionDiagnostic, ConversionError, SqlPosition};
 pub mod spreadsheet;
 pub mod studio;
@@ -183,7 +185,8 @@ pub struct ReportError(pub String);
 
 /// Port: reading the reports. The store implements it from the read pool.
 pub trait ReportReader: Send + Sync {
-    /// Direct order charges for permitted funds in one budget. No result on revoked access.
+    /// Direct charges of order lines and invoices for permitted funds in one budget. No
+    /// result on revoked access.
     ///
     /// # Errors
     /// On storage failure or interruption.
@@ -194,6 +197,20 @@ pub trait ReportReader: Send + Sync {
         prefix: &str,
         values: elzevir_domain::acquisitions::totals::FundValues,
     ) -> Result<Option<catalog::FundOrders>, ReportError>;
+
+    /// Apply an editable projection to the complete set of eligible funds.
+    ///
+    /// # Errors
+    /// On storage failure, invalid projection or interruption.
+    fn fund_preview(
+        &self,
+        operator: crate::staff::StaffId,
+        budget: elzevir_domain::acquisitions::budget::BudgetId,
+        prefix: &str,
+        values: elzevir_domain::acquisitions::totals::FundValues,
+        definition: &studio::Definition,
+        amount: elzevir_domain::acquisitions::amount::Amount,
+    ) -> Result<Option<catalog::FundOrders<studio::Preview>>, ReportError>;
 
     /// Assigned circulation desks available to this Studio operator.
     ///
@@ -316,11 +333,14 @@ pub trait ReportReader: Send + Sync {
         lookup: catalog::HeadingLookup,
     ) -> Result<catalog::HeadingPage, ReportError>;
 
-    /// Registered language IDs with public names for the block editor.
+    /// Registered language or relator IDs with public names for the block editor.
     ///
     /// # Errors
     /// Returns an error if the institution's vocabulary cannot be read.
-    fn language_choices(&self) -> Result<Vec<catalog::LanguageChoice>, ReportError>;
+    fn term_choices(
+        &self,
+        vocabulary: elzevir_domain::catalog::Vocabulary,
+    ) -> Result<Vec<catalog::TermChoice>, ReportError>;
 
     /// Checks a SQL definition against an empty isolated inventory before import.
     fn accepts_inventory_sql(&self, sql: &str) -> bool;

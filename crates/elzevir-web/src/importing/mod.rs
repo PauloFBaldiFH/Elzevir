@@ -22,7 +22,7 @@ use elzevir_app::import::edits::Recipe;
 use elzevir_app::import::preview::{IssueKind, MAX_IMPORT_FILE_BYTES, MAX_PREVIEW_RECORDS};
 use elzevir_app::import_detection::{Evidence, ImportFormat};
 use elzevir_app::matching::{ItemAction, Matching, OnMatch};
-use elzevir_app::staff::{Permission, StaffId};
+use elzevir_app::staff::{Permission, StaffId, StaffIdentity};
 use elzevir_web_templates::{
     I18n, I18nError, ImportBatchLink, ImportChoice, ImportDetail, ImportDraft, ImportPage,
     ImportPreview, ImportReceipt, ImportSample, ImportUpload, ImportView, RecordBlocks,
@@ -38,7 +38,9 @@ use crate::session::ActiveSession;
 use crate::{AppState, render, staff::current_session};
 
 mod inspection;
+mod library;
 mod mixed;
+mod recipes;
 mod registration;
 mod relations;
 mod scoped;
@@ -65,6 +67,20 @@ impl Imports {
             portuguese: I18n::import_portuguese()?,
             receipts: Mutex::default(),
         })
+    }
+
+    /// Runs `command` as `operator` away from the request thread, for pages outside the
+    /// import page that read the operator's own batches (orders.md, item 15).
+    pub(crate) async fn run_as(
+        &self,
+        operator: StaffIdentity,
+        command: BatchCommand,
+    ) -> Result<BatchReply, BatchError> {
+        let port = Arc::clone(&self.port);
+        join(tokio::task::spawn_blocking(move || {
+            port.execute(&operator, command)
+        }))
+        .await
     }
 
     fn remember(&self, operator: StaffId, id: String, completion: Completion) {
@@ -276,6 +292,11 @@ pub(crate) fn routes() -> Router<AppState> {
             "/equipe/importar/{classe}/{id}/cancelar",
             post(scoped::cancel),
         )
+        .route(library::LIST, get(library::list))
+        .route(
+            "/equipe/acervo/importar/todos/{id}/cancelar",
+            post(library::cancel),
+        )
         .route(
             ROOT,
             get(home).merge(post(upload).layer(DefaultBodyLimit::max(MAX_UPLOAD_BYTES))),
@@ -293,6 +314,11 @@ pub(crate) fn routes() -> Router<AppState> {
             post(mixed::review).layer(DefaultBodyLimit::max(256 * 1024)),
         )
         .route("/equipe/acervo/importar/{id}", get(batch))
+        // The record's "Import origin" panel, beside its History.
+        .route(
+            "/equipe/acervo/instancia/{id}/origem",
+            get(crate::history::instance_origin),
+        )
         .route("/equipe/acervo/importar/modelo/{format}", get(model))
         .route("/equipe/acervo/importar/{id}/resultado", get(result))
         .route("/equipe/acervo/importar/{id}/regra", post(rule))
@@ -301,8 +327,17 @@ pub(crate) fn routes() -> Router<AppState> {
             post(relations::preview).layer(DefaultBodyLimit::max(256 * 1024)),
         )
         .route(
+            "/equipe/acervo/importar/{id}/receita",
+            get(recipes::download)
+                .merge(post(recipes::review).layer(DefaultBodyLimit::max(1024 * 1024))),
+        )
+        .route(
+            "/equipe/acervo/importar/{id}/receita/gravar",
+            post(recipes::write).layer(DefaultBodyLimit::max(1024 * 1024)),
+        )
+        .route(
             "/equipe/acervo/importar/{id}/inspecionar",
-            post(inspection::preview).layer(DefaultBodyLimit::max(4096)),
+            post(inspection::preview).layer(DefaultBodyLimit::max(256 * 1024)),
         )
         .route(
             "/equipe/acervo/importar/{id}/leitores",
@@ -347,7 +382,7 @@ async fn home(
             let t = session.translations(&state);
             let batches = batches
                 .into_iter()
-                .map(|batch| batch_link(t, batch))
+                .map(|batch| batch_link(&state, t, batch))
                 .collect();
             session.page(
                 &state,
@@ -706,13 +741,18 @@ async fn change(
         Ok(BatchReply::Cancelled) => Redirect::to(ROOT).into_response(),
         Ok(
             BatchReply::List(_)
+            | BatchReply::Library(_)
             | BatchReply::Completed(_)
             | BatchReply::Relations(_)
             | BatchReply::Registrations(_)
             | BatchReply::Movements(_)
             | BatchReply::Registration(_)
             | BatchReply::MixedReview(_)
-            | BatchReply::Inspection(_),
+            | BatchReply::Inspection(_)
+            | BatchReply::Recipe(_)
+            | BatchReply::RecipeWrite(_)
+            | BatchReply::StoredRecipe(_)
+            | BatchReply::Order(_),
         ) => session.error(
             &state,
             StatusCode::SERVICE_UNAVAILABLE,
@@ -970,7 +1010,7 @@ fn show_batch(
         .as_ref()
         .map(|inventory| archive_choices(t, inventory, recipe.archive.as_ref()));
     let columns = table.as_ref().and_then(crate::import_sheets::columns_view);
-    let link = batch_link(t, batch);
+    let link = batch_link(state, t, batch);
     // MARC edit rules apply only when no spreadsheet is selected.
     let rules = (table.is_none() && recipe.table.is_none() && format != "table")
         .then(|| crate::import_rules::rules(&recipe));
@@ -1117,7 +1157,20 @@ fn archive_kind(t: &I18n, kind: Kind) -> String {
     }
 }
 
-fn batch_link(t: &I18n, batch: BatchSummary) -> ImportBatchLink {
+/// The day the daily removal deletes a batch, in the library's time zone, as the
+/// language writes it.
+pub(super) fn removal_notice(
+    state: &AppState,
+    t: &I18n,
+    removal: Option<jiff::Timestamp>,
+) -> Option<String> {
+    removal.map(|at| {
+        let day = at.to_zoned(state.inner.config.time_zone.clone()).date();
+        t.get_with("import-removal", "date", &crate::patrons::shown(t, day))
+    })
+}
+
+fn batch_link(state: &AppState, t: &I18n, batch: BatchSummary) -> ImportBatchLink {
     let format = match batch.format.as_str() {
         "Iso2709" => "import-iso",
         "MarcXml" => "import-xml",
@@ -1128,7 +1181,7 @@ fn batch_link(t: &I18n, batch: BatchSummary) -> ImportBatchLink {
         "SourceSet" => "import-source-set",
         _ => "import-unknown",
     };
-    let state = match batch.state {
+    let label = match batch.state {
         BatchState::Preparing => "import-preparing",
         BatchState::Review => "import-review",
         BatchState::Ready => "import-ready",
@@ -1136,8 +1189,9 @@ fn batch_link(t: &I18n, batch: BatchSummary) -> ImportBatchLink {
         BatchState::Closed => "import-closed",
     };
     ImportBatchLink {
+        removal: removal_notice(state, t, batch.removal),
         id: batch.id,
-        label: format!("{} · {}", t.get(format), t.get(state)),
+        label: format!("{} · {}", t.get(format), t.get(label)),
     }
 }
 

@@ -13,12 +13,13 @@ use elzevir_app::reports::studio::{Definition, Predicate};
 use elzevir_app::staff::Permission;
 use serde::Deserialize;
 
-use super::{Input, access, screen};
+use super::{Input, access};
 use crate::{AppState, render};
 
 #[derive(Deserialize)]
 #[serde(rename_all = "snake_case")]
 enum Template {
+    FundOrders,
     Circulation,
     Patrons,
     Bibliographic,
@@ -31,12 +32,19 @@ enum Template {
     WorksByAgent,
     InstancesByAgent,
     ItemsByAgent,
+    WorksByRole,
+    InstancesByRole,
+    ItemsByRole,
+    WorksByRelatedWork,
+    InstancesByRelatedWork,
+    ItemsByRelatedWork,
     WorksByLanguage,
     InstancesByLanguage,
     ItemsByLanguage,
     Contributions,
     WorkSubjects,
     WorkLanguages,
+    WorkRelations,
     Subjects,
     Agents,
     OwningBranch,
@@ -67,7 +75,7 @@ async fn branches(state: &AppState) -> Result<Vec<(i64, String)>, StatusCode> {
 }
 
 pub(super) async fn list(State(state): State<AppState>, headers: HeaderMap) -> Response {
-    let (_, account) = match access(&state, &headers).await {
+    let (session, account) = match access(&state, &headers).await {
         Ok(pair) => pair,
         Err(response) => return *response,
     };
@@ -81,10 +89,14 @@ pub(super) async fn list(State(state): State<AppState>, headers: HeaderMap) -> R
     let mut operational = Vec::new();
     if state.budgets.is_some() && super::fund_orders::allowed(&account) {
         operational.push(("pedidos-por-fundo", "studio-fund-orders"));
+        operational.push(("modelo?template=fund_orders", "studio-fund-editor"));
     }
     if account.permissions.contains(&Permission::Circulation) {
         operational.push(("circulacao", "studio-circulation"));
         if super::circulation_access(&state, &account).await.is_ok() {
+            if super::guided::allowed(&session, &account) {
+                operational.push(("assistente", "studio-guided"));
+            }
             operational.push(("modelo?template=circulation", "studio-circulation-editor"));
             operational.push(("modelo?template=patrons", "studio-patrons-editor"));
         }
@@ -106,7 +118,7 @@ pub(super) async fn open(
     Query(query): Query<TemplateQuery>,
 ) -> Response {
     use InventorySource::{Bibliographic, Instances, Works};
-    use WorkRelation::{Agent, Language, Subject};
+    use WorkRelation::{Agent, Language, RelatedWork, Role, Subject};
 
     let (session, account) = match access(&state, &headers).await {
         Ok(pair) => pair,
@@ -116,10 +128,14 @@ pub(super) async fn open(
         return StatusCode::NOT_FOUND.into_response();
     }
     let t = &state.inner.i18n;
+    let all = |source, title| unfiltered_template(t.get(title), source);
     let by = |source, relation, title| membership_template(t.get(title), source, relation);
     let input = match query.template {
         kind @ (Template::OwningBranch | Template::HoldingBranch) => {
             branch_template(&state, kind, query.branch).await
+        }
+        Template::FundOrders => {
+            unfiltered_template(t.get("studio-fund-balances"), BlockSource::FundOrders)
         }
         kind @ (Template::Circulation | Template::Patrons) => {
             if let Err(status) = super::circulation_access(&state, &account).await {
@@ -130,16 +146,7 @@ pub(super) async fn open(
             } else {
                 (BranchSource::Circulation, "studio-circulation-compare")
             };
-            Ok(Input {
-                name: t.get(title),
-                definition: serde_json::json!({
-                    "version": source as u8,
-                    "columns": BlockSource::Assigned(source).fields(),
-                    "filter": null
-                })
-                .to_string(),
-                ..Input::default()
-            })
+            unfiltered_template(t.get(title), BlockSource::Assigned(source))
         }
         Template::Bibliographic => bibliographic_template(t.get("studio-template-bibliographic")),
         Template::WorksBySubject => by(Works, Subject, "studio-template-subject-works"),
@@ -148,6 +155,16 @@ pub(super) async fn open(
         Template::WorksByAgent => by(Works, Agent, "studio-template-agent-works"),
         Template::InstancesByAgent => by(Instances, Agent, "studio-template-agent-instances"),
         Template::ItemsByAgent => by(Bibliographic, Agent, "studio-template-agent-items"),
+        Template::WorksByRole => by(Works, Role, "studio-template-role-works"),
+        Template::InstancesByRole => by(Instances, Role, "studio-template-role-instances"),
+        Template::ItemsByRole => by(Bibliographic, Role, "studio-template-role-items"),
+        Template::WorksByRelatedWork => by(Works, RelatedWork, "studio-template-related-works"),
+        Template::InstancesByRelatedWork => {
+            by(Instances, RelatedWork, "studio-template-related-instances")
+        }
+        Template::ItemsByRelatedWork => {
+            by(Bibliographic, RelatedWork, "studio-template-related-items")
+        }
         Template::WorksByLanguage => by(Works, Language, "studio-template-language-works"),
         Template::InstancesByLanguage => {
             by(Instances, Language, "studio-template-language-instances")
@@ -159,23 +176,14 @@ pub(super) async fn open(
         Template::WorksWithoutItems => {
             without_children_template(t.get("studio-template-works"), Works)
         }
-        Template::WorkSubjects => unfiltered_template(
-            t.get("studio-template-assignments"),
-            InventorySource::WorkSubjects,
-        ),
-        Template::WorkLanguages => unfiltered_template(
-            t.get("studio-template-languages"),
-            InventorySource::WorkLanguages,
-        ),
-        Template::Subjects => {
-            unfiltered_template(t.get("studio-template-subjects"), InventorySource::Subjects)
-        }
-        Template::Agents => {
-            unfiltered_template(t.get("studio-template-agents"), InventorySource::Agents)
-        }
-        Template::Contributions => unfiltered_template(
-            t.get("studio-template-contributions"),
+        Template::WorkSubjects => all(InventorySource::WorkSubjects, "studio-template-assignments"),
+        Template::WorkRelations => all(InventorySource::WorkRelations, "studio-template-relations"),
+        Template::WorkLanguages => all(InventorySource::WorkLanguages, "studio-template-languages"),
+        Template::Subjects => all(InventorySource::Subjects, "studio-template-subjects"),
+        Template::Agents => all(InventorySource::Agents, "studio-template-agents"),
+        Template::Contributions => all(
             InventorySource::Contributions,
+            "studio-template-contributions",
         ),
         Template::InstancesWithoutItems => {
             without_children_template(t.get("studio-template-instances"), Instances)
@@ -196,7 +204,10 @@ pub(super) async fn open(
         Ok(input) => input,
         Err(status) => return status.into_response(),
     };
-    let page = screen(&state, &session, &account, &input);
+    let page = match super::editor(&state, &session, &account, &input).await {
+        Ok(page) => page,
+        Err(status) => return status.into_response(),
+    };
     ([(header::CACHE_CONTROL, "no-store")], render(&page)).into_response()
 }
 
@@ -241,7 +252,8 @@ fn bibliographic_template(name: String) -> Result<Input, StatusCode> {
     )
 }
 
-fn unfiltered_template(name: String, source: InventorySource) -> Result<Input, StatusCode> {
+fn unfiltered_template(name: String, source: impl Into<BlockSource>) -> Result<Input, StatusCode> {
+    let source = source.into();
     block_template(name, source, source.fields().to_vec(), None)
 }
 
@@ -263,24 +275,36 @@ fn membership_template(
         name,
         source,
         source.fields().to_vec(),
-        Some(relation.predicate(":value".into())),
+        Some(
+            relation
+                .predicate(":value".into())
+                .ok_or(StatusCode::INTERNAL_SERVER_ERROR)?,
+        ),
     )
 }
 
 fn block_template(
     name: String,
-    source: InventorySource,
+    source: impl Into<BlockSource>,
     columns: Vec<Field>,
     filter: Option<Predicate>,
 ) -> Result<Input, StatusCode> {
+    let source = source.into();
     let blocks = Definition {
-        version: source as u8,
+        version: match source {
+            BlockSource::FundOrders => BlockSource::FUND_VERSION,
+            BlockSource::Assigned(branch) => branch as u8,
+            BlockSource::Inventory(inventory) => inventory as u8,
+        },
         columns,
         filter,
     };
     Ok(Input {
         name,
-        sql: blocks.sql().ok_or(StatusCode::INTERNAL_SERVER_ERROR)?,
+        sql: match source {
+            BlockSource::Inventory(_) => blocks.sql().ok_or(StatusCode::INTERNAL_SERVER_ERROR)?,
+            BlockSource::Assigned(_) | BlockSource::FundOrders => String::new(),
+        },
         definition: serde_json::to_string(&blocks)
             .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?,
         ..Input::default()

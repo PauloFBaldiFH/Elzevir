@@ -3,7 +3,7 @@
 //! Other valid SQL remains in the SQL editor and can still be run.
 
 use super::catalog::{
-    Field, INTEGER_AGGREGATES, IntegerComparison, InventorySource, MembershipOperand, WorkRelation,
+    Field, FieldComparison, INTEGER_AGGREGATES, InventorySource, MembershipOperand, WorkRelation,
 };
 use super::studio::{Definition, Predicate};
 
@@ -298,22 +298,23 @@ impl<'a> Tokens<'a> {
             let (list, rest) = self.0.split_once(')').ok_or(ConversionError::Filter)?;
             MembershipOperand::parse(list).ok_or(ConversionError::Filter)?;
             self.0 = rest;
-            return Ok(relation.predicate(list.trim().to_owned()));
+            return relation
+                .predicate(list.trim().to_owned())
+                .ok_or(ConversionError::Filter);
         }
         let field = self.peek_field(source).ok_or(ConversionError::Filter)?;
         self.next();
         if source.nullable(field) && self.consume("is") {
             let op = if self.consume("not") {
-                IntegerComparison::IS_NOT_NULL
+                FieldComparison::IS_NOT_NULL
             } else {
-                IntegerComparison::IS_NULL
+                FieldComparison::IS_NULL
             };
             self.require("null", ConversionError::Filter)?;
             return Ok((op.build)(field));
         }
         let op = self.peek().ok_or(ConversionError::Filter)?;
-        let predicate =
-            IntegerComparison::parse(op, source, field).ok_or(ConversionError::Filter)?;
+        let predicate = FieldComparison::parse(op, source, field).ok_or(ConversionError::Filter)?;
         self.next();
         self.require(":value", ConversionError::Parameter)?;
         Ok(predicate)

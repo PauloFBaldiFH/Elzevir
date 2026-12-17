@@ -11,6 +11,7 @@ use axum::extract::{Path, Query, State};
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Redirect, Response};
 use elzevir_app::baskets::{BasketId, StoredBasket};
+use elzevir_app::order_line_items::{OrderItems, made_on_ordering};
 use elzevir_app::order_lines::{
     FromSuggestion, FundCheck, FundWarned, LineChangeRefusal, LineCommand, LineId, LineOrder,
     LineOutput, LinesError, OrderLines, StoredLine,
@@ -18,6 +19,7 @@ use elzevir_app::order_lines::{
 use elzevir_app::purchase_suggestions::SuggestionId;
 use elzevir_app::suggestion_cost::CostChoices;
 use elzevir_domain::acquisitions::amount::{Amount, DecimalMark};
+use elzevir_domain::acquisitions::basket::ItemsMade;
 use elzevir_domain::acquisitions::basket_totals::{LineSum, Sums, basket_totals, line_total};
 use elzevir_domain::acquisitions::currency::CurrencyCode;
 use elzevir_domain::acquisitions::fund::FundId;
@@ -25,12 +27,13 @@ use elzevir_domain::acquisitions::order_line::{LineDraft, LineRefusal, LineStatu
 use elzevir_domain::acquisitions::purchasing::Purchasing;
 use elzevir_domain::acquisitions::rate::{Discount, TaxRate};
 use elzevir_domain::acquisitions::totals::{FundWarning, PriceRounding};
+use elzevir_domain::barcode::AutoBarcode;
 use elzevir_domain::catalog::InstanceId;
 use elzevir_domain::suggestion::SuggestionStatus;
 use elzevir_web_templates::{
     BasketFact, BasketSumsRow, BasketTotalsView, I18n, Notice, OrderLineChoice, OrderLineDuplicate,
-    OrderLineForm, OrderLineRemoval, OrderLineRow, StaffOrderLine, StaffOrderLinePick,
-    SuggestionChoice,
+    OrderLineForm, OrderLineItems, OrderLineRemoval, OrderLineRow, StaffOrderLine,
+    StaffOrderLinePick, SuggestionChoice,
 };
 use jiff::civil::Date;
 use serde::Deserialize;
@@ -39,6 +42,7 @@ use crate::baskets::{Opened, basket_page, blocking, manages, open, stored_basket
 use crate::budgets::{amount_field, amount_text, balance_text, decimal_mark};
 use crate::circulation::{now, ok, refused};
 use crate::currencies::shown_rate;
+use crate::order_line_items::{self, ItemsTyped};
 use crate::order_line_record::{TypedRecord, duplicates, field_of};
 use crate::patrons::shown;
 use crate::security::tokens_match;
@@ -64,8 +68,35 @@ const MAX_FIELDS: usize = 40;
 
 /// The library's rounding of unit prices and the tax value (item 16; Koha:
 /// `OrderPriceRounding`).
-fn rounding(state: &AppState) -> PriceRounding {
+pub(crate) fn rounding(state: &AppState) -> PriceRounding {
     state.inner.config.fund_values.rounding
+}
+
+/// How the copies of a line are numbered and dated.
+#[derive(Debug, Clone, Copy)]
+struct ItemsFormat {
+    auto_barcode: AutoBarcode,
+    today: Date,
+}
+
+/// The line the form asks for, with its Items (item 18); the barcode format in force is
+/// read only when the form has the Items' fields.
+async fn posted_order(state: &AppState, posted: &Posted) -> Result<LineOrder, Refusal> {
+    let order = posted.order(decimal_mark(&state.inner.i18n), include_tax(state))?;
+    let auto_barcode = if posted.items.posted() {
+        // When the catalog settings cannot be read the file's format numbers them; the
+        // writer still refuses a barcode another Item has.
+        crate::catalog_settings::auto_barcode(state)
+            .await
+            .unwrap_or(state.inner.config.auto_barcode)
+    } else {
+        AutoBarcode::Off
+    };
+    let format = ItemsFormat {
+        auto_barcode,
+        today: today(state),
+    };
+    posted.with_items(order, state.inner.config.items_made, format)
 }
 
 /// Whether the library sums its funds with tax (budgets.md, item 19).
@@ -84,7 +115,7 @@ pub(crate) fn new_line_of(id: BasketId) -> String {
 }
 
 /// The lines port; the answer that ends the request when the library keeps no lines.
-fn lines_of(state: &AppState) -> Result<Arc<dyn OrderLines>, Box<Response>> {
+pub(crate) fn lines_of(state: &AppState) -> Result<Arc<dyn OrderLines>, Box<Response>> {
     state
         .order_lines
         .clone()
@@ -198,6 +229,7 @@ impl From<LineChangeRefusal> for Refusal {
             | LineChangeRefusal::FundNotYours
             | LineChangeRefusal::FundClosed => "fund",
             LineChangeRefusal::UnknownCurrency => "currency",
+            LineChangeRefusal::Items(items) => order_line_items::refused_field(items),
             LineChangeRefusal::FundWarned(warned) => {
                 return Self {
                     warned: Some(warned),
@@ -241,6 +273,8 @@ struct Posted {
     confirmed: bool,
     /// Whether the staff member chose "Save anyway" over the fund's warnings (item 17).
     fund_confirmed: bool,
+    /// The fields of the Items the line makes on ordering (item 18).
+    items: ItemsTyped,
 }
 
 /// `text` as an amount; empty is `None`.
@@ -265,7 +299,7 @@ impl Posted {
         }
         let mut posted = Self::default();
         for (name, value) in pairs {
-            if posted.typed.read(&name, &value) {
+            if posted.typed.read(&name, &value) || posted.items.read(&name, &value) {
                 continue;
             }
             let text = match name.as_str() {
@@ -377,6 +411,32 @@ impl Posted {
     /// # Errors
     /// The first field the form could not read.
     fn order(&self, mark: DecimalMark, include_tax: bool) -> Result<LineOrder, Refusal> {
+        self.terms_order(mark, include_tax)
+    }
+
+    /// `order` with the Items the line makes now: the basket's moment, or else the
+    /// `library`'s, decides in the writer (item 18).
+    ///
+    /// # Errors
+    /// The Items' branch or policy is missing.
+    fn with_items(
+        &self,
+        order: LineOrder,
+        library: ItemsMade,
+        format: ItemsFormat,
+    ) -> Result<LineOrder, Refusal> {
+        let copies = self
+            .items
+            .copies(format.auto_barcode, format.today)
+            .map_err(|field| Refusal::new(field, "receive-items-required"))?;
+        Ok(LineOrder {
+            items: OrderItems::Checked { library, copies },
+            ..order
+        })
+    }
+
+    /// The fund, currency and terms of the form.
+    fn terms_order(&self, mark: DecimalMark, include_tax: bool) -> Result<LineOrder, Refusal> {
         let fund = self
             .fund
             .trim()
@@ -415,6 +475,8 @@ impl Posted {
             } else {
                 FundCheck::Warn { include_tax }
             },
+            // The form's Item fields come with the next part (item 18).
+            items: OrderItems::Unchecked,
             terms: LineDraft {
                 quantity,
                 list_price,
@@ -485,6 +547,7 @@ fn form(t: &I18n, action: String, posted: &Posted, choices: &CostChoices) -> Ord
         duplicates: Vec::new(),
         confirmed: posted.confirmed,
         fund_warnings: Vec::new(),
+        items: None,
     }
 }
 
@@ -562,7 +625,7 @@ fn facts(t: &I18n, line: &StoredLine, choices: &CostChoices) -> Vec<BasketFact> 
 }
 
 /// The line a page shows: a new one for a record, or a stored one.
-enum Shown {
+pub(crate) enum Shown {
     New {
         basket: StoredBasket,
         record: InstanceId,
@@ -594,6 +657,11 @@ async fn line_page(
         Shown::New { basket, .. } | Shown::NewRecord { basket, .. } => (basket, None),
         Shown::Stored { basket, line } => (basket, Some(&**line)),
     };
+    let (cancel, cancelled) =
+        match crate::order_line_cancel::cancelling(t, opened, &lines, basket, line).await {
+            Ok(part) => part,
+            Err(response) => return *response,
+        };
     let staff = opened.session.identity.id;
     let kept = line.map(|line| (line.fund, line.currency));
     let choices = match blocking(move || {
@@ -634,6 +702,12 @@ async fn line_page(
         }
         form
     });
+    if let Some(form) = form.as_mut() {
+        match items_part(state, basket, line, posted.as_ref()).await {
+            Ok(items) => form.items = items,
+            Err(response) => return *response,
+        }
+    }
     // The fund's warnings ask for a choice; nothing in the form is wrong.
     let warned = refusal.and_then(|refusal| refusal.warned);
     if let Some(refusal) = refusal {
@@ -645,18 +719,14 @@ async fn line_page(
             }
         }
     }
-    if !changes {
-        notices.push(Notice {
-            text: t.get("order-line-read-only"),
-            refused: false,
-        });
-    }
+    read_only(t, changes, &mut notices);
+    let claimed = crate::late_orders::claim_facts(state, line.map(|line| line.id)).await;
     let (heading, facts, remove) = match &shown {
         Shown::New { title, .. } => (title.clone(), Vec::new(), None),
         Shown::NewRecord { .. } => (t.get("order-record-heading"), Vec::new(), None),
         Shown::Stored { line, .. } => (
             line.title.clone(),
-            facts(t, line, &choices),
+            [facts(t, line, &choices), cancelled, claimed].concat(),
             changes.then(|| OrderLineRemoval {
                 action: format!("{}/remover", line_page_of(line.id)),
                 row_version: line.row_version,
@@ -674,6 +744,7 @@ async fn line_page(
         facts,
         form,
         remove,
+        cancel,
     });
     if refusal && warned.is_none() && response.status() == StatusCode::OK {
         *response.status_mut() = StatusCode::UNPROCESSABLE_ENTITY;
@@ -681,8 +752,64 @@ async fn line_page(
     response
 }
 
+/// Says why the form is not shown, to staff who may not change the line.
+fn read_only(t: &I18n, changes: bool, notices: &mut Vec<Notice>) {
+    if !changes {
+        notices.push(Notice {
+            text: t.get("order-line-read-only"),
+            refused: false,
+        });
+    }
+}
+
+/// The page of stored line `id`, read again, with `notices`; for the cancel form.
+pub(crate) async fn stored_line_page(
+    state: &AppState,
+    opened: &Opened,
+    lines: Arc<dyn OrderLines>,
+    id: LineId,
+    notices: Vec<Notice>,
+) -> Response {
+    match stored_line(opened, &lines, id).await {
+        Ok(shown) => line_page(state, opened, lines, shown, None, notices, None).await,
+        Err(response) => *response,
+    }
+}
+
+/// The Items' part of a line's form, when `basket` makes them on ordering (item 18):
+/// the catalog's places, the barcode format in force and what `line` made.
+async fn items_part(
+    state: &AppState,
+    basket: &StoredBasket,
+    line: Option<&StoredLine>,
+    posted: Option<&Posted>,
+) -> Result<Option<OrderLineItems>, Box<Response>> {
+    let makes_items = made_on_ordering(
+        basket.basket.items_made,
+        state.inner.config.items_made,
+        basket.basket.standing,
+    );
+    if !makes_items {
+        return Ok(None);
+    }
+    let made = line.map_or((0, None), |line| (line.items, line.instance));
+    let catalog = Arc::clone(&state.inner.opac.catalog);
+    let codes = blocking(move || catalog.codes()).await?;
+    let auto_barcode = crate::catalog_settings::auto_barcode(state).await?;
+    let typed = posted
+        .map(|posted| posted.items.clone())
+        .unwrap_or_default();
+    Ok(Some(order_line_items::fields(
+        &state.inner.i18n,
+        &codes,
+        &typed,
+        made,
+        auto_barcode,
+    )))
+}
+
 /// Sends `command` as the operator; the writer's answer.
-async fn send(
+pub(crate) async fn send(
     opened: &Opened,
     lines: &Arc<dyn OrderLines>,
     command: LineCommand,
@@ -722,7 +849,7 @@ async fn record(lines: &Arc<dyn OrderLines>, id: InstanceId) -> Result<String, B
 
 /// The operator, the lines and basket `id`, which they may add lines to; the answer that
 /// ends the request otherwise.
-async fn open_basket(
+pub(crate) async fn open_basket(
     state: &AppState,
     headers: &HeaderMap,
     id: i64,
@@ -914,7 +1041,7 @@ async fn add_with_record(
     let mut found = Vec::new();
     let refusal = match (
         posted.typed.short().record(),
-        posted.order(decimal_mark(&state.inner.i18n), include_tax(state)),
+        posted_order(state, &posted).await,
     ) {
         (Err(errors), _) => errors
             .first()
@@ -938,7 +1065,14 @@ async fn add_with_record(
                         return Redirect::to(&format!("{}?salvo=1", line_page_of(id)))
                             .into_response();
                     }
-                    Ok(Ok(LineOutput::Removed(_))) => return unavailable(),
+                    Ok(Ok(
+                        LineOutput::Removed(_)
+                        | LineOutput::Cancelled(_)
+                        | LineOutput::CancelReasonChanged
+                        | LineOutput::Transferred(_),
+                    )) => {
+                        return unavailable();
+                    }
                     Ok(Err(refusal)) => Some(Refusal::from(refusal)),
                     Err(response) => return *response,
                 }
@@ -1061,7 +1195,7 @@ pub(crate) async fn add(
         Ok(title) => title,
         Err(response) => return *response,
     };
-    let refusal = match posted.order(decimal_mark(&state.inner.i18n), include_tax(&state)) {
+    let refusal = match posted_order(&state, &posted).await {
         Ok(order) => {
             let command = LineCommand::Add {
                 basket: basket.id,
@@ -1075,7 +1209,14 @@ pub(crate) async fn add(
                 Ok(Ok(LineOutput::Saved { id, .. })) => {
                     return Redirect::to(&format!("{}?salvo=1", line_page_of(id))).into_response();
                 }
-                Ok(Ok(LineOutput::Removed(_))) => return unavailable(),
+                Ok(Ok(
+                    LineOutput::Removed(_)
+                    | LineOutput::Cancelled(_)
+                    | LineOutput::CancelReasonChanged
+                    | LineOutput::Transferred(_),
+                )) => {
+                    return unavailable();
+                }
                 Ok(Err(refusal)) => Refusal::from(refusal),
                 Err(response) => return *response,
             }
@@ -1108,7 +1249,7 @@ pub(crate) struct LineParams {
 
 /// The operator, the lines, line `id` and its basket; the answer that ends the request
 /// otherwise.
-async fn open_line(
+pub(crate) async fn open_line(
     state: &AppState,
     headers: &HeaderMap,
     id: i64,
@@ -1175,7 +1316,7 @@ pub(crate) async fn save(
         return StatusCode::BAD_REQUEST.into_response();
     };
     let id = LineId(id);
-    let refusal = match posted.order(decimal_mark(&state.inner.i18n), include_tax(&state)) {
+    let refusal = match posted_order(&state, &posted).await {
         Ok(order) => {
             let command = LineCommand::Edit {
                 id,
@@ -1462,6 +1603,7 @@ mod tests {
             received: 0,
             creator: None,
             created_on: jiff::civil::date(2027, 1, 1),
+            items: 0,
         }
     }
 }

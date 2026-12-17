@@ -75,6 +75,17 @@ export by a recognizable code while keeping free text and the terms table
 outside the SQL connection. The integer parameter still filters by local ID.
 Both editors reject numeric operations on the code.
 
+The Work relationship projection derives its text from the closed set of
+BIBFRAME properties on `WorkRelationKind`. Unknown numbers yield NULL and
+stay available in the integer kind column. No free text from either Work
+enters the isolated connection.
+
+When a relationship filter declares two target fields, its operands form
+one ordered pair. This covers both Agent and role on one contribution
+and target Work and kind on one outgoing link. The snapshot tests both
+values on a single row. The isolated query receives only matched keys
+scoped to the predicate. Independent matches could cross unrelated rows.
+
 ## Technical references
 
 - [Authorization during preparation](https://sqlite.org/c3ref/set_authorizer.html)

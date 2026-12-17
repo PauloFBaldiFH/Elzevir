@@ -84,8 +84,13 @@ pub enum SerialCause {
     AlertWithoutPatron,
     /// An earlier alert of the same patron asks for the same subscription.
     RepeatedAlert,
-    /// The alert's patron was anonymized after the switch, which removes the request.
+    /// The alert's patron was anonymized after the switch, which removes the request; for
+    /// a routing list place, anonymizing removes the patron from every list.
     PatronAnonymized,
+    /// The routing list place names no patron (item 29).
+    PlaceWithoutPatron,
+    /// The routing list place comes after the most places a list holds.
+    PastListLimit,
 }
 
 /// What a serials row needs that may not be in the Elzevir.

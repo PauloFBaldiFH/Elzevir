@@ -6,11 +6,13 @@ use std::time::{Duration, Instant};
 
 use elzevir_app::authority_search::AuthorityClass;
 use elzevir_app::reports::catalog::{
-    BlockSource, FieldType, HeadingChoice, HeadingLookup, HeadingPage, INTEGER_AGGREGATES,
-    InventorySource, LanguageChoice, MAX_OPERANDS, MembershipOperand, WorkRelation,
+    BlockSource, FieldType, FundOrder, HeadingChoice, HeadingLookup, HeadingPage,
+    INTEGER_AGGREGATES, InventorySource, MAX_OPERANDS, MembershipKey, MembershipOperand,
+    TermChoice, WorkRelation,
 };
 use elzevir_app::reports::studio::{Cell, Definition, Field, PageCursor, Preview, PreviewError};
-use elzevir_domain::catalog::Vocabulary;
+use elzevir_domain::acquisitions::{amount::Amount, totals::Balance};
+use elzevir_domain::catalog::{Vocabulary, WorkRelationKind};
 use rusqlite::hooks::{AuthAction, AuthContext, Authorization};
 use rusqlite::limits::Limit;
 use rusqlite::types::{Value, ValueRef};
@@ -95,15 +97,15 @@ pub(super) fn heading_choices(
 
 /// The unique vocabulary/code index bounds the result to one ID per public code.
 /// This fixed read never copies local labels or runs a staff query.
-pub(super) fn language_choices(db: &Connection) -> Result<Vec<LanguageChoice>> {
+pub(super) fn term_choices(db: &Connection, vocabulary: Vocabulary) -> Result<Vec<TermChoice>> {
     let mut stmt = db.prepare_cached(
         "SELECT id, code FROM terms WHERE vocabulary=?1 AND id>0 AND octet_length(code)=3 ORDER BY code",
     )?;
-    let mut rows = stmt.query([Vocabulary::Language.code()])?;
+    let mut rows = stmt.query([vocabulary.code()])?;
     let mut choices = Vec::new();
     while let Some(row) = rows.next()? {
         if let Ok(code) = row.get_ref(1)?.as_str()
-            && let Some(choice) = LanguageChoice::from_term(row.get(0)?, code)
+            && let Some(choice) = TermChoice::from_term(vocabulary, row.get(0)?, code)
         {
             choices.push(choice);
         }
@@ -155,6 +157,10 @@ pub(super) fn sample_after(
             EXISTS(SELECT 1 FROM work_subjects w WHERE w.subject_id=e.id) FROM subjects e",
         InventorySource::WorkSubjects => "SELECT e.work_id, e.position, e.subject_id, s.thesaurus, s.uncontrolled
             FROM work_subjects e JOIN subjects s ON s.id=e.subject_id",
+        // Keep the original kind and also decode it into the public property name below.
+        InventorySource::WorkRelations => "SELECT e.work_id, e.position, e.kind, e.related_work_id, e.kind,
+            EXISTS(SELECT 1 FROM instances n JOIN items i ON i.instance_id=n.id WHERE n.work_id=e.related_work_id)
+            FROM work_relations e",
         InventorySource::WorkLanguages => "SELECT e.work_id, e.position, e.language,
             CASE WHEN octet_length(t.code)=3 THEN t.code END,
             NOT EXISTS(SELECT 1 FROM work_languages earlier
@@ -186,6 +192,12 @@ pub(super) fn sample_after(
             values.push(match (field.field_type(), row.get_ref(index)?) {
                 (_, ValueRef::Null) => Value::Null,
                 (FieldType::Integer, ValueRef::Integer(n)) => Value::Integer(n),
+                (FieldType::RelationProperty, ValueRef::Integer(kind)) => u8::try_from(kind)
+                    .ok()
+                    .and_then(WorkRelationKind::from_code)
+                    .map_or(Value::Null, |kind| {
+                        Value::Text(kind.bibframe_property().into())
+                    }),
                 (FieldType::LanguageCode, value) => match value.as_str() {
                     Ok(code) if elzevir_app::editing::is_language_code(code) => {
                         Value::Text(code.into())
@@ -200,12 +212,12 @@ pub(super) fn sample_after(
     .collect()
 }
 
-type MembershipMatches = HashMap<WorkRelation, HashSet<(i64, i64)>>;
+type MembershipMatches = HashMap<WorkRelation, HashSet<(i64, MembershipKey<i64>)>>;
 
 /// Only references in validated calls may cause Work relationships to be copied.
 pub(super) struct QueryPlan {
     pub(super) source: InventorySource,
-    operands: Vec<(WorkRelation, MembershipOperand)>,
+    operands: Vec<(WorkRelation, MembershipKey<MembershipOperand>)>,
 }
 
 pub(super) struct Sample {
@@ -243,20 +255,18 @@ impl QueryPlan {
                 .collect();
             let parents = serde_json::json!(works).to_string();
             for &relation in self.source.work_relations() {
-                let ids: BTreeSet<_> = self
+                let ids: Vec<_> = self
                     .operands
                     .iter()
                     .filter(|(kind, _)| *kind == relation)
-                    .map(|(_, operand)| match operand {
-                        MembershipOperand::Parameter => value,
-                        MembershipOperand::Id(id) => *id,
-                    })
+                    .map(|(_, key)| key.bind(value))
                     .collect();
                 if ids.is_empty() {
                     continue;
                 }
                 let requested = serde_json::json!(ids).to_string();
                 let language = Vocabulary::Language.code();
+                let role = Vocabulary::Relator.code();
                 let mut params: Vec<&dyn rusqlite::ToSql> = vec![&parents, &requested];
                 // Across all relationships, at most 1,000 parents x 16 requested IDs.
                 // Only fixed existence probes run on the catalog connection.
@@ -273,6 +283,26 @@ impl QueryPlan {
                         "SELECT 1 FROM contributions
                         WHERE work_id=w.value AND agent_id=r.value AND is_primary=1"
                     }
+                    WorkRelation::Role => {
+                        params.push(&role);
+                        "SELECT 1 FROM contributions c JOIN terms t ON t.id=c.role
+                         WHERE c.work_id=w.value AND c.role=r.value AND t.vocabulary=?3"
+                    }
+                    WorkRelation::Contribution => {
+                        params.push(&role);
+                        "SELECT 1 FROM contributions c JOIN terms t ON t.id=c.role
+                         WHERE c.work_id=w.value AND c.agent_id=json_extract(r.value,'$[0]')
+                         AND c.role=json_extract(r.value,'$[1]') AND t.vocabulary=?3"
+                    }
+                    WorkRelation::WorkLink => {
+                        "SELECT 1 FROM work_relations
+                         WHERE work_id=w.value AND related_work_id=json_extract(r.value,'$[0]')
+                         AND kind=json_extract(r.value,'$[1]')"
+                    }
+                    WorkRelation::RelatedWork => {
+                        "SELECT 1 FROM work_relations
+                         WHERE work_id=w.value AND related_work_id=r.value"
+                    }
                     WorkRelation::Language => {
                         params.push(&language);
                         "SELECT 1 FROM work_languages l JOIN terms t ON t.id=l.language
@@ -280,11 +310,15 @@ impl QueryPlan {
                     }
                 };
                 let mut stmt = db.prepare(&format!(
-                    "SELECT w.value,r.value FROM json_each(?1) w CROSS JOIN json_each(?2) r
+                    "SELECT w.value,r.key FROM json_each(?1) w CROSS JOIN json_each(?2) r
                      WHERE EXISTS({lookup})"
                 ))?;
-                let pairs =
-                    stmt.query_map(params.as_slice(), |row| Ok((row.get(0)?, row.get(1)?)))?;
+                // json_each returns the array index, preserving each requested key intact.
+                let pairs = stmt.query_map(params.as_slice(), |row| {
+                    let index = usize::from(row.get::<_, u8>(1)?);
+                    let key = ids.get(index).ok_or(Error::InvalidQuery)?;
+                    Ok((row.get(0)?, *key))
+                })?;
                 matches.insert(relation, pairs.collect::<Result<_>>()?);
             }
         }
@@ -398,7 +432,7 @@ fn authorize(source: BlockSource, ctx: AuthContext<'_>) -> Authorization {
                     .fields()
                     .iter()
                     .any(|field| field.name().eq_ignore_ascii_case(column_name))
-                || (matches!(source, BlockSource::Assigned(_))
+                || (!matches!(source, BlockSource::Inventory(_))
                     && column_name.eq_ignore_ascii_case("rowid"))
         }
         AuthAction::Function { function_name } => {
@@ -428,12 +462,16 @@ fn isolate(
         let pairs = matches.remove(&relation).unwrap_or_default();
         db.create_scalar_function(
             relation.name(),
-            -1,
+            if relation.requires_pair() { 3 } else { -1 },
             rusqlite::functions::FunctionFlags::SQLITE_DETERMINISTIC,
             move |ctx| {
                 let work: i64 = ctx.get(0)?;
+                if relation.requires_pair() {
+                    let key = MembershipKey::Pair([ctx.get(1)?, ctx.get(2)?]);
+                    return Ok(pairs.contains(&(work, key)));
+                }
                 for index in 1..ctx.len() {
-                    if pairs.contains(&(work, ctx.get(index)?)) {
+                    if pairs.contains(&(work, MembershipKey::Id(ctx.get(index)?))) {
                         return Ok(true);
                     }
                 }
@@ -454,7 +492,8 @@ fn isolate(
             };
             let storage = match field.field_type() {
                 FieldType::Integer => "INTEGER",
-                FieldType::LanguageCode | FieldType::Text => "TEXT",
+                FieldType::Amount => "BLOB",
+                FieldType::LanguageCode | FieldType::RelationProperty | FieldType::Text => "TEXT",
             };
             format!("{} {storage} {constraint}", field.name())
         })
@@ -462,7 +501,7 @@ fn isolate(
         .join(", ");
     let key = match source {
         BlockSource::Inventory(source) => format!(", PRIMARY KEY ({})", source.key_sql()),
-        BlockSource::Assigned(_) => String::new(),
+        BlockSource::Assigned(_) | BlockSource::FundOrders => String::new(),
     };
     db.execute_batch(&format!(
         "PRAGMA temp_store=MEMORY; PRAGMA trusted_schema=OFF;
@@ -690,13 +729,68 @@ pub(super) fn branch_preview<Row: elzevir_app::reports::BranchTotal>(
     execute(&rows, &sql, value, source, MembershipMatches::new())
 }
 
+// SQLite compares blobs bytewise. Flip the sign bit and store big-endian so
+// comparisons preserve the full signed i128 order, even above i64::MAX.
+fn amount_key(millionths: i128) -> Value {
+    Value::Blob((millionths ^ i128::MIN).to_be_bytes().to_vec())
+}
+
+fn read_amount(key: &[u8]) -> Result<Balance> {
+    let units = i128::from_be_bytes(key.try_into().map_err(|_| Error::InvalidQuery)?) ^ i128::MIN;
+    Ok(Balance::from_millionths(units))
+}
+
+pub(super) fn fund_preview(
+    lines: Vec<FundOrder>,
+    definition: &Definition,
+    amount: Amount,
+) -> Result<Preview> {
+    let sql = definition.fund_sql().ok_or(Error::InvalidQuery)?;
+    let mut bytes = 0;
+    let mut rows = Vec::new();
+    for line in lines {
+        let mut row = Vec::new();
+        for field in BlockSource::FundOrders.fields() {
+            let cell = match field {
+                Field::FundCode => Value::Text(line.code.clone()),
+                Field::FundName => Value::Text(line.name.clone()),
+                Field::AllocatedAmount => amount_key(line.allocated.millionths().into()),
+                Field::OrderedAmount => amount_key(line.totals.ordered.millionths()),
+                Field::SpentAmount => amount_key(line.totals.spent.millionths()),
+                Field::AvailableAmount => {
+                    amount_key(line.totals.available(line.allocated).millionths())
+                }
+                _ => return Err(Error::InvalidQuery),
+            };
+            bytes += match &cell {
+                Value::Text(s) => s.len(),
+                Value::Blob(b) => b.len(),
+                _ => return Err(Error::InvalidQuery),
+            };
+            row.push(cell);
+        }
+        if rows.len() == ROW_LIMIT || bytes > BYTE_LIMIT {
+            return Err(Error::InvalidQuery);
+        }
+        rows.push(row);
+    }
+    execute(
+        &rows,
+        &sql,
+        amount_key(amount.millionths().into()),
+        BlockSource::FundOrders,
+        MembershipMatches::new(),
+    )
+}
+
 fn execute(
     items: &[SourceRow],
     sql: &str,
-    value: i64,
+    value: impl rusqlite::ToSql,
     source: impl Into<BlockSource>,
     matches: MembershipMatches,
 ) -> Result<Preview> {
+    let source = source.into();
     let db = isolate(source, items, matches)?;
     let mut stmt = db.prepare_with_flags(sql.trim(), PrepFlags::SQLITE_PREPARE_NO_VTAB)?;
     if !stmt.readonly() || stmt.is_explain() != 0 || stmt.column_count() == 0 {
@@ -730,10 +824,15 @@ fn execute(
                         .map_err(|_| Error::InvalidQuery)?
                         .to_owned(),
                 )),
+                ValueRef::Blob(key) if source == BlockSource::FundOrders => {
+                    Some(Cell::Amount(read_amount(key)?))
+                }
                 ValueRef::Real(_) | ValueRef::Blob(_) => return Err(Error::InvalidQuery),
             };
             bytes += match &cell {
                 Some(Cell::Text(s)) => s.len(),
+                // At most 39 digits for i128, plus a sign and decimal point.
+                Some(Cell::Amount(_)) => 41,
                 Some(_) => 24,
                 None => 0,
             };
@@ -756,6 +855,78 @@ fn execute(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn fund_blocks_keep_exact_order_and_exclude_staff_sql() {
+        use elzevir_app::reports::studio::Predicate;
+        use elzevir_domain::acquisitions::totals::Totals;
+        let threshold = 999_999_999_999_999_998_i64;
+        let amount = Amount::from_millionths(threshold).unwrap();
+        let lines = || {
+            [
+                0,
+                i128::from(threshold) - 1,
+                threshold.into(),
+                i128::from(threshold) + 1,
+                i128::from(i64::MAX) + 1,
+            ]
+            .into_iter()
+            .map(|n| FundOrder {
+                code: n.to_string(),
+                name: String::new(),
+                allocated: Amount::ZERO,
+                totals: Totals {
+                    ordered: Balance::from_millionths(n),
+                    spent: Balance::ZERO,
+                },
+            })
+            .collect()
+        };
+        let field = Field::OrderedAmount;
+        let mut definition = Definition {
+            version: BlockSource::FUND_VERSION,
+            columns: vec![field],
+            filter: None,
+        };
+        let sql = definition.fund_sql().unwrap();
+        assert!(!accepts_sql(&sql));
+        assert!(Definition::from_sql(&sql).is_none());
+        assert!(definition.sql().is_none() && definition.branch_sql().is_none());
+        let result = fund_preview(lines(), &definition, amount).unwrap();
+        let values = result
+            .rows
+            .iter()
+            .map(|r| r[0].as_ref().unwrap().to_string())
+            .collect::<Vec<_>>();
+        assert_eq!(
+            values,
+            [
+                "0.000000",
+                "999999999999.999997",
+                "999999999999.999998",
+                "999999999999.999999",
+                "9223372036854.775808"
+            ]
+        );
+        definition.columns = vec![Field::FundCode];
+        for (predicate, count) in [
+            (Predicate::Equal(field), 1),
+            (Predicate::NotEqual(field), 4),
+            (Predicate::Less(field), 2),
+            (Predicate::LessOrEqual(field), 3),
+            (Predicate::Greater(field), 2),
+            (Predicate::GreaterOrEqual(field), 3),
+        ] {
+            definition.filter = Some(predicate);
+            assert_eq!(
+                fund_preview(lines(), &definition, amount)
+                    .unwrap()
+                    .rows
+                    .len(),
+                count
+            );
+        }
+    }
 
     #[test]
     fn assigned_sources_share_the_fixed_reports_measures_and_exclude_staff_sql() {

@@ -38,6 +38,73 @@
 21. A single command, `catalog.change_saved_list`, has four changes: create with families, add, remove, and delete. It is recorded in `audit_log` with the person who ran it. It does not appear in an Instance's history or in "My recent" because it does not change the record.
 22. `POST /equipe/acervo/listas` receives JSON `{"action": "create", "name": ..., "heads": [...]}`, `{"action": "add" | "remove", "list": n, "heads": [...]}`, or `{"action": "delete", "list": n}`, with a session, cataloging permission, and CSRF token. It returns `{"list": n, "url": ...}`, 422 with the `name` field and reason if the name is rejected or the list would exceed its limit, or 404 if the list does not exist.
 
+### Identifier review (IA9a)
+
+An explicit selection action checks stored Instance identifiers against the
+[ISBN and ISSN field rules](editing.md#isbn-review-ia8a). This local review
+is outside Koha parity. It never submits an edit or contacts a provider.
+
+- POST a JSON array of family names to `/equipe/acervo/lote/identificadores`
+  (4 KiB maximum). Require the staff session, matching CSRF token and
+  cataloguing grant. Check the active directory identity and rights before
+  reading and again before returning private, non-cacheable results.
+- Reject empty or malformed selections (400). Read each family once in
+  selection order. Limit the request to 30 names and the review to 60
+  Instances, 1,000 identifier rows and 100 findings. Reject excess (413)
+  without a partial report. These limits do not change other batch actions.
+- Compare the family, Work, Instance and revision between the listing and
+  record reads. Missing or changed records require a new review (409).
+  Storage errors yield 503. No result authorizes a later change.
+- Count Instances and ISBN/ISSN fields examined. Ignore other identifier
+  kinds but count their positions. For each finding identify the family,
+  Instance title, ID, revision and one-based row in Instance.identifiedBy.
+  Show a conditional comparison, an ISSN placeholder note or a request
+  for manual inspection. Never quote unsupported input. Include valid
+  identifiers only in the totals. A clean review makes no assignment claim.
+- Render text safely. Closing cancels the pending response. A new review
+  reads current records and never reuses earlier findings.
+
+### Verified identifier correction (IA9b)
+
+From an IA9a checksum mismatch, a cataloguer can propose one ISBN or ISSN
+transcribed from the publication. This staff-only action is independent of
+providers and Koha. A checksum cannot establish the correct replacement.
+
+- POST JSON to `/equipe/acervo/lote/identificadores/proposta` with the same
+  session, grant and CSRF protection as the review. Limit requests to 1 KiB.
+  A preview names the Instance, revision, one-based position and verified
+  number. Reread the record. Accept only bounded IA8 comparisons and valid
+  replacements of the same kind. Exclude placeholders. Show the exact old
+  and normalized new values. A preview never writes.
+- Keep one pending proposal per login session for at most ten minutes.
+  Approval or rejection supplies only its random token and the decision.
+  Consume it atomically before dispatch. Reject stale, expired, replaced,
+  cross-session and repeated decisions. Rejection makes no catalog change.
+- The writer checks the actor, active grants, expiry, revision, identifier
+  kind, position, original value and validation rules in the same savepoint.
+  Refuse an existing match key, including another edition. Preserve qualifiers
+  and unrelated identifiers. Use the normal Instance edit, revision, history,
+  match keys and reindex effect. Audit the operator and exact correction once.
+- A lost reply requires a fresh review and inspection of history. Never
+  resubmit automatically. A stale command cannot apply at a newer revision.
+  This single-row protocol remains available.
+
+### Verified subset (IA9c)
+
+The same proposal endpoint also accepts `action: "batch"` with `rows`
+containing one to five preview inputs, one per distinct Instance. Keep the
+1 KiB limit. Validate the entire selection before issuing one session token.
+Return the count, publication verification instructions, edition titles,
+revisions, positions, schemes and exact before/after values from the server.
+Reject stale rows and duplicate editions. Unselected findings stay untouched.
+
+Use the same single-use decision and deadline. Commit multiple corrections in
+one writer savepoint with the same per-row checks as IA9b. A stale revision,
+lost grant or key collision (including within the selection) rolls back
+every change, match key, history link and reindex effect. Record one audit
+event with the approved transcriptions linked to every affected Instance.
+One-row decisions retain the original command and audit format.
+
 ## 2. Origin in Koha
 
 Koha batch item modification (`tools/batchMod.pl`, `Koha::Items::batch_update`) takes barcodes or item numbers, shows a form with `952` subfields, and applies them to each item, skipping failures. In Elzevir the change starts from selected families, only changes branch, policy, location, and collection in this part, and is all or nothing.

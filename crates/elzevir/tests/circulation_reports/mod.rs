@@ -317,8 +317,17 @@ fn circulation_blocks_keep_periods_and_grants_out_of_saved_revisions() {
     assert_status(&html, 200);
     assert!(html.contains("<td>1</td><td>Biblioteca Central</td>"));
     assert!(!html.contains("Anexo") && !html.contains("studio-generated-sql"));
+    let notes = explanation(&html);
+    assert!(notes.contains("2026-03-02") && notes.contains("In-house uses"));
+    assert!(notes.contains("Block filters applied"));
+    assert!(!notes.contains("Biblioteca Central") && !notes.contains("Checkouts"));
+    let empty = post(&blocks.replace("greater", "less"), "2026-03-02", "html");
+    assert!(explanation(&empty).contains("No matching rows"));
+    assert!(!explanation(&empty).contains("In-house uses"));
+
     let json = post(blocks, "2026-03-03", "json");
     assert_status(&json, 200);
+    assert!(!json.contains("circulation-explanation"));
     assert!(json.contains("circulation-preview.json") && json.contains("cache-control: no-store"));
     assert!(json.contains(r#""rows":[[2,"Biblioteca Central"]]"#));
     assert_status(&post(blocks, "2027-03-03", "html"), 422);
@@ -410,6 +419,7 @@ fn patron_blocks_use_current_home_grants_and_an_inclusive_activity_threshold() {
     let run = |format: &str| post(blocks, "2026-03-02", format);
     let csv = run("csv");
     assert_status(&csv, 200);
+    assert!(!run("html").contains("circulation-explanation"));
     assert!(csv.contains("patrons-preview.csv") && csv.ends_with("Biblioteca Central,2,1\r\n"));
     for excluded in ["Silva", "Expired", "Anexo", "Estudante", "2026-03-02"] {
         assert!(!csv.contains(excluded));
@@ -455,4 +465,273 @@ fn patron_blocks_use_current_home_grants_and_an_inclusive_activity_threshold() {
     assert_status(&get(&cir, "?id=1"), 404);
     assert_status(&get(&cir, "/1/definicao"), 404);
     assert!(!get(&cir, "").contains("PatronTotals"));
+}
+
+#[test]
+fn guided_report_opens_scoped_blocks_without_running_or_saving_them() {
+    let data = tempfile::tempdir().unwrap();
+    let db = studio_library(data.path());
+    db.execute_batch(
+        "INSERT INTO local_uses(item_id,branch_id,used_at)
+         VALUES (1,1,'2026-03-01'),(1,1,'2026-03-31'),(1,1,'2026-04-01'),(1,2,'2026-03-02');
+         DELETE FROM staff_permissions WHERE permission='report_export';",
+    )
+    .unwrap();
+    let (_server, address) = start(data.path());
+    let studio = "/equipe/relatorios/estudio";
+    let path = "/equipe/relatorios/estudio/assistente";
+    let cir = sign_in(address, "cir");
+    let cat = sign_in(address, "cat");
+    let get = |cookie: &str| request(address, "GET", path, cookie, "");
+    let list = |cookie: &str| request(address, "GET", &format!("{studio}/modelos"), cookie, "");
+    assert_status(&get(""), 303);
+    assert_status(&get(&cat), 403);
+    assert!(!list(&cat).contains(path));
+    assert!(list(&cir).contains(path));
+    let form = get(&cir);
+    assert_status(&form, 200);
+    assert!(form.contains("cache-control: no-store"));
+    let token = csrf(&form);
+    let headers = format!("{cir}Content-Type: application/x-www-form-urlencoded\r\n");
+    let propose = |csrf: &str, text: &str| {
+        request(
+            address,
+            "POST",
+            path,
+            &headers,
+            &format!("csrf={csrf}&text={text}"),
+        )
+    };
+    let text = "Compare usos locais e devoluções por unidade de 2026-03-01 a 2026-03-31";
+    assert_status(&propose("wrong", text), 403);
+    assert_status(&propose(token, &"x".repeat(4097)), 413);
+    let forged = propose(token, &format!("{text}&format=save"));
+    assert_status(&forged, 422);
+    assert!(!forged.contains("unknown field") && forged.contains("cache-control: no-store"));
+    let refused = propose(token, &format!("{text} <untrustedSentinel>"));
+    assert_status(&refused, 422);
+    assert!(!refused.contains("untrustedSentinel") && !refused.contains("report-editor"));
+    let page = propose(token, text);
+    assert_status(&page, 200);
+    assert!(page.contains("cache-control: no-store"));
+    assert!(page.contains(r#"data-source-version="101""#));
+    assert!(page.contains(r#"name="from" value="2026-03-01""#));
+    assert!(page.contains(r#"name="to" value="2026-03-31""#));
+    assert!(!page.contains("preview-title") && !page.contains("studio-sql"));
+    assert!(!page.contains("circulation-explanation"));
+    let definition = editor_definition(&page);
+    assert_eq!(
+        definition,
+        r#"{"version":101,"columns":["branch_name","local_uses","returns"],"filter":null}"#
+    );
+    let relative = "Compare usos locais e devoluções por unidade nos últimos 30 dias";
+    assert_rolling_draft(&propose(token, relative), &definition);
+    let unsupported = propose(token, &format!("{relative} ou Sentinel"));
+    assert_status(&unsupported, 422);
+    assert!(!unsupported.contains("Sentinel") && !unsupported.contains("report-editor"));
+    let count = || {
+        db.query_row("SELECT count(*) FROM report_definitions", [], |r| {
+            r.get::<_, i64>(0)
+        })
+        .unwrap()
+    };
+    assert_eq!(count(), 0);
+    let submit = |action: &str| {
+        request(
+            address,
+            "POST",
+            studio,
+            &headers,
+            &format!(
+                "csrf={token}&name=March&mode=blocks&definition={definition}&from=2026-03-01&to=2026-03-31&format={action}"
+            ),
+        )
+    };
+    let preview = submit("html");
+    assert_status(&preview, 200);
+    assert!(preview.contains("<td>Biblioteca Central</td><td>2</td><td>0</td>"));
+    assert!(!preview.contains("Anexo"));
+    let notes = explanation(&preview);
+    assert!(notes.contains("2026-03-01") && notes.contains("2026-03-31"));
+    assert!(notes.contains("In-house uses") && notes.contains("Returns"));
+    assert!(!notes.contains("Block filters applied") && !notes.contains("Checkouts"));
+    assert_status(&submit("csv"), 403);
+    assert_eq!(count(), 0);
+    assert_status(&submit("save"), 303);
+    assert_eq!(count(), 1);
+    db.execute("DELETE FROM report_branch_grants", []).unwrap();
+    assert_status(&get(&cir), 403);
+    assert_status(&propose(token, text), 403);
+    assert_status(&propose(token, relative), 403);
+    assert_status(&submit("html"), 403);
+    assert_status(&submit("save"), 403);
+    assert!(!list(&cir).contains(path));
+}
+
+fn explanation(page: &str) -> &str {
+    page.split_once(r#"<details id="circulation-explanation">"#)
+        .unwrap()
+        .1
+        .split_once("</details>")
+        .unwrap()
+        .0
+}
+
+fn assert_rolling_draft(draft: &str, definition: &str) {
+    assert_status(draft, 200);
+    assert_eq!(editor_definition(draft), definition);
+    assert!(!draft.contains("preview-title") && !draft.contains("últimos 30 dias"));
+    let date_input = |name: &str| {
+        draft
+            .split_once(&format!(r#"name="{name}" value=""#))
+            .unwrap()
+            .1
+            .split_once('"')
+            .unwrap()
+            .0
+            .parse::<jiff::civil::Date>()
+            .unwrap()
+    };
+    let span = date_input("from").until(date_input("to")).unwrap();
+    assert_eq!(span.get_days() + 1, 30);
+}
+
+fn editor_definition(page: &str) -> String {
+    page.split_once(r#"name="definition" value=""#)
+        .unwrap()
+        .1
+        .split_once('"')
+        .unwrap()
+        .0
+        .replace("&#34;", "\"")
+        .replace("&quot;", "\"")
+}
+
+#[test]
+fn guided_count_filter_runs_on_assigned_totals_with_an_editable_parameter() {
+    let data = tempfile::tempdir().unwrap();
+    let db = studio_library(data.path());
+    db.execute_batch(
+        "INSERT INTO local_uses(item_id,branch_id,used_at)
+         VALUES (1,1,'2026-03-01'),(1,1,'2026-03-31'),(1,1,'2026-04-01'),
+                (1,2,'2026-03-01'),(1,2,'2026-03-31');",
+    )
+    .unwrap();
+    let (_server, address) = start(data.path());
+    let studio = "/equipe/relatorios/estudio";
+    let path = format!("{studio}/assistente");
+    let cir = sign_in(address, "cir");
+    let form = request(address, "GET", &path, &cir, "");
+    let token = csrf(&form);
+    let headers = format!("{cir}Content-Type: application/x-www-form-urlencoded\r\n");
+    let propose = |suffix: &str| {
+        request(
+            address,
+            "POST",
+            &path,
+            &headers,
+            &format!(
+                "csrf={token}&text=usos locais por unidade de 2026-03-01 a 2026-03-31 com pelo menos 2 usos locais{suffix}"
+            ),
+        )
+    };
+    let refused = propose(" ou nomes Sentinel");
+    assert_status(&refused, 422);
+    assert!(!refused.contains("Sentinel") && !refused.contains("report-editor"));
+    let editor = propose("");
+    assert_status(&editor, 200);
+    assert!(editor.contains(r#"name="value" value="2""#));
+    assert!(!editor.contains("preview-title"));
+    let definition = editor_definition(&editor);
+    assert_eq!(
+        definition,
+        r#"{"version":101,"columns":["branch_name","local_uses"],"filter":{"greater_or_equal":"local_uses"}}"#
+    );
+    let run = |value: i64| {
+        request(
+            address,
+            "POST",
+            studio,
+            &headers,
+            &format!(
+                "csrf={token}&name=March&mode=blocks&definition={definition}&value={value}&from=2026-03-01&to=2026-03-31&format=html"
+            ),
+        )
+    };
+    let included = run(2);
+    assert_status(&included, 200);
+    assert!(included.contains("<td>Biblioteca Central</td><td>2</td>"));
+    assert!(!included.contains("Anexo"));
+    assert!(explanation(&included).contains("In-house uses · At least the parameter · 2"));
+    let excluded = run(3);
+    assert!(explanation(&excluded).contains("No matching rows"));
+    assert!(explanation(&excluded).contains("Filter expression · At least the parameter · 3"));
+    assert_eq!(editor_definition(&excluded), definition);
+    db.execute("DELETE FROM report_branch_grants", []).unwrap();
+    assert_status(&propose(""), 403);
+    assert_status(&run(2), 403);
+}
+
+#[test]
+fn contextual_help_for_reports_rechecks_permissions_and_branch_scope() {
+    let data = tempfile::tempdir().unwrap();
+    let db = studio_library(data.path());
+    db.execute(
+        "DELETE FROM staff_permissions WHERE permission='report_export'",
+        [],
+    )
+    .unwrap();
+    let (_server, address) = start(data.path());
+    let cir = sign_in(address, "cir");
+    let cat = sign_in(address, "cat");
+    let bar = |cookie| request(address, "GET", "/equipe/barra", cookie, "");
+    let cir_bar = bar(&cir);
+    let cat_bar = bar(&cat);
+    let token = csrf(&cir_bar);
+    let read = |topic: &str, cookie: &str, csrf: &str| {
+        let response = request(
+            address,
+            "GET",
+            &format!("/equipe/ia/ajuda/{topic}?q=PrivateSentinel"),
+            &format!("{cookie}x-elzevir-csrf: {csrf}\r\n"),
+            "",
+        );
+        assert!(response.contains("cache-control: no-store"));
+        assert!(!response.contains("PrivateSentinel") && !response.contains(token));
+        assert!(!response.contains("Biblioteca Central") && !response.contains("Anexo"));
+        response
+    };
+    let topics = [
+        (
+            "report-request",
+            "modelo?template=circulation",
+            "last month",
+        ),
+        ("report-editor", "assistente", "integer parameter"),
+        ("report-preview", "assistente", "displayed rows"),
+    ];
+    assert_status(&read("report-request", "", ""), 401);
+    for (topic, page, phrase) in topics {
+        assert_status(&read(topic, &cir, csrf(&cat_bar)), 403);
+        assert_status(&read(topic, &cat, csrf(&cat_bar)), 403);
+        let response = read(topic, &cir, token);
+        assert_status(&response, 200);
+        assert!(response.contains(phrase));
+        assert!(response.contains(&format!(r#""href":"/equipe/relatorios/estudio/{page}""#)));
+        let link = format!("/equipe/relatorios/estudio/{page}");
+        assert_status(&request(address, "GET", &link, &cir, ""), 200);
+    }
+    db.execute(
+        "DELETE FROM staff_permissions WHERE permission='report_studio'",
+        [],
+    )
+    .unwrap();
+    assert_status(&read("report-editor", &cir, token), 403);
+    db.execute("INSERT INTO staff_permissions SELECT id,'report_studio' FROM staff_accounts WHERE login='cir'", []).unwrap();
+    assert_status(&read("report-preview", &cir, token), 200);
+    db.execute("DELETE FROM report_branch_grants", []).unwrap();
+    for (topic, _, _) in topics {
+        assert_status(&read(topic, &cir, token), 403);
+    }
+    assert_status(&read("search", &cir, token), 200);
 }

@@ -149,6 +149,111 @@ paging, counts or full exports with this source. Only validated blocks execute
 on a disposable database populated with branch labels and counts. Event rows,
 patrons, items and branch identifiers never enter the editor projection.
 
+### Guided circulation report (IA6a)
+
+In Report templates choose **Describe a circulation report**. An operator with
+current staff, Studio and circulation access and at least one assigned branch
+can ask for a new editable comparison. This local assistant has no Koha counterpart.
+
+- `Compare checkouts and returns by branch from 2026-03-01 to 2026-03-31`
+- `Compare empréstimos e devoluções por unidade de 2026-03-01 a 2026-03-31`
+
+The introductory `compare` is optional. Choose one to three different measures
+in display order, separated by commas or the language's conjunction. The third
+measure is `in-house uses` or `usos locais`. Require the branch grouping and
+either two inclusive ISO dates or a supported relative period. Ignore case and accents. Accept up to 256 characters
+without controls. Reject the entire request on unknown fields, unsupported conditions,
+individual records, invalid dates or periods outside the Studio limit.
+
+GET and POST `/equipe/relatorios/estudio/assistente` require the same access.
+Submit only the request and CSRF token by form POST (4 KiB maximum). Return
+an uncached unsaved version 101 block editor, or 422 with guidance without
+echoing an unsupported request. The branch name comes first. Only the selected
+counts follow. Dates are editable runtime parameters. No SQL input, provider
+calls, transcript, preview, save or export on submission. Each later action
+uses the ordinary Studio controls, current grants and limits described above.
+
+### One count condition in a guided request (IA6c)
+
+After the period, optionally add one condition on a selected measure.
+For example, append `with at least 10 checkouts` or
+`com pelo menos 10 empréstimos` to the corresponding example above.
+The condition applies to each assigned branch's total for that period.
+
+| English after `with` | Brazilian Portuguese after `com` | Studio predicate |
+| --- | --- | --- |
+| at least | pelo menos | greater_or_equal |
+| more than | mais de | greater |
+| at most | no máximo | less_or_equal |
+| fewer than | menos de | less |
+| exactly | exatamente | equal |
+
+Require the same language throughout. Follow the comparison with an unsigned
+decimal integer from 0 through 4294967295 (exact in browser number controls)
+and the measure. Allow singular names for 1. Reject signs, leading zeroes,
+fractions, ranges, repeated conditions and trailing instructions. Never
+drop a rejected condition or silently add a column.
+
+Show the editable predicate in the blocks and the number in the separate
+runtime parameter. With no condition, keep the original unfiltered blocks
+and default parameter. Saving preserves only the predicate and columns.
+For a single numeric comparison the preview explanation also identifies
+the executed operator and integer. Label them with the field when rows
+are present. For an empty sample label them as a filter so the threshold
+cannot be mistaken for a reported count. Retain the general filter notice
+for compound expressions.
+
+### Relative circulation periods (IA6d)
+
+After `by branch` or `por unidade`, replace the entire date range with one
+of the following phrases in the request language.
+
+| English phrase | Inclusive local days |
+| --- | --- |
+| today | The submission date |
+| yesterday | The previous calendar day |
+| this month | First of this month through today |
+| last month | The previous calendar month in full |
+| in the last N days | Today and the preceding N minus one days |
+
+The request form lists the corresponding phrases in the operator's language
+(`studio-guided-period` in the English and Brazilian Portuguese language packs).
+For example, `Compare returns by branch last month with at least 10 returns`
+and `Compare devoluções por unidade no mês passado com pelo menos 10 devoluções`
+prepare the same comparison. The rolling window accepts 2 through 366
+in ASCII decimal without signs, separators or leading zeroes. Use `today`
+or `hoje` for one day. Refuse ambiguous periods, mixed languages, trailing
+instructions and out-of-range dates as a whole.
+
+Use the library's civil date at submission. Count calendar days across
+year boundaries, leap days and clock changes. The editor shows the two
+resolved dates before execution. Preview, explanation and downloads use
+the dates submitted from the editor, including any manual edits. A saved
+definition keeps neither these dates nor a rolling period. No implicit
+execution or extra data access.
+
+### Reading a circulation preview (IA6b)
+
+After a successful HTML preview of editable circulation blocks, open
+**Explain this preview** by keyboard or pointer. Both guided and manual
+definitions use the same explanation. Opening it makes no request. It
+describes the last executed period and projection even after unsent edits.
+
+- Show the inclusive dates, the number of assigned branches sampled, how
+  many rows are shown and whether a block filter was applied. Distinguish
+  source truncation from omitted matching rows. Never extrapolate.
+- For each selected count in column order, give its exact subtotal across
+  the displayed rows and the number of those branches with activity. Explain
+  the counting unit. Repeated events count separately. Different branches
+  with identical labels remain different rows. Branch names are optional
+  in the projection and never copied into the explanation.
+- With no matching rows, say so without inferring zero activity. With rows
+  but no measures, do not offer a numeric explanation. Invalid cells or a
+  mismatch with the executed columns suppress the explanation entirely.
+- Derive notes only from the authorized version 101 preview already returned
+  by Studio. No reads, provider, persisted summary, patron information or new
+  permissions. Keep other sources, export files and save operations unchanged.
+
 ### Registered and active patrons in Report Studio
 
 Open **Report templates** and choose **Registered and active patrons**. Select
@@ -216,14 +321,48 @@ for each fund in the library's currency. Count each unreceived, uncancelled
 order line once, including lines of open baskets. Apply the configured tax
 basis and price rounding before multiplying by quantity. Equal amounts from
 different lines count separately. Never join copies or roll a child into its
-parent. This first report covers order lines only. Revisit adjustments when
-invoices arrive in task 11.5.
+parent. Add the adjustments of open invoices that encumber, charged to the
+fund, as the budget page does ([receiving](../acquisitions/receiving.md), item 8).
 
 Require staff and Studio access and one of the existing budget permissions
 (`budgets`, `funds`, `all_funds`). Apply the fund use rule without a claimed
 desk before reading its costs. Check assignments again before delivery.
 CSV additionally needs `report_export`. The fixed report exposes no titles,
 vendor, staff or line details. It does not register a staff SQL source.
+
+### Edit fund balances
+
+The block source `fund_orders_v1` (version 103) retains one row per permitted
+fund. Existing definitions keep their selected columns and filters. New
+templates offer `fund_code`, `fund_name` and four monetary fields.
+
+| Field | Meaning for this fund |
+| --- | --- |
+| `allocated_amount` | Its own allocation, including zero |
+| `ordered_amount` | Direct charges on outstanding lines and encumbering adjustments of open invoices, as above |
+| `spent_amount` | Direct charges on received lines at the unit price under the same tax and rounding rules, plus invoices' shipping costs and the adjustments of closed invoices |
+| `available_amount` | Allocation less direct ordered and spent amounts, including overdrafts |
+
+Cancelled lines contribute nothing. Keep subtree totals separate. Invoice shipping
+costs and adjustments count as on the budget page, never rounded. Parent allocations
+can include child allocations, so summing balances across the hierarchy can
+double count money. The editor provides no such sum.
+
+Compare any monetary field with the shared parameter. To show overdrawn
+funds, filter for available amounts below zero. Use the budget form's local number rules (zero
+through 999999999999.999999, up to six decimal places). Compare unrounded
+totals in millionths, including totals beyond the range of a single price.
+The preview and CSV, TSV, JSON, ODS and XLSX downloads carry exact decimal
+text with a point and six fractional digits. Each row represents one fund.
+Keep a negative amount’s minus sign in delimited downloads. Protect text
+such as fund names against spreadsheet formulas. Use the fixed report for
+the grand total of outstanding orders.
+
+Apply the same grants and 100-fund limit before evaluating block predicates.
+Select the budget for each run. The optional prefix, budget, amount and
+results stay outside saved and transferred definitions. Check budget access
+for templates, imports and the entire private revision chain. Reject mixed
+sources, inventory operations, handwritten SQL and SQL conversion.
 
 ## 2. Koha origins
 
@@ -295,6 +434,78 @@ from the output. The preview samples the first 1,000 source entities. Browsing,
 full counts and block downloads cover every matching entity. The full-count
 chart groups by presence of Items. Full JSON downloads identify these populations
 with `scope` values `full_works` and `full_instances`.
+
+**Relationships between Works** opens a version 11 block report on
+`work_relations_v1`. Each row represents one stored link from `work_id`
+to `related_work_id`. For example, the translation points to its original.
+The report keeps each stored position, including repeated links, in
+`work_id, relation_position` order. It adds no inverse links and does not
+follow a link through another Work. Works with no outgoing links contribute
+no rows.
+
+`relation_kind` is the numeric filter value. `relation_property` is the
+local name of the corresponding BIBFRAME property.
+
+| Kind | Property | Meaning of the source Work |
+| ---: | --- | --- |
+| 1 | `translationOf` | Translation of the target |
+| 2 | `derivativeOf` | Adaptation of the target |
+| 3 | `partOf` | Part of the target |
+| 4 | `supplementTo` | Supplement to the target |
+| 5 | `continues` | Continuation of the target |
+
+An unknown kind retains its number with a NULL property. The count chart
+groups links by `related_has_items`. It is 1 if any Instance of the target
+has an Item, including a withdrawn Item, otherwise 0. Several Items never
+multiply a link. Full JSON uses `full_work_relations`. To compare links with
+distinct source and target Works in the preview sample, run
+
+```sql
+SELECT relation_property, count(*), count(DISTINCT work_id), count(DISTINCT related_work_id)
+FROM work_relations_v1
+GROUP BY relation_property
+```
+
+**Works by related Work**, **Instances by related Work** and **Items by
+related Work** start with a filter on the destination of a direct link.
+Enter the local `related_work_id` from **Relationships between Works**.
+For example, to find copies of Works pointing to either of two originals,
+set the run parameter to the first original's ID and use 23 for the second.
+
+```sql
+SELECT item_id, work_id FROM inventory_v2
+WHERE has_any_related_work(work_id, :value, 23) ORDER BY item_id
+```
+
+This filter accepts any stored kind, including an unknown one. It follows
+only outgoing links. A translation matches its original's ID. The original
+does not automatically match the translation's ID. A shared Hub alone
+does not qualify either Work. Use the detail report to inspect link kinds.
+
+Each qualifying Work, Instance or Item appears once at its own grain even
+when several links match. Combine two filters with AND to require both
+destinations. A Work without links matches none. This predicate shares
+the 16-operand budget and is available only on `works_v1`, `instances_v1`
+and `inventory_v2`. Changing from another ID domain resets the list to
+`:value`. Only integer operands and the parameter marker enter a definition.
+
+To require a particular link, choose **Work has this relationship
+to another Work** in the same three editors. Enter a target Work ID and a
+relationship code from **Relationships between Works**. Both must occur
+on one outgoing link. For example, this query finds Items of translations
+of the Work whose ID is supplied at execution.
+
+```sql
+SELECT item_id, work_id FROM inventory_v2
+WHERE has_work_relation(work_id, :value, 1) ORDER BY item_id
+```
+
+A translation of Work 7 that is also part of Work 8 does not match
+`has_work_relation(work_id, 8, 1)`. Repeating a matching link still counts
+the parent once. Codes match the stored integer exactly, including unknown
+positive codes. Use positive integers for both fields or replace one with
+`:value`. Each distinct ordered pair costs two of the 16 shared operands.
+Combine pairs with AND or OR. Use `has_any_related_work` for any kind.
 
 **Languages by Work** opens a version 10 block report on `work_languages_v1`.
 Each row represents one ordered content language (`bf:language`), keyed by
@@ -399,6 +610,33 @@ and initializes a different identifier type with `:value`. The SQL predicate
 the primary flag on the same contribution. A secondary credit alone fails
 even when a different Agent has the primary credit. Several matching primary
 credits still select a Work or Item only once.
+
+**Works by contribution role**, **Instances by contribution role** and
+**Items by contribution role** test the Work's `bf:contribution` links for
+any selected `bf:role`. Use `has_any_role(work_id, :value, 23)` in the same
+three sources as the Agent filter. The arguments are local `role_id` values
+from **Contributions by Work**. Each Work, Instance or Item qualifies once, even with
+several matching credits. An absent role or a term from another vocabulary
+cannot match. The shared limit of 16 operands includes role IDs.
+
+Search for a role by its Library of Congress name or code, such as `trl`
+for translator. Offer current relator codes present in this catalog. Older
+or local relator terms can still be entered by ID. Saved blocks and SQL
+contain the IDs only. Switching from a different identifier type resets
+the list to `:value`.
+
+A separate Agent condition and role condition can match different credits
+on the same Work. To require the same credit, choose **Work credits this
+Agent in this role** in the Work, Instance or Item editor. Pick one Agent
+and one role. For example, `has_contribution(work_id, 7, 8)` requires Agent
+7 to have role 8 on a single contribution. A role on another Agent's credit
+cannot qualify the Work. Repetition does not multiply the parent rows.
+The normal Relator vocabulary check applies.
+
+Each distinct pair costs two of the 16 operands. Either ID may be the run
+parameter `:value`. Supply a positive local ID for the other. Multiple pairs
+can be combined with AND or OR. To count individual credits, filter
+`agent_id` and `role_id` together on `contributions_v1` instead.
 
 **Works by language**, **Instances by Work language** and **Items by Work
 language** start with the same ID list editor. Use the local `language_id`
@@ -567,6 +805,9 @@ The blocks' **Browse full inventory** mode can advance beyond the
 sample. Each page reads up to the next 1,000 items in ID order and
 shows up to 100 matches. An empty page may have a continuation if items
 remain. This is a live read, so changes between pages may affect results.
+The next page uses the last source key only as a cursor. It retains the
+report ID and revision separately so that saving after browsing still creates
+a new report or updates the open one.
 Operator SQL and preview downloads use the sample.
 
 **Count all matching items** returns the exact number of inventory items that

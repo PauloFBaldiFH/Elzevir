@@ -544,3 +544,97 @@ fn subject_detail_resumes_inside_a_work_after_an_empty_sample() {
     assert_eq!(subjects[..101], vec![vec![Some(Cell::Integer(2))]; 101]);
     assert_eq!(subjects[101], [Some(Cell::Integer(3))]);
 }
+
+#[test]
+fn work_relationships_keep_direction_positions_and_target_item_presence() {
+    let sql = "SELECT work_id,relation_position,relation_kind,related_work_id,relation_property,related_has_items
+        FROM work_relations_v1 ORDER BY work_id,relation_position";
+    let blocks = Definition::try_from_sql(sql).unwrap();
+    assert_eq!(blocks.version, 11);
+    let source = InventorySource::for_version(blocks.version).unwrap();
+    let mut db = Connection::open_in_memory().unwrap();
+    db.execute_batch(
+        "CREATE TABLE work_relations(work_id,position,kind,related_work_id,PRIMARY KEY(work_id,position)) WITHOUT ROWID;
+         CREATE TABLE instances(id INTEGER PRIMARY KEY,work_id);
+         CREATE TABLE items(id INTEGER PRIMARY KEY,instance_id,withdrawn);
+         INSERT INTO instances VALUES (1,20),(2,20),(3,30),(4,40);
+         INSERT INTO items VALUES (1,1,0),(2,1,1),(3,2,0),(4,4,1);
+         INSERT INTO work_relations VALUES (10,2,1,20),(10,9,1,20),(10,12,2,30),(20,0,3,10),
+           (30,1,4,40),(40,1,5,10),(50,0,257,10);"
+    ).unwrap();
+    let rows = studio::sample_after(&db, source, None).unwrap();
+    let n = |i| Some(Cell::Integer(i));
+    let text = |s: &str| Some(Cell::Text(s.into()));
+    let expected = [
+        vec![n(10), n(2), n(1), n(20), text("translationOf"), n(1)],
+        vec![n(10), n(9), n(1), n(20), text("translationOf"), n(1)],
+        vec![n(10), n(12), n(2), n(30), text("derivativeOf"), n(0)],
+        vec![n(20), n(0), n(3), n(10), text("partOf"), n(0)],
+        vec![n(30), n(1), n(4), n(40), text("supplementTo"), n(1)],
+        vec![n(40), n(1), n(5), n(10), text("continues"), n(0)],
+        vec![n(50), n(0), n(257), n(10), None, n(0)],
+    ];
+    assert_eq!(studio::preview(&rows, sql, 0).unwrap().rows, expected);
+    studio::visit_snapshot(&mut db, &blocks, 0, &mut |page, last| {
+        assert!(last);
+        assert_eq!(page.rows, expected);
+        Ok(())
+    })
+    .unwrap();
+    let totals = studio::preview(
+        &rows,
+        "SELECT relation_property,count(*),count(DISTINCT work_id),count(DISTINCT related_work_id)
+         FROM work_relations_v1 WHERE relation_kind=:value GROUP BY relation_property",
+        1,
+    )
+    .unwrap();
+    assert_eq!(totals.rows, [vec![text("translationOf"), n(2), n(1), n(1)]]);
+    for denied in [
+        "SELECT sum(relation_property) FROM work_relations_v1",
+        "SELECT work_id FROM work_relations_v1 WHERE relation_property=:value",
+        "SELECT title FROM work_relations_v1",
+        "SELECT related_work_id FROM works_v1",
+        "SELECT work_id FROM work_relations_v1,works_v1",
+        "SELECT work_id FROM work_relations_v1 WHERE has_any_role(work_id,1)",
+    ] {
+        assert!(!studio::accepts_sql(denied), "{denied}");
+    }
+}
+
+#[test]
+fn relationship_export_pages_with_hidden_keys_after_an_empty_sample() {
+    let mut db = Connection::open_in_memory().unwrap();
+    db.execute_batch(
+        "CREATE TABLE work_relations(work_id,position,kind,related_work_id,PRIMARY KEY(work_id,position)) WITHOUT ROWID;
+         CREATE TABLE instances(id INTEGER PRIMARY KEY,work_id);
+         CREATE TABLE items(instance_id);
+         WITH RECURSIVE seq(n) AS (VALUES(1) UNION ALL SELECT n+1 FROM seq WHERE n<1101)
+         INSERT INTO work_relations SELECT 1,n*2,1+(n>1000),n+10 FROM seq;
+         INSERT INTO work_relations VALUES (2,0,2,1);"
+    ).unwrap();
+    let blocks = Definition::try_from_sql(
+        "SELECT related_work_id FROM work_relations_v1 WHERE relation_kind=:value
+         ORDER BY work_id,relation_position",
+    )
+    .unwrap();
+    let mut pages = Vec::new();
+    let mut actual = Vec::new();
+    studio::visit_snapshot(&mut db, &blocks, 2, &mut |page, last| {
+        assert_eq!(page.columns, ["related_work_id"]);
+        pages.push((page.rows.len(), last));
+        actual.extend_from_slice(&page.rows);
+        Ok(())
+    })
+    .unwrap();
+    assert_eq!(pages, [(0, false), (100, false), (2, true)]);
+    let reference = db
+        .prepare(
+            "SELECT related_work_id FROM work_relations WHERE kind=2 ORDER BY work_id,position",
+        )
+        .unwrap()
+        .query_map([], |row| Ok(vec![Some(Cell::Integer(row.get(0)?))]))
+        .unwrap()
+        .collect::<rusqlite::Result<Vec<_>>>()
+        .unwrap();
+    assert_eq!(actual, reference);
+}

@@ -253,6 +253,9 @@ impl SearchIndex for Index {
         offset: usize,
         limit: usize,
     ) -> Result<SearchResults, SearchError> {
+        if asked.text == "offlinefixture" {
+            return Err(SearchError("private index diagnostic".into()));
+        }
         // A misspelt word finds nothing; its spelling suggestion is below.
         if asked.text.contains("vemto") {
             return Ok(SearchResults {
@@ -480,6 +483,11 @@ impl elzevir_app::editing::CatalogEditor for Editor {
         }
         let read = match &edit {
             Edit::Work(update) => update.row_version,
+            Edit::ConfirmIdentifier(change) => change.version,
+            Edit::ConfirmIdentifiers(changes) => changes
+                .iter()
+                .find(|c| c.version != 1)
+                .map_or(1, |c| c.version),
             Edit::Instance(update) => update.row_version,
             Edit::Items(update) => update.row_version,
             Edit::MoveItem(movement) => movement.version,
@@ -565,16 +573,23 @@ impl elzevir_app::editing::CatalogEditor for Editor {
             | Edit::ItemList(_)
             | Edit::DeleteItems(_) => 1,
         };
-        if read != 1 {
-            return Err(EditFailed::Refused(CatalogRefusal::Stale {
-                read,
-                current: 2,
-            }));
-        }
+        check_revision(read)?;
         let output = output_of(&edit);
         self.0.lock().unwrap().push((actor, edit));
         Ok(output)
     }
+}
+
+fn check_revision(read: i64) -> Result<(), elzevir_app::editing::EditFailed> {
+    use elzevir_app::catalog::CatalogRefusal;
+    use elzevir_app::editing::EditFailed;
+    if read != 1 {
+        return Err(EditFailed::Refused(CatalogRefusal::Stale {
+            read,
+            current: 2,
+        }));
+    }
+    Ok(())
 }
 
 /// A rename to `Taken`, the heading of agent 2 and subject 2.
@@ -1325,6 +1340,13 @@ const fn removed_by(
     }
 }
 
+fn updated_instance(instance: InstanceId) -> elzevir_app::catalog::CatalogOutput {
+    elzevir_app::catalog::CatalogOutput::InstanceUpdated {
+        instance,
+        row_version: 2,
+    }
+}
+
 fn output_of(edit: &elzevir_app::editing::Edit) -> elzevir_app::catalog::CatalogOutput {
     use elzevir_app::catalog::CatalogOutput;
     use elzevir_app::editing::Edit;
@@ -1343,10 +1365,11 @@ fn output_of(edit: &elzevir_app::editing::Edit) -> elzevir_app::catalog::Catalog
             work: update.work,
             row_version: 2,
         },
-        Edit::Instance(update) => CatalogOutput::InstanceUpdated {
-            instance: update.instance,
-            row_version: 2,
-        },
+        Edit::ConfirmIdentifier(change) => updated_instance(change.instance),
+        Edit::ConfirmIdentifiers(changes) => {
+            CatalogOutput::IdentifiersConfirmed(changes.iter().map(|c| c.instance).collect())
+        }
+        Edit::Instance(update) => updated_instance(update.instance),
         Edit::NewRecord(_) | Edit::NewPart(_) | Edit::NewRelatedWork(_) => CatalogOutput::Record {
             work: WorkId(900),
             instance: InstanceId(901),

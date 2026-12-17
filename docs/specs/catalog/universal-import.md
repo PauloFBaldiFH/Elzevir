@@ -202,7 +202,9 @@ and exact header, the target, and whether to trim spaces. Columns with the
 same header are identified separately. The version is required. An unknown
 version or invalid target blocks staging. Without a profile, reviewing a
 user-supplied spreadsheet offers suggestions by position from the
-[published aliases](../../../crates/elzevir-app/data/import-header-aliases.tsv).
+[header thesaurus](../../../crates/elzevir-app/data/import-header-thesaurus.tsv),
+limited to targets a profile can hold. Headers are compared after removing
+accents, case and punctuation, as in inspection (ADR 0015, decision 8).
 The cataloger declares each target or uses `target = "ignore"`.
 
 Home and current branches, location, collection, and policy are resolved by
@@ -265,6 +267,12 @@ elzevir import stage --data-dir DIR --operator 1 preenchido.csv --table
 elzevir import preview --data-dir DIR --operator 1 ID
 elzevir import confirm --data-dir DIR --operator 1 ID 1
 ```
+
+The CLI confirmation writes as `--operator`. The audit log records that ID
+as the actor of each catalog write, and the writer applies the same account
+checks as Staff: a disabled account, or one without the cataloguing
+permission, has every record refused and nothing is stored. An ID with no
+staff account is recorded as given, as for CLI registrations.
 
 For your own file with the `Título` column, save the recipe below.
 Each additional column needs a `[[table.profile.columns]]` entry.
@@ -409,6 +417,10 @@ validates the whole file again. Evidence of a spreadsheet, SQL, or a
 container prevents selecting a MARC reader. Source review and pagination
 stay on the batch route. The server calls the operation shared with the
 CLI and uses its own writer to confirm, with the session operator in audit.
+A batch whose records were ordered for an acquisitions basket remembers
+their positions and is no longer confirmed, since those records were
+created or found with their lines; it closes once every record is ordered
+([orders](../acquisitions/orders.md), item 15).
 
 After confirmation, the response redirects to the report with counts and
 rejection positions. The operator can download this result as JSON. The
@@ -595,9 +607,10 @@ not reduce the limits or capacity of the existing direct ISO importer.
 | `MAX_IMPORT_FILE_BYTES` | 512 MiB per upload or staged file, including CLI `--preview`. |
 | `MAX_IMPORT_RECORDS` | 100,000 records per staged batch. |
 | `MAX_PREVIEW_RECORDS` | 3 records on the first page, with full diagnostics accessible. |
-| `MAX_STAGED_BATCHES` | 10 batches per institution. |
+| `MAX_STAGED_BATCHES` | 10 batches per operator ([import-recipe.md](import-recipe.md), point 11). |
 | `MAX_STAGED_BATCH_BYTES` | 1 GiB per batch, including original, edits, and reports. |
-| `MAX_STAGED_TOTAL_BYTES` | 4 GiB per institution, reserved before accepting concurrent work. |
+| `MAX_OPERATOR_BYTES` | 4 GiB of staged batches per operator, reserved before accepting concurrent work. |
+| `MAX_LIBRARY_BYTES` | 16 GiB of staged batches for the whole library; a batch whose manifest cannot be read counts here only. |
 | `MAX_IMPORT_EDITS` | 10,000 operations per batch. |
 | `MAX_BATCH_MANIFEST_BYTES` | 1 MiB of metadata and JSON recipe per batch. |
 | `MAX_IMPORT_PROFILE_BYTES` | 1 MiB per TOML mapping. |

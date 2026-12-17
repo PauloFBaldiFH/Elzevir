@@ -105,6 +105,11 @@ The screen is a small state machine stored in the URL (for going back, reloading
 5. Repeatable fields (agents, subjects, identifiers, languages, tags) are chip lists with keyboard reordering (`Alt+↑/↓`) and autocomplete from existing vocabularies (agents, subjects, `terms`).
 6. Agents and subjects are **entities**. Typing a name suggests existing entities, selecting one links to it, and creating a new one is explicit ("Create agent 'Baldi, Paulo'"). This prevents duplicates at the source, before a merge is needed.
 
+For an Instance [ISBN](specs/catalog/editing.md#isbn-review-ia8a) or
+[ISSN](specs/catalog/editing.md#issn-review-ia8b), show a check digit
+discrepancy in the row alert. Keep the operator's value editable. Discard the
+alert and any pending answer for that row when its value or kind changes.
+
 ### 4.2 Profiles
 
 Profiles are **typed data**, one file per category, loaded on startup and checked against the model in tests. Each profile field points exclusively to a model property. The "MARC" column below is only for catalogers who think in MARC and for contextual help.
@@ -541,6 +546,32 @@ Approved by Paulo on 2026-11-14, with draft `elzevir-rascunho-v10.html` as the v
 | 8 (work lists and facets in a horizontal strip) | 2.10 (new) |
 | 12 (column widths) | 2.3 (done) |
 | 11 (export the record) | MARC21 and MARCXML in 2.4, BIBFRAME RDF/XML in 2.11 (new), citation and interchange in Phase 4 |
+
+### Review selected identifiers (IA9a)
+
+The selection bar lets cataloguers [check ISBNs and ISSNs](specs/catalog/batch.md#identifier-review-ia9a).
+Open a keyboard-accessible dialog with counts, the edition, identifier position
+and evidence for each finding. Open a family in a separate tab to preserve
+selection and edits. Closing or pressing Escape discards the review without
+changing records. The review itself cannot apply a candidate.
+
+### Verified identifier correction (IA9b)
+
+For one flagged checksum mismatch, offer an empty input for the number
+verified on the publication. Show the exact stored value and proposed
+normalized value together, alongside the edition and position. Require
+a separate approval or rejection. Never prefill a candidate. Recheck the
+selection after saving before approving another change. Closing or Escape
+discards a pending preview. Once sent, an approval may already have committed.
+
+### Selected corrections (IA9c)
+
+Allow up to five blank transcriptions at once, one per edition. Explain
+the limit and allow individual removal before comparison. Show only the
+chosen rows together for the decision, with count, source, edition,
+revision, identifier position, scheme and old and new numbers. Default
+focus to discard. Approve the entire comparison explicitly or discard it
+and start again. Preserve the family selection for a fresh check.
 
 ## 21. Universal import in the staff interface
 

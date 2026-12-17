@@ -18,8 +18,10 @@ use super::{cut, integer};
 use crate::subscriptions::{HistorySettings, SubscriptionLanguage};
 
 pub(in crate::koha_migration) mod alerts;
+pub(in crate::koha_migration) mod routing;
 
 pub use alerts::{KohaAlert, KohaAlertRow};
+pub use routing::{KohaRouting, KohaRoutingPlace, KohaRoutingRow, routing_order};
 
 /// The letter Koha's own alerts use; another code has a text the library copies by hand
 /// (docs/specs/serials/history-and-alerts.md, item 30).
@@ -158,6 +160,9 @@ pub struct KohaSubscription {
     /// (docs/specs/serials/history-and-alerts.md, item 30).
     #[serde(default)]
     pub alerts: Vec<KohaAlert>,
+    /// Its routing list and note (docs/specs/serials/routing-lists.md, item 20).
+    #[serde(default)]
+    pub routing: KohaRouting,
 }
 
 /// Why a Koha subscription does not come (item 25.3).
@@ -203,6 +208,12 @@ pub struct SubscriptionsRead {
     /// `alertid`s of the requests that do not come: another type, no patron, or a
     /// subscription that does not come (item 30).
     pub alerts_left: Vec<u64>,
+    /// Places on routing lists read for subscriptions that come
+    /// (docs/specs/serials/routing-lists.md, item 20).
+    pub routing_places: usize,
+    /// `routingid`s of the places that do not come: no patron, a subscription that does
+    /// not come, or past the most patrons a list holds.
+    pub routing_left: Vec<u64>,
 }
 
 /// Whether a cell holds a value worth listing: not empty, not 0, not a NULL date.
@@ -382,6 +393,16 @@ impl KohaPlan {
             read.alerts += subscription.alerts.len();
         }
         read.alerts_left = left;
+        let mut routing = routing::by_subscription(&self.routing_lists, &self.serials, &coming);
+        for subscription in &mut batch {
+            subscription.routing = routing
+                .lists
+                .remove(&subscription.koha_id)
+                .unwrap_or_default();
+            read.routing_places += subscription.routing.places.len();
+        }
+        read.routing_left = routing.left;
+        read.shortened += routing.shortened;
         (batch, read)
     }
 }
@@ -483,6 +504,7 @@ fn subscription(
         vendor: row.vendor,
         history,
         alerts: Vec::new(),
+        routing: KohaRouting::default(),
     })
 }
 

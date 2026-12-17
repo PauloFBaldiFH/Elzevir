@@ -16,6 +16,7 @@ use crate::catalog_settings::{CatalogSettingsCommand, CatalogSettingsRefusal};
 use crate::circulation_rules::{CirculationCommand, CirculationOutput, CirculationRefusal};
 use crate::contents::{ContentCommand, ContentOutput, ContentRefusal};
 use crate::covers::{CoverCommand, CoverOutput, CoverRefusal};
+use crate::invoices::InvoiceCommand;
 use crate::patrons::{CategoryChange, PatronCommand, PatronOutput, PatronRefusal};
 use crate::purchase_suggestions::{SuggestionCommand, SuggestionOutput, SuggestionRefusal};
 use crate::serial_issues::{IssueCommand, IssueOutput, IssueRefusal};
@@ -67,6 +68,13 @@ pub enum WriteCommand {
     /// Confirm both independent entity classes in one writer transaction.
     #[serde(skip)]
     ImportRegistrations(Box<crate::import::independent::RegistrationCommand>),
+    /// Another operator's staged import batch removed from the library-wide list; the
+    /// audit log keeps who removed whose batch (ADR 0017). Accepted only in process.
+    #[serde(skip)]
+    CancelImportBatch(Box<crate::import::batches::LibraryCancellation>),
+    /// One reviewed page of a recipe written to the catalog (ADR 0016).
+    #[serde(skip)]
+    ImportRecipe(Box<crate::import::recipe::write::Page>),
     /// Staff account management.
     Staff(StaffCommand),
     /// Catalog: records, items and their vocabularies.
@@ -103,6 +111,11 @@ pub enum WriteCommand {
     Baskets(crate::baskets::BasketCommand),
     /// Adds, changes or removes an order line (docs/specs/acquisitions/orders.md).
     OrderLines(crate::order_lines::LineCommand),
+    /// Creates, changes, closes, reopens or deletes an invoice
+    /// (docs/specs/acquisitions/receiving.md).
+    Invoices(InvoiceCommand),
+    /// Records claims of late order lines (docs/specs/acquisitions/late-orders.md).
+    LateOrders(crate::late_orders::LateOrderCommand),
     /// Creates, changes, publishes or deletes a library list (docs/specs/opac/lists.md,
     /// item 13).
     LibraryLists(crate::record_lists::LibraryListCommand),
@@ -187,6 +200,9 @@ enum AuditPayload<'a> {
     Registration {
         rows: usize,
     },
+    /// Whose staged import batch was removed, its format and size, never its contents
+    /// (import-recipe.md, step 4m, point 10).
+    ImportBatch(&'a crate::import::batches::LibraryCancellation),
     /// The late run's day, without the language packs it carries (late-issues.md, item 7).
     LateRun {
         today: jiff::civil::Date,
@@ -265,6 +281,19 @@ pub enum WriteOutput {
     MovementsImported,
     /// Both reviewed class imports committed.
     RegistrationsImported,
+    /// The removal of another operator's import batch was audited.
+    ImportBatchCancelled,
+    /// One reviewed recipe page committed.
+    RecipeImported {
+        /// Records created.
+        created: usize,
+        /// Row identities bound to records.
+        bound: usize,
+        /// Items created.
+        items_created: usize,
+        /// Item identities bound to stored Items by barcode.
+        items_bound: usize,
+    },
     /// A report branch assignment was applied.
     ReportBranchUpdated,
     /// A staff account was created.
@@ -295,6 +324,10 @@ pub enum WriteOutput {
     Baskets(crate::baskets::BasketOutput),
     /// An order line command succeeded.
     OrderLines(crate::order_lines::LineOutput),
+    /// An invoice command succeeded.
+    Invoices(crate::invoices::InvoiceOutput),
+    /// A late order command succeeded.
+    LateOrders(crate::late_orders::LateOrderOutput),
     /// A library list command succeeded.
     LibraryLists(crate::record_lists::LibraryListOutput),
     /// A patron list command succeeded.
@@ -405,6 +438,12 @@ pub enum WriteRefusal {
     /// An order line command was refused.
     #[error(transparent)]
     OrderLines(#[from] crate::order_lines::LineChangeRefusal),
+    /// An invoice command was refused.
+    #[error(transparent)]
+    Invoices(#[from] crate::invoices::InvoiceChangeRefusal),
+    /// A late order command was refused.
+    #[error(transparent)]
+    LateOrders(#[from] crate::late_orders::LateOrderRefusal),
     /// A library list command was refused.
     #[error(transparent)]
     LibraryLists(#[from] crate::record_lists::LibraryListRefusal),
@@ -586,6 +625,10 @@ impl WriteCommand {
             Self::ImportAuthorities(cmd) => AuditPayload::Registration {
                 rows: cmd.document.prepared().units.len(),
             },
+            Self::ImportRecipe(page) => AuditPayload::Registration {
+                rows: page.rows.len(),
+            },
+            Self::CancelImportBatch(removed) => AuditPayload::ImportBatch(removed),
             Self::ImportPatrons(cmd) => AuditPayload::Registration {
                 rows: cmd.rows.len(),
             },
@@ -664,6 +707,8 @@ impl WriteCommand {
             Self::SaveReport(_, _) => "reports.save",
             Self::ImportMovements(_) => "movements.import",
             Self::ImportRegistrations(_) => "registrations.import",
+            Self::ImportRecipe(_) => "recipe.import",
+            Self::CancelImportBatch(_) => "import.batch_cancelled",
             Self::ImportAuthorities(_) => "authorities.import",
             Self::MigrateKohaAuthorities(_) => "catalog.migrate_koha_authorities",
             Self::MigrateKohaList(_) => "catalog.migrate_koha_list",
@@ -684,6 +729,8 @@ impl WriteCommand {
             Self::Catalog(CatalogCommand::ImportRecord(_)) => "catalog.import_record",
             Self::Catalog(CatalogCommand::ReplaceRecord { .. }) => "catalog.replace_record",
             Self::Catalog(CatalogCommand::UpdateWork(_)) => "catalog.update_work",
+            Self::Catalog(CatalogCommand::ConfirmIdentifiers(_)) => "catalog.confirm_identifiers",
+            Self::Catalog(CatalogCommand::ConfirmIdentifier(_)) => "catalog.confirm_identifier",
             Self::Catalog(CatalogCommand::UpdateInstance(_)) => "catalog.update_instance",
             Self::Catalog(CatalogCommand::AddInstance(_)) => "catalog.add_instance",
             Self::Catalog(CatalogCommand::AddExpression(_)) => "catalog.add_expression",
@@ -725,6 +772,8 @@ impl WriteCommand {
             Self::Vendors(command) => command.kind(),
             Self::Baskets(command) => command.kind(),
             Self::OrderLines(command) => command.kind(),
+            Self::Invoices(command) => command.kind(),
+            Self::LateOrders(command) => command.kind(),
             Self::LibraryLists(command) => command.kind(),
             Self::PatronLists(command) => command.kind(),
             Self::SerialAlerts(command) => command.kind(),
@@ -800,8 +849,22 @@ impl WriteCommand {
             Self::Vendors(command) if command.changes_a_contract() => Permission::Contracts,
             // Koha: `acquisition.vendors_manage` (vendors.md, item 8).
             Self::Vendors(_) => Permission::Vendors,
+            // Koha: `acquisition.delete_baskets` (orders.md, item 7).
+            Self::Baskets(crate::baskets::BasketCommand::Delete(_)) => Permission::DeleteBaskets,
             // Koha: `acquisition.order_manage` (orders.md, item 4).
             Self::Baskets(_) | Self::OrderLines(_) => Permission::Orders,
+            // Koha: `acquisition.delete_invoices`, `reopen_closed_invoices` and
+            // `merge_invoices`; the rest `edit_invoices` (receiving.md, item 2).
+            Self::Invoices(InvoiceCommand::Delete { .. }) => Permission::DeleteInvoices,
+            Self::Invoices(InvoiceCommand::Merge { .. }) => Permission::MergeInvoices,
+            Self::Invoices(InvoiceCommand::Reopen { .. }) => Permission::ReopenInvoices,
+            Self::Invoices(_) => Permission::Invoices,
+            // Koha: `acquisition.order_manage`, which `moddeliverydate.pl` asks; the writer
+            // then checks the basket (late-orders.md, item 6).
+            Self::LateOrders(command) if command.changes_a_delivery_date() => Permission::Orders,
+            // Koha: `acquisition.order_receive`, which `lateorders.pl` asks
+            // (late-orders.md, item 8).
+            Self::LateOrders(_) => Permission::ReceiveOrders,
             // Koha: `lists.edit_public_lists` and its siblings, kept as one (lists.md, item 8).
             // The switch runs with no staff member, as the rest of the switch does.
             Self::LibraryLists(_) | Self::MigrateKohaList(_) => Permission::PublicLists,
@@ -868,7 +931,9 @@ impl WriteCommand {
             | Self::Repository(_)
             | Self::ImportAuthorities(_)
             | Self::MigrateKohaAuthorities(_)
-            | Self::ImportRegistrations(_) => Permission::Cataloguing,
+            | Self::ImportRegistrations(_)
+            | Self::ImportRecipe(_)
+            | Self::CancelImportBatch(_) => Permission::Cataloguing,
         }
     }
 
@@ -887,6 +952,9 @@ impl WriteCommand {
             | Self::CardBatches(_) => {
                 granted.contains(&Permission::Circulation) || granted.contains(&Permission::Patrons)
             }
+            // A batch of any operator may hold patrons and loans, so removing one needs
+            // what reads such sources (import-recipe.md, step 4m, point 10).
+            Self::CancelImportBatch(_) => crate::staff::can_inventory_sources(granted),
             // No staff page changes a patron's lists (lists.md, item 26), and only the
             // switch brings Koha's.
             Self::PatronLists(_) | Self::MigrateKohaList(_) => false,
@@ -897,11 +965,29 @@ impl WriteCommand {
             Self::Budgets(command) if command.changes_a_fund() => {
                 granted.contains(&Permission::Funds) || granted.contains(&Permission::AllFunds)
             }
+            // Koha's basket page needs `order_manage` and a basket the staff member may
+            // manage before `delete_baskets` (orders.md, item 7).
+            Self::Baskets(crate::baskets::BasketCommand::Delete(_)) => {
+                granted.contains(&Permission::DeleteBaskets)
+                    && (granted.contains(&Permission::Orders)
+                        || granted.contains(&Permission::AllOrders))
+            }
             // Koha: `order_manage_all` passes where `order_manage` is missing, as
             // `CanUserManageBasket` lets it; the writer then checks the basket itself
             // (orders.md, item 4).
             Self::Baskets(_) | Self::OrderLines(_) => {
                 granted.contains(&Permission::Orders) || granted.contains(&Permission::AllOrders)
+            }
+            // The same for an expected date changed from the late list (late-orders.md,
+            // item 6).
+            Self::LateOrders(command) if command.changes_a_delivery_date() => {
+                granted.contains(&Permission::Orders) || granted.contains(&Permission::AllOrders)
+            }
+            // Koha's page offers "Reopen" only with `edit_invoices` as well
+            // (receiving.md, item 2).
+            Self::Invoices(InvoiceCommand::Reopen { .. }) => {
+                granted.contains(&Permission::ReopenInvoices)
+                    && granted.contains(&Permission::Invoices)
             }
             // A batch that changes a status needs the desk's permission too
             // (item-batches.md, item 17).

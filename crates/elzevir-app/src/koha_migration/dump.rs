@@ -340,6 +340,9 @@ pub(super) enum Table {
     SubscriptionHistories,
     /// `alert`, the patrons' new-issue alert requests (history-and-alerts.md, item 30).
     SerialAlerts,
+    /// `subscriptionroutinglist`, the patrons of each routing list
+    /// (docs/specs/serials/routing-lists.md, item 20).
+    RoutingLists,
     /// `suggestions`, the purchase suggestions (suggestions.md, item 29).
     Suggestions,
     /// `search_filters`, the saved search filters (advanced-search.md, item 57).
@@ -738,6 +741,7 @@ impl Table {
             Self::SerialItems => &["itemnumber", "serialid"],
             Self::SubscriptionHistories => SUBSCRIPTION_HISTORIES,
             Self::SerialAlerts => &["alertid", "borrowernumber", "type", "externalid"],
+            Self::RoutingLists => &["routingid", "borrowernumber", "ranking", "subscriptionid"],
             Self::Suggestions => SUGGESTIONS,
             Self::SearchFilters => SEARCH_FILTERS,
             Self::Budgets => BUDGETS,
@@ -842,6 +846,7 @@ impl Table {
             Self::Subscriptions | Self::SubscriptionHistories => "subscriptionid",
             Self::Serials => "serialid",
             Self::SerialAlerts => "alertid",
+            Self::RoutingLists => "routingid",
             Self::SearchFilters => "search_filter_id",
             Self::Budgets => "budget_period_id",
             Self::Funds | Self::FundUsers => "budget_id",
@@ -1007,6 +1012,7 @@ impl Target for KohaTables {
             "serialitems" => Some(Table::SerialItems),
             "subscriptionhistory" => Some(Table::SubscriptionHistories),
             "alert" => Some(Table::SerialAlerts),
+            "subscriptionroutinglist" => Some(Table::RoutingLists),
             "suggestions" => Some(Table::Suggestions),
             "search_filters" => Some(Table::SearchFilters),
             "aqbudgetperiods" => Some(Table::Budgets),

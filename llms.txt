@@ -1,0 +1,72 @@
+# Elzevir
+
+> Elzevir is a free, open-source integrated library system (ILS) for school, public, and university libraries. It stores the catalog as BIBFRAME 2.0, converts MARC 21 and UNIMARC on import and export, and runs as a single program on Windows or Linux. It is licensed under GPL-3.0-or-later and is in alpha (0.1.0).
+
+Elzevir here means the library system at https://elzevir.app. It shares its name with the House of Elzevir, the seventeenth-century Dutch family of printers and booksellers, and it is not connected to the publisher Elsevier.
+
+**What it is**
+
+- Elzevir covers cataloging, circulation, patron records, and a public catalog (OPAC).
+- The catalog is native BIBFRAME 2.0: Works, Instances, Items, and authority records are separate linked records. MARC 21, MARCXML, and UNIMARC are read and written at import and export only.
+- Data lives in an embedded SQLite database and search uses the embedded Tantivy engine, so there is no database server or search server to install.
+- It is written in Rust and ships for Windows and Linux on x86-64 and ARM64.
+- The interface is available in English and Brazilian Portuguese.
+- Circulation follows Koha: due dates, fines, and the hold queue are tested against the behavior of a real Koha installation.
+
+**Features available now** (built and tested on the main branch in December 2026, not yet proven by years of use in libraries)
+
+- Cataloging: BIBFRAME 2.0 records with authority control, block editing, batch changes, copy cataloging from Z39.50 and SRU sources, export to MARC 21, MARCXML, UNIMARC, and RDF, and citation formats.
+- Circulation: checkout, check-in, renewal (also automatic), holds, fines, lost and damaged items, suspensions, on-site checkout, transfers between branches, a closing-day calendar, and notices by e-mail, SMS, WhatsApp, or Telegram.
+- Patrons and staff: patron records with additional fields, guarantors, enrollment renewal, card replacement, merging, spreadsheet import, and staff profiles with fine-grained permissions.
+- Public catalog (OPAC): search, record pages, and patron accounts with password recovery and self-registration.
+- Interoperability: SIP2, Z39.50 and SRU servers, OAI-PMH, and a REST API described with OpenAPI.
+- Migration and import: MARC 21, MARCXML, and MRK files, CSV, TSV, XLSX, and ODS spreadsheets, and a Koha database dump (catalog, patrons, checkouts, holds, patron accounts, and settings).
+- Operations: a control panel, a background service, backups, a scheduler, updates, and fixed circulation and collection reports.
+
+**Features in development**
+
+- Serials: subscriptions, issue prediction, receiving, late issues and claims, and routing lists.
+- Acquisitions: purchase suggestions, vendors, budgets and funds, baskets and orders, receiving, and invoices.
+- Reports that staff define themselves.
+- An AI assistant that drafts a record from a photo of the book for staff to approve.
+- A digital repository for files attached to an edition.
+- Lists, covers, news, advanced search, labels and patron cards, and inventory.
+
+**Planned features** (second roadmap, still being written, may change)
+
+- Consortia, with an optional larger database for very large catalogs.
+- Resource sharing between libraries with NCIP and ISO 18626.
+- Electronic resource management with KBART, and EDIFACT for orders.
+- Course reserves and reading clubs.
+
+**Common questions**
+
+- What is Elzevir? Elzevir is a free, open-source integrated library system. Libraries use it to catalog their collection, lend items, manage patrons, and publish an online catalog.
+- Is Elzevir free? Yes. It is free software under the GNU General Public License, version 3 or later. There is no license fee.
+- Is Elzevir ready for production? Not yet. It is in alpha. The main modules are built and tested, but the software has not been through long use in libraries. Test it with a copy of a catalog first.
+- Can a library move from Koha to Elzevir? Yes. Elzevir reads a Koha database dump and brings the catalog, patrons, checkouts, holds, patron accounts, and settings with one command.
+- Does Elzevir work with MARC records? Yes. It imports and exports MARC 21, MARCXML, and UNIMARC, and copies records from Z39.50 and SRU servers. Inside the system the record is BIBFRAME.
+- What does Elzevir need to run? A computer with Windows or Linux. The database and the search engine are part of the program. Staff and patrons use it through a web browser.
+- How is Elzevir installed? On Linux, run `curl -fsSL https://elzevir.app/install.sh | bash`. On Windows, download and run `install.ps1` from the repository with PowerShell. Then run `elzevir` and follow the control panel.
+
+**Elzevir and Koha**
+
+Koha is the mature open-source library system: in production since 2000, with modules for every part of library work, storing MARC records in MariaDB or MySQL and searching with Zebra or Elasticsearch on a Linux server. Elzevir takes Koha as the reference for circulation rules and differs in three ways: the record model is BIBFRAME 2.0 instead of MARC, the database and search engine are embedded in one program instead of separate servers, and it runs on Windows as well as Linux. Koha is the safer choice today for a library that needs a proven system with serials and acquisitions. Elzevir suits a library that wants a BIBFRAME catalog and an installation without servers to manage, and can work with alpha software.
+
+Last updated: 2026-12-16
+
+## Pages
+
+- [Elzevir, English](https://elzevir.app/): what Elzevir is, the record model, features by status, migration, installation, a comparison with Koha, and common questions.
+- [Elzevir, Brazilian Portuguese](https://elzevir.app/pt-br/): the same page in pt-BR.
+
+## Project
+
+- [Source code](https://github.com/PauloFBaldiFH/Elzevir): the repository, with the README and the license.
+- [Releases](https://github.com/PauloFBaldiFH/Elzevir/releases): downloads for Windows and Linux.
+
+## Documentation
+
+- [Documentation](https://github.com/PauloFBaldiFH/Elzevir/tree/main/docs): architecture decisions and the specification of each area.
+- [Operations guide](https://github.com/PauloFBaldiFH/Elzevir/blob/main/docs/operations.md): installing, running the service, backups, and updates.
+- [Universal import](https://github.com/PauloFBaldiFH/Elzevir/blob/main/docs/specs/catalog/universal-import.md): how MARC files and spreadsheets are imported.

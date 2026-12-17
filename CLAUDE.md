@@ -8,7 +8,7 @@ Elzevir is a Rust library system that reconstructs Koha's **behavior** from spec
 
 ## Current state
 
-- **Phases 0 through 4 are complete** (through PR #259, 2026-11-26), with Phase 3 items still pending (full catalog mode and "Show ID number"). The plan and completion criteria for each task are in [doc 03](docs/architecture/03-reconstruction-strategy.md), §4. **Phase 5** (Koha migration and library operations) ended with task 5.3 (PR #274). **Phase 6** (a rehearsal of the actual cutover on a copy of Castro Alves) and the roadmap for Phases 7 through 12 were approved on 2026-11-27 (doc 03, §4). **Phase 7** (everyday circulation) closed with task 7.9 (PR #433, 2026-12-04) and **Phase 8** (patrons and staff) with task 8.6c (PR #488, 2026-12-05). **Phase 9** (catalog and OPAC) is in progress (approved 2026-12-05), and **Phase 10** (serials) was approved on 2026-12-06 (PR #536) and runs alongside it. **Real patron data:** the production dump stays exclusively on Paulo's machine and the oracle VM, and is kept out of the cloud and repository. Only aggregate reports without personal data reach this repository. Each new phase starts after Paulo approves its plan in doc 03.
+- **Phases 0 through 4 are complete** (through PR #259, 2026-11-26), with Phase 3 items still pending (full catalog mode and "Show ID number"). The plan and completion criteria for each task are in [doc 03](docs/architecture/03-reconstruction-strategy.md), §4. **Phase 5** (Koha migration and library operations) ended with task 5.3 (PR #274). **Phase 6** (a rehearsal of the actual cutover on a copy of Castro Alves) and the roadmap for Phases 7 through 12 were approved on 2026-11-27 (doc 03, §4). **Phase 7** (everyday circulation) closed with task 7.9 (PR #433, 2026-12-04) and **Phase 8** (patrons and staff) with task 8.6c (PR #488, 2026-12-05). **Phase 9** (catalog and OPAC) closed with task 9.14, part f (PR #964, 2026-12-15), with the patron photo on cards left for its own decision. **Phase 10** (serials) was approved on 2026-12-06 (PR #536). **Real patron data:** the production dump stays exclusively on Paulo's machine and the oracle VM, and is kept out of the cloud and repository. Only aggregate reports without personal data reach this repository. Each new phase starts after Paulo approves its plan in doc 03.
 - What is available in each area (each has a specification in `docs/specs/`):
   - **Catalog:** complete BIBFRAME core, MARC21 and UNIMARC at the boundary only (UNIMARC through projection to MARC21, [unimarc.md](docs/specs/catalog/unimarc.md)), universal import, matching, listings with an 80/20 focus, block editing, batch operations, authorities, draft and authority sources (SRU and Z39.50), MARC and RDF export, and citation formats.
   - **Circulation:** patrons behind the access boundary, checkout, check-in, renewal (also automatic), holds (to pull, with cancellation reasons), fines, lost and damaged items with refunds, suspensions, notices (e-mail, WhatsApp, SMS and Telegram, per patron preference), on-site checkout, transfers, and the calendar, with scenarios against the oracle.
@@ -44,6 +44,22 @@ Elzevir is a Rust library system that reconstructs Koha's **behavior** from spec
 6. **Run the checks** ("Before opening a PR") and only say something works after seeing the checks pass.
 
 If a task is ambiguous, choose the most likely interpretation, state that choice, and proceed. Ask if the choice changes the objective.
+
+## Handoff between agents
+
+Any agent may run out of quota in the middle of a task, and another agent (another tool, or a later session) must be able to finish it without asking Paulo to explain it again.
+
+1. **Keep a handoff file from the first step.** Create `docs/handoff/<branch-name>.md` on the task's branch before writing code, and update it after every step, not only at the end.
+2. **Push early and often.** Commit and push the branch after each step, with the handoff file, and open the pull request as a draft. Unpushed work is lost when a session ends.
+3. **What the file holds:**
+   - **Goal:** the task and what counts as done.
+   - **Done:** what is committed, with the commit hashes.
+   - **Next:** the remaining steps, in order.
+   - **Decisions:** what you chose and why, so the next agent does not undo it.
+   - **Dead ends:** what you tried that did not work, and why.
+   - **How to check:** the exact commands and scenarios that prove the work.
+4. **Picking up a task.** Check out the branch, read its handoff file and the code, run the checks, and continue from **Next**. Keep updating the same file.
+5. **Finishing.** Delete the handoff file in the last commit, before marking the pull request ready, so `main` never carries it.
 
 ## Koha parity
 
