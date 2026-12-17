@@ -24,8 +24,9 @@ use elzevir_domain::acquisitions::basket::{
 use elzevir_domain::acquisitions::currency::CurrencyState;
 use elzevir_domain::catalog::BranchId;
 use elzevir_web_templates::{
-    BasketChoice, BasketFact, BasketForm, BasketRow, BasketTotalsView, BasketUsersForm, I18n,
-    Notice, OrderLineRow, OrderVendorRow, StaffBasket, StaffOrderVendors, StaffVendorBaskets,
+    BasketChoice, BasketClosing, BasketFact, BasketForm, BasketRow, BasketTotalsView,
+    BasketUsersForm, I18n, Notice, OrderLineRow, OrderVendorRow, StaffBasket, StaffOrderVendors,
+    StaffVendorBaskets,
 };
 use jiff::civil::Date;
 use serde::Deserialize;
@@ -470,6 +471,7 @@ struct Page {
     managed_by: Option<String>,
     form: Option<BasketForm>,
     users: Option<BasketUsersForm>,
+    closing: Option<BasketClosing>,
     lines: Option<Vec<OrderLineRow>>,
     new_line: Option<String>,
     totals: Option<BasketTotalsView>,
@@ -489,6 +491,7 @@ fn basket_response(state: &AppState, session: &ActiveSession, page: Page) -> Res
         managed_by: page.managed_by,
         form: page.form,
         users: page.users,
+        closing: page.closing,
         lines: page.lines,
         new_line: page.new_line,
         totals: page.totals,
@@ -559,6 +562,7 @@ async fn new_page(
         managed_by: None,
         form: Some(form),
         users: None,
+        closing: None,
         lines: None,
         new_line: None,
         totals: None,
@@ -638,6 +642,10 @@ pub(crate) struct BasketParams {
     usuarios: Option<String>,
     #[serde(default, rename = "linha-retirada")]
     line_removed: Option<String>,
+    #[serde(default)]
+    fechada: Option<String>,
+    #[serde(default)]
+    reaberta: Option<String>,
 }
 
 /// Whether the operator may manage `stored` (item 4).
@@ -756,6 +764,7 @@ async fn basket_page_of(
     };
     let new_line =
         (lines.is_some() && manage && stored.closed_on.is_none()).then(|| new_line_of(stored.id));
+    let closing = closing_of(&stored, manage);
     let page = Page {
         heading: stored.basket.name.clone(),
         vendor,
@@ -764,11 +773,27 @@ async fn basket_page_of(
         managed_by,
         form,
         users,
+        closing,
         lines,
         new_line,
         totals,
     };
     basket_response(state, &opened.session, page)
+}
+
+/// The button that closes or reopens `stored`, for staff who `manage` it; none for a
+/// standing basket, which is never closed (items 5 and 6).
+fn closing_of(stored: &StoredBasket, manage: bool) -> Option<BasketClosing> {
+    let close = stored.closed_on.is_none();
+    (manage && !(close && stored.basket.standing)).then(|| BasketClosing {
+        action: format!(
+            "{}/{}",
+            basket_page(stored.id),
+            if close { "fechar" } else { "reabrir" }
+        ),
+        row_version: stored.row_version,
+        close,
+    })
 }
 
 /// The rows and totals of basket `id`'s lines; `None` when the library keeps no lines.
@@ -836,6 +861,12 @@ pub(crate) async fn show(
     if params.line_removed.is_some() {
         notices.push(ok(t.get("basket-line-removed")));
     }
+    if params.fechada.is_some() {
+        notices.push(ok(t.get("basket-closed-now")));
+    }
+    if params.reaberta.is_some() {
+        notices.push(ok(t.get("basket-reopened")));
+    }
     basket_page_of(&state, &opened, stored, None, notices, None).await
 }
 
@@ -892,6 +923,64 @@ pub(crate) async fn users(
         users,
     };
     changed(&state, &opened, id, command, "usuarios", None).await
+}
+
+/// `POST /equipe/aquisicao/cestas/{id}/fechar` (item 5): closes the basket.
+pub(crate) async fn close(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Path(id): Path<i64>,
+    Form(pairs): Form<Vec<(String, String)>>,
+) -> Response {
+    let today = today(&state);
+    closing(state, headers, id, pairs, |id, row_version| {
+        (
+            BasketCommand::Close {
+                id,
+                row_version,
+                today,
+            },
+            "fechada",
+        )
+    })
+    .await
+}
+
+/// `POST /equipe/aquisicao/cestas/{id}/reabrir` (item 6): reopens the basket.
+pub(crate) async fn reopen(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Path(id): Path<i64>,
+    Form(pairs): Form<Vec<(String, String)>>,
+) -> Response {
+    closing(state, headers, id, pairs, |id, row_version| {
+        (BasketCommand::Reopen { id, row_version }, "reaberta")
+    })
+    .await
+}
+
+/// Sends the closing or reopening `command` makes of basket `id` and the version posted.
+async fn closing(
+    state: AppState,
+    headers: HeaderMap,
+    id: i64,
+    pairs: Vec<(String, String)>,
+    command: impl FnOnce(BasketId, i64) -> (BasketCommand, &'static str),
+) -> Response {
+    let opened = match open(&state, &headers) {
+        Ok(opened) => opened,
+        Err(response) => return *response,
+    };
+    let posted = match posted_form(&opened.session, pairs) {
+        Ok(posted) => posted,
+        Err(response) => return *response,
+    };
+    let Some(row_version) = posted.row_version else {
+        return StatusCode::BAD_REQUEST.into_response();
+    };
+    let id = BasketId(id);
+    let (command, flag) = command(id, row_version);
+    changed(&state, &opened, id, command, flag, None).await
 }
 
 /// Sends a change of basket `id`: back to its page with `flag` when saved, or the page

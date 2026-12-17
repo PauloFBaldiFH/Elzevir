@@ -64,6 +64,24 @@ pub enum BasketCommand {
         /// Its users, without repeats.
         users: Vec<StaffId>,
     },
+    /// Closes the basket on `today`, its lines that are neither complete nor cancelled
+    /// becoming ordered (item 5; Koha: `Koha::Acquisition::Basket::close`).
+    Close {
+        /// The basket.
+        id: BasketId,
+        /// The version the person read.
+        row_version: i64,
+        /// The library's today, the closing day.
+        today: Date,
+    },
+    /// Reopens a closed basket, its lines that are neither complete nor cancelled becoming
+    /// new again (item 6; Koha: `ReopenBasket`).
+    Reopen {
+        /// The basket.
+        id: BasketId,
+        /// The version the person read.
+        row_version: i64,
+    },
 }
 
 impl BasketCommand {
@@ -74,6 +92,8 @@ impl BasketCommand {
             Self::Add { .. } => "acquisitions.add_basket",
             Self::Edit { .. } => "acquisitions.edit_basket",
             Self::SetUsers { .. } => "acquisitions.set_basket_users",
+            Self::Close { .. } => "acquisitions.close_basket",
+            Self::Reopen { .. } => "acquisitions.reopen_basket",
         }
     }
 }
@@ -123,6 +143,21 @@ pub enum BasketChangeRefusal {
     /// No staff account has this number.
     #[error("there is no staff account {}", .0.0)]
     UnknownStaff(StaffId),
+    /// The basket is closed already (item 5; Koha: `Basket::AlreadyClosed`).
+    #[error("the basket is closed already")]
+    AlreadyClosed,
+    /// The basket is open, so there is nothing to reopen (item 6).
+    #[error("the basket is open")]
+    NotClosed,
+    /// A standing basket is never closed (item 5).
+    #[error("a standing basket is not closed")]
+    Standing,
+    /// The basket has no line, not even a cancelled one (item 5; Koha: `unclosable`).
+    #[error("the basket has no line")]
+    NoLines,
+    /// A line that is not cancelled has an uncertain price (item 5).
+    #[error("a line's price is uncertain")]
+    UncertainPrice,
 }
 
 impl BasketChangeRefusal {
@@ -140,6 +175,11 @@ impl BasketChangeRefusal {
             Self::ContractEnded => "basket-error-contract-ended",
             Self::UnknownBranch(_) => "basket-error-unknown-branch",
             Self::UnknownStaff(_) => "basket-error-unknown-staff",
+            Self::AlreadyClosed => "basket-error-already-closed",
+            Self::NotClosed => "basket-error-not-closed",
+            Self::Standing => "basket-error-standing",
+            Self::NoLines => "basket-error-no-lines",
+            Self::UncertainPrice => "basket-error-uncertain-price",
         }
     }
 }

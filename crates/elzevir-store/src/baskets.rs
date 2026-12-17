@@ -17,6 +17,7 @@ use elzevir_app::vendors::{ContractId, VendorId};
 use elzevir_domain::acquisitions::basket::{
     Basket, BasketPeople, ItemsMade, OrderManager, may_manage,
 };
+use elzevir_domain::acquisitions::order_line::LineStatus;
 use elzevir_domain::catalog::BranchId;
 use jiff::civil::Date;
 use rusqlite::types::Type;
@@ -60,6 +61,18 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &BasketCommand) -> Checked<WriteO
         } => {
             current(connection, *id, *row_version, manager.as_ref())?;
             set_users(connection, *id, users)?
+        }
+        BasketCommand::Close {
+            id,
+            row_version,
+            today,
+        } => {
+            let current = current(connection, *id, *row_version, manager.as_ref())?;
+            close(connection, *id, &current, *today)?
+        }
+        BasketCommand::Reopen { id, row_version } => {
+            let current = current(connection, *id, *row_version, manager.as_ref())?;
+            reopen(connection, *id, &current)?
         }
     };
     Ok(WriteOutput::Baskets(output))
@@ -121,6 +134,8 @@ impl Manager {
 struct Current {
     vendor: VendorId,
     contract: Option<ContractId>,
+    standing: bool,
+    closed: bool,
 }
 
 /// Refuses an unknown basket, one changed since `row_version` was read, or one that
@@ -133,12 +148,18 @@ fn current(
 ) -> Checked<Current> {
     let found = connection
         .query_row(
-            "SELECT vendor_id, contract_id, creator_id, row_version FROM baskets WHERE id = ?1",
+            "SELECT vendor_id, contract_id, creator_id, row_version, standing,
+                 closed_on IS NOT NULL
+             FROM baskets WHERE id = ?1",
             [id.0],
             |row| {
                 Ok((
-                    VendorId(row.get(0)?),
-                    row.get::<_, Option<i64>>(1)?.map(ContractId),
+                    Current {
+                        vendor: VendorId(row.get(0)?),
+                        contract: row.get::<_, Option<i64>>(1)?.map(ContractId),
+                        standing: row.get(4)?,
+                        closed: row.get(5)?,
+                    },
                     row.get::<_, Option<i64>>(2)?.map(StaffId),
                     row.get::<_, i64>(3)?,
                 ))
@@ -146,7 +167,7 @@ fn current(
         )
         .optional()
         .map_err(storage)?;
-    let Some((vendor, contract, creator, stored_version)) = found else {
+    let Some((current, creator, stored_version)) = found else {
         return Err(refused(BasketChangeRefusal::Unknown(id)));
     };
     if let Some(manager) = manager
@@ -157,7 +178,7 @@ fn current(
     if stored_version != row_version {
         return Err(refused(BasketChangeRefusal::Stale));
     }
-    Ok(Current { vendor, contract })
+    Ok(current)
 }
 
 /// The basket of `header`, checked with its branches and its contract, which must be one of
@@ -326,6 +347,80 @@ fn set_users(connection: &Connection, id: BasketId, users: &[StaffId]) -> Checke
         )
         .map_err(storage)?;
     Ok(BasketOutput::Saved { id, row_version })
+}
+
+/// Closes basket `id` on `today`: its lines that are neither complete nor cancelled become
+/// ordered (item 5; Koha: `Koha::Acquisition::Basket::close`). Refused for a closed or
+/// standing basket, one without any line (Koha's `unclosable` counts cancelled lines), and
+/// one with a line not cancelled whose price is uncertain (Koha's page hides the button).
+fn close(
+    connection: &Connection,
+    id: BasketId,
+    current: &Current,
+    today: Date,
+) -> Checked<BasketOutput> {
+    if current.closed {
+        return Err(refused(BasketChangeRefusal::AlreadyClosed));
+    }
+    if current.standing {
+        return Err(refused(BasketChangeRefusal::Standing));
+    }
+    let (lines, uncertain): (i64, bool) = connection
+        .query_row(
+            "SELECT count(*),
+                 coalesce(max(uncertain = 1 AND status <> 'cancelled'), 0)
+             FROM order_lines WHERE basket_id = ?1",
+            [id.0],
+            |row| Ok((row.get(0)?, row.get(1)?)),
+        )
+        .map_err(storage)?;
+    if lines == 0 {
+        return Err(refused(BasketChangeRefusal::NoLines));
+    }
+    if uncertain {
+        return Err(refused(BasketChangeRefusal::UncertainPrice));
+    }
+    set_line_status(connection, id, LineStatus::Ordered)?;
+    let row_version: i64 = connection
+        .query_row(
+            "UPDATE baskets SET closed_on = ?2, row_version = row_version + 1 WHERE id = ?1
+             RETURNING row_version",
+            params![id.0, today.to_string()],
+            |row| row.get(0),
+        )
+        .map_err(storage)?;
+    Ok(BasketOutput::Saved { id, row_version })
+}
+
+/// Reopens closed basket `id`: its lines that are neither complete nor cancelled become new
+/// again, partly received ones included (item 6; Koha: `ReopenBasket`).
+fn reopen(connection: &Connection, id: BasketId, current: &Current) -> Checked<BasketOutput> {
+    if !current.closed {
+        return Err(refused(BasketChangeRefusal::NotClosed));
+    }
+    set_line_status(connection, id, LineStatus::New)?;
+    let row_version: i64 = connection
+        .query_row(
+            "UPDATE baskets SET closed_on = NULL, row_version = row_version + 1 WHERE id = ?1
+             RETURNING row_version",
+            [id.0],
+            |row| row.get(0),
+        )
+        .map_err(storage)?;
+    Ok(BasketOutput::Saved { id, row_version })
+}
+
+/// Gives every line of basket `id` that is neither complete nor cancelled `status`, a new
+/// version for those it changes.
+fn set_line_status(connection: &Connection, id: BasketId, status: LineStatus) -> Checked<()> {
+    connection
+        .execute(
+            "UPDATE order_lines SET status = ?2, row_version = row_version + 1
+             WHERE basket_id = ?1 AND status NOT IN ('complete', 'cancelled') AND status <> ?2",
+            params![id.0, status.as_str()],
+        )
+        .map_err(storage)?;
+    Ok(())
 }
 
 /// How many baskets name vendor `vendor`, which then cannot be deleted
