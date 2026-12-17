@@ -83,9 +83,20 @@ no duplicates, and Items are found by barcode.
   `clean()`. Tests: unit tests in `item_index.rs` and
   `crates/elzevir/tests/import_recipe_item_member_cli.rs`.
 
+- Branch `claude/import-recipe-item-staff` (stacked on
+  `claude/import-recipe-item-index`): CLI `--without-barcode` (requires
+  `--write`; the stamp covers it, so `--approve` repeats it). Staff:
+  `RecipeItemsView` on the recipe page (item member columns as
+  `item-target-N` inputs, rehearsal item counts) and the write form's
+  `without_barcode` checkbox; `RecipeWriteItems` on the write step (item
+  counts, `differs`, `refused` with a Fluent reason key, sample barcodes,
+  items written) and a "review this page again" form with the checkbox.
+  `RecipeWriteView::confirmable` also needs no refused Item row. Tests:
+  `crates/elzevir/tests/staff_import/recipe_items.rs` and the third test of
+  `import_recipe_item_member_cli.rs`.
+
 ## Next
 
-5. CLI `--without-barcode`, Staff "Items" part and write step counts.
 6. Search test by barcode; delete this file in the last pull request.
 
 ## Decisions
@@ -108,9 +119,10 @@ no duplicates, and Items are found by barcode.
   guesses.
 - New Items are saved without automatic barcodes: an Item without a
   barcode passes only when staff accepted it, and then stays without one.
-- Until step 5, the Staff form and the CLI cannot accept Items without a
-  barcode, and Staff shows no Item counts; a refused Item row still blocks
-  the page there.
+- Staff shows only the kind of an Item refusal, never
+  `ItemRefusal::Field::detail`, which is English text outside Fluent.
+- Staff item sample shows barcode and call number only: `ItemFields` holds
+  branch and policy ids, not names.
 - Projection keeps registry names as typed; the item row's refusals that
   need no catalog are `ProjectionError::Item` with an `ItemRowProblem`,
   the same checks the rehearsal counts as invalid.
@@ -149,4 +161,5 @@ CARGO_INCREMENTAL=0 cargo test -p elzevir-store --test import_recipe_item_store 
 CARGO_INCREMENTAL=0 cargo test -p elzevir --test import_recipe_cli \
   --test import_recipe_item_member_cli
 CARGO_INCREMENTAL=0 cargo test -p elzevir --bin elzevir item_index
+CARGO_INCREMENTAL=0 cargo test -p elzevir --test staff_import recipe
 ```
