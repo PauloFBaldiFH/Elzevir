@@ -23,7 +23,7 @@ pub struct SessionStore<T> {
 /// The staff's sessions.
 pub type Sessions = SessionStore<StaffIdentity>;
 
-type PendingCorrection = Option<(String, Box<elzevir_app::batch::identifiers::Correction>)>;
+type PendingCorrection = Option<(String, Vec<elzevir_app::batch::identifiers::Correction>)>;
 
 struct Session<T> {
     identity: T,
@@ -118,7 +118,7 @@ impl<T: Clone> SessionStore<T> {
 }
 
 impl Sessions {
-    /// Replace or consume the pending transcription under the same lock as logout.
+    /// Replace or consume the pending selection under the same lock as logout.
     pub(crate) fn with_correction<T>(
         &self,
         id: &str,

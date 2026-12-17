@@ -484,6 +484,10 @@ impl elzevir_app::editing::CatalogEditor for Editor {
         let read = match &edit {
             Edit::Work(update) => update.row_version,
             Edit::ConfirmIdentifier(change) => change.version,
+            Edit::ConfirmIdentifiers(changes) => changes
+                .iter()
+                .find(|c| c.version != 1)
+                .map_or(1, |c| c.version),
             Edit::Instance(update) => update.row_version,
             Edit::Items(update) => update.row_version,
             Edit::MoveItem(movement) => movement.version,
@@ -1355,6 +1359,9 @@ fn output_of(edit: &elzevir_app::editing::Edit) -> elzevir_app::catalog::Catalog
             row_version: 2,
         },
         Edit::ConfirmIdentifier(change) => updated_instance(change.instance),
+        Edit::ConfirmIdentifiers(changes) => {
+            CatalogOutput::IdentifiersConfirmed(changes.iter().map(|c| c.instance).collect())
+        }
         Edit::Instance(update) => updated_instance(update.instance),
         Edit::NewRecord(_) | Edit::NewPart(_) | Edit::NewRelatedWork(_) => CatalogOutput::Record {
             work: WorkId(900),
