@@ -6,19 +6,22 @@
 //! [`InvoiceState`]; the vendor, the shipping fund and the version read are checked here, in
 //! the command's transaction.
 
+use std::collections::BTreeMap;
+
 use elzevir_app::commands::{WriteCommand, WriteOutput, WriteRefusal};
 use elzevir_app::invoices::{
-    InvoiceChangeRefusal, InvoiceCommand, InvoiceHeader, InvoiceId, InvoiceOutput, Invoices,
-    InvoicesError, StoredInvoice,
+    INVOICES_PER_PAGE, InvoiceChangeRefusal, InvoiceCommand, InvoiceFilter, InvoiceHeader,
+    InvoiceId, InvoiceOutput, InvoicePage, Invoices, InvoicesError, StoredInvoice,
 };
 use elzevir_app::staff::StaffId;
+use elzevir_app::suggestion_cost::FundChoice;
 use elzevir_app::vendors::VendorId;
 use elzevir_domain::acquisitions::amount::Amount;
 use elzevir_domain::acquisitions::fund::FundId;
 use elzevir_domain::acquisitions::invoice::{Invoice, InvoiceState, number_key};
 use jiff::civil::Date;
-use rusqlite::types::Type;
-use rusqlite::{Connection, OptionalExtension, Row, params};
+use rusqlite::types::{Type, Value};
+use rusqlite::{Connection, OptionalExtension, Row, params, params_from_iter};
 
 use crate::{CommandFailed, ElzevirStore, StoreError, SubmitError, WriteTx};
 
@@ -346,6 +349,92 @@ fn read_same_number(
         .collect()
 }
 
+/// The conditions of a filter, each one passing when its parameter is empty: vendor (1),
+/// number (2), shipped from and to (3, 4), billed from and to (5, 6), open or closed (7).
+const FILTERED: &str = "(?1 IS NULL OR vendor_id = ?1)
+    AND (?2 = '' OR instr(number_key, ?2) > 0)
+    AND (?3 IS NULL OR shipped_on >= ?3) AND (?4 IS NULL OR shipped_on <= ?4)
+    AND (?5 IS NULL OR billed_on >= ?5) AND (?6 IS NULL OR billed_on <= ?6)
+    AND (?7 IS NULL OR (closed_on IS NULL) = ?7)";
+
+fn read_found(
+    connection: &Connection,
+    filter: &InvoiceFilter,
+    page: usize,
+) -> Result<InvoicePage, rusqlite::Error> {
+    let text = |day: Option<Date>| day.map_or(Value::Null, |day| Value::Text(day.to_string()));
+    let limit = i64::try_from(INVOICES_PER_PAGE).unwrap_or(i64::MAX);
+    let values = [
+        filter
+            .vendor
+            .map_or(Value::Null, |vendor| Value::Integer(vendor.0)),
+        Value::Text(number_key(&filter.number)),
+        text(filter.shipped.from),
+        text(filter.shipped.to),
+        text(filter.billed.from),
+        text(filter.billed.to),
+        filter
+            .open
+            .map_or(Value::Null, |open| Value::Integer(open.into())),
+        Value::Integer(limit),
+        Value::Integer(
+            i64::try_from(page)
+                .unwrap_or(i64::MAX)
+                .saturating_mul(limit),
+        ),
+    ];
+    let total: i64 = connection.query_row(
+        &format!("SELECT count(*) FROM invoices WHERE {FILTERED}"),
+        params_from_iter(values.iter().take(7)),
+        |row| row.get(0),
+    )?;
+    let mut statement = connection.prepare(&format!(
+        "SELECT {COLUMNS} FROM invoices WHERE {FILTERED} ORDER BY {ORDER} LIMIT ?8 OFFSET ?9"
+    ))?;
+    let invoices = statement
+        .query_map(params_from_iter(values.iter()), read_invoice_row)?
+        .collect::<rusqlite::Result<Vec<_>>>()?;
+    Ok(InvoicePage {
+        invoices,
+        total: usize::try_from(total).unwrap_or(0),
+    })
+}
+
+/// The funds offered for a shipping cost: in an active, unlocked budget and usable by
+/// `staff`, or `kept` (item 1).
+fn read_fund_choices(
+    connection: &Connection,
+    staff: StaffId,
+    kept: Option<FundId>,
+) -> Result<Vec<FundChoice>, rusqlite::Error> {
+    let mut statement = connection.prepare(
+        "SELECT f.id, f.code, f.name, b.description, b.active AND NOT b.locked
+         FROM funds f JOIN budgets b ON b.id = f.budget_id
+         ORDER BY b.active DESC, b.first_day DESC, b.id, f.code_key",
+    )?;
+    let rows = statement
+        .query_map([], |row| {
+            Ok(FundChoice {
+                id: FundId(row.get(0)?),
+                code: row.get(1)?,
+                name: row.get(2)?,
+                budget: row.get(3)?,
+                active: row.get(4)?,
+            })
+        })?
+        .collect::<rusqlite::Result<Vec<_>>>()?;
+    let mut offered = Vec::new();
+    for fund in rows {
+        if kept == Some(fund.id)
+            || (fund.active
+                && crate::funds::may_charge_invoice(connection, fund.id, staff)? == Some(true))
+        {
+            offered.push(fund);
+        }
+    }
+    Ok(offered)
+}
+
 fn unavailable(error: &impl std::fmt::Display) -> InvoicesError {
     InvoicesError::Unavailable(error.to_string())
 }
@@ -371,6 +460,41 @@ impl Invoices for ElzevirStore {
     ) -> Result<Vec<StoredInvoice>, InvoicesError> {
         self.readers()
             .read(|connection| read_same_number(connection, vendor, number, except))
+            .map_err(|error: rusqlite::Error| unavailable(&error))
+    }
+
+    fn find_invoices(
+        &self,
+        filter: &InvoiceFilter,
+        page: usize,
+    ) -> Result<InvoicePage, InvoicesError> {
+        self.readers()
+            .read(|connection| read_found(connection, filter, page))
+            .map_err(|error: rusqlite::Error| unavailable(&error))
+    }
+
+    fn invoice_counts(&self) -> Result<BTreeMap<VendorId, usize>, InvoicesError> {
+        self.readers()
+            .read(|connection| {
+                let mut statement = connection
+                    .prepare("SELECT vendor_id, count(*) FROM invoices GROUP BY vendor_id")?;
+                statement
+                    .query_map([], |row| {
+                        let count: i64 = row.get(1)?;
+                        Ok((VendorId(row.get(0)?), usize::try_from(count).unwrap_or(0)))
+                    })?
+                    .collect::<rusqlite::Result<BTreeMap<_, _>>>()
+            })
+            .map_err(|error: rusqlite::Error| unavailable(&error))
+    }
+
+    fn fund_choices(
+        &self,
+        staff: StaffId,
+        kept: Option<FundId>,
+    ) -> Result<Vec<FundChoice>, InvoicesError> {
+        self.readers()
+            .read(|connection| read_fund_choices(connection, staff, kept))
             .map_err(|error: rusqlite::Error| unavailable(&error))
     }
 

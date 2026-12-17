@@ -135,10 +135,11 @@ pub(crate) async fn list(
     headers: HeaderMap,
     Query(params): Query<ListParams>,
 ) -> Response {
-    let (_, vendors) = match open(&state, &headers) {
+    let (session, vendors) = match open(&state, &headers) {
         Ok(opened) => opened,
         Err(response) => return *response,
     };
+    let invoices = crate::invoices::counts(&state, &session).await;
     let inactive = params.inativos.is_some();
     let filter = params.nome.chars().take(200).collect::<String>();
     let index = state.acquisitions.clone();
@@ -166,6 +167,9 @@ pub(crate) async fn list(
             } else {
                 t.get_with("vendors-other-names", "names", &line.other_names.join(", "))
             },
+            invoices: invoices.as_ref().map(|counts| {
+                crate::invoices::count_text(t, counts.get(&line.id).copied().unwrap_or(0))
+            }),
         })
         .collect();
     let total = lines.iter().filter(|line| inactive || line.active).count();
@@ -188,6 +192,7 @@ pub(crate) async fn list(
         inactive,
         none: lines.is_empty(),
         count,
+        invoices: invoices.is_some(),
     })
 }
 
@@ -421,6 +426,8 @@ struct Beside {
     /// Where the vendor's baskets are, for staff who work with baskets
     /// (docs/specs/acquisitions/orders.md, item 24).
     baskets: Option<String>,
+    /// The vendor's invoices, for staff who see them (receiving.md, item 9).
+    invoices: Option<VendorSubscriptions>,
 }
 
 /// The page around `form`.
@@ -449,6 +456,7 @@ fn vendor_page(
         blank_other_name: OtherNameRow::default(),
         contracts: beside.contracts,
         baskets: beside.baskets,
+        invoices: beside.invoices,
     });
     if refusal && response.status() == StatusCode::OK {
         *response.status_mut() = StatusCode::UNPROCESSABLE_ENTITY;
@@ -526,6 +534,7 @@ pub(crate) async fn show(
             .await,
         baskets: crate::baskets::keeps_baskets(&state, &session)
             .then(|| format!("{}/cestas", page_of(stored.id))),
+        invoices: crate::invoices::beside_vendor(&state, &session, stored.id).await,
     };
     let t = &state.inner.i18n;
     let notices = params

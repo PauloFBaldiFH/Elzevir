@@ -19,6 +19,9 @@ pub struct VendorRow {
     pub contacts: String,
     /// Its other names, in words; empty without any.
     pub other_names: String,
+    /// How many invoices it has, in words, for staff who see invoices
+    /// (docs/specs/acquisitions/receiving.md, item 9).
+    pub invoices: Option<String>,
 }
 
 /// The vendor list (item 9).
@@ -39,6 +42,8 @@ pub struct StaffVendors<'a> {
     pub none: bool,
     /// How many vendors are shown out of how many, in words.
     pub count: String,
+    /// Whether the list counts invoices, for staff who see them.
+    pub invoices: bool,
 }
 
 /// One contact card of the form (item 10). Field names carry its number.
@@ -250,6 +255,9 @@ pub struct StaffVendor<'a> {
     /// Where the vendor's baskets are, for staff who work with baskets
     /// (docs/specs/acquisitions/orders.md, item 24).
     pub baskets: Option<String>,
+    /// How many invoices the vendor has, with the invoice list filtered by it, for staff
+    /// who see invoices (docs/specs/acquisitions/receiving.md, item 9).
+    pub invoices: Option<VendorSubscriptions>,
 }
 
 /// The library's list of payment methods (docs/specs/acquisitions/vendors.md, item 18).
