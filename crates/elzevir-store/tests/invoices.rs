@@ -450,15 +450,9 @@ fn deleting_an_invoice_removes_it_and_frees_its_vendor_and_fund() {
     );
 }
 
-#[test]
-fn the_list_filters_by_vendor_number_days_and_state_twenty_to_a_page() {
-    let library = library();
-    let other = vendor(
-        &library.store,
-        library.keeper,
-        "Distribuidora Fictícia",
-        true,
-    );
+/// Twenty-one open invoices of the library's vendor, shipped on 1 to 21 January, and a
+/// closed one of `other`, shipped on 1 February and billed on 20 February.
+fn seed_list(library: &Library, other: VendorId) {
     let dated = |number: &str, shipped: Date, billed: Option<Date>| InvoiceHeader {
         invoice: InvoiceDraft {
             number: number.to_owned(),
@@ -470,13 +464,13 @@ fn the_list_filters_by_vendor_number_days_and_state_twenty_to_a_page() {
     };
     for day in 1..=21 {
         add(
-            &library,
+            library,
             library.vendor,
             dated(&format!("NF-{day}"), date(2027, 1, day), None),
         );
     }
     let billed = add(
-        &library,
+        library,
         other,
         dated("Ab-77", date(2027, 2, 1), Some(date(2027, 2, 20))),
     );
@@ -491,6 +485,18 @@ fn the_list_filters_by_vendor_number_days_and_state_twenty_to_a_page() {
             },
         )
         .unwrap();
+}
+
+#[test]
+fn the_list_filters_by_vendor_number_days_and_state_twenty_to_a_page() {
+    let library = library();
+    let other = vendor(
+        &library.store,
+        library.keeper,
+        "Distribuidora Fictícia",
+        true,
+    );
+    seed_list(&library, other);
     let found = |filter: InvoiceFilter, page: usize| {
         let found = library.store.find_invoices(&filter, page).unwrap();
         let numbers: Vec<_> = found

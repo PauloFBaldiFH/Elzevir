@@ -293,7 +293,7 @@ fn created(address: SocketAddr, clerk: &str, vendor: VendorId) -> String {
         body(&refused).contains("value=\"NF 100\""),
         "the typed values stay"
     );
-    fields[5] = ("frete", "12.5");
+    *fields.get_mut(5).unwrap() = ("frete", "12.5");
     let saved = post(address, clerk, &format!("{LIST}/nova"), &fields);
     assert_status(&saved, 303);
     let invoice = location(&saved);
@@ -461,6 +461,6 @@ fn others_are_checked(address: SocketAddr, invoice: &str) {
 
 /// The first invoice the list links.
 fn location_of_first(list: &str) -> String {
-    let start = list.find(&format!("href=\"{LIST}/")).unwrap() + "href=\"".len();
-    list[start..].split('"').next().unwrap().to_owned()
+    let (_, rest) = list.split_once(&format!("href=\"{LIST}/")).unwrap();
+    format!("{LIST}/{}", rest.split('"').next().unwrap())
 }

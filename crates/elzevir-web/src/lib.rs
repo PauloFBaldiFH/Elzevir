@@ -1177,7 +1177,7 @@ pub fn router(state: AppState) -> Router {
         .merge(block_routes())
         .merge(board_routes())
         .merge(content_routes())
-        .merge(suggestion_routes())
+        .merge(suggestion_routes().merge(invoice_routes()))
         .merge(appearance_routes())
         .merge(patron_routes())
         .merge(admin_routes())
@@ -1493,6 +1493,32 @@ fn basket_routes() -> Router<AppState> {
         )
 }
 
+/// The pages of vendors' invoices (docs/specs/acquisitions/receiving.md, item 9).
+fn invoice_routes() -> Router<AppState> {
+    Router::new()
+        .route(invoices::LIST, get(invoices::list))
+        .route(
+            "/equipe/aquisicao/notas-fiscais/nova",
+            get(invoices::new).post(invoices::add),
+        )
+        .route(
+            "/equipe/aquisicao/notas-fiscais/{id}",
+            get(invoices::show).post(invoices::save),
+        )
+        .route(
+            "/equipe/aquisicao/notas-fiscais/{id}/fechar",
+            post(invoices::close),
+        )
+        .route(
+            "/equipe/aquisicao/notas-fiscais/{id}/reabrir",
+            post(invoices::reopen),
+        )
+        .route(
+            "/equipe/aquisicao/notas-fiscais/{id}/apagar",
+            post(invoices::delete),
+        )
+}
+
 fn suggestion_routes() -> Router<AppState> {
     Router::new()
         .route(
@@ -1530,27 +1556,6 @@ fn suggestion_routes() -> Router<AppState> {
             get(baskets::new).post(baskets::add),
         )
         .route("/equipe/aquisicao/cestas", get(baskets::home))
-        .route(invoices::LIST, get(invoices::list))
-        .route(
-            "/equipe/aquisicao/notas-fiscais/nova",
-            get(invoices::new).post(invoices::add),
-        )
-        .route(
-            "/equipe/aquisicao/notas-fiscais/{id}",
-            get(invoices::show).post(invoices::save),
-        )
-        .route(
-            "/equipe/aquisicao/notas-fiscais/{id}/fechar",
-            post(invoices::close),
-        )
-        .route(
-            "/equipe/aquisicao/notas-fiscais/{id}/reabrir",
-            post(invoices::reopen),
-        )
-        .route(
-            "/equipe/aquisicao/notas-fiscais/{id}/apagar",
-            post(invoices::delete),
-        )
         .route(
             "/equipe/aquisicao/cestas/{id}",
             get(baskets::show).post(baskets::save),
