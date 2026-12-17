@@ -131,6 +131,87 @@ impl Receivable {
     }
 }
 
+/// What a receipt, or undoing one, does to the not-for-loan number of the Items it moves
+/// (items 16 and 20; Koha: `AcqItemSetSubfieldsWhenReceived`,
+/// `AcqItemSetSubfieldsWhenReceiptIsCancelled`). In `elzevir.toml` it is `"unchanged"`,
+/// `"available"` or a number.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(try_from = "StatusText", into = "StatusText")]
+pub enum ItemStatusChange {
+    /// The number stays as it is.
+    Unchanged,
+    /// An Item still on order becomes available: its number becomes 0.
+    Available,
+    /// The number becomes this one.
+    NotForLoan(i64),
+}
+
+impl ItemStatusChange {
+    /// The not-for-loan number of an Item whose number is `current`, where `on_order` is
+    /// the number of Items still on order.
+    #[must_use]
+    pub const fn status_after(self, current: i64, on_order: i64) -> i64 {
+        match self {
+            Self::Available if current == on_order => 0,
+            Self::Unchanged | Self::Available => current,
+            Self::NotForLoan(number) => number,
+        }
+    }
+}
+
+/// The library's two status changes (items 16 and 20).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ReceiptItemStatuses {
+    /// On receiving; `available` unless the library says otherwise.
+    pub received: ItemStatusChange,
+    /// On undoing a receipt; `unchanged` unless the library says otherwise.
+    pub undone: ItemStatusChange,
+}
+
+impl Default for ReceiptItemStatuses {
+    fn default() -> Self {
+        Self {
+            received: ItemStatusChange::Available,
+            undone: ItemStatusChange::Unchanged,
+        }
+    }
+}
+
+/// [`ItemStatusChange`] as `elzevir.toml` writes it.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(untagged)]
+enum StatusText {
+    Number(i64),
+    Name(String),
+}
+
+impl TryFrom<StatusText> for ItemStatusChange {
+    type Error = String;
+
+    fn try_from(text: StatusText) -> Result<Self, Self::Error> {
+        match text {
+            StatusText::Number(number) => Ok(Self::NotForLoan(number)),
+            StatusText::Name(name) => match name.as_str() {
+                "unchanged" => Ok(Self::Unchanged),
+                "available" => Ok(Self::Available),
+                _ => Err(format!(
+                    "expected \"unchanged\", \"available\" or a number, found \"{name}\""
+                )),
+            },
+        }
+    }
+}
+
+impl From<ItemStatusChange> for StatusText {
+    fn from(change: ItemStatusChange) -> Self {
+        match change {
+            ItemStatusChange::Unchanged => Self::Name("unchanged".to_owned()),
+            ItemStatusChange::Available => Self::Name("available".to_owned()),
+            ItemStatusChange::NotForLoan(number) => Self::Number(number),
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -198,6 +279,28 @@ mod tests {
         assert_eq!(
             ReceiptRefusal::TooMany { most: 4 }.message_key(),
             "receipt-error-too-many"
+        );
+    }
+
+    #[test]
+    fn a_status_change_keeps_clears_or_sets_the_not_for_loan_number() {
+        assert_eq!(ItemStatusChange::Unchanged.status_after(-1, -1), -1);
+        assert_eq!(ItemStatusChange::Available.status_after(-1, -1), 0);
+        // An Item staff took off order meanwhile keeps its number.
+        assert_eq!(ItemStatusChange::Available.status_after(2, -1), 2);
+        assert_eq!(ItemStatusChange::NotForLoan(3).status_after(-1, -1), 3);
+    }
+
+    #[test]
+    fn a_status_change_reads_a_name_or_a_number() {
+        let read = |text: &str| serde_json::from_str::<ItemStatusChange>(text);
+        assert_eq!(read("\"unchanged\"").unwrap(), ItemStatusChange::Unchanged);
+        assert_eq!(read("\"available\"").unwrap(), ItemStatusChange::Available);
+        assert_eq!(read("-1").unwrap(), ItemStatusChange::NotForLoan(-1));
+        assert!(read("\"lendable\"").is_err());
+        assert_eq!(
+            serde_json::to_string(&ItemStatusChange::NotForLoan(4)).unwrap(),
+            "4"
         );
     }
 }
