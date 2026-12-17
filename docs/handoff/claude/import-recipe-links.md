@@ -32,13 +32,21 @@ the code, CLI, Staff, search test and MARC export test are merged.
   `contribution`, `subject` and `place` targets compared in order.
   `LinksNotWritten` now refuses only N:1 and N:N mappings. Tests:
   `crates/elzevir-app/tests/import_recipe_link_projection.rs`,
-  `crates/elzevir-store/tests/import_recipe_link_write.rs`.
+  `crates/elzevir-store/tests/import_recipe_link_write.rs`. PR 1146.
+- Branch `claude/import-recipe-links-outside` (on top of 1146): the
+  projector takes the rows of other members (`link_values::LinkRow`,
+  `LinkRows`; `Projector::linked`, `project_linked`, `window_linked`,
+  `reads_other_members`). `Projector::new` still refuses N:1 and N:N.
+  Tests: `crates/elzevir-app/tests/import_recipe_link_outside.rs`.
 
 ## Next
 
 1. Link index for N:1 and N:N, beside the item index
-   (`crates/elzevir/src/import_batches/item_index.rs` is the model); then
-   remove `ProjectionError::LinksNotWritten`.
+   (`crates/elzevir/src/import_batches/item_index.rs` is the model): give
+   each title its `LinkRows` in mapping order, junction rows in member
+   order, `TooMany` past 512 rows; build it in `relations.rs` where the
+   item index is built, use `Projector::linked` there, then remove
+   `ProjectionError::LinksNotWritten`.
 2. The reason `heading` (spec point 5): a heading the catalog command
    refuses should refuse the title in the preview, not fail the page.
 3. CLI and Staff parts; search and MARC export tests. Delete this file in
@@ -67,6 +75,10 @@ the code, CLI, Staff, search test and MARC export test are merged.
 - Pairing is judged on the parts as read; a part whose heading the MARC
   clean-up leaves empty is then dropped, so it gives no link.
 - The main entry is the first link of the `primary` mapping.
+- A refused row of another member is named at the member that holds the
+  cell: a junction row for its own cells and for a reference to no row,
+  the authority row for its cells, the subject row for an N:1 reference
+  to no row (as the rehearsal does).
 - `differences` compares link targets in order (heading, kind, relator code
   and term, main entry; heading, kind, thesaurus, uncontrolled; place);
   identifiers are not compared, since the store may link a heading to an

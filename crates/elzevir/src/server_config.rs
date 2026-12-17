@@ -39,6 +39,9 @@ pub(crate) struct ServeArgs {
     /// Override the operating-system language.
     #[arg(long, value_parser = ["en", "pt-BR"])]
     pub(crate) lang: Option<String>,
+    /// Most threads for blocking work, 1 to 512 (default: two per core, 4 to 16).
+    #[arg(long)]
+    pub(crate) blocking_threads: Option<usize>,
 }
 
 /// Validated options used to start one institution's server.
@@ -53,7 +56,13 @@ pub(crate) struct Settings {
     /// The address readers reach the server at, which exports write a deposit's `856` with
     /// (docs/specs/repository/deposit.md, item 26).
     pub(crate) public_address: Option<String>,
+    /// Most threads for blocking work, when the installation sets it
+    /// (docs/specs/operations/configuration.md, item 2).
+    pub(crate) blocking_threads: Option<usize>,
 }
+
+/// Most blocking threads an installation may ask for: Tokio's own default.
+const MAX_BLOCKING_THREADS: usize = 512;
 
 #[derive(Default, Deserialize, Serialize)]
 #[serde(default, deny_unknown_fields)]
@@ -83,6 +92,9 @@ struct Server {
     /// Interface language; `--lang` overrides it, the system's applies without either.
     #[serde(skip_serializing_if = "Option::is_none")]
     lang: Option<String>,
+    /// Most threads for blocking work; two per core, 4 to 16, without it.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    blocking_threads: Option<usize>,
 }
 
 impl Default for Server {
@@ -94,6 +106,7 @@ impl Default for Server {
             iri_base: None,
             public_address: None,
             lang: None,
+            blocking_threads: None,
         }
     }
 }
@@ -127,6 +140,8 @@ pub(crate) enum ConfigError {
         "server.public_address must be an http:// or https:// address without a query, fragment or trailing slash"
     )]
     InvalidPublicAddress,
+    #[error("blocking threads must be a number from 1 to 512")]
+    InvalidBlockingThreads,
     #[error("cannot serialize initialization configuration")]
     Serialize,
 }
@@ -140,6 +155,7 @@ impl ServeArgs {
             insecure_cookies: None,
             iri_base: None,
             lang: None,
+            blocking_threads: None,
         }
     }
 
@@ -170,7 +186,12 @@ impl ServeArgs {
         if data_dir.as_os_str().is_empty() {
             return Err(ConfigError::EmptyDataDir);
         }
+        let blocking_threads = self.blocking_threads.or(server.blocking_threads);
+        if blocking_threads.is_some_and(|threads| !valid_blocking_threads(threads)) {
+            return Err(ConfigError::InvalidBlockingThreads);
+        }
         Ok(Settings {
+            blocking_threads,
             lang: crate::first_use::language(self.lang.as_deref().or(server.lang.as_deref()))
                 .to_owned(),
             institution_name: file.institution.map(|institution| institution.name),
@@ -246,8 +267,20 @@ impl FileConfig {
         {
             return Err(ConfigError::InvalidPublicAddress);
         }
+        if self
+            .server
+            .blocking_threads
+            .is_some_and(|threads| !valid_blocking_threads(threads))
+        {
+            return Err(ConfigError::InvalidBlockingThreads);
+        }
         Ok(())
     }
+}
+
+/// Whether an installation may ask for `threads` blocking threads.
+fn valid_blocking_threads(threads: usize) -> bool {
+    (1..=MAX_BLOCKING_THREADS).contains(&threads)
 }
 
 /// Whether `address` is a web address the exports can put a path after: `http://` or
@@ -302,6 +335,7 @@ pub(crate) fn render_init(
             iri_base: None,
             public_address: None,
             lang: language.map(str::to_owned),
+            blocking_threads: None,
         },
     };
     config.validate()?;
@@ -327,6 +361,7 @@ pub(crate) fn snapshot(settings: &Settings) -> Result<String, ConfigError> {
             iri_base: settings.iri_base.clone(),
             public_address: settings.public_address.clone(),
             lang: Some(settings.lang.clone()),
+            blocking_threads: settings.blocking_threads,
         },
     })
     .map_err(|_| ConfigError::Serialize)
@@ -399,6 +434,46 @@ mod tests {
             insecure_cookies: None,
             iri_base: None,
             lang: None,
+            blocking_threads: None,
+        }
+    }
+
+    #[test]
+    fn blocking_threads_come_from_the_command_line_before_the_file() {
+        assert_eq!(args().resolve().unwrap().blocking_threads, None);
+        let directory = tempfile::tempdir().unwrap();
+        let path = directory.path().join("elzevir.toml");
+        std::fs::write(
+            &path,
+            "[server]\ndata_dir = \"data\"\nblocking_threads = 6\n",
+        )
+        .unwrap();
+        let mut from_file = args();
+        from_file.data_dir = None;
+        from_file.config = Some(path.clone());
+        assert_eq!(from_file.resolve().unwrap().blocking_threads, Some(6));
+        let mut both = args();
+        both.data_dir = None;
+        both.config = Some(path);
+        both.blocking_threads = Some(12);
+        assert_eq!(both.resolve().unwrap().blocking_threads, Some(12));
+    }
+
+    #[test]
+    fn blocking_threads_outside_one_to_512_are_refused() {
+        for threads in [0, 513] {
+            let mut asked = args();
+            asked.blocking_threads = Some(threads);
+            assert!(matches!(
+                asked.resolve(),
+                Err(ConfigError::InvalidBlockingThreads)
+            ));
+            let source = format!("[server]\ndata_dir = \"data\"\nblocking_threads = {threads}\n");
+            let mut config: FileConfig = toml::from_str(&source).unwrap();
+            assert!(matches!(
+                config.validate(),
+                Err(ConfigError::InvalidBlockingThreads)
+            ));
         }
     }
 
