@@ -18,6 +18,11 @@ session preview, staff action, typed command and writer checks. Browser
 syntax, formatting, Python tests and dependency checks passed. Rebuilding
 from a consistent checkout after the import templates changed mid-build.
 
+d8b14b26 implemented the review and write. HTTP and real SQLite tests
+passed, including races, duplicate keys, grants and preservation. The CI
+lint flagged a test helper at 102 lines. Factored its shared Instance
+result and updated the previous read-only hint in both languages.
+
 ## Next
 Check the focused tests,
 verify the whole workspace and browser, remove this handoff before ready.

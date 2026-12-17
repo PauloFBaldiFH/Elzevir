@@ -1329,6 +1329,13 @@ const fn removed_by(
     }
 }
 
+fn updated_instance(instance: InstanceId) -> elzevir_app::catalog::CatalogOutput {
+    elzevir_app::catalog::CatalogOutput::InstanceUpdated {
+        instance,
+        row_version: 2,
+    }
+}
+
 fn output_of(edit: &elzevir_app::editing::Edit) -> elzevir_app::catalog::CatalogOutput {
     use elzevir_app::catalog::CatalogOutput;
     use elzevir_app::editing::Edit;
@@ -1347,14 +1354,8 @@ fn output_of(edit: &elzevir_app::editing::Edit) -> elzevir_app::catalog::Catalog
             work: update.work,
             row_version: 2,
         },
-        Edit::ConfirmIdentifier(change) => CatalogOutput::InstanceUpdated {
-            instance: change.instance,
-            row_version: 2,
-        },
-        Edit::Instance(update) => CatalogOutput::InstanceUpdated {
-            instance: update.instance,
-            row_version: 2,
-        },
+        Edit::ConfirmIdentifier(change) => updated_instance(change.instance),
+        Edit::Instance(update) => updated_instance(update.instance),
         Edit::NewRecord(_) | Edit::NewPart(_) | Edit::NewRelatedWork(_) => CatalogOutput::Record {
             work: WorkId(900),
             instance: InstanceId(901),
