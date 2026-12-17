@@ -25,10 +25,16 @@ mod relations;
 mod scratch;
 mod source_set;
 
+// Staging limits (docs/specs/catalog/import-recipe.md, Keeping preserved cells and
+// lineage, point 11): each operator may hold 10 batches and 4 GiB, and the library as a
+// whole 16 GiB; one batch holds at most 1 GiB.
 const MAX_STAGED_BATCHES: usize = 10;
 const MAX_STAGED_BATCH_BYTES: u64 = 1024 * 1024 * 1024;
-const MAX_STAGED_TOTAL_BYTES: u64 = 4 * MAX_STAGED_BATCH_BYTES;
+const MAX_OPERATOR_BYTES: u64 = 4 * MAX_STAGED_BATCH_BYTES;
+const MAX_LIBRARY_BYTES: u64 = 16 * MAX_STAGED_BATCH_BYTES;
 const MANIFEST_RESERVATION: u64 = 2 * MAX_BATCH_MANIFEST_BYTES;
+// Every batch reserves its manifest slots, so the library ceiling bounds the batches too.
+const MAX_LIBRARY_BATCHES: u64 = MAX_LIBRARY_BYTES / MANIFEST_RESERVATION;
 const VERSION: u32 = 1;
 const ROOT: &str = "imports";
 const LOCK: &str = ".lock";
@@ -146,8 +152,7 @@ impl Batches {
 
     /// Spill budget for one key inspection: never more than the quota left.
     fn spill_limit(&self) -> Result<u64, String> {
-        let left = MAX_STAGED_TOTAL_BYTES.saturating_sub(self.usage()?.1);
-        Ok(scratch::MAX_KEY_SPILL_BYTES.min(left))
+        Ok(scratch::MAX_KEY_SPILL_BYTES.min(self.usage()?.left()))
     }
 
     /// Stages one original. `mixed_access` says whether the operator may hold
@@ -260,13 +265,7 @@ impl Batches {
         format: &str,
         capture: impl FnOnce(&mut Batch, &Dir, u64) -> Result<(), String>,
     ) -> Result<Batch, String> {
-        let (count, bytes) = self.usage()?;
-        if count >= MAX_STAGED_BATCHES {
-            return Err("import batch count limit exceeded".into());
-        }
-        if bytes > MAX_STAGED_TOTAL_BYTES - MANIFEST_RESERVATION {
-            return Err("no import quota available for a new batch".into());
-        }
+        self.usage()?.room_for_a_batch()?;
         let id = crate::backup_archive::identifier()?;
         create_dir(&self.root, &id).map_err(io_error)?;
         match sync_dir(&self.root).and_then(|()| self.capture(&id, format, capture)) {
@@ -549,28 +548,86 @@ impl Batches {
         open_private_dir(&self.root, id)
     }
 
-    fn usage(&self) -> Result<(usize, u64), String> {
-        let (mut count, mut bytes) = (0, 0_u64);
+    /// What this operator's batches and the whole library's hold. A batch whose manifest
+    /// cannot be read counts for the library only.
+    fn usage(&self) -> Result<Usage, String> {
+        let mut usage = Usage::default();
+        let mut entries = 0_u64;
         for entry in self.root.entries().map_err(io_error)? {
             let name = entry.map_err(io_error)?.file_name();
             if name == LOCK {
                 continue;
             }
             let id = name.to_str().ok_or("invalid import directory entry")?;
-            count += 1;
-            if count > MAX_STAGED_BATCHES {
-                return Err("import batch count limit exceeded".into());
+            entries += 1;
+            if entries > MAX_LIBRARY_BATCHES {
+                return Err(LIBRARY_FULL.into());
             }
-            bytes = bytes.saturating_add(size(&self.batch_dir(id)?)?);
+            let dir = self.batch_dir(id)?;
+            let bytes = size(&dir)?;
+            usage.library = usage.library.saturating_add(bytes);
+            if owner(&dir) == Some(self.operator) {
+                usage.batches += 1;
+                usage.operator = usage.operator.saturating_add(bytes);
+            }
         }
-        Ok((count, bytes))
+        Ok(usage)
     }
 
     fn available(&self, dir: &Dir) -> Result<u64, String> {
         Ok(MAX_STAGED_BATCH_BYTES
             .saturating_sub(size(dir)?)
-            .min(MAX_STAGED_TOTAL_BYTES.saturating_sub(self.usage()?.1)))
+            .min(self.usage()?.left()))
     }
+}
+
+const LIBRARY_FULL: &str =
+    "no import quota available for a new batch: the library holds 16 GiB of staged batches";
+
+/// The staged bytes of one operator and of the library, and the operator's batches.
+#[derive(Default)]
+struct Usage {
+    batches: usize,
+    operator: u64,
+    library: u64,
+}
+
+impl Usage {
+    /// The bytes either limit still leaves.
+    fn left(&self) -> u64 {
+        MAX_OPERATOR_BYTES
+            .saturating_sub(self.operator)
+            .min(MAX_LIBRARY_BYTES.saturating_sub(self.library))
+    }
+
+    /// Refuses a new batch past either limit, naming it.
+    fn room_for_a_batch(&self) -> Result<(), String> {
+        if self.batches >= MAX_STAGED_BATCHES {
+            return Err("import batch count limit exceeded: 10 staged batches per operator".into());
+        }
+        if self.operator > MAX_OPERATOR_BYTES - MANIFEST_RESERVATION {
+            return Err(
+                "no import quota available for a new batch: 4 GiB of staged batches per operator"
+                    .into(),
+            );
+        }
+        if self.library > MAX_LIBRARY_BYTES - MANIFEST_RESERVATION {
+            return Err(LIBRARY_FULL.into());
+        }
+        Ok(())
+    }
+}
+
+/// The operator a batch's manifest names; `None` when it cannot be read.
+fn owner(dir: &Dir) -> Option<u64> {
+    #[derive(Deserialize)]
+    struct Owner {
+        operator: u64,
+    }
+    read_file(dir, MANIFEST)
+        .ok()
+        .and_then(|file| load_json::<Owner>(file).ok())
+        .map(|owner| owner.operator)
 }
 
 impl Batch {
@@ -693,7 +750,11 @@ fn read_archive(input: impl Read) -> Result<Vec<u8>, String> {
 fn copy_bounded(input: &mut impl Read, output: &mut impl Write, limit: u64) -> Result<u64, String> {
     let bytes = io::copy(&mut (&mut *input).take(limit), output).map_err(io_error)?;
     if input.read(&mut [0]).map_err(io_error)? != 0 {
-        return Err("source exceeds the available import quota".into());
+        return Err(
+            "source exceeds the available import quota: 1 GiB per batch, 4 GiB of \
+             staged batches per operator and 16 GiB for the library"
+                .into(),
+        );
     }
     Ok(bytes)
 }
@@ -880,5 +941,52 @@ impl<W: Write> Write for HashInput<W> {
 
     fn flush(&mut self) -> io::Result<()> {
         self.input.flush()
+    }
+}
+
+#[cfg(test)]
+mod quota_tests {
+    use super::{
+        MANIFEST_RESERVATION, MAX_LIBRARY_BYTES, MAX_OPERATOR_BYTES, MAX_STAGED_BATCHES, Usage,
+    };
+
+    #[test]
+    fn a_new_batch_is_refused_past_each_limit_with_its_name() {
+        let room = Usage::default();
+        assert!(room.room_for_a_batch().is_ok());
+        assert_eq!(room.left(), MAX_OPERATOR_BYTES);
+        let full_count = Usage {
+            batches: MAX_STAGED_BATCHES,
+            ..Usage::default()
+        };
+        assert!(
+            full_count
+                .room_for_a_batch()
+                .unwrap_err()
+                .contains("10 staged batches per operator")
+        );
+        let full_operator = Usage {
+            operator: MAX_OPERATOR_BYTES,
+            library: MAX_OPERATOR_BYTES,
+            ..Usage::default()
+        };
+        assert!(
+            full_operator
+                .room_for_a_batch()
+                .unwrap_err()
+                .contains("4 GiB of staged batches per operator")
+        );
+        assert_eq!(full_operator.left(), 0);
+        let full_library = Usage {
+            library: MAX_LIBRARY_BYTES - MANIFEST_RESERVATION + 1,
+            ..Usage::default()
+        };
+        assert!(
+            full_library
+                .room_for_a_batch()
+                .unwrap_err()
+                .contains("the library holds 16 GiB")
+        );
+        assert_eq!(full_library.left(), MANIFEST_RESERVATION - 1);
     }
 }

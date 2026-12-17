@@ -56,11 +56,19 @@ check passing. Nothing writes to the tables yet.
   (`Addressed::without_preserved`). Store test
   `staff_exports_write_preserved_cells_and_lineage_and_public_ones_leave_them_out`
   covers MARC, MARCXML, UNIMARC, public, RDF and the round trip.
+- Branch `claude/import-preserve-quota` (stacked on the export branch):
+  `Batches::usage` counts every staged batch for the 16 GiB library
+  ceiling and only the batches whose manifest names the operator for the
+  10-batch and 4 GiB limits (`Usage::room_for_a_batch` names the limit
+  it refuses). The `import_batch` count test now proves another operator
+  can still stage.
 
 ## Next
 
-1. Retention and per-operator quota (points 10-11), each its own pull
-   request.
+1. Retention (point 10), its own pull request: the `[import]` config
+   table, the daily scheduler sweep under the cancellation lock, the
+   removal date on each batch page, and the all-operators list with
+   cancel recorded in `audit_log`.
 2. Asked Paulo: the recipe format has no `ignore` target (version 1
    refuses it), but spec point 6 says changing a refused column to
    `ignore` makes the recipe offerable. Until he answers, the Staff hint
