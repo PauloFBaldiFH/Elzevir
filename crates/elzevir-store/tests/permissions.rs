@@ -157,13 +157,8 @@ fn command_for(permission: Permission, author: StaffId) -> WriteCommand {
                 change: elzevir_app::routing_lists::RoutingChange::Delete,
             })
         }
-        Permission::PurchaseSuggestions => {
-            WriteCommand::PurchaseSuggestions(SuggestionCommand::Delete {
-                id: SuggestionId(1),
-                reader: None,
-            })
-        }
-        Permission::Currencies
+        Permission::PurchaseSuggestions
+        | Permission::Currencies
         | Permission::Budgets
         | Permission::Vendors
         | Permission::Contracts
@@ -283,6 +278,12 @@ fn acquisitions_command(permission: Permission) -> WriteCommand {
                     today: jiff::civil::date(2026, 1, 1),
                 },
             ))
+        }
+        Permission::PurchaseSuggestions => {
+            WriteCommand::PurchaseSuggestions(SuggestionCommand::Delete {
+                id: SuggestionId(1),
+                reader: None,
+            })
         }
         other => panic!("{} is not an acquisitions permission", other.as_str()),
     }

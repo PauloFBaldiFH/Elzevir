@@ -651,7 +651,7 @@ fn a_merge_keeps_one_invoice_with_the_others_adjustments() {
     typed.invoice.shipping = Some(amount("12.5"));
     typed.shipping_fund = Some(FundId(1));
     // The kept invoice named among the others, and one named twice, count once.
-    let merged = merge(
+    let output = merge(
         &library,
         merger,
         kept,
@@ -659,7 +659,7 @@ fn a_merge_keeps_one_invoice_with_the_others_adjustments() {
         vec![(second, 1), (third, 1), (kept, 1), (third, 1)],
     );
     assert_eq!(
-        merged,
+        output,
         Ok(InvoiceOutput::Saved {
             id: kept,
             row_version: 2
