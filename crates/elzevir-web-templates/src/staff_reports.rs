@@ -292,6 +292,11 @@ impl SourceCounts {
 
     fn chart(&self, dimension: &str) -> (&'static str, [(&'static str, u64); 2]) {
         let (caption, zero, one) = match dimension {
+            "related_has_items" => (
+                "studio-relation-chart",
+                "studio-related-no-items",
+                "studio-related-with-items",
+            ),
             "is_first" => (
                 "studio-language-chart",
                 "studio-language-subsequent",

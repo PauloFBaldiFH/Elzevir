@@ -2568,6 +2568,13 @@ fn check_inventory_templates(
     assert_status(&chooser(cataloguer), 403);
     assert_status(&get("template=subjects", cataloguer), 403);
     assert_status(&get("template=work_languages", cataloguer), 403);
+    assert_status(&get("template=work_relations", cataloguer), 403);
+    let relations = get("template=work_relations", designer);
+    assert_status(&relations, 200);
+    assert!(
+        relations.contains("Relationships between Works")
+            && relations.contains("relation_property")
+    );
     let subjects = get("template=subjects", designer);
     assert_status(&subjects, 200);
     assert!(subjects.contains("Catalog subjects") && subjects.contains("has_assignments"));
@@ -2882,16 +2889,16 @@ fn check_full_inventory_exports(
         WITH RECURSIVE seq(n) AS (VALUES(2) UNION ALL SELECT n+1 FROM seq WHERE n<1250)
         INSERT INTO items(id,instance_id,home_branch,holding_branch,policy_id,withdrawn)
         SELECT n,instance_id,home_branch,holding_branch,policy_id,n<=1000 FROM seq,items WHERE id=1").unwrap();
-    let count = |extras: &str| {
-        request(
-            addr,
-            "POST",
-            path,
-            form,
-            &format!("csrf={token}&format=count&{extras}"),
-        )
+    let post = |format: &str, extras: &str| {
+        let body = format!("csrf={token}&format={format}&{extras}");
+        request(addr, "POST", path, form, &body)
     };
+    let count = |extras: &str| post("count", extras);
     let all = r#"definition={"version":1,"columns":["instance_id"],"filter":null}"#;
+    let browse = post("browse", all);
+    assert_status(&browse, 200);
+    let (_, next) = browse.split_once(r#"name="after" value="100""#).unwrap();
+    assert!(next.contains(r#"name="id" value="0""#));
     for (extras, retained, withdrawn) in [
         ("after=1200", 250, 0),
         ("value=1", 0, 1000),
@@ -2911,10 +2918,7 @@ fn check_full_inventory_exports(
     }
     assert_status(&count(r#"definition={"version":1,"columns":[]}"#), 422);
     assert_status(&count("mode=sql"), 400);
-    let run = |format: &str, extras: &str| {
-        let body = format!("csrf={token}&format=full_{format}&{extras}");
-        request(addr, "POST", path, form, &body)
-    };
+    let run = |format: &str, extras: &str| post(&format!("full_{format}"), extras);
     for (format, separator, options, prefix) in [
         ("csv", ',', "", ""),
         ("csv", ';', "&csv_semicolon=true&csv_bom=true", "\u{feff}"),
@@ -2962,6 +2966,7 @@ fn check_full_inventory_exports(
     let reports = [
         (9, "subject_id", "full_subjects"),
         (10, "language_code", "full_work_languages"),
+        (11, "relation_property", "full_work_relations"),
     ]
     .map(|(version, field, scope)| {
         let definition = format!(r#"definition={{"version":{version},"columns":["{field}"]}}"#);

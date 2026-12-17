@@ -75,6 +75,11 @@ export by a recognizable code while keeping free text and the terms table
 outside the SQL connection. The integer parameter still filters by local ID.
 Both editors reject numeric operations on the code.
 
+The Work relationship projection derives its text from the closed set of
+BIBFRAME properties on `WorkRelationKind`. Unknown numbers yield NULL and
+stay available in the integer kind column. No free text from either Work
+enters the isolated connection.
+
 ## Technical references
 
 - [Authorization during preparation](https://sqlite.org/c3ref/set_authorizer.html)

@@ -258,11 +258,13 @@ pub enum InventorySource {
     Subjects = 9,
     /// One row per ordered content language of a Work.
     WorkLanguages = 10,
+    /// One row per stored, directed relationship between Works.
+    WorkRelations = 11,
 }
 
 impl InventorySource {
     /// Published sources understood by the SQL and block editors.
-    pub const ALL: [Self; 10] = [
+    pub const ALL: [Self; 11] = [
         Self::Inventory,
         Self::Bibliographic,
         Self::Works,
@@ -273,6 +275,7 @@ impl InventorySource {
         Self::WorkSubjects,
         Self::Subjects,
         Self::WorkLanguages,
+        Self::WorkRelations,
     ];
 
     /// Source used by a saved block definition.
@@ -289,6 +292,7 @@ impl InventorySource {
             8 => Some(Self::WorkSubjects),
             9 => Some(Self::Subjects),
             10 => Some(Self::WorkLanguages),
+            11 => Some(Self::WorkRelations),
             _ => None,
         }
     }
@@ -307,6 +311,7 @@ impl InventorySource {
             Self::WorkSubjects => "work_subjects_v1",
             Self::Subjects => "subjects_v1",
             Self::WorkLanguages => "work_languages_v1",
+            Self::WorkRelations => "work_relations_v1",
         }
     }
 
@@ -328,6 +333,7 @@ impl InventorySource {
             Self::WorkSubjects => &[Field::WorkId, Field::SubjectPosition],
             Self::Subjects => &[Field::SubjectId],
             Self::WorkLanguages => &[Field::WorkId, Field::LanguagePosition],
+            Self::WorkRelations => &[Field::WorkId, Field::RelationPosition],
             Self::Agents => &[Field::AgentId],
             Self::Instances => &[Field::InstanceId],
             Self::Contributions => &[Field::WorkId, Field::ContributionPosition],
@@ -356,6 +362,7 @@ impl InventorySource {
             Self::WorkSubjects => Field::IsUncontrolled,
             Self::Subjects => Field::HasAssignments,
             Self::WorkLanguages => Field::IsFirst,
+            Self::WorkRelations => Field::RelatedHasItems,
         }
     }
 
@@ -394,6 +401,14 @@ impl InventorySource {
                 Field::ThesaurusId,
                 Field::IsUncontrolled,
                 Field::HasAssignments,
+            ],
+            Self::WorkRelations => &[
+                Field::WorkId,
+                Field::RelationPosition,
+                Field::RelationKind,
+                Field::RelatedWorkId,
+                Field::RelationProperty,
+                Field::RelatedHasItems,
             ],
             Self::WorkLanguages => &[
                 Field::WorkId,
@@ -442,6 +457,8 @@ pub enum FieldType {
     Text,
     /// Integer identifier, position or flag.
     Integer,
+    /// A BIBFRAME property derived from a known Work relationship kind.
+    RelationProperty,
     /// A validated three-letter language code.
     LanguageCode,
 }
@@ -496,6 +513,16 @@ pub enum Field {
     ContributionPosition,
     /// Stored ordinal of a subject assignment within the Work.
     SubjectPosition,
+    /// Stored ordinal of a relationship within the source Work.
+    RelationPosition,
+    /// Stable numeric code of the Work relationship.
+    RelationKind,
+    /// Identifier of the target Work.
+    RelatedWorkId,
+    /// Local BIBFRAME property name, absent for an unknown kind.
+    RelationProperty,
+    /// Whether the target Work has any Items across its Instances.
+    RelatedHasItems,
     /// Stored ordinal of a content language within the Work.
     LanguagePosition,
     /// Local language vocabulary term ID.
@@ -532,6 +559,7 @@ impl Field {
     pub const fn field_type(self) -> FieldType {
         match self {
             Self::LanguageCode => FieldType::LanguageCode,
+            Self::RelationProperty => FieldType::RelationProperty,
             Self::BranchName | Self::FundCode | Self::FundName => FieldType::Text,
             Self::AllocatedAmount
             | Self::OrderedAmount
@@ -568,7 +596,11 @@ impl Field {
     pub const fn nullable(self) -> bool {
         matches!(
             self,
-            Self::HubId | Self::RoleId | Self::ThesaurusId | Self::LanguageCode
+            Self::HubId
+                | Self::RoleId
+                | Self::ThesaurusId
+                | Self::LanguageCode
+                | Self::RelationProperty
         )
     }
 
@@ -604,6 +636,11 @@ impl Field {
             Self::HasContributions => ("has_contributions", "studio-has-contributions"),
             Self::IsPrimary => ("is_primary", "studio-primary-flag"),
             Self::SubjectPosition => ("subject_position", "studio-subject-position"),
+            Self::RelationPosition => ("relation_position", "studio-relation-position"),
+            Self::RelationKind => ("relation_kind", "studio-relation-kind"),
+            Self::RelatedWorkId => ("related_work_id", "studio-related-work-id"),
+            Self::RelationProperty => ("relation_property", "studio-relation-property"),
+            Self::RelatedHasItems => ("related_has_items", "studio-related-has-items"),
             Self::LanguagePosition => ("language_position", "studio-language-position"),
             Self::LanguageId => ("language_id", "studio-language-id"),
             Self::LanguageCode => ("language_code", "studio-language-code"),

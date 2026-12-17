@@ -51,6 +51,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             if mode.as_deref() == Some("--work-subjects") {
                 populate_work_subjects(&db, items)?;
             }
+            if mode.as_deref() == Some("--work-relations") {
+                populate_work_relations(&db, items)?;
+            }
             if mode.as_deref() == Some("--work-languages") {
                 populate_work_languages(&db, items)?;
             }
@@ -124,6 +127,7 @@ fn benchmark_mode() -> Option<String> {
                 | "--catalog-subjects"
                 | "--work-subjects"
                 | "--work-languages"
+                | "--work-relations"
                 | "--language-filter"
                 | "--role-filter"
                 | "--credit-filter"
@@ -149,6 +153,9 @@ fn preview_query(mode: Option<&str>) -> &'static str {
         }
         Some("--work-subjects") => {
             "SELECT is_uncontrolled, count(*) FROM work_subjects_v1 GROUP BY is_uncontrolled"
+        }
+        Some("--work-relations") => {
+            "SELECT relation_property, count(*), count(DISTINCT work_id), sum(related_has_items) FROM work_relations_v1 GROUP BY relation_property"
         }
         Some("--work-languages") => {
             "SELECT language_code, count(*), count(DISTINCT work_id) FROM work_languages_v1 GROUP BY language_code"
@@ -234,6 +241,21 @@ fn language_terms(db: &Connection) -> rusqlite::Result<()> {
         "INSERT INTO terms(id,vocabulary,code,label) VALUES
         (1,1,'por','Portuguese'),(2,1,'eng','English');",
     )
+}
+
+fn populate_work_relations(db: &Connection, count: i64) -> rusqlite::Result<()> {
+    // One source has many links. The first target has all Items, the other has none.
+    db.execute(
+        "INSERT INTO works(title) VALUES ('Source'),('Other target')",
+        [],
+    )?;
+    db.execute(
+        "WITH RECURSIVE seq(n) AS (VALUES(0) UNION ALL SELECT n+1 FROM seq WHERE n+1<?1)
+         INSERT INTO work_relations(work_id,position,kind,related_work_id)
+         SELECT 2,n,1+n%2,1+2*(n%2) FROM seq",
+        [count],
+    )?;
+    Ok(())
 }
 
 fn populate_work_languages(db: &Connection, count: i64) -> rusqlite::Result<()> {

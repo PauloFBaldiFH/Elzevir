@@ -41,6 +41,7 @@ enum Template {
     Contributions,
     WorkSubjects,
     WorkLanguages,
+    WorkRelations,
     Subjects,
     Agents,
     OwningBranch,
@@ -167,6 +168,10 @@ pub(super) async fn open(
         Template::WorkSubjects => unfiltered_template(
             t.get("studio-template-assignments"),
             InventorySource::WorkSubjects,
+        ),
+        Template::WorkRelations => unfiltered_template(
+            t.get("studio-template-relations"),
+            InventorySource::WorkRelations,
         ),
         Template::WorkLanguages => unfiltered_template(
             t.get("studio-template-languages"),

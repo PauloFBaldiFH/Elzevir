@@ -323,6 +323,9 @@ try {
     {name:"Subject assignments by Work", scope:"full_work_subjects",
       columns:["work_id","subject_position","subject_id","thesaurus_id","is_uncontrolled"],
       one:"Uncontrolled index terms", zero:"Subject headings"},
+    {name:"Relationships between Works", scope:"full_work_relations",
+      columns:["work_id","relation_position","relation_kind","related_work_id","relation_property","related_has_items"],
+      one:"Links to Works with Items", zero:"Links to Works without Items"},
     {name:"Languages by Work", scope:"full_work_languages",
       columns:["work_id","language_position","language_id","language_code","is_first"],
       one:"First entries", zero:"Subsequent entries"},
@@ -342,13 +345,16 @@ try {
     const detail = JSON.parse(await readFile(await (await download).path(), "utf8"));
     assert.equal(detail.scope, scope);
     assert.deepEqual(detail.columns, columns);
-    assert.equal(detail.rows.filter(row => row[4] === 1).length, flagged);
+    assert.equal(detail.rows.filter(row => row.at(-1) === 1).length, flagged);
     assert.equal(detail.rows.length, flagged + others);
     assert.equal(new Set(detail.rows.map(row => row.slice(0,2).join(","))).size, detail.rows.length);
     if (scope === "full_work_languages") {
       assert.equal(flagged, new Set(detail.rows.map(row => row[0])).size);
       assert.ok(detail.rows.every(row => row[3] === null || /^[a-z]{3}$/.test(row[3])));
-      for (const [op,options] of [["equal",columns.filter(c => c !== "language_code")],["is_null",["language_code"]]]) {
+    }
+    if (scope === "full_work_relations" || scope === "full_work_languages") {
+      const textField = scope === "full_work_relations" ? "relation_property" : "language_code";
+      for (const [op,options] of [["equal",columns.filter(c => c !== textField)],["is_null",[textField]]]) {
         await page.locator('[data-op="' + op + '"]').press("Enter");
         await page.locator("#socket-1").press("Enter");
         const picker = page.getByRole("combobox", {name:"Field · Condition 1",exact:true});
@@ -360,7 +366,11 @@ try {
     await page.locator('button[value="browse"]').click();
     if (detail.rows.length > 100) {
       assert.equal(Number(await page.locator('input[name="after_position"]').inputValue()), detail.rows[99][1]);
-      await page.locator('form:has(input[name="after_position"]) button').click();
+      const next = page.locator('form:has(input[name="after_position"])');
+      assert.equal(Number(await next.locator('[name="after"]').inputValue()), detail.rows[99][0]);
+      assert.equal(await next.locator('[name="id"]').inputValue(),"0");
+      await next.locator("button").press("Enter");
+      assert.equal(await page.locator('#report-editor [name="id"]').inputValue(),"0");
       assert.deepEqual(await page.locator(".studio-table tbody tr").first().locator("td").allTextContents(),
         detail.rows[100].map(value => value === null ? "NULL" : String(value)));
     }

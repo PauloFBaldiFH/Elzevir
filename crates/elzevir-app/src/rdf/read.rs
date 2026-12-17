@@ -733,15 +733,11 @@ fn concept_of(iri: &str) -> Option<Value> {
     })
 }
 
-const fn relation_kind(name: &str) -> Option<WorkRelationKind> {
-    Some(match name.as_bytes() {
-        b"translationOf" => WorkRelationKind::TranslationOf,
-        b"derivativeOf" => WorkRelationKind::AdaptationOf,
-        b"partOf" => WorkRelationKind::PartOf,
-        b"supplementTo" => WorkRelationKind::SupplementTo,
-        b"continues" => WorkRelationKind::ContinuationOf,
-        _ => return None,
-    })
+fn relation_kind(name: &str) -> Option<WorkRelationKind> {
+    WorkRelationKind::ALL
+        .iter()
+        .copied()
+        .find(|kind| kind.bibframe_property() == name)
 }
 
 fn agent_kind(node: &Node) -> Option<AgentKind> {

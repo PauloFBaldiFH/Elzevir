@@ -12,7 +12,7 @@ use elzevir_app::reports::catalog::{
 };
 use elzevir_app::reports::studio::{Cell, Definition, Field, PageCursor, Preview, PreviewError};
 use elzevir_domain::acquisitions::{amount::Amount, totals::Balance};
-use elzevir_domain::catalog::Vocabulary;
+use elzevir_domain::catalog::{Vocabulary, WorkRelationKind};
 use rusqlite::hooks::{AuthAction, AuthContext, Authorization};
 use rusqlite::limits::Limit;
 use rusqlite::types::{Value, ValueRef};
@@ -157,6 +157,10 @@ pub(super) fn sample_after(
             EXISTS(SELECT 1 FROM work_subjects w WHERE w.subject_id=e.id) FROM subjects e",
         InventorySource::WorkSubjects => "SELECT e.work_id, e.position, e.subject_id, s.thesaurus, s.uncontrolled
             FROM work_subjects e JOIN subjects s ON s.id=e.subject_id",
+        // Keep the original kind and also decode it into the public property name below.
+        InventorySource::WorkRelations => "SELECT e.work_id, e.position, e.kind, e.related_work_id, e.kind,
+            EXISTS(SELECT 1 FROM instances n JOIN items i ON i.instance_id=n.id WHERE n.work_id=e.related_work_id)
+            FROM work_relations e",
         InventorySource::WorkLanguages => "SELECT e.work_id, e.position, e.language,
             CASE WHEN octet_length(t.code)=3 THEN t.code END,
             NOT EXISTS(SELECT 1 FROM work_languages earlier
@@ -188,6 +192,12 @@ pub(super) fn sample_after(
             values.push(match (field.field_type(), row.get_ref(index)?) {
                 (_, ValueRef::Null) => Value::Null,
                 (FieldType::Integer, ValueRef::Integer(n)) => Value::Integer(n),
+                (FieldType::RelationProperty, ValueRef::Integer(kind)) => u8::try_from(kind)
+                    .ok()
+                    .and_then(WorkRelationKind::from_code)
+                    .map_or(Value::Null, |kind| {
+                        Value::Text(kind.bibframe_property().into())
+                    }),
                 (FieldType::LanguageCode, value) => match value.as_str() {
                     Ok(code) if elzevir_app::editing::is_language_code(code) => {
                         Value::Text(code.into())
@@ -478,7 +488,7 @@ fn isolate(
             let storage = match field.field_type() {
                 FieldType::Integer => "INTEGER",
                 FieldType::Amount => "BLOB",
-                FieldType::LanguageCode | FieldType::Text => "TEXT",
+                FieldType::LanguageCode | FieldType::RelationProperty | FieldType::Text => "TEXT",
             };
             format!("{} {storage} {constraint}", field.name())
         })
