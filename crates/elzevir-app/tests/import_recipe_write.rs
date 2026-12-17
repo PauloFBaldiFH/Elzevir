@@ -51,6 +51,7 @@ fn recipe(targets: &[&str]) -> Recipe {
                 })
                 .collect(),
             items: None,
+            links: None,
         },
     }
 }

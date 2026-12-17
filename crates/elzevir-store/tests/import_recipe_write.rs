@@ -105,6 +105,7 @@ fn recipe() -> Recipe {
                 })
                 .collect(),
             items: None,
+            links: None,
         },
     }
 }
