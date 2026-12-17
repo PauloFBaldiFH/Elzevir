@@ -126,6 +126,7 @@ fn a_subject_row_carries_its_copy_under_the_title_identity() {
     };
     // Item targets are read as Items, never as description targets.
     assert_eq!(projector.targets(), ["Work.title"]);
+    assert_eq!(projector.item_fields(), ["barcode", "home_branch"]);
     let Ok(Some(row)) = projector.project(2, &cells("7,Iracema, 0001 ,Central,doação")) else {
         panic!("the row projects");
     };
@@ -168,6 +169,10 @@ fn item_member_rows_point_to_their_title() {
         panic!("the recipe has an item member");
     };
     assert_eq!(items.number(), 2);
+    assert_eq!(
+        projector.item_fields(),
+        ["inventory_number", "barcode", "price"]
+    );
     assert_eq!(items.preserved_headers(), ["notas"]);
     assert_eq!(
         items.check_header(&cells("tombo,edicao,obra,barcode,preco,notas")),

@@ -36,11 +36,19 @@ no duplicates, and Items are found by barcode.
   `Projector::targets`. Tests in
   `crates/elzevir-app/tests/import_recipe_item_projection.rs`.
 
+- Branch `claude/import-recipe-item-write` (stacked on the one above):
+  pure Item outcomes in `import/recipe/item_write.rs` (`ItemBatch::classify`
+  resolves names with the sheet form's `resolve_item`, then decides `new`,
+  `imported`, `differs`, `matched` or `refused` from `SeenItem` and the
+  title's `Title`), `ItemCounts`, and `Projector::item_fields`. Tests in
+  `crates/elzevir-app/tests/import_recipe_item_write.rs`.
+
 ## Next
 
-4. Write: resolve `ProjectedItem::fields` through the sheet item code
-   (`resolve_item` in `import/sheet`, with `CodeLists` read from the
-   catalog) in the write preview; identities in `item_origins`, outcomes,
+4. Write, in the store and service: read `SeenItem` for each item row
+   (`item_origins` with system `tabular.key`, then `items.barcode`) and
+   `CodeLists` in the preview and again in the writer; feed
+   `ItemBatch::classify` with each title's `Title`; item outcomes and
    pages of 1,024 titles and 8,192 Items, barcode choice in the stamp,
    grouping index for the item member, preserved item cells
    (`tabular.item-key`).
@@ -63,6 +71,11 @@ no duplicates, and Items are found by barcode.
 - Projection keeps registry names as typed; the item row's refusals that
   need no catalog are `ProjectionError::Item` with an `ItemRowProblem`,
   the same checks the rehearsal counts as invalid.
+- An item identity repeated in the batch refuses the later row
+  (`ItemRefusal::RepeatedIdentity`), so the page cannot be confirmed, as a
+  refused item row blocks it (spec point 4).
+- A refused Item row keeps the sheet form's reason as text
+  (`ItemRefusal::Field::detail`), since `CellReason` has no serialization.
 - `description_names` reads Item targets as `preserve`, so the subject
   rehearsal of a version 2 recipe still checks the description; Item cells
   are checked by the item rehearsal (step 2).
@@ -79,5 +92,5 @@ cargo xtask ci
 CARGO_INCREMENTAL=0 cargo test -p elzevir-app --test import_recipe_items \
   --test import_recipe --test import_recipe_rehearse --test import_recipe_project \
   --test import_recipe_item_rehearsal --test import_recipe_convert \
-  --test import_recipe_item_projection
+  --test import_recipe_item_projection --test import_recipe_item_write
 ```
