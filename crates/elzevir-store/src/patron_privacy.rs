@@ -109,6 +109,9 @@ pub(crate) fn anonymize(
             .execute(sql, [patron.0])
             .map_err(StoreError::from)?;
     }
+    // Their places on routing lists, with each list numbered again
+    // (docs/specs/serials/routing-lists.md, item 19).
+    crate::routing_list_privacy::anonymize(connection, patron).map_err(StoreError::from)?;
     Ok(PatronOutput::Anonymized(patron))
 }
 

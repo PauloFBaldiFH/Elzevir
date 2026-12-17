@@ -29,6 +29,7 @@ mod markdown;
 mod opac_account;
 pub use home_carousel::{CarouselCover, HomeCarouselView};
 mod opac_lists;
+mod opac_routing_lists;
 mod opac_serial_alerts;
 mod opac_subscriptions;
 mod patron_details;
@@ -119,6 +120,7 @@ pub use opac_lists::{
     OpacLists, OpacOwnList, OpacOwnLists, OwnListForms, OwnListRow, OwnListSharing, RemovableTitle,
     SharedWith,
 };
+pub use opac_routing_lists::{OpacRoutingLists, OpacRoutingRow, PatronRoutingRow};
 pub use opac_serial_alerts::{
     AlertOffer, OpacSerialAlertAsk, OpacSerialAlertRow, OpacSerialAlerts,
 };
@@ -222,7 +224,7 @@ pub use staff_notice_rules::{
 };
 pub use staff_order_lines::{
     BasketSumsRow, BasketTotalsView, OrderLineChoice, OrderLineDuplicate, OrderLineForm,
-    OrderLineRemoval, OrderLineRow, StaffOrderLine, StaffOrderLinePick,
+    OrderLineItems, OrderLineRemoval, OrderLineRow, StaffOrderLine, StaffOrderLinePick,
 };
 pub use staff_patrons::{
     AccountRow, AnonymizeSection, AsideForm, CategoryLine, DeskOption, ExtraInput, GuarantorRow,

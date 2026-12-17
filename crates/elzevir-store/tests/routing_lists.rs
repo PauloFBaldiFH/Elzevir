@@ -7,8 +7,8 @@
 )]
 
 use elzevir_app::routing_lists::{
-    RoutingChange, RoutingListCommand, RoutingListOutput, RoutingListRefusal, RoutingLists,
-    RoutingListsError, RoutingMove,
+    RoutingChange, RoutingHoldsOutput, RoutingListCommand, RoutingListOutput, RoutingListRefusal,
+    RoutingLists, RoutingListsError, RoutingMove,
 };
 use elzevir_app::staff::StaffId;
 use elzevir_app::subscriptions::SubscriptionId;
@@ -109,7 +109,8 @@ fn patrons_join_the_end_and_a_repeat_changes_nothing() {
         Ok(RoutingListOutput {
             row_version: 1,
             joined: 2,
-            already: 0
+            already: 0,
+            holds: RoutingHoldsOutput::default(),
         })
     );
     assert_eq!(
@@ -117,7 +118,8 @@ fn patrons_join_the_end_and_a_repeat_changes_nothing() {
         Ok(RoutingListOutput {
             row_version: 2,
             joined: 1,
-            already: 2
+            already: 2,
+            holds: RoutingHoldsOutput::default(),
         })
     );
     assert_eq!(

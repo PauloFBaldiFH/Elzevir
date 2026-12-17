@@ -5,17 +5,23 @@
 
 use std::sync::Arc;
 
+use axum::Form;
 use axum::extract::{Path, Query, State};
 use axum::http::{HeaderMap, StatusCode};
-use axum::response::{IntoResponse, Response};
+use axum::response::{IntoResponse, Redirect, Response};
+use elzevir_app::routing_lists::{
+    RoutingChange, RoutingListCommand, RoutingListRefusal, RoutingListsError,
+};
 use elzevir_app::serial_issues::Issue;
 use elzevir_domain::serial::receiving::IssueState;
 use elzevir_web_templates::{I18n, SlipIssue, StaffRoutingSlip};
 use serde::Deserialize;
 
 use super::issues::{day, issue_number, read_issues};
-use super::routing::{opened, routing_url};
+use super::routing::{opened, refused_page, routing_url};
 use super::subscription_page::Read;
+use crate::circulation::now;
+use crate::security::tokens_match;
 use crate::{AppState, render};
 
 /// The slip's address of the subscription whose routing list page is `list`.
@@ -64,10 +70,120 @@ pub(super) async fn slip_choices(state: &AppState, found: &Read) -> Vec<SlipIssu
         .collect()
 }
 
-/// The issue the slip is asked for.
+/// The issue the slip is asked for, and what printing it did to the holds.
 #[derive(Deserialize)]
 pub(crate) struct SlipParams {
     fasciculo: Option<String>,
+    /// Holds placed.
+    reservas: Option<usize>,
+    /// Holds moved.
+    movidas: Option<usize>,
+    /// Holds left as they were.
+    mantidas: Option<usize>,
+}
+
+/// The issue of `fasciculo` among those a slip may be printed for, or the answer that
+/// ends the request (item 11).
+async fn chosen_issue(
+    state: &AppState,
+    found: &Read,
+    fasciculo: Option<&str>,
+) -> Result<Issue, Box<Response>> {
+    let not_found = || Box::new(StatusCode::NOT_FOUND.into_response());
+    let wanted = fasciculo
+        .and_then(|text| text.trim().parse::<i64>().ok())
+        .ok_or_else(not_found)?;
+    let port = state.serial_issues.clone().ok_or_else(not_found)?;
+    let Ok((issues, _)) = read_issues(&port, found.line.subscription.id).await else {
+        return Err(Box::new(StatusCode::SERVICE_UNAVAILABLE.into_response()));
+    };
+    slip_issues(&issues)
+        .into_iter()
+        .find(|issue| issue.id.0 == wanted)
+        .cloned()
+        .ok_or_else(not_found)
+}
+
+/// The slip's form when printing places holds (item 15).
+#[derive(Deserialize)]
+pub(crate) struct PrintFields {
+    #[serde(default)]
+    csrf: String,
+    #[serde(default)]
+    row_version: i64,
+    #[serde(default)]
+    fasciculo: String,
+}
+
+/// `POST /equipe/periodicos/assinaturas/{id}/circulacao/guia`, while
+/// `[serials] routing_adds_holds` is on: places the holds in the list's order, then shows
+/// the slip with what it did (items 14 to 16).
+pub(crate) async fn print_with_holds(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Path(id): Path<String>,
+    Form(fields): Form<PrintFields>,
+) -> Response {
+    let (session, found, lists) = match opened(&state, &headers, &id).await {
+        Ok(opened) => opened,
+        Err(response) => return *response,
+    };
+    if !state.inner.config.routing_adds_holds {
+        return StatusCode::NOT_FOUND.into_response();
+    }
+    if !tokens_match(&session.csrf, &fields.csrf) {
+        return StatusCode::FORBIDDEN.into_response();
+    }
+    let issue = match chosen_issue(&state, &found, Some(&fields.fasciculo)).await {
+        Ok(issue) => issue,
+        Err(response) => return *response,
+    };
+    let subscription = found.line.subscription.id;
+    let command = RoutingListCommand {
+        subscription,
+        row_version: fields.row_version,
+        change: RoutingChange::PlaceHolds { at: now(&state) },
+    };
+    let actor = session.identity.id;
+    let port = Arc::clone(&lists);
+    match tokio::task::spawn_blocking(move || port.change_routing_list(actor, command)).await {
+        Ok(Ok(output)) => {
+            let done = output.holds;
+            let page = format!(
+                "{}?fasciculo={}&reservas={}&movidas={}&mantidas={}",
+                slip_url(&routing_url(subscription)),
+                issue.id.0,
+                done.placed,
+                done.moved,
+                done.left
+            );
+            Redirect::to(&page).into_response()
+        }
+        Ok(Err(RoutingListsError::Refused(RoutingListRefusal::UnknownSubscription(_)))) => {
+            StatusCode::NOT_FOUND.into_response()
+        }
+        // The list changed since the page was read: the page shows it as it is now.
+        Ok(Err(RoutingListsError::Refused(refusal))) => {
+            refused_page(&state, &session, &found, &lists, refusal).await
+        }
+        Ok(Err(RoutingListsError::Busy)) => {
+            (StatusCode::SERVICE_UNAVAILABLE, "busy").into_response()
+        }
+        _ => StatusCode::SERVICE_UNAVAILABLE.into_response(),
+    }
+}
+
+/// What printing did to the holds, from the slip's address.
+fn holds_done(t: &I18n, params: &SlipParams) -> Option<String> {
+    let number = |count: usize| u64::try_from(count).unwrap_or(u64::MAX);
+    Some(t.get_numbers(
+        "routing-slip-holds-done",
+        &[
+            ("placed", number(params.reservas?)),
+            ("moved", number(params.movidas.unwrap_or(0))),
+            ("left", number(params.mantidas.unwrap_or(0))),
+        ],
+    ))
 }
 
 /// `GET /equipe/periodicos/assinaturas/{id}/circulacao/guia?fasciculo={issue}` (item 12):
@@ -83,27 +199,13 @@ pub(crate) async fn slip(
         Err(response) => return *response,
     };
     let subscription = found.line.subscription.id;
-    let Some(wanted) = params
-        .fasciculo
-        .and_then(|text| text.trim().parse::<i64>().ok())
-    else {
-        return StatusCode::NOT_FOUND.into_response();
-    };
-    let Some(port) = state.serial_issues.clone() else {
-        return StatusCode::NOT_FOUND.into_response();
-    };
-    let Ok((issues, _)) = read_issues(&port, subscription).await else {
-        return StatusCode::SERVICE_UNAVAILABLE.into_response();
-    };
-    let Some(issue) = slip_issues(&issues)
-        .into_iter()
-        .find(|issue| issue.id.0 == wanted)
-    else {
-        return StatusCode::NOT_FOUND.into_response();
+    let issue = match chosen_issue(&state, &found, params.fasciculo.as_deref()).await {
+        Ok(issue) => issue,
+        Err(response) => return *response,
     };
     let read = Arc::clone(&lists);
     let Ok(Ok((list, Some(branch)))) = tokio::task::spawn_blocking(move || {
-        Ok::<_, elzevir_app::routing_lists::RoutingListsError>((
+        Ok::<_, RoutingListsError>((
             read.routing_list(subscription)?,
             read.slip_branch(subscription)?,
         ))
@@ -127,7 +229,7 @@ pub(crate) async fn slip(
         back: routing_url(subscription),
         branch: branch_name,
         title: found.line.title.clone(),
-        issue: issue_label(t, &found, issue),
+        issue: issue_label(t, &found, &issue),
         names: list
             .patrons
             .iter()
@@ -139,6 +241,7 @@ pub(crate) async fn slip(
             .collect(),
         blocks,
         note: list.note,
+        done: holds_done(t, &params),
     });
     (StatusCode::OK, body).into_response()
 }

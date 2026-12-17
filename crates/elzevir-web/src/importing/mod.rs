@@ -720,7 +720,8 @@ async fn change(
             | BatchReply::MixedReview(_)
             | BatchReply::Inspection(_)
             | BatchReply::Recipe(_)
-            | BatchReply::StoredRecipe(_),
+            | BatchReply::StoredRecipe(_)
+            | BatchReply::Order(_),
         ) => session.error(
             &state,
             StatusCode::SERVICE_UNAVAILABLE,

@@ -152,6 +152,7 @@ pub(crate) async fn account(
         Ok(Ok(None)) => return Redirect::to("/conta/entrar").into_response(),
         Ok(Err(_)) | Err(_) => return StatusCode::SERVICE_UNAVAILABLE.into_response(),
     };
+    let routing_lists = crate::serials::routing_patron::account_link(&state, patron).await;
     let t = &state.inner.i18n;
     no_store(render(&OpacAccount {
         t,
@@ -213,6 +214,7 @@ pub(crate) async fn account(
         lists: state.patron_lists.is_some().then_some("/conta/listas"),
         serial_alerts: (state.serial_alerts.is_some() && state.subscriptions.is_some())
             .then_some("/conta/avisos-de-fasciculos"),
+        routing_lists,
     }))
 }
 

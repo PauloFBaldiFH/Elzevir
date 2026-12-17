@@ -107,6 +107,8 @@ pub(crate) fn merge(
     crate::patron_list_privacy::merge(connection, keeper, merged).map_err(StoreError::from)?;
     // New-issue alert requests (docs/specs/serials/history-and-alerts.md, item 24).
     crate::serial_alerts::merge(connection, keeper, merged).map_err(StoreError::from)?;
+    // Places on routing lists (docs/specs/serials/routing-lists.md, item 19).
+    crate::routing_list_privacy::merge(connection, keeper, merged).map_err(StoreError::from)?;
     for sql in DROPPED {
         run(sql, params![merged.0])?;
     }

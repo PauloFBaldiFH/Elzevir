@@ -5,6 +5,7 @@ mod catalog_pages;
 #[cfg(test)]
 mod catalog_sql_tests;
 mod movements;
+mod ordering;
 mod registration;
 
 use std::fs::File;
@@ -171,10 +172,7 @@ fn execute_batch(
         )),
         BatchCommand::Inspect(id, revision, digest, reader) => {
             let batch = load_revision(&id, revision)?;
-            batches
-                .inspect(batch, &digest, reader)
-                .map(BatchReply::Inspection)
-                .map_err(BatchError::Invalid)
+            inspect(batches, batch, &digest, reader)
         }
         BatchCommand::Recipe(id, revision, recipe) => {
             let batch = load_revision(&id, revision)?;
@@ -183,10 +181,7 @@ fn execute_batch(
         BatchCommand::StoredRecipe(id) => stored_recipe(&batches, &load(&id)?),
         BatchCommand::Relations(id, revision, selection, from) => {
             let batch = load_revision(&id, revision)?;
-            batches
-                .relations(batch, selection, from)
-                .map(BatchReply::Relations)
-                .map_err(BatchError::Invalid)
+            relations(batches, batch, selection, from)
         }
         BatchCommand::View(id, from) => {
             let batch = load(&id)?;
@@ -210,7 +205,37 @@ fn execute_batch(
         BatchCommand::Cancel(id, revision, acknowledge) => {
             cancel(&batches, load(&id)?, revision, acknowledge)
         }
+        BatchCommand::Order(id, revision, pick) => {
+            let batch = load_revision(&id, revision)?;
+            ordering::order(data_dir, live, &batches, &batch, &pick)
+                .map(|order| BatchReply::Order(Box::new(order)))
+        }
     }
+}
+
+// The two analyses below keep `execute_batch` within the function length limit.
+fn inspect(
+    batches: Batches,
+    batch: Batch,
+    digest: &str,
+    request: elzevir_app::import::inspection::Request,
+) -> Result<BatchReply, BatchError> {
+    batches
+        .inspect(batch, digest, request)
+        .map(BatchReply::Inspection)
+        .map_err(BatchError::Invalid)
+}
+
+fn relations(
+    batches: Batches,
+    batch: Batch,
+    selection: elzevir_app::import::relations::Selection,
+    from: u64,
+) -> Result<BatchReply, BatchError> {
+    batches
+        .relations(batch, selection, from)
+        .map(BatchReply::Relations)
+        .map_err(BatchError::Invalid)
 }
 
 /// A catalog recipe never reads a set captured for patrons or authorities.
