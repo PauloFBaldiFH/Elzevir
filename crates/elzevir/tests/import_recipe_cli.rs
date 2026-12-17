@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The CLI reviews and confirms the pages a recipe writes (spec
-//! `import-recipe.md`, Writing a recipe, point 8).
+//! `import-recipe.md`, Writing a recipe, point 8), and what they write is
+//! found by search (point 10).
 #![expect(
     clippy::unwrap_used,
     reason = "test fixtures, CLI processes and database setup must succeed"
@@ -11,6 +12,9 @@ use std::path::Path;
 use std::process::{Command, Output};
 
 use elzevir_app::import::recipe::Engine;
+use elzevir_app::parallelism::Parallelism;
+use elzevir_app::search::{IndexOptions, SearchIndex, SearchQuery, SearchScope, index_pending};
+use elzevir_search::TantivyIndex;
 use elzevir_store::{ElzevirHandler, ElzevirStore, StoreConfig};
 use serde_json::{Value, json};
 
@@ -186,4 +190,48 @@ fn cli_refuses_recipe_writing_without_source_access() {
         &write(data, "8", &batch, &recipe, &[]),
         "inaccessible batch",
     );
+}
+
+#[test]
+fn written_records_are_found_by_title_and_by_isbn() {
+    let dir = tempfile::tempdir().unwrap();
+    let sources = tempfile::tempdir().unwrap();
+    let data = dir.path();
+    staff_account(data, 7, &MIXED);
+    let (batch, recipe) = staged(data, sources.path());
+    let review = success(&write(data, "7", &batch, &recipe, &[]));
+    let stamp = review["stamp"].as_str().unwrap().to_owned();
+    success(&write(data, "7", &batch, &recipe, &["--approve", &stamp]));
+
+    let store = ElzevirStore::open(
+        &data.join("elzevir.db"),
+        &StoreConfig::default(),
+        ElzevirHandler,
+    )
+    .unwrap();
+    let index = TantivyIndex::in_memory(Parallelism::Serial).unwrap();
+    let options = IndexOptions {
+        parallelism: Parallelism::Serial,
+        batch: std::num::NonZeroUsize::new(1024).unwrap(),
+    };
+    index_pending(&store, &store, &index, &options).unwrap();
+    let found = |text: &str| {
+        index
+            .search(&SearchQuery::words(text), SearchScope::Staff, 0, 5)
+            .unwrap()
+            .hits
+            .into_iter()
+            .map(|hit| (hit.instance, hit.title))
+            .collect::<Vec<_>>()
+    };
+    let casmurro = found("Dom Casmurro");
+    assert_eq!(casmurro.len(), 1);
+    assert_eq!(casmurro[0].1, "Dom Casmurro");
+    let iracema = found("iracema");
+    assert_eq!(iracema.len(), 1);
+    assert_ne!(iracema[0].0, casmurro[0].0);
+    // The ISBN finds the same record, with or without hyphens.
+    assert_eq!(found("9780306406157"), casmurro);
+    assert_eq!(found("978-0-306-40615-7"), casmurro);
+    store.shutdown().unwrap();
 }
