@@ -464,3 +464,125 @@ fn location_of_first(list: &str) -> String {
     let (_, rest) = list.split_once(&format!("href=\"{LIST}/")).unwrap();
     format!("{LIST}/{}", rest.split('"').next().unwrap())
 }
+
+#[test]
+fn adjustments_are_added_refused_changed_and_deleted_with_their_reasons() {
+    let data = tempfile::tempdir().unwrap();
+    let vendor = library(data.path());
+    let (_server, address) = start(data.path());
+    let clerk = sign_in(address, "notas");
+
+    // The library's reasons.
+    let reasons = get(address, &clerk, "/equipe/aquisicao/motivos-de-ajuste");
+    assert_status(&reasons, 200);
+    let token = csrf(body(&reasons));
+    let added = post(
+        address,
+        &clerk,
+        "/equipe/aquisicao/motivos-de-ajuste",
+        &[("csrf", &token), ("name", "Desconto")],
+    );
+    assert_status(&added, 200);
+    assert!(body(&added).contains("value=\"Desconto\""));
+    let taken = post(
+        address,
+        &clerk,
+        "/equipe/aquisicao/motivos-de-ajuste",
+        &[("csrf", &token), ("name", "desconto")],
+    );
+    assert_status(&taken, 422);
+
+    let vendor = vendor.0.to_string();
+    let saved = post(
+        address,
+        &clerk,
+        &format!("{LIST}/nova"),
+        &[
+            ("csrf", &token),
+            ("fornecedor", &vendor),
+            ("numero", "NF 9"),
+        ],
+    );
+    let invoice = location(&saved).split('?').next().unwrap().to_owned();
+    let adjustments = format!("{invoice}/ajustes");
+
+    let empty = post(
+        address,
+        &clerk,
+        &adjustments,
+        &[("csrf", &token), ("valor", "")],
+    );
+    assert_status(&empty, 422);
+    assert!(body(&empty).contains("Give the adjustment an amount or a reason."));
+    let credit = post(
+        address,
+        &clerk,
+        &adjustments,
+        &[
+            ("csrf", &token),
+            ("valor", "-2.5"),
+            ("motivo", "Desconto"),
+            ("fundo", "1"),
+            ("empenhar", "1"),
+            ("nota", "Promoção"),
+        ],
+    );
+    assert_status(&credit, 303);
+    let page = get(address, &clerk, &location(&credit));
+    let shown = body(&page);
+    assert!(shown.contains("Adjustments saved."), "{shown}");
+    assert!(shown.contains("value=\"-2.50\""), "{shown}");
+    assert!(shown.contains("Adjustments in all: -2.50"), "{shown}");
+    assert!(
+        shown.contains("<option value=\"Desconto\" selected>"),
+        "{shown}"
+    );
+    let one = format!("{adjustments}/1");
+    assert!(shown.contains(&format!("action=\"{one}\"")), "{shown}");
+
+    let changed = post(
+        address,
+        &clerk,
+        &one,
+        &[("csrf", &token), ("row_version", "1"), ("valor", "4")],
+    );
+    assert_status(&changed, 303);
+    let stale = post(
+        address,
+        &clerk,
+        &one,
+        &[("csrf", &token), ("row_version", "1"), ("valor", "5")],
+    );
+    assert_status(&stale, 422);
+    assert!(
+        body(&stale).contains("value=\"5\""),
+        "the typed value stays"
+    );
+
+    // Another acquisitions permission sees the adjustments without their forms.
+    let budgets = sign_in(address, "orcamentos");
+    let seen = get(address, &budgets, &invoice);
+    assert!(body(&seen).contains("4.00"), "{}", body(&seen));
+    assert!(!body(&seen).contains("name=\"valor\""));
+    let list = get(address, &budgets, "/equipe/aquisicao/motivos-de-ajuste");
+    assert_status(&list, 200);
+    assert!(body(&list).contains("Desconto"));
+    assert!(!body(&list).contains("method=\"post\""), "{}", body(&list));
+    let refused = post(
+        address,
+        &budgets,
+        "/equipe/aquisicao/motivos-de-ajuste",
+        &[("csrf", "any"), ("name", "Frete")],
+    );
+    assert_status(&refused, 403);
+
+    let deleted = post(
+        address,
+        &clerk,
+        &one,
+        &[("csrf", &token), ("row_version", "2"), ("apagar", "1")],
+    );
+    assert_status(&deleted, 303);
+    let page = get(address, &clerk, &invoice);
+    assert!(body(&page).contains("No adjustments."), "{}", body(&page));
+}
