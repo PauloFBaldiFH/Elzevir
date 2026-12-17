@@ -170,6 +170,16 @@ impl<'r> Projector<'r> {
         self.preserved.len()
     }
 
+    /// Headers of the `preserve` columns, in column order.
+    #[must_use]
+    pub fn preserved_headers(&self) -> Vec<String> {
+        self.preserved
+            .iter()
+            .filter_map(|&index| self.subject.columns.get(index))
+            .map(|column| column.header.clone())
+            .collect()
+    }
+
     /// Members other than the subject, which version 1 does not write.
     #[must_use]
     pub fn other_members(&self) -> usize {

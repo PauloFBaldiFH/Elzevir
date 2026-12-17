@@ -26,7 +26,7 @@ this order:
   "version": 1,
   "engine": {
     "evidence": 4,
-    "detectors": "identifiers-2",
+    "detectors": "identifiers-3",
     "keys": 3,
     "thesaurus": 1,
     "ontology_sha256": "…"
@@ -305,9 +305,12 @@ came from and the `preserve` cells no property received.
    members are not kept.
 3. **Lineage on the record.** Each Instance a page creates gets one
    `bf:AdminMetadata` with `bf:generationProcess` (the Elzevir import
-   engine and its version), `bf:generationDate` (the time of the page) and
-   `bf:derivedFrom` (a description naming the origin, the system
-   `tabular.key` and the external id). A `matched` row keeps the stored
+   engine and its version: a `bf:GenerationProcess` labelled
+   `Elzevir import` followed by the canonical engine JSON),
+   `bf:generationDate` (the time of the page) and `bf:derivedFrom` (a
+   `bf:AdminMetadata` whose `bf:identifiedBy` is a `bf:Local` with the
+   external id as its value, `bf:source` the system `tabular.key` and
+   `bf:assigner` the origin). A `matched` row keeps the stored
    record's description unchanged and adds no AdminMetadata; its source
    row still links to the Instance.
 4. **Changed source or local edit.** In the preview, a `differs` row whose
@@ -329,7 +332,11 @@ came from and the `preserve` cells no property received.
    The reason is shown with the column name and no cell values. Changing
    the column to `ignore` makes the recipe offerable again. The rule is a
    detector definition under ADR 0013 and has fixtures for each kind and
-   for the ISBN and ISSN exclusions.
+   for the ISBN and ISSN exclusions. It is part of definition
+   `identifiers-3` ([structural inventory](structural-inventory.md#definition-identifiers-3)),
+   so a recipe that names `identifiers-2` is refused as made by another
+   engine and has to be drafted again. The rehearsal lists the refused columns as
+   `personal`, each with its position and header.
 7. **Staff display.** The staff record view shows an "Import origin"
    panel for an Instance that has source rows: per row, the activity's
    date and staff member, the origin, the row identity and the preserved

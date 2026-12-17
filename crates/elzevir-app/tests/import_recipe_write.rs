@@ -1,10 +1,14 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! What writing a recipe would do to each row, decided from what the
 //! catalog showed (spec `import-recipe.md`, Writing a recipe).
+use elzevir_app::import::joint_catalog::Page as Window;
 use elzevir_app::import::recipe::{
     Column, Decision, Engine, Format, Mapping, Member, Reader, Recipe, Source, VERSION,
     project::{ProjectedRow, Projector},
-    write::{Choice, Counts, OnMatch, Outcome, Refusal, Seen, classify, differences},
+    write::{
+        Change, Choice, Counts, Kept, OnMatch, Outcome, Refusal, Review, Seen, classify,
+        differences,
+    },
 };
 use elzevir_domain::catalog::MatchRule;
 
@@ -105,22 +109,45 @@ fn a_known_identity_is_imported_or_differs_never_matched() {
     let same = Seen::Bound {
         instance: 7,
         stored: Box::new(projected.record.clone()),
+        source_row: None,
     };
     assert_eq!(
         classify(&projected, &same, choice, &mapped),
         Outcome::Imported { instance: 7 }
     );
     let edited = row(&plan, "1,Dom Casmurro,9780306406157,3. ed.").unwrap();
-    let changed = Seen::Bound {
+    let changed = |source_row: Option<&str>| Seen::Bound {
         instance: 7,
-        stored: Box::new(edited.record),
+        stored: Box::new(edited.record.clone()),
+        source_row: source_row.map(str::to_owned),
+    };
+    let differs = |change| Outcome::Differs {
+        instance: 7,
+        properties: vec!["Instance.editionStatement".to_owned()],
+        change,
     };
     assert_eq!(
-        classify(&projected, &changed, choice, &mapped),
-        Outcome::Differs {
-            instance: 7,
-            properties: vec!["Instance.editionStatement".to_owned()],
-        }
+        classify(&projected, &changed(None), choice, &mapped),
+        differs(None),
+        "a record bound before step 4m says neither"
+    );
+    assert_eq!(
+        classify(
+            &projected,
+            &changed(Some(&projected.row_sha256)),
+            choice,
+            &mapped
+        ),
+        differs(Some(Change::EditedInElzevir))
+    );
+    assert_eq!(
+        classify(
+            &projected,
+            &changed(Some(&edited.row_sha256)),
+            choice,
+            &mapped
+        ),
+        differs(Some(Change::ChangedInSource))
     );
 }
 
@@ -175,6 +202,7 @@ fn counts_add_each_outcome_and_carry_no_values() {
         Outcome::Differs {
             instance: 2,
             properties: vec!["Work.title".to_owned()],
+            change: None,
         },
         Outcome::Matched { instance: 3 },
         Outcome::Refused {
@@ -196,9 +224,11 @@ fn counts_add_each_outcome_and_carry_no_values() {
     let json = serde_json::to_value(Outcome::Differs {
         instance: 2,
         properties: vec!["Work.title".to_owned()],
+        change: Some(Change::ChangedInSource),
     })
     .unwrap();
     assert_eq!(json["outcome"], "differs");
+    assert_eq!(json["change"], "changed_in_source");
 }
 
 #[test]
@@ -234,4 +264,40 @@ fn the_picked_matching_resolves_against_the_mapped_targets() {
         None
     );
     assert!(isbn.is_valid());
+}
+
+/// Spec `import-recipe.md`, Keeping preserved cells and lineage, point 5.
+#[test]
+fn a_review_lists_each_preserved_column_with_the_cells_the_page_keeps() {
+    let plan = recipe(&["preserve", "Work.title", ISBN, "preserve"]);
+    let mut review = Review {
+        page: Window {
+            committed: 0,
+            end: 3,
+            total: 3,
+            source_without_barcode: None,
+        },
+        choice: Choice::default_for(["Work.title", ISBN]),
+        counts: Counts::default(),
+        differs: Vec::new(),
+        refused: Vec::new(),
+        sample: Vec::new(),
+        preserved: Vec::new(),
+    };
+    let written = row(&plan, "1,Dom Casmurro,9780306406157,").unwrap();
+    let matched = row(&plan, "2,Iracema,9781234567897,").unwrap();
+    let skipped = row(&plan, "3,Helena,,2. ed.").unwrap();
+    review.add(&written, &Outcome::New);
+    review.add(&matched, &Outcome::Matched { instance: 4 });
+    review.add(&skipped, &Outcome::Imported { instance: 5 });
+    review.list_preserved(&Projector::new(&plan).unwrap().preserved_headers());
+    let kept = |header: &str, cells| Kept {
+        header: header.to_owned(),
+        cells,
+    };
+    assert_eq!(
+        review.preserved,
+        [kept("id", 2), kept("edicao", 0)],
+        "rows that write nothing keep nothing; an empty column is still listed"
+    );
 }

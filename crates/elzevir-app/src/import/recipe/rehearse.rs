@@ -10,7 +10,8 @@ use std::collections::{BTreeMap, BTreeSet, HashSet};
 use serde::Serialize;
 use sha2::{Digest, Sha256};
 
-use super::{Column, Member, Recipe, RecipeError, Status};
+use super::{Column, Member, PRESERVE, Recipe, RecipeError, Status};
+use crate::import::evidence::PersonalCount;
 use crate::import::sheet::DescriptionMapping;
 
 /// Key tuples one rehearsal may hold in memory across all members.
@@ -65,6 +66,15 @@ pub struct ReferenceCount {
     pub unresolved: u64,
 }
 
+/// A `preserve` column whose cells mostly read as personal data.
+#[derive(Serialize, Debug, Clone, PartialEq, Eq)]
+pub struct PersonalColumn {
+    /// 1-based column of the subject member.
+    pub position: usize,
+    /// The column's header, so the reason names it without any cell value.
+    pub header: String,
+}
+
 /// What one rehearsal found. Cell values never appear here.
 #[derive(Serialize, Debug, Clone, PartialEq, Eq)]
 pub struct Rehearsal {
@@ -84,11 +94,14 @@ pub struct Rehearsal {
     pub keys: Vec<KeyCount>,
     /// One entry per declared foreign key, in member order.
     pub references: Vec<ReferenceCount>,
+    /// `preserve` columns refused as personal data, in position order.
+    pub personal: Vec<PersonalColumn>,
 }
 
 impl Rehearsal {
     /// Whether step 4l may be offered this recipe: complete, at least one
-    /// valid row, no invalid row, and no duplicate, blank or unresolved key.
+    /// valid row, no invalid row, no duplicate, blank or unresolved key, and
+    /// no `preserve` column that reads as personal data.
     #[must_use]
     pub fn offerable(&self) -> bool {
         self.status == Status::Complete
@@ -96,6 +109,7 @@ impl Rehearsal {
             && self.invalid == 0
             && self.keys.iter().all(|k| k.blank == 0 && k.duplicate == 0)
             && self.references.iter().all(|r| r.unresolved == 0)
+            && self.personal.is_empty()
     }
 }
 
@@ -212,7 +226,13 @@ where
         blank: 0,
         keys: Vec::new(),
         references: Vec::new(),
+        personal: Vec::new(),
     };
+    let mut preserved: Vec<(usize, PersonalCount)> = decisions
+        .iter()
+        .filter(|decision| decision.target == PRESERVE)
+        .map(|decision| (decision.position, PersonalCount::default()))
+        .collect();
     let mut budget = Budget { left: key_entries };
     let mut seen: BTreeMap<Target<'_>, HashSet<Tuple>> = BTreeMap::new();
     let mut waiting: Vec<Waiting<'_>> = Vec::new();
@@ -234,8 +254,15 @@ where
         scan.read(
             rows,
             &mut budget,
-            subject.map(|mapping| (&mut report, mapping)),
+            subject.map(|mapping| Subject {
+                report: &mut report,
+                mapping,
+                preserved: &mut preserved,
+            }),
         )?;
+        if subject.is_some() {
+            report.personal = refused(member, &preserved);
+        }
         report
             .keys
             .extend(scan.primary.map(|primary| primary.count));
@@ -256,6 +283,31 @@ where
         report.references.push(reference.count);
     }
     Ok(report)
+}
+
+/// The subject member's side of a read: its report, its mapping when the
+/// recipe is complete, and the counts of its `preserve` columns.
+struct Subject<'a> {
+    report: &'a mut Rehearsal,
+    mapping: Option<&'a DescriptionMapping>,
+    preserved: &'a mut [(usize, PersonalCount)],
+}
+
+/// The `preserve` columns of `member` whose counts refuse them.
+fn refused(member: &Member, preserved: &[(usize, PersonalCount)]) -> Vec<PersonalColumn> {
+    preserved
+        .iter()
+        .filter(|(_, count)| count.refused())
+        .map(|&(position, _)| PersonalColumn {
+            position,
+            header: member
+                .columns
+                .iter()
+                .find(|column| column.position == position)
+                .map(|column| column.header.clone())
+                .unwrap_or_default(),
+        })
+        .collect()
 }
 
 /// A referenced member and key positions.
@@ -349,7 +401,7 @@ impl<'r> Scan<'r> {
         &mut self,
         rows: R,
         budget: &mut Budget,
-        mut subject: Option<(&mut Rehearsal, Option<&DescriptionMapping>)>,
+        mut subject: Option<Subject<'_>>,
     ) -> Result<(), RehearsalError>
     where
         R: IntoIterator<Item = Result<Vec<String>, E>>,
@@ -376,8 +428,9 @@ impl<'r> Scan<'r> {
                 return Err(self.refused(row));
             }
             self.count_keys(&cells, budget)?;
-            if let Some((report, mapping)) = &mut subject {
-                observe(report, row, self.columns, &cells, *mapping);
+            if let Some(subject) = &mut subject {
+                observe(subject.report, row, self.columns, &cells, subject.mapping);
+                count_personal(subject.preserved, self.columns, &cells);
             }
         }
         Ok(())
@@ -412,6 +465,21 @@ impl<'r> Scan<'r> {
             }
         }
         Ok(())
+    }
+}
+
+/// Counts the cells of one subject row that the `preserve` columns keep,
+/// as they would be kept: trimmed when the column trims, missing tokens out.
+fn count_personal(preserved: &mut [(usize, PersonalCount)], columns: &[Column], cells: &[String]) {
+    for (position, count) in preserved {
+        let Some(index) = position.checked_sub(1) else {
+            continue;
+        };
+        if let (Some(column), Some(cell)) = (columns.get(index), cells.get(index))
+            && let Some(value) = present(column, cell)
+        {
+            count.add(value);
+        }
     }
 }
 

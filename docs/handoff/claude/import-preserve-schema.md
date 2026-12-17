@@ -27,13 +27,34 @@ check passing. Nothing writes to the tables yet.
   cursor's activity, keeps a source row for each `new` and `matched` row,
   and ends the activity on the member's last page (removed when it kept no
   row). Store test `each_page_keeps_its_source_rows_under_one_activity`.
+- Branch `claude/import-preserve-lineage` (stacked on the project
+  branch): created Instances get a `bf:adminMetadata` from
+  `Lineage::admin_metadata`, and a `differs` row carries `Change`
+  (`edited_in_elzevir` or `changed_in_source`) from the stored
+  `row_sha256`; the Staff review shows it in a "What changed" column.
+- Branch `claude/import-preserve-review` (stacked on the lineage branch):
+  `Review.preserved` lists each `preserve` header with the non-blank cells
+  that `new` and `matched` rows keep (`Review::list_preserved` adds the
+  empty ones in column order); the Staff review shows it as a table.
+- Branch `claude/import-preserve-personal` (stacked on the review
+  branch): detector definition `identifiers-3` adds
+  `evidence/personal.rs` (e-mail, CPF, phone; ISBN and ISSN excluded);
+  `Rehearsal.personal` names each `preserve` column whose personal cells
+  are more than half of its non-blank cells, and blocks `offerable()`;
+  the Staff rehearsal lists them by position and header.
 
 ## Next
 
-1. Next branch: AdminMetadata on created Instances and the `differs`
-   reason from `row_sha256` (spec points 3 to 5).
-2. Personal-data detector, staff panel, MARC 887 export, retention and
-   per-operator quota, each its own pull request.
+1. Staff "Import origin" panel (spec point 7), then MARC 887 and RDF
+   export (point 8), then retention and per-operator quota (points 10-11),
+   each its own pull request.
+2. Asked Paulo: the recipe format has no `ignore` target (version 1
+   refuses it), but spec point 6 says changing a refused column to
+   `ignore` makes the recipe offerable. Until he answers, the Staff hint
+   says to remove the column from the source file. If he approves an
+   `ignore` target, add it to `validate_mapping`, `DescriptionMapping::
+   compile` and the projector, map a sheet plan's `ignore` to it in
+   `convert.rs`, and change the hint and the recipe spec.
 3. Delete this file in the last pull request of the chain.
 
 ## Decisions
@@ -50,6 +71,16 @@ check passing. Nothing writes to the tables yet.
 - The lineage writer lives in the sibling file `recipe_lineage.rs` with
   `#[path]`, since a `recipe_catalog/` directory beside `recipe_catalog.rs`
   is denied by `self_named_module_files`.
+
+- The import AdminMetadata keeps its `bf:identifiedBy` inside
+  `bf:derivedFrom`, so the MARC export never reads the external id as
+  `001`. The export step must still check what this AdminMetadata does to
+  Leader/18 (`export/admin.rs` writes it whenever an AdminMetadata exists)
+  and leave the import AdminMetadata out of public exports (point 8).
+
+- Phone digits count the bracketed area code, so `(0378) 5955` is read as
+  the ISSN it is and never as a phone. Cells are read as the recipe keeps
+  them (`present`: trimmed when the column trims, missing tokens blank).
 
 ## Dead ends
 

@@ -8,7 +8,7 @@ use axum::response::{IntoResponse, Response};
 use elzevir_app::import::batches::{
     BatchCommand, BatchError, BatchReply, RecipeReview, SourceReview,
 };
-use elzevir_app::import::recipe::write::{Matching, OnMatch, PageReview, WriteRequest};
+use elzevir_app::import::recipe::write::{Change, Matching, OnMatch, PageReview, WriteRequest};
 use elzevir_app::import::recipe::{Recipe, Status};
 use elzevir_app::import::sheet;
 use elzevir_domain::catalog::MatchRule;
@@ -262,9 +262,20 @@ fn present_page(
         differs: review
             .differs
             .iter()
-            .map(|listed| (listed.row, listed.properties.join(", ")))
+            .map(|listed| {
+                let change = listed.change.map(|change| match change {
+                    Change::EditedInElzevir => "import-recipe-edited-here",
+                    Change::ChangedInSource => "import-recipe-changed-source",
+                });
+                (listed.row, listed.properties.join(", "), change)
+            })
             .collect(),
         refused: review.refused.iter().map(|listed| listed.row).collect(),
+        preserved: review
+            .preserved
+            .iter()
+            .map(|kept| (kept.header.clone(), kept.cells))
+            .collect(),
         sample: review
             .sample
             .iter()
@@ -357,6 +368,11 @@ fn present(review: SourceReview<RecipeReview>) -> Result<RecipeView, BatchError>
             .references
             .iter()
             .map(|r| (r.member, r.index, r.blank, r.unresolved))
+            .collect(),
+        personal: rehearsal
+            .personal
+            .iter()
+            .map(|column| (column.position, column.header.clone()))
             .collect(),
         offerable: review.report.offerable,
         canonical,

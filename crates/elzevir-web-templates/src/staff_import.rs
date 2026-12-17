@@ -203,6 +203,8 @@ pub struct RecipeView {
     pub keys: Vec<(usize, u64, u64)>,
     /// Member position, reference number, blank and unresolved references.
     pub references: Vec<(usize, usize, u64, u64)>,
+    /// Position and header of each `preserve` column refused as personal data.
+    pub personal: Vec<(usize, String)>,
     /// Whether step 4l may be offered this recipe.
     pub offerable: bool,
     /// Canonical recipe, editable and sent back for a new rehearsal.
@@ -235,10 +237,13 @@ pub struct RecipeWriteView {
     pub total: usize,
     /// Translated outcome keys and counts.
     pub counts: Vec<(&'static str, u64)>,
-    /// Logical rows already imported whose values differ, with the targets.
-    pub differs: Vec<(u64, String)>,
+    /// Logical rows already imported whose values differ, with the targets
+    /// and the translated key of which side changed, when known.
+    pub differs: Vec<(u64, String, Option<&'static str>)>,
     /// Logical rows that cannot be written.
     pub refused: Vec<u64>,
+    /// Headers of the `preserve` columns with the cells this page keeps.
+    pub preserved: Vec<(String, u64)>,
     /// Work titles of the first records the page creates.
     pub sample: Vec<String>,
     /// Stamp the confirmation must carry.
