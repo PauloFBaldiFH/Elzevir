@@ -68,9 +68,11 @@ this order:
   missing. `separator` is one character, other than the reader's delimiter,
   that splits a cell into a list. `trim` removes surrounding whitespace
   before interpretation. All three are optional.
-- `primary_key` is an ordered list of 1 to 8 column positions.
-  `foreign_keys` is a list of `{"columns": [...], "member": m, "key": [...]}`
-  with the same number of positions on both sides. Both are optional.
+- `primary_key` is an ordered list of 1 to 8 distinct column positions.
+  `foreign_keys` is a list of 1 to 64 references
+  `{"columns": [...], "member": m, "key": [...]}`, each with the same number
+  of distinct positions on both sides; `m` can be the member itself. Both
+  are optional; an empty list is refused.
 - `mapping.subject` is the member whose rows each describe one Work and one
   Instance. `mapping.columns` has exactly one decision per column of that
   member, in position order. A decision is a target from the list below,
