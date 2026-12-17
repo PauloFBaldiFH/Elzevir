@@ -331,7 +331,9 @@ fn library(data: &Path) -> (BasketId, String) {
             },
         )
         .unwrap();
-    let BasketOutput::Saved { id: basket, .. } = saved;
+    let BasketOutput::Saved { id: basket, .. } = saved else {
+        panic!("expected a basket, got {saved:?}")
+    };
     store.shutdown().unwrap();
     (basket, staged_batch(data, buyer))
 }
