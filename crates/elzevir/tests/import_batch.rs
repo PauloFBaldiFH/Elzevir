@@ -636,12 +636,14 @@ fn batch_count_limit_preserves_existing_batches_until_explicit_cancel() {
     fs::write(&input, record("Limited batch count")).unwrap();
     let ids: Vec<_> = (0..10).map(|_| stage(data, &input)).collect();
     refusal(
-        &command(data, "2", "stage").arg(&input).output().unwrap(),
-        "batch count limit exceeded",
+        &command(data, "1", "stage").arg(&input).output().unwrap(),
+        "10 staged batches per operator",
     );
     for id in &ids {
         assert!(data.join("imports").join(id).join("original").is_file());
     }
+    // The count limit is per operator: another operator still has room.
+    success(command(data, "2", "stage").arg(&input).output().unwrap());
     let id = ids.first().unwrap();
     success(run(data, &["cancel", id]));
     assert_ne!(stage(data, &input), *id);

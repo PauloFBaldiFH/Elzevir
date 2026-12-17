@@ -607,9 +607,10 @@ not reduce the limits or capacity of the existing direct ISO importer.
 | `MAX_IMPORT_FILE_BYTES` | 512 MiB per upload or staged file, including CLI `--preview`. |
 | `MAX_IMPORT_RECORDS` | 100,000 records per staged batch. |
 | `MAX_PREVIEW_RECORDS` | 3 records on the first page, with full diagnostics accessible. |
-| `MAX_STAGED_BATCHES` | 10 batches per institution. |
+| `MAX_STAGED_BATCHES` | 10 batches per operator ([import-recipe.md](import-recipe.md), point 11). |
 | `MAX_STAGED_BATCH_BYTES` | 1 GiB per batch, including original, edits, and reports. |
-| `MAX_STAGED_TOTAL_BYTES` | 4 GiB per institution, reserved before accepting concurrent work. |
+| `MAX_OPERATOR_BYTES` | 4 GiB of staged batches per operator, reserved before accepting concurrent work. |
+| `MAX_LIBRARY_BYTES` | 16 GiB of staged batches for the whole library; a batch whose manifest cannot be read counts here only. |
 | `MAX_IMPORT_EDITS` | 10,000 operations per batch. |
 | `MAX_BATCH_MANIFEST_BYTES` | 1 MiB of metadata and JSON recipe per batch. |
 | `MAX_IMPORT_PROFILE_BYTES` | 1 MiB per TOML mapping. |
