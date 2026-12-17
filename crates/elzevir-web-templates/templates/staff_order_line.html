@@ -7,9 +7,10 @@
 <p class="vendors-back"><a class="currency-link" href="{{ basket_page }}">{{ t.get_with("order-line-back", "basket", basket) }}</a></p>
 <h1>{{ heading }}</h1>
 {% for notice in notices %}<p class="codes-alert{% if notice.refused %} codes-refused{% endif %}" role="{% if notice.refused %}alert{% else %}status{% endif %}">{{ notice.text }}</p>{% endfor %}
-{% if !facts.is_empty() %}
+{% if !facts.is_empty() || !moves.is_empty() %}
 <dl class="basket-facts">
 {% for fact in facts %}<div><dt>{{ fact.label }}</dt><dd>{{ fact.value }}</dd></div>{% endfor %}
+{% for moved in moves %}<div><dt>{{ moved.label }}</dt><dd><a class="currency-link" href="{{ moved.href }}">{{ moved.text }}</a></dd></div>{% endfor %}
 </dl>
 {% endif %}
 {% if let Some(form) = form %}
@@ -73,6 +74,9 @@
   <input type="hidden" name="row_version" value="{{ remove.row_version }}">
   <div class="currency-buttons"><button type="submit" class="danger">{{ t.get("order-line-remove") }}</button></div>
 </form>
+{% endif %}
+{% if let Some(transfer) = transfer %}
+<p class="order-line-transfer"><a class="currency-link" href="{{ transfer }}">{{ t.get("order-line-transfer-link") }}</a></p>
 {% endif %}
 {% if let Some(cancel) = cancel %}
 <form class="currency-form order-line-cancel" method="post" action="{{ cancel.action }}" aria-labelledby="order-line-cancel-title">

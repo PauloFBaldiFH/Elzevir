@@ -1,0 +1,39 @@
+{# Moving an order line to another vendor's open basket (docs/specs/acquisitions/orders.md, item 20). #}
+{% extends "staff_base.html" %}
+{% block scope %}{% endblock %}
+{% block title %}{{ t.get("order-line-transfer-title") }}{% endblock %}
+{% block content %}
+<div class="currencies vendors baskets order-line">
+<p class="vendors-back"><a class="currency-link" href="{{ line_page }}">{{ t.get_with("order-line-transfer-back", "title", heading) }}</a></p>
+<h1>{{ t.get("order-line-transfer-title") }}</h1>
+{% for notice in notices %}<p class="codes-alert{% if notice.refused %} codes-refused{% endif %}" role="{% if notice.refused %}alert{% else %}status{% endif %}">{{ notice.text }}</p>{% endfor %}
+<p class="form-hint">{{ t.get("order-line-transfer-hint") }}</p>
+{% if vendors.is_empty() %}
+<p class="form-hint">{{ t.get("order-line-transfer-no-vendor") }}</p>
+{% else %}
+<form class="currency-form" method="get" action="{{ action }}" aria-labelledby="order-line-transfer-vendor-title">
+  <h2 id="order-line-transfer-vendor-title">{{ t.get("order-line-transfer-vendor") }}</h2>
+  <div class="currency-fields">
+    <label class="currency-field"><span>{{ t.get("order-line-transfer-vendor") }}</span><select name="fornecedor">{% for vendor in vendors %}<option value="{{ vendor.id }}"{% if vendor.selected %} selected{% endif %}>{{ vendor.name }}</option>{% endfor %}</select></label>
+  </div>
+  <div class="currency-buttons"><button type="submit" class="quiet">{{ t.get("order-line-transfer-show-baskets") }}</button></div>
+</form>
+{% endif %}
+{% if let Some(baskets) = baskets %}
+{% if baskets.is_empty() %}
+<p class="form-hint">{{ t.get("order-line-transfer-no-basket") }}</p>
+{% else %}
+<form class="currency-form" method="post" action="{{ action }}" aria-labelledby="order-line-transfer-basket-title">
+  <h2 id="order-line-transfer-basket-title">{{ t.get("order-line-transfer-basket") }}</h2>
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <input type="hidden" name="row_version" value="{{ row_version }}">
+  {% if let Some(chosen) = chosen %}<input type="hidden" name="fornecedor" value="{{ chosen }}">{% endif %}
+  <div class="currency-fields">
+    {% for basket in baskets %}<label class="currency-check"><input type="radio" name="cesta" value="{{ basket.id }}" required><span>{{ basket.name }}</span></label>{% endfor %}
+  </div>
+  <div class="currency-buttons"><button type="submit">{{ t.get("order-line-transfer") }}</button></div>
+</form>
+{% endif %}
+{% endif %}
+</div>
+{% endblock %}
