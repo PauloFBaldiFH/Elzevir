@@ -437,6 +437,15 @@ pub trait OrderLines: Send + Sync {
     /// [`LinesError::Unavailable`] when storage fails.
     fn cancel_reasons(&self) -> Result<Vec<crate::order_cancellations::CancelReason>, LinesError>;
 
+    /// When and why line `id` was cancelled; `None` for a line never cancelled (item 19).
+    ///
+    /// # Errors
+    /// [`LinesError::Unavailable`] when storage fails.
+    fn cancellation(
+        &self,
+        id: LineId,
+    ) -> Result<Option<crate::order_cancellations::LineCancelled>, LinesError>;
+
     /// Applies `command` as `actor`, waiting for the writer.
     ///
     /// # Errors

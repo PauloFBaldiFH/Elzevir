@@ -7,7 +7,7 @@ use elzevir_app::commands::WriteRefusal;
 use elzevir_app::item_deletion::KeepRecord;
 use elzevir_app::order_cancellations::{
     CancelReason, CancelReasonChange, CancelReasonId, Cancellation, CancelledRecord, LineCancel,
-    RecordKept,
+    LineCancelled, RecordKept,
 };
 use elzevir_app::order_lines::{LineChangeRefusal, LineId, LineOutput};
 use elzevir_domain::acquisitions::order_line::LineStatus;
@@ -84,6 +84,25 @@ pub(crate) fn change(connection: &Connection, change: &CancelReasonChange) -> Ch
         return Err(refused(LineChangeRefusal::UnknownCancelReason));
     }
     Ok(LineOutput::CancelReasonChanged)
+}
+
+/// When and why line `id` was cancelled.
+pub(crate) fn cancellation(
+    connection: &Connection,
+    id: LineId,
+) -> Result<Option<LineCancelled>, rusqlite::Error> {
+    connection
+        .query_row(
+            "SELECT cancelled_on, reason FROM order_line_cancellations WHERE line_id = ?1",
+            [id.0],
+            |row| {
+                Ok(LineCancelled {
+                    on: crate::baskets::day(row, 0)?,
+                    reason: row.get(1)?,
+                })
+            },
+        )
+        .optional()
 }
 
 /// What cancelling reads of a line.

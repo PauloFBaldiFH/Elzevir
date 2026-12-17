@@ -9,6 +9,7 @@ use elzevir_domain::catalog::{IdentifierKind, MatchRule};
 use elzevir_domain::statement::{Description, Resource, Statement, Value};
 use serde::{Deserialize, Serialize};
 
+use super::item_write::{ItemChoice, ItemReview};
 use super::project::{ProjectedRow, SYSTEM};
 use crate::catalog::NewRecord;
 use crate::import::identifiers::Scheme;
@@ -363,6 +364,9 @@ pub struct Review {
     pub sample: Vec<NewRecord>,
     /// Each `preserve` column with the cells this page keeps.
     pub preserved: Vec<Kept>,
+    /// What the page does to Items, for a recipe that maps them.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub items: Option<ItemReview>,
 }
 
 impl Review {
@@ -443,6 +447,8 @@ pub struct Page {
     pub stamp: String,
     /// The import the page belongs to.
     pub lineage: Lineage,
+    /// The Item side of the stamp, for a recipe that maps Items.
+    pub items: Option<ItemChoice>,
 }
 
 /// What a written page records about its import (spec `import-recipe.md`,
@@ -539,6 +545,9 @@ pub struct WriteRequest {
     pub on_match: OnMatch,
     /// The stamp of the reviewed page, which confirms it.
     pub approval: Option<String>,
+    /// Whether staff accept Items without a barcode (spec
+    /// `import-recipe.md`, Writing items, point 1).
+    pub allow_missing_barcode: bool,
 }
 
 /// What a confirmed page wrote.
@@ -548,6 +557,20 @@ pub struct Written {
     pub created: usize,
     /// Row identities bound, to new or to matched records.
     pub bound: usize,
+    /// Items created.
+    #[serde(skip_serializing_if = "is_zero")]
+    pub items_created: usize,
+    /// Item identities bound to stored Items by barcode.
+    #[serde(skip_serializing_if = "is_zero")]
+    pub items_bound: usize,
+}
+
+#[expect(
+    clippy::trivially_copy_pass_by_ref,
+    reason = "serde passes skipped fields by reference"
+)]
+fn is_zero(count: &usize) -> bool {
+    *count == 0
 }
 
 /// One page as the operator sees it, with the stamp that confirms it.
