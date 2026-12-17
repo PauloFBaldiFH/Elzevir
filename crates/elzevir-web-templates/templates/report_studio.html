@@ -1,6 +1,6 @@
 {% extends "staff_base.html" %}
 {% block title %}{{ t.get("studio-title") }}{% endblock %}
-{% block head %}<script src="/static/elzevir-reports.js?v=14" defer></script>{% endblock %}
+{% block head %}<script src="/static/elzevir-reports.js?v=15" defer></script>{% endblock %}
 {% block content %}
 <div class="report-studio">
 <nav><a href="/equipe/relatorios">{{ t.get("reports-title") }}</a></nav>
@@ -175,6 +175,16 @@
 {% else if scope.live() %}<p>{{ t.get("studio-browse-end") }}</p>{% endif %}
 </section>{% endif %}
 <template id="studio-labels">
+{% if !relation_choices.is_empty() %}
+<label data-choices-for="relation_kind">{{ t.get("studio-relation-name") }}
+<select>
+<option value="" disabled>{{ t.get("studio-choose-relation") }}</option>
+{% for (code, key) in relation_choices %}
+<option value="{{ code }}">{{ t.get(key) }} ({{ code }})</option>
+{% endfor %}
+<option value=":value">{{ t.get("studio-value") }}</option>
+</select></label>
+{% endif %}
 {% for (role, key) in [
     ("findLanguage","studio-find-language"), ("removeLanguage","studio-remove-language"),
     ("addedLanguage","studio-added-language"), ("removedLanguage","studio-removed-language"),
@@ -182,7 +192,7 @@
     ("languageUnavailable","studio-language-unavailable"), ("languageLimit","studio-language-limit"),
     ("moreLanguages","studio-more-languages"),
     ("agent_id","studio-agent-id"), ("role_id","studio-credit-role-id"),
-    ("related_work_id","studio-related-work-id"), ("relation_kind","studio-relation-kind"),
+    ("related_work_id","studio-related-work-id"), ("relation_kind","studio-relation-code"),
     ("findRole","studio-find-role"), ("removeRole","studio-remove-role"),
     ("addedRole","studio-added-role"), ("removedRole","studio-removed-role"),
     ("roleHint","studio-role-hint"), ("noRole","studio-no-role"),

@@ -246,7 +246,11 @@ try {
       assert.equal(await choice.inputValue(),"1");
       await page.locator("#studio-redo").press("Enter");
       assert.equal(await kind.inputValue(),"2");
-      await kind.fill("3");
+      await page.locator('button[value="to_sql"]').press("Enter");
+      assert.match(await page.locator("#studio-sql").inputValue(), /has_work_relation\(work_id, 9007199254740993, 2\)/);
+      await page.locator('button[value="to_blocks"]').press("Enter");
+      assert.equal(await choice.inputValue(),"2");
+      await kind.fill("003");
       assert.equal(await choice.inputValue(),"3");
       await kind.fill("9007199254740995");
       assert.equal(await choice.inputValue(),"");
