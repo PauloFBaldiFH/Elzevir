@@ -45,7 +45,7 @@ pub(crate) const LIST: &str = "/equipe/aquisicao/notas-fiscais";
 const NEW: &str = "/equipe/aquisicao/notas-fiscais/nova";
 
 /// The acquisitions permissions, any of which shows invoices (item 2).
-const ACQUISITIONS: [Permission; 11] = [
+const ACQUISITIONS: [Permission; 13] = [
     Permission::Currencies,
     Permission::Vendors,
     Permission::Contracts,
@@ -56,7 +56,9 @@ const ACQUISITIONS: [Permission; 11] = [
     Permission::AllOrders,
     Permission::Invoices,
     Permission::ReopenInvoices,
+    Permission::MergeInvoices,
     Permission::DeleteInvoices,
+    Permission::ReceiveOrders,
 ];
 
 /// Where invoice `id`'s page is.
@@ -485,7 +487,11 @@ const fn refused_field(refusal: InvoiceChangeRefusal) -> &'static str {
         | InvoiceChangeRefusal::UnknownAdjustment(_)
         | InvoiceChangeRefusal::BadReasonName
         | InvoiceChangeRefusal::ReasonTaken
-        | InvoiceChangeRefusal::UnknownReason(_) => "",
+        | InvoiceChangeRefusal::UnknownReason(_)
+        | InvoiceChangeRefusal::MergeAlone
+        | InvoiceChangeRefusal::MergeTooMany
+        | InvoiceChangeRefusal::MergeVendors
+        | InvoiceChangeRefusal::MergeStates => "",
     }
 }
 

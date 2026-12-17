@@ -990,6 +990,7 @@ const MIGRATIONS: &[&str] = &[
     include_str!("invoices.sql"),
     include_str!("order_claims.sql"),
     include_str!("invoice_adjustments.sql"),
+    include_str!("merge_invoices.sql"),
 ];
 
 /// The migration that creates `match_keys`.

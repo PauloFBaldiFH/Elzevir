@@ -851,9 +851,10 @@ impl WriteCommand {
             Self::Vendors(_) => Permission::Vendors,
             // Koha: `acquisition.order_manage` (orders.md, item 4).
             Self::Baskets(_) | Self::OrderLines(_) => Permission::Orders,
-            // Koha: `acquisition.delete_invoices` and `reopen_closed_invoices`; the rest
-            // `edit_invoices` (receiving.md, item 2).
+            // Koha: `acquisition.delete_invoices`, `reopen_closed_invoices` and
+            // `merge_invoices`; the rest `edit_invoices` (receiving.md, item 2).
             Self::Invoices(InvoiceCommand::Delete { .. }) => Permission::DeleteInvoices,
+            Self::Invoices(InvoiceCommand::Merge { .. }) => Permission::MergeInvoices,
             Self::Invoices(InvoiceCommand::Reopen { .. }) => Permission::ReopenInvoices,
             Self::Invoices(_) => Permission::Invoices,
             // Koha: `acquisition.order_manage`, which `moddeliverydate.pl` asks; the writer

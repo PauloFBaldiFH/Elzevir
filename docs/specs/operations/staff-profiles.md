@@ -61,6 +61,7 @@ Task 8.1 is delivered in four parts:
     | all orders | `acquisition.order_manage_all` | `acqui/basket.pl` |
     | invoices | `acquisition.edit_invoices` | `acqui/invoice.pl` |
     | reopen invoices | `acquisition.reopen_closed_invoices` | `acqui/invoice.pl` |
+    | merge invoices | `acquisition.merge_invoices` | `acqui/invoice.pl` (merge) |
     | delete invoices | `acquisition.delete_invoices` | `acqui/invoice.pl` |
     | cataloguing | `editcatalogue.edit_catalogue` | `cataloguing/addbiblio.pl` |
     | library lists | `lists.edit_public_lists` | `virtualshelves/shelves.pl` on a public list |

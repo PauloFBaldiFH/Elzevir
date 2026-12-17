@@ -179,6 +179,10 @@ pub enum Permission {
     ///
     /// Koha: the `acquisition.reopen_closed_invoices` permission.
     ReopenInvoices,
+    /// May merge invoices of one vendor (item 2).
+    ///
+    /// Koha: the `acquisition.merge_invoices` permission.
+    MergeInvoices,
     /// May delete an invoice (item 2).
     ///
     /// Koha: the `acquisition.delete_invoices` permission.
@@ -192,7 +196,7 @@ pub enum Permission {
 
 impl Permission {
     /// Every permission, in the order the staff interface lists them.
-    pub const ALL: [Self; 37] = [
+    pub const ALL: [Self; 38] = [
         Self::StaffInterface,
         Self::Administration,
         Self::StaffAccounts,
@@ -208,6 +212,7 @@ impl Permission {
         Self::AllOrders,
         Self::Invoices,
         Self::ReopenInvoices,
+        Self::MergeInvoices,
         Self::DeleteInvoices,
         Self::ReceiveOrders,
         Self::Cataloguing,
@@ -271,6 +276,7 @@ impl Permission {
             Self::AllOrders => "all_orders",
             Self::Invoices => "invoices",
             Self::ReopenInvoices => "reopen_invoices",
+            Self::MergeInvoices => "merge_invoices",
             Self::DeleteInvoices => "delete_invoices",
             Self::ReceiveOrders => "receive",
         }
@@ -315,6 +321,7 @@ impl Permission {
             "all_orders" => Some(Self::AllOrders),
             "invoices" => Some(Self::Invoices),
             "reopen_invoices" => Some(Self::ReopenInvoices),
+            "merge_invoices" => Some(Self::MergeInvoices),
             "delete_invoices" => Some(Self::DeleteInvoices),
             "receive" => Some(Self::ReceiveOrders),
             _ => None,
@@ -358,6 +365,7 @@ impl Permission {
                 Self::AllOrders,
                 Self::Invoices,
                 Self::ReopenInvoices,
+                Self::MergeInvoices,
                 Self::DeleteInvoices,
                 Self::ReceiveOrders,
             ],

@@ -69,6 +69,20 @@ pub enum InvoiceCommand {
         /// The version the person read.
         row_version: i64,
     },
+    /// Merges invoices of one vendor, all open or all closed, into invoice `id`, whose
+    /// header becomes `header`; the others' adjustments move to it and the others are
+    /// deleted (item 5; Koha: `MergeInvoices`).
+    Merge {
+        /// The invoice that stays.
+        id: InvoiceId,
+        /// The version the person read.
+        row_version: i64,
+        /// What its header becomes.
+        header: InvoiceHeader,
+        /// The other invoices, each with the version the person read; at most
+        /// [`MAX_MERGED`].
+        others: Vec<(InvoiceId, i64)>,
+    },
     /// Deletes an invoice with its adjustments (item 5; Koha: `DelInvoice`).
     Delete {
         /// The invoice.
@@ -91,6 +105,7 @@ impl InvoiceCommand {
             Self::Edit { .. } => "acquisitions.edit_invoice",
             Self::Close { .. } => "acquisitions.close_invoice",
             Self::Reopen { .. } => "acquisitions.reopen_invoice",
+            Self::Merge { .. } => "acquisitions.merge_invoices",
             Self::Delete { .. } => "acquisitions.delete_invoice",
             Self::Adjustment(_) => "acquisitions.change_invoice_adjustment",
             Self::AdjustmentReason(_) => "acquisitions.change_adjustment_reason",
@@ -154,6 +169,18 @@ pub enum InvoiceChangeRefusal {
     /// The adjustment breaks a rule of item 6.
     #[error(transparent)]
     Adjustment(#[from] AdjustmentRefusal),
+    /// A merge names no invoice besides the one that stays (item 5).
+    #[error("merging needs another invoice")]
+    MergeAlone,
+    /// A merge names more than [`MAX_MERGED`] other invoices.
+    #[error("a merge takes at most {MAX_MERGED} other invoices")]
+    MergeTooMany,
+    /// The invoices of a merge belong to different vendors (item 5).
+    #[error("the invoices belong to different vendors")]
+    MergeVendors,
+    /// Some invoices of a merge are open and others closed (item 5).
+    #[error("some invoices are open and others closed")]
+    MergeStates,
     /// No adjustment has this number.
     #[error("there is no adjustment {}", .0.0)]
     UnknownAdjustment(AdjustmentId),
@@ -182,6 +209,10 @@ impl InvoiceChangeRefusal {
             Self::FundClosed => "invoice-error-fund-closed",
             Self::FundNotYours => "invoice-error-fund-not-yours",
             Self::Adjustment(refusal) => refusal.message_key(),
+            Self::MergeAlone => "invoice-error-merge-alone",
+            Self::MergeTooMany => "invoice-error-merge-too-many",
+            Self::MergeVendors => "invoice-error-merge-vendors",
+            Self::MergeStates => "invoice-error-merge-states",
             Self::UnknownAdjustment(_) => "adjustment-error-unknown",
             Self::BadReasonName => "adjustment-reasons-error-name",
             Self::ReasonTaken => "adjustment-reasons-error-taken",
@@ -220,6 +251,9 @@ pub struct StoredInvoice {
     /// Whether it is open or closed.
     pub state: InvoiceState,
 }
+
+/// How many other invoices one merge takes (item 5).
+pub const MAX_MERGED: usize = 100;
 
 /// How many invoices one page of the list shows (item 9).
 pub const INVOICES_PER_PAGE: usize = 20;

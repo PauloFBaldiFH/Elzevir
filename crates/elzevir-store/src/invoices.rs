@@ -12,7 +12,8 @@ use elzevir_app::commands::{WriteCommand, WriteOutput, WriteRefusal};
 use elzevir_app::invoice_adjustments::{AdjustmentReason, StoredAdjustment};
 use elzevir_app::invoices::{
     FundInvoiceCost, INVOICES_PER_PAGE, InvoiceChangeRefusal, InvoiceCommand, InvoiceFilter,
-    InvoiceHeader, InvoiceId, InvoiceOutput, InvoicePage, Invoices, InvoicesError, StoredInvoice,
+    InvoiceHeader, InvoiceId, InvoiceOutput, InvoicePage, Invoices, InvoicesError, MAX_MERGED,
+    StoredInvoice,
 };
 use elzevir_app::staff::StaffId;
 use elzevir_app::suggestion_cost::FundChoice;
@@ -64,6 +65,12 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &InvoiceCommand) -> Checked<Write
             let state = current.state.reopen().map_err(refused)?;
             set_state(connection, *id, state)?
         }
+        InvoiceCommand::Merge {
+            id,
+            row_version,
+            header,
+            others,
+        } => merge(connection, tx.actor(), (*id, *row_version), header, others)?,
         InvoiceCommand::Delete { id, row_version } => {
             current(connection, *id, *row_version)?;
             // Its adjustments go with it, by the foreign key's cascade (item 5).
@@ -84,6 +91,7 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &InvoiceCommand) -> Checked<Write
 
 /// What a change reads of a stored invoice.
 struct Current {
+    vendor: VendorId,
     shipping_fund: Option<FundId>,
     state: InvoiceState,
 }
@@ -92,25 +100,28 @@ struct Current {
 fn current(connection: &Connection, id: InvoiceId, row_version: i64) -> Checked<Current> {
     let found = connection
         .query_row(
-            "SELECT shipping_fund_id, closed_on, row_version FROM invoices WHERE id = ?1",
+            "SELECT shipping_fund_id, closed_on, row_version, vendor_id FROM invoices
+             WHERE id = ?1",
             [id.0],
             |row| {
                 Ok((
                     row.get::<_, Option<i64>>(0)?.map(FundId),
                     day(row, 1)?,
                     row.get::<_, i64>(2)?,
+                    VendorId(row.get(3)?),
                 ))
             },
         )
         .optional()
         .map_err(storage)?;
-    let Some((shipping_fund, closed_on, stored_version)) = found else {
+    let Some((shipping_fund, closed_on, stored_version, vendor)) = found else {
         return Err(refused(InvoiceChangeRefusal::Unknown(id)));
     };
     if stored_version != row_version {
         return Err(refused(InvoiceChangeRefusal::Stale));
     }
     Ok(Current {
+        vendor,
         shipping_fund,
         state: InvoiceState::of(closed_on),
     })
@@ -232,6 +243,62 @@ fn edit(
             ],
         )
         .map_err(storage)?;
+    saved(connection, id)
+}
+
+/// Merges `others` into the invoice `kept` names, at the version read, whose header becomes
+/// `header` (item 5). The invoices are of one vendor and all open or all closed; the
+/// others' adjustments move to it and the others are deleted. Their received lines move
+/// too once lines are received (part 11.5b).
+///
+/// Koha: `C4::Acquisition::MergeInvoices`, which deletes the others' adjustments with
+/// them; here they move, so the funds' totals do not change.
+fn merge(
+    connection: &Connection,
+    actor: Option<i64>,
+    kept: (InvoiceId, i64),
+    header: &InvoiceHeader,
+    others: &[(InvoiceId, i64)],
+) -> Checked<InvoiceOutput> {
+    if others.len() > MAX_MERGED {
+        return Err(refused(InvoiceChangeRefusal::MergeTooMany));
+    }
+    let (id, row_version) = kept;
+    let others: BTreeMap<InvoiceId, i64> = others
+        .iter()
+        .copied()
+        .filter(|(other, _)| *other != id)
+        .collect();
+    if others.is_empty() {
+        return Err(refused(InvoiceChangeRefusal::MergeAlone));
+    }
+    let mut stays = current(connection, id, row_version)?;
+    for (other, version) in &others {
+        let merged = current(connection, *other, *version)?;
+        if merged.vendor != stays.vendor {
+            return Err(refused(InvoiceChangeRefusal::MergeVendors));
+        }
+        if merged.state.closed_on().is_some() != stays.state.closed_on().is_some() {
+            return Err(refused(InvoiceChangeRefusal::MergeStates));
+        }
+        // A fund the merged invoices already charge stays, as on the invoice itself.
+        if merged.shipping_fund.is_some() && merged.shipping_fund == header.shipping_fund {
+            stays.shipping_fund = merged.shipping_fund;
+        }
+    }
+    edit(connection, actor, id, &stays, header)?;
+    for other in others.keys() {
+        connection
+            .execute(
+                "UPDATE invoice_adjustments SET invoice_id = ?1, row_version = row_version + 1
+                 WHERE invoice_id = ?2",
+                params![id.0, other.0],
+            )
+            .map_err(storage)?;
+        connection
+            .execute("DELETE FROM invoices WHERE id = ?1", [other.0])
+            .map_err(storage)?;
+    }
     saved(connection, id)
 }
 
