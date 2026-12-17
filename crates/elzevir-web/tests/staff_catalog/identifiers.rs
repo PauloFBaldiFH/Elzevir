@@ -357,7 +357,7 @@ async fn selected_transcriptions_share_one_comparison_and_one_decision() {
             &data.to_string(),
         )
     };
-    let first = json!({"instance":"10","version":"1","position":1,"value":"856034201X"});
+    let first = json!({"instance":"10","version":"1","position":1,"value":"85-60342-01-x"});
     let last = json!({"instance":"12","version":"1","position":2,"value":"2434561x"});
     let batch = |rows: Value| post(json!({"action":"batch","rows":rows}));
     let prepare = || async {
@@ -370,7 +370,8 @@ async fn selected_transcriptions_share_one_comparison_and_one_decision() {
         assert!(data["summary"].as_str().unwrap().contains('2'));
         assert_eq!(rows[0]["title"], "Dom Casmurro");
         assert_eq!(rows[0]["before"], "85-60342-01-3");
-        assert_eq!(rows[0]["after"], "9788560342013");
+        // Storage keeps the transcribed ISBN-10. Only matching uses its ISBN-13 key.
+        assert_eq!(rows[0]["after"], "856034201X");
         assert!(rows[1]["label"].as_str().unwrap().contains("12"));
         assert_eq!(rows[1]["scheme"], "ISSN");
         assert_eq!(rows[1]["after"], "2434-561X");
@@ -399,5 +400,12 @@ async fn selected_transcriptions_share_one_comparison_and_one_decision() {
     let token = prepare().await;
     assert_eq!(send(&app, approve(&token)).await.status(), 200);
     assert_eq!(send(&app, approve(&token)).await.status(), 409);
-    assert_eq!(editor.0.lock().unwrap().len(), 1);
+    let edits = editor.0.lock().unwrap();
+    let [(_, elzevir_app::editing::Edit::ConfirmIdentifiers(changes))] = edits.as_slice() else {
+        panic!("expected one batch decision");
+    };
+    assert_eq!(
+        changes.iter().map(|c| c.instance.0).collect::<Vec<_>>(),
+        [10, 12]
+    );
 }
