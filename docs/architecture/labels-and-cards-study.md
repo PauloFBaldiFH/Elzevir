@@ -12,7 +12,7 @@ Elzevir prints spine labels and patron cards today, but each is one fixed design
 
 | Piece | State | Where |
 |---|---|---|
-| Spine labels | One PDF per catalog selection, one label per Item with a call number, at most 5,000; Dewey split ported from Koha | [labels](../specs/catalog/labels.md), `crates/elzevir-web/src/batch.rs` (`GET /equipe/acervo/lote/etiquetas`), `crates/elzevir-app/src/printing.rs` |
+| Spine labels | One PDF per catalog selection, one label per Item with a call number, at most 5,000; Dewey split ported from Koha | [labels](../specs/catalog/labels.md), `crates/elzevir-web/src/batch/mod.rs` (`GET /equipe/acervo/lote/etiquetas`), `crates/elzevir-app/src/printing.rs` |
 | Patron cards | One PDF for up to 50 patrons, from patron search or the patron record; name, card number, category, branch, expiry, Code 39 | [patron cards](../specs/circulation/patron-cards.md), `crates/elzevir-web/src/patron_cards.rs` (`GET /equipe/leitores/carteirinhas`) |
 | Design | One built-in `.typ` file per document; a library may point `[printing]` in `elzevir.toml` at its own copy (read at start-up, at most 1 MiB) | `crates/elzevir-print/templates/`, `crates/elzevir/src/config/mod.rs` |
 | Engine | Typst 0.15.1 embedded, no file, package or clock access, three embedded fonts (Libertinus Serif, New Computer Modern, DejaVu Sans Mono) | `crates/elzevir-print/src/lib.rs` |
