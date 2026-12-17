@@ -67,6 +67,7 @@ pub struct Projector<'r> {
     subject: &'r Member,
     key: &'r [usize],
     mapping: DescriptionMapping,
+    targets: Vec<String>,
     preserved: usize,
 }
 
@@ -102,6 +103,7 @@ impl<'r> Projector<'r> {
             key,
             mapping,
             preserved: names.iter().filter(|name| *name == PRESERVE).count(),
+            targets: names.into_iter().filter(|name| name != PRESERVE).collect(),
         })
     }
 
@@ -109,6 +111,12 @@ impl<'r> Projector<'r> {
     #[must_use]
     pub fn recipe_sha256(&self) -> &str {
         &self.recipe_sha256
+    }
+
+    /// Targets the recipe writes, in column order.
+    #[must_use]
+    pub fn targets(&self) -> &[String] {
+        &self.targets
     }
 
     /// Subject columns marked `preserve`, which version 1 does not write.
