@@ -971,3 +971,69 @@ fn the_history_of_a_work_and_an_instance_says_who_changed_what_and_when() {
     assert_eq!(history(EntityKind::Instance, 2).len(), 1);
     assert_eq!(history(EntityKind::Instance, 9999), []);
 }
+
+#[test]
+fn confirmed_identifier_preserves_qualifiers_checks_grants_and_commits_once() {
+    use elzevir_app::batch::identifiers::Correction;
+    use elzevir_app::editing::{CatalogEditor, Edit};
+    use elzevir_app::staff::StaffId;
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("library.db");
+    let store = ElzevirStore::open(&path, &StoreConfig::default(), ElzevirHandler).unwrap();
+    let db = rusqlite::Connection::open(path).unwrap();
+    db.execute_batch(
+        "INSERT INTO staff_accounts(id,login,password_hash) VALUES(1,'operator','fixture');
+        INSERT INTO staff_permissions VALUES(1,'staff_interface');
+        INSERT INTO works(id,title) VALUES(1,'Work');
+        INSERT INTO instances(id,work_id,title) VALUES(1,1,'Edition');
+        INSERT INTO instance_identifiers VALUES(1,0,1,'bad','print'),(1,1,2,'24345610','online');",
+    )
+    .unwrap();
+    let actor = StaffId(1);
+    let edition = view(&store, 1);
+    let proposal = Correction::prepare(&edition, 2, "2434 561x", actor, i64::MAX).unwrap();
+    assert_eq!(proposal.after, "2434-561X");
+    assert!(Correction::prepare(&edition, 1, "9788535910667", actor, i64::MAX).is_none());
+    assert!(Correction::prepare(&edition, 2, "00000000", actor, i64::MAX).is_none());
+    let apply = |change| store.apply(actor, Edit::ConfirmIdentifier(Box::new(change)));
+    assert!(apply(proposal.clone()).is_err());
+    db.execute("INSERT INTO staff_permissions VALUES(1,'cataloguing')", [])
+        .unwrap();
+    let mut changed = proposal.clone();
+    changed.before = "24345611".into();
+    assert!(apply(changed).is_err());
+    let mut expired = proposal.clone();
+    expired.expires = 0;
+    assert!(apply(expired).is_err());
+    let mut stale = proposal.clone();
+    stale.version += 1;
+    assert!(apply(stale).is_err());
+    assert!(
+        store
+            .apply(
+                StaffId(2),
+                Edit::ConfirmIdentifier(Box::new(proposal.clone()))
+            )
+            .is_err()
+    );
+    let (a, b) = std::thread::scope(|scope| {
+        let other = scope.spawn(|| apply(proposal.clone()));
+        (apply(proposal.clone()), other.join().unwrap())
+    });
+    assert_ne!(a.is_ok(), b.is_ok(), "{a:?} {b:?}");
+    assert!(apply(proposal).is_err());
+    assert_eq!(view(&store, 1).version, edition.version + 1);
+    let values: String = db
+        .query_row(
+            "SELECT group_concat(value||qualifier,',' ORDER BY position) FROM instance_identifiers",
+            [],
+            |row| row.get(0),
+        )
+        .unwrap();
+    assert_eq!(values, "badprint,2434-561Xonline");
+    let counts: (i64,i64,i64) = db.query_row("SELECT
+        (SELECT count(*) FROM audit_log a JOIN audit_entities e ON a.seq=e.audit_seq WHERE a.kind='catalog.confirm_identifier' AND a.actor=1 AND e.entity_id=1),
+        (SELECT count(*) FROM effect_outbox),
+        (SELECT count(*) FROM match_keys WHERE key='2434561X')",[],|r|Ok((r.get(0)?,r.get(1)?,r.get(2)?))).unwrap();
+    assert_eq!(counts, (1, 1, 1));
+}

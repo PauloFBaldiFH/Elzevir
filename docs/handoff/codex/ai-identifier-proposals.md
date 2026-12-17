@@ -9,8 +9,12 @@ Verified #1074 and Main at bd5fdb8c. Started from ca1fe8be. Open changes
 #1082, #1083, #1084 and #1086 touch unrelated translation keys. Reviewed
 Edit, CatalogCommand, writer permissions, history, IA8 checks and IA9a.
 
+27249a11 opened draft #1087. Specified the interaction and added HTTP and
+SQLite scenarios for approval, rejection, grants, retries and qualifiers.
+The new Chromium scenario timed out on the missing correction action.
+
 ## Next
-Specify the interaction, write failing tests, implement review and commit,
+Implement review and commit,
 verify the whole workspace and browser, remove this handoff before ready.
 
 ## Decisions
