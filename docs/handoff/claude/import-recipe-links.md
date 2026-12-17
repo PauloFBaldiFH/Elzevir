@@ -9,19 +9,19 @@ the code, CLI, Staff, search test and MARC export test are merged.
 
 ## Done
 
-- Branch `claude/import-recipe-links-adr`: ADR 0019, proposed.
+- PR 1133 (merged): ADR 0019, proposed.
+- Paulo approved ADR 0019 on 2026-12-17 21:32Z, in the main chat.
+- Branch `claude/import-recipe-links-spec`: ADR accepted, spec section
+  "Writing links".
 
 ## Next
 
-1. Wait for Paulo's approval of ADR 0019 (a merge alone is not approval).
-2. Mark the ADR accepted and add "Writing links" to
-   `docs/specs/catalog/import-recipe.md`.
-3. Recipe version 3 parsing and validation of `mapping.links`.
-4. Rehearsal counts per link mapping.
-5. Projection into `NewRecord.contributions`, `subjects` and
+1. Recipe version 3 parsing and validation of `mapping.links`.
+2. Rehearsal counts per link mapping.
+3. Projection into `NewRecord.contributions`, `subjects` and
    `NewInstance.place`; `differs` on links.
-6. Link index for N:1 and N:N, beside the item index.
-7. CLI and Staff parts; search and MARC export tests. Delete this file in
+4. Link index for N:1 and N:N, beside the item index.
+5. CLI and Staff parts; search and MARC export tests. Delete this file in
    the last pull request.
 
 ## Decisions
@@ -31,6 +31,12 @@ the code, CLI, Staff, search test and MARC export test are merged.
   matches headings.
 - Agent kind codes of a source live in the recipe's value map, never in
   the core.
+- A subject column used by a link mapping takes the new decision `link`,
+  so `ignore` keeps its meaning (left out of everything).
+- Column references in a mapping are `{"member", "column"}` pairs, on
+  `member` or `via`, so relators on junction rows need no extra field.
+- Orphan junction rows refuse the title or page, like orphan item rows;
+  revisit only if Paulo asks.
 
 ## Dead ends
 

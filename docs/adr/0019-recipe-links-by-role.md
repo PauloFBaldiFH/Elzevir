@@ -1,10 +1,9 @@
 # ADR 0019: Contributions, subjects and places from an import recipe
 
-- **Status:** proposed for roadmap step 4n, increment 2. Paulo approves it
-  before any code; a merge alone is not approval.
-- **Specification:** [executable import recipe](../specs/catalog/import-recipe.md).
-  Once this ADR is accepted, a section "Writing links" is added there
-  before any code.
+- **Status:** accepted (Paulo, 2026-12-17) for roadmap step 4n,
+  increment 2, with 512 links per title and 16,384 per page.
+- **Specification:** [executable import recipe](../specs/catalog/import-recipe.md),
+  section "Writing links".
 - **Basis:** [ADR 0015](0015-executable-import-recipe.md),
   [ADR 0016](0016-recipe-catalog-write.md),
   [ADR 0017](0017-import-preserved-data-and-lineage.md),
@@ -164,7 +163,3 @@ lists; series and other Work-to-Work relations; updating a record that
 - **Match headings across the catalog with fuzzy folding.** It would join
   different people who share a name; the store's identity rules stay the
   only matching, and staff merge duplicates with the authority tools.
-
-## Numbers for Paulo to confirm
-
-- 512 links per title and 16,384 links per page.
