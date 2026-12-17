@@ -1,0 +1,26 @@
+# IA9a selected identifier review
+
+## Goal
+Let cataloguers review ISBN and ISSN evidence across a bounded selection
+of families with a link back to each affected family. Keep this read-only.
+
+## Done
+Checked #1048, its seven successful Main jobs, and current main 6efde187.
+No open PR overlaps the planned paths. Inspected batch selection, family
+and catalog readers, field checks, staff authorization and consumers.
+
+## Next
+Specify behavior and write failing tests. Implement the review. Check
+the workspace, browser and integration before removing this file.
+
+## Decisions
+Reuse the existing readers and IA8 evidence. No automatic correction,
+new write path, remote model or change to the existing batch commands.
+
+## Dead ends
+None.
+
+## How to check
+Run cargo nextest run --workspace --all-targets --locked, cargo xtask ci,
+cargo fmt --all --check, cargo clippy --workspace --all-targets --locked -- -D warnings,
+cargo deny check and Chromium with synthetic records in a disposable library.
