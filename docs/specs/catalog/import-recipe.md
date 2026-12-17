@@ -152,7 +152,10 @@ the member and logical row.
   takes the recipe text on the source set page, needs the source inventory
   permission, rehearses it, and shows the counts, the key and reference
   violations and the canonical text, which can be edited and rehearsed
-  again; nothing is stored. The CLI accepts the
+  again. The review also lists each subject column with its header and
+  destination; a destination chosen there replaces the recipe's own for that
+  position, and a field for another position or a repeated field refuses
+  the form. The CLI accepts the
   same file: `elzevir import recipe --data-dir DIR --operator N ID REVISION
   FILE` checks and rehearses it against a reviewable source set and prints
   the recipe with its rehearsal as JSON. A set captured for patrons or

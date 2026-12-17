@@ -205,6 +205,10 @@ pub struct RecipeView {
     pub offerable: bool,
     /// Canonical recipe, editable and sent back for a new rehearsal.
     pub canonical: String,
+    /// Position, header and chosen target of each subject column.
+    pub columns: Vec<(usize, String, String)>,
+    /// Native targets a column can take besides `pending` and `preserve`.
+    pub targets: Vec<String>,
 }
 
 /// Summary of one directed join.

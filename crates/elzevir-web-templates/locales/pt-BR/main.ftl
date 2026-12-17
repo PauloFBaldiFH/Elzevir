@@ -2389,6 +2389,9 @@ import-recipe-references = Referências
 import-recipe-blank-references = Referências vazias
 import-recipe-unresolved = Referências sem tabela-mãe
 import-recipe-download = Baixar a receita guardada
+import-recipe-columns = Destino de cada coluna
+import-recipe-header = Cabeçalho
+import-recipe-apply = Ensaiar com estes destinos
 import-recipe-canonical = Receita na forma canônica
 import-recipe-again = Ensaiar de novo
 
