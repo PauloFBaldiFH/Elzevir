@@ -442,8 +442,26 @@ impl Posted {
         }
     }
 
+    /// A new invoice of `vendor` shipped on `today`, as the receiving page starts it
+    /// (receiving item 19).
+    pub(crate) fn shipped_on(vendor: VendorId, today: Date) -> Self {
+        Self {
+            fornecedor: vendor.0.to_string(),
+            envio: today.to_string(),
+            ..Self::default()
+        }
+    }
+
+    /// The form as posted, for `vendor`, which the address names.
+    pub(crate) fn of_vendor(self, vendor: VendorId) -> Self {
+        Self {
+            fornecedor: vendor.0.to_string(),
+            ..self
+        }
+    }
+
     /// The vendor chosen on a new invoice's form.
-    fn vendor(&self) -> Option<VendorId> {
+    pub(crate) fn vendor(&self) -> Option<VendorId> {
         self.fornecedor.trim().parse().ok().map(VendorId)
     }
 
@@ -558,27 +576,21 @@ pub(crate) async fn page(
             .map(|(_, name, _)| name.clone())
             .unwrap_or_default()
     };
-    let form = identity.can(Permission::Invoices).then(|| InvoiceForm {
-        action: stored.map_or_else(|| NEW.to_owned(), |stored| invoice_page(stored.id)),
-        row_version: posted.row_version,
-        vendors: stored
-            .is_none()
-            .then(|| vendor_choices(t.get("invoice-choose-vendor"), &vendors, posted.vendor())),
-        number: posted.numero.clone(),
-        shipped_on: posted.envio.clone(),
-        billed_on: posted.cobranca.clone(),
-        shipping: posted.frete.clone(),
-        funds: fund_groups(t, &funds, &posted.fundo),
-        no_fund: posted.fundo.trim().is_empty(),
-        refused_field: page.refused_field.to_owned(),
-        duplicates: page
-            .duplicates
-            .iter()
-            .map(|duplicate| InvoiceDuplicate {
-                href: invoice_page(duplicate.id),
-                label: duplicate_label(t, duplicate),
-            })
-            .collect(),
+    let form = identity.can(Permission::Invoices).then(|| {
+        let action = stored.map_or_else(|| NEW.to_owned(), |stored| invoice_page(stored.id));
+        InvoiceForm {
+            vendors: stored
+                .is_none()
+                .then(|| vendor_choices(t.get("invoice-choose-vendor"), &vendors, posted.vendor())),
+            ..form_view(
+                t,
+                action,
+                &posted,
+                &funds,
+                page.refused_field,
+                &page.duplicates,
+            )
+        }
     });
     let button = |suffix: &str, stored: &StoredInvoice| InvoiceButton {
         action: format!("{}/{suffix}", invoice_page(stored.id)),
@@ -632,6 +644,37 @@ pub(crate) async fn page(
         lines,
     });
     with_status(response, &page.notices, !page.duplicates.is_empty())
+}
+
+/// The header form with `posted`, posting to `action`, the field `refused` marked and
+/// the invoices of the same number listed; the vendor is not offered.
+pub(crate) fn form_view(
+    t: &I18n,
+    action: String,
+    posted: &Posted,
+    funds: &[elzevir_app::suggestion_cost::FundChoice],
+    refused: &str,
+    duplicates: &[StoredInvoice],
+) -> InvoiceForm {
+    InvoiceForm {
+        action,
+        row_version: posted.row_version,
+        vendors: None,
+        number: posted.numero.clone(),
+        shipped_on: posted.envio.clone(),
+        billed_on: posted.cobranca.clone(),
+        shipping: posted.frete.clone(),
+        funds: fund_groups(t, funds, &posted.fundo),
+        no_fund: posted.fundo.trim().is_empty(),
+        refused_field: refused.to_owned(),
+        duplicates: duplicates
+            .iter()
+            .map(|duplicate| InvoiceDuplicate {
+                href: invoice_page(duplicate.id),
+                label: duplicate_label(t, duplicate),
+            })
+            .collect(),
+    }
 }
 
 /// A refused or warned form answers 422, so tests and tools can tell it from a page.
@@ -748,7 +791,7 @@ pub(crate) async fn new(
 
 /// The invoices of `vendor` with the number typed but `except`, when the warning was not
 /// shown yet (item 3).
-async fn duplicates(
+pub(crate) async fn duplicates(
     opened: &Opened,
     vendor: VendorId,
     posted: &Posted,

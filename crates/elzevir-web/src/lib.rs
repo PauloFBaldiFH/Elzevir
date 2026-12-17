@@ -171,6 +171,7 @@ mod saved_searches;
 mod security;
 mod serials;
 mod session;
+mod shipments;
 mod short_notices;
 mod sru;
 mod staff;
@@ -1594,6 +1595,10 @@ fn invoice_routes() -> Router<AppState> {
         .route(
             "/equipe/aquisicao/notas-fiscais/{id}/ajustes/{adjustment}",
             post(invoice_adjustments::save),
+        )
+        .route(
+            "/equipe/aquisicao/fornecedores/{id}/recebimentos",
+            get(shipments::show).post(shipments::create),
         )
         .route(
             invoice_adjustments::REASONS,

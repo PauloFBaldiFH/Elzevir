@@ -203,6 +203,31 @@ pub struct AdjustmentsView {
     pub total: String,
 }
 
+/// "Receive a shipment": a vendor's invoices and a new one's form (receiving item 19;
+/// Koha: `parcels.pl`).
+#[derive(Template)]
+#[template(path = "staff_shipments.html")]
+pub struct StaffShipments<'a> {
+    /// Interface texts.
+    pub t: &'a I18n,
+    /// The session's form token.
+    pub csrf: &'a str,
+    /// The page's heading, with the vendor's name.
+    pub heading: String,
+    /// Where the vendor's page is.
+    pub vendor_href: String,
+    /// Notices of the last attempt.
+    pub notices: Vec<Notice>,
+    /// The vendor's invoices: the open ones, or all of them.
+    pub rows: Vec<InvoiceRow>,
+    /// Whether the closed invoices are listed too.
+    pub closed: bool,
+    /// The same page with the closed invoices shown or hidden.
+    pub toggle: String,
+    /// The new invoice's form.
+    pub form: InvoiceForm,
+}
+
 /// One line received on an invoice (item 9; Koha: `invoice.pl`).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct InvoiceLineRow {

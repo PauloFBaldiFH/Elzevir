@@ -1,0 +1,48 @@
+{% extends "staff_base.html" %}
+{% block scope %}{% endblock %}
+{% block title %}{{ heading }}{% endblock %}
+{% block content %}
+<div class="currencies vendors invoices shipments">
+<p class="vendors-back"><a class="currency-link" href="{{ vendor_href }}">{{ t.get("shipments-back") }}</a></p>
+<h1>{{ heading }}</h1>
+{% for notice in notices %}<p class="codes-alert{% if notice.refused %} codes-refused{% endif %}" role="{% if notice.refused %}alert{% else %}status{% endif %}">{{ notice.text }}</p>{% endfor %}
+<section aria-labelledby="shipments-list-title">
+  <h2 id="shipments-list-title">{% if closed %}{{ t.get("shipments-all") }}{% else %}{{ t.get("shipments-open") }}{% endif %}</h2>
+  <p><a class="currency-link" href="{{ toggle }}">{% if closed %}{{ t.get("shipments-hide-closed") }}{% else %}{{ t.get("shipments-show-closed") }}{% endif %}</a></p>
+  {% if rows.is_empty() %}<p class="currency-empty">{{ t.get("shipments-none") }}</p>{% else %}
+  <table class="currency-table">
+    <thead><tr>
+      <th scope="col">{{ t.get("invoice-number") }}</th>
+      <th scope="col">{{ t.get("invoice-shipped") }}</th>
+      <th scope="col">{{ t.get("invoice-received") }}</th>
+      <th scope="col" class="currency-rate">{{ t.get("invoice-shipping") }}</th>
+      <th scope="col">{{ t.get("invoice-state") }}</th>
+    </tr></thead>
+    <tbody>
+    {% for row in rows %}<tr>
+      <th scope="row"><a class="currency-link" href="{{ row.href }}">{{ row.number }}</a></th>
+      <td data-label="{{ t.get("invoice-shipped") }}">{{ row.shipped }}</td>
+      <td data-label="{{ t.get("invoice-received") }}">{{ row.received }}</td>
+      <td class="currency-rate" data-label="{{ t.get("invoice-shipping") }}">{{ row.shipping }}</td>
+      <td data-label="{{ t.get("invoice-state") }}"><span class="currency-state {% if row.closed.is_empty() %}state-active{% else %}state-archived{% endif %}">{% if row.closed.is_empty() %}{{ t.get("invoice-open") }}{% else %}{{ row.closed }}{% endif %}</span></td>
+    </tr>{% endfor %}
+    </tbody>
+  </table>
+  {% endif %}
+</section>
+<form class="currency-form invoice-form" method="post" action="{{ form.action }}" aria-labelledby="shipments-form-title">
+  <h2 id="shipments-form-title">{{ t.get("shipments-new") }}</h2>
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  {% if !form.duplicates.is_empty() %}
+  <div class="codes-alert codes-refused invoice-duplicates" role="alert">
+    <p>{{ t.get_numbers("invoice-duplicate-warning", [("count", form.duplicates.len() as u64)]) }}</p>
+    <ul>{% for duplicate in form.duplicates %}<li><a class="currency-link" href="{{ duplicate.href }}">{{ duplicate.label }}</a></li>{% endfor %}</ul>
+    <input type="hidden" name="confirmado" value="1">
+    <p>{{ t.get("invoice-duplicate-confirm") }}</p>
+  </div>
+  {% endif %}
+  {% include "staff_invoice_fields.html" %}
+  <div class="currency-buttons"><button type="submit">{% if form.duplicates.is_empty() %}{{ t.get("shipments-create") }}{% else %}{{ t.get("invoice-save-anyway") }}{% endif %}</button></div>
+</form>
+</div>
+{% endblock %}

@@ -428,6 +428,9 @@ struct Beside {
     baskets: Option<String>,
     /// The vendor's invoices, for staff who see them (receiving.md, item 9).
     invoices: Option<VendorSubscriptions>,
+    /// Where the vendor's shipments are received, for staff with `receive`
+    /// (receiving.md, item 19).
+    shipments: Option<String>,
 }
 
 /// The page around `form`.
@@ -457,6 +460,7 @@ fn vendor_page(
         contracts: beside.contracts,
         baskets: beside.baskets,
         invoices: beside.invoices,
+        shipments: beside.shipments,
     });
     if refusal && response.status() == StatusCode::OK {
         *response.status_mut() = StatusCode::UNPROCESSABLE_ENTITY;
@@ -535,6 +539,10 @@ pub(crate) async fn show(
         baskets: crate::baskets::keeps_baskets(&state, &session)
             .then(|| format!("{}/cestas", page_of(stored.id))),
         invoices: crate::invoices::beside_vendor(&state, &session, stored.id).await,
+        shipments: session
+            .identity
+            .can(Permission::ReceiveOrders)
+            .then(|| crate::shipments::shipments_of(stored.id)),
     };
     let t = &state.inner.i18n;
     let notices = params
