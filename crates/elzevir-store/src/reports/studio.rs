@@ -294,6 +294,11 @@ impl QueryPlan {
                          WHERE c.work_id=w.value AND c.agent_id=json_extract(r.value,'$[0]')
                          AND c.role=json_extract(r.value,'$[1]') AND t.vocabulary=?3"
                     }
+                    WorkRelation::WorkLink => {
+                        "SELECT 1 FROM work_relations
+                         WHERE work_id=w.value AND related_work_id=json_extract(r.value,'$[0]')
+                         AND kind=json_extract(r.value,'$[1]')"
+                    }
                     WorkRelation::RelatedWork => {
                         "SELECT 1 FROM work_relations
                          WHERE work_id=w.value AND related_work_id=r.value"
@@ -457,17 +462,13 @@ fn isolate(
         let pairs = matches.remove(&relation).unwrap_or_default();
         db.create_scalar_function(
             relation.name(),
-            if relation == WorkRelation::Contribution {
-                3
-            } else {
-                -1
-            },
+            if relation.requires_pair() { 3 } else { -1 },
             rusqlite::functions::FunctionFlags::SQLITE_DETERMINISTIC,
             move |ctx| {
                 let work: i64 = ctx.get(0)?;
-                if relation == WorkRelation::Contribution {
-                    let credit = MembershipKey::Credit([ctx.get(1)?, ctx.get(2)?]);
-                    return Ok(pairs.contains(&(work, credit)));
+                if relation.requires_pair() {
+                    let key = MembershipKey::Pair([ctx.get(1)?, ctx.get(2)?]);
+                    return Ok(pairs.contains(&(work, key)));
                 }
                 for index in 1..ctx.len() {
                     if pairs.contains(&(work, MembershipKey::Id(ctx.get(index)?))) {
