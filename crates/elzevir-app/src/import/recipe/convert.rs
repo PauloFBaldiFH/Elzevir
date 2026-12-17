@@ -71,7 +71,7 @@ fn columns(header: &[String]) -> Vec<Column> {
         .collect()
 }
 
-fn member(staged: &Staged<'_>) -> Member {
+pub(super) fn member(staged: &Staged<'_>) -> Member {
     Member {
         sha256: staged.sha256.to_owned(),
         reader: staged.reader,
@@ -81,7 +81,7 @@ fn member(staged: &Staged<'_>) -> Member {
     }
 }
 
-fn recipe(members: Vec<Member>, subject: usize, decisions: Vec<Decision>) -> Recipe {
+pub(super) fn recipe(members: Vec<Member>, subject: usize, decisions: Vec<Decision>) -> Recipe {
     Recipe {
         recipe: Format::ElzevirImport,
         version: VERSION,

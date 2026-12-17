@@ -131,7 +131,11 @@ step 4l.
   nonblank column a primary key only when the operator keeps it); every
   mapping decision starts `pending`, as in the phase 4g review. Suggestions
   from evidence and the thesaurus are shown beside each column, never
-  written into the recipe.
+  written into the recipe. Only `candidate` pairs become structure; ambiguous,
+  incompatible and unmapped pairs stay evidence. Child columns that are a
+  candidate for more than one parent, and references past the limit of 64
+  per member, are listed by position and not written. An inventory from
+  another key discovery version is refused.
 - **Editing.** The Staff review edits the mapping and the optional source
   fields and shows the canonical recipe with its digest. The CLI accepts the
   same file.
