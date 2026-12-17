@@ -1576,25 +1576,28 @@ fn mixed_dependency_review_replays_the_same_private_member_in_cli_and_staff() {
     assert!(!report.contains("Nome de teste"));
 }
 
-#[test]
-fn staff_recipe_rehearsal_checks_permission_and_shows_no_cell_values() {
-    use elzevir_app::import::recipe::{Engine, Recipe};
+/// Stages one CSV with a repeated key and returns its batch and a recipe for it.
+fn recipe_source(data: &Path) -> Result<(String, String), Box<dyn std::error::Error>> {
+    use elzevir_app::import::recipe::Engine;
     use sha2::Digest;
-    let dir = tempfile::tempdir().unwrap();
-    account(dir.path());
     let rows = "id,titulo\n1,Dom Casmurro\n1,Iracema\n";
-    let file = dir.path().join("obras.csv");
-    std::fs::write(&file, rows).unwrap();
+    let file = data.join("obras.csv");
+    std::fs::write(&file, rows)?;
     let output = Command::new(env!("CARGO_BIN_EXE_elzevir"))
         .args(["import", "stage-set", "--data-dir"])
-        .arg(dir.path())
+        .arg(data)
         .args(["--operator", "2", "--origin", "test-library"])
         .arg(&file)
-        .output()
-        .unwrap();
-    assert!(output.status.success(), "{output:?}");
-    let text = String::from_utf8(output.stdout).unwrap();
-    let id = text.split_whitespace().nth(1).unwrap();
+        .output()?;
+    if !output.status.success() {
+        return Err(format!("{output:?}").into());
+    }
+    let text = String::from_utf8(output.stdout)?;
+    let id = text
+        .split_whitespace()
+        .nth(1)
+        .ok_or("missing batch id")?
+        .to_owned();
     let recipe = format!(
         r#"{{"recipe":"elzevir-import","version":1,"engine":{},
         "source":{{"members":[{{"sha256":"{:x}","reader":"columns-csv",
@@ -1602,9 +1605,18 @@ fn staff_recipe_rehearsal_checks_permission_and_shows_no_cell_values() {
           "primary_key":[1]}}]}},
         "mapping":{{"subject":1,"columns":[
           {{"position":1,"target":"preserve"}},{{"position":2,"target":"Work.title"}}]}}}}"#,
-        serde_json::to_string(&Engine::current()).unwrap(),
+        serde_json::to_string(&Engine::current())?,
         sha2::Sha256::digest(rows.as_bytes()),
     );
+    Ok((id, recipe))
+}
+
+#[test]
+fn staff_recipe_rehearsal_checks_permission_and_shows_no_cell_values() {
+    use elzevir_app::import::recipe::Recipe;
+    let dir = tempfile::tempdir().unwrap();
+    account(dir.path());
+    let (id, recipe) = recipe_source(dir.path()).unwrap();
     let sha256 = Recipe::parse(recipe.as_bytes())
         .unwrap()
         .recipe_sha256()
@@ -1659,6 +1671,26 @@ fn staff_recipe_rehearsal_checks_permission_and_shows_no_cell_values() {
     .unwrap();
     assert!(saved.ends_with(&canonical));
     assert_status(&download(&ana), 403);
+
+    // Column destinations replace the recipe's own; anything else refuses the form.
+    let choose = |extra: &str| {
+        form(
+            address,
+            &route,
+            &bia,
+            &format!(
+                "csrf={token}&revision=1&recipe={}&{extra}",
+                elzevir_web_templates::url_encode(&canonical)
+            ),
+        )
+    };
+    let draft = choose("target-2=pending");
+    assert_status(&draft, 200);
+    assert!(draft.contains(&t.get("import-recipe-draft")));
+    assert!(draft.contains("name=\"target-2\"") && draft.contains("list=\"recipe-targets\""));
+    assert!(download(&bia).contains("\"target\": \"pending\""));
+    assert_status(&choose("target-9=pending"), 422);
+    assert_status(&choose("target-2=pending&target-2=preserve"), 422);
 
     let broken = post(&bia, token, 1, "{\"recipe\": \"Iracema\"");
     assert_status(&broken, 422);

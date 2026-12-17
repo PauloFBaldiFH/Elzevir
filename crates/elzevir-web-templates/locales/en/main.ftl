@@ -3284,6 +3284,9 @@ import-recipe-references = References
 import-recipe-blank-references = Blank references
 import-recipe-unresolved = References without a parent
 import-recipe-download = Download the saved recipe
+import-recipe-columns = Destination of each column
+import-recipe-header = Header
+import-recipe-apply = Rehearse with these destinations
 import-recipe-canonical = Recipe in canonical form
 import-recipe-again = Rehearse again
 

@@ -9,33 +9,72 @@ use elzevir_app::import::batches::{
     BatchCommand, BatchError, BatchReply, RecipeReview, SourceReview,
 };
 use elzevir_app::import::recipe::{Recipe, Status};
+use elzevir_app::import::sheet;
 use elzevir_web_templates::{ImportView, RecipeView};
-use serde::Deserialize;
+use std::collections::BTreeMap;
 
-#[derive(Deserialize)]
-pub(super) struct Review {
-    csrf: String,
+/// A posted recipe with optional column destinations that replace its own.
+struct Review {
     revision: u64,
-    recipe: String,
+    recipe: Recipe,
 }
 
-/// Checks and rehearses the posted recipe; nothing is stored or imported.
+/// Reads the form once: a repeated, unknown or out-of-range field refuses it.
+fn submission(form: Vec<(String, String)>) -> Result<Review, String> {
+    let invalid = "invalid recipe form";
+    let mut fields = BTreeMap::new();
+    for (key, value) in form {
+        if fields.insert(key, value).is_some() {
+            return Err(invalid.into());
+        }
+    }
+    // The handler checked the token before the form was read.
+    fields.remove("csrf");
+    let revision = fields
+        .remove("revision")
+        .ok_or(invalid)?
+        .parse()
+        .map_err(|_| invalid)?;
+    let text = fields.remove("recipe").ok_or(invalid)?;
+    // The parse error names the rule that failed and never echoes the text.
+    let mut recipe = Recipe::parse(text.as_bytes()).map_err(|error| error.to_string())?;
+    for decision in &mut recipe.mapping.columns {
+        if let Some(target) = fields.remove(&format!("target-{}", decision.position)) {
+            target.trim().clone_into(&mut decision.target);
+        }
+    }
+    if !fields.is_empty() {
+        return Err(invalid.into());
+    }
+    Ok(Review { revision, recipe })
+}
+
+/// Checks and rehearses the posted recipe, which the batch then keeps; nothing is imported.
 pub(super) async fn review(
     State(state): State<AppState>,
     session: ImportSession,
     Path(id): Path<String>,
-    Form(form): Form<Review>,
+    Form(form): Form<Vec<(String, String)>>,
 ) -> Response {
-    if !session.can_inventory_sources() || !tokens_match(&session.active.csrf, &form.csrf) {
+    let csrf = form
+        .iter()
+        .find(|(key, _)| key == "csrf")
+        .map(|(_, v)| v.as_str());
+    if !session.can_inventory_sources()
+        || !csrf.is_some_and(|c| tokens_match(&session.active.csrf, c))
+    {
         return session.error(&state, StatusCode::FORBIDDEN, "import-forbidden", None);
     }
-    // The parse error names the rule that failed and never echoes the text.
-    let recipe = match Recipe::parse(form.recipe.as_bytes()) {
-        Ok(recipe) => recipe,
-        Err(err) => return session.failure(&state, BatchError::Invalid(err.to_string())),
+    let form = match submission(form) {
+        Ok(form) => form,
+        Err(err) => return session.failure(&state, BatchError::Invalid(err)),
     };
     match session
-        .run(BatchCommand::Recipe(id, form.revision, Box::new(recipe)))
+        .run(BatchCommand::Recipe(
+            id,
+            form.revision,
+            Box::new(form.recipe),
+        ))
         .await
     {
         Ok(BatchReply::Recipe(review)) => match present(*review) {
@@ -98,6 +137,27 @@ fn present(review: SourceReview<RecipeReview>) -> Result<RecipeView, BatchError>
         .ok()
         .and_then(|bytes| String::from_utf8(bytes).ok())
         .ok_or_else(|| BatchError::Unavailable("cannot write the canonical recipe".into()))?;
+    let recipe = &review.report.recipe;
+    let headers = recipe
+        .mapping
+        .subject
+        .checked_sub(1)
+        .and_then(|index| recipe.source.members.get(index))
+        .map(|member| member.columns.as_slice())
+        .unwrap_or_default();
+    let columns = recipe
+        .mapping
+        .columns
+        .iter()
+        .map(|decision| {
+            let header = headers
+                .iter()
+                .find(|column| column.position == decision.position)
+                .map(|column| column.header.clone())
+                .unwrap_or_default();
+            (decision.position, header, decision.target.clone())
+        })
+        .collect();
     let rehearsal = review.report.rehearsal;
     Ok(RecipeView {
         batch: review.batch,
@@ -122,5 +182,7 @@ fn present(review: SourceReview<RecipeReview>) -> Result<RecipeView, BatchError>
             .collect(),
         offerable: review.report.offerable,
         canonical,
+        columns,
+        targets: sheet::description_targets(),
     })
 }
