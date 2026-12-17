@@ -290,7 +290,7 @@ pub fn read_set_with<R: BufRead>(
         });
     }
     let inventory = match reader {
-        Reader::Composite(_) => evidence::keys::discover(member, count, rows),
+        Reader::Composite(_) => evidence::keys::pass::discover(member, count, rows, scratch, limit),
         _ => evidence::keys::pass::analyze(member, count, rows, scratch, limit),
     }
     .map_err(|e| e.to_string())?;

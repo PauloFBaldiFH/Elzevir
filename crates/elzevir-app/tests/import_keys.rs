@@ -107,7 +107,10 @@ fn a_failed_last_member_discards_the_report_and_a_budget_leaves_it_incomplete() 
         report["dropped"],
         json!([{"member": 2, "columns": 46, "budget": "pairs"}])
     );
-    assert!(inspect("composite-csv", &[&wide, &wide], 1).is_err());
+    let paths = inspect("composite-csv", &[&wide, &wide], 1).unwrap();
+    assert_eq!(paths["complete"], false);
+    assert_eq!(paths["dropped"], report["dropped"]);
+    assert_eq!(paths["paths"], json!([]));
     assert!(inspect("keys-csv", &["x\nA"], 1).is_err());
     assert!(inspect("keys-csv", &["x\nA", "y\nB"], 0).is_err());
 }
@@ -149,7 +152,8 @@ fn composite_keys_follow_the_actual_middle_row_across_opaque_tables() {
     let middle = "p,q,r\n01,A,T2\n01,B,T3\n02,A,T3\n02,B,T1\n";
     let end = "z\nT2\nT1\nT3\n";
     let report = inspect("composite-csv", &[middle, child, end], 2).unwrap();
-    assert_eq!(report["version"], 2);
+    assert_eq!(report["version"], 3);
+    assert_eq!(report["complete"], true);
     let paths = report["paths"].as_array().unwrap();
     assert_eq!(paths.len(), 1, "{report}");
     let path = &paths[0];
@@ -247,9 +251,13 @@ fn complete_unique_parent_columns_need_no_superset_and_late_errors_abort() {
         1,
     )
     .unwrap();
-    assert_eq!(aligned(&numbers).unwrap()["assessment"], "ambiguous");
+    // Version 3 weighs the shared values instead of vetoing integers: these
+    // tuples are held by the two compared columns alone (definition keys-1).
+    assert_eq!(aligned(&numbers).unwrap()["child"]["numeric_only"], true);
+    assert_eq!(aligned(&numbers).unwrap()["assessment"], "candidate");
     let wide = "x,".repeat(46);
-    assert!(inspect("composite-csv", &[&wide, &wide], 1).is_err());
+    let left_out = inspect("composite-csv", &[&wide, &wide], 1).unwrap();
+    assert_eq!(left_out["complete"], false);
     let error = inspect("composite-csv", &[child, parent, "x\n\"secret"], 1).unwrap_err();
     assert!(!error.contains("secret"));
 }

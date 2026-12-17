@@ -8,6 +8,7 @@ use std::collections::{BTreeMap, btree_map::Entry};
 mod composite;
 pub mod mapping;
 pub mod pass;
+mod paths;
 pub mod roles;
 mod tuples;
 pub use composite::{Path, discover};
