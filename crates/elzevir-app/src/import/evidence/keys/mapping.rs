@@ -10,7 +10,7 @@ use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use std::collections::BTreeSet;
 
-const VERSION: u8 = 1;
+const VERSION: u8 = 2;
 const MAX_PLAN_BYTES: usize = 16 * 1024;
 
 fn fingerprint(domain: &[u8], parts: &[impl AsRef<str>]) -> String {

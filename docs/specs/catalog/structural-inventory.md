@@ -293,8 +293,7 @@ for version 3 merges.
   it is still read to the end and validated, so every reported count stays
   exact; later members that fit are still compared. If the child is left
   out, nothing is compared and every peer is listed as left out. Staff
-  shows how many files were left out. The `composite-*` and `roles-*`
-  readers keep versions 2 and 1. The binary keeps its buckets as private files in the
+  shows how many files were left out. The binary keeps its buckets as private files in the
   batch's `key-scratch` subdirectory, which counts against the staging quota
   while it exists. The spill budget is 1 GiB or the quota left, whichever is
   smaller. The subdirectory is removed when the inspection ends, by the next
@@ -333,6 +332,37 @@ for version 3 merges.
   use; its single-column comparisons stand, it has no tuple comparison,
   and the result is incomplete. Once the budget runs out, every later peer
   with a tuple to compare is listed the same way.
+- The `composite-*` readers run `keys::pass::discover` and report
+  version 3 with paths. It analyzes the selected child once, then each
+  direct candidate parent once, in member order, with the same scratch
+  storage; buckets are removed after each analysis, so the spill budget
+  bounds the peak of the whole inspection. `pairs` lists the child's
+  comparisons first, then each candidate parent's. `complete` and
+  `dropped` cover every analysis (a member left out twice for the same
+  budget is listed once). When any analysis is incomplete, no pair is a
+  `candidate` and no path is reported.
+- A path needs a candidate from the child to a middle member and a
+  candidate from that middle member to a third member. A candidate has no
+  blank child key and no orphan, so every middle row reached has a key for
+  the second comparison and the third member holds it. The witness is the
+  first match of the first comparison (child row and middle row) and the
+  first row of the third member with the middle row's key, as in version 2.
+  It is found by reading the middle and third members again one row at a
+  time, each once for all paths through it, never by holding a member.
+  More than 256 paths still refuses the inspection.
+- The `roles-*` readers report version 2 of the junction rules with the
+  same coverage fields. The comparisons are one one-pass analysis of the
+  selected junction. Each member is then profiled by reading it once more
+  with the column evidence reader. Associations are counted exactly
+  without holding the junction: each row's two keys, length-prefixed, go to
+  a scratch bucket chosen by the SHA-256 of the pair, and each bucket is
+  grouped on its own, so `distinct`, `repeated` and `first_repeat` are the
+  same as in version 1. A complete analysis already spilled every cell of
+  the junction, so its associations fit the same spill budget; a bucket
+  whose distinct associations pass 64 MiB refuses the inspection. The rules
+  of phase 4e are otherwise unchanged. An incomplete analysis has no
+  candidate and therefore no junction. Junction plans move to version 2,
+  and a version 1 plan is refused and needs a fresh review.
 
 ## Evidence for junction tables (phase 4e)
 
@@ -378,8 +408,8 @@ cargo test --locked -p elzevir --test staff_import key_evidence
 
 ## Reusing a junction mapping (phase 4f)
 
-The three roles readers can propose a version 1 review plan for a single
-junction without vetoes. Save the plan separately from the private report.
+The three roles readers can propose a review plan (version 2 since key
+discovery version 3) for a single junction without vetoes. Save the plan separately from the private report.
 For a new export, stage a fresh set and select the junction by its current
 digest. In Staff, copy the proposed JSON and paste it into the optional plan
 field on the new set. The equivalent CLI steps are

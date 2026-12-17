@@ -39,7 +39,8 @@ fn a_join_between_descriptions_and_authorities_does_not_establish_a_role() {
     let authorities = table("PRQ", AUTH);
     let report = inspect(&[&authorities, LINKS, &catalog], 2).unwrap();
     assert_eq!(report["reader"], "roles");
-    assert_eq!(report["version"], 1);
+    assert_eq!(report["version"], 2);
+    assert_eq!(report["complete"], true);
     assert_eq!(
         report["members"][0]["records"]["classification"],
         "authorities"
@@ -273,8 +274,12 @@ fn only_valid_versioned_plans_can_be_submitted_to_roles_readers() {
     let plan = &proposal["plan"];
     let encoded = plan.to_string();
     assert!(inspection::Request::parse("keys-csv", Some(encoded.as_bytes())).is_err());
+    assert_eq!(plan["version"], 2);
     let mut future = plan.clone();
-    future["version"] = json!(2);
+    future["version"] = json!(3);
+    // Reviewed under key discovery before version 3: a fresh review is due.
+    let mut earlier = plan.clone();
+    earlier["version"] = json!(1);
     let mut extra = plan.clone();
     extra["references"][0]["secret"] = json!("private");
     let mut invalid = plan.clone();
@@ -283,6 +288,7 @@ fn only_valid_versioned_plans_can_be_submitted_to_roles_readers() {
         String::new(),
         format!("{encoded}{}", " ".repeat(16384)),
         future.to_string(),
+        earlier.to_string(),
         extra.to_string(),
         invalid.to_string(),
     ] {

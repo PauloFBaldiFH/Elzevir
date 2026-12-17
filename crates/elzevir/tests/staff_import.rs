@@ -1194,7 +1194,8 @@ fn key_evidence_in_cli_and_staff_uses_every_verified_member() {
             assert!(page.contains(&t.get("import-keys-competing")));
         }
         if reader == "composite-csv" {
-            assert_eq!(report["version"], 2);
+            assert_eq!(report["version"], 3);
+            assert_eq!(report["complete"], true);
             assert_eq!(report["paths"][0]["rows"], serde_json::json!([2, 2, 3]));
             assert!(page.contains(&t.get("import-composite-paths")));
             assert!(page.contains("2 · 2, 3"));
