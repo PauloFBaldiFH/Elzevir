@@ -9,7 +9,9 @@
 
 use std::collections::BTreeSet;
 
-use elzevir_app::baskets::{BasketCommand, BasketHeader, BasketId, BasketOutput, Baskets};
+use elzevir_app::baskets::{
+    BasketChangeRefusal, BasketCommand, BasketHeader, BasketId, BasketOutput, Baskets, BasketsError,
+};
 use elzevir_app::budgets::{BudgetChangeRefusal, BudgetCommand, Budgets, BudgetsError};
 use elzevir_app::catalog::CatalogReader;
 use elzevir_app::codes::CodeTable;
@@ -1040,4 +1042,124 @@ fn copies_from_a_file_take_their_own_codes_and_barcodes() {
         .query_row("SELECT count(*) FROM items", [], |row| row.get(0))
         .unwrap();
     assert_eq!(count, 2);
+}
+
+#[test]
+fn closing_orders_the_lines_and_reopening_makes_them_new_again() {
+    let library = library();
+    let version = || {
+        library
+            .store
+            .basket(library.basket)
+            .unwrap()
+            .unwrap()
+            .row_version
+    };
+    let close = |actor: StaffId, row_version: i64| {
+        library.store.change_baskets(
+            actor,
+            BasketCommand::Close {
+                id: library.basket,
+                row_version,
+                today: TODAY,
+            },
+        )
+    };
+    let reopen = |row_version: i64| {
+        library.store.change_baskets(
+            library.buyer,
+            BasketCommand::Reopen {
+                id: library.basket,
+                row_version,
+            },
+        )
+    };
+    let refused = |result: Result<BasketOutput, BasketsError>| match result {
+        Err(BasketsError::Refused(refusal)) => refusal,
+        other => panic!("expected a refusal, got {other:?}"),
+    };
+    assert_eq!(
+        refused(close(library.buyer, 1)),
+        BasketChangeRefusal::NoLines
+    );
+    let certain = saved(add(&library, library.buyer, order(1, 2)));
+    let mut unsure = order(1, 1);
+    unsure.terms.uncertain = true;
+    let unsure = saved(add(&library, library.buyer, unsure));
+    assert_eq!(
+        refused(close(library.colleague, 1)),
+        BasketChangeRefusal::NotYours
+    );
+    assert_eq!(
+        refused(close(library.buyer, 1)),
+        BasketChangeRefusal::UncertainPrice
+    );
+    // A cancelled line keeps its uncertain price without holding the basket open.
+    library
+        .connection()
+        .execute(
+            "UPDATE order_lines SET status = 'cancelled' WHERE id = ?1",
+            [unsure.0],
+        )
+        .unwrap();
+    assert_eq!(refused(close(library.buyer, 7)), BasketChangeRefusal::Stale);
+    assert!(matches!(
+        close(library.buyer, 1),
+        Ok(BasketOutput::Saved { row_version: 2, .. })
+    ));
+    let status = |id: LineId| library.store.line(id).unwrap().unwrap().status;
+    assert_eq!(status(certain), LineStatus::Ordered);
+    assert_eq!(status(unsure), LineStatus::Cancelled);
+    let stored = library.store.basket(library.basket).unwrap().unwrap();
+    assert_eq!(stored.closed_on, Some(TODAY));
+    assert_eq!(
+        refused(close(library.buyer, version())),
+        BasketChangeRefusal::AlreadyClosed
+    );
+    // Reopening makes a partly received line new again, as Koha's `ReopenBasket` does.
+    library
+        .connection()
+        .execute(
+            "UPDATE order_lines SET status = 'partial', received = 1 WHERE id = ?1",
+            [certain.0],
+        )
+        .unwrap();
+    assert!(matches!(
+        reopen(version()),
+        Ok(BasketOutput::Saved { row_version: 3, .. })
+    ));
+    assert_eq!(status(certain), LineStatus::New);
+    assert_eq!(status(unsure), LineStatus::Cancelled);
+    assert_eq!(
+        library
+            .store
+            .basket(library.basket)
+            .unwrap()
+            .unwrap()
+            .closed_on,
+        None
+    );
+    assert_eq!(refused(reopen(version())), BasketChangeRefusal::NotClosed);
+}
+
+#[test]
+fn a_standing_basket_is_never_closed() {
+    let library = library();
+    let standing = basket(&library.store, library.buyer, VendorId(1), true);
+    saved(add_to(&library, standing, library.buyer, order(1, 1)));
+    let refusal = library.store.change_baskets(
+        library.buyer,
+        BasketCommand::Close {
+            id: standing,
+            row_version: 1,
+            today: TODAY,
+        },
+    );
+    assert!(
+        matches!(
+            refusal,
+            Err(BasketsError::Refused(BasketChangeRefusal::Standing))
+        ),
+        "{refusal:?}"
+    );
 }
