@@ -4,6 +4,7 @@
 Select a Work, Instance or Item only if one direct outgoing Work link has both the requested target and kind. Preserve row identity in the editor, SQL and exports.
 
 ## Done
+d39e5afa opened PR #1107. Spec and regression coverage added. Both the independent parent comparison and hidden-key paging failed with Filter before implementation. The other 13 membership tests passed.
 Reviewed the existing target-only filter, stored link direction and pair handling on contributions. PR #1106 shares locale files for unrelated import messages.
 
 ## Next

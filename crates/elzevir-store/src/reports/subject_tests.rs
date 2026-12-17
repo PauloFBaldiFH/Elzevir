@@ -439,7 +439,12 @@ fn language_membership_matches_distinct_parents_at_each_grain() {
          INSERT INTO work_languages VALUES (1,0,7),(1,1,7),(1,2,8),(2,0,8),(3,0,9),(5,0,10);
          INSERT INTO work_subjects VALUES (2,7),(3,7);",
     ).unwrap();
-    check_parent_keys(&mut db, "has_any_language", "work_languages", "language");
+    check_parent_keys(
+        &mut db,
+        "has_any_language(work_id, :value, 8, 8)",
+        "work_languages",
+        "l.language IN (7,8)",
+    );
     for (filter, count) in [
         (
             "has_any_language(work_id,7) AND has_any_language(work_id,8)",
@@ -479,9 +484,15 @@ fn related_work_filter_keeps_distinct_parents_and_only_direct_outgoing_links() {
     ).unwrap();
     check_parent_keys(
         &mut db,
-        "has_any_related_work",
+        "has_any_related_work(work_id, :value, 8, 8)",
         "work_relations",
-        "related_work_id",
+        "l.related_work_id IN (7,8)",
+    );
+    check_parent_keys(
+        &mut db,
+        "has_work_relation(work_id, :value, 1) OR has_work_relation(work_id, 8, 257)",
+        "work_relations",
+        "(l.related_work_id=7 AND l.kind=1) OR (l.related_work_id=8 AND l.kind=257)",
     );
     for (filter, count) in [
         (
@@ -492,6 +503,17 @@ fn related_work_filter_keeps_distinct_parents_and_only_direct_outgoing_links() {
             "has_any_related_work(work_id,7) AND has_any_subject(work_id,7)",
             0,
         ),
+        ("has_work_relation(work_id,7,3)", 0),
+        ("has_work_relation(work_id,8,1)", 0),
+        (
+            "has_work_relation(work_id,7,1) AND has_work_relation(work_id,8,3)",
+            1,
+        ),
+        (
+            "has_any_related_work(work_id,7) AND has_work_relation(work_id,7,3)",
+            0,
+        ),
+        ("NOT (has_work_relation(work_id,7,1))", 4),
         ("has_any_related_work(work_id,1)", 1),
         ("has_any_related_work(work_id,3,99)", 0),
         ("NOT (has_any_related_work(work_id,7,8))", 3),
@@ -505,7 +527,7 @@ fn related_work_filter_keeps_distinct_parents_and_only_direct_outgoing_links() {
 }
 
 // Both fixtures have repeated links on Work 1 and a match on Work 2 without Instances.
-fn check_parent_keys(db: &mut Connection, predicate: &str, links: &str, target: &str) {
+fn check_parent_keys(db: &mut Connection, predicate: &str, links: &str, condition: &str) {
     for (source, key, table, work, ids) in [
         ("works_v1", "work_id", "works e", "e.id", vec![1, 2]),
         (
@@ -523,15 +545,13 @@ fn check_parent_keys(db: &mut Connection, predicate: &str, links: &str, target: 
             vec![100, 101],
         ),
     ] {
-        let sql = format!(
-            "SELECT {key} FROM {source} WHERE {predicate}(work_id, :value, 8, 8) ORDER BY {key}"
-        );
+        let sql = format!("SELECT {key} FROM {source} WHERE {predicate} ORDER BY {key}");
         let blocks = Definition::try_from_sql(&sql).unwrap();
         let plan = studio::query_plan(&sql).unwrap();
         let reference: Vec<i64> = db
             .prepare(&format!(
                 "SELECT DISTINCT e.id FROM {table} JOIN {links} l ON l.work_id={work}
-             WHERE l.{target} IN (7,8) ORDER BY e.id"
+             WHERE {condition} ORDER BY e.id"
             ))
             .unwrap()
             .query_map([], |row| row.get(0))
@@ -577,6 +597,7 @@ fn membership_filters_page_items_by_hidden_key_after_an_empty_sample() {
     for filter in [
         "has_any_language(work_id,7)",
         "has_any_related_work(work_id,1)",
+        "has_work_relation(work_id,1,3)",
     ] {
         let blocks = Definition::try_from_sql(&format!(
             "SELECT work_id FROM inventory_v2 WHERE {filter} ORDER BY item_id"
@@ -604,6 +625,7 @@ fn membership_budget_counts_each_relationship_separately() {
         "SELECT work_id FROM works_v1 WHERE has_any_related_work(work_id,1,2,3,4,5,6,7,8) AND has_any_language(work_id,1,2,3,4,5,6,7,8,9) ORDER BY work_id",
         "SELECT work_id FROM works_v1 WHERE has_any_related_work(work_id,0) ORDER BY work_id",
         "SELECT instance_id FROM instances_v1 WHERE has_any_related_work(instance_id,1) ORDER BY instance_id",
+        "SELECT work_id FROM work_relations_v1 WHERE has_work_relation(work_id,1,2) ORDER BY work_id,relation_position",
         "SELECT work_id FROM work_relations_v1 WHERE has_any_related_work(work_id,1) ORDER BY work_id,relation_position",
         "SELECT work_id FROM works_v1 WHERE has_any_role(work_id,1,2,3,4,5,6,7,8,9) AND has_any_agent(work_id,1,2,3,4,5,6,7,8) ORDER BY work_id",
         "SELECT work_id FROM works_v1 WHERE has_any_role(work_id,trl) ORDER BY work_id",
@@ -720,7 +742,7 @@ fn role_membership_preserves_parent_grain_and_checks_the_term_vocabulary() {
 }
 
 #[test]
-fn same_credit_checks_arity_source_and_pair_budget() {
+fn paired_filters_check_arity_source_and_shared_budget() {
     let ids = "has_any_agent(work_id,1,2,3,4,5,6,7,8,9,10,11,12,13,14)";
     let pair = "has_contribution(work_id,1,2)";
     let sql = format!(
@@ -729,6 +751,14 @@ fn same_credit_checks_arity_source_and_pair_budget() {
     assert!(Definition::try_from_sql(&sql).is_ok());
     assert!(studio::accepts_sql(&sql));
     for filter in [
+        "has_work_relation(work_id,1)",
+        "has_work_relation(work_id,1,2,3)",
+        "has_work_relation(work_id,:value,:value)",
+        "has_work_relation(work_id,0,1)",
+        "has_work_relation(work_id,1,-1)",
+        "has_work_relation(work_id,1,relation_kind)",
+        "has_work_relation(hub_id,1,2)",
+        &format!("{ids} AND ({pair} AND has_work_relation(work_id,1,2))"),
         "has_contribution(work_id,1)",
         "has_contribution(work_id,1,2,3)",
         "has_contribution(work_id,:value,:value)",
