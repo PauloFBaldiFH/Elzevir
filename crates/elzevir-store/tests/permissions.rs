@@ -173,6 +173,7 @@ fn command_for(permission: Permission, author: StaffId) -> WriteCommand {
         | Permission::AllOrders
         | Permission::Invoices
         | Permission::ReopenInvoices
+        | Permission::MergeInvoices
         | Permission::DeleteInvoices
         | Permission::ReceiveOrders => acquisitions_command(permission),
         Permission::DeleteItems => delete_command(),
@@ -262,6 +263,12 @@ fn acquisitions_command(permission: Permission) -> WriteCommand {
         Permission::ReopenInvoices => WriteCommand::Invoices(InvoiceCommand::Reopen {
             id: InvoiceId(1),
             row_version: 1,
+        }),
+        Permission::MergeInvoices => WriteCommand::Invoices(InvoiceCommand::Merge {
+            id: InvoiceId(1),
+            row_version: 1,
+            header: elzevir_app::invoices::InvoiceHeader::default(),
+            others: vec![(InvoiceId(2), 1)],
         }),
         Permission::DeleteInvoices => WriteCommand::Invoices(InvoiceCommand::Delete {
             id: InvoiceId(1),

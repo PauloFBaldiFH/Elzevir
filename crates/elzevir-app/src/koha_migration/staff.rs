@@ -112,6 +112,7 @@ pub fn koha_permissions(flags: u64, granted: &BTreeSet<(u32, String)>) -> BTreeS
             Permission::AllOrders => sub(ACQUISITION, "order_manage_all"),
             Permission::Invoices => sub(ACQUISITION, "edit_invoices"),
             Permission::ReopenInvoices => sub(ACQUISITION, "reopen_closed_invoices"),
+            Permission::MergeInvoices => sub(ACQUISITION, "merge_invoices"),
             Permission::DeleteInvoices => sub(ACQUISITION, "delete_invoices"),
             // docs/specs/acquisitions/late-orders.md, item 15.
             Permission::ReceiveOrders => sub(ACQUISITION, "order_receive"),

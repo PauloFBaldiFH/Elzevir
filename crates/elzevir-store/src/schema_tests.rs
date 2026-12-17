@@ -1359,3 +1359,38 @@ fn migration_201_keeps_adjustments_with_their_invoice_and_runs_again() {
     // The step runs again, for fixtures that rebuild an older schema.
     migrate_range(&mut connection, 200, 201, false).unwrap();
 }
+
+#[test]
+fn migration_202_gives_merging_invoices_to_administration_holders_and_runs_again() {
+    let mut connection = Connection::open_in_memory().unwrap();
+    migrate_range(&mut connection, 0, 60, true).unwrap();
+    migrate_range(&mut connection, 60, 201, false).unwrap();
+    connection
+        .execute_batch(
+            "INSERT INTO staff_accounts (id, login, password_hash) VALUES
+                 (1, 'chefia', ''), (2, 'notas', '');
+             INSERT INTO staff_permissions (staff_id, permission) VALUES
+                 (1, 'administration'), (2, 'invoices');
+             INSERT INTO staff_profiles (id, name) VALUES (1, 'Chefia'), (2, 'Notas');
+             INSERT INTO staff_profile_permissions (profile_id, permission) VALUES
+                 (1, 'administration'), (2, 'invoices');",
+        )
+        .unwrap();
+    migrate_range(&mut connection, 201, 202, false).unwrap();
+    let holders = |connection: &Connection, sql: &str| -> Vec<i64> {
+        let mut statement = connection.prepare(sql).unwrap();
+        statement
+            .query_map([], |row| row.get(0))
+            .unwrap()
+            .map(Result::unwrap)
+            .collect()
+    };
+    let accounts = "SELECT staff_id FROM staff_permissions WHERE permission = 'merge_invoices'";
+    let profiles =
+        "SELECT profile_id FROM staff_profile_permissions WHERE permission = 'merge_invoices'";
+    assert_eq!(holders(&connection, accounts), [1]);
+    assert_eq!(holders(&connection, profiles), [1]);
+    // The step runs again, for fixtures that rebuild an older schema.
+    migrate_range(&mut connection, 201, 202, false).unwrap();
+    assert_eq!(holders(&connection, accounts), [1]);
+}

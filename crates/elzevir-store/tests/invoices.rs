@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Vendors' invoices through the writer (docs/specs/acquisitions/receiving.md, items 1 to
-//! 5).
+//! 5), merging included.
 #![expect(
     clippy::unwrap_used,
     clippy::panic,
@@ -11,6 +11,7 @@ use std::collections::BTreeSet;
 
 use elzevir_app::budgets::{BudgetChangeRefusal, BudgetCommand, Budgets, BudgetsError};
 use elzevir_app::commands::{StaffCommand, WriteCommand, WriteOutput};
+use elzevir_app::invoice_adjustments::{AdjustmentChange, InvoiceAdjustment};
 use elzevir_app::invoices::{
     DayRange, InvoiceChangeRefusal, InvoiceCommand, InvoiceFilter, InvoiceHeader, InvoiceId,
     InvoiceOutput, Invoices, InvoicesError,
@@ -19,6 +20,7 @@ use elzevir_app::staff::{Permission, StaffId};
 use elzevir_app::vendors::{
     VendorChangeRefusal, VendorCommand, VendorId, VendorOutput, Vendors, VendorsError,
 };
+use elzevir_domain::acquisitions::adjustment::Adjustment;
 use elzevir_domain::acquisitions::amount::{Amount, DecimalMark};
 use elzevir_domain::acquisitions::fund::FundId;
 use elzevir_domain::acquisitions::invoice::{
@@ -590,4 +592,150 @@ fn the_shipping_funds_offered_are_open_and_usable_or_already_named() {
         [1, 3],
         "the fund already named stays"
     );
+}
+
+fn merge(
+    library: &Library,
+    staff: StaffId,
+    kept: InvoiceId,
+    header: InvoiceHeader,
+    others: Vec<(InvoiceId, i64)>,
+) -> Result<InvoiceOutput, InvoicesError> {
+    library.store.change_invoices(
+        staff,
+        InvoiceCommand::Merge {
+            id: kept,
+            row_version: 1,
+            header,
+            others,
+        },
+    )
+}
+
+/// receiving.md, item 5: the chosen invoice takes the typed header and the others'
+/// adjustments, and the others are gone; Koha's `MergeInvoices` drops the adjustments.
+#[test]
+fn a_merge_keeps_one_invoice_with_the_others_adjustments() {
+    let library = library();
+    let merger = account(
+        &library.store,
+        "juntar",
+        &[Permission::Invoices, Permission::MergeInvoices],
+    );
+    let mut first = header("NF 1");
+    first.invoice.shipping = Some(amount("10"));
+    first.shipping_fund = Some(FundId(1));
+    let kept = add(&library, library.vendor, first);
+    let second = add(&library, library.vendor, header("NF 2"));
+    let third = add(&library, library.vendor, header("NF 3"));
+    library
+        .store
+        .change_invoices(
+            library.clerk,
+            InvoiceCommand::Adjustment(AdjustmentChange::Add {
+                invoice: second,
+                adjustment: InvoiceAdjustment {
+                    adjustment: Adjustment {
+                        amount: 5_000_000,
+                        reason: None,
+                        note: String::new(),
+                        encumber_while_open: true,
+                    },
+                    fund: Some(FundId(1)),
+                },
+            }),
+        )
+        .unwrap();
+
+    let mut typed = header("NF 1 a 3");
+    typed.invoice.shipping = Some(amount("12.5"));
+    typed.shipping_fund = Some(FundId(1));
+    // The kept invoice named among the others, and one named twice, count once.
+    let merged = merge(
+        &library,
+        merger,
+        kept,
+        typed,
+        vec![(second, 1), (third, 1), (kept, 1), (third, 1)],
+    );
+    assert_eq!(
+        merged,
+        Ok(InvoiceOutput::Saved {
+            id: kept,
+            row_version: 2
+        })
+    );
+    let stored = library.store.invoice(kept).unwrap().unwrap();
+    assert_eq!(stored.invoice.number, "NF 1 a 3");
+    assert_eq!(stored.invoice.shipping, Some(amount("12.5")));
+    assert_eq!(library.store.invoice(second).unwrap(), None);
+    assert_eq!(library.store.invoice(third).unwrap(), None);
+    let moved = library.store.adjustments(kept).unwrap();
+    assert_eq!(moved.len(), 1);
+    assert_eq!(moved[0].adjustment.adjustment.amount, 5_000_000);
+}
+
+#[test]
+fn a_merge_needs_another_invoice_of_the_vendor_in_the_same_state() {
+    let library = library();
+    let merger = account(&library.store, "juntar", &[Permission::MergeInvoices]);
+    let kept = add(&library, library.vendor, header("NF 1"));
+    let other = add(&library, library.vendor, header("NF 2"));
+    let elsewhere = vendor(
+        &library.store,
+        library.keeper,
+        "Distribuidora Fictícia",
+        true,
+    );
+    let foreign = add(&library, elsewhere, header("NF 3"));
+    let closed = add(&library, library.vendor, header("NF 4"));
+    library
+        .store
+        .change_invoices(
+            library.clerk,
+            InvoiceCommand::Close {
+                id: closed,
+                row_version: 1,
+                today: TODAY,
+            },
+        )
+        .unwrap();
+    let typed = || header("NF 1");
+    for (others, refused) in [
+        (vec![], InvoiceChangeRefusal::MergeAlone),
+        (vec![(kept, 1)], InvoiceChangeRefusal::MergeAlone),
+        (
+            vec![(other, 1), (foreign, 1)],
+            InvoiceChangeRefusal::MergeVendors,
+        ),
+        (
+            vec![(other, 1), (closed, 2)],
+            InvoiceChangeRefusal::MergeStates,
+        ),
+        (vec![(other, 2)], InvoiceChangeRefusal::Stale),
+        (
+            vec![(InvoiceId(99), 1)],
+            InvoiceChangeRefusal::Unknown(InvoiceId(99)),
+        ),
+        (
+            (1..=101).map(|id| (InvoiceId(id + 100), 1)).collect(),
+            InvoiceChangeRefusal::MergeTooMany,
+        ),
+    ] {
+        assert_eq!(
+            refusal(merge(&library, merger, kept, typed(), others)),
+            refused
+        );
+    }
+    // Nothing changed: every invoice is still there.
+    for id in [kept, other, foreign, closed] {
+        assert!(library.store.invoice(id).unwrap().is_some(), "{id:?}");
+    }
+    // Merging needs `merge_invoices`; the writer refuses before reading anything.
+    let refused = merge(&library, library.clerk, kept, typed(), vec![(other, 1)]);
+    assert!(
+        matches!(refused, Err(InvoicesError::Unavailable(_))),
+        "{refused:?}"
+    );
+    assert!(library.store.invoice(other).unwrap().is_some());
 }
