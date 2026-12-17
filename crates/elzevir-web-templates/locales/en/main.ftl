@@ -4355,6 +4355,7 @@ staff-permission-reopen_invoices = Reopen closed invoices
 staff-permission-merge_invoices = Merge invoices
 staff-permission-delete_invoices = Delete invoices
 staff-permission-receive = Late orders, claims and receiving
+staff-permission-delete_baskets = Delete baskets they manage, cancelling their lines
 staff-login-disabled = This account is disabled. Ask whoever manages staff accounts.
 staff-account-password = Password
 staff-account-set-password = Set password

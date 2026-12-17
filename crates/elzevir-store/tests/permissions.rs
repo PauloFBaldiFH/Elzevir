@@ -11,7 +11,7 @@ use elzevir_app::serials::{FrequencyId, PatternId, SerialCommand, SerialRow};
 use std::collections::BTreeSet;
 
 use elzevir_app::accounts::{AccountLineId, VoidRequest};
-use elzevir_app::baskets::{BasketCommand, BasketId};
+use elzevir_app::baskets::{BasketCommand, BasketDeletion, BasketId};
 use elzevir_app::board::{Audience, BoardCommand, NoteContent, NoteKind, NoteText};
 use elzevir_app::budgets::BudgetCommand;
 use elzevir_app::catalog::CatalogCommand;
@@ -78,6 +78,20 @@ fn note(audience: Audience, author: StaffId) -> WriteCommand {
     }))
 }
 
+/// A report draft, saved with the report studio permission.
+fn report_command(author: StaffId) -> WriteCommand {
+    WriteCommand::SaveReport(
+        author,
+        elzevir_app::reports::studio::Draft {
+            id: 0,
+            revision: 0,
+            name: "Acervo".to_owned(),
+            mode: "blocks".to_owned(),
+            body: "{}".to_owned(),
+        },
+    )
+}
+
 /// A command that needs `permission`, and nothing in the store to succeed or fail on.
 fn command_for(permission: Permission, author: StaffId) -> WriteCommand {
     let at: jiff::Zoned = "2026-12-04T10:00:00-03:00[America/Sao_Paulo]"
@@ -126,16 +140,7 @@ fn command_for(permission: Permission, author: StaffId) -> WriteCommand {
             patron: PatronId(1),
             password_hash: None,
         }),
-        Permission::ReportStudio => WriteCommand::SaveReport(
-            author,
-            elzevir_app::reports::studio::Draft {
-                id: 0,
-                revision: 0,
-                name: "Acervo".to_owned(),
-                mode: "blocks".to_owned(),
-                body: "{}".to_owned(),
-            },
-        ),
+        Permission::ReportStudio => report_command(author),
         Permission::NewsAndPages => WriteCommand::Content(ContentCommand::Remove {
             id: ContentId(1),
             row_version: 1,
@@ -170,7 +175,8 @@ fn command_for(permission: Permission, author: StaffId) -> WriteCommand {
         | Permission::ReopenInvoices
         | Permission::MergeInvoices
         | Permission::DeleteInvoices
-        | Permission::ReceiveOrders => acquisitions_command(permission),
+        | Permission::ReceiveOrders
+        | Permission::DeleteBaskets => acquisitions_command(permission),
         Permission::DeleteItems => delete_command(),
         // The report permissions guard reads, tested with the report studio; checking
         // expiry guards the expiry worklist (renewal-and-expiry.md, item 14).
@@ -285,6 +291,12 @@ fn acquisitions_command(permission: Permission) -> WriteCommand {
                 reader: None,
             })
         }
+        Permission::DeleteBaskets => WriteCommand::Baskets(BasketCommand::Delete(BasketDeletion {
+            id: BasketId(1),
+            row_version: 1,
+            delete_records: false,
+            at: jiff::Timestamp::UNIX_EPOCH.in_tz("UTC").unwrap(),
+        })),
         other => panic!("{} is not an acquisitions permission", other.as_str()),
     }
 }
@@ -520,6 +532,41 @@ fn reopening_an_invoice_needs_reopen_invoices_and_invoices() {
         );
         let result = store
             .submit_as(staff.0, command_for(Permission::ReopenInvoices, staff))
+            .unwrap()
+            .wait();
+        assert_eq!(!not_permitted(&result), allowed, "{login}: {result:?}");
+    }
+}
+
+#[test]
+fn deleting_a_basket_needs_delete_baskets_and_orders() {
+    // orders.md, item 7: Koha's basket page needs `order_manage` before `delete_baskets`.
+    let dir = tempfile::tempdir().unwrap();
+    let store = open(&dir);
+    for (login, permissions, allowed) in [
+        ("so-apagar", vec![Permission::DeleteBaskets], false),
+        ("so-pedidos", vec![Permission::Orders], false),
+        (
+            "apagar-pedidos",
+            vec![Permission::DeleteBaskets, Permission::Orders],
+            true,
+        ),
+        (
+            "apagar-todos",
+            vec![Permission::DeleteBaskets, Permission::AllOrders],
+            true,
+        ),
+    ] {
+        let staff = account(
+            &store,
+            login,
+            permissions
+                .into_iter()
+                .chain([Permission::StaffInterface])
+                .collect(),
+        );
+        let result = store
+            .submit_as(staff.0, command_for(Permission::DeleteBaskets, staff))
             .unwrap()
             .wait();
         assert_eq!(!not_permitted(&result), allowed, "{login}: {result:?}");

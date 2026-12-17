@@ -4349,6 +4349,7 @@ staff-permission-reopen_invoices = Reabrir notas fiscais fechadas
 staff-permission-merge_invoices = Juntar notas fiscais
 staff-permission-delete_invoices = Apagar notas fiscais
 staff-permission-receive = Pedidos atrasados, reclamações e recebimento
+staff-permission-delete_baskets = Apagar as cestas que gerencia, cancelando suas linhas
 staff-login-disabled = Esta conta está desativada. Fale com quem cuida das contas da equipe.
 staff-account-password = Senha
 staff-account-set-password = Trocar senha

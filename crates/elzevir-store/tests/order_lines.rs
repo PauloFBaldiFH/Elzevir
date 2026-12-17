@@ -11,8 +11,8 @@ use std::collections::BTreeSet;
 
 use elzevir_app::basket_mail::prepare_order;
 use elzevir_app::baskets::{
-    BasketChangeRefusal, BasketCommand, BasketHeader, BasketId, BasketOutput, Baskets,
-    BasketsError, OrderMailed,
+    BasketChangeRefusal, BasketCommand, BasketDeletion, BasketHeader, BasketId, BasketOutput,
+    Baskets, BasketsError, OrderMailed,
 };
 use elzevir_app::budgets::{BudgetChangeRefusal, BudgetCommand, Budgets, BudgetsError};
 use elzevir_app::catalog::CatalogReader;
@@ -1497,4 +1497,87 @@ fn cancelling_deletes_the_record_only_when_nothing_else_uses_it() {
         )
         .unwrap();
     assert_eq!(left, 1);
+}
+
+#[test]
+fn deleting_a_basket_cancels_its_lines_then_deletes_them_with_it() {
+    let library = library_with_places();
+    let with_copies = saved(add(
+        &library,
+        library.buyer,
+        with_items(2, ItemsMade::Ordering, Some(copies(Some("B100")))),
+    ));
+    let plain = saved(add(&library, library.buyer, order(1, 1)));
+    let gone = saved(add(&library, library.buyer, order(1, 1)));
+    cancelled(cancel(&library, library.buyer, (gone, 1), None, false));
+    library
+        .connection()
+        .execute_batch(
+            "INSERT INTO staff_permissions (staff_id, permission)
+                 SELECT staff_id, 'delete_baskets' FROM staff_permissions
+                 WHERE permission = 'orders';
+             UPDATE baskets SET closed_on = '2027-03-10';",
+        )
+        .unwrap();
+    let delete = |actor: StaffId, row_version: i64| {
+        library.store.change_baskets(
+            actor,
+            BasketCommand::Delete(BasketDeletion {
+                id: library.basket,
+                row_version,
+                delete_records: true,
+                at: noon(),
+            }),
+        )
+    };
+    let basket_refusal = |result: Result<BasketOutput, BasketsError>| match result {
+        Err(BasketsError::Refused(refusal)) => refusal,
+        other => panic!("expected a refusal, got {other:?}"),
+    };
+    assert_eq!(
+        basket_refusal(delete(library.buyer, 9)),
+        BasketChangeRefusal::Stale
+    );
+    assert_eq!(
+        basket_refusal(delete(library.colleague, 1)),
+        BasketChangeRefusal::NotYours
+    );
+
+    // A closed basket goes too; the line already cancelled is not cancelled again.
+    let deleted = match delete(library.buyer, 1).unwrap() {
+        BasketOutput::Deleted(deleted) => deleted,
+        other => panic!("expected a deletion, got {other:?}"),
+    };
+    let ids: Vec<LineId> = deleted.lines.iter().map(|line| line.id).collect();
+    assert_eq!(ids, [with_copies, plain]);
+    assert_eq!(deleted.lines[0].items.len(), 2);
+    // The record still bought by the next line stays; the last line's goes.
+    assert_eq!(
+        deleted.lines[0].record,
+        CancelledRecord::Kept {
+            instance: NOVEL,
+            reason: RecordKept::OtherLines
+        }
+    );
+    assert!(matches!(
+        deleted.lines[1].record,
+        CancelledRecord::Deleted {
+            instance: NOVEL,
+            ..
+        }
+    ));
+    let count = |sql: &str| -> i64 {
+        library
+            .connection()
+            .query_row(sql, [], |row| row.get(0))
+            .unwrap()
+    };
+    assert_eq!(count("SELECT count(*) FROM baskets"), 0);
+    assert_eq!(count("SELECT count(*) FROM order_lines"), 0);
+    assert_eq!(count("SELECT count(*) FROM order_line_cancellations"), 0);
+    assert_eq!(count("SELECT count(*) FROM items"), 0);
+    assert_eq!(
+        basket_refusal(delete(library.buyer, 1)),
+        BasketChangeRefusal::Unknown(library.basket)
+    );
 }
