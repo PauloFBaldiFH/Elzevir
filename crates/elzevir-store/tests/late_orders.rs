@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Late order lines and their claims through the store
-//! (docs/specs/acquisitions/late-orders.md, items 1 to 5, 9, 10, 13 and 14).
+//! (docs/specs/acquisitions/late-orders.md, items 1 to 6, 9, 10, 13 and 14).
 #![expect(
     clippy::unwrap_used,
     clippy::panic,
@@ -11,7 +11,7 @@ use std::collections::BTreeSet;
 
 use elzevir_app::commands::{StaffCommand, WriteCommand, WriteOutput};
 use elzevir_app::late_orders::{
-    ClaimRecorded, LateOrderCommand, LateOrderOutput, LateOrderRefusal, LateOrders,
+    ClaimRecorded, DeliveryChange, LateOrderCommand, LateOrderOutput, LateOrderRefusal, LateOrders,
     LateOrdersError, LateQuery, OrderClaim,
 };
 use elzevir_app::order_lines::LineId;
@@ -56,6 +56,7 @@ struct Library {
     store: ElzevirStore,
     receiver: StaffId,
     buyer: StaffId,
+    chief: StaffId,
     alfa: VendorId,
     beta: VendorId,
 }
@@ -149,6 +150,7 @@ fn library() -> Library {
     let keeper = account(&store, "fornecedores", &[Permission::Vendors]);
     let receiver = account(&store, "recebimento", &[Permission::ReceiveOrders]);
     let buyer = account(&store, "compras", &[Permission::Orders]);
+    let chief = account(&store, "chefia", &[Permission::AllOrders]);
     Connection::open(dir.path().join("elzevir.db"))
         .unwrap()
         .execute_batch(
@@ -166,6 +168,7 @@ fn library() -> Library {
         store,
         receiver,
         buyer,
+        chief,
         alfa: VendorId(0),
         beta: VendorId(0),
     };
@@ -380,4 +383,115 @@ fn claims_go_with_their_line() {
         })
         .unwrap();
     assert_eq!(left, 0);
+}
+
+fn change(
+    library: &Library,
+    actor: StaffId,
+    line: i64,
+    version: i64,
+    day: Option<Date>,
+) -> ClaimResult {
+    library.store.change_late_orders(
+        actor,
+        LateOrderCommand::ChangeDelivery(DeliveryChange {
+            line: LineId(line),
+            row_version: version,
+            delivery_on: day,
+        }),
+    )
+}
+
+fn expected(library: &Library, line: i64) -> (i64, Option<Date>) {
+    let found = library
+        .store
+        .waiting_lines()
+        .unwrap()
+        .into_iter()
+        .find(|waiting| waiting.line.0 == line)
+        .unwrap();
+    (found.row_version, found.expected_on())
+}
+
+#[test]
+fn the_expected_date_is_saved_cleared_and_audited() {
+    let library = library();
+    library
+        .connection()
+        .execute(
+            "UPDATE baskets SET creator_id = ?1 WHERE id = 2",
+            [library.buyer.0],
+        )
+        .unwrap();
+    let later = TODAY.checked_add(20.days()).unwrap();
+    assert_eq!(
+        change(&library, library.buyer, 2, 1, Some(later)).unwrap(),
+        LateOrderOutput::DeliveryChanged {
+            line: LineId(2),
+            row_version: 2
+        }
+    );
+    assert_eq!(expected(&library, 2), (2, Some(later)));
+    assert_eq!(
+        refusal(change(&library, library.buyer, 2, 1, None)),
+        LateOrderRefusal::Stale(LineId(2)),
+        "a form read before the change is stale"
+    );
+    change(&library, library.buyer, 2, 2, None).unwrap();
+    assert_eq!(
+        expected(&library, 2),
+        (3, TODAY.checked_add(1.days()).ok()),
+        "cleared, the line takes the closing day plus the vendor's delivery time"
+    );
+    let audited: i64 = library
+        .connection()
+        .query_row(
+            "SELECT count(*) FROM audit_log WHERE kind = 'acquisitions.change_delivery_date'",
+            [],
+            |row| row.get(0),
+        )
+        .unwrap();
+    assert_eq!(audited, 2);
+    let claims_left: i64 = library
+        .connection()
+        .query_row("SELECT count(*) FROM order_line_claims", [], |row| {
+            row.get(0)
+        })
+        .unwrap();
+    assert_eq!(claims_left, 0, "only the expected date changes");
+}
+
+#[test]
+fn the_expected_date_is_refused_for_its_reasons() {
+    let library = library();
+    let refused = |actor: StaffId, line: i64| refusal(change(&library, actor, line, 1, None));
+    for line in [1, 5, 6] {
+        assert_eq!(
+            refused(library.chief, line),
+            LateOrderRefusal::NotWaiting(LineId(line)),
+            "line {line}: open basket, received or cancelled"
+        );
+    }
+    assert_eq!(
+        refused(library.chief, 99),
+        LateOrderRefusal::UnknownLine(LineId(99))
+    );
+    assert_eq!(
+        refused(library.buyer, 3),
+        LateOrderRefusal::NotYours(LineId(3)),
+        "ordering alone manages only one's own baskets"
+    );
+    assert!(
+        matches!(
+            change(&library, library.receiver, 3, 1, None),
+            Err(LateOrdersError::Unavailable(_))
+        ),
+        "receiving alone does not change the expected date"
+    );
+    change(&library, library.chief, 3, 1, None).unwrap();
+    assert_eq!(
+        expected(&library, 3).0,
+        2,
+        "all orders manages every basket"
+    );
 }
