@@ -150,55 +150,108 @@ Other scenarios at 60 clients:
 
 ## Step 1: limit concurrent work
 
-Three changes, none of which alters a result, an order, a count or a page:
+Four changes, none of which alters a result, an order, a count or a page:
 
-- The server's runtime caps its blocking pool at eight threads per core, between 32 and
-  128 (it was Tokio's default of 512).
+- The server's runtime caps its blocking pool (it was Tokio's default of 512 threads).
+  The limit is `[server] blocking_threads` in the configuration file or
+  `--blocking-threads` on the command line, from 1 to 512; without either it is two
+  threads per logical core, never fewer than 4 or more than 16
+  ([configuration](../specs/operations/configuration.md), item 2).
 - A public search (`GET /search`), the live count and the staff listing each take a turn
-  before their blocking work starts: two turns per core, at least four. The others wait
-  in the async runtime, where a waiting request costs a few hundred bytes, not a thread
-  and its counters.
+  before their blocking work starts: one and a half turns per core, rounded up. The
+  others wait in the async runtime, where a waiting request costs a few hundred bytes,
+  not a thread and its counters.
 - The staff listing counts its facets after reading its rows, on the same thread. It
   started a thread per request for the counts.
+- `elzevir background` passes the limit given on its command line to the server it
+  starts.
 
-`scripts/perf/load.py`, same machine, same catalogs and same rounds as the baseline. No
-request failed in any run.
+`scripts/perf/load.py`, same machine (4 cores), same catalogs and same rounds as the
+baseline. No request failed in any run.
+
+### Choosing the two limits
+
+Blocking threads at one, two and four times the cores, with one search turn per core,
+on the 20 000 record catalog (60 clients; requests per second):
+
+| | Before | 4 threads | 8 threads | 16 threads |
+|---|---|---|---|---|
+| Highest resident memory | 1 153 MB | 329 MB | 366 MB | 455 MB |
+| Most threads | 121 | 50 | 54 | 62 |
+| 30 seconds after the load | 297 MB | 189 MB | 193 MB | 206 MB |
+| Broad search | 79/s | 77/s | 74/s | 68/s |
+| Facet filter | 77/s | 62/s | 61/s | 59/s |
+| Live count | 102/s | 86/s | 80/s | 82/s |
+| Narrow search | 364/s | 340/s | 296/s | 300/s |
+| Record page | 1 961/s | 2 483/s | 2 347/s | 2 142/s |
+
+More threads cost memory and bring nothing here: every request of this battery is
+processor work, and four cores are busy with four threads. The default stays at two per
+core so that a slow disk or a long export does not hold every thread, which this
+battery does not exercise.
+
+With exactly one search turn per core the searches lost up to a fifth of their
+throughput: about 40 ms of processor time per request and 77 requests per second use
+three of the four cores. Part of each request (rendering and the reply) runs outside
+its turn, so a core waits whenever a turn is being handed over. Turns compared in
+shorter rounds (8 s, 60 clients, same catalog; requests per second, then the highest
+resident memory of the whole run):
+
+| Turns, threads | Broad search | Facet filter | Live count | Narrow search | Highest memory |
+|---|---|---|---|---|---|
+| 4, 8 | 75/s | 62/s | 83/s | 308/s | 369 MB |
+| 5, 8 | 86/s | 72/s | 98/s | 346/s | 353 MB |
+| 6, 8 | 92/s | 79/s | 107/s | 359/s | 377 MB |
+| 6, 16 | 92/s | 76/s | 108/s | 363/s | 407 MB |
+| 8, 16 | 102/s | 80/s | 106/s | 372/s | 436 MB |
+
+Six turns on four cores recover the throughput for about the same memory as four, so
+the server uses one and a half turns per core. Eight turns answer one more broad search
+in ten for 60 MB more and need the larger pool; they were left out.
+
+### Before and after
+
+Default settings (8 blocking threads and 6 search turns on this machine):
 
 | | 20 000 before | 20 000 after | 1 000 000 before | 1 000 000 after |
 |---|---|---|---|---|
-| At rest before the load | 152 MB | 121 MB | 487 MB | 127 MB |
-| Highest resident memory | 1 153 MB | 668 MB | 2 863 MB | 3 029 MB |
-| Most threads | 121 | 78 | 198 | 78 |
-| 30 seconds after the load | 297 MB | 239 MB | 775 MB | 601 MB |
+| At rest before the load | 152 MB | 125 MB | 487 MB | 138 MB |
+| Highest resident memory | 1 153 MB | 383 MB | 2 863 MB | 3 416 MB |
+| Most threads | 121 | 54 | 198 | 54 |
+| 30 seconds after the load | 297 MB | 203 MB | 775 MB | 593 MB |
 
 The lower figure at rest for a million records was not investigated and is not claimed
 as a gain of this step: both servers had just started on the same data directory.
 
-Broad search, first page (p50, then requests per second where it is above one):
+Broad search, first page (p50, p95, then requests per second where it is above one):
 
 | Catalog | Clients | Before | After |
 |---|---|---|---|
-| 20 000 | 1 | 45.7 ms, 21/s | 36.5 ms, 27/s |
-| 20 000 | 10 | 120.3 ms, 79/s | 104.1 ms, 94/s |
-| 20 000 | 30 | 368.5 ms, 80/s | 319.0 ms, 93/s |
-| 20 000 | 60 | 730.8 ms, 79/s | 647.7 ms, 92/s |
-| 1 000 000 | 1 | 2.07 s | 1.60 s |
-| 1 000 000 | 10 | 13.2 s | 9.6 s |
-| 1 000 000 | 30 | 26.5 s | 21.9 s |
-| 1 000 000 | 60 | 45.3 s | 40.5 s |
+| 20 000 | 1 | 45.7 ms, 58.9 ms, 21/s | 34.2 ms, 38.1 ms, 29/s |
+| 20 000 | 10 | 120.3 ms, 197.1 ms, 79/s | 105.7 ms, 146.5 ms, 93/s |
+| 20 000 | 30 | 368.5 ms, 461.0 ms, 80/s | 319.8 ms, 360.6 ms, 93/s |
+| 20 000 | 60 | 730.8 ms, 905.4 ms, 79/s | 634.4 ms, 686.8 ms, 94/s |
+| 1 000 000 | 1 | 2.07 s, 2.23 s | 1.63 s, 2.04 s |
+| 1 000 000 | 10 | 13.2 s, 16.6 s | 9.1 s, 10.9 s |
+| 1 000 000 | 30 | 26.5 s, 44.8 s | 19.8 s, 29.8 s |
+| 1 000 000 | 60 | 45.3 s, 76.5 s | 34.5 s, 58.9 s |
 
-Other scenarios at 60 clients (p50):
+Other scenarios at 60 clients (p50, p95):
 
 | Scenario | 20 000 before | 20 000 after | 1 000 000 before | 1 000 000 after |
 |---|---|---|---|---|
-| Facet filter | 745.0 ms | 822.5 ms | 87.9 s | 52.2 s |
-| Year filter | 722.0 ms | 750.1 ms | 48.1 s | 48.3 s |
-| Live count | 582.1 ms | 584.2 ms | 38.3 s | 39.3 s |
-| Narrow search | 152.6 ms | 178.8 ms | 1 105.5 ms | 1 152.8 ms |
+| Facet filter | 745.0 ms, 1 016.9 ms | 763.9 ms, 831.2 ms | 87.9 s, 90.2 s | 46.4 s, 83.7 s |
+| Year filter | 722.0 ms, 809.6 ms | 751.9 ms, 813.8 ms | 48.1 s, 84.9 s | 45.8 s, 78.0 s |
+| Live count | 582.1 ms, 626.3 ms | 562.3 ms, 606.4 ms | 38.3 s, 64.9 s | 34.6 s, 55.9 s |
+| Narrow search | 152.6 ms, 253.3 ms | 160.1 ms, 178.8 ms | 1 105.5 ms, 1 223.7 ms | 1 084.1 ms, 1 164.3 ms |
+
+Requests per second at 60 clients on the 20 000 record catalog: facet filter 77 before
+and 78 after, year filter 82 and 79, live count 102 and 106, narrow search 364 and 373.
 
 Staff listing, one request at a time (`cargo bench -p elzevir --bench opac` on the 20 000
 record catalog, 2 000 requests each), since its facets are no longer counted beside its
-rows:
+rows. This bench calls the router without the server's runtime, so the two limits do
+not enter it:
 
 | Page | p50 before | p50 after | p95 before | p95 after |
 |---|---|---|---|---|
@@ -213,17 +266,19 @@ p95 for a single request (browse, search, year range); the filtered page is unch
 
 What it shows:
 
-- At 20 000 records the peak falls by 42 % and a broad search gets 16 % more requests
-  per second, with 17 % less CPU per request (41.9 ms against 49.7 ms).
-- At a million records the thread count is bounded and a broad search uses a quarter less
-  CPU (4.2 to 4.4 s against 5.0 to 6.3 s), but the peak of memory does not fall: eight
-  searches at a time, each asking the allocator for 5 to 12 GB over its life, are enough
-  to reach 3 GB. Memory at this size is the subject of step 2, which changes what one
-  count allocates.
-- A narrow search at 60 clients waits behind broad ones for a turn: 9 % fewer requests
-  per second at 20 000 records (332 against 364), 4 % slower at a million.
-- One turn per core was measured at 20 000 records and rejected: the peak was 638 MB, but
-  a broad search fell to 67 requests per second. It was not measured at a million.
+- At 20 000 records the highest memory falls by two thirds (383 MB against 1 153 MB),
+  a broad search gets 19 % more requests per second at 60 clients with 20 % less CPU
+  per request (39.7 ms against 49.7 ms), and its p95 is 24 % lower. The year filter is
+  the one scenario below the baseline in requests per second (79 against 82, 4 %); its
+  p95 is 0.5 % higher.
+- At a million records the thread count is bounded and a broad search uses a quarter
+  less CPU (3.8 to 4.0 s against 5.0 to 6.3 s), but the highest memory does not fall; it
+  was 19 % higher in this run (3 416 MB, reached in the year filter at 60 clients). Six
+  searches at a time, each asking the allocator for 5 to 12 GB over its life, are
+  enough to pass 3 GB. Memory at this size is the subject of step 2, which changes what
+  one count allocates.
+- The step's target for memory (under 600 MB with 60 clients) is for the real catalog,
+  where this was not measured yet.
 
 ## Left out
 
