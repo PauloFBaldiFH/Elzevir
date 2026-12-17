@@ -5850,6 +5850,7 @@ vendors-count = { $total ->
 vendors-name = Name
 vendors-state = State
 vendors-contacts = Contacts
+vendors-invoices = Invoices
 vendors-other-names = Also { $names }
 vendors-active = Active
 vendors-inactive = Inactive
@@ -5963,6 +5964,11 @@ baskets-count = { $open ->
 }
 baskets-of = Baskets of { $vendor }
 vendor-baskets = This vendor's baskets
+vendor-invoices = { $count ->
+    [0] No invoices
+    [one] One invoice
+   *[other] { $count } invoices
+}
 baskets-back = All vendors
 baskets-new = New basket
 baskets-vendor-inactive = This vendor is inactive, so it takes no new basket.

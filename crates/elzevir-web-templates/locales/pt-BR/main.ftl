@@ -5846,6 +5846,7 @@ vendors-count = { $total ->
 vendors-name = Nome
 vendors-state = Situação
 vendors-contacts = Contatos
+vendors-invoices = Notas fiscais
 vendors-other-names = Também { $names }
 vendors-active = Ativo
 vendors-inactive = Inativo
@@ -5959,6 +5960,11 @@ baskets-count = { $open ->
 }
 baskets-of = Cestas de { $vendor }
 vendor-baskets = Cestas deste fornecedor
+vendor-invoices = { $count ->
+    [0] Nenhuma nota fiscal
+    [one] Uma nota fiscal
+   *[other] { $count } notas fiscais
+}
 baskets-back = Todos os fornecedores
 baskets-new = Nova cesta
 baskets-vendor-inactive = Este fornecedor está inativo e não recebe cestas novas.

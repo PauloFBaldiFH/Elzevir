@@ -22,7 +22,7 @@ use elzevir_domain::acquisitions::fund::FundId;
 use elzevir_domain::acquisitions::invoice::{InvoiceDraft, InvoiceRefusal, number_key};
 use elzevir_web_templates::{
     BasketChoice, BasketFact, I18n, InvoiceButton, InvoiceDuplicate, InvoiceFilterView,
-    InvoiceForm, InvoiceRow, Notice, StaffInvoice, StaffInvoices,
+    InvoiceForm, InvoiceRow, Notice, StaffInvoice, StaffInvoices, VendorSubscriptions,
 };
 use jiff::civil::Date;
 use serde::Deserialize;
@@ -74,6 +74,50 @@ fn acquisitions(session: &ActiveSession) -> bool {
 /// Whether the drawer offers the invoices.
 pub(crate) fn keeps_invoices(state: &AppState, session: &ActiveSession) -> bool {
     state.invoices.is_some() && state.vendors.is_some() && acquisitions(session)
+}
+
+/// The list filtered by vendor `id`.
+fn of_vendor(id: VendorId) -> String {
+    format!("{LIST}?fornecedor={}", id.0)
+}
+
+/// How many invoices each vendor has, for staff who see invoices; none when they do not
+/// or storage fails, so the vendor list still shows.
+pub(crate) async fn counts(
+    state: &AppState,
+    session: &ActiveSession,
+) -> Option<BTreeMap<VendorId, usize>> {
+    if !keeps_invoices(state, session) {
+        return None;
+    }
+    let invoices = state.invoices.clone()?;
+    tokio::task::spawn_blocking(move || invoices.invoice_counts())
+        .await
+        .ok()?
+        .ok()
+}
+
+/// Vendor `id`'s invoices in words, with the list filtered by it, for the vendor's page
+/// (item 9).
+pub(crate) async fn beside_vendor(
+    state: &AppState,
+    session: &ActiveSession,
+    id: VendorId,
+) -> Option<VendorSubscriptions> {
+    let count = counts(state, session).await?.get(&id).copied().unwrap_or(0);
+    let t = &state.inner.i18n;
+    Some(VendorSubscriptions {
+        text: count_text(t, count),
+        url: Some(of_vendor(id)),
+    })
+}
+
+/// `count` invoices in words.
+pub(crate) fn count_text(t: &I18n, count: usize) -> String {
+    t.get_numbers(
+        "vendor-invoices",
+        &[("count", u64::try_from(count).unwrap_or(u64::MAX))],
+    )
 }
 
 /// What an invoice page reads through.

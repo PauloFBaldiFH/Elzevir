@@ -353,6 +353,21 @@ fn listed_and_filtered(address: SocketAddr, clerk: &str, vendor: VendorId) {
     );
     let closed = get(address, clerk, &format!("{LIST}?situacao=fechadas"));
     assert!(body(&closed).contains("No invoice found."));
+
+    // The vendor list counts them, and the vendor's page links them.
+    let keeper = sign_in(address, "fornecedores");
+    let vendors = get(address, &keeper, "/equipe/aquisicao/fornecedores");
+    assert!(body(&vendors).contains("2 invoices"), "{}", body(&vendors));
+    let page = get(
+        address,
+        &keeper,
+        &format!("/equipe/aquisicao/fornecedores/{}", vendor.0),
+    );
+    assert!(
+        body(&page).contains(&format!("href=\"{LIST}?fornecedor={}\"", vendor.0)),
+        "{}",
+        body(&page)
+    );
 }
 
 /// Closing; reopening needs `reopen_invoices`; a stale form is refused.

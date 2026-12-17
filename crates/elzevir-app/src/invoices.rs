@@ -255,6 +255,12 @@ pub trait Invoices: Send + Sync {
         page: usize,
     ) -> Result<InvoicePage, InvoicesError>;
 
+    /// How many invoices each vendor has, for vendors with any (item 9).
+    ///
+    /// # Errors
+    /// [`InvoicesError::Unavailable`] when storage fails.
+    fn invoice_counts(&self) -> Result<std::collections::BTreeMap<VendorId, usize>, InvoicesError>;
+
     /// The funds `staff` may charge an invoice's shipping cost to, in active budgets that
     /// are not locked, keeping `kept`, which the invoice already names (item 1), grouped
     /// by budget.

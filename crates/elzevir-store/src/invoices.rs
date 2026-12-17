@@ -6,6 +6,8 @@
 //! [`InvoiceState`]; the vendor, the shipping fund and the version read are checked here, in
 //! the command's transaction.
 
+use std::collections::BTreeMap;
+
 use elzevir_app::commands::{WriteCommand, WriteOutput, WriteRefusal};
 use elzevir_app::invoices::{
     INVOICES_PER_PAGE, InvoiceChangeRefusal, InvoiceCommand, InvoiceFilter, InvoiceHeader,
@@ -468,6 +470,21 @@ impl Invoices for ElzevirStore {
     ) -> Result<InvoicePage, InvoicesError> {
         self.readers()
             .read(|connection| read_found(connection, filter, page))
+            .map_err(|error: rusqlite::Error| unavailable(&error))
+    }
+
+    fn invoice_counts(&self) -> Result<BTreeMap<VendorId, usize>, InvoicesError> {
+        self.readers()
+            .read(|connection| {
+                let mut statement = connection
+                    .prepare("SELECT vendor_id, count(*) FROM invoices GROUP BY vendor_id")?;
+                statement
+                    .query_map([], |row| {
+                        let count: i64 = row.get(1)?;
+                        Ok((VendorId(row.get(0)?), usize::try_from(count).unwrap_or(0)))
+                    })?
+                    .collect::<rusqlite::Result<BTreeMap<_, _>>>()
+            })
             .map_err(|error: rusqlite::Error| unavailable(&error))
     }
 
