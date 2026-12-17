@@ -352,6 +352,34 @@ pub enum ContentStatus {
     Expired,
 }
 
+/// Whether a single news suggestion can describe this entire closing. A dated
+/// opening overrides a weekly or annual holiday. Never assume a reopening date.
+#[must_use]
+pub fn closed_for_news(
+    calendar: &elzevir_domain::calendar::Calendar,
+    today: Date,
+    first: Date,
+    last: Date,
+) -> bool {
+    if first < today || last < first {
+        return false;
+    }
+    let mut day = first;
+    for _ in 0..31 {
+        if !calendar.is_closed(day) {
+            return false;
+        }
+        if day == last {
+            return true;
+        }
+        let Ok(next) = day.tomorrow() else {
+            return false;
+        };
+        day = next;
+    }
+    false
+}
+
 impl ContentDates {
     /// The days of a news item.
     ///
@@ -1218,6 +1246,30 @@ mod tests {
         assert_eq!(Position::new(9_999).unwrap().get(), 9_999);
         assert_eq!(Position::new(10_000), Err(ContentFieldError::Position));
         assert_eq!(Position::new(-1), Err(ContentFieldError::Position));
+    }
+
+    #[test]
+    fn closure_news_checks_every_day_and_limits_the_interval() {
+        use elzevir_domain::calendar::{Calendar, DatedEntry};
+        let first = date(2032, 1, 1);
+        let last = date(2032, 1, 31);
+        let mut calendar = Calendar::always_open();
+        for day in 1..=31 {
+            calendar = calendar.on(date(2032, 1, day), DatedEntry::Closed);
+        }
+        assert!(closed_for_news(&calendar, first, first, last));
+        assert!(!closed_for_news(&calendar, last, first, last));
+        assert!(!closed_for_news(&calendar, first, last, first));
+        let extra = date(2032, 2, 1);
+        let calendar = calendar.on(extra, DatedEntry::Closed);
+        assert!(!closed_for_news(&calendar, first, first, extra));
+        let middle = date(2032, 1, 15);
+        let exception = Calendar::always_open()
+            .closed_every(middle.weekday())
+            .on(middle, DatedEntry::Open);
+        assert!(!closed_for_news(&exception, first, middle, middle));
+        let calendar = calendar.on(middle, DatedEntry::Open);
+        assert!(!closed_for_news(&calendar, first, first, last));
     }
 
     #[test]

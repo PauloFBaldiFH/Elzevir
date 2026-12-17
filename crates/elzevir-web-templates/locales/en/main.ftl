@@ -3956,6 +3956,17 @@ tool-suggestion-new = Suggest a purchase
 tool-suggestion-reasons = Purchase suggestion reasons
 # News and pages (docs/specs/interface/news-and-pages.md).
 contents-title = News and pages
+contents-closure = Draft a closure announcement
+contents-closure-hint = Choose up to 31 consecutive closed days, starting today or later. The branch calendar supplies the dates. Leave the last day blank for a single day.
+contents-closure-start = First closed day
+contents-closure-end = Last closed day (optional)
+contents-closure-prepare = Prepare editable news
+contents-closure-title = { $branch } — Closure
+contents-closure-day = The branch will be closed on { $day }.
+contents-closure-period = The branch will be closed from { $first } through { $last }.
+contents-closure-review = Unsaved suggestion from the branch calendar. Check the dates, audience and preview before saving. Saving can publish this announcement immediately.
+contents-closure-invalid = No suggestion prepared. Go back to News and select up to 31 consecutive days marked closed, starting today or later.
+contents-closure-confirm = I checked the dates, text and audience.
 contents-new-news = + News
 contents-new-page = + Page
 contents-news = News

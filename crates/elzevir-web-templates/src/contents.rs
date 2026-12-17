@@ -100,6 +100,8 @@ pub struct StaffContents<'a> {
     pub t: &'a I18n,
     /// Anti-forgery token of the session, for "Duplicate".
     pub csrf: &'a str,
+    /// Branches offered for calendar suggestions, empty without both permissions.
+    pub closure_branches: Vec<ContentChoice>,
     /// The tab shown.
     pub tab: ContentTab,
     /// Its contents that pass the filter, in display order.
@@ -129,6 +131,8 @@ pub struct ContentChoice {
 #[derive(Template)]
 #[template(path = "staff_content_form.html")]
 pub struct StaffContentForm<'a> {
+    /// Guard the initial suggestion against an accidental Enter in a field.
+    pub review_closure: bool,
     /// Interface texts.
     pub t: &'a I18n,
     /// The texts the editor's script fills in, with `{number}`, `{type}`, `{position}`

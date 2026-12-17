@@ -10,6 +10,23 @@
 </header>
 {% if let Some(message) = notice %}<p class="codes-alert" role="status">{{ message }}</p>{% endif %}
 <nav class="contents-tabs" aria-label="{{ t.get("contents-tabs") }}">{% for each in ContentTab::ALL %}<a href="/equipe/conteudo?tab={{ each.as_str() }}"{% if each == tab %} aria-current="page"{% endif %}>{{ t.get(each.label_key()) }}</a>{% endfor %}</nav>
+{% if !closure_branches.is_empty() %}
+<details class="content-history">
+  <summary>{{ t.get("contents-closure") }}</summary>
+  <p class="form-hint" id="closure-hint">{{ t.get("contents-closure-hint") }}</p>
+  <form method="get" action="/equipe/conteudo/nova" aria-describedby="closure-hint">
+    <input type="hidden" name="kind" value="news">
+    <div class="content-fields">
+      <label>{{ t.get("contents-field-branch") }} <select name="closure_branch" required>
+        {% for choice in closure_branches %}<option value="{{ choice.value }}">{{ choice.label }}</option>{% endfor %}
+      </select></label>
+      <label>{{ t.get("contents-closure-start") }} <input type="date" name="closed_from" required></label>
+      <label>{{ t.get("contents-closure-end") }} <input type="date" name="closed_through"></label>
+    </div>
+    <button type="submit" class="quiet">{{ t.get("contents-closure-prepare") }}</button>
+  </form>
+</details>
+{% endif %}
 <form method="get" action="/equipe/conteudo" class="contents-filter" role="search" hx-get="/equipe/conteudo" hx-trigger="input changed delay:300ms from:#contents-words, change from:#contents-expired" hx-target="#contents-panel" hx-select="#contents-panel" hx-swap="outerHTML" hx-push-url="true">
   <input type="hidden" name="tab" value="{{ tab.as_str() }}">
   <label for="contents-words">{{ t.get("contents-filter") }}</label>

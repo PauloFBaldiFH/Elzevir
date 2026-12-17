@@ -48,7 +48,9 @@ Keep the ordinary new form independent of the calendar.
   publication today, expiry on the last closure day.
 - Show an editable suggestion and identify the calendar as its source.
   Use the normal Preview, Cancel and Save actions. The suggestion is a
-  snapshot. Ask the editor to verify it before saving. Only the normal
+  snapshot. Ask the editor to verify it before saving. Require a review checkbox in this initial
+  form so Enter cannot publish an untouched suggestion by accident.
+  This is an interaction safeguard. Only the normal
   authorized CSRF-protected save can publish. Neither preparation nor
   preview creates a record or alters the calendar.
 

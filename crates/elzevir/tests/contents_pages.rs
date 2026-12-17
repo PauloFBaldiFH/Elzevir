@@ -2739,6 +2739,7 @@ fn a_calendar_suggestion_is_private_editable_and_never_saves_itself() {
     let suggestion = get(&editor, &format!("{url}&closed_through=2099-02-11"));
     assert_status(&suggestion, 200);
     assert!(suggestion.contains("private, no-store"));
+    assert!(suggestion.contains("id=\"closure-reviewed\" required"));
     assert!(suggestion.contains("&lt;em&gt;East&lt;"));
     assert!(!suggestion.contains("<em>East") && !suggestion.contains("private meeting"));
     assert!(!suggestion.contains("staff only"));
