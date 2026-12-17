@@ -4060,13 +4060,13 @@ pub const KOHA_SYSPREFS: &[KohaSyspref] = &[
     KohaSyspref {
         name: "RoutingListAddReserves",
         default: "0",
-        field: None,
+        field: Some("[serials] routing_adds_holds"),
         secret: false,
     },
     KohaSyspref {
         name: "RoutingSerials",
         default: "1",
-        field: None,
+        field: Some("[serials] routing_lists"),
         secret: false,
     },
     KohaSyspref {

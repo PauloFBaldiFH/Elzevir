@@ -42,8 +42,9 @@ pub struct KohaSerialRow {
     pub claimed_on: Option<Date>,
     /// `claims_count`.
     pub claims: i64,
-    /// Whether `routingnotes` holds a value (task 10.7).
-    pub routing_note: bool,
+    /// `routingnotes`, the routing list's note Koha writes on every issue; the switch
+    /// brings it with the list (docs/specs/serials/routing-lists.md, item 20).
+    pub routing_note: Option<String>,
 }
 
 /// A row of `subscriptionhistory` as the dump has it.
@@ -163,8 +164,6 @@ pub struct IssuesRead {
     pub shortened: usize,
     /// Issues with an empty `serialseq`, numbered by the pattern.
     pub unnumbered: usize,
-    /// Issues with routing notes, which come with task 10.7, by `serialid`.
-    pub routing_notes: Vec<u64>,
     /// Histories with a note cut to the length Elzevir keeps
     /// (docs/specs/serials/history-and-alerts.md, item 14).
     pub shortened_notes: usize,
@@ -192,7 +191,7 @@ pub(in crate::koha_migration) fn read(tables: &BTreeMap<Table, Vec<Row>>, plan: 
             note: text(row, "notes"),
             claimed_on: day("claimdate"),
             claims: integer(row, "claims_count").unwrap_or(0),
-            routing_note: text(row, "routingnotes").is_some(),
+            routing_note: text(row, "routingnotes"),
         });
     }
     for row in rows(Table::SerialItems) {
@@ -336,9 +335,6 @@ fn issue(
         [0, 1, 2].map(|slot| counter(row.counters.get(slot).and_then(Option::as_ref), &mut odd));
     read.odd_counters += usize::from(odd);
     read.unnumbered += usize::from(row.number.is_none());
-    if row.routing_note {
-        read.routing_notes.push(row.id);
-    }
     let mut shortened = false;
     let issue = KohaIssue {
         koha_id: row.id,

@@ -2978,12 +2978,14 @@
       "nota": "Decide in the fines and payments spec (Phase 3)."
     },
     "RoutingListAddReserves": {
-      "destino": "fora-v1",
-      "nota": "Serials are outside v1."
+      "destino": "config",
+      "campo": "[serials] routing_adds_holds",
+      "nota": "See docs/specs/serials/routing-lists.md, item 14."
     },
     "RoutingSerials": {
-      "destino": "fora-v1",
-      "nota": "Serials are outside v1."
+      "destino": "config",
+      "campo": "[serials] routing_lists",
+      "nota": "See docs/specs/serials/routing-lists.md, item 7."
     },
     "SavedSearchFilters": {
       "destino": "revisar",

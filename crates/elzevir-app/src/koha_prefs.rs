@@ -843,6 +843,16 @@ fn serials(values: &mut Values) -> Vec<(&'static str, Setting)> {
         values.place("RenewSerialAddsSuggestion");
         serials.push(("renewal_adds_suggestion", Setting::Boolean(true)));
     }
+    // Routing lists, items 7 and 14 (docs/specs/serials/routing-lists.md): shown and
+    // without holds by default on both sides.
+    if values.get("RoutingSerials").trim() == "0" {
+        values.place("RoutingSerials");
+        serials.push(("routing_lists", Setting::Boolean(false)));
+    }
+    if is_on(values.get("RoutingListAddReserves")) {
+        values.place("RoutingListAddReserves");
+        serials.push(("routing_adds_holds", Setting::Boolean(true)));
+    }
     // Claims to vendors (late-issues.md, item 22): an address that does not read as one
     // stays in `[koha_legacy]`, where the server does not refuse it.
     for (name, key) in [
@@ -1142,6 +1152,8 @@ mod tests {
             ("PreserveSerialNotes", "1"),
             ("makePreviousSerialAvailable", "0"),
             ("RenewSerialAddsSuggestion", "0"),
+            ("RoutingSerials", "1"),
+            ("RoutingListAddReserves", "0"),
             ("CalculateFundValuesIncludingTax", "1"),
             ("OrderPriceRounding", ""),
             ("AcqCreateItem", "ordering"),
@@ -1161,7 +1173,7 @@ mod tests {
                 "Order number must appear on all related correspondence, shipping papers and invoices. Notify us immediately if \n you are unable to supply item(s).",
             ),
         ]));
-        assert_eq!(config.report.at_default, 20);
+        assert_eq!(config.report.at_default, 22);
         assert!(config.report.placed.is_empty());
         assert_eq!(table(&config.toml), toml::Table::new());
     }
@@ -1186,6 +1198,8 @@ mod tests {
             ("PreserveSerialNotes", "0"),
             ("makePreviousSerialAvailable", "1"),
             ("RenewSerialAddsSuggestion", "1"),
+            ("RoutingSerials", "0"),
+            ("RoutingListAddReserves", "1"),
             ("SerialsDefaultEmailAddress", " periodicos@example.org "),
             ("SerialsDefaultReplyTo", "respostas@example.org"),
             ("autoBarcode", "incremental"),
@@ -1234,6 +1248,8 @@ mod tests {
         );
         assert_eq!(toml["serials"]["previous_issue_loanable"], true.into());
         assert_eq!(toml["serials"]["renewal_adds_suggestion"], true.into());
+        assert_eq!(toml["serials"]["routing_lists"], false.into());
+        assert_eq!(toml["serials"]["routing_adds_holds"], true.into());
         assert_eq!(
             toml["serials"]["claims_from"],
             "periodicos@example.org".into()
@@ -1245,7 +1261,7 @@ mod tests {
         assert_eq!(toml["catalog"]["auto_barcode"], "incremental".into());
         assert_eq!(toml["serials"]["staff_issue_count"], 10.into());
         assert_eq!(toml["opac"]["serial_issue_count"], 100.into());
-        assert_eq!(config.report.placed.len(), 25);
+        assert_eq!(config.report.placed.len(), 27);
         assert!(!toml.contains_key("koha_legacy"));
     }
 

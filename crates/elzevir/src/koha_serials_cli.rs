@@ -168,6 +168,11 @@ pub(crate) struct SubscriptionsMigrated {
     /// `alertid`s of the requests the writer left out: their patron did not come, or
     /// their subscription was refused.
     alerts_left: Vec<u64>,
+    /// Routing list places written (docs/specs/serials/routing-lists.md, item 20).
+    routing: usize,
+    /// `routingid`s of the places the writer left out: their patron did not come, or
+    /// their subscription was refused.
+    routing_left: Vec<u64>,
 }
 
 /// The subscriptions, one command each, after the frequencies and patterns they use.
@@ -191,6 +196,12 @@ pub(crate) fn migrate_subscriptions(
             .iter()
             .map(|alert| alert.koha_id)
             .collect();
+        let routed: Vec<u64> = subscription
+            .routing
+            .places
+            .iter()
+            .map(|place| place.koha_id)
+            .collect();
         let answer = store
             .submit(WriteCommand::Subscriptions(
                 SubscriptionCommand::MigrateKoha {
@@ -207,10 +218,14 @@ pub(crate) fn migrate_subscriptions(
                 vendor_missing,
                 alerts,
                 alerts_left,
+                routing,
+                routing_left,
                 ..
             })) => {
                 done.alerts += alerts;
                 done.alerts_left.extend(alerts_left);
+                done.routing += routing;
+                done.routing_left.extend(routing_left);
                 if let Some(vendor) = vendor.filter(|_| vendor_missing) {
                     done.vendors_missing.push((koha_id, vendor));
                 }
@@ -234,6 +249,7 @@ pub(crate) fn migrate_subscriptions(
             Err(CommandFailed::Rejected(WriteRefusal::Subscriptions(why))) => {
                 done.refused.push((koha_id, why.to_string()));
                 done.alerts_left.extend(asked);
+                done.routing_left.extend(routed);
             }
             Ok(_) => return Err("unexpected answer from the store".to_owned()),
             Err(e) => return Err(e.to_string()),
@@ -349,7 +365,41 @@ pub(crate) fn subscriptions_report(
         .unwrap_or_default();
     }
     alerts_report(&mut text, done, read);
+    routing_report(&mut text, done, read);
     text
+}
+
+/// The report's lines on routing lists: Koha numbers, never patrons
+/// (docs/specs/serials/routing-lists.md, item 20).
+fn routing_report(text: &mut String, done: &SubscriptionsMigrated, read: &SubscriptionsRead) {
+    let mut left: Vec<u64> = read
+        .routing_left
+        .iter()
+        .chain(&done.routing_left)
+        .copied()
+        .collect();
+    left.sort_unstable();
+    if done.routing == 0 && left.is_empty() {
+        return;
+    }
+    // Writing to a String cannot fail.
+    writeln!(
+        text,
+        "serial routing list places: {} written, {} left out",
+        done.routing,
+        left.len()
+    )
+    .unwrap_or_default();
+    if !left.is_empty() {
+        let numbers: Vec<String> = left.iter().map(ToString::to_string).collect();
+        writeln!(
+            text,
+            "serial routing list places left out (no patron, a patron or subscription that \
+             did not come, or past 500 on a list): {}",
+            numbers.join(", ")
+        )
+        .unwrap_or_default();
+    }
 }
 
 /// The report's lines on alerts: Koha numbers and letter codes, never patrons
@@ -442,5 +492,31 @@ mod tests {
         ] {
             assert!(report.lines().any(|kept| kept == line), "{report}");
         }
+    }
+
+    #[test]
+    fn the_report_lists_routing_places_left_out_by_number() {
+        let done = SubscriptionsMigrated {
+            routing: 4,
+            routing_left: vec![8],
+            ..SubscriptionsMigrated::default()
+        };
+        let read = SubscriptionsRead {
+            routing_left: vec![11, 2],
+            ..SubscriptionsRead::default()
+        };
+        let report = subscriptions_report(&done, &read);
+        for line in [
+            "serial routing list places: 4 written, 3 left out",
+            "serial routing list places left out (no patron, a patron or subscription that \
+             did not come, or past 500 on a list): 2, 8, 11",
+        ] {
+            assert!(report.lines().any(|found| found == line), "{report}");
+        }
+        let quiet = subscriptions_report(
+            &SubscriptionsMigrated::default(),
+            &SubscriptionsRead::default(),
+        );
+        assert!(!quiet.contains("routing"), "{quiet}");
     }
 }

@@ -383,3 +383,48 @@ INSERT INTO `alert` VALUES (3,1,'','1'),(1,2,'issue','1'),(2,1,'issue','2'),
     // frequency), no subscription, and no patron.
     assert_eq!(read.alerts_left, [4, 5, 6, 7, 8]);
 }
+
+/// routing-lists.md, item 20: places come in Koha's order (an empty ranking first, then by
+/// ranking, then by `routingid`) with the note Koha's page reads; the rest is listed by
+/// `routingid`.
+#[test]
+fn routing_lists_come_in_koha_s_order_with_the_note_of_the_first_issue() {
+    let more = "CREATE TABLE `subscriptionroutinglist` (`routingid` int, `borrowernumber` int,
+  `ranking` int, `subscriptionid` int);
+INSERT INTO `subscriptionroutinglist` VALUES (10,3,2,1),(11,4,1,1),(12,5,NULL,1),(13,6,2,1),
+  (14,7,1,2),(15,8,1,9),(16,NULL,3,1),(17,9,1,77);
+CREATE TABLE `serial` (`serialid` int, `subscriptionid` int, `status` int,
+  `planneddate` date, `publisheddate` date, `routingnotes` text);
+INSERT INTO `serial` VALUES (1,1,2,'2026-01-15','2026-01-15',' Older note '),
+  (2,1,1,'2026-02-15',NULL,'  Pass it on  '),(3,1,1,'2026-01-15',NULL,'Not this one'),
+  (4,2,2,'2026-03-15','2026-03-15',''),(5,3,2,NULL,NULL,'Undated'),
+  (6,3,NULL,'2026-05-15','2026-05-15','No status');";
+    let (batch, read) = read_with(
+        &[
+            row(&[]),
+            row(&[("subscriptionid", "2")]),
+            row(&[("subscriptionid", "3")]),
+            row(&[("subscriptionid", "9"), ("periodicity", "NULL")]),
+        ],
+        more,
+    );
+    let places = |koha: &KohaSubscription| -> Vec<(u64, u64)> {
+        koha.routing
+            .places
+            .iter()
+            .map(|place| (place.koha_id, place.borrowernumber))
+            .collect()
+    };
+    assert_eq!(places(&batch[0]), [(12, 5), (11, 4), (10, 3), (13, 6)]);
+    // The expected issue of February comes before the arrived ones, newest first.
+    assert_eq!(batch[0].routing.note.as_deref(), Some("Pass it on"));
+    assert_eq!(places(&batch[1]), [(14, 7)]);
+    assert_eq!(batch[1].routing.note, None);
+    // A list with a note and no patron still comes; an issue without a status is not read.
+    assert_eq!(places(&batch[2]), []);
+    assert_eq!(batch[2].routing.note.as_deref(), Some("Undated"));
+    assert_eq!(read.routing_places, 5);
+    // A subscription that does not come (9 has no frequency), one Koha does not have, and
+    // no patron.
+    assert_eq!(read.routing_left, [15, 16, 17]);
+}
