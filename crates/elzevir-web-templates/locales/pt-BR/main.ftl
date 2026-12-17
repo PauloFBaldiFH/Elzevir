@@ -2388,6 +2388,7 @@ import-recipe-duplicate-keys = Chaves repetidas
 import-recipe-references = Referências
 import-recipe-blank-references = Referências vazias
 import-recipe-unresolved = Referências sem tabela-mãe
+import-recipe-download = Baixar a receita guardada
 import-recipe-canonical = Receita na forma canônica
 import-recipe-again = Ensaiar de novo
 

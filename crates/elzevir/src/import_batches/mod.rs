@@ -37,6 +37,8 @@ const CANCEL_READ: &str = "review.cancel";
 const SOURCE: &str = "original";
 const MANIFEST: &str = "manifest.json";
 const NEXT: &str = "manifest.next";
+const RECIPE: &str = "recipe.json";
+const RECIPE_NEXT: &str = "recipe.next";
 
 #[derive(Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -519,6 +521,8 @@ impl Batches {
         }
         remove_if_present(&dir, SOURCE)?;
         remove_if_present(&dir, NEXT)?;
+        remove_if_present(&dir, RECIPE)?;
+        remove_if_present(&dir, RECIPE_NEXT)?;
         scratch::remove(&dir)?;
         if dir.entries().map_err(io_error)?.count() != 1 {
             return Err("unexpected batch files prevented cleanup".into());
@@ -698,7 +702,8 @@ fn size(dir: &Dir) -> Result<u64, String> {
             continue;
         }
         let review_file = name == READER_LOCK || name == CANCEL_READ;
-        if !review_file && name != SOURCE && name != MANIFEST && name != NEXT {
+        let recipe = name == RECIPE || name == RECIPE_NEXT;
+        if !review_file && !recipe && name != SOURCE && name != MANIFEST && name != NEXT {
             return Err("unrecognized file in an import batch".into());
         }
         let metadata = dir.symlink_metadata(&name).map_err(io_error)?;
@@ -709,6 +714,11 @@ fn size(dir: &Dir) -> Result<u64, String> {
             return Err("batch review files must be empty".into());
         }
         if name == SOURCE {
+            length = length.saturating_add(metadata.len());
+        } else if recipe {
+            if metadata.len() > elzevir_app::import::recipe::MAX_BYTES as u64 {
+                return Err("batch recipe exceeds its byte limit".into());
+            }
             length = length.saturating_add(metadata.len());
         } else if metadata.len() > MAX_BATCH_MANIFEST_BYTES {
             return Err("batch manifest exceeds its byte limit".into());

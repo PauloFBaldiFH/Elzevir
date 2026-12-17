@@ -183,7 +183,12 @@ working.
 ## Where recipes live
 
 A recipe is stored in the batch's private directory and removed with the
-batch until step 4m. Staff with import permission can download it. It holds
+batch until step 4m. Each check that passes and finishes its rehearsal, from
+the CLI or Staff, replaces the stored recipe with its canonical bytes; a
+refused recipe leaves the stored one in place. The stored file counts toward
+the batch quota. Staff with import permission can download it from
+`/equipe/acervo/importar/{id}/receita`; a stored file that is not a canonical
+recipe is refused rather than offered. It holds
 headers and decisions, never cell values, row numbers or counts; the
 rehearsal report is separate and stays private.
 

@@ -303,7 +303,8 @@ pub(crate) fn routes() -> Router<AppState> {
         )
         .route(
             "/equipe/acervo/importar/{id}/receita",
-            post(recipes::review).layer(DefaultBodyLimit::max(1024 * 1024)),
+            get(recipes::download)
+                .merge(post(recipes::review).layer(DefaultBodyLimit::max(1024 * 1024))),
         )
         .route(
             "/equipe/acervo/importar/{id}/inspecionar",
@@ -718,7 +719,8 @@ async fn change(
             | BatchReply::Registration(_)
             | BatchReply::MixedReview(_)
             | BatchReply::Inspection(_)
-            | BatchReply::Recipe(_),
+            | BatchReply::Recipe(_)
+            | BatchReply::StoredRecipe(_),
         ) => session.error(
             &state,
             StatusCode::SERVICE_UNAVAILABLE,

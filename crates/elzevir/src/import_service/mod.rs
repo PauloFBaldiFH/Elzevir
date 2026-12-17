@@ -180,6 +180,7 @@ fn execute_batch(
             let batch = load_revision(&id, revision)?;
             rehearse_recipe(batches, batch, *recipe)
         }
+        BatchCommand::StoredRecipe(id) => stored_recipe(&batches, &load(&id)?),
         BatchCommand::Relations(id, revision, selection, from) => {
             let batch = load_revision(&id, revision)?;
             batches
@@ -225,6 +226,18 @@ fn rehearse_recipe(
         .rehearse_recipe(batch, recipe)
         .map(BatchReply::Recipe)
         .map_err(BatchError::Invalid)
+}
+
+/// The recipe last rehearsed against a catalog batch.
+fn stored_recipe(batches: &Batches, batch: &Batch) -> Result<BatchReply, BatchError> {
+    if batch.class.is_some() {
+        return Err(BatchError::Missing("inaccessible batch".into()));
+    }
+    match batches.stored_recipe(batch) {
+        Ok(Some(bytes)) => Ok(BatchReply::StoredRecipe(bytes)),
+        Ok(None) => Err(BatchError::Missing("no recipe stored".into())),
+        Err(error) => Err(BatchError::Unavailable(error)),
+    }
 }
 
 fn load_for_access(batches: &Batches, id: &str, mixed_access: bool) -> Result<Batch, BatchError> {
