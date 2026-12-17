@@ -56,16 +56,14 @@ fn main() {
     let temporary = tempfile::tempdir().unwrap();
     let kept = catalog::kept_directory();
     let directory = kept.as_deref().unwrap_or(temporary.path());
-    let (store, index, reused) =
+    let (store, index, _reused) =
         catalog::open_or_build(directory, records, catalog::Terms::from_env());
     let store = Arc::new(store);
     let index = Arc::new(index);
     let app = catalog::app(&store, &index);
     let runtime = tokio::runtime::Runtime::new().unwrap();
     runtime.block_on(measure(&app, records));
-    if !reused {
-        create_account(&store);
-    }
+    create_account(&store);
     let session = runtime.block_on(sign_in(&app));
     runtime.block_on(measure_listing(&app, &session, records));
 }
@@ -73,15 +71,18 @@ fn main() {
 /// Creates the staff account the listing is measured with.
 fn create_account(store: &ElzevirStore) {
     let password_hash = hash_password("bench-password").unwrap();
-    store
+    // A kept catalog may already have the account, or may have been built by the stage
+    // bench, which creates none: a refusal for an existing login is expected, and signing
+    // in fails loudly if the account is missing for any other reason.
+    let created = store
         .submit(WriteCommand::Staff(StaffCommand::Create {
             login: "bench".to_owned(),
             password_hash,
             permissions: [Permission::StaffInterface].into(),
         }))
         .unwrap()
-        .wait()
-        .unwrap();
+        .wait();
+    drop(created);
 }
 
 /// Signs in; the session cookie.

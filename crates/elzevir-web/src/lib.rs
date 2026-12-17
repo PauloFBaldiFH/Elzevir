@@ -447,6 +447,8 @@ struct Inner {
     /// The API's patron tokens, apart from the OPAC's cookie sessions (api.md, item 9).
     api_tokens: session::SessionStore<elzevir_app::patron_account::PatronIdentity>,
     report_slots: Arc<tokio::sync::Semaphore>,
+    /// How many searches count their facets at once (see [`AppState::search_slot`]).
+    search_slots: Arc<tokio::sync::Semaphore>,
     attempts: patron_login::Attempts,
     i18n: I18n,
     /// The home carousel's titles, kept until the index commits
@@ -455,7 +457,26 @@ struct Inner {
     config: WebConfig,
 }
 
+/// Searches that may read their page and count their facets at once: two per core, and
+/// never fewer than four. A search already spreads its facet counts over every core, so
+/// more of them at once only hold more memory while they take turns on the same cores.
+/// With one per core the pages waited on each other's rendering and fewer were answered
+/// per second (docs/performance/2026-12-otimizacao.md, step 1).
+fn search_slots(cores: usize) -> usize {
+    cores.saturating_mul(2).max(4)
+}
+
 impl AppState {
+    /// Waits for a turn to search and count facets. The caller moves the permit into its
+    /// blocking work, so the turn ends with the work, not with the request. `None` only
+    /// if the semaphore were closed, which never happens: the search then runs unlimited.
+    pub(crate) async fn search_slot(&self) -> Option<tokio::sync::OwnedSemaphorePermit> {
+        Arc::clone(&self.inner.search_slots)
+            .acquire_owned()
+            .await
+            .ok()
+    }
+
     /// Number of unexpired staff sessions, for local operational confirmation only.
     #[must_use]
     pub fn staff_session_count(&self) -> usize {
@@ -543,6 +564,9 @@ impl AppState {
                 patron_sessions: session::SessionStore::new(patron_login::PATRON_IDLE),
                 api_tokens: session::SessionStore::new(patron_login::PATRON_IDLE),
                 report_slots: Arc::new(tokio::sync::Semaphore::new(2)),
+                search_slots: Arc::new(tokio::sync::Semaphore::new(search_slots(
+                    std::thread::available_parallelism().map_or(1, std::num::NonZeroUsize::get),
+                ))),
                 attempts: patron_login::Attempts::default(),
                 i18n,
                 carousel: elzevir_app::carousel::Carousel::new(&config.cover_links),
@@ -1965,5 +1989,19 @@ fn render(page: &impl Template) -> Response {
     match page.render() {
         Ok(html) => Html(html).into_response(),
         Err(_) => (StatusCode::INTERNAL_SERVER_ERROR, "internal error").into_response(),
+    }
+}
+
+#[cfg(test)]
+mod search_slot_tests {
+    use super::search_slots;
+
+    #[test]
+    fn two_searches_per_core_and_never_fewer_than_four() {
+        assert_eq!(search_slots(1), 4);
+        assert_eq!(search_slots(2), 4);
+        assert_eq!(search_slots(4), 8);
+        assert_eq!(search_slots(16), 32);
+        assert_eq!(search_slots(usize::MAX), usize::MAX);
     }
 }
