@@ -402,9 +402,13 @@ recipe".
    be written, under their titles. The CLI adds `--without-barcode`, which
    the stamp covers and `--approve` repeats; its JSON adds the item
    outcomes beside the title outcomes. Staff adds an "Items" part to the
-   recipe page, with the item member's columns and their destinations, and
-   the write step shows the item counts and a checkbox to accept Items
-   without a barcode.
+   recipe page, with the item member's columns and their destinations
+   (editable like the subject's) and the rehearsal's item row counts, and
+   the write step shows the item counts, the `differs` and `refused` item
+   rows with the reason, and a checkbox to accept Items without a barcode.
+   The checkbox is carried with the confirmation, so the stamp covers it;
+   while the page is not written, the Items part offers to review the same
+   page again with the other choice.
 8. **Search.** Created Items are indexed like any Item: staff search finds
    them by barcode and the OPAC shows them on their record.
 

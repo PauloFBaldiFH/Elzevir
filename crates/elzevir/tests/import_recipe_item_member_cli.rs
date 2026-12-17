@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The CLI writes titles with the copies an item member lists for them, in
 //! any order, through the index of copies beside the batch (spec
-//! `import-recipe.md`, Writing items, points 4 to 6).
+//! `import-recipe.md`, Writing items, points 4 to 8).
 #![expect(
     clippy::unwrap_used,
     reason = "test fixtures, CLI processes and database setup must succeed"
@@ -14,6 +14,9 @@ use std::process::{Command, Output};
 use elzevir_app::catalog::CatalogCommand;
 use elzevir_app::commands::WriteCommand;
 use elzevir_app::import::recipe::Engine;
+use elzevir_app::parallelism::Parallelism;
+use elzevir_app::search::{IndexOptions, SearchIndex, SearchQuery, SearchScope, index_pending};
+use elzevir_search::TantivyIndex;
 use elzevir_store::{ElzevirHandler, ElzevirStore, StoreConfig};
 use serde_json::{Value, json};
 
@@ -95,11 +98,11 @@ fn targets(targets: &[&str]) -> Value {
 
 /// Stages both members and writes a complete recipe for them; returns the
 /// batch id and the recipe path.
-fn staged(data: &Path, sources: &Path) -> (String, PathBuf) {
+fn staged(data: &Path, sources: &Path, copies_csv: &str) -> (String, PathBuf) {
     let titles = sources.join("obras.csv");
     let copies = sources.join("exemplares.csv");
     fs::write(&titles, TITLES).unwrap();
-    fs::write(&copies, COPIES).unwrap();
+    fs::write(&copies, copies_csv).unwrap();
     let output = command(data, "stage-set")
         .args(["--origin", "library"])
         .arg(&titles)
@@ -198,7 +201,7 @@ fn titles_are_written_with_the_copies_an_item_member_lists_for_them() {
     let sources = tempfile::tempdir().unwrap();
     let data = dir.path();
     library(data);
-    let (batch, recipe) = staged(data, sources.path());
+    let (batch, recipe) = staged(data, sources.path(), COPIES);
 
     let review = success(&write(data, &batch, &recipe, &[]));
     assert_eq!(review["review"]["counts"]["new"], 3, "{review}");
@@ -246,7 +249,7 @@ fn an_index_that_does_not_match_its_manifest_is_rebuilt() {
     let sources = tempfile::tempdir().unwrap();
     let data = dir.path();
     library(data);
-    let (batch, recipe) = staged(data, sources.path());
+    let (batch, recipe) = staged(data, sources.path(), COPIES);
     let review = success(&write(data, &batch, &recipe, &[]));
     let index = data.join("imports").join(&batch).join("item-index");
     let manifest = index.join("manifest.json");
@@ -257,4 +260,93 @@ fn an_index_that_does_not_match_its_manifest_is_rebuilt() {
     let again = success(&write(data, &batch, &recipe, &[]));
     assert_eq!(again["stamp"], review["stamp"]);
     assert_ne!(fs::read(&manifest).unwrap(), b"{}");
+}
+
+#[test]
+fn items_without_a_barcode_are_written_only_when_the_review_accepted_them() {
+    let dir = tempfile::tempdir().unwrap();
+    let sources = tempfile::tempdir().unwrap();
+    let data = dir.path();
+    library(data);
+    let copies = format!("{COPIES}T4,3,,Central,Central,Normal,E3\n");
+    let (batch, recipe) = staged(data, sources.path(), &copies);
+
+    let strict = success(&write(data, &batch, &recipe, &[]));
+    assert_eq!(
+        strict["review"]["items"]["counts"]["refused"], 1,
+        "{strict}"
+    );
+    let refused = write(
+        data,
+        &batch,
+        &recipe,
+        &["--approve", strict["stamp"].as_str().unwrap()],
+    );
+    assert_eq!(refused.status.code(), Some(1), "{refused:?}");
+
+    let lenient = success(&write(data, &batch, &recipe, &["--without-barcode"]));
+    assert_eq!(lenient["review"]["items"]["counts"]["new"], 4, "{lenient}");
+    let stamp = lenient["stamp"].as_str().unwrap().to_owned();
+    assert_ne!(lenient["stamp"], strict["stamp"]);
+    // The stamp covers the choice, so the approval must repeat it.
+    let forgotten = write(data, &batch, &recipe, &["--approve", &stamp]);
+    assert_eq!(forgotten.status.code(), Some(1), "{forgotten:?}");
+    assert!(String::from_utf8_lossy(&forgotten.stderr).contains("review changed"));
+    success(&write(
+        data,
+        &batch,
+        &recipe,
+        &["--without-barcode", "--approve", &stamp],
+    ));
+    let db = rusqlite::Connection::open(data.join("elzevir.db")).unwrap();
+    let without: i64 = db
+        .query_row(
+            "SELECT count(*) FROM items WHERE barcode IS NULL",
+            [],
+            |row| row.get(0),
+        )
+        .unwrap();
+    assert_eq!(without, 1);
+}
+
+#[test]
+fn written_items_are_found_by_barcode() {
+    let dir = tempfile::tempdir().unwrap();
+    let sources = tempfile::tempdir().unwrap();
+    let data = dir.path();
+    library(data);
+    let (batch, recipe) = staged(data, sources.path(), COPIES);
+    let review = success(&write(data, &batch, &recipe, &[]));
+    let stamp = review["stamp"].as_str().unwrap().to_owned();
+    success(&write(data, &batch, &recipe, &["--approve", &stamp]));
+
+    let store = ElzevirStore::open(
+        &data.join("elzevir.db"),
+        &StoreConfig::default(),
+        ElzevirHandler,
+    )
+    .unwrap();
+    let index = TantivyIndex::in_memory(Parallelism::Serial).unwrap();
+    let options = IndexOptions {
+        parallelism: Parallelism::Serial,
+        batch: std::num::NonZeroUsize::new(1024).unwrap(),
+    };
+    index_pending(&store, &store, &index, &options).unwrap();
+    let found = |text: &str, scope: SearchScope| {
+        index
+            .search(&SearchQuery::words(text), scope, 0, 5)
+            .unwrap()
+            .hits
+            .into_iter()
+            .map(|hit| hit.title)
+            .collect::<Vec<_>>()
+    };
+    // Each copy's barcode finds its own title, whichever row listed it.
+    assert_eq!(found("B-101", SearchScope::Staff), ["Dom Casmurro"]);
+    assert_eq!(found("B-201", SearchScope::Staff), ["Iracema"]);
+    assert_eq!(found("B-202", SearchScope::Staff), ["Iracema"]);
+    // The OPAC finds the written titles too, the one with no copy included.
+    assert_eq!(found("Iracema", SearchScope::Public), ["Iracema"]);
+    assert_eq!(found("Senhora", SearchScope::Public), ["Senhora"]);
+    store.shutdown().unwrap();
 }

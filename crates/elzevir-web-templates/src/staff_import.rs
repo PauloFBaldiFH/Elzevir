@@ -223,6 +223,27 @@ pub struct RecipeView {
     pub columns: Vec<(usize, String, String)>,
     /// Native targets a column can take besides `pending` and `preserve`.
     pub targets: Vec<String>,
+    /// What the recipe says about Items, when it maps them.
+    pub items: Option<RecipeItemsView>,
+    /// The `Item.catalog.*` targets a column of the item member can take.
+    pub item_targets: Vec<String>,
+}
+
+/// The Items part of a recipe review: where the Items are read and how many
+/// rows describe one.
+pub struct RecipeItemsView {
+    /// 1-based member whose rows describe the Items.
+    pub member: usize,
+    /// Whether that member is the subject: the Item columns are then among
+    /// the subject's columns.
+    pub on_subject: bool,
+    /// Translated row count keys and totals: valid, invalid and blank rows.
+    pub counts: Vec<(&'static str, u64)>,
+    /// First failing logical row of that member, counting the header as 1.
+    pub first_invalid: Option<u64>,
+    /// Position, header and chosen target of each column of the item
+    /// member; empty when the Items are on the subject.
+    pub columns: Vec<(usize, String, String)>,
 }
 
 /// The review of one recipe page before it is written, or after.
@@ -260,13 +281,39 @@ pub struct RecipeWriteView {
     pub stamp: String,
     /// Records created and identities bound, once the page is written.
     pub written: Option<(usize, usize)>,
+    /// Whether staff accept Items without a barcode; the stamp covers it.
+    pub without_barcode: bool,
+    /// What the page does to Items, for a recipe that maps them.
+    pub items: Option<RecipeWriteItems>,
+}
+
+/// The Items part of one page review.
+pub struct RecipeWriteItems {
+    /// Translated outcome keys and counts.
+    pub counts: Vec<(&'static str, u64)>,
+    /// Logical rows of Items already imported whose values differ, with the
+    /// differing fields.
+    pub differs: Vec<(u64, String)>,
+    /// Logical rows of Items that cannot be written, with the translated key
+    /// of the reason.
+    pub refused: Vec<(u64, &'static str)>,
+    /// Barcode and call number of the first Items the page creates.
+    pub sample: Vec<(Option<String>, Option<String>)>,
+    /// Items created and Item rows bound to stored Items, once the page is
+    /// written.
+    pub written: Option<(usize, usize)>,
 }
 
 impl RecipeWriteView {
     /// Whether the reviewed page may be confirmed.
     #[must_use]
     pub fn confirmable(&self) -> bool {
-        self.written.is_none() && self.refused.is_empty()
+        self.written.is_none()
+            && self.refused.is_empty()
+            && self
+                .items
+                .as_ref()
+                .is_none_or(|items| items.refused.is_empty())
     }
 
     /// Whether another page follows the one just written.

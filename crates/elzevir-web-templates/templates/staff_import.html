@@ -199,6 +199,19 @@
             <td><input id="recipe-target-{{ position }}" name="target-{{ position }}" list="recipe-targets" value="{{ target }}" required></td></tr>
         {% endfor %}</tbody>
       </table>
+      {% if let Some(items) = recipe.items %}<section class="import-recipe-items"><h2>{{ t.get("import-recipe-items") }}</h2>
+      <dl><dt>{{ t.get("import-source-position") }}</dt><dd>{{ items.member }}</dd>{% for (key, count) in items.counts %}<dt>{{ t.get(key) }}</dt><dd>{{ count }}</dd>{% endfor %}
+      {% if let Some(row) = items.first_invalid %}<dt>{{ t.get("import-recipe-first-invalid") }}</dt><dd>{{ row }}</dd>{% endif %}</dl>
+      {% if items.on_subject %}<p>{{ t.get("import-recipe-items-on-subject") }}</p>{% else %}
+      <datalist id="recipe-item-targets">
+        <option value="pending">{{ t.get("import-fields-wait") }}</option><option value="preserve">{{ t.get("import-fields-keep") }}</option><option value="ignore">{{ t.get("import-recipe-ignore") }}</option>
+        {% for target in recipe.item_targets %}<option value="{{ target }}"></option>{% endfor %}
+      </datalist>
+      <table><caption>{{ t.get("import-recipe-item-columns") }}</caption><thead><tr><th scope="col">#</th><th scope="col">{{ t.get("import-recipe-header") }}</th><th scope="col">{{ t.get("import-columns-target") }}</th></tr></thead>
+        <tbody>{% for (position, header, target) in items.columns %}
+          <tr><th scope="row"><label for="recipe-item-target-{{ position }}">{{ position }}</label></th><td>{{ header }}</td>
+            <td><input id="recipe-item-target-{{ position }}" name="item-target-{{ position }}" list="recipe-item-targets" value="{{ target }}" required></td></tr>
+        {% endfor %}</tbody></table>{% endif %}</section>{% endif %}
       <button type="submit">{{ t.get("import-recipe-apply") }}</button>
     </form>
     {% if recipe.offerable %}<form method="post" action="/equipe/acervo/importar/{{ recipe.batch }}/receita/gravar">
@@ -212,6 +225,7 @@
         <option value="issn">{{ t.get("import-recipe-match-issn") }}</option><option value="none">{{ t.get("import-recipe-match-none") }}</option>
       </select>
       <label><input type="checkbox" name="create" value="on"> {{ t.get("import-recipe-create-anyway") }}</label>
+      {% if recipe.items.is_some() %}<label><input type="checkbox" name="without_barcode" value="on"> {{ t.get("import-recipe-without-barcode") }}</label>{% endif %}
       <button type="submit">{{ t.get("import-recipe-write-review") }}</button>
     </form>{% endif %}
     <form method="post" action="/equipe/acervo/importar/{{ recipe.batch }}/receita">
@@ -234,10 +248,30 @@
     <thead><tr><th scope="col">{{ t.get("import-recipe-row") }}</th><th scope="col">{{ t.get("import-recipe-properties") }}</th><th scope="col">{{ t.get("import-recipe-change") }}</th></tr></thead>
     <tbody>{% for (row, properties, change) in write.differs %}<tr><th scope="row">{{ row }}</th><td>{{ properties }}</td><td>{% if let Some(change) = change %}{{ t.get(change) }}{% endif %}</td></tr>{% endfor %}</tbody></table>{% endif %}
     {% if !write.refused.is_empty() %}<p>{{ t.get("import-recipe-refused-rows") }} {% for row in write.refused %}{% if !loop.first %}, {% endif %}{{ row }}{% endfor %}</p>{% endif %}
+    {% if let Some(items) = write.items %}<section class="import-recipe-items"><h3>{{ t.get("import-recipe-items") }}</h3>
+    {% if let Some((created, bound)) = items.written %}<dl><dt>{{ t.get("import-recipe-items-created") }}</dt><dd>{{ created }}</dd><dt>{{ t.get("import-recipe-items-bound") }}</dt><dd>{{ bound }}</dd></dl>{% endif %}
+    <dl>{% for (key, count) in items.counts %}<dt>{{ t.get(key) }}</dt><dd>{{ count }}</dd>{% endfor %}</dl>
+    {% if !items.sample.is_empty() %}<table><caption>{{ t.get("import-recipe-items-sample") }}</caption>
+    <thead><tr><th scope="col">{{ t.get("import-recipe-items-barcode") }}</th><th scope="col">{{ t.get("import-recipe-items-call-number") }}</th></tr></thead>
+    <tbody>{% for (barcode, call_number) in items.sample %}<tr><td>{% if let Some(barcode) = barcode %}{{ barcode }}{% else %}{{ t.get("import-recipe-items-no-barcode") }}{% endif %}</td><td>{% if let Some(call_number) = call_number %}{{ call_number }}{% endif %}</td></tr>{% endfor %}</tbody></table>{% endif %}
+    {% if !items.differs.is_empty() %}<table><caption>{{ t.get("import-recipe-items-differs-rows") }}</caption>
+    <thead><tr><th scope="col">{{ t.get("import-recipe-row") }}</th><th scope="col">{{ t.get("import-recipe-properties") }}</th></tr></thead>
+    <tbody>{% for (row, fields) in items.differs %}<tr><th scope="row">{{ row }}</th><td>{{ fields }}</td></tr>{% endfor %}</tbody></table>{% endif %}
+    {% if !items.refused.is_empty() %}<table><caption>{{ t.get("import-recipe-items-refused-rows") }}</caption>
+    <thead><tr><th scope="col">{{ t.get("import-recipe-row") }}</th><th scope="col">{{ t.get("import-recipe-items-reason") }}</th></tr></thead>
+    <tbody>{% for (row, reason) in items.refused %}<tr><th scope="row">{{ row }}</th><td>{{ t.get(reason) }}</td></tr>{% endfor %}</tbody></table>{% endif %}
+    {% if items.written.is_none() %}<form method="post" action="/equipe/acervo/importar/{{ write.batch }}/receita/gravar">
+      <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="revision" value="{{ write.revision }}">
+      <input type="hidden" name="recipe" value="{{ write.canonical }}"><input type="hidden" name="match" value="{{ write.matching }}">
+      {% if write.create %}<input type="hidden" name="create" value="on">{% endif %}
+      <label><input type="checkbox" name="without_barcode" value="on"{% if write.without_barcode %} checked{% endif %}> {{ t.get("import-recipe-without-barcode") }}</label>
+      <button type="submit">{{ t.get("import-recipe-items-again") }}</button>
+    </form>{% endif %}</section>{% endif %}
     {% if write.confirmable() || write.more() %}<form method="post" action="/equipe/acervo/importar/{{ write.batch }}/receita/gravar">
       <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="revision" value="{{ write.revision }}">
       <input type="hidden" name="recipe" value="{{ write.canonical }}"><input type="hidden" name="match" value="{{ write.matching }}">
       {% if write.create %}<input type="hidden" name="create" value="on">{% endif %}
+      {% if write.without_barcode %}<input type="hidden" name="without_barcode" value="on">{% endif %}
       {% if write.confirmable() %}<input type="hidden" name="approval" value="{{ write.stamp }}">
       <button type="submit">{{ t.get("import-recipe-confirm") }}</button>{% else %}<button type="submit">{{ t.get("import-recipe-next") }}</button>{% endif %}
     </form>{% endif %}
