@@ -76,13 +76,13 @@ pub const KOHA_SYSPREFS: &[KohaSyspref] = &[
     KohaSyspref {
         name: "AcquisitionsDefaultEmailAddress",
         default: "",
-        field: None,
+        field: Some("[acquisitions] orders_from"),
         secret: false,
     },
     KohaSyspref {
         name: "AcquisitionsDefaultReplyTo",
         default: "",
-        field: None,
+        field: Some("[acquisitions] orders_reply_to"),
         secret: false,
     },
     KohaSyspref {

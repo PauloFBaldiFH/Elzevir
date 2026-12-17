@@ -39,12 +39,14 @@
       "nota": "The audit_log records every write. There is no setting to enable or disable."
     },
     "AcquisitionsDefaultEmailAddress": {
-      "destino": "fora-v1",
-      "nota": "Acquisitions are outside v1."
+      "destino": "config",
+      "campo": "[acquisitions] orders_from",
+      "nota": "See docs/specs/acquisitions/orders.md, item 8."
     },
     "AcquisitionsDefaultReplyTo": {
-      "destino": "fora-v1",
-      "nota": "Acquisitions are outside v1."
+      "destino": "config",
+      "campo": "[acquisitions] orders_reply_to",
+      "nota": "See docs/specs/acquisitions/orders.md, item 8."
     },
     "AcqViewBaskets": {
       "destino": "fora-v1",

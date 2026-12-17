@@ -685,6 +685,18 @@ fn acquisitions(values: &mut Values) -> Vec<(&'static str, Setting)> {
         values.place("AcqCreateItem");
         settings.push(("create_items", Setting::Text(create_items)));
     }
+    // The order e-mail (orders.md, item 8): an address that does not read as one stays in
+    // `[koha_legacy]`, as the claims' addresses do.
+    for (name, key) in [
+        ("AcquisitionsDefaultEmailAddress", "orders_from"),
+        ("AcquisitionsDefaultReplyTo", "orders_reply_to"),
+    ] {
+        let address = values.get(name).trim();
+        if elzevir_domain::acquisitions::vendor::Contact::accepts_email(address) {
+            values.place(name);
+            settings.push((key, Setting::Text(address.to_owned())));
+        }
+    }
     settings
 }
 
@@ -1208,6 +1220,8 @@ mod tests {
             ("CalculateFundValuesIncludingTax", "0"),
             ("OrderPriceRounding", "nearest_cent"),
             ("AcqCreateItem", "receiving"),
+            ("AcquisitionsDefaultEmailAddress", " compras@example.org"),
+            ("AcquisitionsDefaultReplyTo", "aquisicao@example.org"),
         ]));
         let toml = table(&config.toml);
         assert_eq!(
@@ -1242,7 +1256,8 @@ mod tests {
             toml["acquisitions"],
             table(
                 "fund_values_include_tax = false\nprice_rounding = \"nearest_cent\"\n\
-                 create_items = \"receiving\""
+                 create_items = \"receiving\"\norders_from = \"compras@example.org\"\n\
+                 orders_reply_to = \"aquisicao@example.org\""
             )
             .into()
         );
@@ -1261,7 +1276,7 @@ mod tests {
         assert_eq!(toml["catalog"]["auto_barcode"], "incremental".into());
         assert_eq!(toml["serials"]["staff_issue_count"], 10.into());
         assert_eq!(toml["opac"]["serial_issue_count"], 100.into());
-        assert_eq!(config.report.placed.len(), 27);
+        assert_eq!(config.report.placed.len(), 29);
         assert!(!toml.contains_key("koha_legacy"));
     }
 
@@ -1308,6 +1323,16 @@ mod tests {
             "not an address".into()
         );
         assert!(config.report.placed.is_empty());
+        let orders = prefs_config(&preferences(&[(
+            "AcquisitionsDefaultReplyTo",
+            "not an address",
+        )]));
+        let toml = table(&orders.toml);
+        assert!(!toml.contains_key("acquisitions"));
+        assert_eq!(
+            toml["koha_legacy"]["AcquisitionsDefaultReplyTo"],
+            "not an address".into()
+        );
     }
 
     #[test]
