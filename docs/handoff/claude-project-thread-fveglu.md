@@ -11,18 +11,22 @@ part a4). Done when the checks of CLAUDE.md pass and the pull request is open.
 
 ## Done
 
-- Spec PR #1110 approved by Paulo on 2026-12-17 (four permissions).
+- Spec PR #1110 approved by Paulo on 2026-12-17 (four permissions), merged.
+- Steps 1 to 5 of the list below: commit 94b9a37 (migration 199 `invoices.sql`), clippy
+  fix c127998. Targeted tests pass (domain invoice, store `invoices`, `permissions`,
+  schema migrations); clippy clean.
 
 ## Next
 
 1. Domain `elzevir_domain::acquisitions::invoice`: number rules, draft, duplicate key.
 2. App `elzevir_app::invoices`: ids, commands, outputs, refusals, read port.
 3. Store: migration `invoices.sql` (tables and permission grants), `invoices.rs`, writer
-   dispatch, rewind files, digest list, backup list.
+   dispatch, rewind files, digest list.
 4. Permissions: enum, ALL, names, Fluent labels, commands.rs gating, Koha mapping,
    staff-profiles.md table, tests/permissions.rs.
 5. Vendor and fund delete refusals count invoices.
-6. Tests, checks, push, draft PR.
+6. Whole suite, `cargo deny check`, `cargo xtask ci`; delete this file; mark ready.
+7. Part a2: pages `/equipe/aquisicao/notas-fiscais` and `/{id}`.
 
 ## Decisions
 
@@ -33,7 +37,8 @@ part a4). Done when the checks of CLAUDE.md pass and the pull request is open.
 
 ## Dead ends
 
-None yet.
+- If main takes migration 199 first, renumber: schema.rs order, rewind headers and DROP
+  order in both `tests/data/rewind_*.sql`, the schema test name and range.
 
 ## How to check
 
