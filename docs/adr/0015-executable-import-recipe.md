@@ -1,6 +1,7 @@
 # ADR 0015: Executable import recipe, read-only
 
-- **Status:** proposed on 2026-12-17 for roadmap step 4k.
+- **Status:** accepted by Paulo on 2026-12-17 for roadmap step 4k (proposed
+  the same day in PR #1044).
 - **Specification:** to be written in
   [universal import](../specs/catalog/universal-import-v4.md) after this
   decision is accepted.
