@@ -11,6 +11,7 @@ use elzevir_domain::acquisitions::fund::FundId;
 use elzevir_domain::acquisitions::invoice::{
     Invoice, InvoiceDraft, InvoiceRefusal, InvoiceState, InvoiceStateRefusal,
 };
+use elzevir_domain::acquisitions::receipt::ReceiptRefusal;
 use jiff::civil::Date;
 use serde::{Deserialize, Serialize};
 
@@ -18,6 +19,7 @@ use crate::invoice_adjustments::{
     AdjustmentChange, AdjustmentId, AdjustmentReason, AdjustmentReasonChange, AdjustmentReasonId,
     StoredAdjustment,
 };
+use crate::order_lines::LineId;
 use crate::vendors::VendorId;
 
 /// Internal identifier of an invoice.
@@ -94,6 +96,9 @@ pub enum InvoiceCommand {
     Adjustment(AdjustmentChange),
     /// Changes the library's list of reasons for adjustments (item 7).
     AdjustmentReason(AdjustmentReasonChange),
+    /// Receives copies of an order line into an open invoice (items 11 to 15; Koha:
+    /// `ModReceiveOrder`, `finishreceive.pl`).
+    Receive(crate::order_receipts::LineReceipt),
 }
 
 impl InvoiceCommand {
@@ -109,6 +114,7 @@ impl InvoiceCommand {
             Self::Delete { .. } => "acquisitions.delete_invoice",
             Self::Adjustment(_) => "acquisitions.change_invoice_adjustment",
             Self::AdjustmentReason(_) => "acquisitions.change_adjustment_reason",
+            Self::Receive(_) => "acquisitions.receive_order_line",
         }
     }
 }
@@ -136,6 +142,8 @@ pub enum InvoiceOutput {
     AdjustmentDeleted(AdjustmentId),
     /// The list of reasons changed.
     ReasonChanged,
+    /// A line is received (item 12).
+    Received(crate::order_receipts::Received),
 }
 
 /// Why an invoice write was refused.
@@ -193,6 +201,31 @@ pub enum InvoiceChangeRefusal {
     /// No reason has this number.
     #[error("there is no reason {}", .0.0)]
     UnknownReason(AdjustmentReasonId),
+    /// The invoice has received lines, so it is not deleted (item 5); how many.
+    #[error("the invoice has {0} received lines")]
+    HasLines(u32),
+    /// The line does not wait to be received, or the copies are out of range (items 11
+    /// and 12).
+    #[error(transparent)]
+    Receipt(#[from] ReceiptRefusal),
+    /// No order line has this number.
+    #[error("there is no order line {}", .0.0)]
+    UnknownLine(LineId),
+    /// Someone changed the line since it was read.
+    #[error("the order line changed since it was read")]
+    LineStale,
+    /// The line's basket belongs to another vendor than the invoice (item 11).
+    #[error("the line belongs to another vendor")]
+    OtherVendor,
+    /// The invoice is closed, so it receives no lines (item 4).
+    #[error("the invoice is closed")]
+    InvoiceClosed,
+    /// The internal note is longer than 2,000 characters.
+    #[error("the note takes at most 2,000 characters")]
+    NoteTooLong,
+    /// The invoice price's currency is unknown, archived, or worth 1 (item 13).
+    #[error("the currency is not another currency of the registry")]
+    NotForeign,
 }
 
 impl InvoiceChangeRefusal {
@@ -217,6 +250,14 @@ impl InvoiceChangeRefusal {
             Self::BadReasonName => "adjustment-reasons-error-name",
             Self::ReasonTaken => "adjustment-reasons-error-taken",
             Self::UnknownReason(_) => "adjustment-reasons-error-unknown",
+            Self::HasLines(_) => "invoice-error-has-lines",
+            Self::Receipt(refusal) => refusal.message_key(),
+            Self::UnknownLine(_) => "receipt-error-unknown-line",
+            Self::LineStale => "receipt-error-line-stale",
+            Self::OtherVendor => "receipt-error-other-vendor",
+            Self::InvoiceClosed => "receipt-error-invoice-closed",
+            Self::NoteTooLong => "receipt-error-note-too-long",
+            Self::NotForeign => "receipt-error-not-foreign",
         }
     }
 }

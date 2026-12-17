@@ -1430,3 +1430,47 @@ fn migration_202_gives_merging_invoices_to_administration_holders_and_runs_again
     migrate_range(&mut connection, 201, 202, false).unwrap();
     assert_eq!(holders(&connection, accounts), [1]);
 }
+
+#[test]
+fn migration_207_keeps_receipts_with_their_line_and_runs_again() {
+    let mut connection = Connection::open_in_memory().unwrap();
+    migrate_range(&mut connection, 0, 60, true).unwrap();
+    migrate_range(&mut connection, 60, 207, false).unwrap();
+    let insert = |connection: &Connection, sql: &str| connection.execute(sql, []);
+    connection
+        .execute_batch("PRAGMA foreign_keys = OFF;")
+        .unwrap();
+    // A receipt names a day and an invoice together, or neither.
+    assert!(
+        insert(
+            &connection,
+            "INSERT INTO order_line_receipts (line_id, received_on) VALUES (1, '2027-01-05')"
+        )
+        .is_err()
+    );
+    insert(
+        &connection,
+        "INSERT INTO order_line_receipts (line_id, invoice_price) VALUES (1, 5000000)",
+    )
+    .unwrap();
+    insert(&connection, "DELETE FROM order_line_receipts").unwrap();
+    // It names a line that exists.
+    connection
+        .execute_batch("PRAGMA foreign_keys = ON;")
+        .unwrap();
+    assert!(
+        insert(
+            &connection,
+            "INSERT INTO order_line_receipts (line_id) VALUES (99)"
+        )
+        .is_err()
+    );
+    // The step runs again, for fixtures that rebuild an older schema.
+    migrate_range(&mut connection, 206, 207, false).unwrap();
+    let count: i64 = connection
+        .query_row("SELECT count(*) FROM order_line_receipts", [], |row| {
+            row.get(0)
+        })
+        .unwrap();
+    assert_eq!(count, 0);
+}

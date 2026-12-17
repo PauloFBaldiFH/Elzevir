@@ -1,0 +1,565 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//! Receiving order lines into an invoice through the writer
+//! (docs/specs/acquisitions/receiving.md, items 5 and 11 to 15). The lines and the values
+//! expected are those Koha stored for the same receipts on the oracle
+//! (`koha-receiving-prices-oracle.tsv`, vendor with invoice prices without tax, exact
+//! rounding: inputs 2, 3, 6 and 10).
+#![expect(
+    clippy::unwrap_used,
+    clippy::panic,
+    reason = "integration test: helper functions fail the test on error"
+)]
+
+use std::collections::BTreeSet;
+
+use elzevir_app::commands::{StaffCommand, WriteCommand, WriteOutput};
+use elzevir_app::invoices::{
+    InvoiceChangeRefusal, InvoiceCommand, InvoiceHeader, InvoiceId, InvoiceOutput, Invoices,
+    InvoicesError,
+};
+use elzevir_app::order_lines::LineId;
+use elzevir_app::order_receipts::{LineReceipt, ReceiptPrice, Received};
+use elzevir_app::staff::{Permission, StaffId};
+use elzevir_app::vendors::{VendorCommand, VendorId, VendorOutput, Vendors};
+use elzevir_domain::acquisitions::amount::{Amount, DecimalMark};
+use elzevir_domain::acquisitions::currency::CurrencyCode;
+use elzevir_domain::acquisitions::fund::FundId;
+use elzevir_domain::acquisitions::purchasing::Purchasing;
+use elzevir_domain::acquisitions::rate::TaxRate;
+use elzevir_domain::acquisitions::receipt::ReceiptRefusal;
+use elzevir_domain::acquisitions::totals::PriceRounding;
+use elzevir_domain::acquisitions::vendor::Vendor;
+use elzevir_store::{ElzevirHandler, ElzevirStore, StoreConfig};
+use jiff::civil::date;
+use rusqlite::Connection;
+
+fn amount(text: &str) -> Amount {
+    Amount::parse(text, DecimalMark::Point).unwrap()
+}
+
+fn rate(ten_thousandths: i64) -> TaxRate {
+    TaxRate::from_ten_thousandths(ten_thousandths).unwrap()
+}
+
+fn account(store: &ElzevirStore, login: &str, permissions: &[Permission]) -> StaffId {
+    let created = store
+        .submit(WriteCommand::Staff(StaffCommand::Create {
+            login: login.to_owned(),
+            password_hash: String::new(),
+            permissions: permissions
+                .iter()
+                .copied()
+                .chain([Permission::StaffInterface])
+                .collect::<BTreeSet<_>>(),
+        }))
+        .unwrap()
+        .wait()
+        .unwrap();
+    let WriteOutput::StaffCreated(staff) = created else {
+        panic!("expected an account, got {created:?}")
+    };
+    staff
+}
+
+struct Library {
+    dir: tempfile::TempDir,
+    store: ElzevirStore,
+    receiver: StaffId,
+    clerk: StaffId,
+    alfa: VendorId,
+}
+
+impl Library {
+    fn connection(&self) -> Connection {
+        Connection::open(self.dir.path().join("elzevir.db")).unwrap()
+    }
+
+    /// A line of `copies` in basket `basket` priced as Koha stored inputs 2 and 3 (an
+    /// estimated cost of 29.997 without tax, a unit price of 29.99, tax 0.12), or, with
+    /// `hundred`, input 6 (100.00).
+    fn line(&self, id: i64, basket: i64, copies: u16, hundred: bool) {
+        let (estimated, estimated_with, unit, unit_with) = if hundred {
+            ("100", "112", "100", "112")
+        } else {
+            ("29.997", "33.59664", "29.99", "33.5888")
+        };
+        self.connection()
+            .execute(
+                "INSERT INTO order_lines (id, basket_id, instance_id, fund_id, quantity, rate,
+                     list_includes_tax, list_price, discount, tax_rate, retail, replacement,
+                     estimated, unit, retail_tax_included, retail_tax_excluded,
+                     estimated_tax_included, estimated_tax_excluded, unit_tax_included,
+                     unit_tax_excluded, tax_value, status, created_on)
+                 VALUES (?1, ?2, 10, 1, ?3, 100000, 0, ?4, 0, 1200, ?4, ?4, ?4, ?5, ?6, ?4,
+                     ?6, ?4, ?7, ?5, 0, 'ordered', '2027-01-02')",
+                rusqlite::params![
+                    id,
+                    basket,
+                    copies,
+                    amount(estimated).millionths(),
+                    amount(unit).millionths(),
+                    amount(estimated_with).millionths(),
+                    amount(unit_with).millionths(),
+                ],
+            )
+            .unwrap();
+    }
+
+    fn receive(&self, receipt: LineReceipt) -> Result<InvoiceOutput, InvoicesError> {
+        self.store
+            .change_invoices(self.receiver, InvoiceCommand::Receive(receipt))
+    }
+
+    fn received(&self, receipt: LineReceipt) -> Received {
+        match self.receive(receipt).unwrap() {
+            InvoiceOutput::Received(received) => received,
+            other => panic!("expected a receipt, got {other:?}"),
+        }
+    }
+
+    /// Line `id` as Koha's columns name it: quantity, received, status, fund, unit price,
+    /// with tax, without, tax rate and value on receiving, tax value on ordering,
+    /// invoice price and currency, parent, invoice.
+    fn stored(&self, id: LineId) -> Vec<String> {
+        self.connection()
+            .query_row(
+                "SELECT l.quantity, l.received, l.status, l.fund_id, l.unit,
+                     l.unit_tax_included, l.unit_tax_excluded, r.tax_rate, r.tax_value,
+                     l.tax_value, r.invoice_price, r.invoice_currency, r.parent_id,
+                     r.invoice_id
+                 FROM order_lines l LEFT JOIN order_line_receipts r ON r.line_id = l.id
+                 WHERE l.id = ?1",
+                [id.0],
+                |row| {
+                    (0..14)
+                        .map(|at| {
+                            Ok(match row.get_ref(at)? {
+                                rusqlite::types::ValueRef::Null => "-".to_owned(),
+                                rusqlite::types::ValueRef::Text(text) => {
+                                    String::from_utf8_lossy(text).into_owned()
+                                }
+                                value => value.as_i64()?.to_string(),
+                            })
+                        })
+                        .collect()
+                },
+            )
+            .unwrap()
+    }
+
+    fn version(&self, id: i64) -> i64 {
+        self.connection()
+            .query_row(
+                "SELECT row_version FROM order_lines WHERE id = ?1",
+                [id],
+                |row| row.get(0),
+            )
+            .unwrap()
+    }
+}
+
+/// Alfa's invoice prices leave tax out, as the oracle's first vendor; Beta is another
+/// vendor. Alfa has an ordered basket (1) and a standing one (2), Beta one basket (3).
+/// Funds: 1 and 2 anyone's, 3 its owner's only, 4 in a locked budget. Invoices: 1 and 2
+/// Alfa's (2 closed), 3 Beta's.
+fn library() -> Library {
+    let dir = tempfile::tempdir().unwrap();
+    let store = ElzevirStore::open(
+        &dir.path().join("elzevir.db"),
+        &StoreConfig::default(),
+        ElzevirHandler,
+    )
+    .unwrap();
+    let keeper = account(&store, "fornecedores", &[Permission::Vendors]);
+    let receiver = account(&store, "recebimento", &[Permission::ReceiveOrders]);
+    let owner = account(&store, "dona", &[Permission::Funds]);
+    let clerk = account(
+        &store,
+        "notas",
+        &[Permission::DeleteInvoices, Permission::MergeInvoices],
+    );
+    let vendor = |name: &str| {
+        let added = Vendors::change(
+            &store,
+            keeper,
+            VendorCommand::Add(Vendor {
+                name: name.to_owned(),
+                active: true,
+                notes: String::new(),
+                contacts: Vec::new(),
+                purchasing: Purchasing {
+                    list_includes_tax: false,
+                    invoice_includes_tax: false,
+                    ..Purchasing::new_vendor()
+                },
+            }),
+        )
+        .unwrap();
+        let VendorOutput::Saved { id, .. } = added else {
+            panic!("expected a vendor, got {added:?}")
+        };
+        id
+    };
+    let alfa = vendor("Agência Alfa");
+    let beta = vendor("Livraria Beta");
+    Connection::open(dir.path().join("elzevir.db"))
+        .unwrap()
+        .execute_batch(&format!(
+            "INSERT INTO currencies VALUES ('BRL', 'R$', 1, 1, 100000, 'active');
+             INSERT INTO currencies VALUES ('USD', 'US$', 1, 0, 512345, 'offered');
+             INSERT INTO currencies VALUES ('EUR', '€', 1, 0, 600000, 'archived');
+             INSERT INTO works (id, title) VALUES (1, 'Romance fictício');
+             INSERT INTO instances (id, work_id, title) VALUES (10, 1, 'Romance fictício');
+             INSERT INTO budgets (id, description, first_day, last_day, active, locked)
+                 VALUES (1, 'Livros 2027', '2027-01-01', '2027-12-31', 1, 0),
+                        (2, 'Livros 2026', '2026-01-01', '2026-12-31', 1, 1);
+             INSERT INTO funds (id, budget_id, code, code_key, name, allocated, access,
+                 owner_id)
+                 VALUES (1, 1, 'LIV', 'liv', 'Livros', 0, 'anyone', NULL),
+                        (2, 1, 'REV', 'rev', 'Revistas', 0, 'anyone', NULL),
+                        (3, 1, 'RES', 'res', 'Reserva', 0, 'owner', {owner}),
+                        (4, 2, 'ANT', 'ant', 'Antigo', 0, 'anyone', NULL);
+             INSERT INTO baskets (id, vendor_id, name, created_on, closed_on, standing)
+                 VALUES (1, {alfa}, 'Cesta 1', '2027-01-02', '2027-01-03', 0),
+                        (2, {alfa}, 'Cesta permanente', '2027-01-02', NULL, 1),
+                        (3, {beta}, 'Cesta 3', '2027-01-02', '2027-01-03', 0);
+             INSERT INTO invoices (id, vendor_id, number, number_key, closed_on)
+                 VALUES (1, {alfa}, 'NF 1', 'nf 1', NULL),
+                        (2, {alfa}, 'NF 2', 'nf 2', '2027-01-04'),
+                        (3, {beta}, 'NF 3', 'nf 3', NULL);",
+            owner = owner.0,
+            alfa = alfa.0,
+            beta = beta.0,
+        ))
+        .unwrap();
+    Library {
+        dir,
+        store,
+        receiver,
+        clerk,
+        alfa,
+    }
+}
+
+fn receipt(line: i64, line_version: i64, copies: u16, price: &str) -> LineReceipt {
+    LineReceipt {
+        line: LineId(line),
+        line_version,
+        invoice: InvoiceId(1),
+        invoice_version: 1,
+        copies,
+        received_on: date(2027, 1, 5),
+        fund: FundId(1),
+        price: ReceiptPrice::Local(amount(price)),
+        tax_rate: rate(1_200),
+        replacement: amount("33.33"),
+        note: String::new(),
+        rounding: PriceRounding::Exact,
+    }
+}
+
+fn millionths(text: &str) -> String {
+    amount(text).millionths().to_string()
+}
+
+#[test]
+fn receiving_two_copies_then_three_splits_the_line_then_receives_it() {
+    let library = library();
+    library.line(1, 1, 5, false);
+    // Koha's input 2, receipt 1: 2 of 5 at the offered 29.99.
+    let first = library.received(receipt(1, 1, 2, "29.99"));
+    let split = first.split.unwrap();
+    assert_eq!(first.line, (LineId(1), 2));
+    assert_eq!(
+        library.stored(LineId(1)),
+        [
+            "3".to_owned(),
+            "0".to_owned(),
+            "partial".to_owned(),
+            "1".to_owned(),
+            millionths("29.99"),
+            millionths("33.5888"),
+            millionths("29.99"),
+            "-".to_owned(),
+            "-".to_owned(),
+            millionths("10.79892"),
+            millionths("29.99"),
+            "-".to_owned(),
+            "-".to_owned(),
+            "-".to_owned(),
+        ]
+    );
+    assert_eq!(
+        library.stored(split),
+        [
+            "2".to_owned(),
+            "2".to_owned(),
+            "complete".to_owned(),
+            "1".to_owned(),
+            millionths("29.99"),
+            millionths("33.5888"),
+            millionths("29.99"),
+            "1200".to_owned(),
+            millionths("7.1976"),
+            millionths("7.19928"),
+            millionths("29.99"),
+            "-".to_owned(),
+            "1".to_owned(),
+            "1".to_owned(),
+        ]
+    );
+    // Receipt 2: the 3 left, so the line itself is received.
+    let second = library.received(receipt(1, 2, 3, "29.99"));
+    assert_eq!(second.split, None);
+    let stored = library.stored(LineId(1));
+    assert_eq!(stored[..4], ["3", "3", "complete", "1"]);
+    assert_eq!(
+        stored[7..10],
+        ["1200", &millionths("10.7964"), &millionths("10.79892")]
+    );
+    assert_eq!(stored[13], "1");
+}
+
+#[test]
+fn another_price_fund_and_rate_go_to_the_copies_received() {
+    let library = library();
+    library.line(1, 1, 4, false);
+    // Koha's input 3: 1 copy at 31.07, tax 0.05, on another fund; then 3 at 30.01, 0.2.
+    let first = library.received(LineReceipt {
+        fund: FundId(2),
+        tax_rate: rate(500),
+        ..receipt(1, 1, 1, "31.07")
+    });
+    let split = library.stored(first.split.unwrap());
+    assert_eq!(
+        split[..7],
+        [
+            "1",
+            "1",
+            "complete",
+            "2",
+            &millionths("31.07"),
+            &millionths("32.6235"),
+            &millionths("31.07")
+        ]
+    );
+    assert_eq!(
+        split[7..10],
+        ["500", &millionths("1.5535"), &millionths("3.59964")]
+    );
+    // The copies still awaited stay on the line's fund.
+    assert_eq!(library.stored(LineId(1))[3], "1");
+    library.received(LineReceipt {
+        tax_rate: rate(2_000),
+        ..receipt(1, 2, 3, "30.01")
+    });
+    let stored = library.stored(LineId(1));
+    assert_eq!(
+        stored[4..9],
+        [
+            millionths("30.01"),
+            millionths("36.012"),
+            millionths("30.01"),
+            "2000".to_owned(),
+            millionths("18.006")
+        ]
+    );
+}
+
+#[test]
+fn a_price_in_another_currency_is_converted_and_kept() {
+    let library = library();
+    library.line(1, 1, 2, true);
+    let usd = CurrencyCode::parse("USD").unwrap();
+    // Koha's input 6: 20 at 5.12345 is 102.47.
+    let first = library.received(LineReceipt {
+        price: ReceiptPrice::Foreign {
+            amount: amount("20"),
+            currency: usd,
+        },
+        ..receipt(1, 1, 1, "0")
+    });
+    let split = library.stored(first.split.unwrap());
+    assert_eq!(
+        split[4..12],
+        [
+            millionths("102.47"),
+            millionths("114.7664"),
+            millionths("102.47"),
+            "1200".to_owned(),
+            millionths("12.2964"),
+            millionths("12"),
+            millionths("20"),
+            "USD".to_owned()
+        ]
+    );
+    // The line awaiting its copy keeps the invoice price too, as Koha's does.
+    assert_eq!(
+        library.stored(LineId(1))[10..12],
+        [millionths("20"), "USD".to_owned()]
+    );
+    // The active currency, an archived one and an unknown one are not another currency.
+    for code in ["BRL", "EUR", "JPY"] {
+        let refused = library.receive(LineReceipt {
+            price: ReceiptPrice::Foreign {
+                amount: amount("19.5"),
+                currency: CurrencyCode::parse(code).unwrap(),
+            },
+            ..receipt(1, 2, 1, "0")
+        });
+        assert!(matches!(
+            refused,
+            Err(InvoicesError::Refused(InvoiceChangeRefusal::NotForeign))
+        ));
+    }
+}
+
+#[test]
+fn a_standing_line_is_split_on_every_receipt() {
+    let library = library();
+    library.line(1, 2, 1, false);
+    library
+        .connection()
+        .execute("UPDATE order_lines SET status = 'new', estimated_tax_excluded = 23957500, tax_rate = 1234 WHERE id = 1", [])
+        .unwrap();
+    let first = library.received(LineReceipt {
+        tax_rate: rate(1_234),
+        ..receipt(1, 1, 2, "23.95")
+    });
+    let line = library.stored(LineId(1));
+    assert_eq!(line[..3], ["1", "0", "partial"]);
+    // Koha's input 10: the line's tax value on ordering for its one copy.
+    assert_eq!(line[9], millionths("2.956356"));
+    let split = library.stored(first.split.unwrap());
+    // Quantity 1, as every line of a standing basket; the copies in the received count.
+    assert_eq!(split[..3], ["1", "2", "complete"]);
+    assert_eq!(
+        split[8..10],
+        [millionths("5.91086"), millionths("5.912711")]
+    );
+    let second = library.received(LineReceipt {
+        tax_rate: rate(1_234),
+        ..receipt(1, 2, 5, "24.99")
+    });
+    assert_ne!(second.split, first.split);
+    assert_eq!(library.stored(second.split.unwrap())[..2], ["1", "5"]);
+}
+
+#[test]
+fn a_receipt_is_refused_before_anything_is_written() {
+    let library = library();
+    library.line(1, 1, 3, false);
+    library.line(2, 3, 3, false);
+    let refused = |receipt: LineReceipt| match library.receive(receipt) {
+        Err(InvoicesError::Refused(refusal)) => refusal,
+        other => panic!("expected a refusal, got {other:?}"),
+    };
+    assert_eq!(
+        refused(receipt(1, 1, 4, "29.99")),
+        InvoiceChangeRefusal::Receipt(ReceiptRefusal::TooMany { most: 3 })
+    );
+    assert_eq!(
+        refused(receipt(1, 1, 0, "29.99")),
+        InvoiceChangeRefusal::Receipt(ReceiptRefusal::NoCopies)
+    );
+    assert_eq!(
+        refused(receipt(1, 7, 1, "29.99")),
+        InvoiceChangeRefusal::LineStale
+    );
+    assert_eq!(
+        refused(receipt(9, 1, 1, "29.99")),
+        InvoiceChangeRefusal::UnknownLine(LineId(9))
+    );
+    // Beta's line into Alfa's invoice.
+    assert_eq!(
+        refused(receipt(2, 1, 1, "29.99")),
+        InvoiceChangeRefusal::OtherVendor
+    );
+    // A closed invoice, and one closed since it was read.
+    assert_eq!(
+        refused(LineReceipt {
+            invoice: InvoiceId(2),
+            ..receipt(1, 1, 1, "29.99")
+        }),
+        InvoiceChangeRefusal::InvoiceClosed
+    );
+    assert_eq!(
+        refused(LineReceipt {
+            invoice_version: 3,
+            ..receipt(1, 1, 1, "29.99")
+        }),
+        InvoiceChangeRefusal::Stale
+    );
+    // Funds the receiver may not use, or in a locked budget.
+    assert_eq!(
+        refused(LineReceipt {
+            fund: FundId(3),
+            ..receipt(1, 1, 1, "29.99")
+        }),
+        InvoiceChangeRefusal::FundNotYours
+    );
+    assert_eq!(
+        refused(LineReceipt {
+            fund: FundId(4),
+            ..receipt(1, 1, 1, "29.99")
+        }),
+        InvoiceChangeRefusal::FundClosed
+    );
+    assert_eq!(
+        refused(LineReceipt {
+            note: "n".repeat(2_001),
+            ..receipt(1, 1, 1, "29.99")
+        }),
+        InvoiceChangeRefusal::NoteTooLong
+    );
+    assert_eq!(library.version(1), 1);
+    // A new line of a basket that is not standing does not wait.
+    library
+        .connection()
+        .execute("UPDATE order_lines SET status = 'new' WHERE id = 1", [])
+        .unwrap();
+    assert_eq!(
+        refused(receipt(1, 1, 1, "29.99")),
+        InvoiceChangeRefusal::Receipt(ReceiptRefusal::NotAwaited)
+    );
+}
+
+#[test]
+fn an_invoice_with_received_lines_stays_and_a_merge_takes_them() {
+    let library = library();
+    library.line(1, 1, 3, false);
+    library.received(receipt(1, 1, 3, "29.99"));
+    let change = |command| library.store.change_invoices(library.clerk, command);
+    let deleted = change(InvoiceCommand::Delete {
+        id: InvoiceId(1),
+        row_version: 1,
+    });
+    assert!(
+        matches!(
+            deleted,
+            Err(InvoicesError::Refused(InvoiceChangeRefusal::HasLines(1)))
+        ),
+        "{deleted:?}"
+    );
+    library
+        .connection()
+        .execute(
+            "INSERT INTO invoices (id, vendor_id, number, number_key) VALUES (4, ?1, 'NF 4', 'nf 4')",
+            [library.alfa.0],
+        )
+        .unwrap();
+    let merged = change(InvoiceCommand::Merge {
+        id: InvoiceId(4),
+        row_version: 1,
+        header: InvoiceHeader {
+            invoice: elzevir_domain::acquisitions::invoice::InvoiceDraft {
+                number: "NF 4".to_owned(),
+                ..Default::default()
+            },
+            shipping_fund: None,
+        },
+        others: vec![(InvoiceId(1), 1)],
+    });
+    assert!(merged.is_ok(), "{merged:?}");
+    assert_eq!(library.stored(LineId(1))[13], "4");
+}
