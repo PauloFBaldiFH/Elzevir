@@ -878,3 +878,36 @@ pub(crate) async fn check_isbn_field(
     }
     Json(answer).into_response()
 }
+
+/// Review one serial identifier without loading or modifying an Instance.
+pub(crate) async fn check_issn_field(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    typed: String,
+) -> Result<impl IntoResponse, StatusCode> {
+    use elzevir_app::editing::{IssnReview, review_issn};
+    use serde_json::json;
+
+    authorize(&state, &headers)?;
+    let t = &state.inner.i18n;
+    let answer = match review_issn(&typed) {
+        IssnReview::Clear => json!({}),
+        IssnReview::Placeholder => json!({"note": t.get("edit-issn-placeholder")}),
+        IssnReview::Invalid => json!({"error": t.get("edit-error-issn")}),
+        IssnReview::Mismatch {
+            entered,
+            expected,
+            candidate,
+        } => json!({
+            "error": t.get_texts("edit-issn-review", &[
+                ("entered", &entered),
+                ("expected", &expected.to_string()),
+                ("candidate", &candidate),
+            ])
+        }),
+    };
+    Ok((
+        [(axum::http::header::CACHE_CONTROL, "private, no-store")],
+        Json(answer),
+    ))
+}

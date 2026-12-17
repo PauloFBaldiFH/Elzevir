@@ -867,6 +867,8 @@ edit-isbn-review = Invalid ISBN { $entered }. If the preceding digits are correc
 edit-isbn-converted = Converted from the ISBN-10 { $isbn10 }.
 edit-isbn-ten = ISBN-10: { $isbn10 }
 edit-error-issn = This ISSN is not valid: check the digits.
+edit-issn-review = Invalid ISSN { $entered }. If the first seven digits are correct, the check character is { $expected }. Compare { $candidate } with the full number on the serial.
+edit-issn-placeholder = 0000-0000 is a placeholder. Check the ISSN on the serial.
 edit-error-class = Choose classes of this entity from the list.
 
 ## Editing in the focused block

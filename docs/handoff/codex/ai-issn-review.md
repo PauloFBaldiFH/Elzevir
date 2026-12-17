@@ -10,9 +10,12 @@ The import and edit paths share is_issn. No open PR overlaps.
 Handoff 5e90d3a6. Documented the behavior, moved the unchanged ISBN test
 into the identifier suite and added HTTP and Chromium cases. Chromium timed
 out waiting for the ISSN response against the previous binary.
+Contract and tests 10a3c6dc. Both HTTP cases returned 404 before implementation.
+Added one shared checksum calculation, field review, bounded endpoint,
+per-row cancellation, translated messages and compatibility coverage.
 
 ## Next
-Confirm the HTTP failure, implement and verify both consumers.
+Verify workspace, Chromium and both consumers.
 Check the latest main before removing this handoff.
 
 ## Decisions
