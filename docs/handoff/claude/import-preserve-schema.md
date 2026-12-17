@@ -1,4 +1,4 @@
-# Handoff: claude/import-preserve-schema
+# Handoff: claude/import-preserve-schema (and claude/import-preserve-project)
 
 ## Goal
 
@@ -17,10 +17,13 @@ check passing. Nothing writes to the tables yet.
   drop both tables; schema test
   `migration_196_keeps_import_lineage_as_long_as_the_record`.
 - Removed `docs/handoff/claude/import-preserve-adr.md`.
+- Branch `claude/import-preserve-project` (stacked on this one): each
+  `ProjectedRow` carries `row_sha256` (JSON array of every cell, untrimmed)
+  and `preserved` (non-blank `preserve` cells as `[header, value]`).
 
 ## Next
 
-1. Writer (next pull request): in `crates/elzevir-store/src/recipe_catalog.rs`,
+1. Writer (after `claude/import-preserve-project`): in `crates/elzevir-store/src/recipe_catalog.rs`,
    open or reuse the activity for the cursor, insert a source row for each
    `new` and `matched` row, end the activity on the member's last page,
    AdminMetadata on created Instances, `differs` reason from `row_sha256`.

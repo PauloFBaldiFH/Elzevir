@@ -5,7 +5,12 @@
 //! `import-recipe.md`, Writing a recipe; ADR 0016). Each row goes through
 //! the same description mapping as the rehearsal, so a row that rehearsed
 //! as valid builds the record that is written, and carries the identity
-//! its primary key gives it. Nothing here reads or writes the catalog.
+//! its primary key gives it. Step 4m adds what the import keeps about the
+//! row (spec `import-recipe.md`, Keeping preserved cells and lineage,
+//! point 2): the digest of the row as read and its `preserve` cells.
+//! Nothing here reads or writes the catalog.
+use sha2::{Digest, Sha256};
+
 use super::rehearse::{present, values};
 use super::{Column, Member, PRESERVE, Recipe, RecipeError, Status};
 use crate::catalog::NewRecord;
@@ -58,6 +63,13 @@ pub struct ProjectedRow {
     pub external_id: String,
     /// The Work and Instance the row describes.
     pub record: NewRecord,
+    /// SHA-256 of the row as read: the JSON array of every cell, in column
+    /// order, before transformations. A re-import compares it to tell a
+    /// changed source from a local edit.
+    pub row_sha256: String,
+    /// The non-blank cells of `preserve` columns, as read, as
+    /// `[header, value]` pairs in column order.
+    pub preserved: Vec<[String; 2]>,
 }
 
 /// A complete recipe compiled once for its subject member.
@@ -68,7 +80,8 @@ pub struct Projector<'r> {
     key: &'r [usize],
     mapping: DescriptionMapping,
     targets: Vec<String>,
-    preserved: usize,
+    /// Zero-based positions of the `preserve` columns, in column order.
+    preserved: Vec<usize>,
 }
 
 impl<'r> Projector<'r> {
@@ -102,7 +115,11 @@ impl<'r> Projector<'r> {
             subject,
             key,
             mapping,
-            preserved: names.iter().filter(|name| *name == PRESERVE).count(),
+            preserved: decisions
+                .iter()
+                .filter(|decision| decision.target == PRESERVE)
+                .filter_map(|decision| decision.position.checked_sub(1))
+                .collect(),
             targets: names.into_iter().filter(|name| name != PRESERVE).collect(),
         })
     }
@@ -119,10 +136,11 @@ impl<'r> Projector<'r> {
         &self.targets
     }
 
-    /// Subject columns marked `preserve`, which version 1 does not write.
+    /// Subject columns marked `preserve`, kept with the record, not written
+    /// into its description.
     #[must_use]
     pub fn preserved_columns(&self) -> usize {
-        self.preserved
+        self.preserved.len()
     }
 
     /// Members other than the subject, which version 1 does not write.
@@ -181,7 +199,22 @@ impl<'r> Projector<'r> {
             row,
             external_id,
             record,
+            row_sha256: row_sha256(cells),
+            preserved: self.preserved_cells(cells),
         }))
+    }
+
+    /// The non-blank cells of the `preserve` columns, untouched.
+    fn preserved_cells(&self, cells: &[String]) -> Vec<[String; 2]> {
+        let columns = &self.subject.columns;
+        self.preserved
+            .iter()
+            .filter_map(|&index| {
+                let cell = cells.get(index)?;
+                let column = columns.get(index)?;
+                (!cell.trim().is_empty()).then(|| [column.header.clone(), cell.clone()])
+            })
+            .collect()
     }
 
     /// The key's `[header, value]` pairs in key order, each value read as
@@ -201,4 +234,12 @@ impl<'r> Projector<'r> {
         // An array of string pairs serializes the same way every time.
         serde_json::to_string(&pairs).ok()
     }
+}
+
+/// SHA-256 of a row as read, over the JSON array of its cells.
+fn row_sha256(cells: &[String]) -> String {
+    // A list of strings always serializes; the fallback is never reached
+    // and would still give a fixed digest.
+    let canonical = serde_json::to_vec(cells).unwrap_or_default();
+    format!("{:x}", Sha256::digest(canonical))
 }
