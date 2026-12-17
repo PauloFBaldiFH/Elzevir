@@ -73,10 +73,21 @@ def exercise_late_start(binary, output, root):
                 term.wait_for("Último pedido local · Concluído")
                 term.wait_for(f"Próxima · {tomorrow} 00:00")
                 capture(term, output, "agenda-recuperada-80x24")
-                operations("policy", "--disable-daily")
+                operations("policy", "--disable-daily", "--keep", "1")
                 term.wait_for("Sem agenda diária")
                 assert not term.contains("Próxima ·")
                 term.wait_for("Último pedido local · Concluído")
+                term.wait_for("Cópias mantidas: 1")
+                previous = folder / f"elzevir-{manual}.elzevir.zst"
+                assert previous.is_file()
+                unowned = folder / f"elzevir-{secrets.token_hex(16)}.elzevir.zst"
+                unowned.write_bytes(b"not in the ownership catalog")
+                newest = json.loads(cli("backup", "now", "--config", config))["id"]
+                wait_for(lambda: jobs()[-1]["state"] == "completed", "retention after a new backup")
+                assert [job["id"] for job in jobs()] == [failed_id, manual, newest]
+                assert not previous.exists()
+                assert unowned.read_bytes() == b"not in the ownership catalog"
+                cli("backup", "verify", "--input", folder / f"elzevir-{newest}.elzevir.zst")
         finally:
             if term:
                 term.close()
@@ -86,7 +97,7 @@ def exercise_late_start(binary, output, root):
         if attempt == 0:
             folder.rename(root / "preserved-file")
     assert (root / "preserved-file").read_bytes() == b"unrelated operator file"
-    print("Late start, failure, restart, no duplicate, manual recovery and pause OK.")
+    print("Late start, failure, restart, no duplicate, manual recovery, pause and retention OK.")
 
 
 def exercise_existing_connection(program, root, data, config, cli, term, output):

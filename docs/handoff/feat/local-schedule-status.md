@@ -8,9 +8,11 @@ Show when the local daily backup is next eligible and what happened to the last 
 
 Inspected the worker, policy, history, CLI and live panel. The history has a durable calendar claim but no reliable distinction between manual and daily local requests. The specification is in cab78907. Draft PR #1157 now includes the forecast, latest local result, calendar and terminal tests and a live late-start scenario.
 
+The calendar, IPC and terminal tests passed. Live Linux tests verified late startup, a blocked backup folder, restart, manual recovery, pause and retention of the newest owned archive and an unrelated file. A stale plan edit was refused. The legacy disk alias reported a failed transfer with an intact verified local archive. The README change on main invalidated the installation link in docs/operations.md. Pointing to the new heading fixes the documentation check.
+
 ## Next
 
-Verify calendar and terminal tests, run the live failure and restart scenario, run the checks, remove this file and mark the PR ready.
+Finish workspace checks including the skipped-date and invalid policy tests. Remove this file and mark the PR ready.
 
 ## Decisions
 

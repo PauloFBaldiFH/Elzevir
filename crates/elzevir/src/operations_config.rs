@@ -54,6 +54,7 @@ impl Policy {
     ) -> Option<elzevir_panel::DailyRun> {
         use elzevir_panel::DailyRun;
         let daily = self.daily.as_ref()?;
+        self.validate().ok()?;
         let zone = jiff::tz::TimeZone::get(&daily.time_zone).ok()?;
         if self.due(now, last).is_some() {
             return Some(DailyRun::Due);
@@ -190,6 +191,14 @@ mod tests {
             expected("2026-11-02T01:30")
         );
         assert_eq!(Policy::default().next(second, None), None);
+        policy.daily.as_mut().unwrap().time_zone = "Pacific/Apia".into();
+        assert_eq!(
+            policy.next(at("2011-12-29T22:00:00Z"), date("2011-12-29")),
+            expected("2011-12-31T01:30")
+        );
+        policy.daily.as_mut().unwrap().minute = 60;
+        assert_eq!(policy.next(second, None), None);
+        policy.daily.as_mut().unwrap().minute = 30;
         policy.daily.as_mut().unwrap().time_zone = "Invalid/Zone".into();
         assert_eq!(policy.next(second, None), None);
     }
