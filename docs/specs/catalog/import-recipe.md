@@ -257,7 +257,10 @@ member.
    batches need. The confirmation records the actor in `audit_log`.
 8. **CLI.** `elzevir import recipe --data-dir DIR --operator N --write ID
    REVISION FILE` prints the preview and its stamp as JSON; adding
-   `--approve STAMP` confirms the page. Without `--write` the command
+   `--approve STAMP` confirms the page. `--match isbn|issn|none` sets the
+   rule and `--create-anyway` creates a record on a match; both are part of
+   what the stamp covers, so they are repeated with `--approve`. A review
+   after the last page is refused. Without `--write` the command
    rehearses, as in step 4k.
 9. **Staff.** The recipe page of an offerable recipe has a "Write to
    catalog" step with the matching choice, the outcome counts, the

@@ -264,6 +264,8 @@ pub enum BatchCommand {
     Inspect(String, u64, String, super::inspection::Request),
     /// Check and rehearse an import recipe against a reviewable source set.
     Recipe(String, u64, Box<super::recipe::Recipe>),
+    /// Review, or with a stamp confirm, the next page a recipe writes.
+    RecipeWrite(String, u64, Box<super::recipe::write::WriteRequest>),
     /// Read the canonical recipe last rehearsed against a batch.
     StoredRecipe(String),
     /// Review typed source dependencies within a selected member.
@@ -351,6 +353,8 @@ pub enum BatchReply {
     Inspection(Box<SourceReview<InspectedMember>>),
     /// A recipe's rehearsal against the source set.
     Recipe(Box<SourceReview<RecipeReview>>),
+    /// The next page a recipe writes, or the page it just wrote.
+    RecipeWrite(Box<super::recipe::write::PageReview>),
     /// Canonical bytes of the recipe last rehearsed against a batch.
     StoredRecipe(Vec<u8>),
     /// Reviewed dependencies of a mixed source.

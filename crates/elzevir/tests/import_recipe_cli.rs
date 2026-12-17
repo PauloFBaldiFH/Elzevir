@@ -1,0 +1,189 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//! The CLI reviews and confirms the pages a recipe writes (spec
+//! `import-recipe.md`, Writing a recipe, point 8).
+#![expect(
+    clippy::unwrap_used,
+    reason = "test fixtures, CLI processes and database setup must succeed"
+)]
+
+use std::fs;
+use std::path::Path;
+use std::process::{Command, Output};
+
+use elzevir_app::import::recipe::Engine;
+use elzevir_store::{ElzevirHandler, ElzevirStore, StoreConfig};
+use serde_json::{Value, json};
+
+/// Every permission Staff requires to inventory mixed sources.
+const MIXED: [&str; 4] = ["staff_interface", "cataloguing", "patrons", "circulation"];
+
+/// Fictional catalog rows; the second has no ISBN.
+const MEMBER: &str = "id,titulo,isbn\n1,Dom Casmurro,9780306406157\n2,Iracema,\n";
+
+fn command(data: &Path, operator: &str, step: &str) -> Command {
+    let mut command = Command::new(env!("CARGO_BIN_EXE_elzevir"));
+    command
+        .args(["import", step, "--data-dir"])
+        .arg(data)
+        .args(["--operator", operator]);
+    command
+}
+
+fn success(output: &Output) -> Value {
+    assert!(output.status.success(), "{output:?}");
+    serde_json::from_slice(&output.stdout).unwrap()
+}
+
+fn refusal(output: &Output, message: &str) {
+    assert_eq!(output.status.code(), Some(1), "{output:?}");
+    assert!(
+        String::from_utf8_lossy(&output.stderr).contains(message),
+        "{output:?}"
+    );
+}
+
+fn staff_account(data: &Path, id: i64, permissions: &[&str]) {
+    drop(
+        ElzevirStore::open(
+            &data.join("elzevir.db"),
+            &StoreConfig::default(),
+            ElzevirHandler,
+        )
+        .unwrap(),
+    );
+    let db = rusqlite::Connection::open(data.join("elzevir.db")).unwrap();
+    db.execute(
+        "INSERT INTO staff_accounts (id, login, password_hash) VALUES (?1, ?2, 'x')",
+        rusqlite::params![id, format!("cli-{id}")],
+    )
+    .unwrap();
+    for permission in permissions {
+        db.execute(
+            "INSERT INTO staff_permissions VALUES (?1, ?2)",
+            rusqlite::params![id, permission],
+        )
+        .unwrap();
+    }
+}
+
+/// Stages the member and writes a complete recipe for it; returns the
+/// batch id and the recipe path.
+fn staged(data: &Path, sources: &Path) -> (String, std::path::PathBuf) {
+    let member = sources.join("obras.csv");
+    fs::write(&member, MEMBER).unwrap();
+    let output = command(data, "7", "stage-set")
+        .args(["--origin", "library"])
+        .arg(&member)
+        .output()
+        .unwrap();
+    assert!(output.status.success(), "{output:?}");
+    let text = String::from_utf8(output.stdout).unwrap();
+    let batch = text.split_whitespace().nth(1).unwrap().to_owned();
+    let manifest: Value = serde_json::from_str(text.lines().nth(1).unwrap()).unwrap();
+    let recipe = json!({
+        "recipe": "elzevir-import",
+        "version": 1,
+        "engine": Engine::current(),
+        "source": {"members": [{
+            "sha256": manifest.pointer("/members/0/sha256"),
+            "reader": "columns-csv",
+            "columns": [
+                {"position": 1, "header": "id"},
+                {"position": 2, "header": "titulo"},
+                {"position": 3, "header": "isbn"}
+            ],
+            "primary_key": [1]
+        }]},
+        "mapping": {"subject": 1, "columns": [
+            {"position": 1, "target": "preserve"},
+            {"position": 2, "target": "Work.title"},
+            {"position": 3, "target": "Instance.catalog.isbn"}
+        ]}
+    });
+    let path = sources.join("recipe.json");
+    fs::write(&path, serde_json::to_vec(&recipe).unwrap()).unwrap();
+    (batch, path)
+}
+
+fn write(data: &Path, operator: &str, batch: &str, recipe: &Path, extra: &[&str]) -> Output {
+    command(data, operator, "recipe")
+        .arg("--write")
+        .args(extra)
+        .args([batch, "1"])
+        .arg(recipe)
+        .output()
+        .unwrap()
+}
+
+#[test]
+fn cli_reviews_then_confirms_a_recipe_page() {
+    let dir = tempfile::tempdir().unwrap();
+    let sources = tempfile::tempdir().unwrap();
+    let data = dir.path();
+    staff_account(data, 7, &MIXED);
+    let (batch, recipe) = staged(data, sources.path());
+
+    let review = success(&write(data, "7", &batch, &recipe, &[]));
+    assert_eq!(review["review"]["counts"]["new"], 2);
+    assert_eq!(review["review"]["counts"]["preserved_columns"], 1);
+    assert_eq!(review["review"]["page"]["total"], 2);
+    assert_eq!(review["review"]["choice"]["rule"], "isbn");
+    assert!(review.get("written").is_none());
+    let stamp = review["stamp"].as_str().unwrap().to_owned();
+
+    // A stamp the review did not print confirms nothing.
+    refusal(
+        &write(data, "7", &batch, &recipe, &["--approve", "0000"]),
+        "review changed",
+    );
+    // Another matching choice is another page.
+    refusal(
+        &write(
+            data,
+            "7",
+            &batch,
+            &recipe,
+            &["--match", "none", "--approve", &stamp],
+        ),
+        "review changed",
+    );
+
+    let written = success(&write(data, "7", &batch, &recipe, &["--approve", &stamp]));
+    assert_eq!(written["written"], json!({"created": 2, "bound": 2}));
+    assert_eq!(written["review"]["page"]["committed"], 2);
+
+    let db = rusqlite::Connection::open(data.join("elzevir.db")).unwrap();
+    let identities: i64 = db
+        .query_row(
+            "SELECT count(*) FROM import_identities WHERE system = 'tabular.key'",
+            [],
+            |row| row.get(0),
+        )
+        .unwrap();
+    assert_eq!(identities, 2);
+    let actor: i64 = db
+        .query_row(
+            "SELECT actor FROM audit_log WHERE kind = 'recipe.import'",
+            [],
+            |row| row.get(0),
+        )
+        .unwrap();
+    assert_eq!(actor, 7);
+
+    // Every row is written, so there is no next page to review.
+    refusal(&write(data, "7", &batch, &recipe, &[]), "outside");
+}
+
+#[test]
+fn cli_refuses_recipe_writing_without_source_access() {
+    let dir = tempfile::tempdir().unwrap();
+    let sources = tempfile::tempdir().unwrap();
+    let data = dir.path();
+    staff_account(data, 7, &MIXED);
+    staff_account(data, 8, &["staff_interface", "cataloguing"]);
+    let (batch, recipe) = staged(data, sources.path());
+    refusal(
+        &write(data, "8", &batch, &recipe, &[]),
+        "inaccessible batch",
+    );
+}
