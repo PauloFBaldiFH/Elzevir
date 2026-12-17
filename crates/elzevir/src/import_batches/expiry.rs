@@ -9,6 +9,8 @@ use std::path::Path;
 use std::time::{Duration, SystemTime};
 
 use cap_std::fs::Dir;
+use elzevir_app::import::batches::BatchSummary;
+use jiff::Timestamp;
 
 use super::{
     Batch, Batches, LOCK, MANIFEST, READER_LOCK, RECIPE, ROOT, State, VERSION, io_error, load_json,
@@ -18,6 +20,17 @@ use crate::import_config::ImportRetention;
 
 /// Seconds in one day of retention.
 const DAY: u64 = 24 * 60 * 60;
+
+impl ImportRetention {
+    /// The retention that applies to this batch: source sets have their own.
+    fn days_for(self, batch: &Batch) -> u16 {
+        if batch.is_source_set() {
+            self.source_sets
+        } else {
+            self.batches
+        }
+    }
+}
 
 /// What the removal found past its retention.
 pub(crate) struct Expired {
@@ -35,6 +48,26 @@ impl Batches {
             return Ok(None);
         }
         Self::open_as(data, 0, false).map(Some)
+    }
+
+    /// Makes summaries carry the daily removal's date for this retention.
+    pub(crate) fn show_removal(&mut self, retention: ImportRetention) {
+        self.retention = Some(retention);
+    }
+
+    /// The batch's metadata, with the day the daily removal deletes it when one runs.
+    pub(crate) fn summary(&self, batch: &Batch) -> BatchSummary {
+        let mut summary = batch.summary();
+        summary.removal = self
+            .retention
+            .filter(|_| batch.state != State::Confirming)
+            .and_then(|retention| {
+                let dir = self.batch_dir(&batch.id).ok()?;
+                // Without a readable time the page shows no date rather than a wrong one.
+                let activity = last_activity(&dir).ok()?;
+                Timestamp::try_from(removal(activity, retention.days_for(batch))).ok()
+            });
+        summary
     }
 
     /// The batches whose last activity is at least their retention before `now`. A
@@ -58,11 +91,7 @@ impl Batches {
             let Ok(batch) = self.load_any(&dir, id) else {
                 continue;
             };
-            let days = if batch.is_source_set() {
-                retention.source_sets
-            } else {
-                retention.batches
-            };
+            let days = retention.days_for(&batch);
             if batch.state == State::Confirming || !past(last_activity(&dir)?, days, now) {
                 continue;
             }

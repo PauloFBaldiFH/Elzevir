@@ -142,6 +142,7 @@ pub(super) fn show_set(
     notice: Option<&'static str>,
 ) -> Response {
     let t = session.translations(state);
+    let removal = super::removal_notice(state, t, batch.removal);
     let members = set
         .members
         .into_iter()
@@ -171,6 +172,7 @@ pub(super) fn show_set(
             set.origin,
             set.archive_sha256,
             members,
+            removal,
         ),
         StatusCode::OK,
         notice,

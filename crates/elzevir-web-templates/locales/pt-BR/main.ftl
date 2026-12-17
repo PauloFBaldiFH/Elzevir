@@ -100,6 +100,7 @@ import-progress = Progresso do envio
 import-drafts = Seus lotes preparados
 import-drafts-back = Voltar aos seus lotes
 import-revision = Revisão
+import-removal = Será removido em { $date } se ninguém mexer nele até lá
 import-recipe = Receita de edição
 import-recipe-help = Use os números dos registros no arquivo de origem. Omita record para aplicar uma edição ao lote inteiro. A receita também aceita exclusões, opções de casamento e aceite explícito de exemplares sem código de barras.
 import-recipe-example = Exemplo de receita para editar um título

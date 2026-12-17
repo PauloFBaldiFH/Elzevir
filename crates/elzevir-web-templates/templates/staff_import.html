@@ -63,7 +63,7 @@
     </form>{% endif %}{% if !batches.is_empty() %}
     <h2>{{ t.get("import-drafts") }}</h2>
     <ul>{% for batch in batches %}
-      <li><a href="/equipe/acervo/importar/{{ batch.id }}">{{ batch.label }} · {{ batch.id }}</a></li>
+      <li><a href="/equipe/acervo/importar/{{ batch.id }}">{{ batch.label }} · {{ batch.id }}</a>{% if let Some(removal) = batch.removal %} · {{ removal }}{% endif %}</li>
     {% endfor %}</ul>
     {% endif %}
     {% if !receipts.is_empty() %}
@@ -72,7 +72,8 @@
       <li><a href="/equipe/acervo/importar/{{ id }}/resultado">{{ t.get("import-result") }} · {{ id }}</a></li>
     {% endfor %}</ul>
     {% endif %}
-  {% when ImportView::Sources with (id, revision, origin, archive_sha256, members) %}
+  {% when ImportView::Sources with (id, revision, origin, archive_sha256, members, removal) %}
+    {% if let Some(removal) = removal %}<p>{{ removal }}</p>{% endif %}
     {% if let Some(digest) = archive_sha256 %}<p>{{ t.get("import-source-parent") }} · <code>{{ digest }}</code></p>{% endif %}
     <table>
       <caption>{{ t.get("import-source-set") }} · {{ origin }}</caption>
@@ -310,7 +311,8 @@
     </table><a href="/equipe/acervo/importar">{{ t.get("import-drafts-back") }}</a>
   {% when ImportView::Draft with (draft) %}
     <p><a href="/equipe/acervo/importar">{{ t.get("import-drafts-back") }}</a></p>
-    <p>{{ draft.link.label }} · {{ t.get("import-revision") }} {{ draft.revision }}</p>
+    <p>{{ draft.link.label }} · {{ t.get("import-revision") }} {{ draft.revision }}</p>{% if let Some(removal) = draft.link.removal %}
+    <p>{{ removal }}</p>{% endif %}
     {% if !draft.archive_members.is_empty() %}
     <form action="/equipe/acervo/importar/{{ draft.link.id }}/conjunto" method="post">
       <input type="hidden" name="csrf" value="{{ csrf }}">

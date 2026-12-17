@@ -144,6 +144,9 @@ pub struct BatchSummary {
     pub format: String,
     /// Format explicitly selected by the operator.
     pub selected: Option<ImportFormat>,
+    /// When the daily removal deletes the batch if nobody touches it before then.
+    /// `None` once confirmation began, or where no removal runs (the command line).
+    pub removal: Option<jiff::Timestamp>,
 }
 
 /// Results of applying the recipe and inspecting a catalog snapshot.

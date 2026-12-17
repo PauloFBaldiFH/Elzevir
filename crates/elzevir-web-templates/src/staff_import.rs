@@ -131,7 +131,15 @@ pub enum ImportView {
     /// Upload and list of the operator's drafts.
     Home(Vec<ImportBatchLink>, Vec<String>, ImportUpload, bool),
     /// Scoped member identities in a private batch.
-    Sources(String, u64, String, Option<String>, Vec<SourceMemberRow>),
+    /// The last field is the localized removal notice, when the daily removal runs.
+    Sources(
+        String,
+        u64,
+        String,
+        Option<String>,
+        Vec<SourceMemberRow>,
+        Option<String>,
+    ),
     /// Structural counts for a preserved source with its complete evidence.
     Inspection {
         /// Private batch identifier.
@@ -355,6 +363,8 @@ pub struct ImportBatchLink {
     pub id: String,
     /// Localized format and state.
     pub label: String,
+    /// Localized day the daily removal deletes the batch, when one runs.
+    pub removal: Option<String>,
 }
 
 /// Editable batch revision.

@@ -399,6 +399,12 @@ came from and the `preserve` cells no property received.
       removed, the source sets left because a review reads them, and the
       removals that failed.
     - Each batch page shows the date it will be removed.
+    - Implementation: the Staff draft page, the source set page and the
+      list of the operator's batches show "Removed on (date) if nobody
+      works on it before then", the date being the last activity plus the
+      retention, in the library's time zone. A batch whose confirmation
+      was interrupted shows no date, since the removal leaves it. The
+      command line shows none, since no daily removal runs there.
     - Staff with the source inventory permission can list every
       operator's staged batches, with owner, kind, size, last activity and
       removal date, and cancel any of them; the cancellation is recorded

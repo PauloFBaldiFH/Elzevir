@@ -69,19 +69,23 @@ check passing. Nothing writes to the tables yet.
   recipe write times), `import_service::remove_expired` and the daily run
   `import_expiry_run.rs` started beside the other background runs.
 
+- Branch `claude/import-preserve-removal-date` (stacked on the retention
+  branch): `BatchSummary::removal`, filled by `Batches::summary` once
+  `Batches::show_removal` is set from `WebImports::retention`; shown on
+  the draft page, the source set page and the batch list
+  (`import-removal` in both languages). The review snapshot masks the
+  date (`mask_removal` in `tests/staff_import.rs`).
+
 ## Next
 
-1. Retention, second pull request: the removal date on each batch page
-   (`expiry::removal` with `last_activity`), in Staff and in the CLI
-   view.
-2. Retention, third pull request: the all-operators list for staff with
+1. Retention, third pull request: the all-operators list for staff with
    the source inventory permission (owner, kind, size, last activity,
    removal date) and cancel recorded in `audit_log`.
-3. Paulo chose to create the `ignore` target (2026-12-17): add it to
+2. Paulo chose to create the `ignore` target (2026-12-17): add it to
    `validate_mapping`, `DescriptionMapping::compile` and the projector,
    map a sheet plan's `ignore` to it in `convert.rs`, and change the
    Staff hint and the recipe spec.
-4. Delete this file in the last pull request of the chain.
+3. Delete this file in the last pull request of the chain.
 
 ## Decisions
 

@@ -84,6 +84,8 @@ pub(crate) struct Batches {
     _lock: std::fs::File,
     institution: String,
     operator: u64,
+    /// Set where the daily removal runs, so summaries carry its date.
+    retention: Option<crate::import_config::ImportRetention>,
 }
 
 impl Batches {
@@ -132,6 +134,7 @@ impl Batches {
             _lock: lock,
             institution,
             operator,
+            retention: None,
         };
         batches.sweep_scratch();
         Ok(batches)
@@ -421,7 +424,7 @@ impl Batches {
             if let Some(id) = name.to_str()
                 && let Ok(batch) = self.load(id)
             {
-                batches.push(batch.summary());
+                batches.push(self.summary(&batch));
             }
         }
         batches.sort_unstable_by(|left, right| left.id.cmp(&right.id));
@@ -674,6 +677,7 @@ impl Batch {
             state: self.state,
             format: self.format.clone(),
             selected: self.selected,
+            removal: None,
         }
     }
 
