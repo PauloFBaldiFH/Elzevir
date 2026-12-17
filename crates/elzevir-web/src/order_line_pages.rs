@@ -128,7 +128,7 @@ fn status_text(t: &I18n, status: LineStatus) -> String {
 }
 
 /// What a basket's totals read from `line`.
-fn line_sum(line: &StoredLine) -> LineSum {
+pub(crate) fn line_sum(line: &StoredLine) -> LineSum {
     let stored = &line.prices.stored;
     LineSum {
         quantity: line.terms.quantity,

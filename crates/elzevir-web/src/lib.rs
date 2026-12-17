@@ -20,6 +20,7 @@ mod authority_unlink;
 mod authority_unused;
 mod authority_works;
 mod basket_deletion;
+mod basket_group_order;
 mod basket_groups;
 mod basket_order_mail;
 mod baskets;
@@ -1608,6 +1609,10 @@ fn basket_group_routes() -> Router<AppState> {
         .route(
             "/equipe/aquisicao/grupos/{id}/apagar",
             post(basket_groups::delete),
+        )
+        .route(
+            "/equipe/aquisicao/grupos/{id}/pdf",
+            get(basket_group_order::pdf),
         )
 }
 
