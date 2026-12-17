@@ -54,6 +54,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             if mode.as_deref() == Some("--work-languages") {
                 populate_work_languages(&db, items)?;
             }
+            if mode.as_deref() == Some("--role-filter") {
+                populate_work_roles(&db, items)?;
+            }
             if mode.as_deref() == Some("--language-filter") {
                 language_terms(&db)?;
                 db.execute_batch(
@@ -122,6 +125,7 @@ fn benchmark_mode() -> Option<String> {
                 | "--work-subjects"
                 | "--work-languages"
                 | "--language-filter"
+                | "--role-filter"
                 | "--agents"
                 | "--hubs"
         )
@@ -156,6 +160,9 @@ fn preview_query(mode: Option<&str>) -> &'static str {
         }
         Some("--language-filter") => {
             "SELECT has_items, count(*) FROM works_v1 WHERE has_any_language(work_id,1,2) GROUP BY has_items"
+        }
+        Some("--role-filter") => {
+            "SELECT has_items, count(*) FROM works_v1 WHERE has_any_role(work_id,1,2) GROUP BY has_items"
         }
         _ => QUERY,
     }
@@ -200,6 +207,22 @@ fn populate_subjects(db: &Connection, count: i64) -> rusqlite::Result<()> {
         [],
     )?;
     Ok(())
+}
+
+fn populate_work_roles(db: &Connection, count: i64) -> rusqlite::Result<()> {
+    // The first Work already exists. Give every Work two matching credits.
+    db.execute(
+        "WITH RECURSIVE seq(n) AS (VALUES(2) UNION ALL SELECT n+1 FROM seq WHERE n<?1)
+         INSERT INTO works(title) SELECT 'Synthetic' FROM seq",
+        [count],
+    )?;
+    db.execute_batch(
+        "INSERT INTO agents(kind,heading) VALUES(1,'Synthetic');
+         INSERT INTO terms(id,vocabulary,code,label) VALUES
+         (1,2,'aut','Author'),(2,2,'trl','Translator');
+         INSERT INTO contributions(work_id,position,agent_id,role,is_primary)
+         SELECT id,0,1,1,1 FROM works UNION ALL SELECT id,1,1,2,0 FROM works;",
+    )
 }
 
 fn language_terms(db: &Connection) -> rusqlite::Result<()> {

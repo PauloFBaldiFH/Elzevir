@@ -13,12 +13,13 @@ Filter Works, Instances and Items by controlled contribution role through the sh
 
 - 0c62d967 implemented catalog, predicate, vocabulary lookup, reader and Studio route. All 13 relation tests and the two-role BIBFRAME fixture pass.
 
-- Added the three templates, shared term picker, English and Portuguese labels, and browser assertions. The binary builds. Workspace checks and English Chromium flow in progress.
+- a7a57ce7 added the three templates, shared term picker, English and Portuguese labels, and browser assertions. The binary builds. The English Studio end-to-end suite passed. In pt-BR, keyboard selection of aut returned the same 14 distinct Works in the preview and full JSON export. Saving, reopening and importing retained the role ID.
+
+- Added a --role-filter mode for inventory_preview. Format, deny and Clippy passed before the benchmark addition. Full workspace tests, xtask and another Clippy run are in progress.
 
 ## Next
 
-
-1. Verify cross-source counts, keyboard editing, transfer, export and all gates. Remove this file in the last commit and mark the PR ready.
+1. Check all gates, run role and baseline benchmarks, and record the results. Remove this file in the last commit and mark the PR ready.
 
 ## Decisions
 
