@@ -12,6 +12,7 @@ use serde::{Deserialize, Serialize};
 use super::project::ProjectedRow;
 use crate::catalog::NewRecord;
 use crate::import::identifiers::Scheme;
+use crate::import::joint_catalog;
 use crate::matching::{MatchKey, identifier_key};
 
 /// What happens to a row whose identifier matches a stored Instance.
@@ -254,5 +255,82 @@ impl Counts {
             Outcome::Refused { .. } => &mut self.refused,
         };
         *count += 1;
+    }
+}
+
+/// Records a preview shows as they will be written.
+pub const SAMPLE: usize = 5;
+
+/// A row the preview lists by number, with no cell values.
+#[derive(Serialize, Debug, Clone, PartialEq, Eq)]
+pub struct Listed {
+    /// Logical row, counting the header as 1.
+    pub row: u64,
+    /// For `differs`, the mapped targets whose values differ.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub properties: Vec<String>,
+}
+
+/// What confirming one page would do.
+#[derive(Serialize, Clone, PartialEq, Eq)]
+pub struct Review {
+    /// Rows committed before this page, its end and the member's total.
+    pub page: joint_catalog::Page,
+    /// The matching in force.
+    pub choice: Choice,
+    /// Outcome counts for this page.
+    pub counts: Counts,
+    /// Rows already imported whose values differ.
+    pub differs: Vec<Listed>,
+    /// Rows that cannot be written; while any is listed, the page cannot be
+    /// confirmed.
+    pub refused: Vec<Listed>,
+    /// The first records the page creates, as they will be written.
+    pub sample: Vec<NewRecord>,
+}
+
+impl Review {
+    /// Lists one decided row.
+    pub fn add(&mut self, row: &ProjectedRow, outcome: &Outcome) {
+        self.counts.add(outcome);
+        match outcome {
+            Outcome::Differs { properties, .. } => self.differs.push(Listed {
+                row: row.row,
+                properties: properties.clone(),
+            }),
+            Outcome::Refused { .. } => self.refused.push(Listed {
+                row: row.row,
+                properties: Vec::new(),
+            }),
+            Outcome::New if self.sample.len() < SAMPLE => self.sample.push(row.record.clone()),
+            _ => {}
+        }
+    }
+}
+
+/// One reviewed page, submitted to the writer with the stamp it was
+/// shown with. The writer reads the catalog again and refuses the page
+/// when anything the stamp covers changed.
+#[derive(Clone, PartialEq, Eq)]
+pub struct Page {
+    /// The source set's origin, recorded with every identity.
+    pub origin: String,
+    /// The matching in force.
+    pub choice: Choice,
+    /// Targets the recipe writes, in column order.
+    pub targets: Vec<String>,
+    /// The page's projected rows, blank rows left out.
+    pub rows: Vec<ProjectedRow>,
+    /// Cursor transition this page makes.
+    pub checkpoint: joint_catalog::Checkpoint,
+    /// Stamp of the reviewed page.
+    pub stamp: String,
+}
+
+impl std::fmt::Debug for Page {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Page")
+            .field("row_count", &self.rows.len())
+            .finish_non_exhaustive()
     }
 }

@@ -50,7 +50,7 @@ pub enum ProjectionError {
 }
 
 /// One subject row as it will be written.
-#[derive(Debug)]
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
 pub struct ProjectedRow {
     /// Logical row, counting the header as 1.
     pub row: u64,

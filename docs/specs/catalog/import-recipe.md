@@ -227,7 +227,8 @@ member.
    no matching. On a match, the default keeps the stored record and binds
    the row identity to it; "create anyway" creates a new record and binds
    the identity to the new one. A row whose identifier matches more than
-   one stored Instance is refused.
+   one stored Instance is refused; a page that holds a refused row cannot
+   be confirmed, and choosing no matching writes those rows as new.
 5. **Preview.** For each row the preview gives one outcome:
    - `new`: it will be created;
    - `imported`: its identity is known and every mapped property has the

@@ -90,6 +90,53 @@ impl CommandHandler for ElzevirHandler {
     }
 }
 
+// Kept apart so that `dispatch` stays within the function length limit.
+fn import_registrations(
+    tx: &WriteTx<'_>,
+    command: &elzevir_app::import::independent::RegistrationCommand,
+) -> Result<WriteOutput, CommandFailed<WriteRefusal>> {
+    let elzevir_app::import::independent::RegistrationCommand {
+        origin,
+        patrons,
+        authorities,
+        catalog,
+    } = command;
+    let actor = tx.actor();
+    let refused = || CommandFailed::Rejected(WriteRefusal::AuthorityImport);
+    if !mixed_permissions(tx.connection(), actor.ok_or_else(refused)?)?
+        || (patrons.is_none() && authorities.is_none() && catalog.is_none())
+        || (catalog.as_ref().is_some_and(|c| c.checkpoint.is_some())
+            && (patrons.is_some() || authorities.is_some()))
+        || patrons
+            .as_ref()
+            .is_some_and(|p| !p.mixed || &p.origin != origin)
+        || authorities.as_ref().is_some_and(|a| &a.origin != origin)
+    {
+        return Err(refused());
+    }
+    let selection = catalog
+        .as_ref()
+        .map(|c| {
+            crate::joint_catalog::revalidate(
+                tx,
+                origin,
+                c,
+                authorities.as_ref().map(|a| &a.document),
+            )
+        })
+        .transpose()?;
+    if let Some(p) = patrons {
+        crate::patron_import::apply(tx, p)?;
+    }
+    if let Some(a) = authorities {
+        crate::authority_import::apply(tx, a)?;
+    }
+    if let (Some(command), Some(create)) = (catalog, selection) {
+        crate::joint_catalog::apply(tx, command, create)?;
+    }
+    Ok(WriteOutput::RegistrationsImported)
+}
+
 /// Applies one command of the application.
 fn dispatch(
     tx: &WriteTx<'_>,
@@ -98,48 +145,8 @@ fn dispatch(
     match command {
         WriteCommand::SaveReport(owner, draft) => crate::reports::library::save(tx, *owner, draft),
         WriteCommand::ImportMovements(cmd) => crate::movement_import::apply(tx, cmd),
-        WriteCommand::ImportRegistrations(command) => {
-            let elzevir_app::import::independent::RegistrationCommand {
-                origin,
-                patrons,
-                authorities,
-                catalog,
-            } = command.as_ref();
-            let actor = tx.actor();
-            let refused = || CommandFailed::Rejected(WriteRefusal::AuthorityImport);
-            if !mixed_permissions(tx.connection(), actor.ok_or_else(refused)?)?
-                || (patrons.is_none() && authorities.is_none() && catalog.is_none())
-                || (catalog.as_ref().is_some_and(|c| c.checkpoint.is_some())
-                    && (patrons.is_some() || authorities.is_some()))
-                || patrons
-                    .as_ref()
-                    .is_some_and(|p| !p.mixed || &p.origin != origin)
-                || authorities.as_ref().is_some_and(|a| &a.origin != origin)
-            {
-                return Err(refused());
-            }
-            let selection = catalog
-                .as_ref()
-                .map(|c| {
-                    crate::joint_catalog::revalidate(
-                        tx,
-                        origin,
-                        c,
-                        authorities.as_ref().map(|a| &a.document),
-                    )
-                })
-                .transpose()?;
-            if let Some(p) = patrons {
-                crate::patron_import::apply(tx, p)?;
-            }
-            if let Some(a) = authorities {
-                crate::authority_import::apply(tx, a)?;
-            }
-            if let (Some(command), Some(create)) = (catalog, selection) {
-                crate::joint_catalog::apply(tx, command, create)?;
-            }
-            Ok(WriteOutput::RegistrationsImported)
-        }
+        WriteCommand::ImportRecipe(page) => crate::recipe_catalog::write(tx, page),
+        WriteCommand::ImportRegistrations(command) => import_registrations(tx, command),
         WriteCommand::ImportAuthorities(cmd) => crate::authority_import::apply(tx, cmd),
         WriteCommand::MigrateKohaAuthorities(batch) => crate::koha_authorities::apply(tx, batch),
         WriteCommand::MigrateKohaList(list) => crate::koha_lists::apply(tx, list),

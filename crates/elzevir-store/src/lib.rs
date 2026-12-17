@@ -36,6 +36,8 @@ pub use joint_catalog::{
     catalog_cursor, review_catalog_page, review_joint_catalog, review_joint_catalog_member,
     review_joint_catalog_selection,
 };
+mod recipe_catalog;
+pub use recipe_catalog::review_recipe_page;
 mod ai_settings;
 mod authority_matching;
 mod authority_occurrences;

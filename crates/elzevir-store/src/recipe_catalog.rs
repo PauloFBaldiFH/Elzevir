@@ -1,0 +1,238 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//! Review and write one page of a recipe to the catalog (ADR 0016; spec
+//! `import-recipe.md`, Writing a recipe). The preview reads, for each row,
+//! the record its identity is bound to or the Instances its identifier
+//! matches; the writer reads the same again and refuses the page when the
+//! stamp no longer holds.
+use crate::{CommandFailed, ReadPool, WriteTx, catalog};
+use elzevir_app::{
+    catalog::{CatalogCommand, CatalogOutput, CatalogRefusal},
+    commands::{WriteOutput, WriteRefusal},
+    import::{
+        independent::fingerprint,
+        joint_catalog::Checkpoint,
+        recipe::{
+            project::{ProjectedRow, SYSTEM},
+            write::{Choice, Counts, OnMatch, Outcome, Page, Review, Seen, classify},
+        },
+    },
+};
+use elzevir_domain::catalog::InstanceId;
+use rusqlite::{Connection, params};
+use std::{collections::BTreeSet, num::NonZeroUsize, path::Path};
+
+const UNAVAILABLE: &str = "recipe catalog observation unavailable";
+
+/// What the catalog showed for one row.
+fn seen(c: &Connection, origin: &str, row: &ProjectedRow, choice: Choice) -> Result<Seen, String> {
+    let mut bound = c
+        .prepare_cached(
+            "SELECT instance_id FROM import_identities
+             WHERE origin=?1 AND entity='instance' AND system=?2 AND external_id=?3
+             ORDER BY instance_id LIMIT 2",
+        )
+        .and_then(|mut q| {
+            q.query_map(params![origin, SYSTEM, row.external_id], |r| r.get(0))?
+                .collect::<Result<Vec<i64>, _>>()
+        })
+        .map_err(|_| UNAVAILABLE)?;
+    if bound.len() > 1 {
+        return Err("ambiguous recipe row identity".into());
+    }
+    if let Some(instance) = bound.pop() {
+        let stored =
+            crate::export::records_after(c, Some(InstanceId(instance - 1)), NonZeroUsize::MIN)
+                .map_err(|_| UNAVAILABLE)?
+                .into_iter()
+                .find(|stored| stored.instance.0 == instance)
+                .ok_or(UNAVAILABLE)?;
+        return Ok(Seen::Bound {
+            instance,
+            stored: Box::new(stored.record),
+        });
+    }
+    let mut candidates = BTreeSet::new();
+    let mut q = c
+        .prepare_cached("SELECT instance_id FROM match_keys WHERE rule=?1 AND key=?2")
+        .map_err(|_| UNAVAILABLE)?;
+    for key in choice.keys(&row.record) {
+        let ids = q
+            .query_map(params![key.rule.code(), key.key], |r| r.get::<_, i64>(0))
+            .and_then(Iterator::collect::<Result<Vec<_>, _>>)
+            .map_err(|_| UNAVAILABLE)?;
+        candidates.extend(ids);
+    }
+    Ok(Seen::Unbound {
+        candidates: candidates.into_iter().collect(),
+    })
+}
+
+/// Every row's outcome and the stamp over what was read.
+fn observe(
+    c: &Connection,
+    origin: &str,
+    choice: Choice,
+    targets: &[String],
+    rows: &[ProjectedRow],
+    checkpoint: &Checkpoint,
+) -> Result<(Vec<Outcome>, String), String> {
+    if !choice.is_valid() {
+        return Err("invalid recipe matching".into());
+    }
+    let mut identities = BTreeSet::new();
+    let mut observed = Vec::with_capacity(rows.len());
+    let mut outcomes = Vec::with_capacity(rows.len());
+    for row in rows {
+        if !identities.insert(&row.external_id) {
+            return Err("duplicate recipe row identity".into());
+        }
+        let seen = seen(c, origin, row, choice)?;
+        outcomes.push(classify(row, &seen, choice, targets));
+        observed.push(seen);
+    }
+    let stamp = fingerprint(&(
+        "recipe-catalog-v1",
+        origin,
+        choice,
+        targets,
+        rows,
+        observed,
+        checkpoint,
+    ))
+    .map_err(|_| UNAVAILABLE)?;
+    Ok((outcomes, stamp))
+}
+
+/// Reviews one page in a single read snapshot.
+/// # Errors
+/// Refuses an actor without the source and cataloguing permissions, a
+/// stale cursor, an invalid matching choice, a repeated identity in the
+/// page and an identity bound to several records.
+pub fn review_recipe_page(
+    path: &Path,
+    actor: i64,
+    origin: &str,
+    (choice, targets): (Choice, Vec<String>),
+    rows: Vec<ProjectedRow>,
+    checkpoint: Checkpoint,
+) -> Result<(Review, Page), String> {
+    ReadPool::open(path, NonZeroUsize::MIN)
+        .map_err(|_| UNAVAILABLE)?
+        .read(|c| {
+            let tx = c.unchecked_transaction().map_err(|_| UNAVAILABLE)?;
+            if !crate::elzevir::mixed_permissions(&tx, actor).map_err(|_| UNAVAILABLE)? {
+                return Err("inaccessible batch".into());
+            }
+            crate::joint_catalog::verify_window(&tx, Some(&checkpoint), rows.len())?;
+            let (outcomes, stamp) = observe(&tx, origin, choice, &targets, &rows, &checkpoint)?;
+            let mut review = Review {
+                page: checkpoint.page,
+                choice,
+                counts: Counts::default(),
+                differs: Vec::new(),
+                refused: Vec::new(),
+                sample: Vec::new(),
+            };
+            for (row, outcome) in rows.iter().zip(&outcomes) {
+                review.add(row, outcome);
+            }
+            Ok((
+                review,
+                Page {
+                    origin: origin.to_owned(),
+                    choice,
+                    targets,
+                    rows,
+                    checkpoint,
+                    stamp,
+                },
+            ))
+        })
+}
+
+fn refused(reason: &str) -> CommandFailed<WriteRefusal> {
+    catalog::refused(CatalogRefusal::ImportConflict(reason.into()))
+}
+
+/// Writes one reviewed page: new records, row identities and the cursor.
+pub(crate) fn write(
+    tx: &WriteTx<'_>,
+    page: &Page,
+) -> Result<WriteOutput, CommandFailed<WriteRefusal>> {
+    let c = tx.connection();
+    let allowed = match tx.actor() {
+        Some(actor) => crate::elzevir::mixed_permissions(c, actor)?,
+        None => false,
+    };
+    if !allowed || page.rows.is_empty() {
+        return Err(CommandFailed::Rejected(WriteRefusal::AuthorityImport));
+    }
+    let changed = || refused("recipe page changed");
+    crate::joint_catalog::verify_window(c, Some(&page.checkpoint), page.rows.len())
+        .map_err(|_| changed())?;
+    let (outcomes, stamp) = observe(
+        c,
+        &page.origin,
+        page.choice,
+        &page.targets,
+        &page.rows,
+        &page.checkpoint,
+    )
+    .map_err(|_| changed())?;
+    if stamp != page.stamp {
+        return Err(changed());
+    }
+    if outcomes
+        .iter()
+        .any(|outcome| matches!(outcome, Outcome::Refused { .. }))
+    {
+        return Err(refused("recipe page has refused rows"));
+    }
+    let (mut created, mut bound) = (0, 0);
+    for (row, outcome) in page.rows.iter().zip(outcomes) {
+        let instance = match (outcome, page.choice.on_match) {
+            (Outcome::Imported { .. } | Outcome::Differs { .. } | Outcome::Refused { .. }, _) => {
+                continue;
+            }
+            (Outcome::Matched { instance }, OnMatch::Keep) => instance,
+            (Outcome::New | Outcome::Matched { .. }, _) => {
+                created += 1;
+                create(tx, &page.origin, row)?
+            }
+        };
+        c.execute(
+            "INSERT INTO import_identities(origin,entity,system,external_id,instance_id)
+             VALUES (?1,'instance',?2,?3,?4)",
+            params![page.origin, SYSTEM, row.external_id, instance],
+        )
+        .map_err(crate::StoreError::from)?;
+        bound += 1;
+    }
+    advance(c, &page.checkpoint)?;
+    Ok(WriteOutput::RecipeImported { created, bound })
+}
+
+fn create(
+    tx: &WriteTx<'_>,
+    origin: &str,
+    row: &ProjectedRow,
+) -> Result<i64, CommandFailed<WriteRefusal>> {
+    let mut record = row.record.clone();
+    record.instance.origin = Some(origin.to_owned());
+    let output = catalog::apply(tx, &CatalogCommand::AddRecord(Box::new(record)))?;
+    match output {
+        WriteOutput::Catalog(CatalogOutput::Record { instance, .. }) => Ok(instance.0),
+        _ => Err(refused("missing catalog receipt")),
+    }
+}
+
+fn advance(c: &Connection, checkpoint: &Checkpoint) -> Result<(), CommandFailed<WriteRefusal>> {
+    let end = i64::try_from(checkpoint.page.end).map_err(|_| refused("invalid recipe cursor"))?;
+    c.execute(
+        "INSERT INTO import_catalog_cursors (batch, selection, committed) VALUES (?1,?2,?3)
+         ON CONFLICT(batch) DO UPDATE SET committed=excluded.committed",
+        params![checkpoint.batch, checkpoint.selection, end],
+    )
+    .map_err(crate::StoreError::from)?;
+    Ok(())
+}
