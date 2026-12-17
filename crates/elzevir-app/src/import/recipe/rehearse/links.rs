@@ -9,28 +9,13 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 
 use serde::Serialize;
 
-use super::{Budget, Key, RehearsalError, Target, Tuple, values};
-use crate::import::recipe::links::{LinkKind, LinkMapping, LinkRelator, LinkShape};
+use super::{Budget, Key, RehearsalError, Target, Tuple};
+pub use crate::import::recipe::link_values::{
+    LinkRefusal, MAX_CONTROL_NUMBER_CHARS, valid_identifier,
+};
+use crate::import::recipe::link_values::{check_part, parts};
+use crate::import::recipe::links::{LinkMapping, LinkShape};
 use crate::import::recipe::{Column, Recipe};
-
-/// Longest control number an identifier cell may hold, in characters.
-pub const MAX_CONTROL_NUMBER_CHARS: usize = 64;
-
-/// Why a link row is refused before the catalog is read.
-#[derive(Serialize, Debug, Clone, Copy, PartialEq, Eq)]
-#[serde(rename_all = "snake_case")]
-pub enum LinkRefusal {
-    /// A `kind` value the recipe's map lacks, or no value at all.
-    UnknownKind,
-    /// A reference that points to no row.
-    DanglingReference,
-    /// An identifier that is neither an `http(s)` IRI nor a control number.
-    BadIdentifier,
-    /// A `kind`, `relator` or `identifier` cell whose values cannot be
-    /// paired with the headings, or more than one heading in a row that
-    /// gives one link.
-    Unpaired,
-}
 
 /// The first refused link row of a mapping.
 #[derive(Serialize, Debug, Clone, Copy, PartialEq, Eq)]
@@ -299,70 +284,15 @@ fn check(
     columns: &[Column],
     cells: &[String],
 ) -> Check {
-    let read = |column: usize| -> Vec<String> {
-        column
-            .checked_sub(1)
-            .and_then(|index| Some(values(columns.get(index)?, cells.get(index)?)))
-            .unwrap_or_default()
-    };
-    let parts = if link.member == number {
-        let headings = read(link.heading);
-        if headings.is_empty() {
-            return Check::Blank;
-        }
-        if !split && headings.len() > 1 {
-            return Check::Refused(LinkRefusal::Unpaired);
-        }
-        headings.len()
-    } else {
-        1
-    };
-    let kind = match &link.kind {
-        Some(LinkKind::Column(kind)) if kind.member == number => {
-            Some((read(kind.column), &kind.values))
-        }
-        _ => None,
-    };
-    let relator = match &link.relator {
-        Some(LinkRelator::Column(relator)) if relator.member == number => read(relator.column),
-        _ => Vec::new(),
-    };
-    let identifier = link
-        .identifier
-        .filter(|identifier| identifier.member == number)
-        .map(|identifier| read(identifier.column))
-        .unwrap_or_default();
-    let paired = |list: &[String]| list.len() <= 1 || list.len() == parts;
-    if !paired(&relator)
-        || !paired(&identifier)
-        || kind.as_ref().is_some_and(|(list, _)| !paired(list))
-    {
-        return Check::Refused(LinkRefusal::Unpaired);
-    }
-    if kind.is_some_and(|(list, map)| list.is_empty() || list.iter().any(|v| !map.contains_key(v)))
-    {
-        return Check::Refused(LinkRefusal::UnknownKind);
-    }
-    if identifier.iter().any(|value| !valid_identifier(value)) {
-        return Check::Refused(LinkRefusal::BadIdentifier);
-    }
-    Check::Links(parts as u64)
-}
-
-/// Whether `value` is an `http` or `https` IRI, or a control number of at
-/// most [`MAX_CONTROL_NUMBER_CHARS`] printable characters.
-#[must_use]
-pub fn valid_identifier(value: &str) -> bool {
-    match value
-        .strip_prefix("https://")
-        .or_else(|| value.strip_prefix("http://"))
-    {
-        Some(rest) => {
-            !rest.is_empty() && !value.chars().any(|c| c.is_whitespace() || c.is_control())
-        }
-        None => {
-            (1..=MAX_CONTROL_NUMBER_CHARS).contains(&value.chars().count())
-                && !value.chars().any(char::is_control)
-        }
+    match parts(link, number, split, columns, cells) {
+        Err(reason) => Check::Refused(reason),
+        Ok(found) if found.is_empty() => Check::Blank,
+        Ok(found) => match found
+            .iter()
+            .try_for_each(|part| check_part(link, number, part))
+        {
+            Err(reason) => Check::Refused(reason),
+            Ok(()) => Check::Links(found.len() as u64),
+        },
     }
 }

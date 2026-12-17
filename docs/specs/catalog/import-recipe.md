@@ -435,6 +435,10 @@ publication of each title of a version 3 recipe, in the same pages and the
 same writer transactions as "Writing a recipe" (Paulo approved ADR 0019 on
 2026-12-17).
 
+Links on the subject member are written first. Until the link index of
+point 7 is in place, a recipe with an N:1 or N:N mapping is refused before
+its first page, rather than written without those links.
+
 1. **Link mappings.** Each entry of `mapping.links` has these fields, in
    this order:
 
