@@ -14,6 +14,7 @@ use sha2::{Digest, Sha256};
 use std::collections::BTreeSet;
 
 pub mod convert;
+pub mod project;
 pub mod propose;
 pub mod rehearse;
 
