@@ -298,7 +298,7 @@ pub struct Counts {
     pub refused: u64,
     /// Rows whose cells are all missing.
     pub blank: u64,
-    /// Subject columns marked `preserve`, not written.
+    /// Subject columns marked `preserve`, kept outside the description.
     pub preserved_columns: usize,
     /// Members other than the subject, not written.
     pub other_members: usize,
@@ -334,6 +334,17 @@ pub struct Listed {
     pub change: Option<Change>,
 }
 
+/// One `preserve` column in a page review: its header and how many
+/// non-blank cells the page keeps (spec `import-recipe.md`, Keeping
+/// preserved cells and lineage, point 5).
+#[derive(Serialize, Debug, Clone, PartialEq, Eq)]
+pub struct Kept {
+    /// The column's header, as read.
+    pub header: String,
+    /// Non-blank cells kept by rows this page creates or binds.
+    pub cells: u64,
+}
+
 /// What confirming one page would do.
 #[derive(Serialize, Clone, PartialEq, Eq)]
 pub struct Review {
@@ -350,6 +361,8 @@ pub struct Review {
     pub refused: Vec<Listed>,
     /// The first records the page creates, as they will be written.
     pub sample: Vec<NewRecord>,
+    /// Each `preserve` column with the cells this page keeps.
+    pub preserved: Vec<Kept>,
 }
 
 impl Review {
@@ -372,6 +385,42 @@ impl Review {
             Outcome::New if self.sample.len() < SAMPLE => self.sample.push(row.record.clone()),
             _ => {}
         }
+        if matches!(outcome, Outcome::New | Outcome::Matched { .. }) {
+            for [header, _] in &row.preserved {
+                match self
+                    .preserved
+                    .iter_mut()
+                    .find(|kept| kept.header == *header)
+                {
+                    Some(kept) => kept.cells += 1,
+                    None => self.preserved.push(Kept {
+                        header: header.clone(),
+                        cells: 1,
+                    }),
+                }
+            }
+        }
+    }
+
+    /// Lists every `preserve` column in column order, those with no
+    /// non-blank cell on this page included.
+    pub fn list_preserved(&mut self, headers: &[String]) {
+        let mut listed = Vec::with_capacity(headers.len());
+        for header in headers {
+            if listed.iter().any(|kept: &Kept| kept.header == *header) {
+                continue;
+            }
+            let cells = self
+                .preserved
+                .iter()
+                .find(|kept| kept.header == *header)
+                .map_or(0, |kept| kept.cells);
+            listed.push(Kept {
+                header: header.clone(),
+                cells,
+            });
+        }
+        self.preserved = listed;
     }
 }
 

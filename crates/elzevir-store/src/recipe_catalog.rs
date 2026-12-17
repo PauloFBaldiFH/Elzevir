@@ -148,6 +148,7 @@ pub fn review_recipe_page(
                 differs: Vec::new(),
                 refused: Vec::new(),
                 sample: Vec::new(),
+                preserved: Vec::new(),
             };
             for (row, outcome) in rows.iter().zip(&outcomes) {
                 review.add(row, outcome);

@@ -1,10 +1,14 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! What writing a recipe would do to each row, decided from what the
 //! catalog showed (spec `import-recipe.md`, Writing a recipe).
+use elzevir_app::import::joint_catalog::Page as Window;
 use elzevir_app::import::recipe::{
     Column, Decision, Engine, Format, Mapping, Member, Reader, Recipe, Source, VERSION,
     project::{ProjectedRow, Projector},
-    write::{Change, Choice, Counts, OnMatch, Outcome, Refusal, Seen, classify, differences},
+    write::{
+        Change, Choice, Counts, Kept, OnMatch, Outcome, Refusal, Review, Seen, classify,
+        differences,
+    },
 };
 use elzevir_domain::catalog::MatchRule;
 
@@ -260,4 +264,40 @@ fn the_picked_matching_resolves_against_the_mapped_targets() {
         None
     );
     assert!(isbn.is_valid());
+}
+
+/// Spec `import-recipe.md`, Keeping preserved cells and lineage, point 5.
+#[test]
+fn a_review_lists_each_preserved_column_with_the_cells_the_page_keeps() {
+    let plan = recipe(&["preserve", "Work.title", ISBN, "preserve"]);
+    let mut review = Review {
+        page: Window {
+            committed: 0,
+            end: 3,
+            total: 3,
+            source_without_barcode: None,
+        },
+        choice: Choice::default_for(["Work.title", ISBN]),
+        counts: Counts::default(),
+        differs: Vec::new(),
+        refused: Vec::new(),
+        sample: Vec::new(),
+        preserved: Vec::new(),
+    };
+    let written = row(&plan, "1,Dom Casmurro,9780306406157,").unwrap();
+    let matched = row(&plan, "2,Iracema,9781234567897,").unwrap();
+    let skipped = row(&plan, "3,Helena,,2. ed.").unwrap();
+    review.add(&written, &Outcome::New);
+    review.add(&matched, &Outcome::Matched { instance: 4 });
+    review.add(&skipped, &Outcome::Imported { instance: 5 });
+    review.list_preserved(&Projector::new(&plan).unwrap().preserved_headers());
+    let kept = |header: &str, cells| Kept {
+        header: header.to_owned(),
+        cells,
+    };
+    assert_eq!(
+        review.preserved,
+        [kept("id", 2), kept("edicao", 0)],
+        "rows that write nothing keep nothing; an empty column is still listed"
+    );
 }

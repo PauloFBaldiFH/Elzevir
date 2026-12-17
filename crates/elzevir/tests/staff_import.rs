@@ -1828,6 +1828,9 @@ fn staff_reviews_then_writes_a_recipe_page_with_the_session_actor() {
     assert!(review.contains(&t.get("import-recipe-page-review")));
     assert!(review.contains(&t.get("import-recipe-match-isbn")));
     assert!(review.contains("Dom Casmurro") && review.contains("Iracema"));
+    // The preserved key column is listed with the cells it keeps, never its values.
+    assert!(review.contains(&t.get("import-recipe-kept")));
+    assert!(review.contains("<th scope=\"row\">id</th><td>2</td>"));
     let stamp = approval(&review).unwrap().to_owned();
     assert_eq!(recipe_imports(dir.path()), (Vec::new(), 0));
 

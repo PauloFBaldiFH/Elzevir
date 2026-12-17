@@ -81,6 +81,7 @@ pub(super) fn run(
     .map_err(BatchError::Conflict)?;
     review.counts.blank = u64::try_from(window.blank).unwrap_or(u64::MAX);
     review.counts.preserved_columns = projector.preserved_columns();
+    review.list_preserved(&projector.preserved_headers());
     review.counts.other_members = projector.other_members();
     let stamp = fingerprint(&(
         "recipe-catalog-page-v1",

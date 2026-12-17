@@ -240,6 +240,8 @@ pub struct RecipeWriteView {
     pub differs: Vec<(u64, String, Option<&'static str>)>,
     /// Logical rows that cannot be written.
     pub refused: Vec<u64>,
+    /// Headers of the `preserve` columns with the cells this page keeps.
+    pub preserved: Vec<(String, u64)>,
     /// Work titles of the first records the page creates.
     pub sample: Vec<String>,
     /// Stamp the confirmation must carry.

@@ -32,11 +32,16 @@ check passing. Nothing writes to the tables yet.
   `Lineage::admin_metadata`, and a `differs` row carries `Change`
   (`edited_in_elzevir` or `changed_in_source`) from the stored
   `row_sha256`; the Staff review shows it in a "What changed" column.
+- Branch `claude/import-preserve-review` (stacked on the lineage branch):
+  `Review.preserved` lists each `preserve` header with the non-blank cells
+  that `new` and `matched` rows keep (`Review::list_preserved` adds the
+  empty ones in column order); the Staff review shows it as a table.
 
 ## Next
 
-1. Next: the write review lists each preserved header and its non-blank
-   cell count (spec point 5).
+1. Next: the personal-data detector for `preserve` columns (spec point 6;
+   a detector definition under ADR 0013, with fixtures for each kind and
+   for the ISBN and ISSN exclusions).
 2. Personal-data detector, staff panel, MARC 887 export, retention and
    per-operator quota, each its own pull request.
 3. Delete this file in the last pull request of the chain.

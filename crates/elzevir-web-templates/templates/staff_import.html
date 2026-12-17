@@ -212,6 +212,9 @@
     {% if let Some((created, bound)) = write.written %}<dl><dt>{{ t.get("import-recipe-created") }}</dt><dd>{{ created }}</dd><dt>{{ t.get("import-recipe-bound") }}</dt><dd>{{ bound }}</dd></dl>{% endif %}
     <dl>{% for (key, count) in write.counts %}<dt>{{ t.get(key) }}</dt><dd>{{ count }}</dd>{% endfor %}</dl>
     {% if !write.sample.is_empty() %}<h3>{{ t.get("import-recipe-sample") }}</h3><ul>{% for title in write.sample %}<li>{{ title }}</li>{% endfor %}</ul>{% endif %}
+    {% if !write.preserved.is_empty() %}<table><caption>{{ t.get("import-recipe-kept") }}</caption>
+    <thead><tr><th scope="col">{{ t.get("import-recipe-kept-column") }}</th><th scope="col">{{ t.get("import-recipe-kept-cells") }}</th></tr></thead>
+    <tbody>{% for (header, cells) in write.preserved %}<tr><th scope="row">{{ header }}</th><td>{{ cells }}</td></tr>{% endfor %}</tbody></table>{% endif %}
     {% if !write.differs.is_empty() %}<table><caption>{{ t.get("import-recipe-differs-rows") }}</caption>
     <thead><tr><th scope="col">{{ t.get("import-recipe-row") }}</th><th scope="col">{{ t.get("import-recipe-properties") }}</th><th scope="col">{{ t.get("import-recipe-change") }}</th></tr></thead>
     <tbody>{% for (row, properties, change) in write.differs %}<tr><th scope="row">{{ row }}</th><td>{{ properties }}</td><td>{% if let Some(change) = change %}{{ t.get(change) }}{% endif %}</td></tr>{% endfor %}</tbody></table>{% endif %}

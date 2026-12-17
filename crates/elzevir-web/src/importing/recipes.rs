@@ -271,6 +271,11 @@ fn present_page(
             })
             .collect(),
         refused: review.refused.iter().map(|listed| listed.row).collect(),
+        preserved: review
+            .preserved
+            .iter()
+            .map(|kept| (kept.header.clone(), kept.cells))
+            .collect(),
         sample: review
             .sample
             .iter()
