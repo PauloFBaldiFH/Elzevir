@@ -4,10 +4,13 @@
 mod catalog_pages;
 #[cfg(test)]
 mod catalog_sql_tests;
+mod expiry;
 mod movements;
 mod ordering;
 mod recipe_write;
 mod registration;
+
+pub(crate) use expiry::remove_expired;
 
 use std::fs::File;
 use std::io::{BufRead, BufReader, Cursor, Seek};
@@ -40,6 +43,9 @@ pub(crate) struct WebImports {
     pub(crate) store: Arc<ElzevirStore>,
     pub(crate) zone: jiff::tz::TimeZone,
     pub(crate) history_days: Option<u32>,
+    /// How long staged batches and source sets stay untouched before the daily
+    /// removal, shown on each batch page.
+    pub(crate) retention: crate::import_config::ImportRetention,
 }
 
 impl BatchPort for WebImports {
@@ -86,7 +92,11 @@ pub(crate) fn execute(
             "interrupted restore requires recovery before managing import batches".into(),
         ));
     }
-    let batches = open_batches(data_dir, operator, &command)?;
+    let mut batches = open_batches(data_dir, operator, &command)?;
+    // The command line runs no daily removal, so only Staff pages show its date.
+    if let Some((web, _)) = live {
+        batches.show_removal(web.retention);
+    }
     let copy_registration =
         matches!(&command, BatchCommand::Register(_, _, plan, _) if plan.is_mixed_source());
     if (copy_registration
@@ -432,6 +442,8 @@ fn preview(
         batches
             .verify_set(&batch, set)
             .map_err(BatchError::Invalid)?;
+        // A preview counts as activity for the retention (import-recipe.md, point 10).
+        batches.save(&batch).map_err(BatchError::Unavailable)?;
         return Ok(view(batches, batch, None));
     }
     batch.check_review().map_err(BatchError::Conflict)?;
@@ -462,7 +474,7 @@ fn view_from(
 fn view(batches: &Batches, batch: Batch, preview: Option<BatchPreview>) -> BatchReply {
     let table = table_source(batches, &batch);
     BatchReply::Batch(Box::new(BatchView {
-        batch: batch.summary(),
+        batch: batches.summary(&batch),
         sources: batch.sources,
         recipe: batch.recipe,
         archive: batch.archive,

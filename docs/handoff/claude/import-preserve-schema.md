@@ -63,19 +63,28 @@ check passing. Nothing writes to the tables yet.
   it refuses). The `import_batch` count test now proves another operator
   can still stage.
 
+- Branch `claude/import-preserve-retention` (stacked on the quota branch):
+  `[import]` in `elzevir.toml` (`import_config.rs`), `Batches::expired`
+  (`import_batches/expiry.rs`, last activity from the manifest and stored
+  recipe write times), `import_service::remove_expired` and the daily run
+  `import_expiry_run.rs` started beside the other background runs.
+
+- Branch `claude/import-preserve-removal-date` (stacked on the retention
+  branch): `BatchSummary::removal`, filled by `Batches::summary` once
+  `Batches::show_removal` is set from `WebImports::retention`; shown on
+  the draft page, the source set page and the batch list
+  (`import-removal` in both languages). The review snapshot masks the
+  date (`mask_removal` in `tests/staff_import.rs`).
+
 ## Next
 
-1. Retention (point 10), its own pull request: the `[import]` config
-   table, the daily scheduler sweep under the cancellation lock, the
-   removal date on each batch page, and the all-operators list with
-   cancel recorded in `audit_log`.
-2. Asked Paulo: the recipe format has no `ignore` target (version 1
-   refuses it), but spec point 6 says changing a refused column to
-   `ignore` makes the recipe offerable. Until he answers, the Staff hint
-   says to remove the column from the source file. If he approves an
-   `ignore` target, add it to `validate_mapping`, `DescriptionMapping::
-   compile` and the projector, map a sheet plan's `ignore` to it in
-   `convert.rs`, and change the hint and the recipe spec.
+1. Retention, third pull request: the all-operators list for staff with
+   the source inventory permission (owner, kind, size, last activity,
+   removal date) and cancel recorded in `audit_log`.
+2. Paulo chose to create the `ignore` target (2026-12-17): add it to
+   `validate_mapping`, `DescriptionMapping::compile` and the projector,
+   map a sheet plan's `ignore` to it in `convert.rs`, and change the
+   Staff hint and the recipe spec.
 3. Delete this file in the last pull request of the chain.
 
 ## Decisions

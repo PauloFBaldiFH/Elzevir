@@ -376,7 +376,7 @@ async fn home(
             let t = session.translations(&state);
             let batches = batches
                 .into_iter()
-                .map(|batch| batch_link(t, batch))
+                .map(|batch| batch_link(&state, t, batch))
                 .collect();
             session.page(
                 &state,
@@ -1003,7 +1003,7 @@ fn show_batch(
         .as_ref()
         .map(|inventory| archive_choices(t, inventory, recipe.archive.as_ref()));
     let columns = table.as_ref().and_then(crate::import_sheets::columns_view);
-    let link = batch_link(t, batch);
+    let link = batch_link(state, t, batch);
     // MARC edit rules apply only when no spreadsheet is selected.
     let rules = (table.is_none() && recipe.table.is_none() && format != "table")
         .then(|| crate::import_rules::rules(&recipe));
@@ -1150,7 +1150,20 @@ fn archive_kind(t: &I18n, kind: Kind) -> String {
     }
 }
 
-fn batch_link(t: &I18n, batch: BatchSummary) -> ImportBatchLink {
+/// The day the daily removal deletes a batch, in the library's time zone, as the
+/// language writes it.
+pub(super) fn removal_notice(
+    state: &AppState,
+    t: &I18n,
+    removal: Option<jiff::Timestamp>,
+) -> Option<String> {
+    removal.map(|at| {
+        let day = at.to_zoned(state.inner.config.time_zone.clone()).date();
+        t.get_with("import-removal", "date", &crate::patrons::shown(t, day))
+    })
+}
+
+fn batch_link(state: &AppState, t: &I18n, batch: BatchSummary) -> ImportBatchLink {
     let format = match batch.format.as_str() {
         "Iso2709" => "import-iso",
         "MarcXml" => "import-xml",
@@ -1161,7 +1174,7 @@ fn batch_link(t: &I18n, batch: BatchSummary) -> ImportBatchLink {
         "SourceSet" => "import-source-set",
         _ => "import-unknown",
     };
-    let state = match batch.state {
+    let label = match batch.state {
         BatchState::Preparing => "import-preparing",
         BatchState::Review => "import-review",
         BatchState::Ready => "import-ready",
@@ -1169,8 +1182,9 @@ fn batch_link(t: &I18n, batch: BatchSummary) -> ImportBatchLink {
         BatchState::Closed => "import-closed",
     };
     ImportBatchLink {
+        removal: removal_notice(state, t, batch.removal),
         id: batch.id,
-        label: format!("{} · {}", t.get(format), t.get(state)),
+        label: format!("{} · {}", t.get(format), t.get(label)),
     }
 }
 

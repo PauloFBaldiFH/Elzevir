@@ -96,6 +96,10 @@ pub(crate) struct Config {
     /// Purchase suggestions (docs/specs/acquisitions/suggestions.md, item 4).
     #[serde(default)]
     suggestions: crate::suggestions_config::SuggestionsSection,
+    /// How long staged import batches are kept (docs/specs/catalog/import-recipe.md,
+    /// Keeping preserved cells and lineage, point 10).
+    #[serde(default)]
+    import: crate::import_config::ImportSection,
     /// Koha preferences left for review by `import-koha-prefs`; accepted and never read
     /// (docs/specs/migration/koha-preferences.md, item 6).
     #[serde(rename = "koha_legacy")]
@@ -851,6 +855,16 @@ impl Serials {
     }
 }
 
+/// `[import]`'s retention, or which value is out of range.
+fn import_retention(
+    section: &crate::import_config::ImportSection,
+    path: &Path,
+) -> Result<crate::import_config::ImportRetention, String> {
+    section
+        .retention()
+        .map_err(|e| format!("{}: {e}", path.display()))
+}
+
 /// `[serials] staff_issue_count` and `[opac] serial_issue_count`, 3 when absent, or why
 /// one is not 1 to 100 (docs/specs/serials/history-and-alerts.md, item 5).
 fn issue_counts(config: &Config, path: &Path) -> Result<IssueCounts, String> {
@@ -1032,6 +1046,8 @@ pub(crate) struct Loaded {
     pub(crate) covers: crate::covers_config::CoverSettings,
     /// Purchase suggestions when readers make them, with category names still to find.
     pub(crate) suggestions: Option<crate::suggestions_config::SuggestionNames>,
+    /// How long staged import batches are kept after their last activity.
+    pub(crate) import_retention: crate::import_config::ImportRetention,
 }
 
 /// The OAI-PMH, SRU and Z39.50 servers of the public catalog, as `config` sets them.
@@ -1137,10 +1153,8 @@ pub(crate) fn from_text(
         .covers
         .settings()
         .map_err(|e| format!("{}: covers: {e}", path.display()))?;
-    let suggestions = config
-        .suggestions
-        .settings()
-        .map_err(|e| format!("{}: {e}", path.display()))?;
+    let suggestions =
+        (config.suggestions.settings()).map_err(|e| format!("{}: {e}", path.display()))?;
     let issue_counts = issue_counts(&config, path)?;
     let (author_table, table_report) = (config.call_number.author_table.as_ref())
         .map(|table| author_table(&data_dir.join(table)))
@@ -1193,6 +1207,7 @@ pub(crate) fn from_text(
         sip2,
         covers,
         suggestions,
+        import_retention: import_retention(&config.import, path)?,
         oai,
         sru,
         z3950,

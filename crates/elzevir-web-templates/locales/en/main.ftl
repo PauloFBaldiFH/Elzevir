@@ -1109,6 +1109,7 @@ import-progress = Upload progress
 import-drafts = Your prepared batches
 import-drafts-back = Back to your batches
 import-revision = Revision
+import-removal = Removed on { $date } if nobody works on it before then
 import-recipe = Edit recipe
 import-recipe-help = Use record numbers from the source. Omit record to apply an edit throughout the batch. The recipe also accepts exclusions, matching choices and explicit acceptance of missing barcodes.
 import-recipe-example = Example recipe for editing a title

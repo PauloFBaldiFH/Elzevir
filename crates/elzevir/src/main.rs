@@ -35,6 +35,8 @@ mod host_jobs;
 mod http_client;
 mod import_batch_cli;
 mod import_batches;
+mod import_config;
+mod import_expiry_run;
 mod import_service;
 mod init;
 mod installation;
@@ -852,12 +854,31 @@ fn with_catalog_extras(state: AppState, store: &Arc<ElzevirStore>) -> AppState {
         .with_catalog_settings(Arc::clone(store) as _)
 }
 
+/// How long reading history and staged import batches are kept.
+type KeptDays = (Option<u32>, import_config::ImportRetention);
+
+/// The Staff import screens' access to batches and the catalog.
+fn web_imports(
+    data_dir: &Path,
+    store: &Arc<ElzevirStore>,
+    zone: jiff::tz::TimeZone,
+    (history_days, retention): KeptDays,
+) -> Arc<import_service::WebImports> {
+    Arc::new(import_service::WebImports {
+        data_dir: data_dir.to_owned(),
+        store: Arc::clone(store),
+        zone,
+        history_days,
+        retention,
+    })
+}
+
 fn web_app(
     lock: Arc<InstitutionLock>,
     store: &Arc<ElzevirStore>,
     (index, acquisitions, subscriptions, authorities, pages): SharedIndexes<TantivyIndex>,
     data_dir: &Path,
-    (config, history_days, ai, instance): (WebConfig, Option<u32>, &config::ai::Section, &str),
+    (config, kept, ai, instance): (WebConfig, KeptDays, &config::ai::Section, &str),
     (language, extras): (&str, OpacExtras),
     (sources, oai, sru, printer, phone): (
         draft_search::ScreenSources,
@@ -897,12 +918,7 @@ fn web_app(
         i18n,
         config,
     )
-    .with_imports(Arc::new(import_service::WebImports {
-        data_dir: data_dir.to_owned(),
-        store: Arc::clone(store),
-        zone,
-        history_days,
-    }))
+    .with_imports(web_imports(data_dir, store, zone, kept))
     .map_err(|error| error.to_string())?
     .with_repository_desk(repository_desk(store, data_dir, lock)?)
     .with_repository(Arc::new(repository_public::Public::new(
@@ -1235,17 +1251,16 @@ fn serve_controlled(
         let catalog = public_catalog(&store, settings);
         let (oai, sru) = public_services(&loaded, &catalog, &index, &instance);
         let listeners = Listeners::open(&loaded, (&store, &catalog), &index, &instance)?;
+        let kept = (
+            loaded.retention.reading_history_days,
+            loaded.import_retention,
+        );
         let app = web_app(
             Arc::clone(&lock),
             &store,
             all_indexes,
             data_dir,
-            (
-                web_config(settings, &loaded),
-                loaded.retention.reading_history_days,
-                &loaded.ai,
-                &instance,
-            ),
+            (web_config(settings, &loaded), kept, &loaded.ai, &instance),
             (&settings.lang, OpacExtras::of(&loaded, &instance)),
             (
                 draft_search::ScreenSources::new(drafts, authorities, &instance)?,
@@ -1256,7 +1271,13 @@ fn serve_controlled(
             ),
         )?;
         let runtime = tokio::runtime::Runtime::new().map_err(|e| e.to_string())?;
-        let runs = background.spawn(&runtime, &store, &settings.lang, (&instance, control))?;
+        let mut runs = background.spawn(&runtime, &store, &settings.lang, (&instance, control))?;
+        runs.push(runtime.spawn(import_expiry_run::run(
+            data_dir.clone(),
+            (loaded.import_retention, loaded.time_zone.clone()),
+            instance.clone(),
+            control.receiver(),
+        )));
         let result = runtime.block_on(run_http(
             settings,
             control,

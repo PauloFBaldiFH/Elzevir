@@ -21,6 +21,7 @@ use elzevir_app::import_detection::{
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 
+mod expiry;
 mod relations;
 mod scratch;
 mod source_set;
@@ -83,11 +84,23 @@ pub(crate) struct Batches {
     _lock: std::fs::File,
     institution: String,
     operator: u64,
+    /// Set where the daily removal runs, so summaries carry its date.
+    retention: Option<crate::import_config::ImportRetention>,
 }
 
 impl Batches {
     pub(crate) fn open(data: &Path, operator: u64, create: bool) -> Result<Self, String> {
-        if operator == 0 || !std::fs::symlink_metadata(data).is_ok_and(|meta| meta.is_dir()) {
+        if operator == 0 {
+            return Err(
+                "an existing institution directory and positive operator are required".into(),
+            );
+        }
+        Self::open_as(data, operator, create)
+    }
+
+    /// Opens the batches as `operator`, 0 for the daily removal, which owns none.
+    fn open_as(data: &Path, operator: u64, create: bool) -> Result<Self, String> {
+        if !std::fs::symlink_metadata(data).is_ok_and(|meta| meta.is_dir()) {
             return Err(
                 "an existing institution directory and positive operator are required".into(),
             );
@@ -121,6 +134,7 @@ impl Batches {
             _lock: lock,
             institution,
             operator,
+            retention: None,
         };
         batches.sweep_scratch();
         Ok(batches)
@@ -410,7 +424,7 @@ impl Batches {
             if let Some(id) = name.to_str()
                 && let Ok(batch) = self.load(id)
             {
-                batches.push(batch.summary());
+                batches.push(self.summary(&batch));
             }
         }
         batches.sort_unstable_by(|left, right| left.id.cmp(&right.id));
@@ -663,6 +677,7 @@ impl Batch {
             state: self.state,
             format: self.format.clone(),
             selected: self.selected,
+            removal: None,
         }
     }
 

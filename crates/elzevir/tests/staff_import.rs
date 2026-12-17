@@ -196,6 +196,7 @@ fn snapshot(response: &str, token: &str, id: &str, name: &str, expected: &str) {
     if !id.is_empty() {
         html = html.replace(id, "BATCH-ID");
     }
+    html = mask_removal(&html);
     html = html
         .lines()
         .map(str::trim_end)
@@ -210,6 +211,88 @@ fn snapshot(response: &str, token: &str, id: &str, name: &str, expected: &str) {
     } else {
         assert_eq!(html, expected, "{name}");
     }
+}
+
+/// Replaces the daily removal's ten-character date, which moves with the clock.
+fn mask_removal(html: &str) -> String {
+    let mut masked = html.to_owned();
+    for marker in ["Removed on ", "Será removido em "] {
+        let mut parts = masked.split(marker);
+        let mut next = parts.next().unwrap_or_default().to_owned();
+        for part in parts {
+            next.push_str(marker);
+            next.push_str("YYYY-MM-DD");
+            next.extend(part.chars().skip(10));
+        }
+        masked = next;
+    }
+    masked
+}
+
+/// The removal notice a page shows for this retention, allowing a day either way
+/// for the library's time zone.
+fn removal_notices(days: i64) -> Vec<String> {
+    let today = jiff::Timestamp::now()
+        .to_zoned(jiff::tz::TimeZone::UTC)
+        .date();
+    (days - 1..=days + 1)
+        .map(|day| {
+            let date = today.checked_add(jiff::Span::new().days(day)).unwrap();
+            format!("Removed on {date} if nobody works on it before then")
+        })
+        .collect()
+}
+
+#[test]
+fn each_batch_page_shows_the_day_the_daily_removal_deletes_it() {
+    let data = tempfile::tempdir().unwrap();
+    let ana = account(data.path());
+    std::fs::write(
+        data.path().join("elzevir.toml"),
+        "[import]\nbatch_retention_days = 7\nsource_set_retention_days = 3\n",
+    )
+    .unwrap();
+    // Source sets are shown only with the source inventory permission.
+    let db = rusqlite::Connection::open(data.path().join("elzevir.db")).unwrap();
+    for permission in ["patrons", "circulation"] {
+        db.execute(
+            "INSERT INTO staff_permissions VALUES (?1, ?2)",
+            rusqlite::params![ana.0, permission],
+        )
+        .unwrap();
+    }
+    drop(db);
+    let fixture = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../samples-import-tool/02-folio/datasets/cornell/instances.tsv");
+    let staged = Command::new(env!("CARGO_BIN_EXE_elzevir"))
+        .args(["import", "stage-set", "--data-dir"])
+        .arg(data.path())
+        .args(["--operator", &ana.0.to_string(), "--origin", "retention"])
+        .arg(fixture)
+        .output()
+        .unwrap();
+    assert!(staged.status.success(), "{staged:?}");
+    // The command line runs no daily removal, so it promises no date.
+    let staged = String::from_utf8(staged.stdout).unwrap();
+    assert!(!staged.contains("Removed on"), "{staged}");
+    let set = staged.split_whitespace().nth(1).unwrap().to_owned();
+    let (_server, address) = start(data.path());
+    let cookie = sign_in(address, "ana");
+    let get = |url: &str| request(address, "GET", url, &format!("Cookie: {cookie}\r\n"), "");
+    let marc = "=LDR  00000nam a2200000 a 4500\n=245  10$aRetained synthetic record\n";
+    let created = upload(address, &cookie, csrf(&get(IMPORT)), marc, false);
+    assert_status(&created, 303);
+    let draft = header(&created, "location").to_owned();
+    let shows = |page: &str, days| removal_notices(days).iter().any(|n| page.contains(n));
+
+    let page = get(&draft);
+    assert_status(&page, 200);
+    assert!(shows(&page, 7), "{page}");
+    let page = get(&format!("{IMPORT}/{set}"));
+    assert_status(&page, 200);
+    assert!(shows(&page, 3) && !shows(&page, 7), "{page}");
+    let home = get(IMPORT);
+    assert!(shows(&home, 7) && shows(&home, 3), "{home}");
 }
 
 fn upload(address: SocketAddr, cookie: &str, token: &str, marc: &str, duplicate: bool) -> String {
