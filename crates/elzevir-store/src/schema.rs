@@ -986,6 +986,7 @@ const MIGRATIONS: &[&str] = &[
     include_str!("order_line_items.sql"),
     include_str!("import_lineage.sql"),
     include_str!("basket_order_mail.sql"),
+    include_str!("order_cancellations.sql"),
 ];
 
 /// The migration that creates `match_keys`.

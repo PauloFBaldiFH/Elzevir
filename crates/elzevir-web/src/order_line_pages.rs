@@ -115,7 +115,7 @@ pub(crate) fn new_line_of(id: BasketId) -> String {
 }
 
 /// The lines port; the answer that ends the request when the library keeps no lines.
-fn lines_of(state: &AppState) -> Result<Arc<dyn OrderLines>, Box<Response>> {
+pub(crate) fn lines_of(state: &AppState) -> Result<Arc<dyn OrderLines>, Box<Response>> {
     state
         .order_lines
         .clone()
@@ -1039,7 +1039,9 @@ async fn add_with_record(
                         return Redirect::to(&format!("{}?salvo=1", line_page_of(id)))
                             .into_response();
                     }
-                    Ok(Ok(LineOutput::Removed(_))) => return unavailable(),
+                    Ok(Ok(LineOutput::Removed(_) | LineOutput::CancelReasonChanged)) => {
+                        return unavailable();
+                    }
                     Ok(Err(refusal)) => Some(Refusal::from(refusal)),
                     Err(response) => return *response,
                 }
@@ -1176,7 +1178,9 @@ pub(crate) async fn add(
                 Ok(Ok(LineOutput::Saved { id, .. })) => {
                     return Redirect::to(&format!("{}?salvo=1", line_page_of(id))).into_response();
                 }
-                Ok(Ok(LineOutput::Removed(_))) => return unavailable(),
+                Ok(Ok(LineOutput::Removed(_) | LineOutput::CancelReasonChanged)) => {
+                    return unavailable();
+                }
                 Ok(Err(refusal)) => Refusal::from(refusal),
                 Err(response) => return *response,
             }

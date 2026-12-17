@@ -1398,3 +1398,88 @@ fn a_basket_s_order_is_sent_to_the_vendor() {
         assert!(page.contains(fact), "{fact}: {page}");
     }
 }
+
+const REASONS: &str = "/equipe/aquisicao/motivos-de-cancelamento";
+
+/// The id of the reason shown with `name` on the reasons page.
+fn reason_id(page: &str, name: &str) -> String {
+    let row = page
+        .split("<li class=\"reason-row\">")
+        .find(|row| row.contains(&format!("value=\"{name}\"")))
+        .unwrap();
+    row.split_once("name=\"id\" value=\"")
+        .unwrap()
+        .1
+        .split_once('"')
+        .unwrap()
+        .0
+        .to_owned()
+}
+
+/// Item 19: the reasons page adds, renames and removes a reason, refuses a name taken in
+/// another case, and is 403 for staff who do not work with baskets.
+#[test]
+fn the_reasons_for_cancelling_are_kept_on_their_page() {
+    let data = tempfile::tempdir().unwrap();
+    library(data.path());
+    let (_server, address) = start(data.path());
+    let buyer = sign_in(address, "compras");
+    let home = get(address, &buyer, "/equipe/aquisicao/cestas");
+    assert!(body(&home).contains(&format!("href=\"{REASONS}\"")));
+    let page = get(address, &buyer, REASONS);
+    assert_status(&page, 200);
+    assert!(body(&page).contains("No reasons yet."));
+    let token = csrf(&page);
+
+    let added = post(
+        address,
+        &buyer,
+        REASONS,
+        &[("csrf", &token), ("name", " Esgotado ")],
+    );
+    assert_status(&added, 200);
+    assert!(body(&added).contains("value=\"Esgotado\""));
+    let duplicate = post(
+        address,
+        &buyer,
+        REASONS,
+        &[("csrf", &token), ("name", "ESGOTADO")],
+    );
+    assert_status(&duplicate, 422);
+    assert!(body(&duplicate).contains("Another reason already has this name."));
+
+    let id = reason_id(body(&added), "Esgotado");
+    let renamed = post(
+        address,
+        &buyer,
+        REASONS,
+        &[("csrf", &token), ("id", &id), ("name", "Fora de catálogo")],
+    );
+    assert_status(&renamed, 200);
+    assert!(body(&renamed).contains("value=\"Fora de catálogo\""));
+    let removed = post(
+        address,
+        &buyer,
+        REASONS,
+        &[("csrf", &token), ("id", &id), ("remove", "1")],
+    );
+    assert_status(&removed, 200);
+    assert!(body(&removed).contains("No reasons yet."));
+    let gone = post(
+        address,
+        &buyer,
+        REASONS,
+        &[("csrf", &token), ("id", &id), ("remove", "1")],
+    );
+    assert_status(&gone, 422);
+
+    let forged = post(
+        address,
+        &buyer,
+        REASONS,
+        &[("csrf", "x"), ("name", "Outro")],
+    );
+    assert_status(&forged, 403);
+    let cataloguer = sign_in(address, "cat");
+    assert_status(&get(address, &cataloguer, REASONS), 403);
+}
