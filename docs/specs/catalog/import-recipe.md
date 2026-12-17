@@ -1,15 +1,19 @@
-# Executable import recipe, version 1 (steps 4k and 4l)
+# Executable import recipe, version 1 (steps 4k to 4m)
 
 Decision records: [ADR 0015](../../adr/0015-executable-import-recipe.md)
-(the recipe) and [ADR 0016](../../adr/0016-recipe-catalog-write.md) (the
-first catalog write).
+(the recipe), [ADR 0016](../../adr/0016-recipe-catalog-write.md) (the
+first catalog write) and
+[ADR 0017](../../adr/0017-import-preserved-data-and-lineage.md) (preserved
+cells, lineage and batch retention).
 Inference that feeds it: [structural inventory](structural-inventory.md),
 phases 4a to 4j. Private batches: [universal import](universal-import-v4.md).
 
 A recipe says what a staged source is and where each of its columns goes.
 Step 4k proposes, checks, edits and rehearses recipes without writing to
 the catalog. Step 4l writes the Works and Instances of a complete recipe,
-as described in "Writing a recipe".
+as described in "Writing a recipe". Step 4m keeps the `preserve` cells and
+each record's import lineage, and gives staged batches a retention period,
+as described in "Keeping preserved cells and lineage".
 
 ## Document
 
@@ -188,7 +192,8 @@ working.
 ## Where recipes live
 
 A recipe is stored in the batch's private directory and removed with the
-batch until step 4m. Each check that passes and finishes its rehearsal, from
+batch; once a page is written, the import activity keeps its
+`recipe_sha256` (see "Keeping preserved cells and lineage"). Each check that passes and finishes its rehearsal, from
 the CLI or Staff, replaces the stored recipe with its canonical bytes; a
 refused recipe leaves the stored one in place. The stored file counts toward
 the batch quota. Staff with import permission can download it from
@@ -212,10 +217,11 @@ member.
 2. **Records.** Each row becomes a record through the same description
    mapping as the sheet form, so a recipe and a sheet profile with the same
    decisions build the same record. Only the native targets of version 1
-   are written. `preserve` columns, columns of other members and rows of
-   other members are not written; the preview and the confirmation give
-   their counts and say that they are not kept once the batch ends
-   (until step 4m).
+   are written. `preserve` cells are kept with the record, as described in
+   "Keeping preserved cells and lineage". Columns of other members and
+   rows of other members are not written; the preview and the
+   confirmation give their counts and say that they are not kept once the
+   batch ends.
 3. **Row identity.** The row's identity is the batch origin, the system
    `tabular.key`, and an external id: the canonical JSON array of
    `[header, value]` pairs for the key columns, in key order, each value as
@@ -274,9 +280,101 @@ member.
 10. **Search.** Created records are indexed like any catalog record and
     found by title and by identifier.
 
+## Keeping preserved cells and lineage
+
+Step 4m records, for every row a confirmed page writes or binds, where it
+came from and the `preserve` cells no property received.
+
+1. **Import activity.** The first confirmed page of a member creates one
+   row in `import_activities`: the batch kind, the origin, the member
+   SHA-256, the `recipe_sha256`, the engine (reader, detector definition
+   and recipe versions), the staff member who confirmed it, and the time it
+   started. Each later page of the same cursor uses the same activity; the
+   page that ends the member records the end time. Each page's `audit_log`
+   row names the activity.
+2. **Source row.** Each row the page creates or binds (outcomes `new` and
+   `matched`) gets one row in `import_source_rows`, in the same writer
+   transaction: the activity, the Instance, the row identity (the
+   `tabular.key` external id), the SHA-256 of the row as read (every cell
+   of the member's row, in column order, before transformations), and the
+   preserved cells. Preserved cells are a JSON array of `[header, value]`
+   pairs, in column order, holding each non-blank cell of a `preserve`
+   column as read; blank cells are left out. Rows that are `imported`,
+   `differs` or `refused` write nothing here. Columns and rows of other
+   members are not kept.
+3. **Lineage on the record.** Each Instance a page creates gets one
+   `bf:AdminMetadata` with `bf:generationProcess` (the Elzevir import
+   engine and its version), `bf:generationDate` (the time of the page) and
+   `bf:derivedFrom` (a description naming the origin, the system
+   `tabular.key` and the external id). A `matched` row keeps the stored
+   record's description unchanged and adds no AdminMetadata; its source
+   row still links to the Instance.
+4. **Changed source or local edit.** In the preview, a `differs` row whose
+   stored row SHA-256 equals the SHA-256 of the row now read says "edited
+   in Elzevir"; a different digest says "changed in the source". A record
+   with no stored source row (bound before step 4m) says neither. Nothing
+   is overwritten in either case.
+5. **Write review.** The preview and the confirmation list each preserved
+   header and the number of non-blank cells it will keep on this page.
+6. **Personal data.** A rehearsal makes the recipe not offerable, naming
+   the column, when more than half of the non-blank cells of a `preserve`
+   column read as one of:
+   - an e-mail address (a local part, one `@`, and a domain with a dot);
+   - a CPF with valid check digits, with or without its punctuation;
+   - a phone number written as one: a leading `+` or a bracketed area
+     code, then 8 to 13 digits in groups, that is not a valid ISBN or
+     ISSN.
+
+   The reason is shown with the column name and no cell values. Changing
+   the column to `ignore` makes the recipe offerable again. The rule is a
+   detector definition under ADR 0013 and has fixtures for each kind and
+   for the ISBN and ISSN exclusions.
+7. **Staff display.** The staff record view shows an "Import origin"
+   panel for an Instance that has source rows: per row, the activity's
+   date and staff member, the origin, the row identity and the preserved
+   cells, as text. It needs the cataloguing permission. The OPAC, OAI-PMH,
+   SRU, Z39.50, SIP2 and the public API never read these tables, and the
+   catalog search index does not include preserved cells.
+8. **Export.** Staff MARC export writes each preserved cell as a field 887
+   with blank indicators, `$a` holding `header: value` and `$2`
+   `elzevir-import`, after the record's other fields. Staff RDF export
+   writes the AdminMetadata of point 3. A MARC import of a field 887 whose
+   `$2` is `elzevir-import` reads it back as a preserved cell (the text
+   before the first `: ` is the header), so export and import round trip.
+   Public exports leave field 887 and the AdminMetadata out.
+9. **Lifetime.** Source rows live as long as their Instance: deleting the
+   Instance deletes them in the same transaction, and an activity with no
+   source rows left is deleted with the last one. Cancelling, confirming or
+   expiring a batch never touches activities or source rows.
+10. **Batch retention.** `elzevir.toml` has an `[import]` table with
+    `batch_retention_days` and `source_set_retention_days`, each a whole
+    number of days from 1 to 365, default 30.
+    - A catalog or table batch is removed on confirmation, as today, or
+      when it has had no activity for `batch_retention_days`.
+    - A source set is removed when it has had no activity for
+      `source_set_retention_days`. While a recipe cursor on it is open,
+      the last committed page counts as activity.
+    - Activity is staging, a preview, an edit, a rehearsal or a
+      confirmed page.
+    - The scheduler runs the removal once a day; it uses the same lock as
+      cancellation and skips a batch that is being read.
+    - Each batch page shows the date it will be removed.
+    - Staff with the source inventory permission can list every
+      operator's staged batches, with owner, kind, size, last activity and
+      removal date, and cancel any of them; the cancellation is recorded
+      in `audit_log`.
+11. **Quota.** Today's staging limits (10 batches and 4 GiB) apply to each
+    operator instead of the whole library. The library as a whole keeps a
+    ceiling of 16 GiB of staged batches; staging past either limit is
+    refused with the limit named.
+12. **Migration.** One migration adds `import_activities` and
+    `import_source_rows`, with indexes on the Instance and on the row
+    identity, and its rewind file. Records imported before step 4m get no
+    lineage.
+
 ## Out of scope for version 1
 
 Items, holdings, several mapped members, Hubs, authorities, patrons, JSON
 and SQL members, transformations other than `trim`, `null` and `separator`,
-updating a record that `differs`, and keeping `preserve` cells after the
-batch ends.
+updating a record that `differs`, and keeping columns or rows of members
+other than the subject member.

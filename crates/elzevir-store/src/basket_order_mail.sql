@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: GPL-3.0-or-later
--- 196: a basket's order sent to its vendor by e-mail (docs/specs/acquisitions/orders.md,
+-- 197: a basket's order sent to its vendor by e-mail (docs/specs/acquisitions/orders.md,
 -- item 8). Texts take the kind `ORDER`, the library's own `ACQORDER`, so they are rebuilt;
 -- short texts are for patrons' phones and an order has none. Each send is kept with the
 -- basket, as Koha logs `ACQUISITION ORDER`: when, by whom and to which address.
