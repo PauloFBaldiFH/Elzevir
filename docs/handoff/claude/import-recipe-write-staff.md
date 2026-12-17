@@ -14,18 +14,15 @@ Stacked on PR #1081 (`claude/import-recipe-cli`), which adds
 
 ## Done
 
-- (nothing committed yet)
+- View, template, handler, route, Fluent keys (en, pt-BR), spec point 9 and
+  the staff test `staff_reviews_then_writes_a_recipe_page_with_the_session_actor`
+  (see `git log`).
 
 ## Next
 
-1. `RecipeWriteView` and `ImportView::RecipeWrite` in
-   `elzevir-web-templates/src/staff_import.rs`, plus the template block.
-2. Handler `recipes::write` and the route
-   `POST /equipe/acervo/importar/{id}/receita/gravar`.
-3. The write form on the recipe page when the recipe is offerable.
-4. Fluent keys in English and pt-BR next to `import-recipe-*`.
-5. Staff test; run fmt, clippy, `cargo xtask ci`, tests.
-6. Delete this file before the pull request is marked ready.
+1. Next slice: a search test by title and by identifier after writing
+   (spec point 10).
+2. Delete this file before the pull request is marked ready.
 
 ## Decisions
 
@@ -41,4 +38,5 @@ Stacked on PR #1081 (`claude/import-recipe-cli`), which adds
 
 ```sh
 cargo test -p elzevir --test staff_import recipe
+cargo test -p elzevir --test import_recipe_cli
 ```

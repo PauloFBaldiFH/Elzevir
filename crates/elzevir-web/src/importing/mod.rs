@@ -321,6 +321,10 @@ pub(crate) fn routes() -> Router<AppState> {
                 .merge(post(recipes::review).layer(DefaultBodyLimit::max(1024 * 1024))),
         )
         .route(
+            "/equipe/acervo/importar/{id}/receita/gravar",
+            post(recipes::write).layer(DefaultBodyLimit::max(1024 * 1024)),
+        )
+        .route(
             "/equipe/acervo/importar/{id}/inspecionar",
             post(inspection::preview).layer(DefaultBodyLimit::max(256 * 1024)),
         )
