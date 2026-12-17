@@ -6258,6 +6258,22 @@ invoice-no-day = Nenhuma
 invoice-state = Situação
 invoice-open = Aberta
 invoice-closed-on = Fechada em { $day }
+invoice-received = Recebido
+invoice-received-count = { $records ->
+    [one] Um registro
+   *[other] { $records } registros
+}, { $copies ->
+    [one] um exemplar
+   *[other] { $copies } exemplares
+}
+invoice-lines-title = Linhas recebidas
+invoice-lines-none = Nenhuma linha foi recebida nesta nota fiscal.
+invoice-line-basket = Cesta
+invoice-line-received-on = Recebida em
+invoice-line-actual = Custo real de um exemplar
+invoice-line-invoice-price = { $amount } { $currency } na nota fiscal
+invoice-grand-total = Linhas, ajustes e frete
+invoice-grand-total-no-lines = Ajustes e frete: { $amount }
 invoice-heading = Nota fiscal { $number }
 invoice-new-heading = Nova nota fiscal
 invoice-choose-vendor = Escolha o fornecedor

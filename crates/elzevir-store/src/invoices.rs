@@ -561,6 +561,24 @@ impl Invoices for ElzevirStore {
             .map_err(|error: rusqlite::Error| unavailable(&error))
     }
 
+    fn invoice_lines(
+        &self,
+        invoice: InvoiceId,
+    ) -> Result<Vec<elzevir_app::order_receipts::InvoiceLine>, InvoicesError> {
+        self.readers()
+            .read(|connection| crate::invoice_lines::invoice_lines(connection, invoice))
+            .map_err(|error: rusqlite::Error| unavailable(&error))
+    }
+
+    fn receipt_counts(
+        &self,
+        invoices: &[InvoiceId],
+    ) -> Result<BTreeMap<InvoiceId, elzevir_app::order_receipts::ReceiptCount>, InvoicesError> {
+        self.readers()
+            .read(|connection| crate::invoice_lines::receipt_counts(connection, invoices))
+            .map_err(|error: rusqlite::Error| unavailable(&error))
+    }
+
     fn adjustments(&self, invoice: InvoiceId) -> Result<Vec<StoredAdjustment>, InvoicesError> {
         self.readers()
             .read(|connection| crate::invoice_adjustments::read_adjustments(connection, invoice))

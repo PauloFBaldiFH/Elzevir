@@ -31,6 +31,7 @@
     <th scope="col">{{ t.get("invoice-shipped") }}</th>
     <th scope="col">{{ t.get("invoice-billed") }}</th>
     <th scope="col" class="currency-rate">{{ t.get("invoice-shipping") }}</th>
+    <th scope="col">{{ t.get("invoice-received") }}</th>
     <th scope="col">{{ t.get("invoice-state") }}</th>
   </tr></thead>
   <tbody>
@@ -42,6 +43,7 @@
     <td data-label="{{ t.get("invoice-shipped") }}">{{ row.shipped }}</td>
     <td data-label="{{ t.get("invoice-billed") }}">{{ row.billed }}</td>
     <td class="currency-rate" data-label="{{ t.get("invoice-shipping") }}">{{ row.shipping }}</td>
+    <td data-label="{{ t.get("invoice-received") }}">{{ row.received }}</td>
     <td data-label="{{ t.get("invoice-state") }}"><span class="currency-state {% if row.closed.is_empty() %}state-active{% else %}state-archived{% endif %}">{% if row.closed.is_empty() %}{{ t.get("invoice-open") }}{% else %}{{ row.closed }}{% endif %}</span></td>
   </tr>
   {% endfor %}
