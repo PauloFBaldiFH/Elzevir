@@ -265,7 +265,12 @@ member.
 9. **Staff.** The recipe page of an offerable recipe has a "Write to
    catalog" step with the matching choice, the outcome counts, the
    `differs` and `refused` rows, the first records and a confirmation
-   button that carries the stamp.
+   button that carries the stamp. The matching choice and "create a new
+   record even when one matches" are posted with the confirmation, so the
+   stamp covers them as in the CLI. A page with `refused` rows offers no
+   confirmation. After a page is written, the screen shows what it created
+   and offers the review of the next page until the member is done. The
+   route is `POST /equipe/acervo/importar/{id}/receita/gravar`.
 10. **Search.** Created records are indexed like any catalog record and
     found by title and by identifier.
 
