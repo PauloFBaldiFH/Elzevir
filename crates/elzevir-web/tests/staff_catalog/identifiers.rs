@@ -401,7 +401,7 @@ async fn selected_transcriptions_share_one_comparison_and_one_decision() {
     assert_eq!(send(&app, approve(&token)).await.status(), 200);
     assert_eq!(send(&app, approve(&token)).await.status(), 409);
     let edits = editor.0.lock().unwrap();
-    let [(_, elzevir_app::editing::Edit::ConfirmIdentifiers(changes))] = edits.as_slice() else {
+    let [(_, Edit::ConfirmIdentifiers(changes))] = edits.as_slice() else {
         panic!("expected one batch decision");
     };
     assert_eq!(
