@@ -6,6 +6,7 @@ mod catalog_pages;
 mod catalog_sql_tests;
 mod movements;
 mod ordering;
+mod recipe_write;
 mod registration;
 
 use std::fs::File;
@@ -94,6 +95,7 @@ pub(crate) fn execute(
             BatchCommand::MixedReview(..)
                 | BatchCommand::RegisterBoth(..)
                 | BatchCommand::Movements(..)
+                | BatchCommand::RecipeWrite(..)
         ))
         && (!mixed_access
             || !elzevir_store::can_review_mixed_import(&data_dir.join("elzevir.db"), operator)
@@ -178,20 +180,16 @@ fn execute_batch(
             let batch = load_revision(&id, revision)?;
             rehearse_recipe(batches, batch, *recipe)
         }
+        BatchCommand::RecipeWrite(id, revision, request) => {
+            let batch = load_revision(&id, revision)?;
+            recipe_write::run(data_dir, operator, live, batches, batch, &request)
+        }
         BatchCommand::StoredRecipe(id) => stored_recipe(&batches, &load(&id)?),
         BatchCommand::Relations(id, revision, selection, from) => {
             let batch = load_revision(&id, revision)?;
             relations(batches, batch, selection, from)
         }
-        BatchCommand::View(id, from) => {
-            let batch = load(&id)?;
-            let preview = if let Some(from) = from.filter(|_| batch.check_review().is_ok()) {
-                Some(prepare(data_dir, live, &batches, &batch, Some(from))?.preview)
-            } else {
-                None
-            };
-            Ok(view(&batches, batch, preview))
-        }
+        BatchCommand::View(id, from) => view_from(data_dir, live, &batches, load(&id)?, from),
         BatchCommand::Edit(id, revision, recipe, format) => {
             edit(&batches, load(&id)?, revision, recipe, format, mixed_access)
         }
@@ -445,6 +443,22 @@ fn preview(
     batch.preview_sha256 = ready.then_some(stamp);
     batches.save(&batch).map_err(BatchError::Unavailable)?;
     Ok(view(batches, batch, Some(preview)))
+}
+
+// Kept apart so that `execute_batch` stays within the function length limit.
+fn view_from(
+    data_dir: &Path,
+    live: LiveStore<'_>,
+    batches: &Batches,
+    batch: Batch,
+    from: Option<u64>,
+) -> Result<BatchReply, BatchError> {
+    let preview = if let Some(from) = from.filter(|_| batch.check_review().is_ok()) {
+        Some(prepare(data_dir, live, batches, &batch, Some(from))?.preview)
+    } else {
+        None
+    };
+    Ok(view(batches, batch, preview))
 }
 
 fn view(batches: &Batches, batch: Batch, preview: Option<BatchPreview>) -> BatchReply {

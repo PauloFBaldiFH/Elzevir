@@ -4,7 +4,7 @@
 //! `import-recipe.md`, Writing a recipe).
 use elzevir_app::import::recipe::{
     Column, Decision, Engine, Format, Mapping, Member, Reader, Recipe, Source, VERSION,
-    project::{ProjectionError, Projector, SYSTEM},
+    project::{PAGE_ROWS, ProjectionError, Projector, SYSTEM},
 };
 
 const DIGESTS: [&str; 2] = [
@@ -141,4 +141,60 @@ fn only_a_complete_recipe_with_a_key_is_projected() {
     let mut draft = keyed(vec![1, 2]);
     draft.mapping.columns[3].target = "pending".to_owned();
     assert_eq!(Projector::new(&draft).err(), Some(ProjectionError::Draft));
+}
+
+/// The header and `count` data rows, the third of them blank.
+fn source(count: usize) -> Vec<Result<Vec<String>, String>> {
+    let mut rows = vec![Ok(cells("acervo,id,titulo,notas"))];
+    rows.extend((1..=count).map(|n| {
+        Ok(if n == 3 {
+            cells(",,,")
+        } else {
+            cells(&format!("A,{n},Obra {n},"))
+        })
+    }));
+    rows
+}
+
+#[test]
+fn a_window_projects_one_page_and_counts_the_whole_member() {
+    let plan = keyed(vec![1, 2]);
+    let projector = Projector::new(&plan).unwrap();
+    let total = PAGE_ROWS + 6;
+    let first = projector.window(source(total), 0).unwrap();
+    assert_eq!(
+        (first.committed, first.end, first.total),
+        (0, PAGE_ROWS, total)
+    );
+    assert_eq!((first.rows.len(), first.blank), (PAGE_ROWS - 1, 1));
+    assert_eq!(first.rows[0].row, 2, "the header is row 1");
+    let last = projector.window(source(total), PAGE_ROWS).unwrap();
+    assert_eq!((last.end, last.rows.len(), last.blank), (total, 6, 0));
+    assert_eq!(last.rows[0].row, 1026);
+    assert_eq!(
+        projector.window(source(total), total).unwrap_err(),
+        ProjectionError::Range
+    );
+    assert_eq!(
+        projector.window(source(0), 0).unwrap_err(),
+        ProjectionError::Range
+    );
+}
+
+#[test]
+fn a_window_refuses_another_header_and_an_unreadable_row() {
+    let plan = keyed(vec![1, 2]);
+    let projector = Projector::new(&plan).unwrap();
+    let mut renamed = source(2);
+    renamed[0] = Ok(cells("acervo,id,title,notas"));
+    assert_eq!(
+        projector.window(renamed, 0).unwrap_err(),
+        ProjectionError::Header
+    );
+    let mut broken = source(2);
+    broken[2] = Err("bad quote".into());
+    assert_eq!(
+        projector.window(broken, 0).unwrap_err(),
+        ProjectionError::Read { row: 3 }
+    );
 }

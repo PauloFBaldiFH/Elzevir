@@ -334,3 +334,38 @@ impl std::fmt::Debug for Page {
             .finish_non_exhaustive()
     }
 }
+
+/// A request to review, or with `approval` to confirm, the next page of a
+/// recipe (spec `import-recipe.md`, Writing a recipe, points 5 and 6).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct WriteRequest {
+    /// The recipe to write; it is rehearsed again before anything is read.
+    pub recipe: super::Recipe,
+    /// The matching choice, or `None` for the default of the recipe.
+    pub choice: Option<Choice>,
+    /// The stamp of the reviewed page, which confirms it.
+    pub approval: Option<String>,
+}
+
+/// What a confirmed page wrote.
+#[derive(Serialize, Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Written {
+    /// Records created.
+    pub created: usize,
+    /// Row identities bound, to new or to matched records.
+    pub bound: usize,
+}
+
+/// One page as the operator sees it, with the stamp that confirms it.
+#[derive(Serialize, Clone, PartialEq, Eq)]
+pub struct PageReview {
+    /// Outcomes of the page's rows.
+    pub review: Review,
+    /// Digest of the canonical recipe the page was read with.
+    pub recipe_sha256: String,
+    /// Stamp to send back to confirm this page.
+    pub stamp: String,
+    /// Set once the page was confirmed and written.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub written: Option<Written>,
+}

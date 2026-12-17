@@ -321,20 +321,77 @@ fn execute(owner: &Owner, command: BatchCommand) -> Result<BatchReply, String> {
 struct RecipeArgs {
     #[command(flatten)]
     owner: Owner,
+    /// Review the next page the recipe writes to the catalog.
+    #[arg(long)]
+    write: bool,
+    /// Confirm the reviewed page with the stamp its review printed.
+    #[arg(long, requires = "write")]
+    approve: Option<String>,
+    /// Identifier that matches rows to stored records; the default is ISBN
+    /// when mapped, then ISSN, then none.
+    #[arg(long = "match", requires = "write", value_enum)]
+    matching: Option<RecipeMatch>,
+    /// Create a record even when a row matches a stored one.
+    #[arg(long, requires = "write")]
+    create_anyway: bool,
     id: String,
     revision: u64,
     /// Recipe file, `elzevir-import` version 1.
     recipe: PathBuf,
 }
 
+/// Matching a recipe page can use.
+#[derive(Clone, Copy, clap::ValueEnum)]
+enum RecipeMatch {
+    Isbn,
+    Issn,
+    None,
+}
+
 impl RecipeArgs {
     fn command(self) -> Result<(Owner, BatchCommand), String> {
+        use elzevir_app::import::recipe::write::{Choice, OnMatch, WriteRequest};
+        use elzevir_domain::catalog::MatchRule;
         let bytes = crate::import_batches::read_manifest_bytes(open_path(&self.recipe)?)?;
         let recipe =
             elzevir_app::import::recipe::Recipe::parse(&bytes).map_err(|e| e.to_string())?;
+        if !self.write {
+            return Ok((
+                self.owner,
+                BatchCommand::Recipe(self.id, self.revision, Box::new(recipe)),
+            ));
+        }
+        let on_match = if self.create_anyway {
+            OnMatch::Create
+        } else {
+            OnMatch::Keep
+        };
+        let choice = match (self.matching, self.create_anyway) {
+            (None, false) => None,
+            (None, true) => {
+                let mut choice = elzevir_app::import::recipe::project::Projector::new(&recipe)
+                    .map(|p| Choice::default_for(p.targets().iter().map(String::as_str)))
+                    .map_err(|e| e.to_string())?;
+                choice.on_match = on_match;
+                Some(choice)
+            }
+            (Some(matching), _) => Some(Choice {
+                rule: match matching {
+                    RecipeMatch::Isbn => Some(MatchRule::Isbn),
+                    RecipeMatch::Issn => Some(MatchRule::Issn),
+                    RecipeMatch::None => None,
+                },
+                on_match,
+            }),
+        };
+        let request = WriteRequest {
+            recipe,
+            choice,
+            approval: self.approve,
+        };
         Ok((
             self.owner,
-            BatchCommand::Recipe(self.id, self.revision, Box::new(recipe)),
+            BatchCommand::RecipeWrite(self.id, self.revision, Box::new(request)),
         ))
     }
 }
@@ -430,6 +487,9 @@ fn print_reply(reply: BatchReply) -> Result<(), String> {
             serde_json::to_writer(std::io::stdout().lock(), &preview).map_err(|e| e.to_string())
         }
         BatchReply::Recipe(review) => {
+            serde_json::to_writer(std::io::stdout().lock(), &review).map_err(|e| e.to_string())
+        }
+        BatchReply::RecipeWrite(review) => {
             serde_json::to_writer(std::io::stdout().lock(), &review).map_err(|e| e.to_string())
         }
         BatchReply::StoredRecipe(bytes) => {
