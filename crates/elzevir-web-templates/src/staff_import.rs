@@ -130,6 +130,8 @@ pub enum ImportView {
     },
     /// Upload and list of the operator's drafts.
     Home(Vec<ImportBatchLink>, Vec<String>, ImportUpload, bool),
+    /// Every operator's staged batches, for staff with the source inventory permission.
+    Library(Vec<LibraryBatchRow>),
     /// Scoped member identities in a private batch.
     /// The last field is the localized removal notice, when the daily removal runs.
     Sources(
@@ -365,6 +367,26 @@ pub struct ImportBatchLink {
     pub label: String,
     /// Localized day the daily removal deletes the batch, when one runs.
     pub removal: Option<String>,
+}
+
+/// One operator's staged batch in the library-wide list.
+pub struct LibraryBatchRow {
+    /// Opaque batch id.
+    pub id: String,
+    /// Revision the removal form checks.
+    pub revision: u64,
+    /// Login of the operator who staged it, or a localized note when the account is gone.
+    pub owner: String,
+    /// Localized format and state.
+    pub label: String,
+    /// Localized size on disk.
+    pub size: String,
+    /// Localized moment of the last work on it.
+    pub activity: Option<String>,
+    /// Localized day the daily removal deletes it, when one runs.
+    pub removal: Option<String>,
+    /// Whether it can be removed here: an interrupted confirmation is its operator's.
+    pub removable: bool,
 }
 
 /// Editable batch revision.

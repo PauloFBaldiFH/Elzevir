@@ -60,7 +60,8 @@
       <label for="source-set-files">{{ t.get("import-source-files") }}</label>
       <input type="file" id="source-set-files" name="file" multiple required>
       <button type="submit">{{ t.get("import-source-stage") }}</button>
-    </form>{% endif %}{% if !batches.is_empty() %}
+    </form>
+    <p><a href="/equipe/acervo/importar/todos">{{ t.get("import-library-link") }}</a></p>{% endif %}{% if !batches.is_empty() %}
     <h2>{{ t.get("import-drafts") }}</h2>
     <ul>{% for batch in batches %}
       <li><a href="/equipe/acervo/importar/{{ batch.id }}">{{ batch.label }} · {{ batch.id }}</a>{% if let Some(removal) = batch.removal %} · {{ removal }}{% endif %}</li>
@@ -72,6 +73,17 @@
       <li><a href="/equipe/acervo/importar/{{ id }}/resultado">{{ t.get("import-result") }} · {{ id }}</a></li>
     {% endfor %}</ul>
     {% endif %}
+  {% when ImportView::Library with (rows) %}
+    <p><a href="/equipe/acervo/importar">{{ t.get("import-drafts-back") }}</a></p>
+    <h2>{{ t.get("import-library-title") }}</h2>{% if rows.is_empty() %}
+    <p>{{ t.get("import-library-empty") }}</p>{% else %}
+    <table>
+      <thead><tr><th scope="col">{{ t.get("import-library-owner") }}</th><th scope="col">{{ t.get("import-library-batch") }}</th><th scope="col">{{ t.get("import-library-size") }}</th><th scope="col">{{ t.get("import-library-activity") }}</th><th scope="col">{{ t.get("import-library-removal") }}</th><th scope="col"><span class="visually-hidden">{{ t.get("import-cancel") }}</span></th></tr></thead>
+      <tbody>{% for row in rows %}
+        <tr><td>{{ row.owner }}</td><td>{{ row.label }} · <code>{{ row.id }}</code></td><td>{{ row.size }}</td><td>{% if let Some(activity) = row.activity %}{{ activity }}{% endif %}</td><td>{% if let Some(removal) = row.removal %}{{ removal }}{% endif %}</td>
+          <td>{% if row.removable %}<form method="post" action="/equipe/acervo/importar/todos/{{ row.id }}/cancelar"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="revision" value="{{ row.revision }}"><button>{{ t.get("import-cancel") }}</button></form>{% else %}{{ t.get("import-library-interrupted") }}{% endif %}</td></tr>{% endfor %}
+      </tbody>
+    </table>{% endif %}
   {% when ImportView::Sources with (id, revision, origin, archive_sha256, members, removal) %}
     {% if let Some(removal) = removal %}<p>{{ removal }}</p>{% endif %}
     {% if let Some(digest) = archive_sha256 %}<p>{{ t.get("import-source-parent") }} · <code>{{ digest }}</code></p>{% endif %}

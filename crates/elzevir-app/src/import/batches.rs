@@ -149,6 +149,34 @@ pub struct BatchSummary {
     pub removal: Option<jiff::Timestamp>,
 }
 
+/// One operator's staged batch, as the library-wide list shows it.
+pub struct LibraryBatch {
+    /// The batch, with its removal date.
+    pub batch: BatchSummary,
+    /// The staff account that staged it.
+    pub owner: crate::staff::StaffId,
+    /// That account's login, when it still exists.
+    pub login: Option<String>,
+    /// Bytes the batch takes on disk.
+    pub bytes: u64,
+    /// When the batch was last worked on.
+    pub activity: Option<jiff::Timestamp>,
+}
+
+/// The audit entry of a batch removed from the library-wide list: what went and
+/// whose it was, never its contents.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct LibraryCancellation {
+    /// Opaque batch identity.
+    pub batch: String,
+    /// The staff account that staged it.
+    pub owner: crate::staff::StaffId,
+    /// Format detected at capture.
+    pub format: String,
+    /// Bytes the batch took on disk.
+    pub bytes: u64,
+}
+
 /// Results of applying the recipe and inspecting a catalog snapshot.
 pub struct BatchPreview {
     /// Original positions and edits.
@@ -310,6 +338,11 @@ pub enum BatchCommand {
     /// revision, out of the records its ordering read; they are not ordered again, and a
     /// batch whose every record is ordered closes (orders.md, item 15).
     Ordered(String, u64, BTreeSet<u64>, u64),
+    /// Every operator's staged batches, for staff with the source inventory permission
+    /// (import-recipe.md, step 4m, point 10).
+    Library,
+    /// Remove another operator's batch at its revision; the cancellation is audited.
+    LibraryCancel(String, u64),
 }
 
 /// Which records of a batch ordering reads, by zero-based position.
@@ -372,6 +405,8 @@ pub enum BatchReply {
     Relations(Box<RelationPreview>),
     /// Visible batch summaries.
     List(Vec<BatchSummary>),
+    /// Every operator's staged batches.
+    Library(Vec<LibraryBatch>),
     /// The prepared revision, possibly including a preview.
     Batch(Box<BatchView>),
     /// The confirmation status.

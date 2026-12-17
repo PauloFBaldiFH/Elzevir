@@ -295,6 +295,95 @@ fn each_batch_page_shows_the_day_the_daily_removal_deletes_it() {
     assert!(shows(&home, 7) && shows(&home, 3), "{home}");
 }
 
+#[test]
+fn source_inventory_staff_list_every_operators_batches_and_audit_a_removal() {
+    let data = tempfile::tempdir().unwrap();
+    account(data.path());
+    std::fs::write(
+        data.path().join("elzevir.toml"),
+        "[import]\nbatch_retention_days = 7\n",
+    )
+    .unwrap();
+    let (_server, address) = start(data.path());
+    let ana = sign_in(address, "ana");
+    let bia = sign_in(address, "bia");
+    let leo = sign_in(address, "leo");
+    let get = |cookie: &str, url: &str| {
+        request(address, "GET", url, &format!("Cookie: {cookie}\r\n"), "")
+    };
+    let marc = "=LDR  00000nam a2200000 a 4500\n=245  10$aStaged by another operator\n";
+    let created = upload(address, &ana, csrf(&get(&ana, IMPORT)), marc, false);
+    assert_status(&created, 303);
+    let draft = header(&created, "location").to_owned();
+    let id = draft.rsplit('/').next().unwrap().to_owned();
+    let all = format!("{IMPORT}/todos");
+
+    // Cataloguing alone does not reveal other operators' batches; without cataloguing
+    // the whole import workspace is closed.
+    assert_status(&get(&ana, &all), 404);
+    assert_status(&get(&leo, &all), 403);
+    assert!(!get(&ana, IMPORT).contains(&all));
+    assert!(get(&bia, IMPORT).contains(&all));
+    let page = get(&bia, &all);
+    assert_status(&page, 200);
+    let row = page
+        .split("<tr>")
+        .find(|row| row.contains(&id))
+        .expect("the list shows ana's batch");
+    assert!(row.contains("<td>ana</td>"), "{row}");
+    assert!(removal_notices(7).iter().any(|n| row.contains(n)), "{row}");
+    let token = csrf(&page).to_owned();
+    let cancel = format!("{all}/{id}/cancelar");
+    let refused = form(
+        address,
+        &cancel,
+        &ana,
+        &format!("csrf={}&revision=1", csrf(&get(&ana, IMPORT))),
+    );
+    assert_status(&refused, 404);
+    // A revision other than the one shown keeps the batch.
+    let stale = form(address, &cancel, &bia, &format!("csrf={token}&revision=99"));
+    assert!(!stale.starts_with("HTTP/1.1 303"), "{stale}");
+    assert_status(&get(&ana, &draft), 200);
+    let revision = row
+        .split("name=\"revision\" value=\"")
+        .nth(1)
+        .and_then(|rest| rest.split('"').next())
+        .unwrap();
+    let removed = form(
+        address,
+        &cancel,
+        &bia,
+        &format!("csrf={token}&revision={revision}"),
+    );
+    assert_status(&removed, 303);
+    assert_eq!(header(&removed, "location"), all);
+    assert!(!get(&bia, &all).contains(&id));
+    assert!(!get(&ana, IMPORT).contains(&id));
+    assert_ne!(get(&ana, &draft).split_whitespace().nth(1), Some("200"));
+
+    let db = rusqlite::Connection::open(data.path().join("elzevir.db")).unwrap();
+    let (actor, payload): (i64, String) = db
+        .query_row(
+            "SELECT actor, command FROM audit_log WHERE kind = 'import.batch_cancelled'",
+            [],
+            |row| Ok((row.get(0)?, row.get(1)?)),
+        )
+        .unwrap();
+    let bia_id: i64 = db
+        .query_row(
+            "SELECT id FROM staff_accounts WHERE login = 'bia'",
+            [],
+            |r| r.get(0),
+        )
+        .unwrap();
+    assert_eq!(actor, bia_id);
+    assert!(
+        payload.contains(&id) && !payload.contains("Staged by"),
+        "{payload}"
+    );
+}
+
 fn upload(address: SocketAddr, cookie: &str, token: &str, marc: &str, duplicate: bool) -> String {
     upload_to(address, cookie, token, marc, duplicate, IMPORT)
 }

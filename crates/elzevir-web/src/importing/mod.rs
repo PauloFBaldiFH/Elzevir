@@ -38,6 +38,7 @@ use crate::session::ActiveSession;
 use crate::{AppState, render, staff::current_session};
 
 mod inspection;
+mod library;
 mod mixed;
 mod recipes;
 mod registration;
@@ -290,6 +291,11 @@ pub(crate) fn routes() -> Router<AppState> {
         .route(
             "/equipe/importar/{classe}/{id}/cancelar",
             post(scoped::cancel),
+        )
+        .route(library::LIST, get(library::list))
+        .route(
+            "/equipe/acervo/importar/todos/{id}/cancelar",
+            post(library::cancel),
         )
         .route(
             ROOT,
@@ -735,6 +741,7 @@ async fn change(
         Ok(BatchReply::Cancelled) => Redirect::to(ROOT).into_response(),
         Ok(
             BatchReply::List(_)
+            | BatchReply::Library(_)
             | BatchReply::Completed(_)
             | BatchReply::Relations(_)
             | BatchReply::Registrations(_)

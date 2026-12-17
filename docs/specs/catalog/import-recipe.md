@@ -409,6 +409,19 @@ came from and the `preserve` cells no property received.
       operator's staged batches, with owner, kind, size, last activity and
       removal date, and cancel any of them; the cancellation is recorded
       in `audit_log`.
+    - Implementation: the Staff page `/equipe/acervo/importar/todos`,
+      linked from the import page, lists every staged batch with the
+      operator's login (or "Account removed"), its format and state, its
+      size on disk, its last activity and its removal date. Without the
+      permission the page and its form answer as unknown pages. A cancel
+      checks the revision the list showed, so a batch worked on since is
+      kept. A batch whose confirmation was interrupted cannot be cancelled
+      there, since only its operator can check the catalog and acknowledge
+      it. The writer first records `import.batch_cancelled` with the
+      batch, its owner, its format and its size, never its contents, and
+      the batch then goes as a cancellation takes it. The store checks the
+      remover's current permissions both before the list and when it
+      writes the record.
 11. **Quota.** Today's staging limits (10 batches and 4 GiB) apply to each
     operator instead of the whole library. The library as a whole keeps a
     ceiling of 16 GiB of staged batches; staging past either limit is
