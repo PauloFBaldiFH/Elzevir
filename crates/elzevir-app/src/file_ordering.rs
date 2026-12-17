@@ -32,7 +32,9 @@ pub struct PlannedLine {
     pub fund: FileFund,
     /// The terms, the vendor's tax rate and, where the file gives none, its discount.
     pub terms: LineDraft,
-    /// The copies the file gives, one per Item; empty when it gives no Items.
+    /// The copies the file gives, one per Item; empty when it gives no Items, and then
+    /// a basket that makes its Items now takes the fields typed on the page for every
+    /// copy (Koha: the "Item information" tab of `addorderiso2709.pl`).
     pub copies: Vec<FileCopy>,
 }
 
@@ -50,8 +52,6 @@ pub enum PlanProblem {
     /// An Item without a home branch or a circulation policy, when the basket makes the
     /// Items now.
     CopyWithoutPlaces,
-    /// The basket makes the Items now and the file gives none for the record.
-    NoCopies,
 }
 
 /// What the page reads a record's lines with.
@@ -98,9 +98,6 @@ pub fn plan(
 fn planned(line: FileLine<FileFund>, terms: PlanTerms<'_>) -> Result<PlannedLine, PlanProblem> {
     if let FileFund::NotOffered(code) = &line.fund {
         return Err(PlanProblem::FundNotOffered(code.clone()));
-    }
-    if terms.items_now && line.items.is_empty() {
-        return Err(PlanProblem::NoCopies);
     }
     let quantity = if line.items.is_empty() {
         match line.quantity.as_deref().map(str::trim) {
@@ -250,14 +247,10 @@ mod tests {
         assert_eq!(Some(line.terms.tax_rate), vendor.tax_rate);
         assert!(!line.terms.uncertain);
 
-        // No price is uncertain; no fund is the page's. Without Items from the file, a
-        // basket that makes them now has none to make.
+        // No price is uncertain; no fund is the page's; no Items take the page's fields.
         let bare = FileOrder::default();
-        assert_eq!(
-            plan(&bare, &funds, terms(&vendor, true)),
-            Err(PlanProblem::NoCopies)
-        );
-        let planned = plan(&bare, &funds, terms(&vendor, false)).unwrap();
+        let planned = plan(&bare, &funds, terms(&vendor, true)).unwrap();
+        assert!(planned[0].copies.is_empty());
         assert_eq!(planned[0].fund, FileFund::Page);
         assert_eq!(planned[0].terms.quantity, 1);
         assert!(planned[0].terms.uncertain);

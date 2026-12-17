@@ -41,6 +41,7 @@
   const nullableFields = fieldMap(dictionary.filter(el => el.hasAttribute("data-nullable")));
   const ops = new Map(Array.from(form.querySelectorAll("[data-op]"), el => [el.dataset.op, el]));
   const idsLabel = op => ops.get(op)?.dataset.idsLabel;
+  const idFields = op => ops.get(op).dataset.idField.split(",");
   const isPresence = op => ops.get(op).hasAttribute("data-presence");
   const fieldOptions = op => isPresence(op) ? nullableFields : comparableFields;
   const comparisons = new Map(Array.from(form.querySelectorAll("[data-symbol]"),
@@ -108,7 +109,11 @@
   function valid(tree, depth, count) {
     if (depth > 8 || ++count.n > 32 || !tree || typeof tree !== "object" || Object.keys(tree).length !== 1) return false;
     const [[op, arg]] = Object.entries(tree);
-    if (idsLabel(op)) return typeof arg === "string";
+    if (idsLabel(op)) {
+      const size = idFields(op).length;
+      return size === 1 ? typeof arg === "string"
+        : Array.isArray(arg) && arg.length === size && arg.every(id => typeof id === "string");
+    }
     if (comparisons.has(op)) return fieldOptions(op).has(arg);
     if (op === "not") return valid(arg, depth + 1, count);
     return (op === "and" || op === "or") && Array.isArray(arg) && arg.length === 2 && arg.every(p => valid(p, depth + 1, count));
@@ -146,7 +151,7 @@
     choices.sort((a,b) => order.compare(a.title,b.title));
     return {choices, limit:data.limit};
   }
-  function operandPicker(region, input, position, update, kind) {
+  function operandPicker(region, input, position, update, kind, single) {
     const search = node("input");
     search.type = "search";
     search.autocomplete = "off";
@@ -168,7 +173,7 @@
     // Keep SQLite IDs as decimal strings even beyond Number.MAX_SAFE_INTEGER.
     const ids = () => input.value.split(",").map(s => s.trim().replace(/^0+(?=\d+$)/, "")).filter(Boolean);
     function commit(values, action, choice) {
-      change(() => update(values.join(", ") || ":value"), search.id);
+      change(() => update(values.join(", ") || (single ? "" : ":value")), search.id);
       document.getElementById("studio-status").textContent = label(action + name) + " · " + choice.title;
     }
     function showSelected(choices) {
@@ -185,11 +190,11 @@
     function showMatches(matches, limit) {
       const values = ids();
       results.replaceChildren();
-      if (values.length >= limit) {
+      if (!single && values.length >= limit) {
         status.textContent = label(kind + "Limit");
         return false;
       }
-      const keep = values.length === 1 && values[0] === ":value" ? [] : values;
+      const keep = single || (values.length === 1 && values[0] === ":value") ? [] : values;
       for (const choice of matches) {
         results.append(button(choice.title, () => commit([...keep, choice.id], "added", choice)));
       }
@@ -338,7 +343,9 @@
       const leaf = () => ({equal:form.dataset.defaultField});
       if (idsLabel(operator)) {
         const sameField = ops.get(op)?.dataset.idField === ops.get(operator).dataset.idField;
-        set({[operator]:sameField ? arg : ":value"});
+        const targets = idFields(operator);
+        const initial = targets.length === 1 ? ":value" : targets.map(() => "");
+        set({[operator]:sameField ? arg : initial});
       } else if (operator === "not") set({not:tree || leaf()});
       else if (operator === "and" || operator === "or") set({[operator]:[tree || leaf(), leaf()]});
       else {
@@ -363,25 +370,34 @@
       select.addEventListener("change", () => change(() => set({[op]:select.value}), select.id));
       region.append(select, " " + comparisons.get(op) + (isPresence(op) ? "" : " :value"));
     } else if (idsLabel(op)) {
-      const input = node("input");
-      input.type = "text";
-      input.maxLength = 384;
-      input.value = arg;
-      const kind = ops.get(op).dataset.idField.replace(/_id$/, "");
-      if (Object.hasOwn(termSources, kind) || Object.hasOwn(headingSources, kind)) {
-        operandPicker(region, input, position, value => set({[op]:value}), kind);
-      }
-      const caption = node("label", idsLabel(op) + " ");
-      caption.append(input);
-      region.append(caption);
-      // Keep focus and make one undo step for this editing session.
-      let edited = false;
-      input.addEventListener("blur", () => {edited = false;});
-      input.addEventListener("input", () => {
-        if (!edited) remember(JSON.stringify(model));
-        edited = true;
-        set({[op]:input.value});
-        syncDefinition();
+      const targets = idFields(op);
+      const single = targets.length > 1;
+      if (single) region.append(node("p", idsLabel(op)));
+      targets.forEach((field, index) => {
+        const kind = field.replace(/_id$/, "");
+        const input = node("input");
+        input.type = "text";
+        input.maxLength = single ? 19 : 384;
+        input.value = single ? arg[index] : arg;
+        const update = value => {
+          if (single) arg[index] = value;
+          else set({[op]:value});
+        };
+        if (Object.hasOwn(termSources, kind) || Object.hasOwn(headingSources, kind)) {
+          operandPicker(region, input, position, update, kind, single);
+        }
+        const caption = node("label", (single ? label(kind + "Id") : idsLabel(op)) + " ");
+        caption.append(input);
+        region.append(caption);
+        // Keep focus and make one undo step for this editing session.
+        let edited = false;
+        input.addEventListener("blur", () => {edited = false;});
+        input.addEventListener("input", () => {
+          if (!edited) remember(JSON.stringify(model));
+          edited = true;
+          update(input.value);
+          syncDefinition();
+        });
       });
     } else if (op === "not") region.append(socket(arg, [...path, 0], v => {tree.not = v;}, remove));
     else if (op === "and" || op === "or") arg.forEach((p, i) => region.append(socket(p, [...path, i], v => {arg[i] = v;}, () => set(arg[1 - i]))));

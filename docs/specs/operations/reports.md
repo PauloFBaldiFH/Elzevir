@@ -554,8 +554,17 @@ contain the IDs only. Switching from a different identifier type resets
 the list to `:value`.
 
 A separate Agent condition and role condition can match different credits
-on the same Work. To require the same credit, filter `agent_id` and
-`role_id` on the same row of `contributions_v1` in analytical SQL.
+on the same Work. To require the same credit, choose **Work credits this
+Agent in this role** in the Work, Instance or Item editor. Pick one Agent
+and one role. For example, `has_contribution(work_id, 7, 8)` requires Agent
+7 to have role 8 on a single contribution. A role on another Agent's credit
+cannot qualify the Work. Repetition does not multiply the parent rows.
+The normal Relator vocabulary check applies.
+
+Each distinct pair costs two of the 16 operands. Either ID may be the run
+parameter `:value`. Supply a positive local ID for the other. Multiple pairs
+can be combined with AND or OR. To count individual credits, filter
+`agent_id` and `role_id` together on `contributions_v1` instead.
 
 **Works by language**, **Instances by Work language** and **Items by Work
 language** start with the same ID list editor. Use the local `language_id`

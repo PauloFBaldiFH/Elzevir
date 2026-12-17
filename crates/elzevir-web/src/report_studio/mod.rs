@@ -184,13 +184,20 @@ fn screen<'a>(
                 let (label, ids) = match relation {
                     WorkRelation::Subject => ("studio-has-any-subject", "studio-subject-ids"),
                     WorkRelation::Agent => ("studio-has-any-agent", "studio-agent-ids"),
+                    WorkRelation::Contribution => ("studio-has-contribution", "studio-credit-hint"),
                     WorkRelation::Role => ("studio-has-any-role", "studio-role-ids"),
                     WorkRelation::Language => ("studio-has-any-language", "studio-language-ids"),
                     WorkRelation::PrimaryAgent => {
                         ("studio-has-any-primary-agent", "studio-agent-ids")
                     }
                 };
-                (relation.name(), relation.target().name(), label, ids)
+                let fields = relation
+                    .targets()
+                    .iter()
+                    .map(|f| f.name())
+                    .collect::<Vec<_>>()
+                    .join(",");
+                (relation.name(), fields, label, ids)
             })
             .collect(),
         comparisons: FieldComparison::ALL
