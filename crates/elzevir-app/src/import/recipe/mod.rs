@@ -15,6 +15,7 @@ use std::collections::BTreeSet;
 
 pub mod convert;
 pub mod propose;
+pub mod rehearse;
 
 /// Format version this module reads and writes.
 pub const VERSION: u8 = 1;
