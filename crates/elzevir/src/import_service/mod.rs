@@ -5,6 +5,7 @@ mod catalog_pages;
 #[cfg(test)]
 mod catalog_sql_tests;
 mod movements;
+mod ordering;
 mod registration;
 
 use std::fs::File;
@@ -204,6 +205,11 @@ fn execute_batch(
         }
         BatchCommand::Cancel(id, revision, acknowledge) => {
             cancel(&batches, load(&id)?, revision, acknowledge)
+        }
+        BatchCommand::Order(id, revision, pick) => {
+            let batch = load_revision(&id, revision)?;
+            ordering::order(data_dir, live, &batches, &batch, &pick)
+                .map(|order| BatchReply::Order(Box::new(order)))
         }
     }
 }

@@ -19,6 +19,7 @@ pub mod koha_sql;
 mod marc_input;
 pub mod mixed;
 pub mod movements;
+pub mod ordering;
 pub mod patron;
 pub mod postgres;
 pub mod preview;
