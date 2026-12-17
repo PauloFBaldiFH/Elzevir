@@ -48,6 +48,7 @@ mod baskets;
 mod batch;
 mod biblivre;
 mod board;
+mod budget_line_move;
 mod budgets;
 mod cached;
 mod calendar;
