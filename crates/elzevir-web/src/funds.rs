@@ -96,6 +96,10 @@ fn refusal_text(t: &I18n, refusal: &BudgetChangeRefusal) -> String {
             "funds-error-has-lines",
             &[("count", u64::try_from(*lines).unwrap_or(u64::MAX))],
         ),
+        BudgetChangeRefusal::FundHasInvoices { invoices } => t.get_numbers(
+            "funds-error-has-invoices",
+            &[("count", u64::try_from(*invoices).unwrap_or(u64::MAX))],
+        ),
         // This page sends no budget change.
         BudgetChangeRefusal::UnknownFund(_)
         | BudgetChangeRefusal::Copy(_)

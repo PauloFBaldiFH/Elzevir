@@ -220,6 +220,10 @@ pub(crate) fn delete(
     if lines > 0 {
         return Err(refused(BudgetChangeRefusal::FundHasLines { lines }));
     }
+    let invoices = crate::invoices::count_for_fund(connection, id).map_err(storage)?;
+    if invoices > 0 {
+        return Err(refused(BudgetChangeRefusal::FundHasInvoices { invoices }));
+    }
     connection
         .execute("DELETE FROM funds WHERE id = ?1", [id.0])
         .map_err(storage)?;
@@ -387,6 +391,31 @@ pub(crate) fn may_order_from(
             Permission::Budgets,
             Permission::Orders,
             Permission::AllOrders,
+        ],
+    )
+}
+
+/// Whether the staff member `actor` may charge an invoice's shipping cost or adjustment to
+/// the fund `id`: they hold an acquisitions permission, invoice ones included, and may use
+/// the fund, without a desk (receiving.md, item 1); `None` when no fund has `id`.
+///
+/// Koha: `acqui/invoice.pl` and `parcels.pl` offer the funds `CanUserUseBudget` passes.
+pub(crate) fn may_charge_invoice(
+    connection: &Connection,
+    id: FundId,
+    actor: StaffId,
+) -> Result<Option<bool>, rusqlite::Error> {
+    may_use_with(
+        connection,
+        id,
+        actor,
+        &[
+            Permission::AllFunds,
+            Permission::Funds,
+            Permission::Budgets,
+            Permission::Orders,
+            Permission::AllOrders,
+            Permission::Invoices,
         ],
     )
 }
