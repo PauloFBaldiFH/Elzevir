@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The application boundary for prepared imports.
 
+use std::collections::BTreeSet;
 use std::io::Read;
 
 use serde::{Deserialize, Serialize};
@@ -300,6 +301,10 @@ pub enum BatchCommand {
     /// Read the records of a reviewed MARC batch for ordering, at its revision
     /// (docs/specs/acquisitions/orders.md, item 15).
     Order(String, u64, OrderPick),
+    /// Remember the records whose lines were made, by zero-based position, at the batch's
+    /// revision, out of the records its ordering read; they are not ordered again, and a
+    /// batch whose every record is ordered closes (orders.md, item 15).
+    Ordered(String, u64, BTreeSet<u64>, u64),
 }
 
 /// Which records of a batch ordering reads, by zero-based position.
@@ -313,7 +318,7 @@ pub enum OrderPick {
         count: u64,
     },
     /// These positions, for making their lines.
-    Each(std::collections::BTreeSet<u64>),
+    Each(BTreeSet<u64>),
 }
 
 impl OrderPick {
@@ -333,8 +338,11 @@ pub struct OrderBatch {
     pub batch: BatchSummary,
     /// How many records the batch has.
     pub read: u64,
-    /// The records picked, in batch order, each with what its line is for.
+    /// The records picked, in batch order, each with what its line is for; records
+    /// already ordered are left out.
     pub sources: Vec<(super::ordering::OrderSource, super::ordering::OrderTarget)>,
+    /// The positions of the records already ordered.
+    pub ordered: BTreeSet<u64>,
 }
 
 /// Result of the requested operation.

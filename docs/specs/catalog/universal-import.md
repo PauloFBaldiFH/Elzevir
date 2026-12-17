@@ -417,6 +417,10 @@ validates the whole file again. Evidence of a spreadsheet, SQL, or a
 container prevents selecting a MARC reader. Source review and pagination
 stay on the batch route. The server calls the operation shared with the
 CLI and uses its own writer to confirm, with the session operator in audit.
+A batch whose records were ordered for an acquisitions basket remembers
+their positions and is no longer confirmed, since those records were
+created or found with their lines; it closes once every record is ordered
+([orders](../acquisitions/orders.md), item 15).
 
 After confirmation, the response redirects to the report with counts and
 rejection positions. The operator can download this result as JSON. The

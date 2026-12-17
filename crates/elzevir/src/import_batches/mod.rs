@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Private, revisioned staging and the on-disk confirmation boundary.
 
+use std::collections::BTreeSet;
 use std::io::{self, BufRead, BufReader, ErrorKind, Read, Seek, Write};
 use std::path::Path;
 
@@ -64,6 +65,10 @@ pub(crate) struct Batch {
     pub(crate) recipe: Recipe,
     pub(crate) preview_sha256: Option<String>,
     pub(crate) receipt: Option<serde_json::Value>,
+    /// The records whose order lines were made, by zero-based position
+    /// (docs/specs/acquisitions/orders.md, item 15).
+    #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
+    pub(crate) ordered: BTreeSet<u64>,
 }
 
 pub(crate) struct Batches {
@@ -298,6 +303,7 @@ impl Batches {
             recipe: Recipe::default(),
             preview_sha256: None,
             receipt: None,
+            ordered: BTreeSet::new(),
         };
         self.save(&batch)?;
         let dir = self.batch_dir(id)?;
