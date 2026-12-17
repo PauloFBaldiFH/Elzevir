@@ -86,7 +86,7 @@ Measurement from 2026-11-19, on a 4-core machine, 1 million records, 2,000 pages
 Before this measurement, the filtered page reached a p95 of 120 ms and "Imported today" reached 78 ms. Three changes brought both below the criterion:
 
 - **Segments of up to 64 thousand documents.** Facets for a filter matching almost the whole catalog (985 thousand families) count each document. The executor spreads index segments across cores, but Tantivy's merge policy made a segment of 800 thousand, which one core had to handle. Elzevir uses the same policy with each merge capped at 64 thousand documents. Counting dropped from 90 ms to 43 ms, and word searches did not slow down. An existing index only gets smaller segments when rebuilt.
-- **Facets counted while the page loads.** Counting runs in its own thread while the search and the families for the page are read.
+- **Facets counted while the page loads.** Counting runs in its own thread while the search and the families for the page are read. Since the optimization of December 2026 they are counted after the page's rows, on the same thread: the counts already use every core, and under concurrent requests the extra thread only added memory ([report](../../performance/2026-12-otimizacao.md), step 1).
 - **Partial index of imports** (`audit_imports`, migration 43). "Imported today" used to read the JSON for each of the latest 2,000 commands to see if it had a source record: 50 ms. The index stores that condition, and the query dropped to 0.6 ms.
 
 The filtered page is 2 ms from the limit. A cold index, immediately after startup, is slower on the first requests.
