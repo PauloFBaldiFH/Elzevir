@@ -7,6 +7,7 @@ Let a cataloguer select a bounded subset of verified transcriptions for a single
 b6fefc98 specified the selection and regression cases. The HTTP test reproduced 422 instead of 200. Implemented the writer, session and staff interface.
 a2e34776 implemented the native batch. All 20 SQLite editing tests passed. The HTTP assertion now checks storage form and the exact selected IDs. #1115 adds unrelated invoice commands and translations.
 bf807c93 fixed the storage assertion. 8 HTTP cases and both Chromium flows passed. Removed the redundant Edit path reported by CI in the test.
+1490bbf7 and febb4354 brought in ef9e86cd and removed the warning. Clippy flagged the shared fake editor at 104 lines. Extracted its unchanged stale revision check.
 ## Next
 Verify workspace gates and remote checks after merging main.
 ## Decisions

@@ -573,16 +573,23 @@ impl elzevir_app::editing::CatalogEditor for Editor {
             | Edit::ItemList(_)
             | Edit::DeleteItems(_) => 1,
         };
-        if read != 1 {
-            return Err(EditFailed::Refused(CatalogRefusal::Stale {
-                read,
-                current: 2,
-            }));
-        }
+        check_revision(read)?;
         let output = output_of(&edit);
         self.0.lock().unwrap().push((actor, edit));
         Ok(output)
     }
+}
+
+fn check_revision(read: i64) -> Result<(), elzevir_app::editing::EditFailed> {
+    use elzevir_app::catalog::CatalogRefusal;
+    use elzevir_app::editing::EditFailed;
+    if read != 1 {
+        return Err(EditFailed::Refused(CatalogRefusal::Stale {
+            read,
+            current: 2,
+        }));
+    }
+    Ok(())
 }
 
 /// A rename to `Taken`, the heading of agent 2 and subject 2.
