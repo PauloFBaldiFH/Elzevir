@@ -1575,3 +1575,78 @@ fn mixed_dependency_review_replays_the_same_private_member_in_cli_and_staff() {
     assert!(report.contains(digest) && report.contains(second));
     assert!(!report.contains("Nome de teste"));
 }
+
+#[test]
+fn staff_recipe_rehearsal_checks_permission_and_shows_no_cell_values() {
+    use elzevir_app::import::recipe::{Engine, Recipe};
+    use sha2::Digest;
+    let dir = tempfile::tempdir().unwrap();
+    account(dir.path());
+    let rows = "id,titulo\n1,Dom Casmurro\n1,Iracema\n";
+    let file = dir.path().join("obras.csv");
+    std::fs::write(&file, rows).unwrap();
+    let output = Command::new(env!("CARGO_BIN_EXE_elzevir"))
+        .args(["import", "stage-set", "--data-dir"])
+        .arg(dir.path())
+        .args(["--operator", "2", "--origin", "test-library"])
+        .arg(&file)
+        .output()
+        .unwrap();
+    assert!(output.status.success(), "{output:?}");
+    let text = String::from_utf8(output.stdout).unwrap();
+    let id = text.split_whitespace().nth(1).unwrap();
+    let recipe = format!(
+        r#"{{"recipe":"elzevir-import","version":1,"engine":{},
+        "source":{{"members":[{{"sha256":"{:x}","reader":"columns-csv",
+          "columns":[{{"position":1,"header":"id"}},{{"position":2,"header":"titulo"}}],
+          "primary_key":[1]}}]}},
+        "mapping":{{"subject":1,"columns":[
+          {{"position":1,"target":"preserve"}},{{"position":2,"target":"Work.title"}}]}}}}"#,
+        serde_json::to_string(&Engine::current()).unwrap(),
+        sha2::Sha256::digest(rows.as_bytes()),
+    );
+    let sha256 = Recipe::parse(recipe.as_bytes())
+        .unwrap()
+        .recipe_sha256()
+        .unwrap();
+
+    let (_server, address) = start(dir.path());
+    let bia = sign_in(address, "bia");
+    let ana = sign_in(address, "ana");
+    let url = format!("{IMPORT}/{id}");
+    let route = format!("{url}/receita");
+    let page = request(address, "GET", &url, &format!("Cookie: {bia}\r\n"), "");
+    assert!(page.contains(&route));
+    let token = csrf(&page);
+    let post = |cookie: &str, token: &str, revision: u64, body: &str| {
+        form(
+            address,
+            &route,
+            cookie,
+            &format!(
+                "csrf={token}&revision={revision}&recipe={}",
+                elzevir_web_templates::url_encode(body)
+            ),
+        )
+    };
+    let ana_home = request(address, "GET", IMPORT, &format!("Cookie: {ana}\r\n"), "");
+    assert_status(&post(&ana, csrf(&ana_home), 1, &recipe), 403);
+    assert_status(&post(&bia, "stale", 1, &recipe), 403);
+    assert_status(&post(&bia, token, 2, &recipe), 409);
+
+    let t = elzevir_web_templates::I18n::english().unwrap();
+    let review = post(&bia, token, 1, &recipe);
+    assert_status(&review, 200);
+    assert_eq!(header(&review, "cache-control"), "no-store");
+    assert!(review.contains(&sha256));
+    assert!(review.contains(&t.get("import-recipe-blocked")));
+    assert!(review.contains(&t.get("import-recipe-duplicate-keys")));
+    assert!(review.contains("titulo"));
+    assert!(!review.contains("Iracema") && !review.contains("Dom Casmurro"));
+
+    let broken = post(&bia, token, 1, "{\"recipe\": \"Iracema\"");
+    assert_status(&broken, 422);
+    assert!(!broken.contains("Iracema"));
+    let other = recipe.replace("\"titulo\"", "\"autor\"");
+    assert_status(&post(&bia, token, 1, &other), 422);
+}

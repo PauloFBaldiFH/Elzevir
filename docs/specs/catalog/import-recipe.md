@@ -148,7 +148,11 @@ the member and logical row.
   per member, are listed by position and not written. An inventory from
   another key discovery version is refused.
 - **Editing.** The Staff review edits the mapping and the optional source
-  fields and shows the canonical recipe with its digest. The CLI accepts the
+  fields and shows the canonical recipe with its digest. Its first form
+  takes the recipe text on the source set page, needs the source inventory
+  permission, rehearses it, and shows the counts, the key and reference
+  violations and the canonical text, which can be edited and rehearsed
+  again; nothing is stored. The CLI accepts the
   same file: `elzevir import recipe --data-dir DIR --operator N ID REVISION
   FILE` checks and rehearses it against a reviewable source set and prints
   the recipe with its rehearsal as JSON. A set captured for patrons or
