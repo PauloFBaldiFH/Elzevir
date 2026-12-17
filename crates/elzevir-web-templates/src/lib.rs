@@ -7,7 +7,12 @@
 mod advanced_panel;
 mod browse_headings;
 pub use browse_headings::{HeadingLine, HeadingsView, Suggestion};
+mod staff_invoices;
 mod staff_repository;
+pub use staff_invoices::{
+    InvoiceButton, InvoiceDuplicate, InvoiceFilterView, InvoiceForm, InvoiceRow, StaffInvoice,
+    StaffInvoices,
+};
 pub use staff_repository::{
     DepositCardFile, DepositCardVersion, DepositCardView, DeskFileFormat, DeskVersionRow,
     StaffDeposit, StaffDepositCard, StaffDepositFile,

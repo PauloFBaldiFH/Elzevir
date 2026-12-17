@@ -85,6 +85,7 @@ mod importing;
 mod instance_move;
 mod inventory;
 mod inventory_snapshot;
+mod invoices;
 mod item_batch_change;
 mod item_batch_delete;
 mod item_batches;
@@ -365,6 +366,8 @@ pub struct AppState {
     baskets: Option<Arc<dyn elzevir_app::baskets::Baskets>>,
     /// The lines of the baskets (docs/specs/acquisitions/orders.md, items 10 to 18).
     order_lines: Option<Arc<dyn elzevir_app::order_lines::OrderLines>>,
+    /// Vendors' invoices (docs/specs/acquisitions/receiving.md, items 1 to 9).
+    invoices: Option<Arc<dyn elzevir_app::invoices::Invoices>>,
     /// The library's lists of Instances (docs/specs/opac/lists.md).
     library_lists: Option<Arc<dyn elzevir_app::record_lists::LibraryLists>>,
     /// Patrons' own lists (docs/specs/opac/lists.md, items 15 to 20).
@@ -487,6 +490,7 @@ impl AppState {
             vendors: None,
             baskets: None,
             order_lines: None,
+            invoices: None,
             library_lists: None,
             patron_lists: None,
             print_settings: None,
@@ -798,6 +802,14 @@ impl AppState {
     #[must_use]
     pub fn with_baskets(mut self, baskets: Arc<dyn elzevir_app::baskets::Baskets>) -> Self {
         self.baskets = Some(baskets);
+        self
+    }
+
+    /// Connects vendors' invoices (docs/specs/acquisitions/receiving.md, items 1 to 9).
+    /// Without it, or without the vendor registry, their pages answer 404.
+    #[must_use]
+    pub fn with_invoices(mut self, invoices: Arc<dyn elzevir_app::invoices::Invoices>) -> Self {
+        self.invoices = Some(invoices);
         self
     }
 
@@ -1518,6 +1530,27 @@ fn suggestion_routes() -> Router<AppState> {
             get(baskets::new).post(baskets::add),
         )
         .route("/equipe/aquisicao/cestas", get(baskets::home))
+        .route(invoices::LIST, get(invoices::list))
+        .route(
+            "/equipe/aquisicao/notas-fiscais/nova",
+            get(invoices::new).post(invoices::add),
+        )
+        .route(
+            "/equipe/aquisicao/notas-fiscais/{id}",
+            get(invoices::show).post(invoices::save),
+        )
+        .route(
+            "/equipe/aquisicao/notas-fiscais/{id}/fechar",
+            post(invoices::close),
+        )
+        .route(
+            "/equipe/aquisicao/notas-fiscais/{id}/reabrir",
+            post(invoices::reopen),
+        )
+        .route(
+            "/equipe/aquisicao/notas-fiscais/{id}/apagar",
+            post(invoices::delete),
+        )
         .route(
             "/equipe/aquisicao/cestas/{id}",
             get(baskets::show).post(baskets::save),

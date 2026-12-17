@@ -5744,6 +5744,7 @@ suggestion-edit-changed = Editada por último em { $day } por { $login }.
 tool-currencies = Moedas
 tool-vendors = Fornecedores
 tool-baskets = Cestas e pedidos
+tool-invoices = Notas fiscais
 currencies-title = Moedas
 currencies-hint = A moeda ativa é a da biblioteca: orçamentos, fundos e preços ficam nela, e sua taxa é sempre 1. Um preço estrangeiro vezes a taxa da sua moeda dá o preço na moeda da biblioteca.
 currencies-empty = Nenhuma moeda ainda. Cadastre primeiro a da biblioteca: ela será a ativa.
@@ -6028,6 +6029,60 @@ invoice-error-unknown-vendor = Este fornecedor não está mais na lista.
 invoice-error-unknown-fund = Este fundo não existe mais.
 invoice-error-fund-closed = O orçamento do fundo está inativo ou bloqueado.
 invoice-error-fund-not-yours = Você não pode usar este fundo.
+invoice-error-day = Digite um dia ou deixe em branco.
+invoice-error-shipping = Digite o frete como um valor, como 12,50, ou deixe em branco.
+invoice-error-vendor-missing = Escolha o fornecedor.
+invoices-title = Notas fiscais
+invoices-new = Nova nota fiscal
+invoices-filter = Filtrar
+invoices-any-vendor = Qualquer fornecedor
+invoices-shipped-from = Enviada desde
+invoices-shipped-to = Enviada até
+invoices-billed-from = Faturada desde
+invoices-billed-to = Faturada até
+invoices-any-state = Abertas ou fechadas
+invoices-open = Abertas
+invoices-closed = Fechadas
+invoices-count = { $count ->
+    [0] Nenhuma nota fiscal encontrada.
+    [one] Uma nota fiscal encontrada.
+   *[other] { $count } notas fiscais encontradas.
+}
+invoices-pages = Páginas da lista
+invoices-previous = Página anterior
+invoices-next = Próxima página
+invoices-back = Todas as notas fiscais
+invoice-vendor = Fornecedor
+invoice-number = Número
+invoice-shipped = Data de envio
+invoice-billed = Data de faturamento
+invoice-shipping = Frete
+invoice-shipping-fund = Fundo do frete
+invoice-no-fund = Nenhum fundo
+invoice-no-day = Nenhuma
+invoice-state = Situação
+invoice-open = Aberta
+invoice-closed-on = Fechada em { $day }
+invoice-heading = Nota fiscal { $number }
+invoice-new-heading = Nova nota fiscal
+invoice-choose-vendor = Escolha o fornecedor
+invoice-header = Dados da nota fiscal
+invoice-saved = Nota fiscal salva.
+invoice-deleted = Nota fiscal { $number } apagada.
+invoice-close = Fechar nota fiscal
+invoice-close-hint = Uma nota fiscal fechada não recebe mais pedidos. Seus dados ainda podem ser alterados.
+invoice-reopen = Reabrir nota fiscal
+invoice-reopen-hint = Reabrir permite que a nota fiscal receba pedidos de novo.
+invoice-delete = Apagar nota fiscal
+invoice-delete-warning = A nota fiscal é apagada de vez.
+invoice-delete-confirm = Apagar esta nota fiscal
+invoice-duplicate-warning = { $count ->
+    [one] Este fornecedor já tem uma nota fiscal com este número:
+   *[other] Este fornecedor já tem { $count } notas fiscais com este número:
+}
+invoice-duplicate-shipped = { $number }, enviada em { $day }
+invoice-duplicate-confirm = Confira o número. Salvar de novo o mantém mesmo assim.
+invoice-save-anyway = Salvar mesmo assim
 basket-lines = Linhas
 basket-add-line = Acrescentar uma linha
 basket-lines-none = Ainda sem linhas.

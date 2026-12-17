@@ -1,0 +1,66 @@
+{% extends "staff_base.html" %}
+{% block scope %}{% endblock %}
+{% block title %}{{ heading }}{% endblock %}
+{% block content %}
+<div class="currencies vendors invoices">
+<p class="vendors-back"><a class="currency-link" href="/equipe/aquisicao/notas-fiscais">{{ t.get("invoices-back") }}</a></p>
+<h1>{{ heading }}</h1>
+{% for notice in notices %}<p class="codes-alert{% if notice.refused %} codes-refused{% endif %}" role="{% if notice.refused %}alert{% else %}status{% endif %}">{{ notice.text }}</p>{% endfor %}
+{% if !facts.is_empty() %}
+<dl class="basket-facts">
+{% for fact in facts %}<div><dt>{{ fact.label }}</dt><dd>{{ fact.value }}</dd></div>{% endfor %}
+</dl>
+{% endif %}
+{% if let Some(button) = close %}
+<form class="basket-closing" method="post" action="{{ button.action }}">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <input type="hidden" name="row_version" value="{{ button.row_version }}">
+  <p class="form-hint">{{ t.get("invoice-close-hint") }}</p>
+  <div class="currency-buttons"><button type="submit">{{ t.get("invoice-close") }}</button></div>
+</form>
+{% endif %}
+{% if let Some(button) = reopen %}
+<form class="basket-closing" method="post" action="{{ button.action }}">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <input type="hidden" name="row_version" value="{{ button.row_version }}">
+  <p class="form-hint">{{ t.get("invoice-reopen-hint") }}</p>
+  <div class="currency-buttons"><button type="submit">{{ t.get("invoice-reopen") }}</button></div>
+</form>
+{% endif %}
+{% if let Some(form) = form %}
+<form class="currency-form invoice-form" method="post" action="{{ form.action }}" aria-labelledby="invoice-form-title">
+  <h2 id="invoice-form-title">{{ t.get("invoice-header") }}</h2>
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  {% if let Some(row_version) = form.row_version %}<input type="hidden" name="row_version" value="{{ row_version }}">{% endif %}
+  {% if !form.duplicates.is_empty() %}
+  <div class="codes-alert codes-refused invoice-duplicates" role="alert">
+    <p>{{ t.get_numbers("invoice-duplicate-warning", [("count", form.duplicates.len() as u64)]) }}</p>
+    <ul>{% for duplicate in form.duplicates %}<li><a class="currency-link" href="{{ duplicate.href }}">{{ duplicate.label }}</a></li>{% endfor %}</ul>
+    <input type="hidden" name="confirmado" value="1">
+    <p>{{ t.get("invoice-duplicate-confirm") }}</p>
+  </div>
+  {% endif %}
+  <div class="currency-fields vendor-fields">
+    {% if let Some(vendors) = form.vendors %}<label class="currency-field vendor-name-field"><span>{{ t.get("invoice-vendor") }}</span><select name="fornecedor" required{% if form.refused("vendor") %} aria-invalid="true"{% endif %}>{% for choice in vendors %}<option value="{{ choice.value }}"{% if choice.selected %} selected{% endif %}>{{ choice.label }}</option>{% endfor %}</select></label>{% endif %}
+    <label class="currency-field"><span>{{ t.get("invoice-number") }}</span><input type="text" name="numero" value="{{ form.number }}" maxlength="100" required autocomplete="off"{% if form.refused("number") %} aria-invalid="true"{% endif %}></label>
+    <label class="currency-field"><span>{{ t.get("invoice-shipped") }}</span><input type="date" name="envio" value="{{ form.shipped_on }}"{% if form.refused("shipped_on") %} aria-invalid="true"{% endif %}></label>
+    <label class="currency-field"><span>{{ t.get("invoice-billed") }}</span><input type="date" name="cobranca" value="{{ form.billed_on }}"{% if form.refused("billed_on") %} aria-invalid="true"{% endif %}></label>
+    <label class="currency-field"><span>{{ t.get("invoice-shipping") }}</span><input type="text" name="frete" value="{{ form.shipping }}" inputmode="decimal" autocomplete="off"{% if form.refused("shipping") %} aria-invalid="true"{% endif %}></label>
+    <label class="currency-field"><span>{{ t.get("invoice-shipping-fund") }}</span><select name="fundo"{% if form.refused("fund") %} aria-invalid="true"{% endif %}><option value=""{% if form.no_fund %} selected{% endif %}>{{ t.get("invoice-no-fund") }}</option>{% for group in form.funds %}<optgroup label="{{ group.budget }}">{% for choice in group.choices %}<option value="{{ choice.value }}"{% if choice.selected %} selected{% endif %}>{{ choice.label }}</option>{% endfor %}</optgroup>{% endfor %}</select></label>
+  </div>
+  <div class="currency-buttons"><button type="submit">{% if form.duplicates.is_empty() %}{{ t.get("registries-save") }}{% else %}{{ t.get("invoice-save-anyway") }}{% endif %}</button></div>
+</form>
+{% endif %}
+{% if let Some(button) = delete %}
+<details class="content-remove vendor-remove">
+  <summary>{{ t.get("invoice-delete") }}</summary>
+  <form method="post" action="{{ button.action }}">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <input type="hidden" name="row_version" value="{{ button.row_version }}">
+    <p>{{ t.get("invoice-delete-warning") }}</p>
+    <button type="submit" class="danger">{{ t.get("invoice-delete-confirm") }}</button>
+  </form>
+</details>
+{% endif %}
+</div>
+{% endblock %}
