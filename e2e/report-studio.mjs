@@ -228,7 +228,37 @@ try {
       await target.fill("9007199254740993");
       await target.press("Tab");
       assert.ok(await kind.evaluate(el => el === document.activeElement));
+      const choice = page.getByRole("combobox",{name:"Relationship by name",exact:true});
+      await kind.press("Tab");
+      assert.ok(await choice.evaluate(el => el === document.activeElement));
+      assert.deepEqual(await choice.locator("option").evaluateAll(options =>
+        options.slice(1,-1).map(o => [o.value,o.textContent])), [
+        ["1","translation of (1)"], ["2","adaptation of (2)"], ["3","part of (3)"],
+        ["4","supplement to (4)"], ["5","continuation of (5)"]
+      ]);
+      await choice.press("ArrowDown");
+      assert.equal(await kind.inputValue(),"1");
+      await choice.press("ArrowDown");
+      assert.ok(await choice.evaluate(el => el === document.activeElement));
+      assert.deepEqual(JSON.parse(await definition.inputValue()).filter,
+        {has_work_relation:["9007199254740993","2"]});
+      await page.locator("#studio-undo").press("Enter");
+      assert.equal(await choice.inputValue(),"1");
+      await page.locator("#studio-redo").press("Enter");
+      assert.equal(await kind.inputValue(),"2");
+      await kind.fill("3");
+      assert.equal(await choice.inputValue(),"3");
+      await kind.fill("9007199254740995");
+      assert.equal(await choice.inputValue(),"");
+      await choice.press("End");
+      assert.equal(await kind.inputValue(),":value");
+      await page.locator("#studio-undo").press("Enter");
+      assert.equal(await kind.inputValue(),"9007199254740995");
+      assert.equal(await choice.inputValue(),"");
+      await kind.fill("");
+      await kind.press("Tab");
       await kind.fill(":value");
+      assert.equal(await choice.inputValue(),":value");
       const link = {has_work_relation:["9007199254740993",":value"]};
       assert.deepEqual(JSON.parse(await definition.inputValue()).filter,link);
       await page.locator("#studio-undo").press("Enter");

@@ -4,6 +4,7 @@
 Staff can set the kind of a directed Work link by name in all three parent editors. Keep the same pair of operands in SQL, blocks and saved reports.
 
 ## Done
+7e192905 opened draft PR #1156. The specification and test now cover both entry paths. The old editor timed out waiting for the named combobox.
 Reviewed the typed WorkLink targets, native WorkRelationKind, translated relation_key and existing keyboard tests on 0c76e3d2.
 
 ## Next
