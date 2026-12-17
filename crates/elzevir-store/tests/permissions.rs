@@ -20,6 +20,7 @@ use elzevir_app::commands::{StaffCommand, WriteCommand, WriteOutput, WriteRefusa
 use elzevir_app::contents::{ContentCommand, ContentId};
 use elzevir_app::currencies::CurrencyCommand;
 use elzevir_app::holds::HoldCancellation;
+use elzevir_app::invoices::{InvoiceCommand, InvoiceId};
 use elzevir_app::item_deletion::ItemDeletion;
 use elzevir_app::patrons::PatronCommand;
 use elzevir_app::print_settings::{AdjustmentId, PrintSettingsCommand};
@@ -169,7 +170,10 @@ fn command_for(permission: Permission, author: StaffId) -> WriteCommand {
         | Permission::Funds
         | Permission::AllFunds
         | Permission::Orders
-        | Permission::AllOrders => acquisitions_command(permission),
+        | Permission::AllOrders
+        | Permission::Invoices
+        | Permission::ReopenInvoices
+        | Permission::DeleteInvoices => acquisitions_command(permission),
         Permission::DeleteItems => delete_command(),
         // The report permissions guard reads, tested with the report studio; checking
         // expiry guards the expiry worklist (renewal-and-expiry.md, item 14).
@@ -249,6 +253,19 @@ fn acquisitions_command(permission: Permission) -> WriteCommand {
                 users: Vec::new(),
             })
         }
+        Permission::Invoices => WriteCommand::Invoices(InvoiceCommand::Close {
+            id: InvoiceId(1),
+            row_version: 1,
+            today: jiff::civil::date(2026, 12, 17),
+        }),
+        Permission::ReopenInvoices => WriteCommand::Invoices(InvoiceCommand::Reopen {
+            id: InvoiceId(1),
+            row_version: 1,
+        }),
+        Permission::DeleteInvoices => WriteCommand::Invoices(InvoiceCommand::Delete {
+            id: InvoiceId(1),
+            row_version: 1,
+        }),
         other => panic!("{} is not an acquisitions permission", other.as_str()),
     }
 }
@@ -373,6 +390,8 @@ fn each_permission_is_needed_for_its_commands_and_enough_for_them() {
         Permission::PublicLists,
         Permission::LabelsAndCards,
         Permission::DeleteItems,
+        Permission::Invoices,
+        Permission::DeleteInvoices,
     ];
     for permission in commanded {
         let all_but: BTreeSet<_> = Permission::ALL
@@ -453,6 +472,37 @@ fn basket_commands_need_orders_or_all_orders() {
             allowed,
             "{permission:?}: {result:?}"
         );
+    }
+}
+
+#[test]
+fn reopening_an_invoice_needs_reopen_invoices_and_invoices() {
+    // receiving.md, item 2: Koha's page offers "Reopen" only with `reopen_closed_invoices`
+    // and `edit_invoices`.
+    let dir = tempfile::tempdir().unwrap();
+    let store = open(&dir);
+    for (login, permissions, allowed) in [
+        ("notas", vec![Permission::Invoices], false),
+        ("reabrir", vec![Permission::ReopenInvoices], false),
+        (
+            "ambas",
+            vec![Permission::Invoices, Permission::ReopenInvoices],
+            true,
+        ),
+    ] {
+        let staff = account(
+            &store,
+            login,
+            permissions
+                .into_iter()
+                .chain([Permission::StaffInterface])
+                .collect(),
+        );
+        let result = store
+            .submit_as(staff.0, command_for(Permission::ReopenInvoices, staff))
+            .unwrap()
+            .wait();
+        assert_eq!(!not_permitted(&result), allowed, "{login}: {result:?}");
     }
 }
 

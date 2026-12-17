@@ -170,11 +170,24 @@ pub enum Permission {
     ///
     /// Koha: the `acquisition.order_manage_all` permission.
     AllOrders,
+    /// May create invoices, change them and their adjustments, and close them
+    /// (docs/specs/acquisitions/receiving.md, item 2).
+    ///
+    /// Koha: the `acquisition.edit_invoices` permission.
+    Invoices,
+    /// May reopen a closed invoice, together with [`Self::Invoices`] (item 2).
+    ///
+    /// Koha: the `acquisition.reopen_closed_invoices` permission.
+    ReopenInvoices,
+    /// May delete an invoice (item 2).
+    ///
+    /// Koha: the `acquisition.delete_invoices` permission.
+    DeleteInvoices,
 }
 
 impl Permission {
     /// Every permission, in the order the staff interface lists them.
-    pub const ALL: [Self; 33] = [
+    pub const ALL: [Self; 36] = [
         Self::StaffInterface,
         Self::Administration,
         Self::StaffAccounts,
@@ -188,6 +201,9 @@ impl Permission {
         Self::AllFunds,
         Self::Orders,
         Self::AllOrders,
+        Self::Invoices,
+        Self::ReopenInvoices,
+        Self::DeleteInvoices,
         Self::Cataloguing,
         Self::PublicLists,
         Self::LabelsAndCards,
@@ -247,6 +263,9 @@ impl Permission {
             Self::AllFunds => "all_funds",
             Self::Orders => "orders",
             Self::AllOrders => "all_orders",
+            Self::Invoices => "invoices",
+            Self::ReopenInvoices => "reopen_invoices",
+            Self::DeleteInvoices => "delete_invoices",
         }
     }
 
@@ -287,6 +306,9 @@ impl Permission {
             "all_funds" => Some(Self::AllFunds),
             "orders" => Some(Self::Orders),
             "all_orders" => Some(Self::AllOrders),
+            "invoices" => Some(Self::Invoices),
+            "reopen_invoices" => Some(Self::ReopenInvoices),
+            "delete_invoices" => Some(Self::DeleteInvoices),
             _ => None,
         }
     }
@@ -326,6 +348,9 @@ impl Permission {
                 Self::AllFunds,
                 Self::Orders,
                 Self::AllOrders,
+                Self::Invoices,
+                Self::ReopenInvoices,
+                Self::DeleteInvoices,
             ],
             _ => &[],
         }
