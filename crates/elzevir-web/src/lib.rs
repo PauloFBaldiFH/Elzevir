@@ -104,6 +104,7 @@ mod label_designs;
 mod label_print;
 mod label_print_defaults;
 mod label_ranges;
+mod late_orders;
 mod library_list_adding;
 mod library_lists;
 mod move_search;
@@ -369,6 +370,8 @@ pub struct AppState {
     order_lines: Option<Arc<dyn elzevir_app::order_lines::OrderLines>>,
     /// Vendors' invoices (docs/specs/acquisitions/receiving.md, items 1 to 9).
     invoices: Option<Arc<dyn elzevir_app::invoices::Invoices>>,
+    /// Late order lines and their claims (docs/specs/acquisitions/late-orders.md).
+    late_orders: Option<Arc<dyn elzevir_app::late_orders::LateOrders>>,
     /// The library's lists of Instances (docs/specs/opac/lists.md).
     library_lists: Option<Arc<dyn elzevir_app::record_lists::LibraryLists>>,
     /// Patrons' own lists (docs/specs/opac/lists.md, items 15 to 20).
@@ -492,6 +495,7 @@ impl AppState {
             baskets: None,
             order_lines: None,
             invoices: None,
+            late_orders: None,
             library_lists: None,
             patron_lists: None,
             print_settings: None,
@@ -822,6 +826,17 @@ impl AppState {
         order_lines: Arc<dyn elzevir_app::order_lines::OrderLines>,
     ) -> Self {
         self.order_lines = Some(order_lines);
+        self
+    }
+
+    /// Connects late order lines and their claims (docs/specs/acquisitions/late-orders.md).
+    /// Without it, the late orders page answers 404.
+    #[must_use]
+    pub fn with_late_orders(
+        mut self,
+        late_orders: Arc<dyn elzevir_app::late_orders::LateOrders>,
+    ) -> Self {
+        self.late_orders = Some(late_orders);
         self
     }
 
@@ -1620,6 +1635,7 @@ fn suggestion_routes() -> Router<AppState> {
             get(suggestion_page::edit_form).post(suggestion_page::save),
         )
         .merge(basket_routes())
+        .merge(late_orders::routes())
 }
 
 /// The staff pages of the news and pages (docs/specs/interface/news-and-pages.md, item 8),

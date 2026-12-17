@@ -6,6 +6,7 @@
 
 use std::collections::BTreeSet;
 
+use elzevir_domain::acquisitions::amount::Amount;
 use elzevir_domain::acquisitions::late_order::{Delay, LineWait, Window};
 use jiff::civil::Date;
 use serde::{Deserialize, Serialize};
@@ -39,6 +40,36 @@ pub struct WaitingLine {
     pub wait: LineWait,
     /// The day of each claim, oldest first (Koha: `aqorders_claims.claimed_on`).
     pub claims: Vec<Date>,
+    /// What the page and the export show besides (items 5 and 7).
+    pub details: LineDetails,
+}
+
+/// What the late list shows of a line besides the late rule, as Koha's columns
+/// (`acqui/lateorders.tt`, items 5 and 7).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct LineDetails {
+    /// The record's main contributor.
+    pub author: Option<String>,
+    /// The record's publisher.
+    pub publisher: Option<String>,
+    /// The record's date of publication, as written.
+    pub published: Option<String>,
+    /// The record's first ISBN.
+    pub isbn: Option<String>,
+    /// The day the basket was created.
+    pub basket_created_on: Date,
+    /// The library that manages the basket.
+    pub branch: Option<String>,
+    /// The budget of the line's fund.
+    pub budget: String,
+    /// The line's fund.
+    pub fund: String,
+    /// The line's internal note.
+    pub note: String,
+    /// The line's note for the vendor.
+    pub vendor_note: String,
+    /// The retail price of one copy (Koha: `rrp`).
+    pub retail: Amount,
 }
 
 impl WaitingLine {
@@ -327,6 +358,19 @@ mod tests {
                 delivery_days: None,
             },
             claims: Vec::new(),
+            details: LineDetails {
+                author: None,
+                publisher: None,
+                published: None,
+                isbn: None,
+                basket_created_on: TODAY,
+                branch: None,
+                budget: "Livros 2027".to_owned(),
+                fund: "Livros".to_owned(),
+                note: String::new(),
+                vendor_note: String::new(),
+                retail: Amount::default(),
+            },
         }
     }
 

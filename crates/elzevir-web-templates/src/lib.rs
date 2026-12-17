@@ -80,6 +80,7 @@ mod staff_label_batches;
 mod staff_label_designs;
 mod staff_label_print;
 mod staff_label_range;
+mod staff_late_orders;
 mod staff_library_lists;
 mod staff_notice_rules;
 mod staff_order_file;
@@ -221,6 +222,7 @@ pub use staff_label_designs::{
 };
 pub use staff_label_print::{StaffLabelPrint, StartPosition};
 pub use staff_label_range::StaffLabelRange;
+pub use staff_late_orders::{LateOrderRow, LateVendorChoice, StaffLateOrders};
 pub use staff_library_lists::{
     LibraryListChoice, LibraryListEntryRow, LibraryListOption, LibraryListRow, ListSortChoice,
     StaffLibraryList, StaffLibraryLists,

@@ -303,6 +303,14 @@ fn late_lines_follow_koha_s_rule_and_offer_their_vendors() {
     assert_eq!(partly.title.as_deref(), Some("Romance fictício"));
     assert_eq!(partly.basket_name, "Cesta 5");
     assert_eq!(partly.wait.days_since_closed(TODAY), Some(4));
+    let details = &partly.details;
+    assert_eq!(
+        (details.budget.as_str(), details.fund.as_str()),
+        ("Livros 2027", "Livros")
+    );
+    assert_eq!(details.retail.millionths(), 20_000_000);
+    assert_eq!(details.basket_created_on.to_string(), days_ago(30));
+    assert_eq!(details.isbn, None);
 }
 
 #[test]
