@@ -291,6 +291,11 @@ pub enum SubscriptionOutput {
         alerts: usize,
         /// `alertid`s of the requests whose patron the switch did not bring.
         alerts_left: Vec<u64>,
+        /// Koha's routing list places written (docs/specs/serials/routing-lists.md,
+        /// item 20).
+        routing: usize,
+        /// `routingid`s of the places whose patron the switch did not bring.
+        routing_left: Vec<u64>,
     },
 }
 

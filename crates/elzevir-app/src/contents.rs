@@ -178,6 +178,7 @@ impl BlockPlace {
             "OpacLoginInstructions" => Some(Self::OpacSignIn),
             "IntranetmainUserblock" => Some(Self::StaffHome),
             "StaffLoginInstructions" => Some(Self::StaffSignIn),
+            "RoutingListNote" => Some(Self::RoutingSlip),
             _ => None,
         }
     }
@@ -1460,6 +1461,10 @@ mod tests {
         assert_eq!(
             BlockPlace::from_koha("opaccredits"),
             Some(BlockPlace::OpacFooter)
+        );
+        assert_eq!(
+            BlockPlace::from_koha("RoutingListNote"),
+            Some(BlockPlace::RoutingSlip)
         );
         assert_eq!(BlockPlace::from_koha("opacheader"), None);
         assert_eq!(BlockPlace::StaffSignIn.audience(), ContentAudience::Staff);

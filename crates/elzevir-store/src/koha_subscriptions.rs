@@ -2,10 +2,11 @@
 //! Koha's serial subscriptions written by the switch (docs/specs/serials/subscriptions.md,
 //! items 25 to 27). Koha's `subscriptionid` stays in `koha_keys`, kind 12, never in the
 //! rows; Koha's expected issue comes with task 10.3, so a switched subscription has none.
-//! Its `alert` requests come with it (docs/specs/serials/history-and-alerts.md, item 30).
+//! Its `alert` requests come with it (docs/specs/serials/history-and-alerts.md, item 30),
+//! and so does its routing list (docs/specs/serials/routing-lists.md, item 20).
 
 use elzevir_app::commands::WriteRefusal;
-use elzevir_app::koha_migration::{KohaAlert, KohaSubscription};
+use elzevir_app::koha_migration::{KohaAlert, KohaRouting, KohaSubscription};
 use elzevir_app::serials::{FrequencyId, PatternId};
 use elzevir_app::subscriptions::{
     SubscriptionDraft, SubscriptionId, SubscriptionOutput, SubscriptionRefusal, SwitchMissing,
@@ -13,6 +14,7 @@ use elzevir_app::subscriptions::{
 };
 use elzevir_app::vendors::VendorId;
 use elzevir_domain::catalog::{BranchId, CollectionId, InstanceId, PolicyId, SublocationId};
+use elzevir_domain::patron::PatronId;
 use rusqlite::{Connection, OptionalExtension, params};
 
 use crate::koha_vendors::VENDOR_KEY;
@@ -136,6 +138,8 @@ pub(crate) fn migrate(
             vendor_missing: false,
             alerts: 0,
             alerts_left: Vec::new(),
+            routing: 0,
+            routing_left: Vec::new(),
         });
     }
     let draft = draft(connection, koha)?;
@@ -178,6 +182,7 @@ pub(crate) fn migrate(
         )
         .map_err(storage)?;
     let (alerts, alerts_left) = add_alerts(connection, id, &koha.alerts, at)?;
+    let (routing, routing_left) = add_routing(connection, id, &koha.routing)?;
     mark_serial(tx, checked.work)?;
     reindex(tx, SubscriptionId(id))?;
     Ok(SubscriptionOutput::Switched {
@@ -190,7 +195,40 @@ pub(crate) fn migrate(
         vendor_missing: koha.vendor.is_some() && draft.vendor.is_none(),
         alerts,
         alerts_left,
+        routing,
+        routing_left,
     })
+}
+
+/// Writes Koha's routing list of `subscription` in Koha's order, numbered 1 to N, with its
+/// note: how many places were written, and the `routingid`s whose patron did not come or
+/// was anonymized (docs/specs/serials/routing-lists.md, item 20).
+fn add_routing(
+    connection: &Connection,
+    subscription: i64,
+    routing: &KohaRouting,
+) -> Written<(usize, Vec<u64>)> {
+    let mut list = Vec::new();
+    let mut left = Vec::new();
+    for place in &routing.places {
+        match crate::koha_circulation::patron(connection, place.borrowernumber)? {
+            // Koha keeps a patron once per list; two Koha patrons merged into one
+            // Elzevir patron keep the first place.
+            Ok(patron) if !list.contains(&PatronId(patron)) => list.push(PatronId(patron)),
+            _ => left.push(place.koha_id),
+        }
+    }
+    if !list.is_empty() || routing.note.is_some() {
+        crate::routing_lists::write(
+            connection,
+            SubscriptionId(subscription),
+            &list,
+            routing.note.as_deref(),
+            1,
+        )
+        .map_err(storage)?;
+    }
+    Ok((list.len(), left))
 }
 
 /// Writes Koha's requests for new issues of `subscription`, made `at` the switch since

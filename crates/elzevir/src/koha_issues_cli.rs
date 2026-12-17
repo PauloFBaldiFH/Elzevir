@@ -132,14 +132,6 @@ pub(crate) fn report(done: &IssuesMigrated, read: &IssuesRead) -> String {
             writeln!(text, "serial issues: {count} {what}").unwrap_or_default();
         }
     }
-    if !read.routing_notes.is_empty() {
-        writeln!(
-            text,
-            "serial issues: routing notes not kept yet (task 10.7): {}",
-            numbers(&read.routing_notes)
-        )
-        .unwrap_or_default();
-    }
     if read.shortened_notes > 0 {
         writeln!(
             text,

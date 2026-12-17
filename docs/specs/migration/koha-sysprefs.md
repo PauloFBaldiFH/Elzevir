@@ -928,8 +928,8 @@ All 915 Koha system preferences and their destinations in Elzevir. Preferences w
 | `OPACSerialIssueDisplayCount` | `3` | **`[opac] serial_issue_count`**. Whole numbers from 1 to 100; any other value stays in [koha_legacy]. See docs/specs/serials/history-and-alerts.md, items 5 and 15. |
 | `PreserveSerialNotes` | `1` | **`[serials] carry_notes`**. See docs/specs/serials/receiving.md, item 20. |
 | `RenewSerialAddsSuggestion` | `0` | **`[serials] renewal_adds_suggestion`**. See docs/specs/serials/renewal-and-expiry.md, item 10. |
-| `RoutingListAddReserves` | `0` | Outside v1: Serials are outside v1. |
-| `RoutingSerials` | `1` | Outside v1: Serials are outside v1. |
+| `RoutingListAddReserves` | `0` | **`[serials] routing_adds_holds`**. See docs/specs/serials/routing-lists.md, item 14. |
+| `RoutingSerials` | `1` | **`[serials] routing_lists`**. See docs/specs/serials/routing-lists.md, item 7. |
 | `SerialsDefaultEmailAddress` | (empty) | **`[serials] claims_from`**. See docs/specs/serials/late-issues.md, item 18. |
 | `SerialsDefaultReplyTo` | (empty) | **`[serials] claims_reply_to`**. See docs/specs/serials/late-issues.md, item 18. |
 | `SerialsSearchResultsLimit` | (empty) | Outside v1: Serials are outside v1. |
