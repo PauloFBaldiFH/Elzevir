@@ -11,12 +11,14 @@ Filter Works, Instances and Items by controlled contribution role through the sh
 
 - Reviewed the expansion plan, BIBFRAME role storage, existing language and agent membership, PR overlap and repository rules at c644a912. No overlapping PR.
 
-- Implemented catalog, predicate, vocabulary lookup, reader and Studio route. All 13 relation tests and the two-role BIBFRAME fixture pass.
+- 0c62d967 implemented catalog, predicate, vocabulary lookup, reader and Studio route. All 13 relation tests and the two-role BIBFRAME fixture pass.
+
+- Added the three templates, shared term picker, English and Portuguese labels, and browser assertions. The binary builds. Workspace checks and English Chromium flow in progress.
 
 ## Next
 
-1. Add role templates and share the keyboard picker with languages.
-2. Verify cross-source counts, keyboard editing, transfer, export and all gates. Remove this file in the last commit and mark the PR ready.
+
+1. Verify cross-source counts, keyboard editing, transfer, export and all gates. Remove this file in the last commit and mark the PR ready.
 
 ## Decisions
 

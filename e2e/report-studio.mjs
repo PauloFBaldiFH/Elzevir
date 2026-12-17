@@ -69,13 +69,17 @@ try {
     ["Works by Agent","works_v1","agent"],
     ["Instances by Work Agent","instances_v1","agent"],
     ["Items by Work Agent","inventory_v2","agent"],
+    ["Works by contribution role","works_v1","role"],
+    ["Instances by contribution role","instances_v1","role"],
+    ["Items by contribution role","inventory_v2","role"],
     ["Works by language","works_v1","language"],
     ["Instances by Work language","instances_v1","language"],
     ["Items by Work language","inventory_v2","language"],
   ]) {
     const link = page.getByRole("link",{name,exact:true});
-    const choices = relation === "language"
-      ? page.waitForResponse(base + "/equipe/relatorios/estudio/idiomas") : null;
+    const termPath = {language:"idiomas", role:"funcoes"}[relation];
+    const choices = termPath
+      ? page.waitForResponse(base + "/equipe/relatorios/estudio/" + termPath) : null;
     await link.focus();
     await page.keyboard.press("Enter");
     const ids = page.getByRole("textbox",{name:new RegExp("Catalog " + relation + " IDs", "i")});
@@ -143,14 +147,14 @@ try {
       const response = await choices;
       assert.equal(response.status(),200);
       assert.equal(response.headers()["cache-control"],"no-store");
-      const {languages,limit} = await response.json();
-      const find = page.getByRole("searchbox",{name:"Find a language",exact:true});
-      if (languages.length) {
-        const {code,id,label} = languages[0];
+      const {[relation + "s"]:terms,limit} = await response.json();
+      const find = page.getByRole("searchbox",{name:"Find a " + relation,exact:true});
+      if (terms.length) {
+        const {code,id,label} = terms[0];
         assert.match(id,/^[1-9][0-9]*$/);
         assert.match(code,/^[a-z]{3}$/);
         await find.fill(code.toUpperCase());
-        const option = page.locator("#language-1-results button").first();
+        const option = page.locator("#" + relation + "-1-results button").first();
         await option.waitFor();
         assert.ok((await option.innerText()).endsWith("(" + code + ")"));
         await find.press("Enter");
@@ -163,17 +167,17 @@ try {
         assert.equal(await ids.inputValue(),":value");
         await page.locator("#studio-redo").press("Enter");
         assert.equal(await ids.inputValue(),id);
-        await page.getByRole("button",{name:/^Remove language /}).press("Enter");
+        await page.getByRole("button",{name:new RegExp("^Remove " + relation + " ")}).press("Enter");
         assert.equal(await ids.inputValue(),":value");
         assert.match(await page.locator("#studio-status").innerText(),/^Removed/);
         await find.fill(label);
-        await page.locator("#language-1-results button").filter({hasText:"(" + code + ")"}).waitFor();
+        await page.locator("#" + relation + "-1-results button").filter({hasText:"(" + code + ")"}).waitFor();
         await ids.fill(Array.from({length:limit},(_,i) => String(i + 1)).join(", "));
-        assert.equal(await page.locator("#language-1-results button").count(),0);
+        assert.equal(await page.locator("#" + relation + "-1-results button").count(),0);
         await ids.fill(":value");
         await ids.press("Tab");
       } else {
-        await page.getByText("No matching catalog language.",{exact:true}).waitFor();
+        await page.getByText("No matching catalog " + relation + ".",{exact:true}).waitFor();
       }
     }
     await ids.fill("1, 2");
@@ -220,6 +224,10 @@ try {
       await apply("Work credits any selected Agent as primary");
       assert.equal(await ids.inputValue(), "1, 2");
       assert.deepEqual(JSON.parse(await definition.inputValue()).filter, {has_any_primary_agent:"1, 2"});
+      await apply("Work has a contribution in any selected role");
+      assert.equal(await page.getByRole("textbox", {name:/Catalog role IDs/}).inputValue(), ":value");
+      await page.locator("#studio-undo").press("Enter");
+      assert.equal(await ids.inputValue(), "1, 2");
       await apply("Work has content in any selected language");
       assert.equal(await page.getByRole("textbox", {name:/Catalog language IDs/}).inputValue(), ":value");
       await page.locator("#studio-undo").press("Enter");
