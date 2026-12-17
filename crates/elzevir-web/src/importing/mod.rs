@@ -22,7 +22,7 @@ use elzevir_app::import::edits::Recipe;
 use elzevir_app::import::preview::{IssueKind, MAX_IMPORT_FILE_BYTES, MAX_PREVIEW_RECORDS};
 use elzevir_app::import_detection::{Evidence, ImportFormat};
 use elzevir_app::matching::{ItemAction, Matching, OnMatch};
-use elzevir_app::staff::{Permission, StaffId};
+use elzevir_app::staff::{Permission, StaffId, StaffIdentity};
 use elzevir_web_templates::{
     I18n, I18nError, ImportBatchLink, ImportChoice, ImportDetail, ImportDraft, ImportPage,
     ImportPreview, ImportReceipt, ImportSample, ImportUpload, ImportView, RecordBlocks,
@@ -66,6 +66,20 @@ impl Imports {
             portuguese: I18n::import_portuguese()?,
             receipts: Mutex::default(),
         })
+    }
+
+    /// Runs `command` as `operator` away from the request thread, for pages outside the
+    /// import page that read the operator's own batches (orders.md, item 15).
+    pub(crate) async fn run_as(
+        &self,
+        operator: StaffIdentity,
+        command: BatchCommand,
+    ) -> Result<BatchReply, BatchError> {
+        let port = Arc::clone(&self.port);
+        join(tokio::task::spawn_blocking(move || {
+            port.execute(&operator, command)
+        }))
+        .await
     }
 
     fn remember(&self, operator: StaffId, id: String, completion: Completion) {
