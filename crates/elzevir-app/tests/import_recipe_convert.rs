@@ -85,7 +85,7 @@ fn sheet_profile_moves_trim_and_lists_item_targets() {
     let recipe = &conversion.recipe;
     assert_eq!(
         targets(recipe),
-        ["Work.title", "Instance.catalog.isbn", "pending", "preserve"]
+        ["Work.title", "Instance.catalog.isbn", "pending", "ignore"]
     );
     assert_eq!(
         conversion.unconverted,
@@ -117,7 +117,7 @@ fn repeated_targets_become_pending_and_are_listed() {
     let conversion = from_sheet_profile(&profile, &staged(&header)).unwrap();
     assert_eq!(
         targets(&conversion.recipe),
-        ["Work.title", "pending", "preserve", "preserve"]
+        ["Work.title", "pending", "ignore", "ignore"]
     );
     assert_eq!(conversion.unconverted[0].reason, Reason::Repeated);
 }

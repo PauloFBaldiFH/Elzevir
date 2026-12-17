@@ -12,7 +12,7 @@
 use sha2::{Digest, Sha256};
 
 use super::rehearse::{present, values};
-use super::{Column, Member, PRESERVE, Recipe, RecipeError, Status};
+use super::{Column, IGNORE, Member, PRESERVE, Recipe, RecipeError, Status};
 use crate::catalog::NewRecord;
 use crate::import::sheet::DescriptionMapping;
 
@@ -133,8 +133,7 @@ impl<'r> Projector<'r> {
             .ok_or(ProjectionError::NoPrimaryKey)?;
         let mut decisions: Vec<_> = recipe.mapping.columns.iter().collect();
         decisions.sort_by_key(|decision| decision.position);
-        let names: Vec<String> = decisions.iter().map(|d| d.target.clone()).collect();
-        let mapping = DescriptionMapping::compile(&names)
+        let mapping = DescriptionMapping::compile(&super::description_names(&decisions))
             .ok_or(RecipeError::Mapping(super::MappingProblem::Coverage))?;
         Ok(Self {
             recipe_sha256: recipe.recipe_sha256()?,
@@ -147,7 +146,12 @@ impl<'r> Projector<'r> {
                 .filter(|decision| decision.target == PRESERVE)
                 .filter_map(|decision| decision.position.checked_sub(1))
                 .collect(),
-            targets: names.into_iter().filter(|name| name != PRESERVE).collect(),
+            targets: decisions
+                .iter()
+                .map(|decision| decision.target.as_str())
+                .filter(|name| !matches!(*name, PRESERVE | IGNORE))
+                .map(str::to_owned)
+                .collect(),
         })
     }
 

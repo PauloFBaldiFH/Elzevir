@@ -230,6 +230,26 @@ fn a_preserved_column_of_personal_data_is_named_and_blocks_the_recipe() {
     }
 }
 
+/// Changing a refused column to `ignore` makes the recipe offerable again
+/// (import-recipe.md, Keeping preserved cells and lineage, point 6).
+#[test]
+fn an_ignored_column_of_personal_data_is_not_read_as_kept() {
+    let rows = || {
+        table(
+            "contato,titulo\n\
+             ana@example.org,Dom Casmurro\n\
+             bia@example.org,Iracema",
+        )
+    };
+    let members = || vec![member(DIGESTS[0], &["contato", "titulo"])];
+    let kept = run(&recipe(members(), &["preserve", "Work.title"]), &[rows()]).unwrap();
+    assert!(!kept.offerable());
+    let ignored = run(&recipe(members(), &["ignore", "Work.title"]), &[rows()]).unwrap();
+    assert!(ignored.personal.is_empty(), "{:?}", ignored.personal);
+    assert_eq!((ignored.valid, ignored.invalid), (2, 0));
+    assert!(ignored.offerable());
+}
+
 #[test]
 fn identifiers_and_half_personal_columns_are_kept() {
     // Valid ISBN-13, ISBN-10 and ISSN written with a phone's leading +.
