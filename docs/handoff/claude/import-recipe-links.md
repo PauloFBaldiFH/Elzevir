@@ -18,16 +18,21 @@ the code, CLI, Staff, search test and MARC export test are merged.
   decision `link`, `Status::Draft` for a subject mapping without a
   thesaurus; `Projector::new` refuses a recipe with links
   (`ProjectionError::LinksNotWritten`) until step 3 below lands. Tests:
-  `crates/elzevir-app/tests/import_recipe_links.rs`.
+  `crates/elzevir-app/tests/import_recipe_links.rs`. PR 1142.
+- Branch `claude/import-recipe-links-rehearse` (on top of 1142): the
+  rehearsal counts each link mapping (`Rehearsal.links`, module
+  `rehearse/links.rs`; `rehearse.rs` moved to `rehearse/mod.rs` for the
+  workspace's `mod.rs` lint). Spec point 5 gains the reason `unpaired`,
+  point 8 the report fields. Tests:
+  `crates/elzevir-app/tests/import_recipe_link_rehearsal.rs`.
 
 ## Next
 
-1. Rehearsal counts per link mapping.
-2. Projection into `NewRecord.contributions`, `subjects` and
+1. Projection into `NewRecord.contributions`, `subjects` and
    `NewInstance.place`; `differs` on links. Remove
    `ProjectionError::LinksNotWritten` here.
-3. Link index for N:1 and N:N, beside the item index.
-4. CLI and Staff parts; search and MARC export tests. Delete this file in
+2. Link index for N:1 and N:N, beside the item index.
+3. CLI and Staff parts; search and MARC export tests. Delete this file in
    the last pull request.
 
 ## Decisions
@@ -43,6 +48,13 @@ the code, CLI, Staff, search test and MARC export test are merged.
   `member` or `via`, so relators on junction rows need no extra field.
 - Orphan junction rows refuse the title or page, like orphan item rows;
   revisit only if Paulo asks.
+
+- "A relator column value it cannot read" (spec point 8) is read as
+  `unpaired`: a `kind`, `relator` or `identifier` cell whose values cannot
+  be paired with the headings, or two headings in a row that gives one link.
+  Any relator value can be kept as a term, so nothing else is unreadable.
+- The rehearsal leaves the reason `heading` to the write preview, which is
+  the step that reads the catalog.
 
 ## Dead ends
 
