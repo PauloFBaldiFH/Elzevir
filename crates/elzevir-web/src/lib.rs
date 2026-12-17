@@ -1085,13 +1085,7 @@ pub fn router(state: AppState) -> Router {
         .route(saved_searches::SAVED_SEARCHES, post(saved_searches::change))
         .merge(suggesting::routes())
         .merge(detail_lines::routes())
-        .route("/equipe/acervo/isbn", get(editing::check_isbn_field))
-        .route(
-            "/equipe/acervo/issn",
-            post(editing::check_issn_field).layer(axum::extract::DefaultBodyLimit::max(
-                elzevir_app::editing::ISSN_REVIEW_LIMIT,
-            )),
-        )
+        .merge(editing::identifier_routes())
         .route(
             "/equipe/acervo/inventario",
             get(inventory::form).post(inventory::read),

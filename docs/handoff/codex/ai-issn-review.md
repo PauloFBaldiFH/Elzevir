@@ -13,6 +13,8 @@ out waiting for the ISSN response against the previous binary.
 Contract and tests 10a3c6dc. Both HTTP cases returned 404 before implementation.
 Added one shared checksum calculation, field review, bounded endpoint,
 per-row cancellation, translated messages and compatibility coverage.
+Implementation 50ffcf0a. Browser tests passed in both languages. Clippy found
+106 lines in the main router. Group the two routes in editing and rerun checks.
 
 ## Next
 Verify workspace, Chromium and both consumers.
