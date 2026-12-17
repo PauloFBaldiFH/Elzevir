@@ -6,10 +6,10 @@
 use std::collections::BTreeSet;
 
 use elzevir_domain::catalog::{IdentifierKind, MatchRule};
-use elzevir_domain::statement::{Description, Value};
+use elzevir_domain::statement::{Description, Resource, Statement, Value};
 use serde::{Deserialize, Serialize};
 
-use super::project::ProjectedRow;
+use super::project::{ProjectedRow, SYSTEM};
 use crate::catalog::NewRecord;
 use crate::import::identifiers::Scheme;
 use crate::import::joint_catalog;
@@ -118,6 +118,9 @@ pub enum Seen {
         instance: i64,
         /// The stored Work and Instance, read back as a record.
         stored: Box<NewRecord>,
+        /// SHA-256 of the row as it was read when the identity was bound;
+        /// none for a record bound before step 4m.
+        source_row: Option<String>,
     },
     /// The identity is unknown; Instances sharing a match key, in order.
     Unbound {
@@ -132,6 +135,18 @@ pub enum Seen {
 pub enum Refusal {
     /// Its identifier matches more than one stored Instance.
     Ambiguous,
+}
+
+/// Why an already imported row now differs (spec `import-recipe.md`,
+/// Keeping preserved cells and lineage, point 4). Nothing is overwritten in
+/// either case.
+#[derive(Serialize, Debug, Clone, Copy, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum Change {
+    /// The source row reads as it did when imported: the record was edited.
+    EditedInElzevir,
+    /// The source row reads differently from when it was imported.
+    ChangedInSource,
 }
 
 /// What writing would do to one row.
@@ -152,6 +167,9 @@ pub enum Outcome {
         instance: i64,
         /// Mapped targets whose values differ, in mapping order.
         properties: Vec<String>,
+        /// Which side changed, when the identity has a stored source row.
+        #[serde(skip_serializing_if = "Option::is_none")]
+        change: Option<Change>,
     },
     /// An identifier match; [`OnMatch`] says what is written.
     Matched {
@@ -169,7 +187,11 @@ pub enum Outcome {
 #[must_use]
 pub fn classify(row: &ProjectedRow, seen: &Seen, choice: Choice, targets: &[String]) -> Outcome {
     match seen {
-        Seen::Bound { instance, stored } => {
+        Seen::Bound {
+            instance,
+            stored,
+            source_row,
+        } => {
             let properties = differences(&row.record, stored, targets);
             if properties.is_empty() {
                 Outcome::Imported {
@@ -179,6 +201,13 @@ pub fn classify(row: &ProjectedRow, seen: &Seen, choice: Choice, targets: &[Stri
                 Outcome::Differs {
                     instance: *instance,
                     properties,
+                    change: source_row.as_ref().map(|digest| {
+                        if *digest == row.row_sha256 {
+                            Change::EditedInElzevir
+                        } else {
+                            Change::ChangedInSource
+                        }
+                    }),
                 }
             }
         }
@@ -300,6 +329,9 @@ pub struct Listed {
     /// For `differs`, the mapped targets whose values differ.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub properties: Vec<String>,
+    /// For `differs`, which side changed, when that is known.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub change: Option<Change>,
 }
 
 /// What confirming one page would do.
@@ -325,13 +357,17 @@ impl Review {
     pub fn add(&mut self, row: &ProjectedRow, outcome: &Outcome) {
         self.counts.add(outcome);
         match outcome {
-            Outcome::Differs { properties, .. } => self.differs.push(Listed {
+            Outcome::Differs {
+                properties, change, ..
+            } => self.differs.push(Listed {
                 row: row.row,
                 properties: properties.clone(),
+                change: *change,
             }),
             Outcome::Refused { .. } => self.refused.push(Listed {
                 row: row.row,
                 properties: Vec::new(),
+                change: None,
             }),
             Outcome::New if self.sample.len() < SAMPLE => self.sample.push(row.record.clone()),
             _ => {}
@@ -376,6 +412,62 @@ pub struct Lineage {
     pub engine: String,
     /// Time of the page, RFC 3339 in UTC.
     pub at: String,
+}
+
+impl Lineage {
+    /// The `bf:adminMetadata` of an Instance a page creates (spec
+    /// `import-recipe.md`, Keeping preserved cells and lineage, point 3):
+    /// the generation process and date, and the source row it was derived
+    /// from, named by its origin, system and external id.
+    #[must_use]
+    pub fn admin_metadata(&self, origin: &str, external_id: &str) -> Statement {
+        let source = resource(
+            "identifiedBy",
+            "Local",
+            Some(external_id.to_owned()),
+            vec![
+                resource("source", "Source", Some(SYSTEM.to_owned()), Vec::new()),
+                resource("assigner", "Agent", Some(origin.to_owned()), Vec::new()),
+            ],
+        );
+        resource(
+            "adminMetadata",
+            "AdminMetadata",
+            None,
+            vec![
+                resource(
+                    "generationProcess",
+                    "GenerationProcess",
+                    Some(format!("Elzevir import {}", self.engine)),
+                    Vec::new(),
+                ),
+                Statement {
+                    property: "generationDate".to_owned(),
+                    value: Value::Literal {
+                        text: self.at.clone(),
+                        language: None,
+                    },
+                },
+                resource("derivedFrom", "AdminMetadata", None, vec![source]),
+            ],
+        )
+    }
+}
+
+fn resource(
+    property: &str,
+    class: &str,
+    label: Option<String>,
+    statements: Vec<Statement>,
+) -> Statement {
+    Statement {
+        property: property.to_owned(),
+        value: Value::Resource(Resource {
+            class: class.to_owned(),
+            label,
+            statements,
+        }),
+    }
 }
 
 impl std::fmt::Debug for Page {

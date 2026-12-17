@@ -18,7 +18,7 @@ use elzevir_app::{
     },
 };
 use elzevir_domain::catalog::InstanceId;
-use rusqlite::{Connection, params};
+use rusqlite::{Connection, OptionalExtension, params};
 use std::{collections::BTreeSet, num::NonZeroUsize, path::Path};
 
 // A sibling file keeps the lineage writer apart without turning this
@@ -51,9 +51,19 @@ fn seen(c: &Connection, origin: &str, row: &ProjectedRow, choice: Choice) -> Res
                 .into_iter()
                 .find(|stored| stored.instance.0 == instance)
                 .ok_or(UNAVAILABLE)?;
+        let source_row = c
+            .query_row(
+                "SELECT row_sha256 FROM import_source_rows
+                 WHERE origin=?1 AND system=?2 AND external_id=?3 AND instance_id=?4",
+                params![origin, SYSTEM, row.external_id, instance],
+                |r| r.get(0),
+            )
+            .optional()
+            .map_err(|_| UNAVAILABLE)?;
         return Ok(Seen::Bound {
             instance,
             stored: Box::new(stored.record),
+            source_row,
         });
     }
     let mut candidates = BTreeSet::new();
@@ -205,7 +215,7 @@ pub(crate) fn write(
             (Outcome::Matched { instance }, OnMatch::Keep) => instance,
             (Outcome::New | Outcome::Matched { .. }, _) => {
                 created += 1;
-                create(tx, &page.origin, row)?
+                create(tx, page, row)?
             }
         };
         c.execute(
@@ -224,11 +234,16 @@ pub(crate) fn write(
 
 fn create(
     tx: &WriteTx<'_>,
-    origin: &str,
+    page: &Page,
     row: &ProjectedRow,
 ) -> Result<i64, CommandFailed<WriteRefusal>> {
     let mut record = row.record.clone();
-    record.instance.origin = Some(origin.to_owned());
+    record.instance.origin = Some(page.origin.clone());
+    record
+        .instance
+        .description
+        .statements
+        .push(page.lineage.admin_metadata(&page.origin, &row.external_id));
     let output = catalog::apply(tx, &CatalogCommand::AddRecord(Box::new(record)))?;
     match output {
         WriteOutput::Catalog(CatalogOutput::Record { instance, .. }) => Ok(instance.0),

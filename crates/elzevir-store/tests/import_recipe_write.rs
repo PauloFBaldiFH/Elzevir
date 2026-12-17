@@ -12,7 +12,7 @@ use elzevir_app::import::joint_catalog::{Checkpoint, Page as Window};
 use elzevir_app::import::recipe::{
     Column, Decision, Engine, Format, Mapping, Member, Reader, Recipe, Source, VERSION,
     project::{ProjectedRow, Projector},
-    write::{Choice, Lineage, OnMatch, Page, Review},
+    write::{Change, Choice, Lineage, OnMatch, Page, Review},
 };
 use elzevir_app::staff::{Permission, StaffId};
 use elzevir_store::{ElzevirHandler, ElzevirStore, StoreConfig, review_recipe_page};
@@ -241,6 +241,43 @@ fn a_page_creates_records_and_a_second_import_finds_them() {
         .unwrap();
     assert_eq!(review.counts.differs, 1);
     assert_eq!(review.differs[0].properties, ["Work.title"]);
+    assert_eq!(
+        review.differs[0].change,
+        Some(Change::ChangedInSource),
+        "the row now reads differently from when it was imported"
+    );
+
+    let lineage: Vec<(String, String)> = library
+        .db()
+        .prepare(
+            "SELECT o.name, coalesce(s.label, s.literal) FROM statements s
+             JOIN ontology_names o ON o.id = s.property
+             WHERE o.name IN ('generationProcess', 'generationDate', 'identifiedBy')
+               AND s.parent IS NOT NULL
+             ORDER BY s.subject_id, s.id",
+        )
+        .unwrap()
+        .query_map([], |row| Ok((row.get(0)?, row.get(1)?)))
+        .unwrap()
+        .collect::<Result<_, _>>()
+        .unwrap();
+    let first: Vec<_> = lineage.iter().take(3).cloned().collect();
+    assert_eq!(
+        first,
+        [
+            (
+                "generationProcess".to_owned(),
+                "Elzevir import {}".to_owned()
+            ),
+            (
+                "generationDate".to_owned(),
+                "2026-12-17T12:00:00Z".to_owned()
+            ),
+            ("identifiedBy".to_owned(), r#"[["id","1"]]"#.to_owned()),
+        ],
+        "each created Instance names how and from which row it was made"
+    );
+    assert_eq!(lineage.len(), 6);
 }
 
 #[test]

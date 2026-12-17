@@ -235,8 +235,9 @@ pub struct RecipeWriteView {
     pub total: usize,
     /// Translated outcome keys and counts.
     pub counts: Vec<(&'static str, u64)>,
-    /// Logical rows already imported whose values differ, with the targets.
-    pub differs: Vec<(u64, String)>,
+    /// Logical rows already imported whose values differ, with the targets
+    /// and the translated key of which side changed, when known.
+    pub differs: Vec<(u64, String, Option<&'static str>)>,
     /// Logical rows that cannot be written.
     pub refused: Vec<u64>,
     /// Work titles of the first records the page creates.

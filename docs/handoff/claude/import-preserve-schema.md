@@ -27,11 +27,16 @@ check passing. Nothing writes to the tables yet.
   cursor's activity, keeps a source row for each `new` and `matched` row,
   and ends the activity on the member's last page (removed when it kept no
   row). Store test `each_page_keeps_its_source_rows_under_one_activity`.
+- Branch `claude/import-preserve-lineage` (stacked on the project
+  branch): created Instances get a `bf:adminMetadata` from
+  `Lineage::admin_metadata`, and a `differs` row carries `Change`
+  (`edited_in_elzevir` or `changed_in_source`) from the stored
+  `row_sha256`; the Staff review shows it in a "What changed" column.
 
 ## Next
 
-1. Next branch: AdminMetadata on created Instances and the `differs`
-   reason from `row_sha256` (spec points 3 to 5).
+1. Next: the write review lists each preserved header and its non-blank
+   cell count (spec point 5).
 2. Personal-data detector, staff panel, MARC 887 export, retention and
    per-operator quota, each its own pull request.
 3. Delete this file in the last pull request of the chain.
@@ -50,6 +55,12 @@ check passing. Nothing writes to the tables yet.
 - The lineage writer lives in the sibling file `recipe_lineage.rs` with
   `#[path]`, since a `recipe_catalog/` directory beside `recipe_catalog.rs`
   is denied by `self_named_module_files`.
+
+- The import AdminMetadata keeps its `bf:identifiedBy` inside
+  `bf:derivedFrom`, so the MARC export never reads the external id as
+  `001`. The export step must still check what this AdminMetadata does to
+  Leader/18 (`export/admin.rs` writes it whenever an AdminMetadata exists)
+  and leave the import AdminMetadata out of public exports (point 8).
 
 ## Dead ends
 

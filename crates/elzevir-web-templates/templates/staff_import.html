@@ -213,8 +213,8 @@
     <dl>{% for (key, count) in write.counts %}<dt>{{ t.get(key) }}</dt><dd>{{ count }}</dd>{% endfor %}</dl>
     {% if !write.sample.is_empty() %}<h3>{{ t.get("import-recipe-sample") }}</h3><ul>{% for title in write.sample %}<li>{{ title }}</li>{% endfor %}</ul>{% endif %}
     {% if !write.differs.is_empty() %}<table><caption>{{ t.get("import-recipe-differs-rows") }}</caption>
-    <thead><tr><th scope="col">{{ t.get("import-recipe-row") }}</th><th scope="col">{{ t.get("import-recipe-properties") }}</th></tr></thead>
-    <tbody>{% for (row, properties) in write.differs %}<tr><th scope="row">{{ row }}</th><td>{{ properties }}</td></tr>{% endfor %}</tbody></table>{% endif %}
+    <thead><tr><th scope="col">{{ t.get("import-recipe-row") }}</th><th scope="col">{{ t.get("import-recipe-properties") }}</th><th scope="col">{{ t.get("import-recipe-change") }}</th></tr></thead>
+    <tbody>{% for (row, properties, change) in write.differs %}<tr><th scope="row">{{ row }}</th><td>{{ properties }}</td><td>{% if let Some(change) = change %}{{ t.get(change) }}{% endif %}</td></tr>{% endfor %}</tbody></table>{% endif %}
     {% if !write.refused.is_empty() %}<p>{{ t.get("import-recipe-refused-rows") }} {% for row in write.refused %}{% if !loop.first %}, {% endif %}{{ row }}{% endfor %}</p>{% endif %}
     {% if write.confirmable() || write.more() %}<form method="post" action="/equipe/acervo/importar/{{ write.batch }}/receita/gravar">
       <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="revision" value="{{ write.revision }}">

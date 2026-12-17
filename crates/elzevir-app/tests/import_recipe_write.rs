@@ -4,7 +4,7 @@
 use elzevir_app::import::recipe::{
     Column, Decision, Engine, Format, Mapping, Member, Reader, Recipe, Source, VERSION,
     project::{ProjectedRow, Projector},
-    write::{Choice, Counts, OnMatch, Outcome, Refusal, Seen, classify, differences},
+    write::{Change, Choice, Counts, OnMatch, Outcome, Refusal, Seen, classify, differences},
 };
 use elzevir_domain::catalog::MatchRule;
 
@@ -105,22 +105,45 @@ fn a_known_identity_is_imported_or_differs_never_matched() {
     let same = Seen::Bound {
         instance: 7,
         stored: Box::new(projected.record.clone()),
+        source_row: None,
     };
     assert_eq!(
         classify(&projected, &same, choice, &mapped),
         Outcome::Imported { instance: 7 }
     );
     let edited = row(&plan, "1,Dom Casmurro,9780306406157,3. ed.").unwrap();
-    let changed = Seen::Bound {
+    let changed = |source_row: Option<&str>| Seen::Bound {
         instance: 7,
-        stored: Box::new(edited.record),
+        stored: Box::new(edited.record.clone()),
+        source_row: source_row.map(str::to_owned),
+    };
+    let differs = |change| Outcome::Differs {
+        instance: 7,
+        properties: vec!["Instance.editionStatement".to_owned()],
+        change,
     };
     assert_eq!(
-        classify(&projected, &changed, choice, &mapped),
-        Outcome::Differs {
-            instance: 7,
-            properties: vec!["Instance.editionStatement".to_owned()],
-        }
+        classify(&projected, &changed(None), choice, &mapped),
+        differs(None),
+        "a record bound before step 4m says neither"
+    );
+    assert_eq!(
+        classify(
+            &projected,
+            &changed(Some(&projected.row_sha256)),
+            choice,
+            &mapped
+        ),
+        differs(Some(Change::EditedInElzevir))
+    );
+    assert_eq!(
+        classify(
+            &projected,
+            &changed(Some(&edited.row_sha256)),
+            choice,
+            &mapped
+        ),
+        differs(Some(Change::ChangedInSource))
     );
 }
 
@@ -175,6 +198,7 @@ fn counts_add_each_outcome_and_carry_no_values() {
         Outcome::Differs {
             instance: 2,
             properties: vec!["Work.title".to_owned()],
+            change: None,
         },
         Outcome::Matched { instance: 3 },
         Outcome::Refused {
@@ -196,9 +220,11 @@ fn counts_add_each_outcome_and_carry_no_values() {
     let json = serde_json::to_value(Outcome::Differs {
         instance: 2,
         properties: vec!["Work.title".to_owned()],
+        change: Some(Change::ChangedInSource),
     })
     .unwrap();
     assert_eq!(json["outcome"], "differs");
+    assert_eq!(json["change"], "changed_in_source");
 }
 
 #[test]

@@ -305,9 +305,12 @@ came from and the `preserve` cells no property received.
    members are not kept.
 3. **Lineage on the record.** Each Instance a page creates gets one
    `bf:AdminMetadata` with `bf:generationProcess` (the Elzevir import
-   engine and its version), `bf:generationDate` (the time of the page) and
-   `bf:derivedFrom` (a description naming the origin, the system
-   `tabular.key` and the external id). A `matched` row keeps the stored
+   engine and its version: a `bf:GenerationProcess` labelled
+   `Elzevir import` followed by the canonical engine JSON),
+   `bf:generationDate` (the time of the page) and `bf:derivedFrom` (a
+   `bf:AdminMetadata` whose `bf:identifiedBy` is a `bf:Local` with the
+   external id as its value, `bf:source` the system `tabular.key` and
+   `bf:assigner` the origin). A `matched` row keeps the stored
    record's description unchanged and adds no AdminMetadata; its source
    row still links to the Instance.
 4. **Changed source or local edit.** In the preview, a `differs` row whose
