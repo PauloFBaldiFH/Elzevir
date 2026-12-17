@@ -1372,3 +1372,52 @@ fn extra_is_dropped_only_when_empty() {
     migrate(&mut connection).unwrap();
     assert_eq!(columns(&connection), 0);
 }
+
+#[test]
+fn work_link_index_upgrade_is_atomic_and_preserves_repeated_links() {
+    use rusqlite::hooks::{AuthAction, AuthContext, Authorization};
+
+    let mut db = Connection::open_in_memory().unwrap();
+    migrate_range(&mut db, 0, 60, true).unwrap();
+    migrate_range(&mut db, 60, 205, false).unwrap();
+    db.execute_batch(
+        "INSERT INTO works(id,title) VALUES (1,'Source'),(2,'Target');
+         INSERT INTO work_relations(work_id,position,kind,related_work_id)
+         VALUES (1,0,1,2),(1,1,1,2),(1,2,257,2),(2,0,3,1);",
+    )
+    .unwrap();
+    let original = crate::digest::database(&db).unwrap();
+    let columns = |db: &Connection| {
+        db.prepare("SELECT name FROM pragma_index_info('work_relations_by_related') ORDER BY seqno")
+            .unwrap()
+            .query_map([], |row| row.get::<_, String>(0))
+            .unwrap()
+            .collect::<rusqlite::Result<Vec<_>>>()
+            .unwrap()
+    };
+    assert_eq!(columns(&db), ["related_work_id"]);
+
+    // Refuse the rebuild after DROP INDEX. Opening the catalog must be retryable.
+    db.authorizer(Some(|ctx: AuthContext<'_>| match ctx.action {
+        AuthAction::CreateIndex {
+            table_name: "work_relations",
+            ..
+        } => Authorization::Deny,
+        _ => Authorization::Allow,
+    }))
+    .unwrap();
+    assert!(migrate_range(&mut db, 205, 206, false).is_err());
+    db.authorizer(None::<fn(AuthContext<'_>) -> Authorization>)
+        .unwrap();
+    assert_eq!(columns(&db), ["related_work_id"]);
+    assert_eq!(
+        db.pragma_query_value(None, "user_version", |row| row.get::<_, i64>(0))
+            .unwrap(),
+        205
+    );
+
+    migrate_range(&mut db, 205, 206, false).unwrap();
+    assert_eq!(columns(&db), ["related_work_id", "work_id", "kind"]);
+    assert_eq!(crate::digest::database(&db).unwrap(), original);
+    check_foreign_keys(&db, 206).unwrap();
+}
