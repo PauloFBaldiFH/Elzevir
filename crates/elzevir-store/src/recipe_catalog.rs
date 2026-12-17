@@ -4,17 +4,25 @@
 //! the record its identity is bound to or the Instances its identifier
 //! matches; the writer reads the same again and refuses the page when the
 //! stamp no longer holds.
-use crate::{CommandFailed, ReadPool, WriteTx, catalog};
+use crate::{
+    CommandFailed, ReadPool, WriteTx,
+    authority_matching::{self, Usage},
+    catalog::{self, HeadingSource},
+};
 use elzevir_app::{
-    catalog::{CatalogCommand, CatalogOutput, CatalogRefusal},
+    catalog::{AuthorityLink, CatalogCommand, CatalogOutput, CatalogRefusal},
     commands::{WriteOutput, WriteRefusal},
     import::{
         independent::fingerprint,
         joint_catalog::Checkpoint,
         recipe::{
             item_write::{ItemChoice, ItemOutcome, ItemReview},
+            link_values::{HeadingRow, LinkRefusal},
             project::{ProjectedRow, SYSTEM},
-            write::{Choice, Counts, Lineage, OnMatch, Outcome, Page, Review, Seen, classify},
+            rehearse::RefusedLink,
+            write::{
+                Choice, Counts, Lineage, OnMatch, Outcome, Page, Refusal, Review, Seen, classify,
+            },
         },
     },
 };
@@ -85,6 +93,75 @@ fn seen(c: &Connection, origin: &str, row: &ProjectedRow, choice: Choice) -> Res
     })
 }
 
+/// Whether the catalog command would accept a heading with `links`; a
+/// storage failure is not a refusal of the row.
+fn accepts(
+    c: &Connection,
+    source: HeadingSource<'_>,
+    usage: Usage<'_>,
+    links: &[AuthorityLink],
+) -> Result<bool, String> {
+    match authority_matching::resolve(c, source, usage, links) {
+        Ok(_) => Ok(true),
+        Err(CommandFailed::Rejected(_)) => Ok(false),
+        Err(_) => Err(UNAVAILABLE.to_owned()),
+    }
+}
+
+/// The first linked heading of `row`, contributions then subjects, that
+/// the catalog command would refuse when it creates the record: one whose
+/// identifiers point, in `origin`, to an authority of another kind or to
+/// more than one (spec `import-recipe.md`, Writing links, point 5).
+fn refused_heading(
+    c: &Connection,
+    origin: &str,
+    row: &ProjectedRow,
+) -> Result<Option<RefusedLink>, String> {
+    let source = HeadingSource::Import(Some(origin));
+    let refused = |at: &HeadingRow| {
+        Some(RefusedLink {
+            member: at.member,
+            row: at.row,
+            reason: LinkRefusal::Heading,
+        })
+    };
+    let headings = &row.heading_rows;
+    let contributions = &row.record.contributions;
+    let linked = contributions
+        .get(
+            contributions
+                .len()
+                .saturating_sub(headings.contributions.len())..,
+        )
+        .unwrap_or_default();
+    for (contribution, at) in linked.iter().zip(&headings.contributions) {
+        if !accepts(
+            c,
+            source,
+            Usage::Contributor(contribution.kind),
+            &contribution.identifiers,
+        )? {
+            return Ok(refused(at));
+        }
+    }
+    let subjects = &row.record.subjects;
+    let linked = subjects
+        .get(subjects.len().saturating_sub(headings.subjects.len())..)
+        .unwrap_or_default();
+    for (subject, at) in linked.iter().zip(&headings.subjects) {
+        let stored = catalog::as_stored(subject);
+        if !accepts(
+            c,
+            source,
+            Usage::Subject(stored.as_ref()),
+            &stored.identifiers,
+        )? {
+            return Ok(refused(at));
+        }
+    }
+    Ok(None)
+}
+
 /// What a page writes besides its rows: the source set, the matching, the
 /// mapped targets and, for a recipe that maps Items, their choice.
 #[derive(Clone, Copy)]
@@ -137,7 +214,19 @@ fn observe(
             return Err("duplicate recipe row identity".into());
         }
         let seen = seen(c, origin, row, choice)?;
-        outcomes.push(classify(row, &seen, choice, targets));
+        let mut outcome = classify(row, &seen, choice, targets);
+        let creates = match outcome {
+            Outcome::New => true,
+            Outcome::Matched { .. } => choice.on_match != OnMatch::Keep,
+            _ => false,
+        };
+        if creates && let Some(link) = refused_heading(c, origin, row)? {
+            outcome = Outcome::Refused {
+                reason: Refusal::Link,
+                link: Some(link),
+            };
+        }
+        outcomes.push(outcome);
         observed.push(seen);
     }
     let stamp = match items {

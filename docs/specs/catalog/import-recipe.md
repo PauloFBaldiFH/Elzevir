@@ -522,8 +522,13 @@ N:N shapes are read from the link index of point 7.
    `identifier` cell gives values it cannot pair with the headings (on the
    subject member, a number of parts other than one or the heading's;
    elsewhere, more than one value, or more than one heading in the row)
-   (`unpaired`), or the catalog command refuses the heading (`heading`,
-   with the command's reason). A title with a
+   (`unpaired`), or the catalog command would refuse the heading
+   (`heading`): its identifiers point, in the recipe's origin, to an
+   authority of another kind or to more than one authority. The write
+   preview checks the headings of each title it would create, names the
+   row that holds the refused heading (the subject row, or the row of the
+   authority member) and lists the title as refused rather than failing the
+   page. A title with a
    refused link row is refused, and a page with a refused title cannot be
    confirmed.
 6. **Outcomes.** Links are part of the record the write preview compares.

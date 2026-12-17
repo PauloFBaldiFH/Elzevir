@@ -39,6 +39,32 @@ pub enum LinkRefusal {
     Unpaired,
     /// The title has more than [`MAX_TITLE_LINKS`] links.
     TooManyLinks,
+    /// The catalog command would refuse the heading: in the recipe's
+    /// origin its identifiers point to an authority of another kind, or to
+    /// more than one. Only the write preview, which reads the catalog,
+    /// gives it.
+    Heading,
+}
+
+/// The member and logical row, counting the header as 1, that hold the
+/// heading of one link.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct HeadingRow {
+    /// 1-based member.
+    pub member: usize,
+    /// Logical row of that member.
+    pub row: u64,
+}
+
+/// Where the headings of a title's linked contributions and subjects were
+/// read, each list in record order. They are the last contributions and
+/// subjects of the record, after any its columns give.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct HeadingRows {
+    /// One per linked contribution.
+    pub contributions: Vec<HeadingRow>,
+    /// One per linked subject.
+    pub subjects: Vec<HeadingRow>,
 }
 
 /// One link as read from the cells of one member, before it is checked.
@@ -347,16 +373,26 @@ fn relator(mapping: Option<&LinkRelator>, value: Option<&str>) -> (Option<String
 /// Adds `links` to `record` in order: contributions and subjects after the
 /// ones it has, places joined with ` ; ` after its own, as MARC
 /// `260`/`264` `$a` are.
-pub fn apply(record: &mut NewRecord, links: Vec<Link>) {
+/// Each link comes with the row that holds its heading; returns where the
+/// headings of the contributions and subjects were read.
+pub fn apply(record: &mut NewRecord, links: Vec<(Link, HeadingRow)>) -> HeadingRows {
     let mut places: Vec<String> = record.instance.place.take().into_iter().collect();
-    for link in links {
+    let mut headings = HeadingRows::default();
+    for (link, at) in links {
         match link {
-            Link::Contribution(contribution) => record.contributions.push(contribution),
-            Link::Subject(subject) => record.subjects.push(subject),
+            Link::Contribution(contribution) => {
+                record.contributions.push(contribution);
+                headings.contributions.push(at);
+            }
+            Link::Subject(subject) => {
+                record.subjects.push(subject);
+                headings.subjects.push(at);
+            }
             Link::Place(place) => places.push(place),
         }
     }
     record.instance.place = (!places.is_empty()).then(|| places.join(" ; "));
+    headings
 }
 
 /// Whether `value` is an `http` or `https` IRI, or a control number of at

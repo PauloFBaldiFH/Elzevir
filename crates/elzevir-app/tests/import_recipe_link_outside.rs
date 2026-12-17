@@ -6,7 +6,7 @@
     reason = "integration test: helper functions fail the test on error"
 )]
 
-use elzevir_app::import::recipe::link_values::{LinkRow, LinkRows};
+use elzevir_app::import::recipe::link_values::{HeadingRow, HeadingRows, LinkRow, LinkRows};
 use elzevir_app::import::recipe::project::{Copies, ProjectedRow, ProjectionError, Projector};
 use elzevir_app::import::recipe::rehearse::{LinkRefusal, RefusedLink};
 use elzevir_app::import::recipe::{Engine, Recipe};
@@ -213,6 +213,15 @@ fn junction_rows_and_a_reference_give_links_in_mapping_then_junction_order() {
         Some("Rio de Janeiro")
     );
     assert_eq!(projected.links, 4);
+    let at = |member, row| HeadingRow { member, row };
+    assert_eq!(
+        projected.heading_rows,
+        HeadingRows {
+            contributions: vec![at(1, 2), at(3, 4), at(3, 2)],
+            subjects: Vec::new(),
+        },
+        "each heading is named at the row that holds it"
+    );
 }
 
 #[test]

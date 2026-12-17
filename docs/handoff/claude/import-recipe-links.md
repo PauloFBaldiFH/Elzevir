@@ -44,13 +44,17 @@ the code, CLI, Staff, search test and MARC export test are merged.
   index and paged with `LinkRows::Later`; `ProjectionError::LinksNotWritten`
   removed, `Projector::linked` folded into `new`. Tests: unit tests in
   `link_index.rs`, `crates/elzevir/tests/import_recipe_link_member_cli.rs`
-  (N:N contributions with relators, N:1 place, search by author).
+  (N:N contributions with relators, N:1 place, search by author). PR 1152.
+- Branch `claude/import-recipe-links-heading` (on top of 1152): the reason
+  `heading`. `ProjectedRow.heading_rows` names where each linked heading
+  was read; the store's preview (`recipe_catalog::refused_heading`) asks
+  `authority_matching::resolve` for each title it would create and lists
+  it as refused; `Outcome::Refused` carries the refused link row. Tests:
+  `crates/elzevir-store/tests/import_recipe_link_heading.rs`.
 
 ## Next
 
-1. The reason `heading` (spec point 5): a heading the catalog command
-   refuses should refuse the title in the preview, not fail the page.
-2. CLI and Staff "Links" parts; MARC export test. Delete this file in
+1. CLI and Staff "Links" parts; MARC export test. Delete this file in
    the last pull request.
 
 ## Decisions
@@ -76,7 +80,10 @@ the code, CLI, Staff, search test and MARC export test are merged.
   be paired with the headings, or two headings in a row that gives one link.
   Any relator value can be kept as a term, so nothing else is unreadable.
 - The rehearsal leaves the reason `heading` to the write preview, which is
-  the step that reads the catalog.
+  the step that reads the catalog. The only refusal the store's heading
+  path gives today is an authority identifier of another kind or of more
+  than one authority, in the record's origin; the preview checks only
+  titles it would create (`new`, or `matched` unless kept).
 - Pairing is judged on the parts as read; a part whose heading the MARC
   clean-up leaves empty is then dropped, so it gives no link.
 - The main entry is the first link of the `primary` mapping.

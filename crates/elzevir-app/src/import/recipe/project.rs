@@ -20,7 +20,9 @@ use std::collections::BTreeMap;
 
 use sha2::{Digest, Sha256};
 
-use super::link_values::{self, Link, LinkPart, LinkRefusal, LinkRows, MAX_TITLE_LINKS};
+use super::link_values::{
+    self, HeadingRow, HeadingRows, Link, LinkPart, LinkRefusal, LinkRows, MAX_TITLE_LINKS,
+};
 use super::links::{LinkMapping, LinkRole, LinkShape, shape as link_shape};
 use super::rehearse::{RefusedLink, item_values_fit, present, values};
 use super::{
@@ -192,6 +194,10 @@ pub struct ProjectedRow {
     /// Links the record carries, counted against [`PAGE_LINKS`].
     #[serde(skip)]
     pub links: usize,
+    /// Where the headings of the record's links were read, which the write
+    /// preview names when the catalog would refuse one.
+    #[serde(skip)]
+    pub heading_rows: HeadingRows,
 }
 
 /// One Item as read from its row, before registry names are resolved.
@@ -580,7 +586,7 @@ impl<'r> Projector<'r> {
             Err(refused) => (Vec::new(), Some(refused)),
         };
         let link_count = links.len();
-        link_values::apply(&mut record, links);
+        let heading_rows = link_values::apply(&mut record, links);
         let items = item_cells(&self.item_fields, columns, cells)
             .map_err(|problem| ProjectionError::Item { row, problem })?
             .map(|fields| ProjectedItem {
@@ -602,6 +608,7 @@ impl<'r> Projector<'r> {
             too_many_items: false,
             link_refusal,
             links: link_count,
+            heading_rows,
         }))
     }
 
@@ -614,7 +621,7 @@ impl<'r> Projector<'r> {
         row: u64,
         cells: &[String],
         outside: LinkRows,
-    ) -> Result<Vec<Link>, RefusedLink> {
+    ) -> Result<Vec<(Link, HeadingRow)>, RefusedLink> {
         let member = self.subject_number;
         let refuse = |reason| RefusedLink {
             member,
@@ -629,29 +636,36 @@ impl<'r> Projector<'r> {
         };
         let mut found = Vec::new();
         for (index, mapping) in self.links.iter().enumerate() {
-            let parts = if link_shape(member, mapping) == LinkShape::Subject {
+            let parts: Vec<(LinkPart, HeadingRow)> = if link_shape(member, mapping)
+                == LinkShape::Subject
+            {
                 let parts = link_values::parts(mapping, member, true, &self.subject.columns, cells)
                     .map_err(refuse)?;
                 for part in &parts {
                     link_values::check_part(mapping, member, part).map_err(refuse)?;
                 }
-                parts
+                let at = HeadingRow { member, row };
+                parts.into_iter().map(|part| (part, at)).collect()
             } else {
-                let mut parts: Vec<LinkPart> = Vec::new();
+                let mut parts = Vec::new();
                 for link_row in outside.iter().filter(|link_row| link_row.mapping == index) {
-                    parts.extend(link_values::outside_part(
-                        mapping,
-                        (member, row),
-                        link_row,
-                        self.sources,
-                    )?);
+                    let part =
+                        link_values::outside_part(mapping, (member, row), link_row, self.sources)?;
+                    // A part is read only from a row the reference points to.
+                    if let (Some(part), Some((authority_row, _))) = (part, &link_row.authority) {
+                        let at = HeadingRow {
+                            member: mapping.member,
+                            row: *authority_row,
+                        };
+                        parts.push((part, at));
+                    }
                 }
                 parts
             };
-            for (place, part) in parts.iter().enumerate() {
+            for (place, (part, at)) in parts.iter().enumerate() {
                 let primary = mapping.primary && place == 0;
                 if let Some(link) = link_values::link(mapping, part, primary).map_err(refuse)? {
-                    found.push(link);
+                    found.push((link, *at));
                 }
             }
             if found.len() > MAX_TITLE_LINKS {
