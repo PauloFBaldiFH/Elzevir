@@ -6,7 +6,16 @@
 //! counted with a plain counter per term ordinal, with no set at all. Only the families
 //! with more than one Instance ([`shared_families`], kept per searcher generation) go
 //! through sets of (value, family), so each is counted once even across segments.
+//!
+//! What a search asks of the allocator must not grow with the number of distinct values
+//! in the catalog (docs/performance/2026-12-otimizacao.md, step 2). The counters of a
+//! column start as a map of the ordinals seen and become one counter per ordinal only
+//! when a good share of the column is seen, in a buffer kept by its thread between
+//! searches. The segments are then read together in the order of their terms, each value
+//! named in a buffer that is used again, and a `String` is made only for a value that is
+//! shown.
 
+use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
@@ -34,19 +43,123 @@ pub(crate) fn shared_families(searcher: &Searcher) -> tantivy::Result<HashSet<u6
     Ok(shared)
 }
 
-/// What one value of a facet counts: families with one Instance, plus the shared ones.
-#[derive(Default)]
-struct Tally {
-    single: usize,
-    shared: HashSet<u64>,
+/// A column with at most this many terms counts in a buffer from the start: the buffer
+/// is smaller than the map would soon be. The tests' catalogs are small, so there the
+/// sizes are too: their columns start as maps, become buffers and are named in several
+/// turns, as a large catalog's are.
+const SMALL_COLUMN: usize = if cfg!(test) { 16 } else { 4096 };
+/// A map of counters gives way to one counter per term when it holds more than one
+/// ordinal in this many of the column's terms: from there the map is the larger of the two.
+const DENSE_SHARE: usize = 8;
+/// The most counters a thread keeps between searches (4 MiB of them).
+const POOL_COUNTERS: usize = 1 << 20;
+/// The terms a segment names at a time while the segments are read together.
+const NAMED_AT_A_TIME: usize = if cfg!(test) { 7 } else { 256 };
+
+thread_local! {
+    /// Buffers of counters, all zero, kept between this thread's searches.
+    static COUNTERS: RefCell<Vec<Vec<u32>>> = const { RefCell::new(Vec::new()) };
 }
 
-/// Every facet's values, and the families seen.
+/// A buffer of `terms` counters, all zero: one this thread kept, or a new one.
+fn zeroed_counters(terms: usize) -> Vec<u32> {
+    let mut counters = COUNTERS
+        .with(|kept| kept.borrow_mut().pop())
+        .unwrap_or_default();
+    // A kept buffer is all zero for its length, so only what is added is written.
+    counters.resize(terms, 0);
+    counters
+}
+
+/// Keeps `counters`, all zero again, for this thread's next search, within the pool's size.
+fn keep_counters(counters: Vec<u32>) {
+    COUNTERS.with(|kept| {
+        let mut kept = kept.borrow_mut();
+        let held: usize = kept.iter().map(Vec::capacity).sum();
+        if held.saturating_add(counters.capacity()) <= POOL_COUNTERS {
+            kept.push(counters);
+        }
+    });
+}
+
+/// How many times each term ordinal of a column was seen in families with one Instance.
+enum Counters {
+    /// Few ordinals seen: only those.
+    Sparse(HashMap<u64, u32>),
+    /// One counter per term of the column.
+    Dense(Vec<u32>),
+}
+
+impl Counters {
+    fn new(terms: usize) -> Self {
+        if terms <= SMALL_COLUMN {
+            Self::Dense(zeroed_counters(terms))
+        } else {
+            Self::Sparse(HashMap::new())
+        }
+    }
+
+    fn add(&mut self, ord: u64) {
+        match self {
+            Self::Sparse(seen) => {
+                let count = seen.entry(ord).or_insert(0);
+                *count = count.saturating_add(1);
+            }
+            Self::Dense(counters) => {
+                if let Some(count) = usize::try_from(ord)
+                    .ok()
+                    .and_then(|ord| counters.get_mut(ord))
+                {
+                    *count = count.saturating_add(1);
+                }
+            }
+        }
+    }
+
+    /// Moves to one counter per term once the map holds a good share of the `terms`.
+    fn settle(&mut self, terms: usize) {
+        let Self::Sparse(seen) = self else {
+            return;
+        };
+        if seen.len().saturating_mul(DENSE_SHARE) <= terms {
+            return;
+        }
+        let mut counters = zeroed_counters(terms);
+        for (ord, count) in seen.drain() {
+            if let Some(into) = usize::try_from(ord)
+                .ok()
+                .and_then(|ord| counters.get_mut(ord))
+            {
+                *into = count;
+            }
+        }
+        *self = Self::Dense(counters);
+    }
+}
+
+/// What one facet counted in one segment, still by term ordinal.
+struct SegmentPart {
+    terms: StrColumn,
+    /// The families with one Instance, per ordinal.
+    single: Singles,
+    /// Each (ordinal, shared family) seen, in order.
+    shared: Vec<(u64, u64)>,
+}
+
+/// The counts of the families with one Instance, read in the order of the ordinals.
+enum Singles {
+    /// (ordinal, count) in order.
+    Listed(Vec<(u64, u32)>),
+    /// One counter per term; a counter read goes back to zero.
+    Dense(Vec<u32>),
+}
+
+/// Every facet's counts by segment, and the families seen.
 pub(crate) struct Families {
     facets: Vec<Facet>,
     single: usize,
     shared: HashSet<u64>,
-    by_value: Vec<HashMap<String, Tally>>,
+    by_segment: Vec<Vec<SegmentPart>>,
 }
 
 /// Counts the families of the documents it is given, for each of its facets.
@@ -73,7 +186,8 @@ impl Collector for FacetCollector {
             let terms = column.as_ref().map_or(0, |column| column.num_terms());
             columns.push(SegmentColumn {
                 column,
-                single: vec![0; terms],
+                terms,
+                single: Counters::new(terms),
                 shared: HashSet::new(),
             });
         }
@@ -97,17 +211,13 @@ impl Collector for FacetCollector {
             facets: self.facets.clone(),
             single: 0,
             shared: HashSet::new(),
-            by_value: (0..self.facets.len()).map(|_| HashMap::new()).collect(),
+            by_segment: (0..self.facets.len()).map(|_| Vec::new()).collect(),
         };
         for segment in segments {
             merged.single += segment.single;
             merged.shared.extend(segment.shared);
-            for (into, from) in merged.by_value.iter_mut().zip(segment.by_value) {
-                for (value, tally) in from {
-                    let entry = into.entry(value).or_default();
-                    entry.single += tally.single;
-                    entry.shared.extend(tally.shared);
-                }
+            for (into, from) in merged.by_segment.iter_mut().zip(segment.by_segment) {
+                into.extend(from);
             }
         }
         Ok(merged)
@@ -117,11 +227,12 @@ impl Collector for FacetCollector {
 /// One facet's column in a segment and what it counted, by term ordinal.
 struct SegmentColumn {
     column: Option<StrColumn>,
-    single: Vec<usize>,
+    terms: usize,
+    single: Counters,
     shared: HashSet<(u64, u64)>,
 }
 
-/// The counts of one segment, named at harvest.
+/// The counts of one segment, named when the segments are read together.
 pub(crate) struct SegmentFacets {
     facets: Vec<Facet>,
     family: Column<u64>,
@@ -168,13 +279,11 @@ impl SegmentCollector for SegmentFacets {
             for ord in values.term_ords(doc) {
                 if shared {
                     column.shared.insert((ord, family));
-                } else if let Some(count) = usize::try_from(ord)
-                    .ok()
-                    .and_then(|ord| column.single.get_mut(ord))
-                {
-                    *count += 1;
+                } else {
+                    column.single.add(ord);
                 }
             }
+            column.single.settle(column.terms);
         }
     }
 
@@ -224,55 +333,242 @@ impl SegmentCollector for SegmentFacets {
                     Some((family, true)) => {
                         column.shared.insert((ord, family));
                     }
-                    Some((_, false)) => {
-                        if let Some(count) = usize::try_from(ord)
-                            .ok()
-                            .and_then(|ord| column.single.get_mut(ord))
-                        {
-                            *count += 1;
-                        }
-                    }
+                    Some((_, false)) => column.single.add(ord),
                 }
             }
+            column.single.settle(column.terms);
         }
     }
 
     fn harvest(self) -> Families {
-        let mut by_value = Vec::with_capacity(self.columns.len());
-        let mut name = String::new();
+        let mut by_segment = Vec::with_capacity(self.columns.len());
         for column in self.columns {
-            let mut values: HashMap<String, Tally> = HashMap::new();
-            if let Some(terms) = &column.column {
-                // Each ordinal is named once; an ordinal comes from this column, so it
-                // names a term, and a read error would only drop the value.
-                for (ord, count) in column.single.iter().enumerate() {
-                    if *count == 0 {
-                        continue;
-                    }
-                    if let Ok(ord) = u64::try_from(ord)
-                        && terms.ord_to_str(ord, &mut name).unwrap_or(false)
-                    {
-                        values.entry(name.clone()).or_default().single += count;
-                    }
+            let single = match column.single {
+                Counters::Sparse(seen) => {
+                    // An ordinal past the column's terms names nothing, as in the buffer.
+                    let mut listed: Vec<(u64, u32)> = seen
+                        .into_iter()
+                        .filter(|(ord, _)| {
+                            usize::try_from(*ord).is_ok_and(|ord| ord < column.terms)
+                        })
+                        .collect();
+                    listed.sort_unstable();
+                    Singles::Listed(listed)
                 }
-                for (ord, family) in column.shared {
-                    if terms.ord_to_str(ord, &mut name).unwrap_or(false) {
-                        values
-                            .entry(name.clone())
-                            .or_default()
-                            .shared
-                            .insert(family);
-                    }
-                }
-            }
-            by_value.push(values);
+                Counters::Dense(counters) => Singles::Dense(counters),
+            };
+            let mut shared: Vec<(u64, u64)> = column.shared.into_iter().collect();
+            shared.sort_unstable();
+            by_segment.push(match column.column {
+                Some(terms) => vec![SegmentPart {
+                    terms,
+                    single,
+                    shared,
+                }],
+                None => Vec::new(),
+            });
         }
         Families {
             facets: self.facets,
             single: self.single,
             shared: self.shared,
-            by_value,
+            by_segment,
         }
+    }
+}
+
+/// One segment's counts of a facet, read value by value in the order of the terms.
+struct Cursor {
+    part: SegmentPart,
+    /// Where the reading of the counters, listed or one per term, has reached.
+    single_at: usize,
+    /// Where the reading of the shared pairs has reached.
+    shared_at: usize,
+    /// The ordinals named at this time, and each one's count.
+    ords: Vec<u64>,
+    counts: Vec<u32>,
+    /// Their terms, one after the other, and where each ends.
+    names: Vec<u8>,
+    ends: Vec<usize>,
+    /// The one of them the cursor is at.
+    at: usize,
+}
+
+impl Cursor {
+    fn new(part: SegmentPart) -> Self {
+        let mut cursor = Self {
+            part,
+            single_at: 0,
+            shared_at: 0,
+            ords: Vec::with_capacity(NAMED_AT_A_TIME),
+            counts: Vec::with_capacity(NAMED_AT_A_TIME),
+            names: Vec::new(),
+            ends: Vec::with_capacity(NAMED_AT_A_TIME),
+            at: 0,
+        };
+        cursor.name_more();
+        cursor
+    }
+
+    /// The next ordinal with a count of families with one Instance, without taking it.
+    fn next_single(&mut self) -> Option<u64> {
+        match &self.part.single {
+            Singles::Listed(listed) => listed.get(self.single_at).map(|(ord, _)| *ord),
+            Singles::Dense(counters) => {
+                let rest = counters.get(self.single_at..)?;
+                let found = rest.iter().position(|count| *count != 0)?;
+                self.single_at += found;
+                u64::try_from(self.single_at).ok()
+            }
+        }
+    }
+
+    /// Takes the count [`Cursor::next_single`] found.
+    fn take_single(&mut self) -> u32 {
+        let count = match &mut self.part.single {
+            Singles::Listed(listed) => listed.get(self.single_at).map_or(0, |(_, count)| *count),
+            // Read once, the counter is zero again for the thread's next search.
+            Singles::Dense(counters) => counters.get_mut(self.single_at).map_or(0, std::mem::take),
+        };
+        self.single_at += 1;
+        count
+    }
+
+    /// Names the next ordinals seen, families with one Instance or shared, in order.
+    fn name_more(&mut self) {
+        self.ords.clear();
+        self.counts.clear();
+        self.names.clear();
+        self.ends.clear();
+        self.at = 0;
+        let mut shared_at = self.shared_at;
+        while self.ords.len() < NAMED_AT_A_TIME {
+            let single = self.next_single();
+            while self
+                .part
+                .shared
+                .get(shared_at)
+                .is_some_and(|(ord, _)| self.ords.last().is_some_and(|last| ord <= last))
+            {
+                shared_at += 1;
+            }
+            let shared = self.part.shared.get(shared_at).map(|(ord, _)| *ord);
+            let ord = match (single, shared) {
+                (None, None) => break,
+                (Some(single), None) => single,
+                (None, Some(shared)) => shared,
+                (Some(single), Some(shared)) => single.min(shared),
+            };
+            let count = if single == Some(ord) {
+                self.take_single()
+            } else {
+                0
+            };
+            self.ords.push(ord);
+            self.counts.push(count);
+        }
+        let (names, ends) = (&mut self.names, &mut self.ends);
+        // An ordinal comes from this column, so it names a term; a read error leaves the
+        // rest of the segment's values out, as a term that could not be read was before.
+        let read = self
+            .part
+            .terms
+            .dictionary()
+            .sorted_ords_to_term_cb(&self.ords, |term| {
+                names.extend_from_slice(term);
+                ends.push(names.len());
+            });
+        if !matches!(read, Ok(true)) || self.ends.len() != self.ords.len() {
+            self.ords.clear();
+            self.ends.clear();
+        }
+        if self.ords.is_empty() {
+            self.give_back();
+        }
+    }
+
+    /// The term the cursor is at, or none at the end.
+    fn term(&self) -> Option<&[u8]> {
+        let end = *self.ends.get(self.at)?;
+        let start = self
+            .at
+            .checked_sub(1)
+            .and_then(|at| self.ends.get(at))
+            .copied()
+            .unwrap_or(0);
+        self.names.get(start..end)
+    }
+
+    /// Adds what the cursor's term counted to `single` and `shared`, and moves on.
+    fn take(&mut self, single: &mut usize, shared: &mut Vec<u64>) {
+        let Some(&ord) = self.ords.get(self.at) else {
+            return;
+        };
+        *single += self.counts.get(self.at).map_or(0, |count| *count as usize);
+        while let Some((of, _)) = self.part.shared.get(self.shared_at)
+            && *of < ord
+        {
+            self.shared_at += 1;
+        }
+        while let Some((of, family)) = self.part.shared.get(self.shared_at)
+            && *of == ord
+        {
+            shared.push(*family);
+            self.shared_at += 1;
+        }
+        self.at += 1;
+        if self.at == self.ords.len() {
+            self.name_more();
+        }
+    }
+
+    /// At the end, the counters, every one read and so zero, go back to the thread.
+    fn give_back(&mut self) {
+        if let Singles::Dense(counters) = &mut self.part.single {
+            let mut counters = std::mem::take(counters);
+            if self.single_at < counters.len() {
+                // Reading stopped early: what was not read is not zero.
+                counters.fill(0);
+            }
+            if counters.capacity() > 0 {
+                keep_counters(counters);
+            }
+        }
+    }
+}
+
+/// Reads the segments of one facet together, in the order of the terms, and gives each
+/// value once with its families: those with one Instance summed, the shared ones counted
+/// once however many segments hold them.
+fn each_value(parts: Vec<SegmentPart>, mut value: impl FnMut(&[u8], usize)) {
+    let mut cursors: Vec<Cursor> = parts.into_iter().map(Cursor::new).collect();
+    let mut term: Vec<u8> = Vec::new();
+    let mut shared: Vec<u64> = Vec::new();
+    loop {
+        term.clear();
+        let mut any = false;
+        for cursor in &cursors {
+            if let Some(at) = cursor.term()
+                && (!any || at < term.as_slice())
+            {
+                term.clear();
+                term.extend_from_slice(at);
+                any = true;
+            }
+        }
+        if !any {
+            return;
+        }
+        let mut single = 0;
+        shared.clear();
+        for cursor in &mut cursors {
+            if cursor.term() == Some(term.as_slice()) {
+                cursor.take(&mut single, &mut shared);
+            }
+        }
+        shared.sort_unstable();
+        shared.dedup();
+        value(&term, single + shared.len());
     }
 }
 
@@ -280,17 +576,83 @@ impl SegmentCollector for SegmentFacets {
 /// facets without values are left out.
 pub(crate) fn tallied(families: Families) -> FacetCounts {
     let mut facets = Vec::new();
-    for (facet, values) in families.facets.into_iter().zip(families.by_value) {
-        let mut ranked: Vec<FacetValue> = values
-            .into_iter()
-            .map(|(value, tally)| FacetValue {
-                value,
-                families: tally.single + tally.shared.len(),
-            })
-            .collect();
+    for (facet, parts) in families.facets.into_iter().zip(families.by_segment) {
+        let mut ranked: Vec<FacetValue> = Vec::new();
+        each_value(parts, |term, families| {
+            if let Ok(value) = std::str::from_utf8(term) {
+                ranked.push(FacetValue {
+                    value: value.to_owned(),
+                    families,
+                });
+            }
+        });
         ranked.sort_by(|a, b| b.families.cmp(&a.families).then(a.value.cmp(&b.value)));
         if !ranked.is_empty() {
             facets.push((facet, ranked));
+        }
+    }
+    FacetCounts {
+        families: families.single + families.shared.len(),
+        facets,
+    }
+}
+
+/// What [`shown`] would show of [`tallied`], without naming the other values: per facet,
+/// the [`FACET_VALUES`] values with most families (ties by value), then any other value
+/// `filters` names, in the same order.
+pub(crate) fn top(families: Families, filters: &[Filter]) -> FacetCounts {
+    let mut facets = Vec::new();
+    for (facet, parts) in families.facets.into_iter().zip(families.by_segment) {
+        let chosen: Vec<&str> = filters
+            .iter()
+            .filter(|filter| filter.facet == facet)
+            .map(|filter| filter.value.as_str())
+            .collect();
+        // The best so far, most families first. The values come in order, so one with
+        // as many families as another already here comes after it.
+        let mut best: Vec<FacetValue> = Vec::with_capacity(FACET_VALUES);
+        let mut asked: Vec<FacetValue> = Vec::new();
+        let mut any = false;
+        each_value(parts, |term, families| {
+            let Ok(value) = std::str::from_utf8(term) else {
+                return;
+            };
+            any = true;
+            let full = best.len() >= FACET_VALUES;
+            if full && best.last().is_some_and(|last| last.families >= families) {
+                if chosen.contains(&value) {
+                    asked.push(FacetValue {
+                        value: value.to_owned(),
+                        families,
+                    });
+                }
+                return;
+            }
+            // The value that leaves keeps its place among the chosen, and its text is
+            // used again for the one that enters.
+            let mut text = String::new();
+            if full && let Some(out) = best.pop() {
+                if chosen.contains(&out.value.as_str()) {
+                    asked.push(out);
+                } else {
+                    text = out.value;
+                }
+            }
+            text.clear();
+            text.push_str(value);
+            let at = best.partition_point(|kept| kept.families >= families);
+            best.insert(
+                at,
+                FacetValue {
+                    value: text,
+                    families,
+                },
+            );
+        });
+        asked.sort_by(|a, b| b.families.cmp(&a.families).then(a.value.cmp(&b.value)));
+        best.extend(asked);
+        if any {
+            facets.push((facet, best));
         }
     }
     FacetCounts {

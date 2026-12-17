@@ -845,7 +845,15 @@ impl SearchIndex for TantivyIndex {
             let query = self.scoped(self.filtered(narrowed, scope), scope);
             let counts = searcher
                 .search(&*query, &collector)
-                .map(|families| Arc::new(facets::tallied(families)))
+                .map(|families| {
+                    // The whole catalog's counts are kept with every value; any other
+                    // search names only the values it shows.
+                    Arc::new(if whole {
+                        facets::tallied(families)
+                    } else {
+                        facets::top(families, asked.filters)
+                    })
+                })
                 .map_err(error)?;
             if whole
                 && let Some(cached) = self
