@@ -140,7 +140,19 @@ if data:
     releases = json.loads(data)
     if isinstance(releases, dict):
         releases = [releases]
-    print(next((r["tag_name"] for r in releases if not r.get("draft")), ""))'
+    for release in releases:
+        if not release.get("draft"):
+            print(release["tag_name"])' |
+        first_version
+}
+# The first SemVer tag of the list, read to the end so its writer never meets a
+# closed pipe. Other tags, such as the test build's `dev-build`, are skipped.
+first_version() {
+    local tag found=
+    while IFS= read -r tag; do
+        [[ -n $found ]] || ! valid_version "$tag" || found=$tag
+    done
+    [[ -n $found ]] && printf '%s\n' "$found"
 }
 resolve_latest() {
     local redirect tag
@@ -160,7 +172,7 @@ resolve_latest() {
     # GitHub publishes this Atom feed even when /latest has no stable tag.
     request "$repository/releases.atom" --max-time 60 --max-filesize 4194304 |
         sed -nE 's@^[[:space:]]*<id>tag:github.com,2008:Repository/[0-9]+/([^<]+)</id>.*@\1@p' |
-        sed -n '1p'
+        first_version
 }
 if [[ $version == latest ]]; then
     version=$(resolve_latest) && valid_version "$version" || fail 'no published release resolved; pass --version with a published tag'
