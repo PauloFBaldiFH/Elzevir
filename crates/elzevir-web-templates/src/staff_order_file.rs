@@ -4,7 +4,7 @@
 
 use askama::Template;
 
-use crate::{FundGroup, I18n};
+use crate::{FundGroup, I18n, OrderLineItems};
 
 /// `GET /equipe/aquisicao/cestas/{id}/linhas/arquivo`: the operator's staged batches, or
 /// the records of one with the lines each makes.
@@ -57,6 +57,9 @@ pub struct OrderFileChosen {
     pub ordered: Option<String>,
     /// This page's records.
     pub records: Vec<OrderFileRecord>,
+    /// The Items' fields for records whose file gives none, when the basket makes its
+    /// Items on ordering.
+    pub items: Option<OrderLineItems>,
     /// The previous page, if any.
     pub previous: Option<String>,
     /// The next page, if any.
