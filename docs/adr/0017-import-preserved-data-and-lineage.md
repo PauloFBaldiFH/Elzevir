@@ -1,9 +1,9 @@
 # ADR 0017: Preserved import data, import lineage and batch retention
 
-- **Status:** proposed on 2026-12-17 for roadmap step 4m.
-- **Specification:** to be added to the
-  [executable import recipe](../specs/catalog/import-recipe.md) once this
-  ADR is accepted.
+- **Status:** accepted by Paulo on 2026-12-17 for roadmap step 4m (proposed
+  the same day in PR #1085).
+- **Specification:** [executable import recipe](../specs/catalog/import-recipe.md),
+  section "Keeping preserved cells and lineage".
 - **Basis:** [ADR 0016](0016-recipe-catalog-write.md), the roadmap in
   [audit part D](../evidence/import-v4/audit/part-d-roadmap.md), step 4m,
   and findings B-05 and B-06 in
