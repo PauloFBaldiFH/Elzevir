@@ -553,22 +553,31 @@ impl DescriptionMapping {
     }
 
     pub(super) fn accepts(&self, cells: &[String]) -> bool {
+        self.accepts_values(cells.iter().map(std::slice::from_ref))
+    }
+
+    /// As [`Self::accepts`], with each cell already split into its values.
+    /// Every value of a column is applied to its field, so a list on a
+    /// field that takes one value is refused like a repeated value.
+    pub(super) fn accepts_values<'a>(&self, cells: impl IntoIterator<Item = &'a [String]>) -> bool {
         let mut draft = Draft::default();
-        for (&field, raw) in self.0.iter().zip(cells) {
-            if matches!(field, Target::Ignore) || raw.is_empty() {
+        for (&field, values) in self.0.iter().zip(cells) {
+            if matches!(field, Target::Ignore) {
                 continue;
             }
-            if let Target::Identifier(scheme) = field
-                && Scheme::recognize(raw.trim()).is_none_or(|(found, _)| found != scheme)
-            {
-                return false;
-            }
-            // Structured statements and records need their own mapping.
-            if super::evidence::Embedded::transport(raw).is_some()
-                || raw.trim_start().starts_with('[')
-                || draft.apply(field, raw).is_err()
-            {
-                return false;
+            for raw in values.iter().filter(|raw| !raw.is_empty()) {
+                if let Target::Identifier(scheme) = field
+                    && Scheme::recognize(raw.trim()).is_none_or(|(found, _)| found != scheme)
+                {
+                    return false;
+                }
+                // Structured statements and records need their own mapping.
+                if super::evidence::Embedded::transport(raw).is_some()
+                    || raw.trim_start().starts_with('[')
+                    || draft.apply(field, raw).is_err()
+                {
+                    return false;
+                }
             }
         }
         draft.finish(&CodeLists::default(), false).is_ok()

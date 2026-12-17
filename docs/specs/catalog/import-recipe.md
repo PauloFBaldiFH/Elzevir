@@ -120,8 +120,19 @@ every row of the subject member once, as the phase 4g rehearsal does, and
 counts valid, invalid and blank rows with the first failing logical row.
 It also counts, per declared key and foreign key, duplicate and blank keys
 and unresolved references. Violations are reported, never repaired. Only a
-complete recipe with no invalid row and no key violation can be offered to
-step 4l.
+complete recipe with at least one valid row, no invalid row and no key
+violation can be offered to step 4l.
+
+The rehearsal reads only the members the recipe needs: the subject, every
+member with a key and every referenced member, each once. A key component
+that is blank or a `null` token makes the key blank. A blank primary key is
+a violation; a blank reference is counted but allowed, as an optional link.
+A cell with a `separator` gives each nonblank part to its field, so a list on
+a field that takes one value fails like a repeated value. Key tuples are held
+as 128-bit digests, at most 16 million per rehearsal; past that the
+rehearsal stops without a report instead of answering in part. A header that
+differs from the recipe, or a row of another width, also stops it, naming
+the member and logical row.
 
 ## Proposing and editing
 
