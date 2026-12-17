@@ -1,0 +1,378 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//! Writing a recipe to the catalog in reviewed pages (ADR 0016; spec
+//! `import-recipe.md`, Writing a recipe).
+#![expect(
+    clippy::unwrap_used,
+    clippy::panic,
+    reason = "integration test: helper functions fail the test on error"
+)]
+
+use elzevir_app::commands::{StaffCommand, WriteCommand, WriteOutput};
+use elzevir_app::import::joint_catalog::{Checkpoint, Page as Window};
+use elzevir_app::import::recipe::{
+    Column, Decision, Engine, Format, Mapping, Member, Reader, Recipe, Source, VERSION,
+    project::{ProjectedRow, Projector},
+    write::{Choice, OnMatch, Page, Review},
+};
+use elzevir_app::staff::{Permission, StaffId};
+use elzevir_store::{ElzevirHandler, ElzevirStore, StoreConfig, review_recipe_page};
+
+const DIGEST: &str = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+
+struct Library {
+    dir: tempfile::TempDir,
+    store: ElzevirStore,
+    operator: StaffId,
+}
+
+fn staff(store: &ElzevirStore, login: &str, permissions: &[Permission]) -> StaffId {
+    let created = store
+        .submit(WriteCommand::Staff(StaffCommand::Create {
+            login: login.to_owned(),
+            password_hash: String::new(),
+            permissions: permissions
+                .iter()
+                .copied()
+                .chain([Permission::StaffInterface])
+                .collect(),
+        }))
+        .unwrap()
+        .wait()
+        .unwrap();
+    let WriteOutput::StaffCreated(staff) = created else {
+        panic!("expected an account, got {created:?}")
+    };
+    staff
+}
+
+fn library() -> Library {
+    let dir = tempfile::tempdir().unwrap();
+    let store = ElzevirStore::open(
+        &dir.path().join("elzevir.db"),
+        &StoreConfig::default(),
+        ElzevirHandler,
+    )
+    .unwrap();
+    let operator = staff(
+        &store,
+        "operator",
+        &[
+            Permission::Cataloguing,
+            Permission::Patrons,
+            Permission::Circulation,
+        ],
+    );
+    Library {
+        dir,
+        store,
+        operator,
+    }
+}
+
+fn recipe() -> Recipe {
+    let header = ["id", "titulo", "isbn"];
+    Recipe {
+        recipe: Format::ElzevirImport,
+        version: VERSION,
+        engine: Engine::current(),
+        source: Source {
+            members: vec![Member {
+                sha256: DIGEST.to_owned(),
+                reader: Reader::Csv,
+                columns: header
+                    .iter()
+                    .enumerate()
+                    .map(|(index, text)| Column {
+                        position: index + 1,
+                        header: (*text).to_owned(),
+                        null: Vec::new(),
+                        separator: None,
+                        trim: false,
+                    })
+                    .collect(),
+                primary_key: Some(vec![1]),
+                foreign_keys: None,
+            }],
+        },
+        mapping: Mapping {
+            subject: 1,
+            columns: ["preserve", "Work.title", "Instance.catalog.isbn"]
+                .iter()
+                .enumerate()
+                .map(|(index, target)| Decision {
+                    position: index + 1,
+                    target: (*target).to_owned(),
+                })
+                .collect(),
+        },
+    }
+}
+
+fn rows(plan: &Recipe, lines: &[&str]) -> Vec<ProjectedRow> {
+    let projector = Projector::new(plan).unwrap();
+    lines
+        .iter()
+        .zip(2..)
+        .map(|(line, number)| {
+            let cells: Vec<String> = line.split(',').map(str::to_owned).collect();
+            projector.project(number, &cells).unwrap().unwrap()
+        })
+        .collect()
+}
+
+fn checkpoint(batch: &str, committed: usize, end: usize, total: usize) -> Checkpoint {
+    Checkpoint {
+        batch: batch.to_owned(),
+        selection: format!("{batch}-selection"),
+        page: Window {
+            committed,
+            end,
+            total,
+            source_without_barcode: None,
+        },
+    }
+}
+
+impl Library {
+    fn review(
+        &self,
+        actor: StaffId,
+        origin: &str,
+        choice: Choice,
+        rows: Vec<ProjectedRow>,
+        window: Checkpoint,
+    ) -> Result<(Review, Page), String> {
+        let targets = Projector::new(&recipe()).unwrap().targets().to_vec();
+        review_recipe_page(
+            &self.dir.path().join("elzevir.db"),
+            actor.0,
+            origin,
+            (choice, targets),
+            rows,
+            window,
+        )
+    }
+
+    fn write(&self, page: Page) -> Result<WriteOutput, String> {
+        self.store
+            .submit_as(self.operator.0, WriteCommand::ImportRecipe(Box::new(page)))
+            .unwrap()
+            .wait()
+            .map_err(|failure| format!("{failure:?}"))
+    }
+}
+
+fn keep() -> Choice {
+    Choice::default_for(["Work.title", "Instance.catalog.isbn"])
+}
+
+const BOOKS: [&str; 2] = ["1,Dom Casmurro,9780306406157", "2,Iracema,9781234567897"];
+
+#[test]
+fn a_page_creates_records_and_a_second_import_finds_them() {
+    let library = library();
+    let plan = recipe();
+    let (review, page) = library
+        .review(
+            library.operator,
+            "origin-a",
+            keep(),
+            rows(&plan, &BOOKS),
+            checkpoint("first", 0, 2, 2),
+        )
+        .unwrap();
+    assert_eq!(review.counts.new, 2);
+    assert_eq!(review.sample.len(), 2);
+    assert_eq!(
+        library.write(page).unwrap(),
+        WriteOutput::RecipeImported {
+            created: 2,
+            bound: 2
+        }
+    );
+
+    let again = library.review(
+        library.operator,
+        "origin-a",
+        keep(),
+        rows(&plan, &BOOKS),
+        checkpoint("first", 0, 2, 2),
+    );
+    assert!(again.is_err(), "the cursor already passed this page");
+
+    let (review, _) = library
+        .review(
+            library.operator,
+            "origin-a",
+            keep(),
+            rows(&plan, &BOOKS),
+            checkpoint("second", 0, 2, 2),
+        )
+        .unwrap();
+    assert_eq!(
+        (review.counts.new, review.counts.imported),
+        (0, 2),
+        "a written record reads back with the same values"
+    );
+
+    let (review, _) = library
+        .review(
+            library.operator,
+            "origin-a",
+            keep(),
+            rows(&plan, &["1,Dom Casmurro (2. ed.),9780306406157"]),
+            checkpoint("third", 0, 1, 1),
+        )
+        .unwrap();
+    assert_eq!(review.counts.differs, 1);
+    assert_eq!(review.differs[0].properties, ["Work.title"]);
+}
+
+#[test]
+fn another_origin_matches_by_isbn_and_keeps_the_stored_record() {
+    let library = library();
+    let plan = recipe();
+    let (_, page) = library
+        .review(
+            library.operator,
+            "origin-a",
+            keep(),
+            rows(&plan, &BOOKS),
+            checkpoint("first", 0, 2, 2),
+        )
+        .unwrap();
+    library.write(page).unwrap();
+
+    let (review, page) = library
+        .review(
+            library.operator,
+            "origin-b",
+            keep(),
+            rows(&plan, &BOOKS),
+            checkpoint("other", 0, 2, 2),
+        )
+        .unwrap();
+    assert_eq!(review.counts.matched, 2);
+    assert_eq!(
+        library.write(page).unwrap(),
+        WriteOutput::RecipeImported {
+            created: 0,
+            bound: 2
+        }
+    );
+    let (review, _) = library
+        .review(
+            library.operator,
+            "origin-b",
+            keep(),
+            rows(&plan, &BOOKS),
+            checkpoint("check", 0, 2, 2),
+        )
+        .unwrap();
+    assert_eq!(review.counts.imported, 2);
+
+    let create = Choice {
+        on_match: OnMatch::Create,
+        ..keep()
+    };
+    let (_, page) = library
+        .review(
+            library.operator,
+            "origin-c",
+            create,
+            rows(&plan, &BOOKS[..1]),
+            checkpoint("copy", 0, 1, 1),
+        )
+        .unwrap();
+    assert_eq!(
+        library.write(page).unwrap(),
+        WriteOutput::RecipeImported {
+            created: 1,
+            bound: 1
+        }
+    );
+    let (review, _) = library
+        .review(
+            library.operator,
+            "origin-d",
+            keep(),
+            rows(&plan, &BOOKS[..1]),
+            checkpoint("ambiguous", 0, 1, 1),
+        )
+        .unwrap();
+    assert_eq!(review.counts.refused, 1);
+    assert_eq!(review.refused[0].row, 2);
+}
+
+#[test]
+fn a_stale_page_or_a_refused_row_writes_nothing() {
+    let library = library();
+    let plan = recipe();
+    let (_, stale) = library
+        .review(
+            library.operator,
+            "origin-a",
+            keep(),
+            rows(&plan, &BOOKS),
+            checkpoint("first", 0, 2, 2),
+        )
+        .unwrap();
+    let (_, other) = library
+        .review(
+            library.operator,
+            "origin-z",
+            keep(),
+            rows(&plan, &BOOKS[1..]),
+            checkpoint("other", 0, 1, 1),
+        )
+        .unwrap();
+    library.write(other).unwrap();
+    assert!(
+        library.write(stale).is_err(),
+        "a record created since the review changes the evidence"
+    );
+    let (review, page) = library
+        .review(
+            library.operator,
+            "origin-a",
+            keep(),
+            rows(&plan, &BOOKS),
+            checkpoint("first", 0, 2, 2),
+        )
+        .unwrap();
+    assert_eq!((review.counts.new, review.counts.matched), (1, 1));
+    library.write(page).unwrap();
+}
+
+#[test]
+fn only_staff_who_may_inventory_sources_review_or_write() {
+    let library = library();
+    let cataloguer = staff(&library.store, "cataloguer", &[Permission::Cataloguing]);
+    let plan = recipe();
+    assert!(
+        library
+            .review(
+                cataloguer,
+                "origin-a",
+                keep(),
+                rows(&plan, &BOOKS),
+                checkpoint("first", 0, 2, 2),
+            )
+            .is_err()
+    );
+    let (_, page) = library
+        .review(
+            library.operator,
+            "origin-a",
+            keep(),
+            rows(&plan, &BOOKS),
+            checkpoint("first", 0, 2, 2),
+        )
+        .unwrap();
+    let refused = library
+        .store
+        .submit_as(cataloguer.0, WriteCommand::ImportRecipe(Box::new(page)))
+        .unwrap()
+        .wait();
+    assert!(refused.is_err());
+}

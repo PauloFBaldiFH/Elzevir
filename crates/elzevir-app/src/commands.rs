@@ -67,6 +67,9 @@ pub enum WriteCommand {
     /// Confirm both independent entity classes in one writer transaction.
     #[serde(skip)]
     ImportRegistrations(Box<crate::import::independent::RegistrationCommand>),
+    /// One reviewed page of a recipe written to the catalog (ADR 0016).
+    #[serde(skip)]
+    ImportRecipe(Box<crate::import::recipe::write::Page>),
     /// Staff account management.
     Staff(StaffCommand),
     /// Catalog: records, items and their vocabularies.
@@ -265,6 +268,13 @@ pub enum WriteOutput {
     MovementsImported,
     /// Both reviewed class imports committed.
     RegistrationsImported,
+    /// One reviewed recipe page committed.
+    RecipeImported {
+        /// Records created.
+        created: usize,
+        /// Row identities bound to records.
+        bound: usize,
+    },
     /// A report branch assignment was applied.
     ReportBranchUpdated,
     /// A staff account was created.
@@ -586,6 +596,9 @@ impl WriteCommand {
             Self::ImportAuthorities(cmd) => AuditPayload::Registration {
                 rows: cmd.document.prepared().units.len(),
             },
+            Self::ImportRecipe(page) => AuditPayload::Registration {
+                rows: page.rows.len(),
+            },
             Self::ImportPatrons(cmd) => AuditPayload::Registration {
                 rows: cmd.rows.len(),
             },
@@ -664,6 +677,7 @@ impl WriteCommand {
             Self::SaveReport(_, _) => "reports.save",
             Self::ImportMovements(_) => "movements.import",
             Self::ImportRegistrations(_) => "registrations.import",
+            Self::ImportRecipe(_) => "recipe.import",
             Self::ImportAuthorities(_) => "authorities.import",
             Self::MigrateKohaAuthorities(_) => "catalog.migrate_koha_authorities",
             Self::MigrateKohaList(_) => "catalog.migrate_koha_list",
@@ -868,7 +882,8 @@ impl WriteCommand {
             | Self::Repository(_)
             | Self::ImportAuthorities(_)
             | Self::MigrateKohaAuthorities(_)
-            | Self::ImportRegistrations(_) => Permission::Cataloguing,
+            | Self::ImportRegistrations(_)
+            | Self::ImportRecipe(_) => Permission::Cataloguing,
         }
     }
 
