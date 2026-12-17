@@ -1,0 +1,21 @@
+# Filter by linked Work in Studio
+
+## Goal
+Filter Works, Instances and Items by one or more direct target Work IDs. Keep each parent once even if several outgoing links match.
+
+## Done
+Reviewed the analytical plan, source key, Work relationship index and existing membership filters. PR #1102 shares only locale files with unrelated import keys.
+
+## Next
+1. Specify the predicate and test the three source grains, direction and limits.
+2. Implement the catalog entry and fixed existence probe. Expose keyboard editing and starter templates.
+3. Validate exports, Chromium and workspace gates, then remove this file.
+
+## Decisions
+Use the existing membership catalog, parameter budget and isolated match sets. Work IDs come from the link detail report. No new heading lookup or migration.
+
+## Dead ends
+Joining the links directly would multiply matching parent rows. Koha guided reports have no equivalent directed BIBFRAME Work predicate.
+
+## How to check
+Run cargo test --locked -p elzevir-store --lib reports::subject_tests, cargo fmt --all --check, cargo deny check, cargo clippy --workspace --all-targets --locked -- -D warnings, cargo xtask ci, cargo nextest run --workspace --all-targets --locked --no-fail-fast and the Chromium Studio flow.
