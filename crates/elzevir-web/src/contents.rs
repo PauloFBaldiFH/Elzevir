@@ -611,6 +611,17 @@ struct Subject {
 }
 
 impl Subject {
+    fn heading_key(self) -> &'static str {
+        match (self.kind, self.id.is_some()) {
+            (ContentKind::News, false) => "contents-new-news-title",
+            (ContentKind::News, true) => "contents-edit-news-title",
+            (ContentKind::Page, false) => "contents-new-page-title",
+            (ContentKind::Page, true) => "contents-edit-page-title",
+            (ContentKind::Block, false) => "contents-new-block-title",
+            (ContentKind::Block, true) => "contents-edit-block-title",
+        }
+    }
+
     fn of(content: &Content) -> Self {
         let state = match content.draft.dates {
             ContentDates::Page { state, .. } => state,
@@ -728,14 +739,6 @@ async fn form_with_branches(
     let (history, history_title) = content_history::of_form(state, kind, id).await;
     let t = &state.inner.i18n;
     let branch_choices = branch_choices(t, branches, fields.branch.trim());
-    let heading_key = match (kind, id.is_some()) {
-        (ContentKind::News, false) => "contents-new-news-title",
-        (ContentKind::News, true) => "contents-edit-news-title",
-        (ContentKind::Page, false) => "contents-new-page-title",
-        (ContentKind::Page, true) => "contents-edit-page-title",
-        (ContentKind::Block, false) => "contents-new-block-title",
-        (ContentKind::Block, true) => "contents-edit-block-title",
-    };
     let address_prefix = if fields.audience == ContentAudience::Staff.as_str() {
         "/equipe/pagina/"
     } else {
@@ -746,7 +749,7 @@ async fn form_with_branches(
         t,
         csrf: &session.csrf,
         kind: kind.as_str(),
-        heading_key,
+        heading_key: subject.heading_key(),
         action: id.map_or_else(
             || "/equipe/conteudo".to_owned(),
             |id| format!("/equipe/conteudo/{}", id.0),
@@ -963,10 +966,8 @@ async fn closure_news(
     let (said, status) = if elzevir_app::contents::closed_for_news(&calendar, on, first, last) {
         let name = branch_name(&branches, branch);
         let title = t.get_with("contents-closure-title", "branch", &name);
-        fields.title = ContentTitle::new(&title)
-            .map_err(|_| Status::UNPROCESSABLE_ENTITY)?
-            .as_str()
-            .to_owned();
+        ContentTitle::new(&title).map_err(|_| Status::UNPROCESSABLE_ENTITY)?;
+        fields.title = title;
         fields.text = closure_text(t, first, last);
         fields.expires = last.to_string();
         (Said::Closure, Status::OK)

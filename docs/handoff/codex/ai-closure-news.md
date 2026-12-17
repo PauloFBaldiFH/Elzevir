@@ -7,6 +7,7 @@ Checked 21d4f2e2 and active PRs. IA9c merged as b7e7810e. A subsequent Main run 
 e7b5e740 opened #1151. Spec and HTTP regression written for one day and up to 31 consecutive closed days, including exceptions and grant revocation.
 77628051 added the contract and HTTP regression. Main returned a blank form with 200 to a news editor lacking calendar access. Added local suggestions and a review safeguard.
 d69ebe68 implemented the form. Chromium confirmed the English and Portuguese flows. Use Askama numeric escaping in assertions and measure the form separately from pre-existing staff header overflow. 5251c9e7 integrated #1148 and #1149.
+54f04e72 passed both targeted tests and browser runs. Moved the form heading to Subject and reused the validated title without a further allocation for Clippy.
 ## Next
 Check the target tests and both browser languages, then workspace and PR checks.
 ## Decisions
