@@ -664,8 +664,9 @@ fn role_membership_preserves_parent_grain_and_checks_the_term_vocabulary() {
 fn same_credit_checks_arity_source_and_pair_budget() {
     let ids = "has_any_agent(work_id,1,2,3,4,5,6,7,8,9,10,11,12,13,14)";
     let pair = "has_contribution(work_id,1,2)";
-    let sql =
-        format!("SELECT work_id FROM works_v1 WHERE {ids} AND ({pair} AND {pair}) ORDER BY work_id");
+    let sql = format!(
+        "SELECT work_id FROM works_v1 WHERE {ids} AND ({pair} AND {pair}) ORDER BY work_id"
+    );
     assert!(Definition::try_from_sql(&sql).is_ok());
     assert!(studio::accepts_sql(&sql));
     for filter in [
