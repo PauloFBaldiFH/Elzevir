@@ -9,7 +9,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::subscriptions::SubscriptionId;
 
-/// `routing_lists.change`: one change to a subscription's list, sent with the version
+/// `routing_lists.change`: one change to a subscription's list, or the holds of its slip, sent with the version
 /// the person read (items 2 to 5 and 10); a subscription without a list has version 0.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct RoutingListCommand {
@@ -47,6 +47,12 @@ pub enum RoutingChange {
     },
     /// Every patron and the note go (item 4).
     Delete,
+    /// Printing the slip places holds in the list's order, while
+    /// `[serials] routing_adds_holds` is on (items 14 to 16); the list itself is unchanged.
+    PlaceHolds {
+        /// When, in the library's time zone: the day the holds are placed.
+        at: jiff::Zoned,
+    },
 }
 
 /// One patron's new position, as the routing list page sends it (item 9).
@@ -80,8 +86,23 @@ impl RoutingListCommand {
     /// Short, stable name for the audit log.
     #[must_use]
     pub const fn kind(&self) -> &'static str {
-        "routing_lists.change"
+        match self.change {
+            RoutingChange::PlaceHolds { .. } => "routing_lists.place_holds",
+            _ => "routing_lists.change",
+        }
     }
+}
+
+/// What printing a slip did to the holds (item 15).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct RoutingHoldsOutput {
+    /// Holds placed for patrons who had none on the record.
+    pub placed: usize,
+    /// Record-level holds waiting in the queue that moved to the patron's list position.
+    pub moved: usize,
+    /// Patrons whose holds on the record were left as they were: held for one Item, or
+    /// set aside.
+    pub left: usize,
 }
 
 /// What a routing list command did.
@@ -93,6 +114,8 @@ pub struct RoutingListOutput {
     pub joined: usize,
     /// How many were on it already and changed nothing.
     pub already: usize,
+    /// What printing the slip did to the holds (item 15).
+    pub holds: RoutingHoldsOutput,
 }
 
 /// Why a routing list command was refused (items 2, 5 and 10).

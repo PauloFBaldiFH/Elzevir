@@ -5,6 +5,7 @@
 {% block content %}
 <div class="routing-slip">
 <p class="print-hide"><a href="{{ back }}">{{ t.get("routing-list-back-to-list") }}</a> · {{ t.get("slip-print-hint") }}</p>
+{% if let Some(done) = done %}<p class="print-hide codes-alert codes-saved" role="status">{{ done }}</p>{% endif %}
 <h1>{{ heading }}</h1>
 <p class="routing-slip-branch">{{ branch }}</p>
 <dl class="routing-slip-facts">
