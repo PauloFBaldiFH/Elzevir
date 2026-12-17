@@ -137,7 +137,7 @@ pub use serials::issues::{
 };
 pub use serials::subscriptions::{
     KohaAlert, KohaAlertRow, KohaHistoryCells, KohaRouting, KohaRoutingPlace, KohaRoutingRow,
-    KohaSubscription, KohaSubscriptionRow, SubscriptionLeftOut, SubscriptionsRead,
+    KohaSubscription, KohaSubscriptionRow, SubscriptionLeftOut, SubscriptionsRead, routing_order,
 };
 pub use serials::{
     FrequencyTarget, KohaFrequency, KohaFrequencyRow, KohaPattern, KohaPatternRow,

@@ -19,6 +19,7 @@ mod budgets;
 mod calendar;
 mod circulation;
 mod currencies;
+mod routing_lists;
 mod rules;
 mod serial_issues;
 mod serials;
@@ -32,6 +33,7 @@ pub type RuleKey = (Option<String>, Option<String>, Option<String>, String);
 pub use budgets::{FoundFund, budgets, funds};
 pub use circulation::{FoundHold, FoundLoan, HoldState};
 pub use currencies::currencies;
+pub use routing_lists::routing_lists;
 pub use serial_issues::{
     FoundHistory, FoundIssue, alerts, histories, issue_items, issues, serial_permissions,
 };
@@ -104,6 +106,9 @@ pub struct Footprint {
     pub alerts: BTreeMap<String, BTreeSet<String>>,
     /// The permissions of each staff account, by login (item 27).
     pub staff_permissions: BTreeMap<String, BTreeSet<crate::staff::Permission>>,
+    /// The patrons of each routing list in order, by the `subscriptionid` of the
+    /// subscription: each patron's `borrowernumber`, or `#` and the Elzevir id (item 29).
+    pub routing_lists: BTreeMap<String, Vec<String>>,
 }
 
 /// A patron as the Elzevir holds it, with its branch and category as Koha codes.
@@ -205,6 +210,8 @@ pub enum Table {
     Alerts,
     /// The serials permissions of `user_permissions`, by `borrowernumber`.
     SerialPermissions,
+    /// `subscriptionroutinglist`, by `routingid` (item 29).
+    RoutingLists,
 }
 
 /// Why a number of the dump is not in the Elzevir, found in the dump or the database
@@ -367,6 +374,7 @@ pub fn verify(
         histories(plan, found),
         alerts(plan, found),
         serial_permissions(plan, found),
+        routing_lists(plan, found),
     ]
 }
 

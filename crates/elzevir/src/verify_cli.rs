@@ -89,6 +89,7 @@ const fn names(table: Table) -> (&'static str, &'static str) {
         Table::Histories => ("serial histories", "subscriptionid"),
         Table::Alerts => ("new-issue alerts", "alertid"),
         Table::SerialPermissions => ("serials permissions of staff", "borrowernumber"),
+        Table::RoutingLists => ("routing lists", "routingid"),
     }
 }
 
@@ -173,6 +174,8 @@ fn serial_cause(why: &SerialCause) -> String {
             "an earlier request of the patron for the same subscription".to_owned()
         }
         SerialCause::PatronAnonymized => "its patron was anonymized since".to_owned(),
+        SerialCause::PlaceWithoutPatron => "a place without a patron".to_owned(),
+        SerialCause::PastListLimit => "past the 500 places a list holds".to_owned(),
     }
 }
 

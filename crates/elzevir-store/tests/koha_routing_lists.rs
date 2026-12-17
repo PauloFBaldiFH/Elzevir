@@ -197,3 +197,57 @@ fn an_anonymized_patron_is_left_out_of_the_list() {
     );
     assert_eq!(lists(&db)[0].1, ["1"]);
 }
+
+#[test]
+fn the_verifier_finds_the_places_the_switch_brought() {
+    use elzevir_app::koha_verify::{Cause, SerialCause, SerialPart, Unexplained, routing_lists};
+
+    let plan = the_plan();
+    let (_dir, store, db) = institution(&plan);
+    switch(&store, &plan);
+    let check = routing_lists(&plan, &store.koha_footprint().unwrap());
+    assert_eq!((check.in_dump, check.arrived), (3, 2));
+    assert!(check.unexplained.is_empty(), "{check:?}");
+    assert_eq!(
+        check
+            .explained
+            .get(&Cause::Serial(SerialCause::Missing(SerialPart::Patron))),
+        Some(&vec!["23".to_owned()])
+    );
+
+    // Anonymizing patron 2 removes the place, which the verifier explains; patron 1 then
+    // stands first, where Koha's order puts it among the places that came.
+    db.execute_batch(
+        "UPDATE patrons SET anonymized_at = 1 WHERE id =
+             (SELECT local_id FROM koha_keys WHERE kind = 2 AND koha_key = '2');
+         DELETE FROM routing_list_patrons WHERE patron_id =
+             (SELECT local_id FROM koha_keys WHERE kind = 2 AND koha_key = '2');
+         UPDATE routing_list_patrons SET position = 1;",
+    )
+    .unwrap();
+    let check = routing_lists(&plan, &store.koha_footprint().unwrap());
+    assert_eq!(
+        check
+            .explained
+            .get(&Cause::Serial(SerialCause::PatronAnonymized)),
+        Some(&vec!["22".to_owned()])
+    );
+    assert!(check.unexplained.is_empty(), "{check:?}");
+
+    // A patron no row names is a difference by subscription; a moved one, by ranking.
+    db.execute_batch(
+        "UPDATE routing_list_patrons SET position = 2;
+         INSERT INTO routing_list_patrons (subscription_id, patron_id, position)
+             SELECT s.local_id, p.local_id, 1 FROM koha_keys p, koha_keys s
+             WHERE p.kind = 2 AND p.koha_key = '6' AND s.kind = 12 AND s.koha_key = '1';",
+    )
+    .unwrap();
+    let check = routing_lists(&plan, &store.koha_footprint().unwrap());
+    assert_eq!(
+        check.unexplained,
+        [
+            ("1".to_owned(), Unexplained::ExtraBy("subscriptionid")),
+            ("21".to_owned(), Unexplained::Field("ranking")),
+        ]
+    );
+}
