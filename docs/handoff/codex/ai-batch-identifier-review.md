@@ -9,8 +9,12 @@ Checked #1048, its seven successful Main jobs, and current main 6efde187.
 No open PR overlaps the planned paths. Inspected batch selection, family
 and catalog readers, field checks, staff authorization and consumers.
 
+6584e42e opened draft #1074. Specified the read-only review. Both new
+HTTP tests failed with the expected missing route (404). Chromium timed
+out waiting for the action on the unmodified catalog.
+
 ## Next
-Specify behavior and write failing tests. Implement the review. Check
+Implement the review. Check
 the workspace, browser and integration before removing this file.
 
 ## Decisions

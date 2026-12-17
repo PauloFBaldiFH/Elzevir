@@ -123,6 +123,23 @@ try {
 // The first reply arrives after the second. Each belongs to its own row.
 async function checkIdentifierRows(page) {
   await page.goto(`${base}/equipe/acervo`);
+  // A family that disappeared between visits must never look like a clean review.
+  await page.evaluate(() => sessionStorage.setItem("elzevir-selection", '["w987654321"]'));
+  await page.reload();
+  const open = page.locator(".selection-identifiers");
+  const dialog = page.locator("dialog.identifier-review");
+  const stale = page.waitForResponse(r => r.url() === `${base}/equipe/acervo/lote/identificadores`);
+  await open.press("Enter");
+  const reply = await stale;
+  assert.equal(reply.status(), 409);
+  assert.deepEqual(reply.request().postDataJSON(), ["w987654321"]);
+  assert.ok(!reply.request().headers().referer);
+  await dialog.getByRole("status").filter({ hasText: /selection changed/i }).waitFor();
+  await page.keyboard.press("Escape");
+  await dialog.waitFor({ state: "hidden" });
+  assert.ok(await open.evaluate(el => document.activeElement === el));
+  await page.click(".selection-clear");
+
   await page.click('[data-action="new-family"]');
   const field = page.locator('.record-form [data-change="Identifiers"]');
   const add = field.locator('[data-action="add-row"]');
