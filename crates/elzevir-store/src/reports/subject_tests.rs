@@ -439,54 +439,7 @@ fn language_membership_matches_distinct_parents_at_each_grain() {
          INSERT INTO work_languages VALUES (1,0,7),(1,1,7),(1,2,8),(2,0,8),(3,0,9),(5,0,10);
          INSERT INTO work_subjects VALUES (2,7),(3,7);",
     ).unwrap();
-    for (source, key, table, work, ids) in [
-        ("works_v1", "work_id", "works e", "e.id", vec![1, 2]),
-        (
-            "instances_v1",
-            "instance_id",
-            "instances e",
-            "e.work_id",
-            vec![10, 11],
-        ),
-        (
-            "inventory_v2",
-            "item_id",
-            "items e JOIN instances n ON n.id=e.instance_id",
-            "n.work_id",
-            vec![100, 101],
-        ),
-    ] {
-        let sql = format!(
-            "SELECT {key} FROM {source} WHERE has_any_language(work_id, :value, 8, 8) ORDER BY {key}"
-        );
-        let blocks = Definition::try_from_sql(&sql).unwrap();
-        let plan = studio::query_plan(&sql).unwrap();
-        let reference: Vec<i64> = db
-            .prepare(&format!(
-                "SELECT DISTINCT e.id FROM {table} JOIN work_languages l ON l.work_id={work}
-             WHERE l.language IN (7,8) ORDER BY e.id"
-            ))
-            .unwrap()
-            .query_map([], |row| row.get(0))
-            .unwrap()
-            .collect::<rusqlite::Result<_>>()
-            .unwrap();
-        assert_eq!(reference, ids);
-        let expected: Vec<_> = reference
-            .into_iter()
-            .map(|id| vec![Some(Cell::Integer(id))])
-            .collect();
-        let preview =
-            studio::run_sample(plan.sample(&db, None, 7).unwrap(), &sql, 7, &plan).unwrap();
-        assert_eq!(preview.rows, expected);
-        let mut exported = Vec::new();
-        studio::visit_snapshot(&mut db, &blocks, 7, &mut |page, _| {
-            exported.extend_from_slice(&page.rows);
-            Ok(())
-        })
-        .unwrap();
-        assert_eq!(exported, expected);
-    }
+    check_parent_keys(&mut db, "has_any_language", "work_languages", "language");
     for (filter, count) in [
         (
             "has_any_language(work_id,7) AND has_any_language(work_id,8)",
@@ -509,7 +462,102 @@ fn language_membership_matches_distinct_parents_at_each_grain() {
 }
 
 #[test]
-fn language_filter_pages_items_by_hidden_key_after_an_empty_sample() {
+fn related_work_filter_keeps_distinct_parents_and_only_direct_outgoing_links() {
+    let mut db = Connection::open_in_memory().unwrap();
+    db.execute_batch(
+        "CREATE TABLE works(id INTEGER PRIMARY KEY, hub_id);
+         CREATE TABLE instances(id INTEGER PRIMARY KEY, work_id);
+         CREATE TABLE items(id INTEGER PRIMARY KEY, instance_id, home_branch, holding_branch, withdrawn);
+         CREATE TABLE work_relations(work_id,position,kind,related_work_id,PRIMARY KEY(work_id,position)) WITHOUT ROWID;
+         CREATE INDEX work_relations_by_related ON work_relations(related_work_id);
+         CREATE TABLE work_subjects(work_id,subject_id);
+         INSERT INTO works VALUES (1,5),(2,NULL),(3,5),(7,5),(8,NULL);
+         INSERT INTO instances VALUES (10,1),(11,1),(20,3),(30,7);
+         INSERT INTO items VALUES (100,10,1,1,0),(101,10,1,1,1),(102,20,2,2,0);
+         INSERT INTO work_relations VALUES (1,0,1,7),(1,1,1,7),(1,2,3,8),(2,0,257,8),(3,0,1,1);
+         INSERT INTO work_subjects VALUES (2,7),(3,7);",
+    ).unwrap();
+    check_parent_keys(
+        &mut db,
+        "has_any_related_work",
+        "work_relations",
+        "related_work_id",
+    );
+    for (filter, count) in [
+        (
+            "has_any_related_work(work_id,7) AND has_any_related_work(work_id,8)",
+            1,
+        ),
+        (
+            "has_any_related_work(work_id,7) AND has_any_subject(work_id,7)",
+            0,
+        ),
+        ("has_any_related_work(work_id,1)", 1),
+        ("has_any_related_work(work_id,3,99)", 0),
+        ("NOT (has_any_related_work(work_id,7,8))", 3),
+    ] {
+        let sql = format!("SELECT count(*) FROM works_v1 WHERE {filter}");
+        let plan = studio::query_plan(&sql).unwrap();
+        let result =
+            studio::run_sample(plan.sample(&db, None, 0).unwrap(), &sql, 0, &plan).unwrap();
+        assert_eq!(result.rows, [vec![Some(Cell::Integer(count))]], "{filter}");
+    }
+}
+
+// Both fixtures have repeated links on Work 1 and a match on Work 2 without Instances.
+fn check_parent_keys(db: &mut Connection, predicate: &str, links: &str, target: &str) {
+    for (source, key, table, work, ids) in [
+        ("works_v1", "work_id", "works e", "e.id", vec![1, 2]),
+        (
+            "instances_v1",
+            "instance_id",
+            "instances e",
+            "e.work_id",
+            vec![10, 11],
+        ),
+        (
+            "inventory_v2",
+            "item_id",
+            "items e JOIN instances n ON n.id=e.instance_id",
+            "n.work_id",
+            vec![100, 101],
+        ),
+    ] {
+        let sql = format!(
+            "SELECT {key} FROM {source} WHERE {predicate}(work_id, :value, 8, 8) ORDER BY {key}"
+        );
+        let blocks = Definition::try_from_sql(&sql).unwrap();
+        let plan = studio::query_plan(&sql).unwrap();
+        let reference: Vec<i64> = db
+            .prepare(&format!(
+                "SELECT DISTINCT e.id FROM {table} JOIN {links} l ON l.work_id={work}
+             WHERE l.{target} IN (7,8) ORDER BY e.id"
+            ))
+            .unwrap()
+            .query_map([], |row| row.get(0))
+            .unwrap()
+            .collect::<rusqlite::Result<_>>()
+            .unwrap();
+        assert_eq!(reference, ids);
+        let expected: Vec<_> = reference
+            .into_iter()
+            .map(|id| vec![Some(Cell::Integer(id))])
+            .collect();
+        let preview =
+            studio::run_sample(plan.sample(db, None, 7).unwrap(), &sql, 7, &plan).unwrap();
+        assert_eq!(preview.rows, expected);
+        let mut exported = Vec::new();
+        studio::visit_snapshot(db, &blocks, 7, &mut |page, _| {
+            exported.extend_from_slice(&page.rows);
+            Ok(())
+        })
+        .unwrap();
+        assert_eq!(exported, expected);
+    }
+}
+
+#[test]
+fn membership_filters_page_items_by_hidden_key_after_an_empty_sample() {
     let mut db = Connection::open_in_memory().unwrap();
     db.execute_batch(
         "CREATE TABLE works(id INTEGER PRIMARY KEY,hub_id);
@@ -521,31 +569,42 @@ fn language_filter_pages_items_by_hidden_key_after_an_empty_sample() {
          INSERT INTO instances VALUES (10,1),(20,2);
          INSERT INTO terms VALUES (7,1);
          INSERT INTO work_languages VALUES (2,0,7),(2,1,7);
+         CREATE TABLE work_relations(work_id,position,kind,related_work_id);
+         INSERT INTO work_relations VALUES (2,0,1,1),(2,1,3,1);
          WITH RECURSIVE seq(n) AS (VALUES(1) UNION ALL SELECT n+1 FROM seq WHERE n<1121)
          INSERT INTO items SELECT n,CASE WHEN n<=1000 THEN 10 ELSE 20 END,1,1,0 FROM seq;",
     ).unwrap();
-    let blocks = Definition::try_from_sql(
-        "SELECT work_id FROM inventory_v2 WHERE has_any_language(work_id,7) ORDER BY item_id",
-    )
-    .unwrap();
-    let mut pages = Vec::new();
-    studio::visit_snapshot(&mut db, &blocks, 0, &mut |page, last| {
-        assert_eq!(page.columns, ["work_id"]);
-        assert!(
-            page.rows
-                .iter()
-                .all(|row| row.as_slice() == [Some(Cell::Integer(2))])
-        );
-        pages.push((page.rows.len(), last));
-        Ok(())
-    })
-    .unwrap();
-    assert_eq!(pages, [(0, false), (100, false), (21, true)]);
+    for filter in [
+        "has_any_language(work_id,7)",
+        "has_any_related_work(work_id,1)",
+    ] {
+        let blocks = Definition::try_from_sql(&format!(
+            "SELECT work_id FROM inventory_v2 WHERE {filter} ORDER BY item_id"
+        ))
+        .unwrap();
+        let mut pages = Vec::new();
+        studio::visit_snapshot(&mut db, &blocks, 0, &mut |page, last| {
+            assert_eq!(page.columns, ["work_id"]);
+            assert!(
+                page.rows
+                    .iter()
+                    .all(|row| row.as_slice() == [Some(Cell::Integer(2))])
+            );
+            pages.push((page.rows.len(), last));
+            Ok(())
+        })
+        .unwrap();
+        assert_eq!(pages, [(0, false), (100, false), (21, true)]);
+    }
 }
 
 #[test]
 fn membership_budget_counts_each_relationship_separately() {
     for sql in [
+        "SELECT work_id FROM works_v1 WHERE has_any_related_work(work_id,1,2,3,4,5,6,7,8) AND has_any_language(work_id,1,2,3,4,5,6,7,8,9) ORDER BY work_id",
+        "SELECT work_id FROM works_v1 WHERE has_any_related_work(work_id,0) ORDER BY work_id",
+        "SELECT instance_id FROM instances_v1 WHERE has_any_related_work(instance_id,1) ORDER BY instance_id",
+        "SELECT work_id FROM work_relations_v1 WHERE has_any_related_work(work_id,1) ORDER BY work_id,relation_position",
         "SELECT work_id FROM works_v1 WHERE has_any_role(work_id,1,2,3,4,5,6,7,8,9) AND has_any_agent(work_id,1,2,3,4,5,6,7,8) ORDER BY work_id",
         "SELECT work_id FROM works_v1 WHERE has_any_role(work_id,trl) ORDER BY work_id",
         "SELECT instance_id FROM instances_v1 WHERE has_any_role(instance_id,1) ORDER BY instance_id",

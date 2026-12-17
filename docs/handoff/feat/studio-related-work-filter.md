@@ -4,6 +4,7 @@
 Filter Works, Instances and Items by one or more direct target Work IDs. Keep each parent once even if several outgoing links match.
 
 ## Done
+67b50e89 opened draft PR #1103. Specified direct targeting, added reference queries at all three grains and a translation fixture. The new test fails with Filter before implementation.
 Reviewed the analytical plan, source key, Work relationship index and existing membership filters. PR #1102 shares only locale files with unrelated import keys.
 
 ## Next
