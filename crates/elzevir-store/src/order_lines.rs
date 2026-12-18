@@ -10,10 +10,12 @@ use elzevir_app::baskets::BasketId;
 use elzevir_app::commands::{WriteCommand, WriteOutput, WriteRefusal};
 use elzevir_app::order_lines::{
     FromSuggestion, FundCheck, FundLineCost, FundWarned, LineChangeRefusal, LineCommand, LineId,
-    LineOrder, LineOutput, LinesError, OrderLines, StoredLine, SuggestionToOrder,
+    LineOrder, LineOutput, LinesError, OrderLines, StoredLine, SubscriptionOrder,
+    SuggestionToOrder,
 };
 use elzevir_app::purchase_suggestions::SuggestionId;
 use elzevir_app::staff::StaffId;
+use elzevir_app::subscriptions::SubscriptionId;
 use elzevir_app::suggestion_cost::{CostChoices, FundChoice};
 use elzevir_domain::acquisitions::amount::Amount;
 use elzevir_domain::acquisitions::basket::ItemsMade;
@@ -34,7 +36,7 @@ use crate::baskets::{Manager, closed_day, day};
 use crate::order_cancellations::cancel;
 use crate::order_line_items::{self, Moment};
 use crate::{CommandFailed, ElzevirStore, StoreError, SubmitError, WriteTx};
-use crate::{order_line_funds, order_line_suggestions};
+use crate::{order_line_funds, order_line_subscriptions, order_line_suggestions};
 
 type Checked<T> = Result<T, CommandFailed<WriteRefusal>>;
 
@@ -58,12 +60,21 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &LineCommand) -> Checked<WriteOut
             rounding,
             today,
             suggestion,
+            subscription,
         } => {
-            let facts = open_basket(connection, *basket, manager.as_ref(), suggestion.as_ref())?;
+            let mut facts =
+                open_basket(connection, *basket, manager.as_ref(), suggestion.as_ref())?;
             check_instance(connection, *instance)?;
+            if let Some(subscription) = subscription {
+                order_line_subscriptions::check(connection, *subscription, *instance)?;
+                facts.items.standing = true;
+            }
             let priced = priced(connection, tx.actor(), &facts, order, None, *rounding)?;
             check_limits(connection, &priced, order.fund_check, *rounding, None)?;
             let id = insert(connection, *basket, *instance, &priced, tx.actor(), *today)?;
+            if let Some(subscription) = subscription {
+                order_line_subscriptions::link(connection, id, *subscription)?;
+            }
             completed(
                 tx,
                 &facts,
@@ -105,29 +116,7 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &LineCommand) -> Checked<WriteOut
             row_version,
             order,
             rounding,
-        } => {
-            let current = current(connection, *id, *row_version, manager.as_ref())?;
-            let priced = priced(
-                connection,
-                tx.actor(),
-                &current.basket,
-                order,
-                Some(&current),
-                *rounding,
-            )?;
-            check_limits(connection, &priced, order.fund_check, *rounding, Some(*id))?;
-            update(connection, *id, &priced)?;
-            // A line whose record was deleted makes no more Items.
-            if let Some(instance) = current.instance {
-                let quantity = priced.terms.quantity;
-                let moment = current.basket.items;
-                order_line_items::make(tx, moment, *id, instance, &order.items, quantity)?;
-            }
-            LineOutput::Saved {
-                id: *id,
-                row_version: row_version + 1,
-            }
-        }
+        } => edit(tx, manager.as_ref(), (*id, *row_version), order, *rounding)?,
         LineCommand::Remove {
             id,
             row_version,
@@ -149,6 +138,41 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &LineCommand) -> Checked<WriteOut
         ),
     };
     Ok(WriteOutput::OrderLines(output))
+}
+
+/// Changes line `id`, read at `row_version`, its new copies' Items made unless a
+/// subscription's issues make them (items 10, 18 and 25).
+fn edit(
+    tx: &WriteTx<'_>,
+    manager: Option<&Manager>,
+    (id, row_version): (LineId, i64),
+    order: &LineOrder,
+    rounding: PriceRounding,
+) -> Checked<LineOutput> {
+    let connection = tx.connection();
+    let current = current(connection, id, row_version, manager)?;
+    let priced = priced(
+        connection,
+        tx.actor(),
+        &current.basket,
+        order,
+        Some(&current),
+        rounding,
+    )?;
+    check_limits(connection, &priced, order.fund_check, rounding, Some(id))?;
+    update(connection, id, &priced)?;
+    // A line whose record was deleted makes no more Items.
+    if let Some(instance) = current.instance {
+        let quantity = priced.terms.quantity;
+        let mut moment = current.basket.items;
+        // A subscription's issues make its Items, never its line (item 25).
+        moment.standing |= order_line_subscriptions::of(connection, id)?.is_some();
+        order_line_items::make(tx, moment, id, instance, &order.items, quantity)?;
+    }
+    Ok(LineOutput::Saved {
+        id,
+        row_version: row_version + 1,
+    })
 }
 
 /// Takes line `id` out of its open basket, its Items deleted unless one is kept, and its
@@ -628,7 +652,8 @@ const SELECT_LINE: &str = "SELECT l.id, l.row_version, l.basket_id, l.instance_i
          l.retail_tax_excluded, l.estimated_tax_included, l.estimated_tax_excluded,
          l.unit_tax_included, l.unit_tax_excluded, l.tax_value, l.uncertain, l.note,
          l.vendor_note, l.delivery_on, l.status, l.received, l.creator_id, l.created_on,
-         f.code, (SELECT count(*) FROM order_line_items o WHERE o.line_id = l.id)
+         f.code, (SELECT count(*) FROM order_line_items o WHERE o.line_id = l.id),
+         (SELECT s.subscription_id FROM order_line_subscriptions s WHERE s.line_id = l.id)
      FROM order_lines l
      JOIN funds f ON f.id = l.fund_id
      LEFT JOIN instances i ON i.id = l.instance_id
@@ -698,6 +723,7 @@ fn line_row(row: &Row<'_>) -> Result<StoredLine, rusqlite::Error> {
         creator: row.get::<_, Option<i64>>(32)?.map(StaffId),
         created_on: day(row, 33)?,
         items: row.get(35)?,
+        subscription: row.get::<_, Option<i64>>(36)?.map(SubscriptionId),
     })
 }
 
@@ -711,7 +737,10 @@ fn read_lines(
     statement.query_map([basket.0], line_row)?.collect()
 }
 
-fn read_line(connection: &Connection, id: LineId) -> Result<Option<StoredLine>, rusqlite::Error> {
+pub(crate) fn read_line(
+    connection: &Connection,
+    id: LineId,
+) -> Result<Option<StoredLine>, rusqlite::Error> {
     connection
         .query_row(&format!("{SELECT_LINE} WHERE l.id = ?1"), [id.0], line_row)
         .optional()
@@ -837,6 +866,17 @@ impl OrderLines for ElzevirStore {
     ) -> Result<Vec<elzevir_app::order_lines::FoundLine>, LinesError> {
         self.readers()
             .read(|connection| crate::order_line_index::record_lines(connection, record))
+            .map_err(|error: rusqlite::Error| unavailable(&error))
+    }
+
+    fn subscription_order(
+        &self,
+        subscription: SubscriptionId,
+    ) -> Result<Option<SubscriptionOrder>, LinesError> {
+        self.readers()
+            .read(|connection| {
+                order_line_subscriptions::subscription_order(connection, subscription)
+            })
             .map_err(|error: rusqlite::Error| unavailable(&error))
     }
 
