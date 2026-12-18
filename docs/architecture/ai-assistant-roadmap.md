@@ -784,3 +784,21 @@ function, import consumers, manual editor, public signatures, error
 categories and approval path are unchanged. Tests exercise both wire
 protocols on loopback and verify refusal accounting. A valid response
 still requires human review against the publication.
+
+### IA13d access changes during photo suggestions
+
+IA13c (#1231) merged at `6cfbaefe8` and passed all seven Main jobs.
+Rechecked main at `b5230c971` while Main was running. Studio identifiers,
+acquisitions and panel work touched separate paths.
+
+A rejected [suggestion request](../specs/catalog/ai-proposals.md#staff-requests-for-missing-values)
+left the transcription and preview controls in the page. The station now
+clears that review on 401 or 403 and focuses Back. The separate family
+draft survives. Temporary failures and a consumed suggestion opportunity
+preserve manual choices. The server still checks access and freshness
+before preview. Closing the comparison cancels its pending request.
+
+The optional Chromium check uses synthetic evidence and the real server
+for the two access refusals. This change acts on the current response.
+It does not monitor sign-out in other tabs, revoke a server session or
+change the approval path. No provider credentials are needed for the test.

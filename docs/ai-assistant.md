@@ -68,9 +68,12 @@ A changed or missing saved profile leaves capture off until reviewed.
   unfinished requests. Limits reset at midnight UTC. A failed attempt
   can count even before the provider receives data. Missing token counts
   mean unknown usage.
-- **No access or stale review.** Check the active institution, sign in
-  again if needed and verify cataloguing permission. Reopen the current
-  review. A discarded or expired reading must be prepared again.
+- **No access or stale review.** If the server denies a suggestion request,
+  the station clears the reading and comparison, including replacement
+  values. Press Escape to return to the separate manual draft. Check the
+  active institution, sign in again if needed and verify cataloguing
+  permission. Reopen the current review. A discarded or expired reading
+  must be prepared again.
 - **Button missing or service unavailable.** Check the active profile,
   the host enable flag, the vision model and the service environment.
   Review [diagnostic outcomes](specs/catalog/ai-provider-formats.md#offline-institution-check).
