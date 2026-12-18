@@ -87,6 +87,7 @@ mod instance_move;
 mod inventory;
 mod inventory_snapshot;
 mod invoice_adjustments;
+mod invoice_lines;
 mod invoice_merge;
 mod invoices;
 mod item_batch_change;

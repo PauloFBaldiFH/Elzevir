@@ -15,9 +15,16 @@ use std::process::{Child, Command};
 use std::time::{Duration, Instant};
 
 use elzevir_app::commands::{StaffCommand, WriteCommand, WriteOutput};
+use elzevir_app::invoices::{InvoiceCommand, InvoiceId, Invoices};
+use elzevir_app::order_lines::LineId;
+use elzevir_app::order_receipts::{LineReceipt, ReceiptPrice};
 use elzevir_app::staff::{Permission, hash_password};
 use elzevir_app::vendors::{VendorCommand, VendorId, VendorOutput, Vendors};
+use elzevir_domain::acquisitions::amount::{Amount, DecimalMark};
+use elzevir_domain::acquisitions::fund::FundId;
 use elzevir_domain::acquisitions::purchasing::Purchasing;
+use elzevir_domain::acquisitions::rate::TaxRate;
+use elzevir_domain::acquisitions::totals::PriceRounding;
 use elzevir_domain::acquisitions::vendor::Vendor;
 use elzevir_store::{ElzevirHandler, ElzevirStore, StoreConfig};
 
@@ -778,4 +785,103 @@ fn invoices_chosen_on_the_list_merge_into_the_one_kept() {
     assert!(body(&shown).contains("Invoice NF 21-22"));
     assert!(body(&shown).contains("value=\"-1.25\""), "{}", body(&shown));
     assert_status(&get(address, &merger, &second), 404);
+}
+
+/// Two copies of a five-copy line received on invoice NF 9 of `vendor`, by a staff
+/// member with `receive`.
+fn received_line(data: &Path, vendor: VendorId) {
+    let store = ElzevirStore::open(
+        &data.join("elzevir.db"),
+        &StoreConfig::default(),
+        ElzevirHandler,
+    )
+    .unwrap();
+    let created = store
+        .submit(WriteCommand::Staff(StaffCommand::Create {
+            login: "recebe".to_owned(),
+            password_hash: hash_password("synthetic-password").unwrap(),
+            permissions: [Permission::ReceiveOrders, Permission::StaffInterface]
+                .into_iter()
+                .collect(),
+        }))
+        .unwrap()
+        .wait()
+        .unwrap();
+    let WriteOutput::StaffCreated(receiver) = created else {
+        panic!("expected an account")
+    };
+    rusqlite::Connection::open(data.join("elzevir.db"))
+        .unwrap()
+        .execute_batch(&format!(
+            "INSERT INTO works (id, title) VALUES (1, 'Romance fictício');
+             INSERT INTO instances (id, work_id, title) VALUES (10, 1, 'Romance fictício');
+             INSERT INTO baskets (id, vendor_id, name, created_on, closed_on, standing)
+                 VALUES (1, {vendor}, 'Cesta de janeiro', '2027-01-02', '2027-01-03', 0);
+             INSERT INTO order_lines (id, basket_id, instance_id, fund_id, quantity, rate,
+                 list_includes_tax, list_price, discount, tax_rate, retail, replacement,
+                 estimated, unit, retail_tax_included, retail_tax_excluded,
+                 estimated_tax_included, estimated_tax_excluded, unit_tax_included,
+                 unit_tax_excluded, tax_value, status, created_on)
+                 VALUES (1, 1, 10, 1, 5, 100000, 0, 10000000, 0, 0, 10000000, 10000000,
+                     10000000, 10000000, 10000000, 10000000, 10000000, 10000000, 10000000,
+                     10000000, 0, 'ordered', '2027-01-02');
+             INSERT INTO invoices (id, vendor_id, number, number_key)
+                 VALUES (1, {vendor}, 'NF 9', 'nf 9');",
+            vendor = vendor.0,
+        ))
+        .unwrap();
+    let ten = Amount::parse("10", DecimalMark::Point).unwrap();
+    store
+        .change_invoices(
+            receiver,
+            InvoiceCommand::Receive(LineReceipt {
+                line: LineId(1),
+                line_version: 1,
+                invoice: InvoiceId(1),
+                invoice_version: 1,
+                copies: 2,
+                received_on: jiff::civil::date(2027, 1, 5),
+                fund: FundId(1),
+                price: ReceiptPrice::Local(ten),
+                tax_rate: TaxRate::from_ten_thousandths(0).unwrap(),
+                replacement: ten,
+                note: String::new(),
+                rounding: PriceRounding::Exact,
+            }),
+        )
+        .unwrap();
+}
+
+#[test]
+fn the_invoice_lists_the_lines_received_on_it() {
+    let data = tempfile::tempdir().unwrap();
+    let vendor = library(data.path());
+    received_line(data.path(), vendor);
+    let (_server, address) = start(data.path());
+    let clerk = sign_in(address, "notas");
+
+    let list = get(address, &clerk, LIST);
+    assert_status(&list, 200);
+    assert!(
+        body(&list).contains("One record, 2 copies"),
+        "{}",
+        body(&list)
+    );
+
+    let page = get(address, &clerk, &format!("{LIST}/1"));
+    assert_status(&page, 200);
+    let shown = body(&page);
+    for fact in [
+        "Lines received",
+        "Romance fictício",
+        "href=\"/equipe/aquisicao/cestas/1\">Cesta de janeiro<",
+        ">FRE<",
+        ">2<",
+        ">10.00<",
+        ">20.00<",
+        "Lines, adjustments and shipping",
+    ] {
+        assert!(shown.contains(fact), "{fact}: {shown}");
+    }
+    assert!(!shown.contains("No line was received on this invoice."));
 }

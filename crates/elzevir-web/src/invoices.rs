@@ -292,11 +292,17 @@ pub(crate) async fn list(
         .map(|(id, name, _)| (*id, name.as_str()))
         .collect();
     let t = &state.inner.i18n;
+    let ids = found.invoices.iter().map(|stored| stored.id).collect();
+    let mut received = match crate::invoice_lines::received_texts(&opened, t, ids).await {
+        Ok(received) => received,
+        Err(response) => return *response,
+    };
     let rows = found
         .invoices
         .iter()
-        .map(|stored| {
-            row(
+        .map(|stored| InvoiceRow {
+            received: received.remove(&stored.id).unwrap_or_default(),
+            ..row(
                 t,
                 stored,
                 names.get(&stored.vendor).copied().unwrap_or_default(),
@@ -353,6 +359,7 @@ pub(crate) fn row(t: &I18n, stored: &StoredInvoice, vendor: &str) -> InvoiceRow 
             .closed_on()
             .map(|day| t.get_with("invoice-closed-on", "day", &shown(t, day)))
             .unwrap_or_default(),
+        received: String::new(),
     }
 }
 
@@ -588,6 +595,13 @@ pub(crate) async fn page(
         }
         None => None,
     };
+    let lines = match stored {
+        Some(stored) => match crate::invoice_lines::view(state, opened, stored).await {
+            Ok(view) => Some(view),
+            Err(response) => return *response,
+        },
+        None => None,
+    };
     let is_open = stored.is_some_and(|stored| stored.state.closed_on().is_none());
     let response = render(&StaffInvoice {
         t,
@@ -615,6 +629,7 @@ pub(crate) async fn page(
             .filter(|_| identity.can(Permission::DeleteInvoices))
             .map(|stored| button("apagar", stored)),
         adjustments,
+        lines,
     });
     with_status(response, &page.notices, !page.duplicates.is_empty())
 }

@@ -5,7 +5,7 @@
 
 use askama::Template;
 
-use crate::{BasketChoice, BasketFact, FundGroup, I18n, Notice};
+use crate::{BasketChoice, BasketFact, BasketTotalsView, FundGroup, I18n, Notice};
 
 /// The filters of the invoice list, as typed.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -45,6 +45,8 @@ pub struct InvoiceRow {
     pub shipping: String,
     /// Its closing day in words, or empty while it is open.
     pub closed: String,
+    /// The records and copies received on it in words, or empty when none.
+    pub received: String,
 }
 
 /// The invoice list (item 9; Koha: `invoices.pl`).
@@ -201,6 +203,46 @@ pub struct AdjustmentsView {
     pub total: String,
 }
 
+/// One line received on an invoice (item 9; Koha: `invoice.pl`).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct InvoiceLineRow {
+    /// Where the line's page is.
+    pub href: String,
+    /// The record's title.
+    pub title: String,
+    /// Where the line's basket is.
+    pub basket_href: String,
+    /// The basket's name.
+    pub basket: String,
+    /// The fund's code.
+    pub fund: String,
+    /// The copies.
+    pub quantity: i64,
+    /// The day received, as the language writes it.
+    pub received_on: String,
+    /// The estimated cost of one copy with tax.
+    pub estimated: String,
+    /// The unit price on receiving with tax.
+    pub actual: String,
+    /// The line's total with tax.
+    pub total: String,
+    /// The price as the invoice shows it in another currency, or empty.
+    pub invoice_price: String,
+}
+
+/// An invoice's received lines and its totals (item 9).
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct InvoiceLinesView {
+    /// The lines, by basket, then title.
+    pub rows: Vec<InvoiceLineRow>,
+    /// Their totals by tax rate and in all; `None` without lines.
+    pub totals: Option<BasketTotalsView>,
+    /// The lines' total without tax, plus the adjustments and the shipping cost.
+    pub grand_excluded: String,
+    /// The lines' total with tax, plus the adjustments and the shipping cost.
+    pub grand_included: String,
+}
+
 /// One invoice: a new one's form, or a stored one's facts and, for staff who may, its
 /// forms (items 1, 2, 4 and 5; Koha: `invoice.pl`).
 #[derive(Template)]
@@ -226,6 +268,8 @@ pub struct StaffInvoice<'a> {
     pub delete: Option<InvoiceButton>,
     /// Its adjustments, for an invoice that exists.
     pub adjustments: Option<AdjustmentsView>,
+    /// Its received lines, for an invoice that exists.
+    pub lines: Option<InvoiceLinesView>,
 }
 
 /// The library's list of reasons for adjustments (item 7).
