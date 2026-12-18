@@ -47,6 +47,7 @@
 10. The search form carries filters as hidden fields, so a new search keeps them. With filters, an entered code is just text (barcode scanning item 8 in [barcode scanning](barcode-scan.md) applies without filters).
 11. The strip appears in listing, search, and filtered search. It does not appear on the page for a scanned code (the family alone) or among the next page's rows. The next page carries the same filters.
 12. Facets for the whole catalog (no text and no filters), shown on every browse page, are cached by index reader generation and recalculated after each commit.
+    - 12a. The counts of any other search are kept by what was asked (the words, the advanced rows, the filters, the years, the acquisition days, the scope and the facet counted alone) until the next commit, in at most 20 MiB; past that, the search asked longest ago leaves first. A search repeated before a commit shows the same counts without counting again ([report](../../performance/2026-12-otimizacao.md), step 6).
 
 ### Worklists (part c)
 
@@ -70,6 +71,7 @@ Koha shows facets in OPAC and staff search (`C4::Search::getRecords` with `Koha:
 - `crates/elzevir/tests/search.rs`: counts match a count made directly in the database over its 200 test records.
 - `elzevir-web` (unit): URL filters and URLs for adding and removing, value names. `crates/elzevir-web/tests/staff_catalog.rs`: browse strip, filter alone triggers a search, chip, hidden field, active value with no link, unknown filter ignored, next-page rows have no strip.
 - `elzevir-search`: cached whole-catalog counts change after a commit.
+- `elzevir-search`: a filtered search's kept counts change after a commit; the cache alone (`facet_cache.rs`): the same search only, a new generation, the limit in bytes, the search asked longest ago.
 - `elzevir-store` (unit): "My recent" groups by family in most-recently-touched order, limited to the user. "Imported today" includes file imports after the supplied instant and excludes records created on screen. `elzevir-app::worklist`: pages without gaps or duplicates. `crates/elzevir-web/tests/staff_catalog.rs`: list buttons, selected list, list for the signed-in user, next page with `list=`.
 
 Performance (2.10 criterion: p95 < 50 ms on 1 million records): `cargo bench -p elzevir --bench opac` measures the browse and search pages with the strip, a filtered page (just `language:por`, and words with `language:por`), and the first through tenth pages of "Imported today." `ELZEVIR_BENCH_DIR` keeps the built catalog and runs the measurement again without importing.
