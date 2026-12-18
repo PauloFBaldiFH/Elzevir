@@ -323,7 +323,7 @@ fn interact(
                     && !crate::view::too_small(frame.area().width, frame.area().height)
                 {
                     editor.draw(frame, panel, messages, &mut scene);
-                } else if let Some(active) = &picker {
+                } else if let Some(active) = &mut picker {
                     scene.clear();
                     active.draw(frame, messages, ascii, &mut scene);
                 } else {

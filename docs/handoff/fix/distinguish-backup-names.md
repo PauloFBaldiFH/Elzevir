@@ -10,9 +10,11 @@ Checked main, #902, #1251, the current picker, keyboard and mouse dispatch, and 
 
 The baseline executable hid NORTE and SUL in both languages. Added two failing tests for the specification in d085429d6. They cover 80, 120 and 240 columns, mouse press and release across multiple rows and keyboard navigation through twenty files.
 
+The failures in 8bc4b2cb9 now pass. Cached labels by list width and listing, expanded duplicates and kept one scene rectangle per item. All 88 panel tests and panel Clippy passed, including Unicode and control handling.
+
 ## Next
 
-Implement the picker change and run local terminal and workspace checks.
+Run local terminal and workspace checks.
 
 ## Decisions
 
