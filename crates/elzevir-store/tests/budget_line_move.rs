@@ -257,3 +257,122 @@ fn the_same_an_unknown_an_inactive_or_a_locked_budget_is_refused_and_nothing_mov
     assert_eq!(library.fund_of(1), 10);
     assert_eq!(library.allocated(30), 0);
 }
+
+/// What Koha's `MoveOrders` did with the same budgets, funds and lines, recorded on the
+/// oracle by `tools/koha-parity/orders_move.pl` (orders.md, items 22 and 28).
+const MOVE_ORACLE: &str = include_str!("data/koha-order-move-oracle.tsv");
+
+/// Millionths as Koha's amounts print, with two places.
+fn two_places(millionths: i64) -> String {
+    format!(
+        "{}.{:02}",
+        millionths / AMOUNT_SCALE,
+        millionths % AMOUNT_SCALE / (AMOUNT_SCALE / 100)
+    )
+}
+
+/// The recorder's name of fund `fund`: its budget and code.
+fn fund_name(library: &Library, fund: i64) -> String {
+    library
+        .connection()
+        .query_row(
+            "SELECT budget_id || ':' || code FROM funds WHERE id = ?1",
+            [fund],
+            |row| row.get(0),
+        )
+        .unwrap()
+}
+
+/// Where each line is and each fund's amount, as the recorder prints them.
+fn state(library: &Library, scenario: &str) -> Vec<String> {
+    let mut rows: Vec<String> = (1..=7)
+        .map(|line| {
+            let name = fund_name(library, library.fund_of(line));
+            format!("{scenario}\tline {line}\t{}", name.replacen(':', " ", 1))
+        })
+        .collect();
+    let mut funds: Vec<(String, i64)> = [10, 11, 12, 20, 21, 30]
+        .into_iter()
+        .map(|fund| (fund_name(library, fund), library.allocated(fund)))
+        .collect();
+    funds.sort();
+    rows.extend(
+        funds
+            .into_iter()
+            .map(|(name, amount)| format!("{scenario}\tamount {name}\t{}", two_places(amount))),
+    );
+    rows
+}
+
+/// The recorder's report of a move: each fund by the code of its match, or by its own
+/// code when it has none.
+fn report(library: &Library, scenario: &str, moved: &BudgetOutput) -> Vec<String> {
+    let BudgetOutput::LinesMoved(funds) = moved else {
+        panic!("expected a move, got {moved:?}")
+    };
+    let mut rows: Vec<(String, String)> = funds
+        .iter()
+        .map(|fund| match fund.to {
+            Some(to) => {
+                let name = fund_name(library, to.0);
+                let code = name.split_once(':').unwrap().1.to_owned();
+                let unspent = two_places(fund.unspent_moved.millionths());
+                (code, format!("lines {}, unspent {unspent}", fund.lines))
+            }
+            None => (
+                fund.code.as_str().to_owned(),
+                "budget_code_not_exists".to_owned(),
+            ),
+        })
+        .collect();
+    rows.sort();
+    rows.into_iter()
+        .map(|(code, text)| format!("{scenario}\tfund {code}\t{text}"))
+        .collect()
+}
+
+fn moved(library: &Library, scenario: &str, unspent: bool) -> Vec<String> {
+    let done = library
+        .store
+        .change_budgets(library.admin, moving(1, 2, unspent))
+        .unwrap();
+    let mut rows = report(library, scenario, &done);
+    rows.extend(state(library, scenario));
+    rows
+}
+
+#[test]
+fn moving_lines_does_what_koha_s_move_orders_did_on_the_oracle() {
+    let mut recorded = moved(&library(), "unspent", true);
+    let library_kept = library();
+    recorded.extend(moved(&library_kept, "kept", false));
+    recorded.extend(moved(&library_kept, "again", false));
+    // Where Koha does nothing, Elzevir refuses with a reason and nothing changes.
+    let refused = library();
+    for (scenario, to, why) in [
+        ("same", 1, BudgetChangeRefusal::SameBudget),
+        (
+            "unknown",
+            9,
+            BudgetChangeRefusal::UnknownBudget(BudgetId(9)),
+        ),
+        ("inactive", 4, BudgetChangeRefusal::Inactive),
+    ] {
+        assert_eq!(refusal(&refused, moving(1, to, true)), why);
+        recorded.push(format!("{scenario}\treport\tnothing"));
+        recorded.extend(state(&refused, scenario));
+    }
+    let (locked, koha): (Vec<&str>, Vec<&str>) = MOVE_ORACLE
+        .lines()
+        .partition(|row| row.starts_with("locked\t"));
+    assert_eq!(recorded, koha);
+    // Koha moves the lines and the unspent amount into a locked budget too; Elzevir
+    // refuses it (budgets.md, item 26).
+    assert!(locked.contains(&"locked\tline 1\t3 LIV"));
+    assert!(locked.contains(&"locked\tamount 3:LIV\t71.00"));
+    assert_eq!(
+        refusal(&refused, moving(1, 3, true)),
+        BudgetChangeRefusal::Locked
+    );
+    assert_eq!(refused.fund_of(1), 10);
+}

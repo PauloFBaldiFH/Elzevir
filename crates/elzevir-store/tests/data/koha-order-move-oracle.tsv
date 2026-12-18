@@ -1,0 +1,106 @@
+unspent	fund INF	lines 1, unspent 25.00
+unspent	fund RAR	budget_code_not_exists
+unspent	fund liv	lines 2, unspent 71.00
+unspent	line 1	2 liv
+unspent	line 2	1 LIV
+unspent	line 3	1 LIV
+unspent	line 4	2 INF
+unspent	line 5	1 INF
+unspent	line 6	1 RAR
+unspent	line 7	2 liv
+unspent	amount 1:INF	40.00
+unspent	amount 1:LIV	100.00
+unspent	amount 1:RAR	50.00
+unspent	amount 2:INF	25.00
+unspent	amount 2:liv	76.00
+unspent	amount 3:LIV	0.00
+kept	fund INF	lines 1, unspent 0.00
+kept	fund RAR	budget_code_not_exists
+kept	fund liv	lines 2, unspent 0.00
+kept	line 1	2 liv
+kept	line 2	1 LIV
+kept	line 3	1 LIV
+kept	line 4	2 INF
+kept	line 5	1 INF
+kept	line 6	1 RAR
+kept	line 7	2 liv
+kept	amount 1:INF	40.00
+kept	amount 1:LIV	100.00
+kept	amount 1:RAR	50.00
+kept	amount 2:INF	0.00
+kept	amount 2:liv	5.00
+kept	amount 3:LIV	0.00
+again	fund INF	lines 0, unspent 0.00
+again	fund RAR	budget_code_not_exists
+again	fund liv	lines 0, unspent 0.00
+again	line 1	2 liv
+again	line 2	1 LIV
+again	line 3	1 LIV
+again	line 4	2 INF
+again	line 5	1 INF
+again	line 6	1 RAR
+again	line 7	2 liv
+again	amount 1:INF	40.00
+again	amount 1:LIV	100.00
+again	amount 1:RAR	50.00
+again	amount 2:INF	0.00
+again	amount 2:liv	5.00
+again	amount 3:LIV	0.00
+same	report	nothing
+same	line 1	1 LIV
+same	line 2	1 LIV
+same	line 3	1 LIV
+same	line 4	1 INF
+same	line 5	1 INF
+same	line 6	1 RAR
+same	line 7	1 LIV
+same	amount 1:INF	40.00
+same	amount 1:LIV	100.00
+same	amount 1:RAR	50.00
+same	amount 2:INF	0.00
+same	amount 2:liv	5.00
+same	amount 3:LIV	0.00
+unknown	report	nothing
+unknown	line 1	1 LIV
+unknown	line 2	1 LIV
+unknown	line 3	1 LIV
+unknown	line 4	1 INF
+unknown	line 5	1 INF
+unknown	line 6	1 RAR
+unknown	line 7	1 LIV
+unknown	amount 1:INF	40.00
+unknown	amount 1:LIV	100.00
+unknown	amount 1:RAR	50.00
+unknown	amount 2:INF	0.00
+unknown	amount 2:liv	5.00
+unknown	amount 3:LIV	0.00
+inactive	report	nothing
+inactive	line 1	1 LIV
+inactive	line 2	1 LIV
+inactive	line 3	1 LIV
+inactive	line 4	1 INF
+inactive	line 5	1 INF
+inactive	line 6	1 RAR
+inactive	line 7	1 LIV
+inactive	amount 1:INF	40.00
+inactive	amount 1:LIV	100.00
+inactive	amount 1:RAR	50.00
+inactive	amount 2:INF	0.00
+inactive	amount 2:liv	5.00
+inactive	amount 3:LIV	0.00
+locked	fund INF	budget_code_not_exists
+locked	fund LIV	lines 2, unspent 71.00
+locked	fund RAR	budget_code_not_exists
+locked	line 1	3 LIV
+locked	line 2	1 LIV
+locked	line 3	1 LIV
+locked	line 4	1 INF
+locked	line 5	1 INF
+locked	line 6	1 RAR
+locked	line 7	3 LIV
+locked	amount 1:INF	40.00
+locked	amount 1:LIV	100.00
+locked	amount 1:RAR	50.00
+locked	amount 2:INF	0.00
+locked	amount 2:liv	5.00
+locked	amount 3:LIV	71.00
