@@ -280,6 +280,107 @@ What it shows:
 - The step's target for memory (under 600 MB with 60 clients) is for the real catalog,
   where this was not measured yet.
 
+## Step 2: facet counts that do not grow with the distinct values
+
+One count used to make, in every segment and for every multi-valued facet, one counter
+per value of the column, then read every counted value's text out of the dictionary and
+sort them all to show twenty. A broad search of a million records asked the allocator
+for 5 GB that way.
+
+What changed, in `crates/elzevir-search/src/facets.rs`
+([facets specification](../specs/catalog/facets.md), items 2 and 3; the counts are the
+same):
+
+- **Counting by position.** A segment counts by the value's position in its own column.
+  It writes the positions it sees in a list, and moves to one counter per value only
+  when the list passes a sixteenth of the column. The counters come from a pool kept
+  between requests (up to 32 MiB of them) and go back zeroed.
+- **Numbered values.** The first time a segment is searched, each value of each facet
+  gets a number that is the same in every segment, and the segment keeps a table from
+  its positions to those numbers. Segments never change, so the table is built once.
+  Adding the segments up is then arithmetic on numbers: no dictionary is read and no
+  text is compared while a search runs.
+- **Twenty texts.** The twenty highest counts (ties by value, as before) and the chosen
+  values are selected first, and only they become a `String`. The cached count of the
+  whole catalog still holds every value.
+
+The equality test (`facets_tests.rs`) was written first and passed on the old code: a
+fixed catalog of 900 Instances in four segments, with removed and replaced documents,
+families shared by several Instances, ties and facets with more than twenty values,
+compared value by value with a count made from the documents themselves, for the public
+and the staff scope, with and without words, filters, years and chosen values.
+
+### Before and after
+
+Stage bench, facet counts alone (p50 / p95):
+
+| Case | 20 000 before | 20 000 after | 1 000 000 before | 1 000 000 after |
+|---|---|---|---|---|
+| Broad words | 26.41 / 43.97 ms | @A1@ ms | 1 175 / 1 628 ms | @B1@ ms |
+| Narrow words | 0.97 / 2.27 ms | @A2@ ms | 18.53 / 66.88 ms | @B2@ ms |
+| Language filter alone | 42.68 / 52.14 ms | @A3@ ms | 3 039 / 3 463 ms | @B3@ ms |
+| Broad words and a filter | 24.95 / 43.90 ms | @A4@ ms | 1 572 / 2 113 ms | @B4@ ms |
+
+`GET /search`, first page (p50 / p95):
+
+| Case | 20 000 before | 20 000 after | 1 000 000 before | 1 000 000 after |
+|---|---|---|---|---|
+| Broad words | 26.93 / 42.18 ms | @C1@ ms | 1 171 / 1 685 ms | @D1@ ms |
+| Narrow words | 2.30 / 3.55 ms | @C2@ ms | 21.78 / 66.24 ms | @D2@ ms |
+| Language filter alone | 48.71 / 58.15 ms | @C3@ ms | 3 118 / 4 192 ms | @D3@ ms |
+| Broad words and a filter | 27.71 / 42.89 ms | @C4@ ms | 1 536 / 2 097 ms | @D4@ ms |
+
+The live count (`GET /search/contagem`) for broad words takes @E20@ ms at 20 000 records
+and @E1M@ ms at a million (p50 / p95).
+
+Asked of the allocator by the facet counts of one request:
+
+| Case | 20 000 before | 20 000 after | 1 000 000 before | 1 000 000 after |
+|---|---|---|---|---|
+| Broad words | 55 569 KB | @F1@ KB | 5 149 MB in 2 362 704 allocations | 4 549 KB in 10 126 |
+| Narrow words | 1 626 KB | @F2@ KB | 97 MB | 2 396 KB |
+| Language filter alone | 113 182 KB | @F3@ KB | 11 873 MB | 3 892 KB |
+| Broad words and a filter | 55 651 KB | @F4@ KB | 5 132 MB | 5 747 KB |
+
+The whole `GET /search` for broad words at a million records asks for 6.1 MB (4.5 MB
+of facet counts, 1.3 MB of index search, the rest the page).
+
+### What it costs
+
+- **The first search after a start numbers every segment**: @G1@ at a million records and
+  @G2@ at 20 000, once. After a write only the new segments are numbered.
+- **The numbers and texts stay in memory.** @H@
+- **Values keep their numbers while the server runs.** The tables of segments that a
+  merge dropped are freed with each new generation; the numbered texts are not, because
+  a search in flight may still hold a number. A server that runs for months while
+  headings are renamed keeps the old texts until it restarts.
+
+### Against the plan's targets
+
+- Bytes per broad search under 5 MB at a million records and not growing with the
+  distinct values: the facet counts ask for 4.5 MB (5.7 MB with a filter, which counts
+  the filtered facet a second time); the whole request asks for 6.1 MB. What is left is
+  one list or one borrowed buffer per segment and facet, and Tantivy's own search.
+- Broad search with facets under 50 ms at p95, one client: @I@.
+- The two targets for Paulo's computer (live count under 8 ms of CPU, broad search p50
+  under 10 ms) and the memory under concurrent clients are measured in step 3.
+
+### Looked at and left as it is
+
+- **Families shared by several Instances.** A search keeps one (value, family) pair for
+  each matching document of such a family, so that the family counts once. The synthetic
+  catalogs have almost no shared families (each record is its own Work), so this set was
+  empty in every measurement here, and its cost in a consortium, where many Instances
+  share a Work, is not measured yet. It grows with the matching documents of shared
+  families, not with the distinct values.
+- **Merge policy.** The million records are 25 segments, by the cap of 64 000 documents
+  that lets the cores share a count. With numbered values a segment more costs one more
+  pass over its own matches and nothing per distinct value, so the cap stays.
+- **A heading written twice in one record.** A Work that names the same agent in two
+  roles puts the heading twice in the document, and the Author facet then counts that
+  record twice. The old code did the same; this step keeps it, pinned by a test, since
+  changing it changes counts.
+
 ## Left out
 
 Nothing yet.
