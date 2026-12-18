@@ -1,0 +1,275 @@
+{
+  "sistema": "Tramavelho Q7",
+  "semente": 813479,
+  "tabelas": {
+    "brm_house": {
+      "entidade": "editoras",
+      "chave": [
+        "kx"
+      ],
+      "colunas": {
+        "sln": "varchar(48)",
+        "kx": "varchar(10)",
+        "polo": "varchar(24)"
+      },
+      "linhas": 40
+    },
+    "fio_ink": {
+      "entidade": "autores",
+      "chave": [
+        "pno"
+      ],
+      "colunas": {
+        "pno": "int",
+        "rub": "varchar(64)",
+        "era": "int"
+      },
+      "linhas": 250
+    },
+    "eco_bin": {
+      "entidade": "assuntos",
+      "chave": [
+        "tr"
+      ],
+      "colunas": {
+        "tagx": "varchar(40)",
+        "tr": "int"
+      },
+      "linhas": 60
+    },
+    "prm_leaf": {
+      "entidade": "títulos",
+      "chave": [
+        "nx"
+      ],
+      "colunas": {
+        "frt": "varchar(100)",
+        "slot": "int",
+        "vint": "int",
+        "e13": "varchar(20)",
+        "nx": "int",
+        "selo": "varchar(10)"
+      },
+      "linhas": 600
+    },
+    "two_risco": {
+      "entidade": "autoria",
+      "chave": [
+        "obrax",
+        "hand"
+      ],
+      "colunas": {
+        "obrax": "int",
+        "vez": "int",
+        "hand": "int"
+      },
+      "linhas": 900
+    },
+    "trc_mesh": {
+      "entidade": "indexação por assunto",
+      "chave": [
+        "vlm",
+        "seed"
+      ],
+      "colunas": {
+        "seed": "int",
+        "vlm": "int"
+      },
+      "linhas": 1200
+    },
+    "pec_run": {
+      "entidade": "exemplares",
+      "chave": [
+        "rid"
+      ],
+      "colunas": {
+        "rid": "int",
+        "fita": "varchar(20)",
+        "raiz": "int",
+        "locx": "varchar(16)",
+        "in_d": "varchar(10)"
+      },
+      "linhas": 1200
+    },
+    "vez_peer": {
+      "entidade": "leitores",
+      "chave": [
+        "pulse"
+      ],
+      "colunas": {
+        "rot": "varchar(64)",
+        "mbox": "varchar(75)",
+        "sig": "varchar(20)",
+        "pulse": "int",
+        "since_d": "varchar(10)"
+      },
+      "linhas": 500
+    },
+    "giro_log": {
+      "entidade": "empréstimos",
+      "chave": [
+        "numx"
+      ],
+      "colunas": {
+        "who_x": "int",
+        "sai": "varchar(10)",
+        "numx": "int",
+        "due_d": "varchar(10)",
+        "rtv": "varchar(10)",
+        "unitx": "int"
+      },
+      "linhas": 2400
+    }
+  },
+  "relacoes": [
+    {
+      "origem": {
+        "tabela": "prm_leaf",
+        "coluna": "selo"
+      },
+      "destino": {
+        "tabela": "brm_house",
+        "coluna": "kx"
+      },
+      "cardinalidade": "N:1",
+      "orfas": 12
+    },
+    {
+      "origem": {
+        "tabela": "two_risco",
+        "coluna": "obrax"
+      },
+      "destino": {
+        "tabela": "prm_leaf",
+        "coluna": "nx"
+      },
+      "cardinalidade": "N:1",
+      "orfas": 18
+    },
+    {
+      "origem": {
+        "tabela": "two_risco",
+        "coluna": "hand"
+      },
+      "destino": {
+        "tabela": "fio_ink",
+        "coluna": "pno"
+      },
+      "cardinalidade": "N:1",
+      "orfas": 18
+    },
+    {
+      "origem": {
+        "tabela": "trc_mesh",
+        "coluna": "vlm"
+      },
+      "destino": {
+        "tabela": "prm_leaf",
+        "coluna": "nx"
+      },
+      "cardinalidade": "N:1",
+      "orfas": 24
+    },
+    {
+      "origem": {
+        "tabela": "trc_mesh",
+        "coluna": "seed"
+      },
+      "destino": {
+        "tabela": "eco_bin",
+        "coluna": "tr"
+      },
+      "cardinalidade": "N:1",
+      "orfas": 24
+    },
+    {
+      "origem": {
+        "tabela": "pec_run",
+        "coluna": "raiz"
+      },
+      "destino": {
+        "tabela": "prm_leaf",
+        "coluna": "nx"
+      },
+      "cardinalidade": "N:1",
+      "orfas": 24
+    },
+    {
+      "origem": {
+        "tabela": "giro_log",
+        "coluna": "who_x"
+      },
+      "destino": {
+        "tabela": "vez_peer",
+        "coluna": "pulse"
+      },
+      "cardinalidade": "N:1",
+      "orfas": 48
+    },
+    {
+      "origem": {
+        "tabela": "giro_log",
+        "coluna": "unitx"
+      },
+      "destino": {
+        "tabela": "pec_run",
+        "coluna": "rid"
+      },
+      "cardinalidade": "N:1",
+      "orfas": 48
+    }
+  ],
+  "muitos_para_muitos": [
+    {
+      "origem": "prm_leaf",
+      "destino": "fio_ink",
+      "ligacao": "two_risco",
+      "cardinalidade": "N:N"
+    },
+    {
+      "origem": "prm_leaf",
+      "destino": "eco_bin",
+      "ligacao": "trc_mesh",
+      "cardinalidade": "N:N"
+    }
+  ],
+  "campos": {
+    "titulo": {
+      "tabela": "prm_leaf",
+      "coluna": "frt"
+    },
+    "autor": {
+      "tabela": "fio_ink",
+      "coluna": "rub"
+    },
+    "isbn": {
+      "tabela": "prm_leaf",
+      "coluna": "e13"
+    },
+    "codigo_barras_exemplar": {
+      "tabela": "pec_run",
+      "coluna": "fita"
+    },
+    "nome_leitor": {
+      "tabela": "vez_peer",
+      "coluna": "rot"
+    }
+  },
+  "alternativas": [
+    {
+      "tabela": "pec_run",
+      "colunas": [
+        "fita"
+      ]
+    }
+  ],
+  "distrator": {
+    "tabela": "prm_leaf",
+    "coluna": "slot",
+    "distintos": 588,
+    "linhas": 600
+  },
+  "total_linhas": 7150,
+  "total_referencias": 10800,
+  "total_orfas": 216
+}
