@@ -351,7 +351,9 @@ fn a_basket_group_of_closed_baskets_is_made_from_its_form() {
     let page = body(&shown);
     assert!(page.contains("The group was saved."), "{page}");
     assert!(page.contains("Rua Fictícia, 100"), "{page}");
-    assert_eq!(page.matches(" checked>").count(), 2, "{page}");
+    // The staff shell has a checked radio of its own (the search scope), so
+    // only the form's ticked boxes, which end in a label, are counted.
+    assert_eq!(page.matches(" checked><span>").count(), 2, "{page}");
     let listed = get(address, &buyer, &groups);
     assert!(body(&listed).contains("2 baskets"), "{listed}");
 }
