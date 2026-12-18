@@ -270,7 +270,7 @@ pub(super) fn read(tables: &BTreeMap<Table, Vec<Row>>, plan: &mut KohaPlan) {
 
 /// A decimal Koha wrote, which may be negative, in millionths; `None` when unreadable
 /// or larger than `max`.
-fn millionths(text: &str, max: i64) -> Option<i64> {
+pub(super) fn millionths(text: &str, max: i64) -> Option<i64> {
     let (negative, digits) = text
         .strip_prefix('-')
         .map_or((false, text), |rest| (true, rest));

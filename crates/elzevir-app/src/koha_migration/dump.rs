@@ -363,6 +363,10 @@ pub(super) enum Table {
     VendorAliases,
     /// `aqcontract`, their contracts (vendors.md, item 25.6).
     Contracts,
+    /// `aqinvoices`, the vendors' invoices (receiving.md, item 21).
+    Invoices,
+    /// `aqinvoice_adjustments`, the invoices' adjustments.
+    InvoiceAdjustments,
     /// `creator_templates`, the label and card templates (labels.md, item 27).
     PrintTemplates,
     /// `printers_profile`, the printer profiles.
@@ -759,6 +763,26 @@ impl Table {
                 "contractdescription",
                 "booksellerid",
             ],
+            Self::Invoices => &[
+                "invoiceid",
+                "invoicenumber",
+                "booksellerid",
+                "shipmentdate",
+                "billingdate",
+                "closedate",
+                "shipmentcost",
+                "shipmentcost_budgetid",
+                "message_id",
+            ],
+            Self::InvoiceAdjustments => &[
+                "adjustment_id",
+                "invoiceid",
+                "adjustment",
+                "reason",
+                "note",
+                "budget_id",
+                "encumber_open",
+            ],
             Self::PrintTemplates => PRINT_TEMPLATES,
             Self::PrintProfiles => PRINT_PROFILES,
             Self::LabelLayouts => LABEL_LAYOUTS,
@@ -853,6 +877,8 @@ impl Table {
             Self::FundPlanning => "plan_id",
             Self::VendorAliases => "vendor_alias_id",
             Self::Contracts => "contractnumber",
+            Self::Invoices => "invoiceid",
+            Self::InvoiceAdjustments => "adjustment_id",
             Self::PrintTemplates => "template_id",
             Self::PrintProfiles => "profile_id",
             Self::LabelLayouts => "layout_id",
@@ -1023,6 +1049,8 @@ impl Target for KohaTables {
             "aqcontacts" => Some(Table::VendorContacts),
             "aqbookseller_aliases" => Some(Table::VendorAliases),
             "aqcontract" => Some(Table::Contracts),
+            "aqinvoices" => Some(Table::Invoices),
+            "aqinvoice_adjustments" => Some(Table::InvoiceAdjustments),
             "creator_templates" => Some(Table::PrintTemplates),
             "printers_profile" => Some(Table::PrintProfiles),
             "creator_layouts" => Some(Table::LabelLayouts),
