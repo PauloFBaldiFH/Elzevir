@@ -595,6 +595,7 @@ async fn make_record(
                 rounding: rounding(state),
                 today: today(state),
                 suggestion: None,
+                subscription: None,
             },
             (None, Some(record)) => LineCommand::AddWithRecord {
                 basket: context.basket.id,

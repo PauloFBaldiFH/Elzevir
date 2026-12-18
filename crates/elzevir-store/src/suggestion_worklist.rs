@@ -141,13 +141,16 @@ pub(crate) fn apply_batch(
             }
         }
         StaffChange::Delete => {
-            if rows.iter().any(|(_, status)| {
-                matches!(
+            for (id, status) in &rows {
+                let ordered = matches!(
                     status,
                     SuggestionStatus::Ordered | SuggestionStatus::Available
-                )
-            }) {
-                return Err(refused(SuggestionRefusal::HasOrder));
+                );
+                if ordered
+                    || crate::order_line_suggestions::has_line(connection, *id).map_err(storage)?
+                {
+                    return Err(refused(SuggestionRefusal::HasOrder));
+                }
             }
             for (id, _) in &rows {
                 connection

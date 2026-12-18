@@ -229,6 +229,7 @@ fn add_line(library: &Library) -> LineId {
                 rounding: PriceRounding::Exact,
                 today: TODAY,
                 suggestion: None,
+                subscription: None,
             },
         )
         .unwrap();
@@ -397,6 +398,7 @@ fn a_record_counts_and_lists_the_lines_that_buy_it_by_vendor() {
                 rounding: PriceRounding::Exact,
                 today: TODAY,
                 suggestion: None,
+                subscription: None,
             },
         )
         .unwrap()
