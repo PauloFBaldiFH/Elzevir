@@ -24,6 +24,11 @@
     <label class="currency-field"><span>{{ t.get("receipt-replacement") }}</span><input type="text" name="reposicao" value="{{ replacement }}" inputmode="decimal" autocomplete="off"{% if refused("replacement") %} aria-invalid="true"{% endif %}></label>
     <label class="currency-field vendor-name-field"><span>{{ t.get("receipt-note") }}</span><textarea name="nota" maxlength="2000"{% if refused("note") %} aria-invalid="true"{% endif %}>{{ note }}</textarea></label>
   </div>
+  {% if !items.is_empty() %}<fieldset class="vendor-methods"{% if refused("items") %} aria-invalid="true"{% endif %}>
+    <legend>{{ t.get("receipt-items") }}</legend>
+    <p class="form-hint">{{ t.get("receipt-items-hint") }}</p>
+    <div class="vendor-contact-flags">{% for item in items %}<label class="currency-check"><input type="checkbox" name="item" value="{{ item.value }}"{% if item.selected %} checked{% endif %}><span>{{ item.label }}</span></label>{% endfor %}</div>
+  </fieldset>{% endif %}
   <div class="currency-buttons"><button type="submit">{{ t.get("receipt-save") }}</button></div>
 </form>
 </div>

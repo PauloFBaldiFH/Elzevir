@@ -333,6 +333,8 @@ pub struct StaffReceipt<'a> {
     pub replacement: String,
     /// The internal note typed.
     pub note: String,
+    /// The line's Items still on order, ticked when they came (receiving item 16).
+    pub items: Vec<BasketChoice>,
     /// The field a refusal names, or empty.
     pub refused_field: String,
 }

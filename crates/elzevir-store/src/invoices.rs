@@ -579,6 +579,15 @@ impl Invoices for ElzevirStore {
             .map_err(|error: rusqlite::Error| unavailable(&error))
     }
 
+    fn items_on_order(
+        &self,
+        line: elzevir_app::order_lines::LineId,
+    ) -> Result<Vec<elzevir_app::order_receipts::OrderedItem>, InvoicesError> {
+        self.readers()
+            .read(|connection| crate::invoice_lines::ordered_items(connection, line))
+            .map_err(|error: rusqlite::Error| unavailable(&error))
+    }
+
     fn receipt_counts(
         &self,
         invoices: &[InvoiceId],

@@ -9,7 +9,12 @@
 
 use elzevir_app::invoices::{InvoiceChangeRefusal, InvoiceId, InvoiceOutput};
 use elzevir_app::order_lines::LineId;
-use elzevir_app::order_receipts::{LineReceipt, MAX_RECEIPT_NOTE, ReceiptPrice, Received};
+use std::collections::BTreeSet;
+
+use elzevir_app::order_line_items::ON_ORDER;
+use elzevir_app::order_receipts::{
+    LineReceipt, MAX_RECEIPT_NOTE, ReceiptPrice, Received, ticked_items,
+};
 use elzevir_app::staff::StaffId;
 use elzevir_app::vendors::VendorId;
 use elzevir_domain::acquisitions::amount::Amount;
@@ -23,14 +28,18 @@ use elzevir_domain::acquisitions::receiving_price::{
     Receiving, ReceivingPrices, invoice_price, ordering_tax_value, receiving_prices,
     receiving_tax_value,
 };
+use elzevir_domain::catalog::{InstanceId, ItemId};
 use rusqlite::{Connection, OptionalExtension, params};
 
-use crate::WriteTx;
+use crate::catalog::record_changed;
 use crate::invoices::{Checked, refused, storage};
+use crate::{CommandFailed, WriteTx};
 
 /// What a receipt reads of the line, its basket and its vendor.
 struct Line {
     row_version: i64,
+    /// The record bought, whose Items a receipt changes.
+    instance: Option<InstanceId>,
     vendor: VendorId,
     fund: FundId,
     receivable: Receivable,
@@ -46,6 +55,8 @@ struct Line {
 
 /// The price kept and the invoice price with its currency, empty for the active one.
 struct Priced {
+    /// The unit price as typed, in the active currency (Koha's `unitprice` parameter).
+    typed: Amount,
     prices: ReceivingPrices,
     invoice_price: Amount,
     invoice_currency: Option<CurrencyCode>,
@@ -72,6 +83,8 @@ pub(crate) fn receive(tx: &WriteTx<'_>, receipt: &LineReceipt) -> Checked<Invoic
     if receipt.fund != line.fund {
         check_fund(connection, tx.actor(), receipt.fund)?;
     }
+    let on_order = items_on_order(connection, receipt.line).map_err(storage)?;
+    let ticked = ticked_items(&on_order, &receipt.items, receipt.copies).map_err(refused)?;
     let priced = priced(connection, receipt, &line)?;
     let split = match shape {
         ReceiptShape::InFull => {
@@ -86,6 +99,13 @@ pub(crate) fn receive(tx: &WriteTx<'_>, receipt: &LineReceipt) -> Checked<Invoic
             (left, quantity),
         )?),
     };
+    let received = split.unwrap_or(receipt.line);
+    receive_items(tx, receipt, &priced, received, &ticked)?;
+    if let Some(instance) = line.instance
+        && !on_order.is_empty()
+    {
+        record_changed(tx, instance).map_err(CommandFailed::from)?;
+    }
     Ok(InvoiceOutput::Received(Received {
         line: (receipt.line, line.row_version + 1),
         split,
@@ -95,7 +115,7 @@ pub(crate) fn receive(tx: &WriteTx<'_>, receipt: &LineReceipt) -> Checked<Invoic
 fn read_line(connection: &Connection, id: LineId) -> Checked<Line> {
     let found = connection
         .query_row(
-            "SELECT l.row_version, b.vendor_id, l.fund_id, l.status, l.quantity, l.received,
+            "SELECT l.row_version, l.instance_id, b.vendor_id, l.fund_id, l.status, l.quantity, l.received,
                  b.standing, l.estimated_tax_included, l.estimated_tax_excluded,
                  l.unit_tax_excluded, l.tax_rate, r.tax_rate,
                  coalesce(p.invoice_includes_tax, 1)
@@ -117,29 +137,30 @@ fn read_line(connection: &Connection, id: LineId) -> Checked<Line> {
                         })
                         .transpose()
                 };
-                let status: String = row.get(3)?;
+                let status: String = row.get(4)?;
                 let count = |at: usize| -> rusqlite::Result<u16> {
                     u16::try_from(row.get::<_, i64>(at)?).map_err(|error| conversion(at, &error))
                 };
                 Ok(Line {
                     row_version: row.get(0)?,
-                    vendor: VendorId(row.get(1)?),
-                    fund: FundId(row.get(2)?),
+                    instance: row.get::<_, Option<i64>>(1)?.map(InstanceId),
+                    vendor: VendorId(row.get(2)?),
+                    fund: FundId(row.get(3)?),
                     receivable: Receivable {
                         status: LineStatus::from_name(&status)
-                            .ok_or_else(|| conversion(3, &status))?,
-                        quantity: count(4)?,
-                        received: count(5)?,
-                        standing: row.get(6)?,
+                            .ok_or_else(|| conversion(4, &status))?,
+                        quantity: count(5)?,
+                        received: count(6)?,
+                        standing: row.get(7)?,
                     },
                     estimated: Taxed {
-                        included: amount(7)?,
-                        excluded: amount(8)?,
+                        included: amount(8)?,
+                        excluded: amount(9)?,
                     },
-                    unit_excluded: amount(9)?,
-                    ordering_rate: rate(10)?.ok_or_else(|| conversion(10, &"no tax rate"))?,
-                    receiving_rate: rate(11)?,
-                    invoice_includes_tax: row.get(12)?,
+                    unit_excluded: amount(10)?,
+                    ordering_rate: rate(11)?.ok_or_else(|| conversion(11, &"no tax rate"))?,
+                    receiving_rate: rate(12)?,
+                    invoice_includes_tax: row.get(13)?,
                 })
             },
         )
@@ -199,6 +220,7 @@ fn priced(connection: &Connection, receipt: &LineReceipt, line: &Line) -> Checke
         None => (prices.price, None),
     };
     Ok(Priced {
+        typed,
         prices,
         invoice_price,
         invoice_currency,
@@ -326,6 +348,77 @@ fn split(
         .map_err(storage)?;
     keep_receipt(connection, child, receipt, priced)?;
     Ok(child)
+}
+
+/// The Items of `line` still on order, by Item (item 16).
+pub(crate) fn items_on_order(
+    connection: &Connection,
+    line: LineId,
+) -> rusqlite::Result<Vec<ItemId>> {
+    connection
+        .prepare_cached("SELECT item_id FROM order_line_items WHERE line_id = ?1 ORDER BY item_id")?
+        .query_map([line.0], |row| Ok(ItemId(row.get(0)?)))?
+        .collect()
+}
+
+/// Gives the Items of the received line `received` what the receipt says (item 16): the
+/// `ticked` ones move to it when the receipt split the line, every one of its Items takes
+/// the unit price as typed and the replacement price, both rounded to the cent, and the
+/// day received as its acquisition and last seen day, and the ticked ones take the
+/// library's status on receiving.
+///
+/// Koha: `ModReceiveOrder` (`ModItemOrder`), `finishreceive.pl`
+/// (`AcqItemSetSubfieldsWhenReceived` on the Items received, then the prices and days on
+/// every Item of the received line).
+fn receive_items(
+    tx: &WriteTx<'_>,
+    receipt: &LineReceipt,
+    priced: &Priced,
+    received: LineId,
+    ticked: &BTreeSet<ItemId>,
+) -> Checked<()> {
+    let connection = tx.connection();
+    let mut status = connection
+        .prepare_cached(
+            "UPDATE items SET not_for_loan = ?2, row_version = row_version + 1 WHERE id = ?1",
+        )
+        .map_err(storage)?;
+    let mut moved = connection
+        .prepare_cached("UPDATE order_line_items SET line_id = ?2 WHERE item_id = ?1")
+        .map_err(storage)?;
+    for item in ticked {
+        let current: i64 = connection
+            .query_row(
+                "SELECT not_for_loan FROM items WHERE id = ?1",
+                [item.0],
+                |row| row.get(0),
+            )
+            .map_err(storage)?;
+        status
+            .execute(params![
+                item.0,
+                receipt.item_status.status_after(current, ON_ORDER)
+            ])
+            .map_err(storage)?;
+        moved
+            .execute(params![item.0, received.0])
+            .map_err(storage)?;
+    }
+    let day = receipt.received_on.to_string();
+    connection
+        .execute(
+            "UPDATE items SET price_cents = ?2, replacement_price_cents = ?3, acquired_on = ?4,
+                 last_seen = ?4, row_version = row_version + 1
+             WHERE id IN (SELECT item_id FROM order_line_items WHERE line_id = ?1)",
+            params![
+                received.0,
+                priced.typed.cents(),
+                receipt.replacement.cents(),
+                day
+            ],
+        )
+        .map_err(storage)?;
+    Ok(())
 }
 
 /// Stores the receipt of `line`: its day, invoice, tax rate and value on receiving, and

@@ -851,6 +851,8 @@ fn received_line(data: &Path, vendor: VendorId) {
                 replacement: ten,
                 note: String::new(),
                 rounding: PriceRounding::Exact,
+                items: Vec::new(),
+                item_status: elzevir_domain::acquisitions::receipt::ItemStatusChange::Available,
             }),
         )
         .unwrap();
@@ -1087,4 +1089,103 @@ fn the_receipt_form_receives_the_copies_left() {
     assert!(body(&page).contains("No line of this vendor waits to be received."));
     assert!(body(&page).contains(">50.00<"), "{}", body(&page));
     assert_status(&get(address, &receiver, &form_path), 404);
+}
+
+#[test]
+fn the_receipt_form_ticks_the_items_that_came() {
+    let data = tempfile::tempdir().unwrap();
+    let vendor = library(data.path());
+    received_line(data.path(), vendor);
+    rusqlite::Connection::open(data.path().join("elzevir.db"))
+        .unwrap()
+        .execute_batch(
+            "INSERT OR IGNORE INTO branches (id, name) VALUES (1, 'Central');
+             INSERT OR IGNORE INTO circulation_policies (id, name) VALUES (1, 'Empréstimo');
+             INSERT INTO items (id, instance_id, home_branch, holding_branch, policy_id,
+                 barcode, not_for_loan)
+                 VALUES (21, 10, 1, 1, 1, 'A21', -1), (22, 10, 1, 1, 1, NULL, -1),
+                        (23, 10, 1, 1, 1, 'A23', -1);
+             INSERT INTO order_line_items (item_id, line_id) VALUES (21, 1), (22, 1), (23, 1);",
+        )
+        .unwrap();
+    let (_server, address) = start(data.path());
+    let form_path = format!("{LIST}/1/receber/1");
+    let receiver = sign_in(address, "recebe");
+    let form = get(address, &receiver, &form_path);
+    assert_status(&form, 200);
+    let shown = body(&form);
+    // Three copies wait: the three Items on order are ticked.
+    for fact in [
+        "Items that came",
+        "name=\"item\" value=\"21\" checked",
+        "name=\"item\" value=\"22\" checked",
+        "name=\"item\" value=\"23\" checked",
+        "A21 (Central)",
+        "Item 22, no barcode (Central)",
+    ] {
+        assert!(shown.contains(fact), "{fact}: {shown}");
+    }
+    let token = csrf(shown);
+    let fields = |copies: &str, items: &[&str]| {
+        let mut fields = vec![
+            ("csrf", token.clone()),
+            ("versao_linha", "2".to_owned()),
+            ("versao_nota", "1".to_owned()),
+            ("exemplares", copies.to_owned()),
+            ("dia", "2027-01-09".to_owned()),
+            ("fundo", "1".to_owned()),
+            ("preco", "12.345".to_owned()),
+            ("imposto", "0".to_owned()),
+            ("reposicao", "20".to_owned()),
+        ];
+        fields.extend(items.iter().map(|item| ("item", (*item).to_owned())));
+        fields
+    };
+    let posted = |fields: Vec<(&'static str, String)>| {
+        let borrowed: Vec<(&str, &str)> = fields
+            .iter()
+            .map(|(name, value)| (*name, value.as_str()))
+            .collect();
+        post(address, &receiver, &form_path, &borrowed)
+    };
+    let one_short = posted(fields("2", &["23"]));
+    assert_status(&one_short, 422);
+    let refused = body(&one_short);
+    assert!(
+        refused.contains("Tick as many Items as the copies received"),
+        "{refused}"
+    );
+    assert!(
+        refused.contains("name=\"item\" value=\"23\" checked"),
+        "the ticks stay"
+    );
+    assert!(
+        !refused.contains("name=\"item\" value=\"21\" checked"),
+        "{refused}"
+    );
+
+    let done = posted(fields("2", &["21", "23"]));
+    assert_status(&done, 303);
+    let items: Vec<(i64, i64, Option<i64>, Option<String>)> =
+        rusqlite::Connection::open(data.path().join("elzevir.db"))
+            .unwrap()
+            .prepare(
+                "SELECT i.id, i.not_for_loan, i.price_cents, i.acquired_on
+                 FROM items i JOIN order_line_items o ON o.item_id = i.id
+                 WHERE o.line_id <> 1 ORDER BY i.id",
+            )
+            .unwrap()
+            .query_map([], |row| {
+                Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?))
+            })
+            .unwrap()
+            .collect::<Result<_, _>>()
+            .unwrap();
+    // The two Items ticked left the line with the copies received, available, at the
+    // price typed rounded to the cent.
+    let came = |id| (id, 0, Some(1_235), Some("2027-01-09".to_owned()));
+    assert_eq!(items, [came(21), came(23)]);
+    let form = get(address, &receiver, &form_path);
+    assert!(body(&form).contains("name=\"item\" value=\"22\" checked"));
+    assert!(!body(&form).contains("value=\"21\""));
 }
