@@ -30,3 +30,10 @@ dialog instead of zero. The staff smoke script already exercises the
 guided modes, so extend it via an isolated second tab. Checked its path
 for overlaps as well. Next invalidate all guidance on 401/403 and reject
 unexpected link destinations before showing a reply.
+
+## Implementation after 9b70adf36
+The unchanged test server with the revised browser asset passed sign-in
+and guidance checks in English and a narrow Brazilian Portuguese window.
+Discard the current dialog on a denied submission. Limit navigation to
+the expected staff and public search destinations. Recheck the compiled
+assets, workspace and CI.
