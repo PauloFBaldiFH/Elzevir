@@ -62,6 +62,16 @@ export async function checkGuidance(page, base, signOut) {
   const values = await status.locator("li bdi").allTextContents();
   assert.equal(values.length, 5);
   assert.deepEqual(values.slice(0, 4), ["Mira", "North", "Porto", "Tides"]);
+  const eight = 'pessoa ou família “Vale” instituição “North” de “Mira” sobre “Rivers” editora “East” série “Tides” com título “Water” evento “Forum”';
+  await submit(filters, eight + " desde 1998", 200);
+  await preview.waitFor();
+  const names = new URL(await preview.getAttribute("href"), base).searchParams;
+  assert.deepEqual(["in", "in2", "in8", "q8", "year_from"].map(key => names.get(key)),
+    ["person", "organization", "meeting", "Forum", "1998"]);
+  assert.equal(await status.locator("li").count(), 9);
+  await submit(filters, eight + ' publicadas em “Porto”', 422);
+  await status.filter({ hasText: await form.getAttribute("data-unsupported") }).waitFor();
+  assert.equal(await form.locator("a[href], li").count(), 0);
   await submit(filters, 'by "Mira" after 2999', 422);
   await status.filter({ hasText: await form.getAttribute("data-unsupported") }).waitFor();
   assert.equal(await form.locator("a[href], li").count(), 0);
