@@ -37,3 +37,8 @@ and guidance checks in English and a narrow Brazilian Portuguese window.
 Discard the current dialog on a denied submission. Limit navigation to
 the expected staff and public search destinations. Recheck the compiled
 assets, workspace and CI.
+
+## Documentation after dbfcd71e9
+Added operating instructions and documented the session check boundary.
+The new #1217 changes separate report files. Verify the compiled asset,
+both locales and independent report help before marking ready.
