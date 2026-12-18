@@ -238,3 +238,48 @@ INSERT INTO `user_permissions` VALUES (2,15,'receive_serials'),(2,15,'claim_seri
         [("2".to_owned(), Unexplained::Field("claim_serials"))]
     );
 }
+
+#[test]
+fn the_verifier_compares_the_acquisitions_permissions_of_each_account() {
+    use elzevir_app::koha_verify::{Unexplained, acquisition_permissions};
+
+    // koha-verification.md, item 32: 1 superlibrarian, 2 with three acquisitions
+    // sub-permissions and suggestions, 3 with the whole acquisitions module (bit 11).
+    let dump = "CREATE TABLE `borrowers` (`borrowernumber` int, `cardnumber` varchar(32), \
+         `surname` text, `branchcode` varchar(10), `categorycode` varchar(10), \
+         `password` varchar(60), `flags` bigint, `userid` varchar(75));
+INSERT INTO `borrowers` VALUES
+ (1,'S1','Fictícia','CTR','STAFF',NULL,1,'chefe'),
+ (2,'S2','Fictícia','CTR','STAFF',NULL,4,'compras.um'),
+ (3,'S3','Fictícia','CTR','STAFF',NULL,2052,'compras.dois');
+CREATE TABLE `user_permissions` (`borrowernumber` int, `module_bit` int, `code` varchar(64));
+INSERT INTO `user_permissions` VALUES (2,11,'order_manage'),(2,11,'order_receive'),\
+(2,11,'edit_invoices'),(2,12,'suggestions_manage');
+";
+    let plan = plan(
+        dump.as_bytes(),
+        date(2026, 12, 18),
+        &TimeZone::get("America/Sao_Paulo").unwrap(),
+    )
+    .unwrap();
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("elzevir.db");
+    let store = ElzevirStore::open(&path, &StoreConfig::default(), ElzevirHandler).unwrap();
+    migrate(&store, &plan);
+    let check = acquisition_permissions(&plan, &store.koha_footprint().unwrap());
+    assert_eq!((check.in_dump, check.arrived), (3, 3));
+    assert!(check.unexplained.is_empty(), "{check:?}");
+
+    // An account that lost a permission Koha gave it is a difference, by borrowernumber.
+    let db = rusqlite::Connection::open(path).unwrap();
+    db.execute(
+        "DELETE FROM staff_permissions WHERE permission = ?1 AND staff_id =
+             (SELECT id FROM staff_accounts WHERE login = 'compras.um')",
+        [Permission::ReceiveOrders.as_str()],
+    )
+    .unwrap();
+    assert_eq!(
+        acquisition_permissions(&plan, &store.koha_footprint().unwrap()).unexplained,
+        [("2".to_owned(), Unexplained::Field("order_receive"))]
+    );
+}

@@ -143,7 +143,9 @@ pub struct NoticeText {
 }
 
 /// Why a text is refused.
-#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error, Serialize, Deserialize)]
+#[derive(
+    Debug, Clone, PartialEq, Eq, PartialOrd, Ord, thiserror::Error, Serialize, Deserialize,
+)]
 pub enum NoticeTextError {
     /// The subject or the body is empty.
     #[error("the subject and the body must not be empty")]
