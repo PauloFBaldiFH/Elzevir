@@ -1004,6 +1004,7 @@ const MIGRATIONS: &[&str] = &[
     include_str!("order_line_receipts.sql"),
     include_str!("basket_groups.sql"),
     include_str!("invoice_index.sql"),
+    include_str!("order_line_subscriptions.sql"),
 ];
 
 /// The migration that creates `match_keys`.
