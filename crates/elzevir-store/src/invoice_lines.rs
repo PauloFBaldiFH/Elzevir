@@ -7,7 +7,10 @@ use std::collections::BTreeMap;
 use elzevir_app::baskets::BasketId;
 use elzevir_app::invoices::InvoiceId;
 use elzevir_app::order_lines::LineId;
-use elzevir_app::order_receipts::{AwaitingLine, InvoiceLine, OrderedItem, ReceiptCount};
+use elzevir_app::order_receipts::{
+    AwaitingLine, InvoiceLine, LineSuggestion, OrderedItem, ReceiptCount,
+};
+use elzevir_app::suggestion_worklist::WorklistPatron;
 use elzevir_app::vendors::VendorId;
 use elzevir_domain::acquisitions::amount::Amount;
 use elzevir_domain::acquisitions::basket::ItemsMade;
@@ -17,6 +20,7 @@ use elzevir_domain::acquisitions::order_price::Taxed;
 use elzevir_domain::acquisitions::rate::TaxRate;
 use elzevir_domain::catalog::IdentifierKind;
 use elzevir_domain::catalog::{InstanceId, ItemId};
+use elzevir_domain::patron::PatronId;
 use rusqlite::types::Type;
 use rusqlite::{Connection, Row};
 
@@ -176,6 +180,41 @@ pub(crate) fn ordered_items(
             })
         })?
         .collect()
+}
+
+/// The suggestion line `line` was ordered for, with its reader (receiving item 18).
+pub(crate) fn line_suggestion(
+    connection: &Connection,
+    line: LineId,
+) -> Result<Option<LineSuggestion>, rusqlite::Error> {
+    let Some((id, status)) = crate::order_receipts::linked_suggestion(connection, line)? else {
+        return Ok(None);
+    };
+    connection
+        .query_row(
+            "SELECT s.title, p.id, p.surname, p.first_name, p.cardnumber
+             FROM suggestions s LEFT JOIN patrons p ON p.id = s.patron_id
+             WHERE s.id = ?1",
+            [id.0],
+            |row| {
+                let reader = match row.get::<_, Option<i64>>(1)? {
+                    Some(patron) => Some(WorklistPatron {
+                        id: PatronId(patron),
+                        surname: row.get(2)?,
+                        first_name: row.get(3)?,
+                        card: row.get(4)?,
+                    }),
+                    None => None,
+                };
+                Ok(LineSuggestion {
+                    id,
+                    title: row.get(0)?,
+                    status,
+                    reader,
+                })
+            },
+        )
+        .map(Some)
 }
 
 /// What each of `invoices` received: its records, each counted once, and its copies,

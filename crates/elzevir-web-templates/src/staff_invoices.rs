@@ -338,8 +338,29 @@ pub struct StaffReceipt<'a> {
     /// The fields of the Items made on receiving, when the basket makes them then
     /// (receiving item 17).
     pub made: Option<OrderLineItems>,
+    /// The suggestion the line was ordered for (receiving item 18).
+    pub suggestion: Option<ReceiptSuggestion>,
     /// The field a refusal names, or empty.
     pub refused_field: String,
+}
+
+/// The suggestion a receipt makes available, on the receipt form (receiving item 18).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ReceiptSuggestion {
+    /// What the reader asked for.
+    pub title: String,
+    /// The suggestion's page.
+    pub link: String,
+    /// The reader, with the card number, while the record has one.
+    pub reader: Option<String>,
+    /// Whether it is available already, so the receipt sends no notice.
+    pub available: bool,
+    /// The library's staff reasons, the one chosen selected.
+    pub reasons: Vec<BasketChoice>,
+    /// Whether "other" is chosen.
+    pub other: bool,
+    /// The reason typed under "other".
+    pub typed: String,
 }
 
 impl StaffReceipt<'_> {

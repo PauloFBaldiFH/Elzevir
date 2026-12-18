@@ -29,6 +29,15 @@
     <p class="form-hint">{{ t.get("receipt-items-hint") }}</p>
     <div class="vendor-contact-flags">{% for item in items %}<label class="currency-check"><input type="checkbox" name="item" value="{{ item.value }}"{% if item.selected %} checked{% endif %}><span>{{ item.label }}</span></label>{% endfor %}</div>
   </fieldset>{% endif %}
+  {% if let Some(suggestion) = suggestion %}<fieldset class="vendor-methods receipt-suggestion"{% if refused("suggestion_reason") %} aria-invalid="true"{% endif %}>
+    <legend>{{ t.get("receipt-suggestion-title") }}</legend>
+    <p><a class="currency-link" href="{{ suggestion.link }}">{{ suggestion.title }}</a>{% if let Some(reader) = suggestion.reader %} · {{ reader }}{% endif %}</p>
+    <p class="form-hint">{% if suggestion.available %}{{ t.get("receipt-suggestion-available") }}{% else %}{{ t.get("receipt-suggestion-hint") }}{% endif %}</p>
+    <div class="currency-fields">
+      <label class="currency-field"><span>{{ t.get("receipt-suggestion-reason") }}</span><select name="motivo"><option value="">{{ t.get("worklist-reason-keep") }}</option>{% for reason in suggestion.reasons %}<option value="{{ reason.value }}"{% if reason.selected %} selected{% endif %}>{{ reason.label }}</option>{% endfor %}<option value="outro"{% if suggestion.other %} selected{% endif %}>{{ t.get("worklist-reason-other") }}</option></select></label>
+      <label class="currency-field"><span>{{ t.get("worklist-reason-typed") }}</span><input type="text" name="outro_motivo" maxlength="100" value="{{ suggestion.typed }}"{% if refused("suggestion_reason") %} aria-invalid="true"{% endif %}></label>
+    </div>
+  </fieldset>{% endif %}
   {% if let Some(items) = made %}<fieldset class="receive-items order-line-items">
     <legend>{{ t.get("receipt-made-title") }}</legend>
     <p class="muted receive-hint">{{ t.get("receipt-made-hint") }}</p>

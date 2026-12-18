@@ -15,8 +15,9 @@ use elzevir_app::commands::WriteRefusal;
 use elzevir_app::order_line_items::{ItemsRefusal, LineCopies, ON_ORDER, OrderItems};
 use elzevir_app::order_lines::LineChangeRefusal;
 use elzevir_app::order_receipts::{
-    LineReceipt, MAX_RECEIPT_NOTE, ReceiptPrice, Received, ticked_items,
+    LineReceipt, MAX_RECEIPT_NOTE, ReceiptPrice, Received, SuggestionReceived, ticked_items,
 };
+use elzevir_app::purchase_suggestions::{MAX_REASON_CHARS, SuggestionId};
 use elzevir_app::staff::StaffId;
 use elzevir_app::vendors::VendorId;
 use elzevir_domain::acquisitions::amount::Amount;
@@ -32,11 +33,13 @@ use elzevir_domain::acquisitions::receiving_price::{
     receiving_tax_value,
 };
 use elzevir_domain::catalog::{InstanceId, ItemId};
+use elzevir_domain::suggestion::SuggestionStatus;
 use rusqlite::{Connection, OptionalExtension, params};
 
 use crate::catalog::record_changed;
 use crate::invoices::{Checked, refused, storage};
 use crate::order_line_items::make_received;
+use crate::suggestion_worklist::set_status;
 use crate::{CommandFailed, WriteTx};
 
 /// What a receipt reads of the line, its basket and its vendor.
@@ -73,6 +76,14 @@ pub(crate) fn receive(tx: &WriteTx<'_>, receipt: &LineReceipt) -> Checked<Invoic
     let connection = tx.connection();
     if receipt.note.trim().chars().count() > MAX_RECEIPT_NOTE {
         return Err(refused(InvoiceChangeRefusal::NoteTooLong));
+    }
+    if receipt.suggestion.as_ref().is_some_and(|suggestion| {
+        suggestion
+            .reason
+            .as_deref()
+            .is_some_and(|reason| reason.trim().chars().count() > MAX_REASON_CHARS)
+    }) {
+        return Err(refused(InvoiceChangeRefusal::SuggestionReasonTooLong));
     }
     let invoice = crate::invoices::current(connection, receipt.invoice, receipt.invoice_version)?;
     if invoice.state.closed_on().is_some() {
@@ -112,6 +123,9 @@ pub(crate) fn receive(tx: &WriteTx<'_>, receipt: &LineReceipt) -> Checked<Invoic
             .map_err(items_refused)?;
     }
     receive_items(tx, receipt, &priced, received, &ticked)?;
+    if let Some(received) = &receipt.suggestion {
+        make_available(connection, tx.actor(), receipt.line, received)?;
+    }
     if let Some(instance) = line.instance
         && (!on_order.is_empty() || made.is_some())
     {
@@ -396,6 +410,63 @@ fn items_refused(failed: CommandFailed<WriteRefusal>) -> CommandFailed<WriteRefu
         }
         other => other,
     }
+}
+
+/// The suggestion `line` was ordered for, or the line it was split from, with its
+/// status (item 18).
+pub(crate) fn linked_suggestion(
+    connection: &Connection,
+    line: LineId,
+) -> rusqlite::Result<Option<(SuggestionId, SuggestionStatus)>> {
+    let found: Option<(i64, String)> = connection
+        .query_row(
+            "SELECT s.id, s.status FROM order_line_suggestions l
+             JOIN suggestions s ON s.id = l.suggestion_id
+             WHERE l.line_id = ?1
+                OR l.line_id = (SELECT parent_id FROM order_line_receipts WHERE line_id = ?1)
+             ORDER BY l.line_id = ?1 DESC LIMIT 1",
+            [line.0],
+            |row| Ok((row.get(0)?, row.get(1)?)),
+        )
+        .optional()?;
+    found
+        .map(|(id, status)| {
+            SuggestionStatus::from_name(&status)
+                .map(|status| (SuggestionId(id), status))
+                .ok_or_else(|| conversion(1, &status))
+        })
+        .transpose()
+}
+
+/// Sets the suggestion line `line` was ordered for to available, with the reason given,
+/// and queues the reader's "available" notice, unless it is available already (item
+/// 18).
+///
+/// Koha: `ModReceiveOrder` sets the suggestion of the same record available, whatever
+/// its status; the Elzevir sets the line's (deviation, item 18). `finishreceive.pl` then
+/// gives it the reason.
+fn make_available(
+    connection: &Connection,
+    actor: Option<i64>,
+    line: LineId,
+    received: &SuggestionReceived,
+) -> Checked<()> {
+    let Some(found) = linked_suggestion(connection, line).map_err(storage)? else {
+        return Ok(());
+    };
+    let reason = received
+        .reason
+        .as_deref()
+        .map(str::trim)
+        .filter(|reason| !reason.is_empty());
+    set_status(
+        connection,
+        actor,
+        &[found],
+        (SuggestionStatus::Available, reason, None),
+        &received.at,
+    )
+    .map_err(storage)
 }
 
 /// The Items of `line` still on order, by Item (item 16).

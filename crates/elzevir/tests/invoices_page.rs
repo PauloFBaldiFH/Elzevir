@@ -854,6 +854,7 @@ fn received_line(data: &Path, vendor: VendorId) {
                 items: Vec::new(),
                 item_status: elzevir_domain::acquisitions::receipt::ItemStatusChange::Available,
                 made: elzevir_app::order_line_items::OrderItems::Unchecked,
+                suggestion: None,
             })),
         )
         .unwrap();
@@ -1270,4 +1271,74 @@ fn the_receipt_form_makes_the_items_of_a_basket_that_makes_them_on_receiving() {
         )
     };
     assert_eq!(items, [made("R100"), made("R101")]);
+}
+
+#[test]
+fn the_receipt_form_makes_the_line_s_suggestion_available() {
+    let data = tempfile::tempdir().unwrap();
+    let vendor = library(data.path());
+    received_line(data.path(), vendor);
+    rusqlite::Connection::open(data.path().join("elzevir.db"))
+        .unwrap()
+        .execute_batch(
+            "INSERT OR IGNORE INTO branches (id, name) VALUES (1, 'Central');
+             INSERT INTO patron_categories (id, name, enrolment_months)
+                 VALUES (91, 'Leitores fictícios', 12);
+             INSERT INTO patrons (id, cardnumber, surname, first_name, branch_id, category_id,
+                 enrolled, expires)
+                 VALUES (91, 'FIC0091', 'Fictícia', 'Lia', 1, 91, '2026-01-01', '2028-01-01');
+             INSERT INTO suggestions (id, patron_id, title, status, suggested_on)
+                 VALUES (7, 91, 'Romance fictício', 'ordered', '2026-12-01');
+             INSERT INTO order_line_suggestions (line_id, suggestion_id) VALUES (1, 7);",
+        )
+        .unwrap();
+    let (_server, address) = start(data.path());
+    let form_path = format!("{LIST}/1/receber/1");
+    let receiver = sign_in(address, "recebe");
+    let form = get(address, &receiver, &form_path);
+    assert_status(&form, 200);
+    let shown = body(&form);
+    for fact in [
+        "Purchase suggestion",
+        "href=\"/equipe/aquisicao/sugestoes/7\"",
+        "Lia Fictícia (card FIC0091)",
+        "sends the reader the",
+    ] {
+        assert!(shown.contains(fact), "{fact}: {shown}");
+    }
+    let token = csrf(shown);
+    let done = post(
+        address,
+        &receiver,
+        &form_path,
+        &[
+            ("csrf", token.as_str()),
+            ("versao_linha", "2"),
+            ("versao_nota", "1"),
+            ("exemplares", "1"),
+            ("dia", "2027-01-09"),
+            ("fundo", "1"),
+            ("preco", "10"),
+            ("imposto", "0"),
+            ("reposicao", "10"),
+            ("motivo", "outro"),
+            ("outro_motivo", "Chegou o exemplar"),
+        ],
+    );
+    assert_status(&done, 303);
+    let (status, reason): (String, Option<String>) =
+        rusqlite::Connection::open(data.path().join("elzevir.db"))
+            .unwrap()
+            .query_row(
+                "SELECT status, staff_reason FROM suggestions WHERE id = 7",
+                [],
+                |row| Ok((row.get(0)?, row.get(1)?)),
+            )
+            .unwrap();
+    assert_eq!(
+        (status.as_str(), reason.as_deref()),
+        ("available", Some("Chegou o exemplar"))
+    );
+    let form = get(address, &receiver, &form_path);
+    assert!(body(&form).contains("available already"), "{}", body(&form));
 }

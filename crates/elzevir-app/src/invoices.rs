@@ -238,6 +238,9 @@ pub enum InvoiceChangeRefusal {
     /// An Item ticked is not one of the line's Items still on order (item 16).
     #[error("item {} is not on order on this line", .0.0)]
     ItemNotOnLine(elzevir_domain::catalog::ItemId),
+    /// The reason given to the suggestion is longer than 100 characters (item 18).
+    #[error("the suggestion's reason takes at most 100 characters")]
+    SuggestionReasonTooLong,
     /// The Items made on receiving are refused (item 17).
     #[error("the Items made on receiving are refused: {0:?}")]
     Items(crate::order_line_items::ItemsRefusal),
@@ -275,6 +278,7 @@ impl InvoiceChangeRefusal {
             Self::NotForeign => "receipt-error-not-foreign",
             Self::ItemsTicked { .. } => "receipt-error-items-ticked",
             Self::ItemNotOnLine(_) => "receipt-error-item-not-on-line",
+            Self::SuggestionReasonTooLong => "receipt-error-suggestion-reason",
             Self::Items(crate::order_line_items::ItemsRefusal::Missing) => "receipt-items-missing",
             Self::Items(crate::order_line_items::ItemsRefusal::NotNow) => "receipt-items-not-now",
             Self::Items(refusal) => refusal.message_key(),
@@ -472,6 +476,16 @@ pub trait Invoices: Send + Sync {
         &self,
         line: LineId,
     ) -> Result<Vec<crate::order_receipts::OrderedItem>, InvoicesError>;
+
+    /// The suggestion line `line` was ordered for, or the line it was split from, if any
+    /// (receiving item 18).
+    ///
+    /// # Errors
+    /// [`InvoicesError::Unavailable`] when storage fails.
+    fn line_suggestion(
+        &self,
+        line: LineId,
+    ) -> Result<Option<crate::order_receipts::LineSuggestion>, InvoicesError>;
 
     /// What each of `invoices` received, for those with any receipt (item 9, receiving
     /// item 19).
