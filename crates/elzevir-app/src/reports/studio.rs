@@ -44,6 +44,8 @@ pub enum Predicate {
     HasAnyLanguage(String),
     /// Whether a direct outgoing link points to any listed Work ID.
     HasAnyRelatedWork(String),
+    /// Whether any outgoing link has one of the listed relationship codes.
+    HasAnyRelationKind(String),
     /// Target Work ID and relationship code required on one outgoing link.
     HasWorkRelation([String; 2]),
     /// Both children are true.
@@ -95,6 +97,12 @@ impl Predicate {
                 source.inventory()?,
                 WorkRelation::WorkLink,
                 &pair.join(", "),
+                operands,
+            )?,
+            Self::HasAnyRelationKind(list) => MembershipOperand::sql(
+                source.inventory()?,
+                WorkRelation::RelationKind,
+                list,
                 operands,
             )?,
             Self::HasAnyRelatedWork(list) => MembershipOperand::sql(

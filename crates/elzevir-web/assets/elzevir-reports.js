@@ -410,7 +410,7 @@
         caption.append(input);
         region.append(caption);
         const choices = labels.querySelector('[data-choices-for="' + field + '"]');
-        if (single && choices) namedOperand(region, input, choices, update);
+        if (choices) namedOperand(region, input, choices, update);
         // Keep focus and make one undo step for this editing session.
         let edited = false;
         input.addEventListener("blur", () => {edited = false;});
