@@ -813,6 +813,15 @@ impl OrderLines for ElzevirStore {
             .map_err(|error: rusqlite::Error| unavailable(&error))
     }
 
+    fn found_lines(
+        &self,
+        ids: &[LineId],
+    ) -> Result<Vec<elzevir_app::order_lines::FoundLine>, LinesError> {
+        self.readers()
+            .read(|connection| crate::order_line_index::found(connection, ids))
+            .map_err(|error: rusqlite::Error| unavailable(&error))
+    }
+
     fn cancel_reasons(
         &self,
     ) -> Result<Vec<elzevir_app::order_cancellations::CancelReason>, LinesError> {
