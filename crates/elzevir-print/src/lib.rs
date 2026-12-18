@@ -19,8 +19,8 @@ use std::sync::Arc;
 use elzevir_app::citation::CatalogCard;
 use elzevir_app::print_settings::LibraryImageId;
 use elzevir_app::printing::{
-    CardArt, CardTexts, LabelPrinter, MAX_CARDS, MAX_LABELS, PatronCard, PrintError, Printer,
-    Receipt, SpineLabel,
+    CardArt, CardTexts, GroupOrder, LabelPrinter, MAX_CARDS, MAX_GROUP_ORDER_LINES, MAX_LABELS,
+    PatronCard, PrintError, Printer, Receipt, SpineLabel,
 };
 use elzevir_domain::card_design::CardPlan;
 use elzevir_domain::label_design::{Measure, Plan};
@@ -47,6 +47,9 @@ pub const RECEIPTS: &str = include_str!("../templates/receipts.typ");
 
 /// The catalog card template built into the binary.
 pub const CATALOG_CARD: &str = include_str!("../templates/catalog-card.typ");
+
+/// The basket group order template built into the binary.
+pub const BASKET_GROUP_ORDER: &str = include_str!("../templates/basket-group-order.typ");
 
 /// The library's own templates; each one absent is the built-in one.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -170,6 +173,17 @@ impl Printer for TypstPrinter {
 
     fn catalog_card(&self, card: &CatalogCard) -> Result<Vec<u8>, PrintError> {
         self.render(&self.catalog_card, &json!({ "card": card }))
+    }
+
+    fn basket_group_order(&self, order: &GroupOrder) -> Result<Vec<u8>, PrintError> {
+        let count = order.baskets.iter().map(|basket| basket.lines.len()).sum();
+        if count > MAX_GROUP_ORDER_LINES {
+            return Err(PrintError::TooMany {
+                count,
+                max: MAX_GROUP_ORDER_LINES,
+            });
+        }
+        self.render(BASKET_GROUP_ORDER, &json!({ "order": order }))
     }
 }
 
@@ -454,6 +468,55 @@ mod tests {
             ..receipt
         };
         assert!(TypstPrinter::default().receipt(&bare).is_ok());
+    }
+
+    #[test]
+    fn a_basket_group_order_is_typeset_with_its_baskets_and_lines() {
+        use elzevir_app::printing::{GroupOrderBasket, GroupOrderLine, GroupOrderTexts};
+        let line = |title: &str| GroupOrderLine {
+            title: title.to_owned(),
+            isbn: "9788535914849".to_owned(),
+            quantity: "2".to_owned(),
+            price: "R$ 45,90".to_owned(),
+            total: "R$ 91,80".to_owned(),
+        };
+        let order = GroupOrder {
+            title: "Pedido · Remessa de março".to_owned(),
+            day: "17/12/2026".to_owned(),
+            vendor: "Livraria Fictícia".to_owned(),
+            billing: Some("Biblioteca Central".to_owned()),
+            delivery: Some("Rua Fictícia, 100".to_owned()),
+            comment: Some("Entregar de manhã".to_owned()),
+            baskets: vec![GroupOrderBasket {
+                name: "Cesta de março".to_owned(),
+                lines: vec![line("Romance fictício"), line("Poemas imaginários")],
+                total: "R$ 183,60".to_owned(),
+            }],
+            total: "R$ 183,60".to_owned(),
+            texts: GroupOrderTexts::default(),
+        };
+        let pdf = TypstPrinter::default().basket_group_order(&order).unwrap();
+        assert!(pdf.starts_with(b"%PDF-"));
+        assert!(String::from_utf8_lossy(&pdf).contains("/Count 1"));
+        let bare = GroupOrder {
+            billing: None,
+            delivery: None,
+            comment: None,
+            baskets: Vec::new(),
+            ..order
+        };
+        assert!(TypstPrinter::default().basket_group_order(&bare).is_ok());
+        let crowded = GroupOrder {
+            baskets: vec![GroupOrderBasket {
+                lines: vec![line("Romance"); MAX_GROUP_ORDER_LINES + 1],
+                ..GroupOrderBasket::default()
+            }],
+            ..bare
+        };
+        assert!(matches!(
+            TypstPrinter::default().basket_group_order(&crowded),
+            Err(PrintError::TooMany { .. })
+        ));
     }
 
     #[test]

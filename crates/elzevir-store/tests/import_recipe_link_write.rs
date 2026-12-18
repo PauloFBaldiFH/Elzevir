@@ -8,6 +8,7 @@
 )]
 
 use elzevir_app::commands::{StaffCommand, WriteCommand, WriteOutput};
+use elzevir_app::export::{ExportOptions, export_marc21};
 use elzevir_app::import::joint_catalog::{Checkpoint, Page as Window};
 use elzevir_app::import::recipe::{
     Engine, Recipe,
@@ -15,6 +16,7 @@ use elzevir_app::import::recipe::{
     write::{Choice, Lineage, Page, Refusal, Review},
 };
 use elzevir_app::staff::{Permission, StaffId};
+use elzevir_marc::{Limits, MarcReader};
 use elzevir_store::{ElzevirHandler, ElzevirStore, StoreConfig, review_recipe_page};
 use serde_json::json;
 
@@ -182,6 +184,12 @@ fn links_are_written_and_a_second_import_reads_them_back_the_same() {
     let (review, page) = library.review("first", rows(&[DOM_CASMURRO])).unwrap();
     assert_eq!(review.counts.new, 1);
     assert_eq!(review.sample[0].contributions.len(), 2);
+    let tallies: Vec<_> = review
+        .links
+        .iter()
+        .map(|tally| (tally.index, tally.links))
+        .collect();
+    assert_eq!(tallies, [(1, 2), (2, 2), (3, 1)], "links per mapping");
     assert!(matches!(
         library.write(page).unwrap(),
         WriteOutput::RecipeImported { created: 1, .. }
@@ -240,5 +248,49 @@ fn a_title_with_a_refused_link_row_cannot_be_confirmed() {
     assert!(
         library.write(page).is_err(),
         "a page with a refused title is not written"
+    );
+}
+
+/// The exported record's fields with `tag`, as text: indicators, then each
+/// subfield as `$` and its code and value.
+fn fields(marc: &[u8], tag: &str) -> Vec<String> {
+    let mut reader = MarcReader::new(marc, Limits::default());
+    let record = reader.next_record().unwrap().unwrap();
+    record
+        .fields()
+        .filter(|field| field.tag().to_string() == tag)
+        .map(|field| {
+            String::from_utf8_lossy(field.raw())
+                .trim_end_matches('\u{1e}')
+                .replace('\u{1f}', "$")
+        })
+        .collect()
+}
+
+#[test]
+fn written_links_export_as_main_and_added_entries_subjects_and_place() {
+    let library = library();
+    let (_, page) = library.review("first", rows(&[DOM_CASMURRO])).unwrap();
+    library.write(page).unwrap();
+    let mut marc = Vec::new();
+    export_marc21(&library.store, &mut marc, &ExportOptions::default()).unwrap();
+
+    let main = fields(&marc, "100");
+    assert_eq!(main.len(), 1, "{main:?}");
+    assert!(main[0].contains("$aAssis, Machado de"), "{main:?}");
+    assert!(main[0].contains("$4aut"), "{main:?}");
+    let added = fields(&marc, "700");
+    assert_eq!(added.len(), 1, "{added:?}");
+    assert!(added[0].contains("$aSilva, J."), "{added:?}");
+    assert!(added[0].contains("$eilustrador"), "{added:?}");
+    let subjects = fields(&marc, "653");
+    assert_eq!(subjects.len(), 2, "{subjects:?}");
+    assert!(subjects[0].contains("$aRomance brasileiro"), "{subjects:?}");
+    assert!(subjects[1].contains("$aCiúme"), "{subjects:?}");
+    let publication: Vec<String> = [fields(&marc, "260"), fields(&marc, "264")].concat();
+    assert_eq!(publication.len(), 1, "{publication:?}");
+    assert!(
+        publication[0].contains("$aRio de Janeiro"),
+        "{publication:?}"
     );
 }

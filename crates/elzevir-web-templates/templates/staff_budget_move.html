@@ -1,0 +1,61 @@
+{% extends "staff_base.html" %}
+{% block scope %}{% endblock %}
+{% block title %}{{ t.get("budget-move-title") }}: {{ original }}{% endblock %}
+{% block content %}
+<div class="currencies budgets">
+<p><a class="currency-link" href="/equipe/aquisicao/orcamentos">{{ t.get("budget-copy-back") }}</a></p>
+<h1>{{ t.get("budget-move-title") }}: {{ original }}</h1>
+<p class="form-hint">{{ t.get("budget-move-hint") }}</p>
+{% for notice in notices %}<p class="codes-alert{% if notice.refused %} codes-refused{% endif %}" role="{% if notice.refused %}alert{% else %}status{% endif %}">{{ notice.text }}</p>{% endfor %}
+{% match report %}{% when Some(rows) %}
+<section aria-labelledby="budget-move-report-title">
+  <h2 id="budget-move-report-title">{{ t.get("budget-move-report") }}</h2>
+  <table class="currency-table">
+    <thead><tr><th scope="col">{{ t.get("budget-move-fund") }}</th><th scope="col">{{ t.get("budget-move-lines") }}</th><th scope="col">{{ t.get("budget-move-added") }}</th></tr></thead>
+    <tbody>
+    {% for row in rows %}
+    <tr>
+      <th scope="row">{{ row.code }}</th>
+      {% if row.matched %}
+      <td class="currency-rate">{{ row.lines }}</td>
+      <td class="currency-rate">{{ row.added }}</td>
+      {% else %}
+      <td colspan="2"><span class="currency-name">{{ t.get("budget-move-no-match") }}</span></td>
+      {% endif %}
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</section>
+{% when None %}{% endmatch %}
+<section class="currency-form" aria-labelledby="budget-move-form-title">
+  <h2 id="budget-move-form-title">{{ t.get("budget-move-form") }}</h2>
+  {% if targets.is_empty() %}
+  <p class="form-hint">{{ t.get("budget-move-none") }}</p>
+  {% else %}
+  <form method="post" action="/equipe/aquisicao/orcamentos/{{ id }}/mover-linhas">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <div class="currency-fields">
+      <label class="currency-field currency-code-field">
+        <span>{{ t.get("budget-move-to") }}</span>
+        <select name="to" required>
+          {% for target in targets %}<option value="{{ target.id }}"{% if target.chosen %} selected{% endif %}>{{ target.description }}</option>{% endfor %}
+        </select>
+      </label>
+    </div>
+    <div class="budget-checks">
+      <label class="currency-check">
+        <input type="checkbox" name="move_unspent" value="1" aria-describedby="budget-move-unspent-hint"{% if move_unspent %} checked{% endif %}>
+        <span>{{ t.get("budget-move-unspent") }}</span>
+      </label>
+      <p class="form-hint" id="budget-move-unspent-hint">{{ t.get("budget-move-unspent-hint") }}</p>
+    </div>
+    <div class="currency-buttons">
+      <button type="submit">{{ t.get("budget-move-submit") }}</button>
+      <a class="currency-link" href="/equipe/aquisicao/orcamentos">{{ t.get("budgets-cancel") }}</a>
+    </div>
+  </form>
+  {% endif %}
+</section>
+</div>
+{% endblock %}

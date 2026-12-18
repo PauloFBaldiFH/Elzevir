@@ -509,6 +509,7 @@ mod tests {
                     columns: decisions(&["ignore", "ignore", "Item.catalog.barcode"]),
                 }),
                 links: None,
+                patrons: None,
             },
         }
     }

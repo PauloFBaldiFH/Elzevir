@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Authenticated review of an import recipe against one private source set.
+use super::recipe_links::{link_roles, links_view, page_links, refused_title};
+use super::recipe_patrons::part;
 use super::{AppState, ImportSession, tokens_match};
 use axum::extract::{Form, Path, State};
 use axum::http::StatusCode;
@@ -9,6 +11,7 @@ use elzevir_app::import::batches::{
     BatchCommand, BatchError, BatchReply, RecipeReview, SourceReview,
 };
 use elzevir_app::import::recipe::item_write::ItemRefusal;
+use elzevir_app::import::recipe::links::LinkRole;
 use elzevir_app::import::recipe::rehearse::ItemCount;
 use elzevir_app::import::recipe::write::{Change, Matching, OnMatch, PageReview, WriteRequest};
 use elzevir_app::import::recipe::{Recipe, Status, item_targets};
@@ -52,6 +55,13 @@ fn submission(form: Vec<(String, String)>) -> Result<Review, String> {
     if let Some(items) = &mut recipe.mapping.items {
         for decision in &mut items.columns {
             if let Some(target) = fields.remove(&format!("item-target-{}", decision.position)) {
+                target.trim().clone_into(&mut decision.target);
+            }
+        }
+    }
+    if let Some(patrons) = &mut recipe.mapping.patrons {
+        for decision in &mut patrons.columns {
+            if let Some(target) = fields.remove(&format!("patron-target-{}", decision.position)) {
                 target.trim().clone_into(&mut decision.target);
             }
         }
@@ -200,6 +210,8 @@ pub(super) async fn write(
             BatchError::Unavailable("cannot write the canonical recipe".into()),
         );
     };
+    let roles = link_roles(&request.recipe);
+    let patrons = request.recipe.mapping.patrons.is_some();
     let picked = (
         request.matching,
         request.on_match,
@@ -214,7 +226,8 @@ pub(super) async fn write(
         .await
     {
         Ok(BatchReply::RecipeWrite(review)) => {
-            let view = present_page(id, form.revision, canonical, picked, *review);
+            let mut view = present_page(id, form.revision, canonical, picked, &roles, *review);
+            view.patrons = patrons;
             session.page(
                 &state,
                 ImportView::RecipeWrite(Box::new(view)),
@@ -239,6 +252,7 @@ fn present_page(
     revision: u64,
     canonical: String,
     (matching, on_match, without_barcode): (Matching, OnMatch, bool),
+    roles: &[LinkRole],
     page: PageReview,
 ) -> RecipeWriteView {
     let review = page.review;
@@ -291,7 +305,7 @@ fn present_page(
                 (listed.row, listed.properties.join(", "), change)
             })
             .collect(),
-        refused: review.refused.iter().map(|listed| listed.row).collect(),
+        refused: review.refused.iter().map(refused_title).collect(),
         preserved: review
             .preserved
             .iter()
@@ -333,6 +347,8 @@ fn present_page(
                 .as_ref()
                 .map(|written| (written.items_created, written.items_bound)),
         }),
+        links: page_links(roles, &review.links),
+        patrons: false,
     }
 }
 
@@ -412,6 +428,14 @@ fn present(review: SourceReview<RecipeReview>) -> Result<RecipeView, BatchError>
         })
         .collect();
     let items = items_view(recipe, review.report.rehearsal.items.as_ref());
+    let links = links_view(recipe, &review.report.rehearsal.links);
+    // Taking sources needs the patrons permission, so whoever sees this
+    // page may see the patron part of a mixed set (point 12).
+    let patrons = recipe
+        .mapping
+        .patrons
+        .clone()
+        .map(|mapping| part(mapping, review.report.rehearsal.patrons.as_ref()));
     let rehearsal = review.report.rehearsal;
     Ok(RecipeView {
         batch: review.batch,
@@ -445,6 +469,8 @@ fn present(review: SourceReview<RecipeReview>) -> Result<RecipeView, BatchError>
         targets: sheet::description_targets(),
         items,
         item_targets: item_targets(),
+        links,
+        patrons,
     })
 }
 

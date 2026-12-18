@@ -194,6 +194,10 @@ pub struct ProjectedRow {
     /// Links the record carries, counted against [`PAGE_LINKS`].
     #[serde(skip)]
     pub links: usize,
+    /// Links each link mapping gives the title, in mapping order; all zero
+    /// when a link row is refused.
+    #[serde(skip)]
+    pub mapping_links: Vec<u64>,
     /// Where the headings of the record's links were read, which the write
     /// preview names when the catalog would refuse one.
     #[serde(skip)]
@@ -586,7 +590,16 @@ impl<'r> Projector<'r> {
             Err(refused) => (Vec::new(), Some(refused)),
         };
         let link_count = links.len();
-        let heading_rows = link_values::apply(&mut record, links);
+        let mut mapping_links = vec![0; self.links.len()];
+        for (index, _, _) in &links {
+            if let Some(count) = mapping_links.get_mut(*index) {
+                *count += 1;
+            }
+        }
+        let heading_rows = link_values::apply(
+            &mut record,
+            links.into_iter().map(|(_, link, at)| (link, at)).collect(),
+        );
         let items = item_cells(&self.item_fields, columns, cells)
             .map_err(|problem| ProjectionError::Item { row, problem })?
             .map(|fields| ProjectedItem {
@@ -608,12 +621,14 @@ impl<'r> Projector<'r> {
             too_many_items: false,
             link_refusal,
             links: link_count,
+            mapping_links,
             heading_rows,
         }))
     }
 
-    /// The links of one subject row, in mapping order then link order; the
-    /// first link of the `primary` mapping is the main entry.
+    /// The links of one subject row, in mapping order then link order, each
+    /// with its mapping's 0-based place and the row that holds its heading;
+    /// the first link of the `primary` mapping is the main entry.
     /// # Errors
     /// The first refused link row.
     fn links(
@@ -621,7 +636,7 @@ impl<'r> Projector<'r> {
         row: u64,
         cells: &[String],
         outside: LinkRows,
-    ) -> Result<Vec<(Link, HeadingRow)>, RefusedLink> {
+    ) -> Result<Vec<(usize, Link, HeadingRow)>, RefusedLink> {
         let member = self.subject_number;
         let refuse = |reason| RefusedLink {
             member,
@@ -665,7 +680,7 @@ impl<'r> Projector<'r> {
             for (place, (part, at)) in parts.iter().enumerate() {
                 let primary = mapping.primary && place == 0;
                 if let Some(link) = link_values::link(mapping, part, primary).map_err(refuse)? {
-                    found.push((link, *at));
+                    found.push((index, link, *at));
                 }
             }
             if found.len() > MAX_TITLE_LINKS {
@@ -901,7 +916,7 @@ fn preserved_cells(columns: &[Column], preserved: &[usize], cells: &[String]) ->
 /// The `[header, value]` pairs of the 1-based `key` columns, in key order,
 /// each value read as the rehearsal reads it, or `None` when a component is
 /// missing.
-fn identity(columns: &[Column], key: &[usize], cells: &[String]) -> Option<String> {
+pub(super) fn identity(columns: &[Column], key: &[usize], cells: &[String]) -> Option<String> {
     let pairs = key
         .iter()
         .map(|&position| {

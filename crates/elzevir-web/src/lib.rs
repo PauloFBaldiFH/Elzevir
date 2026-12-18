@@ -20,12 +20,15 @@ mod authority_unlink;
 mod authority_unused;
 mod authority_works;
 mod basket_deletion;
+mod basket_group_order;
+mod basket_groups;
 mod basket_order_mail;
 mod baskets;
 mod batch;
 mod board;
 mod browse_view;
 mod budget_copy;
+mod budget_line_move;
 mod budgets;
 mod calendar;
 mod capture_station;
@@ -87,7 +90,9 @@ mod instance_move;
 mod inventory;
 mod inventory_snapshot;
 mod invoice_adjustments;
+mod invoice_lines;
 mod invoice_merge;
+mod invoice_receiving;
 mod invoices;
 mod item_batch_change;
 mod item_batch_delete;
@@ -124,10 +129,13 @@ mod opac_suggestions;
 mod order_cancel_reasons;
 mod order_file_page;
 mod order_line_cancel;
+mod order_line_copy;
 mod order_line_items;
 mod order_line_pages;
 mod order_line_record;
+mod order_line_search;
 mod order_line_transfer;
+mod order_receipt_form;
 mod own_list_adding;
 mod own_list_invitation;
 mod own_lists;
@@ -159,6 +167,7 @@ mod purchase_suggestions;
 mod quick_labels;
 mod record_fields;
 mod record_form;
+mod record_order_lines;
 mod registries;
 mod report_download;
 mod report_studio;
@@ -169,6 +178,7 @@ mod saved_searches;
 mod security;
 mod serials;
 mod session;
+mod shipments;
 mod short_notices;
 mod sru;
 mod staff;
@@ -375,6 +385,8 @@ pub struct AppState {
     vendors: Option<Arc<dyn elzevir_app::vendors::Vendors>>,
     /// The baskets of orders (docs/specs/acquisitions/orders.md).
     baskets: Option<Arc<dyn elzevir_app::baskets::Baskets>>,
+    /// The basket groups (docs/specs/acquisitions/orders.md, item 9).
+    basket_groups: Option<Arc<dyn elzevir_app::basket_groups::BasketGroups>>,
     /// The lines of the baskets (docs/specs/acquisitions/orders.md, items 10 to 18).
     order_lines: Option<Arc<dyn elzevir_app::order_lines::OrderLines>>,
     /// Vendors' invoices (docs/specs/acquisitions/receiving.md, items 1 to 9).
@@ -526,6 +538,7 @@ impl AppState {
             budgets: None,
             vendors: None,
             baskets: None,
+            basket_groups: None,
             order_lines: None,
             invoices: None,
             late_orders: None,
@@ -851,6 +864,17 @@ impl AppState {
     #[must_use]
     pub fn with_invoices(mut self, invoices: Arc<dyn elzevir_app::invoices::Invoices>) -> Self {
         self.invoices = Some(invoices);
+        self
+    }
+
+    /// Connects the basket groups (docs/specs/acquisitions/orders.md, item 9). Without it,
+    /// or without the baskets, their pages answer 404.
+    #[must_use]
+    pub fn with_basket_groups(
+        mut self,
+        groups: Arc<dyn elzevir_app::basket_groups::BasketGroups>,
+    ) -> Self {
+        self.basket_groups = Some(groups);
         self
     }
 
@@ -1530,6 +1554,19 @@ fn serial_routes() -> Router<AppState> {
 /// (docs/specs/acquisitions/orders.md, items 5, 6 and 8).
 fn basket_routes() -> Router<AppState> {
     Router::new()
+        .route(
+            "/equipe/aquisicao/orcamentos/{id}/mover-linhas",
+            get(budget_line_move::show).post(budget_line_move::save),
+        )
+        .route(
+            "/equipe/aquisicao/linhas/copiar",
+            get(order_line_copy::show).post(order_line_copy::copy),
+        )
+        // The lines that buy a record, from its block in the catalog (orders.md, item 24).
+        .route(
+            "/equipe/acervo/instancia/{id}/pedidos",
+            get(record_order_lines::dialog),
+        )
         .route("/equipe/aquisicao/cestas/{id}/fechar", post(baskets::close))
         .route(
             "/equipe/aquisicao/cestas/{id}/reabrir",
@@ -1554,6 +1591,39 @@ fn basket_routes() -> Router<AppState> {
         .route(
             order_cancel_reasons::PAGE,
             get(order_cancel_reasons::show).post(order_cancel_reasons::change),
+        )
+        .merge(basket_group_routes())
+}
+
+fn basket_group_routes() -> Router<AppState> {
+    Router::new()
+        .route(
+            "/equipe/aquisicao/fornecedores/{id}/grupos",
+            get(basket_groups::list).post(basket_groups::add),
+        )
+        .route(
+            "/equipe/aquisicao/fornecedores/{id}/grupos/novo",
+            get(basket_groups::new),
+        )
+        .route(
+            "/equipe/aquisicao/grupos/{id}",
+            get(basket_groups::show).post(basket_groups::save),
+        )
+        .route(
+            "/equipe/aquisicao/grupos/{id}/fechar",
+            post(basket_groups::close),
+        )
+        .route(
+            "/equipe/aquisicao/grupos/{id}/reabrir",
+            post(basket_groups::reopen),
+        )
+        .route(
+            "/equipe/aquisicao/grupos/{id}/apagar",
+            post(basket_groups::delete),
+        )
+        .route(
+            "/equipe/aquisicao/grupos/{id}/pdf",
+            get(basket_group_order::pdf),
         )
 }
 
@@ -1592,6 +1662,22 @@ fn invoice_routes() -> Router<AppState> {
         .route(
             "/equipe/aquisicao/notas-fiscais/{id}/ajustes/{adjustment}",
             post(invoice_adjustments::save),
+        )
+        .route(
+            "/equipe/aquisicao/notas-fiscais/{id}/receber",
+            get(invoice_receiving::show),
+        )
+        .route(
+            "/equipe/aquisicao/notas-fiscais/{id}/receber/{line}",
+            get(order_receipt_form::show).post(order_receipt_form::receive),
+        )
+        .route(
+            "/equipe/aquisicao/notas-fiscais/{id}/receber/{line}/desfazer",
+            post(invoice_receiving::undo),
+        )
+        .route(
+            "/equipe/aquisicao/fornecedores/{id}/recebimentos",
+            get(shipments::show).post(shipments::create),
         )
         .route(
             invoice_adjustments::REASONS,
@@ -1652,6 +1738,7 @@ fn suggestion_routes() -> Router<AppState> {
             "/equipe/aquisicao/cestas/{id}/linhas/arquivo",
             get(order_file_page::show).post(order_file_page::make),
         )
+        .route("/equipe/aquisicao/linhas", get(order_line_search::search))
         .route(
             "/equipe/aquisicao/linhas/{id}",
             get(order_line_pages::show).post(order_line_pages::save),

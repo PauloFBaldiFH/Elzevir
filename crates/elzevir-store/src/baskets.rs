@@ -69,9 +69,14 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &BasketCommand) -> Checked<WriteO
             id,
             row_version,
             today,
+            group,
         } => {
             let current = current(connection, *id, *row_version, manager.as_ref())?;
-            close(connection, *id, &current, *today)?
+            let closed = close(connection, *id, &current, *today)?;
+            if *group {
+                crate::basket_groups::group_closed_basket(connection, *id)?;
+            }
+            closed
         }
         BasketCommand::Reopen { id, row_version } => {
             let current = current(connection, *id, *row_version, manager.as_ref())?;
@@ -458,6 +463,16 @@ fn reopen(connection: &Connection, id: BasketId, current: &Current) -> Checked<B
     if !current.closed {
         return Err(refused(BasketChangeRefusal::NotClosed));
     }
+    let grouped: bool = connection
+        .query_row(
+            "SELECT EXISTS(SELECT 1 FROM basket_group_baskets WHERE basket_id = ?1)",
+            [id.0],
+            |row| row.get(0),
+        )
+        .map_err(storage)?;
+    if grouped {
+        return Err(refused(BasketChangeRefusal::Grouped));
+    }
     set_line_status(connection, id, LineStatus::New)?;
     let row_version: i64 = connection
         .query_row(
@@ -649,6 +664,7 @@ fn read_basket(
                     created_on: day(row, 12)?,
                     closed_on: closed_day(row, 13)?,
                     order_mail: None,
+                    group: None,
                 })
             },
         )
@@ -658,6 +674,7 @@ fn read_basket(
     };
     basket.users = read_users(connection, id)?;
     basket.order_mail = read_order_mail(connection, id)?;
+    basket.group = crate::basket_groups::group_of_basket(connection, id)?;
     Ok(Some(basket))
 }
 

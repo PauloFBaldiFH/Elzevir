@@ -117,6 +117,7 @@ pub fn koha_permissions(flags: u64, granted: &BTreeSet<(u32, String)>) -> BTreeS
             // docs/specs/acquisitions/late-orders.md, item 15.
             Permission::ReceiveOrders => sub(ACQUISITION, "order_receive"),
             Permission::DeleteBaskets => sub(ACQUISITION, "delete_baskets"),
+            Permission::BasketGroups => sub(ACQUISITION, "group_manage"),
             Permission::Cataloguing => sub(EDIT_CATALOGUE, "edit_catalogue"),
             Permission::Circulation => sub(CIRCULATE, "circulate_remaining_permissions"),
             Permission::Holds => sub(RESERVE_FOR_OTHERS, "place_holds"),

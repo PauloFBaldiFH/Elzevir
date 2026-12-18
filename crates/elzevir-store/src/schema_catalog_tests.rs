@@ -1387,15 +1387,18 @@ fn work_link_index_upgrade_is_atomic_and_preserves_repeated_links() {
     )
     .unwrap();
     let original = crate::digest::database(&db).unwrap();
-    let columns = |db: &Connection| {
-        db.prepare("SELECT name FROM pragma_index_info('work_relations_by_related') ORDER BY seqno")
+    let columns = |db: &Connection, index: &str| {
+        db.prepare("SELECT name FROM pragma_index_info(?1) ORDER BY seqno")
             .unwrap()
-            .query_map([], |row| row.get::<_, String>(0))
+            .query_map([index], |row| row.get::<_, String>(0))
             .unwrap()
             .collect::<rusqlite::Result<Vec<_>>>()
             .unwrap()
     };
-    assert_eq!(columns(&db), ["related_work_id"]);
+    assert_eq!(
+        columns(&db, "work_relations_by_related"),
+        ["related_work_id"]
+    );
 
     // Refuse the rebuild after DROP INDEX. Opening the catalog must be retryable.
     db.authorizer(Some(|ctx: AuthContext<'_>| match ctx.action {
@@ -1409,7 +1412,10 @@ fn work_link_index_upgrade_is_atomic_and_preserves_repeated_links() {
     assert!(migrate_range(&mut db, 205, 206, false).is_err());
     db.authorizer(None::<fn(AuthContext<'_>) -> Authorization>)
         .unwrap();
-    assert_eq!(columns(&db), ["related_work_id"]);
+    assert_eq!(
+        columns(&db, "work_relations_by_related"),
+        ["related_work_id"]
+    );
     assert_eq!(
         db.pragma_query_value(None, "user_version", |row| row.get::<_, i64>(0))
             .unwrap(),
@@ -1417,7 +1423,21 @@ fn work_link_index_upgrade_is_atomic_and_preserves_repeated_links() {
     );
 
     migrate_range(&mut db, 205, 206, false).unwrap();
-    assert_eq!(columns(&db), ["related_work_id", "work_id", "kind"]);
+    assert_eq!(
+        columns(&db, "work_relations_by_related"),
+        ["related_work_id", "work_id", "kind"]
+    );
     assert_eq!(crate::digest::database(&db).unwrap(), original);
     check_foreign_keys(&db, 206).unwrap();
+
+    migrate_range(&mut db, 206, 207, false).unwrap();
+    // A kind-only lookup has no target to use as the leading index column.
+    migrate_range(&mut db, 207, 208, false).unwrap();
+    assert_eq!(columns(&db, "work_relations_by_kind"), ["work_id", "kind"]);
+    assert_eq!(
+        columns(&db, "work_relations_by_related"),
+        ["related_work_id", "work_id", "kind"]
+    );
+    assert_eq!(crate::digest::database(&db).unwrap(), original);
+    check_foreign_keys(&db, 208).unwrap();
 }

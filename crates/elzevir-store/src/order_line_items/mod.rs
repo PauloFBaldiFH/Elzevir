@@ -85,7 +85,7 @@ pub(crate) fn make(
         OrderItems::Checked {
             copies: Some(copies),
             ..
-        } => make_alike(connection, line, instance, copies, needed)?,
+        } => make_alike(connection, (line, instance), copies, needed, ON_ORDER)?,
         OrderItems::File { copies, .. } => {
             file_copies::make(connection, line, instance, copies, needed)?;
         }
@@ -97,13 +97,30 @@ pub(crate) fn make(
     Ok(())
 }
 
-/// Makes `needed` copies that all take `copies`' fields.
-fn make_alike(
+/// Makes `needed` copies of line `line`, available, when it is received in a basket that
+/// makes its Items on receiving (receiving.md, item 17), each with `copies`' fields; the
+/// receipt then gives them their prices and days.
+///
+/// Koha: `finishreceive.pl` with `AcqCreateItem` set to `receiving`: `AddItemFromMarc`
+/// for each Item block, then `Koha::Acquisition::Order::add_item`.
+pub(crate) fn make_received(
     connection: &Connection,
     line: LineId,
     instance: InstanceId,
     copies: &LineCopies,
     needed: u16,
+) -> Checked<()> {
+    make_alike(connection, (line, instance), copies, needed, 0)
+}
+
+/// Makes `needed` copies that all take `copies`' fields and the not-for-loan number
+/// `status`.
+fn make_alike(
+    connection: &Connection,
+    (line, instance): (LineId, InstanceId),
+    copies: &LineCopies,
+    needed: u16,
+    status: i64,
 ) -> Checked<()> {
     let rule = CopiesFormat {
         format: copies.auto_barcode,
@@ -123,7 +140,7 @@ fn make_alike(
         {
             return Err(refused(ItemsRefusal::BarcodeTaken));
         }
-        let item = make_copy(connection, instance, copies, barcode)?;
+        let item = make_copy(connection, instance, copies, barcode, status)?;
         link(connection, item, line)?;
     }
     Ok(())
@@ -174,12 +191,13 @@ fn barcodes(
     Ok(barcodes)
 }
 
-/// One copy, on order.
+/// One copy, with the not-for-loan number `status`.
 fn make_copy(
     connection: &Connection,
     instance: InstanceId,
     copies: &LineCopies,
     barcode: Option<String>,
+    status: i64,
 ) -> Checked<ItemId> {
     let fields = &copies.fields;
     let places = Places {
@@ -189,18 +207,19 @@ fn make_copy(
         location: fields.location.map(|id| id.0),
         collection: fields.collection.map(|id| id.0),
     };
-    let item = on_order(OnOrder {
+    let item = item_data(OnOrder {
         barcode,
         inventory_number: fields.inventory_number.clone(),
         call_number: fields.call_number.clone(),
         copy_number: fields.copy_number.clone(),
         price: fields.price,
         acquired_on: copies.acquired_on,
+        status,
     });
     insert_item(connection, instance, &item, &places)
 }
 
-/// What a copy made on ordering takes besides its places.
+/// What a copy made for a line takes besides its places.
 struct OnOrder {
     barcode: Option<String>,
     inventory_number: Option<String>,
@@ -208,10 +227,12 @@ struct OnOrder {
     copy_number: Option<String>,
     price: Option<Money>,
     acquired_on: Date,
+    /// [`ON_ORDER`] on ordering, 0 on receiving.
+    status: i64,
 }
 
-/// The Item of a copy on order.
-fn on_order(copy: OnOrder) -> ItemData {
+/// The Item of a copy made for a line.
+fn item_data(copy: OnOrder) -> ItemData {
     ItemData {
         issue_statement: None,
         enumeration: None,
@@ -229,7 +250,7 @@ fn on_order(copy: OnOrder) -> ItemData {
         replacement_price: None,
         copy_number: copy.copy_number,
         status: ItemStatus {
-            not_for_loan: ON_ORDER,
+            not_for_loan: copy.status,
             ..ItemStatus::default()
         },
         // Koha's `AddItem` dates the Item's accession today.
@@ -292,4 +313,56 @@ fn taken(connection: &Connection, barcode: &str) -> rusqlite::Result<bool> {
         )
         .optional()?
         .is_some())
+}
+
+/// Copies the Items of line `from` to line `to`, of record `instance`, without their
+/// barcodes, on order and dated `today` (item 21; Koha: `duplicate_to` copies each Item
+/// but its number and barcode, its accession day too). Returns how many were copied.
+pub(crate) fn copy_unnumbered(
+    connection: &Connection,
+    from: LineId,
+    to: LineId,
+    instance: InstanceId,
+    today: Date,
+) -> Checked<u16> {
+    let mut statement = connection
+        .prepare(
+            "SELECT i.inventory_number, i.home_branch, i.holding_branch, i.policy_id,
+                    i.call_number, i.sublocation_id, i.collection_id, i.price_cents,
+                    i.copy_number
+             FROM order_line_items o JOIN items i ON i.id = o.item_id
+             WHERE o.line_id = ?1 ORDER BY i.id",
+        )
+        .map_err(storage)?;
+    let sources = statement
+        .query_map([from.0], |row| {
+            Ok((
+                Places {
+                    home: row.get(1)?,
+                    holding: row.get(2)?,
+                    policy: row.get(3)?,
+                    location: row.get(5)?,
+                    collection: row.get(6)?,
+                },
+                OnOrder {
+                    barcode: None,
+                    inventory_number: row.get(0)?,
+                    call_number: row.get(4)?,
+                    copy_number: row.get(8)?,
+                    price: row.get::<_, Option<i64>>(7)?.map(Money),
+                    acquired_on: today,
+                    status: ON_ORDER,
+                },
+            ))
+        })
+        .map_err(storage)?
+        .collect::<Result<Vec<_>, _>>()
+        .map_err(storage)?;
+    let mut copied: u16 = 0;
+    for (places, copy) in sources {
+        let item = insert_item(connection, instance, &item_data(copy), &places)?;
+        link(connection, item, to)?;
+        copied = copied.saturating_add(1);
+    }
+    Ok(copied)
 }

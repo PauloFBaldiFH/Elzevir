@@ -436,6 +436,17 @@ pub fn fund_totals(
     totals
 }
 
+/// What a fund leaves unspent at the year close: its amount less what it and every fund
+/// under it spent, when that is more than nothing; what is ordered and not received is not
+/// subtracted (budgets.md, item 25). The amount is capped at the largest a fund holds.
+///
+/// Koha: `C4::Budgets::MoveOrders`, `move_remaining_unspent`: `budget_amount` less
+/// `GetBudgetHierarchySpent`, moved only when positive.
+#[must_use]
+pub fn unspent(allocated: Amount, subtree_spent: Balance) -> Amount {
+    Amount::clamped((Balance::from(allocated) - subtree_spent).millionths())
+}
+
 /// What a fund's thresholds and amount say about its use.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum FundWarning {
@@ -542,6 +553,18 @@ mod tests {
             parent: parent.map(FundId),
             allocated: Amount::from_millionths(units * UNIT).unwrap(),
         }
+    }
+
+    #[test]
+    fn unspent_is_the_amount_less_what_was_spent_and_never_below_nothing() {
+        let amount = Amount::from_millionths(100 * UNIT).unwrap();
+        let spent = |units: i64| Balance(i128::from(units * UNIT));
+        assert_eq!(unspent(amount, spent(30)).millionths(), 70 * UNIT);
+        assert_eq!(unspent(amount, spent(100)), Amount::ZERO);
+        assert_eq!(unspent(amount, spent(130)), Amount::ZERO);
+        // A credit spent below nothing leaves more than the amount, as Koha's sum does.
+        assert_eq!(unspent(amount, spent(-5)).millionths(), 105 * UNIT);
+        assert_eq!(unspent(Amount::ZERO, spent(0)), Amount::ZERO);
     }
 
     #[test]

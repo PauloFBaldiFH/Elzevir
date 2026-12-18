@@ -998,6 +998,12 @@ const MIGRATIONS: &[&str] = &[
     // without visiting every repeated position (ADR 0009).
     "DROP INDEX work_relations_by_related;
      CREATE INDEX work_relations_by_related ON work_relations(related_work_id, work_id, kind);",
+    include_str!("order_line_index.sql"),
+    // 208. Bound kind-only existence probes even when many links repeat.
+    "CREATE INDEX IF NOT EXISTS work_relations_by_kind ON work_relations(work_id, kind);",
+    include_str!("order_line_receipts.sql"),
+    include_str!("basket_groups.sql"),
+    include_str!("invoice_index.sql"),
 ];
 
 /// The migration that creates `match_keys`.

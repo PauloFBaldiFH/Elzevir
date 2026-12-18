@@ -7,12 +7,16 @@ use super::{
 };
 use cap_std::fs::Dir;
 use elzevir_app::import::batches::{
-    InspectedMember, RecipeReview, RelationPreview, SourceReview, SourceSet,
+    InspectedMember, PatronRecipeReview, RecipeReview, RelationPreview, SourceReview, SourceSet,
 };
 use elzevir_app::import::inspection;
 use elzevir_app::import::recipe::link_values::LinkRows;
+use elzevir_app::import::recipe::patron_rows::{PatronProjector, PatronRow, ProjectedPatron};
+use elzevir_app::import::recipe::patron_write::PAGE_ROWS;
 use elzevir_app::import::recipe::project::{Copies, Projector, Window};
-use elzevir_app::import::recipe::{Engine, Recipe as ImportRecipe, RecipeError, rehearse};
+use elzevir_app::import::recipe::{
+    Document, Engine, PatronRecipe, Recipe as ImportRecipe, RecipeError, rehearse,
+};
 use elzevir_app::import::relations::{self, Selection};
 use elzevir_app::import::table::{Encoding, TableError, TableReader};
 use sha2::Digest;
@@ -235,17 +239,7 @@ impl Batches {
         recipe: ImportRecipe,
     ) -> Result<Box<SourceReview<RecipeReview>>, String> {
         let canonical = recipe.canonical().map_err(|error| error.to_string())?;
-        let dir = self.batch_dir(&batch.id)?;
-        // The stored recipe is replaced, so its bytes count as available.
-        let held = match dir.metadata(RECIPE) {
-            Ok(meta) => meta.len(),
-            Err(error) if error.kind() == io::ErrorKind::NotFound => 0,
-            Err(error) => return Err(io_error(error)),
-        };
-        if canonical.len() as u64 > self.available(&dir)?.saturating_add(held) {
-            return Err("recipe exceeds the available import quota".into());
-        }
-        drop(dir);
+        self.recipe_room(&batch, &canonical)?;
         self.review_sources(batch, |directory, sources| {
             let rehearsal = rehearse_members(&recipe, directory, sources)?;
             let offerable = rehearsal.offerable();
@@ -331,6 +325,109 @@ impl Batches {
         })
     }
 
+    /// Checks and rehearses a recipe for a set captured for patrons (spec
+    /// `import-recipe.md`, "Writing patrons", point 5), then keeps its
+    /// canonical bytes in place of the recipe rehearsed before.
+    pub(crate) fn rehearse_patron_recipe(
+        self,
+        batch: Batch,
+        recipe: PatronRecipe,
+    ) -> Result<Box<SourceReview<PatronRecipeReview>>, String> {
+        let canonical = recipe.canonical().map_err(|error| error.to_string())?;
+        self.recipe_room(&batch, &canonical)?;
+        self.review_sources(batch, |directory, sources| {
+            let rehearsal = rehearse_patron_member(&recipe, directory, sources)?;
+            let offerable = rehearsal.offerable();
+            // The analysis lock is held here, so two rehearsals never write at once.
+            store_recipe(directory, &canonical)?;
+            Ok(PatronRecipeReview {
+                recipe,
+                rehearsal,
+                offerable,
+            })
+        })
+    }
+
+    /// Rehearses a complete recipe again and, when it is offerable, reads
+    /// the page of its patron member that starts after `committed` rows
+    /// ("Writing patrons", point 7). Nothing is stored.
+    pub(crate) fn patron_window(
+        self,
+        batch: Batch,
+        document: &Document,
+        committed: usize,
+    ) -> Result<Box<SourceReview<PatronWindow>>, String> {
+        let not_offerable = || "the recipe is not offerable for writing".to_owned();
+        self.review_sources(batch, |directory, sources| {
+            let (mapping, members, total, catalog_total) = match document {
+                Document::Patrons(recipe) => {
+                    let rehearsal = rehearse_patron_member(recipe, directory, sources)?;
+                    if !rehearsal.offerable() {
+                        return Err(not_offerable());
+                    }
+                    let rows = rehearsal.patrons.rows;
+                    (&recipe.mapping.patrons, &recipe.source.members, rows, None)
+                }
+                Document::Catalog(recipe) => {
+                    let mapping = recipe.mapping.patrons.as_ref().ok_or_else(not_offerable)?;
+                    let rehearsal = rehearse_members(recipe, directory, sources)?;
+                    let rows = rehearsal.patrons.as_ref().map(|count| count.rows);
+                    if !rehearsal.offerable() {
+                        return Err(not_offerable());
+                    }
+                    let subject = rehearsal.valid + rehearsal.invalid + rehearsal.blank;
+                    let rows = rows.ok_or_else(not_offerable)?;
+                    (mapping, &recipe.source.members, rows, Some(subject))
+                }
+            };
+            let member = mapping
+                .member
+                .checked_sub(1)
+                .and_then(|index| members.get(index))
+                .ok_or("the recipe names a member it does not have")?;
+            let projector = PatronProjector::new(mapping, member).ok_or_else(not_offerable)?;
+            let total = usize::try_from(total).map_err(|_| "patron member too large")?;
+            let end = total.min(committed.saturating_add(PAGE_ROWS));
+            let mut window = PatronWindow {
+                rows: Vec::new(),
+                blank: 0,
+                committed,
+                end,
+                total,
+                catalog_total: catalog_total.and_then(|rows| usize::try_from(rows).ok()),
+            };
+            // Row 1 is the header; data row n is logical row n + 1.
+            let rows = member_rows(directory, sources, member)?
+                .zip(1_u64..)
+                .skip(committed.saturating_add(1))
+                .take(end.saturating_sub(committed));
+            for (cells, row) in rows {
+                let cells = cells.map_err(|error| error.to_string())?;
+                match projector.project(row, &cells) {
+                    PatronRow::Blank => window.blank += 1,
+                    PatronRow::Patron(patron) => window.rows.push(*patron),
+                    PatronRow::Refused(_) => return Err(not_offerable()),
+                }
+            }
+            Ok(window)
+        })
+    }
+
+    /// Refuses a recipe whose canonical bytes do not fit the import quota;
+    /// the recipe stored before is replaced, so its bytes count as free.
+    fn recipe_room(&self, batch: &Batch, canonical: &[u8]) -> Result<(), String> {
+        let dir = self.batch_dir(&batch.id)?;
+        let held = match dir.metadata(RECIPE) {
+            Ok(meta) => meta.len(),
+            Err(error) if error.kind() == io::ErrorKind::NotFound => 0,
+            Err(error) => return Err(io_error(error)),
+        };
+        if canonical.len() as u64 > self.available(&dir)?.saturating_add(held) {
+            return Err("recipe exceeds the available import quota".into());
+        }
+        Ok(())
+    }
+
     pub(crate) fn review_registration_members<T>(
         self,
         batch: Batch,
@@ -371,8 +468,11 @@ impl Batches {
             .read_to_end(&mut bytes)
             .map_err(io_error)?;
         // A file changed outside Elzevir is refused rather than offered.
-        let recipe = ImportRecipe::parse(&bytes).map_err(|error| error.to_string())?;
-        if recipe.canonical().map_err(|error| error.to_string())? != bytes {
+        let canonical = match Document::parse(&bytes).map_err(|error| error.to_string())? {
+            Document::Catalog(recipe) => recipe.canonical(),
+            Document::Patrons(recipe) => recipe.canonical(),
+        };
+        if canonical.map_err(|error| error.to_string())? != bytes {
             return Err("stored recipe is not canonical".into());
         }
         Ok(Some(bytes))
@@ -477,6 +577,42 @@ fn rehearse_members(
     })
     .map_err(|error| error.to_string())?;
     Ok(rehearsal)
+}
+
+/// One page of a recipe's patron member, read from the staged member.
+pub(crate) struct PatronWindow {
+    /// The page's rows that describe a patron.
+    pub(crate) rows: Vec<ProjectedPatron>,
+    /// The page's blank rows.
+    pub(crate) blank: u64,
+    /// Data rows written before this page.
+    pub(crate) committed: usize,
+    /// Exclusive end of the page, in data rows.
+    pub(crate) end: usize,
+    /// Data rows of the patron member.
+    pub(crate) total: usize,
+    /// On a mixed set, data rows of the catalog subject, which are written
+    /// first ("Writing patrons", point 9).
+    pub(crate) catalog_total: Option<usize>,
+}
+
+/// Rehearses a patron-set recipe against its patron member.
+fn rehearse_patron_member(
+    recipe: &PatronRecipe,
+    directory: &Dir,
+    sources: &SourceSet,
+) -> Result<rehearse::PatronRehearsal, String> {
+    if recipe.engine != Engine::current() {
+        return Err(RecipeError::Engine.to_string());
+    }
+    rehearse::rehearse_patrons(recipe, |number| {
+        let member = number
+            .checked_sub(1)
+            .and_then(|index| recipe.source.members.get(index))
+            .ok_or("unknown recipe member")?;
+        member_rows(directory, sources, member)
+    })
+    .map_err(|error| error.to_string())
 }
 
 /// The decoded rows of one recipe member, header first.

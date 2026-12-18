@@ -5,7 +5,7 @@ The server, panel and administrative commands belong to the same executable. Eac
 ## Managed installation
 
 Linux x86_64/ARM64 requires systemd or OpenRC to register the service. Windows x64/ARM64 requires Windows 10 1809+ or Server 2019+. The database must stay on local disk. To install on the user's PATH and run through the terminal, follow the
-[Quick installation](../README.md#quick-installation).
+[Install Elzevir](../README.md#install-elzevir).
 
 With the scripts and a release available:
 

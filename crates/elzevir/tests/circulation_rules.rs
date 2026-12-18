@@ -224,6 +224,7 @@ fn rules_are_changed_by_scope_and_say_where_their_value_comes_from() {
         "{page}"
     );
 
+    assert!(!page.contains("Why this rule?"));
     let form = |fields: &str| {
         format!(
             "csrf={}&branch={branch}&category=0&policy=0&{fields}",
@@ -242,6 +243,10 @@ fn rules_are_changed_by_scope_and_say_where_their_value_comes_from() {
     assert!(location(&saved).contains("saved=1"), "{saved}");
     let page = request(address, "GET", location(&saved), &adm, "");
     assert!(page.contains("<strong>14</strong> <span class=\"form-hint\">this scope</span>"));
+    assert_eq!(page.matches("Why this rule?").count(), 1);
+    assert!(page.contains("A rule for one branch takes priority over a rule for all branches."));
+    assert!(page.contains("Next matching rule"));
+    assert!(page.contains("21 · from any · any · any"));
     // The empty suspension is kept on purpose, and shown as such.
     assert!(page.contains("<strong>empty</strong> <span class=\"form-hint\">this scope</span>"));
     assert!(page.contains("name=\"b.finedays\" value=\"1\" checked"));
@@ -260,6 +265,8 @@ fn rules_are_changed_by_scope_and_say_where_their_value_comes_from() {
         &form("v.issuelength=7&v.fine=1%2C50"),
     );
     assert_status(&refused, 422);
+    assert!(refused.contains("<strong>14</strong>"));
+    assert!(refused.contains("21 · from any · any · any"));
     assert!(refused.contains("Fine amount: write an amount with digits and a dot, such as 1.50."));
     assert!(refused.contains("value=\"1,50\""));
     let page = request(address, "GET", &scope, &adm, "");

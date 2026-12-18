@@ -1,0 +1,55 @@
+{% extends "staff_base.html" %}
+{% block scope %}{% endblock %}
+{% block title %}{{ t.get("order-search-title") }}{% endblock %}
+{% block content %}
+<div class="currencies vendors baskets order-search">
+<h1>{{ t.get("order-search-title") }}</h1>
+<p class="form-hint">{{ t.get("order-search-hint") }}</p>
+{% for notice in notices %}<p class="codes-alert{% if notice.refused %} codes-refused{% endif %}" role="{% if notice.refused %}alert{% else %}status{% endif %}">{{ notice.text }}</p>{% endfor %}
+<form class="vendors-filter order-search-form" method="get" action="/equipe/aquisicao/linhas" role="search">
+  <label class="currency-field"><span>{{ t.get("order-search-field-title") }}</span><input type="search" name="titulo" value="{{ title }}" maxlength="200" autocomplete="off"></label>
+  <label class="currency-field"><span>{{ t.get("order-search-field-isbn") }}</span><input type="search" name="isbn" value="{{ isbn }}" maxlength="200" autocomplete="off"></label>
+  <label class="currency-field"><span>{{ t.get("order-search-field-vendor") }}</span><input type="search" name="fornecedor" value="{{ vendor }}" maxlength="200" autocomplete="off"></label>
+  <label class="currency-field"><span>{{ t.get("order-search-field-basket") }}</span><input type="search" name="cesta" value="{{ basket }}" maxlength="200" autocomplete="off"></label>
+  <label class="currency-field"><span>{{ t.get("order-line-fund") }}</span><select name="fundo"><option value="">{{ t.get("order-search-any-fund") }}</option>{% for group in funds %}<optgroup label="{{ group.budget }}">{% for choice in group.choices %}<option value="{{ choice.value }}"{% if choice.selected %} selected{% endif %}>{{ choice.label }}</option>{% endfor %}</optgroup>{% endfor %}</select></label>
+  <label class="currency-field"><span>{{ t.get("order-line-status") }}</span><select name="situacao">{% for choice in statuses %}<option value="{{ choice.value }}"{% if choice.selected %} selected{% endif %}>{{ choice.label }}</option>{% endfor %}</select></label>
+  <label class="currency-field"><span>{{ t.get("order-search-field-from") }}</span><input type="date" name="de" value="{{ from }}"></label>
+  <label class="currency-field"><span>{{ t.get("order-search-field-to") }}</span><input type="date" name="ate" value="{{ to }}"></label>
+  <button type="submit" class="tool-btn">{{ t.get("order-search-submit") }}</button>
+</form>
+{% if searched %}
+<p class="vendors-count" role="status">{{ count }}</p>
+{% if !rows.is_empty() %}
+<form method="get" action="/equipe/aquisicao/linhas/copiar" aria-label="{{ t.get("order-copy-title") }}">
+<table class="currency-table vendor-table order-search-table">
+  <thead><tr>
+    <th scope="col"><span class="visually-hidden">{{ t.get("order-copy-choose") }}</span></th>
+    <th scope="col">{{ t.get("order-search-column-title") }}</th>
+    <th scope="col">{{ t.get("order-search-field-vendor") }}</th>
+    <th scope="col">{{ t.get("order-search-column-basket") }}</th>
+    <th scope="col">{{ t.get("order-line-fund") }}</th>
+    <th scope="col">{{ t.get("order-line-status") }}</th>
+    <th scope="col">{{ t.get("order-search-column-copies") }}</th>
+    <th scope="col">{{ t.get("order-search-column-ordered") }}</th>
+  </tr></thead>
+  <tbody>
+  {% for row in rows %}
+  <tr{% if row.cancelled %} class="vendor-inactive"{% endif %}>
+    <td><input type="checkbox" name="linha" value="{{ row.id }}" aria-label="{{ t.get_with("order-copy-choose-line", "title", row.title) }}"></td>
+    <th scope="row"><a class="currency-link" href="{{ row.href }}">{{ row.title }}</a></th>
+    <td><a href="{{ row.vendor_href }}">{{ row.vendor }}</a></td>
+    <td><a href="{{ row.basket_href }}">{{ row.basket }}</a></td>
+    <td>{{ row.fund }}</td>
+    <td>{{ row.status }}</td>
+    <td>{{ row.copies }}</td>
+    <td>{{ row.ordered_on }}</td>
+  </tr>
+  {% endfor %}
+  </tbody>
+</table>
+<div class="currency-buttons"><button type="submit" class="quiet">{{ t.get("order-copy-chosen") }}</button></div>
+</form>
+{% endif %}
+{% endif %}
+</div>
+{% endblock %}

@@ -10,13 +10,14 @@
 )]
 
 use elzevir_app::acquisition_search::{
-    AcquisitionBatch, AcquisitionIndex, SuggestionDocument, index_acquisitions_until,
+    AcquisitionBatch, AcquisitionIndex, LineQuery, SuggestionDocument, index_acquisitions_until,
 };
 use elzevir_app::catalog::CatalogCommand;
 use elzevir_app::catalog::CatalogReader;
 use elzevir_app::codes::{CodeTable, NamedCode};
 use elzevir_app::commands::{StaffCommand, WriteCommand, WriteOutput};
 use elzevir_app::notices::{NoticeAbout, NoticeQueue, SuggestionAbout};
+use elzevir_app::order_lines::LineId;
 use elzevir_app::patrons::{
     CategoryChange, PatronCommand, PatronFields, PatronOutput, ReadingHistory,
 };
@@ -1130,6 +1131,14 @@ impl AcquisitionIndex for KeptIndex {
         _: &str,
         _: bool,
     ) -> Result<Vec<elzevir_app::vendors::VendorId>, SearchError> {
+        Ok(Vec::new())
+    }
+
+    fn find_lines(&self, _: &LineQuery) -> Result<Vec<LineId>, SearchError> {
+        Ok(Vec::new())
+    }
+
+    fn find_invoices(&self, _: &str) -> Result<Vec<elzevir_app::invoices::InvoiceId>, SearchError> {
         Ok(Vec::new())
     }
 }

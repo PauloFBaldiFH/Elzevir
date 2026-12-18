@@ -184,6 +184,10 @@ pub enum LineCommand {
     /// cancelled and a copy with its record, fund, terms, prices, Items and suggestion
     /// takes its place. Koha: `TransferOrder`.
     Transfer(crate::order_transfers::LineTransfer),
+    /// Copies chosen lines of any basket into an open basket as new lines (item 21):
+    /// the same record, terms and prices, the fund and notes given or each line's, and
+    /// the Items without barcodes. Koha: `Koha::Acquisition::Order::duplicate_to`.
+    Duplicate(crate::order_duplicates::LineDuplication),
 }
 
 impl LineCommand {
@@ -198,6 +202,7 @@ impl LineCommand {
             Self::Cancel(_) => "acquisitions.cancel_order_line",
             Self::ChangeCancelReason(_) => "acquisitions.change_cancel_reason",
             Self::Transfer(_) => "acquisitions.transfer_order_line",
+            Self::Duplicate(_) => "acquisitions.duplicate_order_lines",
         }
     }
 }
@@ -220,6 +225,8 @@ pub enum LineOutput {
     CancelReasonChanged,
     /// The line moved to another basket.
     Transferred(crate::order_transfers::Transferred),
+    /// The copies, in the order their lines were given.
+    Duplicated(Vec<LineId>),
 }
 
 /// Why an order line write was refused.
@@ -295,6 +302,15 @@ pub enum LineChangeRefusal {
     /// A line moves to another basket than its own.
     #[error("the order line is already in that basket")]
     SameBasket,
+    /// No line was chosen to copy (item 21).
+    #[error("no order line was chosen")]
+    NoLinesChosen,
+    /// More lines than [`crate::order_duplicates::MAX_DUPLICATED_LINES`] were chosen.
+    #[error("too many order lines were chosen")]
+    TooManyLines,
+    /// The line's record was deleted, so it is not copied (item 21).
+    #[error("the record of order line {} was deleted", .0.0)]
+    RecordDeleted(LineId),
 }
 
 impl LineChangeRefusal {
@@ -325,6 +341,9 @@ impl LineChangeRefusal {
             Self::AlreadyCancelled => "order-line-error-already-cancelled",
             Self::Received => "order-line-error-received",
             Self::SameBasket => "order-line-error-same-basket",
+            Self::NoLinesChosen => "order-line-error-no-lines",
+            Self::TooManyLines => "order-line-error-too-many-lines",
+            Self::RecordDeleted(_) => "order-line-error-record-deleted",
         }
     }
 }
@@ -341,6 +360,33 @@ pub enum LinesError {
     /// Storage failed.
     #[error("order lines unavailable: {0}")]
     Unavailable(String),
+}
+
+/// A line a search found, as the results list it (item 23).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct FoundLine {
+    /// Which line.
+    pub id: LineId,
+    /// The title of the record it buys, or of the record deleted since.
+    pub title: String,
+    /// The basket.
+    pub basket: BasketId,
+    /// The basket's name.
+    pub basket_name: String,
+    /// The basket's vendor.
+    pub vendor: crate::vendors::VendorId,
+    /// The vendor's name.
+    pub vendor_name: String,
+    /// The fund's code.
+    pub fund_code: String,
+    /// Where it stands.
+    pub status: LineStatus,
+    /// How many copies.
+    pub quantity: u16,
+    /// How many copies came.
+    pub received: u16,
+    /// The day it was ordered: its basket's creation day.
+    pub ordered_on: Date,
 }
 
 /// An order line as stored, with its version.
@@ -407,6 +453,32 @@ pub trait OrderLines: Send + Sync {
     /// # Errors
     /// [`LinesError::Unavailable`] when storage fails.
     fn line(&self, id: LineId) -> Result<Option<StoredLine>, LinesError>;
+
+    /// The lines `ids` that still exist, in the order given, as a search lists them
+    /// (item 23).
+    ///
+    /// # Errors
+    /// [`LinesError::Unavailable`] when storage fails.
+    fn found_lines(&self, ids: &[LineId]) -> Result<Vec<FoundLine>, LinesError>;
+
+    /// How many lines, cancelled ones too, buy each of `records`; a record no line buys is
+    /// left out (item 24).
+    ///
+    /// # Errors
+    /// [`LinesError::Unavailable`] when storage fails.
+    fn record_line_counts(
+        &self,
+        records: &[InstanceId],
+    ) -> Result<std::collections::BTreeMap<InstanceId, usize>, LinesError>;
+
+    /// Every line that buys `record`, cancelled ones too, by vendor name and then oldest
+    /// first (item 24).
+    ///
+    /// Koha: `catalogue/detail.pl`, the acquisition details, sorted by vendor.
+    ///
+    /// # Errors
+    /// [`LinesError::Unavailable`] when storage fails.
+    fn record_lines(&self, record: InstanceId) -> Result<Vec<FoundLine>, LinesError>;
 
     /// What the line form offers `staff` (item 11): the funds they may order from in
     /// open budgets and the currencies not archived, each keeping what the line names.

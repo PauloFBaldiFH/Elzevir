@@ -805,6 +805,13 @@ impl elzevir_app::printing::Printer for Labels {
         Ok(b"%PDF-".to_vec())
     }
 
+    fn basket_group_order(
+        &self,
+        _: &elzevir_app::printing::GroupOrder,
+    ) -> Result<Vec<u8>, elzevir_app::printing::PrintError> {
+        Ok(b"%PDF-".to_vec())
+    }
+
     fn catalog_card(
         &self,
         card: &elzevir_app::citation::CatalogCard,
@@ -2944,6 +2951,8 @@ async fn the_authority_form_links_the_approved_identifier() {
 
 #[path = "staff_catalog/advanced_search.rs"]
 mod advanced_search;
+#[path = "staff_catalog/authority_review.rs"]
+mod authority_review;
 #[path = "staff_catalog/authority_works.rs"]
 mod authority_works;
 #[path = "staff_catalog/card.rs"]

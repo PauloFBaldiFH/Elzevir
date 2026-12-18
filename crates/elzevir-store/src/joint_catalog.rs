@@ -94,7 +94,7 @@ pub fn catalog_cursor(
         })
 }
 
-fn cursor(c: &Connection, batch: &str, selection: &str) -> Result<usize, String> {
+pub(crate) fn cursor(c: &Connection, batch: &str, selection: &str) -> Result<usize, String> {
     let prior = c
         .query_row(
             "SELECT selection,committed FROM import_catalog_cursors WHERE batch=?1",

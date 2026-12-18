@@ -9,6 +9,10 @@
 mod movements;
 #[path = "staff_import/recipe_items.rs"]
 mod recipe_items;
+#[path = "staff_import/recipe_links.rs"]
+mod recipe_links;
+#[path = "staff_import/recipe_patrons.rs"]
+mod recipe_patrons;
 #[path = "staff_import/registration.rs"]
 mod registration;
 #[path = "staff_import/selection.rs"]

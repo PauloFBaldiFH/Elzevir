@@ -144,6 +144,9 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &LineCommand) -> Checked<WriteOut
             manager.as_ref(),
             asked,
         )?),
+        LineCommand::Duplicate(asked) => LineOutput::Duplicated(
+            crate::order_duplicates::duplicate(tx, manager.as_ref(), asked)?,
+        ),
     };
     Ok(WriteOutput::OrderLines(output))
 }
@@ -423,7 +426,7 @@ fn check_limits(
 /// Refuses a fund that does not exist, and a new one whose budget is inactive or locked
 /// or that the staff member may not order from; the fund a line already names stays
 /// (item 11). The command line, without an actor, needs only an open budget.
-fn check_fund(
+pub(crate) fn check_fund(
     connection: &Connection,
     actor: Option<i64>,
     fund: FundId,
@@ -754,7 +757,7 @@ fn read_choices(
 ///
 /// Koha: `C4::Budgets::GetBudgetOrdered`, `GetBudgetSpent`: a cancelled line counts
 /// nowhere, a line with something received is spent and any other is ordered.
-fn read_budget_lines(
+pub(crate) fn read_budget_lines(
     connection: &Connection,
     budget: BudgetId,
 ) -> Result<Vec<FundLineCost>, rusqlite::Error> {
@@ -807,6 +810,33 @@ impl OrderLines for ElzevirStore {
     fn line(&self, id: LineId) -> Result<Option<StoredLine>, LinesError> {
         self.readers()
             .read(|connection| read_line(connection, id))
+            .map_err(|error: rusqlite::Error| unavailable(&error))
+    }
+
+    fn found_lines(
+        &self,
+        ids: &[LineId],
+    ) -> Result<Vec<elzevir_app::order_lines::FoundLine>, LinesError> {
+        self.readers()
+            .read(|connection| crate::order_line_index::found(connection, ids))
+            .map_err(|error: rusqlite::Error| unavailable(&error))
+    }
+
+    fn record_line_counts(
+        &self,
+        records: &[InstanceId],
+    ) -> Result<std::collections::BTreeMap<InstanceId, usize>, LinesError> {
+        self.readers()
+            .read(|connection| crate::order_line_index::record_counts(connection, records))
+            .map_err(|error: rusqlite::Error| unavailable(&error))
+    }
+
+    fn record_lines(
+        &self,
+        record: InstanceId,
+    ) -> Result<Vec<elzevir_app::order_lines::FoundLine>, LinesError> {
+        self.readers()
+            .read(|connection| crate::order_line_index::record_lines(connection, record))
             .map_err(|error: rusqlite::Error| unavailable(&error))
     }
 

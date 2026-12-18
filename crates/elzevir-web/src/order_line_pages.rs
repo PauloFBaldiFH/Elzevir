@@ -128,7 +128,7 @@ fn status_text(t: &I18n, status: LineStatus) -> String {
 }
 
 /// What a basket's totals read from `line`.
-fn line_sum(line: &StoredLine) -> LineSum {
+pub(crate) fn line_sum(line: &StoredLine) -> LineSum {
     let stored = &line.prices.stored;
     LineSum {
         quantity: line.terms.quantity,
@@ -1099,7 +1099,8 @@ async fn add_with_record(
                         LineOutput::Removed(_)
                         | LineOutput::Cancelled(_)
                         | LineOutput::CancelReasonChanged
-                        | LineOutput::Transferred(_),
+                        | LineOutput::Transferred(_)
+                        | LineOutput::Duplicated(_),
                     )) => {
                         return unavailable();
                     }
@@ -1243,7 +1244,8 @@ pub(crate) async fn add(
                     LineOutput::Removed(_)
                     | LineOutput::Cancelled(_)
                     | LineOutput::CancelReasonChanged
-                    | LineOutput::Transferred(_),
+                    | LineOutput::Transferred(_)
+                    | LineOutput::Duplicated(_),
                 )) => {
                     return unavailable();
                 }

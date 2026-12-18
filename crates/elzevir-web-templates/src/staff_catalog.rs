@@ -578,6 +578,9 @@ pub struct InstanceLine {
     /// How many subscriptions receive it (docs/specs/serials/history-and-alerts.md,
     /// item 9).
     pub subscriptions: usize,
+    /// How many order lines buy it, shown to staff who work with baskets
+    /// (docs/specs/acquisitions/orders.md, item 24).
+    pub orders: usize,
 }
 
 /// One "In:" line of an Instance block (docs/specs/catalog/parts-and-host.md, item 19).
@@ -631,6 +634,16 @@ impl InstanceLine {
                 "count",
                 u64::try_from(self.subscriptions).unwrap_or(u64::MAX),
             )],
+        )
+    }
+
+    /// "Order lines (2)", the button that opens the record's lines
+    /// (docs/specs/acquisitions/orders.md, item 24).
+    #[must_use]
+    pub fn orders_text(&self, t: &I18n) -> String {
+        t.get_numbers(
+            "staff-instance-orders",
+            &[("count", u64::try_from(self.orders).unwrap_or(u64::MAX))],
         )
     }
 
@@ -827,6 +840,7 @@ mod tests {
             hosts: Vec::new(),
             parts: 0,
             subscriptions: 0,
+            orders: 0,
         };
         let shown: Vec<i64> = line.compact_pills().iter().map(|pill| pill.item).collect();
         assert_eq!(shown, [1, 2, 3]);

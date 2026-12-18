@@ -224,6 +224,9 @@ pub(crate) struct ListParams {
     cobranca_ate: String,
     #[serde(default, skip_serializing_if = "String::is_empty")]
     situacao: String,
+    /// Words of the number, the vendor or the records received (receiving item 10).
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    busca: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pagina: Option<usize>,
     #[serde(default, skip_serializing)]
@@ -250,7 +253,14 @@ impl ListParams {
                 "fechadas" => Some(false),
                 _ => None,
             },
+            found: None,
         }
+    }
+
+    /// The words typed for the index, none when empty; at most 200 characters.
+    fn words(&self) -> Option<String> {
+        let words: String = self.busca.trim().chars().take(200).collect();
+        (!words.is_empty()).then_some(words)
     }
 
     /// The list's address with these filters, on page `page` (from 1).
@@ -275,7 +285,17 @@ pub(crate) async fn list(
         Ok(opened) => opened,
         Err(response) => return *response,
     };
-    let filter = params.filter();
+    let mut filter = params.filter();
+    if let Some(words) = params.words() {
+        // Without the acquisitions index, words find nothing rather than everything.
+        filter.found = Some(match state.acquisitions.clone() {
+            Some(index) => match blocking(move || index.find_invoices(&words)).await {
+                Ok(found) => found,
+                Err(response) => return *response,
+            },
+            None => Vec::new(),
+        });
+    }
     let page = params.pagina.unwrap_or(1).max(1);
     let invoices = Arc::clone(&opened.invoices);
     let asked = filter.clone();
@@ -292,11 +312,17 @@ pub(crate) async fn list(
         .map(|(id, name, _)| (*id, name.as_str()))
         .collect();
     let t = &state.inner.i18n;
+    let ids = found.invoices.iter().map(|stored| stored.id).collect();
+    let mut received = match crate::invoice_lines::received_texts(&opened, t, ids).await {
+        Ok(received) => received,
+        Err(response) => return *response,
+    };
     let rows = found
         .invoices
         .iter()
-        .map(|stored| {
-            row(
+        .map(|stored| InvoiceRow {
+            received: received.remove(&stored.id).unwrap_or_default(),
+            ..row(
                 t,
                 stored,
                 names.get(&stored.vendor).copied().unwrap_or_default(),
@@ -353,6 +379,7 @@ pub(crate) fn row(t: &I18n, stored: &StoredInvoice, vendor: &str) -> InvoiceRow 
             .closed_on()
             .map(|day| t.get_with("invoice-closed-on", "day", &shown(t, day)))
             .unwrap_or_default(),
+        received: String::new(),
     }
 }
 
@@ -371,6 +398,7 @@ fn filter_view(
     InvoiceFilterView {
         vendors: vendor_choices(t.get("invoices-any-vendor"), vendors, chosen),
         number: params.numero.clone(),
+        words: params.busca.clone(),
         shipped_from: params.envio_de.clone(),
         shipped_to: params.envio_ate.clone(),
         billed_from: params.cobranca_de.clone(),
@@ -435,8 +463,26 @@ impl Posted {
         }
     }
 
+    /// A new invoice of `vendor` shipped on `today`, as the receiving page starts it
+    /// (receiving item 19).
+    pub(crate) fn shipped_on(vendor: VendorId, today: Date) -> Self {
+        Self {
+            fornecedor: vendor.0.to_string(),
+            envio: today.to_string(),
+            ..Self::default()
+        }
+    }
+
+    /// The form as posted, for `vendor`, which the address names.
+    pub(crate) fn of_vendor(self, vendor: VendorId) -> Self {
+        Self {
+            fornecedor: vendor.0.to_string(),
+            ..self
+        }
+    }
+
     /// The vendor chosen on a new invoice's form.
-    fn vendor(&self) -> Option<VendorId> {
+    pub(crate) fn vendor(&self) -> Option<VendorId> {
         self.fornecedor.trim().parse().ok().map(VendorId)
     }
 
@@ -497,7 +543,25 @@ pub(crate) const fn refused_field(refusal: InvoiceChangeRefusal) -> &'static str
         | InvoiceChangeRefusal::MergeAlone
         | InvoiceChangeRefusal::MergeTooMany
         | InvoiceChangeRefusal::MergeVendors
-        | InvoiceChangeRefusal::MergeStates => "",
+        | InvoiceChangeRefusal::MergeStates
+        | InvoiceChangeRefusal::HasLines(_)
+        | InvoiceChangeRefusal::UnknownLine(_)
+        | InvoiceChangeRefusal::LineStale
+        | InvoiceChangeRefusal::OtherVendor
+        | InvoiceChangeRefusal::InvoiceClosed
+        | InvoiceChangeRefusal::NotReceived
+        | InvoiceChangeRefusal::ParentReceived(_)
+        | InvoiceChangeRefusal::ParentGone
+        | InvoiceChangeRefusal::UndoOnClosedInvoice
+        | InvoiceChangeRefusal::ItemKept { .. } => "",
+        InvoiceChangeRefusal::Receipt(_) => "copies",
+        InvoiceChangeRefusal::NoteTooLong => "note",
+        InvoiceChangeRefusal::NotForeign => "currency",
+        InvoiceChangeRefusal::ItemsTicked { .. } | InvoiceChangeRefusal::ItemNotOnLine(_) => {
+            "items"
+        }
+        InvoiceChangeRefusal::Items(refusal) => crate::order_line_items::refused_field(refusal),
+        InvoiceChangeRefusal::SuggestionReasonTooLong => "suggestion_reason",
     }
 }
 
@@ -543,27 +607,21 @@ pub(crate) async fn page(
             .map(|(_, name, _)| name.clone())
             .unwrap_or_default()
     };
-    let form = identity.can(Permission::Invoices).then(|| InvoiceForm {
-        action: stored.map_or_else(|| NEW.to_owned(), |stored| invoice_page(stored.id)),
-        row_version: posted.row_version,
-        vendors: stored
-            .is_none()
-            .then(|| vendor_choices(t.get("invoice-choose-vendor"), &vendors, posted.vendor())),
-        number: posted.numero.clone(),
-        shipped_on: posted.envio.clone(),
-        billed_on: posted.cobranca.clone(),
-        shipping: posted.frete.clone(),
-        funds: fund_groups(t, &funds, &posted.fundo),
-        no_fund: posted.fundo.trim().is_empty(),
-        refused_field: page.refused_field.to_owned(),
-        duplicates: page
-            .duplicates
-            .iter()
-            .map(|duplicate| InvoiceDuplicate {
-                href: invoice_page(duplicate.id),
-                label: duplicate_label(t, duplicate),
-            })
-            .collect(),
+    let form = identity.can(Permission::Invoices).then(|| {
+        let action = stored.map_or_else(|| NEW.to_owned(), |stored| invoice_page(stored.id));
+        InvoiceForm {
+            vendors: stored
+                .is_none()
+                .then(|| vendor_choices(t.get("invoice-choose-vendor"), &vendors, posted.vendor())),
+            ..form_view(
+                t,
+                action,
+                &posted,
+                &funds,
+                page.refused_field,
+                &page.duplicates,
+            )
+        }
     });
     let button = |suffix: &str, stored: &StoredInvoice| InvoiceButton {
         action: format!("{}/{suffix}", invoice_page(stored.id)),
@@ -578,6 +636,13 @@ pub(crate) async fn page(
                 Err(response) => return *response,
             }
         }
+        None => None,
+    };
+    let lines = match stored {
+        Some(stored) => match crate::invoice_lines::view(state, opened, stored).await {
+            Ok(view) => Some(view),
+            Err(response) => return *response,
+        },
         None => None,
     };
     let is_open = stored.is_some_and(|stored| stored.state.closed_on().is_none());
@@ -607,8 +672,43 @@ pub(crate) async fn page(
             .filter(|_| identity.can(Permission::DeleteInvoices))
             .map(|stored| button("apagar", stored)),
         adjustments,
+        lines,
+        receive: stored
+            .filter(|_| is_open && identity.can(Permission::ReceiveOrders))
+            .map(|stored| crate::invoice_receiving::receiving_page(stored.id)),
     });
     with_status(response, &page.notices, !page.duplicates.is_empty())
+}
+
+/// The header form with `posted`, posting to `action`, the field `refused` marked and
+/// the invoices of the same number listed; the vendor is not offered.
+pub(crate) fn form_view(
+    t: &I18n,
+    action: String,
+    posted: &Posted,
+    funds: &[elzevir_app::suggestion_cost::FundChoice],
+    refused: &str,
+    duplicates: &[StoredInvoice],
+) -> InvoiceForm {
+    InvoiceForm {
+        action,
+        row_version: posted.row_version,
+        vendors: None,
+        number: posted.numero.clone(),
+        shipped_on: posted.envio.clone(),
+        billed_on: posted.cobranca.clone(),
+        shipping: posted.frete.clone(),
+        funds: fund_groups(t, funds, &posted.fundo),
+        no_fund: posted.fundo.trim().is_empty(),
+        refused_field: refused.to_owned(),
+        duplicates: duplicates
+            .iter()
+            .map(|duplicate| InvoiceDuplicate {
+                href: invoice_page(duplicate.id),
+                label: duplicate_label(t, duplicate),
+            })
+            .collect(),
+    }
 }
 
 /// A refused or warned form answers 422, so tests and tools can tell it from a page.
@@ -725,7 +825,7 @@ pub(crate) async fn new(
 
 /// The invoices of `vendor` with the number typed but `except`, when the warning was not
 /// shown yet (item 3).
-async fn duplicates(
+pub(crate) async fn duplicates(
     opened: &Opened,
     vendor: VendorId,
     posted: &Posted,
@@ -974,7 +1074,9 @@ async fn press(
         Ok(Ok(
             InvoiceOutput::AdjustmentSaved { .. }
             | InvoiceOutput::AdjustmentDeleted(_)
-            | InvoiceOutput::ReasonChanged,
+            | InvoiceOutput::ReasonChanged
+            | InvoiceOutput::Received(_)
+            | InvoiceOutput::ReceiptUndone(_),
         )) => unavailable(),
         Ok(Err(refusal)) => {
             // Show the invoice as it is now, since a refusal is mostly a stale page.

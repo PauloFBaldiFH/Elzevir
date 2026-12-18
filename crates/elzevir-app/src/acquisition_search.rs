@@ -1,16 +1,24 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The acquisitions' own search index, beside the catalog's: purchase suggestions
-//! (docs/specs/acquisitions/suggestions.md, item 25) and vendors
-//! (docs/specs/acquisitions/vendors.md, item 24) now, orders in a later task of Phase 11.
+//! (docs/specs/acquisitions/suggestions.md, item 25), vendors
+//! (docs/specs/acquisitions/vendors.md, item 24) and order lines
+//! (docs/specs/acquisitions/orders.md, item 23) and invoices
+//! (docs/specs/acquisitions/receiving.md, item 10).
 //! It is kept by the same effect outbox as the catalog's, with its own cursor, and holds no
 //! patron data.
 
 use std::collections::BTreeSet;
 use std::num::NonZeroUsize;
 
-use elzevir_domain::catalog::{BranchId, IdentifierKind};
+use elzevir_domain::acquisitions::fund::FundId;
+use elzevir_domain::acquisitions::order_line::LineStatus;
+use elzevir_domain::catalog::{BranchId, IdentifierKind, InstanceId};
 use elzevir_domain::suggestion::SuggestionStatus;
+use jiff::civil::Date;
 
+use crate::baskets::BasketId;
+use crate::invoices::InvoiceId;
+use crate::order_lines::LineId;
 use crate::purchase_suggestions::SuggestionId;
 use crate::search::{
     Effect, EffectLog, EffectLogError, IndexReport, SearchError, normalized_identifier,
@@ -23,7 +31,13 @@ pub const REINDEX_SUGGESTION: &str = "acquisitions.reindex_suggestion";
 /// Effect kind asking the acquisitions index to rebuild one vendor's document.
 pub const REINDEX_VENDOR: &str = "acquisitions.reindex_vendor";
 
-/// Most suggestions or vendors one search gives back.
+/// Effect kind asking the acquisitions index to rebuild one order line's document.
+pub const REINDEX_ORDER_LINE: &str = "acquisitions.reindex_order_line";
+
+/// Effect kind asking the acquisitions index to rebuild one invoice's document.
+pub const REINDEX_INVOICE: &str = "acquisitions.reindex_invoice";
+
+/// Most suggestions, vendors, order lines or invoices one search gives back.
 pub const MAX_FOUND: usize = 1_000;
 
 /// What the index knows of a suggestion: what staff search by and what narrows a tab,
@@ -72,6 +86,100 @@ pub struct VendorDocument {
     pub active: bool,
 }
 
+/// What the index knows of an order line: what staff search lines by (item 23; Koha:
+/// `C4::Acquisition::GetHistory`).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct LineDocument {
+    /// Which line.
+    pub id: LineId,
+    /// The title of the record it buys, or of the record deleted since.
+    pub title: String,
+    /// The record's ISBNs, as [`SuggestionDocument::isbn_key`] keeps them.
+    pub isbns: Vec<String>,
+    /// The basket.
+    pub basket: BasketId,
+    /// The basket's name.
+    pub basket_name: String,
+    /// The basket's vendor's name.
+    pub vendor_name: String,
+    /// The fund that pays for it.
+    pub fund: FundId,
+    /// Where it stands.
+    pub status: LineStatus,
+    /// The day it was ordered: its basket's creation day, as Koha's
+    /// `aqbasket.creationdate`.
+    pub ordered_on: Date,
+}
+
+/// What the index knows of an invoice: what staff search invoices by (receiving item 10;
+/// Koha: `C4::Acquisition::GetInvoices` with `invoicenumber`, `suppliername`, `title`,
+/// `author`, `isbneanissn` and `publisher`).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct InvoiceDocument {
+    /// Which invoice.
+    pub id: InvoiceId,
+    /// Its number.
+    pub number: String,
+    /// Its vendor's name.
+    pub vendor_name: String,
+    /// The titles, main authors and publishers of the records received on it.
+    pub records: Vec<String>,
+    /// Those records' ISBNs, as [`SuggestionDocument::isbn_key`] keeps them.
+    pub isbns: Vec<String>,
+}
+
+/// Which statuses a line search wants.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum StatusWanted {
+    /// Every line but the cancelled ones, as Koha's history search by default.
+    #[default]
+    NotCancelled,
+    /// Every line, cancelled ones too.
+    Any,
+    /// Only the lines in this status.
+    Only(LineStatus),
+}
+
+/// The longest text one field of a line search reads.
+pub const MAX_LINE_QUERY_CHARS: usize = 200;
+
+/// What staff ask of the order lines (item 23; Koha: `acqui/histsearch.pl`). Every
+/// criterion given must hold; words are compared as the catalog's (accents and case
+/// ignored), every word must match.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct LineQuery {
+    /// Words of the title.
+    pub title: String,
+    /// An ISBN, with or without hyphens.
+    pub isbn: String,
+    /// Words of the vendor's name.
+    pub vendor: String,
+    /// Words of the basket's name, or its number.
+    pub basket: String,
+    /// Only this fund's lines.
+    pub fund: Option<FundId>,
+    /// Which statuses.
+    pub status: StatusWanted,
+    /// Ordered on this day or later.
+    pub from: Option<Date>,
+    /// Ordered on this day or earlier.
+    pub to: Option<Date>,
+}
+
+impl LineQuery {
+    /// Whether staff asked for anything beyond the status: a search with nothing typed or
+    /// chosen lists no line, rather than every line of every year.
+    #[must_use]
+    pub fn asks_something(&self) -> bool {
+        [&self.title, &self.isbn, &self.vendor, &self.basket]
+            .iter()
+            .any(|text| !text.trim().is_empty())
+            || self.fund.is_some()
+            || self.from.is_some()
+            || self.to.is_some()
+    }
+}
+
 /// One change to the acquisitions index, committed with the outbox position it reaches.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct AcquisitionBatch {
@@ -83,6 +191,14 @@ pub struct AcquisitionBatch {
     pub vendors: Vec<VendorDocument>,
     /// Vendors that no longer exist.
     pub gone_vendors: Vec<VendorId>,
+    /// Order lines to add or replace.
+    pub lines: Vec<LineDocument>,
+    /// Order lines that no longer exist.
+    pub gone_lines: Vec<LineId>,
+    /// Invoices to add or replace.
+    pub invoices: Vec<InvoiceDocument>,
+    /// Invoices that no longer exist.
+    pub gone_invoices: Vec<InvoiceId>,
     /// The last outbox id this batch covers.
     pub cursor: i64,
 }
@@ -121,6 +237,25 @@ pub trait AcquisitionIndex: Send + Sync {
     ///
     /// When the index cannot be read.
     fn find_vendors(&self, text: &str, inactive: bool) -> Result<Vec<VendorId>, SearchError>;
+
+    /// The order lines that meet every criterion of `query`, the newest first; at most
+    /// [`MAX_FOUND`], none when it [asks nothing](LineQuery::asks_something). Koha:
+    /// `C4::Acquisition::GetHistory`.
+    ///
+    /// # Errors
+    ///
+    /// When the index cannot be read.
+    fn find_lines(&self, query: &LineQuery) -> Result<Vec<LineId>, SearchError>;
+
+    /// The invoices with every word of `text` in their number, their vendor's name or
+    /// the titles, main authors and publishers of the records received on them, or one
+    /// of whose records has `text` as its ISBN, with or without hyphens; at most
+    /// [`MAX_FOUND`], the newest first. Koha: `C4::Acquisition::GetInvoices`.
+    ///
+    /// # Errors
+    ///
+    /// When the index cannot be read.
+    fn find_invoices(&self, text: &str) -> Result<Vec<InvoiceId>, SearchError>;
 }
 
 /// Port: the suggestions as the index sees them.
@@ -149,6 +284,47 @@ pub trait VendorDocuments: Send + Sync {
     ) -> Result<Vec<(VendorId, Option<VendorDocument>)>, SearchError>;
 }
 
+/// Port: the order lines as the index sees them.
+pub trait LineDocuments: Send + Sync {
+    /// The document of each line, or `None` for one that no longer exists.
+    ///
+    /// # Errors
+    ///
+    /// When storage fails.
+    fn line_documents(
+        &self,
+        ids: &[LineId],
+    ) -> Result<Vec<(LineId, Option<LineDocument>)>, SearchError>;
+
+    /// The lines that buy one of `records`, whose title or ISBNs may have changed.
+    ///
+    /// # Errors
+    ///
+    /// When storage fails.
+    fn lines_of_records(&self, records: &[InstanceId]) -> Result<Vec<LineId>, SearchError>;
+}
+
+/// Port: the invoices as the index sees them.
+pub trait InvoiceDocuments: Send + Sync {
+    /// The document of each invoice, or `None` for one that no longer exists.
+    ///
+    /// # Errors
+    ///
+    /// When storage fails.
+    fn invoice_documents(
+        &self,
+        ids: &[InvoiceId],
+    ) -> Result<Vec<(InvoiceId, Option<InvoiceDocument>)>, SearchError>;
+
+    /// The invoices that received one of `records`, whose title, author, publisher or
+    /// ISBNs may have changed.
+    ///
+    /// # Errors
+    ///
+    /// When storage fails.
+    fn invoices_of_records(&self, records: &[InstanceId]) -> Result<Vec<InvoiceId>, SearchError>;
+}
+
 /// Why indexing stopped. What was committed before stays, with its cursor.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum AcquisitionIndexError {
@@ -175,7 +351,7 @@ pub fn index_acquisitions_until<L, D, I>(
 ) -> Result<IndexReport, AcquisitionIndexError>
 where
     L: EffectLog + ?Sized,
-    D: SuggestionDocuments + VendorDocuments + ?Sized,
+    D: SuggestionDocuments + VendorDocuments + LineDocuments + InvoiceDocuments + ?Sized,
     I: AcquisitionIndex + ?Sized,
 {
     let mut report = IndexReport::default();
@@ -185,26 +361,46 @@ where
             break;
         };
         report.effects = report.effects.saturating_add(count(effects.len()));
-        let mut suggestions = BTreeSet::new();
-        let mut vendors = BTreeSet::new();
+        let mut wanted = Wanted::default();
         for logged in &effects {
             match logged.effect {
                 Effect::ReindexSuggestion(id) => {
-                    suggestions.insert(id);
+                    wanted.suggestions.insert(id);
                 }
                 Effect::ReindexVendor(id) => {
-                    vendors.insert(id);
+                    wanted.vendors.insert(id);
                 }
-                Effect::ReindexInstance(_)
-                | Effect::ReindexSubscription(_)
+                Effect::ReindexOrderLine(id) => {
+                    wanted.lines.insert(id);
+                }
+                Effect::ReindexInvoice(id) => {
+                    wanted.invoices.insert(id);
+                }
+                // A record's title or ISBNs are in the documents of the lines that buy it
+                // and of the invoices that received it.
+                Effect::ReindexInstance(id) => {
+                    wanted.records.insert(id);
+                }
+                Effect::ReindexSubscription(_)
                 | Effect::ReindexAuthority(_)
                 | Effect::ReindexPages
                 | Effect::Other => {}
             }
         }
-        let out = batch_of(documents, &suggestions, &vendors, last)?;
-        let indexed = out.upserts.len().saturating_add(out.vendors.len());
-        let removed = out.removals.len().saturating_add(out.gone_vendors.len());
+        let out = batch_of(documents, wanted, last)?;
+        let indexed = [
+            out.upserts.len(),
+            out.vendors.len(),
+            out.lines.len(),
+            out.invoices.len(),
+        ];
+        let removed = [
+            out.removals.len(),
+            out.gone_vendors.len(),
+            out.gone_lines.len(),
+            out.gone_invoices.len(),
+        ];
+        let (indexed, removed) = (indexed.iter().sum::<usize>(), removed.iter().sum::<usize>());
         report.indexed = report.indexed.saturating_add(count(indexed));
         report.removed = report.removed.saturating_add(count(removed));
         index.apply(out)?;
@@ -212,23 +408,63 @@ where
     Ok(report)
 }
 
-/// The documents of the suggestions and vendors one batch of effects names.
-fn batch_of<D>(
-    documents: &D,
-    suggestions: &BTreeSet<SuggestionId>,
-    vendors: &BTreeSet<VendorId>,
-    cursor: i64,
-) -> Result<AcquisitionBatch, SearchError>
+/// What one batch of effects names.
+#[derive(Default)]
+struct Wanted {
+    suggestions: BTreeSet<SuggestionId>,
+    vendors: BTreeSet<VendorId>,
+    lines: BTreeSet<LineId>,
+    invoices: BTreeSet<InvoiceId>,
+    records: BTreeSet<InstanceId>,
+}
+
+/// The documents of the suggestions, vendors, lines and invoices one batch of effects
+/// names.
+fn batch_of<D>(documents: &D, wanted: Wanted, cursor: i64) -> Result<AcquisitionBatch, SearchError>
 where
-    D: SuggestionDocuments + VendorDocuments + ?Sized,
+    D: SuggestionDocuments + VendorDocuments + LineDocuments + InvoiceDocuments + ?Sized,
 {
+    let Wanted {
+        suggestions,
+        vendors,
+        mut lines,
+        mut invoices,
+        records,
+    } = wanted;
     let mut out = AcquisitionBatch {
         upserts: Vec::new(),
         removals: Vec::new(),
         vendors: Vec::new(),
         gone_vendors: Vec::new(),
+        lines: Vec::new(),
+        gone_lines: Vec::new(),
+        invoices: Vec::new(),
+        gone_invoices: Vec::new(),
         cursor,
     };
+    if !records.is_empty() {
+        let records: Vec<InstanceId> = records.into_iter().collect();
+        lines.extend(documents.lines_of_records(&records)?);
+        invoices.extend(documents.invoices_of_records(&records)?);
+    }
+    if !invoices.is_empty() {
+        let ids: Vec<InvoiceId> = invoices.into_iter().collect();
+        for (id, document) in documents.invoice_documents(&ids)? {
+            match document {
+                Some(document) => out.invoices.push(document),
+                None => out.gone_invoices.push(id),
+            }
+        }
+    }
+    if !lines.is_empty() {
+        let ids: Vec<LineId> = lines.into_iter().collect();
+        for (id, document) in documents.line_documents(&ids)? {
+            match document {
+                Some(document) => out.lines.push(document),
+                None => out.gone_lines.push(id),
+            }
+        }
+    }
     if !suggestions.is_empty() {
         let ids: Vec<SuggestionId> = suggestions.iter().copied().collect();
         for (id, document) in documents.suggestion_documents(&ids)? {
@@ -322,6 +558,73 @@ mod tests {
         }
     }
 
+    /// Line 4 is gone; record 30 is bought by lines 5 and 6.
+    impl LineDocuments for Stored {
+        fn line_documents(
+            &self,
+            ids: &[LineId],
+        ) -> Result<Vec<(LineId, Option<LineDocument>)>, SearchError> {
+            Ok(ids
+                .iter()
+                .map(|id| {
+                    let document = (id.0 != 4).then(|| LineDocument {
+                        id: *id,
+                        title: format!("Line {}", id.0),
+                        isbns: Vec::new(),
+                        basket: BasketId(1),
+                        basket_name: "Livros".to_owned(),
+                        vendor_name: "Vendor".to_owned(),
+                        fund: FundId(1),
+                        status: LineStatus::New,
+                        ordered_on: jiff::civil::date(2027, 3, 10),
+                    });
+                    (*id, document)
+                })
+                .collect())
+        }
+
+        fn lines_of_records(&self, records: &[InstanceId]) -> Result<Vec<LineId>, SearchError> {
+            Ok(if records.contains(&InstanceId(30)) {
+                vec![LineId(5), LineId(6)]
+            } else {
+                Vec::new()
+            })
+        }
+    }
+
+    /// Invoice 2 is gone; record 32 was received on invoice 7.
+    impl InvoiceDocuments for Stored {
+        fn invoice_documents(
+            &self,
+            ids: &[InvoiceId],
+        ) -> Result<Vec<(InvoiceId, Option<InvoiceDocument>)>, SearchError> {
+            Ok(ids
+                .iter()
+                .map(|id| {
+                    let document = (id.0 != 2).then(|| InvoiceDocument {
+                        id: *id,
+                        number: format!("NF {}", id.0),
+                        vendor_name: "Vendor".to_owned(),
+                        records: Vec::new(),
+                        isbns: Vec::new(),
+                    });
+                    (*id, document)
+                })
+                .collect())
+        }
+
+        fn invoices_of_records(
+            &self,
+            records: &[InstanceId],
+        ) -> Result<Vec<InvoiceId>, SearchError> {
+            Ok(if records.contains(&InstanceId(32)) {
+                vec![InvoiceId(7)]
+            } else {
+                Vec::new()
+            })
+        }
+    }
+
     #[derive(Default)]
     struct Index(Mutex<Vec<AcquisitionBatch>>);
 
@@ -347,6 +650,37 @@ mod tests {
         fn find_vendors(&self, _: &str, _: bool) -> Result<Vec<VendorId>, SearchError> {
             Ok(Vec::new())
         }
+
+        fn find_lines(&self, _: &LineQuery) -> Result<Vec<LineId>, SearchError> {
+            Ok(Vec::new())
+        }
+
+        fn find_invoices(&self, _: &str) -> Result<Vec<InvoiceId>, SearchError> {
+            Ok(Vec::new())
+        }
+    }
+
+    #[test]
+    fn invoices_are_indexed_with_those_of_a_changed_record_and_gone_ones_removed() {
+        let logged = |id, effect| LoggedEffect { id, effect };
+        let log = Log(vec![
+            logged(1, Effect::ReindexInvoice(InvoiceId(1))),
+            logged(2, Effect::ReindexInstance(InstanceId(32))),
+            logged(3, Effect::ReindexInvoice(InvoiceId(2))),
+            logged(4, Effect::ReindexInvoice(InvoiceId(1))),
+        ]);
+        let index = Index::default();
+        let batch = NonZeroUsize::new(10).unwrap();
+        let report = index_acquisitions_until(&log, &Stored, &index, batch, || false).unwrap();
+        assert_eq!((report.effects, report.indexed, report.removed), (4, 2, 1));
+        let batches = index.0.lock().unwrap();
+        let numbers: Vec<&str> = batches[0]
+            .invoices
+            .iter()
+            .map(|invoice| invoice.number.as_str())
+            .collect();
+        assert_eq!(numbers, ["NF 1", "NF 7"]);
+        assert_eq!(batches[0].gone_invoices, [InvoiceId(2)]);
     }
 
     #[test]
@@ -354,10 +688,7 @@ mod tests {
         let logged = |id, effect| LoggedEffect { id, effect };
         let log = Log(vec![
             logged(1, Effect::ReindexSuggestion(SuggestionId(1))),
-            logged(
-                2,
-                Effect::ReindexInstance(elzevir_domain::catalog::InstanceId(9)),
-            ),
+            logged(2, Effect::ReindexInstance(InstanceId(9))),
             logged(3, Effect::ReindexSuggestion(SuggestionId(1))),
             logged(4, Effect::ReindexSuggestion(SuggestionId(2))),
             logged(5, Effect::Other),
@@ -405,5 +736,41 @@ mod tests {
             SuggestionDocument::isbn_key(" 85-7232-040-x "),
             "857232040X"
         );
+    }
+
+    #[test]
+    fn lines_are_indexed_with_those_of_a_changed_record_and_gone_ones_removed() {
+        let logged = |id, effect| LoggedEffect { id, effect };
+        let log = Log(vec![
+            logged(1, Effect::ReindexOrderLine(LineId(5))),
+            logged(2, Effect::ReindexInstance(InstanceId(30))),
+            logged(3, Effect::ReindexInstance(InstanceId(31))),
+            logged(4, Effect::ReindexOrderLine(LineId(4))),
+        ]);
+        let index = Index::default();
+        let batch = NonZeroUsize::new(10).unwrap();
+        let report = index_acquisitions_until(&log, &Stored, &index, batch, || false).unwrap();
+        assert_eq!((report.effects, report.indexed, report.removed), (4, 2, 1));
+        let batches = index.0.lock().unwrap();
+        let titles: Vec<&str> = batches[0].lines.iter().map(|l| l.title.as_str()).collect();
+        assert_eq!(titles, ["Line 5", "Line 6"]);
+        assert_eq!(batches[0].gone_lines, [LineId(4)]);
+    }
+
+    #[test]
+    fn a_line_query_asks_something_only_beyond_the_status() {
+        let mut query = LineQuery {
+            status: StatusWanted::Any,
+            title: "  ".to_owned(),
+            ..LineQuery::default()
+        };
+        assert!(!query.asks_something());
+        query.basket = "12".to_owned();
+        assert!(query.asks_something());
+        let dated = LineQuery {
+            from: Some(jiff::civil::date(2027, 1, 1)),
+            ..LineQuery::default()
+        };
+        assert!(dated.asks_something());
     }
 }

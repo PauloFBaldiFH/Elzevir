@@ -682,3 +682,46 @@ audits an explicit save. The suggestion has no stored copy or usage charge,
 and a later calendar change does not rewrite news. Provider-assisted
 rewriting remains separate and would need its own opt-in, text privacy
 limits and usage audit before activation.
+
+### IA11a review of authority source results
+
+IA10a (#1151) merged as `f91fe0bd` after all four PR checks passed.
+The Main run was queued at preflight. The concurrent import, acquisition
+and report work shared only unrelated Fluent sections. Rechecked the
+Report Studio merge at `9f4ca31c`.
+
+[Authority review](../specs/catalog/authority-sources.md#reviewing-a-source-page-ia11a)
+uses the existing configured source query, audit and page limit. Local
+rules flag class, variant, date and control number evidence before the
+operator fills the form. Each source page stands alone. An unflagged
+record can still be a namesake. A live grant and session check protects
+each side of the lookup. No model, additional query to the source, new
+retention or usage charge is involved.
+
+The only constructor of the authority approval view is the staff source
+adapter. Its review text stays outside the approval payload. The shared
+draft fragment still handles ordinary bibliographic drafts. CLI output,
+source contracts, role constraints and audited linking stay unchanged.
+Comparing with local authority records across sources would require
+explicit identifier namespaces and separate evidence for local roles.
+
+### IA12a circulation rule precedence
+
+IA11a (#1161) merged as `fc6a81a0` after all four PR checks passed.
+The subsequent Windows ARM64 Main job stopped at cache setup. At the
+`a494deed` preflight, acquisition PRs #1165 and #1170 shared the Fluent
+files in unrelated sections. The competing import, search and panel work
+did not change the circulation rule contracts.
+
+[Rule explanations](../specs/circulation/rules.md#explaining-precedence-ia12a)
+use the existing administration table and its saved rules. A native
+disclosure shows the deciding dimension and the next applicable value
+with its scope. It works offline with no reader data, external model,
+new endpoint, usage record or write. The only constructor and template
+for the rule row carry one extra optional, escaped message.
+
+The decision API keeps its signature and single scan. The explanation
+alone can run the same selection over the snapshot without the winning
+scope. Recorded Koha cases compare both paths. Checkout, due dates,
+fines, renewals, holds and returns retain their ordinary inputs. A rule
+comparison cannot predict the outcome of a specific transaction.

@@ -934,6 +934,51 @@ fn dashboard_reports_a_published_backup_even_after_an_export_failure() {
 }
 
 #[test]
+fn local_schedule_reports_due_and_last_request_only_from_a_fresh_observation() {
+    use elzevir_panel::{BackupPage, DailyRun, Section};
+    let mut panel = connected();
+    panel.section = Section::Backup;
+    panel.backups.page = BackupPage::Schedules;
+    for (next, label) in [
+        (
+            Some(DailyRun::At("2026-12-18T02:30".parse().unwrap())),
+            "2026-12-18 02:30",
+        ),
+        (Some(DailyRun::Due), "schedule-due"),
+        (None, "schedule-next-unknown"),
+    ] {
+        if let Mode::Live(state) = &mut panel.mode {
+            let ops = &mut state.snapshot.as_mut().unwrap().operations;
+            ops.daily = Some("02:30 America/Sao_Paulo".into());
+            ops.keep = Some(12);
+            ops.next_daily = next;
+            ops.last_local_request = Some(("2026-12-17 05:30 UTC".into(), "op-failed"));
+        }
+        for lang in ["en", "pt-BR"] {
+            let m = Messages::new(lang).unwrap();
+            for (w, h) in [(80, 18), (80, 24), (104, 24), (160, 45)] {
+                let view = sized_screen(&panel, lang, w, h);
+                for key in [
+                    label,
+                    "op-failed",
+                    "2026-12-17 05:30 UTC",
+                    "America/Sao_Paulo",
+                    "schedule-edit",
+                ] {
+                    assert!(view.contains(&m.get(key)), "{key}: {view}");
+                }
+            }
+        }
+    }
+    if let Mode::Live(state) = &mut panel.mode {
+        state.age_seconds = 6;
+    }
+    let view = sized_screen(&panel, "en", 80, 24);
+    assert!(!view.contains("2026-12-17") && !view.contains("America/Sao_Paulo"));
+    assert!(view.contains("Local schedule unavailable"));
+}
+
+#[test]
 fn local_schedule_cannot_be_replaced_from_an_unknown_or_stale_policy() {
     use elzevir_panel::Section;
     use ratatui::crossterm::event::{Event, KeyCode, KeyEvent, KeyModifiers};

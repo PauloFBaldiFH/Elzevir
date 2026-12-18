@@ -1,0 +1,65 @@
+{# Copying chosen order lines into an open basket (docs/specs/acquisitions/orders.md, item 21). #}
+{% extends "staff_base.html" %}
+{% block scope %}{% endblock %}
+{% block title %}{{ t.get("order-copy-title") }}{% endblock %}
+{% block content %}
+<div class="currencies vendors baskets order-search">
+<p class="vendors-back"><a class="currency-link" href="/equipe/aquisicao/linhas">{{ t.get("order-copy-back") }}</a></p>
+<h1>{{ t.get("order-copy-title") }}</h1>
+{% for notice in notices %}<p class="codes-alert{% if notice.refused %} codes-refused{% endif %}" role="{% if notice.refused %}alert{% else %}status{% endif %}">{{ notice.text }}</p>{% endfor %}
+<p class="form-hint">{{ t.get("order-copy-hint") }}</p>
+<table class="currency-table vendor-table order-search-table">
+  <thead><tr>
+    <th scope="col">{{ t.get("order-search-column-title") }}</th>
+    <th scope="col">{{ t.get("order-search-field-vendor") }}</th>
+    <th scope="col">{{ t.get("order-search-column-basket") }}</th>
+    <th scope="col">{{ t.get("order-line-fund") }}</th>
+    <th scope="col">{{ t.get("order-line-status") }}</th>
+  </tr></thead>
+  <tbody>
+  {% for row in rows %}
+  <tr>
+    <th scope="row"><a class="currency-link" href="{{ row.href }}">{{ row.title }}</a></th>
+    <td>{{ row.vendor }}</td>
+    <td>{{ row.basket }}</td>
+    <td>{{ row.fund }}</td>
+    <td>{{ row.status }}</td>
+  </tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% if vendors.is_empty() %}
+<p class="form-hint">{{ t.get("order-line-transfer-no-vendor") }}</p>
+{% else %}
+<form class="currency-form" method="get" action="/equipe/aquisicao/linhas/copiar" aria-labelledby="order-copy-vendor-title">
+  <h2 id="order-copy-vendor-title">{{ t.get("order-line-transfer-vendor") }}</h2>
+  {% for row in rows %}<input type="hidden" name="linha" value="{{ row.id }}">{% endfor %}
+  <div class="currency-fields">
+    <label class="currency-field"><span>{{ t.get("order-line-transfer-vendor") }}</span><select name="fornecedor">{% for vendor in vendors %}<option value="{{ vendor.id }}"{% if vendor.selected %} selected{% endif %}>{{ vendor.name }}</option>{% endfor %}</select></label>
+  </div>
+  <div class="currency-buttons"><button type="submit" class="quiet">{{ t.get("order-line-transfer-show-baskets") }}</button></div>
+</form>
+{% endif %}
+{% if let Some(baskets) = baskets %}
+{% if baskets.is_empty() %}
+<p class="form-hint">{{ t.get("order-line-transfer-no-basket") }}</p>
+{% else %}
+<form class="currency-form" method="post" action="/equipe/aquisicao/linhas/copiar" aria-labelledby="order-copy-basket-title">
+  <h2 id="order-copy-basket-title">{{ t.get("order-copy-basket") }}</h2>
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  {% if let Some(chosen) = chosen %}<input type="hidden" name="fornecedor" value="{{ chosen }}">{% endif %}
+  {% for row in rows %}<input type="hidden" name="linha" value="{{ row.id }}">{% endfor %}
+  <div class="currency-fields">
+    {% for basket in baskets %}<label class="currency-check"><input type="radio" name="cesta" value="{{ basket.id }}" required><span>{{ basket.name }}</span></label>{% endfor %}
+  </div>
+  <div class="currency-fields">
+    <label class="currency-field"><span>{{ t.get("order-line-fund") }}</span><select name="fundo"><option value="">{{ t.get("order-copy-keep-fund") }}</option>{% for group in funds %}<optgroup label="{{ group.budget }}">{% for choice in group.choices %}<option value="{{ choice.value }}"{% if choice.selected %} selected{% endif %}>{{ choice.label }}</option>{% endfor %}</optgroup>{% endfor %}</select></label>
+    <label class="currency-field"><span>{{ t.get("order-copy-note") }}</span><textarea name="nota" maxlength="2000" rows="2">{{ note }}</textarea></label>
+    <label class="currency-field"><span>{{ t.get("order-copy-vendor-note") }}</span><textarea name="nota_fornecedor" maxlength="2000" rows="2">{{ vendor_note }}</textarea></label>
+  </div>
+  <div class="currency-buttons"><button type="submit">{{ t.get("order-copy-submit") }}</button></div>
+</form>
+{% endif %}
+{% endif %}
+</div>
+{% endblock %}

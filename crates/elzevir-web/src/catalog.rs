@@ -274,6 +274,8 @@ struct Decor {
     hosts: crate::host_parts::PageHosts,
     /// How many subscriptions each Instance has (history-and-alerts.md, item 9).
     subscriptions: BTreeMap<InstanceId, usize>,
+    /// How many order lines buy each Instance, for staff who see them (orders.md, item 24).
+    orders: BTreeMap<InstanceId, usize>,
 }
 
 impl Decor {
@@ -282,6 +284,7 @@ impl Decor {
         let line = with_covers(family_line(row, codes, t), &self.covers);
         let line = crate::host_parts::with_hosts(line, &self.hosts);
         let line = crate::serials::instance_subscriptions::with_counts(line, &self.subscriptions);
+        let line = crate::record_order_lines::with_counts(line, &self.orders);
         with_deposits(line, self.deposits.as_ref())
     }
 }
@@ -517,7 +520,15 @@ pub(crate) async fn catalog(
             suggestion,
         },
         decor,
-    )) = read_with_covers(&state, params, list, rows_only, can_catalogue).await
+    )) = read_with_covers(
+        &state,
+        params,
+        list,
+        rows_only,
+        can_catalogue,
+        crate::record_order_lines::sees_lines(&state, &session),
+    )
+    .await
     else {
         return (StatusCode::SERVICE_UNAVAILABLE, "catalog unavailable").into_response();
     };
@@ -637,6 +648,7 @@ async fn read_with_covers(
     list: Option<(WorkList, WorkListQuery)>,
     rows_only: bool,
     catalogues: bool,
+    sees_lines: bool,
 ) -> Option<(Read, Decor)> {
     let reading = state.clone();
     let slot = state.search_slot().await;
@@ -649,6 +661,7 @@ async fn read_with_covers(
         let hosts = crate::host_parts::page_hosts(&reading, &instances);
         let subscriptions =
             crate::serials::instance_subscriptions::page_counts(&reading, &instances);
+        let orders = crate::record_order_lines::page_counts(&reading, sees_lines, &instances);
         Some((
             read,
             Decor {
@@ -656,6 +669,7 @@ async fn read_with_covers(
                 deposits,
                 hosts,
                 subscriptions,
+                orders,
             },
         ))
     })
@@ -1172,6 +1186,7 @@ fn instance_line(instance: &InstanceRow, codes: &CodeLists, t: &I18n) -> Instanc
         hosts: Vec::new(),
         parts: 0,
         subscriptions: 0,
+        orders: 0,
     }
 }
 
