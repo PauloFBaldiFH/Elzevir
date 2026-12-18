@@ -1874,7 +1874,11 @@ fn compact_restore_explains_validation_errors_in_both_languages() {
             state.snapshot.as_mut().unwrap().operations.result = Some(reason);
         }
         for lang in ["en", "pt-BR"] {
-            let message = Messages::new(lang).unwrap().get(reason);
+            let messages = Messages::new(lang).unwrap();
+            let message = messages.get(reason);
+            if reason == "restore-newer" {
+                assert!(message.contains(&messages.get("tab-updates")));
+            }
             if !reason.ends_with("-key") {
                 let (result, key) = if lang == "en" {
                     ("Nothing was restored", "key")
@@ -1888,7 +1892,8 @@ fn compact_restore_explains_validation_errors_in_both_languages() {
             }
             for height in [18, 24] {
                 let screen = sized_screen(&panel, lang, 80, height);
-                assert!(screen.contains(&message), "{message}\n{screen}");
+                let (source, _) = screen.split_once(&messages.get("restore-select")).unwrap();
+                assert!(source.contains(&message), "{message}\n{screen}");
             }
         }
     }

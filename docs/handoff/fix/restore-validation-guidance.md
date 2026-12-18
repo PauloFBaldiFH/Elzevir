@@ -12,9 +12,11 @@ Added compact bilingual tests at 80×18 and 80×24. The first missing notice fai
 
 The collector reproduced the old generic notice. Added typed archive errors, private scratch creation and space checks, static panel notices and translations. Both compact sizes and all 19 restore-filtered binary tests now pass. The 64 Python tests passed.
 
+Exercised all five notices in both languages with temporary fixtures in a Linux PTY. The database and configuration were unchanged. First-use and personal recovery passed. Extracted the notice selection after Clippy caught the draw function length. The version notice now names the Updates tab. The compact test checks above the file button, so the footer cannot hide a missing notice.
+
 ## Next
 
-Exercise a disposable terminal, run workspace checks and remove this file.
+Repeat the terminal checks on the final wording, run workspace checks and remove this file.
 
 ## Decisions
 

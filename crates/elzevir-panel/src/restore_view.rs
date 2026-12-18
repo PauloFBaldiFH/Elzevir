@@ -109,6 +109,29 @@ pub(super) fn service_state(obs: Option<&Snapshot>) -> &'static str {
     }
 }
 
+fn source_notice(pending: bool, result: Option<&str>) -> &str {
+    if pending {
+        return "op-pending";
+    }
+    match result {
+        Some(
+            reason @ ("restore-offline-done"
+            | "restore-stale"
+            | "restore-invalid"
+            | "restore-input-unavailable"
+            | "restore-temp-unavailable"
+            | "restore-temp-full"
+            | "restore-newer"
+            | "restore-checksum"
+            | "storage-recovered-changed"
+            | "restore-invalid-key"
+            | "restore-private-key"
+            | "restore-refused-key"),
+        ) => reason,
+        _ => "restore-select-source",
+    }
+}
+
 pub(super) fn draw(ui: &mut Controls<'_, '_>, area: Rect, panel: &Panel, obs: Option<&Snapshot>) {
     let m = ui.m;
     let ops = obs.map(|s| &s.operations);
@@ -130,27 +153,10 @@ pub(super) fn draw(ui: &mut Controls<'_, '_>, area: Rect, panel: &Panel, obs: Op
     );
     let status = review.map_or_else(
         || {
-            m.get(if panel.diagnostics.pending {
-                "op-pending"
-            } else {
-                match ops.and_then(|o| o.result) {
-                    Some(
-                        reason @ ("restore-offline-done"
-                        | "restore-stale"
-                        | "restore-invalid"
-                        | "restore-input-unavailable"
-                        | "restore-temp-unavailable"
-                        | "restore-temp-full"
-                        | "restore-newer"
-                        | "restore-checksum"
-                        | "storage-recovered-changed"
-                        | "restore-invalid-key"
-                        | "restore-private-key"
-                        | "restore-refused-key"),
-                    ) => reason,
-                    _ => "restore-select-source",
-                }
-            })
+            m.get(source_notice(
+                panel.diagnostics.pending,
+                ops.and_then(|o| o.result),
+            ))
         },
         |v| m.values("restore-authenticated", &[("value", text(&v.file))]),
     );
