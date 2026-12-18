@@ -12,6 +12,8 @@ The disposable 80x24 first-use exercise stops at the missing backup entry. Added
 
 The rendering check reproduced the missing link on 29727e799 and now passes. The guide uses the normal wizard with an empty profile and a separate, stopped restore page. Added checks for ineligible installations.
 
+On 1da5dcf79 the new destination rejected a truncated archive, then restored the complete archive and accepted the original account after explicit startup. With a slow resize the details click hit the previous layout. Wait for the wide button separately from its matching heading.
+
 ## Next
 
 Run the restore terminal exercise and the panel and workspace checks and remove this file.

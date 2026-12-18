@@ -56,6 +56,15 @@ def recover_first_use(binary, home, output, env, archive, password):
         term.wait_for("Parado")
         original = config.read_bytes()
         assert b"Destino vazio" in original and not runtime.exists()
+        damaged = home / "incompleto.elzevir.zst"
+        damaged.write_bytes(archive.read_bytes()[:128])
+        term.click("Escolher cópia")
+        term.send(b"\x1b[200~" + os.fsencode(damaged) + b"\x1b[201~")
+        term.wait_for("Arquivo regular legível")
+        term.click("Validar cópia", last=True)
+        term.wait_for("Validação falhou")
+        assert config.read_bytes() == original and not runtime.exists()
+        capture(term, output, "copia-incompleta-80x24")
         term.click("Escolher cópia")
         term.send(b"\x1b[200~" + os.fsencode(archive) + b"\x1b[201~")
         term.wait_for("Arquivo regular legível")
@@ -131,6 +140,12 @@ def exercise(binary, root, output, baseline):
         term.wait_for("Restaurar dados")
         if not baseline:
             term.size(160, 45)
+            # Wait for the new layout, including the button below the matching heading.
+            def details_visible():
+                term.read(0.1)
+                return "4 Backup" in term.screen.display[1] and any(
+                    line.strip() == "Ver detalhes" for line in term.screen.display[24:])
+            wait_for(details_visible, "details button after resize")
             term.click("Ver detalhes", last=True)
             term.wait_for("Restaurar esta cópia")
             term.click("Restaurar esta cópia")
