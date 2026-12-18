@@ -106,8 +106,10 @@ async fn authority_review_discards_a_response_after_logout() {
         resume: Some(Mutex::new(wait)),
         ..Namesakes::default()
     });
-    let app =
-        router(state(Arc::new(common::Editor::default())).with_authority_sources(source.clone()));
+    let app = router(
+        state(Arc::new(common::Editor::default()))
+            .with_authority_sources(Arc::<Namesakes>::clone(&source)),
+    );
     let ana = signed_in(&app).await;
     let csrf = page_token(&app, &ana).await;
     let request = get(URL, Some(&ana), None);

@@ -39,3 +39,8 @@ Merged Report Studio #1156. Recheck both grants and session around
 lookup, with a delayed source test. The approval output is no-store.
 Next run cargo nextest for staff_catalog and authority_sources, Chromium
 against a local SRU server in both languages, and workspace checks.
+
+## Integration after 6c3c2d7d
+Both HTTP regression tests passed. Merged #1159 (unrelated order-line
+messages). Clippy requested explicit Arc cloning in the logout test.
+Recheck with the current workspace and verify the browser scenarios.
