@@ -113,6 +113,60 @@ try {
     assert.ok(await focused(open));
   }
 
+  const discard = station.locator('[data-action="photo-discard"]');
+  const discardUrl = url + "/photo/descartar";
+  let discards = 0;
+  await page.route(discardUrl, route => {
+    discards++;
+    return route.fulfill({ status: 503 });
+  });
+
+  async function decideDiscard(accept) {
+    let message;
+    page.once("dialog", dialog => {
+      message = dialog.message();
+      return accept ? dialog.accept() : dialog.dismiss();
+    });
+    await discard.press("Enter");
+    assert.equal(message, await picks.getAttribute("data-discard"), "Confirm before losing edits");
+  }
+
+  await compare();
+  await decideDiscard(false);
+  assert.ok(await focused(discard));
+  assert.equal(await title.locator("input").inputValue(), "Manual replacement");
+  // Switching back to the empty option hides the replacement but retains its text.
+  await title.locator("select").selectOption("");
+  await decideDiscard(false);
+  await title.locator("select").selectOption("replace");
+  assert.equal(await title.locator("input").inputValue(), "Manual replacement");
+  assert.equal(discards, 0);
+
+  const failed = page.waitForResponse(discardUrl);
+  await decideDiscard(true);
+  assert.equal((await failed).status(), 503);
+  await page.waitForFunction(() => !document.querySelector('[data-action="photo-discard"]').disabled);
+  assert.equal(discards, 1);
+  assert.equal(await title.locator("input").inputValue(), "Manual replacement");
+  await title.locator("input").fill("Corrected after failure");
+
+  let holdDiscard;
+  const waiting = new Promise(resolve => { holdDiscard = resolve; });
+  await page.route(discardUrl, route => holdDiscard(route), { times: 1 });
+  await decideDiscard(true);
+  const inFlight = await waiting;
+  assert.equal(inFlight.request().method(), "POST");
+  assert.ok(await focused(station.locator('[data-action="photo-back"]')));
+  assert.ok(await discard.isDisabled());
+  await title.locator("input").focus();
+  assert.ok(await focused(station.locator('[data-action="photo-back"]')));
+  await page.keyboard.press("Escape");
+  assert.ok(await focused(open));
+  await inFlight.fulfill({ status: 204 });
+  await page.waitForFunction(() => !document.querySelector('[data-action="photo-discard"]').disabled);
+  assert.ok(await focused(open));
+  assert.equal(await draft.inputValue(), "Manual draft");
+
   // A late denial from an abandoned comparison must not close the next review.
   await compare();
   let release;
