@@ -523,7 +523,9 @@ pub fn description_targets() -> Vec<String> {
             }
             _ => false,
         })
-        .chain([Scheme::Issn, Scheme::Doi, Scheme::Ismn].map(|s| s.target().to_owned()))
+        .chain(
+            [Scheme::Issn, Scheme::Doi, Scheme::Ismn, Scheme::Lccn].map(|s| s.target().to_owned()),
+        )
         .collect()
 }
 
@@ -600,7 +602,8 @@ impl DescriptionMapping {
 
 /// The destination of a header that already names one, or of a thesaurus
 /// alias such as `Título` or `código de barras` that a sheet profile can
-/// hold. Identifier aliases a profile cannot hold (ISSN, DOI, ISMN) stay out.
+/// hold. Identifier aliases a profile cannot hold (ISSN, DOI, ISMN, LCCN)
+/// stay out.
 #[must_use]
 pub fn suggested_target(header: &str) -> Option<String> {
     let name = header.trim();

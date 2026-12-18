@@ -1,12 +1,14 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Combine whole-cell identifier evidence with heading and table evidence.
-//! ISBN, ISSN, DOI and ISMN follow the weighted contract of ADR 0013
-//! (definition `identifiers-5`).
+//! ISBN, ISSN, DOI, ISMN and LCCN follow the weighted contract of ADR 0013
+//! (definition `identifiers-6`).
 use super::detectors::{
     Contribution, DISTINCT_CAP, DOI_SYNTAX, HEADING, Hypothesis, INVALID_CHECK_DIGIT, ISBN10,
     ISBN13, ISMN_PREFIX, ISMN10, ISMN13, ISSN_COMPACT, ISSN_HYPHENATED, ISSN_PLACEHOLDER,
+    LCCN_HYPHENATED,
 };
 use super::ismn::{self, Reading};
+use super::lccn;
 use super::{Accumulator, Assessment, Column, Scheme};
 use elzevir_domain::capture::capture_isbn;
 use std::collections::BTreeMap;
@@ -20,13 +22,18 @@ impl Accumulator {
         self.observe_isbn(text);
         self.observe_issn_shape(text);
         self.observe_ismn(text);
+        if let Some(lccn::Reading { key, hyphenated }) = lccn::read(text) {
+            self.column.valid_lccns += 1;
+            remember(&mut self.lccn_values, &key, hyphenated);
+        }
         let c = &mut self.column;
         let Some((scheme, value)) = Scheme::recognize(text) else {
             return;
         };
         let (examples, count) = match scheme {
-            // ISBNs were counted above; recognition never yields ISMN.
-            Scheme::Isbn | Scheme::Ismn => return,
+            // ISBNs were counted above; recognition never yields ISMN or
+            // LCCN.
+            Scheme::Isbn | Scheme::Ismn | Scheme::Lccn => return,
             Scheme::Issn => {
                 c.valid_issns += 1;
                 if text.contains('-') {
@@ -171,9 +178,22 @@ impl Accumulator {
                 INVALID_CHECK_DIGIT.weight,
             ),
         ];
+        // Values never propose LCCN, which has no check digit, so its
+        // hypothesis exists only under a label that names it.
+        let lccn_features = (heading(Scheme::Lccn) > 0).then(|| {
+            vec![
+                weighed(HEADING.name, 1, HEADING.weight),
+                weighed(
+                    LCCN_HYPHENATED.name,
+                    flagged(&self.lccn_values),
+                    LCCN_HYPHENATED.weight,
+                ),
+            ]
+        });
         for (scheme, features) in hypotheses
             .into_iter()
             .chain([(Scheme::Ismn, ismn_features)])
+            .chain(lccn_features.map(|features| (Scheme::Lccn, features)))
         {
             let features: Vec<Contribution> = features.into_iter().flatten().collect();
             if !features.is_empty() {
@@ -249,6 +269,7 @@ impl Column {
             Scheme::Issn => self.valid_issns,
             Scheme::Doi => self.doi_patterns,
             Scheme::Ismn => self.valid_ismns,
+            Scheme::Lccn => self.valid_lccns,
         }
     }
 
@@ -257,6 +278,10 @@ impl Column {
         for scheme in Scheme::ALL {
             // A chance checksum match in an ordinary numeric column must
             // not compete with another column carrying serial numbers.
+            // An LCCN has no check digit: only the label proposes it.
+            if matches!(scheme, Scheme::Lccn) {
+                continue;
+            }
             if matches!(scheme, Scheme::Issn)
                 && self.hyphenated_issns == 0
                 && (self.valid_issns != self.filled

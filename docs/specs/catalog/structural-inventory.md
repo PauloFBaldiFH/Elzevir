@@ -714,3 +714,56 @@ values, because it only weighs how likely the column is to hold ISMNs.
 
 A recipe drafted under `identifiers-4` is refused as made by another engine
 and has to be drafted again.
+
+### Definition `identifiers-6`
+
+Definition `identifiers-6` keeps every weight, threshold, veto and
+personal-data rule of `identifiers-5` and makes the Library of Congress
+Control Number a destination, `Instance.catalog.lccn`. Paulo decided on
+2026-12-18 that a stored LCCN is kept as the source gives it, without a
+check, like ISMN ([import recipe](import-recipe.md#document)).
+
+An LCCN has an optional prefix of one to three letters, a year of two
+digits (to 2000) or four digits (from 2001) and a serial number of six
+digits ([LCCN namespace](https://www.loc.gov/marc/lccn-namespace.html)).
+It has no check digit, so its values prove much less than an ISBN, an ISSN
+or an ISMN, and an eight- or ten-digit inventory number looks the same.
+The definition therefore lets only a label propose LCCN.
+
+- A label names LCCN when, trimmed, in ASCII lower case and without
+  spaces, hyphens, underscores and dots, it is `lccn`. It sets
+  `header_target` to `Instance.catalog.lccn`. As for ISMN, the label is
+  read directly and the header thesaurus does not change.
+- A cell reads as an LCCN when, after the namespace normalization, it is
+  zero to three ASCII letters followed by eight digits, or by ten digits
+  whose first four are a year from 2001 to 2099. The normalization removes
+  blanks, drops a `/` and everything after it, and, when a hyphen is left,
+  removes it and pads the digits after it to six with leading zeros; at
+  most six digits may follow the hyphen. `valid_lccns` counts those cells.
+- Values never add LCCN as a candidate, and no LCCN hypothesis is built for
+  a column whose label does not name LCCN. Unlabelled columns therefore
+  keep the output of `identifiers-5`.
+- Under an LCCN label the hypothesis has the heading and one value feature:
+
+| Value | m | u | Centibits |
+|---|---|---|---|
+| `heading` names LCCN | 9/10 | 1/50 | +549 |
+| `lccn_hyphenated`, per distinct value | 1/2 | 1/10 | +232 |
+
+- `lccn_hyphenated` counts distinct normalized values first written with
+  a two-digit year, a hyphen and three to six digits, such as `79-12345`.
+  A four-digit year with a hyphen counts as a valid LCCN but carries no
+  weight, because year ranges such as `2003-2005` have the same shape.
+  Plain digits carry no weight either: inventory numbers look the same.
+  Up to 16 distinct values carry weight.
+- With the heading, four distinct hyphenated values score 1052 and pass
+  the threshold; three score 820 and do not. The column is `likely` when
+  LCCN is its only candidate, no other column claims it, at least half of
+  the rows are filled, every filled cell reads as an LCCN and the
+  hypothesis passes. Plain-digit LCCNs under the label stay `ambiguous`,
+  so the operator confirms the column.
+- A column whose label names LCCN and holds no cell that reads as an LCCN
+  is `incompatible`, a warning as for the other schemes.
+
+A recipe drafted under `identifiers-5` is refused as made by another engine
+and has to be drafted again.

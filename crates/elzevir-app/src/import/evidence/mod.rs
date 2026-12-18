@@ -5,6 +5,7 @@ mod detectors;
 mod identifiers;
 mod ismn;
 pub mod keys;
+mod lccn;
 mod personal;
 mod records;
 pub use detectors::{Contribution, DEFINITION, Hypothesis};
@@ -87,6 +88,8 @@ pub struct Column {
     pub canonical_dois_up_to_three: usize,
     /// Cells that read as a valid ISMN, in either form.
     pub valid_ismns: u64,
+    /// Cells that read as an LCCN after the namespace normalization.
+    pub valid_lccns: u64,
     /// Recognized native destination from the label alone.
     pub header_target: Option<String>,
     /// All proposed destinations, without selecting one.
@@ -120,6 +123,9 @@ struct Accumulator {
     ismn_values: BTreeMap<String, bool>,
     /// Distinct ISMN-shaped spellings whose check digit fails.
     invalid_ismns: BTreeSet<String>,
+    /// Distinct LCCNs that carry weight, and whether one was hyphenated
+    /// with a two-digit year.
+    lccn_values: BTreeMap<String, bool>,
     /// Distinct ISSNs that carry weight, and whether one was hyphenated.
     issn_values: BTreeMap<String, bool>,
     /// Distinct ISSN-shaped spellings whose check digit fails.
@@ -165,6 +171,7 @@ fn header_target(label: &str) -> Option<String> {
         .or_else(|| thesaurus::lookup(name).map(str::to_owned))
         // Read from the label, so the thesaurus version stays the same.
         .or_else(|| ismn::names(name).then(|| Scheme::Ismn.target().to_owned()))
+        .or_else(|| lccn::names(name).then(|| Scheme::Lccn.target().to_owned()))
         .filter(|s| s != "ignore")
 }
 
