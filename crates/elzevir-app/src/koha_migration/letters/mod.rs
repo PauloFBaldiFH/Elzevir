@@ -35,7 +35,7 @@ pub struct KohaLetter {
 }
 
 /// Why a letter does not come.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
 pub enum LetterLeftOut {
     /// It is for one branch; Elzevir keeps one text for the whole library.
     Branch,

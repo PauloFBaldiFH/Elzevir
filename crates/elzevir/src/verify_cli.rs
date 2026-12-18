@@ -98,6 +98,8 @@ const fn names(table: Table) -> (&'static str, &'static str) {
         Table::SerialPermissions => ("serials permissions of staff", "borrowernumber"),
         Table::RoutingLists => ("routing lists", "routingid"),
         Table::OrderClaims => ("order line claims", "ordernumber"),
+        Table::NoticeTexts => ("notice texts from letters", "letter id"),
+        Table::AcquisitionPermissions => ("acquisitions permissions of staff", "borrowernumber"),
     }
 }
 
@@ -148,6 +150,11 @@ fn cause(cause: &Cause) -> String {
         Cause::OrderLineLeftOut => "the order line did not come".to_owned(),
         Cause::Invoice(why) => crate::koha_invoices_cli::leftover(*why).to_owned(),
         Cause::LineLeftOut => "its order line did not come".to_owned(),
+        Cause::Letter(why) => format!(
+            "a letter left out: {}",
+            crate::koha_letters_cli::leftover(why)
+        ),
+        Cause::NoticeKept => "the notice keeps the library's own text".to_owned(),
         Cause::Serial(why) => serial_cause(why),
     }
 }
