@@ -8,7 +8,9 @@ use std::sync::Arc;
 use axum::extract::{Path, Query, State};
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Response};
-use elzevir_app::authority_sources::{AuthorityDraft, AuthorityQuery};
+use elzevir_app::authority_sources::{
+    AuthorityDraft, AuthorityObservation, AuthorityQuery, review_page,
+};
 use elzevir_app::drafts::{DRAFTS_PER_PAGE, DraftQueryError, MAX_DRAFT_PAGE, SourceOutcome};
 use elzevir_app::staff::Permission;
 use elzevir_web_templates::{AuthorityApproval, DraftAnswer, DraftLine, DraftOutcome, I18n};
@@ -63,12 +65,13 @@ pub(crate) async fn answer(
         }
     };
     let page = params.page.unwrap_or(1).clamp(1, MAX_DRAFT_PAGE);
+    let requested = query.clone();
     let asked = Arc::clone(&sources);
     match tokio::task::spawn_blocking(move || asked.search_one_authority(index, &query, page)).await
     {
         Ok(Some(result)) => render(&DraftAnswer {
             t,
-            outcome: shown(t, &result.source, result.outcome, page),
+            outcome: shown(t, &requested, &result.source, result.outcome, page),
         }),
         Ok(None) => StatusCode::NOT_FOUND.into_response(),
         Err(_) => StatusCode::SERVICE_UNAVAILABLE.into_response(),
@@ -78,6 +81,7 @@ pub(crate) async fn answer(
 /// The form's view of an answer: each line carries what "Approve" fills in.
 fn shown(
     t: &I18n,
+    query: &AuthorityQuery,
     source: &str,
     outcome: SourceOutcome<AuthorityDraft>,
     page: u32,
@@ -91,9 +95,9 @@ fn shown(
             if total == 0 && drafts.is_empty() && skipped == 0 {
                 return DraftOutcome::Nothing;
             }
-            let lines = drafts
+            let lines = review_page(query, drafts)
                 .into_iter()
-                .filter_map(|draft| line(t, source, draft))
+                .filter_map(|(draft, notes)| line(t, source, draft, &notes))
                 .collect();
             let shown_so_far = u64::from(page).saturating_mul(u64::from(DRAFTS_PER_PAGE));
             DraftOutcome::Found {
@@ -109,7 +113,12 @@ fn shown(
 }
 
 /// One line: the heading, then the class, the control number and the variants.
-fn line(t: &I18n, source: &str, draft: AuthorityDraft) -> Option<DraftLine> {
+fn line(
+    t: &I18n,
+    source: &str,
+    draft: AuthorityDraft,
+    notes: &[AuthorityObservation],
+) -> Option<DraftLine> {
     let heading = draft.heading;
     let (kind, label) = subject_names(heading.kind)?;
     let identifier = heading.identifier.unwrap_or_default();
@@ -140,6 +149,18 @@ fn line(t: &I18n, source: &str, draft: AuthorityDraft) -> Option<DraftLine> {
                 .join(" "),
             identifier,
             source: source.to_owned(),
+            review: notes
+                .iter()
+                .map(|note| match note {
+                    AuthorityObservation::OtherClass => t.get("authority-review-class"),
+                    AuthorityObservation::MissingIdentifier => t.get("authority-review-missing"),
+                    AuthorityObservation::VariantOnly => t.get("authority-review-variant"),
+                    AuthorityObservation::DifferentDates => t.get("authority-review-dates"),
+                    AuthorityObservation::DifferentIdentifiers => t.get("authority-review-numbers"),
+                    AuthorityObservation::ReusedIdentifier => t.get("authority-review-reused"),
+                })
+                .collect::<Vec<_>>()
+                .join(" "),
         }),
     })
 }

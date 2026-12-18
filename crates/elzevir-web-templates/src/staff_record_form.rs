@@ -220,6 +220,8 @@ pub struct AuthorityApproval {
     pub identifier: String,
     /// The source's name.
     pub source: String,
+    /// Localized prompts displayed separately from the source's own text.
+    pub review: String,
 }
 
 /// The capture station of a new family's form.

@@ -1379,6 +1379,7 @@ dl.card-summary .summary-chips .chip-qualifier { color: inherit; opacity: 0.75; 
 .draft-note .draft-duplicate { margin-top: 4px; font-weight: 600; }
 .authority-station { margin: 10px 0 0; }
 .authority-station .draft-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.authority-details, .authority-approved { white-space: pre-wrap; overflow-wrap: anywhere; }
 .authority-approved { margin: 0; font-size: 0.88rem; }
 .form-part + .form-part { margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--card-border); }
 .form-part-heading { margin: 0 0 8px; font-size: 0.78rem; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: var(--pill-text); }

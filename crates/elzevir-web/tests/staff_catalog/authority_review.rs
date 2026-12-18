@@ -44,7 +44,9 @@ async fn authority_review_keeps_each_approval_with_its_source_values() {
         ("Vale, Lía, 1901-1980", "(XX)n  7"),
         ("Vale, Lia, 1937-", "(XX)n 7"),
     ]) {
-        let (text, approval) = row.split_once(r#"data-action="authority-approve""#).unwrap();
+        let (text, approval) = row
+            .split_once(r#"data-action="authority-approve""#)
+            .unwrap();
         assert!(text.contains("Same name with different dates on this page."));
         assert!(text.contains("Same name with different control numbers on this page."));
         assert!(text.contains("The search matches a variant."));
