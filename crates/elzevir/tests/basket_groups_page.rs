@@ -351,7 +351,17 @@ fn a_basket_group_of_closed_baskets_is_made_from_its_form() {
     let page = body(&shown);
     assert!(page.contains("The group was saved."), "{page}");
     assert!(page.contains("Rua Fictícia, 100"), "{page}");
-    assert_eq!(page.matches(" checked>").count(), 2, "{page}");
+    // The staff search bar has a checked radio of its own.
+    let mut selected: Vec<_> = page
+        .split(r#"<input type="checkbox" name="cestas" value=""#)
+        .skip(1)
+        .filter_map(|input| input.split_once('>')?.0.strip_suffix(r#"" checked"#))
+        .collect();
+    selected.sort_unstable();
+    let april_id = april.0.to_string();
+    let mut expected = [march_id.as_str(), april_id.as_str()];
+    expected.sort_unstable();
+    assert_eq!(selected, expected, "{page}");
     let listed = get(address, &buyer, &groups);
     assert!(body(&listed).contains("2 baskets"), "{listed}");
 }
