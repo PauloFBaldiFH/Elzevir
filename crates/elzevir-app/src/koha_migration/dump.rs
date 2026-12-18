@@ -373,6 +373,12 @@ pub(super) enum Table {
     BasketUsers,
     /// `aqbasketgroups`, the basket groups.
     BasketGroups,
+    /// `aqorders`, the order lines (orders.md, item 27).
+    OrderLines,
+    /// `aqorders_items`, the Items each line made.
+    OrderItems,
+    /// `aqorders_transfers`, the lines moved to another basket.
+    OrderTransfers,
     /// `creator_templates`, the label and card templates (labels.md, item 27).
     PrintTemplates,
     /// `printers_profile`, the printer profiles.
@@ -564,6 +570,46 @@ const BASKET_GROUPS: &[&str] = &[
     "freedeliveryplace",
     "deliverycomment",
     "billingplace",
+];
+
+/// The columns of `aqorders` the order lines' switch reads (orders.md, item 27). The
+/// receipt columns come with the receipts' switch (receiving.md, item 21), `sort1` and
+/// `sort2` only to count them.
+const ORDER_LINES: &[&str] = &[
+    "ordernumber",
+    "basketno",
+    "biblionumber",
+    "deleted_biblionumber",
+    "entrydate",
+    "created_by",
+    "budget_id",
+    "currency",
+    "quantity",
+    "quantityreceived",
+    "orderstatus",
+    "listprice",
+    "discount",
+    "tax_rate_on_ordering",
+    "tax_value_on_ordering",
+    "rrp",
+    "rrp_tax_excluded",
+    "rrp_tax_included",
+    "replacementprice",
+    "ecost",
+    "ecost_tax_excluded",
+    "ecost_tax_included",
+    "unitprice",
+    "unitprice_tax_excluded",
+    "unitprice_tax_included",
+    "uncertainprice",
+    "order_internalnote",
+    "order_vendornote",
+    "estimated_delivery_date",
+    "datecancellationprinted",
+    "cancellationreason",
+    "subscriptionid",
+    "sort1",
+    "sort2",
 ];
 
 /// The columns of `aqcontacts` read: all of them (vendors.md, item 13).
@@ -824,6 +870,9 @@ impl Table {
             Self::Baskets => BASKETS,
             Self::BasketUsers => &["basketno", "borrowernumber"],
             Self::BasketGroups => BASKET_GROUPS,
+            Self::OrderLines => ORDER_LINES,
+            Self::OrderItems => &["ordernumber", "itemnumber"],
+            Self::OrderTransfers => &["ordernumber_from", "ordernumber_to", "timestamp"],
             Self::PrintTemplates => PRINT_TEMPLATES,
             Self::PrintProfiles => PRINT_PROFILES,
             Self::LabelLayouts => LABEL_LAYOUTS,
@@ -922,6 +971,8 @@ impl Table {
             Self::Invoices => "invoiceid",
             Self::InvoiceAdjustments => "adjustment_id",
             Self::Baskets | Self::BasketUsers => "basketno",
+            Self::OrderLines | Self::OrderItems => "ordernumber",
+            Self::OrderTransfers => "ordernumber_to",
             Self::PrintTemplates => "template_id",
             Self::PrintProfiles => "profile_id",
             Self::LabelLayouts => "layout_id",
@@ -1098,6 +1149,9 @@ impl Target for KohaTables {
             "aqbasket" => Some(Table::Baskets),
             "aqbasketusers" => Some(Table::BasketUsers),
             "aqbasketgroups" => Some(Table::BasketGroups),
+            "aqorders" => Some(Table::OrderLines),
+            "aqorders_items" => Some(Table::OrderItems),
+            "aqorders_transfers" => Some(Table::OrderTransfers),
             "creator_templates" => Some(Table::PrintTemplates),
             "printers_profile" => Some(Table::PrintProfiles),
             "creator_layouts" => Some(Table::LabelLayouts),
