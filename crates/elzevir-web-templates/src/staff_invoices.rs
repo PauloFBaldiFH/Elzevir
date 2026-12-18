@@ -262,21 +262,35 @@ pub struct FundReceivedRow {
     pub total: String,
 }
 
-/// Receiving lines into an invoice (receiving item 19; Koha: `parcel.pl`).
+/// A line the invoice received, with the form that undoes its receipt (receiving item
+/// 20; Koha: `parcel.pl`, "Cancel receipt").
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ReceivedLineRow {
+    /// The line as the invoice lists it.
+    pub line: InvoiceLineRow,
+    /// Where its receipt is undone.
+    pub undo_href: String,
+    /// The line's version, sent back with the undo.
+    pub version: i64,
+}
+
+/// Receiving lines into an invoice (receiving items 19 and 20; Koha: `parcel.pl`).
 #[derive(Template)]
 #[template(path = "staff_receiving.html")]
 pub struct StaffReceiving<'a> {
     /// Interface texts.
     pub t: &'a I18n,
+    /// The session's form token, for undoing a receipt.
+    pub csrf: &'a str,
     /// The page's heading, with the invoice's number.
     pub heading: String,
     /// Where the invoice's page is.
     pub invoice_href: String,
     /// Where the vendor's shipments are.
     pub shipments_href: String,
-    /// Notices of the last receipt.
+    /// Notices of the last receipt or undo, or why an undo was refused.
     pub notices: Vec<Notice>,
-    /// Whether the invoice is closed, so it receives nothing more.
+    /// Whether the invoice is closed, so it receives nothing more and keeps its receipts.
     pub closed: bool,
     /// The title filter typed.
     pub title: String,
@@ -287,7 +301,7 @@ pub struct StaffReceiving<'a> {
     /// The vendor's lines waiting, filtered; empty on a closed invoice.
     pub awaiting: Vec<AwaitingRow>,
     /// The lines received on the invoice.
-    pub received: Vec<InvoiceLineRow>,
+    pub received: Vec<ReceivedLineRow>,
     /// What each fund received on it.
     pub funds: Vec<FundReceivedRow>,
     /// The total with tax of the lines received.

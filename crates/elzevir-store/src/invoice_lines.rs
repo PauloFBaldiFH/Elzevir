@@ -37,7 +37,7 @@ pub(crate) fn invoice_lines(
                 coalesce(i.title, d.title, ''), l.fund_id, f.code, l.quantity, l.received,
                 r.received_on, l.estimated_tax_included, l.estimated_tax_excluded,
                 l.unit_tax_included, l.unit_tax_excluded, coalesce(r.tax_rate, l.tax_rate),
-                coalesce(r.tax_value, 0), r.invoice_price, r.invoice_currency
+                coalesce(r.tax_value, 0), r.invoice_price, r.invoice_currency, l.row_version
          FROM order_line_receipts r
          JOIN order_lines l ON l.id = r.line_id
          JOIN baskets b ON b.id = l.basket_id
@@ -69,6 +69,7 @@ fn invoice_line(row: &Row<'_>) -> Result<InvoiceLine, rusqlite::Error> {
     };
     Ok(InvoiceLine {
         line: LineId(row.get(0)?),
+        row_version: row.get(19)?,
         parent: row.get::<_, Option<i64>>(1)?.map(LineId),
         basket: BasketId(row.get(2)?),
         basket_name: row.get(3)?,

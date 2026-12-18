@@ -217,6 +217,8 @@ pub struct Undone {
 pub struct InvoiceLine {
     /// The line.
     pub line: LineId,
+    /// Its version, sent back to undo its receipt (item 20).
+    pub row_version: i64,
     /// The line it was split from, when a receipt split one (item 12).
     pub parent: Option<LineId>,
     /// Its basket.
@@ -337,6 +339,7 @@ mod tests {
     fn line(quantity: i64, unit: &str, estimated: &str, rate: i64, tax: &str) -> InvoiceLine {
         InvoiceLine {
             line: LineId(1),
+            row_version: 1,
             parent: None,
             basket: BasketId(1),
             basket_name: "Cesta".to_owned(),
