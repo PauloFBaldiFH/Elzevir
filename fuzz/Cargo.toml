@@ -139,3 +139,10 @@ path = "fuzz_targets/guided_report.rs"
 test = false
 doc = false
 bench = false
+
+[[bin]]
+name = "guided_discovery"
+path = "fuzz_targets/guided_discovery.rs"
+test = false
+doc = false
+bench = false

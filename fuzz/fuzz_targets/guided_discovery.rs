@@ -1,0 +1,24 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+#![no_main]
+
+use elzevir_app::advanced_search::Rows;
+use elzevir_app::discovery::interpret;
+use elzevir_app::search::YearRange;
+use libfuzzer_sys::fuzz_target;
+
+fuzz_target!(|text: &str| {
+    if let Some(plan) = interpret(text) {
+        // The public search must retain every accepted row and year bound.
+        let mut pairs = plan.rows.pairs();
+        pairs.push(("q".into(), plan.rows.first.text.clone()));
+        assert_eq!(Rows::from_pairs(&pairs, false), plan.rows);
+        if let Some(years) = plan.years {
+            let from = years.from.map(|year| year.to_string());
+            let to = years.to.map(|year| year.to_string());
+            assert_eq!(
+                YearRange::parse(from.as_deref(), to.as_deref()),
+                Some(years)
+            );
+        }
+    }
+});

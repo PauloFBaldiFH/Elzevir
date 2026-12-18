@@ -119,6 +119,58 @@ mod tests {
     }
 
     #[test]
+    fn guided_discovery_keeps_the_open_end_and_shows_the_included_year() {
+        for (suffix, from, to) in [
+            ("since 1998", Some(1998), None),
+            ("FROM 1000", Some(1000), None),
+            ("desde 2999", Some(2999), None),
+            ("a partir de 1998", Some(1998), None),
+            ("through 2999", None, Some(2999)),
+            ("up to 1998", None, Some(1998)),
+            ("ATÉ 1000", None, Some(1000)),
+            ("ate 1998", None, Some(1998)),
+            ("after 2998", Some(2999), None),
+            ("depois de 1998", Some(1999), None),
+            ("APÓS 1998", Some(1999), None),
+            ("apos 1998", Some(1999), None),
+            ("before 1001", None, Some(1000)),
+            ("antes de 1998", None, Some(1997)),
+        ] {
+            let text = format!(r#"titled "Before 2000" by "Mira" {suffix}"#);
+            let plan = interpret(&text).unwrap_or_else(|| panic!("refused {suffix}"));
+            assert_eq!(plan.rows.first.text, "Before 2000");
+            assert_eq!(plan.rows.later.len(), 1);
+            assert_eq!(plan.years, Some(YearRange { from, to }), "{suffix}");
+        }
+    }
+
+    #[test]
+    fn guided_discovery_rejects_invalid_bounds_before_and_after_conversion() {
+        for suffix in [
+            "before 1000",
+            "after 2999",
+            "before 3000",
+            "after 0999",
+            "since 0000",
+            "through 20000",
+            "até ２０２０",
+            "após +1998",
+            "antes 2000",
+            "a partir de",
+            "from 2000 to 2002",
+            "desde 1990 até 2000",
+            "after 1998 or before 1990",
+            "before 2000 only available",
+        ] {
+            assert!(
+                interpret(&format!(r#"about "Rivers" {suffix}"#)).is_none(),
+                "{suffix}"
+            );
+        }
+        assert!(interpret("since 1998").is_none());
+    }
+
+    #[test]
     fn guided_discovery_never_silently_drops_a_condition() {
         for bad in [
             "",
