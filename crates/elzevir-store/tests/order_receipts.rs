@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Receiving order lines into an invoice through the writer
-//! (docs/specs/acquisitions/receiving.md, items 5 and 11 to 15). The lines and the values
+//! (docs/specs/acquisitions/receiving.md, items 5, 11 to 18 and 20). The lines and the values
 //! expected are those Koha stored for the same receipts on the oracle
 //! (`koha-receiving-prices-oracle.tsv`, vendor with invoice prices without tax, exact
 //! rounding: inputs 2, 3, 6 and 10).
@@ -17,11 +17,13 @@ use elzevir_app::invoices::{
     InvoiceChangeRefusal, InvoiceCommand, InvoiceHeader, InvoiceId, InvoiceOutput, Invoices,
     InvoicesError,
 };
+use elzevir_app::item_deletion::DeleteRefusal;
 use elzevir_app::items::ItemFields;
 use elzevir_app::order_line_items::{ItemsRefusal, LineCopies, OrderItems};
 use elzevir_app::order_lines::LineId;
 use elzevir_app::order_receipts::{
-    LineReceipt, ReceiptCount, ReceiptPrice, Received, SuggestionReceived, invoice_line_totals,
+    LineReceipt, ReceiptCount, ReceiptPrice, ReceiptUndo, Received, SuggestionReceived, Undone,
+    invoice_line_totals,
 };
 use elzevir_app::staff::{Permission, StaffId};
 use elzevir_app::vendors::{VendorCommand, VendorId, VendorOutput, Vendors};
@@ -1010,4 +1012,237 @@ fn receiving_a_suggested_line_makes_the_suggestion_available_once() {
             1
         )
     );
+}
+
+impl Library {
+    fn undo(
+        &self,
+        line: LineId,
+        library: ItemsMade,
+        item_status: ItemStatusChange,
+    ) -> Result<InvoiceOutput, InvoicesError> {
+        self.store.change_invoices(
+            self.receiver,
+            InvoiceCommand::UndoReceipt(ReceiptUndo {
+                line,
+                // A line deleted since has no version: any number is refused alike.
+                line_version: self
+                    .connection()
+                    .query_row(
+                        "SELECT row_version FROM order_lines WHERE id = ?1",
+                        [line.0],
+                        |row| row.get(0),
+                    )
+                    .unwrap_or(1),
+                library,
+                item_status,
+                rounding: PriceRounding::Exact,
+            }),
+        )
+    }
+
+    fn undone(&self, line: LineId, item_status: ItemStatusChange) -> Undone {
+        match self.undo(line, ItemsMade::Ordering, item_status).unwrap() {
+            InvoiceOutput::ReceiptUndone(undone) => undone,
+            other => panic!("expected an undone receipt, got {other:?}"),
+        }
+    }
+}
+
+fn undo_refused(refusal: InvoiceChangeRefusal) -> Result<InvoiceOutput, InvoicesError> {
+    Err(InvoicesError::Refused(refusal))
+}
+
+#[test]
+fn undoing_a_split_receipt_gives_its_copies_back_and_a_full_one_orders_the_line_again() {
+    let library = library();
+    library.line(1, 1, 5, false);
+    library.items_on_order(1);
+    let split = library
+        .received(LineReceipt {
+            items: vec![ItemId(21), ItemId(22)],
+            ..receipt(1, 1, 2, "29.99")
+        })
+        .split
+        .unwrap();
+    assert_eq!(library.item(21).0, split.0);
+    // The copies go back to line 1, ordered again with its tax value for 5 copies, and
+    // its Items come back with the status the library sets on undoing.
+    assert_eq!(
+        library.undone(split, ItemStatusChange::NotForLoan(-1)),
+        Undone {
+            awaiting: LineId(1),
+            merged: true,
+        }
+    );
+    let stored = library.stored(LineId(1));
+    assert_eq!(stored[..4], ["5", "0", "ordered", "1"]);
+    assert_eq!(stored[9], millionths("17.9982"));
+    for item in [21, 22] {
+        assert_eq!((library.item(item).0, library.item(item).5), (1, -1));
+    }
+    assert_eq!(
+        library.undo(split, ItemsMade::Ordering, ItemStatusChange::Unchanged),
+        undo_refused(InvoiceChangeRefusal::UnknownLine(split))
+    );
+
+    // Received in full on another fund, then undone: ordered again, with nothing
+    // received and no day or invoice; the fund and prices stay as received.
+    library.received(LineReceipt {
+        items: vec![ItemId(21), ItemId(22), ItemId(23), ItemId(24)],
+        fund: FundId(2),
+        ..receipt(1, library.version(1), 5, "30")
+    });
+    let received = library.stored(LineId(1));
+    assert_eq!(
+        library.undone(LineId(1), ItemStatusChange::Unchanged),
+        Undone {
+            awaiting: LineId(1),
+            merged: false,
+        }
+    );
+    let stored = library.stored(LineId(1));
+    assert_eq!(stored[..4], ["5", "0", "ordered", "2"]);
+    assert_eq!(stored[4..12], received[4..12], "prices and tax values stay");
+    assert_eq!((stored[12].as_str(), stored[13].as_str()), ("-", "-"));
+    let received_on: Option<String> = library
+        .connection()
+        .query_row(
+            "SELECT received_on FROM order_line_receipts WHERE line_id = 1",
+            [],
+            |row| row.get(0),
+        )
+        .unwrap();
+    assert_eq!(received_on, None);
+    // Unchanged: the Items keep the status they took on receiving.
+    assert_eq!((library.item(21).5, library.item(24).5), (0, 5));
+    assert_eq!(
+        library.undo(LineId(1), ItemsMade::Ordering, ItemStatusChange::Unchanged),
+        undo_refused(InvoiceChangeRefusal::NotReceived)
+    );
+}
+
+#[test]
+fn an_undo_is_refused_while_the_parent_is_received_or_the_invoice_closed() {
+    let library = library();
+    library.line(1, 1, 3, false);
+    let split = library.received(receipt(1, 1, 1, "29.99")).split.unwrap();
+    library.received(receipt(1, library.version(1), 2, "29.99"));
+    assert_eq!(
+        library.undo(split, ItemsMade::Ordering, ItemStatusChange::Unchanged),
+        undo_refused(InvoiceChangeRefusal::ParentReceived(LineId(1)))
+    );
+    // Undoing the parent's receipt first lets the split one go back to it.
+    library.undone(LineId(1), ItemStatusChange::Unchanged);
+    library.undone(split, ItemStatusChange::Unchanged);
+    assert_eq!(library.stored(LineId(1))[..3], ["3", "0", "ordered"]);
+
+    // A stale page is refused, and so is a receipt on a closed invoice.
+    library.received(receipt(1, library.version(1), 3, "29.99"));
+    let stale = library.store.change_invoices(
+        library.receiver,
+        InvoiceCommand::UndoReceipt(ReceiptUndo {
+            line: LineId(1),
+            line_version: 1,
+            library: ItemsMade::Ordering,
+            item_status: ItemStatusChange::Unchanged,
+            rounding: PriceRounding::Exact,
+        }),
+    );
+    assert_eq!(stale, undo_refused(InvoiceChangeRefusal::LineStale));
+    library
+        .connection()
+        .execute(
+            "UPDATE invoices SET closed_on = '2027-01-06' WHERE id = 1",
+            [],
+        )
+        .unwrap();
+    assert_eq!(
+        library.undo(LineId(1), ItemsMade::Ordering, ItemStatusChange::Unchanged),
+        undo_refused(InvoiceChangeRefusal::UndoOnClosedInvoice)
+    );
+    assert_eq!(library.stored(LineId(1))[..3], ["3", "3", "complete"]);
+}
+
+#[test]
+fn a_standing_line_keeps_its_quantity_when_a_receipt_is_undone() {
+    let library = library();
+    library.line(1, 2, 1, false);
+    let split = library.received(receipt(1, 1, 4, "29.99")).split.unwrap();
+    let before = library.stored(LineId(1));
+    library.undone(split, ItemStatusChange::Unchanged);
+    // Koha leaves a standing line's parent as it is.
+    assert_eq!(library.stored(LineId(1)), before);
+    assert_eq!(before[..2], ["1", "0"]);
+}
+
+#[test]
+fn the_items_made_on_receiving_are_deleted_unless_the_catalog_keeps_one() {
+    let library = library();
+    library
+        .connection()
+        .execute_batch(&format!(
+            "INSERT INTO branches (id, name) VALUES (1, 'Central');
+             INSERT INTO circulation_policies (id, name) VALUES (1, 'Empréstimo');
+             INSERT INTO baskets (id, vendor_id, name, created_on, closed_on, standing,
+                 items_made)
+                 VALUES (4, {alfa}, 'Cesta no recebimento', '2027-01-02', '2027-01-03', 0,
+                     'receiving');",
+            alfa = library.alfa.0
+        ))
+        .unwrap();
+    library.line(1, 4, 3, false);
+    let split = library
+        .received(LineReceipt {
+            made: OrderItems::Checked {
+                library: ItemsMade::Ordering,
+                copies: Some(copies(Some("R100"))),
+            },
+            ..receipt(1, 1, 2, "29.99")
+        })
+        .split
+        .unwrap();
+    let made: Vec<i64> = library
+        .connection()
+        .prepare("SELECT item_id FROM order_line_items WHERE line_id = ?1 ORDER BY item_id")
+        .unwrap()
+        .query_map([split.0], |row| row.get(0))
+        .unwrap()
+        .collect::<Result<_, _>>()
+        .unwrap();
+    assert_eq!(made.len(), 2);
+    // An Item in transit is kept by the catalog, so the whole undo is refused.
+    library
+        .connection()
+        .execute(
+            "INSERT INTO transfers (item_id, from_branch, to_branch, reason, sent_at)
+             VALUES (?1, 1, 1, 'manual', '2027-01-06T10:00:00Z')",
+            [made[1]],
+        )
+        .unwrap();
+    assert_eq!(
+        library.undo(split, ItemsMade::Ordering, ItemStatusChange::Unchanged),
+        undo_refused(InvoiceChangeRefusal::ItemKept {
+            item: ItemId(made[1]),
+            reason: DeleteRefusal::InTransit,
+        })
+    );
+    library
+        .connection()
+        .execute(
+            "UPDATE transfers SET arrived_at = '2027-01-06T11:00:00Z'",
+            [],
+        )
+        .unwrap();
+    library.undone(split, ItemStatusChange::Unchanged);
+    let left: i64 = library
+        .connection()
+        .query_row("SELECT count(*) FROM items", [], |row| row.get(0))
+        .unwrap();
+    let gone: i64 = library
+        .connection()
+        .query_row("SELECT count(*) FROM deleted_items", [], |row| row.get(0))
+        .unwrap();
+    assert_eq!((left, gone), (0, 2));
+    assert_eq!(library.stored(LineId(1))[..3], ["3", "0", "ordered"]);
 }

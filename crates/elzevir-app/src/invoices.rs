@@ -99,6 +99,8 @@ pub enum InvoiceCommand {
     /// Receives copies of an order line into an open invoice (items 11 to 15; Koha:
     /// `ModReceiveOrder`, `finishreceive.pl`).
     Receive(Box<crate::order_receipts::LineReceipt>),
+    /// Undoes the receipt of a received line (item 20; Koha: `CancelReceipt`).
+    UndoReceipt(crate::order_receipts::ReceiptUndo),
 }
 
 impl InvoiceCommand {
@@ -115,6 +117,7 @@ impl InvoiceCommand {
             Self::Adjustment(_) => "acquisitions.change_invoice_adjustment",
             Self::AdjustmentReason(_) => "acquisitions.change_adjustment_reason",
             Self::Receive(_) => "acquisitions.receive_order_line",
+            Self::UndoReceipt(_) => "acquisitions.undo_receipt",
         }
     }
 }
@@ -144,6 +147,8 @@ pub enum InvoiceOutput {
     ReasonChanged,
     /// A line is received (item 12).
     Received(crate::order_receipts::Received),
+    /// A receipt is undone (item 20).
+    ReceiptUndone(crate::order_receipts::Undone),
 }
 
 /// Why an invoice write was refused.
@@ -244,6 +249,27 @@ pub enum InvoiceChangeRefusal {
     /// The Items made on receiving are refused (item 17).
     #[error("the Items made on receiving are refused: {0:?}")]
     Items(crate::order_line_items::ItemsRefusal),
+    /// The line is not received, so there is no receipt to undo (item 20).
+    #[error("the line is not received")]
+    NotReceived,
+    /// The line was split from another that was received in full since: that receipt is
+    /// undone first (item 20).
+    #[error("order line {} was received since; undo its receipt first", .0.0)]
+    ParentReceived(LineId),
+    /// The line was split from another that no longer exists (item 20).
+    #[error("the line it was split from no longer exists")]
+    ParentGone,
+    /// The receipt is on a closed invoice, which is reopened first (item 20).
+    #[error("the receipt is on a closed invoice")]
+    UndoOnClosedInvoice,
+    /// An Item made on receiving would not be deleted, so the receipt stays (item 20).
+    #[error("item {} is kept: {}", .item.0, .reason.name())]
+    ItemKept {
+        /// The Item.
+        item: elzevir_domain::catalog::ItemId,
+        /// Why the catalog keeps it.
+        reason: crate::item_deletion::DeleteRefusal,
+    },
 }
 
 impl InvoiceChangeRefusal {
@@ -282,6 +308,11 @@ impl InvoiceChangeRefusal {
             Self::Items(crate::order_line_items::ItemsRefusal::Missing) => "receipt-items-missing",
             Self::Items(crate::order_line_items::ItemsRefusal::NotNow) => "receipt-items-not-now",
             Self::Items(refusal) => refusal.message_key(),
+            Self::NotReceived => "receipt-undo-error-not-received",
+            Self::ParentReceived(_) => "receipt-undo-error-parent-received",
+            Self::ParentGone => "receipt-undo-error-parent-gone",
+            Self::UndoOnClosedInvoice => "receipt-undo-error-invoice-closed",
+            Self::ItemKept { .. } => "receipt-undo-error-item-kept",
         }
     }
 }
