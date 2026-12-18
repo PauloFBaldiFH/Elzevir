@@ -858,6 +858,9 @@ impl WriteCommand {
             Self::Invoices(InvoiceCommand::Delete { .. }) => Permission::DeleteInvoices,
             Self::Invoices(InvoiceCommand::Merge { .. }) => Permission::MergeInvoices,
             Self::Invoices(InvoiceCommand::Reopen { .. }) => Permission::ReopenInvoices,
+            // Koha: `acquisition.order_receive`, all `finishreceive.pl` asks
+            // (receiving.md, item 11).
+            Self::Invoices(InvoiceCommand::Receive(_)) => Permission::ReceiveOrders,
             Self::Invoices(_) => Permission::Invoices,
             // Koha: `acquisition.order_manage`, which `moddeliverydate.pl` asks; the writer
             // then checks the basket (late-orders.md, item 6).

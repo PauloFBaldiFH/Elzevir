@@ -105,6 +105,7 @@ pub mod order_duplicates;
 pub mod order_file;
 pub mod order_line_items;
 pub mod order_lines;
+pub mod order_receipts;
 pub mod order_record;
 pub mod order_transfers;
 pub mod page_address;

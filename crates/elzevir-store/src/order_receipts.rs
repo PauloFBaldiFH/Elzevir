@@ -1,0 +1,419 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//! Receiving order lines into an invoice on SQLite (docs/specs/acquisitions/receiving.md,
+//! items 11 to 15).
+//!
+//! Which lines wait and whether a receipt splits one are decided by
+//! [`elzevir_domain::acquisitions::receipt::Receivable`], the prices by
+//! [`elzevir_domain::acquisitions::receiving_price`]; the line, its basket, its vendor,
+//! the invoice, the fund and the currency are read here, in the command's transaction.
+
+use elzevir_app::invoices::{InvoiceChangeRefusal, InvoiceId, InvoiceOutput};
+use elzevir_app::order_lines::LineId;
+use elzevir_app::order_receipts::{LineReceipt, MAX_RECEIPT_NOTE, ReceiptPrice, Received};
+use elzevir_app::staff::StaffId;
+use elzevir_app::vendors::VendorId;
+use elzevir_domain::acquisitions::amount::Amount;
+use elzevir_domain::acquisitions::currency::{CurrencyCode, ExchangeRate};
+use elzevir_domain::acquisitions::fund::FundId;
+use elzevir_domain::acquisitions::order_line::LineStatus;
+use elzevir_domain::acquisitions::order_price::Taxed;
+use elzevir_domain::acquisitions::rate::TaxRate;
+use elzevir_domain::acquisitions::receipt::{ReceiptShape, Receivable};
+use elzevir_domain::acquisitions::receiving_price::{
+    Receiving, ReceivingPrices, invoice_price, ordering_tax_value, receiving_prices,
+    receiving_tax_value,
+};
+use rusqlite::{Connection, OptionalExtension, params};
+
+use crate::WriteTx;
+use crate::invoices::{Checked, refused, storage};
+
+/// What a receipt reads of the line, its basket and its vendor.
+struct Line {
+    row_version: i64,
+    vendor: VendorId,
+    fund: FundId,
+    receivable: Receivable,
+    estimated: Taxed,
+    /// The unit price without tax stored on the line.
+    unit_excluded: Amount,
+    /// The tax rate on ordering.
+    ordering_rate: TaxRate,
+    /// The tax rate on receiving a receipt left on the line, if any.
+    receiving_rate: Option<TaxRate>,
+    invoice_includes_tax: bool,
+}
+
+/// The price kept and the invoice price with its currency, empty for the active one.
+struct Priced {
+    prices: ReceivingPrices,
+    invoice_price: Amount,
+    invoice_currency: Option<CurrencyCode>,
+}
+
+/// Receives `receipt` (item 12): the line in full, or split in two.
+pub(crate) fn receive(tx: &WriteTx<'_>, receipt: &LineReceipt) -> Checked<InvoiceOutput> {
+    let connection = tx.connection();
+    if receipt.note.trim().chars().count() > MAX_RECEIPT_NOTE {
+        return Err(refused(InvoiceChangeRefusal::NoteTooLong));
+    }
+    let invoice = crate::invoices::current(connection, receipt.invoice, receipt.invoice_version)?;
+    if invoice.state.closed_on().is_some() {
+        return Err(refused(InvoiceChangeRefusal::InvoiceClosed));
+    }
+    let line = read_line(connection, receipt.line)?;
+    if line.row_version != receipt.line_version {
+        return Err(refused(InvoiceChangeRefusal::LineStale));
+    }
+    if line.vendor != invoice.vendor {
+        return Err(refused(InvoiceChangeRefusal::OtherVendor));
+    }
+    let shape = line.receivable.receive(receipt.copies).map_err(refused)?;
+    if receipt.fund != line.fund {
+        check_fund(connection, tx.actor(), receipt.fund)?;
+    }
+    let priced = priced(connection, receipt, &line)?;
+    let split = match shape {
+        ReceiptShape::InFull => {
+            in_full(connection, receipt, &priced)?;
+            None
+        }
+        ReceiptShape::Split { left, quantity } => Some(split(
+            connection,
+            receipt,
+            &line,
+            &priced,
+            (left, quantity),
+        )?),
+    };
+    Ok(InvoiceOutput::Received(Received {
+        line: (receipt.line, line.row_version + 1),
+        split,
+    }))
+}
+
+fn read_line(connection: &Connection, id: LineId) -> Checked<Line> {
+    let found = connection
+        .query_row(
+            "SELECT l.row_version, b.vendor_id, l.fund_id, l.status, l.quantity, l.received,
+                 b.standing, l.estimated_tax_included, l.estimated_tax_excluded,
+                 l.unit_tax_excluded, l.tax_rate, r.tax_rate,
+                 coalesce(p.invoice_includes_tax, 1)
+             FROM order_lines l
+             JOIN baskets b ON b.id = l.basket_id
+             LEFT JOIN vendor_purchasing p ON p.vendor_id = b.vendor_id
+             LEFT JOIN order_line_receipts r ON r.line_id = l.id
+             WHERE l.id = ?1",
+            [id.0],
+            |row| {
+                let amount = |at: usize| -> rusqlite::Result<Amount> {
+                    Amount::from_millionths(row.get(at)?).map_err(|error| conversion(at, &error))
+                };
+                let rate = |at: usize| -> rusqlite::Result<Option<TaxRate>> {
+                    row.get::<_, Option<i64>>(at)?
+                        .map(|rate| {
+                            TaxRate::from_ten_thousandths(rate)
+                                .map_err(|error| conversion(at, &error))
+                        })
+                        .transpose()
+                };
+                let status: String = row.get(3)?;
+                let count = |at: usize| -> rusqlite::Result<u16> {
+                    u16::try_from(row.get::<_, i64>(at)?).map_err(|error| conversion(at, &error))
+                };
+                Ok(Line {
+                    row_version: row.get(0)?,
+                    vendor: VendorId(row.get(1)?),
+                    fund: FundId(row.get(2)?),
+                    receivable: Receivable {
+                        status: LineStatus::from_name(&status)
+                            .ok_or_else(|| conversion(3, &status))?,
+                        quantity: count(4)?,
+                        received: count(5)?,
+                        standing: row.get(6)?,
+                    },
+                    estimated: Taxed {
+                        included: amount(7)?,
+                        excluded: amount(8)?,
+                    },
+                    unit_excluded: amount(9)?,
+                    ordering_rate: rate(10)?.ok_or_else(|| conversion(10, &"no tax rate"))?,
+                    receiving_rate: rate(11)?,
+                    invoice_includes_tax: row.get(12)?,
+                })
+            },
+        )
+        .optional()
+        .map_err(storage)?;
+    found.ok_or_else(|| refused(InvoiceChangeRefusal::UnknownLine(id)))
+}
+
+/// Refuses a fund that does not exist, whose budget is inactive or locked, or that the
+/// staff member may not receive into (item 14). The command line, without an actor,
+/// needs only an open budget.
+fn check_fund(connection: &Connection, actor: Option<i64>, fund: FundId) -> Checked<()> {
+    let open = connection
+        .query_row(
+            "SELECT b.active AND NOT b.locked FROM funds f JOIN budgets b ON b.id = f.budget_id
+             WHERE f.id = ?1",
+            [fund.0],
+            |row| row.get::<_, bool>(0),
+        )
+        .optional()
+        .map_err(storage)?;
+    match open {
+        None => return Err(refused(InvoiceChangeRefusal::UnknownFund(fund))),
+        Some(false) => return Err(refused(InvoiceChangeRefusal::FundClosed)),
+        Some(true) => {}
+    }
+    if let Some(actor) = actor
+        && crate::funds::may_receive_into(connection, fund, StaffId(actor)).map_err(storage)?
+            != Some(true)
+    {
+        return Err(refused(InvoiceChangeRefusal::FundNotYours));
+    }
+    Ok(())
+}
+
+/// The receipt's prices (item 13), with a price in another currency converted at that
+/// currency's rate.
+fn priced(connection: &Connection, receipt: &LineReceipt, line: &Line) -> Checked<Priced> {
+    let (typed, foreign) = match receipt.price {
+        ReceiptPrice::Local(amount) => (amount, None),
+        ReceiptPrice::Foreign { amount, currency } => {
+            let rate = foreign_rate(connection, currency)?;
+            (invoice_price(amount, rate), Some((amount, currency)))
+        }
+    };
+    let prices = receiving_prices(&Receiving {
+        typed,
+        estimated: line.estimated,
+        tax_rate: receipt.tax_rate,
+        quantity: receipt.copies,
+        invoice_includes_tax: line.invoice_includes_tax,
+        rounding: receipt.rounding,
+    });
+    // Koha: `invoice_unitprice ||= unitprice`, and an empty currency is the active one.
+    let (invoice_price, invoice_currency) = match foreign {
+        Some((amount, currency)) => (amount, Some(currency)),
+        None => (prices.price, None),
+    };
+    Ok(Priced {
+        prices,
+        invoice_price,
+        invoice_currency,
+    })
+}
+
+/// The rate of `currency`, refused unless it is a currency of the registry, offered, and
+/// worth other than 1 (item 13).
+fn foreign_rate(connection: &Connection, currency: CurrencyCode) -> Checked<ExchangeRate> {
+    let rate = connection
+        .query_row(
+            "SELECT rate FROM currencies WHERE code = ?1 AND state = 'offered'",
+            [currency.as_str()],
+            |row| row.get::<_, i64>(0),
+        )
+        .optional()
+        .map_err(storage)?
+        .and_then(|rate| ExchangeRate::from_scaled(rate).ok())
+        .filter(|rate| *rate != ExchangeRate::ONE);
+    rate.ok_or_else(|| refused(InvoiceChangeRefusal::NotForeign))
+}
+
+/// Receives the line itself: every copy it still orders came (item 12).
+fn in_full(connection: &Connection, receipt: &LineReceipt, priced: &Priced) -> Checked<()> {
+    let kept = &priced.prices;
+    connection
+        .execute(
+            "UPDATE order_lines SET received = ?2, status = 'complete', fund_id = ?3, unit = ?4,
+                 unit_tax_included = ?5, unit_tax_excluded = ?6, replacement = ?7, note = ?8,
+                 row_version = row_version + 1
+             WHERE id = ?1",
+            params![
+                receipt.line.0,
+                receipt.copies,
+                receipt.fund.0,
+                kept.price.millionths(),
+                kept.unit.included.millionths(),
+                kept.unit.excluded.millionths(),
+                receipt.replacement.millionths(),
+                receipt.note.trim(),
+            ],
+        )
+        .map_err(storage)?;
+    keep_receipt(connection, receipt.line, receipt, priced)
+}
+
+/// Splits the line: it keeps the `left` copies still awaited, and a new line of
+/// `quantity` copies, split from it, takes the copies received (items 12 and 15).
+fn split(
+    connection: &Connection,
+    receipt: &LineReceipt,
+    line: &Line,
+    priced: &Priced,
+    (left, quantity): (u16, u16),
+) -> Checked<LineId> {
+    let rounding = receipt.rounding;
+    let ordering_tax = |copies: u16| {
+        ordering_tax_value(
+            line.estimated.excluded,
+            line.ordering_rate,
+            copies,
+            rounding,
+        )
+    };
+    connection
+        .execute(
+            "UPDATE order_lines SET quantity = ?2, status = 'partial', tax_value = ?3, note = ?4,
+                 row_version = row_version + 1
+             WHERE id = ?1",
+            params![
+                receipt.line.0,
+                left,
+                ordering_tax(left).millionths(),
+                receipt.note.trim(),
+            ],
+        )
+        .map_err(storage)?;
+    // The line keeps its own tax rate on receiving, which it has only after a receipt
+    // was undone, and so its tax value on receiving (Koha's SQL multiplies by NULL).
+    let kept_tax = line.receiving_rate.map(|rate| {
+        (
+            rate,
+            receiving_tax_value(line.unit_excluded, rate, left, rounding),
+        )
+    });
+    keep_awaited(connection, receipt.line, kept_tax, priced)?;
+    let kept = &priced.prices;
+    connection
+        .execute(
+            "INSERT INTO order_lines (basket_id, instance_id, deleted_instance_id, fund_id,
+                 quantity, received, currency, rate, list_includes_tax, list_price, discount,
+                 tax_rate, typed_replacement, typed_unit, retail, replacement, estimated, unit,
+                 retail_tax_included, retail_tax_excluded, estimated_tax_included,
+                 estimated_tax_excluded, unit_tax_included, unit_tax_excluded, tax_value,
+                 uncertain, note, vendor_note, delivery_on, status, creator_id, created_on)
+             SELECT basket_id, instance_id, deleted_instance_id, ?2, ?3, ?4, currency, rate,
+                 list_includes_tax, list_price, discount, tax_rate, typed_replacement,
+                 typed_unit, retail, ?5, estimated, ?6, retail_tax_included,
+                 retail_tax_excluded, estimated_tax_included, estimated_tax_excluded, ?7, ?8,
+                 ?9, uncertain, ?10, vendor_note, delivery_on, 'complete', creator_id,
+                 created_on
+             FROM order_lines WHERE id = ?1",
+            params![
+                receipt.line.0,
+                receipt.fund.0,
+                quantity,
+                receipt.copies,
+                receipt.replacement.millionths(),
+                kept.price.millionths(),
+                kept.unit.included.millionths(),
+                kept.unit.excluded.millionths(),
+                // Koha computes it for the copies received, before `store` sets a
+                // standing line's quantity to 1.
+                ordering_tax(receipt.copies).millionths(),
+                receipt.note.trim(),
+            ],
+        )
+        .map_err(storage)?;
+    let child = LineId(connection.last_insert_rowid());
+    connection
+        .execute(
+            "INSERT INTO order_line_receipts (line_id, parent_id) VALUES (?1, ?2)",
+            params![child.0, receipt.line.0],
+        )
+        .map_err(storage)?;
+    keep_receipt(connection, child, receipt, priced)?;
+    Ok(child)
+}
+
+/// Stores the receipt of `line`: its day, invoice, tax rate and value on receiving, and
+/// the invoice price, keeping the line it was split from.
+fn keep_receipt(
+    connection: &Connection,
+    line: LineId,
+    receipt: &LineReceipt,
+    priced: &Priced,
+) -> Checked<()> {
+    connection
+        .execute(
+            "INSERT INTO order_line_receipts (line_id, received_on, invoice_id, tax_rate,
+                 tax_value, invoice_price, invoice_currency)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)
+             ON CONFLICT (line_id) DO UPDATE SET received_on = excluded.received_on,
+                 invoice_id = excluded.invoice_id, tax_rate = excluded.tax_rate,
+                 tax_value = excluded.tax_value, invoice_price = excluded.invoice_price,
+                 invoice_currency = excluded.invoice_currency",
+            params![
+                line.0,
+                receipt.received_on.to_string(),
+                receipt.invoice.0,
+                receipt.tax_rate.ten_thousandths(),
+                priced.prices.tax_value.millionths(),
+                priced.invoice_price.millionths(),
+                priced.invoice_currency.map(CurrencyCode::as_str),
+            ],
+        )
+        .map_err(storage)?;
+    Ok(())
+}
+
+/// Stores what a split leaves the line that keeps the copies still awaited: the invoice
+/// price, and its tax value on receiving computed again when it has a tax rate on
+/// receiving (Koha: `ModReceiveOrder`).
+fn keep_awaited(
+    connection: &Connection,
+    line: LineId,
+    kept_tax: Option<(TaxRate, Amount)>,
+    priced: &Priced,
+) -> Checked<()> {
+    connection
+        .execute(
+            "INSERT INTO order_line_receipts (line_id, tax_rate, tax_value, invoice_price,
+                 invoice_currency)
+             VALUES (?1, ?2, ?3, ?4, ?5)
+             ON CONFLICT (line_id) DO UPDATE SET tax_value = excluded.tax_value,
+                 invoice_price = excluded.invoice_price,
+                 invoice_currency = excluded.invoice_currency",
+            params![
+                line.0,
+                kept_tax.map(|(rate, _)| rate.ten_thousandths()),
+                kept_tax.map(|(_, value)| value.millionths()),
+                priced.invoice_price.millionths(),
+                priced.invoice_currency.map(CurrencyCode::as_str),
+            ],
+        )
+        .map_err(storage)?;
+    Ok(())
+}
+
+/// How many lines were received into invoice `id` (item 5).
+pub(crate) fn lines_of_invoice(connection: &Connection, id: InvoiceId) -> Checked<u32> {
+    connection
+        .query_row(
+            "SELECT count(*) FROM order_line_receipts WHERE invoice_id = ?1",
+            [id.0],
+            |row| row.get(0),
+        )
+        .map_err(storage)
+}
+
+/// Moves the lines received into invoice `from` to invoice `to` (item 5).
+pub(crate) fn move_lines(connection: &Connection, from: InvoiceId, to: InvoiceId) -> Checked<()> {
+    connection
+        .execute(
+            "UPDATE order_line_receipts SET invoice_id = ?2 WHERE invoice_id = ?1",
+            params![from.0, to.0],
+        )
+        .map_err(storage)?;
+    Ok(())
+}
+
+fn conversion(column: usize, error: &impl std::fmt::Display) -> rusqlite::Error {
+    rusqlite::Error::FromSqlConversionFailure(
+        column,
+        rusqlite::types::Type::Integer,
+        error.to_string().into(),
+    )
+}
