@@ -4,10 +4,11 @@
 Recognize publisher, place of publication and series in staff guided discovery. Preserve every condition through preview and public search in English and Brazilian Portuguese.
 
 ## Done
+4fa6d40b0 specified the grammar and regression cases. Nine guided tests, import snapshot comparison, Chromium (English and pt-BR) and 75,000 fuzz executions passed on 37af0df6a.
 3670d4f1c opened draft #1258. Checked #1250 at ac81f61b4 (all seven Main jobs passed). Rechecked main at 37af0df6a. No overlapping paths with #1257 or #241.
 
 ## Next
-Extend the private interpreter. Check public Tantivy results, server and browser previews, examples, snapshots, fuzzing and workspace gates.
+Integrate #1257 and check the workspace and CI.
 
 ## Decisions
 Use existing RowField variants and the public URL builder. Keep filters separate from remembered words. No provider, new permissions, schema or index changes.

@@ -40,6 +40,10 @@ pub fn interpret(text: &str) -> Option<Discovery> {
         if value.contains(['"', '“', '”']) || value.chars().count() > MAX_QUERY_CHARS {
             return None;
         }
+        // A quoted year is ambiguous here. Never turn it into a place filter.
+        if field == RowField::Place && !value.chars().any(char::is_alphabetic) {
+            return None;
+        }
         let row = Row {
             field,
             text: value.to_owned(),
@@ -80,6 +84,17 @@ fn field(prefix: &str, first: bool) -> Option<RowField> {
         ["titled"] | ["com", "título" | "titulo"] => Some(RowField::Title),
         ["by" | "por" | "de"] => Some(RowField::Author),
         ["about" | "sobre"] => Some(RowField::Subject),
+        ["publisher" | "editora"]
+        | ["da", "editora"]
+        | ["published", "by"]
+        | ["publicadas", "por" | "pela"] => Some(RowField::Publisher),
+        ["published", "in"]
+        | ["publicadas", "em"]
+        | ["place", "of", "publication"]
+        | ["local", "de", "publicação" | "publicacao"] => Some(RowField::Place),
+        ["series" | "série" | "serie"] | ["in", "the", "series"] | ["na", "série" | "serie"] => {
+            Some(RowField::Series)
+        }
         _ => None,
     }
 }
@@ -94,7 +109,7 @@ fn bound(text: &str, offset: i16) -> Option<u16> {
 fn period(suffix: &str) -> Option<YearRange> {
     let words: Vec<_> = suffix.split_whitespace().collect();
     let (from, to) = match words.as_slice() {
-        ["in" | "em", year] => {
+        ["in" | "em", year] | ["published", "in", year] | ["publicadas", "em", year] => {
             let year = bound(year, 0)?;
             (Some(year), Some(year))
         }
