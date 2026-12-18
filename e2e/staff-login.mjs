@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Browser smoke test (task 0.8): a real Chromium signs in to the staff interface and out.
 // Expects a running server at ELZEVIR_URL with a staff account ELZEVIR_LOGIN / ELZEVIR_PASSWORD.
+import { checkGuidance } from "./ai-guidance.mjs";
 import { chromium } from "playwright";
 import assert from "node:assert/strict";
 
@@ -108,9 +109,11 @@ try {
 
   await checkIdentifierRows(await context.newPage());
 
-  await page.click("#staff-bar .user-chip");
-  await page.click("text=Sign out");
-  await page.waitForURL(`${base}/equipe/login`);
+  await checkGuidance(await context.newPage(), base, async () => {
+    await page.click("#staff-bar .user-chip");
+    await page.click("text=Sign out");
+    await page.waitForURL(`${base}/equipe/login`);
+  });
 
   // The deliberate wrong password answers 401; anything else is a real problem.
   const unexpected = errors.filter((e) => !e.includes("status of 401"));
