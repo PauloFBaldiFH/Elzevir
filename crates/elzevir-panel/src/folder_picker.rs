@@ -305,21 +305,14 @@ impl Picker {
             )],
         );
         ui.scene.add(path, Action::Field(1));
-        let shown = format!(
-            "{} {}",
-            if self.focus == 1 { ">" } else { "" },
-            text(&self.path)
-        );
-        let width = ratatui::text::Line::from(shown.as_str()).width();
-        let offset = if self.focus == 1 {
-            width.saturating_sub(usize::from(path.width))
-        } else {
-            0
-        };
+        let prefix = if self.focus == 1 { "> " } else { " " };
+        let width = path
+            .width
+            .saturating_sub(if self.focus == 1 { 2 } else { 1 });
+        let shown = crate::restore_paths::label(&self.path, width);
         ui.f.render_widget(
-            ratatui::widgets::Paragraph::new(shown)
-                .style(ratatui::style::Style::new().fg(theme::TEXT))
-                .scroll((0, u16::try_from(offset).unwrap_or(u16::MAX))),
+            ratatui::widgets::Paragraph::new(format!("{prefix}{shown}"))
+                .style(ratatui::style::Style::new().fg(theme::TEXT)),
             path,
         );
     }
@@ -381,18 +374,15 @@ impl Picker {
             .take(capacity)
             .zip(0u16..)
         {
+            let selected = i == self.selected && self.focus == 0;
+            let marker = if selected { "> " } else { "" };
+            // The button can add its own two-cell focus or press marker.
+            let width = r.width.saturating_sub(if selected { 4 } else { 2 });
+            let shown = crate::restore_paths::label(name, width);
             Button::new(
-                format!(
-                    "{}{}",
-                    if i == self.selected && self.focus == 0 {
-                        "> "
-                    } else {
-                        ""
-                    },
-                    text(name)
-                ),
+                format!("{marker}{shown}"),
                 Action::PickerEntry(i),
-                if i == self.selected && self.focus == 0 {
+                if selected {
                     Variant::Primary
                 } else {
                     Variant::Secondary
@@ -487,6 +477,45 @@ impl Picker {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn long_backup_names_remain_distinct_and_select_the_exact_path() {
+        use ratatui::{Terminal, backend::TestBackend};
+        let root = tempfile::tempdir().unwrap();
+        let prefix = "Biblioteca São José ".repeat(5);
+        let first = format!("{prefix}01.elzevir.zst");
+        let second = format!("{prefix}02.elzevir.zst");
+        for file in [&first, &second] {
+            std::fs::write(root.path().join(file), []).unwrap();
+        }
+        let mut picker = Picker::files(root.path().to_owned(), true, &[], None);
+        picker.entries = picker.pending.take().unwrap().recv().unwrap().unwrap();
+        picker.key(KeyCode::Down);
+        for (width, height, lang) in [(80, 18, "en"), (80, 24, "pt-BR"), (120, 36, "pt-BR")] {
+            let mut terminal = Terminal::new(TestBackend::new(width, height)).unwrap();
+            let messages = Messages::new(lang).unwrap();
+            let frame = terminal
+                .draw(|f| picker.draw(f, &messages, true, &mut crate::ui::Scene::default()))
+                .unwrap();
+            let rows: Vec<String> = frame
+                .buffer
+                .content
+                .chunks(usize::from(width))
+                .map(|row| row.iter().map(ratatui::buffer::Cell::symbol).collect())
+                .collect();
+            let navigation = messages.get("restore-navigation");
+            assert!(rows.iter().any(|row| row.contains(&navigation)));
+            assert!(rows.iter().any(|row| row.contains("01.elzevir.zst")));
+            assert!(
+                rows.iter()
+                    .any(|row| row.contains("> Biblioteca") && row.contains("02.elzevir.zst"))
+            );
+        }
+        assert_eq!(
+            picker.key(KeyCode::Enter).map(PathBuf::from),
+            Some(root.path().join(second))
+        );
+    }
+
     #[test]
     fn editing_a_path_discards_the_previous_directory_listing() {
         let root = tempfile::tempdir().unwrap();

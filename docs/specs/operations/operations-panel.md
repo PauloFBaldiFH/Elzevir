@@ -56,6 +56,14 @@ The temporary authorization address of rclone belongs to the ongoing connection.
 
 The center allows you to start validation by the selected file or by the file and key fields. The explorer allows you to use mouse or keyboard to choose a file in this host. Opening, selecting, and canceling leave the institution untouched. After validation, the center displays the review returned by the helper and the available restore receipts. The review shows target institution, file, scope and impact. The operator needs to expressly choose the replacement and confirm. Managed installations use the registered service helper. Personal installations can replace an initialized library only after the operator stops its service and validates the archive while stopped. A running, stale or unconfirmed target allows inspection only. Back is the default. The operator must select Restore and confirm. A changed review or a new observation of a running server prevents submission.
 
+When a backup path or filename is too wide, mark the omission and keep the
+end visible, including the extension. Preserve the beginning when space allows.
+Measure terminal cells and keep Unicode graphemes together. Apply this to the
+local picker, path fields, the validated source and the replacement review.
+A shortened label never replaces the original path or changes what a click
+selects. Keep the full keyboard hint visible in the picker at 80 columns.
+Keep the impact and confirmation visible in compact reviews.
+
 Before replacement, distinguish a missing or unreadable backup, an inaccessible
 temporary folder, insufficient temporary space, a declared newer format or
 database version, and a checksum mismatch. Give a safe next step and say

@@ -297,7 +297,8 @@ pub(crate) fn form(
         return;
     };
     let area = frame.area();
-    let header = form_header(panel, form, messages);
+    let width = area.width.min(76).saturating_sub(4).max(1);
+    let header = form_header(panel, form, messages, width);
     let personal_review = panel.restore_read_only(&form.operation);
     let mut rows = header.len();
     // Keep every review item on screen, including scope and outage, even for a long filename.
@@ -316,7 +317,6 @@ pub(crate) fn form(
         )
     ) {
         // Measure the same wrapped text we render, including long account names and URLs.
-        let width = area.width.min(76).saturating_sub(4).max(1);
         rows = summary.line_count(width);
     }
     let (popup, header_rows, button_height) =
@@ -657,31 +657,40 @@ fn restore_hint(panel: &Panel) -> &'static str {
     }
 }
 
-fn form_header(panel: &Panel, form: &crate::Form, messages: &Messages) -> Vec<Line<'static>> {
+fn source_header(form: &crate::Form, messages: &Messages, header: &mut Vec<Line<'static>>) {
+    header.push(Line::from(messages.get(if form.field_count() == 1 {
+        "bc-keyless"
+    } else {
+        "restore-keys"
+    })));
+    for (i, check) in form.checks.iter().take(form.field_count()).enumerate() {
+        if let (Some(value), Some(label)) = (form.values.get(i), form.labels.get(i)) {
+            header.push(row(
+                messages,
+                label,
+                Some(messages.get(check.status(value))),
+            ));
+        }
+    }
+    if let Some(notice) = form.notice {
+        header.push(Line::from(messages.get(notice)));
+    }
+}
+
+fn form_header(
+    panel: &Panel,
+    form: &crate::Form,
+    messages: &Messages,
+    width: u16,
+) -> Vec<Line<'static>> {
     let mut header = vec![Line::from(messages.get(form.operation.key()))];
     institution_header(panel, form, messages, &mut header);
     destination_header(panel, form, messages, &mut header);
     if matches!(form.operation, crate::Operation::Restore { .. }) {
-        header.push(Line::from(messages.get(if form.field_count() == 1 {
-            "bc-keyless"
-        } else {
-            "restore-keys"
-        })));
-        for (i, check) in form.checks.iter().take(form.field_count()).enumerate() {
-            if let (Some(value), Some(label)) = (form.values.get(i), form.labels.get(i)) {
-                header.push(row(
-                    messages,
-                    label,
-                    Some(messages.get(check.status(value))),
-                ));
-            }
-        }
-        if let Some(notice) = form.notice {
-            header.push(Line::from(messages.get(notice)));
-        }
+        source_header(form, messages, &mut header);
     }
     if let crate::Operation::ApplyRestore(review) = &form.operation {
-        header.push(Line::from(text(&review.file)));
+        header.push(Line::from(crate::restore_paths::label(&review.file, width)));
         header.push(Line::from(format!(
             "{}   {}",
             text(&review.id),
@@ -740,7 +749,10 @@ fn form_header(panel: &Panel, form: &crate::Form, messages: &Messages) -> Vec<Li
         if form.values.last().is_some_and(String::is_empty)
             && let Some(folder) = &sample.operations.backup_folder
         {
-            header.push(Line::from(text(&folder.to_string_lossy())));
+            header.push(Line::from(crate::restore_paths::label(
+                &folder.to_string_lossy(),
+                width,
+            )));
         }
     }
     if matches!(
@@ -821,15 +833,15 @@ fn fields(
             choice_buttons(frame, input, (index, value, choices), messages, scene);
         } else {
             let hover = scene.add(Rect::new(area.x, y, input.width, 2), Action::Field(index));
-            let shown = field_value(key, value);
+            let padding = if focused { 2 } else { 1 };
+            let shown = field_value(key, value, input.width.saturating_sub(padding));
             let cursor = if focused { "▏" } else { "" };
             frame.render_widget(
                 Paragraph::new(format!(" {shown}{cursor}"))
                     .scroll((
                         0,
-                        if focused || *key == "op-input" {
-                            let padding = if focused { 2 } else { 1 };
-                            u16::try_from(Line::from(shown.as_str()).width() + padding)
+                        if focused {
+                            u16::try_from(Line::from(shown.as_str()).width() + usize::from(padding))
                                 .unwrap_or(u16::MAX)
                                 .saturating_sub(input.width)
                         } else {
@@ -886,7 +898,13 @@ fn choice_buttons(
     }
 }
 
-fn field_value(key: &str, value: &str) -> String {
+fn field_value(key: &str, value: &str, width: u16) -> String {
+    if matches!(
+        key,
+        "op-input" | "op-key" | "op-output" | "backup-folder" | "storage-output-folder"
+    ) {
+        return crate::restore_paths::label(value, width);
+    }
     if matches!(
         key,
         "broker-password" | "cloud-secret-answer" | "dav-password"
