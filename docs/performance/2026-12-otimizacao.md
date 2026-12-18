@@ -316,40 +316,46 @@ Stage bench, facet counts alone (p50 / p95):
 
 | Case | 20 000 before | 20 000 after | 1 000 000 before | 1 000 000 after |
 |---|---|---|---|---|
-| Broad words | 26.41 / 43.97 ms | @A1@ ms | 1 175 / 1 628 ms | @B1@ ms |
-| Narrow words | 0.97 / 2.27 ms | @A2@ ms | 18.53 / 66.88 ms | @B2@ ms |
-| Language filter alone | 42.68 / 52.14 ms | @A3@ ms | 3 039 / 3 463 ms | @B3@ ms |
-| Broad words and a filter | 24.95 / 43.90 ms | @A4@ ms | 1 572 / 2 113 ms | @B4@ ms |
+| Broad words | 26.41 / 43.97 ms | 1.98 / 2.63 ms | 1 175 / 1 628 ms | 38.81 / 48.45 ms |
+| Narrow words | 0.97 / 2.27 ms | 0.28 / 0.38 ms | 18.53 / 66.88 ms | 2.91 / 5.44 ms |
+| Language filter alone | 42.68 / 52.14 ms | 3.58 / 4.13 ms | 3 039 / 3 463 ms | 55.15 / 59.66 ms |
+| Broad words and a filter | 24.95 / 43.90 ms | 2.51 / 3.51 ms | 1 572 / 2 113 ms | 43.02 / 54.56 ms |
 
 `GET /search`, first page (p50 / p95):
 
 | Case | 20 000 before | 20 000 after | 1 000 000 before | 1 000 000 after |
 |---|---|---|---|---|
-| Broad words | 26.93 / 42.18 ms | @C1@ ms | 1 171 / 1 685 ms | @D1@ ms |
-| Narrow words | 2.30 / 3.55 ms | @C2@ ms | 21.78 / 66.24 ms | @D2@ ms |
-| Language filter alone | 48.71 / 58.15 ms | @C3@ ms | 3 118 / 4 192 ms | @D3@ ms |
-| Broad words and a filter | 27.71 / 42.89 ms | @C4@ ms | 1 536 / 2 097 ms | @D4@ ms |
+| Broad words | 26.93 / 42.18 ms | 2.96 / 3.85 ms | 1 171 / 1 685 ms | 41.96 / 53.69 ms |
+| Narrow words | 2.30 / 3.55 ms | 1.30 / 1.73 ms | 21.78 / 66.24 ms | 5.33 / 8.58 ms |
+| Language filter alone | 48.71 / 58.15 ms | 4.88 / 5.82 ms | 3 118 / 4 192 ms | 59.51 / 63.68 ms |
+| Broad words and a filter | 27.71 / 42.89 ms | 3.71 / 4.79 ms | 1 536 / 2 097 ms | 47.97 / 59.20 ms |
 
-The live count (`GET /search/contagem`) for broad words takes @E20@ ms at 20 000 records
-and @E1M@ ms at a million (p50 / p95).
+The live count (`GET /search/contagem`) for broad words takes 2.06 / 2.77 ms at 20 000 records
+and 39.09 / 49.64 ms at a million (p50 / p95).
 
 Asked of the allocator by the facet counts of one request:
 
 | Case | 20 000 before | 20 000 after | 1 000 000 before | 1 000 000 after |
 |---|---|---|---|---|
-| Broad words | 55 569 KB | @F1@ KB | 5 149 MB in 2 362 704 allocations | 4 549 KB in 10 126 |
-| Narrow words | 1 626 KB | @F2@ KB | 97 MB | 2 396 KB |
-| Language filter alone | 113 182 KB | @F3@ KB | 11 873 MB | 3 892 KB |
-| Broad words and a filter | 55 651 KB | @F4@ KB | 5 132 MB | 5 747 KB |
+| Broad words | 55 569 KB | 230 KB | 5 149 MB in 2 362 704 allocations | 4 549 KB in 10 126 |
+| Narrow words | 1 626 KB | 219 KB | 97 MB | 2 396 KB |
+| Language filter alone | 113 182 KB | 158 KB | 11 873 MB | 3 892 KB |
+| Broad words and a filter | 55 651 KB | 350 KB | 5 132 MB | 5 747 KB |
 
 The whole `GET /search` for broad words at a million records asks for 6.1 MB (4.5 MB
 of facet counts, 1.3 MB of index search, the rest the page).
 
 ### What it costs
 
-- **The first search after a start numbers every segment**: @G1@ at a million records and
-  @G2@ at 20 000, once. After a write only the new segments are numbered.
-- **The numbers and texts stay in memory.** @H@
+- **The first search after a start numbers every segment**: 1.35 s at a million records and
+  7 ms at 20 000, once. After a write only the new segments are numbered.
+- **The numbers and texts stay in memory.** Read from `RssAnon` of a process that only opens the index
+  and counts: at a million records it holds 3.6 MB after opening and 174 MB once every
+  segment is numbered (177 MB after three broad searches); at 20 000 records, 3.2 MB and
+  6.2 MB. The facet columns of that catalog hold 2.8 million
+  terms over its 25 segments; how many of them are distinct was not counted. The old code held 5 MB before its first broad
+  search and 214 to 238 MB after one to three of them, memory the allocator kept from
+  the 5 GB each had asked for.
 - **Values keep their numbers while the server runs.** The tables of segments that a
   merge dropped are freed with each new generation; the numbered texts are not, because
   a search in flight may still hold a number. A server that runs for months while
@@ -361,7 +367,8 @@ of facet counts, 1.3 MB of index search, the rest the page).
   distinct values: the facet counts ask for 4.5 MB (5.7 MB with a filter, which counts
   the filtered facet a second time); the whole request asks for 6.1 MB. What is left is
   one list or one borrowed buffer per segment and facet, and Tantivy's own search.
-- Broad search with facets under 50 ms at p95, one client: @I@.
+- Broad search with facets under 50 ms at p95, one client: the facet counts take 48.5 ms at p95 and the whole page 53.7 ms on the
+  four cores of the measuring machine (1 685 ms before), so the page is 3.7 ms over.
 - The two targets for Paulo's computer (live count under 8 ms of CPU, broad search p50
   under 10 ms) and the memory under concurrent clients are measured in step 3.
 
@@ -369,8 +376,9 @@ of facet counts, 1.3 MB of index search, the rest the page).
 
 - **Families shared by several Instances.** A search keeps one (value, family) pair for
   each matching document of such a family, so that the family counts once. The synthetic
-  catalogs have almost no shared families (each record is its own Work), so this set was
-  empty in every measurement here, and its cost in a consortium, where many Instances
+  catalogs have almost no shared families (the 395 000 matches of the broad search are
+  395 000 families), so this set stayed empty or nearly so in every measurement here,
+  and its cost in a consortium, where many Instances
   share a Work, is not measured yet. It grows with the matching documents of shared
   families, not with the distinct values.
 - **Merge policy.** The million records are 25 segments, by the cap of 64 000 documents
@@ -383,4 +391,9 @@ of facet counts, 1.3 MB of index search, the rest the page).
 
 ## Left out
 
-Nothing yet.
+- **A smaller table of numbered values** (step 2). The texts could live in one buffer
+  per facet with a sorted index in place of the hash map, for about half the memory at
+  rest. Left out until step 3 shows what the server holds at rest with real headings,
+  which repeat far more than the synthetic ones.
+- **Numbering the segments when the server starts** (step 2), so that the first search
+  does not pay for it. Left out: it is a change to start-up, not to counting.

@@ -20,7 +20,7 @@ in `CLAUDE.md` passes.
 - `perf(search)` commits: `crates/elzevir-search/src/facets.rs` counts by term ordinal
   per segment and adds segments up by numbered values (`FacetTerms`), with pooled
   buffers and a top-20 selection.
-- Report section "Step 2" with both catalogs measured.
+- Report section "Step 2" with both catalogs measured. Draft pull request 1168.
 
 ## Next
 
