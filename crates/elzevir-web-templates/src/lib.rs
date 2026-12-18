@@ -10,9 +10,10 @@ pub use browse_headings::{HeadingLine, HeadingsView, Suggestion};
 mod staff_invoices;
 mod staff_repository;
 pub use staff_invoices::{
-    AdjustmentView, AdjustmentsView, InvoiceButton, InvoiceDuplicate, InvoiceFilterView,
-    InvoiceForm, InvoiceLineRow, InvoiceLinesView, InvoiceRow, MergeRow, StaffAdjustmentReasons,
-    StaffInvoice, StaffInvoiceMerge, StaffInvoices, StaffShipments,
+    AdjustmentView, AdjustmentsView, AwaitingRow, FundReceivedRow, InvoiceButton, InvoiceDuplicate,
+    InvoiceFilterView, InvoiceForm, InvoiceLineRow, InvoiceLinesView, InvoiceRow, MergeRow,
+    StaffAdjustmentReasons, StaffInvoice, StaffInvoiceMerge, StaffInvoices, StaffReceiving,
+    StaffShipments,
 };
 pub use staff_repository::{
     DepositCardFile, DepositCardVersion, DepositCardView, DeskFileFormat, DeskVersionRow,

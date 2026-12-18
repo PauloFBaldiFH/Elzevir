@@ -110,7 +110,8 @@ fn lines_view(
     }
 }
 
-fn line_row(t: &I18n, line: &InvoiceLine, rounding: PriceRounding) -> InvoiceLineRow {
+/// One received line as the invoice's pages list it.
+pub(crate) fn line_row(t: &I18n, line: &InvoiceLine, rounding: PriceRounding) -> InvoiceLineRow {
     InvoiceLineRow {
         href: line_page(line),
         title: line.title.clone(),

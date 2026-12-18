@@ -152,6 +152,36 @@ pub fn invoice_line_totals(lines: &[InvoiceLine], rounding: PriceRounding) -> Ba
     basket_totals(&sums, rounding)
 }
 
+/// A line of the vendor's that waits to be received, as the receiving page lists it
+/// (items 11 and 19; Koha: `parcel.pl`, "Pending orders").
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct AwaitingLine {
+    /// The line.
+    pub line: LineId,
+    /// Its version, which the receipt form sends back.
+    pub row_version: i64,
+    /// Its basket.
+    pub basket: BasketId,
+    /// The basket's name.
+    pub basket_name: String,
+    /// The record bought.
+    pub instance: Option<InstanceId>,
+    /// The record's title.
+    pub title: String,
+    /// The record's first ISBN, for the filter.
+    pub isbn: Option<String>,
+    /// The fund's code.
+    pub fund_code: String,
+    /// The copies ordered.
+    pub quantity: i64,
+    /// The copies received so far.
+    pub received: i64,
+    /// The estimated cost of one copy, with and without tax.
+    pub estimated: Taxed,
+    /// Whether its basket is standing (item 15).
+    pub standing: bool,
+}
+
 /// What an invoice holds, as the vendor's list of shipments shows it (item 19).
 ///
 /// Koha: `C4::Acquisition::GetInvoices`, `receivedbiblios` and `receiveditems`.

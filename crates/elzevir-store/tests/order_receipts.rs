@@ -634,3 +634,30 @@ fn an_invoice_with_received_lines_stays_and_a_merge_takes_them() {
     assert!(merged.is_ok(), "{merged:?}");
     assert_eq!(library.stored(LineId(1))[13], "4");
 }
+
+#[test]
+fn the_receiving_page_lists_the_vendors_lines_that_wait() {
+    let library = library();
+    library.line(1, 1, 5, false);
+    library.line(2, 2, 1, false);
+    library.line(3, 1, 2, false);
+    library.line(4, 3, 2, false);
+    library.line(5, 1, 2, false);
+    library
+        .connection()
+        .execute_batch(
+            "UPDATE order_lines SET status = 'new' WHERE id = 2;
+             UPDATE order_lines SET status = 'cancelled' WHERE id = 3;
+             UPDATE order_lines SET status = 'complete', received = 2 WHERE id = 5;",
+        )
+        .unwrap();
+    library.received(receipt(1, 1, 2, "29.99"));
+    let awaiting = library.store.awaiting_lines(library.alfa).unwrap();
+    let listed: Vec<_> = awaiting
+        .iter()
+        .map(|line| (line.line, line.quantity, line.received, line.standing))
+        .collect();
+    // Line 1 keeps 3 copies awaited; the standing basket's new line waits; the cancelled,
+    // the complete and the other vendor's lines do not.
+    assert_eq!(listed, [(LineId(1), 3, 0, false), (LineId(2), 1, 0, true)]);
+}

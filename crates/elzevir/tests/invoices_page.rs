@@ -917,7 +917,7 @@ fn a_shipment_from_the_vendor_starts_an_invoice() {
     for fact in [
         "Receive a shipment from Livraria Fictícia",
         "Open invoices",
-        ">NF 9<",
+        "href=\"/equipe/aquisicao/notas-fiscais/1/receber\">NF 9<",
         "One record, 2 copies",
         &format!("action=\"{shipments}\""),
         "Create the invoice",
@@ -968,9 +968,46 @@ fn a_shipment_from_the_vendor_starts_an_invoice() {
     assert_status(&created, 303);
     assert_eq!(
         location(&created),
-        "/equipe/aquisicao/notas-fiscais/2?salva=1"
+        "/equipe/aquisicao/notas-fiscais/2/receber"
     );
     let listed = get(address, &receiver, &format!("{shipments}?fechadas=1"));
     assert!(body(&listed).contains("All invoices"));
     assert!(body(&listed).contains(">NF 10<"));
+}
+
+#[test]
+fn the_receiving_page_lists_what_waits_and_what_the_invoice_received() {
+    let data = tempfile::tempdir().unwrap();
+    let vendor = library(data.path());
+    received_line(data.path(), vendor);
+    let (_server, address) = start(data.path());
+    let receiving = format!("{LIST}/1/receber");
+    let clerk = sign_in(address, "notas");
+    assert_status(&get(address, &clerk, &receiving), 403);
+
+    let receiver = sign_in(address, "recebe");
+    let page = get(address, &receiver, &receiving);
+    assert_status(&page, 200);
+    let shown = body(&page);
+    // The split left 3 copies awaited on line 1; the 2 received are on the new line.
+    for fact in [
+        "Receive into invoice NF 9",
+        "Lines waiting to be received",
+        "0 of 3",
+        "href=\"/equipe/aquisicao/notas-fiscais/1/receber/1\"",
+        "Lines received",
+        "Received by fund",
+        ">20.00<",
+    ] {
+        assert!(shown.contains(fact), "{fact}: {shown}");
+    }
+    let filtered = get(address, &receiver, &format!("{receiving}?titulo=atlas"));
+    assert!(body(&filtered).contains("No line of this vendor waits to be received."));
+    let found = get(
+        address,
+        &receiver,
+        &format!("{receiving}?titulo=ROMANCE&cesta=janeiro"),
+    );
+    assert!(body(&found).contains("/receber/1\""));
+    assert_status(&get(address, &receiver, &format!("{LIST}/99/receber")), 404);
 }

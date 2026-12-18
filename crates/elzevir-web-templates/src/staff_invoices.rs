@@ -228,6 +228,70 @@ pub struct StaffShipments<'a> {
     pub form: InvoiceForm,
 }
 
+/// A line waiting to be received, as the receiving page lists it (receiving item 19).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct AwaitingRow {
+    /// Where the receipt form is.
+    pub href: String,
+    /// The record's title.
+    pub title: String,
+    /// The record's ISBN, or empty.
+    pub isbn: String,
+    /// The basket's name.
+    pub basket: String,
+    /// Where the basket is.
+    pub basket_href: String,
+    /// The fund's code.
+    pub fund: String,
+    /// The copies received of those ordered, in words.
+    pub copies: String,
+    /// The estimated cost of one copy with tax.
+    pub estimated: String,
+}
+
+/// The copies and cost one fund received on an invoice (receiving item 19).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct FundReceivedRow {
+    /// The fund's code.
+    pub fund: String,
+    /// How many copies.
+    pub quantity: i64,
+    /// Their total with tax.
+    pub total: String,
+}
+
+/// Receiving lines into an invoice (receiving item 19; Koha: `parcel.pl`).
+#[derive(Template)]
+#[template(path = "staff_receiving.html")]
+pub struct StaffReceiving<'a> {
+    /// Interface texts.
+    pub t: &'a I18n,
+    /// The page's heading, with the invoice's number.
+    pub heading: String,
+    /// Where the invoice's page is.
+    pub invoice_href: String,
+    /// Where the vendor's shipments are.
+    pub shipments_href: String,
+    /// Notices of the last receipt.
+    pub notices: Vec<Notice>,
+    /// Whether the invoice is closed, so it receives nothing more.
+    pub closed: bool,
+    /// The title filter typed.
+    pub title: String,
+    /// The ISBN filter typed.
+    pub isbn: String,
+    /// The basket filter typed.
+    pub basket: String,
+    /// The vendor's lines waiting, filtered; empty on a closed invoice.
+    pub awaiting: Vec<AwaitingRow>,
+    /// The lines received on the invoice.
+    pub received: Vec<InvoiceLineRow>,
+    /// What each fund received on it.
+    pub funds: Vec<FundReceivedRow>,
+    /// The total with tax of the lines received.
+    pub total: String,
+}
+
 /// One line received on an invoice (item 9; Koha: `invoice.pl`).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct InvoiceLineRow {
