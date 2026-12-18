@@ -29,12 +29,6 @@ const READERS: &str = "matricula,cartao,nome,cpf,tipo\n\
 002,C-101,Souza Inventada,,I\n\
 ,,,,\n\
 003,C-102,Prado Exemplo,,Z\n";
-/// The same patrons without the blank row: on a mixed set every member's
-/// key is checked, and a blank key makes the recipe not offerable.
-const MIXED_READERS: &str = "matricula,cartao,nome,cpf,tipo\n\
-001,C-100,Lima Ficticia,111.444.777-35,A\n\
-002,C-101,Souza Inventada,,I\n\
-003,C-102,Prado Exemplo,,Z\n";
 /// Fictional titles.
 const TITLES: &str = "id,titulo\n1,Dom Casmurro\n2,Iracema\n";
 
@@ -186,7 +180,7 @@ fn mixed_set(data: &Path, sources: &Path) -> (String, PathBuf) {
     let titles = sources.join("obras.csv");
     let readers = sources.join("leitores.csv");
     fs::write(&titles, TITLES).unwrap();
-    fs::write(&readers, MIXED_READERS).unwrap();
+    fs::write(&readers, READERS).unwrap();
     let (batch, manifest) = stage(data, "7", None, &[&titles, &readers]);
     let (member, mapping) = patrons(&manifest, 2);
     let recipe = json!({
@@ -365,7 +359,9 @@ fn a_mixed_set_writes_its_patrons_after_its_catalog_pages() {
     ));
 
     let review = success(&recipe(data, "7", &batch, &path, &patron_page));
+    // The wholly blank row is counted as blank and blocks nothing.
     assert_eq!(review["review"]["counts"]["new"], 2);
+    assert_eq!(review["review"]["counts"]["blank"], 1);
     // A catalog stamp does not confirm a patron page.
     refusal(
         &recipe(

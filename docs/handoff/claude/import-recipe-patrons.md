@@ -76,12 +76,10 @@ reviewed pages with tests.
   `patron_origins.projection`, whatever was edited on the patron since;
   `differs` otherwise. Neither writes.
 
-- On a mixed set the patron member also goes through the catalog
-  rehearsal's key check, so a wholly blank row there (a blank key) makes
-  the recipe not offerable, while a patron-only set counts it as blank.
-  That is the existing "no key violation" rule of versions 1 to 3, kept as
-  is; worth asking Paulo whether wholly blank rows should skip the key
-  check.
+- On a mixed set a wholly blank row of the patron member skips the catalog
+  rehearsal's key check and is counted as blank, as on a patron-only set
+  (Paulo chose "Contar como em branco", 2026-12-18). Catalog members keep
+  the old rule, and a patron row with data and no key is still refused.
 - On the command line a recipe with patrons only writes patrons with or
   without `--patrons`; catalog options are refused with patron pages.
 - The patron page selection digest is `("recipe-patrons-cursor-v1", batch,
