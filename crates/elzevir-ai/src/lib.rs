@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Validation of untrusted, native bibliographic proposals before cataloger review.
 
-use std::collections::BTreeSet;
+use std::{collections::BTreeSet, fmt};
 
-use elzevir_domain::catalog::{AgentKind, isbn13};
+use elzevir_domain::{capture::capture_isbn, catalog::AgentKind};
 use serde_json::Deserializer;
 use thiserror::Error;
 
@@ -19,7 +19,7 @@ const MAX_VALUES: usize = 32;
 const MAX_TEXT_BYTES: usize = 512;
 
 /// A proposed heading for a Work contribution. It carries no local authority ID.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, PartialEq, Eq)]
 pub struct Contribution {
     /// The native agent class of the proposed heading.
     pub kind: AgentKind,
@@ -28,11 +28,30 @@ pub struct Contribution {
 }
 
 /// Validated values for review, in their original bibliographic order.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, PartialEq, Eq)]
 pub struct Proposal {
     work_title: Option<String>,
     contributions: Vec<Contribution>,
     isbns: Vec<String>,
+}
+
+// A successful reply can carry private text just as easily as a refused one.
+impl fmt::Debug for Contribution {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Contribution")
+            .field("kind", &self.kind)
+            .finish_non_exhaustive()
+    }
+}
+
+impl fmt::Debug for Proposal {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Proposal")
+            .field("has_title", &self.work_title.is_some())
+            .field("contribution_count", &self.contributions.len())
+            .field("isbn_count", &self.isbns.len())
+            .finish_non_exhaustive()
+    }
 }
 
 impl Proposal {
@@ -81,7 +100,7 @@ pub enum ProposalError {
     /// A collection exceeded the supported number of values.
     #[error("too many proposed values")]
     TooManyValues,
-    /// A title or heading is blank, too large or contains a control character.
+    /// A title or heading is blank, too large or contains unsafe formatting.
     #[error("invalid bibliographic text")]
     InvalidText,
     /// The identifier is outside the ISBN lexical or check-digit rules.
@@ -96,7 +115,26 @@ pub enum ProposalError {
 }
 
 fn check_text(text: &str) -> Result<(), ProposalError> {
-    if text.len() > MAX_TEXT_BYTES || text.trim().is_empty() || text.chars().any(char::is_control) {
+    if text.len() > MAX_TEXT_BYTES {
+        return Err(ProposalError::InvalidText);
+    }
+    let mut blank = true;
+    for c in text.chars() {
+        // Refuse line breaks and explicit directional formatting before human review.
+        if c.is_control() || matches!(c, '\u{2028}'..='\u{202e}' | '\u{2066}'..='\u{2069}') {
+            return Err(ProposalError::InvalidText);
+        }
+        // Join and direction marks can be meaningful within multilingual text.
+        if !c.is_whitespace()
+            && !matches!(
+                c,
+                '\u{ad}' | '\u{61c}' | '\u{200b}'..='\u{200f}' | '\u{2060}' | '\u{feff}'
+            )
+        {
+            blank = false;
+        }
+    }
+    if blank {
         return Err(ProposalError::InvalidText);
     }
     Ok(())
@@ -141,13 +179,7 @@ pub fn validate_proposal(bytes: &[u8]) -> Result<Proposal, ProposalError> {
     let mut isbns = Vec::with_capacity(instance.identified_by.len());
     let mut seen = BTreeSet::new();
     for wire::Identifier::Isbn(text) in instance.identified_by {
-        if !text
-            .bytes()
-            .all(|byte| matches!(byte, b'0'..=b'9' | b'X' | b'x' | b' ' | b'-'))
-        {
-            return Err(ProposalError::InvalidIsbn);
-        }
-        let isbn = isbn13(&text).ok_or(ProposalError::InvalidIsbn)?;
+        let isbn = capture_isbn(&text).ok_or(ProposalError::InvalidIsbn)?;
         if !seen.insert(isbn.clone()) {
             return Err(ProposalError::DuplicateIsbn);
         }

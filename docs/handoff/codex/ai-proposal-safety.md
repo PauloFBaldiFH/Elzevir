@@ -30,3 +30,9 @@ Three new tests failed before implementation. Debug exposed fictional
 headings, the validator accepted explicit reordering controls and a
 257-byte padded ISBN reached canonicalization. The multilingual control
 case passed. Next reuse capture_isbn and check both simulated protocols.
+
+## Implementation after fef5f48be
+All 45 elzevir-ai tests and all-targets Clippy passed with the updated
+validator and diagnostic formatting. Both protocol simulations preserve
+usage on refusal. Next verify the workspace, fuzz harness and operator
+guidance before submitting the final branch.
