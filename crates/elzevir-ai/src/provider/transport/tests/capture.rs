@@ -209,3 +209,19 @@ async fn one_synthetic_catalog_page_fits_the_exchange_budget() {
         reply.len()
     );
 }
+
+#[tokio::test]
+async fn deceptive_titles_reject_the_reading_but_keep_usage() {
+    for protocol in [Protocol::ChatCompletions, Protocol::AnthropicMessages] {
+        let reply = r#"{"Work":{"title":"Private\u202e123"},"Instance":{"identifiedBy":[{"Isbn":"0306406152"}]}}"#;
+        let error = read(protocol, reply).await.err().unwrap();
+        assert!(matches!(
+            error,
+            CaptureError::InvalidProposal {
+                reason: ProposalError::InvalidText,
+                usage: USAGE,
+            }
+        ));
+        assert!(!format!("{error:?} {error}").contains("Private"));
+    }
+}

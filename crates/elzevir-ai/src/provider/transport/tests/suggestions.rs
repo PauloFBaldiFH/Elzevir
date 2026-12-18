@@ -196,3 +196,22 @@ async fn rejects_mixed_scope_isbns_and_forged_provenance_without_echoing_text() 
         GapError::InvalidProposal { usage: USAGE, .. }
     ));
 }
+
+#[tokio::test]
+async fn deceptive_headings_reject_the_suggestion_but_keep_usage() {
+    for protocol in [Protocol::ChatCompletions, Protocol::AnthropicMessages] {
+        let reply = r#"{"Work":{"title":"Private","contribution":[{"Person":"X\u2066Y"}]}}"#;
+        let error = suggest(protocol, MissingWorkFields::TitleAndContributions, reply)
+            .await
+            .err()
+            .unwrap();
+        assert!(matches!(
+            error,
+            GapError::InvalidProposal {
+                reason: crate::ProposalError::InvalidText,
+                usage: USAGE,
+            }
+        ));
+        assert!(!format!("{error:?} {error}").contains("Private"));
+    }
+}

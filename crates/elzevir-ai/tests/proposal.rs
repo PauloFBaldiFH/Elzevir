@@ -179,3 +179,68 @@ fn a_validated_reading_supplies_native_fields_for_comparison() -> Result<(), Pro
     assert_eq!(fields.isbns, ["9780306406157"]);
     Ok(())
 }
+
+#[test]
+fn diagnostics_do_not_echo_validated_evidence() {
+    let proposal = validate_proposal(include_bytes!("title-page.json")).unwrap();
+    let heading = &proposal.contributions()[0];
+    let diagnostics = format!("{proposal:?} {proposal:#?} {heading:?} {heading:#?}");
+    for private in ["Tides", "Aster", "Collective", "9780306406157"] {
+        assert!(
+            !diagnostics.contains(private),
+            "diagnostics exposed evidence"
+        );
+    }
+    assert_eq!(proposal.work_title(), Some("The Library of Tides"));
+    assert_eq!(heading.heading, "Aster Vale");
+}
+
+#[test]
+fn reject_misleading_layout_in_any_field_after_json_decoding() {
+    for control in ('\u{2028}'..='\u{202e}').chain('\u{2066}'..='\u{2069}') {
+        let value = format!("Private{control}heading");
+        for work in [
+            json!({"title":value}),
+            json!({"title":"Keep", "contribution":[{"Person":value}]}),
+            json!({"contribution":[{"Person":"Keep"}, {"Organization":value}]}),
+        ] {
+            let doc = json!({"Work":work, "Instance":{"identifiedBy":[{"Isbn":"0306406152"}]}});
+            assert_eq!(
+                validate_proposal(doc.to_string().as_bytes()),
+                Err(ProposalError::InvalidText)
+            );
+        }
+    }
+    for wire in [
+        br#"{"Work":{"title":"A\u202eB"}}"#.as_slice(),
+        br#"{"Work":{"contribution":[{"Person":" \u200b\u200c\u200d\u200e\u200f "}]}}"#,
+        br#"{"Work":{"title":"\u00ad\u061c \u2060\ufeff"}}"#,
+    ] {
+        assert_eq!(validate_proposal(wire), Err(ProposalError::InvalidText));
+    }
+}
+
+#[test]
+fn keep_multilingual_evidence_exactly_as_received() {
+    let title = "  ספר · Cafe\u{301} · 👩\u{200d}🔬  ";
+    let name = "کتاب\u{200c}ها";
+    let doc = json!({"Work":{"title":title,"contribution":[{"Organization":name}]}});
+    let proposal = validate_proposal(doc.to_string().as_bytes()).unwrap();
+    let fields: elzevir_domain::capture::CaptureFields = proposal.into();
+    assert_eq!(fields.work_title.as_deref(), Some(title));
+    assert_eq!(
+        fields.contributions,
+        [(AgentKind::Organization, name.to_owned())]
+    );
+}
+
+#[test]
+fn raw_identifier_bound_precedes_normalization() {
+    let input = |size| {
+        let isbn = format!("{:size$}", "0306406152");
+        let doc = json!({"Work":{"title":"Keep"},"Instance":{"identifiedBy":[{"Isbn":isbn}]}});
+        validate_proposal(doc.to_string().as_bytes())
+    };
+    assert_eq!(input(256).unwrap().isbns(), ["9780306406157"]);
+    assert_eq!(input(257), Err(ProposalError::InvalidIsbn));
+}

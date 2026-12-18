@@ -16,8 +16,9 @@ A fictional example is in the [contract test fixture](../../../crates/elzevir-ai
 The byte limit is 16 KiB inclusive before JSON decoding. The schema has at most
 four nested containers. Each array accepts up to 32 values. Titles and headings
 accept up to 512 UTF-8 bytes and exclude control characters. Surrounding whitespace
-in accepted text is preserved. ISBN input accepts ASCII digits, spaces, hyphens and
-X/x for the ISBN-10 check digit. Invalid data rejects the entire proposal.
+in accepted text is preserved. ISBN input accepts up to 256 bytes of ASCII digits,
+spaces, hyphens and X/x for the ISBN-10 check digit, as in the native
+capture validator. Invalid data rejects the entire proposal.
 Diagnostics identify an error category without repeating input.
 
 Every accepted value is a proposal. A later server-side pipeline can attach evidence
@@ -25,6 +26,28 @@ to individual values from a known capture or lookup. The input cannot assign its
 own provenance, create an authority, supply Item operational data or execute a catalog
 command. This parser requires no institution configuration or external provider.
 See the [integration plan](../../architecture/ai-assistant-roadmap.md).
+
+## Safe review text and diagnostics (IA13c)
+
+Both photographic readings and gap suggestions must pass the same
+validator after JSON decoding. Refuse line and paragraph separators
+(U+2028–2029), explicit directional embeddings, overrides and their
+terminator (U+202A–202E) and directional isolates (U+2066–2069).
+These controls can change the apparent order or layout of evidence.
+A field made solely of whitespace and any combination of soft hyphens,
+Arabic letter marks, zero-width spaces, join controls, direction marks,
+word joiners or byte order marks also fails the nonblank check.
+
+Reject the whole proposal with the existing content-free error. Never
+strip characters from an accepted value. Ordinary right-to-left text,
+joined letters, combining marks and punctuation remain valid. Review any
+refusal manually against the source. This check cannot establish the
+meaning or truth of a transcription.
+
+Formatting an AI proposal or its individual contribution for debugging
+must not reveal a title, heading or ISBN. The typed accessors and native
+conversion still carry the original evidence for authorized review.
+Refusals after a completed exchange retain the reported usage.
 
 ## Reading catalog photographs (IA3a)
 

@@ -24,3 +24,9 @@ None.
 ## How to check
 cargo test -p elzevir-ai --locked
 cargo nextest run --workspace --all-targets --locked --no-fail-fast
+
+## Evidence after 4af5a3022
+Three new tests failed before implementation. Debug exposed fictional
+headings, the validator accepted explicit reordering controls and a
+257-byte padded ISBN reached canonicalization. The multilingual control
+case passed. Next reuse capture_isbn and check both simulated protocols.
