@@ -258,10 +258,6 @@ async fn the_header_bar_is_row_one_and_carries_the_rest_of_the_search() {
         .await,
     )
     .await;
-    // The header is asked for with the search shown.
-    assert!(page.contains(
-        r#"hx-get="/equipe/barra?escopo=acervo&#38;q=machado&#38;in=author&#38;in2=any&#38;m2=all&#38;op2=or&#38;q2=contos&#38;f=language%3Apor""#
-    ));
     let bar = body(
         send(
             &app,
@@ -274,6 +270,9 @@ async fn the_header_bar_is_row_one_and_carries_the_rest_of_the_search() {
         .await,
     )
     .await;
+    // The page carries the header with the search shown (interface §22 item 15).
+    assert!(page.contains(&bar));
+    assert!(!page.contains("hx-get=\"/equipe/barra"));
     assert!(bar.contains(r#"<span class="bar-field">in Author</span>"#));
     assert!(bar.contains(r#"id="bar-query" value="machado""#));
     assert!(bar.contains(r#"<input type="hidden" name="q2" value="contos">"#));

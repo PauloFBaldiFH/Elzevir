@@ -1240,10 +1240,14 @@ pub fn router(state: AppState) -> Router {
     layered(routes, state)
 }
 
-/// What runs around every route: the site blocks follow the library's day, and every
-/// answer gets the page headers.
+/// What runs around every route: the site blocks follow the library's day, a staff page
+/// gets its header, and every answer gets the page headers.
 fn layered(routes: Router<AppState>, state: AppState) -> Router {
     routes
+        .layer(axum::middleware::from_fn_with_state(
+            state.clone(),
+            staff_bar::draw_header,
+        ))
         .layer(axum::middleware::from_fn_with_state(
             state.clone(),
             contents_shown::keep_site_day,

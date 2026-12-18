@@ -185,7 +185,7 @@ async fn static_assets_are_served() {
 }
 
 #[tokio::test]
-async fn staff_screens_load_the_header_and_the_sign_in_form_does_not() {
+async fn the_sign_in_form_has_no_staff_header_and_the_header_needs_a_session() {
     let app = app();
     let form = send(&app, get("/equipe/login", None)).await;
     assert!(!body(form).await.contains("/equipe/barra"));
@@ -263,8 +263,13 @@ async fn full_sign_in_and_sign_out() {
     let home_html = body(home).await;
     assert!(home_html.contains("href=\"/equipe/admin\""));
     assert!(home_html.contains("Administration"));
-    // The header, loaded into every staff screen, names the operator and signs out.
+    // The header names the operator and signs out. It arrives with every staff screen,
+    // in place of the short one that would ask for it (interface §22 item 15).
     let bar = body(send(&app, get("/equipe/barra", Some(&session))).await).await;
+    assert!(home_html.contains(&bar));
+    assert!(!home_html.contains("hx-get=\"/equipe/barra"));
+    assert_eq!(home_html.matches("id=\"staff-bar\"").count(), 1);
+    assert!(home_html.contains("<dialog id=\"staff-help\""));
     assert!(bar.contains(r#"<span class="user-name">ana</span>"#));
     // The filter icon is the advanced search, in the Catalog scope (advanced-search.md, item 13).
     assert!(bar.contains(r#"<a class="search-filter" href="/equipe/acervo?advanced=1" data-advanced aria-keyshortcuts="Alt+K""#));
