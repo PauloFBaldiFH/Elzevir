@@ -35,6 +35,8 @@ pub enum InstallationIssue {
 pub enum InspectionAction {
     /// Start the initializer for a new destination.
     Create,
+    /// Initialize an empty personal destination, then open the offline restore page.
+    PrepareRestore,
     /// Attach to the already running server.
     Connect,
 }
@@ -48,11 +50,49 @@ pub struct Inspection {
     pub issue: InstallationIssue,
     /// A live server was confirmed by local discovery.
     pub running: bool,
+    /// Service control belongs to the host instead of this operator.
+    pub managed: bool,
     /// Admin membership observed under the existing lock.
     pub administrator: Option<bool>,
 }
 
 impl Inspection {
+    pub(crate) fn can_prepare_restore(&self) -> bool {
+        self.issue == InstallationIssue::New && !self.running && !self.managed
+    }
+
+    fn recovery_guide(frame: &mut Frame, area: Rect, m: &Messages, scene: &mut Scene, ascii: bool) {
+        let area = area.centered(Constraint::Max(92), Constraint::Max(12));
+        let rows = [
+            "inspect-restore-create",
+            "inspect-restore-check",
+            "inspect-restore-accounts",
+            "inspect-restore-cancel",
+        ]
+        .map(|key| Line::from(m.get(key)));
+        card(
+            frame,
+            area,
+            &m.get("desk-restore"),
+            rows.into(),
+            theme::ACCENT,
+            ascii,
+            0,
+        );
+        scene.buttons(
+            frame,
+            Rect::new(area.x + 2, area.bottom() - 3, area.width - 4, 2),
+            [
+                (
+                    format!("{} [c]", m.get("inspect-restore-prepare")),
+                    Action::Key(KeyCode::Char('c')),
+                    true,
+                ),
+                (m.get("ac-back"), Action::Key(KeyCode::Esc), false),
+            ],
+        );
+    }
+
     pub(crate) fn draw(
         &self,
         frame: &mut Frame,
@@ -62,6 +102,10 @@ impl Inspection {
         scene: &mut Scene,
         ascii: bool,
     ) {
+        if section == Section::Backup && self.can_prepare_restore() {
+            Self::recovery_guide(frame, area, m, scene, ascii);
+            return;
+        }
         let reason = match self.issue {
             InstallationIssue::New => "inspect-new",
             InstallationIssue::MissingAdministrator => "inspect-no-admin",

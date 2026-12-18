@@ -13,6 +13,87 @@ from capture_backups import wait_for
 from capture_dashboard import Terminal, capture
 
 
+def recover_first_use(binary, home, output, env, archive, password):
+    from capture_first_use import sign_in
+
+    env = dict(env, HOME=str(home), XDG_DATA_HOME=str(home), XDG_CONFIG_HOME=str(home))
+    data = home / "elzevir"
+    data.mkdir(parents=True)
+    config = data / "server.toml"
+    runtime = data / "elzevir-runtime.json"
+    term = Terminal(binary, ["start", "--listen", "127.0.0.1:0", "--lang", "pt-BR"], env)
+    try:
+        term.size(80, 24)
+        term.wait_for("Já tenho backup")
+        term.click("Já tenho backup")
+        term.wait_for("Preparar biblioteca")
+        capture(term, output, "primeira-restauracao-80x24")
+        term.click("Preparar biblioteca")
+        term.click("Cancelar")
+        term.wait_for("Já tenho backup")
+        assert not list(data.iterdir())
+        term.send(b"4")
+        term.wait_for("Preparar biblioteca")
+        term.send(b"c")
+        term.click("Avançar")
+        term.send(b"Destino vazio")
+        term.click("Avançar")
+        term.click("Avançar")
+        temporary = secrets.token_urlsafe(24).encode()
+        for _ in range(2):
+            term.send(temporary)
+            assert not term.contains(temporary.decode())
+            term.click("Avançar")
+        term.wait_for("Perfil inicial")
+        term.send(b"2")
+        term.click("Revisar")
+        term.wait_for("Vazio")
+        term.wait_for("serviço parado")
+        assert not list(data.iterdir())
+        capture(term, output, "preparar-destino-80x24")
+        term.click("Criar", last=True)
+        term.wait_for("Escolher cópia")
+        term.wait_for("Parado")
+        original = config.read_bytes()
+        assert b"Destino vazio" in original and not runtime.exists()
+        damaged = home / "incompleto.elzevir.zst"
+        damaged.write_bytes(archive.read_bytes()[:128])
+        term.click("Escolher cópia")
+        term.send(b"\x1b[200~" + os.fsencode(damaged) + b"\x1b[201~")
+        term.wait_for("Arquivo regular legível")
+        term.click("Validar cópia", last=True)
+        term.wait_for("Validação falhou. Nada foi restaurado.")
+        assert config.read_bytes() == original and not runtime.exists()
+        capture(term, output, "copia-incompleta-80x24")
+        term.click("Escolher cópia")
+        term.send(b"\x1b[200~" + os.fsencode(archive) + b"\x1b[201~")
+        term.wait_for("Arquivo regular legível")
+        term.click("Validar cópia", last=True)
+        term.wait_for("O serviço continuará parado.")
+        assert config.read_bytes() == original and not runtime.exists()
+        term.click("Restaurar", last=True)
+        assert config.read_bytes() == original
+        term.click("Confirmar escolha", last=True)
+        term.wait_for("Revise os ajustes, inicie em Serviço e confira o catálogo.")
+        assert b"Biblioteca Horizonte" in config.read_bytes() and not runtime.exists()
+        capture(term, output, "destino-restaurado-80x24")
+    finally:
+        term.close()
+        if runtime.exists():
+            subprocess.run([binary, "stop", "--data-dir", data], env=env, check=True, timeout=15)
+
+    server = subprocess.Popen([binary, "serve", "--config", config, "--listen", "127.0.0.1:0"],
+                              env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    try:
+        wait_for(runtime.is_file, "restored first-use library started")
+        sign_in(json.loads(runtime.read_bytes())["listen"], "admin", password)
+    finally:
+        if server.poll() is None:
+            subprocess.run([binary, "stop", "--data-dir", data], env=env, check=True, timeout=15)
+        server.wait(timeout=15)
+    print("First-use recovery OK. The restored administrator signed in to the new destination.")
+
+
 def exercise(binary, root, output, baseline):
     data = root / "elzevir"
     config = data / "server.toml"
@@ -39,8 +120,9 @@ def exercise(binary, root, output, baseline):
                                   env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         return server
 
+    password = secrets.token_urlsafe(24)
     cli("init", "--name", "Biblioteca Horizonte", "--password-stdin",
-        stdin=(secrets.token_urlsafe(24) + "\n").encode())
+        stdin=(password + "\n").encode())
     server = serve()
     term = None
     try:
@@ -49,6 +131,8 @@ def exercise(binary, root, output, baseline):
         archive = data / "backups" / (f"elzevir-{job}.age" if baseline else f"elzevir-{job}.elzevir.zst")
         wait_for(lambda: archive.exists(), "backup file published")
         cli("backup", "verify", "--input", archive, *(["--recovery-key", data / "backup.key"] if baseline else []))
+        if not baseline:
+            recover_first_use(binary, root / "Nova coleção", output, env, archive, password)
         term = Terminal(binary, ["panel", "--config", config, "--lang", "pt-BR"], env)
         term.size(80, 24)
         term.wait_for("Em execução")
@@ -56,6 +140,12 @@ def exercise(binary, root, output, baseline):
         term.wait_for("Restaurar dados")
         if not baseline:
             term.size(160, 45)
+            # Wait for the new layout, including the button below the matching heading.
+            def details_visible():
+                term.read(0.1)
+                return "4 Backup" in term.screen.display[1] and any(
+                    line.strip() == "Ver detalhes" for line in term.screen.display[24:])
+            wait_for(details_visible, "details button after resize")
             term.click("Ver detalhes", last=True)
             term.wait_for("Restaurar esta cópia")
             term.click("Restaurar esta cópia")

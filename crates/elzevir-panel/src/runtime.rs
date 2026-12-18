@@ -44,15 +44,45 @@ pub fn run_live_until(
     source: impl FnMut(ObservationRequest) -> Snapshot + Send + 'static,
     stopping: impl Fn() -> bool,
 ) -> Result<(), PanelError> {
-    let messages = prepare(language)?;
-    let worker = Worker::start(source)?;
-    terminal(
-        &messages,
+    run_live_at(
+        language,
         ascii,
-        Panel::live(institution),
-        Some(&worker),
+        institution,
+        InitialPage::Dashboard,
+        source,
         stopping,
     )
+}
+
+/// Initial view of a connected session. Selecting a view never submits a job.
+#[derive(Clone, Copy)]
+pub enum InitialPage {
+    /// Normal operational overview.
+    Dashboard,
+    /// Select an archive after creating a personal restore destination.
+    Restore,
+}
+
+/// Runs the ordinary live session on the selected page.
+///
+/// # Errors
+/// Reports failures initializing the terminal, messages or observation worker.
+pub fn run_live_at(
+    language: &str,
+    ascii: bool,
+    institution: Institution,
+    page: InitialPage,
+    source: impl FnMut(ObservationRequest) -> Snapshot + Send + 'static,
+    stopping: impl Fn() -> bool,
+) -> Result<(), PanelError> {
+    let messages = prepare(language)?;
+    let worker = Worker::start(source)?;
+    let mut panel = Panel::live(institution);
+    if matches!(page, InitialPage::Restore) && !panel.managed() {
+        panel.select(crate::Section::Backup);
+        panel.backups.page = crate::BackupPage::Restore;
+    }
+    terminal(&messages, ascii, panel, Some(&worker), stopping)
 }
 
 /// Opens the installation overview without a worker, network access, or writable operations.

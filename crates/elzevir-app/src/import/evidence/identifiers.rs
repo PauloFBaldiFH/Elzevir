@@ -1,15 +1,15 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Combine whole-cell identifier evidence with heading and table evidence.
-//! ISBN, ISSN, DOI, ISMN, LCCN and EAN follow the weighted contract of ADR
-//! 0013 (definition `identifiers-7`).
+//! ISBN, ISSN, DOI, ISMN, LCCN, EAN and OCLC follow the weighted contract
+//! of ADR 0013 (definition `identifiers-8`).
 use super::detectors::{
     Contribution, DISTINCT_CAP, DOI_SYNTAX, EAN13, HEADING, Hypothesis, INVALID_CHECK_DIGIT,
     ISBN10, ISBN13, ISMN_PREFIX, ISMN10, ISMN13, ISSN_COMPACT, ISSN_HYPHENATED, ISSN_PLACEHOLDER,
-    LCCN_HYPHENATED,
+    LCCN_HYPHENATED, OCLC_PREFIXED,
 };
 use super::ismn::{self, Reading};
 use super::{Accumulator, Assessment, Column, Scheme};
-use super::{ean, lccn};
+use super::{ean, lccn, oclc};
 use elzevir_domain::capture::capture_isbn;
 use std::collections::BTreeMap;
 
@@ -27,14 +27,18 @@ impl Accumulator {
             remember(&mut self.lccn_values, &key, hyphenated);
         }
         self.observe_ean(text);
+        if let Some(oclc::Reading { key, prefixed }) = oclc::read(text) {
+            self.column.valid_oclcs += 1;
+            remember(&mut self.oclc_values, &key, prefixed);
+        }
         let c = &mut self.column;
         let Some((scheme, value)) = Scheme::recognize(text) else {
             return;
         };
         let (examples, count) = match scheme {
             // ISBNs were counted above; recognition never yields ISMN,
-            // LCCN or EAN.
-            Scheme::Isbn | Scheme::Ismn | Scheme::Lccn | Scheme::Ean => return,
+            // LCCN, EAN or OCLC.
+            Scheme::Isbn | Scheme::Ismn | Scheme::Lccn | Scheme::Ean | Scheme::Oclc => return,
             Scheme::Issn => {
                 c.valid_issns += 1;
                 if text.contains('-') {
@@ -127,8 +131,58 @@ impl Accumulator {
         }
     }
 
+    /// Features of the schemes whose values alone never propose them: an
+    /// LCCN has no check digit, an EAN-13 also fits item and retail
+    /// barcodes and bare OCLC digits fit any numeric column. Their
+    /// hypothesis exists only under a label that names them, or, for OCLC,
+    /// a value written after `(OCoLC)`, which no other scheme writes.
+    fn named_features(&self, scheme: Scheme) -> Option<Vec<Option<Contribution>>> {
+        let heading = usize::from(self.column.header_target.as_deref() == Some(scheme.target()));
+        let named = weighed(HEADING.name, heading, HEADING.weight);
+        match scheme {
+            Scheme::Lccn => (heading > 0).then(|| {
+                vec![
+                    named,
+                    weighed(
+                        LCCN_HYPHENATED.name,
+                        flagged(&self.lccn_values),
+                        LCCN_HYPHENATED.weight,
+                    ),
+                ]
+            }),
+            Scheme::Ean => (heading > 0).then(|| {
+                vec![
+                    named,
+                    weighed(EAN13.name, self.ean_values.len(), EAN13.weight),
+                    weighed(
+                        INVALID_CHECK_DIGIT.name,
+                        self.invalid_eans.len(),
+                        INVALID_CHECK_DIGIT.weight,
+                    ),
+                ]
+            }),
+            Scheme::Oclc => {
+                let prefixed = flagged(&self.oclc_values);
+                (heading > 0 || prefixed > 0).then(|| {
+                    vec![
+                        named,
+                        weighed(OCLC_PREFIXED.name, prefixed, OCLC_PREFIXED.weight),
+                    ]
+                })
+            }
+            Scheme::Isbn | Scheme::Issn | Scheme::Doi | Scheme::Ismn => None,
+        }
+    }
+
     /// Close the column and add its weighted hypotheses.
     pub(super) fn finish(self) -> Column {
+        let named = [Scheme::Lccn, Scheme::Ean, Scheme::Oclc]
+            .into_iter()
+            .filter_map(|scheme| {
+                self.named_features(scheme)
+                    .map(|features| (scheme, features))
+            })
+            .collect::<Vec<_>>();
         let mut c = self.column;
         let heading =
             |scheme: Scheme| usize::from(c.header_target.as_deref() == Some(scheme.target()));
@@ -194,37 +248,10 @@ impl Accumulator {
                 INVALID_CHECK_DIGIT.weight,
             ),
         ];
-        // Values never propose LCCN, which has no check digit, so its
-        // hypothesis exists only under a label that names it.
-        let lccn_features = (heading(Scheme::Lccn) > 0).then(|| {
-            vec![
-                weighed(HEADING.name, 1, HEADING.weight),
-                weighed(
-                    LCCN_HYPHENATED.name,
-                    flagged(&self.lccn_values),
-                    LCCN_HYPHENATED.weight,
-                ),
-            ]
-        });
-        // Values never propose EAN either: retail barcodes and the EAN-13
-        // labels many libraries stick on copies pass the check digit too,
-        // so the hypothesis exists only under a label that names it.
-        let ean_features = (heading(Scheme::Ean) > 0).then(|| {
-            vec![
-                weighed(HEADING.name, 1, HEADING.weight),
-                weighed(EAN13.name, self.ean_values.len(), EAN13.weight),
-                weighed(
-                    INVALID_CHECK_DIGIT.name,
-                    self.invalid_eans.len(),
-                    INVALID_CHECK_DIGIT.weight,
-                ),
-            ]
-        });
         for (scheme, features) in hypotheses
             .into_iter()
             .chain([(Scheme::Ismn, ismn_features)])
-            .chain(lccn_features.map(|features| (Scheme::Lccn, features)))
-            .chain(ean_features.map(|features| (Scheme::Ean, features)))
+            .chain(named)
         {
             let features: Vec<Contribution> = features.into_iter().flatten().collect();
             if !features.is_empty() {
@@ -302,6 +329,7 @@ impl Column {
             Scheme::Ismn => self.valid_ismns,
             Scheme::Lccn => self.valid_lccns,
             Scheme::Ean => self.valid_eans,
+            Scheme::Oclc => self.valid_oclcs,
         }
     }
 
@@ -313,6 +341,13 @@ impl Column {
             // An LCCN has no check digit and an EAN-13 also fits item and
             // retail barcodes: only the label proposes either.
             if matches!(scheme, Scheme::Lccn | Scheme::Ean) {
+                continue;
+            }
+            // Bare digits fit any numeric column: only a value written
+            // after `(OCoLC)`, which builds the hypothesis, proposes OCLC.
+            if matches!(scheme, Scheme::Oclc)
+                && !self.hypotheses.iter().any(|h| h.target == scheme.target())
+            {
                 continue;
             }
             if matches!(scheme, Scheme::Issn)

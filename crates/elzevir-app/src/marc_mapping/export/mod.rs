@@ -12,7 +12,7 @@ use elzevir_domain::statement::{Description, Value};
 use elzevir_marc::{Field, Record, Subfield, Tag};
 use std::borrow::Cow;
 
-use super::instance::{IDENTIFIER_TAGS, NOTE_TAGS, identifier_of, note_of};
+use super::instance::{IDENTIFIER_TAGS, NOTE_TAGS, OCLC_PREFIX, identifier_of, note_of};
 use super::items::{defaults, item_of};
 use super::work::{
     ALL_SUBJECT_TAGS, CONTRIBUTION_TAGS, LOCAL_SOURCE, contribution_of, name_part_code,
@@ -974,9 +974,20 @@ fn identifier_field(identifier: &NewIdentifier) -> Field {
         IdentifierKind::Ean => (*b"024", *b"3 ", None),
         IdentifierKind::Ismn => (*b"024", *b"2 ", None),
         IdentifierKind::Doi => (*b"024", *b"7 ", Some("doi")),
-        IdentifierKind::SystemControlNumber => (*b"035", *b"  ", None),
+        IdentifierKind::SystemControlNumber | IdentifierKind::OclcNumber => (*b"035", *b"  ", None),
     };
-    let mut subfields = vec![(b'a', identifier.value.as_str())];
+    // An OCLC number stored without its prefix (typed, or imported from a
+    // sheet) gets it back, so a reader can tell it from other control numbers.
+    let oclc;
+    let value = if identifier.kind == IdentifierKind::OclcNumber
+        && !identifier.value.trim_start().starts_with(OCLC_PREFIX)
+    {
+        oclc = format!("{OCLC_PREFIX}{}", identifier.value);
+        oclc.as_str()
+    } else {
+        identifier.value.as_str()
+    };
+    let mut subfields = vec![(b'a', value)];
     subfields.extend(identifier.qualifier.as_deref().map(|q| (b'q', q)));
     subfields.extend(source.map(|s| (b'2', s)));
     data_field(tag, indicators, &subfields)

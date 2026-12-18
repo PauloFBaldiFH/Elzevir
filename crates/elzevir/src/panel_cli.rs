@@ -57,7 +57,7 @@ pub(crate) fn connected(
     config: Option<PathBuf>,
     ascii: bool,
     no_self_update: bool,
-    stopping: impl Fn() -> bool,
+    page: elzevir_panel::InitialPage,
 ) -> Result<(), String> {
     let institution = institution(settings, config.as_deref());
     let mut collector = Collector::new(settings.data_dir.clone());
@@ -68,12 +68,13 @@ pub(crate) fn connected(
         .name("elzevir-release-check".into())
         .spawn(|| crate::release::latest(&crate::release::Metadata))
         .ok();
-    elzevir_panel::run_live_until(
+    elzevir_panel::run_live_at(
         &settings.lang,
         ascii,
         institution,
+        page,
         move |request| collector.collect(&request),
-        stopping,
+        || false,
     )
     .map_err(|error| error.to_string())
 }

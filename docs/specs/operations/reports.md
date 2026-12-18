@@ -561,7 +561,7 @@ of Items changes the result.
 `work_id` follows the Instance's required `bf:instanceOf` link.
 `identifier_kind` is the stored integer. `identifier_class` uses the same
 local BIBFRAME class name as RDF export. The codes are 1 Isbn, 2 Issn,
-3 Lccn, 4 Ean, 5 Local, 6 Doi and 7 Ismn. An unknown code keeps its
+3 Lccn, 4 Ean, 5 Local, 6 Doi, 7 Ismn and 8 OclcNumber. An unknown code keeps its
 number and yields NULL for the class. Only the class name enters the
 text projection. Identifier values and qualifiers stay outside Studio.
 

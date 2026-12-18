@@ -5,8 +5,10 @@
 use std::fmt::Write as _;
 
 use elzevir_app::commands::{WriteCommand, WriteOutput};
-use elzevir_app::invoices::{InvoiceCommand, InvoiceOutput};
-use elzevir_app::koha_migration::{InvoiceLeftOut, InvoicesRead, KohaPlan};
+use elzevir_app::invoices::{InvoiceCommand, InvoiceOutput, ReceiptsSwitched};
+use elzevir_app::koha_migration::{
+    InvoiceLeftOut, InvoicesRead, KohaPlan, RECEIPTS_PER_COMMAND, ReceiptsRead,
+};
 use elzevir_store::ElzevirStore;
 
 /// What writing the invoices did.
@@ -26,6 +28,8 @@ struct InvoicesDone {
     shipping_fund_missing: Vec<u64>,
     /// Adjustments whose fund did not come, kept without one.
     adjustment_funds_missing: usize,
+    /// What writing the lines' receipts did.
+    receipts: ReceiptsSwitched,
 }
 
 fn submit(store: &ElzevirStore, command: InvoiceCommand) -> Result<InvoiceOutput, String> {
@@ -73,7 +77,69 @@ pub(crate) fn run(store: &ElzevirStore, plan: &KohaPlan) -> Result<String, Strin
         done.adjustments += switched.adjustments_added;
         done.adjustment_funds_missing += switched.adjustment_funds_missing;
     }
-    Ok(report(&done, &read))
+    // After the invoices, which the receipts name.
+    let (receipts, receipts_read) = plan.receipts_batch();
+    for run in receipts.chunks(RECEIPTS_PER_COMMAND) {
+        let InvoiceOutput::ReceiptsSwitched(switched) =
+            submit(store, InvoiceCommand::MigrateKohaReceipts(run.to_vec()))?
+        else {
+            return Err("unexpected answer from the store".to_owned());
+        };
+        let total = &mut done.receipts;
+        total.added += switched.added;
+        total.again += switched.again;
+        total.line_missing += switched.line_missing;
+        total.invoice_missing += switched.invoice_missing;
+        total.parent_missing += switched.parent_missing;
+        total.currency_missing += switched.currency_missing;
+    }
+    Ok(report(&done, &read) + &receipts_report(&done.receipts, &receipts_read))
+}
+
+/// The receipts' part of the report: counts, and the Koha numbers of the lines kept
+/// without a day or invoice.
+fn receipts_report(done: &ReceiptsSwitched, read: &ReceiptsRead) -> String {
+    let mut text = format!(
+        "order line receipts: {} brought, {} already here\n",
+        done.added, done.again
+    );
+    let counts = [
+        (
+            done.line_missing,
+            "receipts whose line did not come, left out",
+        ),
+        (
+            done.invoice_missing,
+            "receipts whose invoice did not come, kept without day or invoice",
+        ),
+        (
+            done.parent_missing,
+            "receipts whose parent line did not come, kept without a parent",
+        ),
+        (
+            done.currency_missing,
+            "invoice prices whose currency did not come, kept without a currency",
+        ),
+        (
+            read.values_dropped,
+            "negative or unreadable receiving tax rates, tax values and invoice prices, left empty",
+        ),
+    ];
+    // Writing to a String cannot fail.
+    for (count, what) in counts {
+        if count > 0 {
+            writeln!(text, "{what}: {count}").unwrap_or_default();
+        }
+    }
+    if !read.without_invoice.is_empty() {
+        writeln!(
+            text,
+            "lines Koha received with a day and no invoice, or an invoice and no day, kept without either: {}",
+            numbers(read.without_invoice.iter().copied())
+        )
+        .unwrap_or_default();
+    }
+    text
 }
 
 /// Koha numbers, joined by commas.
@@ -180,6 +246,7 @@ mod tests {
             vendor_missing: vec![9],
             shipping_fund_missing: vec![3, 5],
             adjustment_funds_missing: 1,
+            receipts: ReceiptsSwitched::default(),
         };
         let read = InvoicesRead {
             adjustments_left: vec![(13, InvoiceLeftOut::Empty), (15, InvoiceLeftOut::NoInvoice)],

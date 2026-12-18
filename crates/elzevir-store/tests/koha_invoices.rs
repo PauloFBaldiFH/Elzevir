@@ -10,7 +10,7 @@
 use std::collections::BTreeMap;
 
 use elzevir_app::commands::{WriteCommand, WriteOutput};
-use elzevir_app::invoices::{InvoiceCommand, InvoiceOutput, InvoiceSwitched};
+use elzevir_app::invoices::{InvoiceCommand, InvoiceOutput, InvoiceSwitched, ReceiptsSwitched};
 use elzevir_app::koha_migration::{KohaInvoicesBatch, plan};
 use elzevir_app::koha_verify::{self, Cause, Unexplained};
 use elzevir_store::{ElzevirHandler, ElzevirStore, StoreConfig};
@@ -258,5 +258,135 @@ fn verify_koha_finds_the_invoices_and_adjustments_and_their_differences() {
     assert_eq!(
         adjustments.unexplained,
         [("11".to_owned(), Unexplained::Field("adjustment"))]
+    );
+}
+
+/// Order lines the lines switch brought: Koha's 50 (split), 51 (its child, received on
+/// invoice 1), 52 (received on invoice 4, whose vendor did not come); 53 did not come.
+fn lines(dir: &tempfile::TempDir) {
+    let line = |id: i64, status: &str, received: i64| {
+        format!(
+            "INSERT INTO order_lines (id, basket_id, instance_id, fund_id, quantity, received,
+                 rate, list_includes_tax, list_price, discount, tax_rate, retail, replacement,
+                 estimated, unit, retail_tax_included, retail_tax_excluded,
+                 estimated_tax_included, estimated_tax_excluded, unit_tax_included,
+                 unit_tax_excluded, tax_value, status, created_on)
+             VALUES ({id}, 1, 10, 70, 2, {received}, 100000, 0, 10000000, 0, 0, 10000000,
+                 10000000, 10000000, 10000000, 10000000, 10000000, 10000000, 10000000,
+                 10000000, 10000000, 0, '{status}', '2027-01-02');"
+        )
+    };
+    Connection::open(dir.path().join("elzevir.db"))
+        .unwrap()
+        .execute_batch(&format!(
+            "INSERT INTO currencies VALUES ('USD', 'US$', 1, 0, 512345, 'offered');
+             INSERT INTO koha_currencies (koha_name, code) VALUES ('Dólar', 'USD');
+             INSERT INTO works (id, title) VALUES (1, 'Romance fictício');
+             INSERT INTO instances (id, work_id, title) VALUES (10, 1, 'Romance fictício');
+             INSERT INTO baskets (id, vendor_id, name, created_on, closed_on, standing)
+                 VALUES (1, 40, 'Cesta 1', '2027-01-02', '2027-01-03', 0);
+             {} {} {}
+             INSERT INTO koha_keys (kind, koha_key, local_id)
+                 VALUES (28, '50', 100), (28, '51', 101), (28, '52', 102);",
+            line(100, "partial", 0),
+            line(101, "complete", 2),
+            line(102, "complete", 2),
+        ))
+        .unwrap();
+}
+
+const RECEIPTS: &str = "
+CREATE TABLE `aqorders` (`ordernumber` int, `parent_ordernumber` int, `datereceived` date,
+  `invoiceid` int, `tax_rate_on_receiving` decimal(6,4), `tax_value_on_receiving` decimal(28,6),
+  `invoice_unitprice` decimal(28,6), `invoice_currency` varchar(10));
+INSERT INTO `aqorders` VALUES
+  (50,50,NULL,NULL,NULL,NULL,NULL,NULL),
+  (51,50,'2027-01-05',1,'0.1200','3.600000','12.500000','Dólar'),
+  (52,52,'2027-01-06',4,'0.0000','0.000000','10.000000','Real'),
+  (53,53,'2027-01-06',1,NULL,NULL,NULL,NULL);
+";
+
+#[test]
+fn the_lines_receipts_come_once_with_their_parent_and_invoice() {
+    let (dir, store) = library();
+    lines(&dir);
+    let plan = plan(
+        format!("{DUMP}{RECEIPTS}").as_bytes(),
+        date(2027, 2, 1),
+        &TimeZone::UTC,
+    )
+    .unwrap();
+    switch(&store, &plan.invoices_batch().0);
+    let receipts = plan.receipts_batch().0;
+    let submit = |receipts: &[_]| match store
+        .submit(WriteCommand::Invoices(InvoiceCommand::MigrateKohaReceipts(
+            receipts.to_vec(),
+        )))
+        .unwrap()
+        .wait()
+    {
+        Ok(WriteOutput::Invoices(InvoiceOutput::ReceiptsSwitched(switched))) => switched,
+        other => panic!("expected switched receipts, got {other:?}"),
+    };
+    assert_eq!(
+        submit(&receipts),
+        ReceiptsSwitched {
+            added: 2,
+            line_missing: 1,
+            invoice_missing: 1,
+            currency_missing: 1,
+            ..ReceiptsSwitched::default()
+        }
+    );
+    assert_eq!(
+        rows(
+            &dir,
+            "SELECT r.line_id, r.parent_id, r.received_on, i.number, r.tax_rate, r.tax_value,
+                 r.invoice_price, r.invoice_currency
+             FROM order_line_receipts r LEFT JOIN invoices i ON i.id = r.invoice_id
+             ORDER BY r.line_id"
+        ),
+        [
+            "Integer(101)|Integer(100)|Text(\"2027-01-05\")|Text(\"NF-12\")|Integer(1200)|Integer(3600000)|Integer(12500000)|Text(\"USD\")",
+            "Integer(102)|Null|Null|Null|Integer(0)|Integer(0)|Integer(10000000)|Null",
+        ]
+    );
+    // Switching again writes nothing more.
+    assert_eq!(
+        submit(&receipts),
+        ReceiptsSwitched {
+            again: 2,
+            line_missing: 1,
+            ..ReceiptsSwitched::default()
+        }
+    );
+    verified(&dir, &store, &plan);
+}
+
+/// `verify-koha` finds the receipts as written, the missing line with its cause, and a
+/// day changed afterwards as a difference.
+fn verified(
+    dir: &tempfile::TempDir,
+    store: &ElzevirStore,
+    plan: &elzevir_app::koha_migration::KohaPlan,
+) {
+    let check = || koha_verify::receipts(plan, &store.koha_footprint().unwrap());
+    let checked = check();
+    assert_eq!((checked.in_dump, checked.arrived), (3, 2));
+    assert_eq!(
+        checked.explained,
+        BTreeMap::from([(Cause::LineLeftOut, vec!["53".to_owned()])])
+    );
+    assert!(checked.unexplained.is_empty(), "{:?}", checked.unexplained);
+    Connection::open(dir.path().join("elzevir.db"))
+        .unwrap()
+        .execute(
+            "UPDATE order_line_receipts SET received_on = '2027-01-07' WHERE line_id = 101",
+            [],
+        )
+        .unwrap();
+    assert_eq!(
+        check().unexplained,
+        [("51".to_owned(), Unexplained::Field("datereceived"))]
     );
 }

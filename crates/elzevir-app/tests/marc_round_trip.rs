@@ -1034,3 +1034,72 @@ fn correcting_main_title_preserves_order_indicators_and_repeated_parts() {
     }
     assert_eq!(tags(&output, *b"245"), tags(&record, *b"245"));
 }
+
+#[test]
+fn an_oclc_035_is_an_oclc_number_and_goes_back_with_its_prefix() {
+    use elzevir_app::catalog::NewIdentifier;
+    use elzevir_domain::catalog::IdentifierKind;
+    use elzevir_marc::{Subfield, Tag};
+
+    let field = |tag: [u8; 3], value: &str| Field::Data {
+        tag: Tag::new(tag),
+        indicators: *b"  ",
+        subfields: vec![Subfield {
+            code: b'a',
+            value: value.as_bytes().to_vec(),
+        }],
+    };
+    let record = Record {
+        leader: *b"00000nam a2200000 a 4500",
+        fields: vec![
+            field(*b"035", "(OCoLC)ocm12345678"),
+            field(*b"035", "(BR-PaBPM)789"),
+            field(*b"245", "Livro fictício"),
+        ],
+    };
+    let mut mapped = model(&record);
+    let kinds: Vec<_> = mapped
+        .instance
+        .identifiers
+        .iter()
+        .map(|identifier| (identifier.kind, identifier.value.as_str()))
+        .collect();
+    assert_eq!(
+        kinds,
+        [
+            (IdentifierKind::OclcNumber, "(OCoLC)ocm12345678"),
+            (IdentifierKind::SystemControlNumber, "(BR-PaBPM)789"),
+        ]
+    );
+    // Written as it was read, so the round trip is exact; an OCLC number typed
+    // without its prefix gets it back on the way out.
+    assert_eq!(bibframe_to_marc(&mapped, Some(&record)), record);
+    mapped.instance.identifiers.push(NewIdentifier {
+        kind: IdentifierKind::OclcNumber,
+        value: "987".to_owned(),
+        qualifier: None,
+    });
+    let written = bibframe_to_marc(&mapped, None);
+    let values: Vec<_> = tags(&written, *b"035")
+        .iter()
+        .map(|field| {
+            let Field::Data { subfields, .. } = field else {
+                panic!("035 is a data field");
+            };
+            String::from_utf8(subfields.first().unwrap().value.clone()).unwrap()
+        })
+        .collect();
+    assert_eq!(
+        values,
+        ["(OCoLC)ocm12345678", "(BR-PaBPM)789", "(OCoLC)987"]
+    );
+    let again = model(&written);
+    assert_eq!(
+        again
+            .instance
+            .identifiers
+            .last()
+            .map(|i| (i.kind, i.value.as_str())),
+        Some((IdentifierKind::OclcNumber, "(OCoLC)987"))
+    );
+}

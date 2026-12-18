@@ -8,7 +8,7 @@ use serde::Serialize;
 
 /// Name and revision of the rules below and of the personal-data rules for
 /// `preserve` columns (`personal.rs`), reported with every inventory.
-pub const DEFINITION: &str = "identifiers-7";
+pub const DEFINITION: &str = "identifiers-8";
 
 /// log2(λ / (1 − λ)) for λ = 0.05, the share of identifier columns expected
 /// among all columns.
@@ -107,6 +107,16 @@ pub(super) const EAN13: Feature = Feature {
     m: (99, 100),
     u: (1, 20),
     weight: 431,
+};
+
+/// A distinct OCLC number written after the `(OCoLC)` prefix. Many sources
+/// drop the prefix, so m is one half; no other scheme writes it, so u is
+/// small.
+pub(super) const OCLC_PREFIXED: Feature = Feature {
+    name: "oclc_prefixed",
+    m: (1, 2),
+    u: (1, 1000),
+    weight: 897,
 };
 
 /// A distinct LCCN first written with a two-digit year, a hyphen and three
@@ -228,6 +238,7 @@ mod tests {
             ISMN10,
             LCCN_HYPHENATED,
             EAN13,
+            OCLC_PREFIXED,
             ISSN_HYPHENATED,
             ISSN_COMPACT,
             DOI_SYNTAX,
