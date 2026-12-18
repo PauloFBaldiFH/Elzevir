@@ -76,3 +76,19 @@ path and actions. Identify a configuration file, database file or folder
 from the startup diagnosis. Use a generic label for an ambiguous path and
 show no path label if the location is missing. Scrolling keeps the
 section row fixed and clips messages to the same viewport as the rest of the content.
+
+### Terminal contrast
+
+Choose the palette once per interactive session without querying the terminal.
+Use RGB where true color is advertised and indexed colors on 256-color
+terminals. With a nonempty `NO_COLOR`, a dumb terminal or fewer colors, keep
+the operator's default foreground and background. Use reverse video for the
+active tab, selected rows and filled indicators. Underline button focus and
+hover separately so that moving over another tab does not change the apparent
+selection. Keep textual status, disabled and busy cues, hit areas, field
+values and keyboard behavior in every mode. Apply this to setup, port
+selection and the panel including dialogs.
+
+Target at least 4.5 to 1 contrast for text against its intended fill in the
+RGB and standard xterm palettes, including secondary text on a selected
+file row. The operator controls the terminal's default colors.
