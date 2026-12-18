@@ -35,6 +35,9 @@ pub enum Effect {
     /// Rebuild (or remove) this order line's document in the acquisitions index
     /// (docs/specs/acquisitions/orders.md, item 23); the catalog's indexer skips it.
     ReindexOrderLine(crate::order_lines::LineId),
+    /// Rebuild (or remove) this invoice's document in the acquisitions index
+    /// (docs/specs/acquisitions/receiving.md, item 10); the catalog's indexer skips it.
+    ReindexInvoice(crate::invoices::InvoiceId),
     /// Rebuild (or remove) this subscription's document in the subscriptions' index
     /// (docs/specs/serials/subscriptions.md, item 20.1); the catalog skips it.
     ReindexSubscription(crate::subscriptions::SubscriptionId),
@@ -1196,6 +1199,7 @@ where
                 | Effect::ReindexSuggestion(_)
                 | Effect::ReindexVendor(_)
                 | Effect::ReindexOrderLine(_)
+                | Effect::ReindexInvoice(_)
                 | Effect::ReindexAuthority(_)
                 | Effect::ReindexPages
                 | Effect::Other => None,

@@ -4,11 +4,13 @@
 
 use askama::Template;
 
-use crate::{BasketChoice, FundGroup, I18n, Notice};
+use crate::{BasketChoice, FundGroup, I18n, Notice, TransferBasket, TransferVendor};
 
 /// One line the search found.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct FoundLineRow {
+    /// The line's number, sent when it is chosen for copying.
+    pub id: i64,
     /// Where the line's page is.
     pub href: String,
     /// The record's title.
@@ -63,4 +65,31 @@ pub struct StaffOrderLineSearch<'a> {
     pub count: String,
     /// The lines found, the newest first.
     pub rows: Vec<FoundLineRow>,
+}
+
+/// The page that copies chosen lines into an open basket (item 21; Koha:
+/// `acqui/duplicate_orders.pl`).
+#[derive(Template)]
+#[template(path = "staff_order_line_copy.html")]
+pub struct StaffOrderLineCopy<'a> {
+    /// Interface texts.
+    pub t: &'a I18n,
+    /// What the page says above the form.
+    pub notices: Vec<Notice>,
+    /// The form's token.
+    pub csrf: String,
+    /// The lines chosen, as the search lists them.
+    pub rows: Vec<FoundLineRow>,
+    /// The vendors with an open basket, the chosen one selected.
+    pub vendors: Vec<TransferVendor>,
+    /// The vendor chosen, once there is one.
+    pub chosen: Option<i64>,
+    /// The chosen vendor's open baskets, once a vendor is chosen.
+    pub baskets: Option<Vec<TransferBasket>>,
+    /// The funds to give every copy, by budget.
+    pub funds: Vec<FundGroup>,
+    /// The note typed for every copy.
+    pub note: String,
+    /// The note for the vendor typed for every copy.
+    pub vendor_note: String,
 }

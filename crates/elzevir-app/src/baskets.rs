@@ -73,6 +73,9 @@ pub enum BasketCommand {
         row_version: i64,
         /// The library's today, the closing day.
         today: Date,
+        /// Whether the closed basket goes into a new closed group named as it is, billed
+        /// to and delivered at its branches (item 9; Koha: `createbasketgroup`).
+        group: bool,
     },
     /// Reopens a closed basket, its lines that are neither complete nor cancelled becoming
     /// new again (item 6; Koha: `ReopenBasket`).
@@ -193,6 +196,10 @@ pub enum BasketChangeRefusal {
     /// The basket is open, so there is nothing to reopen (item 6).
     #[error("the basket is open")]
     NotClosed,
+    /// The basket is in a basket group, so it is not reopened (item 6; Koha's page
+    /// disables the button).
+    #[error("the basket is in a basket group")]
+    Grouped,
     /// A standing basket is never closed (item 5).
     #[error("a standing basket is not closed")]
     Standing,
@@ -230,6 +237,7 @@ impl BasketChangeRefusal {
             Self::UnknownStaff(_) => "basket-error-unknown-staff",
             Self::AlreadyClosed => "basket-error-already-closed",
             Self::NotClosed => "basket-error-not-closed",
+            Self::Grouped => "basket-error-grouped",
             Self::Standing => "basket-error-standing",
             Self::NoLines => "basket-error-no-lines",
             Self::UncertainPrice => "basket-error-uncertain-price",
@@ -277,6 +285,8 @@ pub struct StoredBasket {
     pub closed_on: Option<Date>,
     /// The last time its order went to the vendor by e-mail (item 8).
     pub order_mail: Option<OrderMailed>,
+    /// The basket group it is in (item 9).
+    pub group: Option<crate::basket_groups::BasketInGroup>,
 }
 
 /// An order's e-mail as recorded on its basket (item 8).

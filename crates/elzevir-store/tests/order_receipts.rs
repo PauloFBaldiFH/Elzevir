@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Receiving order lines into an invoice through the writer
-//! (docs/specs/acquisitions/receiving.md, items 5 and 11 to 15). The lines and the values
+//! (docs/specs/acquisitions/receiving.md, items 5, 11 to 18 and 20). The lines and the values
 //! expected are those Koha stored for the same receipts on the oracle
 //! (`koha-receiving-prices-oracle.tsv`, vendor with invoice prices without tax, exact
 //! rounding: inputs 2, 3, 6 and 10).
@@ -17,20 +17,27 @@ use elzevir_app::invoices::{
     InvoiceChangeRefusal, InvoiceCommand, InvoiceHeader, InvoiceId, InvoiceOutput, Invoices,
     InvoicesError,
 };
+use elzevir_app::item_deletion::DeleteRefusal;
+use elzevir_app::items::ItemFields;
+use elzevir_app::order_line_items::{ItemsRefusal, LineCopies, OrderItems};
 use elzevir_app::order_lines::LineId;
 use elzevir_app::order_receipts::{
-    LineReceipt, ReceiptCount, ReceiptPrice, Received, invoice_line_totals,
+    LineReceipt, ReceiptCount, ReceiptPrice, ReceiptUndo, Received, SuggestionReceived, Undone,
+    invoice_line_totals,
 };
 use elzevir_app::staff::{Permission, StaffId};
 use elzevir_app::vendors::{VendorCommand, VendorId, VendorOutput, Vendors};
 use elzevir_domain::acquisitions::amount::{Amount, DecimalMark};
+use elzevir_domain::acquisitions::basket::ItemsMade;
 use elzevir_domain::acquisitions::currency::CurrencyCode;
 use elzevir_domain::acquisitions::fund::FundId;
 use elzevir_domain::acquisitions::purchasing::Purchasing;
 use elzevir_domain::acquisitions::rate::TaxRate;
-use elzevir_domain::acquisitions::receipt::ReceiptRefusal;
+use elzevir_domain::acquisitions::receipt::{ItemStatusChange, ReceiptRefusal};
 use elzevir_domain::acquisitions::totals::{Balance, PriceRounding};
 use elzevir_domain::acquisitions::vendor::Vendor;
+use elzevir_domain::barcode::AutoBarcode;
+use elzevir_domain::catalog::{BranchId, ItemId, PolicyId};
 use elzevir_store::{ElzevirHandler, ElzevirStore, StoreConfig};
 use jiff::civil::date;
 use rusqlite::Connection;
@@ -109,7 +116,7 @@ impl Library {
 
     fn receive(&self, receipt: LineReceipt) -> Result<InvoiceOutput, InvoicesError> {
         self.store
-            .change_invoices(self.receiver, InvoiceCommand::Receive(receipt))
+            .change_invoices(self.receiver, InvoiceCommand::Receive(Box::new(receipt)))
     }
 
     fn received(&self, receipt: LineReceipt) -> Received {
@@ -257,6 +264,10 @@ fn receipt(line: i64, line_version: i64, copies: u16, price: &str) -> LineReceip
         replacement: amount("33.33"),
         note: String::new(),
         rounding: PriceRounding::Exact,
+        items: Vec::new(),
+        item_status: ItemStatusChange::Available,
+        made: OrderItems::Unchecked,
+        suggestion: None,
     }
 }
 
@@ -633,4 +644,605 @@ fn an_invoice_with_received_lines_stays_and_a_merge_takes_them() {
     });
     assert!(merged.is_ok(), "{merged:?}");
     assert_eq!(library.stored(LineId(1))[13], "4");
+}
+
+#[test]
+fn the_receiving_page_lists_the_vendors_lines_that_wait() {
+    let library = library();
+    library.line(1, 1, 5, false);
+    library.line(2, 2, 1, false);
+    library.line(3, 1, 2, false);
+    library.line(4, 3, 2, false);
+    library.line(5, 1, 2, false);
+    library
+        .connection()
+        .execute_batch(
+            "UPDATE order_lines SET status = 'new' WHERE id = 2;
+             UPDATE order_lines SET status = 'cancelled' WHERE id = 3;
+             UPDATE order_lines SET status = 'complete', received = 2 WHERE id = 5;",
+        )
+        .unwrap();
+    library.received(receipt(1, 1, 2, "29.99"));
+    let awaiting = library.store.awaiting_lines(library.alfa).unwrap();
+    let listed: Vec<_> = awaiting
+        .iter()
+        .map(|line| (line.line, line.quantity, line.received, line.standing))
+        .collect();
+    // Line 1 keeps 3 copies awaited; the standing basket's new line waits; the cancelled,
+    // the complete and the other vendor's lines do not.
+    assert_eq!(listed, [(LineId(1), 3, 0, false), (LineId(2), 1, 0, true)]);
+}
+
+impl Library {
+    /// Items 21 to 24 of record 10, on order on line `line`, but for Item 24, which is
+    /// not for loan as 5.
+    fn items_on_order(&self, line: i64) {
+        self.connection()
+            .execute_batch(&format!(
+                "INSERT INTO branches (id, name) VALUES (1, 'Central');
+                 INSERT INTO circulation_policies (id, name) VALUES (1, 'Empréstimo');
+                 INSERT INTO items (id, instance_id, home_branch, holding_branch, policy_id,
+                     barcode, not_for_loan, acquired_on)
+                     VALUES (21, 10, 1, 1, 1, 'A21', -1, '2027-01-02'),
+                            (22, 10, 1, 1, 1, 'A22', -1, '2027-01-02'),
+                            (23, 10, 1, 1, 1, 'A23', -1, '2027-01-02'),
+                            (24, 10, 1, 1, 1, 'A24', 5, '2027-01-02');
+                 INSERT INTO order_line_items (item_id, line_id)
+                     VALUES (21, {line}), (22, {line}), (23, {line}), (24, {line});"
+            ))
+            .unwrap();
+    }
+
+    /// Item `id`'s line, price and replacement price in cents, acquisition and last seen
+    /// days, and not-for-loan number.
+    fn item(&self, id: i64) -> (i64, Option<i64>, Option<i64>, String, Option<String>, i64) {
+        self.connection()
+            .query_row(
+                "SELECT o.line_id, i.price_cents, i.replacement_price_cents, i.acquired_on,
+                     i.last_seen, i.not_for_loan
+                 FROM items i JOIN order_line_items o ON o.item_id = i.id WHERE i.id = ?1",
+                [id],
+                |row| {
+                    Ok((
+                        row.get(0)?,
+                        row.get(1)?,
+                        row.get(2)?,
+                        row.get(3)?,
+                        row.get(4)?,
+                        row.get(5)?,
+                    ))
+                },
+            )
+            .unwrap()
+    }
+}
+
+#[test]
+fn the_items_ticked_move_with_the_copies_received_and_take_the_prices() {
+    let library = library();
+    library.line(1, 1, 5, false);
+    library.items_on_order(1);
+    let listed = library.store.items_on_order(LineId(1)).unwrap();
+    assert_eq!(
+        listed
+            .iter()
+            .map(|item| (item.id, item.barcode.as_deref(), item.library.as_str()))
+            .collect::<Vec<_>>(),
+        [
+            (ItemId(21), Some("A21"), "Central"),
+            (ItemId(22), Some("A22"), "Central"),
+            (ItemId(23), Some("A23"), "Central"),
+            (ItemId(24), Some("A24"), "Central"),
+        ]
+    );
+    // Two copies came, but one Item is ticked: refused, and so is an Item of no line.
+    let two = |items: Vec<ItemId>| LineReceipt {
+        items,
+        ..receipt(1, 1, 2, "29.995")
+    };
+    assert_eq!(
+        library.receive(two(vec![ItemId(22)])),
+        Err(InvoicesError::Refused(InvoiceChangeRefusal::ItemsTicked {
+            ticked: 1,
+            wanted: 2
+        }))
+    );
+    assert_eq!(
+        library.receive(two(vec![ItemId(22), ItemId(99)])),
+        Err(InvoicesError::Refused(InvoiceChangeRefusal::ItemNotOnLine(
+            ItemId(99)
+        )))
+    );
+    // Items 22 and 24 came: they move to the line split off, take the price typed and
+    // the replacement price rounded to the cent (29.995 -> 30.00, as MariaDB keeps
+    // `items.price`) and the day received; 22 was on order and becomes available, 24
+    // keeps its number.
+    let received = library.received(two(vec![ItemId(24), ItemId(22)]));
+    let split = received.split.unwrap().0;
+    let came = |not_for_loan| {
+        (
+            split,
+            Some(3_000),
+            Some(3_333),
+            "2027-01-05".to_owned(),
+            Some("2027-01-05".to_owned()),
+            not_for_loan,
+        )
+    };
+    assert_eq!(library.item(22), came(0));
+    assert_eq!(library.item(24), came(5));
+    // The Items still awaited stay on order on the line, untouched.
+    let waits = (1, None, None, "2027-01-02".to_owned(), None, -1);
+    assert_eq!(library.item(21), waits);
+    assert_eq!(library.item(23), waits);
+    assert_eq!(
+        library
+            .store
+            .items_on_order(LineId(1))
+            .unwrap()
+            .iter()
+            .map(|item| item.id)
+            .collect::<Vec<_>>(),
+        [ItemId(21), ItemId(23)]
+    );
+    // The library leaves them on order: the other three copies come, with the two Items
+    // left, and the line, received in full, keeps them, unchanged in status.
+    library.received(LineReceipt {
+        items: vec![ItemId(21), ItemId(23)],
+        item_status: ItemStatusChange::Unchanged,
+        ..receipt(1, library.version(1), 3, "10")
+    });
+    let kept = (
+        1,
+        Some(1_000),
+        Some(3_333),
+        "2027-01-05".to_owned(),
+        Some("2027-01-05".to_owned()),
+        -1,
+    );
+    assert_eq!(library.item(21), kept);
+    assert_eq!(library.item(23), kept);
+}
+
+fn copies(barcode: Option<&str>) -> LineCopies {
+    LineCopies {
+        fields: ItemFields {
+            barcode: barcode.map(str::to_owned),
+            inventory_number: None,
+            home_branch: BranchId(1),
+            holding_branch: BranchId(1),
+            policy: PolicyId(1),
+            call_number: Some("869.3 R".to_owned()),
+            location: None,
+            collection: None,
+            copy_number: None,
+            price: None,
+        },
+        auto_barcode: AutoBarcode::Off,
+        acquired_on: date(2027, 1, 5),
+    }
+}
+
+#[test]
+fn a_basket_that_makes_items_on_receiving_makes_one_per_copy_received() {
+    let library = library();
+    library
+        .connection()
+        .execute_batch(&format!(
+            "INSERT INTO branches (id, name) VALUES (1, 'Central');
+             INSERT INTO circulation_policies (id, name) VALUES (1, 'Empréstimo');
+             INSERT INTO baskets (id, vendor_id, name, created_on, closed_on, standing,
+                 items_made)
+                 VALUES (4, {alfa}, 'Cesta no recebimento', '2027-01-02', '2027-01-03', 0,
+                     'receiving');",
+            alfa = library.alfa.0
+        ))
+        .unwrap();
+    library.line(1, 4, 3, false);
+    library.line(2, 1, 3, false);
+    let made = |library_moment, fields| OrderItems::Checked {
+        library: library_moment,
+        copies: fields,
+    };
+    let refusal = |line, version, items| {
+        library.receive(LineReceipt {
+            made: items,
+            ..receipt(line, version, 2, "29.99")
+        })
+    };
+    let items = |refusal| Err(InvoicesError::Refused(InvoiceChangeRefusal::Items(refusal)));
+    // The basket makes them on receiving: the fields are needed.
+    assert_eq!(
+        refusal(1, 1, made(ItemsMade::Ordering, None)),
+        items(ItemsRefusal::Missing)
+    );
+    // Basket 1 follows the library, which makes them on ordering: no fields then.
+    assert_eq!(
+        refusal(2, 1, made(ItemsMade::Ordering, Some(copies(None)))),
+        items(ItemsRefusal::NotNow)
+    );
+    let received = library.received(LineReceipt {
+        made: made(ItemsMade::Ordering, Some(copies(Some("R100")))),
+        ..receipt(1, 1, 2, "29.99")
+    });
+    let split = received.split.unwrap().0;
+    let found: Vec<(String, i64, i64, Option<i64>, String, String)> = library
+        .connection()
+        .prepare(
+            "SELECT i.barcode, o.line_id, i.not_for_loan, i.price_cents, i.acquired_on,
+                 i.call_number
+             FROM items i JOIN order_line_items o ON o.item_id = i.id ORDER BY i.id",
+        )
+        .unwrap()
+        .query_map([], |row| {
+            Ok((
+                row.get(0)?,
+                row.get(1)?,
+                row.get(2)?,
+                row.get(3)?,
+                row.get(4)?,
+                row.get(5)?,
+            ))
+        })
+        .unwrap()
+        .collect::<Result<_, _>>()
+        .unwrap();
+    let item = |barcode: &str| {
+        (
+            barcode.to_owned(),
+            split,
+            0,
+            Some(2_999),
+            "2027-01-05".to_owned(),
+            "869.3 R".to_owned(),
+        )
+    };
+    assert_eq!(found, [item("R100"), item("R101")]);
+    // A barcode another Item has refuses the receipt, and nothing is written.
+    assert_eq!(
+        library.receive(LineReceipt {
+            made: made(ItemsMade::Ordering, Some(copies(Some("R101")))),
+            ..receipt(1, library.version(1), 1, "29.99")
+        }),
+        items(ItemsRefusal::BarcodeTaken)
+    );
+    assert_eq!(library.stored(LineId(1))[..3], ["1", "0", "partial"]);
+}
+
+#[test]
+fn receiving_a_suggested_line_makes_the_suggestion_available_once() {
+    let library = library();
+    library
+        .connection()
+        .execute_batch(
+            "INSERT INTO branches (id, name) VALUES (1, 'Central');
+             INSERT INTO patron_categories (id, name, enrolment_months) VALUES (1, 'Leitores', 12);
+             INSERT INTO patrons (id, cardnumber, surname, first_name, branch_id, category_id,
+                 enrolled, expires, email)
+                 VALUES (1, 'FIC0001', 'Fictícia', 'Lia', 1, 1, '2026-01-01', '2028-01-01',
+                     'lia@example.org');
+             INSERT INTO due_notice_preferences (patron_id, kind, digest, email)
+                 VALUES (1, 'SUGGESTION', 0, 1);
+             INSERT INTO suggestions (id, patron_id, title, status, suggested_on)
+                 VALUES (7, 1, 'Romance fictício', 'ordered', '2026-12-01');",
+        )
+        .unwrap();
+    library.line(1, 1, 3, false);
+    library
+        .connection()
+        .execute(
+            "INSERT INTO order_line_suggestions (line_id, suggestion_id) VALUES (1, 7)",
+            [],
+        )
+        .unwrap();
+    let at: jiff::Zoned = "2027-01-05T10:00:00-03:00[America/Sao_Paulo]"
+        .parse()
+        .unwrap();
+    let suggested = library.store.line_suggestion(LineId(1)).unwrap().unwrap();
+    assert_eq!(suggested.id.0, 7);
+    assert_eq!(suggested.title, "Romance fictício");
+    assert_eq!(suggested.reader.unwrap().card, "FIC0001");
+    let with = |reason: &str| {
+        Some(SuggestionReceived {
+            reason: Some(reason.to_owned()),
+            at: at.clone(),
+        })
+    };
+    assert_eq!(
+        library.receive(LineReceipt {
+            suggestion: with(&"x".repeat(101)),
+            ..receipt(1, 1, 1, "29.99")
+        }),
+        Err(InvoicesError::Refused(
+            InvoiceChangeRefusal::SuggestionReasonTooLong
+        ))
+    );
+    // One copy of three: the suggestion is available, with the reason, and Lia's
+    // notice is queued.
+    let first = library.received(LineReceipt {
+        suggestion: with("Chegou para você"),
+        ..receipt(1, 1, 1, "29.99")
+    });
+    let state = || -> (String, Option<String>, i64) {
+        let connection = library.connection();
+        let (status, reason) = connection
+            .query_row(
+                "SELECT status, staff_reason FROM suggestions WHERE id = 7",
+                [],
+                |row| Ok((row.get(0)?, row.get(1)?)),
+            )
+            .unwrap();
+        let notices = connection
+            .query_row(
+                "SELECT count(*) FROM notices WHERE kind = 'SUGGESTION_AVAILABLE'",
+                [],
+                |row| row.get(0),
+            )
+            .unwrap();
+        (status, reason, notices)
+    };
+    assert_eq!(
+        state(),
+        (
+            "available".to_owned(),
+            Some("Chegou para você".to_owned()),
+            1
+        )
+    );
+    // The split line names it through its parent; the rest comes: no second notice.
+    assert_eq!(
+        library
+            .store
+            .line_suggestion(first.split.unwrap())
+            .unwrap()
+            .unwrap()
+            .id
+            .0,
+        7
+    );
+    library.received(LineReceipt {
+        suggestion: with(""),
+        ..receipt(1, library.version(1), 2, "29.99")
+    });
+    assert_eq!(
+        state(),
+        (
+            "available".to_owned(),
+            Some("Chegou para você".to_owned()),
+            1
+        )
+    );
+}
+
+impl Library {
+    fn undo(
+        &self,
+        line: LineId,
+        library: ItemsMade,
+        item_status: ItemStatusChange,
+    ) -> Result<InvoiceOutput, InvoicesError> {
+        self.store.change_invoices(
+            self.receiver,
+            InvoiceCommand::UndoReceipt(ReceiptUndo {
+                line,
+                // A line deleted since has no version: any number is refused alike.
+                line_version: self
+                    .connection()
+                    .query_row(
+                        "SELECT row_version FROM order_lines WHERE id = ?1",
+                        [line.0],
+                        |row| row.get(0),
+                    )
+                    .unwrap_or(1),
+                library,
+                item_status,
+                rounding: PriceRounding::Exact,
+            }),
+        )
+    }
+
+    fn undone(&self, line: LineId, item_status: ItemStatusChange) -> Undone {
+        match self.undo(line, ItemsMade::Ordering, item_status).unwrap() {
+            InvoiceOutput::ReceiptUndone(undone) => undone,
+            other => panic!("expected an undone receipt, got {other:?}"),
+        }
+    }
+}
+
+fn undo_refused(refusal: InvoiceChangeRefusal) -> Result<InvoiceOutput, InvoicesError> {
+    Err(InvoicesError::Refused(refusal))
+}
+
+#[test]
+fn undoing_a_split_receipt_gives_its_copies_back_and_a_full_one_orders_the_line_again() {
+    let library = library();
+    library.line(1, 1, 5, false);
+    library.items_on_order(1);
+    let split = library
+        .received(LineReceipt {
+            items: vec![ItemId(21), ItemId(22)],
+            ..receipt(1, 1, 2, "29.99")
+        })
+        .split
+        .unwrap();
+    assert_eq!(library.item(21).0, split.0);
+    // The copies go back to line 1, ordered again with its tax value for 5 copies, and
+    // its Items come back with the status the library sets on undoing.
+    assert_eq!(
+        library.undone(split, ItemStatusChange::NotForLoan(-1)),
+        Undone {
+            awaiting: LineId(1),
+            merged: true,
+        }
+    );
+    let stored = library.stored(LineId(1));
+    assert_eq!(stored[..4], ["5", "0", "ordered", "1"]);
+    assert_eq!(stored[9], millionths("17.9982"));
+    for item in [21, 22] {
+        assert_eq!((library.item(item).0, library.item(item).5), (1, -1));
+    }
+    assert_eq!(
+        library.undo(split, ItemsMade::Ordering, ItemStatusChange::Unchanged),
+        undo_refused(InvoiceChangeRefusal::UnknownLine(split))
+    );
+
+    // Received in full on another fund, then undone: ordered again, with nothing
+    // received and no day or invoice; the fund and prices stay as received.
+    library.received(LineReceipt {
+        items: vec![ItemId(21), ItemId(22), ItemId(23), ItemId(24)],
+        fund: FundId(2),
+        ..receipt(1, library.version(1), 5, "30")
+    });
+    let received = library.stored(LineId(1));
+    assert_eq!(
+        library.undone(LineId(1), ItemStatusChange::Unchanged),
+        Undone {
+            awaiting: LineId(1),
+            merged: false,
+        }
+    );
+    let stored = library.stored(LineId(1));
+    assert_eq!(stored[..4], ["5", "0", "ordered", "2"]);
+    assert_eq!(stored[4..12], received[4..12], "prices and tax values stay");
+    assert_eq!((stored[12].as_str(), stored[13].as_str()), ("-", "-"));
+    let received_on: Option<String> = library
+        .connection()
+        .query_row(
+            "SELECT received_on FROM order_line_receipts WHERE line_id = 1",
+            [],
+            |row| row.get(0),
+        )
+        .unwrap();
+    assert_eq!(received_on, None);
+    // Unchanged: the Items keep the status they took on receiving.
+    assert_eq!((library.item(21).5, library.item(24).5), (0, 5));
+    assert_eq!(
+        library.undo(LineId(1), ItemsMade::Ordering, ItemStatusChange::Unchanged),
+        undo_refused(InvoiceChangeRefusal::NotReceived)
+    );
+}
+
+#[test]
+fn an_undo_is_refused_while_the_parent_is_received_or_the_invoice_closed() {
+    let library = library();
+    library.line(1, 1, 3, false);
+    let split = library.received(receipt(1, 1, 1, "29.99")).split.unwrap();
+    library.received(receipt(1, library.version(1), 2, "29.99"));
+    assert_eq!(
+        library.undo(split, ItemsMade::Ordering, ItemStatusChange::Unchanged),
+        undo_refused(InvoiceChangeRefusal::ParentReceived(LineId(1)))
+    );
+    // Undoing the parent's receipt first lets the split one go back to it.
+    library.undone(LineId(1), ItemStatusChange::Unchanged);
+    library.undone(split, ItemStatusChange::Unchanged);
+    assert_eq!(library.stored(LineId(1))[..3], ["3", "0", "ordered"]);
+
+    // A stale page is refused, and so is a receipt on a closed invoice.
+    library.received(receipt(1, library.version(1), 3, "29.99"));
+    let stale = library.store.change_invoices(
+        library.receiver,
+        InvoiceCommand::UndoReceipt(ReceiptUndo {
+            line: LineId(1),
+            line_version: 1,
+            library: ItemsMade::Ordering,
+            item_status: ItemStatusChange::Unchanged,
+            rounding: PriceRounding::Exact,
+        }),
+    );
+    assert_eq!(stale, undo_refused(InvoiceChangeRefusal::LineStale));
+    library
+        .connection()
+        .execute(
+            "UPDATE invoices SET closed_on = '2027-01-06' WHERE id = 1",
+            [],
+        )
+        .unwrap();
+    assert_eq!(
+        library.undo(LineId(1), ItemsMade::Ordering, ItemStatusChange::Unchanged),
+        undo_refused(InvoiceChangeRefusal::UndoOnClosedInvoice)
+    );
+    assert_eq!(library.stored(LineId(1))[..3], ["3", "3", "complete"]);
+}
+
+#[test]
+fn a_standing_line_keeps_its_quantity_when_a_receipt_is_undone() {
+    let library = library();
+    library.line(1, 2, 1, false);
+    let split = library.received(receipt(1, 1, 4, "29.99")).split.unwrap();
+    let before = library.stored(LineId(1));
+    library.undone(split, ItemStatusChange::Unchanged);
+    // Koha leaves a standing line's parent as it is.
+    assert_eq!(library.stored(LineId(1)), before);
+    assert_eq!(before[..2], ["1", "0"]);
+}
+
+#[test]
+fn the_items_made_on_receiving_are_deleted_unless_the_catalog_keeps_one() {
+    let library = library();
+    library
+        .connection()
+        .execute_batch(&format!(
+            "INSERT INTO branches (id, name) VALUES (1, 'Central');
+             INSERT INTO circulation_policies (id, name) VALUES (1, 'Empréstimo');
+             INSERT INTO baskets (id, vendor_id, name, created_on, closed_on, standing,
+                 items_made)
+                 VALUES (4, {alfa}, 'Cesta no recebimento', '2027-01-02', '2027-01-03', 0,
+                     'receiving');",
+            alfa = library.alfa.0
+        ))
+        .unwrap();
+    library.line(1, 4, 3, false);
+    let split = library
+        .received(LineReceipt {
+            made: OrderItems::Checked {
+                library: ItemsMade::Ordering,
+                copies: Some(copies(Some("R100"))),
+            },
+            ..receipt(1, 1, 2, "29.99")
+        })
+        .split
+        .unwrap();
+    let made: Vec<i64> = library
+        .connection()
+        .prepare("SELECT item_id FROM order_line_items WHERE line_id = ?1 ORDER BY item_id")
+        .unwrap()
+        .query_map([split.0], |row| row.get(0))
+        .unwrap()
+        .collect::<Result<_, _>>()
+        .unwrap();
+    assert_eq!(made.len(), 2);
+    // An Item in transit is kept by the catalog, so the whole undo is refused.
+    library
+        .connection()
+        .execute(
+            "INSERT INTO transfers (item_id, from_branch, to_branch, reason, sent_at)
+             VALUES (?1, 1, 1, 'manual', '2027-01-06T10:00:00Z')",
+            [made[1]],
+        )
+        .unwrap();
+    assert_eq!(
+        library.undo(split, ItemsMade::Ordering, ItemStatusChange::Unchanged),
+        undo_refused(InvoiceChangeRefusal::ItemKept {
+            item: ItemId(made[1]),
+            reason: DeleteRefusal::InTransit,
+        })
+    );
+    library
+        .connection()
+        .execute(
+            "UPDATE transfers SET arrived_at = '2027-01-06T11:00:00Z'",
+            [],
+        )
+        .unwrap();
+    library.undone(split, ItemStatusChange::Unchanged);
+    let left: i64 = library
+        .connection()
+        .query_row("SELECT count(*) FROM items", [], |row| row.get(0))
+        .unwrap();
+    let gone: i64 = library
+        .connection()
+        .query_row("SELECT count(*) FROM deleted_items", [], |row| row.get(0))
+        .unwrap();
+    assert_eq!((left, gone), (0, 2));
+    assert_eq!(library.stored(LineId(1))[..3], ["3", "0", "ordered"]);
 }

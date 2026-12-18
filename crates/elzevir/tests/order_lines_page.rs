@@ -1835,3 +1835,148 @@ fn lines_are_searched_by_title_vendor_basket_fund_status_and_day() {
         403,
     );
 }
+
+#[test]
+fn chosen_lines_are_copied_into_an_open_basket_from_the_search() {
+    let data = tempfile::tempdir().unwrap();
+    let (basket, instance) = library(data.path());
+    let (_server, address) = start(data.path());
+    let buyer = sign_in(address, "compras");
+    let basket_page = format!("/equipe/aquisicao/cestas/{}", basket.0);
+    let line = line_is_added(
+        address,
+        &buyer,
+        &format!("{basket_page}/linhas/nova"),
+        instance,
+    );
+    let id = line.rsplit('/').next().unwrap().to_owned();
+    let found = searched(
+        address,
+        &buyer,
+        "titulo=romance",
+        &format!("href=\"{line}\""),
+    );
+    assert!(
+        found.contains("action=\"/equipe/aquisicao/linhas/copiar\""),
+        "{found}"
+    );
+    assert!(
+        found.contains(&format!("name=\"linha\" value=\"{id}\"")),
+        "{found}"
+    );
+
+    // No line chosen goes back to the search; the chosen line lists the vendors with an
+    // open basket, then the chosen vendor's open baskets.
+    let none = get(address, &buyer, "/equipe/aquisicao/linhas/copiar");
+    assert_status(&none, 303);
+    let chosen = get(
+        address,
+        &buyer,
+        &format!("/equipe/aquisicao/linhas/copiar?linha={id}"),
+    );
+    let page = body(&chosen);
+    assert!(page.contains("Romance Fictício das Marés"), "{page}");
+    let vendor = page
+        .split_once("<select name=\"fornecedor\"><option value=\"")
+        .unwrap()
+        .1
+        .split_once('"')
+        .unwrap()
+        .0
+        .to_owned();
+    let baskets = get(
+        address,
+        &buyer,
+        &format!("/equipe/aquisicao/linhas/copiar?linha={id}&fornecedor={vendor}"),
+    );
+    let page = body(&baskets);
+    let basket_id = basket.0.to_string();
+    assert!(
+        page.contains(&format!("name=\"cesta\" value=\"{basket_id}\"")),
+        "{page}"
+    );
+    let token = csrf(page);
+    let form = |basket: &'static str| -> Vec<(&str, String)> {
+        let mut fields = vec![
+            ("csrf", token.clone()),
+            ("linha", id.clone()),
+            ("fornecedor", vendor.clone()),
+            ("nota", "Segunda remessa".to_owned()),
+        ];
+        if !basket.is_empty() {
+            fields.push(("cesta", basket_id.clone()));
+        }
+        fields
+    };
+    let sent = |fields: Vec<(&str, String)>| {
+        let pairs: Vec<(&str, &str)> = fields.iter().map(|(n, v)| (*n, v.as_str())).collect();
+        post(address, &buyer, "/equipe/aquisicao/linhas/copiar", &pairs)
+    };
+    let missing = sent(form(""));
+    assert_status(&missing, 200);
+    assert!(body(&missing).contains("Choose the basket the copies go to."));
+    let copied = sent(form("basket"));
+    assert_status(&copied, 303);
+    assert_eq!(location(&copied), format!("{basket_page}?copiadas=1"));
+    let shown = get(address, &buyer, &location(&copied));
+    let page = body(&shown);
+    assert!(
+        page.contains("One line was copied into this basket."),
+        "{page}"
+    );
+    assert_eq!(
+        page.matches("Romance Fictício das Marés").count(),
+        2,
+        "{page}"
+    );
+    // Staff who do not order never copy.
+    let cataloguer = sign_in(address, "cat");
+    let refused = post(
+        address,
+        &cataloguer,
+        "/equipe/aquisicao/linhas/copiar",
+        &[("csrf", &token), ("linha", &id), ("cesta", &basket_id)],
+    );
+    assert_status(&refused, 403);
+}
+
+#[test]
+fn the_record_s_block_lists_the_lines_that_buy_it() {
+    // Item 24: the count on the record's block and its dialog, for staff who work with
+    // baskets only.
+    let data = tempfile::tempdir().unwrap();
+    let (basket, instance) = library(data.path());
+    let (_server, address) = start(data.path());
+    let buyer = sign_in(address, "compras");
+    let cataloguer = sign_in(address, "cat");
+    let new_line = format!("/equipe/aquisicao/cestas/{}/linhas/nova", basket.0);
+    line_is_added(address, &buyer, &new_line, instance);
+    let dialog = format!("/equipe/acervo/instancia/{}/pedidos", instance.0);
+
+    let catalog = get(address, &buyer, "/equipe/acervo");
+    let page = body(&catalog);
+    assert!(
+        page.contains(&format!("data-subscriptions=\"{dialog}\""))
+            && page.contains("Order line (1)"),
+        "{page}"
+    );
+    let shown = get(address, &buyer, &dialog);
+    assert_status(&shown, 200);
+    let page = body(&shown);
+    assert!(
+        page.contains("Romance Fictício das Marés")
+            && page.contains("one order line")
+            && page.contains("Livraria Fictícia")
+            && page.contains(&format!("href=\"/equipe/aquisicao/cestas/{}\"", basket.0))
+            && page.contains("LIV"),
+        "{page}"
+    );
+
+    let catalog = get(address, &cataloguer, "/equipe/acervo");
+    let page = body(&catalog);
+    assert!(
+        page.contains("Romance Fictício das Marés") && !page.contains("Order line ("),
+        "{page}"
+    );
+    assert_status(&get(address, &cataloguer, &dialog), 403);
+}

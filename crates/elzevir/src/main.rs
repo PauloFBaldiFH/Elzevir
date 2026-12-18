@@ -894,6 +894,19 @@ fn web_imports(
     })
 }
 
+/// The acquisitions' registries and orders (docs/specs/acquisitions/).
+fn with_acquisitions(state: AppState, store: &Arc<ElzevirStore>) -> AppState {
+    state
+        .with_currencies(Arc::clone(store) as _)
+        .with_budgets(Arc::clone(store) as _)
+        .with_vendors(Arc::clone(store) as _)
+        .with_baskets(Arc::clone(store) as _)
+        .with_basket_groups(Arc::clone(store) as _)
+        .with_order_lines(Arc::clone(store) as _)
+        .with_invoices(Arc::clone(store) as _)
+        .with_late_orders(Arc::clone(store) as _)
+}
+
 fn web_app(
     lock: Arc<InstitutionLock>,
     store: &Arc<ElzevirStore>,
@@ -955,13 +968,6 @@ fn web_app(
     .with_board(Arc::clone(store) as _)
     .with_contents(Arc::clone(store) as _)
     .with_suggestions(Arc::clone(store) as _)
-    .with_currencies(Arc::clone(store) as _)
-    .with_budgets(Arc::clone(store) as _)
-    .with_vendors(Arc::clone(store) as _)
-    .with_baskets(Arc::clone(store) as _)
-    .with_order_lines(Arc::clone(store) as _)
-    .with_invoices(Arc::clone(store) as _)
-    .with_late_orders(Arc::clone(store) as _)
     .with_library_lists(Arc::clone(store) as _)
     .with_patron_lists(Arc::clone(store) as _)
     .with_print_settings(Arc::clone(store) as _)
@@ -971,7 +977,7 @@ fn web_app(
     .with_acquisitions_index(acquisitions)
     .with_page_index(pages);
     let printer = Arc::new(printer);
-    let state = with_catalog_extras(state, store)
+    let state = with_acquisitions(with_catalog_extras(state, store), store)
         .with_serial_settings(Arc::clone(store) as _)
         .with_subscriptions(Arc::clone(store), subscriptions)
         .with_staff_profiles(Arc::clone(store) as _)

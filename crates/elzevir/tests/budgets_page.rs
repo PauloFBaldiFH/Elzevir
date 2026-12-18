@@ -19,7 +19,7 @@ use elzevir_app::budgets::{BudgetCommand, BudgetOutput, Budgets, FundDraft};
 use elzevir_app::commands::{StaffCommand, WriteCommand, WriteOutput};
 use elzevir_app::staff::{Permission, StaffId, hash_password};
 use elzevir_domain::acquisitions::amount::Amount;
-use elzevir_domain::acquisitions::budget::Budget;
+use elzevir_domain::acquisitions::budget::{Budget, BudgetId};
 use elzevir_domain::acquisitions::fund::{Fund, FundAccess, FundCode};
 use elzevir_store::{ElzevirHandler, ElzevirStore, StoreConfig};
 use jiff::civil::date;
@@ -525,4 +525,95 @@ fn the_buyer_copies_a_budget_to_close_the_year() {
     // 400.00 + 10% is 440.00, cut down to 400.00.
     assert_eq!(funds.len(), 1);
     assert_eq!(funds[0].draft.fund.allocated, money(400));
+}
+
+#[test]
+fn the_buyer_moves_the_awaited_lines_to_the_new_year() {
+    // Items 25 and 26: a copy that starts at zero takes the awaited line and the unspent
+    // amount; the same budget is refused, and keeping funds does not move lines.
+    let data = tempfile::tempdir().unwrap();
+    library(data.path());
+    rusqlite::Connection::open(data.path().join("elzevir.db"))
+        .unwrap()
+        .execute_batch(
+            "INSERT INTO vendors (id, name, active, notes) VALUES (1, 'Livraria Fictícia', 1, '');
+             INSERT INTO baskets (id, vendor_id, name, created_on)
+                 VALUES (1, 1, 'Livros', '2026-03-01');
+             INSERT INTO order_lines (id, basket_id, fund_id, quantity, rate, list_includes_tax,
+                 list_price, discount, tax_rate, retail, replacement, estimated, unit,
+                 retail_tax_included, retail_tax_excluded, estimated_tax_included,
+                 estimated_tax_excluded, unit_tax_included, unit_tax_excluded, tax_value,
+                 status, created_on)
+             VALUES (1, 1, 1, 2, 100000, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+                 'ordered', '2026-03-01');",
+        )
+        .unwrap();
+    let (server, address) = start(data.path());
+    let buyer = sign_in(address, "buyer");
+    let keeper = sign_in(address, "keeper");
+    let copy_form = format!("{PAGE}/1/copiar");
+    let page = request(address, "GET", &copy_form, &buyer, "");
+    let copied = post(
+        address,
+        &buyer,
+        &copy_form,
+        &[
+            ("csrf", &csrf(&page)),
+            ("description", "Livros 2027"),
+            ("first_day", "2027-01-01"),
+            ("last_day", "2027-12-31"),
+            ("zero_funds", "1"),
+            ("retire_original", "1"),
+        ],
+    );
+    assert_status(&copied, 303);
+
+    let form = format!("{PAGE}/1/mover-linhas");
+    let list = request(address, "GET", PAGE, &buyer, "");
+    assert!(list.contains(&format!("href=\"{form}\"")), "{list}");
+    let page = request(address, "GET", &form, &buyer, "");
+    assert_status(&page, 200);
+    assert!(
+        page.contains("<option value=\"2\">Livros 2027</option>")
+            && !page.contains("<option value=\"1\">"),
+        "{page}"
+    );
+    let token = csrf(&page);
+    let same = post(address, &buyer, &form, &[("csrf", &token), ("to", "1")]);
+    assert_status(&same, 422);
+    assert!(same.contains("already in this budget"), "{same}");
+    let moved = post(
+        address,
+        &buyer,
+        &form,
+        &[("csrf", &token), ("to", "2"), ("move_unspent", "1")],
+    );
+    assert_status(&moved, 200);
+    assert!(
+        moved.contains("The lines were moved.")
+            && moved.contains("<th scope=\"row\">LIV</th>")
+            && moved.contains("400.00"),
+        "{moved}"
+    );
+
+    assert_status(&request(address, "GET", &form, &keeper, ""), 403);
+    let forged = post(address, &buyer, &form, &[("csrf", "forged"), ("to", "2")]);
+    assert_status(&forged, 403);
+    drop(server);
+
+    let store = ElzevirStore::open(
+        &data.path().join("elzevir.db"),
+        &StoreConfig::default(),
+        ElzevirHandler,
+    )
+    .unwrap();
+    let funds = store.funds(BudgetId(2)).unwrap();
+    assert_eq!(funds[0].draft.fund.allocated, money(400));
+    let fund: i64 = rusqlite::Connection::open(data.path().join("elzevir.db"))
+        .unwrap()
+        .query_row("SELECT fund_id FROM order_lines WHERE id = 1", [], |row| {
+            row.get(0)
+        })
+        .unwrap();
+    assert_eq!(fund, funds[0].id.0);
 }

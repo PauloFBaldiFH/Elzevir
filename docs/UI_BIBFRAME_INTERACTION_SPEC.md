@@ -659,6 +659,7 @@ Basis: Paulo's home screen draft (`elzevir-home-v11`, 2026-11-20), adapted to th
     - notices in the print queue.
 
     Only counts are shown, from one read on the pool (`PendingReader`), with no patron names. Hide zero counts. If the read fails, the card has no counts and the page opens normally. Overdue status is calculated on request by comparing the stored due date with the current instant.
+15. **The header arrives with the page.** A staff page leaves the server with the operator's full header already in it, so no part of the header changes a moment after the page shows, on a full load or when the page is changed in place (`prefetch.js`). The templates still write the short header of item 10 with the header's address (`/equipe/barra?escopo=…`, plus the catalog's search); the server replaces it with the full header for the signed-in operator, drawn from that address's parameters, before the page goes out. Without a session the short header goes out as written, and it still asks for the full one by itself. `/equipe/barra` keeps answering the header alone.
 
 ## 23. OPAC home page
 

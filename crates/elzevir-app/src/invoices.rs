@@ -98,7 +98,9 @@ pub enum InvoiceCommand {
     AdjustmentReason(AdjustmentReasonChange),
     /// Receives copies of an order line into an open invoice (items 11 to 15; Koha:
     /// `ModReceiveOrder`, `finishreceive.pl`).
-    Receive(crate::order_receipts::LineReceipt),
+    Receive(Box<crate::order_receipts::LineReceipt>),
+    /// Undoes the receipt of a received line (item 20; Koha: `CancelReceipt`).
+    UndoReceipt(crate::order_receipts::ReceiptUndo),
 }
 
 impl InvoiceCommand {
@@ -115,6 +117,7 @@ impl InvoiceCommand {
             Self::Adjustment(_) => "acquisitions.change_invoice_adjustment",
             Self::AdjustmentReason(_) => "acquisitions.change_adjustment_reason",
             Self::Receive(_) => "acquisitions.receive_order_line",
+            Self::UndoReceipt(_) => "acquisitions.undo_receipt",
         }
     }
 }
@@ -144,6 +147,8 @@ pub enum InvoiceOutput {
     ReasonChanged,
     /// A line is received (item 12).
     Received(crate::order_receipts::Received),
+    /// A receipt is undone (item 20).
+    ReceiptUndone(crate::order_receipts::Undone),
 }
 
 /// Why an invoice write was refused.
@@ -226,6 +231,45 @@ pub enum InvoiceChangeRefusal {
     /// The invoice price's currency is unknown, archived, or worth 1 (item 13).
     #[error("the currency is not another currency of the registry")]
     NotForeign,
+    /// The Items ticked are not as many as the copies received, or as the line's Items
+    /// still on order when it has fewer (item 16).
+    #[error("{ticked} Items ticked, {wanted} wanted")]
+    ItemsTicked {
+        /// The Items ticked.
+        ticked: u32,
+        /// The Items the receipt needs.
+        wanted: u32,
+    },
+    /// An Item ticked is not one of the line's Items still on order (item 16).
+    #[error("item {} is not on order on this line", .0.0)]
+    ItemNotOnLine(elzevir_domain::catalog::ItemId),
+    /// The reason given to the suggestion is longer than 100 characters (item 18).
+    #[error("the suggestion's reason takes at most 100 characters")]
+    SuggestionReasonTooLong,
+    /// The Items made on receiving are refused (item 17).
+    #[error("the Items made on receiving are refused: {0:?}")]
+    Items(crate::order_line_items::ItemsRefusal),
+    /// The line is not received, so there is no receipt to undo (item 20).
+    #[error("the line is not received")]
+    NotReceived,
+    /// The line was split from another that was received in full since: that receipt is
+    /// undone first (item 20).
+    #[error("order line {} was received since; undo its receipt first", .0.0)]
+    ParentReceived(LineId),
+    /// The line was split from another that no longer exists (item 20).
+    #[error("the line it was split from no longer exists")]
+    ParentGone,
+    /// The receipt is on a closed invoice, which is reopened first (item 20).
+    #[error("the receipt is on a closed invoice")]
+    UndoOnClosedInvoice,
+    /// An Item made on receiving would not be deleted, so the receipt stays (item 20).
+    #[error("item {} is kept: {}", .item.0, .reason.name())]
+    ItemKept {
+        /// The Item.
+        item: elzevir_domain::catalog::ItemId,
+        /// Why the catalog keeps it.
+        reason: crate::item_deletion::DeleteRefusal,
+    },
 }
 
 impl InvoiceChangeRefusal {
@@ -258,6 +302,17 @@ impl InvoiceChangeRefusal {
             Self::InvoiceClosed => "receipt-error-invoice-closed",
             Self::NoteTooLong => "receipt-error-note-too-long",
             Self::NotForeign => "receipt-error-not-foreign",
+            Self::ItemsTicked { .. } => "receipt-error-items-ticked",
+            Self::ItemNotOnLine(_) => "receipt-error-item-not-on-line",
+            Self::SuggestionReasonTooLong => "receipt-error-suggestion-reason",
+            Self::Items(crate::order_line_items::ItemsRefusal::Missing) => "receipt-items-missing",
+            Self::Items(crate::order_line_items::ItemsRefusal::NotNow) => "receipt-items-not-now",
+            Self::Items(refusal) => refusal.message_key(),
+            Self::NotReceived => "receipt-undo-error-not-received",
+            Self::ParentReceived(_) => "receipt-undo-error-parent-received",
+            Self::ParentGone => "receipt-undo-error-parent-gone",
+            Self::UndoOnClosedInvoice => "receipt-undo-error-invoice-closed",
+            Self::ItemKept { .. } => "receipt-undo-error-item-kept",
         }
     }
 }
@@ -323,6 +378,9 @@ pub struct InvoiceFilter {
     pub billed: DayRange,
     /// Only open invoices (`Some(true)`) or only closed ones (`Some(false)`).
     pub open: Option<bool>,
+    /// Only these invoices: those the acquisitions index found for the words typed
+    /// (receiving item 10); `None` when no words were typed.
+    pub found: Option<Vec<InvoiceId>>,
 }
 
 /// One page of the invoice list.
@@ -432,6 +490,36 @@ pub trait Invoices: Send + Sync {
         &self,
         invoice: InvoiceId,
     ) -> Result<Vec<crate::order_receipts::InvoiceLine>, InvoicesError>;
+
+    /// The lines of vendor `vendor` that wait to be received, by basket, then title,
+    /// then line (receiving items 11 and 19).
+    ///
+    /// # Errors
+    /// [`InvoicesError::Unavailable`] when storage fails.
+    fn awaiting_lines(
+        &self,
+        vendor: VendorId,
+    ) -> Result<Vec<crate::order_receipts::AwaitingLine>, InvoicesError>;
+
+    /// The Items of line `line` still on order, which a receipt moves (receiving item
+    /// 16), by Item.
+    ///
+    /// # Errors
+    /// [`InvoicesError::Unavailable`] when storage fails.
+    fn items_on_order(
+        &self,
+        line: LineId,
+    ) -> Result<Vec<crate::order_receipts::OrderedItem>, InvoicesError>;
+
+    /// The suggestion line `line` was ordered for, or the line it was split from, if any
+    /// (receiving item 18).
+    ///
+    /// # Errors
+    /// [`InvoicesError::Unavailable`] when storage fails.
+    fn line_suggestion(
+        &self,
+        line: LineId,
+    ) -> Result<Option<crate::order_receipts::LineSuggestion>, InvoicesError>;
 
     /// What each of `invoices` received, for those with any receipt (item 9, receiving
     /// item 19).

@@ -90,6 +90,7 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &InvoiceCommand) -> Checked<Write
             crate::invoice_adjustments::change_reason(connection, change)?
         }
         InvoiceCommand::Receive(receipt) => crate::order_receipts::receive(tx, receipt)?,
+        InvoiceCommand::UndoReceipt(undo) => crate::order_receipt_undo::undo_receipt(tx, undo)?,
     };
     Ok(WriteOutput::Invoices(output))
 }
@@ -453,7 +454,8 @@ const FILTERED: &str = "(?1 IS NULL OR vendor_id = ?1)
     AND (?2 = '' OR instr(number_key, ?2) > 0)
     AND (?3 IS NULL OR shipped_on >= ?3) AND (?4 IS NULL OR shipped_on <= ?4)
     AND (?5 IS NULL OR billed_on >= ?5) AND (?6 IS NULL OR billed_on <= ?6)
-    AND (?7 IS NULL OR (closed_on IS NULL) = ?7)";
+    AND (?7 IS NULL OR (closed_on IS NULL) = ?7)
+    AND (?8 IS NULL OR id IN (SELECT value FROM json_each(?8)))";
 
 fn read_found(
     connection: &Connection,
@@ -474,6 +476,10 @@ fn read_found(
         filter
             .open
             .map_or(Value::Null, |open| Value::Integer(open.into())),
+        filter.found.as_ref().map_or(Value::Null, |found| {
+            let ids: Vec<String> = found.iter().map(|id| id.0.to_string()).collect();
+            Value::Text(format!("[{}]", ids.join(",")))
+        }),
         Value::Integer(limit),
         Value::Integer(
             i64::try_from(page)
@@ -483,11 +489,11 @@ fn read_found(
     ];
     let total: i64 = connection.query_row(
         &format!("SELECT count(*) FROM invoices WHERE {FILTERED}"),
-        params_from_iter(values.iter().take(7)),
+        params_from_iter(values.iter().take(8)),
         |row| row.get(0),
     )?;
     let mut statement = connection.prepare(&format!(
-        "SELECT {COLUMNS} FROM invoices WHERE {FILTERED} ORDER BY {ORDER} LIMIT ?8 OFFSET ?9"
+        "SELECT {COLUMNS} FROM invoices WHERE {FILTERED} ORDER BY {ORDER} LIMIT ?9 OFFSET ?10"
     ))?;
     let invoices = statement
         .query_map(params_from_iter(values.iter()), read_invoice_row)?
@@ -567,6 +573,33 @@ impl Invoices for ElzevirStore {
     ) -> Result<Vec<elzevir_app::order_receipts::InvoiceLine>, InvoicesError> {
         self.readers()
             .read(|connection| crate::invoice_lines::invoice_lines(connection, invoice))
+            .map_err(|error: rusqlite::Error| unavailable(&error))
+    }
+
+    fn awaiting_lines(
+        &self,
+        vendor: VendorId,
+    ) -> Result<Vec<elzevir_app::order_receipts::AwaitingLine>, InvoicesError> {
+        self.readers()
+            .read(|connection| crate::invoice_lines::awaiting_lines(connection, vendor))
+            .map_err(|error: rusqlite::Error| unavailable(&error))
+    }
+
+    fn items_on_order(
+        &self,
+        line: elzevir_app::order_lines::LineId,
+    ) -> Result<Vec<elzevir_app::order_receipts::OrderedItem>, InvoicesError> {
+        self.readers()
+            .read(|connection| crate::invoice_lines::ordered_items(connection, line))
+            .map_err(|error: rusqlite::Error| unavailable(&error))
+    }
+
+    fn line_suggestion(
+        &self,
+        line: elzevir_app::order_lines::LineId,
+    ) -> Result<Option<elzevir_app::order_receipts::LineSuggestion>, InvoicesError> {
+        self.readers()
+            .read(|connection| crate::invoice_lines::line_suggestion(connection, line))
             .map_err(|error: rusqlite::Error| unavailable(&error))
     }
 

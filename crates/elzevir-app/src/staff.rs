@@ -196,11 +196,16 @@ pub enum Permission {
     ///
     /// Koha: the `acquisition.delete_baskets` permission.
     DeleteBaskets,
+    /// May group closed baskets, and close, print, reopen and delete the groups
+    /// (orders.md, item 9).
+    ///
+    /// Koha: the `acquisition.group_manage` permission.
+    BasketGroups,
 }
 
 impl Permission {
     /// Every permission, in the order the staff interface lists them.
-    pub const ALL: [Self; 39] = [
+    pub const ALL: [Self; 40] = [
         Self::StaffInterface,
         Self::Administration,
         Self::StaffAccounts,
@@ -220,6 +225,7 @@ impl Permission {
         Self::DeleteInvoices,
         Self::ReceiveOrders,
         Self::DeleteBaskets,
+        Self::BasketGroups,
         Self::Cataloguing,
         Self::PublicLists,
         Self::LabelsAndCards,
@@ -285,6 +291,7 @@ impl Permission {
             Self::DeleteInvoices => "delete_invoices",
             Self::ReceiveOrders => "receive",
             Self::DeleteBaskets => "delete_baskets",
+            Self::BasketGroups => "basket_groups",
         }
     }
 
@@ -331,6 +338,7 @@ impl Permission {
             "delete_invoices" => Some(Self::DeleteInvoices),
             "receive" => Some(Self::ReceiveOrders),
             "delete_baskets" => Some(Self::DeleteBaskets),
+            "basket_groups" => Some(Self::BasketGroups),
             _ => None,
         }
     }
@@ -340,9 +348,9 @@ impl Permission {
     /// 11.3a, budgets and funds in 11.3b, receiving issues in 10.3b, vendors in 10.4a, library
     /// lists in 9.8a, labels and cards in 9.14a, deleting Items in 9.6b1, renewing and
     /// checking the expiry of subscriptions in 10.6b1, routing lists in 10.7b1, receiving orders
-    /// in 11.6a1, deleting baskets in 11.4a4), which the
+    /// in 11.6a1, deleting baskets in 11.4a4, basket groups in 11.4a6), which the
     /// command line still gives along with it, as migrations 91, 108, 117, 120, 133, 139,
-    /// 142, 144, 152, 155, 156, 164, 182, 192, 200 and 203 did
+    /// 142, 144, 152, 155, 156, 164, 182, 192, 200, 203 and 210 did
     /// for the accounts of their time
     /// (docs/specs/operations/staff-profiles.md, item 10).
     #[must_use]
@@ -377,6 +385,7 @@ impl Permission {
                 Self::DeleteInvoices,
                 Self::ReceiveOrders,
                 Self::DeleteBaskets,
+                Self::BasketGroups,
             ],
             _ => &[],
         }

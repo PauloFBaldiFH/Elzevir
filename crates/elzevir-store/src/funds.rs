@@ -421,10 +421,12 @@ pub(crate) fn may_receive_into(
 }
 
 /// Whether the staff member `actor` may charge an invoice's shipping cost or adjustment to
-/// the fund `id`: they hold an acquisitions permission, invoice ones included, and may use
-/// the fund, without a desk (receiving.md, item 1); `None` when no fund has `id`.
+/// the fund `id`: they hold an acquisitions permission, invoice ones and `receive`
+/// included, and may use the fund, without a desk (receiving.md, items 1 and 19); `None`
+/// when no fund has `id`.
 ///
-/// Koha: `acqui/invoice.pl` and `parcels.pl` offer the funds `CanUserUseBudget` passes.
+/// Koha: `acqui/invoice.pl` and `parcels.pl` (with `order_receive`) offer the funds
+/// `CanUserUseBudget` passes.
 pub(crate) fn may_charge_invoice(
     connection: &Connection,
     id: FundId,
@@ -441,6 +443,7 @@ pub(crate) fn may_charge_invoice(
             Permission::Orders,
             Permission::AllOrders,
             Permission::Invoices,
+            Permission::ReceiveOrders,
         ],
     )
 }

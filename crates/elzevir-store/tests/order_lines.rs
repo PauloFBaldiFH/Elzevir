@@ -9,6 +9,7 @@
 
 use std::collections::BTreeSet;
 
+use elzevir_app::basket_groups::{BasketGroups, GroupCommand};
 use elzevir_app::basket_mail::prepare_order;
 use elzevir_app::baskets::{
     BasketChangeRefusal, BasketCommand, BasketDeletion, BasketHeader, BasketId, BasketOutput,
@@ -17,7 +18,7 @@ use elzevir_app::baskets::{
 use elzevir_app::budgets::{BudgetChangeRefusal, BudgetCommand, Budgets, BudgetsError};
 use elzevir_app::catalog::CatalogReader;
 use elzevir_app::codes::CodeTable;
-use elzevir_app::commands::{StaffCommand, WriteCommand, WriteOutput};
+use elzevir_app::commands::{StaffCommand, WriteCommand, WriteOutput, WriteRefusal};
 use elzevir_app::currencies::{
     Currencies, CurrenciesError, CurrencyChangeRefusal, CurrencyCommand,
 };
@@ -44,6 +45,7 @@ use elzevir_app::staff::{Permission, StaffId};
 use elzevir_app::vendors::{VendorCommand, VendorId, VendorOutput, Vendors};
 use elzevir_domain::acquisitions::amount::{Amount, DecimalMark};
 use elzevir_domain::acquisitions::basket::{BasketDraft, ItemsMade};
+use elzevir_domain::acquisitions::basket_group::Delivery;
 use elzevir_domain::acquisitions::budget::BudgetId;
 use elzevir_domain::acquisitions::currency::CurrencyCode;
 use elzevir_domain::acquisitions::fund::{FundId, Percent};
@@ -56,7 +58,7 @@ use elzevir_domain::barcode::AutoBarcode;
 use elzevir_domain::catalog::{BranchId, InstanceId, Money, PolicyId};
 use elzevir_domain::notice_text::NoticeText;
 use elzevir_domain::statement::{EntityKind, EntityRef};
-use elzevir_store::{ElzevirHandler, ElzevirStore, StoreConfig};
+use elzevir_store::{CommandFailed, ElzevirHandler, ElzevirStore, StoreConfig};
 use jiff::civil::{Date, date};
 use rusqlite::Connection;
 
@@ -1072,6 +1074,7 @@ fn closing_orders_the_lines_and_reopening_makes_them_new_again() {
                 id: library.basket,
                 row_version,
                 today: TODAY,
+                group: false,
             },
         )
     };
@@ -1163,6 +1166,7 @@ fn a_standing_basket_is_never_closed() {
             id: standing,
             row_version: 1,
             today: TODAY,
+            group: false,
         },
     );
     assert!(
@@ -1171,6 +1175,100 @@ fn a_standing_basket_is_never_closed() {
             Err(BasketsError::Refused(BasketChangeRefusal::Standing))
         ),
         "{refusal:?}"
+    );
+}
+
+#[test]
+fn closing_into_a_group_makes_a_closed_group_and_a_grouped_basket_is_not_reopened() {
+    let library = library();
+    library
+        .connection()
+        .execute_batch(
+            "INSERT INTO branches (id, name) VALUES (1, 'Central'), (2, 'Anexo');
+             UPDATE baskets SET billing_branch_id = 1, delivery_branch_id = 2;",
+        )
+        .unwrap();
+    saved(add(&library, library.buyer, order(1, 2)));
+    let version = || {
+        library
+            .store
+            .basket(library.basket)
+            .unwrap()
+            .unwrap()
+            .row_version
+    };
+    let close_into_group = |row_version: i64| {
+        library
+            .store
+            .submit_as(
+                library.buyer.0,
+                WriteCommand::Baskets(BasketCommand::Close {
+                    id: library.basket,
+                    row_version,
+                    today: TODAY,
+                    group: true,
+                }),
+            )
+            .unwrap()
+            .wait()
+    };
+    // The box needs `basket_groups` too.
+    assert_eq!(
+        close_into_group(version()),
+        Err(CommandFailed::Rejected(WriteRefusal::NotPermitted(
+            Permission::BasketGroups
+        )))
+    );
+    library
+        .connection()
+        .execute(
+            "INSERT INTO staff_permissions (staff_id, permission) VALUES (?1, 'basket_groups')",
+            [library.buyer.0],
+        )
+        .unwrap();
+    close_into_group(version()).unwrap();
+    let stored = library.store.basket(library.basket).unwrap().unwrap();
+    assert_eq!(stored.closed_on, Some(TODAY));
+    let group = stored.group.unwrap();
+    assert!(group.closed);
+    assert_eq!(group.name, stored.basket.name);
+    let kept = library.store.group(group.id).unwrap().unwrap();
+    assert_eq!(kept.baskets, [library.basket]);
+    assert_eq!(kept.group.billing_branch, Some(BranchId(1)));
+    assert_eq!(kept.group.delivery, Delivery::Branch(BranchId(2)));
+
+    // A basket in a group, open or closed, is not reopened (Koha disables the button).
+    let reopen = || {
+        library.store.change_baskets(
+            library.buyer,
+            BasketCommand::Reopen {
+                id: library.basket,
+                row_version: version(),
+            },
+        )
+    };
+    assert!(
+        matches!(
+            reopen(),
+            Err(BasketsError::Refused(BasketChangeRefusal::Grouped))
+        ),
+        "{:?}",
+        reopen()
+    );
+    library
+        .store
+        .change_groups(
+            library.buyer,
+            GroupCommand::Delete {
+                id: group.id,
+                row_version: kept.row_version,
+            },
+        )
+        .unwrap();
+    assert!(reopen().is_ok());
+    assert_eq!(
+        library.store.basket(library.basket).unwrap().unwrap().group,
+        None
     );
 }
 
@@ -1655,6 +1753,7 @@ fn ordered_line(library: &Library) -> StoredLine {
                 id: library.basket,
                 row_version,
                 today: TODAY,
+                group: false,
             },
         )
         .unwrap();

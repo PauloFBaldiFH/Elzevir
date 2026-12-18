@@ -1,0 +1,36 @@
+{% extends "staff_base.html" %}
+{% block scope %}{% endblock %}
+{% block title %}{{ heading }}{% endblock %}
+{% block content %}
+<div class="currencies vendors baskets">
+<p class="vendors-back"><a class="currency-link" href="{{ baskets_page }}">{{ t.get("basket-groups-back") }}</a></p>
+<div class="vendors-head">
+  <h1>{{ heading }}</h1>
+  <a class="vendors-add" href="{{ new_group }}">{{ t.get("basket-groups-new") }}</a>
+</div>
+{% for notice in notices %}<p class="codes-alert{% if notice.refused %} codes-refused{% endif %}" role="{% if notice.refused %}alert{% else %}status{% endif %}">{{ notice.text }}</p>{% endfor %}
+<p class="form-hint">{{ t.get("basket-groups-hint") }}</p>
+{% if rows.is_empty() %}
+<p class="currency-empty">{{ t.get("basket-groups-empty") }}</p>
+{% else %}
+<table class="currency-table basket-table">
+  <thead><tr>
+    <th scope="col">{{ t.get("basket-group-name") }}</th>
+    <th scope="col">{{ t.get("basket-group-baskets") }}</th>
+    <th scope="col">{{ t.get("basket-group-delivery") }}</th>
+    <th scope="col">{{ t.get("vendors-state") }}</th>
+  </tr></thead>
+  <tbody>
+  {% for row in rows %}
+  <tr>
+    <th scope="row"><a class="currency-link" href="{{ row.href }}">{{ row.name }}</a></th>
+    <td data-label="{{ t.get("basket-group-baskets") }}">{{ row.baskets }}</td>
+    <td data-label="{{ t.get("basket-group-delivery") }}">{{ row.delivery }}</td>
+    <td><span class="currency-state {% if row.closed %}state-archived{% else %}state-active{% endif %}">{{ row.state }}</span></td>
+  </tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% endif %}
+</div>
+{% endblock %}

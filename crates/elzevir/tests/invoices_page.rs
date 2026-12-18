@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The invoice pages through the running server (docs/specs/acquisitions/receiving.md,
-//! items 1 to 5 and 9).
+//! items 1 to 5, 9 and 10).
 #![expect(
     clippy::unwrap_used,
     clippy::panic,
@@ -364,6 +364,21 @@ fn listed_and_filtered(address: SocketAddr, clerk: &str, vendor: VendorId) {
     );
     let closed = get(address, clerk, &format!("{LIST}?situacao=fechadas"));
     assert!(body(&closed).contains("No invoice found."));
+    // Words go to the acquisitions index: the vendor's name finds both, once indexed.
+    let found = searched(address, clerk, "busca=ficticia", "2 invoices found.");
+    assert!(found.contains("value=\"ficticia\""), "{found}");
+    let numbered = get(address, clerk, &format!("{LIST}?busca=NF+100"));
+    assert!(
+        body(&numbered).contains("2 invoices found."),
+        "{}",
+        body(&numbered)
+    );
+    let missing = get(address, clerk, &format!("{LIST}?busca=Mares"));
+    assert!(
+        body(&missing).contains("No invoice found."),
+        "{}",
+        body(&missing)
+    );
 
     // The vendor list counts them, and the vendor's page links them.
     let keeper = sign_in(address, "fornecedores");
@@ -379,6 +394,24 @@ fn listed_and_filtered(address: SocketAddr, clerk: &str, vendor: VendorId) {
         "{}",
         body(&page)
     );
+}
+
+/// The invoice list's answer to `query`, once the acquisitions index shows `expected`.
+fn searched(address: SocketAddr, clerk: &str, query: &str, expected: &str) -> String {
+    let deadline = Instant::now() + Duration::from_mins(1);
+    loop {
+        let found = get(address, clerk, &format!("{LIST}?{query}"));
+        assert_status(&found, 200);
+        let page = body(&found).to_owned();
+        if page.contains(expected) {
+            return page;
+        }
+        assert!(
+            Instant::now() < deadline,
+            "{query} never found {expected}: {page}"
+        );
+        std::thread::sleep(Duration::from_millis(50));
+    }
 }
 
 /// Closing; reopening needs `reopen_invoices`; a stale form is refused.
@@ -583,7 +616,10 @@ fn adjustments_are_added_refused_changed_and_deleted_with_their_reasons() {
     let list = get(address, &budgets, "/equipe/aquisicao/motivos-de-ajuste");
     assert_status(&list, 200);
     assert!(body(&list).contains("Desconto"));
-    assert!(!body(&list).contains("method=\"post\""), "{}", body(&list));
+    // The header's sign-out is the only form that posts (interface §22 item 15).
+    let page = body(&list);
+    let below_header = page.split_once("</header>").map_or(page, |(_, rest)| rest);
+    assert!(!below_header.contains("method=\"post\""), "{page}");
     let refused = post(
         address,
         &budgets,
@@ -800,9 +836,13 @@ fn received_line(data: &Path, vendor: VendorId) {
         .submit(WriteCommand::Staff(StaffCommand::Create {
             login: "recebe".to_owned(),
             password_hash: hash_password("synthetic-password").unwrap(),
-            permissions: [Permission::ReceiveOrders, Permission::StaffInterface]
-                .into_iter()
-                .collect(),
+            permissions: [
+                Permission::ReceiveOrders,
+                Permission::Vendors,
+                Permission::StaffInterface,
+            ]
+            .into_iter()
+            .collect(),
         }))
         .unwrap()
         .wait()
@@ -834,7 +874,7 @@ fn received_line(data: &Path, vendor: VendorId) {
     store
         .change_invoices(
             receiver,
-            InvoiceCommand::Receive(LineReceipt {
+            InvoiceCommand::Receive(Box::new(LineReceipt {
                 line: LineId(1),
                 line_version: 1,
                 invoice: InvoiceId(1),
@@ -847,7 +887,11 @@ fn received_line(data: &Path, vendor: VendorId) {
                 replacement: ten,
                 note: String::new(),
                 rounding: PriceRounding::Exact,
-            }),
+                items: Vec::new(),
+                item_status: elzevir_domain::acquisitions::receipt::ItemStatusChange::Available,
+                made: elzevir_app::order_line_items::OrderItems::Unchecked,
+                suggestion: None,
+            })),
         )
         .unwrap();
 }
@@ -884,4 +928,516 @@ fn the_invoice_lists_the_lines_received_on_it() {
         assert!(shown.contains(fact), "{fact}: {shown}");
     }
     assert!(!shown.contains("No line was received on this invoice."));
+}
+
+#[test]
+fn a_shipment_from_the_vendor_starts_an_invoice() {
+    let data = tempfile::tempdir().unwrap();
+    let vendor = library(data.path());
+    received_line(data.path(), vendor);
+    let (_server, address) = start(data.path());
+    let shipments = format!("/equipe/aquisicao/fornecedores/{}/recebimentos", vendor.0);
+    // Koha's `parcels.pl` needs `order_receive`.
+    let clerk = sign_in(address, "notas");
+    assert_status(&get(address, &clerk, &shipments), 403);
+
+    let vendor_page = format!("/equipe/aquisicao/fornecedores/{}", vendor.0);
+    let keeper = sign_in(address, "fornecedores");
+    assert!(!body(&get(address, &keeper, &vendor_page)).contains("Receive a shipment"));
+    let receiver = sign_in(address, "recebe");
+    let linked = get(address, &receiver, &vendor_page);
+    assert!(
+        body(&linked).contains(&format!("href=\"{shipments}\">Receive a shipment<")),
+        "{}",
+        body(&linked)
+    );
+    let page = get(address, &receiver, &shipments);
+    assert_status(&page, 200);
+    let shown = body(&page);
+    for fact in [
+        "Receive a shipment from Livraria Fictícia",
+        "Open invoices",
+        "href=\"/equipe/aquisicao/notas-fiscais/1/receber\">NF 9<",
+        "One record, 2 copies",
+        &format!("action=\"{shipments}\""),
+        "Create the invoice",
+    ] {
+        assert!(shown.contains(fact), "{fact}: {shown}");
+    }
+    assert!(
+        !shown.contains("name=\"envio\" value=\"\""),
+        "today: {shown}"
+    );
+    assert!(!shown.contains("name=\"fornecedor\""), "{shown}");
+    let token = csrf(shown);
+
+    let repeated = post(
+        address,
+        &receiver,
+        &shipments,
+        &[
+            ("csrf", &token),
+            ("numero", " nf 9 "),
+            ("envio", "2027-02-01"),
+        ],
+    );
+    assert_status(&repeated, 422);
+    assert!(body(&repeated).contains("href=\"/equipe/aquisicao/notas-fiscais/1\""));
+    assert!(body(&repeated).contains("name=\"confirmado\""));
+    let bad = post(
+        address,
+        &receiver,
+        &shipments,
+        &[("csrf", &token), ("numero", "NF 10"), ("frete", "lots")],
+    );
+    assert_status(&bad, 422);
+    assert!(body(&bad).contains("aria-invalid"), "{}", body(&bad));
+
+    let created = post(
+        address,
+        &receiver,
+        &shipments,
+        &[
+            ("csrf", &token),
+            ("numero", "NF 10"),
+            ("envio", "2027-02-01"),
+            ("frete", "4.5"),
+            ("fundo", "1"),
+        ],
+    );
+    assert_status(&created, 303);
+    assert_eq!(
+        location(&created),
+        "/equipe/aquisicao/notas-fiscais/2/receber"
+    );
+    let listed = get(address, &receiver, &format!("{shipments}?fechadas=1"));
+    assert!(body(&listed).contains("All invoices"));
+    assert!(body(&listed).contains(">NF 10<"));
+}
+
+#[test]
+fn the_receiving_page_lists_what_waits_and_what_the_invoice_received() {
+    let data = tempfile::tempdir().unwrap();
+    let vendor = library(data.path());
+    received_line(data.path(), vendor);
+    let (_server, address) = start(data.path());
+    let receiving = format!("{LIST}/1/receber");
+    let clerk = sign_in(address, "notas");
+    assert_status(&get(address, &clerk, &receiving), 403);
+
+    let receiver = sign_in(address, "recebe");
+    let page = get(address, &receiver, &receiving);
+    assert_status(&page, 200);
+    let shown = body(&page);
+    // The split left 3 copies awaited on line 1; the 2 received are on the new line.
+    for fact in [
+        "Receive into invoice NF 9",
+        "Lines waiting to be received",
+        "0 of 3",
+        "href=\"/equipe/aquisicao/notas-fiscais/1/receber/1\"",
+        "Lines received",
+        "Received by fund",
+        ">20.00<",
+    ] {
+        assert!(shown.contains(fact), "{fact}: {shown}");
+    }
+    let invoice = get(address, &receiver, &format!("{LIST}/1"));
+    assert!(body(&invoice).contains(&format!(
+        "href=\"{receiving}\">Receive lines into this invoice<"
+    )));
+    assert!(!body(&get(address, &clerk, &format!("{LIST}/1"))).contains("Receive lines into"));
+    let filtered = get(address, &receiver, &format!("{receiving}?titulo=atlas"));
+    assert!(body(&filtered).contains("No line of this vendor waits to be received."));
+    let found = get(
+        address,
+        &receiver,
+        &format!("{receiving}?titulo=ROMANCE&cesta=janeiro"),
+    );
+    assert!(body(&found).contains("/receber/1\""));
+    assert_status(&get(address, &receiver, &format!("{LIST}/99/receber")), 404);
+}
+
+#[test]
+fn a_receipt_is_undone_from_the_receiving_page() {
+    let data = tempfile::tempdir().unwrap();
+    let vendor = library(data.path());
+    received_line(data.path(), vendor);
+    let (_server, address) = start(data.path());
+    let receiving = format!("{LIST}/1/receber");
+    let undo = format!("{receiving}/2/desfazer");
+    let receiver = sign_in(address, "recebe");
+    let page = get(address, &receiver, &receiving);
+    let shown = body(&page);
+    assert!(
+        shown.contains(&format!("action=\"{undo}\"")),
+        "the split line's receipt can be undone: {shown}"
+    );
+    let version = shown
+        .split("name=\"versao\" value=\"")
+        .nth(1)
+        .and_then(|rest| rest.split('"').next())
+        .unwrap()
+        .to_owned();
+    let token = csrf(shown);
+    // Without `receive`, or with a stale page, nothing is undone.
+    let clerk = sign_in(address, "notas");
+    let clerk_token = csrf(body(&get(address, &clerk, &format!("{LIST}/nova"))));
+    assert_status(
+        &post(
+            address,
+            &clerk,
+            &undo,
+            &[("csrf", clerk_token.as_str()), ("versao", version.as_str())],
+        ),
+        403,
+    );
+    let stale = post(
+        address,
+        &receiver,
+        &undo,
+        &[("csrf", token.as_str()), ("versao", "99")],
+    );
+    assert_status(&stale, 422);
+    assert!(
+        body(&stale).contains("Someone changed this line"),
+        "{}",
+        body(&stale)
+    );
+
+    let done = post(
+        address,
+        &receiver,
+        &undo,
+        &[("csrf", token.as_str()), ("versao", version.as_str())],
+    );
+    assert_status(&done, 303);
+    assert_eq!(location(&done), format!("{receiving}?desfeito=1"));
+    let page = get(address, &receiver, &location(&done));
+    let shown = body(&page);
+    for fact in ["Receipt undone", "0 of 5", "No line was received"] {
+        assert!(shown.contains(fact), "{fact}: {shown}");
+    }
+    assert!(!shown.contains("/desfazer\""), "{shown}");
+}
+
+#[test]
+fn the_receipt_form_receives_the_copies_left() {
+    let data = tempfile::tempdir().unwrap();
+    let vendor = library(data.path());
+    received_line(data.path(), vendor);
+    let (_server, address) = start(data.path());
+    let form_path = format!("{LIST}/1/receber/1");
+    let receiver = sign_in(address, "recebe");
+    assert_status(
+        &get(address, &receiver, &format!("{LIST}/1/receber/99")),
+        404,
+    );
+
+    let form = get(address, &receiver, &form_path);
+    assert_status(&form, 200);
+    let shown = body(&form);
+    for fact in [
+        "Receive Romance fictício",
+        "name=\"exemplares\" value=\"3\"",
+        "max=\"3\"",
+        "name=\"preco\" value=\"10.00\"",
+        "name=\"imposto\" value=\"0\"",
+        "name=\"versao_linha\" value=\"2\"",
+        "0 of 3",
+    ] {
+        assert!(shown.contains(fact), "{fact}: {shown}");
+    }
+    let token = csrf(shown);
+    let fields = |copies: &'static str, version: &'static str| {
+        vec![
+            ("csrf", token.clone()),
+            ("versao_linha", version.to_owned()),
+            ("versao_nota", "1".to_owned()),
+            ("exemplares", copies.to_owned()),
+            ("dia", "2027-01-09".to_owned()),
+            ("fundo", "1".to_owned()),
+            ("preco", "10.00".to_owned()),
+            ("imposto", "0".to_owned()),
+            ("reposicao", "10".to_owned()),
+            ("nota", String::new()),
+        ]
+    };
+    let posted = |fields: Vec<(&'static str, String)>| {
+        let borrowed: Vec<(&str, &str)> = fields
+            .iter()
+            .map(|(name, value)| (*name, value.as_str()))
+            .collect();
+        post(address, &receiver, &form_path, &borrowed)
+    };
+    let too_many = posted(fields("9", "2"));
+    assert_status(&too_many, 422);
+    assert!(body(&too_many).contains("More copies than the line still awaits."));
+    assert!(
+        body(&too_many).contains("value=\"9\""),
+        "the typed value stays"
+    );
+    let stale = posted(fields("3", "1"));
+    assert_status(&stale, 422);
+    assert!(body(&stale).contains("Someone changed this line"));
+    let unreadable = posted(fields("three", "2"));
+    assert_status(&unreadable, 422);
+
+    let done = posted(fields("3", "2"));
+    assert_status(&done, 303);
+    assert_eq!(location(&done), format!("{LIST}/1/receber?recebida=1"));
+    let page = get(address, &receiver, &location(&done));
+    assert!(body(&page).contains("Copies received."));
+    assert!(body(&page).contains("No line of this vendor waits to be received."));
+    assert!(body(&page).contains(">50.00<"), "{}", body(&page));
+    assert_status(&get(address, &receiver, &form_path), 404);
+}
+
+#[test]
+fn the_receipt_form_ticks_the_items_that_came() {
+    let data = tempfile::tempdir().unwrap();
+    let vendor = library(data.path());
+    received_line(data.path(), vendor);
+    rusqlite::Connection::open(data.path().join("elzevir.db"))
+        .unwrap()
+        .execute_batch(
+            "INSERT OR IGNORE INTO branches (id, name) VALUES (1, 'Central');
+             INSERT OR IGNORE INTO circulation_policies (id, name) VALUES (1, 'Empréstimo');
+             INSERT INTO items (id, instance_id, home_branch, holding_branch, policy_id,
+                 barcode, not_for_loan)
+                 VALUES (21, 10, 1, 1, 1, 'A21', -1), (22, 10, 1, 1, 1, NULL, -1),
+                        (23, 10, 1, 1, 1, 'A23', -1);
+             INSERT INTO order_line_items (item_id, line_id) VALUES (21, 1), (22, 1), (23, 1);",
+        )
+        .unwrap();
+    let (_server, address) = start(data.path());
+    let form_path = format!("{LIST}/1/receber/1");
+    let receiver = sign_in(address, "recebe");
+    let form = get(address, &receiver, &form_path);
+    assert_status(&form, 200);
+    let shown = body(&form);
+    // Three copies wait: the three Items on order are ticked.
+    for fact in [
+        "Items that came",
+        "name=\"item\" value=\"21\" checked",
+        "name=\"item\" value=\"22\" checked",
+        "name=\"item\" value=\"23\" checked",
+        "A21 (Central)",
+        "Item 22, no barcode (Central)",
+    ] {
+        assert!(shown.contains(fact), "{fact}: {shown}");
+    }
+    let token = csrf(shown);
+    let fields = |copies: &str, items: &[&str]| {
+        let mut fields = vec![
+            ("csrf", token.clone()),
+            ("versao_linha", "2".to_owned()),
+            ("versao_nota", "1".to_owned()),
+            ("exemplares", copies.to_owned()),
+            ("dia", "2027-01-09".to_owned()),
+            ("fundo", "1".to_owned()),
+            ("preco", "12.345".to_owned()),
+            ("imposto", "0".to_owned()),
+            ("reposicao", "20".to_owned()),
+        ];
+        fields.extend(items.iter().map(|item| ("item", (*item).to_owned())));
+        fields
+    };
+    let posted = |fields: Vec<(&'static str, String)>| {
+        let borrowed: Vec<(&str, &str)> = fields
+            .iter()
+            .map(|(name, value)| (*name, value.as_str()))
+            .collect();
+        post(address, &receiver, &form_path, &borrowed)
+    };
+    let one_short = posted(fields("2", &["23"]));
+    assert_status(&one_short, 422);
+    let refused = body(&one_short);
+    assert!(
+        refused.contains("Tick as many Items as the copies received"),
+        "{refused}"
+    );
+    assert!(
+        refused.contains("name=\"item\" value=\"23\" checked"),
+        "the ticks stay"
+    );
+    assert!(
+        !refused.contains("name=\"item\" value=\"21\" checked"),
+        "{refused}"
+    );
+
+    let done = posted(fields("2", &["21", "23"]));
+    assert_status(&done, 303);
+    let items: Vec<(i64, i64, Option<i64>, Option<String>)> =
+        rusqlite::Connection::open(data.path().join("elzevir.db"))
+            .unwrap()
+            .prepare(
+                "SELECT i.id, i.not_for_loan, i.price_cents, i.acquired_on
+                 FROM items i JOIN order_line_items o ON o.item_id = i.id
+                 WHERE o.line_id <> 1 ORDER BY i.id",
+            )
+            .unwrap()
+            .query_map([], |row| {
+                Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?))
+            })
+            .unwrap()
+            .collect::<Result<_, _>>()
+            .unwrap();
+    // The two Items ticked left the line with the copies received, available, at the
+    // price typed rounded to the cent.
+    let came = |id| (id, 0, Some(1_235), Some("2027-01-09".to_owned()));
+    assert_eq!(items, [came(21), came(23)]);
+    let form = get(address, &receiver, &form_path);
+    assert!(body(&form).contains("name=\"item\" value=\"22\" checked"));
+    assert!(!body(&form).contains("value=\"21\""));
+}
+
+#[test]
+fn the_receipt_form_makes_the_items_of_a_basket_that_makes_them_on_receiving() {
+    let data = tempfile::tempdir().unwrap();
+    let vendor = library(data.path());
+    received_line(data.path(), vendor);
+    rusqlite::Connection::open(data.path().join("elzevir.db"))
+        .unwrap()
+        .execute_batch(
+            "INSERT OR IGNORE INTO branches (id, name) VALUES (1, 'Central');
+             INSERT OR IGNORE INTO circulation_policies (id, name) VALUES (1, 'Empréstimo');
+             UPDATE baskets SET items_made = 'receiving' WHERE id = 1;",
+        )
+        .unwrap();
+    let (_server, address) = start(data.path());
+    let form_path = format!("{LIST}/1/receber/1");
+    let receiver = sign_in(address, "recebe");
+    let form = get(address, &receiver, &form_path);
+    assert_status(&form, 200);
+    let shown = body(&form);
+    assert!(shown.contains("Items made now"), "{shown}");
+    assert!(shown.contains("name=\"item_branch\""), "{shown}");
+    let token = csrf(shown);
+    let fields = |branch: &str| {
+        vec![
+            ("csrf", token.clone()),
+            ("versao_linha", "2".to_owned()),
+            ("versao_nota", "1".to_owned()),
+            ("exemplares", "2".to_owned()),
+            ("dia", "2027-01-09".to_owned()),
+            ("fundo", "1".to_owned()),
+            ("preco", "10".to_owned()),
+            ("imposto", "0".to_owned()),
+            ("reposicao", "20".to_owned()),
+            ("item_branch", branch.to_owned()),
+            ("item_policy", "1".to_owned()),
+            ("item_call_number", "869.3 R".to_owned()),
+            ("item_barcode", "R100".to_owned()),
+        ]
+    };
+    let posted = |fields: Vec<(&'static str, String)>| {
+        let borrowed: Vec<(&str, &str)> = fields
+            .iter()
+            .map(|(name, value)| (*name, value.as_str()))
+            .collect();
+        post(address, &receiver, &form_path, &borrowed)
+    };
+    let no_branch = posted(fields(""));
+    assert_status(&no_branch, 422);
+    assert!(body(&no_branch).contains("choose at least their library"));
+    assert!(
+        body(&no_branch).contains("value=\"869.3 R\""),
+        "the fields stay"
+    );
+
+    let done = posted(fields("1"));
+    assert_status(&done, 303);
+    let items: Vec<(String, i64, Option<i64>, Option<String>)> =
+        rusqlite::Connection::open(data.path().join("elzevir.db"))
+            .unwrap()
+            .prepare(
+                "SELECT i.barcode, i.not_for_loan, i.price_cents, i.acquired_on
+                 FROM items i JOIN order_line_items o ON o.item_id = i.id ORDER BY i.id",
+            )
+            .unwrap()
+            .query_map([], |row| {
+                Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?))
+            })
+            .unwrap()
+            .collect::<Result<_, _>>()
+            .unwrap();
+    let made = |barcode: &str| {
+        (
+            barcode.to_owned(),
+            0,
+            Some(1_000),
+            Some("2027-01-09".to_owned()),
+        )
+    };
+    assert_eq!(items, [made("R100"), made("R101")]);
+}
+
+#[test]
+fn the_receipt_form_makes_the_line_s_suggestion_available() {
+    let data = tempfile::tempdir().unwrap();
+    let vendor = library(data.path());
+    received_line(data.path(), vendor);
+    rusqlite::Connection::open(data.path().join("elzevir.db"))
+        .unwrap()
+        .execute_batch(
+            "INSERT OR IGNORE INTO branches (id, name) VALUES (1, 'Central');
+             INSERT INTO patron_categories (id, name, enrolment_months)
+                 VALUES (91, 'Leitores fictícios', 12);
+             INSERT INTO patrons (id, cardnumber, surname, first_name, branch_id, category_id,
+                 enrolled, expires)
+                 VALUES (91, 'FIC0091', 'Fictícia', 'Lia', 1, 91, '2026-01-01', '2028-01-01');
+             INSERT INTO suggestions (id, patron_id, title, status, suggested_on)
+                 VALUES (7, 91, 'Romance fictício', 'ordered', '2026-12-01');
+             INSERT INTO order_line_suggestions (line_id, suggestion_id) VALUES (1, 7);",
+        )
+        .unwrap();
+    let (_server, address) = start(data.path());
+    let form_path = format!("{LIST}/1/receber/1");
+    let receiver = sign_in(address, "recebe");
+    let form = get(address, &receiver, &form_path);
+    assert_status(&form, 200);
+    let shown = body(&form);
+    for fact in [
+        "Purchase suggestion",
+        "href=\"/equipe/aquisicao/sugestoes/7\"",
+        "Lia Fictícia (card FIC0091)",
+        "sends the reader the",
+    ] {
+        assert!(shown.contains(fact), "{fact}: {shown}");
+    }
+    let token = csrf(shown);
+    let done = post(
+        address,
+        &receiver,
+        &form_path,
+        &[
+            ("csrf", token.as_str()),
+            ("versao_linha", "2"),
+            ("versao_nota", "1"),
+            ("exemplares", "1"),
+            ("dia", "2027-01-09"),
+            ("fundo", "1"),
+            ("preco", "10"),
+            ("imposto", "0"),
+            ("reposicao", "10"),
+            ("motivo", "outro"),
+            ("outro_motivo", "Chegou o exemplar"),
+        ],
+    );
+    assert_status(&done, 303);
+    let (status, reason): (String, Option<String>) =
+        rusqlite::Connection::open(data.path().join("elzevir.db"))
+            .unwrap()
+            .query_row(
+                "SELECT status, staff_reason FROM suggestions WHERE id = 7",
+                [],
+                |row| Ok((row.get(0)?, row.get(1)?)),
+            )
+            .unwrap();
+    assert_eq!(
+        (status.as_str(), reason.as_deref()),
+        ("available", Some("Chegou o exemplar"))
+    );
+    let form = get(address, &receiver, &form_path);
+    assert!(body(&form).contains("available already"), "{}", body(&form));
 }

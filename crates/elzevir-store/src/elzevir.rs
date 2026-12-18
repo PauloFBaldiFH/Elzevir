@@ -86,6 +86,7 @@ impl CommandHandler for ElzevirHandler {
         // And an order line whose basket, record, fund or status changed
         // (docs/specs/acquisitions/orders.md, item 23).
         crate::order_line_index::announce(tx)?;
+        crate::invoice_index::announce(tx)?;
         // And an agent or subject whose heading, variant forms or usage changed is
         // reindexed in the authorities' index (docs/specs/catalog/editing.md, item 63).
         crate::authority_index::announce(tx)?;
@@ -196,6 +197,7 @@ fn dispatch(
         WriteCommand::Currencies(command) => crate::currencies::apply(tx, command),
         WriteCommand::Vendors(command) => crate::vendors::apply(tx, command),
         WriteCommand::Baskets(command) => crate::baskets::apply(tx, command),
+        WriteCommand::BasketGroups(command) => crate::basket_groups::apply(tx, command),
         WriteCommand::OrderLines(command) => crate::order_lines::apply(tx, command),
         WriteCommand::Invoices(command) => crate::invoices::apply(tx, command),
         WriteCommand::LateOrders(command) => crate::late_orders::apply(tx, command),

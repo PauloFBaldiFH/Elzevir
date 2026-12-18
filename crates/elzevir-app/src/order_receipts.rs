@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Receiving order lines into an invoice (docs/specs/acquisitions/receiving.md, items 11
-//! to 15).
+//! Receiving order lines into an invoice, and undoing a receipt
+//! (docs/specs/acquisitions/receiving.md, items 11 to 18 and 20).
 //!
 //! The rules are pure: which lines wait and whether a receipt splits one in
 //! [`elzevir_domain::acquisitions::receipt`], the prices in
@@ -8,21 +8,30 @@
 //! basket, its vendor, the invoice and the fund in the command's transaction, and
 //! receives the line in full or splits it (Koha: `ModReceiveOrder`).
 
+use std::collections::BTreeSet;
+
 use elzevir_domain::acquisitions::amount::Amount;
+use elzevir_domain::acquisitions::basket::ItemsMade;
 use elzevir_domain::acquisitions::basket_totals::{BasketTotals, LineSum, basket_totals};
 use elzevir_domain::acquisitions::currency::CurrencyCode;
 use elzevir_domain::acquisitions::fund::FundId;
 use elzevir_domain::acquisitions::order_line::LineStatus;
 use elzevir_domain::acquisitions::order_price::Taxed;
 use elzevir_domain::acquisitions::rate::TaxRate;
+use elzevir_domain::acquisitions::receipt::ItemStatusChange;
 use elzevir_domain::acquisitions::totals::PriceRounding;
-use elzevir_domain::catalog::InstanceId;
+use elzevir_domain::catalog::{InstanceId, ItemId};
+use elzevir_domain::suggestion::SuggestionStatus;
+use jiff::Zoned;
 use jiff::civil::Date;
 use serde::{Deserialize, Serialize};
 
 use crate::baskets::BasketId;
-use crate::invoices::InvoiceId;
+use crate::invoices::{InvoiceChangeRefusal, InvoiceId};
+use crate::order_line_items::OrderItems;
 use crate::order_lines::LineId;
+use crate::purchase_suggestions::SuggestionId;
+use crate::suggestion_worklist::WorklistPatron;
 
 /// Most characters of a line's internal note (orders.md, item 10).
 pub const MAX_RECEIPT_NOTE: usize = elzevir_domain::acquisitions::order_line::MAX_LINE_NOTE;
@@ -72,6 +81,97 @@ pub struct LineReceipt {
     pub note: String,
     /// The library's rounding (Koha: `OrderPriceRounding`).
     pub rounding: PriceRounding,
+    /// The line's Items still on order that came, as ticked on the form (item 16); none
+    /// when the line has no Items.
+    #[serde(default)]
+    pub items: Vec<ItemId>,
+    /// What receiving does to the not-for-loan number of the Items ticked: the library's
+    /// `[acquisitions] received_item_status` (item 16).
+    #[serde(default = "available")]
+    pub item_status: ItemStatusChange,
+    /// The Items made now, when the basket makes them on receiving (item 17): one per
+    /// copy received, each with these fields. [`OrderItems::Unchecked`], the default,
+    /// makes none and checks nothing.
+    #[serde(default)]
+    pub made: OrderItems,
+    /// What the receipt does to the suggestion the line was ordered for (item 18);
+    /// `None`, in a command written before receipts made suggestions available, leaves it.
+    #[serde(default)]
+    pub suggestion: Option<SuggestionReceived>,
+}
+
+/// The suggestion a receipt makes available (item 18; Koha: `ModReceiveOrder`,
+/// `ModSuggestion` with `STATUS => 'AVAILABLE'`, and `finishreceive.pl`, `reason`).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SuggestionReceived {
+    /// The staff reason the reader's notice carries, at most
+    /// [`crate::purchase_suggestions::MAX_REASON_CHARS`] characters; `None` keeps the
+    /// suggestion's own.
+    pub reason: Option<String>,
+    /// Now in the library time zone: the day the status change records, and the moment
+    /// the reader's notice is queued (suggestions.md, item 24).
+    pub at: Zoned,
+}
+
+/// The suggestion a line was ordered for, as the receipt form shows it (item 18).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct LineSuggestion {
+    /// The suggestion.
+    pub id: SuggestionId,
+    /// What the reader asked for.
+    pub title: String,
+    /// Its status now.
+    pub status: SuggestionStatus,
+    /// The reader who made it, while the record has one.
+    pub reader: Option<WorklistPatron>,
+}
+
+/// The default of `[acquisitions] received_item_status`.
+const fn available() -> ItemStatusChange {
+    ItemStatusChange::Available
+}
+
+/// One of a line's Items still on order, as the receipt form lists it (item 16).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct OrderedItem {
+    /// The Item.
+    pub id: ItemId,
+    /// Its barcode, if it has one.
+    pub barcode: Option<String>,
+    /// Its home library's name.
+    pub library: String,
+}
+
+/// The Items a receipt of `copies` moves, out of `on_order`, the line's Items still on
+/// order: those `ticked`, each once, which must be as many as the copies received, or
+/// all of them when the line has fewer Items than that (item 16; Koha's `orderreceive.tt`
+/// counts the boxes ticked as the copies received).
+///
+/// # Errors
+/// [`InvoiceChangeRefusal::ItemNotOnLine`] for an Item that is not in `on_order`, and
+/// [`InvoiceChangeRefusal::ItemsTicked`] when the count differs.
+pub fn ticked_items(
+    on_order: &[ItemId],
+    ticked: &[ItemId],
+    copies: u16,
+) -> Result<BTreeSet<ItemId>, InvoiceChangeRefusal> {
+    let mut chosen = BTreeSet::new();
+    for item in ticked {
+        if !on_order.contains(item) {
+            return Err(InvoiceChangeRefusal::ItemNotOnLine(*item));
+        }
+        chosen.insert(*item);
+    }
+    let count = |n: usize| u32::try_from(n).unwrap_or(u32::MAX);
+    let wanted = count(on_order.len()).min(u32::from(copies));
+    if count(chosen.len()) == wanted {
+        Ok(chosen)
+    } else {
+        Err(InvoiceChangeRefusal::ItemsTicked {
+            ticked: count(chosen.len()),
+            wanted,
+        })
+    }
 }
 
 /// What a receipt did (item 12).
@@ -84,11 +184,41 @@ pub struct Received {
     pub split: Option<LineId>,
 }
 
+/// Undoing the receipt of a received line (item 20; Koha: `CancelReceipt`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ReceiptUndo {
+    /// The received line.
+    pub line: LineId,
+    /// The line's version the person read.
+    pub line_version: i64,
+    /// When the library makes Items, for a basket that does not say (Koha:
+    /// `AcqCreateItem`): the Items of a line whose basket makes them on receiving are
+    /// deleted.
+    pub library: ItemsMade,
+    /// What happens to the not-for-loan number of the line's other Items (`[acquisitions]
+    /// undone_receipt_item_status`).
+    pub item_status: ItemStatusChange,
+    /// How the library rounds prices, for the tax values computed again.
+    pub rounding: PriceRounding,
+}
+
+/// What undoing a receipt did (item 20).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Undone {
+    /// The line that awaits the copies now: the line itself, or the one it was split
+    /// from, which it was merged back into.
+    pub awaiting: LineId,
+    /// Whether the received line was deleted, merged back into its parent.
+    pub merged: bool,
+}
+
 /// A line received on an invoice, as the invoice's page lists it (invoices item 9).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct InvoiceLine {
     /// The line.
     pub line: LineId,
+    /// Its version, sent back to undo its receipt (item 20).
+    pub row_version: i64,
     /// The line it was split from, when a receipt split one (item 12).
     pub parent: Option<LineId>,
     /// Its basket.
@@ -152,6 +282,38 @@ pub fn invoice_line_totals(lines: &[InvoiceLine], rounding: PriceRounding) -> Ba
     basket_totals(&sums, rounding)
 }
 
+/// A line of the vendor's that waits to be received, as the receiving page lists it
+/// (items 11 and 19; Koha: `parcel.pl`, "Pending orders").
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct AwaitingLine {
+    /// When its basket makes Items, none for the library's moment (item 17).
+    pub items_made: Option<ItemsMade>,
+    /// The line.
+    pub line: LineId,
+    /// Its version, which the receipt form sends back.
+    pub row_version: i64,
+    /// Its basket.
+    pub basket: BasketId,
+    /// The basket's name.
+    pub basket_name: String,
+    /// The record bought.
+    pub instance: Option<InstanceId>,
+    /// The record's title.
+    pub title: String,
+    /// The record's first ISBN, for the filter.
+    pub isbn: Option<String>,
+    /// The fund's code.
+    pub fund_code: String,
+    /// The copies ordered.
+    pub quantity: i64,
+    /// The copies received so far.
+    pub received: i64,
+    /// The estimated cost of one copy, with and without tax.
+    pub estimated: Taxed,
+    /// Whether its basket is standing (item 15).
+    pub standing: bool,
+}
+
 /// What an invoice holds, as the vendor's list of shipments shows it (item 19).
 ///
 /// Koha: `C4::Acquisition::GetInvoices`, `receivedbiblios` and `receiveditems`.
@@ -177,6 +339,7 @@ mod tests {
     fn line(quantity: i64, unit: &str, estimated: &str, rate: i64, tax: &str) -> InvoiceLine {
         InvoiceLine {
             line: LineId(1),
+            row_version: 1,
             parent: None,
             basket: BasketId(1),
             basket_name: "Cesta".to_owned(),
@@ -232,5 +395,27 @@ mod tests {
         let mut standing = line(1, "20", "20", 0, "0");
         standing.received = 4;
         assert_eq!(standing.sum().quantity, 1);
+    }
+
+    #[test]
+    fn the_items_ticked_are_as_many_as_the_copies_or_all_the_line_has() {
+        let on_order = [ItemId(4), ItemId(5), ItemId(6)];
+        let two = ticked_items(&on_order, &[ItemId(6), ItemId(4), ItemId(6)], 2).unwrap();
+        assert_eq!(two.into_iter().collect::<Vec<_>>(), [ItemId(4), ItemId(6)]);
+        assert_eq!(
+            ticked_items(&on_order, &[ItemId(4)], 2),
+            Err(InvoiceChangeRefusal::ItemsTicked {
+                ticked: 1,
+                wanted: 2
+            })
+        );
+        // Five copies came for a line with three Items: all three move.
+        assert_eq!(ticked_items(&on_order, &on_order, 5).unwrap().len(), 3);
+        assert_eq!(
+            ticked_items(&on_order, &[ItemId(9)], 1),
+            Err(InvoiceChangeRefusal::ItemNotOnLine(ItemId(9)))
+        );
+        // A line without Items ticks none.
+        assert!(ticked_items(&[], &[], 3).unwrap().is_empty());
     }
 }
