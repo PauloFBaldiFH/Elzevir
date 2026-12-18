@@ -177,14 +177,35 @@ fn live_navigation_preserves_compact_installation_guidance() {
     use elzevir_panel::{Inspection, InstallationIssue};
     for lang in ["en", "pt-BR"] {
         let m = Messages::new(lang).unwrap();
-        for (issue, reason) in [
-            (InstallationIssue::Unavailable, "inspect-unknown"),
-            (InstallationIssue::InvalidConfig, "inspect-config"),
-            (InstallationIssue::MissingDatabase, "inspect-no-db"),
+        for (issue, reason, label, path) in [
+            (
+                InstallationIssue::New,
+                "inspect-new",
+                "desk-data",
+                "/library",
+            ),
+            (
+                InstallationIssue::Unavailable,
+                "inspect-unknown",
+                "inspect-path",
+                "/library/data",
+            ),
+            (
+                InstallationIssue::InvalidConfig,
+                "inspect-config",
+                "inspect-config-path",
+                "/library/server.toml",
+            ),
+            (
+                InstallationIssue::MissingDatabase,
+                "inspect-no-db",
+                "inspect-db-path",
+                "/library/elzevir.db",
+            ),
         ] {
             let mut panel = connected();
             panel.inspection = Some(Inspection {
-                location: "/library/data".into(),
+                location: path.into(),
                 issue,
                 running: false,
                 administrator: None,
@@ -193,7 +214,8 @@ fn live_navigation_preserves_compact_installation_guidance() {
                 let screen = sized_screen(&panel, lang, 80, h);
                 let compact = screen.split_whitespace().collect::<Vec<_>>().join(" ");
                 assert!(compact.contains(&m.get(reason)), "{screen}");
-                assert!(compact.contains("/library/data"), "{screen}");
+                assert!(compact.contains(&m.get(label)), "{screen}");
+                assert!(compact.contains(path), "{screen}");
                 panel.scroll = 2;
                 let scrolled = sized_screen(&panel, lang, 80, h);
                 assert_eq!(screen.lines().nth(1), scrolled.lines().nth(1));

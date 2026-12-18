@@ -863,8 +863,17 @@ fn welcome(page: &mut Page<'_, '_>, r: Rect, issue: &Inspection) {
             visible,
         );
     }
-    page.label(slice(inner, 5, 1), "desk-data", strong(theme::MUTED));
-    page.line(slice(inner, 6, 1), Line::from(text(&issue.location)));
+    let location = text(&issue.location);
+    if !location.is_empty() {
+        let label = match issue.issue {
+            New | Legacy => "desk-data",
+            InvalidConfig => "inspect-config-path",
+            MissingDatabase | MissingAdministrator => "inspect-db-path",
+            Unavailable => "inspect-path",
+        };
+        page.label(slice(inner, 5, 1), label, strong(theme::MUTED));
+        page.line(slice(inner, 6, 1), Line::from(location));
+    }
     let (key, action) = if issue.issue == New {
         ("inspect-create", Action::Launch(Intent::Setup))
     } else if issue.running {

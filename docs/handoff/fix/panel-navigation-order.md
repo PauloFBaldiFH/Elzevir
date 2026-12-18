@@ -10,6 +10,8 @@ Compared the overview, access, backup and general views with Section::ALL and th
 
 Before implementation, both new rendering tests and the live PTY check failed on the original navigation order and clipped inspection text. The shared live section row, backup context and wrapped inspection guidance are implemented. The 79 panel tests passed. Reviewed the updated tab rows and menu geometry. The terminal exercise passed the click, number, focus and context checks.
 
+The live exercise also confirmed restore, export without overwrite, local scheduling, service loss and HTTP checks. The invalid configuration screen labeled a file as a library folder. Reproduced it with a malformed TOML, added inspection labels based on the typed diagnosis and extended the first-use fixture.
+
 ## Next
 
 Recheck the final workspace and PTY tests, remove this file and mark #1163 ready.

@@ -71,5 +71,7 @@ opens the center itself. Text fields and the provider
 filter retain their input shortcuts.
 
 At 80 columns the overview wraps the complete installation issue above the
-data directory and actions. Scrolling keeps the section row fixed and
-clips messages to the same viewport as the rest of the content.
+path and actions. Identify a configuration file, database file or folder
+from the startup diagnosis. Use a generic label for an ambiguous path and
+show no path label if the location is missing. Scrolling keeps the
+section row fixed and clips messages to the same viewport as the rest of the content.
