@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The invoice pages through the running server (docs/specs/acquisitions/receiving.md,
-//! items 1 to 5 and 9).
+//! items 1 to 5, 9 and 10).
 #![expect(
     clippy::unwrap_used,
     clippy::panic,
@@ -364,6 +364,21 @@ fn listed_and_filtered(address: SocketAddr, clerk: &str, vendor: VendorId) {
     );
     let closed = get(address, clerk, &format!("{LIST}?situacao=fechadas"));
     assert!(body(&closed).contains("No invoice found."));
+    // Words go to the acquisitions index: the vendor's name finds both, once indexed.
+    let found = searched(address, clerk, "busca=ficticia", "2 invoices found.");
+    assert!(found.contains("value=\"ficticia\""), "{found}");
+    let numbered = get(address, clerk, &format!("{LIST}?busca=NF+100"));
+    assert!(
+        body(&numbered).contains("2 invoices found."),
+        "{}",
+        body(&numbered)
+    );
+    let missing = get(address, clerk, &format!("{LIST}?busca=Mares"));
+    assert!(
+        body(&missing).contains("No invoice found."),
+        "{}",
+        body(&missing)
+    );
 
     // The vendor list counts them, and the vendor's page links them.
     let keeper = sign_in(address, "fornecedores");
@@ -379,6 +394,24 @@ fn listed_and_filtered(address: SocketAddr, clerk: &str, vendor: VendorId) {
         "{}",
         body(&page)
     );
+}
+
+/// The invoice list's answer to `query`, once the acquisitions index shows `expected`.
+fn searched(address: SocketAddr, clerk: &str, query: &str, expected: &str) -> String {
+    let deadline = Instant::now() + Duration::from_mins(1);
+    loop {
+        let found = get(address, clerk, &format!("{LIST}?{query}"));
+        assert_status(&found, 200);
+        let page = body(&found).to_owned();
+        if page.contains(expected) {
+            return page;
+        }
+        assert!(
+            Instant::now() < deadline,
+            "{query} never found {expected}: {page}"
+        );
+        std::thread::sleep(Duration::from_millis(50));
+    }
 }
 
 /// Closing; reopening needs `reopen_invoices`; a stale form is refused.

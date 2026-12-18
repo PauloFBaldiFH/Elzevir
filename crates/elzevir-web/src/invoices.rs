@@ -224,6 +224,9 @@ pub(crate) struct ListParams {
     cobranca_ate: String,
     #[serde(default, skip_serializing_if = "String::is_empty")]
     situacao: String,
+    /// Words of the number, the vendor or the records received (receiving item 10).
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    busca: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pagina: Option<usize>,
     #[serde(default, skip_serializing)]
@@ -250,7 +253,14 @@ impl ListParams {
                 "fechadas" => Some(false),
                 _ => None,
             },
+            found: None,
         }
+    }
+
+    /// The words typed for the index, none when empty; at most 200 characters.
+    fn words(&self) -> Option<String> {
+        let words: String = self.busca.trim().chars().take(200).collect();
+        (!words.is_empty()).then_some(words)
     }
 
     /// The list's address with these filters, on page `page` (from 1).
@@ -275,7 +285,17 @@ pub(crate) async fn list(
         Ok(opened) => opened,
         Err(response) => return *response,
     };
-    let filter = params.filter();
+    let mut filter = params.filter();
+    if let Some(words) = params.words() {
+        // Without the acquisitions index, words find nothing rather than everything.
+        filter.found = Some(match state.acquisitions.clone() {
+            Some(index) => match blocking(move || index.find_invoices(&words)).await {
+                Ok(found) => found,
+                Err(response) => return *response,
+            },
+            None => Vec::new(),
+        });
+    }
     let page = params.pagina.unwrap_or(1).max(1);
     let invoices = Arc::clone(&opened.invoices);
     let asked = filter.clone();
@@ -378,6 +398,7 @@ fn filter_view(
     InvoiceFilterView {
         vendors: vendor_choices(t.get("invoices-any-vendor"), vendors, chosen),
         number: params.numero.clone(),
+        words: params.busca.clone(),
         shipped_from: params.envio_de.clone(),
         shipped_to: params.envio_ate.clone(),
         billed_from: params.cobranca_de.clone(),

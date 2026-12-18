@@ -11,6 +11,7 @@
 <form class="currency-form invoice-filter" method="get" action="/equipe/aquisicao/notas-fiscais" role="search" aria-label="{{ t.get("invoices-filter") }}">
   <div class="currency-fields vendor-fields">
     <label class="currency-field"><span>{{ t.get("invoice-vendor") }}</span><select name="fornecedor">{% for choice in filter.vendors %}<option value="{{ choice.value }}"{% if choice.selected %} selected{% endif %}>{{ choice.label }}</option>{% endfor %}</select></label>
+    <label class="currency-field"><span>{{ t.get("invoices-words") }}</span><input type="search" name="busca" value="{{ filter.words }}" maxlength="200" autocomplete="off" aria-describedby="invoices-words-hint"><span class="receive-field-hint" id="invoices-words-hint">{{ t.get("invoices-words-hint") }}</span></label>
     <label class="currency-field"><span>{{ t.get("invoice-number") }}</span><input type="search" name="numero" value="{{ filter.number }}" maxlength="100" autocomplete="off"></label>
     <label class="currency-field"><span>{{ t.get("invoices-shipped-from") }}</span><input type="date" name="envio_de" value="{{ filter.shipped_from }}"></label>
     <label class="currency-field"><span>{{ t.get("invoices-shipped-to") }}</span><input type="date" name="envio_ate" value="{{ filter.shipped_to }}"></label>

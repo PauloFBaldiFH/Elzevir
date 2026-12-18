@@ -1003,6 +1003,7 @@ const MIGRATIONS: &[&str] = &[
     "CREATE INDEX IF NOT EXISTS work_relations_by_kind ON work_relations(work_id, kind);",
     include_str!("order_line_receipts.sql"),
     include_str!("basket_groups.sql"),
+    include_str!("invoice_index.sql"),
 ];
 
 /// The migration that creates `match_keys`.

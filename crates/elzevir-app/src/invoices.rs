@@ -347,6 +347,9 @@ pub struct InvoiceFilter {
     pub billed: DayRange,
     /// Only open invoices (`Some(true)`) or only closed ones (`Some(false)`).
     pub open: Option<bool>,
+    /// Only these invoices: those the acquisitions index found for the words typed
+    /// (receiving item 10); `None` when no words were typed.
+    pub found: Option<Vec<InvoiceId>>,
 }
 
 /// One page of the invoice list.

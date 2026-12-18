@@ -62,6 +62,10 @@ impl AcquisitionIndex for KeptIndex {
     fn find_lines(&self, _: &LineQuery) -> Result<Vec<LineId>, SearchError> {
         Ok(Vec::new())
     }
+
+    fn find_invoices(&self, _: &str) -> Result<Vec<elzevir_app::invoices::InvoiceId>, SearchError> {
+        Ok(Vec::new())
+    }
 }
 
 impl KeptIndex {
