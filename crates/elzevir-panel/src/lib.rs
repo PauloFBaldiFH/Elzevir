@@ -61,7 +61,7 @@ pub use operations::{
     BackupArtifact, BackupFormat, DailyRun, Form, Job, LocalBackup, Operation, Operations,
     PlanAttempt, RestoreReview, ServerAction, WebdavAttempt, WebdavRecovery,
 };
-pub use runtime::{inspect_installation, run, run_live, run_live_until};
+pub use runtime::{InitialPage, inspect_installation, run, run_live, run_live_at, run_live_until};
 pub use view::draw;
 
 use ratatui::crossterm::event::{
@@ -329,6 +329,16 @@ impl Panel {
     fn dismiss(&mut self) {
         if !self.palette
             && self.section == Section::Backup
+            && self
+                .inspection
+                .as_ref()
+                .is_some_and(Inspection::can_prepare_restore)
+        {
+            self.select(Section::Dashboard);
+            return;
+        }
+        if !self.palette
+            && self.section == Section::Backup
             && matches!(
                 self.backups.page,
                 BackupPage::Schedules
@@ -574,6 +584,9 @@ impl Panel {
         }
         if self.section == Section::Dashboard {
             self.select(Section::Settings);
+        } else if self.section == Section::Backup && inspection.can_prepare_restore() {
+            self.inspection_action = Some(InspectionAction::PrepareRestore);
+            self.quit = true;
         } else if self.section == Section::Settings {
             self.inspection_action = if inspection.issue == InstallationIssue::New {
                 Some(InspectionAction::Create)
