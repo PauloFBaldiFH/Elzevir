@@ -10,16 +10,16 @@ reviewed pages with tests.
 
 ## Done
 
-- ADR 0020 drafted as `proposed` (this branch, first commit).
+- ADR 0020 proposed in PR #1166 (6d01f26a6); Paulo approved it on
+  2026-12-18 ("Aprovo" in the main chat), so its status is accepted.
 
 ## Next
 
-1. Wait for Paulo's approval of ADR 0020 (a merge alone is not approval).
-2. Spec: "Writing patrons" in `docs/specs/catalog/import-recipe.md`.
-3. Recipe version 4 parse, canonical form and rehearsal (no values).
-4. Paged write through `elzevir-store/src/patron_import.rs`, with
+1. Spec: "Writing patrons" in `docs/specs/catalog/import-recipe.md`.
+2. Recipe version 4 parse, canonical form and rehearsal (no values).
+3. Paged write through `elzevir-store/src/patron_import.rs`, with
    `matched`, `differs` and refused rows per page.
-5. CLI, then Staff (patrons permission only), then thesaurus proposals.
+4. CLI, then Staff (patrons permission only), then thesaurus proposals.
 
 ## Decisions
 

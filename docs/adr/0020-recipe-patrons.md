@@ -1,9 +1,9 @@
 # ADR 0020: Patrons from an import recipe
 
-- **Status:** proposed on 2026-12-18 for roadmap step 4n, increment 3.
-  Nothing is implemented until Paulo approves it.
+- **Status:** accepted by Paulo on 2026-12-18 for roadmap step 4n,
+  increment 3 (proposed the same day in PR #1166).
 - **Specification:** [executable import recipe](../specs/catalog/import-recipe.md)
-  gets a section "Writing patrons" after approval;
+  gets a section "Writing patrons";
   [patron import by source](../specs/circulation/patron-import.md) stays the
   contract of the writer this ADR reuses.
 - **Basis:** [ADR 0015](0015-executable-import-recipe.md) to
