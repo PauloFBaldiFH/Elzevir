@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The form that receives one order line into an invoice
-//! (docs/specs/acquisitions/receiving.md, items 12 to 16 and 19; Koha: `orderreceive.pl`,
+//! (docs/specs/acquisitions/receiving.md, items 12 to 17 and 19; Koha: `orderreceive.pl`,
 //! `finishreceive.pl`).
 
 use std::sync::Arc;
@@ -9,16 +9,20 @@ use axum::Form;
 use axum::extract::{Path, State};
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Redirect, Response};
+use elzevir_app::catalog::CodeLists;
 use elzevir_app::invoices::{InvoiceCommand, InvoiceId, InvoiceOutput, StoredInvoice};
+use elzevir_app::order_line_items::OrderItems;
 use elzevir_app::order_lines::{LineId, StoredLine};
 use elzevir_app::order_receipts::{LineReceipt, OrderedItem, ReceiptPrice};
 use elzevir_app::staff::Permission;
 use elzevir_domain::acquisitions::amount::Amount;
+use elzevir_domain::acquisitions::basket::ItemsMade;
 use elzevir_domain::acquisitions::currency::{CurrencyCode, CurrencyState};
 use elzevir_domain::acquisitions::fund::FundId;
 use elzevir_domain::acquisitions::rate::TaxRate;
 use elzevir_domain::acquisitions::receipt::ItemStatusChange;
 use elzevir_domain::acquisitions::receiving_price::offered_price;
+use elzevir_domain::barcode::AutoBarcode;
 use elzevir_domain::catalog::ItemId;
 use elzevir_web_templates::{BasketChoice, BasketFact, I18n, StaffReceipt};
 use jiff::civil::Date;
@@ -29,6 +33,7 @@ use crate::budgets::{amount_field, amount_text, decimal_mark};
 use crate::circulation::refused;
 use crate::invoice_receiving::{receiver, receiving_page};
 use crate::invoices::{Opened, open_to_post, read, refused_field, send};
+use crate::order_line_items::{self, ItemsTyped};
 use crate::render;
 use crate::serials::patterns::today;
 use crate::suggestion_cost::fund_groups;
@@ -50,6 +55,8 @@ pub(crate) struct Posted {
     nota: String,
     /// The Items ticked, as posted (item 16).
     itens: Vec<String>,
+    /// The fields of the Items made on receiving, as posted (item 17).
+    new_items: ItemsTyped,
 }
 
 impl Posted {
@@ -71,7 +78,10 @@ impl Posted {
                 "reposicao" => posted.reposicao = value,
                 "nota" => posted.nota = value,
                 "item" => posted.itens.push(value),
-                _ => {}
+                // Any other field is one of the new Items' or ignored.
+                other => {
+                    posted.new_items.read(other, &value);
+                }
             }
         }
         posted
@@ -89,6 +99,9 @@ struct Read {
     currencies: Vec<(CurrencyCode, bool)>,
     /// The line's Items still on order (item 16).
     items: Vec<OrderedItem>,
+    /// The catalog's places and the barcode format, when the basket makes the Items on
+    /// receiving (item 17).
+    makes_items: Option<(CodeLists, AutoBarcode)>,
 }
 
 /// Reads invoice `id` and line `line`; a line that is not one of the invoice's vendor's
@@ -103,12 +116,20 @@ async fn read_both(
     let not_found = || Box::new(StatusCode::NOT_FOUND.into_response());
     let invoices = Arc::clone(&opened.invoices);
     let vendor = invoice.vendor;
-    let standing = blocking(move || invoices.awaiting_lines(vendor))
+    let awaiting = blocking(move || invoices.awaiting_lines(vendor))
         .await?
         .into_iter()
         .find(|awaiting| awaiting.line == line)
-        .ok_or_else(not_found)?
-        .standing;
+        .ok_or_else(not_found)?;
+    let standing = awaiting.standing;
+    let makes_items =
+        if awaiting.items_made.unwrap_or(state.inner.config.items_made) == ItemsMade::Receiving {
+            let catalog = Arc::clone(&state.inner.opac.catalog);
+            let codes = blocking(move || catalog.codes()).await?;
+            Some((codes, crate::catalog_settings::auto_barcode(state).await?))
+        } else {
+            None
+        };
     let lines = state.order_lines.clone().ok_or_else(not_found)?;
     let stored = blocking(move || lines.line(line))
         .await?
@@ -139,6 +160,7 @@ async fn read_both(
         standing,
         currencies,
         items,
+        makes_items,
     })
 }
 
@@ -287,6 +309,9 @@ async fn page(
         replacement: posted.reposicao.clone(),
         note: posted.nota.clone(),
         items: item_boxes(t, read, posted),
+        made: read.makes_items.as_ref().map(|(codes, auto_barcode)| {
+            order_line_items::fields(t, codes, &posted.new_items, (0, None), *auto_barcode)
+        }),
         refused_field: refusal
             .map(|(field, _)| field)
             .unwrap_or_default()
@@ -317,14 +342,20 @@ pub(crate) async fn show(
 }
 
 /// What the form typed, or the field it cannot read and the Fluent key that says why.
+/// The library's rules a receipt carries.
+struct Rules {
+    rounding: elzevir_domain::acquisitions::totals::PriceRounding,
+    /// `[acquisitions] received_item_status` (item 16).
+    item_status: ItemStatusChange,
+    /// `[acquisitions] create_items` (item 17).
+    items_made: ItemsMade,
+}
+
 fn receipt(
     t: &I18n,
     read: &Read,
     posted: &Posted,
-    rules: (
-        elzevir_domain::acquisitions::totals::PriceRounding,
-        ItemStatusChange,
-    ),
+    rules: &Rules,
 ) -> Result<LineReceipt, (&'static str, &'static str)> {
     let mark = decimal_mark(t);
     let copies = posted
@@ -376,14 +407,24 @@ fn receipt(
         tax_rate,
         replacement,
         note: posted.nota.clone(),
-        rounding: rules.0,
+        rounding: rules.rounding,
         items: posted
             .itens
             .iter()
             .map(|item| item.trim().parse::<i64>().map(ItemId))
             .collect::<Result<_, _>>()
             .map_err(|_| ("items", "receipt-error-item-not-on-line"))?,
-        item_status: rules.1,
+        item_status: rules.item_status,
+        made: OrderItems::Checked {
+            library: rules.items_made,
+            copies: match &read.makes_items {
+                Some((_, auto_barcode)) => posted
+                    .new_items
+                    .copies(*auto_barcode, received_on)
+                    .map_err(|field| (field, "receipt-items-missing"))?,
+                None => None,
+            },
+        },
     })
 }
 
@@ -405,15 +446,16 @@ pub(crate) async fn receive(
         Err(response) => return *response,
     };
     let t = &state.inner.i18n;
-    let rules = (
-        state.inner.config.fund_values.rounding,
-        state.inner.config.receipt_item_statuses.received,
-    );
-    let typed = match receipt(t, &read, &posted, rules) {
+    let rules = Rules {
+        rounding: state.inner.config.fund_values.rounding,
+        item_status: state.inner.config.receipt_item_statuses.received,
+        items_made: state.inner.config.items_made,
+    };
+    let typed = match receipt(t, &read, &posted, &rules) {
         Ok(typed) => typed,
         Err(problem) => return page(&state, &opened, &read, &posted, Some(problem)).await,
     };
-    match send(&opened, InvoiceCommand::Receive(typed)).await {
+    match send(&opened, InvoiceCommand::Receive(Box::new(typed))).await {
         Ok(Ok(InvoiceOutput::Received(_))) => {
             Redirect::to(&format!("{}?recebida=1", receiving_page(read.invoice.id))).into_response()
         }

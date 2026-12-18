@@ -98,7 +98,7 @@ pub enum InvoiceCommand {
     AdjustmentReason(AdjustmentReasonChange),
     /// Receives copies of an order line into an open invoice (items 11 to 15; Koha:
     /// `ModReceiveOrder`, `finishreceive.pl`).
-    Receive(crate::order_receipts::LineReceipt),
+    Receive(Box<crate::order_receipts::LineReceipt>),
 }
 
 impl InvoiceCommand {
@@ -238,6 +238,9 @@ pub enum InvoiceChangeRefusal {
     /// An Item ticked is not one of the line's Items still on order (item 16).
     #[error("item {} is not on order on this line", .0.0)]
     ItemNotOnLine(elzevir_domain::catalog::ItemId),
+    /// The Items made on receiving are refused (item 17).
+    #[error("the Items made on receiving are refused: {0:?}")]
+    Items(crate::order_line_items::ItemsRefusal),
 }
 
 impl InvoiceChangeRefusal {
@@ -272,6 +275,9 @@ impl InvoiceChangeRefusal {
             Self::NotForeign => "receipt-error-not-foreign",
             Self::ItemsTicked { .. } => "receipt-error-items-ticked",
             Self::ItemNotOnLine(_) => "receipt-error-item-not-on-line",
+            Self::Items(crate::order_line_items::ItemsRefusal::Missing) => "receipt-items-missing",
+            Self::Items(crate::order_line_items::ItemsRefusal::NotNow) => "receipt-items-not-now",
+            Self::Items(refusal) => refusal.message_key(),
         }
     }
 }

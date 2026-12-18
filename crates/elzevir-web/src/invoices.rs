@@ -534,6 +534,7 @@ pub(crate) const fn refused_field(refusal: InvoiceChangeRefusal) -> &'static str
         InvoiceChangeRefusal::ItemsTicked { .. } | InvoiceChangeRefusal::ItemNotOnLine(_) => {
             "items"
         }
+        InvoiceChangeRefusal::Items(refusal) => crate::order_line_items::refused_field(refusal),
     }
 }
 

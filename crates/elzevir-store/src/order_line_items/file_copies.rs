@@ -4,14 +4,14 @@
 
 use elzevir_app::codes::CodeTable;
 use elzevir_app::item_list::MAX_FIELD_CHARS;
-use elzevir_app::order_line_items::{FileCopies, FileCopy, ItemsRefusal};
+use elzevir_app::order_line_items::{FileCopies, FileCopy, ItemsRefusal, ON_ORDER};
 use elzevir_app::order_lines::LineId;
 use elzevir_app::serial_items::{ItemsProblem, ItemsText};
 use elzevir_domain::barcode_format::AutomaticRefusal;
 use elzevir_domain::catalog::{BranchId, InstanceId};
 use rusqlite::Connection;
 
-use super::{Checked, OnOrder, link, on_order, refused, storage, taken};
+use super::{Checked, OnOrder, item_data, link, refused, storage, taken};
 use crate::automatic_barcodes::AutomaticRun;
 use crate::catalog::{Places, insert_item};
 use crate::places::{self, Coded};
@@ -49,13 +49,14 @@ pub(super) fn make(
         {
             return Err(refused(ItemsRefusal::BarcodeTaken));
         }
-        let item = on_order(OnOrder {
+        let item = item_data(OnOrder {
             barcode,
             inventory_number: None,
             call_number: text(copy.call_number.as_deref()).map(str::to_owned),
             copy_number: text(copy.copy_number.as_deref()).map(str::to_owned),
             price: copy.price,
             acquired_on: copies.acquired_on,
+            status: ON_ORDER,
         });
         let item = insert_item(connection, instance, &item, &places)?;
         link(connection, item, line)?;

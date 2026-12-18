@@ -17,6 +17,8 @@ use elzevir_app::invoices::{
     InvoiceChangeRefusal, InvoiceCommand, InvoiceHeader, InvoiceId, InvoiceOutput, Invoices,
     InvoicesError,
 };
+use elzevir_app::items::ItemFields;
+use elzevir_app::order_line_items::{ItemsRefusal, LineCopies, OrderItems};
 use elzevir_app::order_lines::LineId;
 use elzevir_app::order_receipts::{
     LineReceipt, ReceiptCount, ReceiptPrice, Received, invoice_line_totals,
@@ -24,6 +26,7 @@ use elzevir_app::order_receipts::{
 use elzevir_app::staff::{Permission, StaffId};
 use elzevir_app::vendors::{VendorCommand, VendorId, VendorOutput, Vendors};
 use elzevir_domain::acquisitions::amount::{Amount, DecimalMark};
+use elzevir_domain::acquisitions::basket::ItemsMade;
 use elzevir_domain::acquisitions::currency::CurrencyCode;
 use elzevir_domain::acquisitions::fund::FundId;
 use elzevir_domain::acquisitions::purchasing::Purchasing;
@@ -31,7 +34,8 @@ use elzevir_domain::acquisitions::rate::TaxRate;
 use elzevir_domain::acquisitions::receipt::{ItemStatusChange, ReceiptRefusal};
 use elzevir_domain::acquisitions::totals::{Balance, PriceRounding};
 use elzevir_domain::acquisitions::vendor::Vendor;
-use elzevir_domain::catalog::ItemId;
+use elzevir_domain::barcode::AutoBarcode;
+use elzevir_domain::catalog::{BranchId, ItemId, PolicyId};
 use elzevir_store::{ElzevirHandler, ElzevirStore, StoreConfig};
 use jiff::civil::date;
 use rusqlite::Connection;
@@ -110,7 +114,7 @@ impl Library {
 
     fn receive(&self, receipt: LineReceipt) -> Result<InvoiceOutput, InvoicesError> {
         self.store
-            .change_invoices(self.receiver, InvoiceCommand::Receive(receipt))
+            .change_invoices(self.receiver, InvoiceCommand::Receive(Box::new(receipt)))
     }
 
     fn received(&self, receipt: LineReceipt) -> Received {
@@ -260,6 +264,7 @@ fn receipt(line: i64, line_version: i64, copies: u16, price: &str) -> LineReceip
         rounding: PriceRounding::Exact,
         items: Vec::new(),
         item_status: ItemStatusChange::Available,
+        made: OrderItems::Unchecked,
     }
 }
 
@@ -794,4 +799,109 @@ fn the_items_ticked_move_with_the_copies_received_and_take_the_prices() {
     );
     assert_eq!(library.item(21), kept);
     assert_eq!(library.item(23), kept);
+}
+
+fn copies(barcode: Option<&str>) -> LineCopies {
+    LineCopies {
+        fields: ItemFields {
+            barcode: barcode.map(str::to_owned),
+            inventory_number: None,
+            home_branch: BranchId(1),
+            holding_branch: BranchId(1),
+            policy: PolicyId(1),
+            call_number: Some("869.3 R".to_owned()),
+            location: None,
+            collection: None,
+            copy_number: None,
+            price: None,
+        },
+        auto_barcode: AutoBarcode::Off,
+        acquired_on: date(2027, 1, 5),
+    }
+}
+
+#[test]
+fn a_basket_that_makes_items_on_receiving_makes_one_per_copy_received() {
+    let library = library();
+    library
+        .connection()
+        .execute_batch(&format!(
+            "INSERT INTO branches (id, name) VALUES (1, 'Central');
+             INSERT INTO circulation_policies (id, name) VALUES (1, 'Empréstimo');
+             INSERT INTO baskets (id, vendor_id, name, created_on, closed_on, standing,
+                 items_made)
+                 VALUES (4, {alfa}, 'Cesta no recebimento', '2027-01-02', '2027-01-03', 0,
+                     'receiving');",
+            alfa = library.alfa.0
+        ))
+        .unwrap();
+    library.line(1, 4, 3, false);
+    library.line(2, 1, 3, false);
+    let made = |library_moment, fields| OrderItems::Checked {
+        library: library_moment,
+        copies: fields,
+    };
+    let refusal = |line, version, items| {
+        library.receive(LineReceipt {
+            made: items,
+            ..receipt(line, version, 2, "29.99")
+        })
+    };
+    let items = |refusal| Err(InvoicesError::Refused(InvoiceChangeRefusal::Items(refusal)));
+    // The basket makes them on receiving: the fields are needed.
+    assert_eq!(
+        refusal(1, 1, made(ItemsMade::Ordering, None)),
+        items(ItemsRefusal::Missing)
+    );
+    // Basket 1 follows the library, which makes them on ordering: no fields then.
+    assert_eq!(
+        refusal(2, 1, made(ItemsMade::Ordering, Some(copies(None)))),
+        items(ItemsRefusal::NotNow)
+    );
+    let received = library.received(LineReceipt {
+        made: made(ItemsMade::Ordering, Some(copies(Some("R100")))),
+        ..receipt(1, 1, 2, "29.99")
+    });
+    let split = received.split.unwrap().0;
+    let found: Vec<(String, i64, i64, Option<i64>, String, String)> = library
+        .connection()
+        .prepare(
+            "SELECT i.barcode, o.line_id, i.not_for_loan, i.price_cents, i.acquired_on,
+                 i.call_number
+             FROM items i JOIN order_line_items o ON o.item_id = i.id ORDER BY i.id",
+        )
+        .unwrap()
+        .query_map([], |row| {
+            Ok((
+                row.get(0)?,
+                row.get(1)?,
+                row.get(2)?,
+                row.get(3)?,
+                row.get(4)?,
+                row.get(5)?,
+            ))
+        })
+        .unwrap()
+        .collect::<Result<_, _>>()
+        .unwrap();
+    let item = |barcode: &str| {
+        (
+            barcode.to_owned(),
+            split,
+            0,
+            Some(2_999),
+            "2027-01-05".to_owned(),
+            "869.3 R".to_owned(),
+        )
+    };
+    assert_eq!(found, [item("R100"), item("R101")]);
+    // A barcode another Item has refuses the receipt, and nothing is written.
+    assert_eq!(
+        library.receive(LineReceipt {
+            made: made(ItemsMade::Ordering, Some(copies(Some("R101")))),
+            ..receipt(1, library.version(1), 1, "29.99")
+        }),
+        items(ItemsRefusal::BarcodeTaken)
+    );
+    assert_eq!(library.stored(LineId(1))[..3], ["1", "0", "partial"]);
 }
