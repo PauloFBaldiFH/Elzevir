@@ -9,7 +9,7 @@ Task 11.6 is delivered in four parts, each a pull request of about 500 lines:
 - **11.6a1**: the rule that finds late lines as one pure function, the claims kept per line, the command that records a claim, and the new permission `receive` (items 1 to 4, 9 and 13). The permission comes here because it guards the late list and the claim, and the writer needs a command for each permission; task 11.5b reuses it for receiving.
 - **11.6a2**: the late orders page with its filters and totals, the expected delivery date changed by line, and the CSV export (items 5 to 8).
 - **11.6b**: the claim e-mail, its text, its sender, the claim button, and the claims on the line's page (items 10 to 12 and 14).
-- **11.6c**: the switch of `aqorders_claims`, `verify-koha`, and the proof on the oracle (items 15 and 16). It follows the switch of lines (task 11.4e), whose Koha numbers it needs, and receiving (task 11.5b), so that the proof includes partly received lines.
+- **11.6c**: the switch of `aqorders_claims`, `verify-koha`, and the proof on the oracle (items 15 and 16), in two parts: c1 records and replays the lists and claims (item 16), and c2 the switch and `verify-koha` (item 15) with its part of the proof. c2 follows the switch of lines (task 11.4e), whose Koha numbers it needs.
 
 ## 1. Behavior
 
@@ -58,6 +58,8 @@ Task 11.6 is delivered in four parts, each a pull request of about 500 lines:
     - the switch of those claims (item 15).
 
     The recording names the days as offsets from the day of the run, so Elzevir replays it on any day and must give the same lines, vendors, recipients and claims. Only one thread writes on the oracle at a time; if the oracle is off, the work stops until it is on.
+
+    The lists and claims are recorded in `crates/elzevir-store/tests/data/koha-late-orders-oracle.tsv` (made on 2026-12-18 with `tools/koha-parity/late_orders.pl`) and replayed by `late_orders_oracle.rs`, which matched. Koha listed, for every delay, the ordered and partly received lines of baskets closed that many days ago or earlier, whatever their expected date, and never the lines of the open or standing basket nor the new, complete or cancelled ones. With a window it took the line's own expected date when it had one and its basket's closing day plus the vendor's delivery time otherwise (plus 0 without one), with today as the last day when only the first was given. It offered every vendor with a late line, inactive and without a claims contact included. The e-mail went to the acquisitions primary claims contact with the other claims contacts in copy, in their order, skipping the contact that does not receive claims; the vendor without a claims contact was refused with `no_email`, an empty claim with `no_order_selected`, and neither recorded anything. Each claim recorded one row per line dated today, and the second claim of the same lines a second row. Without `AcquisitionsDefaultEmailAddress` and `AcquisitionsDefaultReplyTo` the e-mail came from the library's address, with no Reply-To. The switch of those claims (item 15) is recorded with it once the switch of lines (task 11.4e) is on `main`.
 
 ## 2. Edge cases
 
