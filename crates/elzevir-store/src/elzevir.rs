@@ -83,6 +83,9 @@ impl CommandHandler for ElzevirHandler {
         // And a vendor whose names or activity changed (docs/specs/acquisitions/vendors.md,
         // item 24).
         crate::vendor_index::announce(tx)?;
+        // And an order line whose basket, record, fund or status changed
+        // (docs/specs/acquisitions/orders.md, item 23).
+        crate::order_line_index::announce(tx)?;
         // And an agent or subject whose heading, variant forms or usage changed is
         // reindexed in the authorities' index (docs/specs/catalog/editing.md, item 63).
         crate::authority_index::announce(tx)?;
