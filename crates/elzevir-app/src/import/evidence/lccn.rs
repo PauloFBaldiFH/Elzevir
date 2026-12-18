@@ -71,26 +71,26 @@ pub(super) fn names(label: &str) -> bool {
 mod tests {
     use super::*;
 
-    fn reading(key: &str, hyphenated: bool) -> Option<Reading> {
-        Some(Reading {
+    fn reading(key: &str, hyphenated: bool) -> Reading {
+        Reading {
             key: key.to_owned(),
             hyphenated,
-        })
+        }
     }
 
     #[test]
     fn the_namespace_examples_normalize() {
         // The examples of the LCCN namespace page.
-        assert_eq!(read("n78-890351"), reading("n78890351", true));
-        assert_eq!(read("n78-89035"), reading("n78089035", true));
-        assert_eq!(read("n 78890351 "), reading("n78890351", false));
-        assert_eq!(read(" 85000002 "), reading("85000002", false));
-        assert_eq!(read("85-2 "), reading("85000002", false));
-        assert_eq!(read("2001-000002"), reading("2001000002", false));
+        assert_eq!(read("n78-890351"), Some(reading("n78890351", true)));
+        assert_eq!(read("n78-89035"), Some(reading("n78089035", true)));
+        assert_eq!(read("n 78890351 "), Some(reading("n78890351", false)));
+        assert_eq!(read(" 85000002 "), Some(reading("85000002", false)));
+        assert_eq!(read("85-2 "), Some(reading("85000002", false)));
+        assert_eq!(read("2001-000002"), Some(reading("2001000002", false)));
         // A year range of this century has the same shape, without weight.
-        assert_eq!(read("2003-2005"), reading("2003002005", false));
-        assert_eq!(read("75-425165//r75"), reading("75425165", true));
-        assert_eq!(read(" 79139101 /AC/r932"), reading("79139101", false));
+        assert_eq!(read("2003-2005"), Some(reading("2003002005", false)));
+        assert_eq!(read("75-425165//r75"), Some(reading("75425165", true)));
+        assert_eq!(read(" 79139101 /AC/r932"), Some(reading("79139101", false)));
     }
 
     #[test]

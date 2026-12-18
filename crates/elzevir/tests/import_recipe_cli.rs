@@ -287,10 +287,10 @@ fn written_as_given(rows: &str, target: &str, kind: i64, expected: &[(&str, &str
     staff_account(data, 7, &MIXED);
     let (batch, recipe) = staged_member(data, sources.path(), rows, target);
     let review = success(&write(data, "7", &batch, &recipe, &[]));
-    assert_eq!(review["review"]["counts"]["new"], 2);
-    assert_eq!(review["review"]["choice"]["rule"], Value::Null);
-    let stamp = review["stamp"].as_str().unwrap().to_owned();
-    success(&write(data, "7", &batch, &recipe, &["--approve", &stamp]));
+    assert_eq!(review.pointer("/review/counts/new"), Some(&json!(2)));
+    assert_eq!(review.pointer("/review/choice/rule"), Some(&Value::Null));
+    let stamp = review.pointer("/stamp").and_then(Value::as_str).unwrap();
+    success(&write(data, "7", &batch, &recipe, &["--approve", stamp]));
 
     let db = rusqlite::Connection::open(data.join("elzevir.db")).unwrap();
     let stored: Vec<String> = db
