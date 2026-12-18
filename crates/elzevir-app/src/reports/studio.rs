@@ -46,6 +46,8 @@ pub enum Predicate {
     HasAnyRelatedWork(String),
     /// Whether any outgoing link has one of the listed relationship codes.
     HasAnyRelationKind(String),
+    /// Whether any Instance of this Work has one of the listed identifier types.
+    HasInstanceWithIdentifierKind(String),
     /// Whether the Instance has any of the listed identifier types.
     HasAnyIdentifierKind(String),
     /// Target Work ID and relationship code required on one outgoing link.
@@ -99,6 +101,12 @@ impl Predicate {
                 source.inventory()?,
                 Membership::WorkLink,
                 &pair.join(", "),
+                operands,
+            )?,
+            Self::HasInstanceWithIdentifierKind(list) => MembershipOperand::sql(
+                source.inventory()?,
+                Membership::InstanceWithIdentifierKind,
+                list,
                 operands,
             )?,
             Self::HasAnyIdentifierKind(list) => MembershipOperand::sql(

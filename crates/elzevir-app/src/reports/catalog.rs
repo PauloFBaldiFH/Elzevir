@@ -382,6 +382,9 @@ impl InventorySource {
     /// Only parent projections with the required key can use a membership filter.
     #[must_use]
     pub fn allows_membership(self, relation: Membership) -> bool {
+        if relation == Membership::InstanceWithIdentifierKind {
+            return self == Self::Works;
+        }
         matches!(self, Self::Works | Self::Instances | Self::Bibliographic)
             && self.fields().contains(&relation.parent())
     }
@@ -820,12 +823,14 @@ pub enum Membership {
     RelationKind,
     /// Destination and kind on one direct link from the Work.
     WorkLink,
+    /// Identifier types on any Instance of the Work.
+    InstanceWithIdentifierKind,
     /// Identifier types on the Instance itself.
     IdentifierKind,
 }
 
 impl Membership {
-    const ALL: [Self; 10] = [
+    const ALL: [Self; 11] = [
         Self::Subject,
         Self::Agent,
         Self::PrimaryAgent,
@@ -835,6 +840,7 @@ impl Membership {
         Self::RelatedWork,
         Self::RelationKind,
         Self::WorkLink,
+        Self::InstanceWithIdentifierKind,
         Self::IdentifierKind,
     ];
 
@@ -857,7 +863,7 @@ impl Membership {
             Self::Contribution => &[Field::AgentId, Field::RoleId],
             Self::Language => &[Field::LanguageId],
             Self::RelatedWork => &[Field::RelatedWorkId],
-            Self::IdentifierKind => &[Field::IdentifierKind],
+            Self::IdentifierKind | Self::InstanceWithIdentifierKind => &[Field::IdentifierKind],
             Self::RelationKind => &[Field::RelationKind],
             Self::WorkLink => &[Field::RelatedWorkId, Field::RelationKind],
         }
@@ -880,6 +886,7 @@ impl Membership {
             Self::Contribution => "has_contribution",
             Self::Language => "has_any_language",
             Self::RelatedWork => "has_any_related_work",
+            Self::InstanceWithIdentifierKind => "has_instance_with_identifier_kind",
             Self::IdentifierKind => "has_any_identifier_kind",
             Self::RelationKind => "has_any_relation_kind",
             Self::WorkLink => "has_work_relation",
@@ -911,6 +918,7 @@ impl Membership {
             Self::WorkLink => Predicate::HasWorkRelation(pair(&list)?),
             Self::Language => Predicate::HasAnyLanguage(list),
             Self::RelatedWork => Predicate::HasAnyRelatedWork(list),
+            Self::InstanceWithIdentifierKind => Predicate::HasInstanceWithIdentifierKind(list),
             Self::IdentifierKind => Predicate::HasAnyIdentifierKind(list),
             Self::RelationKind => Predicate::HasAnyRelationKind(list),
         })
