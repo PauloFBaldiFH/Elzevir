@@ -32,14 +32,23 @@ reviewed pages with tests.
   `crates/elzevir-store/tests/import_recipe_patron_write.rs` (branch
   `claude/import-recipe-patrons-write`, stacked on the rehearse branch).
 
+- CLI: `elzevir import recipe` rehearses a patron-set recipe
+  (`BatchCommand::PatronRecipe`) and `--write [--patrons] [--approve]`
+  reviews or writes the next patron page (`BatchCommand::PatronWrite`,
+  `import_service/recipe_patrons.rs`, `Batches::patron_window`,
+  `elzevir_store::recipe_patron_cursor`); tests in
+  `crates/elzevir/tests/import_recipe_patron_cli.rs` (branch
+  `claude/import-recipe-patrons-cli`, stacked on the write branch).
+
 ## Next
 
-1. CLI: `elzevir import recipe --write --patrons` reads the next window of
-   the patron member (rehearsal must be offerable), builds the checkpoint
-   with batch `<id>#patrons` and a selection digest, calls
-   `review_recipe_patron_page`, and confirms with `--approve STAMP` as
-   `import_service/recipe_write.rs` does for the catalog.
-2. Staff (patrons permission only), then thesaurus proposals.
+1. Staff: `/equipe/importar/leitores/{id}` takes a recipe and shows the
+   "Patrons" part and the write step (patrons permission only); on a mixed
+   set the part appears on the recipe page after the catalog pages. The
+   service-level `stored_recipe` still refuses class sets; open it to
+   patron sets for that screen.
+2. Thesaurus version 2 proposals (spec point 13).
+3. Delete this file in the last pull request of the chain.
 
 ## Decisions
 
@@ -67,9 +76,22 @@ reviewed pages with tests.
   `patron_origins.projection`, whatever was edited on the patron since;
   `differs` otherwise. Neither writes.
 
+- On a mixed set the patron member also goes through the catalog
+  rehearsal's key check, so a wholly blank row there (a blank key) makes
+  the recipe not offerable, while a patron-only set counts it as blank.
+  That is the existing "no key violation" rule of versions 1 to 3, kept as
+  is; worth asking Paulo whether wholly blank rows should skip the key
+  check.
+- On the command line a recipe with patrons only writes patrons with or
+  without `--patrons`; catalog options are refused with patron pages.
+- The patron page selection digest is `("recipe-patrons-cursor-v1", batch,
+  recipe_sha256)` and the outer stamp adds the actor, revision and the
+  patron member's digest to the store's page stamp.
+
 ## Dead ends
 
-None yet.
+- Batches are private to the operator who staged them, so a permission
+  test must have the refused operator stage its own set.
 
 ## How to check
 
@@ -77,5 +99,6 @@ None yet.
 cargo test -p elzevir-store --test import_recipe_patron_write
 cargo test -p elzevir-app --test import_recipe_patrons --test import_recipe_patron_rehearsal
 cargo test -p elzevir-app --test 'import_recipe*'
+cargo test -p elzevir --test import_recipe_patron_cli
 cargo xtask ci
 ```

@@ -735,7 +735,10 @@ the patrons of one member through the writer of
     FILE` rehearses a version 4 recipe. `elzevir import recipe --data-dir
     DIR --operator N --write --patrons ID REVISION FILE` prints the next
     patron page's preview and stamp as JSON, and adding `--approve STAMP`
-    confirms it.
+    confirms it. A recipe with patrons only writes patrons with or without
+    `--patrons`; the catalog options `--match`, `--create-anyway` and
+    `--without-barcode` are refused with patron pages. Once every patron
+    page is written, a further `--write` is refused.
 
 12. **Staff.** On a set captured for patrons, `/equipe/importar/leitores/{id}`
     takes a recipe as the source set page does, and shows a "Patrons" part:

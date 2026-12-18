@@ -139,3 +139,26 @@ impl std::fmt::Debug for PatronPage {
 pub fn projection(row: &ProjectedPatron) -> Result<String, serde_json::Error> {
     crate::import::patron::fingerprint(&(1, &row.external_id, &row.fields))
 }
+
+/// A request to review, or with a stamp confirm, the next patron page.
+pub struct PatronWriteRequest {
+    /// The recipe whose patron member is written: a patron-set recipe, or a
+    /// mixed one with `mapping.patrons`.
+    pub document: super::patrons::Document,
+    /// The stamp of the reviewed page, which confirms it.
+    pub approval: Option<String>,
+}
+
+/// What reviewing, or confirming, a patron page gives the operator.
+#[derive(Serialize)]
+pub struct PatronPageReply {
+    /// The page's counts and refused rows.
+    pub review: PatronPageReview,
+    /// The recipe the page was read with.
+    pub recipe_sha256: String,
+    /// The stamp that confirms this page.
+    pub stamp: String,
+    /// Patrons created, once the page is confirmed.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub created: Option<usize>,
+}
