@@ -1006,6 +1006,16 @@ const MIGRATIONS: &[&str] = &[
     include_str!("invoice_index.sql"),
     include_str!("order_line_subscriptions.sql"),
     include_str!("koha_basket_keys.sql"),
+    include_str!("koha_invoice_keys.sql"),
+    // 215. An OCLC number has its own identifier kind (8). A system control
+    // number (5) written with the `(OCoLC)` prefix becomes one, as the MARC
+    // import now reads it; its Instance moves to a new version, so cached
+    // record pages and the OAI-PMH datestamp follow the new RDF class.
+    "UPDATE instances SET row_version = row_version + 1
+       WHERE id IN (SELECT instance_id FROM instance_identifiers
+                     WHERE kind = 5 AND substr(ltrim(value), 1, 7) = '(OCoLC)');
+     UPDATE instance_identifiers SET kind = 8
+       WHERE kind = 5 AND substr(ltrim(value), 1, 7) = '(OCoLC)';",
 ];
 
 /// The migration that creates `match_keys`.

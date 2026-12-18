@@ -3810,6 +3810,7 @@ staff-identifier-ean = EAN
 staff-identifier-system-control-number = número de controle
 staff-identifier-doi = DOI
 staff-identifier-ismn = ISMN
+staff-identifier-oclc = número OCLC
 staff-relation-translation-of = tradução de
 staff-relation-adaptation-of = adaptação de
 staff-relation-part-of = parte de

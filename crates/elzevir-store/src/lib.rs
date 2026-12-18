@@ -134,10 +134,12 @@ mod koha_circulation;
 mod koha_ended_holds;
 mod koha_guarantors;
 mod koha_history;
+mod koha_invoices;
 mod koha_label_batches;
 mod koha_lists;
 mod koha_local_uses;
 mod koha_migration;
+mod koha_order_claims;
 mod koha_order_lines;
 mod koha_parity;
 mod koha_print_settings;
@@ -232,6 +234,7 @@ mod transfers;
 mod vendor_contracts;
 mod vendor_index;
 mod vendors;
+mod versioned;
 mod worklist;
 mod writer;
 
@@ -256,6 +259,8 @@ use std::path::Path;
 pub struct Store<H: CommandHandler> {
     writer: writer::WriterHandle<H>,
     readers: ReadPool,
+    /// The registries an Item refers to, kept until the database changes.
+    code_lists: versioned::Versioned<elzevir_app::catalog::CodeLists>,
 }
 
 impl<H: CommandHandler> Store<H> {
@@ -267,6 +272,7 @@ impl<H: CommandHandler> Store<H> {
         let Self {
             mut writer,
             readers,
+            code_lists: _,
         } = self;
         drop(readers);
         writer.shutdown()
@@ -282,7 +288,11 @@ impl<H: CommandHandler> Store<H> {
         let connection = schema::open_writer(path)?;
         let writer = writer::WriterHandle::start(connection, config, handler)?;
         let readers = ReadPool::open(path, config.readers)?;
-        Ok(Self { writer, readers })
+        Ok(Self {
+            writer,
+            readers,
+            code_lists: versioned::Versioned::default(),
+        })
     }
 
     /// Queues `command` for the writer.

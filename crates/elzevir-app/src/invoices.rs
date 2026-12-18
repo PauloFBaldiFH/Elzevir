@@ -101,6 +101,12 @@ pub enum InvoiceCommand {
     Receive(Box<crate::order_receipts::LineReceipt>),
     /// Undoes the receipt of a received line (item 20; Koha: `CancelReceipt`).
     UndoReceipt(crate::order_receipts::ReceiptUndo),
+    /// Brings a Koha invoice with its adjustments (item 21). An invoice an earlier switch
+    /// brought stays as it is, and only its adjustments not brought yet are added.
+    MigrateKoha(Box<crate::koha_migration::KohaInvoice>),
+    /// Adds Koha's `ADJ_REASON` names to the list of reasons (items 7 and 21), each one
+    /// not on it yet.
+    MigrateKohaReasons(Vec<String>),
 }
 
 impl InvoiceCommand {
@@ -118,6 +124,8 @@ impl InvoiceCommand {
             Self::AdjustmentReason(_) => "acquisitions.change_adjustment_reason",
             Self::Receive(_) => "acquisitions.receive_order_line",
             Self::UndoReceipt(_) => "acquisitions.undo_receipt",
+            Self::MigrateKoha(_) => "acquisitions.migrate_koha_invoice",
+            Self::MigrateKohaReasons(_) => "acquisitions.migrate_koha_adjustment_reasons",
         }
     }
 }
@@ -149,6 +157,25 @@ pub enum InvoiceOutput {
     Received(crate::order_receipts::Received),
     /// A receipt is undone (item 20).
     ReceiptUndone(crate::order_receipts::Undone),
+    /// A Koha invoice was switched (item 21).
+    Switched(InvoiceSwitched),
+    /// Koha's reasons were switched: how many were added to the list.
+    ReasonsSwitched(usize),
+}
+
+/// What switching one Koha invoice did (item 21).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct InvoiceSwitched {
+    /// An earlier switch brought the invoice, which stays as it is.
+    pub again: bool,
+    /// Its vendor did not come, so neither did the invoice nor its adjustments.
+    pub vendor_missing: bool,
+    /// Its shipping cost's fund did not come, so the cost stays without a fund.
+    pub shipping_fund_missing: bool,
+    /// Adjustments added.
+    pub adjustments_added: usize,
+    /// Of those, adjustments whose fund did not come, kept without a fund.
+    pub adjustment_funds_missing: usize,
 }
 
 /// Why an invoice write was refused.

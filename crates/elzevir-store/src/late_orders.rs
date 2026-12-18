@@ -263,6 +263,9 @@ pub(crate) fn apply(
             let output = change_delivery(connection, manager.as_ref(), *change)?;
             Ok(WriteOutput::LateOrders(output))
         }
+        LateOrderCommand::MigrateKoha(lines) => Ok(WriteOutput::LateOrders(
+            crate::koha_order_claims::migrate(tx.connection(), lines)?,
+        )),
     }
 }
 

@@ -1551,10 +1551,16 @@ impl CatalogReader for ElzevirStore {
             .map_err(|e: rusqlite::Error| CatalogReadError(e.to_string()))
     }
 
+    /// Nearly every screen asks for these and they seldom change, so they are read once
+    /// for each state of the database (docs/performance/2026-12-otimizacao.md, step 5).
     fn codes(&self) -> Result<CodeLists, CatalogReadError> {
-        self.readers()
-            .read(crate::items::code_lists)
-            .map_err(|e| CatalogReadError(e.to_string()))
+        let readers = self.readers();
+        // The version first, so a commit after it only makes the next call read again.
+        let read = readers.data_version().and_then(|version| {
+            self.code_lists
+                .get(version, || readers.read(crate::items::code_lists))
+        });
+        read.map_err(|e| CatalogReadError(e.to_string()))
     }
 
     fn koha_instance(&self, biblionumber: u64) -> Result<Option<InstanceId>, CatalogReadError> {

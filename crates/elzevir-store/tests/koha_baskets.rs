@@ -10,6 +10,7 @@
 use elzevir_app::baskets::{BasketCommand, BasketOutput, BasketsSwitched};
 use elzevir_app::commands::{StaffCommand, WriteCommand, WriteOutput};
 use elzevir_app::koha_migration::{KohaPlan, plan};
+use elzevir_app::koha_verify::{Cause, OrderCause, OrderPart, basket_groups, baskets};
 use elzevir_app::patrons::PatronCommand;
 use elzevir_store::{ElzevirHandler, ElzevirStore, StoreConfig};
 use jiff::civil::date;
@@ -209,4 +210,22 @@ fn switching_again_adds_nothing() {
         .query_row("SELECT count(*) FROM baskets", [], |row| row.get(0))
         .unwrap();
     assert_eq!(count, 2);
+}
+
+#[test]
+fn verify_koha_finds_each_group_and_basket_or_says_why_not() {
+    let plan = the_plan();
+    let (_dir, store, _db) = institution(&plan);
+    switch(&store, &plan);
+    let found = store.koha_footprint().unwrap();
+    let vendor = Cause::Order(OrderCause::Missing(OrderPart::Vendor));
+    let groups = basket_groups(&plan, &found);
+    assert_eq!((groups.in_dump, groups.arrived), (2, 1));
+    assert_eq!(groups.unexplained, []);
+    assert_eq!(groups.explained.get(&vendor).unwrap(), &["4"]);
+    // Basket 2 is open, so it stays out of group 2 without a difference.
+    let check = baskets(&plan, &found);
+    assert_eq!((check.in_dump, check.arrived), (3, 2));
+    assert_eq!(check.unexplained, []);
+    assert_eq!(check.explained.get(&vendor).unwrap(), &["3"]);
 }

@@ -767,8 +767,8 @@ pub struct OpacResults<'a> {
     pub chips: Vec<ActiveFilter>,
     /// The search with its words only, when chips are shown.
     pub clear_url: Option<String>,
-    /// The advanced search panel, in the Catalog scope (item 38).
-    pub panel: Option<AdvancedPanel>,
+    /// The advanced search panel of the page this list belongs to (item 38).
+    pub panel: ResultsPanel,
     /// The search's parameters beyond `q`, which the bar's form carries (item 12).
     pub kept: Vec<(String, String)>,
     /// A page of headings in place of the results, when row 1 browses (item 58).
@@ -781,6 +781,36 @@ pub struct OpacResults<'a> {
     /// Whether the rows can be saved to a patron's lists (docs/specs/opac/lists.md,
     /// item 19).
     pub saving: bool,
+}
+
+/// The advanced search panel of a page of OPAC results
+/// (docs/specs/catalog/advanced-search.md, item 38).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum ResultsPanel {
+    /// The search has no panel.
+    Absent,
+    /// The page has a panel, which the answer with the list alone leaves out: the list
+    /// still tells when the panel no longer matches it.
+    LeftOut,
+    /// The panel, as the whole page shows it.
+    Shown(Box<AdvancedPanel>),
+}
+
+impl ResultsPanel {
+    /// Whether the page this list belongs to has the panel.
+    #[must_use]
+    pub fn exists(&self) -> bool {
+        !matches!(self, Self::Absent)
+    }
+
+    /// The panel to show, when this answer carries it.
+    #[must_use]
+    pub fn shown(&self) -> Option<&AdvancedPanel> {
+        match self {
+            Self::Shown(panel) => Some(panel),
+            Self::Absent | Self::LeftOut => None,
+        }
+    }
 }
 
 /// A facet value of the OPAC results (docs/specs/repository/deposit.md, stage 5, item 6).

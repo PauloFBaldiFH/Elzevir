@@ -143,3 +143,46 @@ fn one_bad_name_stores_nothing() {
     ));
     assert!(names(&store).is_empty());
 }
+
+/// The code lists are kept between reads (docs/performance/2026-12-otimizacao.md, step 5):
+/// a change by the writer, and one by another connection, is seen by the next read.
+#[test]
+fn the_kept_code_lists_follow_every_change_of_the_database() {
+    let dir = tempfile::tempdir().unwrap();
+    let store = store(&dir);
+    let before = store.codes().unwrap();
+    assert_eq!(store.codes().unwrap(), before);
+    let named = |store: &ElzevirStore| -> Vec<String> {
+        let codes = store.codes().unwrap();
+        codes
+            .branches
+            .into_iter()
+            .map(|branch| branch.name)
+            .collect()
+    };
+    assert!(!named(&store).contains(&"Second branch".to_owned()));
+    run(
+        &store,
+        CatalogCommand::CreateBranch {
+            name: "Second branch".to_owned(),
+        },
+    )
+    .unwrap();
+    assert!(named(&store).contains(&"Second branch".to_owned()));
+    // Another process, such as the command line, writes through its own connection.
+    let other = rusqlite::Connection::open(dir.path().join("elzevir.db")).unwrap();
+    other
+        .execute(
+            "UPDATE branches SET name = 'Renamed elsewhere' WHERE name = 'Second branch'",
+            [],
+        )
+        .unwrap();
+    assert_eq!(
+        named(&store)
+            .iter()
+            .filter(|name| *name == "Renamed elsewhere")
+            .count(),
+        1
+    );
+    assert!(!named(&store).contains(&"Second branch".to_owned()));
+}
