@@ -58,7 +58,14 @@
           <input type="text" id="rule-{{ row.name }}" name="v.{{ row.name }}" value="{{ row.value }}" maxlength="32">
           {% if row.can_be_blank %}<label class="rules-blank" title="{{ t.get("rules-blank-hint") }}"><input type="checkbox" name="b.{{ row.name }}" value="1"{% if row.blank %} checked{% endif %}> {{ t.get("rules-blank") }}</label>{% endif %}
         {% endif %}</td>
-        <td><strong>{{ row.effective }}</strong> <span class="form-hint">{{ row.origin }}</span></td>
+        <td><strong>{{ row.effective }}</strong> <span class="form-hint">{{ row.origin }}</span>
+          {% if let Some(explanation) = row.explanation %}
+          <details>
+            <summary>{{ t.get("rules-why") }} <span class="visually-hidden">{{ row.label }}</span></summary>
+            <p>{{ explanation }}</p>
+          </details>
+          {% endif %}
+        </td>
       </tr>
     {% endfor %}
     </tbody>

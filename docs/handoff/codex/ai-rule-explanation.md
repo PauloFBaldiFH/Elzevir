@@ -31,3 +31,8 @@ cargo test --locked -p elzevir-scenarios --test rules
 The running server returned zero disclosures for two saved loan periods.
 Chromium reproduced the missing comparison for a branch rule versus an
 exact category and policy. Next implement the native explanation.
+
+## Implementation after 315e8697
+Added an optional disclosure and a typed comparison using the ordinary
+selector. The oracle comparison checks the next rule on a copied set.
+Next run the real server and parity suites, Chromium and workspace checks.
