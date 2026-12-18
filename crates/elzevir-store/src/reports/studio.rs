@@ -143,6 +143,12 @@ pub(super) fn sample_after(
         InventorySource::Inventory => "SELECT e.id, e.instance_id, e.home_branch, e.holding_branch, e.withdrawn != 0 FROM items e",
         InventorySource::Bibliographic => "SELECT e.id, e.instance_id, e.home_branch, e.holding_branch, e.withdrawn != 0, n.work_id, w.hub_id
             FROM items e JOIN instances n ON n.id=e.instance_id JOIN works w ON w.id=n.work_id",
+        // Count Instances separately so multiple Items cannot inflate their total.
+        InventorySource::WorkHoldings => "SELECT e.id, e.hub_id,
+            (SELECT count(*) FROM instances n WHERE n.work_id=e.id),
+            count(i.id), count(i.id) FILTER (WHERE i.withdrawn != 0), count(i.id)>0
+            FROM works e LEFT JOIN instances n ON n.work_id=e.id
+            LEFT JOIN items i ON i.instance_id=n.id",
         InventorySource::Works => "SELECT e.id, e.hub_id, EXISTS(
             SELECT 1 FROM instances n JOIN items i ON i.instance_id=n.id WHERE n.work_id=e.id)
             FROM works e",
@@ -185,7 +191,14 @@ pub(super) fn sample_after(
         _ => return Err(Error::InvalidQuery),
     };
     let range = if after.is_some() { seek } else { "" };
-    let mut stmt = db.prepare(&format!("{projection}{range} ORDER BY {order} LIMIT 1001"))?;
+    let group = if source == InventorySource::WorkHoldings {
+        " GROUP BY e.id"
+    } else {
+        ""
+    };
+    let mut stmt = db.prepare(&format!(
+        "{projection}{range}{group} ORDER BY {order} LIMIT 1001"
+    ))?;
     let cursor = after
         .into_iter()
         .flat_map(|cursor| std::iter::once(cursor.id).chain(cursor.position));

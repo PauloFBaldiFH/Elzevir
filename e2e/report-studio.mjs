@@ -87,6 +87,13 @@ try {
       const count = data.rows.filter(row => row[5] === flag).length;
       assert.equal(await page.getByRole("meter",{name,exact:true}).getAttribute("value"),String(count));
     }
+    await page.locator('[data-op="greater"]').press("Enter");
+    await page.locator("#socket-1").press("Enter");
+    const field = page.getByRole("combobox",{name:"Field · Condition 1",exact:true});
+    await field.selectOption("item_count");
+    assert.deepEqual(JSON.parse(await definition.inputValue()).filter,{greater:"item_count"});
+    await page.locator('button[value="to_sql"]').press("Enter");
+    assert.ok((await page.locator("#studio-sql").inputValue()).includes("item_count > :value"));
     await newReport.click();
     await templates.click();
   }

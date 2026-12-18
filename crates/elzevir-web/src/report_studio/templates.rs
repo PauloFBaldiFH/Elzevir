@@ -23,6 +23,7 @@ enum Template {
     Circulation,
     Patrons,
     Bibliographic,
+    WorkHoldings,
     WorksWithoutItems,
     HubsWithoutWorks,
     InstancesWithoutItems,
@@ -194,6 +195,7 @@ async fn template_input(
         Template::WorksWithoutItems => {
             without_children_template(t.get("studio-template-works"), Works)
         }
+        Template::WorkHoldings => all(InventorySource::WorkHoldings, "studio-template-holdings"),
         Template::WorkSubjects => all(InventorySource::WorkSubjects, "studio-template-assignments"),
         Template::WorksByIdentifierType => by(
             Works,

@@ -262,11 +262,13 @@ pub enum InventorySource {
     WorkRelations = 11,
     /// One row per ordered identifier on an Instance.
     InstanceIdentifiers = 12,
+    /// One row per Work with exact totals across all its Instances.
+    WorkHoldings = 13,
 }
 
 impl InventorySource {
     /// Published sources understood by the SQL and block editors.
-    pub const ALL: [Self; 12] = [
+    pub const ALL: [Self; 13] = [
         Self::Inventory,
         Self::Bibliographic,
         Self::Works,
@@ -279,6 +281,7 @@ impl InventorySource {
         Self::WorkLanguages,
         Self::WorkRelations,
         Self::InstanceIdentifiers,
+        Self::WorkHoldings,
     ];
 
     /// Source used by a saved block definition.
@@ -297,6 +300,7 @@ impl InventorySource {
             10 => Some(Self::WorkLanguages),
             11 => Some(Self::WorkRelations),
             12 => Some(Self::InstanceIdentifiers),
+            13 => Some(Self::WorkHoldings),
             _ => None,
         }
     }
@@ -317,6 +321,7 @@ impl InventorySource {
             Self::WorkLanguages => "work_languages_v1",
             Self::WorkRelations => "work_relations_v1",
             Self::InstanceIdentifiers => "instance_identifiers_v1",
+            Self::WorkHoldings => "work_holdings_v1",
         }
     }
 
@@ -333,7 +338,7 @@ impl InventorySource {
     pub const fn row_key(self) -> &'static [Field] {
         match self {
             Self::Inventory | Self::Bibliographic => &[Field::ItemId],
-            Self::Works => &[Field::WorkId],
+            Self::Works | Self::WorkHoldings => &[Field::WorkId],
             Self::Hubs => &[Field::HubId],
             Self::WorkSubjects => &[Field::WorkId, Field::SubjectPosition],
             Self::Subjects => &[Field::SubjectId],
@@ -361,7 +366,7 @@ impl InventorySource {
     pub const fn count_dimension(self) -> Field {
         match self {
             Self::Inventory | Self::Bibliographic => Field::Withdrawn,
-            Self::Works | Self::Instances => Field::HasItems,
+            Self::Works | Self::WorkHoldings | Self::Instances => Field::HasItems,
             Self::Contributions => Field::IsPrimary,
             Self::Agents => Field::HasContributions,
             Self::Hubs => Field::HasWorks,
@@ -382,10 +387,11 @@ impl InventorySource {
     /// Only parent projections with the required key can use a membership filter.
     #[must_use]
     pub fn allows_membership(self, relation: Membership) -> bool {
+        let work = matches!(self, Self::Works | Self::WorkHoldings);
         if relation == Membership::InstanceWithIdentifierKind {
-            return self == Self::Works;
+            return work;
         }
-        matches!(self, Self::Works | Self::Instances | Self::Bibliographic)
+        (work || matches!(self, Self::Instances | Self::Bibliographic))
             && self.fields().contains(&relation.parent())
     }
 
@@ -438,6 +444,14 @@ impl InventorySource {
                 Field::LanguageId,
                 Field::LanguageCode,
                 Field::IsFirst,
+            ],
+            Self::WorkHoldings => &[
+                Field::WorkId,
+                Field::HubId,
+                Field::InstanceCount,
+                Field::ItemCount,
+                Field::WithdrawnCount,
+                Field::HasItems,
             ],
             Self::Works => &[Field::WorkId, Field::HubId, Field::HasItems],
             Self::Hubs => &[Field::HubId, Field::HasWorks],
@@ -529,6 +543,12 @@ pub enum Field {
     WorkId,
     /// Catalog Hub identifier, optional when reached through a Work.
     HubId,
+    /// All Instances of the Work, including those without Items.
+    InstanceCount,
+    /// Items on any Instance of the Work, including withdrawn Items.
+    ItemCount,
+    /// Items of the Work with a nonzero withdrawal flag.
+    WithdrawnCount,
     /// One if any Item belongs to this entity, including withdrawn Items.
     HasItems,
     /// One when the Hub has at least one Work expression.
@@ -659,6 +679,9 @@ impl Field {
             Self::WorkId => ("work_id", "studio-work"),
             Self::HubId => ("hub_id", "studio-hub"),
             Self::Withdrawn => ("withdrawn", "studio-withdrawn"),
+            Self::InstanceCount => ("instance_count", "studio-instance-count"),
+            Self::ItemCount => ("item_count", "studio-item-count"),
+            Self::WithdrawnCount => ("withdrawn_count", "studio-withdrawn-count"),
             Self::HasItems => ("has_items", "studio-has-items"),
             Self::HasWorks => ("has_works", "studio-has-works"),
             Self::ContributionPosition => ("contribution_position", "studio-contribution-position"),
