@@ -775,7 +775,7 @@ fn an_item_is_lent_renewed_and_returned_from_the_patrons_side_of_the_wall() {
     );
     assert_status(&scanned, 200);
     assert!(scanned.contains("Returned: 0001."));
-    assert!(!scanned.contains("Silva") && !scanned.contains("000123"));
+    assert!(!below_header(&scanned).contains("Silva") && !scanned.contains("000123"));
     let unknown = request(
         address,
         "POST",
@@ -788,6 +788,12 @@ fn an_item_is_lent_renewed_and_returned_from_the_patrons_side_of_the_wall() {
 }
 
 /// The value of the first hidden field `name` in a page.
+/// The page after the staff header, whose guided search names a "Silva" in its example
+/// (interface §22 item 15); the header itself holds nothing of a patron.
+fn below_header(page: &str) -> &str {
+    page.split_once("</header>").map_or(page, |(_, rest)| rest)
+}
+
 fn hidden<'a>(page: &'a str, name: &str) -> &'a str {
     page.split_once(&format!("name=\"{name}\" value=\""))
         .unwrap()
@@ -840,9 +846,11 @@ fn an_item_is_lent_from_its_pill_and_the_arrow_crosses_the_wall() {
     let browsing = request(address, "GET", "/equipe/acervo", &cat, "");
     assert!(browsing.contains("On loan") && browsing.contains("pill-due"));
     assert!(
-        !browsing.contains(&arrow) && !browsing.contains("Silva") && !browsing.contains("000123")
+        !browsing.contains(&arrow)
+            && !below_header(&browsing).contains("Silva")
+            && !browsing.contains("000123")
     );
-    assert!(!request(address, "GET", "/equipe/acervo", &cir, "").contains("Silva"));
+    assert!(!below_header(&request(address, "GET", "/equipe/acervo", &cir, "")).contains("Silva"));
     // The arrow asks the server who has the Item, with the circulation permission only.
     let crossed = request(address, "GET", &arrow, &cir, "");
     assert_status(&crossed, 303);
@@ -1318,7 +1326,7 @@ fn a_returned_item_is_set_aside_for_its_hold_at_the_checkin_desk() {
         "{scanned}"
     );
     // The checkin desk still shows nothing about the patron.
-    assert!(!scanned.contains("Silva") && !scanned.contains("000123"));
+    assert!(!below_header(&scanned).contains("Silva") && !scanned.contains("000123"));
     let hold = hidden(&scanned, "hold").to_owned();
     let aside = request(
         address,
@@ -2383,7 +2391,7 @@ fn the_desk_marks_an_item_lost_and_names_the_statuses() {
         item.contains("Dom Casmurro") && item.contains("On loan, due"),
         "{item}"
     );
-    assert!(!item.contains("Silva") && !item.contains("000123"));
+    assert!(!below_header(&item).contains("Silva") && !item.contains("000123"));
     assert!(
         item.contains(r#"<option value="1">Lost (1)</option>"#),
         "{item}"

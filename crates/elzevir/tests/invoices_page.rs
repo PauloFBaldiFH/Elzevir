@@ -576,7 +576,10 @@ fn adjustments_are_added_refused_changed_and_deleted_with_their_reasons() {
     let list = get(address, &budgets, "/equipe/aquisicao/motivos-de-ajuste");
     assert_status(&list, 200);
     assert!(body(&list).contains("Desconto"));
-    assert!(!body(&list).contains("method=\"post\""), "{}", body(&list));
+    // The header's sign-out is the only form that posts (interface §22 item 15).
+    let page = body(&list);
+    let below_header = page.split_once("</header>").map_or(page, |(_, rest)| rest);
+    assert!(!below_header.contains("method=\"post\""), "{page}");
     let refused = post(
         address,
         &budgets,

@@ -69,7 +69,7 @@ async fn advanced_rows_in_the_address_search_and_show_as_chips() {
     assert!(page.contains("One record found"));
     // The header bar is the only box: it shows row 1's text and keeps its field and the
     // later rows, and the catalog has no search row of its own.
-    assert!(page.contains(r#"name="q" maxlength="200" value="machado" aria-label"#));
+    assert!(page.contains(r#"name="q" id="bar-query" value="machado" maxlength="200""#));
     assert!(!page.contains(r#"class="search catalog-search""#));
     assert!(page.contains(r#"<input type="hidden" name="in" value="author">"#));
     assert!(page.contains(r#"<input type="hidden" name="op2" value="or">"#));
