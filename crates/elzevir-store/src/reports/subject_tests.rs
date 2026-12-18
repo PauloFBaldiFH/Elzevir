@@ -484,6 +484,12 @@ fn related_work_filter_keeps_distinct_parents_and_only_direct_outgoing_links() {
     ).unwrap();
     check_parent_keys(
         &mut db,
+        "has_any_relation_kind(work_id, :value, 3, 257, 3)",
+        "work_relations",
+        "l.kind IN (7,3,257)",
+    );
+    check_parent_keys(
+        &mut db,
         "has_any_related_work(work_id, :value, 8, 8)",
         "work_relations",
         "l.related_work_id IN (7,8)",
@@ -502,6 +508,14 @@ fn related_work_filter_keeps_distinct_parents_and_only_direct_outgoing_links() {
         (
             "has_any_related_work(work_id,7) AND has_any_subject(work_id,7)",
             0,
+        ),
+        ("has_any_relation_kind(work_id,1)", 2),
+        ("has_any_relation_kind(work_id,1,3)", 2),
+        ("has_any_relation_kind(work_id,257)", 1),
+        ("NOT (has_any_relation_kind(work_id,1,3,257))", 2),
+        (
+            "has_any_related_work(work_id,7) AND has_any_relation_kind(work_id,3)",
+            1,
         ),
         ("has_work_relation(work_id,7,3)", 0),
         ("has_work_relation(work_id,8,1)", 0),
@@ -598,6 +612,7 @@ fn membership_filters_page_items_by_hidden_key_after_an_empty_sample() {
         "has_any_language(work_id,7)",
         "has_any_related_work(work_id,1)",
         "has_work_relation(work_id,1,3)",
+        "has_any_relation_kind(work_id,1,3)",
     ] {
         let blocks = Definition::try_from_sql(&format!(
             "SELECT work_id FROM inventory_v2 WHERE {filter} ORDER BY item_id"
@@ -623,6 +638,10 @@ fn membership_filters_page_items_by_hidden_key_after_an_empty_sample() {
 fn membership_budget_counts_each_relationship_separately() {
     for sql in [
         "SELECT work_id FROM works_v1 WHERE has_any_related_work(work_id,1,2,3,4,5,6,7,8) AND has_any_language(work_id,1,2,3,4,5,6,7,8,9) ORDER BY work_id",
+        "SELECT work_id FROM works_v1 WHERE has_any_relation_kind(work_id,1,2,3,4,5,6,7,8) AND has_any_related_work(work_id,1,2,3,4,5,6,7,8,9) ORDER BY work_id",
+        "SELECT work_id FROM works_v1 WHERE has_any_relation_kind(work_id,0) ORDER BY work_id",
+        "SELECT instance_id FROM instances_v1 WHERE has_any_relation_kind(instance_id,1) ORDER BY instance_id",
+        "SELECT work_id FROM work_relations_v1 WHERE has_any_relation_kind(work_id,1) ORDER BY work_id,relation_position",
         "SELECT work_id FROM works_v1 WHERE has_any_related_work(work_id,0) ORDER BY work_id",
         "SELECT instance_id FROM instances_v1 WHERE has_any_related_work(instance_id,1) ORDER BY instance_id",
         "SELECT work_id FROM work_relations_v1 WHERE has_work_relation(work_id,1,2) ORDER BY work_id,relation_position",

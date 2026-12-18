@@ -1420,4 +1420,18 @@ fn work_link_index_upgrade_is_atomic_and_preserves_repeated_links() {
     assert_eq!(columns(&db), ["related_work_id", "work_id", "kind"]);
     assert_eq!(crate::digest::database(&db).unwrap(), original);
     check_foreign_keys(&db, 206).unwrap();
+
+    // A kind-only lookup has no target to use as the leading index column.
+    migrate_range(&mut db, 206, 207, false).unwrap();
+    let kinds = db
+        .prepare("SELECT name FROM pragma_index_info('work_relations_by_kind') ORDER BY seqno")
+        .unwrap()
+        .query_map([], |row| row.get::<_, String>(0))
+        .unwrap()
+        .collect::<rusqlite::Result<Vec<_>>>()
+        .unwrap();
+    assert_eq!(kinds, ["work_id", "kind"]);
+    assert_eq!(columns(&db), ["related_work_id", "work_id", "kind"]);
+    assert_eq!(crate::digest::database(&db).unwrap(), original);
+    check_foreign_keys(&db, 207).unwrap();
 }

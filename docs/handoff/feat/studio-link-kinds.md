@@ -4,6 +4,7 @@
 Select translations, adaptations and other outgoing link kinds without a destination ID, keeping one row per Work, Instance or Item in SQL, blocks and exports.
 
 ## Done
+c92fd48d opened PR #1162. Added the specification, store, upgrade and keyboard checks. Two membership tests fail with Filter on the old code. A synthetic SQLite missing-kind probe fell from 63.84 ms to 1.43 ms with the additional (work_id, kind) index for one million repeated links. Check the full preview too.
 Checked existing Work link probes, picker, typed targets and overlaps against #1159, #1160 and #1161. Only unrelated translations overlap.
 
 ## Next
