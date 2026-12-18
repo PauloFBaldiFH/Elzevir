@@ -1,0 +1,91 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+import assert from "node:assert/strict";
+
+// Use a second tab so the original staff smoke test can sign out normally.
+export async function checkGuidance(page, base, signOut) {
+  const errors = [];
+  page.on("pageerror", error => errors.push(error.message));
+  await page.goto(base + "/equipe");
+  const search = page.locator("#bar-query");
+  const dialog = page.locator("#staff-help");
+  const procedure = dialog.locator(":scope > a");
+  const close = dialog.locator(".card-dialog-head button");
+  const form = dialog.locator(".guided-search");
+  const input = form.locator("textarea");
+  const status = form.locator("[role=status]");
+  const failed = await dialog.getAttribute("data-failed");
+  const filters = base + "/equipe/ia/pesquisa";
+  const clues = base + "/equipe/ia/pistas";
+  const focused = control => control.evaluate(el => document.activeElement === el);
+  await search.fill("Unrelated draft");
+
+  async function submit(url, text, expected) {
+    await input.fill(text);
+    const response = page.waitForResponse(url);
+    await input.press("Enter");
+    const reply = await response;
+    assert.equal(reply.status(), expected);
+    assert.equal(reply.request().postData(), text);
+    assert.ok(!reply.request().headers().referer);
+  }
+
+  async function denied() {
+    await dialog.getByText(failed, { exact: true }).waitFor();
+    assert.equal(await form.count(), 0, "discard the request after losing access");
+    assert.equal(await dialog.locator("a[href]").count(), 0);
+    assert.ok(await focused(close));
+    await page.keyboard.press("Escape");
+    await dialog.waitFor({ state: "hidden" });
+    assert.ok(await focused(search));
+    assert.equal(await search.inputValue(), "Unrelated draft");
+  }
+
+  await search.press("Alt+i");
+  await procedure.waitFor();
+  await submit(filters, 'by "Mira"', 200);
+  await form.locator("a").waitFor();
+  // Exercise the actual server refusal with a stale CSRF header.
+  await page.route(filters, route => route.continue({
+    headers: { ...route.request().headers(), "x-elzevir-csrf": "stale" },
+  }), { times: 1 });
+  await submit(filters, 'by "River"', 403);
+  await denied();
+
+  // An unexpected procedure reply must not expose an external destination.
+  await page.route(base + "/equipe/ia/ajuda/search", route => route.fulfill({
+    json: { text: "Untrusted", label: "Other site", href: "//example.invalid/equipe" },
+  }), { times: 1 });
+  await search.press("Alt+i");
+  await denied();
+
+  await search.press("Alt+i");
+  await procedure.waitFor();
+  await input.fill("Private draft");
+  await page.evaluate(() => document.dispatchEvent(new CustomEvent("elzevir:navigate")));
+  await dialog.waitFor({ state: "hidden" });
+  assert.equal(await dialog.locator("a[href], form").count(), 0);
+  assert.equal(await dialog.locator("[role=status]").textContent(), "");
+
+  await search.press("Alt+i");
+  await procedure.waitFor();
+  assert.equal(await input.inputValue(), "");
+  // A bad destination must never turn the response into a link or a preview.
+  await page.route(filters, route => route.fulfill({
+    json: { filters: [["Title", "Untrusted"]], href: "//example.invalid/search?q=wrong" },
+  }), { times: 1 });
+  await submit(filters, 'titled "Rain"', 200);
+  await status.filter({ hasText: failed }).waitFor();
+  assert.equal(await form.locator("a[href], li").count(), 0);
+
+  await form.getByRole("checkbox").check();
+  await page.route(clues, route => route.fulfill({ status: 503 }), { times: 1 });
+  await submit(clues, "Lighthouse", 503);
+  await form.getByText(await form.getAttribute("data-unavailable")).waitFor();
+  assert.equal(await input.inputValue(), "Lighthouse");
+  await signOut();
+  await submit(clues, "Lighthouse", 401);
+  await denied();
+
+  assert.deepEqual(errors, []);
+  await page.close();
+}

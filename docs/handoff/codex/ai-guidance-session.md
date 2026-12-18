@@ -23,3 +23,10 @@ None.
 ## How to check
 Use disposable local staff sessions. Test both guided modes in English
 and Brazilian Portuguese. Run cargo nextest run --workspace --locked.
+
+## Evidence after fb8e90d97
+A real 403 from the existing endpoint left one guided form in the open
+dialog instead of zero. The staff smoke script already exercises the
+guided modes, so extend it via an isolated second tab. Checked its path
+for overlaps as well. Next invalidate all guidance on 401/403 and reject
+unexpected link destinations before showing a reply.
