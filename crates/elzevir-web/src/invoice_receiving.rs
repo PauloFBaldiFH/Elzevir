@@ -1,26 +1,31 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Receiving lines into an invoice: the vendor's lines waiting, filtered by title, ISBN
-//! and basket, and the lines the invoice received, with what each fund received
-//! (docs/specs/acquisitions/receiving.md, item 19; Koha: `parcel.pl`).
+//! and basket, and the lines the invoice received, with what each fund received and the
+//! button that undoes each receipt (docs/specs/acquisitions/receiving.md, items 19 and
+//! 20; Koha: `parcel.pl`).
 
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
+use axum::Form;
 use axum::extract::{Path, Query, State};
 use axum::http::{HeaderMap, StatusCode};
-use axum::response::{IntoResponse, Response};
-use elzevir_app::invoices::{InvoiceId, StoredInvoice};
-use elzevir_app::order_receipts::{AwaitingLine, InvoiceLine};
+use axum::response::{IntoResponse, Redirect, Response};
+use elzevir_app::invoices::{InvoiceCommand, InvoiceId, InvoiceOutput, StoredInvoice};
+use elzevir_app::order_lines::LineId;
+use elzevir_app::order_receipts::{AwaitingLine, InvoiceLine, ReceiptUndo};
 use elzevir_app::staff::Permission;
 use elzevir_domain::acquisitions::basket_totals::line_total;
 use elzevir_domain::acquisitions::totals::{Balance, PriceRounding};
-use elzevir_web_templates::{AwaitingRow, FundReceivedRow, I18n, StaffReceiving};
+use elzevir_web_templates::{
+    AwaitingRow, FundReceivedRow, I18n, Notice, ReceivedLineRow, StaffReceiving,
+};
 use serde::Deserialize;
 
 use crate::baskets::{basket_page, blocking};
 use crate::budgets::{amount_text, balance_text};
-use crate::circulation::ok;
-use crate::invoices::{Opened, invoice_page, open, read};
+use crate::circulation::{ok, refused};
+use crate::invoices::{Opened, invoice_page, open, open_to_post, read, send};
 use crate::{AppState, render};
 
 /// Where invoice `id` receives lines.
@@ -40,6 +45,9 @@ pub(crate) struct ReceivingParams {
     /// Set after a receipt.
     #[serde(default)]
     recebida: Option<String>,
+    /// Set after a receipt was undone.
+    #[serde(default)]
+    desfeito: Option<String>,
 }
 
 impl ReceivingParams {
@@ -89,7 +97,26 @@ pub(crate) async fn show(
         Ok(opened) => opened,
         Err(response) => return *response,
     };
-    let stored = match read(&opened.invoices, InvoiceId(id)).await {
+    let notices = [
+        params.recebida.as_ref().map(|_| "receipt-saved"),
+        params.desfeito.as_ref().map(|_| "receipt-undone"),
+    ]
+    .into_iter()
+    .flatten()
+    .map(|key| ok(state.inner.i18n.get(key)))
+    .collect();
+    page(&state, &opened, InvoiceId(id), &params, notices).await
+}
+
+/// The page of invoice `id` with `notices` above it.
+async fn page(
+    state: &AppState,
+    opened: &Opened,
+    id: InvoiceId,
+    params: &ReceivingParams,
+    notices: Vec<Notice>,
+) -> Response {
+    let stored = match read(&opened.invoices, id).await {
         Ok(stored) => stored,
         Err(response) => return *response,
     };
@@ -112,15 +139,17 @@ pub(crate) async fn show(
     };
     let t = &state.inner.i18n;
     let rounding = state.inner.config.fund_values.rounding;
-    render(&view(t, &stored, &params, &awaiting, &received, rounding))
+    let mut view = view(t, &stored, params, (&awaiting, &received), rounding);
+    view.csrf = &opened.session.csrf;
+    view.notices = notices;
+    render(&view)
 }
 
 fn view<'a>(
     t: &'a I18n,
     stored: &StoredInvoice,
     params: &ReceivingParams,
-    awaiting: &[AwaitingLine],
-    received: &[InvoiceLine],
+    (awaiting, received): (&[AwaitingLine], &[InvoiceLine]),
     rounding: PriceRounding,
 ) -> StaffReceiving<'a> {
     let mut funds: BTreeMap<&str, (i64, Balance)> = BTreeMap::new();
@@ -134,14 +163,11 @@ fn view<'a>(
     }
     StaffReceiving {
         t,
+        csrf: "",
         heading: t.get_with("receiving-heading", "number", &stored.invoice.number),
         invoice_href: invoice_page(stored.id),
         shipments_href: crate::shipments::shipments_of(stored.vendor),
-        notices: params
-            .recebida
-            .iter()
-            .map(|_| ok(t.get("receipt-saved")))
-            .collect(),
+        notices: Vec::new(),
         closed: stored.state.closed_on().is_some(),
         title: params.titulo.clone(),
         isbn: params.isbn.clone(),
@@ -153,7 +179,11 @@ fn view<'a>(
             .collect(),
         received: received
             .iter()
-            .map(|line| crate::invoice_lines::line_row(t, line, rounding))
+            .map(|line| ReceivedLineRow {
+                line: crate::invoice_lines::line_row(t, line, rounding),
+                undo_href: undo_href(stored.id, line.line),
+                version: line.row_version,
+            })
             .collect(),
         funds: funds
             .into_iter()
@@ -188,5 +218,61 @@ fn awaiting_row(t: &I18n, invoice: InvoiceId, line: &AwaitingLine) -> AwaitingRo
         fund: line.fund_code.clone(),
         copies,
         estimated: amount_text(t, line.estimated.included),
+    }
+}
+
+/// Where the receipt of `line` on invoice `invoice` is undone.
+fn undo_href(invoice: InvoiceId, line: LineId) -> String {
+    format!("{}/{}/desfazer", receiving_page(invoice), line.0)
+}
+
+/// The undo button's form.
+#[derive(Debug, Deserialize)]
+pub(crate) struct UndoForm {
+    csrf: String,
+    /// The line's version on the page.
+    versao: i64,
+}
+
+/// `POST /equipe/aquisicao/notas-fiscais/{id}/receber/{line}/desfazer` (item 20; Koha:
+/// `parcel.pl`, `cud-cancelreceipt`): undoes the line's receipt and goes back to the
+/// page, or shows it again with why the undo was refused.
+pub(crate) async fn undo(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Path((id, line)): Path<(i64, i64)>,
+    Form(form): Form<UndoForm>,
+) -> Response {
+    let opened = match open_to_post(&state, &headers, &form.csrf, Permission::ReceiveOrders) {
+        Ok(opened) => opened,
+        Err(response) => return *response,
+    };
+    let config = &state.inner.config;
+    let command = InvoiceCommand::UndoReceipt(ReceiptUndo {
+        line: LineId(line),
+        line_version: form.versao,
+        library: config.items_made,
+        item_status: config.receipt_item_statuses.undone,
+        rounding: config.fund_values.rounding,
+    });
+    let invoice = InvoiceId(id);
+    match send(&opened, command).await {
+        Ok(Ok(InvoiceOutput::ReceiptUndone(_))) => {
+            Redirect::to(&format!("{}?desfeito=1", receiving_page(invoice))).into_response()
+        }
+        Ok(Ok(_)) => crate::baskets::unavailable(),
+        Ok(Err(refusal)) => {
+            let notice = refused(state.inner.i18n.get(refusal.message_key()));
+            let shown = page(
+                &state,
+                &opened,
+                invoice,
+                &ReceivingParams::default(),
+                vec![notice],
+            )
+            .await;
+            (StatusCode::UNPROCESSABLE_ENTITY, shown).into_response()
+        }
+        Err(response) => *response,
     }
 }

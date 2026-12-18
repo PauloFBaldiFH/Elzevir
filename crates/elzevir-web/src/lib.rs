@@ -1666,6 +1666,10 @@ fn invoice_routes() -> Router<AppState> {
             get(order_receipt_form::show).post(order_receipt_form::receive),
         )
         .route(
+            "/equipe/aquisicao/notas-fiscais/{id}/receber/{line}/desfazer",
+            post(invoice_receiving::undo),
+        )
+        .route(
             "/equipe/aquisicao/fornecedores/{id}/recebimentos",
             get(shipments::show).post(shipments::create),
         )
