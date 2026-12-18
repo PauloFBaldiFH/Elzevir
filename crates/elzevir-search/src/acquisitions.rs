@@ -1,24 +1,29 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The acquisitions' search index, beside the catalog's, with Tantivy
 //! (docs/specs/acquisitions/suggestions.md, item 25). One document per purchase
-//! suggestion and one per vendor (docs/specs/acquisitions/vendors.md, item 24); orders
-//! join them in a later task under their own `kind`.
+//! suggestion, one per vendor (docs/specs/acquisitions/vendors.md, item 24) and one per
+//! order line (docs/specs/acquisitions/orders.md, item 23), each under its own `kind`.
 //! Like the catalog's, it owns its only writer and one shared reader, and each commit
 //! stores the outbox cursor it reaches as its payload.
 
+use std::ops::Bound;
 use std::path::Path;
 use std::sync::{Mutex, PoisonError};
 
 use elzevir_app::acquisition_search::{
-    AcquisitionBatch, AcquisitionIndex, MAX_FOUND, SuggestionDocument, VendorDocument,
+    AcquisitionBatch, AcquisitionIndex, LineDocument, LineQuery, MAX_FOUND, StatusWanted,
+    SuggestionDocument, VendorDocument,
 };
+use elzevir_app::order_lines::LineId;
 use elzevir_app::purchase_suggestions::SuggestionId;
 use elzevir_app::search::SearchError;
+use elzevir_app::subscription_search::day_number;
 use elzevir_app::vendors::VendorId;
+use elzevir_domain::acquisitions::order_line::LineStatus;
 use tantivy::collector::TopDocs;
 use tantivy::collector::sort_key::SortByStaticFastValue;
 use tantivy::directory::MmapDirectory;
-use tantivy::query::{BooleanQuery, Occur, Query, TermQuery};
+use tantivy::query::{BooleanQuery, Occur, Query, RangeQuery, TermQuery};
 use tantivy::schema::{
     FAST, Field, INDEXED, IndexRecordOption, STORED, STRING, Schema, TextFieldIndexing,
     TextOptions, Value,
@@ -39,19 +44,22 @@ const SUGGESTION: &str = "suggestion";
 /// The `kind` of a vendor's document.
 const VENDOR: &str = "vendor";
 
+/// The `kind` of an order line's document.
+const LINE: &str = "line";
+
 /// The fields of the acquisitions schema.
 struct Fields {
-    /// What the document is: `suggestion` or `vendor` (orders later).
+    /// What the document is: `suggestion`, `vendor` or `line`.
     kind: Field,
     /// The kind and the id together (`vendor:3`), the one term that names a document
     /// when it is replaced or removed: ids of different kinds repeat.
     key: Field,
     /// The suggestion's or vendor's id.
     id: Field,
-    /// A suggestion's title, author, publisher and series, or a vendor's name and other
-    /// names, as words.
+    /// A suggestion's title, author, publisher and series, a vendor's name and other
+    /// names, or a line's title, as words.
     words: Field,
-    /// The ISBN without hyphens.
+    /// The ISBN without hyphens; a line has one per ISBN of its record.
     isbn: Field,
     /// The status's name.
     status: Field,
@@ -61,6 +69,16 @@ struct Fields {
     archived: Field,
     /// Whether the vendor is active.
     active: Field,
+    /// A line's vendor's name, as words.
+    vendor_words: Field,
+    /// A line's basket's name, as words.
+    basket_words: Field,
+    /// A line's basket's id.
+    basket: Field,
+    /// A line's fund's id.
+    fund: Field,
+    /// The day a line was ordered, as [`day_number`].
+    ordered_on: Field,
 }
 
 fn schema() -> (Schema, Fields) {
@@ -69,6 +87,11 @@ fn schema() -> (Schema, Fields) {
         TextFieldIndexing::default()
             .set_tokenizer(FOLDED)
             .set_index_option(IndexRecordOption::WithFreqsAndPositions),
+    );
+    let names = TextOptions::default().set_indexing_options(
+        TextFieldIndexing::default()
+            .set_tokenizer(FOLDED)
+            .set_index_option(IndexRecordOption::Basic),
     );
     let fields = Fields {
         kind: builder.add_text_field("kind", STRING),
@@ -80,6 +103,11 @@ fn schema() -> (Schema, Fields) {
         branch: builder.add_u64_field("branch", INDEXED),
         archived: builder.add_bool_field("archived", INDEXED),
         active: builder.add_bool_field("active", INDEXED),
+        vendor_words: builder.add_text_field("vendor_words", names.clone()),
+        basket_words: builder.add_text_field("basket_words", names),
+        basket: builder.add_u64_field("basket", INDEXED),
+        fund: builder.add_u64_field("fund", INDEXED),
+        ordered_on: builder.add_i64_field("ordered_on", INDEXED),
     };
     (builder.build(), fields)
 }
@@ -183,6 +211,25 @@ impl AcquisitionsIndex {
         document
     }
 
+    fn line(&self, source: &LineDocument) -> TantivyDocument {
+        let fields = &self.fields;
+        let mut document = TantivyDocument::default();
+        document.add_text(fields.kind, LINE);
+        document.add_text(fields.key, key(LINE, source.id.0));
+        document.add_u64(fields.id, id(source.id.0));
+        document.add_text(fields.words, &source.title);
+        for isbn in &source.isbns {
+            document.add_text(fields.isbn, isbn);
+        }
+        document.add_text(fields.vendor_words, &source.vendor_name);
+        document.add_text(fields.basket_words, &source.basket_name);
+        document.add_u64(fields.basket, id(source.basket.0));
+        document.add_u64(fields.fund, id(source.fund.0));
+        document.add_text(fields.status, source.status.as_str());
+        document.add_i64(fields.ordered_on, day_number(source.ordered_on));
+        document
+    }
+
     /// A query that every one of `words` must match.
     fn all_of(words: Vec<Term>) -> BooleanQuery {
         BooleanQuery::new(
@@ -207,9 +254,14 @@ impl AcquisitionsIndex {
 
     /// The ids of the documents `query` finds, by id.
     fn ids(&self, query: &dyn Query) -> Result<Vec<i64>, SearchError> {
+        self.ids_in(query, Order::Asc)
+    }
+
+    /// The ids of the documents `query` finds, by id in `order`.
+    fn ids_in(&self, query: &dyn Query, order: Order) -> Result<Vec<i64>, SearchError> {
         let searcher = self.reader.searcher();
         let top = TopDocs::with_limit(MAX_FOUND)
-            .order_by((SortByStaticFastValue::<u64>::for_field("id"), Order::Asc));
+            .order_by((SortByStaticFastValue::<u64>::for_field("id"), order));
         let found = searcher.search(query, &top).map_err(error)?;
         let mut ids = Vec::with_capacity(found.len());
         for (_, address) in found {
@@ -225,6 +277,11 @@ impl AcquisitionsIndex {
 
     /// The words of `text` as the index keeps them.
     fn terms(&self, text: &str) -> Vec<Term> {
+        self.terms_in(self.fields.words, text)
+    }
+
+    /// The words of `text` as the index keeps them in `field`.
+    fn terms_in(&self, field: Field, text: &str) -> Vec<Term> {
         // `start` registers the tokenizer before anything else touches the index.
         let Some(mut analyzer) = self.index.tokenizers().get(FOLDED) else {
             return Vec::new();
@@ -232,12 +289,88 @@ impl AcquisitionsIndex {
         let mut stream = analyzer.token_stream(text);
         let mut terms = Vec::new();
         while stream.advance() {
-            terms.push(Term::from_field_text(
-                self.fields.words,
-                &stream.token().text,
-            ));
+            terms.push(Term::from_field_text(field, &stream.token().text));
         }
         terms
+    }
+
+    /// A query on one field that `value` must equal.
+    fn exact(term: Term) -> Box<dyn Query> {
+        Box::new(TermQuery::new(term, IndexRecordOption::Basic))
+    }
+
+    /// The query of a line search; `None` when it can find nothing: it asks nothing, or a
+    /// text typed has no word or ISBN to look for.
+    fn line_query(&self, asked: &LineQuery) -> Option<BooleanQuery> {
+        if !asked.asks_something() {
+            return None;
+        }
+        let fields = &self.fields;
+        let mut clauses: Vec<(Occur, Box<dyn Query>)> = vec![(Occur::Must, self.of_kind(LINE))];
+        let mut words = |field: Field, text: &str| -> Option<()> {
+            if !text.trim().is_empty() {
+                let terms = self.terms_in(field, text);
+                if terms.is_empty() {
+                    return None;
+                }
+                clauses.push((Occur::Must, Box::new(Self::all_of(terms))));
+            }
+            Some(())
+        };
+        words(fields.words, &asked.title)?;
+        words(fields.vendor_words, &asked.vendor)?;
+        if let Ok(basket) = asked.basket.trim().parse::<u64>() {
+            // Koha's history search takes a number for the basket's number.
+            let by_name = Self::all_of(self.terms_in(fields.basket_words, &asked.basket));
+            clauses.push((
+                Occur::Must,
+                Box::new(BooleanQuery::new(vec![
+                    (
+                        Occur::Should,
+                        Self::exact(Term::from_field_u64(fields.basket, basket)),
+                    ),
+                    (Occur::Should, Box::new(by_name)),
+                ])),
+            ));
+        } else {
+            words(fields.basket_words, &asked.basket)?;
+        }
+        if !asked.isbn.trim().is_empty() {
+            let isbn = SuggestionDocument::isbn_key(&asked.isbn);
+            if isbn.is_empty() {
+                return None;
+            }
+            clauses.push((
+                Occur::Must,
+                Self::exact(Term::from_field_text(fields.isbn, &isbn)),
+            ));
+        }
+        if let Some(fund) = asked.fund {
+            clauses.push((
+                Occur::Must,
+                Self::exact(Term::from_field_u64(fields.fund, id(fund.0))),
+            ));
+        }
+        let status =
+            |status: LineStatus| Self::exact(Term::from_field_text(fields.status, status.as_str()));
+        match asked.status {
+            StatusWanted::NotCancelled => {
+                clauses.push((Occur::MustNot, status(LineStatus::Cancelled)));
+            }
+            StatusWanted::Any => {}
+            StatusWanted::Only(wanted) => clauses.push((Occur::Must, status(wanted))),
+        }
+        if asked.from.is_some() || asked.to.is_some() {
+            let day = |date| Term::from_field_i64(fields.ordered_on, day_number(date));
+            let from = asked
+                .from
+                .map_or(Bound::Unbounded, |date| Bound::Included(day(date)));
+            let to = asked
+                .to
+                .map_or(Bound::Unbounded, |date| Bound::Included(day(date)));
+            clauses.push((Occur::Must, Box::new(RangeQuery::new(from, to))));
+        }
+        Some(BooleanQuery::new(clauses))
     }
 
     fn query(&self, text: &str) -> Option<Box<dyn Query>> {
@@ -293,7 +426,13 @@ impl AcquisitionIndex for AcquisitionsIndex {
             .map(|document| document.id)
             .chain(batch.gone_vendors.iter().copied())
             .map(|vendor| key(VENDOR, vendor.0));
-        for replaced in suggestions.chain(vendors) {
+        let lines = batch
+            .lines
+            .iter()
+            .map(|document| document.id)
+            .chain(batch.gone_lines.iter().copied())
+            .map(|line| key(LINE, line.0));
+        for replaced in suggestions.chain(vendors).chain(lines) {
             writer.delete_term(Term::from_field_text(self.fields.key, &replaced));
         }
         for document in &batch.upserts {
@@ -303,6 +442,9 @@ impl AcquisitionIndex for AcquisitionsIndex {
         }
         for document in &batch.vendors {
             writer.add_document(self.vendor(document)).map_err(error)?;
+        }
+        for document in &batch.lines {
+            writer.add_document(self.line(document)).map_err(error)?;
         }
         let mut commit = writer.prepare_commit().map_err(error)?;
         commit.set_payload(&batch.cursor.to_string());
@@ -339,6 +481,17 @@ impl AcquisitionIndex for AcquisitionsIndex {
         let query = BooleanQuery::new(wanted);
         Ok(self.ids(&query)?.into_iter().map(VendorId).collect())
     }
+
+    fn find_lines(&self, query: &LineQuery) -> Result<Vec<LineId>, SearchError> {
+        let Some(query) = self.line_query(query) else {
+            return Ok(Vec::new());
+        };
+        Ok(self
+            .ids_in(&query, Order::Desc)?
+            .into_iter()
+            .map(LineId)
+            .collect())
+    }
 }
 
 /// The term that names one document: its kind and id.
@@ -357,8 +510,11 @@ fn error(e: impl std::fmt::Display) -> SearchError {
 
 #[cfg(test)]
 mod tests {
+    use elzevir_app::baskets::BasketId;
+    use elzevir_domain::acquisitions::fund::FundId;
     use elzevir_domain::catalog::BranchId;
     use elzevir_domain::suggestion::SuggestionStatus;
+    use jiff::civil::date;
 
     use super::*;
 
@@ -404,6 +560,8 @@ mod tests {
                 removals: Vec::new(),
                 vendors: Vec::new(),
                 gone_vendors: Vec::new(),
+                lines: Vec::new(),
+                gone_lines: Vec::new(),
                 cursor: 7,
             })
             .unwrap();
@@ -424,6 +582,8 @@ mod tests {
                 removals: vec![SuggestionId(1)],
                 vendors: Vec::new(),
                 gone_vendors: Vec::new(),
+                lines: Vec::new(),
+                gone_lines: Vec::new(),
                 cursor: 9,
             })
             .unwrap();
@@ -456,6 +616,8 @@ mod tests {
             removals: Vec::new(),
             vendors,
             gone_vendors: gone,
+            lines: Vec::new(),
+            gone_lines: Vec::new(),
             cursor: 1,
         }
     }
@@ -513,5 +675,166 @@ mod tests {
         Index::create_in_dir(directory.path(), other).unwrap();
         let index = AcquisitionsIndex::open(directory.path()).unwrap();
         assert_eq!(index.cursor().unwrap(), 0);
+    }
+
+    fn line(id: i64, title: &str, basket: (i64, &str), vendor: &str) -> LineDocument {
+        LineDocument {
+            id: LineId(id),
+            title: title.to_owned(),
+            isbns: Vec::new(),
+            basket: BasketId(basket.0),
+            basket_name: basket.1.to_owned(),
+            vendor_name: vendor.to_owned(),
+            fund: FundId(1),
+            status: LineStatus::Ordered,
+            ordered_on: date(2027, 3, 10),
+        }
+    }
+
+    fn line_batch(lines: Vec<LineDocument>, gone: Vec<LineId>) -> AcquisitionBatch {
+        AcquisitionBatch {
+            lines,
+            gone_lines: gone,
+            ..vendor_batch(Vec::new(), Vec::new())
+        }
+    }
+
+    fn lines_found(index: &AcquisitionsIndex, query: &LineQuery) -> Vec<i64> {
+        index
+            .find_lines(query)
+            .unwrap()
+            .into_iter()
+            .map(|id| id.0)
+            .collect()
+    }
+
+    /// Three lines of two vendors, the newest first in every answer.
+    fn indexed_lines() -> AcquisitionsIndex {
+        let index = AcquisitionsIndex::in_memory().unwrap();
+        let rios = LineDocument {
+            isbns: vec![SuggestionDocument::isbn_key("85-7232-040-x")],
+            ..line(
+                1,
+                "Rios do interior",
+                (4, "Livros 2027"),
+                "Livraria Fictícia",
+            )
+        };
+        let lagoa = LineDocument {
+            fund: FundId(2),
+            status: LineStatus::Cancelled,
+            ordered_on: date(2027, 1, 5),
+            ..line(
+                2,
+                "Histórias da lagoa",
+                (4, "Livros 2027"),
+                "Livraria Fictícia",
+            )
+        };
+        let serra = LineDocument {
+            status: LineStatus::Complete,
+            ordered_on: date(2026, 11, 30),
+            ..line(3, "Rios da serra", (9, "Periódicos"), "Distribuidora Ação")
+        };
+        index
+            .apply(line_batch(vec![rios, lagoa, serra], Vec::new()))
+            .unwrap();
+        index
+    }
+
+    #[test]
+    fn lines_are_found_by_title_isbn_vendor_and_basket_newest_first() {
+        let index = indexed_lines();
+        let title = |text: &str| LineQuery {
+            title: text.to_owned(),
+            ..LineQuery::default()
+        };
+        assert_eq!(lines_found(&index, &title("RIOS")), [3, 1]);
+        assert_eq!(lines_found(&index, &title("rios interior")), [1]);
+        let isbn = LineQuery {
+            isbn: "857232040X".to_owned(),
+            ..LineQuery::default()
+        };
+        assert_eq!(lines_found(&index, &isbn), [1]);
+        let vendor = LineQuery {
+            vendor: "acao".to_owned(),
+            ..LineQuery::default()
+        };
+        assert_eq!(lines_found(&index, &vendor), [3]);
+        // The basket by its name's words or by its number; cancelled lines are left out
+        // unless asked for.
+        let basket = |text: &str, status| LineQuery {
+            basket: text.to_owned(),
+            status,
+            ..LineQuery::default()
+        };
+        assert_eq!(
+            lines_found(&index, &basket("livros", StatusWanted::NotCancelled)),
+            [1]
+        );
+        assert_eq!(lines_found(&index, &basket("4", StatusWanted::Any)), [2, 1]);
+        assert_eq!(
+            lines_found(&index, &basket("periodicos", StatusWanted::Any)),
+            [3]
+        );
+        // Nothing asked, or a text with no word, finds nothing.
+        assert_eq!(
+            lines_found(&index, &LineQuery::default()),
+            Vec::<i64>::new()
+        );
+        assert_eq!(lines_found(&index, &title(" -- ")), Vec::<i64>::new());
+        assert_eq!(lines_found(&index, &title("rios lagoa")), Vec::<i64>::new());
+    }
+
+    #[test]
+    fn lines_are_narrowed_by_fund_status_and_the_day_ordered() {
+        let index = indexed_lines();
+        let fund = LineQuery {
+            fund: Some(FundId(2)),
+            status: StatusWanted::Any,
+            ..LineQuery::default()
+        };
+        assert_eq!(lines_found(&index, &fund), [2]);
+        let only = LineQuery {
+            title: "rios".to_owned(),
+            status: StatusWanted::Only(LineStatus::Complete),
+            ..LineQuery::default()
+        };
+        assert_eq!(lines_found(&index, &only), [3]);
+        // Both ends of the span are included.
+        let span = |from, to| LineQuery {
+            from,
+            to,
+            status: StatusWanted::Any,
+            ..LineQuery::default()
+        };
+        let in_2027 = span(Some(date(2027, 1, 5)), Some(date(2027, 3, 10)));
+        assert_eq!(lines_found(&index, &in_2027), [2, 1]);
+        assert_eq!(
+            lines_found(&index, &span(None, Some(date(2027, 1, 4)))),
+            [3]
+        );
+        assert_eq!(
+            lines_found(&index, &span(Some(date(2027, 3, 11)), None)),
+            Vec::<i64>::new()
+        );
+        // A changed line replaces its document and a gone one leaves the index.
+        let moved = LineDocument {
+            status: LineStatus::New,
+            ..line(1, "Rios do interior", (5, "Doações"), "Livraria Fictícia")
+        };
+        index
+            .apply(line_batch(vec![moved], vec![LineId(3)]))
+            .unwrap();
+        let rios = LineQuery {
+            title: "rios".to_owned(),
+            ..LineQuery::default()
+        };
+        assert_eq!(lines_found(&index, &rios), [1]);
+        let doacoes = LineQuery {
+            basket: "doacoes".to_owned(),
+            ..LineQuery::default()
+        };
+        assert_eq!(lines_found(&index, &doacoes), [1]);
     }
 }
