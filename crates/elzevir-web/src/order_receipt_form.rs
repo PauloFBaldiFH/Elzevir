@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The form that receives one order line into an invoice
-//! (docs/specs/acquisitions/receiving.md, items 12 to 15 and 19; Koha: `orderreceive.pl`,
+//! (docs/specs/acquisitions/receiving.md, items 12 to 16 and 19; Koha: `orderreceive.pl`,
 //! `finishreceive.pl`).
 
 use std::sync::Arc;
@@ -11,16 +11,17 @@ use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Redirect, Response};
 use elzevir_app::invoices::{InvoiceCommand, InvoiceId, InvoiceOutput, StoredInvoice};
 use elzevir_app::order_lines::{LineId, StoredLine};
-use elzevir_app::order_receipts::{LineReceipt, ReceiptPrice};
+use elzevir_app::order_receipts::{LineReceipt, OrderedItem, ReceiptPrice};
 use elzevir_app::staff::Permission;
 use elzevir_domain::acquisitions::amount::Amount;
 use elzevir_domain::acquisitions::currency::{CurrencyCode, CurrencyState};
 use elzevir_domain::acquisitions::fund::FundId;
 use elzevir_domain::acquisitions::rate::TaxRate;
+use elzevir_domain::acquisitions::receipt::ItemStatusChange;
 use elzevir_domain::acquisitions::receiving_price::offered_price;
+use elzevir_domain::catalog::ItemId;
 use elzevir_web_templates::{BasketChoice, BasketFact, I18n, StaffReceipt};
 use jiff::civil::Date;
-use serde::Deserialize;
 
 use crate::AppState;
 use crate::baskets::blocking;
@@ -34,29 +35,47 @@ use crate::suggestion_cost::fund_groups;
 use crate::vendor_purchasing::scaled_text;
 
 /// The form as posted.
-#[derive(Debug, Default, Clone, Deserialize)]
+#[derive(Debug, Default, Clone)]
 pub(crate) struct Posted {
     csrf: String,
-    #[serde(default)]
     versao_linha: i64,
-    #[serde(default)]
     versao_nota: i64,
-    #[serde(default)]
     exemplares: String,
-    #[serde(default)]
     dia: String,
-    #[serde(default)]
     fundo: String,
-    #[serde(default)]
     preco: String,
-    #[serde(default)]
     moeda: String,
-    #[serde(default)]
     imposto: String,
-    #[serde(default)]
     reposicao: String,
-    #[serde(default)]
     nota: String,
+    /// The Items ticked, as posted (item 16).
+    itens: Vec<String>,
+}
+
+impl Posted {
+    /// The form from its fields; `item` repeats, once for each Item ticked.
+    fn of(pairs: Vec<(String, String)>) -> Self {
+        let mut posted = Self::default();
+        for (name, value) in pairs {
+            match name.as_str() {
+                "csrf" => posted.csrf = value,
+                // A version that does not read is a stale one, which the writer refuses.
+                "versao_linha" => posted.versao_linha = value.trim().parse().unwrap_or(0),
+                "versao_nota" => posted.versao_nota = value.trim().parse().unwrap_or(0),
+                "exemplares" => posted.exemplares = value,
+                "dia" => posted.dia = value,
+                "fundo" => posted.fundo = value,
+                "preco" => posted.preco = value,
+                "moeda" => posted.moeda = value,
+                "imposto" => posted.imposto = value,
+                "reposicao" => posted.reposicao = value,
+                "nota" => posted.nota = value,
+                "item" => posted.itens.push(value),
+                _ => {}
+            }
+        }
+        posted
+    }
 }
 
 /// The invoice, the line and whether the vendor's invoice prices include tax.
@@ -68,6 +87,8 @@ struct Read {
     standing: bool,
     /// The library's active currency and those offered, when it keeps currencies.
     currencies: Vec<(CurrencyCode, bool)>,
+    /// The line's Items still on order (item 16).
+    items: Vec<OrderedItem>,
 }
 
 /// Reads invoice `id` and line `line`; a line that is not one of the invoice's vendor's
@@ -92,6 +113,8 @@ async fn read_both(
     let stored = blocking(move || lines.line(line))
         .await?
         .ok_or_else(not_found)?;
+    let invoices = Arc::clone(&opened.invoices);
+    let items = blocking(move || invoices.items_on_order(line)).await?;
     let vendors = Arc::clone(&opened.vendors);
     let vendor = invoice.vendor;
     let includes_tax = blocking(move || vendors.vendor(vendor))
@@ -115,6 +138,7 @@ async fn read_both(
         includes_tax,
         standing,
         currencies,
+        items,
     })
 }
 
@@ -142,8 +166,39 @@ fn offered(t: &I18n, read: &Read, today: Date) -> Posted {
         imposto: scaled_text(line.terms.tax_rate.ten_thousandths(), 2, decimal_mark(t)),
         reposicao: amount_field(t, line.prices.form.replacement),
         nota: line.terms.note.clone(),
+        // The first Items are ticked, one for each copy awaited (Koha: `orderreceive.tt`).
+        itens: read
+            .items
+            .iter()
+            .take(usize::from(awaited))
+            .map(|item| item.id.0.to_string())
+            .collect(),
         ..Posted::default()
     }
+}
+
+/// The line's Items still on order as boxes, ticked as posted (item 16).
+fn item_boxes(t: &I18n, read: &Read, posted: &Posted) -> Vec<BasketChoice> {
+    read.items
+        .iter()
+        .map(|item| {
+            let value = item.id.0.to_string();
+            BasketChoice {
+                label: match &item.barcode {
+                    Some(barcode) => t.get_texts(
+                        "receipt-item",
+                        &[("barcode", barcode), ("library", &item.library)],
+                    ),
+                    None => t.get_texts(
+                        "receipt-item-no-barcode",
+                        &[("id", &value), ("library", &item.library)],
+                    ),
+                },
+                selected: posted.itens.contains(&value),
+                value,
+            }
+        })
+        .collect()
 }
 
 async fn page(
@@ -231,6 +286,7 @@ async fn page(
         tax_rate: posted.imposto.clone(),
         replacement: posted.reposicao.clone(),
         note: posted.nota.clone(),
+        items: item_boxes(t, read, posted),
         refused_field: refusal
             .map(|(field, _)| field)
             .unwrap_or_default()
@@ -265,7 +321,10 @@ fn receipt(
     t: &I18n,
     read: &Read,
     posted: &Posted,
-    rounding: elzevir_domain::acquisitions::totals::PriceRounding,
+    rules: (
+        elzevir_domain::acquisitions::totals::PriceRounding,
+        ItemStatusChange,
+    ),
 ) -> Result<LineReceipt, (&'static str, &'static str)> {
     let mark = decimal_mark(t);
     let copies = posted
@@ -317,7 +376,14 @@ fn receipt(
         tax_rate,
         replacement,
         note: posted.nota.clone(),
-        rounding,
+        rounding: rules.0,
+        items: posted
+            .itens
+            .iter()
+            .map(|item| item.trim().parse::<i64>().map(ItemId))
+            .collect::<Result<_, _>>()
+            .map_err(|_| ("items", "receipt-error-item-not-on-line"))?,
+        item_status: rules.1,
     })
 }
 
@@ -327,8 +393,9 @@ pub(crate) async fn receive(
     State(state): State<AppState>,
     headers: HeaderMap,
     Path((id, line)): Path<(i64, i64)>,
-    Form(posted): Form<Posted>,
+    Form(pairs): Form<Vec<(String, String)>>,
 ) -> Response {
+    let posted = Posted::of(pairs);
     let opened = match open_to_post(&state, &headers, &posted.csrf, Permission::ReceiveOrders) {
         Ok(opened) => opened,
         Err(response) => return *response,
@@ -338,8 +405,11 @@ pub(crate) async fn receive(
         Err(response) => return *response,
     };
     let t = &state.inner.i18n;
-    let rounding = state.inner.config.fund_values.rounding;
-    let typed = match receipt(t, &read, &posted, rounding) {
+    let rules = (
+        state.inner.config.fund_values.rounding,
+        state.inner.config.receipt_item_statuses.received,
+    );
+    let typed = match receipt(t, &read, &posted, rules) {
         Ok(typed) => typed,
         Err(problem) => return page(&state, &opened, &read, &posted, Some(problem)).await,
     };

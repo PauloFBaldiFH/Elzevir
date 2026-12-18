@@ -7,7 +7,7 @@ use std::collections::BTreeMap;
 use elzevir_app::baskets::BasketId;
 use elzevir_app::invoices::InvoiceId;
 use elzevir_app::order_lines::LineId;
-use elzevir_app::order_receipts::{AwaitingLine, InvoiceLine, ReceiptCount};
+use elzevir_app::order_receipts::{AwaitingLine, InvoiceLine, OrderedItem, ReceiptCount};
 use elzevir_app::vendors::VendorId;
 use elzevir_domain::acquisitions::amount::Amount;
 use elzevir_domain::acquisitions::currency::CurrencyCode;
@@ -15,7 +15,7 @@ use elzevir_domain::acquisitions::fund::FundId;
 use elzevir_domain::acquisitions::order_price::Taxed;
 use elzevir_domain::acquisitions::rate::TaxRate;
 use elzevir_domain::catalog::IdentifierKind;
-use elzevir_domain::catalog::InstanceId;
+use elzevir_domain::catalog::{InstanceId, ItemId};
 use rusqlite::types::Type;
 use rusqlite::{Connection, Row};
 
@@ -145,6 +145,31 @@ pub(crate) fn awaiting_lines(
                 })
             },
         )?
+        .collect()
+}
+
+/// The Items of line `line` still on order, with their barcodes and home libraries, by
+/// Item (receiving item 16).
+pub(crate) fn ordered_items(
+    connection: &Connection,
+    line: LineId,
+) -> Result<Vec<OrderedItem>, rusqlite::Error> {
+    connection
+        .prepare_cached(
+            "SELECT i.id, i.barcode, coalesce(b.name, '')
+             FROM order_line_items o
+             JOIN items i ON i.id = o.item_id
+             LEFT JOIN branches b ON b.id = i.home_branch
+             WHERE o.line_id = ?1
+             ORDER BY i.id",
+        )?
+        .query_map([line.0], |row| {
+            Ok(OrderedItem {
+                id: ItemId(row.get(0)?),
+                barcode: row.get(1)?,
+                library: row.get(2)?,
+            })
+        })?
         .collect()
 }
 

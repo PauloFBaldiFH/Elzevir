@@ -28,9 +28,10 @@ use elzevir_domain::acquisitions::currency::CurrencyCode;
 use elzevir_domain::acquisitions::fund::FundId;
 use elzevir_domain::acquisitions::purchasing::Purchasing;
 use elzevir_domain::acquisitions::rate::TaxRate;
-use elzevir_domain::acquisitions::receipt::ReceiptRefusal;
+use elzevir_domain::acquisitions::receipt::{ItemStatusChange, ReceiptRefusal};
 use elzevir_domain::acquisitions::totals::{Balance, PriceRounding};
 use elzevir_domain::acquisitions::vendor::Vendor;
+use elzevir_domain::catalog::ItemId;
 use elzevir_store::{ElzevirHandler, ElzevirStore, StoreConfig};
 use jiff::civil::date;
 use rusqlite::Connection;
@@ -257,6 +258,8 @@ fn receipt(line: i64, line_version: i64, copies: u16, price: &str) -> LineReceip
         replacement: amount("33.33"),
         note: String::new(),
         rounding: PriceRounding::Exact,
+        items: Vec::new(),
+        item_status: ItemStatusChange::Available,
     }
 }
 
@@ -660,4 +663,135 @@ fn the_receiving_page_lists_the_vendors_lines_that_wait() {
     // Line 1 keeps 3 copies awaited; the standing basket's new line waits; the cancelled,
     // the complete and the other vendor's lines do not.
     assert_eq!(listed, [(LineId(1), 3, 0, false), (LineId(2), 1, 0, true)]);
+}
+
+impl Library {
+    /// Items 21 to 24 of record 10, on order on line `line`, but for Item 24, which is
+    /// not for loan as 5.
+    fn items_on_order(&self, line: i64) {
+        self.connection()
+            .execute_batch(&format!(
+                "INSERT INTO branches (id, name) VALUES (1, 'Central');
+                 INSERT INTO circulation_policies (id, name) VALUES (1, 'Empréstimo');
+                 INSERT INTO items (id, instance_id, home_branch, holding_branch, policy_id,
+                     barcode, not_for_loan, acquired_on)
+                     VALUES (21, 10, 1, 1, 1, 'A21', -1, '2027-01-02'),
+                            (22, 10, 1, 1, 1, 'A22', -1, '2027-01-02'),
+                            (23, 10, 1, 1, 1, 'A23', -1, '2027-01-02'),
+                            (24, 10, 1, 1, 1, 'A24', 5, '2027-01-02');
+                 INSERT INTO order_line_items (item_id, line_id)
+                     VALUES (21, {line}), (22, {line}), (23, {line}), (24, {line});"
+            ))
+            .unwrap();
+    }
+
+    /// Item `id`'s line, price and replacement price in cents, acquisition and last seen
+    /// days, and not-for-loan number.
+    fn item(&self, id: i64) -> (i64, Option<i64>, Option<i64>, String, Option<String>, i64) {
+        self.connection()
+            .query_row(
+                "SELECT o.line_id, i.price_cents, i.replacement_price_cents, i.acquired_on,
+                     i.last_seen, i.not_for_loan
+                 FROM items i JOIN order_line_items o ON o.item_id = i.id WHERE i.id = ?1",
+                [id],
+                |row| {
+                    Ok((
+                        row.get(0)?,
+                        row.get(1)?,
+                        row.get(2)?,
+                        row.get(3)?,
+                        row.get(4)?,
+                        row.get(5)?,
+                    ))
+                },
+            )
+            .unwrap()
+    }
+}
+
+#[test]
+fn the_items_ticked_move_with_the_copies_received_and_take_the_prices() {
+    let library = library();
+    library.line(1, 1, 5, false);
+    library.items_on_order(1);
+    let listed = library.store.items_on_order(LineId(1)).unwrap();
+    assert_eq!(
+        listed
+            .iter()
+            .map(|item| (item.id, item.barcode.as_deref(), item.library.as_str()))
+            .collect::<Vec<_>>(),
+        [
+            (ItemId(21), Some("A21"), "Central"),
+            (ItemId(22), Some("A22"), "Central"),
+            (ItemId(23), Some("A23"), "Central"),
+            (ItemId(24), Some("A24"), "Central"),
+        ]
+    );
+    // Two copies came, but one Item is ticked: refused, and so is an Item of no line.
+    let two = |items: Vec<ItemId>| LineReceipt {
+        items,
+        ..receipt(1, 1, 2, "29.995")
+    };
+    assert_eq!(
+        library.receive(two(vec![ItemId(22)])),
+        Err(InvoicesError::Refused(InvoiceChangeRefusal::ItemsTicked {
+            ticked: 1,
+            wanted: 2
+        }))
+    );
+    assert_eq!(
+        library.receive(two(vec![ItemId(22), ItemId(99)])),
+        Err(InvoicesError::Refused(InvoiceChangeRefusal::ItemNotOnLine(
+            ItemId(99)
+        )))
+    );
+    // Items 22 and 24 came: they move to the line split off, take the price typed and
+    // the replacement price rounded to the cent (29.995 -> 30.00, as MariaDB keeps
+    // `items.price`) and the day received; 22 was on order and becomes available, 24
+    // keeps its number.
+    let received = library.received(two(vec![ItemId(24), ItemId(22)]));
+    let split = received.split.unwrap().0;
+    let came = |not_for_loan| {
+        (
+            split,
+            Some(3_000),
+            Some(3_333),
+            "2027-01-05".to_owned(),
+            Some("2027-01-05".to_owned()),
+            not_for_loan,
+        )
+    };
+    assert_eq!(library.item(22), came(0));
+    assert_eq!(library.item(24), came(5));
+    // The Items still awaited stay on order on the line, untouched.
+    let waits = (1, None, None, "2027-01-02".to_owned(), None, -1);
+    assert_eq!(library.item(21), waits);
+    assert_eq!(library.item(23), waits);
+    assert_eq!(
+        library
+            .store
+            .items_on_order(LineId(1))
+            .unwrap()
+            .iter()
+            .map(|item| item.id)
+            .collect::<Vec<_>>(),
+        [ItemId(21), ItemId(23)]
+    );
+    // The library leaves them on order: the other three copies come, with the two Items
+    // left, and the line, received in full, keeps them, unchanged in status.
+    library.received(LineReceipt {
+        items: vec![ItemId(21), ItemId(23)],
+        item_status: ItemStatusChange::Unchanged,
+        ..receipt(1, library.version(1), 3, "10")
+    });
+    let kept = (
+        1,
+        Some(1_000),
+        Some(3_333),
+        "2027-01-05".to_owned(),
+        Some("2027-01-05".to_owned()),
+        -1,
+    );
+    assert_eq!(library.item(21), kept);
+    assert_eq!(library.item(23), kept);
 }

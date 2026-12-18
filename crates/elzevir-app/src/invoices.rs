@@ -226,6 +226,18 @@ pub enum InvoiceChangeRefusal {
     /// The invoice price's currency is unknown, archived, or worth 1 (item 13).
     #[error("the currency is not another currency of the registry")]
     NotForeign,
+    /// The Items ticked are not as many as the copies received, or as the line's Items
+    /// still on order when it has fewer (item 16).
+    #[error("{ticked} Items ticked, {wanted} wanted")]
+    ItemsTicked {
+        /// The Items ticked.
+        ticked: u32,
+        /// The Items the receipt needs.
+        wanted: u32,
+    },
+    /// An Item ticked is not one of the line's Items still on order (item 16).
+    #[error("item {} is not on order on this line", .0.0)]
+    ItemNotOnLine(elzevir_domain::catalog::ItemId),
 }
 
 impl InvoiceChangeRefusal {
@@ -258,6 +270,8 @@ impl InvoiceChangeRefusal {
             Self::InvoiceClosed => "receipt-error-invoice-closed",
             Self::NoteTooLong => "receipt-error-note-too-long",
             Self::NotForeign => "receipt-error-not-foreign",
+            Self::ItemsTicked { .. } => "receipt-error-items-ticked",
+            Self::ItemNotOnLine(_) => "receipt-error-item-not-on-line",
         }
     }
 }
@@ -442,6 +456,16 @@ pub trait Invoices: Send + Sync {
         &self,
         vendor: VendorId,
     ) -> Result<Vec<crate::order_receipts::AwaitingLine>, InvoicesError>;
+
+    /// The Items of line `line` still on order, which a receipt moves (receiving item
+    /// 16), by Item.
+    ///
+    /// # Errors
+    /// [`InvoicesError::Unavailable`] when storage fails.
+    fn items_on_order(
+        &self,
+        line: LineId,
+    ) -> Result<Vec<crate::order_receipts::OrderedItem>, InvoicesError>;
 
     /// What each of `invoices` received, for those with any receipt (item 9, receiving
     /// item 19).

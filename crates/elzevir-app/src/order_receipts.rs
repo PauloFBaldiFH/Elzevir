@@ -8,6 +8,8 @@
 //! basket, its vendor, the invoice and the fund in the command's transaction, and
 //! receives the line in full or splits it (Koha: `ModReceiveOrder`).
 
+use std::collections::BTreeSet;
+
 use elzevir_domain::acquisitions::amount::Amount;
 use elzevir_domain::acquisitions::basket_totals::{BasketTotals, LineSum, basket_totals};
 use elzevir_domain::acquisitions::currency::CurrencyCode;
@@ -15,13 +17,14 @@ use elzevir_domain::acquisitions::fund::FundId;
 use elzevir_domain::acquisitions::order_line::LineStatus;
 use elzevir_domain::acquisitions::order_price::Taxed;
 use elzevir_domain::acquisitions::rate::TaxRate;
+use elzevir_domain::acquisitions::receipt::ItemStatusChange;
 use elzevir_domain::acquisitions::totals::PriceRounding;
-use elzevir_domain::catalog::InstanceId;
+use elzevir_domain::catalog::{InstanceId, ItemId};
 use jiff::civil::Date;
 use serde::{Deserialize, Serialize};
 
 use crate::baskets::BasketId;
-use crate::invoices::InvoiceId;
+use crate::invoices::{InvoiceChangeRefusal, InvoiceId};
 use crate::order_lines::LineId;
 
 /// Most characters of a line's internal note (orders.md, item 10).
@@ -72,6 +75,62 @@ pub struct LineReceipt {
     pub note: String,
     /// The library's rounding (Koha: `OrderPriceRounding`).
     pub rounding: PriceRounding,
+    /// The line's Items still on order that came, as ticked on the form (item 16); none
+    /// when the line has no Items.
+    #[serde(default)]
+    pub items: Vec<ItemId>,
+    /// What receiving does to the not-for-loan number of the Items ticked: the library's
+    /// `[acquisitions] received_item_status` (item 16).
+    #[serde(default = "available")]
+    pub item_status: ItemStatusChange,
+}
+
+/// The default of `[acquisitions] received_item_status`.
+const fn available() -> ItemStatusChange {
+    ItemStatusChange::Available
+}
+
+/// One of a line's Items still on order, as the receipt form lists it (item 16).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct OrderedItem {
+    /// The Item.
+    pub id: ItemId,
+    /// Its barcode, if it has one.
+    pub barcode: Option<String>,
+    /// Its home library's name.
+    pub library: String,
+}
+
+/// The Items a receipt of `copies` moves, out of `on_order`, the line's Items still on
+/// order: those `ticked`, each once, which must be as many as the copies received, or
+/// all of them when the line has fewer Items than that (item 16; Koha's `orderreceive.tt`
+/// counts the boxes ticked as the copies received).
+///
+/// # Errors
+/// [`InvoiceChangeRefusal::ItemNotOnLine`] for an Item that is not in `on_order`, and
+/// [`InvoiceChangeRefusal::ItemsTicked`] when the count differs.
+pub fn ticked_items(
+    on_order: &[ItemId],
+    ticked: &[ItemId],
+    copies: u16,
+) -> Result<BTreeSet<ItemId>, InvoiceChangeRefusal> {
+    let mut chosen = BTreeSet::new();
+    for item in ticked {
+        if !on_order.contains(item) {
+            return Err(InvoiceChangeRefusal::ItemNotOnLine(*item));
+        }
+        chosen.insert(*item);
+    }
+    let count = |n: usize| u32::try_from(n).unwrap_or(u32::MAX);
+    let wanted = count(on_order.len()).min(u32::from(copies));
+    if count(chosen.len()) == wanted {
+        Ok(chosen)
+    } else {
+        Err(InvoiceChangeRefusal::ItemsTicked {
+            ticked: count(chosen.len()),
+            wanted,
+        })
+    }
 }
 
 /// What a receipt did (item 12).
@@ -262,5 +321,27 @@ mod tests {
         let mut standing = line(1, "20", "20", 0, "0");
         standing.received = 4;
         assert_eq!(standing.sum().quantity, 1);
+    }
+
+    #[test]
+    fn the_items_ticked_are_as_many_as_the_copies_or_all_the_line_has() {
+        let on_order = [ItemId(4), ItemId(5), ItemId(6)];
+        let two = ticked_items(&on_order, &[ItemId(6), ItemId(4), ItemId(6)], 2).unwrap();
+        assert_eq!(two.into_iter().collect::<Vec<_>>(), [ItemId(4), ItemId(6)]);
+        assert_eq!(
+            ticked_items(&on_order, &[ItemId(4)], 2),
+            Err(InvoiceChangeRefusal::ItemsTicked {
+                ticked: 1,
+                wanted: 2
+            })
+        );
+        // Five copies came for a line with three Items: all three move.
+        assert_eq!(ticked_items(&on_order, &on_order, 5).unwrap().len(), 3);
+        assert_eq!(
+            ticked_items(&on_order, &[ItemId(9)], 1),
+            Err(InvoiceChangeRefusal::ItemNotOnLine(ItemId(9)))
+        );
+        // A line without Items ticks none.
+        assert!(ticked_items(&[], &[], 3).unwrap().is_empty());
     }
 }

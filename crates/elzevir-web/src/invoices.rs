@@ -531,6 +531,9 @@ pub(crate) const fn refused_field(refusal: InvoiceChangeRefusal) -> &'static str
         InvoiceChangeRefusal::Receipt(_) => "copies",
         InvoiceChangeRefusal::NoteTooLong => "note",
         InvoiceChangeRefusal::NotForeign => "currency",
+        InvoiceChangeRefusal::ItemsTicked { .. } | InvoiceChangeRefusal::ItemNotOnLine(_) => {
+            "items"
+        }
     }
 }
 
