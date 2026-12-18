@@ -132,6 +132,7 @@ mod order_line_pages;
 mod order_line_record;
 mod order_line_search;
 mod order_line_transfer;
+mod order_receipt_form;
 mod own_list_adding;
 mod own_list_invitation;
 mod own_lists;
@@ -1605,6 +1606,10 @@ fn invoice_routes() -> Router<AppState> {
         .route(
             "/equipe/aquisicao/notas-fiscais/{id}/receber",
             get(invoice_receiving::show),
+        )
+        .route(
+            "/equipe/aquisicao/notas-fiscais/{id}/receber/{line}",
+            get(order_receipt_form::show).post(order_receipt_form::receive),
         )
         .route(
             "/equipe/aquisicao/fornecedores/{id}/recebimentos",

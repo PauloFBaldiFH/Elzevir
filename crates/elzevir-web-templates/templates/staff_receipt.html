@@ -1,0 +1,30 @@
+{% extends "staff_base.html" %}
+{% block scope %}{% endblock %}
+{% block title %}{{ heading }}{% endblock %}
+{% block content %}
+<div class="currencies vendors invoices receipt">
+<p class="vendors-back"><a class="currency-link" href="{{ back }}">{{ t.get("receipt-back") }}</a></p>
+<h1>{{ heading }}</h1>
+{% for notice in notices %}<p class="codes-alert{% if notice.refused %} codes-refused{% endif %}" role="{% if notice.refused %}alert{% else %}status{% endif %}">{{ notice.text }}</p>{% endfor %}
+<dl class="basket-facts">
+{% for fact in facts %}<div><dt>{{ fact.label }}</dt><dd>{{ fact.value }}</dd></div>{% endfor %}
+</dl>
+<form class="currency-form receipt-form" method="post" action="{{ action }}" aria-labelledby="receipt-form-title">
+  <h2 id="receipt-form-title">{{ t.get("receipt-form-title") }}</h2>
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <input type="hidden" name="versao_linha" value="{{ line_version }}">
+  <input type="hidden" name="versao_nota" value="{{ invoice_version }}">
+  <div class="currency-fields">
+    <label class="currency-field"><span>{{ t.get("receipt-copies") }}</span><input type="number" name="exemplares" value="{{ copies }}" min="1" max="{{ most }}" required{% if refused("copies") %} aria-invalid="true"{% endif %}></label>
+    <label class="currency-field"><span>{{ t.get("receipt-day") }}</span><input type="date" name="dia" value="{{ received_on }}" required{% if refused("day") %} aria-invalid="true"{% endif %}></label>
+    <label class="currency-field"><span>{{ t.get("order-line-fund") }}</span><select name="fundo"{% if refused("fund") %} aria-invalid="true"{% endif %}>{% for group in funds %}<optgroup label="{{ group.budget }}">{% for choice in group.choices %}<option value="{{ choice.value }}"{% if choice.selected %} selected{% endif %}>{{ choice.label }}</option>{% endfor %}</optgroup>{% endfor %}</select></label>
+    <label class="currency-field"><span>{{ t.get("receipt-price") }}</span><input type="text" name="preco" value="{{ price }}" inputmode="decimal" autocomplete="off" required{% if refused("price") %} aria-invalid="true"{% endif %}></label>
+    {% if currencies.len() > 1 %}<label class="currency-field"><span>{{ t.get("receipt-currency") }}</span><select name="moeda"{% if refused("currency") %} aria-invalid="true"{% endif %}>{% for choice in currencies %}<option value="{{ choice.value }}"{% if choice.selected %} selected{% endif %}>{{ choice.label }}</option>{% endfor %}</select></label>{% endif %}
+    <label class="currency-field"><span>{{ t.get("receipt-tax-rate") }}</span><input type="text" name="imposto" value="{{ tax_rate }}" inputmode="decimal" autocomplete="off"{% if refused("tax_rate") %} aria-invalid="true"{% endif %}></label>
+    <label class="currency-field"><span>{{ t.get("receipt-replacement") }}</span><input type="text" name="reposicao" value="{{ replacement }}" inputmode="decimal" autocomplete="off"{% if refused("replacement") %} aria-invalid="true"{% endif %}></label>
+    <label class="currency-field vendor-name-field"><span>{{ t.get("receipt-note") }}</span><textarea name="nota" maxlength="2000"{% if refused("note") %} aria-invalid="true"{% endif %}>{{ note }}</textarea></label>
+  </div>
+  <div class="currency-buttons"><button type="submit">{{ t.get("receipt-save") }}</button></div>
+</form>
+</div>
+{% endblock %}

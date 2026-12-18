@@ -1001,6 +1001,11 @@ fn the_receiving_page_lists_what_waits_and_what_the_invoice_received() {
     ] {
         assert!(shown.contains(fact), "{fact}: {shown}");
     }
+    let invoice = get(address, &receiver, &format!("{LIST}/1"));
+    assert!(body(&invoice).contains(&format!(
+        "href=\"{receiving}\">Receive lines into this invoice<"
+    )));
+    assert!(!body(&get(address, &clerk, &format!("{LIST}/1"))).contains("Receive lines into"));
     let filtered = get(address, &receiver, &format!("{receiving}?titulo=atlas"));
     assert!(body(&filtered).contains("No line of this vendor waits to be received."));
     let found = get(
@@ -1010,4 +1015,76 @@ fn the_receiving_page_lists_what_waits_and_what_the_invoice_received() {
     );
     assert!(body(&found).contains("/receber/1\""));
     assert_status(&get(address, &receiver, &format!("{LIST}/99/receber")), 404);
+}
+
+#[test]
+fn the_receipt_form_receives_the_copies_left() {
+    let data = tempfile::tempdir().unwrap();
+    let vendor = library(data.path());
+    received_line(data.path(), vendor);
+    let (_server, address) = start(data.path());
+    let form_path = format!("{LIST}/1/receber/1");
+    let receiver = sign_in(address, "recebe");
+    assert_status(
+        &get(address, &receiver, &format!("{LIST}/1/receber/99")),
+        404,
+    );
+
+    let form = get(address, &receiver, &form_path);
+    assert_status(&form, 200);
+    let shown = body(&form);
+    for fact in [
+        "Receive Romance fictício",
+        "name=\"exemplares\" value=\"3\"",
+        "max=\"3\"",
+        "name=\"preco\" value=\"10.00\"",
+        "name=\"imposto\" value=\"0\"",
+        "name=\"versao_linha\" value=\"2\"",
+        "0 of 3",
+    ] {
+        assert!(shown.contains(fact), "{fact}: {shown}");
+    }
+    let token = csrf(shown);
+    let fields = |copies: &'static str, version: &'static str| {
+        vec![
+            ("csrf", token.clone()),
+            ("versao_linha", version.to_owned()),
+            ("versao_nota", "1".to_owned()),
+            ("exemplares", copies.to_owned()),
+            ("dia", "2027-01-09".to_owned()),
+            ("fundo", "1".to_owned()),
+            ("preco", "10.00".to_owned()),
+            ("imposto", "0".to_owned()),
+            ("reposicao", "10".to_owned()),
+            ("nota", String::new()),
+        ]
+    };
+    let posted = |fields: Vec<(&'static str, String)>| {
+        let borrowed: Vec<(&str, &str)> = fields
+            .iter()
+            .map(|(name, value)| (*name, value.as_str()))
+            .collect();
+        post(address, &receiver, &form_path, &borrowed)
+    };
+    let too_many = posted(fields("9", "2"));
+    assert_status(&too_many, 422);
+    assert!(body(&too_many).contains("More copies than the line still awaits."));
+    assert!(
+        body(&too_many).contains("value=\"9\""),
+        "the typed value stays"
+    );
+    let stale = posted(fields("3", "1"));
+    assert_status(&stale, 422);
+    assert!(body(&stale).contains("Someone changed this line"));
+    let unreadable = posted(fields("three", "2"));
+    assert_status(&unreadable, 422);
+
+    let done = posted(fields("3", "2"));
+    assert_status(&done, 303);
+    assert_eq!(location(&done), format!("{LIST}/1/receber?recebida=1"));
+    let page = get(address, &receiver, &location(&done));
+    assert!(body(&page).contains("Copies received."));
+    assert!(body(&page).contains("No line of this vendor waits to be received."));
+    assert!(body(&page).contains(">50.00<"), "{}", body(&page));
+    assert_status(&get(address, &receiver, &form_path), 404);
 }

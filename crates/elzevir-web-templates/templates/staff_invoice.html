@@ -47,6 +47,7 @@
 {% if let Some(lines) = lines %}
 <section class="invoice-lines" aria-labelledby="invoice-lines-title">
   <h2 id="invoice-lines-title">{{ t.get("invoice-lines-title") }}</h2>
+  {% if let Some(url) = receive %}<p><a class="currency-link" href="{{ url }}">{{ t.get("invoice-receive-lines") }}</a></p>{% endif %}
   {% if lines.rows.is_empty() %}<p class="currency-empty">{{ t.get("invoice-lines-none") }}</p>{% else %}
   <table class="currency-table basket-line-table">
     <thead><tr><th scope="col">{{ t.get("order-line-record") }}</th><th scope="col">{{ t.get("invoice-line-basket") }}</th><th scope="col">{{ t.get("order-line-fund") }}</th><th scope="col">{{ t.get("invoice-line-received-on") }}</th><th scope="col" class="currency-rate">{{ t.get("order-line-quantity") }}</th><th scope="col" class="currency-rate">{{ t.get("order-line-estimated") }}</th><th scope="col" class="currency-rate">{{ t.get("invoice-line-actual") }}</th><th scope="col" class="currency-rate">{{ t.get("basket-line-total") }}</th></tr></thead>
