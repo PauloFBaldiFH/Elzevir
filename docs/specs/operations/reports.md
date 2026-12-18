@@ -489,6 +489,27 @@ the 16-operand budget and is available only on `works_v1`, `instances_v1`
 and `inventory_v2`. Changing from another ID domain resets the list to
 `:value`. Only integer operands and the parameter marker enter a definition.
 
+To find translations without specifying the original, choose **Work has
+any selected relationship kind** in the Work, Instance or Item editor.
+Choose one name to replace the list, or enter comma-separated relationship
+codes. For example, the following query selects translations and adaptations
+regardless of their destination.
+
+```sql
+SELECT work_id FROM works_v1
+WHERE has_any_relation_kind(work_id, 1, 2) ORDER BY work_id
+```
+
+Each outgoing link qualifies by its stored integer kind, including unknown
+positive codes. The filter shares the 16-operand budget and `:value` binding.
+It selects the parent once even if several links match. Incoming links do
+not qualify. Negation includes Works with no outgoing links. Combining this
+filter with a separate target filter can match two different links.
+
+The existence check uses an index on `(work_id, kind)`. The target-first
+index still serves lookups by destination. The upgrade builds the new
+index from the existing positions without modifying link data.
+
 To require a particular link, choose **Work has this relationship
 to another Work** in the same three editors. Enter a target Work ID.
 Type the relationship code or tab to **Relationship by name** and choose
