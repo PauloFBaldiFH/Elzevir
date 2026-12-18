@@ -10,7 +10,7 @@ Compared the overview, access, backup and general views with Section::ALL and th
 
 ## Next
 
-Reproduce both issues in tests. Share the live section row, wrap the diagnostic text and check both languages and actual terminal input.
+Before implementation, both new rendering tests and the live PTY check failed on the original navigation order and clipped inspection text. Share the live section row, wrap the diagnostic text and check both languages and actual terminal input.
 
 ## Decisions
 

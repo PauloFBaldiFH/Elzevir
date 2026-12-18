@@ -117,6 +117,42 @@ def capture(term, folder, name):
     image.save(folder / (name + ".png"), optimize=True)
 
 
+def check_navigation(term, folder):
+    """Use the same mouse positions after changing views and returning by key."""
+    term.size(80, 24)
+    term.wait_for("Visão geral da instalação")
+    tabs = term.screen.display[1]
+    assert tabs.split() == ["Início", "Saúde", "Acesso", "Backup", "Versões", "Serviço", "Ajustes"]
+
+    def click_tab(label):
+        assert term.screen.display[1] == tabs
+        point = (tabs.index(label) + 2, 2)
+        term.mouse(0, point)
+        term.mouse(0, point, release=True)
+
+    click_tab("Acesso")
+    term.wait_for("Endereço configurado")
+    capture(term, folder, "abas-acesso-80x24")
+    click_tab("Backup")
+    term.wait_for("Agendamentos")
+    term.click("Agendamentos", last=True)
+    term.wait_for("Editar agenda local")
+    capture(term, folder, "abas-agenda-80x24")
+    click_tab("Saúde")
+    term.wait_for("Diagnóstico")
+    click_tab("Backup")
+    term.wait_for("Editar agenda local")
+    term.send(b"1")
+    term.wait_for("Visão geral da instalação")
+    term.send(b"4")
+    term.wait_for("Editar agenda local")
+    term.send(b"\x1b")
+    term.wait_for("Agendamentos")
+    term.send(b"1")
+    term.wait_for("Visão geral da instalação")
+    assert term.screen.display[1] == tabs
+
+
 def exercise(binary, folder, root):
     env = {**os.environ, "XDG_DATA_HOME": str(root), "XDG_CONFIG_HOME": str(root / "config"),
            "TERM": "xterm-256color", "LC_ALL": "C.UTF-8"}
@@ -162,6 +198,9 @@ def exercise(binary, folder, root):
         with terminal("panel", "--config", config, "--lang", "pt-BR") as term:
             term.size(160, 45)
             term.wait_for("Em execução")
+            check_navigation(term, folder)
+            assert not jobs()
+            term.size(160, 45)
             point = term.point("+ Criar backup")
             term.mouse(0, point)
             term.mouse(32, (1, 1))
