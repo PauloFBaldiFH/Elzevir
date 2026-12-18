@@ -44,6 +44,9 @@ oxrdf = "0.3"
 oxttl = { version = "0.2", default-features = false }
 stats_alloc = "0.1"
 tantivy = { version = "0.27", default-features = false, features = ["mmap", "stemmer"] }
+# The automaton behind Tantivy's regex queries, already in the tree through Tantivy: named
+# here so that one compiled pattern serves every field it is looked up in.
+tantivy-fst = "0.5"
 http-body-util = "0.1"
 # Sends the e-mail notices (docs/specs/circulation/notices.md): SMTP with STARTTLS or TLS by
 # rustls and the system's certificates, as ureq; planned in doc 01, §5.

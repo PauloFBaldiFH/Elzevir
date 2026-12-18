@@ -238,6 +238,40 @@ async fn an_htmx_request_gets_only_the_result_list() {
     assert!(html.contains("1 result"));
 }
 
+/// The list an HTMX request gets is the whole page's, chips and page links included,
+/// without counting a facet value (docs/specs/catalog/advanced-search.md, item 38).
+#[tokio::test]
+async fn the_list_alone_is_the_page_s_list_and_counts_no_facet() {
+    let hits: Vec<SearchHit> = (1..=45).map(|id| hit(id, "Livro")).collect();
+    let app = app(Arc::new(catalog()), hits);
+    let list_of = |html: &str| {
+        let start = html.find(r#"<section id="results""#).unwrap();
+        let end = start + html[start..].find("</section>").unwrap() + "</section>".len();
+        html[start..end].to_owned()
+    };
+    for uri in [
+        "/search?q=livro",
+        "/search?q=livro&f=language:por&year_from=1990&year_to=2000&page=2",
+        "/search?q=livro&sort=title_az",
+    ] {
+        let (_, page) = get(&app, uri, false).await;
+        let (status, list) = get(&app, uri, true).await;
+        assert_eq!(status, StatusCode::OK, "{uri}");
+        assert_eq!(list.trim(), list_of(&page), "{uri}");
+        assert!(page.contains(r#"id="advanced-form""#), "{uri}");
+        assert!(!list.contains(r#"id="advanced-form""#), "{uri}");
+    }
+    let (_, filtered) = get(&app, "/search?q=livro&f=language:por", true).await;
+    assert!(filtered.contains("chip-filter"));
+    assert!(filtered.contains("advanced-stale"));
+    // Counting fails for this search: the whole page needs the counts, the list does not.
+    let (whole, _) = get(&app, "/search?q=uncountedfixture", false).await;
+    assert_eq!(whole, StatusCode::SERVICE_UNAVAILABLE);
+    let (list, html) = get(&app, "/search?q=uncountedfixture", true).await;
+    assert_eq!(list, StatusCode::OK);
+    assert!(html.contains("45 results"));
+}
+
 #[tokio::test]
 async fn pages_link_with_the_query_encoded() {
     let hits = (1..=45).map(|id| hit(id, "Livro")).collect();

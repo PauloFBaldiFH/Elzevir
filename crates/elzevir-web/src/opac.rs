@@ -31,6 +31,7 @@ use elzevir_web_templates::{
 };
 
 use crate::catalog::family_line;
+use crate::contents_shown::LibraryPagesLookup;
 use crate::facets::{self, FILTER_PARAM};
 use crate::icons::{agent_icon, file_format_badge, material_badges, signal_icon, subject_icon};
 use crate::patrons::shown;
@@ -338,6 +339,15 @@ pub(crate) async fn search(
         .as_ref()
         .map(|access| Arc::clone(&access.port));
     let covers = state.covers.clone();
+    // The library's pages with the words, on the first page of a catalog search that
+    // browses no headings (page-builder.md, item 34).
+    let pages_asked =
+        params.scope == OpacScope::Catalog && params.browse.is_none() && params.page <= 1;
+    let library_pages = pages_asked
+        .then(|| crate::contents_shown::library_pages_lookup(&state, &headers, &params.q))
+        .flatten();
+    // An HTMX request swaps only the result list.
+    let list_only = headers.contains_key("hx-request");
     let slot = state.search_slot().await;
     let found = tokio::task::spawn_blocking(move || {
         let _slot = slot;
@@ -364,11 +374,17 @@ pub(crate) async fn search(
         let results = opac::search(&*ports.index, &*ports.catalog, reader, &asked)?;
         // The advanced search panel and its counts, in both scopes (deposit.md, stage 5,
         // item 22), with the names of places and collections for its values and the chips.
-        let counts = ports.index.facets(&params.query(), SearchScope::Public)?;
+        // The list alone shows no count, so its answer counts none (advanced-search.md,
+        // item 38).
+        let counts = if list_only {
+            None
+        } else {
+            Some(ports.index.facets(&params.query(), SearchScope::Public)?)
+        };
         let mut codes = ports.catalog.codes()?;
         codes.digital_collections =
-            facets::digital_collection_names(reader, Some(&counts), &params.filters)?;
-        let panel = Some((counts, codes));
+            facets::digital_collection_names(reader, counts.as_ref(), &params.filters)?;
+        let panel = (counts, codes);
         // A search with words that found nothing offers a corrected one (item 60).
         let suggestion = if results.total == 0 && headings.is_none() {
             elzevir_app::spelling::suggestion(
@@ -386,27 +402,23 @@ pub(crate) async fn search(
         let covers = covers
             .and_then(|covers| covers.main_covers(&instances).ok())
             .unwrap_or_default();
-        Ok::<_, opac::OpacError>((results, covers, panel, params, (headings, suggestion)))
+        let library_pages = library_pages
+            .map(LibraryPagesLookup::find)
+            .unwrap_or_default();
+        let shown = (headings, suggestion, library_pages);
+        Ok::<_, opac::OpacError>((results, covers, panel, params, shown))
     })
     .await;
-    let Ok(Ok((results, covers, panel, params, (headings, suggestion)))) = found else {
+    let Ok(Ok((results, covers, panel, params, (headings, suggestion, library_pages)))) = found
+    else {
         return unavailable();
     };
-    let refined = panel
-        .as_ref()
-        .map(|(counts, codes)| refinement(&state, &params, counts, codes));
-    // The library's pages with the words, on the first page of a catalog search
-    // (page-builder.md, item 34).
-    let pages_asked = params.scope == OpacScope::Catalog && headings.is_none() && params.page <= 1;
-    let library_pages = if pages_asked {
-        crate::contents_shown::library_pages(&state, &headers, &params.q).await
-    } else {
-        Vec::new()
-    };
+    let (counts, codes) = &panel;
+    let refined = Some(refinement(&state, &params, counts.as_ref(), codes));
     let mut page = results_page(&state, &results, &covers, refined, headings);
     page.suggestion = suggestion;
     page.library_pages = library_pages;
-    if headers.contains_key("hx-request") {
+    if list_only {
         match page.as_results().render() {
             Ok(html) => Html(html).into_response(),
             Err(_) => unavailable(),
@@ -457,14 +469,15 @@ struct Refinement {
     chips: Vec<ActiveFilter>,
     clear_url: Option<String>,
     url: String,
-    panel: AdvancedPanel,
+    /// `None` for the answer with the list alone, which shows no panel.
+    panel: Option<AdvancedPanel>,
     kept: Vec<(String, String)>,
 }
 
 fn refinement(
     state: &AppState,
     params: &SearchParams,
-    counts: &FacetCounts,
+    counts: Option<&FacetCounts>,
     codes: &CodeLists,
 ) -> Refinement {
     let asked = params.asked();
@@ -492,13 +505,15 @@ fn refinement(
         chips,
         clear_url,
         url: asked.url(),
-        panel: crate::advanced_panel::panel(
-            asked,
-            counts,
-            params.advanced_open,
-            &state.inner.i18n,
-            codes,
-        ),
+        panel: counts.map(|counts| {
+            crate::advanced_panel::panel(
+                asked,
+                counts,
+                params.advanced_open,
+                &state.inner.i18n,
+                codes,
+            )
+        }),
         kept: asked.kept(),
     }
 }
@@ -590,7 +605,8 @@ fn results_page<'a>(
             .as_ref()
             .map(|refined| refined.kept.clone())
             .unwrap_or_default(),
-        panel: refinement.map(|refined| refined.panel),
+        refinable: refinement.is_some(),
+        panel: refinement.and_then(|refined| refined.panel),
         library_pages: Vec::new(),
         headings,
         suggestion: None,

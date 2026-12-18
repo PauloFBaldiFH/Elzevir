@@ -767,7 +767,11 @@ pub struct OpacResults<'a> {
     pub chips: Vec<ActiveFilter>,
     /// The search with its words only, when chips are shown.
     pub clear_url: Option<String>,
-    /// The advanced search panel, in the Catalog scope (item 38).
+    /// Whether the page this list belongs to has the advanced search panel, which the
+    /// list tells when it no longer matches (item 38).
+    pub refinable: bool,
+    /// The advanced search panel (item 38); `None` in the answer with the list alone,
+    /// which does not show it (item 38).
     pub panel: Option<AdvancedPanel>,
     /// The search's parameters beyond `q`, which the bar's form carries (item 12).
     pub kept: Vec<(String, String)>,

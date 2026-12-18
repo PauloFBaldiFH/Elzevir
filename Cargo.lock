@@ -1846,6 +1846,7 @@ dependencies = [
  "elzevir-domain",
  "jiff",
  "tantivy",
+ "tantivy-fst",
  "tempfile",
  "thiserror 2.0.21",
 ]
