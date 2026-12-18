@@ -4,9 +4,7 @@
 //! classes and statements as they are stored.
 
 use elzevir_data::vocabulary;
-use elzevir_domain::catalog::{
-    AgentKind, AuthorityLinkKind, IdentifierKind, NoteKind, SubjectKind,
-};
+use elzevir_domain::catalog::{AgentKind, AuthorityLinkKind, NoteKind, SubjectKind};
 use elzevir_domain::statement::{Description, EntityKind, EntityRef, Statement, Value};
 
 use super::deposit::deposit_nodes;
@@ -164,7 +162,7 @@ fn instance_node(data: &NewInstance, base: &IriBase) -> Node {
         instance.text("seriesStatement", series);
     }
     for identifier in &data.identifiers {
-        let mut node = Node::blank(identifier_class(identifier.kind));
+        let mut node = Node::blank(identifier.kind.bibframe_class());
         node.value(&identifier.value);
         if let Some(qualifier) = &identifier.qualifier {
             node.text("qualifier", qualifier);
@@ -378,18 +376,6 @@ const fn subject_class(kind: SubjectKind) -> &'static str {
     }
 }
 
-const fn identifier_class(kind: IdentifierKind) -> &'static str {
-    match kind {
-        IdentifierKind::Isbn => "Isbn",
-        IdentifierKind::Issn => "Issn",
-        IdentifierKind::Lccn => "Lccn",
-        IdentifierKind::Ean => "Ean",
-        IdentifierKind::SystemControlNumber => "Local",
-        IdentifierKind::Doi => "Doi",
-        IdentifierKind::Ismn => "Ismn",
-    }
-}
-
 /// The `bf:` classes and properties of `nodes` that the ontology does not have, in the
 /// order met; empty when the graph uses only the ontology's terms.
 #[must_use]
@@ -421,7 +407,9 @@ pub fn foreign_terms(nodes: &[Node]) -> Vec<String> {
 
 #[cfg(test)]
 pub(super) mod tests {
-    use elzevir_domain::catalog::{BranchId, HubId, InstanceId, ItemId, WorkId, WorkRelationKind};
+    use elzevir_domain::catalog::{
+        BranchId, HubId, IdentifierKind, InstanceId, ItemId, WorkId, WorkRelationKind,
+    };
     use elzevir_domain::statement::Resource;
 
     use super::*;
