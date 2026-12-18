@@ -1596,6 +1596,68 @@ mod tests {
         elzevir_store::inspect_snapshot(&directory.join("elzevir.db")).unwrap();
     }
 
+    fn invalid_archive(path: &Path, schema: u8, database_schema: i64) {
+        let manifest = serde_json::json!({
+            "schema":schema, "scope":"database", "id":"a".repeat(32),
+            "created_at":"2026-01-01T00:00:00Z", "version":"test", "database_schema":database_schema,
+            "entries":[{"name":"database.sqlite", "bytes":4, "sha256":"0".repeat(64)}]
+        });
+        let json = serde_json::to_vec(&manifest).unwrap();
+        let output = std::fs::File::create(path).unwrap();
+        let mut archive = tar::Builder::new(zstd::Encoder::new(output, 1).unwrap());
+        for (name, bytes) in [
+            ("manifest.json", json.as_slice()),
+            ("database.sqlite", b"test"),
+        ] {
+            let mut header = tar::Header::new_gnu();
+            header.set_size(bytes.len() as u64);
+            header.set_cksum();
+            archive.append_data(&mut header, name, bytes).unwrap();
+        }
+        archive.into_inner().unwrap().finish().unwrap();
+    }
+
+    #[test]
+    fn restore_failure_notices_revoke_the_previous_review() {
+        let dir = tempfile::tempdir().unwrap();
+        let data = crate::open_store(dir.path()).unwrap();
+        let mut collector = Collector::new(dir.path().into());
+        let good = dir.path().join("good.elzevir.zst");
+        crate::backup_archive::create(dir.path(), "", &good, Some(data.store.readers())).unwrap();
+        let source = dir.path().join("private-name.elzevir.zst");
+        let future = elzevir_store::supported_schema_version() + 1;
+        for (format, database, notice) in [
+            (None, 1, "restore-input-unavailable"),
+            (Some(0), 1, "restore-invalid"),
+            (Some(4), 1, "restore-newer"),
+            (Some(2), future, "restore-newer"),
+            (Some(2), 1, "restore-checksum"),
+        ] {
+            collector
+                .validate_restore(good.to_str().unwrap(), "")
+                .unwrap();
+            let review = collector.restore.as_ref().unwrap().review.clone();
+            if let Some(schema) = format {
+                invalid_archive(&source, schema, database);
+            }
+            collector.observe_request(&ObservationRequest::Operate(
+                elzevir_panel::Operation::Restore {
+                    input: source.to_str().unwrap().into(),
+                    key: String::new(),
+                },
+            ));
+            assert_eq!(collector.operation_result, Some(notice));
+            assert!(collector.restore.is_none());
+            assert!(
+                collector
+                    .operate(&elzevir_panel::Operation::ApplyRestore(review))
+                    .is_err()
+            );
+            assert!(!dir.path().join("host-jobs").exists());
+        }
+        data.store.shutdown().unwrap();
+    }
+
     #[test]
     fn validating_a_replaced_archive_leaves_the_active_institution_and_clears_review() {
         let directory = tempfile::tempdir().unwrap();

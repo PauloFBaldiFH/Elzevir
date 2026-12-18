@@ -8,9 +8,11 @@ An operator can distinguish an unreadable source, unavailable temporary storage,
 
 Read both archive verification paths, the personal and managed restore flows, the terminal renderer and #241. The shared reader checks declared bytes with a 16 MiB margin and enforces format limits, but the panel collapses these reasons into a generic retry.
 
+Added compact bilingual tests at 80×18 and 80×24. The first missing notice fails as expected. Added a collector test with real Zstandard archives, a valid prior review and a check that no job is submitted. Dependency checks passed.
+
 ## Next
 
-Reproduce failures in compact English and Portuguese views, test the real reader, preserve the CLI and legacy key behavior, exercise a disposable terminal, run workspace checks and remove this file.
+Classify errors at their source, preserve the CLI and legacy key behavior, exercise a disposable terminal, run workspace checks and remove this file.
 
 ## Decisions
 
