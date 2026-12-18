@@ -56,6 +56,15 @@ The temporary authorization address of rclone belongs to the ongoing connection.
 
 The center allows you to start validation by the selected file or by the file and key fields. The explorer allows you to use mouse or keyboard to choose a file in this host. Opening, selecting, and canceling leave the institution untouched. After validation, the center displays the review returned by the helper and the available restore receipts. The review shows target institution, file, scope and impact. The operator needs to expressly choose the replacement and confirm. Managed installations use the registered service helper. Personal installations can replace an initialized library only after the operator stops its service and validates the archive while stopped. A running, stale or unconfirmed target allows inspection only. Back is the default. The operator must select Restore and confirm. A changed review or a new observation of a running server prevents submission.
 
+Before replacement, distinguish a missing or unreadable backup, an inaccessible
+temporary folder, insufficient temporary space, a declared newer format or
+database version, and a checksum mismatch. Give a safe next step and say
+that nothing was restored. Retain specific legacy key guidance and a generic
+fallback. Use static translated text in the compact view. Never display
+paths, entry names or raw errors in failure notices. Failed validation
+invalidates an earlier review and cannot start a job. The temporary-space
+check neither reserves capacity nor predicts final index size.
+
 The personal helper runs under the operator's account. Before any swap it rechecks the personal installation binding, target directory, current configuration, database and WAL sizes and modification times, format and verified manifest under the institution lock. A pending restore journal blocks replacement. The existing offline restore keeps a safety image, rebuilds search and rolls back on failure. A completed receipt confirms offline replacement only. The panel reloads the restored institution settings for review. The operator reviews settings, starts the service separately and checks the catalog. Closing the panel does not cancel a submitted job.
 
 In the cloud file tab, the receipt of a local download of the selected plan opens the validation of the downloaded copy. The action is linked to the plan and file. Validation keeps the explicit choice of the key and authenticates the local file.

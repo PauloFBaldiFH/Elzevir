@@ -1,0 +1,25 @@
+# Restore validation guidance
+
+## Goal
+
+An operator can distinguish an unreadable source, unavailable temporary storage, insufficient temporary space, a newer format and a checksum mismatch before any replacement.
+
+## Done
+
+Read both archive verification paths, the personal and managed restore flows, the terminal renderer and #241. The shared reader checks declared bytes with a 16 MiB margin and enforces format limits, but the panel collapses these reasons into a generic retry.
+
+## Next
+
+Reproduce failures in compact English and Portuguese views, test the real reader, preserve the CLI and legacy key behavior, exercise a disposable terminal, run workspace checks and remove this file.
+
+## Decisions
+
+Keep the existing reader, lock and restore transaction. Expose only static message keys. A free-space measurement is a preliminary check on the temporary volume and cannot reserve space.
+
+## Dead ends
+
+Never infer archive authenticity from an unencrypted manifest or report a failed restore as successful.
+
+## How to check
+
+Run the panel and binary tests, tools/panel/capture_restore.py, and the workspace checks in CLAUDE.md. Confirm that validation failures revoke a previous review without submitting a job.
