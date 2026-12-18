@@ -58,6 +58,11 @@ A changed or missing saved profile leaves capture off until reviewed.
   draft. This cannot recall a request already sent. Reopen the station
   in the same session before sending again. One validated reading can
   remain available for ten minutes. Discard it before starting another.
+- **Discarding a transcription.** If you selected a value or typed a
+  replacement, the station asks before discarding the reading. Cancel
+  to keep reviewing. After confirmation, Escape returns to the manual
+  draft and the discard continues. If the service fails while the
+  comparison is open, check your edits before trying again.
 - **Reading refused.** Check the printed page before entering values by
   hand. A single unsafe heading or invalid ISBN can invalidate the whole
   proposal. For example, the assistant refuses embedded controls that

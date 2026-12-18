@@ -802,3 +802,21 @@ The optional Chromium check uses synthetic evidence and the real server
 for the two access refusals. This change acts on the current response.
 It does not monitor sign-out in other tabs, revoke a server session or
 change the approval path. No provider credentials are needed for the test.
+
+### IA13e discarding a photo review
+
+IA13d (#1244) merged at `209362f9b` with seven successful Main jobs.
+Rechecked main at `92472a475` while Main was running. Panel and Studio
+work used separate paths.
+
+[Discarding a transcription](../specs/catalog/ai-proposals.md#discarding-a-reviewed-transcription-ia13e)
+could erase a manual replacement without asking. Discard now shares the
+confirmation used when leaving a changed comparison. This includes text
+retained behind an empty selector. While the request is pending, the
+review is inert and Back remains available. Cancel keeps the edits on
+screen. Escape after confirmation cannot recall the request.
+
+The Chromium scenario uses synthetic comparisons and intercepted discard
+responses to exercise cancellation, temporary failure, a delayed reply
+and an untouched reading. Session lifetime, authorization, catalog
+approval and the separate manual family draft keep their existing rules.

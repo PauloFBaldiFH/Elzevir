@@ -351,6 +351,20 @@ Neither a session cookie nor its CSRF token can cross the institution
 boundary. An authorization on one must not affect the other's audit or
 daily allowance. Verify with synthetic evidence only.
 
+### Discarding a reviewed transcription (IA13e)
+
+Before sending a discard, use the comparison's existing confirmation if
+a property has a selection or a retained replacement contains text, even
+when its selector has returned to the empty option. Cancel sends nothing
+and keeps the comparison intact. An untouched reading needs no prompt.
+
+After confirmation, prevent editing and repeated submission until the
+server responds. Keep focus on Back. Escape may return directly to the
+manual draft without a second prompt. A late response must leave the
+editor alone. On a temporary failure in the open station, restore the
+choices for review and explicit retry. Successful discard or loss of
+access clears the reading. The manual family draft is independent.
+
 ### Staff ISBN check
 
 When a photo reader has the institution's catalog port, offer one explicit

@@ -460,8 +460,11 @@ Offer available sources, manual entry and omission of optional lists.
 Preserve entered values on validation errors. Show final ISBN matches
 before offering to review a distinct edition. Open the existing approval
 page in a new tab from an explicit link so the manual form keeps its edits.
-Ask before leaving changed choices. Keep horizontal scrolling inside the
-comparison table on narrow screens. Back and Escape never grant approval.
+Ask before leaving changed choices, including when discarding the
+transcription. Cancel keeps the comparison intact. While a confirmed
+discard is pending, prevent further edits and keep Back and Escape
+available. Keep horizontal scrolling inside the comparison table on
+narrow screens. Back and Escape never grant approval.
 
 Where the institution enables suggestions, show an explicit request button
 only for properties absent from both descriptions. Explain what the provider

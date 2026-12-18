@@ -3,7 +3,8 @@
 export function closePhotos(form) {
   const station = form.querySelector(".photo-station:not([hidden])");
   if (!station) return;
-  const back = station.querySelector("[data-comparison]:not([hidden]) [data-return]");
+  // A pending discard already has the operator's confirmation.
+  const back = station.querySelector("[data-reading]:not([inert]) [data-comparison]:not([hidden]) [data-return]");
   if (back) return back.click();
   station.hidden = true;
   showReading(station, null);
@@ -66,6 +67,9 @@ export async function photoAction(form, action) {
     back.focus();
   }
   if (read.disabled) return;
+  const discarding = action === "photo-discard";
+  if (discarding && !leaveChoices(station)) return;
+  const result = station.querySelector("[data-reading]");
   station.removeAttribute("data-daily-exhausted");
   let url = station.dataset.url;
   const options = {
@@ -86,13 +90,14 @@ export async function photoAction(form, action) {
     options.body = new FormData();
     for (const photo of files) options.body.append("photo", photo, "page.jpg");
     file.value = "";
-  } else if (action === "photo-discard") {
-    const id = station.querySelector("[data-reading]").dataset.reading;
-    url += "/" + encodeURIComponent(id) + "/descartar";
+  } else if (discarding) {
+    url += "/" + encodeURIComponent(result.dataset.reading) + "/descartar";
     options.method = "POST";
   }
   // Keep Escape inside the form when the initiating control becomes disabled.
   if ([read, discard, file].includes(document.activeElement)) back.focus();
+  // Freeze only the review. Back and the live status stay available.
+  result.inert = discarding;
   read.disabled = discard.disabled = file.disabled = true;
   status.textContent = station.dataset.wait;
   try {
@@ -111,9 +116,9 @@ export async function photoAction(form, action) {
   } catch {
     status.textContent = station.dataset.failed;
   } finally {
+    result.inert = false;
     read.disabled = discard.disabled = file.disabled = false;
     if (!station.hidden && station.isConnected && document.activeElement === back) {
-      const result = station.querySelector("[data-reading]");
       const link = station.querySelector("[data-preview]:not([hidden])");
       (link ?? (result.hidden ? file : result)).focus();
     }
@@ -129,8 +134,9 @@ function appendText(parent, tag, text = "") {
 
 function leaveChoices(station) {
   const picks = station.querySelector("[data-picks]");
-  return ![...picks.querySelectorAll("fieldset > select")].some(select => select.value) ||
-    window.confirm(picks.dataset.discard);
+  // Changing the choice hides replacement rows without deleting their text.
+  const edits = picks.querySelectorAll("fieldset > select, fieldset input");
+  return ![...edits].some(control => control.value) || window.confirm(picks.dataset.discard);
 }
 
 const pendingSuggestions = new WeakMap();
