@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Fictional records ordered from a MARC file on the oracle by
+     tools/koha-parity/orders_marc.pl (docs/specs/acquisitions/orders.md, items 15 and 28).
+     947 and 969 hold the line's values and 975 one occurrence per group of Items; the last
+     record repeats 947 without 969 to show the uneven fields. -->
+<collection xmlns="http://www.loc.gov/MARC21/slim">
+  <record>
+    <leader>00000nam a2200000 a 4500</leader>
+    <datafield tag="245" ind1="1" ind2="0"><subfield code="a">Romance fictício</subfield></datafield>
+    <datafield tag="947" ind1=" " ind2=" "><subfield code="a">33.33</subfield><subfield code="r">40.00</subfield><subfield code="f">LIV</subfield><subfield code="d">0</subfield></datafield>
+    <datafield tag="969" ind1=" " ind2=" "><subfield code="q">2</subfield></datafield>
+  </record>
+  <record>
+    <leader>00000nam a2200000 a 4500</leader>
+    <datafield tag="020" ind1=" " ind2=" "><subfield code="a">9780000000002</subfield><subfield code="c">25.90</subfield></datafield>
+    <datafield tag="245" ind1="1" ind2="0"><subfield code="a">Guia fictício</subfield></datafield>
+    <datafield tag="947" ind1=" " ind2=" "><subfield code="f">inf</subfield><subfield code="d">5</subfield></datafield>
+    <datafield tag="969" ind1=" " ind2=" "><subfield code="q">1</subfield></datafield>
+  </record>
+  <record>
+    <leader>00000nam a2200000 a 4500</leader>
+    <datafield tag="245" ind1="1" ind2="0"><subfield code="a">Atlas fictício</subfield></datafield>
+    <datafield tag="947" ind1=" " ind2=" "><subfield code="a">50.00</subfield><subfield code="f">LIV</subfield></datafield>
+    <datafield tag="975" ind1=" " ind2=" "><subfield code="a">BIBA</subfield><subfield code="b">BIBB</subfield><subfield code="y">LIVRO</subfield><subfield code="c">ACERVO</subfield><subfield code="8">FICT</subfield><subfield code="o">910 A881</subfield><subfield code="p">48.00</subfield><subfield code="q">2</subfield><subfield code="f">INF</subfield><subfield code="t">1</subfield></datafield>
+    <datafield tag="975" ind1=" " ind2=" "><subfield code="a">BIBA</subfield><subfield code="b">BIBA</subfield><subfield code="y">LIVRO</subfield><subfield code="c">ACERVO</subfield><subfield code="p">45.00</subfield><subfield code="t">3</subfield><subfield code="x">FICT0002</subfield></datafield>
+  </record>
+  <record>
+    <leader>00000nam a2200000 a 4500</leader>
+    <datafield tag="245" ind1="1" ind2="0"><subfield code="a">Revista fictícia</subfield></datafield>
+    <datafield tag="969" ind1=" " ind2=" "><subfield code="q">1</subfield></datafield>
+  </record>
+  <record>
+    <leader>00000nam a2200000 a 4500</leader>
+    <datafield tag="245" ind1="1" ind2="0"><subfield code="a">Mapa fictício</subfield></datafield>
+    <datafield tag="947" ind1=" " ind2=" "><subfield code="a">10.00</subfield></datafield>
+    <datafield tag="947" ind1=" " ind2=" "><subfield code="a">11.00</subfield></datafield>
+    <datafield tag="969" ind1=" " ind2=" "><subfield code="q">1</subfield></datafield>
+  </record>
+</collection>
