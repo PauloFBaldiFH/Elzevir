@@ -195,8 +195,8 @@ pub use staff_import::{
     BiblivreForm, FieldMapping, ImportBatchLink, ImportChoice, ImportColumn, ImportColumns,
     ImportDetail, ImportDraft, ImportMatching, ImportPage, ImportPreview, ImportReceipt,
     ImportRule, ImportSample, ImportUpload, ImportView, JunctionMapping, LibraryBatchRow,
-    PostgresTable, RecipeItemsView, RecipeView, RecipeWriteItems, RecipeWriteView, RecordBlocks,
-    RelationView, RelationsView, SourceMemberRow,
+    PostgresTable, RecipeItemsView, RecipeLinkView, RecipeView, RecipeWriteItems, RecipeWriteView,
+    RecordBlocks, RefusedLinkRow, RefusedTitle, RelationView, RelationsView, SourceMemberRow,
 };
 pub use staff_instance_move::{InstanceMoveDialog, MoveWorkView};
 pub use staff_instance_subscriptions::{InstanceSubscriptionView, InstanceSubscriptionsDialog};

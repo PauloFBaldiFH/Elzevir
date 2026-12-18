@@ -40,6 +40,7 @@ use crate::{AppState, render, staff::current_session};
 mod inspection;
 mod library;
 mod mixed;
+mod recipe_links;
 mod recipes;
 mod registration;
 mod relations;
