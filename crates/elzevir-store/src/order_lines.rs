@@ -885,6 +885,17 @@ impl OrderLines for ElzevirStore {
             .map_err(|error: rusqlite::Error| unavailable(&error))
     }
 
+    fn subscription_lines(
+        &self,
+        subscription: SubscriptionId,
+    ) -> Result<Vec<elzevir_app::order_lines::PaidLine>, LinesError> {
+        self.readers()
+            .read(|connection| {
+                order_line_subscriptions::subscription_lines(connection, subscription)
+            })
+            .map_err(|error: rusqlite::Error| unavailable(&error))
+    }
+
     fn cancel_reasons(
         &self,
     ) -> Result<Vec<elzevir_app::order_cancellations::CancelReason>, LinesError> {

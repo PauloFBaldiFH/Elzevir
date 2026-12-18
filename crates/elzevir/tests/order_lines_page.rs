@@ -2002,7 +2002,9 @@ fn subscriptions(data: &Path, instance: InstanceId) -> [i64; 2] {
     rusqlite::Connection::open(data.join("elzevir.db"))
         .unwrap()
         .execute_batch(
-            "INSERT INTO branches (id, name) VALUES (1, 'Central') ON CONFLICT (id) DO NOTHING;",
+            "INSERT INTO branches (id, name) VALUES (1, 'Central') ON CONFLICT (id) DO NOTHING;
+             INSERT INTO staff_permissions SELECT id, 'orders' FROM staff_accounts
+                 WHERE login = 'assinaturas';",
         )
         .unwrap();
     let first = jiff::civil::date(2027, 1, 15);
@@ -2162,4 +2164,39 @@ fn a_line_pays_for_a_subscription() {
     ] {
         assert!(page.contains(fact), "{fact}: {page}");
     }
+
+    subscription_page_lists(address, [ours, theirs], &line, basket);
+}
+
+/// The page of subscription `ours` lists `line`, with its basket, fund and cost, to staff
+/// who also work with baskets; the page of `theirs` lists none.
+fn subscription_page_lists(
+    address: SocketAddr,
+    [ours, theirs]: [i64; 2],
+    line: &str,
+    basket: BasketId,
+) {
+    let keeper = sign_in(address, "assinaturas");
+    let shown = get(
+        address,
+        &keeper,
+        &format!("/equipe/periodicos/assinaturas/{ours}"),
+    );
+    assert_status(&shown, 200);
+    let page = body(&shown);
+    for fact in [
+        "Order lines",
+        &format!("href=\"{line}\""),
+        &format!("href=\"/equipe/aquisicao/cestas/{}\"", basket.0),
+        "<td>LIV</td>",
+        "<td>1 / 1</td>",
+    ] {
+        assert!(page.contains(fact), "{fact}: {page}");
+    }
+    let other = get(
+        address,
+        &keeper,
+        &format!("/equipe/periodicos/assinaturas/{theirs}"),
+    );
+    assert!(!body(&other).contains("Order lines"), "{other}");
 }
