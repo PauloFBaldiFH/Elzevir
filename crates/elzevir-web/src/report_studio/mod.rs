@@ -15,14 +15,16 @@ use axum::response::{IntoResponse, Redirect, Response};
 use elzevir_app::authority_search::AuthorityClass;
 use elzevir_app::reports::catalog::{
     BlockSource, BranchSource, Field, FieldComparison, FundOrders, HeadingLookup, InventorySource,
-    MAX_OPERANDS, MembershipOperand, WorkRelation,
+    MAX_OPERANDS, Membership, MembershipOperand,
 };
 use elzevir_app::reports::studio::{Definition, Draft, PageCursor, PreviewError};
 use elzevir_app::reports::{BranchQuery, ConversionError, ReportError, ReportReader};
 use elzevir_app::staff::{Permission, StaffAccount};
 use elzevir_domain::acquisitions::{amount::Amount, budget::BudgetId};
-use elzevir_domain::catalog::{Vocabulary, WorkRelationKind};
-use elzevir_web_templates::{CsvOptions, ReportHistory, ReportStudio, StudioResult, StudioScope};
+use elzevir_domain::catalog::{IdentifierKind, Vocabulary, WorkRelationKind};
+use elzevir_web_templates::{
+    CsvOptions, ReportHistory, ReportStudio, StudioCodeList, StudioResult, StudioScope,
+};
 use serde::Deserialize;
 
 use crate::inventory_snapshot::{self, Action, Prepared};
@@ -139,18 +141,34 @@ pub(super) async fn require_assigned_branch(
     }
 }
 
-fn relation_choices(source: BlockSource) -> Vec<(u8, &'static str)> {
-    if !source
-        .work_relations()
-        .iter()
-        .any(|relation| relation.targets().contains(&Field::RelationKind))
-    {
-        return Vec::new();
+fn code_lists(source: BlockSource) -> Vec<StudioCodeList> {
+    let available = |field| {
+        source
+            .memberships()
+            .any(|relation| relation.targets().contains(&field))
+    };
+    let mut lists = Vec::new();
+    if available(Field::RelationKind) {
+        lists.push(StudioCodeList {
+            field: Field::RelationKind.name(),
+            legend: "studio-relation-kinds",
+            choices: WorkRelationKind::ALL
+                .iter()
+                .map(|&kind| (kind.code(), crate::record_fields::relation_key(kind)))
+                .collect(),
+        });
     }
-    WorkRelationKind::ALL
-        .iter()
-        .map(|&kind| (kind.code(), crate::record_fields::relation_key(kind)))
-        .collect()
+    if available(Field::IdentifierKind) {
+        lists.push(StudioCodeList {
+            field: Field::IdentifierKind.name(),
+            legend: "studio-identifier-types",
+            choices: IdentifierKind::ALL
+                .iter()
+                .map(|&kind| (kind.code(), crate::record_fields::identifier_key(kind)))
+                .collect(),
+        });
+    }
+    lists
 }
 
 fn screen<'a>(
@@ -192,21 +210,23 @@ fn screen<'a>(
             })
             .collect(),
         membership_filters: source
-            .work_relations()
-            .iter()
+            .memberships()
             .map(|relation| {
                 let (label, ids) = match relation {
-                    WorkRelation::Subject => ("studio-has-any-subject", "studio-subject-ids"),
-                    WorkRelation::Agent => ("studio-has-any-agent", "studio-agent-ids"),
-                    WorkRelation::Contribution => ("studio-has-contribution", "studio-credit-hint"),
-                    WorkRelation::Role => ("studio-has-any-role", "studio-role-ids"),
-                    WorkRelation::WorkLink => ("studio-has-work-relation", "studio-link-hint"),
-                    WorkRelation::RelationKind => ("studio-any-kind", "studio-link-kinds"),
-                    WorkRelation::RelatedWork => {
+                    Membership::Subject => ("studio-has-any-subject", "studio-subject-ids"),
+                    Membership::Agent => ("studio-has-any-agent", "studio-agent-ids"),
+                    Membership::Contribution => ("studio-has-contribution", "studio-credit-hint"),
+                    Membership::Role => ("studio-has-any-role", "studio-role-ids"),
+                    Membership::WorkLink => ("studio-has-work-relation", "studio-link-hint"),
+                    Membership::IdentifierKind => {
+                        ("studio-any-identifier", "studio-identifier-codes")
+                    }
+                    Membership::RelationKind => ("studio-any-kind", "studio-link-kinds"),
+                    Membership::RelatedWork => {
                         ("studio-has-any-related-work", "studio-related-work-ids")
                     }
-                    WorkRelation::Language => ("studio-has-any-language", "studio-language-ids"),
-                    WorkRelation::PrimaryAgent => {
+                    Membership::Language => ("studio-has-any-language", "studio-language-ids"),
+                    Membership::PrimaryAgent => {
                         ("studio-has-any-primary-agent", "studio-agent-ids")
                     }
                 };
@@ -219,7 +239,7 @@ fn screen<'a>(
                 (relation.name(), fields, label, ids)
             })
             .collect(),
-        relation_choices: relation_choices(source),
+        code_lists: code_lists(source),
         operand_limit: MAX_OPERANDS,
         comparisons: FieldComparison::ALL
             .into_iter()

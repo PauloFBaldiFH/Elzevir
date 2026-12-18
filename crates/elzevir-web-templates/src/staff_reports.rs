@@ -158,6 +158,16 @@ pub struct FundParameters<'a> {
     pub amount: &'a str,
 }
 
+/// Named alternatives for a coded operand in the block editor.
+pub struct StudioCodeList {
+    /// Catalog operand field.
+    pub field: &'static str,
+    /// Fluent key for the checkbox group.
+    pub legend: &'static str,
+    /// Stored codes and catalog label keys.
+    pub choices: Vec<(u8, &'static str)>,
+}
+
 /// Staff report designer.
 #[derive(Template)]
 #[template(path = "report_studio.html")]
@@ -180,8 +190,8 @@ pub struct ReportStudio<'a> {
     pub fields: Vec<(&'static str, &'static str, bool, bool)>,
     /// Relationship operators, target identifiers and Fluent labels for the button and ID input.
     pub membership_filters: Vec<(&'static str, String, &'static str, &'static str)>,
-    /// Stored codes and catalog label keys for the outgoing Work link operand.
-    pub relation_choices: Vec<(u8, &'static str)>,
+    /// Named choices offered by the active source.
+    pub code_lists: Vec<StudioCodeList>,
     /// Maximum number of operands in a membership list.
     pub operand_limit: usize,
     /// Block identifiers, Fluent labels and SQL symbols for field comparisons.

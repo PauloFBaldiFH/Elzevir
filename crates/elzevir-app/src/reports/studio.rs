@@ -6,8 +6,8 @@ use serde::{Deserialize, Serialize};
 
 pub use super::catalog::Field;
 use super::catalog::{
-    BlockSource, BranchSource, FieldComparison, InventorySource, MembershipKey, MembershipOperand,
-    WorkRelation,
+    BlockSource, BranchSource, FieldComparison, InventorySource, Membership, MembershipKey,
+    MembershipOperand,
 };
 
 /// A field predicate or a Boolean combination of child predicates.
@@ -46,6 +46,8 @@ pub enum Predicate {
     HasAnyRelatedWork(String),
     /// Whether any outgoing link has one of the listed relationship codes.
     HasAnyRelationKind(String),
+    /// Whether the Instance has any of the listed identifier types.
+    HasAnyIdentifierKind(String),
     /// Target Work ID and relationship code required on one outgoing link.
     HasWorkRelation([String; 2]),
     /// Both children are true.
@@ -62,7 +64,7 @@ impl Predicate {
         source: BlockSource,
         depth: usize,
         nodes: &mut usize,
-        operands: &mut Vec<(WorkRelation, MembershipKey<MembershipOperand>)>,
+        operands: &mut Vec<(Membership, MembershipKey<MembershipOperand>)>,
     ) -> Option<String> {
         *nodes += 1;
         if depth > 8 || *nodes > 32 {
@@ -70,44 +72,50 @@ impl Predicate {
         }
         Some(match self {
             Self::HasAnySubject(list) => {
-                MembershipOperand::sql(source.inventory()?, WorkRelation::Subject, list, operands)?
+                MembershipOperand::sql(source.inventory()?, Membership::Subject, list, operands)?
             }
             Self::HasAnyAgent(list) => {
-                MembershipOperand::sql(source.inventory()?, WorkRelation::Agent, list, operands)?
+                MembershipOperand::sql(source.inventory()?, Membership::Agent, list, operands)?
             }
             Self::HasAnyPrimaryAgent(list) => MembershipOperand::sql(
                 source.inventory()?,
-                WorkRelation::PrimaryAgent,
+                Membership::PrimaryAgent,
                 list,
                 operands,
             )?,
             Self::HasAnyRole(list) => {
-                MembershipOperand::sql(source.inventory()?, WorkRelation::Role, list, operands)?
+                MembershipOperand::sql(source.inventory()?, Membership::Role, list, operands)?
             }
             Self::HasContribution(pair) => MembershipOperand::sql(
                 source.inventory()?,
-                WorkRelation::Contribution,
+                Membership::Contribution,
                 &pair.join(", "),
                 operands,
             )?,
             Self::HasAnyLanguage(list) => {
-                MembershipOperand::sql(source.inventory()?, WorkRelation::Language, list, operands)?
+                MembershipOperand::sql(source.inventory()?, Membership::Language, list, operands)?
             }
             Self::HasWorkRelation(pair) => MembershipOperand::sql(
                 source.inventory()?,
-                WorkRelation::WorkLink,
+                Membership::WorkLink,
                 &pair.join(", "),
+                operands,
+            )?,
+            Self::HasAnyIdentifierKind(list) => MembershipOperand::sql(
+                source.inventory()?,
+                Membership::IdentifierKind,
+                list,
                 operands,
             )?,
             Self::HasAnyRelationKind(list) => MembershipOperand::sql(
                 source.inventory()?,
-                WorkRelation::RelationKind,
+                Membership::RelationKind,
                 list,
                 operands,
             )?,
             Self::HasAnyRelatedWork(list) => MembershipOperand::sql(
                 source.inventory()?,
-                WorkRelation::RelatedWork,
+                Membership::RelatedWork,
                 list,
                 operands,
             )?,

@@ -43,14 +43,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             if mode.as_deref() == Some("--work-subjects") {
                 populate_work_subjects(&db, items)?;
             }
-            if mode.as_deref() == Some("--instance-identifiers") {
-                db.execute(
-                    "WITH RECURSIVE seq(n) AS (VALUES(1) UNION ALL SELECT n+1 FROM seq WHERE n<?1)
-                     INSERT INTO instance_identifiers(instance_id,position,kind,value)
-                     SELECT 1,n,1+n%2,'Synthetic' FROM seq",
-                    [items],
-                )?;
-            }
+            populate_identifiers(&db, mode.as_deref(), items)?;
             if mode.as_deref() == Some("--work-relations") {
                 populate_work_relations(&db, items)?;
             }
@@ -127,6 +120,7 @@ fn benchmark_mode() -> Option<String> {
                 | "--catalog-subjects"
                 | "--work-subjects"
                 | "--work-languages"
+                | "--identifier-filter"
                 | "--instance-identifiers"
                 | "--work-relations"
                 | "--related-work-filter"
@@ -156,6 +150,9 @@ fn preview_query(mode: Option<&str>) -> &'static str {
         }
         Some("--work-subjects") => {
             "SELECT is_uncontrolled, count(*) FROM work_subjects_v1 GROUP BY is_uncontrolled"
+        }
+        Some("--identifier-filter") => {
+            "SELECT has_items, count(*) FROM instances_v1 WHERE has_any_identifier_kind(instance_id,1,6) GROUP BY has_items"
         }
         Some("--instance-identifiers") => {
             "SELECT identifier_class, count(*), count(DISTINCT instance_id), sum(is_first) FROM instance_identifiers_v1 GROUP BY identifier_class"
@@ -281,6 +278,29 @@ fn populate_filter_works(db: &Connection, mode: Option<&str>, items: i64) -> rus
                      INSERT INTO work_relations(work_id,position,kind,related_work_id)
                      SELECT 1+n%1000,n/1000,1,1001 FROM seq",
             [items],
+        )?;
+    }
+    Ok(())
+}
+
+fn populate_identifiers(db: &Connection, mode: Option<&str>, count: i64) -> rusqlite::Result<()> {
+    if mode == Some("--instance-identifiers") {
+        db.execute(
+            "WITH RECURSIVE seq(n) AS (VALUES(1) UNION ALL SELECT n+1 FROM seq WHERE n<?1)
+             INSERT INTO instance_identifiers(instance_id,position,kind,value)
+             SELECT 1,n,1+n%2,'Synthetic' FROM seq",
+            [count],
+        )?;
+    } else if mode == Some("--identifier-filter") {
+        // Half of the sampled Instances miss both types, even when later Instances have many ISBNs.
+        db.execute(
+            "WITH RECURSIVE seq(n) AS (VALUES(2) UNION ALL SELECT n+1 FROM seq WHERE n<?1)
+             INSERT INTO instances(id,work_id,title) SELECT n,1,'Edition' FROM seq",
+            [count],
+        )?;
+        db.execute_batch(
+            "INSERT INTO instance_identifiers(instance_id,position,kind,value)
+             SELECT id,0,CASE WHEN id<=1000 AND id%2=0 THEN 2 ELSE 1 END,'Synthetic' FROM instances;",
         )?;
     }
     Ok(())

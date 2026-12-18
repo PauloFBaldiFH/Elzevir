@@ -85,6 +85,12 @@ for identifier classes. Unknown codes map to NULL. Values and qualifiers
 are never selected. Ordered detail cursors use the parent key declared by
 the source and the stored position. An identifier's parent is its Instance.
 
+Each membership declares its parent field. Both editors require this
+field as the first argument. The snapshot looks up each predicate against
+its own distinct parents. Work and Instance predicates can thus share a
+query and operand budget without sharing IDs or expanding Item rows.
+Identifier kinds belong to the Instance. Only their existence is tested.
+
 When a relationship filter declares two target fields, its operands form
 one ordered pair. This covers both Agent and role on one contribution
 and target Work and kind on one outgoing link. The snapshot tests both

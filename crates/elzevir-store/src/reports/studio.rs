@@ -7,8 +7,8 @@ use std::time::{Duration, Instant};
 use elzevir_app::authority_search::AuthorityClass;
 use elzevir_app::reports::catalog::{
     BlockSource, FieldType, FundOrder, HeadingChoice, HeadingLookup, HeadingPage,
-    INTEGER_AGGREGATES, InventorySource, MAX_OPERANDS, MembershipKey, MembershipOperand,
-    TermChoice, WorkRelation,
+    INTEGER_AGGREGATES, InventorySource, MAX_OPERANDS, Membership, MembershipKey,
+    MembershipOperand, TermChoice,
 };
 use elzevir_app::reports::studio::{Cell, Definition, Field, PageCursor, Preview, PreviewError};
 use elzevir_domain::acquisitions::{amount::Amount, totals::Balance};
@@ -226,12 +226,12 @@ pub(super) fn sample_after(
     .collect()
 }
 
-type MembershipMatches = HashMap<WorkRelation, HashSet<(i64, MembershipKey<i64>)>>;
+type MembershipMatches = HashMap<Membership, HashSet<(i64, MembershipKey<i64>)>>;
 
-/// Only references in validated calls may cause Work relationships to be copied.
+/// Only references in validated calls may cause relationships to be copied.
 pub(super) struct QueryPlan {
     pub(super) source: InventorySource,
-    operands: Vec<(WorkRelation, MembershipKey<MembershipOperand>)>,
+    operands: Vec<(Membership, MembershipKey<MembershipOperand>)>,
 }
 
 pub(super) struct Sample {
@@ -256,19 +256,8 @@ impl QueryPlan {
         let rows = sample_after(db, self.source, after)?;
         let mut matches = MembershipMatches::new();
         if !self.operands.is_empty() && !rows.is_empty() {
-            let work_column = self
-                .source
-                .fields()
-                .iter()
-                .position(|f| *f == Field::WorkId)
-                .ok_or(Error::InvalidQuery)?;
-            let works: BTreeSet<_> = rows
-                .iter()
-                .take(SOURCE_LIMIT)
-                .filter_map(|row| integer_at(row, work_column))
-                .collect();
-            let parents = serde_json::json!(works).to_string();
-            for &relation in self.source.work_relations() {
+            let mut parents = HashMap::new();
+            for relation in self.source.memberships() {
                 let ids: Vec<_> = self
                     .operands
                     .iter()
@@ -278,49 +267,69 @@ impl QueryPlan {
                 if ids.is_empty() {
                     continue;
                 }
+                // Predicates with the same parent share one bounded list of distinct IDs.
+                let column = self
+                    .source
+                    .fields()
+                    .iter()
+                    .position(|f| *f == relation.parent())
+                    .ok_or(Error::InvalidQuery)?;
+                let parent_ids = parents.entry(column).or_insert_with(|| {
+                    let keys: BTreeSet<_> = rows
+                        .iter()
+                        .take(SOURCE_LIMIT)
+                        .filter_map(|row| integer_at(row, column))
+                        .collect();
+                    serde_json::json!(keys).to_string()
+                });
                 let requested = serde_json::json!(ids).to_string();
                 let language = Vocabulary::Language.code();
                 let role = Vocabulary::Relator.code();
-                let mut params: Vec<&dyn rusqlite::ToSql> = vec![&parents, &requested];
+                let mut params: Vec<&dyn rusqlite::ToSql> = vec![parent_ids, &requested];
                 // Across all relationships, at most 1,000 parents x 16 requested IDs.
                 // Only fixed existence probes run on the catalog connection.
                 let lookup = match relation {
-                    WorkRelation::Subject => {
+                    Membership::Subject => {
                         "SELECT 1 FROM work_subjects
                         WHERE work_id=w.value AND subject_id=r.value"
                     }
-                    WorkRelation::Agent => {
+                    Membership::Agent => {
                         "SELECT 1 FROM contributions
                         WHERE work_id=w.value AND agent_id=r.value"
                     }
-                    WorkRelation::PrimaryAgent => {
+                    Membership::PrimaryAgent => {
                         "SELECT 1 FROM contributions
                         WHERE work_id=w.value AND agent_id=r.value AND is_primary=1"
                     }
-                    WorkRelation::Role => {
+                    Membership::Role => {
                         params.push(&role);
                         "SELECT 1 FROM contributions c JOIN terms t ON t.id=c.role
                          WHERE c.work_id=w.value AND c.role=r.value AND t.vocabulary=?3"
                     }
-                    WorkRelation::Contribution => {
+                    Membership::Contribution => {
                         params.push(&role);
                         "SELECT 1 FROM contributions c JOIN terms t ON t.id=c.role
                          WHERE c.work_id=w.value AND c.agent_id=json_extract(r.value,'$[0]')
                          AND c.role=json_extract(r.value,'$[1]') AND t.vocabulary=?3"
                     }
-                    WorkRelation::WorkLink => {
+                    Membership::WorkLink => {
                         "SELECT 1 FROM work_relations
                          WHERE work_id=w.value AND related_work_id=json_extract(r.value,'$[0]')
                          AND kind=json_extract(r.value,'$[1]')"
                     }
-                    WorkRelation::RelationKind => {
+                    Membership::IdentifierKind => {
+                        // Disqualify the global (kind, value) index. Both operands are
+                        // integers and the primary key starts with the Instance ID.
+                        "SELECT 1 FROM instance_identifiers WHERE instance_id=w.value AND +kind=r.value"
+                    }
+                    Membership::RelationKind => {
                         "SELECT 1 FROM work_relations WHERE work_id=w.value AND kind=r.value"
                     }
-                    WorkRelation::RelatedWork => {
+                    Membership::RelatedWork => {
                         "SELECT 1 FROM work_relations
                          WHERE work_id=w.value AND related_work_id=r.value"
                     }
-                    WorkRelation::Language => {
+                    Membership::Language => {
                         params.push(&language);
                         "SELECT 1 FROM work_languages l JOIN terms t ON t.id=l.language
                          WHERE l.work_id=w.value AND l.language=r.value AND t.vocabulary=?3"
@@ -455,8 +464,7 @@ fn authorize(source: BlockSource, ctx: AuthContext<'_>) -> Authorization {
         AuthAction::Function { function_name } => {
             allowed_function(function_name)
                 || source
-                    .work_relations()
-                    .iter()
+                    .memberships()
                     .any(|relation| relation.name().eq_ignore_ascii_case(function_name))
         }
         _ => false,
@@ -475,20 +483,20 @@ fn isolate(
 ) -> Result<Connection> {
     let source = source.into();
     let mut db = Connection::open_in_memory()?;
-    for &relation in source.work_relations() {
+    for relation in source.memberships() {
         let pairs = matches.remove(&relation).unwrap_or_default();
         db.create_scalar_function(
             relation.name(),
             if relation.requires_pair() { 3 } else { -1 },
             rusqlite::functions::FunctionFlags::SQLITE_DETERMINISTIC,
             move |ctx| {
-                let work: i64 = ctx.get(0)?;
+                let parent: i64 = ctx.get(0)?;
                 if relation.requires_pair() {
                     let key = MembershipKey::Pair([ctx.get(1)?, ctx.get(2)?]);
-                    return Ok(pairs.contains(&(work, key)));
+                    return Ok(pairs.contains(&(parent, key)));
                 }
                 for index in 1..ctx.len() {
-                    if pairs.contains(&(work, MembershipKey::Id(ctx.get(index)?))) {
+                    if pairs.contains(&(parent, MembershipKey::Id(ctx.get(index)?))) {
                         return Ok(true);
                     }
                 }
@@ -565,14 +573,20 @@ fn isolate(
     Ok(db)
 }
 
-fn membership_arguments(tail: &[u8]) -> Option<(Vec<MembershipOperand>, &[u8])> {
+fn membership_arguments(
+    relation: Membership,
+    tail: &[u8],
+) -> Option<(Vec<MembershipOperand>, &[u8])> {
     let suffix = std::str::from_utf8(tail)
         .ok()?
         .trim_ascii_start()
         .strip_prefix('(')?;
     let (args, rest) = suffix.split_once(')')?;
     let (field, list) = args.split_once(',')?;
-    if !field.trim_ascii().eq_ignore_ascii_case("work_id") {
+    if !field
+        .trim_ascii()
+        .eq_ignore_ascii_case(relation.parent().name())
+    {
         return None;
     }
     Some((MembershipOperand::parse(list)?, rest.as_bytes()))
@@ -615,8 +629,8 @@ pub(super) fn query_plan(sql: &str) -> Option<QueryPlan> {
                 || ["sum", "avg", "abs", "round", "between", "value"]
                     .iter()
                     .any(|function| identifier.eq_ignore_ascii_case(function));
-            if let Some(relation) = WorkRelation::from_name(identifier) {
-                let (parsed, rest) = membership_arguments(tail)?;
+            if let Some(relation) = Membership::from_name(identifier) {
+                let (parsed, rest) = membership_arguments(relation, tail)?;
                 tokens += 4 + parsed.len() * 2;
                 MembershipOperand::include(&mut operands, relation, &parsed)?;
                 chars = rest;
@@ -679,7 +693,7 @@ pub(super) fn query_plan(sql: &str) -> Option<QueryPlan> {
                 && fields.iter().all(|field| relation.fields().contains(field))
                 && operands
                     .iter()
-                    .all(|(kind, _)| relation.work_relations().contains(kind))
+                    .all(|(kind, _)| relation.allows_membership(*kind))
         })
         .map(|source| QueryPlan { source, operands })
 }
