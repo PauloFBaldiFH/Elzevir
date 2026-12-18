@@ -423,6 +423,31 @@ the filter includes every Hub, once per ID, regardless of the number of Works
 or Items. Full block JSON uses the scope `full_hubs`; the full-count chart
 groups matching Hubs by the presence of Works.
 
+**Holdings by Work** opens a version 13 block report on
+`work_holdings_v1`. Each row represents one Work, ordered by `work_id`.
+The optional `hub_id` is NULL for a Work without a Hub. Counts are
+integers and are zero when there are no matching descendants.
+
+- `instance_count` counts all Instances of the Work, even empty ones.
+- `item_count` counts all Items on those Instances, including withdrawn Items.
+- `withdrawn_count` counts the subset whose withdrawal flag is nonzero.
+- `has_items` is 1 when `item_count` is positive and 0 otherwise.
+
+For example, compare Works with and without Items in the preview sample.
+
+```sql
+SELECT has_items, count(*), sum(instance_count), sum(item_count), sum(withdrawn_count)
+FROM work_holdings_v1 GROUP BY has_items
+```
+
+Work filters select whole Works. If one Instance matches an identifier
+type, the totals still include every Instance and Item of that Work.
+Repeated credits, subjects and identifiers never multiply these counts.
+The preview covers up to 1,000 Works and counts all their descendants.
+Full block exports cover all matching Works. The count chart counts Works
+by Item presence. Full JSON uses `full_work_holdings`. For presence
+alone, `works_v1` can stop at the first Item.
+
 **Works without Items** and **Instances without Items** open editable block reports
 with `has_items = :value` and a starting value of zero. The `works_v1` source
 exposes `work_id, hub_id, has_items`, including Works with no Instances. The
@@ -485,7 +510,7 @@ does not qualify either Work. Use the detail report to inspect link kinds.
 Each qualifying Work, Instance or Item appears once at its own grain even
 when several links match. Combine two filters with AND to require both
 destinations. A Work without links matches none. This predicate shares
-the 16-operand budget and is available only on `works_v1`, `instances_v1`
+the 16-operand budget and is available only on `works_v1`, `work_holdings_v1`, `instances_v1`
 and `inventory_v2`. Changing from another ID domain resets the list to
 `:value`. Only integer operands and the parameter marker enter a definition.
 
@@ -596,7 +621,7 @@ can match different Instances of the same Work. A negated condition also
 includes Works with no Instances. To require both types on the same
 Instance, use the Instance template below. The Work filter accepts the
 same codes and `:value` within the shared 16-operand limit. It is available
-only on `works_v1`.
+on `works_v1` and `work_holdings_v1`.
 
 **Instances by identifier type** and **Items by identifier type** filter
 `instances_v1` and `inventory_v2` by the types on each Instance. Choose
@@ -684,7 +709,7 @@ list IDs separated by commas. A list can also include `:value`. Literal IDs
 are saved with the report. There are up to 16 operands per list and 16 distinct
 operands per query. Matching any selected ID includes the parent once, even
 when several subject assignments match. An unassigned Work fails this test.
-The SQL equivalent on `works_v1`, `instances_v1` and `inventory_v2` is
+The SQL equivalent on `works_v1`, `work_holdings_v1`, `instances_v1` and `inventory_v2` is
 `has_any_subject(work_id, 17, 23)`. Use the same expression in Boolean filters
 or aggregate queries. Preview examines the usual first 1,000 parent rows.
 Full block counts and exports apply the filter across the complete source.
@@ -755,7 +780,7 @@ terms in the language vocabulary count. A term with a missing or malformed
 code can still match by ID. An original language recorded separately for
 a translation does not qualify. A Work without an assignment fails the test.
 
-The predicate is available on `works_v1`, `instances_v1` and `inventory_v2`.
+The predicate is available on `works_v1`, `work_holdings_v1`, `instances_v1` and `inventory_v2`.
 Repeated assignments or several matching languages include each Work, Instance
 or Item once at the selected source's grain. Use two predicates joined by AND
 to require both languages. Switching from Agent or subject IDs to language IDs

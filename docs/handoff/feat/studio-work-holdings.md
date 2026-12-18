@@ -5,6 +5,7 @@ One row per Work with counts of Instances, Items and withdrawn Items, including 
 
 ## Done
 Checked native indexes, existing population and membership filters, Report Studio roadmap and concurrent PRs. No overlap.
+d453840fc opened #1245. Built the baseline and specified the new projection. Population tests fail before implementation because the source is missing. Added keyboard and export checks.
 
 ## Next
 Write the contract and regression checks, then implement and verify counts, keyboard controls, SQL and exports.

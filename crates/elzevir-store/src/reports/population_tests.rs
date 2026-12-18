@@ -29,6 +29,10 @@ fn works_and_instances_preserve_empty_entities_and_match_the_catalog() {
          "SELECT w.id,w.hub_id,count(i.id)>0 FROM works w
           LEFT JOIN instances n ON n.work_id=w.id LEFT JOIN items i ON i.instance_id=n.id GROUP BY w.id ORDER BY w.id",
          vec![7, 9]),
+        (InventorySource::WorkHoldings,
+         "SELECT w.id,w.hub_id,count(DISTINCT n.id),count(i.id),count(CASE WHEN i.withdrawn<>0 THEN 1 END),count(i.id)>0
+          FROM works w LEFT JOIN instances n ON n.work_id=w.id LEFT JOIN items i ON i.instance_id=n.id GROUP BY w.id ORDER BY w.id",
+         vec![7, 9]),
         (InventorySource::Instances,
          "SELECT n.id,n.work_id,w.hub_id,count(i.id)>0 FROM instances n JOIN works w ON n.work_id=w.id
           LEFT JOIN items i ON i.instance_id=n.id GROUP BY n.id ORDER BY n.id",
@@ -77,6 +81,11 @@ fn works_and_instances_preserve_empty_entities_and_match_the_catalog() {
         assert!(studio::preview(&rows, &sql, 2).unwrap().rows.is_empty());
     }
     for denied in [
+        "SELECT instance_count FROM works_v1",
+        "SELECT item_id FROM work_holdings_v1",
+        "SELECT instance_id FROM work_holdings_v1",
+        "SELECT withdrawn FROM work_holdings_v1",
+        "SELECT item_count FROM work_holdings_v1, inventory_v1",
         "SELECT work_id FROM hubs_v1",
         "SELECT has_works FROM works_v1",
         "SELECT item_id FROM works_v1",
@@ -90,18 +99,71 @@ fn works_and_instances_preserve_empty_entities_and_match_the_catalog() {
 }
 
 #[test]
+fn work_holdings_count_all_descendants_once_even_when_one_edition_matches() {
+    let mut db = Connection::open_in_memory().unwrap();
+    db.execute_batch(
+        "CREATE TABLE works(id INTEGER PRIMARY KEY, hub_id);
+         CREATE TABLE instances(id INTEGER PRIMARY KEY,work_id);
+         CREATE TABLE items(id INTEGER PRIMARY KEY,instance_id,withdrawn);
+         CREATE TABLE instance_identifiers(instance_id,position,kind);
+         CREATE TABLE work_subjects(work_id,subject_id);
+         INSERT INTO works VALUES(5,NULL),(9,1),(11,1),(12,NULL);
+         INSERT INTO instances VALUES(1,5),(2,5),(3,5),(4,9),(5,11);
+         INSERT INTO items VALUES(1,1,0),(2,1,1),(3,2,2),(4,4,1);
+         INSERT INTO instance_identifiers VALUES(1,0,1),(1,1,1),(2,0,6);
+         INSERT INTO work_subjects VALUES(5,7),(5,7),(9,7);",
+    )
+    .unwrap();
+    let sql="SELECT work_id,instance_count,item_count,withdrawn_count,has_items FROM work_holdings_v1
+        WHERE has_any_subject(work_id,7) AND has_instance_with_identifier_kind(work_id,:value) ORDER BY work_id";
+    let blocks = Definition::try_from_sql(sql).unwrap();
+    assert_eq!(blocks.version, 13);
+    let plan = studio::query_plan(sql).unwrap();
+    let sample = plan.sample(&db, None, 1).unwrap();
+    let row = |values: &[i64]| {
+        values
+            .iter()
+            .map(|&n| Some(Cell::Integer(n)))
+            .collect::<Vec<_>>()
+    };
+    let selected = [row(&[5, 3, 3, 2, 1])];
+    assert_eq!(
+        studio::run_sample(sample, sql, 1, &plan).unwrap().rows,
+        selected
+    );
+    studio::visit_snapshot(&mut db, &blocks, 1, &mut |page, last| {
+        assert!(last);
+        assert_eq!(page.rows, selected);
+        Ok(())
+    })
+    .unwrap();
+    let rows = studio::sample_after(&db, InventorySource::WorkHoldings, None).unwrap();
+    let totals = studio::preview(
+        &rows,
+        "SELECT has_items,count(*),sum(instance_count),sum(item_count),sum(withdrawn_count)
+         FROM work_holdings_v1 GROUP BY has_items ORDER BY has_items",
+        0,
+    )
+    .unwrap();
+    assert_eq!(totals.rows, [row(&[0, 2, 1, 0, 0]), row(&[1, 2, 4, 4, 3])]);
+    let sql =
+        "SELECT work_id FROM work_holdings_v1 WHERE withdrawn_count > :value ORDER BY work_id";
+    assert_eq!(studio::preview(&rows, sql, 1).unwrap().rows, [row(&[5])]);
+}
+
+#[test]
 fn population_export_crosses_an_empty_sample_using_its_own_row_key() {
     let mut db = Connection::open_in_memory().unwrap();
     db.execute_batch(
         "CREATE TABLE works(id INTEGER PRIMARY KEY, hub_id);
         CREATE TABLE instances(id INTEGER PRIMARY KEY, work_id);
-        CREATE TABLE items(id INTEGER PRIMARY KEY, instance_id);
+        CREATE TABLE items(id INTEGER PRIMARY KEY, instance_id, withdrawn);
         CREATE INDEX instances_by_work ON instances(work_id);
         CREATE INDEX items_by_instance ON items(instance_id);
         WITH RECURSIVE seq(n) AS (VALUES(1) UNION ALL SELECT n+1 FROM seq WHERE n<1121)
         INSERT INTO works SELECT n*2,NULL FROM seq;
         INSERT INTO instances SELECT id*10,id FROM works;
-        INSERT INTO items SELECT id,id FROM instances WHERE work_id<=2000;
+        INSERT INTO items SELECT id,id,0 FROM instances WHERE work_id<=2000;
         CREATE TABLE hubs(id INTEGER PRIMARY KEY);
         INSERT INTO hubs SELECT id FROM works;
         UPDATE works SET hub_id=id WHERE id<=2000;
@@ -125,6 +187,13 @@ fn population_export_crosses_an_empty_sample_using_its_own_row_key() {
             "has_works",
             "has_works",
             Some(Cell::Integer(0)),
+        ),
+        (
+            "work_holdings_v1",
+            "work_id",
+            "instance_count",
+            "item_count",
+            Some(Cell::Integer(1)),
         ),
         ("works_v1", "work_id", "hub_id", "has_items", None),
         ("instances_v1", "instance_id", "hub_id", "has_items", None),
