@@ -467,8 +467,10 @@ Where the institution enables suggestions, show an explicit request button
 only for properties absent from both descriptions. Explain what the provider
 will receive. Mark each returned value as an unverified suggestion, keep the
 current choices and edits, and let the cataloger select it explicitly. Keyboard
-users can leave the comparison while waiting. An empty answer or failure
-leaves the ordinary field controls usable.
+users can leave the comparison while waiting. An empty answer or provider
+failure leaves the ordinary field controls usable. If the server denies
+access, clear the photo review, announce the stale review and focus Back.
+Keep the separate manual family draft intact.
 
 ## 18. Catalog ↔ Patrons boundary and checkout
 
