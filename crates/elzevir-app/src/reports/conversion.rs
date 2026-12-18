@@ -289,7 +289,7 @@ impl<'a> Tokens<'a> {
         }
         if let Some(relation) = self.peek().and_then(Membership::from_name) {
             self.next();
-            if !source.memberships().any(|entry| entry == relation) {
+            if !source.allows_membership(relation) {
                 return Err(ConversionError::Filter);
             }
             self.require("(", ConversionError::Filter)?;

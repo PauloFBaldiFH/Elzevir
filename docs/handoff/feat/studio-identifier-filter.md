@@ -4,6 +4,7 @@
 Filter Instances and Items by their own bf:identifiedBy kinds, with the shared typed SQL and block editor contract. No values or qualifiers.
 
 ## Done
+b3036c0aa implemented the filter. Centralized the allowed source check and corrected reference handling in the shared Askama picker loop. Rerunning the affected checks.
 e0cde82ff specified the filters. Added parent-aware membership lookup, named controls, templates and benchmark. Adjusted the negative example to the existing parenthesized NOT block grammar.
 635d02e99 opened #1221. Two membership regressions fail with Filter on the prior catalog. Captured the baseline binary. SQLite EXPLAIN used the global kind/value index on a plain equality, so constrain the lookup by Instance.
 Reviewed the projection keys, fixed membership queries, existing control for code lists and native identifier labels. Started on 2f7d932fc after #1217.

@@ -182,10 +182,10 @@
 {% if !choices.is_empty() %}
 <label data-choices-for="{{ field }}" data-limit="{{ operand_limit }}"
        data-list-label="{{ t.get(group) }}" data-limit-text="{{ t.get("studio-kind-limit") }}">
-{% if field == "relation_kind" %}{{ t.get("studio-relation-name") }}{% endif %}
+{% if *field == "relation_kind" %}{{ t.get("studio-relation-name") }}{% endif %}
 <select>
-{% if field == "relation_kind" %}<option value="" disabled>{{ t.get("studio-choose-relation") }}</option>{% endif %}
-{% for (code, key) in choices %}
+{% if *field == "relation_kind" %}<option value="" disabled>{{ t.get("studio-choose-relation") }}</option>{% endif %}
+{% for (code, key) in choices.iter() %}
 <option value="{{ code }}">{{ t.get(key) }} ({{ code }})</option>
 {% endfor %}
 <option value=":value">{{ t.get("studio-value") }}</option>

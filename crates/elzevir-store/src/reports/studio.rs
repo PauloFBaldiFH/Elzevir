@@ -693,7 +693,7 @@ pub(super) fn query_plan(sql: &str) -> Option<QueryPlan> {
                 && fields.iter().all(|field| relation.fields().contains(field))
                 && operands
                     .iter()
-                    .all(|(kind, _)| relation.memberships().any(|entry| entry == *kind))
+                    .all(|(kind, _)| relation.allows_membership(*kind))
         })
         .map(|source| QueryPlan { source, operands })
 }

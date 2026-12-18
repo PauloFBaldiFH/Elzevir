@@ -374,10 +374,16 @@ impl InventorySource {
 
     /// Relationships available at the current parent grain.
     pub fn memberships(self) -> impl Iterator<Item = Membership> {
-        Membership::ALL.into_iter().filter(move |relation| {
-            matches!(self, Self::Works | Self::Instances | Self::Bibliographic)
-                && self.fields().contains(&relation.parent())
-        })
+        Membership::ALL
+            .into_iter()
+            .filter(move |&relation| self.allows_membership(relation))
+    }
+
+    /// Only parent projections with the required key can use a membership filter.
+    #[must_use]
+    pub fn allows_membership(self, relation: Membership) -> bool {
+        matches!(self, Self::Works | Self::Instances | Self::Bibliographic)
+            && self.fields().contains(&relation.parent())
     }
 
     /// Available columns in snapshot order.
@@ -1078,7 +1084,7 @@ impl MembershipOperand {
         list: &str,
         all: &mut Vec<(Membership, MembershipKey<Self>)>,
     ) -> Option<String> {
-        if !source.memberships().any(|entry| entry == relation) {
+        if !source.allows_membership(relation) {
             return None;
         }
         let args = Self::parse(list)?;
