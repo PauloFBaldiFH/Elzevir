@@ -8,9 +8,11 @@ Show the hidden difference between local entries that share an abbreviated label
 
 Checked main, #902, #1251, the current picker, keyboard and mouse dispatch, and the open PRs. #241 touches the event loop for unrelated launcher navigation. It has no changes to entry layout or selection.
 
+The baseline executable hid NORTE and SUL in both languages. Added two failing tests for the specification in d085429d6. They cover 80, 120 and 240 columns, mouse press and release across multiple rows and keyboard navigation through twenty files.
+
 ## Next
 
-Reproduce collisions with real files. Test scrolling, resizing and click targets. Implement the picker change and run local terminal and workspace checks.
+Implement the picker change and run local terminal and workspace checks.
 
 ## Decisions
 

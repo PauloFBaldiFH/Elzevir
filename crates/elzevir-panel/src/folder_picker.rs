@@ -477,6 +477,97 @@ impl Picker {
 #[cfg(test)]
 mod tests {
     use super::*;
+    fn render_entries(
+        picker: &mut Picker,
+        width: u16,
+        height: u16,
+    ) -> (Vec<String>, crate::ui::Scene) {
+        use ratatui::{Terminal, backend::TestBackend};
+        let mut terminal = Terminal::new(TestBackend::new(width, height)).unwrap();
+        let mut scene = crate::ui::Scene::default();
+        let messages = Messages::new("pt-BR").unwrap();
+        let frame = terminal
+            .draw(|f| picker.draw(f, &messages, true, &mut scene))
+            .unwrap();
+        let rows = frame
+            .buffer
+            .content
+            .chunks(usize::from(width))
+            .map(|row| row.iter().map(ratatui::buffer::Cell::symbol).collect())
+            .collect();
+        (rows, scene)
+    }
+
+    #[test]
+    fn matching_abbreviations_reveal_the_difference_and_click_as_one_entry() {
+        use ratatui::layout::Position;
+        let dir = tempfile::tempdir().unwrap();
+        let name = |part: &str| {
+            format!(
+                "Coleção municipal - arquivo de {part} - {}.elzevir.zst",
+                "acervo-".repeat(10)
+            )
+        };
+        let north = name("NORTE");
+        let south = name("SUL");
+        for file in [&north, &south] {
+            std::fs::write(dir.path().join(file), []).unwrap();
+        }
+        let mut picker = Picker::files(dir.path().to_owned(), true, &[], None);
+        picker.entries = picker.pending.take().unwrap().recv().unwrap().unwrap();
+        for width in [80, 120, 240, 80] {
+            let (rows, mut scene) = render_entries(&mut picker, width, 18);
+            let at = |part| rows.iter().position(|s| s.contains(part)).unwrap();
+            assert!(at("NORTE") < at("SUL"));
+            if width == 80 {
+                let y = u16::try_from(at("SUL")).unwrap();
+                scene.press(Position::new(10, y));
+                let target = scene.release(Position::new(10, y + 1)).unwrap();
+                assert_eq!(target, crate::ui::Action::PickerEntry(1));
+                assert_eq!(picker.activate(target), Some(KeyCode::Enter));
+            } else if width == 240 {
+                assert_eq!(at("NORTE") + 1, at("SUL"));
+            }
+        }
+        assert_eq!(
+            picker.key(KeyCode::Enter).map(PathBuf::from),
+            Some(dir.path().join(south))
+        );
+    }
+
+    #[test]
+    fn collisions_outside_the_viewport_stay_distinct_when_scrolling() {
+        let root = tempfile::tempdir().unwrap();
+        let mut picker = Picker::files(root.path().to_owned(), true, &[], None);
+        picker.entries = picker.pending.take().unwrap().recv().unwrap().unwrap();
+        let file = |n| {
+            format!(
+                "Biblioteca Central - Lote {n:02} - {}.elzevir.zst",
+                "cópias-".repeat(10)
+            )
+        };
+        picker.entries = (0..20).map(file).collect();
+        for n in 0..20 {
+            let (rows, _) = render_entries(&mut picker, 80, 18);
+            assert!(
+                rows.iter()
+                    .any(|line| line.contains(&format!("> Biblioteca Central - Lote {n:02}")))
+            );
+            assert!(rows.iter().any(|line| line.contains("Esc volta")));
+            picker.key(KeyCode::Down);
+        }
+        picker.key(KeyCode::Up);
+        let (rows, _) = render_entries(&mut picker, 80, 18);
+        assert!(
+            rows.iter()
+                .any(|line| line.contains("> Biblioteca Central - Lote 18"))
+        );
+        assert_eq!(
+            picker.key(KeyCode::Enter).map(PathBuf::from),
+            Some(root.path().join(file(18)))
+        );
+    }
+
     #[test]
     fn long_backup_names_remain_distinct_and_select_the_exact_path() {
         use ratatui::{Terminal, backend::TestBackend};
