@@ -1875,3 +1875,50 @@ fn compact_restore_explains_validation_errors_in_both_languages() {
         }
     }
 }
+
+#[test]
+fn first_use_explains_restore_before_any_setup_or_operation() {
+    use elzevir_panel::{Inspection, InstallationIssue, Section};
+    use ratatui::crossterm::event::{Event, KeyCode, KeyEvent, KeyModifiers};
+    for (lang, link, prepare, warning) in [
+        (
+            "en",
+            "I have a backup",
+            "Prepare library",
+            "accounts from the backup",
+        ),
+        (
+            "pt-BR",
+            "Já tenho backup",
+            "Preparar biblioteca",
+            "contas da cópia",
+        ),
+    ] {
+        for (w, h) in [(80, 18), (80, 24), (160, 45)] {
+            let mut panel = Panel::live(Institution::default());
+            panel.inspection = Some(Inspection {
+                issue: InstallationIssue::New,
+                location: "/library".into(),
+                running: false,
+                administrator: None,
+            });
+            let key = |code| Event::Key(KeyEvent::new(code, KeyModifiers::NONE));
+            let welcome = sized_screen(&panel, lang, w, h);
+            assert!(welcome.contains(link), "{welcome}");
+            panel.handle(&key(KeyCode::Char('4')), w, h);
+            let guide = sized_screen(&panel, lang, w, h);
+            assert!(
+                guide.contains(prepare) && guide.contains(warning),
+                "{guide}"
+            );
+            assert!(panel.inspection_action.is_none() && panel.diagnostics.requested.is_none());
+            panel.handle(&key(KeyCode::Esc), w, h);
+            assert_eq!(panel.section, Section::Dashboard);
+            assert!(!panel.quit && panel.inspection_action.is_none());
+            panel.handle(&key(KeyCode::Char('4')), w, h);
+            panel.handle(&key(KeyCode::Char('c')), w, h);
+            assert!(panel.quit && panel.inspection_action.is_some());
+            assert!(panel.form.is_none() && panel.diagnostics.requested.is_none());
+        }
+    }
+}
