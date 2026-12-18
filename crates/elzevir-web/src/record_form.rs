@@ -62,7 +62,11 @@ const IDENTIFIERS: &[(IdentifierKind, &str, &str)] = &[
     ),
     (IdentifierKind::Doi, "doi", "staff-identifier-doi"),
     (IdentifierKind::Ismn, "ismn", "staff-identifier-ismn"),
-    (IdentifierKind::OclcNumber, "oclc", "staff-identifier-oclc"),
+    (
+        IdentifierKind::OclcNumber,
+        "oclc_number",
+        "staff-identifier-oclc",
+    ),
 ];
 
 const NOTES: &[(NoteKind, &str, &str)] = &[

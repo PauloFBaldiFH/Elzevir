@@ -933,4 +933,34 @@ mod tests {
         };
         assert_eq!(read, [expected]);
     }
+
+    #[test]
+    fn every_identifier_kind_is_read_back_as_its_class() {
+        let base = IriBase::new("https://biblioteca.example/bf/");
+        let mut stored = record();
+        stored.record.instance.identifiers = IdentifierKind::ALL
+            .iter()
+            .map(|kind| NewIdentifier {
+                kind: *kind,
+                value: format!("{kind:?} 1"),
+                qualifier: None,
+            })
+            .collect();
+        let text = write_turtle(&record_graph(
+            &stored,
+            &[],
+            &[],
+            None,
+            &crate::export::InstanceLinks::default(),
+            &base,
+        ));
+        assert!(text.contains("bf:OclcNumber"), "{text}");
+        let read = records_from(&read_turtle(&text).unwrap(), &base);
+        let kinds: Vec<_> = read
+            .iter()
+            .flat_map(|record| &record.record.instance.identifiers)
+            .map(|identifier| identifier.kind)
+            .collect();
+        assert_eq!(kinds, IdentifierKind::ALL);
+    }
 }
