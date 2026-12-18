@@ -1,0 +1,222 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+use elzevir_domain::notice_text::{NoticeText, NoticeTextError, NoticeTextKind};
+use elzevir_domain::suggestion::SuggestionDecision;
+
+use super::{KohaLetter, LetterLeftOut, letter_text};
+
+fn letter(module: &str, code: &str, title: &str, content: &str) -> KohaLetter {
+    KohaLetter {
+        id: 1,
+        module: module.to_owned(),
+        code: code.to_owned(),
+        branch: String::new(),
+        html: false,
+        title: title.to_owned(),
+        content: content.to_owned(),
+        transport: "email".to_owned(),
+        language: "default".to_owned(),
+    }
+}
+
+fn text(subject: &str, body: &str) -> NoticeText {
+    NoticeText {
+        subject: subject.to_owned(),
+        body: body.to_owned(),
+    }
+}
+
+const ACCEPTED: NoticeTextKind = NoticeTextKind::Suggestion(SuggestionDecision::Accepted);
+
+#[test]
+fn a_suggestion_letter_in_either_syntax_becomes_the_decision_s_text() {
+    let template = letter(
+        "suggestions",
+        "ACCEPTED",
+        "Sugestão aceita: [% suggestion.title %]",
+        "Olá [% borrower.firstname %] [% borrower.surname %],\n\n\
+         [%suggestion.title%] de [% suggestion.author %] será comprado.\n\n\
+         [% branch.branchname %]",
+    );
+    assert_eq!(
+        letter_text(&template),
+        Ok((
+            ACCEPTED,
+            text(
+                "Sugestão aceita: {title}",
+                "Olá {name},\n\n{title} de {author} será comprado.\n\n{library}"
+            )
+        ))
+    );
+    let angles = letter(
+        "suggestions",
+        "REJECTED",
+        "Recusada",
+        "<<borrowers.firstname>>  <<borrowers.surname>>: <<suggestions.reason>>",
+    );
+    assert_eq!(
+        letter_text(&angles),
+        Ok((
+            NoticeTextKind::Suggestion(SuggestionDecision::Rejected),
+            text("Recusada", "{name}: {reason}")
+        ))
+    );
+}
+
+#[test]
+fn a_placeholder_without_a_counterpart_leaves_the_letter_out_by_name() {
+    // The copy's ACCEPTED, Koha's sample in Portuguese, names the branch's e-mail.
+    let sample = letter(
+        "suggestions",
+        "ACCEPTED",
+        "Sugestão de compra aceita",
+        "Prezado(a) [% borrower.firstname %] [% borrower.surname %],\n\n\
+         Se você tiver alguma dúvida, envie um email para [% branch.branchemail %].",
+    );
+    assert_eq!(
+        letter_text(&sample),
+        Err(LetterLeftOut::Markup("[% branch.branchemail %]".to_owned()))
+    );
+    // The first name alone is not the patron's name.
+    let first = letter(
+        "suggestions",
+        "ORDERED",
+        "Pedido",
+        "Oi <<borrowers.firstname>>",
+    );
+    assert_eq!(
+        letter_text(&first),
+        Err(LetterLeftOut::Markup("<<borrowers.firstname>>".to_owned()))
+    );
+    // Words between the two names make two placeholders, and the first has no counterpart.
+    let apart = letter(
+        "suggestions",
+        "ORDERED",
+        "Pedido",
+        "[% borrower.firstname %] e [% borrower.surname %]",
+    );
+    assert_eq!(
+        letter_text(&apart),
+        Err(LetterLeftOut::Markup("[% borrower.firstname %]".to_owned()))
+    );
+    let directive = letter(
+        "suggestions",
+        "AVAILABLE",
+        "Chegou",
+        "[% IF suggestion.title %]{title}[% END %]",
+    );
+    assert_eq!(
+        letter_text(&directive),
+        Err(LetterLeftOut::Markup(
+            "[% IF suggestion.title %]".to_owned()
+        ))
+    );
+}
+
+#[test]
+fn the_order_block_becomes_the_lines_of_an_order_or_a_claim() {
+    let order = letter(
+        "orderacquisition",
+        "ACQORDER",
+        "Pedido <<aqbasket.basketname>>",
+        "<<aqbooksellers.name>>\nA/C <<aqcontacts.name>>\n\nEncomende:\n\n\
+         <order>Pedido <<aqorders.ordernumber>> (<<biblio.title>>)</order>\n\nObrigado",
+    );
+    assert_eq!(
+        letter_text(&order),
+        Ok((
+            NoticeTextKind::Order,
+            text(
+                "Pedido {basket}",
+                "{vendor}\nA/C {contact}\n\nEncomende:\n\n{lines}\n\nObrigado"
+            )
+        ))
+    );
+    let claim = letter(
+        "claimacquisition",
+        "ACQCLAIM",
+        "Não recebido",
+        "[% bookseller.name %]\n<order><<aqorders.quantity>> exemplares</order>",
+    );
+    assert_eq!(
+        letter_text(&claim),
+        Ok((
+            NoticeTextKind::OrderClaim,
+            text("Não recebido", "{vendor}\n{lines}")
+        ))
+    );
+    // A claim has no basket, and the vendor's address has no counterpart.
+    let basket = letter(
+        "claimacquisition",
+        "ACQCLAIM",
+        "Cesta <<aqbasket.basketname>>",
+        "<order>x</order>",
+    );
+    assert_eq!(
+        letter_text(&basket),
+        Err(LetterLeftOut::Markup("<<aqbasket.basketname>>".to_owned()))
+    );
+    let address = letter(
+        "orderacquisition",
+        "ACQORDER",
+        "Pedido",
+        "<<aqbooksellers.address1>>\n<order>x</order>",
+    );
+    assert_eq!(
+        letter_text(&address),
+        Err(LetterLeftOut::Markup(
+            "<<aqbooksellers.address1>>".to_owned()
+        ))
+    );
+    let open = letter("orderacquisition", "ACQORDER", "Pedido", "<order>sem fim");
+    assert_eq!(
+        letter_text(&open),
+        Err(LetterLeftOut::Markup("<order>".to_owned()))
+    );
+    // In a suggestion's letter the tag is Koha's markup too.
+    let tag = letter("suggestions", "ORDERED", "Pedido", "<order>x</order>");
+    assert_eq!(
+        letter_text(&tag),
+        Err(LetterLeftOut::Markup("<order>".to_owned()))
+    );
+}
+
+#[test]
+fn letters_elzevir_keeps_no_text_for_are_left_out_with_why() {
+    let mut branch = letter("suggestions", "ACCEPTED", "Aceita", "Sim");
+    branch.branch = "CPL".to_owned();
+    assert_eq!(letter_text(&branch), Err(LetterLeftOut::Branch));
+    let mut sms = letter("suggestions", "ACCEPTED", "Aceita", "Sim");
+    sms.transport = "sms".to_owned();
+    assert_eq!(letter_text(&sms), Err(LetterLeftOut::Transport));
+    let mut english = letter("suggestions", "ACCEPTED", "Aceita", "Sim");
+    english.language = "en".to_owned();
+    assert_eq!(letter_text(&english), Err(LetterLeftOut::Language));
+    let mut html = letter("suggestions", "ACCEPTED", "Aceita", "<p>Sim</p>");
+    html.html = true;
+    assert_eq!(letter_text(&html), Err(LetterLeftOut::Html));
+    let process = letter("suggestions", "TO_PROCESS", "Nova", "Sim");
+    assert_eq!(letter_text(&process), Err(LetterLeftOut::NoNotice));
+    let receipt = letter("acquisition", "ACQ_NOTIF_ON_RECEIV", "Chegou", "Sim");
+    assert_eq!(letter_text(&receipt), Err(LetterLeftOut::NoNotice));
+}
+
+#[test]
+fn what_is_left_must_be_a_notice_text() {
+    let brace = letter("suggestions", "ACCEPTED", "Aceita", "Custa {preço}");
+    assert_eq!(
+        letter_text(&brace),
+        Err(LetterLeftOut::Text(NoticeTextError::UnknownPlaceholder(
+            "{preço}".to_owned()
+        )))
+    );
+    let empty = letter("suggestions", "ACCEPTED", "", "Sim");
+    assert_eq!(
+        letter_text(&empty),
+        Err(LetterLeftOut::Text(NoticeTextError::Empty))
+    );
+    let long = letter("suggestions", "ACCEPTED", &"a".repeat(201), "Sim");
+    assert_eq!(
+        letter_text(&long),
+        Err(LetterLeftOut::Text(NoticeTextError::TooLong))
+    );
+}

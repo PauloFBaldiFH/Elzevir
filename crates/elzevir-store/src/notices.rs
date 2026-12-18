@@ -191,6 +191,36 @@ pub(crate) fn set_text(
     Ok(WriteOutput::Circulation(CirculationOutput::NoticeTextSet))
 }
 
+/// Applies `circ.migrate_koha_notice_texts`: each text from Koha's letters, for a notice
+/// without library text; a notice that has one keeps it, so a second switch changes nothing
+/// (docs/specs/migration/koha-cutover.md, item 9d).
+pub(crate) fn migrate_koha_texts(
+    connection: &Connection,
+    texts: &[(NoticeTextKind, NoticeText)],
+) -> Applied {
+    let mut set = Vec::new();
+    let mut kept = Vec::new();
+    for (kind, text) in texts {
+        let text = checked_text(*kind, text)
+            .map_err(|error| CommandFailed::Rejected(WriteRefusal::Circulation(error.into())))?;
+        let added = connection
+            .execute(
+                "INSERT INTO notice_texts (kind, subject, body) VALUES (?1, ?2, ?3)
+                 ON CONFLICT (kind) DO NOTHING",
+                params![kind.as_str(), text.subject, text.body],
+            )
+            .map_err(storage)?;
+        if added == 0 {
+            kept.push(*kind);
+        } else {
+            set.push(*kind);
+        }
+    }
+    Ok(WriteOutput::Circulation(
+        CirculationOutput::NoticeTextsSwitched { set, kept },
+    ))
+}
+
 /// Applies `circ.set_short_notice_text`: the library's short text of a notice for the
 /// phone, or none for the built-in one (docs/specs/circulation/message-preferences.md,
 /// item 23).

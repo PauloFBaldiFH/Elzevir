@@ -115,6 +115,9 @@ pub enum CirculationCommand {
         /// The text; `None` is the built-in one.
         text: Option<NoticeText>,
     },
+    /// Sets, from Koha's letters, the library's text of each notice that has none yet
+    /// (docs/specs/migration/koha-cutover.md, item 9d).
+    MigrateKohaNoticeTexts(Vec<(NoticeTextKind, NoticeText)>),
     /// Sets the library's short text of a notice for the phone, or goes back to the built-in
     /// one (docs/specs/circulation/message-preferences.md, item 23).
     SetShortNoticeText {
@@ -204,6 +207,7 @@ impl CirculationCommand {
             Self::SetOverdueNoticeRule(_) => "circ.set_overdue_notice_rules",
             Self::MarkNotice { .. } => "circ.mark_notice",
             Self::SetNoticeText { .. } => "circ.set_notice_text",
+            Self::MigrateKohaNoticeTexts(_) => "circ.migrate_koha_notice_texts",
             Self::SetShortNoticeText { .. } => "circ.set_short_notice_text",
             Self::ReadTelegram { .. } => "circ.read_telegram",
             Self::LiftRestriction { .. } => "circ.lift_restriction",
@@ -367,6 +371,13 @@ pub enum CirculationOutput {
     NoticeMarked,
     /// A notice's text was set or went back to the built-in one.
     NoticeTextSet,
+    /// Koha's letters were written as notice texts.
+    NoticeTextsSwitched {
+        /// The notices whose text was set.
+        set: Vec<NoticeTextKind>,
+        /// The notices that had library text already, which stays.
+        kept: Vec<NoticeTextKind>,
+    },
     /// What the Telegram bot read was applied: for each change, how many patrons its chat
     /// is now linked to (0 for an unlink, or a number no patron has).
     TelegramRead {

@@ -275,6 +275,10 @@ fn migrate_files(
         .map_err(|e| format!("order line claims: {e}"))?;
     report.push(crate::koha_order_claims_cli::report(plan, &claims));
     report.push(crate::koha_invoices_cli::run(store, plan).map_err(|e| format!("invoices: {e}"))?);
+    // Last of acquisitions: the texts name what the steps above brought.
+    let letters =
+        crate::koha_letters_cli::migrate(store, plan).map_err(|e| format!("notice texts: {e}"))?;
+    report.push(crate::koha_letters_cli::report(&letters));
 
     let searches = crate::koha_search_filters_cli::migrate(store, plan)
         .map_err(|e| format!("search filters: {e}"))?;

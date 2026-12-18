@@ -367,6 +367,8 @@ pub(super) enum Table {
     Invoices,
     /// `aqinvoice_adjustments`, the invoices' adjustments.
     InvoiceAdjustments,
+    /// `letter`, only the acquisitions modules' (koha-cutover.md, item 9d).
+    Letters,
     /// `aqbasket`, the baskets of orders (orders.md, item 27).
     Baskets,
     /// `aqbasketusers`, the users of each basket.
@@ -868,6 +870,17 @@ impl Table {
                 "shipmentcost_budgetid",
                 "message_id",
             ],
+            Self::Letters => &[
+                "id",
+                "module",
+                "code",
+                "branchcode",
+                "is_html",
+                "title",
+                "content",
+                "message_transport_type",
+                "lang",
+            ],
             Self::InvoiceAdjustments => &[
                 "adjustment_id",
                 "invoiceid",
@@ -939,6 +952,7 @@ impl Table {
                 | Self::VendorContacts
                 | Self::VendorAliases
                 | Self::Contracts
+                | Self::Letters
                 | Self::BasketGroups
                 | Self::PrintTemplates
                 | Self::PrintProfiles
@@ -1008,7 +1022,8 @@ impl Table {
             | Self::Vendors
             | Self::VendorContacts
             | Self::BasketGroups
-            | Self::ListShares => "id",
+            | Self::ListShares
+            | Self::Letters => "id",
         }
     }
 }
@@ -1157,6 +1172,7 @@ impl Target for KohaTables {
             "aqcontract" => Some(Table::Contracts),
             "aqinvoices" => Some(Table::Invoices),
             "aqinvoice_adjustments" => Some(Table::InvoiceAdjustments),
+            "letter" => Some(Table::Letters),
             "aqbasket" => Some(Table::Baskets),
             "aqbasketusers" => Some(Table::BasketUsers),
             "aqbasketgroups" => Some(Table::BasketGroups),
@@ -1233,6 +1249,14 @@ impl Target for KohaTables {
                     && value.as_deref().is_some_and(|name| {
                         READ_PREFERENCES.iter().any(|read| read.as_bytes() == name)
                     })
+            })
+        {
+            return Ok(());
+        }
+        // Of `letter` only the acquisitions modules' come: the other notices are not switched.
+        if table == Table::Letters
+            && !cells.iter().any(|(column, value)| {
+                *column == "module" && value.as_deref().is_some_and(super::letters::is_read)
             })
         {
             return Ok(());
