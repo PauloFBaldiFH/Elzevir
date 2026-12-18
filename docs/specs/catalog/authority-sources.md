@@ -62,6 +62,7 @@ The task has two parts, each in its own PR:
 25. Before approval, flag a class different from the requested one, a missing control number and a query matching a variant but not the full heading. Use the [duplicate review](authority-merge.md) spelling comparison. A search can legitimately return several classes.
 26. Within this page of one source, point out different known dates or different known control numbers for the same name and class. Compare personal names without a trailing, separately supplied date after a space. Keep qualifications and subdivisions. Compare control numbers exactly, including agency and internal spaces. Preserve repeated spaces on screen. Flag the same number on different headings or classes. Missing values do not contradict known ones.
 27. These are prompts to check the source, never identity decisions. Keep source order, identifiers and the existing class/role restrictions. Display the prompts separately from untrusted source text. Only explicit approval fills the form. No additional lookup, ranking, save or change to the CLI.
+28. Recheck the session and the active account's staff and cataloguing grants before sending a validated query and before returning the results. Discard a late answer on logout (401), lost grants or changed identity (403), or directory failure (503). Do not cache the fragment.
 
 ## 2. Origin in Koha
 

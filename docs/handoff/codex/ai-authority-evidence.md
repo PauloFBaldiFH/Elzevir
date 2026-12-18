@@ -33,3 +33,9 @@ Typed comparisons and localized display are in place. All five app source
 tests passed. A second red check with Chromium and a delayed local SRU
 response returned 200 after logout. Next check live grants and session
 before returning results, then finish validation on current main.
+
+## Session check after bc3fc13d
+Merged Report Studio #1156. Recheck both grants and session around
+lookup, with a delayed source test. The approval output is no-store.
+Next run cargo nextest for staff_catalog and authority_sources, Chromium
+against a local SRU server in both languages, and workspace checks.

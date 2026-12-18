@@ -2765,7 +2765,7 @@ async fn an_approved_draft_fills_the_new_family_and_is_stored_only_on_create() {
     );
 }
 
-/// A made-up authority source, `Nomes`.
+/// One made-up authority source, `Nomes`, that finds one person.
 struct Authorities;
 
 impl AuthoritySource for Authorities {
@@ -2789,9 +2789,6 @@ impl AuthoritySource for Authorities {
         query: &AuthorityQuery,
         _: u32,
     ) -> Option<SourceResult<AuthorityDraft>> {
-        if query.name() == "Lia" && index == 0 {
-            return Some(authority_review::namesakes());
-        }
         (index == 0).then(|| SourceResult {
             source: "Nomes".to_owned(),
             outcome: SourceOutcome::Found {

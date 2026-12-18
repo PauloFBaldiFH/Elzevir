@@ -1,11 +1,51 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Evidence on the source page, before approval.
 
+use std::sync::{Mutex, mpsc};
+use std::time::Duration;
+
 use elzevir_domain::catalog::SubjectKind;
+use tokio::sync::Notify;
 
 use super::*;
 
-pub(super) fn namesakes() -> SourceResult<AuthorityDraft> {
+const URL: &str = "/equipe/acervo/fontes-de-autoridade/0?name=Lia&class=person";
+
+#[derive(Default)]
+struct Namesakes {
+    started: Notify,
+    resume: Option<Mutex<mpsc::Receiver<()>>>,
+}
+
+impl AuthoritySource for Namesakes {
+    fn authority_sources(&self) -> Vec<String> {
+        vec!["Nomes".into()]
+    }
+
+    fn search_authorities(&self, _: &AuthorityQuery, _: u32) -> Vec<SourceResult<AuthorityDraft>> {
+        vec![namesakes()]
+    }
+
+    fn search_one_authority(
+        &self,
+        index: usize,
+        _: &AuthorityQuery,
+        _: u32,
+    ) -> Option<SourceResult<AuthorityDraft>> {
+        assert_eq!(index, 0);
+        self.started.notify_one();
+        if let Some(resume) = &self.resume {
+            resume
+                .lock()
+                .unwrap()
+                .recv_timeout(Duration::from_secs(10))
+                .unwrap();
+        }
+        Some(namesakes())
+    }
+}
+
+fn namesakes() -> SourceResult<AuthorityDraft> {
     let person = |name: &str, dates: &str, number: &str| AuthorityDraft {
         origin: "sru:Nomes".to_owned(),
         heading: AuthorityHeading {
@@ -33,10 +73,14 @@ pub(super) fn namesakes() -> SourceResult<AuthorityDraft> {
 #[tokio::test]
 async fn authority_review_keeps_each_approval_with_its_source_values() {
     let editor = Arc::new(common::Editor::default());
-    let app = router(state(editor).with_authority_sources(Arc::new(Authorities)));
+    let app = router(state(editor).with_authority_sources(Arc::new(Namesakes::default())));
     let ana = signed_in(&app).await;
-    let url = "/equipe/acervo/fontes-de-autoridade/0?name=Lia&class=person";
-    let page = body(send(&app, get(url, Some(&ana), None)).await).await;
+    let response = send(&app, get(URL, Some(&ana), None)).await;
+    assert_eq!(
+        response.headers().get(header::CACHE_CONTROL).unwrap(),
+        "no-store"
+    );
+    let page = body(response).await;
     assert!(!page.contains("<script>"));
     let rows: Vec<_> = page.split(r#"<li class="draft">"#).skip(1).collect();
     assert_eq!(rows.len(), 2);
@@ -53,4 +97,29 @@ async fn authority_review_keeps_each_approval_with_its_source_values() {
         assert!(approval.contains(&format!(r#"data-heading="{heading}""#)));
         assert!(approval.contains(&format!(r#"data-identifier="{number}""#)));
     }
+}
+
+#[tokio::test]
+async fn authority_review_discards_a_response_after_logout() {
+    let (resume, wait) = mpsc::channel();
+    let source = Arc::new(Namesakes {
+        resume: Some(Mutex::new(wait)),
+        ..Namesakes::default()
+    });
+    let app =
+        router(state(Arc::new(common::Editor::default())).with_authority_sources(source.clone()));
+    let ana = signed_in(&app).await;
+    let csrf = page_token(&app, &ana).await;
+    let request = get(URL, Some(&ana), None);
+    let client = app.clone();
+    let pending = tokio::spawn(async move { send(&client, request).await });
+    tokio::time::timeout(Duration::from_secs(10), source.started.notified())
+        .await
+        .unwrap();
+    let logout = post_form("/equipe/logout", Some(&ana), &format!("csrf={csrf}"));
+    assert_eq!(send(&app, logout).await.status(), StatusCode::SEE_OTHER);
+    resume.send(()).unwrap();
+    let response = pending.await.unwrap();
+    assert_eq!(response.status(), StatusCode::UNAUTHORIZED);
+    assert!(!body(response).await.contains("Vale"));
 }

@@ -3,10 +3,8 @@
 //! (docs/specs/catalog/authority-sources.md, items 16 to 19): each source asked on
 //! its own; "Approve" fills the form's row and stores nothing.
 
-use std::sync::Arc;
-
 use axum::extract::{Path, Query, State};
-use axum::http::{HeaderMap, StatusCode};
+use axum::http::{HeaderMap, StatusCode, header};
 use axum::response::{IntoResponse, Response};
 use elzevir_app::authority_sources::{
     AuthorityDraft, AuthorityObservation, AuthorityQuery, review_page,
@@ -40,12 +38,12 @@ pub(crate) async fn answer(
     let Some(sources) = state.authority_sources.clone() else {
         return StatusCode::NOT_FOUND.into_response();
     };
-    match current_session(&state, &headers) {
-        None => return StatusCode::UNAUTHORIZED.into_response(),
-        Some(session) if !session.identity.can(Permission::Cataloguing) => {
-            return StatusCode::FORBIDDEN.into_response();
-        }
-        Some(_) => {}
+    let Some(session) = current_session(&state, &headers) else {
+        return StatusCode::UNAUTHORIZED.into_response();
+    };
+    let operator = session.identity;
+    if !operator.can(Permission::Cataloguing) {
+        return StatusCode::FORBIDDEN.into_response();
     }
     let t = &state.inner.i18n;
     let Some(kind) = subject_kind(&params.class) else {
@@ -65,15 +63,51 @@ pub(crate) async fn answer(
         }
     };
     let page = params.page.unwrap_or(1).clamp(1, MAX_DRAFT_PAGE);
-    let requested = query.clone();
-    let asked = Arc::clone(&sources);
-    match tokio::task::spawn_blocking(move || asked.search_one_authority(index, &query, page)).await
-    {
-        Ok(Some(result)) => render(&DraftAnswer {
-            t,
-            outcome: shown(t, &requested, &result.source, result.outcome, page),
-        }),
-        Ok(None) => StatusCode::NOT_FOUND.into_response(),
+    let context = state.clone();
+    let result = tokio::task::spawn_blocking(move || {
+        // A slow source can outlive both the session and the cataloguing grant.
+        let check_access = || {
+            let account = context
+                .inner
+                .staff
+                .by_login(&operator.login)
+                .map_err(|_| StatusCode::SERVICE_UNAVAILABLE)?
+                .ok_or(StatusCode::FORBIDDEN)?;
+            let current = current_session(&context, &headers).ok_or(StatusCode::UNAUTHORIZED)?;
+            if current.identity != operator
+                || !account.active
+                || account.id != operator.id
+                || account.login != operator.login
+                || ![Permission::StaffInterface, Permission::Cataloguing]
+                    .iter()
+                    .all(|p| operator.can(*p) && account.permissions.contains(p))
+            {
+                return Err(StatusCode::FORBIDDEN);
+            }
+            Ok(())
+        };
+        check_access()?;
+        let answer = sources
+            .search_one_authority(index, &query, page)
+            .ok_or(StatusCode::NOT_FOUND)?;
+        let outcome = shown(
+            &context.inner.i18n,
+            &query,
+            &answer.source,
+            answer.outcome,
+            page,
+        );
+        check_access()?;
+        Ok::<_, StatusCode>(outcome)
+    })
+    .await;
+    match result {
+        Ok(Ok(outcome)) => (
+            [(header::CACHE_CONTROL, "no-store")],
+            render(&DraftAnswer { t, outcome }),
+        )
+            .into_response(),
+        Ok(Err(status)) => status.into_response(),
         Err(_) => StatusCode::SERVICE_UNAVAILABLE.into_response(),
     }
 }
