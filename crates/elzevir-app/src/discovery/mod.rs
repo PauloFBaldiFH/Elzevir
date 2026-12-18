@@ -142,6 +142,63 @@ mod tests {
     }
 
     #[test]
+    fn guided_discovery_keeps_six_distinct_public_fields_in_order() {
+        let english = interpret(
+            r#"Find works by "Mira" titled "Published in Porto" about "Rivers" published by "North Press" published in "Porto" in the series "Tides" since 2000"#,
+        ).unwrap();
+        let portuguese = interpret(
+            "Buscar obras de “Mira” com título “Published in Porto” sobre “Rivers” publicadas pela “North Press” e publicadas em “Porto” na série “Tides” desde 2000",
+        ).unwrap();
+        assert_eq!(english, portuguese);
+        let mut pairs = english.rows.pairs();
+        pairs.push(("q".into(), english.rows.first.text.clone()));
+        assert_eq!(Rows::from_pairs(&pairs, false), english.rows);
+        assert_eq!(english.years, YearRange::parse(Some("2000"), None));
+        assert_eq!(english.rows.first.field, RowField::Author);
+        assert_eq!(english.rows.later.len(), 5);
+    }
+
+    #[test]
+    fn guided_discovery_distinguishes_place_year_and_publisher() {
+        for (prefix, expected) in [
+            ("publisher", RowField::Publisher),
+            ("editora", RowField::Publisher),
+            ("publicadas por", RowField::Publisher),
+            ("place of publication", RowField::Place),
+            ("local de publicação", RowField::Place),
+            ("LOCAL DE PUBLICACAO", RowField::Place),
+            ("series", RowField::Series),
+            ("SÉRIE", RowField::Series),
+            ("serie", RowField::Series),
+            ("na serie", RowField::Series),
+        ] {
+            let plan = interpret(&format!(r#"{prefix} "Porto 2""#)).unwrap();
+            assert_eq!(plan.rows.first.field, expected, "{prefix}");
+            assert_eq!(plan.rows.first.text, "Porto 2");
+            assert_eq!(plan.years, None);
+        }
+        for suffix in ["published in 2001", "publicadas em 2001"] {
+            let plan = interpret(&format!(r#"publisher "North" {suffix}"#)).unwrap();
+            assert!(plan.rows.later.is_empty());
+            assert_eq!(plan.years, YearRange::parse(Some("2001"), Some("2001")));
+        }
+        for bad in [
+            r#"by "Mira" published in "2001""#,
+            r#"published in "Porto" local de publicação "Lisboa""#,
+            r#"publisher "North" published by "South""#,
+            r#"series "Tides" na série "Rivers""#,
+            r#"published by "North" published in Porto"#,
+            r#"by "Mira" published in 3000"#,
+            r#"by "Mira" branch "Porto""#,
+            r#"publisher "North" collection "Tides""#,
+            r#"series "Tides" or about "Rivers""#,
+            r#"by "Mira" barcode "private""#,
+        ] {
+            assert!(interpret(bad).is_none(), "{bad}");
+        }
+    }
+
+    #[test]
     fn guided_discovery_keeps_the_open_end_and_shows_the_included_year() {
         for (suffix, from, to) in [
             ("since 1998", Some(1998), None),

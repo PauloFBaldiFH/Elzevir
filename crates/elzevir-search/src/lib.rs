@@ -1098,6 +1098,19 @@ mod tests {
         found
     }
 
+    fn public_hits(index: &TantivyIndex, rows: &Rows, years: Option<YearRange>) -> Vec<i64> {
+        let terms = rows.query();
+        let query = SearchQuery {
+            rows: terms.as_ref(),
+            years,
+            ..SearchQuery::words("")
+        };
+        let results = index.search(&query, SearchScope::Public, 0, 10).unwrap();
+        let mut ids: Vec<_> = results.hits.iter().map(|hit| hit.instance.0).collect();
+        ids.sort_unstable();
+        ids
+    }
+
     #[test]
     fn guided_discovery_matches_the_manual_public_search() {
         use elzevir_app::discovery::interpret;
@@ -1114,18 +1127,6 @@ mod tests {
             ..document(id, id, None, &[], &[])
         });
         let index = indexed(books.collect());
-        let find = |rows: &Rows, years| {
-            let terms = rows.query();
-            let query = SearchQuery {
-                rows: terms.as_ref(),
-                years,
-                ..SearchQuery::words("")
-            };
-            let results = index.search(&query, SearchScope::Public, 0, 10).unwrap();
-            let mut ids: Vec<_> = results.hits.iter().map(|hit| hit.instance.0).collect();
-            ids.sort_unstable();
-            ids
-        };
         let plan = interpret(r#"by "Mira" about "Rivers" between 1990 and 1998"#).unwrap();
         let manual = Rows::from_pairs(
             &[
@@ -1137,11 +1138,15 @@ mod tests {
             ],
             false,
         );
-        let hits = find(&plan.rows, plan.years);
+        let hits = public_hits(&index, &plan.rows, plan.years);
         assert_eq!(hits, [1, 6]);
         assert_eq!(
             hits,
-            find(&manual, YearRange::parse(Some("1990"), Some("1998")))
+            public_hits(
+                &index,
+                &manual,
+                YearRange::parse(Some("1990"), Some("1998"))
+            )
         );
         for (period, from, to, expected) in [
             ("desde 1998", Some("1998"), None, vec![1, 4, 6]),
@@ -1151,12 +1156,54 @@ mod tests {
         ] {
             let text = format!(r#"by "Mira" about "Rivers" {period}"#);
             let plan = interpret(&text).unwrap();
-            let hits = find(&plan.rows, plan.years);
+            let hits = public_hits(&index, &plan.rows, plan.years);
             assert_eq!(hits, expected, "{period}");
-            assert_eq!(hits, find(&manual, YearRange::parse(from, to)));
+            assert_eq!(
+                hits,
+                public_hits(&index, &manual, YearRange::parse(from, to))
+            );
         }
         let empty = interpret(r#"by "Mira" about "Rivers" in 1997"#).unwrap();
-        assert!(find(&empty.rows, empty.years).is_empty());
+        assert!(public_hits(&index, &empty.rows, empty.years).is_empty());
+    }
+
+    #[test]
+    fn guided_discovery_matches_manual_publication_filters_on_one_edition() {
+        use elzevir_app::discovery::interpret;
+
+        // Editions 2 and 3 belong to the same Work, but neither matches all three fields.
+        let books = (1..=6).map(|id| SearchDocument {
+            publisher: Some(if id == 2 { "South" } else { "North" }.into()),
+            place: Some(if id == 3 { "Lisboa" } else { "Porto" }.into()),
+            series: vec![if id == 4 { "Sails" } else { "Tides" }.into()],
+            year: Some(if id == 5 { "1999" } else { "2000" }.into()),
+            opac_hidden: id == 6,
+            ..document(id, if id == 3 { 2 } else { id }, None, &[], &[])
+        });
+        let index = indexed(books.collect());
+        let manual = Rows::from_pairs(
+            &[
+                ("in".into(), "publisher".into()),
+                ("q".into(), "North".into()),
+                ("in2".into(), "place".into()),
+                ("q2".into(), "Porto".into()),
+                ("op2".into(), "and".into()),
+                ("in3".into(), "series".into()),
+                ("q3".into(), "Tides".into()),
+                ("op3".into(), "and".into()),
+            ],
+            false,
+        );
+        let expected = public_hits(&index, &manual, YearRange::parse(Some("2000"), None));
+        assert_eq!(expected, [1]);
+        for text in [
+            r#"published by "North" published in "Porto" in the series "Tides" since 2000"#,
+            "Buscar obras da editora “North” publicadas em “Porto” na série “Tides” desde 2000",
+        ] {
+            let plan = interpret(text).unwrap();
+            assert_eq!(plan.rows, manual);
+            assert_eq!(public_hits(&index, &plan.rows, plan.years), expected);
+        }
     }
 
     #[test]

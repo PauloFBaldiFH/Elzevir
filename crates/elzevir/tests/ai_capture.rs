@@ -621,6 +621,22 @@ fn guided_discovery_proposes_only_encoded_public_filters_for_the_current_session
             format!("/search?q=Mira&in=author&{bound}&advanced=1")
         );
     }
+    let publication = plan(
+        &desk,
+        token,
+        r#"publisher "North &in=barcode" published in "Porto" series "Tides" after 1999"#,
+    );
+    assert_eq!(publication.status(), 200);
+    assert_eq!(publication.headers()["cache-control"], "no-store");
+    let json: serde_json::Value = serde_json::from_str(publication.body()).unwrap();
+    assert_eq!(
+        json["href"],
+        "/search?q=North%20%26in%3Dbarcode&in=publisher&in2=place&m2=all&op2=and&q2=Porto&in3=series&m3=all&op3=and&q3=Tides&year_from=2000&advanced=1"
+    );
+    assert_eq!(json["filters"].as_array().unwrap().len(), 4);
+    let repeated = plan(&desk, token, r#"publisher "A" editora "B""#);
+    assert_eq!(repeated.status(), 422);
+    assert!(repeated.body().is_empty());
     let invalid = plan(&desk, token, r#"by "Mira" before 1000"#);
     assert_eq!(invalid.status(), 422);
     assert!(invalid.body().is_empty());
