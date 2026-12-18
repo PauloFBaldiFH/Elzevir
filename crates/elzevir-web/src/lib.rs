@@ -167,6 +167,7 @@ mod purchase_suggestions;
 mod quick_labels;
 mod record_fields;
 mod record_form;
+mod record_order_lines;
 mod registries;
 mod report_download;
 mod report_studio;
@@ -1560,6 +1561,11 @@ fn basket_routes() -> Router<AppState> {
         .route(
             "/equipe/aquisicao/linhas/copiar",
             get(order_line_copy::show).post(order_line_copy::copy),
+        )
+        // The lines that buy a record, from its block in the catalog (orders.md, item 24).
+        .route(
+            "/equipe/acervo/instancia/{id}/pedidos",
+            get(record_order_lines::dialog),
         )
         .route("/equipe/aquisicao/cestas/{id}/fechar", post(baskets::close))
         .route(

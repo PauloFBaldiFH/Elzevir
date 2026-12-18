@@ -58,7 +58,7 @@ pub(crate) fn basket_page(id: BasketId) -> String {
 }
 
 /// Whether the operator works with baskets: `orders` or `all_orders` (item 4).
-fn orders(session: &ActiveSession) -> bool {
+pub(crate) fn orders(session: &ActiveSession) -> bool {
     session.identity.can(Permission::Orders) || session.identity.can(Permission::AllOrders)
 }
 

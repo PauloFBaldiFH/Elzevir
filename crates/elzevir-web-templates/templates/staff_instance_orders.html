@@ -1,0 +1,29 @@
+<form method="dialog" class="move-form works-form instance-orders">
+  <h2 id="move-title">{{ t.get("instance-orders-title") }}</h2>
+  <p class="move-item"><svg class="badge-icon" aria-hidden="true" focusable="false"><use href="/static/elzevir-icons.svg#mod-acquisitions"></use></svg> <span class="move-title">{{ title }}</span> <span class="muted">· {{ self.total_text() }}</span></p>
+  {% if rows.is_empty() %}
+  <p class="muted">{{ t.get("instance-orders-none") }}</p>
+  {% else %}
+  <table class="currency-table">
+    <thead><tr>
+      <th scope="col">{{ t.get("order-search-field-vendor") }}</th>
+      <th scope="col">{{ t.get("order-search-column-basket") }}</th>
+      <th scope="col">{{ t.get("order-line-fund") }}</th>
+      <th scope="col">{{ t.get("order-line-status") }}</th>
+    </tr></thead>
+    <tbody>
+    {% for row in rows %}
+    <tr{% if row.cancelled %} class="order-line-cancelled"{% endif %}>
+      <th scope="row"><a href="{{ row.vendor_href }}">{{ row.vendor }}</a></th>
+      <td><a href="{{ row.basket_href }}">{{ row.basket }}</a><br><span class="muted">{{ row.ordered_on }} · <a class="currency-link" href="{{ row.href }}">{{ t.get("instance-orders-line") }}</a></span></td>
+      <td>{{ row.fund }}</td>
+      <td>{{ row.status }}<br><span class="muted">{{ row.copies }}</span></td>
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% endif %}
+  <div class="move-actions">
+    <button type="submit" value="cancel" autofocus formnovalidate>{{ t.get("parts-dialog-close") }}</button>
+  </div>
+</form>
