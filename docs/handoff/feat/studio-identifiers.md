@@ -4,6 +4,7 @@
 Expose a typed versioned source for ordered bf:identifiedBy entries on Instances, with counts, SQL, blocks and full exports. Keep values and qualifiers out of the projection.
 
 ## Done
+dcb7efe99 opened #1217. Added source contract, store and keyboard regressions. Both new population tests fail against the old catalog. Baseline benchmark executable built on this host.
 Reviewed the native identifier table, RDF mapping, catalog, Work detail pagination and keyboard checks. No overlap with open PRs.
 
 ## Next

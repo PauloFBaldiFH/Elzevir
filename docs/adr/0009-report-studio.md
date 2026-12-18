@@ -80,6 +80,11 @@ BIBFRAME properties on `WorkRelationKind`. Unknown numbers yield NULL and
 stay available in the integer kind column. No free text from either Work
 enters the isolated connection.
 
+The Instance identifier projection uses the same closed vocabulary as RDF
+for identifier classes. Unknown codes map to NULL. Values and qualifiers
+are never selected. Ordered detail cursors use the parent key declared by
+the source and the stored position. An identifier's parent is its Instance.
+
 When a relationship filter declares two target fields, its operands form
 one ordered pair. This covers both Agent and role on one contribution
 and target Work and kind on one outgoing link. The snapshot tests both
