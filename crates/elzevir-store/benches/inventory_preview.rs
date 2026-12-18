@@ -43,17 +43,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             if mode.as_deref() == Some("--work-subjects") {
                 populate_work_subjects(&db, items)?;
             }
-            if mode.as_deref() == Some("--identifier-filter") {
-                populate_identifier_filter(&db, items)?;
-            }
-            if mode.as_deref() == Some("--instance-identifiers") {
-                db.execute(
-                    "WITH RECURSIVE seq(n) AS (VALUES(1) UNION ALL SELECT n+1 FROM seq WHERE n<?1)
-                     INSERT INTO instance_identifiers(instance_id,position,kind,value)
-                     SELECT 1,n,1+n%2,'Synthetic' FROM seq",
-                    [items],
-                )?;
-            }
+            populate_identifiers(&db, mode.as_deref(), items)?;
             if mode.as_deref() == Some("--work-relations") {
                 populate_work_relations(&db, items)?;
             }
@@ -293,17 +283,27 @@ fn populate_filter_works(db: &Connection, mode: Option<&str>, items: i64) -> rus
     Ok(())
 }
 
-// Half of the sampled Instances miss both types, even when later Instances have many ISBNs.
-fn populate_identifier_filter(db: &Connection, count: i64) -> rusqlite::Result<()> {
-    db.execute(
-        "WITH RECURSIVE seq(n) AS (VALUES(2) UNION ALL SELECT n+1 FROM seq WHERE n<?1)
-         INSERT INTO instances(id,work_id,title) SELECT n,1,'Edition' FROM seq",
-        [count],
-    )?;
-    db.execute_batch(
-        "INSERT INTO instance_identifiers(instance_id,position,kind,value)
-         SELECT id,0,CASE WHEN id<=1000 AND id%2=0 THEN 2 ELSE 1 END,'Synthetic' FROM instances;",
-    )
+fn populate_identifiers(db: &Connection, mode: Option<&str>, count: i64) -> rusqlite::Result<()> {
+    if mode == Some("--instance-identifiers") {
+        db.execute(
+            "WITH RECURSIVE seq(n) AS (VALUES(1) UNION ALL SELECT n+1 FROM seq WHERE n<?1)
+             INSERT INTO instance_identifiers(instance_id,position,kind,value)
+             SELECT 1,n,1+n%2,'Synthetic' FROM seq",
+            [count],
+        )?;
+    } else if mode == Some("--identifier-filter") {
+        // Half of the sampled Instances miss both types, even when later Instances have many ISBNs.
+        db.execute(
+            "WITH RECURSIVE seq(n) AS (VALUES(2) UNION ALL SELECT n+1 FROM seq WHERE n<?1)
+             INSERT INTO instances(id,work_id,title) SELECT n,1,'Edition' FROM seq",
+            [count],
+        )?;
+        db.execute_batch(
+            "INSERT INTO instance_identifiers(instance_id,position,kind,value)
+             SELECT id,0,CASE WHEN id<=1000 AND id%2=0 THEN 2 ELSE 1 END,'Synthetic' FROM instances;",
+        )?;
+    }
+    Ok(())
 }
 
 fn populate_work_relations(db: &Connection, count: i64) -> rusqlite::Result<()> {
