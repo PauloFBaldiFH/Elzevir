@@ -1,0 +1,44 @@
+atlas	INF	discount	10.0000
+atlas	INF	estimated	45.360000 / 43.200000
+atlas	INF	item	BIBA, BIBB, LIVRO, ACERVO, FICT, 910 A881, 1, -, 48.00
+atlas	INF	item	BIBA, BIBB, LIVRO, ACERVO, FICT, 910 A881, 1, -, 48.00
+atlas	INF	quantity	2
+atlas	INF	replacement	0.000000
+atlas	INF	retail	50.400000 / 48.000000
+atlas	INF	tax_value	4.320000
+atlas	INF	uncertain	0
+atlas	INF	unit	45.360000 / 43.200000
+atlas	LIV	discount	10.0000
+atlas	LIV	estimated	42.525000 / 40.500000
+atlas	LIV	item	BIBA, BIBA, LIVRO, ACERVO, , , 3, FICT0002, 45.00
+atlas	LIV	quantity	1
+atlas	LIV	replacement	0.000000
+atlas	LIV	retail	47.250000 / 45.000000
+atlas	LIV	tax_value	2.025000
+atlas	LIV	uncertain	0
+atlas	LIV	unit	42.525000 / 40.500000
+guia	INF	discount	5.0000
+guia	INF	estimated	25.835250 / 24.605000
+guia	INF	quantity	1
+guia	INF	replacement	0.000000
+guia	INF	retail	27.195000 / 25.900000
+guia	INF	tax_value	1.230250
+guia	INF	uncertain	0
+guia	INF	unit	25.835250 / 24.605000
+revista	LIV	discount	10.0000
+revista	LIV	estimated	0.000000 / 0.000000
+revista	LIV	quantity	1
+revista	LIV	replacement	0.000000
+revista	LIV	retail	0.000000 / 0.000000
+revista	LIV	tax_value	0.000000
+revista	LIV	uncertain	1
+revista	LIV	unit	0.000000 / 0.000000
+romance	LIV	discount	10.0000
+romance	LIV	estimated	31.496850 / 29.997000
+romance	LIV	quantity	2
+romance	LIV	replacement	40.000000
+romance	LIV	retail	34.996500 / 33.330000
+romance	LIV	tax_value	2.999700
+romance	LIV	uncertain	0
+romance	LIV	unit	31.496850 / 29.997000
+mapa	-	refused	Invalid number of fields detected

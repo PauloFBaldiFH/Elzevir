@@ -63,6 +63,20 @@ pub fn form_prices(list_price: Amount, rate: ExchangeRate, discount: Discount) -
     }
 }
 
+/// The unit price of a line made from a MARC file: the file's price less the discount,
+/// kept to the millionth, where the line form cuts its estimated cost to the cent.
+///
+/// Koha: `Koha::MarcOrder::create_items_and_generate_order_hash`, which stores
+/// `price * (1 - discount / 100)` as both `ecost` and `unitprice` without the form.
+#[must_use]
+pub fn file_unit_price(price: Amount, discount: Discount) -> Amount {
+    Amount::clamped(
+        Ratio::whole(price)
+            .times(kept(discount), DISCOUNT_SCALE)
+            .to_millionths(),
+    )
+}
+
 /// What a line's stored prices are computed from.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Ordering {
@@ -242,6 +256,27 @@ mod tests {
 
     fn discount(percent: i64) -> Discount {
         Discount::from_ten_thousandths(percent * 10_000).unwrap()
+    }
+
+    #[test]
+    fn a_file_s_unit_price_keeps_the_millionths_the_form_cuts() {
+        // 33.33 at 10%: the form offers 29.99, a MARC file's line stores 29.997.
+        assert_eq!(
+            form_prices(amount("33.33"), ExchangeRate::ONE, discount(10)).estimated,
+            amount("29.99")
+        );
+        assert_eq!(
+            file_unit_price(amount("33.33"), discount(10)),
+            amount("29.997")
+        );
+        assert_eq!(
+            file_unit_price(amount("25.90"), discount(5)),
+            amount("24.605")
+        );
+        assert_eq!(
+            file_unit_price(amount("12.00"), Discount::ZERO),
+            amount("12.00")
+        );
     }
 
     #[test]

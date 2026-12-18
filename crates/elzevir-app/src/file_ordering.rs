@@ -6,6 +6,7 @@
 use elzevir_domain::acquisitions::amount::{Amount, DecimalMark};
 use elzevir_domain::acquisitions::fund::FundId;
 use elzevir_domain::acquisitions::order_line::LineDraft;
+use elzevir_domain::acquisitions::order_price::file_unit_price;
 use elzevir_domain::acquisitions::purchasing::Purchasing;
 use elzevir_domain::acquisitions::rate::{Discount, TaxRate};
 use elzevir_domain::catalog::Money;
@@ -68,8 +69,9 @@ pub struct PlanTerms<'a> {
 /// The lines `order` makes for a staff member offered `funds`.
 ///
 /// Koha: `addorderiso2709.pl` and `Koha::MarcOrder::create_items_and_generate_order_hash`.
-/// A line takes the file's discount, else the vendor's, and the vendor's tax rate; a line
-/// without a price is marked uncertain. A fund code is matched to a fund's code without
+/// A line takes the file's discount, else the vendor's, and the vendor's tax rate, and
+/// its unit price is the price less the discount, not cut to the cent; a line without a
+/// price is marked uncertain. A fund code is matched to a fund's code without
 /// regard to case, as Koha's `GetBudgetByCode` compares in its database.
 ///
 /// # Errors
@@ -139,7 +141,8 @@ fn planned(line: FileLine<FileFund>, terms: PlanTerms<'_>) -> Result<PlannedLine
             discount: discount.unwrap_or(Discount::ZERO),
             tax_rate: terms.vendor.tax_rate.unwrap_or(TaxRate::ZERO),
             replacement,
-            unit: None,
+            // Koha stores the file's price less the discount, uncut, as the unit price.
+            unit: price.map(|price| file_unit_price(price, discount.unwrap_or(Discount::ZERO))),
             uncertain: price.is_none(),
             note: String::new(),
             vendor_note: String::new(),
