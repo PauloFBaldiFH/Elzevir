@@ -916,7 +916,7 @@ fn preserved_cells(columns: &[Column], preserved: &[usize], cells: &[String]) ->
 /// The `[header, value]` pairs of the 1-based `key` columns, in key order,
 /// each value read as the rehearsal reads it, or `None` when a component is
 /// missing.
-fn identity(columns: &[Column], key: &[usize], cells: &[String]) -> Option<String> {
+pub(super) fn identity(columns: &[Column], key: &[usize], cells: &[String]) -> Option<String> {
     let pairs = key
         .iter()
         .map(|&position| {

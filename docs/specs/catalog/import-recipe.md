@@ -676,8 +676,10 @@ the patrons of one member through the writer of
    check digits; `email` has one `@` and at most 254 characters; dates
    read as `YYYY-MM-DD`, `date_of_birth` is not after `enrolled` and
    `expires` not before it; text fields keep their limits; a mapped
-   `branch` or `category` value is in its map. A card number or CPF that
-   two rows of the set share refuses both rows. The rehearsal returns, for
+   `branch` or `category` value is in its map. A row whose key repeats an
+   earlier row's key is refused, and the earlier row keeps its outcome. A
+   card number or CPF that two rows of the set share refuses both rows. A
+   row refused for several reasons counts once, for its first reason. The rehearsal returns, for
    the patron member, the counts of rows, valid rows and refused rows by
    reason, and the first refused row's number and reason. It never returns
    a cell, a header of a column whose decision is a patron target, or a

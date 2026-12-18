@@ -18,13 +18,18 @@ reviewed pages with tests.
   (`crates/elzevir-app/src/import/recipe/patrons.rs`, tests in
   `crates/elzevir-app/tests/import_recipe_patrons.rs`; branch
   `claude/import-recipe-patrons-parse`, stacked on the spec branch).
+- Patron rehearsal: `recipe/patron_rows.rs` (`PatronProjector`, one row to
+  a registration or a `PatronReason`) and `recipe/rehearse/patrons.rs`
+  (`rehearse_patrons` for patron sets, `Rehearsal.patrons` on mixed sets);
+  tests in `crates/elzevir-app/tests/import_recipe_patron_rehearsal.rs`
+  (branch `claude/import-recipe-patrons-rehearse`, stacked on the parse
+  branch).
 
 ## Next
 
-1. Patron rehearsal of a version 4 recipe (counts and reasons, no values).
-2. Paged write through `elzevir-store/src/patron_import.rs`, with
+1. Paged write through `elzevir-store/src/patron_import.rs`, with
    `matched`, `differs` and refused rows per page.
-3. CLI, then Staff (patrons permission only), then thesaurus proposals.
+2. CLI, then Staff (patrons permission only), then thesaurus proposals.
 
 ## Decisions
 
@@ -40,6 +45,9 @@ reviewed pages with tests.
   without requiring them.
 - A draft may hold `"pending"` branch or category and leave out agency and
   enrolled, so proposals can start empty (spec point 1 says so).
+- A row refused for several reasons counts once, for its first reason. Two
+  rows that share a card number or CPF are both refused; a repeated key
+  refuses only the later row, since the key is the earlier row's.
 - Refused patron rows are skipped and the rest of the page is written
   (ADR 0020 point 8), unlike the catalog write, which blocks the page.
 
@@ -50,7 +58,7 @@ None yet.
 ## How to check
 
 ```sh
-cargo test -p elzevir-app --test import_recipe_patrons
-cargo test -p elzevir-app --tests import_recipe
+cargo test -p elzevir-app --test import_recipe_patrons --test import_recipe_patron_rehearsal
+cargo test -p elzevir-app --test 'import_recipe*'
 cargo xtask ci
 ```

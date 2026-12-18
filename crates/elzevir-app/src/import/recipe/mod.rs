@@ -27,6 +27,7 @@ pub mod item_write;
 pub mod link_keys;
 pub mod link_values;
 pub mod links;
+pub mod patron_rows;
 pub mod patrons;
 pub mod project;
 pub mod propose;
