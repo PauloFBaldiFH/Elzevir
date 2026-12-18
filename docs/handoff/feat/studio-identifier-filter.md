@@ -4,6 +4,7 @@
 Filter Instances and Items by their own bf:identifiedBy kinds, with the shared typed SQL and block editor contract. No values or qualifiers.
 
 ## Done
+0657a0587 checked the updated domain labels. The two Studio templates now exercise the full list and select OCLC alongside ISBN, DOI and the parameter.
 ea8a15dab passed local gates, keyboard runs, benchmarks and the required CI jobs. The integration job failed twice. Merged #1222 from main and found the new OCLC type changes the expected code list.
 65fee1514 passed the 16 membership tests, Clippy, xtask checks, Portuguese keyboard flows, mixed filters, permissions, exports and definition transfer. Await the English parameter checkbox before counting its group after navigation. Integrate #1220.
 9770def63 closed the initial handoff. Clippy also flagged the template handler. Split input construction from rendering and repeat the checks.

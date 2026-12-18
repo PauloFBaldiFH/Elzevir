@@ -62,6 +62,7 @@ try {
     await newReport.click();
   }
   await templates.click();
+  const identifierClasses = new Map([[1,"Isbn"],[2,"Issn"],[3,"Lccn"],[4,"Ean"],[5,"Local"],[6,"Doi"],[7,"Ismn"],[8,"OclcNumber"]]);
   for (const name of ["Instances by identifier type","Items by identifier type"]) {
     await page.getByRole("link",{name,exact:true}).press("Enter");
     const group = page.getByRole("group",{name:"Identifier types",exact:true});
@@ -69,22 +70,24 @@ try {
     const doi = group.getByRole("checkbox",{name:"DOI (6)",exact:true});
     const parameter = group.getByRole("checkbox",{name:/^Integer parameter/});
     await parameter.waitFor();
-    assert.equal(await group.getByRole("checkbox").count(),8);
+    const offered = await group.getByRole("checkbox").evaluateAll(boxes => boxes.map(box => box.value));
+    assert.deepEqual(offered, [...identifierClasses.keys()].map(String).concat(":value"));
     assert.ok(await parameter.isChecked());
     const codes = page.getByRole("textbox",{name:/^Identifier type codes/});
     await codes.press("Tab");
     assert.ok(await isbn.evaluate(el => el === document.activeElement));
     await page.keyboard.press("Space");
     await doi.press("Space");
-    assert.equal(await codes.inputValue(),"1, 6");
+    await group.getByRole("checkbox",{name:"OCLC number (8)",exact:true}).press("Space");
+    assert.equal(await codes.inputValue(),"1, 6, 8");
     await page.locator("#studio-undo").press("Enter");
-    assert.equal(await codes.inputValue(),"1");
+    assert.equal(await codes.inputValue(),"1, 6");
     await page.locator("#studio-redo").press("Enter");
     await parameter.press("Space");
     const original = JSON.parse(await definition.inputValue());
-    assert.deepEqual(original.filter,{has_any_identifier_kind:"1, 6, :value"});
+    assert.deepEqual(original.filter,{has_any_identifier_kind:"1, 6, 8, :value"});
     await page.locator('button[value="to_sql"]').press("Enter");
-    assert.match(await page.locator("#studio-sql").inputValue(),/has_any_identifier_kind\(instance_id, 1, 6, :value\)/);
+    assert.match(await page.locator("#studio-sql").inputValue(),/has_any_identifier_kind\(instance_id, 1, 6, 8, :value\)/);
     await page.locator('button[value="to_blocks"]').press("Enter");
     assert.deepEqual(JSON.parse(await definition.inputValue()),original);
     assert.ok(await isbn.isChecked() && await doi.isChecked() && await parameter.isChecked());
@@ -516,8 +519,7 @@ try {
     if (scope === "full_instance_identifiers") {
       assert.equal(blocks.version,12);
       assert.equal(flagged, new Set(detail.rows.map(row => row[0])).size);
-      const classes = new Map([[1,"Isbn"],[2,"Issn"],[3,"Lccn"],[4,"Ean"],[5,"Local"],[6,"Doi"],[7,"Ismn"]]);
-      assert.ok(detail.rows.every(row => row[4] === (classes.get(row[3]) ?? null)));
+      assert.ok(detail.rows.every(row => row[4] === (identifierClasses.get(row[3]) ?? null)));
     }
     const textField = columns.find(c => ["relation_property","language_code","identifier_class"].includes(c));
     if (textField) {
