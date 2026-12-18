@@ -94,6 +94,7 @@ pub(super) fn recipe(members: Vec<Member>, subject: usize, decisions: Vec<Decisi
             columns: decisions,
             items: None,
             links: None,
+            patrons: None,
         },
     }
 }

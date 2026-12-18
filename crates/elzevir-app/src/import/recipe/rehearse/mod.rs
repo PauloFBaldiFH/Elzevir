@@ -8,6 +8,7 @@
 //! row reaches a writer. The report holds counts and row numbers only.
 //! Version 3 link mappings are counted by [`links`].
 mod links;
+mod patrons;
 
 use std::collections::{BTreeMap, BTreeSet, HashSet};
 
@@ -20,6 +21,10 @@ use crate::import::sheet::DescriptionMapping;
 use crate::marc_mapping::items::cents;
 
 pub use links::{LinkCount, LinkRefusal, MAX_CONTROL_NUMBER_CHARS, RefusedLink, valid_identifier};
+pub use patrons::{
+    FirstRefused, PatronCount, PatronRehearsal, ReasonCount, rehearse_patrons,
+    rehearse_patrons_with,
+};
 
 /// Key tuples one rehearsal may hold in memory across all members.
 pub const MAX_KEY_ENTRIES: u64 = 16_000_000;
@@ -143,6 +148,9 @@ pub struct Rehearsal {
     /// Version 3: one entry per link mapping, in mapping order.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub links: Vec<LinkCount>,
+    /// Version 4: the patron member of a mixed set.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub patrons: Option<PatronCount>,
 }
 
 impl Rehearsal {
@@ -159,13 +167,15 @@ impl Rehearsal {
             personal: Vec::new(),
             items: None,
             links: Vec::new(),
+            patrons: None,
         }
     }
 
     /// Whether step 4l may be offered this recipe: complete, at least one
     /// valid row, no invalid title or item row, no duplicate, blank or
-    /// unresolved key, no `preserve` column that reads as personal data, and
-    /// no refused link row.
+    /// unresolved key, no `preserve` column that reads as personal data, no
+    /// refused link row, and, with patrons, a valid patron row and no refused
+    /// one.
     #[must_use]
     pub fn offerable(&self) -> bool {
         self.status == Status::Complete
@@ -176,6 +186,7 @@ impl Rehearsal {
             && self.personal.is_empty()
             && self.items.as_ref().is_none_or(|items| items.invalid == 0)
             && self.links.iter().all(|links| links.refused == 0)
+            && self.patrons.as_ref().is_none_or(patrons::offerable)
     }
 }
 
@@ -291,6 +302,13 @@ where
         personal_counts(plan.preserved.iter().copied())
     });
     let mut link_plans = links::plans(recipe);
+    let mut patron_side = recipe.mapping.patrons.as_ref().and_then(|mapping| {
+        let member = mapping
+            .member
+            .checked_sub(1)
+            .and_then(|index| members.get(index))?;
+        Some(patrons::PatronSide::new(mapping.member, mapping, member))
+    });
     let mut budget = Budget { left: key_entries };
     let mut seen: BTreeMap<Target<'_>, HashSet<Tuple>> = BTreeMap::new();
     let mut waiting: Vec<Waiting<'_>> = Vec::new();
@@ -298,7 +316,9 @@ where
         let number = index + 1;
         let subject = (number == recipe.mapping.subject).then_some(mapping.as_ref());
         let item_plan = plan.as_ref().filter(|plan| plan.member == number);
+        let patron = patron_side.as_mut().filter(|side| side.member() == number);
         let needed = subject.is_some()
+            || patron.is_some()
             || item_plan.is_some()
             || member.primary_key.is_some()
             || member.foreign_keys.is_some()
@@ -329,6 +349,7 @@ where
                 preserved: &mut preserved,
             }),
             items,
+            patron,
         )?;
         if subject.is_some() {
             report.personal.extend(refused(number, member, &preserved));
@@ -351,6 +372,7 @@ where
     report.links = links::resolve(link_plans, &seen);
     report.references = resolve(waiting, &seen);
     report.items = item_count;
+    report.patrons = patron_side.map(patrons::PatronSide::finish);
     Ok(report)
 }
 
@@ -608,6 +630,7 @@ impl<'r> Scan<'r> {
         link_plans: &mut [links::Plan<'_>],
         mut subject: Option<Subject<'_>>,
         mut items: Option<ItemSide<'_>>,
+        mut patron: Option<&mut patrons::PatronSide<'_>>,
     ) -> Result<(), RehearsalError>
     where
         R: IntoIterator<Item = Result<Vec<String>, E>>,
@@ -641,6 +664,9 @@ impl<'r> Scan<'r> {
             }
             if let Some(items) = &mut items {
                 items.observe(row, self.columns, &cells);
+            }
+            if let Some(patron) = &mut patron {
+                patron.observe(row, &cells, budget)?;
             }
         }
         Ok(())

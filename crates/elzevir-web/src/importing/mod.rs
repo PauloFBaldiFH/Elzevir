@@ -752,6 +752,8 @@ async fn change(
             | BatchReply::Inspection(_)
             | BatchReply::Recipe(_)
             | BatchReply::RecipeWrite(_)
+            | BatchReply::PatronRecipe(_)
+            | BatchReply::PatronWrite(_)
             | BatchReply::StoredRecipe(_)
             | BatchReply::Order(_),
         ) => session.error(

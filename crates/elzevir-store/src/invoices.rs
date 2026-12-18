@@ -73,6 +73,10 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &InvoiceCommand) -> Checked<Write
         } => merge(connection, tx.actor(), (*id, *row_version), header, others)?,
         InvoiceCommand::Delete { id, row_version } => {
             current(connection, *id, *row_version)?;
+            let lines = crate::order_receipts::lines_of_invoice(connection, *id)?;
+            if lines > 0 {
+                return Err(refused(InvoiceChangeRefusal::HasLines(lines)));
+            }
             // Its adjustments go with it, by the foreign key's cascade (item 5).
             connection
                 .execute("DELETE FROM invoices WHERE id = ?1", [id.0])
@@ -85,19 +89,24 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &InvoiceCommand) -> Checked<Write
         InvoiceCommand::AdjustmentReason(change) => {
             crate::invoice_adjustments::change_reason(connection, change)?
         }
+        InvoiceCommand::Receive(receipt) => crate::order_receipts::receive(tx, receipt)?,
     };
     Ok(WriteOutput::Invoices(output))
 }
 
 /// What a change reads of a stored invoice.
-struct Current {
-    vendor: VendorId,
+pub(crate) struct Current {
+    pub(crate) vendor: VendorId,
     shipping_fund: Option<FundId>,
-    state: InvoiceState,
+    pub(crate) state: InvoiceState,
 }
 
 /// Refuses an unknown invoice, or one changed since `row_version` was read.
-fn current(connection: &Connection, id: InvoiceId, row_version: i64) -> Checked<Current> {
+pub(crate) fn current(
+    connection: &Connection,
+    id: InvoiceId,
+    row_version: i64,
+) -> Checked<Current> {
     let found = connection
         .query_row(
             "SELECT shipping_fund_id, closed_on, row_version, vendor_id FROM invoices
@@ -288,6 +297,7 @@ fn merge(
     }
     edit(connection, actor, id, &stays, header)?;
     for other in others.keys() {
+        crate::order_receipts::move_lines(connection, *other, id)?;
         connection
             .execute(
                 "UPDATE invoice_adjustments SET invoice_id = ?1, row_version = row_version + 1

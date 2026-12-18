@@ -631,12 +631,15 @@ the patrons of one member through the writer of
    - `member` has a `primary_key`. It is not the subject, the item member
      or a member a link mapping reads.
    - `agency` is 1 to 128 bytes of text with no surrounding space or
-     control character, as in a registration plan.
+     control character, as in a registration plan. A draft may leave it
+     out.
    - `branch` and `category` are each a native id (an integer of at least
-     1) or `{"column": p, "map": {...}}`: column `p` of the member, whose
-     decision is then `branch` or `category`, read through a map of 1 to
-     256 source values (each 1 to 64 bytes) to native ids.
-   - `enrolled` is a date, `YYYY-MM-DD`.
+     1), `{"column": p, "map": {...}}` or `"pending"`. A map reads column
+     `p` of the member, whose decision is then `branch` or `category`,
+     through 1 to 256 nonblank source values (each at most 64 bytes, with
+     no control character) to native ids. A column whose decision is
+     `branch` or `category` must be the one its map reads.
+   - `enrolled` is a date, `YYYY-MM-DD`. A draft may leave it out.
    - `columns` has one decision per column of the member, in position
      order: one of the targets `cardnumber`, `surname`, `first_name`,
      `cpf`, `email`, `phone`, `address`, `date_of_birth`, `expires` and
@@ -661,8 +664,10 @@ the patrons of one member through the writer of
    control character, refuses the row, as in a registration plan.
 
 4. **Status.** A version 4 recipe is `draft` while any patron decision is
-   `pending` or `cardnumber` or `surname` has no column, and `complete`
-   otherwise; on a mixed set the catalog part must be complete too.
+   `pending`, `cardnumber` or `surname` has no column, `branch` or
+   `category` is `"pending"`, or `agency` or `enrolled` is left out. It is
+   `complete` otherwise; on a mixed set the catalog part must be complete
+   too.
 
 5. **Rehearsal.** The rehearsal reads the patron member once and checks
    each row as the registration writer would, before reading any patron in
@@ -671,8 +676,10 @@ the patrons of one member through the writer of
    check digits; `email` has one `@` and at most 254 characters; dates
    read as `YYYY-MM-DD`, `date_of_birth` is not after `enrolled` and
    `expires` not before it; text fields keep their limits; a mapped
-   `branch` or `category` value is in its map. A card number or CPF that
-   two rows of the set share refuses both rows. The rehearsal returns, for
+   `branch` or `category` value is in its map. A row whose key repeats an
+   earlier row's key is refused, and the earlier row keeps its outcome. A
+   card number or CPF that two rows of the set share refuses both rows. A
+   row refused for several reasons counts once, for its first reason. The rehearsal returns, for
    the patron member, the counts of rows, valid rows and refused rows by
    reason, and the first refused row's number and reason. It never returns
    a cell, a header of a column whose decision is a patron target, or a
@@ -684,7 +691,7 @@ the patrons of one member through the writer of
    rehearsal, reads branches and categories from the store: an id that does
    not exist refuses the rows that use it, with the reason `branch` or
    `category`. A category with a required additional field refuses its rows
-   with the reason `required field`, since no target fills one.
+   with the reason `required_field`, since no target fills one.
 
 7. **Pages.** Patrons are written in pages of at most 1,024 rows of the
    member, in row order. The preview of a page gives each row one outcome:
@@ -693,9 +700,11 @@ the patrons of one member through the writer of
      imported, so nothing is written;
    - `differs`: one has, and the row reads differently, so it is counted
      and nothing is overwritten;
-   - `refused`: the row would break a check of the writer (card number or
-     CPF held by another patron or as a former card, a branch, category or
-     required field above), and is not written.
+   - `refused`: the row would break a check of the writer, and is not
+     written: `cardnumber_taken` (another patron holds the card number, now
+     or as a former card), `cpf_taken`, the `branch`, `category` or
+     `required_field` of point 6, or `duplicate_cardnumber` or
+     `duplicate_cpf` when two new rows of the page share one.
 
    The preview gives the counts, the refused rows' numbers and reasons, and
    no patron data. A page with only `matched`, `differs` and `refused` rows
@@ -726,7 +735,10 @@ the patrons of one member through the writer of
     FILE` rehearses a version 4 recipe. `elzevir import recipe --data-dir
     DIR --operator N --write --patrons ID REVISION FILE` prints the next
     patron page's preview and stamp as JSON, and adding `--approve STAMP`
-    confirms it.
+    confirms it. A recipe with patrons only writes patrons with or without
+    `--patrons`; the catalog options `--match`, `--create-anyway` and
+    `--without-barcode` are refused with patron pages. Once every patron
+    page is written, a further `--write` is refused.
 
 12. **Staff.** On a set captured for patrons, `/equipe/importar/leitores/{id}`
     takes a recipe as the source set page does, and shows a "Patrons" part:

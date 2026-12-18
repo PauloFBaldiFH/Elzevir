@@ -75,6 +75,9 @@ pub enum WriteCommand {
     /// One reviewed page of a recipe written to the catalog (ADR 0016).
     #[serde(skip)]
     ImportRecipe(Box<crate::import::recipe::write::Page>),
+    /// One reviewed page of a recipe's patron member (ADR 0020).
+    #[serde(skip)]
+    ImportRecipePatrons(Box<crate::import::recipe::patron_write::PatronPage>),
     /// Staff account management.
     Staff(StaffCommand),
     /// Catalog: records, items and their vocabularies.
@@ -293,6 +296,11 @@ pub enum WriteOutput {
         items_created: usize,
         /// Item identities bound to stored Items by barcode.
         items_bound: usize,
+    },
+    /// One reviewed page of a recipe's patron member committed.
+    RecipePatronsImported {
+        /// Patrons created.
+        created: usize,
     },
     /// A report branch assignment was applied.
     ReportBranchUpdated,
@@ -628,6 +636,9 @@ impl WriteCommand {
             Self::ImportRecipe(page) => AuditPayload::Registration {
                 rows: page.rows.len(),
             },
+            Self::ImportRecipePatrons(page) => AuditPayload::Registration {
+                rows: page.rows.len(),
+            },
             Self::CancelImportBatch(removed) => AuditPayload::ImportBatch(removed),
             Self::ImportPatrons(cmd) => AuditPayload::Registration {
                 rows: cmd.rows.len(),
@@ -708,6 +719,7 @@ impl WriteCommand {
             Self::ImportMovements(_) => "movements.import",
             Self::ImportRegistrations(_) => "registrations.import",
             Self::ImportRecipe(_) => "recipe.import",
+            Self::ImportRecipePatrons(_) => "recipe.import_patrons",
             Self::CancelImportBatch(_) => "import.batch_cancelled",
             Self::ImportAuthorities(_) => "authorities.import",
             Self::MigrateKohaAuthorities(_) => "catalog.migrate_koha_authorities",
@@ -830,6 +842,7 @@ impl WriteCommand {
             // (patron-cards.md, item 37).
             Self::Patrons(_)
             | Self::ImportPatrons(_)
+            | Self::ImportRecipePatrons(_)
             | Self::PatronLists(_)
             | Self::SerialAlerts(_)
             | Self::CardBatches(_)
@@ -858,6 +871,9 @@ impl WriteCommand {
             Self::Invoices(InvoiceCommand::Delete { .. }) => Permission::DeleteInvoices,
             Self::Invoices(InvoiceCommand::Merge { .. }) => Permission::MergeInvoices,
             Self::Invoices(InvoiceCommand::Reopen { .. }) => Permission::ReopenInvoices,
+            // Koha: `acquisition.order_receive`, all `finishreceive.pl` asks
+            // (receiving.md, item 11).
+            Self::Invoices(InvoiceCommand::Receive(_)) => Permission::ReceiveOrders,
             Self::Invoices(_) => Permission::Invoices,
             // Koha: `acquisition.order_manage`, which `moddeliverydate.pl` asks; the writer
             // then checks the basket (late-orders.md, item 6).

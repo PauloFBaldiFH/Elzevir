@@ -18,12 +18,18 @@ use sha2::{Digest, Sha256};
 use std::collections::BTreeSet;
 
 pub use links::{LINK, LinkMapping, LinkProblem, VERSION_LINKS};
+pub use patrons::{
+    Choice, Document, PatronMapping, PatronOnly, PatronProblem, PatronRecipe, VERSION_PATRONS,
+};
 
 pub mod convert;
 pub mod item_write;
 pub mod link_keys;
 pub mod link_values;
 pub mod links;
+pub mod patron_rows;
+pub mod patron_write;
+pub mod patrons;
 pub mod project;
 pub mod propose;
 pub mod rehearse;
@@ -164,6 +170,9 @@ pub enum RecipeError {
     /// The link mappings of a version 3 recipe break a rule.
     #[error("links: {0}")]
     Links(LinkProblem),
+    /// The patron mapping of a version 4 recipe breaks a rule.
+    #[error("patrons: {0}")]
+    Patrons(PatronProblem),
     /// A member is not among the batch's verified members.
     #[error("member {member} is not in the batch")]
     MissingMember {
@@ -283,14 +292,15 @@ pub enum Format {
     ElzevirImport,
 }
 
-/// Executable import recipe, version 1, 2 or 3.
+/// Executable import recipe, versions 1 to 4.
 #[derive(Deserialize, Serialize, Debug, Clone, PartialEq, Eq)]
 #[serde(deny_unknown_fields)]
 pub struct Recipe {
     /// Always [`Format::ElzevirImport`].
     pub recipe: Format,
-    /// [`VERSION_LINKS`] when links are mapped, else [`VERSION_ITEMS`] when
-    /// Items are, otherwise [`VERSION`].
+    /// [`VERSION_PATRONS`] when patrons are mapped, else [`VERSION_LINKS`]
+    /// when links are, else [`VERSION_ITEMS`] when Items are, otherwise
+    /// [`VERSION`].
     pub version: u8,
     /// Versions the recipe was reviewed under.
     pub engine: Engine,
@@ -445,6 +455,9 @@ pub struct Mapping {
     /// Version 3: where each title's contributions, subjects and place are.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub links: Option<Vec<LinkMapping>>,
+    /// Version 4: the member whose rows each describe one patron.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub patrons: Option<PatronMapping>,
 }
 
 /// Decisions for the item member of a version 2 recipe.
@@ -514,32 +527,19 @@ impl Recipe {
     /// # Errors
     /// Returns the first rule the recipe breaks.
     pub fn validate(&self) -> Result<(), RecipeError> {
-        if !matches!(self.version, VERSION | VERSION_ITEMS | VERSION_LINKS) {
+        if !matches!(
+            self.version,
+            VERSION | VERSION_ITEMS | VERSION_LINKS | VERSION_PATRONS
+        ) {
             return Err(RecipeError::Version {
                 found: self.version,
             });
         }
-        let members = &self.source.members;
-        if members.is_empty() || members.len() > MAX_MEMBERS {
-            return Err(RecipeError::Members {
-                count: members.len(),
-            });
-        }
-        let mut digests = BTreeSet::new();
-        for (index, member) in members.iter().enumerate() {
-            let number = index + 1;
-            if !is_digest(&member.sha256) {
-                return Err(RecipeError::Digest { member: number });
-            }
-            if !digests.insert(member.sha256.as_str()) {
-                return Err(RecipeError::RepeatedMember { member: number });
-            }
-            validate_columns(number, member)?;
-            validate_keys(number, member, members)?;
-        }
+        validate_source(&self.source)?;
         self.validate_mapping()?;
         self.validate_items()?;
         self.validate_links()?;
+        self.validate_patrons()?;
         let written = self.canonical()?;
         if written.len() > MAX_BYTES {
             return Err(RecipeError::TooLarge);
@@ -568,7 +568,7 @@ impl Recipe {
         for decision in decisions {
             let target = decision.target.as_str();
             if matches!(target, PRESERVE | IGNORE | PENDING)
-                || (target == LINK && self.version == VERSION_LINKS)
+                || (target == LINK && self.version >= VERSION_LINKS)
             {
                 continue;
             }
@@ -663,6 +663,11 @@ impl Recipe {
             .any(|d| d.target == PENDING)
             || self.links().iter().any(LinkMapping::pending)
             || !decisions.iter().any(|d| d.target == TITLE)
+            || self
+                .mapping
+                .patrons
+                .as_ref()
+                .is_some_and(|patrons| patrons.status() == Status::Draft)
         {
             Status::Draft
         } else {
@@ -698,30 +703,63 @@ impl Recipe {
     /// # Errors
     /// Returns the first mismatch.
     pub fn check(&self, observed: &[Observed<'_>]) -> Result<(), RecipeError> {
-        if self.engine != Engine::current() {
-            return Err(RecipeError::Engine);
-        }
-        for (index, member) in self.source.members.iter().enumerate() {
-            let number = index + 1;
-            let mut found = observed.iter().filter(|seen| seen.sha256 == member.sha256);
-            let seen = found
-                .next()
-                .ok_or(RecipeError::MissingMember { member: number })?;
-            if found.next().is_some() {
-                return Err(RecipeError::AmbiguousMember { member: number });
-            }
-            if seen.header.len() != member.columns.len()
-                || seen
-                    .header
-                    .iter()
-                    .zip(&member.columns)
-                    .any(|(text, column)| *text != column.header)
-            {
-                return Err(RecipeError::Header { member: number });
-            }
-        }
-        Ok(())
+        check_source(&self.engine, &self.source, observed)
     }
+}
+
+/// The rules on members that every recipe kind shares.
+fn validate_source(source: &Source) -> Result<(), RecipeError> {
+    let members = &source.members;
+    if members.is_empty() || members.len() > MAX_MEMBERS {
+        return Err(RecipeError::Members {
+            count: members.len(),
+        });
+    }
+    let mut digests = BTreeSet::new();
+    for (index, member) in members.iter().enumerate() {
+        let number = index + 1;
+        if !is_digest(&member.sha256) {
+            return Err(RecipeError::Digest { member: number });
+        }
+        if !digests.insert(member.sha256.as_str()) {
+            return Err(RecipeError::RepeatedMember { member: number });
+        }
+        validate_columns(number, member)?;
+        validate_keys(number, member, members)?;
+    }
+    Ok(())
+}
+
+/// Checks a recipe's engine and members against this build and the batch's
+/// decoded headers; see [`Recipe::check`].
+fn check_source(
+    engine: &Engine,
+    source: &Source,
+    observed: &[Observed<'_>],
+) -> Result<(), RecipeError> {
+    if *engine != Engine::current() {
+        return Err(RecipeError::Engine);
+    }
+    for (index, member) in source.members.iter().enumerate() {
+        let number = index + 1;
+        let mut found = observed.iter().filter(|seen| seen.sha256 == member.sha256);
+        let seen = found
+            .next()
+            .ok_or(RecipeError::MissingMember { member: number })?;
+        if found.next().is_some() {
+            return Err(RecipeError::AmbiguousMember { member: number });
+        }
+        if seen.header.len() != member.columns.len()
+            || seen
+                .header
+                .iter()
+                .zip(&member.columns)
+                .any(|(text, column)| *text != column.header)
+        {
+            return Err(RecipeError::Header { member: number });
+        }
+    }
+    Ok(())
 }
 
 fn validate_item_decisions(decisions: &[Decision], width: usize) -> Result<(), RecipeError> {

@@ -38,6 +38,8 @@ pub use joint_catalog::{
 };
 mod recipe_catalog;
 pub use recipe_catalog::review_recipe_page;
+mod recipe_patrons;
+pub use recipe_patrons::{recipe_patron_access, recipe_patron_cursor, review_recipe_patron_page};
 mod ai_settings;
 mod authority_matching;
 mod authority_occurrences;
@@ -86,6 +88,7 @@ mod order_line_index;
 mod order_line_items;
 mod order_line_suggestions;
 mod order_lines;
+mod order_receipts;
 mod order_transfers;
 pub use elzevir::{can_review_mixed_import, cli_mixed_import_access};
 mod error;
