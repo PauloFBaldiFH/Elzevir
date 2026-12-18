@@ -15,16 +15,14 @@ counts as before.
 
 ## Done
 
-- Nothing committed yet.
+- Cache, its use in `TantivyIndex::facets`, the spec's item 12a and tests: committed and
+  pushed. Measured with `scripts/perf/load.py` on both synthetic catalogs; the report has
+  the section "Step 6".
 
 ## Next
 
-1. `crates/elzevir-search/src/facet_cache.rs`: the cache, with unit tests (hit, byte
-   bound, least recently used, generation).
-2. Use it in `TantivyIndex::facets` (the `all` closure in `lib.rs`), beside the whole
-   catalog's slot.
-3. Spec `docs/specs/catalog/facets.md` item 12, tests in `elzevir-search`, the report's
-   section with the `search_stages` bench and `scripts/perf/load.py` before and after.
+1. Run every check, open the draft pull request, watch its CI.
+2. Delete this file in the last commit.
 
 ## Decisions
 

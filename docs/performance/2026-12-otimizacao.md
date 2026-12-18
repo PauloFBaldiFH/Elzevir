@@ -755,6 +755,89 @@ nearly all of their cost there, and one compiled pattern less is lost in it.
 - The counts of the whole page for a repeated search are step 6.
 - Nothing here was measured on the real catalog.
 
+## Step 6: facet counts kept per search
+
+Before: every search counted its facets again, even the same search asked a moment
+earlier. Only the whole catalog's counts (no words, no filters) were kept between
+searches. At a million records the count was nearly all of a broad search: 215 ms of CPU
+for the whole page and 185 ms for the live count, every time.
+
+After: the counts of each search are kept until the next commit, in at most 20 MiB, and
+the search asked longest ago leaves first. A search repeated before a commit reads them.
+The counts are the same: what is kept is what the count returned.
+
+How:
+
+- `crates/elzevir-search/src/facet_cache.rs` holds the cache. The key is what the count
+  depends on: the words without the spaces around them, the advanced rows, the filters
+  in the order asked, the filters of the whole request (whose chosen values the counts
+  keep), the years, the acquisition days, the scope and the facet counted alone. The
+  order of the hits is not in it.
+- Each entry is charged the bytes of its key and of its values' texts. Past the limit
+  the entries leave from the one asked longest ago. An entry larger than the limit is
+  not kept.
+- Every entry belongs to one searcher generation. The first search at a newer generation
+  empties the cache, and a search still reading an older one neither reads nor keeps.
+- `TantivyIndex::facets` asks the cache in the one place that counts, so the counts of a
+  filtered facet without its own filters are kept the same way, and so are searches
+  with filters alone. The whole catalog's counts stay in their own slot, with every
+  value.
+
+### Before and after
+
+`scripts/perf/load.py`, 10 seconds per round, one fresh server per build, on the same
+day. CPU is per request. The battery repeats a few words, so after the first request of
+each these are repeated searches.
+
+| Catalog | Scenario | Clients | p50 before | p50 after | p95 before | p95 after | CPU before | CPU after | Requests/s before | after | Peak RSS before | after |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| 20 000 | broad search, whole page | 1 | 7.4 ms | 2.9 ms | 10.5 ms | 3.8 ms | 7.9 ms | 2.7 ms | 129 | 337 | 175 MB | 177 MB |
+| 20 000 | broad search, whole page | 30 | 57.7 ms | 21.4 ms | 73.6 ms | 27.3 ms | 6.6 ms | 2.3 ms | 509 | 1383 | 210 MB | 203 MB |
+| 20 000 | broad search, htmx | 1 | 2.8 ms | 2.7 ms | 3.9 ms | 3.6 ms | 2.7 ms | 2.6 ms | 345 | 356 | 196 MB | 184 MB |
+| 20 000 | broad search, htmx | 30 | 19.1 ms | 21.0 ms | 25.9 ms | 26.5 ms | 2.1 ms | 2.2 ms | 1523 | 1409 | 194 MB | 178 MB |
+| 20 000 | live count | 1 | 4.8 ms | 0.5 ms | 6.8 ms | 0.9 ms | 5.2 ms | 0.3 ms | 200 | 1799 | 189 MB | 172 MB |
+| 20 000 | live count | 30 | 41.6 ms | 5.6 ms | 50.8 ms | 16.5 ms | 4.7 ms | 0.2 ms | 715 | 4368 | 184 MB | 156 MB |
+| 20 000 | narrow search | 1 | 4.3 ms | 2.7 ms | 7.0 ms | 4.3 ms | 4.4 ms | 2.4 ms | 222 | 360 | 204 MB | 181 MB |
+| 20 000 | narrow search | 30 | 31.1 ms | 18.8 ms | 38.4 ms | 26.3 ms | 3.3 ms | 2.0 ms | 960 | 1556 | 227 MB | 202 MB |
+| 1 000 000 | broad search, whole page | 1 | 78.7 ms | 12.8 ms | 108.2 ms | 16.2 ms | 215.4 ms | 36.7 ms | 12 | 79 | 486 MB | 485 MB |
+| 1 000 000 | broad search, whole page | 30 | 1.68 s | 233.0 ms | 1.85 s | 291.6 ms | 223.9 ms | 31.0 ms | 18 | 125 | 552 MB | 507 MB |
+| 1 000 000 | broad search, htmx | 1 | 11.8 ms | 10.6 ms | 15.4 ms | 14.2 ms | 34.1 ms | 31.0 ms | 86 | 94 | 530 MB | 494 MB |
+| 1 000 000 | broad search, htmx | 30 | 279.7 ms | 214.3 ms | 330.6 ms | 242.5 ms | 36.8 ms | 28.1 ms | 107 | 138 | 516 MB | 491 MB |
+| 1 000 000 | live count | 1 | 69.4 ms | 0.5 ms | 82.9 ms | 0.9 ms | 185.0 ms | 0.3 ms | 14 | 1812 | 519 MB | 488 MB |
+| 1 000 000 | live count | 30 | 1.46 s | 5.3 ms | 1.61 s | 15.0 ms | 193.1 ms | 0.2 ms | 20 | 4647 | 546 MB | 478 MB |
+| 1 000 000 | narrow search | 1 | 14.1 ms | 4.6 ms | 22.7 ms | 9.3 ms | 28.1 ms | 10.7 ms | 68 | 192 | 574 MB | 512 MB |
+| 1 000 000 | narrow search | 30 | 221.4 ms | 67.3 ms | 257.5 ms | 84.1 ms | 28.1 ms | 8.6 ms | 135 | 440 | 595 MB | 532 MB |
+
+The build before is the one measured as "after" in step 5.
+
+The first time a search is asked it costs what it cost before. With the build after, on
+a server just started, one request at a time, at a million records:
+
+| Address | First | Second | Third |
+|---|---|---|---|
+| `/search?q=o` | 78.0 ms | 8.8 ms | 9.3 ms |
+| `/search?q=de&f=language:por` | 81.4 ms | 14.3 ms | 14.9 ms |
+| `/search/contagem?q=a` | 78.4 ms | 1.2 ms | 1.0 ms |
+
+### Against the plan's targets
+
+- The facets of a repeated search in under 1 ms: the live count, which is the count and
+  little else, answers in 0.5 ms (p50) and 0.9 ms (p95) at both sizes. Met.
+- A broad search with its facets, alone, p95 under 50 ms at a million records: 16.2 ms
+  for a repeated search. A search asked for the first time since the last commit still
+  takes about 80 ms.
+
+### Not covered
+
+- A search asked for the first time, and every search after a commit, counts as before.
+  A library that catalogues all day empties the cache at each commit.
+- The other pools and caches did not get a shared limit in bytes, and the memory in use
+  that step 4 could not name at a million records was not traced. Both stay open
+  (see "Left out").
+- Memory 30 seconds after the load was not measured again; the cache adds at most
+  20 MiB, and the highest resident memory of each round did not grow.
+- Nothing here was measured on the real catalog.
+
 ## Left out
 
 - **A smaller table of numbered values** (step 2). The texts could live in one buffer
@@ -764,8 +847,8 @@ nearly all of their cost there, and one compiled pattern less is lost in it.
   which repeat far more than the synthetic ones.
 - **What the server keeps in use after a load of a million records** (step 4): about 190
   MB that arrive with 60 clients and with the facet filter were not traced to their
-  owner. Step 6 adds a cache with a byte limit and is the place to give the existing
-  pools and caches one limit too.
+  owner. Step 6 added a cache with its own byte limit and left the existing pools and
+  caches as they were; one limit for all of them is still to do.
 - **The spelling suggestions build their automaton once per segment** (read in
   `crates/elzevir-search/src/spelling.rs`, not measured), on every search without
   results. Building it once per word is a small change with its own bench.
