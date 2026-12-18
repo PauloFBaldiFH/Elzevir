@@ -20,6 +20,7 @@ mod budgets;
 mod calendar;
 mod circulation;
 mod currencies;
+mod fund_amounts;
 mod invoices;
 mod order_claims;
 mod orders;
@@ -38,6 +39,10 @@ pub use acquisitions::{acquisition_permissions, notice_texts};
 pub use budgets::{FoundFund, budgets, funds};
 pub use circulation::{FoundHold, FoundLoan, HoldState};
 pub use currencies::currencies;
+pub use fund_amounts::{
+    FoundBudgetCosts, FundFigures, elzevir_fund_figures, fund_amounts, koha_fund_figures,
+    koha_fund_values,
+};
 pub use invoices::{FoundAdjustment, FoundInvoice, FoundReceipt, adjustments, invoices, receipts};
 pub use order_claims::order_claims;
 pub use orders::{
@@ -135,6 +140,8 @@ pub struct Footprint {
     /// The day of each claim of every line the switch brought, oldest first, by its
     /// `ordernumber` (late-orders.md, item 15).
     pub order_claims: BTreeMap<String, Vec<jiff::civil::Date>>,
+    /// What each budget charges its funds, with the funds' Koha numbers (item 30).
+    pub fund_costs: Vec<FoundBudgetCosts>,
     /// The library's text of each notice that has one (koha-cutover.md, item 9d).
     pub notice_texts: BTreeMap<
         elzevir_domain::notice_text::NoticeTextKind,
@@ -261,6 +268,8 @@ pub enum Table {
     NoticeTexts,
     /// The acquisitions permissions of `user_permissions`, by `borrowernumber` (item 32).
     AcquisitionPermissions,
+    /// The figures of each fund of `aqbudgets`, by `budget_id` (item 30).
+    FundAmounts,
 }
 
 /// Why a number of the dump is not in the Elzevir, found in the dump or the database
@@ -349,6 +358,9 @@ pub enum Unexplained {
     ExtraBy(&'static str),
     /// In both, with this column different.
     Field(&'static str),
+    /// In both, with this figure different: Koha's amount, then the Elzevir's, in
+    /// millionths.
+    Amount(&'static str, i128, i128),
     /// A record of the dump without `999 $c`.
     NoNumber,
 }
