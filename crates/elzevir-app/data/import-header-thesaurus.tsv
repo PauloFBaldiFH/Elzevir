@@ -1,8 +1,9 @@
-# Elzevir import header thesaurus, version 1 (ADR 0015, decision 8).
-# Columns: language tag, alias, target. Aliases are compared after
-# normalization (Unicode decomposition, marks removed, lowercase,
-# punctuation to spaces, spaces collapsed), so one spelling per word is
-# enough. A match is a suggestion only.
+# Elzevir import header thesaurus, version 2 (ADR 0015, decision 8; ADR
+# 0020, decision 6). Columns: language tag, alias, target. Aliases are
+# compared after normalization (Unicode decomposition, marks removed,
+# lowercase, punctuation to spaces, spaces collapsed), so one spelling per
+# word is enough. A match is a suggestion only. Targets under `Patron.` are
+# patron fields, read only by a patron proposal, never for a catalog column.
 pt	título	Work.title
 en	title	Work.title
 fr	titre	Work.title
@@ -30,3 +31,54 @@ pt	localização	Item.catalog.location
 en	shelving location	Item.catalog.location
 pt	coleção	Item.catalog.collection
 en	collection	Item.catalog.collection
+pt	matrícula	Patron.cardnumber
+pt	cartão	Patron.cardnumber
+pt	número do cartão	Patron.cardnumber
+en	card number	Patron.cardnumber
+en	cardnumber	Patron.cardnumber
+es	número de tarjeta	Patron.cardnumber
+fr	numéro de carte	Patron.cardnumber
+pt	nome	Patron.surname
+pt	nome completo	Patron.surname
+pt	sobrenome	Patron.surname
+en	name	Patron.surname
+en	full name	Patron.surname
+en	surname	Patron.surname
+en	last name	Patron.surname
+es	nombre	Patron.surname
+es	apellido	Patron.surname
+fr	nom	Patron.surname
+pt	prenome	Patron.first_name
+pt	primeiro nome	Patron.first_name
+en	first name	Patron.first_name
+en	given name	Patron.first_name
+fr	prénom	Patron.first_name
+pt	cpf	Patron.cpf
+pt	e-mail	Patron.email
+en	email	Patron.email
+pt	correio eletrônico	Patron.email
+en	email address	Patron.email
+fr	courriel	Patron.email
+pt	telefone	Patron.phone
+pt	celular	Patron.phone
+en	phone	Patron.phone
+en	telephone	Patron.phone
+es	teléfono	Patron.phone
+pt	endereço	Patron.address
+en	address	Patron.address
+es	dirección	Patron.address
+fr	adresse	Patron.address
+pt	data de nascimento	Patron.date_of_birth
+pt	nascimento	Patron.date_of_birth
+en	date of birth	Patron.date_of_birth
+en	birth date	Patron.date_of_birth
+es	fecha de nacimiento	Patron.date_of_birth
+fr	date de naissance	Patron.date_of_birth
+pt	validade	Patron.expires
+pt	vencimento	Patron.expires
+en	expiry date	Patron.expires
+en	expires	Patron.expires
+pt	observação	Patron.staff_note
+pt	observações	Patron.staff_note
+en	note	Patron.staff_note
+en	staff note	Patron.staff_note

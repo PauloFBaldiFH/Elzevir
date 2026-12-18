@@ -7,7 +7,7 @@ pub mod keys;
 mod personal;
 mod records;
 pub use detectors::{Contribution, DEFINITION, Hypothesis};
-pub use personal::{PersonalCount, reads_as_personal};
+pub use personal::{PersonalCount, reads_as_cpf, reads_as_email, reads_as_personal};
 pub use records::{Classification, Embedded, Location, Outcome, Records, RowCounts};
 
 use super::identifiers::Scheme;
