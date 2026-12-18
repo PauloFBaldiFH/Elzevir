@@ -591,6 +591,51 @@ fn check_parent_keys(db: &mut Connection, predicate: &str, links: &str, conditio
 }
 
 #[test]
+fn identifier_membership_keeps_editions_separate_and_combines_with_work_filters() {
+    let mut db = Connection::open_in_memory().unwrap();
+    db.execute_batch(
+        "CREATE TABLE works(id INTEGER PRIMARY KEY,hub_id);
+         CREATE TABLE instances(id INTEGER PRIMARY KEY,work_id);
+         CREATE TABLE items(id INTEGER PRIMARY KEY,instance_id,home_branch,holding_branch,withdrawn);
+         CREATE TABLE instance_identifiers(instance_id,position,kind,PRIMARY KEY(instance_id,position)) WITHOUT ROWID;
+         CREATE TABLE work_subjects(work_id,subject_id);
+         INSERT INTO works VALUES(10,NULL),(20,NULL);
+         INSERT INTO instances VALUES(20,10),(21,10),(22,10),(23,10),(10,20);
+         INSERT INTO items VALUES(1,20,1,1,0),(2,20,1,1,1),(3,21,1,1,0),(4,22,1,1,0),(5,10,1,1,0);
+         INSERT INTO instance_identifiers VALUES(20,0,1),(20,2,1),(20,3,6),(21,0,2),(23,0,6),(10,0,1);
+         INSERT INTO work_subjects VALUES(10,1),(10,1);",
+    ).unwrap();
+    for (source, key, positive, negative) in [
+        ("instances_v1", "instance_id", vec![20, 23], vec![21, 22]),
+        ("inventory_v2", "item_id", vec![1, 2], vec![3, 4]),
+    ] {
+        for (negate, ids) in [("", positive), ("NOT ", negative)] {
+            let sql = format!(
+                "SELECT {key} FROM {source} WHERE has_any_subject(work_id, 1) AND {negate}has_any_identifier_kind(instance_id, 1, :value) ORDER BY {key}"
+            );
+            let blocks = Definition::try_from_sql(&sql).unwrap();
+            let canonical = blocks.sql().unwrap();
+            assert!(canonical.contains("has_any_identifier_kind(instance_id, 1, :value)"));
+            let plan = studio::query_plan(&sql).unwrap();
+            let preview =
+                studio::run_sample(plan.sample(&db, None, 6).unwrap(), &sql, 6, &plan).unwrap();
+            let expected: Vec<_> = ids
+                .into_iter()
+                .map(|id| vec![Some(Cell::Integer(id))])
+                .collect();
+            assert_eq!(preview.rows, expected);
+            let mut exported = Vec::new();
+            studio::visit_snapshot(&mut db, &blocks, 6, &mut |page, _| {
+                exported.extend_from_slice(&page.rows);
+                Ok(())
+            })
+            .unwrap();
+            assert_eq!(exported, expected);
+        }
+    }
+}
+
+#[test]
 fn membership_filters_page_items_by_hidden_key_after_an_empty_sample() {
     let mut db = Connection::open_in_memory().unwrap();
     db.execute_batch(
@@ -605,6 +650,8 @@ fn membership_filters_page_items_by_hidden_key_after_an_empty_sample() {
          INSERT INTO work_languages VALUES (2,0,7),(2,1,7);
          CREATE TABLE work_relations(work_id,position,kind,related_work_id);
          INSERT INTO work_relations VALUES (2,0,1,1),(2,1,3,1);
+         CREATE TABLE instance_identifiers(instance_id,position,kind);
+         INSERT INTO instance_identifiers VALUES(20,0,1),(20,1,1);
          WITH RECURSIVE seq(n) AS (VALUES(1) UNION ALL SELECT n+1 FROM seq WHERE n<1121)
          INSERT INTO items SELECT n,CASE WHEN n<=1000 THEN 10 ELSE 20 END,1,1,0 FROM seq;",
     ).unwrap();
@@ -612,6 +659,7 @@ fn membership_filters_page_items_by_hidden_key_after_an_empty_sample() {
         "has_any_language(work_id,7)",
         "has_any_related_work(work_id,1)",
         "has_work_relation(work_id,1,3)",
+        "has_any_identifier_kind(instance_id,1)",
         "has_any_relation_kind(work_id,1,3)",
     ] {
         let blocks = Definition::try_from_sql(&format!(
@@ -637,6 +685,12 @@ fn membership_filters_page_items_by_hidden_key_after_an_empty_sample() {
 #[test]
 fn membership_budget_counts_each_relationship_separately() {
     for sql in [
+        "SELECT instance_id FROM instances_v1 WHERE has_any_identifier_kind(work_id,1) ORDER BY instance_id",
+        "SELECT item_id FROM inventory_v2 WHERE has_any_identifier_kind(item_id,1) ORDER BY item_id",
+        "SELECT item_id FROM inventory_v1 WHERE has_any_identifier_kind(instance_id,1) ORDER BY item_id",
+        "SELECT work_id FROM works_v1 WHERE has_any_identifier_kind(work_id,1) ORDER BY work_id",
+        "SELECT instance_id FROM instance_identifiers_v1 WHERE has_any_identifier_kind(instance_id,1) ORDER BY instance_id,identifier_position",
+        "SELECT instance_id FROM instances_v1 WHERE has_any_identifier_kind(instance_id,1,2,3,4,5,6,7,8) AND has_any_subject(work_id,1,2,3,4,5,6,7,8,9) ORDER BY instance_id",
         "SELECT work_id FROM works_v1 WHERE has_any_related_work(work_id,1,2,3,4,5,6,7,8) AND has_any_language(work_id,1,2,3,4,5,6,7,8,9) ORDER BY work_id",
         "SELECT work_id FROM works_v1 WHERE has_any_relation_kind(work_id,1,2,3,4,5,6,7,8) AND has_any_related_work(work_id,1,2,3,4,5,6,7,8,9) ORDER BY work_id",
         "SELECT work_id FROM works_v1 WHERE has_any_relation_kind(work_id,0) ORDER BY work_id",

@@ -579,6 +579,24 @@ To count represented Instances in a filtered sample, use
 `count(DISTINCT instance_id)`. To filter by kind, compare
 `identifier_kind` with `:value`. Full JSON uses `full_instance_identifiers`.
 
+**Instances by identifier type** and **Items by identifier type** filter
+`instances_v1` and `inventory_v2` by the types on each Instance. Choose
+one or more types by name or enter their numeric codes. The first choice
+replaces a lone `:value`. Select the parameter again to include it alongside
+literal codes. The shared limit of 16 operands includes Work filters too.
+
+```sql
+SELECT item_id, instance_id FROM inventory_v2
+WHERE NOT has_any_identifier_kind(instance_id, 1) ORDER BY item_id
+```
+
+This lists Items whose own Instance has no ISBN, including Instances
+without any identifier. An ISBN on another Instance of the same Work
+does not affect the result. Repeated or multiple matching identifiers
+keep each Instance or Item in the result once. Use **Identifiers by
+Instance** to count the entries themselves. Only the stored kind is
+tested, so a match does not certify the validity of the identifier.
+
 **Languages by Work** opens a version 10 block report on `work_languages_v1`.
 Each row represents one ordered content language (`bf:language`), keyed by
 `work_id, language_position`. A Work with no content language contributes no

@@ -4,6 +4,7 @@
 Filter Instances and Items by their own bf:identifiedBy kinds, with the shared typed SQL and block editor contract. No values or qualifiers.
 
 ## Done
+635d02e99 opened #1221. Two membership regressions fail with Filter on the prior catalog. Captured the baseline binary. SQLite EXPLAIN used the global kind/value index on a plain equality, so constrain the lookup by Instance.
 Reviewed the projection keys, fixed membership queries, existing control for code lists and native identifier labels. Started on 2f7d932fc after #1217.
 
 ## Next
