@@ -92,6 +92,9 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &InvoiceCommand) -> Checked<Write
         InvoiceCommand::Receive(receipt) => crate::order_receipts::receive(tx, receipt)?,
         InvoiceCommand::UndoReceipt(undo) => crate::order_receipt_undo::undo_receipt(tx, undo)?,
         InvoiceCommand::MigrateKoha(koha) => crate::koha_invoices::migrate(connection, koha)?,
+        InvoiceCommand::MigrateKohaReceipts(receipts) => {
+            crate::koha_receipts::migrate(connection, receipts)?
+        }
         InvoiceCommand::MigrateKohaReasons(names) => {
             crate::koha_invoices::migrate_reasons(connection, names)?
         }

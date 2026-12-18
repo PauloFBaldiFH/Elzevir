@@ -5,7 +5,9 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use elzevir_domain::acquisitions::adjustment::Adjustment;
+use elzevir_domain::acquisitions::amount::Amount;
 use elzevir_domain::acquisitions::invoice::Invoice;
+use elzevir_domain::acquisitions::rate::TaxRate;
 use jiff::civil::Date;
 
 use super::{Cause, Footprint, Table, TableCheck, Unexplained, extras, sorted};
@@ -203,4 +205,91 @@ pub fn adjustments(plan: &KohaPlan, found: &Footprint) -> TableCheck {
 /// The Koha number of `invoice`, as `koha_keys` keeps it.
 fn number_of(invoice: &KohaInvoice) -> String {
     invoice.koha_id.to_string()
+}
+
+/// The receipt columns of a line the switch brought, as the Elzevir holds them, with Koha
+/// numbers for the parent and invoice.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct FoundReceipt {
+    /// The Koha number of the line it was split from.
+    pub parent: Option<String>,
+    /// The day received.
+    pub received_on: Option<Date>,
+    /// The Koha number of its invoice.
+    pub invoice: Option<String>,
+    /// The tax rate on receiving.
+    pub tax_rate: Option<TaxRate>,
+    /// The tax value on receiving.
+    pub tax_value: Option<Amount>,
+    /// The invoice price.
+    pub invoice_price: Option<Amount>,
+    /// The code of the invoice price's currency.
+    pub invoice_currency: Option<String>,
+}
+
+/// Compares the receipt columns of each line of the dump that has any with what the
+/// switch wrote for the line under its Koha number: parent, day, invoice, tax on
+/// receiving and invoice price (item 21).
+#[must_use]
+pub fn receipts(plan: &KohaPlan, found: &Footprint) -> TableCheck {
+    let mut check = TableCheck::new(Table::Receipts);
+    let (receipts, _) = plan.receipts_batch();
+    let mut seen = BTreeSet::new();
+    for receipt in &receipts {
+        let number = receipt.line.to_string();
+        check.in_dump += 1;
+        let Some(stored) = found.receipts.get(&number) else {
+            check.explain(Cause::LineLeftOut, &number);
+            continue;
+        };
+        let Some(stored) = stored else {
+            check.differ(&number, Unexplained::Missing);
+            continue;
+        };
+        check.arrived += 1;
+        seen.insert(number.clone());
+        let parent = receipt
+            .parent
+            .map(|parent| parent.to_string())
+            .filter(|parent| found.receipts.contains_key(parent));
+        let invoice = receipt
+            .invoice
+            .map(|invoice| invoice.to_string())
+            .filter(|invoice| found.invoices.contains_key(invoice));
+        let currency = receipt
+            .invoice_currency
+            .as_ref()
+            .and_then(|name| found.currencies.get(name))
+            .map(|currency| currency.code.to_string());
+        let columns = [
+            ("parent_ordernumber", stored.parent == parent),
+            (
+                "datereceived",
+                stored.received_on == invoice.as_ref().and(receipt.received_on),
+            ),
+            ("invoiceid", stored.invoice == invoice),
+            ("tax_rate_on_receiving", stored.tax_rate == receipt.tax_rate),
+            (
+                "tax_value_on_receiving",
+                stored.tax_value == receipt.tax_value,
+            ),
+            (
+                "invoice_unitprice",
+                stored.invoice_price == receipt.invoice_price,
+            ),
+            ("invoice_currency", stored.invoice_currency == currency),
+        ];
+        for (column, same) in columns {
+            if !same {
+                check.differ(&number, Unexplained::Field(column));
+            }
+        }
+    }
+    let seen: BTreeSet<&str> = seen.iter().map(String::as_str).collect();
+    let written = found
+        .receipts
+        .iter()
+        .filter(|(_, receipt)| receipt.is_some());
+    extras(&mut check, written, &seen);
+    sorted(check)
 }

@@ -107,6 +107,10 @@ pub enum InvoiceCommand {
     /// Adds Koha's `ADJ_REASON` names to the list of reasons (items 7 and 21), each one
     /// not on it yet.
     MigrateKohaReasons(Vec<String>),
+    /// Writes the receipts of lines the order lines switch brought (item 21): each line's
+    /// parent, day, invoice, tax on receiving and invoice price, unless an earlier switch
+    /// wrote them; at most [`crate::koha_migration::RECEIPTS_PER_COMMAND`].
+    MigrateKohaReceipts(Vec<crate::koha_migration::KohaReceipt>),
 }
 
 impl InvoiceCommand {
@@ -126,6 +130,7 @@ impl InvoiceCommand {
             Self::UndoReceipt(_) => "acquisitions.undo_receipt",
             Self::MigrateKoha(_) => "acquisitions.migrate_koha_invoice",
             Self::MigrateKohaReasons(_) => "acquisitions.migrate_koha_adjustment_reasons",
+            Self::MigrateKohaReceipts(_) => "acquisitions.migrate_koha_receipts",
         }
     }
 }
@@ -161,6 +166,26 @@ pub enum InvoiceOutput {
     Switched(InvoiceSwitched),
     /// Koha's reasons were switched: how many were added to the list.
     ReasonsSwitched(usize),
+    /// Koha's receipts were switched (item 21).
+    ReceiptsSwitched(ReceiptsSwitched),
+}
+
+/// What switching a run of Koha receipts did (item 21).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct ReceiptsSwitched {
+    /// Receipts written.
+    pub added: usize,
+    /// Receipts an earlier switch wrote, left as they are.
+    pub again: usize,
+    /// Receipts whose line did not come, left out.
+    pub line_missing: usize,
+    /// Of those written, receipts whose invoice did not come, kept without day or invoice.
+    pub invoice_missing: usize,
+    /// Of those written, receipts whose parent line did not come, kept without a parent.
+    pub parent_missing: usize,
+    /// Of those written, invoice prices whose currency the currency switch did not keep,
+    /// kept in no currency.
+    pub currency_missing: usize,
 }
 
 /// What switching one Koha invoice did (item 21).
