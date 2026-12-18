@@ -28,3 +28,10 @@ cargo test --locked -p elzevir-ai
 A fresh configured instance and a held browser upload reproduced the
 lost keyboard focus. The assertion that Back remains focused failed.
 Next move focus before disabling controls and recheck Escape and retry.
+
+## Implementation after dde07f3f1
+Move focus before disabling the current control. An operator who has
+left the station keeps focus. Exercise two institutions with separate
+staff sessions, and simulate an outage and a fresh reading over loopback
+TLS. Next run the installed browser test, measure the capture test
+in isolation and publish the operator checks.

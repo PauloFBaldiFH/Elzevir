@@ -286,3 +286,17 @@ failure, a cancellation or an interruption. Finishing an authorized request
 does not consume a second slot. The limit does not restrict manual cataloging,
 local lookups, review or confirmation. It bounds attempts, with no guarantee
 about the provider's bill or calls made outside Elzevir.
+
+## Recovery checks (IA13a)
+
+A failed photographic exchange releases the institution's slot. A 503
+response contributes no fields. Only another explicit operator submission
+may start a new request. A per-installation check must use a local test
+certificate and synthetic evidence, with production trust and address
+checks unchanged.
+
+For a repeatable sizing check, run one successful photographic reading
+in an isolated test process. Record input JPEG bytes, exact HTTP body
+sizes, exchange count, elapsed time and peak process RSS. Include the
+test peer in the process measurement, and distinguish this local path
+from real provider latency. Neither timing nor RSS is a portable gate.
