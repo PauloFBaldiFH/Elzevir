@@ -17,6 +17,9 @@ pub struct ReadPool {
     path: PathBuf,
     idle: Mutex<Vec<Connection>>,
     returned: Condvar,
+    /// A connection that only tells whether the database changed, for what is kept read
+    /// (see [`ReadPool::data_version`]).
+    watch: Mutex<Connection>,
 }
 
 impl ReadPool {
@@ -25,11 +28,34 @@ impl ReadPool {
         let connections = (0..size.get())
             .map(|_| schema::open_reader(&path))
             .collect::<Result<Vec<_>, _>>()?;
+        let watch = schema::open_reader(&path)?;
         Ok(Self {
             path,
             idle: Mutex::new(connections),
             returned: Condvar::new(),
+            watch: Mutex::new(watch),
         })
+    }
+
+    /// A number that changes whenever any connection, of this process or another, commits
+    /// to the database (SQLite's `PRAGMA data_version`), so that what was read at one
+    /// number is still what the database holds while the number stays. It always comes
+    /// from the same connection, which never writes: the numbers of two connections do
+    /// not compare.
+    ///
+    /// Read the number before the data it stands for: a commit between the two then only
+    /// makes the next reader read again.
+    ///
+    /// # Errors
+    ///
+    /// When SQLite cannot read the database.
+    pub fn data_version(&self) -> Result<i64, rusqlite::Error> {
+        // A poisoned lock only means another reader panicked while holding it; the
+        // connection is still usable.
+        let watch = self.watch.lock().unwrap_or_else(PoisonError::into_inner);
+        watch
+            .prepare_cached("PRAGMA data_version")?
+            .query_row([], |row| row.get(0))
     }
 
     /// Opens a separate reader for a bounded export so ordinary reads retain pool capacity.

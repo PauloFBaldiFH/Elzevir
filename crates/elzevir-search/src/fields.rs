@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Search by field over the same index (docs/specs/opac/sru.md, items 9 and 10).
 
+use std::sync::Arc;
+
 use elzevir_app::browse::BrowseField;
 use elzevir_app::field_search::{
     FieldQuery, FieldSearch, FieldTerm, SearchField, Truncation, WordMatch,
@@ -246,9 +248,7 @@ impl TantivyIndex {
             .map(|word| {
                 let folded = fold(word);
                 let stem = self.words(fields, WordMatch::All, word);
-                let starts = fields
-                    .iter()
-                    .map(|field| exact(*field, &folded, truncation));
+                let starts = exact_in(fields, &folded, truncation);
                 (occur, any_of(std::iter::once(stem).chain(starts)))
             })
             .collect();
@@ -428,16 +428,30 @@ fn number(field: Field, text: &str) -> Box<dyn Query> {
 }
 
 fn exact(field: Field, value: &str, truncation: Truncation) -> Box<dyn Query> {
+    exact_in(&[field], value, truncation)
+        .pop()
+        .unwrap_or_else(|| Box::new(EmptyQuery))
+}
+
+/// [`exact`] in each of `fields`, in their order. The pattern of a truncated value is
+/// compiled once for all of them: compiling it for each of the fields a completed word is
+/// looked up in was most of the time of a search without facet counts
+/// (docs/performance/2026-12-otimizacao.md, step 5).
+fn exact_in(fields: &[Field], value: &str, truncation: Truncation) -> Vec<Box<dyn Query>> {
+    let nothing = || -> Box<dyn Query> { Box::new(EmptyQuery) };
     if value.is_empty() {
-        return Box::new(EmptyQuery);
+        return fields.iter().map(|_| nothing()).collect();
     }
     let escaped = escape(value);
     let pattern = match truncation {
         Truncation::None => {
-            return Box::new(TermQuery::new(
-                Term::from_field_text(field, value),
-                IndexRecordOption::Basic,
-            ));
+            let whole = |field: &Field| -> Box<dyn Query> {
+                Box::new(TermQuery::new(
+                    Term::from_field_text(*field, value),
+                    IndexRecordOption::Basic,
+                ))
+            };
+            return fields.iter().map(whole).collect();
         }
         Truncation::Right => format!("{escaped}.*"),
         Truncation::Left => format!(".*{escaped}"),
@@ -445,10 +459,16 @@ fn exact(field: Field, value: &str, truncation: Truncation) -> Box<dyn Query> {
     };
     // The pattern is the escaped term with fixed wildcards, so it always compiles; if
     // the regex engine refused it anyway, nothing would match rather than everything.
-    RegexQuery::from_pattern(&pattern, field).map_or_else(
-        |_| Box::new(EmptyQuery) as Box<dyn Query>,
-        |query| Box::new(query),
-    )
+    let Ok(regex) = tantivy_fst::Regex::new(&pattern) else {
+        return fields.iter().map(|_| nothing()).collect();
+    };
+    let regex = Arc::new(regex);
+    fields
+        .iter()
+        .map(|field| -> Box<dyn Query> {
+            Box::new(RegexQuery::from_regex(Arc::clone(&regex), *field))
+        })
+        .collect()
 }
 
 /// `value` with every character the regex syntax reads specially escaped.

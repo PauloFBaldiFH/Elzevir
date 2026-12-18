@@ -12,6 +12,7 @@ publish.workspace = true
 elzevir-app.workspace = true
 elzevir-domain.workspace = true
 tantivy.workspace = true
+tantivy-fst.workspace = true
 thiserror.workspace = true
 
 [dev-dependencies]

@@ -320,10 +320,14 @@ impl SearchIndex for Index {
 
     fn facets(
         &self,
-        _: &elzevir_app::search::SearchQuery<'_>,
+        asked: &elzevir_app::search::SearchQuery<'_>,
         _: SearchScope,
     ) -> Result<elzevir_app::search::FacetCounts, SearchError> {
         use elzevir_app::search::{Facet, FacetCounts, FacetValue};
+        // A search whose facets cannot be counted, for the answers that must not count.
+        if asked.text == "uncountedfixture" {
+            return Err(SearchError("facets were counted".into()));
+        }
         // Every hit is in Portuguese; a third of them also in English.
         let value = |value: &str, families| FacetValue {
             value: value.to_owned(),

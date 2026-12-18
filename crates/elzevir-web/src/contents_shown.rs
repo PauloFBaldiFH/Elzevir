@@ -683,45 +683,71 @@ const LIBRARY_PAGES: usize = 3;
 /// How much of a found page's text the box shows.
 const FOUND_EXCERPT_CHARS: usize = 160;
 
-/// The pages with every word of `words` that this OPAC reader may see today, best first,
-/// for the "Library pages" box above the search results (page-builder.md, item 34): the
-/// index finds them, and what the reader sees today applies the window, the state and the
-/// reader's branch. None without words, without the index, or when it cannot be read,
-/// since the results work without them.
-pub(crate) async fn library_pages(
+/// A lookup of the library's pages with the words of a search, ready to run in a blocking
+/// task: the search's own, so the box costs the request no task of its own.
+pub(crate) struct LibraryPagesLookup {
+    index: Arc<dyn elzevir_app::page_search::PageIndex>,
+    library: Option<Arc<dyn ContentLibrary>>,
+    reader: ContentReader,
+    today: Date,
+    words: String,
+}
+
+/// The lookup of the pages with every word of `words` for this OPAC reader; `None`
+/// without words or without the index, since the results work without the box.
+pub(crate) fn library_pages_lookup(
     state: &AppState,
     headers: &HeaderMap,
     words: &str,
-) -> Vec<FoundPage> {
-    let Some(index) = state.pages.clone() else {
-        return Vec::new();
-    };
+) -> Option<LibraryPagesLookup> {
+    let index = state.pages.clone()?;
     if words.trim().is_empty() {
-        return Vec::new();
+        return None;
     }
-    let words = words.to_owned();
-    // The error is the index's to report on its next run; the box is left out.
-    let Ok(Ok(found)) = tokio::task::spawn_blocking(move || index.find_pages(&words)).await else {
-        return Vec::new();
-    };
-    if found.is_empty() {
-        return Vec::new();
-    }
-    let shown = visible(state, opac_reader(state, headers)).await;
-    found
-        .iter()
-        .filter_map(|id| {
-            shown.iter().find(|content| {
-                content.id == *id && content.draft.dates.kind() == ContentKind::Page
+    Some(LibraryPagesLookup {
+        index,
+        library: state.contents.clone(),
+        reader: opac_reader(state, headers),
+        today: today(state),
+        words: words.to_owned(),
+    })
+}
+
+impl LibraryPagesLookup {
+    /// The pages this OPAC reader may see today, best first, for the "Library pages" box
+    /// above the search results (page-builder.md, item 34): the index finds them, and
+    /// what the reader sees today applies the window, the state and the reader's branch.
+    /// None when the index or the contents cannot be read.
+    ///
+    /// Blocking: it reads the index and, when it finds a page, the store.
+    pub(crate) fn find(self) -> Vec<FoundPage> {
+        // The error is the index's to report on its next run; the box is left out.
+        let Ok(found) = self.index.find_pages(&self.words) else {
+            return Vec::new();
+        };
+        if found.is_empty() {
+            return Vec::new();
+        }
+        // The error is the store's to log; the box is left out.
+        let shown = self
+            .library
+            .and_then(|library| library.visible(self.reader, self.today).ok())
+            .unwrap_or_default();
+        found
+            .iter()
+            .filter_map(|id| {
+                shown.iter().find(|content| {
+                    content.id == *id && content.draft.dates.kind() == ContentKind::Page
+                })
             })
-        })
-        .take(LIBRARY_PAGES)
-        .map(|page| FoundPage {
-            title: page.draft.title.as_str().to_owned(),
-            url: Side::Opac.url(page),
-            excerpt: found_excerpt(&page.draft.body),
-        })
-        .collect()
+            .take(LIBRARY_PAGES)
+            .map(|page| FoundPage {
+                title: page.draft.title.as_str().to_owned(),
+                url: Side::Opac.url(page),
+                excerpt: found_excerpt(&page.draft.body),
+            })
+            .collect()
+    }
 }
 
 /// The start of what readers see in a found page, as plain text: its Markdown, or its

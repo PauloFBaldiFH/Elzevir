@@ -7,11 +7,15 @@
 //! The plan already fitted each invoice and adjustment to items 1 and 6; the writer adds
 //! what only storage knows: the vendor and funds the earlier steps of the switch brought.
 
+use std::collections::BTreeMap;
+
 use elzevir_app::commands::WriteRefusal;
 use elzevir_app::invoices::{InvoiceOutput, InvoiceSwitched};
 use elzevir_app::koha_migration::{KohaInvoice, KohaInvoiceAdjustment};
+use elzevir_app::koha_verify::{FoundAdjustment, FoundInvoice};
+use elzevir_domain::acquisitions::adjustment::Adjustment;
 use elzevir_domain::acquisitions::amount::Amount;
-use elzevir_domain::acquisitions::invoice::number_key;
+use elzevir_domain::acquisitions::invoice::{Invoice, number_key};
 use rusqlite::{Connection, OptionalExtension, params};
 
 use crate::koha_vendors::VENDOR_KEY;
@@ -198,4 +202,98 @@ pub(crate) fn migrate_reasons(connection: &Connection, names: &[String]) -> Writ
             .map_err(storage)?;
     }
     Ok(InvoiceOutput::ReasonsSwitched(added))
+}
+
+/// A day kept as text, read back.
+fn day(row: &rusqlite::Row<'_>, index: usize) -> rusqlite::Result<Option<jiff::civil::Date>> {
+    row.get::<_, Option<String>>(index)?
+        .map(|text| {
+            text.parse().map_err(|error: jiff::Error| {
+                rusqlite::Error::FromSqlConversionFailure(
+                    index,
+                    rusqlite::types::Type::Text,
+                    error.into(),
+                )
+            })
+        })
+        .transpose()
+}
+
+/// An amount kept in millionths, read back.
+fn amount(row: &rusqlite::Row<'_>, index: usize) -> rusqlite::Result<Option<Amount>> {
+    row.get::<_, Option<i64>>(index)?
+        .map(|millionths| {
+            Amount::from_millionths(millionths).map_err(|error| {
+                rusqlite::Error::FromSqlConversionFailure(
+                    index,
+                    rusqlite::types::Type::Integer,
+                    error.to_string().into(),
+                )
+            })
+        })
+        .transpose()
+}
+
+/// The invoices the switch brought, by Koha's `invoiceid`, for `verify-koha` (item 21).
+pub(crate) fn koha_invoices(
+    connection: &Connection,
+) -> Result<BTreeMap<String, FoundInvoice>, StoreError> {
+    let mut statement = connection.prepare(
+        "SELECT k.koha_key, i.number, i.shipped_on, i.billed_on, i.shipping, i.closed_on,
+             (SELECT v.koha_key FROM koha_keys v WHERE v.kind = ?2 AND v.local_id = i.vendor_id),
+             (SELECT f.koha_key FROM koha_keys f
+                  WHERE f.kind = ?3 AND f.local_id = i.shipping_fund_id)
+         FROM koha_keys k JOIN invoices i ON i.id = k.local_id
+         WHERE k.kind = ?1",
+    )?;
+    let rows = statement
+        .query_map(params![INVOICE_KEY, VENDOR_KEY, FUND_KEY], |row| {
+            Ok((
+                row.get::<_, String>(0)?,
+                FoundInvoice {
+                    vendor: row.get(6)?,
+                    invoice: Invoice {
+                        number: row.get(1)?,
+                        shipped_on: day(row, 2)?,
+                        billed_on: day(row, 3)?,
+                        shipping: amount(row, 4)?,
+                    },
+                    closed_on: day(row, 5)?,
+                    shipping_fund: row.get(7)?,
+                },
+            ))
+        })?
+        .collect::<rusqlite::Result<_>>()?;
+    Ok(rows)
+}
+
+/// The adjustments the switch brought, by Koha's `adjustment_id`, for `verify-koha`.
+pub(crate) fn koha_adjustments(
+    connection: &Connection,
+) -> Result<BTreeMap<String, FoundAdjustment>, StoreError> {
+    let mut statement = connection.prepare(
+        "SELECT k.koha_key, a.amount, a.reason, a.note, a.encumber_while_open,
+             (SELECT i.koha_key FROM koha_keys i WHERE i.kind = ?2 AND i.local_id = a.invoice_id),
+             (SELECT f.koha_key FROM koha_keys f WHERE f.kind = ?3 AND f.local_id = a.fund_id)
+         FROM koha_keys k JOIN invoice_adjustments a ON a.id = k.local_id
+         WHERE k.kind = ?1",
+    )?;
+    let rows = statement
+        .query_map(params![ADJUSTMENT_KEY, INVOICE_KEY, FUND_KEY], |row| {
+            Ok((
+                row.get::<_, String>(0)?,
+                FoundAdjustment {
+                    invoice: row.get(5)?,
+                    adjustment: Adjustment {
+                        amount: row.get(1)?,
+                        reason: row.get(2)?,
+                        note: row.get(3)?,
+                        encumber_while_open: row.get(4)?,
+                    },
+                    fund: row.get(6)?,
+                },
+            ))
+        })?
+        .collect::<rusqlite::Result<_>>()?;
+    Ok(rows)
 }
