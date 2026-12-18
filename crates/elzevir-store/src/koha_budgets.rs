@@ -12,10 +12,10 @@ use std::collections::{BTreeMap, BTreeSet};
 use elzevir_app::budgets::BudgetOutput;
 use elzevir_app::commands::WriteRefusal;
 use elzevir_app::koha_migration::{KohaBudget, KohaFund};
-use elzevir_app::koha_verify::FoundFund;
+use elzevir_app::koha_verify::{FoundBudgetCosts, FoundFund};
 use elzevir_domain::acquisitions::amount::Amount;
 use elzevir_domain::acquisitions::budget::{Budget, BudgetId};
-use elzevir_domain::acquisitions::fund::Percent;
+use elzevir_domain::acquisitions::fund::{FundId, FundNode, Percent};
 use rusqlite::{Connection, OptionalExtension, params};
 
 use crate::places::{Coded, by_code};
@@ -254,4 +254,64 @@ pub(crate) fn koha_funds(
 pub(crate) fn staff_logins(connection: &Connection) -> Result<BTreeSet<String>, rusqlite::Error> {
     let mut statement = connection.prepare("SELECT login FROM staff_accounts")?;
     statement.query_map([], |row| row.get(0))?.collect()
+}
+
+/// What each budget charges its funds, with the Koha number of each fund the switch
+/// brought (koha-verification.md, item 30).
+pub(crate) fn koha_fund_costs(
+    connection: &Connection,
+) -> Result<Vec<FoundBudgetCosts>, rusqlite::Error> {
+    let mut budgets = connection.prepare("SELECT id FROM budgets ORDER BY id")?;
+    let budgets: Vec<i64> = budgets
+        .query_map([], |row| row.get(0))?
+        .collect::<Result<_, _>>()?;
+    let mut funds = connection.prepare(
+        "SELECT k.koha_key, f.id, f.parent_id, f.allocated
+         FROM funds f
+         LEFT JOIN koha_keys k ON k.kind = ?2 AND k.local_id = f.id
+         WHERE f.budget_id = ?1
+         ORDER BY f.id",
+    )?;
+    budgets
+        .into_iter()
+        .map(|budget| {
+            let funds = funds
+                .query_map(params![budget, FUND_KEY], |row| {
+                    let allocated = row
+                        .get::<_, Option<i64>>(3)?
+                        .map(Amount::from_millionths)
+                        .transpose()
+                        .map_err(|error| {
+                            rusqlite::Error::FromSqlConversionFailure(
+                                3,
+                                rusqlite::types::Type::Integer,
+                                error.to_string().into(),
+                            )
+                        })?
+                        .unwrap_or_default();
+                    Ok((
+                        row.get(0)?,
+                        FundNode {
+                            id: FundId(row.get(1)?),
+                            parent: row.get::<_, Option<i64>>(2)?.map(FundId),
+                            allocated,
+                        },
+                    ))
+                })?
+                .collect::<Result<_, _>>()?;
+            let lines = crate::order_lines::read_budget_lines(connection, BudgetId(budget))?
+                .into_iter()
+                .map(|line| line.cost)
+                .collect();
+            let invoices = crate::invoice_costs::budget_invoices(connection, BudgetId(budget))?
+                .into_iter()
+                .map(|invoice| invoice.cost)
+                .collect();
+            Ok(FoundBudgetCosts {
+                funds,
+                lines,
+                invoices,
+            })
+        })
+        .collect()
 }

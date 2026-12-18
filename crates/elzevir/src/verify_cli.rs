@@ -6,12 +6,14 @@ use std::fmt::Write as _;
 use std::path::PathBuf;
 
 use clap::Args;
-use elzevir_app::import::koha_sql::read_database_catalog;
+use elzevir_app::import::koha_sql::{DumpError, DumpProblem, read_database_catalog};
 use elzevir_app::koha_migration::plan_with;
+use elzevir_app::koha_prefs::read_preferences;
 use elzevir_app::koha_verify::{
     Cause, OrderCause, OrderPart, SerialCause, SerialPart, Table, TableCheck, Unexplained,
-    currencies, verify,
+    currencies, fund_amounts, koha_fund_values, verify,
 };
+use elzevir_domain::acquisitions::totals::FundValues;
 
 use crate::koha_migration_cli::{circulation_leftover, leftover, open};
 use crate::open_store;
@@ -37,8 +39,7 @@ pub(crate) fn run(args: &VerifyKohaArgs) -> Result<(), String> {
     let loaded = crate::config::load(&args.data_dir)?;
     let zone = loaded.time_zone;
     let today = jiff::Timestamp::now().to_zoned(zone.clone()).date();
-    let dumped =
-        |e: elzevir_app::import::koha_sql::DumpError| format!("{}: {e}", args.dump.display());
+    let dumped = |e: DumpError| format!("{}: {e}", args.dump.display());
     let plan = plan_with(open(&args.dump)?, today, &zone, &loaded.numbers).map_err(dumped)?;
     let dump = read_database_catalog(open(&args.dump)?).map_err(dumped)?;
     let authority_notice = crate::switch_cli::authority_notice(dump.authorities.len());
@@ -47,6 +48,17 @@ pub(crate) fn run(args: &VerifyKohaArgs) -> Result<(), String> {
     let found = data.store.koha_footprint().map_err(|e| e.to_string())?;
     let mut checks = verify(&plan, &catalog, &found);
     checks.push(currencies(&plan, &currency_names, &found));
+    // Koha's figures with the dump's settings, the Elzevir's with its own (item 30). A
+    // dump without preferences sums as Koha does by default.
+    let koha_values = match read_preferences(open(&args.dump)?) {
+        Ok(preferences) => koha_fund_values(&preferences),
+        Err(DumpError {
+            problem: DumpProblem::MissingPreferences,
+            ..
+        }) => FundValues::default(),
+        Err(error) => return Err(dumped(error)),
+    };
+    checks.push(fund_amounts(&plan, &found, koha_values, loaded.fund_values));
     print!("{}", report(&checks));
     if let Some(notice) = authority_notice {
         print!("{notice}");
@@ -100,6 +112,7 @@ const fn names(table: Table) -> (&'static str, &'static str) {
         Table::OrderClaims => ("order line claims", "ordernumber"),
         Table::NoticeTexts => ("notice texts from letters", "letter id"),
         Table::AcquisitionPermissions => ("acquisitions permissions of staff", "borrowernumber"),
+        Table::FundAmounts => ("fund amounts", "budget_id"),
     }
 }
 
@@ -223,6 +236,15 @@ fn serial_cause(why: &SerialCause) -> String {
     }
 }
 
+/// An amount in millionths as a decimal with at least two places.
+fn decimal(millionths: i128) -> String {
+    let sign = if millionths < 0 { "-" } else { "" };
+    let whole = millionths.unsigned_abs() / 1_000_000;
+    let fraction = format!("{:06}", millionths.unsigned_abs() % 1_000_000);
+    let fraction = fraction.trim_end_matches('0');
+    format!("{sign}{whole}.{fraction:0<2}")
+}
+
 fn difference(what: &Unexplained) -> String {
     match what {
         Unexplained::Missing => "not in the Elzevir".to_owned(),
@@ -231,6 +253,11 @@ fn difference(what: &Unexplained) -> String {
             "in the Elzevir, not among what the dump brings".to_owned()
         }
         Unexplained::Field(column) => format!("{column} differs"),
+        Unexplained::Amount(figure, koha, elzevir) => format!(
+            "{figure} is {} in Koha and {} in the Elzevir",
+            decimal(*koha),
+            decimal(*elzevir)
+        ),
         Unexplained::NoNumber => "no 999 $c".to_owned(),
     }
 }
