@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The baskets, basket groups and order lines Koha's own code stored on the oracle
 //! (`tools/koha-parity/orders_switch.pl`), switched and compared by `verify-koha`
-//! (docs/specs/acquisitions/orders.md, items 27 and 28).
+//! (docs/specs/acquisitions/orders.md, items 27 and 28), with the lines' claims
+//! (docs/specs/acquisitions/late-orders.md, items 15 and 16).
 #![expect(
     clippy::unwrap_used,
     clippy::panic,
@@ -15,8 +16,9 @@ use elzevir_app::budgets::BudgetCommand;
 use elzevir_app::commands::{WriteCommand, WriteOutput};
 use elzevir_app::currencies::CurrencyCommand;
 use elzevir_app::koha_migration::{KohaPlan, plan};
-use elzevir_app::koha_verify::{basket_groups, baskets, order_lines};
-use elzevir_app::order_lines::{LineCommand, LineOutput, LinesSwitched};
+use elzevir_app::koha_verify::{basket_groups, baskets, order_claims, order_lines};
+use elzevir_app::late_orders::{ClaimsSwitched, LateOrderCommand, LateOrderOutput, LateOrders};
+use elzevir_app::order_lines::{LineCommand, LineId, LineOutput, LinesSwitched};
 use elzevir_app::vendors::VendorCommand;
 use elzevir_domain::acquisitions::currency::CurrencyCode;
 use elzevir_store::{ElzevirHandler, ElzevirStore, StoreConfig};
@@ -299,4 +301,51 @@ fn each_line_keeps_koha_s_prices_status_and_history() {
             true
         )
     );
+}
+
+/// The claims, after the lines, as the switch sends them.
+fn switch_claims(store: &ElzevirStore, plan: &KohaPlan) -> ClaimsSwitched {
+    match submit(
+        store,
+        WriteCommand::LateOrders(LateOrderCommand::MigrateKoha(
+            plan.order_claims.lines.clone(),
+        )),
+    ) {
+        WriteOutput::LateOrders(LateOrderOutput::Switched(done)) => done,
+        other => panic!("expected the switched claims, got {other:?}"),
+    }
+}
+
+#[test]
+fn each_line_keeps_koha_s_claims_and_verify_koha_finds_no_difference() {
+    let plan = the_plan();
+    assert_eq!(plan.order_claims.unreadable, 0);
+    let (_dir, store, db) = institution(&plan);
+    switch(&store, &plan);
+    let done = switch_claims(&store, &plan);
+    assert_eq!((done.claims, done.lines, done.lines_again), (4, 3, 0));
+    assert!(done.missing.is_empty(), "{:?}", done.missing);
+    // Recorded on 2026-12-18: the dollar line twice, the uncertain one once, and the
+    // moved one, whose claim stays on the cancelled line it left.
+    let day = date(2026, 12, 18);
+    for (koha, claims) in [
+        ("1", vec![day, day]),
+        ("2", vec![day]),
+        ("3", Vec::new()),
+        ("4", vec![day]),
+        ("5", Vec::new()),
+        ("6", Vec::new()),
+    ] {
+        assert_eq!(
+            store.claims_of(LineId(line(&db, koha))).unwrap(),
+            claims,
+            "line {koha}"
+        );
+    }
+    let check = order_claims(&plan, &store.koha_footprint().unwrap());
+    assert_eq!(check.in_dump, check.arrived, "{check:?}");
+    assert_eq!(check.unexplained, [], "{check:?}");
+    // Switching again adds no claim twice.
+    let again = switch_claims(&store, &plan);
+    assert_eq!((again.claims, again.lines, again.lines_again), (0, 0, 3));
 }
