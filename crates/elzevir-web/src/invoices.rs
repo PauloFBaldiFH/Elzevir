@@ -1076,7 +1076,9 @@ async fn press(
             | InvoiceOutput::AdjustmentDeleted(_)
             | InvoiceOutput::ReasonChanged
             | InvoiceOutput::Received(_)
-            | InvoiceOutput::ReceiptUndone(_),
+            | InvoiceOutput::ReceiptUndone(_)
+            | InvoiceOutput::Switched(_)
+            | InvoiceOutput::ReasonsSwitched(_),
         )) => unavailable(),
         Ok(Err(refusal)) => {
             // Show the invoice as it is now, since a refusal is mostly a stale page.
