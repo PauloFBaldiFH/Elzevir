@@ -494,7 +494,7 @@ fn an_ismn_refutes_the_isbn_hypothesis_and_is_proposed_instead() {
         false
     );
     // Music numbers under an ISBN heading fail as ISBNs.
-    let misnamed = format!("isbn{}", &ismns[1..]);
+    let misnamed = ismns.replacen('x', "isbn", 1);
     let c = &inspect("columns-tsv", &misnamed).unwrap()["columns"][0];
     assert_eq!(
         c["candidates"],

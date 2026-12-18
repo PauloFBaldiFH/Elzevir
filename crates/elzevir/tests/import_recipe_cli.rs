@@ -87,6 +87,7 @@ fn staged_member(
     let member = sources.join("obras.csv");
     fs::write(&member, rows).unwrap();
     let header: Vec<&str> = rows.lines().next().unwrap().split(',').collect();
+    let [key, title, identifier]: [&str; 3] = header.try_into().unwrap();
     let output = command(data, "7", "stage-set")
         .args(["--origin", "library"])
         .arg(&member)
@@ -104,9 +105,9 @@ fn staged_member(
             "sha256": manifest.pointer("/members/0/sha256"),
             "reader": "columns-csv",
             "columns": [
-                {"position": 1, "header": header[0]},
-                {"position": 2, "header": header[1]},
-                {"position": 3, "header": header[2]}
+                {"position": 1, "header": key},
+                {"position": 2, "header": title},
+                {"position": 3, "header": identifier}
             ],
             "primary_key": [1]
         }]},
