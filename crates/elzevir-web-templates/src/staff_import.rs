@@ -169,6 +169,10 @@ pub enum ImportView {
     Recipe(Box<RecipeView>),
     /// The review of the next recipe page, or what writing it did.
     RecipeWrite(Box<RecipeWriteView>),
+    /// A recipe for a set captured for patrons, checked and rehearsed.
+    PatronRecipe(Box<PatronRecipeView>),
+    /// The review of the next patron page, or what writing it did.
+    PatronWrite(Box<PatronWriteView>),
     /// Structural counts for a private `PostgreSQL` upload.
     Postgres(Vec<PostgresTable>),
     /// A draft or review page.
@@ -357,6 +361,91 @@ impl RecipeWriteView {
     #[must_use]
     pub fn more(&self) -> bool {
         self.written.is_some() && self.committed < self.total
+    }
+}
+
+/// How a patron recipe picks the branch or the category of each row.
+pub enum PatronChoiceView {
+    /// Not chosen yet.
+    Pending,
+    /// One native id for every row.
+    Fixed(i64),
+    /// A column of the patron member, read through a map of this many
+    /// values; the values themselves are not shown.
+    Mapped(usize, usize),
+}
+
+/// A recipe captured for patrons, rehearsed against its source set (spec
+/// `import-recipe.md`, "Writing patrons", point 12). It holds counts and
+/// decisions, never a cell or a value of a map.
+pub struct PatronRecipeView {
+    /// Root of the class routes, for the forms and navigation.
+    pub root: String,
+    /// Batch ID.
+    pub batch: String,
+    /// Reviewed revision.
+    pub revision: u64,
+    /// Digest of the canonical recipe.
+    pub sha256: String,
+    /// Whether every decision is made.
+    pub complete: bool,
+    /// Whether its patron pages may be written.
+    pub offerable: bool,
+    /// 1-based patron member.
+    pub member: usize,
+    /// Source system of the external ids, once chosen.
+    pub agency: Option<String>,
+    /// Enrolment date of every row, once chosen.
+    pub enrolled: Option<String>,
+    /// The home branch of the rows.
+    pub branch: PatronChoiceView,
+    /// The category of the rows.
+    pub category: PatronChoiceView,
+    /// Position and decision of each column of the patron member.
+    pub decisions: Vec<(usize, String)>,
+    /// Decisions a column can take, for the form's suggestions.
+    pub targets: Vec<&'static str>,
+    /// Translated row count keys and totals.
+    pub counts: Vec<(&'static str, u64)>,
+    /// Translated refusal reason keys and the rows refused for each.
+    pub reasons: Vec<(&'static str, u64)>,
+    /// First refused logical row and the translated key of its reason.
+    pub first_refused: Option<(u64, &'static str)>,
+    /// Canonical recipe, editable and sent back for a new rehearsal.
+    pub canonical: String,
+}
+
+/// The review of one patron page before it is written, or after.
+pub struct PatronWriteView {
+    /// Root of the class routes, for the forms and navigation.
+    pub root: String,
+    /// Batch ID.
+    pub batch: String,
+    /// Reviewed revision.
+    pub revision: u64,
+    /// Canonical recipe, sent back with every confirmation.
+    pub canonical: String,
+    /// Rows written before this page.
+    pub committed: usize,
+    /// Exclusive end of this page.
+    pub end: usize,
+    /// Data rows in the patron member.
+    pub total: usize,
+    /// Translated outcome keys and counts.
+    pub counts: Vec<(&'static str, u64)>,
+    /// Logical rows that are not written, with the translated key of why.
+    pub refused: Vec<(u64, &'static str)>,
+    /// Stamp the confirmation must carry.
+    pub stamp: String,
+    /// Patrons created, once the page is written.
+    pub created: Option<usize>,
+}
+
+impl PatronWriteView {
+    /// Whether another page follows the one just written.
+    #[must_use]
+    pub fn more(&self) -> bool {
+        self.created.is_some() && self.end < self.total
     }
 }
 
