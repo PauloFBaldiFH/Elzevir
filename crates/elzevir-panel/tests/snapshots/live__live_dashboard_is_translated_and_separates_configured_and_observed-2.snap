@@ -3,7 +3,7 @@ source: crates/elzevir-panel/tests/live.rs
 expression: "screen(&panel, \"pt-BR\")"
 ---
   ELZEVIR      Central de administração                                                                Biblioteca de teste  * Em execução
-      Visão geral           Backup             Acesso              Serviço            Versões              Saúde             Ajustes
+     1 Início             2 Saúde            3 Acesso             4 Backup            5 Versões           6 Serviço           7 Ajustes
   Visão geral da instalação
 
    Servidor                          Proteção dos dados                Catálogo local                   Atualizações

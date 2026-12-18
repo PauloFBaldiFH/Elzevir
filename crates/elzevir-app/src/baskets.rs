@@ -98,6 +98,9 @@ pub enum BasketCommand {
     /// Deletes a basket, open or closed, after cancelling each of its lines that is not
     /// cancelled (item 7). Koha: `basket.pl`, `cud-delete`.
     Delete(BasketDeletion),
+    /// Adds Koha's basket groups and baskets, groups first, leaving those an earlier switch
+    /// brought (item 27).
+    MigrateKoha(Box<crate::koha_migration::KohaBasketsBatch>),
 }
 
 /// A basket to delete (item 7).
@@ -137,6 +140,7 @@ impl BasketCommand {
             Self::Reopen { .. } => "acquisitions.reopen_basket",
             Self::RecordOrderMail { .. } => "acquisitions.mail_basket_order",
             Self::Delete(_) => "acquisitions.delete_basket",
+            Self::MigrateKoha(_) => "acquisitions.migrate_koha_baskets",
         }
     }
 }
@@ -155,6 +159,34 @@ pub enum BasketOutput {
     OrderMailed(BasketId),
     /// The basket is gone, its lines cancelled first (item 7).
     Deleted(Box<BasketDeleted>),
+    /// Koha's groups and baskets were written (item 27).
+    Switched(Box<BasketsSwitched>),
+}
+
+/// What writing Koha's basket groups and baskets did (item 27).
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct BasketsSwitched {
+    /// Groups added.
+    pub groups: usize,
+    /// Groups an earlier switch brought, left as they are.
+    pub groups_again: usize,
+    /// Baskets added.
+    pub baskets: usize,
+    /// Baskets an earlier switch brought, left as they are.
+    pub baskets_again: usize,
+    /// Groups whose vendor did not come, by Koha number; left out.
+    pub groups_left: Vec<u64>,
+    /// Baskets whose vendor did not come, by Koha number; left out with their lines.
+    pub baskets_left: Vec<u64>,
+    /// Branches named that did not come, left off.
+    pub branches_missing: usize,
+    /// Contracts named that did not come, left off.
+    pub contracts_missing: usize,
+    /// Creators and users whose staff account is not here, left off.
+    pub staff_missing: usize,
+    /// Baskets that name a group that did not come, of another vendor, or while the
+    /// basket is open, left out of it.
+    pub groups_not_kept: usize,
 }
 
 /// Why a basket write was refused.

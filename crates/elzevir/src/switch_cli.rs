@@ -256,6 +256,9 @@ fn migrate_files(
     let (budgets, budgets_read) = crate::koha_budgets_cli::migrate(store, plan)
         .map_err(|e| format!("budgets and funds: {e}"))?;
     report.push(crate::koha_budgets_cli::report(&budgets, &budgets_read));
+    let (baskets, baskets_read) = crate::koha_baskets_cli::migrate(store, plan)
+        .map_err(|e| format!("baskets and basket groups: {e}"))?;
+    report.push(crate::koha_baskets_cli::report(&baskets, &baskets_read));
 
     let (suggestions, suggestions_read) = crate::koha_suggestions_cli::migrate(store, plan)
         .map_err(|e| format!("purchase suggestions: {e}"))?;

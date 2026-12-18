@@ -24,6 +24,7 @@ use crate::patrons::{
 
 mod accounts;
 mod attributes;
+mod baskets;
 mod budgets;
 mod calendar;
 mod card_batches;
@@ -38,6 +39,7 @@ mod dump;
 mod ended_holds;
 mod guarantors;
 mod history;
+mod invoices;
 mod item_statuses;
 mod label_batches;
 mod label_layouts;
@@ -64,6 +66,10 @@ pub use attributes::{
     SETTINGS_NOT_KEPT, VALUES_PER_COMMAND, ValueLeftover,
 };
 
+pub use baskets::{
+    BasketLeftOut, BasketsRead, KohaBasket, KohaBasketGroup, KohaBasketGroupRow, KohaBasketRow,
+    KohaBasketsBatch,
+};
 pub use budgets::{
     BudgetLeftOut, BudgetsRead, FundLeftOut, KohaBudget, KohaBudgetRow, KohaBudgetsBatch, KohaFund,
     KohaFundRow,
@@ -107,6 +113,10 @@ pub use guarantors::{
     KohaOutsideGuarantor, LINKS_PER_COMMAND, LinkLeftover,
 };
 pub use history::{KohaHistoryBatch, KohaHistoryMigrated, KohaReturnedLoan, RETURNED_PER_COMMAND};
+pub use invoices::{
+    InvoiceLeftOut, InvoicesRead, KohaAdjustmentRow, KohaInvoice, KohaInvoiceAdjustment,
+    KohaInvoiceRow, KohaInvoiceRows, KohaInvoicesBatch,
+};
 pub use item_statuses::{
     KohaStatusDates, KohaStatusName, KohaStatusesBatch, KohaStatusesMigrated,
     STATUS_DATES_PER_COMMAND, numbered_label,
@@ -546,8 +556,14 @@ pub struct KohaPlan {
     pub vendors: Vec<KohaVendorRow>,
     /// The rows of `aqcontacts`, by Koha number.
     pub vendor_contacts: Vec<KohaContactRow>,
+    /// The rows of `aqbasket`, by Koha number (orders.md, item 27).
+    pub baskets: Vec<KohaBasketRow>,
+    /// The rows of `aqbasketgroups`, by Koha number.
+    pub basket_groups: Vec<KohaBasketGroupRow>,
     /// The vendors' aliases and the authorised values they name (vendors.md, item 25).
     pub vendor_extras: KohaVendorExtras,
+    /// The rows of `aqinvoices` and `aqinvoice_adjustments` (receiving.md, item 21).
+    pub invoices: KohaInvoiceRows,
     /// The lists that come, by Koha number (lists.md, items 30 to 35).
     pub lists: Vec<KohaList>,
     /// What reading the lists fitted or left out (lists.md, item 36).
@@ -690,6 +706,8 @@ pub fn plan_with(
     currencies::read(&tables.rows, &mut plan);
     budgets::read(&tables.rows, &mut plan);
     vendors::read(&tables.rows, &mut plan);
+    invoices::read(&tables.rows, &mut plan);
+    baskets::read(&tables.rows, &mut plan);
     lists::read(&tables.rows, zone, &mut plan);
     print_settings::read(&tables.rows, &mut plan);
     label_layouts::read(&tables.rows, &mut plan);

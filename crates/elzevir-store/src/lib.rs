@@ -126,6 +126,7 @@ mod koha_accounts;
 mod koha_addresses;
 mod koha_attributes;
 mod koha_auto_renewals;
+mod koha_baskets;
 mod koha_budgets;
 mod koha_calendar;
 mod koha_card_batches;

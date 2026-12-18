@@ -714,3 +714,105 @@ values, because it only weighs how likely the column is to hold ISMNs.
 
 A recipe drafted under `identifiers-4` is refused as made by another engine
 and has to be drafted again.
+
+### Definition `identifiers-6`
+
+Definition `identifiers-6` keeps every weight, threshold, veto and
+personal-data rule of `identifiers-5` and makes the Library of Congress
+Control Number a destination, `Instance.catalog.lccn`. Paulo decided on
+2026-12-18 that a stored LCCN is kept as the source gives it, without a
+check, like ISMN ([import recipe](import-recipe.md#document)).
+
+An LCCN has an optional prefix of one to three letters, a year of two
+digits (to 2000) or four digits (from 2001) and a serial number of six
+digits ([LCCN namespace](https://www.loc.gov/marc/lccn-namespace.html)).
+It has no check digit, so its values prove much less than an ISBN, an ISSN
+or an ISMN, and an eight- or ten-digit inventory number looks the same.
+The definition therefore lets only a label propose LCCN.
+
+- A label names LCCN when, trimmed, in ASCII lower case and without
+  spaces, hyphens, underscores and dots, it is `lccn`. It sets
+  `header_target` to `Instance.catalog.lccn`. As for ISMN, the label is
+  read directly and the header thesaurus does not change.
+- A cell reads as an LCCN when, after the namespace normalization, it is
+  zero to three ASCII letters followed by eight digits, or by ten digits
+  whose first four are a year from 2001 to 2099. The normalization removes
+  blanks, drops a `/` and everything after it, and, when a hyphen is left,
+  removes it and pads the digits after it to six with leading zeros; at
+  most six digits may follow the hyphen. `valid_lccns` counts those cells.
+- Values never add LCCN as a candidate, and no LCCN hypothesis is built for
+  a column whose label does not name LCCN. Unlabelled columns therefore
+  keep the output of `identifiers-5`.
+- Under an LCCN label the hypothesis has the heading and one value feature:
+
+| Value | m | u | Centibits |
+|---|---|---|---|
+| `heading` names LCCN | 9/10 | 1/50 | +549 |
+| `lccn_hyphenated`, per distinct value | 1/2 | 1/10 | +232 |
+
+- `lccn_hyphenated` counts distinct normalized values first written with
+  a two-digit year, a hyphen and three to six digits, such as `79-12345`.
+  A four-digit year with a hyphen counts as a valid LCCN but carries no
+  weight, because year ranges such as `2003-2005` have the same shape.
+  Plain digits carry no weight either: inventory numbers look the same.
+  Up to 16 distinct values carry weight.
+- With the heading, four distinct hyphenated values score 1052 and pass
+  the threshold; three score 820 and do not. The column is `likely` when
+  LCCN is its only candidate, no other column claims it, at least half of
+  the rows are filled, every filled cell reads as an LCCN and the
+  hypothesis passes. Plain-digit LCCNs under the label stay `ambiguous`,
+  so the operator confirms the column.
+- A column whose label names LCCN and holds no cell that reads as an LCCN
+  is `incompatible`, a warning as for the other schemes.
+
+A recipe drafted under `identifiers-5` is refused as made by another engine
+and has to be drafted again.
+
+### Definition `identifiers-7`
+
+Definition `identifiers-7` keeps every weight, threshold, veto and
+personal-data rule of `identifiers-6` and makes the EAN a destination,
+`Instance.catalog.ean`, for the article numbers printed on CDs, DVDs, games
+and other material without an ISBN. Paulo decided on 2026-12-18 that a
+stored EAN is kept as the source gives it, without a check, like ISMN and
+LCCN ([import recipe](import-recipe.md#document)). The detector still checks
+values, because it only weighs how likely the column is to hold EANs.
+
+- An EAN-13 is 13 digits, with optional hyphens or spaces, whose EAN-13
+  check digit passes. A value that starts with `978` or `979` is an ISBN
+  or an ISMN, never an EAN here, so the EAN reader ignores it whether its
+  check digit passes or not. EAN-8 and UPC-A are not read.
+- A failing spelling is a 13-digit value outside `978` and `979` whose
+  check digit fails.
+- The heading feature applies when the label, trimmed, in ASCII lower case
+  and without spaces, hyphens, underscores and dots, is `ean` or `ean13`.
+  It sets `header_target` to `Instance.catalog.ean`. The label is read
+  directly, so the header thesaurus does not change.
+- `valid_eans` counts the cells that read as a valid EAN-13. Like LCCN,
+  values alone never propose EAN and its hypothesis exists only under a
+  heading that names it: retail barcodes and the EAN-13 labels many
+  libraries print for their copies pass the same check digit, and the
+  retail barcode column of the [detector rates](../../evidence/import-v4/detector-rates.md)
+  must stay below `likely`.
+
+| Value | m | u | Centibits |
+|---|---|---|---|
+| `heading` names EAN | 9/10 | 1/50 | +549 |
+| `ean13_check_digit`, per distinct value | 99/100 | 1/20 | +431 |
+| `invalid_check_digit`, per distinct spelling | 1/100 | 10/11 | −651 |
+
+- u for a valid EAN is five times the u of an ISBN-13: nothing but the
+  check digit constrains an EAN, and a local 13-digit code passes it one
+  time in ten. A heading and two distinct values score 986 and fall short;
+  a heading and three score 1417. Up to 16 distinct values and 16 distinct
+  failing spellings carry weight.
+- The assessment follows LCCN: `likely` when the heading names EAN, no
+  other candidate or column claims it, at least half of the rows are
+  filled, every filled cell is a valid EAN-13 and the hypothesis passes. A
+  column whose label names EAN and holds no valid EAN-13 is
+  `incompatible`, a warning.
+- `Scheme::recognize` never reads a cell as an EAN, so an item barcode
+  column keeps its own heading as the first candidate.
+
+A recipe drafted under `identifiers-6` is refused as made by another engine
+and has to be drafted again.

@@ -45,6 +45,7 @@ enum Template {
     WorkSubjects,
     WorkLanguages,
     WorkRelations,
+    InstanceIdentifiers,
     Subjects,
     Agents,
     OwningBranch,
@@ -177,6 +178,10 @@ pub(super) async fn open(
             without_children_template(t.get("studio-template-works"), Works)
         }
         Template::WorkSubjects => all(InventorySource::WorkSubjects, "studio-template-assignments"),
+        Template::InstanceIdentifiers => all(
+            InventorySource::InstanceIdentifiers,
+            "studio-template-identifiers",
+        ),
         Template::WorkRelations => all(InventorySource::WorkRelations, "studio-template-relations"),
         Template::WorkLanguages => all(InventorySource::WorkLanguages, "studio-template-languages"),
         Template::Subjects => all(InventorySource::Subjects, "studio-template-subjects"),

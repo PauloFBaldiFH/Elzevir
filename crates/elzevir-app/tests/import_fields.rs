@@ -145,3 +145,37 @@ fn an_ismn_choice_takes_every_value_as_given_without_widening_sheet_profiles() {
             .any(|target| target == "Instance.catalog.ismn")
     );
 }
+
+#[test]
+fn an_ean_choice_takes_every_value_as_given_without_widening_sheet_profiles() {
+    // A valid EAN-13, one with spaces, a failing check digit and plain text:
+    // the destination checks none of them (Paulo, 2026-12-18).
+    let data = "title,ean\nA,4006381333931\nB,4 006381 333931\nC,4006381333932\nD,no barcode\n";
+    let mut plan = review(data, None, "a").unwrap()["fields"]["plan"].clone();
+    plan["targets"] = json!(["Work.title", "Instance.catalog.ean"]);
+    let result = review(data, Some(&plan), "a").unwrap();
+    assert_eq!(result["fields"]["status"], "checked");
+    assert_eq!(result["fields"]["valid"], 4);
+    assert!(
+        !elzevir_app::import::sheet::mapping_targets()
+            .iter()
+            .any(|target| target == "Instance.catalog.ean")
+    );
+}
+
+#[test]
+fn an_lccn_choice_takes_every_value_as_given_without_widening_sheet_profiles() {
+    // A hyphenated LCCN, a modern one, one with a revision note and plain
+    // text: the destination checks none of them (Paulo, 2026-12-18).
+    let data = "title,lccn\nA,79-12345\nB,2001000002\nC,63-2345//r86\nD,see note\n";
+    let mut plan = review(data, None, "a").unwrap()["fields"]["plan"].clone();
+    plan["targets"] = json!(["Work.title", "Instance.catalog.lccn"]);
+    let result = review(data, Some(&plan), "a").unwrap();
+    assert_eq!(result["fields"]["status"], "checked");
+    assert_eq!(result["fields"]["valid"], 4);
+    assert!(
+        !elzevir_app::import::sheet::mapping_targets()
+            .iter()
+            .any(|target| target == "Instance.catalog.lccn")
+    );
+}

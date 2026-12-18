@@ -744,3 +744,21 @@ No live credentials or external inference were used. Production TLS,
 application ports, provider limits and the writer remain unchanged.
 The browser failure, server isolation and successful simulated reading
 are separate tests. Live provider quality and costs remain unverified.
+
+### IA13b staff help across session changes
+
+IA13a (#1201) merged at `857d27f61` with all seven Main jobs passing.
+Rechecked main at `8b97555b3` while Main was queued. Import, acquisitions,
+panel, search facets and Studio work use separate paths.
+
+The [staff dialog](../specs/interface/contextual-help.md#session-changes-in-an-open-dialog-ia13b)
+now discards its request and links when either guided mode detects loss
+of access. The existing Chromium staff smoke test opens a second tab,
+exercises a mismatched token and signs out in the first tab. It also
+checks keyboard recovery, simulated service failure and unexpected link
+destinations. Server authorization, public search, report execution and
+the catalog editor keep their existing contracts.
+
+The dialog learns of a session change on the next server check. It does
+not monitor other tabs or erase already opened public pages. No provider
+or conversation storage is involved.
