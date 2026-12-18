@@ -38,6 +38,8 @@ pub use joint_catalog::{
 };
 mod recipe_catalog;
 pub use recipe_catalog::review_recipe_page;
+mod recipe_patrons;
+pub use recipe_patrons::review_recipe_patron_page;
 mod ai_settings;
 mod authority_matching;
 mod authority_occurrences;
