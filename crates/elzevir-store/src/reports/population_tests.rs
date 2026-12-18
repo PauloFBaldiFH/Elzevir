@@ -33,6 +33,13 @@ fn works_and_instances_preserve_empty_entities_and_match_the_catalog() {
          "SELECT w.id,w.hub_id,count(DISTINCT n.id),count(i.id),count(CASE WHEN i.withdrawn<>0 THEN 1 END),count(i.id)>0
           FROM works w LEFT JOIN instances n ON n.work_id=w.id LEFT JOIN items i ON i.instance_id=n.id GROUP BY w.id ORDER BY w.id",
          vec![7, 9]),
+        (InventorySource::InstanceHoldings,
+         "SELECT n.id,n.work_id,w.hub_id,
+          (SELECT count(*) FROM items WHERE instance_id=n.id),
+          (SELECT count(*) FROM items WHERE instance_id=n.id AND withdrawn<>0),
+          EXISTS(SELECT 1 FROM items WHERE instance_id=n.id)
+          FROM instances n JOIN works w ON w.id=n.work_id ORDER BY n.id",
+         vec![30, 40]),
         (InventorySource::Instances,
          "SELECT n.id,n.work_id,w.hub_id,count(i.id)>0 FROM instances n JOIN works w ON n.work_id=w.id
           LEFT JOIN items i ON i.instance_id=n.id GROUP BY n.id ORDER BY n.id",
@@ -81,6 +88,11 @@ fn works_and_instances_preserve_empty_entities_and_match_the_catalog() {
         assert!(studio::preview(&rows, &sql, 2).unwrap().rows.is_empty());
     }
     for denied in [
+        "SELECT item_count FROM instances_v1",
+        "SELECT instance_count FROM instance_holdings_v1",
+        "SELECT item_id FROM instance_holdings_v1",
+        "SELECT withdrawn FROM instance_holdings_v1",
+        "SELECT work_id FROM instance_holdings_v1 WHERE has_instance_with_identifier_kind(work_id,1)",
         "SELECT instance_count FROM works_v1",
         "SELECT item_id FROM work_holdings_v1",
         "SELECT instance_id FROM work_holdings_v1",
@@ -98,9 +110,8 @@ fn works_and_instances_preserve_empty_entities_and_match_the_catalog() {
     }
 }
 
-#[test]
-fn work_holdings_count_all_descendants_once_even_when_one_edition_matches() {
-    let mut db = Connection::open_in_memory().unwrap();
+fn holdings_fixture() -> Connection {
+    let db = Connection::open_in_memory().unwrap();
     db.execute_batch(
         "CREATE TABLE works(id INTEGER PRIMARY KEY, hub_id);
          CREATE TABLE instances(id INTEGER PRIMARY KEY,work_id);
@@ -114,6 +125,55 @@ fn work_holdings_count_all_descendants_once_even_when_one_edition_matches() {
          INSERT INTO work_subjects VALUES(5,7),(5,7),(9,7);",
     )
     .unwrap();
+    db
+}
+
+#[test]
+fn instance_holdings_keep_counts_and_identifiers_on_the_same_instance() {
+    let mut db = holdings_fixture();
+    let sql = "SELECT instance_id,work_id,item_count,withdrawn_count FROM instance_holdings_v1
+        WHERE has_any_subject(work_id,7) AND has_any_identifier_kind(instance_id,:value) ORDER BY instance_id";
+    let blocks = Definition::try_from_sql(sql).unwrap();
+    assert_eq!(blocks.version, 14);
+    let plan = studio::query_plan(sql).unwrap();
+    // Instance 1 has two ISBNs. Its sibling has a DOI and a withdrawn Item.
+    for (kind, expected) in [(1, [1, 5, 2, 1]), (6, [2, 5, 1, 1])] {
+        let selected = [expected.map(|n| Some(Cell::Integer(n))).to_vec()];
+        let sample = plan.sample(&db, None, kind).unwrap();
+        assert_eq!(
+            studio::run_sample(sample, sql, kind, &plan).unwrap().rows,
+            selected
+        );
+        studio::visit_snapshot(&mut db, &blocks, kind, &mut |page, last| {
+            assert!(last);
+            assert_eq!(page.rows, selected);
+            Ok(())
+        })
+        .unwrap();
+    }
+    let rows = studio::sample_after(&db, InventorySource::InstanceHoldings, None).unwrap();
+    let totals = studio::preview(
+        &rows,
+        "SELECT work_id,count(*),sum(item_count),sum(withdrawn_count)
+         FROM instance_holdings_v1 GROUP BY work_id ORDER BY work_id",
+        0,
+    )
+    .unwrap();
+    let works = studio::sample_after(&db, InventorySource::WorkHoldings, None).unwrap();
+    let reference = studio::preview(
+        &works,
+        "SELECT work_id,instance_count,item_count,withdrawn_count
+         FROM work_holdings_v1 WHERE instance_count>0 ORDER BY work_id",
+        0,
+    )
+    .unwrap();
+    assert_eq!(totals.rows.len(), 3);
+    assert_eq!(totals.rows, reference.rows);
+}
+
+#[test]
+fn work_holdings_count_all_descendants_once_even_when_one_edition_matches() {
+    let mut db = holdings_fixture();
     let sql="SELECT work_id,instance_count,item_count,withdrawn_count,has_items FROM work_holdings_v1
         WHERE has_any_subject(work_id,7) AND has_instance_with_identifier_kind(work_id,:value) ORDER BY work_id";
     let blocks = Definition::try_from_sql(sql).unwrap();
@@ -196,6 +256,13 @@ fn population_export_crosses_an_empty_sample_using_its_own_row_key() {
             Some(Cell::Integer(1)),
         ),
         ("works_v1", "work_id", "hub_id", "has_items", None),
+        (
+            "instance_holdings_v1",
+            "instance_id",
+            "withdrawn_count",
+            "item_count",
+            Some(Cell::Integer(0)),
+        ),
         ("instances_v1", "instance_id", "hub_id", "has_items", None),
         (
             "subjects_v1",

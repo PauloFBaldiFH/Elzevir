@@ -264,11 +264,13 @@ pub enum InventorySource {
     InstanceIdentifiers = 12,
     /// One row per Work with exact totals across all its Instances.
     WorkHoldings = 13,
+    /// One row per Instance with exact Item totals, including empty Instances.
+    InstanceHoldings = 14,
 }
 
 impl InventorySource {
     /// Published sources understood by the SQL and block editors.
-    pub const ALL: [Self; 13] = [
+    pub const ALL: [Self; 14] = [
         Self::Inventory,
         Self::Bibliographic,
         Self::Works,
@@ -282,6 +284,7 @@ impl InventorySource {
         Self::WorkRelations,
         Self::InstanceIdentifiers,
         Self::WorkHoldings,
+        Self::InstanceHoldings,
     ];
 
     /// Source used by a saved block definition.
@@ -301,6 +304,7 @@ impl InventorySource {
             11 => Some(Self::WorkRelations),
             12 => Some(Self::InstanceIdentifiers),
             13 => Some(Self::WorkHoldings),
+            14 => Some(Self::InstanceHoldings),
             _ => None,
         }
     }
@@ -322,6 +326,7 @@ impl InventorySource {
             Self::WorkRelations => "work_relations_v1",
             Self::InstanceIdentifiers => "instance_identifiers_v1",
             Self::WorkHoldings => "work_holdings_v1",
+            Self::InstanceHoldings => "instance_holdings_v1",
         }
     }
 
@@ -346,7 +351,7 @@ impl InventorySource {
             Self::WorkRelations => &[Field::WorkId, Field::RelationPosition],
             Self::InstanceIdentifiers => &[Field::InstanceId, Field::IdentifierPosition],
             Self::Agents => &[Field::AgentId],
-            Self::Instances => &[Field::InstanceId],
+            Self::Instances | Self::InstanceHoldings => &[Field::InstanceId],
             Self::Contributions => &[Field::WorkId, Field::ContributionPosition],
         }
     }
@@ -366,7 +371,9 @@ impl InventorySource {
     pub const fn count_dimension(self) -> Field {
         match self {
             Self::Inventory | Self::Bibliographic => Field::Withdrawn,
-            Self::Works | Self::WorkHoldings | Self::Instances => Field::HasItems,
+            Self::Works | Self::WorkHoldings | Self::Instances | Self::InstanceHoldings => {
+                Field::HasItems
+            }
             Self::Contributions => Field::IsPrimary,
             Self::Agents => Field::HasContributions,
             Self::Hubs => Field::HasWorks,
@@ -391,7 +398,11 @@ impl InventorySource {
         if relation == Membership::InstanceWithIdentifierKind {
             return work;
         }
-        (work || matches!(self, Self::Instances | Self::Bibliographic))
+        (work
+            || matches!(
+                self,
+                Self::Instances | Self::InstanceHoldings | Self::Bibliographic
+            ))
             && self.fields().contains(&relation.parent())
     }
 
@@ -456,6 +467,14 @@ impl InventorySource {
             Self::Works => &[Field::WorkId, Field::HubId, Field::HasItems],
             Self::Hubs => &[Field::HubId, Field::HasWorks],
             Self::Agents => &[Field::AgentId, Field::AgentKind, Field::HasContributions],
+            Self::InstanceHoldings => &[
+                Field::InstanceId,
+                Field::WorkId,
+                Field::HubId,
+                Field::ItemCount,
+                Field::WithdrawnCount,
+                Field::HasItems,
+            ],
             Self::Instances => &[
                 Field::InstanceId,
                 Field::WorkId,
@@ -545,9 +564,9 @@ pub enum Field {
     HubId,
     /// All Instances of the Work, including those without Items.
     InstanceCount,
-    /// Items on any Instance of the Work, including withdrawn Items.
+    /// Items belonging to the selected Work or Instance, including withdrawn Items.
     ItemCount,
-    /// Items of the Work with a nonzero withdrawal flag.
+    /// Items in the total with a nonzero withdrawal flag.
     WithdrawnCount,
     /// One if any Item belongs to this entity, including withdrawn Items.
     HasItems,

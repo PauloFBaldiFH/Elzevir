@@ -115,6 +115,7 @@ fn benchmark_mode() -> Option<String> {
             "--bibliographic"
                 | "--works"
                 | "--work-holdings"
+                | "--instance-holdings"
                 | "--instances"
                 | "--contributions"
                 | "--subjects"
@@ -144,6 +145,9 @@ fn preview_query(mode: Option<&str>) -> &'static str {
         Some("--hubs") => "SELECT has_works, count(*) FROM hubs_v1 GROUP BY has_works",
         Some("--catalog-subjects") => {
             "SELECT has_assignments, count(*) FROM subjects_v1 GROUP BY has_assignments"
+        }
+        Some("--instance-holdings") => {
+            "SELECT has_items, count(*), sum(item_count), sum(withdrawn_count) FROM instance_holdings_v1 GROUP BY has_items"
         }
         Some("--work-holdings") => {
             "SELECT has_items, count(*), sum(instance_count), sum(item_count), sum(withdrawn_count) FROM work_holdings_v1 GROUP BY has_items"
@@ -266,6 +270,7 @@ fn populate_filter_works(db: &Connection, mode: Option<&str>, items: i64) -> rus
         Some(
             "--works"
                 | "--work-holdings"
+                | "--instance-holdings"
                 | "--instances"
                 | "--subjects"
                 | "--language-filter"

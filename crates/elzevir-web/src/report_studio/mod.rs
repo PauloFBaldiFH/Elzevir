@@ -580,6 +580,7 @@ impl Input {
             InventorySource::WorkLanguages => "studio-language-grain",
             InventorySource::Subjects => "studio-subject-grain",
             InventorySource::WorkHoldings => "studio-holdings-grain",
+            InventorySource::InstanceHoldings => "studio-instance-holdings-grain",
             InventorySource::Works => "studio-work-grain",
             InventorySource::Instances => "studio-instance-grain",
             InventorySource::Contributions => "studio-contribution-grain",

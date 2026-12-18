@@ -132,23 +132,27 @@ fn allowed_function(name: &str) -> bool {
         .any(|allowed| name.eq_ignore_ascii_case(allowed))
 }
 
-/// One fixed read, complete before creating the isolated connection. The sentinel
-/// distinguishes an exact 1,000-row population from a sample.
-pub(super) fn sample_after(
-    db: &Connection,
-    source: InventorySource,
-    after: Option<PageCursor>,
-) -> Result<Vec<SourceRow>> {
+fn sample_sql(source: InventorySource, has_cursor: bool) -> Result<String> {
+    let mut group = "";
+    let holdings;
     let projection = match source {
         InventorySource::Inventory => "SELECT e.id, e.instance_id, e.home_branch, e.holding_branch, e.withdrawn != 0 FROM items e",
         InventorySource::Bibliographic => "SELECT e.id, e.instance_id, e.home_branch, e.holding_branch, e.withdrawn != 0, n.work_id, w.hub_id
             FROM items e JOIN instances n ON n.id=e.instance_id JOIN works w ON w.id=n.work_id",
-        // Count Instances separately so multiple Items cannot inflate their total.
-        InventorySource::WorkHoldings => "SELECT e.id, e.hub_id,
-            (SELECT count(*) FROM instances n WHERE n.work_id=e.id),
-            count(i.id), count(i.id) FILTER (WHERE i.withdrawn != 0), count(i.id)>0
-            FROM works e LEFT JOIN instances n ON n.work_id=e.id
-            LEFT JOIN items i ON i.instance_id=n.id",
+        InventorySource::WorkHoldings | InventorySource::InstanceHoldings => {
+            let (keys, path) = if source == InventorySource::WorkHoldings {
+                // Count Instances separately so multiple Items cannot inflate their total.
+                ("e.id, e.hub_id, (SELECT count(*) FROM instances n WHERE n.work_id=e.id)",
+                 "works e LEFT JOIN instances n ON n.work_id=e.id LEFT JOIN items i ON i.instance_id=n.id")
+            } else {
+                ("e.id, e.work_id, w.hub_id",
+                 "instances e JOIN works w ON w.id=e.work_id LEFT JOIN items i ON i.instance_id=e.id")
+            };
+            group = " GROUP BY e.id";
+            holdings = format!("SELECT {keys}, count(i.id),
+                count(i.id) FILTER (WHERE i.withdrawn != 0), count(i.id)>0 FROM {path}");
+            holdings.as_str()
+        }
         InventorySource::Works => "SELECT e.id, e.hub_id, EXISTS(
             SELECT 1 FROM instances n JOIN items i ON i.instance_id=n.id WHERE n.work_id=e.id)
             FROM works e",
@@ -190,15 +194,20 @@ pub(super) fn sample_after(
         [_] => ("e.id", " WHERE e.id > ?"),
         _ => return Err(Error::InvalidQuery),
     };
-    let range = if after.is_some() { seek } else { "" };
-    let group = if source == InventorySource::WorkHoldings {
-        " GROUP BY e.id"
-    } else {
-        ""
-    };
-    let mut stmt = db.prepare(&format!(
+    let range = if has_cursor { seek } else { "" };
+    Ok(format!(
         "{projection}{range}{group} ORDER BY {order} LIMIT 1001"
-    ))?;
+    ))
+}
+
+/// One fixed read, complete before creating the isolated connection. The sentinel
+/// distinguishes an exact 1,000-row population from a sample.
+pub(super) fn sample_after(
+    db: &Connection,
+    source: InventorySource,
+    after: Option<PageCursor>,
+) -> Result<Vec<SourceRow>> {
+    let mut stmt = db.prepare(&sample_sql(source, after.is_some())?)?;
     let cursor = after
         .into_iter()
         .flat_map(|cursor| std::iter::once(cursor.id).chain(cursor.position));
