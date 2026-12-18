@@ -81,6 +81,8 @@ const fn names(table: Table) -> (&'static str, &'static str) {
         Table::Funds => ("funds", "budget_id"),
         Table::Vendors => ("vendors", "id"),
         Table::Contracts => ("vendor contracts", "contractnumber"),
+        Table::Invoices => ("invoices", "invoiceid"),
+        Table::InvoiceAdjustments => ("invoice adjustments", "adjustment_id"),
         Table::Frequencies => ("serial frequencies", "id"),
         Table::Patterns => ("numbering patterns", "id"),
         Table::Subscriptions => ("serial subscriptions", "subscriptionid"),
@@ -136,6 +138,7 @@ fn cause(cause: &Cause) -> String {
         }
         Cause::ContractWithoutDays => "a contract without a start or end day".to_owned(),
         Cause::VendorLeftOut => "its vendor did not come".to_owned(),
+        Cause::Invoice(why) => crate::koha_invoices_cli::leftover(*why).to_owned(),
         Cause::Serial(why) => serial_cause(why),
     }
 }
