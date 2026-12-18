@@ -5,7 +5,7 @@ pub mod clues;
 
 use crate::advanced_search::{Mode, Operator, Row, RowField, Rows};
 use crate::opac::MAX_QUERY_CHARS;
-use crate::search::YearRange;
+use crate::search::{YEARS, YearRange};
 
 /// Conditions to inspect before opening an ordinary advanced search.
 #[derive(Debug, PartialEq, Eq)]
@@ -84,16 +84,39 @@ fn field(prefix: &str, first: bool) -> Option<RowField> {
     }
 }
 
+// Check the original year before shifting a strict bound into the inclusive OPAC range.
+fn bound(text: &str, offset: i16) -> Option<u16> {
+    let year = YearRange::parse(Some(text), None)?.from?;
+    let included = year.checked_add_signed(offset)?;
+    YEARS.contains(&included).then_some(included)
+}
+
 fn period(suffix: &str) -> Option<YearRange> {
     let words: Vec<_> = suffix.split_whitespace().collect();
-    let (start, end) = match words.as_slice() {
-        ["in" | "em", year] => (*year, *year),
-        ["between", start, "and", end] | ["entre", start, "e", end] => (*start, *end),
+    let (from, to) = match words.as_slice() {
+        ["in" | "em", year] => {
+            let year = bound(year, 0)?;
+            (Some(year), Some(year))
+        }
+        ["between", start, "and", end] | ["entre", start, "e", end] => {
+            // A proposal cannot swap reversed bounds or drop a malformed endpoint.
+            let (start, end) = (bound(start, 0)?, bound(end, 0)?);
+            if start > end {
+                return None;
+            }
+            (Some(start), Some(end))
+        }
+        ["since" | "from" | "desde", year] | ["a", "partir", "de", year] => {
+            (Some(bound(year, 0)?), None)
+        }
+        ["through" | "até" | "ate", year] | ["up", "to", year] => (None, Some(bound(year, 0)?)),
+        ["after" | "após" | "apos", year] | ["depois", "de", year] => {
+            (Some(bound(year, 1)?), None)
+        }
+        ["before", year] | ["antes", "de", year] => (None, Some(bound(year, -1)?)),
         _ => return None,
     };
-    // Manual input can discard invalid endpoints or swap them. A proposal must preserve both.
-    let years = YearRange::parse(Some(start), Some(end))?;
-    (years.from?.to_string() == start && years.to?.to_string() == end).then_some(years)
+    Some(YearRange { from, to })
 }
 
 #[cfg(test)]
@@ -137,7 +160,7 @@ mod tests {
             ("antes de 1998", None, Some(1997)),
         ] {
             let text = format!(r#"titled "Before 2000" by "Mira" {suffix}"#);
-            let plan = interpret(&text).unwrap_or_else(|| panic!("refused {suffix}"));
+            let plan = interpret(&text).unwrap();
             assert_eq!(plan.rows.first.text, "Before 2000");
             assert_eq!(plan.rows.later.len(), 1);
             assert_eq!(plan.years, Some(YearRange { from, to }), "{suffix}");

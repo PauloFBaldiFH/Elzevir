@@ -4,10 +4,11 @@
 Translate explicit one-sided publication year requests in English and Brazilian Portuguese into the same public filters as manual advanced search.
 
 ## Done
+943db003d added the specification, failing cases and fuzz target. All four application tests now pass.
 4caf596c3 opened draft #1250. Verified #1247 (b2b6262dc) passed all Main checks. Checked main at aa036d506. No overlap with #1249 or #241. The interpreter feeds the existing contextual help preview and the public search integration test.
 
 ## Next
-Implement in the interpreter, and check the preview and Tantivy results.
+Check the preview and Tantivy results.
 
 ## Decisions
 Keep the existing Discovery and YearRange contracts, catalog limits, staff-only preview and OPAC URL builder. Refuse ambiguous or unrepresentable requests. No provider calls or new permissions.
