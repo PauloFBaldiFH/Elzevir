@@ -379,6 +379,21 @@ pub(crate) async fn list(
         tab,
         rows,
         total: in_tab.len(),
+        closure_branches: if tab == ContentTab::News
+            && state.calendar.is_some()
+            && session.identity.can(Permission::Administration)
+        {
+            branches
+                .iter()
+                .map(|branch| ContentChoice {
+                    value: branch.id.0.to_string(),
+                    label: branch.name.clone(),
+                    selected: false,
+                })
+                .collect()
+        } else {
+            Vec::new()
+        },
         words: params.q.trim().to_owned(),
         show_expired: params.expiradas.is_some(),
         notice: list_notice(t, params.feito.as_deref()),
@@ -596,6 +611,17 @@ struct Subject {
 }
 
 impl Subject {
+    fn heading_key(self) -> &'static str {
+        match (self.kind, self.id.is_some()) {
+            (ContentKind::News, false) => "contents-new-news-title",
+            (ContentKind::News, true) => "contents-edit-news-title",
+            (ContentKind::Page, false) => "contents-new-page-title",
+            (ContentKind::Page, true) => "contents-edit-page-title",
+            (ContentKind::Block, false) => "contents-new-block-title",
+            (ContentKind::Block, true) => "contents-edit-block-title",
+        }
+    }
+
     fn of(content: &Content) -> Self {
         let state = match content.draft.dates {
             ContentDates::Page { state, .. } => state,
@@ -648,6 +674,8 @@ fn reach(t: &I18n, subject: Subject, fields: &ContentFields, prefix: &str) -> Ve
 /// What the form says above its fields.
 enum Said {
     Nothing,
+    /// A calendar suggestion that has never been saved.
+    Closure,
     /// Why the last change was refused.
     Refused(String),
     /// What the last change did.
@@ -677,8 +705,24 @@ async fn form(
     said: Said,
     status: StatusCode,
 ) -> Response {
+    let branches = branches(state).await;
+    form_with_branches(state, session, subject, fields, said, status, &branches).await
+}
+
+// Keep the choice list and suggested title on the same branch snapshot.
+async fn form_with_branches(
+    state: &AppState,
+    session: &ActiveSession,
+    subject: Subject,
+    fields: ContentFields,
+    said: Said,
+    status: StatusCode,
+    branches: &[Named<BranchId>],
+) -> Response {
     let Subject { kind, id, .. } = subject;
+    let review_closure = matches!(said, Said::Closure);
     let (refused, notice) = match said {
+        Said::Closure => (None, Some(state.inner.i18n.get("contents-closure-review"))),
         Said::Nothing => (None, None),
         Said::Refused(why) => (Some(why), None),
         Said::Done(what) => (None, Some(what)),
@@ -691,29 +735,21 @@ async fn form(
     } else {
         Vec::new()
     };
-    let branches = branches(state).await;
     let offers = crate::content_showcase::offered(state, in_blocks, taken).await;
     let (history, history_title) = content_history::of_form(state, kind, id).await;
     let t = &state.inner.i18n;
-    let branch_choices = branch_choices(t, &branches, fields.branch.trim());
-    let heading_key = match (kind, id.is_some()) {
-        (ContentKind::News, false) => "contents-new-news-title",
-        (ContentKind::News, true) => "contents-edit-news-title",
-        (ContentKind::Page, false) => "contents-new-page-title",
-        (ContentKind::Page, true) => "contents-edit-page-title",
-        (ContentKind::Block, false) => "contents-new-block-title",
-        (ContentKind::Block, true) => "contents-edit-block-title",
-    };
+    let branch_choices = branch_choices(t, branches, fields.branch.trim());
     let address_prefix = if fields.audience == ContentAudience::Staff.as_str() {
         "/equipe/pagina/"
     } else {
         "/page/"
     };
     let page = StaffContentForm {
+        closure_confirmation: review_closure.then(|| t.get("contents-closure-confirm")),
         t,
         csrf: &session.csrf,
         kind: kind.as_str(),
-        heading_key,
+        heading_key: subject.heading_key(),
         action: id.map_or_else(
             || "/equipe/conteudo".to_owned(),
             |id| format!("/equipe/conteudo/{}", id.0),
@@ -762,12 +798,12 @@ async fn form(
         } else {
             ContentFormat::Markdown.as_str()
         },
-        blocks: content_blocks::block_forms(t, &blocks, &pages, &branches, &offers),
+        blocks: content_blocks::block_forms(t, &blocks, &pages, branches, &offers),
         editor: content_blocks::editor_texts(t, fields.open),
         block_types: content_blocks::block_types(t, taken),
         block_kinds: content_blocks::block_kinds(t, taken),
         new_blocks: if in_blocks {
-            content_blocks::new_blocks(t, taken, &pages, &branches, &offers)
+            content_blocks::new_blocks(t, taken, &pages, branches, &offers)
         } else {
             Vec::new()
         },
@@ -802,6 +838,11 @@ fn links_audience(kind: ContentKind, fields: &ContentFields) -> String {
 pub(crate) struct NewParams {
     #[serde(default)]
     kind: String,
+    closure_branch: Option<i64>,
+    #[serde(default)]
+    closed_from: String,
+    #[serde(default)]
+    closed_through: String,
 }
 
 /// `GET /equipe/conteudo/nova?kind=news|page|block`: an empty news item, page or block.
@@ -817,6 +858,17 @@ pub(crate) async fn new_form(
     let Some(kind) = ContentKind::from_name(&params.kind) else {
         return (StatusCode::BAD_REQUEST, "unknown kind").into_response();
     };
+    if params.closure_branch.is_some()
+        || !params.closed_from.is_empty()
+        || !params.closed_through.is_empty()
+    {
+        if kind != ContentKind::News {
+            return StatusCode::BAD_REQUEST.into_response();
+        }
+        return closure_news(&state, &headers, &session, params)
+            .await
+            .into_response();
+    }
     // A news item starts today; a page starts with no window, in its home's list, as
     // every page did before (page-builder.md, items 4 and 5).
     let page = kind == ContentKind::Page;
@@ -840,6 +892,121 @@ pub(crate) async fn new_form(
         StatusCode::OK,
     )
     .await
+}
+
+/// Read only the closing dates. Holiday titles and descriptions can contain
+/// staff notes and must never enter a public announcement.
+async fn closure_news(
+    state: &AppState,
+    headers: &HeaderMap,
+    session: &ActiveSession,
+    params: NewParams,
+) -> Result<Response, StatusCode> {
+    use StatusCode as Status;
+    let operator = session.identity.clone();
+    if !operator.can(Permission::Administration) {
+        return Err(Status::FORBIDDEN);
+    }
+    let book = state.calendar.clone().ok_or(Status::NOT_FOUND)?;
+    let branch = BranchId(params.closure_branch.ok_or(Status::BAD_REQUEST)?);
+    let parse = |value: &str| value.parse::<Date>().map_err(|_| Status::BAD_REQUEST);
+    let first = parse(&params.closed_from)?;
+    let last = if params.closed_through.is_empty() {
+        first
+    } else {
+        parse(&params.closed_through)?
+    };
+    let directory = Arc::clone(&state.inner.staff);
+    let catalog = Arc::clone(&state.inner.opac.catalog);
+    let (branches, calendar) = tokio::task::spawn_blocking(move || {
+        let check_grants = || {
+            let account = directory
+                .by_login(&operator.login)
+                .map_err(|_| Status::SERVICE_UNAVAILABLE)?
+                .ok_or(Status::FORBIDDEN)?;
+            if !account.active
+                || account.id != operator.id
+                || account.login != operator.login
+                || ![
+                    Permission::StaffInterface,
+                    Permission::Administration,
+                    Permission::NewsAndPages,
+                ]
+                .iter()
+                .all(|p| operator.can(*p) && account.permissions.contains(p))
+            {
+                return Err(Status::FORBIDDEN);
+            }
+            Ok(())
+        };
+        check_grants()?;
+        let branches = catalog
+            .codes()
+            .map_err(|_| Status::SERVICE_UNAVAILABLE)?
+            .branches;
+        if !branches.iter().any(|entry| entry.id == branch) {
+            return Err(Status::NOT_FOUND);
+        }
+        let calendar = book
+            .calendar(branch)
+            .map_err(|_| Status::SERVICE_UNAVAILABLE)?;
+        check_grants()?;
+        Ok((branches, calendar))
+    })
+    .await
+    .map_err(|_| Status::SERVICE_UNAVAILABLE)??;
+    let on = today(state);
+    let t = &state.inner.i18n;
+    let mut fields = ContentFields {
+        audience: ContentAudience::Opac.as_str().to_owned(),
+        branch: branch.0.to_string(),
+        published: on.to_string(),
+        ..ContentFields::default()
+    };
+    let (said, status) = if elzevir_app::contents::closed_for_news(&calendar, on, first, last) {
+        let name = branch_name(&branches, branch);
+        let title = t.get_with("contents-closure-title", "branch", &name);
+        ContentTitle::new(&title).map_err(|_| Status::UNPROCESSABLE_ENTITY)?;
+        fields.title = title;
+        fields.text = closure_text(t, first, last);
+        fields.expires = last.to_string();
+        (Said::Closure, Status::OK)
+    } else {
+        (
+            Said::Refused(t.get("contents-closure-invalid")),
+            Status::UNPROCESSABLE_ENTITY,
+        )
+    };
+    let mut response = form_with_branches(
+        state,
+        session,
+        Subject::new(ContentKind::News),
+        fields,
+        said,
+        status,
+        &branches,
+    )
+    .await;
+    if current_session(state, headers).is_none_or(|live| live.identity != session.identity) {
+        return Err(Status::FORBIDDEN);
+    }
+    response.headers_mut().insert(
+        header::CACHE_CONTROL,
+        HeaderValue::from_static("private, no-store"),
+    );
+    Ok(response)
+}
+
+// Only localized dates enter Markdown. The branch name stays in the escaped title.
+fn closure_text(t: &I18n, first: Date, last: Date) -> String {
+    if first == last {
+        t.get_with("contents-closure-day", "day", &shown(t, first))
+    } else {
+        t.get_texts(
+            "contents-closure-period",
+            &[("first", &shown(t, first)), ("last", &shown(t, last))],
+        )
+    }
 }
 
 /// The stored content as the form's fields.

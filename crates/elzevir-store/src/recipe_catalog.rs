@@ -301,6 +301,7 @@ pub fn review_recipe_page(
                 sample: Vec::new(),
                 preserved: Vec::new(),
                 items: items.as_ref().map(|_| ItemReview::default()),
+                links: Vec::new(),
             };
             for ((row, outcome), copies) in rows.iter().zip(&observed.outcomes).zip(&observed.items)
             {

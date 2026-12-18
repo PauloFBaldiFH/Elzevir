@@ -30,6 +30,30 @@ The library publishes news (dated announcements, such as a holiday closing or a 
    - Every page needs the news and pages permission: without it, 403. An unknown content gives 404, and an unknown `kind` gives 400.
    - The staff bar links the list from the administration menu for whoever has the permission.
 
+### Calendar closure suggestion (IA10a)
+
+On the News tab, staff with both news and calendar administration access
+can choose a branch, a first day and an optional last day. The existing
+new-news GET accepts `closure_branch`, `closed_from` and `closed_through`.
+It requires an active session and current grants, and only reads data.
+Keep the ordinary new form independent of the calendar.
+
+- The first day must be today or later in the library time zone. Check
+  every date of the inclusive interval, at most 31 days, against the branch
+  calendar. A missing branch, open exception, open day or invalid range
+  cannot produce a proposal. Never infer a reopening date.
+- Use the branch name only in the plain title. Localized body text uses
+  dates alone. No holiday titles, internal notes, patron data, generated
+  markup or provider calls. Start with the selected branch and OPAC,
+  publication today, expiry on the last closure day.
+- Show an editable suggestion and identify the calendar as its source.
+  Use the normal Preview, Cancel and Save actions. The suggestion is a
+  snapshot. Ask the editor to verify it before saving. Require a review checkbox in this initial
+  form so Enter cannot publish an untouched suggestion by accident.
+  This is an interaction safeguard. Only the normal
+  authorized CSRF-protected save can publish. Neither preparation nor
+  preview creates a record or alters the calendar.
+
 ### The text (part a)
 
 9. **Markdown.** The text is CommonMark with tables, strikethrough and the notices of GitHub Flavored Markdown ([page builder](page-builder.md), item 31). The server turns it into HTML when a page is built, with these rules, so the stored text can never bring a script or a style into a page:

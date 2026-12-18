@@ -151,6 +151,26 @@
     choices.sort((a,b) => order.compare(a.title,b.title));
     return {choices, limit:data.limit};
   }
+  // Match padded codes without rewriting the operand or rounding large IDs.
+  const normalizedId = value => value.trim().replace(/^0+(?=\d+$)/, "");
+  function namedOperand(region, input, choices, update) {
+    const caption = choices.cloneNode(true);
+    const select = caption.querySelector("select");
+    const sync = () => {
+      select.value = normalizedId(input.value);
+      if (select.selectedIndex < 0) select.selectedIndex = 0;
+    };
+    sync();
+    input.addEventListener("input", sync);
+    select.addEventListener("change", () => {
+      // Keep the native select in place for consecutive keyboard changes.
+      remember(JSON.stringify(model));
+      input.value = select.value;
+      update(input.value);
+      syncDefinition();
+    });
+    region.append(caption);
+  }
   function operandPicker(region, input, position, update, kind, single) {
     const search = node("input");
     search.type = "search";
@@ -171,7 +191,7 @@
     status.setAttribute("role", "status");
     region.append(selected, caption, hint, results, status);
     // Keep SQLite IDs as decimal strings even beyond Number.MAX_SAFE_INTEGER.
-    const ids = () => input.value.split(",").map(s => s.trim().replace(/^0+(?=\d+$)/, "")).filter(Boolean);
+    const ids = () => input.value.split(",").map(normalizedId).filter(Boolean);
     function commit(values, action, choice) {
       change(() => update(values.join(", ") || (single ? "" : ":value")), search.id);
       document.getElementById("studio-status").textContent = label(action + name) + " · " + choice.title;
@@ -389,6 +409,8 @@
         const caption = node("label", (single ? label(field) : idsLabel(op)) + " ");
         caption.append(input);
         region.append(caption);
+        const choices = labels.querySelector('[data-choices-for="' + field + '"]');
+        if (single && choices) namedOperand(region, input, choices, update);
         // Keep focus and make one undo step for this editing session.
         let edited = false;
         input.addEventListener("blur", () => {edited = false;});

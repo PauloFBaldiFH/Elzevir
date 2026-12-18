@@ -5,7 +5,7 @@ The server, panel and administrative commands belong to the same executable. Eac
 ## Managed installation
 
 Linux x86_64/ARM64 requires systemd or OpenRC to register the service. Windows x64/ARM64 requires Windows 10 1809+ or Server 2019+. The database must stay on local disk. To install on the user's PATH and run through the terminal, follow the
-[Quick installation](../README.md#quick-installation).
+[Install Elzevir](../README.md#install-elzevir).
 
 With the scripts and a release available:
 
@@ -67,6 +67,8 @@ elzevir backup verify --input "CAMINHO/backups/elzevir-<id>.elzevir.zst"
 A full .elzevir.zst backup includes a consistent SQLite image, library settings and repository objects. Elzevir checks their hashes and rebuilds the search index on restore. Authorize remote storage again after a full restore. Historical .age files require the original recovery key. Save existing cloud plans again to enable automatic uploads in the new format.
 
 The Backup section allows you to create, verify, export, restore and set local and cloud retention/scheduling. Managed restore in the panel stops the service, preserves the previous files, and checks health after restart. In **Backup**, press `o` and use `F2` in the copy or key field. `F4` lists managed copies of the institution. `F3` opens the home folder in the panel host. Use `F5` to include files with other extensions. In SSH, both paths must exist on the server. Pasting a path only fills the field. F7 chooses the literal form and F8 the interpreted when both identify files. **Verify copy** checks the file hashes and SQLite integrity before opening the review. The focus begins at **Back**. To apply, select **Restore** with the arrow and confirm with Enter. **Database only** preserves the installation settings and credentials and rebuilds the index. History distinguishes failure before replacement, return to previous installation and pending recovery. Failure of health causes an attempt to return to the previous installation. The backup restore command is offline and requires stopped server and --confirm-restore.
+
+For a personal installation, stop the server in **Service** before validating the copy. A review made while running cannot authorize replacement. Validate again after stopping. The panel preserves a safety copy and leaves the service stopped. After the completion receipt, review **Settings**, start the server in **Service** and look up a known title in the catalog.
 
 If a file exchange is interrupted, the server refuses to open a pending journal. With the institution stopped, explicit recovery is:
 

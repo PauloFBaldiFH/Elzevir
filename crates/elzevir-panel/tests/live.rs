@@ -574,6 +574,7 @@ fn assisted_restore_review_defaults_to_back_and_requires_a_choice() {
         state.institution.managed = true;
     }
     let review = RestoreReview {
+        personal_offline: false,
         format: elzevir_panel::BackupFormat::Age,
         token: "local-review".into(),
         id: "00112233445566778899aabbccddeeff".into(),
@@ -840,6 +841,51 @@ fn dashboard_reports_a_published_backup_even_after_an_export_failure() {
 }
 
 #[test]
+fn local_schedule_reports_due_and_last_request_only_from_a_fresh_observation() {
+    use elzevir_panel::{BackupPage, DailyRun, Section};
+    let mut panel = connected();
+    panel.section = Section::Backup;
+    panel.backups.page = BackupPage::Schedules;
+    for (next, label) in [
+        (
+            Some(DailyRun::At("2026-12-18T02:30".parse().unwrap())),
+            "2026-12-18 02:30",
+        ),
+        (Some(DailyRun::Due), "schedule-due"),
+        (None, "schedule-next-unknown"),
+    ] {
+        if let Mode::Live(state) = &mut panel.mode {
+            let ops = &mut state.snapshot.as_mut().unwrap().operations;
+            ops.daily = Some("02:30 America/Sao_Paulo".into());
+            ops.keep = Some(12);
+            ops.next_daily = next;
+            ops.last_local_request = Some(("2026-12-17 05:30 UTC".into(), "op-failed"));
+        }
+        for lang in ["en", "pt-BR"] {
+            let m = Messages::new(lang).unwrap();
+            for (w, h) in [(80, 18), (80, 24), (104, 24), (160, 45)] {
+                let view = sized_screen(&panel, lang, w, h);
+                for key in [
+                    label,
+                    "op-failed",
+                    "2026-12-17 05:30 UTC",
+                    "America/Sao_Paulo",
+                    "schedule-edit",
+                ] {
+                    assert!(view.contains(&m.get(key)), "{key}: {view}");
+                }
+            }
+        }
+    }
+    if let Mode::Live(state) = &mut panel.mode {
+        state.age_seconds = 6;
+    }
+    let view = sized_screen(&panel, "en", 80, 24);
+    assert!(!view.contains("2026-12-17") && !view.contains("America/Sao_Paulo"));
+    assert!(view.contains("Local schedule unavailable"));
+}
+
+#[test]
 fn local_schedule_cannot_be_replaced_from_an_unknown_or_stale_policy() {
     use elzevir_panel::Section;
     use ratatui::crossterm::event::{Event, KeyCode, KeyEvent, KeyModifiers};
@@ -963,6 +1009,7 @@ fn restore_source_offers_both_pickers_and_personal_review_cannot_launch_a_swap()
     let view = sized_screen(&panel, "en", 80, 24);
     assert!(view.contains("Browse archive") && view.contains("Browse key"));
     let review = RestoreReview {
+        personal_offline: false,
         format: elzevir_panel::BackupFormat::Zstandard,
         token: "a".repeat(32),
         id: "b".repeat(32),
@@ -993,6 +1040,80 @@ fn restore_source_offers_both_pickers_and_personal_review_cannot_launch_a_swap()
     }
     panel.form.as_mut().unwrap().values[0] = "apply".into();
     panel.submit_form();
+    assert!(panel.diagnostics.requested.is_none());
+}
+
+#[test]
+fn stopped_personal_restore_requires_a_fresh_matching_review_and_explicit_choice() {
+    use elzevir_panel::{BackupScope, Form, ObservationRequest, Operation, RestoreReview};
+    use ratatui::crossterm::event::{Event, KeyCode, KeyEvent, KeyModifiers};
+    let mut panel = connected();
+    panel.section = elzevir_panel::Section::Backup;
+    let review = RestoreReview {
+        personal_offline: true,
+        format: elzevir_panel::BackupFormat::Zstandard,
+        token: "d".repeat(32),
+        id: "e".repeat(32),
+        file: "saved.elzevir.zst".into(),
+        created: "2026-12-14".into(),
+        scope: BackupScope::Full,
+        schema: 1,
+        managed: false,
+    };
+    let form = || Form::new(Operation::ApplyRestore(review.clone()));
+    let event = |code| Event::Key(KeyEvent::new(code, KeyModifiers::NONE));
+    for (age, stopped, same) in [
+        (6, true, true),
+        (0, false, true),
+        (0, true, false),
+        (0, true, true),
+    ] {
+        if let Mode::Live(state) = &mut panel.mode {
+            state.age_seconds = age;
+            let snap = state.snapshot.as_mut().unwrap();
+            snap.status = if stopped {
+                ServerStatus::Stopped
+            } else {
+                ServerStatus::Unavailable
+            };
+            snap.operations.review = same.then(|| review.clone());
+        }
+        panel.form = Some(form());
+        panel.handle(&event(KeyCode::Right), 80, 24);
+        panel.handle(&event(KeyCode::Enter), 80, 24);
+        if age == 0 && stopped && same {
+            assert_eq!(
+                panel.diagnostics.requested.take(),
+                Some(ObservationRequest::Operate(Operation::ApplyRestore(
+                    review.clone()
+                )))
+            );
+            panel.diagnostics.pending = false;
+        } else {
+            assert!(panel.diagnostics.requested.is_none());
+        }
+    }
+    panel.form = Some(form());
+    for (language, height) in [("pt-BR", 24), ("pt-BR", 18), ("en", 24), ("en", 18)] {
+        let m = Messages::new(language).unwrap();
+        let screen = sized_screen(&panel, language, 80, height);
+        for key in [
+            "restore-offline",
+            "restore-confirm-help",
+            "restore-back",
+            "restore-apply",
+            "restore-confirm",
+            "restore-reauthorize-cloud",
+        ] {
+            assert!(screen.contains(&m.get(key)), "{screen}");
+        }
+    }
+    panel.handle(&Event::Paste("apply".into()), 80, 24);
+    panel.handle(&event(KeyCode::Enter), 80, 24);
+    assert!(panel.diagnostics.requested.is_none());
+    panel.form = Some(form());
+    panel.handle(&event(KeyCode::Right), 80, 24);
+    panel.handle(&event(KeyCode::Esc), 80, 24);
     assert!(panel.diagnostics.requested.is_none());
 }
 

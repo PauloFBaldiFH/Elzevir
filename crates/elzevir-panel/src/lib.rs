@@ -58,8 +58,8 @@ pub use live::{
 };
 pub use messages::Messages;
 pub use operations::{
-    BackupArtifact, BackupFormat, Form, Job, LocalBackup, Operation, Operations, PlanAttempt,
-    RestoreReview, ServerAction, WebdavAttempt, WebdavRecovery,
+    BackupArtifact, BackupFormat, DailyRun, Form, Job, LocalBackup, Operation, Operations,
+    PlanAttempt, RestoreReview, ServerAction, WebdavAttempt, WebdavRecovery,
 };
 pub use runtime::{inspect_installation, run, run_live, run_live_until};
 pub use view::draw;
@@ -388,6 +388,21 @@ impl Panel {
         matches!(&self.mode, Mode::Live(state) if state.institution.managed)
     }
 
+    fn restore_read_only(&self, operation: &Operation) -> bool {
+        let Operation::ApplyRestore(review) = operation else {
+            return false;
+        };
+        if self.managed() {
+            return review.personal_offline;
+        }
+        !review.personal_offline
+            || self.diagnostics.pending
+            || !backup_center::sample(self).is_some_and(|sample| {
+                matches!(sample.status, ServerStatus::Stopped)
+                    && sample.operations.review.as_ref() == Some(review)
+            })
+    }
+
     fn can_create_administrator(&self) -> bool {
         !self.diagnostics.pending
             && self.inspection.is_none()
@@ -702,8 +717,7 @@ impl Panel {
         if self
             .form
             .as_ref()
-            .is_some_and(|f| matches!(f.operation, Operation::ApplyRestore(_)))
-            && !self.managed()
+            .is_some_and(|f| self.restore_read_only(&f.operation))
         {
             self.form = None;
             return;
@@ -746,6 +760,20 @@ impl Panel {
             self.form = None;
             return true;
         }
+        if self
+            .form
+            .as_ref()
+            .is_some_and(|f| self.restore_read_only(&f.operation))
+        {
+            if key.code == KeyCode::Enter {
+                self.form = None;
+            }
+            return true;
+        }
+        self.handle_form_key(key)
+    }
+
+    fn handle_form_key(&mut self, key: &ratatui::crossterm::event::KeyEvent) -> bool {
         let Some(form) = &mut self.form else {
             return false;
         };

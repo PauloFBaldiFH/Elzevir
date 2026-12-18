@@ -490,10 +490,17 @@ and `inventory_v2`. Changing from another ID domain resets the list to
 `:value`. Only integer operands and the parameter marker enter a definition.
 
 To require a particular link, choose **Work has this relationship
-to another Work** in the same three editors. Enter a target Work ID and a
-relationship code from **Relationships between Works**. Both must occur
-on one outgoing link. For example, this query finds Items of translations
-of the Work whose ID is supplied at execution.
+to another Work** in the same three editors. Enter a target Work ID.
+Type the relationship code or tab to **Relationship by name** and choose
+the link from the source Work to the target. The list uses the catalog's
+localized names and codes. It also offers the run parameter `:value`.
+Choosing a name updates the code in one undo step and keeps keyboard focus
+in the list. Typing a known code selects its name. An empty or unknown
+code has no selected name and stays editable. Only the original operands
+enter the definition and SQL.
+
+Both values must occur on one outgoing link. For example, this query finds
+Items of translations of the Work whose ID is supplied at execution.
 
 ```sql
 SELECT item_id, work_id FROM inventory_v2

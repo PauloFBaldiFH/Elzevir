@@ -21,7 +21,7 @@ use elzevir_app::reports::studio::{Definition, Draft, PageCursor, PreviewError};
 use elzevir_app::reports::{BranchQuery, ConversionError, ReportError, ReportReader};
 use elzevir_app::staff::{Permission, StaffAccount};
 use elzevir_domain::acquisitions::{amount::Amount, budget::BudgetId};
-use elzevir_domain::catalog::Vocabulary;
+use elzevir_domain::catalog::{Vocabulary, WorkRelationKind};
 use elzevir_web_templates::{CsvOptions, ReportHistory, ReportStudio, StudioResult, StudioScope};
 use serde::Deserialize;
 
@@ -139,6 +139,20 @@ pub(super) async fn require_assigned_branch(
     }
 }
 
+fn relation_choices(source: BlockSource) -> Vec<(u8, &'static str)> {
+    if !source
+        .work_relations()
+        .iter()
+        .any(|relation| relation.targets().contains(&Field::RelationKind))
+    {
+        return Vec::new();
+    }
+    WorkRelationKind::ALL
+        .iter()
+        .map(|&kind| (kind.code(), crate::record_fields::relation_key(kind)))
+        .collect()
+}
+
 fn screen<'a>(
     state: &'a AppState,
     session: &'a ActiveSession,
@@ -204,6 +218,7 @@ fn screen<'a>(
                 (relation.name(), fields, label, ids)
             })
             .collect(),
+        relation_choices: relation_choices(source),
         comparisons: FieldComparison::ALL
             .into_iter()
             .filter(|op| {
