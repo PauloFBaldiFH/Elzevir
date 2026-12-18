@@ -49,7 +49,7 @@ pub(crate) fn migrate(store: &ElzevirStore, plan: &KohaPlan) -> Result<LettersDo
 }
 
 /// Why a letter was left out, naming the placeholder Koha wrote.
-fn leftover(why: &LetterLeftOut) -> String {
+pub(crate) fn leftover(why: &LetterLeftOut) -> String {
     match why {
         LetterLeftOut::Branch => "it is for one branch".to_owned(),
         LetterLeftOut::Transport => "it is not for e-mail".to_owned(),

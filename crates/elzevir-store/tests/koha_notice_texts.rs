@@ -10,6 +10,7 @@
 use elzevir_app::circulation_rules::{CirculationCommand, CirculationOutput, RuleBook};
 use elzevir_app::commands::{WriteCommand, WriteOutput};
 use elzevir_app::koha_migration::{KohaPlan, LetterLeftOut, plan};
+use elzevir_app::koha_verify::{Cause, Unexplained, notice_texts};
 use elzevir_domain::notice_text::{NoticeText, NoticeTextKind};
 use elzevir_domain::suggestion::SuggestionDecision;
 use elzevir_store::{ElzevirHandler, ElzevirStore, StoreConfig};
@@ -131,6 +132,13 @@ fn the_letters_that_translate_become_texts_and_the_library_s_own_stay() {
     let mut expected = vec![(ACCEPTED, accepted), (NoticeTextKind::Order, own)];
     expected.sort_by_key(|(kind, _)| *kind);
     assert_eq!(texts(&store), expected);
+    // koha-verification.md, item 31: the order's text is the library's own, the rest are
+    // explained by why they stayed behind.
+    let check = notice_texts(&plan, &store.koha_footprint().unwrap());
+    assert_eq!((check.in_dump, check.arrived), (7, 1));
+    assert!(check.unexplained.is_empty(), "{check:?}");
+    assert_eq!(check.explained[&Cause::NoticeKept], ["2"]);
+    assert_eq!(check.left_out(), 6);
 
     // Again: every text is the library's now, and nothing changes.
     assert_eq!(
@@ -161,4 +169,37 @@ fn an_order_letter_brings_its_lines_block_when_the_library_has_no_text() {
             "Prezados de {vendor},\n{lines}\nObrigado."
         ),
     )));
+    let check = notice_texts(&plan, &store.koha_footprint().unwrap());
+    assert_eq!((check.in_dump, check.arrived), (7, 2));
+    assert!(check.unexplained.is_empty(), "{check:?}");
+
+    // A text the switch should have written and did not is a difference; library text
+    // for a notice whose row came is not extra.
+    store
+        .submit(WriteCommand::Circulation(
+            CirculationCommand::SetNoticeText {
+                kind: NoticeTextKind::Order,
+                text: None,
+            },
+        ))
+        .unwrap()
+        .wait()
+        .unwrap();
+    let rejected = NoticeTextKind::Suggestion(SuggestionDecision::Rejected);
+    for kind in [rejected, NoticeTextKind::OrderClaim] {
+        store
+            .submit(WriteCommand::Circulation(
+                CirculationCommand::SetNoticeText {
+                    kind,
+                    text: Some(text("Escrito depois", "Pelo pessoal.")),
+                },
+            ))
+            .unwrap()
+            .wait()
+            .unwrap();
+    }
+    let check = notice_texts(&plan, &store.koha_footprint().unwrap());
+    // Koha's rows name REJECTED (for one branch) and ACQCLAIM (as HTML), so neither text
+    // is extra.
+    assert_eq!(check.unexplained, [("2".to_owned(), Unexplained::Missing)]);
 }

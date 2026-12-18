@@ -14,6 +14,7 @@ use crate::koha_migration::{
     CirculationLeftover, HolidayLeftover, HolidayTable, KohaPlan, Leftover, RuleLeftover,
 };
 
+mod acquisitions;
 mod attributes;
 mod budgets;
 mod calendar;
@@ -33,6 +34,7 @@ mod vendors;
 /// A rule by its scope as Koha's codes (`None` is "any") and its `rule_name`.
 pub type RuleKey = (Option<String>, Option<String>, Option<String>, String);
 
+pub use acquisitions::{acquisition_permissions, notice_texts};
 pub use budgets::{FoundFund, budgets, funds};
 pub use circulation::{FoundHold, FoundLoan, HoldState};
 pub use currencies::currencies;
@@ -133,6 +135,11 @@ pub struct Footprint {
     /// The day of each claim of every line the switch brought, oldest first, by its
     /// `ordernumber` (late-orders.md, item 15).
     pub order_claims: BTreeMap<String, Vec<jiff::civil::Date>>,
+    /// The library's text of each notice that has one (koha-cutover.md, item 9d).
+    pub notice_texts: BTreeMap<
+        elzevir_domain::notice_text::NoticeTextKind,
+        elzevir_domain::notice_text::NoticeText,
+    >,
 }
 
 /// A patron as the Elzevir holds it, with its branch and category as Koha codes.
@@ -250,6 +257,10 @@ pub enum Table {
     RoutingLists,
     /// `aqorders_claims`, by the `ordernumber` of the line claimed.
     OrderClaims,
+    /// The acquisitions rows of `letter`, by `id` (item 31).
+    NoticeTexts,
+    /// The acquisitions permissions of `user_permissions`, by `borrowernumber` (item 32).
+    AcquisitionPermissions,
 }
 
 /// Why a number of the dump is not in the Elzevir, found in the dump or the database
@@ -315,6 +326,10 @@ pub enum Cause {
     Invoice(crate::koha_migration::InvoiceLeftOut),
     /// The receipt's order line did not come.
     LineLeftOut,
+    /// The letter cannot come as a notice text (koha-cutover.md, item 9d).
+    Letter(crate::koha_migration::LetterLeftOut),
+    /// The notice had the library's own text before the switch, which stays.
+    NoticeKept,
     /// A serials row the switch leaves out, or whose record, branch, frequency or pattern
     /// is not in the Elzevir (items 20 to 22).
     Serial(SerialCause),
@@ -430,6 +445,8 @@ pub fn verify(
         serial_permissions(plan, found),
         routing_lists(plan, found),
         order_claims(plan, found),
+        notice_texts(plan, found),
+        acquisition_permissions(plan, found),
     ]
 }
 

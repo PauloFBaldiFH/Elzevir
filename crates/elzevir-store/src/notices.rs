@@ -116,20 +116,12 @@ fn read_rules(connection: &Connection) -> rusqlite::Result<Rules> {
     Ok(rules)
 }
 
-/// Every overdue notice rule, "any branch" first, the texts and the categories' message
-/// preferences, for the notices screen.
-pub(crate) fn notice_rules(connection: &Connection) -> rusqlite::Result<NoticeRules> {
-    let mut overdue: Vec<OverdueNoticeRule> = read_rules(connection)?
-        .into_iter()
-        .map(|((branch, category), levels)| OverdueNoticeRule {
-            branch: branch.map(BranchId),
-            category: PatronCategoryId(category),
-            levels,
-        })
-        .collect();
-    overdue.sort_by_key(|rule| (rule.branch, rule.category));
+/// The library's text of each notice that has one.
+pub(crate) fn notice_texts(
+    connection: &Connection,
+) -> rusqlite::Result<BTreeMap<NoticeTextKind, NoticeText>> {
     let mut statement = connection.prepare("SELECT kind, subject, body FROM notice_texts")?;
-    let mut texts: Vec<(NoticeTextKind, NoticeText)> = statement
+    statement
         .query_map([], |row| {
             let kind: String = row.get(0)?;
             let kind = NoticeTextKind::from_name(&kind).ok_or_else(|| {
@@ -143,8 +135,22 @@ pub(crate) fn notice_rules(connection: &Connection) -> rusqlite::Result<NoticeRu
                 },
             ))
         })?
-        .collect::<rusqlite::Result<_>>()?;
-    texts.sort_by_key(|(kind, _)| *kind);
+        .collect()
+}
+
+/// Every overdue notice rule, "any branch" first, the texts and the categories' message
+/// preferences, for the notices screen.
+pub(crate) fn notice_rules(connection: &Connection) -> rusqlite::Result<NoticeRules> {
+    let mut overdue: Vec<OverdueNoticeRule> = read_rules(connection)?
+        .into_iter()
+        .map(|((branch, category), levels)| OverdueNoticeRule {
+            branch: branch.map(BranchId),
+            category: PatronCategoryId(category),
+            levels,
+        })
+        .collect();
+    overdue.sort_by_key(|rule| (rule.branch, rule.category));
+    let texts = notice_texts(connection)?.into_iter().collect();
     let mut statement = connection.prepare("SELECT kind, body FROM notice_short_texts")?;
     let mut short_texts: Vec<(NoticeTextKind, String)> = statement
         .query_map([], |row| {
