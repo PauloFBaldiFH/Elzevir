@@ -120,6 +120,8 @@ Part 11.4b goes in this order: **b1** the prices as one pure function with its p
     - the switch of all of the above (item 27).
     The Elzevir must give the same values. If the oracle is off, the work stops until it is on.
 
+    The switch was recorded on 2026-12-18 by `tools/koha-parity/orders_switch.pl` (`crates/elzevir-store/tests/data/koha-orders-oracle.sql`, in a transaction undone afterward; the copy's tables and next ids were the same before and after): two vendors, a contract, a budget with two funds, three baskets (closed, standing and another vendor's), a closed group holding the closed basket and an open one, and six lines stored by `populate_with_prices_for_ordering` and `store`, among them a line in dollars with two Items, a typed unit price below the estimated cost, a line cancelled with a reason, and a line `TransferOrder` moved to the standing basket. Every group, basket and line comes, `verify-koha` finds no difference, and the stored prices, notes, cancellations and the move are Koha's (`tests/koha_orders_oracle.rs`). Koha keeps the estimated cost without tax to four places (52.4125), cancels the moved line without a reason, and gives the copy the old line's status.
+
 ## 2. Edge cases
 
 1. A basket with only cancelled lines can be closed, as in Koha (`unclosable` counts cancelled lines too).
