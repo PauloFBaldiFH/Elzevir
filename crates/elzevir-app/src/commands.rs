@@ -999,6 +999,12 @@ impl WriteCommand {
             Self::LateOrders(command) if command.changes_a_delivery_date() => {
                 granted.contains(&Permission::Orders) || granted.contains(&Permission::AllOrders)
             }
+            // Koha creates invoices only on its receiving page, with `order_receive`; the
+            // Elzevir's receiving page does too (receiving.md, items 2 and 19).
+            Self::Invoices(InvoiceCommand::Add { .. }) => {
+                granted.contains(&Permission::Invoices)
+                    || granted.contains(&Permission::ReceiveOrders)
+            }
             // Koha's page offers "Reopen" only with `edit_invoices` as well
             // (receiving.md, item 2).
             Self::Invoices(InvoiceCommand::Reopen { .. }) => {

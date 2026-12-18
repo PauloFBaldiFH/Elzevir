@@ -6141,6 +6141,7 @@ baskets-count = { $open ->
 }
 baskets-of = Baskets of { $vendor }
 vendor-baskets = This vendor's baskets
+vendor-receive-shipment = Receive a shipment
 vendor-invoices = { $count ->
     [0] No invoices
     [one] One invoice
@@ -6283,6 +6284,15 @@ invoice-line-actual = Actual cost of one copy
 invoice-line-invoice-price = { $amount } { $currency } on the invoice
 invoice-grand-total = Lines, adjustments and shipping
 invoice-grand-total-no-lines = Adjustments and shipping: { $amount }
+shipments-heading = Receive a shipment from { $vendor }
+shipments-back = Back to the vendor
+shipments-open = Open invoices
+shipments-all = All invoices
+shipments-show-closed = Show the closed invoices too
+shipments-hide-closed = Show only the open invoices
+shipments-none = This vendor has no invoice to list.
+shipments-new = New invoice
+shipments-create = Create the invoice
 invoice-heading = Invoice { $number }
 invoice-new-heading = New invoice
 invoice-choose-vendor = Choose the vendor

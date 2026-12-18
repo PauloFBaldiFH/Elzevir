@@ -6137,6 +6137,7 @@ baskets-count = { $open ->
 }
 baskets-of = Cestas de { $vendor }
 vendor-baskets = Cestas deste fornecedor
+vendor-receive-shipment = Receber remessa
 vendor-invoices = { $count ->
     [0] Nenhuma nota fiscal
     [one] Uma nota fiscal
@@ -6279,6 +6280,15 @@ invoice-line-actual = Custo real de um exemplar
 invoice-line-invoice-price = { $amount } { $currency } na nota fiscal
 invoice-grand-total = Linhas, ajustes e frete
 invoice-grand-total-no-lines = Ajustes e frete: { $amount }
+shipments-heading = Receber remessa de { $vendor }
+shipments-back = Voltar ao fornecedor
+shipments-open = Notas fiscais abertas
+shipments-all = Todas as notas fiscais
+shipments-show-closed = Mostrar também as notas fiscais fechadas
+shipments-hide-closed = Mostrar só as notas fiscais abertas
+shipments-none = Este fornecedor não tem nota fiscal para listar.
+shipments-new = Nova nota fiscal
+shipments-create = Criar a nota fiscal
 invoice-heading = Nota fiscal { $number }
 invoice-new-heading = Nova nota fiscal
 invoice-choose-vendor = Escolha o fornecedor

@@ -800,9 +800,13 @@ fn received_line(data: &Path, vendor: VendorId) {
         .submit(WriteCommand::Staff(StaffCommand::Create {
             login: "recebe".to_owned(),
             password_hash: hash_password("synthetic-password").unwrap(),
-            permissions: [Permission::ReceiveOrders, Permission::StaffInterface]
-                .into_iter()
-                .collect(),
+            permissions: [
+                Permission::ReceiveOrders,
+                Permission::Vendors,
+                Permission::StaffInterface,
+            ]
+            .into_iter()
+            .collect(),
         }))
         .unwrap()
         .wait()
@@ -884,4 +888,89 @@ fn the_invoice_lists_the_lines_received_on_it() {
         assert!(shown.contains(fact), "{fact}: {shown}");
     }
     assert!(!shown.contains("No line was received on this invoice."));
+}
+
+#[test]
+fn a_shipment_from_the_vendor_starts_an_invoice() {
+    let data = tempfile::tempdir().unwrap();
+    let vendor = library(data.path());
+    received_line(data.path(), vendor);
+    let (_server, address) = start(data.path());
+    let shipments = format!("/equipe/aquisicao/fornecedores/{}/recebimentos", vendor.0);
+    // Koha's `parcels.pl` needs `order_receive`.
+    let clerk = sign_in(address, "notas");
+    assert_status(&get(address, &clerk, &shipments), 403);
+
+    let vendor_page = format!("/equipe/aquisicao/fornecedores/{}", vendor.0);
+    let keeper = sign_in(address, "fornecedores");
+    assert!(!body(&get(address, &keeper, &vendor_page)).contains("Receive a shipment"));
+    let receiver = sign_in(address, "recebe");
+    let linked = get(address, &receiver, &vendor_page);
+    assert!(
+        body(&linked).contains(&format!("href=\"{shipments}\">Receive a shipment<")),
+        "{}",
+        body(&linked)
+    );
+    let page = get(address, &receiver, &shipments);
+    assert_status(&page, 200);
+    let shown = body(&page);
+    for fact in [
+        "Receive a shipment from Livraria Fictícia",
+        "Open invoices",
+        ">NF 9<",
+        "One record, 2 copies",
+        &format!("action=\"{shipments}\""),
+        "Create the invoice",
+    ] {
+        assert!(shown.contains(fact), "{fact}: {shown}");
+    }
+    assert!(
+        !shown.contains("name=\"envio\" value=\"\""),
+        "today: {shown}"
+    );
+    assert!(!shown.contains("name=\"fornecedor\""), "{shown}");
+    let token = csrf(shown);
+
+    let repeated = post(
+        address,
+        &receiver,
+        &shipments,
+        &[
+            ("csrf", &token),
+            ("numero", " nf 9 "),
+            ("envio", "2027-02-01"),
+        ],
+    );
+    assert_status(&repeated, 422);
+    assert!(body(&repeated).contains("href=\"/equipe/aquisicao/notas-fiscais/1\""));
+    assert!(body(&repeated).contains("name=\"confirmado\""));
+    let bad = post(
+        address,
+        &receiver,
+        &shipments,
+        &[("csrf", &token), ("numero", "NF 10"), ("frete", "lots")],
+    );
+    assert_status(&bad, 422);
+    assert!(body(&bad).contains("aria-invalid"), "{}", body(&bad));
+
+    let created = post(
+        address,
+        &receiver,
+        &shipments,
+        &[
+            ("csrf", &token),
+            ("numero", "NF 10"),
+            ("envio", "2027-02-01"),
+            ("frete", "4.5"),
+            ("fundo", "1"),
+        ],
+    );
+    assert_status(&created, 303);
+    assert_eq!(
+        location(&created),
+        "/equipe/aquisicao/notas-fiscais/2?salva=1"
+    );
+    let listed = get(address, &receiver, &format!("{shipments}?fechadas=1"));
+    assert!(body(&listed).contains("All invoices"));
+    assert!(body(&listed).contains(">NF 10<"));
 }
