@@ -58,3 +58,16 @@ In the overview, health, protection, resources and access have their own cards. 
 The button records the area it rendered. Pressing captures the control, and releasing in the same area activates a single intention. A change in size, dialog, section or position of the control invalidates capture. Unavailable or busy controls do not accept activation. Tab and Shift+Tab cycle through the available actions; Enter or Space triggers them. Text fields preserve space as input. The dialog captures interaction until confirmation or cancellation.
 
 The overview keeps navigation and quick actions visible. In smaller widths, groups reorganize and the wheel or scroll controls reveal the content. The disk bar uses the available space and capacity observed on the same file system. The lack of measurement does not represent zero. An advertised address, a local HTTP test, and a public HTTPS test are distinct evidence.
+
+### Section navigation and installation inspection
+
+In live and inspection mode the same seven tabs occupy the second terminal
+row across the full width. Their order matches keys 1 through 7, the
+palette and arrow navigation. The tabs show their numbers from 100 columns
+onward. Backup pages keep their own controls below the section row. Opening
+a modal leaves only its own controls active. Text fields and the provider
+filter retain their input shortcuts.
+
+At 80 columns the overview wraps the complete installation issue above the
+data directory and actions. Scrolling keeps the section row fixed and
+clips messages to the same viewport as the rest of the content.
