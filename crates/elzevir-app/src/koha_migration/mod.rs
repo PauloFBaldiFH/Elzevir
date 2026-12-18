@@ -122,7 +122,8 @@ pub use guarantors::{
 pub use history::{KohaHistoryBatch, KohaHistoryMigrated, KohaReturnedLoan, RETURNED_PER_COMMAND};
 pub use invoices::{
     InvoiceLeftOut, InvoicesRead, KohaAdjustmentRow, KohaInvoice, KohaInvoiceAdjustment,
-    KohaInvoiceRow, KohaInvoiceRows, KohaInvoicesBatch,
+    KohaInvoiceRow, KohaInvoiceRows, KohaInvoicesBatch, KohaReceipt, KohaReceiptRow,
+    RECEIPTS_PER_COMMAND, ReceiptsRead,
 };
 pub use item_statuses::{
     KohaStatusDates, KohaStatusName, KohaStatusesBatch, KohaStatusesMigrated,

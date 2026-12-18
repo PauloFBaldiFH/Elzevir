@@ -612,6 +612,14 @@ const ORDER_LINES: &[&str] = &[
     "subscriptionid",
     "sort1",
     "sort2",
+    // The receipt columns (receiving.md, item 21).
+    "datereceived",
+    "invoiceid",
+    "parent_ordernumber",
+    "tax_rate_on_receiving",
+    "tax_value_on_receiving",
+    "invoice_unitprice",
+    "invoice_currency",
 ];
 
 /// The columns of `aqcontacts` read: all of them (vendors.md, item 13).

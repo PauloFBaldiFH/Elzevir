@@ -162,3 +162,57 @@ fn a_dump_without_invoices_brings_none() {
     assert_eq!(batch, KohaInvoicesBatch::default());
     assert_eq!(read, InvoicesRead::default());
 }
+
+#[test]
+fn the_receipt_columns_of_lines_come_fitted() {
+    let dump = format!(
+        "{TABLES}
+CREATE TABLE `aqorders` (`ordernumber` int, `parent_ordernumber` int, `datereceived` date,
+  `invoiceid` int, `tax_rate_on_receiving` decimal(6,4), `tax_value_on_receiving` decimal(28,6),
+  `invoice_unitprice` decimal(28,6), `invoice_currency` varchar(10));
+INSERT INTO `aqorders` VALUES
+  (52,52,'2027-01-05',NULL,NULL,NULL,NULL,NULL),
+  (50,50,NULL,NULL,NULL,NULL,NULL,NULL),
+  (51,50,'2027-01-05',1,'0.1200','3.600000','12.500000','USD'),
+  (53,50,NULL,NULL,'-0.1000','x',NULL,NULL);
+"
+    );
+    let (receipts, read) = plan(
+        dump.as_bytes(),
+        date(2027, 2, 1),
+        &TimeZone::get("America/Sao_Paulo").unwrap(),
+    )
+    .unwrap()
+    .receipts_batch();
+    let child = KohaReceipt {
+        line: 51,
+        parent: Some(50),
+        received_on: Some(date(2027, 1, 5)),
+        invoice: Some(1),
+        tax_rate: Some(
+            elzevir_domain::acquisitions::rate::TaxRate::from_ten_thousandths(1_200).unwrap(),
+        ),
+        tax_value: Some(amount("3.6")),
+        invoice_price: Some(amount("12.5")),
+        invoice_currency: Some("USD".to_owned()),
+    };
+    let bare = |line, parent| KohaReceipt {
+        line,
+        parent,
+        received_on: None,
+        invoice: None,
+        tax_rate: None,
+        tax_value: None,
+        invoice_price: None,
+        invoice_currency: None,
+    };
+    // Line 50 names only itself, so it has no receipt; 52 has a day without an invoice.
+    assert_eq!(receipts, [child, bare(52, None), bare(53, Some(50))]);
+    assert_eq!(
+        read,
+        ReceiptsRead {
+            without_invoice: vec![52],
+            values_dropped: 2,
+        }
+    );
+}
