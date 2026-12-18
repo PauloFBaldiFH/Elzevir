@@ -10,7 +10,7 @@ use elzevir_app::reports::catalog::{
     BlockSource, BranchSource, Field, InventorySource, Membership,
 };
 use elzevir_app::reports::studio::{Definition, Predicate};
-use elzevir_app::staff::Permission;
+use elzevir_app::staff::{Permission, StaffAccount};
 use serde::Deserialize;
 
 use super::{Input, access};
@@ -120,9 +120,6 @@ pub(super) async fn open(
     headers: HeaderMap,
     Query(query): Query<TemplateQuery>,
 ) -> Response {
-    use InventorySource::{Bibliographic, Instances, Works};
-    use Membership::{Agent, Language, RelatedWork, Role, Subject};
-
     let (session, account) = match access(&state, &headers).await {
         Ok(pair) => pair,
         Err(response) => return *response,
@@ -130,20 +127,37 @@ pub(super) async fn open(
     if state.reports.is_none() {
         return StatusCode::NOT_FOUND.into_response();
     }
+    let input = match template_input(&state, &account, query).await {
+        Ok(input) => input,
+        Err(status) => return status.into_response(),
+    };
+    let page = match super::editor(&state, &session, &account, &input).await {
+        Ok(page) => page,
+        Err(status) => return status.into_response(),
+    };
+    ([(header::CACHE_CONTROL, "no-store")], render(&page)).into_response()
+}
+
+async fn template_input(
+    state: &AppState,
+    account: &StaffAccount,
+    query: TemplateQuery,
+) -> Result<Input, StatusCode> {
+    use InventorySource::{Bibliographic, Instances, Works};
+    use Membership::{Agent, Language, RelatedWork, Role, Subject};
+
     let t = &state.inner.i18n;
     let all = |source, title| unfiltered_template(t.get(title), source);
     let by = |source, relation, title| membership_template(t.get(title), source, relation);
-    let input = match query.template {
+    match query.template {
         kind @ (Template::OwningBranch | Template::HoldingBranch) => {
-            branch_template(&state, kind, query.branch).await
+            branch_template(state, kind, query.branch).await
         }
         Template::FundOrders => {
             unfiltered_template(t.get("studio-fund-balances"), BlockSource::FundOrders)
         }
         kind @ (Template::Circulation | Template::Patrons) => {
-            if let Err(status) = super::circulation_access(&state, &account).await {
-                return status.into_response();
-            }
+            super::circulation_access(state, account).await?;
             let (source, title) = if matches!(kind, Template::Patrons) {
                 (BranchSource::Patrons, "studio-patrons")
             } else {
@@ -207,7 +221,7 @@ pub(super) async fn open(
         }
         Template::Withdrawn => {
             if !account.permissions.contains(&Permission::ReportSql) {
-                return StatusCode::FORBIDDEN.into_response();
+                return Err(StatusCode::FORBIDDEN);
             }
             Ok(Input {
                 name: t.get("studio-template-withdrawn"),
@@ -216,16 +230,7 @@ pub(super) async fn open(
                 ..Input::default()
             })
         }
-    };
-    let input = match input {
-        Ok(input) => input,
-        Err(status) => return status.into_response(),
-    };
-    let page = match super::editor(&state, &session, &account, &input).await {
-        Ok(page) => page,
-        Err(status) => return status.into_response(),
-    };
-    ([(header::CACHE_CONTROL, "no-store")], render(&page)).into_response()
+    }
 }
 
 async fn branch_template(
