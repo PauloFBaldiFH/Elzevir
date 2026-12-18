@@ -153,23 +153,64 @@
   }
   // Match padded codes without rewriting the operand or rounding large IDs.
   const normalizedId = value => value.trim().replace(/^0+(?=\d+$)/, "");
-  function namedOperand(region, input, choices, update) {
-    const caption = choices.cloneNode(true);
-    const select = caption.querySelector("select");
-    const sync = () => {
-      select.value = normalizedId(input.value);
-      if (select.selectedIndex < 0) select.selectedIndex = 0;
-    };
+  function namedOperand(region, input, choices, update, single) {
+    // Keep the active control in place across keyboard changes.
+    function commit(value) {
+      remember(JSON.stringify(model));
+      input.value = value;
+      update(value);
+      syncDefinition();
+    }
+    if (single) {
+      const caption = choices.cloneNode(true);
+      const select = caption.querySelector("select");
+      const sync = () => {
+        select.value = normalizedId(input.value);
+        if (select.selectedIndex < 0) select.selectedIndex = 0;
+      };
+      sync();
+      input.addEventListener("input", sync);
+      select.addEventListener("change", () => commit(select.value));
+      region.append(caption);
+      return;
+    }
+    const group = node("fieldset"), names = node("div"), status = node("p");
+    names.className = "studio-palette";
+    status.setAttribute("role", "status");
+    group.append(node("legend", choices.dataset.listLabel), names, status);
+    const values = () => input.value.split(",").map(value => value.trim()).filter(Boolean);
+    const boxes = [];
+    function sync() {
+      const ids = values().map(normalizedId);
+      const full = ids.length >= Number(choices.dataset.limit);
+      for (const box of boxes) {
+        box.checked = ids.includes(box.value);
+        box.disabled = full && !box.checked;
+      }
+      status.textContent = full ? choices.dataset.limitText : "";
+    }
+    for (const option of choices.querySelectorAll("option:enabled")) {
+      const box = node("input");
+      box.type = "checkbox";
+      box.value = option.value;
+      boxes.push(box);
+      const caption = node("label");
+      caption.append(box, " " + option.textContent);
+      names.append(caption);
+      box.addEventListener("change", () => {
+        const ids = values();
+        const next = box.checked ? [...withoutPlaceholder(ids), box.value]
+          : ids.filter(id => normalizedId(id) !== box.value);
+        commit(next.join(", "));
+        sync();
+      });
+    }
     sync();
     input.addEventListener("input", sync);
-    select.addEventListener("change", () => {
-      // Keep the native select in place for consecutive keyboard changes.
-      remember(JSON.stringify(model));
-      input.value = select.value;
-      update(input.value);
-      syncDefinition();
-    });
-    region.append(caption);
+    region.append(group);
+  }
+  function withoutPlaceholder(ids) {
+    return ids.length === 1 && ids[0] === ":value" ? [] : ids;
   }
   function operandPicker(region, input, position, update, kind, single) {
     const search = node("input");
@@ -214,7 +255,7 @@
         status.textContent = label(kind + "Limit");
         return false;
       }
-      const keep = single || (values.length === 1 && values[0] === ":value") ? [] : values;
+      const keep = single ? [] : withoutPlaceholder(values);
       for (const choice of matches) {
         results.append(button(choice.title, () => commit([...keep, choice.id], "added", choice)));
       }
@@ -410,7 +451,7 @@
         caption.append(input);
         region.append(caption);
         const choices = labels.querySelector('[data-choices-for="' + field + '"]');
-        if (choices) namedOperand(region, input, choices, update);
+        if (choices) namedOperand(region, input, choices, update, single);
         // Keep focus and make one undo step for this editing session.
         let edited = false;
         input.addEventListener("blur", () => {edited = false;});
