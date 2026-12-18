@@ -455,6 +455,9 @@ try {
     {name:"Relationships between Works", scope:"full_work_relations",
       columns:["work_id","relation_position","relation_kind","related_work_id","relation_property","related_has_items"],
       one:"Links to Works with Items", zero:"Links to Works without Items"},
+    {name:"Identifiers by Instance", scope:"full_instance_identifiers",
+      columns:["instance_id","identifier_position","work_id","identifier_kind","identifier_class","is_first"],
+      one:"First entries", zero:"Subsequent entries"},
     {name:"Languages by Work", scope:"full_work_languages",
       columns:["work_id","language_position","language_id","language_code","is_first"],
       one:"First entries", zero:"Subsequent entries"},
@@ -463,7 +466,7 @@ try {
     await page.keyboard.press("Enter");
     const blocks = JSON.parse(await definition.inputValue());
     await page.locator('button[value="to_sql"]').click();
-    assert.ok((await page.locator("#studio-sql").inputValue()).endsWith("ORDER BY work_id, " + columns[1]));
+    assert.ok((await page.locator("#studio-sql").inputValue()).endsWith("ORDER BY " + columns.slice(0,2).join(", ")));
     await page.locator('button[value="to_blocks"]').click();
     assert.deepEqual(JSON.parse(await definition.inputValue()), blocks);
     await page.locator('button[value="count"]').click();
@@ -481,8 +484,14 @@ try {
       assert.equal(flagged, new Set(detail.rows.map(row => row[0])).size);
       assert.ok(detail.rows.every(row => row[3] === null || /^[a-z]{3}$/.test(row[3])));
     }
-    if (scope === "full_work_relations" || scope === "full_work_languages") {
-      const textField = scope === "full_work_relations" ? "relation_property" : "language_code";
+    if (scope === "full_instance_identifiers") {
+      assert.equal(blocks.version,12);
+      assert.equal(flagged, new Set(detail.rows.map(row => row[0])).size);
+      const classes = new Map([[1,"Isbn"],[2,"Issn"],[3,"Lccn"],[4,"Ean"],[5,"Local"],[6,"Doi"],[7,"Ismn"]]);
+      assert.ok(detail.rows.every(row => row[4] === (classes.get(row[3]) ?? null)));
+    }
+    const textField = columns.find(c => ["relation_property","language_code","identifier_class"].includes(c));
+    if (textField) {
       for (const [op,options] of [["equal",columns.filter(c => c !== textField)],["is_null",[textField]]]) {
         await page.locator('[data-op="' + op + '"]').press("Enter");
         await page.locator("#socket-1").press("Enter");

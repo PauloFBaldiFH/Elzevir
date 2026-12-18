@@ -99,6 +99,20 @@ pub struct PatronRecipeReview {
     pub rehearsal: super::recipe::rehearse::PatronRehearsal,
     /// Whether its patron pages may be written.
     pub offerable: bool,
+    /// When the recipe was proposed rather than posted, what the proposal
+    /// wrote ("Writing patrons", point 13).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub proposal: Option<PatronProposalNotes>,
+}
+
+/// What a proposed patron draft wrote and what the operator may still
+/// choose, shown beside its review. Names positions, never a cell.
+#[derive(Serialize)]
+pub struct PatronProposalNotes {
+    /// The targets written into the draft, in position order.
+    pub proposed: Vec<super::recipe::propose_patrons::Proposed>,
+    /// Every single-column key of the patron member, the kept one first.
+    pub primary_candidates: Vec<super::recipe::propose::PrimaryCandidate>,
 }
 
 /// Mixed dependency counts and the exact member examined in the enclosing set.
@@ -311,6 +325,9 @@ pub enum BatchCommand {
     RecipeWrite(String, u64, Box<super::recipe::write::WriteRequest>),
     /// Check and rehearse a recipe against a set captured for patrons.
     PatronRecipe(String, u64, Box<super::recipe::PatronRecipe>),
+    /// Propose a patron draft for a set captured for patrons, then rehearse
+    /// and keep it like a posted recipe.
+    PatronPropose(String, u64),
     /// Review, or with a stamp confirm, the next page a recipe's patron
     /// member writes.
     PatronWrite(

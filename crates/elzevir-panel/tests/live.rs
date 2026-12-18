@@ -112,6 +112,121 @@ fn local_catalog_check_never_claims_tls_or_uses_the_release_status() {
 }
 
 #[test]
+fn live_navigation_tracks_numeric_shortcuts_at_every_breakpoint() {
+    use elzevir_panel::Section;
+    use ratatui::crossterm::event::{Event, KeyCode, KeyEvent, KeyModifiers};
+    let labels = [
+        "tab-overview",
+        "tab-health",
+        "tab-access",
+        "tab-backup",
+        "tab-updates",
+        "tab-restart",
+        "tab-settings",
+    ];
+    for lang in ["en", "pt-BR"] {
+        let m = Messages::new(lang).unwrap();
+        for (w, h) in [
+            (80, 18),
+            (80, 24),
+            (99, 24),
+            (100, 30),
+            (120, 30),
+            (160, 45),
+        ] {
+            let mut panel = connected();
+            let mut first = None;
+            for (n, expected) in ('1'..='7').zip(Section::ALL) {
+                panel.handle(
+                    &Event::Key(KeyEvent::new(KeyCode::Char(n), KeyModifiers::NONE)),
+                    w,
+                    h,
+                );
+                assert_eq!(panel.section, expected);
+                let display = sized_screen(&panel, lang, w, h);
+                let row = display.lines().nth(1).unwrap();
+                let expected_labels: Vec<_> = labels
+                    .iter()
+                    .enumerate()
+                    .map(|(i, key)| {
+                        let label = m.get(key);
+                        if w < 100 {
+                            label
+                        } else {
+                            format!("{} {label}", i + 1)
+                        }
+                    })
+                    .collect();
+                assert_eq!(
+                    row.split_whitespace().collect::<Vec<_>>().join(" "),
+                    expected_labels.join(" "),
+                    "{w}×{h} {expected:?}"
+                );
+                assert_eq!(
+                    row,
+                    first.get_or_insert_with(|| row.to_owned()),
+                    "{w}×{h} {expected:?}"
+                );
+            }
+        }
+    }
+}
+
+#[test]
+fn live_navigation_preserves_compact_installation_guidance() {
+    use elzevir_panel::{Inspection, InstallationIssue};
+    for lang in ["en", "pt-BR"] {
+        let m = Messages::new(lang).unwrap();
+        for (issue, reason, label, path) in [
+            (
+                InstallationIssue::New,
+                "inspect-new",
+                "desk-data",
+                "/library",
+            ),
+            (
+                InstallationIssue::Unavailable,
+                "inspect-unknown",
+                "inspect-path",
+                "/library/data",
+            ),
+            (
+                InstallationIssue::InvalidConfig,
+                "inspect-config",
+                "inspect-config-path",
+                "/library/server.toml",
+            ),
+            (
+                InstallationIssue::MissingDatabase,
+                "inspect-no-db",
+                "inspect-db-path",
+                "/library/elzevir.db",
+            ),
+        ] {
+            let mut panel = connected();
+            panel.inspection = Some(Inspection {
+                location: path.into(),
+                issue,
+                running: false,
+                administrator: None,
+            });
+            for h in [18, 24] {
+                let screen = sized_screen(&panel, lang, 80, h);
+                let compact = screen.split_whitespace().collect::<Vec<_>>().join(" ");
+                assert!(compact.contains(&m.get(reason)), "{screen}");
+                assert!(compact.contains(&m.get(label)), "{screen}");
+                assert!(compact.contains(path), "{screen}");
+                panel.scroll = 2;
+                let scrolled = sized_screen(&panel, lang, 80, h);
+                assert_eq!(screen.lines().nth(1), scrolled.lines().nth(1));
+                assert!(scrolled.contains(&m.get("inspect-diagnosis")), "{scrolled}");
+                panel.scroll = 0;
+            }
+        }
+    }
+}
+
+#[test]
 fn live_dashboard_is_translated_and_separates_configured_and_observed() {
     let panel = connected();
     insta::assert_snapshot!(screen(&panel, "en"));

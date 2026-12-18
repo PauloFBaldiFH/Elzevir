@@ -70,3 +70,12 @@ Present possibilities, ask for another distinguishing word for multiple Works
 and explicitly scope an empty result to the reviewed matches. An unavailable
 index or catalog returns 503, never partial or empty success. Editing, switching
 mode or closing the dialog discards the results and any outstanding response.
+
+## Recovery in the staff dialog (IA13b)
+
+Apply the [session change rules](../interface/contextual-help.md#session-changes-in-an-open-dialog-ia13b)
+to both filter previews and remembered words. A syntax error (422) or
+temporary outage (503) clears results but keeps the operator's request
+available for correction or manual retry. A filter preview can only link
+to a root-relative `/search` query. Reject an unexpected destination
+before displaying any proposed conditions. Never run a search on receipt.

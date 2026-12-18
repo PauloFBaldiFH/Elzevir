@@ -112,3 +112,100 @@ async fn disabled_vision_is_an_exchange_error() {
         Err(CaptureError::Photo(PhotoError::NotEnabled))
     ));
 }
+
+fn title_reply() -> String {
+    json!({
+        "type":"message", "role":"assistant", "stop_reason":"end_turn",
+        "content":[{"type":"text", "text":include_str!("../../../../tests/title-page.json")}]
+    })
+    .to_string()
+}
+
+// One response per explicit operation. The peer only receives synthetic evidence.
+async fn one_exchange(
+    client: &HttpsProvider,
+    server: &Server,
+    jpeg: Vec<u8>,
+    response: Vec<u8>,
+) -> (Result<PhotoReading, CaptureError>, usize) {
+    let serving = async {
+        let (mut stream, headers, body) = server.request().await;
+        assert!(headers.starts_with("POST /v1/exchange HTTP/1.1\r\n"));
+        assert_eq!(body["model"], "catalog-vision");
+        let bytes: usize = headers
+            .lines()
+            .find_map(|line| line.strip_prefix("content-length: "))
+            .unwrap()
+            .parse()
+            .unwrap();
+        stream.write_all(&response).await.unwrap();
+        bytes
+    };
+    tokio::time::timeout(Duration::from_mins(1), async {
+        tokio::join!(read_catalog_photos(client, vec![jpeg]), serving)
+    })
+    .await
+    .unwrap()
+}
+
+#[tokio::test]
+async fn outage_releases_the_slot_for_an_explicit_new_reading() {
+    let server = Server::new().await;
+    let client = server
+        .provider(Protocol::AnthropicMessages, HOST, DEADLINE)
+        .with_vision_model("catalog-vision")
+        .unwrap();
+    let down = b"HTTP/1.1 503 Unavailable\r\nContent-Length: 7\r\nConnection: close\r\n\r\nPRIVATE";
+    let (failed, _) = one_exchange(&client, &server, photo(12, 18), down.to_vec()).await;
+    assert!(matches!(
+        failed,
+        Err(CaptureError::Photo(PhotoError::Exchange(
+            TransportError::Protocol(ProviderError::Unavailable)
+        )))
+    ));
+    let (recovered, _) =
+        one_exchange(&client, &server, photo(12, 18), success(&title_reply())).await;
+    assert_eq!(
+        recovered.unwrap().proposal.unwrap().work_title(),
+        Some("The Library of Tides")
+    );
+}
+
+#[tokio::test]
+async fn one_synthetic_catalog_page_fits_the_exchange_budget() {
+    // Text-like bands on a lightly patterned page. No external file or font.
+    let pixels = image::GrayImage::from_fn(1240, 1754, |x, y| {
+        let line =
+            (145..1060).contains(&x) && (210..1320).contains(&y) && y % 61 < 19 && x % 17 < 13;
+        image::Luma([if line {
+            32
+        } else {
+            245 + u8::try_from((x ^ y) % 9).unwrap()
+        }])
+    });
+    let mut jpeg = Vec::new();
+    image::codecs::jpeg::JpegEncoder::new_with_quality(&mut jpeg, 90)
+        .encode_image(&pixels)
+        .unwrap();
+    let input = jpeg.len();
+    let server = Server::new().await;
+    let client = server
+        .provider(Protocol::AnthropicMessages, HOST, Duration::from_secs(45))
+        .with_vision_model("catalog-vision")
+        .unwrap();
+    let reply = title_reply();
+    let wire = success(&reply);
+    let start = std::time::Instant::now();
+    let (reading, sent) = one_exchange(&client, &server, jpeg, wire).await;
+    let elapsed = start.elapsed();
+    assert_eq!(
+        reading.unwrap().proposal.unwrap().isbns(),
+        ["9780306406157"]
+    );
+    assert!(sent <= 6 * 1024 * 1024);
+    assert!(reply.len() <= MAX_ENVELOPE_BYTES);
+    println!(
+        "jpeg={input} request={sent} response={} elapsed={elapsed:?}",
+        reply.len()
+    );
+}

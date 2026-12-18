@@ -725,3 +725,40 @@ alone can run the same selection over the snapshot without the winning
 scope. Recorded Koha cases compare both paths. Checkout, due dates,
 fines, renewals, holds and returns retain their ordinary inputs. A rule
 comparison cannot predict the outcome of a specific transaction.
+
+### IA13a catalog capture consolidation
+
+IA12a (#1172) merged as `49527ec4`. The four required checks and all
+seven subsequent Main jobs passed. Rechecked main at `11012d64` after
+the staff header, import and performance merges. Main was queued. The
+open acquisitions, import and panel work shared no selected paths.
+
+The [staff guide](../ai-assistant.md) covers local use, optional services,
+approval and recovery. The [capture checks](../specs/catalog/ai-provider-formats.md#recovery-checks-ia13a)
+exercise isolated staff sessions on two installed servers, authorization
+accounting and a simulated HTTPS outage. A delayed browser reply exposed
+a keyboard problem when the focused button became disabled. Move focus
+to Back during submission and leave the operator in the editor after Escape.
+
+No live credentials or external inference were used. Production TLS,
+application ports, provider limits and the writer remain unchanged.
+The browser failure, server isolation and successful simulated reading
+are separate tests. Live provider quality and costs remain unverified.
+
+### IA13b staff help across session changes
+
+IA13a (#1201) merged at `857d27f61` with all seven Main jobs passing.
+Rechecked main at `8b97555b3` while Main was queued. Import, acquisitions,
+panel, search facets and Studio work use separate paths.
+
+The [staff dialog](../specs/interface/contextual-help.md#session-changes-in-an-open-dialog-ia13b)
+now discards its request and links when either guided mode detects loss
+of access. The existing Chromium staff smoke test opens a second tab,
+exercises a mismatched token and signs out in the first tab. It also
+checks keyboard recovery, simulated service failure and unexpected link
+destinations. Server authorization, public search, report execution and
+the catalog editor keep their existing contracts.
+
+The dialog learns of a session change on the next server check. It does
+not monitor other tabs or erase already opened public pages. No provider
+or conversation storage is involved.

@@ -3,15 +3,15 @@ source: crates/elzevir-panel/tests/live.rs
 expression: shown
 ---
 Elzevir TUI  0.1.0-alpha.2  |  Não lido
-+Seções--------------------+   1 Início         2 Saúde        3 Acesso         4 Backup        5 Versões       6 Serviço       7 Ajustes
-|  d Painel de controle    |+Serviço-------------------------------------------------------------------------++Instituição selecionada-----+
-|  x Diagnóstico           || * Consultando...                                                               ||Biblioteca de teste         |
-|  a Endereços e acesso    ||                                                                                ||                            |
-|  b Backup e agendamentos ||                                                                                ||Listener configurado        |
-|  u Atualizações          ||   +Operação com confirmação--------------------------------------------------+ ||127.0.0.1:7390              |
-|> r Serviço               ||   | Salvar as configurações — valem ao reiniciar o servidor                  | ||                            |
-|  g Configurações         || +-| Biblioteca de teste                                                      | ||Listener observado          |
-|                          || | | Sessões ativas observadas da equipe: Não lido                            | ||Não lido                    |
+     1 Início             2 Saúde            3 Acesso             4 Backup            5 Versões           6 Serviço           7 Ajustes
++Seções--------------------++Serviço-------------------------------------------------------------------------++Instituição selecionada-----+
+|  d Painel de controle    || * Consultando...                                                               ||Biblioteca de teste         |
+|  x Diagnóstico           ||                                                                                ||                            |
+|  a Endereços e acesso    ||                                                                                ||Listener configurado        |
+|  b Backup e agendamentos ||   +Operação com confirmação--------------------------------------------------+ ||127.0.0.1:7390              |
+|  u Atualizações          ||   | Salvar as configurações — valem ao reiniciar o servidor                  | ||                            |
+|> r Serviço               || +-| Biblioteca de teste                                                      | ||Listener observado          |
+|  g Configurações         || | | Sessões ativas observadas da equipe: Não lido                            | ||Não lido                    |
 |                          || +-|                                                                          | ||                            |
 |                          || +-| Nome da biblioteca                                                       | ||Consultando...              |
 |                          || | |  Biblioteca de teste▏                                                    | ||                            |

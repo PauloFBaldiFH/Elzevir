@@ -222,12 +222,7 @@ impl Action {
                     panel.scroll = offset;
                 }
             }
-            Self::Section(section) => {
-                if section == Section::Backup {
-                    panel.backups.page = crate::BackupPage::Overview;
-                }
-                panel.select(section);
-            }
+            Self::Section(section) => panel.select(section),
             Self::Key(key) => panel.handle(
                 &Event::Key(KeyEvent::new(key, KeyModifiers::NONE)),
                 area.width,

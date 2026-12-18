@@ -60,3 +60,18 @@ checking assignments return 503. Recheck the session after the lookup.
 Never include an expression, request, date, branch, result, URL or error
 message from the page in the request. Links use fixed destinations that
 authorize the operator again. Never submit a report when opening help.
+
+## Session changes in an open dialog (IA13b)
+
+The operator may sign out in a second tab while a search procedure is
+open. A 401 or 403 on the current guided submission ends that procedure.
+Remove the procedure text, its destination and the entire guided form,
+including any preview and the typed request. Show the localized access
+failure in the dialog's status region and focus Close. Escape returns to
+the opener. Preserve the underlying page and any edits outside help.
+Never retry automatically. A new opening requests fresh authorization.
+
+Closing help, leaving the page or navigating in place clears the text,
+destination and form and cancels pending work. A late reply cannot
+change a new dialog. Only accept root-relative staff destinations under
+`/equipe` for procedures. A malformed link makes guidance unavailable.

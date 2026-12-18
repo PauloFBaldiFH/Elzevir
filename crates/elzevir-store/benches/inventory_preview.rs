@@ -43,6 +43,14 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             if mode.as_deref() == Some("--work-subjects") {
                 populate_work_subjects(&db, items)?;
             }
+            if mode.as_deref() == Some("--instance-identifiers") {
+                db.execute(
+                    "WITH RECURSIVE seq(n) AS (VALUES(1) UNION ALL SELECT n+1 FROM seq WHERE n<?1)
+                     INSERT INTO instance_identifiers(instance_id,position,kind,value)
+                     SELECT 1,n,1+n%2,'Synthetic' FROM seq",
+                    [items],
+                )?;
+            }
             if mode.as_deref() == Some("--work-relations") {
                 populate_work_relations(&db, items)?;
             }
@@ -119,6 +127,7 @@ fn benchmark_mode() -> Option<String> {
                 | "--catalog-subjects"
                 | "--work-subjects"
                 | "--work-languages"
+                | "--instance-identifiers"
                 | "--work-relations"
                 | "--related-work-filter"
                 | "--work-link-filter"
@@ -147,6 +156,9 @@ fn preview_query(mode: Option<&str>) -> &'static str {
         }
         Some("--work-subjects") => {
             "SELECT is_uncontrolled, count(*) FROM work_subjects_v1 GROUP BY is_uncontrolled"
+        }
+        Some("--instance-identifiers") => {
+            "SELECT identifier_class, count(*), count(DISTINCT instance_id), sum(is_first) FROM instance_identifiers_v1 GROUP BY identifier_class"
         }
         Some("--work-relations") => {
             "SELECT relation_property, count(*), count(DISTINCT work_id), sum(related_has_items) FROM work_relations_v1 GROUP BY relation_property"

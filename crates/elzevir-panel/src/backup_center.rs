@@ -168,6 +168,7 @@ pub(crate) fn apply(cmd: Command, panel: &mut Panel, access: &mut Actions, limit
     let ops = sample(panel).map(|s| &s.operations);
     match cmd {
         Command::Page(page) => {
+            panel.select(Section::Backup);
             panel.backups.page = page;
             panel.backups.offset = 0;
             panel.access_notice = None;
@@ -395,7 +396,7 @@ pub(crate) fn draw(f: &mut Frame, panel: &Panel, m: &Messages, scene: &mut Scene
         theme::WARNING,
         true,
     );
-    navigation(&mut ui, row(r, 1, h), panel.backups.page);
+    navigation(&mut ui, row(r, 2, h), panel.backups.page);
     let title_y = 2 + h;
     line(
         ui.f,
@@ -589,12 +590,6 @@ fn navigation(ui: &mut Controls<'_, '_>, area: Rect, page: BackupPage) {
         }
     };
     let nav = [
-        (
-            "desk-overview",
-            Action::Section(Section::Dashboard),
-            Variant::Secondary,
-            true,
-        ),
         (
             "desk-backups",
             go(BackupPage::Overview),

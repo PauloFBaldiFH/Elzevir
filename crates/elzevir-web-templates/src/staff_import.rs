@@ -429,6 +429,19 @@ pub struct PatronRecipeView {
     pub part: PatronPartView,
     /// Canonical recipe, editable and sent back for a new rehearsal.
     pub canonical: String,
+    /// When the recipe was proposed, what the proposal wrote.
+    pub proposal: Option<PatronProposalView>,
+}
+
+/// What a proposed patron draft wrote (spec `import-recipe.md`, "Writing
+/// patrons", point 13). Names positions and fields, never a cell.
+pub struct PatronProposalView {
+    /// Each written target: its column, the patron field and the Fluent key
+    /// of what it was read from.
+    pub proposed: Vec<(usize, String, &'static str)>,
+    /// Columns of the patron member the operator can keep as the key
+    /// instead of the one the draft uses.
+    pub other_keys: Vec<usize>,
 }
 
 /// The review of one patron page before it is written, or after.

@@ -551,6 +551,34 @@ serve incoming references and `has_any_related_work`. Upgrading rebuilds
 only this index in the migration transaction. All positions, including
 repetitions, the catalog digest and saved reports remain unchanged.
 
+**Identifiers by Instance** opens a version 12 block report on
+`instance_identifiers_v1`. Each row is one stored `bf:identifiedBy` entry
+on an Instance. Order by `instance_id, identifier_position`. Positions may
+have gaps. Repeated entries keep separate positions. An Instance without
+an identifier contributes zero rows. Neither the presence nor the number
+of Items changes the result.
+
+`work_id` follows the Instance's required `bf:instanceOf` link.
+`identifier_kind` is the stored integer. `identifier_class` uses the same
+local BIBFRAME class name as RDF export. The codes are 1 Isbn, 2 Issn,
+3 Lccn, 4 Ean, 5 Local, 6 Doi, 7 Ismn and 8 OclcNumber. An unknown code keeps its
+number and yields NULL for the class. Only the class name enters the
+text projection. Identifier values and qualifiers stay outside Studio.
+
+For example, compare occurrences with distinct Instances and Works by
+class within the preview sample.
+
+```sql
+SELECT identifier_class, count(*), count(DISTINCT instance_id), count(DISTINCT work_id)
+FROM instance_identifiers_v1 GROUP BY identifier_class
+```
+
+The full count chart separates the first stored entry on each Instance
+(`is_first = 1`) from subsequent entries. This flag is set before filtering.
+To count represented Instances in a filtered sample, use
+`count(DISTINCT instance_id)`. To filter by kind, compare
+`identifier_kind` with `:value`. Full JSON uses `full_instance_identifiers`.
+
 **Languages by Work** opens a version 10 block report on `work_languages_v1`.
 Each row represents one ordered content language (`bf:language`), keyed by
 `work_id, language_position`. A Work with no content language contributes no

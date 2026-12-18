@@ -397,10 +397,14 @@ impl SegmentCollector for SegmentFacets {
             let Some(values) = &column.column else {
                 continue;
             };
+            // A value the document carries twice counts once (docs/specs/catalog/facets.md,
+            // item 2). The shared families are a set already.
+            self.block.ords.clear();
             for ord in values.term_ords(doc) {
                 if shared {
                     column.shared.insert((ord, family));
-                } else {
+                } else if !self.block.ords.contains(&ord) {
+                    self.block.ords.push(ord);
                     column.single.add(ord);
                 }
             }
@@ -445,16 +449,31 @@ impl SegmentCollector for SegmentFacets {
             // The documents with values come in the order of `docs`, each once per value,
             // so one walk finds each one's family.
             let mut at = 0;
-            for (&doc, &ord) in block.docs.iter().zip(&block.ords) {
-                while docs.get(at).is_some_and(|&next| next != doc) {
-                    at += 1;
+            // Where the values of the document being read start in the block.
+            let mut first = 0;
+            for (index, (&doc, &ord)) in block.docs.iter().zip(&block.ords).enumerate() {
+                if docs.get(at).is_some_and(|&next| next != doc) {
+                    first = index;
+                    while docs.get(at).is_some_and(|&next| next != doc) {
+                        at += 1;
+                    }
                 }
                 match block.counted.get(at).copied().flatten() {
                     None => {}
                     Some((family, true)) => {
                         column.shared.insert((ord, family));
                     }
-                    Some((_, false)) => column.single.add(ord),
+                    // A value the document carries twice counts once
+                    // (docs/specs/catalog/facets.md, item 2).
+                    Some((_, false)) => {
+                        let repeated = block
+                            .ords
+                            .get(first..index)
+                            .is_some_and(|earlier| earlier.contains(&ord));
+                        if !repeated {
+                            column.single.add(ord);
+                        }
+                    }
                 }
             }
             column.single.settle(column.terms);

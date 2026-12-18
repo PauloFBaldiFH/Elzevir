@@ -193,6 +193,9 @@ pub enum LineCommand {
     /// the same record, terms and prices, the fund and notes given or each line's, and
     /// the Items without barcodes. Koha: `Koha::Acquisition::Order::duplicate_to`.
     Duplicate(crate::order_duplicates::LineDuplication),
+    /// Writes Koha's order lines with their Items, subscriptions, transfers and
+    /// cancellations, each once (item 27).
+    MigrateKoha(Vec<crate::koha_migration::KohaOrderLine>),
 }
 
 impl LineCommand {
@@ -208,6 +211,7 @@ impl LineCommand {
             Self::ChangeCancelReason(_) => "acquisitions.change_cancel_reason",
             Self::Transfer(_) => "acquisitions.transfer_order_line",
             Self::Duplicate(_) => "acquisitions.duplicate_order_lines",
+            Self::MigrateKoha(_) => "acquisitions.migrate_koha_order_lines",
         }
     }
 }
@@ -232,6 +236,48 @@ pub enum LineOutput {
     Transferred(crate::order_transfers::Transferred),
     /// The copies, in the order their lines were given.
     Duplicated(Vec<LineId>),
+    /// Koha's order lines were written (item 27).
+    Switched(Box<LinesSwitched>),
+}
+
+/// Why a Koha order line the writer was given does not come (item 27).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub enum LineMissing {
+    /// Its basket did not come.
+    Basket,
+    /// Its record did not come.
+    Record,
+    /// Its fund did not come.
+    Fund,
+    /// Its currency did not come.
+    Currency,
+}
+
+/// What writing Koha's order lines did (item 27).
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct LinesSwitched {
+    /// Lines added.
+    pub lines: usize,
+    /// Lines an earlier switch brought, left as they are.
+    pub lines_again: usize,
+    /// Lines left out, by Koha number, with why.
+    pub left: Vec<(u64, LineMissing)>,
+    /// Creators whose staff account is not here, left off.
+    pub staff_missing: usize,
+    /// Items linked to their lines.
+    pub items: usize,
+    /// Items named that did not come, or that another line already has.
+    pub items_missing: usize,
+    /// Lines linked to the subscription they pay for.
+    pub subscriptions: usize,
+    /// Subscriptions named that did not come, left off.
+    pub subscriptions_missing: usize,
+    /// Moves between baskets kept.
+    pub transfers: usize,
+    /// Moves whose first line did not come, left off.
+    pub transfers_missing: usize,
+    /// Ordered suggestions linked to the line of their record.
+    pub suggestions: usize,
 }
 
 /// Why an order line write was refused.
@@ -453,6 +499,16 @@ pub struct StoredLine {
     pub subscription: Option<SubscriptionId>,
 }
 
+/// A line that pays for a subscription, with its basket's name, as the subscription's
+/// page lists it (item 25).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PaidLine {
+    /// The line.
+    pub line: StoredLine,
+    /// Its basket's name.
+    pub basket_name: String,
+}
+
 /// What a new line for a subscription starts from (item 25; Koha: `neworderempty.pl` with
 /// `from_subscriptionid`).
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -528,6 +584,15 @@ pub trait OrderLines: Send + Sync {
         &self,
         subscription: SubscriptionId,
     ) -> Result<Option<SubscriptionOrder>, LinesError>;
+
+    /// Every line that pays for `subscription`, cancelled ones too, newest first (item 25).
+    ///
+    /// Koha: `serials/subscription-detail.pl`, the acquisition details.
+    ///
+    /// # Errors
+    /// [`LinesError::Unavailable`] when storage fails.
+    fn subscription_lines(&self, subscription: SubscriptionId)
+    -> Result<Vec<PaidLine>, LinesError>;
 
     /// What the line form offers `staff` (item 11): the funds they may order from in
     /// open budgets and the currencies not archived, each keeping what the line names.

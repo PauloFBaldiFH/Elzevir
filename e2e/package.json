@@ -5,6 +5,7 @@
   "license": "GPL-3.0-or-later",
   "scripts": {
     "staff-login": "node staff-login.mjs",
+    "ai-capture": "node ai-capture.mjs",
     "import-relations": "node import-relations.mjs",
     "repository-view": "node repository-view.mjs",
     "home-carousel": "node home-carousel.mjs",

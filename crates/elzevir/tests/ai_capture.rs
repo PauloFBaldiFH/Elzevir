@@ -210,6 +210,52 @@ fn check_logs(root: &Path, starts: usize, warnings: usize) {
     }
 }
 
+fn truncated_upload() -> (&'static str, &'static [u8]) {
+    // Pass the multipart signature check but fail the local decoder before DNS.
+    let truncated =
+        b"--fixture\r\nContent-Disposition: form-data; name=\"photo\"; filename=\"test.jpg\"\r\n\
+        Content-Type: image/jpeg\r\n\r\n\xff\xd8\xff\x00\r\n--fixture--\r\n";
+    ("multipart/form-data; boundary=fixture", truncated)
+}
+
+#[test]
+fn parallel_institutions_keep_staff_sessions_grants_and_allowances_separate() {
+    let a = institution();
+    let b = institution();
+    let settings = format!("ai_daily_limit = 1\n{SETTINGS}");
+    let (_first, first) = start(a.path(), &settings, PIN, Some(SECRET));
+    let (_second, second) = start(b.path(), &settings, PIN, Some(SECRET));
+    let session = |address| {
+        let cookie = login(address, "cataloger");
+        let page = request(address, "/equipe/acervo", &cookie, "", None);
+        (cookie, field(page.body(), r#"data-csrf=""#).to_owned())
+    };
+    let (alice, left) = session(first);
+    let (bob, right) = session(second);
+    let upload = Some(truncated_upload());
+    for (address, local, foreign, token, other) in [
+        (first, &alice, &bob, &left, &right),
+        (second, &bob, &alice, &right, &left),
+    ] {
+        assert_eq!(request(address, PHOTOS, local, token, None).status(), 204);
+        assert_eq!(
+            request(address, PHOTOS, foreign, other, upload).status(),
+            401
+        );
+        assert_eq!(request(address, PHOTOS, local, other, upload).status(), 403);
+    }
+    assert!(audit(a.path()).is_empty() && audit(b.path()).is_empty());
+
+    // A local decoder failure consumes just this institution's authorization.
+    let pair = ["catalog.capture_authorized", "catalog.capture_finished"];
+    assert_eq!(request(first, PHOTOS, &alice, &left, upload).status(), 503);
+    assert_eq!(audit(a.path()), pair);
+    assert!(audit(b.path()).is_empty());
+    assert_eq!(request(second, PHOTOS, &bob, &right, upload).status(), 503);
+    assert_eq!(audit(b.path()), pair);
+    assert_eq!(audit(a.path()), pair);
+}
+
 #[test]
 fn explicit_vision_profile_activates_only_authorized_staff_uploads() {
     let dir = institution();
@@ -223,11 +269,7 @@ fn explicit_vision_profile_activates_only_authorized_staff_uploads() {
     let csrf = field(catalog.body(), r#"data-csrf=""#);
     assert_eq!(request(address, PHOTOS, &session, csrf, None).status(), 204);
 
-    // Pass the multipart signature check but fail the local decoder before DNS.
-    let truncated =
-        b"--fixture\r\nContent-Disposition: form-data; name=\"photo\"; filename=\"test.jpg\"\r\n\
-        Content-Type: image/jpeg\r\n\r\n\xff\xd8\xff\x00\r\n--fixture--\r\n";
-    let upload = Some(("multipart/form-data; boundary=fixture", &truncated[..]));
+    let upload = Some(truncated_upload());
     assert_eq!(request(address, PHOTOS, "", "", upload).status(), 401);
     assert_eq!(
         request(address, PHOTOS, &session, "wrong", upload).status(),
@@ -461,9 +503,7 @@ fn daily_limit_survives_restart_and_is_visible_only_to_administrators() {
         let session = login(address, "cataloger");
         let catalog = request(address, "/equipe/acervo", &session, "", None);
         let csrf = field(catalog.body(), r#"data-csrf=""#);
-        let truncated = b"--fixture\r\nContent-Disposition: form-data; name=\"photo\"; filename=\"test.jpg\"\r\n\
-            Content-Type: image/jpeg\r\n\r\n\xff\xd8\xff\x00\r\n--fixture--\r\n";
-        let upload = Some(("multipart/form-data; boundary=fixture", &truncated[..]));
+        let upload = Some(truncated_upload());
         let response = request(address, PHOTOS, &session, csrf, upload);
         assert_eq!(response.status(), expected);
         if expected == 429 {

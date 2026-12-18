@@ -141,6 +141,7 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &LineCommand) -> Checked<WriteOut
         LineCommand::Duplicate(asked) => LineOutput::Duplicated(
             crate::order_duplicates::duplicate(tx, manager.as_ref(), asked)?,
         ),
+        LineCommand::MigrateKoha(lines) => crate::koha_order_lines::migrate(connection, lines)?,
     };
     Ok(WriteOutput::OrderLines(output))
 }
@@ -881,6 +882,17 @@ impl OrderLines for ElzevirStore {
         self.readers()
             .read(|connection| {
                 order_line_subscriptions::subscription_order(connection, subscription)
+            })
+            .map_err(|error: rusqlite::Error| unavailable(&error))
+    }
+
+    fn subscription_lines(
+        &self,
+        subscription: SubscriptionId,
+    ) -> Result<Vec<elzevir_app::order_lines::PaidLine>, LinesError> {
+        self.readers()
+            .read(|connection| {
+                order_line_subscriptions::subscription_lines(connection, subscription)
             })
             .map_err(|error: rusqlite::Error| unavailable(&error))
     }

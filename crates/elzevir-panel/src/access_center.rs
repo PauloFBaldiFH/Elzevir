@@ -11,7 +11,6 @@ use ratatui::{Frame, widgets::Paragraph};
 pub(crate) fn draw(f: &mut Frame, panel: &Panel, m: &Messages, scene: &mut Scene, ascii: bool) {
     let area = f.area();
     ui::header(f, row(area, 0, 1), panel, m, ascii);
-    crate::view::draw_tabs(f, row(area, 1, 1), panel, m, scene);
     let Mode::Live(live) = &panel.mode else {
         return;
     };

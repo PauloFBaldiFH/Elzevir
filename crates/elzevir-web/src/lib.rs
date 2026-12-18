@@ -185,6 +185,7 @@ mod sru;
 mod staff;
 mod staff_bar;
 mod staff_profiles;
+mod subscription_order_lines;
 mod suggesting;
 mod suggestion_cost;
 mod suggestion_page;

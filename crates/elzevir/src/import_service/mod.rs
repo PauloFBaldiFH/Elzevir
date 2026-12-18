@@ -64,7 +64,9 @@ impl BatchPort for WebImports {
             | BatchCommand::ClassView(_, c)
             | BatchCommand::ClassCancel(_, c, _) => Some(*c),
             BatchCommand::Register(_, _, plan, _) => Some(plan.class()),
-            BatchCommand::PatronRecipe(..) => Some(Class::Patrons),
+            BatchCommand::PatronRecipe(..) | BatchCommand::PatronPropose(..) => {
+                Some(Class::Patrons)
+            }
             BatchCommand::PatronWrite(_, _, request)
                 if matches!(request.document, Document::Patrons(_)) =>
             {
@@ -165,13 +167,7 @@ fn execute_batch(
         }
         BatchCommand::MixedReview(id, revision, digest, plan, classes, movements) => {
             let batch = load_revision(&id, revision)?;
-            if batch.class.is_some() {
-                return Err(BatchError::Missing("inaccessible batch".into()));
-            }
-            batches
-                .mixed_review(batch, &digest, &plan, &classes, movements)
-                .map(BatchReply::MixedReview)
-                .map_err(BatchError::Invalid)
+            mixed_review(batches, batch, &digest, &plan, &classes, movements)
         }
         BatchCommand::Register(id, revision, plan, approval) => {
             let batch = batches.load(&id).map_err(BatchError::Missing)?;
@@ -220,7 +216,9 @@ fn execute_batch(
             let batch = load_revision(&id, revision)?;
             recipe_write::run(data_dir, operator, live, batches, batch, &request)
         }
-        command @ (BatchCommand::PatronRecipe(..) | BatchCommand::PatronWrite(..)) => {
+        command @ (BatchCommand::PatronRecipe(..)
+        | BatchCommand::PatronPropose(..)
+        | BatchCommand::PatronWrite(..)) => {
             patron_command(data_dir, operator, live, batches, mixed_access, command)
         }
         BatchCommand::StoredRecipe(id) => stored_recipe(&batches, &load(&id)?),
@@ -252,7 +250,24 @@ fn execute_batch(
     }
 }
 
-// The two analyses below keep `execute_batch` within the function length limit.
+// The analyses below keep `execute_batch` within the function length limit.
+fn mixed_review(
+    batches: Batches,
+    batch: Batch,
+    digest: &str,
+    plan: &elzevir_app::import::mixed::Plan,
+    classes: &[elzevir_app::import::mixed::Class],
+    movements: bool,
+) -> Result<BatchReply, BatchError> {
+    if batch.class.is_some() {
+        return Err(BatchError::Missing("inaccessible batch".into()));
+    }
+    batches
+        .mixed_review(batch, digest, plan, classes, movements)
+        .map(BatchReply::MixedReview)
+        .map_err(BatchError::Invalid)
+}
+
 fn inspect(
     batches: Batches,
     batch: Batch,
@@ -306,16 +321,16 @@ fn patron_command(
     match command {
         BatchCommand::PatronRecipe(id, revision, recipe) => {
             let batch = patron_set(&id, revision)?;
-            // The command line has no session, so the store decides before
-            // the patron member is read (point 10).
-            let actor = i64::try_from(operator)
-                .map_err(|_| BatchError::Invalid("invalid operator".into()))?;
-            if !elzevir_store::recipe_patron_access(&data_dir.join("elzevir.db"), actor, false)
-                .map_err(BatchError::Unavailable)?
-            {
-                return Err(BatchError::Missing("inaccessible batch".into()));
-            }
+            patron_access(data_dir, operator)?;
             rehearse_patron_recipe(batches, batch, *recipe)
+        }
+        BatchCommand::PatronPropose(id, revision) => {
+            let batch = patron_set(&id, revision)?;
+            patron_access(data_dir, operator)?;
+            batches
+                .propose_patron_recipe(batch)
+                .map(BatchReply::PatronRecipe)
+                .map_err(BatchError::Invalid)
         }
         BatchCommand::PatronWrite(id, revision, request) => {
             // A set captured for patrons needs the patrons permission only;
@@ -329,6 +344,20 @@ fn patron_command(
             recipe_patrons::run(data_dir, operator, live, batches, batch, &request)
         }
         _ => Err(BatchError::Missing("inaccessible batch".into())),
+    }
+}
+
+/// The command line has no session, so the store decides before the patron
+/// member is read ("Writing patrons", point 10).
+fn patron_access(data_dir: &Path, operator: u64) -> Result<(), BatchError> {
+    let actor =
+        i64::try_from(operator).map_err(|_| BatchError::Invalid("invalid operator".into()))?;
+    if elzevir_store::recipe_patron_access(&data_dir.join("elzevir.db"), actor, false)
+        .map_err(BatchError::Unavailable)?
+    {
+        Ok(())
+    } else {
+        Err(BatchError::Missing("inaccessible batch".into()))
     }
 }
 

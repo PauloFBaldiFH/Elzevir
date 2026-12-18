@@ -54,7 +54,7 @@
     }
     status.replaceChildren(form.dataset.results, list, question || "");
   };
-  const offerSearch = (dialog, csrf, signal) => {
+  const offerSearch = (dialog, csrf, signal, deny) => {
     const template = document.getElementById("guided-search");
     if (!template) return;
     const form = template.content.querySelector("form").cloneNode(true);
@@ -73,6 +73,7 @@
     };
     signal.addEventListener("abort", () => {
       clear();
+      input.value = "";
       form.remove();
     }, { once: true });
     clues.addEventListener("change", () => {
@@ -110,6 +111,7 @@
           referrerPolicy: "no-referrer", signal: request.signal,
         });
         if (request.signal.aborted) return;
+        if (response.status === 401 || response.status === 403) return deny();
         if (response.status === 422) {
           status.textContent = invalid;
           return;
@@ -122,6 +124,7 @@
         const result = await response.json();
         if (request.signal.aborted) return;
         if (clues.checked) return showCandidates(form, status, result);
+        if (typeof result.href !== "string" || !result.href.startsWith("/search?")) throw new Error();
         const list = document.createElement("ul");
         for (const [field, value] of result.filters) {
           const item = document.createElement("li");
@@ -140,9 +143,20 @@
     dialog.append(form);
   };
   let pending;
-  const closeHelp = () => {
+  const clearHelp = dialog => {
     pending?.abort();
-    document.getElementById("staff-help")?.close();
+    pending = null;
+    dialog.querySelector("[role=status]").textContent = "";
+    const link = dialog.querySelector("a");
+    link.hidden = true;
+    link.textContent = "";
+    link.removeAttribute("href");
+  };
+  const closeHelp = () => {
+    const dialog = document.getElementById("staff-help");
+    if (!dialog) return;
+    clearHelp(dialog);
+    dialog.close();
   };
   window.addEventListener("pagehide", closeHelp);
   document.addEventListener("elzevir:navigate", closeHelp);
@@ -153,13 +167,18 @@
     const topic = helpTopic();
     const status = dialog.querySelector("[role=status]");
     const link = dialog.querySelector("a");
-    pending?.abort();
+    clearHelp(dialog);
     const request = new AbortController();
     pending = request;
-    dialog.addEventListener("close", () => request.abort(), { once: true });
+    // A native close event can arrive after the operator has already reopened help.
+    dialog.onclose = () => { if (!dialog.open) clearHelp(dialog); };
+    const deny = () => {
+      if (request.signal.aborted || !dialog.open) return;
+      clearHelp(dialog);
+      status.textContent = dialog.dataset.failed;
+      dialog.querySelector(".card-dialog-head button").focus();
+    };
     status.textContent = dialog.dataset.loading;
-    link.hidden = true;
-    link.removeAttribute("href");
     // Keep document shortcuts (including new record) out of this modal.
     dialog.onkeydown = event => event.stopPropagation();
     dialog.showModal();
@@ -171,13 +190,16 @@
       if (!response.ok) throw new Error();
       const result = await response.json();
       if (request.signal.aborted || !dialog.open || !dialog.isConnected) return;
+      const href = result.href;
+      if (typeof href !== "string" || !(href === "/equipe" || href.startsWith("/equipe/")) ||
+          !/^\/equipe(?:\/|$)/.test(new URL(href, location.origin).pathname)) throw new Error();
       status.textContent = result.text;
       link.textContent = result.label + " · " + dialog.dataset.tab;
-      link.href = result.href;
+      link.href = href;
       link.hidden = false;
-      if (topic === "search" || topic === "advanced") offerSearch(dialog, csrf.value, request.signal);
+      if (topic === "search" || topic === "advanced") offerSearch(dialog, csrf.value, request.signal, deny);
     } catch {
-      if (!request.signal.aborted) status.textContent = dialog.dataset.failed;
+      deny();
     }
   };
   const query = () => document.getElementById("bar-query");

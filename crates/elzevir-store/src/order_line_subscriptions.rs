@@ -4,7 +4,7 @@
 //! Items, and is the only line not yet received for it.
 
 use elzevir_app::commands::WriteRefusal;
-use elzevir_app::order_lines::{LineChangeRefusal, LineId, SubscriptionOrder};
+use elzevir_app::order_lines::{LineChangeRefusal, LineId, PaidLine, SubscriptionOrder};
 use elzevir_app::subscriptions::SubscriptionId;
 use elzevir_domain::acquisitions::order_line::LineStatus;
 use elzevir_domain::catalog::InstanceId;
@@ -165,4 +165,33 @@ pub(crate) fn subscription_order(
         on_order: on_order(connection, subscription)?,
         last_received,
     }))
+}
+
+/// Every line that pays for `subscription`, cancelled ones too, newest first: the latest
+/// created, then the highest number, where Koha sorts by the order's `timestamp`.
+///
+/// Koha: `serials/subscription-detail.pl`, which lists every order of the subscription.
+pub(crate) fn subscription_lines(
+    connection: &Connection,
+    subscription: SubscriptionId,
+) -> rusqlite::Result<Vec<PaidLine>> {
+    let mut statement = connection.prepare(
+        "SELECT l.id, b.name FROM order_line_subscriptions s
+             JOIN order_lines l ON l.id = s.line_id
+             JOIN baskets b ON b.id = l.basket_id
+             WHERE s.subscription_id = ?1
+             ORDER BY l.created_on DESC, l.id DESC",
+    )?;
+    let found = statement
+        .query_map([subscription.0], |row| {
+            Ok((LineId(row.get(0)?), row.get::<_, String>(1)?))
+        })?
+        .collect::<rusqlite::Result<Vec<_>>>()?;
+    let mut paid = Vec::with_capacity(found.len());
+    for (id, basket_name) in found {
+        if let Some(line) = crate::order_lines::read_line(connection, id)? {
+            paid.push(PaidLine { line, basket_name });
+        }
+    }
+    Ok(paid)
 }

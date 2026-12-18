@@ -12,7 +12,7 @@ use elzevir_app::reports::catalog::{
 };
 use elzevir_app::reports::studio::{Cell, Definition, Field, PageCursor, Preview, PreviewError};
 use elzevir_domain::acquisitions::{amount::Amount, totals::Balance};
-use elzevir_domain::catalog::{Vocabulary, WorkRelationKind};
+use elzevir_domain::catalog::{IdentifierKind, Vocabulary, WorkRelationKind};
 use rusqlite::hooks::{AuthAction, AuthContext, Authorization};
 use rusqlite::limits::Limit;
 use rusqlite::types::{Value, ValueRef};
@@ -161,6 +161,10 @@ pub(super) fn sample_after(
         InventorySource::WorkRelations => "SELECT e.work_id, e.position, e.kind, e.related_work_id, e.kind,
             EXISTS(SELECT 1 FROM instances n JOIN items i ON i.instance_id=n.id WHERE n.work_id=e.related_work_id)
             FROM work_relations e",
+        InventorySource::InstanceIdentifiers => "SELECT e.instance_id, e.position, n.work_id, e.kind, e.kind,
+            NOT EXISTS(SELECT 1 FROM instance_identifiers earlier
+                       WHERE earlier.instance_id=e.instance_id AND earlier.position<e.position)
+            FROM instance_identifiers e JOIN instances n ON n.id=e.instance_id",
         InventorySource::WorkLanguages => "SELECT e.work_id, e.position, e.language,
             CASE WHEN octet_length(t.code)=3 THEN t.code END,
             NOT EXISTS(SELECT 1 FROM work_languages earlier
@@ -168,13 +172,17 @@ pub(super) fn sample_after(
             FROM work_languages e LEFT JOIN terms t ON t.id=e.language AND t.vocabulary=?",
         InventorySource::Contributions => "SELECT e.work_id, e.position, e.agent_id, e.role, e.is_primary FROM contributions e",
     };
-    let (order, seek) = if source.row_key().len() == 2 {
-        (
+    let (order, seek) = match source.row_key() {
+        [Field::InstanceId, _] => (
+            "e.instance_id, e.position",
+            " WHERE (e.instance_id, e.position) > (?, ?)",
+        ),
+        [Field::WorkId, _] => (
             "e.work_id, e.position",
             " WHERE (e.work_id, e.position) > (?, ?)",
-        )
-    } else {
-        ("e.id", " WHERE e.id > ?")
+        ),
+        [_] => ("e.id", " WHERE e.id > ?"),
+        _ => return Err(Error::InvalidQuery),
     };
     let range = if after.is_some() { seek } else { "" };
     let mut stmt = db.prepare(&format!("{projection}{range} ORDER BY {order} LIMIT 1001"))?;
@@ -192,6 +200,12 @@ pub(super) fn sample_after(
             values.push(match (field.field_type(), row.get_ref(index)?) {
                 (_, ValueRef::Null) => Value::Null,
                 (FieldType::Integer, ValueRef::Integer(n)) => Value::Integer(n),
+                (FieldType::IdentifierClass, ValueRef::Integer(kind)) => u8::try_from(kind)
+                    .ok()
+                    .and_then(IdentifierKind::from_code)
+                    .map_or(Value::Null, |kind| {
+                        Value::Text(kind.bibframe_class().into())
+                    }),
                 (FieldType::RelationProperty, ValueRef::Integer(kind)) => u8::try_from(kind)
                     .ok()
                     .and_then(WorkRelationKind::from_code)
@@ -496,7 +510,10 @@ fn isolate(
             let storage = match field.field_type() {
                 FieldType::Integer => "INTEGER",
                 FieldType::Amount => "BLOB",
-                FieldType::LanguageCode | FieldType::RelationProperty | FieldType::Text => "TEXT",
+                FieldType::IdentifierClass
+                | FieldType::LanguageCode
+                | FieldType::RelationProperty
+                | FieldType::Text => "TEXT",
             };
             format!("{} {storage} {constraint}", field.name())
         })

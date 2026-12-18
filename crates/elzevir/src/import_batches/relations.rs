@@ -7,18 +7,22 @@ use super::{
 };
 use cap_std::fs::Dir;
 use elzevir_app::import::batches::{
-    InspectedMember, PatronRecipeReview, RecipeReview, RelationPreview, SourceReview, SourceSet,
+    InspectedMember, PatronProposalNotes, PatronRecipeReview, RecipeReview, RelationPreview,
+    SourceReview, SourceSet,
 };
 use elzevir_app::import::inspection;
+use elzevir_app::import::recipe::convert::Staged;
 use elzevir_app::import::recipe::link_values::LinkRows;
 use elzevir_app::import::recipe::patron_rows::{PatronProjector, PatronRow, ProjectedPatron};
 use elzevir_app::import::recipe::patron_write::PAGE_ROWS;
 use elzevir_app::import::recipe::project::{Copies, Projector, Window};
+use elzevir_app::import::recipe::propose_patrons::propose_patrons;
 use elzevir_app::import::recipe::{
-    Document, Engine, PatronRecipe, Recipe as ImportRecipe, RecipeError, rehearse,
+    Document, Engine, PatronRecipe, Reader, Recipe as ImportRecipe, RecipeError, rehearse,
 };
 use elzevir_app::import::relations::{self, Selection};
-use elzevir_app::import::table::{Encoding, TableError, TableReader};
+use elzevir_app::import::table::{Delimiter, Encoding, TableError, TableReader};
+use elzevir_app::import_detection::{ImportFormat, MAX_DETECTION_BYTES, table_delimiter};
 use sha2::Digest;
 use std::fs::File;
 use std::io::{self, BufReader, Read, Seek, SeekFrom, Take};
@@ -253,6 +257,51 @@ impl Batches {
         })
     }
 
+    /// Proposes a patron draft for a set captured for patrons, rehearses it
+    /// and keeps it in place of the recipe rehearsed before (spec
+    /// `import-recipe.md`, "Writing patrons", point 13).
+    pub(crate) fn propose_patron_recipe(
+        self,
+        batch: Batch,
+    ) -> Result<Box<SourceReview<PatronRecipeReview>>, String> {
+        let room = self.recipe_bytes_left(&batch)?;
+        self.review_sources(batch, |directory, sources| {
+            let tables = patron_tables(directory, sources)?;
+            let staged: Vec<Staged<'_>> = tables
+                .iter()
+                .map(|table| Staged {
+                    sha256: &table.sha256,
+                    reader: Reader::for_delimiter(table.delimiter),
+                    header: &table.header,
+                })
+                .collect();
+            let proposal = propose_patrons(&staged, |number: usize| {
+                let table = number
+                    .checked_sub(1)
+                    .and_then(|index| tables.get(index))
+                    .ok_or("unknown recipe member")?;
+                table_rows(directory, sources, table.position, table.delimiter)
+            })
+            .map_err(|error| error.to_string())?;
+            let recipe = proposal.recipe;
+            let canonical = recipe.canonical().map_err(|error| error.to_string())?;
+            fits(&canonical, room)?;
+            let rehearsal = rehearse_patron_member(&recipe, directory, sources)?;
+            let offerable = rehearsal.offerable();
+            // The analysis lock is held here, so two rehearsals never write at once.
+            store_recipe(directory, &canonical)?;
+            Ok(PatronRecipeReview {
+                recipe,
+                rehearsal,
+                offerable,
+                proposal: Some(PatronProposalNotes {
+                    proposed: proposal.proposed,
+                    primary_candidates: proposal.primary_candidates,
+                }),
+            })
+        })
+    }
+
     /// Rehearses a complete recipe again and, when it is offerable, reads
     /// the window of its subject member that starts at `committed`.
     /// Nothing is stored.
@@ -344,6 +393,7 @@ impl Batches {
                 recipe,
                 rehearsal,
                 offerable,
+                proposal: None,
             })
         })
     }
@@ -416,16 +466,19 @@ impl Batches {
     /// Refuses a recipe whose canonical bytes do not fit the import quota;
     /// the recipe stored before is replaced, so its bytes count as free.
     fn recipe_room(&self, batch: &Batch, canonical: &[u8]) -> Result<(), String> {
+        fits(canonical, self.recipe_bytes_left(batch)?)
+    }
+
+    /// Bytes a recipe may take in `batch`: the free quota and the recipe
+    /// stored before, which a new one replaces.
+    fn recipe_bytes_left(&self, batch: &Batch) -> Result<u64, String> {
         let dir = self.batch_dir(&batch.id)?;
         let held = match dir.metadata(RECIPE) {
             Ok(meta) => meta.len(),
             Err(error) if error.kind() == io::ErrorKind::NotFound => 0,
             Err(error) => return Err(io_error(error)),
         };
-        if canonical.len() as u64 > self.available(&dir)?.saturating_add(held) {
-            return Err("recipe exceeds the available import quota".into());
-        }
-        Ok(())
+        Ok(self.available(&dir)?.saturating_add(held))
     }
 
     pub(crate) fn review_registration_members<T>(
@@ -615,6 +668,67 @@ fn rehearse_patron_member(
     .map_err(|error| error.to_string())
 }
 
+/// Refuses a recipe whose canonical bytes take more than `room`.
+fn fits(canonical: &[u8], room: u64) -> Result<(), String> {
+    if canonical.len() as u64 > room {
+        return Err("recipe exceeds the available import quota".into());
+    }
+    Ok(())
+}
+
+/// A member that can take part in a patron proposal.
+struct PatronTable {
+    position: usize,
+    sha256: String,
+    delimiter: Delimiter,
+    header: Vec<String>,
+}
+
+/// The members read as a delimited table that are not a copy of an earlier
+/// member, in manifest order, each with the delimiter its first bytes show
+/// ("Writing patrons", point 13). A recipe member must be in the set
+/// exactly once, so a copy never takes part.
+fn patron_tables(directory: &Dir, sources: &SourceSet) -> Result<Vec<PatronTable>, String> {
+    let mut tables = Vec::new();
+    for member in &sources.members {
+        if member.format != ImportFormat::Delimited || member.duplicate_of.is_some() {
+            continue;
+        }
+        let mut prefix = Vec::new();
+        member_bytes(directory, sources, member.position)?
+            .take(MAX_DETECTION_BYTES as u64)
+            .read_to_end(&mut prefix)
+            .map_err(io_error)?;
+        let Some(delimiter) = table_delimiter(&prefix) else {
+            continue;
+        };
+        let header = table_rows(directory, sources, member.position, delimiter)?
+            .next()
+            .ok_or("a delimited member has no header")?
+            .map_err(|error| error.to_string())?;
+        tables.push(PatronTable {
+            position: member.position,
+            sha256: member.sha256.clone(),
+            delimiter,
+            header,
+        });
+    }
+    Ok(tables)
+}
+
+/// The decoded rows of the staged member at `position`, header first.
+fn table_rows<'a>(
+    directory: &'a Dir,
+    sources: &'a SourceSet,
+    position: usize,
+    delimiter: Delimiter,
+) -> Result<impl Iterator<Item = Result<Vec<String>, TableError>> + 'a, String> {
+    let bytes = member_bytes(directory, sources, position)?;
+    Ok(TableReader::new(bytes, delimiter, Encoding::Utf8)
+        .map_err(|error| error.to_string())?
+        .map(|row| row.map(|row| row.cells)))
+}
+
 /// The decoded rows of one recipe member, header first.
 fn member_rows<'a>(
     directory: &'a Dir,
@@ -622,18 +736,15 @@ fn member_rows<'a>(
     member: &elzevir_app::import::recipe::Member,
 ) -> Result<impl Iterator<Item = Result<Vec<String>, TableError>> + 'a, String> {
     let (position, delimiter) = recipe_member(sources, &member.sha256, member.reader)?;
-    let bytes = member_bytes(directory, sources, position)?;
-    Ok(TableReader::new(bytes, delimiter, Encoding::Utf8)
-        .map_err(|error| error.to_string())?
-        .map(|row| row.map(|row| row.cells)))
+    table_rows(directory, sources, position, delimiter)
 }
 
 /// The staged position and delimiter of the member with `sha256`.
 fn recipe_member(
     sources: &SourceSet,
     sha256: &str,
-    reader: elzevir_app::import::recipe::Reader,
-) -> Result<(usize, elzevir_app::import::table::Delimiter), String> {
+    reader: Reader,
+) -> Result<(usize, Delimiter), String> {
     let mut found = sources.members.iter().filter(|m| m.sha256 == sha256);
     match (found.next(), found.next()) {
         (Some(found), None) => Ok((found.position, reader.delimiter())),

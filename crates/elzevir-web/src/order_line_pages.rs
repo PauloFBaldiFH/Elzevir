@@ -124,7 +124,7 @@ pub(crate) fn lines_of(state: &AppState) -> Result<Arc<dyn OrderLines>, Box<Resp
 }
 
 /// The status as the page says it.
-fn status_text(t: &I18n, status: LineStatus) -> String {
+pub(crate) fn status_text(t: &I18n, status: LineStatus) -> String {
     t.get(&format!("order-line-status-{}", status.as_str()))
 }
 
@@ -1187,7 +1187,8 @@ async fn add_with_record(
                         | LineOutput::Cancelled(_)
                         | LineOutput::CancelReasonChanged
                         | LineOutput::Transferred(_)
-                        | LineOutput::Duplicated(_),
+                        | LineOutput::Duplicated(_)
+                        | LineOutput::Switched(_),
                     )) => {
                         return unavailable();
                     }
@@ -1337,7 +1338,8 @@ pub(crate) async fn add(
                     | LineOutput::Cancelled(_)
                     | LineOutput::CancelReasonChanged
                     | LineOutput::Transferred(_)
-                    | LineOutput::Duplicated(_),
+                    | LineOutput::Duplicated(_)
+                    | LineOutput::Switched(_),
                 )) => {
                     return unavailable();
                 }

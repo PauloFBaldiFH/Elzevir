@@ -3,8 +3,8 @@ source: crates/elzevir-panel/tests/live.rs
 expression: "screen(&panel, language)"
 ---
  ELZEVIR   /   Central de administração
-             Visão geral                    Central de backups                     Histórico                            Nuvem
-
+     1 Início             2 Saúde            3 Acesso             4 Backup            5 Versões           6 Serviço           7 Ajustes
+              Central de backups                                  Histórico                                       Nuvem
  Central de backups
 
   Cópia local                                   Nuvem                                          Agendamentos
