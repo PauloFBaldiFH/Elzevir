@@ -146,7 +146,11 @@ fn read_history(directory: &Path) -> Result<History, String> {
     {
         return Ok(History::default());
     }
-    if archive::regular(&path)? > 65_536 {
+    existing_history(&path)
+}
+
+fn existing_history(path: &Path) -> Result<History, String> {
+    if archive::regular(path)? > 65_536 {
         return Err("operational history exceeds limit".to_owned());
     }
     let mut text = String::new();
@@ -163,6 +167,26 @@ fn read_history(directory: &Path) -> Result<History, String> {
         return Err("invalid operational history".to_owned());
     }
     Ok(history)
+}
+
+/// Cross-check the worker's bounded history before using its private daily
+/// claim. An older server needs no change to its IPC or persisted format.
+pub(crate) fn next_daily(
+    directory: &Path,
+    view: &View,
+    now: jiff::Timestamp,
+) -> Option<elzevir_panel::DailyRun> {
+    view.policy.daily.as_ref()?;
+    let history = existing_history(&directory.join("operations-history.json")).ok()?;
+    if !history
+        .jobs
+        .iter()
+        .map(|j| &j.id)
+        .eq(view.jobs.iter().map(|j| &j.id))
+    {
+        return None;
+    }
+    view.policy.next(now, history.last_daily)
 }
 
 fn save_history(directory: &Path, history: &History) -> Result<(), String> {

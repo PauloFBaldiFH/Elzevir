@@ -142,12 +142,15 @@ pub(super) fn draw(ui: &mut Controls<'_, '_>, area: Rect, panel: &Panel, ops: Op
             .areas(area);
         (a, b)
     } else {
-        let [a, b] = Layout::vertical([Constraint::Length(4), Constraint::Fill(1)])
-            .spacing(1)
-            .areas(area);
+        let [a, b] = Layout::vertical([Constraint::Length(5), Constraint::Fill(1)]).areas(area);
         (a, b)
     };
-    local_schedule(ui, local, ops, wide);
+    local_schedule(
+        ui,
+        local,
+        ops.filter(|_| sample(panel).is_some_and(online)),
+        wide,
+    );
     let m = ui.m;
     cloud_plans(ui, cloud, panel, ops);
     if available.height > area.height + 4 {
@@ -203,47 +206,93 @@ fn local_schedule(ui: &mut Controls<'_, '_>, local: Rect, ops: Option<&Operation
     );
     let d = inner(local);
     let m = ui.m;
-    if let Some((ops, keep)) = ops.and_then(|o| Some((o, o.keep?))) {
-        line(
-            ui.f,
-            row(d, 1, 1),
-            ops.daily.as_deref().map_or_else(
-                || m.get("home-unscheduled"),
-                |v| m.values("op-daily", &[("value", text(v))]),
-            ),
-            theme::TEXT,
-            true,
-        );
-        line(
-            ui.f,
-            row(d, 2, 1),
-            m.values("op-retention", &[("value", keep.to_string())]),
-            theme::TEXT,
-            false,
-        );
-        if let Some(path) = &ops.backup_folder {
-            line(
-                ui.f,
-                row(d, 3, 1),
-                text(&path.to_string_lossy()),
-                theme::MUTED,
-                false,
-            );
-        }
+    let Some((ops, keep)) = ops.and_then(|o| Some((o, o.keep?))) else {
+        fyi(ui, row(d, 1, 2), "schedule-policy-unknown");
+        return;
+    };
+    let cadence = ops.daily.as_deref().map_or_else(
+        || m.get("home-unscheduled"),
+        |v| m.values("op-daily", &[("value", text(v))]),
+    );
+    let retention = m.values("op-retention", &[("value", keep.to_string())]);
+    let first = if wide {
+        cadence
     } else {
+        format!("{cadence}  ·  {retention}")
+    };
+    let first = if ratatui::text::Line::from(first.as_str()).width() > usize::from(d.width) {
+        ops.daily.as_deref().map_or(first, text)
+    } else {
+        first
+    };
+    line(ui.f, row(d, 1, 1), first, theme::TEXT, true);
+    let mut y = 2;
+    if ops.daily.is_some() {
+        let next = match ops.next_daily {
+            Some(crate::DailyRun::At(at)) => m.values(
+                "schedule-next",
+                &[("value", at.strftime("%F %R").to_string())],
+            ),
+            Some(crate::DailyRun::Due) => m.get("schedule-due"),
+            None => m.get("schedule-next-unknown"),
+        };
+        line(ui.f, row(d, y, 1), next, theme::TEXT, true);
+        y += 1;
+    }
+    y += last_request(ui, row(d, y, 2), ops);
+    if wide {
+        line(ui.f, row(d, y, 1), retention, theme::TEXT, false);
+        y += 1;
+    }
+    if let Some(path) = &ops.backup_folder {
         line(
             ui.f,
-            row(d, 1, 1),
-            m.get("schedule-policy-unknown"),
-            theme::WARNING,
+            row(d, y, 1),
+            text(&path.to_string_lossy()),
+            theme::MUTED,
             false,
         );
+        y += 1;
     }
-    if let Some((name, _)) = ops.and_then(|o| o.daily_webdav.as_ref()) {
-        line(ui.f, row(d, 4, 1), text(name), theme::MUTED, false);
+    if let Some((name, _)) = &ops.daily_webdav {
+        line(ui.f, row(d, y, 1), text(name), theme::MUTED, false);
+        y += 1;
     }
-    if wide {
-        fyi(ui, row(d, 6, 4), "schedule-local-help");
+    if wide && d.height >= y + 3 {
+        fyi(ui, row(d, y, 4), "schedule-local-help");
+    }
+}
+
+fn last_request(ui: &mut Controls<'_, '_>, area: Rect, ops: &Operations) -> u16 {
+    let Some((at, state)) = &ops.last_local_request else {
+        line(
+            ui.f,
+            row(area, 0, 1),
+            ui.m.get("schedule-no-local"),
+            theme::MUTED,
+            false,
+        );
+        return 1;
+    };
+    let label = if area.width < 35 {
+        "schedule-latest-short"
+    } else {
+        "schedule-latest"
+    };
+    let summary = ui.m.values(label, &[("value", ui.m.get(state))]);
+    let colour = if matches!(*state, "op-failed" | "op-interrupted") {
+        theme::WARNING
+    } else {
+        theme::TEXT
+    };
+    let full = format!("{summary} · {}", text(at));
+    if ratatui::text::Line::from(full.as_str()).width() <= usize::from(area.width) {
+        line(ui.f, row(area, 0, 1), full, colour, false);
+        1
+    } else {
+        line(ui.f, row(area, 0, 1), summary, colour, false);
+        line(ui.f, row(area, 1, 1), text(at), theme::MUTED, false);
+        2
     }
 }
 

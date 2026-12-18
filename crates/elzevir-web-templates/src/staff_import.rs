@@ -227,6 +227,40 @@ pub struct RecipeView {
     pub items: Option<RecipeItemsView>,
     /// The `Item.catalog.*` targets a column of the item member can take.
     pub item_targets: Vec<String>,
+    /// The recipe's link mappings, in order.
+    pub links: Vec<RecipeLinkView>,
+}
+
+/// A refused link row: its 1-based member, its logical row, counting the
+/// header as 1, and the translated key of why it is refused.
+pub type RefusedLinkRow = (usize, u64, &'static str);
+
+/// A title a page cannot write: its logical row, the translated key of the
+/// reason when one is given, and the refused link row behind it.
+pub type RefusedTitle = (u64, Option<&'static str>, Option<RefusedLinkRow>);
+
+/// One link mapping of a recipe: where its headings are read and what the
+/// rehearsal counted for it (spec `import-recipe.md`, Writing links,
+/// point 9).
+pub struct RecipeLinkView {
+    /// 1-based place in `mapping.links`.
+    pub index: usize,
+    /// Translated key of the role: contribution, subject or place.
+    pub role: &'static str,
+    /// Translated key of the shape: on the subject, one parent or a junction.
+    pub shape: &'static str,
+    /// 1-based member that holds the headings.
+    pub member: usize,
+    /// 1-based junction member, for the junction shape.
+    pub via: Option<usize>,
+    /// Translated key of each column's use, then its member, position and
+    /// header.
+    pub columns: Vec<(&'static str, usize, usize, String)>,
+    /// Links, blank headings and refused link rows, once rehearsed.
+    pub counts: Option<(u64, u64, u64)>,
+    /// The first refused link row: member, logical row and translated key
+    /// of the reason.
+    pub first_refused: Option<RefusedLinkRow>,
 }
 
 /// The Items part of a recipe review: where the Items are read and how many
@@ -271,8 +305,8 @@ pub struct RecipeWriteView {
     /// Logical rows already imported whose values differ, with the targets
     /// and the translated key of which side changed, when known.
     pub differs: Vec<(u64, String, Option<&'static str>)>,
-    /// Logical rows that cannot be written.
-    pub refused: Vec<u64>,
+    /// Titles that cannot be written, with their reasons.
+    pub refused: Vec<RefusedTitle>,
     /// Headers of the `preserve` columns with the cells this page keeps.
     pub preserved: Vec<(String, u64)>,
     /// Work titles of the first records the page creates.
@@ -285,6 +319,9 @@ pub struct RecipeWriteView {
     pub without_barcode: bool,
     /// What the page does to Items, for a recipe that maps them.
     pub items: Option<RecipeWriteItems>,
+    /// Per link mapping: its 1-based place, the translated key of its role
+    /// and the links the page's titles carry for it.
+    pub links: Vec<(usize, &'static str, u64)>,
 }
 
 /// The Items part of one page review.

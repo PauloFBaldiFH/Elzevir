@@ -217,6 +217,12 @@ fn titles_are_written_with_links_read_from_other_members() {
     assert_eq!(review["review"]["counts"]["refused"], 0, "{review}");
     // Every member is read for the titles or their links.
     assert_eq!(review["review"]["counts"]["other_members"], 0);
+    // Per mapping: four contributions and two places on the page.
+    assert_eq!(
+        review["review"]["links"],
+        json!([{"index": 1, "links": 4}, {"index": 2, "links": 2}]),
+        "{review}"
+    );
     assert!(
         data.join("imports")
             .join(&batch)
