@@ -64,6 +64,14 @@ A shortened label never replaces the original path or changes what a click
 selects. Keep the full keyboard hint visible in the picker at 80 columns.
 Keep the impact and confirmation visible in compact reviews.
 
+In the local picker, compare the labels at the current list width before
+drawing the visible rows. If multiple entries would share an abbreviated
+label, show their full sanitized names across lines. Prefer a nearby space
+when breaking a line and keep graphemes intact. Each name remains one
+click target and one step with the arrow keys. Keep the selected entry in
+view after scrolling or resizing. Leave distinct labels on one line and
+keep the review and replacement safeguards unchanged.
+
 Before replacement, distinguish a missing or unreadable backup, an inaccessible
 temporary folder, insufficient temporary space, a declared newer format or
 database version, and a checksum mismatch. Give a safe next step and say

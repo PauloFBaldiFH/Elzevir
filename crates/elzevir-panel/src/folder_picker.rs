@@ -13,6 +13,68 @@ enum Kind {
     Archive,
     Key,
 }
+struct EntryLabel {
+    shown: String,
+    height: u16,
+}
+
+impl EntryLabel {
+    fn expanded(name: &str, width: u16) -> Self {
+        use ratatui::{style::Style, text::Span};
+        let width = usize::from(width);
+        let mut shown = String::new();
+        let mut height = 1;
+        let mut used = 0;
+        let span = Span::raw(text(name));
+        let symbols: Vec<_> = span
+            .styled_graphemes(Style::default())
+            .map(|g| (g.symbol, Span::raw(g.symbol).width()))
+            .collect();
+        for word in symbols.split_inclusive(|&(symbol, _)| symbol == " ") {
+            // Limit unused space so even a long unbroken name fits a compact list.
+            let word_width: usize = word.iter().map(|(_, cells)| cells).sum();
+            let wrap_word = used >= width - width / 5 && used + word_width > width;
+            for (i, &(symbol, cells)) in word.iter().enumerate() {
+                if used > 0 && ((i == 0 && wrap_word) || used + cells > width) {
+                    shown.push_str("\n    ");
+                    height += 1;
+                    used = 0;
+                }
+                shown.push_str(symbol);
+                used += cells;
+            }
+        }
+        Self { shown, height }
+    }
+}
+
+/// Compare the entire listing, including entries that have scrolled out of view.
+/// Marker space is fixed so moving the selection cannot change the line breaks.
+fn entry_labels(entries: &[String], width: u16) -> Vec<EntryLabel> {
+    let mut counts = std::collections::BTreeMap::new();
+    let labels: Vec<_> = entries
+        .iter()
+        .map(|name| crate::restore_paths::label(name, width))
+        .collect();
+    for label in &labels {
+        *counts.entry(label).or_insert(0) += 1;
+    }
+    entries
+        .iter()
+        .zip(&labels)
+        .map(|(name, label)| {
+            if counts.get(label).is_some_and(|&count| count > 1) {
+                EntryLabel::expanded(name, width)
+            } else {
+                EntryLabel {
+                    shown: label.clone(),
+                    height: 1,
+                }
+            }
+        })
+        .collect()
+}
+
 pub(super) struct Picker {
     path: String,
     managed: PathBuf,
@@ -21,6 +83,8 @@ pub(super) struct Picker {
     catalog: bool,
     all: bool,
     entries: Vec<String>,
+    labels: Vec<EntryLabel>,
+    label_width: u16,
     pending: Option<Receiver<std::io::Result<Vec<String>>>>,
     selected: usize,
     focus: usize,
@@ -65,6 +129,8 @@ impl Picker {
             owned,
             all: false,
             entries: Vec::new(),
+            labels: Vec::new(),
+            label_width: 0,
             pending: None,
             selected: 0,
             focus: 0,
@@ -139,6 +205,7 @@ impl Picker {
             match rx.try_recv() {
                 Ok(Ok(entries)) => {
                     self.entries = entries;
+                    self.labels.clear();
                     self.notice = "";
                 }
                 Err(mpsc::TryRecvError::Empty) => return,
@@ -349,7 +416,11 @@ impl Picker {
         );
     }
 
-    fn rows(&self, ui: &mut crate::backup_center::Controls<'_, '_>, area: ratatui::layout::Rect) {
+    fn rows(
+        &mut self,
+        ui: &mut crate::backup_center::Controls<'_, '_>,
+        area: ratatui::layout::Rect,
+    ) {
         use crate::backup_center::row;
         use crate::ui::{Action, Button, Variant};
         let r = if area.width >= 108 {
@@ -364,23 +435,39 @@ impl Picker {
         } else {
             area
         };
-        let capacity = usize::from(r.height).max(1);
-        let first = self.selected.saturating_sub(capacity - 1);
-        for ((i, name), y) in self
-            .entries
-            .iter()
-            .enumerate()
-            .skip(first)
-            .take(capacity)
-            .zip(0u16..)
-        {
+        if r.is_empty() {
+            return;
+        }
+        // Reserve two cells each for selection and button focus or press.
+        let width = r.width.saturating_sub(4);
+        if self.label_width != width || self.labels.len() != self.entries.len() {
+            self.labels = entry_labels(&self.entries, width);
+            self.label_width = width;
+        }
+        let mut remaining = r.height;
+        let mut first = self.selected;
+        for (index, label) in self.labels.iter().enumerate().take(self.selected + 1).rev() {
+            if label.height > remaining {
+                break;
+            }
+            remaining -= label.height;
+            first = index;
+        }
+        let mut y = 0;
+        for (i, label) in self.labels.iter().enumerate().skip(first) {
+            if label.height > r.height.saturating_sub(y) && i != self.selected {
+                break;
+            }
             let selected = i == self.selected && self.focus == 0;
-            let marker = if selected { "> " } else { "" };
-            // The button can add its own two-cell focus or press marker.
-            let width = r.width.saturating_sub(if selected { 4 } else { 2 });
-            let shown = crate::restore_paths::label(name, width);
+            let marker = if selected {
+                "> "
+            } else if label.height > 1 {
+                "  "
+            } else {
+                ""
+            };
             Button::new(
-                format!("{marker}{shown}"),
+                format!("{marker}{}", label.shown),
                 Action::PickerEntry(i),
                 if selected {
                     Variant::Primary
@@ -388,11 +475,12 @@ impl Picker {
                     Variant::Secondary
                 },
             )
-            .draw(ui.f, row(r, y, 1), ui.scene);
+            .draw(ui.f, row(r, y, label.height), ui.scene);
+            y += label.height;
         }
     }
     pub(super) fn draw(
-        &self,
+        &mut self,
         frame: &mut Frame,
         m: &Messages,
         ascii: bool,
@@ -477,6 +565,119 @@ impl Picker {
 #[cfg(test)]
 mod tests {
     use super::*;
+    fn render_entries(
+        picker: &mut Picker,
+        width: u16,
+        height: u16,
+    ) -> (Vec<String>, crate::ui::Scene) {
+        use ratatui::{Terminal, backend::TestBackend};
+        let mut terminal = Terminal::new(TestBackend::new(width, height)).unwrap();
+        let mut scene = crate::ui::Scene::default();
+        let messages = Messages::new("pt-BR").unwrap();
+        let frame = terminal
+            .draw(|f| picker.draw(f, &messages, true, &mut scene))
+            .unwrap();
+        let rows = frame
+            .buffer
+            .content
+            .chunks(usize::from(width))
+            .map(|row| row.iter().map(ratatui::buffer::Cell::symbol).collect())
+            .collect();
+        (rows, scene)
+    }
+
+    #[test]
+    fn expanded_names_prefer_a_nearby_space_and_keep_repeated_spaces() {
+        let label = EntryLabel::expanded("Acervo  regional", 10);
+        assert_eq!(label.shown, "Acervo  \n    regional");
+        assert_eq!(label.height, 2);
+    }
+
+    #[test]
+    fn expanded_names_keep_unicode_graphemes_and_suppress_terminal_controls() {
+        let name = "abc東京e\u{301}\u{202e}\n.zst";
+        let label = EntryLabel::expanded(name, 6);
+        assert_eq!(label.shown.lines().count(), usize::from(label.height));
+        assert!(label.shown.contains("e\u{301}"));
+        assert_eq!(
+            label.shown.split_whitespace().collect::<String>(),
+            "abc東京e\u{301}.zst"
+        );
+        for line in label.shown.lines() {
+            assert!(ratatui::text::Line::from(line).width() <= 10);
+        }
+    }
+
+    #[test]
+    fn matching_abbreviations_reveal_the_difference_and_click_as_one_entry() {
+        use ratatui::layout::Position;
+        let dir = tempfile::tempdir().unwrap();
+        let name = |part: &str| {
+            format!(
+                "Coleção municipal - arquivo de {part} - {}.elzevir.zst",
+                "acervo-".repeat(10)
+            )
+        };
+        let north = name("NORTE");
+        let south = name("SUL");
+        for file in [&north, &south] {
+            std::fs::write(dir.path().join(file), []).unwrap();
+        }
+        let mut picker = Picker::files(dir.path().to_owned(), true, &[], None);
+        picker.entries = picker.pending.take().unwrap().recv().unwrap().unwrap();
+        for width in [80, 120, 240, 80] {
+            let (rows, mut scene) = render_entries(&mut picker, width, 18);
+            let at = |part| rows.iter().position(|s| s.contains(part)).unwrap();
+            assert!(at("NORTE") < at("SUL"));
+            if width == 80 {
+                let y = u16::try_from(at("SUL")).unwrap();
+                scene.press(Position::new(10, y));
+                let target = scene.release(Position::new(10, y + 1)).unwrap();
+                assert_eq!(target, crate::ui::Action::PickerEntry(1));
+                assert_eq!(picker.activate(target), Some(KeyCode::Enter));
+            } else if width == 240 {
+                assert_eq!(at("NORTE") + 1, at("SUL"));
+            }
+        }
+        assert_eq!(
+            picker.key(KeyCode::Enter).map(PathBuf::from),
+            Some(dir.path().join(south))
+        );
+    }
+
+    #[test]
+    fn collisions_outside_the_viewport_stay_distinct_when_scrolling() {
+        let root = tempfile::tempdir().unwrap();
+        let mut picker = Picker::files(root.path().to_owned(), true, &[], None);
+        picker.entries = picker.pending.take().unwrap().recv().unwrap().unwrap();
+        let file = |n| {
+            format!(
+                "Biblioteca Central - Lote {n:02} - {}.elzevir.zst",
+                "cópias-".repeat(10)
+            )
+        };
+        picker.entries = (0..20).map(file).collect();
+        for n in 0..20 {
+            let (rows, _) = render_entries(&mut picker, 80, 18);
+            assert!(
+                rows.iter()
+                    .any(|line| line.contains(&format!("> Biblioteca Central - Lote {n:02}")))
+            );
+            assert!(rows.iter().any(|line| line.contains("Esc volta")));
+            picker.key(KeyCode::Down);
+        }
+        picker.key(KeyCode::Up);
+        let (rows, _) = render_entries(&mut picker, 80, 18);
+        assert!(
+            rows.iter()
+                .any(|line| line.contains("> Biblioteca Central - Lote 18"))
+        );
+        assert_eq!(
+            picker.key(KeyCode::Enter).map(PathBuf::from),
+            Some(root.path().join(file(18)))
+        );
+    }
+
     #[test]
     fn long_backup_names_remain_distinct_and_select_the_exact_path() {
         use ratatui::{Terminal, backend::TestBackend};
