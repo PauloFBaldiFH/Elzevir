@@ -20,6 +20,8 @@ use elzevir_domain::acquisitions::rate::TaxRate;
 use elzevir_domain::acquisitions::receipt::ItemStatusChange;
 use elzevir_domain::acquisitions::totals::PriceRounding;
 use elzevir_domain::catalog::{InstanceId, ItemId};
+use elzevir_domain::suggestion::SuggestionStatus;
+use jiff::Zoned;
 use jiff::civil::Date;
 use serde::{Deserialize, Serialize};
 
@@ -27,6 +29,8 @@ use crate::baskets::BasketId;
 use crate::invoices::{InvoiceChangeRefusal, InvoiceId};
 use crate::order_line_items::OrderItems;
 use crate::order_lines::LineId;
+use crate::purchase_suggestions::SuggestionId;
+use crate::suggestion_worklist::WorklistPatron;
 
 /// Most characters of a line's internal note (orders.md, item 10).
 pub const MAX_RECEIPT_NOTE: usize = elzevir_domain::acquisitions::order_line::MAX_LINE_NOTE;
@@ -89,6 +93,36 @@ pub struct LineReceipt {
     /// makes none and checks nothing.
     #[serde(default)]
     pub made: OrderItems,
+    /// What the receipt does to the suggestion the line was ordered for (item 18);
+    /// `None`, in a command written before receipts made suggestions available, leaves it.
+    #[serde(default)]
+    pub suggestion: Option<SuggestionReceived>,
+}
+
+/// The suggestion a receipt makes available (item 18; Koha: `ModReceiveOrder`,
+/// `ModSuggestion` with `STATUS => 'AVAILABLE'`, and `finishreceive.pl`, `reason`).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SuggestionReceived {
+    /// The staff reason the reader's notice carries, at most
+    /// [`crate::purchase_suggestions::MAX_REASON_CHARS`] characters; `None` keeps the
+    /// suggestion's own.
+    pub reason: Option<String>,
+    /// Now in the library time zone: the day the status change records, and the moment
+    /// the reader's notice is queued (suggestions.md, item 24).
+    pub at: Zoned,
+}
+
+/// The suggestion a line was ordered for, as the receipt form shows it (item 18).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct LineSuggestion {
+    /// The suggestion.
+    pub id: SuggestionId,
+    /// What the reader asked for.
+    pub title: String,
+    /// Its status now.
+    pub status: SuggestionStatus,
+    /// The reader who made it, while the record has one.
+    pub reader: Option<WorklistPatron>,
 }
 
 /// The default of `[acquisitions] received_item_status`.

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The form that receives one order line into an invoice
-//! (docs/specs/acquisitions/receiving.md, items 12 to 17 and 19; Koha: `orderreceive.pl`,
+//! (docs/specs/acquisitions/receiving.md, items 12 to 19; Koha: `orderreceive.pl`,
 //! `finishreceive.pl`).
 
 use std::sync::Arc;
@@ -13,7 +13,10 @@ use elzevir_app::catalog::CodeLists;
 use elzevir_app::invoices::{InvoiceCommand, InvoiceId, InvoiceOutput, StoredInvoice};
 use elzevir_app::order_line_items::OrderItems;
 use elzevir_app::order_lines::{LineId, StoredLine};
-use elzevir_app::order_receipts::{LineReceipt, OrderedItem, ReceiptPrice};
+use elzevir_app::order_receipts::{
+    LineReceipt, LineSuggestion, OrderedItem, ReceiptPrice, SuggestionReceived,
+};
+use elzevir_app::purchase_suggestions::ReasonList;
 use elzevir_app::staff::Permission;
 use elzevir_domain::acquisitions::amount::Amount;
 use elzevir_domain::acquisitions::basket::ItemsMade;
@@ -24,7 +27,8 @@ use elzevir_domain::acquisitions::receipt::ItemStatusChange;
 use elzevir_domain::acquisitions::receiving_price::offered_price;
 use elzevir_domain::barcode::AutoBarcode;
 use elzevir_domain::catalog::ItemId;
-use elzevir_web_templates::{BasketChoice, BasketFact, I18n, StaffReceipt};
+use elzevir_domain::suggestion::SuggestionStatus;
+use elzevir_web_templates::{BasketChoice, BasketFact, I18n, ReceiptSuggestion, StaffReceipt};
 use jiff::civil::Date;
 
 use crate::AppState;
@@ -57,6 +61,10 @@ pub(crate) struct Posted {
     itens: Vec<String>,
     /// The fields of the Items made on receiving, as posted (item 17).
     new_items: ItemsTyped,
+    /// The staff reason chosen for the suggestion, `outro` for the one typed (item 18).
+    motivo: String,
+    /// The reason typed.
+    outro_motivo: String,
 }
 
 impl Posted {
@@ -78,6 +86,8 @@ impl Posted {
                 "reposicao" => posted.reposicao = value,
                 "nota" => posted.nota = value,
                 "item" => posted.itens.push(value),
+                "motivo" => posted.motivo = value,
+                "outro_motivo" => posted.outro_motivo = value,
                 // Any other field is one of the new Items' or ignored.
                 other => {
                     posted.new_items.read(other, &value);
@@ -102,6 +112,9 @@ struct Read {
     /// The catalog's places and the barcode format, when the basket makes the Items on
     /// receiving (item 17).
     makes_items: Option<(CodeLists, AutoBarcode)>,
+    /// The suggestion the line was ordered for, with the library's staff reasons
+    /// (item 18).
+    suggestion: Option<(LineSuggestion, Vec<String>)>,
 }
 
 /// Reads invoice `id` and line `line`; a line that is not one of the invoice's vendor's
@@ -136,6 +149,11 @@ async fn read_both(
         .ok_or_else(not_found)?;
     let invoices = Arc::clone(&opened.invoices);
     let items = blocking(move || invoices.items_on_order(line)).await?;
+    let invoices = Arc::clone(&opened.invoices);
+    let suggestion = match blocking(move || invoices.line_suggestion(line)).await? {
+        Some(suggestion) => Some((suggestion, staff_reasons(state).await?)),
+        None => None,
+    };
     let vendors = Arc::clone(&opened.vendors);
     let vendor = invoice.vendor;
     let includes_tax = blocking(move || vendors.vendor(vendor))
@@ -161,6 +179,52 @@ async fn read_both(
         currencies,
         items,
         makes_items,
+        suggestion,
+    })
+}
+
+/// The library's staff reasons for suggestions, by name; none without suggestions.
+async fn staff_reasons(state: &AppState) -> Result<Vec<String>, Box<Response>> {
+    let Some(port) = state.suggestions.clone() else {
+        return Ok(Vec::new());
+    };
+    let reasons = blocking(move || port.reasons()).await?;
+    Ok(reasons
+        .into_iter()
+        .filter(|reason| reason.list == ReasonList::Staff)
+        .map(|reason| reason.name)
+        .collect())
+}
+
+/// The suggestion's part of the form (item 18): what the reader asked for, the reader,
+/// and the reasons the notice may carry, as chosen.
+fn suggestion_part(t: &I18n, read: &Read, posted: &Posted) -> Option<ReceiptSuggestion> {
+    let (suggestion, reasons) = read.suggestion.as_ref()?;
+    let reader = suggestion.reader.as_ref().map(|reader| {
+        let name = match &reader.first_name {
+            Some(first) => format!("{first} {}", reader.surname),
+            None => reader.surname.clone(),
+        };
+        t.get_texts(
+            "receipt-suggestion-reader",
+            &[("name", &name), ("card", &reader.card)],
+        )
+    });
+    Some(ReceiptSuggestion {
+        title: suggestion.title.clone(),
+        link: format!("/equipe/aquisicao/sugestoes/{}", suggestion.id.0),
+        reader,
+        available: suggestion.status == SuggestionStatus::Available,
+        reasons: reasons
+            .iter()
+            .map(|reason| BasketChoice {
+                value: reason.clone(),
+                label: reason.clone(),
+                selected: posted.motivo == *reason,
+            })
+            .collect(),
+        other: posted.motivo == "outro",
+        typed: posted.outro_motivo.clone(),
     })
 }
 
@@ -309,6 +373,7 @@ async fn page(
         replacement: posted.reposicao.clone(),
         note: posted.nota.clone(),
         items: item_boxes(t, read, posted),
+        suggestion: suggestion_part(t, read, posted),
         made: read.makes_items.as_ref().map(|(codes, auto_barcode)| {
             order_line_items::fields(t, codes, &posted.new_items, (0, None), *auto_barcode)
         }),
@@ -349,6 +414,8 @@ struct Rules {
     item_status: ItemStatusChange,
     /// `[acquisitions] create_items` (item 17).
     items_made: ItemsMade,
+    /// Now, for the suggestion's status change and notice (item 18).
+    now: jiff::Zoned,
 }
 
 fn receipt(
@@ -357,6 +424,10 @@ fn receipt(
     posted: &Posted,
     rules: &Rules,
 ) -> Result<LineReceipt, (&'static str, &'static str)> {
+    let reason = match posted.motivo.as_str() {
+        "outro" => posted.outro_motivo.trim(),
+        chosen => chosen.trim(),
+    };
     let mark = decimal_mark(t);
     let copies = posted
         .exemplares
@@ -425,6 +496,10 @@ fn receipt(
                 None => None,
             },
         },
+        suggestion: Some(SuggestionReceived {
+            reason: (!reason.is_empty()).then(|| reason.to_owned()),
+            at: rules.now.clone(),
+        }),
     })
 }
 
@@ -450,6 +525,7 @@ pub(crate) async fn receive(
         rounding: state.inner.config.fund_values.rounding,
         item_status: state.inner.config.receipt_item_statuses.received,
         items_made: state.inner.config.items_made,
+        now: crate::circulation::now(&state),
     };
     let typed = match receipt(t, &read, &posted, &rules) {
         Ok(typed) => typed,

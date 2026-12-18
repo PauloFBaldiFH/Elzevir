@@ -21,7 +21,7 @@ use elzevir_app::items::ItemFields;
 use elzevir_app::order_line_items::{ItemsRefusal, LineCopies, OrderItems};
 use elzevir_app::order_lines::LineId;
 use elzevir_app::order_receipts::{
-    LineReceipt, ReceiptCount, ReceiptPrice, Received, invoice_line_totals,
+    LineReceipt, ReceiptCount, ReceiptPrice, Received, SuggestionReceived, invoice_line_totals,
 };
 use elzevir_app::staff::{Permission, StaffId};
 use elzevir_app::vendors::{VendorCommand, VendorId, VendorOutput, Vendors};
@@ -265,6 +265,7 @@ fn receipt(line: i64, line_version: i64, copies: u16, price: &str) -> LineReceip
         items: Vec::new(),
         item_status: ItemStatusChange::Available,
         made: OrderItems::Unchecked,
+        suggestion: None,
     }
 }
 
@@ -904,4 +905,109 @@ fn a_basket_that_makes_items_on_receiving_makes_one_per_copy_received() {
         items(ItemsRefusal::BarcodeTaken)
     );
     assert_eq!(library.stored(LineId(1))[..3], ["1", "0", "partial"]);
+}
+
+#[test]
+fn receiving_a_suggested_line_makes_the_suggestion_available_once() {
+    let library = library();
+    library
+        .connection()
+        .execute_batch(
+            "INSERT INTO branches (id, name) VALUES (1, 'Central');
+             INSERT INTO patron_categories (id, name, enrolment_months) VALUES (1, 'Leitores', 12);
+             INSERT INTO patrons (id, cardnumber, surname, first_name, branch_id, category_id,
+                 enrolled, expires, email)
+                 VALUES (1, 'FIC0001', 'Fictícia', 'Lia', 1, 1, '2026-01-01', '2028-01-01',
+                     'lia@example.org');
+             INSERT INTO due_notice_preferences (patron_id, kind, digest, email)
+                 VALUES (1, 'SUGGESTION', 0, 1);
+             INSERT INTO suggestions (id, patron_id, title, status, suggested_on)
+                 VALUES (7, 1, 'Romance fictício', 'ordered', '2026-12-01');",
+        )
+        .unwrap();
+    library.line(1, 1, 3, false);
+    library
+        .connection()
+        .execute(
+            "INSERT INTO order_line_suggestions (line_id, suggestion_id) VALUES (1, 7)",
+            [],
+        )
+        .unwrap();
+    let at: jiff::Zoned = "2027-01-05T10:00:00-03:00[America/Sao_Paulo]"
+        .parse()
+        .unwrap();
+    let suggested = library.store.line_suggestion(LineId(1)).unwrap().unwrap();
+    assert_eq!(suggested.id.0, 7);
+    assert_eq!(suggested.title, "Romance fictício");
+    assert_eq!(suggested.reader.unwrap().card, "FIC0001");
+    let with = |reason: &str| {
+        Some(SuggestionReceived {
+            reason: Some(reason.to_owned()),
+            at: at.clone(),
+        })
+    };
+    assert_eq!(
+        library.receive(LineReceipt {
+            suggestion: with(&"x".repeat(101)),
+            ..receipt(1, 1, 1, "29.99")
+        }),
+        Err(InvoicesError::Refused(
+            InvoiceChangeRefusal::SuggestionReasonTooLong
+        ))
+    );
+    // One copy of three: the suggestion is available, with the reason, and Lia's
+    // notice is queued.
+    let first = library.received(LineReceipt {
+        suggestion: with("Chegou para você"),
+        ..receipt(1, 1, 1, "29.99")
+    });
+    let state = || -> (String, Option<String>, i64) {
+        let connection = library.connection();
+        let (status, reason) = connection
+            .query_row(
+                "SELECT status, staff_reason FROM suggestions WHERE id = 7",
+                [],
+                |row| Ok((row.get(0)?, row.get(1)?)),
+            )
+            .unwrap();
+        let notices = connection
+            .query_row(
+                "SELECT count(*) FROM notices WHERE kind = 'SUGGESTION_AVAILABLE'",
+                [],
+                |row| row.get(0),
+            )
+            .unwrap();
+        (status, reason, notices)
+    };
+    assert_eq!(
+        state(),
+        (
+            "available".to_owned(),
+            Some("Chegou para você".to_owned()),
+            1
+        )
+    );
+    // The split line names it through its parent; the rest comes: no second notice.
+    assert_eq!(
+        library
+            .store
+            .line_suggestion(first.split.unwrap())
+            .unwrap()
+            .unwrap()
+            .id
+            .0,
+        7
+    );
+    library.received(LineReceipt {
+        suggestion: with(""),
+        ..receipt(1, library.version(1), 2, "29.99")
+    });
+    assert_eq!(
+        state(),
+        (
+            "available".to_owned(),
+            Some("Chegou para você".to_owned()),
+            1
+        )
+    );
 }

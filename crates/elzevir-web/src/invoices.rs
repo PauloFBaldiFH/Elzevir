@@ -535,6 +535,7 @@ pub(crate) const fn refused_field(refusal: InvoiceChangeRefusal) -> &'static str
             "items"
         }
         InvoiceChangeRefusal::Items(refusal) => crate::order_line_items::refused_field(refusal),
+        InvoiceChangeRefusal::SuggestionReasonTooLong => "suggestion_reason",
     }
 }
 

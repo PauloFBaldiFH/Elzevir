@@ -588,6 +588,15 @@ impl Invoices for ElzevirStore {
             .map_err(|error: rusqlite::Error| unavailable(&error))
     }
 
+    fn line_suggestion(
+        &self,
+        line: elzevir_app::order_lines::LineId,
+    ) -> Result<Option<elzevir_app::order_receipts::LineSuggestion>, InvoicesError> {
+        self.readers()
+            .read(|connection| crate::invoice_lines::line_suggestion(connection, line))
+            .map_err(|error: rusqlite::Error| unavailable(&error))
+    }
+
     fn receipt_counts(
         &self,
         invoices: &[InvoiceId],
