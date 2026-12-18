@@ -96,6 +96,11 @@ browser history.
   Use `by` for a contributor and `published by` for a publisher. You can
   combine [these fields](specs/catalog/guided-discovery.md#publisher-place-and-series-ia7d)
   with title, contributor, subject and one publication period.
+- To find a name among contributors and subjects, try
+  `person "Vale" organization "North Institute" event "River Forum"`.
+  The [person field](specs/catalog/guided-discovery.md#names-in-the-public-catalog-ia7e)
+  also covers families. Use `by` to limit a name to contributors.
+  Choose up to eight different fields and one publication period.
 - To include the starting or ending year, try `about "Rivers" since 1998`
   or `by "Mira" through 2005`.
 - For a strict cutoff, try `by "Mira" before 2000`. The preview ends

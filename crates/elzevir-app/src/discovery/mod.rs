@@ -3,7 +3,7 @@
 //! See docs/specs/catalog/guided-discovery.md.
 pub mod clues;
 
-use crate::advanced_search::{Mode, Operator, Row, RowField, Rows};
+use crate::advanced_search::{MAX_ROWS, Mode, Operator, Row, RowField, Rows};
 use crate::opac::MAX_QUERY_CHARS;
 use crate::search::{YEARS, YearRange};
 
@@ -28,7 +28,8 @@ pub fn interpret(text: &str) -> Option<Discovery> {
     while let Some(start) = rest.find(['"', '“']) {
         let (prefix, quoted) = rest.split_at(start);
         let field = field(&prefix.to_lowercase(), rows.is_empty())?;
-        if rows.iter().any(|row| row.field == field) {
+        // The OPAC would silently drop any row beyond its public limit.
+        if rows.len() >= MAX_ROWS || rows.iter().any(|row| row.field == field) {
             return None;
         }
         let (value, tail) = if let Some(open) = quoted.strip_prefix('“') {
@@ -84,6 +85,13 @@ fn field(prefix: &str, first: bool) -> Option<RowField> {
         ["titled"] | ["com", "título" | "titulo"] => Some(RowField::Title),
         ["by" | "por" | "de"] => Some(RowField::Author),
         ["about" | "sobre"] => Some(RowField::Subject),
+        ["person" | "pessoa"]
+        | ["person", "or", "family"]
+        | ["pessoa", "ou", "família" | "familia"] => Some(RowField::Person),
+        ["organization" | "instituição" | "instituicao" | "organização" | "organizacao"] => {
+            Some(RowField::Organization)
+        }
+        ["event" | "meeting" | "evento"] => Some(RowField::Meeting),
         ["publisher" | "editora"]
         | ["da", "editora"]
         | ["published", "by"]
