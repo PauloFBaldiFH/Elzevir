@@ -1092,6 +1092,58 @@ fn migration_203_gives_delete_baskets_to_administration_holders_and_runs_again()
 }
 
 #[test]
+fn migration_210_makes_basket_groups_gives_their_permission_and_runs_again() {
+    let mut connection = Connection::open_in_memory().unwrap();
+    migrate_range(&mut connection, 0, 60, true).unwrap();
+    migrate_range(&mut connection, 60, 209, false).unwrap();
+    connection
+        .execute_batch(
+            "INSERT INTO staff_accounts (id, login, password_hash) VALUES
+                 (1, 'chefia', ''), (2, 'compras', '');
+             INSERT INTO staff_permissions (staff_id, permission) VALUES
+                 (1, 'administration'), (2, 'orders');
+             INSERT INTO staff_profiles (id, name) VALUES (1, 'Chefia'), (2, 'Compras');
+             INSERT INTO staff_profile_permissions (profile_id, permission) VALUES
+                 (1, 'administration'), (2, 'orders');",
+        )
+        .unwrap();
+    let holders = |connection: &Connection, sql: &str| -> Vec<i64> {
+        let mut statement = connection.prepare(sql).unwrap();
+        statement
+            .query_map([], |row| row.get(0))
+            .unwrap()
+            .map(Result::unwrap)
+            .collect()
+    };
+    let accounts = "SELECT staff_id FROM staff_permissions
+                    WHERE permission = 'basket_groups' ORDER BY 1";
+    let profiles = "SELECT profile_id FROM staff_profile_permissions
+                    WHERE permission = 'basket_groups' ORDER BY 1";
+    for _ in 0..2 {
+        // The step runs again, for fixtures that rebuild an older schema.
+        migrate_range(&mut connection, 209, 210, false).unwrap();
+        assert_eq!(holders(&connection, accounts), [1]);
+        assert_eq!(holders(&connection, profiles), [1]);
+    }
+    // A group is named, with 1 to 50 characters.
+    connection
+        .execute_batch(
+            "INSERT INTO vendors (id, name, active, notes) VALUES (1, 'Livraria Fictícia', 1, '');",
+        )
+        .unwrap();
+    let named = connection.execute(
+        "INSERT INTO basket_groups (vendor_id, name) VALUES (1, 'Grupo')",
+        [],
+    );
+    assert_eq!(named.unwrap(), 1);
+    let empty_name = connection.execute(
+        "INSERT INTO basket_groups (vendor_id, name) VALUES (1, '')",
+        [],
+    );
+    assert!(empty_name.is_err());
+}
+
+#[test]
 fn migration_190_gives_the_order_permissions_to_administration_holders_and_runs_again() {
     let mut connection = Connection::open_in_memory().unwrap();
     migrate_range(&mut connection, 0, 60, true).unwrap();

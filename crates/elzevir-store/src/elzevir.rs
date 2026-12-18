@@ -196,6 +196,7 @@ fn dispatch(
         WriteCommand::Currencies(command) => crate::currencies::apply(tx, command),
         WriteCommand::Vendors(command) => crate::vendors::apply(tx, command),
         WriteCommand::Baskets(command) => crate::baskets::apply(tx, command),
+        WriteCommand::BasketGroups(command) => crate::basket_groups::apply(tx, command),
         WriteCommand::OrderLines(command) => crate::order_lines::apply(tx, command),
         WriteCommand::Invoices(command) => crate::invoices::apply(tx, command),
         WriteCommand::LateOrders(command) => crate::late_orders::apply(tx, command),
