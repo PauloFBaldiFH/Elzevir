@@ -41,6 +41,8 @@ The default language is English; --lang pt-BR selects Portuguese. --ascii allows
 
 The panel separates settings from observed state and local HTTP checks. Each section lists its shortcuts in Help. Write operations require confirmation. Esc cancels a form before submission. Restore, updates, and service control require an elevated operator. Accepted tasks keep running outside the UI. History shows failures and interruptions without passwords or tokens.
 
+For optional photo transcription, see the [staff guide to assisted cataloging](ai-assistant.md) for setup, data sharing and recovery.
+
 ## Choice of import flow
 
 To prepare catalog records, use the staff importer or `elzevir import stage`, check the preview and confirm the review. The Biblivre 949 profile requires the interpretation of the local fields and the selection of the institution's records. An operational migration of Koha installation has own commands, prerequisites and verification. The combined selection of collection, patrons, and authorities is under study. Please refer to class compatibility before offering a migration to the library.

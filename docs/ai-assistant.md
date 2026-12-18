@@ -1,0 +1,86 @@
+# Staff guide to assisted cataloging
+
+For an offline installation, leave AI disabled. Sign in with cataloguing
+permission, open **Catalog → New family** and enter the description by hand.
+The photo button is absent. No model, key or network connection is required
+for manual entry.
+
+## Which actions send information?
+
+| Action | Destination and data |
+| --- | --- |
+| Open or reopen **Read photographs** | The current staff session on the library server. No provider call. |
+| **Send for transcription** | The approved vision service receives normalized page images. |
+| **Check ISBN** | Local catalog and configured bibliographic sources receive the selected ISBN. |
+| Request missing values | Only with a text model. The service receives the chosen ISBN and names of missing fields. |
+| Compare, choose values or prepare a preview | Local review. No automatic submission to a model. |
+
+1. Choose one publication's title or cataloging-in-publication pages. Use
+   one to three JPEGs in reading order, at most 2 MiB each and 4 MiB in all.
+   Each image must fit within 3,072 pixels per side and four million pixels.
+   Crop out faces, personal notes and borrower details. Removing file
+   metadata does not hide what appears on the page.
+2. Check the privacy notice before sending. Compare the transcription
+   with the physical copy. A valid ISBN does not prove an edition matches.
+   If no ISBN or usable match is available, continue manually.
+3. Where offered, compare an edition and explicitly choose the title,
+   contributions and ISBNs. Correct or omit unsupported values. Check
+   duplicates before deciding whether this is a distinct edition.
+4. Review the final preview. **Create Work and Instance** submits the
+   decision for the ordinary permission and catalog checks. Opening a
+   preview never creates a record. After an interrupted confirmation,
+   check the catalog before trying again.
+
+## Enable or disable a service
+
+An administrator and the host operator should agree on the destination,
+retention terms, model and allowance first. Follow the
+[profile example](specs/catalog/ai-provider-formats.md#offline-institution-check)
+in the institution's `elzevir.toml`. Put the exact endpoint pin and key
+in the service environment. Keep secrets out of the file, command line,
+screenshots and tickets. Set a conservative `ai_daily_limit` before the
+first TOML table. Omission leaves authorizations unlimited.
+
+Run `elzevir diagnose --data-dir DIR --check-ai` in the service environment.
+It checks the file default locally. A `ready` result cannot verify the
+administrator's selection, provider availability, billing or credentials
+at the remote service.
+
+In **AI for cataloging** (`/equipe/admin/ia`), choose a provisioned profile
+or turn capture off. Restart the institution server, then check the active
+profile on that page. A text-only profile cannot read images. After a
+restore, provision the environment separately and review the profile again.
+A changed or missing saved profile leaves capture off until reviewed.
+
+## Recover without losing manual edits
+
+- **Waiting or connection lost.** Use Back or Escape to return to the
+  draft. This cannot recall a request already sent. Reopen the station
+  in the same session before sending again. One validated reading can
+  remain available for ten minutes. Discard it before starting another.
+- **Busy or daily limit reached.** Wait for the other reading to finish,
+  or continue manually. The administrator can check today's usage and
+  unfinished requests. Limits reset at midnight UTC. A failed attempt
+  can count even before the provider receives data. Missing token counts
+  mean unknown usage.
+- **No access or stale review.** Check the active institution, sign in
+  again if needed and verify cataloguing permission. Reopen the current
+  review. A discarded or expired reading must be prepared again.
+- **Button missing or service unavailable.** Check the active profile,
+  the host enable flag, the vision model and the service environment.
+  Review [diagnostic outcomes](specs/catalog/ai-provider-formats.md#offline-institution-check).
+  Use manual entry while the service is unavailable.
+
+## Other assistance
+
+Local functions include [guided public discovery](specs/catalog/guided-discovery.md),
+[guided circulation comparisons](specs/operations/reports.md#guided-circulation-report-ia6a),
+[identifier review](specs/catalog/batch.md#verified-subset-ia9c),
+[calendar-based news](specs/interface/news-and-pages.md#calendar-closure-suggestion-ia10a)
+and [rule explanations](specs/circulation/rules.md#explaining-precedence-ia12a).
+[Authority comparisons](specs/catalog/authority-sources.md#reviewing-a-source-page-ia11a)
+use the current page from a configured source. They cannot establish
+identity. These tools use their own access checks and do not require the
+vision profile. There is no general chat interface or automatic catalog
+approval. See the [roadmap](architecture/ai-assistant-roadmap.md) for
+dependencies and outstanding work.

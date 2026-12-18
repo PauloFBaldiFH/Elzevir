@@ -35,3 +35,9 @@ left the station keeps focus. Exercise two institutions with separate
 staff sessions, and simulate an outage and a fresh reading over loopback
 TLS. Next run the installed browser test, measure the capture test
 in isolation and publish the operator checks.
+
+## Checks after 5c7364842
+The focused provider, executable and diagnostics tests passed. Both
+English and Brazilian Portuguese keyboard tests passed, including
+fresh manual institutions. Documented three isolated TLS samples.
+Next complete session, writer, workspace and CI validation.
