@@ -13,26 +13,32 @@ before and after, and the pull request (draft) is open.
 
 ## Done
 
-Nothing committed yet besides this file.
+- `launch` sets `MIMALLOC_PURGE_DELAY=0` on the detached server when the environment has
+  none, with a unit test; one sentence in `docs/specs/operations/startup.md`; "Step 4" in
+  the report with the four settings on both synthetic catalogs.
 
 ## Next
 
-1. Measure `MIMALLOC_PURGE_DELAY` unset, 0, 10 and 100 on both synthetic catalogs with
-   the server of `main` (own and file-backed memory at rest, after each group of
-   scenarios with 60 clients, and 30 seconds later).
-2. Find what keeps the 80 to 115 MB that the narrow and no-result searches add (step 3).
-3. Set the variable in `launch`, with a test of the child's environment, and write
-   "Step 4" in the report.
-4. Steps 5 to 9, one pull request each.
+1. Open the draft pull request, then delete this file in the last commit.
+2. The Author facet fix Paulo chose on 2026-12-18 (a person with two roles in one work
+   counts once): its own pull request, specification first
+   (`docs/specs/catalog/facets.md`).
+3. Steps 5 to 9, one pull request each.
 
 ## Decisions
 
 - The bundled allocator is mimalloc 3.3.2 (`libmimalloc-sys` 0.1.49 without the `v2`
   feature); its default purge delay is 1000 ms.
+- Delay 0: the only setting that returns memory while the server rests; 10 and 100 ms
+  behave like the default.
+- Only `launch` sets it. A foreground `serve` cannot set it for itself without FFI.
 
 ## Dead ends
 
-None yet.
+- The `live_bytes` counter of the `alloc-count` build is wrong (12 GB on an 86 MB
+  server). Use resident memory of that build as the bound of memory in use.
+- Running a newer build migrates the bench catalogs in `/tmp/bench`; older binaries then
+  refuse to open them.
 
 ## How to check
 
