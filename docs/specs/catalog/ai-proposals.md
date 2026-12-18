@@ -439,7 +439,14 @@ only with the comparison. Reject a reply containing an ISBN or a property
 outside the request as a whole. Allow the choice `suggestion` only for a
 returned property. Resolve it on the server through both paths to preview,
 including the distinct-edition decision. A request invalidates a pending
-duplicate decision. Normal manual choices remain available on failure.
+duplicate decision.
+
+Keep the operator's choices on a busy station, an unavailable provider or
+a consumed suggestion opportunity (409). Preview still validates the
+comparison. On 401 or 403 for the current request, remove the reading,
+candidates, comparison and field choices from the page, announce the stale
+review and focus Back. A reply to an abandoned comparison must never
+clear its successor. Escape returns to the separate manual family draft.
 
 ### Approved fields and provider usage
 

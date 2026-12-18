@@ -69,6 +69,77 @@ try {
   assert.ok(await focused(open));
   assert.equal(await draft.inputValue(), "Manual draft");
   assert.equal(uploads, 2);
+  // Supply evidence locally. Only the access checks below reach the real suggestion route.
+  const isbn = "9780306406157";
+  const picks = station.locator("[data-picks]");
+  const ask = picks.getByRole("button", { name: await picks.getAttribute("data-ask"), exact: true });
+  const prepare = picks.getByRole("button", { name: await picks.getAttribute("data-prepare"), exact: true });
+  const title = picks.locator('[data-property="title"]');
+  const suggest = url + "/review/sugerir";
+  await page.route(url, route => route.request().method() === "GET"
+    ? route.fulfill({ json: { id: "photo", title: "Photo title", authors: [], isbns: [isbn], lookup: true } })
+    : route.fallback());
+  await page.route(url + "/photo/isbn/0", route => route.fulfill({ json: {
+    isbn, page: "editions", local: [{ title: "Local title", id: 1 }], sources: [],
+  } }));
+  await page.route(url + "/editions/comparar", route => route.fulfill({ json: {
+    comparison: "review", origin: "Local edition", suggest: isbn, fields: [
+      { property: "title", name: "Title", photo: ["Photo title"], edition: ["Local title"], status: "Different" },
+      { property: "contributions", name: "Contributors", photo: [], edition: [], status: "Missing" },
+      { property: "isbns", name: "ISBN", photo: [isbn], edition: [isbn], status: "Same" },
+    ],
+  } }));
+
+  async function compare() {
+    await open.press("Enter");
+    await station.locator("[data-choices] button").press("Enter");
+    await station.locator("[data-candidates] button").press("Enter");
+    await title.locator("select").selectOption("replace");
+    await title.locator("input").fill("Manual replacement");
+  }
+
+  async function requestSuggestion(status) {
+    const reply = page.waitForResponse(suggest);
+    await ask.press("Enter");
+    assert.equal((await reply).status(), status);
+    if (status !== 429) await ask.waitFor({ state: "detached" });
+  }
+
+  await compare();
+  for (const status of [429, 503]) {
+    await page.route(suggest, route => route.fulfill({ status }), { times: 1 });
+    await requestSuggestion(status);
+    await page.waitForFunction(() => !document.querySelector("[data-picks] > button").disabled);
+    assert.equal(await title.locator("input").inputValue(), "Manual replacement");
+    assert.ok(await prepare.isEnabled());
+    if (status === 429) assert.ok(await ask.isEnabled());
+  }
+  page.once("dialog", dialog => dialog.accept());
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("Escape");
+  assert.ok(await focused(open));
+
+  for (const status of [403, 401]) {
+    await compare();
+    if (status === 403) {
+      await page.route(suggest, route => route.continue({
+        headers: { ...route.request().headers(), "x-elzevir-csrf": "stale" },
+      }), { times: 1 });
+    } else {
+      await page.context().clearCookies();
+    }
+    await requestSuggestion(status);
+    const reading = station.locator("[data-reading]");
+    assert.ok(await reading.isHidden(), `Reading still visible after ${status}`);
+    assert.equal(await reading.getAttribute("data-reading"), "");
+    assert.doesNotMatch(await reading.textContent(), /Photo title|Local title|9780306406157/);
+    assert.equal(await reading.locator("[data-picks] > *, [data-candidates] > *, tbody > *").count(), 0);
+    assert.equal(await station.getByRole("status").innerText(), await station.getAttribute("data-stale"));
+    assert.ok(await focused(station.locator('[data-action="photo-back"]')));
+    await page.keyboard.press("Escape");
+    assert.ok(await focused(open));
+    assert.equal(await draft.inputValue(), "Manual draft");
+  }
   assert.deepEqual(errors, []);
   console.log("e2e: photo capture keyboard recovery passed");
 } finally {
