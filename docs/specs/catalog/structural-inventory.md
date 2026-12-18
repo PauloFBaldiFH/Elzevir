@@ -767,3 +767,52 @@ The definition therefore lets only a label propose LCCN.
 
 A recipe drafted under `identifiers-5` is refused as made by another engine
 and has to be drafted again.
+
+### Definition `identifiers-7`
+
+Definition `identifiers-7` keeps every weight, threshold, veto and
+personal-data rule of `identifiers-6` and makes the EAN a destination,
+`Instance.catalog.ean`, for the article numbers printed on CDs, DVDs, games
+and other material without an ISBN. Paulo decided on 2026-12-18 that a
+stored EAN is kept as the source gives it, without a check, like ISMN and
+LCCN ([import recipe](import-recipe.md#document)). The detector still checks
+values, because it only weighs how likely the column is to hold EANs.
+
+- An EAN-13 is 13 digits, with optional hyphens or spaces, whose EAN-13
+  check digit passes. A value that starts with `978` or `979` is an ISBN
+  or an ISMN, never an EAN here, so the EAN reader ignores it whether its
+  check digit passes or not. EAN-8 and UPC-A are not read.
+- A failing spelling is a 13-digit value outside `978` and `979` whose
+  check digit fails.
+- The heading feature applies when the label, trimmed, in ASCII lower case
+  and without spaces, hyphens, underscores and dots, is `ean` or `ean13`.
+  It sets `header_target` to `Instance.catalog.ean`. The label is read
+  directly, so the header thesaurus does not change.
+- `valid_eans` counts the cells that read as a valid EAN-13. Like LCCN,
+  values alone never propose EAN and its hypothesis exists only under a
+  heading that names it: retail barcodes and the EAN-13 labels many
+  libraries print for their copies pass the same check digit, and the
+  retail barcode column of the [detector rates](../../evidence/import-v4/detector-rates.md)
+  must stay below `likely`.
+
+| Value | m | u | Centibits |
+|---|---|---|---|
+| `heading` names EAN | 9/10 | 1/50 | +549 |
+| `ean13_check_digit`, per distinct value | 99/100 | 1/20 | +431 |
+| `invalid_check_digit`, per distinct spelling | 1/100 | 10/11 | −651 |
+
+- u for a valid EAN is five times the u of an ISBN-13: nothing but the
+  check digit constrains an EAN, and a local 13-digit code passes it one
+  time in ten. A heading and two distinct values score 986 and fall short;
+  a heading and three score 1417. Up to 16 distinct values and 16 distinct
+  failing spellings carry weight.
+- The assessment follows LCCN: `likely` when the heading names EAN, no
+  other candidate or column claims it, at least half of the rows are
+  filled, every filled cell is a valid EAN-13 and the hypothesis passes. A
+  column whose label names EAN and holds no valid EAN-13 is
+  `incompatible`, a warning.
+- `Scheme::recognize` never reads a cell as an EAN, so an item barcode
+  column keeps its own heading as the first candidate.
+
+A recipe drafted under `identifiers-6` is refused as made by another engine
+and has to be drafted again.
