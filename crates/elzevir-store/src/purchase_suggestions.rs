@@ -255,8 +255,9 @@ fn insert(
 }
 
 /// Deletes a suggestion: a reader only their own pending one (item 11); staff any but one
-/// that an order made or a receipt made available (item 20). Until the orders of task 11.4
-/// exist, only the switch brings those statuses, each from a Koha order line.
+/// that an order made or a receipt made available (item 20). An order line's suggestion
+/// stays whatever its status, since staff may move it back to pending; an ordered or
+/// available one without a line (the switch brings those from Koha) stays too.
 ///
 /// Koha: `C4::Suggestions::DelSuggestion`.
 fn delete(
@@ -292,6 +293,13 @@ fn delete(
             return Err(refused(SuggestionRefusal::HasOrder));
         }
         _ => {}
+    }
+    if crate::order_line_suggestions::has_line(connection, id).map_err(storage)? {
+        return Err(refused(if reader.is_some() {
+            SuggestionRefusal::NotDeletable
+        } else {
+            SuggestionRefusal::HasOrder
+        }));
     }
     connection
         .execute("DELETE FROM suggestions WHERE id = ?1", [id.0])

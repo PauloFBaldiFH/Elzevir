@@ -36,6 +36,17 @@ fn status_of(connection: &Connection, id: SuggestionId) -> rusqlite::Result<Opti
         .optional()
 }
 
+/// Whether an order line names suggestion `id`, whatever the suggestion's status: staff
+/// may move an ordered suggestion back to pending or rejected while its line stays
+/// (suggestions.md, items 15, 20 and 28).
+pub(crate) fn has_line(connection: &Connection, id: SuggestionId) -> rusqlite::Result<bool> {
+    connection.query_row(
+        "SELECT EXISTS(SELECT 1 FROM order_line_suggestions WHERE suggestion_id = ?1)",
+        [id.0],
+        |row| row.get(0),
+    )
+}
+
 /// Refuses an unknown suggestion and one that is not accepted.
 ///
 /// Koha's `addorder.pl` sets any suggestion to ordered; its page lists only accepted ones
