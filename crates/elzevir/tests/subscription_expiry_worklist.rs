@@ -534,5 +534,6 @@ fn the_staff_home_counts_subscriptions_ending_soon_or_past() {
     let editor = sign_in(address, "editor");
     let home = get(address, &editor, "/equipe");
     assert_status(&home, 200);
-    assert!(!home.contains("to renew"), "{home}");
+    // The header's renewal scope has "to renew" in its hint (interface §22 item 15).
+    assert!(!home.contains("to renew</a>"), "{home}");
 }
