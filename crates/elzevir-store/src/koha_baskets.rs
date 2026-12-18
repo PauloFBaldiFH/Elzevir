@@ -10,8 +10,11 @@
 use elzevir_app::baskets::{BasketOutput, BasketsSwitched};
 use elzevir_app::commands::WriteRefusal;
 use elzevir_app::koha_migration::{KohaBasket, KohaBasketGroup, KohaBasketsBatch};
+use elzevir_app::koha_verify::{FoundBasket, FoundGroup};
 use elzevir_domain::acquisitions::basket::ItemsMade;
 use elzevir_domain::acquisitions::basket_group::Delivery;
+use std::collections::BTreeMap;
+
 use rusqlite::{Connection, OptionalExtension, params};
 
 use crate::koha_vendors::{CONTRACT_KEY, VENDOR_KEY};
@@ -273,4 +276,72 @@ fn put_in_group(
         None => done.groups_not_kept += 1,
     }
     Ok(())
+}
+
+/// A day stored as text, read back.
+fn day(row: &rusqlite::Row<'_>, index: usize) -> rusqlite::Result<jiff::civil::Date> {
+    let text: String = row.get(index)?;
+    text.parse().map_err(|error: jiff::Error| {
+        rusqlite::Error::FromSqlConversionFailure(index, rusqlite::types::Type::Text, error.into())
+    })
+}
+
+/// The basket groups the switch brought, by Koha `id`, for `verify-koha` (item 27).
+pub(crate) fn koha_basket_groups(
+    connection: &Connection,
+) -> Result<BTreeMap<String, FoundGroup>, StoreError> {
+    let mut statement = connection.prepare(
+        "SELECT k.koha_key, g.name, g.closed,
+                (SELECT v.koha_key FROM koha_keys v WHERE v.kind = ?2 AND v.local_id = g.vendor_id)
+         FROM koha_keys k JOIN basket_groups g ON g.id = k.local_id
+         WHERE k.kind = ?1",
+    )?;
+    let rows = statement
+        .query_map(params![GROUP_KEY, VENDOR_KEY], |row| {
+            Ok((
+                row.get(0)?,
+                FoundGroup {
+                    name: row.get(1)?,
+                    closed: row.get(2)?,
+                    vendor: row.get(3)?,
+                },
+            ))
+        })?
+        .collect::<rusqlite::Result<_>>()?;
+    Ok(rows)
+}
+
+/// The baskets the switch brought, by `basketno`, for `verify-koha` (item 27).
+pub(crate) fn koha_baskets(
+    connection: &Connection,
+) -> Result<BTreeMap<String, FoundBasket>, StoreError> {
+    let mut statement = connection.prepare(
+        "SELECT k.koha_key, b.name, b.created_on, b.closed_on, b.standing,
+                (SELECT v.koha_key FROM koha_keys v WHERE v.kind = ?2 AND v.local_id = b.vendor_id),
+                (SELECT g.koha_key FROM basket_group_baskets gb
+                 JOIN koha_keys g ON g.kind = ?3 AND g.local_id = gb.group_id
+                 WHERE gb.basket_id = b.id)
+         FROM koha_keys k JOIN baskets b ON b.id = k.local_id
+         WHERE k.kind = ?1",
+    )?;
+    let rows = statement
+        .query_map(params![BASKET_KEY, VENDOR_KEY, GROUP_KEY], |row| {
+            let closed_on = match row.get::<_, Option<String>>(3)? {
+                Some(_) => Some(day(row, 3)?),
+                None => None,
+            };
+            Ok((
+                row.get(0)?,
+                FoundBasket {
+                    name: row.get(1)?,
+                    created_on: day(row, 2)?,
+                    closed_on,
+                    standing: row.get(4)?,
+                    vendor: row.get(5)?,
+                    group: row.get(6)?,
+                },
+            ))
+        })?
+        .collect::<rusqlite::Result<_>>()?;
+    Ok(rows)
 }

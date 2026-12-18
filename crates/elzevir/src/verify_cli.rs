@@ -9,7 +9,8 @@ use clap::Args;
 use elzevir_app::import::koha_sql::read_database_catalog;
 use elzevir_app::koha_migration::plan_with;
 use elzevir_app::koha_verify::{
-    Cause, SerialCause, SerialPart, Table, TableCheck, Unexplained, currencies, verify,
+    Cause, OrderCause, OrderPart, SerialCause, SerialPart, Table, TableCheck, Unexplained,
+    currencies, verify,
 };
 
 use crate::koha_migration_cli::{circulation_leftover, leftover, open};
@@ -81,6 +82,9 @@ const fn names(table: Table) -> (&'static str, &'static str) {
         Table::Funds => ("funds", "budget_id"),
         Table::Vendors => ("vendors", "id"),
         Table::Contracts => ("vendor contracts", "contractnumber"),
+        Table::BasketGroups => ("basket groups", "id"),
+        Table::Baskets => ("baskets", "basketno"),
+        Table::OrderLines => ("order lines", "ordernumber"),
         Table::Frequencies => ("serial frequencies", "id"),
         Table::Patterns => ("numbering patterns", "id"),
         Table::Subscriptions => ("serial subscriptions", "subscriptionid"),
@@ -136,7 +140,33 @@ fn cause(cause: &Cause) -> String {
         }
         Cause::ContractWithoutDays => "a contract without a start or end day".to_owned(),
         Cause::VendorLeftOut => "its vendor did not come".to_owned(),
+        Cause::Order(why) => order_cause(*why),
         Cause::Serial(why) => serial_cause(why),
+    }
+}
+
+/// Why a basket group, basket or order line is not in the Elzevir (orders.md, item 27).
+fn order_cause(why: OrderCause) -> String {
+    match why {
+        OrderCause::Basket(why) => format!(
+            "a basket left out {}",
+            crate::koha_baskets_cli::basket_leftover(why)
+        ),
+        OrderCause::GroupUnkept => {
+            "a basket group naming no vendor or that cannot be kept, left out".to_owned()
+        }
+        OrderCause::Line(why) => format!(
+            "an order line left out {}",
+            crate::koha_order_lines_cli::read_leftover(why)
+        ),
+        OrderCause::Missing(part) => match part {
+            OrderPart::Vendor => "its vendor did not come",
+            OrderPart::Basket => "its basket did not come",
+            OrderPart::Record => "its record did not come as one Instance",
+            OrderPart::Fund => "its fund did not come",
+            OrderPart::Currency => "its currency did not come",
+        }
+        .to_owned(),
     }
 }
 

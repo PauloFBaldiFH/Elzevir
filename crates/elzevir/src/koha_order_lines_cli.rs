@@ -50,7 +50,7 @@ pub(crate) fn migrate(
 }
 
 /// Why the reading left a line out, in the report's words.
-const fn read_leftover(why: LineLeftOut) -> &'static str {
+pub(crate) const fn read_leftover(why: LineLeftOut) -> &'static str {
     match why {
         LineLeftOut::NoBasket => "naming no basket",
         LineLeftOut::RecordDeleted => "whose record Koha deleted",

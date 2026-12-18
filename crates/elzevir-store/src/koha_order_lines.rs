@@ -11,11 +11,15 @@
 
 use elzevir_app::commands::WriteRefusal;
 use elzevir_app::koha_migration::KohaOrderLine;
+use elzevir_app::koha_verify::FoundLine;
 use elzevir_app::order_lines::{LineMissing, LineOutput, LinesSwitched};
 use elzevir_domain::acquisitions::amount::Amount;
 use elzevir_domain::acquisitions::currency::ExchangeRate;
 use elzevir_domain::acquisitions::order_line::LineStatus;
 use elzevir_domain::acquisitions::purchasing::Purchasing;
+use std::collections::{BTreeMap, BTreeSet};
+
+use elzevir_domain::catalog::MatchRule;
 use rusqlite::{Connection, OptionalExtension, params};
 
 use crate::koha_baskets::BASKET_KEY;
@@ -359,4 +363,71 @@ fn link_suggestion(
         .map_err(storage)?;
     done.suggestions += linked;
     Ok(())
+}
+
+/// The order lines the switch brought, by `ordernumber`, with the Koha numbers of their
+/// basket, record, fund and Items, for `verify-koha` (item 27).
+pub(crate) fn koha_order_lines(
+    connection: &Connection,
+) -> Result<BTreeMap<String, FoundLine>, StoreError> {
+    let mut statement = connection.prepare(
+        "SELECT k.koha_key, l.id, l.currency, l.status, l.quantity, l.received, l.list_price,
+                l.retail, l.estimated, l.unit, l.tax_value,
+                (SELECT b.koha_key FROM koha_keys b WHERE b.kind = ?2 AND b.local_id = l.basket_id),
+                (SELECT f.koha_key FROM koha_keys f WHERE f.kind = ?3 AND f.local_id = l.fund_id),
+                coalesce(
+                    (SELECT min(i.external_id) FROM import_identities i
+                     WHERE i.entity = 'instance' AND i.system = 'koha.biblionumber'
+                       AND i.instance_id = l.instance_id),
+                    (SELECT min(m.key) FROM match_keys m
+                     WHERE m.rule = ?4 AND m.instance_id = l.instance_id))
+         FROM koha_keys k JOIN order_lines l ON l.id = k.local_id
+         WHERE k.kind = ?1",
+    )?;
+    let mut items = connection.prepare(
+        "SELECT o.external_id FROM order_line_items i
+         JOIN item_origins o ON o.item_id = i.item_id AND o.system = 'koha.itemnumber'
+         WHERE i.line_id = ?1",
+    )?;
+    let mut lines = BTreeMap::new();
+    let rows = statement
+        .query_map(
+            params![
+                LINE_KEY,
+                BASKET_KEY,
+                FUND_KEY,
+                MatchRule::KohaBiblionumber.code()
+            ],
+            |row| {
+                Ok((
+                    row.get::<_, String>(0)?,
+                    row.get::<_, i64>(1)?,
+                    FoundLine {
+                        currency: row.get(2)?,
+                        status: row.get(3)?,
+                        quantity: row.get(4)?,
+                        received: row.get(5)?,
+                        prices: [
+                            row.get(6)?,
+                            row.get(7)?,
+                            row.get(8)?,
+                            row.get(9)?,
+                            row.get(10)?,
+                        ],
+                        basket: row.get(11)?,
+                        fund: row.get(12)?,
+                        biblionumber: row.get(13)?,
+                        items: BTreeSet::new(),
+                    },
+                ))
+            },
+        )?
+        .collect::<rusqlite::Result<Vec<_>>>()?;
+    for (number, id, mut line) in rows {
+        line.items = items
+            .query_map([id], |row| row.get(0))?
+            .collect::<rusqlite::Result<_>>()?;
+        lines.insert(number, line);
+    }
+    Ok(lines)
 }
