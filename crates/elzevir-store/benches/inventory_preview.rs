@@ -120,6 +120,7 @@ fn benchmark_mode() -> Option<String> {
                 | "--catalog-subjects"
                 | "--work-subjects"
                 | "--work-languages"
+                | "--work-identifier-filter"
                 | "--identifier-filter"
                 | "--instance-identifiers"
                 | "--work-relations"
@@ -150,6 +151,9 @@ fn preview_query(mode: Option<&str>) -> &'static str {
         }
         Some("--work-subjects") => {
             "SELECT is_uncontrolled, count(*) FROM work_subjects_v1 GROUP BY is_uncontrolled"
+        }
+        Some("--work-identifier-filter") => {
+            "SELECT has_items, count(*) FROM works_v1 WHERE has_instance_with_identifier_kind(work_id,1,6) GROUP BY has_items"
         }
         Some("--identifier-filter") => {
             "SELECT has_items, count(*) FROM instances_v1 WHERE has_any_identifier_kind(instance_id,1,6) GROUP BY has_items"
@@ -290,6 +294,19 @@ fn populate_identifiers(db: &Connection, mode: Option<&str>, count: i64) -> rusq
              INSERT INTO instance_identifiers(instance_id,position,kind,value)
              SELECT 1,n,1+n%2,'Synthetic' FROM seq",
             [count],
+        )?;
+    } else if mode == Some("--work-identifier-filter") {
+        // Two Instances per sampled Work. Half miss both requested types.
+        db.execute(
+            "WITH RECURSIVE seq(n) AS (VALUES(2) UNION ALL SELECT n+1 FROM seq WHERE n<?1)
+             INSERT INTO works(id,title) SELECT n,'Synthetic' FROM seq",
+            [count],
+        )?;
+        db.execute_batch(
+            "INSERT INTO instances(work_id,title) SELECT id,'First' FROM works WHERE id>1;
+             INSERT INTO instances(work_id,title) SELECT id,'Second' FROM works WHERE id<=1000;
+             INSERT INTO instance_identifiers(instance_id,position,kind,value)
+             SELECT id,0,CASE WHEN work_id<=1000 AND work_id%2=0 THEN 2 ELSE 1 END,'Synthetic' FROM instances;",
         )?;
     } else if mode == Some("--identifier-filter") {
         // Half of the sampled Instances miss both types, even when later Instances have many ISBNs.

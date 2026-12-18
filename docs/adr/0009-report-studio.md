@@ -91,6 +91,13 @@ its own distinct parents. Work and Instance predicates can thus share a
 query and operand budget without sharing IDs or expanding Item rows.
 Identifier kinds belong to the Instance. Only their existence is tested.
 
+Testing a Work's Instances for an identifier type is a separate path
+available only at Work grain. Each existence check may match a different
+Instance. The Instance and Item predicates remain local to one Instance.
+The fixed lookup starts at the indexed Work reference and probes each
+Instance's identifier positions. Only matching Work and type keys enter
+the isolated query.
+
 When a relationship filter declares two target fields, its operands form
 one ordered pair. This covers both Agent and role on one contribution
 and target Work and kind on one outgoing link. The snapshot tests both

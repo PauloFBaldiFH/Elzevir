@@ -171,6 +171,24 @@ fn code_lists(source: BlockSource) -> Vec<StudioCodeList> {
     lists
 }
 
+fn membership_labels(relation: Membership) -> (&'static str, &'static str) {
+    match relation {
+        Membership::Subject => ("studio-has-any-subject", "studio-subject-ids"),
+        Membership::Agent => ("studio-has-any-agent", "studio-agent-ids"),
+        Membership::Contribution => ("studio-has-contribution", "studio-credit-hint"),
+        Membership::Role => ("studio-has-any-role", "studio-role-ids"),
+        Membership::WorkLink => ("studio-has-work-relation", "studio-link-hint"),
+        Membership::InstanceWithIdentifierKind => {
+            ("studio-work-identifier", "studio-identifier-codes")
+        }
+        Membership::IdentifierKind => ("studio-any-identifier", "studio-identifier-codes"),
+        Membership::RelationKind => ("studio-any-kind", "studio-link-kinds"),
+        Membership::RelatedWork => ("studio-has-any-related-work", "studio-related-work-ids"),
+        Membership::Language => ("studio-has-any-language", "studio-language-ids"),
+        Membership::PrimaryAgent => ("studio-has-any-primary-agent", "studio-agent-ids"),
+    }
+}
+
 fn screen<'a>(
     state: &'a AppState,
     session: &'a ActiveSession,
@@ -212,24 +230,7 @@ fn screen<'a>(
         membership_filters: source
             .memberships()
             .map(|relation| {
-                let (label, ids) = match relation {
-                    Membership::Subject => ("studio-has-any-subject", "studio-subject-ids"),
-                    Membership::Agent => ("studio-has-any-agent", "studio-agent-ids"),
-                    Membership::Contribution => ("studio-has-contribution", "studio-credit-hint"),
-                    Membership::Role => ("studio-has-any-role", "studio-role-ids"),
-                    Membership::WorkLink => ("studio-has-work-relation", "studio-link-hint"),
-                    Membership::IdentifierKind => {
-                        ("studio-any-identifier", "studio-identifier-codes")
-                    }
-                    Membership::RelationKind => ("studio-any-kind", "studio-link-kinds"),
-                    Membership::RelatedWork => {
-                        ("studio-has-any-related-work", "studio-related-work-ids")
-                    }
-                    Membership::Language => ("studio-has-any-language", "studio-language-ids"),
-                    Membership::PrimaryAgent => {
-                        ("studio-has-any-primary-agent", "studio-agent-ids")
-                    }
-                };
+                let (label, ids) = membership_labels(relation);
                 let fields = relation
                     .targets()
                     .iter()

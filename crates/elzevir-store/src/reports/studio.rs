@@ -226,6 +226,15 @@ pub(super) fn sample_after(
     .collect()
 }
 
+fn distinct_parent_ids(rows: &[SourceRow], column: usize) -> String {
+    let keys: BTreeSet<_> = rows
+        .iter()
+        .take(SOURCE_LIMIT)
+        .filter_map(|row| integer_at(row, column))
+        .collect();
+    serde_json::json!(keys).to_string()
+}
+
 type MembershipMatches = HashMap<Membership, HashSet<(i64, MembershipKey<i64>)>>;
 
 /// Only references in validated calls may cause relationships to be copied.
@@ -274,14 +283,9 @@ impl QueryPlan {
                     .iter()
                     .position(|f| *f == relation.parent())
                     .ok_or(Error::InvalidQuery)?;
-                let parent_ids = parents.entry(column).or_insert_with(|| {
-                    let keys: BTreeSet<_> = rows
-                        .iter()
-                        .take(SOURCE_LIMIT)
-                        .filter_map(|row| integer_at(row, column))
-                        .collect();
-                    serde_json::json!(keys).to_string()
-                });
+                let parent_ids = parents
+                    .entry(column)
+                    .or_insert_with(|| distinct_parent_ids(&rows, column));
                 let requested = serde_json::json!(ids).to_string();
                 let language = Vocabulary::Language.code();
                 let role = Vocabulary::Relator.code();
@@ -321,6 +325,11 @@ impl QueryPlan {
                         // Disqualify the global (kind, value) index. Both operands are
                         // integers and the primary key starts with the Instance ID.
                         "SELECT 1 FROM instance_identifiers WHERE instance_id=w.value AND +kind=r.value"
+                    }
+                    Membership::InstanceWithIdentifierKind => {
+                        // Keep the Work's Instances outermost and probe their positions as above.
+                        "SELECT 1 FROM instances n CROSS JOIN instance_identifiers i ON i.instance_id=n.id
+                         WHERE n.work_id=w.value AND +i.kind=r.value"
                     }
                     Membership::RelationKind => {
                         "SELECT 1 FROM work_relations WHERE work_id=w.value AND kind=r.value"

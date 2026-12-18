@@ -591,6 +591,86 @@ fn check_parent_keys(db: &mut Connection, predicate: &str, links: &str, conditio
 }
 
 #[test]
+fn work_identifier_filters_count_each_work_once_across_its_instances() {
+    let mut db = Connection::open_in_memory().unwrap();
+    db.execute_batch(
+        "CREATE TABLE works(id INTEGER PRIMARY KEY,hub_id);
+         CREATE TABLE instances(id INTEGER PRIMARY KEY,work_id);
+         CREATE TABLE items(id INTEGER PRIMARY KEY,instance_id);
+         CREATE TABLE instance_identifiers(instance_id,position,kind,PRIMARY KEY(instance_id,position)) WITHOUT ROWID;
+         INSERT INTO works VALUES(1,NULL),(2,NULL),(3,NULL),(4,NULL),(5,NULL);
+         INSERT INTO instances VALUES(10,1),(11,1),(12,1),(13,2),(14,3),(15,4);
+         INSERT INTO items VALUES(1,10),(2,10),(3,15);
+         INSERT INTO instance_identifiers VALUES(10,0,1),(10,2,1),(11,0,6),(12,1,1),(13,0,6),(15,0,2);",
+    ).unwrap();
+    let reference = db.prepare(
+        "SELECT DISTINCT n.work_id FROM instances n JOIN instance_identifiers i ON i.instance_id=n.id
+         WHERE i.kind IN (1,6) ORDER BY n.work_id",
+    ).unwrap().query_map([], |row| row.get::<_,i64>(0)).unwrap()
+        .collect::<rusqlite::Result<Vec<_>>>().unwrap();
+    assert_eq!(reference, [1, 2]);
+    let any = "has_instance_with_identifier_kind(work_id, 1, :value)";
+    let isbn = "has_instance_with_identifier_kind(work_id, 1)";
+    let doi = "has_instance_with_identifier_kind(work_id, :value)";
+    for (condition, ids) in [
+        (any.to_owned(), reference),
+        (format!("NOT ({any})"), vec![3, 4, 5]),
+        (format!("{isbn} AND {doi}"), vec![1]),
+    ] {
+        let sql = format!("SELECT work_id FROM works_v1 WHERE {condition} ORDER BY work_id");
+        let blocks = Definition::try_from_sql(&sql).unwrap();
+        let canonical = blocks.sql().unwrap();
+        assert_eq!(
+            Definition::try_from_sql(&canonical).unwrap().sql().unwrap(),
+            canonical
+        );
+        let plan = studio::query_plan(&sql).unwrap();
+        let preview =
+            studio::run_sample(plan.sample(&db, None, 6).unwrap(), &sql, 6, &plan).unwrap();
+        let expected: Vec<_> = ids
+            .into_iter()
+            .map(|id| vec![Some(Cell::Integer(id))])
+            .collect();
+        assert_eq!(preview.rows, expected);
+        let mut exported = Vec::new();
+        studio::visit_snapshot(&mut db, &blocks, 6, &mut |page, _| {
+            exported.extend_from_slice(&page.rows);
+            Ok(())
+        })
+        .unwrap();
+        assert_eq!(exported, expected);
+    }
+}
+
+#[test]
+fn work_identifier_export_continues_after_a_page_without_matching_works() {
+    let mut db = Connection::open_in_memory().unwrap();
+    db.execute_batch(
+        "CREATE TABLE works(id INTEGER PRIMARY KEY,hub_id);
+         CREATE TABLE instances(id INTEGER PRIMARY KEY,work_id);
+         CREATE TABLE items(id INTEGER PRIMARY KEY,instance_id);
+         CREATE TABLE instance_identifiers(instance_id,position,kind);
+         WITH RECURSIVE seq(n) AS (VALUES(1) UNION ALL SELECT n+1 FROM seq WHERE n<1002)
+         INSERT INTO works SELECT n,2000-n FROM seq;
+         INSERT INTO instances VALUES(1,1001),(2,1001),(3,1002);
+         INSERT INTO instance_identifiers VALUES(1,0,8),(2,0,8),(3,0,8);",
+    )
+    .unwrap();
+    let blocks=Definition::try_from_sql(
+        "SELECT hub_id FROM works_v1 WHERE has_instance_with_identifier_kind(work_id,:value) ORDER BY work_id"
+    ).unwrap();
+    let mut pages = Vec::new();
+    studio::visit_snapshot(&mut db, &blocks, 8, &mut |page, last| {
+        assert_eq!(page.columns, ["hub_id"]);
+        pages.push((page.rows.clone(), last));
+        Ok(())
+    })
+    .unwrap();
+    let row = |id| vec![Some(Cell::Integer(id))];
+    assert_eq!(pages, [(vec![], false), (vec![row(999), row(998)], true)]);
+}
+
+#[test]
 fn identifier_membership_keeps_editions_separate_and_combines_with_work_filters() {
     let mut db = Connection::open_in_memory().unwrap();
     db.execute_batch(
@@ -685,6 +765,11 @@ fn membership_filters_page_items_by_hidden_key_after_an_empty_sample() {
 #[test]
 fn membership_budget_counts_each_relationship_separately() {
     for sql in [
+        "SELECT instance_id FROM instances_v1 WHERE has_instance_with_identifier_kind(work_id,1) ORDER BY instance_id",
+        "SELECT item_id FROM inventory_v2 WHERE has_instance_with_identifier_kind(work_id,1) ORDER BY item_id",
+        "SELECT work_id FROM works_v1 WHERE has_instance_with_identifier_kind(instance_id,1) ORDER BY work_id",
+        "SELECT work_id FROM works_v1 WHERE has_instance_with_identifier_kind(work_id,0) ORDER BY work_id",
+        "SELECT work_id FROM works_v1 WHERE has_instance_with_identifier_kind(work_id,1,2,3,4,5,6,7,8) AND has_any_subject(work_id,1,2,3,4,5,6,7,8,9) ORDER BY work_id",
         "SELECT instance_id FROM instances_v1 WHERE has_any_identifier_kind(work_id,1) ORDER BY instance_id",
         "SELECT item_id FROM inventory_v2 WHERE has_any_identifier_kind(item_id,1) ORDER BY item_id",
         "SELECT item_id FROM inventory_v1 WHERE has_any_identifier_kind(instance_id,1) ORDER BY item_id",

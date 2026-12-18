@@ -45,6 +45,7 @@ enum Template {
     WorkSubjects,
     WorkLanguages,
     WorkRelations,
+    WorksByIdentifierType,
     InstancesByIdentifierType,
     ItemsByIdentifierType,
     InstanceIdentifiers,
@@ -194,6 +195,11 @@ async fn template_input(
             without_children_template(t.get("studio-template-works"), Works)
         }
         Template::WorkSubjects => all(InventorySource::WorkSubjects, "studio-template-assignments"),
+        Template::WorksByIdentifierType => by(
+            Works,
+            Membership::InstanceWithIdentifierKind,
+            "studio-template-identifier-works",
+        ),
         Template::InstancesByIdentifierType => by(
             Instances,
             Membership::IdentifierKind,

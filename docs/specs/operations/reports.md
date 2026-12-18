@@ -579,6 +579,25 @@ To count represented Instances in a filtered sample, use
 `count(DISTINCT instance_id)`. To filter by kind, compare
 `identifier_kind` with `:value`. Full JSON uses `full_instance_identifiers`.
 
+**Works by identifier type** starts from `works_v1`. Choose one or more
+types on the Work's Instances. Repeated identifiers, multiple matching
+Instances and multiple Items still yield one Work. An Instance can match
+even if it has no Items. For example, find Works with an ISBN on at least
+one Instance and no DOI on any Instance.
+
+```sql
+SELECT work_id FROM works_v1
+WHERE has_instance_with_identifier_kind(work_id, 1)
+AND NOT (has_instance_with_identifier_kind(work_id, 6)) ORDER BY work_id
+```
+
+One list matches any selected code. Separate conditions joined with AND
+can match different Instances of the same Work. A negated condition also
+includes Works with no Instances. To require both types on the same
+Instance, use the Instance template below. The Work filter accepts the
+same codes and `:value` within the shared 16-operand limit. It is available
+only on `works_v1`.
+
 **Instances by identifier type** and **Items by identifier type** filter
 `instances_v1` and `inventory_v2` by the types on each Instance. Choose
 one or more types by name or enter their numeric codes. The first choice
