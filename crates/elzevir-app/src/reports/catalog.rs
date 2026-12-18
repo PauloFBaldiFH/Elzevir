@@ -784,12 +784,14 @@ pub enum WorkRelation {
     Language,
     /// Direct destinations of links stored on the source Work.
     RelatedWork,
+    /// Kinds of outgoing links, regardless of destination.
+    RelationKind,
     /// Destination and kind on one direct link from the Work.
     WorkLink,
 }
 
 impl WorkRelation {
-    const ALL: [Self; 8] = [
+    const ALL: [Self; 9] = [
         Self::Subject,
         Self::Agent,
         Self::PrimaryAgent,
@@ -797,6 +799,7 @@ impl WorkRelation {
         Self::Contribution,
         Self::Language,
         Self::RelatedWork,
+        Self::RelationKind,
         Self::WorkLink,
     ];
 
@@ -810,6 +813,7 @@ impl WorkRelation {
             Self::Contribution => &[Field::AgentId, Field::RoleId],
             Self::Language => &[Field::LanguageId],
             Self::RelatedWork => &[Field::RelatedWorkId],
+            Self::RelationKind => &[Field::RelationKind],
             Self::WorkLink => &[Field::RelatedWorkId, Field::RelationKind],
         }
     }
@@ -831,6 +835,7 @@ impl WorkRelation {
             Self::Contribution => "has_contribution",
             Self::Language => "has_any_language",
             Self::RelatedWork => "has_any_related_work",
+            Self::RelationKind => "has_any_relation_kind",
             Self::WorkLink => "has_work_relation",
         }
     }
@@ -860,6 +865,7 @@ impl WorkRelation {
             Self::WorkLink => Predicate::HasWorkRelation(pair(&list)?),
             Self::Language => Predicate::HasAnyLanguage(list),
             Self::RelatedWork => Predicate::HasAnyRelatedWork(list),
+            Self::RelationKind => Predicate::HasAnyRelationKind(list),
         })
     }
 }
