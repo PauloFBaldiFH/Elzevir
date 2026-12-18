@@ -1528,7 +1528,7 @@ fn migration_209_keeps_receipts_with_their_line_and_runs_again() {
 }
 
 #[test]
-fn migration_214_gives_oclc_numbers_their_own_kind() {
+fn migration_215_gives_oclc_numbers_their_own_kind() {
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join("elzevir.db");
     let connection = open_writer(&path).unwrap();
@@ -1546,7 +1546,7 @@ fn migration_214_gives_oclc_numbers_their_own_kind() {
                  (2, 1, 5, 'ocolc 10');",
         )
         .unwrap();
-    connection.pragma_update(None, "user_version", 213).unwrap();
+    connection.pragma_update(None, "user_version", 214).unwrap();
     drop(connection);
     let connection = open_writer(&path).unwrap();
     let kinds: Vec<(i64, String)> = connection
