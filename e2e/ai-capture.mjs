@@ -69,6 +69,7 @@ try {
   assert.ok(await focused(open));
   assert.equal(await draft.inputValue(), "Manual draft");
   assert.equal(uploads, 2);
+
   // Supply evidence locally. Only the access checks below reach the real suggestion route.
   const isbn = "9780306406157";
   const picks = station.locator("[data-picks]");
@@ -105,19 +106,37 @@ try {
     if (status !== 429) await ask.waitFor({ state: "detached" });
   }
 
+  async function leaveComparison() {
+    page.once("dialog", dialog => dialog.accept());
+    await page.keyboard.press("Escape");
+    await page.keyboard.press("Escape");
+    assert.ok(await focused(open));
+  }
+
+  // A late denial from an abandoned comparison must not close the next review.
   await compare();
-  for (const status of [429, 503]) {
+  let release;
+  const delayed = new Promise(resolve => { release = resolve; });
+  await page.route(suggest, route => release(route), { times: 1 });
+  await ask.press("Enter");
+  const abandoned = await delayed;
+  await leaveComparison();
+  await compare();
+  await abandoned.fulfill({ status: 403 });
+
+  for (const status of [429, 503, 409]) {
+    // A busy station allows a retry. The other replies consume this opportunity.
+    if (status === 409) await compare();
     await page.route(suggest, route => route.fulfill({ status }), { times: 1 });
     await requestSuggestion(status);
-    await page.waitForFunction(() => !document.querySelector("[data-picks] > button").disabled);
+    if (status === 429) {
+      await page.waitForFunction(() => !document.querySelector("[data-picks] > button").disabled);
+      assert.ok(await ask.isEnabled());
+    }
     assert.equal(await title.locator("input").inputValue(), "Manual replacement");
     assert.ok(await prepare.isEnabled());
-    if (status === 429) assert.ok(await ask.isEnabled());
+    if (status !== 429) await leaveComparison();
   }
-  page.once("dialog", dialog => dialog.accept());
-  await page.keyboard.press("Escape");
-  await page.keyboard.press("Escape");
-  assert.ok(await focused(open));
 
   for (const status of [403, 401]) {
     await compare();

@@ -43,6 +43,12 @@ function showReading(station, reading) {
   }
 }
 
+function expireReview(station) {
+  showReading(station, null);
+  station.querySelector('[role="status"]').textContent = station.dataset.stale;
+  station.querySelector('[data-action="photo-back"]').focus();
+}
+
 function dailyLimit(response) {
   return response.status === 429 && response.headers.get("x-elzevir-limit") === "daily";
 }
@@ -342,8 +348,11 @@ function offerSuggestions(station, picks, data, prepare, invalidate) {
       } else if (response.status === 429) {
         ask.disabled = false;
         status.textContent = station.dataset.busy;
+      } else if ([401, 403].includes(response.status)) {
+        expireReview(station);
       } else if (!result) {
-        status.textContent = [401, 403, 409].includes(response.status) ? station.dataset.stale : labels.unavailable;
+        // A consumed suggestion (409) can still leave a valid manual comparison.
+        status.textContent = response.status === 409 ? station.dataset.stale : labels.unavailable;
       } else {
         let found = false;
         for (const group of picks.querySelectorAll("fieldset")) {
@@ -417,9 +426,7 @@ function fieldChoices(station, picks, data) {
         matches.tabIndex = -1;
         matches.focus();
       } else if ([401, 403, 409].includes(response.status)) {
-        showReading(station, null);
-        station.querySelector('[role="status"]').textContent = station.dataset.stale;
-        station.querySelector('[data-action="photo-back"]').focus();
+        expireReview(station);
       } else {
         status.textContent = [413, 422].includes(response.status) ? labels.invalid :
           response.status === 429 ? station.dataset.busy : labels.failed;

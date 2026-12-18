@@ -338,4 +338,9 @@ and Chromium setup in `e2e`, run `npm run ai-capture` there. The test
 opens a manual draft and checks the current session against the server.
 It intercepts uploads in the browser, holds one failure until Escape
 returns to the draft and checks recovery after a second explicit send.
-The Rust tests cover actual upload authorization and transport separately.
+It then supplies a synthetic comparison in Chromium and checks a delayed
+denial, a busy station, an unavailable service and a consumed opportunity.
+The server rejects a mismatched CSRF token and a request without the
+session cookie. The test checks removal of the evidence and keyboard
+recovery in both cases. No suggestion reaches a provider. The Rust tests
+cover actual upload authorization and transport separately.
