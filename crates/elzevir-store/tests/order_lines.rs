@@ -2225,6 +2225,62 @@ fn a_subscription_lists_its_lines_newest_first() {
     );
 }
 
+#[test]
+fn a_subscription_starts_from_the_line_received_last() {
+    let library = library_with_subscriptions();
+    let ordering = |copies| with_items(copies, ItemsMade::Ordering, None);
+    let receive = |line: LineId| {
+        library
+            .connection()
+            .execute(
+                "UPDATE order_lines SET received = quantity, status = 'complete' WHERE id = ?1",
+                [line.0],
+            )
+            .unwrap();
+    };
+    let first = saved(add_for_subscription(&library, NOVEL, 1, ordering(2)));
+    receive(first);
+    let second = saved(add_for_subscription(&library, NOVEL, 1, ordering(3)));
+    receive(second);
+    let third = saved(add_for_subscription(&library, NOVEL, 1, ordering(4)));
+    receive(third);
+    let last_received = || {
+        let order = library.store.subscription_order(SubscriptionId(1));
+        order.unwrap().unwrap().last_received.map(|line| line.id)
+    };
+    // With no day received, as for lines brought from Koha without an invoice, the highest
+    // number comes first (Koha: `ordernumber`).
+    assert_eq!(last_received(), Some(third));
+
+    // The first line was received on a later day than the second, so it comes first
+    // (Koha: `datereceived`); the third keeps no day and comes after both.
+    library
+        .connection()
+        .execute_batch(&format!(
+            "INSERT INTO invoices (id, vendor_id, number, number_key)
+                 SELECT 1, vendor_id, 'NF-1', 'nf-1' FROM baskets WHERE id = {basket};
+             INSERT INTO order_line_receipts (line_id, received_on, invoice_id)
+                 VALUES ({first}, '2027-03-10', 1), ({second}, '2027-02-01', 1),
+                        ({third}, NULL, NULL);",
+            basket = library.basket.0,
+            first = first.0,
+            second = second.0,
+            third = third.0,
+        ))
+        .unwrap();
+    assert_eq!(last_received(), Some(first));
+
+    // On the same day, the highest number comes first.
+    library
+        .connection()
+        .execute(
+            "UPDATE order_line_receipts SET received_on = '2027-03-10' WHERE line_id = ?1",
+            [second.0],
+        )
+        .unwrap();
+    assert_eq!(last_received(), Some(second));
+}
+
 /// What Koha's `cancel` left, per scenario and field, recorded on the oracle by
 /// `tools/koha-parity/orders_cancel.pl` (orders.md, items 19 and 28).
 const CANCEL_ORACLE: &str = include_str!("data/koha-order-cancel-oracle.tsv");
