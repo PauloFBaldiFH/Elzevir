@@ -141,7 +141,7 @@ async fn one_exchange(
         stream.write_all(&response).await.unwrap();
         bytes
     };
-    tokio::time::timeout(Duration::from_secs(60), async {
+    tokio::time::timeout(Duration::from_mins(1), async {
         tokio::join!(read_catalog_photos(client, vec![jpeg]), serving)
     })
     .await

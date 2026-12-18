@@ -41,3 +41,8 @@ The focused provider, executable and diagnostics tests passed. Both
 English and Brazilian Portuguese keyboard tests passed, including
 fresh manual institutions. Documented three isolated TLS samples.
 Next complete session, writer, workspace and CI validation.
+
+## Validation after b24dbdab2
+The early xtask checks passed. Clippy requested a duration in minutes.
+Keep the same one-minute deadline. Recheck all targets, session and
+writer tests and the complete workspace with nextest.
