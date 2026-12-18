@@ -68,6 +68,7 @@ fn sample() -> Recipe {
             ],
             items: None,
             links: None,
+            patrons: None,
         },
     }
 }
@@ -156,10 +157,10 @@ fn malformed_documents_are_refused_without_echo() {
         assert_eq!(error, RecipeError::Malformed);
         assert!(!error.to_string().contains("secret"));
     }
-    let version = canonical.replacen("\"version\": 1,", "\"version\": 4,", 1);
+    let version = canonical.replacen("\"version\": 1,", "\"version\": 5,", 1);
     assert_eq!(
         Recipe::parse(version.as_bytes()).unwrap_err(),
-        RecipeError::Version { found: 4 }
+        RecipeError::Version { found: 5 }
     );
     let large = vec![b' '; 256 * 1024 + 1];
     assert_eq!(Recipe::parse(&large).unwrap_err(), RecipeError::TooLarge);
