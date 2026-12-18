@@ -783,6 +783,17 @@ the patrons of one member through the writer of
       would repeat it stays `pending`. The proposal lists each target it
       wrote with what it was read from (header, CPF or e-mail), and never
       returns a cell.
+    - On the Staff page of a set captured for patrons, the button "Propose
+      recipe" posts the set's revision to
+      `/equipe/importar/leitores/{id}/receita/propor`, with the same
+      permission and store check as a posted recipe (point 10). Only the
+      members read as a delimited table that are not a copy of an earlier
+      member take part, numbered in manifest order, each with the delimiter
+      its first bytes show. The draft is rehearsed and kept as the set's
+      recipe, like a posted one, and the patron recipe review shows it with
+      the targets the proposal wrote, what each was read from, and the
+      other key columns the operator can choose instead. When no draft can
+      be proposed, the page says why without naming a cell.
 
 14. **Search and anonymization.** Written patrons are found by the staff
     patron search like any patron. Anonymizing a patron removes its
