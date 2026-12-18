@@ -292,6 +292,8 @@ pub(crate) struct Posted {
     items_made: String,
     contract: String,
     users: Vec<String>,
+    /// Whether closing puts the basket in a new group (item 9).
+    group: bool,
 }
 
 impl Posted {
@@ -315,6 +317,7 @@ impl Posted {
                 "items_made" => posted.items_made = value,
                 "contract" => posted.contract = value,
                 "users" => posted.users.push(value),
+                "grupo" => posted.group = true,
                 _ => {}
             }
         }
@@ -697,6 +700,7 @@ fn facts(
     stored: &StoredBasket,
     vendor: &StoredVendor,
     offered: &Offered,
+    zone: &jiff::tz::TimeZone,
 ) -> Vec<BasketFact> {
     let fact = |label: &str, value: String| BasketFact {
         label: t.get(label),
@@ -709,6 +713,30 @@ fn facts(
     ];
     if let Some(day) = stored.closed_on {
         facts.push(fact("basket-closed", shown(t, day)));
+    }
+    if let Some(mailed) = &stored.order_mail {
+        let day = mailed.sent_at.to_zoned(zone.clone()).date();
+        facts.push(fact(
+            "basket-order-mailed",
+            t.get_texts(
+                "basket-order-mailed-to",
+                &[("day", shown(t, day).as_str()), ("address", &mailed.to)],
+            ),
+        ));
+    }
+    if let Some(group) = &stored.group {
+        let state = t.get(if group.closed {
+            "basket-group-state-closed"
+        } else {
+            "basket-group-state-open"
+        });
+        facts.push(fact(
+            "basket-in-group",
+            t.get_texts(
+                "basket-in-group-is",
+                &[("name", &group.name), ("state", &state)],
+            ),
+        ));
     }
     facts
 }
@@ -735,20 +763,7 @@ pub(crate) async fn basket_page_of(
     if let Some(refusal) = refusal {
         notices.push(refused(t.get(refusal.message_key())));
     }
-    let mut facts = facts(t, &stored, &vendor, &offered);
-    if let Some(mailed) = &stored.order_mail {
-        let day = mailed
-            .sent_at
-            .to_zoned(state.inner.config.time_zone.clone())
-            .date();
-        facts.push(BasketFact {
-            label: t.get("basket-order-mailed"),
-            value: t.get_texts(
-                "basket-order-mailed-to",
-                &[("day", shown(t, day).as_str()), ("address", &mailed.to)],
-            ),
-        });
-    }
+    let facts = facts(t, &stored, &vendor, &offered, &state.inner.config.time_zone);
     let manage = manages(&opened.session, &stored);
     let action = basket_page(stored.id);
     let (form, users, managed_by) = if manage {
@@ -799,7 +814,8 @@ pub(crate) async fn basket_page_of(
     };
     let new_line =
         (lines.is_some() && manage && stored.closed_on.is_none()).then(|| new_line_of(stored.id));
-    let closing = closing_of(&stored, manage);
+    let group = crate::basket_groups::keeps_groups(state, &opened.session);
+    let closing = closing_of(&stored, manage, group);
     // Koha shows "E-mail order" for a basket with lines; Elzevir also needs the mail
     // server (item 8).
     let send_order = (manage
@@ -825,8 +841,9 @@ pub(crate) async fn basket_page_of(
 }
 
 /// The button that closes or reopens `stored`, for staff who `manage` it; none for a
-/// standing basket, which is never closed (items 5 and 6).
-fn closing_of(stored: &StoredBasket, manage: bool) -> Option<BasketClosing> {
+/// standing basket, which is never closed (items 5 and 6). Closing offers a new group to
+/// staff who `group` baskets; a grouped basket says why it is not reopened (item 9).
+fn closing_of(stored: &StoredBasket, manage: bool, group: bool) -> Option<BasketClosing> {
     let close = stored.closed_on.is_none();
     (manage && !(close && stored.basket.standing)).then(|| BasketClosing {
         action: format!(
@@ -836,6 +853,8 @@ fn closing_of(stored: &StoredBasket, manage: bool) -> Option<BasketClosing> {
         ),
         row_version: stored.row_version,
         close,
+        offer_group: close && group,
+        grouped: stored.group.is_some(),
     })
 }
 
@@ -991,12 +1010,13 @@ pub(crate) async fn close(
     Form(pairs): Form<Vec<(String, String)>>,
 ) -> Response {
     let today = today(&state);
-    closing(state, headers, id, pairs, |id, row_version| {
+    closing(state, headers, id, pairs, |id, row_version, group| {
         (
             BasketCommand::Close {
                 id,
                 row_version,
                 today,
+                group,
             },
             "fechada",
         )
@@ -1011,19 +1031,20 @@ pub(crate) async fn reopen(
     Path(id): Path<i64>,
     Form(pairs): Form<Vec<(String, String)>>,
 ) -> Response {
-    closing(state, headers, id, pairs, |id, row_version| {
+    closing(state, headers, id, pairs, |id, row_version, _| {
         (BasketCommand::Reopen { id, row_version }, "reaberta")
     })
     .await
 }
 
-/// Sends the closing or reopening `command` makes of basket `id` and the version posted.
+/// Sends the closing or reopening `command` makes of basket `id`, the version posted and
+/// whether a new group was asked.
 async fn closing(
     state: AppState,
     headers: HeaderMap,
     id: i64,
     pairs: Vec<(String, String)>,
-    command: impl FnOnce(BasketId, i64) -> (BasketCommand, &'static str),
+    command: impl FnOnce(BasketId, i64, bool) -> (BasketCommand, &'static str),
 ) -> Response {
     let opened = match open(&state, &headers) {
         Ok(opened) => opened,
@@ -1037,7 +1058,7 @@ async fn closing(
         return StatusCode::BAD_REQUEST.into_response();
     };
     let id = BasketId(id);
-    let (command, flag) = command(id, row_version);
+    let (command, flag) = command(id, row_version, posted.group);
     changed(&state, &opened, id, command, flag, None).await
 }
 

@@ -875,6 +875,10 @@ impl WriteCommand {
             Self::BasketGroups(_) => Permission::BasketGroups,
             // Koha: `acquisition.delete_baskets` (orders.md, item 7).
             Self::Baskets(crate::baskets::BasketCommand::Delete(_)) => Permission::DeleteBaskets,
+            // Closing into a new group (orders.md, item 9).
+            Self::Baskets(crate::baskets::BasketCommand::Close { group: true, .. }) => {
+                Permission::BasketGroups
+            }
             // Koha: `acquisition.order_manage` (orders.md, item 4).
             Self::Baskets(_) | Self::OrderLines(_) => Permission::Orders,
             // Koha: `acquisition.delete_invoices`, `reopen_closed_invoices` and
@@ -996,6 +1000,13 @@ impl WriteCommand {
             // manage before `delete_baskets` (orders.md, item 7).
             Self::Baskets(crate::baskets::BasketCommand::Delete(_)) => {
                 granted.contains(&Permission::DeleteBaskets)
+                    && (granted.contains(&Permission::Orders)
+                        || granted.contains(&Permission::AllOrders))
+            }
+            // Closing into a new group also needs `group_manage`, as Koha offers the box
+            // only to staff with it (orders.md, item 9).
+            Self::Baskets(crate::baskets::BasketCommand::Close { group: true, .. }) => {
+                granted.contains(&Permission::BasketGroups)
                     && (granted.contains(&Permission::Orders)
                         || granted.contains(&Permission::AllOrders))
             }

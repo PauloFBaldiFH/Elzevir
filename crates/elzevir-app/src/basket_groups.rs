@@ -188,6 +188,17 @@ pub struct StoredGroup {
     pub baskets: Vec<BasketId>,
 }
 
+/// The group a basket is in, as the basket's page names it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct BasketInGroup {
+    /// The group.
+    pub id: GroupId,
+    /// Its name.
+    pub name: String,
+    /// Whether it is closed.
+    pub closed: bool,
+}
+
 /// The basket groups, read and changed.
 pub trait BasketGroups: Send + Sync {
     /// The groups of vendor `vendor`, open ones first, then by name.

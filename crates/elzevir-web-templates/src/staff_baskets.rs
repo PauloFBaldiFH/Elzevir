@@ -133,6 +133,10 @@ pub struct BasketClosing {
     pub row_version: i64,
     /// Whether it closes the basket; reopens it otherwise.
     pub close: bool,
+    /// Whether closing offers to put the basket in a new group (item 9).
+    pub offer_group: bool,
+    /// Whether the basket is in a group, so it is not reopened (item 6).
+    pub grouped: bool,
 }
 
 /// The form that deletes a basket, for staff with `delete_baskets` who manage it

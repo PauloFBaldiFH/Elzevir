@@ -12,13 +12,15 @@
 </dl>
 {% endif %}
 {% if let Some(closing) = closing %}
+{% if !closing.close && closing.grouped %}<p class="form-hint basket-grouped">{{ t.get("basket-reopen-grouped") }}</p>{% else %}
 <form class="basket-closing" method="post" action="{{ closing.action }}">
   <input type="hidden" name="csrf" value="{{ csrf }}">
   <input type="hidden" name="row_version" value="{{ closing.row_version }}">
   {% if closing.close %}<p class="form-hint">{{ t.get("basket-close-hint") }}</p>
+  {% if closing.offer_group %}<label class="currency-check"><input type="checkbox" name="grupo" value="1"><span>{{ t.get("basket-close-into-group") }}</span></label>{% endif %}
   <div class="currency-buttons"><button type="submit">{{ t.get("basket-close") }}</button></div>{% else %}<p class="form-hint">{{ t.get("basket-reopen-hint") }}</p>
   <div class="currency-buttons"><button type="submit">{{ t.get("basket-reopen") }}</button></div>{% endif %}
-</form>
+</form>{% endif %}
 {% endif %}
 {% if let Some(send_order) = send_order %}
 <form class="basket-send-order" method="post" action="{{ send_order }}">

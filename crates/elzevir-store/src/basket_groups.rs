@@ -10,8 +10,8 @@
 use std::collections::BTreeSet;
 
 use elzevir_app::basket_groups::{
-    BasketGroups, GroupChangeRefusal, GroupCommand, GroupId, GroupOutput, GroupsError,
-    MAX_GROUP_BASKETS, StoredGroup,
+    BasketGroups, BasketInGroup, GroupChangeRefusal, GroupCommand, GroupId, GroupOutput,
+    GroupsError, MAX_GROUP_BASKETS, StoredGroup,
 };
 use elzevir_app::baskets::BasketId;
 use elzevir_app::commands::{WriteCommand, WriteOutput, WriteRefusal};
@@ -269,6 +269,44 @@ fn saved(connection: &Connection, id: GroupId) -> Checked<GroupOutput> {
         )
         .map_err(storage)?;
     Ok(GroupOutput::Saved { id, row_version })
+}
+
+/// Puts basket `id`, just closed, in a new closed group named as it is, billed to and
+/// delivered at its branches (orders.md, item 9). Koha: `basket.pl`, `cud-close` with
+/// `createbasketgroup`, which takes the staff member's branch for both.
+pub(crate) fn group_closed_basket(connection: &Connection, id: BasketId) -> Checked<()> {
+    connection
+        .execute(
+            "INSERT INTO basket_groups (vendor_id, name, billing_branch_id, delivery_branch_id,
+                 closed)
+             SELECT vendor_id, name, billing_branch_id, delivery_branch_id, 1
+             FROM baskets WHERE id = ?1",
+            [id.0],
+        )
+        .map_err(storage)?;
+    let group = GroupId(connection.last_insert_rowid());
+    place_baskets(connection, group, &[id])
+}
+
+/// The group basket `id` is in, or `None`.
+pub(crate) fn group_of_basket(
+    connection: &Connection,
+    id: BasketId,
+) -> rusqlite::Result<Option<BasketInGroup>> {
+    connection
+        .query_row(
+            "SELECT g.id, g.name, g.closed FROM basket_group_baskets b
+             JOIN basket_groups g ON g.id = b.group_id WHERE b.basket_id = ?1",
+            [id.0],
+            |row| {
+                Ok(BasketInGroup {
+                    id: GroupId(row.get(0)?),
+                    name: row.get(1)?,
+                    closed: row.get(2)?,
+                })
+            },
+        )
+        .optional()
 }
 
 const COLUMNS: &str = "SELECT id, row_version, vendor_id, name, billing_branch_id,
