@@ -1055,6 +1055,69 @@ fn the_receiving_page_lists_what_waits_and_what_the_invoice_received() {
 }
 
 #[test]
+fn a_receipt_is_undone_from_the_receiving_page() {
+    let data = tempfile::tempdir().unwrap();
+    let vendor = library(data.path());
+    received_line(data.path(), vendor);
+    let (_server, address) = start(data.path());
+    let receiving = format!("{LIST}/1/receber");
+    let undo = format!("{receiving}/2/desfazer");
+    let receiver = sign_in(address, "recebe");
+    let page = get(address, &receiver, &receiving);
+    let shown = body(&page);
+    assert!(
+        shown.contains(&format!("action=\"{undo}\"")),
+        "the split line's receipt can be undone: {shown}"
+    );
+    let version = shown
+        .split("name=\"versao\" value=\"")
+        .nth(1)
+        .and_then(|rest| rest.split('"').next())
+        .unwrap()
+        .to_owned();
+    let token = csrf(shown);
+    // Without `receive`, or with a stale page, nothing is undone.
+    let clerk = sign_in(address, "notas");
+    let clerk_token = csrf(body(&get(address, &clerk, &format!("{LIST}/nova"))));
+    assert_status(
+        &post(
+            address,
+            &clerk,
+            &undo,
+            &[("csrf", clerk_token.as_str()), ("versao", version.as_str())],
+        ),
+        403,
+    );
+    let stale = post(
+        address,
+        &receiver,
+        &undo,
+        &[("csrf", token.as_str()), ("versao", "99")],
+    );
+    assert_status(&stale, 422);
+    assert!(
+        body(&stale).contains("Someone changed this line"),
+        "{}",
+        body(&stale)
+    );
+
+    let done = post(
+        address,
+        &receiver,
+        &undo,
+        &[("csrf", token.as_str()), ("versao", version.as_str())],
+    );
+    assert_status(&done, 303);
+    assert_eq!(location(&done), format!("{receiving}?desfeito=1"));
+    let page = get(address, &receiver, &location(&done));
+    let shown = body(&page);
+    for fact in ["Receipt undone", "0 of 5", "No line was received"] {
+        assert!(shown.contains(fact), "{fact}: {shown}");
+    }
+    assert!(!shown.contains("/desfazer\""), "{shown}");
+}
+
+#[test]
 fn the_receipt_form_receives_the_copies_left() {
     let data = tempfile::tempdir().unwrap();
     let vendor = library(data.path());
