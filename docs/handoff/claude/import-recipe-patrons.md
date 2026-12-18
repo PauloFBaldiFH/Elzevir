@@ -59,12 +59,28 @@ reviewed pages with tests.
   patron pages at `/equipe/acervo/importar/{id}/receita/leitores` (branch
   `claude/import-recipe-patrons-mixed`).
 
+- Patron proposal: `recipe/propose_patrons.rs` (`propose_patrons`,
+  `PatronProposal`), thesaurus version 2 with `Patron.` targets read only
+  by `thesaurus::patron_lookup`; tests in
+  `crates/elzevir-app/tests/import_recipe_patron_propose.rs` (branch
+  `claude/import-recipe-patrons-propose`, stacked on the mixed branch).
+
 ## Next
 
-1. Thesaurus version 2 proposals (spec point 13).
-2. Delete this file in the last pull request of the chain.
+1. Delete this file in the last pull request of the chain (this branch).
 
 ## Decisions
+
+- The patron proposal writes its targets into the draft (spec point 13:
+  "every other decision" starts pending), unlike the catalog proposal,
+  which keeps suggestions beside it. The draft stays a draft because branch,
+  category, agency and enrolment date are not chosen.
+- The patron member is the first member, in manifest order, with a column
+  filled and unique on every row that is not wholly blank; its leftmost
+  such column is the primary key. Key discovery needs two members, so a
+  patron CSV alone has no key inventory; the proposal reads cells itself.
+- Patron thesaurus targets carry the `Patron.` prefix and `lookup` leaves
+  them out, so catalog inspection and sheet suggestions do not change.
 
 - No migration: provenance stays in `patron_origins`; `import_source_rows`
   stays tied to Instances.

@@ -1,12 +1,17 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! One versioned header thesaurus for sheet suggestions and inspection
 //! (ADR 0015, decision 8). A match is lexical evidence only: it never
-//! decides a column by itself.
+//! decides a column by itself. Version 2 adds patron headers (ADR 0020,
+//! decision 6), whose targets sit under [`PATRON`] and are read only by
+//! [`patron_lookup`].
 
 use unicode_normalization::{UnicodeNormalization, char::is_combining_mark};
 
 /// Version of the thesaurus data and its normalization.
-pub const VERSION: u8 = 1;
+pub const VERSION: u8 = 2;
+
+/// Prefix of the targets that name a patron field.
+pub const PATRON: &str = "Patron.";
 
 const ENTRIES: &str = include_str!("../../data/import-header-thesaurus.tsv");
 
@@ -56,9 +61,22 @@ pub fn entries() -> impl Iterator<Item = Entry> {
         })
 }
 
-/// The destination whose alias has the same normalized form as `label`.
+/// The catalog destination whose alias has the same normalized form as
+/// `label`. Patron headers are left out, so a catalog column named "Nome"
+/// gets no suggestion.
 #[must_use]
 pub fn lookup(label: &str) -> Option<&'static str> {
+    find(label).filter(|target| !target.starts_with(PATRON))
+}
+
+/// The patron field, as a recipe names it (`surname`, `cpf`), whose alias
+/// has the same normalized form as `label`.
+#[must_use]
+pub fn patron_lookup(label: &str) -> Option<&'static str> {
+    find(label).and_then(|target| target.strip_prefix(PATRON))
+}
+
+fn find(label: &str) -> Option<&'static str> {
     if label.len() > MAX_LABEL_BYTES {
         return None;
     }
@@ -109,5 +127,25 @@ mod tests {
         assert_eq!(lookup("Edición"), Some("Instance.editionStatement"));
         assert_eq!(lookup("subtitle"), None);
         assert_eq!(lookup("   "), None);
+    }
+
+    #[test]
+    fn patron_headers_name_patron_fields_and_stay_out_of_the_catalog() {
+        for entry in entries() {
+            if let Some(field) = entry.target.strip_prefix(PATRON) {
+                assert!(
+                    crate::import::recipe::patrons::PATRON_TARGETS.contains(&field),
+                    "{} is not a patron field",
+                    entry.target
+                );
+            }
+        }
+        assert_eq!(patron_lookup("E-mail"), Some("email"));
+        assert_eq!(patron_lookup("Matrícula"), Some("cardnumber"));
+        assert_eq!(patron_lookup("NOME COMPLETO"), Some("surname"));
+        assert_eq!(patron_lookup("Data de nascimento"), Some("date_of_birth"));
+        assert_eq!(patron_lookup("Título"), None);
+        assert_eq!(lookup("Nome"), None);
+        assert_eq!(lookup("CPF"), None);
     }
 }
