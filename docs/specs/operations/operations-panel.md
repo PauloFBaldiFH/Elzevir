@@ -61,7 +61,8 @@ end visible, including the extension. Preserve the beginning when space allows.
 Measure terminal cells and keep Unicode graphemes together. Apply this to the
 local picker, path fields, the validated source and the replacement review.
 A shortened label never replaces the original path or changes what a click
-selects. Keep the impact and confirmation visible in compact reviews.
+selects. Keep the full keyboard hint visible in the picker at 80 columns.
+Keep the impact and confirmation visible in compact reviews.
 
 Before replacement, distinguish a missing or unreadable backup, an inaccessible
 temporary folder, insufficient temporary space, a declared newer format or

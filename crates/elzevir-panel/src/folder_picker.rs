@@ -490,9 +490,9 @@ mod tests {
         let mut picker = Picker::files(root.path().to_owned(), true, &[], None);
         picker.entries = picker.pending.take().unwrap().recv().unwrap().unwrap();
         picker.key(KeyCode::Down);
-        for (width, height) in [(80, 18), (80, 24), (120, 36)] {
+        for (width, height, lang) in [(80, 18, "en"), (80, 24, "pt-BR"), (120, 36, "pt-BR")] {
             let mut terminal = Terminal::new(TestBackend::new(width, height)).unwrap();
-            let messages = Messages::new("pt-BR").unwrap();
+            let messages = Messages::new(lang).unwrap();
             let frame = terminal
                 .draw(|f| picker.draw(f, &messages, true, &mut crate::ui::Scene::default()))
                 .unwrap();
@@ -502,6 +502,8 @@ mod tests {
                 .chunks(usize::from(width))
                 .map(|row| row.iter().map(ratatui::buffer::Cell::symbol).collect())
                 .collect();
+            let navigation = messages.get("restore-navigation");
+            assert!(rows.iter().any(|row| row.contains(&navigation)));
             assert!(rows.iter().any(|row| row.contains("01.elzevir.zst")));
             assert!(
                 rows.iter()
