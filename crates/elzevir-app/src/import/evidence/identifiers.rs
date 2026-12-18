@@ -1,15 +1,15 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Combine whole-cell identifier evidence with heading and table evidence.
-//! ISBN, ISSN, DOI, ISMN and LCCN follow the weighted contract of ADR 0013
-//! (definition `identifiers-6`).
+//! ISBN, ISSN, DOI, ISMN, LCCN and EAN follow the weighted contract of ADR
+//! 0013 (definition `identifiers-7`).
 use super::detectors::{
-    Contribution, DISTINCT_CAP, DOI_SYNTAX, HEADING, Hypothesis, INVALID_CHECK_DIGIT, ISBN10,
-    ISBN13, ISMN_PREFIX, ISMN10, ISMN13, ISSN_COMPACT, ISSN_HYPHENATED, ISSN_PLACEHOLDER,
+    Contribution, DISTINCT_CAP, DOI_SYNTAX, EAN13, HEADING, Hypothesis, INVALID_CHECK_DIGIT,
+    ISBN10, ISBN13, ISMN_PREFIX, ISMN10, ISMN13, ISSN_COMPACT, ISSN_HYPHENATED, ISSN_PLACEHOLDER,
     LCCN_HYPHENATED,
 };
 use super::ismn::{self, Reading};
-use super::lccn;
 use super::{Accumulator, Assessment, Column, Scheme};
+use super::{ean, lccn};
 use elzevir_domain::capture::capture_isbn;
 use std::collections::BTreeMap;
 
@@ -26,14 +26,15 @@ impl Accumulator {
             self.column.valid_lccns += 1;
             remember(&mut self.lccn_values, &key, hyphenated);
         }
+        self.observe_ean(text);
         let c = &mut self.column;
         let Some((scheme, value)) = Scheme::recognize(text) else {
             return;
         };
         let (examples, count) = match scheme {
-            // ISBNs were counted above; recognition never yields ISMN or
-            // LCCN.
-            Scheme::Isbn | Scheme::Ismn | Scheme::Lccn => return,
+            // ISBNs were counted above; recognition never yields ISMN,
+            // LCCN or EAN.
+            Scheme::Isbn | Scheme::Ismn | Scheme::Lccn | Scheme::Ean => return,
             Scheme::Issn => {
                 c.valid_issns += 1;
                 if text.contains('-') {
@@ -91,6 +92,21 @@ impl Accumulator {
             }
             Some(Reading::Invalid(spelling)) if self.invalid_ismns.len() < DISTINCT_CAP => {
                 self.invalid_ismns.insert(spelling);
+            }
+            _ => {}
+        }
+    }
+
+    fn observe_ean(&mut self, text: &str) {
+        match ean::read(text) {
+            Some(ean::Reading::Valid(key)) => {
+                self.column.valid_eans += 1;
+                if self.ean_values.len() < DISTINCT_CAP {
+                    self.ean_values.insert(key);
+                }
+            }
+            Some(ean::Reading::Invalid(spelling)) if self.invalid_eans.len() < DISTINCT_CAP => {
+                self.invalid_eans.insert(spelling);
             }
             _ => {}
         }
@@ -190,10 +206,25 @@ impl Accumulator {
                 ),
             ]
         });
+        // Values never propose EAN either: retail barcodes and the EAN-13
+        // labels many libraries stick on copies pass the check digit too,
+        // so the hypothesis exists only under a label that names it.
+        let ean_features = (heading(Scheme::Ean) > 0).then(|| {
+            vec![
+                weighed(HEADING.name, 1, HEADING.weight),
+                weighed(EAN13.name, self.ean_values.len(), EAN13.weight),
+                weighed(
+                    INVALID_CHECK_DIGIT.name,
+                    self.invalid_eans.len(),
+                    INVALID_CHECK_DIGIT.weight,
+                ),
+            ]
+        });
         for (scheme, features) in hypotheses
             .into_iter()
             .chain([(Scheme::Ismn, ismn_features)])
             .chain(lccn_features.map(|features| (Scheme::Lccn, features)))
+            .chain(ean_features.map(|features| (Scheme::Ean, features)))
         {
             let features: Vec<Contribution> = features.into_iter().flatten().collect();
             if !features.is_empty() {
@@ -270,6 +301,7 @@ impl Column {
             Scheme::Doi => self.doi_patterns,
             Scheme::Ismn => self.valid_ismns,
             Scheme::Lccn => self.valid_lccns,
+            Scheme::Ean => self.valid_eans,
         }
     }
 
@@ -278,8 +310,9 @@ impl Column {
         for scheme in Scheme::ALL {
             // A chance checksum match in an ordinary numeric column must
             // not compete with another column carrying serial numbers.
-            // An LCCN has no check digit: only the label proposes it.
-            if matches!(scheme, Scheme::Lccn) {
+            // An LCCN has no check digit and an EAN-13 also fits item and
+            // retail barcodes: only the label proposes either.
+            if matches!(scheme, Scheme::Lccn | Scheme::Ean) {
                 continue;
             }
             if matches!(scheme, Scheme::Issn)

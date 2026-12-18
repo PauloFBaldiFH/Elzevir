@@ -8,7 +8,7 @@ use serde::Serialize;
 
 /// Name and revision of the rules below and of the personal-data rules for
 /// `preserve` columns (`personal.rs`), reported with every inventory.
-pub const DEFINITION: &str = "identifiers-6";
+pub const DEFINITION: &str = "identifiers-7";
 
 /// log2(λ / (1 − λ)) for λ = 0.05, the share of identifier columns expected
 /// among all columns.
@@ -97,6 +97,16 @@ pub(super) const ISMN10: Feature = Feature {
     m: (99, 100),
     u: (1, 10),
     weight: 331,
+};
+
+/// A distinct valid EAN-13 outside the ISBN and ISMN ranges. Only the
+/// check digit constrains it, and a local 13-digit code passes one time in
+/// ten, so u is five times the ISBN-13 one.
+pub(super) const EAN13: Feature = Feature {
+    name: "ean13_check_digit",
+    m: (99, 100),
+    u: (1, 20),
+    weight: 431,
 };
 
 /// A distinct LCCN first written with a two-digit year, a hyphen and three
@@ -217,6 +227,7 @@ mod tests {
             ISMN13,
             ISMN10,
             LCCN_HYPHENATED,
+            EAN13,
             ISSN_HYPHENATED,
             ISSN_COMPACT,
             DOI_SYNTAX,
