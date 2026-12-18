@@ -545,11 +545,12 @@ fn the_repository_scope_is_the_catalog_listing_with_a_deposit_filter() {
     let page = browser.request(&sent, None);
     status(&page, 200);
     let body = page.body();
-    assert!(
-        body.contains(
-            "hx-get=\"/equipe/barra?escopo=repositorios&#38;q=thesis&#38;f=deposit%3Aany\""
-        )
+    // The page carries the header of its scope and search (interface §22 item 15).
+    let bar = browser.request(
+        "/equipe/barra?escopo=repositorios&q=thesis&f=deposit%3Aany",
+        None,
     );
+    assert!(body.contains(bar.body()));
     let states = body
         .split_once("class=\"work-lists deposit-states\"")
         .unwrap()
@@ -592,11 +593,8 @@ fn the_repository_scope_is_the_catalog_listing_with_a_deposit_filter() {
     assert!(!panel.contains("type=\"hidden\" name=\"f\" value=\"deposit:any\""));
     // The plain listing stays in the Catalog scope.
     let catalog = browser.request("/equipe/acervo?q=thesis", None);
-    assert!(
-        catalog
-            .body()
-            .contains("hx-get=\"/equipe/barra?escopo=acervo&#38;q=thesis\"")
-    );
+    let bar = browser.request("/equipe/barra?escopo=acervo&q=thesis", None);
+    assert!(catalog.body().contains(bar.body()));
     assert!(!catalog.body().contains("deposit-states"));
     bar_in_the_repository_scope(&browser);
     drop(server);
