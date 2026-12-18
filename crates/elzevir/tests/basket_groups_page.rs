@@ -71,9 +71,10 @@ fn request(address: SocketAddr, method: &str, path: &str, headers: &str, body: &
         body.len(),
     )
     .unwrap();
-    let mut response = String::new();
-    stream.read_to_string(&mut response).unwrap();
-    response
+    // The order's PDF is not text, so its bytes are read leniently.
+    let mut response = Vec::new();
+    stream.read_to_end(&mut response).unwrap();
+    String::from_utf8_lossy(&response).into_owned()
 }
 
 /// A buyer who keeps basket groups, a buyer who does not, two branches, and a vendor with
@@ -444,4 +445,52 @@ fn a_basket_group_is_saved_closed_reopened_and_deleted_from_its_page() {
     assert!(page.contains("The group was deleted."), "{page}");
     assert!(page.contains("No basket groups yet."), "{page}");
     assert_status(&get(address, &buyer, &group_path), 404);
+}
+
+#[test]
+fn a_closed_basket_group_prints_its_order_as_a_pdf() {
+    let data = tempfile::tempdir().unwrap();
+    let (vendor, [march, april, _]) = library(data.path());
+    let (_server, address) = start(data.path());
+    let groups = format!("/equipe/aquisicao/fornecedores/{}/grupos", vendor.0);
+    let buyer = sign_in(address, "compras");
+    let group = made_group(address, &buyer, &groups, &[march, april]);
+    let group_path = group.split_once('?').unwrap().0.to_owned();
+    let pdf_path = format!("{group_path}/pdf");
+
+    // An open group is closed before its order prints (Koha: `closeandprint`).
+    assert_status(&get(address, &buyer, &pdf_path), 409);
+    let page = get(address, &buyer, &group_path);
+    assert!(body(&page).contains("name=\"imprimir\""), "{page}");
+    assert!(
+        !body(&page).contains(&format!("href=\"{pdf_path}\"")),
+        "{page}"
+    );
+    let token = csrf(body(&page));
+    let closed = post(
+        address,
+        &buyer,
+        &format!("{group_path}/fechar"),
+        &[("csrf", &token), ("row_version", "1"), ("imprimir", "1")],
+    );
+    assert_status(&closed, 303);
+    assert_eq!(location(&closed), pdf_path);
+
+    let pdf = get(address, &buyer, &pdf_path);
+    assert_status(&pdf, 200);
+    let (head, document) = pdf.split_once("\r\n\r\n").unwrap();
+    let head = head.to_ascii_lowercase();
+    assert!(head.contains("content-type: application/pdf"), "{head}");
+    assert!(head.contains("filename=\"remessa-de-mar-o.pdf\""), "{head}");
+    assert!(document.starts_with("%PDF-"));
+    // The closed group's page links its order.
+    let page = get(address, &buyer, &group_path);
+    assert!(
+        body(&page).contains(&format!("href=\"{pdf_path}\"")),
+        "{page}"
+    );
+
+    // Staff who do not keep groups do not print them.
+    let counter = sign_in(address, "balcao");
+    assert_status(&get(address, &counter, &pdf_path), 403);
 }

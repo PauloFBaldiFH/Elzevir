@@ -46,7 +46,7 @@ pub(crate) fn groups_of(id: VendorId) -> String {
 }
 
 /// Where group `id`'s page is.
-fn group_page(id: GroupId) -> String {
+pub(crate) fn group_page(id: GroupId) -> String {
     format!("{GROUPS}/{}", id.0)
 }
 
@@ -56,16 +56,16 @@ pub(crate) fn keeps_groups(state: &AppState, session: &ActiveSession) -> bool {
 }
 
 /// What a group page reads through.
-struct Opened {
-    session: ActiveSession,
-    groups: Arc<dyn BasketGroups>,
-    baskets: Arc<dyn Baskets>,
-    vendors: Arc<dyn Vendors>,
+pub(crate) struct Opened {
+    pub(crate) session: ActiveSession,
+    pub(crate) groups: Arc<dyn BasketGroups>,
+    pub(crate) baskets: Arc<dyn Baskets>,
+    pub(crate) vendors: Arc<dyn Vendors>,
 }
 
 /// The signed-in operator who keeps basket groups and the stores; or the answer that ends
 /// the request.
-fn open(state: &AppState, headers: &HeaderMap) -> Result<Opened, Box<Response>> {
+pub(crate) fn open(state: &AppState, headers: &HeaderMap) -> Result<Opened, Box<Response>> {
     let Some(session) = current_session(state, headers) else {
         return Err(Box::new(Redirect::to("/equipe/login").into_response()));
     };
@@ -88,7 +88,9 @@ fn open(state: &AppState, headers: &HeaderMap) -> Result<Opened, Box<Response>> 
 }
 
 /// The library's branches by number, with their names.
-async fn branches(state: &AppState) -> Result<BTreeMap<BranchId, String>, Box<Response>> {
+pub(crate) async fn branches(
+    state: &AppState,
+) -> Result<BTreeMap<BranchId, String>, Box<Response>> {
     let catalog = Arc::clone(&state.inner.opac.catalog);
     let codes = blocking(move || catalog.codes()).await?;
     Ok(codes
@@ -99,7 +101,11 @@ async fn branches(state: &AppState) -> Result<BTreeMap<BranchId, String>, Box<Re
 }
 
 /// Where a group's Items go, in words.
-fn delivery_shown(t: &I18n, delivery: &Delivery, branches: &BTreeMap<BranchId, String>) -> String {
+pub(crate) fn delivery_shown(
+    t: &I18n,
+    delivery: &Delivery,
+    branches: &BTreeMap<BranchId, String>,
+) -> String {
     match delivery {
         Delivery::Unsaid => t.get("basket-group-delivery-unsaid"),
         Delivery::Branch(branch) => branches
@@ -464,6 +470,7 @@ fn group_response(state: &AppState, opened: &Opened, view: GroupView, refusal: b
         facts: view.facts,
         baskets: view.baskets,
         actions: view.actions,
+        print_on_close: state.printer.is_some(),
     });
     if refusal && response.status() == StatusCode::OK {
         *response.status_mut() = StatusCode::UNPROCESSABLE_ENTITY;
@@ -584,7 +591,10 @@ fn saved_redirect(id: GroupId, flag: &str) -> Response {
 }
 
 /// Reads group `id`; 404 when there is none.
-async fn stored_group(opened: &Opened, id: GroupId) -> Result<StoredGroup, Box<Response>> {
+pub(crate) async fn stored_group(
+    opened: &Opened,
+    id: GroupId,
+) -> Result<StoredGroup, Box<Response>> {
     let groups = Arc::clone(&opened.groups);
     match blocking(move || groups.group(id)).await? {
         Some(stored) => Ok(stored),
@@ -613,6 +623,7 @@ async fn group_page_of(
     let page = group_page(stored.id);
     let actions = Some(GroupActions {
         row_version: stored.row_version,
+        print: (stored.closed && state.printer.is_some()).then(|| format!("{page}/pdf")),
         close: (!stored.closed).then(|| format!("{page}/fechar")),
         reopen: stored.closed.then(|| format!("{page}/reabrir")),
         delete: format!("{page}/apagar"),
@@ -791,11 +802,14 @@ async fn refused_page(
     group_page_of(state, opened, stored, notices, Some((posted, problem))).await
 }
 
-/// The version a button posts.
+/// The version a button posts, and whether closing goes on to the order's PDF (Koha:
+/// `closeandprint`).
 #[derive(Deserialize)]
 pub(crate) struct VersionForm {
     csrf: String,
     row_version: i64,
+    #[serde(default)]
+    imprimir: Option<String>,
 }
 
 /// Sends the change `command` makes of group `id` and the version posted; back to its page
@@ -821,6 +835,9 @@ async fn changed(
     };
     let (command, flag) = command(id, form.row_version);
     match send(&opened, command).await {
+        Ok(Ok(GroupOutput::Saved { .. })) if form.imprimir.is_some() => {
+            Redirect::to(&format!("{}/pdf", group_page(id))).into_response()
+        }
         Ok(Ok(GroupOutput::Saved { .. })) => saved_redirect(id, flag),
         Ok(Ok(GroupOutput::Deleted(_))) => {
             Redirect::to(&format!("{}?{flag}=1", groups_of(stored.vendor))).into_response()

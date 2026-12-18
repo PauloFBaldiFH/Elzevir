@@ -88,6 +88,8 @@ pub struct GroupBasketLink {
 pub struct GroupActions {
     /// The version read.
     pub row_version: i64,
+    /// Where the order's PDF is, for a closed group when a printer is connected.
+    pub print: Option<String>,
     /// Where closing posts, for an open group.
     pub close: Option<String>,
     /// Where reopening posts, for a closed group.
@@ -120,4 +122,6 @@ pub struct StaffBasketGroup<'a> {
     pub baskets: Vec<GroupBasketLink>,
     /// The buttons of a stored group.
     pub actions: Option<GroupActions>,
+    /// Whether closing may go on to the order's PDF, a printer being connected.
+    pub print_on_close: bool,
 }

@@ -39,12 +39,13 @@
 </form>
 {% endif %}
 {% if let Some(actions) = actions %}
+{% if let Some(print) = actions.print %}<p><a class="tool-btn" href="{{ print }}">{{ t.get("basket-group-print") }}</a></p>{% endif %}
 {% if let Some(close) = actions.close %}
 <form class="basket-closing" method="post" action="{{ close }}">
   <input type="hidden" name="csrf" value="{{ csrf }}">
   <input type="hidden" name="row_version" value="{{ actions.row_version }}">
   <p class="form-hint">{{ t.get("basket-group-close-hint") }}</p>
-  <div class="currency-buttons"><button type="submit">{{ t.get("basket-group-close") }}</button></div>
+  <div class="currency-buttons"><button type="submit">{{ t.get("basket-group-close") }}</button>{% if print_on_close %} <button type="submit" name="imprimir" value="1">{{ t.get("basket-group-close-and-print") }}</button>{% endif %}</div>
 </form>
 {% endif %}
 {% if let Some(reopen) = actions.reopen %}
