@@ -16,7 +16,7 @@ fn opaque_fields_use_all_rows_without_exposing_the_header_or_values() {
     let report = inspect("columns-csv", data).unwrap();
     assert_eq!(report["rows"], 3);
     assert_eq!(report["version"], 4);
-    assert_eq!(report["detectors"], "identifiers-5");
+    assert_eq!(report["detectors"], "identifiers-6");
     let columns = &report["columns"];
     assert_eq!(columns[0]["candidates"], json!(["Instance.catalog.isbn"]));
     assert_eq!(columns[0]["assessment"], "likely");
@@ -509,7 +509,7 @@ fn an_ismn_heading_names_the_destination_whatever_its_values() {
     // one ISBN, under a heading that names ISMN.
     let data = "I.S.M.N.\tx\n979-0-060-11561-5\t1\nM-060-11561-5\t2\nm 0001 2345 8\t3\nM-060-11561-4\t4\n9780306406157\t5\n";
     let report = inspect("columns-tsv", data).unwrap();
-    assert_eq!(report["detectors"], "identifiers-5");
+    assert_eq!(report["detectors"], "identifiers-6");
     let c = &report["columns"][0];
     let ismn = c["hypotheses"]
         .as_array()
@@ -544,6 +544,59 @@ fn an_ismn_heading_names_the_destination_whatever_its_values() {
     let c = &inspect("columns-tsv", "ismn\nM-060-11561-4\nplate 12\n").unwrap()["columns"][0];
     assert_eq!(c["header_target"], "Instance.catalog.ismn");
     assert_eq!(c["assessment"], "incompatible");
+}
+
+#[test]
+fn an_lccn_heading_proposes_the_destination_and_values_alone_never_do() {
+    // Four hyphenated two-digit-year numbers, one written twice, under a
+    // heading that names LCCN.
+    let data = "L.C.C.N.\n79-12345\n 79012345 \n85-000002\nn78-890351\n2001-000002\n63-2345//r86\n";
+    let report = inspect("columns-tsv", data).unwrap();
+    let c = &report["columns"][0];
+    assert_eq!(c["header_target"], "Instance.catalog.lccn");
+    assert_eq!(c["valid_lccns"], 6);
+    assert_eq!(c["candidates"], json!(["Instance.catalog.lccn"]));
+    // Ten digits also read as a failing ISBN; that hypothesis comes first.
+    let lccn = lccn_hypothesis(c).unwrap();
+    assert_eq!(
+        lccn["features"],
+        json!([
+            {"name": "heading", "count": 1, "weight": 549},
+            {"name": "lccn_hyphenated", "count": 4, "weight": 232},
+        ])
+    );
+    assert_eq!(lccn["score"], -425 + 549 + 4 * 232);
+    assert_eq!(lccn["passes_threshold"], true);
+    assert_eq!(c["assessment"], "likely");
+    for private in ["79012345", "890351", "L.C.C.N."] {
+        assert!(!report.to_string().contains(private), "{private}");
+    }
+    // Three hyphenated values fall short; plain digits carry no weight.
+    let short = "lccn\n79-12345\n85-000002\n63-2345\n2001000002\n";
+    let c = &inspect("columns-tsv", short).unwrap()["columns"][0];
+    let lccn = lccn_hypothesis(c).unwrap();
+    assert_eq!(lccn["score"], -425 + 549 + 3 * 232);
+    assert_eq!(lccn["passes_threshold"], false);
+    assert_eq!(c["assessment"], "ambiguous");
+    // The same values without the heading propose nothing and carry no
+    // LCCN hypothesis.
+    let c = &inspect("columns-tsv", &data.replacen("L.C.C.N.", "x", 1)).unwrap()["columns"][0];
+    assert_eq!(c["valid_lccns"], 6);
+    assert_eq!(c["candidates"], json!([]));
+    assert!(lccn_hypothesis(c).is_none());
+    assert_eq!(c["assessment"], "unmapped");
+    // A heading with no LCCN warns; the destination still takes it.
+    let c = &inspect("columns-tsv", "lccn\nsee note\n1998-2005\n").unwrap()["columns"][0];
+    assert_eq!(c["header_target"], "Instance.catalog.lccn");
+    assert_eq!(c["assessment"], "incompatible");
+}
+
+fn lccn_hypothesis(column: &Value) -> Option<&Value> {
+    column
+        .get("hypotheses")?
+        .as_array()?
+        .iter()
+        .find(|h| h["target"] == "Instance.catalog.lccn")
 }
 
 #[test]

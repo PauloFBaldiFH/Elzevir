@@ -253,28 +253,55 @@ fn written_records_are_found_by_title_and_by_isbn() {
 fn an_ismn_is_written_as_given_and_found_by_that_spelling() {
     // A valid ISMN in its old form and a failing check digit: both are
     // stored as the source gives them (Paulo, 2026-12-18).
-    let rows = "id,titulo,ismn\n1,Sonatina,M-060-11561-5\n2,Estudo,979-0-060-11561-4\n";
+    written_as_given(
+        "id,titulo,ismn\n1,Sonatina,M-060-11561-5\n2,Estudo,979-0-060-11561-4\n",
+        "Instance.catalog.ismn",
+        7,
+        &[
+            ("979-0-060-11561-4", "Estudo"),
+            ("M-060-11561-5", "Sonatina"),
+        ],
+    );
+}
+
+#[test]
+fn an_lccn_is_written_as_given_and_found_by_that_spelling() {
+    // A hyphenated LCCN and one with a revision note: both are stored as
+    // the source gives them (Paulo, 2026-12-18).
+    written_as_given(
+        "id,titulo,lccn\n1,Sonatina,79-12345\n2,Estudo,63-2345//r86\n",
+        "Instance.catalog.lccn",
+        3,
+        &[("63-2345//r86", "Estudo"), ("79-12345", "Sonatina")],
+    );
+}
+
+/// Write two rows to an identifier destination that stores values as
+/// given, then check the stored spellings (`expected` in value order) and
+/// that search finds each title by its spelling. The scheme is never a
+/// matching rule.
+fn written_as_given(rows: &str, target: &str, kind: i64, expected: &[(&str, &str)]) {
     let dir = tempfile::tempdir().unwrap();
     let sources = tempfile::tempdir().unwrap();
     let data = dir.path();
     staff_account(data, 7, &MIXED);
-    let (batch, recipe) = staged_member(data, sources.path(), rows, "Instance.catalog.ismn");
+    let (batch, recipe) = staged_member(data, sources.path(), rows, target);
     let review = success(&write(data, "7", &batch, &recipe, &[]));
     assert_eq!(review["review"]["counts"]["new"], 2);
-    // ISMN is never a matching rule.
     assert_eq!(review["review"]["choice"]["rule"], Value::Null);
     let stamp = review["stamp"].as_str().unwrap().to_owned();
     success(&write(data, "7", &batch, &recipe, &["--approve", &stamp]));
 
     let db = rusqlite::Connection::open(data.join("elzevir.db")).unwrap();
     let stored: Vec<String> = db
-        .prepare("SELECT value FROM instance_identifiers WHERE kind = 7 ORDER BY value")
+        .prepare("SELECT value FROM instance_identifiers WHERE kind = ?1 ORDER BY value")
         .unwrap()
-        .query_map([], |row| row.get(0))
+        .query_map([kind], |row| row.get(0))
         .unwrap()
         .collect::<Result<_, _>>()
         .unwrap();
-    assert_eq!(stored, ["979-0-060-11561-4", "M-060-11561-5"]);
+    let spellings: Vec<&str> = expected.iter().map(|(value, _)| *value).collect();
+    assert_eq!(stored, spellings);
 
     let store = ElzevirStore::open(
         &data.join("elzevir.db"),
@@ -288,16 +315,15 @@ fn an_ismn_is_written_as_given_and_found_by_that_spelling() {
         batch: std::num::NonZeroUsize::new(1024).unwrap(),
     };
     index_pending(&store, &store, &index, &options).unwrap();
-    let titles = |text: &str| {
-        index
-            .search(&SearchQuery::words(text), SearchScope::Staff, 0, 5)
+    for (value, title) in expected {
+        let titles: Vec<String> = index
+            .search(&SearchQuery::words(value), SearchScope::Staff, 0, 5)
             .unwrap()
             .hits
             .into_iter()
             .map(|hit| hit.title)
-            .collect::<Vec<_>>()
-    };
-    assert_eq!(titles("M-060-11561-5"), ["Sonatina"]);
-    assert_eq!(titles("979-0-060-11561-4"), ["Estudo"]);
+            .collect();
+        assert_eq!(titles, [*title], "{value}");
+    }
     store.shutdown().unwrap();
 }

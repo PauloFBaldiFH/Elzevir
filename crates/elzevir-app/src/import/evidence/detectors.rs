@@ -8,7 +8,7 @@ use serde::Serialize;
 
 /// Name and revision of the rules below and of the personal-data rules for
 /// `preserve` columns (`personal.rs`), reported with every inventory.
-pub const DEFINITION: &str = "identifiers-5";
+pub const DEFINITION: &str = "identifiers-6";
 
 /// log2(λ / (1 − λ)) for λ = 0.05, the share of identifier columns expected
 /// among all columns.
@@ -97,6 +97,16 @@ pub(super) const ISMN10: Feature = Feature {
     m: (99, 100),
     u: (1, 10),
     weight: 331,
+};
+
+/// A distinct LCCN first written with a two-digit year, a hyphen and three
+/// to six digits. An LCCN has no check digit, and local numbers such as
+/// accession numbers may carry a year and a hyphen too, so u is high.
+pub(super) const LCCN_HYPHENATED: Feature = Feature {
+    name: "lccn_hyphenated",
+    m: (1, 2),
+    u: (1, 10),
+    weight: 232,
 };
 
 /// A distinct valid ISSN written with its hyphen or space after digit four.
@@ -206,6 +216,7 @@ mod tests {
             INVALID_CHECK_DIGIT,
             ISMN13,
             ISMN10,
+            LCCN_HYPHENATED,
             ISSN_HYPHENATED,
             ISSN_COMPACT,
             DOI_SYNTAX,
