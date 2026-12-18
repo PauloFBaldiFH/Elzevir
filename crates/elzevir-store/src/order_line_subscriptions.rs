@@ -51,12 +51,30 @@ fn on_order(connection: &Connection, subscription: SubscriptionId) -> rusqlite::
     )
 }
 
-/// Refuses an unknown subscription, one of another record than `instance`, and one that
-/// is already on order (Koha: `newordersubscription.pl` offers no line for it).
+/// The vendor `subscription` is bought through, if it names one.
+fn vendor_of(
+    connection: &Connection,
+    subscription: SubscriptionId,
+) -> rusqlite::Result<Option<i64>> {
+    connection
+        .query_row(
+            "SELECT vendor_id FROM subscription_vendors WHERE subscription_id = ?1",
+            [subscription.0],
+            |row| row.get(0),
+        )
+        .optional()
+}
+
+/// Refuses an unknown subscription, one of another record than `instance`, one bought
+/// through another vendor than the basket's `vendor`, and one that is already on order.
+///
+/// Koha: `acqui/newordersubscription.pl` offers "Order" only for a subscription with no
+/// vendor or the basket's, and marks the one already on order.
 pub(crate) fn check(
     connection: &Connection,
     subscription: SubscriptionId,
     instance: InstanceId,
+    vendor: i64,
 ) -> Checked<()> {
     match record_of(connection, subscription).map_err(storage)? {
         None => Err(refused(LineChangeRefusal::UnknownSubscription(
@@ -64,6 +82,13 @@ pub(crate) fn check(
         ))),
         Some(record) if record != instance => {
             Err(refused(LineChangeRefusal::SubscriptionOtherRecord))
+        }
+        Some(_)
+            if vendor_of(connection, subscription)
+                .map_err(storage)?
+                .is_some_and(|named| named != vendor) =>
+        {
+            Err(refused(LineChangeRefusal::SubscriptionOtherVendor))
         }
         Some(_) if on_order(connection, subscription).map_err(storage)? => {
             Err(refused(LineChangeRefusal::SubscriptionOnOrder))
