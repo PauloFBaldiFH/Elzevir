@@ -90,6 +90,7 @@ Part 11.5a goes in this order: **a1** the invoice kept, with its commands and th
     - Items made on ordering and on receiving, with their prices, days and statuses;
     - the switch of all of the above.
     The Elzevir must give the same values, cent for cent and to the millionth where Koha keeps millionths, apart from the deviations of items 5 and 20. Only one lane records on the oracle at a time. If the oracle is off, the work stops until it is on.
+    `tools/koha-parity/receiving_switch.pl` recorded it on the oracle (2026-12-18): 18 steps after the lines were ordered, and the switch's rows before the first receipt and after the last step. `crates/elzevir-store/tests/receiving_oracle.rs` switches the first, takes the same steps with the Elzevir's commands and finds every line, Item, invoice, adjustment and fund total as Koha stored them, the merge keeping the other invoice's adjustment (item 5); it switches the second and finds them as Koha left them, with verify-koha finding no difference. The Items' vendor and the day of their replacement price, which the Elzevir does not keep, are not compared. Koha keeps the prices on receiving of a line whose receipt was undone, and gives the line that keeps the awaited copies of a split the invoice price; the Elzevir does the same.
 
 ## 2. Edge cases
 
