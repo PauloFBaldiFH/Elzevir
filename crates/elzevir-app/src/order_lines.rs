@@ -362,6 +362,33 @@ pub enum LinesError {
     Unavailable(String),
 }
 
+/// A line a search found, as the results list it (item 23).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct FoundLine {
+    /// Which line.
+    pub id: LineId,
+    /// The title of the record it buys, or of the record deleted since.
+    pub title: String,
+    /// The basket.
+    pub basket: BasketId,
+    /// The basket's name.
+    pub basket_name: String,
+    /// The basket's vendor.
+    pub vendor: crate::vendors::VendorId,
+    /// The vendor's name.
+    pub vendor_name: String,
+    /// The fund's code.
+    pub fund_code: String,
+    /// Where it stands.
+    pub status: LineStatus,
+    /// How many copies.
+    pub quantity: u16,
+    /// How many copies came.
+    pub received: u16,
+    /// The day it was ordered: its basket's creation day.
+    pub ordered_on: Date,
+}
+
 /// An order line as stored, with its version.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct StoredLine {
@@ -426,6 +453,13 @@ pub trait OrderLines: Send + Sync {
     /// # Errors
     /// [`LinesError::Unavailable`] when storage fails.
     fn line(&self, id: LineId) -> Result<Option<StoredLine>, LinesError>;
+
+    /// The lines `ids` that still exist, in the order given, as a search lists them
+    /// (item 23).
+    ///
+    /// # Errors
+    /// [`LinesError::Unavailable`] when storage fails.
+    fn found_lines(&self, ids: &[LineId]) -> Result<Vec<FoundLine>, LinesError>;
 
     /// What the line form offers `staff` (item 11): the funds they may order from in
     /// open budgets and the currencies not archived, each keeping what the line names.

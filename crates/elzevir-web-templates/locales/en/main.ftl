@@ -6454,6 +6454,32 @@ cancel-reasons-name = Name of the reason
 cancel-reasons-new = New reason
 cancel-reasons-saved = Saved.
 cancel-reasons-link = Reasons for cancelling orders
+order-search-link = Search order lines
+order-search-title = Order lines
+order-search-hint = Find the lines of every basket by title, ISBN, vendor, basket, fund, status or the day ordered. Every criterion given must hold; cancelled lines show only when the status asks for them.
+order-search-field-title = Title
+order-search-field-isbn = ISBN
+order-search-field-vendor = Vendor
+order-search-field-basket = Basket name or number
+order-search-field-from = Ordered from
+order-search-field-to = Ordered until
+order-search-any-fund = Any fund
+order-search-not-cancelled = Any but cancelled
+order-search-any-status = Any status
+order-search-submit = Search
+order-search-column-title = Title
+order-search-column-basket = Basket
+order-search-column-copies = Received
+order-search-column-ordered = Ordered on
+order-search-copies = { $received } of { $quantity }
+order-search-count = { $count ->
+    [0] No line found.
+    [one] One line found.
+   *[other] { $count } lines found.
+}
+order-search-capped = Only the newest { $count } lines are shown; narrow the search to see the others.
+order-search-unavailable = The search index is not available, so lines cannot be searched now.
+order-search-bad-day = A day was not understood; write it as year, month and day.
 cancel-reason-error-name = A reason needs a name of 1 to 100 characters.
 cancel-reason-error-taken = Another reason already has this name.
 cancel-reason-error-unknown = This reason is no longer on the list.

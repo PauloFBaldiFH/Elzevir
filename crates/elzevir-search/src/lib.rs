@@ -83,6 +83,8 @@ pub struct TantivyIndex {
     /// counts each filtered facet as if its filters were not there, and they change only
     /// with a commit.
     whole: Mutex<[Option<WholeCounts>; 2]>,
+    /// The numbered values of the facets (docs/performance/2026-12-otimizacao.md, step 2).
+    facet_terms: Arc<facets::FacetTerms>,
     /// The families with more than one Instance, by searcher generation, for counting.
     shared: Mutex<Option<(u64, Arc<HashSet<u64>>)>>,
     /// Whether the search box completes each word, as Koha's `QueryAutoTruncate`
@@ -171,6 +173,7 @@ impl TantivyIndex {
             writer: Mutex::new(writer),
             reader,
             whole: Mutex::new([None, None]),
+            facet_terms: Arc::default(),
             shared: Mutex::new(None),
             complete_words: false,
         })
@@ -566,6 +569,8 @@ impl TantivyIndex {
             return Ok(Arc::clone(shared));
         }
         let shared = Arc::new(facets::shared_families(searcher).map_err(error)?);
+        // A new commit: the segments it dropped no longer need their facet numbers.
+        self.facet_terms.keep(searcher);
         *cached = Some((generation, Arc::clone(&shared)));
         Ok(shared)
     }
@@ -837,6 +842,7 @@ impl SearchIndex for TantivyIndex {
             }
             let collector = FacetCollector {
                 shared: Arc::clone(&shared),
+                terms: Arc::clone(&self.facet_terms),
                 facets: match only {
                     Some(facet) if !whole => vec![facet],
                     _ => counted.clone(),
@@ -845,7 +851,15 @@ impl SearchIndex for TantivyIndex {
             let query = self.scoped(self.filtered(narrowed, scope), scope);
             let counts = searcher
                 .search(&*query, &collector)
-                .map(|families| Arc::new(facets::tallied(families)))
+                .map(|families| {
+                    // The whole catalog's counts are kept with every value; any other
+                    // search names only the values it shows.
+                    Arc::new(if whole {
+                        facets::tallied(families)
+                    } else {
+                        facets::top(families, asked.filters)
+                    })
+                })
                 .map_err(error)?;
             if whole
                 && let Some(cached) = self
@@ -1926,6 +1940,7 @@ mod tests {
         let searcher = index.reader.searcher();
         let collector = FacetCollector {
             shared: index.shared_families(&searcher).unwrap(),
+            terms: Arc::clone(&index.facet_terms),
             facets: Facet::ALL.to_vec(),
         };
         let counts = facets::shown(
@@ -1954,6 +1969,7 @@ mod tests {
         let searcher = index.reader.searcher();
         let collector = FacetCollector {
             shared: index.shared_families(&searcher).unwrap(),
+            terms: Arc::clone(&index.facet_terms),
             facets: Facet::ALL.into_iter().chain(Facet::STAFF).collect(),
         };
         let segment = searcher.segment_readers().first().unwrap();
