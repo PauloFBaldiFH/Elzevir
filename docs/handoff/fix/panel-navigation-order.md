@@ -16,7 +16,7 @@ The selected baskets and restore timing checks (0546c248, 244b8529) passed. The 
 
 ## Next
 
-The regression test in 60b7d16f reproduced the frame color. The shared block now uses the normal text foreground for titles. All 80 panel tests pass. RGB passed in all 84 combinations after 22fb75fe. The SSH terminal clicked the previous backup toolbar before the home action appeared under CPU load. Wait for the adjacent restore action and repeat navigation.
+The regression test in 60b7d16f reproduced the frame color. The shared block now uses the normal text foreground for titles. All 80 panel tests pass. RGB passed in all 84 combinations after 22fb75fe. The SSH terminal clicked the previous backup toolbar before the home action appeared under CPU load. 434e3f0b passed navigation in both languages. Under load, SSH showed a pressed Restore button when the fixture already tried to click the next view. Wait for each requested label before resolving its coordinates.
 
 ## Decisions
 

@@ -79,6 +79,7 @@ class Terminal:
         self.send(f"\x1b[<{code};{x};{y}{'m' if release else 'M'}".encode())
 
     def click(self, label, last=False):
+        self.wait_for(label)
         point = self.point(label, last)
         self.mouse(0, point)
         self.mouse(0, point, release=True)
