@@ -1,0 +1,183 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//! The whole acquisitions switch proved on Koha's own rows (koha-verification.md, item 33):
+//! `switch-from-koha` on the fictional acquisitions recorded on the oracle, `verify-koha`
+//! with no difference left without a cause, and each fund's figures as the Elzevir sums
+//! them equal to those Koha's `GetBudgetHierarchy` gave.
+#![expect(
+    clippy::unwrap_used,
+    reason = "integration test: helper functions fail the test on error"
+)]
+
+use std::collections::BTreeMap;
+use std::path::Path;
+use std::process::{Command, Output};
+
+use elzevir_app::koha_verify::{FundFigures, elzevir_fund_figures};
+use elzevir_domain::acquisitions::totals::{FundValues, PriceRounding};
+use elzevir_store::{ElzevirHandler, ElzevirStore, StoreConfig};
+
+const RECORDING: &str = include_str!("data/koha-acquisitions-whole-oracle.sql");
+
+/// The codes of the copy's active currency, which has none in Koha, and of the fictional
+/// one (budgets.md, item 7).
+const CURRENCIES: [&str; 4] = ["--currency", "REAL=BRL", "--currency", "FICX=USD"];
+
+fn elzevir(args: &[&str]) -> Output {
+    Command::new(env!("CARGO_BIN_EXE_elzevir"))
+        .args(args)
+        .env_remove("ELZEVIR_SERIAL")
+        .output()
+        .unwrap()
+}
+
+fn text(bytes: &[u8]) -> String {
+    String::from_utf8_lossy(bytes).into_owned()
+}
+
+fn path(dir: &Path, name: &str) -> String {
+    dir.join(name).to_str().unwrap().to_owned()
+}
+
+/// Every line of `wanted` is a line of `report`.
+fn has_lines(report: &str, wanted: &[&str]) {
+    for line in wanted {
+        assert!(
+            report.lines().any(|found| found == *line),
+            "{line} not in\n{report}"
+        );
+    }
+}
+
+/// A decimal Koha printed with six places, in millionths.
+fn millionths(text: &str) -> i128 {
+    let (whole, fraction) = text.split_once('.').unwrap();
+    let negative = whole.starts_with('-');
+    let value = whole.trim_start_matches('-').parse::<i128>().unwrap() * 1_000_000
+        + fraction.parse::<i128>().unwrap();
+    if negative { -value } else { value }
+}
+
+/// Each fund's figures from `GetBudgetHierarchy`, by `budget_id`, from the `-- fund` lines.
+fn koha_figures() -> BTreeMap<String, FundFigures> {
+    RECORDING
+        .lines()
+        .filter_map(|line| line.strip_prefix("-- fund\t"))
+        .map(|line| {
+            let [
+                id,
+                _code,
+                ordered,
+                spent,
+                total_ordered,
+                total_spent,
+                available,
+            ] = <[&str; 7]>::try_from(line.split('\t').collect::<Vec<_>>()).unwrap();
+            (
+                id.to_owned(),
+                FundFigures {
+                    ordered: millionths(ordered),
+                    spent: millionths(spent),
+                    total_ordered: millionths(total_ordered),
+                    total_spent: millionths(total_spent),
+                    available: millionths(available),
+                },
+            )
+        })
+        .collect()
+}
+
+#[test]
+fn koha_s_acquisitions_switch_whole_and_sum_as_in_koha() {
+    let dir = tempfile::tempdir().unwrap();
+    let data = path(dir.path(), "data");
+    let dump = path(dir.path(), "dump.sql");
+    std::fs::write(&dump, RECORDING).unwrap();
+    let with = |command: &'static str| {
+        let mut args = vec![command, "--data-dir", &data];
+        args.extend(CURRENCIES);
+        args.push(&dump);
+        elzevir(&args)
+    };
+
+    let switch = with("switch-from-koha");
+    let report = text(&switch.stdout);
+    assert!(switch.status.success(), "{report}{}", text(&switch.stderr));
+    has_lines(
+        &report,
+        &[
+            "currencies: 2 brought, 0 already here",
+            "vendors: 2 brought with 2 contacts, 0 already here",
+            "budgets: 1 brought with 4 funds, 0 already here",
+            "baskets: 4 brought, 0 already here; basket groups: 2 brought, 0 already here",
+            "purchase suggestions: 6 brought, 0 found again from an earlier switch; 0 reasons \
+             added",
+            "order lines: 10 brought, 0 already here; 8 Items, 1 subscriptions, 1 moves between \
+             baskets and 2 suggestions linked",
+            // The cancelled line's Items, which Koha deleted and left linked.
+            "order line Items that did not come or another line has, left off: 2",
+            "order line claims: 3 brought for 2 lines, 0 lines already with claims",
+            "invoices: 2 brought with 4 adjustments, 0 already here",
+            "order line receipts: 4 brought, 0 already here",
+            "notice texts: 5 brought from Koha's letters, 0 with the library's text already",
+            "letter 85 (suggestions AVAILABLE) left out: [% branch.branchemail %] has no \
+             counterpart",
+        ],
+    );
+
+    let verify = with("verify-koha");
+    let report = text(&verify.stdout);
+    assert!(verify.status.success(), "{report}{}", text(&verify.stderr));
+    has_lines(
+        &report,
+        &[
+            "order lines: 10 in the dump, 10 in the Elzevir, 0 left out with a cause, 0 \
+             differences without a cause",
+            "invoices: 2 in the dump, 2 in the Elzevir, 0 left out with a cause, 0 differences \
+             without a cause",
+            "order line claims: 2 in the dump, 2 in the Elzevir, 0 left out with a cause, 0 \
+             differences without a cause",
+            "notice texts from letters: 11 in the dump, 5 in the Elzevir, 6 left out with a \
+             cause, 0 differences without a cause",
+            "  a letter left out: it is for one branch: 2 (letter id 114, 118)",
+            "  a letter left out: it is not for e-mail: 1 (letter id 115)",
+            "  a letter left out: it is for one language: 2 (letter id 116, 117)",
+            "  a letter left out: [% branch.branchemail %] has no counterpart: 1 (letter id 85)",
+            "acquisitions permissions of staff: 3 in the dump, 3 in the Elzevir, 0 left out \
+             with a cause, 0 differences without a cause",
+            "fund amounts: 4 in the dump, 4 in the Elzevir, 0 left out with a cause, 0 \
+             differences without a cause",
+        ],
+    );
+    // Every other table, from branches to the currencies, also matches.
+    for line in report
+        .lines()
+        .filter(|line| line.ends_with("without a cause"))
+    {
+        assert!(
+            line.ends_with(", 0 differences without a cause"),
+            "{report}"
+        );
+    }
+
+    // The funds as the budget's page sums them, with the settings the switch wrote: with
+    // tax (Koha's default) and to the cent.
+    let settings = std::fs::read_to_string(Path::new(&data).join("elzevir.toml")).unwrap();
+    assert!(
+        settings.contains("[acquisitions]\nprice_rounding = \"nearest_cent\""),
+        "{settings}"
+    );
+    let store = ElzevirStore::open(
+        &Path::new(&data).join("elzevir.db"),
+        &StoreConfig::default(),
+        ElzevirHandler,
+    )
+    .unwrap();
+    let found = store.koha_footprint().unwrap();
+    let values = FundValues {
+        include_tax: true,
+        rounding: PriceRounding::NearestCent,
+    };
+    let koha = koha_figures();
+    assert_eq!(koha.len(), 4, "one line per fund");
+    assert_eq!(elzevir_fund_figures(&found.fund_costs, values), koha);
+}
