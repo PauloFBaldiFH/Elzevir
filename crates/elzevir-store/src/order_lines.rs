@@ -141,6 +141,7 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &LineCommand) -> Checked<WriteOut
         LineCommand::Duplicate(asked) => LineOutput::Duplicated(
             crate::order_duplicates::duplicate(tx, manager.as_ref(), asked)?,
         ),
+        LineCommand::MigrateKoha(lines) => crate::koha_order_lines::migrate(connection, lines)?,
     };
     Ok(WriteOutput::OrderLines(output))
 }
