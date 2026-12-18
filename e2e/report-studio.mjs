@@ -68,6 +68,7 @@ try {
     const isbn = group.getByRole("checkbox",{name:"ISBN (1)",exact:true});
     const doi = group.getByRole("checkbox",{name:"DOI (6)",exact:true});
     const parameter = group.getByRole("checkbox",{name:/^Integer parameter/});
+    await parameter.waitFor();
     assert.equal(await group.getByRole("checkbox").count(),8);
     assert.ok(await parameter.isChecked());
     const codes = page.getByRole("textbox",{name:/^Identifier type codes/});
