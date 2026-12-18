@@ -23,3 +23,8 @@ None.
 ## How to check
 cargo test --locked -p elzevir --test ai_capture
 cargo test --locked -p elzevir-ai
+
+## Red check after 238beb7e3
+A fresh configured instance and a held browser upload reproduced the
+lost keyboard focus. The assertion that Back remains focused failed.
+Next move focus before disabling controls and recheck Escape and retry.

@@ -314,6 +314,20 @@ Discard requires the matching ID, session and CSRF header. Keep responses
 private and uncached. A failed upload, unreadable page or provider outage
 leaves the catalog unchanged. Never retry a provider call automatically.
 
+### Keyboard recovery and isolation (IA13a)
+
+While a photo request disables its initiating control, keep keyboard
+focus on Back. Escape must still restore the edited manual form. Leaving
+the station does not undo an authorization or cancel a remote charge.
+A late reply must not reopen the station or take focus from the editor.
+Reopening consults the current session. An outage must leave a usable
+file chooser and require a fresh explicit submission.
+
+Two running institutions may use the same profile and staff login names.
+Neither a session cookie nor its CSRF token can cross the institution
+boundary. An authorization on one must not affect the other's audit or
+daily allowance. Verify with synthetic evidence only.
+
 ### Staff ISBN check
 
 When a photo reader has the institution's catalog port, offer one explicit
