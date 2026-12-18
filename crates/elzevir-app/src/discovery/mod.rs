@@ -40,6 +40,10 @@ pub fn interpret(text: &str) -> Option<Discovery> {
         if value.contains(['"', '“', '”']) || value.chars().count() > MAX_QUERY_CHARS {
             return None;
         }
+        // A quoted year is ambiguous here. Never turn it into a place filter.
+        if field == RowField::Place && !value.chars().any(char::is_alphabetic) {
+            return None;
+        }
         let row = Row {
             field,
             text: value.to_owned(),
@@ -80,6 +84,17 @@ fn field(prefix: &str, first: bool) -> Option<RowField> {
         ["titled"] | ["com", "título" | "titulo"] => Some(RowField::Title),
         ["by" | "por" | "de"] => Some(RowField::Author),
         ["about" | "sobre"] => Some(RowField::Subject),
+        ["publisher" | "editora"]
+        | ["da", "editora"]
+        | ["published", "by"]
+        | ["publicadas", "por" | "pela"] => Some(RowField::Publisher),
+        ["published", "in"]
+        | ["publicadas", "em"]
+        | ["place", "of", "publication"]
+        | ["local", "de", "publicação" | "publicacao"] => Some(RowField::Place),
+        ["series" | "série" | "serie"] | ["in", "the", "series"] | ["na", "série" | "serie"] => {
+            Some(RowField::Series)
+        }
         _ => None,
     }
 }
@@ -94,7 +109,7 @@ fn bound(text: &str, offset: i16) -> Option<u16> {
 fn period(suffix: &str) -> Option<YearRange> {
     let words: Vec<_> = suffix.split_whitespace().collect();
     let (from, to) = match words.as_slice() {
-        ["in" | "em", year] => {
+        ["in" | "em", year] | ["published", "in", year] | ["publicadas", "em", year] => {
             let year = bound(year, 0)?;
             (Some(year), Some(year))
         }
@@ -139,6 +154,63 @@ mod tests {
         let other = interpret(r#"Titled "War and Peace" by "Tolstoy""#).unwrap();
         assert_eq!(other.rows.first.field, RowField::Title);
         assert_eq!(other.years, None);
+    }
+
+    #[test]
+    fn guided_discovery_keeps_six_distinct_public_fields_in_order() {
+        let english = interpret(
+            r#"Find works by "Mira" titled "Published in Porto" about "Rivers" published by "North Press" published in "Porto" in the series "Tides" since 2000"#,
+        ).unwrap();
+        let portuguese = interpret(
+            "Buscar obras de “Mira” com título “Published in Porto” sobre “Rivers” publicadas pela “North Press” e publicadas em “Porto” na série “Tides” desde 2000",
+        ).unwrap();
+        assert_eq!(english, portuguese);
+        let mut pairs = english.rows.pairs();
+        pairs.push(("q".into(), english.rows.first.text.clone()));
+        assert_eq!(Rows::from_pairs(&pairs, false), english.rows);
+        assert_eq!(english.years, YearRange::parse(Some("2000"), None));
+        assert_eq!(english.rows.first.field, RowField::Author);
+        assert_eq!(english.rows.later.len(), 5);
+    }
+
+    #[test]
+    fn guided_discovery_distinguishes_place_year_and_publisher() {
+        for (prefix, expected) in [
+            ("publisher", RowField::Publisher),
+            ("editora", RowField::Publisher),
+            ("publicadas por", RowField::Publisher),
+            ("place of publication", RowField::Place),
+            ("local de publicação", RowField::Place),
+            ("LOCAL DE PUBLICACAO", RowField::Place),
+            ("series", RowField::Series),
+            ("SÉRIE", RowField::Series),
+            ("serie", RowField::Series),
+            ("na serie", RowField::Series),
+        ] {
+            let plan = interpret(&format!(r#"{prefix} "Porto 2""#)).unwrap();
+            assert_eq!(plan.rows.first.field, expected, "{prefix}");
+            assert_eq!(plan.rows.first.text, "Porto 2");
+            assert_eq!(plan.years, None);
+        }
+        for suffix in ["published in 2001", "publicadas em 2001"] {
+            let plan = interpret(&format!(r#"publisher "North" {suffix}"#)).unwrap();
+            assert!(plan.rows.later.is_empty());
+            assert_eq!(plan.years, YearRange::parse(Some("2001"), Some("2001")));
+        }
+        for bad in [
+            r#"by "Mira" published in "2001""#,
+            r#"published in "Porto" local de publicação "Lisboa""#,
+            r#"publisher "North" published by "South""#,
+            r#"series "Tides" na série "Rivers""#,
+            r#"published by "North" published in Porto"#,
+            r#"by "Mira" published in 3000"#,
+            r#"by "Mira" branch "Porto""#,
+            r#"publisher "North" collection "Tides""#,
+            r#"series "Tides" or about "Rivers""#,
+            r#"by "Mira" barcode "private""#,
+        ] {
+            assert!(interpret(bad).is_none(), "{bad}");
+        }
     }
 
     #[test]

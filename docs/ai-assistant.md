@@ -91,6 +91,11 @@ try `by "Mira" about "Rivers" between 1980 and 2000`. Review each
 condition before opening the public catalog. Its search URL can enter
 browser history.
 
+- To narrow the search to an edition, try
+  `published by "North Press" published in "Porto" in the series "Tides"`.
+  Use `by` for a contributor and `published by` for a publisher. You can
+  combine [these fields](specs/catalog/guided-discovery.md#publisher-place-and-series-ia7d)
+  with title, contributor, subject and one publication period.
 - To include the starting or ending year, try `about "Rivers" since 1998`
   or `by "Mira" through 2005`.
 - For a strict cutoff, try `by "Mira" before 2000`. The preview ends

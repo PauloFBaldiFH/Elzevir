@@ -10,7 +10,7 @@ for interpretation. This local assistant has no Koha counterpart.
 ## Supported requests
 
 For example, `Find works by "Silva" about "botany" between 1990 and 2005`.
-An optional introduction precedes one to three fields in any order, with
+An optional introduction precedes one to six distinct fields in any order, with
 optional conjunctions between fields. A publication period can come last.
 
 | Meaning | English | Brazilian Portuguese |
@@ -19,6 +19,9 @@ optional conjunctions between fields. A publication period can come last.
 | Title | titled | com título, com titulo |
 | Contributor | by | de, por |
 | Subject | about | sobre |
+| Publisher | `publisher`, `published by` | `editora`, `da editora`, `publicadas por`, `publicadas pela` |
+| Place of publication | `published in`, `place of publication` | `publicadas em`, `local de publicação`, `local de publicacao` |
+| Series | `series`, `in the series` | `série`, `serie`, `na série`, `na serie` |
 | Conjunction | and | e |
 | Inclusive years | in YYYY, between YYYY and YYYY | em YYYY, entre YYYY e YYYY |
 
@@ -29,6 +32,20 @@ Reject unknown clauses, repeated fields, control characters, empty values,
 unmatched quotes, invalid or reversed periods and overlong input without
 dropping any condition. Offer ordinary search separately. General conversation,
 follow-ups and ranking ambiguous descriptions are outside this first slice.
+
+## Publisher, place and series (IA7d)
+
+For example, `by "Mira" published by "North Press" published in "Porto" in the series "Tides" since 2000`.
+Use the existing public advanced rows in the order stated. Distinguish
+the contributor from the publisher and the place of publication from a
+library branch. Series searches use the catalog's series statements and
+linked Works. They do not select an Item collection or repository collection.
+
+A quoted place needs at least one letter. After a field, an unquoted
+year in `published in 2001` or `publicadas em 2001` is a publication year.
+Reject `published in "2001"` as ambiguous. Require all filters and refuse
+duplicate aliases, unsupported scope changes and incomplete clauses.
+Never infer a publication filter from words inside a title.
 
 ## One-sided publication years (IA7c)
 

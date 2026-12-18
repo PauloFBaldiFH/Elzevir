@@ -53,6 +53,15 @@ export async function checkGuidance(page, base, signOut) {
     assert.equal(await preview.getAttribute("href"), `/search?q=Mira&in=author&${key}=${year}&advanced=1`);
     assert.ok((await status.locator("li").last().innerText()).includes(year));
   }
+  await submit(filters, 'de "Mira" da editora "North" publicadas em "Porto" na série "Tides" desde 2000', 200);
+  await preview.waitFor();
+  const query = new URL(await preview.getAttribute("href"), base).searchParams;
+  assert.deepEqual(["in", "in2", "in3", "in4"].map(key => query.get(key)),
+    ["author", "publisher", "place", "series"]);
+  assert.equal(query.get("year_from"), "2000");
+  const values = await status.locator("li bdi").allTextContents();
+  assert.equal(values.length, 5);
+  assert.deepEqual(values.slice(0, 4), ["Mira", "North", "Porto", "Tides"]);
   await submit(filters, 'by "Mira" after 2999', 422);
   await status.filter({ hasText: await form.getAttribute("data-unsupported") }).waitFor();
   assert.equal(await form.locator("a[href], li").count(), 0);

@@ -840,3 +840,22 @@ handling in reports keep their contracts. No model call or search history
 is needed to interpret the request. The search test compares public
 Instance IDs with manual filters, including hidden and undated controls.
 The guided discovery fuzz target checks public row and year round trips.
+
+### IA7d publisher, place and series
+
+IA7c (#1250) merged at `ac81f61b4` with all seven Main jobs passing.
+Rechecked main at `37af0df6a` while Main was running. Acquisitions and
+panel work used separate paths.
+
+The [guided filter preview](../specs/catalog/guided-discovery.md#publisher-place-and-series-ia7d)
+now recognizes the public publisher, place and series rows. All six
+supported fields can appear once each, within the same input budget.
+The interpreter distinguishes a quoted place from an unquoted year.
+A duplicate field or unsupported condition invalidates the request.
+
+The staff preview uses the existing labels and encoded OPAC link.
+The search test includes two editions of the same Work that satisfy
+different parts of the request and one hidden match. Only a public
+edition meeting the full request qualifies. Neither the index nor the
+application interfaces change. The remembered-words mode keeps its
+existing evidence fields and does not interpret these filters.
