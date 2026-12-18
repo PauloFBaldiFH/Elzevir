@@ -20,6 +20,7 @@
   {% if let Some(row_version) = form.row_version %}<input type="hidden" name="row_version" value="{{ row_version }}">{% endif %}
   {% if let Some(record) = form.record %}<input type="hidden" name="record" value="{{ record }}">{% endif %}
   {% if let Some(suggestion) = form.suggestion %}<input type="hidden" name="suggestion" value="{{ suggestion }}">{% endif %}
+  {% if let Some(subscription) = form.subscription %}<input type="hidden" name="subscription" value="{{ subscription }}">{% endif %}
   {% if let Some(inputs) = form.record_inputs %}
   <input type="hidden" name="novo" value="1">
   <fieldset class="order-record">

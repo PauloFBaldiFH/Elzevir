@@ -6618,6 +6618,7 @@ order-line-error-suggestion-not-accepted = This suggestion is no longer accepted
 order-line-error-unknown-subscription = This subscription no longer exists.
 order-line-error-subscription-record = This subscription is of another record than the line's.
 order-line-error-subscription-on-order = This subscription already has a line on order that has not been received.
+order-line-error-subscription-vendor = This subscription is bought through another vendor.
 order-line-error-fund-warned = This line takes its fund past its limits. Read the fund's warnings below, then save anyway or change the line.
 order-line-error-already-cancelled = This line is already cancelled.
 order-line-error-received = Copies of this line were received, so it stays with its vendor.
@@ -6730,6 +6731,13 @@ order-line-suggestion-copies = { $count ->
    *[other] { $count } copies
 }
 order-line-from-suggestion = This line orders the suggestion “{ $title }”. Saving it marks the suggestion as ordered and tells the reader.
+order-line-subscriptions = Serial subscriptions
+order-line-subscription-number = subscription { $number }
+order-line-subscription-ends = ends on { $day }
+order-line-subscription-on-order = Already on order
+order-line-subscription-other-vendor = Bought through another vendor
+order-line-from-subscription = This line pays for subscription { $number }. It starts from the last line received for it, and makes no Items: the issues make them when they arrive.
+order-line-subscription = Subscription
 order-record-not-found = Not in the catalog?
 order-record-type = Type a new record
 order-record-heading = New line with a new record

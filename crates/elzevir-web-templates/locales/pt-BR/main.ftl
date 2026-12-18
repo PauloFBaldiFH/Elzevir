@@ -6614,6 +6614,7 @@ order-line-error-suggestion-not-accepted = Esta sugestão não está mais aceita
 order-line-error-unknown-subscription = Esta assinatura não existe mais.
 order-line-error-subscription-record = Esta assinatura é de outro registro que o da linha.
 order-line-error-subscription-on-order = Esta assinatura já tem uma linha encomendada e ainda não recebida.
+order-line-error-subscription-vendor = Esta assinatura é comprada de outro fornecedor.
 order-line-error-fund-warned = Esta linha leva o fundo além dos limites. Leia os avisos do fundo abaixo e salve mesmo assim ou mude a linha.
 order-line-error-already-cancelled = Esta linha já está cancelada.
 order-line-error-received = Exemplares desta linha já foram recebidos, então ela fica com o seu fornecedor.
@@ -6726,6 +6727,13 @@ order-line-suggestion-copies = { $count ->
    *[other] { $count } exemplares
 }
 order-line-from-suggestion = Esta linha pede a sugestão “{ $title }”. Ao salvar, a sugestão fica como encomendada e o leitor é avisado.
+order-line-subscriptions = Assinaturas de periódicos
+order-line-subscription-number = assinatura { $number }
+order-line-subscription-ends = termina em { $day }
+order-line-subscription-on-order = Já encomendada
+order-line-subscription-other-vendor = Comprada de outro fornecedor
+order-line-from-subscription = Esta linha paga a assinatura { $number }. Ela parte da última linha recebida para a assinatura e não cria exemplares: os fascículos os criam quando chegam.
+order-line-subscription = Assinatura
 order-record-not-found = Não está no catálogo?
 order-record-type = Digitar um registro novo
 order-record-heading = Nova linha com registro novo

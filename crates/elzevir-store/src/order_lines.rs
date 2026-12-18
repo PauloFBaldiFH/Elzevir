@@ -66,7 +66,12 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &LineCommand) -> Checked<WriteOut
                 open_basket(connection, *basket, manager.as_ref(), suggestion.as_ref())?;
             check_instance(connection, *instance)?;
             if let Some(subscription) = subscription {
-                order_line_subscriptions::check(connection, *subscription, *instance)?;
+                order_line_subscriptions::check(
+                    connection,
+                    *subscription,
+                    *instance,
+                    facts.vendor,
+                )?;
                 facts.items.standing = true;
             }
             let priced = priced(connection, tx.actor(), &facts, order, None, *rounding)?;
