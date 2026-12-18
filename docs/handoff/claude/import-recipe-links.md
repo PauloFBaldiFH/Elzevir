@@ -50,12 +50,20 @@ the code, CLI, Staff, search test and MARC export test are merged.
   was read; the store's preview (`recipe_catalog::refused_heading`) asks
   `authority_matching::resolve` for each title it would create and lists
   it as refused; `Outcome::Refused` carries the refused link row. Tests:
-  `crates/elzevir-store/tests/import_recipe_link_heading.rs`.
+  `crates/elzevir-store/tests/import_recipe_link_heading.rs`. PR 1153.
+- Branch `claude/import-recipe-links-cli` (on top of 1153): the review's
+  `links` (per mapping, 1-based index and the links of titles that are not
+  refused), counted from `ProjectedRow.mapping_links`; the CLI prints it in
+  its JSON. MARC export test of written links in
+  `crates/elzevir-store/tests/import_recipe_link_write.rs` (100, 700, 653,
+  260 or 264 `$a`).
 
 ## Next
 
-1. CLI and Staff "Links" parts; MARC export test. Delete this file in
-   the last pull request.
+1. Staff "Links" part (spec point 9): the recipe page lists each mapping
+   with role, shape, member and columns; the write step shows the link
+   counts and titles refused for a link, with the reason. Delete this file
+   in that pull request.
 
 ## Decisions
 

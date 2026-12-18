@@ -582,7 +582,10 @@ N:N shapes are read from the link index of point 7.
      key tuples held in memory.
 9. **Preview, CLI and Staff.** The CLI preview and its JSON add, per
    mapping, the link counts and the first links of the page under their
-   titles. Staff adds a "Links" part to the recipe page, listing each
+   titles. The review's `links` lists each mapping by its place in
+   `mapping.links`, counted from 1, with the number of links that the page's
+   titles carry for it; a refused title adds none, and the list is left out
+   when the recipe has no links. Staff adds a "Links" part to the recipe page, listing each
    mapping with its role, shape, member and columns, and the decision
    `link` for subject columns; mappings are added and changed in the
    recipe text. The write step shows the link counts and the titles that
