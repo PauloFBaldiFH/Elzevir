@@ -7,9 +7,12 @@
     reason = "integration test: helper functions fail the test on error"
 )]
 
+use std::collections::BTreeMap;
+
 use elzevir_app::commands::{WriteCommand, WriteOutput};
 use elzevir_app::invoices::{InvoiceCommand, InvoiceOutput, InvoiceSwitched};
 use elzevir_app::koha_migration::{KohaInvoicesBatch, plan};
+use elzevir_app::koha_verify::{self, Cause, Unexplained};
 use elzevir_store::{ElzevirHandler, ElzevirStore, StoreConfig};
 use jiff::civil::date;
 use jiff::tz::TimeZone;
@@ -202,5 +205,58 @@ fn invoices_and_adjustments_come_once_with_their_vendor_and_funds() {
     assert_eq!(
         rows(&dir, "SELECT count(*) FROM invoice_adjustments"),
         ["Integer(3)"]
+    );
+}
+
+#[test]
+fn verify_koha_finds_the_invoices_and_adjustments_and_their_differences() {
+    let (dir, store) = library();
+    let plan = plan(DUMP.as_bytes(), date(2027, 2, 1), &TimeZone::UTC).unwrap();
+    switch(&store, &plan.invoices_batch().0);
+    let checks = |store: &ElzevirStore| {
+        let found = store.koha_footprint().unwrap();
+        (
+            koha_verify::invoices(&plan, &found),
+            koha_verify::adjustments(&plan, &found),
+        )
+    };
+    let (invoices, adjustments) = checks(&store);
+    assert_eq!((invoices.in_dump, invoices.arrived), (3, 2));
+    assert_eq!(
+        invoices.explained,
+        BTreeMap::from([(Cause::VendorLeftOut, vec!["4".to_owned()])])
+    );
+    assert!(
+        invoices.unexplained.is_empty(),
+        "{:?}",
+        invoices.unexplained
+    );
+    assert_eq!((adjustments.in_dump, adjustments.arrived), (3, 2));
+    assert_eq!(
+        adjustments.explained,
+        BTreeMap::from([(Cause::VendorLeftOut, vec!["13".to_owned()])])
+    );
+    assert!(
+        adjustments.unexplained.is_empty(),
+        "{:?}",
+        adjustments.unexplained
+    );
+
+    // A number and an amount changed after the switch are differences without a cause.
+    Connection::open(dir.path().join("elzevir.db"))
+        .unwrap()
+        .execute_batch(
+            "UPDATE invoices SET number = 'NF-13' WHERE number = 'NF-12';
+             UPDATE invoice_adjustments SET amount = 1 WHERE note = 'Desconto da editora';",
+        )
+        .unwrap();
+    let (invoices, adjustments) = checks(&store);
+    assert_eq!(
+        invoices.unexplained,
+        [("1".to_owned(), Unexplained::Field("invoicenumber"))]
+    );
+    assert_eq!(
+        adjustments.unexplained,
+        [("11".to_owned(), Unexplained::Field("adjustment"))]
     );
 }
