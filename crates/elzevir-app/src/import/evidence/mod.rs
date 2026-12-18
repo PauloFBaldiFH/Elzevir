@@ -3,6 +3,7 @@
 //! See docs/specs/catalog/structural-inventory.md for thresholds and vetoes.
 mod detectors;
 mod identifiers;
+mod ismn;
 pub mod keys;
 mod personal;
 mod records;
@@ -113,6 +114,12 @@ struct Accumulator {
     invalid_isbns: BTreeSet<String>,
     /// Cells whose check digit passes behind the 979-0 music prefix.
     ismn_prefixes: u64,
+    /// The label names ISMN (evidence only, never a candidate).
+    ismn_heading: bool,
+    /// Distinct ISMNs that carry weight, and whether one was seen as 13 digits.
+    ismn_values: BTreeMap<String, bool>,
+    /// Distinct ISMN-shaped spellings whose check digit fails.
+    invalid_ismns: BTreeSet<String>,
     /// Distinct ISSNs that carry weight, and whether one was hyphenated.
     issn_values: BTreeMap<String, bool>,
     /// Distinct ISSN-shaped spellings whose check digit fails.
@@ -210,6 +217,7 @@ fn analyze_rows<C: AsRef<str>, E>(
                 distinct: Some(0),
                 ..Column::default()
             },
+            ismn_heading: ismn::names(label.as_ref()),
             ..Accumulator::default()
         })
         .collect();

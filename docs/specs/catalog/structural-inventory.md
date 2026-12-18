@@ -640,3 +640,45 @@ A column is refused when the personal cells are more than half of its
 non-blank cells; a cell equal to one of the column's missing-value tokens is
 blank. Exactly half is not refused, and a column with no non-blank cell
 never is.
+
+### Definition `identifiers-4`
+
+Definition `identifiers-4` (roadmap step 4o) keeps every weight,
+threshold, veto and personal-data rule of `identifiers-3` and adds an
+ISMN hypothesis, `Instance.catalog.ismn`, for printed music numbers. It
+is evidence only: ISMN is not yet a destination. The column gets no
+candidate, no assessment and no field review row from it, and no recipe
+can map a column to it, because how a stored ISMN is written and checked
+is a domain rule still to be decided (B-02, domain side). A recipe drafted
+under `identifiers-3` is refused as made by another engine and has to be
+drafted again.
+
+| Value | m | u | Centibits |
+|---|---|---|---|
+| `heading` names ISMN | 9/10 | 1/50 | +549 |
+| `ismn13_check_digit`, per distinct value | 99/100 | 1/100 | +663 |
+| `ismn10_check_digit`, per distinct value | 99/100 | 1/10 | +331 |
+| `invalid_check_digit`, per distinct spelling | 1/100 | 10/11 | −651 |
+
+- An ISMN-13 is 13 digits starting `9790`, with optional hyphens or
+  spaces, whose EAN-13 check digit passes. It is the same value that the
+  `ismn_prefix` feature counts against ISBN.
+- The ten-character form used before 2008 is `M` (either case) and nine
+  digits, with optional hyphens or spaces. It counts as the ISMN-13 made of
+  `9790` and the same nine digits: ISO 10957 chose the prefix so that the
+  check digit stays the same. A value seen in both forms is one distinct
+  value and counts as ISMN-13.
+- A failing spelling is one of those two shapes whose check digit fails.
+  A failing 13-digit `9790` spelling still also counts against ISBN.
+- The heading feature applies when the label, trimmed, in ASCII lower case
+  and without spaces, hyphens, underscores and dots, is `ismn`. It is read
+  from the label directly, not through the header thesaurus, so it never
+  proposes a destination.
+- Up to 16 distinct values and 16 distinct failing spellings carry weight,
+  as for the other schemes.
+
+With the other schemes' arithmetic, a heading and two distinct ISMN-13
+values score 1450 and three ISMN-13 values without a heading score 1564,
+so the hypothesis reports `passes_threshold`; ten-character values alone
+need at least five. Passing changes nothing else until ISMN becomes a
+destination.

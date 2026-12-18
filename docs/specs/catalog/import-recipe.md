@@ -33,7 +33,7 @@ this order:
   "version": 1,
   "engine": {
     "evidence": 4,
-    "detectors": "identifiers-3",
+    "detectors": "identifiers-4",
     "keys": 3,
     "thesaurus": 2,
     "ontology_sha256": "…"
