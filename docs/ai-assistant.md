@@ -58,6 +58,11 @@ A changed or missing saved profile leaves capture off until reviewed.
   draft. This cannot recall a request already sent. Reopen the station
   in the same session before sending again. One validated reading can
   remain available for ten minutes. Discard it before starting another.
+- **Reading refused.** Check the printed page before entering values by
+  hand. A single unsafe heading or invalid ISBN can invalidate the whole
+  proposal. For example, the assistant refuses embedded controls that
+  reorder letters on screen. Right-to-left writing itself is supported.
+  A refused reply can still consume an authorization.
 - **Busy or daily limit reached.** Wait for the other reading to finish,
   or continue manually. The administrator can check today's usage and
   unfinished requests. Limits reset at midnight UTC. A failed attempt

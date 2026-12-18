@@ -762,3 +762,25 @@ the catalog editor keep their existing contracts.
 The dialog learns of a session change on the next server check. It does
 not monitor other tabs or erase already opened public pages. No provider
 or conversation storage is involved.
+
+### IA13c proposal validation and diagnostics
+
+IA13b (#1218) merged at `2f7d932fc` and passed all seven Main jobs.
+Rechecked main at `cada29fb8` while Main was running. Acquisitions,
+identifier import, Studio and panel work used separate paths.
+
+Review of the [native proposal](../specs/catalog/ai-proposals.md#safe-review-text-and-diagnostics-ia13c)
+found that debug output included accepted provider values. The two
+proposal types now report structure without those values. This protection
+applies to the AI types. Authorized accessors and conversion to native
+capture fields still carry the evidence and must stay out of logs.
+
+Both photographic readings and missing-field suggestions call the same
+validator. They now reject explicit bidirectional formatting and line
+separators before review, preserving ordinary multilingual text. The
+validator uses the domain's existing raw ISBN length, alphabet and
+check-digit rules. The change is confined to AI replies. The domain
+function, import consumers, manual editor, public signatures, error
+categories and approval path are unchanged. Tests exercise both wire
+protocols on loopback and verify refusal accounting. A valid response
+still requires human review against the publication.
