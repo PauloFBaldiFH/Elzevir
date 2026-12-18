@@ -299,6 +299,10 @@ pub(crate) fn routes() -> Router<AppState> {
             post(recipe_patrons::review).layer(DefaultBodyLimit::max(1024 * 1024)),
         )
         .route(
+            "/equipe/importar/{classe}/{id}/receita/propor",
+            post(recipe_patrons::propose),
+        )
+        .route(
             "/equipe/importar/{classe}/{id}/receita/gravar",
             post(recipe_patrons::write).layer(DefaultBodyLimit::max(1024 * 1024)),
         )
