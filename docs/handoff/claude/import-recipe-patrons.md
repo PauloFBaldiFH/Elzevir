@@ -12,14 +12,15 @@ reviewed pages with tests.
 
 - ADR 0020 proposed in PR #1166 (6d01f26a6); Paulo approved it on
   2026-12-18 ("Aprovo" in the main chat), so its status is accepted.
+- Spec section "Writing patrons" in `docs/specs/catalog/import-recipe.md`
+  (branch `claude/import-recipe-patrons-spec`, stacked on PR #1166).
 
 ## Next
 
-1. Spec: "Writing patrons" in `docs/specs/catalog/import-recipe.md`.
-2. Recipe version 4 parse, canonical form and rehearsal (no values).
-3. Paged write through `elzevir-store/src/patron_import.rs`, with
+1. Recipe version 4 parse, canonical form and rehearsal (no values).
+2. Paged write through `elzevir-store/src/patron_import.rs`, with
    `matched`, `differs` and refused rows per page.
-4. CLI, then Staff (patrons permission only), then thesaurus proposals.
+3. CLI, then Staff (patrons permission only), then thesaurus proposals.
 
 ## Decisions
 
@@ -27,6 +28,10 @@ reviewed pages with tests.
   stays tied to Instances.
 - Plans of version 1 keep their all-or-nothing writer behavior.
 - Fixtures use fictional patrons only (CLAUDE.md).
+- The patron page cursor reuses `import_catalog_cursors` under the key
+  `<batch>#patrons` (spec point 8), so no migration is needed.
+- Refused patron rows are skipped and the rest of the page is written
+  (ADR 0020 point 8), unlike the catalog write, which blocks the page.
 
 ## Dead ends
 

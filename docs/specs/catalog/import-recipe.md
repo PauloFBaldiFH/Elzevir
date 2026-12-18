@@ -1,4 +1,4 @@
-# Executable import recipe, versions 1 to 3 (steps 4k to 4n)
+# Executable import recipe, versions 1 to 4 (steps 4k to 4n)
 
 Decision records: [ADR 0015](../../adr/0015-executable-import-recipe.md)
 (the recipe), [ADR 0016](../../adr/0016-recipe-catalog-write.md) (the
@@ -7,7 +7,7 @@ first catalog write) and
 cells, lineage and batch retention) and
 [ADR 0018](../../adr/0018-recipe-items.md) (Items) and
 [ADR 0019](../../adr/0019-recipe-links-by-role.md) (contributions, subjects
-and places).
+and places) and [ADR 0020](../../adr/0020-recipe-patrons.md) (patrons).
 Inference that feeds it: [structural inventory](structural-inventory.md),
 phases 4a to 4j. Private batches: [universal import](universal-import-v4.md).
 
@@ -19,7 +19,8 @@ each record's import lineage, and gives staged batches a retention period,
 as described in "Keeping preserved cells and lineage". Step 4n, increment 1,
 adds the copies of each title, as described in "Writing items", and
 increment 2 adds the contributions, subjects and place of publication of
-each title, as described in "Writing links".
+each title, as described in "Writing links". Increment 3 adds patrons,
+as described in "Writing patrons".
 
 ## Document
 
@@ -174,6 +175,9 @@ A version 3 recipe is also refused when a link mapping breaks a rule of
 "Writing links", point 1 or 2, or when a subject column's decision is
 `link` and no link mapping names it, or more than one does.
 
+A version 4 recipe is also refused when `mapping.patrons` breaks a rule of
+"Writing patrons", point 1 or 2.
+
 A recipe that passes is `draft` while any decision, item decisions
 and link mappings included, is `pending` or no column maps to `Work.title`, and `complete`
 otherwise. A rehearsal reads
@@ -230,8 +234,9 @@ the member and logical row.
   the form. The CLI accepts the
   same file: `elzevir import recipe --data-dir DIR --operator N ID REVISION
   FILE` checks and rehearses it against a reviewable source set and prints
-  the recipe with its rehearsal as JSON. A set captured for patrons or
-  authorities is refused, and the source set is not changed.
+  the recipe with its rehearsal as JSON. A set captured for authorities is
+  refused, a set captured for patrons takes only a patron recipe (see
+  "Writing patrons"), and the source set is not changed.
 - **Reuse.** Given an earlier recipe and a new batch, a new draft keeps each
   decision whose member, position and header still match, and turns every
   other decision into `pending`. Both digests are shown. The new draft
@@ -279,7 +284,7 @@ member.
    key, no other key violation). Anything else is refused before the
    catalog is read. The member is read from the source-set batch, by the
    digest the recipe names; a set captured for patrons or authorities is
-   refused.
+   refused (patrons are written as described in "Writing patrons").
 2. **Records.** Each row becomes a record through the same description
    mapping as the sheet form, so a recipe and a sheet profile with the same
    decisions build the same record. Only the native targets of version 1
@@ -596,6 +601,153 @@ N:N shapes are read from the link index of point 7.
     and 6XX, and the place in `$a` of the publication field (`260` or
     `264`).
 
+## Writing patrons
+
+Step 4n, increment 3 ([ADR 0020](../../adr/0020-recipe-patrons.md)) writes
+the patrons of one member through the writer of
+[patron import by source](../circulation/patron-import.md).
+
+1. **Version 4.** A recipe may add `mapping.patrons`, after
+   `mapping.links`. A recipe with it must say `"version": 4`, and a
+   version 4 recipe without it is refused. `mapping.patrons` is:
+
+   ```json
+   {
+     "member": 2,
+     "agency": "cadastro-local",
+     "branch": 1,
+     "category": {"column": 5, "map": {"A": 2, "I": 3}},
+     "enrolled": "2026-01-01",
+     "columns": [
+       {"position": 1, "target": "cardnumber"},
+       {"position": 2, "target": "surname"},
+       {"position": 3, "target": "cpf"},
+       {"position": 4, "target": "ignore"},
+       {"position": 5, "target": "category"}
+     ]
+   }
+   ```
+
+   - `member` has a `primary_key`. It is not the subject, the item member
+     or a member a link mapping reads.
+   - `agency` is 1 to 128 bytes of text with no surrounding space or
+     control character, as in a registration plan.
+   - `branch` and `category` are each a native id (an integer of at least
+     1) or `{"column": p, "map": {...}}`: column `p` of the member, whose
+     decision is then `branch` or `category`, read through a map of 1 to
+     256 source values (each 1 to 64 bytes) to native ids.
+   - `enrolled` is a date, `YYYY-MM-DD`.
+   - `columns` has one decision per column of the member, in position
+     order: one of the targets `cardnumber`, `surname`, `first_name`,
+     `cpf`, `email`, `phone`, `address`, `date_of_birth`, `expires` and
+     `staff_note`, each at most once; `branch` or `category` for the column
+     a map reads; `ignore`; or `pending`. `cardnumber` and `surname` are
+     required. There is no `preserve`, `link` or catalog target.
+
+2. **Two kinds of recipe.** On a set captured for patrons, a version 4
+   recipe has `mapping.patrons` and no `subject`, `columns`, `items` or
+   `links`: its `mapping` is `{"patrons": {...}}`. On a set with no class
+   (a mixed set), it also has the catalog mapping of versions 1 to 3, and
+   may leave out `items` and `links` as those versions do. A set captured
+   for authorities is refused, as before. The canonical form, the 256 KiB
+   limit and the `engine` check are those of versions 1 to 3.
+
+3. **External id.** The patron's external id comes from the member's
+   `primary_key`. With one key column it is the cell as read (after `trim`,
+   leading zeros kept), so a patron that a registration plan imported with
+   the same origin and agency is the same patron. With more columns it is
+   the canonical JSON array of `[header, value]` pairs, as in "Writing a
+   recipe", point 3. An external id longer than 256 bytes, or with a
+   control character, refuses the row, as in a registration plan.
+
+4. **Status.** A version 4 recipe is `draft` while any patron decision is
+   `pending` or `cardnumber` or `surname` has no column, and `complete`
+   otherwise; on a mixed set the catalog part must be complete too.
+
+5. **Rehearsal.** The rehearsal reads the patron member once and checks
+   each row as the registration writer would, before reading any patron in
+   the store: the key is present and unique; `cardnumber` (at most 32
+   characters) and `surname` (at most 256) are present; `cpf` has valid
+   check digits; `email` has one `@` and at most 254 characters; dates
+   read as `YYYY-MM-DD`, `date_of_birth` is not after `enrolled` and
+   `expires` not before it; text fields keep their limits; a mapped
+   `branch` or `category` value is in its map. A card number or CPF that
+   two rows of the set share refuses both rows. The rehearsal returns, for
+   the patron member, the counts of rows, valid rows and refused rows by
+   reason, and the first refused row's number and reason. It never returns
+   a cell, a header of a column whose decision is a patron target, or a
+   value of a map. A refused row makes the recipe not offerable. The
+   personal data rule of "Keeping preserved cells and lineage" does not
+   read the patron member.
+
+6. **Branch, category and required fields.** The write preview, not the
+   rehearsal, reads branches and categories from the store: an id that does
+   not exist refuses the rows that use it, with the reason `branch` or
+   `category`. A category with a required additional field refuses its rows
+   with the reason `required field`, since no target fills one.
+
+7. **Pages.** Patrons are written in pages of at most 1,024 rows of the
+   member, in row order. The preview of a page gives each row one outcome:
+   - `new`: no patron has this origin, agency and external id;
+   - `matched`: one has, and the projection is the same as when it was
+     imported, so nothing is written;
+   - `differs`: one has, and the row reads differently, so it is counted
+     and nothing is overwritten;
+   - `refused`: the row would break a check of the writer (card number or
+     CPF held by another patron or as a former card, a branch, category or
+     required field above), and is not written.
+
+   The preview gives the counts, the refused rows' numbers and reasons, and
+   no patron data. A page with only `matched`, `differs` and `refused` rows
+   still advances when confirmed.
+
+8. **Confirmation.** The stamp covers the batch, its revision,
+   `recipe_sha256`, the page's first row and the digest of every row of the
+   page. Confirming writes the page's `new` rows in one writer
+   transaction, each through the same insert as a registration plan, with
+   its row in `patron_origins`. The writer checks the operator's
+   permissions and computes every outcome again; when any differs from the
+   preview, it refuses the page and writes nothing. The page cursor is kept
+   in `import_catalog_cursors` under the batch id followed by `#patrons`,
+   so a mixed set keeps its catalog cursor and its patron cursor apart.
+
+9. **Order on a mixed set.** The patron pages start once the catalog pages
+   are done, and never share a confirmation with a catalog page.
+
+10. **Access.** On a set captured for patrons, rehearsing, previewing and
+    confirming need the `patrons` permission and a staff account with
+    access to the staff interface. On a mixed set they need the source
+    inventory permission (cataloguing, patrons and circulation). A
+    cataloguer without the `patrons` permission is refused before the
+    patron member is read. `audit_log` records the actor and the number of
+    rows written, never their data.
+
+11. **CLI.** `elzevir import recipe --data-dir DIR --operator N ID REVISION
+    FILE` rehearses a version 4 recipe. `elzevir import recipe --data-dir
+    DIR --operator N --write --patrons ID REVISION FILE` prints the next
+    patron page's preview and stamp as JSON, and adding `--approve STAMP`
+    confirms it.
+
+12. **Staff.** On a set captured for patrons, `/equipe/importar/leitores/{id}`
+    takes a recipe as the source set page does, and shows a "Patrons" part:
+    the patron member, its decisions, the fixed or mapped branch and
+    category, and the rehearsal counts. The write step shows the outcome
+    counts and the refused rows, and confirms with the stamp. On a mixed set
+    the same part and step appear on the recipe page after the catalog
+    pages, only to an operator with the `patrons` permission.
+
+13. **Proposals.** On a set captured for patrons, a proposed recipe is
+    version 4, picks the member with a primary key candidate as the patron
+    member, and proposes patron targets from the header thesaurus (version
+    2 adds patron headers) and from the CPF and e-mail detectors. Every
+    other decision, `branch`, `category`, `agency` and `enrolled` start
+    `pending` or empty, for the operator to fill.
+
+14. **Search and anonymization.** Written patrons are found by the staff
+    patron search like any patron. Anonymizing a patron removes its
+    `patron_origins` row, so a later import of the same row creates a new
+    patron.
+
 ## Keeping preserved cells and lineage
 
 Step 4m records, for every row a confirmed page writes or binds, where it
@@ -747,10 +899,10 @@ came from and the `preserve` cells no property received.
     identity, and its rewind file. Records imported before step 4m get no
     lineage.
 
-## Out of scope for versions 1 to 3
+## Out of scope for versions 1 to 4
 
 Holdings statements, item status (lost, damaged, withdrawn), loans and
-their history, notes on Items, more than one item member, patrons (increment 3),
+their history, notes on Items, more than one item member,
 Hubs, JSON and SQL members, transformations other than `trim`, `null` and
 `separator`, updating a record or an Item that `differs`, and keeping
 columns or rows of members other than the subject and item members.
@@ -758,3 +910,7 @@ For links (ADR 0019): `preserve` on link members, authority records with
 their own data beyond the heading and one identifier, relator lists other
 than the LC list, Work-to-Work relations, more than one subject member, and
 proposing link mappings from evidence.
+For patrons (ADR 0020): passwords and their hashes, staff accounts,
+guarantors, additional patron fields, reading history, loans, fines and
+restrictions, more than one patron member, `preserve` on a patron member,
+updating a patron that `differs`, and Koha codes.
