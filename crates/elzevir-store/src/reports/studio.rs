@@ -299,6 +299,9 @@ impl QueryPlan {
                          WHERE work_id=w.value AND related_work_id=json_extract(r.value,'$[0]')
                          AND kind=json_extract(r.value,'$[1]')"
                     }
+                    WorkRelation::RelationKind => {
+                        "SELECT 1 FROM work_relations WHERE work_id=w.value AND kind=r.value"
+                    }
                     WorkRelation::RelatedWork => {
                         "SELECT 1 FROM work_relations
                          WHERE work_id=w.value AND related_work_id=r.value"

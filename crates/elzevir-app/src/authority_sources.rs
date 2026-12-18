@@ -6,6 +6,7 @@
 use elzevir_domain::catalog::SubjectKind;
 use elzevir_marc::Record;
 
+use crate::authority_duplicates::folded;
 use crate::drafts::{DraftField, DraftQueryError, MAX_QUERY_VALUE_CHARS, SourceResult};
 use crate::marc_mapping::{AuthorityHeading, authority_heading};
 
@@ -87,6 +88,106 @@ impl AuthorityDraft {
             heading,
         })
     }
+}
+
+/// A reason to check a source record before approval. None decides identity.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum AuthorityObservation {
+    /// The source returned a different class from the one requested.
+    OtherClass,
+    /// No control number accompanies the heading.
+    MissingIdentifier,
+    /// The query matches a variant but not the heading.
+    VariantOnly,
+    /// A namesake on this page has different dates.
+    DifferentDates,
+    /// A namesake on this page has a different control number.
+    DifferentIdentifiers,
+    /// This number also accompanies a different heading or class.
+    ReusedIdentifier,
+}
+
+/// A comparison key only. Keep qualifications, titles and subdivisions intact.
+fn name<'a>(heading: &AuthorityHeading, full: &'a str) -> &'a str {
+    if heading.kind == SubjectKind::Person
+        && heading.subdivisions.is_empty()
+        && let Some(dates) = &heading.dates
+        && let Some(prefix) = full.strip_suffix(folded(dates).as_str())
+        && let Some(name) = prefix.strip_suffix(' ')
+    {
+        return name.trim_end_matches([',', ' ']);
+    }
+    full
+}
+
+/// Review one authority source page (at most 20 records), keeping source order
+/// and all original values for the ordinary approval and linking commands.
+/// Numbers are opaque, including agency prefixes and embedded spaces.
+#[must_use]
+pub fn review_page(
+    query: &AuthorityQuery,
+    drafts: Vec<AuthorityDraft>,
+) -> Vec<(AuthorityDraft, Vec<AuthorityObservation>)> {
+    use AuthorityObservation::{
+        DifferentDates, DifferentIdentifiers, MissingIdentifier, OtherClass, ReusedIdentifier,
+        VariantOnly,
+    };
+
+    let searched = folded(query.name());
+    let headings: Vec<_> = drafts.iter().map(|d| folded(&d.heading.heading)).collect();
+    let page: Vec<_> = drafts
+        .iter()
+        .zip(&headings)
+        .map(|(d, full)| (d, full, name(&d.heading, full)))
+        .collect();
+    let mut reviews = Vec::with_capacity(page.len());
+    for &(draft, full, key) in &page {
+        let h = &draft.heading;
+        let mut notes = Vec::new();
+        if h.kind != query.kind() {
+            notes.push(OtherClass);
+        }
+        if h.identifier.is_none() {
+            notes.push(MissingIdentifier);
+        }
+        if !searched.is_empty()
+            && *full != searched
+            && h.variants.iter().any(|v| folded(v) == searched)
+        {
+            notes.push(VariantOnly);
+        }
+        let mut namesakes = page
+            .iter()
+            .filter(|(other, _, other_key)| {
+                !key.is_empty()
+                    && key == *other_key
+                    && draft.origin == other.origin
+                    && h.kind == other.heading.kind
+            })
+            .map(|(other, _, _)| &other.heading);
+        if h.dates.is_some()
+            && namesakes
+                .clone()
+                .any(|other| other.dates.is_some() && other.dates != h.dates)
+        {
+            notes.push(DifferentDates);
+        }
+        if h.identifier.is_some() {
+            if namesakes.any(|other| other.identifier.is_some() && other.identifier != h.identifier)
+            {
+                notes.push(DifferentIdentifiers);
+            }
+            if page.iter().any(|&(other, other_full, _)| {
+                draft.origin == other.origin
+                    && h.identifier == other.heading.identifier
+                    && (h.kind != other.heading.kind || full != other_full)
+            }) {
+                notes.push(ReusedIdentifier);
+            }
+        }
+        reviews.push(notes);
+    }
+    drafts.into_iter().zip(reviews).collect()
 }
 
 /// The authority servers configured for the institution.
@@ -224,5 +325,75 @@ mod tests {
         let bibliographic = record(b'a', vec![data(*b"100", b'1', &[(b'a', "Lemos")])]);
         assert_eq!(AuthorityDraft::of(&bibliographic, "sru:A"), None);
         assert_eq!(AuthorityDraft::of(&record(b'z', Vec::new()), "sru:A"), None);
+    }
+
+    fn person(name: &str, dates: &str, number: &str) -> AuthorityDraft {
+        let record = record(
+            b'z',
+            vec![
+                control(*b"001", number),
+                data(*b"100", b'1', &[(b'a', name), (b'd', dates)]),
+            ],
+        );
+        AuthorityDraft::of(&record, "sru:Nomes").unwrap()
+    }
+
+    #[test]
+    fn namesakes_are_evidence_only_within_a_source_and_class() {
+        use AuthorityObservation::{DifferentDates, DifferentIdentifiers, OtherClass};
+
+        let query = AuthorityQuery::new("Lia", SubjectKind::Person).unwrap();
+        let first = person("Lía Vale,", "1901-1980.", "n  7");
+        let second = person("LIA  VALE", "1937-", "n 7");
+        let mut elsewhere = person("Lia Vale", "1924-", "n  7");
+        elsewhere.origin = "z3950:Other".into();
+        let mut topic = person("Lia Vale", "", "n 8");
+        topic.heading.kind = SubjectKind::Topic;
+        let drafts = vec![first.clone(), second, first, elsewhere, topic];
+        let rows = review_page(&query, drafts.clone());
+        assert!(rows.iter().map(|(draft, _)| draft).eq(&drafts));
+        let namesake = vec![DifferentDates, DifferentIdentifiers];
+        assert_eq!(
+            rows.into_iter().map(|(_, notes)| notes).collect::<Vec<_>>(),
+            [
+                namesake.clone(),
+                namesake.clone(),
+                namesake,
+                vec![],
+                vec![OtherClass]
+            ]
+        );
+    }
+
+    #[test]
+    fn missing_values_and_duplicates_do_not_manufacture_conflicts() {
+        let query = AuthorityQuery::new("Lía Vale", SubjectKind::Person).unwrap();
+        let mut first = person("Lia Vale", "", "n 7");
+        first.heading.variants.push("Lia Vale.".into());
+        let missing = person("Lia Vale", "1937-", "");
+        let rows = review_page(&query, vec![first.clone(), first, missing]);
+        assert_eq!(
+            rows.into_iter().map(|(_, notes)| notes).collect::<Vec<_>>(),
+            [
+                vec![],
+                vec![],
+                vec![AuthorityObservation::MissingIdentifier]
+            ]
+        );
+    }
+
+    #[test]
+    fn one_control_number_on_different_headings_needs_review() {
+        use AuthorityObservation::{ReusedIdentifier, VariantOnly};
+
+        let query = AuthorityQuery::new("Lía Vale", SubjectKind::Person).unwrap();
+        let first = person("Lia Vale", "", "7");
+        let mut second = person("Vale, Lia", "", "7");
+        second.heading.variants.push("LIA  VALE.".into());
+        let rows = review_page(&query, vec![first, second]);
+        assert_eq!(
+            rows.into_iter().map(|(_, notes)| notes).collect::<Vec<_>>(),
+            [vec![ReusedIdentifier], vec![VariantOnly, ReusedIdentifier]]
+        );
     }
 }
