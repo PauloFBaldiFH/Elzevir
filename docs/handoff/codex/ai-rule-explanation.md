@@ -26,3 +26,8 @@ None.
 ## How to check
 cargo test --locked -p elzevir --test circulation_rules
 cargo test --locked -p elzevir-scenarios --test rules
+
+## Red check after f860998f
+The running server returned zero disclosures for two saved loan periods.
+Chromium reproduced the missing comparison for a branch rule versus an
+exact category and policy. Next implement the native explanation.
