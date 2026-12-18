@@ -4,6 +4,7 @@
 Filter Works once by the identifier kinds on any of their Instances. Reuse the typed catalog and the named checkbox list.
 
 ## Done
+56942850e opened #1243. Specified the Work path and keyboard contract. Both new regressions fail with Filter and the other 16 pass. Built the unmodified benchmark on this host.
 Reviewed #1221, the native Instance and identifier indexes, typed parent keys, query isolation and the expansion plan. No overlapping open PRs.
 
 ## Next

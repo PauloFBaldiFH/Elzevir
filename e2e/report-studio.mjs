@@ -63,7 +63,11 @@ try {
   }
   await templates.click();
   const identifierClasses = new Map([[1,"Isbn"],[2,"Issn"],[3,"Lccn"],[4,"Ean"],[5,"Local"],[6,"Doi"],[7,"Ismn"],[8,"OclcNumber"]]);
-  for (const name of ["Instances by identifier type","Items by identifier type"]) {
+  for (const [name,op,parent] of [
+    ["Works by identifier type","has_instance_with_identifier_kind","work_id"],
+    ["Instances by identifier type","has_any_identifier_kind","instance_id"],
+    ["Items by identifier type","has_any_identifier_kind","instance_id"],
+  ]) {
     await page.getByRole("link",{name,exact:true}).press("Enter");
     const group = page.getByRole("group",{name:"Identifier types",exact:true});
     const isbn = group.getByRole("checkbox",{name:"ISBN (1)",exact:true});
@@ -85,9 +89,9 @@ try {
     await page.locator("#studio-redo").press("Enter");
     await parameter.press("Space");
     const original = JSON.parse(await definition.inputValue());
-    assert.deepEqual(original.filter,{has_any_identifier_kind:"1, 6, 8, :value"});
+    assert.deepEqual(original.filter,{[op]:"1, 6, 8, :value"});
     await page.locator('button[value="to_sql"]').press("Enter");
-    assert.match(await page.locator("#studio-sql").inputValue(),/has_any_identifier_kind\(instance_id, 1, 6, 8, :value\)/);
+    assert.ok((await page.locator("#studio-sql").inputValue()).includes(op + "(" + parent + ", 1, 6, 8, :value)"));
     await page.locator('button[value="to_blocks"]').press("Enter");
     assert.deepEqual(JSON.parse(await definition.inputValue()),original);
     assert.ok(await isbn.isChecked() && await doi.isChecked() && await parameter.isChecked());
