@@ -143,8 +143,10 @@ members, and Koha codes (the Koha spreadsheet and migration cover those).
   operator writes every column by hand and the set is limited to 4,096
   rows in one transaction.
 - **Refuse the whole page on one conflict, as plans do.** One card number
-  already in use would block a thousand valid patrons; listing the refused
-  row matches how the catalog write lists ambiguous titles.
+  already in use would block a thousand valid patrons, and the operator
+  cannot fix it in the recipe. The catalog write still blocks a page with a
+  refused title, because there a refusal (an ambiguous match, too many
+  copies) is fixed in the source or the recipe.
 - **Update a patron that `differs`.** A source can be older than the
   library's own edits; overwriting a patron's contact data needs its own
   review, as the catalog's "differs" does.
