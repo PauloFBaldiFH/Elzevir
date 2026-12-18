@@ -1,6 +1,6 @@
 {% extends "staff_base.html" %}
 {% block title %}{{ t.get("studio-title") }}{% endblock %}
-{% block head %}<script src="/static/elzevir-reports.js?v=16" defer></script>{% endblock %}
+{% block head %}<script src="/static/elzevir-reports.js?v=17" defer></script>{% endblock %}
 {% block content %}
 <div class="report-studio">
 <nav><a href="/equipe/relatorios">{{ t.get("reports-title") }}</a></nav>
@@ -176,7 +176,9 @@
 </section>{% endif %}
 <template id="studio-labels">
 {% if !relation_choices.is_empty() %}
-<label data-choices-for="relation_kind">{{ t.get("studio-relation-name") }}
+<label data-choices-for="relation_kind" data-limit="{{ operand_limit }}"
+       data-list-label="{{ t.get("studio-relation-kinds") }}" data-limit-text="{{ t.get("studio-kind-limit") }}">
+{{ t.get("studio-relation-name") }}
 <select>
 <option value="" disabled>{{ t.get("studio-choose-relation") }}</option>
 {% for (code, key) in relation_choices %}

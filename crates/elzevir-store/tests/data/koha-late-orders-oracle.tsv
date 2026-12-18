@@ -1,0 +1,243 @@
+# Koha 26.0506000 on the oracle: tools/koha-parity/late_orders.pl
+# (docs/specs/acquisitions/late-orders.md, item 16). Fictional rows, inserted in a
+# transaction that was undone; preferences answered in the recording process only.
+# Days are offsets from the day of the run (today 0).
+# vendor: key, name, active, delivery days. contact: vendor, name, e-mail, claims, primary.
+# basket: key, vendor, closed days ago (empty open), standing.
+# line: key, basket, status, ordered, received, own expected day.
+# offered: stage, list, vendor. listed: stage, list, line, closed, calculated expected day,
+# own expected day, ordered, received, claims, last claim day.
+# mail: stage, From, To, Cc, Reply-To. refused|claimed: stage, vendor, lines, reason.
+# claims: stage, line, then the day of each claim.
+list	delay-0	0		
+list	delay-1	1		
+list	delay-3	3		
+list	delay-5	5		
+list	delay-6	6		
+list	from-only	0	-3	
+list	to-only	0		-2
+list	both	0	-5	1
+list	future	0	2	25
+list	delay-3-and-both	3	-10	0
+today	2026-12-18
+vendor	delivers	Agencia Ficticia	1	2
+contact	delivers	Ana	ana@example.org	1	0
+contact	delivers	Bia	bia@example.org	1	1
+contact	delivers	Caio	caio@example.org	0	0
+contact	delivers	Duda	duda@example.org	1	0
+vendor	no-time	Livraria Sem Prazo	1	
+contact	no-time	Edu	edu@example.org	1	0
+vendor	inactive	Editora Inativa	0	4
+contact	inactive		inativa@example.org	1	1
+vendor	no-contact	Distribuidora Sem Contato	1	1
+contact	no-contact	Fabi	fabi@example.org	0	1
+basket	d-open	delivers		0
+basket	d-standing	delivers		1
+basket	d-c0	delivers	0	0
+basket	d-c1	delivers	1	0
+basket	d-c3	delivers	3	0
+basket	d-c5	delivers	5	0
+basket	d-c10	delivers	10	0
+basket	n-c3	no-time	3	0
+basket	n-c10	no-time	10	0
+basket	i-c5	inactive	5	0
+basket	x-c5	no-contact	5	0
+line	open-new	d-open	new	1	0	
+line	standing-new	d-standing	new	1	0	
+line	standing-ordered	d-standing	ordered	1	0	
+line	c0-ordered	d-c0	ordered	1	0	
+line	c1-ordered	d-c1	ordered	2	0	
+line	c1-own-future	d-c1	ordered	1	0	3
+line	c3-ordered	d-c3	ordered	1	0	
+line	c3-own-past	d-c3	ordered	1	0	-2
+line	c5-ordered	d-c5	ordered	4	0	
+line	c5-partial	d-c5	partial	3	1	
+line	c5-complete	d-c5	complete	2	2	
+line	c5-cancelled	d-c5	cancelled	1	0	
+line	c5-new	d-c5	new	1	0	
+line	c5-own-today	d-c5	ordered	1	0	0
+line	c10-ordered	d-c10	ordered	1	0	
+line	c10-own-far	d-c10	ordered	1	0	20
+line	c10-own-old	d-c10	ordered	1	0	-9
+line	n-c3-ordered	n-c3	ordered	1	0	
+line	n-c3-partial	n-c3	partial	2	1	
+line	n-c10-ordered	n-c10	ordered	1	0	
+line	n-c10-own	n-c10	ordered	1	0	-1
+line	i-c5-ordered	i-c5	ordered	1	0	
+line	x-c5-ordered	x-c5	ordered	1	0	
+offered	before	delay-0	delivers
+offered	before	delay-0	no-time
+offered	before	delay-0	inactive
+offered	before	delay-0	no-contact
+listed	before	delay-0	c0-ordered	0	2		1	0	0	
+listed	before	delay-0	c1-ordered	-1	1		2	0	0	
+listed	before	delay-0	c1-own-future	-1	1	3	1	0	0	
+listed	before	delay-0	c3-ordered	-3	-1		1	0	0	
+listed	before	delay-0	c3-own-past	-3	-1	-2	1	0	0	
+listed	before	delay-0	c5-ordered	-5	-3		4	0	0	
+listed	before	delay-0	c5-partial	-5	-3		3	1	0	
+listed	before	delay-0	c5-own-today	-5	-3	0	1	0	0	
+listed	before	delay-0	c10-ordered	-10	-8		1	0	0	
+listed	before	delay-0	c10-own-far	-10	-8	20	1	0	0	
+listed	before	delay-0	c10-own-old	-10	-8	-9	1	0	0	
+listed	before	delay-0	n-c3-ordered	-3	-3		1	0	0	
+listed	before	delay-0	n-c3-partial	-3	-3		2	1	0	
+listed	before	delay-0	n-c10-ordered	-10	-10		1	0	0	
+listed	before	delay-0	n-c10-own	-10	-10	-1	1	0	0	
+listed	before	delay-0	i-c5-ordered	-5	-1		1	0	0	
+listed	before	delay-0	x-c5-ordered	-5	-4		1	0	0	
+offered	before	delay-1	delivers
+offered	before	delay-1	no-time
+offered	before	delay-1	inactive
+offered	before	delay-1	no-contact
+listed	before	delay-1	c1-ordered	-1	1		2	0	0	
+listed	before	delay-1	c1-own-future	-1	1	3	1	0	0	
+listed	before	delay-1	c3-ordered	-3	-1		1	0	0	
+listed	before	delay-1	c3-own-past	-3	-1	-2	1	0	0	
+listed	before	delay-1	c5-ordered	-5	-3		4	0	0	
+listed	before	delay-1	c5-partial	-5	-3		3	1	0	
+listed	before	delay-1	c5-own-today	-5	-3	0	1	0	0	
+listed	before	delay-1	c10-ordered	-10	-8		1	0	0	
+listed	before	delay-1	c10-own-far	-10	-8	20	1	0	0	
+listed	before	delay-1	c10-own-old	-10	-8	-9	1	0	0	
+listed	before	delay-1	n-c3-ordered	-3	-3		1	0	0	
+listed	before	delay-1	n-c3-partial	-3	-3		2	1	0	
+listed	before	delay-1	n-c10-ordered	-10	-10		1	0	0	
+listed	before	delay-1	n-c10-own	-10	-10	-1	1	0	0	
+listed	before	delay-1	i-c5-ordered	-5	-1		1	0	0	
+listed	before	delay-1	x-c5-ordered	-5	-4		1	0	0	
+offered	before	delay-3	delivers
+offered	before	delay-3	no-time
+offered	before	delay-3	inactive
+offered	before	delay-3	no-contact
+listed	before	delay-3	c3-ordered	-3	-1		1	0	0	
+listed	before	delay-3	c3-own-past	-3	-1	-2	1	0	0	
+listed	before	delay-3	c5-ordered	-5	-3		4	0	0	
+listed	before	delay-3	c5-partial	-5	-3		3	1	0	
+listed	before	delay-3	c5-own-today	-5	-3	0	1	0	0	
+listed	before	delay-3	c10-ordered	-10	-8		1	0	0	
+listed	before	delay-3	c10-own-far	-10	-8	20	1	0	0	
+listed	before	delay-3	c10-own-old	-10	-8	-9	1	0	0	
+listed	before	delay-3	n-c3-ordered	-3	-3		1	0	0	
+listed	before	delay-3	n-c3-partial	-3	-3		2	1	0	
+listed	before	delay-3	n-c10-ordered	-10	-10		1	0	0	
+listed	before	delay-3	n-c10-own	-10	-10	-1	1	0	0	
+listed	before	delay-3	i-c5-ordered	-5	-1		1	0	0	
+listed	before	delay-3	x-c5-ordered	-5	-4		1	0	0	
+offered	before	delay-5	delivers
+offered	before	delay-5	no-time
+offered	before	delay-5	inactive
+offered	before	delay-5	no-contact
+listed	before	delay-5	c5-ordered	-5	-3		4	0	0	
+listed	before	delay-5	c5-partial	-5	-3		3	1	0	
+listed	before	delay-5	c5-own-today	-5	-3	0	1	0	0	
+listed	before	delay-5	c10-ordered	-10	-8		1	0	0	
+listed	before	delay-5	c10-own-far	-10	-8	20	1	0	0	
+listed	before	delay-5	c10-own-old	-10	-8	-9	1	0	0	
+listed	before	delay-5	n-c10-ordered	-10	-10		1	0	0	
+listed	before	delay-5	n-c10-own	-10	-10	-1	1	0	0	
+listed	before	delay-5	i-c5-ordered	-5	-1		1	0	0	
+listed	before	delay-5	x-c5-ordered	-5	-4		1	0	0	
+offered	before	delay-6	delivers
+offered	before	delay-6	no-time
+listed	before	delay-6	c10-ordered	-10	-8		1	0	0	
+listed	before	delay-6	c10-own-far	-10	-8	20	1	0	0	
+listed	before	delay-6	c10-own-old	-10	-8	-9	1	0	0	
+listed	before	delay-6	n-c10-ordered	-10	-10		1	0	0	
+listed	before	delay-6	n-c10-own	-10	-10	-1	1	0	0	
+offered	before	from-only	delivers
+offered	before	from-only	no-time
+offered	before	from-only	inactive
+listed	before	from-only	c3-ordered	-3	-1		1	0	0	
+listed	before	from-only	c3-own-past	-3	-1	-2	1	0	0	
+listed	before	from-only	c5-ordered	-5	-3		4	0	0	
+listed	before	from-only	c5-partial	-5	-3		3	1	0	
+listed	before	from-only	c5-own-today	-5	-3	0	1	0	0	
+listed	before	from-only	n-c3-ordered	-3	-3		1	0	0	
+listed	before	from-only	n-c3-partial	-3	-3		2	1	0	
+listed	before	from-only	n-c10-own	-10	-10	-1	1	0	0	
+listed	before	from-only	i-c5-ordered	-5	-1		1	0	0	
+offered	before	to-only	delivers
+offered	before	to-only	no-time
+offered	before	to-only	no-contact
+listed	before	to-only	c3-own-past	-3	-1	-2	1	0	0	
+listed	before	to-only	c5-ordered	-5	-3		4	0	0	
+listed	before	to-only	c5-partial	-5	-3		3	1	0	
+listed	before	to-only	c10-ordered	-10	-8		1	0	0	
+listed	before	to-only	c10-own-old	-10	-8	-9	1	0	0	
+listed	before	to-only	n-c3-ordered	-3	-3		1	0	0	
+listed	before	to-only	n-c3-partial	-3	-3		2	1	0	
+listed	before	to-only	n-c10-ordered	-10	-10		1	0	0	
+listed	before	to-only	x-c5-ordered	-5	-4		1	0	0	
+offered	before	both	delivers
+offered	before	both	no-time
+offered	before	both	inactive
+offered	before	both	no-contact
+listed	before	both	c1-ordered	-1	1		2	0	0	
+listed	before	both	c3-ordered	-3	-1		1	0	0	
+listed	before	both	c3-own-past	-3	-1	-2	1	0	0	
+listed	before	both	c5-ordered	-5	-3		4	0	0	
+listed	before	both	c5-partial	-5	-3		3	1	0	
+listed	before	both	c5-own-today	-5	-3	0	1	0	0	
+listed	before	both	n-c3-ordered	-3	-3		1	0	0	
+listed	before	both	n-c3-partial	-3	-3		2	1	0	
+listed	before	both	n-c10-own	-10	-10	-1	1	0	0	
+listed	before	both	i-c5-ordered	-5	-1		1	0	0	
+listed	before	both	x-c5-ordered	-5	-4		1	0	0	
+offered	before	future	delivers
+listed	before	future	c0-ordered	0	2		1	0	0	
+listed	before	future	c1-own-future	-1	1	3	1	0	0	
+listed	before	future	c10-own-far	-10	-8	20	1	0	0	
+offered	before	delay-3-and-both	delivers
+offered	before	delay-3-and-both	no-time
+offered	before	delay-3-and-both	inactive
+offered	before	delay-3-and-both	no-contact
+listed	before	delay-3-and-both	c3-ordered	-3	-1		1	0	0	
+listed	before	delay-3-and-both	c3-own-past	-3	-1	-2	1	0	0	
+listed	before	delay-3-and-both	c5-ordered	-5	-3		4	0	0	
+listed	before	delay-3-and-both	c5-partial	-5	-3		3	1	0	
+listed	before	delay-3-and-both	c5-own-today	-5	-3	0	1	0	0	
+listed	before	delay-3-and-both	c10-ordered	-10	-8		1	0	0	
+listed	before	delay-3-and-both	c10-own-old	-10	-8	-9	1	0	0	
+listed	before	delay-3-and-both	n-c3-ordered	-3	-3		1	0	0	
+listed	before	delay-3-and-both	n-c3-partial	-3	-3		2	1	0	
+listed	before	delay-3-and-both	n-c10-ordered	-10	-10		1	0	0	
+listed	before	delay-3-and-both	n-c10-own	-10	-10	-1	1	0	0	
+listed	before	delay-3-and-both	i-c5-ordered	-5	-1		1	0	0	
+listed	before	delay-3-and-both	x-c5-ordered	-5	-4		1	0	0	
+mail	claim-1	compras@example.org	bia@example.org	ana@example.org, duda@example.org	respostas@example.org
+claimed	claim-1	delivers	c5-ordered c5-partial c3-own-past
+mail	claim-2	compras@example.org	bia@example.org	ana@example.org, duda@example.org	respostas@example.org
+claimed	claim-2	delivers	c5-ordered c5-partial
+refused	claim-3	no-contact	x-c5-ordered	no_email
+refused	claim-4			no_order_selected
+mail	claim-5	biblioteca@example.org	inativa@example.org		
+claimed	claim-5	inactive	i-c5-ordered
+mail	claim-6	compras@example.org	edu@example.org		respostas@example.org
+claimed	claim-6	no-time	n-c3-ordered
+claims	after	c3-own-past	0
+claims	after	c5-ordered	0	0
+claims	after	c5-partial	0	0
+claims	after	n-c3-ordered	0
+claims	after	i-c5-ordered	0
+offered	after	delay-0	delivers
+offered	after	delay-0	no-time
+offered	after	delay-0	inactive
+offered	after	delay-0	no-contact
+listed	after	delay-0	c0-ordered	0	2		1	0	0	
+listed	after	delay-0	c1-ordered	-1	1		2	0	0	
+listed	after	delay-0	c1-own-future	-1	1	3	1	0	0	
+listed	after	delay-0	c3-ordered	-3	-1		1	0	0	
+listed	after	delay-0	c3-own-past	-3	-1	-2	1	0	1	0
+listed	after	delay-0	c5-ordered	-5	-3		4	0	2	0
+listed	after	delay-0	c5-partial	-5	-3		3	1	2	0
+listed	after	delay-0	c5-own-today	-5	-3	0	1	0	0	
+listed	after	delay-0	c10-ordered	-10	-8		1	0	0	
+listed	after	delay-0	c10-own-far	-10	-8	20	1	0	0	
+listed	after	delay-0	c10-own-old	-10	-8	-9	1	0	0	
+listed	after	delay-0	n-c3-ordered	-3	-3		1	0	1	0
+listed	after	delay-0	n-c3-partial	-3	-3		2	1	0	
+listed	after	delay-0	n-c10-ordered	-10	-10		1	0	0	
+listed	after	delay-0	n-c10-own	-10	-10	-1	1	0	0	
+listed	after	delay-0	i-c5-ordered	-5	-1		1	0	1	0
+listed	after	delay-0	x-c5-ordered	-5	-4		1	0	0	
