@@ -691,7 +691,7 @@ the patrons of one member through the writer of
    rehearsal, reads branches and categories from the store: an id that does
    not exist refuses the rows that use it, with the reason `branch` or
    `category`. A category with a required additional field refuses its rows
-   with the reason `required field`, since no target fills one.
+   with the reason `required_field`, since no target fills one.
 
 7. **Pages.** Patrons are written in pages of at most 1,024 rows of the
    member, in row order. The preview of a page gives each row one outcome:
@@ -700,9 +700,11 @@ the patrons of one member through the writer of
      imported, so nothing is written;
    - `differs`: one has, and the row reads differently, so it is counted
      and nothing is overwritten;
-   - `refused`: the row would break a check of the writer (card number or
-     CPF held by another patron or as a former card, a branch, category or
-     required field above), and is not written.
+   - `refused`: the row would break a check of the writer, and is not
+     written: `cardnumber_taken` (another patron holds the card number, now
+     or as a former card), `cpf_taken`, the `branch`, `category` or
+     `required_field` of point 6, or `duplicate_cardnumber` or
+     `duplicate_cpf` when two new rows of the page share one.
 
    The preview gives the counts, the refused rows' numbers and reasons, and
    no patron data. A page with only `matched`, `differs` and `refused` rows

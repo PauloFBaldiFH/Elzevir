@@ -60,9 +60,32 @@ pub enum PatronReason {
     DuplicateCardnumber,
     /// Another row of the set has the same CPF.
     DuplicateCpf,
+    /// On a write preview: another patron holds this card number, now or as
+    /// a former card.
+    CardnumberTaken,
+    /// On a write preview: another patron holds this CPF.
+    CpfTaken,
+    /// On a write preview: the category has a required additional field,
+    /// which no target fills.
+    RequiredField,
 }
 
 impl PatronReason {
+    /// The reason the registration writer's refusal stands for, if it is
+    /// one a recipe row can meet.
+    #[must_use]
+    pub const fn of_refusal(refusal: &PatronRefusal) -> Option<Self> {
+        Some(match refusal {
+            PatronRefusal::BadField(field) => Self::of(*field),
+            PatronRefusal::UnknownBranch => Self::Branch,
+            PatronRefusal::UnknownCategory => Self::Category,
+            PatronRefusal::CardnumberTaken => Self::CardnumberTaken,
+            PatronRefusal::CpfTaken => Self::CpfTaken,
+            PatronRefusal::BadExtra(..) => Self::RequiredField,
+            _ => return None,
+        })
+    }
+
     const fn of(field: PatronField) -> Self {
         match field {
             PatronField::Cardnumber => Self::Cardnumber,

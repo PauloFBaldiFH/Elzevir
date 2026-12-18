@@ -25,11 +25,21 @@ reviewed pages with tests.
   (branch `claude/import-recipe-patrons-rehearse`, stacked on the parse
   branch).
 
+- Paged write: `recipe/patron_write.rs` (`PatronPage`,
+  `PatronPageReview`, `PatronOutcome`), `elzevir-store/src/recipe_patrons.rs`
+  (`review_recipe_patron_page`, writer for
+  `WriteCommand::ImportRecipePatrons`); tests in
+  `crates/elzevir-store/tests/import_recipe_patron_write.rs` (branch
+  `claude/import-recipe-patrons-write`, stacked on the rehearse branch).
+
 ## Next
 
-1. Paged write through `elzevir-store/src/patron_import.rs`, with
-   `matched`, `differs` and refused rows per page.
-2. CLI, then Staff (patrons permission only), then thesaurus proposals.
+1. CLI: `elzevir import recipe --write --patrons` reads the next window of
+   the patron member (rehearsal must be offerable), builds the checkpoint
+   with batch `<id>#patrons` and a selection digest, calls
+   `review_recipe_patron_page`, and confirms with `--approve STAMP` as
+   `import_service/recipe_write.rs` does for the catalog.
+2. Staff (patrons permission only), then thesaurus proposals.
 
 ## Decisions
 
@@ -51,6 +61,12 @@ reviewed pages with tests.
 - Refused patron rows are skipped and the rest of the page is written
   (ADR 0020 point 8), unlike the catalog write, which blocks the page.
 
+- The writer page carries its blank rows' count; the window span must equal
+  rows plus blanks and be at most 1,024 rows.
+- A patron row is `matched` when its digest equals
+  `patron_origins.projection`, whatever was edited on the patron since;
+  `differs` otherwise. Neither writes.
+
 ## Dead ends
 
 None yet.
@@ -58,6 +74,7 @@ None yet.
 ## How to check
 
 ```sh
+cargo test -p elzevir-store --test import_recipe_patron_write
 cargo test -p elzevir-app --test import_recipe_patrons --test import_recipe_patron_rehearsal
 cargo test -p elzevir-app --test 'import_recipe*'
 cargo xtask ci
