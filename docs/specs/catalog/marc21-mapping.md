@@ -56,7 +56,8 @@ On export, when classes have changed, leader 06 and 07 come from the reverse tab
 | ISSN | `022$a` |
 | LCCN | `010$a` |
 | DOI, ISMN, EAN | `024$a` with 1st indicator `7` and `$2` = `doi`; `2`; `3` |
-| control number | `035$a` |
+| OCLC number | `035$a` starting with `(OCoLC)`, kept as written; on export a value stored without the prefix gets it back. Migration 213 moves control numbers stored before with that prefix to this kind |
+| control number | any other `035$a` |
 | notes, in order | `500$a` (general), `505` (contents: `$a`, or `$g`, `$t`, and `$r` in field order, joined by spaces), `590$a` (local); punctuation is retained |
 
 New local notes have staff access by default. The recipe can preserve the existing policy on replacement or assign staff or public access. The OPAC, public index, and RDF honor note visibility.

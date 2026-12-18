@@ -2224,3 +2224,179 @@ fn a_subscription_lists_its_lines_newest_first() {
             .is_empty()
     );
 }
+
+/// What Koha's `cancel` left, per scenario and field, recorded on the oracle by
+/// `tools/koha-parity/orders_cancel.pl` (orders.md, items 19 and 28).
+const CANCEL_ORACLE: &str = include_str!("data/koha-order-cancel-oracle.tsv");
+
+/// Koha's name of what kept an Item or a record, as `cancel` leaves it in its messages.
+fn koha_messages(done: &Cancellation) -> String {
+    let mut messages: Vec<String> = done
+        .items
+        .iter()
+        .filter_map(|outcome| match outcome.result {
+            DeletedResult::Refused(why) => Some(format!(
+                "error_delitem:{}",
+                match why {
+                    DeleteRefusal::OnLoan => "book_on_loan",
+                    DeleteRefusal::FillsHold => "book_reserved",
+                    DeleteRefusal::HasHolds => "item_has_holds",
+                    DeleteRefusal::Linked => "linked_analytics",
+                    DeleteRefusal::LastItemForHold => "last_item_for_hold",
+                    DeleteRefusal::InTransit => "in_transit",
+                }
+            )),
+            DeletedResult::Deleted | DeletedResult::Gone => None,
+        })
+        .collect();
+    if let CancelledRecord::Kept { reason, .. } = done.record {
+        messages.push(
+            match reason {
+                RecordKept::OtherLines => "error_delbiblio_uncancelled_orders",
+                RecordKept::Subscription => "error_delbiblio_subscriptions",
+                RecordKept::Items => "error_delbiblio_items",
+                RecordKept::Catalog(_) => "catalog",
+            }
+            .to_owned(),
+        );
+    }
+    messages.sort();
+    if messages.is_empty() {
+        "-".to_owned()
+    } else {
+        messages.join(",")
+    }
+}
+
+/// The fields the recorder prints for line `line`, cancelled as `done` says.
+fn cancel_fields(library: &Library, scenario: &str, line: LineId, done: &Cancellation) -> String {
+    let (status, on, reason) = cancel_row(library, line);
+    let connection = library.connection();
+    let items: i64 = connection
+        .query_row(
+            "SELECT count(*) FROM order_line_items WHERE line_id = ?1",
+            [line.0],
+            |row| row.get(0),
+        )
+        .unwrap();
+    let record = match done.record {
+        CancelledRecord::Deleted { .. } => "deleted",
+        CancelledRecord::Kept { .. } | CancelledRecord::Untouched => "kept",
+    };
+    let today = u8::from(on.as_deref() == Some("2027-03-10"));
+    [
+        ("status", status),
+        ("today", today.to_string()),
+        ("reason", reason.unwrap_or_else(|| "-".to_owned())),
+        ("messages", koha_messages(done)),
+        ("items", items.to_string()),
+        ("record", record.to_owned()),
+    ]
+    .iter()
+    .map(|(field, value)| format!("{scenario}\t{field}\t{value}\n"))
+    .collect::<Vec<_>>()
+    .concat()
+}
+
+/// A line of `instance` with `quantity` copies, Items made with `barcode` when given.
+fn line_of(
+    library: &Library,
+    instance: i64,
+    barcode: Option<&str>,
+    suggestion: Option<i64>,
+) -> LineId {
+    let order = match barcode {
+        Some(barcode) => with_items(2, ItemsMade::Ordering, Some(copies(Some(barcode)))),
+        None => order(1, 2),
+    };
+    saved(library.store.change_lines(
+        library.buyer,
+        LineCommand::Add {
+            basket: library.basket,
+            instance: InstanceId(instance),
+            order,
+            rounding: PriceRounding::Exact,
+            today: TODAY,
+            suggestion: suggestion.map(|id| FromSuggestion {
+                suggestion: SuggestionId(id),
+                at: noon(),
+            }),
+            subscription: None,
+        },
+    ))
+}
+
+#[test]
+fn cancelling_does_what_koha_s_cancel_did_on_the_oracle() {
+    let library = library_with_places();
+    library
+        .connection()
+        .execute_batch(
+            "INSERT INTO works (id, title) VALUES (11, 'Atlas fictício'), (12, 'Guia fictício'),
+                 (13, 'Revista fictícia');
+             INSERT INTO instances (id, work_id, title) VALUES (11, 11, 'Atlas fictício'),
+                 (12, 12, 'Guia fictício'), (13, 13, 'Revista fictícia');
+             INSERT INTO suggestions (id, title, author, quantity, status, suggested_on)
+                 VALUES (5, 'Guia fictício', NULL, NULL, 'accepted', '2027-03-01');
+             INSERT INTO order_cancel_reasons (id, name) VALUES (4, 'Esgotado');",
+        )
+        .unwrap();
+    let mut recorded = String::new();
+    let run = |scenario: &str, line: LineId, reason, delete_record| -> String {
+        let done = cancelled(cancel(
+            &library,
+            library.buyer,
+            (line, 1),
+            reason,
+            delete_record,
+        ));
+        cancel_fields(&library, scenario, line, &done)
+    };
+    let plain = line_of(&library, 10, Some("P100"), None);
+    recorded.push_str(&run("plain", plain, Some(CancelReasonId(4)), false));
+    assert_eq!(
+        refusal(cancel(&library, library.buyer, (plain, 2), None, false)),
+        LineChangeRefusal::AlreadyCancelled
+    );
+    recorded.push_str("again\trefused\terror_order_already_cancelled\n");
+
+    let lent = line_of(&library, 11, Some("L100"), None);
+    library
+        .connection()
+        .execute_batch(
+            "INSERT INTO patron_categories (id, name, enrolment_months) VALUES (1, 'Leitores', 12);
+             INSERT INTO patrons (id, cardnumber, surname, branch_id, category_id, enrolled, expires)
+                 VALUES (5, 'L-5', 'Fictícia', 1, 1, '2027-01-01', '2028-01-01');
+             INSERT INTO loans (item_id, patron_id, branch_id, issued_at, due, on_site)
+                 SELECT id, 5, 1, '2027-03-01T10:00:00Z', '2027-03-20T23:59:00Z', 0
+                 FROM items WHERE barcode = 'L100';",
+        )
+        .unwrap();
+    recorded.push_str(&run("loan", lent, None, true));
+
+    let first = line_of(&library, 12, None, None);
+    let second = line_of(&library, 12, None, Some(5));
+    recorded.push_str(&run("other_line", first, None, true));
+    recorded.push_str(&run("last_line", second, None, true));
+    let status: String = library
+        .connection()
+        .query_row("SELECT status FROM suggestions WHERE id = 5", [], |row| {
+            row.get(0)
+        })
+        .unwrap();
+    recorded.push_str("last_line\tsuggestion\t");
+    recorded.push_str(&status.to_uppercase());
+    recorded.push('\n');
+
+    library
+        .connection()
+        .execute_batch(
+            "INSERT INTO subscriptions (id, instance_id, branch_id, frequency_id, pattern_id,
+                 value_x, value_y, value_z, inner_x, inner_y, inner_z, first_issue, start_date)
+                 VALUES (1, 13, 1, 7, 1, 1, 0, 0, 0, 0, 0, '2027-01-15', '2027-01-15');",
+        )
+        .unwrap();
+    let subscribed = line_of(&library, 13, None, None);
+    recorded.push_str(&run("subscription", subscribed, None, true));
+    assert_eq!(recorded, CANCEL_ORACLE);
+}

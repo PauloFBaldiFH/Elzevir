@@ -464,6 +464,7 @@ pub(crate) const fn identifier_key(kind: IdentifierKind) -> &'static str {
         IdentifierKind::SystemControlNumber => "staff-identifier-system-control-number",
         IdentifierKind::Doi => "staff-identifier-doi",
         IdentifierKind::Ismn => "staff-identifier-ismn",
+        IdentifierKind::OclcNumber => "staff-identifier-oclc",
     }
 }
 
