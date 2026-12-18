@@ -266,6 +266,10 @@ fn migrate_files(
         &suggestions,
         &suggestions_read,
     ));
+    // After the suggestions, which the lines link to.
+    let (lines, lines_read) = crate::koha_order_lines_cli::migrate(store, plan)
+        .map_err(|e| format!("order lines: {e}"))?;
+    report.push(crate::koha_order_lines_cli::report(&lines, &lines_read));
 
     let searches = crate::koha_search_filters_cli::migrate(store, plan)
         .map_err(|e| format!("search filters: {e}"))?;
