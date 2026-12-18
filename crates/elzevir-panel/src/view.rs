@@ -378,3 +378,22 @@ fn draw_footer(frame: &mut Frame, area: Rect, panel: &Panel, messages: &Messages
     }
     frame.render_widget(Paragraph::new(help).wrap(Wrap { trim: true }), footer);
 }
+
+#[cfg(test)]
+mod tests {
+    use super::{Rect, block, theme};
+    use ratatui::{buffer::Buffer, widgets::Widget};
+
+    #[test]
+    fn panel_titles_use_text_color_even_on_a_muted_frame() {
+        let area = Rect::new(0, 0, 20, 3);
+        for ascii in [true, false] {
+            let mut buffer = Buffer::empty(area);
+            block("Sections".to_owned(), ascii).render(area, &mut buffer);
+            assert_eq!(buffer[(0, 0)].fg, theme::BORDER);
+            assert_eq!(buffer[(1, 0)].symbol(), "S");
+            assert_eq!(buffer[(1, 0)].fg, theme::TEXT);
+            assert_eq!(buffer[(1, 0)].bg, theme::SURFACE);
+        }
+    }
+}

@@ -64,7 +64,8 @@ The overview keeps navigation and quick actions visible. In smaller widths, grou
 In live and inspection mode the same seven tabs occupy the second terminal
 row across the full width. Their order matches keys 1 through 7, the
 palette and arrow navigation. The tabs show their numbers from 100 columns
-onward. Backup pages keep their own controls below the section row. Opening
+onward. Side menu and panel headings use a readable text color independent
+of the decorative frame. Backup pages keep their own controls below the section row. Opening
 a modal leaves only its own controls active. Returning to Backup via a tab
 or number restores the current page. The explicit backup center action
 opens the center itself. Text fields and the provider
