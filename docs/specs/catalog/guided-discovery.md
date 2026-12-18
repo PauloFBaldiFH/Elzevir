@@ -38,10 +38,10 @@ stays open. A year on its own is never a complete request.
 
 | Meaning | English | Brazilian Portuguese | Example preview |
 | --- | --- | --- | --- |
-| Earliest year included | since, from | desde, a partir de | `since 1998` → `year_from=1998` |
-| Latest year included | through, up to | até, ate | `até 1998` → `year_to=1998` |
-| Later years only | after | depois de, após, apos | `after 1998` → `year_from=1999` |
-| Earlier years only | before | antes de | `antes de 1998` → `year_to=1997` |
+| Earliest year included | `since`, `from` | `desde`, `a partir de` | `since 1998` → `year_from=1998` |
+| Latest year included | `through`, `up to` | `até`, `ate` | `até 1998` → `year_to=1998` |
+| Later years only | `after` | `depois de`, `após`, `apos` | `after 1998` → `year_from=1999` |
+| Earlier years only | `before` | `antes de` | `antes de 1998` → `year_to=1997` |
 
 Validate the stated year before adjusting a strict bound. Both the input
 and the resulting bound must lie in the catalog range (1000–2999).
