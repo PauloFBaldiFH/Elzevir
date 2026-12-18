@@ -128,3 +128,20 @@ fn native_serial_and_doi_choices_rehearse_every_row_without_widening_sheet_profi
         );
     }
 }
+
+#[test]
+fn an_ismn_choice_takes_every_value_as_given_without_widening_sheet_profiles() {
+    // A valid ISMN, its old form, a failing check digit and plain text:
+    // the destination checks none of them (Paulo, 2026-12-18).
+    let data = "title,ismn\nA,979-0-060-11561-5\nB,M-060-11561-5\nC,M-060-11561-4\nD,plate 12\n";
+    let mut plan = review(data, None, "a").unwrap()["fields"]["plan"].clone();
+    plan["targets"] = json!(["Work.title", "Instance.catalog.ismn"]);
+    let result = review(data, Some(&plan), "a").unwrap();
+    assert_eq!(result["fields"]["status"], "checked");
+    assert_eq!(result["fields"]["valid"], 4);
+    assert!(
+        !elzevir_app::import::sheet::mapping_targets()
+            .iter()
+            .any(|target| target == "Instance.catalog.ismn")
+    );
+}

@@ -1,11 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! ISMN spellings for the evidence-only hypothesis of definition
-//! `identifiers-4` (roadmap step 4o). ISMN is reported, never offered as a
-//! destination, until the domain has a rule for stored ISMNs.
+//! ISMN spellings for the ISMN hypothesis (roadmap step 4o). The detector
+//! checks values to weigh the column; the destination stores any value
+//! (definition `identifiers-5`).
 use elzevir_domain::catalog::isbn_check_digit;
-
-/// The destination named by the ISMN hypothesis.
-pub(super) const TARGET: &str = "Instance.catalog.ismn";
 
 /// Longer cells are never ISMN spellings; the bound keeps the copy small.
 const MAX_SPELLING_BYTES: usize = 64;

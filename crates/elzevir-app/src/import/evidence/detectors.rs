@@ -8,7 +8,7 @@ use serde::Serialize;
 
 /// Name and revision of the rules below and of the personal-data rules for
 /// `preserve` columns (`personal.rs`), reported with every inventory.
-pub const DEFINITION: &str = "identifiers-4";
+pub const DEFINITION: &str = "identifiers-5";
 
 /// log2(λ / (1 − λ)) for λ = 0.05, the share of identifier columns expected
 /// among all columns.

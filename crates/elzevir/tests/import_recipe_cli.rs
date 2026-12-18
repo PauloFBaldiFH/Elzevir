@@ -73,8 +73,21 @@ fn staff_account(data: &Path, id: i64, permissions: &[&str]) {
 /// Stages the member and writes a complete recipe for it; returns the
 /// batch id and the recipe path.
 fn staged(data: &Path, sources: &Path) -> (String, std::path::PathBuf) {
+    staged_member(data, sources, MEMBER, "Instance.catalog.isbn")
+}
+
+/// As [`staged`], for a member with the same three columns whose third
+/// column maps to `third`.
+fn staged_member(
+    data: &Path,
+    sources: &Path,
+    rows: &str,
+    third: &str,
+) -> (String, std::path::PathBuf) {
     let member = sources.join("obras.csv");
-    fs::write(&member, MEMBER).unwrap();
+    fs::write(&member, rows).unwrap();
+    let header: Vec<&str> = rows.lines().next().unwrap().split(',').collect();
+    let [key, title, identifier]: [&str; 3] = header.try_into().unwrap();
     let output = command(data, "7", "stage-set")
         .args(["--origin", "library"])
         .arg(&member)
@@ -92,16 +105,16 @@ fn staged(data: &Path, sources: &Path) -> (String, std::path::PathBuf) {
             "sha256": manifest.pointer("/members/0/sha256"),
             "reader": "columns-csv",
             "columns": [
-                {"position": 1, "header": "id"},
-                {"position": 2, "header": "titulo"},
-                {"position": 3, "header": "isbn"}
+                {"position": 1, "header": key},
+                {"position": 2, "header": title},
+                {"position": 3, "header": identifier}
             ],
             "primary_key": [1]
         }]},
         "mapping": {"subject": 1, "columns": [
             {"position": 1, "target": "preserve"},
             {"position": 2, "target": "Work.title"},
-            {"position": 3, "target": "Instance.catalog.isbn"}
+            {"position": 3, "target": third}
         ]}
     });
     let path = sources.join("recipe.json");
@@ -233,5 +246,58 @@ fn written_records_are_found_by_title_and_by_isbn() {
     // The ISBN finds the same record, with or without hyphens.
     assert_eq!(found("9780306406157"), casmurro);
     assert_eq!(found("978-0-306-40615-7"), casmurro);
+    store.shutdown().unwrap();
+}
+
+#[test]
+fn an_ismn_is_written_as_given_and_found_by_that_spelling() {
+    // A valid ISMN in its old form and a failing check digit: both are
+    // stored as the source gives them (Paulo, 2026-12-18).
+    let rows = "id,titulo,ismn\n1,Sonatina,M-060-11561-5\n2,Estudo,979-0-060-11561-4\n";
+    let dir = tempfile::tempdir().unwrap();
+    let sources = tempfile::tempdir().unwrap();
+    let data = dir.path();
+    staff_account(data, 7, &MIXED);
+    let (batch, recipe) = staged_member(data, sources.path(), rows, "Instance.catalog.ismn");
+    let review = success(&write(data, "7", &batch, &recipe, &[]));
+    assert_eq!(review["review"]["counts"]["new"], 2);
+    // ISMN is never a matching rule.
+    assert_eq!(review["review"]["choice"]["rule"], Value::Null);
+    let stamp = review["stamp"].as_str().unwrap().to_owned();
+    success(&write(data, "7", &batch, &recipe, &["--approve", &stamp]));
+
+    let db = rusqlite::Connection::open(data.join("elzevir.db")).unwrap();
+    let stored: Vec<String> = db
+        .prepare("SELECT value FROM instance_identifiers WHERE kind = 7 ORDER BY value")
+        .unwrap()
+        .query_map([], |row| row.get(0))
+        .unwrap()
+        .collect::<Result<_, _>>()
+        .unwrap();
+    assert_eq!(stored, ["979-0-060-11561-4", "M-060-11561-5"]);
+
+    let store = ElzevirStore::open(
+        &data.join("elzevir.db"),
+        &StoreConfig::default(),
+        ElzevirHandler,
+    )
+    .unwrap();
+    let index = TantivyIndex::in_memory(Parallelism::Serial).unwrap();
+    let options = IndexOptions {
+        parallelism: Parallelism::Serial,
+        batch: std::num::NonZeroUsize::new(1024).unwrap(),
+    };
+    index_pending(&store, &store, &index, &options).unwrap();
+    let titles = |text: &str| {
+        index
+            .search(&SearchQuery::words(text), SearchScope::Staff, 0, 5)
+            .unwrap()
+            .hits
+            .into_iter()
+            .map(|hit| hit.title)
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(titles("M-060-11561-5"), ["Sonatina"]);
+    assert_eq!(titles("979-0-060-11561-4"), ["Estudo"]);
     store.shutdown().unwrap();
 }
