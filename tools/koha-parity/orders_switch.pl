@@ -8,8 +8,11 @@
 # vendor (`NewBasketgroup`), and lines through `populate_with_prices_for_ordering` and
 # `store`: a foreign currency, a discount and tax, three copies with two Items linked
 # (`add_item`), an uncertain price with notes and an expected day, one cancelled with a
-# reason (`cancel`) and one moved to the standing basket (`TransferOrder`). The records
-# and Items are bare rows, so no search index sees them.
+# reason (`cancel`) and one moved to the standing basket (`TransferOrder`). Three lines are
+# claimed with `claim` (docs/specs/acquisitions/late-orders.md, items 15 and 16): the
+# dollar line twice, the uncertain one once and the moved one once before it moves, so its
+# claim stays on the cancelled line it leaves. The records and Items are bare rows, so no
+# search index sees them.
 #
 # The script prints the rows the switch reads, in the shape of a dump: `SHOW CREATE
 # TABLE` and one `INSERT` per table, holding only the fictional rows (no branch codes, no
@@ -33,7 +36,7 @@ my $schema  = Koha::Database->schema;
 my $dbh     = C4::Context->dbh;
 my @counted = qw(
     aqbooksellers aqcontract aqbudgetperiods aqbudgets biblio biblioitems items aqbasket
-    aqbasketgroups aqorders action_logs
+    aqbasketgroups aqorders aqorders_claims action_logs
 );
 my %next = map {
     my $status = $dbh->selectrow_hashref( 'SHOW TABLE STATUS LIKE ?', undef, $_ );
@@ -113,7 +116,7 @@ eval {
     );
     $dollars->add_item($_) for @items;
     # An uncertain price, notes and an expected day.
-    $order->(
+    my $uncertain = $order->(
         {
             basketno => $closed, biblionumber => $records[1], budget_id => $funds[0], quantity => 1,
             listprice => '59.90', rrp => '59.90', replacementprice => '65.00', ecost => '52.41',
@@ -145,6 +148,8 @@ eval {
             unitprice => '29.99', discount => 10, tax_rate_on_ordering => 0,
         }
     );
+    # Claimed: the dollar line twice, the uncertain one once, the moved one before it moves.
+    $_->claim for $dollars, $dollars, $uncertain, $moved;
     Koha::Acquisition::Baskets->find($closed)->close;
     $cancelled = Koha::Acquisition::Orders->find( $cancelled->ordernumber );
     $cancelled->cancel( { reason => 'Esgotado na editora' } );
@@ -172,6 +177,7 @@ eval {
         'aqorders_transfers',
         "ordernumber_to IN (SELECT ordernumber FROM aqorders WHERE basketno IN ($baskets))"
     );
+    dump_table( 'aqorders_claims', "ordernumber IN (SELECT ordernumber FROM aqorders WHERE basketno IN ($baskets))" );
 };
 my $failure = $@;
 $schema->storage->txn_rollback;
