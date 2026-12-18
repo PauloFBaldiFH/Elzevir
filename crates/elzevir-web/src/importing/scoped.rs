@@ -19,7 +19,7 @@ pub(super) fn root(class: Class) -> &'static str {
         Class::Authorities => "/equipe/importar/autoridades",
     }
 }
-fn select(name: &str, session: &ImportSession) -> Option<Class> {
+pub(super) fn select(name: &str, session: &ImportSession) -> Option<Class> {
     let class = match name {
         "leitores" => Class::Patrons,
         "autoridades" => Class::Authorities,
