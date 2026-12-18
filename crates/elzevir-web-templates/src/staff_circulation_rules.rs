@@ -89,4 +89,6 @@ pub struct RuleRow {
     pub effective: String,
     /// Where that value comes from, as shown.
     pub origin: String,
+    /// Why this saved value takes priority over another matching rule.
+    pub explanation: Option<String>,
 }
