@@ -43,6 +43,7 @@ mod invoices;
 mod item_statuses;
 mod label_batches;
 mod label_layouts;
+mod letters;
 mod lists;
 mod local_uses;
 mod order_claims;
@@ -134,6 +135,7 @@ pub use label_layouts::{
     KohaDesign, KohaLayoutRow, KohaSplitSources, LayoutLeftOut, LayoutLeftOutRow, LayoutsRead,
     SplitRead, koha_token_part, routine_split,
 };
+pub use letters::{KohaLetter, LetterLeftOut, LettersPlan, notice_of};
 pub use lists::{
     KohaList, KohaListBrought, KohaListEntry, KohaListOwner, KohaListShare, KohaListWritten,
     ListsRead,
@@ -609,6 +611,8 @@ pub struct KohaPlan {
     pub uploads: Vec<KohaUpload>,
     /// The search filters (advanced-search.md, item 57).
     pub search_filters: Vec<KohaSearchFilter>,
+    /// The acquisitions modules' letters (koha-cutover.md, item 9d).
+    pub letters: Vec<KohaLetter>,
 }
 
 /// A patron field, ordered for the report.
@@ -729,6 +733,7 @@ pub fn plan_with(
     label_batches::read(&tables.rows, &mut plan);
     card_batches::read(&tables.rows, &mut plan);
     search_filters::read(&tables.rows, &mut plan);
+    letters::read(&tables.rows, &mut plan);
     transfers::read(&tables.rows, zone, &mut plan);
     calendar::read(&tables.rows, &mut plan);
     attributes::read(&tables.rows, &mut plan);

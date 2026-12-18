@@ -1,0 +1,164 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//! Koha's acquisitions letters as the library's notice texts through the real store
+//! (docs/specs/migration/koha-cutover.md, item 9d).
+#![expect(
+    clippy::unwrap_used,
+    clippy::panic,
+    reason = "integration test: helper functions fail the test on error"
+)]
+
+use elzevir_app::circulation_rules::{CirculationCommand, CirculationOutput, RuleBook};
+use elzevir_app::commands::{WriteCommand, WriteOutput};
+use elzevir_app::koha_migration::{KohaPlan, LetterLeftOut, plan};
+use elzevir_domain::notice_text::{NoticeText, NoticeTextKind};
+use elzevir_domain::suggestion::SuggestionDecision;
+use elzevir_store::{ElzevirHandler, ElzevirStore, StoreConfig};
+use jiff::civil::date;
+use jiff::tz::TimeZone;
+
+/// Koha's `letter` with fictitious texts: two that translate, and one row for each reason
+/// a letter stays behind. The circulation row is not read at all.
+const LETTERS: &str = "\
+CREATE TABLE `letter` (`id` int(11) NOT NULL AUTO_INCREMENT, `module` varchar(20) NOT NULL DEFAULT '', `code` varchar(20) NOT NULL DEFAULT '', `branchcode` varchar(10) NOT NULL DEFAULT '', `name` varchar(100) NOT NULL DEFAULT '', `is_html` tinyint(1) DEFAULT 0, `title` mediumtext NOT NULL, `content` mediumtext DEFAULT NULL, `message_transport_type` varchar(20) NOT NULL DEFAULT 'email', `lang` varchar(25) NOT NULL DEFAULT 'default', `updated_on` timestamp NOT NULL DEFAULT current_timestamp(), `style` mediumtext DEFAULT NULL, PRIMARY KEY (`id`));
+INSERT INTO `letter` VALUES \
+(1,'suggestions','ACCEPTED','','Aceita',0,'Sugestão aceita: [% suggestion.title %]','Olá [% borrower.firstname %] [% borrower.surname %],\\n\\n[% suggestion.title %] será comprado.\\n\\n[% branch.branchname %]','email','default','2026-01-02 10:00:00',NULL),\
+(2,'orderacquisition','ACQORDER','','Pedido',0,'Pedido <<aqbasket.basketname>>','Prezados de <<aqbooksellers.name>>,\\n<order>Título: <<biblio.title>></order>\\nObrigado.','email','default','2026-01-02 10:00:00',NULL),\
+(3,'claimacquisition','ACQCLAIM','','Reclamação',1,'Atraso','<p><<aqbooksellers.name>></p>','email','default','2026-01-02 10:00:00',NULL),\
+(4,'suggestions','TO_PROCESS','','A tratar',0,'Sugestão','Uma sugestão espera.','email','default','2026-01-02 10:00:00',NULL),\
+(5,'suggestions','REJECTED','B1','Recusada',0,'Recusada','Recusada.','email','default','2026-01-02 10:00:00',NULL),\
+(6,'suggestions','ORDERED','','Pedida',0,'Pedida','Pedida.','sms','default','2026-01-02 10:00:00',NULL),\
+(7,'suggestions','AVAILABLE','','Disponível',0,'Chegou','Escreva para [% branch.branchemail %].','email','default','2026-01-02 10:00:00',NULL),\
+(8,'circulation','ODUE','','Atraso',0,'Atraso','Devolva.','email','default','2026-01-02 10:00:00',NULL);
+";
+
+const PATRONS: &str = include_str!("../../elzevir-app/tests/data/koha-patrons.sql");
+
+const ACCEPTED: NoticeTextKind = NoticeTextKind::Suggestion(SuggestionDecision::Accepted);
+
+fn the_plan() -> KohaPlan {
+    let dump = format!("{PATRONS}\n{LETTERS}");
+    plan(
+        dump.as_bytes(),
+        date(2026, 12, 18),
+        &TimeZone::get("America/Sao_Paulo").unwrap(),
+    )
+    .unwrap()
+}
+
+fn text(subject: &str, body: &str) -> NoticeText {
+    NoticeText {
+        subject: subject.to_owned(),
+        body: body.to_owned(),
+    }
+}
+
+fn switch(store: &ElzevirStore, plan: &KohaPlan) -> (Vec<NoticeTextKind>, Vec<NoticeTextKind>) {
+    let texts = plan
+        .letters_plan()
+        .texts
+        .into_iter()
+        .map(|(_, kind, text)| (kind, text))
+        .collect();
+    let answer = store
+        .submit(WriteCommand::Circulation(
+            CirculationCommand::MigrateKohaNoticeTexts(texts),
+        ))
+        .unwrap()
+        .wait()
+        .unwrap();
+    let WriteOutput::Circulation(CirculationOutput::NoticeTextsSwitched { set, kept }) = answer
+    else {
+        panic!("{answer:?}");
+    };
+    (set, kept)
+}
+
+fn texts(store: &ElzevirStore) -> Vec<(NoticeTextKind, NoticeText)> {
+    store.notice_rules().unwrap().texts
+}
+
+#[test]
+fn the_letters_that_translate_become_texts_and_the_library_s_own_stay() {
+    let plan = the_plan();
+    let planned = plan.letters_plan();
+    let left: Vec<(u64, &str, LetterLeftOut)> = planned
+        .left
+        .iter()
+        .map(|(id, _, code, why)| (*id, code.as_str(), why.clone()))
+        .collect();
+    assert_eq!(
+        left,
+        [
+            (3, "ACQCLAIM", LetterLeftOut::Html),
+            (4, "TO_PROCESS", LetterLeftOut::NoNotice),
+            (5, "REJECTED", LetterLeftOut::Branch),
+            (6, "ORDERED", LetterLeftOut::Transport),
+            (
+                7,
+                "AVAILABLE",
+                LetterLeftOut::Markup("[% branch.branchemail %]".to_owned())
+            ),
+        ]
+    );
+    let dir = tempfile::tempdir().unwrap();
+    let store = ElzevirStore::open(
+        &dir.path().join("elzevir.db"),
+        &StoreConfig::default(),
+        ElzevirHandler,
+    )
+    .unwrap();
+    // The library wrote its own order text before the switch: it stays.
+    let own = text("Nosso pedido {basket}", "Para {vendor}:\n{lines}");
+    store
+        .submit(WriteCommand::Circulation(
+            CirculationCommand::SetNoticeText {
+                kind: NoticeTextKind::Order,
+                text: Some(own.clone()),
+            },
+        ))
+        .unwrap()
+        .wait()
+        .unwrap();
+
+    assert_eq!(
+        switch(&store, &plan),
+        (vec![ACCEPTED], vec![NoticeTextKind::Order])
+    );
+    let accepted = text(
+        "Sugestão aceita: {title}",
+        "Olá {name},\n\n{title} será comprado.\n\n{library}",
+    );
+    let mut expected = vec![(ACCEPTED, accepted), (NoticeTextKind::Order, own)];
+    expected.sort_by_key(|(kind, _)| *kind);
+    assert_eq!(texts(&store), expected);
+
+    // Again: every text is the library's now, and nothing changes.
+    assert_eq!(
+        switch(&store, &plan),
+        (vec![], vec![ACCEPTED, NoticeTextKind::Order])
+    );
+    assert_eq!(texts(&store), expected);
+}
+
+#[test]
+fn an_order_letter_brings_its_lines_block_when_the_library_has_no_text() {
+    let plan = the_plan();
+    let dir = tempfile::tempdir().unwrap();
+    let store = ElzevirStore::open(
+        &dir.path().join("elzevir.db"),
+        &StoreConfig::default(),
+        ElzevirHandler,
+    )
+    .unwrap();
+    assert_eq!(
+        switch(&store, &plan),
+        (vec![ACCEPTED, NoticeTextKind::Order], vec![])
+    );
+    assert!(texts(&store).contains(&(
+        NoticeTextKind::Order,
+        text(
+            "Pedido {basket}",
+            "Prezados de {vendor},\n{lines}\nObrigado."
+        ),
+    )));
+}

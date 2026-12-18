@@ -79,6 +79,9 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &CirculationCommand) -> Applied {
         CirculationCommand::SetNoticeText { kind, text } => {
             crate::notices::set_text(tx.connection(), *kind, text.clone())
         }
+        CirculationCommand::MigrateKohaNoticeTexts(texts) => {
+            crate::notices::migrate_koha_texts(tx.connection(), texts)
+        }
         CirculationCommand::ReadTelegram {
             changes,
             next_update,
