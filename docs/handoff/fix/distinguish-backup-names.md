@@ -12,9 +12,11 @@ The baseline executable hid NORTE and SUL in both languages. Added two failing t
 
 The failures in 8bc4b2cb9 now pass. Cached labels by list width and listing, expanded duplicates and kept one scene rectangle per item. All 88 panel tests and panel Clippy passed, including Unicode and control handling.
 
+The terminal exercise on 5e347483b selected SUL by clicking the continuation row and by keyboard. Full restore, sign-in and restart passed separately. The captures showed a word split near the edge, so prefer nearby spaces. The Linux CI job on 8930af167 failed to reach GitHub in checkout, before invoking tests.
+
 ## Next
 
-Run local terminal and workspace checks.
+Check the final wrap, local OpenSSH and workspace tests.
 
 ## Decisions
 

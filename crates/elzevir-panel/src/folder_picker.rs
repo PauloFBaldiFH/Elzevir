@@ -21,19 +21,28 @@ struct EntryLabel {
 impl EntryLabel {
     fn expanded(name: &str, width: u16) -> Self {
         use ratatui::{style::Style, text::Span};
-        let span = Span::raw(text(name));
+        let width = usize::from(width);
         let mut shown = String::new();
         let mut height = 1;
         let mut used = 0;
-        for grapheme in span.styled_graphemes(Style::default()) {
-            let cells = Span::raw(grapheme.symbol).width();
-            if used > 0 && used + cells > usize::from(width) {
-                shown.push_str("\n    ");
-                height += 1;
-                used = 0;
+        let span = Span::raw(text(name));
+        let symbols: Vec<_> = span
+            .styled_graphemes(Style::default())
+            .map(|g| (g.symbol, Span::raw(g.symbol).width()))
+            .collect();
+        for word in symbols.split_inclusive(|&(symbol, _)| symbol == " ") {
+            // Limit unused space so even a long unbroken name fits a compact list.
+            let word_width: usize = word.iter().map(|(_, cells)| cells).sum();
+            let wrap_word = used >= width - width / 5 && used + word_width > width;
+            for (i, &(symbol, cells)) in word.iter().enumerate() {
+                if used > 0 && ((i == 0 && wrap_word) || used + cells > width) {
+                    shown.push_str("\n    ");
+                    height += 1;
+                    used = 0;
+                }
+                shown.push_str(symbol);
+                used += cells;
             }
-            shown.push_str(grapheme.symbol);
-            used += cells;
         }
         Self { shown, height }
     }
@@ -575,6 +584,13 @@ mod tests {
             .map(|row| row.iter().map(ratatui::buffer::Cell::symbol).collect())
             .collect();
         (rows, scene)
+    }
+
+    #[test]
+    fn expanded_names_prefer_a_nearby_space_and_keep_repeated_spaces() {
+        let label = EntryLabel::expanded("Acervo  regional", 10);
+        assert_eq!(label.shown, "Acervo  \n    regional");
+        assert_eq!(label.height, 2);
     }
 
     #[test]

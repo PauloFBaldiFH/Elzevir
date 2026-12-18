@@ -66,7 +66,8 @@ Keep the impact and confirmation visible in compact reviews.
 
 In the local picker, compare the labels at the current list width before
 drawing the visible rows. If multiple entries would share an abbreviated
-label, show their full sanitized names across lines. Each name remains one
+label, show their full sanitized names across lines. Prefer a nearby space
+when breaking a line and keep graphemes intact. Each name remains one
 click target and one step with the arrow keys. Keep the selected entry in
 view after scrolling or resizing. Leave distinct labels on one line and
 keep the review and replacement safeguards unchanged.
