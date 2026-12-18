@@ -328,4 +328,32 @@ fn a_mixed_rehearsal_counts_the_patron_member() {
         })
     };
     assert!(rehearse(&recipe, clean).unwrap().offerable());
+
+    // A wholly blank patron row is counted as blank, as on a set captured
+    // for patrons, and is no blank key; a row with data and no key still
+    // blocks the recipe (Paulo, 2026-12-18).
+    let with_blank = |member: usize| -> Result<Vec<Result<Vec<String>, ()>>, ()> {
+        Ok(match member {
+            1 => vec![
+                Ok(vec!["Título".to_owned(), "Código".to_owned()]),
+                Ok(vec!["Um livro".to_owned(), "1".to_owned()]),
+            ],
+            _ => rows().into_iter().take(4).collect(),
+        })
+    };
+    let report = rehearse(&recipe, with_blank).unwrap();
+    assert_eq!(report.patrons.as_ref().unwrap().blank, 1);
+    assert!(report.keys.iter().all(|key| key.blank == 0));
+    assert!(report.offerable());
+    let without_key = |member: usize| -> Result<Vec<Result<Vec<String>, ()>>, ()> {
+        let mut found = with_blank(member)?;
+        if member != 1 {
+            found.pop();
+            found.push(Ok(row(["", "C-109", "Prado Exemplo", "", "", "A"])));
+        }
+        Ok(found)
+    };
+    let report = rehearse(&recipe, without_key).unwrap();
+    assert_eq!(report.keys.iter().map(|key| key.blank).sum::<u64>(), 1);
+    assert!(!report.offerable());
 }

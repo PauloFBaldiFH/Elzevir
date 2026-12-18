@@ -656,7 +656,18 @@ impl<'r> Scan<'r> {
             if cells.len() != self.columns.len() {
                 return Err(self.refused(row));
             }
-            self.count_keys(&cells, budget)?;
+            // A wholly blank row of the patron member is counted as blank, as
+            // on a set captured for patrons; it is no blank key (spec
+            // `import-recipe.md`, "Writing patrons", point 5).
+            let blank_patron = patron.is_some()
+                && self
+                    .columns
+                    .iter()
+                    .zip(&cells)
+                    .all(|(column, cell)| present(column, cell).is_none());
+            if !blank_patron {
+                self.count_keys(&cells, budget)?;
+            }
             links::observe(link_plans, self.number, row, self.columns, &cells, budget)?;
             if let Some(subject) = &mut subject {
                 observe(subject.report, row, self.columns, &cells, subject.mapping);

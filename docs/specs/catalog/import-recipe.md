@@ -683,7 +683,10 @@ the patrons of one member through the writer of
    the patron member, the counts of rows, valid rows and refused rows by
    reason, and the first refused row's number and reason. It never returns
    a cell, a header of a column whose decision is a patron target, or a
-   value of a map. A refused row makes the recipe not offerable. The
+   value of a map. A refused row makes the recipe not offerable. A row
+   whose cells are all missing is counted as blank and is not checked; on a
+   mixed set it is no blank key either, so it does not block the recipe
+   (Paulo, 2026-12-18). A row with data and no key is still refused. The
    personal data rule of "Keeping preserved cells and lineage" does not
    read the patron member.
 
