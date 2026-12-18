@@ -639,6 +639,11 @@ impl KohaPlan {
     }
 }
 
+/// An amount Koha wrote with up to six decimals, in millionths; none when unreadable.
+pub(crate) fn koha_millionths(text: &str) -> Option<i64> {
+    budgets::millionths(text, i64::MAX)
+}
+
 /// [`plan_with`] for a Brazilian library without a default area code.
 ///
 /// # Errors

@@ -1123,4 +1123,71 @@ fn koha_rows_after_the_last_step_come_as_koha_left_them() {
     ] {
         assert!(check.unexplained.is_empty(), "{check:?}");
     }
+    fund_amounts_are_koha_s(&plan, &footprint, &koha[&18]["fund"]);
+}
+
+/// koha-verification.md, item 30: the dump's rows summed as `GetBudgetHierarchy` does give
+/// the figures Koha's functions gave after the last step, and the Elzevir's equal them,
+/// with tax and without, exact and to the cent.
+fn fund_amounts_are_koha_s(
+    plan: &KohaPlan,
+    footprint: &koha_verify::Footprint,
+    recorded: &[String],
+) {
+    let fund_names = &names(AFTER)["fund"];
+    let mut figures = Vec::new();
+    for include_tax in [false, true] {
+        let values = FundValues {
+            include_tax,
+            rounding: PriceRounding::Exact,
+        };
+        let by_number = koha_verify::koha_fund_figures(plan, values);
+        for code in ["A", "A1", "B"] {
+            let (_, found) = by_number
+                .iter()
+                .find(|(number, _)| fund_names[*number] == code)
+                .unwrap();
+            figures.push(
+                [
+                    code.to_owned(),
+                    u8::from(include_tax).to_string(),
+                    decimal(found.ordered),
+                    decimal(found.spent),
+                    decimal(found.total_ordered),
+                    decimal(found.total_spent),
+                ]
+                .join("\t"),
+            );
+        }
+        for rounding in [PriceRounding::Exact, PriceRounding::NearestCent] {
+            let values = FundValues {
+                include_tax,
+                rounding,
+            };
+            let check = koha_verify::fund_amounts(plan, footprint, values, values);
+            assert_eq!(check.arrived, plan.funds.len());
+            assert!(check.unexplained.is_empty(), "{check:?}");
+        }
+    }
+    assert_eq!(figures, recorded);
+    // The Elzevir summing with other settings than Koha's is a difference, with both
+    // amounts.
+    let koha_values = FundValues {
+        include_tax: true,
+        rounding: PriceRounding::Exact,
+    };
+    let other = FundValues {
+        include_tax: false,
+        ..koha_values
+    };
+    let check = koha_verify::fund_amounts(plan, footprint, koha_values, other);
+    let a1 = fund_names
+        .iter()
+        .find(|(_, name)| *name == "A1")
+        .map(|(number, _)| number.to_string())
+        .unwrap();
+    assert!(check.unexplained.contains(&(
+        a1,
+        koha_verify::Unexplained::Amount("spent", 65_177_600, 57_980_000)
+    )));
 }
