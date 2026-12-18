@@ -233,6 +233,8 @@ pub struct RecipeView {
     pub item_targets: Vec<String>,
     /// The recipe's link mappings, in order.
     pub links: Vec<RecipeLinkView>,
+    /// The patron member of a mixed set, when the recipe maps one.
+    pub patrons: Option<PatronPartView>,
 }
 
 /// A refused link row: its 1-based member, its logical row, counting the
@@ -326,6 +328,8 @@ pub struct RecipeWriteView {
     /// Per link mapping: its 1-based place, the translated key of its role
     /// and the links the page's titles carry for it.
     pub links: Vec<(usize, &'static str, u64)>,
+    /// Whether the recipe maps patrons, written after the catalog pages.
+    pub patrons: bool,
 }
 
 /// The Items part of one page review.
@@ -362,6 +366,12 @@ impl RecipeWriteView {
     pub fn more(&self) -> bool {
         self.written.is_some() && self.committed < self.total
     }
+
+    /// Whether the last catalog page is written and patron pages follow.
+    #[must_use]
+    pub fn patrons_next(&self) -> bool {
+        self.patrons && self.written.is_some() && self.committed >= self.total
+    }
 }
 
 /// How a patron recipe picks the branch or the category of each row.
@@ -375,22 +385,10 @@ pub enum PatronChoiceView {
     Mapped(usize, usize),
 }
 
-/// A recipe captured for patrons, rehearsed against its source set (spec
+/// The patron member of a recipe and what its rehearsal counted (spec
 /// `import-recipe.md`, "Writing patrons", point 12). It holds counts and
 /// decisions, never a cell or a value of a map.
-pub struct PatronRecipeView {
-    /// Root of the class routes, for the forms and navigation.
-    pub root: String,
-    /// Batch ID.
-    pub batch: String,
-    /// Reviewed revision.
-    pub revision: u64,
-    /// Digest of the canonical recipe.
-    pub sha256: String,
-    /// Whether every decision is made.
-    pub complete: bool,
-    /// Whether its patron pages may be written.
-    pub offerable: bool,
+pub struct PatronPartView {
     /// 1-based patron member.
     pub member: usize,
     /// Source system of the external ids, once chosen.
@@ -405,22 +403,40 @@ pub struct PatronRecipeView {
     pub decisions: Vec<(usize, String)>,
     /// Decisions a column can take, for the form's suggestions.
     pub targets: Vec<&'static str>,
-    /// Translated row count keys and totals.
+    /// Translated row count keys and totals; empty when nothing was counted.
     pub counts: Vec<(&'static str, u64)>,
     /// Translated refusal reason keys and the rows refused for each.
     pub reasons: Vec<(&'static str, u64)>,
     /// First refused logical row and the translated key of its reason.
     pub first_refused: Option<(u64, &'static str)>,
+}
+
+/// A recipe captured for patrons, rehearsed against its source set.
+pub struct PatronRecipeView {
+    /// Root of the class routes, for the forms and navigation.
+    pub root: String,
+    /// Batch ID.
+    pub batch: String,
+    /// Reviewed revision.
+    pub revision: u64,
+    /// Digest of the canonical recipe.
+    pub sha256: String,
+    /// Whether every decision is made.
+    pub complete: bool,
+    /// Whether its patron pages may be written.
+    pub offerable: bool,
+    /// The patron member and its counts.
+    pub part: PatronPartView,
     /// Canonical recipe, editable and sent back for a new rehearsal.
     pub canonical: String,
 }
 
 /// The review of one patron page before it is written, or after.
 pub struct PatronWriteView {
-    /// Root of the class routes, for the forms and navigation.
-    pub root: String,
-    /// Batch ID.
-    pub batch: String,
+    /// Page of the source set, for navigation.
+    pub back: String,
+    /// Route that reviews and writes the patron pages.
+    pub action: String,
     /// Reviewed revision.
     pub revision: u64,
     /// Canonical recipe, sent back with every confirmation.

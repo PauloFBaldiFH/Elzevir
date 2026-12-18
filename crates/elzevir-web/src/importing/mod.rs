@@ -346,6 +346,10 @@ pub(crate) fn routes() -> Router<AppState> {
             post(recipes::write).layer(DefaultBodyLimit::max(1024 * 1024)),
         )
         .route(
+            "/equipe/acervo/importar/{id}/receita/leitores",
+            post(recipe_patrons::mixed_write).layer(DefaultBodyLimit::max(1024 * 1024)),
+        )
+        .route(
             "/equipe/acervo/importar/{id}/inspecionar",
             post(inspection::preview).layer(DefaultBodyLimit::max(256 * 1024)),
         )

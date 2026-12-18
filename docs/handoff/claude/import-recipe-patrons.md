@@ -52,13 +52,17 @@ reviewed pages with tests.
   `crates/elzevir/tests/staff_import/recipe_patrons.rs` (branch
   `claude/import-recipe-patrons-staff`, stacked on the blank branch).
 
+- Staff patron-only screen: PR #1181 (branch
+  `claude/import-recipe-patrons-staff`).
+- Staff, mixed set: the recipe page shows the patron part, posts its
+  decisions as `patron-target-N`, and the last catalog page offers the
+  patron pages at `/equipe/acervo/importar/{id}/receita/leitores` (branch
+  `claude/import-recipe-patrons-mixed`).
+
 ## Next
 
-1. Staff, mixed set: the "Patrons" part and write step on the catalog
-   recipe page after the catalog pages, only for an operator with the
-   patrons permission (spec point 12, second half).
-2. Thesaurus version 2 proposals (spec point 13).
-3. Delete this file in the last pull request of the chain.
+1. Thesaurus version 2 proposals (spec point 13).
+2. Delete this file in the last pull request of the chain.
 
 ## Decisions
 

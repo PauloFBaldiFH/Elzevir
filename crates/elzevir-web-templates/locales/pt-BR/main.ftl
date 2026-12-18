@@ -2516,6 +2516,7 @@ import-recipe-patrons-rows = Linhas
 import-recipe-patrons-reasons = Linhas recusadas por motivo
 import-recipe-patrons-write = Gravar leitores
 import-recipe-patrons-write-help = Grava os leitores em páginas de 1.024 linhas. Cada página mostra o que vai fazer e só é gravada quando você confirma. Leitores já cadastrados nunca são alterados, e as linhas recusadas são puladas.
+import-recipe-patrons-after-catalog = As páginas de leitores vêm depois que todas as páginas do catálogo forem gravadas. Cada página mostra o que vai fazer e só é gravada quando você confirma; leitores já cadastrados nunca são alterados.
 import-recipe-patrons-written = Página de leitores gravada
 import-recipe-patrons-created = Leitores criados
 import-recipe-patrons-new = Leitores novos
