@@ -11,6 +11,8 @@ tests.
 ## Done
 
 - Branch created from `claude/import-oclc-target` (PR 1222).
+- Steps 1 to 4 implemented in the WIP commit after 6fbe0281b; app lib,
+  `import_evidence`, `import_fields` and `import_detector_rates` pass.
 
 ## Next
 

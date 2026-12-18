@@ -288,6 +288,18 @@ fn an_ean_is_written_as_given_and_found_by_that_spelling() {
     );
 }
 
+#[test]
+fn an_oclc_number_is_written_as_given_and_found_by_that_spelling() {
+    // A prefixed OCLC number and a bare one: both are stored as the source
+    // gives them, under their own kind (Paulo, 2026-12-18).
+    written_as_given(
+        "id,titulo,oclc\n1,Atlas,(OCoLC)ocm00012345\n2,Mapa,67890\n",
+        "Instance.catalog.oclc",
+        8,
+        &[("(OCoLC)ocm00012345", "Atlas"), ("67890", "Mapa")],
+    );
+}
+
 /// Write two rows to an identifier destination that stores values as
 /// given, then check the stored spellings (`expected` in value order) and
 /// that search finds each title by its spelling. The scheme is never a
