@@ -94,6 +94,24 @@ struct PreparedRestore {
 }
 const RECOVERED_CHANGED: &str = "The recovered file has a different archive ID.";
 
+fn restore_notice(error: &crate::backup_archive::ReadError) -> &'static str {
+    use crate::backup_archive::ReadError;
+    match error {
+        ReadError::Source(_) => "restore-input-unavailable",
+        ReadError::Temporary(_) => "restore-temp-unavailable",
+        ReadError::Space => "restore-temp-full",
+        ReadError::Newer => "restore-newer",
+        ReadError::Checksum(_) => "restore-checksum",
+        ReadError::Other(detail) => match detail.as_str() {
+            crate::backup_archive::INVALID_KEY => "restore-invalid-key",
+            crate::backup_archive::PRIVATE_KEY_REQUIRED => "restore-private-key",
+            crate::backup_archive::KEY_REFUSED => "restore-refused-key",
+            RECOVERED_CHANGED => "storage-recovered-changed",
+            _ => "restore-invalid",
+        },
+    }
+}
+
 struct Collector {
     restore: Option<PreparedRestore>,
     personal_restore_job: Option<String>,
@@ -528,6 +546,13 @@ impl Collector {
         }
         if let ObservationRequest::Operate(operation) = request {
             self.webdav_setup = None;
+            if let elzevir_panel::Operation::Restore { input, key } = operation {
+                self.operation_result = Some(match self.validate_restore(input, key) {
+                    Ok(()) => "restore-ready",
+                    Err(error) => restore_notice(&error),
+                });
+                return;
+            }
             if matches!(operation, elzevir_panel::Operation::BackupNow { .. }) {
                 self.manual_job = None;
                 self.manual_export_refused = false;
@@ -543,18 +568,6 @@ impl Collector {
                 Err(_) if matches!(operation, elzevir_panel::Operation::Settings { .. }) => {
                     "settings-invalid"
                 }
-                Ok(()) if matches!(operation, elzevir_panel::Operation::Restore { .. }) => {
-                    "restore-ready"
-                }
-                Err(error) if matches!(operation, elzevir_panel::Operation::Restore { .. }) => {
-                    match error.as_str() {
-                        crate::backup_archive::INVALID_KEY => "restore-invalid-key",
-                        crate::backup_archive::PRIVATE_KEY_REQUIRED => "restore-private-key",
-                        crate::backup_archive::KEY_REFUSED => "restore-refused-key",
-                        RECOVERED_CHANGED => "storage-recovered-changed",
-                        _ => "restore-invalid",
-                    }
-                }
                 Err(_) if matches!(operation, elzevir_panel::Operation::ApplyRestore(_)) => {
                     "restore-stale"
                 }
@@ -565,10 +578,15 @@ impl Collector {
         }
     }
 
-    fn validate_restore(&mut self, input: &str, key: &str) -> Result<(), String> {
+    fn validate_restore(
+        &mut self,
+        input: &str,
+        key: &str,
+    ) -> Result<(), crate::backup_archive::ReadError> {
         self.restore = None;
         let selected = Path::new(input);
-        let input = crate::installation::absolute(selected)?;
+        let input = crate::installation::absolute(selected)
+            .map_err(crate::backup_archive::ReadError::Source)?;
         let key = if key.is_empty() {
             PathBuf::new()
         } else {
@@ -697,9 +715,6 @@ impl Collector {
                 Path::new(output),
                 identity.to_string().expose_secret().as_bytes(),
             );
-        }
-        if let Operation::Restore { input, key } = operation {
-            return self.validate_restore(input, key);
         }
         if let Operation::ApplyRestore(review) = operation {
             let prepared = self

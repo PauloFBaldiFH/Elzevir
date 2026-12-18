@@ -122,7 +122,7 @@ pub(crate) fn regular(path: &Path) -> Result<u64, String> {
     Ok(metadata.len())
 }
 
-pub(crate) fn write_new(path: &Path, bytes: &[u8]) -> Result<(), String> {
+fn create_private(path: &Path) -> std::io::Result<std::fs::File> {
     let mut options = std::fs::OpenOptions::new();
     options.write(true).create_new(true);
     #[cfg(unix)]
@@ -130,9 +130,11 @@ pub(crate) fn write_new(path: &Path, bytes: &[u8]) -> Result<(), String> {
         use std::os::unix::fs::OpenOptionsExt;
         options.mode(0o600);
     }
-    let mut file = options
-        .open(path)
-        .map_err(|_| "destination must be new and writable")?;
+    options.open(path)
+}
+
+pub(crate) fn write_new(path: &Path, bytes: &[u8]) -> Result<(), String> {
+    let mut file = create_private(path).map_err(|_| "destination must be new and writable")?;
     file.write_all(bytes)
         .and_then(|()| file.sync_all())
         .map_err(|_| "cannot publish file".to_owned())
@@ -667,7 +669,60 @@ pub(crate) fn extract_full(input: &Path, key_file: &Path) -> Result<Extracted, S
     }
     Ok(extracted)
 }
-pub(crate) fn extract(input: &Path, key_file: &Path) -> Result<Extracted, String> {
+/// Keep detailed CLI errors separate from the categories safe to show in the panel.
+#[derive(Debug, thiserror::Error)]
+pub(crate) enum ReadError {
+    #[error("{0}")]
+    Source(String),
+    #[error("{0}")]
+    Temporary(&'static str),
+    #[error("insufficient restore space")]
+    Space,
+    #[error("unsupported backup schema")]
+    Newer,
+    #[error("backup checksum mismatch for {0}")]
+    Checksum(String),
+    #[error("{0}")]
+    Other(String),
+}
+
+impl ReadError {
+    fn temporary(error: std::io::Error, detail: &'static str) -> Self {
+        use std::io::ErrorKind;
+        match error.kind() {
+            ErrorKind::StorageFull | ErrorKind::QuotaExceeded => Self::Space,
+            _ => Self::Temporary(detail),
+        }
+    }
+}
+
+impl From<String> for ReadError {
+    fn from(message: String) -> Self {
+        Self::Other(message)
+    }
+}
+
+impl From<&str> for ReadError {
+    fn from(message: &str) -> Self {
+        Self::Other(message.into())
+    }
+}
+
+impl From<ReadError> for String {
+    fn from(error: ReadError) -> Self {
+        error.to_string()
+    }
+}
+
+fn check_scratch_space(available: std::io::Result<u64>, bytes: u64) -> Result<(), ReadError> {
+    let free = available.map_err(|e| ReadError::temporary(e, "cannot inspect restore space"))?;
+    if free < bytes.saturating_add(16 * 1024 * 1024) {
+        return Err(ReadError::Space);
+    }
+    Ok(())
+}
+
+pub(crate) fn extract(input: &Path, key_file: &Path) -> Result<Extracted, ReadError> {
     read_archive(
         input,
         key_file,
@@ -724,7 +779,7 @@ fn archive_reader(
     unencrypted: bool,
     key_file: &Path,
     control: &Control,
-) -> Result<Box<dyn Read>, String> {
+) -> Result<Box<dyn Read>, ReadError> {
     let source = Controlled {
         source: file,
         control: std::sync::Arc::clone(control),
@@ -733,7 +788,7 @@ fn archive_reader(
     let reader: Box<dyn Read> = if unencrypted {
         if !source
             .fill_buf()
-            .map_err(|_| "backup unavailable")?
+            .map_err(|_| ReadError::Source("backup unavailable".into()))?
             .starts_with(&[0x28, 0xb5, 0x2f, 0xfd])
         {
             return Err("invalid Zstandard frame".into());
@@ -763,12 +818,13 @@ fn read_archive(
     control: Control,
     scratch: Option<&Path>,
     object_output: ObjectOutput,
-) -> Result<Extracted, String> {
+) -> Result<Extracted, ReadError> {
     check(&control)?;
-    if regular(input)? > MAX_DB {
-        return Err("backup exceeds input limit".to_owned());
+    if regular(input).map_err(ReadError::Source)? > MAX_DB {
+        return Err("backup exceeds input limit".into());
     }
-    let file = std::fs::File::open(input).map_err(|_| "backup unavailable")?;
+    let file =
+        std::fs::File::open(input).map_err(|_| ReadError::Source("backup unavailable".into()))?;
     read_open_archive(
         file,
         elzevir_panel::BackupFormat::from_path(input),
@@ -786,7 +842,7 @@ fn read_open_archive(
     control: Control,
     scratch: Option<&Path>,
     object_output: ObjectOutput,
-) -> Result<Extracted, String> {
+) -> Result<Extracted, ReadError> {
     check(&control)?;
     let unencrypted = format == elzevir_panel::BackupFormat::Zstandard;
     let reader = archive_reader(file, unencrypted, key_file, &control)?;
@@ -809,11 +865,12 @@ fn read_open_archive(
             .iter()
             .any(|entry| entry.name.starts_with("secrets/"))
     {
-        return Err("unencrypted backups cannot contain secret files".to_owned());
+        return Err("unencrypted backups cannot contain secret files".into());
     }
     let directory = match scratch {
         Some(directory) => private_scratch(directory)?,
-        None => crate::private_temp::directory().map_err(|_| "cannot prepare restore")?,
+        None => crate::private_temp::directory()
+            .map_err(|e| ReadError::temporary(e, "cannot prepare restore"))?,
     };
     let scratch_bytes = if object_output == ObjectOutput::Extract {
         total
@@ -825,11 +882,7 @@ fn read_open_archive(
             .map(|e| e.bytes)
             .sum()
     };
-    if fs4::available_space(directory.path()).map_err(|_| "cannot inspect restore space")?
-        < scratch_bytes.saturating_add(16 * 1024 * 1024)
-    {
-        return Err("insufficient restore space".to_owned());
-    }
+    check_scratch_space(fs4::available_space(directory.path()), scratch_bytes)?;
     let mut found = BTreeSet::new();
     for entry in entries {
         let entry = entry.map_err(|_| "invalid backup entry")?;
@@ -846,12 +899,12 @@ fn read_open_archive(
             || entry.size() != expected.bytes
             || !found.insert(name)
         {
-            return Err("invalid backup entry".to_owned());
+            return Err("invalid backup entry".into());
         }
         verify_entry(entry, expected, directory.path(), object_output, &control)?;
     }
     if found.len() != declared.len() {
-        return Err("incomplete backup".to_owned());
+        return Err("incomplete backup".into());
     }
     authenticate_tail(archive.into_inner())?;
     if !reader
@@ -859,7 +912,7 @@ fn read_open_archive(
         .map_err(|_| "backup authentication failed")?
         .is_empty()
     {
-        return Err("unexpected compressed tail".to_owned());
+        return Err("unexpected compressed tail".into());
     }
     verify_database(
         &directory.path().join("database.sqlite"),
@@ -882,7 +935,7 @@ fn verify_entry(
     directory: &Path,
     object_output: ObjectOutput,
     control: &Control,
-) -> Result<(), String> {
+) -> Result<(), ReadError> {
     let name = &expected.name;
     let (size_ok, digest) = if object_output == ObjectOutput::Verify && expected.object().is_some()
     {
@@ -892,19 +945,20 @@ fn verify_entry(
     } else {
         let path = directory.join(name);
         if name.starts_with("secrets/") && !directory.join("secrets").exists() {
-            std::fs::create_dir(directory.join("secrets")).map_err(|_| "cannot prepare secrets")?;
+            std::fs::create_dir(directory.join("secrets"))
+                .map_err(|e| ReadError::temporary(e, "cannot prepare secrets"))?;
         }
-        write_new(&path, &[])?;
-        let mut output = std::fs::OpenOptions::new()
-            .write(true)
-            .open(&path)
-            .map_err(|_| "cannot extract backup entry")?;
-        let copied =
-            std::io::copy(&mut entry, &mut output).map_err(|_| "cannot extract backup entry")?;
+        let mut output = create_private(&path)
+            .map_err(|e| ReadError::temporary(e, "destination must be new and writable"))?;
+        // A copy can also fail on the input side. Only classify definite capacity errors.
+        let copied = std::io::copy(&mut entry, &mut output).map_err(|e| match e.kind() {
+            std::io::ErrorKind::StorageFull | std::io::ErrorKind::QuotaExceeded => ReadError::Space,
+            _ => ReadError::from("cannot extract backup entry"),
+        })?;
         (copied == expected.bytes, hash(&path, control)?)
     };
     if !size_ok || digest != expected.sha256 {
-        return Err(format!("backup checksum mismatch for {name}"));
+        return Err(ReadError::Checksum(name.clone()));
     }
     Ok(())
 }
@@ -992,12 +1046,14 @@ fn verify_inventory(image: &Path, manifest: &Manifest) -> Result<(), String> {
     Ok(())
 }
 
-fn validate_manifest(manifest: &Manifest) -> Result<(BTreeMap<&str, &Entry>, u64), String> {
+fn validate_manifest(manifest: &Manifest) -> Result<(BTreeMap<&str, &Entry>, u64), ReadError> {
+    if manifest.schema > 3 || manifest.database_schema > elzevir_store::supported_schema_version() {
+        return Err(ReadError::Newer);
+    }
     if manifest.database_schema < 1
-        || !matches!(manifest.schema, 1..=3)
+        || manifest.schema == 0
         || (manifest.schema != 2 && manifest.scope != elzevir_panel::BackupScope::Full)
         || manifest.entries.len() > 32 + MAX_OBJECTS
-        || manifest.database_schema > elzevir_store::supported_schema_version()
     {
         return Err("unsupported backup schema".into());
     }
@@ -1045,7 +1101,7 @@ fn validate_manifest(manifest: &Manifest) -> Result<(BTreeMap<&str, &Entry>, u64
         || manifest.created_at.parse::<jiff::Timestamp>().is_err()
         || manifest.version.len() > 128
     {
-        return Err("invalid backup manifest".to_owned());
+        return Err("invalid backup manifest".into());
     }
     Ok((names, total))
 }
@@ -1077,6 +1133,27 @@ impl<R: Read> Read for HeaderLimit<R> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn restore_space_accounts_for_the_margin_and_distinguishes_io_failures() {
+        use std::io::ErrorKind;
+        let margin = 16 * 1024 * 1024;
+        check_scratch_space(Ok(margin + 4), 4).unwrap();
+        assert!(matches!(
+            check_scratch_space(Ok(margin + 3), 4),
+            Err(ReadError::Space)
+        ));
+        assert!(matches!(
+            check_scratch_space(Err(ErrorKind::PermissionDenied.into()), 4),
+            Err(ReadError::Temporary(_))
+        ));
+        for kind in [ErrorKind::StorageFull, ErrorKind::QuotaExceeded] {
+            assert!(matches!(
+                ReadError::temporary(kind.into(), "cannot prepare restore"),
+                ReadError::Space
+            ));
+        }
+    }
+
     #[test]
     fn verification_streams_objects_and_restore_extracts_the_same_bytes() {
         let root = tempfile::tempdir().unwrap();
