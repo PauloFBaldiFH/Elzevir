@@ -64,6 +64,19 @@ pub struct OrderLineChoice {
     pub detail: String,
 }
 
+/// A serial subscription the search found (item 25; Koha: `newordersubscription.pl`).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct OrderLineSubscriptionChoice {
+    /// The new line's form for it; `None` when it cannot be ordered.
+    pub url: Option<String>,
+    /// Its record's title.
+    pub title: String,
+    /// Its ISSNs, number and end date.
+    pub detail: String,
+    /// Why it cannot be ordered; empty when it can.
+    pub blocked: String,
+}
+
 /// `GET /equipe/aquisicao/cestas/{id}/linhas/nova` without a record: the search for one
 /// (item 13).
 #[derive(Template)]
@@ -83,6 +96,8 @@ pub struct StaffOrderLinePick<'a> {
     pub choices: Vec<OrderLineChoice>,
     /// The accepted suggestions, each leading to its line's form (item 14).
     pub suggestions: Vec<OrderLineChoice>,
+    /// The serial subscriptions the search found (item 25).
+    pub subscriptions: Vec<OrderLineSubscriptionChoice>,
 }
 
 /// A line's form.
@@ -96,6 +111,8 @@ pub struct OrderLineForm {
     pub record: Option<i64>,
     /// The accepted suggestion a new line is ordered for (item 14).
     pub suggestion: Option<i64>,
+    /// The serial subscription a new line pays for (item 25).
+    pub subscription: Option<i64>,
     /// The funds offered, by budget.
     pub funds: Vec<FundGroup>,
     /// The currencies offered; empty in a library without currencies.

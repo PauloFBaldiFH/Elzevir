@@ -165,6 +165,7 @@ fn screen<'a>(
         BlockSource::Assigned(branch) => Some(input.dates(branch, crate::patrons::today(state))),
     };
     let scoped = !matches!(source, BlockSource::Inventory(_));
+    let fields = source.fields();
     ReportStudio {
         t: &state.inner.i18n,
         id: input.id,
@@ -177,8 +178,7 @@ fn screen<'a>(
         source_version,
         default_field: default_field.name(),
         grain_label,
-        fields: source
-            .fields()
+        fields: fields
             .iter()
             .copied()
             .map(|field| {
@@ -220,14 +220,10 @@ fn screen<'a>(
             })
             .collect(),
         relation_choices: relation_choices(source),
+        operand_limit: MAX_OPERANDS,
         comparisons: FieldComparison::ALL
             .into_iter()
-            .filter(|op| {
-                source
-                    .fields()
-                    .iter()
-                    .any(|&field| op.accepts(source, field))
-            })
+            .filter(|op| fields.iter().any(|&field| op.accepts(source, field)))
             .map(|op| (op.block, op.label, op.symbol, op.presence))
             .collect(),
         library: Vec::new(),

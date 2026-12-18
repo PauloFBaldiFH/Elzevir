@@ -42,6 +42,7 @@ use elzevir_app::order_transfers::{LineTransfer, TransferEnd, Transferred};
 use elzevir_app::purchase_suggestions::SuggestionId;
 use elzevir_app::serial_items::ItemsProblem;
 use elzevir_app::staff::{Permission, StaffId};
+use elzevir_app::subscriptions::SubscriptionId;
 use elzevir_app::vendors::{VendorCommand, VendorId, VendorOutput, Vendors};
 use elzevir_domain::acquisitions::amount::{Amount, DecimalMark};
 use elzevir_domain::acquisitions::basket::{BasketDraft, ItemsMade};
@@ -233,6 +234,7 @@ fn add_to(
             rounding: PriceRounding::Exact,
             today: TODAY,
             suggestion: None,
+            subscription: None,
         },
     )
 }
@@ -330,6 +332,7 @@ fn lines_are_refused_for_their_reasons() {
             rounding: PriceRounding::Exact,
             today: TODAY,
             suggestion: None,
+            subscription: None,
         },
     );
     assert_eq!(
@@ -599,6 +602,7 @@ fn a_line_orders_an_accepted_suggestion_and_its_removal_accepts_it_again() {
         rounding: PriceRounding::Exact,
         today: TODAY,
         suggestion: from(id),
+        subscription: None,
     };
     assert_eq!(
         refusal(
@@ -2034,4 +2038,160 @@ fn chosen_lines_are_copied_with_their_items_unnumbered() {
         [on_order(Some("A100")), on_order(Some("A101"))]
     );
     assert!(line_items(&library, plain_copy).is_empty());
+}
+
+/// Adds a line for subscription `subscription` of the record `instance`.
+fn add_for_subscription(
+    library: &Library,
+    instance: InstanceId,
+    subscription: i64,
+    order: LineOrder,
+) -> Result<LineOutput, LinesError> {
+    library.store.change_lines(
+        library.buyer,
+        LineCommand::Add {
+            basket: library.basket,
+            instance,
+            order,
+            rounding: PriceRounding::Exact,
+            today: TODAY,
+            suggestion: None,
+            subscription: Some(SubscriptionId(subscription)),
+        },
+    )
+}
+
+/// The library with subscription 1 of `NOVEL`, 2 of another record and 3 of `NOVEL`
+/// bought through another vendor.
+fn library_with_subscriptions() -> Library {
+    let library = library_with_places();
+    library
+        .connection()
+        .execute_batch(
+            "INSERT INTO works (id, title) VALUES (2, 'Revista fictícia');
+             INSERT INTO instances (id, work_id, title) VALUES (20, 2, 'Revista fictícia');
+             INSERT INTO subscriptions (id, instance_id, branch_id, frequency_id, pattern_id,
+                 value_x, value_y, value_z, inner_x, inner_y, inner_z, first_issue, start_date)
+                 VALUES (1, 10, 1, 7, 1, 1, 0, 0, 0, 0, 0, '2027-01-15', '2027-01-15'),
+                        (2, 20, 1, 7, 1, 1, 0, 0, 0, 0, 0, '2027-01-15', '2027-01-15'),
+                        (3, 10, 1, 7, 1, 1, 0, 0, 0, 0, 0, '2027-01-15', '2027-01-15');
+             INSERT INTO vendors (id, name, active, notes) VALUES (90, 'Outra Fictícia', 1, '');
+             INSERT INTO subscription_vendors (subscription_id, vendor_id) VALUES (3, 90);",
+        )
+        .unwrap();
+    library
+}
+
+#[test]
+fn a_subscription_of_another_record_or_vendor_is_refused() {
+    let library = library_with_subscriptions();
+    let ordering = || with_items(1, ItemsMade::Ordering, None);
+    assert_eq!(
+        refusal(add_for_subscription(&library, NOVEL, 99, ordering())),
+        LineChangeRefusal::UnknownSubscription(SubscriptionId(99))
+    );
+    assert_eq!(
+        refusal(add_for_subscription(&library, NOVEL, 2, ordering())),
+        LineChangeRefusal::SubscriptionOtherRecord
+    );
+    // Koha offers no "Order" for a subscription bought through another vendor.
+    assert_eq!(
+        refusal(add_for_subscription(&library, NOVEL, 3, ordering())),
+        LineChangeRefusal::SubscriptionOtherVendor
+    );
+}
+
+#[test]
+fn a_subscription_line_makes_no_items_and_is_the_only_one_on_order() {
+    let library = library_with_subscriptions();
+    let ordering = || with_items(1, ItemsMade::Ordering, None);
+    // Copies typed for the line are refused: the issues make the Items.
+    let typed = with_items(1, ItemsMade::Ordering, Some(copies(None)));
+    assert_eq!(
+        refusal(add_for_subscription(&library, NOVEL, 1, typed)),
+        LineChangeRefusal::Items(ItemsRefusal::NotNow)
+    );
+    let fresh = library.store.subscription_order(SubscriptionId(1)).unwrap();
+    assert_eq!(
+        fresh.map(|order| (order.instance, order.on_order, order.last_received)),
+        Some((NOVEL, false, None))
+    );
+    assert_eq!(
+        library
+            .store
+            .subscription_order(SubscriptionId(99))
+            .unwrap(),
+        None
+    );
+
+    let first = saved(add_for_subscription(&library, NOVEL, 1, ordering()));
+    let stored = library.store.line(first).unwrap().unwrap();
+    assert_eq!(stored.subscription, Some(SubscriptionId(1)));
+    assert_eq!((stored.items, line_items(&library, first).len()), (0, 0));
+    // An edit makes no Items either.
+    let edited = library.store.change_lines(
+        library.buyer,
+        LineCommand::Edit {
+            id: first,
+            row_version: 1,
+            order: with_items(2, ItemsMade::Ordering, None),
+            rounding: PriceRounding::Exact,
+        },
+    );
+    assert!(matches!(edited, Ok(LineOutput::Saved { .. })), "{edited:?}");
+    assert!(line_items(&library, first).is_empty());
+    assert_eq!(
+        refusal(add_for_subscription(&library, NOVEL, 1, ordering())),
+        LineChangeRefusal::SubscriptionOnOrder
+    );
+    let waiting = library.store.subscription_order(SubscriptionId(1)).unwrap();
+    assert_eq!(
+        waiting.map(|order| (order.on_order, order.last_received)),
+        Some((true, None))
+    );
+
+    // Once its copies arrive, the next line starts from it.
+    library
+        .connection()
+        .execute(
+            "UPDATE order_lines SET received = quantity, status = 'complete' WHERE id = ?1",
+            [first.0],
+        )
+        .unwrap();
+    let after = library
+        .store
+        .subscription_order(SubscriptionId(1))
+        .unwrap()
+        .unwrap();
+    assert!(!after.on_order);
+    let last = after.last_received.unwrap();
+    assert_eq!((last.id, last.terms.quantity), (first, 2));
+    let second = saved(add_for_subscription(&library, NOVEL, 1, ordering()));
+
+    // A copy pays for the same subscription and makes no Items (Koha: `duplicate_to`).
+    let duplicated = duplicate(&library, library.buyer, &[second], library.basket, None);
+    let Ok(LineOutput::Duplicated(made)) = duplicated else {
+        panic!("expected copies, got {duplicated:?}")
+    };
+    let copy = library.store.line(made[0]).unwrap().unwrap();
+    assert_eq!(
+        (copy.subscription, copy.items),
+        (Some(SubscriptionId(1)), 0)
+    );
+    // So does the line that takes its place in another basket (Koha: `TransferOrder`).
+    let elsewhere = other_vendor(&library, "Distribuidora Fictícia");
+    let moved = transfer(&library, library.buyer, (copy.id, 1), elsewhere);
+    let Ok(LineOutput::Transferred(Transferred { to, .. })) = moved else {
+        panic!("expected a move, got {moved:?}")
+    };
+    let arrived = library.store.line(to).unwrap().unwrap();
+    assert_eq!(arrived.subscription, Some(SubscriptionId(1)));
+
+    // Deleting the subscription keeps its lines (Koha: `ON DELETE SET NULL`).
+    let connection = library.connection();
+    connection
+        .execute_batch("PRAGMA foreign_keys = ON; DELETE FROM subscriptions WHERE id = 1;")
+        .unwrap();
+    let kept = library.store.line(first).unwrap().unwrap();
+    assert_eq!(kept.subscription, None);
 }

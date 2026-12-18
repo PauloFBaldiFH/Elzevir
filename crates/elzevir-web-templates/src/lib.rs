@@ -250,8 +250,9 @@ pub use staff_order_file::{
 };
 pub use staff_order_lines::{
     BasketSumsRow, BasketTotalsView, OrderLineCancelling, OrderLineChoice, OrderLineDuplicate,
-    OrderLineForm, OrderLineItems, OrderLineMove, OrderLineRemoval, OrderLineRow, StaffOrderLine,
-    StaffOrderLinePick, StaffOrderLineTransfer, TransferBasket, TransferVendor,
+    OrderLineForm, OrderLineItems, OrderLineMove, OrderLineRemoval, OrderLineRow,
+    OrderLineSubscriptionChoice, StaffOrderLine, StaffOrderLinePick, StaffOrderLineTransfer,
+    TransferBasket, TransferVendor,
 };
 pub use staff_order_search::{FoundLineRow, StaffOrderLineCopy, StaffOrderLineSearch};
 pub use staff_patrons::{
