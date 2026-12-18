@@ -15,22 +15,75 @@
   <script src="/static/elzevir-import.js" defer></script>
 </head>
 <body>
-  <header class="topbar staff-bar" id="staff-bar" hx-get="/equipe/barra?escopo=acervo" hx-trigger="load" hx-swap="outerHTML">
+
+
+
+<header class="topbar staff-bar" id="staff-bar">
   <div class="top-row">
     <div class="brand-side">
-      <span class="icon-btn" aria-hidden="true"><svg class="ico" focusable="false"><use href="/static/elzevir-icons.svg#bar-menu"></use></svg></span>
+      <details class="menu drawer-menu">
+        <summary class="icon-btn" aria-label="Open main menu" title="Open main menu"><svg class="ico" aria-hidden="true" focusable="false"><use href="/static/elzevir-icons.svg#bar-menu"></use></svg></summary>
+        <nav class="drawer" aria-label="Navigation">
+          <div class="panel-head"><strong>Navigation</strong></div>
+          <ul class="drawer-list"><li><a class="tone-catalog" href="/equipe/acervo"><svg class="ico" aria-hidden="true" focusable="false"><use href="/static/elzevir-icons.svg#bar-catalog"></use></svg><span>Cataloguing</span></a></li><li><span class="tone-catalog is-soon" aria-disabled="true"><svg class="ico" aria-hidden="true" focusable="false"><use href="/static/elzevir-icons.svg#mod-authorities"></use></svg><span>Authorities</span><small>coming soon</small></span></li><li><a class="tone-catalog" href="/equipe/acervo?f=deposit%3Aany"><svg class="ico" aria-hidden="true" focusable="false"><use href="/static/elzevir-icons.svg#mod-repositories"></use></svg><span>Repositories</span></a></li><li><span class="tone-circulation is-soon" aria-disabled="true"><svg class="ico" aria-hidden="true" focusable="false"><use href="/static/elzevir-icons.svg#mod-serials"></use></svg><span>Serials and acquisitions</span><small>coming soon</small></span></li><li><a class="tone-admin" href="/equipe/relatorios"><svg class="ico" aria-hidden="true" focusable="false"><use href="/static/elzevir-icons.svg#mod-reports"></use></svg><span>Reports</span></a></li><li><span class="tone-admin is-soon" aria-disabled="true"><svg class="ico" aria-hidden="true" focusable="false"><use href="/static/elzevir-icons.svg#mod-tools"></use></svg><span>Tools</span><small>coming soon</small></span></li></ul>
+          <p class="eyebrow drawer-heading">Available screens</p>
+          <ul class="drawer-list"><li><a class="tone-catalog" href="/equipe/importar/autoridades"><svg class="ico" aria-hidden="true" focusable="false"><use href="/static/elzevir-icons.svg#mod-import"></use></svg><span>Review authorities</span></a></li><li><a class="tone-catalog" href="/equipe/acervo/importar"><svg class="ico" aria-hidden="true" focusable="false"><use href="/static/elzevir-icons.svg#mod-import"></use></svg><span>Import records</span></a></li><li><a class="tone-catalog" href="/equipe/acervo/inventario"><svg class="ico" aria-hidden="true" focusable="false"><use href="/static/elzevir-icons.svg#mod-tools"></use></svg><span>Inventory</span></a></li><li><a class="tone-catalog" href="/equipe/acervo/exemplares/lote"><svg class="ico" aria-hidden="true" focusable="false"><use href="/static/elzevir-icons.svg#mod-tools"></use></svg><span>Item batches</span></a></li><li><a class="tone-catalog" href="/equipe/etiquetas"><svg class="ico" aria-hidden="true" focusable="false"><use href="/static/elzevir-icons.svg#mod-tools"></use></svg><span>Labels and cards</span></a></li><li><a class="tone-catalog" href="/equipe/acervo/autoridades/duplicadas"><svg class="ico" aria-hidden="true" focusable="false"><use href="/static/elzevir-icons.svg#mod-tools"></use></svg><span>Duplicate authorities</span></a></li><li><a class="tone-catalog" href="/equipe/acervo/autoridades/sem-uso"><svg class="ico" aria-hidden="true" focusable="false"><use href="/static/elzevir-icons.svg#mod-tools"></use></svg><span>Unused authorities</span></a></li><li><a class="tone-catalog" href="/equipe/acervo/autoridades/ligar"><svg class="ico" aria-hidden="true" focusable="false"><use href="/static/elzevir-icons.svg#mod-tools"></use></svg><span>Link headings to authority records</span></a></li><li><a class="tone-admin" href="/equipe/admin/cadastros"><svg class="ico" aria-hidden="true" focusable="false"><use href="/static/elzevir-icons.svg#mod-registries"></use></svg><span>Branches and policies</span></a></li></ul>
+        </nav>
+      </details>
       <a class="staff-brand" href="/equipe" title="Elzevir"><img class="brand-crab" src="/static/elzevir-mark.svg" alt="" width="33" height="33">Elzevir</a>
-      <span class="product-label">Área da equipe</span>
+      <span class="product-label">Staff area</span>
+      <details class="menu bar-new">
+        <summary class="new-btn" data-shortcut="n" title="New (Alt+N)"><svg class="ico" aria-hidden="true" focusable="false"><use href="/static/elzevir-icons.svg#bar-new"></use></svg><span>New</span><svg class="ico" aria-hidden="true" focusable="false"><use href="/static/elzevir-icons.svg#bar-chevron"></use></svg></summary>
+        <ul class="dropdown"><li><a class="tone-catalog" href="/equipe/acervo/nova"><svg class="ico" aria-hidden="true" focusable="false"><use href="/static/elzevir-icons.svg#bar-catalog"></use></svg><span>New record</span></a></li><li><span class="tone-catalog is-soon" aria-disabled="true"><svg class="ico" aria-hidden="true" focusable="false"><use href="/static/elzevir-icons.svg#mod-authorities"></use></svg><span>New authority</span><small>coming soon</small></span></li><li><a class="tone-catalog" href="/equipe/acervo?novo=deposito"><svg class="ico" aria-hidden="true" focusable="false"><use href="/static/elzevir-icons.svg#mod-repositories"></use></svg><span>Digital deposit</span></a></li><li><span class="tone-circulation is-soon" aria-disabled="true"><svg class="ico" aria-hidden="true" focusable="false"><use href="/static/elzevir-icons.svg#mod-serials"></use></svg><span>New subscription</span><small>coming soon</small></span></li></ul>
+      </details>
     </div>
-    <nav class="top-tools"><a class="tool-link" href="/">Catálogo</a></nav>
+    <div class="top-tools">
+      <button type="button" class="tool-btn ai-btn" aria-haspopup="dialog" aria-controls="staff-help" aria-keyshortcuts="Alt+I" aria-label="AI · Local help" title="AI · Local help · Alt+I"><svg class="ico" aria-hidden="true" focusable="false"><use href="/static/elzevir-icons.svg#tool-ai"></use></svg><span>AI</span></button>
+      <button type="button" class="tool-btn" disabled title="Lists · Alt+L · coming soon"><svg class="ico" aria-hidden="true" focusable="false"><use href="/static/elzevir-icons.svg#tool-lists"></use></svg><span>Lists</span></button>
+      <button type="button" class="icon-btn" disabled aria-label="Chat (coming soon)" title="Chat · coming soon"><svg class="ico" aria-hidden="true" focusable="false"><use href="/static/elzevir-icons.svg#tool-chat"></use></svg></button>
+      <button type="button" class="icon-btn" disabled aria-label="Calendar (coming soon)" title="Calendar · coming soon"><svg class="ico" aria-hidden="true" focusable="false"><use href="/static/elzevir-icons.svg#mod-calendar"></use></svg></button>
+      <a class="icon-btn" href="/" aria-label="Online catalog" title="Online catalog"><svg class="ico" aria-hidden="true" focusable="false"><use href="/static/elzevir-icons.svg#nav-opac"></use></svg></a>
+      <button type="button" class="icon-btn" data-theme-toggle hidden aria-label="Switch between light and dark" title="Switch between light and dark"><svg class="ico" aria-hidden="true" focusable="false"><use href="/static/elzevir-icons.svg#bar-theme"></use></svg></button>
+      <button type="button" class="icon-btn" disabled aria-label="Notifications (coming soon)" title="Notifications · coming soon"><svg class="ico" aria-hidden="true" focusable="false"><use href="/static/elzevir-icons.svg#mod-bell"></use></svg></button>
+      <span class="top-divider" aria-hidden="true"></span>
+      <details class="menu">
+        <summary class="user-chip" aria-label="Open operator menu"><span class="avatar" aria-hidden="true">AN</span><span class="user-name">ana</span></summary>
+        <div class="dropdown dropdown-end">
+          <a href="/">Catalog</a>
+          <form action="/equipe/logout" method="post"><input type="hidden" name="csrf" value="SESSION-CSRF"><button type="submit">Sign out</button></form>
+        </div>
+      </details>
+    </div>
   </div>
   <form class="search-row" action="/equipe/busca" method="get" role="search">
     <div class="search-field">
-      <select class="scope-fallback" name="escopo" aria-label="Buscar em"><option value="acervo">Catálogo</option><option value="leitores">Usuários</option><option value="devolucao">Devolução</option></select>
-      <input class="search-input" type="search" name="q" maxlength="200" aria-label="Termo de busca">
-      <button type="submit" class="search-submit" aria-label="Buscar"><svg class="ico" aria-hidden="true" focusable="false"><use href="/static/elzevir-icons.svg#bar-search"></use></svg></button>
+      <span class="active-scope tone-catalog" id="bar-scope-label" aria-hidden="true"><svg class="ico" aria-hidden="true" focusable="false"><use href="/static/elzevir-icons.svg#bar-catalog"></use></svg><span>Catalog</span></span>
+      <span class="bar-field" hidden></span>
+      <input class="search-input" type="search" name="q" id="bar-query" value="" maxlength="200" autocomplete="off" enterkeyhint="search" placeholder="Title, author, ISBN or subject…" aria-label="Search term" aria-keyshortcuts="/">
+      <a class="search-filter" href="/equipe/acervo?advanced=1" data-advanced aria-keyshortcuts="Alt+K" aria-label="Advanced search (Alt+K)" title="Advanced search · Alt+K"><svg class="ico" aria-hidden="true" focusable="false"><use href="/static/elzevir-icons.svg#bar-filter"></use></svg></a>
+
+      <button type="submit" class="search-submit" aria-label="Search" title="Search"><svg class="ico" aria-hidden="true" focusable="false"><use href="/static/elzevir-icons.svg#bar-search"></use></svg></button>
     </div>
+    <fieldset class="scope-actions">
+      <legend class="visually-hidden">Search in</legend>
+      <label class="scope-btn tone-catalog" data-tooltip="Catalog · Alt+C"><input type="radio" name="escopo" value="acervo" data-shortcut="c" data-hint="Title, author, ISBN or subject…" data-label="Catalog" data-icon="bar-catalog" data-tone="catalog" checked><svg class="ico" aria-hidden="true" focusable="false"><use href="/static/elzevir-icons.svg#bar-catalog"></use></svg><span class="visually-hidden">Catalog</span></label><label class="scope-btn tone-catalog" data-tooltip="Authorities · Alt+A · coming soon"><input type="radio" name="escopo" value="autoridades" data-shortcut="a" data-hint="Person, organization or controlled subject…" data-label="Authorities" data-icon="mod-authorities" data-tone="catalog" disabled><svg class="ico" aria-hidden="true" focusable="false"><use href="/static/elzevir-icons.svg#mod-authorities"></use></svg><span class="visually-hidden">Authorities</span></label><label class="scope-btn tone-catalog" data-tooltip="Repositories · Alt+P"><input type="radio" name="escopo" value="repositorios" data-shortcut="p" data-hint="Title, author or subject of a digital deposit…" data-label="Repositories" data-icon="mod-repositories" data-tone="catalog"><svg class="ico" aria-hidden="true" focusable="false"><use href="/static/elzevir-icons.svg#mod-repositories"></use></svg><span class="visually-hidden">Repositories</span></label><span class="scope-divider" aria-hidden="true"></span><label class="scope-btn tone-circulation operation" data-tooltip="Renewal · Alt+R · coming soon"><input type="radio" name="escopo" value="renovacao" data-shortcut="r" data-hint="Scan or type the barcode to renew…" data-label="Renewal" data-icon="mod-renew" data-tone="circulation" disabled><svg class="ico" aria-hidden="true" focusable="false"><use href="/static/elzevir-icons.svg#mod-renew"></use></svg><span class="visually-hidden">Renewal</span></label>
+    </fieldset>
   </form>
+  <template id="guided-search">
+    <form class="guided-search" method="post" action="/equipe/ia/pesquisa" autocomplete="off" data-unsupported="Check the fields, double quotes and years. Use up to 512 characters or try advanced search."
+          data-invalid="Use one to six words of up to 32 letters each. For filters or dates, switch off this option." data-empty="No match confirmed in the first 12 public results. Try fewer words."
+          data-results="Possible works · Open a title in a new tab to check the record." data-unavailable="Catalog search is unavailable. Try again later.">
+      <label><input type="checkbox"> I remember a few words</label>
+      <label for="guided-input">Describe a new public catalog search</label>
+      <small id="guided-example">Find works by “Silva” about “botany” between 1990 and 2005<br>Find works titled “The garden” in 1998</small>
+      <small hidden id="guided-hint">Try “a story about winter wind” without the quotes. Each word after the introduction must appear in the title, a contributor’s name, a subject or the summary. Leave out personal details.</small>
+      <textarea id="guided-input" aria-describedby="guided-example guided-privacy" rows="3" required spellcheck="false"></textarea>
+      <small id="guided-privacy">All terms are required. Leave out personal details. Opening results puts the filters in browser history.</small>
+      <button type="submit" class="tool-btn" data-find="Find possible works">Review filters</button>
+      <div role="status"></div>
+      <a hidden target="_blank" rel="noopener noreferrer" data-no-prefetch>Search the public catalog in a new tab</a>
+    </form>
+  </template>
 </header>
 <dialog id="staff-help" aria-labelledby="help-title" data-loading="Consultando orientações…" data-failed="Ajuda indisponível. Confira se a sessão continua ativa e se você tem acesso a esta tarefa." data-tab="Abre em nova aba">
   <div class="card-dialog-head">

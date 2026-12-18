@@ -1,12 +1,15 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The staff header (interface §22): one registry of search scopes and "New" entries, the
-//! header fragment every staff screen loads, and the search dispatch behind it.
+//! header drawn into every staff screen, and the search dispatch behind it.
 //!
 //! Features from later roadmaps join as registry entries once their screens exist; until then
 //! they have no entry, so nothing on the page points to a screen that is not there.
 
-use axum::extract::{Query, State};
-use axum::http::{HeaderMap, StatusCode};
+use askama::Template;
+use axum::body::{Body, HttpBody};
+use axum::extract::{Query, Request, State};
+use axum::http::{HeaderMap, StatusCode, header};
+use axum::middleware::Next;
 use axum::response::{IntoResponse, Redirect, Response};
 use elzevir_app::advanced_search::RowField;
 use elzevir_app::staff::Permission;
@@ -619,10 +622,19 @@ pub(crate) async fn bar(
     let Some(session) = current_session(&state, &headers) else {
         return StatusCode::UNAUTHORIZED.into_response();
     };
-    let escopo = last(&pairs, "escopo");
+    render(&header_of(&state, &session, &pairs))
+}
+
+/// The header of this operator for the parameters of the header's address.
+fn header_of<'a>(
+    state: &'a AppState,
+    session: &'a ActiveSession,
+    pairs: &[(String, String)],
+) -> StaffBar<'a> {
+    let escopo = last(pairs, "escopo");
     let permitted: Vec<&ScopeEntry> = SCOPES
         .iter()
-        .filter(|entry| (entry.allowed)(&state, &session))
+        .filter(|entry| (entry.allowed)(state, session))
         .collect();
     // A screen without a scope of its own, or with one this operator lacks, starts on the
     // first permitted scope that works (§22 item 7).
@@ -655,20 +667,95 @@ pub(crate) async fn bar(
             }
         })
         .collect();
-    render(&StaffBar {
+    StaffBar {
         t: &state.inner.i18n,
         login: &session.identity.login,
         csrf: &session.csrf,
         scopes,
-        new_entries: links(&NEW_ENTRIES, &state, &session),
-        modules: links(&MODULES, &state, &session),
-        tools: links(&TOOLS, &state, &session),
+        new_entries: links(&NEW_ENTRIES, state, session),
+        modules: links(&MODULES, state, session),
+        tools: links(&TOOLS, state, session),
         search: if chosen == Some(CATALOG_SCOPE) || chosen == Some(REPOSITORY_SCOPE) {
-            catalog_search(&pairs, &state.inner.i18n)
+            catalog_search(pairs, &state.inner.i18n)
         } else {
             BarSearch::default()
         },
-    })
+    }
+}
+
+/// How the short header of `staff_base.html` opens, up to the parameters of its address.
+const SHORT_HEADER_OPEN: &str =
+    r#"<header class="topbar staff-bar" id="staff-bar" hx-get="/equipe/barra?"#;
+
+/// How the short header ends.
+const SHORT_HEADER_CLOSE: &str = "</header>";
+
+/// Around every route: a staff page leaves the server with its full header already in
+/// place of the short one, so the header does not change a moment after the page shows
+/// (interface §22 item 15). Anything else passes untouched.
+pub(crate) async fn draw_header(
+    State(state): State<AppState>,
+    request: Request,
+    next: Next,
+) -> Response {
+    let headers = request.headers().clone();
+    let response = next.run(request).await;
+    let is_page = response
+        .headers()
+        .get(header::CONTENT_TYPE)
+        .and_then(|value| value.to_str().ok())
+        .is_some_and(|kind| kind.starts_with("text/html"));
+    // A streamed answer has no known size and is never a staff page.
+    if !is_page || response.body().size_hint().exact().is_none() {
+        return response;
+    }
+    let Some(session) = current_session(&state, &headers) else {
+        return response;
+    };
+    let (mut parts, body) = response.into_parts();
+    let Ok(bytes) = axum::body::to_bytes(body, usize::MAX).await else {
+        return StatusCode::INTERNAL_SERVER_ERROR.into_response();
+    };
+    let drawn = std::str::from_utf8(&bytes)
+        .ok()
+        .and_then(|page| with_header(page, &state, &session));
+    let Some(page) = drawn else {
+        return Response::from_parts(parts, Body::from(bytes));
+    };
+    // The page changed size; the server states the new one.
+    parts.headers.remove(header::CONTENT_LENGTH);
+    Response::from_parts(parts, Body::from(page))
+}
+
+/// `page` with the operator's header in place of the short one; `None` when the page has
+/// no short header or the header cannot be drawn, and the page then goes out as it is.
+fn with_header(page: &str, state: &AppState, session: &ActiveSession) -> Option<String> {
+    let start = page.find(SHORT_HEADER_OPEN)?;
+    let query_start = start + SHORT_HEADER_OPEN.len();
+    let query = page.get(query_start..)?;
+    let query = query.get(..query.find('"')?)?;
+    let after_query = page.get(query_start + query.len()..)?;
+    let end = query_start
+        + query.len()
+        + after_query.find(SHORT_HEADER_CLOSE)?
+        + SHORT_HEADER_CLOSE.len();
+    let pairs: Vec<(String, String)> = serde_urlencoded::from_str(&unescaped(query)).ok()?;
+    let header = header_of(state, session, &pairs).render().ok()?;
+    let mut drawn = String::with_capacity(page.len() + header.len());
+    drawn.push_str(page.get(..start)?);
+    drawn.push_str(&header);
+    drawn.push_str(page.get(end..)?);
+    Some(drawn)
+}
+
+/// An attribute value as the template wrote it, with its character references read back.
+fn unescaped(value: &str) -> String {
+    value
+        .replace("&#60;", "<")
+        .replace("&#62;", ">")
+        .replace("&#34;", "\"")
+        .replace("&#39;", "'")
+        .replace("&#38;", "&")
 }
 
 /// `GET /equipe/busca?escopo=&q=`: sends the search to the screen of its scope. An unknown
