@@ -47,7 +47,18 @@ pub(crate) fn duplicate(
         let fund = asked.fund.unwrap_or(fund);
         crate::order_lines::check_fund(connection, tx.actor(), fund, None)?;
         let copy = copy_line(connection, line, asked, fund, tx.actor())?;
-        crate::order_line_items::copy_unnumbered(connection, line, copy, instance, asked.today)?;
+        crate::order_line_subscriptions::copy(connection, line, copy)?;
+        // A subscription's issues make its Items (item 25; Koha: `duplicate_to` copies
+        // none for a subscription order).
+        if crate::order_line_subscriptions::of(connection, copy)?.is_none() {
+            crate::order_line_items::copy_unnumbered(
+                connection,
+                line,
+                copy,
+                instance,
+                asked.today,
+            )?;
+        }
         copies.push(copy);
     }
     Ok(copies)

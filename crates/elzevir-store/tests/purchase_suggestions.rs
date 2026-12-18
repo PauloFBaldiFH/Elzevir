@@ -1097,6 +1097,79 @@ fn retention_deletes_the_suggestions_decided_before_the_period() {
     assert_eq!(left, [old_pending.0, accepted.0, unmanaged.0]);
 }
 
+#[test]
+fn a_suggestion_an_order_line_names_is_kept() {
+    // Items 15, 20 and 28: staff may move an ordered suggestion back to rejected while its
+    // order line stays; then neither the retention run nor a staff delete removes it, so
+    // the line keeps its suggestion.
+    use elzevir_app::patrons::{Retention, RetentionApplied};
+    let library = Library::open();
+    let ordered = library
+        .suggest(
+            titled("Encomendada"),
+            date(2026, 12, 1),
+            SuggestionLimits::default(),
+        )
+        .unwrap();
+    library
+        .connection()
+        .execute_batch(&format!(
+            "INSERT INTO vendors (id, name, active, notes) VALUES (1, 'Livraria Ficticia', 1, '');
+             INSERT INTO budgets (id, description, first_day, last_day, active, locked)
+                 VALUES (1, 'Livros 2026', '2026-01-01', '2026-12-31', 1, 0);
+             INSERT INTO funds (id, budget_id, code, code_key, name, allocated, access)
+                 VALUES (1, 1, 'LIV', 'liv', 'Livros', 0, 'anyone');
+             INSERT INTO baskets (id, vendor_id, name, created_on)
+                 VALUES (1, 1, 'Cesta ficticia', '2026-12-05');
+             INSERT INTO order_lines (id, basket_id, fund_id, quantity, rate,
+                 list_includes_tax, list_price, discount, tax_rate, retail, replacement,
+                 estimated, unit, retail_tax_included, retail_tax_excluded,
+                 estimated_tax_included, estimated_tax_excluded, unit_tax_included,
+                 unit_tax_excluded, tax_value, status, created_on)
+                 VALUES (1, 1, 1, 1, 100000, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+                     'ordered', '2026-12-05');
+             INSERT INTO order_line_suggestions (line_id, suggestion_id) VALUES (1, {});",
+            ordered.0
+        ))
+        .unwrap();
+    let reject = status(SuggestionStatus::Rejected, None);
+    assert_eq!(
+        change(&library, &[ordered], reject, date(2026, 12, 20)),
+        Ok(1)
+    );
+    let output = submit(
+        &library.store,
+        WriteCommand::Patrons(PatronCommand::ApplyRetention {
+            today: date(2027, 1, 31),
+            retention: Retention {
+                suggestions_days: Some(30),
+                ..Retention::default()
+            },
+        }),
+    );
+    assert_eq!(
+        output,
+        WriteOutput::Patrons(PatronOutput::RetentionApplied(RetentionApplied {
+            ran: true,
+            ..RetentionApplied::default()
+        }))
+    );
+    assert_eq!(
+        change(&library, &[ordered], StaffChange::Delete, date(2027, 1, 31)),
+        Err(SuggestionRefusal::HasOrder)
+    );
+    let linked: i64 = library
+        .connection()
+        .query_row(
+            "SELECT count(*) FROM order_line_suggestions o
+             JOIN suggestions s ON s.id = o.suggestion_id",
+            [],
+            |row| row.get(0),
+        )
+        .unwrap();
+    assert_eq!(linked, 1);
+}
+
 /// An acquisitions index that keeps its documents in memory, to read what the indexer
 /// sends from the real outbox.
 #[derive(Default)]

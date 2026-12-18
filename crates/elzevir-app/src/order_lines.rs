@@ -25,6 +25,7 @@ use crate::catalog::NewRecord;
 use crate::order_line_items::{ItemsRefusal, OrderItems};
 use crate::purchase_suggestions::{Suggestion, SuggestionId};
 use crate::staff::StaffId;
+use crate::subscriptions::SubscriptionId;
 use crate::suggestion_cost::{CostChoices, SuggestionCost};
 
 /// Internal identifier of an order line.
@@ -131,6 +132,10 @@ pub enum LineCommand {
         /// The suggestion it is ordered for, if any.
         #[serde(default)]
         suggestion: Option<FromSuggestion>,
+        /// The subscription it pays for, if any (item 25): the line makes no Items, the
+        /// issues do.
+        #[serde(default)]
+        subscription: Option<SubscriptionId>,
     },
     /// Adds a line for a new record, stored with it in one write so that a refused line
     /// leaves no record behind (item 12; Koha: `addorder.pl`, which calls `AddBiblio`
@@ -311,6 +316,16 @@ pub enum LineChangeRefusal {
     /// The line's record was deleted, so it is not copied (item 21).
     #[error("the record of order line {} was deleted", .0.0)]
     RecordDeleted(LineId),
+    /// No subscription has this number (item 25).
+    #[error("there is no subscription {}", .0.0)]
+    UnknownSubscription(SubscriptionId),
+    /// The subscription is of another record than the line's (item 25).
+    #[error("the subscription is of another record")]
+    SubscriptionOtherRecord,
+    /// The subscription already has a line not yet received (item 25; Koha:
+    /// `subscriptionCurrentlyOnOrder`).
+    #[error("the subscription is already on order")]
+    SubscriptionOnOrder,
 }
 
 impl LineChangeRefusal {
@@ -344,6 +359,9 @@ impl LineChangeRefusal {
             Self::NoLinesChosen => "order-line-error-no-lines",
             Self::TooManyLines => "order-line-error-too-many-lines",
             Self::RecordDeleted(_) => "order-line-error-record-deleted",
+            Self::UnknownSubscription(_) => "order-line-error-unknown-subscription",
+            Self::SubscriptionOtherRecord => "order-line-error-subscription-record",
+            Self::SubscriptionOnOrder => "order-line-error-subscription-on-order",
         }
     }
 }
@@ -426,6 +444,22 @@ pub struct StoredLine {
     pub created_on: Date,
     /// How many Items it made on ordering (item 18).
     pub items: u16,
+    /// The subscription it pays for, if any (item 25).
+    pub subscription: Option<SubscriptionId>,
+}
+
+/// What a new line for a subscription starts from (item 25; Koha: `neworderempty.pl` with
+/// `from_subscriptionid`).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SubscriptionOrder {
+    /// The subscription's record, which the line buys.
+    pub instance: InstanceId,
+    /// Whether a line not cancelled and with no copy received already pays for it, so no
+    /// second line is offered (Koha: `subscriptionCurrentlyOnOrder`).
+    pub on_order: bool,
+    /// The last line with copies received for it, whose fund, prices, discount, tax rate,
+    /// quantity and notes the new line starts from.
+    pub last_received: Option<StoredLine>,
 }
 
 /// An order line as its fund's totals read it (docs/specs/acquisitions/budgets.md,
@@ -479,6 +513,16 @@ pub trait OrderLines: Send + Sync {
     /// # Errors
     /// [`LinesError::Unavailable`] when storage fails.
     fn record_lines(&self, record: InstanceId) -> Result<Vec<FoundLine>, LinesError>;
+
+    /// What a new line for `subscription` starts from (item 25), or `None` when there is
+    /// no such subscription.
+    ///
+    /// # Errors
+    /// [`LinesError::Unavailable`] when storage fails.
+    fn subscription_order(
+        &self,
+        subscription: SubscriptionId,
+    ) -> Result<Option<SubscriptionOrder>, LinesError>;
 
     /// What the line form offers `staff` (item 11): the funds they may order from in
     /// open budgets and the currencies not archived, each keeping what the line names.
