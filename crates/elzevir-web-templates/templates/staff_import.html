@@ -12,6 +12,20 @@
   </select>
 {% endmacro %}
 {% macro patron_choice(choice) %}{% match choice %}{% when PatronChoiceView::Pending %}{{ t.get("import-recipe-patrons-pending") }}{% when PatronChoiceView::Fixed(id) %}{{ t.get("import-recipe-patrons-fixed") }} {{ id }}{% when PatronChoiceView::Mapped(column, values) %}{{ t.get("import-recipe-patrons-mapped") }} {{ column }} · {{ values }} {{ t.get("import-recipe-patrons-values") }}{% endmatch %}{% endmacro %}
+{% macro patron_summary(part) %}<dl><dt>{{ t.get("import-source-position") }}</dt><dd>{{ part.member }}</dd>
+      <dt>{{ t.get("import-recipe-patrons-agency") }}</dt><dd>{% if let Some(agency) = part.agency %}{{ agency }}{% else %}{{ t.get("import-recipe-patrons-pending") }}{% endif %}</dd>
+      <dt>{{ t.get("import-recipe-patrons-enrolled") }}</dt><dd>{% if let Some(enrolled) = part.enrolled %}{{ enrolled }}{% else %}{{ t.get("import-recipe-patrons-pending") }}{% endif %}</dd>
+      <dt>{{ t.get("import-recipe-patrons-branch") }}</dt><dd>{% call patron_choice(part.branch) %}{% endcall %}</dd>
+      <dt>{{ t.get("import-recipe-patrons-category") }}</dt><dd>{% call patron_choice(part.category) %}{% endcall %}</dd>
+      {% for (key, count) in part.counts %}<dt>{{ t.get(key) }}</dt><dd>{{ count }}</dd>{% endfor %}
+      {% if let Some((row, reason)) = part.first_refused %}<dt>{{ t.get("import-recipe-first-invalid") }}</dt><dd>{{ row }}: {{ t.get(reason) }}</dd>{% endif %}</dl>
+    {% if !part.reasons.is_empty() %}<table><caption>{{ t.get("import-recipe-patrons-reasons") }}</caption>
+    <thead><tr><th scope="col">{{ t.get("import-recipe-items-reason") }}</th><th scope="col">{{ t.get("import-recipe-invalid") }}</th></tr></thead>
+    <tbody>{% for (reason, rows) in part.reasons %}<tr><th scope="row">{{ t.get(reason) }}</th><td>{{ rows }}</td></tr>{% endfor %}</tbody></table>{% endif %}{% endmacro %}
+{% macro patron_decisions(part, field) %}<datalist id="patron-targets">{% for target in part.targets %}<option value="{{ target }}"></option>{% endfor %}</datalist>
+      <table><caption>{{ t.get("import-recipe-columns") }}</caption><thead><tr><th scope="col">#</th><th scope="col">{{ t.get("import-columns-target") }}</th></tr></thead>
+        <tbody>{% for (position, target) in part.decisions %}<tr><th scope="row"><label for="patron-target-{{ position }}">{{ position }}</label></th>
+          <td><input id="patron-target-{{ position }}" name="{{ field }}-{{ position }}" list="patron-targets" value="{{ target }}" required></td></tr>{% endfor %}</tbody></table>{% endmacro %}
 {% block title %}{{ t.get("import-title") }}{% endblock %}
 {% block head %}<script src="/static/elzevir-import.js" defer></script>{% endblock %}
 {% block content %}
@@ -224,6 +238,9 @@
           <td><ul>{% for (use_key, member, column, header) in link.columns %}<li>{{ t.get(use_key) }}: {{ member }}.{{ column }}{% if !header.is_empty() %} ({{ header }}){% endif %}</li>{% endfor %}</ul></td>
           <td>{% if let Some((links, blank, refused)) = link.counts %}<dl><dt>{{ t.get("import-recipe-link-given") }}</dt><dd>{{ links }}</dd><dt>{{ t.get("import-recipe-link-blank") }}</dt><dd>{{ blank }}</dd><dt>{{ t.get("import-recipe-link-refused") }}</dt><dd>{{ refused }}</dd>
           {% if let Some((member, row, reason)) = link.first_refused %}<dt>{{ t.get("import-recipe-link-first-refused") }}</dt><dd>{{ member }}.{{ row }}: {{ t.get(reason) }}</dd>{% endif %}</dl>{% endif %}</td></tr>{% endfor %}</tbody></table></section>{% endif %}
+      {% if let Some(part) = recipe.patrons %}<section class="import-recipe-patrons"><h2>{{ t.get("import-recipe-patrons") }}</h2>
+      {% call patron_summary(part) %}{% endcall %}
+      {% call patron_decisions(part, "patron-target") %}{% endcall %}</section>{% endif %}
       <button type="submit">{{ t.get("import-recipe-apply") }}</button>
     </form>
     {% if recipe.offerable %}<form method="post" action="/equipe/acervo/importar/{{ recipe.batch }}/receita/gravar">
@@ -239,7 +256,14 @@
       <label><input type="checkbox" name="create" value="on"> {{ t.get("import-recipe-create-anyway") }}</label>
       {% if recipe.items.is_some() %}<label><input type="checkbox" name="without_barcode" value="on"> {{ t.get("import-recipe-without-barcode") }}</label>{% endif %}
       <button type="submit">{{ t.get("import-recipe-write-review") }}</button>
-    </form>{% endif %}
+    </form>
+    {% if recipe.patrons.is_some() %}<form method="post" action="/equipe/acervo/importar/{{ recipe.batch }}/receita/leitores">
+      <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="revision" value="{{ recipe.revision }}">
+      <input type="hidden" name="recipe" value="{{ recipe.canonical }}">
+      <h2>{{ t.get("import-recipe-patrons-write") }}</h2>
+      <p>{{ t.get("import-recipe-patrons-after-catalog") }}</p>
+      <button type="submit">{{ t.get("import-recipe-write-review") }}</button>
+    </form>{% endif %}{% endif %}
     <form method="post" action="/equipe/acervo/importar/{{ recipe.batch }}/receita">
       <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="revision" value="{{ recipe.revision }}">
       <label for="recipe-canonical">{{ t.get("import-recipe-canonical") }}</label>
@@ -292,28 +316,22 @@
       {% if write.confirmable() %}<input type="hidden" name="approval" value="{{ write.stamp }}">
       <button type="submit">{{ t.get("import-recipe-confirm") }}</button>{% else %}<button type="submit">{{ t.get("import-recipe-next") }}</button>{% endif %}
     </form>{% endif %}
+    {% if write.patrons_next() %}<form method="post" action="/equipe/acervo/importar/{{ write.batch }}/receita/leitores">
+      <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="revision" value="{{ write.revision }}">
+      <input type="hidden" name="recipe" value="{{ write.canonical }}">
+      <h2>{{ t.get("import-recipe-patrons-write") }}</h2>
+      <button type="submit">{{ t.get("import-recipe-write-review") }}</button>
+    </form>{% endif %}
   {% when ImportView::PatronRecipe with (recipe) %}
     <p><a href="{{ recipe.root }}/{{ recipe.batch }}">{{ t.get("import-source-set") }}</a></p>
     <h2>{{ t.get("import-recipe-patrons") }}</h2>
     <p>{% if recipe.offerable %}{{ t.get("import-recipe-offerable") }}{% else if recipe.complete %}{{ t.get("import-recipe-blocked") }}{% else %}{{ t.get("import-recipe-patrons-draft") }}{% endif %}</p>
-    <dl><dt>{{ t.get("import-recipe-digest") }}</dt><dd><code>{{ recipe.sha256 }}</code></dd>
-      <dt>{{ t.get("import-source-position") }}</dt><dd>{{ recipe.member }}</dd>
-      <dt>{{ t.get("import-recipe-patrons-agency") }}</dt><dd>{% if let Some(agency) = recipe.agency %}{{ agency }}{% else %}{{ t.get("import-recipe-patrons-pending") }}{% endif %}</dd>
-      <dt>{{ t.get("import-recipe-patrons-enrolled") }}</dt><dd>{% if let Some(enrolled) = recipe.enrolled %}{{ enrolled }}{% else %}{{ t.get("import-recipe-patrons-pending") }}{% endif %}</dd>
-      <dt>{{ t.get("import-recipe-patrons-branch") }}</dt><dd>{% call patron_choice(recipe.branch) %}{% endcall %}</dd>
-      <dt>{{ t.get("import-recipe-patrons-category") }}</dt><dd>{% call patron_choice(recipe.category) %}{% endcall %}</dd>
-      {% for (key, count) in recipe.counts %}<dt>{{ t.get(key) }}</dt><dd>{{ count }}</dd>{% endfor %}
-      {% if let Some((row, reason)) = recipe.first_refused %}<dt>{{ t.get("import-recipe-first-invalid") }}</dt><dd>{{ row }}: {{ t.get(reason) }}</dd>{% endif %}</dl>
-    {% if !recipe.reasons.is_empty() %}<table><caption>{{ t.get("import-recipe-patrons-reasons") }}</caption>
-    <thead><tr><th scope="col">{{ t.get("import-recipe-items-reason") }}</th><th scope="col">{{ t.get("import-recipe-invalid") }}</th></tr></thead>
-    <tbody>{% for (reason, rows) in recipe.reasons %}<tr><th scope="row">{{ t.get(reason) }}</th><td>{{ rows }}</td></tr>{% endfor %}</tbody></table>{% endif %}
+    <p>{{ t.get("import-recipe-digest") }} <code>{{ recipe.sha256 }}</code></p>
+    {% call patron_summary(recipe.part) %}{% endcall %}
     <form method="post" action="{{ recipe.root }}/{{ recipe.batch }}/receita">
       <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="revision" value="{{ recipe.revision }}">
       <input type="hidden" name="recipe" value="{{ recipe.canonical }}">
-      <datalist id="patron-targets">{% for target in recipe.targets %}<option value="{{ target }}"></option>{% endfor %}</datalist>
-      <table><caption>{{ t.get("import-recipe-columns") }}</caption><thead><tr><th scope="col">#</th><th scope="col">{{ t.get("import-columns-target") }}</th></tr></thead>
-        <tbody>{% for (position, target) in recipe.decisions %}<tr><th scope="row"><label for="patron-target-{{ position }}">{{ position }}</label></th>
-          <td><input id="patron-target-{{ position }}" name="target-{{ position }}" list="patron-targets" value="{{ target }}" required></td></tr>{% endfor %}</tbody></table>
+      {% call patron_decisions(recipe.part, "target") %}{% endcall %}
       <button type="submit">{{ t.get("import-recipe-apply") }}</button>
     </form>
     {% if recipe.offerable %}<form method="post" action="{{ recipe.root }}/{{ recipe.batch }}/receita/gravar">
@@ -330,7 +348,7 @@
       <button type="submit">{{ t.get("import-recipe-again") }}</button>
     </form>
   {% when ImportView::PatronWrite with (write) %}
-    <p><a href="{{ write.root }}/{{ write.batch }}">{{ t.get("import-source-set") }}</a></p>
+    <p><a href="{{ write.back }}">{{ t.get("import-source-set") }}</a></p>
     <h2>{% if write.created.is_some() %}{{ t.get("import-recipe-patrons-written") }}{% else %}{{ t.get("import-recipe-page-review") }}{% endif %}</h2>
     <p>{{ t.get("import-recipe-page") }} {{ write.committed }} → {{ write.end }} / {{ write.total }}</p>
     {% if let Some(created) = write.created %}<dl><dt>{{ t.get("import-recipe-patrons-created") }}</dt><dd>{{ created }}</dd></dl>{% endif %}
@@ -338,7 +356,7 @@
     {% if !write.refused.is_empty() %}<table><caption>{{ t.get("import-recipe-patrons-refused-rows") }}</caption>
     <thead><tr><th scope="col">{{ t.get("import-recipe-row") }}</th><th scope="col">{{ t.get("import-recipe-items-reason") }}</th></tr></thead>
     <tbody>{% for (row, reason) in write.refused %}<tr><th scope="row">{{ row }}</th><td>{{ t.get(reason) }}</td></tr>{% endfor %}</tbody></table>{% endif %}
-    {% if write.created.is_none() || write.more() %}<form method="post" action="{{ write.root }}/{{ write.batch }}/receita/gravar">
+    {% if write.created.is_none() || write.more() %}<form method="post" action="{{ write.action }}">
       <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="revision" value="{{ write.revision }}">
       <input type="hidden" name="recipe" value="{{ write.canonical }}">
       {% if write.created.is_none() %}<input type="hidden" name="approval" value="{{ write.stamp }}">

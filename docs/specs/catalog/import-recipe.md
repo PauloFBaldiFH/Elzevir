@@ -751,7 +751,11 @@ the patrons of one member through the writer of
     goes to `/equipe/importar/leitores/{id}/receita` and each page to
     `/equipe/importar/leitores/{id}/receita/gravar`. On a mixed set
     the same part and step appear on the recipe page after the catalog
-    pages, only to an operator with the `patrons` permission.
+    pages, only to an operator with the `patrons` permission (taking
+    sources already needs it). The part's decisions are posted as
+    `patron-target-N`, and each patron page goes to
+    `/equipe/acervo/importar/{id}/receita/leitores`, which refuses it
+    until every catalog page is written.
 
 13. **Proposals.** On a set captured for patrons, a proposed recipe is
     version 4, picks the member with a primary key candidate as the patron

@@ -3438,6 +3438,7 @@ import-recipe-patrons-rows = Rows
 import-recipe-patrons-reasons = Refused rows by reason
 import-recipe-patrons-write = Write patrons
 import-recipe-patrons-write-help = Writes the patrons in pages of 1,024 rows. Each page shows what it will do and is written only when you confirm it. Stored patrons are never changed, and refused rows are skipped.
+import-recipe-patrons-after-catalog = The patron pages come after every catalog page is written. Each page shows what it will do and is written only when you confirm it; stored patrons are never changed.
 import-recipe-patrons-written = Page of patrons written
 import-recipe-patrons-created = Patrons created
 import-recipe-patrons-new = New patrons

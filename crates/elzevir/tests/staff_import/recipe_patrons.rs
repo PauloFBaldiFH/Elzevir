@@ -170,3 +170,148 @@ fn staff_rehearse_review_and_write_a_patron_recipe_page() {
     assert_status(&form(addr, &write, &leo, &args), 409);
     assert_eq!(patrons(data), 2);
 }
+
+/// Stages fictional titles and the patrons as Bia, a mixed set, and returns
+/// the batch with its version 4 recipe.
+fn mixed_source(data: &Path) -> (String, String) {
+    use sha2::Digest;
+    let titles = "id,titulo\n1,Dom Casmurro\n2,Iracema\n";
+    let titles_path = data.join("obras.csv");
+    let readers_path = data.join("leitores.csv");
+    std::fs::write(&titles_path, titles).unwrap();
+    std::fs::write(&readers_path, READERS).unwrap();
+    let output = Command::new(env!("CARGO_BIN_EXE_elzevir"))
+        .args(["import", "stage-set", "--data-dir"])
+        .arg(data)
+        .args(["--operator", "2", "--origin", "biblioteca-ficticia"])
+        .arg(&titles_path)
+        .arg(&readers_path)
+        .output()
+        .unwrap();
+    assert!(output.status.success(), "{output:?}");
+    let text = String::from_utf8(output.stdout).unwrap();
+    let id = text.split_whitespace().nth(1).unwrap().to_owned();
+    let digest = |bytes: &str| format!("{:x}", sha2::Sha256::digest(bytes.as_bytes()));
+    let numbered = |key: &str, values: &[&str]| -> Vec<serde_json::Value> {
+        values
+            .iter()
+            .enumerate()
+            .map(|(i, value)| serde_json::json!({"position": i + 1, key: value}))
+            .collect()
+    };
+    let recipe = serde_json::json!({
+        "recipe": "elzevir-import",
+        "version": 4,
+        "engine": elzevir_app::import::recipe::Engine::current(),
+        "source": {"members": [
+            {"sha256": digest(titles), "reader": "columns-csv",
+             "columns": numbered("header", &["id", "titulo"]), "primary_key": [1]},
+            {"sha256": digest(READERS), "reader": "columns-csv",
+             "columns": numbered("header", &["matricula", "cartao", "nome", "cpf", "tipo"]),
+             "primary_key": [1]}
+        ]},
+        "mapping": {
+            "subject": 1,
+            "columns": numbered("target", &["ignore", "Work.title"]),
+            "patrons": {
+                "member": 2,
+                "agency": "cadastro-ficticio",
+                "branch": 1,
+                "category": {"column": 5, "map": {"A": 2, "I": 3, "Z": 9}},
+                "enrolled": "2026-01-01",
+                "columns": numbered("target", &["ignore", "cardnumber", "surname", "cpf", "category"])
+            }
+        }
+    });
+    (id, recipe.to_string())
+}
+
+#[test]
+fn staff_write_the_patrons_of_a_mixed_set_after_its_catalog_pages() {
+    let dir = tempfile::tempdir().unwrap();
+    let data = dir.path();
+    account(data);
+    library(data);
+    let (id, recipe) = mixed_source(data);
+    let (_server, addr) = start(data);
+    let bia = sign_in(addr, "bia");
+    let ana = sign_in(addr, "ana");
+    let url = format!("{IMPORT}/{id}");
+    let page = request(addr, "GET", &url, &format!("Cookie: {bia}\r\n"), "");
+    assert_status(&page, 200);
+    let token = csrf(&page).to_owned();
+    let args = format!(
+        "csrf={token}&revision=1&recipe={}",
+        elzevir_web_templates::url_encode(&recipe)
+    );
+
+    // The rehearsal shows the patron part after the catalog columns, and a
+    // decision posted for a patron column replaces the recipe's own.
+    let rehearsal = form(addr, &format!("{url}/receita"), &bia, &args);
+    assert_status(&rehearsal, 200);
+    assert!(
+        rehearsal.contains("Read from column 5 · 3 source values"),
+        "{rehearsal}"
+    );
+    assert!(rehearsal.contains(&format!("action=\"{url}/receita/leitores\"")));
+    assert!(rehearsal.contains("name=\"patron-target-4\" list=\"patron-targets\" value=\"cpf\""));
+    assert_private(&rehearsal);
+    let changed = form(
+        addr,
+        &format!("{url}/receita"),
+        &bia,
+        &format!("{args}&patron-target-4=ignore"),
+    );
+    assert_status(&changed, 200);
+    assert!(changed.contains("name=\"patron-target-4\" list=\"patron-targets\" value=\"ignore\""));
+
+    // Patron pages wait for the catalog pages, and a cataloguer without the
+    // patrons permission never reaches them.
+    let patron_route = format!("{url}/receita/leitores");
+    assert_status(&form(addr, &patron_route, &bia, &args), 409);
+    assert_status(&form(addr, &patron_route, &ana, &args), 403);
+
+    let catalog_route = format!("{url}/receita/gravar");
+    let catalog = form(addr, &catalog_route, &bia, &args);
+    assert_status(&catalog, 200);
+    assert!(!catalog.contains(&format!("action=\"{patron_route}\"")));
+    let stamp = approval(&catalog).unwrap().to_owned();
+    let written = form(
+        addr,
+        &catalog_route,
+        &bia,
+        &format!("{args}&approval={stamp}"),
+    );
+    assert_status(&written, 200);
+    // The last catalog page offers the patron pages next.
+    assert!(
+        written.contains(&format!("action=\"{patron_route}\"")),
+        "{written}"
+    );
+
+    let review = form(addr, &patron_route, &bia, &args);
+    assert_status(&review, 200);
+    assert_private(&review);
+    assert!(review.contains("<dt>New patrons</dt><dd>2</dd>"));
+    assert!(review.contains(&format!("href=\"{url}\"")));
+    // A catalog stamp does not confirm a patron page.
+    assert_status(
+        &form(
+            addr,
+            &patron_route,
+            &bia,
+            &format!("{args}&approval={stamp}"),
+        ),
+        409,
+    );
+    let stamp = approval(&review).unwrap().to_owned();
+    let done = form(
+        addr,
+        &patron_route,
+        &bia,
+        &format!("{args}&approval={stamp}"),
+    );
+    assert_status(&done, 200);
+    assert!(done.contains("<dt>Patrons created</dt><dd>2</dd>"));
+    assert_eq!(patrons(data), 2);
+}
