@@ -292,6 +292,59 @@ pub struct StaffReceiving<'a> {
     pub total: String,
 }
 
+/// The form that receives one line into an invoice (receiving items 12 to 15; Koha:
+/// `orderreceive.pl`).
+#[derive(Template)]
+#[template(path = "staff_receipt.html")]
+pub struct StaffReceipt<'a> {
+    /// Interface texts.
+    pub t: &'a I18n,
+    /// The session's form token.
+    pub csrf: &'a str,
+    /// The page's heading, with the record's title.
+    pub heading: String,
+    /// Where the invoice's receiving page is.
+    pub back: String,
+    /// Notices of the last attempt.
+    pub notices: Vec<Notice>,
+    /// What the line is: its basket, fund, copies and prices on ordering.
+    pub facts: Vec<BasketFact>,
+    /// Where the form posts.
+    pub action: String,
+    /// The line's version read.
+    pub line_version: i64,
+    /// The invoice's version read.
+    pub invoice_version: i64,
+    /// The copies typed.
+    pub copies: String,
+    /// The most copies one receipt takes.
+    pub most: u16,
+    /// The day received typed, `YYYY-MM-DD`.
+    pub received_on: String,
+    /// The funds to choose from, by budget.
+    pub funds: Vec<FundGroup>,
+    /// The unit price typed.
+    pub price: String,
+    /// The currencies of the price: the active one first, then those offered.
+    pub currencies: Vec<BasketChoice>,
+    /// The tax rate on receiving typed, as a percentage.
+    pub tax_rate: String,
+    /// The replacement price typed.
+    pub replacement: String,
+    /// The internal note typed.
+    pub note: String,
+    /// The field a refusal names, or empty.
+    pub refused_field: String,
+}
+
+impl StaffReceipt<'_> {
+    /// Whether the last refusal names `field`.
+    #[must_use]
+    pub fn refused(&self, field: &str) -> bool {
+        self.refused_field == field
+    }
+}
+
 /// One line received on an invoice (item 9; Koha: `invoice.pl`).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct InvoiceLineRow {
@@ -359,6 +412,8 @@ pub struct StaffInvoice<'a> {
     pub adjustments: Option<AdjustmentsView>,
     /// Its received lines, for an invoice that exists.
     pub lines: Option<InvoiceLinesView>,
+    /// Where it receives lines, for an open invoice and staff with `receive`.
+    pub receive: Option<String>,
 }
 
 /// The library's list of reasons for adjustments (item 7).

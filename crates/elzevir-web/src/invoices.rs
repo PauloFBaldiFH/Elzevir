@@ -642,6 +642,9 @@ pub(crate) async fn page(
             .map(|stored| button("apagar", stored)),
         adjustments,
         lines,
+        receive: stored
+            .filter(|_| is_open && identity.can(Permission::ReceiveOrders))
+            .map(|stored| crate::invoice_receiving::receiving_page(stored.id)),
     });
     with_status(response, &page.notices, !page.duplicates.is_empty())
 }
