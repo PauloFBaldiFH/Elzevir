@@ -1,9 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The effect outbox as the indexer's [`EffectLog`] (docs/specs/catalog/search.md).
 
-use elzevir_app::acquisition_search::{REINDEX_ORDER_LINE, REINDEX_SUGGESTION, REINDEX_VENDOR};
+use elzevir_app::acquisition_search::{
+    REINDEX_INVOICE, REINDEX_ORDER_LINE, REINDEX_SUGGESTION, REINDEX_VENDOR,
+};
 use elzevir_app::authority_search::REINDEX_AUTHORITY;
 use elzevir_app::authority_unlink::LinkedAuthority;
+use elzevir_app::invoices::InvoiceId;
 use elzevir_app::order_lines::LineId;
 use elzevir_app::page_search::REINDEX_PAGES;
 use elzevir_app::purchase_suggestions::SuggestionId;
@@ -38,6 +41,12 @@ struct VendorPayload {
 #[derive(serde::Deserialize)]
 struct LinePayload {
     line: i64,
+}
+
+/// Payload of [`REINDEX_INVOICE`].
+#[derive(serde::Deserialize)]
+struct InvoicePayload {
+    invoice: i64,
 }
 
 /// Payload of [`REINDEX_SUBSCRIPTION`].
@@ -97,6 +106,10 @@ where
                     let payload: LinePayload =
                         serde_json::from_str(&payload).map_err(unreadable)?;
                     Effect::ReindexOrderLine(LineId(payload.line))
+                } else if kind == REINDEX_INVOICE {
+                    let payload: InvoicePayload =
+                        serde_json::from_str(&payload).map_err(unreadable)?;
+                    Effect::ReindexInvoice(InvoiceId(payload.invoice))
                 } else if kind == REINDEX_SUBSCRIPTION {
                     let payload: SubscriptionPayload =
                         serde_json::from_str(&payload).map_err(unreadable)?;

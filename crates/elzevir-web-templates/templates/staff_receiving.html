@@ -1,0 +1,52 @@
+{% extends "staff_base.html" %}
+{% block scope %}{% endblock %}
+{% block title %}{{ heading }}{% endblock %}
+{% block content %}
+<div class="currencies vendors invoices receiving">
+<p class="vendors-back"><a class="currency-link" href="{{ shipments_href }}">{{ t.get("receiving-back") }}</a> · <a class="currency-link" href="{{ invoice_href }}">{{ t.get("receiving-invoice") }}</a></p>
+<h1>{{ heading }}</h1>
+{% for notice in notices %}<p class="codes-alert{% if notice.refused %} codes-refused{% endif %}" role="{% if notice.refused %}alert{% else %}status{% endif %}">{{ notice.text }}</p>{% endfor %}
+{% if closed %}
+<p class="codes-alert" role="status">{{ t.get("receiving-closed") }} <a class="currency-link" href="{{ invoice_href }}">{{ t.get("receiving-closed-link") }}</a></p>
+{% else %}
+<section aria-labelledby="receiving-awaiting-title">
+  <h2 id="receiving-awaiting-title">{{ t.get("receiving-awaiting") }}</h2>
+  <form class="currency-form invoice-filters" method="get" action="">
+    <div class="currency-fields">
+      <label class="currency-field"><span>{{ t.get("receiving-filter-title") }}</span><input type="search" name="titulo" value="{{ title }}" autocomplete="off"></label>
+      <label class="currency-field"><span>{{ t.get("receiving-filter-isbn") }}</span><input type="search" name="isbn" value="{{ isbn }}" autocomplete="off"></label>
+      <label class="currency-field"><span>{{ t.get("receiving-filter-basket") }}</span><input type="search" name="cesta" value="{{ basket }}" autocomplete="off"></label>
+    </div>
+    <div class="currency-buttons"><button type="submit">{{ t.get("receiving-filter") }}</button></div>
+  </form>
+  {% if awaiting.is_empty() %}<p class="currency-empty">{{ t.get("receiving-awaiting-none") }}</p>{% else %}
+  <table class="currency-table basket-line-table">
+    <thead><tr><th scope="col">{{ t.get("order-line-record") }}</th><th scope="col">{{ t.get("receiving-filter-isbn") }}</th><th scope="col">{{ t.get("invoice-line-basket") }}</th><th scope="col">{{ t.get("order-line-fund") }}</th><th scope="col">{{ t.get("receiving-copies") }}</th><th scope="col" class="currency-rate">{{ t.get("order-line-estimated") }}</th><th scope="col"><span class="visually-hidden">{{ t.get("receiving-receive") }}</span></th></tr></thead>
+    <tbody>
+    {% for line in awaiting %}<tr><th scope="row">{{ line.title }}</th><td data-label="{{ t.get("receiving-filter-isbn") }}">{{ line.isbn }}</td><td data-label="{{ t.get("invoice-line-basket") }}"><a class="currency-link" href="{{ line.basket_href }}">{{ line.basket }}</a></td><td data-label="{{ t.get("order-line-fund") }}">{{ line.fund }}</td><td data-label="{{ t.get("receiving-copies") }}">{{ line.copies }}</td><td class="currency-rate" data-label="{{ t.get("order-line-estimated") }}">{{ line.estimated }}</td><td><a class="currency-link" href="{{ line.href }}">{{ t.get("receiving-receive") }}</a></td></tr>{% endfor %}
+    </tbody>
+  </table>
+  {% endif %}
+</section>
+{% endif %}
+<section aria-labelledby="receiving-received-title">
+  <h2 id="receiving-received-title">{{ t.get("invoice-lines-title") }}</h2>
+  {% if received.is_empty() %}<p class="currency-empty">{{ t.get("invoice-lines-none") }}</p>{% else %}
+  <table class="currency-table basket-line-table">
+    <thead><tr><th scope="col">{{ t.get("order-line-record") }}</th><th scope="col">{{ t.get("invoice-line-basket") }}</th><th scope="col">{{ t.get("order-line-fund") }}</th><th scope="col">{{ t.get("invoice-line-received-on") }}</th><th scope="col" class="currency-rate">{{ t.get("order-line-quantity") }}</th><th scope="col" class="currency-rate">{{ t.get("invoice-line-actual") }}</th><th scope="col" class="currency-rate">{{ t.get("basket-line-total") }}</th>{% if !closed %}<th scope="col"><span class="visually-hidden">{{ t.get("receiving-undo-column") }}</span></th>{% endif %}</tr></thead>
+    <tbody>
+    {% for row in received %}{% let line = row.line %}<tr><th scope="row"><a href="{{ line.href }}">{{ line.title }}</a></th><td data-label="{{ t.get("invoice-line-basket") }}"><a class="currency-link" href="{{ line.basket_href }}">{{ line.basket }}</a></td><td data-label="{{ t.get("order-line-fund") }}">{{ line.fund }}</td><td data-label="{{ t.get("invoice-line-received-on") }}">{{ line.received_on }}</td><td class="currency-rate" data-label="{{ t.get("order-line-quantity") }}">{{ line.quantity }}</td><td class="currency-rate" data-label="{{ t.get("invoice-line-actual") }}">{{ line.actual }}</td><td class="currency-rate" data-label="{{ t.get("basket-line-total") }}">{{ line.total }}</td>{% if !closed %}<td><form method="post" action="{{ row.undo_href }}"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="versao" value="{{ row.version }}"><button type="submit" class="secondary">{{ t.get("receiving-undo") }}</button></form></td>{% endif %}</tr>{% endfor %}
+    </tbody>
+  </table>
+  <table class="currency-table basket-totals">
+    <caption>{{ t.get("receiving-by-fund") }}</caption>
+    <thead><tr><th scope="col">{{ t.get("order-line-fund") }}</th><th scope="col" class="currency-rate">{{ t.get("order-line-quantity") }}</th><th scope="col" class="currency-rate">{{ t.get("basket-line-total") }}</th></tr></thead>
+    <tbody>
+    {% for fund in funds %}<tr><th scope="row">{{ fund.fund }}</th><td class="currency-rate" data-label="{{ t.get("order-line-quantity") }}">{{ fund.quantity }}</td><td class="currency-rate" data-label="{{ t.get("basket-line-total") }}">{{ fund.total }}</td></tr>{% endfor %}
+    </tbody>
+    <tfoot><tr><th scope="row">{{ t.get("basket-totals-all") }}</th><td></td><td class="currency-rate" data-label="{{ t.get("basket-line-total") }}">{{ total }}</td></tr></tfoot>
+  </table>
+  {% endif %}
+</section>
+</div>
+{% endblock %}

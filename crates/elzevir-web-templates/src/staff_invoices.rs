@@ -5,7 +5,7 @@
 
 use askama::Template;
 
-use crate::{BasketChoice, BasketFact, FundGroup, I18n, Notice};
+use crate::{BasketChoice, BasketFact, BasketTotalsView, FundGroup, I18n, Notice, OrderLineItems};
 
 /// The filters of the invoice list, as typed.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -14,6 +14,8 @@ pub struct InvoiceFilterView {
     pub vendors: Vec<BasketChoice>,
     /// The number typed.
     pub number: String,
+    /// The words typed for the search index (receiving item 10).
+    pub words: String,
     /// The first shipment day typed, `YYYY-MM-DD`.
     pub shipped_from: String,
     /// The last shipment day typed.
@@ -45,6 +47,8 @@ pub struct InvoiceRow {
     pub shipping: String,
     /// Its closing day in words, or empty while it is open.
     pub closed: String,
+    /// The records and copies received on it in words, or empty when none.
+    pub received: String,
 }
 
 /// The invoice list (item 9; Koha: `invoices.pl`).
@@ -201,6 +205,228 @@ pub struct AdjustmentsView {
     pub total: String,
 }
 
+/// "Receive a shipment": a vendor's invoices and a new one's form (receiving item 19;
+/// Koha: `parcels.pl`).
+#[derive(Template)]
+#[template(path = "staff_shipments.html")]
+pub struct StaffShipments<'a> {
+    /// Interface texts.
+    pub t: &'a I18n,
+    /// The session's form token.
+    pub csrf: &'a str,
+    /// The page's heading, with the vendor's name.
+    pub heading: String,
+    /// Where the vendor's page is.
+    pub vendor_href: String,
+    /// Notices of the last attempt.
+    pub notices: Vec<Notice>,
+    /// The vendor's invoices: the open ones, or all of them.
+    pub rows: Vec<InvoiceRow>,
+    /// Whether the closed invoices are listed too.
+    pub closed: bool,
+    /// The same page with the closed invoices shown or hidden.
+    pub toggle: String,
+    /// The new invoice's form.
+    pub form: InvoiceForm,
+}
+
+/// A line waiting to be received, as the receiving page lists it (receiving item 19).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct AwaitingRow {
+    /// Where the receipt form is.
+    pub href: String,
+    /// The record's title.
+    pub title: String,
+    /// The record's ISBN, or empty.
+    pub isbn: String,
+    /// The basket's name.
+    pub basket: String,
+    /// Where the basket is.
+    pub basket_href: String,
+    /// The fund's code.
+    pub fund: String,
+    /// The copies received of those ordered, in words.
+    pub copies: String,
+    /// The estimated cost of one copy with tax.
+    pub estimated: String,
+}
+
+/// The copies and cost one fund received on an invoice (receiving item 19).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct FundReceivedRow {
+    /// The fund's code.
+    pub fund: String,
+    /// How many copies.
+    pub quantity: i64,
+    /// Their total with tax.
+    pub total: String,
+}
+
+/// A line the invoice received, with the form that undoes its receipt (receiving item
+/// 20; Koha: `parcel.pl`, "Cancel receipt").
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ReceivedLineRow {
+    /// The line as the invoice lists it.
+    pub line: InvoiceLineRow,
+    /// Where its receipt is undone.
+    pub undo_href: String,
+    /// The line's version, sent back with the undo.
+    pub version: i64,
+}
+
+/// Receiving lines into an invoice (receiving items 19 and 20; Koha: `parcel.pl`).
+#[derive(Template)]
+#[template(path = "staff_receiving.html")]
+pub struct StaffReceiving<'a> {
+    /// Interface texts.
+    pub t: &'a I18n,
+    /// The session's form token, for undoing a receipt.
+    pub csrf: &'a str,
+    /// The page's heading, with the invoice's number.
+    pub heading: String,
+    /// Where the invoice's page is.
+    pub invoice_href: String,
+    /// Where the vendor's shipments are.
+    pub shipments_href: String,
+    /// Notices of the last receipt or undo, or why an undo was refused.
+    pub notices: Vec<Notice>,
+    /// Whether the invoice is closed, so it receives nothing more and keeps its receipts.
+    pub closed: bool,
+    /// The title filter typed.
+    pub title: String,
+    /// The ISBN filter typed.
+    pub isbn: String,
+    /// The basket filter typed.
+    pub basket: String,
+    /// The vendor's lines waiting, filtered; empty on a closed invoice.
+    pub awaiting: Vec<AwaitingRow>,
+    /// The lines received on the invoice.
+    pub received: Vec<ReceivedLineRow>,
+    /// What each fund received on it.
+    pub funds: Vec<FundReceivedRow>,
+    /// The total with tax of the lines received.
+    pub total: String,
+}
+
+/// The form that receives one line into an invoice (receiving items 12 to 15; Koha:
+/// `orderreceive.pl`).
+#[derive(Template)]
+#[template(path = "staff_receipt.html")]
+pub struct StaffReceipt<'a> {
+    /// Interface texts.
+    pub t: &'a I18n,
+    /// The session's form token.
+    pub csrf: &'a str,
+    /// The page's heading, with the record's title.
+    pub heading: String,
+    /// Where the invoice's receiving page is.
+    pub back: String,
+    /// Notices of the last attempt.
+    pub notices: Vec<Notice>,
+    /// What the line is: its basket, fund, copies and prices on ordering.
+    pub facts: Vec<BasketFact>,
+    /// Where the form posts.
+    pub action: String,
+    /// The line's version read.
+    pub line_version: i64,
+    /// The invoice's version read.
+    pub invoice_version: i64,
+    /// The copies typed.
+    pub copies: String,
+    /// The most copies one receipt takes.
+    pub most: u16,
+    /// The day received typed, `YYYY-MM-DD`.
+    pub received_on: String,
+    /// The funds to choose from, by budget.
+    pub funds: Vec<FundGroup>,
+    /// The unit price typed.
+    pub price: String,
+    /// The currencies of the price: the active one first, then those offered.
+    pub currencies: Vec<BasketChoice>,
+    /// The tax rate on receiving typed, as a percentage.
+    pub tax_rate: String,
+    /// The replacement price typed.
+    pub replacement: String,
+    /// The internal note typed.
+    pub note: String,
+    /// The line's Items still on order, ticked when they came (receiving item 16).
+    pub items: Vec<BasketChoice>,
+    /// The fields of the Items made on receiving, when the basket makes them then
+    /// (receiving item 17).
+    pub made: Option<OrderLineItems>,
+    /// The suggestion the line was ordered for (receiving item 18).
+    pub suggestion: Option<ReceiptSuggestion>,
+    /// The field a refusal names, or empty.
+    pub refused_field: String,
+}
+
+/// The suggestion a receipt makes available, on the receipt form (receiving item 18).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ReceiptSuggestion {
+    /// What the reader asked for.
+    pub title: String,
+    /// The suggestion's page.
+    pub link: String,
+    /// The reader, with the card number, while the record has one.
+    pub reader: Option<String>,
+    /// Whether it is available already, so the receipt sends no notice.
+    pub available: bool,
+    /// The library's staff reasons, the one chosen selected.
+    pub reasons: Vec<BasketChoice>,
+    /// Whether "other" is chosen.
+    pub other: bool,
+    /// The reason typed under "other".
+    pub typed: String,
+}
+
+impl StaffReceipt<'_> {
+    /// Whether the last refusal names `field`.
+    #[must_use]
+    pub fn refused(&self, field: &str) -> bool {
+        self.refused_field == field
+    }
+}
+
+/// One line received on an invoice (item 9; Koha: `invoice.pl`).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct InvoiceLineRow {
+    /// Where the line's page is.
+    pub href: String,
+    /// The record's title.
+    pub title: String,
+    /// Where the line's basket is.
+    pub basket_href: String,
+    /// The basket's name.
+    pub basket: String,
+    /// The fund's code.
+    pub fund: String,
+    /// The copies.
+    pub quantity: i64,
+    /// The day received, as the language writes it.
+    pub received_on: String,
+    /// The estimated cost of one copy with tax.
+    pub estimated: String,
+    /// The unit price on receiving with tax.
+    pub actual: String,
+    /// The line's total with tax.
+    pub total: String,
+    /// The price as the invoice shows it in another currency, or empty.
+    pub invoice_price: String,
+}
+
+/// An invoice's received lines and its totals (item 9).
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct InvoiceLinesView {
+    /// The lines, by basket, then title.
+    pub rows: Vec<InvoiceLineRow>,
+    /// Their totals by tax rate and in all; `None` without lines.
+    pub totals: Option<BasketTotalsView>,
+    /// The lines' total without tax, plus the adjustments and the shipping cost.
+    pub grand_excluded: String,
+    /// The lines' total with tax, plus the adjustments and the shipping cost.
+    pub grand_included: String,
+}
+
 /// One invoice: a new one's form, or a stored one's facts and, for staff who may, its
 /// forms (items 1, 2, 4 and 5; Koha: `invoice.pl`).
 #[derive(Template)]
@@ -226,6 +452,10 @@ pub struct StaffInvoice<'a> {
     pub delete: Option<InvoiceButton>,
     /// Its adjustments, for an invoice that exists.
     pub adjustments: Option<AdjustmentsView>,
+    /// Its received lines, for an invoice that exists.
+    pub lines: Option<InvoiceLinesView>,
+    /// Where it receives lines, for an open invoice and staff with `receive`.
+    pub receive: Option<String>,
 }
 
 /// The library's list of reasons for adjustments (item 7).

@@ -258,6 +258,9 @@ pub struct StaffVendor<'a> {
     /// How many invoices the vendor has, with the invoice list filtered by it, for staff
     /// who see invoices (docs/specs/acquisitions/receiving.md, item 9).
     pub invoices: Option<VendorSubscriptions>,
+    /// Where the vendor's shipments are received, for staff with `receive`
+    /// (docs/specs/acquisitions/receiving.md, item 19).
+    pub shipments: Option<String>,
 }
 
 /// The library's list of payment methods (docs/specs/acquisitions/vendors.md, item 18).

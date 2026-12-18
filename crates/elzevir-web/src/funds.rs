@@ -104,6 +104,8 @@ fn refusal_text(t: &I18n, refusal: &BudgetChangeRefusal) -> String {
         // This page sends no budget change.
         BudgetChangeRefusal::UnknownFund(_)
         | BudgetChangeRefusal::Copy(_)
+        | BudgetChangeRefusal::SameBudget
+        | BudgetChangeRefusal::Inactive
         | BudgetChangeRefusal::Budget(
             BudgetRefusal::DescriptionLength { .. }
             | BudgetRefusal::LastBeforeFirst
@@ -470,7 +472,8 @@ async fn submit(
                 BudgetOutput::BudgetSaved(_)
                 | BudgetOutput::BudgetDeleted(_)
                 | BudgetOutput::Switched { .. }
-                | BudgetOutput::Copied { .. },
+                | BudgetOutput::Copied { .. }
+                | BudgetOutput::LinesMoved(_),
             )
             | Err(_),
         )

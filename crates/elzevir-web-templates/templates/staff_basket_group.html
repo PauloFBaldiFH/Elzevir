@@ -1,0 +1,67 @@
+{% extends "staff_base.html" %}
+{% block scope %}{% endblock %}
+{% block title %}{{ heading }}{% endblock %}
+{% block content %}
+<div class="currencies vendors baskets">
+<p class="vendors-back"><a class="currency-link" href="{{ groups_page }}">{{ t.get_with("basket-group-back", "vendor", vendor) }}</a></p>
+<h1>{{ heading }}</h1>
+{% for notice in notices %}<p class="codes-alert{% if notice.refused %} codes-refused{% endif %}" role="{% if notice.refused %}alert{% else %}status{% endif %}">{{ notice.text }}</p>{% endfor %}
+{% if !facts.is_empty() %}
+<dl class="basket-facts">
+{% for fact in facts %}<div><dt>{{ fact.label }}</dt><dd>{{ fact.value }}</dd></div>{% endfor %}
+</dl>
+{% endif %}
+{% if !baskets.is_empty() %}
+<section aria-labelledby="group-baskets-title">
+  <h2 id="group-baskets-title">{{ t.get("basket-group-baskets") }}</h2>
+  <ul class="group-basket-list">{% for basket in baskets %}<li><a class="currency-link" href="{{ basket.href }}">{{ basket.name }}</a></li>{% endfor %}</ul>
+</section>
+{% endif %}
+{% if let Some(form) = form %}
+<form class="currency-form basket-form" method="post" action="{{ form.action }}">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  {% if let Some(row_version) = form.row_version %}<input type="hidden" name="row_version" value="{{ row_version }}">{% endif %}
+  <div class="currency-fields vendor-fields">
+    <label class="currency-field vendor-name-field"><span>{{ t.get("basket-group-name") }}</span><input type="text" name="name" value="{{ form.name }}" maxlength="50" required autocomplete="off"{% if form.refused("name") %} aria-invalid="true"{% endif %}></label>
+    <label class="currency-field"><span>{{ t.get("basket-billing-branch") }}</span><select name="billing_branch"{% if form.refused("billing_branch") %} aria-invalid="true"{% endif %}>{% for choice in form.billing_branches %}<option value="{{ choice.value }}"{% if choice.selected %} selected{% endif %}>{{ choice.label }}</option>{% endfor %}</select></label>
+    <label class="currency-field"><span>{{ t.get("basket-delivery-branch") }}</span><select name="delivery_branch"{% if form.refused("delivery") %} aria-invalid="true"{% endif %}>{% for choice in form.delivery_branches %}<option value="{{ choice.value }}"{% if choice.selected %} selected{% endif %}>{{ choice.label }}</option>{% endfor %}</select></label>
+    <label class="currency-field vendor-notes-field"><span>{{ t.get("basket-group-delivery-place") }}</span><textarea name="delivery_place" rows="3" maxlength="1000"{% if form.refused("delivery") %} aria-invalid="true"{% endif %}>{{ form.delivery_place }}</textarea></label>
+    <label class="currency-field vendor-notes-field"><span>{{ t.get("basket-group-delivery-comment") }}</span><textarea name="delivery_comment" rows="2" maxlength="255"{% if form.refused("delivery_comment") %} aria-invalid="true"{% endif %}>{{ form.delivery_comment }}</textarea></label>
+  </div>
+  <p class="form-hint">{{ t.get("basket-group-delivery-hint") }}</p>
+  <fieldset class="basket-user-list"{% if form.refused("baskets") %} aria-invalid="true"{% endif %}><legend>{{ t.get("basket-group-baskets") }}</legend>
+  {% if form.baskets.is_empty() %}<p class="currency-empty">{{ t.get("basket-group-no-baskets") }}</p>{% endif %}
+  {% for choice in form.baskets %}<label class="currency-check"><input type="checkbox" name="cestas" value="{{ choice.value }}"{% if choice.selected %} checked{% endif %}><span>{{ choice.label }}</span></label>{% endfor %}
+  </fieldset>
+  <p class="form-hint">{{ t.get("basket-group-baskets-hint") }}</p>
+  <label class="currency-check"><input type="checkbox" name="fechar" value="1"{% if form.close %} checked{% endif %}><span>{{ t.get("basket-group-close-on-save") }}</span></label>
+  <div class="currency-buttons"><button type="submit">{{ t.get("registries-save") }}</button></div>
+</form>
+{% endif %}
+{% if let Some(actions) = actions %}
+{% if let Some(print) = actions.print %}<p><a class="tool-btn" href="{{ print }}">{{ t.get("basket-group-print") }}</a></p>{% endif %}
+{% if let Some(close) = actions.close %}
+<form class="basket-closing" method="post" action="{{ close }}">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <input type="hidden" name="row_version" value="{{ actions.row_version }}">
+  <p class="form-hint">{{ t.get("basket-group-close-hint") }}</p>
+  <div class="currency-buttons"><button type="submit">{{ t.get("basket-group-close") }}</button>{% if print_on_close %} <button type="submit" name="imprimir" value="1">{{ t.get("basket-group-close-and-print") }}</button>{% endif %}</div>
+</form>
+{% endif %}
+{% if let Some(reopen) = actions.reopen %}
+<form class="basket-closing" method="post" action="{{ reopen }}">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <input type="hidden" name="row_version" value="{{ actions.row_version }}">
+  <p class="form-hint">{{ t.get("basket-group-reopen-hint") }}</p>
+  <div class="currency-buttons"><button type="submit">{{ t.get("basket-group-reopen") }}</button></div>
+</form>
+{% endif %}
+<form class="currency-form basket-delete" method="post" action="{{ actions.delete }}">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <input type="hidden" name="row_version" value="{{ actions.row_version }}">
+  <p class="form-hint">{{ t.get("basket-group-delete-hint") }}</p>
+  <div class="currency-buttons"><button type="submit" class="danger">{{ t.get("basket-group-delete") }}</button></div>
+</form>
+{% endif %}
+</div>
+{% endblock %}

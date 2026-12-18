@@ -68,6 +68,8 @@ pub struct StaffVendorBaskets<'a> {
     pub vendor_page: Option<String>,
     /// Where a new basket starts; none for an inactive vendor (item 1).
     pub new_basket: Option<String>,
+    /// Where the vendor's basket groups are, for staff who keep them (item 9).
+    pub groups_page: Option<String>,
     /// What the last change did, such as deleting a basket (item 7).
     pub notices: Vec<Notice>,
     /// The baskets, newest first.
@@ -131,6 +133,10 @@ pub struct BasketClosing {
     pub row_version: i64,
     /// Whether it closes the basket; reopens it otherwise.
     pub close: bool,
+    /// Whether closing offers to put the basket in a new group (item 9).
+    pub offer_group: bool,
+    /// Whether the basket is in a group, so it is not reopened (item 6).
+    pub grouped: bool,
 }
 
 /// The form that deletes a basket, for staff with `delete_baskets` who manage it

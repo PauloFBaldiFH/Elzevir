@@ -461,6 +461,25 @@ pub trait OrderLines: Send + Sync {
     /// [`LinesError::Unavailable`] when storage fails.
     fn found_lines(&self, ids: &[LineId]) -> Result<Vec<FoundLine>, LinesError>;
 
+    /// How many lines, cancelled ones too, buy each of `records`; a record no line buys is
+    /// left out (item 24).
+    ///
+    /// # Errors
+    /// [`LinesError::Unavailable`] when storage fails.
+    fn record_line_counts(
+        &self,
+        records: &[InstanceId],
+    ) -> Result<std::collections::BTreeMap<InstanceId, usize>, LinesError>;
+
+    /// Every line that buys `record`, cancelled ones too, by vendor name and then oldest
+    /// first (item 24).
+    ///
+    /// Koha: `catalogue/detail.pl`, the acquisition details, sorted by vendor.
+    ///
+    /// # Errors
+    /// [`LinesError::Unavailable`] when storage fails.
+    fn record_lines(&self, record: InstanceId) -> Result<Vec<FoundLine>, LinesError>;
+
     /// What the line form offers `staff` (item 11): the funds they may order from in
     /// open budgets and the currencies not archived, each keeping what the line names.
     ///

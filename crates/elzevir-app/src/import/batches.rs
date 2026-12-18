@@ -89,6 +89,18 @@ pub struct RecipeReview {
     pub offerable: bool,
 }
 
+/// A patron-set recipe checked and rehearsed against one source set (spec
+/// `import-recipe.md`, "Writing patrons", point 5).
+#[derive(Serialize)]
+pub struct PatronRecipeReview {
+    /// The recipe as rehearsed, written canonically when shown or stored.
+    pub recipe: super::recipe::PatronRecipe,
+    /// Value-free counts from reading the patron member.
+    pub rehearsal: super::recipe::rehearse::PatronRehearsal,
+    /// Whether its patron pages may be written.
+    pub offerable: bool,
+}
+
 /// Mixed dependency counts and the exact member examined in the enclosing set.
 #[derive(Serialize)]
 pub struct MixedMember {
@@ -297,6 +309,15 @@ pub enum BatchCommand {
     Recipe(String, u64, Box<super::recipe::Recipe>),
     /// Review, or with a stamp confirm, the next page a recipe writes.
     RecipeWrite(String, u64, Box<super::recipe::write::WriteRequest>),
+    /// Check and rehearse a recipe against a set captured for patrons.
+    PatronRecipe(String, u64, Box<super::recipe::PatronRecipe>),
+    /// Review, or with a stamp confirm, the next page a recipe's patron
+    /// member writes.
+    PatronWrite(
+        String,
+        u64,
+        Box<super::recipe::patron_write::PatronWriteRequest>,
+    ),
     /// Read the canonical recipe last rehearsed against a batch.
     StoredRecipe(String),
     /// Review typed source dependencies within a selected member.
@@ -391,6 +412,10 @@ pub enum BatchReply {
     Recipe(Box<SourceReview<RecipeReview>>),
     /// The next page a recipe writes, or the page it just wrote.
     RecipeWrite(Box<super::recipe::write::PageReview>),
+    /// A patron-set recipe's rehearsal against the source set.
+    PatronRecipe(Box<SourceReview<PatronRecipeReview>>),
+    /// The next patron page, or the page just written.
+    PatronWrite(Box<super::recipe::patron_write::PatronPageReply>),
     /// Canonical bytes of the recipe last rehearsed against a batch.
     StoredRecipe(Vec<u8>),
     /// Reviewed dependencies of a mixed source.

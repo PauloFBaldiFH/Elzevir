@@ -1001,6 +1001,9 @@ const MIGRATIONS: &[&str] = &[
     include_str!("order_line_index.sql"),
     // 208. Bound kind-only existence probes even when many links repeat.
     "CREATE INDEX IF NOT EXISTS work_relations_by_kind ON work_relations(work_id, kind);",
+    include_str!("order_line_receipts.sql"),
+    include_str!("basket_groups.sql"),
+    include_str!("invoice_index.sql"),
 ];
 
 /// The migration that creates `match_keys`.

@@ -704,3 +704,24 @@ draft fragment still handles ordinary bibliographic drafts. CLI output,
 source contracts, role constraints and audited linking stay unchanged.
 Comparing with local authority records across sources would require
 explicit identifier namespaces and separate evidence for local roles.
+
+### IA12a circulation rule precedence
+
+IA11a (#1161) merged as `fc6a81a0` after all four PR checks passed.
+The subsequent Windows ARM64 Main job stopped at cache setup. At the
+`a494deed` preflight, acquisition PRs #1165 and #1170 shared the Fluent
+files in unrelated sections. The competing import, search and panel work
+did not change the circulation rule contracts.
+
+[Rule explanations](../specs/circulation/rules.md#explaining-precedence-ia12a)
+use the existing administration table and its saved rules. A native
+disclosure shows the deciding dimension and the next applicable value
+with its scope. It works offline with no reader data, external model,
+new endpoint, usage record or write. The only constructor and template
+for the rule row carry one extra optional, escaped message.
+
+The decision API keeps its signature and single scan. The explanation
+alone can run the same selection over the snapshot without the winning
+scope. Recorded Koha cases compare both paths. Checkout, due dates,
+fines, renewals, holds and returns retain their ordinary inputs. A rule
+comparison cannot predict the outcome of a specific transaction.

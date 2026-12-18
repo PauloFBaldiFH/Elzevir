@@ -31,6 +31,7 @@
     <td class="currency-actions"><div>
       <a class="currency-link" href="/equipe/aquisicao/orcamentos?editar={{ row.id }}#currency-form" aria-label="{{ t.get("budgets-edit") }}: {{ row.description }}">{{ t.get("budgets-edit") }}</a>
       <a class="currency-link" href="/equipe/aquisicao/orcamentos/{{ row.id }}/copiar" aria-label="{{ t.get("budgets-copy") }}: {{ row.description }}">{{ t.get("budgets-copy") }}</a>
+      <a class="currency-link" href="/equipe/aquisicao/orcamentos/{{ row.id }}/mover-linhas" aria-label="{{ t.get("budgets-move") }}: {{ row.description }}">{{ t.get("budgets-move") }}</a>
       <form method="post" action="/equipe/aquisicao/orcamentos/travar">
         <input type="hidden" name="csrf" value="{{ csrf }}">
         <input type="hidden" name="id" value="{{ row.id }}">

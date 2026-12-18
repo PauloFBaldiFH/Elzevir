@@ -266,6 +266,86 @@ pub struct CardArt<'a> {
     pub separator: char,
 }
 
+/// Most order lines one basket group's PDF prints (docs/specs/acquisitions/orders.md,
+/// item 9): 500 baskets of lines would be beyond any order a vendor reads on paper.
+pub const MAX_GROUP_ORDER_LINES: usize = 10_000;
+
+/// One line of a basket group's order, every value already written out.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
+pub struct GroupOrderLine {
+    /// The record's title.
+    pub title: String,
+    /// Its ISBN, empty when it has none.
+    pub isbn: String,
+    /// How many copies.
+    pub quantity: String,
+    /// The price of one copy, tax included.
+    pub price: String,
+    /// The line's total, tax included.
+    pub total: String,
+}
+
+/// One basket of a group's order.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
+pub struct GroupOrderBasket {
+    /// The basket's name.
+    pub name: String,
+    /// Its lines that are not cancelled.
+    pub lines: Vec<GroupOrderLine>,
+    /// The basket's total, tax included.
+    pub total: String,
+}
+
+/// The words a basket group's order prints around the data, in the interface's
+/// language.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
+pub struct GroupOrderTexts {
+    /// Before the vendor's name.
+    pub vendor: String,
+    /// Before the branch billed.
+    pub billing: String,
+    /// Before where the Items are delivered.
+    pub delivery: String,
+    /// Before the delivery comment.
+    pub comment: String,
+    /// The column of titles.
+    pub title: String,
+    /// The column of ISBNs.
+    pub isbn: String,
+    /// The column of quantities.
+    pub quantity: String,
+    /// The column of prices.
+    pub price: String,
+    /// The column of totals.
+    pub total: String,
+    /// Before the whole order's total.
+    pub grand_total: String,
+}
+
+/// A closed basket group's order, every value already written out (orders.md, item 9;
+/// Koha: `printbasketgrouppdf`).
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
+pub struct GroupOrder {
+    /// The heading, naming the group.
+    pub title: String,
+    /// The day it is printed.
+    pub day: String,
+    /// The vendor's name.
+    pub vendor: String,
+    /// The branch billed, when one is said.
+    pub billing: Option<String>,
+    /// Where the Items are delivered, when it is said.
+    pub delivery: Option<String>,
+    /// The delivery comment, when there is one.
+    pub comment: Option<String>,
+    /// The baskets, in the group's order.
+    pub baskets: Vec<GroupOrderBasket>,
+    /// The whole order's total, tax included.
+    pub total: String,
+    /// The words around the data.
+    pub texts: GroupOrderTexts,
+}
+
 /// Port: typesetting printed documents as PDF. The print crate implements it.
 pub trait Printer: Send + Sync {
     /// A PDF with `labels`, in order, on the sheets of the spine label template.
@@ -309,6 +389,14 @@ pub trait Printer: Send + Sync {
     ///
     /// When the template fails.
     fn catalog_card(&self, card: &crate::citation::CatalogCard) -> Result<Vec<u8>, PrintError>;
+
+    /// A PDF with a closed basket group's `order` (docs/specs/acquisitions/orders.md,
+    /// item 9).
+    ///
+    /// # Errors
+    ///
+    /// When the order has too many lines or the template fails.
+    fn basket_group_order(&self, order: &GroupOrder) -> Result<Vec<u8>, PrintError>;
 }
 
 #[cfg(test)]

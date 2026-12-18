@@ -10,9 +10,10 @@ pub use browse_headings::{HeadingLine, HeadingsView, Suggestion};
 mod staff_invoices;
 mod staff_repository;
 pub use staff_invoices::{
-    AdjustmentView, AdjustmentsView, InvoiceButton, InvoiceDuplicate, InvoiceFilterView,
-    InvoiceForm, InvoiceRow, MergeRow, StaffAdjustmentReasons, StaffInvoice, StaffInvoiceMerge,
-    StaffInvoices,
+    AdjustmentView, AdjustmentsView, AwaitingRow, FundReceivedRow, InvoiceButton, InvoiceDuplicate,
+    InvoiceFilterView, InvoiceForm, InvoiceLineRow, InvoiceLinesView, InvoiceRow, MergeRow,
+    ReceiptSuggestion, ReceivedLineRow, StaffAdjustmentReasons, StaffInvoice, StaffInvoiceMerge,
+    StaffInvoices, StaffReceipt, StaffReceiving, StaffShipments,
 };
 pub use staff_repository::{
     DepositCardFile, DepositCardVersion, DepositCardView, DeskFileFormat, DeskVersionRow,
@@ -47,9 +48,11 @@ mod staff_authority_unlink;
 mod staff_authority_unused;
 mod staff_authority_works;
 mod staff_bar;
+mod staff_basket_groups;
 mod staff_baskets;
 mod staff_budget_copy;
 mod staff_budget_funds;
+mod staff_budget_move;
 mod staff_budgets;
 mod staff_calendar;
 mod staff_capture;
@@ -72,6 +75,7 @@ mod staff_expiry_worklist;
 mod staff_hub_series;
 mod staff_import;
 mod staff_instance_move;
+mod staff_instance_orders;
 mod staff_instance_subscriptions;
 mod staff_inventory;
 mod staff_item_batches;
@@ -152,6 +156,10 @@ pub use staff_authority_unlink::{AuthorityUnlinkDialog, UnlinkWorkView};
 pub use staff_authority_unused::{UnusedAuthoritiesPage, UnusedAuthorityView, UnusedNotice};
 pub use staff_authority_works::{AuthorityWorkView, AuthorityWorksDialog};
 pub use staff_bar::{BarLink, BarScope, BarSearch, ScopeKind, StaffBar};
+pub use staff_basket_groups::{
+    BasketGroupForm, BasketGroupRow, GroupActions, GroupBasketLink, StaffBasketGroup,
+    StaffBasketGroups,
+};
 pub use staff_baskets::{
     BasketChoice, BasketClosing, BasketDeleting, BasketFact, BasketForm, BasketRow,
     BasketUsersForm, OrderVendorRow, StaffBasket, StaffCancelReasons, StaffOrderVendors,
@@ -162,6 +170,7 @@ pub use staff_budget_funds::{
     BudgetHead, FundChoice, FundForm, FundRow, FundUseLine, FundUseRow, FundUseSums,
     StaffBudgetFunds,
 };
+pub use staff_budget_move::{MoveTarget, MovedFundRow, StaffBudgetMove};
 pub use staff_budgets::{BudgetForm, BudgetRow, StaffBudgets};
 pub use staff_calendar::{DayCell, EntryLine, StaffCalendar};
 pub use staff_card_batches::{
@@ -196,10 +205,12 @@ pub use staff_import::{
     BiblivreForm, FieldMapping, ImportBatchLink, ImportChoice, ImportColumn, ImportColumns,
     ImportDetail, ImportDraft, ImportMatching, ImportPage, ImportPreview, ImportReceipt,
     ImportRule, ImportSample, ImportUpload, ImportView, JunctionMapping, LibraryBatchRow,
-    PostgresTable, RecipeItemsView, RecipeLinkView, RecipeView, RecipeWriteItems, RecipeWriteView,
-    RecordBlocks, RefusedLinkRow, RefusedTitle, RelationView, RelationsView, SourceMemberRow,
+    PatronChoiceView, PatronPartView, PatronRecipeView, PatronWriteView, PostgresTable,
+    RecipeItemsView, RecipeLinkView, RecipeView, RecipeWriteItems, RecipeWriteView, RecordBlocks,
+    RefusedLinkRow, RefusedTitle, RelationView, RelationsView, SourceMemberRow,
 };
 pub use staff_instance_move::{InstanceMoveDialog, MoveWorkView};
+pub use staff_instance_orders::InstanceOrdersDialog;
 pub use staff_instance_subscriptions::{InstanceSubscriptionView, InstanceSubscriptionsDialog};
 pub use staff_inventory::{
     InventoryChoice, InventoryForm, InventoryRow, InventoryView, StaffInventory,
@@ -242,7 +253,7 @@ pub use staff_order_lines::{
     OrderLineForm, OrderLineItems, OrderLineMove, OrderLineRemoval, OrderLineRow, StaffOrderLine,
     StaffOrderLinePick, StaffOrderLineTransfer, TransferBasket, TransferVendor,
 };
-pub use staff_order_search::{FoundLineRow, StaffOrderLineSearch};
+pub use staff_order_search::{FoundLineRow, StaffOrderLineCopy, StaffOrderLineSearch};
 pub use staff_patrons::{
     AccountRow, AnonymizeSection, AsideForm, CategoryLine, DeskOption, ExtraInput, GuarantorRow,
     HoldHistoryRow, HoldRow, HoldSuspensionAction, LoanLine, Notice, PasswordSection,

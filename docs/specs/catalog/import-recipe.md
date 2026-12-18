@@ -676,12 +676,17 @@ the patrons of one member through the writer of
    check digits; `email` has one `@` and at most 254 characters; dates
    read as `YYYY-MM-DD`, `date_of_birth` is not after `enrolled` and
    `expires` not before it; text fields keep their limits; a mapped
-   `branch` or `category` value is in its map. A card number or CPF that
-   two rows of the set share refuses both rows. The rehearsal returns, for
+   `branch` or `category` value is in its map. A row whose key repeats an
+   earlier row's key is refused, and the earlier row keeps its outcome. A
+   card number or CPF that two rows of the set share refuses both rows. A
+   row refused for several reasons counts once, for its first reason. The rehearsal returns, for
    the patron member, the counts of rows, valid rows and refused rows by
    reason, and the first refused row's number and reason. It never returns
    a cell, a header of a column whose decision is a patron target, or a
-   value of a map. A refused row makes the recipe not offerable. The
+   value of a map. A refused row makes the recipe not offerable. A row
+   whose cells are all missing is counted as blank and is not checked; on a
+   mixed set it is no blank key either, so it does not block the recipe
+   (Paulo, 2026-12-18). A row with data and no key is still refused. The
    personal data rule of "Keeping preserved cells and lineage" does not
    read the patron member.
 
@@ -689,7 +694,7 @@ the patrons of one member through the writer of
    rehearsal, reads branches and categories from the store: an id that does
    not exist refuses the rows that use it, with the reason `branch` or
    `category`. A category with a required additional field refuses its rows
-   with the reason `required field`, since no target fills one.
+   with the reason `required_field`, since no target fills one.
 
 7. **Pages.** Patrons are written in pages of at most 1,024 rows of the
    member, in row order. The preview of a page gives each row one outcome:
@@ -698,9 +703,11 @@ the patrons of one member through the writer of
      imported, so nothing is written;
    - `differs`: one has, and the row reads differently, so it is counted
      and nothing is overwritten;
-   - `refused`: the row would break a check of the writer (card number or
-     CPF held by another patron or as a former card, a branch, category or
-     required field above), and is not written.
+   - `refused`: the row would break a check of the writer, and is not
+     written: `cardnumber_taken` (another patron holds the card number, now
+     or as a former card), `cpf_taken`, the `branch`, `category` or
+     `required_field` of point 6, or `duplicate_cardnumber` or
+     `duplicate_cpf` when two new rows of the page share one.
 
    The preview gives the counts, the refused rows' numbers and reasons, and
    no patron data. A page with only `matched`, `differs` and `refused` rows
@@ -731,15 +738,24 @@ the patrons of one member through the writer of
     FILE` rehearses a version 4 recipe. `elzevir import recipe --data-dir
     DIR --operator N --write --patrons ID REVISION FILE` prints the next
     patron page's preview and stamp as JSON, and adding `--approve STAMP`
-    confirms it.
+    confirms it. A recipe with patrons only writes patrons with or without
+    `--patrons`; the catalog options `--match`, `--create-anyway` and
+    `--without-barcode` are refused with patron pages. Once every patron
+    page is written, a further `--write` is refused.
 
 12. **Staff.** On a set captured for patrons, `/equipe/importar/leitores/{id}`
     takes a recipe as the source set page does, and shows a "Patrons" part:
     the patron member, its decisions, the fixed or mapped branch and
     category, and the rehearsal counts. The write step shows the outcome
-    counts and the refused rows, and confirms with the stamp. On a mixed set
+    counts and the refused rows, and confirms with the stamp. The recipe
+    goes to `/equipe/importar/leitores/{id}/receita` and each page to
+    `/equipe/importar/leitores/{id}/receita/gravar`. On a mixed set
     the same part and step appear on the recipe page after the catalog
-    pages, only to an operator with the `patrons` permission.
+    pages, only to an operator with the `patrons` permission (taking
+    sources already needs it). The part's decisions are posted as
+    `patron-target-N`, and each patron page goes to
+    `/equipe/acervo/importar/{id}/receita/leitores`, which refuses it
+    until every catalog page is written.
 
 13. **Proposals.** On a set captured for patrons, a proposed recipe is
     version 4, picks the member with a primary key candidate as the patron

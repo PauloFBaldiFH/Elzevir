@@ -74,6 +74,10 @@ impl AcquisitionIndex for KeptIndex {
     fn find_lines(&self, _: &LineQuery) -> Result<Vec<LineId>, SearchError> {
         Ok(Vec::new())
     }
+
+    fn find_invoices(&self, _: &str) -> Result<Vec<elzevir_app::invoices::InvoiceId>, SearchError> {
+        Ok(Vec::new())
+    }
 }
 
 impl KeptIndex {
@@ -302,6 +306,7 @@ fn a_basket_or_vendor_change_reindexes_its_lines_and_a_removed_line_leaves() {
                 id: library.basket,
                 row_version: version(),
                 today: TODAY,
+                group: false,
             },
         )
         .unwrap();
@@ -350,4 +355,71 @@ fn a_basket_or_vendor_change_reindexes_its_lines_and_a_removed_line_leaves() {
         .unwrap();
     assert_eq!(index.catch_up(&library.store), 1);
     assert_eq!(index.kept(line), None);
+}
+
+#[test]
+fn a_record_counts_and_lists_the_lines_that_buy_it_by_vendor() {
+    let dir = tempfile::tempdir().unwrap();
+    let library = library(&dir);
+    let VendorOutput::Saved { id: other, .. } = library
+        .store
+        .change(
+            library.keeper,
+            VendorCommand::Add(vendor("Editora Exemplo")),
+        )
+        .unwrap()
+    else {
+        panic!("expected a vendor")
+    };
+    let BasketOutput::Saved { id: second, .. } = library
+        .store
+        .change_baskets(
+            library.buyer,
+            BasketCommand::Add {
+                vendor: other,
+                header: header("Assinaturas"),
+                today: TODAY,
+            },
+        )
+        .unwrap()
+    else {
+        panic!("expected a basket")
+    };
+    let first = add_line(&library);
+    let LineOutput::Saved { id: from_other, .. } = library
+        .store
+        .change_lines(
+            library.buyer,
+            LineCommand::Add {
+                basket: second,
+                instance: NOVEL,
+                order: order(),
+                rounding: PriceRounding::Exact,
+                today: TODAY,
+                suggestion: None,
+            },
+        )
+        .unwrap()
+    else {
+        panic!("expected a line")
+    };
+    assert_eq!(
+        library
+            .store
+            .record_line_counts(&[NOVEL, InstanceId(99)])
+            .unwrap(),
+        BTreeMap::from([(NOVEL, 2)])
+    );
+    // "Editora Exemplo" comes before "Livraria Fictícia", though its line is newer.
+    let lines = library.store.record_lines(NOVEL).unwrap();
+    let ids: Vec<LineId> = lines.iter().map(|line| line.id).collect();
+    assert_eq!(ids, [from_other, first]);
+    assert_eq!(lines[0].vendor_name, "Editora Exemplo");
+    assert!(
+        library
+            .store
+            .record_lines(InstanceId(99))
+            .unwrap()
+            .is_empty()
+    );
 }

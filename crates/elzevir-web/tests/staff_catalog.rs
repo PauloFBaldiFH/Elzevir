@@ -805,6 +805,13 @@ impl elzevir_app::printing::Printer for Labels {
         Ok(b"%PDF-".to_vec())
     }
 
+    fn basket_group_order(
+        &self,
+        _: &elzevir_app::printing::GroupOrder,
+    ) -> Result<Vec<u8>, elzevir_app::printing::PrintError> {
+        Ok(b"%PDF-".to_vec())
+    }
+
     fn catalog_card(
         &self,
         card: &elzevir_app::citation::CatalogCard,

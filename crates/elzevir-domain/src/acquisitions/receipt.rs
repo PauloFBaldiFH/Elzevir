@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Which order lines wait to be received and what a receipt does to one: receive it in
-//! full or split it (docs/specs/acquisitions/receiving.md, items 11, 12 and 15). The
-//! prices of the receipt are in [`super::receiving_price`].
+//! Which order lines wait to be received, what a receipt does to one (receive it in full
+//! or split it), and what undoing it does (docs/specs/acquisitions/receiving.md, items
+//! 11, 12, 15 and 20). The prices of the receipt are in [`super::receiving_price`].
 
 use serde::{Deserialize, Serialize};
 
@@ -128,6 +128,82 @@ impl Receivable {
                 quantity: copies,
             }
         })
+    }
+}
+
+/// What undoing a receipt needs to know of the line (item 20).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Undoable {
+    /// Whether the line has a day received.
+    pub received: bool,
+    /// Whether its basket is a standing one.
+    pub standing: bool,
+    /// The line it was split from, if any.
+    pub parent: Option<Parent>,
+}
+
+/// The line a received line was split from, as undoing a receipt sees it (item 20).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Parent {
+    /// It still awaits copies: the receipt's copies go back to it.
+    Awaiting,
+    /// It was received in full since: its receipt is undone first.
+    Received,
+    /// It no longer exists.
+    Gone,
+}
+
+/// What undoing a receipt does to the line (item 20).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum UndoShape {
+    /// The line was received in full: it is ordered again, with nothing received.
+    Itself,
+    /// The line was split from another: its copies go back to that line, which is
+    /// ordered again, unless `grows` is false (a standing line keeps quantity 1 and its
+    /// status), and the line is deleted.
+    IntoParent {
+        /// Whether the parent's quantity grows by the line's.
+        grows: bool,
+    },
+}
+
+/// Why undoing a receipt was refused (item 20).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, thiserror::Error)]
+pub enum UndoRefusal {
+    /// The line is not received.
+    #[error("the line is not received")]
+    NotReceived,
+    /// The line it was split from was received in full since.
+    #[error("the line it was split from was received since")]
+    ParentReceived,
+    /// The line it was split from no longer exists.
+    #[error("the line it was split from no longer exists")]
+    ParentGone,
+}
+
+impl Undoable {
+    /// What undoing the line's receipt does to it.
+    ///
+    /// Koha: `C4::Acquisition::CancelReceipt`, which looks at the parent only outside a
+    /// standing basket; Elzevir refuses a missing parent in a standing basket too, since
+    /// the line's Items go back to it.
+    ///
+    /// # Errors
+    /// [`UndoRefusal::NotReceived`] for a line without a day received,
+    /// [`UndoRefusal::ParentGone`] when its parent no longer exists, and
+    /// [`UndoRefusal::ParentReceived`] when, outside a standing basket, its parent was
+    /// received in full.
+    pub const fn undo(&self) -> Result<UndoShape, UndoRefusal> {
+        if !self.received {
+            return Err(UndoRefusal::NotReceived);
+        }
+        match self.parent {
+            None => Ok(UndoShape::Itself),
+            Some(Parent::Gone) => Err(UndoRefusal::ParentGone),
+            Some(_) if self.standing => Ok(UndoShape::IntoParent { grows: false }),
+            Some(Parent::Received) => Err(UndoRefusal::ParentReceived),
+            Some(Parent::Awaiting) => Ok(UndoShape::IntoParent { grows: true }),
+        }
     }
 }
 
@@ -301,6 +377,36 @@ mod tests {
         assert_eq!(
             serde_json::to_string(&ItemStatusChange::NotForLoan(4)).unwrap(),
             "4"
+        );
+    }
+
+    #[test]
+    fn undoing_a_receipt_reopens_the_line_or_gives_its_copies_back() {
+        let undo = |received, standing, parent| {
+            Undoable {
+                received,
+                standing,
+                parent,
+            }
+            .undo()
+        };
+        assert_eq!(undo(false, false, None), Err(UndoRefusal::NotReceived));
+        assert_eq!(undo(true, false, None), Ok(UndoShape::Itself));
+        assert_eq!(
+            undo(true, false, Some(Parent::Awaiting)),
+            Ok(UndoShape::IntoParent { grows: true })
+        );
+        assert_eq!(
+            undo(true, false, Some(Parent::Received)),
+            Err(UndoRefusal::ParentReceived)
+        );
+        assert_eq!(
+            undo(true, true, Some(Parent::Received)),
+            Ok(UndoShape::IntoParent { grows: false })
+        );
+        assert_eq!(
+            undo(true, true, Some(Parent::Gone)),
+            Err(UndoRefusal::ParentGone)
         );
     }
 }

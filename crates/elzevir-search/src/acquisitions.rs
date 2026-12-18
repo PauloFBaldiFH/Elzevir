@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The acquisitions' search index, beside the catalog's, with Tantivy
 //! (docs/specs/acquisitions/suggestions.md, item 25). One document per purchase
-//! suggestion, one per vendor (docs/specs/acquisitions/vendors.md, item 24) and one per
-//! order line (docs/specs/acquisitions/orders.md, item 23), each under its own `kind`.
+//! suggestion, one per vendor (docs/specs/acquisitions/vendors.md, item 24), one per
+//! order line (docs/specs/acquisitions/orders.md, item 23) and one per invoice
+//! (docs/specs/acquisitions/receiving.md, item 10), each under its own `kind`.
 //! Like the catalog's, it owns its only writer and one shared reader, and each commit
 //! stores the outbox cursor it reaches as its payload.
 
@@ -11,9 +12,10 @@ use std::path::Path;
 use std::sync::{Mutex, PoisonError};
 
 use elzevir_app::acquisition_search::{
-    AcquisitionBatch, AcquisitionIndex, LineDocument, LineQuery, MAX_FOUND, StatusWanted,
-    SuggestionDocument, VendorDocument,
+    AcquisitionBatch, AcquisitionIndex, InvoiceDocument, LineDocument, LineQuery, MAX_FOUND,
+    StatusWanted, SuggestionDocument, VendorDocument,
 };
+use elzevir_app::invoices::InvoiceId;
 use elzevir_app::order_lines::LineId;
 use elzevir_app::purchase_suggestions::SuggestionId;
 use elzevir_app::search::SearchError;
@@ -47,6 +49,9 @@ const VENDOR: &str = "vendor";
 /// The `kind` of an order line's document.
 const LINE: &str = "line";
 
+/// The `kind` of an invoice's document.
+const INVOICE: &str = "invoice";
+
 /// The fields of the acquisitions schema.
 struct Fields {
     /// What the document is: `suggestion`, `vendor` or `line`.
@@ -57,9 +62,10 @@ struct Fields {
     /// The suggestion's or vendor's id.
     id: Field,
     /// A suggestion's title, author, publisher and series, a vendor's name and other
-    /// names, or a line's title, as words.
+    /// names, a line's title, or an invoice's number, vendor and records, as words.
     words: Field,
-    /// The ISBN without hyphens; a line has one per ISBN of its record.
+    /// The ISBN without hyphens; a line has one per ISBN of its record, an invoice one per
+    /// ISBN of the records received on it.
     isbn: Field,
     /// The status's name.
     status: Field,
@@ -230,6 +236,23 @@ impl AcquisitionsIndex {
         document
     }
 
+    fn invoice(&self, source: &InvoiceDocument) -> TantivyDocument {
+        let fields = &self.fields;
+        let mut document = TantivyDocument::default();
+        document.add_text(fields.kind, INVOICE);
+        document.add_text(fields.key, key(INVOICE, source.id.0));
+        document.add_u64(fields.id, id(source.id.0));
+        document.add_text(fields.words, &source.number);
+        document.add_text(fields.words, &source.vendor_name);
+        for text in &source.records {
+            document.add_text(fields.words, text);
+        }
+        for isbn in &source.isbns {
+            document.add_text(fields.isbn, isbn);
+        }
+        document
+    }
+
     /// A query that every one of `words` must match.
     fn all_of(words: Vec<Term>) -> BooleanQuery {
         BooleanQuery::new(
@@ -374,7 +397,12 @@ impl AcquisitionsIndex {
     }
 
     fn query(&self, text: &str) -> Option<Box<dyn Query>> {
-        let suggestion = self.of_kind(SUGGESTION);
+        self.words_or_isbn(SUGGESTION, text)
+    }
+
+    /// The documents of `kind` with every word of `text`, or whose ISBN is `text`.
+    fn words_or_isbn(&self, kind: &str, text: &str) -> Option<Box<dyn Query>> {
+        let wanted = self.of_kind(kind);
         let words = self.terms(text);
         let isbn = SuggestionDocument::isbn_key(text);
         let mut either: Vec<(Occur, Box<dyn Query>)> = Vec::new();
@@ -394,7 +422,7 @@ impl AcquisitionsIndex {
             return None;
         }
         Some(Box::new(BooleanQuery::new(vec![
-            (Occur::Must, suggestion),
+            (Occur::Must, wanted),
             (Occur::Must, Box::new(BooleanQuery::new(either))),
         ])))
     }
@@ -432,7 +460,13 @@ impl AcquisitionIndex for AcquisitionsIndex {
             .map(|document| document.id)
             .chain(batch.gone_lines.iter().copied())
             .map(|line| key(LINE, line.0));
-        for replaced in suggestions.chain(vendors).chain(lines) {
+        let invoices = batch
+            .invoices
+            .iter()
+            .map(|document| document.id)
+            .chain(batch.gone_invoices.iter().copied())
+            .map(|invoice| key(INVOICE, invoice.0));
+        for replaced in suggestions.chain(vendors).chain(lines).chain(invoices) {
             writer.delete_term(Term::from_field_text(self.fields.key, &replaced));
         }
         for document in &batch.upserts {
@@ -445,6 +479,9 @@ impl AcquisitionIndex for AcquisitionsIndex {
         }
         for document in &batch.lines {
             writer.add_document(self.line(document)).map_err(error)?;
+        }
+        for document in &batch.invoices {
+            writer.add_document(self.invoice(document)).map_err(error)?;
         }
         let mut commit = writer.prepare_commit().map_err(error)?;
         commit.set_payload(&batch.cursor.to_string());
@@ -490,6 +527,17 @@ impl AcquisitionIndex for AcquisitionsIndex {
             .ids_in(&query, Order::Desc)?
             .into_iter()
             .map(LineId)
+            .collect())
+    }
+
+    fn find_invoices(&self, text: &str) -> Result<Vec<InvoiceId>, SearchError> {
+        let Some(query) = self.words_or_isbn(INVOICE, text) else {
+            return Ok(Vec::new());
+        };
+        Ok(self
+            .ids_in(&*query, Order::Desc)?
+            .into_iter()
+            .map(InvoiceId)
             .collect())
     }
 }
@@ -562,6 +610,8 @@ mod tests {
                 gone_vendors: Vec::new(),
                 lines: Vec::new(),
                 gone_lines: Vec::new(),
+                invoices: Vec::new(),
+                gone_invoices: Vec::new(),
                 cursor: 7,
             })
             .unwrap();
@@ -584,6 +634,8 @@ mod tests {
                 gone_vendors: Vec::new(),
                 lines: Vec::new(),
                 gone_lines: Vec::new(),
+                invoices: Vec::new(),
+                gone_invoices: Vec::new(),
                 cursor: 9,
             })
             .unwrap();
@@ -618,6 +670,8 @@ mod tests {
             gone_vendors: gone,
             lines: Vec::new(),
             gone_lines: Vec::new(),
+            invoices: Vec::new(),
+            gone_invoices: Vec::new(),
             cursor: 1,
         }
     }
@@ -836,5 +890,70 @@ mod tests {
             ..LineQuery::default()
         };
         assert_eq!(lines_found(&index, &doacoes), [1]);
+    }
+
+    #[test]
+    fn invoices_are_found_by_number_vendor_records_and_isbn_newest_first() {
+        let index = AcquisitionsIndex::in_memory().unwrap();
+        let invoice =
+            |id, number: &str, vendor: &str, records: &[&str], isbn: &str| InvoiceDocument {
+                id: InvoiceId(id),
+                number: number.to_owned(),
+                vendor_name: vendor.to_owned(),
+                records: records.iter().map(|text| (*text).to_owned()).collect(),
+                isbns: [isbn]
+                    .into_iter()
+                    .filter(|isbn| !isbn.is_empty())
+                    .map(SuggestionDocument::isbn_key)
+                    .collect(),
+            };
+        let apply = |invoices, gone| {
+            index
+                .apply(AcquisitionBatch {
+                    invoices,
+                    gone_invoices: gone,
+                    ..vendor_batch(Vec::new(), Vec::new())
+                })
+                .unwrap();
+        };
+        apply(
+            vec![
+                invoice(
+                    1,
+                    "NF 100",
+                    "Agência Alfa",
+                    &["Rios do interior", "Clara Mendes", "Editora Serra"],
+                    "85-7232-040-x",
+                ),
+                invoice(2, "NF 200", "Livraria Beta", &["Histórias da lagoa"], ""),
+                invoice(3, "A-7", "Agência Alfa", &[], ""),
+            ],
+            Vec::new(),
+        );
+        let found = |text: &str| -> Vec<i64> {
+            index
+                .find_invoices(text)
+                .unwrap()
+                .into_iter()
+                .map(|id| id.0)
+                .collect()
+        };
+        assert_eq!(found("agencia alfa"), [3, 1]);
+        assert_eq!(found("nf 200"), [2]);
+        assert_eq!(found("mendes serra"), [1]);
+        assert_eq!(found("8572320400"), Vec::<i64>::new());
+        assert_eq!(found("85-7232-040-X"), [1]);
+        assert_eq!(found("rios beta"), Vec::<i64>::new());
+        assert_eq!(found("  "), Vec::<i64>::new());
+        // A suggestion with the same words is not an invoice.
+        index
+            .apply(AcquisitionBatch {
+                upserts: vec![suggestion(9, "Rios do interior")],
+                ..vendor_batch(Vec::new(), Vec::new())
+            })
+            .unwrap();
+        assert_eq!(found("rios"), [1]);
+        apply(Vec::new(), vec![InvoiceId(1)]);
+        assert_eq!(found("rios"), Vec::<i64>::new());
     }
 }

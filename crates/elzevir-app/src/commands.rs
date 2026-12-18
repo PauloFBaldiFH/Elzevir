@@ -75,6 +75,9 @@ pub enum WriteCommand {
     /// One reviewed page of a recipe written to the catalog (ADR 0016).
     #[serde(skip)]
     ImportRecipe(Box<crate::import::recipe::write::Page>),
+    /// One reviewed page of a recipe's patron member (ADR 0020).
+    #[serde(skip)]
+    ImportRecipePatrons(Box<crate::import::recipe::patron_write::PatronPage>),
     /// Staff account management.
     Staff(StaffCommand),
     /// Catalog: records, items and their vocabularies.
@@ -109,6 +112,9 @@ pub enum WriteCommand {
     Vendors(crate::vendors::VendorCommand),
     /// Creates or changes a basket of orders (docs/specs/acquisitions/orders.md).
     Baskets(crate::baskets::BasketCommand),
+    /// Creates, changes or deletes a basket group (docs/specs/acquisitions/orders.md,
+    /// item 9).
+    BasketGroups(crate::basket_groups::GroupCommand),
     /// Adds, changes or removes an order line (docs/specs/acquisitions/orders.md).
     OrderLines(crate::order_lines::LineCommand),
     /// Creates, changes, closes, reopens or deletes an invoice
@@ -294,6 +300,11 @@ pub enum WriteOutput {
         /// Item identities bound to stored Items by barcode.
         items_bound: usize,
     },
+    /// One reviewed page of a recipe's patron member committed.
+    RecipePatronsImported {
+        /// Patrons created.
+        created: usize,
+    },
     /// A report branch assignment was applied.
     ReportBranchUpdated,
     /// A staff account was created.
@@ -322,6 +333,8 @@ pub enum WriteOutput {
     Vendors(crate::vendors::VendorOutput),
     /// A basket command succeeded.
     Baskets(crate::baskets::BasketOutput),
+    /// A basket group command succeeded.
+    BasketGroups(crate::basket_groups::GroupOutput),
     /// An order line command succeeded.
     OrderLines(crate::order_lines::LineOutput),
     /// An invoice command succeeded.
@@ -435,6 +448,9 @@ pub enum WriteRefusal {
     /// A basket command was refused.
     #[error(transparent)]
     Baskets(#[from] crate::baskets::BasketChangeRefusal),
+    /// A basket group command was refused.
+    #[error(transparent)]
+    BasketGroups(#[from] crate::basket_groups::GroupChangeRefusal),
     /// An order line command was refused.
     #[error(transparent)]
     OrderLines(#[from] crate::order_lines::LineChangeRefusal),
@@ -628,6 +644,9 @@ impl WriteCommand {
             Self::ImportRecipe(page) => AuditPayload::Registration {
                 rows: page.rows.len(),
             },
+            Self::ImportRecipePatrons(page) => AuditPayload::Registration {
+                rows: page.rows.len(),
+            },
             Self::CancelImportBatch(removed) => AuditPayload::ImportBatch(removed),
             Self::ImportPatrons(cmd) => AuditPayload::Registration {
                 rows: cmd.rows.len(),
@@ -708,6 +727,7 @@ impl WriteCommand {
             Self::ImportMovements(_) => "movements.import",
             Self::ImportRegistrations(_) => "registrations.import",
             Self::ImportRecipe(_) => "recipe.import",
+            Self::ImportRecipePatrons(_) => "recipe.import_patrons",
             Self::CancelImportBatch(_) => "import.batch_cancelled",
             Self::ImportAuthorities(_) => "authorities.import",
             Self::MigrateKohaAuthorities(_) => "catalog.migrate_koha_authorities",
@@ -771,6 +791,7 @@ impl WriteCommand {
             Self::Currencies(command) => command.kind(),
             Self::Vendors(command) => command.kind(),
             Self::Baskets(command) => command.kind(),
+            Self::BasketGroups(command) => command.kind(),
             Self::OrderLines(command) => command.kind(),
             Self::Invoices(command) => command.kind(),
             Self::LateOrders(command) => command.kind(),
@@ -830,6 +851,7 @@ impl WriteCommand {
             // (patron-cards.md, item 37).
             Self::Patrons(_)
             | Self::ImportPatrons(_)
+            | Self::ImportRecipePatrons(_)
             | Self::PatronLists(_)
             | Self::SerialAlerts(_)
             | Self::CardBatches(_)
@@ -849,8 +871,14 @@ impl WriteCommand {
             Self::Vendors(command) if command.changes_a_contract() => Permission::Contracts,
             // Koha: `acquisition.vendors_manage` (vendors.md, item 8).
             Self::Vendors(_) => Permission::Vendors,
+            // Koha: `acquisition.group_manage` (orders.md, item 9).
+            Self::BasketGroups(_) => Permission::BasketGroups,
             // Koha: `acquisition.delete_baskets` (orders.md, item 7).
             Self::Baskets(crate::baskets::BasketCommand::Delete(_)) => Permission::DeleteBaskets,
+            // Closing into a new group (orders.md, item 9).
+            Self::Baskets(crate::baskets::BasketCommand::Close { group: true, .. }) => {
+                Permission::BasketGroups
+            }
             // Koha: `acquisition.order_manage` (orders.md, item 4).
             Self::Baskets(_) | Self::OrderLines(_) => Permission::Orders,
             // Koha: `acquisition.delete_invoices`, `reopen_closed_invoices` and
@@ -858,6 +886,11 @@ impl WriteCommand {
             Self::Invoices(InvoiceCommand::Delete { .. }) => Permission::DeleteInvoices,
             Self::Invoices(InvoiceCommand::Merge { .. }) => Permission::MergeInvoices,
             Self::Invoices(InvoiceCommand::Reopen { .. }) => Permission::ReopenInvoices,
+            // Koha: `acquisition.order_receive`, all `finishreceive.pl` and `parcel.pl`'s
+            // undoing ask (receiving.md, items 11 and 20).
+            Self::Invoices(InvoiceCommand::Receive(_) | InvoiceCommand::UndoReceipt(_)) => {
+                Permission::ReceiveOrders
+            }
             Self::Invoices(_) => Permission::Invoices,
             // Koha: `acquisition.order_manage`, which `moddeliverydate.pl` asks; the writer
             // then checks the basket (late-orders.md, item 6).
@@ -972,6 +1005,13 @@ impl WriteCommand {
                     && (granted.contains(&Permission::Orders)
                         || granted.contains(&Permission::AllOrders))
             }
+            // Closing into a new group also needs `group_manage`, as Koha offers the box
+            // only to staff with it (orders.md, item 9).
+            Self::Baskets(crate::baskets::BasketCommand::Close { group: true, .. }) => {
+                granted.contains(&Permission::BasketGroups)
+                    && (granted.contains(&Permission::Orders)
+                        || granted.contains(&Permission::AllOrders))
+            }
             // Koha: `order_manage_all` passes where `order_manage` is missing, as
             // `CanUserManageBasket` lets it; the writer then checks the basket itself
             // (orders.md, item 4).
@@ -982,6 +1022,12 @@ impl WriteCommand {
             // item 6).
             Self::LateOrders(command) if command.changes_a_delivery_date() => {
                 granted.contains(&Permission::Orders) || granted.contains(&Permission::AllOrders)
+            }
+            // Koha creates invoices only on its receiving page, with `order_receive`; the
+            // Elzevir's receiving page does too (receiving.md, items 2 and 19).
+            Self::Invoices(InvoiceCommand::Add { .. }) => {
+                granted.contains(&Permission::Invoices)
+                    || granted.contains(&Permission::ReceiveOrders)
             }
             // Koha's page offers "Reopen" only with `edit_invoices` as well
             // (receiving.md, item 2).

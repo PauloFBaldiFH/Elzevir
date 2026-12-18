@@ -757,7 +757,7 @@ fn read_choices(
 ///
 /// Koha: `C4::Budgets::GetBudgetOrdered`, `GetBudgetSpent`: a cancelled line counts
 /// nowhere, a line with something received is spent and any other is ordered.
-fn read_budget_lines(
+pub(crate) fn read_budget_lines(
     connection: &Connection,
     budget: BudgetId,
 ) -> Result<Vec<FundLineCost>, rusqlite::Error> {
@@ -819,6 +819,24 @@ impl OrderLines for ElzevirStore {
     ) -> Result<Vec<elzevir_app::order_lines::FoundLine>, LinesError> {
         self.readers()
             .read(|connection| crate::order_line_index::found(connection, ids))
+            .map_err(|error: rusqlite::Error| unavailable(&error))
+    }
+
+    fn record_line_counts(
+        &self,
+        records: &[InstanceId],
+    ) -> Result<std::collections::BTreeMap<InstanceId, usize>, LinesError> {
+        self.readers()
+            .read(|connection| crate::order_line_index::record_counts(connection, records))
+            .map_err(|error: rusqlite::Error| unavailable(&error))
+    }
+
+    fn record_lines(
+        &self,
+        record: InstanceId,
+    ) -> Result<Vec<elzevir_app::order_lines::FoundLine>, LinesError> {
+        self.readers()
+            .read(|connection| crate::order_line_index::record_lines(connection, record))
             .map_err(|error: rusqlite::Error| unavailable(&error))
     }
 

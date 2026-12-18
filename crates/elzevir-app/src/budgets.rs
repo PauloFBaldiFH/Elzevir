@@ -8,9 +8,11 @@
 
 use std::collections::BTreeSet;
 
+use elzevir_domain::acquisitions::amount::Amount;
 use elzevir_domain::acquisitions::budget::{Budget, BudgetId, BudgetRefusal};
 use elzevir_domain::acquisitions::budget_copy::{CopyOptions, CopyRefusal};
 use elzevir_domain::acquisitions::fund::{Fund, FundCode, FundId, FundRefusal};
+use elzevir_domain::acquisitions::totals::PriceRounding;
 use elzevir_domain::catalog::BranchId;
 use jiff::civil::Date;
 use serde::{Deserialize, Serialize};
@@ -44,6 +46,39 @@ pub struct BudgetCopy {
     pub options: CopyOptions,
 }
 
+/// The order lines of a budget that are still awaited, moved at the year close to the funds
+/// with the same codes in another budget (item 25; orders.md, item 22).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct LineMove {
+    /// The budget closed.
+    pub from: BudgetId,
+    /// The active budget that takes the lines.
+    pub to: BudgetId,
+    /// Whether each fund's unspent amount is added to its match. Koha:
+    /// `move_remaining_unspent`.
+    pub move_unspent: bool,
+    /// Whether what was spent is summed with tax (item 19).
+    pub include_tax: bool,
+    /// How prices are rounded before they are summed (item 19).
+    pub rounding: PriceRounding,
+}
+
+/// What the year close did with one fund of the budget closed (item 26).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct FundMoved {
+    /// The fund.
+    pub fund: FundId,
+    /// Its code.
+    pub code: FundCode,
+    /// The fund with the same code in the other budget; `None` when there is none, so its
+    /// lines stayed.
+    pub to: Option<FundId>,
+    /// How many lines moved.
+    pub lines: usize,
+    /// What was added to the match's amount; nothing when not asked or nothing was left.
+    pub unspent_moved: Amount,
+}
+
 /// A change to the budgets or their funds.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub enum BudgetCommand {
@@ -62,6 +97,9 @@ pub enum BudgetCommand {
     /// Copies a budget with all its funds, their owners and users, in one write (items 24
     /// and 26).
     CopyBudget(BudgetCopy),
+    /// Moves the lines still awaited to the funds with the same codes in another budget, in
+    /// one write (items 25 and 26).
+    MoveLines(LineMove),
     /// Adds a fund to an unlocked budget (items 9 to 12). `desk` is the branch the staff
     /// member works at, which a fund's rule may name.
     AddFund {
@@ -103,6 +141,7 @@ impl BudgetCommand {
             Self::EditBudget { .. } => "acquisitions.edit_budget",
             Self::DeleteBudget(_) => "acquisitions.delete_budget",
             Self::CopyBudget(_) => "acquisitions.copy_budget",
+            Self::MoveLines(_) => "acquisitions.move_order_lines",
             Self::AddFund { .. } => "acquisitions.add_fund",
             Self::EditFund { .. } => "acquisitions.edit_fund",
             Self::DeleteFund { .. } => "acquisitions.delete_fund",
@@ -122,7 +161,7 @@ impl BudgetCommand {
 }
 
 /// What a budget write did.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum BudgetOutput {
     /// The budget is saved.
     BudgetSaved(BudgetId),
@@ -139,6 +178,8 @@ pub enum BudgetOutput {
         /// Funds copied with it.
         funds: usize,
     },
+    /// The lines still awaited moved (item 26): each fund of the budget closed, by code.
+    LinesMoved(Vec<FundMoved>),
     /// A Koha budget came with its funds (item 22).
     Switched {
         /// The budget.
@@ -175,6 +216,13 @@ pub enum BudgetChangeRefusal {
     /// The budget is locked, so its funds stay as they are (item 8).
     #[error("the budget is locked")]
     Locked,
+    /// Lines are moved to another budget, not to the one they are in (item 25). Koha:
+    /// `MoveOrders` does nothing.
+    #[error("the lines are already in this budget")]
+    SameBudget,
+    /// Lines are moved to an active budget only (item 25). Koha: `MoveOrders` does nothing.
+    #[error("the budget is not active")]
+    Inactive,
     /// Another fund of the budget has this code (item 9).
     #[error("the budget already has a fund {}", .0.as_str())]
     CodeTaken(FundCode),
