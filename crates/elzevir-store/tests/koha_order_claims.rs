@@ -8,7 +8,8 @@
 )]
 
 use elzevir_app::commands::{WriteCommand, WriteOutput};
-use elzevir_app::koha_migration::{KohaOrderClaims, plan};
+use elzevir_app::koha_migration::{KohaOrderClaims, KohaPlan, plan};
+use elzevir_app::koha_verify::{Cause, Unexplained, order_claims};
 use elzevir_app::late_orders::{ClaimsSwitched, LateOrderCommand, LateOrderOutput, LateOrders};
 use elzevir_app::order_lines::LineId;
 use elzevir_store::{ElzevirHandler, ElzevirStore, StoreConfig};
@@ -73,7 +74,7 @@ fn claims_of(store: &ElzevirStore, line: i64) -> Vec<Date> {
 
 /// What the dump gives: line 10 claimed twice, line 11 once, and line 99, which the
 /// lines' switch did not bring, once.
-fn koha_claims() -> Vec<KohaOrderClaims> {
+fn koha_plan() -> KohaPlan {
     let dump = "
 CREATE TABLE `aqorders_claims` (`id` int, `ordernumber` int, `claimed_on` timestamp);
 INSERT INTO `aqorders_claims` VALUES (1,10,'2027-02-20 17:45:00'),(2,11,'2027-02-21 08:00:00'),
@@ -85,8 +86,10 @@ INSERT INTO `aqorders_claims` VALUES (1,10,'2027-02-20 17:45:00'),(2,11,'2027-02
         &TimeZone::UTC,
     )
     .unwrap()
-    .order_claims
-    .lines
+}
+
+fn koha_claims() -> Vec<KohaOrderClaims> {
+    koha_plan().order_claims.lines
 }
 
 #[test]
@@ -136,4 +139,27 @@ fn a_switched_line_s_claims_go_with_it() {
         )
         .unwrap();
     assert_eq!(left, 0);
+}
+
+#[test]
+fn verify_koha_compares_each_line_s_claims() {
+    let (_dir, store) = library();
+    let plan = koha_plan();
+    switch(&store, plan.order_claims.lines.clone());
+    let found = store.koha_footprint().unwrap();
+    assert_eq!(
+        found.order_claims.get("10"),
+        Some(&vec![date(2027, 2, 10), date(2027, 2, 20)])
+    );
+    let check = order_claims(&plan, &found);
+    assert_eq!((check.in_dump, check.arrived), (3, 2));
+    assert_eq!(
+        check.explained.get(&Cause::OrderLineLeftOut),
+        Some(&vec!["99".to_owned()])
+    );
+    // Line 11 kept the claim made here, a day Koha does not have.
+    assert_eq!(
+        check.unexplained,
+        vec![("11".to_owned(), Unexplained::Field("claimed_on"))]
+    );
 }
