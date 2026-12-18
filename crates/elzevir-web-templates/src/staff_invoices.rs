@@ -14,6 +14,8 @@ pub struct InvoiceFilterView {
     pub vendors: Vec<BasketChoice>,
     /// The number typed.
     pub number: String,
+    /// The words typed for the search index (receiving item 10).
+    pub words: String,
     /// The first shipment day typed, `YYYY-MM-DD`.
     pub shipped_from: String,
     /// The last shipment day typed.

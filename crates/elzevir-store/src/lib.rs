@@ -112,6 +112,7 @@ mod instance_move;
 mod inventory;
 mod invoice_adjustments;
 mod invoice_costs;
+mod invoice_index;
 mod invoice_lines;
 mod invoices;
 mod item_deletion;

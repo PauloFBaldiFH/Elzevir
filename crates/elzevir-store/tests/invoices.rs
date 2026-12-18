@@ -563,6 +563,13 @@ fn the_list_filters_by_vendor_number_days_and_state_twenty_to_a_page() {
         ..InvoiceFilter::default()
     };
     assert_eq!(found(closed, 0).0, ["Ab-77"]);
+    // The invoices the index found for the words typed (receiving item 10).
+    let indexed = |ids: Vec<i64>| InvoiceFilter {
+        found: Some(ids.into_iter().map(InvoiceId).collect()),
+        ..InvoiceFilter::default()
+    };
+    assert_eq!(found(indexed(vec![1, 2, 999]), 0).1, 2);
+    assert_eq!(found(indexed(Vec::new()), 0).1, 0);
 }
 
 #[test]
