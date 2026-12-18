@@ -167,13 +167,7 @@ fn execute_batch(
         }
         BatchCommand::MixedReview(id, revision, digest, plan, classes, movements) => {
             let batch = load_revision(&id, revision)?;
-            if batch.class.is_some() {
-                return Err(BatchError::Missing("inaccessible batch".into()));
-            }
-            batches
-                .mixed_review(batch, &digest, &plan, &classes, movements)
-                .map(BatchReply::MixedReview)
-                .map_err(BatchError::Invalid)
+            mixed_review(batches, batch, &digest, &plan, &classes, movements)
         }
         BatchCommand::Register(id, revision, plan, approval) => {
             let batch = batches.load(&id).map_err(BatchError::Missing)?;
@@ -256,7 +250,24 @@ fn execute_batch(
     }
 }
 
-// The two analyses below keep `execute_batch` within the function length limit.
+// The analyses below keep `execute_batch` within the function length limit.
+fn mixed_review(
+    batches: Batches,
+    batch: Batch,
+    digest: &str,
+    plan: &elzevir_app::import::mixed::Plan,
+    classes: &[elzevir_app::import::mixed::Class],
+    movements: bool,
+) -> Result<BatchReply, BatchError> {
+    if batch.class.is_some() {
+        return Err(BatchError::Missing("inaccessible batch".into()));
+    }
+    batches
+        .mixed_review(batch, digest, plan, classes, movements)
+        .map(BatchReply::MixedReview)
+        .map_err(BatchError::Invalid)
+}
+
 fn inspect(
     batches: Batches,
     batch: Batch,
