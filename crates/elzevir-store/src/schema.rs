@@ -1006,7 +1006,8 @@ const MIGRATIONS: &[&str] = &[
     include_str!("invoice_index.sql"),
     include_str!("order_line_subscriptions.sql"),
     include_str!("koha_basket_keys.sql"),
-    // 214. An OCLC number has its own identifier kind (8). A system control
+    include_str!("koha_invoice_keys.sql"),
+    // 215. An OCLC number has its own identifier kind (8). A system control
     // number (5) written with the `(OCoLC)` prefix becomes one, as the MARC
     // import now reads it; its Instance moves to a new version, so cached
     // record pages and the OAI-PMH datestamp follow the new RDF class.

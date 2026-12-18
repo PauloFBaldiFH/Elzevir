@@ -10,9 +10,9 @@
 use elzevir_app::baskets::BasketCommand;
 use elzevir_app::commands::{StaffCommand, WriteCommand, WriteOutput};
 use elzevir_app::koha_migration::{KohaPlan, plan};
+use elzevir_app::koha_verify::{Cause, OrderCause, OrderPart, baskets, order_lines};
 use elzevir_app::order_lines::{LineCommand, LineMissing, LineOutput, LinesSwitched};
 use elzevir_app::patrons::PatronCommand;
-use elzevir_domain::catalog::MatchRule;
 use elzevir_store::{ElzevirHandler, ElzevirStore, StoreConfig};
 use jiff::civil::date;
 use jiff::tz::TimeZone;
@@ -144,9 +144,10 @@ fn seed(db: &Connection) {
          INSERT INTO koha_keys (kind, koha_key, local_id) VALUES (11, '77', 5);",
     )
     .unwrap();
-    db.execute(
-        "INSERT INTO match_keys (rule, key, instance_id) VALUES (?1, '501', 10), (?1, '502', 20)",
-        [MatchRule::KohaBiblionumber.code()],
+    db.execute_batch(
+        "INSERT INTO import_identities (origin, entity, system, external_id, instance_id)
+             VALUES ('dump', 'instance', 'koha.biblionumber', '501', 10),
+                    ('dump', 'instance', 'koha.biblionumber', '502', 20);",
     )
     .unwrap();
 }
@@ -307,4 +308,59 @@ fn switching_again_adds_nothing() {
         .query_row("SELECT count(*) FROM order_lines", [], |row| row.get(0))
         .unwrap();
     assert_eq!(count, 4);
+}
+
+#[test]
+fn verify_koha_finds_each_basket_and_line_or_says_why_not() {
+    let plan = the_plan();
+    let (_dir, store, _db) = institution(&plan);
+    switch(&store, &plan);
+    let found = store.koha_footprint().unwrap();
+    let missing = |part| Cause::Order(OrderCause::Missing(part));
+    let check = baskets(&plan, &found);
+    assert_eq!((check.in_dump, check.arrived), (3, 2));
+    assert_eq!(check.unexplained, []);
+    assert_eq!(
+        check.explained.get(&missing(OrderPart::Vendor)).unwrap(),
+        &["3"]
+    );
+    let check = order_lines(&plan, &found);
+    assert_eq!((check.in_dump, check.arrived), (8, 4));
+    assert_eq!(check.unexplained, []);
+    for (part, number) in [
+        (OrderPart::Basket, "13"),
+        (OrderPart::Record, "14"),
+        (OrderPart::Fund, "15"),
+        (OrderPart::Currency, "16"),
+    ] {
+        assert_eq!(check.explained.get(&missing(part)).unwrap(), &[number]);
+    }
+}
+
+#[test]
+fn verify_koha_names_a_column_changed_after_the_switch() {
+    let plan = the_plan();
+    let (_dir, store, db) = institution(&plan);
+    switch(&store, &plan);
+    db.execute(
+        "UPDATE order_lines SET quantity = 5, unit = 1 WHERE id = ?1",
+        [line(&db, 10)],
+    )
+    .unwrap();
+    db.execute("DELETE FROM order_line_items WHERE item_id = 2", [])
+        .unwrap();
+    let check = order_lines(&plan, &store.koha_footprint().unwrap());
+    let columns: Vec<String> = check
+        .unexplained
+        .iter()
+        .map(|(number, what)| format!("{number} {what:?}"))
+        .collect();
+    assert_eq!(
+        columns,
+        [
+            "10 Field(\"quantity\")",
+            "10 Field(\"unitprice\")",
+            "10 Field(\"aqorders_items\")"
+        ]
+    );
 }

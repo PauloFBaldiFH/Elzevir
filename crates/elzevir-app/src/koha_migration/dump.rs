@@ -379,6 +379,8 @@ pub(super) enum Table {
     OrderItems,
     /// `aqorders_transfers`, the lines moved to another basket.
     OrderTransfers,
+    /// `aqorders_claims`, the claims of late lines (late-orders.md, item 15).
+    OrderClaims,
     /// `creator_templates`, the label and card templates (labels.md, item 27).
     PrintTemplates,
     /// `printers_profile`, the printer profiles.
@@ -873,6 +875,7 @@ impl Table {
             Self::OrderLines => ORDER_LINES,
             Self::OrderItems => &["ordernumber", "itemnumber"],
             Self::OrderTransfers => &["ordernumber_from", "ordernumber_to", "timestamp"],
+            Self::OrderClaims => &["id", "ordernumber", "claimed_on"],
             Self::PrintTemplates => PRINT_TEMPLATES,
             Self::PrintProfiles => PRINT_PROFILES,
             Self::LabelLayouts => LABEL_LAYOUTS,
@@ -971,7 +974,7 @@ impl Table {
             Self::Invoices => "invoiceid",
             Self::InvoiceAdjustments => "adjustment_id",
             Self::Baskets | Self::BasketUsers => "basketno",
-            Self::OrderLines | Self::OrderItems => "ordernumber",
+            Self::OrderLines | Self::OrderItems | Self::OrderClaims => "ordernumber",
             Self::OrderTransfers => "ordernumber_to",
             Self::PrintTemplates => "template_id",
             Self::PrintProfiles => "profile_id",
@@ -1152,6 +1155,7 @@ impl Target for KohaTables {
             "aqorders" => Some(Table::OrderLines),
             "aqorders_items" => Some(Table::OrderItems),
             "aqorders_transfers" => Some(Table::OrderTransfers),
+            "aqorders_claims" => Some(Table::OrderClaims),
             "creator_templates" => Some(Table::PrintTemplates),
             "printers_profile" => Some(Table::PrintProfiles),
             "creator_layouts" => Some(Table::LabelLayouts),
