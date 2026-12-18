@@ -26,6 +26,7 @@ mod batch;
 mod board;
 mod browse_view;
 mod budget_copy;
+mod budget_line_move;
 mod budgets;
 mod calendar;
 mod capture_station;
@@ -1532,6 +1533,10 @@ fn serial_routes() -> Router<AppState> {
 /// (docs/specs/acquisitions/orders.md, items 5, 6 and 8).
 fn basket_routes() -> Router<AppState> {
     Router::new()
+        .route(
+            "/equipe/aquisicao/orcamentos/{id}/mover-linhas",
+            get(budget_line_move::show).post(budget_line_move::save),
+        )
         .route("/equipe/aquisicao/cestas/{id}/fechar", post(baskets::close))
         .route(
             "/equipe/aquisicao/cestas/{id}/reabrir",

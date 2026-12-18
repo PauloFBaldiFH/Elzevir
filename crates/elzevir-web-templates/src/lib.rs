@@ -50,6 +50,7 @@ mod staff_bar;
 mod staff_baskets;
 mod staff_budget_copy;
 mod staff_budget_funds;
+mod staff_budget_move;
 mod staff_budgets;
 mod staff_calendar;
 mod staff_capture;
@@ -162,6 +163,7 @@ pub use staff_budget_funds::{
     BudgetHead, FundChoice, FundForm, FundRow, FundUseLine, FundUseRow, FundUseSums,
     StaffBudgetFunds,
 };
+pub use staff_budget_move::{MoveTarget, MovedFundRow, StaffBudgetMove};
 pub use staff_budgets::{BudgetForm, BudgetRow, StaffBudgets};
 pub use staff_calendar::{DayCell, EntryLine, StaffCalendar};
 pub use staff_card_batches::{
