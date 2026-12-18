@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Receiving order lines into an invoice (docs/specs/acquisitions/receiving.md, items 11
-//! to 15).
+//! Receiving order lines into an invoice, and undoing a receipt
+//! (docs/specs/acquisitions/receiving.md, items 11 to 18 and 20).
 //!
 //! The rules are pure: which lines wait and whether a receipt splits one in
 //! [`elzevir_domain::acquisitions::receipt`], the prices in
@@ -11,6 +11,7 @@
 use std::collections::BTreeSet;
 
 use elzevir_domain::acquisitions::amount::Amount;
+use elzevir_domain::acquisitions::basket::ItemsMade;
 use elzevir_domain::acquisitions::basket_totals::{BasketTotals, LineSum, basket_totals};
 use elzevir_domain::acquisitions::currency::CurrencyCode;
 use elzevir_domain::acquisitions::fund::FundId;
@@ -183,6 +184,34 @@ pub struct Received {
     pub split: Option<LineId>,
 }
 
+/// Undoing the receipt of a received line (item 20; Koha: `CancelReceipt`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ReceiptUndo {
+    /// The received line.
+    pub line: LineId,
+    /// The line's version the person read.
+    pub line_version: i64,
+    /// When the library makes Items, for a basket that does not say (Koha:
+    /// `AcqCreateItem`): the Items of a line whose basket makes them on receiving are
+    /// deleted.
+    pub library: ItemsMade,
+    /// What happens to the not-for-loan number of the line's other Items (`[acquisitions]
+    /// undone_receipt_item_status`).
+    pub item_status: ItemStatusChange,
+    /// How the library rounds prices, for the tax values computed again.
+    pub rounding: PriceRounding,
+}
+
+/// What undoing a receipt did (item 20).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Undone {
+    /// The line that awaits the copies now: the line itself, or the one it was split
+    /// from, which it was merged back into.
+    pub awaiting: LineId,
+    /// Whether the received line was deleted, merged back into its parent.
+    pub merged: bool,
+}
+
 /// A line received on an invoice, as the invoice's page lists it (invoices item 9).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct InvoiceLine {
@@ -256,7 +285,7 @@ pub fn invoice_line_totals(lines: &[InvoiceLine], rounding: PriceRounding) -> Ba
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct AwaitingLine {
     /// When its basket makes Items, none for the library's moment (item 17).
-    pub items_made: Option<elzevir_domain::acquisitions::basket::ItemsMade>,
+    pub items_made: Option<ItemsMade>,
     /// The line.
     pub line: LineId,
     /// Its version, which the receipt form sends back.

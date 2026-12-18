@@ -548,7 +548,12 @@ pub(crate) const fn refused_field(refusal: InvoiceChangeRefusal) -> &'static str
         | InvoiceChangeRefusal::UnknownLine(_)
         | InvoiceChangeRefusal::LineStale
         | InvoiceChangeRefusal::OtherVendor
-        | InvoiceChangeRefusal::InvoiceClosed => "",
+        | InvoiceChangeRefusal::InvoiceClosed
+        | InvoiceChangeRefusal::NotReceived
+        | InvoiceChangeRefusal::ParentReceived(_)
+        | InvoiceChangeRefusal::ParentGone
+        | InvoiceChangeRefusal::UndoOnClosedInvoice
+        | InvoiceChangeRefusal::ItemKept { .. } => "",
         InvoiceChangeRefusal::Receipt(_) => "copies",
         InvoiceChangeRefusal::NoteTooLong => "note",
         InvoiceChangeRefusal::NotForeign => "currency",
@@ -1070,7 +1075,8 @@ async fn press(
             InvoiceOutput::AdjustmentSaved { .. }
             | InvoiceOutput::AdjustmentDeleted(_)
             | InvoiceOutput::ReasonChanged
-            | InvoiceOutput::Received(_),
+            | InvoiceOutput::Received(_)
+            | InvoiceOutput::ReceiptUndone(_),
         )) => unavailable(),
         Ok(Err(refusal)) => {
             // Show the invoice as it is now, since a refusal is mostly a stale page.

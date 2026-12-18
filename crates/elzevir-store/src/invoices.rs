@@ -90,6 +90,7 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &InvoiceCommand) -> Checked<Write
             crate::invoice_adjustments::change_reason(connection, change)?
         }
         InvoiceCommand::Receive(receipt) => crate::order_receipts::receive(tx, receipt)?,
+        InvoiceCommand::UndoReceipt(undo) => crate::order_receipt_undo::undo_receipt(tx, undo)?,
     };
     Ok(WriteOutput::Invoices(output))
 }
