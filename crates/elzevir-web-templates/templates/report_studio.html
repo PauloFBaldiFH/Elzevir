@@ -175,22 +175,17 @@
 {% else if scope.live() %}<p>{{ t.get("studio-browse-end") }}</p>{% endif %}
 </section>{% endif %}
 <template id="studio-labels">
-{% for (field, group, choices) in [
-    ("relation_kind", "studio-relation-kinds", relation_choices.as_slice()),
-    ("identifier_kind", "studio-identifier-types", identifier_choices.as_slice())
-] %}
-{% if !choices.is_empty() %}
-<label data-choices-for="{{ field }}" data-limit="{{ operand_limit }}"
-       data-list-label="{{ t.get(group) }}" data-limit-text="{{ t.get("studio-kind-limit") }}">
-{% if *field == "relation_kind" %}{{ t.get("studio-relation-name") }}{% endif %}
+{% for list in code_lists %}
+<label data-choices-for="{{ list.field }}" data-limit="{{ operand_limit }}"
+       data-list-label="{{ t.get(list.legend) }}" data-limit-text="{{ t.get("studio-kind-limit") }}">
+{% if list.field == "relation_kind" %}{{ t.get("studio-relation-name") }}{% endif %}
 <select>
-{% if *field == "relation_kind" %}<option value="" disabled>{{ t.get("studio-choose-relation") }}</option>{% endif %}
-{% for (code, key) in choices.iter() %}
+{% if list.field == "relation_kind" %}<option value="" disabled>{{ t.get("studio-choose-relation") }}</option>{% endif %}
+{% for (code, key) in list.choices %}
 <option value="{{ code }}">{{ t.get(key) }} ({{ code }})</option>
 {% endfor %}
 <option value=":value">{{ t.get("studio-value") }}</option>
 </select></label>
-{% endif %}
 {% endfor %}
 {% for (role, key) in [
     ("findLanguage","studio-find-language"), ("removeLanguage","studio-remove-language"),

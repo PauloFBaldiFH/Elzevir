@@ -22,7 +22,9 @@ use elzevir_app::reports::{BranchQuery, ConversionError, ReportError, ReportRead
 use elzevir_app::staff::{Permission, StaffAccount};
 use elzevir_domain::acquisitions::{amount::Amount, budget::BudgetId};
 use elzevir_domain::catalog::{IdentifierKind, Vocabulary, WorkRelationKind};
-use elzevir_web_templates::{CsvOptions, ReportHistory, ReportStudio, StudioResult, StudioScope};
+use elzevir_web_templates::{
+    CsvOptions, ReportHistory, ReportStudio, StudioCodeList, StudioResult, StudioScope,
+};
 use serde::Deserialize;
 
 use crate::inventory_snapshot::{self, Action, Prepared};
@@ -139,24 +141,34 @@ pub(super) async fn require_assigned_branch(
     }
 }
 
-fn kind_choices(source: BlockSource, field: Field) -> Vec<(u8, &'static str)> {
-    if !source
-        .memberships()
-        .any(|relation| relation.targets().contains(&field))
-    {
-        return Vec::new();
+fn code_lists(source: BlockSource) -> Vec<StudioCodeList> {
+    let available = |field| {
+        source
+            .memberships()
+            .any(|relation| relation.targets().contains(&field))
+    };
+    let mut lists = Vec::new();
+    if available(Field::RelationKind) {
+        lists.push(StudioCodeList {
+            field: Field::RelationKind.name(),
+            legend: "studio-relation-kinds",
+            choices: WorkRelationKind::ALL
+                .iter()
+                .map(|&kind| (kind.code(), crate::record_fields::relation_key(kind)))
+                .collect(),
+        });
     }
-    match field {
-        Field::RelationKind => WorkRelationKind::ALL
-            .iter()
-            .map(|&kind| (kind.code(), crate::record_fields::relation_key(kind)))
-            .collect(),
-        Field::IdentifierKind => IdentifierKind::ALL
-            .iter()
-            .map(|&kind| (kind.code(), crate::record_fields::identifier_key(kind)))
-            .collect(),
-        _ => Vec::new(),
+    if available(Field::IdentifierKind) {
+        lists.push(StudioCodeList {
+            field: Field::IdentifierKind.name(),
+            legend: "studio-identifier-types",
+            choices: IdentifierKind::ALL
+                .iter()
+                .map(|&kind| (kind.code(), crate::record_fields::identifier_key(kind)))
+                .collect(),
+        });
     }
+    lists
 }
 
 fn screen<'a>(
@@ -227,8 +239,7 @@ fn screen<'a>(
                 (relation.name(), fields, label, ids)
             })
             .collect(),
-        relation_choices: kind_choices(source, Field::RelationKind),
-        identifier_choices: kind_choices(source, Field::IdentifierKind),
+        code_lists: code_lists(source),
         operand_limit: MAX_OPERANDS,
         comparisons: FieldComparison::ALL
             .into_iter()
