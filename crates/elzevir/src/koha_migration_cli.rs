@@ -72,6 +72,8 @@ pub(crate) fn run(args: &MigrateKohaArgs) -> Result<(), String> {
     let (budgets, budgets_read) = crate::koha_budgets_cli::migrate(&data.store, &plan)?;
     let (baskets, baskets_read) = crate::koha_baskets_cli::migrate(&data.store, &plan)?;
     let (suggestions, suggestions_read) = crate::koha_suggestions_cli::migrate(&data.store, &plan)?;
+    // After the vendors and funds the invoices name (receiving.md, item 21).
+    let invoices = crate::koha_invoices_cli::run(&data.store, &plan)?;
     print!("{}", report(&plan, &done));
     print!("{}", crate::koha_staff_cli::report(&plan, &staff));
     print!("{}", crate::koha_attributes_cli::report(&plan, &attributes));
@@ -124,6 +126,7 @@ pub(crate) fn run(args: &MigrateKohaArgs) -> Result<(), String> {
         "{}",
         crate::koha_suggestions_cli::report(&suggestions, &suggestions_read)
     );
+    print!("{invoices}");
     Ok(())
 }
 
