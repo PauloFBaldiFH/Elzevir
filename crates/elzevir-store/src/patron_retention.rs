@@ -99,10 +99,13 @@ pub(crate) fn apply(
     {
         // Suggestions, item 28: `managed_on` is the day of the last status change; one
         // never managed stays, as in Koha (`C4::Suggestions::DelSuggestionsOlderThan`).
+        // One an order line names stays too, unlike Koha, so the line keeps its link.
         applied.suggestions = connection
             .execute(
                 "DELETE FROM suggestions
-                 WHERE status <> 'pending' AND managed_on IS NOT NULL AND managed_on < ?1",
+                 WHERE status <> 'pending' AND managed_on IS NOT NULL AND managed_on < ?1
+                   AND NOT EXISTS (SELECT 1 FROM order_line_suggestions o
+                                   WHERE o.suggestion_id = suggestions.id)",
                 [&cutoff],
             )
             .map_err(StoreError::from)?;
