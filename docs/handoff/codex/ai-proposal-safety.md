@@ -1,0 +1,26 @@
+# IA13c · Protect the native AI proposal boundary
+
+## Goal
+Keep provider text out of diagnostic formatting and refuse misleading
+formatting or oversized ISBNs before staff review.
+
+## Done
+Rechecked #1218 (2f7d932fc) with seven successful Main jobs. Main
+cada29fb8 was running. No overlaps with active acquisitions, Studio,
+identifier import or panel work. Reviewed both provider callers and
+the existing capture ISBN consumers, proposal tests and fuzz target.
+
+## Next
+Specify and reproduce unsafe output, then check both protocol paths
+and verify ordinary multilingual headings and catalog conversion.
+
+## Decisions
+Reuse the existing domain ISBN rule. Keep public signatures, error
+categories, audit accounting, manual cataloging and imports unchanged.
+
+## Dead ends
+None.
+
+## How to check
+cargo test -p elzevir-ai --locked
+cargo nextest run --workspace --all-targets --locked --no-fail-fast
