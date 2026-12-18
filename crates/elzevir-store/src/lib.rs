@@ -139,6 +139,7 @@ mod koha_label_batches;
 mod koha_lists;
 mod koha_local_uses;
 mod koha_migration;
+mod koha_order_claims;
 mod koha_order_lines;
 mod koha_parity;
 mod koha_print_settings;

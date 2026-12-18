@@ -601,6 +601,10 @@ impl WriteCommand {
             // Card batches name patrons: only their count is written (patron-cards.md,
             // item 44).
             Self::MigrateKohaCardBatches(batches) => Some(batches.len()),
+            // Koha's numbers stay at the edge (late-orders.md, item 15).
+            Self::LateOrders(crate::late_orders::LateOrderCommand::MigrateKoha(lines)) => {
+                Some(lines.len())
+            }
             // Readers' numbers and texts stay out of the audit log (suggestions.md, item 29).
             Self::PurchaseSuggestions(SuggestionCommand::MigrateKoha(batch)) => {
                 Some(batch.suggestions.len())

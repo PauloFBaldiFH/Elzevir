@@ -181,6 +181,8 @@ pub enum LateOrderCommand {
     Claim(OrderClaim),
     /// Changes a waiting line's expected date (item 6).
     ChangeDelivery(DeliveryChange),
+    /// Brings Koha's claims of the lines the switch brought (item 15).
+    MigrateKoha(Vec<crate::koha_migration::KohaOrderClaims>),
 }
 
 impl LateOrderCommand {
@@ -190,6 +192,7 @@ impl LateOrderCommand {
         match self {
             Self::Claim(_) => "acquisitions.claim_order_lines",
             Self::ChangeDelivery(_) => "acquisitions.change_delivery_date",
+            Self::MigrateKoha(_) => "acquisitions.migrate_koha_order_claims",
         }
     }
 
@@ -210,6 +213,19 @@ pub struct ClaimRecorded {
     pub kept: Vec<LineId>,
 }
 
+/// What the switch of Koha's claims did (item 15).
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ClaimsSwitched {
+    /// Claims brought.
+    pub claims: usize,
+    /// Lines that got their claims.
+    pub lines: usize,
+    /// Lines that already had claims here, so Koha's are not brought again.
+    pub lines_again: usize,
+    /// Koha's numbers of the lines that did not come, whose claims are left out.
+    pub missing: Vec<u64>,
+}
+
 /// What a late order command did.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub enum LateOrderOutput {
@@ -222,6 +238,8 @@ pub enum LateOrderOutput {
         /// Its new version.
         row_version: i64,
     },
+    /// Koha's claims were brought.
+    Switched(ClaimsSwitched),
 }
 
 /// Why a claim or a change of expected date is refused before anything is recorded
