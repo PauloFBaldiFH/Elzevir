@@ -41,6 +41,7 @@ mod inspection;
 mod library;
 mod mixed;
 mod recipe_links;
+mod recipe_patrons;
 mod recipes;
 mod registration;
 mod relations;
@@ -293,6 +294,14 @@ pub(crate) fn routes() -> Router<AppState> {
             "/equipe/importar/{classe}/{id}/cancelar",
             post(scoped::cancel),
         )
+        .route(
+            "/equipe/importar/{classe}/{id}/receita",
+            post(recipe_patrons::review).layer(DefaultBodyLimit::max(1024 * 1024)),
+        )
+        .route(
+            "/equipe/importar/{classe}/{id}/receita/gravar",
+            post(recipe_patrons::write).layer(DefaultBodyLimit::max(1024 * 1024)),
+        )
         .route(library::LIST, get(library::list))
         .route(
             "/equipe/acervo/importar/todos/{id}/cancelar",
@@ -335,6 +344,10 @@ pub(crate) fn routes() -> Router<AppState> {
         .route(
             "/equipe/acervo/importar/{id}/receita/gravar",
             post(recipes::write).layer(DefaultBodyLimit::max(1024 * 1024)),
+        )
+        .route(
+            "/equipe/acervo/importar/{id}/receita/leitores",
+            post(recipe_patrons::mixed_write).layer(DefaultBodyLimit::max(1024 * 1024)),
         )
         .route(
             "/equipe/acervo/importar/{id}/inspecionar",

@@ -389,11 +389,148 @@ of facet counts, 1.3 MB of index search, the rest the page).
   record twice. The old code did the same; this step keeps it, pinned by a test, since
   changing it changes counts.
 
+## Step 3: both catalogs again, with steps 1 and 2
+
+No product code. The same battery as the baseline (`scripts/perf/load.py`, rounds of
+10 seconds with 1, 10, 30 and 60 clients, memory read again 30 seconds after the last
+round) against a server built from `main` with steps 1 and 2, default settings (8
+blocking threads and 6 search turns on the four cores of the measuring machine). The
+stage bench and the allocation counts of this build are the "after" columns of step 2.
+
+### Memory and threads
+
+| | 20 000 baseline | 20 000 step 1 | 20 000 now | 1 000 000 baseline | 1 000 000 step 1 | 1 000 000 now |
+|---|---|---|---|---|---|---|
+| At rest before the load | 152 MB | 125 MB | 139 MB | 487 MB | 138 MB | 153 MB |
+| Highest resident memory | 1 153 MB | 383 MB | 359 MB | 2 863 MB | 3 416 MB | 838 MB |
+| Most threads | 121 | 54 | 54 | 198 | 54 | 54 |
+| 30 seconds after the load | 297 MB | 203 MB | 204 MB | 775 MB | 593 MB | 721 MB |
+
+A second, shorter run at a million records (60 clients only, six scenarios) reached
+971 MB in the facet filter, so the highest figure moves by more than 100 MB between runs.
+
+### Latency, throughput and CPU
+
+Broad search, first page (p50, p95, requests per second, CPU per request):
+
+| Catalog | Clients | Baseline | Step 1 | Now |
+|---|---|---|---|---|
+| 20 000 | 1 | 45.7 ms, 58.9 ms, 21/s | 34.2 ms, 38.1 ms, 29/s | 7.3 ms, 8.4 ms, 135/s, 7.9 ms |
+| 20 000 | 10 | 120.3 ms, 197.1 ms, 79/s | 105.7 ms, 146.5 ms, 93/s | 21.2 ms, 28.8 ms, 466/s, 7.5 ms |
+| 20 000 | 30 | 368.5 ms, 461.0 ms, 80/s | 319.8 ms, 360.6 ms, 93/s | 63.5 ms, 72.0 ms, 470/s, 7.5 ms |
+| 20 000 | 60 | 730.8 ms, 905.4 ms, 79/s | 634.4 ms, 686.8 ms, 94/s | 125.4 ms, 134.3 ms, 476/s, 7.5 ms |
+| 1 000 000 | 1 | 2.07 s, 2.23 s | 1.63 s, 2.04 s | 52.4 ms, 56.5 ms, 20/s, 132 ms |
+| 1 000 000 | 10 | 13.2 s, 16.6 s | 9.1 s, 10.9 s | 331.3 ms, 378.4 ms, 30/s, 133 ms |
+| 1 000 000 | 30 | 26.5 s, 44.8 s | 19.8 s, 29.8 s | 984.5 ms, 1 038.9 ms, 30/s, 131 ms |
+| 1 000 000 | 60 | 45.3 s, 76.5 s | 34.5 s, 58.9 s | 2.06 s, 2.15 s, 29/s, 137 ms |
+
+CPU per broad search was 49.7 ms in the baseline at 20 000 records and 5.0 to 6.3 s at
+a million. At a million records one search spends 132 ms of CPU in 52 ms, because the
+count runs on the four cores at once; that is why 60 clients get 30 searches a second.
+
+Other scenarios at 60 clients (p50, p95, requests per second):
+
+| Scenario | 20 000 step 1 | 20 000 now | 1 000 000 step 1 | 1 000 000 now |
+|---|---|---|---|---|
+| Broad search, htmx | 635.0 ms, 699.4 ms, 93/s | 122.9 ms, 131.3 ms, 487/s | 33.9 s, 58.7 s | 1.97 s, 2.03 s, 30/s |
+| Broad search, pages 2 to 40 | 679.7 ms, 759.1 ms, 87/s | 136.5 ms, 145.5 ms, 438/s | 37.5 s, 65.4 s | 2.33 s, 2.39 s, 26/s |
+| Broad search, sorted | 675.5 ms, 714.7 ms, 89/s | 131.2 ms, 141.2 ms, 455/s | 38.8 s, 65.0 s | 2.12 s, 2.17 s, 28/s |
+| Live count | 562.3 ms, 606.4 ms, 106/s | 75.3 ms, 82.0 ms, 793/s | 34.6 s, 55.9 s | 1.65 s, 1.69 s, 36/s |
+| Year filter | 751.9 ms, 813.8 ms, 79/s | 116.2 ms, 128.2 ms, 514/s | 45.8 s, 78.0 s | 2.53 s, 2.59 s, 24/s |
+| Facet filter | 763.9 ms, 831.2 ms, 78/s | 131.8 ms, 147.3 ms, 452/s | 46.4 s, 83.7 s | 2.55 s, 2.71 s, 23/s |
+| Narrow search | 160.1 ms, 178.8 ms, 373/s | 139.0 ms, 155.7 ms, 428/s | 1 084.1 ms, 1 164.3 ms, 55/s | 363.2 ms, 396.1 ms, 165/s |
+| No result | 113.5 ms, 127.3 ms, 526/s | 103.6 ms, 114.3 ms, 576/s | 200.2 ms, 220.9 ms, 298/s | 187.6 ms, 206.2 ms, 318/s |
+
+One request at a time (p50, p95, CPU per request):
+
+| Scenario | 20 000 now | 1 000 000 now |
+|---|---|---|
+| Live count | 4.3 ms, 4.7 ms, 4.6 ms | 43.9 ms, 48.2 ms, 110 ms |
+| Broad search, htmx | 7.5 ms, 8.4 ms, 8.0 ms | 55.2 ms, 60.3 ms, 138 ms |
+| Year filter | 7.8 ms, 9.2 ms, 7.2 ms | 57.9 ms, 66.5 ms, 172 ms |
+| Facet filter | 9.7 ms, 11.3 ms, 8.3 ms | 63.5 ms, 70.2 ms, 174 ms |
+| Narrow search | 7.9 ms, 13.9 ms, 8.9 ms | 15.1 ms, 23.2 ms, 24 ms |
+
+No request failed in either run. The home page, the search without words and the record
+page count no facets and are not listed.
+
+One figure of the battery is not explained: at a million records the round of pages 2
+to 40 with one client had a p50 of 370 ms and a p95 of 1.6 s (2 requests a second).
+Repeated twice alone on a freshly started server it gave 57.6 ms and 61.3 ms, then
+57.5 ms and 62.2 ms. In the battery it was the first round to ask for those pages; why
+that round was slow was not established.
+
+### Where the memory after the load is
+
+`VmRSS` split into `RssAnon` (the process's own memory) and `RssFile` (index and
+database files mapped by the kernel, which it can take back), on a fresh server, after
+its first broad search, after 60 clients on each group of scenarios, and 30 seconds
+after the last one:
+
+| Moment | 20 000: own | 20 000: files | 1 000 000: own | 1 000 000: files |
+|---|---|---|---|---|
+| At rest | 88 MB | 49 MB | 83 MB | 58 MB |
+| After the first broad search | 119 MB | 55 MB | 316 MB | 162 MB |
+| After broad searches, 60 clients | 166 MB | 56 MB | 393 MB | 174 MB |
+| After the filters, 60 clients | 173 MB | 56 MB | 507 MB | 178 MB |
+| After narrow and no-result searches, 60 clients | 288 MB | 57 MB | 587 MB | 217 MB |
+| 30 seconds later | 252 MB | 58 MB | 584 MB | 217 MB |
+
+- The first broad search of a million records adds 233 MB of the process's own memory.
+  Step 2 measured 174 MB of it as the numbered facet values, which stay by design; what
+  the rest is was not separated.
+- The narrow and no-result searches add 80 to 115 MB at either size, more than the broad
+  ones, although each costs less. These scenarios send many different queries. What
+  keeps that memory was not looked into here; it is the first thing to read in step 4.
+- Nothing comes back in 30 seconds at a million records, and 36 MB of 200 MB at 20 000.
+
+### Against the plan's targets
+
+Scale targets, on the synthetic catalog of a million records:
+
+| Target | Measured | |
+|---|---|---|
+| Broad search with facets, p95 alone, under 50 ms | 56.5 ms over HTTP (53.7 ms in the stage bench) | 6.5 ms over |
+| Bytes per broad search under 5 MB, not growing with the distinct values | 4.5 MB for the facet counts, 6.1 MB for the whole request (step 2) | met for the counts |
+| Highest memory with 60 clients under 1 GB | 838 MB (971 MB in a second run) | met, with little room |
+| 30 seconds after the load, rest plus 100 MB | 721 MB against 153 MB at rest | not met, 468 MB over |
+
+Targets written for Paulo's computer, read here on the synthetic catalog of 20 000
+records and the four cores of the measuring machine, which is not the same test:
+
+| Target | Measured here |
+|---|---|
+| Highest memory with 60 clients under 600 MB | 359 MB |
+| At rest, fresh, under 150 MB | 139 MB |
+| Broad search p95 with 30 clients under 100 ms | 72.0 ms |
+| Broad search with 60 clients above 400 a second | 476 a second |
+| Live count under 8 ms of CPU | 4.6 ms alone, 4.3 ms with 60 clients |
+| Broad search p50 under 10 ms | 7.3 ms |
+
+What is missing, and which step takes it:
+
+- **The 6.5 ms of the broad search alone.** The stage bench of step 2 puts 38.8 ms of
+  the page's 42.0 ms (p50) in the facet counts of 395 000 matches over 25 segments.
+  Steps 5 and 6 take the count out of the htmx answer and out of a repeated query.
+  Neither changes a broad query seen for the first time, so that case is expected to
+  stay near 50 ms at a million records on this machine.
+- **Memory after the load.** Step 4 measures what the allocator gives back with a purge
+  delay. The numbered values (174 MB at a million records) do not come back with it;
+  the compact table in "Left out" is the change that would lower them.
+- **The real catalog.** Every figure here comes from the synthetic catalogs. Real
+  headings repeat more, records are longer, and a consortium has families shared by
+  several Instances, a case these catalogs do not have (step 2, "Looked at and left as
+  it is"). The battery still has to run on Paulo's computer and on the oracle's copy,
+  against a server that is not the one in use.
+
+The plan goes on to step 4, with the two targets not met explained above.
+
 ## Left out
 
 - **A smaller table of numbered values** (step 2). The texts could live in one buffer
   per facet with a sorted index in place of the hash map, for about half the memory at
-  rest. Left out until step 3 shows what the server holds at rest with real headings,
+  rest. Left out until the battery of step 3 runs on the real catalog and shows what the
+  server holds at rest with real headings,
   which repeat far more than the synthetic ones.
 - **Numbering the segments when the server starts** (step 2), so that the first search
   does not pay for it. Left out: it is a change to start-up, not to counting.

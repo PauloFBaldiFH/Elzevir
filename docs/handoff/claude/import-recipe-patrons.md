@@ -40,15 +40,29 @@ reviewed pages with tests.
   `crates/elzevir/tests/import_recipe_patron_cli.rs` (branch
   `claude/import-recipe-patrons-cli`, stacked on the write branch).
 
+- Blank patron rows on a mixed set count as blank (branch
+  `claude/import-recipe-patrons-blank`, PR #1177, stacked on the CLI
+  branch).
+- Staff, set captured for patrons: `/equipe/importar/leitores/{id}` has a
+  recipe form; `POST .../receita` rehearses and shows the "Patrons" part
+  (decisions by position, branch and category without map values, counts
+  and reasons) and `POST .../receita/gravar` reviews or writes a page
+  (`crates/elzevir-web/src/importing/recipe_patrons.rs`, views
+  `PatronRecipeView`/`PatronWriteView`); test in
+  `crates/elzevir/tests/staff_import/recipe_patrons.rs` (branch
+  `claude/import-recipe-patrons-staff`, stacked on the blank branch).
+
+- Staff patron-only screen: PR #1181 (branch
+  `claude/import-recipe-patrons-staff`).
+- Staff, mixed set: the recipe page shows the patron part, posts its
+  decisions as `patron-target-N`, and the last catalog page offers the
+  patron pages at `/equipe/acervo/importar/{id}/receita/leitores` (branch
+  `claude/import-recipe-patrons-mixed`).
+
 ## Next
 
-1. Staff: `/equipe/importar/leitores/{id}` takes a recipe and shows the
-   "Patrons" part and the write step (patrons permission only); on a mixed
-   set the part appears on the recipe page after the catalog pages. The
-   service-level `stored_recipe` still refuses class sets; open it to
-   patron sets for that screen.
-2. Thesaurus version 2 proposals (spec point 13).
-3. Delete this file in the last pull request of the chain.
+1. Thesaurus version 2 proposals (spec point 13).
+2. Delete this file in the last pull request of the chain.
 
 ## Decisions
 
@@ -100,3 +114,7 @@ cargo test -p elzevir-app --test 'import_recipe*'
 cargo test -p elzevir --test import_recipe_patron_cli
 cargo xtask ci
 ```
+- The staff patron recipe pages show decisions by column position only,
+  never headers, since a patron column's header is held back by the
+  rehearsal (spec point 5); the operator's own recipe text stays in the
+  editable textarea. A recipe form error shows the import error page.

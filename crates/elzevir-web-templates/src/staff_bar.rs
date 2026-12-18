@@ -5,7 +5,7 @@ use askama::Template;
 
 use crate::I18n;
 
-/// The staff header, loaded once per page into every staff screen.
+/// The staff header, drawn into every staff screen (interface §22 item 15).
 #[derive(Template)]
 #[template(path = "staff_bar.html")]
 pub struct StaffBar<'a> {
