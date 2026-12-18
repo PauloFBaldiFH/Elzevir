@@ -129,6 +129,7 @@ mod opac_suggestions;
 mod order_cancel_reasons;
 mod order_file_page;
 mod order_line_cancel;
+mod order_line_copy;
 mod order_line_items;
 mod order_line_pages;
 mod order_line_record;
@@ -1555,6 +1556,10 @@ fn basket_routes() -> Router<AppState> {
         .route(
             "/equipe/aquisicao/orcamentos/{id}/mover-linhas",
             get(budget_line_move::show).post(budget_line_move::save),
+        )
+        .route(
+            "/equipe/aquisicao/linhas/copiar",
+            get(order_line_copy::show).post(order_line_copy::copy),
         )
         .route("/equipe/aquisicao/cestas/{id}/fechar", post(baskets::close))
         .route(
