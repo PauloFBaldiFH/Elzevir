@@ -48,7 +48,7 @@ const HOME: &str = "/equipe/aquisicao/cestas";
 const MAX_FIELDS: usize = 2_000;
 
 /// Where vendor `id`'s baskets are.
-fn baskets_of(id: VendorId) -> String {
+pub(crate) fn baskets_of(id: VendorId) -> String {
     format!("{}/cestas", page_of(id))
 }
 

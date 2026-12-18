@@ -30,6 +30,11 @@
 12. **Save** sends just the kinds changed from stored values in one `circ.set_rules`. An empty field deletes the rule. To store empty text on purpose (hiding a less specific rule), check "blank" beside the field. The checkbox is hidden for kinds that cannot be blank.
 13. A rejection shows the reason and redisplays the screen with the entered values, with no writes. The name of each kind and each rejection comes from Fluent.
 
+### Explaining precedence (IA12a)
+
+14. When two or more stored rules of the same kind cover the requested scope, the effective cell offers **Why this rule?**. Opening the disclosure explains the first dimension that separates the effective rule from the next matching rule in resolution order. Show the next rule's value and scope with registry names. A saved blank still takes precedence and appears as empty. A tie in values does not erase a difference in scope.
+15. Use the same stored snapshot as the effective column, including on a rejected form. Typed changes have no effect until saved. With no alternative, omit the disclosure. Do not infer a loan decision or a due date. This explanation needs no reader record, additional lookup, provider or write.
+
 ## 2. Origin in Koha
 
 - `Koha::CirculationRules::get_effective_rule`: search with `branchcode`, `categorycode`, and `itemtype` equal to the request or `NULL`, sort by the three columns descending and take the first row. MySQL puts `NULL` last in descending order.
@@ -44,6 +49,8 @@
 - The recorder is `tools/circ-rules-recorder/record.py`. The oracle has few actual rules, so it adds six temporary sets (branch versus category, category versus type, empty value hiding a number, general rule), records, removes them, and checks that the original rules were restored.
 - Resolution and value unit tests. `crates/elzevir-store/tests/circulation_rules.rs`: save, replace, delete, preserve empty values, empty values that delete, rejections without writes, and policy in use.
 - `crates/elzevir/tests/circulation_rules.rs` against the actual server: permissions, save only changes through the screen, checked blank, value origin, and rejection that preserves entered values.
+
+For item 14, compare the explanation with normal resolution for every recorded scope and kind. Removing the winning scope in a test copy must yield the displayed alternative. The disclosure is a local view with no execution path into checkout, fines, holds or due dates. The normal circulation parity suites apply unchanged, independently of provider availability.
 
 ## 4. Edge cases
 

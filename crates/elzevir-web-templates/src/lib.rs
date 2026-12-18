@@ -62,6 +62,7 @@ mod staff_detail_lines;
 mod staff_duplicates;
 mod staff_holds_to_pull;
 mod staff_host_parts;
+mod staff_order_search;
 mod staff_serial_alerts;
 pub use staff_capture::StaffCapture;
 mod staff_card_batches;
@@ -242,6 +243,7 @@ pub use staff_order_lines::{
     OrderLineForm, OrderLineItems, OrderLineMove, OrderLineRemoval, OrderLineRow, StaffOrderLine,
     StaffOrderLinePick, StaffOrderLineTransfer, TransferBasket, TransferVendor,
 };
+pub use staff_order_search::{FoundLineRow, StaffOrderLineSearch};
 pub use staff_patrons::{
     AccountRow, AnonymizeSection, AsideForm, CategoryLine, DeskOption, ExtraInput, GuarantorRow,
     HoldHistoryRow, HoldRow, HoldSuspensionAction, LoanLine, Notice, PasswordSection,

@@ -94,10 +94,56 @@ pub fn effective_rule<'a>(
     kind: RuleKind,
     at: &RuleScopeKey,
 ) -> Option<&'a CirculationRule> {
+    resolve(rules.iter(), kind, at)
+}
+
+fn resolve<'a>(
+    rules: impl Iterator<Item = &'a CirculationRule>,
+    kind: RuleKind,
+    at: &RuleScopeKey,
+) -> Option<&'a CirculationRule> {
     rules
-        .iter()
         .filter(|rule| rule.kind == kind && rule.scope.covers(at))
         .max_by_key(|rule| rule.scope.specificity())
+}
+
+/// Evidence for the effective column of the circulation rules table.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct RuleExplanation<'a> {
+    /// The stored rule returned by normal resolution, including a deliberate blank.
+    pub effective: &'a CirculationRule,
+    /// The next matching rule and the dimension that gave the effective rule priority.
+    pub alternative: Option<(&'a CirculationRule, RuleScope)>,
+}
+
+/// Explain the saved rules at this scope without evaluating a loan. Only the
+/// administration view needs a second lookup, excluding the winning scope.
+#[must_use]
+pub fn explain_rule<'a>(
+    rules: &'a [CirculationRule],
+    kind: RuleKind,
+    at: &RuleScopeKey,
+) -> Option<RuleExplanation<'a>> {
+    let effective = effective_rule(rules, kind, at)?;
+    let alternative = if effective.scope == RuleScopeKey::default() {
+        None
+    } else {
+        let others = rules.iter().filter(|rule| rule.scope != effective.scope);
+        resolve(others, kind, at).map(|next| {
+            let dimension = if effective.scope.branch != next.scope.branch {
+                RuleScope::Branch
+            } else if effective.scope.category != next.scope.category {
+                RuleScope::PatronCategory
+            } else {
+                RuleScope::ItemType
+            };
+            (next, dimension)
+        })
+    };
+    Some(RuleExplanation {
+        effective,
+        alternative,
+    })
 }
 
 /// Why a rule value cannot be stored.
@@ -206,6 +252,40 @@ mod tests {
             effective_rule(&rules, RuleKind::Fine, &at(None, None, None)),
             None
         );
+    }
+
+    #[test]
+    fn the_explanation_compares_only_saved_matches_of_this_kind() {
+        let branch = at(Some(1), None, None);
+        let category = at(None, Some(2), None);
+        let policy = at(None, None, Some(3));
+        let all = at(Some(1), Some(2), Some(3));
+        let mut other = rule(all, "9");
+        other.kind = RuleKind::Fine;
+        let rules = [
+            rule(category, "7"),
+            rule(at(Some(4), Some(2), Some(3)), "999"),
+            rule(RuleScopeKey::default(), "21"),
+            rule(policy, "7"),
+            rule(branch, ""),
+            other,
+        ];
+        let comparison = |scope| {
+            let result = explain_rule(&rules, RuleKind::Issuelength, &scope)?;
+            let (next, reason) = result.alternative?;
+            Some((result.effective.value.as_str(), next.scope, reason))
+        };
+        assert_eq!(comparison(all), Some(("", category, RuleScope::Branch)));
+        assert_eq!(
+            comparison(at(None, Some(2), Some(3))),
+            Some(("7", policy, RuleScope::PatronCategory))
+        );
+        assert_eq!(
+            comparison(policy),
+            Some(("7", RuleScopeKey::default(), RuleScope::ItemType))
+        );
+        assert_eq!(comparison(RuleScopeKey::default()), None);
+        assert!(explain_rule(&rules, RuleKind::Fine, &category).is_none());
     }
 
     #[test]

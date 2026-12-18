@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The circulation rules screen: the scopes with rules, and the rules of one scope with
 //! the value that applies and where it comes from (docs/specs/circulation/rules.md,
-//! items 8 to 13).
+//! items 8 to 15).
 
 use std::collections::BTreeMap;
 use std::sync::Arc;
@@ -17,7 +17,7 @@ use elzevir_app::circulation_rules::{
 use elzevir_app::staff::Permission;
 use elzevir_data::RuleScope;
 use elzevir_domain::catalog::{BranchId, PolicyId};
-use elzevir_domain::circulation_rules::{CirculationRule, RuleScopeKey, effective_rule};
+use elzevir_domain::circulation_rules::{CirculationRule, RuleScopeKey, explain_rule};
 use elzevir_domain::patron::PatronCategoryId;
 use elzevir_web_templates::{
     Choice, I18n, RuleGroupPart, RuleRow, ScopeLine, StaffCirculationRules,
@@ -577,6 +577,26 @@ fn groups(
         .collect()
 }
 
+fn saved_value(t: &I18n, rule: &CirculationRule) -> String {
+    if rule.value.is_empty() {
+        t.get("rules-blank")
+    } else {
+        rule.value.clone()
+    }
+}
+
+fn saved_origin(t: &I18n, names: &Names, rule: &CirculationRule) -> String {
+    let [branch, category, policy] = names.scope(t, &rule.scope);
+    t.get_texts(
+        "rules-origin-from",
+        &[
+            ("branch", &branch),
+            ("category", &category),
+            ("policy", &policy),
+        ],
+    )
+}
+
 fn row(
     t: &I18n,
     names: &Names,
@@ -594,28 +614,31 @@ fn row(
             (rule.value.clone(), rule.value.is_empty())
         }),
     };
-    let (effective, origin) = match effective_rule(stored, kind, scope) {
-        None => (String::new(), t.get("rules-origin-none")),
-        Some(rule) => {
-            let value = if rule.value.is_empty() {
-                t.get("rules-blank")
-            } else {
-                rule.value.clone()
-            };
+    let (effective, origin, explanation) = match explain_rule(stored, kind, scope) {
+        None => (String::new(), t.get("rules-origin-none"), None),
+        Some(result) => {
+            let rule = result.effective;
             let origin = if rule.scope == *scope {
                 t.get("rules-origin-here")
             } else {
-                let [branch, category, policy] = names.scope(t, &rule.scope);
+                saved_origin(t, names, rule)
+            };
+            let explanation = result.alternative.map(|(next, dimension)| {
+                let reason = match dimension {
+                    RuleScope::Branch => t.get("rules-priority-branch"),
+                    RuleScope::PatronCategory => t.get("rules-priority-category"),
+                    RuleScope::ItemType => t.get("rules-priority-policy"),
+                };
                 t.get_texts(
-                    "rules-origin-from",
+                    "rules-priority-explanation",
                     &[
-                        ("branch", &branch),
-                        ("category", &category),
-                        ("policy", &policy),
+                        ("reason", &reason),
+                        ("value", &saved_value(t, next)),
+                        ("origin", &saved_origin(t, names, next)),
                     ],
                 )
-            };
-            (value, origin)
+            });
+            (saved_value(t, rule), origin, explanation)
         }
     };
     RuleRow {
@@ -633,6 +656,7 @@ fn row(
         }),
         effective,
         origin,
+        explanation,
     }
 }
 

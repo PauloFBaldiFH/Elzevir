@@ -13,7 +13,9 @@ use std::path::Path;
 
 use elzevir_data::RuleKind;
 use elzevir_domain::catalog::{BranchId, PolicyId};
-use elzevir_domain::circulation_rules::{CirculationRule, RuleScopeKey, effective_rule};
+use elzevir_domain::circulation_rules::{
+    CirculationRule, RuleScopeKey, effective_rule, explain_rule,
+};
 use elzevir_domain::patron::PatronCategoryId;
 use serde::Deserialize;
 
@@ -108,6 +110,19 @@ fn every_effective_rule_matches_the_oracle() {
     for case in &recording.effective {
         let at = codes.key(&case.library, &case.category, &case.item_type);
         for kind in RuleKind::ALL {
+            let explained = explain_rule(&rules, kind, &at);
+            assert_eq!(
+                explained.as_ref().map(|result| result.effective),
+                effective_rule(&rules, kind, &at)
+            );
+            if let Some(result) = explained {
+                let mut remaining = rules.clone();
+                remaining.retain(|rule| rule != result.effective);
+                assert_eq!(
+                    result.alternative.map(|(rule, _)| rule),
+                    effective_rule(&remaining, kind, &at)
+                );
+            }
             let ours = effective_rule(&rules, kind, &at).map(|rule| rule.value.as_str());
             let koha = case.rules.get(kind.koha_name()).map(String::as_str);
             compared += 1;

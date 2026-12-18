@@ -1738,3 +1738,100 @@ fn a_line_moves_to_another_vendor_s_basket_from_its_page() {
     }
     assert!(!page.contains(&format!("href=\"{move_page}\"")), "{page}");
 }
+
+/// The search page's answer to `query`, once the acquisitions index has `expected` lines
+/// for it.
+fn searched(address: SocketAddr, session: &str, query: &str, expected: &str) -> String {
+    let deadline = Instant::now() + Duration::from_mins(1);
+    loop {
+        let found = get(
+            address,
+            session,
+            &format!("/equipe/aquisicao/linhas?{query}"),
+        );
+        assert_status(&found, 200);
+        let page = body(&found).to_owned();
+        if page.contains(expected) {
+            return page;
+        }
+        assert!(
+            Instant::now() < deadline,
+            "{query} never found {expected}: {page}"
+        );
+        std::thread::sleep(Duration::from_millis(50));
+    }
+}
+
+#[test]
+fn lines_are_searched_by_title_vendor_basket_fund_status_and_day() {
+    let data = tempfile::tempdir().unwrap();
+    let (basket, instance) = library(data.path());
+    let (_server, address) = start(data.path());
+    let buyer = sign_in(address, "compras");
+    let new_line = format!("/equipe/aquisicao/cestas/{}/linhas/nova", basket.0);
+    let home = get(address, &buyer, "/equipe/aquisicao/cestas");
+    assert!(body(&home).contains("href=\"/equipe/aquisicao/linhas\""));
+    // Nothing asked lists nothing; every fund is offered, a locked budget's too.
+    let empty = get(address, &buyer, "/equipe/aquisicao/linhas");
+    let page = body(&empty);
+    assert!(
+        !page.contains("lines found") && !page.contains("<tbody>"),
+        "{page}"
+    );
+    assert!(
+        page.contains("ANT – Antigo") && page.contains("LIV – Livros"),
+        "{page}"
+    );
+
+    let line = line_is_added(address, &buyer, &new_line, instance);
+    let found_line = format!("href=\"{line}\"");
+    let page = searched(address, &buyer, "titulo=MARES+romance", &found_line);
+    for shown in [
+        "One line found.",
+        "Livraria Fictícia",
+        &format!("href=\"/equipe/aquisicao/cestas/{}\"", basket.0),
+        ">LIV<",
+        ">new<",
+        "0 of 2",
+    ] {
+        assert!(page.contains(shown), "{shown}: {page}");
+    }
+    for query in [
+        "fornecedor=ficticia",
+        "cesta=livros+2027",
+        &format!("cesta={}", basket.0),
+        "fundo=1",
+        "situacao=new&titulo=romance",
+        "situacao=todas&titulo=romance",
+        "de=2027-03-10&ate=2027-03-10",
+    ] {
+        searched(address, &buyer, query, &found_line);
+    }
+    for query in [
+        "fornecedor=outra",
+        "fundo=3",
+        "situacao=cancelled&titulo=romance",
+        "de=2027-03-11",
+        "ate=2027-03-09",
+    ] {
+        let page = searched(address, &buyer, query, "No line found.");
+        assert!(!page.contains(&found_line), "{query}: {page}");
+    }
+    let wrong = searched(
+        address,
+        &buyer,
+        "de=10%2F03%2F2027",
+        "A day was not understood",
+    );
+    assert!(!wrong.contains(&found_line), "{wrong}");
+    // Staff who do not order never see the lines.
+    let cataloguer = sign_in(address, "cat");
+    assert_status(
+        &get(
+            address,
+            &cataloguer,
+            "/equipe/aquisicao/linhas?titulo=romance",
+        ),
+        403,
+    );
+}
