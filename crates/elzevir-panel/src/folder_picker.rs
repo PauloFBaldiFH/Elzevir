@@ -488,6 +488,43 @@ impl Picker {
 mod tests {
     use super::*;
     #[test]
+    fn long_backup_names_remain_distinct_and_select_the_exact_path() {
+        use ratatui::{Terminal, backend::TestBackend};
+        let root = tempfile::tempdir().unwrap();
+        let prefix = "Biblioteca São José ".repeat(5);
+        let first = format!("{prefix}01.elzevir.zst");
+        let second = format!("{prefix}02.elzevir.zst");
+        for file in [&first, &second] {
+            std::fs::write(root.path().join(file), []).unwrap();
+        }
+        let mut picker = Picker::files(root.path().to_owned(), true, &[], None);
+        picker.entries = picker.pending.take().unwrap().recv().unwrap().unwrap();
+        picker.key(KeyCode::Down);
+        for (width, height) in [(80, 18), (80, 24), (120, 36)] {
+            let mut terminal = Terminal::new(TestBackend::new(width, height)).unwrap();
+            let messages = Messages::new("pt-BR").unwrap();
+            let frame = terminal
+                .draw(|f| picker.draw(f, &messages, true, &mut crate::ui::Scene::default()))
+                .unwrap();
+            let rows: Vec<String> = frame
+                .buffer
+                .content
+                .chunks(usize::from(width))
+                .map(|row| row.iter().map(ratatui::buffer::Cell::symbol).collect())
+                .collect();
+            assert!(rows.iter().any(|row| row.contains("01.elzevir.zst")));
+            assert!(
+                rows.iter()
+                    .any(|row| row.contains("> Biblioteca") && row.contains("02.elzevir.zst"))
+            );
+        }
+        assert_eq!(
+            picker.key(KeyCode::Enter).map(PathBuf::from),
+            Some(root.path().join(second))
+        );
+    }
+
+    #[test]
     fn editing_a_path_discards_the_previous_directory_listing() {
         let root = tempfile::tempdir().unwrap();
         let mut picker = Picker::files(root.path().to_owned(), false, &[], None);

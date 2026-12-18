@@ -681,6 +681,67 @@ fn local_backup_form_shows_scope_codec_and_destination() {
 }
 
 #[test]
+fn long_backup_names_keep_their_end_through_selection_and_review() {
+    use elzevir_panel::{
+        BackupFormat, BackupScope, CloudOperation, Form, Operation, RestoreReview,
+    };
+    let mut panel = connected();
+    panel.section = elzevir_panel::Section::Backup;
+    panel.backups.page = elzevir_panel::BackupPage::Restore;
+    let folder = format!(r"C:\Biblioteca\{}São José", "Coleções antigas\\".repeat(36));
+    let file = format!("Acervo-{}-sexta.elzevir.zst", "東京".repeat(24));
+    let review = RestoreReview {
+        personal_offline: false,
+        format: BackupFormat::Zstandard,
+        token: "d".repeat(32),
+        id: "b".repeat(32),
+        file,
+        created: "2026-12-14".into(),
+        scope: BackupScope::Full,
+        schema: 1,
+        managed: false,
+    };
+    if let Mode::Live(state) = &mut panel.mode {
+        state.institution.managed = true;
+        state.snapshot.as_mut().unwrap().operations.review = Some(review.clone());
+    }
+    for lang in ["en", "pt-BR"] {
+        let messages = Messages::new(lang).unwrap();
+        for height in [18, 24] {
+            panel.form = None;
+            let screen = sized_screen(&panel, lang, 80, height);
+            assert!(screen.contains("sexta.elzevir.zst"), "{screen}");
+            panel.form = Some(Form::new(Operation::ApplyRestore(review.clone())));
+            let screen = sized_screen(&panel, lang, 80, height);
+            let line = screen
+                .lines()
+                .find(|line| line.contains("Acervo-"))
+                .unwrap();
+            assert!(
+                line.contains("...") && line.contains("sexta.elzevir.zst"),
+                "{screen}"
+            );
+            for key in [
+                "restore-reauthorize-cloud",
+                "restore-outage",
+                "restore-confirm",
+            ] {
+                assert!(screen.contains(&messages.get(key)), "{screen}");
+            }
+            panel.form = Some(Form::new(Operation::Cloud(CloudOperation::RecoverObject {
+                id: review.id.clone(),
+                binding: "one".into(),
+                destination: "Library".into(),
+                folder: folder.clone(),
+            })));
+            let screen = sized_screen(&panel, lang, 80, height);
+            assert!(screen.contains("São José"), "{screen}");
+            assert_eq!(panel.form.as_ref().unwrap().values, [folder.as_str()]);
+        }
+    }
+}
+
+#[test]
 fn assisted_restore_review_defaults_to_back_and_requires_a_choice() {
     use elzevir_panel::{BackupScope, Form, ObservationRequest, Operation, RestoreReview};
     use ratatui::crossterm::event::{Event, KeyCode, KeyEvent, KeyModifiers};

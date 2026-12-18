@@ -8,9 +8,11 @@ Keep long names distinguishable in the file picker and review at 80 columns.
 
 Inspected the current forms, restore workflow, picker and receipt view. No overlapping paths in the open PRs. The current renderer clips the right side in several places and sanitizes only the first 512 characters of picker paths.
 
+Two failing tests reproduce the missing suffix in an actual folder with similar files and the validated source line with a double-width name.
+
 ## Next
 
-Reproduce with similar names and Unicode, test compact review and input, implement cell-aware display and verify with disposable files.
+Implement cell-aware display and verify with disposable files.
 
 ## Decisions
 
