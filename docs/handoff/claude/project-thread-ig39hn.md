@@ -6,7 +6,7 @@
 
 **Next**, one pull request each after Paulo approves the spec:
 1. a: letters switch (dump `Table::Letters`, app reader and translation, `CirculationCommand::MigrateKohaNoticeTexts` (`circ.migrate_koha_notice_texts`), store `notices::migrate_koha_texts`, CLI `koha_letters_cli.rs` after the invoices, report). Written and tested in the lane A session; it opens as its own pull request once this spec is approved.
-2. b: verify-koha items 30 (fund amounts), 31 (notice texts) and 32 (acquisitions permissions).
+2. b1: verify-koha items 31 (notice texts) and 32 (acquisitions permissions), written and tested in the lane A session on top of a. b2: item 30 (fund amounts), Koha's figures computed from the dump's rows as `GetBudgetHierarchy` does, Elzevir's with `fund_totals` from the store.
 3. c: `tools/koha-parity/acquisitions_whole_switch.pl`, the recording and the binary test (item 33). Warn the other phase 11 threads before writing to the oracle.
 
 **Decisions:** a letter is brought only when it translates exactly; rows with placeholders Elzevir lacks (every Koha sample has one) are left out and named in the report (Elzevir's default applies).
