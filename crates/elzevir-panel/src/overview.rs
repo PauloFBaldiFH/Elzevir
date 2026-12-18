@@ -395,11 +395,18 @@ fn footer(
     let limit = scene.scroll_limit;
     let outer = quick;
     let area = frame.area();
-    let links = if panel.inspection.is_some() {
-        vec![
+    let links = if let Some(inspection) = &panel.inspection {
+        let mut links = vec![
             ("tab-settings", Action::Section(Section::Settings)),
             ("panel-diagnostics", Action::Section(Section::Diagnostics)),
-        ]
+        ];
+        if inspection.can_prepare_restore() {
+            links.insert(
+                0,
+                ("inspect-restore-link", Action::Section(Section::Backup)),
+            );
+        }
+        links
     } else {
         vec![
             (
@@ -411,10 +418,8 @@ fn footer(
             ("tab-settings", Action::Section(Section::Settings)),
         ]
     };
-    for ((key, action), r) in links.into_iter().zip(columns(
-        quick,
-        if panel.inspection.is_some() { 2 } else { 4 },
-    )) {
+    let slots = columns(quick, u16::try_from(links.len()).unwrap_or_default());
+    for ((key, action), r) in links.into_iter().zip(slots) {
         let state = if matches!(action, Action::Launch(..)) {
             ready(sample.is_some(), panel.diagnostics.pending)
         } else {

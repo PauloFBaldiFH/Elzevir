@@ -42,6 +42,8 @@ pub struct SetupDestination {
     pub available: Option<u64>,
     /// Initial registries explicitly selected on the command line.
     pub fixed_profile: Option<SetupProfile>,
+    /// Creation leads to backup selection with the service stopped.
+    pub for_restore: bool,
 }
 
 /// Input for the first administrator and institution.
@@ -536,6 +538,7 @@ impl Wizard {
             Step::Name => "setup-name-help",
             Step::Login => "setup-login-help",
             Step::Password | Step::Confirm => "setup-password-help",
+            Step::Profile if self.for_restore() => "setup-restore-profile",
             Step::Profile => "setup-profile-help",
         };
         frame.render_widget(
@@ -581,6 +584,10 @@ impl Wizard {
         }
         self.profile_choices(frame, scene, area, messages);
         self.controls(frame, messages, scene, area);
+    }
+
+    fn for_restore(&self) -> bool {
+        self.destination.as_ref().is_some_and(|d| d.for_restore)
     }
 
     fn controls(&self, frame: &mut Frame, m: &Messages, scene: &mut Scene, area: Rect) {
@@ -644,7 +651,14 @@ impl Wizard {
                 ),
             ]);
         }
-        rows.push(m.get("setup-review-help").into());
+        rows.push(
+            m.get(if self.for_restore() {
+                "setup-restore-review"
+            } else {
+                "setup-review-help"
+            })
+            .into(),
+        );
         let body = Rect::new(area.x + 2, area.y + 1, area.width - 4, area.height - 5);
         let para = Paragraph::new(rows).wrap(Wrap { trim: false });
         let limit = u16::try_from(para.line_count(body.width))

@@ -208,6 +208,7 @@ fn live_navigation_preserves_compact_installation_guidance() {
                 location: path.into(),
                 issue,
                 running: false,
+                managed: false,
                 administrator: None,
             });
             for h in [18, 24] {
@@ -1900,6 +1901,7 @@ fn first_use_explains_restore_before_any_setup_or_operation() {
                 issue: InstallationIssue::New,
                 location: "/library".into(),
                 running: false,
+                managed: false,
                 administrator: None,
             });
             let key = |code| Event::Key(KeyEvent::new(code, KeyModifiers::NONE));
@@ -1917,8 +1919,47 @@ fn first_use_explains_restore_before_any_setup_or_operation() {
             assert!(!panel.quit && panel.inspection_action.is_none());
             panel.handle(&key(KeyCode::Char('4')), w, h);
             panel.handle(&key(KeyCode::Char('c')), w, h);
-            assert!(panel.quit && panel.inspection_action.is_some());
+            assert!(panel.quit);
+            assert_eq!(
+                panel.inspection_action,
+                Some(elzevir_panel::InspectionAction::PrepareRestore)
+            );
             assert!(panel.form.is_none() && panel.diagnostics.requested.is_none());
         }
+    }
+}
+
+#[test]
+fn first_use_restore_is_unavailable_for_managed_running_or_incomplete_installations() {
+    use elzevir_panel::{Inspection, InstallationIssue};
+    use ratatui::crossterm::event::{Event, KeyCode, KeyEvent, KeyModifiers};
+    for (issue, managed, running) in [
+        (InstallationIssue::New, true, false),
+        (InstallationIssue::New, false, true),
+        (InstallationIssue::Legacy, false, false),
+        (InstallationIssue::MissingAdministrator, false, false),
+        (InstallationIssue::MissingDatabase, false, false),
+        (InstallationIssue::InvalidConfig, false, false),
+        (InstallationIssue::Unavailable, false, false),
+    ] {
+        let mut panel = Panel::live(Institution::default());
+        panel.inspection = Some(Inspection {
+            issue,
+            managed,
+            running,
+            location: "/library".into(),
+            administrator: None,
+        });
+        assert!(!sized_screen(&panel, "en", 80, 24).contains("I have a backup"));
+        for key in ['4', 'c'] {
+            panel.handle(
+                &Event::Key(KeyEvent::new(KeyCode::Char(key), KeyModifiers::NONE)),
+                80,
+                24,
+            );
+        }
+        assert!(!sized_screen(&panel, "en", 80, 24).contains("Prepare library"));
+        assert!(!panel.quit && panel.inspection_action.is_none());
+        assert!(panel.form.is_none() && panel.diagnostics.requested.is_none());
     }
 }

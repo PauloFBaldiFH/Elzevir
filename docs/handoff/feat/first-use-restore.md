@@ -10,9 +10,11 @@ Checked main at cada29fb8. The restore worker requires an existing database, con
 
 The disposable 80x24 first-use exercise stops at the missing backup entry. Added a compact bilingual rendering test and a complete first-use restore scenario with sign-in.
 
+The rendering check reproduced the missing link on 29727e799 and now passes. The guide uses the normal wizard with an empty profile and a separate, stopped restore page. Added checks for ineligible installations.
+
 ## Next
 
-Add bilingual tests and a disposable terminal exercise, implement the route, run the panel and workspace checks and remove this file.
+Run the restore terminal exercise and the panel and workspace checks and remove this file.
 
 ## Decisions
 
