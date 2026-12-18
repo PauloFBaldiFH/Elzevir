@@ -79,3 +79,7 @@ existing restore page with the service stopped, even when launched by
 confirm replacement separately. Leaving before replacement keeps the new
 library. Ordinary setup, managed service control and incomplete installations
 retain their existing paths.
+
+If validation fails, tell the operator that nothing was restored and to
+check or replace the backup. Reserve key guidance for specific legacy key
+errors. Both messages must fit the compact restore screen.

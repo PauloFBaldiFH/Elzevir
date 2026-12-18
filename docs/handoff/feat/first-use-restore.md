@@ -14,6 +14,8 @@ The rendering check reproduced the missing link on 29727e799 and now passes. The
 
 On 1da5dcf79 the new destination rejected a truncated archive, then restored the complete archive and accepted the original account after explicit startup. With a slow resize the details click hit the previous layout. Wait for the wide button separately from its matching heading.
 
+The SSH and local exercises passed the restore and the original administrator sign-in. Both generic validation messages wrongly mentioned a key even for a truncated Zstandard file. Explain that no data was restored and keep the three specific key failures.
+
 ## Next
 
 Run the restore terminal exercise and the panel and workspace checks and remove this file.

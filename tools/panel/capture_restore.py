@@ -62,7 +62,7 @@ def recover_first_use(binary, home, output, env, archive, password):
         term.send(b"\x1b[200~" + os.fsencode(damaged) + b"\x1b[201~")
         term.wait_for("Arquivo regular legível")
         term.click("Validar cópia", last=True)
-        term.wait_for("Validação falhou")
+        term.wait_for("Validação falhou. Nada foi restaurado.")
         assert config.read_bytes() == original and not runtime.exists()
         capture(term, output, "copia-incompleta-80x24")
         term.click("Escolher cópia")

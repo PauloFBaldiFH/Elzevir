@@ -1860,6 +1860,7 @@ fn compact_restore_explains_validation_errors_in_both_languages() {
     panel.section = elzevir_panel::Section::Backup;
     panel.backups.page = elzevir_panel::BackupPage::Restore;
     for reason in [
+        "restore-invalid",
         "restore-invalid-key",
         "restore-refused-key",
         "restore-private-key",
@@ -1869,6 +1870,17 @@ fn compact_restore_explains_validation_errors_in_both_languages() {
         }
         for lang in ["en", "pt-BR"] {
             let message = Messages::new(lang).unwrap().get(reason);
+            if reason == "restore-invalid" {
+                let (result, key) = if lang == "en" {
+                    ("Nothing was restored", "key")
+                } else {
+                    ("Nada foi restaurado", "chave")
+                };
+                assert!(
+                    message.contains(result) && !message.contains(key),
+                    "{message}"
+                );
+            }
             assert!(
                 sized_screen(&panel, lang, 80, 24).contains(&message),
                 "{message}"
