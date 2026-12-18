@@ -138,8 +138,10 @@ pub(crate) fn copy(connection: &Connection, from: LineId, to: LineId) -> Checked
 }
 
 /// What a new line for `subscription` starts from, or `None` when there is no such
-/// subscription. The last line received is the one with copies received and the highest
-/// number: lines keep no day received yet, where Koha sorts by `datereceived` first.
+/// subscription. The last line received is the one with copies received that was received
+/// on the latest day, then the one with the highest number, as Koha sorts by `datereceived`
+/// and `ordernumber`. A line brought from Koha received without an invoice keeps no day
+/// (receiving.md, item 21), so it comes after the lines that have one.
 ///
 /// Koha: `acqui/neworderempty.pl` with `from_subscriptionid`.
 pub(crate) fn subscription_order(
@@ -149,13 +151,18 @@ pub(crate) fn subscription_order(
     let Some(instance) = record_of(connection, subscription)? else {
         return Ok(None);
     };
-    let last: Option<i64> = connection.query_row(
-        "SELECT max(s.line_id) FROM order_line_subscriptions s
-             JOIN order_lines l ON l.id = s.line_id
-             WHERE s.subscription_id = ?1 AND l.received > 0",
-        [subscription.0],
-        |row| row.get(0),
-    )?;
+    let last: Option<i64> = connection
+        .query_row(
+            "SELECT s.line_id FROM order_line_subscriptions s
+                 JOIN order_lines l ON l.id = s.line_id
+                 LEFT JOIN order_line_receipts r ON r.line_id = s.line_id
+                 WHERE s.subscription_id = ?1 AND l.received > 0
+                 ORDER BY r.received_on DESC NULLS LAST, s.line_id DESC
+                 LIMIT 1",
+            [subscription.0],
+            |row| row.get(0),
+        )
+        .optional()?;
     let last_received = match last {
         Some(line) => crate::order_lines::read_line(connection, LineId(line))?,
         None => None,
