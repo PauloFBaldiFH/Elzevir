@@ -2,7 +2,7 @@
 source: crates/elzevir-panel/tests/live.rs
 expression: shown
 ---
-Elzevir TUI  0.1.0-alpha.2  |  Não lido
+Elzevir TUI  0.1.0-alpha.4  |  Não lido
      1 Início             2 Saúde            3 Acesso             4 Backup            5 Versões           6 Serviço           7 Ajustes
 +Seções--------------------++Serviço-------------------------------------------------------------------------++Instituição selecionada-----+
 |  d Painel de controle    || * Consultando...                                                               ||Biblioteca de teste         |

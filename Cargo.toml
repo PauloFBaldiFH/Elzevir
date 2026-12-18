@@ -5,7 +5,7 @@ default-members = ["crates/*"]
 exclude = ["desktop", "fuzz", "vendor/x25519-dalek"]
 
 [workspace.package]
-version = "0.1.0-alpha.2"
+version = "0.1.0-alpha.4"
 edition = "2024"
 rust-version = "1.97"
 license = "GPL-3.0-or-later"
