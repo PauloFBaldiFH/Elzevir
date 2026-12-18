@@ -135,18 +135,20 @@ async fn read_both(
         .find(|awaiting| awaiting.line == line)
         .ok_or_else(not_found)?;
     let standing = awaiting.standing;
-    let makes_items =
-        if awaiting.items_made.unwrap_or(state.inner.config.items_made) == ItemsMade::Receiving {
-            let catalog = Arc::clone(&state.inner.opac.catalog);
-            let codes = blocking(move || catalog.codes()).await?;
-            Some((codes, crate::catalog_settings::auto_barcode(state).await?))
-        } else {
-            None
-        };
     let lines = state.order_lines.clone().ok_or_else(not_found)?;
     let stored = blocking(move || lines.line(line))
         .await?
         .ok_or_else(not_found)?;
+    // A subscription's issues make its Items, never its receipt (item 17).
+    let makes_items = if stored.subscription.is_none()
+        && awaiting.items_made.unwrap_or(state.inner.config.items_made) == ItemsMade::Receiving
+    {
+        let catalog = Arc::clone(&state.inner.opac.catalog);
+        let codes = blocking(move || catalog.codes()).await?;
+        Some((codes, crate::catalog_settings::auto_barcode(state).await?))
+    } else {
+        None
+    };
     let invoices = Arc::clone(&opened.invoices);
     let items = blocking(move || invoices.items_on_order(line)).await?;
     let invoices = Arc::clone(&opened.invoices);

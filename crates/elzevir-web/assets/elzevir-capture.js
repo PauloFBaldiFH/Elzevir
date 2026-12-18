@@ -53,10 +53,11 @@ export async function photoAction(form, action) {
   const status = station.querySelector('[role="status"]');
   const discard = station.querySelector('[data-action="photo-discard"]');
   const read = station.querySelector('[data-action="photo-read"]');
+  const back = station.querySelector('[data-action="photo-back"]');
   if (action === "photo-open") {
     for (const part of form.querySelectorAll(".form-part, .form-actions, .draft-tools")) part.hidden = true;
     station.hidden = false;
-    station.querySelector('[data-action="photo-back"]').focus();
+    back.focus();
   }
   if (read.disabled) return;
   station.removeAttribute("data-daily-exhausted");
@@ -84,6 +85,8 @@ export async function photoAction(form, action) {
     url += "/" + encodeURIComponent(id) + "/descartar";
     options.method = "POST";
   }
+  // Keep Escape inside the form when the initiating control becomes disabled.
+  if ([read, discard, file].includes(document.activeElement)) back.focus();
   read.disabled = discard.disabled = file.disabled = true;
   status.textContent = station.dataset.wait;
   try {
@@ -103,7 +106,7 @@ export async function photoAction(form, action) {
     status.textContent = station.dataset.failed;
   } finally {
     read.disabled = discard.disabled = file.disabled = false;
-    if (!station.hidden && station.isConnected) {
+    if (!station.hidden && station.isConnected && document.activeElement === back) {
       const result = station.querySelector("[data-reading]");
       const link = station.querySelector("[data-preview]:not([hidden])");
       (link ?? (result.hidden ? file : result)).focus();

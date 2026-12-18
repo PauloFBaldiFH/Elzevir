@@ -1,10 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Combine whole-cell identifier evidence with heading and table evidence.
-//! ISBN, ISSN and DOI follow the weighted contract of ADR 0013.
+//! ISBN, ISSN, DOI and ISMN follow the weighted contract of ADR 0013
+//! (definition `identifiers-5`).
 use super::detectors::{
     Contribution, DISTINCT_CAP, DOI_SYNTAX, HEADING, Hypothesis, INVALID_CHECK_DIGIT, ISBN10,
-    ISBN13, ISMN_PREFIX, ISSN_COMPACT, ISSN_HYPHENATED, ISSN_PLACEHOLDER,
+    ISBN13, ISMN_PREFIX, ISMN10, ISMN13, ISSN_COMPACT, ISSN_HYPHENATED, ISSN_PLACEHOLDER,
 };
+use super::ismn::{self, Reading};
 use super::{Accumulator, Assessment, Column, Scheme};
 use elzevir_domain::capture::capture_isbn;
 use std::collections::BTreeMap;
@@ -17,12 +19,14 @@ impl Accumulator {
         // or another scheme's reading of it.
         self.observe_isbn(text);
         self.observe_issn_shape(text);
+        self.observe_ismn(text);
         let c = &mut self.column;
         let Some((scheme, value)) = Scheme::recognize(text) else {
             return;
         };
         let (examples, count) = match scheme {
-            Scheme::Isbn => return,
+            // ISBNs were counted above; recognition never yields ISMN.
+            Scheme::Isbn | Scheme::Ismn => return,
             Scheme::Issn => {
                 c.valid_issns += 1;
                 if text.contains('-') {
@@ -70,6 +74,19 @@ impl Accumulator {
             c.canonical_isbns_up_to_three = self.isbns.len();
         }
         remember(&mut self.isbn_values, &key, thirteen);
+    }
+
+    fn observe_ismn(&mut self, text: &str) {
+        match ismn::read(text) {
+            Some(Reading::Valid { key, thirteen }) => {
+                self.column.valid_ismns += 1;
+                remember(&mut self.ismn_values, &key, thirteen);
+            }
+            Some(Reading::Invalid(spelling)) if self.invalid_ismns.len() < DISTINCT_CAP => {
+                self.invalid_ismns.insert(spelling);
+            }
+            _ => {}
+        }
     }
 
     /// Count the ISSN spellings that `Scheme::recognize` rejects: the
@@ -139,7 +156,25 @@ impl Accumulator {
                 ],
             ),
         ];
-        for (scheme, features) in hypotheses {
+        let music_thirteen = flagged(&self.ismn_values);
+        let ismn_features = vec![
+            weighed(HEADING.name, heading(Scheme::Ismn), HEADING.weight),
+            weighed(ISMN13.name, music_thirteen, ISMN13.weight),
+            weighed(
+                ISMN10.name,
+                self.ismn_values.len() - music_thirteen,
+                ISMN10.weight,
+            ),
+            weighed(
+                INVALID_CHECK_DIGIT.name,
+                self.invalid_ismns.len(),
+                INVALID_CHECK_DIGIT.weight,
+            ),
+        ];
+        for (scheme, features) in hypotheses
+            .into_iter()
+            .chain([(Scheme::Ismn, ismn_features)])
+        {
             let features: Vec<Contribution> = features.into_iter().flatten().collect();
             if !features.is_empty() {
                 c.hypotheses
@@ -213,6 +248,7 @@ impl Column {
             Scheme::Isbn => self.valid_isbns,
             Scheme::Issn => self.valid_issns,
             Scheme::Doi => self.doi_patterns,
+            Scheme::Ismn => self.valid_ismns,
         }
     }
 

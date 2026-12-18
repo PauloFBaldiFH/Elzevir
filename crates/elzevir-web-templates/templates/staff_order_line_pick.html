@@ -18,6 +18,14 @@
 {% else %}<ul class="subscription-choices">
 {% for choice in choices %}<li><a href="{{ choice.url }}"><strong>{{ choice.title }}</strong>{% if !choice.detail.is_empty() %}<span class="muted">{{ choice.detail }}</span>{% endif %}</a></li>{% endfor %}
 </ul>{% endif %}
+{% if !subscriptions.is_empty() %}
+<section class="order-line-subscriptions" aria-labelledby="order-line-subscriptions-title">
+<h2 id="order-line-subscriptions-title">{{ t.get("order-line-subscriptions") }}</h2>
+<ul class="subscription-choices">
+{% for choice in subscriptions %}<li>{% if let Some(url) = choice.url %}<a href="{{ url }}"><strong>{{ choice.title }}</strong>{% if !choice.detail.is_empty() %}<span class="muted">{{ choice.detail }}</span>{% endif %}</a>{% else %}<strong>{{ choice.title }}</strong>{% if !choice.detail.is_empty() %}<span class="muted">{{ choice.detail }}</span>{% endif %} <span class="contents-status status-draft">{{ choice.blocked }}</span>{% endif %}</li>{% endfor %}
+</ul>
+</section>
+{% endif %}
 {% endif %}
 {% if !suggestions.is_empty() %}
 <section class="order-line-suggestions" aria-labelledby="order-line-suggestions-title">

@@ -3,11 +3,12 @@
 //! See docs/specs/catalog/structural-inventory.md for thresholds and vetoes.
 mod detectors;
 mod identifiers;
+mod ismn;
 pub mod keys;
 mod personal;
 mod records;
 pub use detectors::{Contribution, DEFINITION, Hypothesis};
-pub use personal::{PersonalCount, reads_as_personal};
+pub use personal::{PersonalCount, reads_as_cpf, reads_as_email, reads_as_personal};
 pub use records::{Classification, Embedded, Location, Outcome, Records, RowCounts};
 
 use super::identifiers::Scheme;
@@ -84,6 +85,8 @@ pub struct Column {
     pub doi_patterns: u64,
     /// Independent DOI spellings ignoring ASCII case, saturated at three.
     pub canonical_dois_up_to_three: usize,
+    /// Cells that read as a valid ISMN, in either form.
+    pub valid_ismns: u64,
     /// Recognized native destination from the label alone.
     pub header_target: Option<String>,
     /// All proposed destinations, without selecting one.
@@ -113,6 +116,10 @@ struct Accumulator {
     invalid_isbns: BTreeSet<String>,
     /// Cells whose check digit passes behind the 979-0 music prefix.
     ismn_prefixes: u64,
+    /// Distinct ISMNs that carry weight, and whether one was seen as 13 digits.
+    ismn_values: BTreeMap<String, bool>,
+    /// Distinct ISMN-shaped spellings whose check digit fails.
+    invalid_ismns: BTreeSet<String>,
     /// Distinct ISSNs that carry weight, and whether one was hyphenated.
     issn_values: BTreeMap<String, bool>,
     /// Distinct ISSN-shaped spellings whose check digit fails.
@@ -156,6 +163,8 @@ fn header_target(label: &str) -> Option<String> {
         .map(|s| s.target().to_owned())
         .or_else(|| suggested_target(name))
         .or_else(|| thesaurus::lookup(name).map(str::to_owned))
+        // Read from the label, so the thesaurus version stays the same.
+        .or_else(|| ismn::names(name).then(|| Scheme::Ismn.target().to_owned()))
         .filter(|s| s != "ignore")
 }
 

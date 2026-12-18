@@ -1373,6 +1373,55 @@ fn the_receipt_form_makes_the_items_of_a_basket_that_makes_them_on_receiving() {
 }
 
 #[test]
+fn the_receipt_form_of_a_subscription_line_makes_no_items() {
+    let data = tempfile::tempdir().unwrap();
+    let vendor = library(data.path());
+    received_line(data.path(), vendor);
+    let database = || rusqlite::Connection::open(data.path().join("elzevir.db")).unwrap();
+    database()
+        .execute_batch(
+            "INSERT OR IGNORE INTO branches (id, name) VALUES (1, 'Central');
+             UPDATE baskets SET items_made = 'receiving' WHERE id = 1;
+             INSERT INTO subscriptions (id, instance_id, branch_id, frequency_id, pattern_id,
+                 value_x, value_y, value_z, inner_x, inner_y, inner_z, first_issue, start_date)
+                 VALUES (1, 10, 1, 7, 1, 1, 0, 0, 0, 0, 0, '2027-01-15', '2027-01-15');
+             INSERT INTO order_line_subscriptions (line_id, subscription_id) VALUES (1, 1);",
+        )
+        .unwrap();
+    let (_server, address) = start(data.path());
+    let form_path = format!("{LIST}/1/receber/1");
+    let receiver = sign_in(address, "recebe");
+    let form = get(address, &receiver, &form_path);
+    assert_status(&form, 200);
+    let shown = body(&form);
+    // The subscription's issues make its Items, so the form asks for none.
+    assert!(!shown.contains("Items made now"), "{shown}");
+    assert!(!shown.contains("name=\"item_branch\""), "{shown}");
+    let token = csrf(shown);
+    let done = post(
+        address,
+        &receiver,
+        &form_path,
+        &[
+            ("csrf", &token),
+            ("versao_linha", "2"),
+            ("versao_nota", "1"),
+            ("exemplares", "1"),
+            ("dia", "2027-01-09"),
+            ("fundo", "1"),
+            ("preco", "10"),
+            ("imposto", "0"),
+            ("reposicao", "20"),
+        ],
+    );
+    assert_status(&done, 303);
+    let items: i64 = database()
+        .query_row("SELECT count(*) FROM items", [], |row| row.get(0))
+        .unwrap();
+    assert_eq!(items, 0);
+}
+
+#[test]
 fn the_receipt_form_makes_the_line_s_suggestion_available() {
     let data = tempfile::tempdir().unwrap();
     let vendor = library(data.path());

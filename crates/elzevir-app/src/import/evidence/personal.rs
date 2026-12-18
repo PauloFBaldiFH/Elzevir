@@ -50,6 +50,22 @@ pub fn reads_as_personal(cell: &str) -> bool {
     cell.len() <= MAX_CELL && (email(cell) || cpf(cell) || phone(cell))
 }
 
+/// Whether the whole trimmed cell is an e-mail address, by the rule above.
+/// A patron proposal reads it as evidence for the `email` target.
+#[must_use]
+pub fn reads_as_email(cell: &str) -> bool {
+    let cell = cell.trim();
+    cell.len() <= MAX_CELL && email(cell)
+}
+
+/// Whether the whole trimmed cell is a CPF with valid check digits, by the
+/// rule above. A patron proposal reads it as evidence for the `cpf` target.
+#[must_use]
+pub fn reads_as_cpf(cell: &str) -> bool {
+    let cell = cell.trim();
+    cell.len() <= MAX_CELL && cpf(cell)
+}
+
 /// A local part, one `@`, and a domain with a dot between non-empty labels.
 fn email(cell: &str) -> bool {
     let Some((local, domain)) = cell.split_once('@') else {

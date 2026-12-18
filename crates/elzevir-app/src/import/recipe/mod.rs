@@ -32,6 +32,7 @@ pub mod patron_write;
 pub mod patrons;
 pub mod project;
 pub mod propose;
+pub mod propose_patrons;
 pub mod rehearse;
 pub mod write;
 

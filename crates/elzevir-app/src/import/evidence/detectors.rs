@@ -8,7 +8,7 @@ use serde::Serialize;
 
 /// Name and revision of the rules below and of the personal-data rules for
 /// `preserve` columns (`personal.rs`), reported with every inventory.
-pub const DEFINITION: &str = "identifiers-3";
+pub const DEFINITION: &str = "identifiers-5";
 
 /// log2(λ / (1 − λ)) for λ = 0.05, the share of identifier columns expected
 /// among all columns.
@@ -80,6 +80,24 @@ pub(super) const INVALID_CHECK_DIGIT: Feature = Feature {
 /// A 979-0 value is a printed music number (ISMN), never an ISBN, so u is
 /// zero for ISBN and the feature refutes it.
 pub(super) const ISMN_PREFIX: &str = "ismn_prefix";
+
+/// A distinct valid ISMN in its 13-digit form (979-0). u matches ISBN-13:
+/// another identifier column, such as a barcode column, may hold one.
+pub(super) const ISMN13: Feature = Feature {
+    name: "ismn13_check_digit",
+    m: (99, 100),
+    u: (1, 100),
+    weight: 663,
+};
+
+/// A distinct valid ISMN in the form used before 2008, `M` and nine
+/// digits. Its check digit is modulus 10, so u is one in ten.
+pub(super) const ISMN10: Feature = Feature {
+    name: "ismn10_check_digit",
+    m: (99, 100),
+    u: (1, 10),
+    weight: 331,
+};
 
 /// A distinct valid ISSN written with its hyphen or space after digit four.
 /// u is high on purpose: year ranges such as 1998-2005 pass one time in
@@ -186,6 +204,8 @@ mod tests {
             ISBN13,
             ISBN10,
             INVALID_CHECK_DIGIT,
+            ISMN13,
+            ISMN10,
             ISSN_HYPHENATED,
             ISSN_COMPACT,
             DOI_SYNTAX,

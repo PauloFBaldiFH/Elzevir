@@ -16,7 +16,7 @@ fn opaque_fields_use_all_rows_without_exposing_the_header_or_values() {
     let report = inspect("columns-csv", data).unwrap();
     assert_eq!(report["rows"], 3);
     assert_eq!(report["version"], 4);
-    assert_eq!(report["detectors"], "identifiers-3");
+    assert_eq!(report["detectors"], "identifiers-5");
     let columns = &report["columns"];
     assert_eq!(columns[0]["candidates"], json!(["Instance.catalog.isbn"]));
     assert_eq!(columns[0]["assessment"], "likely");
@@ -460,24 +460,90 @@ fn isbn_hypotheses_sum_named_features_without_values() {
 }
 
 #[test]
-fn an_ismn_refutes_the_isbn_hypothesis() {
+fn an_ismn_refutes_the_isbn_hypothesis_and_is_proposed_instead() {
     let ismns = "x\n979-0-060-11561-5\n9790001234566\n9790500018766\n";
     let report = inspect("columns-tsv", ismns).unwrap();
     let c = &report["columns"][0];
     assert_eq!(c["valid_isbns"], 0);
-    assert_eq!(c["assessment"], "unmapped");
     assert_eq!(c["hypotheses"][0]["refuted"], true);
     assert_eq!(
         c["hypotheses"][0]["features"],
         json!([{"name": "ismn_prefix", "count": 3}])
     );
+    // The same cells support the ISMN hypothesis.
+    let ismn = &c["hypotheses"][1];
+    assert_eq!(ismn["target"], "Instance.catalog.ismn");
+    assert_eq!(
+        ismn["features"],
+        json!([{"name": "ismn13_check_digit", "count": 3, "weight": 663}])
+    );
+    assert_eq!(ismn["score"], -425 + 3 * 663);
+    assert_eq!(ismn["passes_threshold"], true);
+    assert_eq!(c["valid_ismns"], 3);
+    assert_eq!(c["candidates"], json!(["Instance.catalog.ismn"]));
+    assert_eq!(c["assessment"], "likely");
     let mixed = "isbn\n9780306406157\n9780140328721\n9790060115615\n";
     let report = inspect("columns-tsv", mixed).unwrap();
     assert_eq!(report["columns"][0]["assessment"], "ambiguous");
     assert_eq!(
+        report["columns"][0]["candidates"],
+        json!(["Instance.catalog.isbn", "Instance.catalog.ismn"])
+    );
+    assert_eq!(
         report["columns"][0]["hypotheses"][0]["passes_threshold"],
         false
     );
+    // Music numbers under an ISBN heading fail as ISBNs.
+    let misnamed = ismns.replacen('x', "isbn", 1);
+    let c = &inspect("columns-tsv", &misnamed).unwrap()["columns"][0];
+    assert_eq!(
+        c["candidates"],
+        json!(["Instance.catalog.isbn", "Instance.catalog.ismn"])
+    );
+    assert_eq!(c["assessment"], "incompatible");
+}
+
+#[test]
+fn an_ismn_heading_names_the_destination_whatever_its_values() {
+    // Both forms of one number, a second ISMN, a failing check digit and
+    // one ISBN, under a heading that names ISMN.
+    let data = "I.S.M.N.\tx\n979-0-060-11561-5\t1\nM-060-11561-5\t2\nm 0001 2345 8\t3\nM-060-11561-4\t4\n9780306406157\t5\n";
+    let report = inspect("columns-tsv", data).unwrap();
+    assert_eq!(report["detectors"], "identifiers-5");
+    let c = &report["columns"][0];
+    let ismn = c["hypotheses"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|h| h["target"] == "Instance.catalog.ismn")
+        .unwrap();
+    assert_eq!(
+        ismn["features"],
+        json!([
+            {"name": "heading", "count": 1, "weight": 549},
+            {"name": "ismn13_check_digit", "count": 1, "weight": 663},
+            {"name": "ismn10_check_digit", "count": 1, "weight": 331},
+            {"name": "invalid_check_digit", "count": 1, "weight": -651},
+        ])
+    );
+    assert_eq!(ismn["score"], -425 + 549 + 663 + 331 - 651);
+    assert_eq!(ismn["refuted"], false);
+    assert_eq!(c["header_target"], "Instance.catalog.ismn");
+    assert_eq!(c["valid_ismns"], 3);
+    assert_eq!(
+        c["candidates"],
+        json!(["Instance.catalog.ismn", "Instance.catalog.isbn"])
+    );
+    assert_eq!(c["assessment"], "ambiguous");
+    for private in ["9790060115615", "060-11561", "0001 2345", "I.S.M.N."] {
+        assert!(!report.to_string().contains(private), "{private}");
+    }
+    // Other numbers carry no ISMN hypothesis.
+    assert!(report["columns"][1].get("hypotheses").is_none());
+    // A heading with no valid ISMN warns; the destination still takes it.
+    let c = &inspect("columns-tsv", "ismn\nM-060-11561-4\nplate 12\n").unwrap()["columns"][0];
+    assert_eq!(c["header_target"], "Instance.catalog.ismn");
+    assert_eq!(c["assessment"], "incompatible");
 }
 
 #[test]

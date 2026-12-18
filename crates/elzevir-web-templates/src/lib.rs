@@ -205,9 +205,9 @@ pub use staff_import::{
     BiblivreForm, FieldMapping, ImportBatchLink, ImportChoice, ImportColumn, ImportColumns,
     ImportDetail, ImportDraft, ImportMatching, ImportPage, ImportPreview, ImportReceipt,
     ImportRule, ImportSample, ImportUpload, ImportView, JunctionMapping, LibraryBatchRow,
-    PatronChoiceView, PatronPartView, PatronRecipeView, PatronWriteView, PostgresTable,
-    RecipeItemsView, RecipeLinkView, RecipeView, RecipeWriteItems, RecipeWriteView, RecordBlocks,
-    RefusedLinkRow, RefusedTitle, RelationView, RelationsView, SourceMemberRow,
+    PatronChoiceView, PatronPartView, PatronProposalView, PatronRecipeView, PatronWriteView,
+    PostgresTable, RecipeItemsView, RecipeLinkView, RecipeView, RecipeWriteItems, RecipeWriteView,
+    RecordBlocks, RefusedLinkRow, RefusedTitle, RelationView, RelationsView, SourceMemberRow,
 };
 pub use staff_instance_move::{InstanceMoveDialog, MoveWorkView};
 pub use staff_instance_orders::InstanceOrdersDialog;
@@ -250,8 +250,9 @@ pub use staff_order_file::{
 };
 pub use staff_order_lines::{
     BasketSumsRow, BasketTotalsView, OrderLineCancelling, OrderLineChoice, OrderLineDuplicate,
-    OrderLineForm, OrderLineItems, OrderLineMove, OrderLineRemoval, OrderLineRow, StaffOrderLine,
-    StaffOrderLinePick, StaffOrderLineTransfer, TransferBasket, TransferVendor,
+    OrderLineForm, OrderLineItems, OrderLineMove, OrderLineRemoval, OrderLineRow,
+    OrderLineSubscriptionChoice, StaffOrderLine, StaffOrderLinePick, StaffOrderLineTransfer,
+    TransferBasket, TransferVendor,
 };
 pub use staff_order_search::{FoundLineRow, StaffOrderLineCopy, StaffOrderLineSearch};
 pub use staff_patrons::{
@@ -289,7 +290,7 @@ pub use staff_serials::{
     ReceiveItemFields, SerialListKeys, SerialRowLine, StaffIssueReceiving, StaffSerialClaims,
     StaffSerialFrequencyForm, StaffSerialPatternForm, StaffSerialRows, StaffSubscription,
     StaffSubscriptionIssues, StaffSubscriptions, SubscriptionFact, SubscriptionIssue,
-    SubscriptionLink, SubscriptionRow,
+    SubscriptionLink, SubscriptionOrderRow, SubscriptionRow,
 };
 pub use staff_subscription_form::{
     ChoiceGroup, PreviewRow, StaffSubscriptionForm, StaffSubscriptionPick, SubscriptionChoice,

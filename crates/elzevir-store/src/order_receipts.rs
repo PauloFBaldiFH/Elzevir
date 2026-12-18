@@ -60,6 +60,8 @@ struct Line {
     invoice_includes_tax: bool,
     /// When the basket makes its Items, none for the library's moment.
     items_made: Option<ItemsMade>,
+    /// Whether the line pays for a subscription, whose issues make its Items (item 17).
+    subscription: bool,
 }
 
 /// The price kept and the invoice price with its currency, empty for the active one.
@@ -143,7 +145,8 @@ fn read_line(connection: &Connection, id: LineId) -> Checked<Line> {
             "SELECT l.row_version, l.instance_id, b.vendor_id, l.fund_id, l.status, l.quantity, l.received,
                  b.standing, l.estimated_tax_included, l.estimated_tax_excluded,
                  l.unit_tax_excluded, l.tax_rate, r.tax_rate,
-                 coalesce(p.invoice_includes_tax, 1), b.items_made
+                 coalesce(p.invoice_includes_tax, 1), b.items_made,
+                 EXISTS (SELECT 1 FROM order_line_subscriptions s WHERE s.line_id = l.id)
              FROM order_lines l
              JOIN baskets b ON b.id = l.basket_id
              LEFT JOIN vendor_purchasing p ON p.vendor_id = b.vendor_id
@@ -190,6 +193,7 @@ fn read_line(connection: &Connection, id: LineId) -> Checked<Line> {
                         .get::<_, Option<String>>(14)?
                         .as_deref()
                         .and_then(ItemsMade::from_name),
+                    subscription: row.get(15)?,
                 })
             },
         )
@@ -380,8 +384,9 @@ fn split(
 }
 
 /// The fields of the Items a receipt makes (item 17): `made`'s copies when the line's
-/// basket, or else the library, makes Items on receiving. Fields given when it does not,
-/// or none when it does, are refused; [`OrderItems::Unchecked`] makes none.
+/// basket, or else the library, makes Items on receiving and the line pays for no
+/// subscription (Koha's receipt form hides the Items for one). Fields given when it does
+/// not, or none when it does, are refused; [`OrderItems::Unchecked`] makes none.
 fn made_now<'a>(line: &Line, made: &'a OrderItems) -> Checked<Option<&'a LineCopies>> {
     let (library, copies) = match made {
         OrderItems::Unchecked => return Ok(None),
@@ -392,7 +397,7 @@ fn made_now<'a>(line: &Line, made: &'a OrderItems) -> Checked<Option<&'a LineCop
         }
     };
     match (
-        line.items_made.unwrap_or(library) == ItemsMade::Receiving,
+        !line.subscription && line.items_made.unwrap_or(library) == ItemsMade::Receiving,
         copies,
     ) {
         (true, Some(copies)) => Ok(Some(copies)),

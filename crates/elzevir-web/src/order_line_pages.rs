@@ -17,6 +17,7 @@ use elzevir_app::order_lines::{
     LineOutput, LinesError, OrderLines, StoredLine,
 };
 use elzevir_app::purchase_suggestions::SuggestionId;
+use elzevir_app::subscriptions::SubscriptionId;
 use elzevir_app::suggestion_cost::CostChoices;
 use elzevir_domain::acquisitions::amount::{Amount, DecimalMark};
 use elzevir_domain::acquisitions::basket::ItemsMade;
@@ -123,7 +124,7 @@ pub(crate) fn lines_of(state: &AppState) -> Result<Arc<dyn OrderLines>, Box<Resp
 }
 
 /// The status as the page says it.
-fn status_text(t: &I18n, status: LineStatus) -> String {
+pub(crate) fn status_text(t: &I18n, status: LineStatus) -> String {
     t.get(&format!("order-line-status-{}", status.as_str()))
 }
 
@@ -253,6 +254,8 @@ struct Posted {
     row_version: Option<i64>,
     record: Option<i64>,
     suggestion: Option<i64>,
+    /// The serial subscription the line pays for (item 25).
+    subscription: Option<i64>,
     fund: String,
     currency: String,
     quantity: String,
@@ -313,6 +316,10 @@ impl Posted {
                 }
                 "suggestion" => {
                     posted.suggestion = value.parse().ok();
+                    continue;
+                }
+                "subscription" => {
+                    posted.subscription = value.parse().ok();
                     continue;
                 }
                 "uncertain" => {
@@ -530,6 +537,7 @@ fn form(t: &I18n, action: String, posted: &Posted, choices: &CostChoices) -> Ord
         row_version: posted.row_version,
         record: posted.record,
         suggestion: posted.suggestion,
+        subscription: posted.subscription,
         funds: fund_groups(t, &choices.funds, &posted.fund),
         currencies: currency_choices(choices, &posted.currency),
         quantity: posted.quantity.clone(),
@@ -594,6 +602,16 @@ fn facts(t: &I18n, line: &StoredLine, choices: &CostChoices) -> Vec<BasketFact> 
         fact("order-line-fund", line.fund_code.clone()),
         fact("order-line-quantity", line.terms.quantity.to_string()),
     ];
+    if let Some(subscription) = line.subscription {
+        facts.push(fact(
+            "order-line-subscription",
+            t.get_with(
+                "order-line-subscription-number",
+                "number",
+                &subscription.0.to_string(),
+            ),
+        ));
+    }
     if let Some(code) = line.currency {
         let rate = shown_rate(t, line.rate);
         facts.push(BasketFact {
@@ -814,10 +832,13 @@ async fn items_part(
     line: Option<&StoredLine>,
     posted: Option<&Posted>,
 ) -> Result<Option<OrderLineItems>, Box<Response>> {
+    // A subscription's issues make its Items, never its line (item 25).
+    let pays_subscription = posted.is_some_and(|posted| posted.subscription.is_some())
+        || line.is_some_and(|line| line.subscription.is_some());
     let makes_items = made_on_ordering(
         basket.basket.items_made,
         state.inner.config.items_made,
-        basket.basket.standing,
+        basket.basket.standing || pays_subscription,
     );
     if !makes_items {
         return Ok(None);
@@ -866,6 +887,8 @@ pub(crate) struct NewLineParams {
     novo: Option<String>,
     #[serde(default)]
     sugestao: Option<String>,
+    #[serde(default)]
+    assinatura: Option<String>,
 }
 
 /// The record `id` and its title; the answer that ends the request when it is unknown.
@@ -916,6 +939,12 @@ pub(crate) async fn new(
             return StatusCode::NOT_FOUND.into_response();
         };
         return suggestion_form(&state, &opened, lines, basket, SuggestionId(id)).await;
+    }
+    if let Some(chosen) = params.assinatura {
+        let Ok(id) = chosen.trim().parse::<i64>() else {
+            return StatusCode::NOT_FOUND.into_response();
+        };
+        return subscription_form(&state, &opened, lines, basket, SubscriptionId(id)).await;
     }
     let Some(chosen) = params.registro else {
         let search = params.busca.as_deref().unwrap_or("");
@@ -1057,6 +1086,64 @@ async fn suggestion_form(
     line_page(state, opened, lines, shown, Some(posted), notices, None).await
 }
 
+/// The form of a line for a serial subscription (item 25; Koha: `neworderempty.pl` with
+/// `from_subscriptionid`): its record, and the fund, prices, discount, tax rate and notes
+/// of the last line received for it over the vendor's terms, for one copy as Koha's form
+/// shows. A subscription already on order leads back to the search.
+async fn subscription_form(
+    state: &AppState,
+    opened: &Opened,
+    lines: Arc<dyn OrderLines>,
+    basket: StoredBasket,
+    id: SubscriptionId,
+) -> Response {
+    let reader = Arc::clone(&lines);
+    let found = match blocking(move || reader.subscription_order(id)).await {
+        Ok(Some(found)) => found,
+        Ok(None) => return StatusCode::NOT_FOUND.into_response(),
+        Err(response) => return *response,
+    };
+    if found.on_order {
+        return Redirect::to(&new_line_of(basket.id)).into_response();
+    }
+    let title = match record(&lines, found.instance).await {
+        Ok(title) => title,
+        Err(response) => return *response,
+    };
+    let vendor = match crate::baskets::vendor_of(&opened.vendors, basket.vendor).await {
+        Ok(vendor) => vendor,
+        Err(response) => return *response,
+    };
+    let t = &state.inner.i18n;
+    let fresh = Posted::fresh(t, &vendor.vendor.purchasing);
+    let start = match &found.last_received {
+        // Koha keeps the vendor's currency and the form's one copy.
+        Some(last) => Posted {
+            row_version: None,
+            quantity: fresh.quantity.clone(),
+            currency: fresh.currency.clone(),
+            delivery_on: String::new(),
+            ..Posted::of(t, last)
+        },
+        None => fresh,
+    };
+    let posted = Posted {
+        record: Some(found.instance.0),
+        subscription: Some(id.0),
+        ..start
+    };
+    let notices = vec![Notice {
+        text: t.get_with("order-line-from-subscription", "number", &id.0.to_string()),
+        refused: false,
+    }];
+    let shown = Shown::New {
+        basket,
+        record: found.instance,
+        title,
+    };
+    line_page(state, opened, lines, shown, Some(posted), notices, None).await
+}
+
 /// Adds a line with the record typed for it, unless the record may repeat stored ones
 /// and the staff member did not choose "Create anyway" (item 12; record-creation.md,
 /// items 29 to 33).
@@ -1170,6 +1257,9 @@ async fn pick(
         Ok(accepted) => accepted,
         Err(response) => return *response,
     };
+    let subscriptions =
+        crate::order_line_subscription::choices(state, lines, basket.vendor, &search, &action)
+            .await;
     let t = &state.inner.i18n;
     let suggestions = accepted
         .into_iter()
@@ -1198,6 +1288,7 @@ async fn pick(
         search,
         choices,
         suggestions,
+        subscriptions,
     })
 }
 
@@ -1235,7 +1326,7 @@ pub(crate) async fn add(
                 rounding: rounding(&state),
                 today: today(&state),
                 suggestion: from_suggestion(&state, posted.suggestion),
-                subscription: None,
+                subscription: posted.subscription.map(SubscriptionId),
             };
             match send(&opened, &lines, command).await {
                 Ok(Ok(LineOutput::Saved { id, .. })) => {

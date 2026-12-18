@@ -33,6 +33,15 @@ fn variants(alias: &str) -> [String; 4] {
 fn both_paths_agree_on_every_alias_and_spelling() {
     let sheet_only_lacks = ["Instance.catalog.issn", "Instance.catalog.doi"];
     for entry in thesaurus::entries() {
+        if let Some(field) = entry.target.strip_prefix(thesaurus::PATRON) {
+            // A patron header suggests nothing for a catalog column.
+            for label in variants(entry.alias) {
+                assert_eq!(inspected(&label), Value::Null, "inspection of {label:?}");
+                assert_eq!(suggested_target(&label), None, "sheet form for {label:?}");
+                assert_eq!(thesaurus::patron_lookup(&label), Some(field), "{label:?}");
+            }
+            continue;
+        }
         for label in variants(entry.alias) {
             assert_eq!(inspected(&label), entry.target, "inspection of {label:?}");
             let expected =

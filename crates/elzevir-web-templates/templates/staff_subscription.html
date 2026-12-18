@@ -79,6 +79,31 @@
   </table></div>{% endif %}
   {% if let Some(more) = more %}<p class="muted">{{ more }}</p>{% endif %}
 </section>
+{% if !orders.is_empty() %}<section class="subscription-orders" id="pedidos" aria-labelledby="subscription-orders-title">
+  <h2 id="subscription-orders-title">{{ t.get("subscription-orders-title") }}</h2>
+  <div class="contents-scroll"><table class="subscription-orders-table">
+    <thead><tr>
+      <th scope="col">{{ t.get("subscription-orders-line") }}</th>
+      <th scope="col">{{ t.get("subscription-orders-basket") }}</th>
+      <th scope="col">{{ t.get("subscription-orders-created") }}</th>
+      <th scope="col">{{ t.get("subscription-orders-status") }}</th>
+      <th scope="col">{{ t.get("subscription-orders-fund") }}</th>
+      <th scope="col">{{ t.get("subscription-orders-copies") }}</th>
+      <th scope="col">{{ t.get("subscription-orders-cost-excluded") }}</th>
+      <th scope="col">{{ t.get("subscription-orders-cost-included") }}</th>
+    </tr></thead>
+    <tbody>{% for order in orders %}<tr>
+      <th scope="row"><a class="currency-link" href="{{ order.href }}">{{ order.number }}</a></th>
+      <td><a class="currency-link" href="{{ order.basket_href }}">{{ order.basket }}</a></td>
+      <td>{{ order.created }}</td>
+      <td>{{ order.status }}</td>
+      <td>{{ order.fund }}</td>
+      <td>{{ order.copies }}</td>
+      <td class="currency-rate">{{ order.cost_excluded }}</td>
+      <td class="currency-rate">{{ order.cost_included }}</td>
+    </tr>{% endfor %}</tbody>
+  </table></div>
+</section>{% endif %}
 {% if let Some((url, row_version)) = delete %}
 <details class="content-remove"{% if refused.is_some() %} open{% endif %}>
   <summary>{{ t.get("subscription-delete") }}</summary>

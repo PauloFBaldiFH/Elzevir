@@ -66,7 +66,12 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &LineCommand) -> Checked<WriteOut
                 open_basket(connection, *basket, manager.as_ref(), suggestion.as_ref())?;
             check_instance(connection, *instance)?;
             if let Some(subscription) = subscription {
-                order_line_subscriptions::check(connection, *subscription, *instance)?;
+                order_line_subscriptions::check(
+                    connection,
+                    *subscription,
+                    *instance,
+                    facts.vendor,
+                )?;
                 facts.items.standing = true;
             }
             let priced = priced(connection, tx.actor(), &facts, order, None, *rounding)?;
@@ -876,6 +881,17 @@ impl OrderLines for ElzevirStore {
         self.readers()
             .read(|connection| {
                 order_line_subscriptions::subscription_order(connection, subscription)
+            })
+            .map_err(|error: rusqlite::Error| unavailable(&error))
+    }
+
+    fn subscription_lines(
+        &self,
+        subscription: SubscriptionId,
+    ) -> Result<Vec<elzevir_app::order_lines::PaidLine>, LinesError> {
+        self.readers()
+            .read(|connection| {
+                order_line_subscriptions::subscription_lines(connection, subscription)
             })
             .map_err(|error: rusqlite::Error| unavailable(&error))
     }

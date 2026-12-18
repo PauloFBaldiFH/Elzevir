@@ -326,6 +326,10 @@ pub enum LineChangeRefusal {
     /// `subscriptionCurrentlyOnOrder`).
     #[error("the subscription is already on order")]
     SubscriptionOnOrder,
+    /// The subscription is bought through another vendor than the basket's (item 25;
+    /// Koha: `newordersubscription.tt`, "Cannot be ordered").
+    #[error("the subscription is bought through another vendor")]
+    SubscriptionOtherVendor,
 }
 
 impl LineChangeRefusal {
@@ -362,6 +366,7 @@ impl LineChangeRefusal {
             Self::UnknownSubscription(_) => "order-line-error-unknown-subscription",
             Self::SubscriptionOtherRecord => "order-line-error-subscription-record",
             Self::SubscriptionOnOrder => "order-line-error-subscription-on-order",
+            Self::SubscriptionOtherVendor => "order-line-error-subscription-vendor",
         }
     }
 }
@@ -448,6 +453,16 @@ pub struct StoredLine {
     pub subscription: Option<SubscriptionId>,
 }
 
+/// A line that pays for a subscription, with its basket's name, as the subscription's
+/// page lists it (item 25).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PaidLine {
+    /// The line.
+    pub line: StoredLine,
+    /// Its basket's name.
+    pub basket_name: String,
+}
+
 /// What a new line for a subscription starts from (item 25; Koha: `neworderempty.pl` with
 /// `from_subscriptionid`).
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -523,6 +538,15 @@ pub trait OrderLines: Send + Sync {
         &self,
         subscription: SubscriptionId,
     ) -> Result<Option<SubscriptionOrder>, LinesError>;
+
+    /// Every line that pays for `subscription`, cancelled ones too, newest first (item 25).
+    ///
+    /// Koha: `serials/subscription-detail.pl`, the acquisition details.
+    ///
+    /// # Errors
+    /// [`LinesError::Unavailable`] when storage fails.
+    fn subscription_lines(&self, subscription: SubscriptionId)
+    -> Result<Vec<PaidLine>, LinesError>;
 
     /// What the line form offers `staff` (item 11): the funds they may order from in
     /// open budgets and the currencies not archived, each keeping what the line names.

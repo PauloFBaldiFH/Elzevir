@@ -7,9 +7,11 @@
     reason = "integration helpers fail the test on error"
 )]
 
+use std::collections::BTreeSet;
 use std::fmt::Write as _;
 use std::io::{Read, Write};
 use std::net::{SocketAddr, TcpStream};
+use std::num::NonZeroU16;
 use std::path::Path;
 use std::process::{Child, Command};
 use std::time::{Duration, Instant};
@@ -18,7 +20,11 @@ use elzevir_app::baskets::{BasketCommand, BasketHeader, BasketId, BasketOutput, 
 use elzevir_app::catalog::{CatalogCommand, CatalogOutput, WorkChange};
 use elzevir_app::commands::{StaffCommand, WriteCommand, WriteOutput};
 use elzevir_app::creating::new_record;
+use elzevir_app::serials::{FrequencyId, PatternId};
 use elzevir_app::staff::{Permission, StaffId, hash_password};
+use elzevir_app::subscriptions::{
+    HistorySettings, SubscriptionCommand, SubscriptionDraft, SubscriptionOutput, Subscriptions,
+};
 use elzevir_app::vendors::{VendorCommand, VendorOutput, Vendors};
 use elzevir_domain::acquisitions::amount::DecimalMark;
 use elzevir_domain::acquisitions::basket::{BasketDraft, ItemsMade};
@@ -26,7 +32,9 @@ use elzevir_domain::acquisitions::currency::CurrencyCode;
 use elzevir_domain::acquisitions::purchasing::Purchasing;
 use elzevir_domain::acquisitions::rate::{Discount, TaxRate};
 use elzevir_domain::acquisitions::vendor::Vendor;
-use elzevir_domain::catalog::InstanceId;
+use elzevir_domain::catalog::{BranchId, InstanceId};
+use elzevir_domain::serial::prediction::Length;
+use elzevir_domain::serial::subscription::Terms;
 use elzevir_store::{ElzevirHandler, ElzevirStore, StoreConfig};
 
 struct Server(Child);
@@ -1979,4 +1987,216 @@ fn the_record_s_block_lists_the_lines_that_buy_it() {
         "{page}"
     );
     assert_status(&get(address, &cataloguer, &dialog), 403);
+}
+
+/// Two fictional monthly subscriptions of `instance`, made by a staff member who may
+/// create them; the second is bought through another vendor. Returns their numbers.
+fn subscriptions(data: &Path, instance: InstanceId) -> [i64; 2] {
+    let store = ElzevirStore::open(
+        &data.join("elzevir.db"),
+        &StoreConfig::default(),
+        ElzevirHandler,
+    )
+    .unwrap();
+    let keeper = account(&store, "assinaturas", Permission::CreateSubscriptions);
+    rusqlite::Connection::open(data.join("elzevir.db"))
+        .unwrap()
+        .execute_batch(
+            "INSERT INTO branches (id, name) VALUES (1, 'Central') ON CONFLICT (id) DO NOTHING;
+             INSERT INTO staff_permissions SELECT id, 'orders' FROM staff_accounts
+                 WHERE login = 'assinaturas';",
+        )
+        .unwrap();
+    let first = jiff::civil::date(2027, 1, 15);
+    let ids = [0, 1].map(|_| {
+        let draft = SubscriptionDraft {
+            instance,
+            branch: BranchId(1),
+            sublocation: None,
+            collection: None,
+            adds_items: false,
+            item_policy: None,
+            previous_policy: None,
+            vendor: None,
+            frequency: FrequencyId(7),
+            pattern: PatternId(1),
+            language: None,
+            terms: Terms {
+                first_issue: first,
+                start: first,
+                length: Some(Length::Issues(NonZeroU16::new(12).unwrap())),
+                typed_end: None,
+                grace_days: 0,
+                irregular: BTreeSet::new(),
+                skip_numbers: false,
+                values: [1, 0, 0],
+                inner: [0, 0, 0],
+                call_number: None,
+                note: None,
+                staff_note: None,
+            },
+            history: HistorySettings::default(),
+        };
+        let command = SubscriptionCommand::Create {
+            draft: Box::new(draft),
+        };
+        match Subscriptions::change(&store, keeper, command).unwrap() {
+            SubscriptionOutput::Saved { id, .. } => id.0,
+            other => panic!("expected a subscription, got {other:?}"),
+        }
+    });
+    store.shutdown().unwrap();
+    rusqlite::Connection::open(data.join("elzevir.db"))
+        .unwrap()
+        .execute_batch(&format!(
+            "INSERT INTO vendors (id, name, active, notes) VALUES (90, 'Outra Fictícia', 1, '');
+             INSERT INTO subscription_vendors (subscription_id, vendor_id) VALUES ({}, 90);",
+            ids[1]
+        ))
+        .unwrap();
+    ids
+}
+
+#[test]
+fn a_line_pays_for_a_subscription() {
+    let data = tempfile::tempdir().unwrap();
+    let (basket, instance) = library(data.path());
+    let [ours, theirs] = subscriptions(data.path(), instance);
+    let (_server, address) = start(data.path());
+    let buyer = sign_in(address, "compras");
+    let new_line = format!("/equipe/aquisicao/cestas/{}/linhas/nova", basket.0);
+    let ordered = format!("href=\"{new_line}?assinatura={ours}\"");
+
+    // The search finds the subscriptions once the indexer caught up; the one bought
+    // through another vendor cannot be ordered.
+    let deadline = Instant::now() + Duration::from_mins(1);
+    let pick = loop {
+        let page = get(address, &buyer, &format!("{new_line}?busca=mar%C3%A9s"));
+        if page.contains(&ordered) || Instant::now() > deadline {
+            break page;
+        }
+        std::thread::sleep(Duration::from_millis(100));
+    };
+    let page = body(&pick);
+    assert!(page.contains("Serial subscriptions"), "{page}");
+    assert!(page.contains(&ordered), "{page}");
+    assert!(page.contains("Bought through another vendor"), "{page}");
+    assert!(!page.contains(&format!("?assinatura={theirs}\"")), "{page}");
+
+    // The form starts from the vendor's terms for one copy and names the subscription.
+    let form = get(address, &buyer, &format!("{new_line}?assinatura={ours}"));
+    assert_status(&form, 200);
+    let page = body(&form);
+    for fact in [
+        &format!("This line pays for subscription {ours}"),
+        &format!("name=\"subscription\" value=\"{ours}\""),
+        &format!("name=\"record\" value=\"{}\"", instance.0),
+        "name=\"quantity\" value=\"1\"",
+        "value=\"USD\" selected",
+    ] {
+        assert!(page.contains(fact), "{fact}: {page}");
+    }
+    assert_status(
+        &get(address, &buyer, &format!("{new_line}?assinatura=999")),
+        404,
+    );
+
+    // The other vendor's subscription is refused by the writer too.
+    let token = csrf(page);
+    let record = instance.0.to_string();
+    let theirs_text = theirs.to_string();
+    let refused_pairs = [
+        ("csrf", token.as_str()),
+        ("record", &record),
+        ("subscription", &theirs_text),
+        ("fund", "1"),
+        ("currency", "USD"),
+        ("quantity", "1"),
+        ("list_price", "40.00"),
+        ("note", "Renovação fictícia"),
+    ];
+    let refused = post(address, &buyer, &new_line, &refused_pairs);
+    assert_status(&refused, 422);
+    assert!(
+        body(&refused).contains("This subscription is bought through another vendor."),
+        "{refused}"
+    );
+
+    // Saved for ours, the line names it and the subscription is on order.
+    let ours_text = ours.to_string();
+    let mut pairs = refused_pairs;
+    if let Some(field) = pairs.iter_mut().find(|(name, _)| *name == "subscription") {
+        field.1 = &ours_text;
+    }
+    let saved = post(address, &buyer, &new_line, &pairs);
+    assert_status(&saved, 303);
+    let line = location(&saved);
+    let line = line.split('?').next().unwrap_or_default().to_owned();
+    let page = get(address, &buyer, &line);
+    assert!(
+        body(&page).contains(&format!("subscription {ours}")),
+        "{page}"
+    );
+    let pick = get(address, &buyer, &format!("{new_line}?busca=mar%C3%A9s"));
+    assert!(body(&pick).contains("Already on order"), "{pick}");
+    assert!(!body(&pick).contains(&ordered), "{pick}");
+    assert_status(
+        &get(address, &buyer, &format!("{new_line}?assinatura={ours}")),
+        303,
+    );
+
+    // Received, the next line starts from it.
+    let id: i64 = line.rsplit('/').next().unwrap().parse().unwrap();
+    rusqlite::Connection::open(data.path().join("elzevir.db"))
+        .unwrap()
+        .execute(
+            "UPDATE order_lines SET received = quantity, status = 'complete' WHERE id = ?1",
+            [id],
+        )
+        .unwrap();
+    let next = get(address, &buyer, &format!("{new_line}?assinatura={ours}"));
+    assert_status(&next, 200);
+    let page = body(&next);
+    for fact in [
+        "name=\"list_price\" value=\"40.00\"",
+        "Renovação fictícia",
+        "name=\"quantity\" value=\"1\"",
+    ] {
+        assert!(page.contains(fact), "{fact}: {page}");
+    }
+
+    subscription_page_lists(address, [ours, theirs], &line, basket);
+}
+
+/// The page of subscription `ours` lists `line`, with its basket, fund and cost, to staff
+/// who also work with baskets; the page of `theirs` lists none.
+fn subscription_page_lists(
+    address: SocketAddr,
+    [ours, theirs]: [i64; 2],
+    line: &str,
+    basket: BasketId,
+) {
+    let keeper = sign_in(address, "assinaturas");
+    let shown = get(
+        address,
+        &keeper,
+        &format!("/equipe/periodicos/assinaturas/{ours}"),
+    );
+    assert_status(&shown, 200);
+    let page = body(&shown);
+    for fact in [
+        "Order lines",
+        &format!("href=\"{line}\""),
+        &format!("href=\"/equipe/aquisicao/cestas/{}\"", basket.0),
+        "<td>LIV</td>",
+        "<td>1 / 1</td>",
+    ] {
+        assert!(page.contains(fact), "{fact}: {page}");
+    }
+    let other = get(
+        address,
+        &keeper,
+        &format!("/equipe/periodicos/assinaturas/{theirs}"),
+    );
+    assert!(!body(&other).contains("Order lines"), "{other}");
 }

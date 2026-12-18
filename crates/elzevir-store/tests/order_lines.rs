@@ -2061,8 +2061,9 @@ fn add_for_subscription(
     )
 }
 
-#[test]
-fn a_subscription_line_makes_no_items_and_is_the_only_one_on_order() {
+/// The library with subscription 1 of `NOVEL`, 2 of another record and 3 of `NOVEL`
+/// bought through another vendor.
+fn library_with_subscriptions() -> Library {
     let library = library_with_places();
     library
         .connection()
@@ -2072,9 +2073,18 @@ fn a_subscription_line_makes_no_items_and_is_the_only_one_on_order() {
              INSERT INTO subscriptions (id, instance_id, branch_id, frequency_id, pattern_id,
                  value_x, value_y, value_z, inner_x, inner_y, inner_z, first_issue, start_date)
                  VALUES (1, 10, 1, 7, 1, 1, 0, 0, 0, 0, 0, '2027-01-15', '2027-01-15'),
-                        (2, 20, 1, 7, 1, 1, 0, 0, 0, 0, 0, '2027-01-15', '2027-01-15');",
+                        (2, 20, 1, 7, 1, 1, 0, 0, 0, 0, 0, '2027-01-15', '2027-01-15'),
+                        (3, 10, 1, 7, 1, 1, 0, 0, 0, 0, 0, '2027-01-15', '2027-01-15');
+             INSERT INTO vendors (id, name, active, notes) VALUES (90, 'Outra Fictícia', 1, '');
+             INSERT INTO subscription_vendors (subscription_id, vendor_id) VALUES (3, 90);",
         )
         .unwrap();
+    library
+}
+
+#[test]
+fn a_subscription_of_another_record_or_vendor_is_refused() {
+    let library = library_with_subscriptions();
     let ordering = || with_items(1, ItemsMade::Ordering, None);
     assert_eq!(
         refusal(add_for_subscription(&library, NOVEL, 99, ordering())),
@@ -2084,6 +2094,17 @@ fn a_subscription_line_makes_no_items_and_is_the_only_one_on_order() {
         refusal(add_for_subscription(&library, NOVEL, 2, ordering())),
         LineChangeRefusal::SubscriptionOtherRecord
     );
+    // Koha offers no "Order" for a subscription bought through another vendor.
+    assert_eq!(
+        refusal(add_for_subscription(&library, NOVEL, 3, ordering())),
+        LineChangeRefusal::SubscriptionOtherVendor
+    );
+}
+
+#[test]
+fn a_subscription_line_makes_no_items_and_is_the_only_one_on_order() {
+    let library = library_with_subscriptions();
+    let ordering = || with_items(1, ItemsMade::Ordering, None);
     // Copies typed for the line are refused: the issues make the Items.
     let typed = with_items(1, ItemsMade::Ordering, Some(copies(None)));
     assert_eq!(
@@ -2173,4 +2194,33 @@ fn a_subscription_line_makes_no_items_and_is_the_only_one_on_order() {
         .unwrap();
     let kept = library.store.line(first).unwrap().unwrap();
     assert_eq!(kept.subscription, None);
+}
+
+#[test]
+fn a_subscription_lists_its_lines_newest_first() {
+    let library = library_with_subscriptions();
+    let ordering = || with_items(1, ItemsMade::Ordering, None);
+    let first = saved(add_for_subscription(&library, NOVEL, 1, ordering()));
+    library
+        .connection()
+        .execute(
+            "UPDATE order_lines SET received = quantity, status = 'complete' WHERE id = ?1",
+            [first.0],
+        )
+        .unwrap();
+    let second = saved(add_for_subscription(&library, NOVEL, 1, ordering()));
+    let paid = library.store.subscription_lines(SubscriptionId(1)).unwrap();
+    assert_eq!(
+        paid.iter()
+            .map(|paid| (paid.line.id, paid.basket_name.as_str()))
+            .collect::<Vec<_>>(),
+        [(second, "Livros 2027"), (first, "Livros 2027")]
+    );
+    assert!(
+        library
+            .store
+            .subscription_lines(SubscriptionId(2))
+            .unwrap()
+            .is_empty()
+    );
 }
