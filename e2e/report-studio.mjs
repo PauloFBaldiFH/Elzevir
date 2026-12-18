@@ -62,6 +62,41 @@ try {
     await newReport.click();
   }
   await templates.click();
+  {
+    await page.getByRole("link",{name:"Holdings by Work",exact:true}).press("Enter");
+    const original = JSON.parse(await definition.inputValue());
+    assert.equal(original.version,13);
+    assert.deepEqual(original.columns,["work_id","hub_id","instance_count","item_count","withdrawn_count","has_items"]);
+    await page.locator('button[value="to_sql"]').press("Enter");
+    assert.ok((await page.locator("#studio-sql").inputValue()).includes("FROM work_holdings_v1"));
+    await page.locator('button[value="to_blocks"]').press("Enter");
+    assert.deepEqual(JSON.parse(await definition.inputValue()),original);
+    await page.locator('button[value="count"]').press("Enter");
+    const download = page.waitForEvent("download");
+    await page.locator('button[value="full_json"]').press("Enter");
+    const data = JSON.parse(await readFile(await (await download).path(),"utf8"));
+    assert.equal(data.scope,"full_work_holdings");
+    assert.deepEqual(data.columns,original.columns);
+    assert.equal(new Set(data.rows.map(row => row[0])).size,data.rows.length);
+    for (const [,,instances,items,withdrawn,present] of data.rows) {
+      assert.ok(instances >= 0 && items >= withdrawn && withdrawn >= 0);
+      if (instances === 0) assert.equal(items,0);
+      assert.equal(present,Number(items > 0));
+    }
+    for (const [flag,name] of ["Without Items","With Items"].entries()) {
+      const count = data.rows.filter(row => row[5] === flag).length;
+      assert.equal(await page.getByRole("meter",{name,exact:true}).getAttribute("value"),String(count));
+    }
+    await page.locator('[data-op="greater"]').press("Enter");
+    await page.locator("#socket-1").press("Enter");
+    const field = page.getByRole("combobox",{name:"Field · Condition 1",exact:true});
+    await field.selectOption("item_count");
+    assert.deepEqual(JSON.parse(await definition.inputValue()).filter,{greater:"item_count"});
+    await page.locator('button[value="to_sql"]').press("Enter");
+    assert.ok((await page.locator("#studio-sql").inputValue()).includes("item_count > :value"));
+    await newReport.click();
+    await templates.click();
+  }
   const identifierClasses = new Map([[1,"Isbn"],[2,"Issn"],[3,"Lccn"],[4,"Ean"],[5,"Local"],[6,"Doi"],[7,"Ismn"],[8,"OclcNumber"]]);
   for (const [name,op,parent] of [
     ["Works by identifier type","has_instance_with_identifier_kind","work_id"],
