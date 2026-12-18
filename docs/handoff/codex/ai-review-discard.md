@@ -4,10 +4,11 @@
 Protect edited comparison choices before discarding a transcription. Keep the operator in control during a slow or unsuccessful discard.
 
 ## Done
+38bd9d862 specified and reproduced the missing confirmation. The changed asset passed Chromium in English and pt-BR with intercepted discard replies.
 0b06d51f7 opened draft #1247. Verified #1244 (209362f9b) passed all seven Main jobs. Checked main at 92472a475. Panel work in #241 uses separate paths.
 
 ## Next
-Update the photo station, test the embedded asset and run the workspace gates.
+Test the embedded asset and run the workspace gates.
 
 ## Decisions
 Use the existing localized confirmation. Keep the family draft independent. No change to the server, editor or provider contracts.

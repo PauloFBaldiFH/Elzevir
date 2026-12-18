@@ -91,10 +91,15 @@ try {
     ],
   } }));
 
-  async function compare() {
+  async function openComparison() {
     await open.press("Enter");
     await station.locator("[data-choices] button").press("Enter");
     await station.locator("[data-candidates] button").press("Enter");
+    await title.waitFor();
+  }
+
+  async function compare() {
+    await openComparison();
     await title.locator("select").selectOption("replace");
     await title.locator("input").fill("Manual replacement");
   }
@@ -150,22 +155,35 @@ try {
   assert.equal(await title.locator("input").inputValue(), "Manual replacement");
   await title.locator("input").fill("Corrected after failure");
 
-  let holdDiscard;
-  const waiting = new Promise(resolve => { holdDiscard = resolve; });
-  await page.route(discardUrl, route => holdDiscard(route), { times: 1 });
+  let finishDiscard;
+  const delayedDiscard = new Promise(resolve => { finishDiscard = resolve; });
+  await page.route(discardUrl, async route => {
+    await delayedDiscard;
+    await route.fulfill({ status: 204 });
+  }, { times: 1 });
+  const sent = page.waitForRequest(discardUrl);
   await decideDiscard(true);
-  const inFlight = await waiting;
-  assert.equal(inFlight.request().method(), "POST");
+  assert.equal((await sent).method(), "POST");
   assert.ok(await focused(station.locator('[data-action="photo-back"]')));
   assert.ok(await discard.isDisabled());
   await title.locator("input").focus();
   assert.ok(await focused(station.locator('[data-action="photo-back"]')));
   await page.keyboard.press("Escape");
   assert.ok(await focused(open));
-  await inFlight.fulfill({ status: 204 });
+  finishDiscard();
   await page.waitForFunction(() => !document.querySelector('[data-action="photo-discard"]').disabled);
   assert.ok(await focused(open));
   assert.equal(await draft.inputValue(), "Manual draft");
+
+  // An untouched comparison can be discarded immediately.
+  await openComparison();
+  await page.route(discardUrl, route => route.fulfill({ status: 204 }), { times: 1 });
+  await discard.press("Enter");
+  await file.waitFor();
+  assert.ok(await focused(file));
+  assert.equal(await station.locator("[data-reading]").getAttribute("data-reading"), "");
+  await page.keyboard.press("Escape");
+  assert.ok(await focused(open));
 
   // A late denial from an abandoned comparison must not close the next review.
   await compare();
