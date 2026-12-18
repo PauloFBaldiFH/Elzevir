@@ -1432,10 +1432,10 @@ fn migration_202_gives_merging_invoices_to_administration_holders_and_runs_again
 }
 
 #[test]
-fn migration_207_keeps_receipts_with_their_line_and_runs_again() {
+fn migration_208_keeps_receipts_with_their_line_and_runs_again() {
     let mut connection = Connection::open_in_memory().unwrap();
     migrate_range(&mut connection, 0, 60, true).unwrap();
-    migrate_range(&mut connection, 60, 207, false).unwrap();
+    migrate_range(&mut connection, 60, 208, false).unwrap();
     let insert = |connection: &Connection, sql: &str| connection.execute(sql, []);
     connection
         .execute_batch("PRAGMA foreign_keys = OFF;")
@@ -1466,7 +1466,7 @@ fn migration_207_keeps_receipts_with_their_line_and_runs_again() {
         .is_err()
     );
     // The step runs again, for fixtures that rebuild an older schema.
-    migrate_range(&mut connection, 206, 207, false).unwrap();
+    migrate_range(&mut connection, 207, 208, false).unwrap();
     let count: i64 = connection
         .query_row("SELECT count(*) FROM order_line_receipts", [], |row| {
             row.get(0)

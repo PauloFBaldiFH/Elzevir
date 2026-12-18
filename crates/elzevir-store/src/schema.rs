@@ -998,6 +998,7 @@ const MIGRATIONS: &[&str] = &[
     // without visiting every repeated position (ADR 0009).
     "DROP INDEX work_relations_by_related;
      CREATE INDEX work_relations_by_related ON work_relations(related_work_id, work_id, kind);",
+    include_str!("order_line_index.sql"),
     include_str!("order_line_receipts.sql"),
 ];
 

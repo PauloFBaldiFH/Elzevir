@@ -82,6 +82,7 @@ mod koha_suggestions;
 mod order_cancellations;
 mod order_duplicates;
 mod order_line_funds;
+mod order_line_index;
 mod order_line_items;
 mod order_line_suggestions;
 mod order_lines;

@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: GPL-3.0-or-later
--- 207: receipts of order lines (docs/specs/acquisitions/receiving.md, items 12 to 15). Beside
+-- 208: receipts of order lines (docs/specs/acquisitions/receiving.md, items 12 to 15). Beside
 -- the line's received count, status, fund and unit prices, which `order_lines` keeps as
 -- Koha's `aqorders` does, a receipt keeps the line it was split from, the day received,
 -- the invoice, the tax rate and tax value on receiving, and the invoice price with its
