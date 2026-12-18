@@ -3950,6 +3950,17 @@ tool-suggestion-new = Sugerir uma aquisição
 tool-suggestion-reasons = Motivos das sugestões de aquisição
 # Notícias e páginas (docs/specs/interface/news-and-pages.md).
 contents-title = Notícias e páginas
+contents-closure = Preparar aviso de fechamento
+contents-closure-hint = Escolha até 31 dias consecutivos de fechamento a partir de hoje. As datas são conferidas no calendário da unidade. Para um dia só, deixe a última data em branco.
+contents-closure-start = Primeiro dia de fechamento
+contents-closure-end = Último dia de fechamento (opcional)
+contents-closure-prepare = Preparar notícia para revisão
+contents-closure-title = { $branch } — Fechamento
+contents-closure-day = A unidade estará fechada em { $day }.
+contents-closure-period = A unidade estará fechada de { $first } a { $last }, inclusive.
+contents-closure-review = Sugestão do calendário da unidade, ainda sem salvar. Confira as datas, o público e a prévia antes de salvar. Ao salvar, a notícia poderá ser publicada imediatamente.
+contents-closure-invalid = Não foi possível preparar o aviso. Volte a Notícias e escolha até 31 dias consecutivos marcados como fechados, a partir de hoje.
+contents-closure-confirm = Conferi as datas, o texto e o público.
 contents-new-news = + Notícia
 contents-new-page = + Página
 contents-news = Notícias

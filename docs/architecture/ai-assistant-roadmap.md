@@ -660,3 +660,25 @@ Single-row command and response formats stay intact. A batch has one
 decision, one transaction and one history event across all affected
 editions. Any conflict requires another review. No model participates
 in transcription, permission checks or execution.
+
+### IA10a closure news from the branch calendar
+
+IA9c (#1113) merged as `b7e7810e`. Its Windows x86-64 job was still
+running at preflight. A later Main run at `4368db8b` passed all seven
+jobs with IA9c included. Rechecked `21d4f2e2` and the concurrent work.
+Use the existing new-news GET to leave the server wiring in #1148 alone.
+
+[Closure news](../specs/interface/news-and-pages.md#calendar-closure-suggestion-ia10a)
+uses the branch calendar as evidence and localized text for the suggestion.
+A daily opening exception rules out the entire interval. The branch name
+stays in the escaped title. Only dates enter the Markdown text. The staff
+list and form have one constructor each in the contents adapter. Ordinary
+editing, the preview endpoint, calendar reader and publisher keep their
+existing contracts.
+
+This first use is deterministic. The editor checks the proposed dates,
+scope and wording and can discard the form. The ordinary news command
+audits an explicit save. The suggestion has no stored copy or usage charge,
+and a later calendar change does not rewrite news. Provider-assisted
+rewriting remains separate and would need its own opt-in, text privacy
+limits and usage audit before activation.
