@@ -159,6 +159,8 @@ def check_navigation(term, folder):
     term.click("Agendamentos", last=True)
     term.wait_for("Editar agenda local")
     click_tab("Início")
+    # The previous toolbar also says "Central de backups", at a different position.
+    term.wait_for("Restaurar dados")
     term.click("Central de backups")
     term.wait_for("Agendamentos")
     assert not term.contains("Editar agenda local")
