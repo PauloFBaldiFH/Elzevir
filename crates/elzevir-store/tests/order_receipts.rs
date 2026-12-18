@@ -18,7 +18,9 @@ use elzevir_app::invoices::{
     InvoicesError,
 };
 use elzevir_app::order_lines::LineId;
-use elzevir_app::order_receipts::{LineReceipt, ReceiptPrice, Received};
+use elzevir_app::order_receipts::{
+    LineReceipt, ReceiptCount, ReceiptPrice, Received, invoice_line_totals,
+};
 use elzevir_app::staff::{Permission, StaffId};
 use elzevir_app::vendors::{VendorCommand, VendorId, VendorOutput, Vendors};
 use elzevir_domain::acquisitions::amount::{Amount, DecimalMark};
@@ -27,7 +29,7 @@ use elzevir_domain::acquisitions::fund::FundId;
 use elzevir_domain::acquisitions::purchasing::Purchasing;
 use elzevir_domain::acquisitions::rate::TaxRate;
 use elzevir_domain::acquisitions::receipt::ReceiptRefusal;
-use elzevir_domain::acquisitions::totals::PriceRounding;
+use elzevir_domain::acquisitions::totals::{Balance, PriceRounding};
 use elzevir_domain::acquisitions::vendor::Vendor;
 use elzevir_store::{ElzevirHandler, ElzevirStore, StoreConfig};
 use jiff::civil::date;
@@ -318,6 +320,75 @@ fn receiving_two_copies_then_three_splits_the_line_then_receives_it() {
         ["1200", &millionths("10.7964"), &millionths("10.79892")]
     );
     assert_eq!(stored[13], "1");
+}
+
+#[test]
+fn the_invoice_lists_its_received_lines_and_counts_them() {
+    let library = library();
+    library.line(1, 1, 5, false);
+    let split = library.received(receipt(1, 1, 2, "29.99")).split.unwrap();
+    library.received(receipt(1, 2, 3, "29.99"));
+
+    // The invoice lists both lines and counts one record with five copies.
+    let lines = library.store.invoice_lines(InvoiceId(1)).unwrap();
+    let listed: Vec<_> = lines
+        .iter()
+        .map(|line| {
+            (
+                line.line,
+                line.parent,
+                line.basket_name.as_str(),
+                line.title.as_str(),
+                line.quantity,
+                line.received_on,
+                line.unit.included,
+                line.tax_value,
+            )
+        })
+        .collect();
+    assert_eq!(
+        listed,
+        [
+            (
+                LineId(1),
+                None,
+                "Cesta 1",
+                "Romance fictício",
+                3,
+                date(2027, 1, 5),
+                amount("33.5888"),
+                amount("10.7964"),
+            ),
+            (
+                split,
+                Some(LineId(1)),
+                "Cesta 1",
+                "Romance fictício",
+                2,
+                date(2027, 1, 5),
+                amount("33.5888"),
+                amount("7.1976"),
+            ),
+        ]
+    );
+    let totals = invoice_line_totals(&lines, PriceRounding::Exact);
+    assert_eq!(totals.all.quantity, 5);
+    assert_eq!(totals.all.tax_included, Balance::from(amount("167.944")));
+    assert_eq!(totals.all.tax_value, Balance::from(amount("17.994")));
+    let counts = library
+        .store
+        .receipt_counts(&[InvoiceId(1), InvoiceId(2)])
+        .unwrap();
+    assert_eq!(
+        counts.into_iter().collect::<Vec<_>>(),
+        [(
+            InvoiceId(1),
+            ReceiptCount {
+                records: 1,
+                copies: 5
+            }
+        )]
+    );
 }
 
 #[test]

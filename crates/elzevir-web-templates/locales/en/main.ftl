@@ -6310,6 +6310,22 @@ invoice-no-day = None
 invoice-state = State
 invoice-open = Open
 invoice-closed-on = Closed on { $day }
+invoice-received = Received
+invoice-received-count = { $records ->
+    [one] One record
+   *[other] { $records } records
+}, { $copies ->
+    [one] one copy
+   *[other] { $copies } copies
+}
+invoice-lines-title = Lines received
+invoice-lines-none = No line was received on this invoice.
+invoice-line-basket = Basket
+invoice-line-received-on = Received on
+invoice-line-actual = Actual cost of one copy
+invoice-line-invoice-price = { $amount } { $currency } on the invoice
+invoice-grand-total = Lines, adjustments and shipping
+invoice-grand-total-no-lines = Adjustments and shipping: { $amount }
 invoice-heading = Invoice { $number }
 invoice-new-heading = New invoice
 invoice-choose-vendor = Choose the vendor

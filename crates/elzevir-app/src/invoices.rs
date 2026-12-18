@@ -423,6 +423,29 @@ pub trait Invoices: Send + Sync {
     /// [`InvoicesError::Unavailable`] when storage fails.
     fn adjustment_reasons(&self) -> Result<Vec<AdjustmentReason>, InvoicesError>;
 
+    /// The lines received on invoice `invoice`, by basket, then title, then line
+    /// (item 9).
+    ///
+    /// # Errors
+    /// [`InvoicesError::Unavailable`] when storage fails.
+    fn invoice_lines(
+        &self,
+        invoice: InvoiceId,
+    ) -> Result<Vec<crate::order_receipts::InvoiceLine>, InvoicesError>;
+
+    /// What each of `invoices` received, for those with any receipt (item 9, receiving
+    /// item 19).
+    ///
+    /// # Errors
+    /// [`InvoicesError::Unavailable`] when storage fails.
+    fn receipt_counts(
+        &self,
+        invoices: &[InvoiceId],
+    ) -> Result<
+        std::collections::BTreeMap<InvoiceId, crate::order_receipts::ReceiptCount>,
+        InvoicesError,
+    >;
+
     /// Applies `command` as `actor`, waiting for the writer.
     ///
     /// # Errors

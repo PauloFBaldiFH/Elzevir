@@ -42,6 +42,9 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &BudgetCommand) -> Applied {
         BudgetCommand::EditBudget { id, budget } => edit_budget(connection, *id, budget)?,
         BudgetCommand::DeleteBudget(id) => delete_budget(connection, *id)?,
         BudgetCommand::CopyBudget(copy) => copy_budget(connection, copy)?,
+        BudgetCommand::MoveLines(change) => {
+            crate::budget_line_move::move_lines(connection, change)?
+        }
         BudgetCommand::AddFund {
             budget,
             draft,

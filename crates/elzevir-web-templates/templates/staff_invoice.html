@@ -44,6 +44,32 @@
   <div class="currency-buttons"><button type="submit">{% if form.duplicates.is_empty() %}{{ t.get("registries-save") }}{% else %}{{ t.get("invoice-save-anyway") }}{% endif %}</button></div>
 </form>
 {% endif %}
+{% if let Some(lines) = lines %}
+<section class="invoice-lines" aria-labelledby="invoice-lines-title">
+  <h2 id="invoice-lines-title">{{ t.get("invoice-lines-title") }}</h2>
+  {% if lines.rows.is_empty() %}<p class="currency-empty">{{ t.get("invoice-lines-none") }}</p>{% else %}
+  <table class="currency-table basket-line-table">
+    <thead><tr><th scope="col">{{ t.get("order-line-record") }}</th><th scope="col">{{ t.get("invoice-line-basket") }}</th><th scope="col">{{ t.get("order-line-fund") }}</th><th scope="col">{{ t.get("invoice-line-received-on") }}</th><th scope="col" class="currency-rate">{{ t.get("order-line-quantity") }}</th><th scope="col" class="currency-rate">{{ t.get("order-line-estimated") }}</th><th scope="col" class="currency-rate">{{ t.get("invoice-line-actual") }}</th><th scope="col" class="currency-rate">{{ t.get("basket-line-total") }}</th></tr></thead>
+    <tbody>
+    {% for line in lines.rows %}<tr><th scope="row"><a href="{{ line.href }}">{{ line.title }}</a></th><td data-label="{{ t.get("invoice-line-basket") }}"><a class="currency-link" href="{{ line.basket_href }}">{{ line.basket }}</a></td><td data-label="{{ t.get("order-line-fund") }}">{{ line.fund }}</td><td data-label="{{ t.get("invoice-line-received-on") }}">{{ line.received_on }}</td><td class="currency-rate" data-label="{{ t.get("order-line-quantity") }}">{{ line.quantity }}</td><td class="currency-rate" data-label="{{ t.get("order-line-estimated") }}">{{ line.estimated }}</td><td class="currency-rate" data-label="{{ t.get("invoice-line-actual") }}">{{ line.actual }}{% if !line.invoice_price.is_empty() %}<br><span class="form-hint">{{ line.invoice_price }}</span>{% endif %}</td><td class="currency-rate" data-label="{{ t.get("basket-line-total") }}">{{ line.total }}</td></tr>{% endfor %}
+    </tbody>
+  </table>
+  {% endif %}
+  {% if let Some(totals) = lines.totals %}
+  <table class="currency-table basket-totals">
+    <caption>{% if let Some(code) = totals.currency %}{{ t.get_with("basket-totals-in", "currency", code) }}{% else %}{{ t.get("basket-totals") }}{% endif %}</caption>
+    <thead><tr><th scope="col">{{ t.get("basket-totals-group") }}</th><th scope="col" class="currency-rate">{{ t.get("order-line-quantity") }}</th><th scope="col" class="currency-rate">{{ t.get("basket-totals-excluded") }}</th><th scope="col" class="currency-rate">{{ t.get("basket-totals-tax") }}</th><th scope="col" class="currency-rate">{{ t.get("basket-totals-included") }}</th></tr></thead>
+    <tbody>
+    {% for row in totals.by_rate %}<tr><th scope="row">{{ row.label }}</th><td class="currency-rate" data-label="{{ t.get("order-line-quantity") }}">{{ row.quantity }}</td><td class="currency-rate" data-label="{{ t.get("basket-totals-excluded") }}">{{ row.tax_excluded }}</td><td class="currency-rate" data-label="{{ t.get("basket-totals-tax") }}">{{ row.tax_value }}</td><td class="currency-rate" data-label="{{ t.get("basket-totals-included") }}">{{ row.tax_included }}</td></tr>{% endfor %}
+    </tbody>
+    <tfoot><tr><th scope="row">{{ totals.all.label }}</th><td class="currency-rate" data-label="{{ t.get("order-line-quantity") }}">{{ totals.all.quantity }}</td><td class="currency-rate" data-label="{{ t.get("basket-totals-excluded") }}">{{ totals.all.tax_excluded }}</td><td class="currency-rate" data-label="{{ t.get("basket-totals-tax") }}">{{ totals.all.tax_value }}</td><td class="currency-rate" data-label="{{ t.get("basket-totals-included") }}">{{ totals.all.tax_included }}</td></tr>
+    <tr><th scope="row">{{ t.get("invoice-grand-total") }}</th><td></td><td class="currency-rate" data-label="{{ t.get("basket-totals-excluded") }}">{{ lines.grand_excluded }}</td><td></td><td class="currency-rate" data-label="{{ t.get("basket-totals-included") }}">{{ lines.grand_included }}</td></tr></tfoot>
+  </table>
+  {% else %}
+  <p class="invoice-adjustments-total">{{ t.get_with("invoice-grand-total-no-lines", "amount", lines.grand_included) }}</p>
+  {% endif %}
+</section>
+{% endif %}
 {% if let Some(adjustments) = adjustments %}
 <section class="invoice-adjustments" aria-labelledby="invoice-adjustments-title">
   <h2 id="invoice-adjustments-title">{{ t.get("adjustments-title") }}</h2>
