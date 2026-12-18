@@ -38,6 +38,7 @@ mod dump;
 mod ended_holds;
 mod guarantors;
 mod history;
+mod invoices;
 mod item_statuses;
 mod label_batches;
 mod label_layouts;
@@ -107,6 +108,10 @@ pub use guarantors::{
     KohaOutsideGuarantor, LINKS_PER_COMMAND, LinkLeftover,
 };
 pub use history::{KohaHistoryBatch, KohaHistoryMigrated, KohaReturnedLoan, RETURNED_PER_COMMAND};
+pub use invoices::{
+    InvoiceLeftOut, InvoicesRead, KohaAdjustmentRow, KohaInvoice, KohaInvoiceAdjustment,
+    KohaInvoiceRow, KohaInvoiceRows, KohaInvoicesBatch,
+};
 pub use item_statuses::{
     KohaStatusDates, KohaStatusName, KohaStatusesBatch, KohaStatusesMigrated,
     STATUS_DATES_PER_COMMAND, numbered_label,
@@ -548,6 +553,8 @@ pub struct KohaPlan {
     pub vendor_contacts: Vec<KohaContactRow>,
     /// The vendors' aliases and the authorised values they name (vendors.md, item 25).
     pub vendor_extras: KohaVendorExtras,
+    /// The rows of `aqinvoices` and `aqinvoice_adjustments` (receiving.md, item 21).
+    pub invoices: KohaInvoiceRows,
     /// The lists that come, by Koha number (lists.md, items 30 to 35).
     pub lists: Vec<KohaList>,
     /// What reading the lists fitted or left out (lists.md, item 36).
@@ -690,6 +697,7 @@ pub fn plan_with(
     currencies::read(&tables.rows, &mut plan);
     budgets::read(&tables.rows, &mut plan);
     vendors::read(&tables.rows, &mut plan);
+    invoices::read(&tables.rows, &mut plan);
     lists::read(&tables.rows, zone, &mut plan);
     print_settings::read(&tables.rows, &mut plan);
     label_layouts::read(&tables.rows, &mut plan);
