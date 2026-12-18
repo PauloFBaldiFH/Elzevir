@@ -125,7 +125,8 @@ pub enum LinkShape {
 }
 
 /// The shape of `link` in a recipe whose subject is member `subject`.
-pub(super) fn shape(subject: usize, link: &LinkMapping) -> LinkShape {
+#[must_use]
+pub fn shape(subject: usize, link: &LinkMapping) -> LinkShape {
     match link.via {
         Some(via) => LinkShape::Junction { via },
         None if link.member == subject => LinkShape::Subject,

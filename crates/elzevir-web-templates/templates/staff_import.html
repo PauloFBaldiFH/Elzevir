@@ -191,6 +191,7 @@
       <h2>{{ t.get("import-recipe-columns") }}</h2>
       <datalist id="recipe-targets">
         <option value="pending">{{ t.get("import-fields-wait") }}</option><option value="preserve">{{ t.get("import-fields-keep") }}</option><option value="ignore">{{ t.get("import-recipe-ignore") }}</option>
+        {% if !recipe.links.is_empty() %}<option value="link">{{ t.get("import-recipe-link-decision") }}</option>{% endif %}
         {% for target in recipe.targets %}<option value="{{ target }}"></option>{% endfor %}
       </datalist>
       <table><thead><tr><th scope="col">#</th><th scope="col">{{ t.get("import-recipe-header") }}</th><th scope="col">{{ t.get("import-columns-target") }}</th></tr></thead>
@@ -212,6 +213,13 @@
           <tr><th scope="row"><label for="recipe-item-target-{{ position }}">{{ position }}</label></th><td>{{ header }}</td>
             <td><input id="recipe-item-target-{{ position }}" name="item-target-{{ position }}" list="recipe-item-targets" value="{{ target }}" required></td></tr>
         {% endfor %}</tbody></table>{% endif %}</section>{% endif %}
+      {% if !recipe.links.is_empty() %}<section class="import-recipe-links"><h2>{{ t.get("import-recipe-links") }}</h2><p>{{ t.get("import-recipe-links-help") }}</p>
+      <table><thead><tr><th scope="col">#</th><th scope="col">{{ t.get("import-recipe-link-role") }}</th><th scope="col">{{ t.get("import-recipe-link-shape") }}</th><th scope="col">{{ t.get("import-recipe-link-columns") }}</th><th scope="col">{{ t.get("import-recipe-link-counts") }}</th></tr></thead>
+        <tbody>{% for link in recipe.links %}<tr><th scope="row">{{ link.index }}</th><td>{{ t.get(link.role) }}</td>
+          <td>{{ t.get(link.shape) }} · {{ t.get("import-source-position") }} {{ link.member }}{% if let Some(via) = link.via %} · {{ t.get("import-recipe-link-via") }} {{ via }}{% endif %}</td>
+          <td><ul>{% for (use_key, member, column, header) in link.columns %}<li>{{ t.get(use_key) }}: {{ member }}.{{ column }}{% if !header.is_empty() %} ({{ header }}){% endif %}</li>{% endfor %}</ul></td>
+          <td>{% if let Some((links, blank, refused)) = link.counts %}<dl><dt>{{ t.get("import-recipe-link-given") }}</dt><dd>{{ links }}</dd><dt>{{ t.get("import-recipe-link-blank") }}</dt><dd>{{ blank }}</dd><dt>{{ t.get("import-recipe-link-refused") }}</dt><dd>{{ refused }}</dd>
+          {% if let Some((member, row, reason)) = link.first_refused %}<dt>{{ t.get("import-recipe-link-first-refused") }}</dt><dd>{{ member }}.{{ row }}: {{ t.get(reason) }}</dd>{% endif %}</dl>{% endif %}</td></tr>{% endfor %}</tbody></table></section>{% endif %}
       <button type="submit">{{ t.get("import-recipe-apply") }}</button>
     </form>
     {% if recipe.offerable %}<form method="post" action="/equipe/acervo/importar/{{ recipe.batch }}/receita/gravar">
@@ -247,7 +255,12 @@
     {% if !write.differs.is_empty() %}<table><caption>{{ t.get("import-recipe-differs-rows") }}</caption>
     <thead><tr><th scope="col">{{ t.get("import-recipe-row") }}</th><th scope="col">{{ t.get("import-recipe-properties") }}</th><th scope="col">{{ t.get("import-recipe-change") }}</th></tr></thead>
     <tbody>{% for (row, properties, change) in write.differs %}<tr><th scope="row">{{ row }}</th><td>{{ properties }}</td><td>{% if let Some(change) = change %}{{ t.get(change) }}{% endif %}</td></tr>{% endfor %}</tbody></table>{% endif %}
-    {% if !write.refused.is_empty() %}<p>{{ t.get("import-recipe-refused-rows") }} {% for row in write.refused %}{% if !loop.first %}, {% endif %}{{ row }}{% endfor %}</p>{% endif %}
+    {% if !write.links.is_empty() %}<table><caption>{{ t.get("import-recipe-links") }}</caption>
+    <thead><tr><th scope="col">#</th><th scope="col">{{ t.get("import-recipe-link-role") }}</th><th scope="col">{{ t.get("import-recipe-link-given") }}</th></tr></thead>
+    <tbody>{% for (index, role, links) in write.links %}<tr><th scope="row">{{ index }}</th><td>{{ t.get(role) }}</td><td>{{ links }}</td></tr>{% endfor %}</tbody></table>{% endif %}
+    {% if !write.refused.is_empty() %}<table><caption>{{ t.get("import-recipe-refused-rows") }}</caption>
+    <thead><tr><th scope="col">{{ t.get("import-recipe-row") }}</th><th scope="col">{{ t.get("import-recipe-items-reason") }}</th></tr></thead>
+    <tbody>{% for (row, reason, link) in write.refused %}<tr><th scope="row">{{ row }}</th><td>{% if let Some(reason) = reason %}{{ t.get(reason) }}{% endif %}{% if let Some((member, link_row, link_reason)) = link %} · {{ t.get("import-recipe-link-row") }} {{ member }}.{{ link_row }}: {{ t.get(link_reason) }}{% endif %}</td></tr>{% endfor %}</tbody></table>{% endif %}
     {% if let Some(items) = write.items %}<section class="import-recipe-items"><h3>{{ t.get("import-recipe-items") }}</h3>
     {% if let Some((created, bound)) = items.written %}<dl><dt>{{ t.get("import-recipe-items-created") }}</dt><dd>{{ created }}</dd><dt>{{ t.get("import-recipe-items-bound") }}</dt><dd>{{ bound }}</dd></dl>{% endif %}
     <dl>{% for (key, count) in items.counts %}<dt>{{ t.get(key) }}</dt><dd>{{ count }}</dd>{% endfor %}</dl>
