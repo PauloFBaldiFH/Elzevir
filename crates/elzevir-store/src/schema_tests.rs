@@ -1526,3 +1526,52 @@ fn migration_209_keeps_receipts_with_their_line_and_runs_again() {
         .unwrap();
     assert_eq!(count, 0);
 }
+
+#[test]
+fn migration_215_gives_oclc_numbers_their_own_kind() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("elzevir.db");
+    let connection = open_writer(&path).unwrap();
+    // Kind 5 is a system control number; the prefixed values are OCLC numbers that the
+    // MARC import read before they had a kind of their own.
+    connection
+        .execute_batch(
+            "INSERT INTO works (id, title) VALUES (1, 'Dom Casmurro'), (2, 'Iracema');
+             INSERT INTO instances (id, work_id, title) VALUES (1, 1, 'Dom Casmurro'), (2, 2, 'Iracema');
+             INSERT INTO instance_identifiers (instance_id, position, kind, value) VALUES
+                 (1, 0, 5, '(OCoLC)123'),
+                 (1, 1, 5, ' (OCoLC)ocm456'),
+                 (1, 2, 1, '(OCoLC)not an OCLC number'),
+                 (2, 0, 5, '(BR-PaBPM)789'),
+                 (2, 1, 5, 'ocolc 10');",
+        )
+        .unwrap();
+    connection.pragma_update(None, "user_version", 214).unwrap();
+    drop(connection);
+    let connection = open_writer(&path).unwrap();
+    let kinds: Vec<(i64, String)> = connection
+        .prepare("SELECT kind, value FROM instance_identifiers ORDER BY instance_id, position")
+        .unwrap()
+        .query_map([], |row| Ok((row.get(0)?, row.get(1)?)))
+        .unwrap()
+        .collect::<Result<_, _>>()
+        .unwrap();
+    assert_eq!(
+        kinds,
+        [
+            (8, "(OCoLC)123".to_owned()),
+            (8, " (OCoLC)ocm456".to_owned()),
+            (1, "(OCoLC)not an OCLC number".to_owned()),
+            (5, "(BR-PaBPM)789".to_owned()),
+            (5, "ocolc 10".to_owned()),
+        ]
+    );
+    let versions: Vec<i64> = connection
+        .prepare("SELECT row_version FROM instances ORDER BY id")
+        .unwrap()
+        .query_map([], |row| row.get(0))
+        .unwrap()
+        .collect::<Result<_, _>>()
+        .unwrap();
+    assert_eq!(versions, [2, 1]);
+}

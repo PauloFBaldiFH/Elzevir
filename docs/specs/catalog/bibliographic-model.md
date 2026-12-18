@@ -26,7 +26,7 @@
 15. **Relationships between Works** (`work_relations`): type (stable `enum`: translation of, adaptation of, part of, supplement to, continuation of) and the related Work, in order. Stored in one direction only: the row belongs to the Work that is the translation, adaptation, or part.
 16. ~~**Material category**~~ (removed in stage 7c of [complete BIBFRAME](complete-bibframe.md), item 14b. The following is historical) (`material_type`, stable `enum`: book, serial, map, score, sound recording, video, digital, visual material, mixed) on the Work and Instance. An Instance without its own category receives the Work's category. A digital edition of a printed book is `livro` on the Work and `digital` on the Instance. The category selects the icon and the cataloging field profile.
 17. **Accession number** (`items.inventory_number`, `952$i` in Koha): optional and may repeat, like Koha's `stocknumber`.
-18. Identifiers also include DOI and ISMN.
+18. Identifiers also include DOI, ISMN, and the OCLC number (`bf:OclcNumber`, MARC `035` with the `(OCoLC)` prefix).
 
 ### Commands and reads
 

@@ -99,7 +99,7 @@ pub(super) fn identifier_of(tag: [u8; 3], field: DataField<'_>) -> Option<NewIde
         b"010" => IdentifierKind::Lccn,
         b"020" => IdentifierKind::Isbn,
         b"022" => IdentifierKind::Issn,
-        b"035" => IdentifierKind::SystemControlNumber,
+        b"035" => control_number_kind(field),
         _ => standard_number_kind(field)?,
     };
     let written = field.raw(b'a')?;
@@ -135,6 +135,22 @@ pub(super) fn note_of(tag: [u8; 3], field: DataField<'_>) -> Option<NewNote> {
         kind,
         text: text?,
     })
+}
+
+/// The prefix that marks a `035` as an OCLC number.
+pub(super) const OCLC_PREFIX: &str = "(OCoLC)";
+
+/// `035`: an OCLC number when `$a` starts with `(OCoLC)`, as in LC's
+/// conversion; any other control number keeps the general kind.
+fn control_number_kind(field: DataField<'_>) -> IdentifierKind {
+    if field
+        .raw(b'a')
+        .is_some_and(|value| value.trim_start().starts_with(OCLC_PREFIX))
+    {
+        IdentifierKind::OclcNumber
+    } else {
+        IdentifierKind::SystemControlNumber
+    }
 }
 
 /// `024`: the first indicator (and `$2`) says which standard number it is.

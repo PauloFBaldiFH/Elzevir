@@ -1764,7 +1764,8 @@
               "ean",
               "system_control_number",
               "doi",
-              "ismn"
+              "ismn",
+              "oclc_number"
             ]
           },
           "value": {
