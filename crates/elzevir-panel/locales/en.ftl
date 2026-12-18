@@ -543,7 +543,6 @@ inspect-connect = Open the running server panel
 home-older-pending = Earlier transfers still pending: { $value }
 
 desk-admin = Administration center
-desk-overview = Overview
 desk-title = Installation overview
 desk-backups = Backup center
 desk-restore = Restore data

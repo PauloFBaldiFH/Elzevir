@@ -148,6 +148,20 @@ def check_navigation(term, folder):
     term.wait_for("Editar agenda local")
     term.send(b"\x1b")
     term.wait_for("Agendamentos")
+    assert not term.contains("Editar agenda local")
+    term.send(b"1")
+    term.wait_for("Visão geral da instalação")
+    # Focus the fourth section and activate it without pressing a shortcut.
+    for _ in range(4):
+        term.send(b"\t")
+    term.send(b"\r")
+    term.wait_for("Agendamentos")
+    term.click("Agendamentos", last=True)
+    term.wait_for("Editar agenda local")
+    click_tab("Início")
+    term.click("Central de backups")
+    term.wait_for("Agendamentos")
+    assert not term.contains("Editar agenda local")
     term.send(b"1")
     term.wait_for("Visão geral da instalação")
     assert term.screen.display[1] == tabs

@@ -543,7 +543,6 @@ inspect-connect = Abrir painel do servidor ativo
 home-older-pending = Envios anteriores ainda pendentes: { $value }
 
 desk-admin = Central de administração
-desk-overview = Visão geral
 desk-title = Visão geral da instalação
 desk-backups = Central de backups
 desk-restore = Restaurar dados

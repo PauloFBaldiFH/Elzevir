@@ -8,9 +8,11 @@ Keep section targets in the same place as operators move through the live panel.
 
 Compared the overview, access, backup and general views with Section::ALL and the runtime input handlers. The overview has a private order, backup replaces the tabs, and wide sections move them beside the menu. Inspection draws a single line for the reason. Added the specification. Checked #241 and #1157 for overlap.
 
+Before implementation, both new rendering tests and the live PTY check failed on the original navigation order and clipped inspection text. The shared live section row, backup context and wrapped inspection guidance are implemented. The 79 panel tests passed. Reviewed the updated tab rows and menu geometry. The terminal exercise passed the click, number, focus and context checks.
+
 ## Next
 
-Before implementation, both new rendering tests and the live PTY check failed on the original navigation order and clipped inspection text. Share the live section row, wrap the diagnostic text and check both languages and actual terminal input.
+Recheck the final workspace and PTY tests, remove this file and mark #1163 ready.
 
 ## Decisions
 

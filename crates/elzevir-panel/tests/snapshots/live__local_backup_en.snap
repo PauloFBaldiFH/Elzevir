@@ -3,8 +3,8 @@ source: crates/elzevir-panel/tests/live.rs
 expression: "screen(&panel, language)"
 ---
  ELZEVIR   /   Administration center
-              Overview                         Backup center                        History                             Cloud
-
+      1 Home             2 Health            3 Access             4 Backup            5 Updates           6 Service          7 Settings
+                 Backup center                                     History                                        Cloud
  Backup center
 
   Local copy                                    Cloud                                          Schedules
