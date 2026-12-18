@@ -17,7 +17,7 @@ use elzevir_web_templates::I18n;
 use crate::AppState;
 use crate::baskets::{
     basket_page, basket_page_of, blocking, manages, open, posted_form, send, stored_basket,
-    vendor_of,
+    unavailable, vendor_of,
 };
 use crate::budgets::amount_text;
 use crate::circulation::refused;
@@ -125,6 +125,8 @@ pub(crate) async fn send_order(
         Ok(Ok(
             BasketOutput::OrderMailed(_) | BasketOutput::Saved { .. } | BasketOutput::Deleted(_),
         )) => Redirect::to(&format!("{}?enviado=1", basket_page(id))).into_response(),
+        // Only the switch writes Koha's baskets.
+        Ok(Ok(BasketOutput::Switched(_))) => unavailable(),
         // The e-mail went: the page says it was not recorded rather than sending again.
         Ok(Err(_)) => {
             let notices = vec![refused(t.get("basket-order-mail-unrecorded"))];

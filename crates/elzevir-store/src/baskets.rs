@@ -86,6 +86,7 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &BasketCommand) -> Checked<WriteO
             record_order_mail(connection, tx.actor(), *id, manager.as_ref(), *sent_at, to)?
         }
         BasketCommand::Delete(deletion) => delete(tx, manager.as_ref(), deletion)?,
+        BasketCommand::MigrateKoha(batch) => crate::koha_baskets::migrate(connection, batch)?,
     };
     Ok(WriteOutput::Baskets(output))
 }

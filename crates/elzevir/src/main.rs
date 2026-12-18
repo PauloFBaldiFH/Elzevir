@@ -44,6 +44,7 @@ mod institution_repository;
 mod koha_appearance_cli;
 mod koha_attributes_cli;
 mod koha_authorities_cli;
+mod koha_baskets_cli;
 mod koha_budgets_cli;
 mod koha_card_batches_cli;
 mod koha_card_layouts_cli;

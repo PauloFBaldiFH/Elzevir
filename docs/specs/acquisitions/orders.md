@@ -104,6 +104,8 @@ Part 11.4b goes in this order: **b1** the prices as one pure function with its p
 
 27. **The switch.** `migrate-koha` brings `aqbasket`, `aqbasketusers`, `aqbasketgroups`, `aqorders`, `aqorders_items` and `aqorders_transfers`:
     - baskets by vendor (`koha_keys` of task 10.4a4), creator and users by staff account; a basket whose vendor did not come is listed and left out with its lines;
+    - a basket or group with no name gets "Basket N" or "Group N" from its Koha number; texts longer than Elzevir's limits are cut and counted; a basket with no creation day takes its closing day, and one with neither is listed and left out; delivery and billing places come by branch code, and a group's free delivery place is kept only when it names no branch; a creator or user who is not a staff account is counted and left off; a contract comes by its `koha_keys` (kind 25) and is counted as missing when it did not come;
+    - a basket stays in its group only when the group came, has the same vendor, and the basket is closed (item 7); otherwise the basket comes without a group and is counted;
     - lines by record (`koha_keys` of the catalog), fund (kind 14) and currency (`koha_currencies`); a line whose record, fund or currency did not come is listed and left out; the stored prices come as they are, so totals stay equal;
     - the line's Items by `aqorders_items`, so "on order" Items keep their status;
     - Koha's ids stay in `koha_keys` so task 11.5 maps invoices and receipts to lines; running the switch again adds nothing;

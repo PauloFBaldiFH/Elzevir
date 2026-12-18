@@ -650,7 +650,7 @@ pub(crate) async fn add(
             Redirect::to(&format!("{}?salvo=1", basket_page(id))).into_response()
         }
         // Not sent from this form.
-        Ok(Ok(BasketOutput::Deleted(_))) => unavailable(),
+        Ok(Ok(BasketOutput::Deleted(_) | BasketOutput::Switched(_))) => unavailable(),
         Ok(Err(refusal)) => new_page(&state, &opened, vendor, &posted, Some(refusal)).await,
         Err(response) => *response,
     }
@@ -1081,6 +1081,8 @@ async fn changed(
         Ok(Ok(
             BasketOutput::Saved { .. } | BasketOutput::OrderMailed(_) | BasketOutput::Deleted(_),
         )) => Redirect::to(&format!("{}?{flag}=1", basket_page(id))).into_response(),
+        // Only the switch writes Koha's baskets.
+        Ok(Ok(BasketOutput::Switched(_))) => unavailable(),
         Ok(Err(BasketChangeRefusal::Unknown(_))) => StatusCode::NOT_FOUND.into_response(),
         Ok(Err(refusal)) => {
             let stored = match stored_basket(opened, id).await {
