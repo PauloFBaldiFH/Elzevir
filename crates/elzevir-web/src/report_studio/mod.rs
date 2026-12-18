@@ -15,13 +15,13 @@ use axum::response::{IntoResponse, Redirect, Response};
 use elzevir_app::authority_search::AuthorityClass;
 use elzevir_app::reports::catalog::{
     BlockSource, BranchSource, Field, FieldComparison, FundOrders, HeadingLookup, InventorySource,
-    MAX_OPERANDS, MembershipOperand, WorkRelation,
+    MAX_OPERANDS, Membership, MembershipOperand,
 };
 use elzevir_app::reports::studio::{Definition, Draft, PageCursor, PreviewError};
 use elzevir_app::reports::{BranchQuery, ConversionError, ReportError, ReportReader};
 use elzevir_app::staff::{Permission, StaffAccount};
 use elzevir_domain::acquisitions::{amount::Amount, budget::BudgetId};
-use elzevir_domain::catalog::{Vocabulary, WorkRelationKind};
+use elzevir_domain::catalog::{IdentifierKind, Vocabulary, WorkRelationKind};
 use elzevir_web_templates::{CsvOptions, ReportHistory, ReportStudio, StudioResult, StudioScope};
 use serde::Deserialize;
 
@@ -139,18 +139,24 @@ pub(super) async fn require_assigned_branch(
     }
 }
 
-fn relation_choices(source: BlockSource) -> Vec<(u8, &'static str)> {
+fn kind_choices(source: BlockSource, field: Field) -> Vec<(u8, &'static str)> {
     if !source
-        .work_relations()
-        .iter()
-        .any(|relation| relation.targets().contains(&Field::RelationKind))
+        .memberships()
+        .any(|relation| relation.targets().contains(&field))
     {
         return Vec::new();
     }
-    WorkRelationKind::ALL
-        .iter()
-        .map(|&kind| (kind.code(), crate::record_fields::relation_key(kind)))
-        .collect()
+    match field {
+        Field::RelationKind => WorkRelationKind::ALL
+            .iter()
+            .map(|&kind| (kind.code(), crate::record_fields::relation_key(kind)))
+            .collect(),
+        Field::IdentifierKind => IdentifierKind::ALL
+            .iter()
+            .map(|&kind| (kind.code(), crate::record_fields::identifier_key(kind)))
+            .collect(),
+        _ => Vec::new(),
+    }
 }
 
 fn screen<'a>(
@@ -192,21 +198,23 @@ fn screen<'a>(
             })
             .collect(),
         membership_filters: source
-            .work_relations()
-            .iter()
+            .memberships()
             .map(|relation| {
                 let (label, ids) = match relation {
-                    WorkRelation::Subject => ("studio-has-any-subject", "studio-subject-ids"),
-                    WorkRelation::Agent => ("studio-has-any-agent", "studio-agent-ids"),
-                    WorkRelation::Contribution => ("studio-has-contribution", "studio-credit-hint"),
-                    WorkRelation::Role => ("studio-has-any-role", "studio-role-ids"),
-                    WorkRelation::WorkLink => ("studio-has-work-relation", "studio-link-hint"),
-                    WorkRelation::RelationKind => ("studio-any-kind", "studio-link-kinds"),
-                    WorkRelation::RelatedWork => {
+                    Membership::Subject => ("studio-has-any-subject", "studio-subject-ids"),
+                    Membership::Agent => ("studio-has-any-agent", "studio-agent-ids"),
+                    Membership::Contribution => ("studio-has-contribution", "studio-credit-hint"),
+                    Membership::Role => ("studio-has-any-role", "studio-role-ids"),
+                    Membership::WorkLink => ("studio-has-work-relation", "studio-link-hint"),
+                    Membership::IdentifierKind => {
+                        ("studio-any-identifier", "studio-identifier-codes")
+                    }
+                    Membership::RelationKind => ("studio-any-kind", "studio-link-kinds"),
+                    Membership::RelatedWork => {
                         ("studio-has-any-related-work", "studio-related-work-ids")
                     }
-                    WorkRelation::Language => ("studio-has-any-language", "studio-language-ids"),
-                    WorkRelation::PrimaryAgent => {
+                    Membership::Language => ("studio-has-any-language", "studio-language-ids"),
+                    Membership::PrimaryAgent => {
                         ("studio-has-any-primary-agent", "studio-agent-ids")
                     }
                 };
@@ -219,7 +227,8 @@ fn screen<'a>(
                 (relation.name(), fields, label, ids)
             })
             .collect(),
-        relation_choices: relation_choices(source),
+        relation_choices: kind_choices(source, Field::RelationKind),
+        identifier_choices: kind_choices(source, Field::IdentifierKind),
         operand_limit: MAX_OPERANDS,
         comparisons: FieldComparison::ALL
             .into_iter()

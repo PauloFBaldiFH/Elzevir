@@ -7,7 +7,7 @@ use axum::extract::{Query, State};
 use axum::http::{HeaderMap, StatusCode, header};
 use axum::response::{IntoResponse, Response};
 use elzevir_app::reports::catalog::{
-    BlockSource, BranchSource, Field, InventorySource, WorkRelation,
+    BlockSource, BranchSource, Field, InventorySource, Membership,
 };
 use elzevir_app::reports::studio::{Definition, Predicate};
 use elzevir_app::staff::Permission;
@@ -45,6 +45,8 @@ enum Template {
     WorkSubjects,
     WorkLanguages,
     WorkRelations,
+    InstancesByIdentifierType,
+    ItemsByIdentifierType,
     InstanceIdentifiers,
     Subjects,
     Agents,
@@ -119,7 +121,7 @@ pub(super) async fn open(
     Query(query): Query<TemplateQuery>,
 ) -> Response {
     use InventorySource::{Bibliographic, Instances, Works};
-    use WorkRelation::{Agent, Language, RelatedWork, Role, Subject};
+    use Membership::{Agent, Language, RelatedWork, Role, Subject};
 
     let (session, account) = match access(&state, &headers).await {
         Ok(pair) => pair,
@@ -178,6 +180,16 @@ pub(super) async fn open(
             without_children_template(t.get("studio-template-works"), Works)
         }
         Template::WorkSubjects => all(InventorySource::WorkSubjects, "studio-template-assignments"),
+        Template::InstancesByIdentifierType => by(
+            Instances,
+            Membership::IdentifierKind,
+            "studio-template-identifier-instances",
+        ),
+        Template::ItemsByIdentifierType => by(
+            Bibliographic,
+            Membership::IdentifierKind,
+            "studio-template-identifier-items",
+        ),
         Template::InstanceIdentifiers => all(
             InventorySource::InstanceIdentifiers,
             "studio-template-identifiers",
@@ -274,7 +286,7 @@ fn without_children_template(name: String, source: InventorySource) -> Result<In
 fn membership_template(
     name: String,
     source: InventorySource,
-    relation: WorkRelation,
+    relation: Membership,
 ) -> Result<Input, StatusCode> {
     block_template(
         name,

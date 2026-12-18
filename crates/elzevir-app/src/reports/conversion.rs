@@ -3,7 +3,7 @@
 //! Other valid SQL remains in the SQL editor and can still be run.
 
 use super::catalog::{
-    Field, FieldComparison, INTEGER_AGGREGATES, InventorySource, MembershipOperand, WorkRelation,
+    Field, FieldComparison, INTEGER_AGGREGATES, InventorySource, Membership, MembershipOperand,
 };
 use super::studio::{Definition, Predicate};
 
@@ -287,13 +287,13 @@ impl<'a> Tokens<'a> {
             self.require(")", ConversionError::Filter)?;
             return Ok(child);
         }
-        if let Some(relation) = self.peek().and_then(WorkRelation::from_name) {
+        if let Some(relation) = self.peek().and_then(Membership::from_name) {
             self.next();
-            if !source.work_relations().contains(&relation) {
+            if !source.memberships().any(|entry| entry == relation) {
                 return Err(ConversionError::Filter);
             }
             self.require("(", ConversionError::Filter)?;
-            self.require("work_id", ConversionError::Filter)?;
+            self.require(relation.parent().name(), ConversionError::Filter)?;
             self.require(",", ConversionError::Filter)?;
             let (list, rest) = self.0.split_once(')').ok_or(ConversionError::Filter)?;
             MembershipOperand::parse(list).ok_or(ConversionError::Filter)?;

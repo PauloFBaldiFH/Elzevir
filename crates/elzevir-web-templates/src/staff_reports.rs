@@ -182,6 +182,8 @@ pub struct ReportStudio<'a> {
     pub membership_filters: Vec<(&'static str, String, &'static str, &'static str)>,
     /// Stored codes and catalog label keys for the outgoing Work link operand.
     pub relation_choices: Vec<(u8, &'static str)>,
+    /// Stored codes and catalog label keys for Instance identifier types.
+    pub identifier_choices: Vec<(u8, &'static str)>,
     /// Maximum number of operands in a membership list.
     pub operand_limit: usize,
     /// Block identifiers, Fluent labels and SQL symbols for field comparisons.

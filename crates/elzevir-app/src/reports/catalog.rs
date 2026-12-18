@@ -220,10 +220,10 @@ impl BlockSource {
     }
 
     /// Membership filters available for this projection.
-    #[must_use]
-    pub fn work_relations(self) -> &'static [WorkRelation] {
+    pub fn memberships(self) -> impl Iterator<Item = Membership> {
         self.inventory()
-            .map_or(&[], InventorySource::work_relations)
+            .into_iter()
+            .flat_map(InventorySource::memberships)
     }
 
     /// Preserve the authorized insertion order for operational rows.
@@ -372,13 +372,12 @@ impl InventorySource {
         }
     }
 
-    /// Work relationships available at the current parent grain.
-    #[must_use]
-    pub const fn work_relations(self) -> &'static [WorkRelation] {
-        match self {
-            Self::Works | Self::Instances | Self::Bibliographic => &WorkRelation::ALL,
-            _ => &[],
-        }
+    /// Relationships available at the current parent grain.
+    pub fn memberships(self) -> impl Iterator<Item = Membership> {
+        Membership::ALL.into_iter().filter(move |relation| {
+            matches!(self, Self::Works | Self::Instances | Self::Bibliographic)
+                && self.fields().contains(&relation.parent())
+        })
     }
 
     /// Available columns in snapshot order.
@@ -796,7 +795,7 @@ impl FieldComparison {
 
 /// A repeated relationship tested without expanding the parent rows.
 #[derive(Clone, Copy, Eq, PartialEq, Hash)]
-pub enum WorkRelation {
+pub enum Membership {
     /// Subject assignments on the Work.
     Subject,
     /// Agents credited through any contribution to the Work.
@@ -815,10 +814,12 @@ pub enum WorkRelation {
     RelationKind,
     /// Destination and kind on one direct link from the Work.
     WorkLink,
+    /// Identifier types on the Instance itself.
+    IdentifierKind,
 }
 
-impl WorkRelation {
-    const ALL: [Self; 9] = [
+impl Membership {
+    const ALL: [Self; 10] = [
         Self::Subject,
         Self::Agent,
         Self::PrimaryAgent,
@@ -828,7 +829,17 @@ impl WorkRelation {
         Self::RelatedWork,
         Self::RelationKind,
         Self::WorkLink,
+        Self::IdentifierKind,
     ];
+
+    /// Required first SQL argument and key for the snapshot lookup.
+    #[must_use]
+    pub const fn parent(self) -> Field {
+        match self {
+            Self::IdentifierKind => Field::InstanceId,
+            _ => Field::WorkId,
+        }
+    }
 
     /// Ordered operand fields. One field accepts alternatives, two require a pair.
     #[must_use]
@@ -840,6 +851,7 @@ impl WorkRelation {
             Self::Contribution => &[Field::AgentId, Field::RoleId],
             Self::Language => &[Field::LanguageId],
             Self::RelatedWork => &[Field::RelatedWorkId],
+            Self::IdentifierKind => &[Field::IdentifierKind],
             Self::RelationKind => &[Field::RelationKind],
             Self::WorkLink => &[Field::RelatedWorkId, Field::RelationKind],
         }
@@ -862,6 +874,7 @@ impl WorkRelation {
             Self::Contribution => "has_contribution",
             Self::Language => "has_any_language",
             Self::RelatedWork => "has_any_related_work",
+            Self::IdentifierKind => "has_any_identifier_kind",
             Self::RelationKind => "has_any_relation_kind",
             Self::WorkLink => "has_work_relation",
         }
@@ -892,6 +905,7 @@ impl WorkRelation {
             Self::WorkLink => Predicate::HasWorkRelation(pair(&list)?),
             Self::Language => Predicate::HasAnyLanguage(list),
             Self::RelatedWork => Predicate::HasAnyRelatedWork(list),
+            Self::IdentifierKind => Predicate::HasAnyIdentifierKind(list),
             Self::RelationKind => Predicate::HasAnyRelationKind(list),
         })
     }
@@ -962,7 +976,7 @@ impl TermChoice {
 /// The combined budget across all relationships in one report.
 pub const MAX_OPERANDS: usize = 16;
 
-/// One argument of a Work membership predicate.
+/// One argument of a membership predicate.
 #[derive(Clone, Copy, Eq, PartialEq)]
 pub enum MembershipOperand {
     /// The report's runtime integer parameter.
@@ -1025,8 +1039,8 @@ impl MembershipOperand {
 
     /// Keep the union of referenced operands within the per-query budget.
     pub fn include(
-        all: &mut Vec<(WorkRelation, MembershipKey<Self>)>,
-        relation: WorkRelation,
+        all: &mut Vec<(Membership, MembershipKey<Self>)>,
+        relation: Membership,
         operands: &[Self],
     ) -> Option<()> {
         let mut insert = |key| {
@@ -1060,11 +1074,11 @@ impl MembershipOperand {
     #[must_use]
     pub(super) fn sql(
         source: InventorySource,
-        relation: WorkRelation,
+        relation: Membership,
         list: &str,
-        all: &mut Vec<(WorkRelation, MembershipKey<Self>)>,
+        all: &mut Vec<(Membership, MembershipKey<Self>)>,
     ) -> Option<String> {
-        if !source.work_relations().contains(&relation) {
+        if !source.memberships().any(|entry| entry == relation) {
             return None;
         }
         let args = Self::parse(list)?;
@@ -1077,8 +1091,9 @@ impl MembershipOperand {
             })
             .collect::<Vec<_>>();
         Some(format!(
-            "{}(work_id, {})",
+            "{}({}, {})",
             relation.name(),
+            relation.parent().name(),
             operands.join(", ")
         ))
     }

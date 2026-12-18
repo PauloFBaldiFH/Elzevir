@@ -611,7 +611,7 @@ fn identifier_membership_keeps_editions_separate_and_combines_with_work_filters(
     ] {
         for (negate, ids) in [("", positive), ("NOT ", negative)] {
             let sql = format!(
-                "SELECT {key} FROM {source} WHERE has_any_subject(work_id, 1) AND {negate}has_any_identifier_kind(instance_id, 1, :value) ORDER BY {key}"
+                "SELECT {key} FROM {source} WHERE has_any_subject(work_id, 1) AND {negate}(has_any_identifier_kind(instance_id, 1, :value)) ORDER BY {key}"
             );
             let blocks = Definition::try_from_sql(&sql).unwrap();
             let canonical = blocks.sql().unwrap();

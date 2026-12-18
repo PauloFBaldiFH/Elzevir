@@ -587,7 +587,7 @@ literal codes. The shared limit of 16 operands includes Work filters too.
 
 ```sql
 SELECT item_id, instance_id FROM inventory_v2
-WHERE NOT has_any_identifier_kind(instance_id, 1) ORDER BY item_id
+WHERE NOT (has_any_identifier_kind(instance_id, 1)) ORDER BY item_id
 ```
 
 This lists Items whose own Instance has no ISBN, including Instances
