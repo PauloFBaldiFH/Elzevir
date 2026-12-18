@@ -27,7 +27,7 @@
    | Year | `year` | first four consecutive digits in the publication date, from `1000` to `2999` |
 
    There is no item type facet because Elzevir has no item type (Paulo, 2026-11-15).
-2. **Each facet counts families rather than records.** A family is a Hub with its Works or a Work without a Hub, as in the listing. A family with three Instances in Portuguese counts as 1 for `language=por`. The total of matching families is also returned.
+2. **Each facet counts families rather than records.** A family is a Hub with its Works or a Work without a Hub, as in the listing. A family with three Instances in Portuguese counts as 1 for `language=por`. The total of matching families is also returned. A value a record carries more than once counts once for its family: a person with two roles in a Work is one author of it (Paulo, 2026-12-18; until then a family with a single Instance counted once for each time the heading was written).
 3. Each facet returns up to 20 values, highest count first, breaking ties alphabetically by value. An active filter value is always included, even if outside the top 20.
 
 ### Filters

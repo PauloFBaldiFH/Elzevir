@@ -631,6 +631,43 @@ remaining 62 MB are mostly the allocator's own slack and mapped files.
   call into the allocator, which the plan rules out.
 - Nothing was measured on Windows or on the real catalog.
 
+## A correction between steps 4 and 5: a value written twice counts once
+
+Not a step of the plan, and the one place where a count changes on purpose (Paulo,
+2026-12-18).
+
+Before: a family with a single Instance counted once for each time its record carried a
+heading, so a person with two roles in a Work showed 2 in the Author facet for one
+book. Families with several Instances already counted once.
+
+After: a value a record carries more than once counts once for its family
+(`docs/specs/catalog/facets.md`, item 2). Every other count is the same.
+
+How: while counting a document of a single-Instance family, the collector skips a term
+ordinal the same document already gave (`crates/elzevir-search/src/facets.rs`, both the
+document path and the block path). It is done when counting, not when indexing, because
+only a schema change rebuilds the index, and records indexed earlier would go on
+counting twice.
+
+The stage bench on the synthetic catalog of a million records, whose records do not
+repeat a heading, so the same answers and only the cost of the check. Four runs, the two
+versions in turn, p50 and p95 in ms:
+
+| Query | Stage | Before, run 1 | After, run 2 | Before, run 3 | After, run 4 |
+|---|---|---|---|---|---|
+| broad words (395 000 matches) | facet counts | 45.14 / 58.00 | 48.66 / 65.47 | 48.70 / 66.72 | 51.23 / 67.10 |
+| broad words | whole page 1 | 49.63 / 63.71 | 48.41 / 63.88 | 51.97 / 69.68 | 55.31 / 73.20 |
+| narrow words (5 000 matches) | facet counts | 4.14 / 8.19 | 4.08 / 7.62 | 4.17 / 7.27 | 4.00 / 7.42 |
+| narrow words | whole page 1 | 7.37 / 11.85 | 6.75 / 10.59 | 7.32 / 11.18 | 7.81 / 12.14 |
+| language filter alone (985 000 matches) | facet counts | 67.34 / 80.64 | 64.58 / 80.74 | 63.11 / 78.50 | 71.89 / 85.30 |
+| broad words and a filter | facet counts | 50.74 / 67.25 | 54.55 / 71.21 | 52.95 / 72.88 | 59.67 / 75.73 |
+
+The broad count got slower from each run to the next whichever version ran (45.1, 48.7,
+48.7, 51.2 ms), so the machine's drift is as large as any difference. Averaged, the
+broad count is 3 ms (6%) slower after; these runs neither show nor rule out that much.
+The narrow count did not move. Memory and CPU per request under load were not measured
+for this change: it allocates nothing per request (it reuses the block's buffers).
+
 ## Left out
 
 - **A smaller table of numbered values** (step 2). The texts could live in one buffer
