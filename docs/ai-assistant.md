@@ -89,7 +89,16 @@ A changed or missing saved profile leaves capture off until reviewed.
 Focus the staff search box and press **Alt+I**. For a filter preview,
 try `by "Mira" about "Rivers" between 1980 and 2000`. Review each
 condition before opening the public catalog. Its search URL can enter
-browser history. For a half-remembered title, switch to remembered
+browser history.
+
+- To include the starting or ending year, try `about "Rivers" since 1998`
+  or `by "Mira" through 2005`.
+- For a strict cutoff, try `by "Mira" before 2000`. The preview ends
+  at 1999. With `after 2000`, it starts at 2001. The
+  [supported wording](specs/catalog/guided-discovery.md#one-sided-publication-years-ia7c)
+  includes Brazilian Portuguese.
+
+For a half-remembered title, switch to remembered
 words and try `lighthouse island`. Check the supporting fields against
 the linked public record. Both modes run locally.
 

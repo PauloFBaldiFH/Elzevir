@@ -24,11 +24,31 @@ optional conjunctions between fields. A publication period can come last.
 
 Use straight double quotes or paired curved double quotes to delimit each
 value. The ordinary all-words mode applies within each field. Require every
-field and both date bounds. Use the same year limits as the catalog.
+field and every stated date bound. Use the same year limits as the catalog.
 Reject unknown clauses, repeated fields, control characters, empty values,
 unmatched quotes, invalid or reversed periods and overlong input without
 dropping any condition. Offer ordinary search separately. General conversation,
 follow-ups and ranking ambiguous descriptions are outside this first slice.
+
+## One-sided publication years (IA7c)
+
+After the last field, accept one explicit publication period. Use the
+same inclusive bounds as the manual OPAC search. A missing endpoint
+stays open. A year on its own is never a complete request.
+
+| Meaning | English | Brazilian Portuguese | Example preview |
+| --- | --- | --- | --- |
+| Earliest year included | `since`, `from` | `desde`, `a partir de` | `since 1998` → `year_from=1998` |
+| Latest year included | `through`, `up to` | `até`, `ate` | `até 1998` → `year_to=1998` |
+| Later years only | `after` | `depois de`, `após`, `apos` | `after 1998` → `year_from=1999` |
+| Earlier years only | `before` | `antes de` | `antes de 1998` → `year_to=1997` |
+
+Validate the stated year before adjusting a strict bound. Both the input
+and the resulting bound must lie in the catalog range (1000–2999).
+Reject empty ranges, repeated or incomplete periods and unrecognized
+tails in full. Show the effective inclusive bound before the operator
+opens the OPAC. A year expression inside a quoted value remains literal.
+The remembered-words mode still accepts no dates.
 
 ## Boundaries
 

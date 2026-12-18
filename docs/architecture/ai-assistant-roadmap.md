@@ -820,3 +820,23 @@ The Chromium scenario uses synthetic comparisons and intercepted discard
 responses to exercise cancellation, temporary failure, a delayed reply
 and an untouched reading. Session lifetime, authorization, catalog
 approval and the separate manual family draft keep their existing rules.
+
+### IA7c one-sided publication years
+
+IA13e (#1247) merged at `b2b6262dc` and passed all seven Main jobs.
+Rechecked main at `aa036d506` while Main was running. Migration and panel
+work changed separate paths.
+
+The [guided filter preview](../specs/catalog/guided-discovery.md#one-sided-publication-years-ia7c)
+can use the existing OPAC year range when the operator knows only one
+publication year bound. The interpreter converts strict comparisons
+to the included year displayed in the preview. An unrepresentable
+condition invalidates the whole request. A quoted title remains literal.
+
+The only production caller is the staff help preview. Its permission
+check, encoded public link and explicit opening step stay in place.
+The application types, manual search, index, remembered words and date
+handling in reports keep their contracts. No model call or search history
+is needed to interpret the request. The search test compares public
+Instance IDs with manual filters, including hidden and undated controls.
+The guided discovery fuzz target checks public row and year round trips.

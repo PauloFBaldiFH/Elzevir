@@ -42,6 +42,21 @@ export async function checkGuidance(page, base, signOut) {
 
   await search.press("Alt+i");
   await procedure.waitFor();
+  // Strict years become the inclusive endpoints the OPAC will actually use.
+  const preview = form.locator("a");
+  for (const [period, key, year] of [
+    ["antes de 2000", "year_to", "1999"],
+    ["after 2000", "year_from", "2001"],
+  ]) {
+    await submit(filters, 'by "Mira" ' + period, 200);
+    await preview.waitFor();
+    assert.equal(await preview.getAttribute("href"), `/search?q=Mira&in=author&${key}=${year}&advanced=1`);
+    assert.ok((await status.locator("li").last().innerText()).includes(year));
+  }
+  await submit(filters, 'by "Mira" after 2999', 422);
+  await status.filter({ hasText: await form.getAttribute("data-unsupported") }).waitFor();
+  assert.equal(await form.locator("a[href], li").count(), 0);
+  assert.equal(await input.inputValue(), 'by "Mira" after 2999');
   await submit(filters, 'by "Mira"', 200);
   await form.locator("a").waitFor();
   // Exercise the actual server refusal with a stale CSRF header.

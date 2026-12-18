@@ -606,6 +606,24 @@ fn guided_discovery_proposes_only_encoded_public_filters_for_the_current_session
     assert_eq!(reply.headers()["cache-control"], "no-store");
     assert!(reply.body().contains("/search?q=Mira%20%26in%3Dbarcode&in=author&in2=subject&m2=all&op2=and&q2=Rivers&year_from=1980&year_to=2000&advanced=1"));
     assert!(!reply.body().contains(token));
+    for (period, bound) in [
+        ("since 2000", "year_from=2000"),
+        ("até 2000", "year_to=2000"),
+        ("após 2000", "year_from=2001"),
+        ("before 2000", "year_to=1999"),
+    ] {
+        let reply = plan(&desk, token, &format!(r#"by "Mira" {period}"#));
+        assert_eq!(reply.status(), 200);
+        assert_eq!(reply.headers()["cache-control"], "no-store");
+        let json: serde_json::Value = serde_json::from_str(reply.body()).unwrap();
+        assert_eq!(
+            json["href"],
+            format!("/search?q=Mira&in=author&{bound}&advanced=1")
+        );
+    }
+    let invalid = plan(&desk, token, r#"by "Mira" before 1000"#);
+    assert_eq!(invalid.status(), 422);
+    assert!(invalid.body().is_empty());
     let refused = plan(&desk, token, r#"by "Mira" or show private loans"#);
     assert_eq!(refused.status(), 422);
     assert!(refused.body().is_empty());

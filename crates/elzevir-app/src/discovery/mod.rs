@@ -5,7 +5,7 @@ pub mod clues;
 
 use crate::advanced_search::{Mode, Operator, Row, RowField, Rows};
 use crate::opac::MAX_QUERY_CHARS;
-use crate::search::YearRange;
+use crate::search::{YEARS, YearRange};
 
 /// Conditions to inspect before opening an ordinary advanced search.
 #[derive(Debug, PartialEq, Eq)]
@@ -84,16 +84,39 @@ fn field(prefix: &str, first: bool) -> Option<RowField> {
     }
 }
 
+// Check the original year before shifting a strict bound into the inclusive OPAC range.
+fn bound(text: &str, offset: i16) -> Option<u16> {
+    let year = YearRange::parse(Some(text), None)?.from?;
+    let included = year.checked_add_signed(offset)?;
+    YEARS.contains(&included).then_some(included)
+}
+
 fn period(suffix: &str) -> Option<YearRange> {
     let words: Vec<_> = suffix.split_whitespace().collect();
-    let (start, end) = match words.as_slice() {
-        ["in" | "em", year] => (*year, *year),
-        ["between", start, "and", end] | ["entre", start, "e", end] => (*start, *end),
+    let (from, to) = match words.as_slice() {
+        ["in" | "em", year] => {
+            let year = bound(year, 0)?;
+            (Some(year), Some(year))
+        }
+        ["between", start, "and", end] | ["entre", start, "e", end] => {
+            // A proposal cannot swap reversed bounds or drop a malformed endpoint.
+            let (start, end) = (bound(start, 0)?, bound(end, 0)?);
+            if start > end {
+                return None;
+            }
+            (Some(start), Some(end))
+        }
+        ["since" | "from" | "desde", year] | ["a", "partir", "de", year] => {
+            (Some(bound(year, 0)?), None)
+        }
+        ["through" | "até" | "ate", year] | ["up", "to", year] => (None, Some(bound(year, 0)?)),
+        ["after" | "após" | "apos", year] | ["depois", "de", year] => {
+            (Some(bound(year, 1)?), None)
+        }
+        ["before", year] | ["antes", "de", year] => (None, Some(bound(year, -1)?)),
         _ => return None,
     };
-    // Manual input can discard invalid endpoints or swap them. A proposal must preserve both.
-    let years = YearRange::parse(Some(start), Some(end))?;
-    (years.from?.to_string() == start && years.to?.to_string() == end).then_some(years)
+    Some(YearRange { from, to })
 }
 
 #[cfg(test)]
@@ -116,6 +139,58 @@ mod tests {
         let other = interpret(r#"Titled "War and Peace" by "Tolstoy""#).unwrap();
         assert_eq!(other.rows.first.field, RowField::Title);
         assert_eq!(other.years, None);
+    }
+
+    #[test]
+    fn guided_discovery_keeps_the_open_end_and_shows_the_included_year() {
+        for (suffix, from, to) in [
+            ("since 1998", Some(1998), None),
+            ("FROM 1000", Some(1000), None),
+            ("desde 2999", Some(2999), None),
+            ("a partir de 1998", Some(1998), None),
+            ("through 2999", None, Some(2999)),
+            ("up to 1998", None, Some(1998)),
+            ("ATÉ 1000", None, Some(1000)),
+            ("ate 1998", None, Some(1998)),
+            ("after 2998", Some(2999), None),
+            ("depois de 1998", Some(1999), None),
+            ("APÓS 1998", Some(1999), None),
+            ("apos 1998", Some(1999), None),
+            ("before 1001", None, Some(1000)),
+            ("antes de 1998", None, Some(1997)),
+        ] {
+            let text = format!(r#"titled "Before 2000" by "Mira" {suffix}"#);
+            let plan = interpret(&text).unwrap();
+            assert_eq!(plan.rows.first.text, "Before 2000");
+            assert_eq!(plan.rows.later.len(), 1);
+            assert_eq!(plan.years, Some(YearRange { from, to }), "{suffix}");
+        }
+    }
+
+    #[test]
+    fn guided_discovery_rejects_invalid_bounds_before_and_after_conversion() {
+        for suffix in [
+            "before 1000",
+            "after 2999",
+            "before 3000",
+            "after 0999",
+            "since 0000",
+            "through 20000",
+            "até ２０２０",
+            "após +1998",
+            "antes 2000",
+            "a partir de",
+            "from 2000 to 2002",
+            "desde 1990 até 2000",
+            "after 1998 or before 1990",
+            "before 2000 only available",
+        ] {
+            assert!(
+                interpret(&format!(r#"about "Rivers" {suffix}"#)).is_none(),
+                "{suffix}"
+            );
+        }
+        assert!(interpret("since 1998").is_none());
     }
 
     #[test]

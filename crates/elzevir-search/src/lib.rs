@@ -1102,10 +1102,14 @@ mod tests {
     fn guided_discovery_matches_the_manual_public_search() {
         use elzevir_app::discovery::interpret;
 
-        let books = (1..=6).map(|id| SearchDocument {
+        let books = (1..=7).map(|id| SearchDocument {
             contributors: vec![if id == 2 { "Lake" } else { "Mira" }.to_owned()],
             subjects: vec![if id == 3 { "Clouds" } else { "Rivers" }.to_owned()],
-            year: Some(if id == 4 { "1999" } else { "1998" }.to_owned()),
+            year: match id {
+                7 => None,
+                4 => Some("1999".to_owned()),
+                _ => Some("1998".to_owned()),
+            },
             opac_hidden: id == 5,
             ..document(id, id, None, &[], &[])
         });
@@ -1139,6 +1143,18 @@ mod tests {
             hits,
             find(&manual, YearRange::parse(Some("1990"), Some("1998")))
         );
+        for (period, from, to, expected) in [
+            ("desde 1998", Some("1998"), None, vec![1, 4, 6]),
+            ("through 1998", None, Some("1998"), vec![1, 6]),
+            ("after 1998", Some("1999"), None, vec![4]),
+            ("antes de 1999", None, Some("1998"), vec![1, 6]),
+        ] {
+            let text = format!(r#"by "Mira" about "Rivers" {period}"#);
+            let plan = interpret(&text).unwrap();
+            let hits = find(&plan.rows, plan.years);
+            assert_eq!(hits, expected, "{period}");
+            assert_eq!(hits, find(&manual, YearRange::parse(from, to)));
+        }
         let empty = interpret(r#"by "Mira" about "Rivers" in 1997"#).unwrap();
         assert!(find(&empty.rows, empty.years).is_empty());
     }
