@@ -687,9 +687,9 @@ pub(crate) enum ReadError {
 }
 
 impl ReadError {
-    fn temporary(error: std::io::Error, detail: &'static str) -> Self {
+    fn temporary(kind: std::io::ErrorKind, detail: &'static str) -> Self {
         use std::io::ErrorKind;
-        match error.kind() {
+        match kind {
             ErrorKind::StorageFull | ErrorKind::QuotaExceeded => Self::Space,
             _ => Self::Temporary(detail),
         }
@@ -715,7 +715,8 @@ impl From<ReadError> for String {
 }
 
 fn check_scratch_space(available: std::io::Result<u64>, bytes: u64) -> Result<(), ReadError> {
-    let free = available.map_err(|e| ReadError::temporary(e, "cannot inspect restore space"))?;
+    let free =
+        available.map_err(|e| ReadError::temporary(e.kind(), "cannot inspect restore space"))?;
     if free < bytes.saturating_add(16 * 1024 * 1024) {
         return Err(ReadError::Space);
     }
@@ -870,7 +871,7 @@ fn read_open_archive(
     let directory = match scratch {
         Some(directory) => private_scratch(directory)?,
         None => crate::private_temp::directory()
-            .map_err(|e| ReadError::temporary(e, "cannot prepare restore"))?,
+            .map_err(|e| ReadError::temporary(e.kind(), "cannot prepare restore"))?,
     };
     let scratch_bytes = if object_output == ObjectOutput::Extract {
         total
@@ -946,10 +947,10 @@ fn verify_entry(
         let path = directory.join(name);
         if name.starts_with("secrets/") && !directory.join("secrets").exists() {
             std::fs::create_dir(directory.join("secrets"))
-                .map_err(|e| ReadError::temporary(e, "cannot prepare secrets"))?;
+                .map_err(|e| ReadError::temporary(e.kind(), "cannot prepare secrets"))?;
         }
         let mut output = create_private(&path)
-            .map_err(|e| ReadError::temporary(e, "destination must be new and writable"))?;
+            .map_err(|e| ReadError::temporary(e.kind(), "destination must be new and writable"))?;
         // A copy can also fail on the input side. Only classify definite capacity errors.
         let copied = std::io::copy(&mut entry, &mut output).map_err(|e| match e.kind() {
             std::io::ErrorKind::StorageFull | std::io::ErrorKind::QuotaExceeded => ReadError::Space,
@@ -1148,7 +1149,7 @@ mod tests {
         ));
         for kind in [ErrorKind::StorageFull, ErrorKind::QuotaExceeded] {
             assert!(matches!(
-                ReadError::temporary(kind.into(), "cannot prepare restore"),
+                ReadError::temporary(kind, "cannot prepare restore"),
                 ReadError::Space
             ));
         }

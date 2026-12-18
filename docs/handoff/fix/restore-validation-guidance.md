@@ -14,9 +14,11 @@ The collector reproduced the old generic notice. Added typed archive errors, pri
 
 Exercised all five notices in both languages with temporary fixtures in a Linux PTY. The database and configuration were unchanged. First-use and personal recovery passed. Extracted the notice selection after Clippy caught the draw function length. The version notice now names the Updates tab. The compact test checks above the file button, so the footer cannot hide a missing notice.
 
+The final wording passed all 82 panel tests and 10 disposable PTY checks. The same ten cases over local OpenSSH produced byte-identical screenshots. Both successful restore paths passed with a new sign-in and IPC after restart. Pass only the I/O error kind to the classification helper to satisfy pedantic Clippy.
+
 ## Next
 
-Repeat the terminal checks on the final wording, run workspace checks and remove this file.
+Finish workspace checks and remove this file before marking ready.
 
 ## Decisions
 
