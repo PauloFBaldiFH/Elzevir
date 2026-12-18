@@ -676,6 +676,7 @@ fn identifier(object: &Object) -> Option<NewIdentifier> {
         "Local" => IdentifierKind::SystemControlNumber,
         "Doi" => IdentifierKind::Doi,
         "Ismn" => IdentifierKind::Ismn,
+        "OclcNumber" => IdentifierKind::OclcNumber,
         _ => return None,
     };
     let value_predicate = format!("{RDF}value");

@@ -201,6 +201,8 @@ stable_enum! {
         Doi = 6,
         /// International Standard Music Number (MARC21 024, first indicator 2).
         Ismn = 7,
+        /// OCLC number (MARC21 035 with the `(OCoLC)` prefix), kept as written.
+        OclcNumber = 8,
     }
 }
 

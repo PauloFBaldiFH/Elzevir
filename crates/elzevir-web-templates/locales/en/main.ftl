@@ -879,6 +879,7 @@ staff-identifier-ean = EAN
 staff-identifier-system-control-number = control number
 staff-identifier-doi = DOI
 staff-identifier-ismn = ISMN
+staff-identifier-oclc = OCLC number
 staff-relation-translation-of = translation of
 staff-relation-adaptation-of = adaptation of
 staff-relation-part-of = part of

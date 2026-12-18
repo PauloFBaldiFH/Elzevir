@@ -387,6 +387,7 @@ const fn identifier_class(kind: IdentifierKind) -> &'static str {
         IdentifierKind::SystemControlNumber => "Local",
         IdentifierKind::Doi => "Doi",
         IdentifierKind::Ismn => "Ismn",
+        IdentifierKind::OclcNumber => "OclcNumber",
     }
 }
 
