@@ -12,6 +12,7 @@ mod among;
 mod authorities;
 mod browse;
 mod carousel;
+mod facet_cache;
 mod facets;
 mod fields;
 mod merge;
@@ -83,6 +84,9 @@ pub struct TantivyIndex {
     /// counts each filtered facet as if its filters were not there, and they change only
     /// with a commit.
     whole: Mutex<[Option<WholeCounts>; 2]>,
+    /// The counts of the searches asked lately, other than the whole catalog's
+    /// (docs/specs/catalog/facets.md, item 12a).
+    counted: facet_cache::FacetCache,
     /// The numbered values of the facets (docs/performance/2026-12-otimizacao.md, step 2).
     facet_terms: Arc<facets::FacetTerms>,
     /// The families with more than one Instance, by searcher generation, for counting.
@@ -173,6 +177,7 @@ impl TantivyIndex {
             writer: Mutex::new(writer),
             reader,
             whole: Mutex::new([None, None]),
+            counted: facet_cache::FacetCache::new(facet_cache::LIMIT),
             facet_terms: Arc::default(),
             shared: Mutex::new(None),
             complete_words: false,
@@ -840,6 +845,14 @@ impl SearchIndex for TantivyIndex {
                     return Ok(Arc::clone(counts));
                 }
             }
+            // Any other search keeps its counts until the next commit, while they fit
+            // (item 12a).
+            let key = (!whole).then(|| facet_cache::Key::of(narrowed, asked.filters, scope, only));
+            if let Some(key) = &key
+                && let Some(counts) = self.counted.get(generation, key)
+            {
+                return Ok(counts);
+            }
             let collector = FacetCollector {
                 shared: Arc::clone(&shared),
                 terms: Arc::clone(&self.facet_terms),
@@ -869,6 +882,9 @@ impl SearchIndex for TantivyIndex {
                     .get_mut(slot)
             {
                 *cached = Some((generation, Arc::clone(&counts)));
+            }
+            if let Some(key) = key {
+                self.counted.put(generation, key, &counts);
             }
             Ok(counts)
         };
@@ -2101,6 +2117,42 @@ mod tests {
         let counts = index.facets(&all, SearchScope::Staff).unwrap();
         assert_eq!(counts.families, 2);
         assert_eq!(values(&counts, Facet::Language).len(), 2);
+    }
+
+    /// The counts kept for a search are those of the index as it is read
+    /// (docs/specs/catalog/facets.md, item 12a).
+    #[test]
+    fn a_repeated_search_has_the_same_counts_until_a_commit_changes_them() {
+        let index = indexed(vec![
+            document(1, 10, None, &["por"], &[]),
+            document(2, 11, None, &["eng"], &[]),
+        ]);
+        let portuguese = vec![Filter {
+            facet: Facet::Language,
+            value: "por".to_owned(),
+        }];
+        let filtered = SearchQuery {
+            filters: &portuguese,
+            ..SearchQuery::words("")
+        };
+        let first = index.facets(&filtered, SearchScope::Public).unwrap();
+        assert_eq!(first.families, 1);
+        // The facet with a chosen value counts without it: both languages are offered.
+        assert_eq!(values(&first, Facet::Language).len(), 2);
+        assert_eq!(index.facets(&filtered, SearchScope::Public).unwrap(), first);
+        index
+            .apply(IndexBatch {
+                upserts: vec![document(3, 12, None, &["por"], &[])],
+                removals: Vec::new(),
+                cursor: 3,
+            })
+            .unwrap();
+        let after = index.facets(&filtered, SearchScope::Public).unwrap();
+        assert_eq!(after.families, 2);
+        assert_eq!(
+            values(&after, Facet::Language),
+            vec![("por".to_owned(), 2), ("eng".to_owned(), 1)]
+        );
     }
 
     /// Instances 1 to 5: a published deposit in a collection named "Herbário" with a PDF,

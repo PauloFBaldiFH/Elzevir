@@ -114,7 +114,7 @@ pub enum Truncation {
 }
 
 /// One term: a field, how it matches and the text asked for.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct FieldTerm {
     /// The field.
     pub field: SearchField,
@@ -127,7 +127,7 @@ pub struct FieldTerm {
 }
 
 /// A query by field.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub enum FieldQuery {
     /// One term.
     Term(FieldTerm),
