@@ -631,12 +631,15 @@ the patrons of one member through the writer of
    - `member` has a `primary_key`. It is not the subject, the item member
      or a member a link mapping reads.
    - `agency` is 1 to 128 bytes of text with no surrounding space or
-     control character, as in a registration plan.
+     control character, as in a registration plan. A draft may leave it
+     out.
    - `branch` and `category` are each a native id (an integer of at least
-     1) or `{"column": p, "map": {...}}`: column `p` of the member, whose
-     decision is then `branch` or `category`, read through a map of 1 to
-     256 source values (each 1 to 64 bytes) to native ids.
-   - `enrolled` is a date, `YYYY-MM-DD`.
+     1), `{"column": p, "map": {...}}` or `"pending"`. A map reads column
+     `p` of the member, whose decision is then `branch` or `category`,
+     through 1 to 256 nonblank source values (each at most 64 bytes, with
+     no control character) to native ids. A column whose decision is
+     `branch` or `category` must be the one its map reads.
+   - `enrolled` is a date, `YYYY-MM-DD`. A draft may leave it out.
    - `columns` has one decision per column of the member, in position
      order: one of the targets `cardnumber`, `surname`, `first_name`,
      `cpf`, `email`, `phone`, `address`, `date_of_birth`, `expires` and
@@ -661,8 +664,10 @@ the patrons of one member through the writer of
    control character, refuses the row, as in a registration plan.
 
 4. **Status.** A version 4 recipe is `draft` while any patron decision is
-   `pending` or `cardnumber` or `surname` has no column, and `complete`
-   otherwise; on a mixed set the catalog part must be complete too.
+   `pending`, `cardnumber` or `surname` has no column, `branch` or
+   `category` is `"pending"`, or `agency` or `enrolled` is left out. It is
+   `complete` otherwise; on a mixed set the catalog part must be complete
+   too.
 
 5. **Rehearsal.** The rehearsal reads the patron member once and checks
    each row as the registration writer would, before reading any patron in

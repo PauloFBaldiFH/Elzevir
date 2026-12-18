@@ -69,6 +69,7 @@ fn recipe() -> Recipe {
                 columns: decisions(&["ignore", "ignore", "Item.catalog.barcode"]),
             }),
             links: None,
+            patrons: None,
         },
     }
 }

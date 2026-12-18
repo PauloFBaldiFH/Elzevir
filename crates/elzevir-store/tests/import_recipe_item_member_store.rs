@@ -146,6 +146,7 @@ fn recipe() -> Recipe {
                 ]),
             }),
             links: None,
+            patrons: None,
         },
     }
 }

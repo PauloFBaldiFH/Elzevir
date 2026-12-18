@@ -68,6 +68,7 @@ fn sample() -> Recipe {
             ],
             items: None,
             links: None,
+            patrons: None,
         },
     }
 }

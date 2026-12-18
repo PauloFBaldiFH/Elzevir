@@ -14,10 +14,14 @@ reviewed pages with tests.
   2026-12-18 ("Aprovo" in the main chat), so its status is accepted.
 - Spec section "Writing patrons" in `docs/specs/catalog/import-recipe.md`
   (branch `claude/import-recipe-patrons-spec`, stacked on PR #1166).
+- Recipe version 4 parse, validation, status and canonical form
+  (`crates/elzevir-app/src/import/recipe/patrons.rs`, tests in
+  `crates/elzevir-app/tests/import_recipe_patrons.rs`; branch
+  `claude/import-recipe-patrons-parse`, stacked on the spec branch).
 
 ## Next
 
-1. Recipe version 4 parse, canonical form and rehearsal (no values).
+1. Patron rehearsal of a version 4 recipe (counts and reasons, no values).
 2. Paged write through `elzevir-store/src/patron_import.rs`, with
    `matched`, `differs` and refused rows per page.
 3. CLI, then Staff (patrons permission only), then thesaurus proposals.
@@ -30,6 +34,12 @@ reviewed pages with tests.
 - Fixtures use fictional patrons only (CLAUDE.md).
 - The patron page cursor reuses `import_catalog_cursors` under the key
   `<batch>#patrons` (spec point 8), so no migration is needed.
+- `Document::parse` tells the two kinds apart by `mapping.subject`: a
+  patron-set recipe is `PatronRecipe`, a mixed one is `Recipe` with
+  `mapping.patrons`. Version 4 allows Items and links as version 3 does,
+  without requiring them.
+- A draft may hold `"pending"` branch or category and leave out agency and
+  enrolled, so proposals can start empty (spec point 1 says so).
 - Refused patron rows are skipped and the rest of the page is written
   (ADR 0020 point 8), unlike the catalog write, which blocks the page.
 
@@ -40,5 +50,7 @@ None yet.
 ## How to check
 
 ```sh
+cargo test -p elzevir-app --test import_recipe_patrons
+cargo test -p elzevir-app --tests import_recipe
 cargo xtask ci
 ```
