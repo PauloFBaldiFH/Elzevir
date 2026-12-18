@@ -816,3 +816,46 @@ values, because it only weighs how likely the column is to hold EANs.
 
 A recipe drafted under `identifiers-6` is refused as made by another engine
 and has to be drafted again.
+
+### Definition `identifiers-8`
+
+Definition `identifiers-8` keeps every weight, threshold, veto and
+personal-data rule of `identifiers-7` and makes the OCLC number a
+destination, `Instance.catalog.oclc`, stored under its own identifier kind
+(Paulo, 2026-12-18) and as the source gives it, like ISMN, LCCN and EAN
+([import recipe](import-recipe.md#document)).
+
+- A cell reads as an OCLC number when, trimmed and in ASCII lower case, it
+  is 1 to 12 digits, optionally after `(OCoLC)` and then after `ocm`, `ocn`
+  or `on`. Cells longer than 64 bytes or outside ASCII are not read.
+  `valid_oclcs` counts them.
+- Bare digits carry no weight: inventory, accession and record numbers look
+  the same. Only the literal `(OCoLC)` prefix weighs, because no other
+  scheme writes it, and it is the one value feature that proposes the
+  destination without a heading.
+- The heading feature applies when the label, trimmed, in lower case and
+  without spaces, hyphens, underscores and dots, is `oclc`, `oclcnumber`,
+  `oclcno`, `ocolc` or `numerooclc` (with or without the accent). It sets
+  `header_target` to `Instance.catalog.oclc`. The label is read directly,
+  so the header thesaurus does not change.
+- The hypothesis exists under such a heading or when at least one distinct
+  value carries the prefix.
+
+| Value | m | u | Centibits |
+|---|---|---|---|
+| `heading` names OCLC | 9/10 | 1/50 | +549 |
+| `oclc_prefixed`, per distinct value | 1/2 | 1/1000 | +897 |
+
+- m for the prefix is one half because many exports drop it. A heading and
+  one prefixed value score 1021 and pass; two prefixed values without a
+  heading score 1369 and pass; one prefixed value alone scores 472 and
+  does not. Up to 16 distinct prefixed values carry weight.
+- The assessment follows EAN: `likely` when OCLC is the only candidate, no
+  other column claims it, at least half of the rows are filled, every
+  filled cell reads as an OCLC number and the hypothesis passes. A column
+  whose label names OCLC and holds no cell that reads as one is
+  `incompatible`, a warning.
+- `Scheme::recognize` never reads a cell as an OCLC number.
+
+A recipe drafted under `identifiers-7` is refused as made by another engine
+and has to be drafted again.

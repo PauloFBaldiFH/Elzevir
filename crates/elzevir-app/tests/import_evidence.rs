@@ -16,7 +16,7 @@ fn opaque_fields_use_all_rows_without_exposing_the_header_or_values() {
     let report = inspect("columns-csv", data).unwrap();
     assert_eq!(report["rows"], 3);
     assert_eq!(report["version"], 4);
-    assert_eq!(report["detectors"], "identifiers-7");
+    assert_eq!(report["detectors"], "identifiers-8");
     let columns = &report["columns"];
     assert_eq!(columns[0]["candidates"], json!(["Instance.catalog.isbn"]));
     assert_eq!(columns[0]["assessment"], "likely");
@@ -509,7 +509,7 @@ fn an_ismn_heading_names_the_destination_whatever_its_values() {
     // one ISBN, under a heading that names ISMN.
     let data = "I.S.M.N.\tx\n979-0-060-11561-5\t1\nM-060-11561-5\t2\nm 0001 2345 8\t3\nM-060-11561-4\t4\n9780306406157\t5\n";
     let report = inspect("columns-tsv", data).unwrap();
-    assert_eq!(report["detectors"], "identifiers-7");
+    assert_eq!(report["detectors"], "identifiers-8");
     let c = &report["columns"][0];
     let ismn = c["hypotheses"]
         .as_array()
@@ -659,6 +659,65 @@ fn an_ean_heading_names_the_destination_whatever_its_values() {
     // A heading with no valid EAN warns; the destination still takes it.
     let c = &inspect("columns-tsv", "ean\n4006381333932\nsee box\n").unwrap()["columns"][0];
     assert_eq!(c["header_target"], "Instance.catalog.ean");
+    assert_eq!(c["assessment"], "incompatible");
+}
+
+#[test]
+fn only_the_oclc_prefix_proposes_oclc_and_bare_digits_never_do() {
+    // Bare digits under a neutral label read as OCLC numbers but carry no
+    // weight: inventory and accession numbers look the same.
+    let bare = "codigo\n12345\n67890\n111\n";
+    let report = inspect("columns-tsv", bare).unwrap();
+    let c = &report["columns"][0];
+    assert_eq!(c["valid_oclcs"], 3);
+    assert!(hypothesis(c, "Instance.catalog.oclc").is_none());
+    assert!(
+        !c["candidates"]
+            .as_array()
+            .unwrap()
+            .contains(&json!("Instance.catalog.oclc"))
+    );
+    // Two values written after `(OCoLC)` pass without a heading.
+    let prefixed = "x\n(OCoLC)ocm00012345\n(OCoLC)67890\n";
+    let report = inspect("columns-tsv", prefixed).unwrap();
+    let c = &report["columns"][0];
+    assert_eq!(c["candidates"], json!(["Instance.catalog.oclc"]));
+    let oclc = hypothesis(c, "Instance.catalog.oclc").unwrap();
+    assert_eq!(
+        oclc["features"],
+        json!([{"name": "oclc_prefixed", "count": 2, "weight": 897}])
+    );
+    assert_eq!(oclc["score"], -425 + 2 * 897);
+    assert_eq!(c["assessment"], "likely");
+    for private in ["ocm00012345", "67890"] {
+        assert!(!report.to_string().contains(private), "{private}");
+    }
+    // One prefixed value alone proposes the destination but falls short.
+    let c = &inspect("columns-tsv", "x\n(OCoLC)67890\n").unwrap()["columns"][0];
+    let oclc = hypothesis(c, "Instance.catalog.oclc").unwrap();
+    assert_eq!(oclc["score"], -425 + 897);
+    assert_ne!(c["assessment"], "likely");
+}
+
+#[test]
+fn an_oclc_heading_names_the_destination_whatever_its_values() {
+    let data = "OCLC number\n12345\n(OCoLC)ocn67890\n";
+    let c = &inspect("columns-tsv", data).unwrap()["columns"][0];
+    assert_eq!(c["header_target"], "Instance.catalog.oclc");
+    let oclc = hypothesis(c, "Instance.catalog.oclc").unwrap();
+    assert_eq!(
+        oclc["features"],
+        json!([
+            {"name": "heading", "count": 1, "weight": 549},
+            {"name": "oclc_prefixed", "count": 1, "weight": 897},
+        ])
+    );
+    assert_eq!(oclc["score"], -425 + 549 + 897);
+    assert_eq!(c["valid_oclcs"], 2);
+    assert_eq!(c["assessment"], "likely");
+    // A heading with no OCLC number warns; the destination still takes it.
+    let c = &inspect("columns-tsv", "oclc\nsee note\n").unwrap()["columns"][0];
+    assert_eq!(c["header_target"], "Instance.catalog.oclc");
     assert_eq!(c["assessment"], "incompatible");
 }
 

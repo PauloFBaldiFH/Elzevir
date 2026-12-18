@@ -33,7 +33,7 @@ this order:
   "version": 1,
   "engine": {
     "evidence": 4,
-    "detectors": "identifiers-7",
+    "detectors": "identifiers-8",
     "keys": 3,
     "thesaurus": 2,
     "ontology_sha256": "…"
@@ -96,16 +96,18 @@ this order:
 Targets are the description targets with a native Work or Instance
 interpretation (`sheet::description_targets`). They include
 `Instance.catalog.issn` and `Instance.catalog.doi`, which become executable
-with this format (B-08), `Instance.catalog.ismn`, `Instance.catalog.lccn`
-and `Instance.catalog.ean` (step 4o). Item and
+with this format (B-08), `Instance.catalog.ismn`, `Instance.catalog.lccn`,
+`Instance.catalog.ean` and `Instance.catalog.oclc` (step 4o). Item and
 Hub targets are refused in version 1. A target other than `preserve`,
 `ignore` or `pending` appears at most once.
 
 An ISSN, DOI or ISBN value must read as that identifier or the row is
-refused. An ISMN, LCCN or EAN value is written as the source gives it,
-after the column's `trim` and `null` settings, with no check digit, prefix
-or form check and no change of spelling (Paulo, 2026-12-18, for all three).
-Search finds it by that spelling. None of them is ever a matching rule.
+refused. An ISMN, LCCN, EAN or OCLC value is written as the source gives
+it, after the column's `trim` and `null` settings, with no check digit,
+prefix or form check and no change of spelling (Paulo, 2026-12-18, for all
+four). An OCLC value is stored under its own identifier kind, the OCLC
+number, prefix or not. Search finds each by that spelling. None of them is
+ever a matching rule.
 
 Version 2 (step 4n) adds Items. A version 2 recipe is a version 1 recipe
 with `"version": 2` and one of:

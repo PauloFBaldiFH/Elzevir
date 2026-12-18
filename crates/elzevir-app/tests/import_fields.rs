@@ -164,6 +164,23 @@ fn an_ean_choice_takes_every_value_as_given_without_widening_sheet_profiles() {
 }
 
 #[test]
+fn an_oclc_choice_takes_every_value_as_given_without_widening_sheet_profiles() {
+    // A prefixed OCLC number, bare digits, a long spelling and plain text:
+    // the destination checks none of them (Paulo, 2026-12-18).
+    let data = "title,oclc\nA,(OCoLC)ocm00012345\nB,67890\nC,1234567890123\nD,see note\n";
+    let mut plan = review(data, None, "a").unwrap()["fields"]["plan"].clone();
+    plan["targets"] = json!(["Work.title", "Instance.catalog.oclc"]);
+    let result = review(data, Some(&plan), "a").unwrap();
+    assert_eq!(result["fields"]["status"], "checked");
+    assert_eq!(result["fields"]["valid"], 4);
+    assert!(
+        !elzevir_app::import::sheet::mapping_targets()
+            .iter()
+            .any(|target| target == "Instance.catalog.oclc")
+    );
+}
+
+#[test]
 fn an_lccn_choice_takes_every_value_as_given_without_widening_sheet_profiles() {
     // A hyphenated LCCN, a modern one, one with a revision note and plain
     // text: the destination checks none of them (Paulo, 2026-12-18).
