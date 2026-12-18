@@ -838,7 +838,7 @@ fn received_line(data: &Path, vendor: VendorId) {
     store
         .change_invoices(
             receiver,
-            InvoiceCommand::Receive(LineReceipt {
+            InvoiceCommand::Receive(Box::new(LineReceipt {
                 line: LineId(1),
                 line_version: 1,
                 invoice: InvoiceId(1),
@@ -853,7 +853,8 @@ fn received_line(data: &Path, vendor: VendorId) {
                 rounding: PriceRounding::Exact,
                 items: Vec::new(),
                 item_status: elzevir_domain::acquisitions::receipt::ItemStatusChange::Available,
-            }),
+                made: elzevir_app::order_line_items::OrderItems::Unchecked,
+            })),
         )
         .unwrap();
 }
@@ -1188,4 +1189,85 @@ fn the_receipt_form_ticks_the_items_that_came() {
     let form = get(address, &receiver, &form_path);
     assert!(body(&form).contains("name=\"item\" value=\"22\" checked"));
     assert!(!body(&form).contains("value=\"21\""));
+}
+
+#[test]
+fn the_receipt_form_makes_the_items_of_a_basket_that_makes_them_on_receiving() {
+    let data = tempfile::tempdir().unwrap();
+    let vendor = library(data.path());
+    received_line(data.path(), vendor);
+    rusqlite::Connection::open(data.path().join("elzevir.db"))
+        .unwrap()
+        .execute_batch(
+            "INSERT OR IGNORE INTO branches (id, name) VALUES (1, 'Central');
+             INSERT OR IGNORE INTO circulation_policies (id, name) VALUES (1, 'Empréstimo');
+             UPDATE baskets SET items_made = 'receiving' WHERE id = 1;",
+        )
+        .unwrap();
+    let (_server, address) = start(data.path());
+    let form_path = format!("{LIST}/1/receber/1");
+    let receiver = sign_in(address, "recebe");
+    let form = get(address, &receiver, &form_path);
+    assert_status(&form, 200);
+    let shown = body(&form);
+    assert!(shown.contains("Items made now"), "{shown}");
+    assert!(shown.contains("name=\"item_branch\""), "{shown}");
+    let token = csrf(shown);
+    let fields = |branch: &str| {
+        vec![
+            ("csrf", token.clone()),
+            ("versao_linha", "2".to_owned()),
+            ("versao_nota", "1".to_owned()),
+            ("exemplares", "2".to_owned()),
+            ("dia", "2027-01-09".to_owned()),
+            ("fundo", "1".to_owned()),
+            ("preco", "10".to_owned()),
+            ("imposto", "0".to_owned()),
+            ("reposicao", "20".to_owned()),
+            ("item_branch", branch.to_owned()),
+            ("item_policy", "1".to_owned()),
+            ("item_call_number", "869.3 R".to_owned()),
+            ("item_barcode", "R100".to_owned()),
+        ]
+    };
+    let posted = |fields: Vec<(&'static str, String)>| {
+        let borrowed: Vec<(&str, &str)> = fields
+            .iter()
+            .map(|(name, value)| (*name, value.as_str()))
+            .collect();
+        post(address, &receiver, &form_path, &borrowed)
+    };
+    let no_branch = posted(fields(""));
+    assert_status(&no_branch, 422);
+    assert!(body(&no_branch).contains("choose at least their library"));
+    assert!(
+        body(&no_branch).contains("value=\"869.3 R\""),
+        "the fields stay"
+    );
+
+    let done = posted(fields("1"));
+    assert_status(&done, 303);
+    let items: Vec<(String, i64, Option<i64>, Option<String>)> =
+        rusqlite::Connection::open(data.path().join("elzevir.db"))
+            .unwrap()
+            .prepare(
+                "SELECT i.barcode, i.not_for_loan, i.price_cents, i.acquired_on
+                 FROM items i JOIN order_line_items o ON o.item_id = i.id ORDER BY i.id",
+            )
+            .unwrap()
+            .query_map([], |row| {
+                Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?))
+            })
+            .unwrap()
+            .collect::<Result<_, _>>()
+            .unwrap();
+    let made = |barcode: &str| {
+        (
+            barcode.to_owned(),
+            0,
+            Some(1_000),
+            Some("2027-01-09".to_owned()),
+        )
+    };
+    assert_eq!(items, [made("R100"), made("R101")]);
 }

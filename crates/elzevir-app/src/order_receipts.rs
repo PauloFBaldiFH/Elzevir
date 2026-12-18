@@ -25,6 +25,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::baskets::BasketId;
 use crate::invoices::{InvoiceChangeRefusal, InvoiceId};
+use crate::order_line_items::OrderItems;
 use crate::order_lines::LineId;
 
 /// Most characters of a line's internal note (orders.md, item 10).
@@ -83,6 +84,11 @@ pub struct LineReceipt {
     /// `[acquisitions] received_item_status` (item 16).
     #[serde(default = "available")]
     pub item_status: ItemStatusChange,
+    /// The Items made now, when the basket makes them on receiving (item 17): one per
+    /// copy received, each with these fields. [`OrderItems::Unchecked`], the default,
+    /// makes none and checks nothing.
+    #[serde(default)]
+    pub made: OrderItems,
 }
 
 /// The default of `[acquisitions] received_item_status`.
@@ -215,6 +221,8 @@ pub fn invoice_line_totals(lines: &[InvoiceLine], rounding: PriceRounding) -> Ba
 /// (items 11 and 19; Koha: `parcel.pl`, "Pending orders").
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct AwaitingLine {
+    /// When its basket makes Items, none for the library's moment (item 17).
+    pub items_made: Option<elzevir_domain::acquisitions::basket::ItemsMade>,
     /// The line.
     pub line: LineId,
     /// Its version, which the receipt form sends back.

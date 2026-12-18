@@ -5,7 +5,7 @@
 
 use askama::Template;
 
-use crate::{BasketChoice, BasketFact, BasketTotalsView, FundGroup, I18n, Notice};
+use crate::{BasketChoice, BasketFact, BasketTotalsView, FundGroup, I18n, Notice, OrderLineItems};
 
 /// The filters of the invoice list, as typed.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -335,6 +335,9 @@ pub struct StaffReceipt<'a> {
     pub note: String,
     /// The line's Items still on order, ticked when they came (receiving item 16).
     pub items: Vec<BasketChoice>,
+    /// The fields of the Items made on receiving, when the basket makes them then
+    /// (receiving item 17).
+    pub made: Option<OrderLineItems>,
     /// The field a refusal names, or empty.
     pub refused_field: String,
 }

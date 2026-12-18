@@ -11,13 +11,16 @@ use elzevir_app::invoices::{InvoiceChangeRefusal, InvoiceId, InvoiceOutput};
 use elzevir_app::order_lines::LineId;
 use std::collections::BTreeSet;
 
-use elzevir_app::order_line_items::ON_ORDER;
+use elzevir_app::commands::WriteRefusal;
+use elzevir_app::order_line_items::{ItemsRefusal, LineCopies, ON_ORDER, OrderItems};
+use elzevir_app::order_lines::LineChangeRefusal;
 use elzevir_app::order_receipts::{
     LineReceipt, MAX_RECEIPT_NOTE, ReceiptPrice, Received, ticked_items,
 };
 use elzevir_app::staff::StaffId;
 use elzevir_app::vendors::VendorId;
 use elzevir_domain::acquisitions::amount::Amount;
+use elzevir_domain::acquisitions::basket::ItemsMade;
 use elzevir_domain::acquisitions::currency::{CurrencyCode, ExchangeRate};
 use elzevir_domain::acquisitions::fund::FundId;
 use elzevir_domain::acquisitions::order_line::LineStatus;
@@ -33,6 +36,7 @@ use rusqlite::{Connection, OptionalExtension, params};
 
 use crate::catalog::record_changed;
 use crate::invoices::{Checked, refused, storage};
+use crate::order_line_items::make_received;
 use crate::{CommandFailed, WriteTx};
 
 /// What a receipt reads of the line, its basket and its vendor.
@@ -51,6 +55,8 @@ struct Line {
     /// The tax rate on receiving a receipt left on the line, if any.
     receiving_rate: Option<TaxRate>,
     invoice_includes_tax: bool,
+    /// When the basket makes its Items, none for the library's moment.
+    items_made: Option<ItemsMade>,
 }
 
 /// The price kept and the invoice price with its currency, empty for the active one.
@@ -85,6 +91,7 @@ pub(crate) fn receive(tx: &WriteTx<'_>, receipt: &LineReceipt) -> Checked<Invoic
     }
     let on_order = items_on_order(connection, receipt.line).map_err(storage)?;
     let ticked = ticked_items(&on_order, &receipt.items, receipt.copies).map_err(refused)?;
+    let made = made_now(&line, &receipt.made)?;
     let priced = priced(connection, receipt, &line)?;
     let split = match shape {
         ReceiptShape::InFull => {
@@ -100,9 +107,13 @@ pub(crate) fn receive(tx: &WriteTx<'_>, receipt: &LineReceipt) -> Checked<Invoic
         )?),
     };
     let received = split.unwrap_or(receipt.line);
+    if let (Some(copies), Some(instance)) = (made, line.instance) {
+        make_received(connection, received, instance, copies, receipt.copies)
+            .map_err(items_refused)?;
+    }
     receive_items(tx, receipt, &priced, received, &ticked)?;
     if let Some(instance) = line.instance
-        && !on_order.is_empty()
+        && (!on_order.is_empty() || made.is_some())
     {
         record_changed(tx, instance).map_err(CommandFailed::from)?;
     }
@@ -118,7 +129,7 @@ fn read_line(connection: &Connection, id: LineId) -> Checked<Line> {
             "SELECT l.row_version, l.instance_id, b.vendor_id, l.fund_id, l.status, l.quantity, l.received,
                  b.standing, l.estimated_tax_included, l.estimated_tax_excluded,
                  l.unit_tax_excluded, l.tax_rate, r.tax_rate,
-                 coalesce(p.invoice_includes_tax, 1)
+                 coalesce(p.invoice_includes_tax, 1), b.items_made
              FROM order_lines l
              JOIN baskets b ON b.id = l.basket_id
              LEFT JOIN vendor_purchasing p ON p.vendor_id = b.vendor_id
@@ -161,6 +172,10 @@ fn read_line(connection: &Connection, id: LineId) -> Checked<Line> {
                     ordering_rate: rate(11)?.ok_or_else(|| conversion(11, &"no tax rate"))?,
                     receiving_rate: rate(12)?,
                     invoice_includes_tax: row.get(13)?,
+                    items_made: row
+                        .get::<_, Option<String>>(14)?
+                        .as_deref()
+                        .and_then(ItemsMade::from_name),
                 })
             },
         )
@@ -348,6 +363,39 @@ fn split(
         .map_err(storage)?;
     keep_receipt(connection, child, receipt, priced)?;
     Ok(child)
+}
+
+/// The fields of the Items a receipt makes (item 17): `made`'s copies when the line's
+/// basket, or else the library, makes Items on receiving. Fields given when it does not,
+/// or none when it does, are refused; [`OrderItems::Unchecked`] makes none.
+fn made_now<'a>(line: &Line, made: &'a OrderItems) -> Checked<Option<&'a LineCopies>> {
+    let (library, copies) = match made {
+        OrderItems::Unchecked => return Ok(None),
+        OrderItems::Checked { library, copies } => (*library, copies.as_ref()),
+        // A file's copies come only with the line ordered.
+        OrderItems::File { .. } => {
+            return Err(refused(InvoiceChangeRefusal::Items(ItemsRefusal::NotNow)));
+        }
+    };
+    match (
+        line.items_made.unwrap_or(library) == ItemsMade::Receiving,
+        copies,
+    ) {
+        (true, Some(copies)) => Ok(Some(copies)),
+        (true, None) => Err(refused(InvoiceChangeRefusal::Items(ItemsRefusal::Missing))),
+        (false, Some(_)) => Err(refused(InvoiceChangeRefusal::Items(ItemsRefusal::NotNow))),
+        (false, None) => Ok(None),
+    }
+}
+
+/// The Items' refusal, as the receipt's.
+fn items_refused(failed: CommandFailed<WriteRefusal>) -> CommandFailed<WriteRefusal> {
+    match failed {
+        CommandFailed::Rejected(WriteRefusal::OrderLines(LineChangeRefusal::Items(refusal))) => {
+            refused(InvoiceChangeRefusal::Items(refusal))
+        }
+        other => other,
+    }
 }
 
 /// The Items of `line` still on order, by Item (item 16).

@@ -10,6 +10,7 @@ use elzevir_app::order_lines::LineId;
 use elzevir_app::order_receipts::{AwaitingLine, InvoiceLine, OrderedItem, ReceiptCount};
 use elzevir_app::vendors::VendorId;
 use elzevir_domain::acquisitions::amount::Amount;
+use elzevir_domain::acquisitions::basket::ItemsMade;
 use elzevir_domain::acquisitions::currency::CurrencyCode;
 use elzevir_domain::acquisitions::fund::FundId;
 use elzevir_domain::acquisitions::order_price::Taxed;
@@ -108,7 +109,7 @@ pub(crate) fn awaiting_lines(
                 (SELECT value FROM instance_identifiers
                  WHERE instance_id = i.id AND kind = ?2 ORDER BY position LIMIT 1),
                 f.code, l.quantity, l.received, l.estimated_tax_included,
-                l.estimated_tax_excluded, b.standing
+                l.estimated_tax_excluded, b.standing, b.items_made
          FROM order_lines l
          JOIN baskets b ON b.id = l.basket_id
          JOIN funds f ON f.id = l.fund_id
@@ -142,6 +143,10 @@ pub(crate) fn awaiting_lines(
                         excluded: amount(11)?,
                     },
                     standing: row.get(12)?,
+                    items_made: row
+                        .get::<_, Option<String>>(13)?
+                        .as_deref()
+                        .and_then(ItemsMade::from_name),
                 })
             },
         )?
