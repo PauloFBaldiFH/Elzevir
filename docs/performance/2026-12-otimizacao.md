@@ -668,6 +668,93 @@ broad count is 3 ms (6%) slower after; these runs neither show nor rule out that
 The narrow count did not move. Memory and CPU per request under load were not measured
 for this change: it allocates nothing per request (it reuses the block's buffers).
 
+## Step 5: an htmx answer that does only its own work
+
+Before: an HTMX request to `/search` swaps in the result list alone, yet the server did
+all the work of the whole page for it: it counted every facet, built the advanced search
+panel, read the code lists from the database and looked up the library pages in a second
+blocking task. The answer with the list cost as much CPU as the page.
+
+After: the answer with the list counts no facet and builds no panel; its HTML is the
+list of the whole page, byte for byte. The code lists are read once for each state of
+the database. The library pages are looked up in the search's own blocking task. And a
+search with completed words compiles each word's pattern once instead of once per field,
+which makes every search cheaper, the whole page and the live count included.
+
+How:
+
+- `search` in `crates/elzevir-web/src/opac.rs` skips `index.facets` and the panel when
+  the request has `HX-Request`. The list still gets its chips, the "Clear" address and
+  the page links, which need no count. The test
+  `the_list_alone_is_the_page_s_list_and_counts_no_facet` compares the two answers.
+- `codes()` of the store keeps the lists with SQLite's `PRAGMA data_version`, read from
+  one connection that never writes (`ReadPool::data_version`,
+  `crates/elzevir-store/src/versioned.rs`). The number changes on every commit of any
+  connection or process, so no write path has to remember to invalidate; a commit that
+  does not touch the lists costs one read of them.
+- `LibraryPagesLookup::find` in `crates/elzevir-web/src/contents_shown.rs` runs inside
+  the search's `spawn_blocking`.
+- Stack samples of the server under the htmx load, after the three changes above, had
+  87 of 142 busy samples inside `RegexQuery::from_pattern`: the search completes each
+  word (Koha's behaviour), and the pattern `word.*` was compiled again for each of the
+  ten fields it is looked up in. `exact_in` in `crates/elzevir-search/src/fields.rs`
+  compiles it once and shares the automaton. `tantivy-fst` 0.5, the crate that holds it,
+  was already in the tree through Tantivy and is now named as a dependency of
+  `elzevir-search`.
+
+### Before and after
+
+`scripts/perf/load.py`, 10 seconds per round, one fresh server per build, the builds
+measured one after the other on the same day. CPU is per request. "Without counts" is the
+build with the first three changes only, measured at 20 000 records.
+
+| Catalog | Scenario | Clients | p50 before | p50 after | p95 before | p95 after | CPU before | without counts | CPU after | Requests/s before | after |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| 20 000 | broad search, whole page | 1 | 11.4 ms | 6.6 ms | 15.1 ms | 8.3 ms | 11.7 ms | 11.4 ms | 7.2 ms | 85 | 149 |
+| 20 000 | broad search, whole page | 30 | 88.5 ms | 56.1 ms | 105.0 ms | 67.6 ms | 10.2 ms | 10.8 ms | 6.3 ms | 334 | 529 |
+| 20 000 | broad search, htmx | 1 | 12.2 ms | 2.7 ms | 14.7 ms | 3.5 ms | 12.4 ms | 4.6 ms | 2.6 ms | 82 | 355 |
+| 20 000 | broad search, htmx | 30 | 99.5 ms | 20.3 ms | 115.4 ms | 26.6 ms | 11.8 ms | 4.3 ms | 2.3 ms | 300 | 1438 |
+| 20 000 | live count | 1 | 7.0 ms | 4.7 ms | 9.1 ms | 6.1 ms | 7.3 ms | 7.1 ms | 5.1 ms | 140 | 205 |
+| 20 000 | live count | 30 | 58.1 ms | 40.3 ms | 72.8 ms | 49.1 ms | 6.8 ms | 6.5 ms | 4.6 ms | 506 | 742 |
+| 20 000 | narrow search | 1 | 12.8 ms | 4.2 ms | 26.6 ms | 6.6 ms | 14.6 ms | 12.9 ms | 4.2 ms | 65 | 229 |
+| 20 000 | narrow search | 30 | 108.8 ms | 29.0 ms | 138.2 ms | 36.6 ms | 13.6 ms | 12.7 ms | 3.2 ms | 271 | 1025 |
+| 1 000 000 | broad search, whole page | 1 | 83.0 ms | 78.5 ms | 96.9 ms | 94.3 ms | 217.8 ms | | 216.4 ms | 12 | 13 |
+| 1 000 000 | broad search, whole page | 30 | 1.40 s | 1.45 s | 1.64 s | 1.58 s | 189.5 ms | | 194.1 ms | 21 | 20 |
+| 1 000 000 | broad search, htmx | 1 | 82.6 ms | 12.4 ms | 99.3 ms | 15.2 ms | 217.8 ms | | 35.5 ms | 12 | 84 |
+| 1 000 000 | broad search, htmx | 30 | 1.62 s | 277.9 ms | 1.77 s | 311.8 ms | 210.0 ms | | 36.1 ms | 19 | 109 |
+| 1 000 000 | live count | 1 | 69.8 ms | 66.0 ms | 81.8 ms | 77.4 ms | 185.7 ms | | 179.1 ms | 14 | 15 |
+| 1 000 000 | live count | 30 | 1.29 s | 1.41 s | 1.42 s | 1.51 s | 169.4 ms | | 183.4 ms | 23 | 21 |
+| 1 000 000 | narrow search | 1 | 20.6 ms | 12.8 ms | 34.7 ms | 20.7 ms | 32.8 ms | | 26.7 ms | 47 | 75 |
+| 1 000 000 | narrow search | 30 | 263.8 ms | 188.3 ms | 334.1 ms | 225.5 ms | 33.4 ms | | 24.3 ms | 112 | 157 |
+
+A second run of the build before, at 20 000 records and after the run of the build
+after, gave 13.4 ms (whole page) and 12.4 ms (htmx) of CPU with one client, so the
+difference is not the order of the runs. The highest resident memory of each round moved
+by less than 30 MB in either direction between the builds (182 to 245 MB at 20 000
+records, 506 to 606 MB at a million); memory 30 seconds after the load was not measured
+again, since nothing in this step holds memory beyond one copy of the code lists.
+The build measured predates one change that clippy asked for, the panel of
+`OpacResults` as one enum in place of a flag and an option; it renders the same HTML.
+
+### Against the plan's target
+
+The target is an htmx answer that costs at most a third of the whole page's CPU.
+
+- A million records: 35.5 ms against 216.4 ms, 16%. Met.
+- 20 000 records: 2.6 ms against 7.2 ms, 36% with one client and 37% with 30. Just
+  short, because the same change made the whole page 38% cheaper. Against the whole page
+  as it was before the step (11.7 ms), the htmx answer is 22%.
+
+At a million records the whole page and the live count did not move: the facet count is
+nearly all of their cost there, and one compiled pattern less is lost in it.
+
+### Not covered
+
+- The staff listing's code lists use the same kept copy, but its cost was not measured;
+  step 7 takes its baseline.
+- The counts of the whole page for a repeated search are step 6.
+- Nothing here was measured on the real catalog.
+
 ## Left out
 
 - **A smaller table of numbered values** (step 2). The texts could live in one buffer
