@@ -4,6 +4,7 @@
 Select several outgoing relationship kinds in the Work, Instance and Item editors without entering numeric codes. Keep the paired Work filter single-valued.
 
 ## Done
+43fa94777 opened #1175. The old browser suite with the proposed keyboard flow failed on the list still showing a single select. The specification now describes the list behavior.
 Checked #1162 and the catalog, named operand control, membership limits and English browser suite. Only unrelated locale keys overlap #1165 and #1172.
 
 ## Next

@@ -491,8 +491,17 @@ and `inventory_v2`. Changing from another ID domain resets the list to
 
 To find translations without specifying the original, choose **Work has
 any selected relationship kind** in the Work, Instance or Item editor.
-Choose one name to replace the list, or enter comma-separated relationship
-codes. For example, the following query selects translations and adaptations
+Tab from the codes to the named checkboxes. Press Space to select or
+remove a kind. The first kind replaces a lone `:value`, as in other
+membership pickers. Select the parameter after a kind to include both.
+Clearing the last choice leaves an empty list to complete before running.
+Each toggle keeps focus and takes one undo step.
+
+The comma-separated field stays editable. Toggling a name preserves other
+codes, including unrecognized integers. Removing a kind removes every
+occurrence of its code, including zero-padded forms. At the list limit
+staff can still remove a choice. The server checks the combined budget
+across filters. The following query selects translations and adaptations
 regardless of their destination.
 
 ```sql
