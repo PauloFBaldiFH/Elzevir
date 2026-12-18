@@ -1,0 +1,25 @@
+# Restore on first use
+
+## Goal
+
+Guide a personal operator from an empty default destination to the existing stopped restore page. No automatic service start or replacement.
+
+## Done
+
+Checked main at cada29fb8. The restore worker requires an existing database, configuration and lock. The current inspection only offers ordinary setup. Checked #241 for overlap. Its launcher and administrator changes are independent.
+
+## Next
+
+Add bilingual tests and a disposable terminal exercise, implement the route, run the panel and workspace checks and remove this file.
+
+## Decisions
+
+Reuse initialization, reinspection and the existing restore review. Keep managed and incomplete installations out of this route.
+
+## Dead ends
+
+Do not bypass the lock or synthesize a temporary password.
+
+## How to check
+
+Run cargo test --locked -p elzevir-panel and the first-use and restore terminal checks. Verify that cancellation is harmless, that the new library stays stopped, and that only a separate confirmation can replace it.
