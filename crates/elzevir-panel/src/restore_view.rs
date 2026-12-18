@@ -158,7 +158,12 @@ pub(super) fn draw(ui: &mut Controls<'_, '_>, area: Rect, panel: &Panel, obs: Op
                 ops.and_then(|o| o.result),
             ))
         },
-        |v| m.values("restore-authenticated", &[("value", text(&v.file))]),
+        |v| {
+            let label = m.values("restore-authenticated", &[("value", String::new())]);
+            let used = u16::try_from(ratatui::text::Line::from(label).width()).unwrap_or(u16::MAX);
+            let file = crate::restore_paths::label(&v.file, r.width.saturating_sub(used));
+            m.values("restore-authenticated", &[("value", file)])
+        },
     );
     line(ui.f, row(r, 2, 1), status, theme::TEXT, true);
     ui.buttons(

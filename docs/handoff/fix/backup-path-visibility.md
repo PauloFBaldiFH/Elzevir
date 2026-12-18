@@ -10,9 +10,11 @@ Inspected the current forms, restore workflow, picker and receipt view. No overl
 
 Two failing tests reproduce the missing suffix in an actual folder with similar files and the validated source line with a double-width name.
 
+Added a shared, sanitized display label using Ratatui grapheme boundaries and cell widths. The initial version clipped the managed ID on one existing test. It now gives priority to the managed filename. All 85 panel tests and the panel Clippy checks pass.
+
 ## Next
 
-Implement cell-aware display and verify with disposable files.
+Verify with disposable files and run workspace checks. Remove this handoff before marking ready.
 
 ## Decisions
 

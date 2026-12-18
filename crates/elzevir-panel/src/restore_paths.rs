@@ -6,6 +6,58 @@ use std::{
     time::{Duration, Instant},
 };
 
+/// Abbreviate only the display label. Keep both ends on grapheme boundaries,
+/// favoring the filename or final folder component over the shared prefix.
+pub(super) fn label(value: &str, width: u16) -> String {
+    use ratatui::{style::Style, text::Span};
+    let clean = crate::dashboard::safe_text(value, usize::MAX);
+    let span = Span::raw(clean.as_str());
+    let width = usize::from(width);
+    if span.width() <= width {
+        return clean;
+    }
+    if width <= 3 {
+        return ".".repeat(width);
+    }
+    let available = width - 3;
+    let mut prefix = (available / 4).min(12);
+    if let Some((_, name)) = clean.rsplit_once(['/', '\\']) {
+        let cells = Span::raw(name).width();
+        // Never trade a managed archive ID for more of its parent directory.
+        if cells <= available || crate::BackupFormat::parse_filename(name).is_some() {
+            prefix = prefix.min(available.saturating_sub(cells));
+        }
+    }
+    let symbols: Vec<_> = span
+        .styled_graphemes(Style::default())
+        .map(|g| g.symbol)
+        .collect();
+    let mut used = 0;
+    let mut result = String::new();
+    for &symbol in &symbols {
+        let cells = Span::raw(symbol).width();
+        if used + cells > prefix {
+            break;
+        }
+        result.push_str(symbol);
+        used += cells;
+    }
+    result.push_str("...");
+    let mut start = symbols.len();
+    for &symbol in symbols.iter().rev() {
+        let cells = Span::raw(symbol).width();
+        if used + cells > available {
+            break;
+        }
+        start -= 1;
+        used += cells;
+    }
+    for symbol in symbols.iter().skip(start) {
+        result.push_str(symbol);
+    }
+    result
+}
+
 pub(super) fn single(value: &str) -> bool {
     !value.is_empty() && value.chars().count() <= 512 && !value.chars().any(char::is_control)
 }
@@ -150,6 +202,20 @@ impl Probe {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn labels_fit_cells_without_splitting_graphemes_or_showing_controls() {
+        use ratatui::text::Line;
+        let path = format!("C:\\{}\\e\u{301}東京.zst", "a".repeat(600));
+        assert_eq!(label("São José", 8), "São José");
+        assert_eq!(label("a\u{202e}\n.zst", 8), "a.zst");
+        assert!(label(&path, 24).ends_with("e\u{301}東京.zst"));
+        for width in 0..=80 {
+            let shown = label(&path, width);
+            assert!(Line::from(shown.as_str()).width() <= usize::from(width));
+            assert!(!shown.contains("...\u{301}"));
+        }
+    }
+
     #[test]
     fn dragging_one_file_or_multiple_items() {
         let dir = tempfile::tempdir().unwrap();

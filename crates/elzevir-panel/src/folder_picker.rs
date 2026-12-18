@@ -305,21 +305,14 @@ impl Picker {
             )],
         );
         ui.scene.add(path, Action::Field(1));
-        let shown = format!(
-            "{} {}",
-            if self.focus == 1 { ">" } else { "" },
-            text(&self.path)
-        );
-        let width = ratatui::text::Line::from(shown.as_str()).width();
-        let offset = if self.focus == 1 {
-            width.saturating_sub(usize::from(path.width))
-        } else {
-            0
-        };
+        let prefix = if self.focus == 1 { "> " } else { " " };
+        let width = path
+            .width
+            .saturating_sub(if self.focus == 1 { 2 } else { 1 });
+        let shown = crate::restore_paths::label(&self.path, width);
         ui.f.render_widget(
-            ratatui::widgets::Paragraph::new(shown)
-                .style(ratatui::style::Style::new().fg(theme::TEXT))
-                .scroll((0, u16::try_from(offset).unwrap_or(u16::MAX))),
+            ratatui::widgets::Paragraph::new(format!("{prefix}{shown}"))
+                .style(ratatui::style::Style::new().fg(theme::TEXT)),
             path,
         );
     }
@@ -381,18 +374,15 @@ impl Picker {
             .take(capacity)
             .zip(0u16..)
         {
+            let selected = i == self.selected && self.focus == 0;
+            let marker = if selected { "> " } else { "" };
+            // The button can add its own two-cell focus or press marker.
+            let width = r.width.saturating_sub(if selected { 4 } else { 2 });
+            let shown = crate::restore_paths::label(name, width);
             Button::new(
-                format!(
-                    "{}{}",
-                    if i == self.selected && self.focus == 0 {
-                        "> "
-                    } else {
-                        ""
-                    },
-                    text(name)
-                ),
+                format!("{marker}{shown}"),
                 Action::PickerEntry(i),
-                if i == self.selected && self.focus == 0 {
+                if selected {
                     Variant::Primary
                 } else {
                     Variant::Secondary
