@@ -2765,7 +2765,7 @@ async fn an_approved_draft_fills_the_new_family_and_is_stored_only_on_create() {
     );
 }
 
-/// One made-up authority source, `Nomes`, that finds one person.
+/// A made-up authority source, `Nomes`.
 struct Authorities;
 
 impl AuthoritySource for Authorities {
@@ -2789,6 +2789,9 @@ impl AuthoritySource for Authorities {
         query: &AuthorityQuery,
         _: u32,
     ) -> Option<SourceResult<AuthorityDraft>> {
+        if query.name() == "Lia" && index == 0 {
+            return Some(authority_review::namesakes());
+        }
         (index == 0).then(|| SourceResult {
             source: "Nomes".to_owned(),
             outcome: SourceOutcome::Found {
@@ -2944,6 +2947,8 @@ async fn the_authority_form_links_the_approved_identifier() {
 
 #[path = "staff_catalog/advanced_search.rs"]
 mod advanced_search;
+#[path = "staff_catalog/authority_review.rs"]
+mod authority_review;
 #[path = "staff_catalog/authority_works.rs"]
 mod authority_works;
 #[path = "staff_catalog/card.rs"]

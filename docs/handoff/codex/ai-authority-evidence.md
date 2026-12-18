@@ -8,7 +8,7 @@ Checked #1151 merged at f91fe0bd and reviewed concurrent work. Only #1156,
 #1159 and #1160 touch the same resources, in unrelated Fluent sections.
 
 ## Next
-Specify and demonstrate a failing HTTP case, implement the page comparison
+Implement the page comparison
 and its presentation, then run the gates and remove this handoff.
 
 ## Decisions
@@ -21,3 +21,9 @@ None.
 ## How to check
 Run cargo test --locked -p elzevir-web --test staff_catalog authority
 and cargo test --locked -p elzevir-app --lib authority_sources.
+
+## Red check after 3f73bf92
+cargo test --locked -p elzevir-web --test staff_catalog authority_review
+failed as expected on the missing date review. Chromium with local SRU
+also confirmed the two different numbers looked the same. No overlap
+on elzevir.css or the new HTTP test file.
