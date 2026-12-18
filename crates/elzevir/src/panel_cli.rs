@@ -351,13 +351,8 @@ impl Collector {
             &mut result,
         );
         result.webdav_attempts = webdav_attempts(&view.jobs, &result);
+        observe_schedule(&self.directory, &view, &mut result);
         result.cloud_authorization_uri = view.authorization_uri;
-        result.keep = Some(view.policy.keep);
-        result.plan_attempts = Some(plan_attempts(&view.jobs));
-        result.daily = view
-            .policy
-            .daily
-            .map(|daily| format!("{:02}:{:02} {}", daily.hour, daily.minute, daily.time_zone));
         // Unreadable sessions leave the list empty; the rest of the panel stays usable.
         result.sessions = crate::admin::sessions(&info).ok();
         for job in view.jobs.iter().rev() {
@@ -949,6 +944,28 @@ fn job_time(at: &str) -> String {
         .map_or_else(|_| at.to_owned(), |t| t.strftime("%F %R UTC").to_string())
 }
 
+fn observe_schedule(
+    directory: &Path,
+    view: &crate::operations::View,
+    result: &mut elzevir_panel::Operations,
+) {
+    result.keep = Some(view.policy.keep);
+    result.plan_attempts = Some(plan_attempts(&view.jobs));
+    result.daily = view
+        .policy
+        .daily
+        .as_ref()
+        .map(|daily| format!("{:02}:{:02} {}", daily.hour, daily.minute, daily.time_zone));
+    result.next_daily = crate::operations::next_daily(directory, view, jiff::Timestamp::now());
+    // Queue order survives clock corrections. Uploads have separate outcomes.
+    result.last_local_request = view
+        .jobs
+        .iter()
+        .rev()
+        .find(|job| matches!(job.task, crate::operations::Task::Backup { .. }))
+        .map(|job| (job_time(&job.at), job_state(job.state)));
+}
+
 fn plan_attempts(
     jobs: &[crate::operations::Job],
 ) -> std::collections::BTreeMap<String, elzevir_panel::PlanAttempt> {
@@ -1314,6 +1331,76 @@ mod tests {
         let attempts = webdav_attempts(&jobs, &ops);
         assert_eq!(attempts[0].state, "dav-interrupted");
         assert_eq!(attempts[1].state, "dav-confirmed");
+    }
+
+    #[test]
+    fn schedule_forecast_needs_matching_history_and_keeps_local_results_separate() {
+        use crate::operations::{History, Job, State, Task, View};
+        use crate::operations_config::{Daily, Policy};
+        let root = tempfile::tempdir().unwrap();
+        let directory = root.path();
+        let path = directory.join("operations-history.json");
+        let job = |n: u8, state, task, at: &str| Job {
+            id: format!("{n:032x}"),
+            state,
+            task,
+            at: at.into(),
+            phase: None,
+            storage_failure: None,
+        };
+        let local = || Task::Backup {
+            options: elzevir_panel::BackupOptions::default(),
+        };
+        let view = View {
+            policy: Policy {
+                daily: Some(Daily {
+                    hour: 10,
+                    minute: 0,
+                    time_zone: "UTC".into(),
+                }),
+                ..Policy::default()
+            },
+            jobs: vec![
+                job(1, State::Completed, local(), "2026-12-17T10:15:00Z"),
+                job(2, State::Interrupted, local(), "2026-12-17T10:12:00Z"),
+                job(
+                    3,
+                    State::Completed,
+                    Task::ScheduledWebdav {
+                        archive: format!("{:032x}", 1),
+                        binding: "b".repeat(64),
+                    },
+                    "2026-12-17T10:30:00Z",
+                ),
+            ],
+            authorization_uri: None,
+        };
+        let mut result = elzevir_panel::Operations::default();
+        observe_schedule(directory, &view, &mut result);
+        assert_eq!(
+            result.last_local_request,
+            Some(("2026-12-17 10:12 UTC".into(), "op-interrupted"))
+        );
+        let now = "2026-12-17T10:30:00Z".parse().unwrap();
+        let next = || crate::operations::next_daily(directory, &view, now);
+        assert!(next().is_none());
+        let mut history = History {
+            jobs: view.jobs.clone(),
+            last_daily: Some("2026-12-17".parse().unwrap()),
+            ..History::default()
+        };
+        std::fs::write(&path, serde_json::to_vec(&history).unwrap()).unwrap();
+        assert_eq!(
+            next(),
+            Some(elzevir_panel::DailyRun::At(
+                "2026-12-18T10:00".parse().unwrap()
+            ))
+        );
+        history.jobs.pop();
+        std::fs::write(&path, serde_json::to_vec(&history).unwrap()).unwrap();
+        assert!(next().is_none());
+        std::fs::write(&path, b"unreadable").unwrap();
+        assert!(next().is_none());
     }
 
     #[test]
