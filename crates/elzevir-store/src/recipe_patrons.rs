@@ -12,7 +12,9 @@ use elzevir_app::{
         joint_catalog::Checkpoint,
         recipe::{
             patron_rows::{PatronReason, ProjectedPatron},
-            patron_write::{PAGE_ROWS, PatronOutcome, PatronPage, PatronPageReview, projection},
+            patron_write::{
+                CURSOR_SUFFIX, PAGE_ROWS, PatronOutcome, PatronPage, PatronPageReview, projection,
+            },
         },
     },
     patrons::PatronOutput,
@@ -140,6 +142,52 @@ fn observe(
     ))
     .map_err(|_| UNAVAILABLE)?;
     Ok((outcomes, stamp))
+}
+
+/// Whether `actor` may rehearse, review and write a recipe's patron member
+/// (point 10): on a set captured for patrons when `mixed` is false.
+/// # Errors
+/// When the store cannot be read.
+pub fn recipe_patron_access(path: &Path, actor: i64, mixed: bool) -> Result<bool, String> {
+    ReadPool::open(path, NonZeroUsize::MIN)
+        .map_err(|_| UNAVAILABLE)?
+        .read(|c| allowed(c, actor, mixed).map_err(|_| UNAVAILABLE.to_owned()))
+}
+
+/// The data rows of the patron member already written for set `batch` and,
+/// on a mixed set, those of its catalog subject, whose pages come first
+/// (point 9).
+/// # Errors
+/// Refuses an actor without the permissions of point 10 and a patron cursor
+/// kept for another recipe.
+pub fn recipe_patron_cursor(
+    path: &Path,
+    actor: i64,
+    mixed: bool,
+    (batch, selection): (&str, &str),
+) -> Result<(usize, Option<usize>), String> {
+    ReadPool::open(path, NonZeroUsize::MIN)
+        .map_err(|_| UNAVAILABLE)?
+        .read(|c| {
+            if !allowed(c, actor, mixed).map_err(|_| UNAVAILABLE)? {
+                return Err("inaccessible batch".into());
+            }
+            let patrons =
+                crate::joint_catalog::cursor(c, &format!("{batch}{CURSOR_SUFFIX}"), selection)?;
+            if !mixed {
+                return Ok((patrons, None));
+            }
+            let catalog: Option<i64> = c
+                .query_row(
+                    "SELECT committed FROM import_catalog_cursors WHERE batch=?1",
+                    [batch],
+                    |row| row.get(0),
+                )
+                .optional()
+                .map_err(|_| UNAVAILABLE)?;
+            let catalog = usize::try_from(catalog.unwrap_or(0)).map_err(|_| UNAVAILABLE)?;
+            Ok((patrons, Some(catalog)))
+        })
 }
 
 /// Reviews one page of the patron member in a single read snapshot.

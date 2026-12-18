@@ -8,6 +8,7 @@ mod expiry;
 mod library;
 mod movements;
 mod ordering;
+mod recipe_patrons;
 mod recipe_write;
 mod registration;
 
@@ -25,7 +26,9 @@ use elzevir_app::import::batches::{
 };
 use elzevir_app::import::containers::{self, Selected};
 use elzevir_app::import::edits::{Recipe, RenderReport};
+use elzevir_app::import::independent::Class;
 use elzevir_app::import::preview::PreviewError;
+use elzevir_app::import::recipe::Document;
 use elzevir_app::import::sheet::{self, PreparedTable, SheetError, TableSettings};
 use elzevir_app::import::table::{Delimiter, TableReader};
 use elzevir_app::import::{
@@ -61,6 +64,12 @@ impl BatchPort for WebImports {
             | BatchCommand::ClassView(_, c)
             | BatchCommand::ClassCancel(_, c, _) => Some(*c),
             BatchCommand::Register(_, _, plan, _) => Some(plan.class()),
+            BatchCommand::PatronRecipe(..) => Some(Class::Patrons),
+            BatchCommand::PatronWrite(_, _, request)
+                if matches!(request.document, Document::Patrons(_)) =>
+            {
+                Some(Class::Patrons)
+            }
             _ => None,
         };
         if requested.is_some_and(|class| !actor.can(class.permission())) {
@@ -121,7 +130,9 @@ pub(crate) fn execute(
                 | BatchCommand::RegisterBoth(..)
                 | BatchCommand::Movements(..)
                 | BatchCommand::RecipeWrite(..)
-        ))
+        )
+        || matches!(&command, BatchCommand::PatronWrite(_, _, request)
+            if matches!(request.document, Document::Catalog(_))))
         && (!mixed_access
             || !elzevir_store::can_review_mixed_import(&data_dir.join("elzevir.db"), operator)
                 .map_err(|e| BatchError::Unavailable(e.to_string()))?)
@@ -209,6 +220,9 @@ fn execute_batch(
             let batch = load_revision(&id, revision)?;
             recipe_write::run(data_dir, operator, live, batches, batch, &request)
         }
+        command @ (BatchCommand::PatronRecipe(..) | BatchCommand::PatronWrite(..)) => {
+            patron_command(data_dir, operator, live, batches, mixed_access, command)
+        }
         BatchCommand::StoredRecipe(id) => stored_recipe(&batches, &load(&id)?),
         BatchCommand::Relations(id, revision, selection, from) => {
             let batch = load_revision(&id, revision)?;
@@ -278,6 +292,58 @@ fn rehearse_recipe(
         .map_err(BatchError::Invalid)
 }
 
+/// Rehearses a recipe's patron member, or reviews or writes its next page.
+fn patron_command(
+    data_dir: &Path,
+    operator: u64,
+    live: LiveStore<'_>,
+    batches: Batches,
+    mixed_access: bool,
+    command: BatchCommand,
+) -> Result<BatchReply, BatchError> {
+    let patron_set =
+        |id: &str, revision| current_batch(class_batch(&batches, id, Class::Patrons)?, revision);
+    match command {
+        BatchCommand::PatronRecipe(id, revision, recipe) => {
+            let batch = patron_set(&id, revision)?;
+            // The command line has no session, so the store decides before
+            // the patron member is read (point 10).
+            let actor = i64::try_from(operator)
+                .map_err(|_| BatchError::Invalid("invalid operator".into()))?;
+            if !elzevir_store::recipe_patron_access(&data_dir.join("elzevir.db"), actor, false)
+                .map_err(BatchError::Unavailable)?
+            {
+                return Err(BatchError::Missing("inaccessible batch".into()));
+            }
+            rehearse_patron_recipe(batches, batch, *recipe)
+        }
+        BatchCommand::PatronWrite(id, revision, request) => {
+            // A set captured for patrons needs the patrons permission only;
+            // a mixed set needs the source inventory permission (point 10).
+            let batch = match request.document {
+                Document::Patrons(_) => patron_set(&id, revision)?,
+                Document::Catalog(_) => {
+                    current_batch(load_for_access(&batches, &id, mixed_access)?, revision)?
+                }
+            };
+            recipe_patrons::run(data_dir, operator, live, batches, batch, &request)
+        }
+        _ => Err(BatchError::Missing("inaccessible batch".into())),
+    }
+}
+
+/// Rehearses a recipe with patrons only against a set captured for patrons.
+fn rehearse_patron_recipe(
+    batches: Batches,
+    batch: Batch,
+    recipe: elzevir_app::import::recipe::PatronRecipe,
+) -> Result<BatchReply, BatchError> {
+    batches
+        .rehearse_patron_recipe(batch, recipe)
+        .map(BatchReply::PatronRecipe)
+        .map_err(BatchError::Invalid)
+}
+
 /// The recipe last rehearsed against a catalog batch.
 fn stored_recipe(batches: &Batches, batch: &Batch) -> Result<BatchReply, BatchError> {
     if batch.class.is_some() {
@@ -323,7 +389,7 @@ fn stage_sources(
     batches: &Batches,
     origin: String,
     inputs: elzevir_app::import::batches::SourceInputs,
-    class: Option<elzevir_app::import::independent::Class>,
+    class: Option<Class>,
     mixed_access: bool,
 ) -> Result<BatchReply, BatchError> {
     if class.is_none() {
@@ -353,11 +419,7 @@ fn archive_set(
     Ok(view(batches, child, None))
 }
 
-fn class_batch(
-    batches: &Batches,
-    id: &str,
-    class: elzevir_app::import::independent::Class,
-) -> Result<Batch, BatchError> {
+fn class_batch(batches: &Batches, id: &str, class: Class) -> Result<Batch, BatchError> {
     let batch = batches.load(id).map_err(BatchError::Missing)?;
     if batch.class != Some(class) {
         return Err(BatchError::Missing("inaccessible batch".into()));
@@ -1037,10 +1099,7 @@ fn native_detail(refusal: &CatalogRefusal) -> Option<(usize, String)> {
     }
 }
 
-fn class_list(
-    batches: &Batches,
-    class: elzevir_app::import::independent::Class,
-) -> Result<BatchReply, BatchError> {
+fn class_list(batches: &Batches, class: Class) -> Result<BatchReply, BatchError> {
     let mut owned = batches.list().map_err(BatchError::Unavailable)?;
     owned.retain(|b| b.class == Some(class));
     Ok(BatchReply::List(owned))

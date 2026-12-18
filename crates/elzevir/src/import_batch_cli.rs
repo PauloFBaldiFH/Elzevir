@@ -324,9 +324,24 @@ struct RecipeArgs {
     /// Review the next page the recipe writes to the catalog.
     #[arg(long)]
     write: bool,
+    /// Review the next page the recipe's patron member writes instead; a
+    /// recipe with patrons only always writes patrons.
+    #[arg(long, requires = "write", conflicts_with_all = ["create_anyway", "without_barcode"])]
+    patrons: bool,
     /// Confirm the reviewed page with the stamp its review printed.
     #[arg(long, requires = "write")]
     approve: Option<String>,
+    #[command(flatten)]
+    catalog: CatalogPage,
+    id: String,
+    revision: u64,
+    /// Recipe file, `elzevir-import` version 1 to 4.
+    recipe: PathBuf,
+}
+
+/// The choices a catalog page takes and a patron page refuses.
+#[derive(Args)]
+struct CatalogPage {
     /// Identifier that matches rows to stored records; the default is ISBN
     /// when mapped, then ISSN, then none.
     #[arg(
@@ -343,10 +358,15 @@ struct RecipeArgs {
     /// stamp covers this choice, so `--approve` repeats it.
     #[arg(long, requires = "write")]
     without_barcode: bool,
-    id: String,
-    revision: u64,
-    /// Recipe file, `elzevir-import` version 1 or 2.
-    recipe: PathBuf,
+}
+
+impl CatalogPage {
+    /// Whether no catalog-only option was given.
+    fn is_default(&self) -> bool {
+        matches!(self.matching, RecipeMatch::Default)
+            && !self.create_anyway
+            && !self.without_barcode
+    }
 }
 
 /// Matching a recipe page can use.
@@ -360,10 +380,38 @@ enum RecipeMatch {
 
 impl RecipeArgs {
     fn command(self) -> Result<(Owner, BatchCommand), String> {
+        use elzevir_app::import::recipe::Document;
+        use elzevir_app::import::recipe::patron_write::PatronWriteRequest;
         use elzevir_app::import::recipe::write::{Matching, OnMatch, WriteRequest};
         let bytes = crate::import_batches::read_manifest_bytes(open_path(&self.recipe)?)?;
-        let recipe =
-            elzevir_app::import::recipe::Recipe::parse(&bytes).map_err(|e| e.to_string())?;
+        let document = Document::parse(&bytes).map_err(|e| e.to_string())?;
+        let recipe = match document {
+            Document::Patrons(recipe) if !self.write => {
+                return Ok((
+                    self.owner,
+                    BatchCommand::PatronRecipe(self.id, self.revision, Box::new(recipe)),
+                ));
+            }
+            document @ Document::Patrons(_) => Err(document),
+            document @ Document::Catalog(_) if self.patrons => Err(document),
+            Document::Catalog(recipe) => Ok(recipe),
+        };
+        let recipe = match recipe {
+            Ok(recipe) => recipe,
+            Err(document) => {
+                if !self.catalog.is_default() {
+                    return Err("patron pages take no catalog matching option".into());
+                }
+                let request = PatronWriteRequest {
+                    document,
+                    approval: self.approve,
+                };
+                return Ok((
+                    self.owner,
+                    BatchCommand::PatronWrite(self.id, self.revision, Box::new(request)),
+                ));
+            }
+        };
         if !self.write {
             return Ok((
                 self.owner,
@@ -372,19 +420,19 @@ impl RecipeArgs {
         }
         let request = WriteRequest {
             recipe,
-            matching: match self.matching {
+            matching: match self.catalog.matching {
                 RecipeMatch::Default => Matching::Default,
                 RecipeMatch::Isbn => Matching::Isbn,
                 RecipeMatch::Issn => Matching::Issn,
                 RecipeMatch::None => Matching::None,
             },
-            on_match: if self.create_anyway {
+            on_match: if self.catalog.create_anyway {
                 OnMatch::Create
             } else {
                 OnMatch::Keep
             },
             approval: self.approve,
-            allow_missing_barcode: self.without_barcode,
+            allow_missing_barcode: self.catalog.without_barcode,
         };
         Ok((
             self.owner,
@@ -487,6 +535,12 @@ fn print_reply(reply: BatchReply) -> Result<(), String> {
             serde_json::to_writer(std::io::stdout().lock(), &review).map_err(|e| e.to_string())
         }
         BatchReply::RecipeWrite(review) => {
+            serde_json::to_writer(std::io::stdout().lock(), &review).map_err(|e| e.to_string())
+        }
+        BatchReply::PatronRecipe(review) => {
+            serde_json::to_writer(std::io::stdout().lock(), &review).map_err(|e| e.to_string())
+        }
+        BatchReply::PatronWrite(review) => {
             serde_json::to_writer(std::io::stdout().lock(), &review).map_err(|e| e.to_string())
         }
         BatchReply::StoredRecipe(bytes) => {
