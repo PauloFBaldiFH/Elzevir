@@ -1430,13 +1430,14 @@ fn work_link_index_upgrade_is_atomic_and_preserves_repeated_links() {
     assert_eq!(crate::digest::database(&db).unwrap(), original);
     check_foreign_keys(&db, 206).unwrap();
 
-    // A kind-only lookup has no target to use as the leading index column.
     migrate_range(&mut db, 206, 207, false).unwrap();
+    // A kind-only lookup has no target to use as the leading index column.
+    migrate_range(&mut db, 207, 208, false).unwrap();
     assert_eq!(columns(&db, "work_relations_by_kind"), ["work_id", "kind"]);
     assert_eq!(
         columns(&db, "work_relations_by_related"),
         ["related_work_id", "work_id", "kind"]
     );
     assert_eq!(crate::digest::database(&db).unwrap(), original);
-    check_foreign_keys(&db, 207).unwrap();
+    check_foreign_keys(&db, 208).unwrap();
 }

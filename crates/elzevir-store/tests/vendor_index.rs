@@ -12,9 +12,10 @@ use std::num::NonZeroUsize;
 use std::sync::Mutex;
 
 use elzevir_app::acquisition_search::{
-    AcquisitionBatch, AcquisitionIndex, VendorDocument, index_acquisitions_until,
+    AcquisitionBatch, AcquisitionIndex, LineQuery, VendorDocument, index_acquisitions_until,
 };
 use elzevir_app::commands::{StaffCommand, WriteCommand, WriteOutput};
+use elzevir_app::order_lines::LineId;
 use elzevir_app::purchase_suggestions::SuggestionId;
 use elzevir_app::search::SearchError;
 use elzevir_app::staff::{Permission, StaffId};
@@ -55,6 +56,10 @@ impl AcquisitionIndex for KeptIndex {
     }
 
     fn find_vendors(&self, _: &str, _: bool) -> Result<Vec<VendorId>, SearchError> {
+        Ok(Vec::new())
+    }
+
+    fn find_lines(&self, _: &LineQuery) -> Result<Vec<LineId>, SearchError> {
         Ok(Vec::new())
     }
 }
