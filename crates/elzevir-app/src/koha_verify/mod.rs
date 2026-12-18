@@ -20,6 +20,7 @@ mod calendar;
 mod circulation;
 mod currencies;
 mod invoices;
+mod orders;
 mod routing_lists;
 mod rules;
 mod serial_issues;
@@ -35,6 +36,9 @@ pub use budgets::{FoundFund, budgets, funds};
 pub use circulation::{FoundHold, FoundLoan, HoldState};
 pub use currencies::currencies;
 pub use invoices::{FoundAdjustment, FoundInvoice, adjustments, invoices};
+pub use orders::{
+    FoundBasket, FoundGroup, FoundLine, OrderCause, OrderPart, basket_groups, baskets, order_lines,
+};
 pub use routing_lists::routing_lists;
 pub use serial_issues::{
     FoundHistory, FoundIssue, alerts, histories, issue_items, issues, serial_permissions,
@@ -93,6 +97,12 @@ pub struct Footprint {
     pub vendors: BTreeMap<String, elzevir_domain::acquisitions::vendor::Vendor>,
     /// The vendors' contracts, by `contractnumber`.
     pub contracts: BTreeMap<String, FoundContract>,
+    /// The basket groups, by Koha's `id` (orders.md, item 27).
+    pub basket_groups: BTreeMap<String, FoundGroup>,
+    /// The baskets, by `basketno`.
+    pub baskets: BTreeMap<String, FoundBasket>,
+    /// The order lines, by `ordernumber`.
+    pub order_lines: BTreeMap<String, FoundLine>,
     /// The invoices, by `invoiceid` (receiving.md, item 21).
     pub invoices: BTreeMap<String, FoundInvoice>,
     /// The invoices' adjustments, by `adjustment_id`.
@@ -200,6 +210,12 @@ pub enum Table {
     Vendors,
     /// `aqcontract`, by `contractnumber`.
     Contracts,
+    /// `aqbasketgroups`, by `id`.
+    BasketGroups,
+    /// `aqbasket`, by `basketno`.
+    Baskets,
+    /// `aqorders`, by `ordernumber`, with their Items.
+    OrderLines,
     /// `aqinvoices`, by `invoiceid` (receiving.md, item 21).
     Invoices,
     /// `aqinvoice_adjustments`, by `adjustment_id`.
@@ -277,6 +293,9 @@ pub enum Cause {
     ContractWithoutDays,
     /// The contract's, invoice's or adjustment's vendor did not come.
     VendorLeftOut,
+    /// A basket group, basket or order line the switch leaves out, or whose vendor,
+    /// basket, record, fund or currency is not in the Elzevir (orders.md, item 27).
+    Order(OrderCause),
     /// The invoice or adjustment cannot come as it is, or its invoice did not come
     /// (receiving.md, item 21).
     Invoice(crate::koha_migration::InvoiceLeftOut),
@@ -379,6 +398,9 @@ pub fn verify(
         funds(plan, found),
         vendors(plan, found),
         contracts(plan, found),
+        basket_groups(plan, found),
+        baskets(plan, found),
+        order_lines(plan, found),
         invoices(plan, found),
         adjustments(plan, found),
         frequencies(plan, found),
