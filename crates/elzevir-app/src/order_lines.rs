@@ -326,6 +326,10 @@ pub enum LineChangeRefusal {
     /// `subscriptionCurrentlyOnOrder`).
     #[error("the subscription is already on order")]
     SubscriptionOnOrder,
+    /// The subscription is bought through another vendor than the basket's (item 25;
+    /// Koha: `newordersubscription.tt`, "Cannot be ordered").
+    #[error("the subscription is bought through another vendor")]
+    SubscriptionOtherVendor,
 }
 
 impl LineChangeRefusal {
@@ -362,6 +366,7 @@ impl LineChangeRefusal {
             Self::UnknownSubscription(_) => "order-line-error-unknown-subscription",
             Self::SubscriptionOtherRecord => "order-line-error-subscription-record",
             Self::SubscriptionOnOrder => "order-line-error-subscription-on-order",
+            Self::SubscriptionOtherVendor => "order-line-error-subscription-vendor",
         }
     }
 }
