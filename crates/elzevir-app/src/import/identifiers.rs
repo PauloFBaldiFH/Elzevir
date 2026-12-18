@@ -11,11 +11,14 @@ pub(super) enum Scheme {
     Issn,
     /// Bare digital object identifier.
     Doi,
+    /// Printed music number, stored as the source gives it (Paulo,
+    /// 2026-12-18). [`Self::recognize`] never returns it.
+    Ismn,
 }
 
 impl Scheme {
     /// Order candidates consistently even when their first occurrence changes.
-    pub(super) const ALL: [Self; 3] = [Self::Isbn, Self::Issn, Self::Doi];
+    pub(super) const ALL: [Self; 4] = [Self::Isbn, Self::Issn, Self::Doi, Self::Ismn];
 
     /// The qualified destination in a private description plan.
     pub(super) fn target(self) -> &'static str {
@@ -23,6 +26,7 @@ impl Scheme {
             Self::Isbn => "Instance.catalog.isbn",
             Self::Issn => "Instance.catalog.issn",
             Self::Doi => "Instance.catalog.doi",
+            Self::Ismn => "Instance.catalog.ismn",
         }
     }
 
@@ -37,7 +41,14 @@ impl Scheme {
             Self::Isbn => IdentifierKind::Isbn,
             Self::Issn => IdentifierKind::Issn,
             Self::Doi => IdentifierKind::Doi,
+            Self::Ismn => IdentifierKind::Ismn,
         }
+    }
+
+    /// Whether a description may write the whole trimmed cell under this
+    /// scheme. ISMN takes any value; the others must read as themselves.
+    pub(super) fn admits(self, text: &str) -> bool {
+        self == Self::Ismn || Self::recognize(text).is_some_and(|(found, _)| found == self)
     }
 
     /// Recognize the whole trimmed cell. The comparison key stays out of the draft.

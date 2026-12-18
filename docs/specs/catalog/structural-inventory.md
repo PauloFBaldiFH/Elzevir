@@ -682,3 +682,35 @@ values score 1450 and three ISMN-13 values without a heading score 1564,
 so the hypothesis reports `passes_threshold`; ten-character values alone
 need at least five. Passing changes nothing else until ISMN becomes a
 destination.
+
+### Definition `identifiers-5`
+
+Definition `identifiers-5` keeps every weight, threshold, veto and
+personal-data rule of `identifiers-4` and makes ISMN a destination.
+Paulo decided on 2026-12-18 that a stored ISMN is kept as the source gives
+it, without a check, so the destination accepts any value
+([import recipe](import-recipe.md#document)). The detector still checks
+values, because it only weighs how likely the column is to hold ISMNs.
+
+- A label that `ismn` names, by the heading rule of `identifiers-4`, sets
+  `header_target` to `Instance.catalog.ismn`. The header thesaurus is not
+  used, so its version does not change.
+- `valid_ismns` counts the cells that read as a valid ISMN-13 or as a
+  valid ten-character ISMN. A column with at least one is offered
+  `Instance.catalog.ismn` as a candidate, after the header target and
+  in the order ISBN, ISSN, DOI, ISMN.
+- The assessment follows the other schemes. The column is `likely` when
+  ISMN is its only candidate, no other column claims it, at least half of
+  the rows are filled, every filled cell is a valid ISMN and the ISMN
+  hypothesis passes the threshold. A column whose label names ISMN and
+  holds no valid ISMN is `incompatible`. Like `incompatible` for the other
+  schemes, that is a warning: the operator can still map the column.
+- A 979-0 value still refutes ISBN, so a column of music numbers under an
+  ISBN heading is `incompatible` and is offered ISMN as a second
+  candidate.
+- `Scheme::recognize` never reads a cell as ISMN. A 979-0 value in an ISBN
+  column keeps the domain ISBN rule (B-02, domain side), which this
+  definition does not change.
+
+A recipe drafted under `identifiers-4` is refused as made by another engine
+and has to be drafted again.

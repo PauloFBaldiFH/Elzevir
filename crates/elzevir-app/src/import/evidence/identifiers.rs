@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Combine whole-cell identifier evidence with heading and table evidence.
-//! ISBN, ISSN, DOI and ISMN follow the weighted contract of ADR 0013; ISMN
-//! is evidence only (definition `identifiers-4`).
+//! ISBN, ISSN, DOI and ISMN follow the weighted contract of ADR 0013
+//! (definition `identifiers-5`).
 use super::detectors::{
     Contribution, DISTINCT_CAP, DOI_SYNTAX, HEADING, Hypothesis, INVALID_CHECK_DIGIT, ISBN10,
     ISBN13, ISMN_PREFIX, ISMN10, ISMN13, ISSN_COMPACT, ISSN_HYPHENATED, ISSN_PLACEHOLDER,
@@ -25,7 +25,8 @@ impl Accumulator {
             return;
         };
         let (examples, count) = match scheme {
-            Scheme::Isbn => return,
+            // ISBNs were counted above; recognition never yields ISMN.
+            Scheme::Isbn | Scheme::Ismn => return,
             Scheme::Issn => {
                 c.valid_issns += 1;
                 if text.contains('-') {
@@ -78,6 +79,7 @@ impl Accumulator {
     fn observe_ismn(&mut self, text: &str) {
         match ismn::read(text) {
             Some(Reading::Valid { key, thirteen }) => {
+                self.column.valid_ismns += 1;
                 remember(&mut self.ismn_values, &key, thirteen);
             }
             Some(Reading::Invalid(spelling)) if self.invalid_ismns.len() < DISTINCT_CAP => {
@@ -155,9 +157,8 @@ impl Accumulator {
             ),
         ];
         let music_thirteen = flagged(&self.ismn_values);
-        // ISMN is reported after the offered schemes and never proposed.
         let ismn_features = vec![
-            weighed(HEADING.name, usize::from(self.ismn_heading), HEADING.weight),
+            weighed(HEADING.name, heading(Scheme::Ismn), HEADING.weight),
             weighed(ISMN13.name, music_thirteen, ISMN13.weight),
             weighed(
                 ISMN10.name,
@@ -170,14 +171,14 @@ impl Accumulator {
                 INVALID_CHECK_DIGIT.weight,
             ),
         ];
-        let hypotheses = hypotheses
+        for (scheme, features) in hypotheses
             .into_iter()
-            .map(|(scheme, features)| (scheme.target(), features))
-            .chain([(ismn::TARGET, ismn_features)]);
-        for (target, features) in hypotheses {
+            .chain([(Scheme::Ismn, ismn_features)])
+        {
             let features: Vec<Contribution> = features.into_iter().flatten().collect();
             if !features.is_empty() {
-                c.hypotheses.push(Hypothesis::new(target, features));
+                c.hypotheses
+                    .push(Hypothesis::new(scheme.target(), features));
             }
         }
         c
@@ -247,6 +248,7 @@ impl Column {
             Scheme::Isbn => self.valid_isbns,
             Scheme::Issn => self.valid_issns,
             Scheme::Doi => self.doi_patterns,
+            Scheme::Ismn => self.valid_ismns,
         }
     }
 

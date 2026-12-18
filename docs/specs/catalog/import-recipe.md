@@ -33,7 +33,7 @@ this order:
   "version": 1,
   "engine": {
     "evidence": 4,
-    "detectors": "identifiers-4",
+    "detectors": "identifiers-5",
     "keys": 3,
     "thesaurus": 1,
     "ontology_sha256": "…"
@@ -96,8 +96,15 @@ this order:
 Targets are the description targets with a native Work or Instance
 interpretation (`sheet::description_targets`). They include
 `Instance.catalog.issn` and `Instance.catalog.doi`, which become executable
-with this format (B-08). Item and Hub targets are refused in version 1. A
-target other than `preserve`, `ignore` or `pending` appears at most once.
+with this format (B-08), and `Instance.catalog.ismn` (step 4o). Item and
+Hub targets are refused in version 1. A target other than `preserve`,
+`ignore` or `pending` appears at most once.
+
+An ISSN, DOI or ISBN value must read as that identifier or the row is
+refused. An ISMN value is written as the source gives it, after the
+column's `trim` and `null` settings, with no check digit, prefix or form
+check and no change of spelling (Paulo, 2026-12-18). Search finds it by
+that spelling. ISMN is never a matching rule.
 
 Version 2 (step 4n) adds Items. A version 2 recipe is a version 1 recipe
 with `"version": 2` and one of:
