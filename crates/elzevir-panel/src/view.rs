@@ -91,6 +91,7 @@ pub(crate) fn block(title: String, ascii: bool) -> Block<'static> {
         .border_set(border)
         .style(theme::surface())
         .border_style(Style::new().fg(theme::BORDER))
+        .title_style(Style::new().fg(theme::TEXT))
         .title(title)
 }
 

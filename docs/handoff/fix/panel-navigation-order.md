@@ -16,7 +16,7 @@ The selected baskets and restore timing checks (0546c248, 244b8529) passed. The 
 
 ## Next
 
-Test default heading colors, fix the shared block and repeat the RGB and workspace checks before marking ready again.
+The regression test in 60b7d16f reproduced the frame color. The shared block now uses the normal text foreground for titles. All 80 panel tests pass. Repeat the RGB and workspace checks before marking ready again.
 
 ## Decisions
 
