@@ -36,3 +36,7 @@ All 45 elzevir-ai tests and all-targets Clippy passed with the updated
 validator and diagnostic formatting. Both protocol simulations preserve
 usage on refusal. Next verify the workspace, fuzz harness and operator
 guidance before submitting the final branch.
+
+## Documentation after e6af39fef
+Updated operator recovery and the consumer review. The existing fuzz
+target is running with synthetic inputs. Complete nextest and all gates.
