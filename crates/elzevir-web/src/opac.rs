@@ -27,7 +27,7 @@ use elzevir_domain::catalog::{InstanceId, NoteKind, WorkId};
 use elzevir_web_templates::{
     ActiveFilter, AdvancedPanel, CoverLink, DigitalFile, FacetLink, FamilyLine, HeadingsView, I18n,
     IconText, ItemLine, OpacHome, OpacNotFound, OpacRecord, OpacRecordBody, OpacResults,
-    RecentCard, ResultLine, url_encode,
+    RecentCard, ResultLine, ResultsPanel, url_encode,
 };
 
 use crate::catalog::family_line;
@@ -605,8 +605,13 @@ fn results_page<'a>(
             .as_ref()
             .map(|refined| refined.kept.clone())
             .unwrap_or_default(),
-        refinable: refinement.is_some(),
-        panel: refinement.and_then(|refined| refined.panel),
+        panel: match refinement {
+            None => ResultsPanel::Absent,
+            Some(Refinement { panel: None, .. }) => ResultsPanel::LeftOut,
+            Some(Refinement {
+                panel: Some(panel), ..
+            }) => ResultsPanel::Shown(Box::new(panel)),
+        },
         library_pages: Vec::new(),
         headings,
         suggestion: None,

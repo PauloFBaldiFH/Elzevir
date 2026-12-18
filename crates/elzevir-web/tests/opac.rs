@@ -245,9 +245,9 @@ async fn the_list_alone_is_the_page_s_list_and_counts_no_facet() {
     let hits: Vec<SearchHit> = (1..=45).map(|id| hit(id, "Livro")).collect();
     let app = app(Arc::new(catalog()), hits);
     let list_of = |html: &str| {
-        let start = html.find(r#"<section id="results""#).unwrap();
-        let end = start + html[start..].find("</section>").unwrap() + "</section>".len();
-        html[start..end].to_owned()
+        let (_, from_list) = html.split_once(r#"<section id="results""#).unwrap();
+        let (list, _) = from_list.split_once("</section>").unwrap();
+        format!(r#"<section id="results"{list}</section>"#)
     };
     for uri in [
         "/search?q=livro",
