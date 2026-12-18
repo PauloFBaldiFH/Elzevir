@@ -2195,3 +2195,32 @@ fn a_subscription_line_makes_no_items_and_is_the_only_one_on_order() {
     let kept = library.store.line(first).unwrap().unwrap();
     assert_eq!(kept.subscription, None);
 }
+
+#[test]
+fn a_subscription_lists_its_lines_newest_first() {
+    let library = library_with_subscriptions();
+    let ordering = || with_items(1, ItemsMade::Ordering, None);
+    let first = saved(add_for_subscription(&library, NOVEL, 1, ordering()));
+    library
+        .connection()
+        .execute(
+            "UPDATE order_lines SET received = quantity, status = 'complete' WHERE id = ?1",
+            [first.0],
+        )
+        .unwrap();
+    let second = saved(add_for_subscription(&library, NOVEL, 1, ordering()));
+    let paid = library.store.subscription_lines(SubscriptionId(1)).unwrap();
+    assert_eq!(
+        paid.iter()
+            .map(|paid| (paid.line.id, paid.basket_name.as_str()))
+            .collect::<Vec<_>>(),
+        [(second, "Livros 2027"), (first, "Livros 2027")]
+    );
+    assert!(
+        library
+            .store
+            .subscription_lines(SubscriptionId(2))
+            .unwrap()
+            .is_empty()
+    );
+}

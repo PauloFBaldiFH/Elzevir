@@ -345,6 +345,35 @@ pub struct StaffSubscription<'a> {
     /// while routing lists are on and for staff who may keep them (routing-lists.md,
     /// item 8).
     pub routing: Option<(String, String)>,
+    /// The order lines that pay for it, for staff who work with baskets
+    /// (docs/specs/acquisitions/orders.md, item 25).
+    pub orders: Vec<SubscriptionOrderRow>,
+}
+
+/// An order line that pays for a subscription, on its page (orders.md, item 25; Koha:
+/// the acquisition details of `subscription-detail.pl`).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SubscriptionOrderRow {
+    /// The line's page.
+    pub href: String,
+    /// The line's number.
+    pub number: i64,
+    /// Its basket's name.
+    pub basket: String,
+    /// Its basket's page.
+    pub basket_href: String,
+    /// The day it was created.
+    pub created: String,
+    /// Where it stands.
+    pub status: String,
+    /// The fund's code.
+    pub fund: String,
+    /// Copies ordered and received, as "received / ordered".
+    pub copies: String,
+    /// The line's cost without tax.
+    pub cost_excluded: String,
+    /// The line's cost with tax.
+    pub cost_included: String,
 }
 
 /// A warning that an open subscription is about to expire or has expired, on its page,

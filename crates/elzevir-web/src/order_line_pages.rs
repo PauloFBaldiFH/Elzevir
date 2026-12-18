@@ -124,7 +124,7 @@ pub(crate) fn lines_of(state: &AppState) -> Result<Arc<dyn OrderLines>, Box<Resp
 }
 
 /// The status as the page says it.
-fn status_text(t: &I18n, status: LineStatus) -> String {
+pub(crate) fn status_text(t: &I18n, status: LineStatus) -> String {
     t.get(&format!("order-line-status-{}", status.as_str()))
 }
 
