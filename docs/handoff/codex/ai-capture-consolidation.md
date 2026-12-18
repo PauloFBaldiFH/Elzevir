@@ -46,3 +46,18 @@ Next complete session, writer, workspace and CI validation.
 The early xtask checks passed. Clippy requested a duration in minutes.
 Keep the same one-minute deadline. Recheck all targets, session and
 writer tests and the complete workspace with nextest.
+
+## Integration after 0947e6cdd
+All 86 focused tests, workspace Clippy, formatting, cargo deny, xtask
+ci, i18n, Python, extractor checks and doc tests passed. Nextest ran
+4,504 tests on 11012d64. Only basket_groups_page failed because it
+counts the search radio in the header. #1202 and #1163 already address
+the assertion. Wait for the first integrated fix and rerun the test.
+Merged the acquisitions changes through d6a08c046 at 2f583e2de.
+Fresh offline and configured browser checks passed again in both
+languages. Recheck capture, writer and acquisitions tests.
+
+All 73 targeted integration checks on d6a08c046 and the workspace
+lint, policy, documentation and codegen checks passed. GitHub CI on
+0947e6cdd flagged exactly the basket assertion at line 354, matching
+the earlier local run. Revalidate after the dependency lands.
