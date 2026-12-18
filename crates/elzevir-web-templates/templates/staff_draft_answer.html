@@ -6,8 +6,11 @@
   <li class="draft">
     <div class="draft-text">
       <span class="draft-title">{{ draft.title }}</span>
-      {% if !draft.details.is_empty() %}<span class="draft-details">{{ draft.details }}</span>{% endif %}
+      {% if !draft.details.is_empty() %}<span class="draft-details{% if draft.authority.is_some() %} authority-details{% endif %}">{{ draft.details }}</span>{% endif %}
       {% if !draft.isbns.is_empty() %}<span class="draft-isbns">ISBN {{ draft.isbns }}</span>{% endif %}
+      {% if let Some(approval) = draft.authority %}
+      {% if !approval.review.is_empty() %}<span class="authority-review"><strong>{{ t.get("authority-review") }}</strong> {{ approval.review }}</span>{% endif %}
+      {% endif %}
     </div>
     {% if let Some(approval) = draft.authority %}
     <button type="button" data-action="authority-approve" data-kind="{{ approval.kind }}" data-heading="{{ approval.heading }}" data-subdivisions="{{ approval.subdivisions }}" data-identifier="{{ approval.identifier }}" data-source="{{ approval.source }}">{{ t.get("draft-approve") }}</button>

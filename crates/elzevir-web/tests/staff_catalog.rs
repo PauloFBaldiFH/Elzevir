@@ -2944,6 +2944,8 @@ async fn the_authority_form_links_the_approved_identifier() {
 
 #[path = "staff_catalog/advanced_search.rs"]
 mod advanced_search;
+#[path = "staff_catalog/authority_review.rs"]
+mod authority_review;
 #[path = "staff_catalog/authority_works.rs"]
 mod authority_works;
 #[path = "staff_catalog/card.rs"]

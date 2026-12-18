@@ -97,6 +97,14 @@ lookups, keeps position as a tie breaker and bounds the lookup of an absent
 kind to an index seek. The tradeoff is more index space and a one-time
 rebuild. Compare both layouts with the [Studio benchmark](../../crates/elzevir/benches/work_links.rs).
 
+A kind-only probe has no destination. The primary key can narrow the
+search to one Work but still has to visit all its positions on a miss.
+Keep a separate `(work_id, kind)` index for this case. It costs one extra
+entry per link on disk and on writes. The preview can then test each
+requested code with a seek even when many positions repeat. Compare
+`cover` with `cover and kind` in the same benchmark, for both a hit and a
+miss with one and 1,000 links per Work.
+
 ## Technical references
 
 - [Authorization during preparation](https://sqlite.org/c3ref/set_authorizer.html)

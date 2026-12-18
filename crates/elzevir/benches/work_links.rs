@@ -17,18 +17,19 @@ use tempfile::TempDir;
 
 const BY_TARGET: &str = "SELECT count(*) FROM works_v1 WHERE has_any_related_work(work_id,1001)";
 const BY_KIND: &str = "SELECT count(*) FROM works_v1 WHERE has_work_relation(work_id,1001,:value)";
+const ANY_TARGET: &str =
+    "SELECT count(*) FROM works_v1 WHERE has_any_relation_kind(work_id,:value)";
 
 fn catalog(directory: &TempDir, index: &str, copies: i64) -> ElzevirStore {
     let path = directory.path().join("catalog.db");
     let open = || ElzevirStore::open(&path, &StoreConfig::default(), ElzevirHandler).unwrap();
     open().shutdown().unwrap();
-    // Replace the index only in this offline synthetic catalog. Both layouts use
+    // Replace indexes only in this offline synthetic catalog. All layouts use
     // exactly the same 1,000 source Works and a target just outside the sample.
     {
         let db = Connection::open(&path).unwrap();
         db.execute_batch(
             "PRAGMA foreign_keys=ON;
-             DROP INDEX work_relations_by_related;
              WITH RECURSIVE seq(n) AS (VALUES(1) UNION ALL SELECT n+1 FROM seq WHERE n<1001)
              INSERT INTO works(id,title) SELECT n,'Synthetic' FROM seq;",
         )
@@ -60,12 +61,12 @@ fn main() {
         for (layout, index) in [
             (
                 "target",
-                "CREATE INDEX work_relations_by_related ON work_relations(related_work_id)",
+                "DROP INDEX work_relations_by_kind;
+                 DROP INDEX work_relations_by_related;
+                 CREATE INDEX work_relations_by_related ON work_relations(related_work_id)",
             ),
-            (
-                "cover",
-                "CREATE INDEX work_relations_by_related ON work_relations(related_work_id,work_id,kind)",
-            ),
+            ("cover", "DROP INDEX work_relations_by_kind"),
+            ("cover and kind", ""),
         ] {
             let directory = tempfile::tempdir().unwrap();
             let store = catalog(&directory, index, copies);
@@ -73,6 +74,8 @@ fn main() {
                 ("target alone", BY_TARGET, 0, 1000),
                 ("matching kind", BY_KIND, 1, 1000),
                 ("missing kind", BY_KIND, 3, 0),
+                ("any target hit", ANY_TARGET, 1, 1000),
+                ("any target miss", ANY_TARGET, 3, 0),
             ] {
                 let preview = || store.inventory_preview(sql, value).unwrap();
                 let result = preview();
