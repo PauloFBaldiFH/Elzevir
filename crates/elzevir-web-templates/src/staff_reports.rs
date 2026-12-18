@@ -302,9 +302,9 @@ impl SourceCounts {
                 "studio-related-with-items",
             ),
             "is_first" => (
-                "studio-language-chart",
-                "studio-language-subsequent",
-                "studio-language-first",
+                "studio-position-chart",
+                "studio-position-subsequent",
+                "studio-position-first",
             ),
             "has_assignments" => (
                 "studio-subject-chart",
