@@ -518,3 +518,11 @@ Roadmap step 4j moved key discovery to one pass with buckets on disk
 reader now finishes every case that version 1 refused, up to 64 tables of
 100,000 rows at five columns, with about 27 MiB of memory; past the budget
 it reports an incomplete result instead of refusing.
+
+## Holdout evaluation (step 4p)
+
+[holdout.md](holdout.md) freezes the engine at `4f3ac3ac7` with the key and
+detector versions, the conversion and scoring scripts, and the blind
+protocol. Its non-blind baseline on the synthetic SQLite, OpenBiblio and
+SLiMS samples proposes 1 of 50 true relations and no false one: integer
+surrogate keys leave most true references with competing parents.

@@ -1,0 +1,6 @@
+biblio_author.biblio_id	biblio.biblio_id
+biblio_author.author_id	mst_author.author_id
+biblio_topic.biblio_id	biblio.biblio_id
+biblio_topic.topic_id	mst_topic.topic_id
+item.biblio_id	biblio.biblio_id
+biblio.publisher_id	mst_publisher.publisher_id
