@@ -56,6 +56,7 @@ impl crate::ElzevirStore {
                 order_lines: crate::koha_order_lines::koha_order_lines(connection)?,
                 invoices: crate::koha_invoices::koha_invoices(connection)?,
                 adjustments: crate::koha_invoices::koha_adjustments(connection)?,
+                receipts: crate::koha_receipts::koha_receipts(connection)?,
                 frequencies: crate::koha_serials_verify::koha_frequencies(connection)?,
                 patterns: crate::koha_serials_verify::koha_patterns(connection)?,
                 subscriptions: crate::koha_serials_verify::koha_subscriptions(connection)?,

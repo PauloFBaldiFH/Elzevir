@@ -201,6 +201,8 @@ stable_enum! {
         Doi = 6,
         /// International Standard Music Number (MARC21 024, first indicator 2).
         Ismn = 7,
+        /// OCLC number (MARC21 035 with the `(OCoLC)` prefix), kept as written.
+        OclcNumber = 8,
     }
 }
 
@@ -216,6 +218,7 @@ impl IdentifierKind {
             Self::SystemControlNumber => "Local",
             Self::Doi => "Doi",
             Self::Ismn => "Ismn",
+            Self::OclcNumber => "OclcNumber",
         }
     }
 }

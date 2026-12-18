@@ -20,17 +20,21 @@ pub(super) enum Scheme {
     /// International Article Number (EAN-13), stored as the source gives it
     /// (Paulo, 2026-12-18). [`Self::recognize`] never returns it.
     Ean,
+    /// OCLC number, stored as the source gives it (Paulo, 2026-12-18).
+    /// [`Self::recognize`] never returns it.
+    Oclc,
 }
 
 impl Scheme {
     /// Order candidates consistently even when their first occurrence changes.
-    pub(super) const ALL: [Self; 6] = [
+    pub(super) const ALL: [Self; 7] = [
         Self::Isbn,
         Self::Issn,
         Self::Doi,
         Self::Ismn,
         Self::Lccn,
         Self::Ean,
+        Self::Oclc,
     ];
 
     /// The qualified destination in a private description plan.
@@ -42,6 +46,7 @@ impl Scheme {
             Self::Ismn => "Instance.catalog.ismn",
             Self::Lccn => "Instance.catalog.lccn",
             Self::Ean => "Instance.catalog.ean",
+            Self::Oclc => "Instance.catalog.oclc",
         }
     }
 
@@ -59,14 +64,15 @@ impl Scheme {
             Self::Ismn => IdentifierKind::Ismn,
             Self::Lccn => IdentifierKind::Lccn,
             Self::Ean => IdentifierKind::Ean,
+            Self::Oclc => IdentifierKind::OclcNumber,
         }
     }
 
     /// Whether a description may write the whole trimmed cell under this
-    /// scheme. ISMN, LCCN and EAN take any value; the others must read as
-    /// themselves.
+    /// scheme. ISMN, LCCN, EAN and OCLC take any value; the others must
+    /// read as themselves.
     pub(super) fn admits(self, text: &str) -> bool {
-        matches!(self, Self::Ismn | Self::Lccn | Self::Ean)
+        matches!(self, Self::Ismn | Self::Lccn | Self::Ean | Self::Oclc)
             || Self::recognize(text).is_some_and(|(found, _)| found == self)
     }
 

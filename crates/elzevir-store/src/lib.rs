@@ -143,6 +143,7 @@ mod koha_order_claims;
 mod koha_order_lines;
 mod koha_parity;
 mod koha_print_settings;
+mod koha_receipts;
 mod koha_rules;
 mod koha_staff;
 mod koha_statuses;

@@ -36,7 +36,7 @@ pub type RuleKey = (Option<String>, Option<String>, Option<String>, String);
 pub use budgets::{FoundFund, budgets, funds};
 pub use circulation::{FoundHold, FoundLoan, HoldState};
 pub use currencies::currencies;
-pub use invoices::{FoundAdjustment, FoundInvoice, adjustments, invoices};
+pub use invoices::{FoundAdjustment, FoundInvoice, FoundReceipt, adjustments, invoices, receipts};
 pub use order_claims::order_claims;
 pub use orders::{
     FoundBasket, FoundGroup, FoundLine, OrderCause, OrderPart, basket_groups, baskets, order_lines,
@@ -109,6 +109,9 @@ pub struct Footprint {
     pub invoices: BTreeMap<String, FoundInvoice>,
     /// The invoices' adjustments, by `adjustment_id`.
     pub adjustments: BTreeMap<String, FoundAdjustment>,
+    /// Each order line the switch brought, by `ordernumber`, with its receipt columns when
+    /// it has a receipt (receiving.md, item 21).
+    pub receipts: BTreeMap<String, Option<FoundReceipt>>,
     /// The serial frequencies, by Koha's `id` (item 20).
     pub frequencies: BTreeMap<String, FoundFrequency>,
     /// The numbering patterns, by Koha's `id` (item 21).
@@ -225,6 +228,8 @@ pub enum Table {
     Invoices,
     /// `aqinvoice_adjustments`, by `adjustment_id`.
     InvoiceAdjustments,
+    /// The receipt columns of `aqorders`, by `ordernumber`.
+    Receipts,
     /// `subscription_frequencies`, by `id`.
     Frequencies,
     /// `subscription_numberpatterns`, by `id`.
@@ -308,6 +313,8 @@ pub enum Cause {
     /// The invoice or adjustment cannot come as it is, or its invoice did not come
     /// (receiving.md, item 21).
     Invoice(crate::koha_migration::InvoiceLeftOut),
+    /// The receipt's order line did not come.
+    LineLeftOut,
     /// A serials row the switch leaves out, or whose record, branch, frequency or pattern
     /// is not in the Elzevir (items 20 to 22).
     Serial(SerialCause),
@@ -412,6 +419,7 @@ pub fn verify(
         order_lines(plan, found),
         invoices(plan, found),
         adjustments(plan, found),
+        receipts(plan, found),
         frequencies(plan, found),
         patterns(plan, found),
         subscriptions(plan, found),

@@ -72,6 +72,8 @@ pub struct KohaInvoiceRows {
     pub adjustments: Vec<KohaAdjustmentRow>,
     /// The `ADJ_REASON` values: code to description.
     pub reasons: BTreeMap<String, String>,
+    /// The receipt columns of `aqorders`, for the lines that have any.
+    pub receipts: Vec<KohaReceiptRow>,
 }
 
 /// A Koha adjustment, ready for the writer.
@@ -183,6 +185,7 @@ pub(super) fn read(tables: &BTreeMap<Table, Vec<Row>>, plan: &mut KohaPlan) {
         })
         .collect();
     read.adjustments.sort_by_key(|row| row.id);
+    receipts::read(tables, &mut read.receipts);
     for row in rows(Table::AuthorisedValues) {
         if text(row, "category").as_deref() != Some(ADJUSTMENT_REASON) {
             continue;
@@ -346,6 +349,10 @@ fn cut(text: &str, limit: usize, cuts: &mut usize) -> String {
         text.to_owned()
     }
 }
+
+mod receipts;
+
+pub use receipts::{KohaReceipt, KohaReceiptRow, RECEIPTS_PER_COMMAND, ReceiptsRead};
 
 #[cfg(test)]
 mod tests;
