@@ -1,0 +1,113 @@
+#!/usr/bin/env python3
+"""Reproduce three Elzevir checks from a clone with the pinned commit.
+
+Requires Python 3, Git, tar, Rust and Cargo. The visibility assertion is
+expected to fail on this revision. See passe-1-elzevir.md for interpretation.
+"""
+from pathlib import Path
+import os
+import subprocess
+import tempfile
+
+REV = "ef0d10274213c5e9cd7cd7b008643602997c1842"
+SQL_CHECK = r'''// SPDX-License-Identifier: GPL-3.0-or-later
+use elzevir_app::import::inspection::{read, Reader, Report};
+
+#[test]
+fn q7_raw_and_control() {
+    let raw = include_str!("../../../tools/schema-discovery/tramavelho-q7/input/dump.sql");
+    let mut removed = 0;
+    let mut control = String::new();
+    for line in raw.split_inclusive('\n') {
+        if line.starts_with("/*!40101 SET ") && line.trim_end().ends_with("*/;") {
+            removed += 1;
+        } else {
+            control.push_str(line);
+        }
+    }
+    assert_eq!(removed, 7);
+    for (label, input) in [("original",raw),("control",control.as_str())] {
+        match read(input.as_bytes(), Reader::SqlValues) {
+            Ok(Report::SqlValues{tables}) => {
+                assert_eq!(label,"control");
+                let rows: u64 = tables.values().map(|t| t.rows).sum();
+                println!("P1 Q7 {label}: tables={} rows={rows}",tables.len());
+                assert_eq!((tables.len(),rows), (9,7150));
+            }
+            Err(e) => {
+                println!("P1 Q7 {label}: {e}");
+                assert_eq!(label,"original");
+                assert!(e.contains("conditional SQL comment needs review"));
+            }
+            _ => panic!("Unexpected report type"),
+        }
+    }
+}
+'''
+OPAC_CHECK = r'''
+    let (s, html) = get(&app, "/search?q=anuario+estatistico");
+    let (direct, _) = get(&app, &format!("/record/{}", instance.0));
+    let link = format!(r#"class="result-title" href="/record/{}">Perfil - Anuário Estatístico</a>"#, instance.0);
+    let present = html.contains(&link);
+    println!("P1 OPAC {stage}: search={s}, same_title_and_link={present}, record={direct}");
+    assert_eq!(s, StatusCode::OK);
+'''
+def insert_checks(original):
+    first = '    assert!(clues().iter().any(|hit| hit.instance == instance));'
+    last = '    assert!(clues().iter().all(|hit| hit.instance != instance));'
+    assert original.count(first) == original.count(last) == 1
+    original = original.replace(first,first + OPAC_CHECK.replace("{stage}","before") +
+                                '\n    assert!(present && direct == StatusCode::OK);\n')
+    original = original.replace(last,last + OPAC_CHECK.replace("{stage}","pending") +
+                            '\n    let pending_ok = !present && direct == StatusCode::NOT_FOUND;\n')
+    pos = original.index('\n}', original.index(last))
+    return original[:pos] + OPAC_CHECK.replace("{stage}", "after") + '\n    assert!(!present && direct == StatusCode::NOT_FOUND);\n    assert!(pending_ok, "visibility before indexing");' + original[pos:]
+
+def bar_check(root):
+    new = root/"crates/elzevir/tests/p1_bar.rs"
+    assert not new.exists()
+    src = new.with_name("patrons.rs").read_text(encoding="utf-8")
+    anchor = '    let bar = request(address, "GET", "/equipe/barra?escopo=devolucao", &cir, "");'
+    assert src.count(anchor) == 1
+    extra = r'''
+    for scope in ["renovacao", "autoridades"] {
+        let selector = format!(r#"value="{scope}""#);
+        let input = bar.split_once(&selector).unwrap().1.split('>').next().unwrap();
+        let path = format!("/equipe/busca?escopo={scope}&q=0001");
+        let response = request(address, "GET", &path, &cir, "");
+        println!("P1 bar {scope}: disabled={}, {}", input.contains("disabled"), response.lines().next().unwrap());
+        assert!(input.contains("disabled"));
+        assert_status(&response, 404);
+    }
+'''
+    new.write_text(src.replace(anchor,anchor+extra),encoding="utf-8")
+    return subprocess.run(["cargo","test","--locked","-p","elzevir","--test","p1_bar",
+        "the_staff_header_offers_only_permitted_scopes_and_dispatches_the_search",
+        "--","--exact","--nocapture"],cwd=root).returncode
+
+def run(root):
+    app = root/"crates/elzevir-app/tests/p1_sql.rs"
+    opac = root/"crates/elzevir/tests/p1_opac.rs"
+    assert not app.exists() and not opac.exists()
+    app.write_text(SQL_CHECK,encoding="utf-8")
+    opac.write_text(insert_checks(opac.with_name("opac.rs").read_text(encoding="utf-8")),encoding="utf-8")
+    results=[]
+    for package, target, case in [
+        ("elzevir-app","p1_sql","q7_raw_and_control"),
+        ("elzevir","p1_opac","an_instance_hidden_from_the_opac_is_found_only_by_the_staff"),
+    ]:
+        args=["cargo","test","--locked","-p",package,"--test",target,case,"--","--exact","--nocapture"]
+        results.append(subprocess.run(args,cwd=root).returncode)
+    results.append(bar_check(root))
+    return int(any(results))
+
+if __name__=="__main__":
+    os.environ.setdefault("CARGO_PROFILE_DEV_DEBUG","0")
+    os.environ.setdefault("CARGO_BUILD_JOBS","4")
+    with tempfile.TemporaryDirectory() as folder:
+        root=Path(folder)
+        with subprocess.Popen(["git","archive",REV], stdout=subprocess.PIPE) as proc:
+            subprocess.run(["tar","-xf","-","-C",folder],stdin=proc.stdout,check=True)
+        if proc.returncode:
+            raise SystemExit(proc.returncode)
+        raise SystemExit(run(root))
