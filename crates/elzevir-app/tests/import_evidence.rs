@@ -16,7 +16,7 @@ fn opaque_fields_use_all_rows_without_exposing_the_header_or_values() {
     let report = inspect("columns-csv", data).unwrap();
     assert_eq!(report["rows"], 3);
     assert_eq!(report["version"], 4);
-    assert_eq!(report["detectors"], "identifiers-6");
+    assert_eq!(report["detectors"], "identifiers-7");
     let columns = &report["columns"];
     assert_eq!(columns[0]["candidates"], json!(["Instance.catalog.isbn"]));
     assert_eq!(columns[0]["assessment"], "likely");
@@ -509,7 +509,7 @@ fn an_ismn_heading_names_the_destination_whatever_its_values() {
     // one ISBN, under a heading that names ISMN.
     let data = "I.S.M.N.\tx\n979-0-060-11561-5\t1\nM-060-11561-5\t2\nm 0001 2345 8\t3\nM-060-11561-4\t4\n9780306406157\t5\n";
     let report = inspect("columns-tsv", data).unwrap();
-    assert_eq!(report["detectors"], "identifiers-6");
+    assert_eq!(report["detectors"], "identifiers-7");
     let c = &report["columns"][0];
     let ismn = c["hypotheses"]
         .as_array()
@@ -557,7 +557,7 @@ fn an_lccn_heading_proposes_the_destination_and_values_alone_never_do() {
     assert_eq!(c["valid_lccns"], 6);
     assert_eq!(c["candidates"], json!(["Instance.catalog.lccn"]));
     // Ten digits also read as a failing ISBN; that hypothesis comes first.
-    let lccn = lccn_hypothesis(c).unwrap();
+    let lccn = hypothesis(c, "Instance.catalog.lccn").unwrap();
     assert_eq!(
         lccn["features"],
         json!([
@@ -574,7 +574,7 @@ fn an_lccn_heading_proposes_the_destination_and_values_alone_never_do() {
     // Three hyphenated values fall short; plain digits carry no weight.
     let short = "lccn\n79-12345\n85-000002\n63-2345\n2001000002\n";
     let c = &inspect("columns-tsv", short).unwrap()["columns"][0];
-    let lccn = lccn_hypothesis(c).unwrap();
+    let lccn = hypothesis(c, "Instance.catalog.lccn").unwrap();
     assert_eq!(lccn["score"], -425 + 549 + 3 * 232);
     assert_eq!(lccn["passes_threshold"], false);
     assert_eq!(c["assessment"], "ambiguous");
@@ -583,7 +583,7 @@ fn an_lccn_heading_proposes_the_destination_and_values_alone_never_do() {
     let c = &inspect("columns-tsv", &data.replacen("L.C.C.N.", "x", 1)).unwrap()["columns"][0];
     assert_eq!(c["valid_lccns"], 6);
     assert_eq!(c["candidates"], json!([]));
-    assert!(lccn_hypothesis(c).is_none());
+    assert!(hypothesis(c, "Instance.catalog.lccn").is_none());
     assert_eq!(c["assessment"], "unmapped");
     // A heading with no LCCN warns; the destination still takes it.
     let c = &inspect("columns-tsv", "lccn\nsee note\n1998-2005\n").unwrap()["columns"][0];
@@ -591,12 +591,75 @@ fn an_lccn_heading_proposes_the_destination_and_values_alone_never_do() {
     assert_eq!(c["assessment"], "incompatible");
 }
 
-fn lccn_hypothesis(column: &Value) -> Option<&Value> {
+fn hypothesis<'a>(column: &'a Value, target: &str) -> Option<&'a Value> {
     column
         .get("hypotheses")?
         .as_array()?
         .iter()
-        .find(|h| h["target"] == "Instance.catalog.lccn")
+        .find(|h| h["target"] == target)
+}
+
+#[test]
+fn article_numbers_alone_never_propose_ean_and_book_numbers_never_count() {
+    // Five valid EAN-13s, one written with spaces, under a neutral label:
+    // item and retail barcodes look the same, so only a label proposes EAN.
+    let eans =
+        "codigo\n4006381333931\n4 006381 333931\n7891234567895\n5012345678900\n0012345678905\n";
+    let report = inspect("columns-tsv", eans).unwrap();
+    let c = &report["columns"][0];
+    assert_eq!(c["valid_eans"], 5);
+    assert!(hypothesis(c, "Instance.catalog.ean").is_none());
+    assert!(
+        !c["candidates"]
+            .as_array()
+            .unwrap()
+            .contains(&json!("Instance.catalog.ean"))
+    );
+    assert_ne!(c["assessment"], "likely");
+    for private in ["4006381333931", "7891234567895", "006381"] {
+        assert!(!report.to_string().contains(private), "{private}");
+    }
+    // The same values under an EAN label pass with three distinct values.
+    let named = "ean\n4006381333931\n4 006381 333931\n7891234567895\n5012345678900\n";
+    let c = &inspect("columns-tsv", named).unwrap()["columns"][0];
+    assert_eq!(c["candidates"], json!(["Instance.catalog.ean"]));
+    let ean = hypothesis(c, "Instance.catalog.ean").unwrap();
+    assert_eq!(ean["score"], -425 + 549 + 3 * 431);
+    assert_eq!(c["assessment"], "likely");
+    // ISBNs and ISMNs never count as EANs.
+    let books = "ean\n9780306406157\n9790060115615\n9780140328721\n";
+    let c = &inspect("columns-tsv", books).unwrap()["columns"][0];
+    assert_eq!(c["valid_eans"], 0);
+    assert_eq!(c["assessment"], "incompatible");
+}
+
+#[test]
+fn an_ean_heading_names_the_destination_whatever_its_values() {
+    // Two EANs, a failing check digit and an ISBN under an EAN heading.
+    let data = "EAN-13\n4006381333931\n7891234567895\n4006381333932\n9780306406157\n";
+    let report = inspect("columns-tsv", data).unwrap();
+    let c = &report["columns"][0];
+    assert_eq!(c["header_target"], "Instance.catalog.ean");
+    let ean = hypothesis(c, "Instance.catalog.ean").unwrap();
+    assert_eq!(
+        ean["features"],
+        json!([
+            {"name": "heading", "count": 1, "weight": 549},
+            {"name": "ean13_check_digit", "count": 2, "weight": 431},
+            {"name": "invalid_check_digit", "count": 1, "weight": -651},
+        ])
+    );
+    assert_eq!(ean["score"], -425 + 549 + 2 * 431 - 651);
+    assert_eq!(c["valid_eans"], 2);
+    assert_eq!(
+        c["candidates"],
+        json!(["Instance.catalog.ean", "Instance.catalog.isbn"])
+    );
+    assert_eq!(c["assessment"], "ambiguous");
+    // A heading with no valid EAN warns; the destination still takes it.
+    let c = &inspect("columns-tsv", "ean\n4006381333932\nsee box\n").unwrap()["columns"][0];
+    assert_eq!(c["header_target"], "Instance.catalog.ean");
+    assert_eq!(c["assessment"], "incompatible");
 }
 
 #[test]

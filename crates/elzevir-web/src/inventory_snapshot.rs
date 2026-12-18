@@ -87,6 +87,7 @@ impl Export {
                         InventorySource::Works => "full_works",
                         InventorySource::Hubs => "full_hubs",
                         InventorySource::WorkSubjects => "full_work_subjects",
+                        InventorySource::InstanceIdentifiers => "full_instance_identifiers",
                         InventorySource::WorkRelations => "full_work_relations",
                         InventorySource::WorkLanguages => "full_work_languages",
                         InventorySource::Subjects => "full_subjects",

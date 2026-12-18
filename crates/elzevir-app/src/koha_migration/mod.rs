@@ -45,6 +45,7 @@ mod label_batches;
 mod label_layouts;
 mod lists;
 mod local_uses;
+mod order_lines;
 mod print_settings;
 mod rules;
 mod search_filters;
@@ -77,6 +78,10 @@ pub use budgets::{
 pub use calendar::{
     HOLIDAYS_PER_COMMAND, HolidayLeftover, HolidayTable, KohaCalendarBatch, KohaCalendarMigrated,
     KohaHoliday, UNTITLED, holiday_name,
+};
+pub use order_lines::{
+    KohaLinePrices, KohaOrderLine, KohaOrderLineRow, LineLeftOut, ORDER_LINES_PER_COMMAND,
+    OrderLinesRead,
 };
 
 pub use circulation::{
@@ -560,6 +565,8 @@ pub struct KohaPlan {
     pub baskets: Vec<KohaBasketRow>,
     /// The rows of `aqbasketgroups`, by Koha number.
     pub basket_groups: Vec<KohaBasketGroupRow>,
+    /// The rows of `aqorders` with their Items and transfers, by Koha number.
+    pub order_lines: Vec<KohaOrderLineRow>,
     /// The vendors' aliases and the authorised values they name (vendors.md, item 25).
     pub vendor_extras: KohaVendorExtras,
     /// The rows of `aqinvoices` and `aqinvoice_adjustments` (receiving.md, item 21).
@@ -708,6 +715,7 @@ pub fn plan_with(
     vendors::read(&tables.rows, &mut plan);
     invoices::read(&tables.rows, &mut plan);
     baskets::read(&tables.rows, &mut plan);
+    order_lines::read(&tables.rows, &mut plan);
     lists::read(&tables.rows, zone, &mut plan);
     print_settings::read(&tables.rows, &mut plan);
     label_layouts::read(&tables.rows, &mut plan);

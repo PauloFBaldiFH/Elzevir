@@ -619,7 +619,8 @@ async fn make_record(
                 | LineOutput::Cancelled(_)
                 | LineOutput::CancelReasonChanged
                 | LineOutput::Transferred(_)
-                | LineOutput::Duplicated(_),
+                | LineOutput::Duplicated(_)
+                | LineOutput::Switched(_),
             )) => {
                 return Err(Left::Ended(unavailable()));
             }

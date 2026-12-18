@@ -25,6 +25,15 @@ def exercise(binary, root, output, baseline):
         return subprocess.run([binary, *map(str, args)], input=stdin, env=env,
                               capture_output=True, check=True, timeout=30).stdout
 
+    def wait_for_review():
+        term.wait_for("elzevir backup restore --help")
+        # The summary can arrive before the button. The underlying "Voltar à
+        # central" is still visible in a partial frame and shares its prefix.
+        def back_visible():
+            term.read(0.1)
+            return any(line.strip(" │|") == "Voltar" for line in term.screen.display)
+        wait_for(back_visible, "review back button")
+
     def serve():
         server = subprocess.Popen([binary, "serve", "--config", config, "--listen", "127.0.0.1:0"],
                                   env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
@@ -88,15 +97,16 @@ def exercise(binary, root, output, baseline):
         term.wait_for("Restauração sem chave.")
         assert not term.contains("Escolher chave")
         term.click("Validar cópia", last=True)
-        term.wait_for("elzevir backup restore --help")
+        wait_for_review()
         capture(term, output, "revisao-pessoal-80x24")
         term.click("Voltar")
         wait_for(lambda: (term.read(0.1) or not term.contains("elzevir backup restore --help")), "review closed")
         term.wait_for("Cópia validada ·")
         capture(term, output, "copia-validada-80x24")
         term.click("Revisar cópia")
-        term.wait_for("elzevir backup restore --help")
+        wait_for_review()
         term.size(160, 45)
+        wait_for_review()
         capture(term, output, "revisao-pessoal")
         term.click("Voltar")
         wait_for(lambda: (term.read(0.1) or not term.contains("elzevir backup restore --help")), "review closed")

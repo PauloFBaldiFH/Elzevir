@@ -309,7 +309,7 @@ impl Panel {
             return;
         }
         let area = ratatui::layout::Rect::new(0, 0, width, height);
-        let menu = view::menu_area(area, self.palette).inner(ratatui::layout::Margin::new(1, 1));
+        let menu = view::menu_area(area, self).inner(ratatui::layout::Margin::new(1, 1));
         if menu.contains((column, row).into())
             && let Some(section) = Section::ALL.get(usize::from(row - menu.y))
         {

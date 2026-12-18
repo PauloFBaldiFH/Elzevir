@@ -668,16 +668,11 @@ fn identifier(object: &Object) -> Option<NewIdentifier> {
     let [class] = node.types.as_slice() else {
         return None;
     };
-    let kind = match class.strip_prefix(BF)? {
-        "Isbn" => IdentifierKind::Isbn,
-        "Issn" => IdentifierKind::Issn,
-        "Lccn" => IdentifierKind::Lccn,
-        "Ean" => IdentifierKind::Ean,
-        "Local" => IdentifierKind::SystemControlNumber,
-        "Doi" => IdentifierKind::Doi,
-        "Ismn" => IdentifierKind::Ismn,
-        _ => return None,
-    };
+    let local = class.strip_prefix(BF)?;
+    let kind = IdentifierKind::ALL
+        .iter()
+        .copied()
+        .find(|kind| kind.bibframe_class() == local)?;
     let value_predicate = format!("{RDF}value");
     let mut value = None;
     let mut qualifier = None;

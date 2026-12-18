@@ -554,6 +554,7 @@ impl Input {
             InventorySource::Agents => "studio-agent-grain",
             InventorySource::Hubs => "studio-hub-grain",
             InventorySource::WorkSubjects => "studio-assignment-grain",
+            InventorySource::InstanceIdentifiers => "studio-identifier-grain",
             InventorySource::WorkRelations => "studio-relation-grain",
             InventorySource::WorkLanguages => "studio-language-grain",
             InventorySource::Subjects => "studio-subject-grain",

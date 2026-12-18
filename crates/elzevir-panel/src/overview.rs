@@ -11,7 +11,7 @@ use ratatui::{
     layout::{Constraint, Layout, Rect},
     style::{Color, Modifier, Style},
     text::Line,
-    widgets::Paragraph,
+    widgets::{Paragraph, Wrap},
 };
 
 fn bytes(n: u64) -> String {
@@ -238,7 +238,6 @@ pub(crate) fn draw(frame: &mut Frame, panel: &Panel, m: &Messages, ascii: bool, 
     let outer = inset(area, if wide { 2 } else { 1 });
     let heading = masthead(
         frame,
-        scene,
         state,
         m,
         outer,
@@ -322,7 +321,6 @@ pub(crate) fn draw(frame: &mut Frame, panel: &Panel, m: &Messages, ascii: bool, 
 
 fn masthead(
     frame: &mut Frame,
-    scene: &mut Scene,
     state: &LiveState,
     m: &Messages,
     outer: Rect,
@@ -330,7 +328,7 @@ fn masthead(
     flags: (bool, bool),
 ) -> Rect {
     let (ascii, inspection) = flags;
-    let header = slice(outer, roomy, 1);
+    let header = slice(outer, 0, 1);
     let brand = if ascii { "ELZEVIR" } else { "▣ ELZEVIR" };
     frame.render_widget(
         Paragraph::new(brand).style(Style::new().fg(theme::WARNING).add_modifier(Modifier::BOLD)),
@@ -376,36 +374,7 @@ fn masthead(
             Rect::new(header.right() - bw, header.y, bw, 1),
         );
     }
-    let nav = slice(outer, 1 + roomy * 2, 1 + roomy * 2);
-    let sections = [
-        (
-            Section::Dashboard,
-            if outer.width < 90 {
-                "tab-overview"
-            } else {
-                "desk-overview"
-            },
-        ),
-        (Section::Backup, "tab-backup"),
-        (Section::Addresses, "tab-access"),
-        (Section::Restart, "tab-restart"),
-        (Section::Updates, "tab-updates"),
-        (Section::Diagnostics, "tab-health"),
-        (Section::Settings, "tab-settings"),
-    ];
-    for ((section, key), r) in sections.into_iter().zip(columns(nav, 7)) {
-        Button::new(
-            m.get(key),
-            Action::Section(section),
-            if section == Section::Dashboard {
-                Variant::Primary
-            } else {
-                Variant::Secondary
-            },
-        )
-        .draw(frame, r, scene);
-    }
-    let heading = slice(outer, nav.bottom() + roomy, 1);
+    let heading = slice(outer, 2 + roomy, 1);
     frame.render_widget(
         Paragraph::new(m.get("desk-title"))
             .style(Style::new().fg(theme::TEXT).add_modifier(Modifier::BOLD)),
@@ -433,7 +402,10 @@ fn footer(
         ]
     } else {
         vec![
-            ("desk-backups", Action::Section(Section::Backup)),
+            (
+                "desk-backups",
+                crate::backup_center::go(crate::BackupPage::Overview),
+            ),
             ("desk-restore", Action::Launch(Intent::Restore)),
             ("desk-addresses", Action::Section(Section::Addresses)),
             ("tab-settings", Action::Section(Section::Settings)),
@@ -467,7 +439,7 @@ fn footer(
     frame.render_widget(
         Paragraph::new(feedback)
             .style(theme::muted())
-            .wrap(ratatui::widgets::Wrap { trim: true }),
+            .wrap(Wrap { trim: true }),
         Rect::new(
             foot.x,
             area.bottom() - feedback_height,
@@ -880,9 +852,28 @@ fn welcome(page: &mut Page<'_, '_>, r: Rect, issue: &Inspection) {
         MissingDatabase => "inspect-no-db",
         Unavailable => "inspect-unknown",
     };
-    page.label(slice(inner, 3, 1), reason, theme::surface());
-    page.label(slice(inner, 5, 1), "desk-data", strong(theme::MUTED));
-    page.line(slice(inner, 6, 1), Line::from(text(&issue.location)));
+    let message = slice(inner, 3, 2);
+    let visible = page.visible(message);
+    if !visible.is_empty() {
+        page.frame.render_widget(
+            Paragraph::new(page.m.get(reason))
+                .style(theme::surface())
+                .wrap(Wrap { trim: true })
+                .scroll((page.offset.saturating_sub(message.y), 0)),
+            visible,
+        );
+    }
+    let location = text(&issue.location);
+    if !location.is_empty() {
+        let label = match issue.issue {
+            New | Legacy => "desk-data",
+            InvalidConfig => "inspect-config-path",
+            MissingDatabase | MissingAdministrator => "inspect-db-path",
+            Unavailable => "inspect-path",
+        };
+        page.label(slice(inner, 5, 1), label, strong(theme::MUTED));
+        page.line(slice(inner, 6, 1), Line::from(location));
+    }
     let (key, action) = if issue.issue == New {
         ("inspect-create", Action::Launch(Intent::Setup))
     } else if issue.running {

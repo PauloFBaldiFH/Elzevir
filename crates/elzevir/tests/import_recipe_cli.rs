@@ -276,6 +276,18 @@ fn an_lccn_is_written_as_given_and_found_by_that_spelling() {
     );
 }
 
+#[test]
+fn an_ean_is_written_as_given_and_found_by_that_spelling() {
+    // An EAN-13 and one written with spaces: both are stored as the
+    // source gives them (Paulo, 2026-12-18).
+    written_as_given(
+        "id,titulo,ean\n1,Caderno,4006381333931\n2,Agenda,7891 2345 67895\n",
+        "Instance.catalog.ean",
+        4,
+        &[("4006381333931", "Caderno"), ("7891 2345 67895", "Agenda")],
+    );
+}
+
 /// Write two rows to an identifier destination that stores values as
 /// given, then check the stored spellings (`expected` in value order) and
 /// that search finds each title by its spelling. The scheme is never a

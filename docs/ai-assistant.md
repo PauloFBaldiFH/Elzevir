@@ -71,6 +71,23 @@ A changed or missing saved profile leaves capture off until reviewed.
   Review [diagnostic outcomes](specs/catalog/ai-provider-formats.md#offline-institution-check).
   Use manual entry while the service is unavailable.
 
+## Search with staff help
+
+Focus the staff search box and press **Alt+I**. For a filter preview,
+try `by "Mira" about "Rivers" between 1980 and 2000`. Review each
+condition before opening the public catalog. Its search URL can enter
+browser history. For a half-remembered title, switch to remembered
+words and try `lighthouse island`. Check the supporting fields against
+the linked public record. Both modes run locally.
+
+- Correct unsupported requests in place. If search is unavailable, wait
+  and submit again. A temporary outage preserves your text.
+- If access has expired, the next denied submission clears the dialog's
+  request and links. Press **Escape**, check the active account and
+  sign in again if necessary. Open help afresh and re-enter the request.
+  Closing one tab does not sign out other tabs. Close help before
+  leaving a shared workstation and sign out explicitly.
+
 ## Other assistance
 
 Local functions include [guided public discovery](specs/catalog/guided-discovery.md),
