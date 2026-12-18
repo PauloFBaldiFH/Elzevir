@@ -1,0 +1,23 @@
+# IA11a authority source review
+
+## Goal
+Give cataloguers evidence to check before accepting a source heading.
+
+## Done
+Checked #1151 merged at f91fe0bd and reviewed concurrent work. Only #1156,
+#1159 and #1160 touch the same resources, in unrelated Fluent sections.
+
+## Next
+Specify and demonstrate a failing HTTP case, implement the page comparison
+and its presentation, then run the gates and remove this handoff.
+
+## Decisions
+Compare the current source page only. Preserve approval and role validation.
+No extra calls, provider, persistence or automatic links.
+
+## Dead ends
+None.
+
+## How to check
+Run cargo test --locked -p elzevir-web --test staff_catalog authority
+and cargo test --locked -p elzevir-app --lib authority_sources.
