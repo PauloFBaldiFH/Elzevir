@@ -293,3 +293,54 @@ fn taken(connection: &Connection, barcode: &str) -> rusqlite::Result<bool> {
         .optional()?
         .is_some())
 }
+
+/// Copies the Items of line `from` to line `to`, of record `instance`, without their
+/// barcodes, on order and dated `today` (item 21; Koha: `duplicate_to` copies each Item
+/// but its number and barcode, its accession day too). Returns how many were copied.
+pub(crate) fn copy_unnumbered(
+    connection: &Connection,
+    from: LineId,
+    to: LineId,
+    instance: InstanceId,
+    today: Date,
+) -> Checked<u16> {
+    let mut statement = connection
+        .prepare(
+            "SELECT i.inventory_number, i.home_branch, i.holding_branch, i.policy_id,
+                    i.call_number, i.sublocation_id, i.collection_id, i.price_cents,
+                    i.copy_number
+             FROM order_line_items o JOIN items i ON i.id = o.item_id
+             WHERE o.line_id = ?1 ORDER BY i.id",
+        )
+        .map_err(storage)?;
+    let sources = statement
+        .query_map([from.0], |row| {
+            Ok((
+                Places {
+                    home: row.get(1)?,
+                    holding: row.get(2)?,
+                    policy: row.get(3)?,
+                    location: row.get(5)?,
+                    collection: row.get(6)?,
+                },
+                OnOrder {
+                    barcode: None,
+                    inventory_number: row.get(0)?,
+                    call_number: row.get(4)?,
+                    copy_number: row.get(8)?,
+                    price: row.get::<_, Option<i64>>(7)?.map(Money),
+                    acquired_on: today,
+                },
+            ))
+        })
+        .map_err(storage)?
+        .collect::<Result<Vec<_>, _>>()
+        .map_err(storage)?;
+    let mut copied: u16 = 0;
+    for (places, copy) in sources {
+        let item = insert_item(connection, instance, &on_order(copy), &places)?;
+        link(connection, item, to)?;
+        copied = copied.saturating_add(1);
+    }
+    Ok(copied)
+}
