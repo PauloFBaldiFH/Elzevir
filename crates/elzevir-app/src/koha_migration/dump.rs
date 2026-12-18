@@ -367,6 +367,12 @@ pub(super) enum Table {
     Invoices,
     /// `aqinvoice_adjustments`, the invoices' adjustments.
     InvoiceAdjustments,
+    /// `aqbasket`, the baskets of orders (orders.md, item 27).
+    Baskets,
+    /// `aqbasketusers`, the users of each basket.
+    BasketUsers,
+    /// `aqbasketgroups`, the basket groups.
+    BasketGroups,
     /// `creator_templates`, the label and card templates (labels.md, item 27).
     PrintTemplates,
     /// `printers_profile`, the printer profiles.
@@ -526,6 +532,38 @@ const VENDORS: &[&str] = &[
     "deliverytime",
     "external_id",
     "payment_method",
+];
+
+/// The columns of `aqbasket` read: all but `booksellerinvoicenumber`, which Koha leaves
+/// empty (orders.md, item 27).
+const BASKETS: &[&str] = &[
+    "basketno",
+    "basketname",
+    "note",
+    "booksellernote",
+    "contractnumber",
+    "creationdate",
+    "closedate",
+    "booksellerid",
+    "authorisedby",
+    "basketgroupid",
+    "deliveryplace",
+    "billingplace",
+    "branch",
+    "is_standing",
+    "create_items",
+];
+
+/// The columns of `aqbasketgroups` read: all of them (orders.md, item 27).
+const BASKET_GROUPS: &[&str] = &[
+    "id",
+    "name",
+    "closed",
+    "booksellerid",
+    "deliveryplace",
+    "freedeliveryplace",
+    "deliverycomment",
+    "billingplace",
 ];
 
 /// The columns of `aqcontacts` read: all of them (vendors.md, item 13).
@@ -783,6 +821,9 @@ impl Table {
                 "budget_id",
                 "encumber_open",
             ],
+            Self::Baskets => BASKETS,
+            Self::BasketUsers => &["basketno", "borrowernumber"],
+            Self::BasketGroups => BASKET_GROUPS,
             Self::PrintTemplates => PRINT_TEMPLATES,
             Self::PrintProfiles => PRINT_PROFILES,
             Self::LabelLayouts => LABEL_LAYOUTS,
@@ -838,6 +879,7 @@ impl Table {
                 | Self::VendorContacts
                 | Self::VendorAliases
                 | Self::Contracts
+                | Self::BasketGroups
                 | Self::PrintTemplates
                 | Self::PrintProfiles
                 | Self::LabelLayouts
@@ -879,6 +921,7 @@ impl Table {
             Self::Contracts => "contractnumber",
             Self::Invoices => "invoiceid",
             Self::InvoiceAdjustments => "adjustment_id",
+            Self::Baskets | Self::BasketUsers => "basketno",
             Self::PrintTemplates => "template_id",
             Self::PrintProfiles => "profile_id",
             Self::LabelLayouts => "layout_id",
@@ -902,6 +945,7 @@ impl Table {
             | Self::UploadedFiles
             | Self::Vendors
             | Self::VendorContacts
+            | Self::BasketGroups
             | Self::ListShares => "id",
         }
     }
@@ -1051,6 +1095,9 @@ impl Target for KohaTables {
             "aqcontract" => Some(Table::Contracts),
             "aqinvoices" => Some(Table::Invoices),
             "aqinvoice_adjustments" => Some(Table::InvoiceAdjustments),
+            "aqbasket" => Some(Table::Baskets),
+            "aqbasketusers" => Some(Table::BasketUsers),
+            "aqbasketgroups" => Some(Table::BasketGroups),
             "creator_templates" => Some(Table::PrintTemplates),
             "printers_profile" => Some(Table::PrintProfiles),
             "creator_layouts" => Some(Table::LabelLayouts),
