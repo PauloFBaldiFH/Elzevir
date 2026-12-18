@@ -62,26 +62,40 @@ try {
     await newReport.click();
   }
   await templates.click();
-  {
-    await page.getByRole("link",{name:"Holdings by Work",exact:true}).press("Enter");
+  const workTotals = new Map();
+  for (const [entity,version,keys] of [
+    ["Work",13,["work_id","hub_id","instance_count"]],
+    ["Instance",14,["instance_id","work_id","hub_id"]],
+  ]) {
+    await page.getByRole("link",{name:"Holdings by "+entity,exact:true}).press("Enter");
     const original = JSON.parse(await definition.inputValue());
-    assert.equal(original.version,13);
-    assert.deepEqual(original.columns,["work_id","hub_id","instance_count","item_count","withdrawn_count","has_items"]);
+    assert.equal(original.version,version);
+    assert.deepEqual(original.columns,[...keys,"item_count","withdrawn_count","has_items"]);
     await page.locator('button[value="to_sql"]').press("Enter");
-    assert.ok((await page.locator("#studio-sql").inputValue()).includes("FROM work_holdings_v1"));
+    assert.ok((await page.locator("#studio-sql").inputValue()).includes("FROM "+entity.toLowerCase()+"_holdings_v1"));
     await page.locator('button[value="to_blocks"]').press("Enter");
     assert.deepEqual(JSON.parse(await definition.inputValue()),original);
     await page.locator('button[value="count"]').press("Enter");
     const download = page.waitForEvent("download");
     await page.locator('button[value="full_json"]').press("Enter");
     const data = JSON.parse(await readFile(await (await download).path(),"utf8"));
-    assert.equal(data.scope,"full_work_holdings");
+    assert.equal(data.scope,"full_"+entity.toLowerCase()+"_holdings");
     assert.deepEqual(data.columns,original.columns);
     assert.equal(new Set(data.rows.map(row => row[0])).size,data.rows.length);
-    for (const [,,instances,items,withdrawn,present] of data.rows) {
-      assert.ok(instances >= 0 && items >= withdrawn && withdrawn >= 0);
-      if (instances === 0) assert.equal(items,0);
+    for (const [id,parent,third,items,withdrawn,present] of data.rows) {
+      assert.ok(items >= withdrawn && withdrawn >= 0);
       assert.equal(present,Number(items > 0));
+      if (entity === "Work") {
+        assert.ok(third >= 0);
+        if (third === 0) assert.equal(items,0);
+        workTotals.set(id,{hub:parent,instances:third,items,withdrawn});
+      } else {
+        const work = workTotals.get(parent);
+        assert.equal(third,work.hub);
+        work.instances--;
+        work.items -= items;
+        work.withdrawn -= withdrawn;
+      }
     }
     for (const [flag,name] of ["Without Items","With Items"].entries()) {
       const count = data.rows.filter(row => row[5] === flag).length;
@@ -96,6 +110,9 @@ try {
     assert.ok((await page.locator("#studio-sql").inputValue()).includes("item_count > :value"));
     await newReport.click();
     await templates.click();
+  }
+  for (const {instances,items,withdrawn} of workTotals.values()) {
+    assert.deepEqual([instances,items,withdrawn],[0,0,0]);
   }
   const identifierClasses = new Map([[1,"Isbn"],[2,"Issn"],[3,"Lccn"],[4,"Ean"],[5,"Local"],[6,"Doi"],[7,"Ismn"],[8,"OclcNumber"]]);
   for (const [name,op,parent] of [

@@ -448,6 +448,29 @@ Full block exports cover all matching Works. The count chart counts Works
 by Item presence. Full JSON uses `full_work_holdings`. For presence
 alone, `works_v1` can stop at the first Item.
 
+**Holdings by Instance** opens a version 14 block report on
+`instance_holdings_v1`. Each row represents one Instance, ordered by
+`instance_id`. The row includes its `work_id` and nullable `hub_id`.
+The same `item_count`, `withdrawn_count` and `has_items` measures apply
+to this Instance alone. An empty Instance has three zeros. A Work with
+no Instances contributes no rows. The chart counts Instances with and
+without Items. Full JSON uses `full_instance_holdings`.
+
+For example, select Instances with an ISBN and more than a given number
+of Items. Two ISBNs on one Instance still produce one row. An ISBN on a
+different Instance of the same Work does not qualify this one.
+
+```sql
+SELECT instance_id, work_id, item_count, withdrawn_count FROM instance_holdings_v1
+WHERE has_any_identifier_kind(instance_id, 1) AND item_count > :value ORDER BY instance_id
+```
+
+Work filters such as subject or contributor apply to the parent Work.
+The preview samples up to 1,000 Instances and counts all their Items.
+Full block exports visit all matching Instances. Compare totals across
+both holdings reports using complete exports, since their samples can
+cover different parts of the catalog.
+
 **Works without Items** and **Instances without Items** open editable block reports
 with `has_items = :value` and a starting value of zero. The `works_v1` source
 exposes `work_id, hub_id, has_items`, including Works with no Instances. The
@@ -510,8 +533,8 @@ does not qualify either Work. Use the detail report to inspect link kinds.
 Each qualifying Work, Instance or Item appears once at its own grain even
 when several links match. Combine two filters with AND to require both
 destinations. A Work without links matches none. This predicate shares
-the 16-operand budget and is available only on `works_v1`, `work_holdings_v1`, `instances_v1`
-and `inventory_v2`. Changing from another ID domain resets the list to
+the 16-operand budget and is available on `works_v1`, `work_holdings_v1`,
+`instances_v1`, `instance_holdings_v1` and `inventory_v2`. Changing from another ID domain resets the list to
 `:value`. Only integer operands and the parameter marker enter a definition.
 
 To find translations without specifying the original, choose **Work has
@@ -709,7 +732,8 @@ list IDs separated by commas. A list can also include `:value`. Literal IDs
 are saved with the report. There are up to 16 operands per list and 16 distinct
 operands per query. Matching any selected ID includes the parent once, even
 when several subject assignments match. An unassigned Work fails this test.
-The SQL equivalent on `works_v1`, `work_holdings_v1`, `instances_v1` and `inventory_v2` is
+The SQL equivalent on `works_v1`, `work_holdings_v1`, `instances_v1`,
+`instance_holdings_v1` and `inventory_v2` is
 `has_any_subject(work_id, 17, 23)`. Use the same expression in Boolean filters
 or aggregate queries. Preview examines the usual first 1,000 parent rows.
 Full block counts and exports apply the filter across the complete source.
@@ -730,7 +754,7 @@ including secondary contributions and those without a controlled role.
 A Work with several matching credits appears once. At Item grain each of its
 Items appears once. A Work without contributions fails the predicate.
 
-On `instances_v1`, each filter follows `bf:instanceOf` to the Instance’s Work.
+On `instances_v1` and `instance_holdings_v1`, each filter follows `bf:instanceOf` to the Instance’s Work.
 A matching Work with two Instances contributes two rows, even if one has no
 Items and the other has several. A Work without Instances contributes zero
 rows. Use `work_id` as the first argument and order by `instance_id` when
@@ -780,7 +804,8 @@ terms in the language vocabulary count. A term with a missing or malformed
 code can still match by ID. An original language recorded separately for
 a translation does not qualify. A Work without an assignment fails the test.
 
-The predicate is available on `works_v1`, `work_holdings_v1`, `instances_v1` and `inventory_v2`.
+The predicate is available on `works_v1`, `work_holdings_v1`, `instances_v1`,
+`instance_holdings_v1` and `inventory_v2`.
 Repeated assignments or several matching languages include each Work, Instance
 or Item once at the selected source's grain. Use two predicates joined by AND
 to require both languages. Switching from Agent or subject IDs to language IDs

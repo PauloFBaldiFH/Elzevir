@@ -67,12 +67,14 @@ does not expose history or restoration.
 
 The five fields define the initial Item projection. Future analytical sources share a typed catalog grounded in the native BIBFRAME model and the operational domains. Source grain, relationship cardinality and authorization govern what each source can expose and count. The [expansion plan](../architecture/report-studio-expansion.md) records the delivery sequence and acceptance tests.
 
-Exact holdings totals have their own Work projection. The lighter
-`works_v1` retains its existence probe and saved field contract. Follow
-`bf:hasInstance` and `bf:hasItem` through the inverse stored references.
-Count Instances independently of the Item rows. Reduce the Item path to
-one row per Work before membership filtering. This keeps all descendants
-in the totals and keeps the isolated copy bounded by the number of Works.
+Exact holdings totals have separate Work and Instance projections.
+`works_v1` and `instances_v1` retain their existence probes and saved field
+contracts. Follow `bf:hasInstance` and `bf:hasItem` through the inverse
+stored references. Count Instances independently of the Item rows. Reduce
+the Item path to one row per selected parent before membership filtering.
+An identifier match includes the entire Work at Work level and only the
+matching Instance at Instance level. The isolated copy stays bounded by
+the number of parents.
 
 The first text field in the projection is a bounded vocabulary code.
 `work_languages_v1` resolves the term in the language vocabulary and checks
