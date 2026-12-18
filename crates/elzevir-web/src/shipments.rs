@@ -15,9 +15,10 @@ use elzevir_web_templates::{InvoiceRow, StaffShipments};
 use serde::Deserialize;
 
 use crate::baskets::{blocking, unavailable};
+use crate::invoice_receiving::{receiver, receiving_page};
 use crate::invoices::{
-    Opened, Posted, duplicates, form_view, invoice_page, open, open_to_post, refused_field, row,
-    vendor_names, with_status,
+    Opened, Posted, duplicates, form_view, open_to_post, refused_field, row, vendor_names,
+    with_status,
 };
 use crate::serials::patterns::today;
 use crate::{AppState, render};
@@ -90,6 +91,7 @@ async fn page(
     let rows = listed
         .iter()
         .map(|invoice| InvoiceRow {
+            href: receiving_page(invoice.id),
             received: received.remove(&invoice.id).unwrap_or_default(),
             ..row(t, invoice, &name)
         })
@@ -123,17 +125,6 @@ async fn page(
         ),
     });
     with_status(response, &notices, !shown.duplicates.is_empty())
-}
-
-/// The operator who receives, or the answer that ends the request (Koha's `parcels.pl`
-/// needs `order_receive`).
-fn receiver(state: &AppState, headers: &HeaderMap) -> Result<Opened, Box<Response>> {
-    let opened = open(state, headers)?;
-    if opened.session.identity.can(Permission::ReceiveOrders) {
-        Ok(opened)
-    } else {
-        Err(Box::new(StatusCode::FORBIDDEN.into_response()))
-    }
 }
 
 /// `GET /equipe/aquisicao/fornecedores/{id}/recebimentos` (item 19): the vendor's open
@@ -196,7 +187,7 @@ pub(crate) async fn create(
     }
     match crate::invoices::send(&opened, InvoiceCommand::Add { vendor, header }).await {
         Ok(Ok(InvoiceOutput::Saved { id, .. })) => {
-            Redirect::to(&format!("{}?salva=1", invoice_page(id))).into_response()
+            Redirect::to(&receiving_page(id)).into_response()
         }
         Ok(Err(refusal)) => {
             let shown = Shown {

@@ -433,6 +433,16 @@ pub trait Invoices: Send + Sync {
         invoice: InvoiceId,
     ) -> Result<Vec<crate::order_receipts::InvoiceLine>, InvoicesError>;
 
+    /// The lines of vendor `vendor` that wait to be received, by basket, then title,
+    /// then line (receiving items 11 and 19).
+    ///
+    /// # Errors
+    /// [`InvoicesError::Unavailable`] when storage fails.
+    fn awaiting_lines(
+        &self,
+        vendor: VendorId,
+    ) -> Result<Vec<crate::order_receipts::AwaitingLine>, InvoicesError>;
+
     /// What each of `invoices` received, for those with any receipt (item 9, receiving
     /// item 19).
     ///

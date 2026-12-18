@@ -90,6 +90,7 @@ mod inventory_snapshot;
 mod invoice_adjustments;
 mod invoice_lines;
 mod invoice_merge;
+mod invoice_receiving;
 mod invoices;
 mod item_batch_change;
 mod item_batch_delete;
@@ -1600,6 +1601,10 @@ fn invoice_routes() -> Router<AppState> {
         .route(
             "/equipe/aquisicao/notas-fiscais/{id}/ajustes/{adjustment}",
             post(invoice_adjustments::save),
+        )
+        .route(
+            "/equipe/aquisicao/notas-fiscais/{id}/receber",
+            get(invoice_receiving::show),
         )
         .route(
             "/equipe/aquisicao/fornecedores/{id}/recebimentos",
