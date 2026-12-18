@@ -1861,6 +1861,11 @@ fn compact_restore_explains_validation_errors_in_both_languages() {
     panel.backups.page = elzevir_panel::BackupPage::Restore;
     for reason in [
         "restore-invalid",
+        "restore-input-unavailable",
+        "restore-temp-unavailable",
+        "restore-temp-full",
+        "restore-newer",
+        "restore-checksum",
         "restore-invalid-key",
         "restore-refused-key",
         "restore-private-key",
@@ -1869,8 +1874,12 @@ fn compact_restore_explains_validation_errors_in_both_languages() {
             state.snapshot.as_mut().unwrap().operations.result = Some(reason);
         }
         for lang in ["en", "pt-BR"] {
-            let message = Messages::new(lang).unwrap().get(reason);
-            if reason == "restore-invalid" {
+            let messages = Messages::new(lang).unwrap();
+            let message = messages.get(reason);
+            if reason == "restore-newer" {
+                assert!(message.contains(&messages.get("tab-updates")));
+            }
+            if !reason.ends_with("-key") {
                 let (result, key) = if lang == "en" {
                     ("Nothing was restored", "key")
                 } else {
@@ -1881,10 +1890,11 @@ fn compact_restore_explains_validation_errors_in_both_languages() {
                     "{message}"
                 );
             }
-            assert!(
-                sized_screen(&panel, lang, 80, 24).contains(&message),
-                "{message}"
-            );
+            for height in [18, 24] {
+                let screen = sized_screen(&panel, lang, 80, height);
+                let (source, _) = screen.split_once(&messages.get("restore-select")).unwrap();
+                assert!(source.contains(&message), "{message}\n{screen}");
+            }
         }
     }
 }

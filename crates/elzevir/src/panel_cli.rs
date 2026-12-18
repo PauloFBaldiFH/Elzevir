@@ -94,6 +94,24 @@ struct PreparedRestore {
 }
 const RECOVERED_CHANGED: &str = "The recovered file has a different archive ID.";
 
+fn restore_notice(error: &crate::backup_archive::ReadError) -> &'static str {
+    use crate::backup_archive::ReadError;
+    match error {
+        ReadError::Source(_) => "restore-input-unavailable",
+        ReadError::Temporary(_) => "restore-temp-unavailable",
+        ReadError::Space => "restore-temp-full",
+        ReadError::Newer => "restore-newer",
+        ReadError::Checksum(_) => "restore-checksum",
+        ReadError::Other(detail) => match detail.as_str() {
+            crate::backup_archive::INVALID_KEY => "restore-invalid-key",
+            crate::backup_archive::PRIVATE_KEY_REQUIRED => "restore-private-key",
+            crate::backup_archive::KEY_REFUSED => "restore-refused-key",
+            RECOVERED_CHANGED => "storage-recovered-changed",
+            _ => "restore-invalid",
+        },
+    }
+}
+
 struct Collector {
     restore: Option<PreparedRestore>,
     personal_restore_job: Option<String>,
@@ -528,6 +546,13 @@ impl Collector {
         }
         if let ObservationRequest::Operate(operation) = request {
             self.webdav_setup = None;
+            if let elzevir_panel::Operation::Restore { input, key } = operation {
+                self.operation_result = Some(match self.validate_restore(input, key) {
+                    Ok(()) => "restore-ready",
+                    Err(error) => restore_notice(&error),
+                });
+                return;
+            }
             if matches!(operation, elzevir_panel::Operation::BackupNow { .. }) {
                 self.manual_job = None;
                 self.manual_export_refused = false;
@@ -543,18 +568,6 @@ impl Collector {
                 Err(_) if matches!(operation, elzevir_panel::Operation::Settings { .. }) => {
                     "settings-invalid"
                 }
-                Ok(()) if matches!(operation, elzevir_panel::Operation::Restore { .. }) => {
-                    "restore-ready"
-                }
-                Err(error) if matches!(operation, elzevir_panel::Operation::Restore { .. }) => {
-                    match error.as_str() {
-                        crate::backup_archive::INVALID_KEY => "restore-invalid-key",
-                        crate::backup_archive::PRIVATE_KEY_REQUIRED => "restore-private-key",
-                        crate::backup_archive::KEY_REFUSED => "restore-refused-key",
-                        RECOVERED_CHANGED => "storage-recovered-changed",
-                        _ => "restore-invalid",
-                    }
-                }
                 Err(_) if matches!(operation, elzevir_panel::Operation::ApplyRestore(_)) => {
                     "restore-stale"
                 }
@@ -565,10 +578,15 @@ impl Collector {
         }
     }
 
-    fn validate_restore(&mut self, input: &str, key: &str) -> Result<(), String> {
+    fn validate_restore(
+        &mut self,
+        input: &str,
+        key: &str,
+    ) -> Result<(), crate::backup_archive::ReadError> {
         self.restore = None;
         let selected = Path::new(input);
-        let input = crate::installation::absolute(selected)?;
+        let input = crate::installation::absolute(selected)
+            .map_err(crate::backup_archive::ReadError::Source)?;
         let key = if key.is_empty() {
             PathBuf::new()
         } else {
@@ -697,9 +715,6 @@ impl Collector {
                 Path::new(output),
                 identity.to_string().expose_secret().as_bytes(),
             );
-        }
-        if let Operation::Restore { input, key } = operation {
-            return self.validate_restore(input, key);
         }
         if let Operation::ApplyRestore(review) = operation {
             let prepared = self
@@ -1594,6 +1609,68 @@ mod tests {
             .count();
         assert_eq!(images, 1);
         elzevir_store::inspect_snapshot(&directory.join("elzevir.db")).unwrap();
+    }
+
+    fn invalid_archive(path: &Path, schema: u8, database_schema: i64) {
+        let manifest = serde_json::json!({
+            "schema":schema, "scope":"database", "id":"a".repeat(32),
+            "created_at":"2026-01-01T00:00:00Z", "version":"test", "database_schema":database_schema,
+            "entries":[{"name":"database.sqlite", "bytes":4, "sha256":"0".repeat(64)}]
+        });
+        let json = serde_json::to_vec(&manifest).unwrap();
+        let output = std::fs::File::create(path).unwrap();
+        let mut archive = tar::Builder::new(zstd::Encoder::new(output, 1).unwrap());
+        for (name, bytes) in [
+            ("manifest.json", json.as_slice()),
+            ("database.sqlite", b"test"),
+        ] {
+            let mut header = tar::Header::new_gnu();
+            header.set_size(bytes.len() as u64);
+            header.set_cksum();
+            archive.append_data(&mut header, name, bytes).unwrap();
+        }
+        archive.into_inner().unwrap().finish().unwrap();
+    }
+
+    #[test]
+    fn restore_failure_notices_revoke_the_previous_review() {
+        let dir = tempfile::tempdir().unwrap();
+        let data = crate::open_store(dir.path()).unwrap();
+        let mut collector = Collector::new(dir.path().into());
+        let good = dir.path().join("good.elzevir.zst");
+        crate::backup_archive::create(dir.path(), "", &good, Some(data.store.readers())).unwrap();
+        let source = dir.path().join("private-name.elzevir.zst");
+        let future = elzevir_store::supported_schema_version() + 1;
+        for (format, database, notice) in [
+            (None, 1, "restore-input-unavailable"),
+            (Some(0), 1, "restore-invalid"),
+            (Some(4), 1, "restore-newer"),
+            (Some(2), future, "restore-newer"),
+            (Some(2), 1, "restore-checksum"),
+        ] {
+            collector
+                .validate_restore(good.to_str().unwrap(), "")
+                .unwrap();
+            let review = collector.restore.as_ref().unwrap().review.clone();
+            if let Some(schema) = format {
+                invalid_archive(&source, schema, database);
+            }
+            collector.observe_request(&ObservationRequest::Operate(
+                elzevir_panel::Operation::Restore {
+                    input: source.to_str().unwrap().into(),
+                    key: String::new(),
+                },
+            ));
+            assert_eq!(collector.operation_result, Some(notice));
+            assert!(collector.restore.is_none());
+            assert!(
+                collector
+                    .operate(&elzevir_panel::Operation::ApplyRestore(review))
+                    .is_err()
+            );
+            assert!(!dir.path().join("host-jobs").exists());
+        }
+        data.store.shutdown().unwrap();
     }
 
     #[test]
