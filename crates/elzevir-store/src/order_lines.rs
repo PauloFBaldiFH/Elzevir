@@ -757,7 +757,7 @@ fn read_choices(
 ///
 /// Koha: `C4::Budgets::GetBudgetOrdered`, `GetBudgetSpent`: a cancelled line counts
 /// nowhere, a line with something received is spent and any other is ordered.
-fn read_budget_lines(
+pub(crate) fn read_budget_lines(
     connection: &Connection,
     budget: BudgetId,
 ) -> Result<Vec<FundLineCost>, rusqlite::Error> {

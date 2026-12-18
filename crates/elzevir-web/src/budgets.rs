@@ -217,6 +217,8 @@ fn refusal_text(t: &I18n, refusal: &BudgetChangeRefusal) -> String {
         | BudgetChangeRefusal::Fund(_)
         | BudgetChangeRefusal::UnknownFund(_)
         | BudgetChangeRefusal::Locked
+        | BudgetChangeRefusal::SameBudget
+        | BudgetChangeRefusal::Inactive
         | BudgetChangeRefusal::CodeTaken(_)
         | BudgetChangeRefusal::NotYours
         | BudgetChangeRefusal::UnknownBranch(_)
@@ -350,7 +352,8 @@ async fn submit(
                 BudgetOutput::FundSaved(_)
                 | BudgetOutput::FundDeleted(_)
                 | BudgetOutput::Switched { .. }
-                | BudgetOutput::Copied { .. },
+                | BudgetOutput::Copied { .. }
+                | BudgetOutput::LinesMoved(_),
             )
             | Err(_),
         )
