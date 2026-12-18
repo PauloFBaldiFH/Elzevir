@@ -1956,7 +1956,8 @@ mod tests {
     fn facets_count_the_same_document_by_document_and_by_blocks() {
         use tantivy::collector::{Collector, SegmentCollector};
         // Two Hubs shared by several Instances, lone Works, and Instances with no value,
-        // one value or several in the same facet.
+        // one value or several in the same facet, and one that carries a value twice,
+        // which counts once (docs/specs/catalog/facets.md, item 2).
         let index = indexed(vec![
             document(1, 1, Some(7), &["por", "eng"], &["NORTH"]),
             document(2, 2, Some(7), &["por"], &[]),
@@ -1964,7 +1965,7 @@ mod tests {
             document(4, 4, None, &["spa"], &[]),
             document(5, 5, Some(8), &["eng"], &["SOUTH"]),
             document(6, 6, Some(8), &[], &[]),
-            document(7, 7, None, &["por", "spa", "eng"], &["NORTH"]),
+            document(7, 7, None, &["por", "spa", "por", "eng"], &["NORTH"]),
         ]);
         let searcher = index.reader.searcher();
         let collector = FacetCollector {

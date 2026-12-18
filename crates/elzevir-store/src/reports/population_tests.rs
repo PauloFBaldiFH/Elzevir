@@ -638,3 +638,107 @@ fn relationship_export_pages_with_hidden_keys_after_an_empty_sample() {
         .unwrap();
     assert_eq!(actual, reference);
 }
+
+#[test]
+fn instance_identifiers_count_entries_and_distinct_parents_without_values() {
+    let sql =
+        "SELECT instance_id,identifier_position,work_id,identifier_kind,identifier_class,is_first
+        FROM instance_identifiers_v1 ORDER BY instance_id,identifier_position";
+    let blocks = Definition::try_from_sql(sql).unwrap();
+    assert_eq!(blocks.version, 12);
+    let source = InventorySource::for_version(blocks.version).unwrap();
+    let mut db = Connection::open_in_memory().unwrap();
+    db.execute_batch(
+        "CREATE TABLE instances(id INTEGER PRIMARY KEY,work_id);
+         CREATE TABLE items(id INTEGER PRIMARY KEY,instance_id);
+         CREATE TABLE instance_identifiers(instance_id,position,kind,value,qualifier,
+            PRIMARY KEY(instance_id,position)) WITHOUT ROWID;
+         INSERT INTO instances VALUES (10,7),(11,7),(20,3),(30,9);
+         INSERT INTO items VALUES (1,10),(2,10),(3,30);
+         INSERT INTO instance_identifiers VALUES (10,2,1,'duplicate','note'),(10,7,1,'duplicate',NULL),
+            (11,3,1,'other',NULL),(20,0,2,'',NULL),(20,2,3,'',NULL),(20,3,4,'',NULL),
+            (20,4,5,'',NULL),(20,5,6,'',NULL),(20,6,7,'',NULL),(20,7,255,'unknown',NULL);",
+    )
+    .unwrap();
+    let rows = studio::sample_after(&db, source, None).unwrap();
+    let n = |i| Some(Cell::Integer(i));
+    let text = |s: &str| Some(Cell::Text(s.into()));
+    let expected = [
+        vec![n(10), n(2), n(7), n(1), text("Isbn"), n(1)],
+        vec![n(10), n(7), n(7), n(1), text("Isbn"), n(0)],
+        vec![n(11), n(3), n(7), n(1), text("Isbn"), n(1)],
+        vec![n(20), n(0), n(3), n(2), text("Issn"), n(1)],
+        vec![n(20), n(2), n(3), n(3), text("Lccn"), n(0)],
+        vec![n(20), n(3), n(3), n(4), text("Ean"), n(0)],
+        vec![n(20), n(4), n(3), n(5), text("Local"), n(0)],
+        vec![n(20), n(5), n(3), n(6), text("Doi"), n(0)],
+        vec![n(20), n(6), n(3), n(7), text("Ismn"), n(0)],
+        vec![n(20), n(7), n(3), n(255), None, n(0)],
+    ];
+    assert_eq!(studio::preview(&rows, sql, 0).unwrap().rows, expected);
+    studio::visit_snapshot(&mut db, &blocks, 0, &mut |page, last| {
+        assert!(last);
+        assert_eq!(page.rows, expected);
+        Ok(())
+    })
+    .unwrap();
+    let totals = studio::preview(
+        &rows,
+        "SELECT identifier_class,count(*),count(DISTINCT instance_id),count(DISTINCT work_id)
+         FROM instance_identifiers_v1 WHERE identifier_kind=:value GROUP BY identifier_class",
+        1,
+    )
+    .unwrap();
+    assert_eq!(totals.rows, [vec![text("Isbn"), n(3), n(2), n(1)]]);
+    for denied in [
+        "SELECT value FROM instance_identifiers_v1",
+        "SELECT qualifier FROM instance_identifiers_v1",
+        "SELECT kind FROM instance_identifiers",
+        "SELECT sum(identifier_class) FROM instance_identifiers_v1",
+        "SELECT instance_id FROM instance_identifiers_v1 WHERE identifier_class=:value",
+        "SELECT work_id FROM instance_identifiers_v1 WHERE has_any_agent(work_id,1)",
+        "SELECT identifier_kind FROM instances_v1",
+    ] {
+        assert!(!studio::accepts_sql(denied), "{denied}");
+    }
+}
+
+#[test]
+fn identifier_export_resumes_inside_an_instance_with_both_keys_hidden() {
+    let mut db = Connection::open_in_memory().unwrap();
+    db.execute_batch(
+        "CREATE TABLE instances(id INTEGER PRIMARY KEY,work_id);
+         CREATE TABLE instance_identifiers(instance_id,position,kind,PRIMARY KEY(instance_id,position)) WITHOUT ROWID;
+         INSERT INTO instances VALUES (2,17),(5,1);
+         WITH RECURSIVE seq(n) AS (VALUES(1) UNION ALL SELECT n+1 FROM seq WHERE n<1101)
+         INSERT INTO instance_identifiers SELECT 2,n*2,1+(n>1000) FROM seq;
+         INSERT INTO instance_identifiers VALUES (5,0,2);"
+    ).unwrap();
+    let blocks = Definition::try_from_sql(
+        "SELECT work_id,is_first FROM instance_identifiers_v1 WHERE identifier_kind=:value
+         ORDER BY instance_id,identifier_position",
+    )
+    .unwrap();
+    let mut pages = Vec::new();
+    let mut actual = Vec::new();
+    studio::visit_snapshot(&mut db, &blocks, 2, &mut |page, last| {
+        assert_eq!(page.columns, ["work_id", "is_first"]);
+        pages.push((page.rows.len(), last));
+        actual.extend_from_slice(&page.rows);
+        Ok(())
+    })
+    .unwrap();
+    assert_eq!(pages, [(0, false), (100, false), (2, true)]);
+    let reference = db
+        .prepare(
+            "SELECT i.work_id, d.position=(SELECT min(position) FROM instance_identifiers WHERE instance_id=i.id)
+             FROM instances i JOIN instance_identifiers d ON i.id=d.instance_id
+             WHERE d.kind=2 ORDER BY d.instance_id,d.position",
+        )
+        .unwrap()
+        .query_map([], |row| Ok(vec![Some(Cell::Integer(row.get(0)?)), Some(Cell::Integer(row.get(1)?))]))
+        .unwrap()
+        .collect::<rusqlite::Result<Vec<_>>>()
+        .unwrap();
+    assert_eq!(actual, reference);
+}

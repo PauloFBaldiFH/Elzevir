@@ -36,8 +36,8 @@ fn columns(area: Rect) -> [Rect; 3] {
     std::array::from_fn(|i| areas.get(i).copied().unwrap_or_default())
 }
 
-pub(crate) fn menu_area(area: Rect, palette: bool) -> Rect {
-    if palette {
+pub(crate) fn menu_area(area: Rect, panel: &Panel) -> Rect {
+    if panel.palette {
         Rect::new(
             area.x + area.width.saturating_sub(48) / 2,
             area.y + area.height.saturating_sub(8) / 2,
@@ -45,7 +45,29 @@ pub(crate) fn menu_area(area: Rect, palette: bool) -> Rect {
             area.height.min(9),
         )
     } else {
-        columns(area).first().copied().unwrap_or_default()
+        side_menu(columns(area)[0], panel, area.width)
+    }
+}
+
+fn side_menu(menu: Rect, panel: &Panel, width: u16) -> Rect {
+    match panel.mode {
+        Mode::Demo => menu,
+        Mode::Live(_)
+            if width < 120
+                || panel.inspection.is_some()
+                || matches!(
+                    panel.section,
+                    Section::Dashboard | Section::Addresses | Section::Backup
+                ) =>
+        {
+            Rect::default()
+        }
+        Mode::Live(_) => Rect::new(
+            menu.x,
+            menu.y + 1,
+            menu.width,
+            menu.height.saturating_sub(1),
+        ),
     }
 }
 
@@ -69,6 +91,7 @@ pub(crate) fn block(title: String, ascii: bool) -> Block<'static> {
         .border_set(border)
         .style(theme::surface())
         .border_style(Style::new().fg(theme::BORDER))
+        .title_style(Style::new().fg(theme::TEXT))
         .title(title)
 }
 
@@ -155,6 +178,15 @@ pub(crate) fn interactive(
         crate::overview::gallery(frame, messages, scene);
         return;
     }
+    if matches!(panel.mode, Mode::Live(_)) {
+        draw_tabs(
+            frame,
+            Rect::new(area.x, area.y + 1, area.width, 1),
+            panel,
+            messages,
+            scene,
+        );
+    }
     if panel.section == Section::Dashboard && matches!(panel.mode, Mode::Live(_)) {
         crate::overview::draw(frame, panel, messages, ascii, scene);
     } else if panel.section == Section::Addresses
@@ -177,7 +209,7 @@ pub(crate) fn interactive(
     } else if panel.palette {
         scene.clear();
         ui::dim(frame);
-        let popup = menu_area(area, true);
+        let popup = menu_area(area, panel);
         frame.render_widget(Clear, popup);
         menu(frame, panel, messages, popup, ascii, scene);
     }
@@ -193,16 +225,16 @@ fn section_body(
     let area = frame.area();
     let header = Rect::new(area.x, area.y, area.width, 1);
     ui::header(frame, header, panel, messages, ascii);
-    let [mut navigation, mut work, mut context] = columns(area);
-    if matches!(panel.mode, Mode::Live(_))
-        && (area.width < 120 || panel.section == Section::Dashboard || panel.inspection.is_some())
-    {
-        navigation = Rect::default();
+    let [menu_rect, mut work, mut context] = columns(area);
+    let navigation = side_menu(menu_rect, panel, area.width);
+    if navigation.is_empty() {
         work = body(area);
         context = Rect::new(work.right(), work.y, 0, work.height);
     }
-    let tabs = Rect::new(work.x, work.y, work.width + context.width, 1);
-    draw_tabs(frame, tabs, panel, messages, scene);
+    if matches!(panel.mode, Mode::Demo) {
+        let tabs = Rect::new(work.x, work.y, work.width + context.width, 1);
+        draw_tabs(frame, tabs, panel, messages, scene);
+    }
     let action_rows = if matches!(&panel.mode, Mode::Live(_)) && area.width < 115 {
         2
     } else {
@@ -262,45 +294,28 @@ fn section_body(
     }
 }
 
-pub(crate) fn draw_tabs(
-    frame: &mut Frame,
-    tabs: Rect,
-    panel: &Panel,
-    messages: &Messages,
-    scene: &mut Scene,
-) {
-    scene.buttons(
-        frame,
-        tabs,
-        Section::ALL
-            .into_iter()
-            .enumerate()
-            .map(|(index, section)| {
-                (
-                    {
-                        let names = [
-                            "tab-overview",
-                            "tab-health",
-                            "tab-access",
-                            "tab-backup",
-                            "tab-updates",
-                            "tab-restart",
-                            "tab-settings",
-                        ];
-                        let label = names
-                            .get(index)
-                            .map_or_else(String::new, |name| messages.get(name));
-                        if tabs.width < 100 {
-                            label
-                        } else {
-                            format!("{} {label}", index + 1)
-                        }
-                    },
-                    Action::Section(section),
-                    panel.section == section,
-                )
-            }),
-    );
+fn draw_tabs(frame: &mut Frame, tabs: Rect, panel: &Panel, messages: &Messages, scene: &mut Scene) {
+    let buttons = Section::ALL
+        .into_iter()
+        .enumerate()
+        .map(|(index, section)| {
+            let label = messages.get(match section {
+                Section::Dashboard => "tab-overview",
+                Section::Diagnostics => "tab-health",
+                Section::Addresses => "tab-access",
+                Section::Backup => "tab-backup",
+                Section::Updates => "tab-updates",
+                Section::Restart => "tab-restart",
+                Section::Settings => "tab-settings",
+            });
+            let label = if tabs.width < 100 {
+                label
+            } else {
+                format!("{} {label}", index + 1)
+            };
+            (label, Action::Section(section), panel.section == section)
+        });
+    scene.buttons(frame, tabs, buttons);
 }
 
 fn draw_demo(
@@ -363,4 +378,23 @@ fn draw_footer(frame: &mut Frame, area: Rect, panel: &Panel, messages: &Messages
         help = format!("{}  |  {help}", messages.get(result));
     }
     frame.render_widget(Paragraph::new(help).wrap(Wrap { trim: true }), footer);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{Rect, block, theme};
+    use ratatui::{buffer::Buffer, widgets::Widget};
+
+    #[test]
+    fn panel_titles_use_text_color_even_on_a_muted_frame() {
+        let area = Rect::new(0, 0, 20, 3);
+        for ascii in [true, false] {
+            let mut buffer = Buffer::empty(area);
+            block("Sections".to_owned(), ascii).render(area, &mut buffer);
+            assert_eq!(buffer[(0, 0)].fg, theme::BORDER);
+            assert_eq!(buffer[(1, 0)].symbol(), "S");
+            assert_eq!(buffer[(1, 0)].fg, theme::TEXT);
+            assert_eq!(buffer[(1, 0)].bg, theme::SURFACE);
+        }
+    }
 }

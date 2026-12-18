@@ -12,6 +12,13 @@ use crate::server_config::{ServeArgs, Settings};
 const STARTUP: Duration = Duration::from_mins(1);
 const POLL: Duration = Duration::from_millis(250);
 
+/// Name of the allocator's setting for how long freed memory waits before it goes back
+/// to the operating system, in milliseconds.
+const PURGE_DELAY: &str = "MIMALLOC_PURGE_DELAY";
+/// The wait the background server starts with: none. The allocator's own default keeps
+/// what a burst of searches freed (optimization report of 2026-12, step 4).
+const PURGE_DELAY_MS: &str = "0";
+
 /// Arguments of `elzevir background`.
 #[derive(clap::Args)]
 pub(crate) struct Args {
@@ -75,6 +82,9 @@ pub(crate) fn launch(settings: &Settings, config: Option<&Path>) -> Result<(), S
         .stdin(std::process::Stdio::null())
         .stdout(std::process::Stdio::null())
         .stderr(std::process::Stdio::null());
+    if let Some(delay) = purge_delay(std::env::var_os(PURGE_DELAY).as_deref()) {
+        command.env(PURGE_DELAY, delay);
+    }
     detach(&mut command);
     let mut child = command
         .spawn()
@@ -93,6 +103,12 @@ pub(crate) fn launch(settings: &Settings, config: Option<&Path>) -> Result<(), S
         std::thread::sleep(POLL);
     }
     Err("the background server did not answer in time".into())
+}
+
+/// The purge delay to give the child: ours, unless the operator already set one in the
+/// environment, which the child then inherits as it is.
+fn purge_delay(already_set: Option<&std::ffi::OsStr>) -> Option<&'static str> {
+    already_set.is_none().then_some(PURGE_DELAY_MS)
 }
 
 #[cfg(unix)]
@@ -171,6 +187,14 @@ mod tests {
         let without = child_arguments(&settings, None);
         assert_eq!(without[2], "--data-dir");
         assert_eq!(without[3], settings.data_dir.as_os_str());
+    }
+
+    #[test]
+    fn the_child_gets_a_purge_delay_unless_the_operator_set_one() {
+        assert_eq!(purge_delay(None), Some(PURGE_DELAY_MS));
+        assert_eq!(purge_delay(Some(std::ffi::OsStr::new("100"))), None);
+        // An empty value is still the operator's: the allocator reads it as unset.
+        assert_eq!(purge_delay(Some(std::ffi::OsStr::new(""))), None);
     }
 
     #[test]

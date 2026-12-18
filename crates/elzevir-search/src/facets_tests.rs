@@ -396,11 +396,10 @@ fn the_fixed_catalog_has_shared_families_ties_and_more_values_than_shown() {
     );
 }
 
-/// What the counting does today with a heading written twice in one document (one agent
-/// with two roles in a Work): the family alone under the value counts once for each
-/// time. Kept here so a change to the counting cannot alter it unnoticed.
+/// A heading written twice in one document (one agent with two roles in a Work) counts
+/// its family once (docs/specs/catalog/facets.md, item 2).
 #[test]
-fn a_heading_written_twice_in_one_document_counts_twice() {
+fn a_heading_written_twice_in_one_document_counts_once() {
     let index = TantivyIndex::in_memory(Parallelism::Serial).unwrap();
     let mut twice = document(1, 1, None, &[], &[]);
     twice.contributors = vec!["Autora 01".to_owned(), "Autora 01".to_owned()];
@@ -420,5 +419,5 @@ fn a_heading_written_twice_in_one_document_counts_twice() {
         .filter(|(facet, _)| *facet == Facet::Author)
         .flat_map(|(_, values)| values.iter().map(|v| (v.value.as_str(), v.families)))
         .collect();
-    assert_eq!(authors, [("Autora 01", 2)]);
+    assert_eq!(authors, [("Autora 01", 1)]);
 }

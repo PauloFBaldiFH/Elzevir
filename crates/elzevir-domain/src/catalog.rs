@@ -206,6 +206,23 @@ stable_enum! {
     }
 }
 
+impl IdentifierKind {
+    /// Local BIBFRAME class name of an Instance identifier.
+    #[must_use]
+    pub const fn bibframe_class(self) -> &'static str {
+        match self {
+            Self::Isbn => "Isbn",
+            Self::Issn => "Issn",
+            Self::Lccn => "Lccn",
+            Self::Ean => "Ean",
+            Self::SystemControlNumber => "Local",
+            Self::Doi => "Doi",
+            Self::Ismn => "Ismn",
+            Self::OclcNumber => "OclcNumber",
+        }
+    }
+}
+
 stable_enum! {
     /// The vocabularies kept in the shared `terms` table. Branches and item types have
     /// tables of their own because circulation rules point at them.

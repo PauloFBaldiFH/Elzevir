@@ -442,6 +442,7 @@ async fn shown_page(
     let (issues, more) = preview(t, &found, passed);
     let alerts = super::staff_alerts::subscription_block(state, session, subscription).await;
     let routing = super::routing::subscription_link(state, session, id).await;
+    let orders = crate::subscription_order_lines::rows(state, session, id).await;
     let rule = found.frequency.as_ref().map(|frequency| frequency.rule);
     let expiry = renewal::warning(t, session, subscription, rule, &all_issues);
     let code = if refused.is_some() {
@@ -493,6 +494,7 @@ async fn shown_page(
         renew_url: renewal::renew_link(session, subscription),
         close: renewal::close_button(session, subscription),
         routing,
+        orders,
     });
     (code, body).into_response()
 }

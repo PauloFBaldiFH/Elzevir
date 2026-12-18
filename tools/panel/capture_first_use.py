@@ -123,7 +123,11 @@ def exercise(binary, root, output, baseline):
     config.write_bytes(original)
     term = Terminal(binary, ["start", "--config", config, "--lang", "pt-BR"], env)
     try:
+        term.size(80, 24)
         term.wait_for("Diagnóstico da instalação")
+        assert term.contains("Arquivo de configuração")
+        assert "as permissões e os valores." in " ".join(" ".join(term.screen.display).split())
+        capture(term, output, "configuracao-invalida-80x24")
         term.click("Diagnóstico da instalação")
         term.wait_for("Confira o TOML selecionado")
         capture(term, output, "diagnostico-instalacao")

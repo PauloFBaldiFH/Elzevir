@@ -543,7 +543,6 @@ inspect-connect = Abrir painel do servidor ativo
 home-older-pending = Envios anteriores ainda pendentes: { $value }
 
 desk-admin = Central de administração
-desk-overview = Visão geral
 desk-title = Visão geral da instalação
 desk-backups = Central de backups
 desk-restore = Restaurar dados
@@ -585,6 +584,9 @@ desk-test-public = Testar HTTPS
 desk-local-scope = Teste a partir deste computador
 desk-no-desktop = Sem navegador. Use Copiar.
 desk-data = Pasta da biblioteca
+inspect-config-path = Arquivo de configuração
+inspect-db-path = Arquivo do banco de dados
+inspect-path = Arquivo ou pasta
 desk-gallery = Galeria de controles
 desk-gallery-help = Demonstração · Clique nos exemplos ou use Tab e Espaço.
 desk-primary = Ação principal

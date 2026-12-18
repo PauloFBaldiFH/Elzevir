@@ -363,6 +363,22 @@ pub(super) enum Table {
     VendorAliases,
     /// `aqcontract`, their contracts (vendors.md, item 25.6).
     Contracts,
+    /// `aqinvoices`, the vendors' invoices (receiving.md, item 21).
+    Invoices,
+    /// `aqinvoice_adjustments`, the invoices' adjustments.
+    InvoiceAdjustments,
+    /// `aqbasket`, the baskets of orders (orders.md, item 27).
+    Baskets,
+    /// `aqbasketusers`, the users of each basket.
+    BasketUsers,
+    /// `aqbasketgroups`, the basket groups.
+    BasketGroups,
+    /// `aqorders`, the order lines (orders.md, item 27).
+    OrderLines,
+    /// `aqorders_items`, the Items each line made.
+    OrderItems,
+    /// `aqorders_transfers`, the lines moved to another basket.
+    OrderTransfers,
     /// `creator_templates`, the label and card templates (labels.md, item 27).
     PrintTemplates,
     /// `printers_profile`, the printer profiles.
@@ -522,6 +538,78 @@ const VENDORS: &[&str] = &[
     "deliverytime",
     "external_id",
     "payment_method",
+];
+
+/// The columns of `aqbasket` read: all but `booksellerinvoicenumber`, which Koha leaves
+/// empty (orders.md, item 27).
+const BASKETS: &[&str] = &[
+    "basketno",
+    "basketname",
+    "note",
+    "booksellernote",
+    "contractnumber",
+    "creationdate",
+    "closedate",
+    "booksellerid",
+    "authorisedby",
+    "basketgroupid",
+    "deliveryplace",
+    "billingplace",
+    "branch",
+    "is_standing",
+    "create_items",
+];
+
+/// The columns of `aqbasketgroups` read: all of them (orders.md, item 27).
+const BASKET_GROUPS: &[&str] = &[
+    "id",
+    "name",
+    "closed",
+    "booksellerid",
+    "deliveryplace",
+    "freedeliveryplace",
+    "deliverycomment",
+    "billingplace",
+];
+
+/// The columns of `aqorders` the order lines' switch reads (orders.md, item 27). The
+/// receipt columns come with the receipts' switch (receiving.md, item 21), `sort1` and
+/// `sort2` only to count them.
+const ORDER_LINES: &[&str] = &[
+    "ordernumber",
+    "basketno",
+    "biblionumber",
+    "deleted_biblionumber",
+    "entrydate",
+    "created_by",
+    "budget_id",
+    "currency",
+    "quantity",
+    "quantityreceived",
+    "orderstatus",
+    "listprice",
+    "discount",
+    "tax_rate_on_ordering",
+    "tax_value_on_ordering",
+    "rrp",
+    "rrp_tax_excluded",
+    "rrp_tax_included",
+    "replacementprice",
+    "ecost",
+    "ecost_tax_excluded",
+    "ecost_tax_included",
+    "unitprice",
+    "unitprice_tax_excluded",
+    "unitprice_tax_included",
+    "uncertainprice",
+    "order_internalnote",
+    "order_vendornote",
+    "estimated_delivery_date",
+    "datecancellationprinted",
+    "cancellationreason",
+    "subscriptionid",
+    "sort1",
+    "sort2",
 ];
 
 /// The columns of `aqcontacts` read: all of them (vendors.md, item 13).
@@ -759,6 +847,32 @@ impl Table {
                 "contractdescription",
                 "booksellerid",
             ],
+            Self::Invoices => &[
+                "invoiceid",
+                "invoicenumber",
+                "booksellerid",
+                "shipmentdate",
+                "billingdate",
+                "closedate",
+                "shipmentcost",
+                "shipmentcost_budgetid",
+                "message_id",
+            ],
+            Self::InvoiceAdjustments => &[
+                "adjustment_id",
+                "invoiceid",
+                "adjustment",
+                "reason",
+                "note",
+                "budget_id",
+                "encumber_open",
+            ],
+            Self::Baskets => BASKETS,
+            Self::BasketUsers => &["basketno", "borrowernumber"],
+            Self::BasketGroups => BASKET_GROUPS,
+            Self::OrderLines => ORDER_LINES,
+            Self::OrderItems => &["ordernumber", "itemnumber"],
+            Self::OrderTransfers => &["ordernumber_from", "ordernumber_to", "timestamp"],
             Self::PrintTemplates => PRINT_TEMPLATES,
             Self::PrintProfiles => PRINT_PROFILES,
             Self::LabelLayouts => LABEL_LAYOUTS,
@@ -814,6 +928,7 @@ impl Table {
                 | Self::VendorContacts
                 | Self::VendorAliases
                 | Self::Contracts
+                | Self::BasketGroups
                 | Self::PrintTemplates
                 | Self::PrintProfiles
                 | Self::LabelLayouts
@@ -853,6 +968,11 @@ impl Table {
             Self::FundPlanning => "plan_id",
             Self::VendorAliases => "vendor_alias_id",
             Self::Contracts => "contractnumber",
+            Self::Invoices => "invoiceid",
+            Self::InvoiceAdjustments => "adjustment_id",
+            Self::Baskets | Self::BasketUsers => "basketno",
+            Self::OrderLines | Self::OrderItems => "ordernumber",
+            Self::OrderTransfers => "ordernumber_to",
             Self::PrintTemplates => "template_id",
             Self::PrintProfiles => "profile_id",
             Self::LabelLayouts => "layout_id",
@@ -876,6 +996,7 @@ impl Table {
             | Self::UploadedFiles
             | Self::Vendors
             | Self::VendorContacts
+            | Self::BasketGroups
             | Self::ListShares => "id",
         }
     }
@@ -1023,6 +1144,14 @@ impl Target for KohaTables {
             "aqcontacts" => Some(Table::VendorContacts),
             "aqbookseller_aliases" => Some(Table::VendorAliases),
             "aqcontract" => Some(Table::Contracts),
+            "aqinvoices" => Some(Table::Invoices),
+            "aqinvoice_adjustments" => Some(Table::InvoiceAdjustments),
+            "aqbasket" => Some(Table::Baskets),
+            "aqbasketusers" => Some(Table::BasketUsers),
+            "aqbasketgroups" => Some(Table::BasketGroups),
+            "aqorders" => Some(Table::OrderLines),
+            "aqorders_items" => Some(Table::OrderItems),
+            "aqorders_transfers" => Some(Table::OrderTransfers),
             "creator_templates" => Some(Table::PrintTemplates),
             "printers_profile" => Some(Table::PrintProfiles),
             "creator_layouts" => Some(Table::LabelLayouts),

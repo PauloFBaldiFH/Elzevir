@@ -23,11 +23,16 @@ fn library(data: &Path) {
 
 /// Uploads the patrons as `cookie` and returns the set's page address.
 fn stage(addr: SocketAddr, cookie: &str) -> String {
+    stage_rows(addr, cookie, READERS)
+}
+
+/// Uploads `rows` as the patrons file and returns the set's page address.
+fn stage_rows(addr: SocketAddr, cookie: &str, rows: &str) -> String {
     let root = "/equipe/importar/leitores";
     let home = request(addr, "GET", root, &format!("Cookie: {cookie}\r\n"), "");
     assert_status(&home, 200);
     let body = format!(
-        "--B\r\nContent-Disposition: form-data; name=\"csrf\"\r\n\r\n{}\r\n--B\r\nContent-Disposition: form-data; name=\"origin\"\r\n\r\nbiblioteca-ficticia\r\n--B\r\nContent-Disposition: form-data; name=\"file\"; filename=\"leitores.csv\"\r\n\r\n{READERS}\r\n--B--\r\n",
+        "--B\r\nContent-Disposition: form-data; name=\"csrf\"\r\n\r\n{}\r\n--B\r\nContent-Disposition: form-data; name=\"origin\"\r\n\r\nbiblioteca-ficticia\r\n--B\r\nContent-Disposition: form-data; name=\"file\"; filename=\"leitores.csv\"\r\n\r\n{rows}\r\n--B--\r\n",
         csrf(&home)
     );
     let upload = request(
@@ -314,4 +319,105 @@ fn staff_write_the_patrons_of_a_mixed_set_after_its_catalog_pages() {
     assert_status(&done, 200);
     assert!(done.contains("<dt>Patrons created</dt><dd>2</dd>"));
     assert_eq!(patrons(data), 2);
+}
+
+/// The "Propose recipe" button drafts a recipe from the staged patrons,
+/// rehearses and keeps it, and shows what it wrote without a cell (spec
+/// `import-recipe.md`, "Writing patrons", point 13).
+#[test]
+fn staff_propose_a_patron_recipe_from_the_staged_set() {
+    let dir = tempfile::tempdir().unwrap();
+    let data = dir.path();
+    account(data);
+    library(data);
+    let (_server, addr) = start(data);
+    let leo = sign_in(addr, "leo");
+    let ana = sign_in(addr, "ana");
+    let url = stage(addr, &leo);
+    let page = request(addr, "GET", &url, &format!("Cookie: {leo}\r\n"), "");
+    assert_status(&page, 200);
+    let propose = format!("{url}/receita/propor");
+    assert!(page.contains(&format!("action=\"{propose}\"")));
+    assert!(page.contains("Propose recipe"));
+    let args = format!("csrf={}&revision=1", csrf(&page));
+
+    // A cataloguer without the patrons permission never reaches the members.
+    let refused = form(addr, &propose, &ana, &args);
+    assert!(!refused.starts_with("HTTP/1.0 200"), "{refused}");
+    assert_status(&form(addr, &propose, &leo, "csrf=wrong&revision=1"), 403);
+    assert_status(
+        &form(
+            addr,
+            &propose,
+            &leo,
+            &format!("csrf={}&revision=9", csrf(&page)),
+        ),
+        409,
+    );
+
+    let proposal = form(addr, &propose, &leo, &args);
+    assert_status(&proposal, 200);
+    assert_private(&proposal);
+    assert!(proposal.contains("Proposed from the files"));
+    // The header names the card number, the surname and the CPF; "cartao"
+    // would repeat the card number, so it stays pending.
+    for (position, target) in [(1, "cardnumber"), (3, "surname"), (4, "cpf")] {
+        assert!(
+            proposal.contains(&format!(
+                "<tr><th scope=\"row\">{position}</th><td>{target}</td><td>The column name</td></tr>"
+            )),
+            "{position} {target} in {proposal}"
+        );
+    }
+    assert!(proposal.contains("Other columns that can be the key: 2, 3, 5"));
+    // The branch and the category wait for the operator, so nothing can be
+    // written yet.
+    assert!(proposal.contains("Draft recipe"));
+    assert!(!proposal.contains(&format!("action=\"{url}/receita/gravar\"")));
+    assert!(proposal.contains("patron-target-2"));
+
+    // The draft is kept as the set's recipe, ready to be edited and
+    // rehearsed again on the same page.
+    let canonical = proposal
+        .split_once("<textarea id=\"patron-canonical\" name=\"recipe\" rows=\"20\" required>")
+        .unwrap()
+        .1
+        .split_once("</textarea>")
+        .unwrap()
+        .0;
+    let canonical = canonical.replace("&#34;", "\"");
+    let draft: serde_json::Value = serde_json::from_str(&canonical).unwrap();
+    assert_eq!(draft["version"], 4);
+    assert_eq!(
+        draft["source"]["members"][0]["primary_key"],
+        serde_json::json!([1])
+    );
+    assert_eq!(draft["mapping"]["patrons"]["branch"], "pending");
+    assert_eq!(patrons(data), 0);
+}
+
+/// A set where no column is filled and unique on every row gets no draft,
+/// and the page says why without a cell.
+#[test]
+fn staff_proposal_refuses_a_set_without_a_key() {
+    let dir = tempfile::tempdir().unwrap();
+    let data = dir.path();
+    account(data);
+    let (_server, addr) = start(data);
+    let leo = sign_in(addr, "leo");
+    let url = stage_rows(
+        addr,
+        &leo,
+        "nome,tipo\r\nLima Ficticia,A\r\nLima Ficticia,A\r\nSouza Inventada,\r\n",
+    );
+    let page = request(addr, "GET", &url, &format!("Cookie: {leo}\r\n"), "");
+    let refused = form(
+        addr,
+        &format!("{url}/receita/propor"),
+        &leo,
+        &format!("csrf={}&revision=1", csrf(&page)),
+    );
+    assert_status(&refused, 422);
+    assert!(refused.contains("no member has a column that can identify each patron"));
+    assert!(!refused.contains("Lima Ficticia") && !refused.contains("Souza Inventada"));
 }

@@ -525,6 +525,149 @@ What is missing, and which step takes it:
 
 The plan goes on to step 4, with the two targets not met explained above.
 
+## Step 4: give memory back after a load
+
+Before: 30 seconds after a load, the server still held what the burst had freed. The
+bundled allocator (mimalloc 3.3.2, through `libmimalloc-sys` 0.1.49) waits one second
+before it returns a freed page to the operating system, and in practice returns it only
+when the program allocates again, which a server at rest does not do.
+
+After: `elzevir background` starts its server with `MIMALLOC_PURGE_DELAY=0`, so freed
+memory goes back at once. An operator who already set the variable keeps their value.
+
+How: `launch` in `crates/elzevir/src/background.rs` sets the variable on the child with
+`Command::env` when the environment does not have it. No `unsafe` and no call into the
+allocator. Read on the running child: `/proc/<pid>/environ` of the server started by
+`elzevir background` shows `MIMALLOC_PURGE_DELAY=0`.
+
+### The four settings, measured the same way
+
+A fresh server for each setting, on the port of the bench, with 60 clients for 10
+seconds on each scenario (broad search, the two filters, narrow search, no result), then
+30 seconds without requests. Resident memory in MB; "own" is `RssAnon`.
+
+| Catalog | Purge delay | At rest | Right after the load | 30 s later | Of which own | Over rest |
+|---|---|---|---|---|---|---|
+| 20 000 | not set (1000 ms, before) | 134 | 320 | 308 | 250 | 174 |
+| 20 000 | 0 (after) | 126 | 239 | 188 | 132 | 62 |
+| 20 000 | 10 ms | 134 | 252 | 258 | 200 | 124 |
+| 20 000 | 100 ms | 136 | 287 | 302 | 246 | 166 |
+| 1 000 000 | not set (1000 ms, before) | 153 | 791 | 792 | 572 | 639 |
+| 1 000 000 | 0 (after) | 140 | 716 | 684 | 467 | 544 |
+| 1 000 000 | 10 ms | 145 | 756 | 744 | 525 | 599 |
+| 1 000 000 | 100 ms | 148 | 753 | 755 | 538 | 607 |
+
+Only 0 gives memory back while the server rests. With 10 and 100 ms the figure even
+rises a little after the load at 20 000 records, the same as with the default. One more
+request 30 seconds later changes none of the rows by more than 5 MB.
+
+The same runs, before (not set) and after (0):
+
+| Catalog | Scenario | Clients | p50 before | p50 after | p95 before | p95 after | CPU per request before | after | Highest memory before | after |
+|---|---|---|---|---|---|---|---|---|---|---|
+| 20 000 | broad search | 1 | 12.7 ms | 12.1 ms | 16.5 ms | 16.1 ms | 13.0 ms | 12.4 ms | 176 MB | 152 MB |
+| 20 000 | broad search | 60 | 205.5 ms | 208.3 ms | 247.9 ms | 229.9 ms | 12.3 ms | 12.5 ms | 225 MB | 183 MB |
+| 20 000 | year filter | 60 | 206.1 ms | 185.0 ms | 254.4 ms | 227.3 ms | 12.3 ms | 10.9 ms | 215 MB | 190 MB |
+| 20 000 | facet filter | 60 | 208.9 ms | 222.5 ms | 253.9 ms | 258.1 ms | 12.4 ms | 13.2 ms | 222 MB | 199 MB |
+| 20 000 | narrow search | 60 | 239.9 ms | 241.8 ms | 281.1 ms | 308.6 ms | 14.9 ms | 15.2 ms | 278 MB | 224 MB |
+| 20 000 | no result | 60 | 172.0 ms | 184.0 ms | 203.5 ms | 216.4 ms | 10.6 ms | 11.1 ms | 330 MB | 247 MB |
+| 1 000 000 | broad search | 1 | 71.4 ms | 69.8 ms | 85.0 ms | 79.0 ms | 186.9 ms | 177.2 ms | 493 MB | 455 MB |
+| 1 000 000 | broad search | 60 | 2.56 s | 2.71 s | 3.25 s | 2.89 s | 182.0 ms | 179.1 ms | 584 MB | 551 MB |
+| 1 000 000 | year filter | 60 | 3.25 s | 3.70 s | 3.53 s | 3.94 s | 220.1 ms | 247.9 ms | 581 MB | 561 MB |
+| 1 000 000 | facet filter | 60 | 3.24 s | 3.31 s | 3.45 s | 3.77 s | 216.9 ms | 227.4 ms | 682 MB | 654 MB |
+| 1 000 000 | narrow search | 60 | 458.6 ms | 546.9 ms | 509.4 ms | 600.0 ms | 28.7 ms | 34.2 ms | 752 MB | 687 MB |
+| 1 000 000 | no result | 60 | 242.2 ms | 263.2 ms | 278.0 ms | 291.9 ms | 14.8 ms | 16.0 ms | 818 MB | 722 MB |
+
+- The highest memory is lower in every row with 0, by 20 to 96 MB.
+- Speed: each row is one run of 10 seconds, and the runs with 10 and 100 ms land on both
+  sides of the default as well (narrow search at a million records: 130 a second not
+  set, 110 with 0, 112 with 10 ms, 122 with 100 ms; year filter at 20 000: 288, 316, 388
+  and 389). These runs do not separate a cost of 0 from the drift between runs. The
+  largest difference against 0 is the narrow search at a million records, 5.5 ms of CPU
+  per request; if that is real, it is the price of returning pages at once.
+- The machine is slower than in step 3 (broad search alone at 20 000: 12.7 ms here, 7.3
+  ms there). The measuring container was restarted between the two and `main` moved, and
+  the two causes were not separated, so the figures of this step compare only with each
+  other.
+
+### What stays after the load
+
+The target is rest plus 50 MB at 30 seconds. With 0 it is rest plus 62 MB at 20 000
+records, 12 MB over, and rest plus 544 MB at a million, not met.
+
+To see how much of that is memory the server still uses, the same loads ran on a build
+with the system allocator (the `alloc-count` feature), which keeps little freed memory:
+
+| Moment | 20 000 | 1 000 000 |
+|---|---|---|
+| At rest | 52 MB | 51 MB |
+| After the first broad search | | 246 MB |
+| After broad searches, 60 clients | | 350 MB |
+| After the year filter, 60 clients | | 358 MB |
+| After the facet filter, 60 clients | | 446 MB |
+| After narrow and no-result searches, 60 clients | 86 MB | 451 MB |
+
+So at a million records about 400 MB over rest is in use, not waiting to be returned, and
+no purge setting brings it back:
+
+- about 200 MB arrive with the first broad search: the numbered facet values of step 2
+  (174 MB measured there), kept by design;
+- about 100 MB more arrive with the broad searches of 60 clients and about 90 MB with
+  the facet filter. What holds them was not established. The candidates read in the code
+  are the pool of dense counters (up to 32 MiB), the cached counts of whole segments, and
+  Tantivy's document-store cache (100 blocks for each of the 25 segments);
+- another 160 MB of the figure at 30 seconds are index files mapped by the kernel
+  (`RssFile` goes from 58 to 217 MB), which the kernel takes back when it needs memory.
+
+At 20 000 records the server uses 34 MB more after the loads than at rest, so the
+remaining 62 MB are mostly the allocator's own slack and mapped files.
+
+### Not covered
+
+- Only the detached server of `elzevir background` (and `start`, `restart` and the tray,
+  which go through it) gets the setting. `elzevir serve` in a terminal and a server run
+  by systemd or a Windows service start as they did; there the operator sets
+  `MIMALLOC_PURGE_DELAY=0` in the unit. Setting it from inside the process would need a
+  call into the allocator, which the plan rules out.
+- Nothing was measured on Windows or on the real catalog.
+
+## A correction between steps 4 and 5: a value written twice counts once
+
+Not a step of the plan, and the one place where a count changes on purpose (Paulo,
+2026-12-18).
+
+Before: a family with a single Instance counted once for each time its record carried a
+heading, so a person with two roles in a Work showed 2 in the Author facet for one
+book. Families with several Instances already counted once.
+
+After: a value a record carries more than once counts once for its family
+(`docs/specs/catalog/facets.md`, item 2). Every other count is the same.
+
+How: while counting a document of a single-Instance family, the collector skips a term
+ordinal the same document already gave (`crates/elzevir-search/src/facets.rs`, both the
+document path and the block path). It is done when counting, not when indexing, because
+only a schema change rebuilds the index, and records indexed earlier would go on
+counting twice.
+
+The stage bench on the synthetic catalog of a million records, whose records do not
+repeat a heading, so the same answers and only the cost of the check. Four runs, the two
+versions in turn, p50 and p95 in ms:
+
+| Query | Stage | Before, run 1 | After, run 2 | Before, run 3 | After, run 4 |
+|---|---|---|---|---|---|
+| broad words (395 000 matches) | facet counts | 45.14 / 58.00 | 48.66 / 65.47 | 48.70 / 66.72 | 51.23 / 67.10 |
+| broad words | whole page 1 | 49.63 / 63.71 | 48.41 / 63.88 | 51.97 / 69.68 | 55.31 / 73.20 |
+| narrow words (5 000 matches) | facet counts | 4.14 / 8.19 | 4.08 / 7.62 | 4.17 / 7.27 | 4.00 / 7.42 |
+| narrow words | whole page 1 | 7.37 / 11.85 | 6.75 / 10.59 | 7.32 / 11.18 | 7.81 / 12.14 |
+| language filter alone (985 000 matches) | facet counts | 67.34 / 80.64 | 64.58 / 80.74 | 63.11 / 78.50 | 71.89 / 85.30 |
+| broad words and a filter | facet counts | 50.74 / 67.25 | 54.55 / 71.21 | 52.95 / 72.88 | 59.67 / 75.73 |
+
+The broad count got slower from each run to the next whichever version ran (45.1, 48.7,
+48.7, 51.2 ms), so the machine's drift is as large as any difference. Averaged, the
+broad count is 3 ms (6%) slower after; these runs neither show nor rule out that much.
+The narrow count did not move. Memory and CPU per request under load were not measured
+for this change: it allocates nothing per request (it reuses the block's buffers).
+
 ## Left out
 
 - **A smaller table of numbered values** (step 2). The texts could live in one buffer
@@ -532,5 +675,15 @@ The plan goes on to step 4, with the two targets not met explained above.
   rest. Left out until the battery of step 3 runs on the real catalog and shows what the
   server holds at rest with real headings,
   which repeat far more than the synthetic ones.
+- **What the server keeps in use after a load of a million records** (step 4): about 190
+  MB that arrive with 60 clients and with the facet filter were not traced to their
+  owner. Step 6 adds a cache with a byte limit and is the place to give the existing
+  pools and caches one limit too.
+- **The spelling suggestions build their automaton once per segment** (read in
+  `crates/elzevir-search/src/spelling.rs`, not measured), on every search without
+  results. Building it once per word is a small change with its own bench.
+- **The live-bytes counter of the `alloc-count` build is wrong** (step 4): it grew to 12
+  GB on a server holding 86 MB, so step 4 read resident memory in its place. Whether
+  the per-request byte counts of the stage bench share the flaw was not checked.
 - **Numbering the segments when the server starts** (step 2), so that the first search
   does not pay for it. Left out: it is a change to start-up, not to counting.

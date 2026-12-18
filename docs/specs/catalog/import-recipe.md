@@ -35,7 +35,7 @@ this order:
     "evidence": 4,
     "detectors": "identifiers-7",
     "keys": 3,
-    "thesaurus": 1,
+    "thesaurus": 2,
     "ontology_sha256": "…"
   },
   "source": {
@@ -230,7 +230,8 @@ the member and logical row.
   incompatible and unmapped pairs stay evidence. Child columns that are a
   candidate for more than one parent, and references past the limit of 64
   per member, are listed by position and not written. An inventory from
-  another key discovery version is refused.
+  another key discovery version is refused. A set captured for patrons gets
+  a patron draft instead ("Writing patrons", point 13).
 - **Editing.** The Staff review edits the mapping and the optional source
   fields and shows the canonical recipe with its digest. Its first form
   takes the recipe text on the source set page, needs the source inventory
@@ -770,7 +771,37 @@ the patrons of one member through the writer of
     member, and proposes patron targets from the header thesaurus (version
     2 adds patron headers) and from the CPF and e-mail detectors. Every
     other decision, `branch`, `category`, `agency` and `enrolled` start
-    `pending` or empty, for the operator to fill.
+    `pending` or empty, for the operator to fill. In detail:
+    - The members are read in manifest order, each once, until one has a
+      column filled and unique on every row that is not wholly blank. A
+      wholly blank row is skipped, as in the rehearsal. That member is the
+      patron member and its leftmost such column its primary key; its other
+      such columns are offered, and the operator can keep one of them
+      instead. When no member has one, no draft is proposed. Uniqueness is
+      counted on 128-bit digests, at most 16 million per proposal, and a
+      column past that is not offered.
+    - A column whose header the thesaurus names gets that patron field.
+      Thesaurus targets under `Patron.` are read only here, so a catalog
+      column named "Nome" or "CPF" gets no suggestion. A column the
+      thesaurus does not name gets `cpf` when more than half of its filled
+      cells are CPFs with valid check digits, and `email` when more than
+      half are e-mail addresses, by the rules of point 6 of "Keeping
+      preserved cells and lineage".
+    - A target goes to the first column that earns it; a later column that
+      would repeat it stays `pending`. The proposal lists each target it
+      wrote with what it was read from (header, CPF or e-mail), and never
+      returns a cell.
+    - On the Staff page of a set captured for patrons, the button "Propose
+      recipe" posts the set's revision to
+      `/equipe/importar/leitores/{id}/receita/propor`, with the same
+      permission and store check as a posted recipe (point 10). Only the
+      members read as a delimited table that are not a copy of an earlier
+      member take part, numbered in manifest order, each with the delimiter
+      its first bytes show. The draft is rehearsed and kept as the set's
+      recipe, like a posted one, and the patron recipe review shows it with
+      the targets the proposal wrote, what each was read from, and the
+      other key columns the operator can choose instead. When no draft can
+      be proposed, the page says why without naming a cell.
 
 14. **Search and anonymization.** Written patrons are found by the staff
     patron search like any patron. Anonymizing a patron removes its

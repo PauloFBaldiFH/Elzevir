@@ -286,3 +286,56 @@ failure, a cancellation or an interruption. Finishing an authorized request
 does not consume a second slot. The limit does not restrict manual cataloging,
 local lookups, review or confirmation. It bounds attempts, with no guarantee
 about the provider's bill or calls made outside Elzevir.
+
+## Recovery checks (IA13a)
+
+A failed photographic exchange releases the institution's slot. A 503
+response contributes no fields. Only another explicit operator submission
+may start a new request. The automated exchange check uses a local test
+certificate and synthetic evidence, with production trust and address
+checks unchanged.
+
+For a repeatable sizing check, run one successful photographic reading
+in an isolated test process. Record input JPEG bytes, exact HTTP body
+sizes, exchange count, elapsed time and peak process RSS. Include the
+test peer in the process measurement, and distinguish this local path
+from real provider latency. Neither timing nor RSS is a portable gate.
+
+### Reproducing the synthetic page check
+
+Run `cargo test --locked -p elzevir-ai --lib one_synthetic_catalog_page -- --nocapture`
+and use the test executable printed by Cargo for process measurements.
+On Linux run that executable alone under a peak RSS monitor with
+`one_synthetic_catalog_page --nocapture`. Run each sample in a new
+process so earlier tests cannot raise the high-water mark.
+
+On Linux x86-64 with Rust 1.97 and an unoptimized test build, three
+single-test runs on a shared runner gave the following results at
+`5c7364842`. The synthetic 1,240 × 1,754 grayscale image has patterned
+paper and text-like bands encoded at JPEG quality 90. A loopback TLS
+Messages peer returns a fixed fictional catalog proposal.
+
+| Observation | Result |
+| --- | --- |
+| JPEG input | 360,875 bytes |
+| HTTP exchanges per reading | 1 |
+| Request and reply bodies | 477,762 and 370 bytes |
+| Reading latency | 1.069, 1.576 and 1.679 seconds |
+| Maximum process RSS across runs | 16,340 KiB |
+
+Latency covers the call to read, normalize, transmit and validate one
+batch, including the local TLS exchange. Image generation, test setup,
+browser, catalog writer and remote inference are outside the timer.
+Peak RSS includes fixture generation and the local peer. This check does
+not measure transcription quality, the full server or provider billing.
+
+### Browser check
+
+Use a disposable institution with a synthetic vision profile and a
+cataloguer account. Set `ELZEVIR_URL`, `ELZEVIR_LOGIN` and
+`ELZEVIR_PASSWORD` in the test environment. With the existing Playwright
+and Chromium setup in `e2e`, run `npm run ai-capture` there. The test
+opens a manual draft and checks the current session against the server.
+It intercepts uploads in the browser, holds one failure until Escape
+returns to the draft and checks recovery after a second explicit send.
+The Rust tests cover actual upload authorization and transport separately.

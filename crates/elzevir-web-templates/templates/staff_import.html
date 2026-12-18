@@ -50,7 +50,10 @@
     <button>{{ t.get("import-preview") }}</button></form>
     {% if root.ends_with("leitores") %}<form method="post" action="{{ root }}/{{ id }}/receita"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="revision" value="{{ revision }}">
     <label for="patron-recipe">{{ t.get("import-recipe-patrons-text") }}</label><textarea id="patron-recipe" name="recipe" rows="12" required></textarea>
-    <button>{{ t.get("import-recipe-review") }}</button></form>{% endif %}
+    <button>{{ t.get("import-recipe-review") }}</button></form>
+    <form method="post" action="{{ root }}/{{ id }}/receita/propor"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="revision" value="{{ revision }}">
+    <p>{{ t.get("import-recipe-patrons-propose-help") }}</p>
+    <button>{{ t.get("import-recipe-patrons-propose") }}</button></form>{% endif %}
     <form method="post" action="{{ root }}/{{ id }}/cancelar"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="revision" value="{{ revision }}"><button>{{ t.get("import-cancel") }}</button></form>
   {% when ImportView::Home with (batches, receipts, format, can_inventory) %}{% if format.value() == "table" %}
     <p><a data-no-prefetch href="/equipe/acervo/importar/modelo/csv">{{ t.get("import-model-csv") }}</a> · <a data-no-prefetch href="/equipe/acervo/importar/modelo/tsv">{{ t.get("import-model-tsv") }}</a></p>{% endif %}
@@ -328,6 +331,10 @@
     <p>{% if recipe.offerable %}{{ t.get("import-recipe-offerable") }}{% else if recipe.complete %}{{ t.get("import-recipe-blocked") }}{% else %}{{ t.get("import-recipe-patrons-draft") }}{% endif %}</p>
     <p>{{ t.get("import-recipe-digest") }} <code>{{ recipe.sha256 }}</code></p>
     {% call patron_summary(recipe.part) %}{% endcall %}
+    {% if let Some(proposal) = recipe.proposal %}<table><caption>{{ t.get("import-recipe-patrons-proposed") }}</caption>
+      <thead><tr><th scope="col">{{ t.get("import-recipe-patrons-proposed-column") }}</th><th scope="col">{{ t.get("import-columns-target") }}</th><th scope="col">{{ t.get("import-recipe-patrons-proposed-from") }}</th></tr></thead>
+      <tbody>{% for (position, target, evidence) in proposal.proposed %}<tr><th scope="row">{{ position }}</th><td>{{ target }}</td><td>{{ t.get(evidence) }}</td></tr>{% endfor %}</tbody></table>
+    {% if !proposal.other_keys.is_empty() %}<p>{{ t.get("import-recipe-patrons-other-keys") }} {% for position in proposal.other_keys %}{% if !loop.first %}, {% endif %}{{ position }}{% endfor %}</p>{% endif %}{% endif %}
     <form method="post" action="{{ recipe.root }}/{{ recipe.batch }}/receita">
       <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="revision" value="{{ recipe.revision }}">
       <input type="hidden" name="recipe" value="{{ recipe.canonical }}">

@@ -910,6 +910,57 @@ fn a_basket_that_makes_items_on_receiving_makes_one_per_copy_received() {
 }
 
 #[test]
+fn a_subscription_line_makes_no_items_on_receiving() {
+    let library = library();
+    library
+        .connection()
+        .execute_batch(&format!(
+            "INSERT INTO branches (id, name) VALUES (1, 'Central');
+             INSERT INTO baskets (id, vendor_id, name, created_on, closed_on, standing,
+                 items_made)
+                 VALUES (4, {alfa}, 'Cesta no recebimento', '2027-01-02', '2027-01-03', 0,
+                     'receiving');
+             INSERT INTO subscriptions (id, instance_id, branch_id, frequency_id, pattern_id,
+                 value_x, value_y, value_z, inner_x, inner_y, inner_z, first_issue, start_date)
+                 VALUES (1, 10, 1, 7, 1, 1, 0, 0, 0, 0, 0, '2027-01-15', '2027-01-15');",
+            alfa = library.alfa.0
+        ))
+        .unwrap();
+    library.line(1, 4, 1, false);
+    library
+        .connection()
+        .execute(
+            "INSERT INTO order_line_subscriptions (line_id, subscription_id) VALUES (1, 1)",
+            [],
+        )
+        .unwrap();
+    let made = |fields| OrderItems::Checked {
+        library: ItemsMade::Ordering,
+        copies: fields,
+    };
+    // The subscription's issues make its Items: fields typed for the receipt are refused.
+    assert_eq!(
+        library.receive(LineReceipt {
+            made: made(Some(copies(Some("R100")))),
+            ..receipt(1, 1, 1, "29.99")
+        }),
+        Err(InvoicesError::Refused(InvoiceChangeRefusal::Items(
+            ItemsRefusal::NotNow
+        )))
+    );
+    library.received(LineReceipt {
+        made: made(None),
+        ..receipt(1, 1, 1, "29.99")
+    });
+    let items: i64 = library
+        .connection()
+        .query_row("SELECT count(*) FROM items", [], |row| row.get(0))
+        .unwrap();
+    assert_eq!(items, 0);
+    assert_eq!(library.stored(LineId(1))[..3], ["1", "1", "complete"]);
+}
+
+#[test]
 fn receiving_a_suggested_line_makes_the_suggestion_available_once() {
     let library = library();
     library

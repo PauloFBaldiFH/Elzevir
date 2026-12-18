@@ -9,16 +9,18 @@ use axum::extract::{Form, Path, State};
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
 use elzevir_app::import::batches::{
-    BatchCommand, BatchError, BatchReply, PatronRecipeReview, SourceReview,
+    BatchCommand, BatchError, BatchReply, PatronProposalNotes, PatronRecipeReview, SourceReview,
 };
 use elzevir_app::import::independent::Class;
 use elzevir_app::import::recipe::patron_rows::PatronReason;
 use elzevir_app::import::recipe::patron_write::{PatronPageReply, PatronWriteRequest};
 use elzevir_app::import::recipe::patrons::{BRANCH, CATEGORY, PATRON_TARGETS, PatronMapping};
+use elzevir_app::import::recipe::propose_patrons::Evidence;
 use elzevir_app::import::recipe::rehearse::PatronCount;
 use elzevir_app::import::recipe::{Choice, Document, PatronRecipe, Status};
 use elzevir_web_templates::{
-    ImportView, PatronChoiceView, PatronPartView, PatronRecipeView, PatronWriteView,
+    ImportView, PatronChoiceView, PatronPartView, PatronProposalView, PatronRecipeView,
+    PatronWriteView,
 };
 use std::collections::BTreeMap;
 
@@ -171,6 +173,51 @@ pub(super) async fn review(
     }
 }
 
+/// The form of the "Propose recipe" button: the token and the revision.
+#[derive(serde::Deserialize)]
+pub(super) struct ProposeForm {
+    csrf: String,
+    revision: u64,
+}
+
+/// Proposes a patron draft for the set, then rehearses and keeps it like a
+/// posted recipe (spec `import-recipe.md`, "Writing patrons", point 13).
+pub(super) async fn propose(
+    State(state): State<AppState>,
+    session: ImportSession,
+    Path((name, id)): Path<(String, String)>,
+    Form(form): Form<ProposeForm>,
+) -> Response {
+    if select(&name, &session) != Some(Class::Patrons) {
+        return StatusCode::NOT_FOUND.into_response();
+    }
+    if !tokens_match(&session.active.csrf, &form.csrf) {
+        return session.error(&state, StatusCode::FORBIDDEN, "import-forbidden", None);
+    }
+    match session
+        .run(BatchCommand::PatronPropose(id, form.revision))
+        .await
+    {
+        Ok(BatchReply::PatronRecipe(review)) => match present(*review) {
+            Ok(view) => session.page(
+                &state,
+                ImportView::PatronRecipe(Box::new(view)),
+                StatusCode::OK,
+                None,
+                None,
+            ),
+            Err(error) => session.failure(&state, error),
+        },
+        Err(error) => session.failure(&state, error),
+        Ok(_) => session.error(
+            &state,
+            StatusCode::SERVICE_UNAVAILABLE,
+            "import-unavailable",
+            None,
+        ),
+    }
+}
+
 /// Reviews the next patron page, or writes it when the form carries the
 /// stamp of that review.
 pub(super) async fn write(
@@ -295,6 +342,7 @@ fn present(review: SourceReview<PatronRecipeReview>) -> Result<PatronRecipeView,
         recipe,
         rehearsal,
         offerable,
+        proposal,
     } = review.report;
     let canonical = canonical(&recipe)?;
     Ok(PatronRecipeView {
@@ -306,7 +354,36 @@ fn present(review: SourceReview<PatronRecipeReview>) -> Result<PatronRecipeView,
         offerable,
         part: part(recipe.mapping.patrons, Some(&rehearsal.patrons)),
         canonical,
+        proposal: proposal.map(proposal_view),
     })
+}
+
+/// What a proposal wrote, and the other single-column keys of its patron
+/// member; the first candidate is the key the draft already uses.
+fn proposal_view(notes: PatronProposalNotes) -> PatronProposalView {
+    PatronProposalView {
+        proposed: notes
+            .proposed
+            .into_iter()
+            .map(|proposed| {
+                let evidence = match proposed.evidence {
+                    Evidence::Header => "import-recipe-patrons-evidence-header",
+                    Evidence::Cpf => "import-recipe-patrons-evidence-cpf",
+                    Evidence::Email => "import-recipe-patrons-evidence-email",
+                };
+                (proposed.position, proposed.target.to_owned(), evidence)
+            })
+            .collect(),
+        other_keys: notes
+            .primary_candidates
+            .into_iter()
+            .skip(1)
+            .filter_map(|candidate| match candidate.columns.as_slice() {
+                [position] => Some(*position),
+                _ => None,
+            })
+            .collect(),
+    }
 }
 
 /// The patron member of a recipe with what its rehearsal counted, when it
