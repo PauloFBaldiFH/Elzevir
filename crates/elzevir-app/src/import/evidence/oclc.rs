@@ -66,21 +66,24 @@ pub(super) fn names(label: &str) -> bool {
 mod tests {
     use super::*;
 
-    fn reading(key: &str, prefixed: bool) -> Option<Reading> {
-        Some(Reading {
+    fn reading(key: &str, prefixed: bool) -> Reading {
+        Reading {
             key: key.to_owned(),
             prefixed,
-        })
+        }
     }
 
     #[test]
     fn numbers_read_with_or_without_their_prefixes() {
-        assert_eq!(read("(OCoLC)12345678"), reading("12345678", true));
-        assert_eq!(read(" (ocolc) ocm00012345 "), reading("12345", true));
-        assert_eq!(read("(OCoLC)on1234567890"), reading("1234567890", true));
-        assert_eq!(read("ocn123456789"), reading("123456789", false));
-        assert_eq!(read("45678"), reading("45678", false));
-        assert_eq!(read("000"), reading("0", false));
+        assert_eq!(read("(OCoLC)12345678"), Some(reading("12345678", true)));
+        assert_eq!(read(" (ocolc) ocm00012345 "), Some(reading("12345", true)));
+        assert_eq!(
+            read("(OCoLC)on1234567890"),
+            Some(reading("1234567890", true))
+        );
+        assert_eq!(read("ocn123456789"), Some(reading("123456789", false)));
+        assert_eq!(read("45678"), Some(reading("45678", false)));
+        assert_eq!(read("000"), Some(reading("0", false)));
     }
 
     #[test]

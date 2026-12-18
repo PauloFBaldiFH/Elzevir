@@ -131,8 +131,58 @@ impl Accumulator {
         }
     }
 
+    /// Features of the schemes whose values alone never propose them: an
+    /// LCCN has no check digit, an EAN-13 also fits item and retail
+    /// barcodes and bare OCLC digits fit any numeric column. Their
+    /// hypothesis exists only under a label that names them, or, for OCLC,
+    /// a value written after `(OCoLC)`, which no other scheme writes.
+    fn named_features(&self, scheme: Scheme) -> Option<Vec<Option<Contribution>>> {
+        let heading = usize::from(self.column.header_target.as_deref() == Some(scheme.target()));
+        let named = weighed(HEADING.name, heading, HEADING.weight);
+        match scheme {
+            Scheme::Lccn => (heading > 0).then(|| {
+                vec![
+                    named,
+                    weighed(
+                        LCCN_HYPHENATED.name,
+                        flagged(&self.lccn_values),
+                        LCCN_HYPHENATED.weight,
+                    ),
+                ]
+            }),
+            Scheme::Ean => (heading > 0).then(|| {
+                vec![
+                    named,
+                    weighed(EAN13.name, self.ean_values.len(), EAN13.weight),
+                    weighed(
+                        INVALID_CHECK_DIGIT.name,
+                        self.invalid_eans.len(),
+                        INVALID_CHECK_DIGIT.weight,
+                    ),
+                ]
+            }),
+            Scheme::Oclc => {
+                let prefixed = flagged(&self.oclc_values);
+                (heading > 0 || prefixed > 0).then(|| {
+                    vec![
+                        named,
+                        weighed(OCLC_PREFIXED.name, prefixed, OCLC_PREFIXED.weight),
+                    ]
+                })
+            }
+            Scheme::Isbn | Scheme::Issn | Scheme::Doi | Scheme::Ismn => None,
+        }
+    }
+
     /// Close the column and add its weighted hypotheses.
     pub(super) fn finish(self) -> Column {
+        let named = [Scheme::Lccn, Scheme::Ean, Scheme::Oclc]
+            .into_iter()
+            .filter_map(|scheme| {
+                self.named_features(scheme)
+                    .map(|features| (scheme, features))
+            })
+            .collect::<Vec<_>>();
         let mut c = self.column;
         let heading =
             |scheme: Scheme| usize::from(c.header_target.as_deref() == Some(scheme.target()));
@@ -198,48 +248,10 @@ impl Accumulator {
                 INVALID_CHECK_DIGIT.weight,
             ),
         ];
-        // Values never propose LCCN, which has no check digit, so its
-        // hypothesis exists only under a label that names it.
-        let lccn_features = (heading(Scheme::Lccn) > 0).then(|| {
-            vec![
-                weighed(HEADING.name, 1, HEADING.weight),
-                weighed(
-                    LCCN_HYPHENATED.name,
-                    flagged(&self.lccn_values),
-                    LCCN_HYPHENATED.weight,
-                ),
-            ]
-        });
-        // Values never propose EAN either: retail barcodes and the EAN-13
-        // labels many libraries stick on copies pass the check digit too,
-        // so the hypothesis exists only under a label that names it.
-        let ean_features = (heading(Scheme::Ean) > 0).then(|| {
-            vec![
-                weighed(HEADING.name, 1, HEADING.weight),
-                weighed(EAN13.name, self.ean_values.len(), EAN13.weight),
-                weighed(
-                    INVALID_CHECK_DIGIT.name,
-                    self.invalid_eans.len(),
-                    INVALID_CHECK_DIGIT.weight,
-                ),
-            ]
-        });
-        // Bare digits never propose OCLC: inventory numbers look the same.
-        // The `(OCoLC)` prefix does, because no other scheme writes it, so
-        // the hypothesis exists under an OCLC label or a prefixed value.
-        let oclc_prefixed = flagged(&self.oclc_values);
-        let oclc_features = (heading(Scheme::Oclc) > 0 || oclc_prefixed > 0).then(|| {
-            vec![
-                weighed(HEADING.name, heading(Scheme::Oclc), HEADING.weight),
-                weighed(OCLC_PREFIXED.name, oclc_prefixed, OCLC_PREFIXED.weight),
-            ]
-        });
         for (scheme, features) in hypotheses
             .into_iter()
             .chain([(Scheme::Ismn, ismn_features)])
-            .chain(lccn_features.map(|features| (Scheme::Lccn, features)))
-            .chain(ean_features.map(|features| (Scheme::Ean, features)))
-            .chain(oclc_features.map(|features| (Scheme::Oclc, features)))
+            .chain(named)
         {
             let features: Vec<Contribution> = features.into_iter().flatten().collect();
             if !features.is_empty() {
