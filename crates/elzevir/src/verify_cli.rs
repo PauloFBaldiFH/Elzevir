@@ -94,6 +94,7 @@ const fn names(table: Table) -> (&'static str, &'static str) {
         Table::Alerts => ("new-issue alerts", "alertid"),
         Table::SerialPermissions => ("serials permissions of staff", "borrowernumber"),
         Table::RoutingLists => ("routing lists", "routingid"),
+        Table::OrderClaims => ("order line claims", "ordernumber"),
     }
 }
 
@@ -141,6 +142,7 @@ fn cause(cause: &Cause) -> String {
         Cause::ContractWithoutDays => "a contract without a start or end day".to_owned(),
         Cause::VendorLeftOut => "its vendor did not come".to_owned(),
         Cause::Order(why) => order_cause(*why),
+        Cause::OrderLineLeftOut => "the order line did not come".to_owned(),
         Cause::Serial(why) => serial_cause(why),
     }
 }

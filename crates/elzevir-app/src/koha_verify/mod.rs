@@ -19,6 +19,7 @@ mod budgets;
 mod calendar;
 mod circulation;
 mod currencies;
+mod order_claims;
 mod orders;
 mod routing_lists;
 mod rules;
@@ -34,6 +35,7 @@ pub type RuleKey = (Option<String>, Option<String>, Option<String>, String);
 pub use budgets::{FoundFund, budgets, funds};
 pub use circulation::{FoundHold, FoundLoan, HoldState};
 pub use currencies::currencies;
+pub use order_claims::order_claims;
 pub use orders::{
     FoundBasket, FoundGroup, FoundLine, OrderCause, OrderPart, basket_groups, baskets, order_lines,
 };
@@ -119,6 +121,9 @@ pub struct Footprint {
     /// The patrons of each routing list in order, by the `subscriptionid` of the
     /// subscription: each patron's `borrowernumber`, or `#` and the Elzevir id (item 29).
     pub routing_lists: BTreeMap<String, Vec<String>>,
+    /// The day of each claim of every line the switch brought, oldest first, by its
+    /// `ordernumber` (late-orders.md, item 15).
+    pub order_claims: BTreeMap<String, Vec<jiff::civil::Date>>,
 }
 
 /// A patron as the Elzevir holds it, with its branch and category as Koha codes.
@@ -228,6 +233,8 @@ pub enum Table {
     SerialPermissions,
     /// `subscriptionroutinglist`, by `routingid` (item 29).
     RoutingLists,
+    /// `aqorders_claims`, by the `ordernumber` of the line claimed.
+    OrderClaims,
 }
 
 /// Why a number of the dump is not in the Elzevir, found in the dump or the database
@@ -286,6 +293,8 @@ pub enum Cause {
     /// A basket group, basket or order line the switch leaves out, or whose vendor,
     /// basket, record, fund or currency is not in the Elzevir (orders.md, item 27).
     Order(OrderCause),
+    /// The order line claimed did not come (late-orders.md, item 15).
+    OrderLineLeftOut,
     /// A serials row the switch leaves out, or whose record, branch, frequency or pattern
     /// is not in the Elzevir (items 20 to 22).
     Serial(SerialCause),
@@ -397,6 +406,7 @@ pub fn verify(
         alerts(plan, found),
         serial_permissions(plan, found),
         routing_lists(plan, found),
+        order_claims(plan, found),
     ]
 }
 

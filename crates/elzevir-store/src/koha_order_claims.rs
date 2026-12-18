@@ -10,8 +10,12 @@
 use elzevir_app::commands::WriteRefusal;
 use elzevir_app::koha_migration::KohaOrderClaims;
 use elzevir_app::late_orders::{ClaimsSwitched, LateOrderOutput};
+use std::collections::BTreeMap;
+
+use jiff::civil::Date;
 use rusqlite::{Connection, OptionalExtension, params};
 
+use crate::baskets::closed_day;
 use crate::koha_order_lines::LINE_KEY;
 use crate::{CommandFailed, StoreError};
 
@@ -68,4 +72,24 @@ fn local_line(connection: &Connection, koha_id: u64) -> Written<Option<i64>> {
         )
         .optional()
         .map_err(storage)
+}
+
+/// The day of each claim of every line the switch brought, oldest first, by Koha's
+/// `ordernumber`; a line without claims has none (item 15, for `verify-koha`).
+pub(crate) fn koha_order_claims(
+    connection: &Connection,
+) -> Result<BTreeMap<String, Vec<Date>>, StoreError> {
+    let mut statement = connection.prepare(
+        "SELECT k.koha_key, c.claimed_on FROM koha_keys k
+         JOIN order_lines l ON l.id = k.local_id
+         LEFT JOIN order_line_claims c ON c.line_id = l.id
+         WHERE k.kind = ?1 ORDER BY k.koha_key, c.claimed_on, c.id",
+    )?;
+    let mut rows = statement.query(params![LINE_KEY])?;
+    let mut lines: BTreeMap<String, Vec<Date>> = BTreeMap::new();
+    while let Some(row) = rows.next()? {
+        let days = lines.entry(row.get(0)?).or_default();
+        days.extend(closed_day(row, 1)?);
+    }
+    Ok(lines)
 }
