@@ -1331,6 +1331,8 @@ fn serve_controlled(
         drop(listeners);
         // The protocol servers' records hold the store too.
         drop(catalog);
+        // So does the index, which asks it what the public may not see.
+        drop(index);
         // Runtime drop waits for blocking reads; keep the institution lock until all
         // readers are gone and the existing writer has reported its final checkpoint.
         drop(runtime);
