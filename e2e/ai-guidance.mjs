@@ -141,6 +141,44 @@ export async function checkGuidance(page, base, signOut) {
   assert.equal(await form.locator("a[href], li").count(), 0);
 
   await form.getByRole("checkbox").check();
+  // Simulate ambiguous results in the empty smoke institution. Only explicit
+  // submission may send a second request, checked by the real server.
+  const requests = [];
+  page.on("request", request => {
+    if (request.url() === clues) requests.push(request.postData());
+  });
+  const choices = {
+    question: "Which title?",
+    candidates: [
+      { href: "/record/3", title: "Serra de vidro", evidence: [["Title", "serra"]],
+        refinement: { word: "vidro", label: "Add “vidro”" } },
+      { href: "/record/6", title: "Serra azul", evidence: [["Title", "serra"]],
+        refinement: { word: "azul", label: "Add “azul”" } },
+      { href: "/record/7", title: "<img> Serra", evidence: [["Title", "serra"]],
+        refinement: { word: "more words", label: "<img>" } },
+    ],
+  };
+  await page.route(clues, route => route.fulfill({ json: choices }), { times: 2 });
+  const original = "Uma história sobre Serra";
+  await submit(clues, original, 200);
+  await status.locator("a").first().waitFor();
+  assert.equal(await status.locator("img").count(), 0);
+  assert.equal(await status.getByRole("button").count(), 2);
+  await status.getByRole("button", { name: "Add “azul”" }).press("Enter");
+  assert.equal(await input.inputValue(), original + " azul");
+  assert.ok(await focused(input));
+  assert.equal(await status.locator("button, a").count(), 0);
+  assert.deepEqual(requests, [original]);
+  await submit(clues, original, 200);
+  await status.getByRole("button", { name: "Add “vidro”" }).click();
+  assert.equal(await input.inputValue(), original + " vidro");
+  assert.ok(await focused(input));
+  const fresh = page.waitForResponse(clues);
+  await input.press("Enter");
+  assert.equal((await fresh).status(), 200);
+  await form.getByText(await form.getAttribute("data-empty")).waitFor();
+  assert.deepEqual(requests, [original, original, original + " vidro"]);
+
   await page.route(clues, route => route.fulfill({ status: 503 }), { times: 1 });
   await submit(clues, "Lighthouse", 503);
   await form.getByText(await form.getAttribute("data-unavailable")).waitFor();

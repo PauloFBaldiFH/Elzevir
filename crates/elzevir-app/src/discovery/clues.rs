@@ -6,6 +6,10 @@ use crate::search::{SearchError, SearchIndex, SearchQuery, SearchScope};
 use elzevir_domain::catalog::{InstanceId, WorkId};
 use unicode_normalization::{UnicodeNormalization, char::is_combining_mark};
 
+const TITLE_LIMIT: usize = 256;
+const MAX_CLUES: usize = 6;
+const MAX_CHOICES: usize = 3;
+
 /// Public record fields that can substantiate a clue.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Field {
@@ -32,6 +36,62 @@ pub struct Candidate {
     pub contributor: Option<String>,
     /// First supporting field for each required word in input order.
     pub evidence: Vec<(Field, String)>,
+}
+
+impl Candidate {
+    /// A word that distinguishes this title among the current verified choices.
+    /// The caller still needs a fresh authorized search after the operator edits.
+    #[must_use]
+    pub fn refinement(&self, text: &str, choices: &[Self]) -> Option<&str> {
+        // A title at the display limit may end inside a word.
+        if !(2..=MAX_CHOICES).contains(&choices.len())
+            || choices
+                .iter()
+                .any(|c| c.title.chars().count() >= TITLE_LIMIT)
+        {
+            return None;
+        }
+        let original = terms(text)?;
+        if original.len() == MAX_CLUES {
+            return None;
+        }
+        let others: Vec<_> = choices
+            .iter()
+            .filter(|c| c.work != self.work)
+            .map(|c| plain(&c.title))
+            .collect();
+        let mut best = None;
+        let mut longest = 0;
+        for word in self
+            .title
+            .split(|c: char| !c.is_alphanumeric() && !is_combining_mark(c))
+        {
+            let word = word.trim_start_matches(is_combining_mark);
+            let length = word.chars().filter(|c| c.is_alphabetic()).count();
+            if length <= longest || !(4..=32).contains(&length) {
+                continue;
+            }
+            let key = plain(word);
+            if original.contains(&key) || others.iter().any(|title| contains_word(title, &key)) {
+                continue;
+            }
+            // Check the actual next request with the same grammar and input budget.
+            let Some(mut next) = terms(&format!("{text} {word}")) else {
+                continue;
+            };
+            if next.pop().as_ref() == Some(&key) && next == original {
+                best = Some(word);
+                longest = length;
+            }
+        }
+        best
+    }
+}
+
+fn contains_word(normalized: &str, word: &str) -> bool {
+    normalized
+        .split(|c: char| !c.is_alphanumeric())
+        .any(|w| w == word)
 }
 
 /// A refused request or an incomplete search. Neither is a negative answer.
@@ -81,14 +141,14 @@ pub fn candidates(
         found.push(Candidate {
             work: view.work,
             instance: view.id,
-            title: view.title.chars().take(256).collect(),
+            title: view.title.chars().take(TITLE_LIMIT).collect(),
             contributor: view
                 .contributors
                 .first()
                 .map(|(_, name)| name.chars().take(128).collect()),
             evidence,
         });
-        if found.len() == 3 {
+        if found.len() == MAX_CHOICES {
             break;
         }
     }
@@ -128,7 +188,7 @@ fn terms(text: &str) -> Option<Vec<String>> {
         }
         if !word.chars().all(char::is_alphabetic)
             || word.chars().count() > 32
-            || words.len() == 6
+            || words.len() == MAX_CLUES
             || RESERVED.contains(&word)
         {
             return None;
@@ -162,11 +222,7 @@ fn evidence(view: &InstanceView, words: &[String]) -> Option<Vec<(Field, String)
         }
         let normalized = plain(value);
         for (slot, word) in fields.iter_mut().zip(words) {
-            if slot.is_none()
-                && normalized
-                    .split(|c: char| !c.is_alphanumeric())
-                    .any(|w| w == word)
-            {
+            if slot.is_none() && contains_word(&normalized, word) {
                 *slot = Some(field);
             }
         }
@@ -184,6 +240,88 @@ fn evidence(view: &InstanceView, words: &[String]) -> Option<Vec<(Field, String)
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn choice(id: i64, title: &str) -> Candidate {
+        Candidate {
+            work: WorkId(id),
+            instance: InstanceId(id),
+            title: title.to_owned(),
+            contributor: Some("Other evidence".into()),
+            evidence: vec![(Field::Title, "serra".into())],
+        }
+    }
+
+    #[test]
+    fn discovery_clues_distinguish_only_visible_title_words() {
+        let choices = [
+            choice(1, "Serra, ÁGUAS e Marés"),
+            choice(2, "Serra das águas de vidro"),
+            choice(3, "Serra Azul"),
+        ];
+        for (item, word) in choices.iter().zip(["Marés", "vidro", "Azul"]) {
+            let text = "Uma história sobre SERRA";
+            assert_eq!(item.refinement(text, &choices), Some(word));
+            assert_eq!(
+                terms(&format!("{text} {word}")).unwrap(),
+                ["serra", &plain(word)]
+            );
+        }
+        assert_eq!(choices[0].refinement("serra mares", &choices), None);
+        assert_eq!(choices[0].refinement("serra", &choices[..1]), None);
+        let tied = [choice(1, "Serra Marés Vento azul"), choice(2, "Serra")];
+        assert_eq!(tied[0].refinement("serra", &tied), Some("Marés"));
+        assert_eq!(tied[1].refinement("serra", &tied), None);
+    }
+
+    #[test]
+    fn discovery_clues_cannot_add_an_invalid_or_truncated_word() {
+        let choices = [choice(1, "Serra azul"), choice(2, "Serra verde")];
+        for text in ["serra sol lua mar luz flor", "serra ou lua", "serra e"] {
+            assert_eq!(choices[0].refinement(text, &choices), None);
+        }
+        assert_eq!(
+            choices[0].refinement(&format!("{:251}", "serra"), &choices),
+            Some("azul")
+        );
+        assert_eq!(
+            choices[0].refinement(&format!("{:252}", "serra"), &choices),
+            None
+        );
+        let long = format!("Serra {}", "x".repeat(250));
+        let clipped = [choice(1, &long), choice(2, "Serra azul")];
+        assert_eq!(clipped[1].refinement("serra", &clipped), None);
+        let invalid = [
+            choice(
+                1,
+                &format!("Serra except about 1234 azul123 {}", "a".repeat(33)),
+            ),
+            choice(2, "Serra"),
+        ];
+        assert_eq!(invalid[0].refinement("serra", &invalid), None);
+    }
+
+    proptest::proptest! {
+        #[test]
+        fn discovery_clues_preserve_the_request_and_use_only_title_evidence(
+            left in ".{0,80}", right in ".{0,80}",
+        ) {
+            let choices = [
+                choice(1, &format!("Serra {left} Águas")),
+                choice(2, &format!("Serra {right} Brisa")),
+            ];
+            for (item, other) in [(&choices[0], &choices[1]), (&choices[1], &choices[0])] {
+                if let Some(word) = item.refinement("uma história sobre serra", &choices) {
+                    let key = plain(word);
+                    assert!(item.title.contains(word));
+                    assert!(contains_word(&plain(&item.title), &key));
+                    assert!(!contains_word(&plain(&other.title), &key));
+                    assert_ne!(key, "serra");
+                    let next = terms(&format!("uma história sobre serra {word}")).unwrap();
+                    assert_eq!(next, ["serra", &key]);
+                }
+            }
+        }
+    }
 
     #[test]
     fn discovery_clues_are_bounded_and_all_required() {

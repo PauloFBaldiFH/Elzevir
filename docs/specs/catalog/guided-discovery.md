@@ -147,6 +147,33 @@ and explicitly scope an empty result to the reviewed matches. An unavailable
 index or catalog returns 503, never partial or empty success. Editing, switching
 mode or closing the dialog discards the results and any outstanding response.
 
+## Refining ambiguous remembered words (IA7g)
+
+When two or three verified Works match, offer at most one word per
+displayed title. For example, with `serra`, the titles `Serra de vidro`
+and `Serra azul` can offer `vidro` and `azul`. Compare whole words without
+case or accents. Exclude the original clues and words in any other
+displayed title. Use only words with 4 to 32 letters, preserving spelling.
+Choose the longest eligible word, breaking ties in reading order. The
+difference is local to these titles. A new search may find other Works.
+
+If any displayed title reaches the 256-character clipping boundary, omit
+all suggestions. Never take words from the index, contributors, summaries
+or hidden records. Require the original text plus a space and the new word
+to parse as exactly the original clues followed by one more within all
+existing limits. No suggestions at six clues, on empty or single results,
+or when the titles offer no distinguishing word.
+
+The private staff response may include a `refinement` with a literal
+`word` and localized `label` on each candidate. An absent or null value
+leaves the normal result usable. A keyboard-accessible button appends
+the word to the existing request, clears the previous choices and
+returns focus to the input. Never submit, follow a link or store a query
+on selection. Staff can edit or cancel. Explicit submission performs
+a fresh authorized search without relying on prior record references.
+Editing, switching modes and session loss remove suggestions with the
+rest of the results.
+
 ## Recovery in the staff dialog (IA13b)
 
 Apply the [session change rules](../interface/contextual-help.md#session-changes-in-an-open-dialog-ia13b)
