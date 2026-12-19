@@ -185,6 +185,65 @@ fn evidence(view: &InstanceView, words: &[String]) -> Option<Vec<(Field, String)
 mod tests {
     use super::*;
 
+    fn choice(id: i64, title: &str) -> Candidate {
+        Candidate {
+            work: WorkId(id),
+            instance: InstanceId(id),
+            title: title.to_owned(),
+            contributor: Some("Other evidence".into()),
+            evidence: vec![(Field::Title, "serra".into())],
+        }
+    }
+
+    #[test]
+    fn discovery_clues_distinguish_only_visible_title_words() {
+        let choices = [
+            choice(1, "Serra, ÁGUAS e Marés"),
+            choice(2, "Serra das águas de vidro"),
+            choice(3, "Serra Azul"),
+        ];
+        for (item, word) in choices.iter().zip(["Marés", "vidro", "Azul"]) {
+            let text = "Uma história sobre SERRA";
+            assert_eq!(item.refinement(text, &choices), Some(word));
+            assert_eq!(
+                terms(&format!("{text} {word}")).unwrap(),
+                ["serra", &plain(word)]
+            );
+        }
+        assert_eq!(choices[0].refinement("serra mares", &choices), None);
+        assert_eq!(choices[0].refinement("serra", &choices[..1]), None);
+        let tied = [choice(1, "Serra Marés Vento azul"), choice(2, "Serra")];
+        assert_eq!(tied[0].refinement("serra", &tied), Some("Marés"));
+        assert_eq!(tied[1].refinement("serra", &tied), None);
+    }
+
+    #[test]
+    fn discovery_clues_cannot_add_an_invalid_or_truncated_word() {
+        let choices = [choice(1, "Serra azul"), choice(2, "Serra verde")];
+        for text in ["serra sol lua mar luz flor", "serra ou lua", "serra e"] {
+            assert_eq!(choices[0].refinement(text, &choices), None);
+        }
+        assert_eq!(
+            choices[0].refinement(&format!("{:251}", "serra"), &choices),
+            Some("azul")
+        );
+        assert_eq!(
+            choices[0].refinement(&format!("{:252}", "serra"), &choices),
+            None
+        );
+        let long = format!("Serra {}", "x".repeat(250));
+        let clipped = [choice(1, &long), choice(2, "Serra azul")];
+        assert_eq!(clipped[1].refinement("serra", &clipped), None);
+        let invalid = [
+            choice(
+                1,
+                &format!("Serra except about 1234 azul123 {}", "a".repeat(33)),
+            ),
+            choice(2, "Serra"),
+        ];
+        assert_eq!(invalid[0].refinement("serra", &invalid), None);
+    }
+
     #[test]
     fn discovery_clues_are_bounded_and_all_required() {
         assert_eq!(terms("one two three four five and six").unwrap().len(), 6);
