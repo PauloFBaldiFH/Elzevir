@@ -62,6 +62,28 @@ export async function checkGuidance(page, base, signOut) {
   const values = await status.locator("li bdi").allTextContents();
   assert.equal(values.length, 5);
   assert.deepEqual(values.slice(0, 4), ["Mira", "North", "Porto", "Tides"]);
+  // The label and the selected public mode must agree, even on a later row.
+  for (const [prefix, mode] of [
+    ["com título exato", "exact"],
+    ["whose title starts with", "start"],
+    ["com título que contém a frase", "phrase"],
+  ]) {
+    await submit(filters, 'by "Mira" ' + prefix + ' “North Wind”', 200);
+    await preview.waitFor();
+    const title = status.locator("li").nth(1);
+    assert.equal(await title.locator("bdi").textContent(), "North Wind");
+    const [catalog] = await Promise.all([page.waitForEvent("popup"), preview.click()]);
+    const panel = catalog.locator("#advanced-form");
+    await panel.waitFor();
+    assert.equal(await panel.locator("[name=m]").inputValue(), "all");
+    assert.equal(await panel.locator("[name=m2]").inputValue(), mode);
+    const label = await panel.locator("[name=m2] option:checked").textContent();
+    assert.ok(label && (await title.innerText()).includes(label));
+    await catalog.close();
+  }
+  await submit(filters, 'titled "Wind" titled exactly "North Wind"', 422);
+  await status.filter({ hasText: await form.getAttribute("data-unsupported") }).waitFor();
+  assert.equal(await form.locator("a[href], li").count(), 0);
   const eight = 'pessoa ou família “Vale” instituição “North” de “Mira” sobre “Rivers” editora “East” série “Tides” com título “Water” evento “Forum”';
   await submit(filters, eight + " desde 1998", 200);
   await preview.waitFor();

@@ -10,6 +10,7 @@ use axum::{
     http::{HeaderMap, StatusCode, header},
     response::IntoResponse,
 };
+use elzevir_app::advanced_search::Mode;
 use elzevir_app::contextual_help::{ReportStep, Topic};
 use serde_json::{Value, json};
 use std::sync::Arc;
@@ -134,7 +135,16 @@ fn preview(state: &AppState, text: &str) -> Result<Json<Value>, StatusCode> {
     let t = &state.inner.i18n;
     let mut filters: Vec<_> = std::iter::once(&plan.rows.first)
         .chain(&plan.rows.later)
-        .map(|row| (t.get(facets::field_key(row.field)), row.text.clone()))
+        .map(|row| {
+            let field = t.get(facets::field_key(row.field));
+            let label = if row.mode == Mode::All {
+                field
+            } else {
+                let mode = t.get(crate::advanced_panel::mode_key(row.mode));
+                format!("{field} ({mode})")
+            };
+            (label, row.text.clone())
+        })
         .collect();
     if let Some(years) = plan.years {
         filters.push((t.get("facet-year"), facets::years_label(years, t)));

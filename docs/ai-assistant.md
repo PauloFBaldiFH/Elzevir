@@ -91,6 +91,12 @@ try `by "Mira" about "Rivers" between 1980 and 2000`. Review each
 condition before opening the public catalog. Its search URL can enter
 browser history.
 
+- To match a whole title, try `titled exactly "North Wind"`. For the
+  beginning, use `whose title starts with "North Wind"`. For adjacent
+  words anywhere in the title, use `whose title contains the phrase "North Wind"`.
+  Check the [matching mode](specs/catalog/guided-discovery.md#title-matching-ia7f)
+  next to Title before opening the catalog. The ordinary `titled "North Wind"`
+  finds both words in any order.
 - To narrow the search to an edition, try
   `published by "North Press" published in "Porto" in the series "Tides"`.
   Use `by` for a contributor and `published by` for a publisher. You can
