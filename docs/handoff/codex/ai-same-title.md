@@ -1,0 +1,8 @@
+# IA7i · Refining public Works with the same title
+
+Goal: help staff distinguish same-title matches using one literal word from the first credited name already shown. Keep the public search, permissions and manual confirmation.
+Done: #1273 merged with all Main checks passing. Started on f6b52f4fb. Checked #1278, #1279 and #241 for overlap. Defer new refusal messages while #1279 edits the shared Fluent packs.
+Next: specify the fallback, reproduce on a synthetic catalog, add tests and implementation, verify and remove this file.
+Decisions: keep the existing wire shape and grammar. The help endpoint is the only production caller of Candidate::refinement.
+Dead ends: none.
+How to check: cargo nextest run --workspace -E 'test(discovery_clues)', Chromium and the workspace gates.
