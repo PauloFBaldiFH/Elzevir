@@ -139,6 +139,36 @@ Definition of Done: update the spec if behavior changed, add tests at the right 
 6. **Cover failure cases.** Test refusals, limits, concurrency, and invalid data. No placeholders, mocks in place of behavior, or TODOs without issues.
 7. **Vertical slice.** Deliver the specification, model, command, screen, index, Koha migration, and proof in the same item. Finish each item before opening the next.
 
+Starting with the first item of the [evolution roadmap](docs/architecture/03-reconstruction-strategy.md#evolution-roadmap-v75-audit), the vertical slice of rule 7 also delivers what follows, whenever it applies (Paulo, 2026-12-19, decision F-02 of the v7.5 audit). This adds to the seven rules and removes nothing from them:
+
+- **a. Entry through a hub.** Every new or changed screen is in the screen registry with a home, a permission, a name in both languages, and a way back, and can be reached by keyboard from its hub. No entry without a destination and no "coming soon" marker.
+- **b. History.** What the item writes shows in the History of the entity, through the audit reader.
+- **c. A configuration surface when there is a choice.** When the item introduces or touches an institutional choice, the choice goes into the choice registry with its declared effect, appears under Administration with an impact preview and history, and has the same effect at the desk, in the OPAC, and in the protocols. Installation and operation keys stay in `elzevir.toml`.
+- **d. Refusals explained with their source.** Every refusal states the fact, the value, the source (which rule or choice, at which scope), and the next step.
+- **e. Glossary terms.** New interface text uses the glossary terms in both languages.
+- **f. A declared exit class.** The pull request states the class at which the item closes: **N2** (behavior proven by execution), **N3** (parity shown against the Koha oracle), or "N2, awaiting N4" for interface not yet validated with people. No item closes at N1.
+- **g. The inverted probe.** Where an audit probe proved the failure, the acceptance proof is the same probe with its assertions inverted, added to the suite.
+- **h. The ten interaction questions**, answered in the pull request by every item that touches the interface.
+
+"Not applicable" is a valid answer to any line, with the reason stated. Without a reason, the line is open.
+
+**The four proof classes** are never mixed. **N1:** capability identified in code, by reading; it closes no item. **N2:** behavior proven by execution, with an automated test or a browser script that passes. **N3:** parity shown against Koha, with a scenario recorded on the oracle. **N4:** a complete journey validated by a person who really uses the system, in a validation session. An item can be at N3 and still await N4: parity of a rule does not say the screen serves the person at the desk.
+
+**The ten interaction questions.** Each answer is "yes, and here is the proof", "not applicable, because…", or "no". A "no" keeps the item open.
+
+1. Is the screen in the registry, with a home, a permission, a name in both languages, and a way back?
+2. Can it be reached by keyboard from its hub?
+3. Are the initial focus and the focus after each response in the right place?
+4. If it receives barcodes, does it follow the "operate by barcode" field pattern: no lost scan, the field empty and ready after each one, and the result stated in the result strip?
+5. Do lists follow the list pattern: total, page, sorting, and no silent cut?
+6. Do refusals state the fact, the value, the source, and the next step?
+7. Without permission, is the answer the refusal page that explains, and not a dead link or a raw error?
+8. Does the form warn before losing what was typed, and handle the edit conflict?
+9. Does what was done show in the History of the entity?
+10. Does the text pass `check-terms`?
+
+`check-entries` and `check-terms` do not exist in `xtask` yet: items `W1-5a` and `W1-5c` of the roadmap create them. Until then, answer question 1 by showing where the screen is reached and with which permission, and question 10 by checking the text against the approved terms. The interaction patterns the questions name enter the interaction specification with item `T-DOC-03`.
+
 Keep PRs small (up to ~500 lines) and focused on one subject. Write Conventional Commits in English, for example `feat(circ): ...` and `fix(marc): ...`. Source files start with `// SPDX-License-Identifier: GPL-3.0-or-later`.
 
 ## Concurrent work and integration
