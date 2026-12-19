@@ -52,7 +52,7 @@ impl Candidate {
         {
             return None;
         }
-        let original = terms(text)?;
+        let original = terms(text).ok()?;
         if original.len() == MAX_CLUES {
             return None;
         }
@@ -97,7 +97,7 @@ impl Candidate {
                 continue;
             }
             // Check the actual next request with the same grammar and input budget.
-            let Some(mut next) = terms(&format!("{text} {word}")) else {
+            let Ok(mut next) = terms(&format!("{text} {word}")) else {
                 continue;
             };
             if next.pop().as_ref() == Some(&key) && next == original {
@@ -125,12 +125,33 @@ fn contains_word(normalized: &str, word: &str) -> bool {
         .any(|w| w == word)
 }
 
+/// The first failed rule, with no operator text or record data.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ClueProblem {
+    /// More than 256 characters in the request.
+    RequestLength,
+    /// No words after the optional introduction.
+    Empty,
+    /// A conjunction without a word on each side.
+    Conjunction,
+    /// A choice between words in an all-words search.
+    Alternative,
+    /// A reserved filter or exclusion marker.
+    Operator,
+    /// A control character or a word containing nonletters.
+    NonLetters,
+    /// More than 32 letters in a normalized word.
+    WordLength,
+    /// More than six required words.
+    WordCount,
+}
+
 /// A refused request or an incomplete search. Neither is a negative answer.
 #[derive(Debug, thiserror::Error)]
 pub enum ClueError {
     /// Outside the literal clue grammar.
     #[error("unsupported clues")]
-    Unsupported,
+    Unsupported(ClueProblem),
     /// The public search failed.
     #[error(transparent)]
     Search(#[from] SearchError),
@@ -148,7 +169,7 @@ pub fn candidates(
     catalog: &dyn CatalogReader,
     text: &str,
 ) -> Result<Vec<Candidate>, ClueError> {
-    let words = terms(text).ok_or(ClueError::Unsupported)?;
+    let words = terms(text).map_err(ClueError::Unsupported)?;
     let query = words.join(" ");
     let hits = index.search(&SearchQuery::words(&query), SearchScope::Public, 0, 12)?;
     let mut found = Vec::<Candidate>::new();
@@ -193,13 +214,16 @@ fn plain(text: &str) -> String {
         .collect()
 }
 
-fn terms(text: &str) -> Option<Vec<String>> {
+fn terms(text: &str) -> Result<Vec<String>, ClueProblem> {
     const RESERVED: &[&str] = &[
-        "or", "ou", "not", "nao", "without", "sem", "except", "exceto", "by", "por", "de", "about",
-        "sobre", "titled", "titulo", "between", "entre", "in", "em",
+        "not", "nao", "without", "sem", "except", "exceto", "by", "por", "de", "about", "sobre",
+        "titled", "titulo", "between", "entre", "in", "em",
     ];
-    if text.chars().count() > 256 || text.chars().any(char::is_control) {
-        return None;
+    if text.chars().count() > 256 {
+        return Err(ClueProblem::RequestLength);
+    }
+    if text.chars().any(char::is_control) {
+        return Err(ClueProblem::NonLetters);
     }
     let text = plain(text);
     let mut words = Vec::new();
@@ -212,22 +236,36 @@ fn terms(text: &str) -> Option<Vec<String>> {
     for &word in rest {
         if matches!(word, "and" | "e") {
             if conjunction || words.is_empty() {
-                return None;
+                return Err(ClueProblem::Conjunction);
             }
             conjunction = true;
             continue;
         }
-        if !word.chars().all(char::is_alphabetic)
-            || word.chars().count() > 32
-            || words.len() == MAX_CLUES
-            || RESERVED.contains(&word)
-        {
-            return None;
+        if !word.chars().all(char::is_alphabetic) {
+            return Err(ClueProblem::NonLetters);
+        }
+        if word.chars().count() > 32 {
+            return Err(ClueProblem::WordLength);
+        }
+        if words.len() == MAX_CLUES {
+            return Err(ClueProblem::WordCount);
+        }
+        if matches!(word, "or" | "ou") {
+            return Err(ClueProblem::Alternative);
+        }
+        if RESERVED.contains(&word) {
+            return Err(ClueProblem::Operator);
         }
         conjunction = false;
         words.push(word.to_owned());
     }
-    (!conjunction && !words.is_empty()).then_some(words)
+    if conjunction {
+        return Err(ClueProblem::Conjunction);
+    }
+    if words.is_empty() {
+        return Err(ClueProblem::Empty);
+    }
+    Ok(words)
 }
 
 fn evidence(view: &InstanceView, words: &[String]) -> Option<Vec<(Field, String)>> {
