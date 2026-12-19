@@ -30,15 +30,16 @@ no code, specification, ADR, decision document or Koha reference changes here.
 
 - `f147c2d`: handoff file created.
 - `2e90891`: merge of `origin/main` (`ccd97be`), which did not touch doc 03.
-- Next commit: the section "Evolution roadmap (v7.5 audit)" added to doc 03, between
+- `f4bd9ea`: the section "Evolution roadmap (v7.5 audit)" added to doc 03, between
   the universal import v4 track and "Order and critical path", with a pointer under
   the table of Phases 7 through 12. It holds the standing directives, the rules of
   the roadmap, the order, the 169 cards (wave 1 with a "done when" per card), Phase 12
   as interleaved items, the points of contact with the import track, and the maturity
   milestones (severity, A1, A2, Beta B1 to B12, cutover C1 to C7, release candidate,
   Stable S1 to S12, performance budgets, offer by segment).
-- Checks run on that text: `cargo xtask check-english`, `cargo xtask check-links` and
-  `cargo xtask check-file-size` pass.
+- Checks run on that text: `cargo xtask ci` passes (layers, file size, codegen,
+  deviations, preferences, links, Fluent and English). The Rust checks (`fmt`, `clippy`,
+  `nextest`, `deny`) were not run locally: no code changed, and CI runs them.
 - Identifiers, groups, dependencies, "before code" and exit classes of the 169 cards
   were generated from `evidencias/tabelas/itens.tsv` of the Pass 4 report, with the
   counts per prefix asserted (28, 37, 24, 4, 20, 5, 1, 3, 4, 3, and 40 cross-cutting).
@@ -82,9 +83,7 @@ no code, specification, ADR, decision document or Koha reference changes here.
 ## How to check
 
 ```sh
-cargo xtask check-english
-cargo xtask check-links
-cargo xtask check-file-size
+cargo xtask ci
 ```
 
 ## Reversal
