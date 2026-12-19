@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Security headers and anti-forgery helpers.
 
-use axum::http::{HeaderValue, header};
+use axum::extract::Request;
+use axum::http::{HeaderName, HeaderValue, Method, header};
+use axum::middleware::Next;
 use axum::response::Response;
 
 /// The page security policy: everything from the server itself, and images also from
@@ -72,6 +74,76 @@ pub(crate) async fn headers(mut response: Response) -> Response {
     response
 }
 
+/// Who the answers of an address are for (docs/specs/circulation/lgpd.md, item 17). The
+/// kind of route decides what the browser may keep, in this one place.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum RouteClass {
+    /// The public catalogue, its protocols and the static files: handlers decide caching.
+    Public,
+    /// The staff interface, the patron's account and the patron's API, where an answer
+    /// may hold patron data; and any address not declared public.
+    Private,
+}
+
+/// The first path segments that are public. `api` is public except the patron's part.
+const PUBLIC_SEGMENTS: [&str; 14] = [
+    "",
+    "api",
+    "capa",
+    "cgi-bin",
+    "listas",
+    "media",
+    "news",
+    "oai",
+    "page",
+    "record",
+    "repository",
+    "search",
+    "sru",
+    "static",
+];
+
+impl RouteClass {
+    /// The class of the route at `path`. An address this list does not know is private,
+    /// so that a new route keeps nothing in the browser until it is declared public.
+    pub(crate) fn of(path: &str) -> Self {
+        let mut segments = path.trim_start_matches('/').split('/');
+        let first = segments.next().unwrap_or_default();
+        let patron_api =
+            first == "api" && segments.next() == Some("v1") && segments.next() == Some("patron");
+        if PUBLIC_SEGMENTS.contains(&first) && !patron_api {
+            Self::Public
+        } else {
+            Self::Private
+        }
+    }
+}
+
+/// The addresses that end a session (docs/specs/circulation/lgpd.md, item 18).
+const SIGN_OUT: [&str; 2] = ["/equipe/logout", "/conta/sair"];
+
+/// Keeps the answers of the private areas out of the browser's caches: `no-store` on each
+/// one that did not set a policy of its own, and `Clear-Site-Data: "cache"` on signing
+/// out (docs/specs/circulation/lgpd.md, items 17 and 18).
+pub(crate) async fn keep_private(request: Request, next: Next) -> Response {
+    let class = RouteClass::of(request.uri().path());
+    let leaving = request.method() == Method::POST && SIGN_OUT.contains(&request.uri().path());
+    let mut response = next.run(request).await;
+    let headers = response.headers_mut();
+    if class == RouteClass::Private {
+        headers
+            .entry(header::CACHE_CONTROL)
+            .or_insert(HeaderValue::from_static("no-store"));
+    }
+    if leaving {
+        headers.insert(
+            HeaderName::from_static("clear-site-data"),
+            HeaderValue::from_static("\"cache\""),
+        );
+    }
+    response
+}
+
 /// Compares two tokens in time that depends only on their length.
 pub(crate) fn tokens_match(a: &str, b: &str) -> bool {
     a.len() == b.len()
@@ -100,6 +172,36 @@ pub(crate) fn random_token() -> Result<String, getrandom::Error> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_route_is_private_unless_it_is_declared_public() {
+        for path in [
+            "/equipe",
+            "/equipe/leitores/1",
+            "/equipe/login",
+            "/conta",
+            "/conta/reservas/3/cancelar",
+            "/api/v1/patron/loans",
+            "/api/v1/patron",
+            "/a-new-area",
+            "/equipes",
+        ] {
+            assert_eq!(RouteClass::of(path), RouteClass::Private, "{path}");
+        }
+        for path in [
+            "/",
+            "/search",
+            "/record/7",
+            "/static/elzevir.css",
+            "/api/v1/search",
+            "/api/v1/instances/7",
+            "/api/v1/patrons-of-the-arts",
+            "/listas/2",
+            "/cgi-bin/koha/opac-detail.pl",
+        ] {
+            assert_eq!(RouteClass::of(path), RouteClass::Public, "{path}");
+        }
+    }
 
     #[test]
     fn the_policy_lets_in_only_the_cover_hosts_that_are_on() {
