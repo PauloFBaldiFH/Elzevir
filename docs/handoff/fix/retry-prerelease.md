@@ -5,6 +5,7 @@ Recover an existing prerelease tag after a packaging failure without changing th
 
 ## Done
 Verified the alpha.4 commit, both failed release attempts and all five successful CLI jobs. Checked concurrent PRs. No overlap.
+fa9868203 opened #1274. Wrote the retry contract and Git fixtures. The two positive cases fail before implementation.
 
 ## Next
 Specify and test manual retry validation. Reuse the existing release and desktop jobs with a pinned commit. Check diagnostics and all gates.
