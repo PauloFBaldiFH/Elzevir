@@ -71,7 +71,9 @@ export async function checkGuidance(page, base, signOut) {
       const preparing = await status.textContent();
       assert.ok(preparing && preparing !== await dialog.getAttribute("data-loading"));
       assert.ok((await stop.innerText()).trim());
-      await stop.press("Enter");
+      await page.keyboard.press("Tab");
+      assert.ok(await focused(stop));
+      await page.keyboard.press("Enter");
       assert.ok(await aborted(0));
       assert.ok(await focused(input));
       assert.equal(await input.inputValue(), 'titled "Wind"');
@@ -103,6 +105,17 @@ export async function checkGuidance(page, base, signOut) {
       assert.ok(await stop.isHidden());
       assert.equal(await submitButton.getAttribute("aria-busy"), null);
       for (const i of [1, 2, 3]) await release(i);
+      assert.equal(await status.textContent(), "");
+      assert.equal(await form.locator("a[href]").count(), 0);
+      // A reply from a closed dialog cannot populate its replacement.
+      await input.press("Enter");
+      await page.keyboard.press("Escape");
+      await form.waitFor({ state: "detached" });
+      assert.ok(await aborted(4));
+      await search.press("Alt+i");
+      await procedure.waitFor();
+      await release(4);
+      assert.equal(await input.inputValue(), "");
       assert.equal(await status.textContent(), "");
       assert.equal(await form.locator("a[href]").count(), 0);
       assert.equal(await search.inputValue(), "Unrelated draft");
