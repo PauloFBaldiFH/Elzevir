@@ -90,16 +90,17 @@ impl Scene {
             render(frame, self);
             let buffer = frame.buffer_mut();
             self.palette.apply(buffer);
-            if self.palette == theme::Palette::Monochrome {
-                let hover = self.pointer.and_then(|point| self.target(point));
-                let focus = self.focused.filter(|t| self.targets.contains(t));
-                for (area, _) in [hover, focus].into_iter().flatten() {
-                    for point in area.positions() {
-                        if let Some(cell) = buffer.cell_mut(point)
-                            && cell.symbol() != " "
-                        {
-                            cell.modifier.insert(Modifier::UNDERLINED);
-                        }
+            let hover = self
+                .pointer
+                .filter(|_| self.palette == theme::Palette::Monochrome)
+                .and_then(|point| self.target(point));
+            let focus = self.focused.filter(|t| self.targets.contains(t));
+            for (area, _) in [hover, focus].into_iter().flatten() {
+                for point in area.positions() {
+                    if let Some(cell) = buffer.cell_mut(point)
+                        && cell.symbol() != " "
+                    {
+                        cell.modifier.insert(Modifier::UNDERLINED);
                     }
                 }
             }
