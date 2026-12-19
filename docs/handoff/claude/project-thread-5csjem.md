@@ -19,12 +19,13 @@ generated inventory, triage, and the version-checked recording), PR 2 (re-record
   `sysprefs.json` (`AmazonLocale` renamed `AmazonLocaleTld`, new `SCOLoadHoldsByDefault`) and
   `marc21_framework.json` (new subfields 1xx/2xx/3xx/8xx and one relabel, from the MARC21 framework
   update in 26.05.06); `cargo xtask codegen`; triage entries; `KOHA_REFERENCE` test value;
-  `vencimento-emprestimo-padrao.koha.json` re-recorded with `oracle-record`.
+  `vencimento-emprestimo-padrao.koha.json` re-recorded with `oracle-record` in `-03:00`.
+- Checks on 2026-12-19: `cargo fmt`, `clippy`, `cargo xtask ci`, `cargo nextest run --workspace`
+  (4682 passed). `cargo deny check` was not run locally (tool not installed); CI runs it.
 
 ## Next
 
-1. Paulo decides the oracle time zone (see Decisions). If it goes back to `America/Sao_Paulo`,
-   re-record `vencimento-emprestimo-padrao` again before PR 1 is presented as complete.
+1. Paulo reviews and merges PR 1 (#1278); restart this branch from `main` afterwards.
 2. PR 2: re-record the other `scenarios/circulacao/*.koha.json` with their recorders
    (`tools/{checkout,checkin,holds,fines,circ-rules,sip2}-recorder/`), diff against the old ones,
    classify each difference.
@@ -39,9 +40,9 @@ generated inventory, triage, and the version-checked recording), PR 2 (re-record
 - `AmazonLocaleTld` keeps the destination of `AmazonLocale` (`fora-v1`).
 - PR 1 must carry the re-recording of `vencimento-emprestimo-padrao`: it is the only recording that
   `replay::check` compares with the pinned version, so bumping the lock without it turns CI red.
-- **Open:** the oracle VM and Koha now run in UTC (`C4::Context->tz` is `UTC`; `koha-conf.xml`
-  changed on 2026-12-17). Every earlier recording was made in `-03:00`. Asked Paulo whether to
-  restore `America/Sao_Paulo` on the oracle before re-recording.
+- The oracle records in `America/Sao_Paulo` (Paulo, 2026-12-19). It was found in UTC after the
+  2026-12-17 upgrade; Paulo set the system time zone back, and `C4::Context->tz` was checked before
+  the recording in this PR. Check it again before every recording session.
 
 ## Dead ends
 
