@@ -273,6 +273,70 @@ mod tests {
         assert_eq!(tied[1].refinement("serra", &tied), None);
     }
 
+    fn credited(id: i64, title: &str, name: &str) -> Candidate {
+        Candidate {
+            contributor: Some(name.to_owned()),
+            ..choice(id, title)
+        }
+    }
+
+    #[test]
+    fn discovery_clues_use_displayed_credits_only_for_a_title_tie() {
+        let choices = [
+            credited(1, "Céu de inverno", "Marés, Ângela"),
+            credited(2, "CEU DE INVERNO", "Mares, Renato"),
+            credited(3, "Céu de verão", "Dourado, Renato"),
+        ];
+        let query = "uma história sobre céu";
+        assert_eq!(choices[0].refinement(query, &choices), Some("Ângela"));
+        assert_eq!(choices[0].refinement("céu angela", &choices), None);
+        // Both words in the second name occur in other displayed names.
+        assert_eq!(choices[1].refinement(query, &choices), None);
+        assert_eq!(choices[2].refinement(query, &choices), Some("verão"));
+        let others = [
+            credited(1, "Céu", "Dourado"),
+            credited(2, "Céu azul", "Silva"),
+        ];
+        assert_eq!(others[0].refinement(query, &others), None);
+    }
+
+    #[test]
+    fn discovery_clues_never_use_unsafe_or_ambiguous_name_fragments() {
+        let mut choices = [
+            credited(1, "Inverno", "Holanda"),
+            credited(2, "Inverno", "Campos"),
+            credited(3, "Verão em Holanda", "Lima"),
+        ];
+        assert_eq!(choices[0].refinement("inverno", &choices), None);
+        for name in [
+            "Inverno",
+            "Except",
+            "Sol",
+            "A123",
+            "nome@example.invalid",
+            "<img>Silva",
+            "https://example.invalid",
+            "Silva\nCampos",
+        ] {
+            choices[0].contributor = Some(name.into());
+            assert_eq!(choices[0].refinement("inverno", &choices), None, "{name}");
+        }
+        choices[0].contributor = None;
+        assert_eq!(choices[0].refinement("inverno", &choices), None);
+        choices[0].contributor = Some("a".repeat(128));
+        assert_eq!(choices[1].refinement("inverno", &choices), None);
+        choices[0].contributor = Some("a".repeat(127));
+        assert_eq!(choices[1].refinement("inverno", &choices), Some("Campos"));
+        assert_eq!(
+            choices[1].refinement("inverno sol lua mar luz flor", &choices),
+            None
+        );
+        assert_eq!(
+            choices[1].refinement(&format!("{:250}", "inverno"), &choices),
+            None
+        );
+    }
+
     #[test]
     fn discovery_clues_cannot_add_an_invalid_or_truncated_word() {
         let choices = [choice(1, "Serra azul"), choice(2, "Serra verde")];
