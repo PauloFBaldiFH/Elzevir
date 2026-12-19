@@ -172,6 +172,26 @@ export async function checkGuidance(page, base, signOut) {
   await submit(filters, 'titled "Wind" titled exactly "North Wind"', 422);
   await status.filter({ hasText: await form.getAttribute("data-unsupported") }).waitFor();
   assert.equal(await form.locator("a[href], li").count(), 0);
+  // The preview and the OPAC must agree on both the exclusion and its match mode.
+  await submit(filters, 'sobre "Rio" exceto com título exato "Mar &op2=and" de "Mira" desde 2000', 200);
+  await preview.waitFor();
+  const [results] = await Promise.all([page.waitForEvent("popup"), preview.click()]);
+  const panel = results.locator("#advanced-form");
+  await panel.waitFor();
+  assert.equal(await panel.locator("[name=op2]").inputValue(), "not");
+  assert.equal(await panel.locator("[name=m2]").inputValue(), "exact");
+  assert.equal(await panel.locator("[name=q2]").inputValue(), "Mar &op2=and");
+  assert.equal(await panel.locator("[name=op3]").inputValue(), "and");
+  assert.equal(await panel.locator("[name=year_from]").inputValue(), "2000");
+  const excluded = await status.locator("li").nth(1).innerText();
+  for (const name of ["op2", "m2"]) {
+    const label = await panel.locator(`[name=${name}] option:checked`).textContent();
+    assert.ok(label && excluded.includes(label));
+  }
+  await results.close();
+  await submit(filters, 'about "Rain" except before 2000', 422);
+  await status.filter({ hasText: await form.getAttribute("data-unsupported") }).waitFor();
+  assert.equal(await form.locator("a[href], li").count(), 0);
   const eight = 'pessoa ou família “Vale” instituição “North” de “Mira” sobre “Rivers” editora “East” série “Tides” com título “Water” evento “Forum”';
   await submit(filters, eight + " desde 1998", 200);
   await preview.waitFor();

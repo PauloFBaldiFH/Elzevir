@@ -197,6 +197,49 @@ mod tests {
     }
 
     #[test]
+    fn guided_discovery_excludes_only_the_marked_rows() {
+        for marker in ["except", "and not", "EXCETO", "e não", "E   NAO"] {
+            let text = format!(
+                r#"by "Except and not" {marker} titled exactly “Wind” about "Sea" except series "North" before 2000"#
+            );
+            let plan = interpret(&text).unwrap();
+            assert_eq!(plan.rows.first.operator, Operator::And);
+            assert_eq!(plan.rows.first.text, "Except and not");
+            let [title, subject, series] = plan.rows.later.as_slice() else {
+                panic!("expected the three remaining conditions");
+            };
+            assert_eq!(title.mode, Mode::Exact);
+            assert_eq!(title.operator, Operator::Not);
+            assert_eq!(subject.operator, Operator::And);
+            assert_eq!(series.operator, Operator::Not);
+            assert_eq!(plan.years, YearRange::parse(None, Some("1999")));
+            let mut pairs = plan.rows.pairs();
+            pairs.push(("q".into(), plan.rows.first.text.clone()));
+            assert_eq!(Rows::from_pairs(&pairs, false), plan.rows);
+        }
+    }
+
+    #[test]
+    fn guided_discovery_rejects_ambiguous_exclusions_in_full() {
+        for text in [
+            r#"except by "Mira""#,
+            r#"buscar obras exceto de "Mira""#,
+            r#"about "Sea" except"#,
+            r#"about "Sea" and not "Mira""#,
+            r#"about "Sea" except except by "Mira""#,
+            r#"about "Sea" e não exceto de "Mira""#,
+            r#"about "Sea" except by "!!!""#,
+            r#"about "Sea" except about "River""#,
+            r#"about "Sea" or not by "Mira""#,
+            r#"about "Sea" except before 2001"#,
+            r#"sobre "Mar" exceto em 2001"#,
+            r#"by "Mira" except barcode "123""#,
+        ] {
+            assert_eq!(interpret(text), None, "{text}");
+        }
+    }
+
+    #[test]
     fn guided_discovery_only_changes_the_requested_title_mode() {
         for (prefix, mode) in [
             ("titled", Mode::All),
