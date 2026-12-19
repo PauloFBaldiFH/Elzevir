@@ -678,20 +678,19 @@ mod interaction_tests {
     fn service_focus_skips_disabled_controls_and_marks_the_actual_target() {
         let mut panel = Panel::live(crate::Institution::default());
         panel.section = Section::Restart;
-        let Mode::Live(state) = &mut panel.mode else {
-            unreachable!()
-        };
-        state.snapshot = Some(crate::Snapshot {
-            status: crate::ServerStatus::Stopped,
-            ..crate::Snapshot::default()
-        });
+        if let Mode::Live(state) = &mut panel.mode {
+            state.snapshot = Some(crate::Snapshot {
+                status: crate::ServerStatus::Stopped,
+                ..crate::Snapshot::default()
+            });
+        }
         let mut scene = Scene::default();
         let messages = Messages::new("en").unwrap();
         let mut terminal = Terminal::new(TestBackend::new(80, 18)).unwrap();
         let mut render = |scene: &mut Scene| {
             scene
                 .draw(&mut terminal, |f, scene| {
-                    crate::view::interactive(f, &panel, &messages, true, scene)
+                    crate::view::interactive(f, &panel, &messages, true, scene);
                 })
                 .unwrap();
             scene.reconcile();

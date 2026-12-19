@@ -34,20 +34,24 @@ fn sized_screen(panel: &Panel, language: &str, width: u16, height: u16) -> Strin
         .join("\n")
 }
 
-fn connected() -> Panel {
-    let mut panel = Panel::live(Institution {
-        name: Some("Biblioteca de teste".to_owned()),
-        configured_listen: Some("127.0.0.1:0".parse().unwrap()),
-        ..Institution::default()
-    });
-    let details = Details {
+fn connected_details() -> Details {
+    Details {
         version: "0.0.0".to_owned(),
         pid: 42,
         uptime_seconds: 123,
         database: Component::Ok,
         indexer: Component::Ok,
         listen: Some("127.0.0.1:8080".parse().unwrap()),
-    };
+    }
+}
+
+fn connected() -> Panel {
+    let mut panel = Panel::live(Institution {
+        name: Some("Biblioteca de teste".to_owned()),
+        configured_listen: Some("127.0.0.1:0".parse().unwrap()),
+        ..Institution::default()
+    });
+    let details = connected_details();
     if let Mode::Live(state) = &mut panel.mode {
         state.snapshot = Some(Snapshot {
             status: ServerStatus::Running(details),
@@ -553,14 +557,13 @@ fn cloud_provider_answers_are_masked_and_bound_to_the_current_question_revision(
 }
 
 fn service_state(panel: &mut Panel, status: Option<ServerStatus>, age: u64) {
-    let Mode::Live(state) = &mut panel.mode else {
-        unreachable!()
-    };
-    state.snapshot = status.map(|status| Snapshot {
-        status,
-        ..Snapshot::default()
-    });
-    state.age_seconds = age;
+    if let Mode::Live(state) = &mut panel.mode {
+        state.snapshot = status.map(|status| Snapshot {
+            status,
+            ..Snapshot::default()
+        });
+        state.age_seconds = age;
+    }
 }
 
 fn service_key(panel: &mut Panel, key: char) {
@@ -576,12 +579,7 @@ fn service_key(panel: &mut Panel, key: char) {
 fn service_shortcuts_require_an_applicable_recent_observation() {
     let mut panel = connected();
     panel.section = elzevir_panel::Section::Restart;
-    let Mode::Live(state) = &panel.mode else {
-        unreachable!()
-    };
-    let ServerStatus::Running(details) = state.snapshot.as_ref().unwrap().status.clone() else {
-        unreachable!()
-    };
+    let details = connected_details();
     for (status, age, allowed) in [
         (Some(ServerStatus::Stopped), 0, "i"),
         (Some(ServerStatus::Running(details.clone())), 5, "pt"),

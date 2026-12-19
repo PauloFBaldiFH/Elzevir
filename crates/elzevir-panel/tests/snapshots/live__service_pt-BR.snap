@@ -11,10 +11,10 @@ Elzevir TUI  0.0.0  |  Online  |  SQLite OK  |  Tantivy OK  |  http://127.0.0.1:
 |  b Backup e agendamentos ||                                                                                ||127.0.0.1:0                 |
 |  u Atualizações          ||                                                                                ||                            |
 |> r Serviço               || +-----------------------+  +----------------------+  +-----------------------+ ||Listener observado          |
-|  g Configurações         || |        Iniciar        |  |         Parar        |  |       Reiniciar       | ||127.0.0.1:8080              |
+|  g Configurações         || |       - Iniciar       |  |       Parar [p]      |  |     Reiniciar [t]     | ||127.0.0.1:8080              |
 |                          || +-----------------------+  +----------------------+  +-----------------------+ ||                            |
 |                          || +------------------------------------+  +------------------------------------+ ||Última consulta: há 0       |
-|                          || |            Configurações           |  |       Reiniciar o computador       | ||segundos                    |
+|                          || |          Configurações [c]         |  |     Reiniciar o computador [m]     | ||segundos                    |
 |                          || +------------------------------------+  +------------------------------------+ ||                            |
 |                          ||                                                                                ||Observações somente de      |
 |                          ||                                                                                ||leitura                     |

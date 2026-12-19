@@ -298,18 +298,9 @@ pub(crate) fn form(
     };
     let area = frame.area();
     let width = area.width.min(76).saturating_sub(4).max(1);
-    let changed =
-        form.notice == Some("service-changed") || panel.service_unavailable(&form.operation);
-    let header = if changed {
-        vec![
-            Line::from(messages.get(form.operation.key())),
-            Line::from(messages.get("service-changed")).style(Style::new().fg(theme::WARNING)),
-        ]
-    } else {
-        form_header(panel, form, messages, width)
-    };
+    let header = form_header(panel, form, messages, width);
     let personal_review = panel.restore_read_only(&form.operation);
-    let read_only = personal_review || changed;
+    let read_only = personal_review || panel.service_changed(form);
     let mut rows = header.len();
     // Keep every review item on screen, including scope and outage, even for a long filename.
     let summary = Paragraph::new(header);
@@ -689,6 +680,12 @@ fn form_header(
     width: u16,
 ) -> Vec<Line<'static>> {
     let mut header = vec![Line::from(messages.get(form.operation.key()))];
+    if panel.service_changed(form) {
+        header.push(
+            Line::from(messages.get("service-changed")).style(Style::new().fg(theme::WARNING)),
+        );
+        return header;
+    }
     institution_header(panel, form, messages, &mut header);
     destination_header(panel, form, messages, &mut header);
     if matches!(form.operation, crate::Operation::Restore { .. }) {

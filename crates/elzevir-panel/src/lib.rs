@@ -409,10 +409,16 @@ impl Panel {
         !applicable || self.diagnostics.pending || self.inspection.is_some()
     }
 
+    fn service_changed(&self, form: &Form) -> bool {
+        form.notice == Some("service-changed") || self.service_unavailable(&form.operation)
+    }
+
     // Once invalid, an old confirmation must not become actionable on a later poll.
     fn invalidate_service_form(&mut self) -> bool {
-        if let Some(form) = &self.form
-            && (form.notice == Some("service-changed") || self.service_unavailable(&form.operation))
+        if self
+            .form
+            .as_ref()
+            .is_some_and(|form| self.service_changed(form))
             && let Some(form) = &mut self.form
         {
             form.notice = Some("service-changed");

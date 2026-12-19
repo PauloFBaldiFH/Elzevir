@@ -72,10 +72,10 @@ impl Button {
             )
         } else if pressed {
             (theme::BACKGROUND, theme::TEXT, "v ")
-        } else if hover {
-            (theme::BACKGROUND, theme::ACCENT, "")
         } else if focus {
             (theme::BACKGROUND, theme::ACCENT, "> ")
+        } else if hover {
+            (theme::BACKGROUND, theme::ACCENT, "")
         } else {
             (fg, fill_color, "")
         };
