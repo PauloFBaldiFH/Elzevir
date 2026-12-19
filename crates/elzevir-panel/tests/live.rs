@@ -552,6 +552,139 @@ fn cloud_provider_answers_are_masked_and_bound_to_the_current_question_revision(
     );
 }
 
+fn service_state(panel: &mut Panel, status: Option<ServerStatus>, age: u64) {
+    let Mode::Live(state) = &mut panel.mode else {
+        unreachable!()
+    };
+    state.snapshot = status.map(|status| Snapshot {
+        status,
+        ..Snapshot::default()
+    });
+    state.age_seconds = age;
+}
+
+fn service_key(panel: &mut Panel, key: char) {
+    use ratatui::crossterm::event::{Event, KeyCode, KeyEvent, KeyModifiers};
+    panel.handle(
+        &Event::Key(KeyEvent::new(KeyCode::Char(key), KeyModifiers::NONE)),
+        80,
+        18,
+    );
+}
+
+#[test]
+fn service_shortcuts_require_an_applicable_recent_observation() {
+    let mut panel = connected();
+    panel.section = elzevir_panel::Section::Restart;
+    let Mode::Live(state) = &panel.mode else {
+        unreachable!()
+    };
+    let ServerStatus::Running(details) = state.snapshot.as_ref().unwrap().status.clone() else {
+        unreachable!()
+    };
+    for (status, age, allowed) in [
+        (Some(ServerStatus::Stopped), 0, "i"),
+        (Some(ServerStatus::Running(details.clone())), 5, "pt"),
+        (Some(ServerStatus::Degraded(details.clone())), 5, "pt"),
+        (Some(ServerStatus::Running(details)), 6, ""),
+        (Some(ServerStatus::Stopped), 6, ""),
+        (Some(ServerStatus::Unavailable), 0, ""),
+        (None, 0, ""),
+    ] {
+        service_state(&mut panel, status, age);
+        for pending in [false, true] {
+            panel.diagnostics.pending = pending;
+            for key in ['i', 'p', 't'] {
+                service_key(&mut panel, key);
+                assert_eq!(
+                    panel.form.take().is_some(),
+                    !pending && allowed.contains(key),
+                    "{key}, {age}, {allowed}, {pending}"
+                );
+                assert!(panel.diagnostics.requested.is_none());
+            }
+        }
+    }
+}
+
+#[test]
+fn service_confirmation_cannot_survive_a_change_in_availability() {
+    for key in ['i', 'p', 't'] {
+        let mut panel = connected();
+        panel.section = elzevir_panel::Section::Restart;
+        if key == 'i' {
+            service_state(&mut panel, Some(ServerStatus::Stopped), 0);
+        }
+        service_key(&mut panel, key);
+        assert!(panel.form.is_some());
+        service_state(
+            &mut panel,
+            Some(ServerStatus::Stopped),
+            if key == 'i' { 6 } else { 0 },
+        );
+        service_key(&mut panel, 'y');
+        assert!(panel.diagnostics.requested.is_none());
+        for lang in ["en", "pt-BR"] {
+            let messages = Messages::new(lang).unwrap();
+            let shown = sized_screen(&panel, lang, 80, 18);
+            for id in ["service-changed", "restore-back"] {
+                assert_ne!(messages.get(id), id);
+                assert!(shown.contains(&messages.get(id)), "{shown}");
+            }
+            assert!(!shown.contains(&messages.get("op-confirm")));
+        }
+        if key == 'i' {
+            service_state(&mut panel, Some(ServerStatus::Stopped), 0);
+        }
+        panel.submit_form();
+        assert!(panel.diagnostics.requested.is_none());
+    }
+}
+
+#[test]
+fn service_controls_fit_the_smallest_screen_and_distinguish_managed_stops() {
+    for lang in ["en", "pt-BR"] {
+        let messages = Messages::new(lang).unwrap();
+        for managed in [false, true] {
+            let mut panel = Panel::live(Institution {
+                managed,
+                ..Institution::default()
+            });
+            panel.section = elzevir_panel::Section::Restart;
+            service_state(&mut panel, Some(ServerStatus::Stopped), 0);
+            for width in [80, 120] {
+                let shown = sized_screen(&panel, lang, width, 18);
+                let hint = if managed {
+                    "service-managed-stopped"
+                } else {
+                    "service-stopped-hint"
+                };
+                assert_ne!(messages.get(hint), hint);
+                assert!(
+                    shown
+                        .split_whitespace()
+                        .collect::<Vec<_>>()
+                        .join(" ")
+                        .contains(&messages.get(hint)),
+                    "{shown}"
+                );
+                assert!(
+                    shown.contains(if managed { "[t]" } else { "[i]" }),
+                    "{shown}"
+                );
+                assert_eq!(shown.contains("[i]"), !managed);
+                assert!(shown.contains("[m]"));
+                assert!(!shown.contains("[p]"));
+                assert!(!shown.contains("[c]"));
+            }
+            service_state(&mut panel, Some(ServerStatus::Stopped), 6);
+            assert!(
+                sized_screen(&panel, lang, 80, 18).contains(&messages.get("panel-state-stale"))
+            );
+        }
+    }
+}
+
 #[test]
 fn the_service_section_starts_and_stops_a_personal_server_and_restarts_a_managed_one() {
     use elzevir_panel::{Operation, Section, ServerAction};
@@ -566,6 +699,9 @@ fn the_service_section_starts_and_stops_a_personal_server_and_restarts_a_managed
     let chosen = |key| {
         let mut panel = connected();
         panel.section = Section::Restart;
+        if key == 'i' {
+            service_state(&mut panel, Some(ServerStatus::Stopped), 0);
+        }
         press(&mut panel, key);
         panel.form.take().and_then(elzevir_panel::Form::finish)
     };

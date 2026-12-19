@@ -1,8 +1,8 @@
 # Service controls
 
 - Goal. Match keyboard shortcuts, tab focus and pointer availability for personal server actions. Preserve managed service ownership and explicit confirmation.
-- Done. Reviewed main through 4b2283bab and #241. The latter covers the launcher and administrator management. Its service snapshots also include older navigation changes. Reproduced disabled shortcuts opening confirmation, missing focus in color and a blank service body at 80×18 in a disposable library. Specified availability and confirmation rules.
-- Next. Add failing tests, implement, verify, then remove this file before marking ready.
+- Done. Reviewed main through 4b2283bab and #241. The latter covers the launcher and administrator management. Its service snapshots also include older navigation changes. Reproduced disabled shortcuts opening confirmation, missing focus in color and a blank service body at 80×18 in a disposable library. Specified availability and confirmation rules in bf7ae7ce1. Confirmed four regression tests fail before implementation.
+- Next. Implement, verify, then remove this file before marking ready.
 - Decisions. Keep all changes inside the panel and its tests. Never confirm a computer reboot in an interactive check.
 - Dead ends. None yet.
 - How to check. Run `cargo test -p elzevir-panel --locked`. Use a personal library on loopback. Open section 6 and try Tab, Shift+Tab, Enter and Space while stopped and running.

@@ -674,6 +674,76 @@ mod interaction_tests {
         }
     }
     #[test]
+    fn service_focus_skips_disabled_controls_and_marks_the_actual_target() {
+        let mut panel = Panel::live(crate::Institution::default());
+        panel.section = Section::Restart;
+        let Mode::Live(state) = &mut panel.mode else {
+            unreachable!()
+        };
+        state.snapshot = Some(crate::Snapshot {
+            status: crate::ServerStatus::Stopped,
+            ..crate::Snapshot::default()
+        });
+        let mut scene = Scene::default();
+        let messages = Messages::new("en").unwrap();
+        let mut terminal = Terminal::new(TestBackend::new(80, 18)).unwrap();
+        let mut render = |scene: &mut Scene| {
+            scene
+                .draw(&mut terminal, |f, scene| {
+                    crate::view::interactive(f, &panel, &messages, true, scene)
+                })
+                .unwrap();
+            scene.reconcile();
+            terminal
+                .backend()
+                .buffer()
+                .content
+                .iter()
+                .map(ratatui::buffer::Cell::symbol)
+                .collect::<String>()
+        };
+        let screen = render(&mut scene);
+        let pos = screen.find("- Stop").unwrap();
+        let disabled = (
+            u16::try_from(pos % 80).unwrap(),
+            u16::try_from(pos / 80).unwrap(),
+        )
+            .into();
+        scene.press(disabled);
+        assert_eq!(scene.release(disabled), None);
+        for key in ['f', 'm', 'i'] {
+            assert_eq!(
+                scene.focus_next(false),
+                Some(Action::Key(KeyCode::Char(key)))
+            );
+            let shown = render(&mut scene);
+            if key == 'm' {
+                assert!(shown.contains("> Restart the computer [m]"));
+            }
+            if key == 'i' {
+                assert!(shown.contains("> Start [i]"));
+            }
+        }
+        for code in [KeyCode::Enter, KeyCode::Char(' ')] {
+            let event = control_input(
+                Event::Key(KeyEvent::new(code, KeyModifiers::NONE)),
+                &mut scene,
+                &mut panel,
+                Rect::new(0, 0, 80, 18),
+                &mut Actions::default(),
+                false,
+            );
+            assert_eq!(
+                event,
+                Some(Event::Key(KeyEvent::new(
+                    KeyCode::Char('i'),
+                    KeyModifiers::NONE
+                )))
+            );
+        }
+    }
+
+    #[test]
     fn gallery_skips_busy_and_disabled_for_mouse_and_keyboard() {
         let mut panel = Panel::default();
         let mut scene = Scene::default();
