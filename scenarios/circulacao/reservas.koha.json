@@ -1,5 +1,5 @@
 {
- "koha_version": "26.05.05.000",
+ "koha_version": "26.05.06.000",
  "spec": [
   "docs/specs/circulation/holds.md"
  ],

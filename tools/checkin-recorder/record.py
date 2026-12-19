@@ -86,7 +86,8 @@ class Recorder:
         return rules
 
     def loans(self, checked_in):
-        query = {"patron_id": PATRON}
+        # Every loan: the API answers 20 a page, and the sample patron's history is longer.
+        query = {"patron_id": PATRON, "_per_page": -1}
         if checked_in:
             query["checked_in"] = "true"
         return self.oracle.get("/api/v1/checkouts?" + urllib.parse.urlencode(query))

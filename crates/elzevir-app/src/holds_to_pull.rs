@@ -194,7 +194,7 @@ mod tests {
         let list: KohaPullList = serde_json::from_str(text).unwrap();
         assert_eq!(
             (list.first.as_str(), list.last.as_str()),
-            ("2026-11-23", "2026-12-03")
+            ("2026-12-09", "2026-12-19")
         );
         assert_eq!(list.rows.len(), 6);
         assert_eq!(
