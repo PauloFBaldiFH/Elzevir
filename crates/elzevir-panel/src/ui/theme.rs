@@ -189,6 +189,26 @@ mod tests {
     }
 
     #[test]
+    fn replacing_a_wide_symbol_clears_both_columns_without_color() {
+        use ratatui::{buffer::Buffer, layout::Rect};
+        let area = Rect::new(0, 0, 4, 1);
+        for symbol in ["🔄", "文"] {
+            let mut before = Buffer::empty(area);
+            before.set_string(1, 0, symbol, surface());
+            Palette::Monochrome.apply(&mut before);
+            let mut after = Buffer::empty(area);
+            after.set_string(1, 0, "A", surface());
+            Palette::Monochrome.apply(&mut after);
+            assert!(before.diff(&before).is_empty());
+            let changes: Vec<_> = before
+                .diff_iter(&after)
+                .map(|(x, _, cell)| (x, cell.symbol()))
+                .collect();
+            assert_eq!(changes, [(1, "A"), (2, " ")]);
+        }
+    }
+
+    #[test]
     fn overlays_remove_hidden_selection_and_keep_the_dialog_readable() {
         let mut terminal = Terminal::new(TestBackend::new(40, 2)).unwrap();
         for palette in [Palette::Rgb, Palette::Indexed, Palette::Monochrome] {

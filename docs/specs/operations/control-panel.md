@@ -96,3 +96,5 @@ file row. The operator controls the terminal's default colors.
 Clear the visible terminal once on entry, including when switching from
 inspection to the port dialog or setup. A terminal that keeps its previous
 screen must not show old text through spaces in the new message.
+When a wide character disappears in monochrome mode, redraw its trailing
+cell even if the replacement is a blank with the default style.
