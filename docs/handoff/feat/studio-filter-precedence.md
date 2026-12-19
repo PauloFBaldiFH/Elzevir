@@ -3,8 +3,9 @@
 Convert SQL Boolean chains to the existing typed block tree with SQLite precedence.
 ## Done
 213befad4 specified the precedence rule. Checked the converter, compiler, Koha guided criteria and overlap (only unrelated AI translations).
+d0d7601f9 implemented and exercised the converter. English and pt-BR Chromium paths passed, including SQL draft retention and saved holdings with an identifier filter.
 ## Next
-Reproduced Filter on the old converter for mixed Work predicates. Implemented precedence and localized diagnostics with SQLite and keyboard checks. Finish browser and workspace verification.
+Finish the workspace gates after replacing a direct diagnostic slice flagged by Clippy. Close this handoff and mark PR 1288 ready.
 ## Decisions
 Keep the current authorized fields, persisted tree, depth and size limits.
 ## Dead ends

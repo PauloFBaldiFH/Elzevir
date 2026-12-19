@@ -406,7 +406,8 @@ mod tests {
             let sql = query(&format!("{term} OR {term} {suffix}"));
             let diagnostic = Definition::diagnose_sql(&sql).unwrap_err();
             assert_eq!(diagnostic.reason, ConversionError::Filter);
-            assert!(sql[diagnostic.position.unwrap().offset..].starts_with(invalid));
+            let rest = sql.get(diagnostic.position.unwrap().offset..).unwrap();
+            assert_eq!(rest.split_ascii_whitespace().next(), Some(invalid));
         }
     }
 
