@@ -227,6 +227,7 @@ fn observe(
     if let Mode::Live(state) = &mut panel.mode {
         state.age_seconds = observed_at.map_or(0, |at| at.elapsed().as_secs());
     }
+    panel.invalidate_service_form();
     if let Some(request) = panel.diagnostics.requested.take() {
         *action_sequence = worker.request(request);
         if action_sequence.is_none() {

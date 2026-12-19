@@ -398,6 +398,29 @@ impl Panel {
         matches!(&self.mode, Mode::Live(state) if state.institution.managed)
     }
 
+    fn service_unavailable(&self, operation: &Operation) -> bool {
+        let applicable = match operation {
+            Operation::Server(action) => {
+                !self.managed() && action.applies_to(backup_center::sample(self).map(|s| &s.status))
+            }
+            Operation::Restart { .. } => self.managed(),
+            _ => return false,
+        };
+        !applicable || self.diagnostics.pending || self.inspection.is_some()
+    }
+
+    // Once invalid, an old confirmation must not become actionable on a later poll.
+    fn invalidate_service_form(&mut self) -> bool {
+        if let Some(form) = &self.form
+            && (form.notice == Some("service-changed") || self.service_unavailable(&form.operation))
+            && let Some(form) = &mut self.form
+        {
+            form.notice = Some("service-changed");
+            return true;
+        }
+        false
+    }
+
     fn restore_read_only(&self, operation: &Operation) -> bool {
         let Operation::ApplyRestore(review) = operation else {
             return false;
@@ -671,12 +694,17 @@ impl Panel {
             },
             _ => return false,
         };
-        self.form = Some(Form::new(operation));
+        if !self.service_unavailable(&operation) {
+            self.form = Some(Form::new(operation));
+        }
         true
     }
 
     /// Confirms the current form using the same validation as its primary button.
     pub fn submit_form(&mut self) {
+        if self.invalidate_service_form() {
+            return;
+        }
         if let Some(reason) = self.form.as_ref().and_then(|f| {
             webdav_view::obsolete(self, &f.operation)
                 .or_else(|| schedule_view::obsolete(self, &f.operation))
@@ -773,10 +801,11 @@ impl Panel {
             self.form = None;
             return true;
         }
-        if self
-            .form
-            .as_ref()
-            .is_some_and(|f| self.restore_read_only(&f.operation))
+        if self.invalidate_service_form()
+            || self
+                .form
+                .as_ref()
+                .is_some_and(|f| self.restore_read_only(&f.operation))
         {
             if key.code == KeyCode::Enter {
                 self.form = None;

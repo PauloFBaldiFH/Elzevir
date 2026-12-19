@@ -298,8 +298,18 @@ pub(crate) fn form(
     };
     let area = frame.area();
     let width = area.width.min(76).saturating_sub(4).max(1);
-    let header = form_header(panel, form, messages, width);
+    let changed =
+        form.notice == Some("service-changed") || panel.service_unavailable(&form.operation);
+    let header = if changed {
+        vec![
+            Line::from(messages.get(form.operation.key())),
+            Line::from(messages.get("service-changed")).style(Style::new().fg(theme::WARNING)),
+        ]
+    } else {
+        form_header(panel, form, messages, width)
+    };
     let personal_review = panel.restore_read_only(&form.operation);
+    let read_only = personal_review || changed;
     let mut rows = header.len();
     // Keep every review item on screen, including scope and outage, even for a long filename.
     let summary = Paragraph::new(header);
@@ -320,7 +330,7 @@ pub(crate) fn form(
         rows = summary.line_count(width);
     }
     let (popup, header_rows, button_height) =
-        form_layout(area, rows, form.field_count(), personal_review);
+        form_layout(area, rows, form.field_count(), read_only);
     frame.render_widget(Clear, popup);
     let title = if personal_review {
         "restore-review"
@@ -335,7 +345,7 @@ pub(crate) fn form(
         summary,
         Rect::new(inner.x, inner.y, inner.width, header_rows),
     );
-    if personal_review {
+    if read_only {
         Button::new(
             messages.get("restore-back"),
             Action::Key(KeyCode::Esc),
@@ -393,15 +403,10 @@ pub(crate) fn form(
     form_buttons(frame, form, messages, scene, buttons);
 }
 
-fn form_layout(
-    area: Rect,
-    header_len: usize,
-    fields: usize,
-    personal_review: bool,
-) -> (Rect, u16, u16) {
+fn form_layout(area: Rect, header_len: usize, fields: usize, read_only: bool) -> (Rect, u16, u16) {
     let field_count = u16::try_from(fields).unwrap_or(8);
     let button_height = if area.height >= 24 { 3 } else { 1 };
-    let reserved = if personal_review {
+    let reserved = if read_only {
         3 + button_height
     } else if fields == 1 {
         // Keep the input, folder picker, help and buttons visible when a URL wraps.
@@ -412,7 +417,7 @@ fn form_layout(
     let header_rows = u16::try_from(header_len)
         .unwrap_or(4)
         .min(area.height.saturating_sub(reserved));
-    let height = if personal_review {
+    let height = if read_only {
         header_rows + reserved
     } else {
         header_rows + 2 * field_count + 5 + button_height
