@@ -62,6 +62,23 @@ export async function checkGuidance(page, base, signOut) {
   const values = await status.locator("li bdi").allTextContents();
   assert.equal(values.length, 5);
   assert.deepEqual(values.slice(0, 4), ["Mira", "North", "Porto", "Tides"]);
+  const eight = 'pessoa ou família “Vale” instituição “North” de “Mira” sobre “Rivers” editora “East” série “Tides” com título “Water” evento “Forum”';
+  await submit(filters, eight + " desde 1998", 200);
+  await preview.waitFor();
+  assert.equal(await status.locator("li").count(), 9);
+  // Verify the actual public form, including the last row, after the operator opens it.
+  const [opac] = await Promise.all([page.waitForEvent("popup"), preview.click()]);
+  const advanced = opac.locator("#advanced-form");
+  await advanced.waitFor();
+  assert.deepEqual(await advanced.locator(".advanced-row select[name^=in]").evaluateAll(
+    fields => fields.map(field => field.value)),
+    ["person", "organization", "author", "subject", "publisher", "series", "title", "meeting"]);
+  assert.equal(await advanced.locator("[name=q8]").inputValue(), "Forum");
+  assert.equal(await advanced.locator("[name=year_from]").inputValue(), "1998");
+  await opac.close();
+  await submit(filters, eight + ' publicadas em “Porto”', 422);
+  await status.filter({ hasText: await form.getAttribute("data-unsupported") }).waitFor();
+  assert.equal(await form.locator("a[href], li").count(), 0);
   await submit(filters, 'by "Mira" after 2999', 422);
   await status.filter({ hasText: await form.getAttribute("data-unsupported") }).waitFor();
   assert.equal(await form.locator("a[href], li").count(), 0);

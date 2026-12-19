@@ -634,6 +634,25 @@ fn guided_discovery_proposes_only_encoded_public_filters_for_the_current_session
         "/search?q=North%20%26in%3Dbarcode&in=publisher&in2=place&m2=all&op2=and&q2=Porto&in3=series&m3=all&op3=and&q3=Tides&year_from=2000&advanced=1"
     );
     assert_eq!(json["filters"].as_array().unwrap().len(), 4);
+    let names = plan(
+        &desk,
+        token,
+        r#"person "Vale &in=barcode" organization "North" event "Forum""#,
+    );
+    assert_eq!(names.status(), 200);
+    assert_eq!(names.headers()["cache-control"], "no-store");
+    let json: serde_json::Value = serde_json::from_str(names.body()).unwrap();
+    assert_eq!(
+        json["href"],
+        "/search?q=Vale%20%26in%3Dbarcode&in=person&in2=organization&m2=all&op2=and&q2=North&in3=meeting&m3=all&op3=and&q3=Forum&advanced=1"
+    );
+    let overflow = plan(
+        &desk,
+        token,
+        r#"person "Vale" organization "North" by "Mira" about "Rivers" publisher "East" series "Tides" titled "Water" event "Forum" published in "Porto""#,
+    );
+    assert_eq!(overflow.status(), 422);
+    assert!(overflow.body().is_empty());
     let repeated = plan(&desk, token, r#"publisher "A" editora "B""#);
     assert_eq!(repeated.status(), 422);
     assert!(repeated.body().is_empty());

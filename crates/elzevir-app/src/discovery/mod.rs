@@ -3,7 +3,7 @@
 //! See docs/specs/catalog/guided-discovery.md.
 pub mod clues;
 
-use crate::advanced_search::{Mode, Operator, Row, RowField, Rows};
+use crate::advanced_search::{MAX_ROWS, Mode, Operator, Row, RowField, Rows};
 use crate::opac::MAX_QUERY_CHARS;
 use crate::search::{YEARS, YearRange};
 
@@ -28,7 +28,8 @@ pub fn interpret(text: &str) -> Option<Discovery> {
     while let Some(start) = rest.find(['"', '“']) {
         let (prefix, quoted) = rest.split_at(start);
         let field = field(&prefix.to_lowercase(), rows.is_empty())?;
-        if rows.iter().any(|row| row.field == field) {
+        // The OPAC would silently drop any row beyond its public limit.
+        if rows.len() >= MAX_ROWS || rows.iter().any(|row| row.field == field) {
             return None;
         }
         let (value, tail) = if let Some(open) = quoted.strip_prefix('“') {
@@ -84,6 +85,13 @@ fn field(prefix: &str, first: bool) -> Option<RowField> {
         ["titled"] | ["com", "título" | "titulo"] => Some(RowField::Title),
         ["by" | "por" | "de"] => Some(RowField::Author),
         ["about" | "sobre"] => Some(RowField::Subject),
+        ["person" | "pessoa"]
+        | ["person", "or", "family"]
+        | ["pessoa", "ou", "família" | "familia"] => Some(RowField::Person),
+        ["organization" | "instituição" | "instituicao" | "organização" | "organizacao"] => {
+            Some(RowField::Organization)
+        }
+        ["event" | "meeting" | "evento"] => Some(RowField::Meeting),
         ["publisher" | "editora"]
         | ["da", "editora"]
         | ["published", "by"]
@@ -171,6 +179,57 @@ mod tests {
         assert_eq!(english.years, YearRange::parse(Some("2000"), None));
         assert_eq!(english.rows.first.field, RowField::Author);
         assert_eq!(english.rows.later.len(), 5);
+    }
+
+    #[test]
+    fn guided_discovery_distinguishes_names_from_contributors_and_publishers() {
+        for (prefix, field) in [
+            ("person", RowField::Person),
+            ("person or family", RowField::Person),
+            ("pessoa", RowField::Person),
+            ("pessoa ou família", RowField::Person),
+            ("pessoa ou familia", RowField::Person),
+            ("organization", RowField::Organization),
+            ("organização", RowField::Organization),
+            ("organizacao", RowField::Organization),
+            ("INSTITUIÇÃO", RowField::Organization),
+            ("instituicao", RowField::Organization),
+            ("event", RowField::Meeting),
+            ("meeting", RowField::Meeting),
+            ("evento", RowField::Meeting),
+        ] {
+            let plan =
+                interpret(&format!(r#"{prefix} "Vale" by "Mira" publisher "East""#)).unwrap();
+            assert_eq!(plan.rows.first.field, field, "{prefix}");
+            assert_eq!(plan.rows.first.text, "Vale");
+            assert_eq!(plan.rows.later[0].field, RowField::Author);
+            assert_eq!(plan.rows.later[1].field, RowField::Publisher);
+        }
+        for bad in [
+            r#"person "Vale" pessoa ou família "Mira""#,
+            r#"organization "North" instituição "East""#,
+            r#"meeting "Forum" evento "Summit""#,
+            r#"person "Vale" or event "Forum""#,
+            r#"person or organization "North""#,
+            r#"family "Vale""#,
+            r#"patron "Vale""#,
+        ] {
+            assert!(interpret(bad).is_none(), "{bad}");
+        }
+    }
+
+    #[test]
+    fn guided_discovery_never_truncates_a_ninth_field() {
+        let eight = r#"person "Vale" organization "North" by "Mira" about "Rivers" publisher "East" series "Tides" titled "Water" event "Forum""#;
+        let plan = interpret(&format!("{eight} since 1998")).unwrap();
+        let mut pairs = plan.rows.pairs();
+        pairs.push(("q".into(), plan.rows.first.text.clone()));
+        assert_eq!(plan.rows.later.len(), 7);
+        assert_eq!(plan.rows.later.last().unwrap().field, RowField::Meeting);
+        assert_eq!(Rows::from_pairs(&pairs, false), plan.rows);
+        assert_eq!(plan.years, YearRange::parse(Some("1998"), None));
+        assert!(interpret(&format!(r#"{eight} published in "Porto""#)).is_none());
+        assert!(interpret(&format!(r#"published in "Porto" {eight}"#)).is_none());
     }
 
     #[test]
