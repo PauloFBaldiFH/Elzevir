@@ -38,7 +38,7 @@ Manual creation can use the managed folder or select an additional folder on the
 
 From 80×18, the destination explorer reserves separate rows for visible entries and scroll controls. A disabled control cannot open a folder behind it. The name, type or size and UTC modification headings must fit and align with their values in both compact and side-by-side views. The selected destination stays visible when reviewing space or locations. Switching views must not leave an active editor hidden.
 
-In the manual backup and export explorer, pasting a folder path replaces the draft. Accept one absolute path including Explorer's double-quoted form. Preserve spaces and Unicode. Reject empty, multiline or oversized pastes (over 512 characters) without applying any previous value or partial input. Explain how to correct the field. Keep a new folder name separate from path input.
+In the manual backup and export explorer, pasting a folder path replaces the draft. Accept one absolute path including Explorer's double-quoted form. Preserve spaces and Unicode. Reject empty, multiline or oversized pastes (over 512 characters) without applying any previous value or partial input. If keystrokes exceed the same limit, do not interpret the remaining characters as a new path or folder name. Allow correction with Backspace or a replacement paste. Explain how to correct the field. Keep a new folder name separate from path input.
 
 Open the edited path and confirm the listing before offering to create a subfolder there. While editing, keep the old listing inactive. Show the parent when naming a folder. Enter applies the field and Esc cancels the edit, returning to the last confirmed folder. No edit submits the backup or export.
 
