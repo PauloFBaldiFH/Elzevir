@@ -27,7 +27,7 @@ pub fn interpret(text: &str) -> Option<Discovery> {
     let mut rows: Vec<Row> = Vec::new();
     while let Some(start) = rest.find(['"', '“']) {
         let (prefix, quoted) = rest.split_at(start);
-        let field = field(&prefix.to_lowercase(), rows.is_empty())?;
+        let (field, mode) = condition(&prefix.to_lowercase(), rows.is_empty())?;
         // The OPAC would silently drop any row beyond its public limit.
         if rows.len() >= MAX_ROWS || rows.iter().any(|row| row.field == field) {
             return None;
@@ -49,7 +49,7 @@ pub fn interpret(text: &str) -> Option<Discovery> {
             field,
             text: value.to_owned(),
             operator: Operator::And,
-            mode: Mode::All,
+            mode,
         };
         if !row.has_text() || (!tail.is_empty() && !tail.starts_with(char::is_whitespace)) {
             return None;
@@ -73,7 +73,7 @@ pub fn interpret(text: &str) -> Option<Discovery> {
     })
 }
 
-fn field(prefix: &str, first: bool) -> Option<RowField> {
+fn condition(prefix: &str, first: bool) -> Option<(RowField, Mode)> {
     let words: Vec<_> = prefix.split_whitespace().collect();
     let name = match words.as_slice() {
         ["find", "works", rest @ ..] | ["buscar", "obras", rest @ ..] if first => rest,
@@ -81,6 +81,38 @@ fn field(prefix: &str, first: bool) -> Option<RowField> {
         ["and" | "e", rest @ ..] if !first => rest,
         rest => rest,
     };
+    match name {
+        ["titled", "exactly"]
+        | ["with", "exact", "title"]
+        | ["com", "título" | "titulo", "exato"] => Some((RowField::Title, Mode::Exact)),
+        ["whose", "title", "starts", "with"]
+        | [
+            "com",
+            "título" | "titulo",
+            "que",
+            "começa" | "comeca",
+            "com",
+        ]
+        | ["com", "título" | "titulo", "começando" | "comecando", "com"] => {
+            Some((RowField::Title, Mode::Start))
+        }
+        ["whose", "title", "contains", "the", "phrase"]
+        | [
+            "com",
+            "título" | "titulo",
+            "que",
+            "contém" | "contem",
+            "a",
+            "frase",
+        ]
+        | ["com", "título" | "titulo", "contendo", "a", "frase"] => {
+            Some((RowField::Title, Mode::Phrase))
+        }
+        _ => Some((word_field(name)?, Mode::All)),
+    }
+}
+
+fn word_field(name: &[&str]) -> Option<RowField> {
     match name {
         ["titled"] | ["com", "título" | "titulo"] => Some(RowField::Title),
         ["by" | "por" | "de"] => Some(RowField::Author),
