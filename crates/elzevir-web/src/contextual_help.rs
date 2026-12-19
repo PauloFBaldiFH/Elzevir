@@ -174,23 +174,27 @@ async fn matches_for(
     use elzevir_app::discovery::clues::{ClueError, Field, candidates};
     authorize(state, headers, "search").await?;
     let ports = state.inner.opac.clone();
-    let found =
-        tokio::task::spawn_blocking(move || candidates(&*ports.index, &*ports.catalog, &text))
-            .await
-            .map_err(|_| StatusCode::SERVICE_UNAVAILABLE)?
-            .map_err(|error| match error {
-                ClueError::Unsupported => StatusCode::UNPROCESSABLE_ENTITY,
-                ClueError::Search(_) | ClueError::Catalog(_) => StatusCode::SERVICE_UNAVAILABLE,
-            })?;
+    let (found, text) = tokio::task::spawn_blocking(move || {
+        candidates(&*ports.index, &*ports.catalog, &text).map(|found| (found, text))
+    })
+    .await
+    .map_err(|_| StatusCode::SERVICE_UNAVAILABLE)?
+    .map_err(|error| match error {
+        ClueError::Unsupported => StatusCode::UNPROCESSABLE_ENTITY,
+        ClueError::Search(_) | ClueError::Catalog(_) => StatusCode::SERVICE_UNAVAILABLE,
+    })?;
     authorize(state, headers, "search").await?;
     let t = &state.inner.i18n;
     let question = (found.len() > 1).then(|| t.get("guided-question"));
     let choices: Vec<_> = found
-        .into_iter()
+        .iter()
         .map(|candidate| {
+            let refinement = candidate.refinement(&text, &found).map(
+                |word| json!({"word": word, "label": t.get_with("guided-add-word", "word", word)}),
+            );
             let evidence: Vec<_> = candidate
                 .evidence
-                .into_iter()
+                .iter()
                 .map(|(field, word)| {
                     let key = match field {
                         Field::Title => "search-field-title",
@@ -207,6 +211,7 @@ async fn matches_for(
                 "contributor": candidate.contributor,
                 "href": format!("/record/{}", candidate.instance.0),
                 "evidence": evidence,
+                "refinement": refinement,
             })
         })
         .collect();
