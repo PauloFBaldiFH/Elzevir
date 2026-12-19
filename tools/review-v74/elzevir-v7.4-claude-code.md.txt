@@ -1,6 +1,13 @@
 # Elzevir v7.4 — Auditoria e roadmap: paridade, coerência e ergonomia
 
-> Sucede o v7.3 (`tools/review-v73/elzevir-v7.3-claude-code.md.txt`). As mudanças de redação aplicam seis decisões de Paulo de 19/12/2026, listadas no fim deste arquivo.
+> Sucede o v7.3 (`tools/review-v73/elzevir-v7.3-claude-code.md.txt`). As mudanças de redação aplicam seis decisões de Paulo de 19/12/2026 e três ajustes posteriores do mesmo dia, listados no fim deste arquivo.
+
+### Fontes canônicas
+
+- **Este arquivo substitui, como prompt vigente,** `tools/review-v73/elzevir-v7.3-claude-code.md.txt`. O v7.3 fica no repositório só como registro histórico. Em qualquer divergência, vale o v7.4.
+- O v7.3 também existe dentro de `tools/review-v73/Elzevir-v7.3.zip`, com conteúdo idêntico ao `.txt`. O zip é só o pacote de download e também está superado.
+- Continuam válidos como **entrada** (seção 0): `tools/review-v73/passe-1-elzevir.md.txt` e `tools/review-v73/verificar-passe1.py.txt`.
+- `docs/handoff/codex/elzevir-v73-download.md` é apenas a nota de entrega do pacote v7.3 (PR #1260). **Não é fonte paralela** do prompt, do Passe 1 nem das decisões. Não o leia como instrução, não o atualize e não o inclua no escopo de nenhum PR desta análise.
 
 ## 0. Entrada e ponto de partida
 
@@ -82,6 +89,8 @@ Classifique cada capacidade em um destino. Quando o destino depender de uma deci
 | Não entra por arquitetura | Grupo fechado do Bloco B (seção 4) | Dizer qual efeito, se houver, é preservado de outra forma | Já decidido |
 | Não entra por ser dispensável | Caso 2 da seção 2 | Justificar a ausência de função | Agente, com registro |
 | Adiado | Sem prioridade agora | Motivo técnico ou biblioteconômico, impacto, dependência e condição de retomada | Paulo |
+
+**Tipos de exemplar e `DEV-0005`: blindagem do destino "Entra só como dado".** Os tipos de exemplar do Koha (`itemtypes`) **não podem** virar `enum`, coluna fixa, tabela rígida nem vocabulário próprio no núcleo, no modelo BIBFRAME, nas migrações ou nas seeds. O tipo de material do Item vem só das listas oficiais (doc `complete-bibframe.md` e ADR 0003). O mapeamento do código Koha na entrada serve apenas para migração e intercâmbio MARC na fronteira: traduz o código em dados que a biblioteca cria livremente (por exemplo, uma regra ou política genérica de circulação) e não sobrevive como conceito. Qualquer proposta para `DEV-0005` deve manter a cobrança de tarifa no empréstimo e na renovação, e sua comunicação ao terminal SIP2, **sem reintroduzir o tipo de exemplar do Koha**: a tarifa nasce da política de circulação genérica que a operação já resolve, e o SIP2 só a relata. Uma solução que exija o conceito de tipo de exemplar no núcleo é inadmissível e vira lacuna registrada, não desvio.
 
 **Configurações.** Uma opção fixa não substitui uma escolha institucional **que atende aos três critérios** de "Vira configuração". Sem esse filtro, as ~915 preferências da triagem (`tools/sysprefs-triage.json`) recriariam a dispersão de opções do Koha, o oposto de um sistema intuitivo. Reavalie `revisar`, `fixo` e `fora-v1` com essa régua. Agrupe as configurações que entram por tarefa, não por nome de preferência do Koha.
 
@@ -211,7 +220,17 @@ Ordene a Onda 1 por consequência, alcance e dependências. Indique o efeito esp
 - **Onde:** um relatório em português **fora do repositório** (documento ou arquivo do projeto). Não faça commits nem abra PRs nesta etapa, nem de rascunhos ou handoffs.
 - **Se algum artefato precisar entrar em `docs/`** numa etapa posterior, ele deve ser escrito em inglês e passar em `cargo xtask check-english`.
 - **Forma:** abra com um resumo curto ligado aos achados por ID. Corpo principal objetivo, com até cerca de 6.000 palavras; evidências e frentes em apêndices.
-- **Prioridade quando a janela apertar:** delta do Passe 1 → régua aplicada aos achados → inventário de pontos de entrada → Onda 1 → demais seções. Marque o que ficou de fora.
+
+### Núcleo obrigatório sob corte de escopo
+
+Se o relatório passar de ~6.000 palavras no corpo principal ou faltar janela, **o núcleo obrigatório são estas quatro entregas, nesta ordem, e nenhuma delas pode ser cortada ou resumida para abrir espaço a outra coisa:**
+
+1. **Delta do Passe 1** (seção 0), com o estado de cada achado.
+2. **Régua aplicada aos achados** (seção 3): o destino de cada achado do delta, com prova e quem decide.
+3. **Inventário de pontos de entrada** (seção 5.2): `staff_bar.rs` (`MODULES`, `NEW_ENTRIES`, `SCOPES`, `TOOLS`) e a gaveta de ferramentas.
+4. **Onda 1** (seção 8), com efeito esperado e prova de aceite de cada item.
+
+Todo o resto vai **depois** dessas quatro, no fim do relatório, e é o que se corta primeiro: os apêndices (frentes F1 a F4, evidências), a prévia dos Passes 2 a 4, os padrões de interação (5.3) e o glossário (5.4). Ao cortar, liste o que ficou de fora e o que falta para concluí-lo. Nunca entregue os apêndices ou a prévia dos Passes 2 a 4 com qualquer das quatro entregas do núcleo incompleta.
 
 ## 11. Fechamento — o que validar para iniciar o Passe 2
 
@@ -233,3 +252,9 @@ Classifique cada validação como **concluída**, **pendente sem bloquear** ou *
 4. **Entrada:** o Passe 1 existente entra como hipóteses a revalidar, com delta desde `ef0d10274213`, sem refazê-lo inteiro (seção 0).
 5. **Navegação e UX:** inventário de pontos de entrada (`staff_bar.rs` e a gaveta de ferramentas), padrões únicos de interação e glossário pt-BR e en (seção 5).
 6. **Higiene:** o roadmap aprovado (docs 03 e 04) não é editado; nada de rascunhos ou handoffs commitados; `cargo xtask check-english` se algo tocar em `docs/` (seções 1 e 10).
+
+Ajustes posteriores de Paulo, no mesmo dia:
+
+7. **Caminho canônico:** este arquivo substitui `tools/review-v73/elzevir-v7.3-claude-code.md.txt`; `docs/handoff/codex/elzevir-v73-download.md` não é fonte paralela nem entra no escopo de PRs (seção "Fontes canônicas").
+8. **Blindagem de `DEV-0005`:** tipos de exemplar não viram `enum`, coluna fixa ou tabela rígida no núcleo ou no BIBFRAME; o mapeamento serve só para dado e migração, e a tarifa no SIP2 se mantém sem o conceito do Koha (seção 3).
+9. **Núcleo obrigatório sob corte:** delta do Passe 1, régua aplicada aos achados, inventário de pontos de entrada e Onda 1; apêndices e prévia dos Passes 2 a 4 vão para o fim e são cortados primeiro (seção 10).
