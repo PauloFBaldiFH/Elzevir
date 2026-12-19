@@ -1,7 +1,7 @@
 {
-  "commit": "4f25ee4dced64026e546e047a0b7cbb371902e10",
+  "commit": "c1c966b62dabdeeffafd7412d222a2688de68dc0",
   "repository": "https://github.com/Koha-Community/Koha.git",
   "series": "26.05",
-  "tag": "v26.05.05-1",
-  "version": "26.05.05.000"
+  "tag": "v26.05.06-1",
+  "version": "26.05.06.000"
 }

@@ -7,7 +7,7 @@ use crate::KohaReference;
 
 /// The Koha release Elzevir is checked against (`koha-lock.json`).
 pub const KOHA_REFERENCE: KohaReference = KohaReference {
-    version: "26.05.05.000",
-    tag: "v26.05.05-1",
-    commit: "4f25ee4dced64026e546e047a0b7cbb371902e10",
+    version: "26.05.06.000",
+    tag: "v26.05.06-1",
+    commit: "c1c966b62dabdeeffafd7412d222a2688de68dc0",
 };

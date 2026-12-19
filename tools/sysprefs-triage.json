@@ -1,5 +1,5 @@
 {
-  "_comment": "Destination of each Koha 26.05.05 preference in Elzevir (task 0.11). Generated from data/koha-26.05/sysprefs.json and reviewed by hand. cargo xtask check-sysprefs ensures every preference has a destination. Destinations: config, regra, fixo, interface, plataforma, fora-v1, revisar. \"campo\" is the elzevir.toml field filled by import-koha-prefs. \"segredo\" marks passwords and keys, which it does not copy.",
+  "_comment": "Destination of each Koha 26.05.06 preference in Elzevir (task 0.11). Generated from data/koha-26.05/sysprefs.json and reviewed by hand. cargo xtask check-sysprefs ensures every preference has a destination. Destinations: config, regra, fixo, interface, plataforma, fora-v1, revisar. \"campo\" is the elzevir.toml field filled by import-koha-prefs. \"segredo\" marks passwords and keys, which it does not copy.",
   "preferencias": {
     "1PageOrderPDFText": {
       "destino": "fora-v1",
@@ -267,9 +267,9 @@
       "destino": "fixo",
       "nota": "Elzevir shows the same covers to staff and readers, so OPACAmazonCoverImages decides. See docs/specs/catalog/covers.md, item 28."
     },
-    "AmazonLocale": {
+    "AmazonLocaleTld": {
       "destino": "fora-v1",
-      "nota": "External enrichment services (covers, reviews) are deferred until after v1."
+      "nota": "Koha 26.05.06 renamed AmazonLocale to AmazonLocaleTld. External enrichment services (covers, reviews) are deferred until after v1."
     },
     "AnonSuggestions": {
       "destino": "revisar",
@@ -3006,6 +3006,10 @@
     "SCOLoadCheckoutsByDefault": {
       "destino": "revisar",
       "nota": "Required parity: decide each preference individually in the circulation spec (Phase 3)."
+    },
+    "SCOLoadHoldsByDefault": {
+      "destino": "revisar",
+      "nota": "New in Koha 26.05.06. Required parity: decide each preference individually in the circulation spec (Phase 3), with the other self-checkout preferences."
     },
     "SCOUserCSS": {
       "destino": "revisar",

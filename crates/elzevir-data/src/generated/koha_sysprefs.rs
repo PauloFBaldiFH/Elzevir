@@ -386,8 +386,8 @@ pub const KOHA_SYSPREFS: &[KohaSyspref] = &[
         secret: false,
     },
     KohaSyspref {
-        name: "AmazonLocale",
-        default: "US",
+        name: "AmazonLocaleTld",
+        default: "com",
         field: None,
         secret: false,
     },
@@ -4083,6 +4083,12 @@ pub const KOHA_SYSPREFS: &[KohaSyspref] = &[
     },
     KohaSyspref {
         name: "SCOLoadCheckoutsByDefault",
+        default: "1",
+        field: None,
+        secret: false,
+    },
+    KohaSyspref {
+        name: "SCOLoadHoldsByDefault",
         default: "1",
         field: None,
         secret: false,

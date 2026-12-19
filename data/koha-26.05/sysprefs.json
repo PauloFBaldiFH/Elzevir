@@ -2,7 +2,7 @@
   "source" : {
     "defaults" : {
       "file" : "installer/data/mysql/mandatory/sysprefs.sql",
-      "sha256" : "4d750b8124312a8278ffce825f78f18b05cd8887fb3652586ebfc07e67653d7d"
+      "sha256" : "ae4b631a53d5344ec03201299a72e3bbeee774fcd7990cf23815b418eef2f103"
     },
     "screens" : "koha-tmpl/intranet-tmpl/prog/en/modules/admin/preferences"
   },
@@ -398,8 +398,8 @@
       "tab" : "Enhanced content"
     },
     {
-      "default" : "US",
-      "name" : "AmazonLocale",
+      "default" : "com",
+      "name" : "AmazonLocaleTld",
       "section" : "Amazon",
       "tab" : "Enhanced content"
     },
@@ -4432,6 +4432,12 @@
     {
       "default" : "1",
       "name" : "SCOLoadCheckoutsByDefault",
+      "section" : "Self-checkout module",
+      "tab" : "Circulation"
+    },
+    {
+      "default" : "1",
+      "name" : "SCOLoadHoldsByDefault",
       "section" : "Self-checkout module",
       "tab" : "Circulation"
     },

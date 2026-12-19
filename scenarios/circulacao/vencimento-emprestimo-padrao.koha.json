@@ -1,5 +1,5 @@
 {
-  "koha_version": "26.05.05.000",
+  "koha_version": "26.05.06.000",
   "scenario": {
     "id": "vencimento-emprestimo-padrao",
     "spec": "docs/specs/circulation/due-date.md",
@@ -132,8 +132,8 @@
   "outputs": [
     {
       "loan": {
-        "checkout_date": "2026-11-12T17:00:25-03:00",
-        "due_date": "2026-11-26T23:59:00-03:00"
+        "checkout_date": "2026-12-19T20:56:25+00:00",
+        "due_date": "2027-01-04T23:59:00+00:00"
       }
     }
   ]
