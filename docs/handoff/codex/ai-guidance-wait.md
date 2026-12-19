@@ -2,8 +2,9 @@
 
 Goal: prevent repeated submissions and allow staff to stop waiting while keeping the request editable.
 Done: cf84eea56 verified #1266 and all Main jobs. Started at 4c7067609. No overlap with panel PRs #1265 and #241.
-Specified pending requests, localized messages, focus and cancellation.
-Next: reproduce, implement, run workspace and browser checks, close this handoff.
+e2aa7925d specified pending requests, localized messages, focus and cancellation.
+The new browser test recorded three sends instead of one. HTTP lacked localized wait messages.
+Next: implement, run workspace and browser checks, close this handoff.
 Decisions: keep the staff procedure and the input open. Cancel only the browser request. Search access and OPAC behavior stay unchanged.
 Dead ends: none.
 How to check: cargo nextest run -p elzevir --test ai_capture -E 'test(contextual_help)', e2e/ai-guidance.mjs and the workspace gates.

@@ -40,8 +40,83 @@ export async function checkGuidance(page, base, signOut) {
     assert.equal(await search.inputValue(), "Unrelated draft");
   }
 
+  async function checkWaiting() {
+    // Hold replies independently of abort to exercise out-of-order completion.
+    await page.evaluate(urls => {
+      const fetch = window.fetch;
+      const calls = [];
+      window.heldGuidance = { calls, restore: () => { window.fetch = fetch; } };
+      window.fetch = (url, options) => {
+        if (!urls.includes(new URL(url, location.href).href)) return fetch(url, options);
+        return new Promise(resolve => calls.push({ signal: options.signal, resolve }));
+      };
+    }, [filters, clues]);
+    const submitButton = form.locator("button[type=submit]");
+    const stop = form.locator("button[type=button]");
+    const mode = form.getByRole("checkbox");
+    const aborted = i => page.evaluate(n => window.heldGuidance.calls[n].signal.aborted, i);
+    const release = i => page.evaluate(n => {
+      window.heldGuidance.calls[n].resolve(Response.json({
+        filters: [["Title", "Stale"]], href: "/search?q=stale",
+      }));
+    }, i);
+    try {
+      await input.fill('titled "Wind"');
+      await input.press("Enter");
+      await input.press("Enter");
+      await form.evaluate(el => el.requestSubmit());
+      assert.equal(await page.evaluate(() => window.heldGuidance.calls.length), 1);
+      assert.ok(await submitButton.isDisabled());
+      assert.equal(await submitButton.getAttribute("aria-busy"), "true");
+      const preparing = await status.textContent();
+      assert.ok(preparing && preparing !== await dialog.getAttribute("data-loading"));
+      assert.ok((await stop.innerText()).trim());
+      await stop.press("Enter");
+      assert.ok(await aborted(0));
+      assert.ok(await focused(input));
+      assert.equal(await input.inputValue(), 'titled "Wind"');
+      assert.ok(await submitButton.isEnabled());
+      assert.ok(await stop.isHidden());
+      assert.notEqual(await status.textContent(), preparing);
+
+      await mode.check();
+      await input.fill("Wind");
+      await submitButton.click();
+      const finding = await status.textContent();
+      assert.ok(finding && finding !== preparing);
+      await release(0);
+      assert.equal(await status.textContent(), finding);
+      assert.ok(await submitButton.isDisabled());
+      await stop.click();
+      assert.ok(await aborted(1));
+      assert.ok(await focused(input));
+      assert.equal(await input.inputValue(), "Wind");
+      assert.ok(await mode.isChecked());
+      await input.press("Enter");
+      await input.fill("Rain");
+      assert.ok(await aborted(2));
+      assert.equal(await status.textContent(), "");
+      await input.press("Enter");
+      await mode.uncheck();
+      assert.ok(await aborted(3));
+      assert.ok(await submitButton.isEnabled());
+      assert.ok(await stop.isHidden());
+      assert.equal(await submitButton.getAttribute("aria-busy"), null);
+      for (const i of [1, 2, 3]) await release(i);
+      assert.equal(await status.textContent(), "");
+      assert.equal(await form.locator("a[href]").count(), 0);
+      assert.equal(await search.inputValue(), "Unrelated draft");
+    } finally {
+      await page.evaluate(() => {
+        window.heldGuidance.restore();
+        delete window.heldGuidance;
+      });
+    }
+  }
+
   await search.press("Alt+i");
   await procedure.waitFor();
+  await checkWaiting();
   // Strict years become the inclusive endpoints the OPAC will actually use.
   const preview = form.locator("a");
   for (const [period, key, year] of [
