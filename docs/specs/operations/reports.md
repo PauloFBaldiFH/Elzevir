@@ -869,6 +869,14 @@ case and accents) or by an exact comparison symbol such as `<=`. Press Enter
 to focus the first match. Selecting an operator and applying it to a condition
 are separate actions. Clearing the search restores the full palette.
 
+When converting a SQL filter to blocks, evaluate comparisons and presence
+tests first, then `NOT`, then `AND`, then `OR`, as SQLite does. For example,
+`withdrawn = :value OR home_branch_id = :value AND NOT item_id = :value`
+keeps every item matching the withdrawal flag. Parentheses around the first
+two comparisons apply the item exclusion to both branches instead. Preserve
+explicit groups and the order of operands. Reject incomplete conditions and
+trees beyond the existing block limits without replacing either draft.
+
 When a SQL draft cannot be converted to blocks, the editor identifies a
 part the converter cannot represent, such as aggregation, the source,
 the filter or the ordering. For a specific token or missing input, the message
