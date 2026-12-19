@@ -675,6 +675,77 @@ mod interaction_tests {
         }
     }
     #[test]
+    fn palette_tab_and_arrows_share_one_selection_across_resize() {
+        let mut panel = Panel::live(crate::Institution::default());
+        panel.section = Section::Restart;
+        let mut scene = Scene::default();
+        let mut actions = Actions::default();
+        let messages = Messages::new("en").unwrap();
+        let mut bounds = Rect::new(0, 0, 80, 18);
+        let mut send = |input: Event, panel: &mut Panel, scene: &mut Scene, bounds: Rect| {
+            if let Some(event) = control_input(input, scene, panel, bounds, &mut actions, false) {
+                panel.handle(&event, bounds.width, bounds.height);
+            }
+        };
+        for confirm in [KeyCode::Enter, KeyCode::Char(' ')] {
+            panel.section = Section::Restart;
+            send(
+                Event::Key(KeyEvent::new(KeyCode::Char('p'), KeyModifiers::CONTROL)),
+                &mut panel,
+                &mut scene,
+                bounds,
+            );
+            for (code, expected) in [
+                (KeyCode::Tab, "7  g  Settings"),
+                (KeyCode::Down, "1  d  Dashboard"),
+                (KeyCode::BackTab, "7  g  Settings"),
+                (KeyCode::Left, "6  r  Service"),
+                (KeyCode::Home, "1  d  Dashboard"),
+                (KeyCode::End, "7  g  Settings"),
+                (KeyCode::Up, "6  r  Service"),
+                (KeyCode::Right, "7  g  Settings"),
+            ] {
+                let mut terminal =
+                    Terminal::new(TestBackend::new(bounds.width, bounds.height)).unwrap();
+                let mut render = |panel: &Panel, scene: &mut Scene| {
+                    scene
+                        .draw(&mut terminal, |f, scene| {
+                            crate::view::interactive(f, panel, &messages, true, scene);
+                        })
+                        .unwrap();
+                    scene.reconcile();
+                    terminal
+                        .backend()
+                        .buffer()
+                        .content
+                        .iter()
+                        .map(ratatui::buffer::Cell::symbol)
+                        .collect::<String>()
+                };
+                render(&panel, &mut scene);
+                send(
+                    Event::Key(KeyEvent::new(code, KeyModifiers::NONE)),
+                    &mut panel,
+                    &mut scene,
+                    bounds,
+                );
+                assert_eq!(panel.section, Section::Restart);
+                assert!(render(&panel, &mut scene).contains(&format!("> {expected}")));
+            }
+            bounds = Rect::new(0, 0, 120, 24);
+            send(Event::Resize(120, 24), &mut panel, &mut scene, bounds);
+            send(
+                Event::Key(KeyEvent::new(confirm, KeyModifiers::NONE)),
+                &mut panel,
+                &mut scene,
+                bounds,
+            );
+            assert_eq!(panel.section, Section::Settings);
+            assert!(!panel.palette);
+        }
+    }
+
+    #[test]
     fn service_focus_skips_disabled_controls_and_marks_the_actual_target() {
         let mut panel = Panel::live(crate::Institution::default());
         panel.section = Section::Restart;
