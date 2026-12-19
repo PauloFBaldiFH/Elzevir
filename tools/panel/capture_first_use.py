@@ -49,11 +49,38 @@ def exercise_administrator(term, address):
     sign_in(address, "additional.admin", password)
 
 
+def check_monochrome_port(binary, root, env):
+    """The PTY renderer retains cells across alternate-screen switches."""
+    with socket.socket() as busy:
+        busy.bind(("127.0.0.1", 0))
+        address = "127.0.0.1:" + str(busy.getsockname()[1])
+        term = Terminal(binary, ["start", "--lang", "pt-BR", "--listen", address],
+                        dict(env, NO_COLOR="1", COLORTERM="truecolor"))
+        try:
+            term.size(80, 24)
+            term.click("Configurar biblioteca")
+            term.wait_for("Porta em uso")
+            assert not term.contains("Configurar biblioteca")
+            x, y = term.point("Usar esta porta")
+            assert term.screen.buffer[y - 1][x - 1].reverse
+            term.send(b"\r")
+            term.wait_for("Idioma / Language")
+            assert not term.contains("Porta em uso")
+            assert not re.search(rb"(38|48);[25];", term.output)
+            term.click("Cancelar")
+            term.wait_for("Configurar biblioteca")
+            assert not (root / "elzevir").exists()
+        finally:
+            term.close()
+
+
 def exercise(binary, root, output, baseline):
     env = dict(os.environ, HOME=str(root), XDG_DATA_HOME=str(root), XDG_CONFIG_HOME=str(root),
                TERM="xterm-256color", LC_ALL="C.UTF-8")
     for key in ("DISPLAY", "WAYLAND_DISPLAY", "NO_COLOR", "ELZEVIR_DATA_DIR", "ELZEVIR_CONFIG"):
         env.pop(key, None)
+    if not baseline:
+        check_monochrome_port(binary, root, env)
     data = root / "elzevir"
     config = data / "server.toml"
     with socket.socket() as sock:

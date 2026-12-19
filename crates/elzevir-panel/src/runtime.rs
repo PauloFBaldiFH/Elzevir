@@ -7,6 +7,7 @@ use crate::{
 use ratatui::crossterm::{
     event::{self, DisableMouseCapture, EnableMouseCapture, Event, MouseButton, MouseEventKind},
     execute,
+    terminal::{Clear, ClearType},
 };
 use std::io::{self, IsTerminal};
 use std::time::{Duration, Instant};
@@ -134,8 +135,11 @@ pub(crate) fn with_terminal<T>(
         ));
         previous(info);
     }));
+    // Some terminals retain the previous screen. The first frame diff
+    // assumes blank cells, especially when using the default colors.
     execute!(
         io::stdout(),
+        Clear(ClearType::All),
         event::EnableBracketedPaste,
         EnableMouseCapture
     )?;
@@ -285,7 +289,7 @@ fn interact(
 ) -> io::Result<()> {
     let mut access = crate::access_actions::Actions::detect();
     panel.access_help = Some(access.help());
-    let mut scene = crate::ui::Scene::default();
+    let mut scene = crate::ui::Scene::for_terminal();
     scene.desktop = access.desktop();
     let mut input_layer = None;
     let mut transfer: Option<crate::transfer::Dialog> = None;
@@ -317,22 +321,22 @@ fn interact(
             scene.reset_input();
             input_layer = Some(layer);
         }
-        let drawn = terminal
-            .draw(|frame| {
+        let drawn = scene
+            .draw(&mut terminal, |frame, scene| {
                 if let Some(editor) = &manual
                     && !crate::view::too_small(frame.area().width, frame.area().height)
                 {
-                    editor.draw(frame, panel, messages, &mut scene);
+                    editor.draw(frame, panel, messages, scene);
                 } else if let Some(active) = &mut picker {
                     scene.clear();
-                    active.draw(frame, messages, ascii, &mut scene);
+                    active.draw(frame, messages, ascii, scene);
                 } else {
-                    crate::view::interactive(frame, panel, messages, ascii, &mut scene);
+                    crate::view::interactive(frame, panel, messages, ascii, scene);
                     if let Some(dialog) = &transfer
                         && !crate::view::too_small(frame.area().width, frame.area().height)
                     {
                         crate::ui::dim(frame);
-                        dialog.draw(frame, messages, &mut scene, ascii, access.desktop());
+                        dialog.draw(frame, messages, scene, ascii, access.desktop());
                     }
                 }
             })?

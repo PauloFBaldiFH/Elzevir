@@ -139,9 +139,11 @@ pub fn choose_port(
     let messages = runtime::prepare(language)?;
     runtime::with_terminal(|mut terminal| {
         let mut form = PortForm::new(busy, suggestion);
-        let mut scene = Scene::default();
+        let mut scene = Scene::for_terminal();
         loop {
-            terminal.draw(|frame| form.draw(frame, &messages, &mut scene))?;
+            scene.draw(&mut terminal, |frame, scene| {
+                form.draw(frame, &messages, scene);
+            })?;
             let key = match event::read()? {
                 Event::Key(key) if key.kind != KeyEventKind::Release => Some(key),
                 Event::Mouse(mouse) => {

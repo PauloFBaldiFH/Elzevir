@@ -162,11 +162,13 @@ fn dialog<'a>(
     ascii: bool,
     translate: impl Fn(&str) -> &'a Messages,
 ) -> std::io::Result<Option<Setup>> {
-    let mut scene = Scene::default();
+    let mut scene = Scene::for_terminal();
     loop {
         let messages = translate(wizard.language);
-        let drawn = terminal
-            .draw(|frame| wizard.draw(frame, messages, &mut scene, ascii))?
+        let drawn = scene
+            .draw(terminal, |frame, scene| {
+                wizard.draw(frame, messages, scene, ascii);
+            })?
             .area;
         scene.reconcile();
         let input = event::read()?;
@@ -225,10 +227,10 @@ pub fn setup_complete(
 ) -> Result<bool, PanelError> {
     let messages = runtime::prepare(language)?;
     runtime::with_terminal(|mut terminal| {
-        let mut scene = Scene::default();
+        let mut scene = Scene::for_terminal();
         loop {
-            let drawn = terminal
-                .draw(|frame| {
+            let drawn = scene
+                .draw(&mut terminal, |frame, scene| {
                     scene.clear();
                     let screen = frame.area();
                     ui::fill(frame, screen, theme::muted());

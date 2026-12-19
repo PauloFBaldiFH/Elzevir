@@ -53,7 +53,7 @@ impl Button {
         let hover = active && scene.add(rect, self.action);
         let pressed = hover && scene.pressed == Some((rect, self.action));
         let focus = active && scene.focused == Some((rect, self.action));
-        let (fg, bg) = match self.variant {
+        let (fg, fill_color) = match self.variant {
             Variant::Primary => (theme::BACKGROUND, theme::WARNING),
             Variant::Secondary => (theme::TEXT, theme::STEEL),
             Variant::Quiet => (theme::ACCENT, theme::SURFACE),
@@ -77,7 +77,13 @@ impl Button {
         } else if focus {
             (theme::BACKGROUND, theme::ACCENT, "> ")
         } else {
-            (fg, bg, "")
+            (fg, fill_color, "")
+        };
+        // Preserve the selection fill when focus moves to another tab.
+        let bg = if scene.palette == theme::Palette::Monochrome && (hover || focus) {
+            fill_color
+        } else {
+            bg
         };
         let style = Style::new().fg(fg).bg(bg);
         fill(frame, rect, style);
