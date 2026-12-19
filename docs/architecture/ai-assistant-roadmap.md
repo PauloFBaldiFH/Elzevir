@@ -930,3 +930,23 @@ Only the authorized search and advanced help replies gain localized
 messages. Stopping cancels the browser request. Server work may finish.
 Retry is explicit and follows the same access checks. This requires no
 new endpoint, provider call, persistent state or change to public search.
+
+### IA7h explicit exclusions
+
+IA13f (#1269) merged at `536de263d` with all seven Main checks passing.
+Rechecked the panel changes in #1270 and open #241. Neither changes the
+guided search interface.
+
+The [functional review](ai-assistant-functional-review.md) called for
+inspectable multi-condition searches. A required field can now precede
+[explicit exclusions](../specs/catalog/guided-discovery.md#explicit-exclusions-ia7h).
+Use the public advanced search operator for each excluded field. Keep
+ordinary conjunctions, match modes, date bounds and visibility rules.
+Leave alternatives and repeated fields to the manual search.
+
+The only production caller of the interpreter is the staff preview.
+It labels exclusions using the existing search messages. The public URL
+keeps the row operator. Compare the plan and its hits with a manual
+query, including two editions of one Work and a hidden record. The
+fuzz target checks each operator against the words outside the quotes.
+No new search port, index field, provider call or stored conversation.

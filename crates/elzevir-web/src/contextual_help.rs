@@ -10,7 +10,7 @@ use axum::{
     http::{HeaderMap, StatusCode, header},
     response::IntoResponse,
 };
-use elzevir_app::advanced_search::Mode;
+use elzevir_app::advanced_search::{Mode, Operator};
 use elzevir_app::contextual_help::{ReportStep, Topic};
 use serde_json::{Value, json};
 use std::sync::Arc;
@@ -153,6 +153,11 @@ fn preview(state: &AppState, text: &str) -> Result<Json<Value>, StatusCode> {
             } else {
                 let mode = t.get(crate::advanced_panel::mode_key(row.mode));
                 format!("{field} ({mode})")
+            };
+            let label = match row.operator {
+                Operator::And => label,
+                Operator::Not => t.get_with("search-row-not", "text", &label),
+                Operator::Or => t.get_with("search-row-or", "text", &label),
             };
             (label, row.text.clone())
         })

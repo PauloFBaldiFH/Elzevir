@@ -1287,6 +1287,52 @@ mod tests {
     }
 
     #[test]
+    fn guided_discovery_exclusions_match_manual_public_results() {
+        use elzevir_app::discovery::interpret;
+
+        // Instances 1 and 2 belong to one Work. Only its North edition is excluded.
+        let index = indexed(
+            (1..=7)
+                .map(|id| SearchDocument {
+                    subjects: vec![if id == 3 { "Sea" } else { "River" }.into()],
+                    publisher: Some(if id == 1 { "North" } else { "East" }.into()),
+                    series: vec![if id == 4 { "Tides" } else { "Rain" }.into()],
+                    place: Some(if id == 5 { "Lisboa" } else { "Porto" }.into()),
+                    year: Some(if id == 6 { "1999" } else { "2001" }.into()),
+                    opac_hidden: id == 7,
+                    ..document(id, if id == 2 { 1 } else { id }, None, &[], &[])
+                })
+                .collect(),
+        );
+        let manual = Rows::from_pairs(
+            &[
+                ("in".into(), "subject".into()),
+                ("q".into(), "River".into()),
+                ("op2".into(), "not".into()),
+                ("in2".into(), "publisher".into()),
+                ("q2".into(), "North".into()),
+                ("op3".into(), "not".into()),
+                ("in3".into(), "series".into()),
+                ("q3".into(), "Tides".into()),
+                ("op4".into(), "and".into()),
+                ("in4".into(), "place".into()),
+                ("q4".into(), "Porto".into()),
+            ],
+            false,
+        );
+        let expected = public_hits(&index, &manual, YearRange::parse(Some("2000"), None));
+        assert_eq!(expected, [2]);
+        for text in [
+            r#"about "River" except publisher "North" and not series "Tides" published in "Porto" since 2000"#,
+            "sobre “River” exceto da editora “North” e não na série “Tides” publicadas em “Porto” desde 2000",
+        ] {
+            let plan = interpret(text).unwrap();
+            assert_eq!(plan.rows, manual);
+            assert_eq!(public_hits(&index, &plan.rows, plan.years), expected);
+        }
+    }
+
+    #[test]
     fn advanced_rows_join_fields_top_to_bottom() {
         let book = |instance: i64, title: &str, author: &str, subject: &str| SearchDocument {
             title: title.to_owned(),

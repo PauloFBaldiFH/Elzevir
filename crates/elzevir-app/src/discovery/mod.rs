@@ -10,7 +10,7 @@ use crate::search::{YEARS, YearRange};
 /// Conditions to inspect before opening an ordinary advanced search.
 #[derive(Debug, PartialEq, Eq)]
 pub struct Discovery {
-    /// Every row is required and uses a public word field.
+    /// A required public word field followed by required or excluded fields.
     pub rows: Rows,
     /// Inclusive publication years, if requested.
     pub years: Option<YearRange>,
@@ -27,7 +27,7 @@ pub fn interpret(text: &str) -> Option<Discovery> {
     let mut rows: Vec<Row> = Vec::new();
     while let Some(start) = rest.find(['"', '“']) {
         let (prefix, quoted) = rest.split_at(start);
-        let (field, mode) = condition(&prefix.to_lowercase(), rows.is_empty())?;
+        let (field, mode, operator) = condition(&prefix.to_lowercase(), rows.is_empty())?;
         // The OPAC would silently drop any row beyond its public limit.
         if rows.len() >= MAX_ROWS || rows.iter().any(|row| row.field == field) {
             return None;
@@ -48,7 +48,7 @@ pub fn interpret(text: &str) -> Option<Discovery> {
         let row = Row {
             field,
             text: value.to_owned(),
-            operator: Operator::And,
+            operator,
             mode,
         };
         if !row.has_text() || (!tail.is_empty() && !tail.starts_with(char::is_whitespace)) {
@@ -73,14 +73,31 @@ pub fn interpret(text: &str) -> Option<Discovery> {
     })
 }
 
-fn condition(prefix: &str, first: bool) -> Option<(RowField, Mode)> {
+fn condition(prefix: &str, first: bool) -> Option<(RowField, Mode, Operator)> {
     let words: Vec<_> = prefix.split_whitespace().collect();
-    let name = match words.as_slice() {
-        ["find", "works", rest @ ..] | ["buscar", "obras", rest @ ..] if first => rest,
-        ["find" | "works" | "buscar" | "obras", rest @ ..] if first => rest,
-        ["and" | "e", rest @ ..] if !first => rest,
-        rest => rest,
+    let (operator, name) = match words.as_slice() {
+        ["find", "works", rest @ ..]
+        | ["buscar", "obras", rest @ ..]
+        | ["find" | "works" | "buscar" | "obras", rest @ ..]
+            if first =>
+        {
+            (Operator::And, rest)
+        }
+        ["except" | "exceto", rest @ ..]
+        | ["and", "not", rest @ ..]
+        | ["e", "não" | "nao", rest @ ..]
+            if !first =>
+        {
+            (Operator::Not, rest)
+        }
+        ["and" | "e", rest @ ..] if !first => (Operator::And, rest),
+        rest => (Operator::And, rest),
     };
+    let (field, mode) = field_mode(name)?;
+    Some((field, mode, operator))
+}
+
+fn field_mode(name: &[&str]) -> Option<(RowField, Mode)> {
     match name {
         ["titled", "exactly"]
         | ["with", "exact", "title"]
@@ -194,6 +211,49 @@ mod tests {
         let other = interpret(r#"Titled "War and Peace" by "Tolstoy""#).unwrap();
         assert_eq!(other.rows.first.field, RowField::Title);
         assert_eq!(other.years, None);
+    }
+
+    #[test]
+    fn guided_discovery_excludes_only_the_marked_rows() {
+        for marker in ["except", "and not", "EXCETO", "e não", "E   NAO"] {
+            let text = format!(
+                r#"by "Except and not" {marker} titled exactly “Wind” about "Sea" except series "North" before 2000"#
+            );
+            let plan = interpret(&text).unwrap();
+            assert_eq!(plan.rows.first.operator, Operator::And);
+            assert_eq!(plan.rows.first.text, "Except and not");
+            let [title, subject, series] = plan.rows.later.as_slice() else {
+                panic!("expected the three remaining conditions");
+            };
+            assert_eq!(title.mode, Mode::Exact);
+            assert_eq!(title.operator, Operator::Not);
+            assert_eq!(subject.operator, Operator::And);
+            assert_eq!(series.operator, Operator::Not);
+            assert_eq!(plan.years, YearRange::parse(None, Some("1999")));
+            let mut pairs = plan.rows.pairs();
+            pairs.push(("q".into(), plan.rows.first.text.clone()));
+            assert_eq!(Rows::from_pairs(&pairs, false), plan.rows);
+        }
+    }
+
+    #[test]
+    fn guided_discovery_rejects_ambiguous_exclusions_in_full() {
+        for text in [
+            r#"except by "Mira""#,
+            r#"buscar obras exceto de "Mira""#,
+            r#"about "Sea" except"#,
+            r#"about "Sea" and not "Mira""#,
+            r#"about "Sea" except except by "Mira""#,
+            r#"about "Sea" e não exceto de "Mira""#,
+            r#"about "Sea" except by "!!!""#,
+            r#"about "Sea" except about "River""#,
+            r#"about "Sea" or not by "Mira""#,
+            r#"about "Sea" except before 2001"#,
+            r#"sobre "Mar" exceto em 2001"#,
+            r#"by "Mira" except barcode "123""#,
+        ] {
+            assert_eq!(interpret(text), None, "{text}");
+        }
     }
 
     #[test]

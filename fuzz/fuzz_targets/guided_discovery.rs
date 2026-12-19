@@ -10,10 +10,22 @@ fuzz_target!(|text: &str| {
     if let Some(plan) = interpret(text) {
         // The public search must retain every accepted row and year bound.
         let mut fields = Vec::new();
+        let mut parts = text.split(['"', '“', '”']);
+        assert_eq!(plan.rows.first.operator, Operator::And);
         for row in std::iter::once(&plan.rows.first).chain(&plan.rows.later) {
             assert!(fields.len() < MAX_ROWS);
             assert!(!row.field.is_staff_only());
-            assert_eq!(row.operator, Operator::And);
+            // Derive polarity from the input between quotes, independently of the plan.
+            let prefix = parts.next().unwrap().to_lowercase();
+            let mut words = prefix.split_whitespace();
+            let operator = match (words.next(), words.next()) {
+                (Some("except" | "exceto"), _)
+                | (Some("and"), Some("not"))
+                | (Some("e"), Some("não" | "nao")) => Operator::Not,
+                _ => Operator::And,
+            };
+            assert_eq!(row.operator, operator);
+            assert_eq!(parts.next().unwrap().trim(), row.text);
             if row.mode != Mode::All {
                 assert_eq!(row.field, RowField::Title);
                 assert!(matches!(row.mode, Mode::Exact | Mode::Start | Mode::Phrase));
