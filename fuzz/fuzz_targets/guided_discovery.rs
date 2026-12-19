@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #![no_main]
 
-use elzevir_app::advanced_search::{MAX_ROWS, Mode, Operator, Rows};
+use elzevir_app::advanced_search::{MAX_ROWS, Mode, Operator, RowField, Rows};
 use elzevir_app::discovery::interpret;
 use elzevir_app::search::YearRange;
 use libfuzzer_sys::fuzz_target;
@@ -14,7 +14,10 @@ fuzz_target!(|text: &str| {
             assert!(fields.len() < MAX_ROWS);
             assert!(!row.field.is_staff_only());
             assert_eq!(row.operator, Operator::And);
-            assert_eq!(row.mode, Mode::All);
+            if row.mode != Mode::All {
+                assert_eq!(row.field, RowField::Title);
+                assert!(matches!(row.mode, Mode::Exact | Mode::Start | Mode::Phrase));
+            }
             assert!(!fields.contains(&row.field));
             fields.push(row.field);
         }

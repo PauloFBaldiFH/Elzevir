@@ -29,12 +29,33 @@ optional conjunctions between fields. A publication period can come last.
 | Inclusive years | in YYYY, between YYYY and YYYY | em YYYY, entre YYYY e YYYY |
 
 Use straight double quotes or paired curved double quotes to delimit each
-value. The ordinary all-words mode applies within each field. Require every
+value. Use all words unless the operator explicitly asks for a title mode. Require every
 field and every stated date bound. Use the same year limits as the catalog.
 Reject unknown clauses, repeated fields, control characters, empty values,
 unmatched quotes, invalid or reversed periods and overlong input without
 dropping any condition. Offer ordinary search separately. General conversation,
 follow-ups and ranking ambiguous descriptions are outside this first slice.
+
+## Title matching (IA7f)
+
+For example, `Find works by "Mira" whose title starts with "North Wind" since 2000`.
+Use the existing public [advanced search modes](advanced-search.md), including
+their indexed title values and normalization. Quotes alone only delimit a value.
+
+| Meaning | English | Brazilian Portuguese | Mode |
+| --- | --- | --- | --- |
+| All words, in any order | `titled` | `com título` | `all` |
+| A whole indexed title value | `titled exactly`, `with exact title` | `com título exato` | `exact` |
+| Beginning of the Instance or Work title | `whose title starts with` | `com título que começa com`, `com título começando com` | `start` |
+| Adjacent words in order | `whose title contains the phrase` | `com título que contém a frase`, `com título contendo a frase` | `phrase` |
+
+Accept the Portuguese markers without accents as well. Show any explicit
+mode alongside the localized title label, preserving the literal value.
+Use the matching row's mode in the OPAC link, even after another condition.
+Only the title row changes. Exact matching uses the catalog's comparison
+without case, accents or punctuation. Its title values include series.
+Refuse repeated titles across modes, incomplete markers, unsupported modes
+and modifiers on other fields. Never substitute an all-words search.
 
 ## Names in the public catalog (IA7e)
 

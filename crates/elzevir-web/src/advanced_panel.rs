@@ -335,7 +335,8 @@ const fn choice(value: &'static str, label_key: &'static str) -> PanelChoice {
     PanelChoice { value, label_key }
 }
 
-const fn mode_key(mode: Mode) -> &'static str {
+/// Localized mode shared by the search panel and the guided preview.
+pub(crate) const fn mode_key(mode: Mode) -> &'static str {
     match mode {
         Mode::All => "search-mode-all",
         Mode::Phrase => "search-mode-phrase",

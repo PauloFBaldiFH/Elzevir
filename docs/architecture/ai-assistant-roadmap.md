@@ -877,3 +877,22 @@ disappear when the OPAC reads the link.
 The public search test compares guided and manual results with names in
 different roles, an excluded year and a hidden match. No changes to the
 index, grants, public contracts or remembered words are needed.
+
+### IA7f explicit title matching
+
+IA7e (#1261) merged at `6659e5f1a` with all seven Main jobs passing.
+Rechecked main at `6f01768d1` and incorporated the independent review
+document in #1263 and #1264 at `4b2283bab`. The open panel work used separate paths.
+
+[Guided title matching](../specs/catalog/guided-discovery.md#title-matching-ia7f)
+lets staff distinguish a whole value, a beginning and an ordered phrase.
+Only an explicit title marker selects a different mode. The ordinary
+quoted title and other rows keep their all-words behavior. Duplicate
+titles across modes invalidate the request.
+
+The staff preview is the only production consumer of the interpreter.
+It shares the advanced panel's localized mode keys inside the web crate.
+The OPAC receives ordinary public rows. The index, shared public types,
+remembered words, authorization and explicit opening step are unchanged.
+The search test compares each mode against a manual query and distinct
+expected public results, including a hidden control.

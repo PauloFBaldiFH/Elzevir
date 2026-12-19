@@ -621,6 +621,22 @@ fn guided_discovery_proposes_only_encoded_public_filters_for_the_current_session
             format!("/search?q=Mira&in=author&{bound}&advanced=1")
         );
     }
+    let title = plan(
+        &desk,
+        token,
+        r#"titled exactly "North &m=any" by "Mira" since 2000"#,
+    );
+    assert_eq!(title.status(), 200);
+    assert_eq!(title.headers()["cache-control"], "no-store");
+    let json: serde_json::Value = serde_json::from_str(title.body()).unwrap();
+    assert_eq!(
+        json["href"],
+        "/search?q=North%20%26m%3Dany&in=title&m=exact&in2=author&m2=all&op2=and&q2=Mira&year_from=2000&advanced=1"
+    );
+    assert_eq!(json["filters"][0][1], "North &m=any");
+    let duplicate = plan(&desk, token, r#"titled "Wind" with exact title "Sea""#);
+    assert_eq!(duplicate.status(), 422);
+    assert!(duplicate.body().is_empty());
     let publication = plan(
         &desk,
         token,
