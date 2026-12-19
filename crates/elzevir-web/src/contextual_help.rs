@@ -11,7 +11,7 @@ use axum::{
     response::IntoResponse,
 };
 use elzevir_app::advanced_search::{Mode, Operator};
-use elzevir_app::contextual_help::{ReportStep, Topic};
+use elzevir_app::contextual_help::{DepositStep, ReportStep, Topic};
 use serde_json::{Value, json};
 use std::sync::Arc;
 
@@ -44,6 +44,10 @@ async fn authorize(state: &AppState, headers: &HeaderMap, name: &str) -> Result<
         "report-request" => Topic::CirculationReport(ReportStep::Request),
         "report-editor" => Topic::CirculationReport(ReportStep::Editor),
         "report-preview" => Topic::CirculationReport(ReportStep::Preview),
+        "deposit" => Topic::Deposit(DepositStep::Publication),
+        "deposit-file" => Topic::Deposit(DepositStep::File),
+        "deposit-version" => Topic::Deposit(DepositStep::Version),
+        "deposit-collection" => Topic::Deposit(DepositStep::Collection),
         "other" => Topic::Other,
         _ => return Err(StatusCode::NOT_FOUND),
     };
@@ -100,6 +104,18 @@ async fn procedure(
         }
         Topic::CirculationReport(ReportStep::Preview) => {
             ("help-report-preview", "studio-guided", guided)
+        }
+        Topic::Deposit(step) => {
+            if state.desk.is_none() {
+                return Err(StatusCode::NOT_FOUND);
+            }
+            let message = match step {
+                DepositStep::Publication => "help-deposit",
+                DepositStep::File => "help-deposit-file",
+                DepositStep::Version => "help-deposit-version",
+                DepositStep::Collection => "help-deposit-collection",
+            };
+            (message, "bar-scope-repositories", "/equipe/repositorio")
         }
         Topic::Other => ("help-other", "staff-home-title", "/equipe"),
     };

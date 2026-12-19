@@ -14,6 +14,13 @@
     const station = document.querySelector(".photo-station:not([hidden])");
     if (station) return station.hasAttribute("data-daily-exhausted") ? "daily" : "photos";
     if (panel) return "advanced";
+    const desk = document.querySelector("main .deposit-desk");
+    if (desk) {
+      if (desk.querySelector(".desk-add:focus-within")) return "deposit-file";
+      if (desk.querySelector(".desk-file:focus-within")) return "deposit-version";
+      if (desk.querySelector(".desk-collections:focus-within")) return "deposit-collection";
+      return "deposit";
+    }
     if (document.querySelector("main #guided-report")) return "report-request";
     const editor = document.querySelector('main #report-editor[data-source-version="101"]');
     if (editor) {

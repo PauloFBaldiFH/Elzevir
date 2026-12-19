@@ -145,6 +145,23 @@ words, replace a clue to try a different one.
   Closing one tab does not sign out other tabs. Close help before
   leaving a shared workstation and sign out explicitly.
 
+## Check a digital deposit with staff help
+
+Cataloguers can open [local help](specs/interface/contextual-help.md#digital-deposit-desk-ia5c)
+on the deposit screen. Press **Alt+I** in the header for publication
+requirements. For a specific task, move focus to a control first.
+
+- In **Add logical file**, check which role and access to choose.
+- In an existing file card, review what happens when replacing or
+  withdrawing a version.
+- In **Collections**, check how to associate an existing or newly
+  created collection. Association preserves file permissions.
+
+Press **Escape** to return to the same control. Help does not inspect
+the deposit or verify that it is ready to publish. It sends only the
+topic with your staff credentials. The link opens the staff repository
+listing in a separate tab.
+
 ## Other assistance
 
 Local functions include [guided public discovery](specs/catalog/guided-discovery.md),
