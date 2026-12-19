@@ -3,6 +3,7 @@
 Align the CLI and desktop versions and use Paulo's new updater public key.
 ## Done
 Validated the public key format and ID 92916E004679FEB4. Checked snapshot overlap with #241.
+e6770ade2 opened #1283. Updated the key and versions. The three regenerated snapshots and version checks passed.
 ## Next
 Regenerate lockfiles and snapshots. Wait for the owner to configure signing secrets before tagging.
 ## Decisions
