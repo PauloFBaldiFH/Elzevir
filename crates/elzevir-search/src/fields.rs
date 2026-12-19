@@ -28,7 +28,8 @@ impl FieldSearch for TantivyIndex {
         offset: usize,
         limit: usize,
     ) -> Result<SearchResults, SearchError> {
-        let built = self.scoped(self.tree(query), scope);
+        let seen = self.seen(scope)?;
+        let built = self.scoped(self.tree(query), &seen);
         self.run(&*built, Sort::Relevance, offset, limit)
     }
 }

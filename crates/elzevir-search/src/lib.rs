@@ -28,6 +28,7 @@ pub use pages::PagesIndex;
 use std::collections::HashSet;
 use std::ops::Bound;
 use std::path::Path;
+use std::sync::atomic::{AtomicI64, Ordering as AtomicOrdering};
 use std::sync::{Arc, Mutex, PoisonError};
 
 use elzevir_app::field_search::{Truncation, WordMatch};
@@ -36,8 +37,9 @@ use elzevir_app::material::{CarrierKind, ContentKind, Material};
 use elzevir_app::parallelism::Parallelism;
 use elzevir_app::repository::DepositState;
 use elzevir_app::search::{
-    ANY_DEPOSIT, Facet, FacetCounts, Filter, IndexBatch, SearchDocument, SearchError, SearchHit,
-    SearchIndex, SearchQuery, SearchResults, SearchScope, Sort, file_format, normalized_identifier,
+    ANY_DEPOSIT, Facet, FacetCounts, Filter, IndexBatch, OpacVisibility, SearchDocument,
+    SearchError, SearchHit, SearchIndex, SearchQuery, SearchResults, SearchScope, Sort,
+    file_format, normalized_identifier,
 };
 use elzevir_domain::catalog::{HubId, IdentifierKind, InstanceId, WorkId};
 use tantivy::collector::sort_key::{SortByStaticFastValue, SortByString};
@@ -45,7 +47,7 @@ use tantivy::collector::{Count, TopDocs};
 use tantivy::directory::MmapDirectory;
 use tantivy::query::{
     AllQuery, BooleanQuery, BoostQuery, Occur, Query, QueryParser, RangeQuery, RegexQuery,
-    TermQuery,
+    TermQuery, TermSetQuery,
 };
 use tantivy::schema::{IndexRecordOption, Schema, Value};
 use tantivy::{
@@ -94,6 +96,33 @@ pub struct TantivyIndex {
     /// Whether the search box completes each word, as Koha's `QueryAutoTruncate`
     /// (docs/specs/catalog/search.md, item 5a).
     complete_words: bool,
+    /// The database's word on what the public may not see, once set
+    /// (docs/specs/catalog/opac-visibility.md, item 7).
+    visibility: Option<Arc<dyn OpacVisibility>>,
+    /// The outbox cursor of the newest searcher: stored after each reload, so a searcher
+    /// taken after reading it holds at least the changes up to it.
+    searchable: AtomicI64,
+}
+
+/// What a scope leaves out, read before the searcher it applies to
+/// (docs/specs/catalog/opac-visibility.md, item 7).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) enum Seen {
+    /// The staff see every document.
+    Everything,
+    /// The public: the documents the index marks hidden, and the Instances the database
+    /// hides whose change the index may not hold yet.
+    Public(Vec<u64>),
+}
+
+impl Seen {
+    /// Whether the index alone decides, so counts kept by searcher generation still hold.
+    fn index_decides(&self) -> bool {
+        match self {
+            Self::Everything => true,
+            Self::Public(pending) => pending.is_empty(),
+        }
+    }
 }
 
 impl TantivyIndex {
@@ -169,7 +198,7 @@ impl TantivyIndex {
             }
             schema.build()
         };
-        Ok(Self {
+        let started = Self {
             catalog_query_schema: prefix(fields.digital_collection),
             repository_query_schema: prefix(fields.deposit),
             index,
@@ -181,7 +210,13 @@ impl TantivyIndex {
             facet_terms: Arc::default(),
             shared: Mutex::new(None),
             complete_words: false,
-        })
+            visibility: None,
+            searchable: AtomicI64::new(0),
+        };
+        started
+            .searchable
+            .store(started.cursor()?, AtomicOrdering::Release);
+        Ok(started)
     }
 
     /// Makes the search box complete each word it is given, or not: `histor` then finds
@@ -189,6 +224,14 @@ impl TantivyIndex {
     /// `QueryAutoTruncate`). Off until set; a search by field never completes on its own.
     pub fn complete_words(&mut self, on: bool) {
         self.complete_words = on;
+    }
+
+    /// Makes every public query also leave out what `database` says the public may not
+    /// see (docs/specs/catalog/opac-visibility.md, item 7). The server sets it; without
+    /// it the index's own flag decides, which lags behind the database until the indexer
+    /// catches up.
+    pub fn follow_visibility(&mut self, database: Arc<dyn OpacVisibility>) {
+        self.visibility = Some(database);
     }
 
     /// Every stored document as JSON, sorted, to compare two indexes built from the same
@@ -581,18 +624,47 @@ impl TantivyIndex {
     }
 
     /// The OPAC leaves out the Instances hidden from it; the staff sees them all.
-    fn scoped(&self, query: Box<dyn Query>, scope: SearchScope) -> Box<dyn Query> {
+    /// What `scope` leaves out (docs/specs/catalog/opac-visibility.md, item 7). Read it
+    /// **before** the searcher it applies to: the searcher then holds at least the
+    /// changes up to the cursor the database was asked from.
+    ///
+    /// # Errors
+    ///
+    /// When the database cannot be read: the public sees nothing rather than a record the
+    /// staff hid.
+    pub(crate) fn seen(&self, scope: SearchScope) -> Result<Seen, SearchError> {
         if scope == SearchScope::Staff {
-            return query;
+            return Ok(Seen::Everything);
         }
+        let Some(database) = &self.visibility else {
+            return Ok(Seen::Public(Vec::new()));
+        };
+        let cursor = self.searchable.load(AtomicOrdering::Acquire);
+        let hidden = database.hidden_after(cursor)?;
+        Ok(Seen::Public(
+            hidden.into_iter().map(|instance| id(instance.0)).collect(),
+        ))
+    }
+
+    fn scoped(&self, query: Box<dyn Query>, seen: &Seen) -> Box<dyn Query> {
+        let Seen::Public(pending) = seen else {
+            return query;
+        };
         let hidden = TermQuery::new(
             Term::from_field_u64(self.fields.opac_hidden, 1),
             IndexRecordOption::Basic,
         );
-        Box::new(BooleanQuery::new(vec![
-            (Occur::Must, query),
-            (Occur::MustNot, Box::new(hidden)),
-        ]))
+        let mut clauses: Vec<(Occur, Box<dyn Query>)> =
+            vec![(Occur::Must, query), (Occur::MustNot, Box::new(hidden))];
+        if !pending.is_empty() {
+            let pending = TermSetQuery::new(
+                pending
+                    .iter()
+                    .map(|&instance| Term::from_field_u64(self.fields.instance, instance)),
+            );
+            clauses.push((Occur::MustNot, Box::new(pending)));
+        }
+        Box::new(BooleanQuery::new(clauses))
     }
 
     fn hit(&self, score: f32, document: &TantivyDocument) -> Option<SearchHit> {
@@ -719,6 +791,20 @@ impl TantivyIndex {
     }
 }
 
+/// The facets counted for `scope`: the repository's only in a repository search, and the
+/// staff's own for the staff alone (docs/specs/catalog/advanced-search.md, item 45).
+fn counted_facets(repository: bool, scope: SearchScope) -> Vec<Facet> {
+    let mut counted: Vec<Facet> = if repository {
+        Facet::ALL.into_iter().chain(Facet::REPOSITORY).collect()
+    } else {
+        Facet::ALL.to_vec()
+    };
+    if scope == SearchScope::Staff {
+        counted.extend(Facet::STAFF);
+    }
+    counted
+}
+
 impl SearchIndex for TantivyIndex {
     fn cursor(&self) -> Result<i64, SearchError> {
         let metas = self.index.load_metas().map_err(error)?;
@@ -749,8 +835,12 @@ impl SearchIndex for TantivyIndex {
         let mut commit = writer.prepare_commit().map_err(error)?;
         commit.set_payload(&batch.cursor.to_string());
         commit.commit().map_err(error)?;
+        // Reloaded while the writer is held, so the cursors stored below only grow.
+        self.reader.reload().map_err(error)?;
+        self.searchable
+            .fetch_max(batch.cursor, AtomicOrdering::Release);
         drop(writer);
-        self.reader.reload().map_err(error)
+        Ok(())
     }
 
     fn search(
@@ -760,7 +850,8 @@ impl SearchIndex for TantivyIndex {
         offset: usize,
         limit: usize,
     ) -> Result<SearchResults, SearchError> {
-        let query = self.scoped(self.filtered(asked, scope), scope);
+        let seen = self.seen(scope)?;
+        let query = self.scoped(self.filtered(asked, scope), &seen);
         // The OPAC keeps its default order for a staff order (item 50).
         let order = match asked.order() {
             staff if staff.is_staff_only() && scope != SearchScope::Staff => SearchQuery {
@@ -813,19 +904,15 @@ impl SearchIndex for TantivyIndex {
         asked: &SearchQuery<'_>,
         scope: SearchScope,
     ) -> Result<FacetCounts, SearchError> {
+        let seen = self.seen(scope)?;
+        // Counts kept by generation hold only while the index alone decides what the
+        // public sees; while the database hides more, they are counted afresh.
+        let cacheable = seen.index_decides();
         let searcher = self.reader.searcher();
         let generation = searcher.generation().generation_id();
         // The repository's facets are counted only in a repository search (stage 5, item 6).
         let repository = is_repository(asked);
-        let mut counted: Vec<Facet> = if repository {
-            Facet::ALL.into_iter().chain(Facet::REPOSITORY).collect()
-        } else {
-            Facet::ALL.to_vec()
-        };
-        // The staff's own facets are counted for the staff alone (item 45).
-        if scope == SearchScope::Staff {
-            counted.extend(Facet::STAFF);
-        }
+        let counted = counted_facets(repository, scope);
         let shared = self.shared_families(&searcher)?;
         // Every value of the facets `only` names, or of every facet, of what `narrowed`
         // matches. The whole catalog's are counted once per commit, every facet: a query
@@ -836,7 +923,7 @@ impl SearchIndex for TantivyIndex {
          -> Result<Arc<FacetCounts>, SearchError> {
             let whole = narrowed.is_plain() && !repository;
             let slot = usize::from(scope == SearchScope::Staff);
-            if whole {
+            if whole && cacheable {
                 // A poisoned cache only holds counts; they are recomputed below.
                 let cached = self.whole.lock().unwrap_or_else(PoisonError::into_inner);
                 if let Some(Some((at, counts))) = cached.get(slot)
@@ -847,7 +934,8 @@ impl SearchIndex for TantivyIndex {
             }
             // Any other search keeps its counts until the next commit, while they fit
             // (item 12a).
-            let key = (!whole).then(|| facet_cache::Key::of(narrowed, asked.filters, scope, only));
+            let key = (!whole && cacheable)
+                .then(|| facet_cache::Key::of(narrowed, asked.filters, scope, only));
             if let Some(key) = &key
                 && let Some(counts) = self.counted.get(generation, key)
             {
@@ -861,7 +949,7 @@ impl SearchIndex for TantivyIndex {
                     _ => counted.clone(),
                 },
             };
-            let query = self.scoped(self.filtered(narrowed, scope), scope);
+            let query = self.scoped(self.filtered(narrowed, scope), &seen);
             let counts = searcher
                 .search(&*query, &collector)
                 .map(|families| {
@@ -875,6 +963,7 @@ impl SearchIndex for TantivyIndex {
                 })
                 .map_err(error)?;
             if whole
+                && cacheable
                 && let Some(cached) = self
                     .whole
                     .lock()

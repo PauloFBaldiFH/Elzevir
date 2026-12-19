@@ -134,6 +134,13 @@ enum Edit {
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
+enum Typing {
+    Replace,
+    Append,
+    Overflow,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
 enum CompactView {
     Files,
     Places,
@@ -174,7 +181,7 @@ pub(crate) struct Manual {
     path: String,
     name: String,
     edit: Option<Edit>,
-    replace: bool,
+    typing: Typing,
     selected: Option<usize>,
     offset: usize,
     notice: Option<&'static str>,
@@ -229,7 +236,7 @@ impl Manual {
             path: String::new(),
             name: String::new(),
             edit: None,
-            replace: false,
+            typing: Typing::Append,
             selected: None,
             offset: 0,
             notice: None,
@@ -246,8 +253,8 @@ impl Manual {
         if self.request.is_some() {
             return;
         }
-        self.edit = None;
         self.notice = None;
+        self.read_error = None;
         self.back_after_read = back;
         let managed = self.managed.clone();
         let (tx, rx) = mpsc::channel();
@@ -265,8 +272,13 @@ impl Manual {
             Err(mpsc::TryRecvError::Disconnected) => Err("folder-error"),
         };
         self.request = None;
+        self.finish_read(result);
+    }
+
+    fn finish_read(&mut self, result: ReadResult) {
         self.read_error = result.as_ref().err().copied();
         if let Ok(next) = result {
+            self.edit = None;
             if self.back_after_read {
                 self.history.pop();
             } else if let Some(old) = &self.listing
@@ -322,13 +334,18 @@ impl Manual {
             Control::Path => {
                 self.compact = CompactView::Files;
                 self.edit = Some(Edit::Path);
-                self.replace = true;
+                if self.typing != Typing::Overflow {
+                    self.typing = Typing::Replace;
+                }
             }
             Control::FolderName => {
+                if self.destination().is_none() {
+                    return;
+                }
                 self.compact = CompactView::Files;
                 self.edit = Some(Edit::Name);
                 self.name.clear();
-                self.replace = false;
+                self.typing = Typing::Append;
             }
             Control::Info => {
                 self.compact = if self.compact == CompactView::Info {
@@ -344,14 +361,7 @@ impl Manual {
                     CompactView::Places
                 }
             }
-            Control::Go => self.load(PathBuf::from(&self.path), None, false),
-            Control::Make => {
-                if safe_name(&self.name) {
-                    self.load(here, Some(self.name.clone()), false);
-                } else {
-                    self.notice = Some("mb-invalid-name");
-                }
-            }
+            Control::Go | Control::Make => self.apply_field(cmd, here),
             Control::Up => {
                 if let Some(parent) = here.parent() {
                     self.load(parent.to_owned(), None, false);
@@ -408,24 +418,88 @@ impl Manual {
             Control::Submit | Control::Cancel | Control::Scroll(_) => {}
         }
     }
-    fn edit_text(&mut self, value: &str) {
-        if value.chars().any(char::is_control) {
+    fn apply_field(&mut self, cmd: Control, here: PathBuf) {
+        if self.typing == Typing::Overflow {
             return;
         }
+        match (cmd, self.edit) {
+            (Control::Go, None | Some(Edit::Path)) if !self.path.is_empty() => {
+                // Some terminals send Explorer's quoted path as individual key events.
+                let path = crate::restore_paths::clipboard_path(&self.path);
+                if self.edit.is_some() && !crate::restore_paths::single(path) {
+                    self.notice = Some("mb-input-limit");
+                } else {
+                    self.load(PathBuf::from(path), None, false);
+                }
+            }
+            (Control::Make, Some(Edit::Name)) if !self.name.is_empty() => {
+                if safe_name(&self.name) && here.to_str() == Some(self.path.as_str()) {
+                    self.load(here, Some(self.name.clone()), false);
+                } else {
+                    self.notice = Some("mb-invalid-name");
+                }
+            }
+            _ => self.notice = Some("mb-input-limit"),
+        }
+    }
+
+    fn paste(&mut self, value: &str) {
+        let value = if self.edit == Some(Edit::Path) {
+            crate::restore_paths::clipboard_path(value)
+        } else {
+            value
+        };
+        self.typing = Typing::Replace;
+        self.edit_text(value);
+    }
+
+    fn edit_text(&mut self, value: &str) {
         let Some(which) = self.edit else { return };
         let field = if which == Edit::Path {
             &mut self.path
         } else {
             &mut self.name
         };
-        if self.replace {
-            field.clear();
-            self.replace = false;
+        match self.typing {
+            Typing::Overflow => return,
+            Typing::Replace => {
+                field.clear();
+                self.typing = Typing::Append;
+            }
+            Typing::Append => {}
         }
-        if field.chars().count() + value.chars().count() <= 512 {
+        let limit = if which == Edit::Path && field.starts_with('"') {
+            514 // Allow for the two surrounding quotes when typing.
+        } else {
+            512
+        };
+        if !crate::restore_paths::single(value) {
+            self.notice = Some("mb-input-limit");
+        } else if field.chars().count() + value.chars().count() > limit {
+            // Later keystrokes must not become a different name after overflow.
+            self.typing = Typing::Overflow;
+            self.notice = Some("mb-input-limit");
+        } else {
             field.push_str(value);
+            self.notice = None;
         }
     }
+
+    fn cancel_edit(&mut self) {
+        self.edit = None;
+        self.typing = Typing::Append;
+        self.path = self
+            .listing
+            .as_ref()
+            .map_or_else(String::new, |l| l.folder.to_string_lossy().into_owned());
+        self.notice = self
+            .listing
+            .as_ref()
+            .filter(|l| l.limited)
+            .map(|_| "mb-limit");
+        self.read_error = None;
+    }
+
     pub(crate) fn input(
         &mut self,
         event: &Event,
@@ -453,18 +527,18 @@ impl Manual {
                 scene.reset_input();
                 None
             }
-            Event::Paste(text) => {
-                self.edit_text(text);
+            Event::Paste(text) if self.request.is_none() => {
+                scene.reset_input();
+                self.paste(text);
                 None
             }
             Event::Key(k) if k.kind == KeyEventKind::Press => match k.code {
+                KeyCode::Esc if self.request.is_some() => Some(file(Control::Cancel)),
+                _ if self.request.is_some() => None,
                 KeyCode::Esc => {
-                    if self.edit.take().is_some() {
-                        self.path = self
-                            .listing
-                            .as_ref()
-                            .map_or_else(String::new, |l| l.folder.to_string_lossy().into_owned());
-                        self.notice = None;
+                    if self.edit.is_some() {
+                        self.cancel_edit();
+                        scene.reset_input();
                         None
                     } else {
                         Some(Action::File(Control::Cancel))
@@ -488,12 +562,13 @@ impl Manual {
                     } else {
                         &mut self.name
                     };
-                    if self.replace {
+                    self.notice = None;
+                    if self.typing == Typing::Replace {
                         f.clear();
-                        self.replace = false;
                     } else {
                         f.pop();
                     }
+                    self.typing = Typing::Append;
                     None
                 }
                 KeyCode::Char(c) => {
@@ -512,6 +587,9 @@ impl Manual {
                 scene.reset_input();
             }
             if let Control::Scroll(down) = c {
+                if self.edit.is_some() {
+                    return;
+                }
                 self.offset = self.offset.min(usize::from(scene.scroll_limit));
                 self.offset = if down {
                     self.offset
@@ -697,7 +775,7 @@ impl Manual {
             },
             false,
         );
-        if self.edit.is_some() {
+        if self.edit.is_some() && self.request.is_none() {
             line(
                 ui.f,
                 row(bottom, 2, 1),
@@ -736,6 +814,11 @@ impl Manual {
                     Variant::Quiet
                 },
             )
+            .available(if self.edit.is_none() {
+                ui::Availability::Enabled
+            } else {
+                ui::Availability::Disabled
+            })
             .draw(ui.f, row(t, y, 1), ui.scene);
         }
     }
@@ -801,7 +884,7 @@ impl Manual {
     }
     fn directory(&self, ui: &mut Controls<'_, '_>, r: Rect) {
         let m = ui.m;
-        let ready = self.request.is_none();
+        let ready = self.request.is_none() && self.edit.is_none();
         block(ui.f, r, m.get("mb-explorer"));
         let t = inner(r);
         ui.buttons(
@@ -818,7 +901,7 @@ impl Manual {
                     "mb-new",
                     file(Control::FolderName),
                     Variant::Secondary,
-                    ready,
+                    self.destination().is_some(),
                 ),
                 (
                     "desk-open",
@@ -828,25 +911,68 @@ impl Manual {
                 ),
             ],
         );
-        let name = self.edit == Some(Edit::Name);
         // At 80×18 only seven rows remain. Spend the two spacer rows on entries.
         let gap = u16::from(t.height >= 10);
         let pathrow = row(t, 2 + gap, 1);
+        self.path_field(ui, pathrow);
+        let header = 3 + 2 * gap;
+        if self.edit.is_some() {
+            ui.scene.scroll_limit = 0;
+        }
+        match self.edit {
+            None => self.files(ui, r, header),
+            Some(Edit::Path) => {
+                ui.f.render_widget(
+                    Paragraph::new(m.get("mb-check-path"))
+                        .style(theme::surface())
+                        .wrap(Wrap { trim: true }),
+                    row(t, header, 3),
+                );
+            }
+            Some(Edit::Name) => {
+                line(
+                    ui.f,
+                    row(t, header, 1),
+                    m.get("mb-create-in"),
+                    theme::MUTED,
+                    true,
+                );
+                line(
+                    ui.f,
+                    row(t, header + 1, 1),
+                    crate::restore_paths::label(&self.path, t.width),
+                    theme::TEXT,
+                    true,
+                );
+            }
+        }
+    }
+    fn path_field(&self, ui: &mut Controls<'_, '_>, pathrow: Rect) {
+        let m = ui.m;
+        let name = self.edit == Some(Edit::Name);
         let [input, go] = Layout::horizontal([Constraint::Fill(1), Constraint::Length(12)])
             .spacing(1)
             .areas(pathrow);
+        let value = if name { &self.name } else { &self.path };
         let field = if name {
             Control::FolderName
         } else {
             Control::Path
         };
-        ui.scene.add(input, file(field));
+        if self.request.is_none() {
+            ui.scene.add(input, file(field));
+        }
         let shown = if name {
             format!("{} {}", m.get("mb-name"), text(&self.name))
-        } else if self.path.is_empty() {
-            text(&self.managed.to_string_lossy())
+        } else if self.edit == Some(Edit::Path) {
+            crate::dashboard::safe_text(&self.path, 514)
         } else {
-            text(&self.path)
+            let path = if self.path.is_empty() {
+                self.managed.to_string_lossy()
+            } else {
+                self.path.as_str().into()
+            };
+            crate::restore_paths::label(&path, input.width)
         };
         let width = ratatui::text::Line::from(shown.as_str()).width();
         ui.f.render_widget(
@@ -870,11 +996,11 @@ impl Manual {
                 if name { "mb-make" } else { "mb-go" },
                 file(if name { Control::Make } else { Control::Go }),
                 Variant::Secondary,
-                ready,
+                self.request.is_none() && !value.is_empty() && self.typing != Typing::Overflow,
             )],
         );
-        self.files(ui, r, 3 + 2 * gap);
     }
+
     fn file_header(ui: &mut Controls<'_, '_>, slot: Rect) -> Layout {
         let columns = Layout::horizontal([
             Constraint::Fill(1),
@@ -1066,7 +1192,7 @@ mod destination_tests {
             path: "Acervo".into(),
             name: String::new(),
             edit: None,
-            replace: false,
+            typing: Typing::Append,
             selected: None,
             offset: 0,
             notice: None,
@@ -1255,6 +1381,143 @@ mod destination_tests {
         let (screen, _) = render(&panel, &picker, &m, 80, 18);
         assert!(screen.contains(&m.get("bc-missing")));
         assert!(!screen.contains("Zstandard"));
+    }
+
+    fn send(panel: &mut Panel, picker: &mut Manual, event: &Event) {
+        picker.input(event, &mut Scene::default(), panel, &mut Actions::default());
+    }
+
+    #[test]
+    fn an_unconfirmed_path_cannot_create_a_child_in_the_previous_folder() {
+        let (mut panel, mut picker) = fixture();
+        let m = Messages::new("en").unwrap();
+        picker.activate(Control::Path, &mut panel, &mut Actions::default());
+        picker.edit_text("Elsewhere");
+        for w in [80, 112, 160] {
+            let (screen, mut scene) = render(&panel, &picker, &m, w, 18);
+            assert_eq!(click(&mut scene, &screen, &m.get("mb-new")), None);
+            assert!(!screen.contains("Ficção"));
+        }
+        picker.activate(Control::FolderName, &mut panel, &mut Actions::default());
+        assert!(picker.edit == Some(Edit::Path));
+        assert!(!picker.ready(&panel));
+        send(&mut panel, &mut picker, &Event::Key(KeyCode::Esc.into()));
+        assert_eq!(picker.path, "Acervo");
+        assert!(picker.ready(&panel));
+        picker.read_error = Some("folder-error");
+        picker.activate(Control::FolderName, &mut panel, &mut Actions::default());
+        assert!(picker.edit.is_none());
+    }
+
+    #[test]
+    fn a_quoted_absolute_folder_replaces_the_path_and_preserves_unicode() {
+        let (mut panel, mut picker) = fixture();
+        let tmp = tempfile::tempdir().unwrap();
+        let folder = tmp.path().join("Cópias de março 東京");
+        picker.activate(Control::Path, &mut panel, &mut Actions::default());
+        picker.edit_text("previous draft");
+        send(
+            &mut panel,
+            &mut picker,
+            &Event::Paste(format!("\"{}\"", folder.display())),
+        );
+        assert_eq!(Path::new(&picker.path), folder);
+        assert!(!picker.ready(&panel));
+        assert!(picker.request.is_none());
+    }
+
+    #[test]
+    fn rejected_pastes_cannot_apply_a_stale_path_or_create_a_stale_name() {
+        for edit in [Control::Path, Control::FolderName] {
+            for value in [String::new(), "one\ntwo".to_owned(), "é".repeat(513)] {
+                let (mut panel, mut picker) = fixture();
+                picker.activate(edit, &mut panel, &mut Actions::default());
+                picker.edit_text("previous draft");
+                send(&mut panel, &mut picker, &Event::Paste(value));
+                send(&mut panel, &mut picker, &Event::Key(KeyCode::Enter.into()));
+                assert!(picker.request.is_none() && !picker.ready(&panel));
+                let m = Messages::new("en").unwrap();
+                let (screen, _) = render(&panel, &picker, &m, 80, 18);
+                assert!(
+                    !screen.contains("previous draft") && screen.contains("512"),
+                    "{screen}"
+                );
+                if edit == Control::Path {
+                    assert!(!screen.contains("managed"));
+                }
+                send(&mut panel, &mut picker, &Event::Paste("corrected".into()));
+                assert!(picker.notice.is_none());
+            }
+        }
+    }
+
+    #[test]
+    fn new_folder_edit_keeps_the_parent_visible_and_preserves_the_name_on_click() {
+        let (mut panel, mut picker) = fixture();
+        picker.activate(Control::FolderName, &mut panel, &mut Actions::default());
+        picker.edit_text("Draft");
+        picker.activate(Control::FolderName, &mut panel, &mut Actions::default());
+        for lang in ["en", "pt-BR"] {
+            let m = Messages::new(lang).unwrap();
+            let (screen, _) = render(&panel, &picker, &m, 80, 18);
+            assert!(
+                screen.contains("Acervo") && screen.contains("Draft"),
+                "{screen}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_terminal_sending_individual_keys_can_open_a_quoted_path_and_create_inside_it() {
+        let (mut panel, mut picker) = fixture();
+        let tmp = tempfile::tempdir().unwrap();
+        let target = tmp.path().join("Cópias de março");
+        std::fs::create_dir(&target).unwrap();
+        let mut actions = Actions::default();
+        picker.activate(Control::Path, &mut panel, &mut actions);
+        for c in format!("\"{}\"", target.display()).chars() {
+            send(
+                &mut panel,
+                &mut picker,
+                &Event::Key(KeyCode::Char(c).into()),
+            );
+        }
+        send(&mut panel, &mut picker, &Event::Key(KeyCode::Enter.into()));
+        let folder = picker.request.take().unwrap().recv().unwrap().unwrap();
+        assert_eq!(folder.folder, target);
+        picker.finish_read(Ok(folder));
+        picker.activate(Control::FolderName, &mut panel, &mut actions);
+        picker.edit_text("Revisão");
+        send(&mut panel, &mut picker, &Event::Key(KeyCode::Enter.into()));
+        let created = picker.request.take().unwrap().recv().unwrap().unwrap();
+        assert_eq!(created.folder, target.join("Revisão"));
+        assert!(created.folder.is_dir() && panel.diagnostics.requested.is_none());
+    }
+
+    #[test]
+    fn excess_keystrokes_cannot_turn_the_suffix_into_a_new_folder() {
+        let (mut panel, mut picker) = fixture();
+        picker.activate(Control::FolderName, &mut panel, &mut Actions::default());
+        picker.edit_text(&"é".repeat(512));
+        for c in "xyz".chars() {
+            send(
+                &mut panel,
+                &mut picker,
+                &Event::Key(KeyCode::Char(c).into()),
+            );
+        }
+        send(&mut panel, &mut picker, &Event::Key(KeyCode::Enter.into()));
+        assert!(picker.request.is_none());
+        assert_eq!(picker.name, "é".repeat(512));
+        send(
+            &mut panel,
+            &mut picker,
+            &Event::Key(KeyCode::Backspace.into()),
+        );
+        assert_eq!(picker.name, "é".repeat(511));
+        assert!(picker.notice.is_none());
+        send(&mut panel, &mut picker, &Event::Paste("Revisão".into()));
+        assert_eq!(picker.name, "Revisão");
     }
 
     #[test]

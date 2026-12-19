@@ -27,13 +27,15 @@ policy and uses the same application port. When `--operator` names an existing
 staff account, the CLI refuses source sets (staging, preview, inspection and
 mixed review) unless the account is active and holds the permissions Staff
 requires; an ID with no staff account is a local operator, as for CLI
-registrations. Catalog access does not grant access
+registrations. Inspection covers every reader, column and key inspection
+alike. Catalog access does not grant access
 to the patron grid. Restrict mixed originals and staging to staff authorized
 for the classes present, even for a bibliographic-only preview. A partial Koha
 SQL dump staged as a single catalog file may declare only tables on a closed
 list of catalog tables (records, items, authorities, frameworks, item types,
-branches, and authorized values). Any other declared table, or a dump that
-cannot be read to the end, needs mixed-source access. Without it, staging
+branches, and authorized values). Any other declared table, even one created
+with no rows, or a dump that cannot be read to the end, needs mixed-source
+access. Without it, staging
 refuses the file and keeps no batch, and switching a staged file to the SQL
 reader is refused. Show counts and technical locations to users with inventory access. Forbid credentials,
 privileges, tokens, and PII in logs, exportable recipes, RDF, public search,

@@ -241,6 +241,24 @@ pub enum SearchScope {
     Staff,
 }
 
+/// Port: what the database says the public may not see, for the changes the index may
+/// not hold yet (docs/specs/catalog/opac-visibility.md, item 7). The store implements it.
+///
+/// The index carries the hidden flag of each document for a cheap filter, but it is
+/// written after the change commits. The database is the source of truth: every public
+/// query also leaves out what this port names.
+pub trait OpacVisibility: Send + Sync {
+    /// The Instances hidden from the OPAC among those with an outbox effect after
+    /// `cursor`, whose index document may still say they are public. With a long backlog
+    /// (a new or rebuilt index), every Instance hidden from the OPAC, which is cheaper to
+    /// read than the backlog.
+    ///
+    /// # Errors
+    ///
+    /// When the database cannot be read.
+    fn hidden_after(&self, cursor: i64) -> Result<Vec<InstanceId>, SearchError>;
+}
+
 /// Builds the document of one Instance. Pure.
 #[must_use]
 pub fn document_of(instance: &InstanceView, items: &[ItemView]) -> SearchDocument {

@@ -176,11 +176,12 @@ Choose the longest eligible word, breaking ties in reading order. The
 difference is local to these titles. A new search may find other Works.
 
 If any displayed title reaches the 256-character clipping boundary, omit
-all suggestions. Never take words from the index, contributors, summaries
-or hidden records. Require the original text plus a space and the new word
+all suggestions. Never take words from the index, summaries or hidden
+records. Use title words unless two titles coincide as described below.
+Require the original text plus a space and the new word
 to parse as exactly the original clues followed by one more within all
 existing limits. No suggestions at six clues, on empty or single results,
-or when the titles offer no distinguishing word.
+or when no displayed source qualifies.
 
 The private staff response may include a `refinement` with a literal
 `word` and localized `label` on each candidate. An absent or null value
@@ -191,6 +192,27 @@ on selection. Staff can edit or cancel. Explicit submission performs
 a fresh authorized search without relying on prior record references.
 Editing, switching modes and session loss remove suggestions with the
 rest of the results.
+
+## Distinguishing Works with the same title (IA7i)
+
+If two distinct verified Works have the same displayed title after case
+and accent folding, a title word cannot distinguish them. For those
+Works only, consider the first credited name already displayed beside
+each title. For example, two Works titled *Vento de inverno* credited to
+Holanda and Campos can offer those names as additional literal clues.
+
+Apply the same input grammar, limits, longest-word choice and tie order
+as for titles. Never suggest an original clue or a word present in any
+displayed title or another displayed credit. Compare across the full
+set of up to three candidates. Do not use a second credit, infer a
+surname or consult an authority record. Skip the fallback if any name
+reaches its 128-character display boundary. A missing name supplies
+no word. Do not extract fragments from addresses or markup.
+
+This is a distinction among the displayed labels only. The button still
+edits the request. A new submission requires a fresh authorized public
+search and can find other matches. There is no implicit author filter,
+automatic submission or retention of the prior matches.
 
 ## Recovery in the staff dialog (IA13b)
 

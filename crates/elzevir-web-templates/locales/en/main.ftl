@@ -1204,6 +1204,7 @@ import-refused-size = The recipe is too large to save.
 import-refused-format = Choose a format from the list.
 import-refused-columns = Choose a destination for each spreadsheet column in Spreadsheet columns, then preview again.
 import-refused-cell = A row of the spreadsheet was refused. Fix it and preview again.
+import-refused-operator = Your staff account cannot write what this batch confirms: it is disabled or lacks the Cataloguing permission. Ask whoever manages staff accounts to check it in Staff profiles, then confirm again. Nothing was stored.
 import-cell-place = Row { $row }, column { $column }:
 import-cell-out-of-order = the rows are not in the order of the file.
 import-cell-no-header = the sheet has data but no column headers.

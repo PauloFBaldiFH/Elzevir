@@ -1268,6 +1268,9 @@ fn serve_controlled(
     let result = (|| {
         let (mut index, parallelism) = open_index(data_dir)?;
         index.complete_words(loaded.complete_words);
+        // The public sees what the database allows, even before the indexer catches up
+        // (docs/specs/catalog/opac-visibility.md, item 7).
+        index.follow_visibility(Arc::clone(&store) as _);
         let all_indexes = open_indexes(data_dir, index)?;
         let index = Arc::clone(&all_indexes.0);
         let indexer = spawn_indexer(
@@ -1328,6 +1331,8 @@ fn serve_controlled(
         drop(listeners);
         // The protocol servers' records hold the store too.
         drop(catalog);
+        // So does the index, which asks it what the public may not see.
+        drop(index);
         // Runtime drop waits for blocking reads; keep the institution lock until all
         // readers are gone and the existing writer has reported its final checkpoint.
         drop(runtime);

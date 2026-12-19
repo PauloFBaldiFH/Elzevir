@@ -2,7 +2,7 @@
 source: crates/elzevir-panel/tests/panel.rs
 expression: "screen(&panel, \"en\", 120, 24)"
 ---
-🦀  Elzevir TUI  0.1.0-alpha.4  ·  Fictitious institution
+🦀  Elzevir TUI  0.1.0-alpha.5  ·  Fictitious institution
 ╭Sections──────────────────╮    Home        Health        Access       Backup       Updates      Service      Settings
 │▌ d Dashboard             │╭Dashboard───────────────────────────────────────────────────╮╭Selected institution────────╮
 │  x Diagnostics           ││DEMONSTRATION - simulated data                              ││Demonstration library       │

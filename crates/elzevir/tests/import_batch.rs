@@ -1413,24 +1413,89 @@ fn cli_catalog_confirmation_records_the_operator_as_actor() {
     assert_eq!(catalog_actors(data), [Some(7)]);
 }
 
+fn confirm(data: &Path, operator: &str, id: &str) -> Output {
+    command(data, operator, "confirm")
+        .args([id, "1"])
+        .output()
+        .unwrap()
+}
+
+/// The confirmation was refused before any record was sent: the message names the
+/// cause and the next step, nothing is stored, and the batch is still ready.
+fn refused_up_front(data: &Path, output: &Output, cause: &str) {
+    refusal(output, "operator 7 cannot confirm this batch");
+    refusal(output, cause);
+    refusal(
+        output,
+        "nothing was stored and the batch is still ready to confirm",
+    );
+    assert!(output.stdout.is_empty(), "{output:?}");
+    assert!(catalog_actors(data).is_empty(), "{output:?}");
+    assert!(export(data).is_empty(), "{output:?}");
+}
+
 #[test]
 fn cli_catalog_confirmation_refuses_operators_staff_could_not_write_as() {
-    for (permissions, disabled) in [
-        (&["staff_interface"][..], false),
-        (&["staff_interface", "cataloguing"][..], true),
+    for (permissions, disabled, cause) in [
+        (
+            &["staff_interface"][..],
+            false,
+            "lacks the `cataloguing` permission (Staff profiles)",
+        ),
+        (
+            &["cataloguing"][..],
+            false,
+            "lacks the `staff_interface` permission (Staff profiles)",
+        ),
+        (
+            &["staff_interface", "cataloguing"][..],
+            true,
+            "the staff account is disabled (Staff profiles)",
+        ),
     ] {
         let dir = tempfile::tempdir().unwrap();
         let data = dir.path();
         staff_account(data, permissions, disabled);
         let id = one_record_batch(data, "7");
-        let output = command(data, "7", "confirm")
-            .args([&id, "1"])
-            .output()
-            .unwrap();
-        let receipt = String::from_utf8_lossy(&output.stdout);
-        assert!(!output.status.success(), "{output:?}");
-        assert!(receipt.contains("\"stored\":0"), "{output:?}");
-        assert!(catalog_actors(data).is_empty(), "{output:?}");
-        assert!(export(data).is_empty(), "{output:?}");
+        refused_up_front(data, &confirm(data, "7", &id), cause);
     }
+}
+
+#[test]
+fn cli_catalog_confirmation_rereads_the_account_after_the_preview() {
+    let dir = tempfile::tempdir().unwrap();
+    let data = dir.path();
+    staff_account(data, &["staff_interface", "cataloguing"], false);
+    let id = one_record_batch(data, "7");
+    // Cataloguing is withdrawn between the preview and the confirmation.
+    let db = rusqlite::Connection::open(data.join("elzevir.db")).unwrap();
+    db.execute(
+        "DELETE FROM staff_permissions WHERE staff_id = 7 AND permission = 'cataloguing'",
+        [],
+    )
+    .unwrap();
+    refused_up_front(
+        data,
+        &confirm(data, "7", &id),
+        "lacks the `cataloguing` permission",
+    );
+    // The batch was left ready, so it confirms once the permission is back.
+    db.execute(
+        "INSERT INTO staff_permissions VALUES (7, 'cataloguing')",
+        [],
+    )
+    .unwrap();
+    assert!(success(confirm(data, "7", &id)).contains("\"stored\":1"));
+    assert_eq!(catalog_actors(data), [Some(7)]);
+}
+
+#[test]
+fn cli_catalog_confirmation_by_an_id_with_no_staff_account_records_it() {
+    let dir = tempfile::tempdir().unwrap();
+    let data = dir.path();
+    // Another account exists, so the database is there but has no account 9.
+    staff_account(data, &["staff_interface"], false);
+    let id = one_record_batch(data, "9");
+    assert!(success(confirm(data, "9", &id)).contains("\"stored\":1"));
+    assert_eq!(catalog_actors(data), [Some(9)]);
 }

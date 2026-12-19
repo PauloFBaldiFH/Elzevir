@@ -287,6 +287,26 @@ export async function checkGuidance(page, base, signOut) {
   await form.getByText(await form.getAttribute("data-empty")).waitFor();
   assert.deepEqual(requests, [original, original, original + " vidro"]);
 
+  // Identical titles keep separate public links and editable clues from the shown names.
+  await page.route(clues, route => route.fulfill({ json: {
+    candidates: ["Holanda", "Campos"].map((word, i) => ({
+      href: "/record/" + (i + 1), title: "Vento de inverno", contributor: word,
+      evidence: [["Title", "inverno"]], refinement: { word, label: "Add “" + word + "”" },
+    })),
+  } }), { times: 1 });
+  await submit(clues, "inverno", 200);
+  const second = status.locator("li").filter({ hasText: "Campos" });
+  await second.waitFor();
+  assert.equal(await second.locator("a").getAttribute("href"), "/record/2");
+  assert.equal(await second.locator("a").textContent(), "Vento de inverno");
+  assert.equal(await second.locator("bdi").last().textContent(), "Campos");
+  const sent = requests.length;
+  await second.getByRole("button", { name: "Add “Campos”" }).press("Enter");
+  assert.equal(await input.inputValue(), "inverno Campos");
+  assert.ok(await focused(input));
+  assert.equal(await status.locator("button, a").count(), 0);
+  assert.equal(requests.length, sent);
+
   await page.route(clues, route => route.fulfill({ status: 503 }), { times: 1 });
   await submit(clues, "Lighthouse", 503);
   await form.getByText(await form.getAttribute("data-unavailable")).waitFor();

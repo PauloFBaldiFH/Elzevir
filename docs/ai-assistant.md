@@ -137,6 +137,12 @@ Review or edit the words, then press **Enter** to search again. This
 starts a fresh public search, which can also find other works. At six
 words, replace a clue to try a different one.
 
+If [two works have the same title](specs/catalog/guided-discovery.md#distinguishing-works-with-the-same-title-ia7i),
+the button can use a word from the first credited name shown beside it.
+For example, for two works called *Vento de inverno*, choose **Add “Holanda”**
+to add that clue. Press **Enter** to search again. The word can match
+other fields too, so check the linked record before choosing a work.
+
 - Correct unsupported requests in place. If search is unavailable, wait
   and submit again. A temporary outage preserves your text.
 - If access has expired, the next denied submission clears the dialog's

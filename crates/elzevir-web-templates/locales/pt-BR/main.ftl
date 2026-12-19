@@ -174,6 +174,7 @@ import-refused-size = A receita é grande demais para salvar.
 import-refused-format = Escolha um formato da lista.
 import-refused-columns = Escolha o destino de cada coluna em Colunas da planilha e gere a prévia de novo.
 import-refused-cell = Uma linha da planilha foi recusada. Corrija e gere a prévia de novo.
+import-refused-operator = Sua conta da equipe não pode gravar o que este lote confirma: ela está desativada ou não tem a permissão Catalogação. Peça a quem cuida das contas da equipe que a confira em Perfis da equipe e confirme de novo. Nada foi gravado.
 import-cell-place = Linha { $row }, coluna { $column }:
 import-cell-out-of-order = as linhas não estão na ordem do arquivo.
 import-cell-no-header = a aba tem dados, mas não tem cabeçalho de colunas.
