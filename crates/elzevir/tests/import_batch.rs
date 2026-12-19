@@ -1425,7 +1425,10 @@ fn confirm(data: &Path, operator: &str, id: &str) -> Output {
 fn refused_up_front(data: &Path, output: &Output, cause: &str) {
     refusal(output, "operator 7 cannot confirm this batch");
     refusal(output, cause);
-    refusal(output, "nothing was stored and the batch is still ready to confirm");
+    refusal(
+        output,
+        "nothing was stored and the batch is still ready to confirm",
+    );
     assert!(output.stdout.is_empty(), "{output:?}");
     assert!(catalog_actors(data).is_empty(), "{output:?}");
     assert!(export(data).is_empty(), "{output:?}");
@@ -1477,8 +1480,11 @@ fn cli_catalog_confirmation_rereads_the_account_after_the_preview() {
         "lacks the `cataloguing` permission",
     );
     // The batch was left ready, so it confirms once the permission is back.
-    db.execute("INSERT INTO staff_permissions VALUES (7, 'cataloguing')", [])
-        .unwrap();
+    db.execute(
+        "INSERT INTO staff_permissions VALUES (7, 'cataloguing')",
+        [],
+    )
+    .unwrap();
     assert!(success(confirm(data, "7", &id)).contains("\"stored\":1"));
     assert_eq!(catalog_actors(data), [Some(7)]);
 }
