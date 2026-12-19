@@ -1257,6 +1257,95 @@ mod destination_tests {
         assert!(!screen.contains("Zstandard"));
     }
 
+    fn send(panel: &mut Panel, picker: &mut Manual, event: Event) {
+        picker.input(
+            &event,
+            &mut Scene::default(),
+            panel,
+            &mut Actions::default(),
+        );
+    }
+
+    #[test]
+    fn an_unconfirmed_path_cannot_create_a_child_in_the_previous_folder() {
+        let (mut panel, mut picker) = fixture();
+        let m = Messages::new("en").unwrap();
+        picker.activate(Control::Path, &mut panel, &mut Actions::default());
+        picker.edit_text("Elsewhere");
+        for w in [80, 112, 160] {
+            let (screen, mut scene) = render(&panel, &picker, &m, w, 18);
+            assert_eq!(click(&mut scene, &screen, &m.get("mb-new")), None);
+            assert!(!screen.contains("Ficção"));
+        }
+        picker.activate(Control::FolderName, &mut panel, &mut Actions::default());
+        assert!(picker.edit == Some(Edit::Path));
+        assert!(!picker.ready(&panel));
+        send(&mut panel, &mut picker, Event::Key(KeyCode::Esc.into()));
+        assert_eq!(picker.path, "Acervo");
+        assert!(picker.ready(&panel));
+        picker.read_error = Some("folder-error");
+        picker.activate(Control::FolderName, &mut panel, &mut Actions::default());
+        assert!(picker.edit.is_none());
+    }
+
+    #[test]
+    fn a_quoted_absolute_folder_replaces_the_path_and_preserves_unicode() {
+        let (mut panel, mut picker) = fixture();
+        let tmp = tempfile::tempdir().unwrap();
+        let folder = tmp.path().join("Cópias de março 東京");
+        picker.activate(Control::Path, &mut panel, &mut Actions::default());
+        picker.edit_text("previous draft");
+        send(
+            &mut panel,
+            &mut picker,
+            Event::Paste(format!("\"{}\"", folder.display())),
+        );
+        assert_eq!(Path::new(&picker.path), folder);
+        assert!(!picker.ready(&panel));
+        assert!(picker.request.is_none());
+    }
+
+    #[test]
+    fn rejected_pastes_cannot_apply_a_stale_path_or_create_a_stale_name() {
+        for edit in [Control::Path, Control::FolderName] {
+            for value in [String::new(), "one\ntwo".to_owned(), "é".repeat(513)] {
+                let (mut panel, mut picker) = fixture();
+                picker.activate(edit, &mut panel, &mut Actions::default());
+                picker.edit_text("previous draft");
+                send(&mut panel, &mut picker, Event::Paste(value));
+                send(&mut panel, &mut picker, Event::Key(KeyCode::Enter.into()));
+                assert!(picker.request.is_none() && !picker.ready(&panel));
+                let m = Messages::new("en").unwrap();
+                let (screen, _) = render(&panel, &picker, &m, 80, 18);
+                assert!(
+                    !screen.contains("previous draft") && screen.contains("512"),
+                    "{screen}"
+                );
+                if edit == Control::Path {
+                    assert!(!screen.contains("managed"));
+                }
+                send(&mut panel, &mut picker, Event::Paste("corrected".into()));
+                assert!(picker.notice.is_none());
+            }
+        }
+    }
+
+    #[test]
+    fn new_folder_edit_keeps_the_parent_visible_and_preserves_the_name_on_click() {
+        let (mut panel, mut picker) = fixture();
+        picker.activate(Control::FolderName, &mut panel, &mut Actions::default());
+        picker.edit_text("Draft");
+        picker.activate(Control::FolderName, &mut panel, &mut Actions::default());
+        for lang in ["en", "pt-BR"] {
+            let m = Messages::new(lang).unwrap();
+            let (screen, _) = render(&panel, &picker, &m, 80, 18);
+            assert!(
+                screen.contains("Acervo") && screen.contains("Draft"),
+                "{screen}"
+            );
+        }
+    }
+
     #[test]
     fn switching_compact_views_cannot_hide_an_active_folder_editor() {
         let (mut panel, mut picker) = fixture();

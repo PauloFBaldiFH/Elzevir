@@ -1,8 +1,8 @@
 # Backup folder input
 
 - Goal. Bind new folder creation to the reviewed parent and accept one pasted destination safely for creation and export.
-- Done. Checked main 298720e69, merged #902 and open work. Only #241 shares locale files, with different keys. The panel has not changed since #1272. In both languages a Linux PTY reproduced creation in the old parent, rejected quoted paths and reuse of a stale path on multiline paste. Specified the expected behavior.
-- Next. Add failing regressions, fix the explorer, run real terminal scenarios and workspace checks, and remove this file before review.
+- Done. Checked main 298720e69, merged #902 and open work. Only #241 shares locale files, with different keys. The panel has not changed since #1272. In both languages a Linux PTY reproduced creation in the old parent, rejected quoted paths and reuse of a stale path on multiline paste. Specified the expected behavior in ba32fb3b3. Four new regression tests fail on the old explorer, including direct action checks.
+- Next. Fix the explorer, run real terminal scenarios and workspace checks, and remove this file before review.
 - Decisions. Reuse the recovery clipboard rules and preserve the existing worker and confirmation boundary.
 - Dead ends. None.
 - How to check. Run cargo test --locked -p elzevir-panel. Edit a path before clicking New folder. Paste a quoted absolute folder with spaces, then try multiple paths.
