@@ -91,6 +91,13 @@ try `by "Mira" about "Rivers" between 1980 and 2000`. Review each
 condition before opening the public catalog. Its search URL can enter
 browser history.
 
+While the assistant prepares filters or looks for works, repeated
+presses of Enter do not send the request again. Choose **Stop waiting**
+to keep your text and search mode. You can edit the text or press
+Enter to try again. Editing or switching modes also stops the wait.
+The server may still finish a search it has started. Pressing Escape
+closes help and discards the request.
+
 - To match a whole title, try `titled exactly "North Wind"`. For the
   beginning, use `whose title starts with "North Wind"`. For adjacent
   words anywhere in the title, use `whose title contains the phrase "North Wind"`.

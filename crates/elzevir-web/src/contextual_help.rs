@@ -104,9 +104,20 @@ async fn procedure(
         Topic::Other => ("help-other", "staff-home-title", "/equipe"),
     };
     let t = &state.inner.i18n;
-    Ok(Json(
-        json!({"text": t.get(text), "label": t.get(label), "href": href}),
-    ))
+    let mut reply = serde_json::Map::new();
+    reply.insert("text".into(), json!(t.get(text)));
+    reply.insert("label".into(), json!(t.get(label)));
+    reply.insert("href".into(), json!(href));
+    if matches!(topic, Topic::Search | Topic::Advanced) {
+        let waiting = json!({
+            "filters": t.get("guided-preparing"),
+            "clues": t.get("guided-searching"),
+            "stop": t.get("guided-stop"),
+            "stopped": t.get("guided-stopped"),
+        });
+        reply.insert("waiting".into(), waiting);
+    }
+    Ok(Json(Value::Object(reply)))
 }
 
 /// Produces a public catalog link without executing the search or calling a provider.

@@ -913,3 +913,20 @@ their contracts. Only the private staff response gains an optional
 refinement. Selection edits the current textarea. Each explicit search
 checks access and visibility again. No extra query, model call,
 conversation store or new permission is needed to offer a word.
+
+### IA13f waiting for guided discovery
+
+IA7g (#1266) merged at `4c7067609` with all seven Main jobs passing.
+The panel changes in #1265 and #241 use separate paths.
+
+The [functional review](ai-assistant-functional-review.md) flagged
+feedback during a search. The browser test reproduced three submissions
+of one request before any reply arrived. [Guided search](../specs/interface/contextual-help.md#waiting-for-a-guided-search-ia13f)
+now announces the current task and accepts one submission at a time.
+Staff can stop waiting, edit the text or switch modes. Only the current
+request can display results or enable the submit button again.
+
+Only the authorized search and advanced help replies gain localized
+messages. Stopping cancels the browser request. Server work may finish.
+Retry is explicit and follows the same access checks. This requires no
+new endpoint, provider call, persistent state or change to public search.

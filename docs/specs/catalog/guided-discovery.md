@@ -182,3 +182,7 @@ temporary outage (503) clears results but keeps the operator's request
 available for correction or manual retry. A filter preview can only link
 to a root-relative `/search` query. Reject an unexpected destination
 before displaying any proposed conditions. Never run a search on receipt.
+
+Both modes follow the [waiting and cancellation rules](../interface/contextual-help.md#waiting-for-a-guided-search-ia13f).
+A pending filter preview cannot open a search. Stopping a remembered-word
+request leaves no candidate or refinement controls from previous results.

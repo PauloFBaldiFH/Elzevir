@@ -552,6 +552,17 @@ fn contextual_help_is_private_scoped_and_never_reflects_input() {
         assert_eq!(reply.status(), 200);
         assert_eq!(reply.headers()["cache-control"], "no-store");
         assert!(reply.body().contains(&format!(r#""href":"{link}""#)));
+        let data: serde_json::Value = serde_json::from_str(reply.body()).unwrap();
+        if topic == "other" {
+            assert!(data.get("waiting").is_none());
+        } else {
+            let messages = &data["waiting"];
+            for key in ["filters", "clues", "stop", "stopped"] {
+                let label = messages[key].as_str().unwrap();
+                assert!(!label.is_empty() && !label.starts_with("guided-"));
+            }
+            assert_ne!(messages["filters"], messages["clues"]);
+        }
         assert!(!reply.body().contains(token));
     }
     for topic in ["settings", "daily", "photos"] {
