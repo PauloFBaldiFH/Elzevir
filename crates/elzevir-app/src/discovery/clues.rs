@@ -7,6 +7,7 @@ use elzevir_domain::catalog::{InstanceId, WorkId};
 use unicode_normalization::{UnicodeNormalization, char::is_combining_mark};
 
 const TITLE_LIMIT: usize = 256;
+const CREDIT_LIMIT: usize = 128;
 const MAX_CLUES: usize = 6;
 const MAX_CHOICES: usize = 3;
 
@@ -39,7 +40,7 @@ pub struct Candidate {
 }
 
 impl Candidate {
-    /// A word that distinguishes this title among the current verified choices.
+    /// A distinguishing title word, or a first-credit word for matching titles.
     /// The caller still needs a fresh authorized search after the operator edits.
     #[must_use]
     pub fn refinement(&self, text: &str, choices: &[Self]) -> Option<&str> {
@@ -55,24 +56,44 @@ impl Candidate {
         if original.len() == MAX_CLUES {
             return None;
         }
-        let others: Vec<_> = choices
+        let mut others: Vec<_> = choices
             .iter()
             .filter(|c| c.work != self.work)
             .map(|c| plain(&c.title))
             .collect();
+        let source = if others.contains(&plain(&self.title)) {
+            // A tied title is already in others. Exclude words from all the other
+            // displayed names too, but never inspect additional contributors.
+            let credit = self.contributor.as_deref()?;
+            if !plain_credit(credit)
+                || choices
+                    .iter()
+                    .filter_map(|c| c.contributor.as_deref())
+                    .any(|name| name.chars().count() >= CREDIT_LIMIT)
+            {
+                return None;
+            }
+            others.extend(
+                choices
+                    .iter()
+                    .filter(|c| c.work != self.work)
+                    .filter_map(|c| c.contributor.as_deref())
+                    .map(plain),
+            );
+            credit
+        } else {
+            &self.title
+        };
         let mut best = None;
         let mut longest = 0;
-        for word in self
-            .title
-            .split(|c: char| !c.is_alphanumeric() && !is_combining_mark(c))
-        {
+        for word in source.split(|c: char| !c.is_alphanumeric() && !is_combining_mark(c)) {
             let word = word.trim_start_matches(is_combining_mark);
             let length = word.chars().filter(|c| c.is_alphabetic()).count();
             if length <= longest || !(4..=32).contains(&length) {
                 continue;
             }
             let key = plain(word);
-            if original.contains(&key) || others.iter().any(|title| contains_word(title, &key)) {
+            if original.contains(&key) || others.iter().any(|label| contains_word(label, &key)) {
                 continue;
             }
             // Check the actual next request with the same grammar and input budget.
@@ -86,6 +107,16 @@ impl Candidate {
         }
         best
     }
+}
+
+// Treat a credit as literal words only. Do not turn pieces of addresses,
+// markup or identifiers into additional clues. Allow initials such as "J.".
+fn plain_credit(name: &str) -> bool {
+    name.split(' ').all(|part| {
+        part.strip_suffix('.').unwrap_or(part).chars().all(|c| {
+            c.is_alphabetic() || is_combining_mark(c) || matches!(c, ',' | '-' | '’' | '\'')
+        })
+    })
 }
 
 fn contains_word(normalized: &str, word: &str) -> bool {
@@ -145,7 +176,7 @@ pub fn candidates(
             contributor: view
                 .contributors
                 .first()
-                .map(|(_, name)| name.chars().take(128).collect()),
+                .map(|(_, name)| name.chars().take(CREDIT_LIMIT).collect()),
             evidence,
         });
         if found.len() == MAX_CHOICES {
@@ -314,6 +345,7 @@ mod tests {
             "Sol",
             "A123",
             "nome@example.invalid",
+            "example.invalid",
             "<img>Silva",
             "https://example.invalid",
             "Silva\nCampos",

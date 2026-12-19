@@ -177,8 +177,8 @@ difference is local to these titles. A new search may find other Works.
 
 If any displayed title reaches the 256-character clipping boundary, omit
 all suggestions. Never take words from the index, summaries or hidden
-records. The only exception to using title words is the same-title case
-below. Require the original text plus a space and the new word
+records. Use title words unless two titles coincide as described below.
+Require the original text plus a space and the new word
 to parse as exactly the original clues followed by one more within all
 existing limits. No suggestions at six clues, on empty or single results,
 or when no displayed source qualifies.
