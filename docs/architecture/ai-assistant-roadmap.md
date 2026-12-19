@@ -970,3 +970,23 @@ topic enum. Extend its exhaustive match and permission checks together.
 Require an enabled desk and cataloguing access in the current session and
 directory. The repository ports, listing, templates and public access
 rules retain their contracts. No new model call or saved conversation.
+
+### IA7i distinguishing Works with the same title
+
+IA5c (#1273) reached main with all checks passing. Started at `f6b52f4fb`.
+The Koha pin (#1278) and panel work (#241) use separate paths. Defer
+changes to the shared Fluent packs while #1279 edits them. Keep OPAC
+visibility with the existing public search and catalog checks while
+#1281 works on that boundary.
+
+Two verified Works titled *Vento de inverno* showed different credits
+but offered no distinguishing title word. For [matching titles](../specs/catalog/guided-discovery.md#distinguishing-works-with-the-same-title-ia7i),
+consider a literal word from the first displayed credit. Compare it
+against all displayed titles and other first credits. Skip unreliable
+names. No authority inference, extra catalog read or provider call.
+
+The staff help endpoint is the only production caller of
+`Candidate::refinement`. It retains the existing optional word and
+localized button. Selection edits the request. Only a new submission
+rechecks permissions and searches the public catalog across fields.
+A distinguishing word among these choices cannot guarantee a unique hit.

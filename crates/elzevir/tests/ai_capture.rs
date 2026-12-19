@@ -742,7 +742,7 @@ fn guided_discovery_proposes_only_encoded_public_filters_for_the_current_session
     assert!(audit(dir.path()).is_empty());
 }
 
-fn index_clue_records(root: &Path) {
+fn index_clue_records(root: &Path, selected: &[usize]) {
     use elzevir_app::import::{ImportOptions, import_marc21};
     let store = ElzevirStore::open(
         &root.join("elzevir.db"),
@@ -751,16 +751,14 @@ fn index_clue_records(root: &Path) {
     )
     .unwrap();
     let records = include_bytes!("data/advanced-search-fictional.mrc");
-    let end = records
-        .iter()
+    let sample: Vec<u8> = records
+        .split_inclusive(|b| *b == 0x1d)
         .enumerate()
-        .filter(|(_, b)| **b == 0x1d)
-        .nth(5)
-        .unwrap()
-        .0;
-    let sample = records.get(..=end).unwrap();
-    let report = import_marc21(sample, &store, &ImportOptions::default()).unwrap();
-    assert_eq!(report.imported, 6);
+        .filter(|(index, _)| selected.contains(&(index + 1)))
+        .flat_map(|(_, record)| record.iter().copied())
+        .collect();
+    let report = import_marc21(sample.as_slice(), &store, &ImportOptions::default()).unwrap();
+    assert_eq!(report.imported, u64::try_from(selected.len()).unwrap());
     // Finish indexing before boot so the first query cannot race the worker.
     let path = root.join("index");
     std::fs::create_dir_all(&path).unwrap();
@@ -779,9 +777,55 @@ fn index_clue_records(root: &Path) {
 }
 
 #[test]
+fn discovery_clues_distinguish_same_title_works_and_recheck_the_added_name() {
+    let dir = institution();
+    // Two different Works with the same title and different first credits.
+    index_clue_records(dir.path(), &[2, 59]);
+    let (_server, address) = start(dir.path(), "", PIN, None);
+    let desk = login(address, "desk");
+    let bar = request(address, "/equipe/barra", &desk, "", None);
+    let token = field(bar.body(), r#"name="csrf" value=""#);
+    let ask = |text: &str| {
+        let response = request(
+            address,
+            "/equipe/ia/pistas",
+            &desk,
+            token,
+            Some(("text/plain", text.as_bytes())),
+        );
+        assert_eq!(response.status(), 200);
+        assert_eq!(response.headers()["cache-control"], "no-store");
+        serde_json::from_str::<serde_json::Value>(response.body()).unwrap()
+    };
+    let query = "Uma história sobre inverno";
+    let result = ask(query);
+    let choices = result["candidates"].as_array().unwrap();
+    assert_eq!(choices.len(), 2);
+    assert_ne!(choices[0]["work"], choices[1]["work"]);
+    for (href, name) in [("/record/1", "Holanda"), ("/record/2", "Campos")] {
+        let choice = choices.iter().find(|m| m["href"] == href).unwrap();
+        assert_eq!(choice["title"], "Vento de inverno");
+        assert!(choice["contributor"].as_str().unwrap().contains(name));
+        assert_eq!(choice["refinement"]["word"], name);
+        assert!(
+            choice["refinement"]["label"]
+                .as_str()
+                .unwrap()
+                .contains(name)
+        );
+        let refined = ask(&format!("{query} {name}"));
+        let matches = refined["candidates"].as_array().unwrap();
+        assert_eq!(matches.len(), 1);
+        assert_eq!(matches[0]["href"], href);
+        assert_eq!(matches[0]["evidence"][1][1], name.to_lowercase());
+        assert!(matches[0]["refinement"].is_null());
+    }
+}
+
+#[test]
 fn discovery_clues_verify_distinct_public_works_and_explain_each_match() {
     let dir = institution();
-    index_clue_records(dir.path());
+    index_clue_records(dir.path(), &[1, 2, 3, 4, 5, 6]);
     let (_server, address) = start(dir.path(), "", PIN, None);
     let desk = login(address, "desk");
     let bar = request(address, "/equipe/barra", &desk, "", None);
