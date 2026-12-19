@@ -128,6 +128,10 @@ jobs:
               echo '::error::Tauri could not decode the updater public key.'
             elif grep -Eqi 'failed to download|error sending request|ETIMEDOUT|ECONNRESET' "$log"; then
               echo '::error::A packaging dependency download failed.'
+            elif grep -Eqi 'failed to run makensis|makensis.exe failed' "$log"; then
+              echo '::error::NSIS could not create the Windows installer.'
+            elif grep -qi 'failed to build app' "$log"; then
+              echo '::error::Tauri could not compile the desktop application.'
             elif grep -qi 'failed to bundle' "$log"; then
               echo '::error::Tauri failed to bundle the desktop installer.'
             else

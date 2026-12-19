@@ -7,6 +7,7 @@ Recover an existing prerelease tag after a packaging failure without changing th
 Verified the alpha.4 commit, both failed release attempts and all five successful CLI jobs. Checked concurrent PRs. No overlap.
 fa9868203 opened #1274. Wrote the retry contract and Git fixtures. The two positive cases fail before implementation.
 97269fbda added the spec and tests. Three selector tests pass. The original tag resolves to 695ec4be1. Implemented shared pinned checkouts, a remote tag check and fixed failure categories.
+845fc347c implemented retries. Both workflows pass actionlint. All 67 Python tests pass. Exercised version mismatches, Tauri diagnostics, successful exits and annotation redaction locally.
 
 ## Next
 Specify and test manual retry validation. Reuse the existing release and desktop jobs with a pinned commit. Check diagnostics and all gates.
