@@ -25,7 +25,8 @@ impl TantivyIndex {
         offset: usize,
         limit: usize,
     ) -> Result<SearchResults, SearchError> {
-        let query = self.scoped(Box::new(self.instances_query(instances)), scope);
+        let seen = self.seen(scope)?;
+        let query = self.scoped(Box::new(self.instances_query(instances)), &seen);
         self.in_order(&*query, instances, sort, offset, limit)
     }
 

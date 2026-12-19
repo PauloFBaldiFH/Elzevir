@@ -59,6 +59,9 @@ fn main() {
     let (store, index, _reused) =
         catalog::open_or_build(directory, records, catalog::Terms::from_env());
     let store = Arc::new(store);
+    let mut index = index;
+    // As the server does: the database decides what the public sees (W1-1).
+    index.follow_visibility(Arc::clone(&store) as _);
     let index = Arc::new(index);
     let app = catalog::app(&store, &index);
     let runtime = tokio::runtime::Runtime::new().unwrap();

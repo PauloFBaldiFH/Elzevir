@@ -10,7 +10,9 @@ use elzevir_app::invoices::InvoiceId;
 use elzevir_app::order_lines::LineId;
 use elzevir_app::page_search::REINDEX_PAGES;
 use elzevir_app::purchase_suggestions::SuggestionId;
-use elzevir_app::search::{Effect, EffectLog, EffectLogError, LoggedEffect, REINDEX_INSTANCE};
+use elzevir_app::search::{
+    Effect, EffectLog, EffectLogError, LoggedEffect, OpacVisibility, REINDEX_INSTANCE, SearchError,
+};
 use elzevir_app::subscription_search::REINDEX_SUBSCRIPTION;
 use elzevir_app::subscriptions::SubscriptionId;
 use elzevir_app::vendors::VendorId;
@@ -129,5 +131,105 @@ where
                 Ok(LoggedEffect { id, effect })
             })
             .collect()
+    }
+}
+
+/// The most outbox effects read to find what the index may not hold yet. Past it the
+/// backlog is a new or rebuilt index, and every hidden Instance is read instead: one pass
+/// over the Instances costs less than one over a long outbox, which holds many effects
+/// per Instance.
+const VISIBILITY_WINDOW: i64 = 4096;
+
+impl<H: CommandHandler> OpacVisibility for Store<H>
+where
+    Store<H>: Send + Sync,
+{
+    fn hidden_after(&self, cursor: i64) -> Result<Vec<InstanceId>, SearchError> {
+        self.readers()
+            .read(|c| hidden_after(c, cursor, VISIBILITY_WINDOW))
+            .map_err(|e: rusqlite::Error| SearchError(format!("OPAC visibility: {e}")))
+    }
+}
+
+/// [`OpacVisibility::hidden_after`], reading at most `window` effects before falling back
+/// to every hidden Instance.
+fn hidden_after(
+    connection: &rusqlite::Connection,
+    cursor: i64,
+    window: i64,
+) -> rusqlite::Result<Vec<InstanceId>> {
+    let waiting: i64 = connection.query_row(
+        "SELECT count(*) FROM (SELECT 1 FROM effect_outbox WHERE id > ?1 LIMIT ?2)",
+        params![cursor, window.saturating_add(1)],
+        |row| row.get(0),
+    )?;
+    let ids: Vec<i64> = if waiting > window {
+        connection
+            .prepare_cached("SELECT id FROM instances WHERE opac_hidden = 1 ORDER BY id")?
+            .query_map([], |row| row.get(0))?
+            .collect::<Result<_, _>>()?
+    } else {
+        connection
+            .prepare_cached(
+                "SELECT DISTINCT i.id FROM effect_outbox o
+                 JOIN instances i ON i.id = json_extract(o.payload, '$.instance')
+                 WHERE o.id > ?1 AND o.kind = ?2 AND i.opac_hidden = 1
+                 ORDER BY i.id",
+            )?
+            .query_map(params![cursor, REINDEX_INSTANCE], |row| row.get(0))?
+            .collect::<Result<_, _>>()?
+    };
+    Ok(ids.into_iter().map(InstanceId).collect())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Instances 1 to 3, the second and third hidden, and one reindex effect for each
+    /// after effect 10.
+    fn outbox() -> rusqlite::Connection {
+        let connection = rusqlite::Connection::open_in_memory().unwrap();
+        connection
+            .execute_batch(
+                "CREATE TABLE instances (id INTEGER PRIMARY KEY, opac_hidden INTEGER NOT NULL);
+                 CREATE TABLE effect_outbox (id INTEGER PRIMARY KEY, kind TEXT, payload TEXT);
+                 INSERT INTO instances VALUES (1, 0), (2, 1), (3, 1);",
+            )
+            .unwrap();
+        for (id, instance) in [(11, 1), (12, 2), (13, 2)] {
+            connection
+                .execute(
+                    "INSERT INTO effect_outbox VALUES (?1, ?2, json_object('instance', ?3))",
+                    params![id, REINDEX_INSTANCE, instance],
+                )
+                .unwrap();
+        }
+        connection
+            .execute(
+                "INSERT INTO effect_outbox VALUES (14, 'other', json_object('instance', 3))",
+                [],
+            )
+            .unwrap();
+        connection
+    }
+
+    #[test]
+    fn a_short_backlog_names_the_hidden_instances_it_changes() {
+        let connection = outbox();
+        // Instance 3 is hidden, but no reindex effect waits for it: the index holds it.
+        assert_eq!(hidden_after(&connection, 10, 8).unwrap(), [InstanceId(2)]);
+        assert_eq!(hidden_after(&connection, 13, 8).unwrap(), []);
+    }
+
+    #[test]
+    fn a_long_backlog_names_every_hidden_instance() {
+        let connection = outbox();
+        assert_eq!(
+            hidden_after(&connection, 0, 3).unwrap(),
+            [InstanceId(2), InstanceId(3)]
+        );
+        // Exactly the window still reads the backlog.
+        assert_eq!(hidden_after(&connection, 10, 4).unwrap(), [InstanceId(2)]);
     }
 }

@@ -22,6 +22,7 @@ impl TantivyIndex {
         if pick.limit == 0 || pick.origins.is_empty() {
             return Ok(Vec::new());
         }
+        let seen = self.seen(SearchScope::Public)?;
         let covers = TermSetQuery::new(
             pick.origins
                 .iter()
@@ -58,7 +59,7 @@ impl TantivyIndex {
                 clauses.push((Occur::Must, self.filtered(asked, SearchScope::Public)));
             }
         }
-        let query = self.scoped(Box::new(BooleanQuery::new(clauses)), SearchScope::Public);
+        let query = self.scoped(Box::new(BooleanQuery::new(clauses)), &seen);
         let found = match pick.titles {
             CarouselTitles::Newest => self.run(&*query, Sort::Newest, 0, pick.limit)?,
             CarouselTitles::Among(instances, sort) => {

@@ -15,6 +15,7 @@ In the Catalog scope the search also reads the advanced search's rows, filters, 
 
 1. Trim text and truncate to **256 characters**. Ignore the rest. Empty text with nothing else asked displays the page without a list.
 2. **20 results per page.** `page` ranges from 1 to **500**. Anything below 1 becomes 1, above 500 becomes 500, and nonnumeric becomes 1. The limit prevents a crafted URL from making the index skip millions of documents.
+2a. Hidden Instances are left out of the results, the total and the facets as soon as the staff hide them, even before the index catches up: the database decides ([OPAC visibility](../catalog/opac-visibility.md), item 7).
 3. Each result shows title, main author, date, content and carrier with icon, call number, and availability, laid out as in item 16. The first four are stored in the index and require no SQLite query ([search](../catalog/search.md), item 4).
 4. **Availability for the whole page comes from a single SQLite query.** `CatalogReader::item_statuses` reads the status of all items of the page's Instances. An item is available if it is neither not for loan, damaged, lost, withdrawn, nor restricted, and is neither checked out, in transit, nor on the hold shelf (`ItemState::is_available`). The row says "N of M available," "No items available," or "No items."
 5. "Previous" and "Next" links carry URL-encoded text. "Next" appears only if there are more results and the next page does not exceed 500.

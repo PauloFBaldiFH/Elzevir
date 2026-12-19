@@ -12,7 +12,7 @@ use tantivy::schema::IndexRecordOption;
 use tantivy::{Searcher, Term};
 
 use crate::fields::{BROWSE_SEPARATOR, start_key};
-use crate::{TantivyIndex, error};
+use crate::{Seen, TantivyIndex, error};
 
 /// Keys read from the terms at a time: more than a page, since a heading that only
 /// deleted or hidden Instances carry is skipped.
@@ -26,7 +26,8 @@ struct Walk<'a> {
     index: &'a TantivyIndex,
     searcher: Searcher,
     field: BrowseField,
-    scope: SearchScope,
+    /// What the scope leaves out, read before the searcher.
+    seen: Seen,
     /// `{field}\u{1f}`, before every term of the field.
     prefix: String,
 }
@@ -39,11 +40,12 @@ impl TantivyIndex {
         from: &BrowseFrom,
         scope: SearchScope,
     ) -> Result<BrowsePage, SearchError> {
+        let seen = self.seen(scope)?;
         let walk = Walk {
             index: self,
             searcher: self.reader.searcher(),
             field,
-            scope,
+            seen,
             prefix: format!("{}{BROWSE_SEPARATOR}", field.name()),
         };
         match from {
@@ -233,7 +235,7 @@ impl Walk<'_> {
     fn count(&self, term: Term) -> Result<usize, SearchError> {
         let query: Box<dyn Query> = Box::new(TermQuery::new(term, IndexRecordOption::Basic));
         self.searcher
-            .search(&*self.index.scoped(query, self.scope), &Count)
+            .search(&*self.index.scoped(query, &self.seen), &Count)
             .map_err(error)
     }
 }
