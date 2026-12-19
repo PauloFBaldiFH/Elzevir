@@ -9,6 +9,14 @@ name: Desktop packages
 on:
   workflow_call:
     inputs:
+      release_tag:
+        description: Version tag resolved by the release workflow
+        type: string
+        required: true
+      source_commit:
+        description: Commit resolved by the release workflow
+        type: string
+        required: true
       release:
         description: Sign the update files with the updater key, as for a release.
         type: boolean
@@ -22,7 +30,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: desktop-bundle-${{ github.ref }}
+  group: desktop-bundle-${{ inputs.release_tag || github.ref }}
   cancel-in-progress: true
 
 env:
@@ -46,6 +54,8 @@ jobs:
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.source_commit || github.sha }}
       - name: Install the pinned toolchain and the sidecar target
         shell: bash
         run: |
@@ -69,7 +79,7 @@ jobs:
         if: inputs.release
         shell: bash
         env:
-          RELEASE_TAG: ${{ github.ref_name }}
+          RELEASE_TAG: ${{ inputs.release_tag }}
         run: |
           window="$(node -p "require('./desktop/tauri.conf.json').version")"
           crate="$(sed -n 's/^version = "\([0-9][^"]*\)"/\1/p' desktop/Cargo.toml | head -n 1)"
@@ -106,7 +116,25 @@ jobs:
               echo '::warning::TAURI_SIGNING_PRIVATE_KEY is not set: no update files for this release.'
             fi
           fi
-          npx --yes "$TAURI_CLI" build --ci "${configs[@]}" --bundles '${{ matrix.bundles }}'
+          log=$(mktemp)
+          trap 'rm -f "$log"' EXIT
+          # Emit only fixed categories. Never interpolate tool output or keys into annotations.
+          if ! npx --yes "$TAURI_CLI" build --ci "${configs[@]}" --bundles '${{ matrix.bundles }}' 2>&1 | tee "$log"; then
+            if grep -qi 'incorrect updater private key password' "$log"; then
+              echo '::error::Tauri could not unlock the updater signing key. Check the key and password pair.'
+            elif grep -Eqi 'failed to decode secret key|failed to load updater private key' "$log"; then
+              echo '::error::Tauri could not decode the updater signing key. Check its format.'
+            elif grep -qi 'failed to decode pubkey' "$log"; then
+              echo '::error::Tauri could not decode the updater public key.'
+            elif grep -Eqi 'failed to download|error sending request|ETIMEDOUT|ECONNRESET' "$log"; then
+              echo '::error::A packaging dependency download failed.'
+            elif grep -qi 'failed to bundle' "$log"; then
+              echo '::error::Tauri failed to bundle the desktop installer.'
+            else
+              echo '::error::Desktop build failed. Check the Build the installers step.'
+            fi
+            exit 1
+          fi
       - name: Check that the sidecar and its update marker are inside
         shell: bash
         working-directory: desktop/target/release/bundle
