@@ -420,15 +420,48 @@ mod tests {
     }
 
     #[test]
+    fn discovery_clues_explain_the_first_failed_rule() {
+        use ClueProblem::{
+            Alternative, Conjunction, Empty, NonLetters, Operator, RequestLength, WordCount,
+            WordLength,
+        };
+        for (text, reason) in [
+            ("  ", Empty),
+            ("Uma história sobre", Empty),
+            ("and rain", Conjunction),
+            ("mar e", Conjunction),
+            ("sol e and mar", Conjunction),
+            ("vento OU sol", Alternative),
+            ("sea or sky", Alternative),
+            ("não vento", Operator),
+            ("by Alice", Operator),
+            ("vento 2001", NonLetters),
+            ("<img>", NonLetters),
+            ("sol\nlua", NonLetters),
+            (&"á".repeat(33), WordLength),
+            (
+                "uma história sobre sol mar lua e serra nuvem chuva ilha",
+                WordCount,
+            ),
+            (&format!("ou {:254}", "sol"), RequestLength),
+            ("a or b 2001", Alternative),
+        ] {
+            assert_eq!(terms(text), Err(reason), "{text}");
+        }
+        assert!(terms(&format!("{:256}", "sol")).is_ok());
+        assert!(terms(&"á".repeat(32)).is_ok());
+    }
+
+    #[test]
     fn discovery_clues_are_bounded_and_all_required() {
         assert_eq!(terms("one two three four five and six").unwrap().len(), 6);
         assert_eq!(
             terms("Uma história sobre MARE\u{301}S e Serra"),
-            Some(vec!["mares".into(), "serra".into()])
+            Ok(vec!["mares".into(), "serra".into()])
         );
         assert_eq!(
             terms("a story about BLUE and Wind"),
-            Some(vec!["blue".into(), "wind".into()])
+            Ok(vec!["blue".into(), "wind".into()])
         );
         for text in [
             "",
@@ -450,7 +483,7 @@ mod tests {
             &"a".repeat(33),
             &"b ".repeat(129),
         ] {
-            assert_eq!(terms(text), None, "{text}");
+            assert!(terms(text).is_err(), "{text}");
         }
     }
 }

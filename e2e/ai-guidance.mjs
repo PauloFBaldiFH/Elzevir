@@ -27,6 +27,7 @@ export async function checkGuidance(page, base, signOut) {
     assert.equal(reply.status(), expected);
     assert.equal(reply.request().postData(), text);
     assert.ok(!reply.request().headers().referer);
+    return reply;
   }
 
   async function denied() {
@@ -249,6 +250,28 @@ export async function checkGuidance(page, base, signOut) {
   assert.equal(await form.locator("a[href], li").count(), 0);
 
   await form.getByRole("checkbox").check();
+  // Rejected clues stay editable. The server supplies only the failed rule.
+  const hints = new Set();
+  for (const query of ["sea or sky", "sea and", "one two three four five six seven", "a".repeat(33)]) {
+    const reply = await submit(clues, query, 422);
+    const { message } = await reply.json();
+    assert.ok(message && !message.includes(query));
+    await status.getByText(message, { exact: true }).waitFor();
+    assert.equal(await input.inputValue(), query);
+    assert.ok(await focused(input));
+    assert.equal(await form.locator("a[href], li").count(), 0);
+    hints.add(message);
+  }
+  assert.equal(hints.size, 4);
+  const tooLong = "🌙".repeat(257);
+  await input.fill(tooLong);
+  assert.equal(await status.textContent(), "");
+  await form.locator("button[type=submit]").click();
+  assert.ok((await status.innerText()).includes("256"));
+  assert.equal(await input.inputValue(), tooLong);
+  assert.ok(await focused(input));
+  await input.fill("sea");
+  assert.equal(await status.textContent(), "");
   // Simulate ambiguous results in the empty smoke institution. Only explicit
   // submission may send a second request, checked by the real server.
   const requests = [];
