@@ -1,5 +1,5 @@
 {
- "koha_version": "26.05.05.000",
+ "koha_version": "26.05.06.000",
  "spec": [
   "docs/specs/circulation/holds.md"
  ],
@@ -60,13 +60,13 @@
    ],
    "held_confirm": false,
    "filled": true,
-   "at": "2026-11-20T09:30:13+00:00",
+   "at": "2026-12-19T22:03:00+00:00",
    "found": true,
    "status": "W",
    "priority": 0,
    "item_set": true,
-   "waiting_date": "2026-11-20",
-   "expiration_date": "2026-11-27"
+   "waiting_date": "2026-12-19",
+   "expiration_date": "2026-12-26"
   },
   {
    "rules": [
@@ -92,13 +92,13 @@
    ],
    "held_confirm": false,
    "filled": true,
-   "at": "2026-11-20T09:30:20+00:00",
+   "at": "2026-12-19T22:03:05+00:00",
    "found": true,
    "status": "W",
    "priority": 0,
    "item_set": true,
-   "waiting_date": "2026-11-20",
-   "expiration_date": "2026-11-23"
+   "waiting_date": "2026-12-19",
+   "expiration_date": "2026-12-22"
   }
  ]
 }

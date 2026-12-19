@@ -61,8 +61,9 @@ Part b, on the oracle on 2026-12-03:
    - an item type refused by `holdallowed` for every branch;
    - a damaged Item;
    - a hold placed for the next day.
-2. `tools/holds-recorder/pull.py` recorded Koha's own page `circ/pendingreserves.pl` for the default days (2026-12-01 to 2026-12-03) and for wider days (from 2026-11-23): `scenarios/circulacao/holds-to-pull-default.koha.json` and `holds-to-pull-wide.koha.json`. Then the backup was restored.
+2. `tools/holds-recorder/pull.py` recorded Koha's own page `circ/pendingreserves.pl` for the default days (the day of the recording and the two before it) and for wider days (from ten days before): `scenarios/circulacao/holds-to-pull-default.koha.json` and `holds-to-pull-wide.koha.json`. Then the backup was restored.
 3. `elzevir switch-from-koha` brought the prepared dump into a new data directory, and `elzevir pull-koha` compared the Elzevir's list in Koha's keys: biblionumber, to pull, available, patrons, `borrowernumber` and day of the first hold, and pickup branch. The default days gave **5 of 5** records the same, and the wider days **6 of 6**.
+4. On 2026-12-19, after the reference moved to Koha 26.05.06, the same state was set up again on the oracle with `pull-setup.sql` (through `koha-mysql`, undone row by row afterwards) and both files were recorded again, for 2026-12-17 to 2026-12-19 and from 2026-12-09. Koha answered the same rows with the same numbers; only the days, the `reserve_id` values and the `borrowernumber` of a fictional patron differ. Step 3 was not run again, because the prepared dump does not leave the oracle; its result stands on Koha's unchanged answer.
 
 These cases include Koha's quirk of a first hold for an Item on loan, which the Elzevir shows as Koha does.
 

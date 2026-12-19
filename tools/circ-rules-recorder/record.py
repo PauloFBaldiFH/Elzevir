@@ -5,7 +5,7 @@
     python3 -I tools/circ-rules-recorder/record.py > scenarios/circulacao/regras-efetivas.koha.json
 
 Reads ELZEVIR_ORACLE_URL (staff base URL), ELZEVIR_ORACLE_BASIC_USER/PASSWORD (the HTTP
-basic box in front of it) and ELZEVIR_ORACLE_USER/PASSWORD (a Koha staff login). Never
+basic box in front of it, when there is one) and ELZEVIR_ORACLE_USER/PASSWORD (a Koha staff login). Never
 prints them.
 
 The oracle's own rules are few, so the recorder adds the rules of TEMPORARY for the
@@ -23,7 +23,10 @@ import sys
 import urllib.parse
 import urllib.request
 
-KOHA_VERSION = "26.05.05.000"
+REPOSITORY = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..")
+# The recording carries the version koha-lock.json pins, which must be the oracle's.
+with open(os.path.join(REPOSITORY, "koha-lock.json"), encoding="utf-8") as lock:
+    KOHA_VERSION = json.load(lock)["version"]
 
 # Rules added for the recording: context, then rules. They cover a branch over a category,
 # a category over an item type, a blank value hiding a number, and the default of all.
@@ -43,14 +46,19 @@ ITEM_TYPES = ["AL", "BK", "DV", "*"]
 class Oracle:
     def __init__(self):
         self.base = os.environ["ELZEVIR_ORACLE_URL"].rstrip("/")
-        pair = f"{os.environ['ELZEVIR_ORACLE_BASIC_USER']}:{os.environ['ELZEVIR_ORACLE_BASIC_PASSWORD']}"
-        self.auth = "Basic " + base64.b64encode(pair.encode()).decode()
+        # The HTTP basic box in front of the oracle is optional, as in `oracle-record`.
+        self.auth = None
+        if "ELZEVIR_ORACLE_BASIC_USER" in os.environ:
+            pair = f"{os.environ['ELZEVIR_ORACLE_BASIC_USER']}:{os.environ['ELZEVIR_ORACLE_BASIC_PASSWORD']}"
+            self.auth = "Basic " + base64.b64encode(pair.encode()).decode()
         jar = http.cookiejar.CookieJar()
         self.opener = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(jar))
 
     def open(self, path, data=None, method=None, headers=None):
         # Cloudflare refuses Python's default user agent.
-        all_headers = {"Authorization": self.auth, "User-Agent": "elzevir-recorder", **(headers or {})}
+        all_headers = {"User-Agent": "elzevir-recorder", **(headers or {})}
+        if self.auth:
+            all_headers["Authorization"] = self.auth
         request = urllib.request.Request(self.base + path, data=data, method=method, headers=all_headers)
         return self.opener.open(request, timeout=60).read().decode()
 
