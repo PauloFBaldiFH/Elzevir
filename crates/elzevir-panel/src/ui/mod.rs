@@ -61,6 +61,7 @@ pub(crate) enum Action {
 
 #[derive(Default)]
 pub(crate) struct Scene {
+    palette: theme::Palette,
     targets: Vec<(Rect, Action)>,
     pressed: Option<(Rect, Action)>,
     focused: Option<(Rect, Action)>,
@@ -73,6 +74,46 @@ pub(crate) struct Scene {
 }
 
 impl Scene {
+    pub(crate) fn for_terminal() -> Self {
+        Self {
+            palette: theme::Palette::detect(),
+            ..Self::default()
+        }
+    }
+
+    pub(crate) fn draw<'a, B: ratatui::backend::Backend>(
+        &mut self,
+        terminal: &'a mut ratatui::Terminal<B>,
+        render: impl FnOnce(&mut Frame, &mut Self),
+    ) -> Result<ratatui::CompletedFrame<'a>, B::Error> {
+        terminal.draw(|frame| {
+            render(frame, self);
+            let buffer = frame.buffer_mut();
+            self.palette.apply(buffer);
+            if self.palette == theme::Palette::Monochrome {
+                let hover = self.pointer.and_then(|point| self.target(point));
+                let focus = self.focused.filter(|t| self.targets.contains(t));
+                for (area, _) in [hover, focus].into_iter().flatten() {
+                    for point in area.positions() {
+                        if let Some(cell) = buffer.cell_mut(point)
+                            && cell.symbol() != " "
+                        {
+                            cell.modifier.insert(Modifier::UNDERLINED);
+                        }
+                    }
+                }
+            }
+        })
+    }
+
+    pub(crate) fn highlighted_row(&self) -> Style {
+        if self.palette == theme::Palette::Monochrome {
+            theme::selected()
+        } else {
+            theme::surface().bg(theme::STEEL)
+        }
+    }
+
     pub(crate) fn clear(&mut self) {
         self.targets.clear();
     }

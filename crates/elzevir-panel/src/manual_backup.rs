@@ -762,11 +762,11 @@ impl Manual {
         let width = ratatui::text::Line::from(shown.as_str()).width();
         ui.f.render_widget(
             Paragraph::new(shown)
-                .style(Style::new().fg(theme::TEXT).bg(if self.edit.is_some() {
-                    theme::STEEL
+                .style(if self.edit.is_some() {
+                    ui.scene.highlighted_row()
                 } else {
-                    theme::BACKGROUND
-                }))
+                    Style::new().fg(theme::TEXT).bg(theme::BACKGROUND)
+                })
                 .scroll((
                     0,
                     u16::try_from(width)
@@ -823,7 +823,7 @@ impl Manual {
             let hot = ready && ui.scene.add(slot, file(Control::Entry(i)));
             if hot || ui.scene.focus() == Some(file(Control::Entry(i))) || self.selected == Some(i)
             {
-                ui::fill(ui.f, slot, theme::surface().bg(theme::STEEL));
+                ui::fill(ui.f, slot, ui.scene.highlighted_row());
             }
             line(
                 ui.f,

@@ -745,7 +745,7 @@ fn catalogue(
             ui.f,
             slot,
             if hover || ui.scene.focus() == Some(action) || Some(id) == picked {
-                theme::surface().bg(theme::STEEL)
+                ui.scene.highlighted_row()
             } else {
                 theme::surface()
             },
