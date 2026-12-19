@@ -104,9 +104,16 @@ async fn procedure(
         Topic::Other => ("help-other", "staff-home-title", "/equipe"),
     };
     let t = &state.inner.i18n;
-    Ok(Json(
-        json!({"text": t.get(text), "label": t.get(label), "href": href}),
-    ))
+    let mut reply = json!({"text": t.get(text), "label": t.get(label), "href": href});
+    if matches!(topic, Topic::Search | Topic::Advanced) {
+        reply["waiting"] = json!({
+            "filters": t.get("guided-preparing"),
+            "clues": t.get("guided-searching"),
+            "stop": t.get("guided-stop"),
+            "stopped": t.get("guided-stopped"),
+        });
+    }
+    Ok(Json(reply))
 }
 
 /// Produces a public catalog link without executing the search or calling a provider.

@@ -70,7 +70,7 @@
     }
     status.replaceChildren(form.dataset.results, list, question || "");
   };
-  const offerSearch = (dialog, csrf, signal, deny) => {
+  const offerSearch = (dialog, csrf, signal, deny, waiting) => {
     const template = document.getElementById("guided-search");
     if (!template) return;
     const form = template.content.querySelector("form").cloneNode(true);
@@ -80,13 +80,30 @@
     const clues = form.querySelector("input[type=checkbox]");
     const submit = form.querySelector("button");
     const original = submit.textContent;
+    const stop = document.createElement("button");
+    stop.type = "button";
+    stop.className = "tool-btn";
+    stop.textContent = waiting.stop;
     let preview;
+    const finish = () => {
+      preview = null;
+      submit.disabled = false;
+      submit.removeAttribute("aria-busy");
+      if (document.activeElement === stop) input.focus();
+      stop.remove();
+    };
     const clear = () => {
       preview?.abort();
+      finish();
       status.replaceChildren();
       link.hidden = true;
       link.removeAttribute("href");
     };
+    stop.addEventListener("click", () => {
+      clear();
+      status.textContent = waiting.stopped;
+      input.focus();
+    });
     signal.addEventListener("abort", () => {
       clear();
       input.value = "";
@@ -109,6 +126,7 @@
     });
     form.addEventListener("submit", async event => {
       event.preventDefault();
+      if (preview || signal.aborted) return;
       clear();
       // A maxlength attribute would silently truncate pasted conditions.
       const text = input.value;
@@ -119,7 +137,11 @@
       }
       const request = new AbortController();
       preview = request;
-      status.textContent = dialog.dataset.loading;
+      if (document.activeElement === submit) input.focus();
+      submit.disabled = true;
+      submit.setAttribute("aria-busy", "true");
+      submit.after(stop);
+      status.textContent = clues.checked ? waiting.clues : waiting.filters;
       try {
         const response = await fetch(clues.checked ? "/equipe/ia/pistas" : form.action, {
           method: "POST", body: text, headers: { "x-elzevir-csrf": csrf },
@@ -154,6 +176,9 @@
         link.hidden = false;
       } catch {
         if (!request.signal.aborted) status.textContent = dialog.dataset.failed;
+      } finally {
+        // An aborted request can settle after the next one has started.
+        if (preview === request) finish();
       }
     });
     dialog.append(form);
@@ -213,7 +238,9 @@
       link.textContent = result.label + " · " + dialog.dataset.tab;
       link.href = href;
       link.hidden = false;
-      if (topic === "search" || topic === "advanced") offerSearch(dialog, csrf.value, request.signal, deny);
+      if (topic === "search" || topic === "advanced") {
+        offerSearch(dialog, csrf.value, request.signal, deny, result.waiting);
+      }
     } catch {
       deny();
     }
