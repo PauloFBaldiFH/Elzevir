@@ -1,7 +1,7 @@
 # ADR 0009 — Analytical SQL and blocks for item preview
 
-**Status** — implemented on the studio branch and under review. The baseline
-is `34d8e654`. The scope of this decision is the institutional preview in
+**Status** — implemented and on `main` since pull request #1194. The baseline
+of the decision is `34d8e654`. The scope of this decision is the institutional preview in
 `inventory_v1`.
 
 ## Trust boundary
