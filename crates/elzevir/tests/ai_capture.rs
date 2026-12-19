@@ -698,7 +698,8 @@ fn index_clue_records(root: &Path) {
         .nth(5)
         .unwrap()
         .0;
-    let report = import_marc21(&records[..=end], &store, &ImportOptions::default()).unwrap();
+    let sample = records.get(..=end).unwrap();
+    let report = import_marc21(sample, &store, &ImportOptions::default()).unwrap();
     assert_eq!(report.imported, 6);
     // Finish indexing before boot so the first query cannot race the worker.
     let path = root.join("index");
