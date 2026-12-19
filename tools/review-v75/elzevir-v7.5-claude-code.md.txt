@@ -250,7 +250,7 @@ Para cada proposta relevante, ligue o achado ao comportamento atual, ao efeito d
 5. Handoff mínimo de cada frente F1 a F4, com estado, evidência ou limite, contrato compartilhado, pendência prioritária, função responsável, próxima ação e teste de conclusão.
 6. Fechamento da seção 11.
 
-Se faltar espaço, reduza a prévia dos passes futuros e os detalhes dos apêndices. Preserve no corpo as referências decisivas, os quatro handoffs mínimos e as decisões pendentes. Remeta a análise completa dos padrões e do glossário ao Passe 2. Liste o que faltou e onde retomar. Não preencha lacunas com suposições.
+**Ordem de corte.** Os itens 1 a 4 são entregues completos e nesta ordem, e nunca são cortados nem resumidos para abrir espaço a outra coisa. Se passar de ~6.000 palavras ou faltar janela, reduza primeiro a prévia dos passes futuros e os detalhes dos apêndices. Se ainda faltar, reduza cada handoff do item 5 a uma linha por frente (estado, próxima ação e teste de conclusão) antes de encurtar qualquer um dos itens 1 a 4. Preserve no corpo as referências decisivas, os quatro handoffs, ainda que em uma linha cada, e as decisões pendentes. Remeta a análise completa dos padrões e do glossário ao Passe 2. Liste o que faltou e onde retomar. Não preencha lacunas com suposições.
 
 ## 11. Fechamento — o que validar para iniciar o Passe 2
 
