@@ -98,6 +98,11 @@ Enter to try again. Editing or switching modes also stops the wait.
 The server may still finish a search it has started. Pressing Escape
 closes help and discards the request.
 
+- To [exclude a field](specs/catalog/guided-discovery.md#explicit-exclusions-ia7h),
+  try `by "Andrade" except published in "Belém"`. This keeps works by
+  Andrade while removing editions published in Belém. Start with a
+  required field. Each `except` or `and not` applies to one later field.
+  Check the exclusion in the preview before opening the catalog.
 - To match a whole title, try `titled exactly "North Wind"`. For the
   beginning, use `whose title starts with "North Wind"`. For adjacent
   words anywhere in the title, use `whose title contains the phrase "North Wind"`.
