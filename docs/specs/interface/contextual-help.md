@@ -20,6 +20,10 @@ Keep both packs and these references together when the procedures change.
 | report-request | [Describe a circulation report](../operations/reports.md#guided-circulation-report-ia6a), including a refused request | Studio, circulation and branch assignment | Edit circulation by branch |
 | report-editor | [Editable circulation comparison](../operations/reports.md#editable-circulation-comparison), guided or manual | Same as report-request | Describe a circulation report |
 | report-preview | [Explaining displayed counts](../operations/reports.md#reading-a-circulation-preview-ia6b) | Same as report-request | Describe a circulation report |
+| deposit | [Starting and publishing a deposit](../repository/deposit.md#staff) | Cataloguing and enabled staff repository desk | Repository listing |
+| deposit-file | [File role and access](../repository/deposit.md#staff) | Same as deposit | Repository listing |
+| deposit-version | [Uploading and withdrawing versions](../repository/deposit.md#staff-operations-stage-4c) | Same as deposit | Repository listing |
+| deposit-collection | [Associating a collection](../repository/deposit.md#staff) | Same as deposit | Repository listing |
 | other | No documented procedure yet | None | Staff home |
 
 A focused block takes priority over the screen. A daily refusal takes
@@ -37,6 +41,24 @@ Recheck the active account, identity, staff access and topic grant against
 both the session and the live directory. Deny lost rights (403), unknown
 or unavailable topics (404) and directory failures (503). Never echo input,
 cache the response or reuse earlier guidance after a failed request.
+
+## Digital deposit desk (IA5c)
+
+Re-evaluate the current main element and keyboard focus on each invocation.
+On the start screen or in the deposit header, explain how to prepare a
+draft, check public visibility and publish. Alt+I inside the new file
+card explains the role and access choices. Inside an existing file card,
+explain version replacement and the consequences of withdrawal. In the
+collections card, explain how association affects discovery and access.
+The focused staff search keeps its own procedure.
+
+Check cataloguing permission in both the session and the active account.
+An authorized request without a staff desk gets 404. Only offer the fixed
+staff link `/equipe/repositorio`, which rechecks access and redirects to
+the repository listing. Never construct a deposit or download link.
+Send only the topic, session cookie and bar token. Do not inspect the
+record title, current state, file input or form values. No operation runs
+on opening or dismissing help. Keep pending edits and restore focus.
 
 ## Circulation Studio (IA5b)
 

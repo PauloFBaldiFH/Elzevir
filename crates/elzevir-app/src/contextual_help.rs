@@ -14,6 +14,19 @@ pub enum ReportStep {
     Preview,
 }
 
+/// Procedures available to a cataloguer at the digital deposit desk.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum DepositStep {
+    /// Start a draft and check publication requirements.
+    Publication,
+    /// Choose the role and access of a logical file.
+    File,
+    /// Upload or withdraw a file version.
+    Version,
+    /// Associate the deposit with a digital collection.
+    Collection,
+}
+
 /// A documented staff task or the explicit lack of guidance.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Topic {
@@ -29,6 +42,8 @@ pub enum Topic {
     Settings,
     /// Help for a circulation comparison. Also requires assigned branches.
     CirculationReport(ReportStep),
+    /// Local instructions for the staff repository desk.
+    Deposit(DepositStep),
     /// A screen with no documented procedure.
     Other,
 }
@@ -48,7 +63,7 @@ impl Topic {
                 false
             }
             Self::Search | Self::Advanced | Self::Other => true,
-            Self::Photos | Self::Daily => granted(Permission::Cataloguing),
+            Self::Photos | Self::Daily | Self::Deposit(_) => granted(Permission::Cataloguing),
             Self::Settings => granted(Permission::Administration),
         }
     }
@@ -112,13 +127,25 @@ mod tests {
             active: true,
             permissions: operator.permissions.clone(),
         };
-        let topic = Topic::Photos;
-        assert!(topic.allowed(&operator, &account));
-        account.permissions.remove(&Permission::Cataloguing);
-        assert!(!topic.allowed(&operator, &account));
-        account.permissions.insert(Permission::Cataloguing);
-        operator.permissions.remove(&Permission::Cataloguing);
-        assert!(!topic.allowed(&operator, &account));
+        for topic in [
+            Topic::Photos,
+            Topic::Daily,
+            Topic::Deposit(DepositStep::Publication),
+            Topic::Deposit(DepositStep::File),
+            Topic::Deposit(DepositStep::Version),
+            Topic::Deposit(DepositStep::Collection),
+        ] {
+            assert!(topic.allowed(&operator, &account));
+            account.permissions.remove(&Permission::Cataloguing);
+            assert!(!topic.allowed(&operator, &account));
+            account.permissions.insert(Permission::Cataloguing);
+            operator.permissions.remove(&Permission::Cataloguing);
+            assert!(!topic.allowed(&operator, &account));
+            operator.permissions.insert(Permission::Cataloguing);
+            account.active = false;
+            assert!(!topic.allowed(&operator, &account));
+            account.active = true;
+        }
         account.active = false;
         assert!(!Topic::Search.allowed(&operator, &account));
         account.active = true;
