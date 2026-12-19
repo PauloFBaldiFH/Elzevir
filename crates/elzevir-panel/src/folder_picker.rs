@@ -10,8 +10,16 @@ use std::{
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Kind {
     Directory,
+    Recovery(Review),
     Archive,
     Key,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Review {
+    Draft,
+    Listed,
+    Overflow,
 }
 struct EntryLabel {
     shown: String,
@@ -95,6 +103,31 @@ impl Picker {
     pub(super) fn new(managed: PathBuf) -> Self {
         Self::start(managed, Kind::Directory, Vec::new(), None)
     }
+
+    pub(super) fn recovery(managed: PathBuf, draft: &str) -> Self {
+        let initial =
+            (!draft.is_empty()).then(|| PathBuf::from(crate::restore_paths::clipboard_path(draft)));
+        Self::start(managed, Kind::Recovery(Review::Draft), Vec::new(), initial)
+    }
+
+    fn recovering(&self) -> bool {
+        matches!(self.kind, Kind::Recovery(_))
+    }
+
+    fn picks_files(&self) -> bool {
+        matches!(self.kind, Kind::Archive | Kind::Key)
+    }
+
+    fn can_open(&self) -> bool {
+        self.pending.is_none()
+            && (!self.recovering() || !self.path.is_empty())
+            && self.kind != Kind::Recovery(Review::Overflow)
+    }
+
+    fn can_use(&self) -> bool {
+        !self.recovering() || self.kind == Kind::Recovery(Review::Listed)
+    }
+
     pub(super) fn files(
         managed: PathBuf,
         archive: bool,
@@ -147,6 +180,19 @@ impl Picker {
     }
 
     fn open(&mut self, path: PathBuf) {
+        if self.recovering() {
+            self.edit_recovery_path();
+            if !path.to_str().is_some_and(crate::restore_paths::single) {
+                self.path.clear();
+                self.notice = "restore-single";
+                return;
+            }
+            if !path.is_absolute() {
+                self.path = path.to_string_lossy().into_owned();
+                self.notice = "folder-error";
+                return;
+            }
+        }
         let Some(value) = path.to_str() else {
             self.notice = "folder-error";
             return;
@@ -158,7 +204,7 @@ impl Picker {
         self.notice = "folder-loading";
         let (tx, rx) = mpsc::channel();
         self.pending = Some(rx);
-        let files = self.kind != Kind::Directory;
+        let files = self.picks_files();
         let allow_all = self.all || self.kind != Kind::Archive;
         let catalog = self.catalog;
         let owned = catalog.then(|| self.owned.clone());
@@ -204,23 +250,78 @@ impl Picker {
         if let Some(rx) = &self.pending {
             match rx.try_recv() {
                 Ok(Ok(entries)) => {
+                    if self.recovering() {
+                        self.kind = Kind::Recovery(Review::Listed);
+                    }
                     self.entries = entries;
                     self.labels.clear();
                     self.notice = "";
                 }
                 Err(mpsc::TryRecvError::Empty) => return,
+                _ if self.recovering() => {
+                    self.notice = "storage-folder-unavailable";
+                    self.focus = 1;
+                }
                 _ => self.notice = "folder-error",
             }
             self.pending = None;
         }
     }
 
+    fn edit_recovery_path(&mut self) {
+        // Drop the receiver too. A late reply must never approve a different path.
+        self.pending = None;
+        self.entries.clear();
+        self.selected = 0;
+        self.focus = 1;
+        self.kind = Kind::Recovery(Review::Draft);
+        self.notice = "storage-open-folder";
+    }
+
     pub(super) fn paste(&mut self, value: &str) {
-        if self.focus == 1 && !value.chars().any(char::is_control) && value.len() <= 4096 {
+        if self.focus != 1 {
+            return;
+        }
+        if self.recovering() {
+            self.edit_recovery_path();
+            let path = crate::restore_paths::clipboard_path(value);
+            if crate::restore_paths::single(path) {
+                path.clone_into(&mut self.path);
+            } else {
+                self.path.clear();
+                self.notice = "restore-single";
+            }
+        } else if !value.chars().any(char::is_control) && value.len() <= 4096 {
             crate::restore_paths::clipboard_path(value).clone_into(&mut self.path);
             self.entries.clear();
             self.pending = None;
             self.catalog = false;
+        }
+    }
+
+    fn recovery_input(&mut self, key: KeyCode) {
+        match key {
+            KeyCode::Backspace => {
+                self.edit_recovery_path();
+                self.path.pop();
+            }
+            KeyCode::Char(c)
+                if !c.is_control() && self.kind != Kind::Recovery(Review::Overflow) =>
+            {
+                self.edit_recovery_path();
+                let limit = if self.path.starts_with('"') { 514 } else { 512 };
+                if self.path.chars().count() < limit {
+                    self.path.push(c);
+                } else {
+                    self.kind = Kind::Recovery(Review::Overflow);
+                    self.notice = "restore-single";
+                }
+            }
+            KeyCode::Enter | KeyCode::Right if self.can_open() => {
+                let path = crate::restore_paths::clipboard_path(&self.path);
+                self.open(PathBuf::from(path));
+            }
+            _ => {}
         }
     }
 
@@ -250,7 +351,7 @@ impl Picker {
             KeyCode::Enter if self.focus == 0 => {
                 if let Some(name) = self.entries.get(self.selected) {
                     let path = PathBuf::from(&self.path).join(name);
-                    if self.kind != Kind::Directory && !name.ends_with('/') {
+                    if self.picks_files() && !name.ends_with('/') {
                         return path.to_str().map(str::to_owned);
                     }
                     self.open(path);
@@ -262,6 +363,7 @@ impl Picker {
                     self.open(parent.to_owned());
                 }
             }
+            _ if self.focus == 1 && self.recovering() => self.recovery_input(key),
             KeyCode::Char(c) if self.focus == 1 && !c.is_control() && self.path.len() < 4096 => {
                 self.entries.clear();
                 self.pending = None;
@@ -280,10 +382,10 @@ impl Picker {
                 self.catalog = false;
                 self.open(PathBuf::from(&self.path));
             }
-            KeyCode::Enter if self.focus == 2 => {
+            KeyCode::Enter if self.focus == 2 && self.can_use() => {
                 let path = PathBuf::from(&self.path);
                 if path.is_absolute() {
-                    // Folder creation is deferred to the confirmed export action.
+                    // Only exports allow a missing folder at confirmation.
                     return Some(self.path.clone());
                 }
                 self.notice = "folder-error";
@@ -305,7 +407,7 @@ impl Picker {
                 self.focus = 1;
                 None
             }
-            Action::Field(2) => {
+            Action::Field(2) if self.can_use() => {
                 self.focus = 2;
                 Some(KeyCode::Enter)
             }
@@ -368,7 +470,7 @@ impl Picker {
                 "mb-go",
                 Action::Key(KeyCode::Right),
                 Variant::Secondary,
-                self.pending.is_none(),
+                self.can_open(),
             )],
         );
         ui.scene.add(path, Action::Field(1));
@@ -402,7 +504,9 @@ impl Picker {
             ),
             Line::default(),
         ];
-        let help = if self.kind == Kind::Key {
+        let help = if self.recovering() {
+            "storage-recovery-help"
+        } else if self.kind == Kind::Key {
             "restore-key-detail"
         } else if self.kind == Kind::Directory {
             "folder-use"
@@ -490,7 +594,9 @@ impl Picker {
         use crate::ui::{Action, Variant, theme};
         let area = frame.area();
         frame.render_widget(Clear, area);
-        let title = if self.kind == Kind::Directory {
+        let title = if self.recovering() {
+            "storage-picker-title"
+        } else if self.kind == Kind::Directory {
             "folder-title"
         } else {
             "restore-file-title"
@@ -504,6 +610,8 @@ impl Picker {
         self.path_bar(&mut ui, row(r, 2, 1));
         let status = if !self.notice.is_empty() {
             self.notice
+        } else if self.recovering() {
+            "storage-recovery-help"
         } else if self.kind == Kind::Archive && self.entries.is_empty() {
             "restore-empty-folder"
         } else if self.catalog {
@@ -530,7 +638,9 @@ impl Picker {
                 true,
             ),
             (
-                if self.kind == Kind::Directory {
+                if self.recovering() {
+                    "storage-use-folder"
+                } else if self.kind == Kind::Directory {
                     "folder-use"
                 } else {
                     "restore-file-use"
@@ -541,7 +651,7 @@ impl Picker {
                 } else {
                     Variant::Secondary
                 },
-                true,
+                self.can_use(),
             ),
         ];
         if self.kind == Kind::Archive {

@@ -581,6 +581,13 @@ fn handle_picker(
                     if matches!(form.operation, crate::Operation::ExportLatest { .. }) {
                         path.push(std::path::MAIN_SEPARATOR);
                     }
+                    if matches!(
+                        form.operation,
+                        crate::Operation::Cloud(crate::CloudOperation::RecoverObject { .. })
+                    ) {
+                        form.field = 0;
+                        form.notice = None;
+                    }
                     if let Some(value) = form.values.get_mut(form.field) {
                         *value = path;
                         form.field += 1;
@@ -648,8 +655,17 @@ fn open_picker(
         if key.code != event::KeyCode::F(2) {
             return false;
         }
-        form.field = form.values.len().saturating_sub(1);
-        *picker = Some(crate::folder_picker::Picker::new(folder));
+        if matches!(
+            form.operation,
+            crate::Operation::Cloud(crate::CloudOperation::RecoverObject { .. })
+        ) {
+            // Preserve both the draft and the confirmation step on Esc.
+            let draft = form.values.first().map_or("", String::as_str);
+            *picker = Some(crate::folder_picker::Picker::recovery(folder, draft));
+        } else {
+            form.field = form.values.len().saturating_sub(1);
+            *picker = Some(crate::folder_picker::Picker::new(folder));
+        }
         return true;
     }
     false
@@ -1133,6 +1149,41 @@ mod recovery_picker {
         assert!(form.confirming());
         assert_eq!(Path::new(&form.values[0]), chosen);
         assert!(panel.diagnostics.requested.is_none());
+    }
+
+    #[test]
+    fn recovery_picker_opens_a_child_before_allowing_it_as_the_destination() {
+        let root = tempfile::tempdir().unwrap();
+        let child = root.path().join("Série 1");
+        std::fs::create_dir(&child).unwrap();
+        let (_, mut picker) = opened(root.path(), "");
+        screen(&mut picker, "en", 80, 18);
+        let key = picker.activate(Action::PickerEntry(0)).unwrap();
+        assert!(picker.key(key).is_none());
+        assert!(use_folder(&mut picker).is_none());
+        assert_eq!(use_after_read(&mut picker).as_deref(), child.to_str());
+    }
+
+    #[test]
+    fn recovery_picker_drops_late_reads_and_accepts_quoted_key_events() {
+        let root = tempfile::tempdir().unwrap();
+        let (_, mut picker) = opened(root.path(), "");
+        picker.activate(Action::Field(1));
+        picker.paste("one\ntwo");
+        picker.poll();
+        assert!(use_folder(&mut picker).is_none());
+        picker.activate(Action::Field(1));
+        for c in format!("\"{}\"", root.path().display()).chars() {
+            picker.key(KeyCode::Char(c));
+        }
+        picker.key(KeyCode::Enter);
+        assert_eq!(use_after_read(&mut picker).as_deref(), root.path().to_str());
+        picker.activate(Action::Field(1));
+        picker.paste(&"a".repeat(512));
+        picker.key(KeyCode::Char('b'));
+        picker.key(KeyCode::Enter);
+        assert!(use_folder(&mut picker).is_none());
+        assert!(screen(&mut picker, "en", 80, 18).0.contains("512"));
     }
 
     #[test]
