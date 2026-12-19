@@ -928,3 +928,6 @@ mod tests {
         assert!(read_folder(&tmp.path().join("missing"), &managed, None).is_err());
     }
 }
+
+#[cfg(test)]
+mod destination_tests;
