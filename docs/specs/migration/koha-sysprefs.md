@@ -2,7 +2,7 @@
 
 # For Koha administrators: each system preference and its field
 
-All 915 Koha system preferences and their destinations in Elzevir. Preferences with an `elzevir.toml` field are imported by `elzevir import-koha-prefs` ([koha-preferences.md](koha-preferences.md)). Otherwise, if the library value differs from the Koha default, it goes to `[koha_legacy]` for review.
+All 916 Koha system preferences and their destinations in Elzevir. Preferences with an `elzevir.toml` field are imported by `elzevir import-koha-prefs` ([koha-preferences.md](koha-preferences.md)). Otherwise, if the library value differs from the Koha default, it goes to `[koha_legacy]` for review.
 
 ## (hidden)
 
@@ -392,6 +392,7 @@ All 915 Koha system preferences and their destinations in Elzevir. Preferences w
 | `SCOAllowCheckin` | `0` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
 | `SCOBatchCheckoutsValidCategories` | (empty) | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
 | `SCOLoadCheckoutsByDefault` | `1` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
+| `SCOLoadHoldsByDefault` | `1` | To be decided: New in Koha 26.05.06. Required parity: decide each preference individually in the circulation spec (Phase 3), with the other self-checkout preferences. |
 | `SCOUserCSS` | (empty) | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
 | `SCOUserJS` | (empty) | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
 | `SIP2AddOpacMessagesToScreenMessage` | `1` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
@@ -480,7 +481,7 @@ All 915 Koha system preferences and their destinations in Elzevir. Preferences w
 | `AllowMultipleCovers` | `0` | Outside v1: External enrichment services (covers, reviews) are deferred until after v1. |
 | `AmazonAssocTag` | (empty) | Outside v1: External enrichment services (covers, reviews) are deferred until after v1. |
 | `AmazonCoverImages` | `0` | Fixed behavior: Elzevir shows the same covers to staff and readers, so OPACAmazonCoverImages decides. See docs/specs/catalog/covers.md, item 28. |
-| `AmazonLocale` | `US` | Outside v1: External enrichment services (covers, reviews) are deferred until after v1. |
+| `AmazonLocaleTld` | `com` | Outside v1: Koha 26.05.06 renamed AmazonLocale to AmazonLocaleTld. External enrichment services (covers, reviews) are deferred until after v1. |
 | `Babeltheque` | `0` | Outside v1: External enrichment services (covers, reviews) are deferred until after v1. |
 | `Babeltheque_url_js` | (empty) | Outside v1: External enrichment services (covers, reviews) are deferred until after v1. |
 | `Babeltheque_url_update` | (empty) | Outside v1: External enrichment services (covers, reviews) are deferred until after v1. |

@@ -5140,6 +5140,21 @@
         {
           "authorised_value" : null,
           "authtypecode" : null,
+          "code" : "6",
+          "hidden" : -6,
+          "isurl" : false,
+          "kohafield" : null,
+          "label" : "Linkage",
+          "label_opac" : "Linkage",
+          "mandatory" : false,
+          "maxlength" : 9999,
+          "repeatable" : false,
+          "tab" : 0,
+          "value_builder" : null
+        },
+        {
+          "authorised_value" : null,
+          "authtypecode" : null,
           "code" : "8",
           "hidden" : -6,
           "isurl" : false,
@@ -5344,6 +5359,21 @@
           "mandatory" : false,
           "maxlength" : 9999,
           "repeatable" : true,
+          "tab" : 0,
+          "value_builder" : null
+        },
+        {
+          "authorised_value" : null,
+          "authtypecode" : null,
+          "code" : "6",
+          "hidden" : -6,
+          "isurl" : false,
+          "kohafield" : null,
+          "label" : "Linkage",
+          "label_opac" : "Linkage",
+          "mandatory" : false,
+          "maxlength" : 9999,
+          "repeatable" : false,
           "tab" : 0,
           "value_builder" : null
         },
@@ -9776,6 +9806,21 @@
           "kohafield" : null,
           "label" : "Version",
           "label_opac" : "Version",
+          "mandatory" : false,
+          "maxlength" : 9999,
+          "repeatable" : false,
+          "tab" : 2,
+          "value_builder" : null
+        },
+        {
+          "authorised_value" : null,
+          "authtypecode" : null,
+          "code" : "z",
+          "hidden" : -6,
+          "isurl" : false,
+          "kohafield" : null,
+          "label" : "Title statement context note",
+          "label_opac" : "Title statement context note",
           "mandatory" : false,
           "maxlength" : 9999,
           "repeatable" : false,
@@ -18045,6 +18090,21 @@
         {
           "authorised_value" : null,
           "authtypecode" : null,
+          "code" : "i",
+          "hidden" : -6,
+          "isurl" : false,
+          "kohafield" : null,
+          "label" : "Relationship information",
+          "label_opac" : "Relationship information",
+          "mandatory" : false,
+          "maxlength" : 9999,
+          "repeatable" : true,
+          "tab" : 3,
+          "value_builder" : null
+        },
+        {
+          "authorised_value" : null,
+          "authtypecode" : null,
           "code" : "u",
           "hidden" : -6,
           "isurl" : false,
@@ -18129,6 +18189,21 @@
           "mandatory" : false,
           "maxlength" : 9999,
           "repeatable" : false,
+          "tab" : 3,
+          "value_builder" : null
+        },
+        {
+          "authorised_value" : null,
+          "authtypecode" : null,
+          "code" : "4",
+          "hidden" : -6,
+          "isurl" : false,
+          "kohafield" : null,
+          "label" : "Relationship",
+          "label_opac" : "Relationship",
+          "mandatory" : false,
+          "maxlength" : 9999,
+          "repeatable" : true,
           "tab" : 3,
           "value_builder" : null
         },
@@ -55844,8 +55919,8 @@
           "hidden" : -6,
           "isurl" : false,
           "kohafield" : null,
-          "label" : "Conversion date",
-          "label_opac" : "Conversion date",
+          "label" : "Conversion date/time",
+          "label_opac" : "Conversion date/time",
           "mandatory" : false,
           "maxlength" : 9999,
           "repeatable" : false,
@@ -70193,6 +70268,6 @@
   ],
   "source" : {
     "file" : "installer/data/mysql/en/marcflavour/marc21/mandatory/marc21_framework_DEFAULT.yml",
-    "sha256" : "0cfb406a873bd81239ba1be807b6390878a5b3bd9fc33ec23cf4d11fea40e45b"
+    "sha256" : "b743bd76c3500d492b5e0ad04c62e57465836fa25c0cf4e5b9401dd81bec8886"
   }
 }

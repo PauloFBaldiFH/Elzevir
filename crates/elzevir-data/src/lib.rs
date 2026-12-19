@@ -168,7 +168,7 @@ mod tests {
 
     #[test]
     fn reference_is_the_pinned_stable_release() {
-        assert_eq!(KOHA_REFERENCE.version, "26.05.05.000");
+        assert_eq!(KOHA_REFERENCE.version, "26.05.06.000");
         assert_eq!(KOHA_REFERENCE.commit.len(), 40);
     }
 }
