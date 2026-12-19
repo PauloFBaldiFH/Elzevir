@@ -265,6 +265,10 @@ impl Manual {
             Err(mpsc::TryRecvError::Disconnected) => Err("folder-error"),
         };
         self.request = None;
+        self.finish_read(result);
+    }
+
+    fn finish_read(&mut self, result: ReadResult) {
         self.read_error = result.as_ref().err().copied();
         if let Ok(next) = result {
             self.edit = None;
@@ -408,10 +412,16 @@ impl Manual {
     fn apply_field(&mut self, cmd: Control, here: PathBuf) {
         match (cmd, self.edit) {
             (Control::Go, None | Some(Edit::Path)) if !self.path.is_empty() => {
-                self.load(PathBuf::from(&self.path), None, false);
+                // Some terminals send Explorer's quoted path as individual key events.
+                let path = crate::restore_paths::clipboard_path(&self.path);
+                if self.edit.is_some() && !crate::restore_paths::single(path) {
+                    self.notice = Some("mb-input-limit");
+                } else {
+                    self.load(PathBuf::from(path), None, false);
+                }
             }
             (Control::Make, Some(Edit::Name)) if !self.name.is_empty() => {
-                if safe_name(&self.name) && here.to_str() == Some(&self.path) {
+                if safe_name(&self.name) && here.to_str() == Some(self.path.as_str()) {
                     self.load(here, Some(self.name.clone()), false);
                 } else {
                     self.notice = Some("mb-invalid-name");
@@ -442,8 +452,13 @@ impl Manual {
             field.clear();
             self.replace = false;
         }
+        let limit = if which == Edit::Path && field.starts_with('"') {
+            514 // Allow for the two surrounding quotes when typing.
+        } else {
+            512
+        };
         if crate::restore_paths::single(value)
-            && field.chars().count() + value.chars().count() <= 512
+            && field.chars().count() + value.chars().count() <= limit
         {
             field.push_str(value);
             self.notice = None;
@@ -545,6 +560,9 @@ impl Manual {
                 scene.reset_input();
             }
             if let Control::Scroll(down) = c {
+                if self.edit.is_some() {
+                    return;
+                }
                 self.offset = self.offset.min(usize::from(scene.scroll_limit));
                 self.offset = if down {
                     self.offset
@@ -1440,10 +1458,7 @@ mod destination_tests {
         send(&mut panel, &mut picker, &Event::Key(KeyCode::Enter.into()));
         let folder = picker.request.take().unwrap().recv().unwrap().unwrap();
         assert_eq!(folder.folder, target);
-        let (tx, rx) = mpsc::channel();
-        tx.send(Ok(folder)).unwrap();
-        picker.request = Some(rx);
-        picker.poll();
+        picker.finish_read(Ok(folder));
         picker.activate(Control::FolderName, &mut panel, &mut actions);
         picker.edit_text("Revisão");
         send(&mut panel, &mut picker, &Event::Key(KeyCode::Enter.into()));
