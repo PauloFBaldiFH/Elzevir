@@ -527,6 +527,37 @@ pub enum BatchRefusal {
     /// The requested source format is not one of the offered choices.
     #[error("invalid source format")]
     UnknownFormat,
+    /// The CLI operator's staff account cannot write what the batch confirms, so the
+    /// confirmation is refused before any record is sent (audit finding B-01).
+    #[error(
+        "operator {operator} cannot confirm this batch: {cause}; nothing was stored and the \
+         batch is still ready to confirm"
+    )]
+    OperatorNotPermitted {
+        /// The `--operator` ID.
+        operator: u64,
+        /// What the account lacks.
+        cause: OperatorCause,
+    },
+}
+
+/// Why a CLI operator's staff account cannot confirm a batch, with the rule it comes
+/// from and the next step (docs/specs/operations/staff-profiles.md, items 11 and 14).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
+pub enum OperatorCause {
+    /// The account is disabled, and a disabled account sends nothing.
+    #[error(
+        "the staff account is disabled (Staff profiles); enable it, or confirm with the \
+         --operator of an enabled account"
+    )]
+    Disabled,
+    /// The account lacks a permission the confirmation's writes need.
+    #[error(
+        "the staff account lacks the `{}` permission (Staff profiles); grant it, or confirm \
+         with the --operator of an account that holds it",
+        .0.as_str()
+    )]
+    Lacks(crate::staff::Permission),
 }
 
 /// A prepared-import service bound to one institution.

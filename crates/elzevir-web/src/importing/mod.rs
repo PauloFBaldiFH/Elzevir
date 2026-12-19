@@ -275,6 +275,7 @@ fn refusal_key(refusal: &BatchRefusal) -> &'static str {
         BatchRefusal::UnknownFormat => "import-refused-format",
         BatchRefusal::ColumnMapping { .. } => "import-refused-columns",
         BatchRefusal::Cell { .. } | BatchRefusal::RepeatedBarcode { .. } => "import-refused-cell",
+        BatchRefusal::OperatorNotPermitted { .. } => "import-refused-operator",
     }
 }
 

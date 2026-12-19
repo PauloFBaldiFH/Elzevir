@@ -29,7 +29,33 @@ pub(crate) fn check_actor(tx: &WriteTx<'_>, command: &WriteCommand) -> Result<()
     let Some(actor) = tx.actor() else {
         return Ok(());
     };
-    let connection = tx.connection();
+    match standing(tx.connection(), actor)? {
+        Standing::NoAccount => Ok(()),
+        // Item 14: a disabled account sends nothing, whatever it holds.
+        Standing::Disabled => Err(CommandFailed::Rejected(WriteRefusal::NotPermitted(
+            Permission::StaffInterface,
+        ))),
+        Standing::Active(granted) if command.allowed(&granted) => Ok(()),
+        Standing::Active(_) => Err(CommandFailed::Rejected(WriteRefusal::NotPermitted(
+            command.permission(),
+        ))),
+    }
+}
+
+/// What a staff ID may send, as the writer reads it for every command
+/// ([`check_actor`]) and the CLI reads it before confirming an import batch.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Standing {
+    /// No staff account has this ID: the code itself (tests, a local CLI operator).
+    NoAccount,
+    /// The account is disabled and sends nothing.
+    Disabled,
+    /// The account is enabled and holds these permissions.
+    Active(BTreeSet<Permission>),
+}
+
+/// Reads the standing of staff ID `actor`.
+pub(crate) fn standing(connection: &Connection, actor: i64) -> Result<Standing, StoreError> {
     let Some(active) = connection
         .query_row_cached(
             "SELECT NOT EXISTS(SELECT 1 FROM disabled_staff WHERE staff_id = ?1)
@@ -37,35 +63,23 @@ pub(crate) fn check_actor(tx: &WriteTx<'_>, command: &WriteCommand) -> Result<()
             params![actor],
             |row| row.get::<_, bool>(0),
         )
-        .optional()
-        .map_err(StoreError::from)?
+        .optional()?
     else {
-        return Ok(());
+        return Ok(Standing::NoAccount);
     };
-    // Item 14: a disabled account sends nothing, whatever it holds.
     if !active {
-        return Err(CommandFailed::Rejected(WriteRefusal::NotPermitted(
-            Permission::StaffInterface,
-        )));
+        return Ok(Standing::Disabled);
     }
     let mut statement = connection
-        .prepare_cached("SELECT permission FROM staff_permissions WHERE staff_id = ?1")
-        .map_err(StoreError::from)?;
+        .prepare_cached("SELECT permission FROM staff_permissions WHERE staff_id = ?1")?;
     let granted = statement
         .query_map(params![actor], |row| row.get::<_, String>(0))
         .and_then(|names| {
             names
                 .map(|name| name.and_then(|name| permission(&name)))
                 .collect::<Result<BTreeSet<_>, _>>()
-        })
-        .map_err(StoreError::from)?;
-    if command.allowed(&granted) {
-        Ok(())
-    } else {
-        Err(CommandFailed::Rejected(WriteRefusal::NotPermitted(
-            command.permission(),
-        )))
-    }
+        })?;
+    Ok(Standing::Active(granted))
 }
 
 /// Applies a profile command.

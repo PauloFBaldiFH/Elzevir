@@ -382,6 +382,26 @@ pub fn cli_mixed_import_access(path: &std::path::Path, operator: u64) -> Result<
     mixed_permissions(&c, actor)
 }
 
+/// How CLI operator `operator` stands before an import batch is confirmed, read as the
+/// writer reads every actor (`check_actor`), so a refusal comes before the batch
+/// starts rather than record by record (audit finding B-01). A data directory with no
+/// database yet has no accounts.
+/// # Errors
+/// Returns a storage error if the institution cannot be read.
+pub fn cli_operator_standing(
+    path: &std::path::Path,
+    operator: StaffId,
+) -> Result<crate::staff_profiles::Standing, StoreError> {
+    if !path
+        .try_exists()
+        .map_err(|error| StoreError::Sqlite(format!("cannot open the database: {error}")))?
+    {
+        return Ok(crate::staff_profiles::Standing::NoAccount);
+    }
+    let c = crate::schema::open_reader(path)?;
+    crate::staff_profiles::standing(&c, operator.0)
+}
+
 pub(crate) fn mixed_permissions(c: &rusqlite::Connection, actor: i64) -> Result<bool, StoreError> {
     let disabled: bool = c.query_row(
         "SELECT EXISTS(SELECT 1 FROM disabled_staff WHERE staff_id = ?1)",

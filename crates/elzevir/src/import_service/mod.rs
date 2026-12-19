@@ -22,7 +22,8 @@ use std::sync::Arc;
 use elzevir_app::catalog::{CatalogReader, CatalogRefusal, CodeLists};
 use elzevir_app::import::batches::{
     BatchCommand, BatchError, BatchPort, BatchPreview, BatchRefusal, BatchReply,
-    BatchState as State, BatchView, Completion, FormatChoice, Receipt, Refusal, TableSource,
+    BatchState as State, BatchView, Completion, FormatChoice, OperatorCause, Receipt, Refusal,
+    TableSource,
 };
 use elzevir_app::import::containers::{self, Selected};
 use elzevir_app::import::edits::{Recipe, RenderReport};
@@ -37,8 +38,8 @@ use elzevir_app::import::{
 };
 use elzevir_app::import_detection::{Evidence, ImportFormat, table_delimiter};
 use elzevir_app::koha_types::TypeTranslationSource;
-use elzevir_app::staff::{StaffId, StaffIdentity};
-use elzevir_store::ElzevirStore;
+use elzevir_app::staff::{Permission, StaffId, StaffIdentity};
+use elzevir_store::{ElzevirStore, Standing};
 
 use crate::import_batches::{Batch, Batches, is_delimited};
 
@@ -930,6 +931,33 @@ fn catalog_stamp(
         .map_err(|error| BatchError::Invalid(error.to_string()))
 }
 
+/// Refuses a CLI confirmation before any record is sent when the writer would refuse
+/// `--operator` (audit finding B-01): a record-by-record refusal would leave the batch
+/// interrupted. An ID with no staff account is a local operator (Paulo, 2026-12-16).
+/// Catalog writes need the staff interface and cataloguing, as `WriteCommand::allowed`
+/// says for `Catalog`; the writer still checks every record.
+fn require_catalog_writer(data_dir: &Path, operator: u64) -> Result<(), BatchError> {
+    let actor = i64::try_from(operator)
+        .map(StaffId)
+        .map_err(|_| BatchError::Missing("invalid operator".into()))?;
+    let standing = elzevir_store::cli_operator_standing(&data_dir.join("elzevir.db"), actor)
+        .map_err(|error| BatchError::Unavailable(error.to_string()))?;
+    let cause = match standing {
+        Standing::NoAccount => return Ok(()),
+        Standing::Disabled => OperatorCause::Disabled,
+        Standing::Active(granted) => {
+            match [Permission::StaffInterface, Permission::Cataloguing]
+                .into_iter()
+                .find(|needed| !granted.contains(needed))
+            {
+                None => return Ok(()),
+                Some(missing) => OperatorCause::Lacks(missing),
+            }
+        }
+    };
+    Err(BatchRefusal::OperatorNotPermitted { operator, cause }.into())
+}
+
 fn confirm(
     data_dir: &Path,
     operator: u64,
@@ -954,6 +982,9 @@ fn confirm(
             "batch is {:?} and cannot be confirmed",
             batch.state
         )));
+    }
+    if live.is_none() {
+        require_catalog_writer(data_dir, operator)?;
     }
     let Prepared {
         input,
