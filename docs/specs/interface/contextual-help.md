@@ -75,3 +75,24 @@ Closing help, leaving the page or navigating in place clears the text,
 destination and form and cancels pending work. A late reply cannot
 change a new dialog. Only accept root-relative staff destinations under
 `/equipe` for procedures. A malformed link makes guidance unavailable.
+
+## Waiting for a guided search (IA13f)
+
+For search and advanced help only, include localized `waiting` messages
+in the authorized procedure reply. Announce whether the operator is
+preparing filters or finding possible works. Leave the request and mode
+editable. While the request is pending, mark the submit button busy,
+disable it and ignore additional submissions, including repeated Enter.
+Offer a separate **Stop waiting** button reachable from the keyboard.
+
+Stopping aborts the browser request and clears its results, returns
+focus to the text, and announces that the operator can edit or retry.
+Keep the mode, text, help procedure and underlying page. No automatic
+retry. This does not guarantee that a server search already in progress
+will stop. A new submission uses the ordinary authorization checks.
+
+Only the current request may finish the busy state or update the
+dialog. Edits and mode changes cancel pending work and clear the status.
+Closing or navigating discards the request. Delayed replies cannot
+replace a newer result, end a newer wait or affect a reopened dialog.
+A current denial still follows the session change rules above.
