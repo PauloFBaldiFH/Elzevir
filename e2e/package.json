@@ -9,6 +9,7 @@
     "import-relations": "node import-relations.mjs",
     "repository-view": "node repository-view.mjs",
     "home-carousel": "node home-carousel.mjs",
+    "patron-card-after-sign-out": "node patron-card-after-sign-out.mjs",
     "page-editor": "node page-editor.mjs",
     "page-builder-blocks": "node page-builder-blocks.mjs",
     "print-sheets": "node print-sheets.mjs",

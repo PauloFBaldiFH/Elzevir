@@ -1278,6 +1278,7 @@ fn layered(routes: Router<AppState>, state: AppState) -> Router {
             state.clone(),
             contents_shown::keep_site_day,
         ))
+        .layer(axum::middleware::from_fn(security::keep_private))
         .layer(axum::middleware::map_response_with_state(
             state.clone(),
             security::page_headers,
