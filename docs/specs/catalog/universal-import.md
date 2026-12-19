@@ -270,9 +270,16 @@ elzevir import confirm --data-dir DIR --operator 1 ID 1
 
 The CLI confirmation writes as `--operator`. The audit log records that ID
 as the actor of each catalog write, and the writer applies the same account
-checks as Staff: a disabled account, or one without the cataloguing
-permission, has every record refused and nothing is stored. An ID with no
-staff account is recorded as given, as for CLI registrations.
+checks as Staff. Before any record is sent, the confirmation reads the
+account as the writer does: a disabled account, or one without the staff
+interface or cataloguing permission, is refused with a message that names
+the cause, the rule (Staff profiles) and the next step (fix the account or
+confirm with another `--operator`). Nothing is stored and the batch stays
+ready, so it can be confirmed once the account is fixed. The account is read
+at confirmation, not at preview, so a permission withdrawn after the preview
+is refused too. The writer still checks every record. An ID with no staff
+account is a local operator and is recorded as given, as for CLI
+registrations (Paulo, 2026-12-16).
 
 For your own file with the `Título` column, save the recipe below.
 Each additional column needs a `[[table.profile.columns]]` entry.
