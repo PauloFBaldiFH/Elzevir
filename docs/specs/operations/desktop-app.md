@@ -153,6 +153,15 @@ runs it and attaches them to the release, listed in `SHA256SUMS`
   the same names as the ones `install.ps1` creates for the panel in a terminal,
   so the last one installed wins. On Linux both menu entries are called
   "Elzevir"; `elzevir desktop remove` removes the terminal one.
+- If a prerelease fails to package, run **Release** from `main` with the
+  original prerelease tag. The tag must already exist on the history of
+  `main`. The workflow pins the CLI, desktop and publication jobs to that
+  commit and checks the remote tag again before publishing. The workflow
+  definition comes from `main`. This permits a packaging repair without
+  moving a tag or substituting a later application build. Stable releases
+  still require a tag push.
+- Installer failures report a short category in the Actions annotations.
+  Keep key material, passwords and raw build output out of annotations.
 - For a release, the window's version in `tauri.conf.json` and
   `desktop/Cargo.toml` must equal the tag. With the `TAURI_SIGNING_PRIVATE_KEY`
   secret (and its password) set, the build also signs the update files of
