@@ -36,7 +36,7 @@ The backup center lists cataloged copies by identity. The size and date of the f
 
 Manual creation can use the managed folder or select an additional folder on the panel operator's computer. The explorer allows you to browse, edit the path and create an explicit subfolder. Selecting a destination does not request a backup. The server assigns the managed name and checks the copy through the existing flow. The completion screen follows the identity returned by the request, including if the separate export fails.
 
-From 80×18, the destination explorer reserves separate rows for visible entries and scroll controls. A disabled control cannot open a folder behind it. The selected destination stays visible when reviewing space or locations. Switching views must not leave an active editor hidden.
+From 80×18, the destination explorer reserves separate rows for visible entries and scroll controls. A disabled control cannot open a folder behind it. The name, type or size and UTC modification headings must fit and align with their values in both compact and side-by-side views. The selected destination stays visible when reviewing space or locations. Switching views must not leave an active editor hidden.
 
 New archives use unencrypted Zstandard and require no recovery key. Show the creation space estimate separately from free space in the selected folder. For export, show the original format and size of the exact selected archive. Only a legacy age archive calls for a key. If a recent observation no longer confirms that file, explain the problem and prevent submission. Never substitute the newest archive.
 
