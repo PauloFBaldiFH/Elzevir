@@ -249,9 +249,33 @@ impl<'a> Tokens<'a> {
     fn peek_field(self, source: InventorySource) -> Option<Field> {
         source.field(self.peek()?)
     }
-    // One binary group per level, with parenthesized children. This avoids imposing
-    // one interpretation of an unparenthesized chain with mixed SQL precedence.
+    // Each OR operand is a complete AND group. Explicit parentheses restart
+    // the grammar, and the compiler checks the resulting tree's size and depth.
     fn expression(
+        &mut self,
+        source: InventorySource,
+        depth: usize,
+    ) -> Result<Predicate, ConversionError> {
+        let mut left = self.conjunction(source, depth)?;
+        while self.consume("or") {
+            left = Predicate::Or(Box::new([left, self.conjunction(source, depth)?]));
+        }
+        Ok(left)
+    }
+
+    fn conjunction(
+        &mut self,
+        source: InventorySource,
+        depth: usize,
+    ) -> Result<Predicate, ConversionError> {
+        let mut left = self.atom(source, depth)?;
+        while self.consume("and") {
+            left = Predicate::And(Box::new([left, self.atom(source, depth)?]));
+        }
+        Ok(left)
+    }
+
+    fn atom(
         &mut self,
         source: InventorySource,
         depth: usize,
@@ -259,28 +283,8 @@ impl<'a> Tokens<'a> {
         if depth > 16 {
             return Err(ConversionError::Limit);
         }
-        let left = self.atom(source, depth)?;
-        let Some(op @ ("and" | "or")) = self.peek() else {
-            return Ok(left);
-        };
-        self.consume(op);
-        let pair = Box::new([left, self.atom(source, depth)?]);
-        Ok(if op == "and" {
-            Predicate::And(pair)
-        } else {
-            Predicate::Or(pair)
-        })
-    }
-    fn atom(
-        &mut self,
-        source: InventorySource,
-        depth: usize,
-    ) -> Result<Predicate, ConversionError> {
         if self.consume("not") {
-            self.require("(", ConversionError::Filter)?;
-            let child = self.expression(source, depth + 1)?;
-            self.require(")", ConversionError::Filter)?;
-            return Ok(Predicate::Not(Box::new(child)));
+            return Ok(Predicate::Not(Box::new(self.atom(source, depth + 1)?)));
         }
         if self.consume("(") {
             let child = self.expression(source, depth + 1)?;
@@ -371,6 +375,38 @@ mod tests {
         ] {
             let sql = format!("SELECT work_id FROM works_v1 WHERE {condition} ORDER BY work_id");
             assert!(Definition::from_sql(&sql).is_none(), "{sql}");
+        }
+    }
+
+    #[test]
+    fn chained_filters_keep_editor_limits_and_diagnostics() {
+        let query = |filter: &str| {
+            format!("SELECT item_id FROM inventory_v1 WHERE {filter} ORDER BY item_id")
+        };
+        let term = "item_id = :value";
+        for op in [" AND ", " OR "] {
+            let sql = query(&[term; 8].join(op));
+            let generated = Definition::try_from_sql(&sql).unwrap().sql().unwrap();
+            assert_eq!(
+                Definition::try_from_sql(&generated).unwrap().sql().unwrap(),
+                generated
+            );
+            assert_eq!(
+                Definition::try_from_sql(&query(&[term; 9].join(op))).unwrap_err(),
+                ConversionError::Limit
+            );
+        }
+        let nested = format!("{}{}", "NOT ".repeat(100), term);
+        assert_eq!(
+            Definition::try_from_sql(&query(&nested)).unwrap_err(),
+            ConversionError::Limit
+        );
+
+        for (suffix, invalid) in [("AND OR", "OR"), ("OR NOT", "ORDER"), ("AND NOT ()", ")")] {
+            let sql = query(&format!("{term} OR {term} {suffix}"));
+            let diagnostic = Definition::diagnose_sql(&sql).unwrap_err();
+            assert_eq!(diagnostic.reason, ConversionError::Filter);
+            assert!(sql[diagnostic.position.unwrap().offset..].starts_with(invalid));
         }
     }
 

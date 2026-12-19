@@ -3010,7 +3010,7 @@ studio-convert-limit = O rascunho excede o limite de tamanho do editor de blocos
 studio-convert-columns = Selecione os campos da fonte pelo nome, sem repetir nenhum campo.
 studio-convert-aggregation = Use o editor SQL para funções de agregação e para as cláusulas GROUP BY e HAVING.
 studio-convert-source = Use FROM com uma única fonte publicada sem aliases ou junções.
-studio-convert-filter = Os filtros em blocos comparam campos usando =, <>, !=, <, <=, > ou >=. Use parênteses para agrupar condições com AND, OR ou NOT.
+studio-convert-filter = Os filtros em blocos comparam campos usando =, <>, !=, <, <=, > ou >=. Complete cada condição. Os blocos aplicam primeiro NOT, depois AND e por último OR. Use parênteses para alterar a ordem.
 studio-convert-parameter = Use o parâmetro :value em letras minúsculas à direita de cada comparação.
 studio-sql-position = Linha { $line }, coluna { $column }
 studio-convert-order = Para converter este rascunho, use ORDER BY com a chave da fonte em ordem crescente. Para contribuições, atribuições de assunto ou idiomas, use work_id seguido de contribution_position, subject_position ou language_position, respectivamente. Para relações entre obras, use work_id seguido de relation_position.

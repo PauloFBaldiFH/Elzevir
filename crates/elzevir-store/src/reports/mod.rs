@@ -506,7 +506,7 @@ mod studio_tests {
     use elzevir_app::reports::studio::Cell;
 
     #[test]
-    fn presence_filters_partition_works_and_round_trip_without_a_parameter() {
+    fn converted_boolean_chains_and_presence_filters_preserve_work_rows() {
         let db = Connection::open_in_memory().unwrap();
         db.execute_batch(
             "CREATE TABLE works(id INTEGER PRIMARY KEY, hub_id INTEGER);
@@ -520,6 +520,27 @@ mod studio_tests {
             ("hub_id IS NULL", vec![1]),
             ("hub_id IS NOT NULL", vec![2, 3]),
             ("(hub_id IS NULL) OR (NOT (hub_id > :value))", vec![1, 2]),
+            (
+                "hub_id IS NULL OR hub_id < :value AND NOT work_id = :value",
+                vec![1, 2],
+            ),
+            (
+                "(hub_id IS NULL OR hub_id < :value) AND NOT work_id = :value",
+                vec![2],
+            ),
+            (
+                "NOT hub_id IS NULL AND NOT hub_id > :value OR work_id = :value",
+                vec![1, 2],
+            ),
+            ("NOT NOT hub_id > :value", vec![3]),
+            (
+                "hub_id IS NULL OR hub_id < :value OR hub_id > :value",
+                vec![1, 2, 3],
+            ),
+            (
+                "hub_id IS NOT NULL AND work_id > :value AND hub_id > :value",
+                vec![3],
+            ),
         ] {
             let sql = format!("SELECT work_id FROM works_v1 WHERE {condition} ORDER BY work_id");
             let blocks = Definition::try_from_sql(&sql).unwrap();
