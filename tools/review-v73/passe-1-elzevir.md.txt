@@ -1,0 +1,243 @@
+# Elzevir • Passe 1 | Diagnóstico para decisão
+
+**Base fixa** — [main em ef0d10274213](https://github.com/PauloFBaldiFH/Elzevir/tree/ef0d10274213c5e9cd7cd7b008643602997c1842), 18 de dezembro de 2026, UTC no ambiente de análise. [Koha 26.05.05.000](https://github.com/PauloFBaldiFH/Elzevir/blob/ef0d10274213c5e9cd7cd7b008643602997c1842/koha-lock.json) em [4f25ee4dced6](https://github.com/Koha-Community/Koha/tree/4f25ee4dced64026e546e047a0b7cbb371902e10). As referências deste documento apontam para as revisões examinadas.
+
+## Decisão recomendada a Paulo
+
+**Começar pela garantia de ocultação no OPAC.** Em paralelo, fechar Renovação e Autoridades na barra e tornar a política de validade da matrícula rastreável da migração à emissão do recibo. Os três problemas têm natureza diferente. Uma inconsistência observável, um atalho reservado para implementação futura e uma política de fábrica deliberada precisam de soluções e testes de aceite distintos.
+
+| Ordem sugerida | O que foi visto | Consequência | Próxima ação útil |
+|---|---|---|---|
+| 1 • Visibilidade pública | Com o índice pendente, a busca ainda exibiu o título e o link de uma edição ocultada. A página direta já respondia 404. | A equipe precisa saber exatamente quando uma retirada se torna efetiva | Tornar a garantia verificável no intervalo anterior à indexação, inclusive para contagem e facetas |
+| 2 • Balcão e catálogo | Renovação e Autoridades estão desabilitadas na barra. Devolução encaminha o código. Renovar pelo leitor funciona no cenário exercitado | A promessa de operação rápida varia conforme o ponto de entrada | Reaproveitar a operação e as permissões existentes. Projetar o retorno do foco e o tratamento de recusas |
+| 3 • Migração de políticas | A regra de limite pela validade existe. Os dois caminhos operacionais examinados passam a opção desligada | Biblioteca que usa a variante ligada pode obter datas diferentes | Explicar a incompatibilidade antes da migração e verificar a variante ao vivo |
+| 4 • Recuperação | Há testes de retorno em falhas e reconstrução do índice. Não foi demonstrada aqui uma reabertura completa em serviço nativo | Recuperar arquivos é só parte do retorno ao atendimento | Ensaiar a jornada J3 e documentar a reconciliação |
+| 5 • Importação | O leitor SQL pede revisão antes dos dados no Q7 original. Uma cópia de controle isolou o gatilho | Uma entrada legítima pode parar antes que o detector avalie estruturas | Transformar a revisão em uma operação compreensível e rastreada, mantendo a proteção do leitor |
+
+A sequência pode mudar conforme a primeira instituição. Uma biblioteca que já limita empréstimos à vigência da matrícula precisa resolver J1 antes da migração. Um consórcio precisa de prova de isolamento entre instituições já na fundação. Uma biblioteca universitária pode exigir fascículos, fundos e recursos eletrônicos antes da contratação. Esses perfis são hipóteses de planejamento. Falta confrontá-los com requisitos e dados de utilização autorizados.
+
+**Evidência executada** — Os 300 testes selecionados do repositório passaram. Entre três verificações adicionais, duas confirmaram o comportamento atual e uma falhou por inconsistência no OPAC. O escopo foi escolhido por risco e pelos quatro trabalhos de curta duração. A seleção não é uma amostra estatística da plataforma. O Koha foi consultado como fonte na versão fixada, e os testes com gravações usam evidência anterior. Não conectei a uma instalação Koha ao vivo, não consultei produção e não publiquei alterações.
+
+## O que muda em relação a um simples inventário
+
+- A meta nova é cerca de **95% de riqueza funcional**, incluindo variantes importantes e necessidades de diferentes segmentos. O [registro histórico de 70% a 80%](https://github.com/PauloFBaldiFH/Elzevir/blob/ef0d10274213c5e9cd7cd7b008643602997c1842/docs/architecture/03-reconstruction-strategy.md#L443-L445) é um compromisso anterior com outro contexto. Nenhum dos dois números é uma medição do Elzevir. Ainda falta normalizar o universo por capacidades e estabelecer o que seria prova suficiente.
+- A [triagem](https://github.com/PauloFBaldiFH/Elzevir/blob/ef0d10274213c5e9cd7cd7b008643602997c1842/tools/sysprefs-triage.json) contém 915 entradas. A contagem aqui obtida é de 567 em `revisar`, 104 em `fora-v1`, 87 em `fixo`, 63 em `config`, 52 em `plataforma`, 40 em `interface` e 2 em `regra`. O [verificador](https://github.com/PauloFBaldiFH/Elzevir/blob/ef0d10274213c5e9cd7cd7b008643602997c1842/xtask/src/sysprefs.rs#L15-L39) aceita `revisar`. Os 567 são uma fila de decisões a reconciliar com especificações e código. Não representam 567 recursos ausentes. Reavaliar também `fixo` e `fora-v1` à luz do objetivo de 95%.
+- O [plano 7–12](https://github.com/PauloFBaldiFH/Elzevir/blob/ef0d10274213c5e9cd7cd7b008643602997c1842/docs/architecture/03-reconstruction-strategy.md#L591-L608) já cobre relatórios. A [fase 11](https://github.com/PauloFBaldiFH/Elzevir/blob/ef0d10274213c5e9cd7cd7b008643602997c1842/docs/architecture/03-reconstruction-strategy.md#L566-L574) consta como fechada, salvo a contagem de produção 11.0 sob responsabilidade local de Paulo. A integração entre [pedidos e assinaturas](https://github.com/PauloFBaldiFH/Elzevir/blob/ef0d10274213c5e9cd7cd7b008643602997c1842/crates/elzevir-store/tests/order_lines.rs#L2086-L2118) merece atenção porque um pedido de assinatura segue regras diferentes da compra de exemplares avulsos.
+- A [cópia histórica da biblioteca piloto](https://github.com/PauloFBaldiFH/Elzevir/blob/ef0d10274213c5e9cd7cd7b008643602997c1842/docs/specs/migration/gaps.md#L7-L25) tinha limites relevantes de representatividade. Não use zeros de uma base saneada para cortar casos de consórcios, periódicos, aquisições ou circulação.
+- O [manifesto](https://github.com/PauloFBaldiFH/Elzevir/blob/ef0d10274213c5e9cd7cd7b008643602997c1842/Cargo.toml#L8) declara `0.1.0-alpha.4`. A consulta de releases mostrou `v0.1.0-alpha.3` como a tag numerada mais recente entre as três retornadas, além de uma compilação de desenvolvimento. Não extrapole o comportamento de main para pacotes instalados. Na consulta de PRs, [#1258](https://github.com/PauloFBaldiFH/Elzevir/pull/1258) estava em rascunho e [#241](https://github.com/PauloFBaldiFH/Elzevir/pull/241) aparecia aberto. Não contei os diffs dessas propostas na base. O estado do GitHub pode mudar após a consulta.
+
+## O que testar antes de reformular módulos
+
+### J1 • Empréstimo, renovação e validade do cadastro
+
+**Necessidade.** Uma biblioteca pode exigir devolução até o vencimento da matrícula, inclusive se a data calculada coincidir com um feriado. Testar apenas a política padrão esconderia a diferença entre duas instituições.
+
+- **Referência.** No [Koha fixado](https://github.com/Koha-Community/Koha/blob/4f25ee4dced64026e546e047a0b7cbb371902e10/C4/Circulation.pm#L4411-L4429), `ReturnBeforeExpiry` ligado limita a data à validade às 23h59 e, conforme o modo de calendário, recua até um dia aberto. Os [casos Perl](https://github.com/Koha-Community/Koha/blob/4f25ee4dced64026e546e047a0b7cbb371902e10/t/db_dependent/Circulation/CalcDateDue.t#L57-L120) variam a opção e o feriado. O valor de fábrica no JSON extraído é `0`.
+- **Cálculo.** O [domínio](https://github.com/PauloFBaldiFH/Elzevir/blob/ef0d10274213c5e9cd7cd7b008643602997c1842/crates/elzevir-domain/src/due_date.rs#L183-L190) chama a [regra correspondente](https://github.com/PauloFBaldiFH/Elzevir/blob/ef0d10274213c5e9cd7cd7b008643602997c1842/crates/elzevir-domain/src/due_date.rs#L325-L346). Os [casos derivados de testes Koha](https://github.com/PauloFBaldiFH/Elzevir/blob/ef0d10274213c5e9cd7cd7b008643602997c1842/scenarios/circulacao/calcdatedue.t.yaml#L1-L25) carregam a preferência no [adaptador de cenários](https://github.com/PauloFBaldiFH/Elzevir/blob/ef0d10274213c5e9cd7cd7b008643602997c1842/crates/elzevir-scenarios/src/koha_tests.rs#L454-L466).
+- **Aplicação.** O [empréstimo](https://github.com/PauloFBaldiFH/Elzevir/blob/ef0d10274213c5e9cd7cd7b008643602997c1842/crates/elzevir-store/src/loans.rs#L304-L321) e a [renovação](https://github.com/PauloFBaldiFH/Elzevir/blob/ef0d10274213c5e9cd7cd7b008643602997c1842/crates/elzevir-store/src/renewals.rs#L300-L317) dispõem da data de validade, mas passam `false`. O [comparador da migração](https://github.com/PauloFBaldiFH/Elzevir/blob/ef0d10274213c5e9cd7cd7b008643602997c1842/crates/elzevir-store/src/koha_parity.rs#L101-L114) adota a mesma escolha. Em um [replay específico](https://github.com/PauloFBaldiFH/Elzevir/blob/ef0d10274213c5e9cd7cd7b008643602997c1842/crates/elzevir-scenarios/src/replay.rs#L176-L186), uma gravação com opção ligada resulta em `Unsupported`. Esse limite não se estende automaticamente a todos os outros cenários.
+- **Contrato e alcance.** O [balcão](https://github.com/PauloFBaldiFH/Elzevir/blob/ef0d10274213c5e9cd7cd7b008643602997c1842/docs/specs/circulation/checkout.md#L50) e a [conta OPAC](https://github.com/PauloFBaldiFH/Elzevir/blob/ef0d10274213c5e9cd7cd7b008643602997c1842/docs/specs/opac/patron-account.md#L104) documentam a opção desligada. A [triagem](https://github.com/PauloFBaldiFH/Elzevir/blob/ef0d10274213c5e9cd7cd7b008643602997c1842/docs/specs/migration/koha-sysprefs.md#L391) ainda pede decisão. Os testes de operação pelo leitor mostram que os caminhos existem. Uma regra exercitada com entradas fornecidas em teste não garante que a instalação transmita a política real.
+
+**Diagnóstico.** Limitação comprovada de configuração nos caminhos lidos. É coerente com o contrato padrão atual. Uma instituição que depende da opção ligada enfrenta risco de divergência nos vencimentos. Ainda não verifiquei se o importador lhe dá um aviso suficiente. Sem essa prova, eu não prometeria migração equivalente dessa variante.
+
+**Primeira entrega proposta.** Expor na revisão pré-migração qual valor foi encontrado, o que será aplicado e as divergências. Ligar a política efetiva ao mesmo cálculo de domínio para empréstimo e renovação, incluindo o caminho do OPAC. Rastrear a origem do valor. Comparar preferência ligada e desligada com validade anterior e posterior ao vencimento, último dia útil e dia fechado. Fixar relógio, fuso, regra, unidade e dados fictícios. Comparar resultado, registro gravado, cartão, recibo e OPAC. Reproduzir cenários aceitos e obter a prova ao vivo exigida antes de declarar equivalência. O comportamento padrão deve continuar coberto.
+
+### J2 • Ocultação pública de uma instância
+
+**Necessidade.** A equipe retira uma edição de circulação pública. A obra pode manter outras edições visíveis. A revisão deve preservar essa distinção.
+
+O [contrato de visibilidade](https://github.com/PauloFBaldiFH/Elzevir/blob/ef0d10274213c5e9cd7cd7b008643602997c1842/docs/specs/catalog/opac-visibility.md#L7-L12) abrange resultado, total e acesso direto. O [teste original](https://github.com/PauloFBaldiFH/Elzevir/blob/ef0d10274213c5e9cd7cd7b008643602997c1842/crates/elzevir/tests/opac.rs#L233-L303) já verifica sugestões antes da reindexação e busca, página e acesso da equipe depois. Acrescentei, fora do checkout, observações HTTP no intervalo entre a gravação e o processamento do índice. Usei o mesmo conjunto do teste e verifiquei o título na busca e a página direta antes de ocultar, para não aceitar uma ausência que já existia.
+
+Falhou a expectativa de desaparecimento imediato. O teste vinculou **o mesmo título ao mesmo identificador na âncora do resultado** e confirmou os três estados abaixo, com gravação concluída e o índice controlado pelo teste.
+
+| Momento | Busca pública | Título vinculado ao mesmo registro | Abertura direta |
+|---|---|---|---|
+| Antes de ocultar | HTTP 200 | Presente | HTTP 200 |
+| Após a gravação, com atualização do índice pendente | HTTP 200 | **Ainda presente** | HTTP 404 |
+| Após processar a atualização | HTTP 200 | Ausente | HTTP 404 |
+
+O teste adicional falhou por uma razão que o teste original não cobre. O original verifica as sugestões durante a transição e as rotas públicas depois de processar a fila. A reprodução ocorreu localmente, com SQLite e índice Tantivy de teste. O intervalo foi criado por controle da fila. Não medi sua duração real, não observei vazamento de dados de leitores e não tirei conclusões sobre instalações em produção.
+
+**Explicação técnica a confirmar.** Na [busca do OPAC](https://github.com/PauloFBaldiFH/Elzevir/blob/ef0d10274213c5e9cd7cd7b008643602997c1842/crates/elzevir-app/src/opac.rs#L272-L313), a lista e o total vêm do índice. Existe filtragem de depósitos no escopo de repositório. A etapa de [disponibilidade](https://github.com/PauloFBaldiFH/Elzevir/blob/ef0d10274213c5e9cd7cd7b008643602997c1842/crates/elzevir-app/src/opac.rs#L385-L409) agrega exemplares e mantém os resultados. O [adaptador web](https://github.com/PauloFBaldiFH/Elzevir/blob/ef0d10274213c5e9cd7cd7b008643602997c1842/crates/elzevir-web/src/opac.rs#L521-L544) leva o título do resultado ao [link](https://github.com/PauloFBaldiFH/Elzevir/blob/ef0d10274213c5e9cd7cd7b008643602997c1842/crates/elzevir-web-templates/templates/opac_hit.html#L6). Essa combinação é compatível com a diferença observada. O impacto sobre totais e facetas permanece por medir.
+
+**Proposta imediata.** Adicionar à suíte a asserção que falhou. Definir a garantia de visibilidade a partir da confirmação da edição. Comparar uma checagem em lote do estado atual com um conjunto de supressões pendentes aplicado à consulta. Avaliar consistência entre processos, custo, invalidação de cache, página cheia, facetas e totais, além de falha e reinício do indexador. Filtrar apenas o HTML pode deixar um total errado e páginas incompletas. A escolha técnica depende da medição.
+
+[OAI-PMH](https://github.com/PauloFBaldiFH/Elzevir/blob/ef0d10274213c5e9cd7cd7b008643602997c1842/crates/elzevir/tests/oai.rs#L258-L310) testa coleta paginada com marcador de exclusão sem metadados. [O repositório digital](https://github.com/PauloFBaldiFH/Elzevir/blob/ef0d10274213c5e9cd7cd7b008643602997c1842/crates/elzevir/tests/repository.rs#L1131-L1197) testa projeção de depósito publicado, versão acessível e ocultação. O MARC da equipe pode precisar levar a marca de supressão na exportação. Isso tem finalidade distinta de fornecer dados bibliográficos ao público. São cenários independentes e não comprovam uma sequência única atravessando todos os canais.
+
+**Próxima prova.** Com duas instâncias da mesma obra, aquecer cache, ocultar uma, consultar novamente sob sessão de visitante e de equipe, inclusive durante a atualização do índice. Conferir resultado, totais, facetas, sugestões, busca avançada, página, arquivos, RDF e coleta incremental. Reexibir, verificar atualização dos marcadores e repetir com uma instância retirada durante a paginação. Preservar o protocolo existente e aprofundar consistência entre canais.
+
+### J3 • Restauração e primeiro atendimento
+
+**Necessidade.** Para uma biblioteca, recuperação termina quando o atendimento pode recomeçar com as mesmas regras, acervo e obrigações.
+
+O [contrato](https://github.com/PauloFBaldiFH/Elzevir/blob/ef0d10274213c5e9cd7cd7b008643602997c1842/docs/specs/operations/backup.md#L1-L34) prevê imagem SQLite consistente, manifesto, configuração, objetos, exclusividade na troca e reconstrução do índice. A [troca local](https://github.com/PauloFBaldiFH/Elzevir/blob/ef0d10274213c5e9cd7cd7b008643602997c1842/crates/elzevir/src/backup_cli.rs#L623-L668) prepara uma imagem de segurança e contempla retorno em falha. O [diário de restauração](https://github.com/PauloFBaldiFH/Elzevir/blob/ef0d10274213c5e9cd7cd7b008643602997c1842/crates/elzevir/src/restore_journal.rs#L380-L442) trata a interrupção entre movimentos de arquivos e a falha de inicialização do serviço. O [painel](https://github.com/PauloFBaldiFH/Elzevir/blob/ef0d10274213c5e9cd7cd7b008643602997c1842/crates/elzevir-panel/tests/live.rs#L1178-L1260) diferencia validação e confirmação e exige revisão compatível com o destino.
+
+**Consequência operacional.** Pacotes Zstandard atuais são descritos como não criptografados. A conferência de integridade não autentica a origem. A interface deve explicar ao operador o que está protegido, a necessidade de origem confiável, espaço temporário, novo consentimento para destinos remotos e quais dados vencem se ele voltar a uma cópia antiga. Testes com arquivos temporários e serviços simulados não atestam recuperação completa no equipamento do cliente.
+
+**Aceite proposto.** Preparar biblioteca fictícia com empréstimo, reserva, multa, regra local, perfil restrito e anexo. Fazer backup, registrar uma alteração posterior identificável, restaurar em destino descartável, reconstruir, iniciar, buscar, abrir o anexo e atender no balcão. Reconciliar datas, valores, permissão, identidade e estado dos arquivos. Induzir falha no reinício em ambiente de teste e verificar retorno à imagem anterior. Medir duração e janela de dados perdidos de fato. Repetir em serviços nativos, inclusive Windows com quota ou volume indisponível. A [fila operacional existente](https://github.com/PauloFBaldiFH/Elzevir/blob/ef0d10274213c5e9cd7cd7b008643602997c1842/docs/operations-panel-roadmap.md#L126-L138) já descreve limitações por plataforma.
+
+## Identidade e ergonomia • três decisões de projeto
+
+| Elemento | Evidência atual | Como elevar o conceito e provar o ganho |
+|---|---|---|
+| Barra superior multifuncional | O [registro de escopos](https://github.com/PauloFBaldiFH/Elzevir/blob/ef0d10274213c5e9cd7cd7b008643602997c1842/crates/elzevir-web/src/staff_bar.rs#L105-L151) encaminha Devolução com o código preenchido. Autoridades e Renovação estão sem destino. [O template](https://github.com/PauloFBaldiFH/Elzevir/blob/ef0d10274213c5e9cd7cd7b008643602997c1842/crates/elzevir-web-templates/templates/staff_bar.html#L41-L53) desabilita esses escopos. No perfil fictício de circulação, a verificação adicional encontrou ambos desabilitados e obteve HTTP 404 ao solicitá-los. | Fazer Renovação reutilizar a operação existente com verificação de permissão no servidor, contexto do exemplar, motivo de recusa e foco devolvido ao scanner. Para Autoridades, oferecer busca com seleção inequívoca de papel e retorno ao bloco de origem. Aceite com alternância de escopos, leitura repetida e uma recusa sem aplicar a próxima operação ao leitor anterior. |
+| Card do leitor | [O card](https://github.com/PauloFBaldiFH/Elzevir/blob/ef0d10274213c5e9cd7cd7b008643602997c1842/crates/elzevir-web-templates/templates/staff_patron.html#L5-L22) reúne identidade e estado. Foram exercitados [permissão e registro de abertura](https://github.com/PauloFBaldiFH/Elzevir/blob/ef0d10274213c5e9cd7cd7b008643602997c1842/crates/elzevir/tests/patrons.rs#L220-L267) e [empréstimo, renovação e devolução](https://github.com/PauloFBaldiFH/Elzevir/blob/ef0d10274213c5e9cd7cd7b008643602997c1842/crates/elzevir/tests/patrons.rs#L693-L792). Isso demonstra uma operação reutilizável para a barra. | Tornar visível a origem do impedimento, a ação permitida e a transição de leitor. Provar com dois leitores fictícios, um vencido, troca rápida de contexto e perfis diferentes. Medir recuperação após erro e conferir que o catálogo não carregue dados pessoais do card. |
+| Cards BIBFRAME ligados por cordas | O [template](https://github.com/PauloFBaldiFH/Elzevir/blob/ef0d10274213c5e9cd7cd7b008643602997c1842/crates/elzevir-web-templates/templates/staff_catalog.html#L192-L288) distingue autoridade, Hub, Work e Instance. O [desenho das ligações](https://github.com/PauloFBaldiFH/Elzevir/blob/ef0d10274213c5e9cd7cd7b008643602997c1842/crates/elzevir-web/assets/elzevir-cords.js#L1-L12) contempla múltiplos pais. O teste de busca por autoridade renomeada não mede o uso das cordas. | Em tradução com duas edições, vários exemplares e agente com dois papéis, realçar a cadeia com rótulos e dar alternativa por teclado a cada vínculo. Comparar impacto antes de confirmar, retorno do foco, cancelamento, concorrência e ida e volta MARC21/UNIMARC. Incluir a descrição acessível da relação. |
+
+**Alcance.** Confirmei respostas HTTP, estruturas e testes automatizados. Não medi tempo humano, conforto, leitor de tela, scanner físico nem fluidez da renderização. São hipóteses de ergonomia a verificar em pt-BR e en, no mesmo fluxo, incluindo textos de recusa. Para os testes humanos, registrar tarefa completada, erros, perda de foco, tempo até retomar e interpretação da mensagem.
+
+## Quatro frentes temporárias • proposta de transferência
+
+A janela curta é uma premissa de planejamento. Não há data final nem aceites individuais confirmados neste diagnóstico. Cada responsável abaixo é uma função proposta. Quem assumir recebe a revisão, a menor demonstração reproduzível, os contratos e os critérios de saída. Manter entregas independentes em andamento enquanto se concluem as integrações.
+
+### F1 • Importação mágica → manutenção de importação e migração
+
+**Preservar.** [A estratégia v4](https://github.com/PauloFBaldiFH/Elzevir/blob/ef0d10274213c5e9cd7cd7b008643602997c1842/docs/architecture/03-reconstruction-strategy.md#L606-L630) mantém numeração própria. Foram exercitados reconhecimento de chaves e relações, revisão, escrita de páginas de receita e recusa por escopo. A CLI tem [testes de leitores e fontes mistas](https://github.com/PauloFBaldiFH/Elzevir/blob/ef0d10274213c5e9cd7cd7b008643602997c1842/crates/elzevir/tests/import_recipe_patron_cli.rs#L225-L344). A entrada de dados continua separada da aprovação.
+
+**Experimento novo.** Passei o [dump sintético Tramavelho Q7](https://github.com/PauloFBaldiFH/Elzevir/blob/ef0d10274213c5e9cd7cd7b008643602997c1842/tools/schema-discovery/tramavelho-q7/input/dump.sql#L1-L7) diretamente ao leitor `sql-values` da aplicação. Ele interrompeu o inventário no byte 104 com `conditional SQL comment needs review`. Em memória, em uma cópia de controle desse único arquivo, retirei as sete linhas de configuração condicional do cabeçalho e do rodapé. O leitor contou nove tabelas e 7.150 registros. Os dados originais permaneceram intactos. O ensaio não executou SQL, não consultou o gabarito e não testou descoberta automática das relações.
+
+A [especificação](https://github.com/PauloFBaldiFH/Elzevir/blob/ef0d10274213c5e9cd7cd7b008643602997c1842/docs/specs/catalog/structural-inventory.md#L58-L61) exige revisão e o [leitor](https://github.com/PauloFBaldiFH/Elzevir/blob/ef0d10274213c5e9cd7cd7b008643602997c1842/crates/elzevir-app/src/import/inspection/values/mod.rs#L49-L56) ativa a recusa. A diferença é intencional. O [contrato de inspeção](https://github.com/PauloFBaldiFH/Elzevir/blob/ef0d10274213c5e9cd7cd7b008643602997c1842/crates/elzevir-app/src/import/inspection/mod.rs#L41-L60) também distingue inventário SQL de descoberta de chaves em conjuntos tabulares. Contar linhas não prova mapeamento, precisão ou escrita correta.
+
+**Plano de conclusão.** Primeiro localizar na CLI e na interface se existe uma saída orientada para essa recusa. Preservar o arquivo e seu hash. Mostrar classe, posição, razão e opção de revisão rastreada. Avaliar o efeito no conjunto de caracteres antes de aceitar qualquer transformação. Não generalizar a remoção de comentários executáveis. Depois, rastrear como tabelas chegam à inferência, confrontar previsões congeladas com o gabarito fora do detector e medir acertos, falsos vínculos, abstenções e órfãos. Confirmar reimportação sem duplicação. Reservar outra família de dados, desconhecida pelos implementadores, para 4p. O Q7 com gerador e resposta públicos é um bom caso de regressão.
+
+### F2 • TUI → manutenção de operação, instalação e recuperação
+
+**Preservar.** Mesmo binário, instalação, diagnóstico, administração do serviço, revisão e confirmação explícita. Os testes do [painel](https://github.com/PauloFBaldiFH/Elzevir/blob/ef0d10274213c5e9cd7cd7b008643602997c1842/crates/elzevir-panel/tests/live.rs#L1588-L1728) abordam espaço, identificação da cópia e confirmação em terminal compacto. A TUI operacional e o balcão web têm usuários e riscos distintos.
+
+**Plano de conclusão.** Entregar ao sucessor o percurso J3, um roteiro para instalação nova e um para recuperação sobre uma biblioteca já existente. Cobrir interrupção, volume indisponível e troca de destino após revisão. Validar terminal compacto, teclado, serviço nativo e acesso remoto autorizado. Os registros de saída devem mostrar estado anterior e recuperado, tempo, integridade e primeiro atendimento. Não declarar suporte de armazenamento adicional com base apenas em WebDAV.
+
+### F3 • Relatórios → manutenção do Studio com os responsáveis pelos domínios
+
+**Preservar.** [Blocos de circulação](https://github.com/PauloFBaldiFH/Elzevir/blob/ef0d10274213c5e9cd7cd7b008643602997c1842/crates/elzevir/tests/circulation_reports/mod.rs#L50-L143), [inventário e revisões privadas](https://github.com/PauloFBaldiFH/Elzevir/blob/ef0d10274213c5e9cd7cd7b008643602997c1842/crates/elzevir/tests/patrons.rs#L2468-L2558) e [pedidos e saldos de fundos](https://github.com/PauloFBaldiFH/Elzevir/blob/ef0d10274213c5e9cd7cd7b008643602997c1842/crates/elzevir/tests/order_lines_page.rs#L796-L819) têm testes específicos. O recorte financeiro inclui total incompleto, permissões, edição e saldo negativo. O [plano analítico](https://github.com/PauloFBaldiFH/Elzevir/blob/ef0d10274213c5e9cd7cd7b008643602997c1842/docs/architecture/report-studio-expansion.md#L105-L119) já descreve o grão e a precisão que cada fonte precisa preservar.
+
+**Plano de conclusão.** Para cada métrica, fixar evento, unidade de contagem, período, granularidade, permissão, precisão e regra de cancelamento. Conciliar tela, bloco, arquivo exportado e razão dos fundos. Exercitar duas linhas iguais com múltiplos exemplares, recebimento parcial, transferência, cancelamento e revogação entre prévia e download. Preservar os [milionésimos de aquisições](https://github.com/PauloFBaldiFH/Elzevir/blob/ef0d10274213c5e9cd7cd7b008643602997c1842/docs/adr/0012-acquisitions-amounts.md#L1-L15) e os centavos de circulação. Concluir com relatório reproduzível que preserve totais em cada variante e impeça dados de unidades não autorizadas.
+
+### F4 • Assistente de IA → manutenção de IA com catalogação e privacidade
+
+**Preservar.** A [criação de registro](https://github.com/PauloFBaldiFH/Elzevir/blob/ef0d10274213c5e9cd7cd7b008643602997c1842/crates/elzevir-web-templates/templates/staff_new_record.html#L24) oferece captura conforme o perfil. Os [testes HTTP](https://github.com/PauloFBaldiFH/Elzevir/blob/ef0d10274213c5e9cd7cd7b008643602997c1842/crates/elzevir/tests/ai_capture.rs#L260-L325) verificam autorização e alternativa manual. Já o [botão de IA do registro existente](https://github.com/PauloFBaldiFH/Elzevir/blob/ef0d10274213c5e9cd7cd7b008643602997c1842/crates/elzevir-web-templates/templates/staff_catalog.html#L196) está desabilitado. Um acesso não prova o outro. Não houve chamada a provedor comercial nem avaliação de qualidade bibliográfica por imagem real.
+
+**Plano de conclusão.** Mapear separadamente captura de novo registro, sugestão em bloco existente, ajuda, busca guiada e revisão de lote. Definir o que acontece com o rascunho se o perfil mudar. Demonstrar origem de cada valor, comparação com fontes, recusa, edição manual e aprovação explícita antes da escrita. Exercitar ISBN inválido, foto ruim, perda de permissão e falha do provedor. Como saída, entregar uma matriz de acesso por fluxo e demonstrar que nenhuma proposta rejeitada altera o catálogo. Assegurar continuidade manual em cada etapa.
+
+**Coordenação.** A importação e a IA compartilham validação de identificadores, fontes e aprovação. A circulação e os relatórios compartilham semântica de evento e permissões. A TUI e a migração dependem da mesma garantia de recuperação. Cada dupla deve acordar um caso de teste compartilhado antes de alterar contratos comuns.
+
+### Material reutilizável para a transferência
+
+Os testes de navegador abaixo foram inspecionados no código. A execução fica como prova pendente. Reutilizar perfis e instituições descartáveis porque os roteiros podem gravar alterações. A suíte de testes Rust executada está no apêndice.
+
+| Material | O que permite observar | O que acrescentar |
+|---|---|---|
+| [Relações de importação](https://github.com/PauloFBaldiFH/Elzevir/blob/ef0d10274213c5e9cd7cd7b008643602997c1842/e2e/import-relations.mjs#L40-L85) | Repetição do plano, relações, identificação de membros e inventário | Fazer a transição entre revisão do comentário condicional e primeira inferência com o original preservado |
+| [Studio](https://github.com/PauloFBaldiFH/Elzevir/blob/ef0d10274213c5e9cd7cd7b008643602997c1842/e2e/report-studio.mjs#L865-L893) | Edição de uma revisão, conflito ao salvar e histórico | Exercer revogação entre prévia e download, repetindo em pt-BR e en |
+| [Captura](https://github.com/PauloFBaldiFH/Elzevir/blob/ef0d10274213c5e9cd7cd7b008643602997c1842/e2e/ai-capture.mjs#L200-L234) | Falhas simuladas, descarte de sugestão, foco e rascunho manual | Verificar troca de permissão entre captura e aceite e distinguir qualidade do provedor de robustez da interface |
+| [Visualização de depósitos](https://github.com/PauloFBaldiFH/Elzevir/blob/ef0d10274213c5e9cd7cd7b008643602997c1842/e2e/repository-view.mjs#L1-L14) | Instituição de teste criada pela CLI, imagem, PDF e retorno ao catálogo | Ocultar durante uma sessão aquecida e retestar a URL pública, separando acesso de equipe e acesso anônimo |
+| [Medição da pesquisa](https://github.com/PauloFBaldiFH/Elzevir/blob/ef0d10274213c5e9cd7cd7b008643602997c1842/scripts/perf/README.md#L1-L16) | Custo de índice, facetas, consulta à base e requisição completa | Comparar as soluções de J2 com a mesma carga e medir também após acumular atualizações pendentes |
+
+A [reprodução dos cenários](https://github.com/PauloFBaldiFH/Elzevir/blob/ef0d10274213c5e9cd7cd7b008643602997c1842/crates/elzevir-scenarios/tests/recorded.rs#L1-L12) entrou na seleção executada. O [registro de desvios](https://github.com/PauloFBaldiFH/Elzevir/blob/ef0d10274213c5e9cd7cd7b008643602997c1842/docs/known-deviations.md#L1-L9) permite identificar diferenças aceitas nas áreas de paridade obrigatória. Vincular um desvio ao cenário em que se aplica e testar as condições vizinhas. Uma exceção aceita para um cenário não decide o restante da política.
+
+## Proposta de avanço
+
+### Passe 2 • Auditar por jornadas e cobrir o universo
+
+Começar por J2, J1 e pela barra. Em paralelo, preparar a restauração J3 e a revisão da entrada de importação. Usar os testes acima como base de regressão. A próxima tarefa concreta é promover o caso de visibilidade pendente a teste permanente na trilha de correção, com aceite separado para metadados, resultado, total e facetas. Para o estudo, verificar o contrato de supressão em cada superfície pública antes de concluir a extensão da falha.
+
+| Lote | Pergunta que resolve | Saída verificável |
+|---|---|---|
+| A • Descoberta pública e balcão | Qual efeito o usuário vê entre a gravação e a atualização das demais telas? | Sequências antes, durante e depois, com perfis e variantes, inclusive recusa, concorrência e recuperação |
+| B • Riqueza bibliográfica | O que se preserva ao vincular, dividir, mesclar, importar e exportar Hub, Work, Instance, Item, autoridades e papéis? | Corpus com tradução, coletânea, edição revista, vários suportes e seriado. Comparações MARC21, UNIMARC e RDF com perdas explícitas |
+| C • Gestão e finanças | Pedido, fascículo, exemplar, orçamento, saldo, circulação e relatório contam a mesma história? | Casos de recebimento parcial, cancelamento, reclamação e conciliação por período, fundo e filial |
+| D • Administração e continuidade | É possível migrar, configurar, atualizar e voltar atrás com privacidade e integridade? | Matriz de configuração efetiva e permissões, ensaios de corte por perfil, critérios de retorno e primeiros atendimentos |
+| E • Cobertura ampla | Que necessidade permanece sem solução quando se abre o universo além do piloto? | Inventário integral por módulo e segmento, incluindo Bloco B, consórcios, ERM, protocolos, reservas didáticas, serviços e operações excepcionais |
+
+Os lotes descrevem perguntas, não uma fila obrigatoriamente serial. Iniciar o inventário mecânico de E junto com A para impedir que as demandas do piloto retirem funções do horizonte. Em cada lote, ligar `artefato → capacidade → contexto → evidência → decisão` por identificador estável. Uma capacidade consolidada deve conservar prova de cada variante. Registrar também o que o extrator não alcança. Separar não investigado, não aplicável justificado, ausência demonstrada, parcial e concluído.
+
+**Saída do Passe 2.** Uma matriz com fonte, versão, segmento, ator, variante, efeito, falha, prova e próxima decisão. Cada item em disputa deve ter um contraexemplo ou condição que mude a conclusão. Estabelecer o denominador antes de calcular notas. Divulgar cobertura de investigação e cobertura comprovada separadamente, com recorte de lançamento e universo completo. O caso de descoberta no Q7 não vale como prova de generalização.
+
+### Passe 3 • Resolver causas compartilhadas
+
+1. **Visibilidade e permissão.** Estabelecer quem decide acesso a cada dado depois de uma mudança, inclusive com fila pendente, links guardados e permissões revogadas. Usar J2, relatórios e depósitos como consumidores reais. Medir o custo.
+2. **Políticas globais.** Mapear valor importado, origem, herança, exceções de unidade, papel autorizado, recálculo e auditoria. O comando “por quê?” deve refletir o mesmo cálculo usado na operação. Validar validade, calendário, multas e reservas antes de generalizar a estrutura.
+3. **Descrição e transação.** Separar as relações BIBFRAME das transações associadas. Confirmar que a mesma autoridade, edição, cópia e unidade de contagem significam a mesma coisa na catalogação, na migração e no Studio. Medir perda de informação e duplicação.
+4. **Ergonomia e operação.** Observar tarefas reais nos três conceitos, em pt-BR e en. Reutilizar [ensaios de desempenho](https://github.com/PauloFBaldiFH/Elzevir/blob/ef0d10274213c5e9cd7cd7b008643602997c1842/docs/performance/2026-12-otimizacao.md#L8-L32) com massa e concorrência registradas. Incluir recuperação e trabalho repetitivo. Um ensaio de busca isolada não demonstra capacidade do balcão.
+5. **Expansão.** Identificar o que exige decisão nova de arquitetura, distinguindo [unidades, instituições isoladas](https://github.com/PauloFBaldiFH/Elzevir/blob/ef0d10274213c5e9cd7cd7b008643602997c1842/docs/architecture/04-decisions.md#L54-L65) e consórcio com dados compartilhados. Documentar alternativas e custos de manter cada uma. Só atribuir uma limitação ao banco depois de separar fila, consultas, índice, rede e interface.
+
+### Passe 4 • Plano que preserva a ambição
+
+Manter o vínculo com as fases 7–12 e a trilha própria de importação. Diferenciar compromisso já aprovado, correção, fechamento de variante, prova pendente e expansão. A ordem de execução pode mudar. Não dar baixa na capacidade porque saiu da próxima versão.
+
+- **Primeira onda proposta.** Resolver a inconsistência pública, fechar os acessos rápidos, tornar a política de validade observável e testar recuperação. Tratar as quatro frentes com responsáveis de transição em paralelo. Evitar cruzar no mesmo PR o índice, a política de empréstimo e a interface da barra.
+- **Escala de entrega.** Para cada segmento, separar impedimentos de piloto, de comercialização e de escala. Um bloqueio grave de acesso, saldo, perda ou recuperação impede liberar a jornada mesmo quando o restante está excelente. Falta de evidência crítica gera uma tarefa de prova priorizada.
+- **Horizonte integral.** Rever cada item adiado, consolidado ou anteriormente excluído. Registrar necessidade, quem perde capacidade, justificativa técnica ou biblioteconômica, alternativa de produto, dependência e marco de retomada. Exigir mapeamento e teste para cada efeito prometido. Não permitir que a agenda de uma equipe temporária ou o perfil da biblioteca piloto definam o teto do Elzevir. A única exclusão de idiomas pedida neste plano é a expansão massiva para 50 idiomas. O foco é pt-BR e en.
+
+## Decisões de Paulo que aumentam a precisão, sem bloquear a investigação
+
+1. **Efeito de ocultação.** Recomendo que a confirmação de ocultação já garanta ausência no resultado público, inclusive quando o índice estiver atrasado. Se a política permitir atraso, documentar explicitamente o limite, o estado exibido à equipe e o protocolo de contingência.
+2. **Perfil comercial.** Usar a biblioteca piloto para validar o corte e uma segunda biblioteca com regras de circulação e aquisição diferentes para impedir uma falsa generalização. A escolha da segunda referência altera os primeiros casos de amplitude.
+3. **Responsabilidade após a janela do Codex.** Confirmar as quatro funções propostas. Enquanto isso, a equipe pode deixar os testes de transferência, documentação de limites e contratos de integração prontos sem atribuir pessoas por suposição.
+
+**Ponto de retomada** — rever os commits posteriores à base, repetir J2, validar J1 com as variantes efetivas no oráculo autorizado, executar J3 com serviço nativo e manter os lotes independentes do inventário em paralelo. Este parecer constitui o Passe 1. Nenhuma correção de produto foi aplicada.
+
+## Apêndice • Evidências reproduzíveis
+
+**Como foi medido.** Execução em 18/12/2026 UTC, Linux x86-64, Rust 1.97.0, quatro CPUs de cota e limite de 32 GiB de RAM segundo os arquivos de controle do ambiente. Perfil de testes local. Conferências por `date -u`, `rustc -V`, `cat /sys/fs/cgroup/cpu.max /sys/fs/cgroup/memory.max`, `git ls-tree ef0d1027 reference/koha` e `git show ef0d1027:koha-lock.json`. O checkout de trabalho estava em outra branch. Extraí o commit da main com `git archive` para uma pasta temporária e usei o cache Cargo existente. A referência original do submódulo estava sem inicialização. Busquei o commit exato do Koha em uma cópia separada e confirmei o SHA com `git rev-parse HEAD`. Nenhuma mudança em arquivo versionado do checkout de trabalho.
+
+### Como reproduzir a seleção
+
+Em um clone que contenha o commit, com Git, tar, Python 3 e a cadeia Rust do projeto acessíveis pelo PATH, prepare uma cópia temporária a partir da raiz do Elzevir. As operações de rede abaixo servem para obter a fonte pública fixada do Koha. A verificação do extrator requer Perl. Use os comandos da tabela a partir da pasta temporária.
+
+```bash
+set -e -o pipefail
+rev=ef0d10274213c5e9cd7cd7b008643602997c1842
+koha=4f25ee4dced64026e546e047a0b7cbb371902e10
+d=$(mktemp -d)
+git archive "$rev" | tar -xf - -C "$d"
+cd "$d"
+git init -q reference/koha
+git -C reference/koha fetch --depth 1 https://github.com/Koha-Community/Koha.git "$koha"
+git -C reference/koha checkout -q --detach FETCH_HEAD
+test "$(git -C reference/koha rev-parse HEAD)" = "$koha"
+export CARGO_PROFILE_DEV_DEBUG=0 CARGO_BUILD_JOBS=4
+perl tools/koha-extractor/extract.pl --check
+cargo run --locked --quiet -p xtask -- ledger
+cargo run --locked --quiet -p xtask -- check-sysprefs
+python3 - <<'PY'
+import collections, json
+p = json.load(open("tools/sysprefs-triage.json"))["preferencias"]
+s = json.load(open("data/koha-26.05/sysprefs.json"))["sysprefs"]
+print(len(p), len(s), collections.Counter(row["destino"] for row in p.values()))
+print([row for row in s if row["name"] == "ReturnBeforeExpiry"])
+PY
+```
+
+- **Extrator.** Conferência aprovada para os [cinco conjuntos derivados](https://github.com/PauloFBaldiFH/Elzevir/blob/ef0d10274213c5e9cd7cd7b008643602997c1842/tools/koha-extractor/extract.pl#L29-L52), que incluem preferências, tipos de regra de circulação, dados MARC21, ISO 5426 e campos de busca. O extrator não enumera todas as jornadas.
+- **Ledger.** Foram identificadas 5.808 subrotinas Koha e 281 com citação reconhecida no Rust. O [método](https://github.com/PauloFBaldiFH/Elzevir/blob/ef0d10274213c5e9cd7cd7b008643602997c1842/xtask/src/ledger.rs#L143-L170) cruza nomes citados. Isso não mede a porcentagem de funcionalidades implementadas e não deve ser usado para calcular a distância até 95%.
+- **Preferências.** A verificação passou. A entrada `ReturnBeforeExpiry` tem padrão `0`. A distribuição está na síntese inicial. Nem a cobertura nominal nem um destino válido certificam o comportamento.
+- **GitHub.** Consultei `gh pr list --limit 100 --json number,title,headRefOid,isDraft` com filtro temático e `gh release list --limit 3`. Essas consultas fornecem contexto temporal. Não representam análise de cada PR aberto. A revisão do relatório é fixa.
+
+### Testes existentes
+
+| Lote | Passaram | Falharam | Ignorados | Filtrados | Comando |
+|---|---:|---:|---:|---:|---|
+| 0 | 21 | 0 | 0 | 0 | `cargo test --locked -p elzevir --test oai --test import_recipe_patron_cli --test ai_capture --test panel` |
+| 1 | 88 | 0 | 0 | 0 | `cargo test --locked -p elzevir --test patrons --test opac --test repository --test import_detection --test import_recipe_cli --test import_recipe_item_member_cli --test import_recipe_link_member_cli` |
+| 2 | 19 | 0 | 0 | 303 | `cargo test --locked -p elzevir --bin elzevir restore` |
+| 3 | 42 | 0 | 0 | 0 | `cargo test --locked -p elzevir-store --test checkout` |
+| 4 | 6 | 0 | 0 | 0 | `cargo test --locked -p elzevir-scenarios --test koha_tests --test recorded` |
+| 5 | 50 | 0 | 0 | 0 | `cargo test --locked -p elzevir-panel --test live --test operations` |
+| 8 | 51 | 0 | 0 | 0 | `cargo test --locked -p elzevir-app --test import_keys --test import_keys_tuples --test import_relations --test import_evidence` |
+| 9 | 12 | 0 | 0 | 0 | `cargo test --locked -p elzevir-ai --test proposal` |
+| 10 | 3 | 0 | 0 | 0 | `cargo test --locked -p elzevir --test checkout_oracle --test checkin_oracle` |
+| 11 | 4 | 0 | 0 | 15 | `cargo test --locked -p elzevir --test order_lines_page studio_` |
+| 12 | 4 | 0 | 0 | 24 | `cargo test --locked -p elzevir-store --test order_lines subscription` |
+
+**Soma dos testes selecionados** — 300 aprovados, zero falhas e zero ignorados. “Filtrados” são testes fora da seleção de nomes de uma invocação. A numeração 6 e 7 foi usada para as verificações do ledger e de preferências, sem contagem de testes. Não executei a suíte completa de CI, uma prova Koha ao vivo, instalação nativa Windows ou bateria de desempenho. O Cargo avisou sobre compatibilidade futura de `proc-macro-error2 v2.0.1`. Foi possível concluir os testes na versão de Rust fixada.
+
+### Verificações adicionais fora da base
+
+O arquivo `verificar-passe1.py` contém os três casos. No clone original que contém o commit, execute `python3 /caminho/para/verificar-passe1.py`. O script extrai a revisão em diretório temporário, acrescenta alvos de teste separados nessa cópia e usa Cargo. Não altera os testes originais. Os três casos foram executados individualmente na cópia usada no estudo. Também executei o script inteiro a partir do clone com o cache de compilação local. A segunda cópia temporária confirmou os três resultados e o processo terminou com código 1 pela asserção de visibilidade. A verificação da busca foi refinada para casar título e ID após uma sondagem inicial. Ela conta uma vez.
+
+| Caso | Resultado local | Interpretação |
+|---|---|---|
+| `p1_sql` | Passou | O leitor exigiu revisão no original. A amostra de controle, sem as sete linhas de configuração, produziu 9 tabelas e 7.150 linhas. É um teste do inventário, não da inferência completa. |
+| `p1_bar` | Passou | Confirmou dois controles desabilitados e HTTP 404 no perfil testado. É uma caracterização do estado atual. Após implementar as entradas, a expectativa deve mudar. |
+| `p1_opac` | **Falhou** | O mesmo título com o link da instância ainda saiu na busca após a gravação e antes da reindexação. A página direta já respondia 404. Depois da reindexação o link desapareceu. |
+
+**Saída esperada na revisão examinada** — o script deve retornar código diferente de zero pela asserção `visibility before indexing`. Uma falha de compilação, rede ou ambiente não equivale a essa reprodução. Para comprovar uma futura correção, refaça a prova na revisão corrigida e preserve a asserção de visibilidade, inclusive no intervalo com fila pendente.

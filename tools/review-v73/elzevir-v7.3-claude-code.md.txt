@@ -1,0 +1,113 @@
+# Elzevir v7.3 — Auditoria e roadmap de paridade com o Koha
+
+## Resumo executivo de partida · revisão `ef0d10274213`
+
+**Abra o relatório com um resumo curto, atualizado e ligado aos achados por ID.** Revalide este ponto de partida histórico.
+
+- **Bloqueios observados.** Com o índice pendente, a busca do OPAC ainda mostrava a edição ocultada. A retirada imediata falhou. Nos caminhos de empréstimo e renovação examinados, `ReturnBeforeExpiry` ficava desligada, impedindo migrar fielmente a política de quem usa a opção ligada.
+- **Codex.** A importação reconheceu chaves e relações nos testes. O SQL do Q7 exigiu revisão antes do inventário. Na TUI, faltava provar a retomada em serviço nativo. Em relatórios, havia testes de blocos e saldos, com conciliação completa pendente. A IA oferecia captura no registro novo e tinha o botão desabilitado no existente.
+- **Onda 1 sugerida.** Garantir a ocultação no OPAC, completar Renovação e Autoridades na barra, integrar a política de validade e ensaiar a recuperação até o primeiro atendimento, nessa ordem. Antecipar a política se exigida na migração. Preparar os quatro handoffs em paralelo.
+
+## Missão para o Claude Code
+
+Atue como revisor técnico e biblioteconômico do Elzevir, sistema de gestão de bibliotecas em Rust com BIBFRAME nativo, SQLite em modo WAL e busca no Tantivy.
+
+**Execute o Passe 1 em uma única entrega em português.** Pode usar blocos numerados. Compare a revisão atual com a de `passe-1-elzevir.md`, se disponível. O script `verificar-passe1.py` testa o commit histórico. Reproduza os cenários decisivos na revisão atual. Marque como pendente de revalidação o que não puder confirmar.
+
+Concentre o diagnóstico nas três jornadas, nos três conceitos de UX e nos quatro handoffs. Use o mapa funcional para orientar a investigação, deixando o inventário amplo para o Passe 2. Conteste premissas e reorganize fases com justificativa. Limite-se à análise e ao planejamento, sem refatorar, alterar o produto ou modificar o roadmap aprovado.
+
+## Paridade funcional forte por padrão
+
+Mire **cerca de 95% da riqueza funcional do Koha** no produto completo, incluindo fluxos, exceções, migração e a grande maioria das configurações globais. A meta não autoriza descartar 5% do escopo. **Os 50 idiomas ficam fora deste roadmap. O foco é pt-BR e en.**
+
+**Exija equivalência de comportamento, estados, permissões, relatórios e dados.** Compare quem pode agir, qual regra decide e o que persiste após sucesso, recusa e nova tentativa. Use outras tabelas, telas ou fluxos quando Rust e BIBFRAME permitirem expressar os mesmos efeitos com mais clareza.
+
+Admita divergência funcional somente em dois casos.
+
+1. **Adaptação indispensável ao BIBFRAME.** Demonstre a incompatibilidade, a transformação necessária e o que se preserva na operação, na migração e no intercâmbio. Registre cada perda residual.
+2. **Recurso inequivocamente dispensável.** Justifique a ausência de função operacional, biblioteconômica ou de acessibilidade. Podem sair a frase do dia e sons decorativos. Preserve a confirmação de leitura e o aviso de recusa no balcão por meios acessíveis.
+
+**Consolidar exige provar equivalência.** Teste as combinações originais de regras, padrões, exceções, permissões e valores migrados. Se duas políticas antes distintas passam a produzir sempre o mesmo resultado, registre a lacuna. Uma opção fixa não substitui uma escolha institucional.
+
+**Em conflito entre Koha, Rust/BIBFRAME e ADR aceito**, cite a restrição e o efeito a preservar. Busque uma solução equivalente. Se for inviável, proponha o desvio mínimo, descreva seu impacto e indique a prova de aceite e a decisão a rever. Respeite o ADR vigente e registre perdas fora das duas exceções como lacunas.
+
+Em `DEV-0005`, o Elzevir omite a tarifa nas respostas SIP2. Investigue como preservar a cobrança aplicável ao empréstimo e à renovação e comunicá-la ao terminal sem reintroduzir tipos de exemplar do Koha no núcleo.
+
+Reavalie o Bloco B, as exclusões históricas e os desvios aprovados. Todo adiamento exige motivo técnico ou biblioteconômico, impacto, dependência e condição de retomada.
+
+## Identidade e ergonomia inegociáveis
+
+Preserve e aperfeiçoe os três conceitos. No Passe 1, registre o que já foi observado e o que exige teste humano. Para o aceite, avalie tarefas completas nos dois idiomas, com teclado, foco visível, leitor de tela e scanner quando aplicável.
+
+| Conceito | Prova de aceite |
+|---|---|
+| Barra superior multifuncional | Alternar buscas por escopo e operações rápidas. Conferir Autoridades, Devolução e Renovação. Tratar uma recusa e receber o próximo código no campo correto, sem duplicar a operação. |
+| Card do leitor | Identificar o leitor, explicar impedimentos pela regra efetiva, executar ações autorizadas e trocar de atendimento sem dados residuais. Conferir permissão e auditoria no servidor. |
+| Blocos e cards BIBFRAME ligados por cordas | Navegar pelas relações também por teclado, distinguir papéis de um agente, visualizar o impacto de corrigir uma autoridade e desfazer a edição sem perder vínculos ou rascunhos. |
+
+Mantenha a página inicial enxuta e personalizável. Organize as ferramentas em hubs claros, com nomes consistentes, atalhos visíveis e retorno ao contexto anterior. Avalie filtros, lotes, prévia, validação, histórico e recuperação conforme a tarefa. Meça passos, erros, perda de foco e tempo quando houver observação real.
+
+## Mapa funcional para os quatro passes
+
+- **Catálogo e autoridades.** Verifique a cobertura integral das classes e propriedades BIBFRAME da Library of Congress no modelo, nos formulários e no RDF. Cubra Hub, Work, Instance, Item, agentes, contribuições, relações, assuntos, classificação e autoridades. Mantenha MARC21 e UNIMARC na fronteira. Teste ida e volta antes e depois de editar traduções, coletâneas, séries e múltiplas edições. Identifique perdas de significado, cardinalidade, identificadores e proveniência.
+- **Balcão e descoberta.** Rastreie inscrições, calendário, empréstimos, renovações, devoluções, reservas, filas, multas, transferências, avisos e recibos. Compare equipe, OPAC, API, autoatendimento e protocolos sob condições equivalentes. Inclua concorrência, recusas e repetição após falha.
+- **Aquisições, seriados e relatórios.** Siga fornecedor, fundo, pedido, recebimento parcial, fatura e cancelamento. Verifique previsão, fascículo irregular, reclamação e renovação. Concilie eventos, saldos, unidades de contagem, arredondamento, telas e exportações.
+- **Configurações e administração.** Mapeie cada preferência ao controle efetivo ou a uma lacuna. Verifique tipo, padrão, escopo, herança, precedência, validação, permissão, migração, auditoria e momento de aplicação. Demonstre onde o valor muda o resultado. Diferencie filial, instituição isolada e consórcio. Verifique privacidade, retenção e revogação de acesso.
+
+## Método de prova
+
+Leia `AGENTS.md` e `CLAUDE.md`. Confronte as decisões 04 e 05 de `docs/architecture/`, a estratégia 03, os ADRs e `docs/known-deviations.md`. Para o catálogo, consulte `docs/ARCHITECTURE_VISION.md`, `docs/UI_BIBFRAME_INTERACTION_SPEC.md`, o ADR 0003 e `docs/specs/catalog/complete-bibframe.md`.
+
+Fixe o commit do Elzevir e confira `koha-lock.json`, o submódulo e as gravações. Diferencie código lido, teste encontrado, teste executado, cenário gravado e comparação ao vivo. Para métricas, registre revisão, data, comando, resultado e condições de execução. Não estime de memória linhas de código, desempenho ou cobertura.
+
+**Se o oráculo estiver indisponível, suspenda apenas a prova que depende dele.** Registre o impedimento, o cenário pendente e o comando para reproduzi-lo, quando conhecido, as pré-condições, o resultado a comparar e o critério de aceite. Indique qual conclusão fica em aberto e prossiga com o trabalho independente. Use ambientes descartáveis e dados fictícios. Não acesse produção nem exponha credenciais ou dados pessoais.
+
+### Classificação dos achados
+
+Para cada achado, registre ID, condições, resultado esperado e sua fonte, resultado observado, impacto, evidência localizável e próxima prova. Não crie achados para preencher tabelas.
+
+- **Falha atual.** Uma operação implementada viola seu contrato. Marque **desconexão** se uma camada deixa de receber ou aplicar uma regra ou dado exigido pelo contrato. Localize a ruptura.
+- **Regressão.** Acrescente essa classificação apenas se o mesmo cenário funcionava em revisão anterior comparável e falha agora. Cite ambas as revisões.
+- **Lacuna de paridade.** A capacidade ou variante do Koha ainda não foi implementada. Cite decisões deliberadas, como manter uma opção fixa sem oferecer a variante ligada.
+- **Não verificado.** Faltam provas para concluir. Registre a dúvida sem presumir ausência.
+
+## Passe 1 — Diagnóstico para decisão
+
+Confira o extrator do Koha, o ledger, a triagem de preferências, os testes e os cenários. Audite também módulos declarados concluídos. Comece por três jornadas.
+
+1. **Vencimento.** Faça a matrícula expirar em um dia em que a biblioteca esteja fechada, antes da devolução prevista. Compare `ReturnBeforeExpiry` ligada e desligada. Siga a política da migração ao cálculo, à gravação, ao card, ao recibo e ao OPAC, em empréstimo e renovação.
+2. **Visibilidade pública.** Oculte uma Instance e mantenha outra da mesma Work visível. Compare o estado anterior, o intervalo entre a gravação no SQLite e a atualização do Tantivy e o estado final. Após a confirmação, novas consultas públicas devem excluir a edição ocultada dos resultados, totais, facetas e sugestões. Confira página direta, cache, exportação, acesso da equipe e marcadores de exclusão no OAI-PMH.
+3. **Recuperação.** Rastreie backup, interrupção, restauração, retorno à cópia anterior, anexos, reconstrução do índice e primeiro atendimento. Reconcilie empréstimos, reservas, saldos e permissões.
+
+### Quatro frentes do Codex em janela curta
+
+No Passe 1, compare o estado real com os critérios abaixo. Diferencie rascunho, PR, integração à `main` e versão publicada. Dê crédito apenas ao comportamento demonstrado. Prepare para cada frente um handoff que permita retomar o trabalho se a janela terminar hoje. Inclua evidências, contratos compartilhados, pendências priorizadas, função responsável, próxima ação e teste de conclusão.
+
+| Frente | Critério de conclusão |
+|---|---|
+| Importação mágica | Demonstrar detecção, inferência, revisão humana, escrita e reimportação sem duplicatas. Fixar critérios de acerto e erro antes da avaliação cega. Conferir vínculos, abstenções, órfãos e totais migrados em dados inéditos, com o gabarito separado do detector. |
+| TUI | Instalar, diagnosticar, operar serviços e restaurar por teclado em terminal compacto. Simular interrupção e confirmar a volta ao atendimento. |
+| Relatórios | Conciliar blocos, consultas, prévia e exportação com os registros de origem. Provar que junções não duplicam totais e que a revogação entre prévia e download impede o acesso. |
+| IA | Validar separadamente captura nova e edição existente. Demonstrar origem por campo, correção, recusa sem gravação, aprovação antes da escrita e continuidade manual sem provedor. |
+
+### Cruzamento e prioridades da Onda 1
+
+Cruze os IDs das jornadas e das quatro frentes. Investigue a validade da matrícula na importação e nos relatórios, a recuperação pela TUI e a validação de identificadores na importação e na IA. Confirme uma causa comum apenas com evidência do mesmo mecanismo. Para hipóteses, proponha um teste que as diferencie de falhas independentes.
+
+Agrupe sintomas sem perder os impactos por jornada. Ordene a Onda 1 por consequência, alcance e dependências. Indique o efeito esperado e a prova de aceite. Deixe pendências puramente cosméticas fora da onda. Preserve correções de acessibilidade e ergonomia com impacto operacional.
+
+## Sequência proposta após a revisão humana
+
+- **Passe 2 — Inventário funcional.** Relacione capacidades, variantes, segmentos e provas por identificadores estáveis. Inclua circulação offline, empréstimo entre bibliotecas, reservas didáticas, recursos eletrônicos, interoperabilidade e consórcios. Fixe o universo antes de medir. Separe cobertura investigada e comprovada, inclusive para configurações globais. Conte cada capacidade uma vez. Só declare conclusão com prova de todas as variantes exigidas. Mantenha desconhecidos, adiamentos e exclusões visíveis.
+- **Passe 3 — Causas e soluções.** Localize onde cada regra nasce e onde deixa de produzir efeito. Compare alternativas com os mesmos cenários. Meça fila de escrita, índice, consultas e interface antes de atribuir gargalos à arquitetura. Proponha revisões de decisões quando necessárias.
+- **Passe 4 — Roadmap executável.** Relacione a nova ordem às fases existentes. Separe piloto, oferta por segmento e maturidade. Considere bibliotecas escolares, públicas, universitárias e especializadas, redes e consórcios. Detalhe a primeira onda em entregas completas, com dependências, migração, provas, aceite e reversão. Preserve as capacidades das ondas seguintes e identifique o que pode avançar em paralelo. Nenhuma média de cobertura compensa uma falha crítica.
+
+## Fechamento do Passe 1 — O que validar para iniciar o Passe 2
+
+Feche o relatório indicando o primeiro lote, o segmento atendido, a tarefa inicial e sua prova de aceite. Apresente três validações para revisão humana.
+
+1. **Diagnóstico.** As revisões e evidências sustentam cada bloqueio? Estão claros os limites das provas de UX e o que falta concluir nas quatro frentes?
+2. **Método.** Demonstre em uma jornada como ligar capacidade, variante, permissão, dado, efeito e prova. Verifique se o critério de conclusão evita dupla contagem.
+3. **Decisões.** Identifique apenas escolhas de segmento, política, ADR ou acesso que alterem o primeiro lote. Para cada uma, indique a recomendação, quem decide, a evidência necessária e a tarefa afetada.
+
+Classifique cada validação como **concluída**, **pendente sem bloquear** ou **impeditiva para o lote indicado**. O inventário pode começar antes da conclusão da Onda 1 e das quatro frentes. Se estiver pronto, indique por onde iniciar. Se houver bloqueio, encerre com a ação exata que o remove e o trabalho independente que pode avançar.
