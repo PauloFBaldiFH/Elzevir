@@ -28,17 +28,30 @@ no code, specification, ADR, decision document or Koha reference changes here.
 
 ## Done
 
-- Handoff file created (this commit).
+- `f147c2d`: handoff file created.
+- `2e90891`: merge of `origin/main` (`ccd97be`), which did not touch doc 03.
+- Next commit: the section "Evolution roadmap (v7.5 audit)" added to doc 03, between
+  the universal import v4 track and "Order and critical path", with a pointer under
+  the table of Phases 7 through 12. It holds the standing directives, the rules of
+  the roadmap, the order, the 169 cards (wave 1 with a "done when" per card), Phase 12
+  as interleaved items, the points of contact with the import track, and the maturity
+  milestones (severity, A1, A2, Beta B1 to B12, cutover C1 to C7, release candidate,
+  Stable S1 to S12, performance budgets, offer by segment).
+- Checks run on that text: `cargo xtask check-english`, `cargo xtask check-links` and
+  `cargo xtask check-file-size` pass.
+- Identifiers, groups, dependencies, "before code" and exit classes of the 169 cards
+  were generated from `evidencias/tabelas/itens.tsv` of the Pass 4 report, with the
+  counts per prefix asserted (28, 37, 24, 4, 20, 5, 1, 3, 4, 3, and 40 cross-cutting).
+  The milestone criteria were compared with `20-marcos-de-maturidade.md`.
 
 ## Next
 
-1. Add the section "Evolution roadmap (v7.5 audit)" to doc 03, after the universal
-   import v4 track, and a pointer from the Phase 12 row.
-2. Run `cargo xtask check-english`, `cargo xtask check-links` and `cargo xtask check-file-size`.
-3. Compare every item identifier, dependency and count against the approved
-   roadmap tables (`evidencias/tabelas/itens.tsv` of the Pass 4 report).
-4. Wait for Paulo's review. When he approves: delete this file in the last commit
-   and mark the pull request ready.
+1. Wait for Paulo's review of the pull request. It stays a draft until then, so the
+   integration workflow does not merge it.
+2. When he approves: delete this file in the last commit and mark the pull request ready.
+3. After it is on `main`: `T-DOC-01` (extended Definition of Done in `CLAUDE.md`) and
+   `T-DOC-10` (documentary coherence), each in its own pull request. No implementation
+   item starts before Paulo says so.
 
 ## Decisions
 
@@ -64,7 +77,7 @@ no code, specification, ADR, decision document or Koha reference changes here.
 
 ## Dead ends
 
-- None so far.
+- None.
 
 ## How to check
 

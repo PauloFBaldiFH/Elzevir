@@ -603,6 +603,8 @@ Order reviewed in task 6.6 and approved by Paulo on 2026-11-27 ([cutover gaps](.
 
 After Phase 12: AI assistant, WhatsApp and Telegram (the label designer became task 9.14). Out of scope (Block B of the inventory): editable MARC frameworks and item types, Zebra and Elasticsearch, loose preferences, repeated daily summaries, interlibrary loan, course reserves, stock rotation and recalls, article requests, curbside pickup and home delivery, cash register, EDIFACT, Mana KB, OPAC tags and comments, plugins and ad hoc CSS or JS, free-form SQL in reports, offline circulation, ERM, preservation, and item groups.
 
+Phase 12 is detailed as items interleaved in the evolution waves, and the work approved after Phase 11 is ordered in the [evolution roadmap](#evolution-roadmap-v75-audit) below ([Phase 12 items](#phase-12-reports-as-interleaved-items)).
+
 ### Universal import v4 track
 
 **Increment 1a approved by Paulo on 2026-11-28. Revised phase 4 order (steps 0 and 4i to 4p) approved by Paulo on 2026-12-16**, from the universal import audit (PRs #1018 to #1021). This track has its own numbering. Approval for dedicated migration of a Koha installation remains recorded in global Phase 5.
@@ -628,6 +630,462 @@ The 2026-11-28 revision adds independent authority and patron imports to the uni
 | 4p | Holdout evaluation as the phase 4 exit: freeze engine and thresholds, then import a data family no agent has seen, with every profile disabled, after approval. |
 | 5 | Advanced review and binaries in separate deliveries. Require a layout and oracle before accepting Biblioteca Fácil, PGDMP, or ISIS records. |
 | 6 | Measure scale, authorized pilot, operation, and retention. Optional AI can propose a reviewable recipe using permitted data. |
+
+### Evolution roadmap (v7.5 audit)
+
+> Status: **approved** by Paulo on 2026-12-19, with every decision of the v7.5 audit: D1 to D10 (Pass 1), E1 to E10 (Pass 2), F-01 to F-17 (Pass 3) and G-01 to G-09 (Pass 4). Basis: four audit passes over revision `4c70676093de`, run from the prompt in `tools/review-v75/`. The audit reports are written in Portuguese and stay outside the repository, beside the checkout (`../elzevir-relatorios/`, Pass 4 in `passe-4/`). They hold the full card of each item (origin, design, acceptance proof) and the traceability matrix. This section is the source of truth for order, scope, and milestones.
+
+After Phases 0 to 11, the audit found that much of what Elzevir can do is not reachable from the interface, that some controls promise what they do not do, and that the desk loses barcode scans. Pass 3 designed the answer in 183 proposals, and Pass 4 ordered them into **169 cards**: 129 product cards and 40 cross-cutting ones. Every proposal, every audit finding and every decision has a card.
+
+These **evolution waves** have their own numbering, as the import track has. They are not the interface "Wave 1" and "Wave 2" of Phase 2 and of the [interaction specification](../UI_BIBFRAME_INTERACTION_SPEC.md); item identifiers start with `W<n>-`.
+
+#### Standing product directives (Paulo, 2026-12-19)
+
+- **About 95% of Koha's functional richness is a guiding ambition** of breadth and library-science depth, in the domains within scope. It is a direction, not a coverage percentage to report. The target recorded with Phase 6 (70% to 80% of the useful functional base) stays as the record of that approval.
+- **Judge each feature case by case.** Keep its richness of rules, settings, exceptions and operational possibilities. Adapt and improve where Elzevir has a better answer, and surpass Koha where possible.
+- **Every relevant functional reduction needs a concrete technical or library-science reason**, stated in the specification and in the pull request. No impoverishment disguised as simplification or consolidation.
+- **SQLite stays the official engine.** Avoid coupling that is not needed and would hinder a possible later move to Turso. That move is not started.
+- **Three identity concepts are not negotiable** and are raised, never replaced: the multifunction top bar, the patron card as the service center, and BIBFRAME block cataloging joined by connecting lines.
+- **Interaction patterns guide every wave from the first one.** There is no finishing wave: the former wave 5 was dissolved (F-16), and what remained of it is the conformance track (`T-CONF-01`). The number 5 stays unused.
+
+#### How the roadmap works
+
+1. **An item is a vertical slice** under the seven implementation rules of `CLAUDE.md`. Starting with `T-DOC-01`, the slice also includes entry through a hub, the history of the entity, a configuration surface when there is a choice, refusals explained with their source, and glossary terms (F-02).
+2. **"Before code" comes first.** Each item lists the document pull requests, ADRs and measures that must be approved and on `main` before it starts. A decision Paulo approved is not yet a change in the repository: it reaches it through the `T-DOC` or `T-ADR` item below.
+3. **Each item declares its exit class.** N1: capability identified in code. N2: behavior proven by execution. N3: parity shown against the Koha oracle. N4: a complete journey validated by a person. No item closes at N1. Interface items stay "awaiting N4" until the validation session of their wave.
+4. **The acceptance proof is the inverted probe** wherever an audit probe proved the failure: the test that passes today while the failure exists passes afterward proving the fix.
+5. **Each item first rechecks its finding on the `main` of the day.** The audit analyzed `4c70676093de`, and `main` has moved since.
+6. **The oracle rule of `CLAUDE.md` has no exception here.** When a parity step needs the oracle and it is off, stop, report and pause.
+7. **Wave 1 is detailed below item by item.** Every later wave is detailed here, in a pull request Paulo approves, before its first item starts (the seven rules, Koha migration, pull request slices, hot files and reversal of each card).
+8. **No average of coverage makes up for a critical failure.** This holds for the exit of each wave and for every milestone.
+
+Order criteria, in this priority: (1) a failure that exposes data or denies what exists comes first; (2) a scan lost at the desk is a failure, not an improvement; (3) connect what is ready before building what is missing; (4) a component comes before what uses it; (5) one mechanism serves several deliveries; (6) money and patron blocks come before other options (D2); (7) hot files go in a chain, the rest in parallel; (8) each item is a vertical slice; (9) each item declares its exit class and answers the ten interaction questions.
+
+#### Order
+
+| Order | Stage | Subject | Cards | Milestone |
+|---|---|---|---|---|
+| 1 | **Evolution wave 1** | Trust, access, and foundations | 28 (26 items; `W1-5` runs in three links) | A1 |
+| 2 | **Evolution wave 2** | The complete desk service | 37 | A2 |
+| | `W3-01` | What does not come in the switch, said beforehand | 1 (counted in wave 3) | **Beta** |
+| | *Pilot cutover* | The pilot library switches from Koha | An operations event, not a card | On a beta |
+| 3 | **Evolution wave 3** | The catalog after the migration | 24 | Stable |
+| 3, in parallel | **Discharge** | `Q-01` | 1 | Stable |
+| 4 | **Enabler R** | Branch networks | 4 | Stable |
+| 5 | **Evolution wave 4** | Reports, OPAC, and visible operations | 20 | Stable |
+| 6 | **Enabler U** | University libraries | 5 | After stable |
+| 7 | **Evolution wave 6** | Items reopened from Block B | 3 | After stable |
+| When its condition holds | **Conditional** | `X-01` to `X-04` | 4 | Conditional |
+| No date | **Horizon** | `H-01` to `H-03` | 3 | Horizon |
+| Around everything | **Cross-cutting work** | Koha reference, preference triage, documents, ADRs, measures, sessions with people, conformance | 40 | Several |
+
+Wave 3 and enabler R both depend only on waves 1 and 2, so their order may swap if the first library after the pilot is a network (F-16, E6). No card of wave 4 depends on a card of enabler R, so the reports and visible operations of wave 4 (groups 4.1 and 4.2) may move ahead of enabler R when no network is waiting (G-04).
+
+#### Evolution wave 1: trust, access, and foundations
+
+What exists becomes reachable, truthful and safe, and the library starts changing its first policy choices on screen, with the same effect at the desk, in the OPAC and in SIP2. The wave creates no new domain capability. Seven groups: **1.0** opening (five cards; only `W1-2` follows another one, `W1-19`, in lane A), **1A.1** independent connections, **1A.2** navigation in a chain, **1B.1** policy mechanism, **1B.2** money and patron blocks, **1B.3** calendar, **1C** operations and import.
+
+| # | Group | Task | Depends on; before code | Exit class | Done when |
+|---|---|---|---|---|---|
+| `W1-17` | 1.0 | Nothing about a patron stays in the browser | `T-DOC-01` | N2 | Every response with patron data carries `Cache-Control: no-store`, decided at one point of the router by kind of route, and sign-out sends `Clear-Site-Data`. The browser script that shows the patron card through Back after sign-out no longer shows it and runs in `e2e/`. A web test walks every route marked as personal data and checks the header; a new patron route without the mark fails the test. |
+| `W1-18` | 1.0 | Staff sign-in protected | `T-DOC-01` | N2 | Counter per account and per source address, with a growing wait in place of a permanent lock. From the sixth wrong password the answer carries the wait, and the right password only enters after it. Refusals are in the audit log. The growing wait is tested with an injected clock. |
+| `W1-1` | 1.0 | Public visibility decided by the database | `T-DOC-01` | N2 | A record the staff hid disappears from the public at once on every public path: search, totals, facets, record page, public API, SRU, Z39.50 and OAI-PMH. The Pass 1 visibility probe, inverted, passes with the index pending and with the index up to date. |
+| `W1-19` | 1.0 | Focus, empty field, and no shortcut without effect | `T-DOC-01` | N2, awaiting N4 | The focus is always in a field that accepts the next scan, the field empties after every answer, and no advertised shortcut is without effect. The nine-step top bar script runs in `e2e/` with a simulated scanner (the steps that do not depend on decision F-07): no lost scan, no scan glued to the previous one. |
+| `W1-2` | 1.0 | No dead link; refusal and not-found pages | `W1-19`; `T-DOC-01` | N2 | No staff entry leads to a missing address and no module with screens shows "coming soon". The entry and permission-refusal probes, inverted: the refusal has the staff frame and names the missing permission; no entry answers 404; a confirmation sent twice answers "already done". |
+| `W1-12` | 1A.1 | Electronic resource in the OPAC, with "online access" | `T-DOC-01` | N2 | The public record shows the link to the electronic resource and treats online access as availability. The electronic-locator probe, inverted: the page shows the link, and the "available" filter finds a title that is electronic only. |
+| `W1-13` | 1A.1 | A patron who consented sees their own reading history | `W1-17`; `T-DOC-01` | N2 | With consent, the reading history shows in the OPAC account, paginated and with `no-store`. Without consent the route answers as if it did not exist. After consent is withdrawn the list is gone. |
+| `W1-3` | 1A.1 | The switch report says what will have no effect | `T-DOC-01` | N2 | The switch report separates, preference by preference and rule by rule, what was applied, what was stored without effect and what was not brought, with the reason. With a fictional set that covers the three lists, the report covers every non-default preference. |
+| `W1-4` | 1A.1 | Honest rules screen | `T-DOC-01` | N2 | The circulation rules screen shows 45 rule kinds: 38 with effect and 7 marked "stored, no effect yet"; the 12 kinds of deferred modules are hidden (38 + 7 + 12 = 57). Migrated values are kept (D3). The Pass 2 test of rule kinds without effect still passes. |
+| `W1-14` | 1A.1 | "Why?" on checkout and renewal refusals | `T-DOC-01` | N2 | Every checkout and renewal refusal states the fact, the value, the source of the rule and the next step, in both languages. First form with the existing `explain_rule`; final form after `W1-8a`, with the source stored by the command. |
+| `W1-16` | 1A.1 | Holds awaiting pickup as a work list | `T-DOC-01` | N2 | The "awaiting pickup" count of the home page opens a work list in three groups: last day today, waiting, and expired to be pulled. The groups add up to the count. The list opens only with the holds permission, and opening it is audited. |
+| `W1-20` | 1A.1 | Finding the patron | `T-DOC-01` | N2 | Scanning a card number or an ID number costs the same with one thousand or one hundred thousand patrons: indexed equalities first, substring search after. The measure kept as a bench stays under 5 ms at the three sizes. With 120 matches the list says 120 and the 51st is reachable. |
+| `W1-22` | 1A.1 | Registration at the desk | `W1-19`; `T-DOC-01` | N2 | Saving a new patron opens the patron card with the focus on checkout. An installation without a patron category leads to creating one without losing what was typed. The form warns about a possible duplicate before saving. Script in `e2e/` from registration to the first checkout. |
+| `W1-5a` | 1A.2 | Single screen registry and `check-entries` | `W1-2`; `T-DOC-01`, `T-DOC-03` | N2 | One registry declares every staff screen: route, home, permission, name in both languages, search words, shortcut and return. `cargo xtask check-entries` joins `cargo xtask ci` and fails on an orphan screen. The entry probe, inverted: every screen is reachable from navigation. A snapshot shows that no approved address changes. |
+| `W1-5b` | 1A.2 | Module pages | `W1-5a`; `T-MED-02` | N2, awaiting N4 | Every hub has a page with the same anatomy, generated from the registry; Serials and Acquisitions gain theirs. Every screen is at most two steps from its module page. Each pending count equals the list it opens and carries no patron name. |
+| `W1-5c` | 1A.2 | The ten hubs, the names, and the "Go to" palette | `W1-5b`; `T-DOC-04` | N2, awaiting N4 | Navigation has the ten approved hubs, the "Tools" hub is dissolved (F-04), the approved names are in place (D4, F-09) and no "coming soon" marker remains (F-06). `check-entries` and the new `check-terms` pass in both languages. The "Go to" palette finds any screen by name or search word. |
+| `W1-6` | 1A.2 | Renewal by barcode from the top bar | `W1-5a`; `T-DOC-01` | N3 for the rules (existing scenario); N2 for the bar; awaiting N4 | The Renewal scope of the top bar renews by item barcode through the existing renewal service, with no new rule (D5). Its refusals equal those of the patron card for the same loan, case by case. The recorded renewal scenario passes without re-recording. |
+| `W1-7` | 1A.2 | Authorities from the top bar | `W1-5b`; `T-DOC-01` | N2 | The Authorities scope of the top bar searches by the start of the name and of a variant form, with a list that the keyboard can walk. |
+| `W1-21` | 1A.2 | Keyboard of the blocks and the item grid | `W1-5a`; `T-DOC-01` | N2, awaiting N4 | In block cataloging the arrows reach the items, the advertised shortcuts do what the help says, and the item grid accepts values for the whole batch and states why a cell was refused. The block keyboard script runs in `e2e/`; six items take fewer keystrokes than the 35 measured in the audit. |
+| `W1-8a` | 1B.1 | Choice registry, single policy resolution, and the first choice: `ReturnBeforeExpiry` | `T-ADR-01`, `T-E8`, `T-DOC-01` | N3 | A choice registry with generated code; one policy resolution that desk, OPAC, API, SIP2 and the periodic run all ask, each value carrying its source; a typed `circulation_settings` row; a screen with impact preview, history and reversal. Scenario recorded on the oracle with `ReturnBeforeExpiry` at both values, after `T-E8`. The existing circulation scenarios and `koha-*` proofs pass without re-recording. A test walks the channels with a non-default value and all decide the same. |
+| `W1-15` | 1B.1 | Per-entity audit reader | `T-DOC-01` | N2 | The audit log is read on every entity (patron, item, checkout, hold, account line, authority, subscription, vendor, order, fund, staff account, profile, rule, policy choice). An exhaustive test fails when a command kind does not declare the entities it touches. An anonymized patron appears by name in no reading. |
+| `W1-9` | 1B.1 | Report branches per account, from the screen | `W1-15`; `T-DOC-01` | N2 | Granting and revoking report branches is done from the screen, explained and audited (D9). An account without the grant does not see the report of that branch. First item of Phase 12. |
+| `W1-8b` | 1B.2 | Debt ceilings | `W1-8a`; `T-E8` | N3 | The library chooses on screen the debt from which a patron may not check out, renew or place a hold, and the fine cap (Koha: `noissuescharge`, `FineNoRenewals`, `maxoutstanding`, `MaxFine`). Oracle at both values of each ceiling. The desk refuses with the new source after a change. |
+| `W1-8c` | 1B.2 | Block matrix, with the desk override permission | `W1-8b`, `W1-15`; `T-E8` | N3 for the rules; N2 for the permission | Desk confirmations and blocks become rows of one matrix (blocks, requires override, asks for confirmation, only warns), with a desk override permission apart from ordinary circulation, a mandatory reason and an audit entry (E5). The four combinations of `AllowFineOverride` and `AllFinesNeedOverride` give on the oracle the same eight decisions; `OverduesBlockRenewing` at its three values. The server refuses an override from an account without the permission. |
+| `W1-8d` | 1B.3 | "Closed days count" as one question | `W1-8c`; `T-E8` | N3 | Four preferences become one question with boxes (Koha: `finesCalendar`, `SuspensionsCalendar`, `OverdueNoticeCalendar`, `ChargeFinesOnClosedDays`), with `FinesIncludeGracePeriod` and `CumulativeRestrictionPeriods` beside it. The 16 combinations of the question pass against the oracle, and both values of the two neighbors. |
+| `W1-10` | 1C | A `mysqldump` file with default session lines enters without manual editing | `T-DOC-01`, import step 0 | N2 | The structural inventory reads the default `mysqldump` session lines it refuses today, and the counts per table match the answer key. The existing import tests still pass. Needs step 0 of the import track first. |
+| `W1-10-E` | 1C | Study: orphan references as graded evidence | `W1-10` | N2 (study); the decision is Paulo's | A study, not code: the text of an ADR (orphan references as graded evidence, always for human review), with alternatives and thresholds fixed before the new data family is seen, and the protocol of a blind evaluation with the answer key kept apart (D6). |
+| `W1-11` | 1C | Recovery rehearsal; restore reports the previous copy | `T-DOC-01` | N2, on Paulo's machine | The journey "back up, lose, restore, serve again" is rehearsed as a native service on Paulo's machine, with measured times. Restore tells the operator that the previous copy of the database exists and where it is; removing it requires confirmation and is audited (D8). |
+
+Six of the nine reusable components of the design are born here: the screen registry (`W1-5a`), the per-entity audit reader (`W1-15`), the single policy resolution and the choice registry (`W1-8a`), the reading ports between domains (`W1-5b`) and the glossary as data (`W1-5c`). The "operate by barcode" field starts with its rules in `W1-19` and gets its complete form in wave 2.
+
+**Lanes.** Cards of one lane go in sequence because they touch the same files; lanes run in parallel. Start with three lanes and grow to five when integration allows (G-08). Only lane B creates database migrations, and never two at a time.
+
+| Lane | Subject | Cards, in order |
+|---|---|---|
+| A | Top bar, navigation, and keyboard | `W1-19`, `W1-2`, `W1-5a`, `W1-5b`, `W1-5c`, `W1-6`, `W1-7`, `W1-21` |
+| B | Policy, store, and audit | `W1-18`, `W1-15`, `W1-9`; `T-E8`, then `W1-8a`, `W1-8b`, `W1-8c`, `W1-8d` |
+| C | OPAC and the patron boundary | `W1-17`, `W1-1`, `W1-12`, `W1-13` |
+| D | Desk and patrons | `W1-20`, `W1-22`, `W1-16`, `W1-4`, `W1-14`, `W1-3` |
+| E | Operations and import | `W1-10`, `W1-10-E`, `W1-11` |
+
+Start: `T-DOC-01` and `T-DOC-10` first; then, in parallel, `T-E8`, step 0 of the import track and the five cards of group 1.0. `W1-8a` begins with its two slices that record nothing on the oracle and records its scenario only after `T-E8`.
+
+Left for later on purpose, so that no session widens an item: the first scan in the top bar already executing (`W2-01`), patron search by rare name with a text index (`W2-08`), batch renewal (`W2-17`), the seven legitimate rule kinds gaining effect (`W2-20`, `W2-22`, `W2-33`), batch work on the holds list (`W2-22`), the complete OPAC account (`W2-26`), the remaining choice groups (`W2-28`), record merging (`W3-04`) and the health screen (`W4-05`).
+
+Done when: milestone A1 below.
+
+#### Evolution wave 2: the complete desk service
+
+The whole working day of the pilot library. The top bar operates in place, with the first scan already executing (F-07) and the active branch of the session. The patron card becomes the service center, in three zones, with sections, keyboard and the service in progress (F-05). Groups: **2.1** base, **2.2** what the desk still lacks, **2.3** rules, patrons and notices, **2.4** closing, **2.P** preparations for university libraries.
+
+| # | Group | Task | Depends on | Before code | Exit class |
+|---|---|---|---|---|---|
+| `W2-01` | 2.1 | The top bar operates in place, with a result strip | `W1-19`, `W1-6` | `T-DOC-05` | N2, awaiting N4 |
+| `W2-02` | 2.1 | Active branch of the session and context always visible | `W2-01`, `W1-5b`, `W1-15` | `T-DOC-05` | N2 |
+| `W2-03` | 2.1 | The patron card in three zones, with the Status list | `W1-8c`, `W1-14` | `T-MED-03` | N2, awaiting N4 |
+| `W2-04` | 2.1 | Card sections, keyboard, and what the connecting lines say | `W2-03`, `W1-15` | — | N2, awaiting N4 |
+| `W2-05` | 2.1 | Service in progress and return to context | `W2-03`, `W1-17` | `T-DOC-06` | N2, awaiting N4 |
+| `W2-06` | 2.1 | Permissions by verb, domain, and reach | `W1-8c` | `T-DOC-07` | N2 |
+| `W2-07` | 2.1 | Operations that can repeat without harm | `W1-2` | — | N2 |
+| `W2-08` | 2.1 | Patron search by name, with its own text index | `W1-20` | — | N2 |
+| `W2-09` | 2.1 | Personal data marked at the source; projections declared by the owner | `W1-17`, `W1-5a` | `T-DOC-13` | N2 |
+| `W2-10` | 2.1 | Navigation that follows the work | `W2-01`, `W1-5c` | — | N2 |
+| `W2-11` | 2.2 | Manual patron restriction | `W2-03`, `W2-06` | — | N2 |
+| `W2-12` | 2.2 | The account always present, with manual charges and credits | `W2-06`, `W2-04` | `T-E8` | N3 for the balance; N2 for the permissions |
+| `W2-13` | 2.2 | Receiving payment, with the payment type | `W2-12`, `W2-07` | `T-DOC-08` | N2 |
+| `W2-14` | 2.2 | Check-in with a stated date, and the book drop | `W2-02`, `W2-01` | `T-E8` | N3 |
+| `W2-15` | 2.2 | What check-in finds, said on the same line | `W2-14` | — | N2 |
+| `W2-16` | 2.2 | The due date shows beforehand, and can be chosen | `W1-8c`, `W2-04` | `T-E8` | N3 |
+| `W2-17` | 2.2 | Renewing in batch and with override; the same refusals on every surface | `W2-04`, `W1-6`, `W1-8c` | — | N2 (the rules already have a recorded scenario) |
+| `W2-18` | 2.2 | Several barcodes at once | `W2-01`, `W2-07` | — | N2 |
+| `W2-19` | 2.2 | Overdue items with the patron, behind a permission; account and hold projections | `W2-09`, `W2-06`, `W1-9` | — | N2 |
+| `W2-20` | 2.3 | Holding what is on the shelf and the right volume; rules that start to decide | `W1-4`, `W1-8a` | `T-E8` | N3 |
+| `W2-21` | 2.3 | The queue of a title, visible and adjustable | `W2-04`, `W2-06` | — | N2 |
+| `W2-22` | 2.3 | Holds: reminder, cancellation request, slips, and batch work | `W1-16`, `W2-01`, `W2-20` | `T-E8` | N3 for the cancellation request; N2 for the rest |
+| `W2-23` | 2.3 | Working with many patrons | `W2-06` | `T-MED-01` | N2 |
+| `W2-24` | 2.3 | Enrollment cycle, entries waiting for staff, messages, and the library's own form | `W1-8a`, `W1-5b` | — | N2 |
+| `W2-25` | 2.3 | Notice center, missing notices, and texts | `W1-5b`, `W1-15` | — | N2 |
+| `W2-26` | 2.3 | The complete OPAC account and the "Privacy" page | `W1-13`, `W1-15`, `W2-09` | — | N2 |
+| `W2-27` | 2.3 | Deleting and anonymizing | `W2-06` | — | N2 |
+| `W2-28` | 2.3 | The remaining choice groups and the remaining rows of the matrix | `W1-8d`, `W2-11` | `T-E8` | N3 where there is parity; N2 elsewhere |
+| `W2-29` | 2.3 | In-house use, age, and the previous-checkout check | `W2-28` | — | N2 |
+| `W2-30` | 2.3 | SIP2: "renew all" and the restriction reflected | `W2-11`, `W2-17` | `T-E8` | N3 |
+| `W2-31` | 2.3 | The see reference reaches the public | `W1-7` | — | N2 |
+| `W2-32` | 2.3 | The suspension explained | `W1-14`, `W1-8d` | — | N2 |
+| `W2-33` | 2.4 | Fees as policy | `W2-12`, `W2-20` | `T-ADR-03`, `T-E8` | N3 |
+| `W2-34` | 2.4 | What went out in this service, and undoing a mistake | `W2-03` | `T-ADR-04` | N2, with a recorded deviation |
+| `W2-35` | 2.4 | On-the-spot authorization by a supervisor | `W1-8c`, `W1-18` | — | N2 |
+| `W2-36` | 2.P | Identity port | `W1-18` | — | N2 |
+| `W2-37` | 2.P | Opening hours in the calendar and the patron's external identifier | `W1-8d` | — | N2 |
+
+The queue of a title (`W2-21`) is born here with entry from the patron card and from the Circulation hub; the entry from the catalog block arrives with `W3-08`. Done when: milestone A2 below.
+
+#### Evolution wave 3: the catalog after the migration
+
+What a library needs right after it switches, and block cataloging raised: deleting with a bin, undo, merging, batch changes, undoing an import, the complete keyboard of the blocks, the complete form in Portuguese beside the ontology term, the missing relationships between Works, authorities, quality, inventory, and Serials and Acquisitions with the material in hand. Groups: **3.0** what does not come, **3.1** hygiene, **3.2** blocks and connecting lines, **3.3** relationships, authorities and search, **3.4** quality, **3.5** where the desk touches the catalog, **3.6** Serials and Acquisitions. Groups 3.1 to 3.3 run in parallel, then 3.4 to 3.6.
+
+| # | Group | Task | Depends on | Before code | Exit class |
+|---|---|---|---|---|---|
+| `W3-01` | 3.0 | What does not come in the switch, said beforehand | `W1-3` | — | N2 |
+| `W3-02` | 3.1 | Deleting, with a bin and restoration | `W1-1`, `W1-15` | `T-ADR-05` | N2 |
+| `W3-03` | 3.1 | Undo, at three levels | `W3-02` | `T-ADR-05` | N2 |
+| `W3-04` | 3.1 | Merging duplicate records | `W3-03` | `T-ADR-05`, `T-MED-01` | N2 |
+| `W3-05` | 3.1 | Changing many records at once | `W2-23`, `W3-03` | `T-MED-01` | N2 |
+| `W3-06` | 3.1 | Undoing an imported batch | `W3-02`, `W3-05` | `T-MED-01` | N2 |
+| `W3-07` | 3.2 | Complete keyboard, with navigable relationships and the role on the connecting line | `W1-21` | — | N2, awaiting N4 |
+| `W3-08` | 3.2 | Authority impact preview; the block shows what is not its own | `W3-07`, `W2-21` | — | N2 |
+| `W3-09` | 3.2 | The complete form in Portuguese, with the ontology term beside it | `W1-5c` | — | N2, awaiting N4 |
+| `W3-10` | 3.2 | The item grid for repetitive work; serial processing | `W1-21`, `W2-01` | — | N2, awaiting N4 |
+| `W3-11` | 3.3 | The relationships between Works that are missing | `W3-07` | — | N2 (MARC export is a parity area: round trip) |
+| `W3-12` | 3.3 | The authority file leaves the system | — | `T-E8` | N3 |
+| `W3-13` | 3.3 | Authority with a network identity, hygiene as routine, and the house vocabulary | `W3-12` | — | N2 |
+| `W3-14` | 3.3 | Sorting without the initial article | — | — | N2 |
+| `W3-15` | 3.4 | Minimum quality defined by the library, and the cataloger's queue | `W1-5b` | — | N2 |
+| `W3-16` | 3.4 | Visibility by rule | `W1-1` | — | N2 |
+| `W3-17` | 3.4 | Inventory with the scanner at the shelf; items as a list | `W2-01` | — | N2, awaiting N4 |
+| `W3-18` | 3.5 | Barcode that is not in the collection: minimal record at the desk | `W3-15`, `W2-03` | — | N2 |
+| `W3-19` | 3.5 | Lost, found, and "I already returned it" | `W3-17`, `W2-12` | — | N2 |
+| `W3-20` | 3.6 | "Arrived today": receiving with the issue in hand | `W2-01` | — | N2, awaiting N4 |
+| `W3-21` | 3.6 | The subscription as a panel; several subscriptions at once | `W2-23`, `W1-5b` | — | N2 |
+| `W3-22` | 3.6 | The order line uses what the catalog already knows; receiving with the book in hand | `W2-01`, `W3-15` | — | N2 |
+| `W3-23` | 3.6 | Acquisition without purchase: gift and exchange | `W3-22` | — | N2 |
+| `W3-24` | 3.6 | Closing the loop with the requester; the same language in the other modules | `W3-22`, `W3-07` | — | N2 |
+
+`W3-01` is required by the Beta: it must exist before the pilot cutover, and may be done at the end of wave 2. Done when: the 24 cards are on `main` at their exit class and session `T-N4-3` was held.
+
+#### Enabler R: branch networks
+
+What a network needs beyond what the pilot uses (E6). Its first part, the active branch, comes earlier in `W1-9` and `W2-02`.
+
+| # | Task | Depends on | Before code | Exit class |
+|---|---|---|---|---|
+| `R-02` | Staff reach by branch | `W2-06`, `W2-02` | — | N2 |
+| `R-03` | Which branch supplies the rule | `W1-8a`, `W2-28` | `T-E8` | N3 |
+| `R-04` | Holds and transit in a network: designation, shipment, and receipt | `R-03`, `W2-22` | `T-ADR-06` | N2 (the hold queue is a parity area: existing scenarios keep passing; designation is a deviation recorded in the ADR) |
+| `R-05` | The voice of each branch, coordination, and the network collection | `R-02`, `R-04` | — | N2, awaiting N4 |
+
+Done when: the acceptance journey passes with three fictional branches and session `T-N4-R` was held. From then on the "branch network" segment is declared served.
+
+#### Evolution wave 4: reports, OPAC, and visible operations
+
+What management, the public and whoever looks after the system see. Groups: **4.1** reports (Phase 12), **4.2** visible operations, **4.3** OPAC, **4.4** closing Acquisitions and Serials, **4.5** protocols, **4.6** unified Administration, segment profiles and suggestions in the top bar. The six groups run in parallel.
+
+| # | Group | Task | Depends on | Before code | Exit class |
+|---|---|---|---|---|---|
+| `W4-01` | 4.1 | One projection per domain; from the total to the list | `W2-19`, `W2-09` | — | N2 |
+| `W4-02` | 4.1 | Scheduling and sending | `W4-01`, `W4-06` | — | N2 |
+| `W4-03` | 4.1 | The reports a Brazilian library has to deliver; what the library used in Koha | `W4-01`, `W3-01` | — | N2 |
+| `W4-04` | 4.1 | The manager's page | `W4-01` | — | N2, awaiting N4 |
+| `W4-05` | 4.2 | The system shows its own health, and degrades without stopping the desk | `W1-5b`, `W2-25`, `W1-11` | — | N2 |
+| `W4-06` | 4.2 | Tasks in view | `W2-25` | — | N2 |
+| `W4-07` | 4.2 | Updating without surprise | `W1-5a`, `W1-8a` | — | N2 |
+| `W4-08` | 4.2 | Each person's interface | `W2-10` | — | N2 |
+| `W4-09` | 4.3 | What the public searched for and did not find | `W1-5c` | — | N2 |
+| `W4-10` | 4.3 | Language per visitor | `W3-09` | — | N2 |
+| `W4-11` | 4.3 | Ready citation, showcases, being found, and the patron reports an error | `W4-09`, `W3-15` | — | N2, awaiting N4 |
+| `W4-12` | 4.3 | One box, three ways to find | `W4-08` | — | N2 |
+| `W4-13` | 4.3 | The public record with the whole family; hold on the Work | `W2-20`, `W3-11` | `T-ADR-07` | N2, with a recorded deviation |
+| `W4-14` | 4.4 | The public-sector purchasing process; the fund in view | `W3-22` | — | N2 |
+| `W4-15` | 4.4 | Closing Serials and Acquisitions | `W3-21`, `W3-24`, `W4-01` | — | N2 |
+| `W4-16` | 4.5 | SIP2 complete and manageable | `W2-30`, `W2-13`, `W2-33` | `T-E8` | N3 |
+| `W4-17` | 4.5 | OAI-PMH with sets and with BIBFRAME | `W3-16` | — | N2 |
+| `W4-18` | 4.6 | Unified Administration, complete | `W2-28` | — | N2 |
+| `W4-19` | 4.6 | Segment profiles, applicable at any time | `W4-18` | — | N2 |
+| `W4-20` | 4.6 | Suggestions while typing, in the top bar | `W2-01`, `W1-7` | `T-MED-04` | N2 |
+
+Done when: the 20 cards are on `main` at their exit class and session `T-N4-4` was held. This is the last scope condition of the stable version.
+
+#### Enabler U: university libraries
+
+Prepared since wave 2 (`W2-36`, `W2-37`), delivered after the stable version.
+
+| # | Task | Depends on | Before code | Exit class |
+|---|---|---|---|---|
+| `U-01` | Institutional identity | `W2-36` | `T-ADR-08` | N2 |
+| `U-02` | Second factor | `U-01`, `W1-18` | — | N2 |
+| `U-03` | Hourly loans and opening hours | `W2-37`, `W2-28` | `T-E8` | N3 |
+| `U-04` | System account and staff API | `U-01`, `R-02` | `T-DOC-09` | N2 |
+| `U-05` | Repository for academic output | `W4-17`, `U-01` | — | N2, awaiting N4 |
+
+#### Discharge and evolution wave 6: items reopened from Block B
+
+Discharge was reopened by Paulo (E9) in two kinds, "on the date" and "closing" (F-15). It depends only on wave 2, runs in parallel with wave 3 and belongs to the scope of the stable version. Wave 6 reopens three more Block B items; each needs its ADR and the Block B change of `T-DOC-12`, which Paulo decides when the wave approaches.
+
+| # | Task | Depends on | Before code | Exit class |
+|---|---|---|---|---|
+| `Q-01` | Discharge: two statements, one verification | `W2-03`, `W2-11`, `W2-23` | `T-DOC-11`, `T-E8` | N3 for the part shared with Koha; N2 for the rest |
+| `W6-01` | Course reserves and reading lists by course | `W2-28`, `W3-05` | `T-ADR-09`, `T-DOC-12`, `T-E8` | N3 for the migration; N2 for the rest |
+| `W6-02` | Offline circulation by file | `W2-14`, `W2-16`, `W1-8c` | `T-ADR-12`, `T-DOC-12` | N2 |
+| `W6-03` | Interlibrary loan | `W2-12`, `W3-16` | `T-ADR-10`, `T-DOC-12` | N2 |
+
+#### Conditional and horizon items
+
+Conditional items have a place and start only when an outside condition holds: the ADR Paulo may or may not want (`X-01`), a legal review about data of minors (`X-02`), low priority (`X-03`), and sample databases without personal data (`X-04`). Horizon items are kept so they are not lost; they have no date.
+
+| # | Task | Depends on | Before code | Exit class |
+|---|---|---|---|---|
+| `X-01` | Chaining the audit trail | `W1-15` | `T-ADR-11` | N2 |
+| `X-02` | Minors and guardians | `W2-26` | — | N2 |
+| `X-03` | Z39.50 and SRU: what remains | `W3-12` | `T-E8` | N3 |
+| `X-04` | Brazilian source systems: PHL, Biblioteca Fácil, and ISIS | — | import step 5 | N2 |
+| `H-01` | Recall and item booking | `U-03` | — | N3 |
+| `H-02` | Self-service in the browser | `W2-01` | — | N2 |
+| `H-03` | Offline circulation inside the desktop application | `W6-02` | — | N2 |
+
+#### Cross-cutting work
+
+Two separate works Paulo approved (D7, E8, E10). Neither was started during the audit.
+
+| # | Work | Depends on | Needed before | Milestone |
+|---|---|---|---|---|
+| `T-E8` | Align the Koha reference with the oracle (26.05.05 to 26.05.06) | — | The first new recording on the oracle (`W1-8a`) and every parity item after it | A1 |
+| `T-E10` | Full review of the Koha preference triage | `T-E8` | The release candidate | Stable |
+
+Document pull requests that come before code. Each carries a decision into the document it changes.
+
+| # | Work | Depends on | Needed before | Milestone |
+|---|---|---|---|---|
+| `T-DOC-01` | Extended Definition of Done, in `CLAUDE.md` | — | Every item, starting with the first of wave 1 | A1 |
+| `T-DOC-02` | The evolution roadmap enters doc 03 (this section) | — | Every wave item | A1 |
+| `T-DOC-03` | The twelve interaction patterns and the keyboard grammar, in the interaction specification | `T-DOC-01` | `W1-5a`, `T-DOC-04`, `T-DOC-05`, `T-DOC-06` | A1 |
+| `T-DOC-04` | The ten hubs and the end of "coming soon", in the interaction specification, §22 | `T-DOC-03` | `W1-5c` | A1 |
+| `T-DOC-05` | The first scan executes; active branch of the session (interaction specification, §22.2) | `T-DOC-03` | `W2-01`, `W2-02` | A2 |
+| `T-DOC-06` | "Service in progress" pointer (interaction specification, §24.4, item 2) | `T-DOC-03` | `W2-05` | A2 |
+| `T-DOC-07` | Permissions by verb, domain, and reach, in the staff profiles specification | — | `W2-06` | A2 |
+| `T-DOC-08` | Block B: reopen only the payment type | — | `W2-13` | A2 |
+| `T-DOC-09` | Reach of the staff API, in the API specification | — | `U-04` | After stable |
+| `T-DOC-10` | Documentary coherence: what the specifications say does not exist, and does | — | No item waits for it; it keeps a new session from starting on a wrong state | A1 |
+| `T-DOC-11` | Block B: reopen discharge, in two kinds | — | `Q-01` | Stable |
+| `T-DOC-12` | Block B: reopen course reserves, offline circulation, and interlibrary loan | `T-ADR-09`, `T-ADR-10`, `T-ADR-12` | `W6-01`, `W6-02`, `W6-03` | After stable |
+| `T-DOC-13` | The integration rules between domains, in doc 05 | `T-DOC-01` | `W2-09` | A1 |
+
+ADRs, each before the code of the item that waits for it. They take the next free number when written.
+
+| # | Work | Depends on | Needed before | Milestone |
+|---|---|---|---|---|
+| `T-ADR-01` | Single policy resolution and choice registry | — | `W1-8a` | A1 |
+| `T-ADR-02` | Graded evidence in import | `W1-10-E` | Step 4p of the import track | A1 |
+| `T-ADR-03` | Fee as circulation policy | — | `W2-33` | A2 |
+| `T-ADR-04` | Voiding a checkout | — | `W2-34` | A2 |
+| `T-ADR-05` | Undo and record merging | — | `W3-02`, `W3-03`, `W3-04` | Stable |
+| `T-ADR-06` | Hold designation by branch | — | `R-04` | Stable |
+| `T-ADR-07` | Hold at the Work level | — | `W4-13` | Stable |
+| `T-ADR-08` | Institutional identity | — | `U-01` | After stable |
+| `T-ADR-09` | Course reserves | — | `W6-01`, `T-DOC-12` | After stable |
+| `T-ADR-10` | Interlibrary loan | — | `W6-03`, `T-DOC-12` | After stable |
+| `T-ADR-11` | Chaining the audit trail (only if Paulo wants the feature) | `W1-15` | `X-01` | Conditional |
+| `T-ADR-12` | Offline circulation by file | — | `W6-02`, `T-DOC-12` | After stable |
+
+Measures that work as gates. The three the audit left open (`T-MED-01` to `T-MED-03`) are the first step of the item that depends on each one, measured on the code of the day and kept as benches (G-07).
+
+| # | Work | Depends on | Needed before | Milestone |
+|---|---|---|---|---|
+| `T-MED-01` | Writer queue with a long transaction in progress | — | `W2-23`, `W3-04`, `W3-05`, `W3-06` | A2 |
+| `T-MED-02` | Home page and module page with 100,000 open loans | — | `W1-5b` | A1 |
+| `T-MED-03` | Why the patron card grows with the database | — | `W2-03` | A2 |
+| `T-MED-04` | Authority index with suggestions on every keystroke | `W1-7` | `W4-20` | Stable |
+| `T-MED-05` | Volume and platforms the audit did not cover | — | The stable version | Stable |
+
+Validation sessions with people (class N4): at least one desk librarian and one cataloger, a real barcode scanner, both languages, keyboard and screen reader. The next wave does not wait for the session; the milestones do.
+
+| # | Session | After | Milestone |
+|---|---|---|---|
+| `T-N4-1` | Wave 1 session: top bar, patron, navigation, and debt ceiling | `W1-19`, `W1-5c`, `W1-6`, `W1-21`, `W1-8b`, `W1-20`, `W1-22` | A1 |
+| `T-N4-2` | Wave 2 session: the complete desk service | `W2-01`, `W2-03`, `W2-13`, `W2-14`, `W2-17`, `W2-26` | Beta |
+| `T-N4-3` | Wave 3 session: cataloging after the migration | `W3-02`, `W3-04`, `W3-05`, `W3-09`, `W3-17`, `W3-20` | Stable |
+| `T-N4-R` | Enabler R session: a network of three branches | `R-05` | Stable |
+| `T-N4-4` | Wave 4 session: management, OPAC, and operations | `W4-04`, `W4-05`, `W4-07`, `W4-11` | Stable |
+| `T-N4-U` | Enabler U session: a university library | `U-05` | After stable |
+| `T-N4-6` | Wave 6 session: course reserves, offline circulation, and interlibrary loan | `W6-03` | After stable |
+
+Conformance track, in place of the former wave 5: screens no wave touched are listed from the screen registry and brought to the patterns in small batches.
+
+| # | Work | Depends on | Needed before | Milestone |
+|---|---|---|---|---|
+| `T-CONF-01` | Bring to the patterns the screens no wave touched | `W1-5a` | The release candidate | Stable |
+
+#### Phase 12 (Reports) as interleaved items
+
+Phase 12 is detailed as items interleaved in the waves, not as a block after them (G-05): a report is only good when the projection it reads exists, and the projections are born in the waves that create the data. The report studio already on `main` delivers part of it, and the items start from it.
+
+| Part of Phase 12 | Item | Wave |
+|---|---|---|
+| Who may see the report of which branch (D9) | `W1-9` | 1 |
+| Overdue items, with what collection needs; account and hold projections | `W2-19` | 2 |
+| Block reports: the remaining projections; from the total to the list | `W4-01` | 4 |
+| Scheduling and sending | `W4-02` | 4 |
+| Lost items and census: the reports a Brazilian library has to deliver; what the library used in Koha | `W4-03` | 4 |
+| The manager's page | `W4-04` | 4 |
+
+#### Points of contact with the universal import v4 track and the fronts in progress
+
+The import track keeps its own numbering and runs as a parallel lane beside waves 1 to 3 (G-06):
+
+| Point of contact | Rule |
+|---|---|
+| Step 0 (B-01, B-03, B-04) | At the opening of wave 1, with group 1.0 and before `W1-10`: these are permission and exposure failures, the first order criterion |
+| `W1-10`, `W1-10-E` and `T-ADR-02` | Before step 4p, the blind evaluation that closes phase 4 (D6) |
+| Step 4m (lineage of an import) | Before `W3-06` (undoing an imported batch) |
+| Step 4n, patrons | After `W2-09` (personal data marked at the source) |
+| Steps 5 and 6 | Step 5 after 4p, where `X-04` enters; step 6 with the Beta and the pilot cutover |
+
+The terminal panel and the AI assistant keep their own lanes outside the waves. The panel touches `W1-11` (restore through the same administrative channel) and `W4-05` (the health screen shows the librarian what the panel already shows the administrator). The assistant touches `W1-1` (guided search opens the OPAC search and inherits its visibility rule) and `W3-10` (serial processing uses the draft sources).
+
+#### Product maturity milestones
+
+Three questions are kept apart. **Maturity** is the state of the product, answered by the criteria below. **Cutover** is whether one library may switch now, answered by the rehearsal on its own data and by Paulo. **Offer by segment** is for which kind of library the product declares itself ready. The pilot library switches on a **beta**: the stable version needs real production, which only exists after the cutover. Every number below is a starting point that Paulo may adjust to the pilot (G-02).
+
+**Severity.** The scale holds for audit findings, failures found in a session with people and failures reported from production. Whoever finds a failure classifies it; only Paulo downgrades it. A P0 or P1 stops holding a milestone only through a fix with proof or a written and justified downgrade. A failure in a required parity area is at least P1 until it is fixed or recorded as an approved deviation in `docs/known-deviations.md`.
+
+| Severity | Definition |
+|---|---|
+| P0 | Loses or corrupts data; exposes personal data; computes money wrongly; stops the desk; prevents recovery |
+| P1 | A daily function is wrong, unreachable or refused with no workaround; an unapproved divergence in a required parity area; a scan lost at the desk; a control that promises and does not act on money or patron blocks |
+| P2 | A function is wrong or missing with an acceptable workaround; slowness beyond the budget that does not stop work; text that misleads |
+| P3 | Finish: alignment, wording, order, a missing shortcut where the mouse works |
+
+**Milestones.** A1 and A2 are internal; Beta and Stable change what is promised to a library. Version numbers follow G-03.
+
+| Milestone | Meaning | Content | Version |
+|---|---|---|---|
+| Alpha (today) | Being built; nothing is promised to a library | Phases 0 to 11 | `0.1.0-alpha.N` |
+| **A1** | What exists can be reached, does not lie and does not expose | Wave 1 and `T-E8` | `0.1.0-alpha.N`, with a milestone note |
+| **A2** | The working day of the pilot is whole in the product | Wave 2 | `0.1.0-alpha.N`, with a milestone note |
+| **Beta** | A real library may switch, with the project beside it | A2, `W3-01` and criteria B1 to B12 | `1.0.0-beta.N` |
+| **Release candidate** | The scope of the stable version is closed; only fixes enter | Waves 3, R and 4, `Q-01`, `T-E10`, `T-CONF-01` | `1.0.0-rc.N` |
+| **Stable** | Any library of the declared segments may adopt on its own | Criteria S1 to S12 | `1.0.0` |
+| After stable | New segments and the Block B items reopened | Enabler U, wave 6, conditional items | `1.x` |
+
+**A1.** (1) The 26 items of wave 1 are on `main` at their exit class. (2) The audit probes the wave fixes run inverted in CI. (3) No P0 finding of the audit is open. (4) `T-E8` is closed: the Koha reference and the oracle are on the same version, and the recorded scenarios were recorded again or checked. (5) The screen registry exists and `check-entries` fails for a page route without home, permission, name in both languages and return. (6) The choice registry and the single policy resolution exist, with the first choice wired at the desk, in the OPAC and in SIP2. (7) `T-DOC-01` to `T-DOC-04`, `T-DOC-10` and `T-ADR-01` are on `main`. (8) Session `T-N4-1` was held or has a date, and the exit report lists what still awaits N4. Performance at volume and the functional completeness of the desk are not A1 criteria: they enter with the Beta and with A2.
+
+**A2.** (1) The 37 items of wave 2 are on `main` at their exit class. (2) The whole top bar and patron card scripts run in `e2e/` with no lost scan and with the focus in the right field after each operation. (3) The permission split of `W2-06` took access from nobody: a comparison of allowed routes per profile, before and after, shows no loss. (4) Every parity item of the wave has a scenario recorded on the aligned reference. (5) No circulation rule kind shows as active without deciding: each of the 45 visible kinds either decides or is marked "stored, no effect yet" with the condition for taking it up again. (6) The performance budgets below hold on the benches, with a synthetic base of 100,000 patrons. (7) No P0 or P1 finding of the audit is open in circulation, patrons, accounts and notices. (8) Session `T-N4-2` has a date.
+
+**Beta.**
+
+| # | Criterion |
+|---|---|
+| B1 | Scope: milestones A1 and A2, and `W3-01` on `main` |
+| B2 | Zero P0 and zero P1 open, from any origin; every open P2 has a written workaround |
+| B3 | Every scenario suite of the required parity areas passes against the aligned reference; `cargo xtask check-deviations` passes; every deviation has a recorded approval |
+| B4 | Sessions `T-N4-1` and `T-N4-2` were held; no daily journey of the pilot ends "not completed"; every P0 or P1 found in them was fixed and checked again |
+| B5 | The recovery rehearsal (`W1-11`) ran on a real machine: backup, simulated loss, restore and integrity check, and the restore reported where the previous copy is. The time and the maximum loss were measured and written down |
+| B6 | The performance budgets hold at the scale of the pilot, including the desk at real volume (gap G11 of [gaps.md](../specs/migration/gaps.md)) |
+| B7 | Security and privacy: `W1-17`, `W1-18`, `W1-1`, `W2-06`, `W2-09`, `W2-26` and `W2-27` on `main` and proven; `cargo deny check` passes; no secret or personal data in logs, reports or diagnostic copies |
+| B8 | The Phase 6 rehearsal was run again on the beta candidate, with a current copy of production, on Paulo's machine: `switch-from-koha` end to end with no manual step; `verify-koha` with zero unexplained difference; `parity-koha`, `desk-day`, `pull-koha`, `due-notices-koha` and `auto-renew-koha` equal or with a listed cause; the production count of task 11.0; gaps G1 to G11 closed with proof or accepted in writing; the three-list preference report (`W1-3`) read and accepted |
+| B9 | Operations: clean installation from the published installer on Linux and Windows; an update from one version to the next without intervention, with the database migration applied and the service back; scheduled backup running; the state of the writer, the index and the effect queue in view |
+| B10 | The checks of "Before opening a PR" pass on `main`; `check-entries` and `check-terms` exist and pass; the `e2e/` scripts of waves 1 and 2 run in CI; no test disabled or ignored to pass |
+| B11 | Written commitment to data: from the beta on, every schema change migrates automatically from any earlier beta, no update requires importing again, and a backup of one beta restores on the next; an update test from the first beta runs in CI |
+| B12 | The daily journeys of the pilot are completed with the keyboard alone and with a screen reader; `cargo xtask check-fluent` passes; none of those screens shows English text in pt-BR |
+
+**Pilot cutover.** A beta says the product is ready for a switch; the cutover is the switch of one library and has its own criteria. (C1) The product is in Beta. (C2) The rehearsal of B8 used a copy taken at most two weeks before the date. (C3) The "what does not come" report (`W3-01`) and the preference report were read with the library's staff, and each loss was accepted or has a date. (C4) A written way back: for how many days production Koha stays intact and read-only, which signal triggers the return, what is lost by returning and how to apply it again. Elzevir never writes to Koha. (C5) The desk staff did session `T-N4-2` or an equivalent one. (C6) A direct channel with the project for the first two weeks, and a daily backup that is checked. (C7) The date is chosen by Paulo and the library, outside a peak period.
+
+**Release candidate.** From the first release candidate on, only fixes enter; a new item goes to `1.x`. (RC-1) Waves 3, R and 4 and `Q-01` are on `main`. (RC-2) `T-E10` is closed: every Koha preference ended as a choice, a declared fixed value, deferred with its condition, or out by architecture, and `cargo xtask check-sysprefs` passes. (RC-3) `T-CONF-01` is at 100%: every screen of the registry answers the ten interaction questions. (RC-4) Zero P0 and zero P1 open. (RC-5) The update from beta to release candidate runs without intervention on the pilot's installation.
+
+**Stable.**
+
+| # | Criterion |
+|---|---|
+| S1 | Scope: waves 1, 2, 3, R and 4 and discharge (`Q-01`) complete; RC-1 to RC-5 met |
+| S2 | With `T-E10` closed, the rate of functional richness against Koha is published with its method: how many preferences and functions of the applicable set have an equivalent, how many are a declared fixed value and how many are out by architecture. The rate is read against the guiding ambition above and replaces no other criterion |
+| S3 | Zero P0 and zero P1 open; every open P2 is listed in the release notes with its workaround |
+| S4 | Parity as in B3, and every open deviation has an owner and a destination: fixed in `1.x`, or kept for good with the reason |
+| S5 | The pilot has run in production for at least 8 weeks on a beta or a release candidate, covering a month-end; no P0 in the last 4 weeks; no P1 open; no data loss in the whole period |
+| S6 | A restore exercise from a real backup of the pilot, on a separate machine, with the time to return and the maximum loss measured and published |
+| S7 | Every journey of the declared segments is in N4, validated by at least three people per segment who did not take part in development; sessions `T-N4-1`, `T-N4-2`, `T-N4-3`, `T-N4-R` and `T-N4-4` were held |
+| S8 | A second library, or a clean installation by someone outside the project, went from the installer to the first checkout with the published documentation alone |
+| S9 | `T-MED-05` done: the budgets hold at the largest declared scale, on Linux and Windows, on the published architectures |
+| S10 | A security review aimed at the boundaries (session, permissions, patron boundary, external input limits, protocols) with no high finding open; parser fuzz targets run clean for a set time; `cargo deny check` clean |
+| S11 | Three consecutive updates applied on the pilot by the updater, without intervention and without rollback |
+| S12 | Published commitments: the version policy, the stability of `/api/v1` and its OpenAPI contract, automatic database migration between any `1.x` versions, the backup format, and for how long a version receives fixes |
+
+The stable version comes after wave 4 (G-04). It does not require enabler U, wave 6, the conditional items or the horizon.
+
+**Performance budgets.** An optimization enters only with a bench that shows the gain in the same pull request. A budget that is exceeded is P2 when there is a workaround and P1 when it delays the desk.
+
+| What | Budget | Gates from |
+|---|---|---|
+| Desk operation, on the server | p95 under 50 ms with 8 desks and a batch in progress | A2 |
+| Checkout and check-in at real volume | p95 under 25 ms (gap G11) | Beta |
+| Staff page, on the server | p95 under 100 ms with 100,000 patrons | A2 |
+| Card number scan | Under 5 ms at the three database sizes | A2 |
+| Home page and module page | Within the page budget with 100,000 open loans (`T-MED-02`) | A1 |
+| Patron card | Does not grow with the database (`T-MED-03`) | A2 |
+| Lists | The response is bounded by the page, not by the database, with 10,000 rows | A2 |
+| Desk sequences | No lost scan; focus in the right field after each operation; fewer keystrokes than today in each measured sequence | A2 |
+| Public search | p95 under 50 ms, record under 30 ms (already met; must not regress) | Now |
+| MARC import | The repository target: 2,000 records per second with the index (gap G10) | Checked in B8 |
+
+**Offer by segment.** A segment is declared served when its list is complete and its N4 session was held. The declaration takes concrete form in the segment profile of `W4-19`.
+
+| Segment | Needs, beyond the core | Declared served |
+|---|---|---|
+| Single-branch public library (the pilot) | Waves 1 and 2 for the cutover; waves 3 and 4 to adopt without the project beside it | Beta for the pilot; Stable for any |
+| Branch network | Enabler R | Stable |
+| Special library | Waves 3 and 4 | Stable |
+| School library | Wave 2; `X-02` after the legal review; `X-04` when the school comes from one of those systems; the "no fines" profile of `W4-19` | After stable, when `X-02` closes; before that, with a stated reservation |
+| University library | Enabler U, `Q-01` and `W6-01` | `1.x` |
+
+**Declaring a milestone.** The session that closes the last item writes a milestone report with one line per criterion: met, not met, or met with a reservation, each with its evidence. Paulo decides; no agent declares a milestone. A reservation holds only when written in the release notes, and there is no reservation for a P0. When a P0 appears after a milestone was declared, a fix is published; the milestone is not withdrawn, and the next one cannot be declared while the failure exists.
 
 ### Order and critical path
 
