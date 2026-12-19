@@ -13,6 +13,9 @@ use super::execute;
 /// Fictional values; the patron table sits beside a catalog table.
 const MIXED: &str = "INSERT INTO borrower_attributes (note) VALUES ('SYNTHETIC_PRIVATE');\n\
                      INSERT INTO biblio_metadata (metadata,biblionumber) VALUES ('<record/>',1);";
+/// A patron table declared with no rows still names patron data the batch would hold.
+const EMPTY_PATRON_TABLE: &str = "CREATE TABLE `borrowers` (`borrowernumber` int);\n\
+                     INSERT INTO biblio_metadata (metadata,biblionumber) VALUES ('<record/>',1);";
 const CATALOG: &str = "INSERT INTO biblio_metadata (metadata,biblionumber) VALUES ('<record/>',1);";
 
 fn stage(
@@ -61,6 +64,7 @@ fn staging_needs_mixed_access_for_tables_outside_the_catalog() {
     refused(stage(data, MIXED, None, false));
     // The explicit reader choice takes the same path.
     refused(stage(data, MIXED, Some(ImportFormat::KohaSqlDump), false));
+    refused(stage(data, EMPTY_PATRON_TABLE, None, false));
     // A dump the scan cannot read is refused too, rather than kept unchecked.
     refused(stage(
         data,
@@ -71,7 +75,8 @@ fn staging_needs_mixed_access_for_tables_outside_the_catalog() {
     assert_eq!(staged_batches(data), 0);
     assert!(stage(data, CATALOG, None, false).is_ok());
     assert!(stage(data, MIXED, None, true).is_ok());
-    assert_eq!(staged_batches(data), 2);
+    assert!(stage(data, EMPTY_PATRON_TABLE, None, true).is_ok());
+    assert_eq!(staged_batches(data), 3);
 }
 
 #[test]

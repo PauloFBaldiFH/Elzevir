@@ -53,9 +53,9 @@ fn stage_set(data: &Path, operator: &str, files: &[PathBuf]) -> Output {
         .unwrap()
 }
 
-fn inspect(data: &Path, operator: &str, id: &str, sha256: &str) -> Output {
+fn inspect(data: &Path, operator: &str, id: &str, sha256: &str, reader: &str) -> Output {
     command(data, operator, "inspect")
-        .args([id, "1", "--sha256", sha256, "--reader", "columns-tsv"])
+        .args([id, "1", "--sha256", sha256, "--reader", reader])
         .output()
         .unwrap()
 }
@@ -108,7 +108,10 @@ fn cli_source_sets_refuse_an_account_without_the_staff_permissions() {
         .as_str()
         .unwrap()
         .to_owned();
-    success(inspect(data.path(), "7", id, &sha256));
+    // Staging, column inspection and key inspection are the three paths (B-03).
+    for reader in ["columns-tsv", "keys-tsv"] {
+        success(inspect(data.path(), "7", id, &sha256, reader));
+    }
 
     // Staff hides source sets from this account (no patrons or circulation).
     staff_account(data.path(), 7, &["staff_interface", "cataloguing"], false);
@@ -118,7 +121,9 @@ fn cli_source_sets_refuse_an_account_without_the_staff_permissions() {
             .output()
             .unwrap(),
     );
-    refusal(&inspect(data.path(), "7", id, &sha256));
+    for reader in ["columns-tsv", "keys-tsv"] {
+        refusal(&inspect(data.path(), "7", id, &sha256, reader));
+    }
     refusal(&stage_set(data.path(), "7", &files));
 }
 
