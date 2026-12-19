@@ -1,6 +1,7 @@
 panel-title = Administração do Elzevir | DEMO
 panel-demo = DEMONSTRAÇÃO - dados simulados
 panel-menu = Seções
+panel-palette-help = Tab navegar | Enter abrir | Esc cancelar
 panel-dashboard = Painel de controle
 panel-diagnostics = Diagnóstico
 panel-addresses = Endereços e acesso

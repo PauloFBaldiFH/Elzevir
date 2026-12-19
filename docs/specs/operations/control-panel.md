@@ -71,6 +71,16 @@ or number restores the current page. The explicit backup center action
 opens the center itself. Text fields and the provider
 filter retain their input shortcuts.
 
+Ctrl+P opens the section palette on the current section. Tab, Shift+Tab
+and the arrow keys move a single highlight with wraparound. Home and End
+jump to the first and last items. The palette shows each section's number
+and letter. Enter or Space opens the highlighted section. A click or a
+displayed shortcut opens that section directly. Escape and Ctrl+P cancel.
+Browsing and cancelling preserve the original section, scroll position,
+backup page and selection. Background scrolling, refresh and operation
+shortcuts stay inactive while the palette is open. Resizing preserves the
+highlight.
+
 At 80 columns the overview wraps the complete installation issue above the
 path and actions. Identify a configuration file, database file or folder
 from the startup diagnosis. Use a generic label for an ambiguous path and

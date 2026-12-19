@@ -79,7 +79,7 @@ pub enum PanelError {
     Terminal(#[from] std::io::Error),
 }
 
-/// The six administration sections, shared by keyboard, mouse and rendering.
+/// The seven administration sections, shared by keyboard, mouse and rendering.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub enum Section {
     /// Service overview.
@@ -139,6 +139,15 @@ impl Section {
         }
     }
 
+    fn from_shortcut(key: char) -> Option<Self> {
+        if let Some(index) = key.to_digit(10).and_then(|n| n.checked_sub(1)) {
+            return Self::ALL.get(usize::try_from(index).ok()?).copied();
+        }
+        Self::ALL
+            .into_iter()
+            .find(|section| section.shortcut() == key)
+    }
+
     fn adjacent(self, forward: bool) -> Self {
         let index = Self::ALL
             .iter()
@@ -187,6 +196,8 @@ pub struct Panel {
     pub section: Section,
     /// Whether the section palette is open.
     pub palette: bool,
+    /// Highlighted destination while the section palette is open.
+    pub palette_cursor: Section,
     /// Whether the user requested exit.
     pub quit: bool,
     /// Animation phase, advanced by the event loop.
@@ -242,7 +253,11 @@ impl Panel {
                 } else if key.code == KeyCode::Char('p')
                     && key.modifiers.contains(KeyModifiers::CONTROL)
                 {
+                    self.palette_cursor = self.section;
                     self.palette = !self.palette;
+                } else if self.palette {
+                    self.palette_key(key.code);
+                    return;
                 } else {
                     match key.code {
                         KeyCode::Char(c) if self.begin_operation(c) => {}
@@ -268,25 +283,14 @@ impl Panel {
                         KeyCode::PageUp => self.scroll = self.scroll.saturating_sub(5),
                         KeyCode::Home => self.scroll = 0,
                         KeyCode::Esc => self.dismiss(),
-                        KeyCode::Enter => self.palette = false,
                         KeyCode::Tab | KeyCode::Down | KeyCode::Right => {
                             self.section = self.section.adjacent(true);
                         }
                         KeyCode::BackTab | KeyCode::Up | KeyCode::Left => {
                             self.section = self.section.adjacent(false);
                         }
-                        KeyCode::Char(c @ '1'..='9') => {
-                            if let Some(section) = c
-                                .to_digit(10)
-                                .and_then(|n| Section::ALL.get(n as usize - 1))
-                            {
-                                self.select(*section);
-                            }
-                        }
                         KeyCode::Char(c) => {
-                            if let Some(section) =
-                                Section::ALL.into_iter().find(|s| s.shortcut() == c)
-                            {
+                            if let Some(section) = Section::from_shortcut(c) {
                                 self.section = section;
                             }
                         }
@@ -301,6 +305,27 @@ impl Panel {
         }
         if previous != self.section {
             self.enter_section();
+        }
+    }
+
+    fn palette_key(&mut self, code: KeyCode) {
+        match code {
+            KeyCode::Esc => self.palette = false,
+            KeyCode::Tab | KeyCode::Down | KeyCode::Right => {
+                self.palette_cursor = self.palette_cursor.adjacent(true);
+            }
+            KeyCode::BackTab | KeyCode::Up | KeyCode::Left => {
+                self.palette_cursor = self.palette_cursor.adjacent(false);
+            }
+            KeyCode::Home => self.palette_cursor = Section::Dashboard,
+            KeyCode::End => self.palette_cursor = Section::Settings,
+            KeyCode::Enter | KeyCode::Char(' ') => self.select(self.palette_cursor),
+            KeyCode::Char(c) => {
+                if let Some(section) = Section::from_shortcut(c) {
+                    self.select(section);
+                }
+            }
+            _ => {}
         }
     }
 

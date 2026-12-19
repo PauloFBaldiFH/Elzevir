@@ -170,3 +170,104 @@ fn palette_click_selects_the_section_and_ascii_keeps_labels_readable() {
     assert!(text.contains("b Backups and schedules"));
     assert!(text.contains("Server status: not read"));
 }
+
+fn toggle_palette(panel: &mut Panel) {
+    panel.handle(
+        &Event::Key(KeyEvent::new(KeyCode::Char('p'), KeyModifiers::CONTROL)),
+        80,
+        18,
+    );
+}
+
+#[test]
+fn cancelling_the_palette_preserves_the_section_page_and_scroll_position() {
+    use elzevir_panel::{BackupPage, Institution};
+    let mut panel = Panel::live(Institution::default());
+    panel.section = Section::Backup;
+    panel.backups.page = BackupPage::Schedules;
+    panel.scroll = 7;
+    for cancel in [KeyCode::Esc, KeyCode::Char('p')] {
+        toggle_palette(&mut panel);
+        for code in [
+            KeyCode::Down,
+            KeyCode::Tab,
+            KeyCode::Left,
+            KeyCode::Home,
+            KeyCode::End,
+        ] {
+            panel.handle(&key(code), 80, 18);
+            assert_eq!(panel.section, Section::Backup);
+            assert_eq!(panel.scroll, 7);
+            assert!(panel.palette);
+        }
+        if cancel == KeyCode::Esc {
+            panel.handle(&key(cancel), 80, 18);
+        } else {
+            toggle_palette(&mut panel);
+        }
+        assert!(!panel.palette);
+        assert_eq!(panel.section, Section::Backup);
+        assert_eq!(panel.backups.page, BackupPage::Schedules);
+        assert_eq!(panel.scroll, 7);
+    }
+}
+
+#[test]
+fn the_palette_owns_input_and_only_opens_the_requested_section() {
+    let mut panel = Panel::live(elzevir_panel::Institution::default());
+    panel.section = Section::Restart;
+    panel.scroll = 5;
+    toggle_palette(&mut panel);
+    for code in [
+        KeyCode::Char('f'),
+        KeyCode::PageDown,
+        KeyCode::Char('m'),
+        KeyCode::Char('t'),
+        KeyCode::Char('9'),
+    ] {
+        panel.handle(&key(code), 80, 18);
+        assert!(panel.palette && !panel.refresh_requested && panel.form.is_none());
+        assert_eq!(panel.scroll, 5);
+    }
+    panel.handle(&key(KeyCode::Enter), 80, 18);
+    assert!(!panel.palette);
+    assert_eq!(panel.section, Section::Restart);
+    assert_eq!(panel.scroll, 5);
+    for (i, section) in Section::ALL.into_iter().enumerate() {
+        for shortcut in [
+            section.shortcut(),
+            char::from_digit(u32::try_from(i + 1).unwrap(), 10).unwrap(),
+        ] {
+            toggle_palette(&mut panel);
+            panel.handle(&key(KeyCode::Char(shortcut)), 80, 18);
+            assert!(!panel.palette);
+            assert_eq!(panel.section, section);
+            assert_eq!(panel.scroll, 0);
+            assert!(panel.form.is_none());
+        }
+    }
+}
+
+#[test]
+fn compact_palette_lists_every_shortcut_and_explains_how_to_cancel() {
+    let mut panel = Panel::default();
+    toggle_palette(&mut panel);
+    for lang in ["pt-BR", "en"] {
+        let messages = Messages::new(lang).unwrap();
+        let help = messages.get("panel-palette-help");
+        assert_ne!(help, "panel-palette-help");
+        for (width, height) in [(80, 18), (80, 24), (120, 36)] {
+            let rendered = screen(&panel, lang, width, height);
+            assert!(rendered.contains(&help), "{rendered}");
+            for (i, section) in Section::ALL.into_iter().enumerate() {
+                let label = format!(
+                    "{}  {}  {}",
+                    i + 1,
+                    section.shortcut(),
+                    messages.get(section.key())
+                );
+                assert!(rendered.contains(&label), "{rendered}");
+            }
+        }
+    }
+}
