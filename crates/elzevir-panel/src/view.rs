@@ -97,7 +97,7 @@ pub(crate) fn block(title: String, ascii: bool) -> Block<'static> {
 
 fn menu(
     frame: &mut Frame,
-    panel: &Panel,
+    (selected, palette): (Section, bool),
     messages: &Messages,
     area: Rect,
     ascii: bool,
@@ -117,27 +117,32 @@ fn menu(
                     Action::Section(section),
                 )
             });
-            let style = if hover {
+            let style = if hover && palette {
+                theme::surface().add_modifier(ratatui::style::Modifier::UNDERLINED)
+            } else if hover {
                 theme::selected()
             } else if index % 2 == 0 {
                 theme::surface()
             } else {
                 Style::new().fg(theme::TEXT).bg(theme::BACKGROUND)
             };
-            ListItem::new(format!(
-                "{} {}",
-                section.shortcut(),
-                messages.get(section.key())
-            ))
-            .style(style)
+            let name = messages.get(section.key());
+            let shortcut = section.shortcut();
+            let label = if palette {
+                format!("{}  {shortcut}  {name}", index + 1)
+            } else {
+                format!("{shortcut} {name}")
+            };
+            ListItem::new(label).style(style)
         });
-    let mut selection = ListState::default().with_selected(
-        Section::ALL
-            .iter()
-            .position(|section| *section == panel.section),
-    );
+    let mut selection = ListState::default()
+        .with_selected(Section::ALL.iter().position(|section| *section == selected));
+    let mut border = block(messages.get("panel-menu"), ascii);
+    if palette {
+        border = border.title_bottom(Line::from(messages.get("panel-palette-help")).centered());
+    }
     let list = List::new(items)
-        .block(block(messages.get("panel-menu"), ascii))
+        .block(border)
         .highlight_symbol(if ascii { "> " } else { "▌ " })
         .highlight_style(theme::selected());
     frame.render_stateful_widget(list, area, &mut selection);
@@ -211,7 +216,14 @@ pub(crate) fn interactive(
         ui::dim(frame);
         let popup = menu_area(area, panel);
         frame.render_widget(Clear, popup);
-        menu(frame, panel, messages, popup, ascii, scene);
+        menu(
+            frame,
+            (panel.palette_cursor, true),
+            messages,
+            popup,
+            ascii,
+            scene,
+        );
     }
 }
 
@@ -254,7 +266,14 @@ fn section_body(
         action_rows,
     );
     if !navigation.is_empty() {
-        menu(frame, panel, messages, navigation, ascii, scene);
+        menu(
+            frame,
+            (panel.section, false),
+            messages,
+            navigation,
+            ascii,
+            scene,
+        );
     }
     if let Some(inspection) = &panel.inspection {
         inspection.draw(

@@ -419,6 +419,12 @@ fn control_input(
         }
         Event::Key(key) if controls && key.kind == event::KeyEventKind::Press => {
             use event::KeyCode::{BackTab, Char, Enter, Esc, Tab};
+            // The palette owns its cursor. Generic Tab focus would create a second selection.
+            if panel.palette && panel.form.is_none() && !transfer_open {
+                scene.reset_input();
+                panel.handle(&Event::Key(key), drawn.width, drawn.height);
+                return None;
+            }
             match key.code {
                 event::KeyCode::PageUp | event::KeyCode::PageDown
                     if panel.live_addresses() && panel.form.is_none() =>
@@ -674,6 +680,80 @@ mod interaction_tests {
             modifiers: KeyModifiers::NONE,
         }
     }
+    #[test]
+    fn palette_hover_does_not_look_like_a_second_selection_or_move_the_keyboard_cursor() {
+        let mut panel = Panel::live(crate::Institution::default());
+        panel.section = Section::Backup;
+        panel.backups.page = crate::BackupPage::History;
+        panel.backups.selected = Some(17);
+        panel.backups.offset = 4;
+        panel.handle(
+            &Event::Key(KeyEvent::new(KeyCode::Char('p'), KeyModifiers::CONTROL)),
+            80,
+            18,
+        );
+        let mut scene = Scene::default();
+        let mut terminal = Terminal::new(TestBackend::new(80, 18)).unwrap();
+        let messages = Messages::new("en").unwrap();
+        let area = Rect::new(0, 0, 80, 18);
+        let menu = crate::view::menu_area(area, &panel);
+        let x = menu.x + 9;
+        let y = menu.y + 1;
+        let mut actions = Actions::default();
+        let mut point = |kind, panel: &mut Panel, scene: &mut Scene| {
+            control_input(
+                Event::Mouse(mouse(kind, x, y)),
+                scene,
+                panel,
+                area,
+                &mut actions,
+                false,
+            );
+        };
+        point(MouseEventKind::Moved, &mut panel, &mut scene);
+        scene
+            .draw(&mut terminal, |f, scene| {
+                crate::view::interactive(f, &panel, &messages, true, scene);
+            })
+            .unwrap();
+        let screen = terminal.backend().buffer();
+        assert_ne!(screen[(x, y)].bg, screen[(x, y + 3)].bg);
+        assert!(
+            screen[(x, y)]
+                .modifier
+                .contains(ratatui::style::Modifier::UNDERLINED)
+        );
+        point(MouseEventKind::ScrollDown, &mut panel, &mut scene);
+        assert_eq!(panel.backups.offset, 4);
+        assert_eq!(panel.backups.selected, Some(17));
+        panel.handle(
+            &Event::Key(KeyEvent::new(KeyCode::Enter, KeyModifiers::NONE)),
+            80,
+            18,
+        );
+        assert_eq!(panel.section, Section::Backup);
+        assert_eq!(panel.backups.page, crate::BackupPage::History);
+        assert_eq!(panel.backups.offset, 4);
+        panel.handle(
+            &Event::Key(KeyEvent::new(KeyCode::Char('p'), KeyModifiers::CONTROL)),
+            80,
+            18,
+        );
+        point(
+            MouseEventKind::Down(MouseButton::Left),
+            &mut panel,
+            &mut scene,
+        );
+        assert!(panel.palette);
+        point(
+            MouseEventKind::Up(MouseButton::Left),
+            &mut panel,
+            &mut scene,
+        );
+        assert_eq!(panel.section, Section::Dashboard);
+        assert!(!panel.palette);
+    }
+
     #[test]
     fn palette_tab_and_arrows_share_one_selection_across_resize() {
         let mut panel = Panel::live(crate::Institution::default());
