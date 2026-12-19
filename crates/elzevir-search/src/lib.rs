@@ -1248,6 +1248,45 @@ mod tests {
     }
 
     #[test]
+    fn guided_discovery_title_modes_match_manual_public_results() {
+        use elzevir_app::discovery::interpret;
+
+        let book = |id, title: &str| SearchDocument {
+            title: title.to_owned(),
+            work_title: title.to_owned(),
+            opac_hidden: id == 5,
+            ..document(id, id, None, &[], &[])
+        };
+        let index = indexed(vec![
+            book(1, "North Wind"),
+            book(2, "North Wind Rising"),
+            book(3, "The North Wind"),
+            book(4, "Wind from the North"),
+            book(5, "North Wind"),
+            book(6, "North Star"),
+        ]);
+        for (prefix, mode, ids) in [
+            ("titled exactly", "exact", vec![1]),
+            ("com título que começa com", "start", vec![1, 2]),
+            ("whose title contains the phrase", "phrase", vec![1, 2, 3]),
+            ("com título", "all", vec![1, 2, 3, 4]),
+        ] {
+            let manual = Rows::from_pairs(
+                &[
+                    ("in".into(), "title".into()),
+                    ("q".into(), "North Wind".into()),
+                    ("m".into(), mode.into()),
+                ],
+                false,
+            );
+            let plan = interpret(&format!(r#"{prefix} "North Wind""#)).unwrap();
+            assert_eq!(plan.rows, manual);
+            assert_eq!(public_hits(&index, &manual, None), ids, "{mode}");
+            assert_eq!(public_hits(&index, &plan.rows, plan.years), ids, "{prefix}");
+        }
+    }
+
+    #[test]
     fn advanced_rows_join_fields_top_to_bottom() {
         let book = |instance: i64, title: &str, author: &str, subject: &str| SearchDocument {
             title: title.to_owned(),

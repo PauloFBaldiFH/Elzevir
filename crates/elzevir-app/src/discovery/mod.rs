@@ -165,6 +165,60 @@ mod tests {
     }
 
     #[test]
+    fn guided_discovery_only_changes_the_requested_title_mode() {
+        for (prefix, mode) in [
+            ("titled", Mode::All),
+            ("com título", Mode::All),
+            ("titled exactly", Mode::Exact),
+            ("with exact title", Mode::Exact),
+            ("com título exato", Mode::Exact),
+            ("COM TITULO EXATO", Mode::Exact),
+            ("whose title starts with", Mode::Start),
+            ("com título que começa com", Mode::Start),
+            ("com titulo que comeca com", Mode::Start),
+            ("com título começando com", Mode::Start),
+            ("com titulo comecando com", Mode::Start),
+            ("whose title contains the phrase", Mode::Phrase),
+            ("com título que contém a frase", Mode::Phrase),
+            ("com titulo que contem a frase", Mode::Phrase),
+            ("com título contendo a frase", Mode::Phrase),
+        ] {
+            let text = format!(r#"by "Mira" {prefix} “North Wind” about "Sea" since 2000"#);
+            let plan = interpret(&text).unwrap();
+            assert_eq!(plan.rows.first.mode, Mode::All);
+            let title = &plan.rows.later[0];
+            assert_eq!(title.field, RowField::Title);
+            assert_eq!(title.text, "North Wind");
+            assert_eq!(title.mode, mode, "{prefix}");
+            assert_eq!(plan.rows.later[1].mode, Mode::All);
+            assert_eq!(plan.years, YearRange::parse(Some("2000"), None));
+            let mut pairs = plan.rows.pairs();
+            pairs.push(("q".into(), plan.rows.first.text.clone()));
+            assert_eq!(Rows::from_pairs(&pairs, false), plan.rows);
+        }
+        let literal = interpret(r#"titled "Whose title starts with Wind""#).unwrap();
+        assert_eq!(literal.rows.first.mode, Mode::All);
+        assert_eq!(literal.rows.first.text, "Whose title starts with Wind");
+    }
+
+    #[test]
+    fn guided_discovery_refuses_ambiguous_or_incomplete_title_modes() {
+        for bad in [
+            r#"titled "Wind" titled exactly "Wind""#,
+            r#"with exact title "Wind" com título que começa com "Sea""#,
+            r#"whose title starts "Wind""#,
+            r#"com título que contém "Wind""#,
+            r#"by "Mira" whose title contains the phrase"#,
+            r#"whose title starts with "   ""#,
+            r#"titled approximately "Wind""#,
+            r#"about exactly "Wind""#,
+            r#"whose title contains the phrase "Wind" or about "Sea""#,
+        ] {
+            assert!(interpret(bad).is_none(), "{bad}");
+        }
+    }
+
+    #[test]
     fn guided_discovery_keeps_six_distinct_public_fields_in_order() {
         let english = interpret(
             r#"Find works by "Mira" titled "Published in Porto" about "Rivers" published by "North Press" published in "Porto" in the series "Tides" since 2000"#,
