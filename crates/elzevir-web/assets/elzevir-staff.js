@@ -24,7 +24,7 @@
     if (["/equipe", "/equipe/acervo"].includes(location.pathname)) return "search";
     return "other";
   };
-  const showCandidates = (form, status, { candidates, question }) => {
+  const showCandidates = (form, status, input, { candidates, question }) => {
     if (!candidates.length) {
       status.textContent = form.dataset.empty;
       return;
@@ -50,6 +50,22 @@
       const evidence = document.createElement("small");
       evidence.textContent = match.evidence.map(([field, word]) => field + " · " + word).join(" / ");
       item.append(document.createElement("br"), evidence);
+      const { word, label: caption } = match.refinement || {};
+      if (candidates.length > 1 && typeof caption === "string" && typeof word === "string"
+          && /^\p{Alphabetic}[\p{Alphabetic}\p{Mark}]*$/u.test(word)) {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = "tool-btn";
+        button.textContent = caption;
+        button.addEventListener("click", () => {
+          if (!button.isConnected) return;
+          const end = input.value.length;
+          input.setRangeText(" " + word, end, end, "end");
+          input.dispatchEvent(new Event("input", { bubbles: true }));
+          input.focus();
+        });
+        item.append(document.createElement("br"), button);
+      }
       list.append(item);
     }
     status.replaceChildren(form.dataset.results, list, question || "");
@@ -123,7 +139,7 @@
         if (!response.ok) throw new Error();
         const result = await response.json();
         if (request.signal.aborted) return;
-        if (clues.checked) return showCandidates(form, status, result);
+        if (clues.checked) return showCandidates(form, status, input, result);
         if (typeof result.href !== "string" || !result.href.startsWith("/search?")) throw new Error();
         const list = document.createElement("ul");
         for (const [field, value] of result.filters) {

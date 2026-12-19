@@ -682,12 +682,10 @@ fn guided_discovery_proposes_only_encoded_public_filters_for_the_current_session
     assert!(audit(dir.path()).is_empty());
 }
 
-#[test]
-fn discovery_clues_verify_distinct_public_works_and_explain_each_match() {
+fn index_clue_records(root: &Path) {
     use elzevir_app::import::{ImportOptions, import_marc21};
-    let dir = institution();
     let store = ElzevirStore::open(
-        &dir.path().join("elzevir.db"),
+        &root.join("elzevir.db"),
         &StoreConfig::default(),
         ElzevirHandler,
     )
@@ -700,10 +698,11 @@ fn discovery_clues_verify_distinct_public_works_and_explain_each_match() {
         .nth(5)
         .unwrap()
         .0;
-    let report = import_marc21(&records[..=end], &store, &ImportOptions::default()).unwrap();
+    let sample = records.get(..=end).unwrap();
+    let report = import_marc21(sample, &store, &ImportOptions::default()).unwrap();
     assert_eq!(report.imported, 6);
     // Finish indexing before boot so the first query cannot race the worker.
-    let path = dir.path().join("index");
+    let path = root.join("index");
     std::fs::create_dir_all(&path).unwrap();
     let index =
         elzevir_search::TantivyIndex::open(&path, elzevir_app::parallelism::Parallelism::Serial)
@@ -717,6 +716,12 @@ fn discovery_clues_verify_distinct_public_works_and_explain_each_match() {
     .unwrap();
     drop(index);
     store.shutdown().unwrap();
+}
+
+#[test]
+fn discovery_clues_verify_distinct_public_works_and_explain_each_match() {
+    let dir = institution();
+    index_clue_records(dir.path());
     let (_server, address) = start(dir.path(), "", PIN, None);
     let desk = login(address, "desk");
     let bar = request(address, "/equipe/barra", &desk, "", None);
@@ -750,6 +755,31 @@ fn discovery_clues_verify_distinct_public_works_and_explain_each_match() {
         );
         assert_eq!(request(address, href, "", "", None).status(), 200);
     }
+    for (href, word) in [("/record/3", "vidro"), ("/record/6", "azul")] {
+        let choice = matches.iter().find(|m| m["href"] == href).unwrap();
+        assert_eq!(choice["refinement"]["word"], word);
+        assert!(
+            choice["refinement"]["label"]
+                .as_str()
+                .unwrap()
+                .contains(word)
+        );
+        let refined = format!("uma história sobre serra {word}");
+        assert_eq!(ask(&desk, "stale", &refined).status(), 403);
+        let reply = ask(&desk, token, &refined);
+        assert_eq!(reply.status(), 200);
+        let next: serde_json::Value = serde_json::from_str(reply.body()).unwrap();
+        let only = next["candidates"].as_array().unwrap();
+        assert_eq!(only.len(), 1);
+        assert_eq!(only[0]["href"], href);
+        assert!(only[0]["refinement"].is_null());
+        assert_eq!(only[0]["evidence"][1][1], word);
+    }
+    let full = ask(&desk, token, "serra serra serra serra serra serra");
+    let full: serde_json::Value = serde_json::from_str(full.body()).unwrap();
+    let choices = full["candidates"].as_array().unwrap();
+    assert_eq!(choices.len(), 2);
+    assert!(choices.iter().all(|m| m["refinement"].is_null()));
     let single = ask(&desk, token, "serra e mares");
     let result: serde_json::Value = serde_json::from_str(single.body()).unwrap();
     assert!(result["question"].is_null());

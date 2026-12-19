@@ -896,3 +896,20 @@ The OPAC receives ordinary public rows. The index, shared public types,
 remembered words, authorization and explicit opening step are unchanged.
 The search test compares each mode against a manual query and distinct
 expected public results, including a hidden control.
+
+### IA7g refining ambiguous matches
+
+IA7f (#1262) merged at `dffdb319f` with all seven Main jobs passing.
+The open panel changes (#1265 and #241) use separate paths.
+
+The [functional review](ai-assistant-functional-review.md) called for a
+way to clarify a vague description. [Remembered words](../specs/catalog/guided-discovery.md#refining-ambiguous-remembered-words-ia7g)
+now offer a distinguishing word from a verified public title. Compare
+only the titles already displayed. Validate the proposed text with the
+same bounded clue grammar. Keep the choice optional and editable.
+
+The search port, candidate fields, record links and evidence retain
+their contracts. Only the private staff response gains an optional
+refinement. Selection edits the current textarea. Each explicit search
+checks access and visibility again. No extra query, model call,
+conversation store or new permission is needed to offer a word.

@@ -118,6 +118,13 @@ For a half-remembered title, switch to remembered
 words and try `lighthouse island`. Check the supporting fields against
 the linked public record. Both modes run locally.
 
+When several works fit, [a button under a title](specs/catalog/guided-discovery.md#refining-ambiguous-remembered-words-ia7g)
+can add a distinguishing word. For example, if you searched for `island`
+and see *Island of Glass* and *Island of Birds*, choose **Add “Glass”**.
+Review or edit the words, then press **Enter** to search again. This
+starts a fresh public search, which can also find other works. At six
+words, replace a clue to try a different one.
+
 - Correct unsupported requests in place. If search is unavailable, wait
   and submit again. A temporary outage preserves your text.
 - If access has expired, the next denied submission clears the dialog's
