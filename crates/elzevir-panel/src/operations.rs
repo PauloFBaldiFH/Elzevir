@@ -129,6 +129,15 @@ pub enum ServerAction {
 }
 
 impl ServerAction {
+    pub(crate) fn applies_to(self, status: Option<&crate::ServerStatus>) -> bool {
+        use crate::ServerStatus::{Degraded, Running, Stopped};
+        matches!(
+            (self, status),
+            (Self::Start, Some(Stopped))
+                | (Self::Stop | Self::Restart, Some(Running(_) | Degraded(_)))
+        )
+    }
+
     /// Translation key of the confirmation.
     #[must_use]
     pub const fn key(self) -> &'static str {

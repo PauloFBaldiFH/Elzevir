@@ -2,8 +2,8 @@
 //! Service section: the server's state in large type and big clickable
 //! buttons for what can be done with it now.
 
-use crate::ui::{Action, Scene, label, theme};
-use crate::{LiveState, Messages, Panel, ServerStatus};
+use crate::ui::{self, Action, Availability, Scene, Variant, label, theme};
+use crate::{LiveState, Messages, Panel, ServerAction, ServerStatus};
 use ratatui::{
     Frame,
     crossterm::event::KeyCode,
@@ -29,31 +29,26 @@ pub(crate) fn draw(
     (ascii, scene): (bool, &mut Scene),
 ) {
     let inner = work.inner(Margin::new(2, 1));
-    if inner.height < 12 {
-        return;
-    }
-    let snapshot = state.snapshot.as_ref().filter(|_| state.age_seconds <= 5);
-    let [status, _, first, second, _, result] = Layout::vertical([
-        Constraint::Length(4),
-        Constraint::Length(1),
+    let snapshot = crate::backup_center::sample(panel);
+    let status = snapshot.map(|sample| &sample.status);
+    let gap = u16::from(inner.height >= 13);
+    let [summary, _, first, second, _, result] = Layout::vertical([
+        Constraint::Length(if inner.height < 11 { 3 } else { 4 }),
+        Constraint::Length(gap),
         Constraint::Length(3),
         Constraint::Length(3),
-        Constraint::Length(1),
+        Constraint::Length(gap),
         Constraint::Min(1),
     ])
     .areas(inner);
-    frame.render_widget(
-        Paragraph::new(status_lines(snapshot, messages, ascii)).wrap(Wrap { trim: true }),
-        status,
+    let lines = status_lines(
+        snapshot,
+        messages,
+        ascii,
+        panel.managed(),
+        state.age_seconds > 5,
     );
-    let online = matches!(
-        snapshot.map(|sample| &sample.status),
-        Some(ServerStatus::Running(_) | ServerStatus::Degraded(_))
-    );
-    let stopped = matches!(
-        snapshot.map(|sample| &sample.status),
-        Some(ServerStatus::Stopped)
-    );
+    frame.render_widget(Paragraph::new(lines).wrap(Wrap { trim: true }), summary);
     let idle = !panel.diagnostics.pending;
     let server = if panel.managed() {
         vec![Button {
@@ -66,17 +61,17 @@ pub(crate) fn draw(
             Button {
                 label: "ui-start",
                 key: 'i',
-                enabled: idle && stopped,
+                enabled: idle && ServerAction::Start.applies_to(status),
             },
             Button {
                 label: "ui-stop",
                 key: 'p',
-                enabled: idle && online,
+                enabled: idle && ServerAction::Stop.applies_to(status),
             },
             Button {
                 label: "ui-restart",
                 key: 't',
-                enabled: idle && online,
+                enabled: idle && ServerAction::Restart.applies_to(status),
             },
         ]
     };
@@ -122,6 +117,8 @@ fn status_lines(
     snapshot: Option<&crate::Snapshot>,
     messages: &Messages,
     ascii: bool,
+    managed: bool,
+    stale: bool,
 ) -> Vec<Line<'static>> {
     let (key, colour, details) = match snapshot.map(|sample| &sample.status) {
         Some(ServerStatus::Running(details)) => {
@@ -132,6 +129,7 @@ fn status_lines(
         }
         Some(ServerStatus::Stopped) => ("panel-state-stopped", theme::MUTED, None),
         Some(ServerStatus::Unavailable) => ("panel-state-unavailable", theme::WARNING, None),
+        None if stale => ("panel-state-stale", theme::WARNING, None),
         None => ("panel-state-loading", theme::MUTED, None),
     };
     let dot = if ascii { "*" } else { "●" };
@@ -165,7 +163,12 @@ fn status_lines(
         }
     } else if key == "panel-state-stopped" {
         lines.push(
-            Line::from(messages.get("service-stopped-hint")).style(Style::new().fg(theme::MUTED)),
+            Line::from(messages.get(if managed {
+                "service-managed-stopped"
+            } else {
+                "service-stopped-hint"
+            }))
+            .style(Style::new().fg(theme::MUTED)),
         );
     }
     lines
@@ -178,39 +181,33 @@ fn buttons(
     messages: &Messages,
     (ascii, scene): (bool, &mut Scene),
 ) {
-    let count = u32::try_from(buttons.len()).unwrap_or(1).max(1);
-    let areas = Layout::horizontal((0..count).map(|_| Constraint::Ratio(1, count)))
-        .spacing(2)
-        .split(area);
+    // The computer action needs more room when the two sidebars first appear.
+    let layout = if buttons.len() == 2 && area.width < 66 {
+        Layout::horizontal([Constraint::Fill(3), Constraint::Fill(4)])
+    } else {
+        Layout::horizontal(vec![Constraint::Fill(1); buttons.len()])
+    };
+    let areas = layout.spacing(2).split(area);
     for (button, rect) in buttons.iter().zip(areas.iter().copied()) {
-        let text = label(messages.get(button.label), ascii);
-        let hover = button.enabled && scene.add(rect, Action::Key(KeyCode::Char(button.key)));
-        let (border, inside) = if !button.enabled {
-            (
-                theme::BORDER,
-                Style::new().fg(theme::MUTED).bg(theme::SURFACE),
-            )
-        } else if hover {
-            (theme::ACCENT, theme::selected())
+        let mut text = label(messages.get(button.label), ascii || rect.width < 20);
+        let availability = if button.enabled {
+            text = format!("{text} [{}]", button.key);
+            Availability::Enabled
         } else {
-            (
-                theme::ACCENT,
-                Style::new()
-                    .fg(theme::TEXT)
-                    .bg(theme::SURFACE)
-                    .add_modifier(Modifier::BOLD),
-            )
+            Availability::Disabled
         };
-        // A framed block, so the whole of it is one big target.
+        ui::Button::new(
+            text,
+            Action::Key(KeyCode::Char(button.key)),
+            Variant::Secondary,
+        )
+        .available(availability)
+        .draw(frame, rect, scene);
+        // Inherit the button colors, including its focused and pressed states.
         frame.render_widget(
-            Paragraph::new(Line::from(text))
-                .centered()
-                .style(inside)
-                .block(
-                    crate::view::block(String::new(), ascii)
-                        .style(inside)
-                        .border_style(Style::new().fg(border)),
-                ),
+            crate::view::block(String::new(), ascii)
+                .style(Style::default())
+                .border_style(Style::default()),
             rect,
         );
     }

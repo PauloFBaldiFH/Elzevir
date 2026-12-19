@@ -638,20 +638,16 @@ fn operations(
     for (line, i) in rows.into_iter().zip(1..r.height - button_h - 1) {
         page.line(slice(inner, i, 1), line);
     }
-    let online = sample.is_some_and(|s| {
-        matches!(
-            s.status,
-            ServerStatus::Running(_) | ServerStatus::Degraded(_)
-        )
-    });
-    let stopped = sample.is_some_and(|s| matches!(s.status, ServerStatus::Stopped));
+    let status = sample.map(|s| &s.status);
+    let online = crate::ServerAction::Stop.applies_to(status);
+    let stopped = crate::ServerAction::Start.applies_to(status);
     let mut actions = vec![("desk-create", Intent::Create, Variant::Primary, online)];
     if state.institution.managed || !stopped {
         actions.push((
             "desk-restart",
             Intent::Restart,
             Variant::Secondary,
-            state.institution.managed || online,
+            state.institution.managed || crate::ServerAction::Restart.applies_to(status),
         ));
     }
     if !state.institution.managed {
