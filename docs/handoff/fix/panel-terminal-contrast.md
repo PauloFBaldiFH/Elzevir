@@ -7,3 +7,4 @@
 - Dead ends. In the unmodified Linux PTY, NO_COLOR made the active tab identical to its neighbors. Both linux and xterm-256color without COLORTERM received RGB.
 - How to check. Run `cargo test --locked -p elzevir-panel` and compare the same tab in a disposable personal library with and without `NO_COLOR=1`.
 - Update. f5052b700 passed local and OpenSSH checks across four color settings in both languages. Switching screens with NO_COLOR in a PTY that ignores alternate-screen switches left old words in the port dialog. The first-use check reproduces it. Clear on entry without querying the cursor, then rerun the first-use check and workspace checks.
+- Entry fix. The failing PTY scenario in 92b3d4ac2 passed after clearing the visible screen on entry, as did the standard setup exercise. Full monochrome account creation uncovered another case. When a two-column icon disappeared, the PTY retained its trailing column in three consecutive runs.

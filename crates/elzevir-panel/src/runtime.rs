@@ -7,6 +7,7 @@ use crate::{
 use ratatui::crossterm::{
     event::{self, DisableMouseCapture, EnableMouseCapture, Event, MouseButton, MouseEventKind},
     execute,
+    terminal::{Clear, ClearType},
 };
 use std::io::{self, IsTerminal};
 use std::time::{Duration, Instant};
@@ -134,8 +135,11 @@ pub(crate) fn with_terminal<T>(
         ));
         previous(info);
     }));
+    // Some terminals retain the previous screen. The first frame diff
+    // assumes blank cells, especially when using the default colors.
     execute!(
         io::stdout(),
+        Clear(ClearType::All),
         event::EnableBracketedPaste,
         EnableMouseCapture
     )?;
