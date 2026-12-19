@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Shared panel colours.
 
+use ratatui::buffer::{CellDiffOption, CellWidth};
 use ratatui::style::{Color, Modifier, Style};
 
 pub(crate) const BACKGROUND: Color = Color::Rgb(0x0b, 0x17, 0x25);
@@ -73,7 +74,17 @@ impl Palette {
                 }
             }
             Self::Monochrome => {
+                let mut covered = 0;
                 for cell in &mut buffer.content {
+                    // A wide glyph owns its trailing cells. Distinguish them
+                    // from default blanks so the next diff clears them when
+                    // a narrower replacement exposes them again.
+                    if covered > 0 {
+                        cell.set_diff_option(CellDiffOption::Skip);
+                        covered -= 1;
+                    } else {
+                        covered = cell.cell_width().saturating_sub(1);
+                    }
                     if matches!(cell.bg, ACCENT | WARNING | SUCCESS | BORDER) {
                         cell.modifier.insert(Modifier::REVERSED);
                     }
