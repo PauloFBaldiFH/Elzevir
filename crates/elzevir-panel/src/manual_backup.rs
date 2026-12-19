@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Operator-host destination picker for creating and exporting an encrypted backup.
+//! Operator-host destination picker for creating and exporting backups.
 use crate::{
-    Messages, Mode, Operation, Panel, Section,
+    BackupArtifact, BackupFormat, Messages, Mode, Operation, Panel, Section,
     access_actions::Actions,
     backup_center::{Controls, block, bytes, columns, inner, line, row},
     dashboard::text,
@@ -140,6 +140,30 @@ enum CompactView {
     Info,
 }
 
+#[derive(Clone, Copy)]
+enum Archive<'a> {
+    New,
+    Export(&'a BackupArtifact, u64),
+    Unavailable,
+}
+
+fn archive(panel: &Panel) -> Archive<'_> {
+    let Some(Operation::ExportArtifact { id, .. }) = panel.form.as_ref().map(|f| &f.operation)
+    else {
+        return Archive::New;
+    };
+    // The catalog can change while the operator browses. Never follow a new first row.
+    let artifact = crate::backup_center::sample(panel)
+        .and_then(|s| s.operations.artifacts.iter().find(|item| item.id == *id));
+    if let Some(item) = artifact
+        && let Some(size) = item.bytes
+    {
+        Archive::Export(item, size)
+    } else {
+        Archive::Unavailable
+    }
+}
+
 pub(crate) struct Manual {
     managed: PathBuf,
     places: Vec<(&'static str, PathBuf)>,
@@ -262,19 +286,24 @@ impl Manual {
             self.compact = CompactView::Files;
         }
     }
+    fn destination(&self) -> Option<&Listing> {
+        self.listing.as_ref().filter(|listing| {
+            self.request.is_none()
+                && self.edit.is_none()
+                && self.read_error.is_none()
+                && listing.folder.to_str() == Some(self.path.as_str())
+        })
+    }
+
     fn ready(&self, panel: &Panel) -> bool {
-        let export = panel
-            .form
-            .as_ref()
-            .is_some_and(|f| matches!(f.operation, Operation::ExportArtifact { .. }));
-        self.request.is_none()
-            && self.edit.is_none()
-            && !panel.diagnostics.pending
-            && self.read_error.is_none()
-            && self.listing.as_ref().is_some_and(|l| {
-                l.folder.to_str() == Some(self.path.as_str())
-                    && (!export || l.folder != self.managed)
-                    && l.free != Some(0)
+        !panel.diagnostics.pending
+            && self.destination().is_some_and(|listing| {
+                listing.free != Some(0)
+                    && match archive(panel) {
+                        Archive::New => true,
+                        Archive::Export(..) => listing.folder != self.managed,
+                        Archive::Unavailable => false,
+                    }
             })
     }
     fn activate(&mut self, cmd: Control, panel: &mut Panel, actions: &mut Actions) {
@@ -291,10 +320,12 @@ impl Manual {
             .map_or_else(|| self.managed.clone(), |l| l.folder.clone());
         match cmd {
             Control::Path => {
+                self.compact = CompactView::Files;
                 self.edit = Some(Edit::Path);
                 self.replace = true;
             }
             Control::FolderName => {
+                self.compact = CompactView::Files;
                 self.edit = Some(Edit::Name);
                 self.name.clear();
                 self.replace = false;
@@ -506,14 +537,11 @@ impl Manual {
         ui::fill(f, f.area(), theme::muted());
         let wide = r.width >= 110;
         let large = wide && r.height >= 36;
-        let export = panel
-            .form
-            .as_ref()
-            .is_some_and(|form| matches!(form.operation, Operation::ExportArtifact { .. }));
-        let title = if export {
-            "bc-copy-selected"
-        } else {
+        let review = archive(panel);
+        let title = if matches!(review, Archive::New) {
             "mb-title"
+        } else {
+            "bc-copy-selected"
         };
         line(
             f,
@@ -546,7 +574,7 @@ impl Manual {
             .areas(work);
             self.places(&mut ui, places);
             self.directory(&mut ui, list);
-            self.context(&mut ui, context, panel);
+            self.context(&mut ui, context, panel, review);
         } else {
             let [local, list] = Layout::vertical([Constraint::Length(1), Constraint::Fill(1)])
                 .spacing(1)
@@ -554,28 +582,39 @@ impl Manual {
             ui.buttons(
                 local,
                 &[
-                    ("mb-places", file(Control::Places), Variant::Secondary, true),
-                    ("mb-format", file(Control::Info), Variant::Secondary, true),
+                    (
+                        "mb-places",
+                        file(Control::Places),
+                        Variant::Secondary,
+                        self.edit.is_none(),
+                    ),
+                    (
+                        "mb-format",
+                        file(Control::Info),
+                        Variant::Secondary,
+                        self.edit.is_none(),
+                    ),
                 ],
             );
             match self.compact {
-                CompactView::Info => self.context(&mut ui, list, panel),
+                CompactView::Info => self.context(&mut ui, list, panel, review),
                 CompactView::Places => self.places(&mut ui, list),
                 CompactView::Files => self.directory(&mut ui, list),
             }
         }
-        self.footer(&mut ui, row(r, r.height - tail, tail), panel, export, large);
+        self.footer(&mut ui, row(r, r.height - tail, tail), panel, review, large);
     }
     fn footer(
         &self,
         ui: &mut Controls<'_, '_>,
         bottom: Rect,
         panel: &Panel,
-        export: bool,
+        review: Archive<'_>,
         large: bool,
     ) {
         let m = ui.m;
         let tail = bottom.height;
+        let export = !matches!(review, Archive::New);
         let state = panel.form.as_ref();
         if !export {
             let scope = if state
@@ -607,31 +646,7 @@ impl Manual {
                 .draw(ui.f, slot, ui.scene);
             }
         }
-        let feedback = self
-            .notice
-            .or(self.read_error)
-            .or(self.request.as_ref().map(|_| "folder-loading"));
-        let archive_name = match state.map(|f| &f.operation) {
-            Some(Operation::ExportArtifact { id, .. }) => text(id),
-            _ => m.get("mb-file-name"),
-        };
-        line(
-            ui.f,
-            row(bottom, 1, 1),
-            self.selected
-                .and_then(|i| self.listing.as_ref()?.entries.get(i))
-                .filter(|_| feedback.is_none())
-                .map_or_else(
-                    || feedback.map_or(archive_name, |key| m.get(key)),
-                    |e| format!("{} · {}", text(&e.name.to_string_lossy()), bytes(e.size)),
-                ),
-            if self.notice.is_some() || self.read_error.is_some() {
-                theme::WARNING
-            } else {
-                theme::MUTED
-            },
-            false,
-        );
+        self.review_lines(ui, bottom, review);
         let bh = if large { 3 } else { 2 };
         ui.buttons(
             row(bottom, tail - bh, bh),
@@ -650,6 +665,58 @@ impl Manual {
                 ),
             ],
         );
+    }
+    fn review_lines(&self, ui: &mut Controls<'_, '_>, bottom: Rect, review: Archive<'_>) {
+        let m = ui.m;
+        let feedback = self
+            .notice
+            .or(self.read_error)
+            .or(self.request.as_ref().map(|_| "folder-loading"));
+        let detail = match review {
+            Archive::New => self
+                .selected
+                .and_then(|i| self.listing.as_ref()?.entries.get(i))
+                .map_or_else(
+                    || m.get("mb-file-name"),
+                    |e| format!("{} · {}", text(&e.name.to_string_lossy()), bytes(e.size)),
+                ),
+            Archive::Export(item, _) => item.format.filename(&text(&item.id)),
+            Archive::Unavailable => m.get("bc-missing"),
+        };
+        line(
+            ui.f,
+            row(bottom, 1, 1),
+            feedback.map_or(detail, |key| m.get(key)),
+            if self.notice.is_some()
+                || self.read_error.is_some()
+                || matches!(review, Archive::Unavailable)
+            {
+                theme::WARNING
+            } else {
+                theme::MUTED
+            },
+            false,
+        );
+        if self.edit.is_some() {
+            line(
+                ui.f,
+                row(bottom, 2, 1),
+                m.get("mb-edit-help"),
+                theme::TEXT,
+                false,
+            );
+        } else if bottom.width < 110
+            && self.compact != CompactView::Files
+            && self.destination().is_some()
+        {
+            line(
+                ui.f,
+                row(bottom, 2, 1),
+                crate::restore_paths::label(&self.path, bottom.width),
+                theme::TEXT,
+                true,
+            );
+        }
     }
     fn places(&self, ui: &mut Controls<'_, '_>, r: Rect) {
         block(ui.f, r, ui.m.get("mb-places"));
@@ -672,45 +739,65 @@ impl Manual {
             .draw(ui.f, row(t, y, 1), ui.scene);
         }
     }
-    fn context(&self, ui: &mut Controls<'_, '_>, r: Rect, panel: &Panel) {
+    fn context(&self, ui: &mut Controls<'_, '_>, r: Rect, panel: &Panel, review: Archive<'_>) {
         let m = ui.m;
         block(ui.f, r, m.get("mb-format"));
         let t = inner(r);
-        let s = match &panel.mode {
-            Mode::Live(st) if st.age_seconds <= 5 => st.snapshot.as_ref(),
-            _ => None,
+        let measure = |key, size: Option<u64>| {
+            let value = size.map_or_else(|| m.get("panel-unknown"), bytes);
+            let label = m.values(key, &[("value", value.clone())]);
+            if ratatui::text::Line::from(label.as_str()).width() > usize::from(t.width) {
+                m.values(key, &[("value", format!("\n{value}"))])
+            } else {
+                label
+            }
         };
-        let estimate = s.and_then(|s| {
-            s.storage.database_bytes.map(|db| {
-                db.saturating_add(s.storage.wal_bytes.unwrap_or(0))
-                    .saturating_mul(3)
-            })
-        });
-        let free = self.listing.as_ref().and_then(|l| l.free);
-        let lines = [
-            m.get("mb-native"),
-            m.get("mb-contents"),
-            m.get("mb-index"),
-            m.get("bc-key-note"),
-            m.values(
-                "home-space",
-                &[("value", free.map_or_else(|| m.get("panel-unknown"), bytes))],
-            ),
-            m.values(
-                "backup-estimate",
-                &[(
-                    "value",
-                    estimate.map_or_else(|| m.get("panel-unknown"), bytes),
-                )],
-            ),
-        ];
+        let space = measure("home-space", self.destination().and_then(|l| l.free));
+        let mut lines = match review {
+            Archive::Unavailable => vec![m.get("bc-missing"), space],
+            Archive::Export(item, size) => {
+                let (format, key) = match item.format {
+                    BackupFormat::Age => ("mb-legacy", "bc-key-note"),
+                    BackupFormat::Zstandard => ("mb-native", "bc-keyless"),
+                };
+                vec![
+                    m.get(format),
+                    m.get(key),
+                    space,
+                    measure("bc-size", Some(size)),
+                ]
+            }
+            Archive::New => {
+                let estimate = crate::backup_center::sample(panel).and_then(|s| {
+                    s.storage.database_bytes.map(|db| {
+                        db.saturating_add(s.storage.wal_bytes.unwrap_or(0))
+                            .saturating_mul(3)
+                    })
+                });
+                vec![
+                    m.get("mb-native"),
+                    m.get("bc-keyless"),
+                    space,
+                    measure("backup-estimate", estimate),
+                ]
+            }
+        };
         let height = t.height.saturating_sub(1);
-        ui.f.render_widget(
+        let paragraph = |lines: &[String]| {
             Paragraph::new(lines.join(if height < 18 { "\n" } else { "\n\n" }))
                 .style(theme::surface())
-                .wrap(Wrap { trim: true }),
-            row(t, 1, height),
-        );
+                .wrap(Wrap { trim: true })
+        };
+        if matches!(review, Archive::New) {
+            for key in ["mb-contents", "mb-index"] {
+                lines.push(m.get(key));
+                if paragraph(&lines).line_count(t.width) > usize::from(height) {
+                    lines.pop();
+                    break;
+                }
+            }
+        }
+        ui.f.render_widget(paragraph(&lines), row(t, 1, height));
     }
     fn directory(&self, ui: &mut Controls<'_, '_>, r: Rect) {
         let m = ui.m;
@@ -742,7 +829,9 @@ impl Manual {
             ],
         );
         let name = self.edit == Some(Edit::Name);
-        let pathrow = row(t, 3, 1);
+        // At 80×18 only seven rows remain. Spend the two spacer rows on entries.
+        let gap = u16::from(t.height >= 10);
+        let pathrow = row(t, 2 + gap, 1);
         let [input, go] = Layout::horizontal([Constraint::Fill(1), Constraint::Length(12)])
             .spacing(1)
             .areas(pathrow);
@@ -784,25 +873,28 @@ impl Manual {
                 ready,
             )],
         );
-        self.files(ui, r);
+        self.files(ui, r, 3 + 2 * gap);
     }
-    fn files(&self, ui: &mut Controls<'_, '_>, r: Rect) {
+    fn files(&self, ui: &mut Controls<'_, '_>, r: Rect, header: u16) {
         let t = inner(r);
         let m = ui.m;
         let ready = self.request.is_none();
-        line(ui.f, row(t, 5, 1), m.get("mb-columns"), theme::MUTED, true);
+        let columns = m.get("mb-columns");
+        line(ui.f, row(t, header, 1), columns, theme::MUTED, true);
+        let first = header + 1;
+        let at = t.height.saturating_sub(1);
         let entries = self
             .listing
             .as_ref()
             .map_or(&[][..], |l| l.entries.as_slice());
-        let page = usize::from(t.height.saturating_sub(8)).max(1);
+        let page = usize::from(at.saturating_sub(first));
         ui.scene.scroll_limit =
             u16::try_from(entries.len().saturating_sub(page)).unwrap_or(u16::MAX);
         let start = self.offset.min(usize::from(ui.scene.scroll_limit));
-        if entries.is_empty() {
+        if entries.is_empty() && page > 0 {
             line(
                 ui.f,
-                row(t, 6, 1),
+                row(t, first, 1),
                 m.get(if ready {
                     "mb-no-files"
                 } else {
@@ -812,7 +904,7 @@ impl Manual {
                 false,
             );
         }
-        for (y, (i, e)) in (6u16..).zip(entries.iter().enumerate().skip(start).take(page)) {
+        for (y, (i, e)) in (first..at).zip(entries.iter().enumerate().skip(start)) {
             let slot = row(t, y, 1);
             let cols = Layout::horizontal([
                 Constraint::Fill(1),
@@ -859,7 +951,6 @@ impl Manual {
                 false,
             );
         }
-        let at = t.height.saturating_sub(1);
         ui.buttons(
             row(t, at, 1),
             &[
@@ -879,12 +970,12 @@ impl Manual {
             ],
         );
         if page < entries.len() && t.height > 9 {
-            Self::scrollbar(ui, r, page, start, entries.len());
+            Self::scrollbar(ui, row(r, first, at - first), page, start, entries.len());
         }
     }
 
     fn scrollbar(ui: &mut Controls<'_, '_>, r: Rect, page: usize, start: usize, total: usize) {
-        let track = Rect::new(r.right() - 1, r.y + 6, 1, u16::try_from(page).unwrap_or(1));
+        let track = Rect::new(r.right() - 1, r.y, 1, r.height);
         ui::fill(ui.f, track, theme::surface().bg(theme::BACKGROUND));
         let thumb = (page * page / total).max(1);
         let pos = (start * (page - thumb))
@@ -930,4 +1021,221 @@ mod tests {
 }
 
 #[cfg(test)]
-mod destination_tests;
+mod destination_tests {
+    use super::*;
+    use crate::{BackupArtifact, BackupFormat, Form, Institution, Snapshot};
+    use ratatui::{Terminal, backend::TestBackend, layout::Position, text::Line};
+
+    fn fixture() -> (Panel, Manual) {
+        let mut panel = Panel::live(Institution::default());
+        panel.section = Section::Backup;
+        panel.form = Some(Form::new(crate::backup_operation('n')));
+        if let Mode::Live(state) = &mut panel.mode {
+            let mut sample = Snapshot::default();
+            sample.storage.database_bytes = Some(1024);
+            state.snapshot = Some(sample);
+        }
+        let picker = Manual {
+            managed: "managed".into(),
+            places: vec![],
+            history: vec![],
+            listing: Some(Listing {
+                folder: "Acervo".into(),
+                free: Some(8192),
+                limited: false,
+                entries: ["Ficção", "Pesquisa", "Revistas"]
+                    .into_iter()
+                    .map(|name| Entry {
+                        name: name.into(),
+                        directory: true,
+                        size: 0,
+                        date: None,
+                    })
+                    .collect(),
+            }),
+            request: None,
+            back_after_read: false,
+            path: "Acervo".into(),
+            name: String::new(),
+            edit: None,
+            replace: false,
+            selected: None,
+            offset: 0,
+            notice: None,
+            read_error: None,
+            compact: CompactView::Files,
+            remote: true,
+        };
+        (panel, picker)
+    }
+
+    fn render(panel: &Panel, picker: &Manual, m: &Messages, w: u16, h: u16) -> (String, Scene) {
+        let mut terminal = Terminal::new(TestBackend::new(w, h)).unwrap();
+        let mut scene = Scene::default();
+        terminal
+            .draw(|f| picker.draw(f, panel, m, &mut scene))
+            .unwrap();
+        let text = terminal
+            .backend()
+            .buffer()
+            .content
+            .chunks(usize::from(w))
+            .map(|row| {
+                row.iter()
+                    .map(ratatui::buffer::Cell::symbol)
+                    .collect::<String>()
+            })
+            .collect::<Vec<_>>()
+            .join("\n");
+        (text, scene)
+    }
+
+    fn click(scene: &mut Scene, screen: &str, label: &str) -> Option<Action> {
+        let (y, prefix) = screen
+            .lines()
+            .enumerate()
+            .find_map(|(y, line)| line.split_once(label).map(|(prefix, _)| (y, prefix)))
+            .unwrap();
+        let point = Position::new(
+            u16::try_from(Line::from(prefix).width()).unwrap(),
+            u16::try_from(y).unwrap(),
+        );
+        scene.press(point);
+        scene.release(point)
+    }
+
+    #[test]
+    fn scroll_controls_never_cover_or_activate_a_directory() {
+        let (panel, picker) = fixture();
+        for language in ["pt-BR", "en"] {
+            let m = Messages::new(language).unwrap();
+            for (w, h) in [(80, 18), (80, 19), (80, 24), (112, 18), (160, 45)] {
+                let (screen, mut scene) = render(&panel, &picker, &m, w, h);
+                assert_eq!(
+                    click(&mut scene, &screen, &m.get("desk-up")),
+                    None,
+                    "{screen}"
+                );
+                assert_eq!(
+                    click(&mut scene, &screen, "Ficção"),
+                    Some(file(Control::Entry(0)))
+                );
+                assert_eq!(
+                    click(&mut scene, &screen, &m.get("mb-refresh")),
+                    Some(file(Control::Refresh))
+                );
+                assert!(
+                    !screen
+                        .lines()
+                        .any(|s| s.contains("Ficção") && s.contains(&m.get("desk-up")))
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn new_backup_shows_keyless_guidance_and_both_space_values() {
+        let (panel, mut picker) = fixture();
+        picker.compact = CompactView::Info;
+        for language in ["pt-BR", "en"] {
+            let m = Messages::new(language).unwrap();
+            for (w, h) in [(80, 18), (80, 24), (112, 18), (160, 45)] {
+                let (screen, _) = render(&panel, &picker, &m, w, h);
+                for expected in [
+                    "Acervo",
+                    "Zstandard",
+                    "8 KiB",
+                    "3 KiB",
+                    &m.get("bc-keyless"),
+                ] {
+                    assert!(screen.contains(expected), "{expected}\n{screen}");
+                }
+                assert!(!screen.contains(&m.get("bc-key-note")));
+            }
+        }
+    }
+
+    #[test]
+    fn export_reviews_the_selected_file_even_after_the_catalog_changes() {
+        let (mut panel, mut picker) = fixture();
+        let id = format!("{:032x}", 1);
+        panel.form = Some(Form::new(Operation::ExportArtifact {
+            id: id.clone(),
+            folder: String::new(),
+        }));
+        picker.compact = CompactView::Info;
+        for format in [BackupFormat::Age, BackupFormat::Zstandard] {
+            if let Mode::Live(state) = &mut panel.mode {
+                state.snapshot.as_mut().unwrap().operations.artifacts = vec![
+                    BackupArtifact {
+                        id: format!("{:032x}", 2),
+                        bytes: Some(4096),
+                        ..BackupArtifact::default()
+                    },
+                    BackupArtifact {
+                        id: id.clone(),
+                        format,
+                        bytes: Some(2048),
+                        ..BackupArtifact::default()
+                    },
+                ];
+            }
+            for language in ["pt-BR", "en"] {
+                let m = Messages::new(language).unwrap();
+                let (screen, _) = render(&panel, &picker, &m, 80, 18);
+                assert!(screen.contains(&format.filename(&id)), "{screen}");
+                assert!(
+                    screen.contains("2 KiB")
+                        && !screen.contains("3 KiB")
+                        && !screen.contains("4 KiB")
+                );
+                let legacy = format == BackupFormat::Age;
+                assert_eq!(screen.contains("Zstandard"), !legacy);
+                assert_eq!(screen.contains(&m.get("bc-keyless")), !legacy);
+                assert_eq!(screen.contains(&m.get("bc-key-note")), legacy);
+                assert!(picker.ready(&panel));
+            }
+        }
+        if let Mode::Live(state) = &mut panel.mode {
+            state.age_seconds = 6;
+        }
+        assert!(!picker.ready(&panel));
+        if let Mode::Live(state) = &mut panel.mode {
+            state.age_seconds = 0;
+            state
+                .snapshot
+                .as_mut()
+                .unwrap()
+                .operations
+                .artifacts
+                .last_mut()
+                .unwrap()
+                .bytes = None;
+        }
+        assert!(!picker.ready(&panel));
+        if let Mode::Live(state) = &mut panel.mode {
+            state.snapshot.as_mut().unwrap().operations.artifacts.pop();
+        }
+        picker.activate(Control::Submit, &mut panel, &mut Actions::default());
+        assert!(panel.diagnostics.requested.is_none() && panel.form.is_some());
+        let m = Messages::new("en").unwrap();
+        let (screen, _) = render(&panel, &picker, &m, 80, 18);
+        assert!(screen.contains(&m.get("bc-missing")));
+        assert!(!screen.contains("Zstandard"));
+    }
+
+    #[test]
+    fn switching_compact_views_cannot_hide_an_active_folder_editor() {
+        let (mut panel, mut picker) = fixture();
+        let m = Messages::new("en").unwrap();
+        picker.compact = CompactView::Places;
+        picker.activate(Control::FolderName, &mut panel, &mut Actions::default());
+        picker.edit_text("New archive");
+        let (screen, mut scene) = render(&panel, &picker, &m, 80, 18);
+        assert!(screen.contains("New archive"), "{screen}");
+        for button in ["mb-places", "mb-format"] {
+            assert_eq!(click(&mut scene, &screen, &m.get(button)), None);
+        }
+        assert!(!picker.ready(&panel));
+    }
+}
