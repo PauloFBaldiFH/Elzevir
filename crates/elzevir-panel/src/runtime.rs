@@ -983,3 +983,182 @@ mod interaction_tests {
         assert_eq!(scene.release((16, 4).into()), None);
     }
 }
+
+#[cfg(test)]
+mod recovery_picker {
+    use super::{handle_picker, open_picker};
+    use crate::{
+        CloudOperation, Form, Institution, Messages, Mode, Operation, Panel, Snapshot,
+        folder_picker::Picker,
+        ui::{Action, Scene},
+    };
+    use ratatui::{
+        Terminal,
+        backend::TestBackend,
+        crossterm::event::{Event, KeyCode},
+    };
+    use std::path::Path;
+
+    fn opened(root: &Path, draft: &str) -> (Panel, Picker) {
+        let mut panel = Panel::live(Institution::default());
+        if let Mode::Live(state) = &mut panel.mode {
+            let mut sample = Snapshot::default();
+            sample.operations.backup_folder = Some(root.to_owned());
+            state.snapshot = Some(sample);
+        }
+        panel.form = Some(Form::new(Operation::Cloud(CloudOperation::RecoverObject {
+            id: "a".repeat(32),
+            binding: "original".into(),
+            destination: "Library".into(),
+            folder: draft.into(),
+        })));
+        let mut picker = None;
+        assert!(open_picker(
+            &Event::Key(KeyCode::F(2).into()),
+            &mut picker,
+            &mut panel
+        ));
+        (panel, picker.unwrap())
+    }
+
+    fn screen(picker: &mut Picker, lang: &str, width: u16, height: u16) -> (String, Scene) {
+        let mut terminal = Terminal::new(TestBackend::new(width, height)).unwrap();
+        let m = Messages::new(lang).unwrap();
+        loop {
+            picker.poll();
+            let mut scene = Scene::default();
+            let frame = terminal
+                .draw(|f| picker.draw(f, &m, false, &mut scene))
+                .unwrap();
+            let shown = frame
+                .buffer
+                .content
+                .chunks(usize::from(width))
+                .map(|r| {
+                    r.iter()
+                        .map(ratatui::buffer::Cell::symbol)
+                        .collect::<String>()
+                })
+                .collect::<Vec<_>>()
+                .join("\n");
+            if !shown.contains(&m.get("folder-loading")) {
+                return (shown, scene);
+            }
+            std::thread::yield_now();
+        }
+    }
+
+    fn use_folder(picker: &mut Picker) -> Option<String> {
+        let code = picker.activate(Action::Field(2))?;
+        picker.key(code)
+    }
+
+    #[test]
+    fn recovery_picker_never_promises_export_or_directory_creation() {
+        let tmp = tempfile::tempdir().unwrap();
+        let (_, mut picker) = opened(tmp.path(), "");
+        for lang in ["en", "pt-BR"] {
+            let m = Messages::new(lang).unwrap();
+            for (w, h) in [(80, 18), (80, 24), (120, 36)] {
+                let (shown, _) = screen(&mut picker, lang, w, h);
+                assert!(!shown.contains(&m.get("folder-title")), "{shown}");
+                assert!(shown.contains(&m.get("storage-recovery-help")), "{shown}");
+                assert!(shown.contains(&m.get("storage-use-folder")), "{shown}");
+                assert!(!shown.contains(&m.get("folder-use")));
+            }
+        }
+    }
+
+    #[test]
+    fn recovery_picker_requires_a_successful_read_of_the_exact_path() {
+        let tmp = tempfile::tempdir().unwrap();
+        let (_, mut picker) = opened(tmp.path(), "");
+        assert!(use_folder(&mut picker).is_none());
+        screen(&mut picker, "en", 80, 18);
+        let file = tmp.path().join("existing file");
+        std::fs::write(&file, b"keep").unwrap();
+        for path in [file.clone(), tmp.path().join("missing")] {
+            picker.activate(Action::Field(1));
+            picker.paste(path.to_str().unwrap());
+            assert!(use_folder(&mut picker).is_none());
+            picker.activate(Action::Field(1));
+            picker.key(KeyCode::Enter);
+            let (shown, mut scene) = screen(&mut picker, "en", 80, 18);
+            assert!(
+                shown.contains(
+                    &Messages::new("en")
+                        .unwrap()
+                        .get("storage-folder-unavailable")
+                ),
+                "{shown}"
+            );
+            scene.press((40, 16).into());
+            assert_eq!(scene.release((40, 16).into()), None);
+            assert!(use_folder(&mut picker).is_none());
+        }
+        assert!(!tmp.path().join("missing").exists());
+        assert_eq!(std::fs::read(file).unwrap(), b"keep");
+    }
+
+    #[test]
+    fn recovery_picker_rejects_stale_input_and_returns_the_opened_unicode_folder_for_review() {
+        let tmp = tempfile::tempdir().unwrap();
+        let chosen = tmp.path().join("São José 東京");
+        std::fs::create_dir(&chosen).unwrap();
+        let (mut panel, mut picker) = opened(tmp.path(), "");
+        screen(&mut picker, "en", 80, 18);
+        for bad in ["one\r\ntwo".to_owned(), "é".repeat(513)] {
+            picker.activate(Action::Field(1));
+            picker.paste(tmp.path().to_str().unwrap());
+            picker.paste(&bad);
+            assert!(use_folder(&mut picker).is_none());
+            assert!(screen(&mut picker, "en", 80, 18).0.contains("512"));
+        }
+        picker.activate(Action::Field(1));
+        picker.paste(&format!("\"{}\"", chosen.display()));
+        picker.key(KeyCode::Enter);
+        screen(&mut picker, "pt-BR", 80, 18);
+        let mut picker = Some(picker);
+        let mut scene = Scene::default();
+        for code in [KeyCode::Tab, KeyCode::Tab, KeyCode::Enter] {
+            handle_picker(
+                &Event::Key(code.into()),
+                &mut picker,
+                &mut panel,
+                &mut scene,
+            );
+        }
+        assert!(picker.is_none());
+        let form = panel.form.as_ref().unwrap();
+        assert!(form.confirming());
+        assert_eq!(Path::new(&form.values[0]), chosen);
+        assert!(panel.diagnostics.requested.is_none());
+    }
+
+    #[test]
+    fn recovery_picker_reopens_the_draft_and_cancel_preserves_review() {
+        let tmp = tempfile::tempdir().unwrap();
+        let draft = tmp.path().join("Draft");
+        std::fs::create_dir(&draft).unwrap();
+        let (mut panel, mut picker) = opened(tmp.path(), draft.to_str().unwrap());
+        assert_eq!(use_after_read(&mut picker).as_deref(), draft.to_str());
+        panel.form.as_mut().unwrap().field = 1;
+        let mut active = None;
+        open_picker(&Event::Key(KeyCode::F(2).into()), &mut active, &mut panel);
+        handle_picker(
+            &Event::Key(KeyCode::Esc.into()),
+            &mut active,
+            &mut panel,
+            &mut Scene::default(),
+        );
+        let form = panel.form.as_ref().unwrap();
+        assert!(form.confirming() && active.is_none());
+        assert_eq!(Path::new(&form.values[0]), draft);
+        assert!(panel.diagnostics.requested.is_none());
+    }
+
+    fn use_after_read(picker: &mut Picker) -> Option<String> {
+        screen(picker, "en", 80, 18);
+        use_folder(picker)
+    }
+}
