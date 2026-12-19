@@ -1,5 +1,5 @@
 {
- "koha_version": "26.05.05.000",
+ "koha_version": "26.05.06.000",
  "spec": [
   "docs/specs/circulation/account.md"
  ],
@@ -179,30 +179,30 @@
  },
  "checkouts": [
   {
-   "at": "2026-11-19T22:33:02-03:00",
-   "due": "2026-12-03T23:59:00-03:00",
-   "returned": "2026-12-07T10:00:00-03:00",
+   "at": "2026-12-19T19:03:50-03:00",
+   "due": "2027-01-04T23:59:00-03:00",
+   "returned": "2027-01-08T10:00:00-03:00",
    "library": "MAIN"
   },
   {
-   "at": "2026-11-19T22:33:03-03:00",
-   "due": "2026-12-03T23:59:00-03:00",
-   "returned": "2026-12-10T10:00:00-03:00",
+   "at": "2026-12-19T19:03:51-03:00",
+   "due": "2027-01-04T23:59:00-03:00",
+   "returned": "2027-01-11T10:00:00-03:00",
    "library": "MAIN"
   }
  ],
  "fines": [
   {
-   "account_line_id": 1441,
+   "account_line_id": 1448,
    "debit_type": null,
    "credit_type": null,
    "status": "RETURNED",
-   "amount": 1.0,
-   "amount_outstanding": 1.0,
+   "amount": 2.0,
+   "amount_outstanding": 2.0,
    "item_id": 28133
   },
   {
-   "account_line_id": 1442,
+   "account_line_id": 1449,
    "debit_type": null,
    "credit_type": null,
    "status": "RETURNED",
@@ -212,58 +212,58 @@
   }
  ],
  "debt": {
-  "at": "2026-11-20T01:33:12+00:00",
+  "at": "2026-12-19T22:03:56+00:00",
   "answer": {
    "blockers": {},
    "confirms": {
-    "DEBT": 3.5
+    "DEBT": 4.5
    },
    "warnings": {}
   }
  },
  "payment": {
   "amount": "3.00",
-  "credit": 1443
+  "credit": 1450
  },
  "after_payment": [
   {
-   "account_line_id": 1441,
+   "account_line_id": 1448,
    "debit_type": null,
    "credit_type": null,
    "status": "RETURNED",
-   "amount": 1.0,
+   "amount": 2.0,
    "amount_outstanding": 0.0,
    "item_id": 28133
   },
   {
-   "account_line_id": 1442,
+   "account_line_id": 1449,
    "debit_type": null,
    "credit_type": null,
    "status": "RETURNED",
    "amount": 2.5,
-   "amount_outstanding": 0.5,
+   "amount_outstanding": 1.5,
    "item_id": 28134
   }
  ],
  "writeoff": {
-  "amount": 0.5,
+  "amount": 1.5,
   "lines": [
-   1442
+   1449
   ],
-  "credit": 1444
+  "credit": 1451
  },
  "after_writeoff": [
   {
-   "account_line_id": 1441,
+   "account_line_id": 1448,
    "debit_type": null,
    "credit_type": null,
    "status": "RETURNED",
-   "amount": 1.0,
+   "amount": 2.0,
    "amount_outstanding": 0.0,
    "item_id": 28133
   },
   {
-   "account_line_id": 1442,
+   "account_line_id": 1449,
    "debit_type": null,
    "credit_type": null,
    "status": "RETURNED",
@@ -274,7 +274,7 @@
  ],
  "credits": [
   {
-   "account_line_id": 1443,
+   "account_line_id": 1450,
    "debit_type": null,
    "credit_type": null,
    "status": null,
@@ -283,11 +283,11 @@
    "item_id": null
   },
   {
-   "account_line_id": 1444,
+   "account_line_id": 1451,
    "debit_type": null,
    "credit_type": null,
    "status": null,
-   "amount": -0.5,
+   "amount": -1.5,
    "amount_outstanding": 0.0,
    "item_id": null
   }

@@ -1,5 +1,5 @@
 {
- "koha_version": "26.05.05.000",
+ "koha_version": "26.05.06.000",
  "spec": "docs/specs/circulation/checkout.md",
  "recorder": "tools/checkout-recorder/record.py",
  "patron": {
@@ -147,7 +147,7 @@
      "circulation_rule_PATRON_CANT": {
       "branchcode": "MAIN",
       "categorycode": null,
-      "id": 100,
+      "id": 123,
       "itemtype": "AL",
       "rule_name": "maxissueqty",
       "rule_value": "0"
@@ -155,7 +155,7 @@
      "circulation_rule_TOO_MANY": {
       "branchcode": "MAIN",
       "categorycode": null,
-      "id": 100,
+      "id": 123,
       "itemtype": "AL",
       "rule_name": "maxissueqty",
       "rule_value": "0"
@@ -318,7 +318,7 @@
      "circulation_rule_TOO_MANY": {
       "branchcode": "MAIN",
       "categorycode": null,
-      "id": 99,
+      "id": 122,
       "itemtype": "DV",
       "rule_name": "maxissueqty",
       "rule_value": "1"

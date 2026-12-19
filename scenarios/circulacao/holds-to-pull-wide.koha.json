@@ -1,7 +1,7 @@
 {
- "koha": "26.05.05.000",
- "first": "2026-11-23",
- "last": "2026-12-03",
+ "koha": "26.05.06.000",
+ "first": "2026-12-09",
+ "last": "2026-12-19",
  "rows": [
   {
    "biblionumber": 16,
@@ -9,8 +9,8 @@
    "available": 2,
    "patrons": 1,
    "borrowernumber": 5034,
-   "reserve_id": 22,
-   "placed_on": "2026-12-03",
+   "reserve_id": 27,
+   "placed_on": "2026-12-19",
    "pickup": "Castro Alves"
   },
   {
@@ -19,8 +19,8 @@
    "available": 2,
    "patrons": 3,
    "borrowernumber": 5034,
-   "reserve_id": 23,
-   "placed_on": "2026-12-03",
+   "reserve_id": 28,
+   "placed_on": "2026-12-19",
    "pickup": "Castro Alves"
   },
   {
@@ -29,8 +29,8 @@
    "available": 1,
    "patrons": 2,
    "borrowernumber": 5034,
-   "reserve_id": 26,
-   "placed_on": "2026-12-03",
+   "reserve_id": 31,
+   "placed_on": "2026-12-19",
    "pickup": "Castro Alves"
   },
   {
@@ -39,8 +39,8 @@
    "available": 1,
    "patrons": 1,
    "borrowernumber": 5034,
-   "reserve_id": 31,
-   "placed_on": "2026-12-03",
+   "reserve_id": 36,
+   "placed_on": "2026-12-19",
    "pickup": "Castro Alves"
   },
   {
@@ -48,9 +48,9 @@
    "pull": 1,
    "available": 1,
    "patrons": 1,
-   "borrowernumber": 5302,
-   "reserve_id": 32,
-   "placed_on": "2026-12-03",
+   "borrowernumber": 5036,
+   "reserve_id": 37,
+   "placed_on": "2026-12-19",
    "pickup": "Castro Alves"
   },
   {
@@ -59,8 +59,8 @@
    "available": 2,
    "patrons": 1,
    "borrowernumber": 5034,
-   "reserve_id": 34,
-   "placed_on": "2026-12-03",
+   "reserve_id": 39,
+   "placed_on": "2026-12-19",
    "pickup": "Castro Alves"
   }
  ]

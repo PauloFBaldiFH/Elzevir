@@ -484,6 +484,7 @@ Catalog and patron sit on opposite sides of a visual **boundary** on the catalog
 - **Catalog side**: the same screen as before (§2 through §8), free of patron data in HTML.
 - **Patron side**: dedicated route `/equipe/leitores/{id}`, loaded only on crossing the boundary, with **circulation permission**. Opening the record goes into `audit_log` (who viewed which patron and when). On return, the patron side is removed from the DOM so no patron data remains hidden offscreen.
 - Sliding between sides is only a transition (View Transitions). The actual change is the route and loaded fragment.
+- **Nothing of the patron side stays in the browser.** Every answer of the staff interface carries `Cache-Control: no-store`, decided by the kind of route in one place, and signing out sends `Clear-Site-Data: "cache"` ([LGPD](specs/circulation/lgpd.md), items 17 and 18). After signing out, "back" shows the sign-in page, never the patron record.
 
 ### 18.2 Flow 1: checkout from the item
 
