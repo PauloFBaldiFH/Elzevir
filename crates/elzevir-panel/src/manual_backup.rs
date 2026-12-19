@@ -1134,6 +1134,31 @@ mod destination_tests {
     }
 
     #[test]
+    fn explorer_headings_align_with_entries_in_both_layouts() {
+        let (panel, mut picker) = fixture();
+        let date = "2026-12-19 12:00";
+        picker.listing.as_mut().unwrap().entries[0].date = Some(date.into());
+        for (language, kind, modified) in [
+            ("pt-BR", "Tipo / tamanho", "Modificado (UTC)"),
+            ("en", "Type / size", "Modified (UTC)"),
+        ] {
+            let m = Messages::new(language).unwrap();
+            for w in [112, 80, 109, 110, 160] {
+                let (screen, _) = render(&panel, &picker, &m, w, 18);
+                let entry = screen.lines().find(|s| s.contains("Ficção")).unwrap();
+                let heading = screen
+                    .lines()
+                    .find(|s| s.contains(modified))
+                    .expect(&screen);
+                let column =
+                    |row: &str, label: &str| Line::from(row.split_once(label).unwrap().0).width();
+                assert_eq!(column(heading, kind), column(entry, &m.get("mb-folder")));
+                assert_eq!(column(heading, modified), column(entry, date));
+            }
+        }
+    }
+
+    #[test]
     fn new_backup_shows_keyless_guidance_and_both_space_values() {
         let (panel, mut picker) = fixture();
         picker.compact = CompactView::Info;
