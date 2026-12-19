@@ -11,7 +11,7 @@ for interpretation. This local assistant has no Koha counterpart.
 
 For example, `Find works by "Silva" about "botany" between 1990 and 2005`.
 An optional introduction precedes one to eight distinct fields in any order, with
-optional conjunctions between fields. A publication period can come last.
+optional conjunctions or explicit exclusions between fields. A publication period can come last.
 
 | Meaning | English | Brazilian Portuguese |
 | --- | --- | --- |
@@ -29,12 +29,30 @@ optional conjunctions between fields. A publication period can come last.
 | Inclusive years | in YYYY, between YYYY and YYYY | em YYYY, entre YYYY e YYYY |
 
 Use straight double quotes or paired curved double quotes to delimit each
-value. Use all words unless the operator explicitly asks for a title mode. Require every
-field and every stated date bound. Use the same year limits as the catalog.
+value. Use all words unless the operator explicitly asks for a title mode. Preserve every
+condition and every stated date bound. Use the same year limits as the catalog.
 Reject unknown clauses, repeated fields, control characters, empty values,
 unmatched quotes, invalid or reversed periods and overlong input without
 dropping any condition. Offer ordinary search separately. General conversation,
 follow-ups and ranking ambiguous descriptions are outside this first slice.
+
+## Explicit exclusions (IA7h)
+
+Start with a required field. Prefix a later field with `except` or
+`and not` in English, or `exceto`, `e não` or `e nao` in Portuguese.
+For example, `about "Rivers" except by "Mira" published in "Porto" since 2000`
+requires the subject, publication place and year while excluding matches
+on the contributor. An exclusion affects only the next field. Multiple
+exclusions each need their own marker. Words inside quotes stay literal.
+
+Use the [advanced search](advanced-search.md) operator `not` on that row.
+Keep the field's match mode and the normal inclusive publication bounds.
+Show each exclusion in the localized preview before opening the public
+catalog. A required row without an explicit conjunction still uses `and`.
+Keep the eight-row limit and the rule against repeating a field, even
+with opposite operators. Reject a leading exclusion, a missing or doubled
+marker operand, alternatives, negated dates and incomplete clauses with
+422. Offer no partial link. Remembered words retain their own grammar.
 
 ## Title matching (IA7f)
 
@@ -67,7 +85,7 @@ Keep `by` for contributors only. An organization need not be the publisher.
 An event is a named meeting in the catalog. Never look up readers, staff,
 branches or calendar entries.
 
-Keep the order and require every row. Reject duplicate aliases, alternatives
+Keep the order and operator of every row. Reject duplicate aliases, alternatives
 between clauses, requests for families alone and a ninth distinct field.
 The public search can retain eight rows, plus a separate publication period.
 Never silently omit a condition from the preview or link.
@@ -82,7 +100,7 @@ linked Works. They do not select an Item collection or repository collection.
 
 A quoted place needs at least one letter. After a field, an unquoted
 year in `published in 2001` or `publicadas em 2001` is a publication year.
-Reject `published in "2001"` as ambiguous. Require all filters and refuse
+Reject `published in "2001"` as ambiguous. Keep each filter and refuse
 duplicate aliases, unsupported scope changes and incomplete clauses.
 Never infer a publication filter from words inside a title.
 
