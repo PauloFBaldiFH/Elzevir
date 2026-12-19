@@ -1468,6 +1468,32 @@ mod destination_tests {
     }
 
     #[test]
+    fn excess_keystrokes_cannot_turn_the_suffix_into_a_new_folder() {
+        let (mut panel, mut picker) = fixture();
+        picker.activate(Control::FolderName, &mut panel, &mut Actions::default());
+        picker.edit_text(&"é".repeat(512));
+        for c in "xyz".chars() {
+            send(
+                &mut panel,
+                &mut picker,
+                &Event::Key(KeyCode::Char(c).into()),
+            );
+        }
+        send(&mut panel, &mut picker, &Event::Key(KeyCode::Enter.into()));
+        assert!(picker.request.is_none());
+        assert_eq!(picker.name, "é".repeat(512));
+        send(
+            &mut panel,
+            &mut picker,
+            &Event::Key(KeyCode::Backspace.into()),
+        );
+        assert_eq!(picker.name, "é".repeat(511));
+        assert!(picker.notice.is_none());
+        send(&mut panel, &mut picker, &Event::Paste("Revisão".into()));
+        assert_eq!(picker.name, "Revisão");
+    }
+
+    #[test]
     fn switching_compact_views_cannot_hide_an_active_folder_editor() {
         let (mut panel, mut picker) = fixture();
         let m = Messages::new("en").unwrap();
