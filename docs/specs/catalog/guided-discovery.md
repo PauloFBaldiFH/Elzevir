@@ -226,3 +226,30 @@ before displaying any proposed conditions. Never run a search on receipt.
 Both modes follow the [waiting and cancellation rules](../interface/contextual-help.md#waiting-for-a-guided-search-ia13f).
 A pending filter preview cannot open a search. Stopping a remembered-word
 request leaves no candidate or refinement controls from previous results.
+
+## Correcting remembered words (IA13g)
+
+In staff help, explain the first failed rule of the remembered-words
+grammar and give a next step. For example, an alternative needs separate
+searches. A seventh word needs a shorter set of clues. A trailing
+conjunction needs a word after it. Do not drop terms, reinterpret the
+request as filters or start another search.
+
+Check the total character limit and control characters first. Then check
+words from left to right for misplaced conjunctions, nonletters, length,
+count and reserved terms. Distinguish alternatives from unsupported
+operators or filters. An empty set of words needs at least one clue.
+Keep the existing case and accent folding, optional introductions and
+limits. A valid request has the same meaning and evidence as before.
+
+For this mode only, an authorized 422 response contains a JSON object
+with one localized, fixed `message`. Never include any part of the request,
+a link, a proposed query or diagnostics. Use the existing no-store policy
+and check access before returning feedback. Reject bodies over 1024 bytes
+at the existing transport limit. The dialog refuses more than 256 Unicode
+characters locally without sending or truncating the request.
+
+Announce the message as text in the existing status region. Keep the
+request editable and return focus from the submit button to the input.
+Editing, changing modes and closing remove the feedback. A delayed
+message cannot replace newer results. Access loss still clears the form.
