@@ -81,6 +81,13 @@ Task 8.1 is delivered in four parts:
 
 Proof on the oracle on 2026-12-04: `tools/koha-parity/staff-permissions-setup.sql` added seven fictional staff members at `MAIN` with different module flags and sub-permissions. The switch brought the seven who can log in to Koha's staff interface (one was left out without `catalogue`), in six profiles. A desk day of 88 `may` steps (eight logins, one of them unknown, by the eleven permissions) gave the same answer on Koha (`C4::Auth::haspermission`) and on the Elzevir: 88 of 88 the same. The copy was restored after.
 
+21. **Refused sign-ins are counted (W1-18).** The staff sign-in counts each attempt whose login and password are not accepted, in memory, under three keys: the pair of typed login and origin, the typed login alone, and the origin alone. The origin is the network address the connection comes from; the sign-in trusts no forwarding header, so everyone behind one tunnel or proxy shares an origin. An attempt refused for another reason (a disabled account, an account without the staff interface, storage unavailable) is not counted, because its password was right or was never judged.
+22. **A growing wait, never a lock.** The first 4 refusals of a pair cost nothing. The 5th starts a wait of 30 seconds, and each further refusal doubles it (1, 2, 4, 8 minutes) up to **15 minutes**. A login alone and an origin alone start the same series at their **20th** refusal within 15 minutes, which slows guessing spread over many origins or many logins. While a wait runs, the sign-in refuses the attempt **without checking the password**, with status 429 and a `Retry-After` header; such an attempt neither counts nor extends the wait, so the right password enters as soon as the wait ends. A pair's count is forgotten after a sign-in, or 15 minutes after its last refusal and its last wait; the counts of a login alone and of an origin alone are forgotten 15 minutes after their first refusal, once any wait has ended.
+23. **Nobody locks another person's desk.** A pair that signed in since the server started answers only for its own count: the waits of its login alone and of its origin alone do not apply to it. Someone guessing an administrator's password from elsewhere therefore cannot keep the administrator's usual workstation out. Behind a shared origin the pair is shared too, and the wait reaches everyone who uses that login through it; it still ends by itself within 15 minutes.
+24. **The same answer for every login.** A login that does not exist is counted, waits and answers exactly as one that exists, after the same password work (`elzevir_app::staff::log_in` checks a decoy hash). The page says "Invalid username or password" and, from the 5th refusal on, how long to wait; while waiting it says how long is left and that the password was not checked.
+25. **Audit.** Each counted refusal goes to `audit_log` as `staff.sign_in_refused`, with no actor: the account's id when the login exists (never the typed login, which may be a password typed into the wrong field), the origin, the pair's count, the wait it started in seconds, and how many attempts were refused unchecked during the previous wait. Attempts refused during a wait write no row of their own, so that a flood cannot grow the log faster than the waits allow.
+26. **Limits.** The counts are lost when the server restarts. At most 10,000 keys are followed; past that, the keys already followed keep counting and new ones are not followed until old ones are forgotten. The numbers are fixed for now: they become choices of the "Staff and access" policy with the choice registry (evolution roadmap). The patron sign-in keeps its own rule ([patron account](../opac/patron-account.md), item 7).
+
 ## 2. Edge cases
 
 1. Two profiles whose names differ only in case: the second is refused as a name in use.
@@ -97,6 +104,10 @@ Proof on the oracle on 2026-12-04: `tools/koha-parity/staff-permissions-setup.sq
 12. A Koha account with `permissions` but not `staffaccess`: no staff accounts, because Koha lets it manage the permissions of patrons only, not of staff.
 13. A Koha `userid` that is an e-mail address: left out as a login the Elzevir does not accept; the library opens the account on the profiles page.
 14. `migrate-koha` run twice on the same dump: the second run finds every login in use and adds nothing.
+15. Six requests with a wrong password sent at the same instant for one pair: each is counted before its password is checked, so at most the first five are checked and the rest wait (item 22).
+16. The right password during a wait: refused unchecked, and accepted once the wait ends (item 22).
+17. A login longer than 64 bytes, or empty: no account can have it (item 13); all such attempts from one origin share one count.
+18. A request with no known origin (a test harness without a connection): counted under one "unknown origin" key.
 
 ## 3. Origin in Koha
 
@@ -108,6 +119,8 @@ Koha has no profiles. Each staff account holds its own permissions:
 - `members/member-flags.pl` needs the `permissions` flag (and `staffaccess` for a staff patron) and can give any permission to any account, its own included.
 
 The Elzevir keeps per-account permissions for the accounts with no profile (item 3) and adds the profile as the way to give them, as the gap inventory asks (A9). Item 6 is an improvement: Koha lets the last superlibrarian remove their own flag. Staff accounts are outside the parity areas.
+
+**Failed sign-ins (items 21 to 26).** Koha counts wrong passwords in `borrowers.login_attempts` and, with the `FailedLoginAttempts` preference set, `Koha::Patron::account_locked` refuses the account from that number on until staff or a password reset clears it (`C4::Auth::checkpw_internal`). The lock is by account only, so anyone who knows a login can lock it, an administrator's included. The Elzevir counts by account and by origin and answers with a wait that grows and ends by itself (decision F-10 group, proposal S-SEG-14 of the v7.5 audit): guessing is slowed as much, and no account is taken from its owner. Koha's administrative lock (`login_attempts` of -1) corresponds to disabling the account (item 14).
 
 ## 4. Out of scope
 
