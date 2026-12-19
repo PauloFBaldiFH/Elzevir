@@ -1207,6 +1207,47 @@ mod tests {
     }
 
     #[test]
+    fn guided_discovery_matches_manual_public_name_rows() {
+        use elzevir_app::discovery::interpret;
+
+        // Identical words in the wrong role must not satisfy a typed name row.
+        let books = (1..=6).map(|id| SearchDocument {
+            contributors: vec!["Vale".into(), "North".into(), "Forum".into()],
+            subjects: vec!["Vale".into(), "North".into(), "Forum".into()],
+            persons: vec![if id == 2 { "North" } else { "Vale" }.into()],
+            organizations: vec![if id == 3 { "Forum" } else { "North" }.into()],
+            meetings: vec![if id == 4 { "Vale" } else { "Forum" }.into()],
+            year: Some(if id == 5 { "1999" } else { "2000" }.into()),
+            opac_hidden: id == 6,
+            ..document(id, id, None, &[], &[])
+        });
+        let index = indexed(books.collect());
+        let manual = Rows::from_pairs(
+            &[
+                ("in".into(), "person".into()),
+                ("q".into(), "Vale".into()),
+                ("in2".into(), "organization".into()),
+                ("q2".into(), "North".into()),
+                ("op2".into(), "and".into()),
+                ("in3".into(), "meeting".into()),
+                ("q3".into(), "Forum".into()),
+                ("op3".into(), "and".into()),
+            ],
+            false,
+        );
+        let expected = public_hits(&index, &manual, YearRange::parse(Some("2000"), None));
+        assert_eq!(expected, [1]);
+        for text in [
+            r#"Find works person "Vale" organization "North" and event "Forum" since 2000"#,
+            "Buscar obras pessoa ou família “Vale” instituição “North” e evento “Forum” desde 2000",
+        ] {
+            let plan = interpret(text).unwrap();
+            assert_eq!(plan.rows, manual);
+            assert_eq!(public_hits(&index, &plan.rows, plan.years), expected);
+        }
+    }
+
+    #[test]
     fn advanced_rows_join_fields_top_to_bottom() {
         let book = |instance: i64, title: &str, author: &str, subject: &str| SearchDocument {
             title: title.to_owned(),

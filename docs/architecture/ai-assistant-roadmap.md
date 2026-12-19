@@ -859,3 +859,21 @@ different parts of the request and one hidden match. Only a public
 edition meeting the full request qualifies. Neither the index nor the
 application interfaces change. The remembered-words mode keeps its
 existing evidence fields and does not interpret these filters.
+
+### IA7e person, organization and event
+
+IA7d (#1258) merged at `4a4e2e55b` with all seven Main jobs passing.
+Rechecked main at `e28d0dd13` while Main was running. Both panel PRs
+use separate paths.
+
+[Guided name filters](../specs/catalog/guided-discovery.md#names-in-the-public-catalog-ia7e)
+use the public person or family, organization and meeting rows. The
+catalog indexes these names as contributors or subjects. The preview
+uses the existing localized field labels so the operator can distinguish
+a person or family from a contributor. The interpreter accepts only
+requests that fit the public row limit. A ninth condition would otherwise
+disappear when the OPAC reads the link.
+
+The public search test compares guided and manual results with names in
+different roles, an excluded year and a hidden match. No changes to the
+index, grants, public contracts or remembered words are needed.

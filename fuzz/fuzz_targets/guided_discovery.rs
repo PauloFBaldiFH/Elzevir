@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #![no_main]
 
-use elzevir_app::advanced_search::{Mode, Operator, Rows};
+use elzevir_app::advanced_search::{MAX_ROWS, Mode, Operator, Rows};
 use elzevir_app::discovery::interpret;
 use elzevir_app::search::YearRange;
 use libfuzzer_sys::fuzz_target;
@@ -11,6 +11,8 @@ fuzz_target!(|text: &str| {
         // The public search must retain every accepted row and year bound.
         let mut fields = Vec::new();
         for row in std::iter::once(&plan.rows.first).chain(&plan.rows.later) {
+            assert!(fields.len() < MAX_ROWS);
+            assert!(!row.field.is_staff_only());
             assert_eq!(row.operator, Operator::And);
             assert_eq!(row.mode, Mode::All);
             assert!(!fields.contains(&row.field));

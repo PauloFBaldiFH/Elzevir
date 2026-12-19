@@ -10,7 +10,7 @@ for interpretation. This local assistant has no Koha counterpart.
 ## Supported requests
 
 For example, `Find works by "Silva" about "botany" between 1990 and 2005`.
-An optional introduction precedes one to six distinct fields in any order, with
+An optional introduction precedes one to eight distinct fields in any order, with
 optional conjunctions between fields. A publication period can come last.
 
 | Meaning | English | Brazilian Portuguese |
@@ -19,6 +19,9 @@ optional conjunctions between fields. A publication period can come last.
 | Title | titled | com título, com titulo |
 | Contributor | by | de, por |
 | Subject | about | sobre |
+| Person or family | `person`, `person or family` | `pessoa`, `pessoa ou família`, `pessoa ou familia` |
+| Organization | `organization` | `instituição`, `instituicao`, `organização`, `organizacao` |
+| Event | `event`, `meeting` | `evento` |
 | Publisher | `publisher`, `published by` | `editora`, `da editora`, `publicadas por`, `publicadas pela` |
 | Place of publication | `published in`, `place of publication` | `publicadas em`, `local de publicação`, `local de publicacao` |
 | Series | `series`, `in the series` | `série`, `serie`, `na série`, `na serie` |
@@ -32,6 +35,21 @@ Reject unknown clauses, repeated fields, control characters, empty values,
 unmatched quotes, invalid or reversed periods and overlong input without
 dropping any condition. Offer ordinary search separately. General conversation,
 follow-ups and ranking ambiguous descriptions are outside this first slice.
+
+## Names in the public catalog (IA7e)
+
+For example, `person "Vale" organization "North Institute" event "River Forum" since 2000`.
+Use the public [name rows](advanced-search.md#names-and-series-step-b1).
+They match contributors and subjects by type. The person row includes
+families. The complete label `person or family` names that single field.
+Keep `by` for contributors only. An organization need not be the publisher.
+An event is a named meeting in the catalog. Never look up readers, staff,
+branches or calendar entries.
+
+Keep the order and require every row. Reject duplicate aliases, alternatives
+between clauses, requests for families alone and a ninth distinct field.
+The public search can retain eight rows, plus a separate publication period.
+Never silently omit a condition from the preview or link.
 
 ## Publisher, place and series (IA7d)
 
