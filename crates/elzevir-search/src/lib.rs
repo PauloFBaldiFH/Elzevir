@@ -791,6 +791,20 @@ impl TantivyIndex {
     }
 }
 
+/// The facets counted for `scope`: the repository's only in a repository search, and the
+/// staff's own for the staff alone (docs/specs/catalog/advanced-search.md, item 45).
+fn counted_facets(repository: bool, scope: SearchScope) -> Vec<Facet> {
+    let mut counted: Vec<Facet> = if repository {
+        Facet::ALL.into_iter().chain(Facet::REPOSITORY).collect()
+    } else {
+        Facet::ALL.to_vec()
+    };
+    if scope == SearchScope::Staff {
+        counted.extend(Facet::STAFF);
+    }
+    counted
+}
+
 impl SearchIndex for TantivyIndex {
     fn cursor(&self) -> Result<i64, SearchError> {
         let metas = self.index.load_metas().map_err(error)?;
@@ -898,15 +912,7 @@ impl SearchIndex for TantivyIndex {
         let generation = searcher.generation().generation_id();
         // The repository's facets are counted only in a repository search (stage 5, item 6).
         let repository = is_repository(asked);
-        let mut counted: Vec<Facet> = if repository {
-            Facet::ALL.into_iter().chain(Facet::REPOSITORY).collect()
-        } else {
-            Facet::ALL.to_vec()
-        };
-        // The staff's own facets are counted for the staff alone (item 45).
-        if scope == SearchScope::Staff {
-            counted.extend(Facet::STAFF);
-        }
+        let counted = counted_facets(repository, scope);
         let shared = self.shared_families(&searcher)?;
         // Every value of the facets `only` names, or of every facet, of what `narrowed`
         // matches. The whole catalog's are counted once per commit, every facet: a query

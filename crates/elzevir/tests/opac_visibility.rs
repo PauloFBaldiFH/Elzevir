@@ -121,11 +121,15 @@ fn yearbook(index: &TantivyIndex) -> InstanceId {
         .search(&SearchQuery::words(WORDS), SearchScope::Staff, 0, 10)
         .unwrap();
     assert_eq!(found.total, 1, "the probe needs one Instance for the words");
-    found.hits[0].instance
+    found.hits.first().unwrap().instance
 }
 
 /// What every public surface says about `instance`, which the words find alone.
 #[derive(Debug, PartialEq, Eq)]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "each field is one independent observation of a public surface"
+)]
 struct Public {
     page_links_it: bool,
     page_says_no_results: bool,
@@ -284,12 +288,14 @@ fn a_page_of_every_record_stays_full_and_its_total_true() {
     let every = SearchQuery::words("");
     let before = index.search(&every, SearchScope::Public, 0, 22).unwrap();
     // The fifth of the first page, hidden while the index is pending.
-    let instance = before.hits[4].instance;
+    let instance = before.hits.get(4).unwrap().instance;
     set_hidden(&store, instance, true);
     let after = index.search(&every, SearchScope::Public, 0, 20).unwrap();
     assert_eq!(after.total, before.total - 1);
-    let expected: Vec<InstanceId> = before.hits[..21]
+    let expected: Vec<InstanceId> = before
+        .hits
         .iter()
+        .take(21)
         .map(|hit| hit.instance)
         .filter(|id| *id != instance)
         .collect();
@@ -297,7 +303,10 @@ fn a_page_of_every_record_stays_full_and_its_total_true() {
     assert_eq!(found, expected);
     // The next page starts where this one ends: no row lost between them.
     let next = index.search(&every, SearchScope::Public, 20, 1).unwrap();
-    assert_eq!(next.hits[0].instance, before.hits[21].instance);
+    assert_eq!(
+        next.hits.first().unwrap().instance,
+        before.hits.get(21).unwrap().instance
+    );
     // Browsing the whole catalogue's facets counts it out too.
     let facets = index.facets(&every, SearchScope::Public).unwrap();
     let staff = index.facets(&every, SearchScope::Staff).unwrap();
