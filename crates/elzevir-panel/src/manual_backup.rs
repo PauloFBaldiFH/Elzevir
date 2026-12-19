@@ -875,12 +875,25 @@ impl Manual {
         );
         self.files(ui, r, 3 + 2 * gap);
     }
+    fn file_header(ui: &mut Controls<'_, '_>, slot: Rect) -> Layout {
+        let columns = Layout::horizontal([
+            Constraint::Fill(1),
+            Constraint::Length(14),
+            Constraint::Length(16),
+        ])
+        .spacing(1);
+        let labels = ["mb-column-name", "mb-column-type", "mb-column-modified"];
+        for (area, key) in columns.areas::<3>(slot).into_iter().zip(labels) {
+            line(ui.f, area, ui.m.get(key), theme::MUTED, true);
+        }
+        columns
+    }
+
     fn files(&self, ui: &mut Controls<'_, '_>, r: Rect, header: u16) {
         let t = inner(r);
         let m = ui.m;
         let ready = self.request.is_none();
-        let columns = m.get("mb-columns");
-        line(ui.f, row(t, header, 1), columns, theme::MUTED, true);
+        let columns = Self::file_header(ui, row(t, header, 1));
         let first = header + 1;
         let at = t.height.saturating_sub(1);
         let entries = self
@@ -906,12 +919,7 @@ impl Manual {
         }
         for (y, (i, e)) in (first..at).zip(entries.iter().enumerate().skip(start)) {
             let slot = row(t, y, 1);
-            let cols = Layout::horizontal([
-                Constraint::Fill(1),
-                Constraint::Length(11),
-                Constraint::Length(16),
-            ])
-            .areas::<3>(slot);
+            let cols = columns.areas::<3>(slot);
             let hot = ready && ui.scene.add(slot, file(Control::Entry(i)));
             if hot || ui.scene.focus() == Some(file(Control::Entry(i))) || self.selected == Some(i)
             {
