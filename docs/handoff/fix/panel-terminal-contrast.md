@@ -6,3 +6,4 @@
 - Decisions. Keep the existing RGB theme in capable terminals. No terminal queries over SSH or new dependencies. Adapt the completed scene before the terminal diff so that popups erase hidden selection. All 93 panel tests, panel Clippy and cargo-deny passed.
 - Dead ends. In the unmodified Linux PTY, NO_COLOR made the active tab identical to its neighbors. Both linux and xterm-256color without COLORTERM received RGB.
 - How to check. Run `cargo test --locked -p elzevir-panel` and compare the same tab in a disposable personal library with and without `NO_COLOR=1`.
+- Update. f5052b700 passed local and OpenSSH checks across four color settings in both languages. Switching screens with NO_COLOR in a PTY that ignores alternate-screen switches left old words in the port dialog. The first-use check reproduces it. Clear on entry without querying the cursor, then rerun the first-use check and workspace checks.

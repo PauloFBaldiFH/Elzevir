@@ -92,3 +92,7 @@ selection and the panel including dialogs.
 Target at least 4.5 to 1 contrast for text against its intended fill in the
 RGB and standard xterm palettes, including secondary text on a selected
 file row. The operator controls the terminal's default colors.
+
+Clear the visible terminal once on entry, including when switching from
+inspection to the port dialog or setup. A terminal that keeps its previous
+screen must not show old text through spaces in the new message.
