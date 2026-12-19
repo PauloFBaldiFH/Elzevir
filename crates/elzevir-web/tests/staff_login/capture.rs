@@ -646,3 +646,18 @@ async fn discovery_clues_report_an_outage_without_index_diagnostics() {
     assert_eq!(response.headers()["cache-control"], "no-store");
     assert!(body(response).await.is_empty());
 }
+
+#[tokio::test]
+async fn contextual_help_omits_deposit_links_without_a_staff_desk() {
+    let app = app();
+    let (session, token) = login(&app).await;
+    let request = Request::get("/equipe/ia/ajuda/deposit")
+        .header(header::COOKIE, session)
+        .header("x-elzevir-csrf", token)
+        .body(Body::empty())
+        .unwrap();
+    let response = send(&app, request).await;
+    assert_eq!(response.status(), StatusCode::NOT_FOUND);
+    assert_eq!(response.headers()["cache-control"], "no-store");
+    assert!(body(response).await.is_empty());
+}

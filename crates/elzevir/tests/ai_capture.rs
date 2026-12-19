@@ -594,6 +594,47 @@ fn contextual_help_is_private_scoped_and_never_reflects_input() {
 }
 
 #[test]
+fn contextual_help_for_deposits_requires_cataloguing_and_only_links_to_the_listing() {
+    let dir = institution();
+    let (_server, address) = start(dir.path(), "", "", None);
+    let reader = login(address, "desk");
+    let cataloger = login(address, "cataloger");
+    let bar = |cookie| request(address, "/equipe/barra", cookie, "", None);
+    let reader_bar = bar(&reader);
+    let cataloger_bar = bar(&cataloger);
+    let reader_token = field(reader_bar.body(), r#"name="csrf" value=""#);
+    let token = field(cataloger_bar.body(), r#"name="csrf" value=""#);
+    for topic in [
+        "deposit",
+        "deposit-file",
+        "deposit-version",
+        "deposit-collection",
+    ] {
+        let path = format!("/equipe/ia/ajuda/{topic}");
+        let read = |cookie, csrf| request(address, &path, cookie, csrf, None);
+        assert_eq!(read("", "").status(), 401);
+        assert_eq!(read(&cataloger, reader_token).status(), 403);
+        let denied = read(&reader, reader_token);
+        assert_eq!(denied.status(), 403);
+        assert!(denied.body().is_empty());
+        let response = read(&cataloger, token);
+        assert_eq!(response.status(), 200);
+        assert_eq!(response.headers()["cache-control"], "no-store");
+        let reply: serde_json::Value = serde_json::from_str(response.body()).unwrap();
+        assert_eq!(reply["href"], "/equipe/repositorio");
+        assert!(reply.get("waiting").is_none());
+        assert!(!response.body().contains(token));
+    }
+    let listing = request(address, "/equipe/repositorio", &cataloger, "", None);
+    assert_eq!(listing.status(), 308);
+    assert_eq!(
+        listing.headers()["location"],
+        "/equipe/acervo?f=deposit%3Aany"
+    );
+    assert!(audit(dir.path()).is_empty());
+}
+
+#[test]
 fn guided_discovery_proposes_only_encoded_public_filters_for_the_current_session() {
     let dir = institution();
     let (_server, address) = start(dir.path(), "", PIN, None);

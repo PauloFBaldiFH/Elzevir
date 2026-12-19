@@ -140,6 +140,54 @@ async function cardViewer(page, name) {
   console.log(`${name}: image and PDF viewed inside the digital files card`);
 }
 
+/** Local help must never submit a deposit form or send its contents. */
+async function depositHelp(page, name) {
+  await page.goto(`${base}/equipe/repositorio/${deposit}`);
+  const desk = page.locator("main .deposit-desk");
+  const label = desk.locator(".desk-add input[name=name]");
+  const draft = "<private> unsaved label";
+  await label.fill(draft);
+  const dialog = page.locator("#staff-help");
+  const link = dialog.locator(":scope > a");
+  const posts = [];
+  page.on("request", request => {
+    if (request.method() === "POST") posts.push(request.url());
+  });
+  const messages = new Set();
+  for (const [control, topic] of [
+    [desk.locator(".desk-head button"), "deposit"],
+    [label, "deposit-file"],
+    [desk.locator(".desk-upload input[type=file]").first(), "deposit-version"],
+    [desk.locator(".desk-collections select"), "deposit-collection"],
+    [page.locator("#bar-query"), "search"],
+  ]) {
+    const reply = page.waitForResponse(r => r.url().startsWith(base + "/equipe/ia/ajuda/"));
+    await control.press("Alt+i");
+    const response = await reply;
+    assert.equal(response.url(), base + "/equipe/ia/ajuda/" + topic);
+    assert.equal(response.status(), 200);
+    assert.equal(response.request().method(), "GET");
+    assert.equal(response.request().postData(), null);
+    assert.ok(!response.request().headers().referer);
+    await link.waitFor();
+    if (topic !== "search") {
+      assert.equal(await link.getAttribute("href"), "/equipe/repositorio");
+      assert.equal(await dialog.locator("form").count(), 0);
+      const message = await dialog.locator("[role=status]").innerText();
+      assert.ok(message.trim() && !message.includes("help-deposit"));
+      assert.doesNotMatch(message, /private|Synthetic field notes|notes\.pdf/);
+      messages.add(message);
+    }
+    await page.keyboard.press("Escape");
+    await dialog.waitFor({ state: "hidden" });
+    assert.ok(await control.evaluate(el => el === document.activeElement));
+  }
+  assert.equal(messages.size, 4);
+  assert.equal(await label.inputValue(), draft);
+  assert.deepEqual(posts, []);
+  console.log(`${name}: deposit help follows focus and preserves the draft`);
+}
+
 try {
   for (const name of browsers) {
     const browser = await playwright[name].launch();
@@ -186,6 +234,7 @@ try {
       assert.deepEqual(refused, [], `${name}: the browser refused nothing`);
       console.log(`${name}: image drawn in the panel, PDF framed inline`);
       await cardViewer(page, name);
+      await depositHelp(page, name);
     } finally {
       await browser.close();
     }
