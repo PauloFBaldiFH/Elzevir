@@ -1423,6 +1423,36 @@ mod destination_tests {
     }
 
     #[test]
+    fn a_terminal_sending_individual_keys_can_open_a_quoted_path_and_create_inside_it() {
+        let (mut panel, mut picker) = fixture();
+        let tmp = tempfile::tempdir().unwrap();
+        let target = tmp.path().join("Cópias de março");
+        std::fs::create_dir(&target).unwrap();
+        let mut actions = Actions::default();
+        picker.activate(Control::Path, &mut panel, &mut actions);
+        for c in format!("\"{}\"", target.display()).chars() {
+            send(
+                &mut panel,
+                &mut picker,
+                &Event::Key(KeyCode::Char(c).into()),
+            );
+        }
+        send(&mut panel, &mut picker, &Event::Key(KeyCode::Enter.into()));
+        let folder = picker.request.take().unwrap().recv().unwrap().unwrap();
+        assert_eq!(folder.folder, target);
+        let (tx, rx) = mpsc::channel();
+        tx.send(Ok(folder)).unwrap();
+        picker.request = Some(rx);
+        picker.poll();
+        picker.activate(Control::FolderName, &mut panel, &mut actions);
+        picker.edit_text("Revisão");
+        send(&mut panel, &mut picker, &Event::Key(KeyCode::Enter.into()));
+        let created = picker.request.take().unwrap().recv().unwrap().unwrap();
+        assert_eq!(created.folder, target.join("Revisão"));
+        assert!(created.folder.is_dir() && panel.diagnostics.requested.is_none());
+    }
+
+    #[test]
     fn switching_compact_views_cannot_hide_an_active_folder_editor() {
         let (mut panel, mut picker) = fixture();
         let m = Messages::new("en").unwrap();
