@@ -2,7 +2,7 @@
 
 Write actions are separate from coalesced read refreshes. The UI accepts at most one pending explicit request. Forms have limited fields and separate confirmation; Esc cancels before submission and key repetition does not duplicate the command. Confirmation identifies the operation and the selected institution. Opening a section executes no action.
 
-Backups: create now, verify the last completed file, export encrypted file, export recovery key to new destination, restore file/key after confirmation and stopped server, and change retention and daily scheduling with a time zone. The screen presents real worker results, including failures and interruptions. It does not show file contents, keys or credentials in logs. Panel updates continue during long server jobs.
+Backups: create now, verify the last completed file, export a copy in its original format, export a legacy recovery key to a new destination, restore an archive (with a key only for legacy copies) after confirmation and stopped server, and change retention and daily scheduling with a time zone. The screen presents real worker results, including failures and interruptions. It does not show file contents, keys or credentials in logs. Panel updates continue during long server jobs.
 
 Restart and update require confirmation; the unavailability of session observation is never presented as zero sessions. System operation is performed by privileged client outside the process that will be stopped.
 
@@ -36,7 +36,11 @@ The backup center lists cataloged copies by identity. The size and date of the f
 
 Manual creation can use the managed folder or select an additional folder on the panel operator's computer. The explorer allows you to browse, edit the path and create an explicit subfolder. Selecting a destination does not request a backup. The server assigns the managed name and checks the copy through the existing flow. The completion screen follows the identity returned by the request, including if the separate export fails.
 
-A retained copy can be exported with the server stopped. The additional copy requires a new file, preserves the encrypted format and has its own receipt. The new authenticated check uses the queue of the active server. The panel separately informs the verification at creation, the latest revalidation observed and the export result. SCP preparation uses the path of the selected copy on the server.
+From 80×18, the destination explorer reserves separate rows for visible entries and scroll controls. A disabled control cannot open a folder behind it. The selected destination stays visible when reviewing space or locations. Switching views must not leave an active editor hidden.
+
+New archives use unencrypted Zstandard and require no recovery key. Show the creation space estimate separately from free space in the selected folder. For export, show the original format and size of the exact selected archive. Only a legacy age archive calls for a key. If a recent observation no longer confirms that file, explain the problem and prevent submission. Never substitute the newest archive.
+
+A retained copy can be exported with the server stopped. The additional copy requires a new file, preserves the original format and has its own receipt. The new authenticated check uses the queue of the active server. The panel separately informs the verification at creation, the latest revalidation observed and the export result. SCP preparation uses the path of the selected copy on the server.
 
 ## Viewing and editing schedules
 
