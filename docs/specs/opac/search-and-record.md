@@ -81,8 +81,8 @@ Building the catalog took 399 s of import (about 2,500 records/s with the databa
 
 ## 5. Outside this version
 
-- Facets, filters, and sorting other than by relevance.
 - Availability with loans and holds (Phase 3).
 - Library and location names: the table shows codes until the registry with descriptions exists in the interface.
 - Notes (500, 505, 590) on the record page, which depend on model notes ([search](../catalog/search.md), §4).
-- Portuguese interface: text is English only for now, as in the rest of the interface.
+
+Two lines once listed here exist and left this list. Facets, filters, and sorting other than by relevance: `crates/elzevir-web/src/facets.rs` and the `sort` parameter read in `crates/elzevir-web/src/opac.rs` ([advanced search](../catalog/advanced-search.md), items 35 to 37). The Portuguese interface: the pt-BR Fluent pack in `crates/elzevir-web-templates/locales/pt-BR/main.ftl`.

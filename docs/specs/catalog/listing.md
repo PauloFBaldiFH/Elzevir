@@ -150,6 +150,6 @@ Tests:
 
 ## 4. Outside this part
 
-- Other sort orders (DDC, call number, newest).
+- Other sort orders in this listing without text. Sorting by call number, ascending and descending, exists in search (`Sort::CallNumber` and `Sort::CallNumberDesc` in `crates/elzevir-app/src/search.rs`, offered by `crates/elzevir-web/src/advanced_panel.rs`; [advanced search](advanced-search.md)).
 - Barcode scanning that opens the grid for that item: task 2.7.
 - Leading articles ("O," "A," "The") still count in sorting. MARC specifies how many characters to skip (second indicator of 245), but the model does not yet store it.

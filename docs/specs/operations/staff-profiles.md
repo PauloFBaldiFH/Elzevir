@@ -111,7 +111,7 @@ The Elzevir keeps per-account permissions for the accounts with no profile (item
 
 ## 4. Out of scope
 
-- Deleting records and Items: the Elzevir has no command for it yet, so there is no permission to split out of cataloguing (Koha `editcatalogue.delete_all_items` and the batch deletions of `tools`).
+- Deleting records: the Elzevir has no command for it yet (Koha `editcatalogue.delete_all_items`). Deleting Items is not out of scope: the batch deletion exists (`crates/elzevir-app/src/item_deletion.rs`) behind its own permission (`DeleteItems` in `crates/elzevir-app/src/staff.rs`; the "delete Items" row of the table in item 17).
 - Permissions by branch (Koha's `IndependentBranches` and `view_borrower_infos_from_any_libraries`).
 - Renaming a staff account.
 - Koha's per-library staff restrictions and its locked accounts (`login_attempts`): an account comes enabled.
