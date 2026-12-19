@@ -950,3 +950,23 @@ keeps the row operator. Compare the plan and its hits with a manual
 query, including two editions of one Work and a hidden record. The
 fuzz target checks each operator against the words outside the quotes.
 No new search port, index field, provider call or stored conversation.
+
+### IA5c digital deposit procedures
+
+IA7h (#1271) and the panel update (#1272) reached main with all checks
+passing. Started at `44d7d1dac`. The open panel work in #241 uses other
+paths. The [functional review](ai-assistant-functional-review.md) calls for
+navigation to documented capabilities under the current staff grants.
+
+[Deposit help](../specs/interface/contextual-help.md#digital-deposit-desk-ia5c)
+uses the existing local procedure endpoint. Focus chooses publication,
+file access, version history or collection membership. A fixed repository
+link rechecks access and leads to the staff listing. No deposit metadata,
+form input or file contents enter the request. The guidance cannot assess
+a particular deposit or trigger a repository command.
+
+The web help handler is the only production consumer of the application
+topic enum. Extend its exhaustive match and permission checks together.
+Require an enabled desk and cataloguing access in the current session and
+directory. The repository ports, listing, templates and public access
+rules retain their contracts. No new model call or saved conversation.

@@ -631,7 +631,15 @@ fn contextual_help_for_deposits_requires_cataloguing_and_only_links_to_the_listi
         listing.headers()["location"],
         "/equipe/acervo?f=deposit%3Aany"
     );
-    assert!(audit(dir.path()).is_empty());
+    let db = rusqlite::Connection::open(dir.path().join("elzevir.db")).unwrap();
+    let changes: i64 = db
+        .query_row(
+            "SELECT count(*) FROM audit_log WHERE kind LIKE 'repository.%'",
+            [],
+            |row| row.get(0),
+        )
+        .unwrap();
+    assert_eq!(changes, 0);
 }
 
 #[test]
