@@ -1,0 +1,8 @@
+# IA13g · Recovering from refused remembered words
+
+Goal: explain the first failed clue rule in staff help, keep the input editable and return no request text.
+Done: IA7i (#1280) merged with all seven Main checks passing. Starting at 8b21a40ab. #1279 merged. Checked #1284 (private pages), #1285 (scenarios) and #241 (panel). No overlapping paths. Leave the web router and privacy policy with #1284.
+Next: specify the feedback, reproduce with fictional words, add tests, implement and verify.
+Decisions: keep the grammar and search limits. The web help handler is the only production matcher of ClueError. No new endpoint, provider, storage or search.
+Dead ends: none.
+How to check: run the focused discovery tests, the Chromium staff journey and the workspace gates.
