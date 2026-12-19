@@ -682,12 +682,10 @@ fn guided_discovery_proposes_only_encoded_public_filters_for_the_current_session
     assert!(audit(dir.path()).is_empty());
 }
 
-#[test]
-fn discovery_clues_verify_distinct_public_works_and_explain_each_match() {
+fn index_clue_records(root: &Path) {
     use elzevir_app::import::{ImportOptions, import_marc21};
-    let dir = institution();
     let store = ElzevirStore::open(
-        &dir.path().join("elzevir.db"),
+        &root.join("elzevir.db"),
         &StoreConfig::default(),
         ElzevirHandler,
     )
@@ -703,7 +701,7 @@ fn discovery_clues_verify_distinct_public_works_and_explain_each_match() {
     let report = import_marc21(&records[..=end], &store, &ImportOptions::default()).unwrap();
     assert_eq!(report.imported, 6);
     // Finish indexing before boot so the first query cannot race the worker.
-    let path = dir.path().join("index");
+    let path = root.join("index");
     std::fs::create_dir_all(&path).unwrap();
     let index =
         elzevir_search::TantivyIndex::open(&path, elzevir_app::parallelism::Parallelism::Serial)
@@ -717,6 +715,12 @@ fn discovery_clues_verify_distinct_public_works_and_explain_each_match() {
     .unwrap();
     drop(index);
     store.shutdown().unwrap();
+}
+
+#[test]
+fn discovery_clues_verify_distinct_public_works_and_explain_each_match() {
+    let dir = institution();
+    index_clue_records(dir.path());
     let (_server, address) = start(dir.path(), "", PIN, None);
     let desk = login(address, "desk");
     let bar = request(address, "/equipe/barra", &desk, "", None);
