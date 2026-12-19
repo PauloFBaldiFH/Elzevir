@@ -757,7 +757,7 @@ fn index_clue_records(root: &Path, selected: &[usize]) {
         .filter(|(index, _)| selected.contains(&(index + 1)))
         .flat_map(|(_, record)| record.iter().copied())
         .collect();
-    let report = import_marc21(&sample, &store, &ImportOptions::default()).unwrap();
+    let report = import_marc21(sample.as_slice(), &store, &ImportOptions::default()).unwrap();
     assert_eq!(report.imported, u64::try_from(selected.len()).unwrap());
     // Finish indexing before boot so the first query cannot race the worker.
     let path = root.join("index");
