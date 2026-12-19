@@ -134,6 +134,13 @@ enum Edit {
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
+enum Typing {
+    Replace,
+    Append,
+    Overflow,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
 enum CompactView {
     Files,
     Places,
@@ -174,7 +181,7 @@ pub(crate) struct Manual {
     path: String,
     name: String,
     edit: Option<Edit>,
-    replace: bool,
+    typing: Typing,
     selected: Option<usize>,
     offset: usize,
     notice: Option<&'static str>,
@@ -229,7 +236,7 @@ impl Manual {
             path: String::new(),
             name: String::new(),
             edit: None,
-            replace: false,
+            typing: Typing::Append,
             selected: None,
             offset: 0,
             notice: None,
@@ -327,7 +334,9 @@ impl Manual {
             Control::Path => {
                 self.compact = CompactView::Files;
                 self.edit = Some(Edit::Path);
-                self.replace = true;
+                if self.typing != Typing::Overflow {
+                    self.typing = Typing::Replace;
+                }
             }
             Control::FolderName => {
                 if self.destination().is_none() {
@@ -336,7 +345,7 @@ impl Manual {
                 self.compact = CompactView::Files;
                 self.edit = Some(Edit::Name);
                 self.name.clear();
-                self.replace = false;
+                self.typing = Typing::Append;
             }
             Control::Info => {
                 self.compact = if self.compact == CompactView::Info {
@@ -410,6 +419,9 @@ impl Manual {
         }
     }
     fn apply_field(&mut self, cmd: Control, here: PathBuf) {
+        if self.typing == Typing::Overflow {
+            return;
+        }
         match (cmd, self.edit) {
             (Control::Go, None | Some(Edit::Path)) if !self.path.is_empty() => {
                 // Some terminals send Explorer's quoted path as individual key events.
@@ -437,7 +449,7 @@ impl Manual {
         } else {
             value
         };
-        self.replace = true;
+        self.typing = Typing::Replace;
         self.edit_text(value);
     }
 
@@ -448,26 +460,46 @@ impl Manual {
         } else {
             &mut self.name
         };
-        if self.replace {
-            field.clear();
-            self.replace = false;
+        match self.typing {
+            Typing::Overflow => return,
+            Typing::Replace => {
+                field.clear();
+                self.typing = Typing::Append;
+            }
+            Typing::Append => {}
         }
         let limit = if which == Edit::Path && field.starts_with('"') {
             514 // Allow for the two surrounding quotes when typing.
         } else {
             512
         };
-        if crate::restore_paths::single(value)
-            && field.chars().count() + value.chars().count() <= limit
-        {
+        if !crate::restore_paths::single(value) {
+            self.notice = Some("mb-input-limit");
+        } else if field.chars().count() + value.chars().count() > limit {
+            // Later keystrokes must not become a different name after overflow.
+            self.typing = Typing::Overflow;
+            self.notice = Some("mb-input-limit");
+        } else {
             field.push_str(value);
             self.notice = None;
-        } else {
-            // Enter must never apply a previous draft or a truncated prefix.
-            field.clear();
-            self.notice = Some("mb-input-limit");
         }
     }
+
+    fn cancel_edit(&mut self) {
+        self.edit = None;
+        self.typing = Typing::Append;
+        self.path = self
+            .listing
+            .as_ref()
+            .map_or_else(String::new, |l| l.folder.to_string_lossy().into_owned());
+        self.notice = self
+            .listing
+            .as_ref()
+            .filter(|l| l.limited)
+            .map(|_| "mb-limit");
+        self.read_error = None;
+    }
+
     pub(crate) fn input(
         &mut self,
         event: &Event,
@@ -504,13 +536,8 @@ impl Manual {
                 KeyCode::Esc if self.request.is_some() => Some(file(Control::Cancel)),
                 _ if self.request.is_some() => None,
                 KeyCode::Esc => {
-                    if self.edit.take().is_some() {
-                        self.path = self
-                            .listing
-                            .as_ref()
-                            .map_or_else(String::new, |l| l.folder.to_string_lossy().into_owned());
-                        self.notice = None;
-                        self.read_error = None;
+                    if self.edit.is_some() {
+                        self.cancel_edit();
                         scene.reset_input();
                         None
                     } else {
@@ -536,12 +563,12 @@ impl Manual {
                         &mut self.name
                     };
                     self.notice = None;
-                    if self.replace {
+                    if self.typing == Typing::Replace {
                         f.clear();
-                        self.replace = false;
                     } else {
                         f.pop();
                     }
+                    self.typing = Typing::Append;
                     None
                 }
                 KeyCode::Char(c) => {
@@ -938,7 +965,7 @@ impl Manual {
         let shown = if name {
             format!("{} {}", m.get("mb-name"), text(&self.name))
         } else if self.edit == Some(Edit::Path) {
-            text(&self.path)
+            crate::dashboard::safe_text(&self.path, 514)
         } else {
             let path = if self.path.is_empty() {
                 self.managed.to_string_lossy()
@@ -969,7 +996,7 @@ impl Manual {
                 if name { "mb-make" } else { "mb-go" },
                 file(if name { Control::Make } else { Control::Go }),
                 Variant::Secondary,
-                self.request.is_none() && !value.is_empty(),
+                self.request.is_none() && !value.is_empty() && self.typing != Typing::Overflow,
             )],
         );
     }
@@ -1165,7 +1192,7 @@ mod destination_tests {
             path: "Acervo".into(),
             name: String::new(),
             edit: None,
-            replace: false,
+            typing: Typing::Append,
             selected: None,
             offset: 0,
             notice: None,
