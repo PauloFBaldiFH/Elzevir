@@ -32,3 +32,15 @@ pub struct PreviousCopyRemoval {
     #[serde(flatten)]
     pub cause: RemovalCause,
 }
+
+/// A previous copy put back in place of the institution's current state. Like a
+/// removal, it names the copy and the saved file, never their contents.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PreviousCopyPutBack {
+    /// The copy's 32-digit hexadecimal identity.
+    pub id: String,
+    /// When the restore made it, RFC 3339 in UTC.
+    pub created_at: String,
+    /// The full backup of the state it replaced, made just before.
+    pub replaced_state_backup: String,
+}

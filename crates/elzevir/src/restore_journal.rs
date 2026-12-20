@@ -113,6 +113,14 @@ pub(crate) fn discard(directory: &Path, id: &str) -> Result<(), String> {
     if !metadata.is_dir() || metadata.is_symlink() {
         return Err("invalid previous copy".to_owned());
     }
+    let journal = previous(directory, id)?;
+    remove(&journal.saved(directory, "server-config")?)?;
+    std::fs::remove_dir_all(&safety).map_err(|_| "cannot remove the previous copy".to_owned())
+}
+
+/// The private journal that the previous copy `id` keeps.
+pub(crate) fn previous(directory: &Path, id: &str) -> Result<Journal, String> {
+    let safety = safety_path(directory, id)?;
     let bytes = crate::installation::read_private(&safety.join("journal.json"), 16_384)
         .map_err(|_| "this folder is not a restore's previous copy")?;
     let journal: Journal =
@@ -120,8 +128,7 @@ pub(crate) fn discard(directory: &Path, id: &str) -> Result<(), String> {
     if journal.id != id {
         return Err("previous copy journal does not match its folder".to_owned());
     }
-    remove(&journal.saved(directory, "server-config")?)?;
-    std::fs::remove_dir_all(&safety).map_err(|_| "cannot remove the previous copy".to_owned())
+    Ok(journal)
 }
 
 pub(crate) fn create_safety(directory: &Path) -> Result<PathBuf, String> {
@@ -297,6 +304,39 @@ impl Journal {
         }
         recover(directory, Some(&self.config))
     }
+    /// The names of the files this copy still holds and would put back.
+    pub(crate) fn held(&self, directory: &Path) -> Result<Vec<String>, String> {
+        let mut held = Vec::new();
+        for entry in &self.entries {
+            if std::fs::symlink_metadata(self.saved(directory, &entry.name)?).is_ok() {
+                held.push(entry.name.clone());
+            }
+        }
+        Ok(held)
+    }
+    /// The server configuration the restore replaced.
+    pub(crate) fn config(&self) -> &Path {
+        &self.config
+    }
+    /// Puts this copy back in place: the same marker and steps as recovering an
+    /// interrupted restore, so an interruption here is finished by `recover-restore`.
+    /// The caller holds the institution lock, so no server starts in between.
+    pub(crate) fn put_back(
+        &self,
+        directory: &Path,
+        lock: &crate::InstitutionLock,
+    ) -> Result<(), String> {
+        if pending(directory) {
+            return Err(
+                "a restore is still pending; run `elzevir backup recover-restore` first".to_owned(),
+            );
+        }
+        let proof = safety_path(directory, &self.id)?.join("journal.json");
+        let bytes = crate::installation::read_private(&proof, 16_384)?;
+        crate::backup_archive::write_new(&directory.join(NAME), &bytes)?;
+        sync(directory)?;
+        recover_held(directory, Some(&self.config), lock)
+    }
     pub(crate) fn commit(directory: &Path) -> Result<(), String> {
         std::fs::remove_file(directory.join(NAME))
             .map_err(|_| "cannot finalize restore journal")?;
@@ -324,7 +364,17 @@ pub(crate) fn recover(directory: &Path, config: Option<&Path>) -> Result<(), Str
     let directory = directory
         .canonicalize()
         .map_err(|_| "restore directory unavailable")?;
-    let _lock = crate::backup_cli::lock_existing(&directory)?;
+    let lock = crate::backup_cli::lock_existing(&directory)?;
+    recover_held(&directory, config, &lock)
+}
+
+/// [`recover`] for a caller that already holds the institution lock.
+fn recover_held(
+    directory: &Path,
+    config: Option<&Path>,
+    _lock: &crate::InstitutionLock,
+) -> Result<(), String> {
+    let directory = directory.to_path_buf();
     if !pending(&directory) {
         return Err(NOTHING_TO_RECOVER.to_owned());
     }

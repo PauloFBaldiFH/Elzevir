@@ -66,6 +66,10 @@ pub enum WriteCommand {
     /// kept by a restore; the files are gone and the audit row is the whole effect
     /// (docs/specs/operations/backup.md, "The previous copy").
     PreviousCopyRemoved(Box<crate::previous_copy::PreviousCopyRemoval>),
+    /// `operations.previous_copy_put_back`: the operator put a previous copy back in
+    /// place; the files have moved and the audit row, written in the database put back,
+    /// says which copy and where the replaced state was saved.
+    PreviousCopyPutBack(Box<crate::previous_copy::PreviousCopyPutBack>),
     /// Reviewed circulation import submitted by a private batch owner.
     #[serde(skip)]
     ImportMovements(Box<crate::import::movements::Command>),
@@ -323,6 +327,8 @@ pub enum WriteOutput {
     KohaSwitchReportRecorded,
     /// The removal of a previous copy is in the audit log.
     PreviousCopyRemovalRecorded,
+    /// The return to a previous copy is in the audit log.
+    PreviousCopyPutBackRecorded,
     /// A staff account was created.
     StaffCreated(StaffId),
     /// A catalog command succeeded.
@@ -758,6 +764,7 @@ impl WriteCommand {
             Self::MigrateKohaCardBatches(_) => "cards.migrate_koha_batches",
             Self::KohaSwitchReported(_) => "koha.switch_reported",
             Self::PreviousCopyRemoved(_) => "operations.previous_copy_removed",
+            Self::PreviousCopyPutBack(_) => "operations.previous_copy_put_back",
             Self::ImportPatrons(_) => "patrons.import",
             Self::SelectCapture(_) => "ai.select_capture",
             Self::CaptureUsage(_, event) => event.kind(),
@@ -975,6 +982,7 @@ impl WriteCommand {
             Self::Circulation(_)
             | Self::KohaSwitchReported(_)
             | Self::PreviousCopyRemoved(_)
+            | Self::PreviousCopyPutBack(_)
             | Self::Board(_)
             | Self::Appearance(_)
             | Self::SelectCapture(_)

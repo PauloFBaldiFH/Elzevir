@@ -76,6 +76,8 @@ enum Action {
     },
     /// Remove previous copies of the institution, recording each removal.
     RemovePreviousCopy(RemovalArgs),
+    /// Put a previous copy back in place of the stopped institution.
+    RestorePreviousCopy(PutBackArgs),
     /// Copy a completed backup to a new destination.
     Export {
         #[arg(long)]
@@ -99,6 +101,21 @@ struct RemovalArgs {
     expired: bool,
     /// Required acknowledgement that the copy cannot be brought back.
     #[arg(long = "confirm-removal")]
+    confirm: bool,
+}
+
+#[derive(clap::Args)]
+struct PutBackArgs {
+    #[arg(long)]
+    data_dir: PathBuf,
+    /// The copy to put back, as `previous-copies` lists it.
+    #[arg(long)]
+    id: String,
+    /// Check the copy and say what would change, changing nothing.
+    #[arg(long, conflicts_with = "confirm")]
+    dry_run: bool,
+    /// Required acknowledgement that the current state is replaced (it is saved first).
+    #[arg(long = "confirm-restore")]
     confirm: bool,
 }
 
@@ -178,6 +195,17 @@ pub(crate) fn snapshot_zst(
     full: bool,
     config: Option<PathBuf>,
 ) -> Result<(), String> {
+    println!("{}", write_snapshot_zst(data_dir, output, full, config)?);
+    Ok(())
+}
+
+/// [`snapshot_zst`] without printing: the answer is returned for a caller that has its own.
+pub(crate) fn write_snapshot_zst(
+    data_dir: &Path,
+    output: Option<PathBuf>,
+    full: bool,
+    config: Option<PathBuf>,
+) -> Result<serde_json::Value, String> {
     let _lock = lock(data_dir)?;
     let output = if let Some(path) = output {
         path
@@ -226,11 +254,7 @@ pub(crate) fn snapshot_zst(
         },
         |_| Ok(()),
     )?;
-    println!(
-        "{}",
-        serde_json::json!({"id":manifest.id,"path":output,"state":"completed"})
-    );
-    Ok(())
+    Ok(serde_json::json!({"id":manifest.id,"path":output,"state":"completed"}))
 }
 
 pub(crate) fn run(args: BackupArgs) -> Result<(), String> {
@@ -325,14 +349,41 @@ pub(crate) fn run(args: BackupArgs) -> Result<(), String> {
         Action::PreviousCopies { data_dir } => {
             println!("{}", previous_copies(&data_dir, jiff::Timestamp::now())?);
         }
-        Action::RemovePreviousCopy(args) => {
-            let now = jiff::Timestamp::now();
-            let id = args.id.as_deref();
-            let removed = remove_previous(&args.data_dir, id, args.expired, args.confirm, now)?;
-            println!("{}", serde_json::json!({ "removed": removed }));
-        }
+        Action::RemovePreviousCopy(args) => println!("{}", remove_previous_cli(&args)?),
+        Action::RestorePreviousCopy(args) => println!("{}", restore_previous(&args)?),
     }
     Ok(())
+}
+
+fn remove_previous_cli(args: &RemovalArgs) -> Result<serde_json::Value, String> {
+    let now = jiff::Timestamp::now();
+    let id = args.id.as_deref();
+    let removed = remove_previous(&args.data_dir, id, args.expired, args.confirm, now)?;
+    Ok(serde_json::json!({ "removed": removed }))
+}
+
+fn restore_previous(args: &PutBackArgs) -> Result<serde_json::Value, String> {
+    use crate::previous_copies::PutBack;
+    let mode = match (args.dry_run, args.confirm) {
+        (true, _) => PutBack::DryRun,
+        (false, true) => PutBack::Confirmed,
+        (false, false) => {
+            return Err(
+                "putting a previous copy back replaces the current state (saved first); \
+                 repeat with --confirm-restore, or see what would change with --dry-run"
+                    .to_owned(),
+            );
+        }
+    };
+    crate::previous_copies::put_back(&args.data_dir, &args.id, mode, |output, config| {
+        write_snapshot_zst(
+            &args.data_dir,
+            Some(output.to_path_buf()),
+            config.is_file(),
+            config.is_file().then(|| config.to_path_buf()),
+        )
+        .map(drop)
+    })
 }
 
 /// The previous copies of the institution, as the CLI lists them.
