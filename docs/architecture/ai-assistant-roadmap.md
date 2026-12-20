@@ -1009,3 +1009,23 @@ The staff script reads a fixed localized message from an authorized
 422 reply. It discards delayed feedback after an edit. No rejected
 input in the response, added persistence, provider call or change
 to public visibility. The filter preview keeps its own error contract.
+
+### IA7j finding parts by host title
+
+IA13g (#1286) reached main with all seven checks passing. Rechecked at
+`58855cbfe`. Leave staff navigation and shared translations with #1307
+and #1306. Defer Studio changes while #1292 and #1296 are in progress.
+The panel work in #241 uses other paths.
+
+The [functional review](ai-assistant-functional-review.md) calls for
+combining conditions and comparing the result with a manual search.
+The public catalog already indexes the host title of a part. The staff
+interpreter rejected a part title combined with a journal title.
+[Accept an explicit host title](../specs/catalog/guided-discovery.md#finding-parts-by-host-title-ia7j)
+as the existing public Host item row. The same filter works with a
+linked host or a title described on the part.
+
+The staff preview is the sole production caller of the interpreter.
+Its labels, URL builder, OPAC permission checks and search index retain
+their contracts. Never expose a host record number, resolve a title to
+an identity or infer a material type. No new lookup, storage or model call.
