@@ -157,6 +157,24 @@ export async function checkGuidance(page, base, signOut) {
   const values = await status.locator("li bdi").allTextContents();
   assert.equal(values.length, 5);
   assert.deepEqual(values.slice(0, 4), ["Mira", "North", "Porto", "Tides"]);
+  // A quoted host title cannot introduce the staff-only host record field.
+  const hostTitle = "Faróis &in=host";
+  await submit(filters, 'com título "Torre" na obra principal “' + hostTitle + '”', 200);
+  await preview.waitFor();
+  const hostQuery = new URL(await preview.getAttribute("href"), base).searchParams;
+  assert.deepEqual(hostQuery.getAll("in"), ["title"]);
+  assert.equal(hostQuery.get("in2"), "host-item");
+  assert.equal(hostQuery.get("q2"), hostTitle);
+  const [parts] = await Promise.all([page.waitForEvent("popup"), preview.press("Enter")]);
+  const hostField = parts.locator('#advanced-form [name=in2]');
+  await hostField.waitFor();
+  assert.equal(await hostField.inputValue(), "host-item");
+  const hostLabel = await hostField.locator("option:checked").textContent();
+  assert.ok(hostLabel && (await status.locator("li").nth(1).innerText()).includes(hostLabel));
+  await parts.close();
+  await submit(filters, 'host record number "42"', 422);
+  await status.filter({ hasText: await form.getAttribute("data-unsupported") }).waitFor();
+  assert.equal(await form.locator("a[href], li").count(), 0);
   // The label and the selected public mode must agree, even on a later row.
   for (const [prefix, mode] of [
     ["com título exato", "exact"],

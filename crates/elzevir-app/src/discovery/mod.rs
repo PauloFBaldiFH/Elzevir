@@ -365,6 +365,50 @@ mod tests {
     }
 
     #[test]
+    fn guided_discovery_keeps_host_titles_separate_from_parts_and_record_numbers() {
+        for marker in [
+            "host title",
+            "host item",
+            "in the host",
+            "obra principal",
+            "na obra principal",
+            "TÍTULO DA OBRA PRINCIPAL",
+            "titulo da obra principal",
+        ] {
+            let text = format!(r#"titled "Rain" except {marker} “Sea &in=host” since 1990"#);
+            let plan = interpret(&text).unwrap();
+            assert_eq!(plan.rows.first.field, RowField::Title);
+            let [host] = plan.rows.later.as_slice() else {
+                panic!("expected only the host after the title");
+            };
+            assert_eq!(host.field, RowField::HostItem);
+            assert_eq!(host.text, "Sea &in=host");
+            assert_eq!(host.mode, Mode::All);
+            assert_eq!(host.operator, Operator::Not);
+            assert_eq!(plan.years, YearRange::parse(Some("1990"), None));
+            let mut pairs = plan.rows.pairs();
+            pairs.push(("q".into(), plan.rows.first.text.clone()));
+            assert_eq!(Rows::from_pairs(&pairs, false), plan.rows);
+        }
+        let plan = interpret(r#"host title "1984" series "Classics""#).unwrap();
+        assert_eq!(plan.rows.first.field, RowField::HostItem);
+        assert_eq!(plan.rows.first.text, "1984");
+        assert_eq!(plan.rows.later[0].field, RowField::Series);
+        for bad in [
+            r#"host "42""#,
+            r#"host record number "42""#,
+            r#"registro da obra principal "42""#,
+            r#"in "Journal""#,
+            r#"host title exactly "Sea""#,
+            r#"obra principal "Mar" host item "Ocean""#,
+            r#"titled "Rain" in the host Sea"#,
+            r#"host item "Sea" or titled "Rain""#,
+        ] {
+            assert!(interpret(bad).is_none(), "{bad}");
+        }
+    }
+
+    #[test]
     fn guided_discovery_never_truncates_a_ninth_field() {
         let eight = r#"person "Vale" organization "North" by "Mira" about "Rivers" publisher "East" series "Tides" titled "Water" event "Forum""#;
         let plan = interpret(&format!("{eight} since 1998")).unwrap();

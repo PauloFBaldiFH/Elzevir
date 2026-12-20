@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! A part found by its hosts through the whole loop: import, the outbox, the indexer and
-//! the staff search, and a host's new title reaching its parts' documents
+//! the staff and guided public searches, and a host's new title reaching its parts' documents
 //! (docs/specs/catalog/parts-and-host.md, item 25).
 #![expect(
     clippy::unwrap_used,
@@ -97,6 +97,10 @@ fn found(index: &TantivyIndex, parameters: &[(&str, &str)]) -> BTreeSet<i64> {
         .map(|(name, value)| ((*name).to_owned(), (*value).to_owned()))
         .collect();
     let rows = Rows::from_pairs(&pairs, true);
+    search(index, &rows, SearchScope::Staff)
+}
+
+fn search(index: &TantivyIndex, rows: &Rows, scope: SearchScope) -> BTreeSet<i64> {
     let advanced = if rows.is_box() { None } else { rows.query() };
     let query = SearchQuery {
         text: if advanced.is_some() {
@@ -111,7 +115,7 @@ fn found(index: &TantivyIndex, parameters: &[(&str, &str)]) -> BTreeSet<i64> {
         acquired: None,
     };
     index
-        .search(&query, SearchScope::Staff, 0, 50)
+        .search(&query, scope, 0, 50)
         .unwrap()
         .hits
         .into_iter()
@@ -167,4 +171,59 @@ fn parts_are_found_by_their_hosts_and_follow_a_host_s_new_title() {
         set(&[2, 3])
     );
     assert!(found(&index, &[("q", "faróis inventados"), ("in", "host-item")]).is_empty());
+}
+
+#[test]
+fn guided_discovery_finds_public_parts_by_linked_and_described_host_titles() {
+    let dir = tempfile::tempdir().unwrap();
+    let store = ElzevirStore::open(
+        &dir.path().join("elzevir.db"),
+        &StoreConfig::default(),
+        ElzevirHandler,
+    )
+    .unwrap();
+    import_marc21(catalog().as_slice(), &store, &ImportOptions::default()).unwrap();
+    let index = TantivyIndex::in_memory(Parallelism::Serial).unwrap();
+    indexed(&store, &index);
+
+    let guided = |text| {
+        let plan = elzevir_app::discovery::interpret(text).unwrap();
+        search(&index, &plan.rows, SearchScope::Public)
+    };
+    let manual = Rows::from_pairs(
+        &[
+            ("in".into(), "host-item".into()),
+            ("q".into(), "faróis inventados".into()),
+        ],
+        false,
+    );
+    let request = r#"na obra principal “faróis inventados”"#;
+    assert_eq!(
+        guided(request),
+        search(&index, &manual, SearchScope::Public)
+    );
+    assert_eq!(guided(request), BTreeSet::from([2, 3]));
+    assert_eq!(
+        guided(r#"titled "Lanternas" in the host "Faróis""#),
+        BTreeSet::from([2])
+    );
+    assert_eq!(guided(r#"host title "Marinha""#), BTreeSet::from([4]));
+    assert!(guided(r#"titled "Torres" except host item "Marinha""#).is_empty());
+
+    let hide = CatalogCommand::UpdateInstance(Box::new(InstanceUpdate {
+        instance: InstanceId(2),
+        row_version: store.instance(InstanceId(2)).unwrap().unwrap().version,
+        changes: vec![InstanceChange::OpacHidden(true)],
+    }));
+    store
+        .submit(WriteCommand::Catalog(hide))
+        .unwrap()
+        .wait()
+        .unwrap();
+    indexed(&store, &index);
+    assert_eq!(guided(request), BTreeSet::from([3]));
+    assert_eq!(
+        search(&index, &manual, SearchScope::Staff),
+        BTreeSet::from([2, 3])
+    );
 }
