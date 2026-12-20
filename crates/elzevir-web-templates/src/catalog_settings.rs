@@ -22,8 +22,12 @@ pub struct StaffCatalogSettings<'a> {
     pub from_file: Option<String>,
     /// Editable layouts and an empty form.
     pub profiles: Vec<ProfileForm>,
+    /// Automatic destinations, in registry order.
+    pub scopes: &'a [(String, String)],
     /// Whether the installation provides an author table.
     pub table_available: bool,
+    /// Installed named sections.
+    pub table_names: Vec<String>,
     /// What the last change did, as shown.
     pub notice: Option<String>,
     /// Why the last change was refused, as shown.
@@ -55,6 +59,10 @@ pub struct ProfileForm {
     pub name: String,
     /// Primary or the classification source.
     pub scheme: String,
+    /// Automatic destination.
+    pub scope: String,
+    /// Empty selects the original table.
+    pub table_name: String,
     /// Author notation method.
     pub method: &'static str,
     /// Title mark length.

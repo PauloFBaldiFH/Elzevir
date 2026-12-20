@@ -94,6 +94,7 @@ mod panel_startup;
 mod parity_cli;
 mod patron_sheet_cli;
 mod personal_update;
+mod previous_copies;
 mod private_record;
 mod private_temp;
 mod process_runner;
@@ -815,6 +816,7 @@ fn web_config(settings: &server_config::Settings, loaded: &config::Loaded) -> We
         author_table: loaded.author_table.clone(),
         time_zone: loaded.time_zone.clone(),
         patrons_suspend_holds: loaded.patrons_suspend_holds,
+        reading_history_days: loaded.retention.reading_history_days,
         patrons_control_auto_renewal: loaded.automatic_renewal.patrons_control,
         renewal_base: loaded.renewal_base,
         on_site_checkouts: loaded.on_site_checkouts,

@@ -10,7 +10,7 @@ use crate::search::{YEARS, YearRange};
 /// Conditions to inspect before opening an ordinary advanced search.
 #[derive(Debug, PartialEq, Eq)]
 pub struct Discovery {
-    /// A required public word field followed by required or excluded fields.
+    /// One public field with optional alternatives, then required or excluded fields.
     pub rows: Rows,
     /// Inclusive publication years, if requested.
     pub years: Option<YearRange>,
@@ -27,9 +27,9 @@ pub fn interpret(text: &str) -> Option<Discovery> {
     let mut rows: Vec<Row> = Vec::new();
     while let Some(start) = rest.find(['"', '“']) {
         let (prefix, quoted) = rest.split_at(start);
-        let (field, mode, operator) = condition(&prefix.to_lowercase(), rows.is_empty())?;
+        let (field, mode, operator) = condition(&prefix.to_lowercase(), &rows)?;
         // The OPAC would silently drop any row beyond its public limit.
-        if rows.len() >= MAX_ROWS || rows.iter().any(|row| row.field == field) {
+        if rows.len() >= MAX_ROWS {
             return None;
         }
         let (value, tail) = if let Some(open) = quoted.strip_prefix('“') {
@@ -39,6 +39,9 @@ pub fn interpret(text: &str) -> Option<Discovery> {
         };
         let value = value.trim();
         if value.contains(['"', '“', '”']) || value.chars().count() > MAX_QUERY_CHARS {
+            return None;
+        }
+        if operator == Operator::Or && rows.iter().any(|row| row.text == value) {
             return None;
         }
         // A quoted year is ambiguous here. Never turn it into a place filter.
@@ -73,9 +76,19 @@ pub fn interpret(text: &str) -> Option<Discovery> {
     })
 }
 
-fn condition(prefix: &str, first: bool) -> Option<(RowField, Mode, Operator)> {
+fn condition(prefix: &str, rows: &[Row]) -> Option<(RowField, Mode, Operator)> {
     let words: Vec<_> = prefix.split_whitespace().collect();
+    let first = rows.is_empty();
     let (operator, name) = match words.as_slice() {
+        // The OPAC joins each row to everything above it. A later OR could
+        // bypass a required field or an exclusion, so only extend the first group.
+        ["or" | "ou"] => {
+            let initial = rows.first()?;
+            return rows
+                .iter()
+                .all(|row| row.field == initial.field)
+                .then_some((initial.field, initial.mode, Operator::Or));
+        }
         ["find", "works", rest @ ..]
         | ["buscar", "obras", rest @ ..]
         | ["find" | "works" | "buscar" | "obras", rest @ ..]
@@ -94,7 +107,7 @@ fn condition(prefix: &str, first: bool) -> Option<(RowField, Mode, Operator)> {
         rest => (Operator::And, rest),
     };
     let (field, mode) = field_mode(name)?;
-    Some((field, mode, operator))
+    (!rows.iter().any(|row| row.field == field)).then_some((field, mode, operator))
 }
 
 fn field_mode(name: &[&str]) -> Option<(RowField, Mode)> {
@@ -221,6 +234,67 @@ fn period(suffix: &str) -> Option<YearRange> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn guided_discovery_groups_only_the_first_fields_alternatives() {
+        for (marker, field, mode) in [
+            ("pessoa ou família", RowField::Person, Mode::All),
+            ("whose title starts with", RowField::Title, Mode::Start),
+            (
+                "whose title contains the phrase",
+                RowField::Title,
+                Mode::Phrase,
+            ),
+            ("assunto exato", RowField::Subject, Mode::Exact),
+        ] {
+            let request = format!(
+                r#"{marker} "Rio ou Sol" OU “Mar &op2=and” or "Chuva" except by "Mira" since 2000"#
+            );
+            let plan = interpret(&request).unwrap();
+            let [second, third, last] = plan.rows.later.as_slice() else {
+                panic!("expected two alternatives and an exclusion");
+            };
+            assert_eq!(plan.rows.first.text, "Rio ou Sol");
+            for row in [second, third] {
+                assert_eq!(
+                    (row.field, row.mode, row.operator),
+                    (field, mode, Operator::Or)
+                );
+            }
+            assert_eq!(second.text, "Mar &op2=and");
+            assert_eq!(third.text, "Chuva");
+            assert_eq!(last.operator, Operator::Not);
+            assert_eq!(plan.years, YearRange::parse(Some("2000"), None));
+            let mut pairs = plan.rows.pairs();
+            pairs.push(("q".into(), plan.rows.first.text.clone()));
+            assert_eq!(Rows::from_pairs(&pairs, false), plan.rows);
+        }
+    }
+
+    #[test]
+    fn guided_discovery_refuses_ambiguous_alternatives_and_never_truncates() {
+        let eight = r#"about "A" or "B" or "C" or "D" or "E" or "F" or "G" or "H""#;
+        assert_eq!(interpret(eight).unwrap().rows.later.len() + 1, MAX_ROWS);
+        assert!(interpret(&format!(r#"{eight} or "I""#)).is_none());
+        assert!(interpret(&format!(r#"{eight} by "Mira""#)).is_none());
+        for bad in [
+            r#"or "Mar""#,
+            r#"by "Mira" about "Rivers" or "Lakes""#,
+            r#"about "Rivers" except by "Mira" or "Luz""#,
+            r#"about "Sea" or "Lake" about "Rain""#,
+            r#"by "Mira" or by "Luz""#,
+            r#"by "Mira" or exact author "Luz""#,
+            r#"about "Sea" or "Lake" or " Sea ""#,
+            r#"sobre "Mar" ou "Lago" ou"#,
+            r#"sobre "Mar" ou ou "Lago""#,
+            r#"about "Sea" or "" by "Mira""#,
+            r#"about "Sea" or "...""#,
+            r#"published in "Porto" or "2001""#,
+            r#"about "Sea" or "Lake" or barcode "42""#,
+        ] {
+            assert!(interpret(bad).is_none(), "{bad}");
+        }
+    }
 
     #[test]
     fn guided_discovery_preserves_terms_and_round_trips_public_rows() {

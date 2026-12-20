@@ -233,7 +233,7 @@ pub(crate) async fn desks(
 pub(crate) type Opened = (ActiveSession, Arc<dyn PatronDesk>, Arc<dyn LoanDesk>);
 
 /// The History pages of patrons, their holds and account lines, and Items
-/// (docs/specs/catalog/history.md, sections 5 to 7).
+/// (docs/specs/catalog/history.md, sections 5 to 8).
 fn history_routes() -> axum::Router<AppState> {
     use axum::routing::get;
     axum::Router::new()
@@ -253,6 +253,7 @@ fn history_routes() -> axum::Router<AppState> {
             "/equipe/circulacao/exemplar/{id}/historico",
             get(crate::item_trail::history),
         )
+        .merge(crate::entity_trail::routes())
 }
 
 /// The circulation routes.

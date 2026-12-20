@@ -69,7 +69,9 @@ pub(crate) fn apply(
                 )));
             }
             if let Some(profile) = profile {
-                if !profile.valid() {
+                if !profile.valid()
+                    || !available(tx, name, &profile.scope).map_err(StoreError::from)?
+                {
                     return Err(invalid());
                 }
                 let encoded = serde_json::to_string(profile).map_err(StoreError::from)?;
@@ -201,4 +203,34 @@ impl CatalogSettingsStore for ElzevirStore {
             Err(failure) => Err(CatalogSettingsError::Unavailable(failure.to_string())),
         }
     }
+}
+
+/// Check registry membership and exclusivity inside the settings write transaction.
+fn available(tx: &WriteTx<'_>, name: &str, key: &str) -> rusqlite::Result<bool> {
+    use elzevir_app::call_number::Scope;
+    let connection = tx.connection();
+    let exists: bool = match Scope::parse(key) {
+        None => return Ok(false),
+        Some(Scope::Manual) => return Ok(true),
+        Some(Scope::Library) => true,
+        Some(Scope::Branch(home)) => connection.query_row(
+            "SELECT EXISTS(SELECT 1 FROM branches WHERE id = ?1)",
+            [home],
+            |r| r.get(0),
+        )?,
+        Some(Scope::Collection(home, collection)) => connection.query_row(
+            "SELECT EXISTS(SELECT 1 FROM collections WHERE branch_id = ?1 AND id = ?2)",
+            params![home, collection],
+            |r| r.get(0),
+        )?,
+    };
+    if !exists {
+        return Ok(false);
+    }
+    connection.query_row(
+        "SELECT NOT EXISTS(SELECT 1 FROM call_number_profiles
+         WHERE name <> ?1 AND json_extract(profile, '$.scope') = ?2)",
+        params![name, key],
+        |r| r.get(0),
+    )
 }

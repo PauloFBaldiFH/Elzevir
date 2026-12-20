@@ -197,6 +197,27 @@ export async function checkGuidance(page, base, signOut) {
   await submit(filters, 'titled "Wind" titled exactly "North Wind"', 422);
   await status.filter({ hasText: await form.getAttribute("data-unsupported") }).waitFor();
   assert.equal(await form.locator("a[href], li").count(), 0);
+  // The same field and mode apply to both choices. A later author constrains both.
+  await submit(filters, 'assunto exato “Rios” ou “Lagos &op2=and” de “Mira” desde 2000', 200);
+  await preview.waitFor();
+  const [choiceTab] = await Promise.all([page.waitForEvent("popup"), preview.press("Enter")]);
+  const choiceForm = choiceTab.locator("#advanced-form");
+  await choiceForm.waitFor();
+  for (const [name, value] of Object.entries({
+    in: "subject", q: "Rios", m: "exact", op2: "or", in2: "subject", m2: "exact",
+    q2: "Lagos &op2=and", op3: "and", in3: "author", q3: "Mira", year_from: "2000",
+  })) {
+    assert.equal(await choiceForm.locator("[name=" + name + "]").inputValue(), value);
+  }
+  const alternative = await status.locator("li").nth(1).innerText();
+  for (const name of ["op2", "m2"]) {
+    const label = await choiceForm.locator(`[name=${name}] option:checked`).textContent();
+    assert.ok(label && alternative.includes(label));
+  }
+  await choiceTab.close();
+  await submit(filters, 'by "Mira" about "Rivers" or "Lakes"', 422);
+  await status.filter({ hasText: await form.getAttribute("data-unsupported") }).waitFor();
+  assert.equal(await form.locator("a[href], li").count(), 0);
   // Exact headings stay exact after reopening the public form, including exclusions.
   await submit(filters, 'autor exato “Vale, Ana” exceto assunto exato “Rio &m2=all” editora “Lua”', 200);
   await preview.waitFor();

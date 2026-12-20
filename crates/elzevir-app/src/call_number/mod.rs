@@ -7,7 +7,9 @@ use elzevir_domain::catalog::AgentKind;
 
 use crate::catalog::NewRecord;
 mod profile;
+mod scope;
 pub use profile::{Frequency, Issue, Mark, Method, Prepared, Profile};
+pub use scope::{Scope, automatic_profile};
 
 /// A suggested call number.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -118,6 +120,23 @@ mod tests {
             identifiers: Vec::new(),
             authority: None,
         }
+    }
+
+    #[test]
+    fn profile_selects_an_independent_author_table() {
+        let (tables, _) = AuthorTable::parse("Assis 101\n@table kids\nAssis 202").unwrap();
+        let book = record(vec![agent(AgentKind::Person, "Assis, Ana", true)], None);
+        let mut profile = Profile::default();
+        for (name, expected) in [("", "869.3 A101d"), ("kids", "869.3 A202d")] {
+            profile.table_name = name.into();
+            let base = profile.prepare(&book, Some(&tables), "").unwrap();
+            assert_eq!(base.compose("", "", "").unwrap(), expected);
+        }
+        profile.table_name = "removed".into();
+        assert!(matches!(
+            profile.prepare(&book, Some(&tables), ""),
+            Err(Issue::Table)
+        ));
     }
 
     #[test]

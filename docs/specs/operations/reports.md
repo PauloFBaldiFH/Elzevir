@@ -883,6 +883,16 @@ drafts on conversion failure. Apply the same conditions to preview,
 browsing, full counts and downloads. In a grouped preview, apply both
 the fixed condition and the parameter before counting the sample by group.
 
+**Compare a field** lists only fields with at least one comparison in
+the current source. Choosing one narrows the palette to its supported
+comparisons. Operator search narrows those choices further. Applying or
+dropping a comparison uses that field, even on an existing condition.
+With **All operators**, keep the existing field when compatible. The
+chooser and search never edit the definition or enter its history.
+Escape in the search clears both filters and keeps focus in the search.
+After undo, redo or removal, if the apply button is disabled by the
+filters, focus the search so the operator can recover by keyboard.
+
 **Find an operator** filters the block palette by its displayed name (ignoring
 case and accents) or by an exact comparison symbol such as `<=`. Press Enter
 to focus the first match. Selecting an operator and applying it to a condition
@@ -921,7 +931,7 @@ Aliases, mixed measures, `COUNT(*)` and HAVING stay in SQL.
 Saving, revision transfer and
 preview downloads preserve the operation or its result.
 
-**Count across the full collection** is a separate on-screen action for
+**Count across the full collection** is a separate action for
 inventory and bibliographic count blocks. Apply the same filters to one
 read snapshot and keep the same grouping and measures across pages.
 Show the number of matching source rows. Never add per-page distinct counts.
@@ -933,6 +943,17 @@ one-minute deadline. Unique source IDs need no retained set. The preview
 and its downloads still use the sample. Browsing, the distribution chart
 and full detail downloads require Rows. Scoped branch and fund sources
 and free SQL cannot request this action.
+
+With Report export permission, **Export full collection counts** offers
+CSV, TSV and JSON for the same count blocks. Each request computes a new
+snapshot with the submitted filters. Changes since the on-screen count can
+change the totals. Recheck permission before sending the file. Return no
+attachment on refusal. Files use `<source>-full-summary.<extension>`.
+CSV honors the separator and BOM options. TSV always uses tabs. Both use
+the existing escaping and spreadsheet protection. JSON version 1 identifies
+`scope` as `full_summary` and includes `source`, `matched` (source rows after
+filtering), `columns` and `rows`. Missing keys remain null. An empty grouped
+result has headers and no data rows.
 
 When converting a SQL filter to blocks, evaluate comparisons and presence
 tests first, then `NOT`, then `AND`, then `OR`, as SQLite does. For example,

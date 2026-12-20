@@ -98,6 +98,12 @@ Enter to try again. Editing or switching modes also stops the wait.
 The server may still finish a search it has started. Pressing Escape
 closes help and discards the request.
 
+- To [try several values](specs/catalog/guided-discovery.md#alternative-values-in-the-first-field-ia7l),
+  put that field first. Try `about "Rivers" or "Lakes" by "Mira" since 2000`.
+  Both subjects require Mira as a contributor and a publication year
+  of 2000 or later. Name the subject field once. Check the **or** row
+  before opening the catalog. Each value uses one of the eight rows.
+  For more than one exact heading, try `exact subject "Rivers" or "Lakes"`.
 - To [exclude a field](specs/catalog/guided-discovery.md#explicit-exclusions-ia7h),
   try `by "Andrade" except published in "Belém"`. This keeps works by
   Andrade while removing editions published in Belém. Start with a

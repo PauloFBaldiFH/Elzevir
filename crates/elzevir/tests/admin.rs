@@ -273,3 +273,30 @@ async fn private_channel_creates_a_new_administrator_and_refuses_a_duplicate() {
     let duplicate = exchange(&info, bytes.as_bytes()).await;
     assert_eq!(duplicate["result"]["type"], "error");
 }
+
+/// W1-11: while the institution runs, the operator's tools record the removal of a
+/// previous copy through this channel, and the server writes it to the audit log.
+#[tokio::test]
+async fn private_channel_records_a_previous_copy_removal_in_the_audit_log() {
+    let root = tempfile::tempdir().unwrap();
+    let (_server, info) = start(root.path());
+    let id = "ab".repeat(16);
+    let command = serde_json::json!({"schema":1,"instance":info["instance"],"id":35,"command":{"type":"previous_copy_removed","removal":{"id":id,"created_at":"2026-12-01T10:00:00Z","bytes":4096,"cause":"retention","days":30}}});
+    let response = exchange(&info, format!("{command}\n").as_bytes()).await;
+    assert_eq!(response["result"]["type"], "recorded", "{response}");
+    let db = rusqlite::Connection::open(root.path().join("elzevir.db")).unwrap();
+    let recorded: String = db
+        .query_row(
+            "SELECT command FROM audit_log WHERE kind = 'operations.previous_copy_removed'",
+            [],
+            |row| row.get(0),
+        )
+        .unwrap();
+    let recorded: serde_json::Value = serde_json::from_str(&recorded).unwrap();
+    assert_eq!(recorded["PreviousCopyRemoved"]["id"], id.as_str());
+    assert_eq!(recorded["PreviousCopyRemoved"]["days"], 30);
+    // A malformed removal is refused without echoing it.
+    let bad = serde_json::json!({"schema":1,"instance":info["instance"],"id":36,"command":{"type":"previous_copy_removed","removal":{"id":id}}});
+    let refused = exchange(&info, format!("{bad}\n").as_bytes()).await;
+    assert_eq!(refused["result"]["type"], "error");
+}

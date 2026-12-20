@@ -119,6 +119,7 @@ fn next_text(t: &I18n, next: &NextBarcode, branch: Option<&str>) -> (String, boo
 /// whose prefix the branch format's preview uses.
 struct Shown {
     settings: CatalogSettings,
+    scopes: Vec<(String, String)>,
     profiles: std::collections::BTreeMap<String, Profile>,
     next: Vec<NextBarcode>,
     /// The first branch, in name order, with a barcode prefix (item 17).
@@ -139,7 +140,19 @@ async fn read(
             .map_err(|error| CatalogSettingsError::Unavailable(error.to_string()))?;
         let first = codes.barcode_prefixes.first();
         let next = store.next_barcodes(today, first.map(|(_, prefix)| prefix))?;
+        let scopes = codes
+            .branches
+            .iter()
+            .map(|b| (b.id.0.to_string(), b.name.clone()))
+            .chain(codes.collections.iter().map(|c| {
+                (
+                    format!("{}/{}", c.branch.0, c.id.0),
+                    format!("{} / {}", codes.branch(c.branch), c.name),
+                )
+            }))
+            .collect();
         Ok(Shown {
+            scopes,
             settings: store.catalog_settings()?,
             profiles: store.profiles()?,
             next,
@@ -166,6 +179,7 @@ fn page(
     let Shown {
         settings,
         profiles,
+        scopes,
         next,
         branch,
     } = shown;
@@ -202,10 +216,18 @@ fn page(
     let body = render(&StaffCatalogSettings {
         t,
         csrf: &session.csrf,
+        scopes,
         profiles: profiles
             .iter()
             .map(|(name, p)| profile_form(name, p))
             .chain(std::iter::once(profile_form("", &Profile::default())))
+            .collect(),
+        table_names: state
+            .inner
+            .config
+            .author_table
+            .iter()
+            .flat_map(|t| t.names().map(str::to_owned))
             .collect(),
         table_available: state.inner.config.author_table.is_some(),
         formats,
@@ -336,6 +358,8 @@ fn profile_form(name: &str, p: &Profile) -> ProfileForm {
     ProfileForm {
         name: name.into(),
         scheme: p.scheme.clone(),
+        scope: p.scope.clone(),
+        table_name: p.table_name.clone(),
         layout: p.layout.clone(),
         separator: p.separator.clone(),
         method: match p.method {
@@ -410,9 +434,20 @@ pub(crate) async fn profile(
         "create" | "save" if fields.profile.valid() => {
             if fields.profile.layout.contains("{notation}")
                 && matches!(fields.profile.method, Method::Table | Method::Title)
-                && state.inner.config.author_table.is_none()
+                && state
+                    .inner
+                    .config
+                    .author_table
+                    .as_ref()
+                    .and_then(|t| t.select(&fields.profile.table_name))
+                    .is_none()
             {
-                return (StatusCode::UNPROCESSABLE_ENTITY, t.get("call-no-table")).into_response();
+                let key = if fields.profile.table_name.is_empty() {
+                    "call-no-table"
+                } else {
+                    "call-table-missing"
+                };
+                return (StatusCode::UNPROCESSABLE_ENTITY, t.get(key)).into_response();
             }
             Some(Box::new(fields.profile))
         }

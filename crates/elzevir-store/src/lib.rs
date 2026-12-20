@@ -199,6 +199,7 @@ mod telegram;
 pub use authority_import::review_authorities;
 pub use movement_import::review_movements;
 mod patron_privacy;
+mod patron_reading_history;
 pub use patron_import::review_patrons;
 mod patron_list_privacy;
 mod patron_lists;

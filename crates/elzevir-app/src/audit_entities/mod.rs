@@ -187,7 +187,8 @@ pub enum Untouched {
     /// A patron's own lists: what a patron keeps there is reading interest, which staff
     /// histories do not show (docs/specs/circulation/lgpd.md).
     PatronPrivate,
-    /// A setting of the institution's assistant or repository, audited only by kind.
+    /// A setting of the institution's assistant or repository, or the removal of a
+    /// restore's previous copy, audited only by kind.
     Internal,
 }
 
@@ -307,7 +308,10 @@ pub fn touched(command: &WriteCommand, output: &WriteOutput) -> Touched {
     match command {
         WriteCommand::SelectCapture(_)
         | WriteCommand::CaptureUsage(..)
-        | WriteCommand::Repository(_) => Touched::Nothing(Untouched::Internal),
+        | WriteCommand::Repository(_)
+        // A previous copy is a folder beside the institution, not an entity with a
+        // history; the audit row names it (backup.md, "The previous copy").
+        | WriteCommand::PreviousCopyRemoved(_) => Touched::Nothing(Untouched::Internal),
         WriteCommand::ConfirmCapture(_) => {
             let Some(family) = as_variant!(output, WriteOutput::Capture) else {
                 return Touched::Nothing(Untouched::Bulk);

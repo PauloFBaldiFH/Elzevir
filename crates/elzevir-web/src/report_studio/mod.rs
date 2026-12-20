@@ -722,7 +722,7 @@ pub(crate) async fn run(
     let full = Action::from_action(&input.format, csv);
     if input.mode == "blocks"
         && page.count_label.is_some()
-        && !matches!(full, Some(Action::Summary))
+        && !matches!(full, Some(Action::Summary(_)))
         && (full.is_some() || input.format == "browse")
     {
         let mut page = page;
@@ -899,7 +899,7 @@ async fn full_inventory(
         Ok(export) => export,
         Err(StatusCode::UNPROCESSABLE_ENTITY) => {
             page.message = Some(match action {
-                Action::Summary => "studio-summary-refused",
+                Action::Summary(_) => "studio-summary-refused",
                 Action::Count => "studio-count-refused",
                 Action::Download(_) => "studio-full-export-refused",
             });
@@ -909,7 +909,7 @@ async fn full_inventory(
     };
     match access(state, headers).await {
         Ok((_, current)) if current.id == account.id => match prepared {
-            Prepared::Summary(result) => {
+            Prepared::Summary(result, None, _) => {
                 page.scope = StudioScope::Summary;
                 page.result = Some(display(result));
                 ([(header::CACHE_CONTROL, "no-store")], render(&page)).into_response()
@@ -918,12 +918,19 @@ async fn full_inventory(
                 page.matching_items = Some(count);
                 ([(header::CACHE_CONTROL, "no-store")], render(&page)).into_response()
             }
+            Prepared::Summary(result, Some(format), source)
+                if current.permissions.contains(&Permission::ReportExport) =>
+            {
+                format.summary(source, &result)
+            }
             Prepared::Download(export)
                 if current.permissions.contains(&Permission::ReportExport) =>
             {
                 export.response()
             }
-            Prepared::Download(_) => StatusCode::FORBIDDEN.into_response(),
+            Prepared::Summary(_, Some(_), _) | Prepared::Download(_) => {
+                StatusCode::FORBIDDEN.into_response()
+            }
         },
         Ok(_) => StatusCode::FORBIDDEN.into_response(),
         Err(response) => *response,

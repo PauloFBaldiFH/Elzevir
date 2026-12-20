@@ -108,7 +108,7 @@ pub(crate) fn execute(
     let executable = std::env::current_exe().map_err(|_| "restore executable unavailable")?;
     let _lock = crate::installation::lock(&executable)?;
     let service = crate::installation::selected_service(&executable, directory, config)?;
-    transaction(&Native {
+    let native = Native {
         directory,
         reviewed,
         prepared: RefCell::new(None),
@@ -117,7 +117,12 @@ pub(crate) fn execute(
         config,
         service,
         journal: RefCell::new(None),
-    })
+    };
+    transaction(&native)?;
+    if let Some(journal) = native.journal.borrow().as_ref() {
+        crate::previous_copies::after_restore(directory, journal.id());
+    }
+    Ok(())
 }
 #[cfg(test)]
 mod tests {

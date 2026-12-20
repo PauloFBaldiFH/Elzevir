@@ -33,6 +33,8 @@ pub struct AuthorityNote {
     pub reach: String,
     /// Its identifiers in other datasets.
     pub identifiers: Vec<IdentifierChip>,
+    /// Its History page (docs/specs/catalog/history.md, section 8).
+    pub history: String,
 }
 
 /// An identifier of an authority in another dataset, shown as a chip.

@@ -1,0 +1,119 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//! What a change of an authority or a vendor changed (docs/specs/catalog/history.md,
+//! section 8), from the record before it in the same History.
+
+use elzevir_domain::acquisitions::vendor::Vendor;
+
+use super::{Part, PartChange, What};
+use crate::catalog::{AgentChange, CatalogCommand};
+use crate::commands::WriteCommand;
+use crate::vendors::VendorCommand;
+
+/// The kinds of command that hold a vendor's whole record.
+pub const VENDOR_RECORD_KINDS: [&str; 2] = ["acquisitions.add_vendor", "acquisitions.edit_vendor"];
+
+/// The kind of command that sets an agent's heading.
+pub const AGENT_HEADING_KINDS: [&str; 1] = ["catalog.update_agent"];
+
+/// The kind of command that sets a subject's heading.
+pub const SUBJECT_HEADING_KINDS: [&str; 1] = ["catalog.update_subject"];
+
+/// A part of a vendor's record.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[repr(u8)]
+pub enum VendorPart {
+    /// The name.
+    Name,
+    /// Whether it is offered for new subscriptions.
+    Active,
+    /// The notes.
+    Notes,
+    /// The contacts, named without values: a list of people is not one value.
+    Contacts,
+    /// What acquisitions need from it, named without values for the same reason.
+    Purchasing,
+}
+
+/// The line of a vendor's edit, against the record before it.
+pub(super) fn vendor(after: &Vendor, earlier: Option<&str>) -> What {
+    let Some(before) = earlier.and_then(vendor_of) else {
+        return What::ChangedWhole;
+    };
+    let mut parts = Vec::new();
+    let mut part = |part, values: Option<(String, String)>, changed: bool| {
+        if changed {
+            parts.push(PartChange {
+                part: Part::Vendor(part),
+                values,
+            });
+        }
+    };
+    let on = |active: bool| if active { "on" } else { "off" }.to_owned();
+    part(
+        VendorPart::Name,
+        Some((before.name.clone(), after.name.clone())),
+        before.name != after.name,
+    );
+    part(
+        VendorPart::Active,
+        Some((on(before.active), on(after.active))),
+        before.active != after.active,
+    );
+    part(
+        VendorPart::Notes,
+        Some((before.notes.clone(), after.notes.clone())),
+        before.notes != after.notes,
+    );
+    part(
+        VendorPart::Contacts,
+        None,
+        before.contacts != after.contacts,
+    );
+    part(
+        VendorPart::Purchasing,
+        None,
+        before.purchasing != after.purchasing,
+    );
+    What::Changed(parts)
+}
+
+/// The whole vendor a logged addition or edit holds.
+fn vendor_of(command: &str) -> Option<Vendor> {
+    match serde_json::from_str::<WriteCommand>(command).ok()? {
+        WriteCommand::Vendors(VendorCommand::Add(vendor) | VendorCommand::Edit { vendor, .. }) => {
+            Some(vendor)
+        }
+        _ => None,
+    }
+}
+
+/// The line of an authority's edit: the heading it got, and the one it had when an
+/// earlier edit in the History set it.
+pub(super) fn heading(changes: &[AgentChange], earlier: Option<&str>) -> Option<What> {
+    let became = last_heading(changes)?;
+    let was =
+        earlier.and_then(
+            |command| match serde_json::from_str::<WriteCommand>(command).ok()? {
+                WriteCommand::Catalog(CatalogCommand::UpdateAgent(update)) => {
+                    last_heading(&update.changes)
+                }
+                WriteCommand::Catalog(CatalogCommand::UpdateSubject(update)) => {
+                    last_heading(&update.changes)
+                }
+                _ => None,
+            },
+        );
+    Some(What::Renamed { was, became })
+}
+
+/// The heading an edit leaves: its last heading change wins.
+fn last_heading(changes: &[AgentChange]) -> Option<String> {
+    // Every change is a heading today; a later kind of change would be skipped here.
+    changes
+        .iter()
+        .rev()
+        .map(|change| match change {
+            AgentChange::Heading(heading) => heading.clone(),
+        })
+        .next()
+}
