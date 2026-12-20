@@ -32,8 +32,8 @@ pub enum ConversionError {
     /// The filter cannot be represented by the supported predicate blocks.
     #[error("unsupported block filter")]
     Filter,
-    /// Each comparison must use the bound integer parameter.
-    #[error("expected the :value parameter")]
+    /// The comparison needs a bound parameter or a supported flag value.
+    #[error("expected :value or a supported flag value")]
     Parameter,
     /// Rows must be ordered by ascending source row ID.
     #[error("expected ascending source row ID order")]
@@ -400,6 +400,14 @@ impl<'a> Tokens<'a> {
         let op = self.peek().ok_or(ConversionError::Filter)?;
         let predicate = FieldComparison::parse(op, source, field).ok_or(ConversionError::Filter)?;
         self.next();
+        if op == "=" && FieldComparison::IS_YES.accepts(source, field) {
+            if self.consume("1") {
+                return Ok((FieldComparison::IS_YES.build)(field));
+            }
+            if self.consume("0") {
+                return Ok((FieldComparison::IS_NO.build)(field));
+            }
+        }
         self.require(":value", ConversionError::Parameter)?;
         Ok(predicate)
     }
@@ -568,6 +576,88 @@ mod tests {
     }
 
     #[test]
+    fn fixed_choices_round_trip_only_on_published_flags() {
+        use crate::reports::catalog::InventorySource;
+
+        for source in InventorySource::ALL {
+            let key = source.key_sql();
+            for field in source.fields() {
+                let name = field.name();
+                let flag = matches!(
+                    name,
+                    "withdrawn"
+                        | "has_items"
+                        | "has_works"
+                        | "has_contributions"
+                        | "has_assignments"
+                        | "is_primary"
+                        | "is_uncontrolled"
+                        | "is_first"
+                        | "related_has_items"
+                );
+                for (op, value) in [("is_no", 0), ("is_yes", 1)] {
+                    let sql = format!(
+                        "SELECT {key} FROM {} WHERE {name}={value} ORDER BY {key}",
+                        source.name()
+                    );
+                    let filter = serde_json::json!({op:name});
+                    let definition: Definition = serde_json::from_value(serde_json::json!({
+                        "version": source as u8, "columns":source.row_key(), "filter":filter
+                    }))
+                    .unwrap();
+                    if flag {
+                        let parsed = Definition::try_from_sql(&sql).unwrap();
+                        assert_eq!(serde_json::to_value(&parsed.filter).unwrap(), filter);
+                        let canonical = definition.sql().unwrap();
+                        assert!(canonical.contains(&format!("WHERE {name} = {value}\n")));
+                        assert_eq!(parsed.sql().unwrap(), canonical);
+                    } else {
+                        assert!(definition.sql().is_none(), "{sql}");
+                        assert!(Definition::from_sql(&sql).is_none(), "{sql}");
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn fixed_choices_reject_other_literals_operators_and_fields() {
+        for condition in [
+            "item_id = 1",
+            "withdrawn = 01",
+            "withdrawn = -1",
+            "withdrawn = 1.0",
+            "withdrawn > 0",
+            "withdrawn != 1",
+            "withdrawn = 0 :value",
+        ] {
+            let sql =
+                format!("SELECT item_id FROM inventory_v1 WHERE {condition} ORDER BY item_id");
+            assert!(Definition::from_sql(&sql).is_none(), "{sql}");
+        }
+        let sql = "SELECT item_id FROM inventory_v1 WHERE withdrawn = 2 ORDER BY item_id";
+        let err = Definition::diagnose_sql(sql).unwrap_err();
+        assert_eq!(err.reason, ConversionError::Parameter);
+        assert_eq!(err.position.unwrap().offset, sql.find('2').unwrap());
+        for (version, field, op) in [
+            (1, "item_id", "has_items"),
+            (101, "checkouts", "checkouts"),
+            (102, "active", "active"),
+            (103, "ordered_amount", "ordered_amount"),
+        ] {
+            let forged: Definition = serde_json::from_value(serde_json::json!({
+                "version":version, "columns":[field], "filter":{"is_yes":op}
+            }))
+            .unwrap();
+            assert!(
+                forged.sql().is_none()
+                    && forged.branch_sql().is_none()
+                    && forged.fund_sql().is_none()
+            );
+        }
+    }
+
+    #[test]
     fn chained_filters_keep_editor_limits_and_diagnostics() {
         let query = |filter: &str| {
             format!("SELECT item_id FROM inventory_v1 WHERE {filter} ORDER BY item_id")
@@ -683,7 +773,7 @@ mod tests {
                 Filter,
             ),
             (
-                "SELECT item_id FROM inventory_v1 WHERE withdrawn = 0 ORDER BY item_id",
+                "SELECT item_id FROM inventory_v1 WHERE withdrawn = 2 ORDER BY item_id",
                 Parameter,
             ),
             (

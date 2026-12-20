@@ -2968,6 +2968,9 @@ studio-not-equal = Diferente do parâmetro
 studio-less = Menor que o parâmetro
 studio-less-or-equal = Menor ou igual ao parâmetro
 studio-greater-or-equal = Maior ou igual ao parâmetro
+studio-is-yes = Sim (1)
+studio-is-no = Não (0)
+studio-flag-hint = Sim (1) e Não (0) mantêm a resposta fixa quando você muda o parâmetro.
 studio-is-null = Valor ausente
 studio-is-not-null = Valor presente
 studio-greater = Maior que o parâmetro
@@ -2976,7 +2979,7 @@ studio-or = Qualquer uma (OU)
 studio-not = Negar (NÃO)
 studio-undo = Desfazer
 studio-redo = Refazer
-studio-language = Use um SELECT com uma única fonte ({ $sources }). Compare campos inteiros com :value. Use condições booleanas, CASE, COUNT, SUM, MIN, MAX, AVG, GROUP BY, HAVING e ORDER BY. Use os nomes de campo sem aspas. SQL e blocos têm rascunhos independentes.
+studio-language = Use um SELECT com uma única fonte ({ $sources }). Compare campos inteiros com :value. Para campos de sim ou não, você também pode usar = 1 ou = 0, como em withdrawn = 0. Use condições booleanas, CASE, COUNT, SUM, MIN, MAX, AVG, GROUP BY, HAVING e ORDER BY. Use os nomes de campo sem aspas. SQL e blocos têm rascunhos independentes.
 studio-dictionary = Dicionário de dados
 studio-template-agents = Agentes bibliográficos
 studio-agent-grain = Uma linha por agente do catálogo, incluindo agentes sem contribuições para obras.
@@ -3187,7 +3190,7 @@ studio-convert-aggregation = Use COUNT(campo) ou COUNT(DISTINCT campo) em todas 
 studio-convert-grouping = Comece pelos campos de agrupamento, seguidos das contagens. Use os mesmos campos na mesma sequência em GROUP BY e ORDER BY. Ordene cada campo em ordem crescente.
 studio-convert-source = Use FROM com uma única fonte publicada sem aliases ou junções.
 studio-convert-filter = Os filtros em blocos comparam campos usando =, <>, !=, <, <=, > ou >=. Complete cada condição. Os blocos aplicam primeiro NOT, depois AND e por último OR. Use parênteses para alterar a ordem.
-studio-convert-parameter = Use o parâmetro :value em letras minúsculas à direita de cada comparação.
+studio-convert-parameter = Nos blocos, use :value em minúsculas à direita da comparação. Apenas campos de sim ou não também aceitam = 1 ou = 0.
 studio-sql-position = Linha { $line }, coluna { $column }
 studio-convert-order = Para converter este rascunho, use ORDER BY com a chave da fonte em ordem crescente. Para contribuições, atribuições de assunto ou idiomas, use work_id seguido de contribution_position, subject_position ou language_position, respectivamente. Para relações entre obras, use work_id seguido de relation_position.
 studio-convert-extra = O rascunho contém uma cláusula ou instrução adicional. Os blocos aceitam uma única consulta que termine em ORDER BY com a chave completa da fonte em ordem crescente.

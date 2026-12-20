@@ -3891,6 +3891,9 @@ studio-not-equal = Differs from parameter
 studio-less = Less than parameter
 studio-less-or-equal = At most the parameter
 studio-greater-or-equal = At least the parameter
+studio-is-yes = Yes (1)
+studio-is-no = No (0)
+studio-flag-hint = Yes (1) and No (0) keep the same answer when you change the parameter.
 studio-is-null = Value is missing
 studio-is-not-null = Value is present
 studio-greater = Greater than parameter
@@ -3899,7 +3902,7 @@ studio-or = Either (OR)
 studio-not = Negate (NOT)
 studio-undo = Undo
 studio-redo = Redo
-studio-language = Use one SELECT with a single source ({ $sources }). Compare integer fields with :value. Use Boolean conditions, CASE, COUNT, SUM, MIN, MAX, AVG, GROUP BY, HAVING and ORDER BY. Use field names without quotes. SQL drafts and blocks are edited independently.
+studio-language = Use one SELECT with a single source ({ $sources }). Compare integer fields with :value. For yes/no fields you can also use = 1 or = 0, as in withdrawn = 0. Use Boolean conditions, CASE, COUNT, SUM, MIN, MAX, AVG, GROUP BY, HAVING and ORDER BY. Use field names without quotes. SQL drafts and blocks are edited independently.
 studio-dictionary = Data dictionary
 studio-template-agents = Bibliographic Agents
 studio-agent-grain = One row per catalog Agent, including Agents with no Work contributions.
@@ -4110,7 +4113,7 @@ studio-convert-aggregation = Use COUNT(field) or COUNT(DISTINCT field) for all m
 studio-convert-grouping = Start with the grouping fields followed by counts. Use the same fields in the same order in GROUP BY and ORDER BY. Sort each field in ascending order.
 studio-convert-source = Use FROM with a single published source without aliases or joins.
 studio-convert-filter = Block filters compare fields using =, <>, !=, <, <=, >, or >=. Complete each condition. Blocks apply NOT first, then AND, then OR. Use parentheses to change the order.
-studio-convert-parameter = Use the lowercase parameter :value on the right side of each comparison.
+studio-convert-parameter = Blocks require :value in lowercase on the right. Only yes/no fields also accept = 1 or = 0.
 studio-sql-position = Line { $line }, column { $column }
 studio-convert-order = To convert this draft, use ORDER BY with the source key in ascending order. For contributions, subject assignments or languages, use work_id followed by contribution_position, subject_position or language_position respectively. For Work relationships, use work_id followed by relation_position.
 studio-convert-extra = This draft contains an additional clause or statement. Blocks support a single query ending in ORDER BY with the complete source key in ascending order.

@@ -30,6 +30,10 @@ pub enum Predicate {
     IsNull(Field),
     /// The optional field has a value, including zero.
     IsNotNull(Field),
+    /// The binary field is one, independent of the run parameter.
+    IsYes(Field),
+    /// The binary field is zero, independent of the run parameter.
+    IsNo(Field),
     /// Whether the Work has any of the listed catalog subject IDs.
     HasAnySubject(String),
     /// Whether any contribution credits one of the listed catalog Agents.
@@ -135,6 +139,8 @@ impl Predicate {
             Self::GreaterOrEqual(field) => FieldComparison::GE.sql(*field, source)?,
             Self::IsNull(field) => FieldComparison::IS_NULL.sql(*field, source)?,
             Self::IsNotNull(field) => FieldComparison::IS_NOT_NULL.sql(*field, source)?,
+            Self::IsYes(field) => FieldComparison::IS_YES.sql(*field, source)?,
+            Self::IsNo(field) => FieldComparison::IS_NO.sql(*field, source)?,
             Self::Not(child) => {
                 format!("NOT ({})", child.emit(source, depth + 1, nodes, operands)?)
             }
