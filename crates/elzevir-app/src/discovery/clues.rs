@@ -238,20 +238,29 @@ fn terms(text: &str) -> Result<Vec<String>, ClueProblem> {
     if text.chars().any(char::is_control) {
         return Err(ClueProblem::NonLetters);
     }
-    let text = plain(text);
+    // Keep commas as tokens so empty list entries cannot disappear.
+    let text = plain(text).replace(',', " , ");
     let mut words = Vec::new();
-    let mut conjunction = false;
+    let mut pending = None;
     let input: Vec<_> = text.split_whitespace().collect();
     let rest = match input.as_slice() {
         ["a", "story", "about", rest @ ..] | ["uma", "historia", "sobre", rest @ ..] => rest,
         all => all,
     };
     for &word in rest {
+        if word == "," {
+            if words.is_empty() || pending.is_some() {
+                return Err(ClueProblem::NonLetters);
+            }
+            pending = Some(ClueProblem::NonLetters);
+            continue;
+        }
         if matches!(word, "and" | "e") {
-            if conjunction || words.is_empty() {
+            // A conjunction can follow a comma but never another conjunction.
+            if pending == Some(ClueProblem::Conjunction) || words.is_empty() {
                 return Err(ClueProblem::Conjunction);
             }
-            conjunction = true;
+            pending = Some(ClueProblem::Conjunction);
             continue;
         }
         if !word.chars().all(char::is_alphabetic) {
@@ -269,11 +278,11 @@ fn terms(text: &str) -> Result<Vec<String>, ClueProblem> {
         if RESERVED.contains(&word) {
             return Err(ClueProblem::Operator);
         }
-        conjunction = false;
+        pending = None;
         words.push(word.to_owned());
     }
-    if conjunction {
-        return Err(ClueProblem::Conjunction);
+    if let Some(reason) = pending {
+        return Err(reason);
     }
     if words.is_empty() {
         return Err(ClueProblem::Empty);
