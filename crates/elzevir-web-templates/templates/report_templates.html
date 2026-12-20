@@ -15,6 +15,9 @@
 <button name="template" value="owning_branch">{{ t.get("studio-template-owning") }}</button>
 <button name="template" value="holding_branch">{{ t.get("studio-template-holding") }}</button>
 </form>{% endif %}
+<p><a href="/equipe/relatorios/estudio/modelo?template=owning_branch_summary" aria-describedby="branch-summary-hint">{{ t.get("studio-template-owning-summary") }}</a></p>
+<p><a href="/equipe/relatorios/estudio/modelo?template=holding_branch_summary" aria-describedby="branch-summary-hint">{{ t.get("studio-template-holding-summary") }}</a></p>
+<p class="form-hint" id="branch-summary-hint">{{ t.get("studio-template-branch-summary-hint") }}</p>
 <p><a href="/equipe/relatorios/estudio/modelo?template=bibliographic">{{ t.get("studio-template-bibliographic") }}</a></p>
 <p><a href="/equipe/relatorios/estudio/modelo?template=hubs_without_works">{{ t.get("studio-template-hubs") }}</a></p>
 <p><a href="/equipe/relatorios/estudio/modelo?template=work_holdings_summary">{{ t.get("studio-template-holdings-summary") }}</a>
