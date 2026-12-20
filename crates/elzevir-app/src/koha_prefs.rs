@@ -12,6 +12,7 @@ use elzevir_domain::acquisitions::receipt::{ItemStatusChange, ReceiptItemStatuse
 use elzevir_domain::serial::history::IssueCount;
 
 use crate::cover_lookup::OutsideSource;
+use crate::koha_switch_report::{PreferenceFate, PreferenceLine};
 use crate::import::koha_sql::{self, DumpError, DumpProblem, MAX_DATABASE_DUMP_BYTES, Target};
 
 /// Most rows read from `systempreferences`; Koha 26.05 has fewer than a thousand.
@@ -256,6 +257,9 @@ pub struct PrefsReport {
     /// Koha's list preferences Elzevir does not follow, to tell the library
     /// (lists.md, item 37).
     pub lists_review: Vec<ListReview>,
+    /// Every preference that differs from Koha's default, in one of the three lists, by
+    /// name (items 10 to 12).
+    pub lines: Vec<PreferenceLine>,
 }
 
 /// A Koha list preference the switch reports without writing a setting
@@ -1029,6 +1033,11 @@ pub fn prefs_config(dump: &PrefsDump) -> PrefsConfig {
         ..PrefsReport::default()
     };
     let legacy = legacy(&values, &mut report);
+    report.lines.extend(values.placed.iter().map(|(name, field)| PreferenceLine {
+        name: name.clone(),
+        fate: PreferenceFate::Field((*field).to_owned()),
+    }));
+    report.lines.sort_by(|a, b| a.name.cmp(&b.name));
     report.placed = values.placed;
     PrefsConfig {
         toml: toml_text(&sections, &legacy),
@@ -1067,7 +1076,14 @@ fn legacy(values: &Values, report: &mut PrefsReport) -> String {
         if values.is_placed(name) {
             continue;
         }
-        match koha_syspref(name) {
+        let syspref = koha_syspref(name);
+        if syspref.is_none_or(|syspref| syspref.default != value) {
+            report.lines.push(PreferenceLine {
+                name: name.to_owned(),
+                fate: PreferenceFate::left(syspref),
+            });
+        }
+        match syspref {
             Some(syspref) if syspref.default == value => report.at_default += 1,
             Some(syspref) if syspref.secret => {
                 report.secrets.push(name.to_owned());

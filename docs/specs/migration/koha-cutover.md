@@ -52,6 +52,14 @@ Through Phase 5, switching from Koha required four commands and two files. The c
     4. The texts are written in one write (`circ.migrate_koha_notice_texts`) with administration's notice permission, as the "Notices" screen saves them (`circ.set_notice_text`), and the audit names the switch.
 10. **Index.** The command builds the full search index before it exits so the first `serve` does not start with a reindex.
 11. **Report.** Like `migrate-koha` reports, it contains no personal data. It lists each step's elapsed time and counts (preferences, circulation rules, calendar entries, records read and written, items, rejections by Koha number, patrons, checkouts, holds, accounts, history, index documents), followed by the reports for steps 6 and 9 as written by `migrate-koha`.
+11a. **What will have no effect** (`W1-3` of the evolution roadmap). The report gives the preferences in the three lists of [preferences](koha-preferences.md), items 10 to 12, and the circulation rules of item 7a in the same three lists, rule by rule, with each rule's Koha `id`, `rule_name`, scope codes and value:
+    - **applied**: a rule of a kind that decides, or the note ([rules](../circulation/rules.md), items 16 to 19);
+    - **stored without effect**: a rule of a kind marked "stored, no effect yet", with the item that gives it an effect, or of a kind of a module this version does not have, which the rules screen hides; the migration keeps both values (rules, item 18);
+    - **not brought**: a rule item 7a leaves out, with its reason.
+
+    Right after the rules are written, the switch records the three lists in the audit log as one entry of kind `koha.switch_reported`, which changes nothing else. Preference values stay out of it, as in the printed report; rule values are in it. A later failure (item 12) leaves the entry in place, so the lists of what was written can still be read. **Administration > Switch from Koha** (`/equipe/admin/troca-koha`, administration permission) shows the latest entry: when the switch ran and that it ran from the command line, the three counts, and one list at a time, 50 lines to a page, with the total, sorted as printed (preferences by name, then rules by Koha `id`). Without an entry the page says that no switch from Koha was recorded in this library. A second switch on the same directory is refused before reading (item 3), so the entry is the one of the switch that wrote the directory.
+
+    The card of `W1-3` asks for the report to be kept "with the import batch, like the other reports of the switch", on a "switch screen". Neither exists: the switch prints its reports and keeps none, and no screen shows it. The audit entry and the page above are the choice made for this item (no new table); a table of its own and the version for the library's management, said before the switch, come with `W1-8a` and `W3-01`.
 12. **Write failure.** Each step writes in batches, as the underlying commands do. A writer failure (for instance, a full disk) stops the procedure and names the step. Completed writes remain. The directory is no longer clean, so restart the rehearsal in a fresh directory.
 
 ## 2. Edge cases
@@ -74,6 +82,7 @@ Through Phase 5, switching from Koha required four commands and two files. The c
 
 - unit tests for reading the collection and item types from the full dump (`elzevir-app`);
 - a binary test with a synthetic dump in `koha-dump` format, with fictitious patrons, a collection, a checkout, and preferences. It checks the report, `elzevir.toml`, rejection of the directory on the second run, and that search finds the record (`crates/elzevir/tests/cli.rs`);
+- a binary test of item 11a with fictional preferences and rules that fill the three lists, including a value a field refuses, a name Koha 26.05 does not have and a rule of a hidden kind with a value, and a second switch that leaves the recorded entry as it was; a web test of the page (`crates/elzevir/tests/koha_switch_page.rs`);
 - the [section 5](#5-rehearsal-procedure) rehearsal with the Castro Alves copy. Paulo brings the report, which has no personal data, to the project.
 
 ## 5. Rehearsal procedure

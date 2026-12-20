@@ -257,7 +257,7 @@ const MODULES: [LinkEntry; 9] = [
 
 /// Screens that exist today, listed in the drawer under the modules until each module page
 /// gathers its own.
-const TOOLS: [LinkEntry; 35] = [
+const TOOLS: [LinkEntry; 36] = [
     link(
         "import-authority-review",
         "mod-import",
@@ -361,6 +361,13 @@ const TOOLS: [LinkEntry; 35] = [
         "mod-admin",
         "admin",
         Some("/equipe/admin/regras"),
+        administers,
+    ),
+    link(
+        "tool-koha-switch",
+        "mod-import",
+        "admin",
+        Some(crate::koha_switch::PATH),
         administers,
     ),
     link(

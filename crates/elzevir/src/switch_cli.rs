@@ -23,6 +23,7 @@ use elzevir_app::koha_migration::{
     TransferLimitsLeft, plan_with,
 };
 use elzevir_app::koha_prefs::{PrefsConfig, prefs_config, read_preferences};
+use elzevir_app::koha_switch_report::SwitchReport;
 use elzevir_app::koha_types::TypeTranslationSource;
 use elzevir_app::patrons::{PatronCommand, PatronOutput};
 use elzevir_store::ElzevirStore;
@@ -112,7 +113,16 @@ pub(crate) fn run(args: &SwitchFromKohaArgs) -> Result<(), String> {
         .file_name()
         .map_or_else(String::new, |name| name.to_string_lossy().into_owned());
     report.push(format!("written to {file}\n"));
-    report.push(crate::koha_prefs_cli::report(&read.config.report));
+    // The preferences a later step reads count as applied (koha-preferences.md, item 10).
+    let mut lists = SwitchReport {
+        preferences: read.config.report.lines.clone(),
+        rules: Vec::new(),
+    };
+    lists.read_by_the_switch();
+    report.push(crate::koha_prefs_cli::report(
+        &read.config.report,
+        &lists.preferences,
+    ));
     report.push(crate::koha_attributes_cli::sip2_report(&read.plan, &file));
 
     let started = Instant::now();
@@ -147,7 +157,11 @@ pub(crate) fn run(args: &SwitchFromKohaArgs) -> Result<(), String> {
     let started = Instant::now();
     let rules = migrate_rules(store, &read.plan).map_err(|e| format!("circulation rules: {e}"))?;
     report.push(step("circulation rules", started.elapsed()));
-    report.push(rules_report(&read.plan, &rules));
+    lists.add_rules(&read.plan.rules, &read.plan.rules_left, &rules.left);
+    report.push(rules_report(&read.plan, &rules, &lists));
+    // Right after the rules, so that a later failure leaves it (item 11a).
+    crate::koha_switch_report_cli::record(store, lists)
+        .map_err(|e| format!("switch report: {e}"))?;
 
     let started = Instant::now();
     let calendar = migrate_calendar(store, &read.plan).map_err(|e| format!("calendar: {e}"))?;
@@ -431,19 +445,14 @@ pub(crate) const fn rule_leftover(why: RuleLeftover) -> &'static str {
     }
 }
 
-/// The rules set and left out, by Koha's `id` (item 11).
-fn rules_report(plan: &KohaPlan, done: &KohaRulesMigrated) -> String {
-    let mut left = plan.rules_left.clone();
-    left.extend(done.left.iter().copied());
-    left.sort();
+/// The rules set and left out, in the three lists, by Koha's `id` (items 11 and 11a).
+fn rules_report(plan: &KohaPlan, done: &KohaRulesMigrated, lists: &SwitchReport) -> String {
+    let left = plan.rules_left.len() + done.left.len();
     let mut lines = vec![format!(
-        "circulation rules: {} set, {} left out",
-        done.rules,
-        left.len()
+        "circulation rules: {} set, {left} left out",
+        done.rules
     )];
-    for (id, why) in left {
-        lines.push(format!("  id {id}: {}", rule_leftover(why)));
-    }
+    lines.extend(crate::koha_switch_report_cli::rule_lists(lists));
     lines.push(transfer_limits_line(plan, done));
     let mut text = lines.join("\n");
     text.push('\n');

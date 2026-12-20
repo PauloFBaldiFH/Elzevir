@@ -1,0 +1,138 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+use elzevir_domain::circulation_rules::{AbsentModule, PendingRule};
+
+use super::*;
+use crate::koha_prefs::{KohaPreference, PrefsDump, prefs_config};
+
+fn dump(preferences: &[(&str, &str)]) -> PrefsDump {
+    PrefsDump {
+        preferences: preferences
+            .iter()
+            .map(|(name, value)| KohaPreference {
+                name: (*name).to_owned(),
+                value: (*value).to_owned(),
+            })
+            .collect(),
+        ..PrefsDump::default()
+    }
+}
+
+/// Fictional preferences, one for each reason of the three lists, and one at default.
+const PREFERENCES: [(&str, &str); 13] = [
+    ("ExpireReservesMaxPickUpDelay", "1"),
+    ("PatronAnonymizeDelay", "three years"),
+    ("LocalPreference", "x"),
+    ("SMSSendPassword", "fictional"),
+    ("virtualshelves", "0"),
+    ("OPACUserCSS", "#logo { display: none; }"),
+    ("AccessControlAllowOrigin", "*"),
+    ("1PageOrderPDFText", "Fictional order text"),
+    ("AccountAutoReconcile", "1"),
+    ("finesCalendar", "ignoreCalendar"),
+    ("dateformat", "iso"),
+    ("MARCOrgCode", "XX-Fic"),
+    ("maxoutstanding", "5"),
+];
+
+fn fate(lines: &[PreferenceLine], name: &str) -> PreferenceFate {
+    let found: Vec<&PreferenceLine> = lines.iter().filter(|line| line.name == name).collect();
+    assert_eq!(found.len(), 1, "{name} must be in exactly one list: {lines:?}");
+    found.first().unwrap().fate.clone()
+}
+
+#[test]
+fn every_preference_off_its_default_is_in_exactly_one_list_with_its_reason() {
+    let report = prefs_config(&dump(&PREFERENCES)).report;
+    let lines = &report.lines;
+    assert_eq!(
+        fate(lines, "ExpireReservesMaxPickUpDelay"),
+        PreferenceFate::Field("[circulation.holds] expire_waiting".to_owned())
+    );
+    // A value the field does not take is not brought, with the field named.
+    assert_eq!(
+        fate(lines, "PatronAnonymizeDelay"),
+        PreferenceFate::FieldRefuses("[privacy] anonymize_expired_days".to_owned())
+    );
+    assert_eq!(fate(lines, "LocalPreference"), PreferenceFate::NotInVersion);
+    assert_eq!(fate(lines, "SMSSendPassword"), PreferenceFate::Secret);
+    assert_eq!(fate(lines, "virtualshelves"), PreferenceFate::Fixed);
+    assert_eq!(fate(lines, "OPACUserCSS"), PreferenceFate::Interface);
+    assert_eq!(fate(lines, "AccessControlAllowOrigin"), PreferenceFate::Platform);
+    assert_eq!(fate(lines, "1PageOrderPDFText"), PreferenceFate::LaterModule);
+    assert_eq!(fate(lines, "AccountAutoReconcile"), PreferenceFate::ToDecide);
+    assert_eq!(fate(lines, "finesCalendar"), PreferenceFate::BecomesRule);
+    assert_eq!(fate(lines, "dateformat"), PreferenceFate::NoFieldYet);
+    // `import-koha-prefs` alone has no step that reads it.
+    assert_eq!(fate(lines, "MARCOrgCode"), PreferenceFate::ToDecide);
+    // At Koha's default: counted, in no list.
+    assert!(lines.iter().all(|line| line.name != "maxoutstanding"));
+    assert_eq!(report.at_default, 1);
+    assert_eq!(lines.len() + report.at_default, PREFERENCES.len());
+    let names: Vec<&str> = lines.iter().map(|line| line.name.as_str()).collect();
+    let mut sorted = names.clone();
+    sorted.sort_unstable();
+    assert_eq!(names, sorted);
+
+    let mut switch = SwitchReport {
+        preferences: report.lines,
+        rules: Vec::new(),
+    };
+    switch.read_by_the_switch();
+    assert_eq!(
+        fate(&switch.preferences, "MARCOrgCode"),
+        PreferenceFate::Step(SwitchStep::AuthorityRecords)
+    );
+    assert_eq!(switch.counts(), [2, 4, 6]);
+}
+
+fn rule(id: u64, name: &str, value: &str) -> KohaRule {
+    KohaRule {
+        id,
+        branch: None,
+        category: Some("FIC".to_owned()),
+        item_type: None,
+        name: name.to_owned(),
+        value: value.to_owned(),
+    }
+}
+
+#[test]
+fn each_rule_goes_by_its_declared_effect_or_the_reason_it_was_left_out() {
+    let read = [
+        rule(1, "maxissueqty", "5"),
+        rule(2, "note", "Fictional note"),
+        rule(3, "hold_fee", "1.50"),
+        rule(4, "recalls_allowed", "2"),
+        rule(6, "maxissueqty", "3"),
+    ];
+    let mut report = SwitchReport::default();
+    report.add_rules(
+        &read,
+        &[(5, RuleLeftover::Incomplete)],
+        &[(6, RuleLeftover::UnknownCategory)],
+    );
+    let fates: Vec<(u64, RuleFate)> = report.rules.iter().map(|line| (line.id, line.fate)).collect();
+    assert_eq!(
+        fates,
+        [
+            (1, RuleFate::Decides),
+            (2, RuleFate::Note),
+            (3, RuleFate::Pending(PendingRule::Fees)),
+            (4, RuleFate::Hidden(AbsentModule::Recalls)),
+            (5, RuleFate::Left(RuleLeftover::Incomplete)),
+            (6, RuleFate::Left(RuleLeftover::UnknownCategory)),
+        ]
+    );
+    // The hidden kind keeps its value in the report.
+    assert_eq!(report.rules.get(3).unwrap().rule.as_ref().unwrap().value, "2");
+    assert!(report.rules.get(4).unwrap().rule.is_none());
+    assert_eq!(report.counts(), [2, 2, 2]);
+    let stored: Vec<u64> = report
+        .lines(Outcome::StoredWithoutEffect)
+        .map(|line| match line {
+            ReportLine::Rule(rule) => rule.id,
+            ReportLine::Preference(_) => 0,
+        })
+        .collect();
+    assert_eq!(stored, [3, 4]);
+}
