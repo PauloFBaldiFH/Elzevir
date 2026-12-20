@@ -180,7 +180,7 @@ fn elzevir_keys(outcome: &Result<CheckedOut, CheckoutRefusal>) -> Keys {
                             SuspensionEnd::WhenLifted => "USERBLOCKEDNOENDDATE",
                         }
                     }
-                    Impossible::PatronExpired => "EXPIRED",
+                    Impossible::PatronExpired(_) => "EXPIRED",
                     Impossible::GuaranteesDebt(_) => "DEBT_GUARANTEES",
                     Impossible::FamilyDebt(_) => "DEBT_GUARANTORS",
                     Impossible::Debt(_) => "DEBT",

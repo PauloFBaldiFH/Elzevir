@@ -88,11 +88,11 @@ fn renewal_reasons() -> Vec<RenewalRefusal> {
         RenewalRefusal::OnSite,
         RenewalRefusal::TooMany {
             renewals: 1,
-            rule: Some(CirculationRule {
+            rule: Some(Box::new(CirculationRule {
                 kind: RuleKind::Renewalsallowed,
                 scope: SCOPE,
                 value: "1".to_owned(),
-            }),
+            })),
         },
         RenewalRefusal::TooMany {
             renewals: 0,
@@ -106,11 +106,11 @@ fn renewal_reasons() -> Vec<RenewalRefusal> {
         RenewalRefusal::OnHold,
         RenewalRefusal::TooSoon {
             soonest: soonest(),
-            rule: CirculationRule {
+            rule: Box::new(CirculationRule {
                 kind: RuleKind::Norenewalbefore,
                 scope: RuleScopeKey::default(),
                 value: "3".to_owned(),
-            },
+            }),
         },
     ]
 }
@@ -215,9 +215,13 @@ fn each_refusal_carries_its_value_and_limit() {
             );
         }
         let limit_line = at(6);
-        assert!(
-            limit_line.contains("2") && limit_line.contains(&rule_label(&t, RuleKind::Maxissueqty))
-        );
+        let count = if limit_line.contains(" of ") {
+            "2 of 2"
+        } else {
+            "2 de 2"
+        };
+        assert!(limit_line.contains(count), "{limit_line}");
+        assert!(limit_line.contains(&rule_label(&t, RuleKind::Maxissueqty)));
         let too_soon = renewal_texts(&t, renewal_reasons().remove(6)).concat();
         assert!(too_soon.contains(&due_text(&t, &soonest())), "{too_soon}");
         assert!(too_soon.contains(&rule_label(&t, RuleKind::Norenewalbefore)));

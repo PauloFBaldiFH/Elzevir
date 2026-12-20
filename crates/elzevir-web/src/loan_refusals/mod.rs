@@ -93,7 +93,7 @@ pub(crate) fn loan_refusal_notices(
 
 /// The four parts as one line; each part is a whole sentence in both languages.
 fn line(fact: String, source: String, next: String) -> String {
-    format!("{fact} {source} {next}")
+    [fact, source, next].join(" ")
 }
 
 fn impossible(t: &I18n, reason: &Impossible, sources: &Sources<'_>) -> String {

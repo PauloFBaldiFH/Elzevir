@@ -92,7 +92,8 @@ pub enum RenewalRefusal {
         renewals: u32,
         /// The `renewalsallowed` rule that decided, with its scope; `None` when no rule
         /// covers the loan, which allows none (docs/specs/circulation/renewal.md, item 8).
-        rule: Option<CirculationRule>,
+        /// Boxed so that the refusal stays small in every result that carries it.
+        rule: Option<Box<CirculationRule>>,
     },
     /// An overdue loan blocks it (Koha: `overdue`).
     #[error("an overdue loan blocks the renewal")]
@@ -113,8 +114,8 @@ pub enum RenewalRefusal {
     TooSoon {
         /// The soonest the loan may be renewed.
         soonest: Zoned,
-        /// The `norenewalbefore` rule that set it, with its scope.
-        rule: CirculationRule,
+        /// The `norenewalbefore` rule that set it, with its scope; boxed like `TooMany`'s.
+        rule: Box<CirculationRule>,
     },
 }
 
@@ -161,7 +162,7 @@ pub fn can_renew(
     {
         return Err(RenewalRefusal::TooSoon {
             soonest,
-            rule: rule.clone(),
+            rule: Box::new(rule.clone()),
         });
     }
     Ok(())
@@ -176,7 +177,7 @@ pub(crate) fn limits(
     if u64::from(facts.renewals) >= rule.map_or(0, |rule| perl_number_ceiling(&rule.value)) {
         return Err(RenewalRefusal::TooMany {
             renewals: facts.renewals,
-            rule: rule.cloned(),
+            rule: rule.cloned().map(Box::new),
         });
     }
     let this_overdue = facts.due < facts.now;
@@ -282,7 +283,7 @@ mod tests {
                 check(&facts(&rules)),
                 Err(RenewalRefusal::TooMany {
                     renewals: 0,
-                    rule: rules.first().cloned()
+                    rule: rules.first().cloned().map(Box::new)
                 })
             );
         }
@@ -297,7 +298,7 @@ mod tests {
             check(&used),
             Err(RenewalRefusal::TooMany {
                 renewals: 2,
-                rule: rules.first().cloned()
+                rule: rules.first().cloned().map(Box::new)
             })
         );
         assert_eq!(can_renew(&used, &RenewalSettings::default(), true), Ok(()));
@@ -350,7 +351,7 @@ mod tests {
             check(&facts(&rules)),
             Err(RenewalRefusal::TooSoon {
                 soonest: on(23, 23),
-                rule: rule(RuleKind::Norenewalbefore, "3"),
+                rule: Box::new(rule(RuleKind::Norenewalbefore, "3")),
             })
         );
         let by_date = RenewalSettings {

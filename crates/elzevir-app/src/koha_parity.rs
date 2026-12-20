@@ -396,11 +396,11 @@ mod tests {
             (
                 RenewalRefusal::TooSoon {
                     soonest,
-                    rule: elzevir_domain::circulation_rules::CirculationRule {
+                    rule: Box::new(elzevir_domain::circulation_rules::CirculationRule {
                         kind: elzevir_data::RuleKind::Norenewalbefore,
                         scope: elzevir_domain::circulation_rules::RuleScopeKey::default(),
                         value: "3".to_owned(),
-                    },
+                    }),
                 },
                 "too_soon",
             ),
