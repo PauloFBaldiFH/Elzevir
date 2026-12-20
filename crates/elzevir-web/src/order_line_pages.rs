@@ -668,6 +668,37 @@ pub(crate) enum Shown {
 }
 
 /// The page of `shown`, with `posted` in its form and `refusal` explained.
+/// The form of the line `shown`: what was posted, or what the line holds.
+fn line_form(
+    t: &I18n,
+    shown: &Shown,
+    posted: Option<&Posted>,
+    choices: &CostChoices,
+) -> OrderLineForm {
+    let (action, fresh) = match shown {
+        Shown::New { basket, record, .. } => (
+            new_line_of(basket.id),
+            Posted {
+                record: Some(record.0),
+                ..Posted::default()
+            },
+        ),
+        Shown::NewRecord { basket, .. } => (
+            new_line_of(basket.id),
+            Posted {
+                new_record: true,
+                ..Posted::default()
+            },
+        ),
+        Shown::Stored { line, .. } => (line_page_of(line.id), Posted::of(t, line)),
+    };
+    let mut form = form(t, action, posted.unwrap_or(&fresh), choices);
+    if let Shown::NewRecord { duplicates, .. } = shown {
+        form.duplicates.clone_from(duplicates);
+    }
+    form
+}
+
 async fn line_page(
     state: &AppState,
     opened: &Opened,
@@ -702,30 +733,7 @@ async fn line_page(
     };
     let changes =
         may_change(opened, basket) && line.is_none_or(|line| line.status == LineStatus::New);
-    let mut form = changes.then(|| {
-        let (action, fresh) = match &shown {
-            Shown::New { basket, record, .. } => (
-                new_line_of(basket.id),
-                Posted {
-                    record: Some(record.0),
-                    ..Posted::default()
-                },
-            ),
-            Shown::NewRecord { basket, .. } => (
-                new_line_of(basket.id),
-                Posted {
-                    new_record: true,
-                    ..Posted::default()
-                },
-            ),
-            Shown::Stored { line, .. } => (line_page_of(line.id), Posted::of(t, line)),
-        };
-        let mut form = form(t, action, posted.as_ref().unwrap_or(&fresh), &choices);
-        if let Shown::NewRecord { duplicates, .. } = &shown {
-            form.duplicates.clone_from(duplicates);
-        }
-        form
-    });
+    let mut form = changes.then(|| line_form(t, &shown, posted.as_ref(), &choices));
     if let Some(form) = form.as_mut() {
         match items_part(state, basket, line, posted.as_ref()).await {
             Ok(items) => form.items = items,
@@ -771,6 +779,7 @@ async fn line_page(
         cancel: actions.cancel,
         transfer: actions.transfer,
         moves: actions.moves,
+        history: line.map(|line| format!("{}/historico", line_page_of(line.id))),
     });
     if refusal && warned.is_none() && response.status() == StatusCode::OK {
         *response.status_mut() = StatusCode::UNPROCESSABLE_ENTITY;

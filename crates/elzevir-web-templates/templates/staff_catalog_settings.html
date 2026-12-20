@@ -74,6 +74,16 @@
 {% endfor %}
 </select></label>
 {% endif %}
+<label>{{ t.get("filing-personal") }}<select name="personal">
+<option value="recorded"{% if profile.personal == "recorded" %} selected{% endif %}>{{ t.get("filing-recorded") }}</option>
+<option value="base"{% if profile.personal == "base" %} selected{% endif %}>{{ t.get("filing-base") }}</option>
+<option value="surname"{% if profile.personal == "surname" %} selected{% endif %}>{{ t.get("filing-surname") }}</option>
+</select></label>
+<label>{{ t.get("filing-corporate") }}<select name="corporate">
+<option value="first"{% if profile.corporate == "first" %} selected{% endif %}>{{ t.get("filing-first") }}</option>
+<option value="base"{% if profile.corporate == "base" %} selected{% endif %}>{{ t.get("filing-base") }}</option>
+<option value="full"{% if profile.corporate == "full" %} selected{% endif %}>{{ t.get("filing-full") }}</option>
+</select></label>
 <label>{{ t.get("call-mark") }}<select name="mark">
 <option value="none"{% if profile.mark == "none" %} selected{% endif %}>{{ t.get("call-none") }}</option>
 <option value="one"{% if profile.mark == "one" %} selected{% endif %}>{{ t.get("call-one") }}</option>

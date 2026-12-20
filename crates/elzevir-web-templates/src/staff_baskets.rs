@@ -191,6 +191,8 @@ pub struct StaffBasket<'a> {
     /// Where "Send order" posts, for staff who may manage a basket with lines when the
     /// library has a mail server (item 8).
     pub send_order: Option<String>,
+    /// The basket's History, once it exists (docs/specs/catalog/history.md, section 8).
+    pub history: Option<String>,
     /// A stored basket's lines; `None` for a new basket, or when the library keeps no
     /// lines (item 24).
     pub lines: Option<Vec<OrderLineRow>>,

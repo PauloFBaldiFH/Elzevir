@@ -5,6 +5,7 @@
 <div class="currencies budgets budget-funds">
 <p class="budget-back"><a class="currency-link" href="/equipe/aquisicao/orcamentos">{{ t.get("budgets-title") }}</a></p>
 <h1>{{ budget.description }}</h1>
+<p class="entity-history-link"><a href="/equipe/aquisicao/orcamentos/{{ budget.id }}/historico">{{ t.get("trail-item-link") }}</a></p>
 <dl class="budget-summary">
   <div><dt>{{ t.get("budgets-period") }}</dt><dd>{{ budget.days }}</dd></div>
   <div><dt>{{ t.get("budgets-total") }}</dt><dd>{% match budget.total %}{% when Some(total) %}{{ total }}{% when None %}{{ t.get("budgets-no-total") }}{% endmatch %}</dd></div>
@@ -45,7 +46,7 @@
   <tbody>
   {% for row in rows %}
   <tr>
-    <th scope="row" class="fund-depth-{{ row.depth }}"><span class="currency-code">{{ row.code }}</span> <span class="fund-name">{{ row.name }}</span></th>
+    <th scope="row" class="fund-depth-{{ row.depth }}"><span class="currency-code">{{ row.code }}</span> <span class="fund-name">{{ row.name }}</span> <a class="fund-history" href="/equipe/aquisicao/fundos/{{ row.id }}/historico">{{ t.get("trail-item-link") }}</a></th>
     <td>{% match row.branch %}{% when Some(branch) %}{{ branch }}{% when None %}<span class="currency-name">{{ t.get("funds-any-branch") }}</span>{% endmatch %}</td>
     <td class="fund-who">{{ row.rule }}{% match row.owner %}{% when Some(owner) %}<span class="currency-name">{{ owner }}</span>{% when None %}{% endmatch %}{% match row.users %}{% when Some(users) %}<span class="currency-name">{{ users }}</span>{% when None %}{% endmatch %}</td>
     <td class="currency-rate">{{ row.allocated }}</td>

@@ -6,7 +6,7 @@
 use crate::screens::{LinkEntry, ScopeEntry, Screen};
 
 /// Every declared staff screen, in registry order.
-pub(crate) static SCREENS: [Screen; 160] = [
+pub(crate) static SCREENS: [Screen; 166] = [
     Screen {
         route: "/equipe/circulacao/devolucao",
         name_key: "bar-scope-checkin",
@@ -66,6 +66,36 @@ pub(crate) static SCREENS: [Screen; 160] = [
         route: "/equipe/aquisicao/fornecedores/{id}/historico",
         name_key: "history-heading",
         allowed: crate::vendors::keeps_vendors,
+    },
+    Screen {
+        route: "/equipe/periodicos/assinaturas/{id}/alteracoes",
+        name_key: "history-heading",
+        allowed: crate::serials::subscriptions::sees_subscriptions,
+    },
+    Screen {
+        route: "/equipe/aquisicao/cestas/{id}/historico",
+        name_key: "history-heading",
+        allowed: crate::baskets::keeps_baskets,
+    },
+    Screen {
+        route: "/equipe/aquisicao/linhas/{id}/historico",
+        name_key: "history-heading",
+        allowed: crate::order_line_pages::keeps_order_lines,
+    },
+    Screen {
+        route: "/equipe/aquisicao/notas-fiscais/{id}/historico",
+        name_key: "history-heading",
+        allowed: crate::invoices::keeps_invoices,
+    },
+    Screen {
+        route: "/equipe/aquisicao/fundos/{id}/historico",
+        name_key: "history-heading",
+        allowed: crate::budgets::keeps_budgets,
+    },
+    Screen {
+        route: "/equipe/aquisicao/orcamentos/{id}/historico",
+        name_key: "history-heading",
+        allowed: crate::budgets::keeps_budgets,
     },
     Screen {
         route: "/equipe/importar/leitores",

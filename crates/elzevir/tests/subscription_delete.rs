@@ -329,6 +329,9 @@ fn staff_delete_a_subscription_with_only_its_expected_issue() {
         page.contains("action=\"/equipe/periodicos/assinaturas/1/apagar\""),
         "{page}"
     );
+    // Its History of changes (docs/specs/catalog/history.md, section 8).
+    let changes = "/equipe/periodicos/assinaturas/1/alteracoes";
+    assert!(page.contains(&format!("href=\"{changes}\"")), "{page}");
     let fields = [
         ("csrf", csrf(&page)),
         ("row_version", hidden(&page, "row_version")),
@@ -387,6 +390,19 @@ fn staff_delete_a_subscription_with_only_its_expected_issue() {
         &get(address, &session, "/equipe/periodicos/assinaturas/1"),
         404,
     );
+    // Its History stays, under its number, and says who may not read it.
+    let trail = get(address, &session, changes);
+    assert_status(&trail, 200);
+    for said in [
+        "Subscription number 1, deleted",
+        "2 entries, page 1 of 1, newest first.",
+        "Subscription created",
+        "Subscription deleted",
+        "href=\"/equipe/periodicos/assinaturas\"",
+    ] {
+        assert!(trail.contains(said), "{said}: {trail}");
+    }
+    assert_status(&get(address, &sign_in(address, "balcao"), changes), 403);
     assert_status(
         &post(
             address,

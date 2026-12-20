@@ -80,7 +80,7 @@ Tests: `crates/elzevir/tests/part_history/mod.rs` (through the server: the links
 
 ## 8. The History of an authority and of a vendor (evolution wave 1, `W1-15`)
 
-The entities without a patron's data share one History page, which differs only in what it reads, who may open it and where it leads back. The other entities of section 4 follow in the next slices.
+The entities without a patron's data share one History page, which differs only in what it reads, who may open it and where it leads back. Section 9 adds the acquisitions and serials entities.
 
 1. **Where.** A name authority's and a subject authority's block in the catalog has a **History** link (`GET /equipe/acervo/autoridade/{id}/historico` and `GET /equipe/acervo/assunto/{id}/historico`), for staff with the cataloguing permission, which the block needs too. A vendor's page has a **History** link (`GET /equipe/aquisicao/fornecedores/{id}/historico`) for staff who keep vendors. Any other account gets the refusal page that names the permission. The way back is the vendor's page; for an authority it is the catalog, because the authority's block has no address of its own.
 2. **What each holds.** An authority: each change of its heading, from the one an earlier change in the History left to the one it got ("Heading set to" when the History holds no earlier change: the heading an import gave is not in the log), unlinking, merging, marking as not a duplicate, deleting and linking to authority records. A vendor: added, changed, deleted, a contract added, and the baskets, basket groups, invoices and claims opened against it.
@@ -90,3 +90,18 @@ The entities without a patron's data share one History page, which differs only 
 
 Tests: `crates/elzevir-app/src/trail/tests.rs` (what a vendor's change and an authority's heading change say) and `crates/elzevir/tests/entity_history/mod.rs` (through the server: a vendor's changes, the link on its page, the refusal to a cataloguer and the History after deletion; an authority's headings over two pages, the link in its block and the refusal to a circulation account).
 
+## 9. The History of the acquisitions and serials entities (evolution wave 1, `W1-15`)
+
+The page of section 8 also serves a subscription, a basket, an order line, an invoice, a fund and a budget.
+
+1. **Where.** Each entity's page has a link to its History, open to the staff who may open that page; any other account gets the refusal page of section 8.
+   - A subscription: `GET /equipe/periodicos/assinaturas/{id}/alteracoes`, linked as **History of changes**, for staff with any serials permission. Its `/historico` address is already the form for the subscription's history of issues (the serial holdings statement), so the History of what staff did to it takes another word.
+   - A basket: `GET /equipe/aquisicao/cestas/{id}/historico`, an order line: `GET /equipe/aquisicao/linhas/{id}/historico`, for staff who keep baskets.
+   - An invoice: `GET /equipe/aquisicao/notas-fiscais/{id}/historico`, for staff who keep invoices.
+   - A budget: `GET /equipe/aquisicao/orcamentos/{id}/historico`, linked under the budget's heading, and a fund: `GET /equipe/aquisicao/fundos/{id}/historico`, linked from the fund's row on its budget's page, for staff with the budgets or a funds permission. A fund has no page of its own, so its way back is the list of budgets.
+2. **What each holds.** Every command that declares the entity as touched (section 4, `crates/elzevir-app/src/audit_entities/`), for example a subscription's creation, changes, renewal, closing and its issues and routing list; a basket's changes, closing and e-mailed order; an order line's changes, cancellation, transfer and receipt; an invoice's changes, adjustments and closing; a budget's changes, copy and the funds added to it; a fund's changes and deletion.
+3. **One sentence per change.** These pages say what was done and by whom, without the values before and after: no change to these entities compares records yet. A later slice may add the comparison where it helps, as section 8 does for a vendor.
+4. **No patron.** A routing list and a hold placed for it are named without their patrons, and an order line's hold is not looked up: these pages name no patron.
+5. **A deleted entity keeps its History**, named by its number, with the way back to the list (subscriptions, baskets, invoices or budgets).
+
+Tests: `crates/elzevir/tests/entity_history/mod.rs` (a budget and its fund through the server: the lines, the links on the budget's page and the refusal to a cataloguer) and `crates/elzevir/tests/subscription_delete.rs` (the subscription's link, its History after deletion and the refusal to a circulation account).
