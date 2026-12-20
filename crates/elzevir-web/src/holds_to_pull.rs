@@ -10,17 +10,12 @@ use axum::response::{IntoResponse, Response};
 use elzevir_app::holds_to_pull::{PullFilter, PullListItem, PullListRow};
 use elzevir_domain::catalog::BranchId;
 use elzevir_web_templates::{DeskOption, I18n, PullItemView, PullRowView, StaffHoldsToPull};
-use jiff::ToSpan;
 use jiff::civil::Date;
 use serde::Deserialize;
 
 use crate::circulation::open;
 use crate::patrons::{full_name, shown, today};
 use crate::{AppState, render};
-
-/// Days before today of the first day, by default (Koha: `HoldsToPullStartDate` empty, so
-/// `PULL_INTERVAL`).
-const DAYS_BACK: i8 = 2;
 
 /// Query string of the page: the first and last days and the branch.
 #[derive(Deserialize)]
@@ -125,7 +120,7 @@ pub(crate) async fn holds_to_pull(
     };
     let now = today(&state);
     let (Some(first), Some(last), Some(chosen)) = (
-        day(params.de.as_deref(), now - DAYS_BACK.days()),
+        day(params.de.as_deref(), PullFilter::opening(now).first),
         day(params.ate.as_deref(), now),
         branch(params.biblioteca.as_deref()).ok(),
     ) else {

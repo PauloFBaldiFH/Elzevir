@@ -80,3 +80,33 @@ pub(crate) struct ScreenKeyEntry {
     pub(crate) label_key: &'static str,
     pub(crate) allowed: Allowed,
 }
+
+/// A count of pending work that a domain's reading port gives (§22 item 19; doc 05,
+/// section 6, rule 1). Each is the size of one work list, as that list opens.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Count {
+    /// Circulation: rows of the list of holds to pull.
+    HoldsToPull,
+    /// Circulation: holds waiting for pickup.
+    WaitingHolds,
+    /// Circulation: notices to print.
+    NoticesToPrint,
+    /// Patrons: requests to change details.
+    DetailRequests,
+}
+
+/// One line of a hub page's "Pending" section: the work list it opens, with its count. The
+/// line takes the hub and the access test of its list, so it shows only where the list
+/// itself would open.
+pub(crate) struct PendingEntry {
+    /// The work list's route.
+    pub(crate) route: &'static str,
+    /// The Fluent key of the line, which takes `$count`.
+    pub(crate) text_key: &'static str,
+    /// The list's hub.
+    pub(crate) hub: &'static str,
+    /// Which count the line shows.
+    pub(crate) count: Count,
+    /// The list's access test.
+    pub(crate) allowed: Allowed,
+}
