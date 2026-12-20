@@ -3,8 +3,9 @@
 Mark and filter owner-only favorites without changing the definition or its revisions.
 ## Done
 Reviewed Guided saved reports and tests, grants, the writer, audit events and the private library. #1370 edits other Studio sections. #1371 and #1380 touch shared files. No competing migration found.
+7bdb7824b reproduced the missing filter. Implemented the marker, audit, route, bilingual controls and browser checks on top of #1370 and #1376.
 ## Next
-Prove ownership and CSRF in a running server, implement metadata and keyboard controls and run CI.
+Verify server, browser and workspace checks, reconcile #1371 and monitor #1381.
 ## Decisions
 The report already has exactly one owner. A separate marker follows that report, never a copy or exported definition.
 ## Dead ends

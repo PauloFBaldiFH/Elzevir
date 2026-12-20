@@ -81,3 +81,26 @@ fn only_the_owner_can_mark_a_visible_report_without_creating_a_revision() {
         3
     );
 }
+
+pub(super) fn check_revoked_sql(addr: std::net::SocketAddr, path: &str, form: &str, token: &str) {
+    let response = request(
+        addr,
+        "POST",
+        &format!("{path}/favorito"),
+        form,
+        &format!("csrf={token}&report_id=3&favorite=true"),
+    );
+    assert_status(&response, 404);
+}
+
+pub(super) fn check_page_clamping(db: &rusqlite::Connection, library: impl Fn(&str) -> String) {
+    db.execute(
+        "INSERT INTO report_favorites SELECT id FROM report_definitions WHERE name='Shelf-10'",
+        [],
+    )
+    .unwrap();
+    let only = library("q=Shelf-&favorites=true&page_size=10&page=2");
+    assert_status(&only, 200);
+    assert!(only.contains(">Shelf-10</a>") && !only.contains(">Shelf-00</a>"));
+    assert!(!only.contains(r#"name="page""#));
+}

@@ -214,6 +214,10 @@ pub struct ReportStudio<'a> {
     pub name: &'a str,
     /// Display the owner library on the new-report screen.
     pub show_library: bool,
+    /// Restrict results to the owner's favorites.
+    pub favorites: bool,
+    /// Encoded library filters for the return trip after changing a favorite.
+    pub library_query: String,
     /// Title and revision used to start a new, unsaved copy.
     pub copy_source: Option<(String, i64)>,
     /// Historical revision used as the starting point for this edit.
@@ -231,7 +235,7 @@ pub struct ReportStudio<'a> {
     /// Selected number of saved definitions per page.
     pub page_size: usize,
     /// Owner's saved definitions.
-    pub library: Vec<(i64, String, i64, String, String)>,
+    pub library: Vec<(i64, String, i64, String, String, bool)>,
     /// Interface language.
     pub t: &'a I18n,
     /// Session token.
