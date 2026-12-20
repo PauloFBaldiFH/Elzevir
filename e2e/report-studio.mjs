@@ -1003,7 +1003,7 @@ try {
   const wrongOrder = groupedSql.replace("ORDER BY home_branch_id", "ORDER BY item_id");
   await draft.fill(wrongOrder);
   await page.locator('button[value="to_blocks"]').press("Enter");
-  assert.match(await page.getByRole("alert").innerText(), /same field alone in GROUP BY and ORDER BY/);
+  assert.match(await page.getByRole("alert").innerText(), /same fields in the same order in GROUP BY and ORDER BY/);
   assert.equal(await draft.inputValue(), wrongOrder);
   assert.deepEqual(JSON.parse(await definition.inputValue()), grouped);
   await draft.fill(groupedSql);
@@ -1020,6 +1020,38 @@ try {
   const groupedPreview = await page.request.post(studio, {form:{...summaryForm,format:"json",definition:JSON.stringify(grouped)}});
   assert.deepEqual((await groupedPreview.json()).rows, groupedRows);
   assert.ok(await page.locator("#studio-detail-actions").isHidden());
+  // Each key is unique. Focus follows a key when the order changes.
+  const second = page.locator("#studio-group-by-1");
+  assert.equal(await second.locator('option[value="home_branch_id"]').count(), 0);
+  await second.press("End");
+  const pair = {...summary, group_by:["home_branch_id","withdrawn"]};
+  assert.deepEqual(JSON.parse(await definition.inputValue()), pair);
+  assert.ok(await second.evaluate(el => el === document.activeElement));
+  await page.getByRole("button", {name:/Move up · Group by · Withdrawn/}).press("Enter");
+  assert.equal(await grouping.inputValue(), "withdrawn");
+  assert.ok(await grouping.evaluate(el => el === document.activeElement));
+  await page.getByRole("button", {name:/Remove · Group by · Withdrawn/}).press("Enter");
+  assert.deepEqual(JSON.parse(await definition.inputValue()), grouped);
+  await page.locator("#studio-undo").press("Enter");
+  assert.deepEqual(JSON.parse(await definition.inputValue()).group_by, [...pair.group_by].reverse());
+  await page.locator("#studio-undo").press("Enter");
+  await output.press("Home");
+  assert.deepEqual(JSON.parse(await definition.inputValue()), originalRows);
+  await page.locator("#studio-undo").press("Enter");
+  assert.deepEqual(JSON.parse(await definition.inputValue()), pair);
+  await page.locator('button[value="to_sql"]').press("Enter");
+  assert.equal(await draft.inputValue(), "SELECT home_branch_id, withdrawn, " + headers.join(", ") +
+    "\nFROM inventory_v1\nWHERE withdrawn = :value\nGROUP BY home_branch_id, withdrawn\nORDER BY home_branch_id, withdrawn");
+  await page.locator('button[value="to_blocks"]').press("Enter");
+  assert.deepEqual(JSON.parse(await definition.inputValue()), pair);
+  await page.locator('button[value="save"]').press("Enter");
+  await page.waitForURL(/\?id=\d+$/);
+  assert.deepEqual(JSON.parse(await definition.inputValue()), pair);
+  await page.locator('button[value="html"]').press("Enter");
+  await page.waitForSelector("#preview-title");
+  assert.deepEqual(await page.locator(".studio-table thead th").allTextContents(), [...pair.group_by, ...headers]);
+  const pairPreview = await page.request.post(studio, {form:{...summaryForm,format:"json",definition:JSON.stringify(pair)}});
+  assert.deepEqual((await pairPreview.json()).rows, groupedRows.map(([branch,...values]) => [branch, Number(summaryForm.value), ...values]));
   assert.deepEqual(errors, []);
   console.log("report studio: keyboard and drag composition, undo/redo, private save, reopen, SQL, preview, download passed");
 } finally {
