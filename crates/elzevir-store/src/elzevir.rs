@@ -74,6 +74,9 @@ impl CommandHandler for ElzevirHandler {
     ) -> Result<WriteOutput, CommandFailed<WriteRefusal>> {
         crate::staff_profiles::check_actor(tx, command)?;
         let output = dispatch(tx, command)?;
+        // Every command goes into the history of what it touched
+        // (docs/specs/catalog/history.md, section 4).
+        crate::audit_entities::mark(tx, &elzevir_app::audit_entities::touched(command, &output))?;
         // Whatever the command, an Item whose availability moved has its Instance
         // reindexed with it (docs/specs/catalog/advanced-search.md, item 33).
         crate::availability::announce(tx)?;

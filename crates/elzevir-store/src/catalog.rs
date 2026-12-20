@@ -15,7 +15,6 @@ use elzevir_app::catalog::{
     NewRecord, NewSubject, NewWorkRelation, RecentInstance,
 };
 use elzevir_app::commands::{WriteOutput, WriteRefusal};
-use elzevir_app::history::touched;
 use elzevir_app::listing::sort_key;
 use elzevir_app::matching::{identifier_key, match_keys};
 use elzevir_app::material::{Material, material_of};
@@ -121,7 +120,6 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &CatalogCommand) -> Applied {
         CatalogCommand::Inventory(scan) => crate::inventory::scan(tx, scan)?,
         CatalogCommand::AddItem(new) => add_new_item(tx, new)?,
     };
-    mark_touched(tx, touched(command, &output))?;
     Ok(WriteOutput::Catalog(output))
 }
 

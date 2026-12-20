@@ -1,0 +1,158 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+use elzevir_domain::catalog::{BranchId, PolicyId};
+use elzevir_domain::circulation_rules::RuleScopeKey;
+use elzevir_domain::patron::{PatronCategoryId, PatronId};
+use jiff::Zoned;
+
+use super::*;
+use crate::circulation_rules::RuleChange;
+use crate::loans::{CheckedOut, CheckoutRequest, LoanId};
+use crate::patron_lists::{PatronListChange, PatronListCommand};
+
+fn now() -> Zoned {
+    "2026-12-20T10:00:00[UTC]".parse().unwrap()
+}
+
+fn id(entity: AuditEntity, id: i64) -> Touch {
+    Touch {
+        entity,
+        key: EntityKey::Id(id),
+    }
+}
+
+/// The declarations name every variant: no arm catches the variants it does not name, so a
+/// new command kind fails to compile until it declares. This guards the rule against a
+/// later edit that adds one, besides the module's `deny` of the lint.
+#[test]
+fn every_command_kind_declares_by_name() {
+    for (file, source) in [
+        ("mod.rs", include_str!("mod.rs")),
+        ("families.rs", include_str!("families.rs")),
+    ] {
+        let code: String = source
+            .lines()
+            .take_while(|line| !line.starts_with("#[cfg(test)]"))
+            .collect::<Vec<_>>()
+            .join("\n");
+        assert!(!code.contains("_ =>"), "{file} has a catch-all arm");
+    }
+    assert!(include_str!("mod.rs").contains("#![deny(clippy::wildcard_enum_match_arm)]"));
+}
+
+#[test]
+fn entity_numbers_are_distinct_and_keep_the_catalog_ones() {
+    let mut numbers: Vec<i64> = AuditEntity::ALL.iter().map(|e| e.number()).collect();
+    let count = numbers.len();
+    numbers.sort_unstable();
+    numbers.dedup();
+    assert_eq!(numbers.len(), count);
+    assert_eq!(numbers, (1..=23).collect::<Vec<_>>());
+    assert_eq!(AuditEntity::of_catalog(EntityKind::Hub).number(), 1);
+    assert_eq!(AuditEntity::of_catalog(EntityKind::Work).number(), 2);
+    assert_eq!(AuditEntity::of_catalog(EntityKind::Instance).number(), 3);
+    assert_eq!(AuditEntity::of_catalog(EntityKind::Item).number(), 4);
+}
+
+#[test]
+fn a_checkout_is_in_the_patron_and_the_item_history() {
+    let command = WriteCommand::Circulation(CirculationCommand::Checkout(CheckoutRequest {
+        patron: PatronId(5),
+        barcode: "0042".to_owned(),
+        desk: BranchId(1),
+        on_site: false,
+        confirmed: false,
+        at: now(),
+    }));
+    let output = WriteOutput::Circulation(CirculationOutput::CheckedOut(CheckedOut {
+        loan: LoanId(9),
+        due: now(),
+        alerts: Vec::new(),
+    }));
+    assert_eq!(
+        touched(&command, &output),
+        Touched::Entities(vec![
+            Touch {
+                entity: AuditEntity::Item,
+                key: EntityKey::Barcode("0042".to_owned()),
+            },
+            id(AuditEntity::Patron, 5),
+        ])
+    );
+}
+
+#[test]
+fn opening_a_patron_record_is_in_its_history() {
+    let command = WriteCommand::Patrons(PatronCommand::View(PatronId(3)));
+    let output = WriteOutput::Patrons(PatronOutput::Viewed(PatronId(3)));
+    assert_eq!(
+        touched(&command, &output),
+        Touched::Entities(vec![id(AuditEntity::Patron, 3)])
+    );
+}
+
+#[test]
+fn a_rule_change_is_in_the_rules_and_its_scope() {
+    let command = WriteCommand::Circulation(CirculationCommand::SetRules(RuleChange {
+        scope: RuleScopeKey {
+            branch: Some(BranchId(2)),
+            category: None,
+            policy: Some(PolicyId(4)),
+        },
+        values: vec![("issuelength".to_owned(), Some("14".to_owned()))],
+    }));
+    let output = WriteOutput::Circulation(CirculationOutput::RulesSet {
+        stored: 1,
+        removed: 0,
+    });
+    assert_eq!(
+        touched(&command, &output),
+        Touched::Entities(vec![
+            id(AuditEntity::Branch, 2),
+            id(AuditEntity::CirculationPolicy, 4),
+            id(AuditEntity::CirculationRules, RULES),
+        ])
+    );
+    let category = WriteCommand::Circulation(CirculationCommand::SetDueNotices {
+        category: PatronCategoryId(6),
+        notices: elzevir_domain::due_notice::DueNotices::default(),
+    });
+    assert_eq!(
+        touched(
+            &category,
+            &WriteOutput::Circulation(CirculationOutput::DueNoticesSet)
+        ),
+        Touched::Entities(vec![id(AuditEntity::PatronCategory, 6)])
+    );
+}
+
+#[test]
+fn a_periodic_run_and_a_patron_list_declare_why_they_touch_nothing() {
+    let run = WriteCommand::Circulation(CirculationCommand::ExpireHolds { at: now() });
+    let output = WriteOutput::Circulation(CirculationOutput::HoldsExpired { cancelled: 3 });
+    assert_eq!(touched(&run, &output), Touched::Nothing(Untouched::Run));
+    assert!(touched(&run, &output).entities().is_empty());
+    let list = WriteCommand::PatronLists(PatronListCommand {
+        patron: PatronId(5),
+        change: PatronListChange::Delete {
+            list: crate::record_lists::ListId(1),
+        },
+        at: now().timestamp(),
+    });
+    let output = WriteOutput::PatronLists(crate::patron_lists::PatronListOutput::Deleted(
+        crate::record_lists::ListId(1),
+    ));
+    assert_eq!(
+        touched(&list, &output),
+        Touched::Nothing(Untouched::PatronPrivate)
+    );
+}
+
+#[test]
+fn an_output_of_another_family_touches_nothing_rather_than_something_wrong() {
+    let command = WriteCommand::Patrons(PatronCommand::View(PatronId(3)));
+    assert_eq!(
+        touched(&command, &WriteOutput::CatalogSettings),
+        Touched::Nothing(Untouched::Run)
+    );
+}
