@@ -63,6 +63,10 @@
 
 20. **Reading the History is an opening (evolution roadmap item W1-15).** The History of a patron ([history](../catalog/history.md), section 5) is logged as an opening of the record (`patrons.view`) before it leaves the server, so who read a patron's trail is itself in that trail. An anonymized patron's History is shown to no one: with the patron's name gone, the History would still list what the patron borrowed, a reading history kept without consent. Koha keeps `action_logs` after deleting a patron and shows them in its log viewer; the Elzevir empties the personal fields of the log on anonymization (item 5) and does not show the trail at all. For the same reason an Item's History names a patron only for staff who may see patrons and only when the patron keeps a reading history ([history](../catalog/history.md), section 6).
 
+### The patron reading their own history
+
+21. **Own history, under consent, within the period (evolution roadmap item W1-13).** The OPAC account shows a patron their own reading history only while they keep one ([patron account](../opac/patron-account.md), items 54 to 58). The page applies the retention period of item 13 when it reads: a return dated before today minus `reading_history_days` is not shown even if the daily run of item 15 has not yet taken the patron off the row, so the period is the same on screen and in the database. An anonymized patron has no account and no page (item 7). Nothing is stored for the page and nothing is logged about a patron reading their own data.
+
 ## 2. Origin in Koha
 
 - `Koha::Patron::anonymize` (`reference/koha/Koha/Patron.pm`): rejects patrons with loans, clears personal columns, and marks `anonymized`. Koha fills required fields with random text. Here the card number becomes `anon-{id}` and the other fields become empty.

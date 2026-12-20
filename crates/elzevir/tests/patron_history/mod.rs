@@ -11,6 +11,9 @@ use elzevir_domain::patron::PatronId;
 
 use super::{assert_status, library, open, request, sign_in, start, submit};
 
+/// The patron's own reading history on the OPAC (evolution roadmap item W1-13).
+mod reading_history;
+
 /// The trail rows of the patron, and the openings of their record, as the database
 /// keeps them.
 fn counted(data: &Path, patron: i64) -> (i64, i64) {
