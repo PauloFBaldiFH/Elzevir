@@ -277,6 +277,13 @@ struct LentMeanwhile {
     lent_confirms: Vec<String>,
     /// Koha did not set the hold aside.
     refused: bool,
+    #[serde(flatten)]
+    after: AfterRefusal,
+}
+
+/// The hold and the Item after the confirmation.
+#[derive(Deserialize)]
+struct AfterRefusal {
     status: Option<String>,
     priority: u32,
     item_set: bool,
@@ -404,13 +411,13 @@ fn a_hold_is_not_set_aside_for_an_item_lent_meanwhile_as_the_oracle_refused() {
             hold.barcode.is_some()
         ),
         (
-            recording.status.as_deref(),
-            recording.priority,
-            recording.item_set
+            recording.after.status.as_deref(),
+            recording.after.priority,
+            recording.after.item_set
         )
     );
     assert_eq!(
         library.store.loans(library.patron).unwrap().len() == 1,
-        recording.on_loan
+        recording.after.on_loan
     );
 }
