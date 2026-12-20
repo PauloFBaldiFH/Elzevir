@@ -1026,6 +1026,12 @@ const MIGRATIONS: &[&str] = &[
     // which set the schema version back can run the later steps again.
     "CREATE INDEX IF NOT EXISTS holds_by_item ON holds (item_id);
      CREATE INDEX IF NOT EXISTS loans_by_due ON loans (due);",
+    // 218: named templates share the parent catalog settings revision.
+    "CREATE TABLE IF NOT EXISTS call_number_profiles (
+         name TEXT PRIMARY KEY CHECK(length(name) BETWEEN 1 AND 64),
+         profile TEXT NOT NULL CHECK(json_valid(profile)),
+         row_version INTEGER NOT NULL
+     ) STRICT;",
 ];
 
 /// The migration that creates `match_keys`.

@@ -1060,3 +1060,30 @@ document.addEventListener("keydown", (event) => {
   settle();
   resume();
 })();
+
+// A sample layout uses the same formatter as the item grid. No catalog data is posted.
+document.addEventListener("click", async (event) => {
+  const button = event.target.closest?.(".call-example");
+  if (!button) return;
+  const form = button.form;
+  const output = form.querySelector("output");
+  const body = new URLSearchParams(new FormData(form));
+  const snapshot = body.toString();
+  body.set("action", "example");
+  button.disabled = true;
+  try {
+    const response = await fetch(form.getAttribute("action"), { method: "POST", body });
+    const text = response.redirected ? button.dataset.error : await response.text();
+    if (new URLSearchParams(new FormData(form)).toString() === snapshot) {
+      output.textContent = text;
+    }
+  } catch {
+    output.textContent = button.dataset.error;
+  } finally {
+    button.disabled = false;
+  }
+});
+document.addEventListener("input", (event) => {
+  const form = event.target.closest?.(".call-profile");
+  if (form) form.querySelector("output").textContent = "";
+});
