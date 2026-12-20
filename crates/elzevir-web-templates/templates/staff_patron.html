@@ -129,7 +129,7 @@
   {% for hold in holds %}
     <li class="hold">
       <span class="hold-title">{{ hold.title }}</span>
-      <span class="hold-meta">{{ hold.status }}{% if let Some(barcode) = hold.barcode %} · <code>{{ barcode }}</code>{% endif %} · {{ t.get_with("holds-pickup", "branch", hold.pickup) }} · {{ hold.day }}</span>
+      <span class="hold-meta">{{ hold.status }}{% if let Some(barcode) = hold.barcode %} · <code>{{ barcode }}</code>{% endif %} · {{ t.get_with("holds-pickup", "branch", hold.pickup) }} · {{ hold.day }} · <a href="/equipe/leitores/{{ id }}/reservas/{{ hold.id }}/historico">{{ t.get("trail-item-link") }}</a></span>
       {% if may_hold %}<button type="submit" name="op" value="cancel:{{ hold.id }}">{{ t.get("holds-cancel") }}</button>
       {% match hold.suspension %}
       {% when HoldSuspensionAction::Suspend %}
@@ -176,7 +176,7 @@
     <thead><tr><th scope="col"><span class="visually-hidden">{{ t.get("account-choose") }}</span></th><th scope="col">{{ t.get("account-day") }}</th><th scope="col">{{ t.get("account-description") }}</th><th scope="col">{{ t.get("account-amount") }}</th><th scope="col">{{ t.get("account-outstanding") }}</th><th scope="col"><span class="visually-hidden">{{ t.get("account-void-action") }}</span></th></tr></thead>
     <tbody>
     {% for line in account %}
-      <tr><td>{% if may_pay && line.payable %}<input type="checkbox" name="line" value="{{ line.id }}" aria-label="{{ t.get("account-choose") }}">{% endif %}</td><td>{{ line.day }}</td><td>{{ line.description }}</td><td class="account-money">{{ line.amount }}</td><td class="account-money">{{ line.outstanding }}</td><td>{% if may_pay && line.voidable %}<button type="submit" name="void" value="{{ line.id }}" class="account-void">{{ t.get("account-void-action") }}</button>{% endif %}{% if line.receipt %} <a href="/equipe/leitores/{{ id }}/conta/{{ line.id }}/recibo" target="_blank" class="account-receipt">{{ t.get("account-receipt-action") }}</a>{% endif %}</td></tr>
+      <tr><td>{% if may_pay && line.payable %}<input type="checkbox" name="line" value="{{ line.id }}" aria-label="{{ t.get("account-choose") }}">{% endif %}</td><td>{{ line.day }}</td><td>{{ line.description }}</td><td class="account-money">{{ line.amount }}</td><td class="account-money">{{ line.outstanding }}</td><td>{% if may_pay && line.voidable %}<button type="submit" name="void" value="{{ line.id }}" class="account-void">{{ t.get("account-void-action") }}</button>{% endif %}{% if line.receipt %} <a href="/equipe/leitores/{{ id }}/conta/{{ line.id }}/recibo" target="_blank" class="account-receipt">{{ t.get("account-receipt-action") }}</a>{% endif %} <a href="/equipe/leitores/{{ id }}/conta/{{ line.id }}/historico" class="account-history">{{ t.get("trail-item-link") }}</a></td></tr>
     {% endfor %}
     </tbody>
   </table>

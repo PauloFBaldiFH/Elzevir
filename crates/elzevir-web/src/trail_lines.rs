@@ -6,6 +6,7 @@ use std::collections::BTreeMap;
 
 use elzevir_app::item_status::StatusName;
 use elzevir_app::trail::{PartChange, PatronPart, TrailEntry, What};
+use elzevir_domain::account::PaymentKind;
 use elzevir_web_templates::{I18n, TrailChange, TrailLine};
 
 /// What a History page needs to put its lines in words.
@@ -110,6 +111,18 @@ impl<'a> Words<'a> {
                 said(&[("state", if on { "on" } else { "off" })]),
                 Vec::new(),
             ),
+            What::Paid { kind, amount } => {
+                let kind = match kind {
+                    PaymentKind::Payment => "trail-paid-payment",
+                    PaymentKind::Writeoff => "trail-paid-writeoff",
+                    PaymentKind::Replacement => "trail-paid-replacement",
+                    PaymentKind::Compensation => "trail-paid-compensation",
+                };
+                (
+                    t.get_with(kind, "amount", &crate::circulation::money(t, amount)),
+                    Vec::new(),
+                )
+            }
             What::Status { status, from, to } => {
                 let label = |number| crate::item_status::label(t, &self.statuses, status, number);
                 (

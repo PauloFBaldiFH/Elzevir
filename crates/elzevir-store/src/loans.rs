@@ -274,7 +274,7 @@ pub(crate) fn checkout(connection: &Connection, request: &CheckoutRequest) -> Ap
     let check = check_checkout(
         &CheckoutFacts {
             suspended,
-            patron_expired: expires < request.at.date(),
+            expired_on: (expires < request.at.date()).then_some(expires),
             owed,
             family: family_debt(connection, request.patron).map_err(storage)?,
             item: item.facts,

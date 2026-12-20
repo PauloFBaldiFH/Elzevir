@@ -228,7 +228,7 @@ impl RenewRefusal {
             Self::UnknownBarcode => "checkout-error-unknown-barcode",
             Self::NotOnLoan => "renew-error-not-on-loan",
             Self::Refused(RenewalRefusal::OnSite) => "renew-error-on-site",
-            Self::Refused(RenewalRefusal::TooMany) => "renew-error-too-many",
+            Self::Refused(RenewalRefusal::TooMany { .. }) => "renew-error-too-many",
             Self::Refused(RenewalRefusal::Overdue) => "renew-error-overdue",
             Self::Refused(RenewalRefusal::TooSoon { .. }) => "renew-error-too-soon",
             Self::Refused(RenewalRefusal::TooMuchOwing { .. }) => "renew-error-too-much-owing",
