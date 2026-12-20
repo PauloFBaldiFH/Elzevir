@@ -918,10 +918,20 @@ Ungrouped counts have no ordering. Grouped projections start with bare
 fields that must match GROUP BY and ascending ORDER BY in order and length.
 Aliases, mixed measures, `COUNT(*)` and HAVING stay in SQL.
 Saving, revision transfer and
-preview downloads preserve the operation or its result. To browse, count
-or export the full collection, switch back to rows. Distinct values can
-repeat across pages and page counts cannot be added. The scoped branch
-and fund sources refuse this option.
+preview downloads preserve the operation or its result.
+
+**Count across the full collection** is a separate on-screen action for
+inventory and bibliographic count blocks. Apply the same filters to one
+read snapshot and keep the same grouping and measures across pages.
+Show the number of matching source rows. Never add per-page distinct counts.
+A Work repeated across a page boundary counts once per applicable group.
+Return zero counts for an empty ungrouped selection and no grouped rows for
+an empty grouped selection. Refuse the entire result beyond 100 groups,
+100,000 retained distinct values across measures and groups, or the existing
+one-minute deadline. Unique source IDs need no retained set. The preview
+and its downloads still use the sample. Browsing, the distribution chart
+and full detail downloads require Rows. Scoped branch and fund sources
+and free SQL cannot request this action.
 
 When converting a SQL filter to blocks, evaluate comparisons and presence
 tests first, then `NOT`, then `AND`, then `OR`, as SQLite does. For example,
