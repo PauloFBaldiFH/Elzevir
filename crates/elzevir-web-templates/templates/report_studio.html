@@ -1,6 +1,6 @@
 {% extends "staff_base.html" %}
 {% block title %}{{ t.get("studio-title") }}{% endblock %}
-{% block head %}<script src="/static/elzevir-reports.js?v=30" defer></script>{% endblock %}
+{% block head %}<script src="/static/elzevir-reports.js?v=32" defer></script>{% endblock %}
 {% block content %}
 <div class="report-studio">
 <nav><a href="/equipe/relatorios">{{ t.get("reports-title") }}</a></nav>
@@ -13,7 +13,7 @@
 <label>{{ t.get("studio-definition-file") }} <input type="file" name="file" accept=".json,application/json" required></label>
 <button>{{ t.get("studio-open-draft") }}</button>
 </form></details>{% endif %}
-{% if let Some(library_query) = library_query %}<details open id="studio-library" data-error="{{ t.get("studio-favorite-error") }}"><summary>{{ t.get("studio-mine") }}</summary>
+{% if let Some(library_query) = library_query %}<details open id="studio-library" data-error="{{ t.get("studio-library-error") }}"><summary>{{ t.get("studio-mine") }}</summary>
 <div role="status"></div>
 <form method="get" class="studio-bar" action="/equipe/relatorios/estudio">
 <label>{{ t.get("studio-search") }} <input type="search" name="q" value="{{ search }}" maxlength="100"></label>
@@ -22,6 +22,10 @@
 <option value="blocks"{% if method == "blocks" %} selected{% endif %}>{{ t.get("studio-blocks") }}</option>
 <option value="sql"{% if method == "sql" %} selected{% endif %}>{{ t.get("studio-sql") }}</option>
 </select></label>{% endif %}
+<label>{{ t.get("studio-category") }} <select name="category">
+<option value="">{{ t.get("studio-all-categories") }}</option>
+{% for name in categories %}<option value="{{ name }}"{% if *name == category %} selected{% endif %}>{{ name }}</option>{% endfor %}
+</select></label>
 <label><input type="checkbox" name="favorites" value="true"{% if favorites %} checked{% endif %}> {{ t.get("studio-favorites-only") }}</label>
 <label>{{ t.get("studio-sort") }} <select name="order"><option value="name">{{ t.get("studio-name") }}</option>
 <option value="revision"{% if order == "revision" %} selected{% endif %}>{{ t.get("studio-revision") }}</option>
@@ -35,9 +39,17 @@
 {% if page > 1 %}<button name="page" value="{{ page - 1 }}">{{ t.get("studio-prev") }}</button>{% endif %}
 {% if page < pages %}<button name="page" value="{{ page + 1 }}">{{ t.get("studio-next") }}</button>{% endif %}
 </form>
+<datalist id="studio-categories">{% for name in categories %}<option value="{{ name }}"></option>{% endfor %}</datalist>
 {% if library.is_empty() %}<p>{{ t.get("studio-no-match") }}</p>{% else %}<table><thead><tr><th scope="col">{{ t.get("studio-name") }}</th><th scope="col">{{ t.get("studio-revision") }}</th><th scope="col">{{ t.get("studio-method") }}</th><th scope="col">{{ t.get("studio-saved-at") }}</th><th scope="col">{{ t.get("studio-actions") }}</th></tr></thead>
-<tbody>{% for (key,title,rev,editor,saved_at,favorite) in library %}<tr><td><a href="/equipe/relatorios/estudio?id={{ key }}">{{ title }}</a></td><td>{{ rev }}</td><td>{% if editor == "sql" %}{{ t.get("studio-sql") }}{% else %}{{ t.get("studio-blocks") }}{% endif %}</td><td>{{ saved_at }}</td><td><a href="/equipe/relatorios/estudio?id={{ key }}&amp;copy_revision={{ rev }}">{{ t.get("studio-copy") }}</a>
-<form method="post" data-favorite action="/equipe/relatorios/estudio/favorito?{{ library_query }}">
+<tbody>{% for (key,title,rev,editor,saved_at,favorite,assigned) in library %}<tr><td><a href="/equipe/relatorios/estudio?id={{ key }}">{{ title }}</a></td><td>{{ rev }}</td><td>{% if editor == "sql" %}{{ t.get("studio-sql") }}{% else %}{{ t.get("studio-blocks") }}{% endif %}</td><td>{{ saved_at }}</td><td><a href="/equipe/relatorios/estudio?id={{ key }}&amp;copy_revision={{ rev }}">{{ t.get("studio-copy") }}</a>
+<form method="post" data-library-change action="/equipe/relatorios/estudio/categoria?{{ library_query }}">
+<input type="hidden" name="csrf" value="{{ csrf }}">
+<input type="hidden" name="report_id" value="{{ key }}">
+<label>{{ t.get("studio-category") }}<span class="visually-hidden"> · {{ title }}</span>
+<input id="category-{{ key }}" name="category" list="studio-categories" maxlength="60" value="{{ assigned }}" placeholder="{{ t.get("studio-no-category") }}"></label>
+<button id="assign-{{ key }}">{{ t.get("studio-set-category") }}<span class="visually-hidden"> · {{ title }}</span></button>
+</form>
+<form method="post" data-library-change action="/equipe/relatorios/estudio/favorito?{{ library_query }}">
 <input type="hidden" name="csrf" value="{{ csrf }}">
 <input type="hidden" name="report_id" value="{{ key }}">
 <input type="hidden" name="favorite" value="{% if favorite %}false{% else %}true{% endif %}">

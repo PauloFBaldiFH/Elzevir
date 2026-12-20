@@ -4,6 +4,7 @@
 //! Every change to an institution's data is one of these values, sent to the writer
 //! thread. Commands that change credentials use a separate audit payload.
 
+use crate::reports::studio::LibraryChange;
 use std::collections::BTreeSet;
 
 use elzevir_domain::patron::PatronId;
@@ -42,13 +43,13 @@ pub enum WriteCommand {
     SaveReport(StaffId, crate::reports::studio::Draft),
     /// Owner-bound preference on an existing private report.
     #[serde(skip)]
-    SetReportFavorite {
+    ChangeReportLibrary {
         /// Signed-in report owner.
         owner: StaffId,
         /// Stable definition ID.
         report_id: i64,
         /// Desired state, independent of the current revision.
-        favorite: bool,
+        change: LibraryChange,
     },
     /// In-process repository operation. Its operator must come from an authorized session.
     #[serde(skip)]
@@ -212,6 +213,10 @@ enum AuditPayload<'a> {
         #[serde(skip_serializing_if = "crate::capture_confirmation::Assistance::is_empty")]
         assistance: &'a crate::capture_confirmation::Assistance,
     },
+    ReportCategory {
+        report_id: i64,
+        assigned: bool,
+    },
     ReportFavorite {
         report_id: i64,
         favorite: bool,
@@ -300,8 +305,8 @@ pub enum WriteOutput {
     Capture(crate::capture_confirmation::CreatedFamily),
     /// Identifier of the saved report.
     ReportSaved(i64),
-    /// The private favorite preference was applied.
-    ReportFavoriteSet,
+    /// The private report preference was applied.
+    ReportLibraryChanged,
     /// Optional receipt for a repository upload.
     Repository(Option<Box<crate::repository::UploadReceipt>>),
     /// Authority review counts after confirmation.
@@ -660,9 +665,17 @@ impl WriteCommand {
 
     fn report_audit(&self) -> Option<AuditPayload<'_>> {
         Some(match self {
-            Self::SetReportFavorite {
+            Self::ChangeReportLibrary {
                 report_id,
-                favorite,
+                change: LibraryChange::Category(name),
+                ..
+            } => AuditPayload::ReportCategory {
+                report_id: *report_id,
+                assigned: !name.is_empty(),
+            },
+            Self::ChangeReportLibrary {
+                report_id,
+                change: LibraryChange::Favorite(favorite),
                 ..
             } => AuditPayload::ReportFavorite {
                 report_id: *report_id,
@@ -790,7 +803,14 @@ impl WriteCommand {
     pub const fn kind(&self) -> &'static str {
         match self {
             Self::SaveReport(_, _) => "reports.save",
-            Self::SetReportFavorite { .. } => "reports.favorite",
+            Self::ChangeReportLibrary {
+                change: LibraryChange::Category(_),
+                ..
+            } => "reports.category",
+            Self::ChangeReportLibrary {
+                change: LibraryChange::Favorite(_),
+                ..
+            } => "reports.favorite",
             Self::ImportMovements(_) => "movements.import",
             Self::ImportRegistrations(_) => "registrations.import",
             Self::ImportRecipe(_) => "recipe.import",
@@ -937,7 +957,7 @@ impl WriteCommand {
             // the whole team's, as in the draft, and only what the public sees needs
             // administration (docs/specs/interface/noticeboard.md, item 3).
             Self::Board(command) if !command.is_public() => Permission::StaffInterface,
-            Self::SaveReport(_, _) | Self::SetReportFavorite {..} => Permission::ReportStudio,
+            Self::SaveReport(_, _) | Self::ChangeReportLibrary {..} => Permission::ReportStudio,
             // Koha: `tools.edit_additional_contents`.
             Self::Content(_) => Permission::NewsAndPages,
             // Koha: the `serials` module (frequencies-and-patterns.md, item 19).

@@ -3,6 +3,7 @@
 Assign or clear one category per saved report and filter by it, independently of revisions.
 ## Done
 Reviewed Guided.pm and Guided.t, the private library, grants and audit. #1387 touches other translations and #1389 edits ID history and the script version.
+8f3e70e5b reproduced the ignored category filter. Both HTTP tests now pass. Shared the writer and permissions with favorites, added migration 221 and extended bilingual forms and keyboard tests.
 ## Next
 Run the failing HTTP test, implement the change and check CI and keyboard use.
 ## Decisions
