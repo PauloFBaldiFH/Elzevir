@@ -51,6 +51,9 @@ pub enum Frequency {
 pub struct Profile {
     /// Primary or a scheme code.
     pub scheme: String,
+    /// Comparison area for the shelf warning.
+    #[serde(default)]
+    pub shelf: super::ShelfArea,
     /// Empty for manual use, * for the library, otherwise branch or branch/collection.
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub scope: String,
@@ -75,6 +78,7 @@ impl Default for Profile {
     fn default() -> Self {
         Self {
             scheme: "primary".into(),
+            shelf: super::ShelfArea::Branch,
             scope: String::new(),
             table_name: String::new(),
             method: Method::Table,
