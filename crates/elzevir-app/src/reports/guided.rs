@@ -227,7 +227,7 @@ fn parse(text: &str, today: Option<Date>) -> Option<Comparison> {
     };
     let blocks = Definition {
         count: None,
-        group_by: None,
+        group_by: Vec::new(),
         version: BranchSource::Circulation as u8,
         columns,
         filter,
