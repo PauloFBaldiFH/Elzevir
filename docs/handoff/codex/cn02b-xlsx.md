@@ -5,3 +5,4 @@ Next: test, share archive guards, integrate sheet choice, check both locales.
 Decision: one-based sheet position avoids names in request URLs.
 Dead ends: none.
 Check: cargo test -p elzevir-app --test import_containers
+6c4c593fa added the contract and red test. Shared archive checks and sheet reading now pass all seven import_containers tests. Next: UI and browser checks.

@@ -241,18 +241,31 @@ fn the_member_limit_counts_both_archive_levels() {
 
 #[test]
 fn author_preview_preserves_sheet_positions_and_refuses_cached_formulas() {
- use elzevir_app::call_number::preview::{check, Mapping};
- let map = |sheet| serde_json::from_value::<Mapping>(serde_json::json!({"encoding":"utf8","sheet":sheet,"header":true,"paired":3})).unwrap();
- let data = |cell:&str| xlsx(format!(r#"<worksheet><sheetData>
+    use elzevir_app::call_number::preview::{Mapping, check};
+    let map = |sheet| {
+        serde_json::from_value::<Mapping>(
+            serde_json::json!({"encoding":"utf8","sheet":sheet,"header":true,"paired":3}),
+        )
+        .unwrap()
+    };
+    let data = |cell: &str| {
+        xlsx(format!(r#"<worksheet><sheetData>
  <row r="2"><c r="A2" t="inlineStr"><is><t>Name</t></is></c></row>
  <row r="5"><c r="A5" t="inlineStr"><is><t>Abe</t></is></c><c r="B5" t="inlineStr"><is><t>007</t></is></c><c r="C5" t="inlineStr"><is><t>Cab</t></is></c></row>
  <row r="9"><c r="A9" t="inlineStr"><is><t>Dog</t></is></c><c r="B9">{cell}</c></row>
- </sheetData></worksheet>"#).as_bytes());
- let bytes=data("<v>15</v>");
- let report=serde_json::to_value(check(&bytes,&map(1),None).unwrap()).unwrap();
- assert_eq!(report["sheet"],"Livros");
- assert_eq!(report["sample"],serde_json::json!([[5,"Abe","007"],[5,"Cab","007"],[9,"Dog","15"]]));
- assert_eq!(report["issues"],serde_json::json!([[9,"numeric",0]]));
- assert_eq!(check(&bytes,&map(2),None).err(),Some(("sheet",0)));
- assert_eq!(check(&data("<f>3*5</f><v>15</v>"),&map(1),None).err(),Some(("formula",0)));
+ </sheetData></worksheet>"#).as_bytes())
+    };
+    let bytes = data("<v>15</v>");
+    let report = serde_json::to_value(check(&bytes, &map(1), None).unwrap()).unwrap();
+    assert_eq!(report["sheet"], "Livros");
+    assert_eq!(
+        report["sample"],
+        serde_json::json!([[5, "Abe", "007"], [5, "Cab", "007"], [9, "Dog", "15"]])
+    );
+    assert_eq!(report["issues"], serde_json::json!([[9, "numeric", 0]]));
+    assert_eq!(check(&bytes, &map(2), None).err(), Some(("sheet", 0)));
+    assert_eq!(
+        check(&data("<f>3*5</f><v>15</v>"), &map(1), None).err(),
+        Some(("formula", 0))
+    );
 }

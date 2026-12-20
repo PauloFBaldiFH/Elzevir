@@ -9,9 +9,10 @@ use std::{collections::BTreeMap, time::Instant};
 /// Same byte ceiling as the installed file.
 pub const MAX_BYTES: usize = 8 * 1024 * 1024;
 
-/// One-based columns. A missing delimiter means printed rows.
+/// One-based columns. Without a sheet, a missing delimiter means printed rows.
 #[derive(Deserialize)]
 pub struct Mapping {
+    sheet: Option<usize>,
     delimiter: Option<Delimiter>,
     encoding: Encoding,
     header: Option<bool>,
@@ -25,6 +26,9 @@ pub struct Mapping {
 /// Counts cover the whole input. Examples and line references are bounded.
 #[derive(Default, Serialize)]
 pub struct Report {
+    sheet: Option<String>,
+    sheets: usize,
+    numeric: usize,
     accepted: usize,
     rejected: usize,
     repeated: usize,
@@ -43,6 +47,19 @@ struct Check {
 }
 
 impl Check {
+    fn mapped(&mut self, line: usize, cells: &[String], h: usize, n: usize, second: usize) {
+        let cell = |col: usize| cells.get(col - 1).map_or("", |s| s.trim());
+        let left = cell(h);
+        let right = if second == 0 { "" } else { cell(second) };
+        if cells.len() < h.max(n).max(second) || (left.is_empty() && right.is_empty()) {
+            self.reject(line);
+            return;
+        }
+        for heading in [left, right].into_iter().filter(|s| !s.is_empty()) {
+            self.entry(line, heading, cell(n));
+        }
+    }
+
     fn issue(&mut self, line: usize, kind: &'static str, first: usize) {
         if self.report.issues.len() < 1000 {
             self.report.issues.push((line, kind, first));
@@ -120,10 +137,13 @@ pub fn check(
     let start = Instant::now();
     let limit = ("limit", 0);
     if bytes.len() > MAX_BYTES
-        || bytes.contains(&0)
-        || breaks(bytes)
-            + usize::from(!bytes.is_empty() && !bytes.ends_with(b"\n") && !bytes.ends_with(b"\r"))
-            > MAX_TABLE_LINES
+        || (map.sheet.is_none()
+            && (bytes.contains(&0)
+                || breaks(bytes)
+                    + usize::from(
+                        !bytes.is_empty() && !bytes.ends_with(b"\n") && !bytes.ends_with(b"\r"),
+                    )
+                    > MAX_TABLE_LINES))
     {
         return Err(limit);
     }
@@ -133,39 +153,64 @@ pub fn check(
         .map(|id| installed.and_then(|t| t.select(id)).ok_or(("missing", 0)))
         .transpose()?;
     let mut check = Check::default();
-    if let Some(delimiter) = map.delimiter {
+    if map.delimiter.is_some() || map.sheet.is_some() {
         let h = map.heading.unwrap_or(1);
         let n = map.number.unwrap_or(2);
         let second = map.paired.unwrap_or(0);
         if h == 0 || n == 0 || h == n || second == h || second == n || h.max(n).max(second) > 64 {
             return Err(("mapping", 0));
         }
-        let reader = TableReader::new(bytes, delimiter, map.encoding).map_err(|e| syntax(&e))?;
-        let mut line = 1;
-        let mut last = 0;
-        for row in reader {
-            let row = row.map_err(|e| syntax(&e))?;
-            let offset = usize::try_from(row.offset).map_err(|_| limit)?;
-            line += breaks(bytes.get(last..offset).ok_or(limit)?);
-            last = offset;
-            if row.number > MAX_TABLE_LINES as u64
-                || row.cells.len() > 64
-                || start.elapsed().as_secs() >= 10
-            {
-                return Err(limit);
+        if let Some(delimiter) = map.delimiter {
+            if map.sheet.is_some() {
+                return Err(("mapping", 0));
             }
-            if row.number == 1 && map.header == Some(true) {
-                continue;
+            let reader =
+                TableReader::new(bytes, delimiter, map.encoding).map_err(|e| syntax(&e))?;
+            let mut line = 1;
+            let mut last = 0;
+            for row in reader {
+                let row = row.map_err(|e| syntax(&e))?;
+                let offset = usize::try_from(row.offset).map_err(|_| limit)?;
+                line += breaks(bytes.get(last..offset).ok_or(limit)?);
+                last = offset;
+                if row.number > MAX_TABLE_LINES as u64
+                    || row.cells.len() > 64
+                    || start.elapsed().as_secs() >= 10
+                {
+                    return Err(limit);
+                }
+                if row.number == 1 && map.header == Some(true) {
+                    continue;
+                }
+                check.mapped(line, &row.cells, h, n, second);
             }
-            let cell = |col: usize| row.cells.get(col - 1).map_or("", |s| s.trim());
-            let left = cell(h);
-            let right = if second == 0 { "" } else { cell(second) };
-            if row.cells.len() < h.max(n).max(second) || (left.is_empty() && right.is_empty()) {
-                check.reject(line);
-                continue;
+        } else if let Some(position) = map.sheet {
+            use crate::import::containers::{self, Error};
+            let problem = |e| match e {
+                Error::Limit(_) => limit,
+                Error::Selection => ("sheet", 0),
+                Error::Cell { row, .. } => ("workbook", row),
+                _ => ("workbook", 0),
+            };
+            if containers::has_formulas(bytes, start).map_err(problem)? {
+                return Err(("formula", 0));
             }
-            for heading in [left, right].into_iter().filter(|s| !s.is_empty()) {
-                check.entry(line, heading, cell(n));
+            let sheet = containers::preview_sheet(bytes, position, n, start).map_err(problem)?;
+            check.report.sheet = Some(sheet.name);
+            check.report.sheets = sheet.count;
+            for (i, row) in sheet.rows.into_iter().enumerate() {
+                if start.elapsed().as_secs() >= 10 {
+                    return Err(limit);
+                }
+                if (i == 0 && map.header == Some(true)) || row.cells.iter().all(String::is_empty) {
+                    continue;
+                }
+                let line = usize::try_from(row.number).map_err(|_| limit)?;
+                if sheet.numeric.contains(&row.number) {
+                    check.report.numeric += 1;
+                    check.issue(line, "numeric", 0);
+                }
+                check.mapped(line, &row.cells, h, n, second);
             }
         }
     } else {
@@ -209,6 +254,9 @@ pub fn check(
         }
         check.report.added = check.seen.len();
     }
+    if start.elapsed().as_secs() >= 10 {
+        return Err(limit);
+    }
     Ok(check.report)
 }
 
@@ -220,6 +268,7 @@ mod tests {
     fn printed_and_delimited_pairs_keep_lines_and_leading_zeroes() -> Result<(), (&'static str, u64)>
     {
         let mut map = Mapping {
+            sheet: None,
             delimiter: None,
             encoding: Encoding::Utf8,
             header: None,
