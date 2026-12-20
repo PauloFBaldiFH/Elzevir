@@ -254,7 +254,7 @@ mod tests {
     #[test]
     fn per_column_operations_must_match_the_projection_and_budget() {
         for ops in [
-            r#"[]"#,
+            "[]",
             r#"["avg"]"#,
             r#"["avg","avg"]"#,
             r#"["avg","sum","max"]"#,
