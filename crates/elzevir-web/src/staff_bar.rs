@@ -14,9 +14,7 @@ use axum::middleware::Next;
 use axum::response::{IntoResponse, Redirect, Response};
 use elzevir_app::advanced_search::RowField;
 use elzevir_app::staff::Permission;
-use elzevir_web_templates::{
-    BarKey, BarLink, BarScope, BarSearch, I18n, ScopeKind, StaffAdministration, StaffBar,
-};
+use elzevir_web_templates::{BarKey, BarLink, BarScope, BarSearch, I18n, ScopeKind, StaffBar};
 
 use crate::catalog::CatalogParams;
 use crate::facets;
@@ -25,9 +23,6 @@ use crate::screens::{LinkEntry, ScopeEntry};
 use crate::session::ActiveSession;
 use crate::staff::current_session;
 use crate::{AppState, render};
-
-/// The Administration page, and the start of the addresses of the screens it lists.
-const ADMINISTRATION: &str = "/equipe/admin";
 
 /// The catalog's scope, whose bar carries the advanced search's other rows and filters.
 const CATALOG_SCOPE: &str = "acervo";
@@ -95,38 +90,9 @@ pub(crate) fn administers(_: &AppState, session: &ActiveSession) -> bool {
     session.identity.can(Permission::Administration)
 }
 
-/// Whether the Administration page has anything for this operator (§22 item 17).
+/// Whether the Administration page has anything for this operator (§22 items 17 and 19).
 pub(crate) fn opens_administration(state: &AppState, session: &ActiveSession) -> bool {
-    !administration_links(state, session).is_empty()
-}
-
-/// The registry's screens under the Administration address that this operator may use, in
-/// registry order.
-fn administration_links(state: &AppState, session: &ActiveSession) -> Vec<BarLink> {
-    links(&TOOLS, state, session)
-        .into_iter()
-        .filter(|link| {
-            link.href
-                .and_then(|href| href.strip_prefix(ADMINISTRATION))
-                .is_some_and(|rest| rest.starts_with('/'))
-        })
-        .collect()
-}
-
-/// `GET /equipe/admin`: the Administration page, with the administration screens this
-/// operator may use (§22 item 17).
-pub(crate) async fn administration(State(state): State<AppState>, headers: HeaderMap) -> Response {
-    let Some(session) = current_session(&state, &headers) else {
-        return Redirect::to("/equipe/login").into_response();
-    };
-    let screens = administration_links(&state, &session);
-    if screens.is_empty() {
-        return crate::refusal::lacking(&session, |session| opens_administration(&state, session));
-    }
-    render(&StaffAdministration {
-        t: &state.inner.i18n,
-        screens,
-    })
+    crate::hub_pages::opens("administration", state, session)
 }
 
 pub(crate) fn creates_subscriptions(state: &AppState, session: &ActiveSession) -> bool {

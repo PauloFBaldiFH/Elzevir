@@ -34,15 +34,42 @@ pub struct StaffBar<'a> {
     pub keys: Vec<BarKey>,
 }
 
-/// The Administration page: the administration screens this operator may use
-/// (interface §22 item 17).
+/// A hub page, drawn from the registry of staff screens (interface §22 item 19).
 #[derive(Template)]
-#[template(path = "staff_administration.html")]
-pub struct StaffAdministration<'a> {
+#[template(path = "staff_hub.html")]
+pub struct StaffHub<'a> {
     /// Interface texts.
     pub t: &'a I18n,
-    /// The screens, in registry order.
-    pub screens: Vec<BarLink>,
+    /// The Fluent key of the hub's name.
+    pub name_key: &'static str,
+    /// The hub's domain tone (§22 item 8).
+    pub tone: &'static str,
+    /// The sections that have a screen for this operator, in the fixed order.
+    pub sections: Vec<HubSection>,
+    /// Administration's page, linked under "Records and policy" on the other hubs' pages.
+    pub administration: Option<&'static str>,
+    /// The other hubs this operator may use.
+    pub others: Vec<HubLink>,
+}
+
+/// One section of a hub page.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct HubSection {
+    /// The Fluent key of its heading.
+    pub heading_key: &'static str,
+    /// Its screens, in registry order.
+    pub links: Vec<HubLink>,
+}
+
+/// One link of a hub page.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct HubLink {
+    /// Where it leads.
+    pub href: &'static str,
+    /// The Fluent key of the screen's or the hub's name.
+    pub name_key: &'static str,
+    /// The scope letter that leads to the screen, as `Alt+D`.
+    pub keys: Option<String>,
 }
 
 /// On the catalog, the bar as row 1 of the advanced search
