@@ -3403,3 +3403,12 @@ main:has(.suggestion-worklist) { max-width: 72rem; }
   .issue-table tbody th { padding-right: 2rem; }
   .issue-generate-fields { grid-template-columns: 1fr; }
 }
+
+/* Installed author tables in Catalog settings. */
+.inspect-search { display: flex; flex-wrap: wrap; gap: 12px; align-items: end; }
+.inspect-search label { display: grid; gap: 4px; min-width: 0; flex: 1 1 14rem; }
+.inspect-search :is(input,select) { min-width: 0; padding: 6px; font: inherit; color: var(--text-main); background: var(--card-bg); border: 1px solid var(--card-border); border-radius: 6px; }
+.inspection-results { overflow-wrap: anywhere; margin-block: 1rem; }
+.inspection-results table { width: 100%; border-collapse: collapse; margin-block: 1rem; }
+.inspection-results :is(th,td) { padding: 5px; text-align: start; border-bottom: 1px solid var(--card-border); }
+.inspection-results caption { font-weight: 600; }
