@@ -47,7 +47,7 @@ Horizon reconstructs Minecraft almost 1-to-1 because any difference breaks thing
 
 ## 3. Reference Koha and oracle
 
-- **Target version: the latest stable release, Koha 26.05.05**, the same as on the test instance. The code stays in `reference/koha` (submodule, §1 item 3), and `koha-lock.json` pins that version.
+- **Target version: the stable release the test instance runs, Koha 26.05.06** (26.05.05 until 2026-12-19, [reference alignment](../development/koha-reference-alignment.md)). The code stays in `reference/koha` (submodule, §1 item 3), and `koha-lock.json` pins that version.
 - **Oracle:** Paulo's test instance (decision of 2026-11-12, replacing koha-testing-docker in GitHub Actions). A recorder runs against it only when someone invokes it, with credentials in environment variables. Its outputs are recorded in the repository, and CI compares against the recording without accessing the instance. Format and rules are in 05, §4.
 - **Test instance:** a disposable copy separate from production, with patrons removed (only the sample record that Paulo authorized for use remains). It has the library's real collection, circulation rules, and calendar. Keep the backup out of the Git repository and credentials out of all documents and the repository.
 

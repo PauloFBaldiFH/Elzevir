@@ -1,7 +1,7 @@
 # Elzevir: Horizon-inspired reconstruction strategy
 
 > Status: proposal for discussion. Supplements [01](01-architecture-assessment.md) and [02](02-implementation-approach.md).
-> Date: 2026-11-12. Functional reference: Koha 26.06.00.052 (then in `koha/`, now Koha 26.05.05 in `reference/koha/`). Elzevir license: GPL-3.0-or-later.
+> Date: 2026-11-12. Functional reference: Koha 26.06.00.052 (then in `koha/`, now Koha 26.05.06 in `reference/koha/`). Elzevir license: GPL-3.0-or-later.
 >
 > **Update (2026-11-12):** the target version is now the latest stable release, **Koha 26.05.05** (the same as the test instance), and the reference code moves to `reference/` outside the Cargo workspace. The file references below were verified against 26.06 and will be checked again during the switch. MARC reading switched to buffered streaming (§2.2 item 1), Phase 0 became leaner (§4), and English is the primary language. Decisions consolidated in [04-decisions.md](04-decisions.md).
 
@@ -171,7 +171,7 @@ flowchart LR
 
 ### 3.1 Pin the target, as with `research-lock.json`
 
-- **`koha-lock.json`**: version `26.05.05`, source commit/tag, and SHA-256 of extracted files.
+- **`koha-lock.json`**: version `26.05.06`, source commit/tag, and SHA-256 of extracted files.
 - **Generate `koha_version.rs`** with the target version constants and check it in CI (`--check`), as with Horizon's `version.rs`.
 - **Version updates follow a process**, like Horizon's `version_port.py`: run the extractor on the new Koha version, generate the data diff, run all scenarios against the new oracle, and turn differences into an ordered task list. It is not a rewrite.
 
@@ -898,7 +898,7 @@ Two separate works Paulo approved (D7, E8, E10). Neither was started during the 
 
 | # | Work | Depends on | Needed before | Milestone |
 |---|---|---|---|---|
-| `T-E8` | Align the Koha reference with the oracle (26.05.05 to 26.05.06) | — | The first new recording on the oracle (`W1-8a`) and every parity item after it | A1 |
+| `T-E8`, merged | [Align the Koha reference with the oracle](../development/koha-reference-alignment.md) (26.05.05 to 26.05.06) | — | The first new recording on the oracle (`W1-8a`) and every parity item after it | A1 |
 | `T-E10` | Full review of the Koha preference triage | `T-E8` | The release candidate | Stable |
 
 Document pull requests that come before code. Each carries a decision into the document it changes.
