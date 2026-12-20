@@ -799,22 +799,14 @@ fn restore_inner(
         restored.unencrypted,
     )?;
     *swapping = true;
-    let result = (|| {
-        // Move sidecars together with their database, before opening the replacement.
-        for name in ["elzevir.db-wal", "elzevir.db-shm", "index"] {
-            journal.preserve(&directory, &directory.join(name))?;
-        }
-        for (source, target) in &replacements {
-            prepare_replacement(source, target, &config, &directory)?;
-            journal.preserve(&directory, target)?;
-            if source.exists() {
-                std::fs::rename(source, target).map_err(|_| "cannot publish restored file")?;
-            }
-        }
-        rebuild_action(&directory)?;
-        crate::file_owner::private_tree(&directory.join("index"), &directory)?;
-        Ok(())
-    })();
+    let result = publish(
+        &journal,
+        &directory,
+        &config,
+        &replacements,
+        stage.path(),
+        rebuild_action,
+    );
     if result.is_err() {
         journal.rollback(&directory)?;
         if personal_review.is_some() {
@@ -824,6 +816,42 @@ fn restore_inner(
         crate::restore_journal::Journal::commit(&directory)?;
     }
     result.map(|()| journal)
+}
+
+/// Moves the staged files into place, rebuilds search, and gives every published
+/// path the owner and access the service account needs.
+fn publish(
+    journal: &crate::restore_journal::Journal,
+    directory: &Path,
+    config: &Path,
+    replacements: &[(PathBuf, PathBuf)],
+    stage: &Path,
+    rebuild_action: impl FnOnce(&Path) -> Result<(), String>,
+) -> Result<(), String> {
+    use crate::file_owner::{KeptAccess, institution_owner, keep_access, published};
+    // Move sidecars together with their database, before opening the replacement.
+    for name in ["elzevir.db-wal", "elzevir.db-shm", "index"] {
+        journal.preserve(directory, &directory.join(name))?;
+    }
+    for (source, target) in replacements {
+        prepare_replacement(source, target, config, directory)?;
+        // The server configuration lives outside the institution folder with its
+        // own grant to the service account, which its replacement must keep.
+        let kept = if target == config && source.exists() {
+            keep_access(target, stage)?
+        } else {
+            KeptAccess::inherited()
+        };
+        journal.preserve(directory, target)?;
+        if source.exists() {
+            std::fs::rename(source, target).map_err(|_| "cannot publish restored file")?;
+            published(target, kept)?;
+        }
+    }
+    rebuild_action(directory)?;
+    let index = directory.join("index");
+    crate::file_owner::private_tree(&index, &institution_owner(directory))?;
+    published(&index, KeptAccess::inherited())
 }
 
 fn validate_auxiliary(directory: &Path, reset_cloud_schedules: bool) -> Result<(), String> {
@@ -874,7 +902,12 @@ fn prepare_replacement(
     directory: &Path,
 ) -> Result<(), String> {
     if source.exists() {
-        let reference = if target.exists() { target } else { directory };
+        let owner = crate::file_owner::institution_owner(directory);
+        let reference = if target.exists() {
+            target
+        } else {
+            owner.as_path()
+        };
         if target == configuration_target {
             crate::file_owner::configuration(source, reference)?;
         } else {

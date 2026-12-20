@@ -104,20 +104,30 @@ fn read(path: &Path) -> Result<Binding, String> {
         .map_err(|_| "installation binding unavailable")?;
     serde_json::from_slice(&bytes).map_err(|_| "invalid installation binding".to_owned())
 }
+/// Whether [`claim`] wrote the binding or found it already in place.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Claim {
+    /// This call wrote the binding.
+    New,
+    /// The same binding was already there.
+    Existing,
+}
+
 pub(crate) fn claim(
     executable: &Path,
     directory: &Path,
     config: &Path,
     service: &str,
-) -> Result<(), String> {
+) -> Result<Claim, String> {
     let path = record_path(executable)?;
     let binding = expected(executable, directory, config, service)?;
     if std::fs::symlink_metadata(&path).is_ok() {
-        return verify(executable, directory, config, service);
+        return verify(executable, directory, config, service).map(|()| Claim::Existing);
     }
     let bytes = serde_json::to_vec(&binding).map_err(|_| "cannot encode installation binding")?;
     crate::backup_archive::write_new(&path, &bytes)?;
-    crate::file_owner::operator_private(&path)
+    crate::file_owner::operator_private(&path)?;
+    Ok(Claim::New)
 }
 pub(crate) fn verify(
     executable: &Path,
