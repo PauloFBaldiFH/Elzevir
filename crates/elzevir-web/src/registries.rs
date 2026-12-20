@@ -43,7 +43,7 @@ pub(crate) async fn registries(
         return Redirect::to("/equipe/login").into_response();
     };
     if !session.identity.can(Permission::Cataloguing) {
-        return StatusCode::FORBIDDEN.into_response();
+        return crate::refusal::lacks(&[Permission::Cataloguing]);
     }
     page(
         &state,

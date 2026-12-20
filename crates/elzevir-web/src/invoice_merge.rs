@@ -58,7 +58,9 @@ fn value<'a>(pairs: &'a [(String, String)], name: &str) -> Option<&'a str> {
 fn open_to_merge(state: &AppState, headers: &HeaderMap) -> Result<Opened, Box<Response>> {
     let opened = open(state, headers)?;
     if !opened.session.identity.can(Permission::MergeInvoices) {
-        return Err(Box::new(StatusCode::FORBIDDEN.into_response()));
+        return Err(Box::new(crate::refusal::lacks(&[
+            Permission::MergeInvoices,
+        ])));
     }
     Ok(opened)
 }

@@ -45,7 +45,7 @@ pub(crate) fn open(
         return Err(Box::new(Redirect::to("/equipe/login").into_response()));
     };
     if !allowed(&session) {
-        return Err(Box::new(StatusCode::FORBIDDEN.into_response()));
+        return Err(Box::new(crate::refusal::lacking(&session, allowed)));
     }
     let Some(desk) = state.patrons.clone() else {
         return Err(Box::new(StatusCode::NOT_FOUND.into_response()));

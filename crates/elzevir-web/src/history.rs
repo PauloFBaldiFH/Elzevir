@@ -52,7 +52,7 @@ pub(crate) async fn instance_origin(
         return StatusCode::UNAUTHORIZED.into_response();
     };
     if !session.identity.can(Permission::Cataloguing) {
-        return StatusCode::FORBIDDEN.into_response();
+        return crate::refusal::lacks(&[Permission::Cataloguing]);
     }
     let port = Arc::clone(&state.inner.staff_ports.history);
     let read =
@@ -103,7 +103,7 @@ async fn history(state: &AppState, headers: &HeaderMap, entity: EntityKind, id: 
         return StatusCode::UNAUTHORIZED.into_response();
     };
     if !session.identity.can(Permission::Cataloguing) {
-        return StatusCode::FORBIDDEN.into_response();
+        return crate::refusal::lacks(&[Permission::Cataloguing]);
     }
     let port = Arc::clone(&state.inner.staff_ports.history);
     let subject = EntityRef { entity, id };

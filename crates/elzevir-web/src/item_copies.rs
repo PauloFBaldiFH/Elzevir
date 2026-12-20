@@ -64,7 +64,7 @@ pub(crate) async fn free(
         return StatusCode::UNAUTHORIZED.into_response();
     };
     if !session.identity.can(Permission::Cataloguing) {
-        return StatusCode::FORBIDDEN.into_response();
+        return crate::refusal::lacks(&[Permission::Cataloguing]);
     }
     let t = &state.inner.i18n;
     let Ok(count) = query.quantos.trim().parse::<usize>() else {

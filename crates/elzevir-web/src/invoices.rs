@@ -814,7 +814,7 @@ pub(crate) async fn new(
         Err(response) => return *response,
     };
     if !opened.session.identity.can(Permission::Invoices) {
-        return StatusCode::FORBIDDEN.into_response();
+        return crate::refusal::lacks(&[Permission::Invoices]);
     }
     let posted = Posted {
         fornecedor: params.fornecedor.unwrap_or_default(),
@@ -1044,7 +1044,7 @@ async fn press(
     };
     // Reopening needs `invoices` too, as Koha's page does (item 2).
     if !opened.session.identity.can(Permission::Invoices) {
-        return StatusCode::FORBIDDEN.into_response();
+        return crate::refusal::lacks(&[Permission::Invoices]);
     }
     let stored = match read(&opened.invoices, id).await {
         Ok(stored) => stored,

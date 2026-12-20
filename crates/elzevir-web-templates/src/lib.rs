@@ -66,6 +66,7 @@ mod staff_duplicates;
 mod staff_holds_to_pull;
 mod staff_host_parts;
 mod staff_order_search;
+mod staff_refusal;
 mod staff_serial_alerts;
 pub use staff_capture::StaffCapture;
 mod staff_card_batches;
@@ -276,6 +277,7 @@ pub use staff_record_form::{
     FormPart, FormSection, History, HistoryLine, IdentifierChip, ImportOriginPanel, NewRecordForm,
     OriginLine, RecordForm, RelationChoice, RelationOption, RelatorList,
 };
+pub use staff_refusal::{StaffNotFound, StaffRefusal};
 pub use staff_registries::{BranchPart, RegistryRow, StaffRegistries};
 pub use staff_reports::{
     CsvOptions, DailyReturns, FundParameters, GuidedReport, OpenLoans, ReportChart, ReportHistory,
@@ -1160,6 +1162,8 @@ mod tests {
             include_str!("../templates/staff_home.html"),
             include_str!("../templates/staff_bar.html"),
             include_str!("../templates/staff_base.html"),
+            include_str!("../templates/staff_refusal.html"),
+            include_str!("../templates/staff_not_found.html"),
             include_str!("../templates/staff_catalog.html"),
             include_str!("../templates/staff_card_summary.html"),
             include_str!("../templates/staff_record_fields.html"),

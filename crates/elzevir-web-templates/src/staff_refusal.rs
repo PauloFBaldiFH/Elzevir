@@ -1,0 +1,29 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//! The pages a signed-in staff member gets in place of an empty answer: refused by
+//! permission, and nothing at the address (interface §22 item 16).
+
+use askama::Template;
+
+use crate::I18n;
+
+/// The refusal by permission (docs/specs/operations/staff-profiles.md, items 27 to 29).
+#[derive(Template)]
+#[template(path = "staff_refusal.html")]
+pub struct StaffRefusal<'a> {
+    /// Interface texts.
+    pub t: &'a I18n,
+    /// The fact: which account may not open which screen.
+    pub fact: String,
+    /// The value, the source and the next step, one sentence each, in that order.
+    pub lines: Vec<String>,
+}
+
+/// Nothing answers at the address asked.
+#[derive(Template)]
+#[template(path = "staff_not_found.html")]
+pub struct StaffNotFound<'a> {
+    /// Interface texts.
+    pub t: &'a I18n,
+    /// The address asked, as the reader wrote it.
+    pub address: &'a str,
+}

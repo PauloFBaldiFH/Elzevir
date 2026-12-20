@@ -57,7 +57,7 @@ pub(crate) fn open(
         return Err(Box::new(StatusCode::NOT_FOUND.into_response()));
     };
     if !session.identity.can(Permission::Vendors) {
-        return Err(Box::new(StatusCode::FORBIDDEN.into_response()));
+        return Err(Box::new(crate::refusal::lacks(&[Permission::Vendors])));
     }
     Ok((session, vendors))
 }

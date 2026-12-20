@@ -169,6 +169,7 @@ mod quick_labels;
 mod record_fields;
 mod record_form;
 mod record_order_lines;
+mod refusal;
 mod registries;
 mod report_download;
 mod report_studio;
@@ -1288,6 +1289,11 @@ pub fn router(state: AppState) -> Router {
 /// gets its header, and every answer gets the page headers.
 fn layered(routes: Router<AppState>, state: AppState) -> Router {
     routes
+        // Inside the header's layer, so the pages it writes get the header too.
+        .layer(axum::middleware::from_fn_with_state(
+            state.clone(),
+            refusal::explain,
+        ))
         .layer(axum::middleware::from_fn_with_state(
             state.clone(),
             staff_bar::draw_header,

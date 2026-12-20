@@ -63,7 +63,7 @@ async fn form(
         return Redirect::to("/equipe/login").into_response();
     };
     if !session.identity.can(Permission::Cataloguing) {
-        return StatusCode::FORBIDDEN.into_response();
+        return crate::refusal::lacks(&[Permission::Cataloguing]);
     }
     let statements = Arc::clone(&state.inner.staff_ports.statements);
     let read = tokio::task::spawn_blocking(move || {

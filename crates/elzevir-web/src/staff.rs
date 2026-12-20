@@ -78,7 +78,7 @@ pub(crate) async fn memory(State(state): State<AppState>, headers: HeaderMap) ->
         return Redirect::to("/equipe/login").into_response();
     };
     if !session.identity.can(Permission::Administration) {
-        return StatusCode::FORBIDDEN.into_response();
+        return crate::refusal::lacks(&[Permission::Administration]);
     }
     axum::Json(state.inner.memory.report()).into_response()
 }

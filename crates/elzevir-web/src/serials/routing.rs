@@ -104,7 +104,7 @@ pub(super) async fn opened(
         return Err(Box::new(StatusCode::NOT_FOUND.into_response()));
     };
     if !session.identity.can(Permission::RoutingLists) {
-        return Err(Box::new(StatusCode::FORBIDDEN.into_response()));
+        return Err(Box::new(crate::refusal::lacks(&[Permission::RoutingLists])));
     }
     let Ok(id) = id.parse().map(SubscriptionId) else {
         return Err(Box::new(StatusCode::NOT_FOUND.into_response()));
