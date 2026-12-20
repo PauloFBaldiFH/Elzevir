@@ -19,6 +19,24 @@
   <div class="grid-tools call-tools" data-unmatched="{{ t.get("call-unmatched") }}" data-manual="{{ t.get("call-explicit") }}" data-empty="{{ t.get("call-empty") }}" data-changed="{{ t.get("call-changed") }}" data-entry="{{ t.get("items-suggested-entry") }}">
     <label>{{ t.get("call-profile") }}<select class="call-profile-name">{% if has_scopes %}<option value="">{{ t.get("call-auto") }}</option>{% endif %}{% for name in profiles %}<option>{{ name }}</option>{% endfor %}</select></label>
     <label>{{ t.get("call-volume") }}<input class="call-volume" maxlength="32"></label>
+    <details class="call-adjust" data-filing="{{ t.get("filing-used") }}">
+      <summary>{{ t.get("filing-adjust") }}</summary>
+      <p class="form-hint">{{ t.get("filing-hint") }}</p>
+      <label>{{ t.get("filing-source") }}<select class="call-source">
+        <option value="">{{ t.get("filing-default") }}</option>
+        <option value="title">{{ t.get("filing-title") }}</option>
+        {% for heading in headings %}<option value="agent:{{ heading }}">{{ heading }}</option>{% endfor %}
+        <option value="local">{{ t.get("filing-local") }}</option>
+      </select></label>
+      <label hidden>{{ t.get("filing-used") }}<input class="call-local" maxlength="256"></label>
+      <label>{{ t.get("call-mark") }}<select class="call-mark">
+        <option value="">{{ t.get("filing-default") }}</option>
+        <option value="none">{{ t.get("call-none") }}</option>
+        <option value="one">{{ t.get("call-one") }}</option>
+        <option value="two">{{ t.get("call-two") }}</option>
+        <option value="three">{{ t.get("call-three") }}</option>
+      </select></label>
+    </details>
     <label class="call-choice" hidden>{{ t.get("call-choose") }}<select></select></label>
     <button type="button" data-grid="generate" aria-keyshortcuts="Alt+G">{{ t.get("call-generate") }} (Alt+G)</button>
     <button type="button" data-grid="generate-empty">{{ t.get("call-fill") }}</button>

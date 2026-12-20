@@ -593,6 +593,8 @@ fn a_named_table_stays_selected_when_its_file_section_disappears() {
         ("csrf", token.as_str()),
         ("row_version", "1"),
         ("name", "Children"),
+        ("personal", "surname"),
+        ("corporate", "full"),
         ("action", "create"),
         ("scheme", "primary"),
         ("method", "table"),
@@ -604,10 +606,16 @@ fn a_named_table_stays_selected_when_its_file_section_disappears() {
         ("table_name", "missing"),
     ];
     assert_status(&post(address, &chief, path, &fields), 422);
-    fields[11].1 = "kids";
+    fields
+        .iter_mut()
+        .find(|(key, _)| *key == "table_name")
+        .unwrap()
+        .1 = "kids";
     assert_status(&post(address, &chief, path, &fields), 303);
     let saved = request(address, "GET", PAGE, &chief, "");
     assert!(saved.contains("value=\"kids\" selected>kids</option>"));
+    assert!(saved.contains("value=\"surname\" selected>"));
+    assert!(saved.contains("value=\"full\" selected>"));
     drop(server);
     std::fs::write(&tables, "Ab 101\n").unwrap();
     let (_server, address) = start(data.path());

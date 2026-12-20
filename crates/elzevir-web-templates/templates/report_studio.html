@@ -1,6 +1,6 @@
 {% extends "staff_base.html" %}
 {% block title %}{{ t.get("studio-title") }}{% endblock %}
-{% block head %}<script src="/static/elzevir-reports.js?v=24" defer></script>{% endblock %}
+{% block head %}<script src="/static/elzevir-reports.js?v=26" defer></script>{% endblock %}
 {% block content %}
 <div class="report-studio">
 <nav><a href="/equipe/relatorios">{{ t.get("reports-title") }}</a></nav>
@@ -110,9 +110,10 @@
 <fieldset><legend>{{ t.get("studio-columns") }}</legend>
 {% if period.is_none() && funds.is_none() %}
 <label>{{ t.get("studio-output") }}
-<select id="studio-output" aria-describedby="studio-output-hint">
+<select id="studio-output" data-limit="{{ max_projection }}" aria-describedby="studio-output-hint">
 <option value="">{{ t.get("studio-output-rows") }}</option>
 <option value="present">{{ t.get("studio-output-present") }}</option>
+<option value="by_column">{{ t.get("studio-output-by-column") }}</option>
 <option value="distinct">{{ t.get("studio-output-distinct") }}</option>
 {% for (op, label) in [("sum","studio-output-sum"),("avg","studio-output-avg"),("min","studio-output-min"),("max","studio-output-max")] %}
 <option value="{{ op }}" data-measure>{{ t.get(label) }}</option>
@@ -169,6 +170,9 @@
 </form>
 {% if let Some(key) = message %}<p role="alert" id="studio-error">{{ t.get(key) }}
 {% if let Some((line, column, offset)) = sql_position %}<a href="#studio-sql" data-sql-offset="{{ offset }}">{{ t.get_numbers("studio-sql-position", [("line", *line as u64), ("column", *column as u64)]) }}</a>{% endif %}</p>{% endif %}
+{% if result.is_some() || matching_items.is_some() || generated.is_some() %}
+<strong id="studio-outdated" role="status" data-warning="{{ t.get("studio-outdated") }}"></strong>
+{% endif %}
 {% if let Some(query) = generated %}<details>
 <summary id="studio-generated-label">{{ t.get("studio-generated") }}</summary>
 <textarea id="studio-generated-sql" aria-labelledby="studio-generated-label" rows="5" readonly spellcheck="false">{{ query }}</textarea>
@@ -197,7 +201,8 @@
 <div class="studio-table"><table class="report-lines"><thead><tr>{% for name in data.columns %}<th scope="col">{{ name }}</th>{% endfor %}</tr></thead>
 <tbody>{% for row in data.rows %}<tr>{% for cell in row %}<td>{% if let Some(text) = cell %}{{ text }}{% else %}<em>NULL</em>{% endif %}</td>{% endfor %}</tr>{% endfor %}</tbody></table></div>
 {% if let Some((after, position)) = scope.next_key() %}
-<form method="post" action="/equipe/relatorios/estudio#preview-title">
+<form id="studio-continuation" method="post" action="/equipe/relatorios/estudio#preview-title">
+<p id="studio-restart" hidden>{{ t.get("studio-restart") }}</p>
 <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="format" value="browse">
 <input type="hidden" name="csv_semicolon" value="{{ csv.semicolon }}"><input type="hidden" name="csv_bom" value="{{ csv.bom }}">
 <input type="hidden" name="after" value="{{ after }}">
@@ -223,6 +228,7 @@
 </select></label>
 {% endfor %}
 {% for (role, key) in [
+    ("measure","studio-measure"), ("addMeasure","studio-add-measure"),
     ("groupBy","studio-group-by"), ("noGroup","studio-no-group"),
     ("thenBy","studio-then-by"), ("addGroup","studio-add-group"),
     ("findLanguage","studio-find-language"), ("removeLanguage","studio-remove-language"),

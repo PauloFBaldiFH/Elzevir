@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Composition of local shelf marks, separate from bibliographic classification.
 
-use super::{AgentKind, AuthorTable, MainEntry, NewRecord};
+use super::{Adjustment, AuthorTable, Corporate, MainEntry, NewRecord, Personal};
 use elzevir_domain::call_number::name_key;
 use serde::{Deserialize, Serialize};
 
@@ -51,6 +51,12 @@ pub enum Frequency {
 pub struct Profile {
     /// Primary or a scheme code.
     pub scheme: String,
+    /// Personal and family filing policy.
+    #[serde(default)]
+    pub personal: Personal,
+    /// Organization and meeting filing policy.
+    #[serde(default)]
+    pub corporate: Corporate,
     /// Comparison area for the shelf warning.
     #[serde(default)]
     pub shelf: super::ShelfArea,
@@ -78,6 +84,8 @@ impl Default for Profile {
     fn default() -> Self {
         Self {
             scheme: "primary".into(),
+            personal: Personal::Recorded,
+            corporate: Corporate::First,
             shelf: super::ShelfArea::Branch,
             scope: String::new(),
             table_name: String::new(),
@@ -128,6 +136,8 @@ pub struct Prepared<'a> {
     notation: String,
     /// The matched row, if a table supplied it.
     pub entry: String,
+    /// Filing text used for this preview.
+    pub filing: String,
     edition: String,
     year: String,
 }
@@ -211,6 +221,7 @@ impl Profile {
             .into(),
             notation,
             entry: String::new(),
+            filing: String::new(),
             edition: String::new(),
             year: "2026".into(),
         };
@@ -236,6 +247,20 @@ impl Profile {
         table: Option<&AuthorTable>,
         choice: &str,
     ) -> Result<Prepared<'_>, Issue> {
+        self.adjusted(record, table, choice, &Adjustment::default())
+    }
+
+    /// Apply a temporary choice without mutating the profile or the record.
+    ///
+    /// # Errors
+    /// As for a regular preview, including stale or ambiguous contributor choices.
+    pub fn adjusted(
+        &self,
+        record: &NewRecord,
+        table: Option<&AuthorTable>,
+        choice: &str,
+        adjustment: &Adjustment,
+    ) -> Result<Prepared<'_>, Issue> {
         let parts = self.parts()?;
         let class = if parts.iter().any(|p| p.key == "class") {
             let numbers = crate::classification_rows::numbers(record, &self.scheme);
@@ -252,11 +277,11 @@ impl Profile {
         } else {
             String::new()
         };
-        let (notation, entry) =
+        let (notation, entry, filing) =
             if parts.iter().any(|p| p.key == "notation") && self.method != Method::None {
-                self.notation(record, table)?
+                self.notation(record, table, adjustment)?
             } else {
-                (String::new(), String::new())
+                (String::new(), String::new(), String::new())
             };
         let statement = record
             .instance
@@ -287,6 +312,7 @@ impl Profile {
             class,
             notation,
             entry,
+            filing,
             edition,
             year,
         })
@@ -296,21 +322,18 @@ impl Profile {
         &self,
         record: &NewRecord,
         table: Option<&AuthorTable>,
-    ) -> Result<(String, String), Issue> {
+        adjustment: &Adjustment,
+    ) -> Result<(String, String, String), Issue> {
         let title = filed_title(
             &record.instance.title,
             record.languages.first().map(String::as_str),
         );
-        let mut main = record.contributions.iter().filter(|c| c.primary);
-        let entry = match (self.method, main.next()) {
-            (Method::Title, _) | (_, None) => MainEntry::Title,
-            _ if main.next().is_some() => return Err(Issue::Entry),
-            (_, Some(c)) if matches!(c.kind, AgentKind::Person | AgentKind::Family) => {
-                MainEntry::Person(&c.heading)
-            }
-            (_, Some(c)) => MainEntry::Corporate(&c.heading),
+        let entry = self.filing(record, adjustment)?;
+        let name = match entry {
+            MainEntry::Title => title,
+            MainEntry::Person(n) | MainEntry::Corporate(n) | MainEntry::Filing(n) => n,
         };
-        let count = match (entry, self.mark) {
+        let count = match (entry, adjustment.mark.unwrap_or(self.mark)) {
             (MainEntry::Title, _) | (_, Mark::None) => 0,
             (_, Mark::One) => 1,
             (_, Mark::Two) => 2,
@@ -333,10 +356,6 @@ impl Profile {
             return Err(Issue::Entry);
         }
         if self.method == Method::Letters {
-            let name = match entry {
-                MainEntry::Title => title,
-                MainEntry::Person(n) | MainEntry::Corporate(n) => n,
-            };
             let letters: String = name_key(name)
                 .chars()
                 .take_while(char::is_ascii_alphabetic)
@@ -348,6 +367,7 @@ impl Profile {
             return Ok((
                 format!("{}{mark}", letters.to_ascii_uppercase()),
                 String::new(),
+                name.to_owned(),
             ));
         }
         let n = table
@@ -355,7 +375,15 @@ impl Profile {
             .ok_or(Issue::Table)?
             .lookup(entry, title, &mark)
             .map_err(|_| Issue::Entry)?;
-        Ok((n.notation, n.entry))
+        let filing = match entry {
+            MainEntry::Title | MainEntry::Corporate(_) => name
+                .trim()
+                .split([' ', '\t', ','])
+                .next()
+                .unwrap_or_default(),
+            _ => name,
+        };
+        Ok((n.notation, n.entry, filing.to_owned()))
     }
 }
 

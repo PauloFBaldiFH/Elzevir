@@ -582,7 +582,10 @@ fn isolate(
     for (limit, n) in [
         (Limit::SQLITE_LIMIT_LENGTH, 4096),
         (Limit::SQLITE_LIMIT_SQL_LENGTH, 4096),
-        (Limit::SQLITE_LIMIT_COLUMN, 16),
+        (
+            Limit::SQLITE_LIMIT_COLUMN,
+            i32::from(elzevir_app::reports::catalog::MAX_PROJECTION),
+        ),
         (Limit::SQLITE_LIMIT_EXPR_DEPTH, 24),
         (Limit::SQLITE_LIMIT_COMPOUND_SELECT, 4),
         (Limit::SQLITE_LIMIT_VDBE_OP, 2000),

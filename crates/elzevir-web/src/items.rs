@@ -211,6 +211,11 @@ pub(crate) async fn item_grid(
         t: &state.inner.i18n,
         endpoint: format!("/equipe/acervo/instancia/{id}/exemplares"),
         version: view.version,
+        headings: view
+            .contributors
+            .into_iter()
+            .map(|(_, heading)| heading)
+            .collect(),
         can_delete: session.identity.can(Permission::DeleteItems),
         can_label: crate::label_batches::keeps_batches(&state, &session),
         columns: COLUMNS,
@@ -275,6 +280,8 @@ pub(crate) async fn save_items(
 
 #[derive(Deserialize)]
 pub(crate) struct Preview {
+    #[serde(default)]
+    adjustment: elzevir_app::call_number::Adjustment,
     name: String,
     volume: String,
     choice: String,
@@ -346,7 +353,7 @@ impl Preview {
                     } else {
                         &self.choice
                     };
-                    match profile.prepare(record, table, choice) {
+                    match profile.adjusted(record, table, choice, &self.adjustment) {
                         Err(Issue::Choose(_)) if self.name.is_empty() => {
                             return Ok(json!({"chooseProfile":name}));
                         }
@@ -362,8 +369,10 @@ impl Preview {
                 })
             });
             values.push(value);
-            sources.push(json!({"name":name,"entry":base.entry,"shelf":profile.shelf,
-                "check":check.as_ref().ok(), "skipped":check.err()}));
+            sources.push(
+                json!({"name":name,"filing":base.filing,"entry":base.entry,"shelf":profile.shelf,
+                "check":check.as_ref().ok(), "skipped":check.err()}),
+            );
         }
         let matches = if checks.is_empty() {
             Some(Vec::new())
