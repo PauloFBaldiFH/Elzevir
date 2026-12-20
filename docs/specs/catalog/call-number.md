@@ -1,8 +1,8 @@
-# Suggested call number (v0)
+# Suggested call number
 
-> Status: v0, task 2.16. Basis: [items](items.md), [complete BIBFRAME](complete-bibframe.md), item 10 (Cutter is the item part of the call number, outside the ontology classes), and doc 04 (Palotina: DDC and PHA table). Task criterion: **the field suggests the author's Cutter from the configured table. The cataloger confirms or changes it**.
+> Status: legacy suggestion and configurable profiles, task 2.16. Basis: [items](items.md), [complete BIBFRAME](complete-bibframe.md), item 10 (Cutter is the item part of the call number, outside the ontology classes), and doc 04 (Palotina: DDC and PHA table). Task criterion: **the field suggests the author's Cutter from the configured table. The cataloger confirms or changes it**.
 
-## 1. Behavior
+## 1. Legacy behavior (no profiles)
 
 ### The table
 
@@ -32,10 +32,71 @@
 
 ## 2. Source in Koha
 
-- Koha has no author table. `cataloguing/value_builder/callnumber.pl` builds the call number from classification. Notation comes from the Koha Nexus Cutter Calculator (`KohaEasy::Cataloguing::Rules::notation`), which follows the PHA table explanation.
+- In the pinned Koha release, `cataloguing/value_builder/callnumber.pl` increments numbers with an optional prefix. Notation comes from the Koha Nexus Cutter Calculator (`KohaEasy::Cataloguing::Rules::notation`), which follows the PHA table explanation.
 
 ## 3. Parity
 
 `livre`: interface and configuration. Koha Nexus Cutter Calculator options (omit the title letter, item, fixed main entry, read table from PDF) are deferred.
 
-Tests: `crates/elzevir-domain/src/call_number.rs` (table and notation), `crates/elzevir-app/src/call_number.rs` (suggestion), `crates/elzevir/src/config/mod.rs` (`elzevir.toml`), and `crates/elzevir-web/tests/staff_catalog.rs` (grid).
+Tests: `crates/elzevir-domain/src/call_number.rs` (table and notation), `crates/elzevir-app/src/call_number/mod.rs` (suggestion), `crates/elzevir/src/config/mod.rs` (`elzevir.toml`), and `crates/elzevir-web/tests/staff_catalog.rs` (grid).
+
+## 4. Named profiles
+
+An administrator uses the catalog settings page to preview and save a named layout.
+Profiles share the settings version and writer audit trail with barcode settings.
+A stale edit cannot replace another edit. Remove the last profile to restore section 1.
+The table remains an installation input. Profiles can also work without any table.
+The installation supplies one table at a time. No third-party data is bundled.
+
+Each profile chooses the main Work classification or a scheme (including local
+sources), a notation, the significant title mark length, edition and copy rules,
+and an ordered layout. Each semicolon-delimited part contains one token and optional
+literal text around it. Missing optional parts lose their literals. Unknown, repeated
+or malformed parts are refused. Preserve signs and leading zeroes. If multiple
+distinct numbers match, require a choice. Never silently substitute another scheme.
+A local table uses its exact or preceding entry. Language-specific articles apply
+to the title. Title entry gets no second mark. A year is not an edition.
+
+The grid offers profiles in name order. Generate previews the current row or
+up to 500 empty cells using the saved description and current grid values.
+A selected profile disables automatic inheritance of entire call numbers.
+No preview writes data. Only explicit application may replace the selected
+value. Saving uses the existing atomic Item command, search and export paths.
+No change to the classification, historical Items, or Koha mapping.
+This slice does not allocate shelf positions, read PDF tables, implement LC
+shelflisting, or renumber existing collections.
+
+### Setting up a library
+
+Under Catalog settings, open Call number profiles. Give each profile a distinct
+name (up to 64 characters, 32 profiles per institution). The scheme is `primary`,
+`ddc`, `udc`, `lcc`, or a local source code as recorded on the Work. Classification
+selection never assigns a subject or derives a missing class. Using `lcc` selects
+that classification only, without generating an LC Cutter or appending an imported
+item portion. Check the result before accepting it.
+
+The two table modes use the same file in section 1. For a table-free installation
+use the first three letters or no notation. A title entry omits its work mark.
+A mark uses zero to three letters. The first recorded language governs article
+removal for Portuguese, English, Spanish, French and German. If unknown, keep
+the first word. Check language and heading order in the catalog before generating.
+
+| Example layout | Use |
+| --- | --- |
+| `{class};{notation};{edition}. ed.;v. {volume};ex. {copy}` | A classification and book number with optional edition, volume and copy |
+| `REF {class};{notation};{year}` | A reference collection with publication year |
+| `F {notation};{copy}` | Fiction arranged by entry |
+| `R {inventory}` | Local accession sequence, including leading zeroes |
+
+Each token can occur once. Use a space, a slash with spaces or another separator
+(up to eight characters). Edition takes a leading positive number of up to three
+digits. Year requires four decimal digits. The volume input applies to the
+preview, never to the bibliographic description. Copy and inventory come from
+each draft row. A layout is limited to 256 characters and its result to 255.
+The administrator can test the layout against two fictional examples without
+saving. These demonstrate the layout only, not a particular table.
+
+In the item grid, select a profile, then use Generate or `Alt+G` on the active row.
+Review the before and after values. The batch action affects only empty cells.
+Choose a classification if prompted and generate again. Apply to draft, edit any
+exceptions, then save the grid normally. Canceling a preview preserves the draft.
