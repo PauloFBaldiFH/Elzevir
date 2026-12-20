@@ -102,6 +102,27 @@ fn field_mode(name: &[&str]) -> Option<(RowField, Mode)> {
         ["titled", "exactly"]
         | ["with", "exact", "title"]
         | ["com", "título" | "titulo", "exato"] => Some((RowField::Title, Mode::Exact)),
+        ["exact", "author" | "contributor"] | ["autor" | "colaborador", "exato"] => {
+            Some((RowField::Author, Mode::Exact))
+        }
+        ["exact", "person"] | ["pessoa", "exata"] => Some((RowField::Person, Mode::Exact)),
+        ["exact", "organization"]
+        | [
+            "organização" | "organizacao" | "instituição" | "instituicao",
+            "exata",
+        ] => Some((RowField::Organization, Mode::Exact)),
+        ["exact", "event" | "meeting"] | ["evento", "exato"] => {
+            Some((RowField::Meeting, Mode::Exact))
+        }
+        ["exact", "subject"] | ["assunto", "exato"] => Some((RowField::Subject, Mode::Exact)),
+        ["exact", "series"] | ["série" | "serie", "exata"] => {
+            Some((RowField::Series, Mode::Exact))
+        }
+        ["exact", "publisher"] | ["editora", "exata"] => Some((RowField::Publisher, Mode::Exact)),
+        ["exact", "place", "of", "publication"]
+        | ["local", "de", "publicação" | "publicacao", "exato"] => {
+            Some((RowField::Place, Mode::Exact))
+        }
         ["whose", "title", "starts", "with"]
         | [
             "com",
@@ -149,6 +170,12 @@ fn word_field(name: &[&str]) -> Option<RowField> {
         | ["publicadas", "em"]
         | ["place", "of", "publication"]
         | ["local", "de", "publicação" | "publicacao"] => Some(RowField::Place),
+        // The public filter searches titles. Host record numbers belong to staff search.
+        ["host", "title" | "item"]
+        | ["in", "the", "host"]
+        | ["obra", "principal"]
+        | ["na", "obra", "principal"]
+        | ["título" | "titulo", "da", "obra", "principal"] => Some(RowField::HostItem),
         ["series" | "série" | "serie"] | ["in", "the", "series"] | ["na", "série" | "serie"] => {
             Some(RowField::Series)
         }
@@ -257,6 +284,81 @@ mod tests {
     }
 
     #[test]
+    fn guided_discovery_keeps_exact_fields_distinct_and_round_trips_exclusions() {
+        for (field, markers) in [
+            (
+                RowField::Author,
+                &[
+                    "exact author",
+                    "exact contributor",
+                    "autor exato",
+                    "colaborador exato",
+                ][..],
+            ),
+            (RowField::Person, &["exact person", "pessoa exata"]),
+            (
+                RowField::Organization,
+                &[
+                    "exact organization",
+                    "organização exata",
+                    "instituição exata",
+                    "ORGANIZACAO EXATA",
+                    "instituicao exata",
+                ],
+            ),
+            (
+                RowField::Meeting,
+                &["exact meeting", "exact event", "evento exato"],
+            ),
+            (RowField::Subject, &["exact subject", "assunto exato"]),
+            (
+                RowField::Series,
+                &["exact series", "série exata", "serie exata"],
+            ),
+            (RowField::Publisher, &["exact publisher", "editora exata"]),
+            (
+                RowField::Place,
+                &[
+                    "exact place of publication",
+                    "local de publicação exato",
+                    "local de publicacao exato",
+                ],
+            ),
+        ] {
+            for marker in markers {
+                let plan = interpret(&format!(
+                    r#"titled "Exact author" except {marker} “Sá &m2=all” since 1998"#
+                ))
+                .unwrap();
+                assert_eq!(plan.rows.first.mode, Mode::All);
+                let [row] = plan.rows.later.as_slice() else {
+                    panic!("expected exactly one exclusion");
+                };
+                assert_eq!(row.field, field, "{marker}");
+                assert_eq!(row.mode, Mode::Exact);
+                assert_eq!(row.operator, Operator::Not);
+                assert_eq!(row.text, "Sá &m2=all");
+                assert_eq!(plan.years, YearRange::parse(Some("1998"), None));
+                let mut pairs = plan.rows.pairs();
+                pairs.push(("q".into(), plan.rows.first.text.clone()));
+                assert_eq!(Rows::from_pairs(&pairs, false), plan.rows);
+            }
+        }
+        for bad in [
+            r#"exact author "Vale" by "Mira""#,
+            r#"sobre "Rio" exceto assunto exato "Mar""#,
+            r#"exact place of publication "2001""#,
+            r#"exact host item "Tides""#,
+            r#"exact barcode "42""#,
+            r#"exact "Vale""#,
+            r#"exact person "Vale" or exact subject "Mar""#,
+            r#"exact publisher "Luar" exact series"#,
+        ] {
+            assert!(interpret(bad).is_none(), "{bad}");
+        }
+    }
+
+    #[test]
     fn guided_discovery_only_changes_the_requested_title_mode() {
         for (prefix, mode) in [
             ("titled", Mode::All),
@@ -359,6 +461,50 @@ mod tests {
             r#"person or organization "North""#,
             r#"family "Vale""#,
             r#"patron "Vale""#,
+        ] {
+            assert!(interpret(bad).is_none(), "{bad}");
+        }
+    }
+
+    #[test]
+    fn guided_discovery_keeps_host_titles_separate_from_parts_and_record_numbers() {
+        for marker in [
+            "host title",
+            "host item",
+            "in the host",
+            "obra principal",
+            "na obra principal",
+            "TÍTULO DA OBRA PRINCIPAL",
+            "titulo da obra principal",
+        ] {
+            let text = format!(r#"titled "Rain" except {marker} “Sea &in=host” since 1990"#);
+            let plan = interpret(&text).unwrap();
+            assert_eq!(plan.rows.first.field, RowField::Title);
+            let [host] = plan.rows.later.as_slice() else {
+                panic!("expected only the host after the title");
+            };
+            assert_eq!(host.field, RowField::HostItem);
+            assert_eq!(host.text, "Sea &in=host");
+            assert_eq!(host.mode, Mode::All);
+            assert_eq!(host.operator, Operator::Not);
+            assert_eq!(plan.years, YearRange::parse(Some("1990"), None));
+            let mut pairs = plan.rows.pairs();
+            pairs.push(("q".into(), plan.rows.first.text.clone()));
+            assert_eq!(Rows::from_pairs(&pairs, false), plan.rows);
+        }
+        let plan = interpret(r#"host title "1984" series "Classics""#).unwrap();
+        assert_eq!(plan.rows.first.field, RowField::HostItem);
+        assert_eq!(plan.rows.first.text, "1984");
+        assert_eq!(plan.rows.later[0].field, RowField::Series);
+        for bad in [
+            r#"host "42""#,
+            r#"host record number "42""#,
+            r#"registro da obra principal "42""#,
+            r#"in "Journal""#,
+            r#"host title exactly "Sea""#,
+            r#"obra principal "Mar" host item "Ocean""#,
+            r#"titled "Rain" in the host Sea"#,
+            r#"host item "Sea" or titled "Rain""#,
         ] {
             assert!(interpret(bad).is_none(), "{bad}");
         }

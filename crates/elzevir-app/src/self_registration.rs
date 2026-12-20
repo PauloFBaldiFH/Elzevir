@@ -72,7 +72,8 @@ pub struct Registered {
     pub cardnumber: String,
 }
 
-/// A patron already on file, as the duplicate rule compares them (item 37).
+/// A patron already on file, or what was typed, as the duplicate rule compares them
+/// (item 37).
 #[derive(Debug, Clone, Copy)]
 pub struct Known<'a> {
     /// Surname.
@@ -91,15 +92,34 @@ pub struct Known<'a> {
 /// not a difference.
 #[must_use]
 pub fn may_be(known: Known<'_>, registration: &SelfRegistration) -> bool {
-    let same = |on_file: &str, typed: &str| on_file.trim().to_lowercase() == typed.to_lowercase();
-    let first_name = known
-        .first_name
-        .is_none_or(|name| name.trim().is_empty() || same(name, &registration.first_name));
-    let born = match (known.date_of_birth, registration.date_of_birth) {
+    same_person(
+        known,
+        Known {
+            surname: &registration.surname,
+            first_name: Some(&registration.first_name),
+            date_of_birth: registration.date_of_birth,
+        },
+    )
+}
+
+/// Whether the patron on file may be the person `typed` describes, by the rule of
+/// [`may_be`]; a given name or date of birth that was not typed (`None`) is unknown, as
+/// one missing on file is (docs/specs/circulation/patrons.md, item 18c).
+///
+/// Koha: `Koha::Patrons::check_for_existing_matches`
+#[must_use]
+pub fn same_person(on_file: Known<'_>, typed: Known<'_>) -> bool {
+    let same =
+        |on_file: &str, typed: &str| on_file.trim().to_lowercase() == typed.trim().to_lowercase();
+    let first_name = match (on_file.first_name, typed.first_name) {
+        (Some(name), Some(typed)) => name.trim().is_empty() || same(name, typed),
+        _ => true,
+    };
+    let born = match (on_file.date_of_birth, typed.date_of_birth) {
         (Some(on_file), Some(typed)) => on_file == typed,
         _ => true,
     };
-    same(known.surname, &registration.surname) && first_name && born
+    same(on_file.surname, typed.surname) && first_name && born
 }
 
 /// The card number after `largest`, the largest one made only of digits; `1` without one,
@@ -252,6 +272,24 @@ mod tests {
             date_of_birth: None,
         };
         assert!(may_be(unknown, &typed("ÁVILA", "Ana", born)));
+    }
+
+    #[test]
+    fn at_the_desk_a_given_name_or_date_not_typed_is_unknown() {
+        let ana = Known {
+            surname: "Silva",
+            first_name: Some("Ana"),
+            date_of_birth: Some(date(2000, 1, 2)),
+        };
+        let typed = |first_name, date_of_birth| Known {
+            surname: "silva ",
+            first_name,
+            date_of_birth,
+        };
+        assert!(same_person(ana, typed(None, None)));
+        assert!(same_person(ana, typed(Some("ANA"), None)));
+        assert!(!same_person(ana, typed(Some("Bia"), None)));
+        assert!(!same_person(ana, typed(None, Some(date(2001, 1, 2)))));
     }
 
     #[test]

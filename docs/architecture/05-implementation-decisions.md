@@ -2,7 +2,7 @@
 
 > Status: approved by Paulo on 2026-11-12 along with the start of Phase 0. Supplements [04-decisions.md](04-decisions.md). This document takes precedence wherever it differs from docs 01 through 03.
 
-Five decisions were still needed before writing code could begin without rework.
+Five decisions were still needed before writing code could begin without rework. A sixth section, on integration between domains, was added on 2026-12-20.
 
 ## 1. Writer thread interface: typed commands
 
@@ -147,3 +147,27 @@ cases:
   - `clippy::pedantic` as a warning, with CI running under `-D warnings`.
   - Tests may use `unwrap`, `expect`, `panic`, and indexing freely (`clippy.toml`).
 - **CI** (`.github/workflows/ci.yml`, pull requests, Ubuntu only): `fmt`, `clippy`, `cargo xtask ci` (layers and file size), `cargo-deny`, and `nextest` on Linux x86_64, linked with `mold`. After the merge, `main.yml` runs the same jobs again and `nextest` on Linux ARM64 and Windows x86_64 and ARM64 (2026-12-11, to cut pull request CI time). macOS left the matrix on 2026-11-12 because its runners are slow. It returns when the project needs to validate that platform.
+
+## 6. Integration between domains
+
+> Added on 2026-12-20 (item `T-DOC-13` of the [evolution roadmap](03-reconstruction-strategy.md#evolution-roadmap-v75-audit), approved by Paulo on 2026-12-19). The first five decisions date from 2026-11-12.
+
+The domains are Circulation, Patrons, Catalog, Authorities, Repository, Serials, Acquisitions, Reports, Portal, and Administration, with the audit trail and the settings serving all of them. Five rules say how one domain uses what belongs to another. The first three already describe the code and are now stated. The last two bind every new item from the first reading port between domains (`W1-5b`) on; code that predates them moves to the rule when its roadmap item touches it.
+
+1. **One owner per datum.** Each entity has one domain that writes it. The others read it through a port of the owner, declared in `elzevir-app` and implemented by the store or the search, as the layers already require (`tools/layers.json`). A reading port between domains has a name, states the permission it applies, and returns what the consumer shows and nothing else: a count, a badge, a status. `PendingReader` (pending counts for the home) and `HistoryReader` (who changed an entity) are ports of this kind. A consumer never queries the owner's tables and never keeps its own copy of the owner's data.
+
+2. **Description carries no transaction.** The BIBFRAME core gets no field for circulation, acquisitions, or subscriptions. What a catalog block shows from another domain (items on loan, holds, orders, subscriptions) is read at the moment of display, through the owner's port and under the owner's permission. MARC stays at the boundary, as in doc 04.
+
+3. **The patron only by the patron's route.** Only Patrons and Circulation receive patron data. Acquisitions keeps who made a suggestion and Serials keeps who is on a routing list; in both, the module's screen shows the patron only to staff who hold the patrons permission, and the link goes to the patron record's own route, which writes to the audit trail. Everywhere else a domain gets counts, with no names. This extends the catalog and patrons boundary of the interaction specification, §18, to every domain.
+
+4. **A reaction between modules is an effect, not a call.** When a fact in one domain must cause something in another, the first writes the fact and the second reacts to it. The effect queue (`effect_outbox`) already does this for the indexes, in the same transaction as the command. Business reactions use the same queue: an item received from an order, an item that becomes available for the first time, an issue received, a hold that is ready, an authority renamed, a policy choice changed. A reaction is then visible (the queue can be read), repeatable after a failure, and testable by itself. A command of one domain does not call the application service of another to make it react. Direct calls were considered and set aside: they are simpler for two reactions and couple the domains when there are twenty, and the queue already exists and is transactional.
+
+5. **A bridge has a way there, a way back, and a permission.** Every link from a screen of one module to a screen of another declares where the return leads and applies the permission of the destination. A bridge is not shown to someone who lacks the destination's permission. The screen registry (`W1-5a`) is where a bridge is declared.
+
+**Checks.** `cargo xtask check-layers` already enforces the layer half of rule 1. Three further checks are proposed here and are not built by this document; each belongs to the item named:
+
+- Rule 2: a check that the BIBFRAME core modules of `elzevir-domain` import no circulation, acquisitions, or serials type. It fits in `check-layers`, with a module-level table beside `tools/layers.json`, in the item that first shows a badge from another domain on an Instance.
+- Rule 3: a test that renders every staff page outside Patrons and Circulation for an account without the patrons permission, and fails when a fixture patron's name, card number, or ID number appears. It extends the boundary tests of §18 and fits in `W2-09`.
+- Rule 5: `cargo xtask check-entries` (`W1-5a`) refuses a bridge whose destination has no entry or whose permission differs from the one the destination's route applies.
+
+Rule 4 has no mechanical check proposed: whether a call between services is a reaction is a judgment for review.

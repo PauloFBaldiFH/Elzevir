@@ -26,6 +26,8 @@ pub struct StaffItemStatus<'a> {
 /// The Item as the page shows it, without its patron.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ItemStatusView {
+    /// Its History (docs/specs/catalog/history.md, section 6).
+    pub history: String,
     /// Its barcode.
     pub barcode: String,
     /// The title.

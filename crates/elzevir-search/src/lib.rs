@@ -1337,6 +1337,65 @@ mod tests {
     }
 
     #[test]
+    fn guided_discovery_exact_fields_match_whole_public_values() {
+        use elzevir_app::discovery::interpret;
+
+        // Each role has one whole value. A longer label, or a variant alone, cannot qualify.
+        let books = (1..=9).map(|id| {
+            let heading = |role| {
+                if id == role || id == 9 {
+                    "São Bento".to_owned()
+                } else {
+                    "São Bento do Sul".to_owned()
+                }
+            };
+            SearchDocument {
+                contributors: vec!["Mira".into(), heading(1)],
+                contributor_variants: vec!["São Bento".into()],
+                persons: vec![heading(2)],
+                organizations: vec![heading(3)],
+                meetings: vec![heading(4)],
+                subjects: vec![heading(5)],
+                subject_variants: vec!["São Bento".into()],
+                series: vec![heading(6)],
+                publisher: Some(heading(7)),
+                place: Some(heading(8)),
+                opac_hidden: id == 9,
+                ..document(id, id, None, &[], &[])
+            }
+        });
+        let index = indexed(books.collect());
+        for (marker, field, expected) in [
+            ("exact author", "author", 1),
+            ("pessoa exata", "person", 2),
+            ("exact organization", "organization", 3),
+            ("evento exato", "meeting", 4),
+            ("exact subject", "subject", 5),
+            ("série exata", "series", 6),
+            ("exact publisher", "publisher", 7),
+            ("local de publicação exato", "place", 8),
+        ] {
+            let plan = interpret(&format!(r#"{marker} "SAO, Bento""#)).unwrap();
+            let manual = Rows::from_pairs(
+                &[
+                    ("in".into(), field.into()),
+                    ("q".into(), "SAO, Bento".into()),
+                    ("m".into(), "exact".into()),
+                ],
+                false,
+            );
+            assert_eq!(plan.rows, manual);
+            assert_eq!(public_hits(&index, &manual, None), [expected]);
+            assert_eq!(public_hits(&index, &plan.rows, plan.years), [expected]);
+        }
+        let plan = interpret(r#"by "Mira" except exact subject "São Bento""#).unwrap();
+        assert_eq!(
+            public_hits(&index, &plan.rows, plan.years),
+            [1, 2, 3, 4, 6, 7, 8]
+        );
+    }
+
+    #[test]
     fn guided_discovery_title_modes_match_manual_public_results() {
         use elzevir_app::discovery::interpret;
 

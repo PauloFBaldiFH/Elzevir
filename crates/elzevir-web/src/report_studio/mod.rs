@@ -14,8 +14,8 @@ use axum::http::{HeaderMap, StatusCode, header};
 use axum::response::{IntoResponse, Redirect, Response};
 use elzevir_app::authority_search::AuthorityClass;
 use elzevir_app::reports::catalog::{
-    BlockSource, BranchSource, ColumnCount, Field, FieldComparison, FundOrders, HeadingLookup,
-    InventorySource, MAX_OPERANDS, Membership, MembershipOperand,
+    BlockSource, BranchSource, ColumnCount, ComparisonInput, Field, FieldComparison, FundOrders,
+    HeadingLookup, InventorySource, MAX_OPERANDS, Membership, MembershipOperand,
 };
 use elzevir_app::reports::studio::{Definition, Draft, PageCursor, PreviewError};
 use elzevir_app::reports::{BranchQuery, ConversionError, ReportError, ReportReader};
@@ -189,6 +189,21 @@ fn membership_labels(relation: Membership) -> (&'static str, &'static str) {
     }
 }
 
+fn studio_field(
+    source: BlockSource,
+    field: Field,
+) -> (&'static str, &'static str, bool, &'static str) {
+    let (name, label) = source.dictionary_entry(field);
+    let kind = if FieldComparison::IS_YES.accepts(source, field) {
+        "flag"
+    } else if FieldComparison::EQ.accepts(source, field) {
+        "number"
+    } else {
+        "text"
+    };
+    (name, label, source.nullable(field), kind)
+}
+
 fn screen<'a>(
     state: &'a AppState,
     session: &'a ActiveSession,
@@ -214,11 +229,13 @@ fn screen<'a>(
         period,
         funds: None,
         source_version,
-        group_label: blocks
+        group_labels: blocks
             .as_ref()
-            .and_then(|d| d.group_by)
+            .iter()
+            .flat_map(|d| &d.group_by)
             .filter(|field| fields.contains(field))
-            .map(|field| source.dictionary_entry(field).1),
+            .map(|&field| source.dictionary_entry(field).1)
+            .collect(),
         count_label: blocks.and_then(|d| d.count).map(|count| match count {
             ColumnCount::Present => "studio-output-present",
             ColumnCount::Distinct => "studio-output-distinct",
@@ -227,16 +244,7 @@ fn screen<'a>(
         grain_label,
         fields: fields
             .iter()
-            .copied()
-            .map(|field| {
-                let (name, label) = source.dictionary_entry(field);
-                (
-                    name,
-                    label,
-                    source.nullable(field),
-                    FieldComparison::EQ.accepts(source, field),
-                )
-            })
+            .map(|&field| studio_field(source, field))
             .collect(),
         membership_filters: source
             .memberships()
@@ -256,7 +264,14 @@ fn screen<'a>(
         comparisons: FieldComparison::ALL
             .into_iter()
             .filter(|op| fields.iter().any(|&field| op.accepts(source, field)))
-            .map(|op| (op.block, op.label, op.symbol, op.presence))
+            .map(|op| {
+                let input = match op.input {
+                    ComparisonInput::Parameter => "parameter",
+                    ComparisonInput::Presence => "presence",
+                    ComparisonInput::Flag => "flag",
+                };
+                (op.block, op.label, op.symbol, input)
+            })
             .collect(),
         library: Vec::new(),
         show_library: false,
@@ -668,7 +683,7 @@ pub(crate) async fn run(
     if (needs_sql && !page.can_sql)
         || (!matches!(
             input.format.as_str(),
-            "html" | "browse" | "count" | "save" | "to_sql" | "to_blocks"
+            "html" | "browse" | "summary" | "count" | "save" | "to_sql" | "to_blocks"
         ) && !page.can_export)
     {
         return StatusCode::FORBIDDEN.into_response();
@@ -696,6 +711,7 @@ pub(crate) async fn run(
     let full = Action::from_action(&input.format, csv);
     if input.mode == "blocks"
         && page.count_label.is_some()
+        && !matches!(full, Some(Action::Summary))
         && (full.is_some() || input.format == "browse")
     {
         let mut page = page;
@@ -872,6 +888,7 @@ async fn full_inventory(
         Ok(export) => export,
         Err(StatusCode::UNPROCESSABLE_ENTITY) => {
             page.message = Some(match action {
+                Action::Summary => "studio-summary-refused",
                 Action::Count => "studio-count-refused",
                 Action::Download(_) => "studio-full-export-refused",
             });
@@ -881,6 +898,11 @@ async fn full_inventory(
     };
     match access(state, headers).await {
         Ok((_, current)) if current.id == account.id => match prepared {
+            Prepared::Summary(result) => {
+                page.scope = StudioScope::Summary;
+                page.result = Some(display(result));
+                ([(header::CACHE_CONTROL, "no-store")], render(&page)).into_response()
+            }
             Prepared::Count(count) => {
                 page.matching_items = Some(count);
                 ([(header::CACHE_CONTROL, "no-store")], render(&page)).into_response()

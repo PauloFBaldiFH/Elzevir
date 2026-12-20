@@ -763,6 +763,17 @@ impl Field {
     }
 }
 
+/// What a comparison requires in addition to the selected field.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum ComparisonInput {
+    /// Compare a number with the run parameter.
+    Parameter,
+    /// Check whether a nullable field is populated.
+    Presence,
+    /// Check the fixed zero or one value of a binary indicator.
+    Flag,
+}
+
 /// A field predicate offered by the block editor.
 #[derive(Clone, Copy)]
 pub struct FieldComparison {
@@ -772,8 +783,8 @@ pub struct FieldComparison {
     pub label: &'static str,
     /// Canonical SQL spelling.
     pub symbol: &'static str,
-    /// Presence predicates take only a nullable field. Other comparisons also take `:value`.
-    pub presence: bool,
+    /// Selects the eligible fields and controls parameter binding.
+    pub input: ComparisonInput,
     pub(super) build: fn(Field) -> Predicate,
 }
 
@@ -788,7 +799,7 @@ impl FieldComparison {
             block,
             label,
             symbol,
-            presence: false,
+            input: ComparisonInput::Parameter,
             build,
         }
     }
@@ -812,11 +823,11 @@ impl FieldComparison {
     );
 
     pub(super) const IS_NULL: Self = Self {
-        presence: true,
+        input: ComparisonInput::Presence,
         ..Self::new("is_null", "studio-is-null", "IS NULL", Predicate::IsNull)
     };
     pub(super) const IS_NOT_NULL: Self = Self {
-        presence: true,
+        input: ComparisonInput::Presence,
         ..Self::new(
             "is_not_null",
             "studio-is-not-null",
@@ -825,8 +836,18 @@ impl FieldComparison {
         )
     };
 
+    /// A fixed positive answer for binary fields in the current source.
+    pub const IS_YES: Self = Self {
+        input: ComparisonInput::Flag,
+        ..Self::new("is_yes", "studio-is-yes", "= 1", Predicate::IsYes)
+    };
+    pub(super) const IS_NO: Self = Self {
+        input: ComparisonInput::Flag,
+        ..Self::new("is_no", "studio-is-no", "= 0", Predicate::IsNo)
+    };
+
     /// Palette order for field predicates.
-    pub const ALL: [Self; 8] = [
+    pub const ALL: [Self; 10] = [
         Self::EQ,
         Self::GT,
         Self::NE,
@@ -835,17 +856,32 @@ impl FieldComparison {
         Self::GE,
         Self::IS_NULL,
         Self::IS_NOT_NULL,
+        Self::IS_YES,
+        Self::IS_NO,
     ];
 
-    /// Checks field membership and the source-specific nullability contract.
+    /// Checks source membership and the field contract for this operator.
     #[must_use]
     pub fn accepts(self, source: impl Into<BlockSource>, field: Field) -> bool {
         let source = source.into();
         source.fields().contains(&field)
-            && if self.presence {
-                source.nullable(field)
-            } else {
-                matches!(field.field_type(), FieldType::Integer | FieldType::Amount)
+            && match self.input {
+                ComparisonInput::Parameter => {
+                    matches!(field.field_type(), FieldType::Integer | FieldType::Amount)
+                }
+                ComparisonInput::Presence => source.nullable(field),
+                ComparisonInput::Flag => matches!(
+                    field,
+                    Field::Withdrawn
+                        | Field::HasItems
+                        | Field::HasWorks
+                        | Field::HasContributions
+                        | Field::HasAssignments
+                        | Field::IsPrimary
+                        | Field::IsUncontrolled
+                        | Field::IsFirst
+                        | Field::RelatedHasItems
+                ),
             }
     }
 
@@ -858,7 +894,11 @@ impl FieldComparison {
     }
 
     pub(super) fn sql(self, field: Field, source: BlockSource) -> Option<String> {
-        let operand = if self.presence { "" } else { " :value" };
+        let operand = if self.input == ComparisonInput::Parameter {
+            " :value"
+        } else {
+            ""
+        };
         self.accepts(source, field)
             .then(|| format!("{} {}{operand}", field.name(), self.symbol))
     }

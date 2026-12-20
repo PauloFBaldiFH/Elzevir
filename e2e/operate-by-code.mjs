@@ -140,7 +140,7 @@ async function check(name, browser, base, dir) {
   await page.selectOption("select[name=branch]", "1");
   await page.selectOption("select[name=category]", "1");
   await Promise.all([
-    page.waitForURL(/\/equipe\/leitores\/\d+\/editar/),
+    page.waitForURL(/\/equipe\/leitores\/\d+(\/editar|\?novo=1)/),
     page.locator("form:has(input[name=cardnumber]) button[type=submit]").first().click(),
   ]);
 

@@ -6,6 +6,7 @@
 //! impossible, one the staff may confirm, or an alert that does not stop it.
 
 use elzevir_data::RuleKind;
+use jiff::civil::Date;
 
 use crate::account::{DebtCheck, DebtSettings, check_debt};
 use crate::catalog::{BranchId, Money, PolicyId};
@@ -66,6 +67,9 @@ pub struct TooMany {
     pub max_allowed: String,
     /// Where the rule that set the limit applies, when one did.
     pub rule: Option<RuleScopeKey>,
+    /// The kind of that rule, or the kind no rule set (`maxissueqty`), so that the refusal
+    /// names the rule (docs/specs/circulation/checkout.md, item 25).
+    pub kind: RuleKind,
 }
 
 impl TooMany {
@@ -103,6 +107,8 @@ struct Counted<'a> {
     max_on_site: Option<&'a str>,
     rule: Option<RuleScopeKey>,
     on_site_rule: Option<RuleScopeKey>,
+    kind: RuleKind,
+    on_site_kind: RuleKind,
 }
 
 /// Koha: `C4::Circulation::_check_max_qty`.
@@ -119,6 +125,7 @@ fn check_max(query: &LimitQuery, counted: &Counted<'_>) -> Option<TooMany> {
                 count: counted.on_site_count,
                 max_allowed: max_on_site.to_owned(),
                 rule: counted.on_site_rule,
+                kind: counted.on_site_kind,
             });
         }
     }
@@ -135,6 +142,7 @@ fn check_max(query: &LimitQuery, counted: &Counted<'_>) -> Option<TooMany> {
                 count: counted.count,
                 max_allowed: max.to_owned(),
                 rule: counted.rule,
+                kind: counted.kind,
             });
         }
     } else if !query.on_site {
@@ -148,6 +156,7 @@ fn check_max(query: &LimitQuery, counted: &Counted<'_>) -> Option<TooMany> {
                 count: normal,
                 max_allowed: max.to_owned(),
                 rule: counted.rule,
+                kind: counted.kind,
             });
         }
     }
@@ -211,6 +220,8 @@ pub fn too_many(
                 max_on_site: on_site_rule.map(|rule| rule.value.as_str()),
                 rule: Some(max_rule.scope),
                 on_site_rule: on_site_rule.map(|rule| rule.scope),
+                kind: RuleKind::Maxissueqty,
+                on_site_kind: RuleKind::Maxonsiteissueqty,
             },
         );
         if found.is_some() {
@@ -241,6 +252,8 @@ pub fn too_many(
                 max_on_site,
                 rule: Some(patron_max.scope),
                 on_site_rule: None,
+                kind: RuleKind::PatronMaxissueqty,
+                on_site_kind: RuleKind::PatronMaxonsiteissueqty,
             },
         );
         if found.is_some() {
@@ -253,6 +266,7 @@ pub fn too_many(
             count: 0,
             max_allowed: "0".to_owned(),
             rule: None,
+            kind: RuleKind::Maxissueqty,
         });
     }
     None
@@ -343,14 +357,14 @@ pub enum Impossible {
     /// The patron is suspended (`DEBARRED`, with `USERBLOCKEDWITHENDDATE` or
     /// `USERBLOCKEDNOENDDATE`).
     Suspended(SuspensionEnd),
-    /// The patron's registration has expired (`EXPIRED`).
-    PatronExpired,
+    /// The patron's registration has expired, on this day (`EXPIRED`).
+    PatronExpired(Date),
     /// The patron's guarantees owe more than the limit (`DEBT_GUARANTEES`).
-    GuaranteesDebt(Money),
+    GuaranteesDebt(Owed),
     /// The patron's family owes more than the limit (`DEBT_GUARANTORS`).
-    FamilyDebt(Money),
+    FamilyDebt(Owed),
     /// The patron owes more than the limit (`DEBT`).
-    Debt(Money),
+    Debt(Owed),
     /// A loan limit, when it cannot be overridden (`TOO_MANY`).
     TooMany(TooMany),
     /// The Item is not for loan (`NOT_FOR_LOAN`).
@@ -368,7 +382,7 @@ impl Impossible {
         match self {
             Self::Suspended(SuspensionEnd::Day(_)) => &["DEBARRED", "USERBLOCKEDWITHENDDATE"],
             Self::Suspended(SuspensionEnd::WhenLifted) => &["DEBARRED", "USERBLOCKEDNOENDDATE"],
-            Self::PatronExpired => &["EXPIRED"],
+            Self::PatronExpired(_) => &["EXPIRED"],
             Self::GuaranteesDebt(_) => &["DEBT_GUARANTEES"],
             Self::FamilyDebt(_) => &["DEBT_GUARANTORS"],
             Self::Debt(_) => &["DEBT"],
@@ -388,11 +402,11 @@ pub enum Confirm {
     /// Another patron has the Item; it is returned first (`ISSUED_TO_ANOTHER`).
     IssuedToAnother,
     /// The patron's guarantees owe this (`DEBT_GUARANTEES`).
-    GuaranteesDebt(Money),
+    GuaranteesDebt(Owed),
     /// The patron's family owes this (`DEBT_GUARANTORS`).
-    FamilyDebt(Money),
+    FamilyDebt(Owed),
     /// The patron owes this (`DEBT`).
-    Debt(Money),
+    Debt(Owed),
     /// The limit is zero (`PATRON_CANT`).
     PatronCannotBorrow,
     /// A loan limit, when it can be overridden (`TOO_MANY`).
@@ -423,6 +437,28 @@ impl Confirm {
             Self::Held(HeldFor::Waiting) => "RESERVE_WAITING",
             Self::Held(HeldFor::InTransit) => "TRANSFERRED",
             Self::Held(HeldFor::Reserved) => "RESERVED",
+        }
+    }
+}
+
+/// A debt that refused a checkout or asks to confirm it, with the limit it passed, so that
+/// the refusal states the value in force (docs/specs/circulation/checkout.md, item 24).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Owed {
+    /// What is owed.
+    pub owed: Money,
+    /// The limit passed; `None` when the debt asks to confirm only because any debt does
+    /// (`AllFinesNeedOverride`).
+    pub limit: Option<Money>,
+}
+
+impl Owed {
+    /// The debt with the limit of `settings` it passes, if it passes one.
+    #[must_use]
+    pub fn against(owed: Money, settings: &DebtSettings) -> Self {
+        Self {
+            owed,
+            limit: settings.limit.filter(|limit| limit.0 != 0 && owed > *limit),
         }
     }
 }
@@ -491,8 +527,8 @@ pub struct FamilyDebt {
 pub struct CheckoutFacts {
     /// The patron's suspension, while it holds today.
     pub suspended: Option<SuspensionEnd>,
-    /// Whether the patron's registration has expired today.
-    pub patron_expired: bool,
+    /// The day the patron's registration expired, when it has expired today.
+    pub expired_on: Option<Date>,
     /// What the patron owes: the outstanding debits.
     pub owed: Money,
     /// What the patron's family owes.
@@ -516,21 +552,21 @@ pub fn check_checkout(facts: &CheckoutFacts, settings: &CheckoutSettings) -> Che
     if let Some(end) = facts.suspended {
         check.impossible.push(Impossible::Suspended(end));
     }
-    if facts.patron_expired {
-        check.impossible.push(Impossible::PatronExpired);
+    if let Some(day) = facts.expired_on {
+        check.impossible.push(Impossible::PatronExpired(day));
     }
     let limited = |debt: LimitedDebt| {
         let settings = DebtSettings {
             limit: Some(debt.limit),
             ..settings.debt
         };
-        check_debt(debt.owed, &settings)
+        (check_debt(debt.owed, &settings), settings)
     };
     let debts = [
         (
             facts.family.guarantees.map(limited),
-            Impossible::GuaranteesDebt as fn(Money) -> Impossible,
-            Confirm::GuaranteesDebt as fn(Money) -> Confirm,
+            Impossible::GuaranteesDebt as fn(Owed) -> Impossible,
+            Confirm::GuaranteesDebt as fn(Owed) -> Confirm,
         ),
         (
             facts.family.family.map(limited),
@@ -538,16 +574,22 @@ pub fn check_checkout(facts: &CheckoutFacts, settings: &CheckoutSettings) -> Che
             Confirm::FamilyDebt,
         ),
         (
-            Some(check_debt(facts.owed, &settings.debt)),
+            Some((check_debt(facts.owed, &settings.debt), settings.debt)),
             Impossible::Debt,
             Confirm::Debt,
         ),
     ];
     for (found, impossible, confirm) in debts {
         match found {
-            Some(DebtCheck::Impossible(owed)) => check.impossible.push(impossible(owed)),
-            Some(DebtCheck::Confirm(owed)) => check.confirm.push(confirm(owed)),
-            Some(DebtCheck::Clear) | None => {}
+            Some((DebtCheck::Impossible(owed), limits)) => {
+                check
+                    .impossible
+                    .push(impossible(Owed::against(owed, &limits)));
+            }
+            Some((DebtCheck::Confirm(owed), limits)) => {
+                check.confirm.push(confirm(Owed::against(owed, &limits)));
+            }
+            Some((DebtCheck::Clear, _)) | None => {}
         }
     }
     match facts.item.on_loan {
@@ -868,10 +910,11 @@ mod tests {
             count: 3,
             max_allowed: "3".to_owned(),
             rule: None,
+            kind: RuleKind::Maxissueqty,
         };
         let facts = CheckoutFacts {
             suspended: Some(SuspensionEnd::Day(jiff::civil::date(2026, 12, 1))),
-            patron_expired: true,
+            expired_on: Some(jiff::civil::date(2026, 11, 30)),
             owed: Money(0),
             family: FamilyDebt::default(),
             item: ItemFacts {
@@ -889,7 +932,7 @@ mod tests {
             check.impossible,
             [
                 Impossible::Suspended(SuspensionEnd::Day(jiff::civil::date(2026, 12, 1))),
-                Impossible::PatronExpired,
+                Impossible::PatronExpired(jiff::civil::date(2026, 11, 30)),
                 Impossible::NotForLoan(-1),
                 Impossible::Withdrawn
             ]
@@ -917,7 +960,7 @@ mod tests {
             check.impossible,
             [
                 Impossible::Suspended(SuspensionEnd::Day(jiff::civil::date(2026, 12, 1))),
-                Impossible::PatronExpired,
+                Impossible::PatronExpired(jiff::civil::date(2026, 11, 30)),
                 Impossible::TooMany(limit),
                 Impossible::Withdrawn
             ]
@@ -940,10 +983,11 @@ mod tests {
             count: 0,
             max_allowed: "0".to_owned(),
             rule: None,
+            kind: RuleKind::Maxissueqty,
         };
         let renewing = CheckoutFacts {
             suspended: None,
-            patron_expired: false,
+            expired_on: None,
             owed: Money(0),
             family: FamilyDebt::default(),
             item: ItemFacts {
@@ -967,6 +1011,13 @@ mod tests {
         );
     }
 
+    fn owed(owed: i64, limit: Option<i64>) -> Owed {
+        Owed {
+            owed: Money(owed),
+            limit: limit.map(Money),
+        }
+    }
+
     #[test]
     fn the_family_debt_blocks_or_asks_like_the_patron_debt() {
         let debt = |owed, limit| {
@@ -977,7 +1028,7 @@ mod tests {
         };
         let facts = |guarantees, family| CheckoutFacts {
             suspended: None,
-            patron_expired: false,
+            expired_on: None,
             owed: Money(0),
             family: FamilyDebt { guarantees, family },
             item: ItemFacts::default(),
@@ -996,8 +1047,8 @@ mod tests {
         assert_eq!(
             over.impossible,
             [
-                Impossible::GuaranteesDebt(Money(600)),
-                Impossible::FamilyDebt(Money(1200))
+                Impossible::GuaranteesDebt(owed(600, Some(500))),
+                Impossible::FamilyDebt(owed(1200, Some(1000)))
             ]
         );
         assert_eq!(over.impossible[0].koha_keys(), ["DEBT_GUARANTEES"]);
@@ -1012,7 +1063,10 @@ mod tests {
         };
         let asked = check_checkout(&facts(debt(600, 500), None), &overridable);
         assert!(asked.impossible.is_empty());
-        assert_eq!(asked.confirm, [Confirm::GuaranteesDebt(Money(600))]);
+        assert_eq!(
+            asked.confirm,
+            [Confirm::GuaranteesDebt(owed(600, Some(500)))]
+        );
         assert_eq!(asked.confirm[0].koha_key(), "DEBT_GUARANTEES");
         // At or under the limit, or with a zero limit, nothing; every debt asks when
         // the library says so.
@@ -1021,8 +1075,8 @@ mod tests {
         assert_eq!(
             check_checkout(&under, &CheckoutSettings::default()).confirm,
             [
-                Confirm::GuaranteesDebt(Money(500)),
-                Confirm::FamilyDebt(Money(300))
+                Confirm::GuaranteesDebt(owed(500, None)),
+                Confirm::FamilyDebt(owed(300, None))
             ]
         );
         // No limit: no check, whatever they owe.

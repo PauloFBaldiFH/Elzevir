@@ -936,6 +936,56 @@ pub trait PatronDesk: Send + Sync {
     ///
     /// When storage fails.
     fn relationships(&self) -> Result<Vec<String>, PatronDeskError>;
+
+    /// The patrons on file, not anonymized, who may be the person typed at the desk, by
+    /// surname (docs/specs/circulation/patrons.md, item 18c): at most
+    /// [`MAX_DUPLICATES`], with how many there are in all.
+    ///
+    /// # Errors
+    ///
+    /// When storage fails.
+    fn possible_duplicates(
+        &self,
+        typed: &TypedPerson,
+    ) -> Result<PossibleDuplicates, PatronDeskError>;
+}
+
+/// Most possible duplicates listed on the form (patrons.md, item 18c).
+pub const MAX_DUPLICATES: usize = 10;
+
+/// What was typed at the desk that the duplicate rule compares (patrons.md, item 18c).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct TypedPerson {
+    /// Surname.
+    pub surname: String,
+    /// Given name; `None` when not typed.
+    pub first_name: Option<String>,
+    /// Date of birth; `None` when not typed.
+    pub date_of_birth: Option<Date>,
+}
+
+/// A patron on file who may be the person typed.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PossibleDuplicate {
+    /// The patron.
+    pub id: PatronId,
+    /// Card number.
+    pub cardnumber: String,
+    /// Surname.
+    pub surname: String,
+    /// Given name.
+    pub first_name: Option<String>,
+    /// Date of birth.
+    pub date_of_birth: Option<Date>,
+}
+
+/// The possible duplicates of a person typed at the desk.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct PossibleDuplicates {
+    /// The first [`MAX_DUPLICATES`], by surname, given name and card number.
+    pub patrons: Vec<PossibleDuplicate>,
+    /// How many there are in all.
+    pub total: usize,
 }
 
 /// `text` trimmed, when it is not empty and fits in `max` characters.

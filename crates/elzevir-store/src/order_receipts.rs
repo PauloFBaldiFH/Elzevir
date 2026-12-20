@@ -7,7 +7,9 @@
 //! [`elzevir_domain::acquisitions::receiving_price`]; the line, its basket, its vendor,
 //! the invoice, the fund and the currency are read here, in the command's transaction.
 
-use elzevir_app::invoices::{InvoiceChangeRefusal, InvoiceId, InvoiceOutput};
+use elzevir_app::audit_entities::AuditEntity;
+use elzevir_app::commands::WriteCommand;
+use elzevir_app::invoices::{InvoiceChangeRefusal, InvoiceCommand, InvoiceId, InvoiceOutput};
 use elzevir_app::order_lines::LineId;
 use std::collections::BTreeSet;
 
@@ -93,7 +95,16 @@ pub(crate) fn receive(tx: &WriteTx<'_>, receipt: &LineReceipt) -> Checked<Invoic
     }
     let line = read_line(connection, receipt.line)?;
     if line.row_version != receipt.line_version {
-        return Err(refused(InvoiceChangeRefusal::LineStale));
+        let repeated = already_recorded(
+            tx,
+            receipt.line,
+            |command| matches!(command, InvoiceCommand::Receive(recorded) if receipt.repeats(recorded)),
+        )?;
+        return Err(refused(if repeated {
+            InvoiceChangeRefusal::AlreadyReceived
+        } else {
+            InvoiceChangeRefusal::LineStale
+        }));
     }
     if line.vendor != invoice.vendor {
         return Err(refused(InvoiceChangeRefusal::OtherVendor));
@@ -137,6 +148,53 @@ pub(crate) fn receive(tx: &WriteTx<'_>, receipt: &LineReceipt) -> Checked<Invoic
         line: (receipt.line, line.row_version + 1),
         split,
     }))
+}
+
+/// Whether the account of this command already recorded, for order line `line`, a command
+/// that `same` recognizes: the version it read is stale because of its own earlier
+/// sending, not because of someone else (docs/specs/acquisitions/receiving.md, "A
+/// confirmation sent twice"). A command carries the versions the person read, so an equal
+/// one in the line's history can only be the same confirmation sent before.
+pub(crate) fn already_recorded(
+    tx: &WriteTx<'_>,
+    line: LineId,
+    same: impl Fn(&InvoiceCommand) -> bool,
+) -> Checked<bool> {
+    // The system has no account to repeat itself as.
+    let Some(actor) = tx.actor() else {
+        return Ok(false);
+    };
+    let mut statement = tx
+        .connection()
+        .prepare_cached(
+            "SELECT a.command
+             FROM audit_entities e
+             JOIN audit_log a ON a.seq = e.audit_seq
+             WHERE e.entity_kind = ?1 AND e.entity_id = ?2 AND a.actor = ?3 AND a.seq < ?4
+             ORDER BY a.seq DESC",
+        )
+        .map_err(storage)?;
+    let recorded = statement
+        .query_map(
+            params![
+                AuditEntity::OrderLine.number(),
+                line.0,
+                actor,
+                tx.audit_seq()
+            ],
+            |row| row.get::<_, String>(0),
+        )
+        .map_err(storage)?;
+    for command in recorded {
+        // An entry that no longer reads as a command is not this one.
+        if let Ok(WriteCommand::Invoices(command)) =
+            serde_json::from_str::<WriteCommand>(&command.map_err(storage)?)
+            && same(&command)
+        {
+            return Ok(true);
+        }
+    }
+    Ok(false)
 }
 
 fn read_line(connection: &Connection, id: LineId) -> Checked<Line> {

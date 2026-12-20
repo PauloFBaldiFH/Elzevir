@@ -1,0 +1,535 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//! The registry of staff screens, `data/elzevir/staff-screens.json` (interface §22, item 5;
+//! evolution roadmap item W1-5a): read and validated here, generated into `elzevir-web` by
+//! `codegen` and compared with the router by `check-entries`.
+
+use std::collections::BTreeSet;
+use std::fmt::Write as _;
+
+use serde_json::Value;
+
+/// The committed registry.
+pub(crate) const JSON: &str = "data/elzevir/staff-screens.json";
+
+/// Where `codegen` writes the registry for the web crate.
+pub(crate) const OUT_DIR: &str = "crates/elzevir-web/src/generated";
+
+/// The home hubs of §22 item 18, and the staff home itself.
+const HUBS: [&str; 11] = [
+    "home",
+    "circulation",
+    "patrons",
+    "catalog",
+    "authorities",
+    "repository",
+    "serials",
+    "acquisitions",
+    "reports",
+    "portal",
+    "administration",
+];
+
+/// What a screen is, which decides where a hub page shows it (Pass 3, document 30, §5): an
+/// operation, a worklist, one record, a register of shared records, a policy, a print, or a
+/// hub's own page. Support routes (a fragment, a file, a field check) are listed apart, under
+/// `support`, each with the screen it serves.
+const KINDS: [&str; 7] = [
+    "operation",
+    "worklist",
+    "record",
+    "register",
+    "policy",
+    "print",
+    "hub",
+];
+
+/// The domain tones of §22 item 8.
+const TONES: [&str; 4] = ["circulation", "patrons", "catalog", "admin"];
+
+/// Letters an entry may not take with `Alt`. `n`, `k`, `l`, `i` and `z` belong to fixed
+/// controls of the header and the record screens (§22 item 6, §24.1); `e`, `f`, `v`, `s`,
+/// `b`, `t` and `h` open a browser's own menus (Firefox's menu bar on Linux and Windows),
+/// and `h` and `m` wait for the browser and screen reader check of W1-5c (§22 item 18).
+pub(crate) const RESERVED_SHORTCUTS: [char; 13] = [
+    'n', 'k', 'l', 'i', 'z', 'e', 'f', 'v', 's', 'b', 't', 'h', 'm',
+];
+
+/// The evolution roadmap items that remove the placeholders left from the rule of
+/// 2026-11-20 (§22 items 13 and 17).
+const ENDING_PLACEHOLDERS: [&str; 4] = ["W1-5b", "W1-5c", "W1-6", "W1-7"];
+
+/// One staff screen.
+pub(crate) struct Screen {
+    pub(crate) route: String,
+    pub(crate) access: String,
+    pub(crate) name: String,
+}
+
+/// An entry of one of the header's lists: where it leads, or the roadmap item that will
+/// give it a destination.
+pub(crate) struct Entry {
+    /// The screen's route and the query appended to it; `None` for a placeholder.
+    pub(crate) screen: Option<(String, Option<String>)>,
+    pub(crate) access: String,
+    pub(crate) label: String,
+    pub(crate) icon: String,
+    pub(crate) tone: String,
+}
+
+/// A search scope of the bar.
+pub(crate) struct Scope {
+    pub(crate) key: String,
+    pub(crate) entry: Entry,
+    pub(crate) parameter: Option<String>,
+    pub(crate) hint: String,
+    pub(crate) shortcut: char,
+    pub(crate) operation: bool,
+}
+
+/// A route that is not a screen of its own: a fragment, a dialog, a file or a field check
+/// that one screen asks for. It takes the home and the access of the screen it serves.
+pub(crate) struct Support {
+    pub(crate) route: String,
+}
+
+/// The whole registry.
+pub(crate) struct Registry {
+    pub(crate) screens: Vec<Screen>,
+    pub(crate) support: Vec<Support>,
+    pub(crate) scopes: Vec<Scope>,
+    pub(crate) new: Vec<Entry>,
+    pub(crate) modules: Vec<Entry>,
+    pub(crate) tools: Vec<Entry>,
+}
+
+impl Registry {
+    /// Every list entry, scopes included, with the list it belongs to.
+    pub(crate) fn entries(&self) -> impl Iterator<Item = (&'static str, &Entry)> {
+        self.scopes
+            .iter()
+            .map(|scope| ("scope", &scope.entry))
+            .chain(self.new.iter().map(|entry| ("new", entry)))
+            .chain(self.modules.iter().map(|entry| ("module", entry)))
+            .chain(self.tools.iter().map(|entry| ("tool", entry)))
+    }
+
+    /// Every Fluent key the registry names.
+    pub(crate) fn fluent_keys(&self) -> BTreeSet<&str> {
+        self.screens
+            .iter()
+            .map(|screen| screen.name.as_str())
+            .chain(self.entries().map(|(_, entry)| entry.label.as_str()))
+            .chain(self.scopes.iter().map(|scope| scope.hint.as_str()))
+            .collect()
+    }
+}
+
+fn text<'a>(value: &'a Value, name: &str, at: &str) -> Result<&'a str, String> {
+    value
+        .get(name)
+        .and_then(Value::as_str)
+        .filter(|text| !text.is_empty())
+        .ok_or_else(|| format!("{JSON}: {at}: `{name}` is missing or empty"))
+}
+
+fn one_of(value: &Value, name: &str, at: &str, allowed: &[&str]) -> Result<String, String> {
+    let found = text(value, name, at)?;
+    if allowed.contains(&found) {
+        Ok(found.to_owned())
+    } else {
+        Err(format!(
+            "{JSON}: {at}: `{name}` is {found:?}, expected one of {allowed:?}"
+        ))
+    }
+}
+
+/// A function path from the web crate's root, such as `staff_bar::circulates`.
+fn access_path(value: &Value, at: &str) -> Result<String, String> {
+    let path = text(value, "access", at)?;
+    let valid = path.split("::").all(|part| {
+        part.chars().next().is_some_and(|c| c.is_ascii_lowercase())
+            && part
+                .chars()
+                .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '_')
+    });
+    if valid {
+        Ok(path.to_owned())
+    } else {
+        Err(format!(
+            "{JSON}: {at}: `access` {path:?} is not a function path"
+        ))
+    }
+}
+
+fn array<'a>(json: &'a Value, name: &str) -> Result<&'a Vec<Value>, String> {
+    json.get(name)
+        .and_then(Value::as_array)
+        .ok_or_else(|| format!("{JSON}: `{name}` is missing"))
+}
+
+fn staff_route(value: &Value, at: &str) -> Result<String, String> {
+    let route = text(value, "route", at)?;
+    if (route == "/equipe" || route.starts_with("/equipe/")) && !route.contains('?') {
+        Ok(route.to_owned())
+    } else {
+        Err(format!(
+            "{JSON}: {at}: route {route:?} is not a staff address without a query"
+        ))
+    }
+}
+
+fn screen(value: &Value, index: usize) -> Result<Screen, String> {
+    let at = format!("screens[{index}]");
+    let route = staff_route(value, &at)?;
+    one_of(value, "hub", &at, &HUBS)?;
+    one_of(value, "kind", &at, &KINDS)?;
+    Ok(Screen {
+        route,
+        access: access_path(value, &at)?,
+        name: text(value, "name", &at)?.to_owned(),
+    })
+}
+
+fn supporting(value: &Value, index: usize, screens: &[Screen]) -> Result<Support, String> {
+    let at = format!("support[{index}]");
+    let route = staff_route(value, &at)?;
+    let serves = text(value, "serves", &at)?;
+    if !screens.iter().any(|screen| screen.route == serves) {
+        return Err(format!(
+            "{JSON}: {at}: it serves {serves:?}, which is not a screen"
+        ));
+    }
+    Ok(Support { route })
+}
+
+/// A list entry, which takes its access from its screen unless it names its own.
+fn entry(value: &Value, at: &str, screens: &[Screen]) -> Result<Entry, String> {
+    let label = text(value, "label", at)?.to_owned();
+    let icon = text(value, "icon", at)?.to_owned();
+    let tone = one_of(value, "tone", at, &TONES)?;
+    let own_access = value
+        .get("access")
+        .map(|_| access_path(value, at))
+        .transpose()?;
+    let (screen, access) = match value.get("screen") {
+        Some(Value::String(route)) => {
+            if value.get("planned").is_some() {
+                return Err(format!(
+                    "{JSON}: {at}: an entry with a screen is not planned"
+                ));
+            }
+            let target = screens
+                .iter()
+                .find(|screen| &screen.route == route)
+                .ok_or_else(|| format!("{JSON}: {at}: no screen has the route {route:?}"))?;
+            let query = value
+                .get("query")
+                .map(|query| {
+                    query
+                        .as_str()
+                        .filter(|query| !query.is_empty() && !query.contains(['?', '#']))
+                        .map(str::to_owned)
+                        .ok_or_else(|| format!("{JSON}: {at}: odd `query`"))
+                })
+                .transpose()?;
+            let access = own_access.unwrap_or_else(|| target.access.clone());
+            (Some((route.clone(), query)), access)
+        }
+        Some(Value::Null) => {
+            // The placeholders left from the old rule name the navigation item that ends
+            // them; no other is accepted (§22 item 13).
+            let planned = text(value, "planned", at)?;
+            if !ENDING_PLACEHOLDERS.contains(&planned) {
+                return Err(format!(
+                    "{JSON}: {at}: a placeholder must name the navigation item that ends it, \
+                     one of {ENDING_PLACEHOLDERS:?}; a new entry needs a screen"
+                ));
+            }
+            let access =
+                own_access.ok_or_else(|| format!("{JSON}: {at}: a placeholder needs `access`"))?;
+            (None, access)
+        }
+        _ => return Err(format!("{JSON}: {at}: `screen` is missing")),
+    };
+    Ok(Entry {
+        screen,
+        access,
+        label,
+        icon,
+        tone,
+    })
+}
+
+fn scope(value: &Value, index: usize, screens: &[Screen]) -> Result<Scope, String> {
+    let at = format!("scopes[{index}]");
+    let entry = entry(value, &at, screens)?;
+    let shortcut = text(value, "shortcut", &at)?;
+    let mut letters = shortcut.chars();
+    let (Some(shortcut), None) = (letters.next(), letters.next()) else {
+        return Err(format!("{JSON}: {at}: a shortcut is one letter"));
+    };
+    if !shortcut.is_ascii_lowercase() {
+        return Err(format!("{JSON}: {at}: a shortcut is one lowercase letter"));
+    }
+    let parameter = value
+        .get("parameter")
+        .map(|_| text(value, "parameter", &at).map(str::to_owned))
+        .transpose()?;
+    if entry.screen.is_some() != parameter.is_some() {
+        return Err(format!(
+            "{JSON}: {at}: a scope with a screen names its parameter, and only then"
+        ));
+    }
+    Ok(Scope {
+        key: text(value, "key", &at)?.to_owned(),
+        entry,
+        parameter,
+        hint: text(value, "hint", &at)?.to_owned(),
+        shortcut,
+        operation: value
+            .get("operation")
+            .and_then(Value::as_bool)
+            .unwrap_or(false),
+    })
+}
+
+/// Reads and validates the registry: every field present and of a known value, no route or
+/// scope twice, no shortcut twice or reserved, every list entry on a declared screen.
+pub(crate) fn read(json: &Value) -> Result<Registry, String> {
+    let screens = array(json, "screens")?
+        .iter()
+        .enumerate()
+        .map(|(index, value)| screen(value, index))
+        .collect::<Result<Vec<_>, _>>()?;
+    let support = json
+        .get("support")
+        .and_then(Value::as_array)
+        .map_or_else(Vec::new, Clone::clone)
+        .iter()
+        .enumerate()
+        .map(|(index, value)| supporting(value, index, &screens))
+        .collect::<Result<Vec<_>, _>>()?;
+    let mut routes = BTreeSet::new();
+    let declared = screens
+        .iter()
+        .map(|screen| &screen.route)
+        .chain(support.iter().map(|support| &support.route));
+    for route in declared {
+        if !routes.insert(route.as_str()) {
+            return Err(format!("{JSON}: the route {route:?} is declared twice"));
+        }
+    }
+    let scopes = array(json, "scopes")?
+        .iter()
+        .enumerate()
+        .map(|(index, value)| scope(value, index, &screens))
+        .collect::<Result<Vec<_>, _>>()?;
+    let mut keys = BTreeSet::new();
+    let mut shortcuts = BTreeSet::new();
+    for scope in &scopes {
+        if !keys.insert(scope.key.as_str()) {
+            return Err(format!(
+                "{JSON}: the scope {:?} is declared twice",
+                scope.key
+            ));
+        }
+        if RESERVED_SHORTCUTS.contains(&scope.shortcut) {
+            return Err(format!(
+                "{JSON}: the scope {:?} takes the reserved shortcut Alt+{}",
+                scope.key,
+                scope.shortcut.to_ascii_uppercase()
+            ));
+        }
+        if !shortcuts.insert(scope.shortcut) {
+            return Err(format!(
+                "{JSON}: two entries take the shortcut Alt+{}",
+                scope.shortcut.to_ascii_uppercase()
+            ));
+        }
+    }
+    let list = |name: &str| {
+        array(json, name)?
+            .iter()
+            .enumerate()
+            .map(|(index, value)| entry(value, &format!("{name}[{index}]"), &screens))
+            .collect::<Result<Vec<_>, _>>()
+    };
+    Ok(Registry {
+        support,
+        new: list("new")?,
+        modules: list("modules")?,
+        tools: list("tools")?,
+        screens,
+        scopes,
+    })
+}
+
+/// The generated files: the module index and `staff_screens.rs`.
+pub(crate) fn generate(registry: &Registry, header: &str) -> Result<Vec<(String, String)>, String> {
+    let error = |e: std::fmt::Error| e.to_string();
+    let mut index = header.to_owned();
+    index.push_str(
+        "//! Code generated from the repository's data files.\n\n\
+         pub(crate) mod staff_screens;\n",
+    );
+    let mut out = header.to_owned();
+    write!(
+        out,
+        "//! The registry of staff screens (interface §22, item 5), from `{JSON}`.\n\n\
+         use crate::screens::{{LinkEntry, ScopeEntry, Screen}};\n\n\
+         /// Every declared staff screen, in registry order.\n\
+         pub(crate) static SCREENS: [Screen; {}] = [\n",
+        registry.screens.len()
+    )
+    .map_err(error)?;
+    for screen in &registry.screens {
+        writeln!(
+            out,
+            "    Screen {{ route: {:?}, name_key: {:?}, allowed: crate::{} }},",
+            screen.route, screen.name, screen.access
+        )
+        .map_err(error)?;
+    }
+    write!(
+        out,
+        "];\n\n/// The search scopes, in the order of the home-v11 draft.\n\
+         pub(crate) const SCOPES: [ScopeEntry; {}] = [\n",
+        registry.scopes.len()
+    )
+    .map_err(error)?;
+    for scope in &registry.scopes {
+        let target = match (&scope.entry.screen, &scope.parameter) {
+            (Some((route, _)), Some(parameter)) => format!("Some(({route:?}, {parameter:?}))"),
+            _ => "None".to_owned(),
+        };
+        writeln!(
+            out,
+            "    ScopeEntry {{ key: {:?}, label_key: {:?}, hint_key: {:?}, icon: {:?}, tone: {:?}, \
+             shortcut: {:?}, target: {target}, operation: {}, allowed: crate::{} }},",
+            scope.key,
+            scope.entry.label,
+            scope.hint,
+            scope.entry.icon,
+            scope.entry.tone,
+            scope.shortcut,
+            scope.operation,
+            scope.entry.access
+        )
+        .map_err(error)?;
+    }
+    out.push_str("];\n");
+    for (name, doc, entries) in [
+        (
+            "NEW_ENTRIES",
+            "The \"New\" menu, in the draft's order.",
+            &registry.new,
+        ),
+        (
+            "MODULES",
+            "The main modules of the home and the drawer, in the draft's order and tones.",
+            &registry.modules,
+        ),
+        (
+            "TOOLS",
+            "Screens listed in the drawer under the modules until each module page gathers its own.",
+            &registry.tools,
+        ),
+    ] {
+        write!(
+            out,
+            "\n/// {doc}\npub(crate) const {name}: [LinkEntry; {}] = [\n",
+            entries.len()
+        )
+        .map_err(error)?;
+        for entry in entries {
+            let href = match &entry.screen {
+                Some((route, Some(query))) => format!("Some({:?})", format!("{route}?{query}")),
+                Some((route, None)) => format!("Some({route:?})"),
+                None => "None".to_owned(),
+            };
+            writeln!(
+                out,
+                "    LinkEntry {{ label_key: {:?}, icon: {:?}, tone: {:?}, href: {href}, allowed: crate::{} }},",
+                entry.label, entry.icon, entry.tone, entry.access
+            )
+            .map_err(error)?;
+        }
+        out.push_str("];\n");
+    }
+    Ok(vec![
+        ("mod.rs".to_owned(), index),
+        ("staff_screens.rs".to_owned(), out),
+    ])
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn registry(scopes: &str, tools: &str) -> Result<Registry, String> {
+        let json = format!(
+            r#"{{
+              "screens": [
+                {{ "route": "/equipe/a", "hub": "catalog", "kind": "worklist", "access": "staff_bar::any_staff", "name": "a" }}
+              ],
+              "scopes": [{scopes}],
+              "new": [],
+              "modules": [],
+              "tools": [{tools}]
+            }}"#
+        );
+        read(&serde_json::from_str(&json).unwrap())
+    }
+
+    const SCOPE: &str = r#"{ "key": "a", "screen": "/equipe/a", "parameter": "q", "label": "a", "hint": "h", "icon": "i", "tone": "catalog", "shortcut": "u" }"#;
+
+    #[test]
+    fn a_valid_registry_is_read() {
+        let read = registry(SCOPE, "").unwrap();
+        assert_eq!(read.scopes.len(), 1);
+        assert_eq!(read.scopes[0].entry.access, "staff_bar::any_staff");
+    }
+
+    #[test]
+    fn a_support_route_serves_a_declared_screen_and_is_declared_once() {
+        let with = |support: &str| {
+            let json = format!(
+                r#"{{ "screens": [{{ "route": "/equipe/a", "hub": "catalog", "kind": "worklist", "access": "staff_bar::any_staff", "name": "a" }}],
+                     "support": [{support}], "scopes": [], "new": [], "modules": [], "tools": [] }}"#
+            );
+            read(&serde_json::from_str(&json).unwrap())
+        };
+        assert_eq!(
+            with(r#"{ "route": "/equipe/a/campos", "serves": "/equipe/a" }"#)
+                .err()
+                .map(|_| ()),
+            None
+        );
+        let stray = with(r#"{ "route": "/equipe/a/campos", "serves": "/equipe/b" }"#);
+        assert!(stray.err().unwrap().contains("which is not a screen"));
+        let twice = with(r#"{ "route": "/equipe/a", "serves": "/equipe/a" }"#);
+        assert!(twice.err().unwrap().contains("declared twice"));
+    }
+
+    #[test]
+    fn entries_without_a_screen_or_with_a_taken_shortcut_are_refused() {
+        let orphan = r#"{ "screen": "/equipe/b", "label": "b", "icon": "i", "tone": "admin" }"#;
+        assert!(
+            registry("", orphan)
+                .err()
+                .unwrap()
+                .contains("no screen has the route")
+        );
+        let promise = r#"{ "screen": null, "access": "staff_bar::any_staff", "label": "b", "icon": "i", "tone": "admin" }"#;
+        assert!(registry("", promise).err().unwrap().contains("`planned`"));
+        let twice = format!(
+            "{SCOPE}, {}",
+            SCOPE.replace(r#""key": "a""#, r#""key": "b""#)
+        );
+        assert!(registry(&twice, "").err().unwrap().contains("Alt+U"));
+        let browser = SCOPE.replace(r#""shortcut": "u""#, r#""shortcut": "f""#);
+        assert!(registry(&browser, "").err().unwrap().contains("reserved"));
+        let tone = SCOPE.replace(r#""tone": "catalog""#, r#""tone": "green""#);
+        assert!(registry(&tone, "").err().unwrap().contains("`tone`"));
+    }
+}

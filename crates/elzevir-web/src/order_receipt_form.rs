@@ -537,6 +537,11 @@ pub(crate) async fn receive(
         Ok(Ok(InvoiceOutput::Received(_))) => {
             Redirect::to(&format!("{}?recebida=1", receiving_page(read.invoice.id))).into_response()
         }
+        // Sent twice: the first sending did the work, so the answer is where it led.
+        Ok(Err(elzevir_app::invoices::InvoiceChangeRefusal::AlreadyReceived)) => Redirect::to(
+            &format!("{}?recebida=repetida", receiving_page(read.invoice.id)),
+        )
+        .into_response(),
         Ok(Err(refusal)) => {
             let problem = (refused_field(refusal), refusal.message_key());
             page(&state, &opened, &read, &posted, Some(problem)).await

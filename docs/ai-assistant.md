@@ -103,12 +103,23 @@ closes help and discards the request.
   Andrade while removing editions published in Belém. Start with a
   required field. Each `except` or `and not` applies to one later field.
   Check the exclusion in the preview before opening the catalog.
+- For [a whole heading](specs/catalog/guided-discovery.md#exact-names-subjects-and-publication-values-ia7k),
+  try `exact author "Vale, Ana" exact subject "History"`. This excludes
+  longer entries such as “Vale, Ana Paula” and “History of Brazil”.
+  Keep the words in catalog order. Check **Exact field** beside each
+  requested field before opening the catalog. Use `by "Vale, Ana"` or
+  `about "History"` to search for the words more broadly.
 - To match a whole title, try `titled exactly "North Wind"`. For the
   beginning, use `whose title starts with "North Wind"`. For adjacent
   words anywhere in the title, use `whose title contains the phrase "North Wind"`.
   Check the [matching mode](specs/catalog/guided-discovery.md#title-matching-ia7f)
   next to Title before opening the catalog. The ordinary `titled "North Wind"`
   finds both words in any order.
+- To [find an article or chapter](specs/catalog/guided-discovery.md#finding-parts-by-host-title-ia7j),
+  try `titled "Torre" in the host "Boletim"`. Check **Title** for the
+  part and **Host item** for the journal or book. If you only remember
+  the journal, try `host title "Boletim"`. Check each result because
+  different publications may share the same title.
 - To narrow the search to an edition, try
   `published by "North Press" published in "Porto" in the series "Tides"`.
   Use `by` for a contributor and `published by` for a publisher. You can

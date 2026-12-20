@@ -404,7 +404,8 @@ nonzero withdrawal code to 1, including imported codes, so filters, charts
 and exports use the same flag. The sample contains
 at most the first 1,000 items in ID order. The page reports when the collection
 extends beyond the sample. A run returns up to 100 rows and indicates
-truncation. Aggregates count only the sample.
+truncation. Preview aggregates count only the sample. Count blocks also offer
+a separate full collection action with no partial totals.
 
 The **Item bibliographic relationships** template starts a version 2 block draft.
 Its `inventory_v2` source adds a required `work_id` and a nullable `hub_id`
@@ -864,10 +865,30 @@ compose with other conditions. For example, a Work can have a missing Hub,
 while the identifier of a row in the Hub source is always required. Zero
 counts as a present value. The same predicates round-trip through the SQL editor.
 
+**Yes (1)** and **No (0)** compare a binary field with a fixed value.
+Choose a field in the condition. For example, combine **No (0)** on
+`withdrawn` with **Equals parameter** on `home_branch_id` to list the
+Items still in the collection at the selected owning branch. Changing
+the branch leaves the withdrawal condition intact. Saving or transferring
+the blocks keeps the choice and omits the run parameter.
+
+Supported fields are `withdrawn`, `has_items`, `has_works`,
+`has_contributions`, `has_assignments`, `is_primary`, `is_uncontrolled`,
+`is_first` and `related_has_items` where published. Accept exactly
+`= 0` and `= 1` on those fields when converting SQL, including the
+**Withdrawn items** template. The blocks use `is_no` and `is_yes`.
+Keep `= :value` parameterized even when the current value is zero or one.
+Reject fixed comparisons on IDs, amounts and counts, and preserve both
+drafts on conversion failure. Apply the same conditions to preview,
+browsing, full counts and downloads. In a grouped preview, apply both
+the fixed condition and the parameter before counting the sample by group.
+
 **Find an operator** filters the block palette by its displayed name (ignoring
 case and accents) or by an exact comparison symbol such as `<=`. Press Enter
 to focus the first match. Selecting an operator and applying it to a condition
 are separate actions. Clearing the search restores the full palette.
+Underline the selected operator even after focus moves to the condition.
+Changing the selection must leave the buttons in place.
 
 For inventory and bibliographic sources, choose **Preview output** in the
 column controls. Rows remain the default for existing definitions. The two
@@ -877,28 +898,41 @@ NULL and include zero. Without grouping, an empty sample returns one row of zero
 items linked to two Works, distinct counts of item ID and Work ID return
 3 and 2. Counting present Work IDs returns 3. No joins are introduced.
 
-For either count, **Group by** optionally selects one field from the same
-catalog source, independently of the fields to count. For example, group
-by owning branch and count distinct item IDs and Work IDs. Each branch
-gets its own totals, even if a Work appears at several branches. Never add
+For either count, **Group by** selects zero or more distinct fields from the
+same catalog source, independently of the fields to count. Add, move and
+remove keys by keyboard. For example, group by owning branch and withdrawal
+flag and count distinct item IDs and Work IDs. Each combination gets its
+own totals, even if a Work appears at several branches. Never add
 these distinct Work totals to estimate the number of Works in the collection.
 
-Filter the sample first. Show one row per group, with the group key first
-in ascending SQLite order. All missing keys form one NULL group. Counts
+Filter the sample first. Show one row per combination, with the keys first
+in the chosen order. SQLite sorts each key ascending. Missing values group
+together only when the other keys also match. Counts
 still ignore NULL operands within a group. An empty selection produces no
 groups. The 100-row preview limit applies after grouping, with a separate
 notice for additional groups. Returning to Rows clears grouping in the
-same undo step. Saved definitions without a group key keep their meaning.
+same undo step. Omit `group_by` without keys. Keep the original field name
+for one key and use an ordered array for several keys.
 
 For block conversion use `COUNT(field)` or `COUNT(DISTINCT field)` uniformly.
-Ungrouped counts have no ordering. Grouped projections start with a bare
-field that must also be the sole GROUP BY and ascending ORDER BY key.
-Aliases, mixed measures, `COUNT(*)`, multiple keys and HAVING stay in SQL.
+Ungrouped counts have no ordering. Grouped projections start with bare
+fields that must match GROUP BY and ascending ORDER BY in order and length.
+Aliases, mixed measures, `COUNT(*)` and HAVING stay in SQL.
 Saving, revision transfer and
-preview downloads preserve the operation or its result. To browse, count
-or export the full collection, switch back to rows. Distinct values can
-repeat across pages and page counts cannot be added. The scoped branch
-and fund sources refuse this option.
+preview downloads preserve the operation or its result.
+
+**Count across the full collection** is a separate on-screen action for
+inventory and bibliographic count blocks. Apply the same filters to one
+read snapshot and keep the same grouping and measures across pages.
+Show the number of matching source rows. Never add per-page distinct counts.
+A Work repeated across a page boundary counts once per applicable group.
+Return zero counts for an empty ungrouped selection and no grouped rows for
+an empty grouped selection. Refuse the entire result beyond 100 groups,
+100,000 retained distinct values across measures and groups, or the existing
+one-minute deadline. Unique source IDs need no retained set. The preview
+and its downloads still use the sample. Browsing, the distribution chart
+and full detail downloads require Rows. Scoped branch and fund sources
+and free SQL cannot request this action.
 
 When converting a SQL filter to blocks, evaluate comparisons and presence
 tests first, then `NOT`, then `AND`, then `OR`, as SQLite does. For example,

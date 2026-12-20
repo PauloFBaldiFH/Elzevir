@@ -1020,7 +1020,13 @@ const MIGRATIONS: &[&str] = &[
     // what their JSON names (docs/specs/catalog/history.md, section 4); data only, filled
     // by `audit_entities::backfill`.
     "SELECT 1;",
-    // 217: named templates share the parent catalog settings revision.
+    // 217: the desk's pending readings (docs/performance/t-med-02-desk-pending.md). The
+    // pull list asks, for each Item of a held Instance, whether a hold waits on it; the
+    // staff home counts the open loans due before a bound. `IF NOT EXISTS`, so that tests
+    // which set the schema version back can run the later steps again.
+    "CREATE INDEX IF NOT EXISTS holds_by_item ON holds (item_id);
+     CREATE INDEX IF NOT EXISTS loans_by_due ON loans (due);",
+    // 218: named templates share the parent catalog settings revision.
     "CREATE TABLE IF NOT EXISTS call_number_profiles (
          name TEXT PRIMARY KEY CHECK(length(name) BETWEEN 1 AND 64),
          profile TEXT NOT NULL CHECK(json_valid(profile)),

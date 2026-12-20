@@ -59,3 +59,21 @@ The History frame of section 1 reaches the entities of section 4, starting with 
 6. **The list.** 50 lines a page, newest first, with the total, the page and the number of pages above the list, and links to the previous and next pages; no line is cut silently.
 
 Tests: `crates/elzevir-app/src/trail/tests.rs` (sentences, parts from what to what, unreadable commands), `crates/elzevir-store/tests/audit_entities.rs` (pages and the earlier record), and `crates/elzevir/tests/patron_history/mod.rs` (through the server: every command of the patron is a line and the reading adds one; paging and "Other change"; refused without the permission and for an anonymized or unknown patron).
+
+## 6. The History of an Item (evolution wave 1, `W1-15`)
+
+1. **Where.** The Item's page at the desk (`/equipe/circulacao/exemplar?codigo=…`) has a **History** link under the title, which opens `GET /equipe/circulacao/exemplar/{id}/historico`. The page opens for staff who may lend or catalogue (the circulation or the cataloguing permission); any other account gets the refusal page naming both. It has a way back to the Item's page.
+2. **What it holds.** Every command linked to the Item: added, changed in the Items grid (each saved row) or by a list of barcodes (each Item that changed), moved to another record, received from an order, lent, renewed, returned, sent to another branch, set aside for a hold, a hold placed on it, and each status change from what to what, with the library's names of the status numbers. A batch change of a selection (`catalog.change_items`) names only how many Items changed, so it stays in the Instance's History and not the Item's. Lines, paging and "Other change" are those of section 5.
+3. **A patron, named only where the screen may.** A line about a loan or a hold names the patron only for staff who may see patrons (circulation or patrons permission) and only when the patron keeps a reading history. Otherwise, and for an anonymized patron, it says "a patron". The Item's History would otherwise tell what a patron read who did not consent to it being kept ([LGPD](../circulation/lgpd.md), item 20). Nothing is logged as an opening of a patron's record: the page shows no record.
+4. **A deleted Item keeps its History.** The page reads the History of an Item that no longer exists, named by its number.
+
+Tests: `crates/elzevir-app/src/audit_entities/tests.rs` (each saved row is in its Item's History) and `crates/elzevir/tests/item_history/mod.rs` (through the server: the lines of a loan, return and status change; the patron unnamed without consent, named with it, never for the cataloguer; refused to a patrons-only account; a deleted Item's History and "Other change").
+
+## 7. The History of a placed hold and of an account line (evolution wave 1, `W1-15`)
+
+1. **Where.** Each placed hold on the patron's record has a **History** link (`GET /equipe/leitores/{patron}/reservas/{hold}/historico`), and so has each line of the patron's account (`GET /equipe/leitores/{patron}/conta/{line}/historico`). Both need the circulation permission, as the record does, and lead back to it.
+2. **They are the patron's data.** Reading either is logged as an opening of the patron's record (`patrons.view`) before the page leaves the server, and an anonymized or unknown patron's are refused as in section 5, item 5.
+3. **Only under their patron.** A hold or line whose History shares no command with the patron's answers 404 under that patron's address, so no address shows one patron's hold under another's name and logs the wrong opening. A hold or line with no recorded command shows an empty History.
+4. **What they hold.** A hold: placed (with the barcode), suspended or resumed, set aside, cancelled. An ended hold becomes a new row in Koha's way, so its History ends with its ending (section 4, item 3). An account line: each payment, write-off, replacement or compensation that took from it, with the amount, and each credit voided. A charge a periodic run made (overdue fines, lost Items) has no line of its own here, because the run does not record each line (section 4, item 5); the page says so.
+
+Tests: `crates/elzevir/tests/part_history/mod.rs` (through the server: the links on the record; a hold placed and a line paid; each reading an opening; another patron's address answers 404; the cataloguing account is refused).

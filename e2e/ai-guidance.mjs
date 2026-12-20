@@ -157,6 +157,24 @@ export async function checkGuidance(page, base, signOut) {
   const values = await status.locator("li bdi").allTextContents();
   assert.equal(values.length, 5);
   assert.deepEqual(values.slice(0, 4), ["Mira", "North", "Porto", "Tides"]);
+  // A quoted host title cannot introduce the staff-only host record field.
+  const hostTitle = "Faróis &in=host";
+  await submit(filters, 'com título "Torre" na obra principal “' + hostTitle + '”', 200);
+  await preview.waitFor();
+  const hostQuery = new URL(await preview.getAttribute("href"), base).searchParams;
+  assert.deepEqual(hostQuery.getAll("in"), ["title"]);
+  assert.equal(hostQuery.get("in2"), "host-item");
+  assert.equal(hostQuery.get("q2"), hostTitle);
+  const [parts] = await Promise.all([page.waitForEvent("popup"), preview.press("Enter")]);
+  const hostField = parts.locator('#advanced-form [name=in2]');
+  await hostField.waitFor();
+  assert.equal(await hostField.inputValue(), "host-item");
+  const hostLabel = await hostField.locator("option:checked").textContent();
+  assert.ok(hostLabel && (await status.locator("li").nth(1).innerText()).includes(hostLabel));
+  await parts.close();
+  await submit(filters, 'host record number "42"', 422);
+  await status.filter({ hasText: await form.getAttribute("data-unsupported") }).waitFor();
+  assert.equal(await form.locator("a[href], li").count(), 0);
   // The label and the selected public mode must agree, even on a later row.
   for (const [prefix, mode] of [
     ["com título exato", "exact"],
@@ -177,6 +195,25 @@ export async function checkGuidance(page, base, signOut) {
     await catalog.close();
   }
   await submit(filters, 'titled "Wind" titled exactly "North Wind"', 422);
+  await status.filter({ hasText: await form.getAttribute("data-unsupported") }).waitFor();
+  assert.equal(await form.locator("a[href], li").count(), 0);
+  // Exact headings stay exact after reopening the public form, including exclusions.
+  await submit(filters, 'autor exato “Vale, Ana” exceto assunto exato “Rio &m2=all” editora “Lua”', 200);
+  await preview.waitFor();
+  const [headings] = await Promise.all([page.waitForEvent("popup"), preview.press("Enter")]);
+  const formRows = headings.locator("#advanced-form");
+  await formRows.waitFor();
+  for (const [name, value] of Object.entries({
+    in: "author", m: "exact", q: "Vale, Ana", op2: "not", in2: "subject",
+    m2: "exact", q2: "Rio &m2=all", in3: "publisher", m3: "all",
+  })) {
+    assert.equal(await formRows.locator("[name=" + name + "]").inputValue(), value);
+  }
+  const exactLabel = await formRows.locator("[name=m] option:checked").textContent();
+  assert.ok(exactLabel);
+  for (const i of [0, 1]) assert.ok((await status.locator("li").nth(i).innerText()).includes(exactLabel));
+  await headings.close();
+  await submit(filters, 'exact author "Vale" by "Mira"', 422);
   await status.filter({ hasText: await form.getAttribute("data-unsupported") }).waitFor();
   assert.equal(await form.locator("a[href], li").count(), 0);
   // The preview and the OPAC must agree on both the exclusion and its match mode.

@@ -19,12 +19,13 @@ use elzevir_domain::catalog::BranchId;
 use elzevir_domain::mobile_number::{MobileNumber, NumberDefaults};
 use elzevir_domain::patron::{Cpf, PatronCategoryId, PatronFieldOptionId, PatronId};
 use elzevir_web_templates::{
-    AnonymizeSection, DueNoticesSection, ExtraInput, PasswordSection, PatronFormValues,
-    StaffPatronForm,
+    AnonymizeSection, DueNoticesSection, ExtraInput, FirstCategoryView, PasswordSection,
+    PatronFormValues, StaffPatronForm,
 };
 use jiff::civil::Date;
 use serde::Deserialize;
 
+use crate::desk_registration::{Asked, DeskExtras};
 use crate::patrons::{failed, open, today};
 use crate::security::tokens_match;
 use crate::session::ActiveSession;
@@ -56,6 +57,11 @@ pub(crate) struct PatronForm {
     /// The additional fields, as typed: field id and value (an option id for a list), from
     /// the inputs named `extra.FIELD.N` (docs/specs/circulation/patron-attributes.md, item 8).
     extra: Vec<(i64, String)>,
+    /// The button pressed (patrons.md, items 18b and 18c).
+    op: String,
+    /// The first category's name and months, typed on a new patron's form (item 18b).
+    category_name: String,
+    category_months: String,
 }
 
 impl PatronForm {
@@ -81,6 +87,9 @@ impl PatronForm {
                 "expires" => form.expires = value,
                 "staff_note" => form.staff_note = value,
                 "history_kept" => form.history_kept = Some(value),
+                "op" => form.op = value,
+                "category_name" => form.category_name = value,
+                "category_months" => form.category_months = value,
                 other => {
                     if let Some(field) = other
                         .strip_prefix("extra.")
@@ -274,6 +283,17 @@ pub(crate) async fn form_page(
     desk: Arc<dyn PatronDesk>,
     page: FormPage,
 ) -> Response {
+    form_page_with(state, session, desk, page, DeskExtras::default()).await
+}
+
+/// The form with what registration at the desk adds (patrons.md, items 18b and 18c).
+async fn form_page_with(
+    state: &AppState,
+    session: &ActiveSession,
+    desk: Arc<dyn PatronDesk>,
+    page: FormPage,
+    extras: DeskExtras,
+) -> Response {
     let catalog = Arc::clone(&state.inner.opac.catalog);
     let lists = tokio::task::spawn_blocking(move || {
         let codes = catalog
@@ -291,6 +311,9 @@ pub(crate) async fn form_page(
         (None, true) => Some("patron-error-no-category"),
         (refused, _) => refused,
     };
+    // A new patron's form creates the first category in place (item 18b).
+    let first_category =
+        (categories.is_empty() && page.action == NEW).then_some(extras.first_category);
     let extra_fields = extra_inputs(fields, &categories, &page.values);
     let mut response = render(&StaffPatronForm {
         extra_fields,
@@ -313,6 +336,9 @@ pub(crate) async fn form_page(
         password: page.password,
         anonymize: page.anonymize,
         mobile: state.phone.is_some(),
+        notice: extras.notice,
+        first_category,
+        duplicates: extras.duplicates,
         due_notices: page.due_notices.map(|mut section| {
             let boxes = crate::due_notices::Boxes::of(state);
             section.form.mobile = boxes.mobile;
@@ -435,7 +461,9 @@ pub(crate) async fn new_patron(State(state): State<AppState>, headers: HeaderMap
     form_page(&state, &session, desk, page).await
 }
 
-/// `POST /equipe/leitores/novo`: enrolled today in the library's time zone.
+/// `POST /equipe/leitores/novo`: enrolled today in the library's time zone, after looking
+/// for a possible duplicate, or the first category created in place (patrons.md, items 18a
+/// to 18d).
 pub(crate) async fn add_patron(
     State(state): State<AppState>,
     headers: HeaderMap,
@@ -445,25 +473,39 @@ pub(crate) async fn add_patron(
         Ok(opened) => opened,
         Err(response) => return *response,
     };
-    let form = PatronForm::from_pairs(pairs);
+    let mut form = PatronForm::from_pairs(pairs);
     if !tokens_match(&session.csrf, &form.csrf) {
         return StatusCode::FORBIDDEN.into_response();
     }
-    let refused = |refusal: PatronRefusal| FormPage {
-        action: NEW.to_owned(),
-        title: "patron-new",
-        row_version: 0,
-        values: PatronFormValues {
-            refused_field: refused_field(refusal),
-            ..form.values()
+    let asked = Asked::of(&form.op);
+    let actor = session.identity.id;
+    let mut extras = DeskExtras {
+        first_category: FirstCategoryView {
+            name: form.category_name.clone(),
+            months: form.category_months.clone(),
         },
-        saved: false,
-        refused: Some(refusal.message_key()),
-        status: status_of(refusal),
-        password: None,
-        anonymize: None,
-        due_notices: None,
+        ..DeskExtras::default()
     };
+    if asked == Asked::CreateCategory {
+        let change =
+            crate::desk_registration::category_change(&form.category_name, &form.category_months);
+        let refused = match crate::desk_registration::create_category(&desk, actor, change).await {
+            Ok(Ok(category)) => {
+                form.category = category;
+                extras.notice = Some("patron-category-created");
+                None
+            }
+            Ok(Err(key)) => Some(key),
+            Err(response) => return response,
+        };
+        let status = if refused.is_some() {
+            StatusCode::UNPROCESSABLE_ENTITY
+        } else {
+            StatusCode::OK
+        };
+        let page = new_page(&form, refused, status, 0);
+        return form_page_with(&state, &session, desk, page, extras).await;
+    }
     let kinds = match field_kinds(&desk).await {
         Ok(kinds) => kinds,
         Err(response) => return response,
@@ -471,9 +513,22 @@ pub(crate) async fn add_patron(
     let numbers = state.phone.is_some().then_some(&state.inner.config.numbers);
     let fields = match form.fields(today(&state), &kinds, numbers) {
         Ok(fields) => fields,
-        Err(refusal) => return form_page(&state, &session, desk, refused(refusal)).await,
+        Err(refusal) => {
+            let page = refused_page(&form, refusal);
+            return form_page_with(&state, &session, desk, page, extras).await;
+        }
     };
-    let actor = session.identity.id;
+    if asked == Asked::Save {
+        match crate::desk_registration::duplicates(&state, &session, &desk, &fields).await {
+            Ok(None) => {}
+            Ok(Some(found)) => {
+                extras.duplicates = Some(found);
+                let page = new_page(&form, None, StatusCode::CONFLICT, 0);
+                return form_page_with(&state, &session, desk, page, extras).await;
+            }
+            Err(response) => return response,
+        }
+    }
     let writer = Arc::clone(&desk);
     let outcome = tokio::task::spawn_blocking(move || {
         writer.apply(actor, PatronCommand::Add(Box::new(fields)))
@@ -481,15 +536,51 @@ pub(crate) async fn add_patron(
     .await;
     match outcome {
         Ok(Ok(PatronOutput::Added(id))) => {
-            Redirect::to(&format!("/equipe/leitores/{}/editar?saved=1", id.0)).into_response()
+            crate::desk_registration::after_saving(&state, &session, id)
         }
         Ok(Ok(_)) => StatusCode::INTERNAL_SERVER_ERROR.into_response(),
         Ok(Err(PatronDeskError::Refused(refusal))) => {
-            form_page(&state, &session, desk, refused(refusal)).await
+            let page = refused_page(&form, refusal);
+            form_page_with(&state, &session, desk, page, extras).await
         }
         Ok(Err(error)) => failed(&error),
         Err(_) => StatusCode::SERVICE_UNAVAILABLE.into_response(),
     }
+}
+
+/// The new patron's form as typed, with `refused` and `status`; `refused_field` marks the
+/// field a refusal names.
+fn new_page(
+    form: &PatronForm,
+    refused: Option<&'static str>,
+    status: StatusCode,
+    refused_field: i64,
+) -> FormPage {
+    FormPage {
+        action: NEW.to_owned(),
+        title: "patron-new",
+        row_version: 0,
+        values: PatronFormValues {
+            refused_field,
+            ..form.values()
+        },
+        saved: false,
+        refused,
+        status,
+        password: None,
+        anonymize: None,
+        due_notices: None,
+    }
+}
+
+/// The new patron's form as typed, with the reason it was refused (item 18d).
+fn refused_page(form: &PatronForm, refusal: PatronRefusal) -> FormPage {
+    new_page(
+        form,
+        Some(refusal.message_key()),
+        status_of(refusal),
+        refused_field(refusal),
+    )
 }
 
 /// Query string of the edit form.

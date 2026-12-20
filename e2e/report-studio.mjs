@@ -684,6 +684,37 @@ try {
   assert.equal(await page.locator('select[name="mode"]').inputValue(), "sql");
   await page.getByRole("button", {name:"Run preview"}).click();
   await page.waitForSelector("#preview-title");
+  await page.locator('button[value="to_blocks"]').press("Enter");
+  assert.deepEqual(JSON.parse(await definition.inputValue()).filter, {is_yes:"withdrawn"});
+  const findFlag = page.locator("#studio-operator-search");
+  const widths = () => page.locator("#studio-palette button").evaluateAll(buttons => buttons.map(b => b.offsetWidth));
+  const originalWidths = await widths();
+  await findFlag.fill("= 0");
+  await findFlag.press("Enter");
+  assert.equal(await page.locator(":focus").getAttribute("data-op"), "is_no");
+  await page.keyboard.press("Enter");
+  await page.locator("#socket-1").press("Enter");
+  assert.equal(await page.locator(":focus").getAttribute("id"), "socket-1");
+  assert.deepEqual(await page.locator("#field-1 option").evaluateAll(nodes => nodes.map(el => el.value)), ["withdrawn"]);
+  assert.ok(!(await page.locator("#studio-tree").innerText()).includes(":value"));
+  await page.locator("#studio-undo").press("Enter");
+  assert.deepEqual(JSON.parse(await definition.inputValue()).filter, {is_yes:"withdrawn"});
+  await page.locator("#studio-redo").press("Enter");
+  await findFlag.fill("");
+  const selectedOp = page.locator('#studio-palette button[aria-pressed="true"]');
+  assert.equal(await selectedOp.getAttribute("data-op"), "is_no");
+  assert.equal(await selectedOp.evaluate(el => getComputedStyle(el).textDecorationLine), "underline");
+  assert.deepEqual(await widths(), originalWidths);
+  await page.locator('[data-op="and"]').press("Enter");
+  await page.locator("#socket-1").press("Enter");
+  await page.locator('[id="field-1.2"]').selectOption("home_branch_id");
+  const byBranch = {and:[{is_no:"withdrawn"},{equal:"home_branch_id"}]};
+  assert.deepEqual(JSON.parse(await definition.inputValue()).filter, byBranch);
+  await page.locator('button[value="to_sql"]').press("Enter");
+  assert.match(await page.locator("#studio-sql").inputValue(), /WHERE \(withdrawn = 0\) AND \(home_branch_id = :value\)/);
+  await page.locator('button[value="to_blocks"]').press("Enter");
+  assert.deepEqual(JSON.parse(await definition.inputValue()).filter, byBranch);
+  await page.locator('select[name="mode"]').selectOption("sql");
   await page.locator("#studio-sql").fill("SELECT count(*) AS item_id, sum(item_id) AS withdrawn FROM inventory_v1 WHERE item_id < 0");
   await page.getByRole("button", {name:"Run preview"}).click();
   await page.getByRole("columnheader", {name:"withdrawn", exact:true}).waitFor();
@@ -730,7 +761,7 @@ try {
   await operatorSearch.fill("bOtH");
   assert.deepEqual(await visibleOperators.allTextContents(), ["Both (AND)"]);
   await operatorSearch.fill("");
-  assert.equal(await visibleOperators.count(), 9);
+  assert.equal(await visibleOperators.count(), 11);
   assert.equal(await definition.inputValue(), beforeSearch);
   await page.locator('[data-op="and"]').focus();
   await page.keyboard.press("Enter");
@@ -945,7 +976,7 @@ try {
   for (const format of ["browse","count","full_csv","full_tsv","full_json"]) {
     const refusal = await page.request.post(studio, {form:{...summaryForm,format}});
     assert.equal(refusal.status(), 422);
-    assert.match(await refusal.text(), /These counts cover the preview sample only/);
+    assert.match(await refusal.text(), /Count across the full collection for exact totals/);
   }
   await output.press("Home");
   assert.deepEqual(JSON.parse(await definition.inputValue()), originalRows);
@@ -972,7 +1003,7 @@ try {
   const wrongOrder = groupedSql.replace("ORDER BY home_branch_id", "ORDER BY item_id");
   await draft.fill(wrongOrder);
   await page.locator('button[value="to_blocks"]').press("Enter");
-  assert.match(await page.getByRole("alert").innerText(), /same field alone in GROUP BY and ORDER BY/);
+  assert.match(await page.getByRole("alert").innerText(), /same fields in the same order in GROUP BY and ORDER BY/);
   assert.equal(await draft.inputValue(), wrongOrder);
   assert.deepEqual(JSON.parse(await definition.inputValue()), grouped);
   await draft.fill(groupedSql);
@@ -989,6 +1020,57 @@ try {
   const groupedPreview = await page.request.post(studio, {form:{...summaryForm,format:"json",definition:JSON.stringify(grouped)}});
   assert.deepEqual((await groupedPreview.json()).rows, groupedRows);
   assert.ok(await page.locator("#studio-detail-actions").isHidden());
+  // Each key is unique. Focus follows a key when the order changes.
+  const second = page.locator("#studio-group-by-1");
+  assert.equal(await second.locator('option[value="home_branch_id"]').count(), 0);
+  await second.press("End");
+  const pair = {...summary, group_by:["home_branch_id","withdrawn"]};
+  assert.deepEqual(JSON.parse(await definition.inputValue()), pair);
+  assert.ok(await second.evaluate(el => el === document.activeElement));
+  await page.getByRole("button", {name:/Move up · Group by · Withdrawn/}).press("Enter");
+  assert.equal(await grouping.inputValue(), "withdrawn");
+  assert.ok(await grouping.evaluate(el => el === document.activeElement));
+  await page.getByRole("button", {name:/Remove · Group by · Withdrawn/}).press("Enter");
+  assert.deepEqual(JSON.parse(await definition.inputValue()), grouped);
+  await page.locator("#studio-undo").press("Enter");
+  assert.deepEqual(JSON.parse(await definition.inputValue()).group_by, [...pair.group_by].reverse());
+  await page.locator("#studio-undo").press("Enter");
+  await output.press("Home");
+  assert.deepEqual(JSON.parse(await definition.inputValue()), originalRows);
+  await page.locator("#studio-undo").press("Enter");
+  assert.deepEqual(JSON.parse(await definition.inputValue()), pair);
+  await page.locator('button[value="to_sql"]').press("Enter");
+  assert.equal(await draft.inputValue(), "SELECT home_branch_id, withdrawn, " + headers.join(", ") +
+    "\nFROM inventory_v1\nWHERE withdrawn = :value\nGROUP BY home_branch_id, withdrawn\nORDER BY home_branch_id, withdrawn");
+  await page.locator('button[value="to_blocks"]').press("Enter");
+  assert.deepEqual(JSON.parse(await definition.inputValue()), pair);
+  await page.locator('button[value="save"]').press("Enter");
+  await page.waitForURL(/\?id=\d+$/);
+  assert.deepEqual(JSON.parse(await definition.inputValue()), pair);
+  await page.locator('button[value="html"]').press("Enter");
+  await page.waitForSelector("#preview-title");
+  assert.deepEqual(await page.locator(".studio-table thead th").allTextContents(), [...pair.group_by, ...headers]);
+  const pairPreview = await page.request.post(studio, {form:{...summaryForm,format:"json",definition:JSON.stringify(pair)}});
+  assert.deepEqual((await pairPreview.json()).rows, groupedRows.map(([branch,...values]) => [branch, Number(summaryForm.value), ...values]));
+  // Reconcile snapshot counts with the full detail download, independent of preview limits.
+  const detailResponse = await page.request.post(studio, {form:{...summaryForm, format:"full_json",
+    definition:JSON.stringify({...originalRows,columns:v1Fields})}});
+  const matching = (await detailResponse.json()).rows;
+  const branches = [...new Set(matching.map(row => row[2]))].sort((a,b) => a-b);
+  const totals = branches.map(branch => {
+    const rows = matching.filter(row => row[2] === branch);
+    return [branch, Number(summaryForm.value), ...summary.columns.map(field =>
+      new Set(rows.map(row => row[v1Fields.indexOf(field)]).filter(value => value !== null)).size)];
+  });
+  await page.getByRole("button", {name:"Count across the full collection"}).press("Enter");
+  await page.getByRole("heading", {name:"Full collection counts"}).waitFor();
+  assert.deepEqual(await page.locator(".studio-table tbody tr").evaluateAll(rows =>
+    rows.map(tr => Array.from(tr.cells, td => Number(td.textContent)))), totals);
+  assert.deepEqual(JSON.parse(await definition.inputValue()), pair);
+  await output.press("Home");
+  assert.ok(await page.locator("#studio-summary").isHidden());
+  const noMeasure = await page.request.post(studio, {form:{...summaryForm,format:"summary",definition:JSON.stringify(originalRows)}});
+  assert.equal(noMeasure.status(),422);
   assert.deepEqual(errors, []);
   console.log("report studio: keyboard and drag composition, undo/redo, private save, reopen, SQL, preview, download passed");
 } finally {

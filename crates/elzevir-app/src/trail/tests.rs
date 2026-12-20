@@ -98,7 +98,8 @@ fn circulation_names_the_item_and_choices_say_on_or_off() {
         describe(&logged, None),
         What::Done {
             kind: "circ.renew".to_owned(),
-            barcode: Some("0042".to_owned())
+            barcode: Some("0042".to_owned()),
+            patron: None
         }
     );
     let kept = WriteCommand::Patrons(PatronCommand::SetAutoRenew {
@@ -137,7 +138,8 @@ fn an_unreadable_command_is_described_by_its_kind_alone() {
             describe(&logged, None),
             What::Done {
                 kind: kind.to_owned(),
-                barcode: None
+                barcode: None,
+                patron: None
             }
         );
     }

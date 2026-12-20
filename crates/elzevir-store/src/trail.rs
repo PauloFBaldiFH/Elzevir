@@ -4,8 +4,8 @@
 
 use elzevir_app::audit_entities::AuditEntity;
 use elzevir_app::catalog::CatalogReadError;
-use elzevir_app::trail::{TrailEntry, TrailPage, TrailReader};
-use rusqlite::{Row, params};
+use elzevir_app::trail::{TrailEntry, TrailItem, TrailPage, TrailReader};
+use rusqlite::{OptionalExtension, Row, params};
 
 use crate::ElzevirStore;
 
@@ -96,6 +96,47 @@ impl TrailReader for ElzevirStore {
                     }
                 }
                 Ok(latest)
+            })
+            .map_err(|error: rusqlite::Error| CatalogReadError(error.to_string()))
+    }
+
+    fn shares(
+        &self,
+        (entity, id): (AuditEntity, i64),
+        (with, with_id): (AuditEntity, i64),
+    ) -> Result<bool, CatalogReadError> {
+        self.readers()
+            .read(|c| {
+                c.prepare_cached(
+                    "SELECT EXISTS (
+                         SELECT 1 FROM audit_entities a
+                         JOIN audit_entities b ON b.audit_seq = a.audit_seq
+                         WHERE a.entity_kind = ?1 AND a.entity_id = ?2
+                           AND b.entity_kind = ?3 AND b.entity_id = ?4)",
+                )?
+                .query_row(
+                    params![entity.number(), id, with.number(), with_id],
+                    |row| row.get(0),
+                )
+            })
+            .map_err(|error: rusqlite::Error| CatalogReadError(error.to_string()))
+    }
+
+    fn item(&self, id: i64) -> Result<Option<TrailItem>, CatalogReadError> {
+        self.readers()
+            .read(|c| {
+                c.prepare_cached(
+                    "SELECT i.barcode, n.title FROM items i
+                     JOIN instances n ON n.id = i.instance_id
+                     WHERE i.id = ?1",
+                )?
+                .query_row([id], |row| {
+                    Ok(TrailItem {
+                        barcode: row.get(0)?,
+                        title: row.get(1)?,
+                    })
+                })
+                .optional()
             })
             .map_err(|error: rusqlite::Error| CatalogReadError(error.to_string()))
     }

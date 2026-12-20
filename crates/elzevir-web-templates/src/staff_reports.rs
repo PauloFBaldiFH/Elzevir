@@ -182,24 +182,24 @@ pub struct ReportStudio<'a> {
     pub funds: Option<FundParameters<'a>>,
     /// Block version used by this source dictionary.
     pub source_version: u8,
-    /// Dictionary label of the optional grouping field for a saved summary.
-    pub group_label: Option<&'static str>,
+    /// Ordered dictionary labels of the grouping fields for a saved summary.
+    pub group_labels: Vec<&'static str>,
     /// Label of the selected sample count for the editor without JavaScript.
     pub count_label: Option<&'static str>,
     /// Field used to initialize comparisons and group the full count.
     pub default_field: &'static str,
     /// Description of the source population.
     pub grain_label: &'static str,
-    /// Field identifiers, Fluent keys, nullability and parameter comparison support.
-    pub fields: Vec<(&'static str, &'static str, bool, bool)>,
+    /// Field identifiers, Fluent keys, nullability and comparison type.
+    pub fields: Vec<(&'static str, &'static str, bool, &'static str)>,
     /// Relationship operators, target identifiers and Fluent labels for the button and ID input.
     pub membership_filters: Vec<(&'static str, String, &'static str, &'static str)>,
     /// Named choices offered by the active source.
     pub code_lists: Vec<StudioCodeList>,
     /// Maximum number of operands in a membership list.
     pub operand_limit: usize,
-    /// Block identifiers, Fluent labels and SQL symbols for field comparisons.
-    pub comparisons: Vec<(&'static str, &'static str, &'static str, bool)>,
+    /// Block identifiers, Fluent labels, SQL symbols and input kinds for comparisons.
+    pub comparisons: Vec<(&'static str, &'static str, &'static str, &'static str)>,
     /// Open definition or zero for a new draft.
     pub id: i64,
     /// Revision against which the next save compares.
@@ -389,6 +389,8 @@ pub struct ReportChart {
 
 /// A sampled preview or a page of the full live collection.
 pub enum StudioScope {
+    /// Exact counts over all matching rows in one snapshot.
+    Summary,
     /// Run against the first sample.
     Preview,
     /// Exclusive continuation ID, or the end of the inventory.
@@ -396,13 +398,16 @@ pub enum StudioScope {
 }
 
 impl StudioScope {
+    fn summary(&self) -> bool {
+        matches!(self, Self::Summary)
+    }
     fn live(&self) -> bool {
         matches!(self, Self::Live(_))
     }
     fn next_key(&self) -> Option<(i64, Option<i64>)> {
         match self {
             Self::Live(next) => *next,
-            Self::Preview => None,
+            Self::Preview | Self::Summary => None,
         }
     }
 }

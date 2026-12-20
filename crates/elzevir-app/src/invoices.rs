@@ -271,6 +271,13 @@ pub enum InvoiceChangeRefusal {
     /// Someone changed the line since it was read.
     #[error("the order line changed since it was read")]
     LineStale,
+    /// The same account already recorded this very receipt: the confirmation was sent
+    /// twice (docs/specs/acquisitions/receiving.md, "A confirmation sent twice").
+    #[error("this receipt was already recorded")]
+    AlreadyReceived,
+    /// The same account already undid this receipt: the undoing was sent twice.
+    #[error("this receipt was already undone")]
+    AlreadyUndone,
     /// The line's basket belongs to another vendor than the invoice (item 11).
     #[error("the line belongs to another vendor")]
     OtherVendor,
@@ -350,6 +357,8 @@ impl InvoiceChangeRefusal {
             Self::Receipt(refusal) => refusal.message_key(),
             Self::UnknownLine(_) => "receipt-error-unknown-line",
             Self::LineStale => "receipt-error-line-stale",
+            Self::AlreadyReceived => "receipt-already-saved",
+            Self::AlreadyUndone => "receipt-already-undone",
             Self::OtherVendor => "receipt-error-other-vendor",
             Self::InvoiceClosed => "receipt-error-invoice-closed",
             Self::NoteTooLong => "receipt-error-note-too-long",
