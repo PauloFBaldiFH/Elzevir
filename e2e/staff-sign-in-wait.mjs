@@ -47,11 +47,13 @@ async function attempt(page, login, secret) {
   if (!page.url().endsWith("/equipe/login")) await page.goto(`${base}/equipe/login`);
   await page.fill("#login", login);
   await page.fill("#password", secret);
+  // Both waits start before the form is sent: the answer's page must have loaded before
+  // anything is read from it, and a wait started afterwards can see the page before it.
   const [response] = await Promise.all([
     page.waitForResponse((r) => r.request().method() === "POST"),
+    page.waitForEvent("load"),
     page.keyboard.press("Enter"),
   ]);
-  await page.waitForLoadState("load");
   return response;
 }
 
