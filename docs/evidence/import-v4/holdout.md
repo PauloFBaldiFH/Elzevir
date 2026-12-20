@@ -30,9 +30,16 @@ conversions of a dump. The scripts in [holdout/](holdout/) are part of the
 frozen setup:
 
 - [`mysql_to_csv.py`](holdout/mysql_to_csv.py) turns the INSERT statements
-  of a mysqldump file into one CSV per table. It ignores CREATE TABLE,
-  keys and indexes, so nothing the dump declares reaches the engine. NULL
-  and expressions such as `NOW()` become blank cells.
+  of a mysqldump file into one CSV per table. From CREATE TABLE it reads
+  column names only, for an INSERT without a column list; types, keys and
+  indexes are ignored, so no declared key reaches the engine. NULL and
+  expressions such as `NOW()` become blank cells. Before W1-10 the script
+  skipped every INSERT without a column list, the form mysqldump writes by
+  default, and wrote nothing for the Q7 dump with exit status 0 (finding
+  F1-02). The fix came before any holdout data arrived and leaves the
+  baseline conversions below byte for byte unchanged. It still skips an
+  INSERT without columns whose table has no CREATE TABLE in the inputs,
+  and says so, and it stops with an error when there is no INSERT at all.
 - [`sqlite_to_csv.py`](holdout/sqlite_to_csv.py) does the same for a
   gzipped SQLite dump and writes its declared foreign keys as an oracle.
 - [`keys.py`](holdout/keys.py) `predict` stages a folder of CSVs in a

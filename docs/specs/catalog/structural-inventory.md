@@ -57,8 +57,27 @@ A declared column uses the lowercase ASCII name. The table name retains
 its source spelling. A declaration without inserts yields zero. Reading
 supports up to 1,024 tables, 4,096 column layouts, 65,536 total column
 names, 1,024 positions per tuple, 16 MiB per statement, and 1 MiB per value.
-Initialization statements outside the grammar and conditional SQL comments
-require source review.
+
+A dump is read as `mysqldump` or `mariadb-dump` writes it, with no edit
+(W1-10). Between complete statements the inventory accepts the same closed
+list of inert session lines as the named projection: the `/*!NNNNN SET … */`
+lines that save, set and restore the character set, collation, time zone,
+unique and foreign key checks, SQL mode and note verbosity; the MariaDB
+sandbox line; `ALTER TABLE … DISABLE KEYS` and `ENABLE KEYS`;
+`LOCK TABLES … WRITE`, `UNLOCK TABLES`, `COMMIT` and the autocommit pair.
+None of them is executed or counted. After the dump restores its session
+settings, any further statement is refused. Any other session line, a
+conditional comment inside a statement, and any other statement outside
+the grammar are refused. The refusal names the byte where the line or
+statement starts and the reason, says that nothing was counted, and asks
+for a review of the source from that byte. A truncated dump and a dump
+past the 512 MiB member limit are refused the same way.
+
+The Tramavelho Q7 family (`tools/schema-discovery/tramavelho-q7`) is the
+acceptance case: its original dump gives 9 tables and 7,150 rows, each
+table matching the family's answer key. That key is public, so the result
+is not blind. Q7 holds fictional patron tables, so only staff with
+mixed-source access can stage and inspect it (B-04).
 
 The hybrid report supports up to 100 thousand lines of 4 MiB each, within
 the 512 MiB per-member limit. A duplicate barcode removes the first
