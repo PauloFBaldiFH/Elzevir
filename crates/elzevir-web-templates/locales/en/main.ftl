@@ -3933,7 +3933,7 @@ studio-convert-limit = The draft exceeds the block editor’s size limit. Shorte
 studio-convert-columns = Select source fields by name and list each field only once.
 studio-convert-aggregation = Use the SQL editor for aggregate functions, GROUP BY, or HAVING.
 studio-convert-source = Use FROM with a single published source without aliases or joins.
-studio-convert-filter = Block filters compare fields using =, <>, !=, <, <=, >, or >=. Use parentheses to group conditions joined by AND, OR, or NOT.
+studio-convert-filter = Block filters compare fields using =, <>, !=, <, <=, >, or >=. Complete each condition. Blocks apply NOT first, then AND, then OR. Use parentheses to change the order.
 studio-convert-parameter = Use the lowercase parameter :value on the right side of each comparison.
 studio-sql-position = Line { $line }, column { $column }
 studio-convert-order = To convert this draft, use ORDER BY with the source key in ascending order. For contributions, subject assignments or languages, use work_id followed by contribution_position, subject_position or language_position respectively. For Work relationships, use work_id followed by relation_position.
