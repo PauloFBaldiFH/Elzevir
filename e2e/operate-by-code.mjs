@@ -2,7 +2,8 @@
 // Operating by code (docs/specs/catalog/barcode-scan.md, items 12 to 19; evolution roadmap
 // item W1-19). A simulated barcode reader, which types a code and presses Enter and never
 // uses the pointer, goes through the desk steps of the Pass 3 acceptance script that do not
-// need the header to run the operation in place. These are the Pass 3 probes that lost the
+// need the header to run the operation in place, and step 6, renewal by the header's
+// Renewal scope (W1-6). These are the Pass 3 probes that lost the
 // second reading, joined a reading to a refused code and lost a reading on the home screen,
 // with their findings turned into assertions: every reading is one operation, none is lost
 // or joined to another, and after each answer the focus is in an empty field.
@@ -56,7 +57,7 @@ function library() {
     INSERT INTO patron_categories (id, name, enrolment_months) VALUES (1, 'Leitor', 12);
     INSERT INTO circulation_policies (id, name) VALUES (1, 'Livro');
     INSERT INTO circulation_rules (kind, value) VALUES
-      ('issuelength', '14'), ('lengthunit', 'days'), ('maxissueqty', '2');
+      ('issuelength', '14'), ('lengthunit', 'days'), ('maxissueqty', '2'), ('renewalsallowed', '5');
   `);
   const item = db.prepare(
     "INSERT INTO items (instance_id, barcode, home_branch, holding_branch, policy_id) SELECT id, ?, 1, 1, 1 FROM instances LIMIT 1",
@@ -174,6 +175,21 @@ async function check(name, browser, base, dir) {
   await until(page, async () => (await notices(page)).some((text) => text.includes(fourth)), `${fourth} lent after confirmation`);
   await ready(page, "checkout-barcode", `${name}: after the confirmation`);
 
+  // Step 6, taken here while the loans are out (W1-6). Alt+R and a reading: the renewal
+  // desk opens with the code, Enter renews it; then an Item that is not on loan says so.
+  await page.keyboard.press("Alt+KeyR");
+  await until(page, async () => (await focus(page)).id === "bar-query", "the header's field after Alt+R");
+  await scan(page, first);
+  await page.waitForURL(/\/equipe\/circulacao\/renovacao\?codigo=/);
+  await until(page, async () => (await focus(page)).id === "renewal-barcode", "the renewal desk's field");
+  assert.equal((await focus(page)).value, first, `${name}: the renewal desk shows the code`);
+  await page.keyboard.press("Enter");
+  await until(page, async () => (await notices(page)).some((text) => text.startsWith(`Renewed: ${first}, until `)), `${first} renewed`);
+  await ready(page, "renewal-barcode", `${name}: after renewing ${first}`);
+  await scan(page, third);
+  await until(page, async () => (await notices(page)).includes(`${third} is not on loan.`), `${third} not on loan`);
+  await ready(page, "renewal-barcode", `${name}: after ${third}`);
+
   // Step 4. Alt+D and a reading: the desk opens with the code and the focus after it.
   await page.keyboard.press("Alt+KeyD");
   await until(page, async () => (await focus(page)).id === "bar-query", "the header's field after Alt+D");
@@ -222,7 +238,7 @@ async function check(name, browser, base, dir) {
   // What the audit log has: each reading once, in the order read.
   const db = new DatabaseSync(join(dir, "elzevir.db"), { readOnly: true });
   const done = db
-    .prepare("SELECT kind, command FROM audit_log WHERE kind IN ('circ.checkout', 'circ.checkin') AND seq > ? ORDER BY seq")
+    .prepare("SELECT kind, command FROM audit_log WHERE kind IN ('circ.checkout', 'circ.renew', 'circ.checkin') AND seq > ? ORDER BY seq")
     .all(before)
     .map((row) => `${row.kind} ${row.command.match(/"barcode":"([^"]*)"/)?.[1]}`)
     .filter((line) => [first, second, third, fourth, "999999"].some((code) => line.endsWith(` ${code}`)));
@@ -233,6 +249,7 @@ async function check(name, browser, base, dir) {
       `circ.checkout ${first}`,
       `circ.checkout ${second}`,
       `circ.checkout ${fourth}`,
+      `circ.renew ${first}`,
       `circ.checkin ${first}`,
       `circ.checkin ${second}`,
       `circ.checkin ${fourth}`,

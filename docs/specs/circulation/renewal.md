@@ -33,6 +33,14 @@
 | `on_reserve` | Another patron's hold waits for the Item (never named) | The hold queue | Return the Item so it can fill the hold |
 | `too_soon` | Renewals open on the date, N days (or hours) before the due date | The `norenewalbefore` rule's scope | Renew from that date, or with the limit override |
 
+### Renewal by barcode (item `W1-6`)
+
+10. The renewal desk, `/equipe/circulacao/renovacao`, renews by the Item's barcode alone: the Item identifies the loan, so no patron is opened first (Koha: `circ/renew.pl`). It needs circulation permission, like the `circ.renew` command; without it the page is the refusal that names the permission (staff profiles, item 27).
+11. It uses the same command as the patron record, with the same time, `renewal_base`, and no limit override, so a barcode gets the same answer at both places. Renewing with an exception, or a batch, is item `W2-17`.
+12. A renewal that goes through says so in one line with the barcode and the new due date. A refusal starts with a line that names the barcode, followed by the lines the patron record gives for the same loan, word for word (item 9, or the unknown barcode). An Item that is not on loan says so in one line, with a link to the Item's status. Nothing about the patron is shown (interface §18).
+13. The field follows the "operate by barcode" pattern ([barcode scan](../catalog/barcode-scan.md)): it is empty and focused after each answer, and each reading is one renewal. Two readings of the same barcode renew twice when the rules allow it, as two renewals at Koha's desk do; the rules (`norenewalbefore`, `renewalsallowed`) are what stop a second one.
+14. The header's Renewal scope (interface §22, items 2 and 6) opens this desk with the code filled in and the focus in the field; the operator confirms with `Enter`, as for check-in, because following a link never writes.
+
 ## 2. Origin in Koha
 
 - `C4::Circulation::CanBookBeRenewed`, `GetSoonestRenewDate`, `AddRenewal`, `GetRenewCount` (remaining renewals).
