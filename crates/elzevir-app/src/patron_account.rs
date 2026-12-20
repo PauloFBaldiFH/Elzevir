@@ -90,6 +90,103 @@ pub struct PatronAccount {
     pub shared: Vec<crate::guarantors::SharedGuarantee>,
 }
 
+/// Returned loans a page of the reading history shows
+/// (docs/specs/opac/patron-account.md, item 55).
+pub const HISTORY_PAGE: usize = 20;
+
+/// How the reading history is ordered (spec, item 55). Koha: the `order` parameter of
+/// `opac-readingrecord.pl`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum HistoryOrder {
+    /// The latest return first.
+    #[default]
+    Returned,
+    /// By title.
+    Title,
+    /// By main author, then title.
+    Author,
+}
+
+impl HistoryOrder {
+    /// The order named `code` in the address; the latest return first for anything else.
+    #[must_use]
+    pub fn from_code(code: &str) -> Self {
+        match code {
+            "titulo" => Self::Title,
+            "autor" => Self::Author,
+            _ => Self::Returned,
+        }
+    }
+
+    /// Its name in the address.
+    #[must_use]
+    pub const fn code(self) -> &'static str {
+        match self {
+            Self::Returned => "data",
+            Self::Title => "titulo",
+            Self::Author => "autor",
+        }
+    }
+}
+
+/// What a patron asks of their reading history.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct HistoryAsk {
+    /// The page, from 1; a page past the last one reads as the last.
+    pub page: usize,
+    /// The order of the whole list.
+    pub order: HistoryOrder,
+    /// The first day still inside the library's retention period, when it has one: a
+    /// return before it is not shown even if the daily run has not yet taken its patron
+    /// away (docs/specs/circulation/lgpd.md, items 13 and 21).
+    pub kept_from: Option<Date>,
+}
+
+/// One returned loan of the patron's reading history.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ReadLoan {
+    /// The title of the Item's Instance; `None` when neither the Item nor its record of
+    /// deletion is left.
+    pub title: Option<String>,
+    /// The main author of its Work, if any.
+    pub author: Option<String>,
+    /// The Instance, while it exists and the public catalogue shows it, for the link.
+    pub record: Option<elzevir_domain::catalog::InstanceId>,
+    /// The day it was lent, in the library's time zone.
+    pub issued: Date,
+    /// The day it was returned, in the library's time zone.
+    pub returned: Date,
+}
+
+/// One page of a patron's reading history.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ReadingHistoryPage {
+    /// Returned loans kept in all.
+    pub total: usize,
+    /// The page shown, from 1.
+    pub page: usize,
+    /// Its loans, in the order asked.
+    pub loans: Vec<ReadLoan>,
+}
+
+impl ReadingHistoryPage {
+    /// The number of pages: at least one, so an empty history still has its page.
+    #[must_use]
+    pub const fn pages(&self) -> usize {
+        last_history_page(self.total)
+    }
+}
+
+/// The last page of a history of `total` loans, from 1.
+#[must_use]
+pub const fn last_history_page(total: usize) -> usize {
+    if total == 0 {
+        1
+    } else {
+        total.div_ceil(HISTORY_PAGE)
+    }
+}
+
 /// Reading patron accounts failed.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 #[error("patron accounts unavailable: {0}")]
@@ -111,6 +208,18 @@ pub trait PatronAccounts: Send + Sync {
     /// # Errors
     /// [`PatronAccountError`] when storage fails.
     fn account(&self, id: PatronId) -> Result<Option<PatronAccount>, PatronAccountError>;
+
+    /// A page of the patron's own reading history: the returned loans that still name
+    /// them. `None` when the patron is gone or anonymized, or does not keep a reading
+    /// history now: the page exists only under the patron's consent (spec, item 54).
+    ///
+    /// # Errors
+    /// [`PatronAccountError`] when storage fails.
+    fn reading_history(
+        &self,
+        id: PatronId,
+        ask: HistoryAsk,
+    ) -> Result<Option<ReadingHistoryPage>, PatronAccountError>;
 
     /// Records the patron's own choice about the reading history; no staff member acts.
     ///
@@ -232,6 +341,14 @@ mod tests {
             Ok(None)
         }
 
+        fn reading_history(
+            &self,
+            _: PatronId,
+            _: HistoryAsk,
+        ) -> Result<Option<ReadingHistoryPage>, PatronAccountError> {
+            Ok(None)
+        }
+
         fn set_reading_history(
             &self,
             _: PatronId,
@@ -326,5 +443,21 @@ mod tests {
         assert!(password_matches("Senha fictícia 1", &argon));
         assert!(!password_matches("Senha fictícia 2", &argon));
         assert!(!password_matches("Senha fictícia 1", "not a hash"));
+    }
+
+    #[test]
+    fn the_history_always_has_a_last_page_and_reads_its_order_from_the_address() {
+        assert_eq!(last_history_page(0), 1);
+        assert_eq!(last_history_page(1), 1);
+        assert_eq!(last_history_page(HISTORY_PAGE), 1);
+        assert_eq!(last_history_page(HISTORY_PAGE + 1), 2);
+        for order in [
+            HistoryOrder::Returned,
+            HistoryOrder::Title,
+            HistoryOrder::Author,
+        ] {
+            assert_eq!(HistoryOrder::from_code(order.code()), order);
+        }
+        assert_eq!(HistoryOrder::from_code("anything"), HistoryOrder::Returned);
     }
 }

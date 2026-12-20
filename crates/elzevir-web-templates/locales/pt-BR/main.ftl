@@ -2378,6 +2378,24 @@ opac-history-start = Guardar meu histórico de leitura
 opac-history-stop = Parar de guardar meu histórico
 opac-history-started = A partir de agora, os exemplares que você devolver ficam no seu histórico de leitura.
 opac-history-stopped = A partir de agora, os exemplares que você devolver não são guardados.
+opac-history-open = Ver meu histórico de leitura
+opac-history-none = Nenhum empréstimo devolvido está guardado no seu histórico de leitura.
+opac-history-count = { $count ->
+    [one] 1 empréstimo devolvido
+   *[other] { $count } empréstimos devolvidos
+}
+opac-history-page = Página { $page } de { $pages }
+opac-history-retention = { $days ->
+    [one] Cada empréstimo devolvido fica guardado por 1 dia.
+   *[other] Cada empréstimo devolvido fica guardado por { $days } dias.
+}
+opac-history-order = Ordem
+opac-history-order-date = Devolução mais recente primeiro
+opac-history-order-title = Título
+opac-history-order-author = Autor
+opac-history-dates = Emprestado em { $issued }, devolvido em { $returned }
+opac-history-untitled = Título que não está mais no catálogo
+opac-history-pages = Páginas do histórico de leitura
 opac-renewals-left = { $count ->
     [0] Nenhuma renovação restante
     [one] Uma renovação restante
