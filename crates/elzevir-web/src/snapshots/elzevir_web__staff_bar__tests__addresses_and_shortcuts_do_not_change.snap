@@ -1,0 +1,61 @@
+---
+source: crates/elzevir-web/src/staff_bar.rs
+expression: out
+---
+scope leitores bar-scope-patrons Alt+u bar-patrons patrons bar-hint-patrons /equipe/leitores?q=
+scope acervo bar-scope-catalog Alt+c bar-catalog catalog bar-hint-catalog /equipe/acervo?q=
+scope autoridades bar-scope-authorities Alt+a mod-authorities catalog bar-hint-authorities (none)
+scope repositorios bar-scope-repositories Alt+p mod-repositories catalog bar-hint-repositories /equipe/acervo?q=
+scope devolucao bar-scope-checkin Alt+d bar-checkin circulation bar-hint-checkin /equipe/circulacao/devolucao?codigo= operation
+scope renovacao bar-scope-renewal Alt+r mod-renew circulation bar-hint-renewal (none) operation
+new bar-new-record bar-catalog catalog /equipe/acervo/nova
+new bar-new-patron bar-patrons patrons /equipe/leitores/novo
+new bar-new-authority mod-authorities catalog (none)
+new bar-new-repository mod-repositories catalog /equipe/acervo?novo=deposito
+new bar-new-subscription mod-serials circulation /equipe/periodicos/assinaturas/nova
+module module-circulation bar-circulation circulation /equipe/circulacao/devolucao
+module module-patrons bar-patrons patrons /equipe/leitores
+module module-cataloguing bar-catalog catalog /equipe/acervo
+module module-authorities mod-authorities catalog (none)
+module module-repositories mod-repositories catalog /equipe/acervo?f=deposit%3Aany
+module module-serials mod-serials circulation (none)
+module module-reports mod-reports admin /equipe/relatorios
+module module-tools mod-tools admin (none)
+module module-administration mod-rules admin /equipe/admin
+tool import-authority-review mod-import catalog /equipe/importar/autoridades
+tool import-patron-review mod-import patrons /equipe/importar/leitores
+tool tool-patron-sheet mod-import patrons /equipe/leitores/planilha
+tool tool-import mod-import catalog /equipe/acervo/importar
+tool tool-inventory mod-tools catalog /equipe/acervo/inventario
+tool tool-item-batches mod-tools catalog /equipe/acervo/exemplares/lote
+tool tool-library-lists mod-tools catalog /equipe/listas
+tool tool-labels-cards mod-tools catalog /equipe/etiquetas
+tool tool-authority-duplicates mod-tools catalog /equipe/acervo/autoridades/duplicadas
+tool tool-authority-unused mod-tools catalog /equipe/acervo/autoridades/sem-uso
+tool tool-authority-linking mod-tools catalog /equipe/acervo/autoridades/ligar
+tool tool-holds-to-pull mod-holds circulation /equipe/circulacao/separar
+tool tool-holds-waiting mod-holds circulation /equipe/circulacao/aguardando
+tool tool-printed-notices mod-notices circulation /equipe/circulacao/avisos
+tool tool-registries mod-registries admin /equipe/admin/cadastros
+tool tool-rules mod-admin admin /equipe/admin/regras
+tool tool-koha-switch mod-import admin /equipe/admin/troca-koha
+tool tool-notices mod-bell admin /equipe/admin/avisos
+tool tool-calendar mod-calendar admin /equipe/admin/calendario
+tool tool-appearance mod-appearance admin /equipe/admin/aparencia
+tool ai-settings-title tool-ai admin /equipe/admin/ia
+tool tool-catalog-settings mod-admin admin /equipe/admin/catalogo
+tool tool-contents mod-news admin /equipe/conteudo
+tool tool-subscriptions mod-serials circulation /equipe/periodicos/assinaturas
+tool tool-serial-frequencies mod-serials circulation /equipe/periodicos/frequencias
+tool tool-serial-patterns mod-serials circulation /equipe/periodicos/padroes
+tool tool-serial-claims mod-serials circulation /equipe/periodicos/reclamacoes
+tool tool-serial-expiry mod-serials circulation /equipe/periodicos/vencimentos
+tool tool-suggestions mod-acquisitions circulation /equipe/aquisicao/sugestoes
+tool tool-suggestion-reasons mod-acquisitions circulation /equipe/aquisicao/motivos
+tool tool-currencies mod-acquisitions circulation /equipe/aquisicao/moedas
+tool tool-vendors mod-acquisitions circulation /equipe/aquisicao/fornecedores
+tool tool-baskets mod-acquisitions circulation /equipe/aquisicao/cestas
+tool tool-invoices mod-acquisitions circulation /equipe/aquisicao/notas-fiscais
+tool tool-late-orders mod-acquisitions circulation /equipe/aquisicao/pedidos-atrasados
+tool tool-budgets mod-acquisitions circulation /equipe/aquisicao/orcamentos
+tool tool-staff-profiles mod-admin admin /equipe/admin/perfis
