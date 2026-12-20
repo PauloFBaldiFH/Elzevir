@@ -190,6 +190,20 @@ fn membership_labels(relation: Membership) -> (&'static str, &'static str) {
     }
 }
 
+fn aggregation_label(aggregation: &Aggregation) -> &'static str {
+    match aggregation {
+        Aggregation::ByColumn(_) => "studio-output-by-column",
+        Aggregation::Uniform(count) => match count {
+            ColumnAggregate::Present => "studio-output-present",
+            ColumnAggregate::Distinct => "studio-output-distinct",
+            ColumnAggregate::Sum => "studio-output-sum",
+            ColumnAggregate::Avg => "studio-output-avg",
+            ColumnAggregate::Min => "studio-output-min",
+            ColumnAggregate::Max => "studio-output-max",
+        },
+    }
+}
+
 fn studio_field(
     source: BlockSource,
     field: Field,
@@ -241,18 +255,9 @@ fn screen<'a>(
             .collect(),
         max_projection: MAX_PROJECTION,
         count_label: blocks
-            .and_then(|d| d.count)
-            .map(|aggregation| match aggregation {
-                Aggregation::ByColumn(_) => "studio-output-by-column",
-                Aggregation::Uniform(count) => match count {
-                    ColumnAggregate::Present => "studio-output-present",
-                    ColumnAggregate::Distinct => "studio-output-distinct",
-                    ColumnAggregate::Sum => "studio-output-sum",
-                    ColumnAggregate::Avg => "studio-output-avg",
-                    ColumnAggregate::Min => "studio-output-min",
-                    ColumnAggregate::Max => "studio-output-max",
-                },
-            }),
+            .as_ref()
+            .and_then(|d| d.count.as_ref())
+            .map(aggregation_label),
         default_field: default_field.name(),
         grain_label,
         fields: fields
