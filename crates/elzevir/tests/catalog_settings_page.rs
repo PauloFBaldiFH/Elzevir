@@ -627,6 +627,19 @@ fn automatic_preview_resolves_each_draft_item_and_allows_a_manual_override() {
     )
     .unwrap();
     let collection = db.last_insert_rowid();
+    db.execute(
+        "INSERT INTO instances(work_id,title,edition)
+         SELECT work_id,'Alternative edition','3' FROM instances WHERE id = ?1",
+        [instance],
+    )
+    .unwrap();
+    let sibling = db.last_insert_rowid();
+    db.execute(
+        "INSERT INTO items(instance_id,home_branch,holding_branch,policy_id,call_number,collection_id)
+         SELECT ?1, home_branch, holding_branch, policy_id, ' s 01 ', ?2
+         FROM items WHERE instance_id = ?3 LIMIT 1",
+        [sibling,collection,instance],
+    ).unwrap();
     drop(db);
     let (_server, address) = start(data.path());
     let chief = sign_in(address, "chief");
@@ -645,6 +658,7 @@ fn automatic_preview_resolves_each_draft_item_and_allows_a_manual_override() {
                 ("action", "create"),
                 ("scheme", "primary"),
                 ("scope", scope),
+                ("shelf", "collection"),
                 ("method", "none"),
                 ("mark", "none"),
                 ("edition", "later"),
@@ -695,6 +709,10 @@ fn automatic_preview_resolves_each_draft_item_and_allows_a_manual_override() {
         automatic.contains(r#"["S 01","B 02","F 03"]"#),
         "{automatic}"
     );
+    assert!(automatic.contains(r#""kind":"instance""#), "{automatic}");
+    assert!(automatic.contains("Alternative edition"), "{automatic}");
+    assert!(automatic.contains(r#""skipped":"location""#), "{automatic}");
+    assert!(!preview("Branch").contains("Alternative edition"));
     assert!(preview("Branch").contains(r#"["B 01","B 02","B 03"]"#));
     let html = request(address, "GET", &grid, &chief, "");
     assert!(html.contains("class=\"call-profile-name\"><option value=\"\""));

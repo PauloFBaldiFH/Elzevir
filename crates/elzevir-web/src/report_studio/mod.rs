@@ -14,8 +14,8 @@ use axum::http::{HeaderMap, StatusCode, header};
 use axum::response::{IntoResponse, Redirect, Response};
 use elzevir_app::authority_search::AuthorityClass;
 use elzevir_app::reports::catalog::{
-    BlockSource, BranchSource, ColumnCount, ComparisonInput, Field, FieldComparison, FundOrders,
-    HeadingLookup, InventorySource, MAX_OPERANDS, Membership, MembershipOperand,
+    BlockSource, BranchSource, ColumnAggregate, ComparisonInput, Field, FieldComparison,
+    FundOrders, HeadingLookup, InventorySource, MAX_OPERANDS, Membership, MembershipOperand,
 };
 use elzevir_app::reports::studio::{Definition, Draft, PageCursor, PreviewError};
 use elzevir_app::reports::{BranchQuery, ConversionError, ReportError, ReportReader};
@@ -205,7 +205,9 @@ fn studio_field(
     field: Field,
 ) -> (&'static str, &'static str, bool, &'static str) {
     let (name, label) = source.dictionary_entry(field);
-    let kind = if FieldComparison::IS_YES.accepts(source, field) {
+    let kind = if field.is_quantity() {
+        "quantity"
+    } else if FieldComparison::IS_YES.accepts(source, field) {
         "flag"
     } else if FieldComparison::EQ.accepts(source, field) {
         "number"
@@ -248,8 +250,12 @@ fn screen<'a>(
             .map(|&field| source.dictionary_entry(field).1)
             .collect(),
         count_label: blocks.and_then(|d| d.count).map(|count| match count {
-            ColumnCount::Present => "studio-output-present",
-            ColumnCount::Distinct => "studio-output-distinct",
+            ColumnAggregate::Present => "studio-output-present",
+            ColumnAggregate::Distinct => "studio-output-distinct",
+            ColumnAggregate::Sum => "studio-output-sum",
+            ColumnAggregate::Avg => "studio-output-avg",
+            ColumnAggregate::Min => "studio-output-min",
+            ColumnAggregate::Max => "studio-output-max",
         }),
         default_field: default_field.name(),
         grain_label,

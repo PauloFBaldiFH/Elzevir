@@ -2203,8 +2203,16 @@ class ItemGridElement extends HTMLElement {
     const lines = result.values.map((value, i) => {
       const source = result.sources[i];
       const entry = source.entry ? " · " + tools.dataset.entry + " " + source.entry : "";
+      const shelf = panel.dataset;
+      const hits = result.matches?.[source.check];
+      const notice = source.skipped ? shelf[source.skipped] : !hits ? shelf.failed :
+        hits.map((hit) => {
+          const example = [hit.title, hit.edition].filter(Boolean).join(" · ");
+          return shelf[source.shelf] + " · " + shelf[hit.kind] + " " + shelf.count + " " +
+            hit.count + " · #" + hit.instance + " " + example;
+        }).join("\n");
       return "#" + (targets[i].sectionRowIndex + 1) + " · " + source.name + entry +
-        " · " + (before[i][0] ? before[i][0] + " → " : "") + value;
+        " · " + (before[i][0] ? before[i][0] + " → " : "") + value + (notice ? "\n↳ " + notice : "");
     });
     panel.querySelector("output").textContent = lines.join("\n");
     panel.hidden = false;

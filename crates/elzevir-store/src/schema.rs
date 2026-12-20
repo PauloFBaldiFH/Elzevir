@@ -1032,6 +1032,10 @@ const MIGRATIONS: &[&str] = &[
          profile TEXT NOT NULL CHECK(json_valid(profile)),
          row_version INTEGER NOT NULL
      ) STRICT;",
+    // 219: advisory shelf checks, including comparisons across all branches.
+    "CREATE INDEX IF NOT EXISTS items_by_shelf_mark
+         ON items(upper(trim(call_number)), home_branch, instance_id)
+         WHERE withdrawn = 0 AND call_number IS NOT NULL;",
 ];
 
 /// The migration that creates `match_keys`.

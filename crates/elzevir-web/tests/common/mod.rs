@@ -1041,6 +1041,14 @@ impl elzevir_app::items::ItemGridSource for ItemGrid {
             .collect())
     }
 
+    fn shelf_matches(
+        &self,
+        _: InstanceId,
+        probes: &[elzevir_app::call_number::ShelfProbe],
+    ) -> Result<Vec<Vec<elzevir_app::call_number::ShelfMatch>>, CatalogReadError> {
+        Ok(vec![Vec::new(); probes.len()])
+    }
+
     fn grid_items(
         &self,
         instance: InstanceId,

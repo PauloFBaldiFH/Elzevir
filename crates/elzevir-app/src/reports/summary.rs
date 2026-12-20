@@ -3,7 +3,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use super::catalog::{ColumnCount, InventorySource};
+use super::catalog::{ColumnAggregate, InventorySource};
 use super::studio::{Cell, Definition, Preview, PreviewError};
 use crate::reports::ReportReader;
 
@@ -30,10 +30,49 @@ fn value(cell: Option<&Cell>) -> Result<Option<Value>, PreviewError> {
 #[derive(Default, Clone)]
 struct Measure {
     count: i64,
+    quantity: Option<i64>,
     seen: BTreeSet<Value>,
 }
 
+impl Measure {
+    fn observe(&mut self, op: ColumnAggregate, item: &Value) -> Result<(), PreviewError> {
+        let &Value::Integer(n) = item else {
+            return Err(PreviewError::Unavailable);
+        };
+        let previous = self.quantity.unwrap_or(n);
+        self.quantity = Some(match op {
+            ColumnAggregate::Sum | ColumnAggregate::Avg => self
+                .quantity
+                .unwrap_or(0)
+                .checked_add(n)
+                .ok_or(PreviewError::Refused)?,
+            ColumnAggregate::Min => previous.min(n),
+            ColumnAggregate::Max => previous.max(n),
+            ColumnAggregate::Present | ColumnAggregate::Distinct => {
+                return Err(PreviewError::Unavailable);
+            }
+        });
+        Ok(())
+    }
+
+    #[expect(
+        clippy::cast_precision_loss,
+        clippy::float_arithmetic,
+        reason = "AVG returns SQLite REAL, while sums and counts stay exact integers"
+    )]
+    fn result(self, op: ColumnAggregate) -> Option<Cell> {
+        match op {
+            ColumnAggregate::Present | ColumnAggregate::Distinct => Some(Cell::Integer(self.count)),
+            ColumnAggregate::Avg => Some(Cell::Real(self.quantity? as f64 / self.count as f64)),
+            ColumnAggregate::Min | ColumnAggregate::Max | ColumnAggregate::Sum => {
+                self.quantity.map(Cell::Integer)
+            }
+        }
+    }
+}
+
 struct Summary {
+    operation: ColumnAggregate,
     columns: Vec<String>,
     keys: Vec<usize>,
     distinct: Vec<bool>,
@@ -56,7 +95,7 @@ impl Summary {
         let distinct = detail
             .columns
             .iter()
-            .map(|&field| count == ColumnCount::Distinct && source.row_key() != [field])
+            .map(|&field| count == ColumnAggregate::Distinct && source.row_key() != [field])
             .collect::<Vec<_>>();
         let mut keys = Vec::new();
         for key in groups {
@@ -75,6 +114,7 @@ impl Summary {
             groups.insert(Vec::new(), vec![Measure::default(); distinct.len()]);
         }
         Ok(Self {
+            operation: count,
             columns,
             keys,
             distinct,
@@ -102,7 +142,12 @@ impl Summary {
             let Some(item) = value(row.get(i).ok_or(PreviewError::Unavailable)?.as_ref())? else {
                 continue;
             };
-            if *distinct {
+            if !matches!(
+                self.operation,
+                ColumnAggregate::Present | ColumnAggregate::Distinct
+            ) {
+                measure.observe(self.operation, &item)?;
+            } else if *distinct {
                 if !measure.seen.insert(item) {
                     continue;
                 }
@@ -126,7 +171,7 @@ impl Summary {
                             Value::Text(s) => Cell::Text(s),
                         })
                     })
-                    .chain(measures.into_iter().map(|m| Some(Cell::Integer(m.count))))
+                    .chain(measures.into_iter().map(|m| m.result(self.operation)))
                     .collect()
             })
             .collect();
@@ -168,6 +213,59 @@ impl Definition {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn holdings_operations_use_each_row_including_zero_and_preserve_empty_results() {
+        let n = |x| Some(Cell::Integer(x));
+        for (op, expected) in [
+            ("SUM", n(7)),
+            ("AVG", Some(Cell::Real(1.75))),
+            ("MIN", n(0)),
+            ("MAX", n(5)),
+        ] {
+            let sql = format!("SELECT {op}(item_count)\nFROM work_holdings_v1");
+            let mut blocks = Definition::try_from_sql(&sql).unwrap();
+            assert_eq!(blocks.sql().unwrap(), sql);
+            assert_eq!(
+                Summary::new(&mut blocks.clone()).unwrap().finish().rows,
+                [vec![None]]
+            );
+            let mut summary = Summary::new(&mut blocks).unwrap();
+            for value in [n(5), None, n(0), n(1), n(1)] {
+                summary.push(&[value]).unwrap();
+            }
+            assert_eq!(summary.finish().rows, [vec![expected]]);
+            let grouped = format!(
+                "SELECT work_id, {op}(item_count)\nFROM instance_holdings_v1\nGROUP BY work_id\nORDER BY work_id"
+            );
+            assert_eq!(
+                Definition::try_from_sql(&grouped).unwrap().sql().unwrap(),
+                grouped
+            );
+        }
+    }
+
+    #[test]
+    fn invalid_measures_and_overflow_are_refused() {
+        for expr in [
+            "SUM(work_id)",
+            "AVG(has_items)",
+            "MIN(hub_id)",
+            "MAX(DISTINCT item_count)",
+            "SUM(item_count), MAX(instance_count)",
+        ] {
+            assert!(
+                Definition::try_from_sql(&format!("SELECT {expr} FROM work_holdings_v1")).is_err()
+            );
+        }
+        let mut blocks =
+            Definition::try_from_sql("SELECT SUM(item_count) FROM work_holdings_v1").unwrap();
+        let mut summary = Summary::new(&mut blocks).unwrap();
+        summary.push(&[Some(Cell::Integer(i64::MAX))]).unwrap();
+        assert!(summary.push(&[Some(Cell::Integer(1))]).is_err());
+        blocks.columns = vec![crate::reports::catalog::Field::WorkId];
+        assert!(Summary::new(&mut blocks).is_err());
+    }
 
     #[test]
     fn empty_selection_and_null_keys_follow_sqlite_counts() {

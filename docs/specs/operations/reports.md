@@ -908,7 +908,7 @@ NULL and include zero. Without grouping, an empty sample returns one row of zero
 items linked to two Works, distinct counts of item ID and Work ID return
 3 and 2. Counting present Work IDs returns 3. No joins are introduced.
 
-For either count, **Group by** selects zero or more distinct fields from the
+For any summary, **Group by** selects zero or more distinct fields from the
 same catalog source, independently of the fields to count. Add, move and
 remove keys by keyboard. For example, group by owning branch and withdrawal
 flag and count distinct item IDs and Work IDs. Each combination gets its
@@ -924,15 +924,27 @@ notice for additional groups. Returning to Rows clears grouping in the
 same undo step. Omit `group_by` without keys. Keep the original field name
 for one key and use an ordered array for several keys.
 
-For block conversion use `COUNT(field)` or `COUNT(DISTINCT field)` uniformly.
-Ungrouped counts have no ordering. Grouped projections start with bare
+For holdings, **Sum**, **Average**, **Minimum** and **Maximum** apply to
+Item and withdrawn Item counts per Work or Instance, and Instance counts
+per Work. Keep selected quantities or select the first available quantity
+if none were selected. Undo restores the previous projection. Identifiers,
+flags and positions can group results but cannot be measured this way.
+Count zero holdings as zero. Ignore NULL operands. For an empty selection,
+return NULL for each numeric measure without grouping and no grouped rows.
+Average divides the sum by the number of non-NULL observations across all
+pages. Refuse integer sum overflow. A full calculation and its downloads
+use the same source grain, filters and limits as full counts.
+
+Use one operation throughout the projection. Blocks support `COUNT(field)`,
+`COUNT(DISTINCT field)` and, on quantities, `SUM`, `AVG`, `MIN` and `MAX`.
+Ungrouped summaries have no ordering. Grouped projections start with bare
 fields that must match GROUP BY and ascending ORDER BY in order and length.
 Aliases, mixed measures, `COUNT(*)` and HAVING stay in SQL.
 Saving, revision transfer and
 preview downloads preserve the operation or its result.
 
-**Count across the full collection** is a separate action for
-inventory and bibliographic count blocks. Apply the same filters to one
+**Calculate across the full collection** is a separate action for
+inventory and bibliographic summary blocks. Apply the same filters to one
 read snapshot and keep the same grouping and measures across pages.
 Show the number of matching source rows. Never add per-page distinct counts.
 A Work repeated across a page boundary counts once per applicable group.
@@ -944,8 +956,8 @@ and its downloads still use the sample. Browsing, the distribution chart
 and full detail downloads require Rows. Scoped branch and fund sources
 and free SQL cannot request this action.
 
-With Report export permission, **Export full collection counts** offers
-CSV, TSV and JSON for the same count blocks. Each request computes a new
+With Report export permission, **Export full collection summary** offers
+CSV, TSV and JSON for the same summary blocks. Each request computes a new
 snapshot with the submitted filters. Changes since the on-screen count can
 change the totals. Recheck permission before sending the file. Return no
 attachment on refusal. Files use `<source>-full-summary.<extension>`.

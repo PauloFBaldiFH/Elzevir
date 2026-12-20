@@ -22,7 +22,17 @@
     <label class="call-choice" hidden>{{ t.get("call-choose") }}<select></select></label>
     <button type="button" data-grid="generate" aria-keyshortcuts="Alt+G">{{ t.get("call-generate") }} (Alt+G)</button>
     <button type="button" data-grid="generate-empty">{{ t.get("call-fill") }}</button>
-    <div class="call-result" hidden>
+    <div class="call-result" hidden
+      data-branch="{{ t.get("shelf-branch") }}"
+      data-collection="{{ t.get("shelf-collection") }}"
+      data-library="{{ t.get("shelf-library") }}"
+      data-off="{{ t.get("shelf-off") }}"
+      data-location="{{ t.get("shelf-location") }}"
+      data-failed="{{ t.get("shelf-failed") }}"
+      data-agent="{{ t.get("shelf-agent") }}"
+      data-work="{{ t.get("shelf-work") }}"
+      data-instance="{{ t.get("shelf-instance") }}"
+      data-count="{{ t.get("shelf-count") }}">
       <output aria-live="polite"></output>
       <button type="button" data-grid="apply-number">{{ t.get("call-apply") }}</button>
       <button type="button" data-grid="cancel-number">{{ t.get("call-cancel") }}</button>

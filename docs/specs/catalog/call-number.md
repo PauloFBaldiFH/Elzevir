@@ -146,3 +146,26 @@ preview when any row has no matching profile. Where a classification needs a
 choice in automatic mode, ask for explicit profile selection to avoid sharing
 the choice across schemes. A change to home branch or collection invalidates
 an outstanding preview. Applying suggestions and saving remain separate actions.
+
+## 7. Review shared call numbers
+
+Each profile chooses the comparison area: home branch (default), same collection
+in that branch, whole library, or off. An unassigned collection compares with
+other unassigned items in that branch. A missing home branch makes a local check
+incomplete. Always state when a check was disabled or could not run.
+
+Check generated values against saved, non-withdrawn Items during preview. A copy
+of the same Instance may share its call number. This includes other rows of the
+same draft. Report distinct other Instances and distinguish these cases:
+
+- Same Work, different Instance. Check edition, year and volume.
+- Different Works sharing a primary agent record. Check the title mark.
+- Other Works. Check classification and the authorized entry, including possible
+  homonyms. Shared headings do not establish personal identity.
+
+Show a count and one example for each category with the Instance identifier,
+title and edition. Compare case-insensitively for ASCII and ignore surrounding
+spaces. Preserve internal punctuation, spaces and leading zeroes. Use an indexed
+lookup and reuse identical requests in a batch. These warnings describe a read
+snapshot. They do not reserve a number, impose uniqueness, manufacture suffixes
+or change existing Items. Manual edits after preview are outside the check.

@@ -398,6 +398,16 @@ impl ItemGridSource for ElzevirStore {
             .map_err(|e: rusqlite::Error| CatalogReadError(e.to_string()))
     }
 
+    fn shelf_matches(
+        &self,
+        instance: InstanceId,
+        probes: &[elzevir_app::call_number::ShelfProbe],
+    ) -> Result<Vec<Vec<elzevir_app::call_number::ShelfMatch>>, CatalogReadError> {
+        self.readers()
+            .read(|c| crate::shelf::matches(c, instance, probes))
+            .map_err(|e| CatalogReadError(e.to_string()))
+    }
+
     fn grid_items(&self, instance: InstanceId) -> Result<Vec<GridItem>, CatalogReadError> {
         self.readers()
             .read(|c| {
