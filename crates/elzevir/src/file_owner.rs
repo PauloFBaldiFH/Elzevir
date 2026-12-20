@@ -84,6 +84,100 @@ pub(crate) fn private_tree(_path: &Path, _reference: &Path) -> Result<(), String
     Ok(())
 }
 
+/// Whom a restored file belongs to when it replaces nothing: the institution's
+/// database, whose owner runs the institution, or else the institution folder.
+///
+/// The folder alone is not enough: an administrator may own it while the service
+/// account owns what is inside, and an elevated restore must not hand new files,
+/// such as the rebuilt search index, to the administrator.
+pub(crate) fn institution_owner(directory: &Path) -> std::path::PathBuf {
+    let database = directory.join("elzevir.db");
+    if database.is_file() {
+        database
+    } else {
+        directory.to_path_buf()
+    }
+}
+
+/// The grants a replaced file had, kept so its replacement receives them.
+///
+/// Only Windows needs this: a moved file keeps its own DACL there, while on Unix
+/// [`private_tree`] and [`configuration`] already gave the staged file its owner and mode.
+pub(crate) struct KeptAccess {
+    #[cfg(windows)]
+    saved: Option<std::path::PathBuf>,
+}
+
+impl KeptAccess {
+    /// Nothing kept: the published path takes what its folder hands down.
+    pub(crate) fn inherited() -> Self {
+        Self {
+            #[cfg(windows)]
+            saved: None,
+        }
+    }
+}
+
+/// Saves the grants of `target`, an explicitly granted file outside the institution
+/// folder (the server configuration), into `scratch`, an operator-private folder.
+#[cfg_attr(
+    not(windows),
+    expect(
+        clippy::unnecessary_wraps,
+        reason = "Windows runs icacls, which can fail"
+    )
+)]
+pub(crate) fn keep_access(target: &Path, scratch: &Path) -> Result<KeptAccess, String> {
+    #[cfg(windows)]
+    {
+        if !target.is_file() {
+            return Ok(KeptAccess::inherited());
+        }
+        let file = scratch.join("replaced-access");
+        windows_acl::save(target, &file, &icacls()?, &crate::process_runner::Native)?;
+        Ok(KeptAccess { saved: Some(file) })
+    }
+    #[cfg(not(windows))]
+    {
+        // Only Windows keeps a moved file's own grants; see `KeptAccess`.
+        let _ = (target, scratch);
+        Ok(KeptAccess::inherited())
+    }
+}
+
+/// Gives a file or folder just moved into place the access it must have there:
+/// the grants of the file it replaced when they were kept, otherwise what its
+/// new folder hands down. Windows only; see [`KeptAccess`].
+#[cfg_attr(
+    not(windows),
+    expect(
+        clippy::unnecessary_wraps,
+        reason = "Windows runs icacls, which can fail"
+    )
+)]
+pub(crate) fn published(path: &Path, kept: KeptAccess) -> Result<(), String> {
+    #[cfg(windows)]
+    {
+        let program = icacls()?;
+        let runner = crate::process_runner::Native;
+        match kept.saved {
+            Some(file) => windows_acl::restore(
+                path.parent().ok_or("restored file needs a folder")?,
+                &file,
+                &program,
+                &runner,
+            ),
+            None => windows_acl::inherit(path, path.is_dir(), &program, &runner),
+        }
+    }
+    #[cfg(not(windows))]
+    {
+        // Only Windows keeps a moved file's own grants; see `KeptAccess`.
+        let _ = (path, kept);
+        Ok(())
+    }
+}
+
 /// Retains an existing configuration's group-read grant for a separate service account.
 pub(crate) fn configuration(path: &Path, reference: &Path) -> Result<(), String> {
     private_tree(path, reference)?;
@@ -200,6 +294,16 @@ pub(crate) fn program(path: &Path, reference: &Path, service: &str) -> Result<()
 #[cfg(all(test, unix))]
 mod tests {
     use super::*;
+    #[test]
+    fn new_restored_files_belong_to_whoever_owns_the_database() {
+        let directory = tempfile::tempdir().unwrap();
+        assert_eq!(institution_owner(directory.path()), directory.path());
+        std::fs::write(directory.path().join("elzevir.db"), "fictional").unwrap();
+        assert_eq!(
+            institution_owner(directory.path()),
+            directory.path().join("elzevir.db")
+        );
+    }
     #[test]
     fn restored_root_owned_configs_keep_their_service_group_read_grant() {
         use std::os::unix::fs::PermissionsExt;

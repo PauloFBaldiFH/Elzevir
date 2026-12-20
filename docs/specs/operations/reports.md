@@ -451,6 +451,15 @@ integers and are zero when there are no matching descendants.
 - `withdrawn_count` counts the subset whose withdrawal flag is nonzero.
 - `has_items` is 1 when `item_count` is positive and 0 otherwise.
 
+**Work holdings summary** opens an editable By column report on the same
+source. In order, show the number of Works, total Instances, total Items,
+withdrawn Items, mean Items per Work and maximum Items on one Work.
+Include Works without Instances or Items in the denominator. Withdrawn
+Items are already included in the Item total. With no matching Works the
+count is zero and the other five measures are NULL. Opening the template
+requires Studio access alone and neither runs nor saves a report. The
+existing preview and full summary controls keep their scopes and grants.
+
 For example, compare Works with and without Items in the preview sample.
 
 ```sql

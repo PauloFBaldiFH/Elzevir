@@ -46,7 +46,7 @@ exclude a later field from all alternatives.
 
 Immediately after the first value, accept one or more additional quoted
 values joined by a bare `or` or `ou`. Each inherits the first field
-and its mode, including exact, phrase or starts with. Each consumes one
+and its mode, including approximate, exact, phrase or starts with. Each consumes one
 of the eight public rows. In the preview and the OPAC, show every
 alternative in order with its own localized OR label. Use the ordinary
 [advanced search](advanced-search.md) order of operations. Apply all
@@ -117,6 +117,36 @@ Only the title row changes. Exact matching uses the catalog's comparison
 without case, accents or punctuation. Its title values include series.
 Refuse repeated titles across modes, incomplete markers, unsupported modes
 and title modifiers on other fields. Never substitute an all-words search.
+
+## Uncertain spelling (IA7m)
+
+For example, `approximate title "Jardin" exact author "Vale, Ana"` can
+find *Jardim de inverno* while keeping the contributor comparison exact.
+Use the existing [advanced search](advanced-search.md) approximate mode
+only for explicitly marked rows.
+
+| Field | English | Brazilian Portuguese |
+| --- | --- | --- |
+| Title | `approximate title`, `with approximate title` | `título aproximado`, `com título aproximado` |
+| Contributor | `approximate author`, `approximate contributor` | `autor aproximado`, `colaborador aproximado` |
+| Subject | `approximate subject` | `assunto aproximado` |
+
+Accept `titulo` without the accent too. Preserve the original spelling
+in the preview and public form. Show the localized mode on each affected
+row, including a first-field alternative or an explicit exclusion.
+Other rows, year bounds and public visibility keep their ordinary rules.
+
+The catalog compares indexed words. It allows no typing error up to
+three characters, one from four to seven and two from eight. The
+operator sees possible matches. A match cannot establish an identity
+or correct a record. No automatic retry, rewriting or model call.
+
+Reject a request if any approximate row contains an alphanumeric run
+of 40 or more UTF-8 bytes. The public analyzer skips such tokens, which
+could lose part of a condition. Check alternatives too. Refuse mixed
+modes on one field, unsupported fields and incomplete markers with 422
+and no partial link. Literal words inside quotes never select a mode.
+Remembered words still require whole-word evidence.
 
 ## Exact names, subjects and publication values (IA7k)
 

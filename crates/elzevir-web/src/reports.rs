@@ -24,6 +24,12 @@ use crate::staff::current_session;
 use crate::{AppState, render};
 use elzevir_app::staff::{Permission, StaffAccount};
 
+/// Whether the operator may read the circulation reports, as `circulation_access` checks
+/// it; the stored account is read again on the page.
+pub(crate) fn reads_circulation(state: &AppState, session: &ActiveSession) -> bool {
+    state.reports.is_some() && session.identity.can(Permission::Circulation)
+}
+
 /// Query string of `/equipe/relatorios`.
 #[derive(Debug, Default, Deserialize)]
 #[serde(default)]

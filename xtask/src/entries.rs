@@ -20,11 +20,6 @@ use crate::screens;
 /// The web crate's sources.
 const WEB_SOURCES: &str = "crates/elzevir-web/src";
 
-/// Staff routes that answer `GET` and are not declared yet: W1-5a's second pull request
-/// declares them and deletes this file. A route listed here must exist and must not be
-/// declared, so the list can only shrink.
-const UNDECLARED: &str = "tools/entries-undeclared.txt";
-
 /// The Fluent files whose keys the registry names, English first.
 const FLUENT: [&str; 2] = [
     "crates/elzevir-web-templates/locales/en/main.ftl",
@@ -36,13 +31,7 @@ pub(crate) fn run(root: &Path) -> Result<(), String> {
     let json = serde_json::from_str(&json).map_err(|e| format!("{}: {e}", screens::JSON))?;
     let registry = screens::read(&json)?;
     let routes = staff_page_routes(&root.join(WEB_SOURCES))?;
-    let undeclared = read(&root.join(UNDECLARED))?;
-    let undeclared: BTreeSet<&str> = undeclared
-        .lines()
-        .map(str::trim)
-        .filter(|line| !line.is_empty() && !line.starts_with('#'))
-        .collect();
-    let mut errors = compare(&registry, &routes, &undeclared);
+    let mut errors = compare(&registry, &routes);
     for path in FLUENT {
         let source = read(&root.join(path))?;
         let keys = fluent_keys(&source);
@@ -56,10 +45,10 @@ pub(crate) fn run(root: &Path) -> Result<(), String> {
     }
     if errors.is_empty() {
         println!(
-            "check-entries: {} screens declared, {} staff page routes, {} still undeclared",
+            "check-entries: {} screens and {} support routes declared, {} staff page routes",
             registry.screens.len(),
-            routes.len(),
-            undeclared.len()
+            registry.support.len(),
+            routes.len()
         );
         Ok(())
     } else {
@@ -72,50 +61,51 @@ fn read(path: &Path) -> Result<String, String> {
 }
 
 /// The disagreements between the registry, the router's staff page routes (with the file
-/// that declares each) and the list of routes not declared yet.
-fn compare(
-    registry: &screens::Registry,
-    routes: &BTreeMap<String, String>,
-    undeclared: &BTreeSet<&str>,
-) -> Vec<String> {
+/// that declares each): a route without an entry, or an entry without a route.
+fn compare(registry: &screens::Registry, routes: &BTreeMap<String, String>) -> Vec<String> {
     let mut errors = Vec::new();
+    let entries: Vec<&String> = registry
+        .screens
+        .iter()
+        .map(|screen| &screen.route)
+        .chain(registry.support.iter().map(|support| &support.route))
+        .collect();
     for (route, file) in routes {
-        let declared = registry
-            .screens
+        let declared = entries
             .iter()
-            .map(|screen| &screen.route)
-            .chain(registry.support.iter().map(|support| &support.route))
-            .any(|declared| instantiates(route, declared));
-        let waiting = undeclared.contains(route.as_str());
-        if declared && waiting {
-            errors.push(format!("{route} is declared; remove it from {UNDECLARED}"));
-        } else if !declared && !waiting {
+            .any(|declared| closest_route(routes, declared) == Some(route));
+        if !declared {
             errors.push(format!(
                 "{route} ({file}) answers GET and has no entry in {}",
                 screens::JSON
             ));
         }
     }
-    let declared = registry
-        .screens
-        .iter()
-        .map(|screen| &screen.route)
-        .chain(registry.support.iter().map(|support| &support.route));
-    for declared in declared {
-        if !routes.keys().any(|route| instantiates(route, declared)) {
+    for declared in entries {
+        if closest_route(routes, declared).is_none() {
             errors.push(format!(
                 "{}: the screen {declared} has no GET route in {WEB_SOURCES}",
                 screens::JSON
             ));
         }
     }
-
-    for route in undeclared {
-        if !routes.contains_key(*route) {
-            errors.push(format!("{UNDECLARED}: {route} is not a GET route"));
-        }
-    }
     errors
+}
+
+/// The router's route that a registry entry names: the route itself, or else the route
+/// with the most written-out segments that the entry fills in. A screen such as
+/// `/equipe/leitores/novo` is its own route, so it does not also declare
+/// `/equipe/leitores/{id}`.
+fn closest_route<'a>(routes: &'a BTreeMap<String, String>, declared: &str) -> Option<&'a String> {
+    routes
+        .keys()
+        .filter(|route| instantiates(route, declared))
+        .max_by_key(|route| {
+            route
+                .split('/')
+                .filter(|segment| !segment.starts_with('{'))
+                .count()
+        })
 }
 
 /// Whether `address` is `route`, or `route` with its `{…}` segments filled in: a screen may be
@@ -524,30 +514,21 @@ mod tests {
             "/equipe/listas",
             "/equipe/periodicos/vencimentos",
         ];
-        assert!(compare(&registry(&all), &found, &BTreeSet::new()).is_empty());
+        assert!(compare(&registry(&all), &found).is_empty());
 
         // A new page without an entry.
         let orphan = routes(&ROUTER.replace(
             r#".route("/search""#,
             r#".route("/equipe/orfa", get(orphan)).route("/search""#,
         ));
-        let errors = compare(&registry(&all), &orphan, &BTreeSet::new());
+        let errors = compare(&registry(&all), &orphan);
         assert_eq!(errors.len(), 1, "{errors:?}");
         assert!(errors[0].starts_with("/equipe/orfa (lib.rs) answers GET and has no entry"));
 
         // An entry whose screen the router does not have.
-        let errors = compare(
-            &registry(&[&all[..], &["/equipe/nada"]].concat()),
-            &found,
-            &BTreeSet::new(),
-        );
+        let errors = compare(&registry(&[&all[..], &["/equipe/nada"]].concat()), &found);
         assert_eq!(errors.len(), 1, "{errors:?}");
         assert!(errors[0].contains("/equipe/nada has no GET route"));
-
-        // The list of routes waiting for an entry can only shrink.
-        let waiting = BTreeSet::from(["/equipe/listas", "/equipe/sumiu"]);
-        let errors = compare(&registry(&all), &found, &waiting);
-        assert_eq!(errors.len(), 2, "{errors:?}");
     }
 
     #[test]
@@ -569,6 +550,31 @@ mod tests {
             "/equipe/importar/leitores",
             "/equipe/importar/{classe}"
         ));
+    }
+
+    #[test]
+    fn a_screen_of_its_own_route_does_not_declare_the_route_with_a_parameter() {
+        let found: BTreeMap<String, String> = [
+            "/equipe/leitores/novo",
+            "/equipe/leitores/{id}",
+            "/equipe/importar/{classe}",
+        ]
+        .into_iter()
+        .map(|route| (route.to_owned(), "lib.rs".to_owned()))
+        .collect();
+        // `novo` is its own route; the record still needs an entry.
+        let errors = compare(
+            &registry(&["/equipe/leitores/novo", "/equipe/importar/leitores"]),
+            &found,
+        );
+        assert_eq!(errors.len(), 1, "{errors:?}");
+        assert!(errors[0].starts_with("/equipe/leitores/{id} (lib.rs) answers GET"));
+        let all = registry(&[
+            "/equipe/leitores/novo",
+            "/equipe/leitores/{id}",
+            "/equipe/importar/leitores",
+        ]);
+        assert!(compare(&all, &found).is_empty());
     }
 
     #[test]

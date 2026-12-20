@@ -178,6 +178,7 @@ export async function checkGuidance(page, base, signOut) {
   // The label and the selected public mode must agree, even on a later row.
   for (const [prefix, mode] of [
     ["com título exato", "exact"],
+    ["com título aproximado", "approximate"],
     ["whose title starts with", "start"],
     ["com título que contém a frase", "phrase"],
   ]) {
@@ -195,6 +196,23 @@ export async function checkGuidance(page, base, signOut) {
     await catalog.close();
   }
   await submit(filters, 'titled "Wind" titled exactly "North Wind"', 422);
+  await status.filter({ hasText: await form.getAttribute("data-unsupported") }).waitFor();
+  assert.equal(await form.locator("a[href], li").count(), 0);
+  // A possible misspelling stays editable. Only its own field uses the approximate mode.
+  await submit(filters, 'autor aproximado “Machdo &m=exact” assunto exato “Botânica”', 200);
+  await preview.waitFor();
+  const [spellings] = await Promise.all([page.waitForEvent("popup"), preview.press("Enter")]);
+  const spellingForm = spellings.locator("#advanced-form");
+  await spellingForm.waitFor();
+  for (const [name, value] of Object.entries({
+    in: "author", q: "Machdo &m=exact", m: "approximate", in2: "subject", m2: "exact", q2: "Botânica",
+  })) {
+    assert.equal(await spellingForm.locator("[name=" + name + "]").inputValue(), value);
+  }
+  const approximate = await spellingForm.locator("[name=m] option:checked").textContent();
+  assert.ok(approximate && (await status.locator("li").first().innerText()).includes(approximate));
+  await spellings.close();
+  await submit(filters, 'by "Mira" approximate subject "Sea ' + "é".repeat(20) + '"', 422);
   await status.filter({ hasText: await form.getAttribute("data-unsupported") }).waitFor();
   assert.equal(await form.locator("a[href], li").count(), 0);
   // The same field and mode apply to both choices. A later author constrains both.

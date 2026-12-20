@@ -231,14 +231,7 @@ fn dispatch(backend: &(impl Backend + ?Sized), action: Action) -> Result<(), Str
                 );
             } else {
                 require_operator()?;
-                let _program_lock = crate::installation::lock(&plan.executable)?;
-                crate::installation::claim(
-                    &plan.executable,
-                    &plan.data_dir,
-                    &plan.config,
-                    &plan.name,
-                )?;
-                backend.install(&plan)?;
+                install(backend, &plan)?;
                 println!(
                     "elzevir: service installed and enabled; start it after checking account permissions"
                 );
@@ -268,6 +261,23 @@ fn dispatch(backend: &(impl Backend + ?Sized), action: Action) -> Result<(), Str
         Action::Stop(target) => control(backend, "stop", &target)?,
         Action::Restart(target) => control(backend, "restart", &target)?,
         Action::Uninstall(target) => control(backend, "uninstall", &target)?,
+    }
+    Ok(())
+}
+
+/// Binds the program to the institution, then registers the service; a failed
+/// registration takes back a binding this attempt wrote.
+fn install(backend: &(impl Backend + ?Sized), plan: &Plan) -> Result<(), String> {
+    let _program_lock = crate::installation::lock(&plan.executable)?;
+    let claimed =
+        crate::installation::claim(&plan.executable, &plan.data_dir, &plan.config, &plan.name)?;
+    if let Err(refusal) = backend.install(plan) {
+        // A binding left behind would tie the program to a service that does not
+        // exist and refuse the corrected retry as "another institution".
+        if claimed == crate::installation::Claim::New {
+            crate::installation::release(&plan.executable, &plan.name)?;
+        }
+        return Err(refusal);
     }
     Ok(())
 }
@@ -366,5 +376,105 @@ pub(crate) fn require_operator() -> Result<(), String> {
     #[cfg(not(any(target_os = "linux", windows)))]
     {
         Err("Cloudflare account management unavailable on this platform".to_owned())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::cell::Cell;
+
+    struct Registration {
+        refuse: bool,
+        attempts: Cell<u8>,
+    }
+    impl Backend for Registration {
+        fn install(&self, _plan: &Plan) -> Result<(), String> {
+            self.attempts.set(self.attempts.get() + 1);
+            if self.refuse {
+                Err("system services need permanent paths outside /home and /root".to_owned())
+            } else {
+                Ok(())
+            }
+        }
+        fn action(&self, _action: &str, _name: &str) -> Result<(), String> {
+            Ok(())
+        }
+        fn status(&self, _name: &str) -> Result<serde_json::Value, String> {
+            Ok(serde_json::Value::Null)
+        }
+    }
+    fn plan(root: &Path, config: &str) -> Plan {
+        let data_dir = root.join("data");
+        std::fs::create_dir_all(&data_dir).unwrap();
+        let config = root.join(config);
+        std::fs::write(&config, b"fictional config").unwrap();
+        let executable = root.join("program").join("elzevir");
+        std::fs::create_dir_all(executable.parent().unwrap()).unwrap();
+        std::fs::write(&executable, b"fictional executable").unwrap();
+        Plan {
+            role: Role::Server,
+            schema: 1,
+            platform: "test",
+            action: "install",
+            name: "elzevir-ensaio".to_owned(),
+            executable,
+            config,
+            data_dir,
+            account: "elzevir".to_owned(),
+            privileged_port: false,
+            unit: None,
+        }
+    }
+
+    #[test]
+    fn a_refused_registration_leaves_no_binding_and_the_corrected_retry_installs() {
+        let root = tempfile::tempdir().unwrap();
+        let first = plan(root.path(), "first.toml");
+        let refusing = Registration {
+            refuse: true,
+            attempts: Cell::new(0),
+        };
+        assert!(
+            install(&refusing, &first)
+                .unwrap_err()
+                .contains("outside /home")
+        );
+        let record = crate::installation::record_path(&first.executable).unwrap();
+        assert!(!record.exists());
+
+        // The retry names another configuration; before, the stale binding refused it.
+        let corrected = plan(root.path(), "corrected.toml");
+        let accepting = Registration {
+            refuse: false,
+            attempts: Cell::new(0),
+        };
+        install(&accepting, &corrected).unwrap();
+        assert!(record.exists());
+        assert_eq!(accepting.attempts.get(), 1);
+    }
+
+    #[test]
+    fn a_refused_reinstallation_keeps_the_binding_it_found() {
+        let root = tempfile::tempdir().unwrap();
+        let plan = plan(root.path(), "server.toml");
+        install(
+            &Registration {
+                refuse: false,
+                attempts: Cell::new(0),
+            },
+            &plan,
+        )
+        .unwrap();
+        let refusing = Registration {
+            refuse: true,
+            attempts: Cell::new(0),
+        };
+        assert!(install(&refusing, &plan).is_err());
+        assert!(
+            crate::installation::record_path(&plan.executable)
+                .unwrap()
+                .exists()
+        );
     }
 }
