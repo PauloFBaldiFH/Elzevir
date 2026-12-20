@@ -32,7 +32,7 @@ try {
   assert.equal(await page.locator("[data-presence]").count(), 0);
   const newReport = page.getByRole("link", {name:"New report / My reports"});
   const findColumn = page.getByRole("searchbox", {name:"Find a column", exact:true});
-  const beforeSearch = await definition.inputValue();
+  const beforeColumnSearch = await definition.inputValue();
   await findColumn.fill("BRANCH hólding");
   assert.ok(await page.locator("#column-withdrawn").isHidden());
   assert.ok(await page.locator("#column-item_id").isVisible());
@@ -50,7 +50,7 @@ try {
   await page.locator("#studio-undo").press("Enter");
   await findColumn.press("Escape");
   assert.ok(await page.locator("#column-withdrawn").isVisible());
-  assert.equal(await definition.inputValue(), beforeSearch);
+  assert.equal(await definition.inputValue(), beforeColumnSearch);
   const templates = page.getByText("Report templates", {exact:true});
   for (const [name, source, key, scope, flag, category] of [
     ["Hubs without Works", "hubs_v1", "hub_id", "full_hubs", "has_works", "Without Works"],

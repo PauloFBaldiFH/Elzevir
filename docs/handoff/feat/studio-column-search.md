@@ -6,3 +6,4 @@
 - Decisions. Search is transient and uses only the current dictionary.
 - Dead ends. None.
 - How to check. Run the Report Studio browser journey.
+- Red. Chromium in pt-BR found zero matching search boxes. Added English keyboard and projection checks in 7584393b9 and fixed a duplicate test variable.
