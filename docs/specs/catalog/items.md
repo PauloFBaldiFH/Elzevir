@@ -63,6 +63,15 @@ Deferred: in-grid filtering and sorting, rendering only visible rows (item 27), 
 28. The grid is a *Web Component* (`<elz-item-grid>`) in dependency-free JavaScript, in the same module as the listing.
 29. **Display names in place of codes.** Branch, location, collection, and circulation policy are stored by registry ID. Every screen displays names (`branches.name`, `sublocations.name`, `collections.name`, `circulation_policies.name`): the grid, listing badges, field sheet, and OPAC. In the grid, the cell shows the name and stores the ID, which the batch sends. The location and collection list shows "branch · name." Names come from Koha and are edited in a dedicated screen (next task). Since the OPAC caches pages by record version, renaming a code will need to invalidate those pages.
 
+### Batch values and refusals in text (evolution roadmap item W1-21)
+
+30. **Values for the whole batch.** Above the grid, beside "+N rows", a select for each column that chooses from a list (home branch, current branch, location, collection, circulation policy) gives the value once for the whole batch. Each new row starts with the batch values, and the row above gives only what the batch leaves on "as the row above". Changing a batch value fills that column in every row not yet saved; saved Items are not changed from here (changing many saved Items is [batch editing](batch.md)).
+31. A batch value starts, in this order: with the only name of the list, for the home branch and the policy, when the library has exactly one, so a library with one branch and one policy is never asked; with the value chosen last in this browser tab; empty otherwise. Location and collection never start alone, because leaving them empty is a valid choice, and they offer only the places of the batch's home branch.
+32. Opening the grid of an Instance from an acquisitions receipt, with the order line's values, is left to the receiving item (Pass 3, S-BLK-06, fourth source); the grid does not invent it.
+33. A refused cell says why, in text: the message under the grid lists every refusal as "Row 3, Home branch: This column cannot be empty.", and the refused cell under the focus repeats its own line, which a screen reader reads with the cell (`aria-describedby`).
+34. A refusal never loses what was typed: every row stays as it was, with its marks, so fixing the refused cell and saving again sends the whole batch, the rows before and after it included.
+35. Measured by the Pass 3 script (six Items scanned into an Instance with none, in a library with one branch and one policy): 35 keys besides the scans before this item, `Ctrl+Enter` alone after it (`e2e/item-grid-batch.mjs`).
+
 ## 2. Origin in Koha
 
 - Adding and editing items: `cataloguing/additem.pl` (`C4::Items::AddItemFromMarc`, `ModItemFromMarc`; `Koha::Item->store`).
@@ -74,4 +83,4 @@ Deferred: in-grid filtering and sorting, rendering only visible rows (item 27), 
 
 `livre`: the grid is interface. Required parity remains MARC export (`952`), which item 16 preserves. Intentional difference: Koha saves one item at a time. Elzevir saves the whole batch or nothing.
 
-Tests: `crates/elzevir-app/src/items.rs` (validation), `crates/elzevir-store/tests/items.rs` (command, atomicity, barcode swap, version, export), and `crates/elzevir-web/tests/staff_catalog.rs` (routes).
+Tests: `e2e/item-grid-batch.mjs` (batch values, refusals in text, the key count), `crates/elzevir-app/src/items.rs` (validation), `crates/elzevir-store/tests/items.rs` (command, atomicity, barcode swap, version, export), and `crates/elzevir-web/tests/staff_catalog.rs` (routes).

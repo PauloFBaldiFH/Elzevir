@@ -375,7 +375,7 @@
     if (focus) {
       const target = document.getElementById(focus);
       if (target?.matches("[data-apply-operator]:disabled")) search.focus();
-      else if (target?.closest(".studio-column[hidden]")) columnSearch.focus();
+      else if (target?.matches("#studio-columns select:disabled") || target?.closest(".studio-column[hidden]")) columnSearch.focus();
       else target?.focus();
     }
   }

@@ -1304,8 +1304,19 @@ try {
   const lastControls = page.locator(".studio-column").filter({has:measureAt(2)}).locator("button");
   await lastControls.first().press("Enter");
   assert.equal(await measureAt(1).inputValue(), "max.item_count");
+  // The remaining measure already uses the only match, so Add measure cannot take focus.
+  await findColumn.fill("max.item_count");
+  await lastControls.last().press("Enter");
+  assert.ok(await measureAt(2).isDisabled());
+  assert.ok(await findColumn.evaluate(el => el === document.activeElement));
+  assert.equal(await findColumn.inputValue(), "max.item_count");
+  await page.keyboard.press("Escape");
+  assert.ok(await measureAt(2).isEnabled());
+  await page.locator("#studio-undo").press("Enter");
+  assert.equal(await measureAt(2).inputValue(), "avg.item_count");
   await lastControls.last().press("Enter");
   assert.equal(await measureAt(2).inputValue(), "");
+  assert.ok(await measureAt(2).evaluate(el => el === document.activeElement));
   for (let i = 0; i < 2; ++i) await page.locator("#studio-undo").press("Enter");
   assert.deepEqual(JSON.parse(await definition.inputValue()), mixed);
   await page.locator('button[value="to_sql"]').press("Enter");
@@ -1413,6 +1424,30 @@ try {
       assert.deepEqual(await summaryCells(), both.map(([home,holding,...values]) => [
         home + " · " + branchNames.get(home), holding + " · " + branchNames.get(holding), ...values.map(String),
       ]));
+    }
+  }
+  // The same numeric code has a different label in each catalog vocabulary.
+  for (const [template,field,labels] of [
+    ["agents","agent_kind",["person","organization","meeting","family"]],
+    ["subjects","subject_kind",["topic","place","person","title","genre/form","period","organization","meeting","family"]],
+    ["instance_identifiers","identifier_kind",["ISBN","ISSN","LCCN","EAN","control number","DOI","ISMN","OCLC number"]],
+    ["work_relations","relation_kind",["translation of","adaptation of","part of","supplement to","continuation of"]],
+  ]) {
+    await page.goto(studio + "/modelo?template=" + template);
+    await output.selectOption("present");
+    await grouping.selectOption(field);
+    for (const [screen,format] of [["html","json"],["summary","summary_json"]]) {
+      await page.locator('button[value="' + screen + '"]').press("Enter");
+      await page.waitForSelector("#preview-title");
+      const file = page.waitForEvent("download");
+      await page.locator('button[value="' + format + '"]').press("Enter");
+      const data = JSON.parse(await readFile(await (await file).path(), "utf8"));
+      assert.equal(data.columns[0], field);
+      assert.deepEqual(await summaryCells(), data.rows.map(([code,...counts]) => {
+        assert.equal(typeof code, "number");
+        const label = labels[code - 1];
+        return [label ? code + " · " + label : String(code), ...counts.map(String)];
+      }));
     }
   }
   assert.deepEqual(errors, []);

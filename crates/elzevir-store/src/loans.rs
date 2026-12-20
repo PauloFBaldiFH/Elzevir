@@ -13,6 +13,7 @@ use elzevir_domain::circulation::{checkout_due, on_site_due};
 use elzevir_domain::circulation_rules::{CirculationRule, RuleScopeKey};
 use elzevir_domain::hold::{HoldItem, HoldMatch};
 use elzevir_domain::patron::{PatronCategoryId, PatronId};
+use elzevir_domain::policy::CirculationPolicy;
 use jiff::civil::Date;
 use rusqlite::{Connection, OptionalExtension, params};
 
@@ -180,7 +181,7 @@ fn record_loan(
     (item, rules_branch): (i64, BranchId),
     request: &CheckoutRequest,
     due: &impl std::fmt::Display,
-    auto_renew: bool,
+    (auto_renew, policy): (bool, &CirculationPolicy),
 ) -> rusqlite::Result<LoanId> {
     connection.execute(
         "INSERT INTO loans (item_id, patron_id, branch_id, issued_at, due, on_site, auto_renew)
@@ -227,7 +228,7 @@ fn record_loan(
             checkin: false,
         };
         let rules = read_rules(connection)?;
-        crate::lost_found::found(connection, &rules, item, place, &request.at)?;
+        crate::lost_found::found(connection, &rules, item, place, (&request.at, policy))?;
     }
     Ok(loan)
 }
@@ -238,7 +239,11 @@ fn record_loan(
 /// patron's category and the Item's policy; the calendar is that branch's.
 ///
 /// Koha: `C4::Circulation::CanBookBeIssued` and `C4::Circulation::AddIssue`.
-pub(crate) fn checkout(connection: &Connection, request: &CheckoutRequest) -> Applied {
+pub(crate) fn checkout(
+    connection: &Connection,
+    request: &CheckoutRequest,
+    policy: &CirculationPolicy,
+) -> Applied {
     let barcode = checked_barcode(&request.barcode)
         .ok_or_else(|| refused(CheckoutRefusal::UnknownBarcode))?;
     let mut item = find_item(connection, barcode)
@@ -280,7 +285,7 @@ pub(crate) fn checkout(connection: &Connection, request: &CheckoutRequest) -> Ap
             too_many: too_many(&rules, &query, &loans),
             held_for_another: held_for_another(answered, request.patron),
         },
-        &crate::policy::circulation_policy().checkout(),
+        &policy.checkout(),
     );
     if !check.impossible.is_empty() {
         return Err(refused(CheckoutRefusal::Impossible(check.impossible)));
@@ -303,7 +308,7 @@ pub(crate) fn checkout(connection: &Connection, request: &CheckoutRequest) -> Ap
     } else {
         checkout_due(
             &request.at,
-            &crate::policy::circulation_policy().due_date(&rule, &calendar, Some(expires)),
+            &policy.due_date(&rule, &calendar, Some(expires)),
         )
     }
     .map_err(|_| refused(CheckoutRefusal::NoDueDate))?;
@@ -313,7 +318,7 @@ pub(crate) fn checkout(connection: &Connection, request: &CheckoutRequest) -> Ap
         (item.id, item.holding_branch),
         request,
         &due,
-        auto_renew,
+        (auto_renew, policy),
     )
     .map_err(storage)?;
     fill_at_checkout(

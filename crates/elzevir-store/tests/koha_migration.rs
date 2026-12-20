@@ -32,6 +32,7 @@ use elzevir_domain::circulation::RenewalBase;
 use elzevir_domain::due_notice::{AdvanceNotice, DueNotice, DueNotices, Transports};
 use elzevir_domain::patron::Enrolment;
 use elzevir_domain::patron::PatronId;
+use elzevir_domain::policy::CirculationFile;
 use elzevir_store::CommandFailed;
 use elzevir_store::{ElzevirHandler, ElzevirStore, StoreConfig};
 use jiff::civil::date;
@@ -46,9 +47,30 @@ const LOCAL_USES: &[u8] = include_bytes!("../../elzevir-app/tests/data/koha-loca
 const TRANSFERS: &[u8] = include_bytes!("../../elzevir-app/tests/data/koha-transfers.sql");
 
 fn open(dir: &tempfile::TempDir) -> ElzevirStore {
+    open_with(dir, CirculationFile::default())
+}
+
+/// A file whose automatic renewals start their period at the run.
+const RENEWING_FROM_NOW: CirculationFile = CirculationFile {
+    automatic_renewal_base: Some(RenewalBase::Now),
+    renewal_base: None,
+    automatic_renewal_notices: None,
+    patrons_control_automatic_renewal: None,
+    on_site_checkouts: None,
+    record_local_use: None,
+    enrolment_renewal_base: None,
+    expire_waiting_holds: None,
+    patrons_suspend_holds: None,
+};
+
+/// The store of a library whose `elzevir.toml` sets `circulation`.
+fn open_with(dir: &tempfile::TempDir, circulation: CirculationFile) -> ElzevirStore {
     ElzevirStore::open(
         &dir.path().join("elzevir.db"),
-        &StoreConfig::default(),
+        &StoreConfig {
+            circulation,
+            ..StoreConfig::default()
+        },
         ElzevirHandler,
     )
     .unwrap()
@@ -326,8 +348,6 @@ fn auto_renewals_by_koha_numbers(store: &ElzevirStore) {
     let answer = store
         .submit(WriteCommand::Circulation(CirculationCommand::AutoRenew {
             at: at.clone(),
-            base: RenewalBase::Now,
-            notices: true,
         }))
         .unwrap()
         .wait()
@@ -375,7 +395,8 @@ fn accounts(store: &ElzevirStore, plan: &KohaPlan) -> KohaAccountsMigrated {
 #[test]
 fn loans_holds_and_accounts_follow_the_patrons_and_the_catalog() {
     let dir = tempfile::tempdir().unwrap();
-    let store = open(&dir);
+    // The automatic renewals start their period at the run, as the copy's Koha does.
+    let store = open_with(&dir, RENEWING_FROM_NOW);
     let plan = the_plan();
     migrate(&store, &plan);
     store

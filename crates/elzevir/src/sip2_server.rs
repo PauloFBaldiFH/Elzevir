@@ -11,7 +11,6 @@ use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
 use elzevir_app::catalog::CatalogReader;
-use elzevir_domain::circulation::RenewalBase;
 use elzevir_sip2::{Desk, Encoding, SipEvent, Terminal, Terminator, serve};
 use elzevir_store::ElzevirStore;
 use jiff::tz::TimeZone;
@@ -152,28 +151,17 @@ impl Drop for Listener {
     }
 }
 
-/// How the terminals' checkins and renewals follow `[circulation]` of `elzevir.toml`.
-#[derive(Debug, Clone, Copy)]
-pub(crate) struct DeskRules {
-    /// Where a renewal's new period starts (Koha: `ManualRenewalPeriodBase`).
-    pub(crate) renewal_base: RenewalBase,
-    /// A check-in of an Item not on loan records an in-house use
-    /// (Koha: `RecordLocalUseOnReturn`).
-    pub(crate) record_local_use: bool,
-}
-
 /// Opens the listener when `[sip2]` is set, and says where.
 pub(crate) fn open(
     settings: Option<&Sip2Settings>,
     store: &Arc<ElzevirStore>,
     time_zone: &TimeZone,
-    rules: DeskRules,
     instance: &str,
 ) -> Result<Option<Listener>, String> {
     let Some(settings) = settings else {
         return Ok(None);
     };
-    let (listener, address) = start(settings, store, time_zone.clone(), rules, instance)?;
+    let (listener, address) = start(settings, store, time_zone.clone(), instance)?;
     println!("SIP2 on {address}");
     Ok(Some(listener))
 }
@@ -183,7 +171,6 @@ pub(crate) fn start(
     settings: &Sip2Settings,
     store: &Arc<ElzevirStore>,
     time_zone: TimeZone,
-    rules: DeskRules,
     instance: &str,
 ) -> Result<(Listener, SocketAddr), String> {
     let branches = store.codes().map_err(|e| e.to_string())?.branches;
@@ -209,8 +196,6 @@ pub(crate) fn start(
         loans: Arc::clone(store) as _,
         self_check: Arc::clone(store) as _,
         policy: Arc::clone(store) as _,
-        renewal_base: rules.renewal_base,
-        record_local_use: rules.record_local_use,
         currency: settings.currency.clone(),
         terminals,
         clock: Arc::new(move || jiff::Timestamp::now().to_zoned(time_zone.clone())),

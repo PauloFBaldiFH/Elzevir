@@ -12,6 +12,8 @@ use elzevir_app::staff::{Permission, hash_password};
 
 use super::{library, open, request, start, stock, submit};
 
+mod hubs;
+
 /// Signs in; the header lines are those of a browser opening a page.
 fn sign_in(address: SocketAddr, login: &str) -> String {
     format!(
@@ -155,10 +157,11 @@ fn administration_lists_the_screens_the_operator_may_use() {
     );
 
     // Someone without any administration screen neither sees the module nor opens the page.
-    let cir = sign_in(address, "cir");
-    let home = request(address, "GET", "/equipe", &cir, "");
+    // (Circulation staff keep the circulation registers, whose home is Administration.)
+    let new = sign_in(address, "new");
+    let home = request(address, "GET", "/equipe", &new, "");
     assert!(!home.contains(r#"href="/equipe/admin""#), "{home}");
-    let refused = request(address, "GET", "/equipe/admin", &cir, "");
+    let refused = request(address, "GET", "/equipe/admin", &new, "");
     assert_eq!(status(&refused), "403", "{refused}");
     assert!(refused.contains("“Administration”"), "{refused}");
     drop(server);
@@ -199,15 +202,7 @@ fn what_has_a_screen_is_not_marked_coming_soon() {
         "{home}"
     );
     // Every placeholder that remains, by name.
-    assert_eq!(
-        marked_soon(&home),
-        [
-            "Authorities",
-            "New authority",
-            "Serials and acquisitions",
-            "Tools"
-        ]
-    );
+    assert_eq!(marked_soon(&home), ["New authority", "Tools"]);
     let disabled: Vec<&str> = home
         .split("<button type=\"button\"")
         .skip(1)

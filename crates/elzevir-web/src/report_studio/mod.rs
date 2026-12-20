@@ -22,7 +22,9 @@ use elzevir_app::reports::studio::{Definition, Draft, PageCursor, PreviewError};
 use elzevir_app::reports::{BranchQuery, ConversionError, ReportError, ReportReader};
 use elzevir_app::staff::{Permission, StaffAccount};
 use elzevir_domain::acquisitions::{amount::Amount, budget::BudgetId};
-use elzevir_domain::catalog::{IdentifierKind, Vocabulary, WorkRelationKind};
+use elzevir_domain::catalog::{
+    AgentKind, IdentifierKind, SubjectKind, Vocabulary, WorkRelationKind,
+};
 use elzevir_web_templates::{
     CsvOptions, ReportHistory, ReportStudio, StudioCodeList, StudioResult, StudioScope,
 };
@@ -153,34 +155,48 @@ pub(super) async fn require_assigned_branch(
     }
 }
 
+fn kind_choices(field: Field) -> Option<Vec<(u8, &'static str)>> {
+    use crate::record_fields::{agent_key, identifier_key, relation_key, subject_key};
+
+    fn choices<T: Copy>(
+        kinds: &[T],
+        code: fn(T) -> u8,
+        label: fn(T) -> &'static str,
+    ) -> Vec<(u8, &'static str)> {
+        kinds
+            .iter()
+            .map(|&kind| (code(kind), label(kind)))
+            .collect()
+    }
+
+    Some(match field {
+        Field::AgentKind => choices(AgentKind::ALL, AgentKind::code, agent_key),
+        Field::SubjectKind => choices(SubjectKind::ALL, SubjectKind::code, subject_key),
+        Field::RelationKind => choices(WorkRelationKind::ALL, WorkRelationKind::code, relation_key),
+        Field::IdentifierKind => choices(IdentifierKind::ALL, IdentifierKind::code, identifier_key),
+        _ => return None,
+    })
+}
+
 fn code_lists(source: BlockSource) -> Vec<StudioCodeList> {
-    let available = |field| {
+    [
+        (Field::RelationKind, "studio-relation-kinds"),
+        (Field::IdentifierKind, "studio-identifier-types"),
+    ]
+    .into_iter()
+    .filter(|(field, _)| {
         source
             .memberships()
-            .any(|relation| relation.targets().contains(&field))
-    };
-    let mut lists = Vec::new();
-    if available(Field::RelationKind) {
-        lists.push(StudioCodeList {
-            field: Field::RelationKind.name(),
-            legend: "studio-relation-kinds",
-            choices: WorkRelationKind::ALL
-                .iter()
-                .map(|&kind| (kind.code(), crate::record_fields::relation_key(kind)))
-                .collect(),
-        });
-    }
-    if available(Field::IdentifierKind) {
-        lists.push(StudioCodeList {
-            field: Field::IdentifierKind.name(),
-            legend: "studio-identifier-types",
-            choices: IdentifierKind::ALL
-                .iter()
-                .map(|&kind| (kind.code(), crate::record_fields::identifier_key(kind)))
-                .collect(),
-        });
-    }
-    lists
+            .any(|relation| relation.targets().contains(field))
+    })
+    .filter_map(|(field, legend)| {
+        Some(StudioCodeList {
+            field: field.name(),
+            legend,
+            choices: kind_choices(field)?,
+        })
+    })
+    .collect()
 }
 
 fn membership_labels(relation: Membership) -> (&'static str, &'static str) {
@@ -938,6 +954,12 @@ async fn display_groups(
             &categories
         } else if is_branch(key) {
             &branches
+        } else if let Some(choices) = source.field(key).and_then(kind_choices) {
+            categories = choices
+                .into_iter()
+                .map(|(code, label)| (code.to_string(), page.t.get(label)))
+                .collect();
+            &categories
         } else {
             continue;
         };

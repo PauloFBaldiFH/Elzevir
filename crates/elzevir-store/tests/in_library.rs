@@ -26,9 +26,9 @@ use elzevir_app::patrons::{
 };
 use elzevir_app::reports::{CirculationLine, Period, ReportReader};
 use elzevir_domain::catalog::{BranchId, InstanceId};
-use elzevir_domain::circulation::RenewalBase;
 use elzevir_domain::circulation_rules::RuleScopeKey;
 use elzevir_domain::patron::{Enrolment, PatronCategoryId, PatronId};
+use elzevir_domain::policy::CirculationFile;
 use elzevir_domain::renewal::RenewalRefusal;
 use elzevir_store::{CommandFailed, ElzevirHandler, ElzevirStore, StoreConfig};
 use jiff::civil::date;
@@ -213,7 +213,22 @@ impl Library {
         }
     }
 
-    fn give_back(&self, barcode: &str, record_local_use: bool) -> CheckedIn {
+    /// The same library, its store opened again with `circulation` as its file values.
+    fn with_file(self, dir: &tempfile::TempDir, circulation: CirculationFile) -> Self {
+        self.store.shutdown().unwrap();
+        let store = ElzevirStore::open(
+            &dir.path().join("elzevir.db"),
+            &StoreConfig {
+                circulation,
+                ..StoreConfig::default()
+            },
+            ElzevirHandler,
+        )
+        .unwrap();
+        Self { store, ..self }
+    }
+
+    fn give_back(&self, barcode: &str) -> CheckedIn {
         match submit(
             &self.store,
             WriteCommand::Circulation(CirculationCommand::Checkin(CheckinRequest {
@@ -222,7 +237,6 @@ impl Library {
                 at: "2026-11-20T16:00:00-03:00[America/Sao_Paulo]"
                     .parse()
                     .unwrap(),
-                record_local_use,
             })),
         ) {
             Ok(WriteOutput::Circulation(CirculationOutput::CheckedIn(done))) => done,
@@ -240,7 +254,6 @@ impl Library {
                     .parse()
                     .unwrap(),
                 by_patron: None,
-                base: RenewalBase::default(),
             })),
         ) {
             Ok(WriteOutput::Circulation(CirculationOutput::Renewed(_))) => Ok(()),
@@ -304,10 +317,17 @@ fn a_checkin_of_an_item_not_on_loan_records_an_in_house_use() {
     let patron = library.patron("000123", "Silva");
     library.lend(patron, "0002", false).unwrap();
 
-    assert!(!library.give_back("0001", false).local_use);
-    assert!(library.give_back("0001", true).local_use);
+    assert!(!library.give_back("0001").local_use);
+    let library = library.with_file(
+        &dir,
+        CirculationFile {
+            record_local_use: Some(true),
+            ..CirculationFile::default()
+        },
+    );
+    assert!(library.give_back("0001").local_use);
     // Ending a loan is a return, not a use, even with the setting on.
-    let back = library.give_back("0002", true);
+    let back = library.give_back("0002");
     assert!(!back.local_use);
     assert_eq!(back.patron, Some(patron));
 

@@ -271,8 +271,12 @@ fn the_record_is_behind_the_wall_and_every_opening_is_logged() {
             .contains("cache-control: no-store")
     );
     // The home page links to patrons only for who may see them.
-    assert!(request(address, "GET", "/equipe", &cir, "").contains("href=\"/equipe/leitores\""));
-    assert!(!request(address, "GET", "/equipe", &cat, "").contains("href=\"/equipe/leitores\""));
+    assert!(
+        request(address, "GET", "/equipe", &cir, "").contains("href=\"/equipe/modulo/leitores\"")
+    );
+    assert!(
+        !request(address, "GET", "/equipe", &cat, "").contains("href=\"/equipe/modulo/leitores\"")
+    );
     drop(server);
 
     let store = open(data.path());
@@ -892,7 +896,6 @@ fn late_return(data: &Path, ana: i64) {
             barcode: "0001".to_owned(),
             desk: BranchId(1),
             at: at("2026-11-19T10:00:00-03:00"),
-            record_local_use: false,
         })),
     );
     store.shutdown().unwrap();
@@ -2313,7 +2316,8 @@ fn the_reports_are_shown_and_downloaded_as_csv() {
     assert_status(&page, 200);
     assert!(page.contains("name=\"relatorio\" value=\"circulacao\""));
     assert!(
-        request(address, "GET", "/equipe/barra", &cat, "").contains("href=\"/equipe/relatorios\"")
+        request(address, "GET", "/equipe/barra", &cat, "")
+            .contains("href=\"/equipe/modulo/relatorios\"")
     );
     let patrons = request(
         address,

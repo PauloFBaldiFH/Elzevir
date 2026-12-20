@@ -15,7 +15,7 @@ use elzevir_app::koha_auto_renewals::{
 use elzevir_app::koha_due_notices::{DueNoticeCheck, KohaDueNotice, compare_due_notices};
 use jiff::civil::DateTime;
 
-use crate::open_store;
+use crate::open_store_with;
 
 /// Largest recorded run read, far above the loans of a large library.
 const MAX_RUN_BYTES: u64 = 64 * 1024 * 1024;
@@ -46,13 +46,11 @@ pub(crate) fn run(args: &AutoRenewKohaArgs) -> Result<(), String> {
         })?
         .to_zoned(config.time_zone.clone())
         .map_err(|e| e.to_string())?;
-    let data = open_store(&args.data_dir)?;
+    let data = open_store_with(&args.data_dir, config.circulation)?;
     let answer = data
         .store
         .submit(WriteCommand::Circulation(CirculationCommand::AutoRenew {
             at: at.clone(),
-            base: config.automatic_renewal.base,
-            notices: config.automatic_renewal.notices,
         }))
         .map_err(|e| e.to_string())?
         .wait()

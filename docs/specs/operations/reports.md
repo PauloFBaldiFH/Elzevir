@@ -931,7 +931,9 @@ Words match in any order, ignoring case and accents. Selected columns stay
 visible in their current order. In **By column**, search applies only to
 **Add measure** and also accepts operation names. Enter focuses the first
 available match. Escape clears the search. Searching leaves the definition,
-undo history and preview unchanged.
+undo history and preview unchanged. Removing a measure focuses the selector
+in its place. If the search leaves **Add measure** disabled there, focus
+returns to **Find a column** with the search intact.
 
 For inventory and bibliographic sources, choose **Preview output** in the
 column controls. Rows remain the default for existing definitions. The two
@@ -1073,6 +1075,14 @@ no groups. A shared Work or Instance counts once in each matching branch,
 so adding branch counts can overstate collection-wide distinct totals.
 Use the regular summary preview and full export permissions and limits.
 Neither starting definition needs a branch parameter or SQL permission.
+
+When a visual report groups by `agent_kind`, `subject_kind`,
+`identifier_kind` or `relation_kind`, show each code alongside its localized
+catalog label in HTML previews and full summaries. Resolve the vocabulary
+by field, since the same number means different things across sources.
+Keep unknown codes and NULL unchanged. No headings or identifier values
+are needed. Grouping, ordering, measures, detail rows, SQL results, saved
+definitions and downloads keep the original codes.
 
 When a block report groups by the source's binary count dimension, show
 the numeric key and its localized chart category together in HTML previews

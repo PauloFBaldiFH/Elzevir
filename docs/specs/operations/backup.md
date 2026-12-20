@@ -126,6 +126,32 @@ audit, finding J3-02).
    the server records it through the administration channel. Where the
    removal will be recorded is settled before any file goes, so an
    institution that is starting or stopping refuses with nothing removed.
+6. **Putting a copy back.** `elzevir backup restore-previous-copy
+   --data-dir DIR --id ID --confirm-restore` puts the copy's database,
+   its sidecars, index and server configuration back in place of a stopped
+   institution, so the way back needs no hand-moved files. In order:
+   - It refuses without `--confirm-restore`; `--dry-run` instead checks the
+     copy and lists what would be put back and where the current state
+     would be saved, changing nothing.
+   - The copy's independent database image (`database.sqlite`) must pass
+     its integrity check, and the copy must still hold the replaced
+     database; otherwise it refuses with nothing changed.
+   - A full backup of the current state, which may hold work done since the
+     restore, is written into the copy's folder
+     (`replaced-state-<id>.elzevir.zst`), private to the operator and kept
+     and removed with the copy.
+   - The swap uses the copy's own restore journal and the same marker as an
+     interrupted restore, under the institution lock, so an interruption is
+     finished by `recover-restore`. The files put back keep their own
+     owner and permissions.
+   - The copy then notes that it was put back (`put_back` in
+     `previous-copies`); asking again answers `already_put_back` and
+     changes nothing.
+   - The return is written to the audit log of the database put back as
+     `operations.previous_copy_put_back`, with the copy's identity, its
+     creation time and the path of the saved current state. If that record
+     fails, the answer says so (`record_error`); the files are back either
+     way.
 
 ## Restore through the managed service
 

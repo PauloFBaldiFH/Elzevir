@@ -91,7 +91,6 @@ fn circulation_names_the_item_and_choices_say_on_or_off() {
         override_limit: false,
         at: "2026-03-05T10:00:00[America/Sao_Paulo]".parse().unwrap(),
         by_patron: None,
-        base: elzevir_domain::circulation::RenewalBase::DueDate,
     }));
     let logged = entry(3, &renew);
     assert_eq!(

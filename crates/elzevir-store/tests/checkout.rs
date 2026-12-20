@@ -47,6 +47,7 @@ use elzevir_domain::circulation_rules::RuleScopeKey;
 use elzevir_domain::hold::{Found, HoldMatch, HoldRefusal};
 use elzevir_domain::long_overdue::{DEFAULT_MAX_DAYS, LongOverdueSettings};
 use elzevir_domain::patron::{Enrolment, PatronId};
+use elzevir_domain::policy::CirculationFile;
 use elzevir_domain::policy::CirculationPolicy;
 use elzevir_domain::renewal::RenewalRefusal;
 use elzevir_domain::suspension::SuspensionEnd;
@@ -70,9 +71,17 @@ struct Library {
 }
 
 fn library(dir: &tempfile::TempDir) -> Library {
+    library_with(dir, CirculationFile::default())
+}
+
+/// A library whose `elzevir.toml` sets `circulation`.
+fn library_with(dir: &tempfile::TempDir, circulation: CirculationFile) -> Library {
     let store = ElzevirStore::open(
         &dir.path().join("elzevir.db"),
-        &StoreConfig::default(),
+        &StoreConfig {
+            circulation,
+            ..StoreConfig::default()
+        },
         ElzevirHandler,
     )
     .unwrap();
@@ -251,7 +260,6 @@ impl Library {
                 barcode: barcode.to_owned(),
                 desk,
                 at,
-                record_local_use: false,
             })),
         ) {
             Ok(WriteOutput::Circulation(CirculationOutput::CheckedIn(done))) => Ok(done),
@@ -268,17 +276,6 @@ impl Library {
         at: &str,
         override_limit: bool,
     ) -> Result<Renewed, RenewRefusal> {
-        self.renew_from(barcode, at, override_limit, RenewalBase::DueDate)
-    }
-
-    /// A renewal whose new period starts at `base` (`ManualRenewalPeriodBase`).
-    fn renew_from(
-        &self,
-        barcode: &str,
-        at: &str,
-        override_limit: bool,
-        base: RenewalBase,
-    ) -> Result<Renewed, RenewRefusal> {
         let at: Zoned = format!("{at}[America/Sao_Paulo]").parse().unwrap();
         match submit(
             &self.store,
@@ -287,7 +284,6 @@ impl Library {
                 override_limit,
                 at,
                 by_patron: None,
-                base,
             })),
         ) {
             Ok(WriteOutput::Circulation(CirculationOutput::Renewed(done))) => Ok(done),
@@ -662,7 +658,13 @@ fn checkins_follow_the_return_rule_and_the_item_status() {
 #[test]
 fn a_renewal_from_now_starts_its_period_at_the_renewal() {
     let dir = tempfile::tempdir().unwrap();
-    let library = library(&dir);
+    let library = library_with(
+        &dir,
+        CirculationFile {
+            renewal_base: Some(RenewalBase::Now),
+            ..CirculationFile::default()
+        },
+    );
     library.item("0001", ItemStatus::default());
     library.rules(&[
         ("maxissueqty", "5"),
@@ -676,12 +678,12 @@ fn a_renewal_from_now_starts_its_period_at_the_renewal() {
     let due = |text: &str| -> Zoned { format!("{text}[America/Sao_Paulo]").parse().unwrap() };
     // Due on the 26th; renewed on the 24th from that moment, not from the due date.
     let renewed = library
-        .renew_from("0001", "2026-11-24T10:00:37-03:00", false, RenewalBase::Now)
+        .renew("0001", "2026-11-24T10:00:37-03:00", false)
         .unwrap();
     assert_eq!(renewed.due, due("2026-12-01T23:59:00-03:00"));
     // From now, a renewal on an overdue loan also starts at the renewal.
     let late = library
-        .renew_from("0001", "2026-12-05T09:00:00-03:00", false, RenewalBase::Now)
+        .renew("0001", "2026-12-05T09:00:00-03:00", false)
         .unwrap();
     assert_eq!(late.due, due("2026-12-12T23:59:00-03:00"));
 }
@@ -2162,7 +2164,6 @@ fn fines_over_the_limit_and_holds_block_a_renewal_and_the_opac_renews_only_its_o
                 override_limit: true,
                 at: format!("{at}[America/Sao_Paulo]").parse().unwrap(),
                 by_patron: None,
-                base: RenewalBase::DueDate,
             },
         )
     };

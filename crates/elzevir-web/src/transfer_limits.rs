@@ -87,6 +87,19 @@ async fn page(
         Ok(codes) => codes,
         Err(response) => return response,
     };
+    // Without any policy the page still answers, saying why it has no grid: it is an entry
+    // of the Administration hub page, which may not lead to a missing page (§22 item 19).
+    if policy.is_none() && codes.policies.is_empty() {
+        return render(&StaffTransferLimits {
+            t: &state.inner.i18n,
+            csrf: &session.csrf,
+            policies: Vec::new(),
+            policy: 0,
+            destinations: Vec::new(),
+            rows: Vec::new(),
+            notices: vec![ok(state.inner.i18n.get("transfer-limits-no-policy"))],
+        });
+    }
     let Some(policy) = policy.or_else(|| codes.policies.first().map(|policy| policy.id)) else {
         return StatusCode::NOT_FOUND.into_response();
     };
