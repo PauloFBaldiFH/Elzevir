@@ -70,6 +70,9 @@ directory's parent. Staging and originals stay in a private sibling folder
 outside the service-writable tree. External configuration keeps its original
 in its own directory to support different volumes. Recovery checks a private
 copy of the journal before accepting the marker in the data.
+`backup recover-restore` on an institution with no interrupted restore
+changes nothing and says so ("no interrupted restore to recover"), instead
+of reporting a missing file.
 
 ## The previous copy
 
@@ -157,6 +160,19 @@ default inheritance (`icacls /reset`), then removes inheritance and
 applies the restricted list. Removing inheritance alone leaves explicit
 grants from the creator or previous accounts. Ownership changes only after
 the DACL is secured.
+
+Windows keeps a moved file's own DACL, so a restored file staged in an
+operator folder would stay closed to the service account once moved into
+place. After each move, restore gives the file the access it must have
+there: the server configuration, which lives outside the institution
+folder with its own read grant, receives the grants of the file it replaces
+(`icacls /save` before the swap, `/restore` after); every other file and
+the rebuilt index take what the institution folder hands down
+(`icacls /reset`). On Linux, a restored file takes the owner and mode of
+the file it replaces, and a file that replaces nothing, such as the rebuilt
+search index, takes the owner of the institution's database, never the
+owner of the folder: an administrator may own the folder while the service
+account owns what is in it.
 
 ## Local backup with Zstandard
 
