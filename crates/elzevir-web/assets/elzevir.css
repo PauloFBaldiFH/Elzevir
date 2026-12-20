@@ -1982,7 +1982,7 @@ button.quiet { border: 1px solid var(--elzevir-color-border-strong); background:
 #studio-templates form label {min-width:0}
 .studio-column {margin:.35rem 0}
 .studio-column label {flex-basis:100%; min-width:0}
-.studio-column button {flex:1 1 0; min-width:0; white-space:normal; overflow-wrap:anywhere}
+.studio-column button {align-self:stretch; padding-inline:.4rem; flex:1 1 0; min-width:0; white-space:normal; overflow-wrap:anywhere}
 .studio-column:has(button) {margin-bottom:1rem}
 .studio-column select {max-width:100%}
 #studio-column-search {box-sizing:border-box; width:100%; min-height:2.625rem}
