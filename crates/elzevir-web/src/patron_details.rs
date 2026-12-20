@@ -26,6 +26,11 @@ use crate::patrons::{failed, open};
 use crate::security::tokens_match;
 use crate::{AppState, render};
 
+/// Whether the operator may review the requests to change details, as `list` checks it.
+pub(crate) fn reviews_requests(state: &AppState, session: &crate::session::ActiveSession) -> bool {
+    crate::staff_bar::manages_patrons(state, session) && state.details.is_some()
+}
+
 /// The label key, input type, `autocomplete` hint and most characters of `field`.
 const fn input_of(field: PatronField) -> (&'static str, &'static str, &'static str, usize) {
     match field {

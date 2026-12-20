@@ -22,6 +22,14 @@ use crate::staff::current_session;
 use crate::trail_lines::Words;
 use crate::{AppState, render};
 
+/// Whether the operator may read an Item's History, as `history` checks it: the audit
+/// reader connected, and circulation or cataloguing.
+pub(crate) fn sees_item_history(state: &AppState, session: &crate::session::ActiveSession) -> bool {
+    state.trail.is_some()
+        && (session.identity.can(Permission::Circulation)
+            || session.identity.can(Permission::Cataloguing))
+}
+
 /// What the page read.
 struct Read {
     item: Option<TrailItem>,

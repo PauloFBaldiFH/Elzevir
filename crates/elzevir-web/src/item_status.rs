@@ -24,6 +24,12 @@ use crate::security::tokens_match;
 use crate::session::ActiveSession;
 use crate::{AppState, render};
 
+/// Whether the operator may open the item status pages, as `open` checks it: the
+/// circulation test and the status reads connected.
+pub(crate) fn marks_items(state: &AppState, session: &ActiveSession) -> bool {
+    crate::staff_bar::circulates(state, session) && state.item_statuses.is_some()
+}
+
 type Opened = (ActiveSession, Arc<dyn LoanDesk>, Arc<dyn ItemStatusDesk>);
 
 /// The circulation permission, the desk and the status reads, or the answer to give.

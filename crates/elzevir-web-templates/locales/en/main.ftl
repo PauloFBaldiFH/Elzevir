@@ -1523,6 +1523,7 @@ patron-list-holds-label = Holds
 patron-list-next-due = Next due
 patron-list-owed = Owes
 patron-list-open = Open record
+patron-record-name = Patron record
 loan-due-late = Overdue · { $date }
 loan-due-soon = Due soon · { $date }
 loan-due-ok = Due { $date }

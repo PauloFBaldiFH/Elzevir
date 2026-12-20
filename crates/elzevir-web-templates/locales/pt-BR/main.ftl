@@ -498,6 +498,7 @@ patron-list-holds-label = Reservas
 patron-list-next-due = Próximo vencimento
 patron-list-owed = Débito
 patron-list-open = Abrir ficha
+patron-record-name = Ficha do leitor
 loan-due-late = Atrasado · { $date }
 loan-due-soon = Vence logo · { $date }
 loan-due-ok = Dev. { $date }
