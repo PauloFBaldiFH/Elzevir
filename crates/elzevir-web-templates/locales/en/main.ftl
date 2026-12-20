@@ -191,6 +191,8 @@ opac-results-next = Next
 opac-availability-available = { $available } of { $items } available
 opac-availability-none = No copies available
 opac-availability-no-items = No copies
+opac-availability-online = Available online
+opac-online-open = Open online
 
 ## OPAC record
 opac-record-contributors = Authors
@@ -214,6 +216,9 @@ opac-canvas-more-works = { $count ->
 }
 opac-record-items = Copies
 opac-record-no-items = This record has no copies.
+opac-record-online-only = Available online: see “Online access” in the record.
+opac-record-online = Online access
+opac-record-related = Related resources
 opac-record-files = Digital files
 opac-record-files-link = Permanent link
 opac-subscriptions = Subscriptions

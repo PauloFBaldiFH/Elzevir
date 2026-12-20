@@ -84,6 +84,24 @@ impl CatalogReader for Catalog {
             .collect())
     }
 
+    fn online_access(
+        &self,
+        instances: &[InstanceId],
+    ) -> Result<BTreeMap<InstanceId, String>, CatalogReadError> {
+        let records = self.records.lock().unwrap();
+        Ok(instances
+            .iter()
+            .filter_map(|id| {
+                let (_, view, _) = records.get(&id.0)?;
+                let first = view
+                    .electronic_locations
+                    .iter()
+                    .find(|location| location.gives_online_access())?;
+                Some((*id, first.address.clone()))
+            })
+            .collect())
+    }
+
     fn moving_item(
         &self,
         id: elzevir_domain::catalog::ItemId,
