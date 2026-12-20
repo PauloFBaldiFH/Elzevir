@@ -456,6 +456,8 @@ pub struct StaffInvoice<'a> {
     pub lines: Option<InvoiceLinesView>,
     /// Where it receives lines, for an open invoice and staff with `receive`.
     pub receive: Option<String>,
+    /// The invoice's History, once it exists (docs/specs/catalog/history.md, section 8).
+    pub history: Option<String>,
 }
 
 /// The library's list of reasons for adjustments (item 7).

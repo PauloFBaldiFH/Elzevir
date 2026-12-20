@@ -463,6 +463,7 @@ async fn shown_page(
                 )
             }),
         refused,
+        trail: format!("{LIST}/{}/alteracoes", subscription.id.0),
         edit_url: session
             .identity
             .can(Permission::EditSubscriptions)
