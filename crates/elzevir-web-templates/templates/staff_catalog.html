@@ -102,6 +102,7 @@
   </template>
 </dialog>
 {% endif %}
+<p id="catalog-keys-status" class="keys-status" role="status" hidden data-merge="{{ t.get("keys-choose-merge") }}" data-move="{{ t.get("keys-choose-move") }}" data-none="{{ t.get("keys-choose-none") }}"></p>
 <section id="families" aria-live="polite"{% if let Some(scan) = scan %} data-scan="{{ scan.kind }}"{% if let Some(instance) = scan.instance %} data-scan-instance="{{ instance }}"{% endif %}{% if let Some(item) = scan.item %} data-scan-item="{{ item }}"{% endif %}{% if let Some(isbn) = scan.isbn %} data-scan-isbn="{{ isbn }}"{% endif %}{% endif %}>
   {% if let Some(strip) = strip %}
   <div class="facet-strip" role="group" aria-label="{{ t.get("facet-strip-label") }}">
@@ -362,7 +363,7 @@
           <li class="items-summary" aria-label="{{ t.get("staff-items-summary") }}"><strong>{{ instance.items_text(t) }}</strong>{% for counted in instance.signals %} <span class="signal-count {{ counted.signal_class }}"><svg class="signal-icon" aria-hidden="true" focusable="false"><use href="/static/elzevir-icons.svg#{{ counted.signal_icon }}"></use></svg>{{ counted.text }}</span>{% endfor %}</li>
           {% endif %}
           {% for pill in instance.pills %}
-          <li class="item-pill {{ pill.signal_class }}" title="{{ t.get(pill.signal_key) }}" data-item="{{ pill.item }}" data-parent="i{{ instance.id }}"{% if loop.first %} data-cord-label="{{ t.get("staff-cord-items") }}"{% endif %}{% if can_catalogue %} draggable="true"{% endif %}>{% include "staff_item_pill.html" %}</li>
+          <li class="item-pill {{ pill.signal_class }}" title="{{ t.get(pill.signal_key) }}" data-level="items" tabindex="-1" data-item="{{ pill.item }}" data-parent="i{{ instance.id }}"{% if loop.first %} data-cord-label="{{ t.get("staff-cord-items") }}"{% endif %}{% if can_catalogue %} draggable="true"{% endif %}>{% include "staff_item_pill.html" %}</li>
           {% endfor %}
           {% if instance.more_items > 0 %}
           <li class="item-pill more-items" data-parent="i{{ instance.id }}"><a href="/record/{{ instance.id }}">{{ instance.more_items_text(t) }}</a></li>
