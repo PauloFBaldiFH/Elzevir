@@ -996,6 +996,49 @@ mod tests {
         assert_eq!(tones, ["catalog"; 3]);
     }
 
+    /// Every address and shortcut the header offers, in registry order: the registry may move
+    /// or grow, but an approved address or shortcut does not change (W1-5a).
+    #[test]
+    fn addresses_and_shortcuts_do_not_change() {
+        use std::fmt::Write as _;
+        let mut out = String::new();
+        for scope in &SCOPES {
+            let target = scope
+                .target
+                .map_or_else(|| "(none)".to_owned(), |(path, name)| format!("{path}?{name}="));
+            writeln!(
+                out,
+                "scope {} {} Alt+{} {} {} {} {target}{}",
+                scope.key,
+                scope.label_key,
+                scope.shortcut,
+                scope.icon,
+                scope.tone,
+                scope.hint_key,
+                if scope.operation { " operation" } else { "" }
+            )
+            .unwrap();
+        }
+        for (list, entries) in [
+            ("new", &NEW_ENTRIES[..]),
+            ("module", &MODULES[..]),
+            ("tool", &TOOLS[..]),
+        ] {
+            for entry in entries {
+                writeln!(
+                    out,
+                    "{list} {} {} {} {}",
+                    entry.label_key,
+                    entry.icon,
+                    entry.tone,
+                    entry.href.unwrap_or("(none)")
+                )
+                .unwrap();
+            }
+        }
+        insta::assert_snapshot!(out);
+    }
+
     #[test]
     fn query_values_are_escaped() {
         assert_eq!(query_value("Dom Casmurro"), "Dom%20Casmurro");
