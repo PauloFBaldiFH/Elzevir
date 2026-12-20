@@ -172,3 +172,103 @@ fn conflicting_embedded_or_unknown_external_fields_withhold_the_proposal() {
         .is_err()
     );
 }
+
+/// The Tramavelho Q7 family: a plain `mysqldump` file with fictional patrons.
+fn q7(file: &str) -> Vec<u8> {
+    std::fs::read(
+        Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../tools/schema-discovery/tramavelho-q7")
+            .join(file),
+    )
+    .unwrap()
+}
+
+/// Pass 1 probe `q7_raw_and_control`, inverted (W1-10): the original dump, with its
+/// seven `/*!40101 SET … */` session lines, is inventoried as it is. The counts are
+/// compared with the family's public answer key, so this is not a blind result.
+#[test]
+fn q7_mysqldump_is_inventoried_without_edits() {
+    let dump = q7("input/dump.sql");
+    let session_lines = dump
+        .split(|byte| *byte == b'\n')
+        .filter(|line| line.starts_with(b"/*!40101 SET "))
+        .count();
+    assert_eq!(session_lines, 7);
+    let report = inspect(&dump, Reader::SqlValues).unwrap();
+    let key: Value = serde_json::from_slice(&q7("evaluation/gabarito.json")).unwrap();
+    let expected = key["tabelas"].as_object().unwrap();
+    let tables = report["tables"].as_object().unwrap();
+    assert_eq!(tables.len(), 9);
+    assert_eq!(
+        tables.keys().collect::<Vec<_>>(),
+        expected.keys().collect::<Vec<_>>()
+    );
+    for (name, table) in expected {
+        assert_eq!(tables[name]["rows"], table["linhas"], "{name}");
+    }
+    let rows: u64 = tables.values().map(|t| t["rows"].as_u64().unwrap()).sum();
+    assert_eq!(rows, key["total_linhas"].as_u64().unwrap());
+    assert_eq!(rows, 7150);
+}
+
+#[test]
+fn standard_session_bookkeeping_is_read_and_unknown_lines_are_refused_by_byte() {
+    let mariadb = b"/*!40101 SET @OLD_CHARACTER_SET_CLIENT=@@CHARACTER_SET_CLIENT */;\n\
+/*M!999999\\- enable the sandbox mode */\n\
+/*!40014 SET @OLD_FOREIGN_KEY_CHECKS=@@FOREIGN_KEY_CHECKS, FOREIGN_KEY_CHECKS=0 */;\n\
+CREATE TABLE `q` (`a` int);\nLOCK TABLES `q` WRITE;\n/*!40000 ALTER TABLE `q` DISABLE KEYS */;\n\
+SET @OLD_AUTOCOMMIT=@@AUTOCOMMIT, @@AUTOCOMMIT=0;\nINSERT INTO `q` VALUES (1),(2);\n/*!40000 ALTER TABLE `q` ENABLE KEYS */;\n\
+UNLOCK TABLES;\ncommit;\nSET AUTOCOMMIT=@OLD_AUTOCOMMIT;\n/*!40014 SET FOREIGN_KEY_CHECKS=@OLD_FOREIGN_KEY_CHECKS */;\n\
+/*!40101 SET CHARACTER_SET_CLIENT=@OLD_CHARACTER_SET_CLIENT */;\n";
+    let report = inspect(mariadb, Reader::SqlValues).unwrap();
+    assert_eq!(report["tables"]["q"]["rows"], 2);
+
+    let refused = |bytes: &[u8], byte: usize, reason: &str| {
+        let error = inspect(bytes, Reader::SqlValues).unwrap_err();
+        assert!(
+            error.starts_with(&format!("SQL VALUES at byte {byte}: ")),
+            "{error}"
+        );
+        assert!(error.contains(reason), "{error}");
+        assert!(error.ends_with("nothing was counted, so review the source from that byte"));
+    };
+    let insert = b"INSERT INTO q VALUES (1);\n";
+    let unknown_line = [
+        insert,
+        b"/*!40101 SET GLOBAL general_log=1 */;\n".as_slice(),
+    ]
+    .concat();
+    refused(&unknown_line, 26, "unsupported mysqldump session line");
+    let unknown_setting = [insert, b"SET sql_log_bin=0;\n".as_slice()].concat();
+    refused(
+        &unknown_setting,
+        26,
+        "unsupported mysqldump session setting",
+    );
+    let no_version = b"/*! INSERT INTO q VALUES (1) */;";
+    refused(no_version, 0, "unsupported mysqldump session line");
+    let inside = b"INSERT INTO q VALUES (1 /*!50000 ,2 */);";
+    refused(inside, 26, "conditional SQL comment needs review");
+    let after_trailer = [
+        insert,
+        b"/*!40101 SET CHARACTER_SET_CLIENT=@OLD_CHARACTER_SET_CLIENT */;\n".as_slice(),
+        insert,
+    ]
+    .concat();
+    refused(
+        &after_trailer,
+        90,
+        "data after the dump restored its session settings",
+    );
+}
+
+#[test]
+fn a_truncated_q7_dump_counts_nothing() {
+    let dump = q7("input/dump.sql");
+    let middle = dump.len() / 2;
+    // Cut inside the tuples, and right after a session line with no statement end.
+    for end in [middle, 30, dump.len() - 2] {
+        let error = inspect(&dump[..end], Reader::SqlValues).unwrap_err();
+        assert!(error.starts_with("SQL VALUES at byte "), "{end}: {error}");
+    }
+}

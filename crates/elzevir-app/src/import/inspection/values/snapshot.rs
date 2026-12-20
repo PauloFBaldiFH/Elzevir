@@ -1,12 +1,22 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Inert session bookkeeping accepted at complete `MariaDB` dump statement boundaries.
-use crate::import::{koha_sql::DumpError, sql_lexer::Lexer};
+//! Inert session bookkeeping of `mysqldump` and `MariaDB` dumps, accepted only at
+//! complete statement boundaries by both the inventory and the projection.
+use crate::import::{
+    koha_sql::{DumpError, DumpProblem},
+    sql_lexer::Lexer,
+};
 use std::io::BufRead;
 
 pub(super) fn directive(
     lex: &mut Lexer<impl BufRead>,
     trailer: &mut bool,
 ) -> Result<(), DumpError> {
+    let start = lex.offset;
+    // A refusal names the byte where the line starts, so the operator finds it.
+    let unsupported = || DumpError {
+        offset: start,
+        problem: DumpProblem::Syntax("unsupported mysqldump session line"),
+    };
     let raw = lex.snapshot_control(true)?;
     if raw.trim_end() == r"/*M!999999\- enable the sandbox mode" {
         return Ok(());
@@ -25,7 +35,7 @@ pub(super) fn directive(
                 .join(" ")
                 .to_ascii_uppercase()
         })
-        .ok_or_else(|| lex.syntax("unsupported snapshot directive"))?;
+        .ok_or_else(unsupported)?;
     match body.as_str() {
         "SET SQL_MODE=@OLD_SQL_MODE"
         | "SET CHARACTER_SET_CLIENT=@OLD_CHARACTER_SET_CLIENT"
@@ -50,7 +60,7 @@ pub(super) fn directive(
         | "SET CHARACTER_SET_CLIENT = @SAVED_CS_CLIENT"
             if !*trailer => {}
         other if !*trailer && index_toggle(other) => {}
-        _ => return Err(lex.syntax("unsupported snapshot directive")),
+        _ => return Err(unsupported()),
     }
     lex.expect(b';', "expected snapshot directive terminator")
 }
@@ -71,6 +81,8 @@ fn index_toggle(command: &str) -> bool {
 }
 
 pub(super) fn session(lex: &mut Lexer<impl BufRead>) -> Result<(), DumpError> {
+    // The statement began at `SET`, which the caller has already read.
+    let start = lex.statement.unwrap_or(lex.offset);
     match lex
         .snapshot_control(false)?
         .trim()
@@ -78,7 +90,10 @@ pub(super) fn session(lex: &mut Lexer<impl BufRead>) -> Result<(), DumpError> {
         .as_str()
     {
         "@OLD_AUTOCOMMIT=@@AUTOCOMMIT, @@AUTOCOMMIT=0" | "AUTOCOMMIT=@OLD_AUTOCOMMIT" => Ok(()),
-        _ => Err(lex.syntax("unsupported snapshot session setting")),
+        _ => Err(DumpError {
+            offset: start,
+            problem: DumpProblem::Syntax("unsupported mysqldump session setting"),
+        }),
     }
 }
 

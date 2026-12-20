@@ -2,6 +2,7 @@
 //! A bounded named projection, independent of the native class that consumes it.
 use super::{DumpProblem, scan};
 use crate::import::independent::HashReader;
+use crate::import::preview::MAX_IMPORT_FILE_BYTES;
 use serde::{Deserialize, Serialize};
 use std::{
     collections::BTreeSet,
@@ -256,7 +257,7 @@ fn project_rows(
         complete,
         visit: &mut visit,
     };
-    let tables = scan(input, Some(&mut selection))
+    let tables = scan(input, Some(&mut selection), MAX_IMPORT_FILE_BYTES as u64)
         .map_err(|e| format!("MariaDB VALUES at byte {}: {}", e.offset, e.problem))?;
     for (name, _) in bindings {
         let table = tables.get(*name).ok_or("missing mapped MariaDB table")?;

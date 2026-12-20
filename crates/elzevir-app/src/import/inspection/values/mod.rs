@@ -43,14 +43,15 @@ pub struct Layout {
 }
 
 pub(super) fn read(input: impl BufRead) -> Result<BTreeMap<String, Table>, DumpError> {
-    scan(input, None)
+    scan(input, None, MAX_IMPORT_FILE_BYTES as u64)
 }
 
 fn scan(
     input: impl BufRead,
     mut selection: Option<&mut Selection<'_>>,
+    max_bytes: u64,
 ) -> Result<BTreeMap<String, Table>, DumpError> {
-    let mut lex = Lexer::new(input, MAX_IMPORT_FILE_BYTES as u64);
+    let mut lex = Lexer::new(input, max_bytes);
     lex.reject_conditional_comments();
     lex.bom()?;
     let mut tables = BTreeMap::new();
@@ -59,13 +60,12 @@ fn scan(
     let projecting = selection.is_some();
     let mut trailer = false;
     loop {
-        let next = if projecting {
-            lex.snapshot_head()?
-        } else {
-            lex.head()?
+        // The inventory and the projection accept the same closed list of session
+        // lines, so a standard `mysqldump` file needs no edit before either (F1-01).
+        let Some(next) = lex.snapshot_head()? else {
+            break;
         };
-        let Some(next) = next else { break };
-        if projecting && next == b'/' {
+        if next == b'/' {
             snapshot::directive(&mut lex, &mut trailer)?;
             continue;
         }
@@ -74,14 +74,14 @@ fn scan(
         }
         lex.statement = Some(lex.offset);
         if trailer {
-            return Err(lex.syntax("data after restoring MariaDB session settings"));
+            return Err(lex.syntax("data after the dump restored its session settings"));
         }
         let command = lex.keyword()?;
         match command.as_str() {
-            "set" if projecting => snapshot::session(&mut lex)?,
-            "commit" if projecting => {}
-            "lock" if projecting => snapshot::lock(&mut lex)?,
-            "unlock" if projecting => lex.word("tables")?,
+            "set" => snapshot::session(&mut lex)?,
+            "commit" => {}
+            "lock" => snapshot::lock(&mut lex)?,
+            "unlock" => lex.word("tables")?,
             "insert" => {
                 insert(
                     &mut lex,
@@ -316,4 +316,21 @@ fn tuple<R: BufRead>(
     }
     layout.width = width;
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::scan;
+    use crate::import::koha_sql::DumpProblem;
+
+    #[test]
+    fn a_dump_past_the_byte_limit_is_refused_where_it_crosses_it() {
+        let dump = b"/*!40101 SET NAMES utf8mb4 */;\nINSERT INTO q VALUES (1),(2);\n";
+        let Err(error) = scan(&dump[..], None, 40) else {
+            panic!("a dump past the limit was inventoried");
+        };
+        assert_eq!(error.offset, 40);
+        assert!(matches!(error.problem, DumpProblem::Limit("input bytes")));
+        assert!(scan(&dump[..], None, dump.len() as u64).is_ok());
+    }
 }
