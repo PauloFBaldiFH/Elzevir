@@ -1260,6 +1260,25 @@ try {
   assert.deepEqual(JSON.parse(await definition.inputValue()), mixed);
   await output.press("Home");
   assert.deepEqual(JSON.parse(await definition.inputValue()).columns, ["work_id","item_count"]);
+  await newReport.click();
+  await templates.click();
+  await page.getByRole("link", {name:"Work holdings summary", exact:true}).press("Enter");
+  assert.equal(await output.inputValue(), "by_column");
+  const overview = JSON.parse(await definition.inputValue());
+  assert.deepEqual(overview, {...works,
+    columns:["work_id","instance_count","item_count","withdrawn_count","item_count","item_count"],
+    count:["present","sum","sum","sum","avg","max"]});
+  const workTotal = field => detailWorks.rows.length
+    ? detailWorks.rows.reduce((sum,row) => sum + row[detailWorks.columns.indexOf(field)],0)
+    : null;
+  const overviewFile = page.waitForEvent("download");
+  await page.locator('button[value="summary_json"]').press("Enter");
+  const overviewData = JSON.parse(await readFile(await (await overviewFile).path(), "utf8"));
+  assert.deepEqual(overviewData.rows, [[expectedWork[0], workTotal("instance_count"), workTotal("item_count"),
+    workTotal("withdrawn_count"), expectedWork[1], expectedWork[2]]]);
+  await measureAt(5).selectOption("min.item_count");
+  await page.locator("#studio-undo").press("Enter");
+  assert.deepEqual(JSON.parse(await definition.inputValue()), overview);
   assert.deepEqual(errors, []);
   console.log("report studio: keyboard and drag composition, undo/redo, private save, reopen, SQL, preview, download passed");
 } finally {

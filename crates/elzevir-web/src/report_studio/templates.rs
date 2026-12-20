@@ -7,7 +7,7 @@ use axum::extract::{Query, State};
 use axum::http::{HeaderMap, StatusCode, header};
 use axum::response::{IntoResponse, Response};
 use elzevir_app::reports::catalog::{
-    BlockSource, BranchSource, Field, InventorySource, Membership,
+    Aggregation, BlockSource, BranchSource, ColumnAggregate, Field, InventorySource, Membership,
 };
 use elzevir_app::reports::studio::{Definition, Predicate};
 use elzevir_app::staff::{Permission, StaffAccount};
@@ -24,6 +24,7 @@ enum Template {
     Patrons,
     Bibliographic,
     WorkHoldings,
+    WorkHoldingsSummary,
     InstanceHoldings,
     WorksWithoutItems,
     HubsWithoutWorks,
@@ -146,7 +147,7 @@ async fn template_input(
     account: &StaffAccount,
     query: TemplateQuery,
 ) -> Result<Input, StatusCode> {
-    use InventorySource::{Bibliographic, Instances, Works};
+    use InventorySource::{Bibliographic, InstanceHoldings, Instances, Works};
     use Membership::{Agent, Language, RelatedWork, Role, Subject};
 
     let t = &state.inner.i18n;
@@ -197,10 +198,10 @@ async fn template_input(
             without_children_template(t.get("studio-template-works"), Works)
         }
         Template::WorkHoldings => all(InventorySource::WorkHoldings, "studio-template-holdings"),
-        Template::InstanceHoldings => all(
-            InventorySource::InstanceHoldings,
-            "studio-template-instance-holdings",
-        ),
+        Template::WorkHoldingsSummary => {
+            holdings_summary(t.get("studio-template-holdings-summary"))
+        }
+        Template::InstanceHoldings => all(InstanceHoldings, "studio-template-instance-holdings"),
         Template::WorkSubjects => all(InventorySource::WorkSubjects, "studio-template-assignments"),
         Template::WorksByIdentifierType => by(
             Works,
@@ -273,6 +274,28 @@ async fn branch_template(
     })
 }
 
+fn holdings_summary(name: String) -> Result<Input, StatusCode> {
+    use ColumnAggregate::{Avg, Max, Present, Sum};
+
+    let (columns, operations) = [
+        (Field::WorkId, Present),
+        (Field::InstanceCount, Sum),
+        (Field::ItemCount, Sum),
+        (Field::WithdrawnCount, Sum),
+        (Field::ItemCount, Avg),
+        (Field::ItemCount, Max),
+    ]
+    .into_iter()
+    .unzip();
+    block_template(
+        name,
+        InventorySource::WorkHoldings,
+        columns,
+        None,
+        Some(Aggregation::ByColumn(operations)),
+    )
+}
+
 fn bibliographic_template(name: String) -> Result<Input, StatusCode> {
     block_template(
         name,
@@ -284,12 +307,13 @@ fn bibliographic_template(name: String) -> Result<Input, StatusCode> {
             Field::HubId,
         ],
         None,
+        None,
     )
 }
 
 fn unfiltered_template(name: String, source: impl Into<BlockSource>) -> Result<Input, StatusCode> {
     let source = source.into();
-    block_template(name, source, source.fields().to_vec(), None)
+    block_template(name, source, source.fields().to_vec(), None, None)
 }
 
 fn without_children_template(name: String, source: InventorySource) -> Result<Input, StatusCode> {
@@ -298,6 +322,7 @@ fn without_children_template(name: String, source: InventorySource) -> Result<In
         source,
         source.fields().to_vec(),
         Some(Predicate::Equal(source.count_dimension())),
+        None,
     )
 }
 
@@ -315,6 +340,7 @@ fn membership_template(
                 .predicate(":value".into())
                 .ok_or(StatusCode::INTERNAL_SERVER_ERROR)?,
         ),
+        None,
     )
 }
 
@@ -323,10 +349,11 @@ fn block_template(
     source: impl Into<BlockSource>,
     columns: Vec<Field>,
     filter: Option<Predicate>,
+    count: Option<Aggregation>,
 ) -> Result<Input, StatusCode> {
     let source = source.into();
     let blocks = Definition {
-        count: None,
+        count,
         group_by: Vec::new(),
         version: match source {
             BlockSource::FundOrders => BlockSource::FUND_VERSION,
