@@ -24,7 +24,12 @@ const fn refused(refusal: CirculationRefusal) -> CommandFailed<WriteRefusal> {
 /// Applies one circulation command inside the writer's transaction.
 pub(crate) fn apply(tx: &WriteTx<'_>, command: &CirculationCommand) -> Applied {
     match command {
-        CirculationCommand::SetRules(change) => set_rules(tx.connection(), change),
+        CirculationCommand::SetRules(change) => {
+            // Only the command refuses hidden kinds: the Koha migration calls `set_rules`
+            // directly and keeps their values (docs/specs/circulation/rules.md, item 19).
+            elzevir_app::circulation_rules::refuse_hidden(change).map_err(refused)?;
+            set_rules(tx.connection(), change)
+        }
         CirculationCommand::ChangeCalendar(change) => {
             crate::calendar::change(tx.connection(), change)
         }

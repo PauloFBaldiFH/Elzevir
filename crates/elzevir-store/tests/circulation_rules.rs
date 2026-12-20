@@ -185,3 +185,52 @@ fn unknown_rules_scopes_and_values_are_refused_whole() {
     ));
     assert!(store.rules().unwrap().is_empty());
 }
+
+/// A hidden kind is refused by `circ.set_rules` and still written by the Koha migration,
+/// so a migrated value is kept (docs/specs/circulation/rules.md, items 18 and 19).
+#[test]
+fn hidden_kinds_are_refused_by_the_command_and_kept_by_the_migration() {
+    use elzevir_app::koha_migration::{KohaRule, KohaRulesBatch};
+    use elzevir_app::patrons::{PatronCommand, PatronOutput};
+    let dir = tempfile::tempdir().unwrap();
+    let (store, _, _) = library(&dir);
+    let any = RuleScopeKey::default();
+    assert!(matches!(
+        set(&store, any, &[("issuelength", Some("14")), ("recalls_allowed", Some("3"))]),
+        Err(CommandFailed::Rejected(WriteRefusal::Circulation(
+            CirculationRefusal::HiddenRule(rule)
+        ))) if rule == "recalls_allowed"
+    ));
+    assert!(store.rules().unwrap().is_empty());
+    // A stored kind with no effect yet is still set by the command.
+    set(&store, any, &[("hold_fee", Some("2.50"))]).unwrap();
+    let migrated = store
+        .submit(WriteCommand::Patrons(PatronCommand::MigrateKohaRules(
+            Box::new(KohaRulesBatch {
+                rules: vec![KohaRule {
+                    id: 1,
+                    branch: None,
+                    category: None,
+                    item_type: None,
+                    name: "recalls_allowed".to_owned(),
+                    value: "3".to_owned(),
+                }],
+                transfer_limits: Vec::new(),
+            }),
+        )))
+        .unwrap()
+        .wait()
+        .unwrap();
+    assert!(matches!(
+        migrated,
+        WriteOutput::Patrons(PatronOutput::KohaRulesMigrated(ref done)) if done.rules == 1
+    ));
+    let kept: Vec<(RuleKind, String)> = store
+        .rules()
+        .unwrap()
+        .into_iter()
+        .map(|rule| (rule.kind, rule.value))
+        .collect();
+    assert!(kept.contains(&(RuleKind::RecallsAllowed, "3".to_owned())));
+    assert!(kept.contains(&(RuleKind::HoldFee, "2.50".to_owned())));
+}
