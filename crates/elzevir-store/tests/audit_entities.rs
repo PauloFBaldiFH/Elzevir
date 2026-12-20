@@ -161,16 +161,9 @@ fn desk(dir: &tempfile::TempDir) -> Desk {
     }
 }
 
-#[test]
-fn every_command_of_a_desk_script_is_in_some_history() {
-    let dir = tempfile::tempdir().unwrap();
-    let Desk {
-        store,
-        category,
-        patron,
-        item,
-    } = desk(&dir);
-    let script = [
+/// Rules, a checkout, a renewal, a check-in and a look at the patron record.
+fn script(patron: PatronId) -> Vec<WriteCommand> {
+    vec![
         WriteCommand::Circulation(CirculationCommand::SetRules(RuleChange {
             scope: RuleScopeKey::default(),
             values: [
@@ -204,8 +197,19 @@ fn every_command_of_a_desk_script_is_in_some_history() {
             record_local_use: false,
         })),
         WriteCommand::Patrons(PatronCommand::View(patron)),
-    ];
-    for command in script {
+    ]
+}
+
+#[test]
+fn every_command_of_a_desk_script_is_in_some_history() {
+    let dir = tempfile::tempdir().unwrap();
+    let Desk {
+        store,
+        category,
+        patron,
+        item,
+    } = desk(&dir);
+    for command in script(patron) {
         submit(&store, command);
     }
     // Every command after the codes is in at least one history, and no history holds
@@ -241,4 +245,103 @@ fn every_command_of_a_desk_script_is_in_some_history() {
     );
     // A patron that does not exist has no history.
     assert_eq!(history_rows(&store, AuditEntity::Patron, PatronId(99).0), 0);
+}
+
+/// The rows of `audit_entities` for the commands after the first `after`.
+fn links_after(path: &std::path::Path, after: i64) -> Vec<(i64, i64, i64)> {
+    let connection = rusqlite::Connection::open(path).unwrap();
+    let mut statement = connection
+        .prepare(
+            "SELECT entity_kind, entity_id, audit_seq FROM audit_entities
+             WHERE audit_seq > ?1 ORDER BY 1, 2, 3",
+        )
+        .unwrap();
+    statement
+        .query_map([after], |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)))
+        .unwrap()
+        .collect::<Result<_, _>>()
+        .unwrap()
+}
+
+/// Migration 216 finds in the log what the store links live, and nothing it does not: a
+/// database migrated from before every entity had a history gets the same rows, except
+/// what only a command's result named (the patron of a check-in or of a renewal at the
+/// desk).
+/// Patron commands that name the patron by id, each in its own place of the logged JSON.
+fn named_by_id(patron: PatronId) -> Vec<WriteCommand> {
+    vec![
+        WriteCommand::Patrons(PatronCommand::SetReadingHistory {
+            patron,
+            reading_history: ReadingHistory::Kept,
+        }),
+        WriteCommand::Patrons(PatronCommand::SetAutoRenew { patron, on: true }),
+        WriteCommand::Patrons(PatronCommand::RevealCpf(patron)),
+        WriteCommand::Patrons(PatronCommand::Export(patron)),
+    ]
+}
+
+#[test]
+fn migration_216_backfills_from_the_log_what_the_store_links_live() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("elzevir.db");
+    let Desk {
+        store,
+        patron,
+        item,
+        ..
+    } = desk(&dir);
+    let before: i64 = store
+        .readers()
+        .read(|c| c.query_row("SELECT max(seq) FROM audit_log", [], |row| row.get(0)))
+        .unwrap();
+    for command in script(patron).into_iter().chain(named_by_id(patron)) {
+        submit(&store, command);
+    }
+    drop(store);
+    let live = links_after(&path, before);
+    // As a database from before migration 216: the script's links are not there yet.
+    let connection = rusqlite::Connection::open(&path).unwrap();
+    connection
+        .execute("DELETE FROM audit_entities WHERE audit_seq > ?1", [before])
+        .unwrap();
+    connection
+        .execute_batch("PRAGMA user_version = 215;")
+        .unwrap();
+    drop(connection);
+    drop(ElzevirStore::open(&path, &StoreConfig::default(), ElzevirHandler).unwrap());
+    let backfilled = links_after(&path, before);
+    assert!(
+        backfilled.iter().all(|link| live.contains(link)),
+        "{backfilled:?}"
+    );
+    let in_history = |entity: AuditEntity, id: i64| {
+        backfilled
+            .iter()
+            .filter(|(kind, entity_id, _)| *kind == entity.number() && *entity_id == id)
+            .count()
+    };
+    // The rules; the Item lent, renewed and returned (by barcode); the patron lent to
+    // and whose record was opened. The check-in and desk renewal name the patron only in
+    // their result.
+    assert_eq!(
+        in_history(
+            AuditEntity::CirculationRules,
+            elzevir_app::audit_entities::RULES
+        ),
+        1
+    );
+    assert_eq!(in_history(AuditEntity::Item, item.0), 3);
+    assert_eq!(
+        in_history(AuditEntity::Patron, patron.0),
+        2 + named_by_id(patron).len()
+    );
+    assert_eq!(live.len() - backfilled.len(), 2);
+    // Running it again adds nothing.
+    let connection = rusqlite::Connection::open(&path).unwrap();
+    connection
+        .execute_batch("PRAGMA user_version = 215;")
+        .unwrap();
+    drop(connection);
+    drop(ElzevirStore::open(&path, &StoreConfig::default(), ElzevirHandler).unwrap());
+    assert_eq!(links_after(&path, before), backfilled);
 }
