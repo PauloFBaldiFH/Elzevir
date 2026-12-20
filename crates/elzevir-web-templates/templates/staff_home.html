@@ -1,5 +1,7 @@
 {% extends "staff_base.html" %}
 {% block scope %}{% endblock %}
+{# Home has no field of its own: a reading goes to the header (barcode-scan.md, item 16). #}
+{% block bar_focus %}&foco=1{% endblock %}
 {% block title %}{{ t.get("staff-home-title") }}{% endblock %}
 {% block content %}
 <div class="wide staff-home">

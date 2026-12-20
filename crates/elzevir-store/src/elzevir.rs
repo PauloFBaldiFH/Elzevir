@@ -74,6 +74,9 @@ impl CommandHandler for ElzevirHandler {
     ) -> Result<WriteOutput, CommandFailed<WriteRefusal>> {
         crate::staff_profiles::check_actor(tx, command)?;
         let output = dispatch(tx, command)?;
+        // Every command goes into the history of what it touched
+        // (docs/specs/catalog/history.md, section 4).
+        crate::audit_entities::mark(tx, &elzevir_app::audit_entities::touched(command, &output))?;
         // Whatever the command, an Item whose availability moved has its Instance
         // reindexed with it (docs/specs/catalog/advanced-search.md, item 33).
         crate::availability::announce(tx)?;
@@ -164,6 +167,9 @@ fn dispatch(
         WriteCommand::MigrateKohaCardBatches(batches) => {
             crate::koha_card_batches::apply(tx, batches)
         }
+        // The audit row the writer has just written is the whole effect (koha-cutover.md,
+        // item 11a).
+        WriteCommand::KohaSwitchReported(_) => Ok(WriteOutput::KohaSwitchReportRecorded),
         WriteCommand::ImportPatrons(cmd) => crate::patron_import::apply(tx, cmd),
         WriteCommand::SelectCapture(choice) => crate::ai_settings::apply(tx, choice),
         WriteCommand::CaptureUsage(scope, event) => crate::capture_usage::apply(tx, *scope, event),
@@ -184,6 +190,10 @@ fn dispatch(
         }
         WriteCommand::Staff(StaffCommand::MigrateKoha(batch)) => {
             crate::koha_staff::apply(tx.connection(), batch)
+        }
+        // The audit row the writer has just written is the whole effect.
+        WriteCommand::Staff(StaffCommand::SignInRefused(_)) => {
+            Ok(WriteOutput::SignInRefusalRecorded)
         }
         WriteCommand::Catalog(command) => crate::catalog::apply(tx, command),
         WriteCommand::Patrons(command) => crate::patrons::apply(tx, command),
@@ -337,6 +347,22 @@ impl StaffDirectory for ElzevirStore {
                 })
             })
             .transpose()
+    }
+}
+
+impl elzevir_app::staff::SignInJournal for ElzevirStore {
+    fn refused(
+        &self,
+        refusal: elzevir_app::staff::SignInRefused,
+    ) -> Result<(), StaffDirectoryError> {
+        // No actor: nobody is signed in. The row is the audit log's own.
+        let pending = self
+            .submit(WriteCommand::Staff(StaffCommand::SignInRefused(refusal)))
+            .map_err(|error| StaffDirectoryError(error.to_string()))?;
+        pending
+            .wait()
+            .map(|_recorded| ())
+            .map_err(|failure| StaffDirectoryError(failure.to_string()))
     }
 }
 

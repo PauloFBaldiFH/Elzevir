@@ -199,6 +199,6 @@ In addition to document 01:
 |---|---|
 | Specs become bureaucratic and stall progress | A short spec (1 to 3 pages), written with the scenarios, and reviewed within 24 h |
 | Endless MARC ↔ model mapping | Map only what search, display, and circulation use. Preserve the rest in the source record |
-| Brittle differential tests (Koha changes between versions) | Pin the reference Koha version (26.05.05, the latest stable release, see doc 04) and record oracle data in versioned files |
+| Brittle differential tests (Koha changes between versions) | Pin the reference Koha version (26.05.06, the release the oracle runs, see doc 04) and record oracle data in versioned files |
 | SQLite is insufficient for a large customer | Measure load targets from Phase 0. Keep repositories behind traits to allow PostgreSQL in the future |
 | Scope grows through Koha parity requests | Changes to the "out of v1" list (document 01, §5.1) require an ADR |

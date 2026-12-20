@@ -38,3 +38,7 @@ workspace = true
 [[bench]]
 name = "inventory_preview"
 harness = false
+
+[[bench]]
+name = "patron_search"
+harness = false

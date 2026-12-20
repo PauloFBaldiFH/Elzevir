@@ -46,9 +46,10 @@ There is no cache across identities.
 The v1 IR stores the version, fields in order, and a typed predicate. A numeric
 field connects to comparison with the parameter. A predicate connects to
 the Boolean AND, OR, and NOT slots. The server enforces limits of five distinct
-columns, 32 nodes, and eight levels. Conversion recognizes only projection,
-a compatible filter, and deterministic order by ID. An aggregate remains SQL
-with its original text. Each conversion is an explicit action.
+columns, 32 nodes, and eight levels. Conversion accepts an ordered detail
+projection or a single row of uniform COUNT(field) or COUNT(DISTINCT field)
+expressions over the filtered inventory sample. Other aggregates and grouped
+queries remain SQL with their original text. Each conversion is an explicit action.
 
 Native DOM controls reuse the same tree for dragging, keyboard use, and undo.
 They add no production runtime. Blockly remains an alternative for a larger

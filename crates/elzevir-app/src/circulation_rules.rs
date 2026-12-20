@@ -5,7 +5,7 @@ pub use elzevir_data::RuleKind;
 use elzevir_domain::catalog::BranchId;
 use elzevir_domain::circulation::RenewalBase;
 use elzevir_domain::circulation_rules::{
-    CirculationRule, RuleScopeKey, RuleValueError, checked_value,
+    CirculationRule, RuleEffect, RuleScopeKey, RuleValueError, checked_value, rule_effect,
 };
 use elzevir_domain::due_notice::{DueNotices, DueNoticesError};
 use elzevir_domain::long_overdue::LongOverdueSettings;
@@ -440,6 +440,10 @@ pub enum CirculationRefusal {
     /// The same rule twice, or more rules than there are kinds.
     #[error("each rule may appear once")]
     Repeated,
+    /// A rule of a module this version does not have: its value is kept and cannot be
+    /// changed (docs/specs/circulation/rules.md, item 19).
+    #[error("rule `{0}` belongs to a module this version does not have")]
+    HiddenRule(String),
     /// The scope names a branch that does not exist.
     #[error("no such branch")]
     UnknownBranch,
@@ -518,6 +522,7 @@ impl CirculationRefusal {
                 ..
             } => "rules-error-too-long",
             Self::Repeated => "rules-error-repeated",
+            Self::HiddenRule(_) => "rules-error-hidden",
             Self::UnknownBranch => "rules-error-unknown-branch",
             Self::UnknownCategory => "rules-error-unknown-category",
             Self::UnknownPolicy => "rules-error-unknown-policy",
@@ -574,6 +579,23 @@ pub fn checked_rules(
         checked.push((kind, value));
     }
     Ok(checked)
+}
+
+/// Refuses a change that names a hidden kind (docs/specs/circulation/rules.md, item 19).
+/// Only `circ.set_rules` asks: the Koha migration keeps writing hidden kinds, so their
+/// values are kept (decision D3).
+///
+/// # Errors
+///
+/// [`CirculationRefusal::HiddenRule`] with the first hidden rule named.
+pub fn refuse_hidden(change: &RuleChange) -> Result<(), CirculationRefusal> {
+    match change.values.iter().find(|(name, _)| {
+        RuleKind::from_koha_name(name)
+            .is_some_and(|kind| matches!(rule_effect(kind), RuleEffect::Hidden(_)))
+    }) {
+        Some((name, _)) => Err(CirculationRefusal::HiddenRule(name.clone())),
+        None => Ok(()),
+    }
 }
 
 /// Why the rule book or the calendar could not answer.

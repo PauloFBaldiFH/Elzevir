@@ -8,6 +8,8 @@
 #[path = "staff_login/capture.rs"]
 mod capture;
 mod common;
+#[path = "staff_login/wait.rs"]
+mod wait;
 
 use std::sync::Arc;
 
@@ -265,8 +267,11 @@ async fn full_sign_in_and_sign_out() {
     assert!(home_html.contains("Administration"));
     // The header names the operator and signs out. It arrives with every staff screen,
     // in place of the short one that would ask for it (interface §22 item 15).
-    let bar = body(send(&app, get("/equipe/barra", Some(&session))).await).await;
+    // Home has no field of its own, so its header takes the initial focus
+    // (docs/specs/catalog/barcode-scan.md, item 16).
+    let bar = body(send(&app, get("/equipe/barra?escopo=&foco=1", Some(&session))).await).await;
     assert!(home_html.contains(&bar));
+    assert!(bar.contains(r#"id="bar-query" value="" autofocus"#));
     assert!(!home_html.contains("hx-get=\"/equipe/barra"));
     assert_eq!(home_html.matches("id=\"staff-bar\"").count(), 1);
     assert!(home_html.contains("<dialog id=\"staff-help\""));

@@ -1,0 +1,623 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//! Which entities a write command touched, so that its `audit_log` entry shows in each of
+//! their histories (docs/specs/catalog/history.md, section 4).
+//!
+//! Every command kind declares here, in a `match` with no wildcard arm, either the
+//! entities it touched or why it touches none whose history is read. A new command kind
+//! that does not declare fails to compile, and `clippy::wildcard_enum_match_arm` keeps a
+//! catch-all arm from hiding one.
+#![deny(clippy::wildcard_enum_match_arm)]
+
+mod families;
+
+use elzevir_domain::guarantor::Guarantor;
+use elzevir_domain::statement::{EntityKind, EntityRef};
+
+use crate::authority_unlink::LinkedAuthority;
+use crate::catalog::{CatalogCommand, CatalogOutput};
+use crate::circulation_rules::{CirculationCommand, CirculationOutput};
+use crate::commands::{StaffCommand, WriteCommand, WriteOutput};
+use crate::patrons::{PatronCommand, PatronOutput};
+
+/// A kind of entity whose history the audit log is read for. The number is what
+/// `audit_entities.entity_kind` stores, and never changes once released.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub enum AuditEntity {
+    /// A Hub of the catalog.
+    Hub,
+    /// A Work.
+    Work,
+    /// An Instance.
+    Instance,
+    /// An Item.
+    Item,
+    /// A patron.
+    Patron,
+    /// A hold, while it is placed (an ended hold is a new row).
+    Hold,
+    /// A line of a patron's account.
+    AccountLine,
+    /// An agent authority.
+    Agent,
+    /// A subject authority.
+    Subject,
+    /// A serial subscription, with its issues and routing list.
+    Subscription,
+    /// A vendor.
+    Vendor,
+    /// A basket of orders.
+    Basket,
+    /// An order line.
+    OrderLine,
+    /// An invoice.
+    Invoice,
+    /// A fund.
+    Fund,
+    /// A budget.
+    Budget,
+    /// A staff account.
+    StaffAccount,
+    /// A staff profile.
+    StaffProfile,
+    /// A branch.
+    Branch,
+    /// A patron category.
+    PatronCategory,
+    /// A circulation policy.
+    CirculationPolicy,
+    /// The institution's circulation rules, as one entity (id [`RULES`]).
+    CirculationRules,
+    /// One row of settings of the institution (ids [`CATALOG_SETTINGS`],
+    /// [`APPEARANCE`]).
+    Settings,
+}
+
+/// The id of the one [`AuditEntity::CirculationRules`] entity.
+pub const RULES: i64 = 1;
+/// The id of the catalog settings row as an [`AuditEntity::Settings`] entity.
+pub const CATALOG_SETTINGS: i64 = 1;
+/// The id of the appearance row as an [`AuditEntity::Settings`] entity.
+pub const APPEARANCE: i64 = 2;
+
+impl AuditEntity {
+    /// Every kind, in number order.
+    pub const ALL: [Self; 23] = [
+        Self::Hub,
+        Self::Work,
+        Self::Instance,
+        Self::Item,
+        Self::Patron,
+        Self::Hold,
+        Self::AccountLine,
+        Self::Agent,
+        Self::Subject,
+        Self::Subscription,
+        Self::Vendor,
+        Self::Basket,
+        Self::OrderLine,
+        Self::Invoice,
+        Self::Fund,
+        Self::Budget,
+        Self::StaffAccount,
+        Self::StaffProfile,
+        Self::Branch,
+        Self::PatronCategory,
+        Self::CirculationPolicy,
+        Self::CirculationRules,
+        Self::Settings,
+    ];
+
+    /// The number `audit_entities.entity_kind` stores. Hub to Item keep the numbers of
+    /// migration 37.
+    #[must_use]
+    pub const fn number(self) -> i64 {
+        match self {
+            Self::Hub => 1,
+            Self::Work => 2,
+            Self::Instance => 3,
+            Self::Item => 4,
+            Self::Patron => 5,
+            Self::Hold => 6,
+            Self::AccountLine => 7,
+            Self::Agent => 8,
+            Self::Subject => 9,
+            Self::Subscription => 10,
+            Self::Vendor => 11,
+            Self::Basket => 12,
+            Self::OrderLine => 13,
+            Self::Invoice => 14,
+            Self::Fund => 15,
+            Self::Budget => 16,
+            Self::StaffAccount => 17,
+            Self::StaffProfile => 18,
+            Self::Branch => 19,
+            Self::PatronCategory => 20,
+            Self::CirculationPolicy => 21,
+            Self::CirculationRules => 22,
+            Self::Settings => 23,
+        }
+    }
+
+    /// The catalog entity of the same number, for Hub to Item.
+    #[must_use]
+    pub const fn of_catalog(kind: EntityKind) -> Self {
+        match kind {
+            EntityKind::Hub => Self::Hub,
+            EntityKind::Work => Self::Work,
+            EntityKind::Instance => Self::Instance,
+            EntityKind::Item => Self::Item,
+        }
+    }
+}
+
+/// How a touched entity is named. Most commands carry the id; a few name an Item by its
+/// barcode or an account by its login, which the store turns into the id in the same
+/// transaction.
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub enum EntityKey {
+    /// The row id.
+    Id(i64),
+    /// An Item by barcode.
+    Barcode(String),
+    /// A staff account by login.
+    Login(String),
+}
+
+/// One entity a command touched.
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub struct Touch {
+    /// Which kind of entity.
+    pub entity: AuditEntity,
+    /// Which one.
+    pub key: EntityKey,
+}
+
+/// Why a command touches no entity whose history is read.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Untouched {
+    /// A periodic run or a batch over many entities that does not list them; its own
+    /// report and the entities' current state say what it did.
+    Run,
+    /// A bulk import or a step of the switch from Koha, which keeps its own report.
+    Bulk,
+    /// A record with no history reader in this version: notices, print settings, label
+    /// and card batches, library lists, content, the noticeboard, covers' lookups,
+    /// serial frequencies, currencies, purchase suggestions, reasons and status names.
+    NoHistory,
+    /// A patron's own lists: what a patron keeps there is reading interest, which staff
+    /// histories do not show (docs/specs/circulation/lgpd.md).
+    PatronPrivate,
+    /// A setting of the institution's assistant or repository, audited only by kind.
+    Internal,
+}
+
+/// What a command touched.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Touched {
+    /// These entities, at least one.
+    Entities(Vec<Touch>),
+    /// None, for this reason.
+    Nothing(Untouched),
+}
+
+impl Touched {
+    /// The entities, empty when there are none.
+    #[must_use]
+    pub fn entities(&self) -> &[Touch] {
+        match self {
+            Self::Entities(touches) => touches,
+            Self::Nothing(_) => &[],
+        }
+    }
+}
+
+/// Collects touches, then says [`Touched`]: entities when any, else `otherwise`.
+#[derive(Default)]
+struct Touches(Vec<Touch>);
+
+impl Touches {
+    fn id(mut self, entity: AuditEntity, id: i64) -> Self {
+        self.0.push(Touch {
+            entity,
+            key: EntityKey::Id(id),
+        });
+        self
+    }
+
+    fn ids(mut self, entity: AuditEntity, ids: impl IntoIterator<Item = i64>) -> Self {
+        for id in ids {
+            self = self.id(entity, id);
+        }
+        self
+    }
+
+    fn maybe(self, entity: AuditEntity, id: Option<i64>) -> Self {
+        self.ids(entity, id)
+    }
+
+    fn barcode(mut self, barcode: &str) -> Self {
+        self.0.push(Touch {
+            entity: AuditEntity::Item,
+            key: EntityKey::Barcode(barcode.to_owned()),
+        });
+        self
+    }
+
+    fn login(mut self, login: &str) -> Self {
+        self.0.push(Touch {
+            entity: AuditEntity::StaffAccount,
+            key: EntityKey::Login(login.to_owned()),
+        });
+        self
+    }
+
+    fn catalog(mut self, entities: Vec<EntityRef>) -> Self {
+        for entity in entities {
+            self = self.id(AuditEntity::of_catalog(entity.entity), entity.id);
+        }
+        self
+    }
+
+    fn authority(self, authority: &LinkedAuthority) -> Self {
+        match authority {
+            LinkedAuthority::Agent(agent) => self.id(AuditEntity::Agent, agent.0),
+            LinkedAuthority::Subject(subject) => self.id(AuditEntity::Subject, subject.0),
+        }
+    }
+
+    fn or(mut self, otherwise: Untouched) -> Touched {
+        if self.0.is_empty() {
+            return Touched::Nothing(otherwise);
+        }
+        self.0.sort();
+        self.0.dedup();
+        Touched::Entities(self.0)
+    }
+}
+
+/// The payload of `$value` when it is the one-field variant `$variant`. A command's output
+/// is matched this way, not with a wildcard arm: the output is not what declares.
+macro_rules! as_variant {
+    ($value:expr, $variant:path) => {
+        if let $variant(inner) = $value {
+            Some(inner)
+        } else {
+            None
+        }
+    };
+}
+use as_variant;
+
+fn guarantor_patron(guarantor: &Guarantor) -> Option<i64> {
+    if let Guarantor::Patron { patron, .. } = guarantor {
+        Some(patron.0)
+    } else {
+        None
+    }
+}
+
+fn one(entity: AuditEntity, id: i64) -> Touched {
+    Touches::default().id(entity, id).or(Untouched::Run)
+}
+
+/// The entities `command` touched, given what it returned.
+#[must_use]
+pub fn touched(command: &WriteCommand, output: &WriteOutput) -> Touched {
+    use AuditEntity as E;
+    match command {
+        WriteCommand::SelectCapture(_)
+        | WriteCommand::CaptureUsage(..)
+        | WriteCommand::Repository(_) => Touched::Nothing(Untouched::Internal),
+        WriteCommand::ConfirmCapture(_) => {
+            let Some(family) = as_variant!(output, WriteOutput::Capture) else {
+                return Touched::Nothing(Untouched::Bulk);
+            };
+            Touches::default()
+                .id(E::Work, family.work.0)
+                .id(E::Instance, family.instance.0)
+                .or(Untouched::Bulk)
+        }
+        WriteCommand::SaveReport(staff, _) => one(E::StaffAccount, staff.0),
+        WriteCommand::ImportAuthorities(_)
+        | WriteCommand::MigrateKohaAuthorities(_)
+        | WriteCommand::MigrateKohaList(_)
+        | WriteCommand::MigrateKohaLabelBatches(_)
+        | WriteCommand::MigrateKohaCardBatches(_)
+        // The report of the switch names preferences and Koha's rules, which its own page
+        // reads (koha-cutover.md, item 11a).
+        | WriteCommand::KohaSwitchReported(_)
+        | WriteCommand::ImportMovements(_)
+        | WriteCommand::ImportPatrons(_)
+        | WriteCommand::ImportRegistrations(_)
+        | WriteCommand::CancelImportBatch(_)
+        | WriteCommand::ImportRecipe(_)
+        | WriteCommand::ImportRecipePatrons(_) => Touched::Nothing(Untouched::Bulk),
+        WriteCommand::Staff(command) => staff(command, output),
+        // A command's output always comes from its own family; another output would be a
+        // store bug, and it then touches nothing rather than something wrong.
+        WriteCommand::Catalog(command) => as_variant!(output, WriteOutput::Catalog)
+            .map_or(Touched::Nothing(Untouched::Run), |result| {
+                catalog(command, result)
+            }),
+        WriteCommand::Patrons(command) => as_variant!(output, WriteOutput::Patrons)
+            .map_or(Touched::Nothing(Untouched::Run), |result| {
+                patrons(command, result)
+            }),
+        WriteCommand::Circulation(command) => as_variant!(output, WriteOutput::Circulation)
+            .map_or(Touched::Nothing(Untouched::Run), |result| {
+                circulation(command, result)
+            }),
+        WriteCommand::Board(_)
+        | WriteCommand::Content(_)
+        | WriteCommand::Serials(_)
+        | WriteCommand::PurchaseSuggestions(_)
+        | WriteCommand::Currencies(_)
+        | WriteCommand::LibraryLists(_)
+        | WriteCommand::PrintSettings(_)
+        | WriteCommand::LabelBatches(_)
+        | WriteCommand::CardBatches(_) => Touched::Nothing(Untouched::NoHistory),
+        WriteCommand::PatronLists(_) => Touched::Nothing(Untouched::PatronPrivate),
+        WriteCommand::Appearance(_) => one(E::Settings, APPEARANCE),
+        WriteCommand::CatalogSettings(_) => one(E::Settings, CATALOG_SETTINGS),
+        WriteCommand::Cover(command) => families::cover(command),
+        WriteCommand::Subscriptions(command) => families::subscription(command, output),
+        WriteCommand::Issues(command) => families::issue(command),
+        WriteCommand::SerialAlerts(command) => families::serial_alert(command),
+        WriteCommand::RoutingLists(command) => one(E::Subscription, command.subscription.0),
+        WriteCommand::Vendors(command) => families::vendor(command, output),
+        WriteCommand::Baskets(command) => families::basket(command, output),
+        WriteCommand::BasketGroups(command) => families::group(command),
+        WriteCommand::OrderLines(command) => families::line(command, output),
+        WriteCommand::Invoices(command) => families::invoice(command, output),
+        WriteCommand::LateOrders(command) => families::late_order(command),
+        WriteCommand::Budgets(command) => families::budget(command, output),
+    }
+}
+
+fn staff(command: &StaffCommand, output: &WriteOutput) -> Touched {
+    use AuditEntity as E;
+    match command {
+        StaffCommand::SetReportBranch { login, branch, .. } => Touches::default()
+            .login(login)
+            .id(E::Branch, *branch)
+            .or(Untouched::Run),
+        StaffCommand::Create { .. } => as_variant!(output, WriteOutput::StaffCreated)
+            .map_or(Touched::Nothing(Untouched::Run), |staff| {
+                one(E::StaffAccount, staff.0)
+            }),
+        StaffCommand::Profile(command) => families::profile(command, output),
+        StaffCommand::MigrateKoha(_) => Touched::Nothing(Untouched::Bulk),
+        // A refusal for a login that names no account touches nothing: the entry keeps the
+        // attempt (staff-profiles.md, item 25).
+        StaffCommand::SignInRefused(refused) => Touches::default()
+            .maybe(E::StaffAccount, refused.staff.map(|staff| staff.0))
+            .or(Untouched::Run),
+    }
+}
+
+fn catalog(command: &CatalogCommand, output: &CatalogOutput) -> Touched {
+    use AuditEntity as E;
+    let records = Touches::default().catalog(crate::history::touched(command, output));
+    let touches = match command {
+        CatalogCommand::CreateBranch { .. } => records.maybe(
+            E::Branch,
+            as_variant!(output, CatalogOutput::Branch).map(|b| b.0),
+        ),
+        CatalogCommand::CreatePolicy { .. } => records.maybe(
+            E::CirculationPolicy,
+            as_variant!(output, CatalogOutput::Policy).map(|p| p.0),
+        ),
+        CatalogCommand::CreateHub { .. } => {
+            records.maybe(E::Hub, as_variant!(output, CatalogOutput::Hub).map(|h| h.0))
+        }
+        CatalogCommand::AddRecord(_)
+        | CatalogCommand::AddPart(_)
+        | CatalogCommand::ImportRecord(_)
+        | CatalogCommand::ReplaceRecord { .. }
+        | CatalogCommand::AddInstance(_)
+        | CatalogCommand::AddExpression(_)
+        | CatalogCommand::AddRelatedWork(_)
+        | CatalogCommand::SaveItems(_)
+        | CatalogCommand::ChangeItems(_)
+        | CatalogCommand::ChangeItemList(_)
+        | CatalogCommand::DeleteItems(_)
+        | CatalogCommand::ConfirmIdentifier(_)
+        | CatalogCommand::ConfirmIdentifiers(_)
+        | CatalogCommand::MoveInstance(_)
+        | CatalogCommand::SetStatements(_)
+        | CatalogCommand::EditStatements(_)
+        | CatalogCommand::HubToSeries(_) => records,
+        CatalogCommand::AddItem(_) => records.maybe(
+            E::Item,
+            as_variant!(output, CatalogOutput::Item).map(|i| i.0),
+        ),
+        CatalogCommand::UpdateWork(update) => records.id(E::Work, update.work.0),
+        CatalogCommand::UpdateInstance(update) => records.id(E::Instance, update.instance.0),
+        CatalogCommand::MoveItem(moved) => records.id(E::Item, moved.item.0),
+        CatalogCommand::UpdateAgent(update) => records.id(E::Agent, update.agent.0),
+        CatalogCommand::UpdateSubject(update) => records.id(E::Subject, update.subject.0),
+        CatalogCommand::LinkAuthority(link) => records.id(E::Work, link.work.0),
+        CatalogCommand::UnlinkAuthority(unlink) => records.authority(&unlink.authority),
+        CatalogCommand::MergeAuthorities(merge) => match merge.pair {
+            crate::authority_merge::MergedPair::Agents { from, into } => {
+                records.id(E::Agent, from.0).id(E::Agent, into.0)
+            }
+            crate::authority_merge::MergedPair::Subjects { from, into } => {
+                records.id(E::Subject, from.0).id(E::Subject, into.0)
+            }
+        },
+        CatalogCommand::MarkDistinct(marked) => marked
+            .others
+            .iter()
+            .fold(records.authority(&marked.one), Touches::authority),
+        CatalogCommand::DeleteAuthorities(deletion) => deletion
+            .authorities
+            .iter()
+            .fold(records, |touches, deleted| {
+                touches.authority(&deleted.authority)
+            }),
+        CatalogCommand::LinkToRecords(linking) => {
+            linking.links.iter().fold(records, |touches, link| {
+                touches.authority(&link.from).authority(&link.into)
+            })
+        }
+        CatalogCommand::ChangeSavedList(_)
+        | CatalogCommand::ChangeSavedSearch(_)
+        | CatalogCommand::NameCodes(_)
+        | CatalogCommand::ChangeRegistry(_)
+        | CatalogCommand::SetTypeTranslations(_) => return Touched::Nothing(Untouched::NoHistory),
+        CatalogCommand::Inventory(_) => return Touched::Nothing(Untouched::Run),
+    };
+    touches.or(Untouched::Run)
+}
+
+fn patrons(command: &PatronCommand, output: &PatronOutput) -> Touched {
+    use AuditEntity as E;
+    let patron = |id: i64| one(E::Patron, id);
+    match command {
+        PatronCommand::ChangeCategory(change) => families::category(change, output),
+        PatronCommand::ChangeField(_) | PatronCommand::SetRelationships(_) => {
+            Touched::Nothing(Untouched::NoHistory)
+        }
+        PatronCommand::Add(_) => as_variant!(output, PatronOutput::Added)
+            .map_or(Touched::Nothing(Untouched::Run), |added| patron(added.0)),
+        PatronCommand::Update(update) => patron(update.patron.0),
+        PatronCommand::View(id)
+        | PatronCommand::RevealCpf(id)
+        | PatronCommand::Anonymize(id)
+        | PatronCommand::Export(id)
+        | PatronCommand::SetPassword { patron: id, .. }
+        | PatronCommand::SetReadingHistory { patron: id, .. }
+        | PatronCommand::SetDueNotices { patron: id, .. }
+        | PatronCommand::SetAutoRenew { patron: id, .. }
+        | PatronCommand::SetGuarantorView { patron: id, .. } => patron(id.0),
+        PatronCommand::SetGuarantors {
+            patron: id,
+            guarantors,
+        } => Touches::default()
+            .id(E::Patron, id.0)
+            .ids(E::Patron, guarantors.iter().filter_map(guarantor_patron))
+            .or(Untouched::Run),
+        PatronCommand::ApplyRetention { .. } => Touched::Nothing(Untouched::Run),
+        PatronCommand::MigrateKoha(_)
+        | PatronCommand::MigrateKohaCirculation(_)
+        | PatronCommand::MigrateKohaAccounts(_)
+        | PatronCommand::MigrateKohaHistory(_)
+        | PatronCommand::MigrateKohaRules(_)
+        | PatronCommand::MigrateKohaCalendar(_)
+        | PatronCommand::MigrateKohaAttributes(_)
+        | PatronCommand::MigrateKohaStatuses(_)
+        | PatronCommand::MigrateKohaGuarantors(_)
+        | PatronCommand::ImportSheet(_) => Touched::Nothing(Untouched::Bulk),
+        PatronCommand::Recovery(command) => families::recovery(command, output),
+        // A kept or withdrawn request is not a patron yet.
+        PatronCommand::SelfRegister(_) | PatronCommand::RegistrationRequest(_) => {
+            as_variant!(output, PatronOutput::SelfRegistered)
+                .map_or(Touched::Nothing(Untouched::NoHistory), |registered| {
+                    patron(registered.patron.0)
+                })
+        }
+        PatronCommand::Enrolment(command) => families::enrolment(command, output),
+        PatronCommand::Details(command) => families::details(command),
+    }
+}
+
+fn circulation(command: &CirculationCommand, output: &CirculationOutput) -> Touched {
+    use AuditEntity as E;
+    match command {
+        CirculationCommand::SetRules(change) => Touches::default()
+            .id(E::CirculationRules, RULES)
+            .maybe(E::Branch, change.scope.branch.map(|b| b.0))
+            .maybe(E::PatronCategory, change.scope.category.map(|c| c.0))
+            .maybe(E::CirculationPolicy, change.scope.policy.map(|p| p.0))
+            .or(Untouched::Run),
+        CirculationCommand::ChangeCalendar(change) => one(E::Branch, change.branch.0),
+        CirculationCommand::Checkout(request) => Touches::default()
+            .id(E::Patron, request.patron.0)
+            .barcode(&request.barcode)
+            .or(Untouched::Run),
+        CirculationCommand::Checkin(request) => {
+            let patron = as_variant!(output, CirculationOutput::CheckedIn)
+                .and_then(|done| done.patron.map(|p| p.0));
+            Touches::default()
+                .barcode(&request.barcode)
+                .maybe(E::Patron, patron)
+                .or(Untouched::Run)
+        }
+        CirculationCommand::Renew(request) => {
+            let patron = as_variant!(output, CirculationOutput::Renewed)
+                .map(|renewed| renewed.patron.0)
+                .or(request.by_patron.map(|p| p.0));
+            Touches::default()
+                .barcode(&request.barcode)
+                .maybe(E::Patron, patron)
+                .or(Untouched::Run)
+        }
+        CirculationCommand::Pay(payment) => {
+            let credit = as_variant!(output, CirculationOutput::Paid).map(|paid| paid.credit.0);
+            Touches::default()
+                .id(E::Patron, payment.patron.0)
+                .ids(E::AccountLine, payment.lines.iter().map(|line| line.0))
+                .maybe(E::AccountLine, credit)
+                .or(Untouched::Run)
+        }
+        CirculationCommand::VoidCredit(void) => {
+            let line = as_variant!(output, CirculationOutput::Voided).map(|voided| voided.void.0);
+            Touches::default()
+                .id(E::Patron, void.patron.0)
+                .id(E::AccountLine, void.line.0)
+                .maybe(E::AccountLine, line)
+                .or(Untouched::Run)
+        }
+        CirculationCommand::SetItemStatus(change) => one(E::Item, change.item.0),
+        CirculationCommand::Transfer(request) => Touches::default()
+            .barcode(&request.barcode)
+            .or(Untouched::Run),
+        CirculationCommand::SetTransferLimits(change) => one(E::CirculationPolicy, change.policy.0),
+        CirculationCommand::PlaceHold(request) => {
+            let hold =
+                as_variant!(output, CirculationOutput::HoldPlaced).map(|placed| placed.hold.0);
+            Touches::default()
+                .id(E::Patron, request.patron.0)
+                .barcode(&request.barcode)
+                .maybe(E::Hold, hold)
+                .or(Untouched::Run)
+        }
+        CirculationCommand::CancelHold(cancel) => Touches::default()
+            .id(E::Patron, cancel.patron.0)
+            .id(E::Hold, cancel.hold.0)
+            .or(Untouched::Run),
+        CirculationCommand::SetHoldAside(aside) => Touches::default()
+            .id(E::Hold, aside.hold.0)
+            .barcode(&aside.barcode)
+            .or(Untouched::Run),
+        CirculationCommand::SuspendHold(request) => Touches::default()
+            .id(E::Patron, request.patron.0)
+            .id(E::Hold, request.hold.0)
+            .or(Untouched::Run),
+        CirculationCommand::LiftRestriction { patron, .. } => one(E::Patron, patron.0),
+        CirculationCommand::SetOverdueNoticeRule(rule) => Touches::default()
+            .id(E::PatronCategory, rule.category.0)
+            .maybe(E::Branch, rule.branch.map(|b| b.0))
+            .or(Untouched::Run),
+        CirculationCommand::SetDueNotices { category, .. } => one(E::PatronCategory, category.0),
+        CirculationCommand::CancelTransfer(_)
+        | CirculationCommand::ResumeSuspendedHolds { .. }
+        | CirculationCommand::ChargeOverdues { .. }
+        | CirculationCommand::MarkLongOverdue { .. }
+        | CirculationCommand::ExpireHolds { .. }
+        | CirculationCommand::ReadTelegram { .. }
+        | CirculationCommand::MarkNotice { .. }
+        | CirculationCommand::QueueOverdueNotices { .. }
+        | CirculationCommand::QueueDueNotices { .. }
+        | CirculationCommand::AutoRenew { .. } => Touched::Nothing(Untouched::Run),
+        CirculationCommand::ChangeStatusName(_)
+        | CirculationCommand::ChangeCancellationReason(_)
+        | CirculationCommand::SetNoticeText { .. }
+        | CirculationCommand::MigrateKohaNoticeTexts(_)
+        | CirculationCommand::SetShortNoticeText { .. } => Touched::Nothing(Untouched::NoHistory),
+    }
+}
+
+#[cfg(test)]
+mod tests;

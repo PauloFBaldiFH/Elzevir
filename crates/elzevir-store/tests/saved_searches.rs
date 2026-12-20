@@ -120,7 +120,9 @@ fn a_saved_search_is_created_renamed_replaced_and_deleted() {
         .read(|c| {
             c.query_row(
                 "SELECT (SELECT count(*) FROM audit_log WHERE kind = 'catalog.change_saved_search'),
-                        (SELECT count(*) FROM audit_entities)",
+                        (SELECT count(*) FROM audit_entities e
+                         JOIN audit_log a ON a.seq = e.audit_seq
+                         WHERE a.kind = 'catalog.change_saved_search')",
                 [],
                 |row| Ok((row.get(0)?, row.get(1)?)),
             )

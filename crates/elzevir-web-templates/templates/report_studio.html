@@ -1,6 +1,6 @@
 {% extends "staff_base.html" %}
 {% block title %}{{ t.get("studio-title") }}{% endblock %}
-{% block head %}<script src="/static/elzevir-reports.js?v=17" defer></script>{% endblock %}
+{% block head %}<script src="/static/elzevir-reports.js?v=18" defer></script>{% endblock %}
 {% block content %}
 <div class="report-studio">
 <nav><a href="/equipe/relatorios">{{ t.get("reports-title") }}</a></nav>
@@ -85,6 +85,7 @@
 <section data-blocks aria-label="{{ t.get("studio-blocks") }}">
 <h2>{{ t.get("studio-blocks") }}</h2>
 {% if period.is_none() && funds.is_none() %}
+<div id="studio-detail-actions"{% if count_label.is_some() %} hidden{% endif %}>
 <button name="format" value="count">{% if default_field != "withdrawn" %}{{ t.get("studio-count-entities") }}{% else %}{{ t.get("studio-count") }}{% endif %}</button>
 <button name="format" value="browse">{{ t.get("studio-browse") }}</button>
 {% if can_export %}
@@ -92,10 +93,21 @@
 {% for fmt in ["csv","tsv","json"] %}<button name="format" value="full_{{ fmt }}">{{ fmt|upper }}</button>{% endfor %}
 </fieldset>
 <p class="form-hint">{{ t.get("studio-full-export-hint") }}</p>{% endif %}
+</div>
+{% if let Some(key) = count_label %}<noscript><strong>{{ t.get(key) }}</strong> · {{ t.get("studio-count-scope") }}</noscript>{% endif %}
 {% endif %}
 <noscript>{{ t.get("studio-noscript") }}</noscript>
 <div id="studio-blocks" hidden>
 <fieldset><legend>{{ t.get("studio-columns") }}</legend>
+{% if period.is_none() && funds.is_none() %}
+<label>{{ t.get("studio-output") }}
+<select id="studio-output" aria-describedby="studio-output-hint">
+<option value="">{{ t.get("studio-output-rows") }}</option>
+<option value="present">{{ t.get("studio-output-present") }}</option>
+<option value="distinct">{{ t.get("studio-output-distinct") }}</option>
+</select></label>
+<p class="form-hint" id="studio-output-hint">{{ t.get("studio-output-hint") }}</p>
+{% endif %}
 <div id="studio-columns"></div>
 </fieldset>
 <fieldset><legend>{{ t.get("studio-filter") }}</legend>

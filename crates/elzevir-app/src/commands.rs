@@ -59,6 +59,9 @@ pub enum WriteCommand {
     /// `cards.migrate_koha_batches`: Koha's card batches, all in one transaction, as the
     /// label batches come (docs/specs/circulation/patron-cards.md, item 47).
     MigrateKohaCardBatches(Vec<crate::koha_migration::KohaCardBatch>),
+    /// `koha.switch_reported`: what the switch applied, stored without effect and did not
+    /// bring; it changes nothing else (docs/specs/migration/koha-cutover.md, item 11a).
+    KohaSwitchReported(Box<crate::koha_switch_report::SwitchReport>),
     /// Reviewed circulation import submitted by a private batch owner.
     #[serde(skip)]
     ImportMovements(Box<crate::import::movements::Command>),
@@ -173,6 +176,9 @@ pub enum StaffCommand {
     /// Creates Koha's staff accounts and their profiles in the switch
     /// (docs/specs/operations/staff-profiles.md, items 16 to 20).
     MigrateKoha(Box<crate::koha_migration::KohaStaffBatch>),
+    /// Records a refused sign-in; it changes nothing else
+    /// (docs/specs/operations/staff-profiles.md, item 25).
+    SignInRefused(crate::staff::SignInRefused),
 }
 
 #[derive(Serialize)]
@@ -307,6 +313,10 @@ pub enum WriteOutput {
     },
     /// A report branch assignment was applied.
     ReportBranchUpdated,
+    /// A refused staff sign-in is in the audit log.
+    SignInRefusalRecorded,
+    /// The switch report is in the audit log.
+    KohaSwitchReportRecorded,
     /// A staff account was created.
     StaffCreated(StaffId),
     /// A catalog command succeeded.
@@ -560,6 +570,7 @@ const fn staff_kind(command: &StaffCommand) -> &'static str {
         StaffCommand::SetReportBranch { .. } => "staff.report_branch",
         StaffCommand::Create { .. } => "staff.create",
         StaffCommand::MigrateKoha(_) => "staff.migrate_koha",
+        StaffCommand::SignInRefused(_) => "staff.sign_in_refused",
         StaffCommand::Profile(command) => command.kind(),
     }
 }
@@ -738,6 +749,7 @@ impl WriteCommand {
             Self::MigrateKohaList(_) => "catalog.migrate_koha_list",
             Self::MigrateKohaLabelBatches(_) => "labels.migrate_koha_batches",
             Self::MigrateKohaCardBatches(_) => "cards.migrate_koha_batches",
+            Self::KohaSwitchReported(_) => "koha.switch_reported",
             Self::ImportPatrons(_) => "patrons.import",
             Self::SelectCapture(_) => "ai.select_capture",
             Self::CaptureUsage(_, event) => event.kind(),
@@ -949,8 +961,9 @@ impl WriteCommand {
             // Koha: `parameters.manage_circ_rules` for the rules, `tools.edit_calendar` for
             // the calendar, and the notices; the nightly runs come with no staff member.
             // Koha: `parameters.manage_sysprefs` for the appearance and the catalog
-            // settings.
+            // settings, and the preferences the switch report names.
             Self::Circulation(_)
+            | Self::KohaSwitchReported(_)
             | Self::Board(_)
             | Self::Appearance(_)
             | Self::SelectCapture(_)

@@ -30,6 +30,29 @@
 12. **Save** sends just the kinds changed from stored values in one `circ.set_rules`. An empty field deletes the rule. To store empty text on purpose (hiding a less specific rule), check "blank" beside the field. The checkbox is hidden for kinds that cannot be blank.
 13. A rejection shows the reason and redisplays the screen with the entered values, with no writes. The name of each kind and each rejection comes from Fluent.
 
+### Declared effect of each kind (W1-4)
+
+16. Every kind has a **declared effect**, a pure domain function with an exhaustive `match` (`rule_effect`), so a kind added to `$RULE_KINDS` without one does not compile. The effect is not "some code reads it": it is whether a stored value changes a result (Pass 3, document 10, section 3, and decision D3 of the v7.5 audit).
+    - **Decides** (37 kinds): a value changes a checkout, renewal, fine, suspension, hold or check-in.
+    - **Note** (1, `note`): the text that goes with a rule line; it decides nothing and promises nothing.
+    - **Stored, no effect yet** (7): legitimate Koha rules this version keeps but does not apply. Each names the roadmap item that gives it effect.
+    - **Hidden** (12): rules of modules this version does not have. Each names the module.
+17. The screen shows the 38 kinds that decide or annotate as before, shows the 7 stored kinds with an editable value and the mark "Stored, no effect yet", with a line saying that Elzevir keeps the value and does not apply it in this version, and does not show the 12 hidden kinds. A group left with no kind (recalls, bookings, article requests) is not shown. 38 + 7 + 12 = 57.
+18. **No value is lost.** Hidden kinds keep their stored values: the Koha migration still writes them (`patrons.migrate_koha_rules`, decision D3), the overview still counts them, and the cutover report lists them (W1-3). They come back on the screen when their module arrives.
+19. `circ.set_rules` refuses a hidden kind (`HiddenRule`), so a form posted by hand to `/equipe/admin/regras` cannot change one. The refusal says which rule, that its module does not exist in this version, and that its value is kept. The Koha migration does not go through the command's check, so migrated values are still written.
+
+| Kind | Effect | Why, and when it changes |
+|---|---|---|
+| `onshelfholds`, `opacitemholds`, `decreaseloanholds` | Stored, no effect yet | Hold and loan rules the store does not read yet; W2-20 gives them effect, with recorded scenarios |
+| `waiting_hold_cancellation` | Stored, no effect yet | The patron's request to cancel a waiting hold; W2-22 |
+| `hold_fee`, `expire_reserves_charge`, `rentaldiscount` | Stored, no effect yet | Charges without a fee policy that feeds them; W2-33 |
+| `recalls_allowed`, `recalls_per_record`, `on_shelf_recalls`, `recall_due_date_interval`, `recall_overdue_fine`, `recall_shelf_time` | Hidden | Recalls do not exist; `recall_overdue_fine` has a reader in the fine calculation, but no recall ever triggers it. Horizon item H-01 |
+| `bookings_lead_period`, `bookings_trail_period` | Hidden | Item bookings do not exist; horizon item H-01 |
+| `article_requests`, `article_request_fee`, `open_article_requests_limit` | Hidden | Article requests are out of scope (doc 03, Block B) |
+| `unseen_renewals_allowed` | Hidden | Renewals counted as "unseen" (Koha's `UnseenRenewals`) do not exist, so nothing triggers it |
+
+The proof that the 7 decide nothing today is the Pass 2 probe `p2_rule_kinds_without_effect`: each runs with values that decide differently in Koha 26.05 and gives the same result in the store. W2-20, W2-22 and W2-33 invert it.
+
 ### Explaining precedence (IA12a)
 
 14. When two or more stored rules of the same kind cover the requested scope, the effective cell offers **Why this rule?**. Opening the disclosure explains the first dimension that separates the effective rule from the next matching rule in resolution order. Show the next rule's value and scope with registry names. A saved blank still takes precedence and appears as empty. A tie in values does not erase a difference in scope.

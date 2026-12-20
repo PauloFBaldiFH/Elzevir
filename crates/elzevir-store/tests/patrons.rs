@@ -377,6 +377,96 @@ fn category_named(store: &ElzevirStore, name: &str) -> PatronCategoryId {
 }
 
 #[test]
+fn a_search_pages_by_fifty_and_counts_every_match() {
+    use elzevir_app::patrons::{PatronDesk, PatronQuery};
+    let dir = tempfile::tempdir().unwrap();
+    let (store, branch, category) = library(&dir);
+    let mut first = None;
+    for number in 1..=121 {
+        let mut costa = fields(branch, category);
+        costa.cardnumber = format!("C{number:03}");
+        costa.surname = "Costa".to_owned();
+        costa.first_name = Some(format!("Leitor {number:03}"));
+        costa.cpf = None;
+        let PatronOutput::Added(id) = add(&store, costa).unwrap() else {
+            panic!("not added");
+        };
+        first.get_or_insert(id);
+    }
+    // One of the 121 leaves: 120 remain.
+    run(&store, PatronCommand::Anonymize(first.unwrap())).unwrap();
+    let query = PatronQuery::parse("costa").unwrap();
+    let page = |offset| store.search_page(&query, offset).unwrap();
+    let names = |offset| -> Vec<String> {
+        page(offset)
+            .rows
+            .into_iter()
+            .filter_map(|row| row.first_name)
+            .collect()
+    };
+    assert_eq!(page(0).total, 120);
+    assert_eq!(page(0).rows.len(), 50);
+    assert_eq!(names(50).first().unwrap(), "Leitor 052");
+    assert_eq!(page(100).rows.len(), 20);
+    assert_eq!(page(100).total, 120);
+    assert!(page(200).rows.is_empty());
+    assert_eq!(store.search(&query).unwrap().len(), 50);
+    // A first page that is not full counts what it shows.
+    assert_eq!(
+        store
+            .search_page(&PatronQuery::parse("leitor 05").unwrap(), 0)
+            .unwrap()
+            .total,
+        10
+    );
+    // The exact step pages too.
+    let exact = store
+        .search_page(&PatronQuery::parse("C002").unwrap(), 0)
+        .unwrap();
+    assert_eq!((exact.total, exact.rows.len()), (1, 1));
+}
+
+#[test]
+fn an_exact_card_number_or_cpf_wins_over_part_of_another_patrons_name() {
+    use elzevir_app::patrons::{PatronDesk, PatronQuery};
+    let dir = tempfile::tempdir().unwrap();
+    let (store, branch, category) = library(&dir);
+    add(&store, fields(branch, category)).unwrap();
+    // Bruno's name holds Ana's card number and the digits of her CPF.
+    let mut bruno = fields(branch, category);
+    bruno.cardnumber = "000200".to_owned();
+    bruno.surname = "Souza".to_owned();
+    bruno.first_name = Some("Bruno 000123 52998224725".to_owned());
+    bruno.cpf = None;
+    add(&store, bruno).unwrap();
+    let mut carla = fields(branch, category);
+    carla.cardnumber = "000300".to_owned();
+    carla.surname = "Costa".to_owned();
+    carla.first_name = Some("Carla".to_owned());
+    carla.cpf = None;
+    let PatronOutput::Added(carla) = add(&store, carla).unwrap() else {
+        panic!("not added");
+    };
+    let found = |text: &str| -> Vec<String> {
+        store
+            .search(&PatronQuery::parse(text).unwrap())
+            .unwrap()
+            .into_iter()
+            .map(|row| row.cardnumber)
+            .collect()
+    };
+    assert_eq!(found("000123"), ["000123"]);
+    assert_eq!(found("52998224725"), ["000123"]);
+    assert_eq!(found("529.982.247-25"), ["000123"]);
+    // No identifier matches: the name step runs.
+    assert_eq!(found("00012"), ["000200"]);
+    assert_eq!(found("bruno"), ["000200"]);
+    // An anonymized patron is found by no step, and the name step finds no one else.
+    run(&store, PatronCommand::Anonymize(carla)).unwrap();
+    assert_eq!(found("000300"), Vec::<String>::new());
+}
+
+#[test]
 fn a_search_finds_card_numbers_cpfs_and_parts_of_names_and_views_are_logged() {
     use elzevir_app::patrons::{PatronDesk, PatronQuery};
     use elzevir_app::staff::StaffId;

@@ -16,8 +16,17 @@ pub struct StaffPatrons<'a> {
     pub query: &'a str,
     /// Whether a search ran, so "nothing found" can show.
     pub searched: bool,
-    /// The patrons found.
+    /// The patrons of the page shown.
     pub rows: Vec<PatronLine>,
+    /// How many patrons the search found in all (docs/specs/circulation/patrons.md,
+    /// item 10).
+    pub total: u64,
+    /// The position of the page's first patron among all found, from 1.
+    pub first: u64,
+    /// The previous page, when there is one.
+    pub previous_url: Option<String>,
+    /// The next page, when there is one.
+    pub next_url: Option<String>,
     /// The zoom the list opens in, `compact` or `full` (interface §24.6).
     pub zoom: &'static str,
     /// Whether the person may manage categories.

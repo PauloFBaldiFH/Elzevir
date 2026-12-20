@@ -170,7 +170,7 @@ pub(crate) fn generate(inventory: &Value, triage: &Value, header: &str) -> Resul
     write!(
         out,
         "//! Koha's system preferences, their defaults and the `elzevir.toml` field of each.\n\n\
-         use crate::KohaSyspref;\n\n\
+         use crate::{{KohaSyspref, SysprefDestination}};\n\n\
          /// Every Koha system preference, sorted by name.\n\
          pub const KOHA_SYSPREFS: &[KohaSyspref] = &[\n"
     )
@@ -178,13 +178,30 @@ pub(crate) fn generate(inventory: &Value, triage: &Value, header: &str) -> Resul
     for syspref in &all {
         writeln!(
             out,
-            "KohaSyspref {{ name: {:?}, default: {:?}, field: {:?}, secret: {} }},",
-            syspref.name, syspref.default, syspref.field, syspref.secret
+            "KohaSyspref {{ name: {:?}, default: {:?}, field: {:?}, secret: {}, destination: SysprefDestination::{} }},",
+            syspref.name,
+            syspref.default,
+            syspref.field,
+            syspref.secret,
+            variant(syspref.destination)
         )
         .map_err(|e| e.to_string())?;
     }
     out.push_str("];\n");
     Ok(out)
+}
+
+/// The `SysprefDestination` variant of a triage destination.
+fn variant(destination: &str) -> &'static str {
+    match destination {
+        "config" => "Config",
+        "regra" => "Rule",
+        "fixo" => "Fixed",
+        "interface" => "Interface",
+        "plataforma" => "Platform",
+        "fora-v1" => "OutsideVersion",
+        _ => "ToDecide",
+    }
 }
 
 /// What a destination means, for the page.

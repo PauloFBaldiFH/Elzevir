@@ -14,7 +14,7 @@
 {% if !rows.is_empty() %}
 <div class="patron-list-page" data-zoom="{{ zoom }}" data-zoom-screen="patrons">
 <div class="patron-toolbar">
-  <p class="muted" role="status">{{ t.get_numbers("patrons-found", [("count", rows.len() as u64)]) }}</p>
+  <p class="muted" role="status">{% if total > rows.len() as u64 %}{{ t.get_numbers("patrons-found-page", [("first", first), ("last", first + rows.len() as u64 - 1), ("total", total)]) }}{% else %}{{ t.get_numbers("patrons-found", [("count", total)]) }}{% endif %}</p>
   <a class="patron-cards" href="/equipe/leitores/carteirinhas?{% for row in rows %}{% if !loop.first %}&amp;{% endif %}leitor={{ row.id }}{% endfor %}" download>{{ t.get("patron-cards-print") }}</a>
   {% if let Some(url) = card_batch_url %}<a class="patron-card-batch" href="{{ url }}">{{ t.get("card-batch-add-to") }}</a>{% endif %}
   {% if let Some(url) = card_print_url %}<a class="patron-card-print" href="{{ url }}">{{ t.get("card-print-open") }}</a>{% endif %}
@@ -49,6 +49,7 @@
   </li>
   {% endfor %}
 </ul>
+{% if previous_url.is_some() || next_url.is_some() %}<nav class="patron-pages" aria-label="{{ t.get("patrons-pages") }}">{% if let Some(url) = previous_url %}<a href="{{ url }}" rel="prev">{{ t.get("patrons-previous") }}</a>{% endif %}{% if let Some(url) = next_url %}<a href="{{ url }}" rel="next">{{ t.get("patrons-next") }}</a>{% endif %}</nav>{% endif %}
 </div>
 {% else if searched %}
 <p role="status">{{ t.get("patrons-none") }}</p>

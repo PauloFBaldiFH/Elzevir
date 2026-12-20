@@ -9,7 +9,8 @@ use axum::extract::{Query, State};
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Redirect, Response};
 use elzevir_app::patrons::{
-    CategoryChange, PatronCommand, PatronDesk, PatronDeskError, PatronQuery, PatronRefusal,
+    CategoryChange, MAX_SEARCH_ROWS, PatronCommand, PatronDesk, PatronDeskError, PatronPage,
+    PatronQuery, PatronRefusal,
 };
 use elzevir_app::staff::Permission;
 use elzevir_domain::catalog::Money;
@@ -28,6 +29,12 @@ use crate::{AppState, render};
 
 const CATEGORIES: &str = "/equipe/leitores/categorias";
 
+/// The search's address.
+const SEARCH: &str = "/equipe/leitores";
+
+/// The highest page the address may ask for, so the offset stays small.
+const MAX_PAGE: usize = 10_000;
+
 /// The session and the desk, or the response that stops the request.
 pub(crate) fn open(
     state: &AppState,
@@ -38,7 +45,7 @@ pub(crate) fn open(
         return Err(Box::new(Redirect::to("/equipe/login").into_response()));
     };
     if !allowed(&session) {
-        return Err(Box::new(StatusCode::FORBIDDEN.into_response()));
+        return Err(Box::new(crate::refusal::lacking(&session, allowed)));
     }
     let Some(desk) = state.patrons.clone() else {
         return Err(Box::new(StatusCode::NOT_FOUND.into_response()));
@@ -94,6 +101,40 @@ pub(crate) struct SearchParams {
     q: String,
     /// `1` after a patron was anonymized.
     anonimizado: Option<String>,
+    /// The page asked for, from 1 (docs/specs/circulation/patrons.md, item 10).
+    pagina: Option<String>,
+}
+
+impl SearchParams {
+    /// The page asked for: 1 when absent or unreadable, at most [`MAX_PAGE`].
+    fn page(&self) -> usize {
+        self.pagina
+            .as_deref()
+            .and_then(|page| page.trim().parse().ok())
+            .unwrap_or(1)
+            .clamp(1, MAX_PAGE)
+    }
+}
+
+/// The search's address for `typed` on `page`.
+fn search_url(typed: &str, page: usize) -> String {
+    let mut pairs = vec![("q", typed.to_owned())];
+    if page > 1 {
+        pairs.push(("pagina", page.to_string()));
+    }
+    // Encoding pairs of strings cannot fail.
+    format!(
+        "{SEARCH}?{}",
+        serde_urlencoded::to_string(pairs).unwrap_or_default()
+    )
+}
+
+/// How many pages `total` patrons fill, at least one.
+fn pages(total: u64) -> usize {
+    usize::try_from(total)
+        .unwrap_or(usize::MAX)
+        .div_ceil(MAX_SEARCH_ROWS)
+        .max(1)
 }
 
 /// `GET /equipe/leitores`: the search. A card number found alone opens its record.
@@ -107,18 +148,26 @@ pub(crate) async fn search(
         Err(response) => return *response,
     };
     let query = PatronQuery::parse(&params.q);
-    let rows = match query.clone() {
-        None => Vec::new(),
-        Some(query) => match tokio::task::spawn_blocking(move || desk.search(&query)).await {
-            Ok(Ok(rows)) => rows,
-            Ok(Err(error)) => return failed(&error),
-            Err(_) => return StatusCode::SERVICE_UNAVAILABLE.into_response(),
-        },
+    let page = params.page();
+    let offset = (page - 1) * MAX_SEARCH_ROWS;
+    let PatronPage { rows, total } = match query.clone() {
+        None => PatronPage::default(),
+        Some(query) => {
+            match tokio::task::spawn_blocking(move || desk.search_page(&query, offset)).await {
+                Ok(Ok(found)) => found,
+                Ok(Err(error)) => return failed(&error),
+                Err(_) => return StatusCode::SERVICE_UNAVAILABLE.into_response(),
+            }
+        }
     };
-    if let (Some(query), [only]) = (&query, rows.as_slice())
+    if let (Some(query), [only], 1) = (&query, rows.as_slice(), total)
         && only.cardnumber == query.cardnumber
     {
         return Redirect::to(&format!("/equipe/leitores/{}", only.id.0)).into_response();
+    }
+    // A page past the end shows the last one.
+    if rows.is_empty() && page > pages(total) && total > 0 {
+        return Redirect::to(&search_url(params.q.trim(), pages(total))).into_response();
     }
     let can_manage = session.identity.can(Permission::Patrons);
     let detail_requests = match state.details.clone().filter(|_| can_manage) {
@@ -134,10 +183,15 @@ pub(crate) async fn search(
     let card_print_url = keeps.then(|| crate::card_print::listed_url(ids()));
     let t = &state.inner.i18n;
     let now = jiff::Timestamp::now().to_zoned(state.inner.config.time_zone.clone());
+    let typed = params.q.trim();
     render(&StaffPatrons {
         t,
         query: &params.q,
         searched: query.is_some(),
+        total,
+        first: offset as u64 + 1,
+        previous_url: (page > 1).then(|| search_url(typed, page - 1)),
+        next_url: (page < pages(total)).then(|| search_url(typed, page + 1)),
         rows: rows
             .into_iter()
             .map(|row| patron_line(t, row, &now))

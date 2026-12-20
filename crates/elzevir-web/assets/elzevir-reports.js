@@ -72,7 +72,16 @@
     if (past.length > 40) past.shift();
     future.length = 0;
   }
+  const output = document.getElementById("studio-output");
+  output?.addEventListener("change", () => change(() => {
+    if (output.value) model.count = output.value;
+    else delete model.count;
+  }, output.id));
   function paint(focus) {
+    if (output) {
+      output.value = model.count ?? "";
+      document.getElementById("studio-detail-actions").hidden = Boolean(model.count);
+    }
     syncDefinition();
     const columns = document.getElementById("studio-columns");
     columns.replaceChildren();
@@ -522,6 +531,7 @@
     model = JSON.parse(form.elements.definition.value);
     if (model.version !== Number(form.dataset.sourceVersion) || !Array.isArray(model.columns) || !model.columns.length || new Set(model.columns).size !== model.columns.length ||
         !model.columns.every(f => fields.has(f)) || (model.filter !== null && !valid(model.filter, 1, {n:0}))) throw new Error();
+    if (model.count != null && !Array.from(output?.options ?? []).some(o => o.value && o.value === model.count)) throw new Error();
     choose(selected); paint();
     document.getElementById("studio-blocks").hidden = false;
   } catch {

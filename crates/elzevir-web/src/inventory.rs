@@ -68,7 +68,7 @@ fn session_of(state: &AppState, headers: &HeaderMap) -> Result<ActiveSession, Bo
         return Err(Box::new(Redirect::to("/equipe/login").into_response()));
     };
     if !session.identity.can(Permission::Cataloguing) {
-        return Err(Box::new(StatusCode::FORBIDDEN.into_response()));
+        return Err(Box::new(crate::refusal::lacks(&[Permission::Cataloguing])));
     }
     Ok(session)
 }

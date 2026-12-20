@@ -746,6 +746,15 @@ pub fn check_password_of(
     Ok(())
 }
 
+/// One page of a patron search.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct PatronPage {
+    /// The patrons of the page, at most [`MAX_SEARCH_ROWS`].
+    pub rows: Vec<PatronRow>,
+    /// How many patrons the search found in all.
+    pub total: u64,
+}
+
 /// One line of a patron search.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PatronRow {
@@ -858,13 +867,28 @@ pub trait PatronDesk: Send + Sync {
     /// When storage fails.
     fn patron(&self, id: PatronId) -> Result<Option<Patron>, PatronDeskError>;
 
-    /// The patrons whose card number or CPF is the query, or whose name holds it, by
-    /// surname, at most [`MAX_SEARCH_ROWS`].
+    /// The first page of [`PatronDesk::search_page`].
     ///
     /// # Errors
     ///
     /// When storage fails.
-    fn search(&self, query: &PatronQuery) -> Result<Vec<PatronRow>, PatronDeskError>;
+    fn search(&self, query: &PatronQuery) -> Result<Vec<PatronRow>, PatronDeskError> {
+        self.search_page(query, 0).map(|page| page.rows)
+    }
+
+    /// The patrons whose card number, former card number or CPF is the query; only when
+    /// none is, those whose name or searchable additional field holds it. By surname, at
+    /// most [`MAX_SEARCH_ROWS`] after skipping `offset`, with the total found
+    /// (docs/specs/circulation/patrons.md, item 10).
+    ///
+    /// # Errors
+    ///
+    /// When storage fails.
+    fn search_page(
+        &self,
+        query: &PatronQuery,
+        offset: usize,
+    ) -> Result<PatronPage, PatronDeskError>;
 
     /// Everything kept about the patron, as one JSON document
     /// (docs/specs/circulation/lgpd.md, item 9); `None` when there is no such patron.

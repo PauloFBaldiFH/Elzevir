@@ -165,7 +165,7 @@ pub(crate) async fn item_grid(
         return Redirect::to("/equipe/login").into_response();
     };
     if !session.identity.can(Permission::Cataloguing) {
-        return StatusCode::FORBIDDEN.into_response();
+        return crate::refusal::lacks(&[Permission::Cataloguing]);
     }
     let items = Arc::clone(&state.inner.staff_ports.items);
     let catalog = Arc::clone(&state.inner.opac.catalog);

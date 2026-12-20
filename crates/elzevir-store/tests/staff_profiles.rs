@@ -218,3 +218,67 @@ fn the_institution_holds_at_most_a_hundred_profiles() {
         ProfileRefusal::TooMany
     );
 }
+
+/// Item 25: a refused sign-in is a row of the audit log with no actor, and changes
+/// nothing else.
+#[test]
+fn a_refused_sign_in_goes_to_the_audit_log_with_no_actor() {
+    use elzevir_app::staff::{SignInJournal, SignInRefused};
+
+    let dir = tempfile::tempdir().unwrap();
+    let store = open(&dir);
+    let ana = account(&store, "ana", &DESK);
+    let before = permissions(&store, "ana");
+    store
+        .refused(SignInRefused {
+            staff: Some(ana),
+            origin: Some("192.0.2.7".parse().unwrap()),
+            refusals: 5,
+            wait_seconds: 30,
+            unchecked: 2,
+        })
+        .unwrap();
+    store
+        .refused(SignInRefused {
+            staff: None,
+            origin: None,
+            refusals: 1,
+            wait_seconds: 0,
+            unchecked: 0,
+        })
+        .unwrap();
+    assert_eq!(permissions(&store, "ana"), before);
+    store.shutdown().unwrap();
+
+    let db = rusqlite::Connection::open(dir.path().join("elzevir.db")).unwrap();
+    let rows: Vec<(Option<i64>, String)> = db
+        .prepare("SELECT actor, command FROM audit_log WHERE kind = 'staff.sign_in_refused' ORDER BY seq")
+        .unwrap()
+        .query_map([], |row| Ok((row.get(0)?, row.get(1)?)))
+        .unwrap()
+        .collect::<Result<_, _>>()
+        .unwrap();
+    let rows: Vec<(Option<i64>, serde_json::Value)> = rows
+        .into_iter()
+        .map(|(actor, command)| (actor, serde_json::from_str(&command).unwrap()))
+        .collect();
+    assert_eq!(
+        rows,
+        [
+            (
+                None,
+                serde_json::json!({"Staff": {"SignInRefused": {
+                    "staff": ana.0, "origin": "192.0.2.7", "refusals": 5,
+                    "wait_seconds": 30, "unchecked": 2,
+                }}}),
+            ),
+            (
+                None,
+                serde_json::json!({"Staff": {"SignInRefused": {
+                    "staff": null, "origin": null, "refusals": 1,
+                    "wait_seconds": 0, "unchecked": 0,
+                }}}),
+            ),
+        ]
+    );
+}

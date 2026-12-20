@@ -585,6 +585,27 @@ mod studio_tests {
                 cell(0)
             ]]
         );
+        for (modifier, value, expected) in [
+            (
+                "DISTINCT ",
+                5,
+                [reference[0], reference[1], reference[2], 0],
+            ),
+            ("", 5, [3, 3, 3, 0]),
+            ("DISTINCT ", 6, [0, 0, 0, 0]),
+        ] {
+            let sql = format!(
+                "SELECT COUNT({modifier}item_id), COUNT({modifier}instance_id), COUNT({modifier}work_id), COUNT({modifier}hub_id) FROM inventory_v2 WHERE work_id=:value"
+            );
+            let blocks = Definition::try_from_sql(&sql).unwrap();
+            let saved = serde_json::to_string(&blocks).unwrap();
+            let restored: Definition = serde_json::from_str(&saved).unwrap();
+            for query in [sql, restored.sql().unwrap()] {
+                let result = studio::preview(&rows, &query, value).unwrap();
+                assert_eq!(result.rows, [expected.map(cell).to_vec()]);
+            }
+            assert!(studio::block_page(&rows, restored, value).is_err());
+        }
         let sql = "SELECT item_id,instance_id,work_id,hub_id FROM inventory_v2 WHERE work_id=:value ORDER BY item_id";
         let blocks = Definition::try_from_sql(sql).unwrap();
         assert_eq!(blocks.version, 2);
@@ -812,5 +833,14 @@ mod studio_tests {
         let count = studio::preview(&items, "SELECT count(*) FROM inventory_v1", 0).unwrap();
         assert_eq!(count.rows, vec![vec![Some(Cell::Integer(1000))]]);
         assert!(!count.partial_result);
+        let sql = Definition::try_from_sql(
+            "SELECT COUNT(DISTINCT item_id), COUNT(DISTINCT instance_id), COUNT(DISTINCT withdrawn) FROM inventory_v1"
+        ).unwrap().sql().unwrap();
+        let summary = studio::preview(&items, &sql, 0).unwrap();
+        assert!(summary.partial_source && !summary.partial_result);
+        assert_eq!(
+            summary.rows,
+            [[1000, 1, 1].map(|n| Some(Cell::Integer(n))).to_vec()]
+        );
     }
 }

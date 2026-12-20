@@ -1,0 +1,312 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//! What the switch from Koha applied, stored without effect and did not bring, preference
+//! by preference and rule by rule (docs/specs/migration/koha-preferences.md, items 10 to
+//! 12; docs/specs/migration/koha-cutover.md, item 11a).
+
+use elzevir_data::{KohaSyspref, RuleKind, SysprefDestination};
+use elzevir_domain::circulation_rules::{AbsentModule, PendingRule, RuleEffect, rule_effect};
+use serde::{Deserialize, Serialize};
+
+use crate::koha_migration::{KohaRule, RuleLeftover};
+
+/// Most lines of one list on a page.
+pub const LINES_PER_PAGE: usize = 50;
+
+/// The three lists.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+pub enum Outcome {
+    /// The value has its effect in Elzevir.
+    Applied,
+    /// The value is kept, but nothing reads it yet.
+    StoredWithoutEffect,
+    /// Elzevir will not use the value.
+    NotBrought,
+}
+
+impl Outcome {
+    /// The three, in the order the report gives them.
+    pub const ALL: [Self; 3] = [Self::Applied, Self::StoredWithoutEffect, Self::NotBrought];
+}
+
+/// A step of the switch that reads a preference besides `import-koha-prefs`
+/// (koha-preferences.md, item 10).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum SwitchStep {
+    /// Branch transfer limits (transfers.md, item 14).
+    TransferLimits,
+    /// Guarantors (guarantors.md, item 15).
+    Guarantors,
+    /// Local cover images (covers.md).
+    Covers,
+    /// Label templates and their classification source.
+    LabelTemplates,
+    /// Authority records, for the agency of records without `003`.
+    AuthorityRecords,
+    /// The library's name (appearance.md, item 8).
+    Appearance,
+}
+
+/// The preferences a step of the switch reads, and the step.
+const READ_BY_THE_SWITCH: [(&str, SwitchStep); 11] = [
+    ("UseBranchTransferLimits", SwitchStep::TransferLimits),
+    ("BranchTransferLimitsType", SwitchStep::TransferLimits),
+    ("ChildNeedsGuarantor", SwitchStep::Guarantors),
+    ("borrowerRelationship", SwitchStep::Guarantors),
+    ("NoIssuesChargeGuarantees", SwitchStep::Guarantors),
+    (
+        "NoIssuesChargeGuarantorsWithGuarantees",
+        SwitchStep::Guarantors,
+    ),
+    ("LocalCoverImages", SwitchStep::Covers),
+    ("OPACLocalCoverImages", SwitchStep::Covers),
+    ("DefaultClassificationSource", SwitchStep::LabelTemplates),
+    ("MARCOrgCode", SwitchStep::AuthorityRecords),
+    ("LibraryName", SwitchStep::Appearance),
+];
+
+/// What became of one preference that differs from Koha's default, with its reason.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub enum PreferenceFate {
+    /// Applied: written to this field of `elzevir.toml`.
+    Field(String),
+    /// Applied: read by this step of the switch.
+    Step(SwitchStep),
+    /// Stored without effect: its field of `elzevir.toml` is not written yet.
+    NoFieldYet,
+    /// Stored without effect: it becomes the default of a circulation rule.
+    BecomesRule,
+    /// Stored without effect: a module this version does not have.
+    LaterModule,
+    /// Stored without effect: where it goes is still to be decided.
+    ToDecide,
+    /// Not brought: a password or a key, whose value is never written.
+    Secret,
+    /// Not brought: this field does not take the value.
+    FieldRefuses(String),
+    /// Not brought: Koha 26.05 has no preference of this name.
+    NotInVersion,
+    /// Not brought: Elzevir behaves one fixed way.
+    Fixed,
+    /// Not brought: Elzevir's interface does it its own way.
+    Interface,
+    /// Not brought: the platform takes care of it.
+    Platform,
+}
+
+impl PreferenceFate {
+    /// The list the preference is in.
+    #[must_use]
+    pub const fn outcome(&self) -> Outcome {
+        match self {
+            Self::Field(_) | Self::Step(_) => Outcome::Applied,
+            Self::NoFieldYet | Self::BecomesRule | Self::LaterModule | Self::ToDecide => {
+                Outcome::StoredWithoutEffect
+            }
+            Self::Secret
+            | Self::FieldRefuses(_)
+            | Self::NotInVersion
+            | Self::Fixed
+            | Self::Interface
+            | Self::Platform => Outcome::NotBrought,
+        }
+    }
+
+    /// The fate of a preference no field took and that differs from Koha's default:
+    /// `None` is a name Koha 26.05 does not have (item 10).
+    #[must_use]
+    pub fn left(syspref: Option<&KohaSyspref>) -> Self {
+        let Some(syspref) = syspref else {
+            return Self::NotInVersion;
+        };
+        if syspref.secret {
+            return Self::Secret;
+        }
+        if let Some(field) = syspref.field {
+            return Self::FieldRefuses(field.to_owned());
+        }
+        match syspref.destination {
+            SysprefDestination::Config => Self::NoFieldYet,
+            SysprefDestination::Rule => Self::BecomesRule,
+            SysprefDestination::OutsideVersion => Self::LaterModule,
+            SysprefDestination::ToDecide => Self::ToDecide,
+            SysprefDestination::Fixed => Self::Fixed,
+            SysprefDestination::Interface => Self::Interface,
+            SysprefDestination::Platform => Self::Platform,
+        }
+    }
+}
+
+/// One preference in the report, by name only (koha-preferences.md, item 11).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PreferenceLine {
+    /// The name, as written in the dump.
+    pub name: String,
+    /// What became of it.
+    pub fate: PreferenceFate,
+}
+
+/// What became of one Koha circulation rule (koha-cutover.md, item 11a).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum RuleFate {
+    /// Applied: a kind that decides.
+    Decides,
+    /// Applied: the note of a rule line.
+    Note,
+    /// Stored without effect: a kind marked "stored, no effect yet".
+    Pending(PendingRule),
+    /// Stored without effect: a kind of a module this version does not have.
+    Hidden(AbsentModule),
+    /// Not brought, for this reason.
+    Left(RuleLeftover),
+}
+
+impl RuleFate {
+    /// The list the rule is in.
+    #[must_use]
+    pub const fn outcome(self) -> Outcome {
+        match self {
+            Self::Decides | Self::Note => Outcome::Applied,
+            Self::Pending(_) | Self::Hidden(_) => Outcome::StoredWithoutEffect,
+            Self::Left(_) => Outcome::NotBrought,
+        }
+    }
+}
+
+/// One Koha circulation rule in the report. A rule left out while the dump was read has
+/// only its `id`: its other columns are not kept.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct RuleLine {
+    /// `id`.
+    pub id: u64,
+    /// The rule as Koha had it, when it was read.
+    pub rule: Option<KohaRule>,
+    /// What became of it.
+    pub fate: RuleFate,
+}
+
+/// The whole report of one switch.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SwitchReport {
+    /// The preferences that differ from Koha's default, sorted by name.
+    pub preferences: Vec<PreferenceLine>,
+    /// The circulation rules, sorted by `id`.
+    pub rules: Vec<RuleLine>,
+}
+
+/// One line of a list, preference or rule.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ReportLine<'a> {
+    /// A preference.
+    Preference(&'a PreferenceLine),
+    /// A circulation rule.
+    Rule(&'a RuleLine),
+}
+
+impl SwitchReport {
+    /// The lines of one list: preferences by name, then rules by `id`.
+    pub fn lines(&self, outcome: Outcome) -> impl Iterator<Item = ReportLine<'_>> {
+        let preferences = self
+            .preferences
+            .iter()
+            .filter(move |line| line.fate.outcome() == outcome)
+            .map(ReportLine::Preference);
+        let rules = self
+            .rules
+            .iter()
+            .filter(move |line| line.fate.outcome() == outcome)
+            .map(ReportLine::Rule);
+        preferences.chain(rules)
+    }
+
+    /// How many lines each list has, in the order of [`Outcome::ALL`].
+    #[must_use]
+    pub fn counts(&self) -> [usize; 3] {
+        Outcome::ALL.map(|outcome| self.lines(outcome).count())
+    }
+
+    /// Marks as applied the preferences a step of the switch reads, which
+    /// `import-koha-prefs` alone leaves in `[koha_legacy]` (koha-preferences.md, item 10).
+    pub fn read_by_the_switch(&mut self) {
+        for line in &mut self.preferences {
+            if line.fate.outcome() == Outcome::Applied {
+                continue;
+            }
+            if let Some((_, step)) = READ_BY_THE_SWITCH
+                .iter()
+                .find(|(name, _)| line.name.eq_ignore_ascii_case(name))
+            {
+                line.fate = PreferenceFate::Step(*step);
+            }
+        }
+    }
+
+    /// Adds the circulation rules: those read and offered to the writer, those the reading
+    /// left out and those the writer left out (koha-cutover.md, items 7a and 11a).
+    pub fn add_rules(
+        &mut self,
+        read: &[KohaRule],
+        left_at_reading: &[(u64, RuleLeftover)],
+        left_at_writing: &[(u64, RuleLeftover)],
+    ) {
+        let mut lines: Vec<RuleLine> = read
+            .iter()
+            .map(|rule| {
+                let left = left_at_writing.iter().find(|(id, _)| *id == rule.id);
+                let fate =
+                    left.map_or_else(|| kind_fate(&rule.name), |(_, why)| RuleFate::Left(*why));
+                RuleLine {
+                    id: rule.id,
+                    rule: Some(rule.clone()),
+                    fate,
+                }
+            })
+            .collect();
+        lines.extend(left_at_reading.iter().map(|(id, why)| RuleLine {
+            id: *id,
+            rule: None,
+            fate: RuleFate::Left(*why),
+        }));
+        lines.sort_by_key(|line| line.id);
+        self.rules = lines;
+    }
+}
+
+/// The latest report the audit log keeps (koha-cutover.md, item 11a).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RecordedSwitch {
+    /// When the switch recorded it, `YYYY-MM-DDTHH:MM:SSZ` in UTC.
+    pub at: Option<String>,
+    /// The staff login that ran it; `None` from the command line.
+    pub actor: Option<String>,
+    /// The three lists.
+    pub report: SwitchReport,
+}
+
+/// The report could not be read.
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+#[error("cannot read the switch report: {0}")]
+pub struct SwitchReportError(pub String);
+
+/// Reads the switch report back (koha-cutover.md, item 11a).
+pub trait SwitchReportReader: Send + Sync {
+    /// The latest report recorded, if a switch from Koha wrote this library.
+    ///
+    /// # Errors
+    /// The storage failed, or the recorded entry is not a report.
+    fn latest_switch_report(&self) -> Result<Option<RecordedSwitch>, SwitchReportError>;
+}
+
+/// The fate of a rule written, by the declared effect of its kind (rules.md, items 16 to
+/// 19). A name with no kind cannot reach here: reading leaves it out as unknown.
+fn kind_fate(name: &str) -> RuleFate {
+    match RuleKind::from_koha_name(name).map(rule_effect) {
+        Some(RuleEffect::Decides) => RuleFate::Decides,
+        Some(RuleEffect::Note) => RuleFate::Note,
+        Some(RuleEffect::StoredWithoutEffect(pending)) => RuleFate::Pending(pending),
+        Some(RuleEffect::Hidden(module)) => RuleFate::Hidden(module),
+        None => RuleFate::Left(RuleLeftover::UnknownKind),
+    }
+}
+
+#[cfg(test)]
+mod tests;
