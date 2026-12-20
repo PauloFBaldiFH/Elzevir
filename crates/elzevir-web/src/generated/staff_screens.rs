@@ -6,7 +6,7 @@
 use crate::screens::{LinkEntry, ScopeEntry, Screen};
 
 /// Every declared staff screen, in registry order.
-pub(crate) static SCREENS: [Screen; 45] = [
+pub(crate) static SCREENS: [Screen; 56] = [
     Screen {
         route: "/equipe/circulacao/devolucao",
         name_key: "bar-scope-checkin",
@@ -231,6 +231,61 @@ pub(crate) static SCREENS: [Screen; 45] = [
         route: "/equipe/admin/perfis",
         name_key: "tool-staff-profiles",
         allowed: crate::staff_bar::manages_staff,
+    },
+    Screen {
+        route: "/equipe",
+        name_key: "staff-home-title",
+        allowed: crate::staff_bar::any_staff,
+    },
+    Screen {
+        route: "/equipe/acervo/importar/todos",
+        name_key: "import-library-title",
+        allowed: crate::importing::inventories_imports,
+    },
+    Screen {
+        route: "/equipe/acervo/importar/{id}",
+        name_key: "import-title",
+        allowed: crate::staff_bar::imports,
+    },
+    Screen {
+        route: "/equipe/acervo/importar/{id}/resultado",
+        name_key: "import-result",
+        allowed: crate::staff_bar::imports,
+    },
+    Screen {
+        route: "/equipe/importar/autoridades/{id}",
+        name_key: "import-authority-review",
+        allowed: crate::staff_bar::imports,
+    },
+    Screen {
+        route: "/equipe/importar/leitores/{id}",
+        name_key: "import-patron-review",
+        allowed: crate::staff_bar::patron_imports,
+    },
+    Screen {
+        route: "/equipe/acervo/captura/{id}/{revision}",
+        name_key: "capture-review-title",
+        allowed: crate::capture_station::reviews_captures,
+    },
+    Screen {
+        route: "/equipe/acervo/instancia/{id}/capas",
+        name_key: "covers-title",
+        allowed: crate::covers::keeps_covers,
+    },
+    Screen {
+        route: "/equipe/acervo/instancia/{id}/capas/procurar",
+        name_key: "covers-look-title",
+        allowed: crate::cover_choices::looks_for_covers,
+    },
+    Screen {
+        route: "/equipe/acervo/instancia/{instance}/deposito",
+        name_key: "desk-title",
+        allowed: crate::staff_bar::repository_staff,
+    },
+    Screen {
+        route: "/equipe/repositorio/{deposit}",
+        name_key: "desk-title",
+        allowed: crate::staff_bar::repository_staff,
     },
 ];
 
