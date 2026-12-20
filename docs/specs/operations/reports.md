@@ -885,6 +885,8 @@ browsing, full counts and downloads.
 case and accents) or by an exact comparison symbol such as `<=`. Press Enter
 to focus the first match. Selecting an operator and applying it to a condition
 are separate actions. Clearing the search restores the full palette.
+Underline the selected operator even after focus moves to the condition.
+Changing the selection must leave the buttons in place.
 
 For inventory and bibliographic sources, choose **Preview output** in the
 column controls. Rows remain the default for existing definitions. The two

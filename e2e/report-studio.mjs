@@ -687,6 +687,8 @@ try {
   await page.locator('button[value="to_blocks"]').press("Enter");
   assert.deepEqual(JSON.parse(await definition.inputValue()).filter, {is_yes:"withdrawn"});
   const findFlag = page.locator("#studio-operator-search");
+  const widths = () => page.locator("#studio-palette button").evaluateAll(buttons => buttons.map(b => b.offsetWidth));
+  const originalWidths = await widths();
   await findFlag.fill("= 0");
   await findFlag.press("Enter");
   assert.equal(await page.locator(":focus").getAttribute("data-op"), "is_no");
@@ -699,6 +701,10 @@ try {
   assert.deepEqual(JSON.parse(await definition.inputValue()).filter, {is_yes:"withdrawn"});
   await page.locator("#studio-redo").press("Enter");
   await findFlag.fill("");
+  const selectedOp = page.locator('#studio-palette button[aria-pressed="true"]');
+  assert.equal(await selectedOp.getAttribute("data-op"), "is_no");
+  assert.equal(await selectedOp.evaluate(el => getComputedStyle(el).textDecorationLine), "underline");
+  assert.deepEqual(await widths(), originalWidths);
   await page.locator('[data-op="and"]').press("Enter");
   await page.locator("#socket-1").press("Enter");
   await page.locator('[id="field-1.2"]').selectOption("home_branch_id");
