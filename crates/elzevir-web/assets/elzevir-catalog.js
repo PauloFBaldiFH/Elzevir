@@ -285,15 +285,173 @@ document.addEventListener("click", (event) => {
   if (card) focusLevel(card);
 });
 
-// ← and → move to the first card of the column before or after.
-function neighbour(card, step) {
-  const grid = card.closest(".family-grid");
-  const columns = ["auth", "hub", "work", "instance"].filter((level) =>
-    grid?.querySelector(`.card[data-level="${level}"]:not([inert])`)?.getBoundingClientRect().width,
-  );
-  const at = columns.indexOf(card.dataset.level);
-  const level = columns[at + step];
-  return level ? grid.querySelector(`.card[data-level="${level}"]:not([inert])`) : null;
+// The family as a grid for the keyboard (interface §13; evolution roadmap item W1-21): the
+// columns run left to right, Items included, and the blocks of one column top to bottom.
+// An Item pill is a block too: the arrows reach it, though Tab does not stop on it.
+function blockOf(target) {
+  return target instanceof Element ? target.closest('.family-grid .card[data-level], .family-grid li.item-pill[data-level="items"]') : null;
+}
+
+function reachable(block) {
+  return !block.closest("[inert]") && block.getBoundingClientRect().width > 0;
+}
+
+function levelBlocks(grid, level) {
+  const selector = level === "items" ? 'li.item-pill[data-level="items"]' : `.card[data-level="${level}"]`;
+  return [...grid.querySelectorAll(selector)].filter(reachable);
+}
+
+function tokens(block) {
+  return (block.dataset.parent ?? "").split(/\s+/).filter(Boolean);
+}
+
+// ← and → move to the column before or after, to the block linked to this one when there
+// is one: a Work's Instance, an Instance's Items, an Item's Instance, a Work's authority.
+function neighbour(block, step) {
+  const grid = block.closest(".family-grid");
+  if (!grid) return null;
+  const levels = LEVELS.filter((level) => levelBlocks(grid, level).length > 0);
+  const level = levels[levels.indexOf(block.dataset.level) + step];
+  if (!level) return null;
+  const blocks = levelBlocks(grid, level);
+  const linked = step > 0
+    ? blocks.find((other) => tokens(other).includes(block.dataset.node))
+    : blocks.find((other) => tokens(block).includes(other.dataset.node));
+  return linked ?? blocks[0];
+}
+
+// ↑ and ↓ move to the block above or below in the same column, and stop at its ends.
+function sibling(block, step) {
+  const grid = block.closest(".family-grid");
+  if (!grid) return null;
+  const blocks = levelBlocks(grid, block.dataset.level);
+  return blocks[blocks.indexOf(block) + step] ?? null;
+}
+
+// The family a key acts on: the one holding the focus, else the one open.
+function keyFamily(target) {
+  const family = target instanceof Element ? target.closest("li.family")?.querySelector(".family-focus") : null;
+  return family ?? document.querySelector(".family-focus[open]");
+}
+
+// The first block of a level of `family`, opening the family when it is closed. The Items
+// of the Instance in focus come before the others.
+function firstBlock(family, level) {
+  if (!family) return null;
+  if (!family.open) family.open = true;
+  const grid = family.querySelector(".family-grid");
+  if (!grid) return null;
+  if (!level) return LEVELS.map((each) => levelBlocks(grid, each)[0]).find(Boolean) ?? null;
+  const blocks = levelBlocks(grid, level);
+  const instance = grid.querySelector('.card-instance.focused, .card-instance:focus');
+  if (level === "items" && instance) return blocks.find((pill) => pill.dataset.parent === instance.dataset.node) ?? blocks[0] ?? null;
+  return blocks[0] ?? null;
+}
+
+// G, then a letter: the family's Authorities, Hub, Work, Instance or Items.
+const GO_LEVELS = { a: "auth", h: "hub", w: "work", i: "instance", x: "items" };
+let goPending = false;
+
+// Enter, F2 or E on an Item pill: the grid of its Instance opens on its row, for those who
+// may catalogue (§5).
+async function openItemAt(pill) {
+  const instance = pill.closest(".family-grid")?.querySelector(`.card-instance[data-node="${CSS.escape(pill.dataset.parent ?? "")}"]`);
+  const button = instance?.querySelector('[data-action="edit-items"]');
+  if (!button) return false;
+  await openItemGrid(button);
+  const grid = instance.closest(".family-grid")?.querySelector("elz-item-grid");
+  const cell = grid?.querySelector(`tbody tr[data-id="${CSS.escape(pill.dataset.item ?? "")}"] td[role=gridcell]`);
+  if (cell) grid.place(cell);
+  return true;
+}
+
+// M (interface §7.1): the keyboard way to what dragging does. On an authority it chooses
+// the one to merge into; on an Instance, the Work it moves to; on an Item, the Instance.
+// The arrows go through the blocks that may receive it, Enter or M opens the decision, and
+// Esc leaves the mode with nothing changed.
+let choosing = null;
+
+function keysStatus(text) {
+  const status = document.getElementById("catalog-keys-status");
+  if (!status) return;
+  status.textContent = text ?? "";
+  status.hidden = !text;
+}
+
+function authorityChoice(card) {
+  const found = /\/(autoridade|assunto)\/(\d+)\/fundir$/.exec(card.querySelector('[data-action="merge-authority"]')?.dataset.merge ?? "");
+  return found ? { kind: found[1], choice: `bf:${found[1] === "autoridade" ? "Agent" : "Subject"}/${found[2]}` } : null;
+}
+
+function startChoosing(block) {
+  const status = document.getElementById("catalog-keys-status");
+  let targets = [];
+  let open = null;
+  let text = status?.dataset.move;
+  if (block.dataset.level === "auth") {
+    const own = authorityChoice(block);
+    const endpoint = block.querySelector('[data-action="merge-authority"]')?.dataset.merge;
+    if (!own || !endpoint) return false;
+    targets = [...document.querySelectorAll('.card[data-level="auth"]')].filter((card) => card !== block && authorityChoice(card)?.kind === own.kind);
+    open = (card) => openMove(endpoint, authorityChoice(card).choice);
+    text = status?.dataset.merge;
+  } else if (block.dataset.level === "instance" && block.querySelector(':scope > .card-top[draggable="true"]')) {
+    targets = [...document.querySelectorAll(".card-work")].filter((card) => !tokens(block).includes(card.dataset.node));
+    open = (card) => openMove(instanceMover(block.dataset.node.slice(1)), `bf:Work/${card.dataset.node.slice(1)}`);
+  } else if (block.dataset.level === "items" && block.draggable) {
+    targets = [...document.querySelectorAll(".card-instance")].filter((card) => card.dataset.node !== block.dataset.parent);
+    open = (card) => openMove(itemMover(block.dataset.item), `bf:Instance/${card.dataset.node.slice(1)}`);
+  } else return false;
+  targets = targets.filter(reachable);
+  if (targets.length === 0) {
+    keysStatus(status?.dataset.none);
+    return true;
+  }
+  choosing = { source: block, targets, open, at: 0 };
+  block.classList.add("choosing-source");
+  document.querySelector(".catalog")?.classList.add("moving-item");
+  for (const card of targets) card.classList.add("drop-ready");
+  keysStatus(text);
+  pointChoice(0);
+  return true;
+}
+
+function pointChoice(at) {
+  if (!choosing) return;
+  choosing.at = (at + choosing.targets.length) % choosing.targets.length;
+  for (const card of choosing.targets) card.classList.remove("drop-over");
+  const card = choosing.targets[choosing.at];
+  card.classList.add("drop-over");
+  card.focus();
+}
+
+function stopChoosing(refocus) {
+  if (!choosing) return;
+  const { source } = choosing;
+  source.classList.remove("choosing-source");
+  document.querySelector(".catalog")?.classList.remove("moving-item");
+  for (const card of choosing.targets) card.classList.remove("drop-ready", "drop-over");
+  choosing = null;
+  keysStatus(null);
+  if (refocus) source.focus();
+}
+
+// While choosing, the keys belong to the choice; true when this key was one of them.
+function chooseKey(event) {
+  if (!choosing) return false;
+  if (event.key === "Escape") {
+    stopChoosing(true);
+  } else if (event.key === "Enter" || event.key.toLowerCase() === "m") {
+    const { open, targets, at } = choosing;
+    stopChoosing(false);
+    open(targets[at]);
+  } else if (event.key === "ArrowDown" || event.key === "ArrowRight") {
+    pointChoice(choosing.at + 1);
+  } else if (event.key === "ArrowUp" || event.key === "ArrowLeft") {
+    pointChoice(choosing.at - 1);
+  } else return false;
+  event.preventDefault();
+  return true;
 }
 
 // The full view (interface §24.5): every family of the page open, read only; focusing a
@@ -342,6 +500,9 @@ document.addEventListener("keydown", (event) => {
     return;
   }
   if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || typing(event.target)) return;
+  // The grid keeps its own letters: typed on a cell, they edit it.
+  if (event.key.length === 1 && event.target instanceof Element && event.target.closest("elz-item-grid")) return;
+  if (chooseKey(event)) return;
   if (event.key === "/") {
     event.preventDefault();
     document.getElementById("bar-query")?.focus();
@@ -353,21 +514,62 @@ document.addEventListener("keydown", (event) => {
     newFromKey();
     return;
   }
-  const card = event.target instanceof Element ? event.target.closest(".card[data-level]") : null;
+  const block = blockOf(event.target);
+  const card = block?.classList.contains("card") ? block : null;
+  // A pill's own buttons and checkout form keep their keys.
+  const pill = block && !card && event.target === block ? block : null;
+  // G waits for the letter of the column (interface §13); any other key ends the wait.
+  if (goPending) {
+    goPending = false;
+    const level = GO_LEVELS[event.key.toLowerCase()];
+    if (level) {
+      event.preventDefault();
+      firstBlock(keyFamily(event.target), level)?.focus();
+      return;
+    }
+  }
+  if (event.key.toLowerCase() === "g" && !event.shiftKey && keyFamily(event.target)) {
+    event.preventDefault();
+    goPending = true;
+    return;
+  }
+  // → on the family row goes into the family's first block, without the toolbar's stops.
+  const row = event.target instanceof Element ? event.target.closest("summary.family-row") : null;
+  if (row && event.key === "ArrowRight") {
+    event.preventDefault();
+    firstBlock(row.closest(".family-focus"))?.focus();
+    return;
+  }
   if (card && event.key === "Enter") {
     event.preventDefault();
     focusLevel(card);
     return;
   }
-  // F2 edits the block (listagem.md, item 45h), where the person may catalogue.
-  if (card && event.key === "F2" && card.querySelector(":scope > .card-top .card-edit")) {
+  // F2 or E edits the block (listagem.md, item 45h), where the person may catalogue; on an
+  // Item, Enter does the same, as a click on the pill's row does in the grid.
+  const edits = event.key === "F2" || (event.key.toLowerCase() === "e" && !event.shiftKey);
+  if (card && edits && card.querySelector(":scope > .card-top .card-edit")) {
     event.preventDefault();
     editBlock(card);
     return;
   }
-  if (card && (event.key === "ArrowLeft" || event.key === "ArrowRight")) {
+  if (pill && (edits || event.key === "Enter")) {
     event.preventDefault();
-    neighbour(card, event.key === "ArrowLeft" ? -1 : 1)?.focus();
+    openItemAt(pill);
+    return;
+  }
+  if (block && event.key.toLowerCase() === "m" && !event.shiftKey && startChoosing(block)) {
+    event.preventDefault();
+    return;
+  }
+  if (block && (event.key === "ArrowLeft" || event.key === "ArrowRight")) {
+    event.preventDefault();
+    neighbour(block, event.key === "ArrowLeft" ? -1 : 1)?.focus();
+    return;
+  }
+  if (block && (event.key === "ArrowUp" || event.key === "ArrowDown")) {
+    event.preventDefault();
+    sibling(block, event.key === "ArrowUp" ? -1 : 1)?.focus();
     return;
   }
   // A dialog closes itself on Esc; the canvas behind it stays as it was.
