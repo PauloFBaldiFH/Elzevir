@@ -319,7 +319,8 @@ fn screen<'a>(
             })
             .collect(),
         library: Vec::new(),
-        show_library: false,
+        favorites: false,
+        library_query: None,
         copy_source: None,
         source_revision: input.source_revision,
         search: String::new(),
@@ -362,16 +363,76 @@ async fn editor<'a>(
     Ok(page)
 }
 
-#[derive(Default, Deserialize)]
+#[derive(Default, Deserialize, serde::Serialize)]
 #[serde(default)]
 pub(crate) struct Open {
+    favorites: bool,
+    #[serde(skip_serializing)]
     id: i64,
+    #[serde(skip_serializing)]
     copy_revision: Option<i64>,
     q: String,
     method: String,
     order: String,
     page: usize,
     page_size: Option<usize>,
+}
+
+impl Open {
+    fn library_query(&self, sql: bool) -> Result<String, StatusCode> {
+        if self.q.len() > 256
+            || !matches!(self.method.as_str(), "" | "blocks" | "sql")
+            || !matches!(self.order.as_str(), "" | "name" | "revision" | "recent")
+            || !matches!(self.page_size, None | Some(10 | 20 | 50))
+        {
+            return Err(StatusCode::BAD_REQUEST);
+        }
+        if self.method == "sql" && !sql {
+            return Err(StatusCode::FORBIDDEN);
+        }
+        serde_urlencoded::to_string(self).map_err(|_| StatusCode::BAD_REQUEST)
+    }
+}
+
+#[derive(Deserialize)]
+struct FavoriteForm {
+    csrf: String,
+    report_id: i64,
+    favorite: bool,
+}
+
+async fn favorite(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Query(open): Query<Open>,
+    Form(form): Form<FavoriteForm>,
+) -> Response {
+    let (session, account) = match access(&state, &headers).await {
+        Ok(pair) => pair,
+        Err(response) => return *response,
+    };
+    if !tokens_match(&session.csrf, &form.csrf) {
+        return StatusCode::FORBIDDEN.into_response();
+    }
+    let Some(reader) = state.reports.clone() else {
+        return StatusCode::NOT_FOUND.into_response();
+    };
+    let query = match open.library_query(account.permissions.contains(&Permission::ReportSql)) {
+        Ok(query) => query,
+        Err(status) => return status.into_response(),
+    };
+    match tokio::task::spawn_blocking(move || {
+        reader.set_favorite(account.id, form.report_id, form.favorite)
+    })
+    .await
+    {
+        Ok(Ok(())) => Redirect::to(&format!(
+            "/equipe/relatorios/estudio?{query}#studio-library"
+        ))
+        .into_response(),
+        Ok(Err(PreviewError::Refused)) => StatusCode::NOT_FOUND.into_response(),
+        _ => StatusCode::SERVICE_UNAVAILABLE.into_response(),
+    }
 }
 
 pub(crate) async fn page(
@@ -426,17 +487,15 @@ pub(crate) async fn page(
     };
     page.copy_source = copy_source;
     let search = open.q.trim().to_lowercase();
-    if search.len() > 256 {
-        return StatusCode::BAD_REQUEST.into_response();
-    }
-    if !matches!(open.method.as_str(), "" | "blocks" | "sql") {
-        return StatusCode::BAD_REQUEST.into_response();
-    }
-    if open.method == "sql" && !sql {
-        return StatusCode::FORBIDDEN.into_response();
-    }
-    library.retain(|(_, title, _, mode, _)| {
-        (open.method.is_empty() || *mode == open.method) && title.to_lowercase().contains(&search)
+    page.favorites = open.favorites;
+    let query = match open.library_query(sql) {
+        Ok(query) => query,
+        Err(status) => return status.into_response(),
+    };
+    library.retain(|(_, title, _, mode, _, favorite)| {
+        (!open.favorites || *favorite)
+            && (open.method.is_empty() || *mode == open.method)
+            && title.to_lowercase().contains(&search)
     });
     page.method = open.method;
     // Stable sorting keeps the library's title and ID order when values tie.
@@ -445,17 +504,16 @@ pub(crate) async fn page(
         "recent" => library.sort_by(|a, b| b.4.cmp(&a.4)),
         _ => {}
     }
-    page.page_size = match open.page_size {
-        None => 20,
-        Some(size @ (10 | 20 | 50)) => size,
-        Some(_) => return StatusCode::BAD_REQUEST.into_response(),
-    };
+    page.page_size = open.page_size.unwrap_or(20);
     page.pages = library.len().div_ceil(page.page_size).max(1);
     page.page = open.page.clamp(1, page.pages);
     page.search = open.q;
     page.order = open.order;
-    page.show_library =
-        open.id == 0 && (!library.is_empty() || !search.is_empty() || !page.method.is_empty());
+    if open.id == 0
+        && (open.favorites || !library.is_empty() || !search.is_empty() || !page.method.is_empty())
+    {
+        page.library_query = Some(query);
+    }
     page.library = library
         .into_iter()
         .skip((page.page - 1) * page.page_size)
@@ -1178,6 +1236,10 @@ pub(crate) fn routes() -> axum::Router<AppState> {
             "/equipe/relatorios/estudio/importar",
             axum::routing::post(transfer::import)
                 .layer(axum::extract::DefaultBodyLimit::max(40 * 1024)),
+        )
+        .route(
+            "/equipe/relatorios/estudio/favorito",
+            axum::routing::post(favorite).layer(axum::extract::DefaultBodyLimit::max(2048)),
         )
         .route("/equipe/relatorios/estudio/modelos", get(templates::list))
         .route(
