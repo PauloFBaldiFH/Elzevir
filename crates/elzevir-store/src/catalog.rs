@@ -1549,6 +1549,46 @@ impl CatalogReader for ElzevirStore {
             .map_err(|e: rusqlite::Error| CatalogReadError(e.to_string()))
     }
 
+    fn online_access(
+        &self,
+        instances: &[InstanceId],
+    ) -> Result<BTreeMap<InstanceId, String>, CatalogReadError> {
+        if instances.is_empty() {
+            return Ok(BTreeMap::new());
+        }
+        // One placeholder per Instance: the values are still bound as parameters. Only the
+        // top-level `bf:electronicLocator` is the resource itself; one nested in a
+        // `bf:supplementaryContent` is a related resource (search-and-record.md, item 22).
+        let placeholders = vec!["?"; instances.len()].join(", ");
+        let sql = format!(
+            "SELECT s.subject_id, s.iri FROM statements s
+             JOIN ontology_names p ON p.id = s.property
+             WHERE s.parent IS NULL AND s.subject_kind = {} AND s.iri IS NOT NULL
+               AND p.name = 'electronicLocator' AND s.subject_id IN ({placeholders})
+             ORDER BY s.subject_id, s.position",
+            crate::statements::kind_number(EntityKind::Instance)
+        );
+        let rows = self
+            .readers()
+            .read(|c| {
+                let mut statement = c.prepare(&sql)?;
+                statement
+                    .query_map(
+                        rusqlite::params_from_iter(instances.iter().map(|id| id.0)),
+                        |row| Ok((InstanceId(row.get(0)?), row.get::<_, String>(1)?)),
+                    )?
+                    .collect::<Result<Vec<_>, _>>()
+            })
+            .map_err(|e: rusqlite::Error| CatalogReadError(e.to_string()))?;
+        let mut first = BTreeMap::new();
+        for (instance, address) in rows {
+            if elzevir_app::description::is_link_address(&address) {
+                first.entry(instance).or_insert(address);
+            }
+        }
+        Ok(first)
+    }
+
     /// Nearly every screen asks for these and they seldom change, so they are read once
     /// for each state of the database (docs/performance/2026-12-otimizacao.md, step 5).
     fn codes(&self) -> Result<CodeLists, CatalogReadError> {
@@ -1813,6 +1853,7 @@ fn read_instance(c: &Connection, id: InstanceId) -> Result<Option<InstanceView>,
         typed_notes: described.typed_notes,
         languages,
         hosts: elzevir_app::host_view::indexed_hosts(&hosts.entries),
+        electronic_locations: described.electronic_locations,
         opac_hidden: row.opac_hidden,
         cover: row.cover,
     }))
@@ -1836,6 +1877,8 @@ struct Described {
     supplements: Vec<String>,
     /// The languages of the Work's original (advanced-search.md, item 29).
     original_languages: Vec<String>,
+    /// The Instance's electronic locations (search-and-record.md, item 22).
+    electronic_locations: Vec<elzevir_app::description::ElectronicLocation>,
 }
 
 fn described_texts(c: &Connection, work: i64, instance: i64) -> Result<Described, ReadFailure> {
@@ -1861,6 +1904,7 @@ fn described_texts(c: &Connection, work: i64, instance: i64) -> Result<Described
             "msupplcont",
         ),
         original_languages: elzevir_app::description::original_languages(both[0]),
+        electronic_locations: elzevir_app::description::electronic_locations(both[1]),
     })
 }
 

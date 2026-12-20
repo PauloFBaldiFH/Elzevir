@@ -88,6 +88,15 @@ pub(super) async fn subscription_link(
     Some((routing_url(id), label))
 }
 
+/// Whether the operator may open a subscription's routing list, as `opened` checks it:
+/// the subscriptions' test, the setting on, the lists connected and their permission.
+pub(crate) fn keeps_routing_lists(state: &AppState, session: &ActiveSession) -> bool {
+    super::subscriptions::sees_subscriptions(state, session)
+        && state.inner.config.routing_lists
+        && state.routing_lists.is_some()
+        && session.identity.can(Permission::RoutingLists)
+}
+
 /// The signed-in staff member who may keep routing lists, the subscription and the port,
 /// or the answer that ends the request (items 6 and 7).
 pub(super) async fn opened(

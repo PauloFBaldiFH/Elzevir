@@ -93,6 +93,7 @@ fn view(id: i64, title: &str) -> InstanceView {
         ],
         languages: vec!["por".to_owned()],
         hosts: elzevir_app::host_view::IndexedHosts::default(),
+        electronic_locations: Vec::new(),
         opac_hidden: false,
         cover: None,
     }
@@ -774,4 +775,104 @@ async fn unknown_api_routes_and_methods_answer_in_json() {
     let (status, _, body) = call(&app, "POST", "/api/v1/search").await;
     assert_eq!(status, StatusCode::METHOD_NOT_ALLOWED);
     assert_eq!(body, serde_json::json!({"error": "method_not_allowed"}));
+}
+
+/// An Instance with only electronic locations: the resource twice, a related resource with
+/// its notes, and an address that must not become a link (search-and-record.md, items 22
+/// to 24).
+fn online_only() -> Catalog {
+    use elzevir_app::description::{ElectronicLocation, LocationKind};
+    let at = |address: &str, kind| ElectronicLocation {
+        address: address.to_owned(),
+        kind,
+    };
+    let catalog = Catalog::default();
+    catalog.records.lock().unwrap().insert(
+        3,
+        (
+            1,
+            InstanceView {
+                electronic_locations: vec![
+                    at("javascript:alert(1)", LocationKind::Resource),
+                    at("https://example.org/book?a=1&b=2", LocationKind::Resource),
+                    at(
+                        "https://example.org/contents",
+                        LocationKind::Related {
+                            notes: vec!["Table of contents".to_owned()],
+                        },
+                    ),
+                    at("https://mirror.example.org/book", LocationKind::Resource),
+                ],
+                ..view(3, "Only online")
+            },
+            Vec::new(),
+        ),
+    );
+    catalog
+}
+
+#[tokio::test]
+async fn a_record_with_online_access_links_it_and_reads_as_available() {
+    let app = app(Arc::new(online_only()), vec![hit(3, "Only online")]);
+    let (status, page) = get(&app, "/record/3", false).await;
+    assert_eq!(status, StatusCode::OK);
+    assert!(page.contains("Online access"), "{page}");
+    // Every location is a link, in order, escaped, and leaks nothing to the outside site.
+    let book = r#"<a class="online-link" href="https://example.org/book?a=1&#38;b=2" rel="noopener noreferrer">"#;
+    let book_amp = r#"<a class="online-link" href="https://example.org/book?a=1&amp;b=2" rel="noopener noreferrer">"#;
+    let first = page
+        .find(book)
+        .or_else(|| page.find(book_amp))
+        .expect(&page);
+    let mirror = page
+        .find(r#"href="https://mirror.example.org/book" rel="noopener noreferrer""#)
+        .unwrap();
+    assert!(first < mirror);
+    // An address that is not a web address stays text.
+    assert!(!page.contains(r#"href="javascript"#));
+    assert!(page.contains("javascript:alert(1)"));
+    // The related resource has its own row, with its note, and is not online access.
+    assert!(page.contains("Related resources"));
+    assert!(page.contains(
+        r#"<a class="online-link" href="https://example.org/contents" rel="noopener noreferrer">https://example.org/contents</a> · Table of contents"#
+    ));
+    // The copies area says it is available online instead of "no copies".
+    assert!(page.contains("Available online: see"));
+    assert!(!page.contains("This record has no copies."));
+
+    let (_, results) = get(&app, "/search?q=online", false).await;
+    assert!(
+        results.contains(r#"<span class="availability available">Available online</span>"#),
+        "{results}"
+    );
+    assert!(results.contains(r#"<a class="opac-hit-online" href="https://example.org/book?a=1&#38;b=2" rel="noopener noreferrer">Open online</a>"#)
+        || results.contains(r#"<a class="opac-hit-online" href="https://example.org/book?a=1&amp;b=2" rel="noopener noreferrer">Open online</a>"#), "{results}");
+}
+
+#[tokio::test]
+async fn a_related_resource_alone_is_not_online_access() {
+    use elzevir_app::description::{ElectronicLocation, LocationKind};
+    let catalog = Catalog::default();
+    catalog.records.lock().unwrap().insert(
+        4,
+        (
+            1,
+            InstanceView {
+                electronic_locations: vec![ElectronicLocation {
+                    address: "https://example.org/review".to_owned(),
+                    kind: LocationKind::Related { notes: Vec::new() },
+                }],
+                ..view(4, "Printed")
+            },
+            Vec::new(),
+        ),
+    );
+    let app = app(Arc::new(catalog), vec![hit(4, "Printed")]);
+    let (_, page) = get(&app, "/record/4", false).await;
+    assert!(page.contains("Related resources"));
+    assert!(!page.contains("Online access"));
+    assert!(page.contains("This record has no copies."));
+    let (_, results) = get(&app, "/search?q=printed", false).await;
+    assert!(results.contains("No copies"));
+    assert!(!results.contains("opac-hit-online"));
 }

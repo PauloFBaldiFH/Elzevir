@@ -262,6 +262,123 @@ fn notes_of<'a>(instance: &'a Description, kind: &'a str) -> impl Iterator<Item 
         })
 }
 
+/// The longest address that becomes a link (docs/specs/opac/search-and-record.md, item
+/// 23): browsers and servers commonly refuse longer ones.
+pub const MAX_LINK_ADDRESS: usize = 2_048;
+
+/// What an electronic location of an Instance points to.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum LocationKind {
+    /// The resource itself (`bf:electronicLocator` of the Instance).
+    Resource,
+    /// A related resource, such as a table of contents (`bf:supplementaryContent`), with
+    /// its notes in order.
+    Related {
+        /// The texts of its notes.
+        notes: Vec<String>,
+    },
+}
+
+/// An electronic location of an Instance, as the OPAC shows it
+/// (docs/specs/opac/search-and-record.md, item 22).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ElectronicLocation {
+    /// The address, as kept.
+    pub address: String,
+    /// What it points to.
+    pub kind: LocationKind,
+}
+
+impl ElectronicLocation {
+    /// Whether the address may become a link ([`is_link_address`]).
+    #[must_use]
+    pub fn is_link(&self) -> bool {
+        is_link_address(&self.address)
+    }
+
+    /// Whether it gives online access to the resource: the resource itself, at an address
+    /// that may become a link (item 24). A related resource never does.
+    #[must_use]
+    pub fn gives_online_access(&self) -> bool {
+        self.kind == LocationKind::Resource && self.is_link()
+    }
+}
+
+/// The electronic locations of an Instance's description, in order: each
+/// `bf:electronicLocator`, and each `bf:supplementaryContent` that has one
+/// (bibframe-completo.md, item 29, part 5e). A supplementary content without an address
+/// is a coded content type, not a location, and is left out.
+#[must_use]
+pub fn electronic_locations(instance: &Description) -> Vec<ElectronicLocation> {
+    instance
+        .statements
+        .iter()
+        .filter_map(|statement| match (&*statement.property, &statement.value) {
+            ("electronicLocator", Value::Iri(address)) => Some(ElectronicLocation {
+                address: address.clone(),
+                kind: LocationKind::Resource,
+            }),
+            ("supplementaryContent", Value::Resource(related)) => {
+                let address = related.statements.iter().find_map(|inner| {
+                    match (&*inner.property, &inner.value) {
+                        ("electronicLocator", Value::Iri(address)) => Some(address.clone()),
+                        _ => None,
+                    }
+                })?;
+                let notes = related
+                    .statements
+                    .iter()
+                    .filter(|inner| inner.property == "note")
+                    .filter_map(|inner| match &inner.value {
+                        Value::Resource(note) => note.label.clone(),
+                        Value::Literal { text, .. } => Some(text.clone()),
+                        _ => None,
+                    })
+                    .collect();
+                Some(ElectronicLocation {
+                    address,
+                    kind: LocationKind::Related { notes },
+                })
+            }
+            _ => None,
+        })
+        .collect()
+}
+
+/// Whether any of `locations` gives online access (item 24).
+#[must_use]
+pub fn has_online_access(locations: &[ElectronicLocation]) -> bool {
+    locations
+        .iter()
+        .any(ElectronicLocation::gives_online_access)
+}
+
+/// Whether `address` may become a link on a public page (item 23): a web address (`http`
+/// or `https`, in any case) that names a host, within [`MAX_LINK_ADDRESS`] characters,
+/// without spaces, control characters or the characters that no address holds unescaped.
+/// Anything else, such as a `javascript:` address typed in the staff form, stays text.
+#[must_use]
+pub fn is_link_address(address: &str) -> bool {
+    if address.len() > MAX_LINK_ADDRESS {
+        return false;
+    }
+    let rest = ["http://", "https://"].iter().find_map(|scheme| {
+        let head = address.get(..scheme.len())?;
+        head.eq_ignore_ascii_case(scheme)
+            .then(|| address.get(scheme.len()..))
+            .flatten()
+    });
+    let Some(rest) = rest else {
+        return false;
+    };
+    let host = rest.split(['/', '?', '#']).next().unwrap_or_default();
+    !host.is_empty()
+        && !host.starts_with(['@', ':'])
+        && !address.chars().any(|c| {
+            c.is_whitespace() || c.is_control() || matches!(c, '"' | '<' | '>' | '\\' | '`' | '^')
+        })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -444,5 +561,121 @@ mod tests {
         let (work, instance) = printed_book();
         check_description(EntityKind::Work, &work).unwrap();
         check_description(EntityKind::Instance, &instance).unwrap();
+    }
+
+    fn iri(property: &str, address: &str) -> Statement {
+        Statement {
+            property: property.to_owned(),
+            value: Value::Iri(address.to_owned()),
+        }
+    }
+
+    fn note(text: &str) -> Statement {
+        Statement {
+            property: "note".to_owned(),
+            value: Value::Resource(elzevir_domain::statement::Resource {
+                class: "Note".to_owned(),
+                label: Some(text.to_owned()),
+                statements: Vec::new(),
+            }),
+        }
+    }
+
+    fn related(statements: Vec<Statement>) -> Statement {
+        Statement {
+            property: "supplementaryContent".to_owned(),
+            value: Value::Resource(elzevir_domain::statement::Resource {
+                class: "SupplementaryContent".to_owned(),
+                label: None,
+                statements,
+            }),
+        }
+    }
+
+    #[test]
+    fn every_location_and_related_resource_is_read_in_order() {
+        let instance = Description {
+            classes: vec!["Electronic".to_owned()],
+            statements: vec![
+                iri("electronicLocator", "https://a.example/one"),
+                related(vec![
+                    iri("electronicLocator", "http://a.example/contents"),
+                    note("Table of contents"),
+                ]),
+                concept("supplementaryContent", "msupplcont", "index"),
+                iri("electronicLocator", "https://b.example/two"),
+            ],
+        };
+        let locations = electronic_locations(&instance);
+        assert_eq!(
+            locations,
+            [
+                ElectronicLocation {
+                    address: "https://a.example/one".to_owned(),
+                    kind: LocationKind::Resource,
+                },
+                ElectronicLocation {
+                    address: "http://a.example/contents".to_owned(),
+                    kind: LocationKind::Related {
+                        notes: vec!["Table of contents".to_owned()],
+                    },
+                },
+                ElectronicLocation {
+                    address: "https://b.example/two".to_owned(),
+                    kind: LocationKind::Resource,
+                },
+            ]
+        );
+        assert!(has_online_access(&locations));
+    }
+
+    #[test]
+    fn a_related_resource_or_an_unsafe_address_gives_no_online_access() {
+        let only_related = electronic_locations(&Description {
+            classes: Vec::new(),
+            statements: vec![related(vec![iri("electronicLocator", "https://x.example")])],
+        });
+        assert!(!has_online_access(&only_related));
+        let unsafe_only = electronic_locations(&Description {
+            classes: Vec::new(),
+            statements: vec![iri("electronicLocator", "javascript:alert(1)")],
+        });
+        assert_eq!(unsafe_only.len(), 1);
+        assert!(!has_online_access(&unsafe_only));
+        assert!(!has_online_access(&[]));
+    }
+
+    #[test]
+    fn only_a_web_address_with_a_host_becomes_a_link() {
+        for good in [
+            "http://example.org",
+            "https://example.org/a/b?c=d#e",
+            "HTTPS://Example.org/",
+            "https://user@example.org:8080/x",
+            "https://exemplo.br/obra%20completa",
+        ] {
+            assert!(is_link_address(good), "{good}");
+        }
+        let long = format!("https://example.org/{}", "a".repeat(MAX_LINK_ADDRESS));
+        for bad in [
+            "",
+            "javascript:alert(1)",
+            "JaVaScRiPt://example.org/%0aalert(1)",
+            "file:///etc/passwd",
+            "ftp://example.org/x",
+            "/local/path",
+            "example.org",
+            "http://",
+            "https:///path",
+            "https://?q",
+            "https://@example.org",
+            "https://example.org/a b",
+            "https://example.org/\"><script>",
+            "https://example.org/\u{7}",
+            "https://example.org/`x`",
+            long.as_str(),
+        ] {
+            assert!(!is_link_address(bad), "{bad}");
+        }
     }
 }

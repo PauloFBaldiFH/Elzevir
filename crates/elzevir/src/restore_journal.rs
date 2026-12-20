@@ -91,6 +91,39 @@ pub(crate) fn safety_path(directory: &Path, id: &str) -> Result<PathBuf, String>
     }
     Ok(trusted_parent(directory)?.join(format!(".elzevir-restore-{}-{id}", scope(directory)?)))
 }
+/// The folder name every previous copy of this institution starts with; the copy's
+/// 32-digit identity follows it.
+pub(crate) fn copy_prefix(directory: &Path) -> Result<String, String> {
+    Ok(format!(".elzevir-restore-{}-", scope(directory)?))
+}
+
+/// Deletes the previous copy `id` that a completed restore kept: its folder and the
+/// original server configuration saved beside that configuration. Refuses while any
+/// restore is pending, since its recovery reads these files, and refuses a folder
+/// without a restore's private journal, as an update's cold backup has.
+pub(crate) fn discard(directory: &Path, id: &str) -> Result<(), String> {
+    if pending(directory) {
+        return Err(
+            "a restore is still pending; run `elzevir backup recover-restore` first".to_owned(),
+        );
+    }
+    let safety = safety_path(directory, id)?;
+    let metadata =
+        std::fs::symlink_metadata(&safety).map_err(|_| "no previous copy with that identity")?;
+    if !metadata.is_dir() || metadata.is_symlink() {
+        return Err("invalid previous copy".to_owned());
+    }
+    let bytes = crate::installation::read_private(&safety.join("journal.json"), 16_384)
+        .map_err(|_| "this folder is not a restore's previous copy")?;
+    let journal: Journal =
+        serde_json::from_slice(&bytes).map_err(|_| "invalid previous copy journal")?;
+    if journal.id != id {
+        return Err("previous copy journal does not match its folder".to_owned());
+    }
+    remove(&journal.saved(directory, "server-config")?)?;
+    std::fs::remove_dir_all(&safety).map_err(|_| "cannot remove the previous copy".to_owned())
+}
+
 pub(crate) fn create_safety(directory: &Path) -> Result<PathBuf, String> {
     let path = safety_path(directory, &crate::backup_archive::identifier()?)?;
     #[cfg(unix)]
@@ -123,6 +156,10 @@ fn journal_files(schema: u8) -> Result<&'static [&'static str], String> {
 }
 
 impl Journal {
+    /// The identity of the previous copy this restore keeps.
+    pub(crate) fn id(&self) -> &str {
+        &self.id
+    }
     #[cfg(test)]
     fn begin(directory: &Path, safety: &Path, config: &Path) -> Result<Self, String> {
         Self::begin_scoped(directory, safety, config, true, false)

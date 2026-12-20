@@ -1,0 +1,411 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//! Composition of local shelf marks, separate from bibliographic classification.
+
+use super::{AgentKind, AuthorTable, MainEntry, NewRecord};
+use elzevir_domain::call_number::name_key;
+use serde::{Deserialize, Serialize};
+
+/// Source of the identifying portion.
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Method {
+    /// The library's installed author table.
+    Table,
+    /// Enter by title even with an author.
+    Title,
+    /// First three filing letters.
+    Letters,
+    /// No author portion.
+    None,
+}
+
+/// Significant characters taken from the title.
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Mark {
+    /// Omit the work mark.
+    None,
+    /// Initial.
+    One,
+    /// Two letters.
+    Two,
+    /// Three letters.
+    Three,
+}
+
+/// Which numbers to display.
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Frequency {
+    /// Include even the first.
+    All,
+    /// Skip a numeric first.
+    Later,
+    /// Omit this component.
+    Never,
+}
+
+/// An administrator's reusable layout, independent of the interface language.
+#[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Profile {
+    /// Primary or a scheme code.
+    pub scheme: String,
+    /// Author notation source.
+    pub method: Method,
+    /// Title mark length.
+    pub mark: Mark,
+    /// Edition display.
+    pub edition: Frequency,
+    /// Copy display.
+    pub copy: Frequency,
+    /// One token per part, separated by semicolons.
+    pub layout: String,
+    /// Between present parts only.
+    pub separator: String,
+}
+
+impl Default for Profile {
+    fn default() -> Self {
+        Self {
+            scheme: "primary".into(),
+            method: Method::Table,
+            mark: Mark::One,
+            edition: Frequency::Later,
+            copy: Frequency::Later,
+            layout: "{class};{notation};{edition}. ed.;ex. {copy}".into(),
+            separator: " ".into(),
+        }
+    }
+}
+
+/// Reason a preview cannot be applied.
+#[derive(Debug, PartialEq, Eq, thiserror::Error)]
+pub enum Issue {
+    /// A setting or template is invalid.
+    #[error("invalid layout")]
+    Layout,
+    /// No number of the requested scheme.
+    #[error("missing classification")]
+    MissingClass,
+    /// Explicit choice required.
+    #[error("choose a classification")]
+    Choose(Vec<String>),
+    /// No installed table.
+    #[error("author table unavailable")]
+    Table,
+    /// No entry for this heading.
+    #[error("check the main entry")]
+    Entry,
+    /// No safe result.
+    #[error("empty or invalid call number")]
+    Value,
+}
+
+struct Part<'a> {
+    before: &'a str,
+    key: &'a str,
+    after: &'a str,
+}
+
+/// Data shared by the Items of one Instance for a batch preview.
+pub struct Prepared<'a> {
+    profile: &'a Profile,
+    parts: Vec<Part<'a>>,
+    class: String,
+    notation: String,
+    /// The matched row, if a table supplied it.
+    pub entry: String,
+    edition: String,
+    year: String,
+}
+
+fn clean(value: &str, max: usize) -> bool {
+    value.chars().count() <= max && !value.chars().any(char::is_control)
+}
+
+impl Profile {
+    fn parts(&self) -> Result<Vec<Part<'_>>, Issue> {
+        if !clean(&self.layout, 256)
+            || !clean(&self.separator, 8)
+            || self.scheme.trim().is_empty()
+            || !clean(&self.scheme, 40)
+        {
+            return Err(Issue::Layout);
+        }
+        let mut used = std::collections::BTreeSet::new();
+        let mut parts = Vec::new();
+        for piece in self.layout.split(';') {
+            let (before, tail) = piece.trim().split_once('{').ok_or(Issue::Layout)?;
+            let (key, after) = tail.split_once('}').ok_or(Issue::Layout)?;
+            if before.contains('}')
+                || after.contains(['{', '}'])
+                || !used.insert(key)
+                || !matches!(
+                    key,
+                    "class" | "notation" | "edition" | "year" | "volume" | "copy" | "inventory"
+                )
+            {
+                return Err(Issue::Layout);
+            }
+            parts.push(Part { before, key, after });
+        }
+        if !(used.contains("class")
+            || used.contains("inventory")
+            || (used.contains("notation") && self.method != Method::None))
+        {
+            return Err(Issue::Layout);
+        }
+        Ok(parts)
+    }
+
+    /// Check settings independently of any specific record.
+    #[must_use]
+    pub fn valid(&self) -> bool {
+        self.parts().is_ok()
+    }
+
+    /// Two fictional rows illustrating suppression and part order without a lookup.
+    ///
+    /// # Errors
+    /// Returns the same layout errors as a real preview.
+    pub fn examples(&self) -> Result<[String; 2], Issue> {
+        let mark = match self.mark {
+            Mark::None => "",
+            Mark::One => "p",
+            Mark::Two => "pa",
+            Mark::Three => "par",
+        };
+        let notation = match self.method {
+            Method::None => String::new(),
+            Method::Letters => format!("SAM{mark}"),
+            Method::Title => "P42".into(),
+            Method::Table => format!("S123{mark}"),
+        };
+        let mut base = Prepared {
+            profile: self,
+            parts: self.parts()?,
+            class: match self.scheme.as_str() {
+                "lcc" => "QA76.73",
+                "udc" => "004.4",
+                _ => "005.1",
+            }
+            .into(),
+            notation,
+            entry: String::new(),
+            edition: String::new(),
+            year: "2026".into(),
+        };
+        if display(self.edition, "1") {
+            base.edition = "1".into();
+        }
+        let first = base.compose("1", "0001", "")?;
+        base.edition = if display(self.edition, "2") {
+            "2".into()
+        } else {
+            String::new()
+        };
+        Ok([first, base.compose("2", "0002", "3")?])
+    }
+
+    /// Resolve the bibliographic parts once, never changing the Work.
+    ///
+    /// # Errors
+    /// Returns the missing source, ambiguity or invalid layout.
+    pub fn prepare(
+        &self,
+        record: &NewRecord,
+        table: Option<&AuthorTable>,
+        choice: &str,
+    ) -> Result<Prepared<'_>, Issue> {
+        let parts = self.parts()?;
+        let class = if parts.iter().any(|p| p.key == "class") {
+            let numbers = crate::classification_rows::numbers(record, &self.scheme);
+            if numbers.is_empty() {
+                return Err(Issue::MissingClass);
+            }
+            if numbers.len() == 1 {
+                numbers.into_iter().next().ok_or(Issue::MissingClass)?
+            } else if numbers.contains(choice) {
+                choice.to_owned()
+            } else {
+                return Err(Issue::Choose(numbers.into_iter().collect()));
+            }
+        } else {
+            String::new()
+        };
+        let (notation, entry) =
+            if parts.iter().any(|p| p.key == "notation") && self.method != Method::None {
+                self.notation(record, table)?
+            } else {
+                (String::new(), String::new())
+            };
+        let statement = record
+            .instance
+            .edition
+            .as_deref()
+            .unwrap_or_default()
+            .trim();
+        let digits: String = statement.chars().take_while(char::is_ascii_digit).collect();
+        let edition = if digits.len() <= 3
+            && digits.parse::<u16>().is_ok_and(|n| n > 0)
+            && display(self.edition, &digits)
+        {
+            digits
+        } else {
+            String::new()
+        };
+        let year = record
+            .instance
+            .date
+            .as_deref()
+            .map(str::trim)
+            .filter(|y| y.len() == 4 && y.bytes().all(|c| c.is_ascii_digit()))
+            .unwrap_or_default()
+            .to_owned();
+        Ok(Prepared {
+            profile: self,
+            parts,
+            class,
+            notation,
+            entry,
+            edition,
+            year,
+        })
+    }
+
+    fn notation(
+        &self,
+        record: &NewRecord,
+        table: Option<&AuthorTable>,
+    ) -> Result<(String, String), Issue> {
+        let title = filed_title(
+            &record.instance.title,
+            record.languages.first().map(String::as_str),
+        );
+        let mut main = record.contributions.iter().filter(|c| c.primary);
+        let entry = match (self.method, main.next()) {
+            (Method::Title, _) | (_, None) => MainEntry::Title,
+            _ if main.next().is_some() => return Err(Issue::Entry),
+            (_, Some(c)) if matches!(c.kind, AgentKind::Person | AgentKind::Family) => {
+                MainEntry::Person(&c.heading)
+            }
+            (_, Some(c)) => MainEntry::Corporate(&c.heading),
+        };
+        let count = match (entry, self.mark) {
+            (MainEntry::Title, _) | (_, Mark::None) => 0,
+            (_, Mark::One) => 1,
+            (_, Mark::Two) => 2,
+            (_, Mark::Three) => 3,
+        };
+        let key = name_key(title);
+        let mark: String = key
+            .chars()
+            .filter(char::is_ascii_alphabetic)
+            .take(count)
+            .map(|c| {
+                if c == 'l' && self.method == Method::Table {
+                    'L'
+                } else {
+                    c
+                }
+            })
+            .collect();
+        if count > 0 && (mark.is_empty() || key.starts_with(|c: char| c.is_ascii_digit())) {
+            return Err(Issue::Entry);
+        }
+        if self.method == Method::Letters {
+            let name = match entry {
+                MainEntry::Title => title,
+                MainEntry::Person(n) | MainEntry::Corporate(n) => n,
+            };
+            let letters: String = name_key(name)
+                .chars()
+                .take_while(char::is_ascii_alphabetic)
+                .take(3)
+                .collect();
+            if letters.is_empty() {
+                return Err(Issue::Entry);
+            }
+            return Ok((
+                format!("{}{mark}", letters.to_ascii_uppercase()),
+                String::new(),
+            ));
+        }
+        let n = table
+            .ok_or(Issue::Table)?
+            .lookup(entry, title, &mark)
+            .map_err(|_| Issue::Entry)?;
+        Ok((n.notation, n.entry))
+    }
+}
+
+fn filed_title<'a>(title: &'a str, language: Option<&str>) -> &'a str {
+    let title = title.trim_start_matches(|c: char| c.is_whitespace() || "“‘«\"".contains(c));
+    if matches!(language, Some("fra" | "fre" | "fr"))
+        && let Some((start, rest)) = title.split_once(['\'', '’'])
+        && start.eq_ignore_ascii_case("l")
+    {
+        return rest.trim_start();
+    }
+    let Some((first, rest)) = title.split_once(char::is_whitespace) else {
+        return title;
+    };
+    let article = first.to_lowercase();
+    let word = article.as_str();
+    let skip = match language {
+        Some("por" | "pt" | "pt-BR") => matches!(
+            word,
+            "o" | "a" | "os" | "as" | "um" | "uma" | "uns" | "umas"
+        ),
+        Some("eng" | "en") => matches!(word, "a" | "an" | "the"),
+        Some("fra" | "fre" | "fr") => matches!(word, "le" | "la" | "les" | "un" | "une" | "des"),
+        Some("spa" | "es") => matches!(
+            word,
+            "el" | "la" | "los" | "las" | "un" | "una" | "unos" | "unas"
+        ),
+        Some("deu" | "ger" | "de") => matches!(word, "der" | "die" | "das" | "ein" | "eine"),
+        _ => false,
+    };
+    if skip { rest.trim_start() } else { title }
+}
+
+fn display(rule: Frequency, value: &str) -> bool {
+    match rule {
+        Frequency::All => true,
+        Frequency::Later => value.parse::<u64>() != Ok(1),
+        Frequency::Never => false,
+    }
+}
+
+impl Prepared<'_> {
+    /// Render one draft row, preserving significant punctuation and zeroes.
+    ///
+    /// # Errors
+    /// Refuses empty, oversized or multi-line results.
+    pub fn compose(&self, copy: &str, inventory: &str, volume: &str) -> Result<String, Issue> {
+        let mut pieces = Vec::new();
+        for p in &self.parts {
+            let value = match p.key {
+                "class" => &self.class,
+                "notation" => &self.notation,
+                "year" => &self.year,
+                "edition" => &self.edition,
+                "inventory" => inventory,
+                "copy" if display(self.profile.copy, copy) => copy,
+                "volume" => volume,
+                _ => "",
+            }
+            .trim();
+            if !value.is_empty() {
+                pieces.push(format!("{}{value}{}", p.before, p.after));
+            }
+        }
+        let value = pieces.join(&self.profile.separator);
+        if value.is_empty() || !clean(&value, 255) {
+            Err(Issue::Value)
+        } else {
+            Ok(value)
+        }
+    }
+}

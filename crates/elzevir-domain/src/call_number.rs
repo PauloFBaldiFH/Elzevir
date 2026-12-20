@@ -180,10 +180,23 @@ impl AuthorTable {
     ///
     /// [`NotationError`] when the name has no letter or the table none of its entries.
     pub fn notation(&self, entry: MainEntry<'_>, title: &str) -> Result<Notation, NotationError> {
+        self.lookup(entry, title_rest(title), &work_mark(title))
+    }
+
+    /// Look up an entry with an already filed title and a caller-selected work mark.
+    ///
+    /// # Errors
+    /// Returns the missing initial or table range.
+    pub fn lookup(
+        &self,
+        entry: MainEntry<'_>,
+        filed: &str,
+        mark: &str,
+    ) -> Result<Notation, NotationError> {
         let (key, mark) = match entry {
-            MainEntry::Person(name) => (author_key(name), work_mark(title)),
-            MainEntry::Corporate(name) => (name_key(first_word(name)), work_mark(title)),
-            MainEntry::Title => (name_key(first_word(title_rest(title))), String::new()),
+            MainEntry::Person(name) => (author_key(name), mark),
+            MainEntry::Corporate(name) => (name_key(first_word(name)), mark),
+            MainEntry::Title => (name_key(first_word(filed)), ""),
         };
         let letter = key
             .chars()
