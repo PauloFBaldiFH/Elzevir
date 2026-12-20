@@ -130,7 +130,7 @@ async fn run(
         Err(response) => return *response,
     };
     if !session.identity.can(Permission::Patrons) {
-        return StatusCode::FORBIDDEN.into_response();
+        return crate::refusal::lacks(&[Permission::Patrons]);
     }
     let form = read_form(fields);
     if !tokens_match(&session.csrf, &form.csrf) {

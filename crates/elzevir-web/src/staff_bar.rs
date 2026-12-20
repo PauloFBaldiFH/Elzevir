@@ -590,6 +590,60 @@ pub(crate) fn home_modules(state: &AppState, session: &ActiveSession) -> Vec<Bar
     links(&MODULES, state, session)
 }
 
+/// What the registry knows about a screen this operator may not use.
+pub(crate) struct RefusedScreen {
+    /// The Fluent key of the screen's name.
+    pub(crate) label_key: &'static str,
+    /// The permissions that, added alone to the operator's own, make the entry appear;
+    /// empty when no single permission does.
+    pub(crate) opened_by: Vec<Permission>,
+}
+
+/// The registry entry whose address covers `path`, when this operator may not use it: the
+/// refusal page names the permission from the same test that hides the entry, so the page
+/// and the menu cannot disagree (docs/specs/operations/staff-profiles.md, item 28). `None`
+/// when no entry covers the path or the operator does see the entry.
+pub(crate) fn screen_at(
+    state: &AppState,
+    session: &ActiveSession,
+    path: &str,
+) -> Option<RefusedScreen> {
+    let scopes = SCOPES.iter().filter_map(|entry| {
+        entry
+            .target
+            .map(|(href, _)| (href, entry.label_key, entry.allowed))
+    });
+    let links = [&NEW_ENTRIES[..], &MODULES[..], &TOOLS[..]]
+        .into_iter()
+        .flatten()
+        .filter_map(|entry| {
+            entry
+                .href
+                .map(|href| (href, entry.label_key, entry.allowed))
+        });
+    let (_, label_key, allowed) = scopes
+        .chain(links)
+        .map(|(href, label_key, allowed)| {
+            let address = href.split_once('?').map_or(href, |(address, _)| address);
+            (address, label_key, allowed)
+        })
+        .filter(|(address, _, _)| {
+            path.strip_prefix(address)
+                .is_some_and(|rest| rest.is_empty() || rest.starts_with('/'))
+        })
+        // The longest address is the closest screen; of equals, the first in the registry.
+        .rev()
+        .max_by_key(|(address, _, _)| address.len())?;
+    if allowed(state, session) {
+        return None;
+    }
+    let opened_by = crate::refusal::opened_by(session, |session| allowed(state, session));
+    Some(RefusedScreen {
+        label_key,
+        opened_by,
+    })
+}
+
 /// The last value of the parameter `name`, empty when absent.
 fn last(pairs: &[(String, String)], name: &str) -> String {
     pairs

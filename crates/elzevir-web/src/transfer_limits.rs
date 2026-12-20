@@ -31,7 +31,9 @@ pub(crate) struct LimitsParams {
 fn open_admin(state: &AppState, headers: &HeaderMap) -> Result<Opened, Box<Response>> {
     let opened = open(state, headers)?;
     if !opened.0.identity.can(Permission::Administration) {
-        return Err(Box::new(StatusCode::FORBIDDEN.into_response()));
+        return Err(Box::new(crate::refusal::lacks(&[
+            Permission::Administration,
+        ])));
     }
     Ok(opened)
 }

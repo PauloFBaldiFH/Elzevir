@@ -1,0 +1,11 @@
+{% extends "staff_base.html" %}
+{% block scope %}{% endblock %}
+{# The page has no field of its own: what is typed or read next is a search (interface §22 item 16). #}
+{% block bar_focus %}&foco=1{% endblock %}
+{% block title %}{{ t.get("staff-not-found-title") }}{% endblock %}
+{% block content %}
+<h1>{{ t.get("staff-not-found-title") }}</h1>
+<p class="codes-alert codes-refused" role="alert">{{ t.get_with("staff-not-found-text", "address", address) }}</p>
+<p>{{ t.get("staff-not-found-search") }}</p>
+<p><a href="/equipe">{{ t.get("staff-page-home") }}</a></p>
+{% endblock %}

@@ -227,7 +227,7 @@ pub(crate) async fn change(
         Err(response) => return *response,
     };
     if !session.identity.can(Permission::Holds) {
-        return StatusCode::FORBIDDEN.into_response();
+        return crate::refusal::lacks(&[Permission::Holds]);
     }
     let Some((csrf, desk, asked)) = read_form(fields) else {
         return (StatusCode::BAD_REQUEST, "unknown field").into_response();

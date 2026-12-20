@@ -54,7 +54,7 @@ fn open(
         return Err(Box::new(StatusCode::NOT_FOUND.into_response()));
     };
     if !session.identity.can(Permission::PublicLists) {
-        return Err(Box::new(StatusCode::FORBIDDEN.into_response()));
+        return Err(Box::new(crate::refusal::lacks(&[Permission::PublicLists])));
     }
     Ok((session, lists))
 }

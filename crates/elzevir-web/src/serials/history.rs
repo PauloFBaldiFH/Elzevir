@@ -164,7 +164,9 @@ async fn opened(
 ) -> Result<(ActiveSession, Arc<dyn Subscriptions>, Subscription, History), Box<Response>> {
     let (session, ports) = open(state, headers)?;
     if !session.identity.can(Permission::EditSubscriptions) {
-        return Err(Box::new(StatusCode::FORBIDDEN.into_response()));
+        return Err(Box::new(crate::refusal::lacks(&[
+            Permission::EditSubscriptions,
+        ])));
     }
     let Ok(id) = id.parse().map(SubscriptionId) else {
         return Err(Box::new(StatusCode::NOT_FOUND.into_response()));

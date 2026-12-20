@@ -71,7 +71,9 @@ fn open(
     let session = current_session(state, headers)
         .ok_or_else(|| Box::new(Redirect::to("/equipe/login").into_response()))?;
     if !session.identity.can(Permission::Administration) {
-        return Err(Box::new(StatusCode::FORBIDDEN.into_response()));
+        return Err(Box::new(crate::refusal::lacks(&[
+            Permission::Administration,
+        ])));
     }
     let admin = state
         .capture_settings

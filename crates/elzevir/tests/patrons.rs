@@ -35,6 +35,7 @@ mod circulation_reports;
 #[path = "../../elzevir-web/tests/contract/mod.rs"]
 mod contract;
 mod operate_by_code;
+mod refusal_pages;
 
 struct Server(Child);
 

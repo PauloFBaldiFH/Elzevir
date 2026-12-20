@@ -175,7 +175,7 @@ pub(crate) async fn pay(
         Err(response) => return *response,
     };
     if !session.identity.can(Permission::Fines) {
-        return StatusCode::FORBIDDEN.into_response();
+        return crate::refusal::lacks(&[Permission::Fines]);
     }
     let Some(form) = read_form(fields) else {
         return (StatusCode::BAD_REQUEST, "unknown field").into_response();

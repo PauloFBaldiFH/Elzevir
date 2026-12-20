@@ -77,7 +77,7 @@ pub(crate) fn open(state: &AppState, headers: &HeaderMap) -> Result<Opened, Box<
         return Err(Box::new(StatusCode::NOT_FOUND.into_response()));
     };
     if !session.identity.can(Permission::BasketGroups) {
-        return Err(Box::new(StatusCode::FORBIDDEN.into_response()));
+        return Err(Box::new(crate::refusal::lacks(&[Permission::BasketGroups])));
     }
     Ok(Opened {
         session,
