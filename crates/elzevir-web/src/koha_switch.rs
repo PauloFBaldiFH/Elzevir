@@ -80,7 +80,7 @@ pub(crate) async fn page(
         return Redirect::to("/equipe/login").into_response();
     };
     if !session.identity.can(Permission::Administration) {
-        return StatusCode::FORBIDDEN.into_response();
+        return crate::refusal::lacks(&[Permission::Administration]);
     }
     let Some(reader) = state.switch_reports.clone() else {
         return StatusCode::NOT_FOUND.into_response();

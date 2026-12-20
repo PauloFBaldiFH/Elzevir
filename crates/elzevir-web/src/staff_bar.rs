@@ -257,7 +257,7 @@ const MODULES: [LinkEntry; 9] = [
 
 /// Screens that exist today, listed in the drawer under the modules until each module page
 /// gathers its own.
-const TOOLS: [LinkEntry; 36] = [
+const TOOLS: [LinkEntry; 37] = [
     link(
         "import-authority-review",
         "mod-import",
@@ -341,6 +341,13 @@ const TOOLS: [LinkEntry; 36] = [
         "circulation",
         Some("/equipe/circulacao/separar"),
         circulates,
+    ),
+    link(
+        "tool-holds-waiting",
+        "mod-holds",
+        "circulation",
+        Some(crate::waiting_holds::PATH),
+        waits_holds,
     ),
     link(
         "tool-printed-notices",
@@ -530,6 +537,12 @@ fn circulates(state: &AppState, session: &ActiveSession) -> bool {
     state.patrons.is_some()
         && state.loans.is_some()
         && session.identity.can(Permission::Circulation)
+}
+
+fn waits_holds(state: &AppState, session: &ActiveSession) -> bool {
+    state.patrons.is_some()
+        && state.loans.is_some()
+        && crate::waiting_holds::sees_waiting_holds(session)
 }
 
 fn catalogues(_: &AppState, session: &ActiveSession) -> bool {

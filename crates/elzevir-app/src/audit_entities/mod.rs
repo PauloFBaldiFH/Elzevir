@@ -491,6 +491,9 @@ fn patrons(command: &PatronCommand, output: &PatronOutput) -> Touched {
         | PatronCommand::SetDueNotices { patron: id, .. }
         | PatronCommand::SetAutoRenew { patron: id, .. }
         | PatronCommand::SetGuarantorView { patron: id, .. } => patron(id.0),
+        PatronCommand::ViewWaitingHolds { patrons, .. } => Touches::default()
+            .ids(E::Patron, patrons.iter().map(|id| id.0))
+            .or(Untouched::Run),
         PatronCommand::SetGuarantors {
             patron: id,
             guarantors,
