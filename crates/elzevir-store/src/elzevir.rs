@@ -249,6 +249,13 @@ fn set_report_branch(
             WriteRefusal::UnknownReportAssignment,
         ));
     };
+    // Item 34 of staff-profiles.md: a second person widens an account's access to
+    // individual circulation records; revoking one's own narrows it and passes.
+    if grant && tx.actor() == Some(staff) {
+        return Err(CommandFailed::Rejected(WriteRefusal::Profile(
+            elzevir_app::staff_profiles::ProfileRefusal::OwnReportBranch,
+        )));
+    }
     let sql = if grant {
         "INSERT INTO report_branch_grants(staff_id,branch_id) VALUES(?1,?2) ON CONFLICT DO NOTHING"
     } else {

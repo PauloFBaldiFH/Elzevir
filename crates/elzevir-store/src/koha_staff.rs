@@ -42,6 +42,12 @@ pub(crate) fn apply(
             return Err(StoreError::from(error).into());
         }
         let staff = connection.last_insert_rowid();
+        grant_home_branch(
+            connection,
+            staff,
+            account.report_branch.as_deref(),
+            &mut done,
+        )?;
         let profile = if let Some(profile) = profiles.get(&account.permissions) {
             *profile
         } else {
@@ -121,6 +127,28 @@ fn insert_permissions(
 ) -> Result<(), StoreError> {
     for permission in permissions {
         connection.execute(sql, params![owner, permission.as_str()])?;
+    }
+    Ok(())
+}
+
+/// Item 39 of staff-profiles.md: an account that ran Koha's reports reads its home
+/// library's individual circulation records, when that library came before it.
+fn grant_home_branch(
+    connection: &Connection,
+    staff: i64,
+    code: Option<&str>,
+    done: &mut KohaStaffMigrated,
+) -> Result<(), StoreError> {
+    let Some(code) = code else {
+        return Ok(());
+    };
+    if let Some(branch) = crate::places::by_code(connection, crate::places::Coded::Branch, code)? {
+        connection.execute(
+            "INSERT INTO report_branch_grants (staff_id, branch_id) VALUES (?1, ?2)
+             ON CONFLICT DO NOTHING",
+            params![staff, branch],
+        )?;
+        done.report_branches += 1;
     }
     Ok(())
 }

@@ -4,6 +4,7 @@
 <div class="reports">
 <nav><a href="/equipe/relatorios">{{ t.get("reports-title") }}</a></nav>
 <h1>{{ t.get("reports-open-loans") }}</h1>
+<p class="form-hint">{{ scope }}</p>
 <form method="get">
 <label>{{ t.get("reports-due-before") }} <input type="date" name="due_before" value="{{ due_before }}" required></label>
 <button>{{ t.get("reports-show-overdue") }}</button>

@@ -1,0 +1,26 @@
+{% extends "staff_base.html" %}
+{% block title %}{{ t.get("staff-account-title") }} {{ login }}{% endblock %}
+{% block content %}
+<div class="patrons staff-account">
+<p class="eyebrow"><a href="/equipe/admin/perfis">{{ t.get("staff-profiles-title") }}</a></p>
+<h1>{{ t.get("staff-account-title") }} {{ login }}</h1>
+<p>{{ profile }} · {{ standing }} · <a href="/equipe/admin/perfis/contas/{{ id }}/historico">{{ t.get("staff-account-page-history") }}</a></p>
+{% for notice in notices %}<p class="codes-alert{% if notice.refused %} codes-refused{% endif %}" role="{% if notice.refused %}alert{% else %}status{% endif %}">{{ notice.text }}</p>{% endfor %}
+<h2 id="report-branches">{{ t.get("staff-report-branches") }}</h2>
+<p class="form-hint">{{ scope }}</p>
+{% if let Some(text) = without_circulation %}<p class="form-hint">{{ text }}</p>{% endif %}
+{% if let Some(text) = own %}<p class="form-hint">{{ text }}</p>{% endif %}
+<form method="post" action="/equipe/admin/perfis/contas/{{ id }}" class="checkout-box" aria-labelledby="report-branches">
+<input type="hidden" name="csrf" value="{{ csrf }}">
+{% if branches.is_empty() %}<p>{{ t.get("staff-report-branches-none-exist") }}</p>{% else %}
+<fieldset><legend>{{ t.get("staff-report-branches") }}</legend>
+{% for branch in branches %}<label><input type="checkbox" name="branch" value="{{ branch.id }}"{% if branch.ticked %} checked{% endif %}> {{ branch.name }}</label>
+{% endfor %}</fieldset>
+{% if revoking.is_empty() %}<button type="submit">{{ t.get("staff-report-branches-save") }}</button>{% else %}
+<p role="alert">{{ t.get("staff-report-branches-confirm") }} {{ revoking|join(", ") }}</p>
+<input type="hidden" name="confirm" value="1">
+<button type="submit">{{ t.get("staff-report-branches-revoke") }}</button> <a href="/equipe/admin/perfis/contas/{{ id }}">{{ t.get("staff-report-branches-keep") }}</a>
+{% endif %}{% endif %}
+</form>
+</div>
+{% endblock %}

@@ -43,6 +43,8 @@ pub struct DailyReturns<'a> {
     pub rows: Vec<(String, i64, String)>,
     /// Exclusive cursor for the next page.
     pub next: Option<i64>,
+    /// Which branches the account reads, and why (reports.md, "Report branches").
+    pub scope: String,
 }
 
 /// Open loans at assigned desks, in loan ID order.
@@ -59,6 +61,8 @@ pub struct OpenLoans<'a> {
     pub rows: Vec<(String, i64, String, Option<i64>)>,
     /// Last displayed loan ID if more rows are available.
     pub next: Option<i64>,
+    /// Which branches the account reads, and why (reports.md, "Report branches").
+    pub scope: String,
 }
 
 /// A report as a table: its headers and rows, each cell already written out.

@@ -46,6 +46,31 @@ INSERT INTO `user_permissions` VALUES
     )
 }
 
+/// Koha's home library `CTR`, as the patrons step of the switch leaves it (item 39 of
+/// staff-profiles.md).
+fn central_from_koha(dir: &std::path::Path) -> rusqlite::Connection {
+    let db = rusqlite::Connection::open(dir.join("elzevir.db")).unwrap();
+    db.execute_batch(
+        "INSERT INTO branches (id, name) VALUES (7, 'Central');
+         INSERT INTO koha_codes (kind, local_id, code) VALUES (1, 7, 'CTR');",
+    )
+    .unwrap();
+    db
+}
+
+/// Each report branch grant, by login.
+fn report_branches(db: &rusqlite::Connection) -> Vec<(String, i64)> {
+    db.prepare(
+        "SELECT s.login, g.branch_id FROM report_branch_grants g
+         JOIN staff_accounts s ON s.id = g.staff_id",
+    )
+    .unwrap()
+    .query_map([], |row| Ok((row.get(0)?, row.get(1)?)))
+    .unwrap()
+    .collect::<Result<_, _>>()
+    .unwrap()
+}
+
 fn the_plan() -> KohaPlan {
     plan(
         dump().as_bytes(),
@@ -111,6 +136,7 @@ fn koha_staff_become_accounts_that_follow_profiles() {
         ]
         .into()
     );
+    let db = central_from_koha(dir.path());
     let done = migrate(&store, &plan);
     assert_eq!(
         done,
@@ -121,8 +147,11 @@ fn koha_staff_become_accounts_that_follow_profiles() {
             profiles_created: 1,
             profiles_reused: 1,
             logins_taken: 1,
+            report_branches: 1,
         }
     );
+    // Only the superlibrarian ran Koha's reports; the desk accounts did not.
+    assert_eq!(report_branches(&db), vec![("chefe".to_owned(), 7)]);
 
     let desk: BTreeSet<_> = [
         Permission::StaffInterface,

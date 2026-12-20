@@ -164,6 +164,7 @@
     { "route": "/equipe/admin/ia", "hub": "administration", "kind": "policy", "access": "ai_settings::offered", "name": "ai-settings-title" },
     { "route": "/equipe/admin/catalogo", "hub": "administration", "kind": "policy", "access": "catalog_settings::offered", "name": "tool-catalog-settings" },
     { "route": "/equipe/admin/perfis", "hub": "administration", "kind": "register", "access": "staff_bar::manages_staff", "name": "tool-staff-profiles" },
+    { "route": "/equipe/admin/perfis/contas/{id}", "hub": "administration", "kind": "record", "access": "staff_bar::manages_staff", "name": "staff-account-title" },
     { "route": "/equipe", "hub": "home", "kind": "hub", "access": "staff_bar::any_staff", "name": "staff-home-title" },
     { "route": "/equipe/acervo/importar/todos", "hub": "catalog", "kind": "worklist", "access": "importing::inventories_imports", "name": "import-library-title" },
     { "route": "/equipe/acervo/importar/{id}", "hub": "catalog", "kind": "record", "access": "staff_bar::imports", "name": "import-title" },

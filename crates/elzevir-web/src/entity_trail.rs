@@ -170,12 +170,13 @@ const STAFF_ACCOUNT: Kept = Kept {
     entity: AuditEntity::StaffAccount,
     access: crate::staff_bar::manages_staff,
     scope: "",
-    page: |_| PROFILES.to_owned(),
+    // The account's own page (staff-profiles.md, item 32).
+    page: |id| format!("{PROFILES}/contas/{id}"),
     address: |id| format!("{PROFILES}/contas/{id}/historico"),
     about: "trail-staff-account-about",
     gone: "trail-staff-account-gone",
     list: PROFILES,
-    back: "trail-profiles-back",
+    back: "trail-staff-account-back",
 };
 
 const STAFF_PROFILE: Kept = Kept {

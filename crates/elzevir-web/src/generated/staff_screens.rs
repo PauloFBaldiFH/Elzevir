@@ -6,7 +6,7 @@
 use crate::screens::{LinkEntry, ScopeEntry, Screen};
 
 /// Every declared staff screen, in registry order.
-pub(crate) static SCREENS: [Screen; 174] = [
+pub(crate) static SCREENS: [Screen; 175] = [
     Screen {
         route: "/equipe/circulacao/devolucao",
         name_key: "bar-scope-checkin",
@@ -820,6 +820,11 @@ pub(crate) static SCREENS: [Screen; 174] = [
     Screen {
         route: "/equipe/admin/perfis",
         name_key: "tool-staff-profiles",
+        allowed: crate::staff_bar::manages_staff,
+    },
+    Screen {
+        route: "/equipe/admin/perfis/contas/{id}",
+        name_key: "staff-account-title",
         allowed: crate::staff_bar::manages_staff,
     },
     Screen {
