@@ -6,6 +6,7 @@ use super::{AuditEntity as E, Touched, Touches, Untouched, as_variant, one};
 use crate::basket_groups::GroupCommand;
 use crate::baskets::{BasketCommand, BasketOutput};
 use crate::budgets::{BudgetCommand, BudgetOutput};
+use crate::catalog::CatalogOutput;
 use crate::commands::WriteOutput;
 use crate::covers::CoverCommand;
 use crate::invoice_adjustments::AdjustmentChange;
@@ -16,6 +17,7 @@ use crate::password_recovery::{RecoveryCommand, RecoveryOutput};
 use crate::patron_details::DetailsCommand;
 use crate::patron_enrolment::{EnrolmentCommand, EnrolmentOutput};
 use crate::patrons::{CategoryChange, PatronOutput};
+use crate::registries::{RegistryChange, RegistryEntry};
 use crate::serial_alerts::{SerialAlertChange, SerialAlertCommand};
 use crate::serial_issues::IssueCommand;
 use crate::staff_profiles::ProfileCommand;
@@ -311,7 +313,11 @@ pub(super) fn profile(command: &ProfileCommand, output: &WriteOutput) -> Touched
     let touches = Touches::default().ids(E::StaffAccount, accounts);
     match command {
         ProfileCommand::Save { profile, .. } => {
-            touches.maybe(E::StaffProfile, profile.map(|profile| profile.0))
+            let created = as_variant!(output, WriteOutput::Profile).and_then(|done| done.created);
+            touches.maybe(
+                E::StaffProfile,
+                profile.or(created).map(|profile| profile.0),
+            )
         }
         ProfileCommand::Remove(profile) => touches.id(E::StaffProfile, profile.0),
         ProfileCommand::Give { staff, profile } => touches
@@ -324,7 +330,7 @@ pub(super) fn profile(command: &ProfileCommand, output: &WriteOutput) -> Touched
             touches.id(E::StaffAccount, staff.0)
         }
     }
-    // A new profile saved without an account names no id yet.
+    // Only an output from another family (a store bug) leaves a save with no profile.
     .or(Untouched::NoHistory)
 }
 
@@ -389,5 +395,26 @@ pub(super) fn details(command: &DetailsCommand) -> Touched {
         DetailsCommand::Ask { patron, .. }
         | DetailsCommand::Approve(patron)
         | DetailsCommand::Deny(patron) => one(E::Patron, patron.0),
+    }
+}
+
+/// A row of the registries: a branch and a circulation policy have a History; a shelving
+/// place and a collection have none in this version.
+pub(super) fn registry(change: &RegistryChange, output: &CatalogOutput) -> Touched {
+    let entry = match change {
+        RegistryChange::Create { .. } => as_variant!(output, CatalogOutput::RegistryChanged)
+            .copied()
+            .flatten(),
+        RegistryChange::Rename { entry, .. } | RegistryChange::Delete(entry) => Some(*entry),
+        RegistryChange::Contact { branch, .. } | RegistryChange::BarcodePrefix { branch, .. } => {
+            Some(RegistryEntry::Branch(*branch))
+        }
+    };
+    match entry {
+        Some(RegistryEntry::Branch(branch)) => one(E::Branch, branch.0),
+        Some(RegistryEntry::Policy(policy)) => one(E::CirculationPolicy, policy.0),
+        Some(RegistryEntry::Sublocation(_) | RegistryEntry::Collection(_)) | None => {
+            Touched::Nothing(Untouched::NoHistory)
+        }
     }
 }

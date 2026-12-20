@@ -14,6 +14,7 @@
 {% for item in profile.boxes %}<label><input type="checkbox" name="permission" value="{{ item.value }}"{% if item.checked %} checked{% endif %}> {{ item.label }}</label>
 {% endfor %}</fieldset>
 <p class="form-hint">{{ profile.accounts }}</p>
+<p class="entity-history-link"><a href="/equipe/admin/perfis/{{ profile.id }}/historico">{{ t.get("trail-item-link") }}</a></p>
 <button type="submit" name="action" value="save">{{ t.get("registries-save") }}</button>
 <button type="submit" name="action" value="remove" formnovalidate>{{ t.get("registries-delete") }}</button>
 </form>
@@ -32,7 +33,7 @@
 <table class="codes-table">
 <thead><tr><th scope="col">{{ t.get("staff-profiles-login") }}</th><th scope="col">{{ t.get("staff-profiles-permissions") }}</th><th scope="col">{{ t.get("staff-profiles-profile") }}</th><th scope="col">{{ t.get("staff-account-password") }}</th><th scope="col">{{ t.get("staff-account-state") }}</th></tr></thead>
 <tbody>
-{% for member in members %}<tr><th scope="row"><a href="/equipe/admin/perfis/contas/{{ member.id }}" aria-label="{{ t.get_with("staff-account-open", "login", member.login) }}">{{ member.login }}</a></th><td>{{ member.permissions }}</td><td>{% if !member.profiles.is_empty() %}<form method="post" action="/equipe/admin/perfis">
+{% for member in members %}<tr><th scope="row"><a href="/equipe/admin/perfis/contas/{{ member.id }}" aria-label="{{ t.get_with("staff-account-open", "login", member.login) }}">{{ member.login }}</a> <a class="entity-history-link" href="/equipe/admin/perfis/contas/{{ member.id }}/historico">{{ t.get("trail-item-link") }}</a></th><td>{{ member.permissions }}</td><td>{% if !member.profiles.is_empty() %}<form method="post" action="/equipe/admin/perfis">
 <input type="hidden" name="csrf" value="{{ csrf }}">
 <input type="hidden" name="staff" value="{{ member.id }}">
 <select name="profile" aria-label="{{ t.get("staff-profiles-profile") }} {{ member.login }}">{% if member.own %}<option value="" selected disabled>{{ t.get("staff-profiles-own") }}</option>{% endif %}{% for profile in member.profiles %}<option value="{{ profile.id }}"{% if profile.selected %} selected{% endif %}>{{ profile.name }}</option>{% endfor %}</select>

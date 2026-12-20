@@ -125,6 +125,21 @@ fn report_branches_are_granted_revoked_with_confirmation_and_never_self_granted(
     let returns = request(address, "GET", "/equipe/relatorios/devolucoes", &cir, "");
     assert!(returns.contains("has no report branches"), "{returns}");
 
+    // Every grant and revocation is in the account's History, naming who did it (item 35),
+    // and that History leads back to the account's page.
+    let history = request(address, "GET", &format!("{path}/historico"), &admin, "");
+    assert_status(&history, 200);
+    for line in [
+        "cir now sees the loan reports of Central",
+        "cir now sees the loan reports of Norte",
+        "cir no longer sees the loan reports of Norte",
+        "cir no longer sees the loan reports of Central",
+    ] {
+        assert!(history.contains(line), "{line}: {history}");
+    }
+    assert!(history.contains("admin"), "{history}");
+    assert!(history.contains(&format!("href=\"{path}\"")), "{history}");
+
     // Nobody widens their own access: the page says why and the writer refuses.
     let (own, page) = account_page(address, &admin, "admin");
     assert!(page.contains("This is your own account"), "{page}");

@@ -89,12 +89,16 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &ProfileCommand) -> Result<WriteO
     let before = account_permissions(connection, false)?;
     let had_administrator = keeps_an_administrator(account_permissions(connection, true)?.values());
     let mut signed_out = Vec::new();
+    let mut created = None;
     match command {
         ProfileCommand::Save {
             profile,
             name,
             permissions,
-        } => save(connection, *profile, name, permissions)?,
+        } => {
+            let id = save(connection, *profile, name, permissions)?;
+            created = profile.is_none().then_some(id);
+        }
         ProfileCommand::Remove(profile) => remove(connection, *profile)?,
         ProfileCommand::Give { staff, profile } => give(connection, *staff, *profile)?,
         ProfileCommand::Open {
@@ -129,6 +133,7 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &ProfileCommand) -> Result<WriteO
     Ok(WriteOutput::Profile(ProfileOutput {
         changed,
         signed_out,
+        created,
     }))
 }
 
@@ -137,7 +142,7 @@ fn save(
     profile: Option<ProfileId>,
     name: &ProfileName,
     permissions: &BTreeSet<Permission>,
-) -> Result<(), Failed> {
+) -> Result<ProfileId, Failed> {
     if name_taken(connection, profile, name)? {
         return Err(refused(ProfileRefusal::NameTaken(name.as_str().to_owned())));
     }
@@ -192,7 +197,7 @@ fn save(
     for staff in members {
         follow(connection, staff, id)?;
     }
-    Ok(())
+    Ok(ProfileId(id))
 }
 
 /// Whether another profile has `name`, without regard to case. SQLite's `NOCASE` folds
