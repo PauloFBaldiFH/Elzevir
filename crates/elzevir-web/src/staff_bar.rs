@@ -680,6 +680,7 @@ fn header_of<'a>(
         } else {
             BarSearch::default()
         },
+        focused: last(pairs, "foco") == "1",
     }
 }
 

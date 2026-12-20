@@ -25,6 +25,9 @@ pub struct StaffBar<'a> {
     pub tools: Vec<BarLink>,
     /// The search the bar holds on the catalog; empty elsewhere.
     pub search: BarSearch,
+    /// Whether the page's initial focus is the bar's field, because the page has no field
+    /// of its own (docs/specs/catalog/barcode-scan.md, item 16).
+    pub focused: bool,
 }
 
 /// On the catalog, the bar as row 1 of the advanced search

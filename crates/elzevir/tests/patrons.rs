@@ -34,6 +34,7 @@ use jiff::civil::date;
 mod circulation_reports;
 #[path = "../../elzevir-web/tests/contract/mod.rs"]
 mod contract;
+mod operate_by_code;
 
 struct Server(Child);
 
@@ -1325,6 +1326,7 @@ fn a_returned_item_is_set_aside_for_its_hold_at_the_checkin_desk() {
             && scanned.contains("Set aside for the hold"),
         "{scanned}"
     );
+    operate_by_code::the_field_has_the_focus(&scanned);
     // The checkin desk still shows nothing about the patron.
     assert!(!below_header(&scanned).contains("Silva") && !scanned.contains("000123"));
     let hold = hidden(&scanned, "hold").to_owned();
@@ -1474,7 +1476,10 @@ fn the_staff_header_offers_only_permitted_scopes_and_dispatches_the_search() {
         &cir,
         "",
     );
-    assert!(desk.contains(r#"value="0001">"#), "{desk}");
+    assert!(
+        desk.contains(r#"value="0001" autofocus data-scan>"#),
+        "{desk}"
+    );
     // Cataloguers see the catalog and "New record", never the patron side of the wall.
     let cat = sign_in(address, "cat");
     let bar = request(address, "GET", "/equipe/barra?escopo=leitores", &cat, "");

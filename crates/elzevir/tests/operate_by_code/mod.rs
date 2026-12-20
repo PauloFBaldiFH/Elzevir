@@ -1,0 +1,87 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//! Operating by code: where the focus rests and where a refused code waits
+//! (docs/specs/catalog/barcode-scan.md, items 12 to 19; evolution roadmap item W1-19).
+//! The readings themselves, with a simulated barcode reader, are in
+//! `e2e/operate-by-code.mjs`.
+
+use super::{assert_status, csrf, library, request, selected_desk, sign_in, start, stock};
+
+/// The desk's field is empty and has the focus, and no button has it: a reader's Enter
+/// would press the button (items 12 and 14).
+pub(crate) fn the_field_has_the_focus(desk: &str) {
+    assert!(
+        desk.contains(
+            r#"name="barcode" maxlength="64" autocomplete="off" value="" autofocus data-scan>"#
+        ) && desk.contains(r#"<button type="submit">Return</button>"#)
+            && desk.contains(r#"<button type="submit">Set aside for the hold</button>"#),
+        "{desk}"
+    );
+}
+
+#[test]
+fn a_code_refused_pending_confirmation_leaves_the_field() {
+    let data = tempfile::tempdir().unwrap();
+    let ana = library(data.path());
+    stock(data.path());
+    let (server, address) = start(data.path());
+    let cir = sign_in(address, "cir");
+    let record = format!("/equipe/leitores/{ana}");
+    let page = request(address, "GET", &record, &cir, "");
+    let (token, desk) = (csrf(&page).to_owned(), selected_desk(&page).to_owned());
+    let form = format!("{cir}Content-Type: application/x-www-form-urlencoded\r\n");
+    let post = |op: &str, barcode: &str| {
+        let body = format!("csrf={token}&op={op}&barcode={barcode}&desk={desk}");
+        request(
+            address,
+            "POST",
+            &format!("{record}/circulacao"),
+            &form,
+            &body,
+        )
+    };
+    assert_status(&post("lend", "0001"), 200);
+    // Lending what the patron already has asks for confirmation: the code waits in a
+    // line of its own, whose button carries it, and the field keeps the focus (item 13).
+    let again = post("lend", "0001");
+    assert_status(&again, 422);
+    assert!(
+        again.contains(r#"pending-code"><span>0001</span> <button type="submit" name="op" value="confirm:0001">Confirm and lend</button>"#)
+            && again.contains(r#"name="barcode" maxlength="64" autocomplete="off" autofocus data-scan"#),
+        "{again}"
+    );
+    // The next reading is handled by itself and dismisses the pending code.
+    let unknown = post("lend", "9999");
+    assert_status(&unknown, 422);
+    assert!(!unknown.contains("pending-code"), "{unknown}");
+    // Confirming sends the code its button carries, whatever the field holds.
+    let confirmed = post("confirm%3A0001", "");
+    assert!(!confirmed.contains("pending-code"), "{confirmed}");
+    drop(server);
+}
+
+#[test]
+fn the_header_announces_no_idle_shortcut_and_takes_the_focus_at_home() {
+    let data = tempfile::tempdir().unwrap();
+    library(data.path());
+    let (server, address) = start(data.path());
+    let cir = sign_in(address, "cir");
+    let bar = request(address, "GET", "/equipe/barra?escopo=devolucao", &cir, "");
+    // No shortcut is announced for a scope that does not exist yet (item 19).
+    assert!(
+        bar.contains("Checkin · Alt+D")
+            && bar.contains("Renewal · coming soon")
+            && bar.contains("Authorities · coming soon")
+            && !bar.contains("Alt+R")
+            && !bar.contains("Alt+A")
+            && !bar.contains("Alt+L")
+            && !bar.contains("autofocus"),
+        "{bar}"
+    );
+    // Home has no field of its own and starts in the header's field (item 16).
+    let home = request(address, "GET", "/equipe", &cir, "");
+    assert!(
+        home.contains(r#"id="bar-query" value="" autofocus"#),
+        "{home}"
+    );
+    drop(server);
+}

@@ -7,8 +7,8 @@
 <form method="post" action="/equipe/circulacao/devolucao" class="checkout-box">
   <input type="hidden" name="csrf" value="{{ csrf }}">
   <label for="checkin-barcode">{{ t.get("checkout-barcode") }}</label>
-  <input type="text" id="checkin-barcode" name="barcode" maxlength="64" autocomplete="off" value="{{ barcode }}"{% if barcode.is_empty() %} autofocus{% endif %}>
-  <button type="submit"{% if !barcode.is_empty() %} autofocus{% endif %}>{{ t.get("loans-return") }}</button>
+  <input type="text" id="checkin-barcode" name="barcode" maxlength="64" autocomplete="off" value="{{ barcode }}" autofocus data-scan>
+  <button type="submit">{{ t.get("loans-return") }}</button>
   <label for="checkin-desk">{{ t.get("circulation-desk") }}</label>
   <select id="checkin-desk" name="desk">{% for desk in desks %}<option value="{{ desk.id }}"{% if desk.selected %} selected{% endif %}>{{ desk.name }}</option>{% endfor %}</select>
 </form>
@@ -19,7 +19,7 @@
   <input type="hidden" name="hold" value="{{ aside.hold }}">
   <input type="hidden" name="barcode" value="{{ aside.barcode }}">
   <input type="hidden" name="desk" value="{{ aside.desk }}">
-  <button type="submit" autofocus>{{ t.get("checkin-hold-set-aside") }}</button>
+  <button type="submit">{{ t.get("checkin-hold-set-aside") }}</button>
 </form>{% endif %}
 </div>
 {% endblock %}
