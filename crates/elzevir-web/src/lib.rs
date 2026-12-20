@@ -62,6 +62,7 @@ mod credit_receipt;
 mod currencies;
 mod delivery;
 mod described;
+mod desk_registration;
 mod detail_lines;
 mod draft_station;
 mod due_notices;

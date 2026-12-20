@@ -595,7 +595,22 @@ patron-first-name = Nome
 patron-expires-hint = Num leitor novo, deixe a validade vazia para que venha da categoria.
 patron-history-consent = O leitor concordou em guardar o histórico de leitura
 patron-error-cpf = Este CPF não é válido: são 11 dígitos, e os dois últimos conferem os outros.
-patron-error-no-category = Crie antes uma categoria de leitor.
+patron-error-no-category = Um leitor precisa de uma categoria, e ainda não há nenhuma. Crie a primeira abaixo: o que foi digitado fica.
+patron-first-category = Primeira categoria de leitor
+patron-first-category-hint = Dê um nome à categoria e diga quantos meses dura a matrícula. Dá para mudar depois em Categorias de leitor.
+patron-first-category-name = Nome da categoria
+patron-first-category-months = Matrícula em meses
+patron-first-category-create = Criar categoria
+patron-category-created = Categoria criada e escolhida. Confira o resto e grave o leitor.
+patron-duplicates-title = Esta pessoa pode já estar cadastrada
+patron-duplicates-summary = { $total ->
+    [one] Um leitor cadastrado tem
+   *[other] { $total } leitores cadastrados têm
+} o mesmo sobrenome e nome, e a mesma data de nascimento ou nenhuma registrada.
+patron-duplicates-shown = São listados os primeiros { $shown }.
+patron-duplicates-hint = Nada foi gravado. Abra a ficha existente para usá-la, ou grave assim mesmo se for outra pessoa.
+patron-duplicates-save-anyway = Gravar assim mesmo: é outra pessoa
+patron-registered = Leitor cadastrado. O campo de empréstimo está pronto.
 
 ## Regras de circulação (docs/specs/circulacao/regras.md)
 rules-title = Regras de circulação

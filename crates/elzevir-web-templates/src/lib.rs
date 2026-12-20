@@ -260,7 +260,8 @@ pub use staff_order_lines::{
 };
 pub use staff_order_search::{FoundLineRow, StaffOrderLineCopy, StaffOrderLineSearch};
 pub use staff_patrons::{
-    AccountRow, AnonymizeSection, AsideForm, CategoryLine, DeskOption, ExtraInput, GuarantorRow,
+    AccountRow, AnonymizeSection, AsideForm, CategoryLine, DeskOption, DuplicateRow,
+    DuplicatesView, ExtraInput, FirstCategoryView, GuarantorRow,
     HoldHistoryRow, HoldRow, HoldSuspensionAction, LoanLine, Notice, PasswordSection,
     PatronFieldForm, PatronFormValues, PatronHeader, PatronLine, RestrictionRow, SheetChoices,
     SheetLineView, SheetResult, SlipLine, SlipSection, StaffCheckin, StaffCheckoutSlip,
