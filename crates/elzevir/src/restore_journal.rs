@@ -316,11 +316,18 @@ fn remove(path: &Path) -> Result<(), String> {
     .map_err(|_| "cannot clear restore replacement".to_owned())
 }
 
+/// The answer to a recovery when no restore was interrupted.
+pub(crate) const NOTHING_TO_RECOVER: &str =
+    "no interrupted restore to recover: the institution is as the last restore left it";
+
 pub(crate) fn recover(directory: &Path, config: Option<&Path>) -> Result<(), String> {
     let directory = directory
         .canonicalize()
         .map_err(|_| "restore directory unavailable")?;
     let _lock = crate::backup_cli::lock_existing(&directory)?;
+    if !pending(&directory) {
+        return Err(NOTHING_TO_RECOVER.to_owned());
+    }
     let path = directory.join(NAME);
     if crate::backup_archive::regular(&path)? > 16_384 {
         return Err("invalid restore journal".to_owned());
@@ -412,6 +419,21 @@ mod tests {
         assert!(recover(directory.path(), None).is_err());
         assert!(directory.path().join("elzevir.db").exists());
         std::fs::remove_dir_all(safety).unwrap();
+    }
+    #[test]
+    fn recovery_without_an_interrupted_restore_says_so() {
+        let directory = tempfile::tempdir().unwrap();
+        let data = crate::open_store(directory.path()).unwrap();
+        data.store.shutdown().unwrap();
+        let crate::DataDir {
+            _lock: lock_file, ..
+        } = data;
+        drop(lock_file);
+        assert_eq!(
+            recover(directory.path(), None).unwrap_err(),
+            NOTHING_TO_RECOVER
+        );
+        assert!(directory.path().join("elzevir.db").exists());
     }
     #[test]
     fn crash_between_file_moves_is_recoverable_without_an_available_live_database() {

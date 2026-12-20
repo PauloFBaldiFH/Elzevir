@@ -51,16 +51,33 @@ The server checks the operator's staff and circulation permissions and joins the
 current branch assignments before paginating. Accounts start with zero assignments,
 including on upgrade. A checkout disappears from the report when returned.
 
-The local institution administrator manages assignments with the service stopped,
-using the same data directory as the server. For example, to grant access to loans
-issued at branch ID 2 and later revoke it, run these commands separately.
+### Report branches
+
+The branches an account may read are its **report branches**. Whoever manages
+staff accounts grants and revokes them on the staff account's page
+(`/equipe/admin/perfis/contas/{id}`, reached from **Staff profiles**), and
+each grant and revocation shows in the History of the account and of the
+branch ([staff profiles](staff-profiles.md), items 31 to 39). Nobody grants
+report branches to their own account. The administrator created by
+`elzevir init` gets the first branch, and the Koha switch grants the home
+library to accounts that ran Koha reports.
+
+Each report page that reads individual records says which branches the
+account reads and why: "You see individual loans and returns at: Central,
+North. These are your report branches; whoever manages staff accounts grants
+them." An account with none reads, instead, that it has no report branches
+and that whoever manages staff accounts grants them on its account page.
+
+The command line keeps doing the same with the service stopped, using the
+same data directory as the server, for an institution whose only
+administrator needs a branch:
 
 ```sh
 elzevir staff report-branch --data-dir ./data --login ana --branch 2
 elzevir staff report-branch --data-dir ./data --login ana --branch 2 --revoke
 ```
 
-Repeat the grant command for each authorized branch. Assignments apply to individual loan reports and the Studio circulation template.
+Assignments apply to individual loan reports and the Studio circulation template.
 The three fixed aggregate reports retain their institution-wide scope.
 
 ### Daily returns
@@ -433,6 +450,15 @@ integers and are zero when there are no matching descendants.
 - `item_count` counts all Items on those Instances, including withdrawn Items.
 - `withdrawn_count` counts the subset whose withdrawal flag is nonzero.
 - `has_items` is 1 when `item_count` is positive and 0 otherwise.
+
+**Work holdings summary** opens an editable By column report on the same
+source. In order, show the number of Works, total Instances, total Items,
+withdrawn Items, mean Items per Work and maximum Items on one Work.
+Include Works without Instances or Items in the denominator. Withdrawn
+Items are already included in the Item total. With no matching Works the
+count is zero and the other five measures are NULL. Opening the template
+requires Studio access alone and neither runs nor saves a report. The
+existing preview and full summary controls keep their scopes and grants.
 
 For example, compare Works with and without Items in the preview sample.
 
@@ -935,11 +961,26 @@ Average divides the sum by the number of non-NULL observations across all
 pages. Refuse integer sum overflow. A full calculation and its downloads
 use the same source grain, filters and limits as full counts.
 
-Use one operation throughout the projection. Blocks support `COUNT(field)`,
+Choose **By column** to mix operations. Each measure combines one operation
+and one eligible source field. Add, change, move and remove measures by
+keyboard. The same field can appear with different operations. Reject
+identical pairs and more than 16 output columns including grouping keys,
+the isolated SQLite limit. Returning to a single operation or Rows keeps
+each selected field once, in first-use order, subject to eligibility.
+Undo restores the previous measures.
+
+On Work holdings, `COUNT(work_id), AVG(item_count), MAX(item_count)`
+counts Works and reports the mean and maximum number of Items per Work.
+Read each required field once per source row. Each measure retains its own
+NULL, distinct and empty-result semantics. Keep the scalar `count` operation
+for existing reports. By column uses an ordered array under the same key
+with one operation per entry in `columns`. Reject mismatched lengths.
+
+Blocks support `COUNT(field)`,
 `COUNT(DISTINCT field)` and, on quantities, `SUM`, `AVG`, `MIN` and `MAX`.
 Ungrouped summaries have no ordering. Grouped projections start with bare
 fields that must match GROUP BY and ascending ORDER BY in order and length.
-Aliases, mixed measures, `COUNT(*)` and HAVING stay in SQL.
+Aliases, `COUNT(*)` and HAVING stay in SQL.
 Saving, revision transfer and
 preview downloads preserve the operation or its result.
 
@@ -997,7 +1038,17 @@ Blocks and SQL use the same isolated projection, keeping operator SQL away
 from the library database. No patron data is copied. See ADR 0009 and the
 matrix in `docs/evidence/reports-studio/` for coverage and remaining milestones.
 
-On the new-report screen, open **Report templates** and choose a branch by name.
+On the new-report screen, open **Report templates**. **Find a template**
+matches all typed words anywhere in the displayed title, in any order,
+ignoring case and accents. Search only the choices already on the page.
+Keep the original order, related hints and selected branch. Count each
+branch action separately. Announce the match count or explain how to
+clear an empty search. Enter focuses the first match without opening it.
+For a branch action, focus the branch selector first. Escape or **Clear**
+restores every choice and returns focus to the search. Without scripts
+the full permitted list remains available.
+
+Choose a branch by name for the two branch-specific detail reports.
 **Items by owning branch** filters on the item’s home branch. **Items by holding
 branch** filters on its current holding branch. Each draft uses the selected branch ID
 as its integer run parameter and includes
@@ -1005,6 +1056,16 @@ active and withdrawn items, ordered by item ID, and shows the instance, owning a
 holding branches, and withdrawal flag. Preview samples the inventory. Browse and
 full block export use the same filter over the entire inventory. Saving records the
 definition. Enter the branch ID again when reopening it.
+
+**Holdings by owning branch** and **Holdings by holding branch** open
+editable summaries over all Items in `inventory_v2`. Group by
+`home_branch_id` or `holding_branch_id`, respectively. Show each represented
+branch ID in ascending order with its Item count, distinct Instance count
+and distinct Work count. Include withdrawn Items. An empty inventory yields
+no groups. A shared Work or Instance counts once in each matching branch,
+so adding branch counts can overstate collection-wide distinct totals.
+Use the regular summary preview and full export permissions and limits.
+Neither starting definition needs a branch parameter or SQL permission.
 
 **Withdrawn items** requires SQL permission. Its preview lists one row per withdrawn
 item in the sample, ordered by item ID, with the instance and both branches. The

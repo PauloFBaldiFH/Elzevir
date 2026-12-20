@@ -10,6 +10,7 @@
     <button type="submit" name="action" value="rename">{{ t.get("registries-save") }}</button>
     <button type="submit" name="action" value="delete" formnovalidate>{{ t.get("registries-delete") }}</button>
   </form>
+  {% if list == "branches" %}<a class="registry-history" href="/equipe/admin/cadastros/bibliotecas/{{ row.id }}/historico">{{ t.get("trail-item-link") }}</a>{% else if list == "policies" %}<a class="registry-history" href="/equipe/admin/cadastros/politicas/{{ row.id }}/historico">{{ t.get("trail-item-link") }}</a>{% endif %}
 </li>
 {% endmacro %}
 {% macro create(list, branch) %}

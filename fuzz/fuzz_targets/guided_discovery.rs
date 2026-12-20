@@ -40,9 +40,24 @@ fuzz_target!(|text: &str| {
                     .split_whitespace()
                     .any(|word| matches!(word, "exact" | "exactly" | "exato" | "exata"));
                 assert_eq!(row.mode == Mode::Exact, exact);
+                let approximate = prefix
+                    .split_whitespace()
+                    .any(|word| matches!(word, "approximate" | "aproximado"));
+                assert_eq!(row.mode == Mode::Approximate, approximate);
             }
             match row.mode {
                 Mode::All => {}
+                Mode::Approximate => {
+                    assert!(matches!(
+                        row.field,
+                        RowField::Title | RowField::Author | RowField::Subject
+                    ));
+                    assert!(
+                        row.text
+                            .split(|c: char| !c.is_alphanumeric())
+                            .all(|word| word.len() < 40)
+                    );
+                }
                 Mode::Exact => assert!(row.field.has_exact()),
                 Mode::Start | Mode::Phrase => assert_eq!(row.field, RowField::Title),
                 _ => panic!("unsupported guided mode"),

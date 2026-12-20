@@ -95,8 +95,8 @@ pub trait TrailReader: Send + Sync {
     /// When storage fails.
     fn item(&self, id: i64) -> Result<Option<TrailItem>, CatalogReadError>;
 
-    /// The name of an authority or a vendor with this id, if it still exists; `None` for
-    /// any other entity.
+    /// The name of an entity of the History pages of section 8 with this id, if it still
+    /// exists; `None` for any other entity.
     ///
     /// # Errors
     ///
@@ -222,6 +222,23 @@ pub enum What {
     Changed(Vec<PartChange>),
     /// The record changed, with no earlier record in the trail to say which parts.
     ChangedWhole,
+    /// A row named `name` was added or renamed (a branch, a circulation policy): the
+    /// sentence of `kind` with `$name`.
+    Named {
+        /// The command kind, with what was done to the row after a dot.
+        kind: String,
+        /// The name the row got.
+        name: String,
+    },
+    /// A staff account was given or lost a branch's circulation reports.
+    Reports {
+        /// The account.
+        login: String,
+        /// The branch's number.
+        branch: i64,
+        /// Given (`true`) or taken back.
+        grant: bool,
+    },
     /// An authority's heading was set: to `became`, from `was` when an earlier edit in
     /// the trail set it.
     Renamed {
@@ -296,6 +313,35 @@ pub fn describe(entry: &TrailEntry, earlier: Option<&TrailEntry>) -> What {
             records::heading(&update.changes, earlier.map(|e| e.command.as_str()))
                 .unwrap_or_else(|| done(None))
         }
+        WriteCommand::Catalog(
+            crate::catalog::CatalogCommand::CreateBranch { name }
+            | crate::catalog::CatalogCommand::CreatePolicy { name },
+        )
+        | WriteCommand::Patrons(PatronCommand::ChangeCategory(
+            crate::patrons::CategoryChange::Create { name, .. }
+            | crate::patrons::CategoryChange::Update { name, .. },
+        )) => What::Named {
+            kind: entry.kind.clone(),
+            name: name.clone(),
+        },
+        WriteCommand::Catalog(crate::catalog::CatalogCommand::ChangeRegistry(change)) => {
+            records::registry(&entry.kind, change)
+        }
+        WriteCommand::Staff(crate::commands::StaffCommand::Profile(
+            crate::staff_profiles::ProfileCommand::SetActive { active, .. },
+        )) => What::Turned {
+            kind: entry.kind.clone(),
+            on: *active,
+        },
+        WriteCommand::Staff(crate::commands::StaffCommand::SetReportBranch {
+            login,
+            branch,
+            grant,
+        }) => What::Reports {
+            login: login.clone(),
+            branch: *branch,
+            grant: *grant,
+        },
         _ => done(None),
     }
 }

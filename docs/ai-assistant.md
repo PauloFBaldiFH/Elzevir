@@ -109,6 +109,14 @@ closes help and discards the request.
   Andrade while removing editions published in Belém. Start with a
   required field. Each `except` or `and not` applies to one later field.
   Check the exclusion in the preview before opening the catalog.
+- If you are [unsure of a spelling](specs/catalog/guided-discovery.md#uncertain-spelling-ia7m),
+  try `approximate title "Jardin" exact author "Vale, Ana"`. The title
+  can match *Jardim de inverno*. The contributor still has to match the
+  whole heading. Check **Approximate** beside the title in the preview.
+  You can also ask for `approximate author "Machdo"` or
+  `approximate subject "botanika"`. Words of up to three characters
+  get no spelling tolerance. If a long word prevents the preview,
+  use a shorter clue. Each word must fit in 39 UTF-8 bytes in this mode.
 - For [a whole heading](specs/catalog/guided-discovery.md#exact-names-subjects-and-publication-values-ia7k),
   try `exact author "Vale, Ana" exact subject "History"`. This excludes
   longer entries such as “Vale, Ana Paula” and “History of Brazil”.

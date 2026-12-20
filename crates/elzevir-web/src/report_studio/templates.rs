@@ -7,7 +7,7 @@ use axum::extract::{Query, State};
 use axum::http::{HeaderMap, StatusCode, header};
 use axum::response::{IntoResponse, Response};
 use elzevir_app::reports::catalog::{
-    BlockSource, BranchSource, Field, InventorySource, Membership,
+    Aggregation, BlockSource, BranchSource, ColumnAggregate, Field, InventorySource, Membership,
 };
 use elzevir_app::reports::studio::{Definition, Predicate};
 use elzevir_app::staff::{Permission, StaffAccount};
@@ -24,6 +24,7 @@ enum Template {
     Patrons,
     Bibliographic,
     WorkHoldings,
+    WorkHoldingsSummary,
     InstanceHoldings,
     WorksWithoutItems,
     HubsWithoutWorks,
@@ -53,6 +54,8 @@ enum Template {
     InstanceIdentifiers,
     Subjects,
     Agents,
+    OwningBranchSummary,
+    HoldingBranchSummary,
     OwningBranch,
     HoldingBranch,
     Withdrawn,
@@ -146,7 +149,7 @@ async fn template_input(
     account: &StaffAccount,
     query: TemplateQuery,
 ) -> Result<Input, StatusCode> {
-    use InventorySource::{Bibliographic, Instances, Works};
+    use InventorySource::{Bibliographic, InstanceHoldings, Instances, Works};
     use Membership::{Agent, Language, RelatedWork, Role, Subject};
 
     let t = &state.inner.i18n;
@@ -156,6 +159,13 @@ async fn template_input(
         kind @ (Template::OwningBranch | Template::HoldingBranch) => {
             branch_template(state, kind, query.branch).await
         }
+        Template::OwningBranchSummary => {
+            branch_summary(t.get("studio-template-owning-summary"), Field::HomeBranchId)
+        }
+        Template::HoldingBranchSummary => branch_summary(
+            t.get("studio-template-holding-summary"),
+            Field::HoldingBranchId,
+        ),
         Template::FundOrders => {
             unfiltered_template(t.get("studio-fund-balances"), BlockSource::FundOrders)
         }
@@ -197,10 +207,10 @@ async fn template_input(
             without_children_template(t.get("studio-template-works"), Works)
         }
         Template::WorkHoldings => all(InventorySource::WorkHoldings, "studio-template-holdings"),
-        Template::InstanceHoldings => all(
-            InventorySource::InstanceHoldings,
-            "studio-template-instance-holdings",
-        ),
+        Template::WorkHoldingsSummary => {
+            holdings_summary(t.get("studio-template-holdings-summary"))
+        }
+        Template::InstanceHoldings => all(InstanceHoldings, "studio-template-instance-holdings"),
         Template::WorkSubjects => all(InventorySource::WorkSubjects, "studio-template-assignments"),
         Template::WorksByIdentifierType => by(
             Works,
@@ -232,18 +242,20 @@ async fn template_input(
         Template::InstancesWithoutItems => {
             without_children_template(t.get("studio-template-instances"), Instances)
         }
-        Template::Withdrawn => {
-            if !account.permissions.contains(&Permission::ReportSql) {
-                return Err(StatusCode::FORBIDDEN);
-            }
-            Ok(Input {
-                name: t.get("studio-template-withdrawn"),
-                sql: "SELECT item_id, instance_id, home_branch_id, holding_branch_id FROM inventory_v1 WHERE withdrawn = 1 ORDER BY item_id".into(),
-                mode: "sql".into(),
-                ..Input::default()
-            })
-        }
+        Template::Withdrawn => withdrawn_template(account, t.get("studio-template-withdrawn")),
     }
+}
+
+fn withdrawn_template(account: &StaffAccount, name: String) -> Result<Input, StatusCode> {
+    if !account.permissions.contains(&Permission::ReportSql) {
+        return Err(StatusCode::FORBIDDEN);
+    }
+    Ok(Input {
+        name,
+        sql: "SELECT item_id, instance_id, home_branch_id, holding_branch_id FROM inventory_v1 WHERE withdrawn = 1 ORDER BY item_id".into(),
+        mode: "sql".into(),
+        ..Input::default()
+    })
 }
 
 async fn branch_template(
@@ -271,6 +283,58 @@ async fn branch_template(
         value: branch,
         ..Input::default()
     })
+}
+
+fn holdings_summary(name: String) -> Result<Input, StatusCode> {
+    use ColumnAggregate::{Avg, Max, Present, Sum};
+
+    summary_template(
+        name,
+        InventorySource::WorkHoldings,
+        vec![],
+        [
+            (Field::WorkId, Present),
+            (Field::InstanceCount, Sum),
+            (Field::ItemCount, Sum),
+            (Field::WithdrawnCount, Sum),
+            (Field::ItemCount, Avg),
+            (Field::ItemCount, Max),
+        ],
+    )
+}
+
+fn branch_summary(name: String, key: Field) -> Result<Input, StatusCode> {
+    use ColumnAggregate::{Distinct, Present};
+
+    summary_template(
+        name,
+        InventorySource::Bibliographic,
+        vec![key],
+        [
+            (Field::ItemId, Present),
+            (Field::InstanceId, Distinct),
+            (Field::WorkId, Distinct),
+        ],
+    )
+}
+
+fn summary_template(
+    name: String,
+    source: InventorySource,
+    group_by: Vec<Field>,
+    measures: impl IntoIterator<Item = (Field, ColumnAggregate)>,
+) -> Result<Input, StatusCode> {
+    let (columns, operations) = measures.into_iter().unzip();
+    block_input(
+        name,
+        &Definition {
+            version: source as u8,
+            columns,
+            filter: None,
+            count: Some(Aggregation::ByColumn(operations)),
+            group_by,
+        },
+    )
 }
 
 fn bibliographic_template(name: String) -> Result<Input, StatusCode> {
@@ -336,14 +400,18 @@ fn block_template(
         columns,
         filter,
     };
+    block_input(name, &blocks)
+}
+
+fn block_input(name: String, blocks: &Definition) -> Result<Input, StatusCode> {
     Ok(Input {
         name,
-        sql: match source {
-            BlockSource::Inventory(_) => blocks.sql().ok_or(StatusCode::INTERNAL_SERVER_ERROR)?,
-            BlockSource::Assigned(_) | BlockSource::FundOrders => String::new(),
+        sql: if InventorySource::for_version(blocks.version).is_some() {
+            blocks.sql().ok_or(StatusCode::INTERNAL_SERVER_ERROR)?
+        } else {
+            String::new()
         },
-        definition: serde_json::to_string(&blocks)
-            .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?,
+        definition: serde_json::to_string(blocks).map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?,
         ..Input::default()
     })
 }

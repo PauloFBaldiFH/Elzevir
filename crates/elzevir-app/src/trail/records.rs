@@ -1,12 +1,14 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! What a change of an authority or a vendor changed (docs/specs/catalog/history.md,
-//! section 8), from the record before it in the same History.
+//! What a change of an authority, a vendor or a registry row changed
+//! (docs/specs/catalog/history.md, sections 8 and 10), from the record before it in the
+//! same History.
 
 use elzevir_domain::acquisitions::vendor::Vendor;
 
 use super::{Part, PartChange, What};
 use crate::catalog::{AgentChange, CatalogCommand};
 use crate::commands::WriteCommand;
+use crate::registries::RegistryChange;
 use crate::vendors::VendorCommand;
 
 /// The kinds of command that hold a vendor's whole record.
@@ -116,4 +118,30 @@ fn last_heading(changes: &[AgentChange]) -> Option<String> {
             AgentChange::Heading(heading) => heading.clone(),
         })
         .next()
+}
+
+/// A change of the registries: one command kind for adding, renaming, deleting and the
+/// details of a branch, so the line's sentence is the kind followed by what was done.
+pub(super) fn registry(kind: &str, change: &RegistryChange) -> What {
+    let done = |what: &str| What::Done {
+        kind: format!("{kind}.{what}"),
+        barcode: None,
+        patron: None,
+    };
+    match change {
+        RegistryChange::Create { name, .. } => What::Named {
+            kind: format!("{kind}.create"),
+            name: name.clone(),
+        },
+        RegistryChange::Rename { name, .. } => What::Named {
+            kind: format!("{kind}.rename"),
+            name: name.clone(),
+        },
+        RegistryChange::Delete(_) => done("delete"),
+        RegistryChange::Contact { .. } => done("contact"),
+        RegistryChange::BarcodePrefix {
+            prefix: Some(_), ..
+        } => done("prefix"),
+        RegistryChange::BarcodePrefix { prefix: None, .. } => done("no_prefix"),
+    }
 }

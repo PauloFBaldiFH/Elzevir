@@ -1446,6 +1446,59 @@ mod tests {
     }
 
     #[test]
+    fn guided_discovery_spelling_matches_manual_public_rows_without_rewriting() {
+        use elzevir_app::discovery::interpret;
+
+        let book = |id, title: &str, author: &str, subject: &str| SearchDocument {
+            title: title.to_owned(),
+            work_title: title.to_owned(),
+            contributors: vec![author.to_owned()],
+            subjects: vec![subject.to_owned()],
+            opac_hidden: id == 2,
+            ..document(id, id, None, &[], &[])
+        };
+        let index = indexed(vec![
+            book(1, "Jardim de inverno", "Machado", "Botânica"),
+            book(2, "Jardim", "Machado", "Botânica"),
+            book(3, "Jardim", "Mira", "Botânica"),
+            book(4, "Jardim", "Machado", "História"),
+            book(5, "Farol do Sul", "Machado", "Botânica"),
+        ]);
+        let plan = interpret(
+            r#"título aproximado "Jardin" autor aproximado "Machdo" assunto aproximado "botanika""#,
+        )
+        .unwrap();
+        let manual = Rows::from_pairs(
+            &[
+                ("in".into(), "title".into()),
+                ("q".into(), "Jardin".into()),
+                ("m".into(), "approximate".into()),
+                ("in2".into(), "author".into()),
+                ("q2".into(), "Machdo".into()),
+                ("m2".into(), "approximate".into()),
+                ("in3".into(), "subject".into()),
+                ("q3".into(), "botanika".into()),
+                ("m3".into(), "approximate".into()),
+            ],
+            false,
+        );
+        assert_eq!(plan.rows, manual);
+        assert_eq!(public_hits(&index, &manual, None), [1]);
+        let search = |text| public_hits(&index, &interpret(text).unwrap().rows, None);
+        assert_eq!(
+            search(r#"approximate title "Jardin" or "Sul" except approximate author "Machdo""#),
+            [3]
+        );
+        assert_eq!(
+            search(r#"approximate title "Jardin" exact author "Machado""#),
+            [1, 4]
+        );
+        assert!(search(r#"approximate title "Jardin" exact author "Machdo""#).is_empty());
+        assert!(search(r#"approximate title "Sol""#).is_empty());
+        assert!(search(r#"approximate title "Jardxyz""#).is_empty());
+    }
+
+    #[test]
     fn guided_discovery_title_modes_match_manual_public_results() {
         use elzevir_app::discovery::interpret;
 

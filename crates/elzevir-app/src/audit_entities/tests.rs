@@ -186,3 +186,43 @@ fn each_saved_row_is_in_its_item_history() {
         ])
     );
 }
+
+/// A branch's and a policy's rows in the registries have a History; a shelving place has
+/// none in this version (history.md, section 10).
+#[test]
+fn a_registry_change_touches_its_branch_or_policy() {
+    use crate::catalog::{CatalogCommand, CatalogOutput};
+    use crate::registries::{BranchContact, RegistryChange, RegistryEntry, RegistryList};
+    use elzevir_domain::catalog::SublocationId;
+    let change = |change| WriteCommand::Catalog(CatalogCommand::ChangeRegistry(change));
+    let done = |entry| WriteOutput::Catalog(CatalogOutput::RegistryChanged(entry));
+    assert_eq!(
+        touched(
+            &change(RegistryChange::Contact {
+                branch: BranchId(3),
+                contact: BranchContact::default(),
+            }),
+            &done(None)
+        ),
+        Touched::Entities(vec![id(AuditEntity::Branch, 3)])
+    );
+    assert_eq!(
+        touched(
+            &change(RegistryChange::Create {
+                list: RegistryList::Policies,
+                name: "Livros".to_owned(),
+            }),
+            &done(Some(RegistryEntry::Policy(PolicyId(5))))
+        ),
+        Touched::Entities(vec![id(AuditEntity::CirculationPolicy, 5)])
+    );
+    assert_eq!(
+        touched(
+            &change(RegistryChange::Delete(RegistryEntry::Sublocation(
+                SublocationId(2)
+            ))),
+            &done(None)
+        ),
+        Touched::Nothing(Untouched::NoHistory)
+    );
+}

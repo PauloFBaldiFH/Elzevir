@@ -663,7 +663,40 @@ try {
   }
   await newReport.click();
   await templates.click();
-  await page.getByRole("combobox", {name:"Branch", exact:true}).selectOption("1");
+  const branchChoice = page.getByRole("combobox", {name:"Branch", exact:true});
+  await branchChoice.selectOption("1");
+  const findTemplate = page.getByRole("searchbox", {name:"Find a template"});
+  assert.equal(await findTemplate.count(), 1);
+  const templateChoices = page.locator("#studio-templates :is(a,button):visible");
+  const offeredTemplates = await templateChoices.allTextContents();
+  const templateStatus = page.locator("#studio-template-status");
+  await findTemplate.fill("  ROLE   contribútion ");
+  assert.deepEqual(await templateChoices.allTextContents(), [
+    "Works by contribution role", "Instances by contribution role", "Items by contribution role"
+  ]);
+  assert.equal(await templateStatus.innerText(), "Matching templates: 3");
+  assert.ok(await branchChoice.isHidden());
+  assert.ok(await page.locator("#branch-summary-hint").isHidden());
+  await findTemplate.press("Enter");
+  assert.equal(await page.locator(":focus").innerText(), "Works by contribution role");
+  await findTemplate.fill("no such template");
+  await findTemplate.press("Enter");
+  assert.equal(await templateChoices.count(), 0);
+  assert.match(await templateStatus.innerText(), /No matching templates/);
+  assert.ok(await findTemplate.evaluate(el => document.activeElement === el));
+  await findTemplate.press("Escape");
+  assert.deepEqual(await templateChoices.allTextContents(), offeredTemplates);
+  await findTemplate.fill("owning holdings");
+  assert.deepEqual(await templateChoices.allTextContents(), ["Holdings by owning branch"]);
+  assert.ok(await page.locator("#branch-summary-hint").isVisible());
+  await page.getByRole("button", {name:"Clear template search"}).press("Enter");
+  assert.ok(await findTemplate.evaluate(el => document.activeElement === el));
+  assert.deepEqual(await templateChoices.allTextContents(), offeredTemplates);
+  await findTemplate.fill("items owning");
+  assert.deepEqual(await templateChoices.allTextContents(), ["Items by owning branch"]);
+  await findTemplate.press("Enter");
+  assert.ok(await branchChoice.evaluate(el => document.activeElement === el));
+  assert.equal(await branchChoice.inputValue(), "1");
   await page.getByRole("button", {name:"Items by owning branch"}).click();
   assert.deepEqual(JSON.parse(await definition.inputValue()).filter, {equal:"home_branch_id"});
   await page.getByRole("button", {name:"Run preview"}).click();
@@ -909,6 +942,9 @@ try {
   const plainContext = await browser.newContext({javaScriptEnabled:false, storageState:await context.storageState()});
   try {
     const plainPage = await plainContext.newPage();
+    await plainPage.goto(base + "/equipe/relatorios/estudio/modelos");
+    assert.ok(await plainPage.locator("#studio-template-search").isHidden());
+    assert.deepEqual(await plainPage.locator("#studio-templates :is(a,button):visible").allTextContents(), offeredTemplates);
     await plainPage.goto(base + "/equipe/relatorios/estudio");
     await plainPage.locator('select[name="mode"]').selectOption("sql");
     await plainPage.locator("#studio-sql").fill(originalSql);
@@ -1210,6 +1246,104 @@ try {
   const forged = await page.request.post(studio, {form:{...holdingsForm,format:"summary_json",
     definition:JSON.stringify({...byWork,columns:["work_id"]})}});
   assert.equal(forged.status(),422);
+  await page.goto(studio + "/modelo?template=work_holdings");
+  const works = JSON.parse(await definition.inputValue());
+  const workForm = {csrf:await page.locator('#report-editor input[name="csrf"]').inputValue(),mode:"blocks"};
+  const detailWorks = await (await page.request.post(studio, {form:{...workForm,format:"full_json",
+    definition:JSON.stringify(works)}})).json();
+  for (const field of works.columns.slice(1)) await page.locator("#column-" + field).press("Space");
+  await output.selectOption("by_column");
+  const measureAt = i => page.locator("#studio-measure-" + i);
+  await measureAt(1).selectOption("avg.item_count");
+  assert.equal(await page.evaluate(() => document.activeElement.id), "studio-measure-1");
+  assert.equal(await measureAt(2).locator('[value="avg.item_count"],[value="avg.work_id"]').count(), 0);
+  await measureAt(2).selectOption("max.item_count");
+  const mixed = {...works, columns:["work_id","item_count","item_count"],count:["present","avg","max"]};
+  assert.deepEqual(JSON.parse(await definition.inputValue()), mixed);
+  const lastControls = page.locator(".studio-column").filter({has:measureAt(2)}).locator("button");
+  await lastControls.first().press("Enter");
+  assert.equal(await measureAt(1).inputValue(), "max.item_count");
+  await lastControls.last().press("Enter");
+  assert.equal(await measureAt(2).inputValue(), "");
+  for (let i = 0; i < 2; ++i) await page.locator("#studio-undo").press("Enter");
+  assert.deepEqual(JSON.parse(await definition.inputValue()), mixed);
+  await page.locator('button[value="to_sql"]').press("Enter");
+  assert.equal(await draft.inputValue(), "SELECT COUNT(work_id), AVG(item_count), MAX(item_count)\nFROM work_holdings_v1");
+  await page.locator('button[value="to_blocks"]').press("Enter");
+  await page.locator('input[name="name"]').fill("Mixed holdings");
+  await page.locator('button[value="save"]').click();
+  await page.waitForURL(/\?id=\d+/);
+  await page.reload();
+  assert.equal(await output.inputValue(), "by_column");
+  assert.deepEqual(JSON.parse(await definition.inputValue()), mixed);
+  const itemsPerWork = detailWorks.rows.map(row => row[detailWorks.columns.indexOf("item_count")]);
+  const expectedWork = itemsPerWork.length
+    ? [itemsPerWork.length,itemsPerWork.reduce((a,b) => a+b,0)/itemsPerWork.length,Math.max(...itemsPerWork)]
+    : [0,null,null];
+  const workSummary = await page.request.post(studio, {form:{...workForm,format:"summary_json",definition:JSON.stringify(mixed)}});
+  assert.deepEqual((await workSummary.json()).rows,[expectedWork]);
+  const workPreview = await page.request.post(studio, {form:{...workForm,format:"json",definition:JSON.stringify(mixed)}});
+  const previewWork = await workPreview.json();
+  assert.deepEqual(previewWork.columns, ["COUNT(work_id)","AVG(item_count)","MAX(item_count)"]);
+  if (itemsPerWork.length <= 1000) assert.deepEqual(previewWork.rows,[expectedWork]);
+  await page.locator('button[value="html"]').press("Enter");
+  await page.waitForSelector("#preview-title");
+  assert.equal(await outdated.textContent(), "");
+  await measureAt(2).selectOption("min.item_count");
+  assert.match(await outdated.textContent(), /previous run/);
+  await page.locator("#studio-undo").press("Enter");
+  assert.equal(await outdated.textContent(), "");
+  assert.deepEqual(JSON.parse(await definition.inputValue()), mixed);
+  await output.press("Home");
+  assert.deepEqual(JSON.parse(await definition.inputValue()).columns, ["work_id","item_count"]);
+  await newReport.click();
+  await templates.click();
+  await page.getByRole("link", {name:"Work holdings summary", exact:true}).press("Enter");
+  assert.equal(await output.inputValue(), "by_column");
+  const overview = JSON.parse(await definition.inputValue());
+  assert.deepEqual(overview, {...works,
+    columns:["work_id","instance_count","item_count","withdrawn_count","item_count","item_count"],
+    count:["present","sum","sum","sum","avg","max"]});
+  const workTotal = field => detailWorks.rows.length
+    ? detailWorks.rows.reduce((sum,row) => sum + row[detailWorks.columns.indexOf(field)],0)
+    : null;
+  const overviewFile = page.waitForEvent("download");
+  await page.locator('button[value="summary_json"]').press("Enter");
+  const overviewData = JSON.parse(await readFile(await (await overviewFile).path(), "utf8"));
+  assert.deepEqual(overviewData.rows, [[expectedWork[0], workTotal("instance_count"), workTotal("item_count"),
+    workTotal("withdrawn_count"), expectedWork[1], expectedWork[2]]]);
+  await measureAt(5).selectOption("min.item_count");
+  await page.locator("#studio-undo").press("Enter");
+  assert.deepEqual(JSON.parse(await definition.inputValue()), overview);
+  for (const [name, key] of [
+    ["Holdings by owning branch","home_branch_id"],
+    ["Holdings by holding branch","holding_branch_id"],
+  ]) {
+    await newReport.click();
+    await templates.click();
+    await page.getByRole("link", {name, exact:true}).press("Enter");
+    const branchSummary = JSON.parse(await definition.inputValue());
+    assert.deepEqual(branchSummary, {version:2, columns:["item_id","instance_id","work_id"],
+      count:["present","distinct","distinct"], group_by:key, filter:null});
+    assert.equal(await grouping.inputValue(), key);
+    await page.locator('button[value="to_sql"]').press("Enter");
+    assert.equal(await draft.inputValue(), "SELECT " + key +
+      ", COUNT(item_id), COUNT(DISTINCT instance_id), COUNT(DISTINCT work_id)\nFROM inventory_v2\nGROUP BY " +
+      key + "\nORDER BY " + key);
+    await page.locator('button[value="to_blocks"]').press("Enter");
+    assert.deepEqual(JSON.parse(await definition.inputValue()), branchSummary);
+    const branchDetail = {version:2,columns:[key,"instance_id","work_id"],filter:null};
+    const detail = await page.request.post(studio, {form:{...workForm,format:"full_json",definition:JSON.stringify(branchDetail)}});
+    const rows = (await detail.json()).rows;
+    const ids = [...new Set(rows.map(row => row[0]))].sort((a,b) => a-b);
+    const expected = ids.map(id => {
+      const items = rows.filter(row => row[0] === id);
+      return [id, items.length, new Set(items.map(row => row[1])).size, new Set(items.map(row => row[2])).size];
+    });
+    const file = page.waitForEvent("download");
+    await page.locator('button[value="summary_json"]').press("Enter");
+    assert.deepEqual(JSON.parse(await readFile(await (await file).path(), "utf8")).rows, expected);
+  }
   assert.deepEqual(errors, []);
   console.log("report studio: keyboard and drag composition, undo/redo, private save, reopen, SQL, preview, download passed");
 } finally {

@@ -1,19 +1,28 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! The History of an authority and of a vendor (docs/specs/catalog/history.md, section 8;
+//! The History of an authority, a vendor, a budget and a fund (docs/specs/catalog/history.md, section 8;
 //! evolution roadmap item W1-15): what each change changed, opened only by staff who may
 //! open the entity, still read once the entity is gone, and paged.
 
+use std::collections::BTreeSet;
 use std::path::Path;
+
+use elzevir_app::budgets::{BudgetCommand, BudgetOutput, Budgets, FundDraft};
 
 use elzevir_app::catalog::{AgentChange, AgentUpdate, CatalogCommand};
 use elzevir_app::commands::{StaffCommand, WriteCommand, WriteOutput};
-use elzevir_app::staff::{Permission, hash_password, with_split_out};
+use elzevir_app::staff::{Permission, StaffId, hash_password, with_split_out};
 use elzevir_app::vendors::{VendorCommand, VendorId, VendorOutput};
+use elzevir_domain::acquisitions::amount::Amount;
+use elzevir_domain::acquisitions::budget::{Budget, BudgetId};
+use elzevir_domain::acquisitions::fund::{Fund, FundAccess, FundCode, FundId};
 use elzevir_domain::acquisitions::purchasing::Purchasing;
 use elzevir_domain::acquisitions::vendor::{Contact, Vendor};
 use elzevir_domain::catalog::AgentId;
 
 use super::{assert_status, library, open, request, sign_in, start, submit};
+
+mod settings;
+mod staff;
 
 fn vendor(name: &str, active: bool) -> Vendor {
     Vendor {
@@ -186,5 +195,138 @@ fn an_authority_history_names_each_heading_and_is_paged() {
         &request(address, "GET", &history, &sign_in(address, "cir"), ""),
         403,
     );
+    drop(server);
+}
+
+fn budget(description: &str, total: i64) -> Budget {
+    Budget {
+        description: description.to_owned(),
+        first_day: jiff::civil::date(2027, 1, 1),
+        last_day: jiff::civil::date(2027, 12, 31),
+        total: Some(Amount::from_millionths(total * 1_000_000).unwrap()),
+        active: true,
+        locked: false,
+    }
+}
+
+/// An account that keeps budgets, a budget added and renamed, and one fund in it.
+fn budget_with_fund(data: &Path) -> (BudgetId, FundId) {
+    let store = open(data);
+    let WriteOutput::StaffCreated(buyer) = submit(
+        &store,
+        WriteCommand::Staff(StaffCommand::Create {
+            login: "buyer".to_owned(),
+            password_hash: hash_password("synthetic-password").unwrap(),
+            permissions: with_split_out(
+                [
+                    Permission::StaffInterface,
+                    Permission::Budgets,
+                    Permission::AllFunds,
+                ]
+                .into(),
+            ),
+        }),
+    ) else {
+        panic!("no account");
+    };
+    let actor: StaffId = buyer;
+    let Ok(BudgetOutput::BudgetSaved(id)) =
+        store.change_budgets(actor, BudgetCommand::AddBudget(budget("Livros", 1_000)))
+    else {
+        panic!("no budget");
+    };
+    store
+        .change_budgets(
+            actor,
+            BudgetCommand::EditBudget {
+                id,
+                budget: budget("Livros 2027", 1_200),
+            },
+        )
+        .unwrap();
+    let draft = FundDraft {
+        fund: Fund {
+            code: FundCode::parse("LIV").unwrap(),
+            name: "Literatura".to_owned(),
+            parent: None,
+            branch: None,
+            allocated: Amount::from_millionths(400_000_000).unwrap(),
+            warn_percent: None,
+            warn_amount: None,
+            notes: String::new(),
+            access: FundAccess::Anyone,
+        },
+        owner: None,
+        users: BTreeSet::new(),
+    };
+    let Ok(BudgetOutput::FundSaved(fund)) = store.change_budgets(
+        actor,
+        BudgetCommand::AddFund {
+            budget: id,
+            draft,
+            desk: None,
+        },
+    ) else {
+        panic!("no fund");
+    };
+    store.shutdown().unwrap();
+    (id, fund)
+}
+
+#[test]
+fn a_budget_and_its_fund_each_have_a_history_reached_from_the_budget_page() {
+    let data = tempfile::tempdir().unwrap();
+    library(data.path());
+    let (budget, fund) = budget_with_fund(data.path());
+    let budget_history = format!("/equipe/aquisicao/orcamentos/{}/historico", budget.0);
+    let fund_history = format!("/equipe/aquisicao/fundos/{}/historico", fund.0);
+    let (server, address) = start(data.path());
+    let buyer = sign_in(address, "buyer");
+    let page = request(address, "GET", &budget_history, &buyer, "");
+    assert_status(&page, 200);
+    for said in [
+        "Budget Livros 2027",
+        // Adding a fund changes what the budget holds, so it is in both Histories.
+        "3 entries, page 1 of 1, newest first.",
+        "Fund added",
+        "Budget added",
+        "Budget changed",
+        &format!("href=\"/equipe/aquisicao/orcamentos/{}\"", budget.0),
+    ] {
+        assert!(page.contains(said), "{said}: {page}");
+    }
+    let page = request(address, "GET", &fund_history, &buyer, "");
+    assert_status(&page, 200);
+    for said in [
+        "Fund LIV · Literatura",
+        "1 entry",
+        "Fund added",
+        "href=\"/equipe/aquisicao/orcamentos\"",
+    ] {
+        assert!(page.contains(said), "{said}: {page}");
+    }
+    // The budget's page leads to both.
+    let own = request(
+        address,
+        "GET",
+        &format!("/equipe/aquisicao/orcamentos/{}", budget.0),
+        &buyer,
+        "",
+    );
+    for link in [&budget_history, &fund_history] {
+        assert!(own.contains(&format!("href=\"{link}\"")), "{link}: {own}");
+    }
+    // A cataloguer does not see budgets: the refusal page names what is missing.
+    let cat = sign_in(address, "cat");
+    for history in [&budget_history, &fund_history] {
+        let refused = request(
+            address,
+            "GET",
+            history,
+            &format!("{cat}Accept: text/html\r\n"),
+            "",
+        );
+        assert_status(&refused, 403);
+    }
     drop(server);
 }
