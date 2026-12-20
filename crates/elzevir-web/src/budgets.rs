@@ -55,6 +55,11 @@ pub(crate) fn keeps_budgets(state: &AppState, session: &ActiveSession) -> bool {
     state.budgets.is_some() && crate::funds::sees_budgets(session)
 }
 
+/// Whether the operator may change the budgets, as `open` checks it with `changes`.
+pub(crate) fn changes_budgets(state: &AppState, session: &ActiveSession) -> bool {
+    state.budgets.is_some() && session.identity.can(Permission::Budgets)
+}
+
 /// The decimal mark of the page's language (spec item 10).
 pub(crate) fn decimal_mark(t: &I18n) -> DecimalMark {
     if t.get("money-decimal-separator") == "," {

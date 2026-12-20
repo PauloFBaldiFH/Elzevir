@@ -78,6 +78,11 @@ pub(crate) fn keeps_invoices(state: &AppState, session: &ActiveSession) -> bool 
     state.invoices.is_some() && state.vendors.is_some() && acquisitions(session)
 }
 
+/// Whether the operator may open the new invoice's form, as `new` checks it.
+pub(crate) fn creates_invoices(state: &AppState, session: &ActiveSession) -> bool {
+    keeps_invoices(state, session) && session.identity.can(Permission::Invoices)
+}
+
 /// The list filtered by vendor `id`.
 fn of_vendor(id: VendorId) -> String {
     format!("{LIST}?fornecedor={}", id.0)

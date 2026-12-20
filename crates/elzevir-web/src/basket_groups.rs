@@ -55,6 +55,12 @@ pub(crate) fn keeps_groups(state: &AppState, session: &ActiveSession) -> bool {
     state.basket_groups.is_some() && session.identity.can(Permission::BasketGroups)
 }
 
+/// Whether the operator may open the groups' pages, as `open` checks it: the groups, the
+/// baskets and the vendors connected, and the basket groups permission.
+pub(crate) fn opens_groups(state: &AppState, session: &ActiveSession) -> bool {
+    keeps_groups(state, session) && state.baskets.is_some() && state.vendors.is_some()
+}
+
 /// What a group page reads through.
 pub(crate) struct Opened {
     pub(crate) session: ActiveSession,
