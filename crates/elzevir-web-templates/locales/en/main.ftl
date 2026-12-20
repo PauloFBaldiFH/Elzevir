@@ -1384,6 +1384,10 @@ patrons-found = { $count ->
     [one] 1 patron found
    *[other] { $count } patrons found
 }
+patrons-found-page = Patrons { $first } to { $last } of { $total }. Refine the search or go to the next page.
+patrons-pages = Pages of patrons found
+patrons-previous = Previous page
+patrons-next = Next page
 patrons-none = No patron found.
 patrons-back = Back to patrons
 patron-cardnumber = Card number

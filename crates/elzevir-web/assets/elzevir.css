@@ -1609,6 +1609,7 @@ main:has(.patron-page), main:has(.patron-list-page) { max-width: 90rem; }
 .patron-list-page .patron-toolbar { margin: 1.25rem 0 .75rem; }
 .patron-list-page .patron-toolbar p { margin: 0; }
 .patron-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.patron-pages { display: flex; gap: 16px; margin-top: .75rem; }
 .patron-line, .patron-list-head { display: grid; grid-template-columns: 34px minmax(10rem, 2fr) 6.5rem minmax(5rem, 1fr) minmax(5rem, 1fr) 6.5rem 5.5rem 6rem minmax(7rem, 1.4fr) 6.5rem; align-items: center; gap: 12px; padding: 7px 14px; }
 .patron-line { border: 1.5px solid var(--elzevir-color-border); border-radius: 10px; background: var(--elzevir-color-surface); font-size: 14px; }
 .patron-line > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
