@@ -28,11 +28,13 @@ pub(super) enum Format {
 
 #[derive(Clone, Copy)]
 pub(super) enum Action {
+    Summary,
     Count,
     Download(Format),
 }
 
 pub(super) enum Prepared {
+    Summary(Preview),
     Count(SourceCounts),
     Download(Export),
 }
@@ -40,6 +42,7 @@ pub(super) enum Prepared {
 impl Action {
     pub(super) fn from_action(action: &str, csv: Delimited) -> Option<Self> {
         match action {
+            "summary" => Some(Self::Summary),
             "count" => Some(Self::Count),
             "full_csv" => Some(Self::Download(Format::Csv(csv))),
             "full_tsv" => Some(Self::Download(Format::Tsv)),
@@ -170,6 +173,11 @@ pub(super) async fn prepare(
         let source =
             InventorySource::for_version(definition.version).ok_or(PreviewError::Refused)?;
         let mut result = match action {
+            Action::Summary => {
+                return definition
+                    .full_summary(reader.as_ref(), value, check_request)
+                    .map(Prepared::Summary);
+            }
             Action::Count => {
                 // Validate the submitted columns before substituting the chart dimension.
                 if definition.sql().is_none() {
@@ -190,6 +198,7 @@ pub(super) async fn prepare(
         reader.visit_inventory_snapshot(&definition, value, &mut |page, last| {
             check_request()?;
             match &mut result {
+                Prepared::Summary(_) => Err(PreviewError::Refused),
                 Prepared::Count(count) => {
                     for row in &page.rows {
                         match row.as_slice() {

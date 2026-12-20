@@ -20,7 +20,7 @@ use elzevir_app::patrons::{PatronCommand, PatronDesk};
 use elzevir_app::staff::Permission;
 use elzevir_domain::catalog::{BranchId, Money};
 use elzevir_domain::checkin::{Destination, LoanOutcome, LostOutcome};
-use elzevir_domain::checkout::{Alert, Confirm, HeldFor, Impossible, TooMany};
+use elzevir_domain::checkout::Alert;
 use elzevir_domain::hold::HoldMatch;
 use elzevir_domain::patron::{PatronId, is_expired};
 use elzevir_domain::suspension::{RestrictionKind, SuspensionEnd};
@@ -105,81 +105,10 @@ pub(crate) fn money(t: &I18n, Money(cents): Money) -> String {
     )
 }
 
-fn limit_text(t: &I18n, key: &str, too_many: &TooMany) -> String {
-    t.get_texts(
-        key,
-        &[
-            ("count", &too_many.count.to_string()),
-            ("max", &too_many.max_allowed),
-        ],
-    )
-}
-
-fn impossible_text(t: &I18n, reason: &Impossible) -> String {
-    match reason {
-        Impossible::Suspended(end) => suspension_text(
-            t,
-            *end,
-            "checkout-impossible-suspended",
-            "checkout-impossible-suspended-lifted",
-        ),
-        Impossible::PatronExpired => t.get("checkout-impossible-expired"),
-        Impossible::GuaranteesDebt(owed) => t.get_with(
-            "checkout-impossible-guarantees-debt",
-            "amount",
-            &money(t, *owed),
-        ),
-        Impossible::FamilyDebt(owed) => t.get_with(
-            "checkout-impossible-family-debt",
-            "amount",
-            &money(t, *owed),
-        ),
-        Impossible::Debt(owed) => {
-            t.get_with("checkout-impossible-debt", "amount", &money(t, *owed))
-        }
-        Impossible::TooMany(too_many) => limit_text(t, "checkout-impossible-too-many", too_many),
-        Impossible::NotForLoan(_) => t.get("checkout-impossible-not-for-loan"),
-        Impossible::Withdrawn => t.get("checkout-impossible-withdrawn"),
-        Impossible::Restricted => t.get("checkout-impossible-restricted"),
-    }
-}
-
-fn confirm_text(t: &I18n, reason: &Confirm) -> String {
-    match reason {
-        Confirm::Renew => t.get("checkout-confirm-renew"),
-        Confirm::IssuedToAnother => t.get("checkout-confirm-issued-to-another"),
-        Confirm::GuaranteesDebt(owed) => t.get_with(
-            "checkout-confirm-guarantees-debt",
-            "amount",
-            &money(t, *owed),
-        ),
-        Confirm::FamilyDebt(owed) => {
-            t.get_with("checkout-confirm-family-debt", "amount", &money(t, *owed))
-        }
-        Confirm::Debt(owed) => t.get_with("checkout-confirm-debt", "amount", &money(t, *owed)),
-        Confirm::PatronCannotBorrow => t.get("checkout-confirm-cannot-borrow"),
-        Confirm::TooMany(too_many) => limit_text(t, "checkout-confirm-too-many", too_many),
-        Confirm::NotForLoan(_) => t.get("checkout-confirm-not-for-loan"),
-        Confirm::Lost(_) => t.get("checkout-confirm-lost"),
-        Confirm::Held(HeldFor::Waiting) => t.get("checkout-confirm-held-waiting"),
-        Confirm::Held(HeldFor::InTransit) => t.get("checkout-confirm-held-in-transit"),
-        Confirm::Held(HeldFor::Reserved) => t.get("checkout-confirm-held"),
-    }
-}
-
-/// The notices of a refused command.
+/// The notices of a refused command. A refused checkout or renewal is explained by
+/// [`crate::loan_refusals::loan_refusal_notices`], which names the rule that decided.
 pub(crate) fn refusal_notices(t: &I18n, refusal: &CirculationRefusal) -> Vec<Notice> {
-    match refusal {
-        CirculationRefusal::Checkout(CheckoutRefusal::Impossible(reasons)) => reasons
-            .iter()
-            .map(|reason| refused(impossible_text(t, reason)))
-            .collect(),
-        CirculationRefusal::Checkout(CheckoutRefusal::NeedsConfirmation(reasons)) => reasons
-            .iter()
-            .map(|reason| refused(confirm_text(t, reason)))
-            .collect(),
-        other => vec![refused(t.get(other.message_key()))],
-    }
+    vec![refused(t.get(refusal.message_key()))]
 }
 
 /// What finding a lost Item did to its charges
@@ -303,10 +232,34 @@ pub(crate) async fn desks(
 /// The session, the patron desk and the loan desk.
 pub(crate) type Opened = (ActiveSession, Arc<dyn PatronDesk>, Arc<dyn LoanDesk>);
 
+/// The History pages of patrons, their holds and account lines, and Items
+/// (docs/specs/catalog/history.md, sections 5 to 7).
+fn history_routes() -> axum::Router<AppState> {
+    use axum::routing::get;
+    axum::Router::new()
+        .route(
+            "/equipe/leitores/{id}/historico",
+            get(crate::patron_trail::history),
+        )
+        .route(
+            "/equipe/leitores/{id}/reservas/{hold}/historico",
+            get(crate::patron_part_trail::hold),
+        )
+        .route(
+            "/equipe/leitores/{id}/conta/{line}/historico",
+            get(crate::patron_part_trail::account_line),
+        )
+        .route(
+            "/equipe/circulacao/exemplar/{id}/historico",
+            get(crate::item_trail::history),
+        )
+}
+
 /// The circulation routes.
 pub(crate) fn routes() -> axum::Router<AppState> {
     use axum::routing::{get, post};
     axum::Router::new()
+        .merge(history_routes())
         .route("/equipe/leitores/{id}", get(record))
         .route("/equipe/leitores/{id}/circulacao", post(circulate))
         .route("/equipe/leitores/{id}/cpf", post(reveal_cpf))
@@ -343,10 +296,6 @@ pub(crate) fn routes() -> axum::Router<AppState> {
             get(crate::hold_history::history),
         )
         .route(
-            "/equipe/leitores/{id}/historico",
-            get(crate::patron_trail::history),
-        )
-        .route(
             "/equipe/leitores/{id}/recibo",
             get(crate::checkout_slip::slip),
         )
@@ -361,10 +310,6 @@ pub(crate) fn routes() -> axum::Router<AppState> {
         .route(
             "/equipe/circulacao/exemplar",
             get(crate::item_status::item_status).post(crate::item_status::change_status),
-        )
-        .route(
-            "/equipe/circulacao/exemplar/{id}/historico",
-            get(crate::item_trail::history),
         )
         .route(
             "/equipe/circulacao/situacoes",
@@ -770,7 +715,7 @@ pub(crate) async fn circulate(
         }
         Ok(Ok(_)) => {}
         Ok(Err(CirculationDeskError::Refused(refusal))) => {
-            outcome.notices = refusal_notices(t, &refusal);
+            outcome.notices = crate::loan_refusals::explained(&state, &session, &refusal).await;
             if let CirculationRefusal::Checkout(CheckoutRefusal::NeedsConfirmation(_)) = refusal {
                 outcome.confirm = true;
                 outcome.barcode = form.code().trim().to_owned();

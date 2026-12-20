@@ -370,10 +370,11 @@ struct Shown {
 }
 
 /// The names of the branches, categories and policies.
+#[derive(Default)]
 pub(crate) struct Names {
     pub(crate) branches: Vec<Named<BranchId>>,
     pub(crate) categories: Vec<(PatronCategoryId, String)>,
-    policies: Vec<Named<PolicyId>>,
+    pub(crate) policies: Vec<Named<PolicyId>>,
 }
 
 impl Names {
@@ -403,7 +404,7 @@ impl Names {
         )
     }
 
-    fn scope(&self, t: &I18n, scope: &RuleScopeKey) -> [String; 3] {
+    pub(crate) fn scope(&self, t: &I18n, scope: &RuleScopeKey) -> [String; 3] {
         [
             self.branch(t, scope.branch),
             self.category(t, scope.category),

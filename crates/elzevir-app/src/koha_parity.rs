@@ -112,7 +112,7 @@ pub const fn renewal_answer(check: Result<(), &RenewalRefusal>) -> &'static str 
     match check {
         Ok(()) => "ok",
         Err(RenewalRefusal::OnSite) => "onsite_checkout",
-        Err(RenewalRefusal::TooMany) => "too_many",
+        Err(RenewalRefusal::TooMany { .. }) => "too_many",
         Err(RenewalRefusal::Overdue) => "overdue",
         Err(RenewalRefusal::TooMuchOwing { .. }) => "too_much_owing",
         Err(RenewalRefusal::OnHold) => "on_reserve",
@@ -377,16 +377,33 @@ mod tests {
         let soonest: jiff::Zoned = "2026-12-01T00:00[America/Sao_Paulo]".parse().unwrap();
         for (refusal, word) in [
             (RenewalRefusal::OnSite, "onsite_checkout"),
-            (RenewalRefusal::TooMany, "too_many"),
+            (
+                RenewalRefusal::TooMany {
+                    renewals: 1,
+                    rule: None,
+                },
+                "too_many",
+            ),
             (RenewalRefusal::Overdue, "overdue"),
             (
                 RenewalRefusal::TooMuchOwing {
                     owed: elzevir_domain::catalog::Money(10_001),
+                    limit: elzevir_domain::catalog::Money(10_000),
                 },
                 "too_much_owing",
             ),
             (RenewalRefusal::OnHold, "on_reserve"),
-            (RenewalRefusal::TooSoon { soonest }, "too_soon"),
+            (
+                RenewalRefusal::TooSoon {
+                    soonest,
+                    rule: Box::new(elzevir_domain::circulation_rules::CirculationRule {
+                        kind: elzevir_data::RuleKind::Norenewalbefore,
+                        scope: elzevir_domain::circulation_rules::RuleScopeKey::default(),
+                        value: "3".to_owned(),
+                    }),
+                },
+                "too_soon",
+            ),
         ] {
             assert_eq!(renewal_answer(Err(&refusal)), word);
         }

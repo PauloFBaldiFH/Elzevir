@@ -37,6 +37,7 @@ mod contract;
 mod entries;
 mod item_history;
 mod operate_by_code;
+mod part_history;
 mod patron_history;
 mod refusal_pages;
 mod store_access;
@@ -727,7 +728,7 @@ fn an_item_is_lent_renewed_and_returned_from_the_patrons_side_of_the_wall() {
     // No rule gives renewals.
     let renewed = post("renew%3A0001", "");
     assert_status(&renewed, 422);
-    assert!(renewed.contains("This loan has no renewals left."));
+    assert!(renewed.contains("renewed 0 times; the rule allows 0. Source: no circulation rule"));
     let again = post("lend", "0001");
     assert_status(&again, 422);
     // The Item belongs at the annex, so the desk sends it there.
