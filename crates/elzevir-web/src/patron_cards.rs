@@ -23,6 +23,11 @@ use crate::patrons::{failed, open, sees_patrons, shown};
 use crate::print_adjustments::separator;
 use crate::session::ActiveSession;
 
+/// Whether the operator may print the cards of a patron search, as `print` checks it.
+pub(crate) fn prints_patron_cards(state: &AppState, session: &ActiveSession) -> bool {
+    crate::staff_bar::sees_patrons(state, session) && state.printer.is_some()
+}
+
 /// `GET /equipe/leitores/carteirinhas?leitor=…`: the cards of the patrons named, in that
 /// order, each once (carteirinhas.md, items 1 to 3).
 pub(crate) async fn print(

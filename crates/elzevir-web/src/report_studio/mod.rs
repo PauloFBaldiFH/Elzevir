@@ -33,6 +33,17 @@ use crate::security::tokens_match;
 use crate::session::ActiveSession;
 use crate::{AppState, render};
 
+/// Whether the operator may use the Report Studio, as `access` checks it; the stored
+/// account is read again on the page.
+pub(crate) fn uses_studio(state: &AppState, session: &ActiveSession) -> bool {
+    state.reports.is_some() && session.identity.can(Permission::ReportStudio)
+}
+
+/// Whether the operator may describe a circulation report, as the guided page checks it.
+pub(crate) fn guides_reports(state: &AppState, session: &ActiveSession) -> bool {
+    uses_studio(state, session) && session.identity.can(Permission::Circulation)
+}
+
 #[derive(Deserialize)]
 #[serde(rename_all = "lowercase")]
 enum Format {

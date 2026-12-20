@@ -21,6 +21,12 @@ use crate::session::ActiveSession;
 use crate::staff::current_session;
 use crate::{AppState, render};
 
+/// Whether the board's note forms are there, as `open` checks it; whether a note may
+/// change is read from the note.
+pub(crate) fn keeps_notes(state: &AppState, _: &ActiveSession) -> bool {
+    state.board.is_some()
+}
+
 /// The Fluent key of a kind's name.
 const fn kind_key(kind: NoteKind) -> &'static str {
     match kind {

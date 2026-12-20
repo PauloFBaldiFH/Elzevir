@@ -21,6 +21,11 @@ use crate::circulation::{Opened, ok, open, refusal_notices, refused};
 use crate::security::tokens_match;
 use crate::{AppState, render};
 
+/// Whether the operator may set the transfer limits, as `open_admin` checks it.
+pub(crate) fn sets_limits(state: &AppState, session: &crate::session::ActiveSession) -> bool {
+    crate::staff_bar::circulates(state, session) && session.identity.can(Permission::Administration)
+}
+
 /// Query string of the page: the policy shown.
 #[derive(Deserialize)]
 pub(crate) struct LimitsParams {
