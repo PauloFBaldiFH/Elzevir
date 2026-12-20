@@ -9,6 +9,7 @@
 
 use std::collections::BTreeSet;
 use std::num::NonZeroUsize;
+use std::sync::Arc;
 
 use elzevir_app::advanced_search::Rows;
 use elzevir_app::catalog::{CatalogCommand, CatalogReader, InstanceChange, InstanceUpdate};
@@ -183,7 +184,9 @@ fn guided_discovery_finds_public_parts_by_linked_and_described_host_titles() {
     )
     .unwrap();
     import_marc21(catalog().as_slice(), &store, &ImportOptions::default()).unwrap();
-    let index = TantivyIndex::in_memory(Parallelism::Serial).unwrap();
+    let store = Arc::new(store);
+    let mut index = TantivyIndex::in_memory(Parallelism::Serial).unwrap();
+    index.follow_visibility(Arc::clone(&store) as _);
     indexed(&store, &index);
 
     let guided = |text| {
@@ -220,6 +223,8 @@ fn guided_discovery_finds_public_parts_by_linked_and_described_host_titles() {
         .unwrap()
         .wait()
         .unwrap();
+    // The public search must stop finding the part even before reindexing.
+    assert_eq!(guided(request), BTreeSet::from([3]));
     indexed(&store, &index);
     assert_eq!(guided(request), BTreeSet::from([3]));
     assert_eq!(

@@ -5,7 +5,8 @@ Done: #1286 merged with seven Main checks passing. Rechecked 58855cbfe and open 
 294243b8e opened #1308. Specified the two languages, the public host-item row and the separation from staff identifiers.
 31e6309b9 recorded the grammar. Chromium returned 422 for a title and host request against the fictional parts catalog. Added application, SQLite and Tantivy tests and a browser check.
 cb7b73b11 added regression coverage. The parser now uses the existing public HostItem row. Updated the operator guide and roadmap.
-Next: verify the workspace and browser journeys. Remove the handoff before review.
+e298ed81e implemented the host aliases. Merged #1306 in 68af8b193 and reviewed #1307. Exercise database visibility before reindexing as well as after it.
+Next: verify both languages and workspace checks, then remove this file before review.
 Decisions: explicit host title only. Use RowField::HostItem and the public scope. No host record number, inferred material type, new index or provider.
 Dead ends: none.
 How to check: guided discovery unit tests, host_search against SQLite and Tantivy, staff browser journey and workspace checks.
