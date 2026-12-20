@@ -486,9 +486,9 @@ fn catalog(command: &CatalogCommand, output: &CatalogOutput) -> Touched {
         CatalogCommand::ChangeSavedList(_)
         | CatalogCommand::ChangeSavedSearch(_)
         | CatalogCommand::NameCodes(_)
-        | CatalogCommand::ChangeRegistry(_)
         | CatalogCommand::SetTypeTranslations(_) => return Touched::Nothing(Untouched::NoHistory),
         CatalogCommand::Inventory(_) => return Touched::Nothing(Untouched::Run),
+        CatalogCommand::ChangeRegistry(change) => return families::registry(change, output),
     };
     touches.or(Untouched::Run)
 }
