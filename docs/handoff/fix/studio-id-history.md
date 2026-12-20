@@ -7,3 +7,4 @@
 - Dead ends. None.
 - How to check. Browser journey plus a full stack of 40 edits on a disposable institution.
 - Regression after 86acc954f. Check exact restoration, retained focus, Tab, redo and continued typing before blur.
+- English regression d903a7d11 confirmed a spurious undo step. Keep shallow snapshots of both bounded stacks during typing and release on revert or blur. Test with script version 31.
