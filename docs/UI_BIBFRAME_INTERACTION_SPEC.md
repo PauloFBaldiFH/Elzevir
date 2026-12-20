@@ -202,7 +202,7 @@ Optional by configuration. The **server** fetches by ISBN from a configurable so
 ### 7.1 Gesture
 
 - Each block has a **handle** on its right edge. Dragging and dropping it onto a block **at the same level** opens the decision. An incompatible drop has no effect (the line animates back).
-- **Keyboard alternative** (accessibility): `M` in the focused block enters "merge mode." Choose a destination with arrow keys and open the decision with `Enter`.
+- **Keyboard alternative** (accessibility): `M` in the focused block enters "merge mode." Choose a destination with arrow keys and open the decision with `Enter`. In this stage `M` does what dragging does today: on an authority it chooses another authority of the same class to merge into and opens the authority merge decision; on an Instance it chooses the Work it moves to, and on an Item the Instance, and opens the move dialog. The candidates are the blocks on screen that may receive it; the arrows go through them in order, `Enter` or `M` opens the decision, and `Esc` leaves the mode with nothing changed. A line under the search says what is being chosen, and says so when no block on screen can receive it. Merging Works and Instances is roadmap item `W3-04`.
 
 ### 7.2 Decision (the screen's only dialog)
 
@@ -326,21 +326,22 @@ Target: 60 FPS in transitions and perceptible response < 100 ms on a basic circu
 | Shortcut | Action |
 |---|---|
 | `/` | Go to search |
-| `↑` / `↓` | Previous / next family |
-| `←` / `→` | Block to the left / right in the family (Entities ↔ Hub ↔ Work ↔ Instance ↔ Items) |
-| `Enter` | Focus the block (80/20) / open the grid from an item |
+| `↑` / `↓` | On the family row, previous / next family. In a block, the block above / below in the same column (another authority, Instance or Item), stopping at the column's ends |
+| `→` on the family row | Opens the family if it is closed and focuses its first block, so no `Tab` crosses the record toolbar |
+| `←` / `→` | Block to the left / right in the family (Entities ↔ Hub ↔ Work ↔ Instance ↔ Items). The block linked to this one is chosen: a Work's first Instance, an Instance's first Item, an Item's Instance, a Work's authority or Hub |
+| `Enter` | Focus the block (80/20) / open the grid from an item, on that item's row |
 | `Esc` | Close a transient element (cell, small form, station, dialog). With none open, return to overview. On the patron side, return to catalog (§3) |
-| `E` or `F2` | Edit the focused block |
+| `E` or `F2` | Edit the focused block. On an Item, open the grid on its row |
 | `Ctrl+Enter` | Done (save) the block or grid batch |
 | `Ctrl+N` | New block in the focused column. With no focus, new family (continuous cataloging) |
-| `G` then `H`/`W`/`I`/`X` | Go to the family's Hub / Work / Instance / Items |
-| `M` | Merge mode (alternative to dragging) |
+| `G` then `A`/`H`/`W`/`I`/`X` | Go to the family's Authorities / Hub / Work / Instance / Items (the Items of the Instance in focus first). From a closed family's row, it opens the family. With no such column (no Hub), the focus stays |
+| `M` | Merge or move mode, the alternative to dragging (§7.1) |
 | `Ctrl+D` | In the grid, copy the cell above |
 | `Alt+↑` / `Alt+↓` | Reorder the selected chip or row |
 | `Alt+Z` | Toggle compact and full modes (§24) |
-| `?` | Show shortcuts |
+| `?` | Show shortcuts: the staff keyboard help of §22 item 6, with this screen's keys under the header's, both from the screen registry |
 
-Letter shortcuts apply only outside text fields. Shortcuts avoid conflicts with the most common browser shortcuts (`Ctrl+N` is captured only when focus is in the list).
+Letter shortcuts apply only outside text fields, and on the item grid's cells the letters edit the cell. Item pills are blocks for the arrows but not `Tab` stops, so the toolbar and the pills never stand between the row and the blocks. Shortcuts avoid conflicts with the most common browser shortcuts (`Ctrl+N` is captured only when focus is in the list).
 
 The keyboard grammar shared by every staff module, and the twelve interaction patterns, are in [interaction patterns](specs/interface/interaction-patterns.md). The shortcuts above are the catalog's own and agree with it.
 
@@ -662,7 +663,7 @@ Basis: Paulo's home screen draft (`elzevir-home-v11`, 2026-11-20), adapted to th
     - an entry without a destination that does not name the roadmap item that gives it one (item 13).
 
     Whether the registry's access test is the one the route applies is a question for a running server: the entries tests check that what the header hides from an operator, the server refuses. A new screen, from any front, is declared in the registry in the pull request that adds it. Every staff route that answers `GET` has an entry: a screen, or a support route that names its screen. A route with a parameter is declared by an entry with the same address, or by a screen that fills the parameter in when the router has no route of its own for that address: the screen `/equipe/leitores/novo` does not declare the record `/equipe/leitores/{id}`.
-6. **Shortcuts** (also apply outside text fields because they use `Alt`): `Alt+U` Patrons, `Alt+C` Catalog, `Alt+P` Repository, `Alt+D` Check-in, `Alt+R` Renewal (item `W1-6`), `Alt+N` opens "New," and `Alt+K` opens and closes the advanced search ([advanced search](specs/catalog/advanced-search.md), item 13). `/` focuses the bar. These stay reserved for future features and are announced nowhere until the feature exists, so that no announced shortcut is without effect ([barcode scan](specs/catalog/barcode-scan.md), item 19): `Alt+A` Authorities. `Alt+L` opens the library's lists, for staff who keep them (item 17). `Alt+I` opens the help. `?`, outside a text field, opens the keyboard help: the letters of the scopes the operator may use and the header's own keys whose access test passes, both drawn from the registry (item 5), which declares the header's keys next to the scopes and refuses a key taken twice. The user menu also opens it. Keys that belong to one screen (the zoom, the item grid) stay with that screen.
+6. **Shortcuts** (also apply outside text fields because they use `Alt`): `Alt+U` Patrons, `Alt+C` Catalog, `Alt+P` Repository, `Alt+D` Check-in, `Alt+R` Renewal (item `W1-6`), `Alt+N` opens "New," and `Alt+K` opens and closes the advanced search ([advanced search](specs/catalog/advanced-search.md), item 13). `/` focuses the bar. These stay reserved for future features and are announced nowhere until the feature exists, so that no announced shortcut is without effect ([barcode scan](specs/catalog/barcode-scan.md), item 19): `Alt+A` Authorities. `Alt+L` opens the library's lists, for staff who keep them (item 17). `Alt+I` opens the help. `?`, outside a text field, opens the keyboard help: the letters of the scopes the operator may use and the header's own keys whose access test passes, both drawn from the registry (item 5), which declares the header's keys next to the scopes and refuses a key taken twice. The user menu also opens it. Keys that belong to one screen (the zoom, the item grid) stay with that screen: the registry declares them in `screen_keys`, and the help lists them on that screen only, under the header's keys. A screen key is never `/`, `?` or a header key, and takes `Alt` only with a reserved letter.
 7. **Each screen chooses its initial scope** (catalog opens in Catalog, or in Repository when its `deposit` filter is on, an Instance's deposit screen in Repository, patron record in Patrons, desk in Check-in). Home or a screen whose scope the operator lacks starts with the first allowed scope. Home has no field of its own, so its initial focus is the header's field: a reading made right after signing in is not lost ([barcode scan](specs/catalog/barcode-scan.md), item 16).
 8. **Colors by domain**, as CSS variables in both light and dark themes: orange for circulation, teal for catalog (the Repository scope and module included, since the repository is part of the catalog), blue for patrons, and slate for management.
 9. **Theme.** By default, follow the system (`prefers-color-scheme`). The button toggles light and dark and saves the choice in this browser only. It also applies to OPAC.

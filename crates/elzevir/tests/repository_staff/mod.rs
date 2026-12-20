@@ -46,6 +46,19 @@ impl Browser {
         let (head, mut body) = response.into_parts();
         Response::from_parts(head, body.read_to_string().unwrap())
     }
+    /// The header fragment as the page at `page` asks for it: htmx names the page, whose
+    /// keys the keyboard help lists (interface §13).
+    fn bar_for(&self, path: &str, page: &str) -> String {
+        self.agent
+            .get(format!("{}{path}", self.host))
+            .header("Cookie", &self.session)
+            .header("HX-Current-URL", format!("{}{page}", self.host))
+            .call()
+            .unwrap()
+            .into_body()
+            .read_to_string()
+            .unwrap()
+    }
     fn sign_in(&mut self, login: &str) {
         self.session.clear();
         let page = self.request("/equipe/login", None);
@@ -546,11 +559,11 @@ fn the_repository_scope_is_the_catalog_listing_with_a_deposit_filter() {
     status(&page, 200);
     let body = page.body();
     // The page carries the header of its scope and search (interface §22 item 15).
-    let bar = browser.request(
+    let bar = browser.bar_for(
         "/equipe/barra?escopo=repositorios&q=thesis&f=deposit%3Aany",
-        None,
+        &sent,
     );
-    assert!(body.contains(bar.body()));
+    assert!(body.contains(&bar));
     let states = body
         .split_once("class=\"work-lists deposit-states\"")
         .unwrap()
@@ -593,8 +606,11 @@ fn the_repository_scope_is_the_catalog_listing_with_a_deposit_filter() {
     assert!(!panel.contains("type=\"hidden\" name=\"f\" value=\"deposit:any\""));
     // The plain listing stays in the Catalog scope.
     let catalog = browser.request("/equipe/acervo?q=thesis", None);
-    let bar = browser.request("/equipe/barra?escopo=acervo&q=thesis", None);
-    assert!(catalog.body().contains(bar.body()));
+    let bar = browser.bar_for(
+        "/equipe/barra?escopo=acervo&q=thesis",
+        "/equipe/acervo?q=thesis",
+    );
+    assert!(catalog.body().contains(&bar));
     assert!(!catalog.body().contains("deposit-states"));
     bar_in_the_repository_scope(&browser);
     drop(server);

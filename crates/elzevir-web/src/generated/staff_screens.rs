@@ -3,7 +3,7 @@
 
 //! The registry of staff screens (interface §22, item 5), from `data/elzevir/staff-screens.json`.
 
-use crate::screens::{KeyEntry, LinkEntry, ScopeEntry, Screen};
+use crate::screens::{KeyEntry, LinkEntry, ScopeEntry, Screen, ScreenKeyEntry};
 
 /// Every declared staff screen, in registry order.
 pub(crate) static SCREENS: [Screen; 176] = [
@@ -1358,6 +1358,88 @@ pub(crate) const KEYS: [KeyEntry; 6] = [
     KeyEntry {
         keys: "?",
         label_key: "keys-title",
+        allowed: crate::staff_bar::any_staff,
+    },
+];
+
+/// The keys of single screens, for the keyboard help of each (§13, §22 item 6).
+pub(crate) const SCREEN_KEYS: [ScreenKeyEntry; 13] = [
+    ScreenKeyEntry {
+        screen: "/equipe/acervo",
+        keys: "↑ ↓",
+        label_key: "keys-block-rows",
+        allowed: crate::staff_bar::any_staff,
+    },
+    ScreenKeyEntry {
+        screen: "/equipe/acervo",
+        keys: "→",
+        label_key: "keys-block-enter",
+        allowed: crate::staff_bar::any_staff,
+    },
+    ScreenKeyEntry {
+        screen: "/equipe/acervo",
+        keys: "← →",
+        label_key: "keys-block-columns",
+        allowed: crate::staff_bar::any_staff,
+    },
+    ScreenKeyEntry {
+        screen: "/equipe/acervo",
+        keys: "Enter",
+        label_key: "keys-block-focus",
+        allowed: crate::staff_bar::any_staff,
+    },
+    ScreenKeyEntry {
+        screen: "/equipe/acervo",
+        keys: "G, then A H W I X",
+        label_key: "keys-block-go",
+        allowed: crate::staff_bar::any_staff,
+    },
+    ScreenKeyEntry {
+        screen: "/equipe/acervo",
+        keys: "F2 / E",
+        label_key: "keys-block-edit",
+        allowed: crate::staff_bar::catalogues,
+    },
+    ScreenKeyEntry {
+        screen: "/equipe/acervo",
+        keys: "M",
+        label_key: "keys-block-move",
+        allowed: crate::staff_bar::catalogues,
+    },
+    ScreenKeyEntry {
+        screen: "/equipe/acervo",
+        keys: "N",
+        label_key: "keys-block-new",
+        allowed: crate::staff_bar::catalogues,
+    },
+    ScreenKeyEntry {
+        screen: "/equipe/acervo",
+        keys: "Ctrl+Enter",
+        label_key: "keys-block-save",
+        allowed: crate::staff_bar::catalogues,
+    },
+    ScreenKeyEntry {
+        screen: "/equipe/acervo",
+        keys: "Ctrl+D",
+        label_key: "keys-grid-copy",
+        allowed: crate::staff_bar::catalogues,
+    },
+    ScreenKeyEntry {
+        screen: "/equipe/acervo",
+        keys: "Alt+↑ Alt+↓",
+        label_key: "keys-block-reorder",
+        allowed: crate::staff_bar::catalogues,
+    },
+    ScreenKeyEntry {
+        screen: "/equipe/acervo",
+        keys: "Alt+Z",
+        label_key: "keys-zoom",
+        allowed: crate::staff_bar::any_staff,
+    },
+    ScreenKeyEntry {
+        screen: "/equipe/acervo",
+        keys: "Esc",
+        label_key: "keys-block-escape",
         allowed: crate::staff_bar::any_staff,
     },
 ];

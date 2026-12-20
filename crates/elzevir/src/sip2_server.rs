@@ -11,7 +11,6 @@ use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
 use elzevir_app::catalog::CatalogReader;
-use elzevir_domain::account::DebtSettings;
 use elzevir_domain::circulation::RenewalBase;
 use elzevir_sip2::{Desk, Encoding, SipEvent, Terminal, Terminator, serve};
 use elzevir_store::ElzevirStore;
@@ -209,7 +208,7 @@ pub(crate) fn start(
         accounts: Arc::clone(store) as _,
         loans: Arc::clone(store) as _,
         self_check: Arc::clone(store) as _,
-        debt: DebtSettings::default(),
+        policy: Arc::clone(store) as _,
         renewal_base: rules.renewal_base,
         record_local_use: rules.record_local_use,
         currency: settings.currency.clone(),

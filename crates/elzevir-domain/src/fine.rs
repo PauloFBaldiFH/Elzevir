@@ -39,6 +39,7 @@ pub enum FinesCalendar {
 
 /// The library's settings for overdue fines, with Koha's defaults.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct FineSettings {
     /// `CalculateFinesOnReturn` (Koha: on): a late return charges its fine.
     pub on_return: bool,
@@ -50,14 +51,12 @@ pub struct FineSettings {
     pub charge_on_closed_days: bool,
 }
 
+/// The Koha defaults, for unit tests; operations take theirs from
+/// [`crate::policy::CirculationPolicy`].
+#[cfg(test)]
 impl Default for FineSettings {
     fn default() -> Self {
-        Self {
-            on_return: true,
-            calendar: FinesCalendar::NoFinesWhenClosed,
-            include_grace: true,
-            charge_on_closed_days: false,
-        }
+        crate::policy::CirculationPolicy::koha_defaults().fine()
     }
 }
 

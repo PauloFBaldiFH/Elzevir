@@ -128,13 +128,13 @@ impl Standing {
         (owed, family): (Money, FamilyDebt),
         debt: &DebtSettings,
     ) -> Self {
-        let strict = DebtSettings {
-            allow_override: false,
-            all_need_override: false,
-            ..*debt
-        };
+        // A terminal cannot confirm: only a debt over the limit counts.
+        let mut strict = *debt;
+        strict.allow_override = false;
+        strict.all_need_override = false;
         let over = |owed: Money, limit: Option<Money>| {
-            let settings = DebtSettings { limit, ..strict };
+            let mut settings = strict;
+            settings.limit = limit;
             matches!(check_debt(owed, &settings), DebtCheck::Impossible(_))
         };
         let over_limit = if over(owed, strict.limit) {
@@ -193,7 +193,7 @@ mod tests {
     #[test]
     fn a_patron_is_blocked_by_a_restriction_an_old_enrolment_or_a_debt_over_the_limit() {
         let today = date(2026, 11, 26);
-        let debt = DebtSettings::default();
+        let debt = elzevir_domain::policy::CirculationPolicy::koha_defaults().debt();
         let alone = |owed| (Money(owed), FamilyDebt::default());
         let clear = Standing::of(false, (today, today), alone(500), &debt);
         assert!(!clear.blocked());
@@ -203,10 +203,8 @@ mod tests {
             Some(OverLimit::Own)
         );
         assert!(Standing::of(true, (today, today), alone(0), &debt).blocked());
-        let lenient = DebtSettings {
-            allow_override: true,
-            ..debt
-        };
+        let mut lenient = debt;
+        lenient.allow_override = true;
         assert_eq!(
             Standing::of(false, (today, today), alone(501), &lenient).over_limit,
             Some(OverLimit::Own)
@@ -216,7 +214,7 @@ mod tests {
     #[test]
     fn the_family_debt_blocks_after_the_own_and_before_the_guarantees() {
         let today = date(2026, 11, 26);
-        let debt = DebtSettings::default();
+        let debt = elzevir_domain::policy::CirculationPolicy::koha_defaults().debt();
         let limited = |owed, limit| {
             Some(LimitedDebt {
                 owed: Money(owed),

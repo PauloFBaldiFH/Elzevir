@@ -20,8 +20,10 @@ use elzevir_web_templates::{
 
 use crate::catalog::CatalogParams;
 use crate::facets;
-use crate::generated::staff_screens::{KEYS, MODULES, NEW_ENTRIES, SCOPES, SCREENS, TOOLS};
-use crate::screens::{LinkEntry, ScopeEntry};
+use crate::generated::staff_screens::{
+    KEYS, MODULES, NEW_ENTRIES, SCOPES, SCREEN_KEYS, SCREENS, TOOLS,
+};
+use crate::screens::{LinkEntry, ScopeEntry, Screen};
 use crate::session::ActiveSession;
 use crate::staff::current_session;
 use crate::{AppState, render};
@@ -185,13 +187,8 @@ pub(crate) fn screen_at(
     session: &ActiveSession,
     path: &str,
 ) -> Option<RefusedScreen> {
-    let (_, label_key, allowed) = SCREENS
-        .iter()
-        .map(|screen| (screen.route, screen.name_key, screen.allowed))
-        .filter(|(route, _, _)| covers(route, path))
-        // The closest screen has the most segments, then the most written out:
-        // `/lotes/faixa` is closer to its path than `/lotes/{id}`.
-        .max_by_key(|(route, _, _)| closeness(route))?;
+    let screen = closest_screen(path)?;
+    let (label_key, allowed) = (screen.name_key, screen.allowed);
     if allowed(state, session) {
         return None;
     }
@@ -200,6 +197,16 @@ pub(crate) fn screen_at(
         label_key,
         opened_by,
     })
+}
+
+/// The declared screen whose address covers `path` most closely: the one with the most
+/// segments, then the most written out, so `/lotes/faixa` is closer to its path than
+/// `/lotes/{id}`.
+fn closest_screen(path: &str) -> Option<&'static Screen> {
+    SCREENS
+        .iter()
+        .filter(|screen| covers(screen.route, path))
+        .max_by_key(|screen| closeness(screen.route))
 }
 
 /// How closely `route` fits a path it covers: its segments, then those that are not a
@@ -253,14 +260,22 @@ pub(crate) async fn bar(
     let Some(session) = current_session(&state, &headers) else {
         return StatusCode::UNAUTHORIZED.into_response();
     };
-    render(&header_of(&state, &session, &pairs))
+    // The page that asks for its header names itself, so the help lists its keys.
+    let page = headers
+        .get("hx-current-url")
+        .and_then(|value| value.to_str().ok())
+        .and_then(|url| url.parse::<axum::http::Uri>().ok())
+        .map(|uri| uri.path().to_owned());
+    render(&header_of(&state, &session, &pairs, page.as_deref()))
 }
 
-/// The header of this operator for the parameters of the header's address.
+/// The header of this operator for the parameters of the header's address, on the page at
+/// `page` when it is known.
 fn header_of<'a>(
     state: &'a AppState,
     session: &'a ActiveSession,
     pairs: &[(String, String)],
+    page: Option<&str>,
 ) -> StaffBar<'a> {
     let escopo = last(pairs, "escopo");
     let permitted: Vec<&ScopeEntry> = SCOPES
@@ -299,6 +314,7 @@ fn header_of<'a>(
         })
         .collect();
     let keys = keyboard_help(&scopes, state, session);
+    let screen_keys = page.map_or_else(Vec::new, |page| screen_help(page, state, session));
     StaffBar {
         t: &state.inner.i18n,
         login: &session.identity.login,
@@ -315,7 +331,24 @@ fn header_of<'a>(
         focused: last(pairs, "foco") == "1",
         lists: crate::library_lists::keeps_library_lists(state, session),
         keys,
+        screen_keys,
     }
+}
+
+/// The keys of the screen at `page` that this operator may use, in registry order (§13):
+/// the second part of the keyboard help, under the header's keys.
+fn screen_help(page: &str, state: &AppState, session: &ActiveSession) -> Vec<BarKey> {
+    let Some(screen) = closest_screen(page) else {
+        return Vec::new();
+    };
+    SCREEN_KEYS
+        .iter()
+        .filter(|key| key.screen == screen.route && (key.allowed)(state, session))
+        .map(|key| BarKey {
+            keys: key.keys.to_owned(),
+            label_key: key.label_key,
+        })
+        .collect()
 }
 
 /// The keyboard help of this operator: the letter of each scope that works, then the
@@ -362,6 +395,7 @@ pub(crate) async fn draw_header(
     next: Next,
 ) -> Response {
     let headers = request.headers().clone();
+    let path = request.uri().path().to_owned();
     let response = next.run(request).await;
     let is_page = response
         .headers()
@@ -381,7 +415,7 @@ pub(crate) async fn draw_header(
     };
     let drawn = std::str::from_utf8(&bytes)
         .ok()
-        .and_then(|page| with_header(page, &state, &session));
+        .and_then(|page| with_header(page, &path, &state, &session));
     let Some(page) = drawn else {
         return Response::from_parts(parts, Body::from(bytes));
     };
@@ -392,7 +426,12 @@ pub(crate) async fn draw_header(
 
 /// `page` with the operator's header in place of the short one; `None` when the page has
 /// no short header or the header cannot be drawn, and the page then goes out as it is.
-fn with_header(page: &str, state: &AppState, session: &ActiveSession) -> Option<String> {
+fn with_header(
+    page: &str,
+    path: &str,
+    state: &AppState,
+    session: &ActiveSession,
+) -> Option<String> {
     let start = page.find(SHORT_HEADER_OPEN)?;
     let query_start = start + SHORT_HEADER_OPEN.len();
     let query = page.get(query_start..)?;
@@ -403,7 +442,9 @@ fn with_header(page: &str, state: &AppState, session: &ActiveSession) -> Option<
         + after_query.find(SHORT_HEADER_CLOSE)?
         + SHORT_HEADER_CLOSE.len();
     let pairs: Vec<(String, String)> = serde_urlencoded::from_str(&unescaped(query)).ok()?;
-    let header = header_of(state, session, &pairs).render().ok()?;
+    let header = header_of(state, session, &pairs, Some(path))
+        .render()
+        .ok()?;
     let mut drawn = String::with_capacity(page.len() + header.len());
     drawn.push_str(page.get(..start)?);
     drawn.push_str(&header);
