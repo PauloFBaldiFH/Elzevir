@@ -6,3 +6,4 @@ Next. Specify the grammar, test the rejected request and its manual OPAC equival
 Decisions. Only a bare or between quoted values of the initial field. Reuse the existing mode and public rows. Keep shared OPAC and report work separate.
 Dead ends. None.
 How to check. cargo nextest run --workspace --all-targets --locked, cargo xtask ci, browser checks and the guided_discovery fuzz target.
+03ab6861c opened #1327. Specified first-field alternatives and refusal of later OR.
