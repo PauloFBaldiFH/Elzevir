@@ -9,3 +9,4 @@ How to check. cargo nextest run --workspace --all-targets --locked, cargo xtask 
 aff498e2e opened #1367. Specified comma lists, correction and limits.
 8f7789c2c specified the grammar. Chromium returned 422 and the new unit test returned NonLetters. Added HTTP and browser tests.
 72443030c added regressions. Implemented comma tokens and pending separator checks. Next verify Chromium and all gates before closing.
+ae69f351b added support. Both browser languages and 44 focused tests passed. Split out the HTTP comparison after the Clippy line limit, adding a no-match case.

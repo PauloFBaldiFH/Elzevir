@@ -875,6 +875,39 @@ fn discovery_clues_distinguish_same_title_works_and_recheck_the_added_name() {
 }
 
 #[test]
+fn discovery_clues_lists_return_the_same_public_evidence_as_plain_words() {
+    let dir = institution();
+    index_clue_records(dir.path(), &[1, 2, 3, 4, 5, 6]);
+    let (_server, address) = start(dir.path(), "", PIN, None);
+    let desk = login(address, "desk");
+    let bar = request(address, "/equipe/barra", &desk, "", None);
+    let token = field(bar.body(), r#"name="csrf" value=""#);
+    let search = |text: &str| {
+        let reply = request(
+            address,
+            "/equipe/ia/pistas",
+            &desk,
+            token,
+            Some(("text/plain", text.as_bytes())),
+        );
+        assert_eq!(reply.status(), 200);
+        serde_json::from_str::<serde_json::Value>(reply.body()).unwrap()
+    };
+    for word in ["azul", "vidro"] {
+        let plain = search(&format!("serra {word}"));
+        assert_eq!(plain["candidates"].as_array().unwrap().len(), 1);
+        assert_eq!(search(&format!("serra,{word}")), plain);
+        assert_eq!(search(&format!("uma história sobre serra, {word}")), plain);
+    }
+    assert!(
+        search("serra,azul,vidro")["candidates"]
+            .as_array()
+            .unwrap()
+            .is_empty()
+    );
+}
+
+#[test]
 fn discovery_clues_verify_distinct_public_works_and_explain_each_match() {
     let dir = institution();
     index_clue_records(dir.path(), &[1, 2, 3, 4, 5, 6]);
@@ -945,18 +978,6 @@ fn discovery_clues_verify_distinct_public_works_and_explain_each_match() {
         let reply = ask(&desk, token, &refined);
         assert_eq!(reply.status(), 200);
         let next: serde_json::Value = serde_json::from_str(reply.body()).unwrap();
-        // A list requires the same evidence and returns the same public record.
-        for list in [
-            format!("serra,{word}"),
-            format!("uma história sobre serra, {word}"),
-        ] {
-            let response = ask(&desk, token, &list);
-            assert_eq!(response.status(), 200);
-            assert_eq!(
-                serde_json::from_str::<serde_json::Value>(response.body()).unwrap(),
-                next
-            );
-        }
         let only = next["candidates"].as_array().unwrap();
         assert_eq!(only.len(), 1);
         assert_eq!(only[0]["href"], href);
