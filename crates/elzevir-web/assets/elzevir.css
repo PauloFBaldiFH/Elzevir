@@ -1413,6 +1413,9 @@ dl.card-summary .summary-chips .chip-qualifier { color: inherit; opacity: 0.75; 
 .item-grid .grid-alert, .item-grid .form-discard { margin: 0 0 8px; padding: 6px 10px; border-radius: 8px; border: 1px solid var(--card-border); font-size: 0.85rem; }
 .item-grid .form-discard { display: flex; gap: 10px; align-items: center; border-color: var(--elzevir-color-signal-out); background: var(--elzevir-color-out-bg); color: var(--elzevir-color-out-text); }
 .item-grid .form-discard[hidden], .item-grid .grid-alert[hidden] { display: none; }
+.item-grid .grid-alert { white-space: pre-line; }
+.item-grid .grid-cell-reason { margin: 0 0 8px; font-size: 0.85rem; color: var(--elzevir-color-error); }
+.item-grid .grid-cell-reason[hidden] { display: none; }
 .item-grid .form-discard button { font: inherit; border-radius: 6px; padding: 3px 10px; cursor: pointer; border: 1px solid currentColor; background: transparent; color: inherit; }
 .grid-tools .grid-delete-ask { border-color: var(--elzevir-color-error); color: var(--elzevir-color-error); }
 .item-grid .grid-delete { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; margin: 0 0 8px; padding: 6px 10px; border-radius: 8px; border: 1px solid var(--elzevir-color-error); font-size: 0.85rem; }
