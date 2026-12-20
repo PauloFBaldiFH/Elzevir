@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Downloads of the same bounded report preview as the Staff results table.
+//! Downloads of bounded report previews and full collection summaries.
 
 use axum::http::{StatusCode, header};
 use axum::response::{IntoResponse, Response};
@@ -53,13 +53,17 @@ pub(super) fn download(source: &str, format: &str, preview: &Preview, csv: Delim
         "tsv" => ("text/tab-separated-values; charset=utf-8", Delimited::TSV.encode(preview, true)),
         _ => return StatusCode::BAD_REQUEST.into_response(),
     };
+    attachment(mime, &format!("{source}-preview.{format}"), body)
+}
+
+pub(super) fn attachment(mime: &str, name: &str, body: Vec<u8>) -> Response {
     (
         [
             (header::CONTENT_TYPE, mime.to_owned()),
             (header::CACHE_CONTROL, "no-store".to_owned()),
             (
                 header::CONTENT_DISPOSITION,
-                format!("attachment; filename=\"{source}-preview.{format}\""),
+                format!("attachment; filename=\"{name}\""),
             ),
         ],
         body,

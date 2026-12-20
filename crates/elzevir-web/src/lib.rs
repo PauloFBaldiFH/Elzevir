@@ -68,6 +68,7 @@ mod draft_station;
 mod due_notices;
 mod duplicates;
 mod editing;
+mod entity_trail;
 mod facets;
 mod form_sections;
 mod fund_form;

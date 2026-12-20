@@ -61,15 +61,15 @@ fn a_change_of_the_record_says_each_part_from_what_to_what() {
         what,
         What::Changed(vec![
             PartChange {
-                part: PatronPart::IdNumber,
+                part: Part::Patron(PatronPart::IdNumber),
                 values: None
             },
             PartChange {
-                part: PatronPart::Email,
+                part: Part::Patron(PatronPart::Email),
                 values: Some((String::new(), "ana@example.org".to_owned()))
             },
             PartChange {
-                part: PatronPart::Branch,
+                part: Part::Patron(PatronPart::Branch),
                 values: None
             },
         ])
@@ -143,4 +143,84 @@ fn an_unreadable_command_is_described_by_its_kind_alone() {
             }
         );
     }
+}
+
+fn vendor(name: &str, active: bool) -> elzevir_domain::acquisitions::vendor::Vendor {
+    elzevir_domain::acquisitions::vendor::Vendor {
+        name: name.to_owned(),
+        active,
+        notes: String::new(),
+        contacts: Vec::new(),
+        purchasing: elzevir_domain::acquisitions::purchasing::Purchasing::default(),
+    }
+}
+
+fn vendor_edit(vendor: elzevir_domain::acquisitions::vendor::Vendor) -> WriteCommand {
+    WriteCommand::Vendors(crate::vendors::VendorCommand::Edit {
+        id: crate::vendors::VendorId(4),
+        row_version: 1,
+        vendor,
+    })
+}
+
+#[test]
+fn a_vendor_edit_says_which_parts_changed_against_the_record_before_it() {
+    let added = WriteCommand::Vendors(crate::vendors::VendorCommand::Add(vendor("Livraria", true)));
+    let mut changed = vendor("Livraria Central", false);
+    changed
+        .contacts
+        .push(elzevir_domain::acquisitions::vendor::Contact {
+            name: "Rita".to_owned(),
+            ..Default::default()
+        });
+    let edited = vendor_edit(changed);
+    assert_eq!(
+        describe(&entry(2, &edited), Some(&entry(1, &added))),
+        What::Changed(vec![
+            PartChange {
+                part: Part::Vendor(VendorPart::Name),
+                values: Some(("Livraria".to_owned(), "Livraria Central".to_owned())),
+            },
+            PartChange {
+                part: Part::Vendor(VendorPart::Active),
+                values: Some(("on".to_owned(), "off".to_owned())),
+            },
+            PartChange {
+                part: Part::Vendor(VendorPart::Contacts),
+                values: None,
+            },
+        ])
+    );
+    // Without the record before it, the line says only that the record changed.
+    assert_eq!(describe(&entry(2, &edited), None), What::ChangedWhole);
+    assert_eq!(record_kinds(AuditEntity::Vendor), VENDOR_RECORD_KINDS);
+}
+
+#[test]
+fn an_authority_edit_names_the_heading_it_got_and_the_one_an_earlier_edit_left() {
+    let rename = |heading: &str| {
+        WriteCommand::Catalog(crate::catalog::CatalogCommand::UpdateAgent(Box::new(
+            crate::catalog::AgentUpdate {
+                agent: elzevir_domain::catalog::AgentId(8),
+                row_version: 1,
+                changes: vec![crate::catalog::AgentChange::Heading(heading.to_owned())],
+            },
+        )))
+    };
+    let first = entry(1, &rename("Assis, Machado"));
+    let second = entry(2, &rename("Assis, Machado de, 1839-1908"));
+    assert_eq!(
+        describe(&second, Some(&first)),
+        What::Renamed {
+            was: Some("Assis, Machado".to_owned()),
+            became: "Assis, Machado de, 1839-1908".to_owned(),
+        }
+    );
+    assert_eq!(
+        describe(&first, None),
+        What::Renamed {
+            was: None,
+            became: "Assis, Machado".to_owned(),
+        }
+    );
 }

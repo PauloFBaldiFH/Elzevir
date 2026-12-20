@@ -337,7 +337,7 @@ pub(crate) async fn preview(
             return Json(json!({"choices":numbers})).into_response();
         }
         Ok(Ok(Err(Issue::MissingClass))) => "call-no-class",
-        Ok(Ok(Err(Issue::Table))) => "call-no-table",
+        Ok(Ok(Err(Issue::Table))) => "call-table-missing",
         Ok(Ok(Err(Issue::Entry))) => "call-no-entry",
         Ok(Ok(Err(Issue::Value))) => "call-no-value",
         Ok(Ok(Err(Issue::Layout))) => "call-profile-stale",

@@ -51,6 +51,9 @@ pub enum Frequency {
 pub struct Profile {
     /// Primary or a scheme code.
     pub scheme: String,
+    /// Optional section of the installed author table file.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub table_name: String,
     /// Author notation source.
     pub method: Method,
     /// Title mark length.
@@ -69,6 +72,7 @@ impl Default for Profile {
     fn default() -> Self {
         Self {
             scheme: "primary".into(),
+            table_name: String::new(),
             method: Method::Table,
             mark: Mark::One,
             edition: Frequency::Later,
@@ -163,6 +167,11 @@ impl Profile {
     #[must_use]
     pub fn valid(&self) -> bool {
         self.parts().is_ok()
+            && self.table_name.len() <= 48
+            && self
+                .table_name
+                .bytes()
+                .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'_' | b'-'))
     }
 
     /// Two fictional rows illustrating suppression and part order without a lookup.
@@ -333,6 +342,7 @@ impl Profile {
             ));
         }
         let n = table
+            .and_then(|t| t.select(&self.table_name))
             .ok_or(Issue::Table)?
             .lookup(entry, title, &mark)
             .map_err(|_| Issue::Entry)?;

@@ -166,6 +166,7 @@ impl Collector {
             self.restore = None;
         }
         let mut operations = self.operations(request);
+        self.previous_copies(&mut operations);
         if let Some(id) = &self.personal_restore_job
             && let Some(job) = operations
                 .jobs
@@ -485,6 +486,29 @@ impl Collector {
             );
         }
     }
+    /// Where the newest previous copy is and how many are past retention (D8). Read
+    /// on each look, without sizes; unreadable copies leave the lines out.
+    fn previous_copies(&self, operations: &mut elzevir_panel::Operations) {
+        let Ok(policy) = crate::operations_config::load(&self.directory) else {
+            return;
+        };
+        let Ok(copies) = crate::previous_copies::list(&self.directory, false) else {
+            return;
+        };
+        let days = policy.previous_copy_days;
+        let now = jiff::Timestamp::now();
+        operations.previous_copy = copies.last().map(|copy| {
+            let date = copy
+                .kept_until(days)
+                .to_zoned(jiff::tz::TimeZone::system())
+                .date()
+                .to_string();
+            (copy.path.display().to_string(), date)
+        });
+        operations.expired_previous_copies =
+            copies.iter().filter(|copy| copy.expired(now, days)).count();
+    }
+
     fn export_backup(&self, id: &str, output: &str) -> Result<(), String> {
         let source = crate::backup_cli::artifact(&self.directory, id)?;
         let target = if output.ends_with(std::path::MAIN_SEPARATOR) {
@@ -786,10 +810,11 @@ impl Collector {
                         time_zone: zone.clone(),
                     })
                 };
-                let policy = crate::operations_config::Policy {
-                    keep: keep.parse().map_err(|_| "invalid retention")?,
-                    daily,
-                };
+                // The form sets the backups' schedule and retention; the previous copy's
+                // retention, set with `elzevir operations policy`, stays as it is.
+                let mut policy = crate::admin::operations(&info)?.policy;
+                policy.keep = keep.parse().map_err(|_| "invalid retention")?;
+                policy.daily = daily;
                 crate::admin::backup_policy(&info, policy)?;
             }
             Operation::Cloud(_)

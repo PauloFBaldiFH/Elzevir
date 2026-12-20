@@ -140,4 +140,21 @@ impl TrailReader for ElzevirStore {
             })
             .map_err(|error: rusqlite::Error| CatalogReadError(error.to_string()))
     }
+
+    fn name(&self, entity: AuditEntity, id: i64) -> Result<Option<String>, CatalogReadError> {
+        // One fixed statement per entity; every other entity has no name here.
+        let sql = match entity {
+            AuditEntity::Agent => "SELECT heading FROM agents WHERE id = ?1",
+            AuditEntity::Subject => "SELECT heading FROM subjects WHERE id = ?1",
+            AuditEntity::Vendor => "SELECT name FROM vendors WHERE id = ?1",
+            _ => return Ok(None),
+        };
+        self.readers()
+            .read(|c| {
+                c.prepare_cached(sql)?
+                    .query_row([id], |row| row.get(0))
+                    .optional()
+            })
+            .map_err(|error: rusqlite::Error| CatalogReadError(error.to_string()))
+    }
 }

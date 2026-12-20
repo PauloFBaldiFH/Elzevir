@@ -71,6 +71,59 @@ outside the service-writable tree. External configuration keeps its original
 in its own directory to support different volumes. Recovery checks a private
 copy of the journal before accepting the marker in the data.
 
+## The previous copy
+
+Every restore moves the database, index and settings it replaces into a
+private folder beside the institution, `.elzevir-restore-<scope>-<id>`,
+together with an independent image of the replaced database. That folder
+is the **previous copy** (pt-BR `cópia anterior`). It is the way back if
+the restored copy turns out to be the wrong one, and it holds patron data,
+so it must not stay without notice or without end (decision D8 of the v7.5
+audit, finding J3-02).
+
+1. **The restore says where it is.** The CLI's answer to `backup restore`
+   names the copy (`previous_copy`: identity, folder, creation time, the
+   end of its retention, size) and says whether the replaced database was
+   written after the backup was made
+   (`replaced_database_written_after_the_backup`): if so, what changed
+   since may remain only in the previous copy. A checkpoint also writes the
+   file, so the answer says "may", never "did". The panel's Restore page
+   shows the newest previous copy's folder and the date its retention ends.
+2. **Retention.** `previous_copy_days` in `operations.toml` (1 to 365,
+   default 30) is how long a copy is kept. `elzevir operations policy
+   --previous-copy-days N` sets it on a running institution; the panel's
+   backup policy form leaves it as it is. A full restore brings the
+   backup's own `operations.toml`, so the restored value applies from then.
+3. **Applying the retention.** The service account cannot reach the
+   copies, which sit in the administrator-controlled parent, so the
+   operator's tools apply the retention: each completed restore (CLI,
+   panel, managed service) removes the copies past retention, except the
+   one it has just made, and `elzevir backup remove-previous-copy
+   --expired --confirm-removal` does the same on request. A restore is
+   complete whether or not its retention succeeds; the CLI reports a
+   failure beside the result (`retention_error`), and the panel keeps
+   listing the copies.
+4. **Listing.** `elzevir backup previous-copies --data-dir DIR` lists every
+   previous copy of the institution, oldest first, with its folder,
+   creation time, end of retention, whether it has expired, and size. The
+   panel shows how many copies are past retention and the command that
+   removes them. A folder without a restore journal, such as an update's
+   cold backup, is not a previous copy and is neither listed nor removed.
+5. **Removal is explicit and recorded.** `elzevir backup
+   remove-previous-copy --data-dir DIR --id ID --confirm-removal` removes one
+   copy, with the original server configuration saved beside that
+   configuration. Without `--confirm-removal` it refuses and says the
+   removal cannot be undone. It refuses while a restore is pending, since
+   recovering it reads those files, and refuses an unknown identity. Each
+   removal, explicit or by retention, is written to the institution's audit
+   log as `operations.previous_copy_removed`, with the copy's identity,
+   creation time, size and cause (`confirmed`, or `retention` with its
+   days), and no patron data. While the institution is stopped the
+   operator's tool writes through the database's writer; while it runs,
+   the server records it through the administration channel. Where the
+   removal will be recorded is settled before any file goes, so an
+   institution that is starting or stopping refuses with nothing removed.
+
 ## Restore through the managed service
 
 The panel validates the file and any required legacy key before stopping the institution service
