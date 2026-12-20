@@ -83,6 +83,7 @@ mod home_carousel;
 mod host_choice;
 mod host_field;
 mod host_parts;
+mod hub_pages;
 mod hub_series;
 mod icons;
 mod import_cells;
@@ -2069,7 +2070,8 @@ fn admin_routes() -> Router<AppState> {
                 .layer(axum::extract::DefaultBodyLimit::max(1024)),
         )
         .merge(serial_routes())
-        .route("/equipe/admin", get(staff_bar::administration))
+        .route("/equipe/admin", get(hub_pages::administration))
+        .route(hub_pages::PATH, get(hub_pages::hub))
         .route("/equipe/admin/memory", get(staff::memory))
         .route(
             "/equipe/admin/calendario",
