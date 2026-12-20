@@ -1030,6 +1030,16 @@ holding branches, and withdrawal flag. Preview samples the inventory. Browse and
 full block export use the same filter over the entire inventory. Saving records the
 definition. Enter the branch ID again when reopening it.
 
+**Holdings by owning branch** and **Holdings by holding branch** open
+editable summaries over all Items in `inventory_v2`. Group by
+`home_branch_id` or `holding_branch_id`, respectively. Show each represented
+branch ID in ascending order with its Item count, distinct Instance count
+and distinct Work count. Include withdrawn Items. An empty inventory yields
+no groups. A shared Work or Instance counts once in each matching branch,
+so adding branch counts can overstate collection-wide distinct totals.
+Use the regular summary preview and full export permissions and limits.
+Neither starting definition needs a branch parameter or SQL permission.
+
 **Withdrawn items** requires SQL permission. Its preview lists one row per withdrawn
 item in the sample, ordered by item ID, with the instance and both branches. The
 withdrawal condition is part of the SQL and stays in the saved revision.
