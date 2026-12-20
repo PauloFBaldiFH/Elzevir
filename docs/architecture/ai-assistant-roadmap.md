@@ -1029,3 +1029,24 @@ The staff preview is the sole production caller of the interpreter.
 Its labels, URL builder, OPAC permission checks and search index retain
 their contracts. Never expose a host record number, resolve a title to
 an identity or infer a material type. No new lookup, storage or model call.
+
+### IA7k whole headings in guided search
+
+IA7j (#1308) reached main with all seven checks passing. Rechecked at
+`30a95e55a` with Main queued. Kept the shared translations and Studio
+with #1311, then incorporated its grouping changes at `0e4eaf477`.
+The screen registry in #1317 and panel in #241 use other paths.
+
+The [functional review](ai-assistant-functional-review.md) calls for
+preserving every condition and comparing the results with a manual
+query. Searching for the words of a short name can also match a longer
+name. [Explicit exact fields](../specs/catalog/guided-discovery.md#exact-names-subjects-and-publication-values-ia7k)
+give the operator a way to select one whole heading per field. Names,
+subjects and publication details use their existing public index keys.
+A heading alone cannot prove an authority identity.
+
+The staff preview is the only production consumer of the interpreter.
+The existing mode label and URL apply to each row, including exclusions.
+Keep the public field rules, scope and year bounds. Check the exact
+markers in the parser fuzz target as well as the public form. No new
+provider, query execution at preview time or saved context.
