@@ -67,7 +67,7 @@ pub(super) struct TemplateQuery {
     branch: Option<i64>,
 }
 
-async fn branches(state: &AppState) -> Result<Vec<(i64, String)>, StatusCode> {
+pub(super) async fn branches(state: &AppState) -> Result<Vec<(i64, String)>, StatusCode> {
     let catalog = Arc::clone(&state.inner.opac.catalog);
     tokio::task::spawn_blocking(move || {
         catalog.codes().map(|codes| {

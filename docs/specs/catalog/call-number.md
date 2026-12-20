@@ -1,5 +1,7 @@
 # Suggested call number
 
+See the [call number roadmap](../../architecture/call-number-roadmap.md) for proposed extensions and contributor handoff.
+
 > Status: legacy suggestion and configurable profiles, task 2.16. Basis: [items](items.md), [complete BIBFRAME](complete-bibframe.md), item 10 (Cutter is the item part of the call number, outside the ontology classes), and doc 04 (Palotina: DDC and PHA table). Task criterion: **the field suggests the author's Cutter from the configured table. The cataloger confirms or changes it**.
 
 ## 1. Legacy behavior (no profiles)

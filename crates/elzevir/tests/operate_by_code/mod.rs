@@ -69,9 +69,8 @@ fn the_header_announces_no_idle_shortcut_and_takes_the_focus_at_home() {
     // No shortcut is announced for a scope that does not exist yet (item 19).
     assert!(
         bar.contains("Checkin · Alt+D")
-            && bar.contains("Renewal · coming soon")
+            && bar.contains("Renewal · Alt+R")
             && bar.contains("Authorities · coming soon")
-            && !bar.contains("Alt+R")
             && !bar.contains("Alt+A")
             && !bar.contains("Alt+L")
             && !bar.contains("autofocus"),
@@ -83,5 +82,50 @@ fn the_header_announces_no_idle_shortcut_and_takes_the_focus_at_home() {
         home.contains(r#"id="bar-query" value="" autofocus"#),
         "{home}"
     );
+    drop(server);
+}
+
+/// The Renewal scope, once announced only as "coming soon", opens the renewal desk with the
+/// code filled in and the focus after it; renewing needs `Enter` there, and an account
+/// without circulation is refused at both steps (interface §22 items 2 and 3; W1-6).
+#[test]
+fn the_renewal_scope_opens_its_desk_with_the_code() {
+    let data = tempfile::tempdir().unwrap();
+    library(data.path());
+    let (server, address) = start(data.path());
+    let cir = sign_in(address, "cir");
+    let sent = request(
+        address,
+        "GET",
+        "/equipe/busca?escopo=renovacao&q=0001",
+        &cir,
+        "",
+    );
+    assert!(
+        sent.starts_with("HTTP/1.0 303 ")
+            && sent.contains("location: /equipe/circulacao/renovacao?codigo=0001"),
+        "{sent}"
+    );
+    let desk = request(
+        address,
+        "GET",
+        "/equipe/circulacao/renovacao?codigo=0001",
+        &cir,
+        "",
+    );
+    assert_status(&desk, 200);
+    assert!(
+        desk.contains(
+            r#"name="barcode" maxlength="64" autocomplete="off" value="0001" autofocus data-scan"#
+        ) && desk.contains(r#"value="renovacao" data-shortcut="r""#),
+        "{desk}"
+    );
+    let lei = sign_in(address, "lei");
+    for refused in [
+        "/equipe/busca?escopo=renovacao&q=0001",
+        "/equipe/circulacao/renovacao",
+    ] {
+        assert_status(&request(address, "GET", refused, &lei, ""), 403);
+    }
     drop(server);
 }

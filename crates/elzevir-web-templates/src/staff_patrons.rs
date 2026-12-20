@@ -345,6 +345,22 @@ pub struct StaffCheckin<'a> {
     pub barcode: &'a str,
 }
 
+/// The renewal desk: renew by scanning (docs/specs/circulation/renewal.md, items 10 to 14).
+#[derive(Template)]
+#[template(path = "staff_renewal.html")]
+pub struct StaffRenewal<'a> {
+    /// Interface texts.
+    pub t: &'a I18n,
+    /// Anti-forgery token of the session.
+    pub csrf: &'a str,
+    /// What the last reading did.
+    pub notices: Vec<Notice>,
+    /// The status page of an Item that is not on loan, which the desk links to.
+    pub look_up: Option<String>,
+    /// Barcode to prefill, when the staff header sent one (interface §22 item 2).
+    pub barcode: &'a str,
+}
+
 /// The patron categories.
 #[derive(Template)]
 #[template(path = "staff_patron_categories.html")]
