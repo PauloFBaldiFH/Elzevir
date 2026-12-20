@@ -21,7 +21,7 @@ No database migration in any of them (ask the coordinator first if one seems nee
 - (W1-20 PR 1) spec item 10 updated; store test `an_exact_card_number_or_cpf_wins_over_part_of_another_patrons_name`
   (fails on main, passes now); `SEARCH` split into `SEARCH_EXACT` and `SEARCH_NAMES`; bench
   `patron_search` (card, former card, CPF: 5 to 6 us p50 at 1k, 20k and 100k patrons; rare name
-  0.5 ms, 9.6 ms, 122 ms, left for W2-08); ignored measurement `p3_measure_staff_pages`.
+  0.5 ms, 9.6 ms, 122 ms, left for W2-08); ignored measurement `p3_measure_staff_pages` (own file, `patrons.rs` would pass 3,000 lines).
 
 ## Next
 
@@ -43,5 +43,5 @@ No database migration in any of them (ask the coordinator first if one seems nee
 export CARGO_PROFILE_DEV_DEBUG=0 CARGO_INCREMENTAL=0
 cargo nextest run -p elzevir-store --test patrons
 cargo bench -p elzevir-store --bench patron_search
-cargo test --release -p elzevir --test patrons p3_measure_staff_pages -- --ignored --nocapture
+cargo test --release -p elzevir --test patron_search_measure -- --ignored --nocapture
 ```
