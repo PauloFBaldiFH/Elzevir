@@ -374,6 +374,15 @@ staff-login-submit = Entrar
 staff-login-welcome = Boas-vindas à área da equipe
 staff-login-welcome-lead = Entre para catalogar, emprestar e cuidar do acervo.
 staff-login-invalid = Usuário ou senha inválidos.
+staff-login-waiting = Muitas tentativas recusadas para este usuário a partir deste computador ou desta rede; por isso a senha não foi conferida.
+staff-login-wait-seconds = { $seconds ->
+    [one] Aguarde 1 segundo antes de tentar de novo.
+   *[other] Aguarde { $seconds } segundos antes de tentar de novo.
+}
+staff-login-wait-minutes = { $minutes ->
+    [one] Aguarde 1 minuto antes de tentar de novo.
+   *[other] Aguarde { $minutes } minutos antes de tentar de novo.
+}
 staff-login-not-staff = Esta conta precisa de acesso à área da equipe.
 staff-login-unavailable = A área da equipe está temporariamente indisponível.
 staff-home-title = Área da equipe

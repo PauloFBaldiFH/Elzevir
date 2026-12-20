@@ -185,6 +185,7 @@ mod sru;
 mod staff;
 mod staff_bar;
 mod staff_profiles;
+mod staff_sign_in;
 mod subscription_order_lines;
 mod suggesting;
 mod suggestion_cost;
@@ -445,6 +446,8 @@ pub struct AppState {
     /// Subscriptions' routing lists (routing-lists.md, items 1 to 10).
     routing_lists: Option<Arc<dyn elzevir_app::routing_lists::RoutingLists>>,
     staff_profiles: Option<Arc<dyn elzevir_app::staff_profiles::StaffProfiles>>,
+    /// Where refused staff sign-ins are recorded (staff-profiles.md, item 25).
+    sign_in_journal: Option<Arc<dyn elzevir_app::staff::SignInJournal>>,
     pending: Option<Arc<dyn elzevir_app::pending::PendingReader>>,
     accounts: Option<Arc<dyn elzevir_app::patron_account::PatronAccounts>>,
     details: Option<Arc<dyn elzevir_app::patron_details::DetailRequests>>,
@@ -471,6 +474,8 @@ struct Inner {
     /// How many searches count their facets at once (see [`AppState::search_slot`]).
     search_slots: Arc<tokio::sync::Semaphore>,
     attempts: patron_login::Attempts,
+    /// Refused staff sign-ins and their waits (staff-profiles.md, items 21 to 26).
+    staff_sign_ins: staff_sign_in::SignInGuard,
     i18n: I18n,
     /// The home carousel's titles, kept until the index commits
     /// (docs/specs/opac/cover-carousel.md, item 4).
@@ -569,6 +574,7 @@ impl AppState {
             serial_alerts: None,
             routing_lists: None,
             staff_profiles: None,
+            sign_in_journal: None,
             pending: None,
             accounts: None,
             details: None,
@@ -593,6 +599,7 @@ impl AppState {
                     std::thread::available_parallelism().map_or(1, std::num::NonZeroUsize::get),
                 ))),
                 attempts: patron_login::Attempts::default(),
+                staff_sign_ins: staff_sign_in::SignInGuard::default(),
                 i18n,
                 carousel: elzevir_app::carousel::Carousel::new(&config.cover_links),
                 config,
@@ -1063,6 +1070,17 @@ impl AppState {
         profiles: Arc<dyn elzevir_app::staff_profiles::StaffProfiles>,
     ) -> Self {
         self.staff_profiles = Some(profiles);
+        self
+    }
+
+    /// Connects the record of refused staff sign-ins (docs/specs/operations/staff-profiles.md,
+    /// item 25). Without it the sign-in still counts and waits, and records nothing.
+    #[must_use]
+    pub fn with_sign_in_journal(
+        mut self,
+        journal: Arc<dyn elzevir_app::staff::SignInJournal>,
+    ) -> Self {
+        self.sign_in_journal = Some(journal);
         self
     }
 

@@ -22,14 +22,14 @@
   <p class="welcome-lead">{{ t.get("staff-login-welcome-lead") }}</p>
 {% let sign_in = t.site_blocks().staff_sign_in %}{% for html in sign_in %}<div class="content-body site-block sign-in-block">{{ html|safe }}</div>{% endfor %}
 {% if let Some(key) = error %}
-<p class="error" role="alert">{{ t.get(key) }}</p>
+<p class="error" role="alert">{{ t.get(key) }}{% if let Some(wait) = wait %} {{ wait }}{% endif %}</p>
 {% endif %}
 <form class="login" action="/equipe/login" method="post" aria-label="{{ t.get("staff-login-title") }}">
   <input type="hidden" name="csrf" value="{{ csrf }}">
   <label for="login">{{ t.get("staff-login-user") }}</label>
-  <input id="login" name="login" autocomplete="username" required value="{{ login }}">
+  <input id="login" name="login" autocomplete="username" required value="{{ login }}"{% if login.is_empty() %} autofocus{% endif %}>
   <label for="password">{{ t.get("staff-login-password") }}</label>
-  <input id="password" name="password" type="password" autocomplete="current-password" required>
+  <input id="password" name="password" type="password" autocomplete="current-password" required{% if !login.is_empty() %} autofocus{% endif %}>
   <button type="submit">{{ t.get("staff-login-submit") }}</button>
 </form>
 </section>

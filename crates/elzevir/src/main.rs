@@ -986,6 +986,7 @@ fn web_app(
         .with_serial_settings(Arc::clone(store) as _)
         .with_subscriptions(Arc::clone(store), subscriptions)
         .with_staff_profiles(Arc::clone(store) as _)
+        .with_sign_in_journal(Arc::clone(store) as _)
         .with_pending(Arc::clone(store) as _)
         .with_patron_accounts(Arc::clone(store) as _)
         .with_detail_requests(Arc::clone(store) as _)
