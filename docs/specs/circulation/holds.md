@@ -51,6 +51,20 @@
 24. Koha sends the patron an e-mail (`HOLD_CANCELLATION`) when a hold is cancelled with a reason and the library made that letter, which Koha does not install. The Elzevir sends none (section 6).
 25. **Ended holds on the patron record** (Koha: `members/holdshistory.pl`, `IntranetReadingHistoryHolds` on by default). The holds part of the patron record links to `/equipe/leitores/{id}/reservas/historico`, which needs the circulation permission and is logged as an opening of the record (`patrons.view`). It lists the patron's ended holds, the latest first: title, Item barcode when there was one, pickup branch, day placed, when it ended, whether it was filled or cancelled, and the cancellation reason as it was named. It shows the latest 500 and says how many there are in all. Only ended holds kept with the patron appear: a patron who keeps no reading history has none (item 23), and anonymizing a patron takes the patron off them ([LGPD](lgpd.md)). Koha's page also lists the current holds, which the record already shows.
 
+### Waiting for pickup (`W1-16` of the evolution roadmap)
+
+26. **The list** (Koha: `circ/waitingreserves.pl`). For staff with the holds permission, the count "holds waiting" on the Circulation card of the staff home links to `/equipe/circulacao/aguardando`. It lists every hold set aside and waiting at its pickup branch (item 12; in transit is not waiting), in three groups, in this order:
+    1. **due today**: the last day for pickup (item 15) is today in the library time zone. A closed day changes nothing: the last day was counted without skipping closed days (`ExcludeHolidaysFromMaxPickUpDelay` off), and the expiry run (item 18) does not skip them either (`ExpireReservesOnHolidays` on);
+    2. **waiting**: the last day is after today, or not recorded (a hold brought from Koha may lack it; Koha's tab of expired holds never lists such a hold);
+    3. **past the pickup day, to collect**: the last day is before today (Koha's "Holds waiting past their expiration date" tab, where `today > expirationdate`). Without `expire_waiting` these stay until the staff act. With it, the hourly run cancels them, so the group holds only those of the hour since the last run.
+
+    Koha shows the first two groups as one tab; Elzevir separates the holds whose last day is today, because those are the ones the desk should call about first.
+27. **A row** gives the patron (surname and first name, linked to the record, whose opening the record logs as before), the title, the Item's barcode, the pickup branch, the day it started waiting and the last day. On the record, the hold is cancelled with or without a reason (items 21 and 22): that is the row's action in this version. Within a group, rows follow the last day, then the day it started waiting (Koha's order), the pickup branch and the hold.
+28. **Counts and pages.** The page says how many holds each group has and the total. Without a branch chosen, the total is the home count, since both count the same holds. The list shows 50 rows to a page, the groups continuing from one page to the next, with the previous and next pages. A page past the end goes to the last one. On the home, the count's link sits on the Circulation card beside the card's own link to the check-in desk.
+29. **Branch.** The staff can keep one pickup branch. Koha starts from the branch the staff member signed in at; Elzevir sessions have no branch, so the list starts with every branch, as the pull list does ([holds to pull](holds-to-pull.md), item 6). A hold waiting at another branch than the desk's is listed with its pickup branch, and leaves the list when the desk's branch is chosen.
+30. **Permission and log.** The list needs the holds permission (Koha asks `circulate_remaining_permissions`; Elzevir asks the permission that places and cancels holds, since the list exists to act on them). It names patrons, so opening it is logged before the page leaves the server, as one `patrons.view_waiting_holds` entry with the branch and the patrons on the page. The entry shows in the History of each of those patrons. The list is read when it opens: a hold cancelled or picked up after the home counted it is not on it, and the page's total says so by being smaller.
+31. **Later** (`W2-22`): notifying again, extending the pickup period, acting on several holds at once, collecting by reading the barcode, and a fourth group for holds the patron asked to cancel (`waiting_hold_cancellation`, stored without effect today; [rules](rules.md), item 18).
+
 ## 2. Origin in Koha
 
 - `Koha::REST::V1::Holds::add`, `Koha::Patron::can_place_holds`.
@@ -59,6 +73,7 @@
 - `Koha::Hold::cancel` (`cancellation_reason`), `reserve/request.pl` (`cancellation-reason`), authorised values `HOLD_CANCELLATION`, `members/holdshistory.pl`.
 - `C4::Reserves::CancelExpiredReserves`, `Koha::Hold::cancel`.
 - `Koha::Hold::suspend_hold`, `Koha::Hold::resume`, `C4::Reserves::AutoUnsuspendReserves` (`misc/cronjobs/holds/auto_unsuspend_holds.pl`), `C4::Reserves::_Findgroupreserve`, `Koha::Item::current_holds`, `C4::Reserves::MoveReserve`.
+- `circ/waitingreserves.pl` (items 26 to 30).
 - `C4::Reserves::CheckReserves`, `ModReserveAffect`, `C4::Circulation::AddReturn`; `Koha::Hold::set_waiting`, `set_transfer`, `revert_found`; `circ/returns.pl`.
 - Tests: `reference/koha/t/db_dependent/Reserves.t`, `Holds.t`.
 

@@ -198,6 +198,7 @@ mod transfers;
 mod vendor_contracts;
 mod vendor_purchasing;
 mod vendors;
+mod waiting_holds;
 
 use elzevir_domain::call_number::AuthorTable;
 use std::sync::Arc;

@@ -26,6 +26,8 @@ A hold placed on an Instance whose Item stands on the shelf waits until someone 
 7. **Screen.** The page is at `/equipe/circulacao/separar`, with the circulation permission, and in the drawer under the circulation tools. The patron's name links to the patron's record, which logs its opening ([patrons](patrons.md)). The page does not log the list, which shows only the first patron of each row, like the check-in screen shows the hold's patron to the staff.
 8. **Printing.** The page prints the filter, the date, the rows and their Items, without the bar, the filter form or the links' colours, with each row kept on one page when it fits.
 
+9. **The other list.** Holds already set aside and waiting at their pickup branch are on a list of their own ([holds](holds.md), items 26 to 31), which the home's count of waiting holds opens. This list looks only at holds still in the queue.
+
 ## 2. Edge cases
 
 1. A hold asking for one Item that is on loan, while another Item of the Instance stands on the shelf: no row for that hold alone, because only the asked Item fills it (Koha's test `get_items_that_can_fill`, "Item level hold can only be filled by the specific item").

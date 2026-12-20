@@ -108,6 +108,7 @@ mod staff_subscription_history;
 mod staff_subscription_renew;
 mod staff_transfers;
 mod staff_vendors;
+mod staff_waiting_holds;
 
 pub use advanced_panel::{
     AdvancedPanel, KeptFilter, PanelChoice, PanelGroup, PanelOption, PanelRow, PanelSaving,
@@ -308,6 +309,7 @@ pub use staff_vendors::{
     StaffPaymentMethods, StaffVendor, StaffVendorContracts, StaffVendors, VendorContracts,
     VendorCurrency, VendorForm, VendorRow, VendorSubscriptions,
 };
+pub use staff_waiting_holds::{StaffWaitingHolds, WaitingGroupView, WaitingRowView};
 
 use std::sync::RwLock;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -1112,6 +1114,18 @@ pub struct StaffHome<'a> {
     pub pending: Vec<PendingChip>,
 }
 
+impl StaffHome<'_> {
+    /// Whether a count on the card of `module` opens a worklist of its own. A card that
+    /// is a link then becomes a card holding links, since a link cannot hold another
+    /// (docs/specs/circulation/holds.md, item 26).
+    #[must_use]
+    pub fn links_on(&self, module: &str) -> bool {
+        self.pending
+            .iter()
+            .any(|chip| chip.module == module && chip.href.is_some())
+    }
+}
+
 /// One count of pending work on a module card (interface spec, §22 item 14).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PendingChip {
@@ -1194,6 +1208,7 @@ mod tests {
             include_str!("../templates/staff_patron_guarantors.html"),
             include_str!("../templates/staff_circulation_rules.html"),
             include_str!("../templates/staff_koha_switch.html"),
+            include_str!("../templates/staff_waiting_holds.html"),
             include_str!("../templates/staff_notice_rules.html"),
             include_str!("../templates/staff_print_notices.html"),
             include_str!("../templates/staff_calendar.html"),
