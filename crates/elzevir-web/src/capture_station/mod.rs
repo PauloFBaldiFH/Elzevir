@@ -142,6 +142,12 @@ fn source(t: &I18n, v: &serde_json::Value) -> String {
     })
 }
 
+/// Whether the capture review page answers: a capture writer is connected. The page then
+/// shows only the operator's own pending captures, so any signed-in staff member may open it.
+pub(crate) fn reviews_captures(state: &AppState, _: &crate::session::ActiveSession) -> bool {
+    state.capture_writer.is_some()
+}
+
 async fn page(
     State(s): State<AppState>,
     headers: HeaderMap,
