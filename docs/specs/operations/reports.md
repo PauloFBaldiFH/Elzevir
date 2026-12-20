@@ -914,8 +914,20 @@ notice for additional groups. Returning to Rows clears grouping in the
 same undo step. Omit `group_by` without keys. Keep the original field name
 for one key and use an ordered array for several keys.
 
-For block conversion use `COUNT(field)` or `COUNT(DISTINCT field)` uniformly.
-Ungrouped counts have no ordering. Grouped projections start with bare
+For holdings, **Sum**, **Average**, **Minimum** and **Maximum** apply to
+Item and withdrawn Item counts per Work or Instance, and Instance counts
+per Work. Keep selected quantities or select the first available quantity
+if none were selected. Undo restores the previous projection. Identifiers,
+flags and positions can group results but cannot be measured this way.
+Count zero holdings as zero. Ignore NULL operands. For an empty selection,
+return NULL for each numeric measure without grouping and no grouped rows.
+Average divides the sum by the number of non-NULL observations across all
+pages. Refuse integer sum overflow. A full calculation and its downloads
+use the same source grain, filters and limits as full counts.
+
+Use one operation throughout the projection. Blocks support `COUNT(field)`,
+`COUNT(DISTINCT field)` and, on quantities, `SUM`, `AVG`, `MIN` and `MAX`.
+Ungrouped summaries have no ordering. Grouped projections start with bare
 fields that must match GROUP BY and ascending ORDER BY in order and length.
 Aliases, mixed measures, `COUNT(*)` and HAVING stay in SQL.
 Saving, revision transfer and
