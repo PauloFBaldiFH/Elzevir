@@ -109,9 +109,8 @@ pub fn may_be(known: Known<'_>, registration: &SelfRegistration) -> bool {
 /// Koha: `Koha::Patrons::check_for_existing_matches`
 #[must_use]
 pub fn same_person(on_file: Known<'_>, typed: Known<'_>) -> bool {
-    let same = |on_file: &str, typed: &str| {
-        on_file.trim().to_lowercase() == typed.trim().to_lowercase()
-    };
+    let same =
+        |on_file: &str, typed: &str| on_file.trim().to_lowercase() == typed.trim().to_lowercase();
     let first_name = match (on_file.first_name, typed.first_name) {
         (Some(name), Some(typed)) => name.trim().is_empty() || same(name, typed),
         _ => true,

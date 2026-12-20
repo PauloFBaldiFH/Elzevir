@@ -312,8 +312,8 @@ async fn form_page_with(
         (refused, _) => refused,
     };
     // A new patron's form creates the first category in place (item 18b).
-    let first_category = (categories.is_empty() && page.action == NEW)
-        .then_some(extras.first_category);
+    let first_category =
+        (categories.is_empty() && page.action == NEW).then_some(extras.first_category);
     let extra_fields = extra_inputs(fields, &categories, &page.values);
     let mut response = render(&StaffPatronForm {
         extra_fields,
