@@ -108,6 +108,20 @@ before retrying and never infers a local file from a completed job.
 An earlier account, a missing receipt or a generic legacy cloud job grants
 no recovery action.
 
+The WebDAV recovery folder picker (F2) selects an existing directory on
+the panel host. Reopen the current draft if present. Enter or Go to reads
+the directory off the input thread. Enable Use this folder only after that
+exact absolute path has been listed. New edits invalidate the listing.
+Accept a single path with spaces and Unicode, including an absolute path
+in double quotes. Reject multiline input and paths over 512 characters
+without reusing an earlier value or a truncated prefix. Explain what to do
+in both languages from 80×18. Esc returns to the unchanged form.
+
+Choosing a folder returns to review without starting a transfer or creating
+a directory. The worker still checks the receipt, destination and output
+file when the operator confirms. A successful listing does not guarantee
+write access. The separate export flow can still create a missing folder.
+
 On Linux where the filesystem and process support publishing an unnamed
 file, a killed worker leaves no partial download. On Windows, receive into
 an exclusive delete-on-close file in the chosen directory. Terminating the
