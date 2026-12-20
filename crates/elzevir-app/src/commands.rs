@@ -70,6 +70,9 @@ pub enum WriteCommand {
     /// place; the files have moved and the audit row, written in the database put back,
     /// says which copy and where the replaced state was saved.
     PreviousCopyPutBack(Box<crate::previous_copy::PreviousCopyPutBack>),
+    /// `operations.restore_leftovers_removed`: the operator removed the folders that
+    /// interrupted restores left beside the institution.
+    RestoreLeftoversRemoved(Box<crate::previous_copy::RestoreLeftoversRemoval>),
     /// Reviewed circulation import submitted by a private batch owner.
     #[serde(skip)]
     ImportMovements(Box<crate::import::movements::Command>),
@@ -329,6 +332,8 @@ pub enum WriteOutput {
     PreviousCopyRemovalRecorded,
     /// The return to a previous copy is in the audit log.
     PreviousCopyPutBackRecorded,
+    /// The removal of restore leftovers is in the audit log.
+    RestoreLeftoversRemovalRecorded,
     /// A staff account was created.
     StaffCreated(StaffId),
     /// A catalog command succeeded.
@@ -765,6 +770,7 @@ impl WriteCommand {
             Self::KohaSwitchReported(_) => "koha.switch_reported",
             Self::PreviousCopyRemoved(_) => "operations.previous_copy_removed",
             Self::PreviousCopyPutBack(_) => "operations.previous_copy_put_back",
+            Self::RestoreLeftoversRemoved(_) => "operations.restore_leftovers_removed",
             Self::ImportPatrons(_) => "patrons.import",
             Self::SelectCapture(_) => "ai.select_capture",
             Self::CaptureUsage(_, event) => event.kind(),
@@ -844,6 +850,10 @@ impl WriteCommand {
     /// (docs/specs/operations/staff-profiles.md, items 10 and 11). Checked where a person's
     /// request becomes a command, and again by the writer.
     #[must_use]
+    #[expect(
+        clippy::too_many_lines,
+        reason = "the permission table, one arm per family"
+    )]
     pub const fn permission(&self) -> Permission {
         match self {
             // Koha: `circulate_remaining_permissions` for the desk, which here also marks
@@ -983,6 +993,7 @@ impl WriteCommand {
             | Self::KohaSwitchReported(_)
             | Self::PreviousCopyRemoved(_)
             | Self::PreviousCopyPutBack(_)
+            | Self::RestoreLeftoversRemoved(_)
             | Self::Board(_)
             | Self::Appearance(_)
             | Self::SelectCapture(_)
