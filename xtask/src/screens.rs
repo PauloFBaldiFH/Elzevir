@@ -344,7 +344,12 @@ fn key(value: &Value, index: usize) -> Result<Key, String> {
 }
 
 /// A key of one screen, checked against the screens and the header's keys.
-fn screen_key(value: &Value, index: usize, screens: &[Screen], header: &[Key]) -> Result<ScreenKey, String> {
+fn screen_key(
+    value: &Value,
+    index: usize,
+    screens: &[Screen],
+    header: &[Key],
+) -> Result<ScreenKey, String> {
     let at = format!("screen_keys[{index}]");
     let screen = text(value, "screen", &at)?;
     if !screens.iter().any(|declared| declared.route == screen) {
@@ -361,7 +366,8 @@ fn screen_key(value: &Value, index: usize, screens: &[Screen], header: &[Key]) -
     let header_key = keys == "/"
         || keys == "?"
         || header.iter().any(|key| key.keys == keys)
-        || alt_letter.is_some_and(|letter| !RESERVED_SHORTCUTS.contains(&letter.to_ascii_lowercase()));
+        || alt_letter
+            .is_some_and(|letter| !RESERVED_SHORTCUTS.contains(&letter.to_ascii_lowercase()));
     if header_key {
         return Err(format!(
             "{JSON}: {at}: {keys:?} belongs to the header, or to a scope, on every screen"
@@ -708,7 +714,10 @@ mod tests {
             )
         };
         let a = |keys: &str| key("/equipe/a", keys);
-        assert_eq!(with(&[a("M"), a("F2 / E"), a("Alt+Z"), a("Ctrl+D")].join(",")), Ok(4));
+        assert_eq!(
+            with(&[a("M"), a("F2 / E"), a("Alt+Z"), a("Ctrl+D")].join(",")),
+            Ok(4)
+        );
         // Another screen, the header's own keys, a scope's letter, or the same key twice.
         for refused in [
             key("/equipe/b", "M"),

@@ -442,7 +442,9 @@ fn with_header(
         + after_query.find(SHORT_HEADER_CLOSE)?
         + SHORT_HEADER_CLOSE.len();
     let pairs: Vec<(String, String)> = serde_urlencoded::from_str(&unescaped(query)).ok()?;
-    let header = header_of(state, session, &pairs, Some(path)).render().ok()?;
+    let header = header_of(state, session, &pairs, Some(path))
+        .render()
+        .ok()?;
     let mut drawn = String::with_capacity(page.len() + header.len());
     drawn.push_str(page.get(..start)?);
     drawn.push_str(&header);

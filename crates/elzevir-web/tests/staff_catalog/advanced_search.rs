@@ -258,18 +258,17 @@ async fn the_header_bar_is_row_one_and_carries_the_rest_of_the_search() {
         .await,
     )
     .await;
-    let bar = body(
-        send(
-            &app,
-            get(
-                "/equipe/barra?escopo=acervo&q=machado&in=author&q2=contos&op2=or&f=language%3Apor",
-                Some(&session),
-                None,
-            ),
-        )
-        .await,
-    )
-    .await;
+    // The page's own request for its header names the page, for its keys (§13).
+    let mut asked = get(
+        "/equipe/barra?escopo=acervo&q=machado&in=author&q2=contos&op2=or&f=language%3Apor",
+        Some(&session),
+        None,
+    );
+    asked.headers_mut().insert(
+        "hx-current-url",
+        "http://localhost/equipe/acervo?q=machado".parse().unwrap(),
+    );
+    let bar = body(send(&app, asked).await).await;
     // The page carries the header with the search shown (interface §22 item 15).
     assert!(page.contains(&bar));
     assert!(!page.contains("hx-get=\"/equipe/barra"));
