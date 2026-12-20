@@ -214,6 +214,11 @@ fn screen<'a>(
         period,
         funds: None,
         source_version,
+        group_label: blocks
+            .as_ref()
+            .and_then(|d| d.group_by)
+            .filter(|field| fields.contains(field))
+            .map(|field| source.dictionary_entry(field).1),
         count_label: blocks.and_then(|d| d.count).map(|count| match count {
             ColumnCount::Present => "studio-output-present",
             ColumnCount::Distinct => "studio-output-distinct",
@@ -485,6 +490,7 @@ fn convert(
                     ConversionError::Limit => "studio-convert-limit",
                     ConversionError::Columns => "studio-convert-columns",
                     ConversionError::Aggregation => "studio-convert-aggregation",
+                    ConversionError::Grouping => "studio-convert-grouping",
                     ConversionError::Source => "studio-convert-source",
                     ConversionError::Filter => "studio-convert-filter",
                     ConversionError::Parameter => "studio-convert-parameter",
