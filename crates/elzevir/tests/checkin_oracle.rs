@@ -233,7 +233,7 @@ fn renew(library: &Library, barcode: &str, at: &str) -> Result<(Zoned, u32), Ren
 fn renewal_error(refusal: &RenewRefusal) -> &'static str {
     match refusal {
         RenewRefusal::Refused(RenewalRefusal::TooSoon { .. }) => "too_soon",
-        RenewRefusal::Refused(RenewalRefusal::TooMany) => "too_many",
+        RenewRefusal::Refused(RenewalRefusal::TooMany { .. }) => "too_many",
         RenewRefusal::Refused(RenewalRefusal::Overdue) => "overdue",
         RenewRefusal::Refused(RenewalRefusal::OnSite) => "onsite_checkout",
         RenewRefusal::Refused(RenewalRefusal::TooMuchOwing { .. }) => "too_much_owing",
