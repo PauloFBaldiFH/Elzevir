@@ -59,12 +59,9 @@ fn scan(
     let mut layouts_left = 4096_usize;
     let projecting = selection.is_some();
     let mut trailer = false;
-    loop {
-        // The inventory and the projection accept the same closed list of session
-        // lines, so a standard `mysqldump` file needs no edit before either (F1-01).
-        let Some(next) = lex.snapshot_head()? else {
-            break;
-        };
+    // The inventory and the projection accept the same closed list of session
+    // lines, so a standard `mysqldump` file needs no edit before either (F1-01).
+    while let Some(next) = lex.snapshot_head()? {
         if next == b'/' {
             snapshot::directive(&mut lex, &mut trailer)?;
             continue;
