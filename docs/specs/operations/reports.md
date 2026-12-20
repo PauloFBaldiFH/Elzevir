@@ -404,7 +404,8 @@ nonzero withdrawal code to 1, including imported codes, so filters, charts
 and exports use the same flag. The sample contains
 at most the first 1,000 items in ID order. The page reports when the collection
 extends beyond the sample. A run returns up to 100 rows and indicates
-truncation. Aggregates count only the sample.
+truncation. Preview aggregates count only the sample. Count blocks also offer
+a separate full collection action with no partial totals.
 
 The **Item bibliographic relationships** template starts a version 2 block draft.
 Its `inventory_v2` source adds a required `work_id` and a nullable `hub_id`

@@ -3,7 +3,8 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use super::{Cell, ColumnCount, Definition, InventorySource, Preview, PreviewError};
+use super::catalog::{ColumnCount, InventorySource};
+use super::studio::{Cell, Definition, Preview, PreviewError};
 use crate::reports::ReportReader;
 
 const GROUP_LIMIT: usize = 100;
@@ -17,7 +18,7 @@ enum Value {
     Text(String),
 }
 
-fn value(cell: &Option<Cell>) -> Result<Option<Value>, PreviewError> {
+fn value(cell: Option<&Cell>) -> Result<Option<Value>, PreviewError> {
     Ok(match cell {
         None => None,
         Some(Cell::Integer(n)) => Some(Value::Integer(*n)),
@@ -87,7 +88,7 @@ impl Summary {
         let key = self
             .keys
             .iter()
-            .map(|&i| value(row.get(i).ok_or(PreviewError::Unavailable)?))
+            .map(|&i| value(row.get(i).ok_or(PreviewError::Unavailable)?.as_ref()))
             .collect::<Result<Vec<_>, _>>()?;
         let full = self.groups.len() >= GROUP_LIMIT;
         let measures = match self.groups.entry(key) {
@@ -95,13 +96,13 @@ impl Summary {
             std::collections::btree_map::Entry::Vacant(entry) if !full => {
                 entry.insert(vec![Measure::default(); self.distinct.len()])
             }
-            _ => return Err(PreviewError::Refused),
+            std::collections::btree_map::Entry::Vacant(_) => return Err(PreviewError::Refused),
         };
-        for (i, measure) in measures.iter_mut().enumerate() {
-            let Some(item) = value(row.get(i).ok_or(PreviewError::Unavailable)?)? else {
+        for (i, (measure, distinct)) in measures.iter_mut().zip(&self.distinct).enumerate() {
+            let Some(item) = value(row.get(i).ok_or(PreviewError::Unavailable)?.as_ref())? else {
                 continue;
             };
-            if self.distinct[i] {
+            if *distinct {
                 if !measure.seen.insert(item) {
                     continue;
                 }
@@ -167,6 +168,50 @@ impl Definition {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn empty_selection_and_null_keys_follow_sqlite_counts() {
+        let mut detail =
+            Definition::try_from_sql("SELECT COUNT(item_id) FROM inventory_v2").unwrap();
+        let empty = Summary::new(&mut detail).unwrap().finish();
+        assert_eq!(empty.rows, [vec![Some(Cell::Integer(0))]]);
+        let mut grouped = Definition::try_from_sql("SELECT hub_id, COUNT(hub_id), COUNT(item_id) FROM inventory_v2 GROUP BY hub_id ORDER BY hub_id").unwrap();
+        assert!(
+            Summary::new(&mut grouped.clone())
+                .unwrap()
+                .finish()
+                .rows
+                .is_empty()
+        );
+        let mut counts = Summary::new(&mut grouped).unwrap();
+        let n = |i| Some(Cell::Integer(i));
+        counts.push(&[n(40), n(1)]).unwrap();
+        counts.push(&[None, n(2)]).unwrap();
+        counts.push(&[None, n(3)]).unwrap();
+        let result = counts.finish();
+        assert_eq!(result.sampled, 3);
+        assert_eq!(
+            result.rows,
+            [vec![None, n(0), n(2)], vec![n(40), n(1), n(1)]]
+        );
+    }
+
+    #[test]
+    fn only_a_complete_single_field_row_key_can_skip_deduplication() {
+        let mut detail =
+            Definition::try_from_sql("SELECT COUNT(DISTINCT item_id) FROM inventory_v2").unwrap();
+        let mut counts = Summary::new(&mut detail).unwrap();
+        counts.remaining = 0;
+        counts.push(&[Some(Cell::Integer(1))]).unwrap();
+        let mut links =
+            Definition::try_from_sql("SELECT COUNT(DISTINCT work_id) FROM work_subjects_v1")
+                .unwrap();
+        let mut counts = Summary::new(&mut links).unwrap();
+        for _ in 0..2 {
+            counts.push(&[Some(Cell::Integer(1))]).unwrap();
+        }
+        assert_eq!(counts.finish().rows, [vec![Some(Cell::Integer(1))]]);
+    }
 
     #[test]
     fn groups_share_a_distinct_budget_but_never_share_values() {
