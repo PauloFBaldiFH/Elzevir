@@ -61,6 +61,8 @@ pub struct ProfileForm {
     pub scheme: String,
     /// Area for advisory shelf checks.
     pub shelf: &'static str,
+    /// How the profile displays a local table number.
+    pub digits: &'static str,
     /// Personal and family filing.
     pub personal: &'static str,
     /// Organization and meeting filing.

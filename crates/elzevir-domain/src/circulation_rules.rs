@@ -6,6 +6,7 @@
 //! circulation policy, each of them given or left as "any". Koha's third dimension is the
 //! item type; in Elzevir it is the circulation policy the Item carries.
 
+use elzevir_data::policy_choice::DeclaredEffect;
 use elzevir_data::{RuleKind, RuleScope};
 
 use crate::catalog::{BranchId, PolicyId};
@@ -211,17 +212,10 @@ fn is_plain_decimal(value: &str) -> bool {
 
 /// What a stored value of a kind does in this version (docs/specs/circulation/rules.md,
 /// items 16 to 19). Decision D3 of the v7.5 audit: values are kept whatever the effect.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum RuleEffect {
-    /// A value changes a checkout, renewal, fine, suspension, hold or check-in.
-    Decides,
-    /// The text that goes with a rule line: it decides nothing and promises nothing.
-    Note,
-    /// A legitimate rule kept but not applied yet.
-    StoredWithoutEffect(PendingRule),
-    /// A rule of a module this version does not have: kept, not shown, not editable.
-    Hidden(AbsentModule),
-}
+///
+/// The same declared effects as the policy choices (ADR 0021, item 6): a rule without effect
+/// says why with a [`PendingRule`], a hidden one names its [`AbsentModule`].
+pub type RuleEffect = DeclaredEffect<PendingRule, AbsentModule>;
 
 /// Why a stored rule has no effect yet, and the roadmap item that gives it one.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]

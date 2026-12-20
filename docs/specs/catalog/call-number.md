@@ -1,5 +1,7 @@
 # Suggested call number
 
+See the [call number roadmap](../../architecture/call-number-roadmap.md) for proposed extensions and contributor handoff.
+
 > Status: legacy suggestion and configurable profiles, task 2.16. Basis: [items](items.md), [complete BIBFRAME](complete-bibframe.md), item 10 (Cutter is the item part of the call number, outside the ontology classes), and doc 04 (Palotina: DDC and PHA table). Task criterion: **the field suggests the author's Cutter from the configured table. The cataloger confirms or changes it**.
 
 ## 1. Legacy behavior (no profiles)
@@ -194,3 +196,14 @@ every new preview. The explicit choices apply to all selected draft rows.
 
 Two identical headings do not prove identity. Do not invent a suffix from dates,
 assign authority identifiers, or claim that an alternative is unique.
+
+### PHA digits per profile
+
+After resolving a row in the selected local table, keep its printed digits by default
+(`original`, including existing profiles). For PHA, choose the printed number
+(`pha_three`, up to three digits) or the library's abbreviated form (`pha_two`).
+Only the latter drops the final digit of a three-digit number. Keep one- and
+two-digit rows and leading zeros. Reject longer rows in either PHA mode.
+This local convention applies equally to title entries. It never changes the
+filing order, title mark, class, edition, copy, source file or saved Items.
+Use the resulting shelf mark for collision checks. No table is bundled.

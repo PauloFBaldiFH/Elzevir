@@ -298,6 +298,25 @@ a fresh authorized search without relying on prior record references.
 Editing, switching modes and session loss remove suggestions with the
 rest of the results.
 
+## Checking suggested words against displayed labels (IA13h)
+
+Keep the verified candidate, evidence and public record link even when
+there is no suitable word to add. A catalog label is untrusted text.
+For example, `Serra contato@example.invalid` must never offer
+`contato`, `example` or `invalid` as a new clue.
+
+Only use a title as a suggestion source if it contains plain text and
+ordinary title punctuation. Skip the whole source for address or markup
+delimiters, internal dots within a token, controls or unsupported symbols.
+This conservative rule can omit some ordinary titles too. Other candidates
+can still offer words. Apply the existing credit rules for tied titles.
+
+Compare potential title words with all other displayed first credits
+as well as titles, ignoring case and accents. A title word that matches
+another candidate's credited name cannot distinguish those labels. Try
+the next eligible word in the usual order. Do not inspect extra fields,
+remove results or send another request.
+
 ## Distinguishing Works with the same title (IA7i)
 
 If two distinct verified Works have the same displayed title after case
