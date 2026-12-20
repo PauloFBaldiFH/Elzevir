@@ -251,11 +251,11 @@ fn withdrawn_template(account: &StaffAccount, name: String) -> Result<Input, Sta
         return Err(StatusCode::FORBIDDEN);
     }
     Ok(Input {
-                name,
-                sql: "SELECT item_id, instance_id, home_branch_id, holding_branch_id FROM inventory_v1 WHERE withdrawn = 1 ORDER BY item_id".into(),
-                mode: "sql".into(),
-                ..Input::default()
-            })
+        name,
+        sql: "SELECT item_id, instance_id, home_branch_id, holding_branch_id FROM inventory_v1 WHERE withdrawn = 1 ORDER BY item_id".into(),
+        mode: "sql".into(),
+        ..Input::default()
+    })
 }
 
 async fn branch_template(
