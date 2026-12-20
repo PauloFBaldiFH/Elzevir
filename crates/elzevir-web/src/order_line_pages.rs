@@ -48,6 +48,7 @@ use crate::order_line_record::{TypedRecord, duplicates, field_of};
 use crate::patrons::shown;
 use crate::security::tokens_match;
 use crate::serials::patterns::today;
+use crate::session::ActiveSession;
 use crate::suggestion_cost::fund_groups;
 use crate::vendor_purchasing::scaled_text;
 use crate::{AppState, move_search, render};
@@ -116,6 +117,12 @@ pub(crate) fn new_line_of(id: BasketId) -> String {
 }
 
 /// The lines port; the answer that ends the request when the library keeps no lines.
+/// Whether the operator may open the order lines' pages: the baskets' test and the lines
+/// port, as `open` and `lines_of` check them (the screen registry's access test).
+pub(crate) fn keeps_order_lines(state: &AppState, session: &ActiveSession) -> bool {
+    crate::baskets::keeps_baskets(state, session) && state.order_lines.is_some()
+}
+
 pub(crate) fn lines_of(state: &AppState) -> Result<Arc<dyn OrderLines>, Box<Response>> {
     state
         .order_lines

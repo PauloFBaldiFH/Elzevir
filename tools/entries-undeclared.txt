@@ -2,36 +2,6 @@
 # W1-5a's second pull request declares them and deletes this file; until then
 # `cargo xtask check-entries` accepts only these, and refuses one that is declared or gone.
 # A new screen is declared in the registry, never added here.
-/equipe/aquisicao/cestas/{id}
-/equipe/aquisicao/cestas/{id}/linhas/arquivo
-/equipe/aquisicao/cestas/{id}/linhas/nova
-/equipe/aquisicao/formas-de-pagamento
-/equipe/aquisicao/fornecedores/novo
-/equipe/aquisicao/fornecedores/{id}
-/equipe/aquisicao/fornecedores/{id}/cestas
-/equipe/aquisicao/fornecedores/{id}/cestas/nova
-/equipe/aquisicao/fornecedores/{id}/contratos
-/equipe/aquisicao/fornecedores/{id}/grupos
-/equipe/aquisicao/fornecedores/{id}/grupos/novo
-/equipe/aquisicao/fornecedores/{id}/recebimentos
-/equipe/aquisicao/grupos/{id}
-/equipe/aquisicao/grupos/{id}/pdf
-/equipe/aquisicao/linhas
-/equipe/aquisicao/linhas/copiar
-/equipe/aquisicao/linhas/{id}
-/equipe/aquisicao/linhas/{id}/transferir
-/equipe/aquisicao/motivos-de-ajuste
-/equipe/aquisicao/motivos-de-cancelamento
-/equipe/aquisicao/notas-fiscais/juntar
-/equipe/aquisicao/notas-fiscais/nova
-/equipe/aquisicao/notas-fiscais/{id}
-/equipe/aquisicao/notas-fiscais/{id}/receber
-/equipe/aquisicao/notas-fiscais/{id}/receber/{line}
-/equipe/aquisicao/orcamentos/{id}
-/equipe/aquisicao/orcamentos/{id}/copiar
-/equipe/aquisicao/orcamentos/{id}/mover-linhas
-/equipe/aquisicao/sugestoes/nova
-/equipe/aquisicao/sugestoes/{id}
 /equipe/circulacao/exemplar
 /equipe/circulacao/exemplar/{id}
 /equipe/circulacao/exemplar/{id}/historico
@@ -98,17 +68,6 @@
 /equipe/mural/{id}
 /equipe/noticia/{id}
 /equipe/pagina/{address}
-/equipe/periodicos/assinaturas/{id}/circulacao
-/equipe/periodicos/assinaturas/{id}/circulacao/guia
-/equipe/periodicos/assinaturas/{id}/editar
-/equipe/periodicos/assinaturas/{id}/fasciculos
-/equipe/periodicos/assinaturas/{id}/historico
-/equipe/periodicos/assinaturas/{id}/receber
-/equipe/periodicos/assinaturas/{id}/renovar
-/equipe/periodicos/frequencias/nova
-/equipe/periodicos/frequencias/{id}
-/equipe/periodicos/padroes/nova
-/equipe/periodicos/padroes/{id}
 /equipe/relatorios/devolucoes
 /equipe/relatorios/emprestimos
 /equipe/relatorios/estudio
