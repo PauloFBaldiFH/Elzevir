@@ -6,3 +6,4 @@ Next. Specify the grammar and limits, reproduce the failure, add tests, implemen
 Decisions. Use the public approximate mode only on explicit request. Keep ordinary queries, remembered words and exact comparisons unchanged.
 Dead ends. None.
 How to check. cargo nextest run --workspace --all-targets --locked, cargo xtask ci, browser checks and the guided_discovery fuzz target.
+bd975fbd3 opened #1344. Specified three fields and guarded against words dropped by the public analyzer.
