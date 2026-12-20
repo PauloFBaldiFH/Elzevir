@@ -8,3 +8,4 @@ Dead ends. None.
 How to check. Run guided discovery tests, browser, fuzz target, cargo xtask ci and full workspace checks.
 4f513a53e opened #1385. Specified decades and refusal boundaries.
 3f2aeb363 specified the syntax. The old browser returned 422 and the parser test found no plan. Added year, public index and keyboard regressions.
+e512b7ebe added tests. Reused bound for the first and last year. Added fuzz checks and operator guidance. Verify all gates before closing.

@@ -222,9 +222,27 @@ fn bound(text: &str, offset: i16) -> Option<u16> {
     YEARS.contains(&included).then_some(included)
 }
 
+fn decade(start: &str) -> Option<YearRange> {
+    // Never round an arbitrary publication year down to a decade.
+    if !start.ends_with('0') {
+        return None;
+    }
+    Some(YearRange {
+        from: Some(bound(start, 0)?),
+        to: Some(bound(start, 9)?),
+    })
+}
+
 fn period(suffix: &str) -> Option<YearRange> {
     let words: Vec<_> = suffix.split_whitespace().collect();
     let (from, to) = match words.as_slice() {
+        ["in", "the", years] | ["published", "in", "the", years] => {
+            return decade(years.strip_suffix('s')?);
+        }
+        ["nos", "anos", start]
+        | ["publicadas", "nos", "anos", start]
+        | ["na", "década" | "decada", "de", start]
+        | ["publicadas", "na", "década" | "decada", "de", start] => return decade(start),
         ["in" | "em", year] | ["published", "in", year] | ["publicadas", "em", year] => {
             let year = bound(year, 0)?;
             (Some(year), Some(year))
