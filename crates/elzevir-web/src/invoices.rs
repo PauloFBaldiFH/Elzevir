@@ -678,6 +678,7 @@ pub(crate) async fn page(
         delete: stored
             .filter(|_| identity.can(Permission::DeleteInvoices))
             .map(|stored| button("apagar", stored)),
+        history: stored.map(|stored| format!("{}/historico", invoice_page(stored.id))),
         adjustments,
         lines,
         receive: stored

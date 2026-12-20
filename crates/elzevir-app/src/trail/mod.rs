@@ -95,8 +95,8 @@ pub trait TrailReader: Send + Sync {
     /// When storage fails.
     fn item(&self, id: i64) -> Result<Option<TrailItem>, CatalogReadError>;
 
-    /// The name of an authority or a vendor with this id, if it still exists; `None` for
-    /// any other entity.
+    /// The name of an entity of the History pages of section 8 with this id, if it still
+    /// exists; `None` for any other entity.
     ///
     /// # Errors
     ///
