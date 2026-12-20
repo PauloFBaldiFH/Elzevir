@@ -145,7 +145,7 @@ async fn save(
         return StatusCode::NOT_FOUND.into_response();
     };
     if !session.identity.can(Permission::LabelsAndCards) {
-        return StatusCode::FORBIDDEN.into_response();
+        return crate::refusal::lacks(&[Permission::LabelsAndCards]);
     }
     let command = PrintSettingsCommand::SetCardPrintDefaults {
         design: CardDesignId(posted.desenho),

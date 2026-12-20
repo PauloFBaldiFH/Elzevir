@@ -413,6 +413,17 @@ pub trait LoanDesk: Send + Sync {
         filter: crate::holds_to_pull::PullFilter,
     ) -> Result<Vec<crate::holds_to_pull::PullListRow>, CirculationDeskError>;
 
+    /// The holds set aside and waiting for pickup, at `branch` or at every branch
+    /// (docs/specs/circulation/holds.md, items 26 to 30), in no particular order.
+    ///
+    /// # Errors
+    ///
+    /// When storage fails.
+    fn waiting_holds(
+        &self,
+        branch: Option<BranchId>,
+    ) -> Result<Vec<crate::waiting_holds::WaitingHold>, CirculationDeskError>;
+
     /// The transfers on their way to `branch`, the oldest first
     /// (docs/specs/circulation/transfers.md, item 6).
     ///

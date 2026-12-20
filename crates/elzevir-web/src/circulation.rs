@@ -375,6 +375,10 @@ pub(crate) fn routes() -> axum::Router<AppState> {
             get(crate::holds_to_pull::holds_to_pull),
         )
         .route(
+            crate::waiting_holds::PATH,
+            get(crate::waiting_holds::waiting_holds),
+        )
+        .route(
             "/equipe/circulacao/avisos",
             get(crate::print_notices::print_notices).post(crate::print_notices::mark_printed),
         )
@@ -628,6 +632,16 @@ pub(crate) struct CirculationForm {
     on_site: Option<String>,
 }
 
+impl CirculationForm {
+    /// The code this form acts on: the one its button carries (`confirm:`, `renew:`,
+    /// `return:`), or else what is in the field.
+    fn code(&self) -> &str {
+        self.op
+            .split_once(':')
+            .map_or(self.barcode.as_str(), |(_, code)| code)
+    }
+}
+
 /// The command the desk form asks for: lend, confirm, renew or return.
 fn desk_command(
     state: &AppState,
@@ -637,16 +651,24 @@ fn desk_command(
     on_site: bool,
 ) -> Option<CirculationCommand> {
     Some(match form.op.split_once(':') {
-        None if form.op == "lend" || form.op == "confirm" => {
-            CirculationCommand::Checkout(CheckoutRequest {
-                patron,
-                barcode: form.barcode.clone(),
-                desk,
-                on_site,
-                confirmed: form.op == "confirm",
-                at,
-            })
-        }
+        None if form.op == "lend" => CirculationCommand::Checkout(CheckoutRequest {
+            patron,
+            barcode: form.barcode.clone(),
+            desk,
+            on_site,
+            confirmed: false,
+            at,
+        }),
+        // The confirmation carries the refused code, so the field is free for the next
+        // reading (docs/specs/catalog/barcode-scan.md, item 13).
+        Some(("confirm", barcode)) => CirculationCommand::Checkout(CheckoutRequest {
+            patron,
+            barcode: barcode.to_owned(),
+            desk,
+            on_site,
+            confirmed: true,
+            at,
+        }),
         Some(("renew", barcode)) => CirculationCommand::Renew(RenewRequest {
             barcode: barcode.to_owned(),
             override_limit: false,
@@ -700,7 +722,7 @@ pub(crate) async fn circulate(
                 "checkout-done",
                 &[
                     ("date", &due_text(t, &lent.due)),
-                    ("barcode", form.barcode.trim()),
+                    ("barcode", form.code().trim()),
                 ],
             )));
             outcome.notices.extend(lent.alerts.iter().map(|alert| {
@@ -709,7 +731,7 @@ pub(crate) async fn circulate(
                     Alert::ReturnedFromAnother => "checkout-alert-returned",
                 }))
             }));
-            outcome.lent = Some(form.barcode.trim().to_owned());
+            outcome.lent = Some(form.code().trim().to_owned());
         }
         Ok(Ok(CirculationOutput::Renewed(renewed))) => outcome.notices.push(ok(t.get_with(
             "renew-done",
@@ -729,7 +751,7 @@ pub(crate) async fn circulate(
             outcome.notices = refusal_notices(t, &refusal);
             if let CirculationRefusal::Checkout(CheckoutRefusal::NeedsConfirmation(_)) = refusal {
                 outcome.confirm = true;
-                outcome.barcode = form.barcode;
+                outcome.barcode = form.code().trim().to_owned();
                 outcome.on_site = on_site;
             }
         }

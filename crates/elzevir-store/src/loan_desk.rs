@@ -182,6 +182,15 @@ impl LoanDesk for ElzevirStore {
             .map_err(|error| unavailable(&error))
     }
 
+    fn waiting_holds(
+        &self,
+        branch: Option<BranchId>,
+    ) -> Result<Vec<elzevir_app::waiting_holds::WaitingHold>, CirculationDeskError> {
+        self.readers()
+            .read(|c| crate::waiting_holds::waiting_holds(c, branch))
+            .map_err(|error| unavailable(&error))
+    }
+
     fn transfers_to_receive(
         &self,
         branch: BranchId,

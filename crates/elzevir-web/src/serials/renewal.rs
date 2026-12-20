@@ -202,7 +202,9 @@ async fn opened(
 ) -> Result<(ActiveSession, Read), Box<Response>> {
     let (session, ports) = open(state, headers)?;
     if !session.identity.can(Permission::RenewSubscriptions) {
-        return Err(Box::new(StatusCode::FORBIDDEN.into_response()));
+        return Err(Box::new(crate::refusal::lacks(&[
+            Permission::RenewSubscriptions,
+        ])));
     }
     let Ok(id) = id.parse().map(SubscriptionId) else {
         return Err(Box::new(StatusCode::NOT_FOUND.into_response()));

@@ -103,6 +103,7 @@ mod item_move;
 mod item_status;
 mod items;
 mod koha_addresses;
+mod koha_switch;
 mod label_batch_entries;
 mod label_batch_ways;
 mod label_batches;
@@ -169,6 +170,7 @@ mod quick_labels;
 mod record_fields;
 mod record_form;
 mod record_order_lines;
+mod refusal;
 mod registries;
 mod report_download;
 mod report_studio;
@@ -185,6 +187,7 @@ mod sru;
 mod staff;
 mod staff_bar;
 mod staff_profiles;
+mod staff_sign_in;
 mod subscription_order_lines;
 mod suggesting;
 mod suggestion_cost;
@@ -195,6 +198,7 @@ mod transfers;
 mod vendor_contracts;
 mod vendor_purchasing;
 mod vendors;
+mod waiting_holds;
 
 use elzevir_domain::call_number::AuthorTable;
 use std::sync::Arc;
@@ -371,6 +375,7 @@ pub struct AppState {
     loans: Option<Arc<dyn elzevir_app::loans::LoanDesk>>,
     item_statuses: Option<Arc<dyn elzevir_app::item_status::ItemStatusDesk>>,
     rules: Option<Arc<dyn elzevir_app::circulation_rules::RuleBook>>,
+    switch_reports: Option<koha_switch::Reader>,
     calendar: Option<Arc<dyn elzevir_app::calendar::CalendarBook>>,
     notices: Option<Arc<dyn elzevir_app::notices::NoticeQueue>>,
     phone: Option<Arc<dyn elzevir_app::notices::PhoneTest>>,
@@ -445,6 +450,8 @@ pub struct AppState {
     /// Subscriptions' routing lists (routing-lists.md, items 1 to 10).
     routing_lists: Option<Arc<dyn elzevir_app::routing_lists::RoutingLists>>,
     staff_profiles: Option<Arc<dyn elzevir_app::staff_profiles::StaffProfiles>>,
+    /// Where refused staff sign-ins are recorded (staff-profiles.md, item 25).
+    sign_in_journal: Option<Arc<dyn elzevir_app::staff::SignInJournal>>,
     pending: Option<Arc<dyn elzevir_app::pending::PendingReader>>,
     accounts: Option<Arc<dyn elzevir_app::patron_account::PatronAccounts>>,
     details: Option<Arc<dyn elzevir_app::patron_details::DetailRequests>>,
@@ -471,6 +478,8 @@ struct Inner {
     /// How many searches count their facets at once (see [`AppState::search_slot`]).
     search_slots: Arc<tokio::sync::Semaphore>,
     attempts: patron_login::Attempts,
+    /// Refused staff sign-ins and their waits (staff-profiles.md, items 21 to 26).
+    staff_sign_ins: staff_sign_in::SignInGuard,
     i18n: I18n,
     /// The home carousel's titles, kept until the index commits
     /// (docs/specs/opac/cover-carousel.md, item 4).
@@ -528,6 +537,7 @@ impl AppState {
             loans: None,
             item_statuses: None,
             rules: None,
+            switch_reports: None,
             calendar: None,
             notices: None,
             phone: None,
@@ -569,6 +579,7 @@ impl AppState {
             serial_alerts: None,
             routing_lists: None,
             staff_profiles: None,
+            sign_in_journal: None,
             pending: None,
             accounts: None,
             details: None,
@@ -593,6 +604,7 @@ impl AppState {
                     std::thread::available_parallelism().map_or(1, std::num::NonZeroUsize::get),
                 ))),
                 attempts: patron_login::Attempts::default(),
+                staff_sign_ins: staff_sign_in::SignInGuard::default(),
                 i18n,
                 carousel: elzevir_app::carousel::Carousel::new(&config.cover_links),
                 config,
@@ -663,6 +675,17 @@ impl AppState {
     #[must_use]
     pub fn with_rules(mut self, book: Arc<dyn elzevir_app::circulation_rules::RuleBook>) -> Self {
         self.rules = Some(book);
+        self
+    }
+
+    /// Connects the switch report (docs/specs/migration/koha-cutover.md, item 11a).
+    /// Without it the switch page answers 404.
+    #[must_use]
+    pub fn with_switch_reports(
+        mut self,
+        reader: Arc<dyn elzevir_app::koha_switch_report::SwitchReportReader>,
+    ) -> Self {
+        self.switch_reports = Some(reader);
         self
     }
 
@@ -1066,6 +1089,17 @@ impl AppState {
         self
     }
 
+    /// Connects the record of refused staff sign-ins (docs/specs/operations/staff-profiles.md,
+    /// item 25). Without it the sign-in still counts and waits, and records nothing.
+    #[must_use]
+    pub fn with_sign_in_journal(
+        mut self,
+        journal: Arc<dyn elzevir_app::staff::SignInJournal>,
+    ) -> Self {
+        self.sign_in_journal = Some(journal);
+        self
+    }
+
     /// Connects the counts of the desk's pending work (interface spec, §22 item 14).
     /// Without them the module cards show no counts.
     #[must_use]
@@ -1270,6 +1304,11 @@ pub fn router(state: AppState) -> Router {
 /// gets its header, and every answer gets the page headers.
 fn layered(routes: Router<AppState>, state: AppState) -> Router {
     routes
+        // Inside the header's layer, so the pages it writes get the header too.
+        .layer(axum::middleware::from_fn_with_state(
+            state.clone(),
+            refusal::explain,
+        ))
         .layer(axum::middleware::from_fn_with_state(
             state.clone(),
             staff_bar::draw_header,
@@ -1993,6 +2032,7 @@ fn admin_routes() -> Router<AppState> {
                 .layer(axum::extract::DefaultBodyLimit::max(1024)),
         )
         .merge(serial_routes())
+        .route("/equipe/admin", get(staff_bar::administration))
         .route("/equipe/admin/memory", get(staff::memory))
         .route(
             "/equipe/admin/calendario",
@@ -2002,6 +2042,7 @@ fn admin_routes() -> Router<AppState> {
             "/equipe/admin/regras",
             get(circulation_rules::rules).post(circulation_rules::set_rules),
         )
+        .route(koha_switch::PATH, get(koha_switch::page))
         .route(
             "/equipe/admin/avisos",
             get(notice_rules::notices).post(notice_rules::set_overdue_rule),

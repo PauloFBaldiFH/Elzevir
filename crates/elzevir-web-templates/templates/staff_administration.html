@@ -1,0 +1,11 @@
+{% extends "staff_base.html" %}
+{% block scope %}{% endblock %}
+{# The page has no field of its own: a reading goes to the header (barcode-scan.md, item 16). #}
+{% block bar_focus %}&foco=1{% endblock %}
+{% block title %}{{ t.get("module-administration") }}{% endblock %}
+{% block content %}
+<h1>{{ t.get("module-administration") }}</h1>
+<nav class="module-grid" aria-label="{{ t.get("module-administration") }}">{% for screen in screens %}{% if let Some(href) = screen.href %}
+  <a class="module-card tone-{{ screen.tone }}" href="{{ href }}"><span class="module-icon"><svg class="ico ico-lg" aria-hidden="true" focusable="false"><use href="/static/elzevir-icons.svg#{{ screen.icon }}"></use></svg></span><span class="module-name">{{ t.get(screen.label_key) }}</span></a>{% endif %}{% endfor %}
+</nav>
+{% endblock %}

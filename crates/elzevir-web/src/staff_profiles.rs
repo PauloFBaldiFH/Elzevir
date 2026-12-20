@@ -42,7 +42,9 @@ fn open(
         return Err(Box::new(Redirect::to("/equipe/login").into_response()));
     };
     if !session.identity.can(Permission::StaffAccounts) {
-        return Err(Box::new(StatusCode::FORBIDDEN.into_response()));
+        return Err(Box::new(crate::refusal::lacks(&[
+            Permission::StaffAccounts,
+        ])));
     }
     let Some(profiles) = state.staff_profiles.clone() else {
         return Err(Box::new(StatusCode::NOT_FOUND.into_response()));

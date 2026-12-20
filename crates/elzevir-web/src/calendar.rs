@@ -38,7 +38,9 @@ fn open(
         return Err(Box::new(Redirect::to("/equipe/login").into_response()));
     };
     if !session.identity.can(Permission::Administration) {
-        return Err(Box::new(StatusCode::FORBIDDEN.into_response()));
+        return Err(Box::new(crate::refusal::lacks(&[
+            Permission::Administration,
+        ])));
     }
     let Some(book) = state.calendar.clone() else {
         return Err(Box::new(StatusCode::NOT_FOUND.into_response()));

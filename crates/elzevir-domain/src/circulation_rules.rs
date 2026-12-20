@@ -209,6 +209,116 @@ fn is_plain_decimal(value: &str) -> bool {
     digits(whole) && fraction.is_none_or(digits)
 }
 
+/// What a stored value of a kind does in this version (docs/specs/circulation/rules.md,
+/// items 16 to 19). Decision D3 of the v7.5 audit: values are kept whatever the effect.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum RuleEffect {
+    /// A value changes a checkout, renewal, fine, suspension, hold or check-in.
+    Decides,
+    /// The text that goes with a rule line: it decides nothing and promises nothing.
+    Note,
+    /// A legitimate rule kept but not applied yet.
+    StoredWithoutEffect(PendingRule),
+    /// A rule of a module this version does not have: kept, not shown, not editable.
+    Hidden(AbsentModule),
+}
+
+/// Why a stored rule has no effect yet, and the roadmap item that gives it one.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub enum PendingRule {
+    /// Holds on the shelf, item-level holds from the OPAC and the shorter loan when holds
+    /// queue: evolution item W2-20.
+    HoldRules,
+    /// The patron asking to cancel a hold already waiting: evolution item W2-22.
+    WaitingHoldCancellation,
+    /// Hold, expired hold and rental charges, which need a fee policy: evolution item W2-33.
+    Fees,
+}
+
+/// The module a hidden rule belongs to.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub enum AbsentModule {
+    /// Recalls (horizon item H-01).
+    Recalls,
+    /// Item bookings (horizon item H-01).
+    Bookings,
+    /// Article requests (out of scope, doc 03, Block B).
+    ArticleRequests,
+    /// Renewals counted as "unseen" (Koha's `UnseenRenewals`), which nothing triggers.
+    UnseenRenewals,
+}
+
+/// The declared effect of `kind`. The `match` names every kind, so a kind added to Koha's
+/// list without a declared effect does not compile.
+#[must_use]
+pub const fn rule_effect(kind: RuleKind) -> RuleEffect {
+    use RuleKind as K;
+    match kind {
+        K::AutoRenew
+        | K::CapFineToReplacementPrice
+        | K::Chargeperiod
+        | K::ChargeperiodChargeAt
+        | K::Daysmode
+        | K::FillOtherBiblioHoldsPolicy
+        | K::Fine
+        | K::Finedays
+        | K::Firstremind
+        | K::Hardduedate
+        | K::Hardduedatecompare
+        | K::HoldFulfillmentPolicy
+        | K::Holdallowed
+        | K::HoldsPerDay
+        | K::HoldsPerRecord
+        | K::HoldsPickupPeriod
+        | K::Issuelength
+        | K::Lengthunit
+        | K::LostItemProcessingFee
+        | K::Lostreturn
+        | K::MaxHolds
+        | K::Maxissueqty
+        | K::Maxonsiteissueqty
+        | K::Maxsuspensiondays
+        | K::NoAutoRenewalAfter
+        | K::NoAutoRenewalAfterHardLimit
+        | K::Noautorenewalbefore
+        | K::Norenewalbefore
+        | K::Overduefinescap
+        | K::PatronMaxissueqty
+        | K::PatronMaxonsiteissueqty
+        | K::Processingreturn
+        | K::Renewalperiod
+        | K::Renewalsallowed
+        | K::Reservesallowed
+        | K::Returnbranch
+        | K::SuspensionChargeperiod => RuleEffect::Decides,
+        K::Note => RuleEffect::Note,
+        K::Onshelfholds | K::Opacitemholds | K::Decreaseloanholds => {
+            RuleEffect::StoredWithoutEffect(PendingRule::HoldRules)
+        }
+        K::WaitingHoldCancellation => {
+            RuleEffect::StoredWithoutEffect(PendingRule::WaitingHoldCancellation)
+        }
+        K::HoldFee | K::ExpireReservesCharge | K::Rentaldiscount => {
+            RuleEffect::StoredWithoutEffect(PendingRule::Fees)
+        }
+        // `recall_overdue_fine` has a reader in the fine calculation, but no recall ever
+        // happens, so it changes nothing (Pass 3, document 10, section 3).
+        K::RecallsAllowed
+        | K::RecallsPerRecord
+        | K::OnShelfRecalls
+        | K::RecallDueDateInterval
+        | K::RecallOverdueFine
+        | K::RecallShelfTime => RuleEffect::Hidden(AbsentModule::Recalls),
+        K::BookingsLeadPeriod | K::BookingsTrailPeriod => {
+            RuleEffect::Hidden(AbsentModule::Bookings)
+        }
+        K::ArticleRequests | K::ArticleRequestFee | K::OpenArticleRequestsLimit => {
+            RuleEffect::Hidden(AbsentModule::ArticleRequests)
+        }
+        K::UnseenRenewalsAllowed => RuleEffect::Hidden(AbsentModule::UnseenRenewals),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -321,5 +431,22 @@ mod tests {
             checked_value(RuleKind::MaxHolds, &at(None, None, Some(1)), Some("3")),
             Err(RuleValueError::OutOfScope(RuleScope::ItemType))
         );
+    }
+
+    #[test]
+    fn the_declared_effects_count_38_shown_7_stored_and_12_hidden() {
+        let effects: Vec<RuleEffect> = RuleKind::ALL
+            .iter()
+            .map(|kind| rule_effect(*kind))
+            .collect();
+        let count = |wanted: fn(&RuleEffect) -> bool| effects.iter().filter(|e| wanted(e)).count();
+        assert_eq!(effects.len(), 57);
+        assert_eq!(count(|e| matches!(e, RuleEffect::Decides)), 37);
+        assert_eq!(count(|e| matches!(e, RuleEffect::Note)), 1);
+        assert_eq!(
+            count(|e| matches!(e, RuleEffect::StoredWithoutEffect(_))),
+            7
+        );
+        assert_eq!(count(|e| matches!(e, RuleEffect::Hidden(_))), 12);
     }
 }

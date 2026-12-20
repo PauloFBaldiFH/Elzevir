@@ -1016,6 +1016,10 @@ const MIGRATIONS: &[&str] = &[
                      WHERE kind = 5 AND substr(ltrim(value), 1, 7) = '(OCoLC)');
      UPDATE instance_identifiers SET kind = 8
        WHERE kind = 5 AND substr(ltrim(value), 1, 7) = '(OCoLC)';",
+    // 216: the commands logged before every entity had a history join the history of
+    // what their JSON names (docs/specs/catalog/history.md, section 4); data only, filled
+    // by `audit_entities::backfill`.
+    "SELECT 1;",
 ];
 
 /// The migration that creates `match_keys`.
@@ -1108,6 +1112,8 @@ pub(crate) const PARTS_VERSION: i64 = 146;
 /// The migration that gives stored Items the notes of their source records
 /// (item-batches.md, item 20).
 const ITEM_NOTES_VERSION: i64 = 157;
+/// Every entity's history: the backfill of the logged commands (W1-15).
+const ENTITY_HISTORY_VERSION: i64 = 216;
 /// Migration that drops `extra`.
 const DROP_EXTRA_VERSION: i64 = 13;
 /// Migration that adds the classes, and fills them with content, media, carrier and issuance.
@@ -1305,6 +1311,9 @@ fn apply_migrations(
             }
             if version == ITEM_NOTES_VERSION {
                 crate::catalog::backfill_item_notes(&tx)?;
+            }
+            if version == ENTITY_HISTORY_VERSION {
+                crate::audit_entities::backfill(&tx)?;
             }
             if version == NO_CODES_VERSION || version == POLICIES_VERSION || version == 61 {
                 check_foreign_keys(&tx, version)?;

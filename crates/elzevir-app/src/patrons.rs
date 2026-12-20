@@ -40,6 +40,14 @@ pub enum PatronCommand {
     /// Records that a staff member asked to see the patron's whole CPF; changes nothing
     /// else (interface §18.4: the whole CPF only by an explicit, logged action).
     RevealCpf(PatronId),
+    /// Records that a staff member opened the list of holds waiting for pickup; changes
+    /// nothing else (docs/specs/circulation/holds.md, item 30).
+    ViewWaitingHolds {
+        /// The pickup branch chosen; `None` for every branch.
+        branch: Option<BranchId>,
+        /// The patrons named on the page shown.
+        patrons: Vec<PatronId>,
+    },
     /// Sets the patron's OPAC password, or takes it away (docs/specs/opac/patron-account.md,
     /// items 1 to 4). Carries only the hash, never the password.
     SetPassword {
@@ -313,6 +321,8 @@ pub enum PatronOutput {
     Updated(PatronId),
     /// The opening of the record was logged.
     Viewed(PatronId),
+    /// The opening of the list of holds waiting for pickup was logged.
+    WaitingHoldsViewed,
     /// The patron's OPAC password was set or taken away.
     PasswordSet(PatronId),
     /// The patron's choice about the reading history was recorded.
@@ -746,6 +756,15 @@ pub fn check_password_of(
     Ok(())
 }
 
+/// One page of a patron search.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct PatronPage {
+    /// The patrons of the page, at most [`MAX_SEARCH_ROWS`].
+    pub rows: Vec<PatronRow>,
+    /// How many patrons the search found in all.
+    pub total: u64,
+}
+
 /// One line of a patron search.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PatronRow {
@@ -858,13 +877,28 @@ pub trait PatronDesk: Send + Sync {
     /// When storage fails.
     fn patron(&self, id: PatronId) -> Result<Option<Patron>, PatronDeskError>;
 
-    /// The patrons whose card number or CPF is the query, or whose name holds it, by
-    /// surname, at most [`MAX_SEARCH_ROWS`].
+    /// The first page of [`PatronDesk::search_page`].
     ///
     /// # Errors
     ///
     /// When storage fails.
-    fn search(&self, query: &PatronQuery) -> Result<Vec<PatronRow>, PatronDeskError>;
+    fn search(&self, query: &PatronQuery) -> Result<Vec<PatronRow>, PatronDeskError> {
+        self.search_page(query, 0).map(|page| page.rows)
+    }
+
+    /// The patrons whose card number, former card number or CPF is the query; only when
+    /// none is, those whose name or searchable additional field holds it. By surname, at
+    /// most [`MAX_SEARCH_ROWS`] after skipping `offset`, with the total found
+    /// (docs/specs/circulation/patrons.md, item 10).
+    ///
+    /// # Errors
+    ///
+    /// When storage fails.
+    fn search_page(
+        &self,
+        query: &PatronQuery,
+        offset: usize,
+    ) -> Result<PatronPage, PatronDeskError>;
 
     /// Everything kept about the patron, as one JSON document
     /// (docs/specs/circulation/lgpd.md, item 9); `None` when there is no such patron.

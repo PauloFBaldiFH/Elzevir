@@ -321,6 +321,7 @@ body {
 .advanced-head .help-sheet { display: none; }
 .staff-bar .ai-btn { border-color: var(--elzevir-tone-catalog-border); background: var(--elzevir-tone-catalog-soft); color: var(--elzevir-tone-catalog); }
 .icon-btn:disabled, .tool-btn:disabled, .search-filter:disabled { cursor: not-allowed; opacity: 0.55; }
+a.tool-btn { text-decoration: none; }
 .search-filter { display: grid; place-items: center; width: 33px; height: 32px; padding: 0; border: 0; border-radius: 7px; background: transparent; color: var(--elzevir-color-muted); }
 .search-filter[hidden] { display: none; }
 a.search-filter:hover, a.search-filter:focus-visible { background: var(--elzevir-tone-catalog-soft); color: var(--elzevir-tone-catalog); }
@@ -1609,6 +1610,7 @@ main:has(.patron-page), main:has(.patron-list-page) { max-width: 90rem; }
 .patron-list-page .patron-toolbar { margin: 1.25rem 0 .75rem; }
 .patron-list-page .patron-toolbar p { margin: 0; }
 .patron-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.patron-pages { display: flex; gap: 16px; margin-top: .75rem; }
 .patron-line, .patron-list-head { display: grid; grid-template-columns: 34px minmax(10rem, 2fr) 6.5rem minmax(5rem, 1fr) minmax(5rem, 1fr) 6.5rem 5.5rem 6rem minmax(7rem, 1.4fr) 6.5rem; align-items: center; gap: 12px; padding: 7px 14px; }
 .patron-line { border: 1.5px solid var(--elzevir-color-border); border-radius: 10px; background: var(--elzevir-color-surface); font-size: 14px; }
 .patron-line > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -1933,6 +1935,13 @@ button.quiet { border: 1px solid var(--elzevir-color-border-strong); background:
 .board-remove { margin-top: 26px; padding-top: 16px; border-top: 1px solid var(--elzevir-color-border); }
 .board-form button.danger, .patron-anonymize button.danger { background: transparent; border: 1px solid var(--elzevir-color-error); color: var(--elzevir-color-error); }
 /* Pending work on a module card (interface spec, §22 item 14). */
+/* A card whose count opens a worklist: the name's link covers the card, the count's link sits above it. */
+.module-card.has-links { position: relative; }
+.module-card.has-links .module-link { color: inherit; text-decoration: none; }
+.module-card.has-links .module-link::after { content: ""; position: absolute; inset: 0; border-radius: 14px; }
+.module-card.has-links a.pending-chip { position: relative; z-index: 1; text-decoration: none; }
+.module-card.has-links a.pending-chip:hover, .module-card.has-links a.pending-chip:focus-visible { text-decoration: underline; }
+.module-card.has-links:has(.module-link:hover), .module-card.has-links:has(.module-link:focus-visible) { transform: translateY(-2px); border-color: var(--tone); box-shadow: 0 8px 20px rgba(15, 23, 42, 0.07); }
 .module-name .pending-chip { justify-self: start; margin-top: 4px; padding: 1px 8px; border-radius: 999px; background: var(--tone-soft); color: var(--tone); font-size: 11px; font-weight: 700; }
 
 .ready-reports {display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,17rem),1fr)); gap:1rem}

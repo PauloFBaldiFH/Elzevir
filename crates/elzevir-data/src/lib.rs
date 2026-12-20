@@ -40,6 +40,28 @@ pub struct KohaSyspref {
     pub field: Option<&'static str>,
     /// Whether the value is a password or a key, which the import does not copy.
     pub secret: bool,
+    /// Where the preference goes in Elzevir, by the triage.
+    pub destination: SysprefDestination,
+}
+
+/// Where a Koha preference goes in Elzevir: `destino` in `tools/sysprefs-triage.json`
+/// (docs/architecture/06-sysprefs-triage.md).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SysprefDestination {
+    /// `config`: a field of `elzevir.toml`, written or still to be written.
+    Config,
+    /// `regra`: the default of a circulation rule.
+    Rule,
+    /// `fixo`: Elzevir behaves one fixed way.
+    Fixed,
+    /// `interface`: Elzevir's interface does it its own way.
+    Interface,
+    /// `plataforma`: the platform takes care of it.
+    Platform,
+    /// `fora-v1`: a module this version does not have.
+    OutsideVersion,
+    /// `revisar`: to be decided.
+    ToDecide,
 }
 
 /// The Koha system preference `name`, exactly as written.

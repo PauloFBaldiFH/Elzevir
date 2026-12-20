@@ -1,11 +1,15 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Staff sign-in, home and sign-out.
 
+use std::net::SocketAddr;
+use std::time::{Duration, Instant};
+
 use axum::Form;
-use axum::extract::State;
+use axum::extract::{ConnectInfo, State};
+use axum::http::request::Parts;
 use axum::http::{HeaderMap, HeaderValue, StatusCode, header};
 use axum::response::{IntoResponse, Redirect, Response};
-use elzevir_app::staff::{LoginRefused, Permission, log_in as check_credentials};
+use elzevir_app::staff::{LoginRefused, Permission, SignInRefused, log_in as check_credentials};
 use elzevir_web_templates::{PendingChip, StaffHome, StaffLogin};
 use serde::Deserialize;
 
@@ -53,6 +57,7 @@ async fn pending_chips(state: &AppState, session: &ActiveSession) -> Vec<Pending
         return Vec::new();
     };
     let t = &state.inner.i18n;
+    let opens_waiting = state.loans.is_some() && crate::waiting_holds::sees_waiting_holds(session);
     [
         ("home-pending-overdue", counts.overdue),
         ("home-pending-holds", counts.waiting_holds),
@@ -63,7 +68,10 @@ async fn pending_chips(state: &AppState, session: &ActiveSession) -> Vec<Pending
     .map(|(key, count)| PendingChip {
         module: "module-circulation",
         text: t.get_numbers(key, &[("count", count)]),
-        href: None,
+        // The waiting holds open their work list for those who act on holds
+        // (holds.md, item 26).
+        href: (key == "home-pending-holds" && opens_waiting)
+            .then(|| crate::waiting_holds::PATH.to_owned()),
     })
     .collect()
 }
@@ -74,7 +82,7 @@ pub(crate) async fn memory(State(state): State<AppState>, headers: HeaderMap) ->
         return Redirect::to("/equipe/login").into_response();
     };
     if !session.identity.can(Permission::Administration) {
-        return StatusCode::FORBIDDEN.into_response();
+        return crate::refusal::lacks(&[Permission::Administration]);
     }
     axum::Json(state.inner.memory.report()).into_response()
 }
@@ -93,32 +101,134 @@ pub(crate) struct LoginForm {
 }
 
 /// `POST /equipe/login`.
+///
+/// Counts refused passwords and answers with a growing wait
+/// (docs/specs/operations/staff-profiles.md, items 21 to 26).
 pub(crate) async fn log_in(
     State(state): State<AppState>,
-    headers: HeaderMap,
+    parts: Parts,
     Form(form): Form<LoginForm>,
 ) -> Response {
-    let expected = cookie(&headers, LOGIN_CSRF_COOKIE).unwrap_or_default();
+    let expected = cookie(&parts.headers, LOGIN_CSRF_COOKIE).unwrap_or_default();
     if expected.is_empty() || !tokens_match(&expected, &form.csrf) {
         return (StatusCode::FORBIDDEN, "invalid form token").into_response();
     }
+    // No forwarding header is trusted: the origin is the connection's own address.
+    let origin = parts
+        .extensions
+        .get::<ConnectInfo<SocketAddr>>()
+        .map(|peer| peer.0.ip().to_canonical());
+    let guard = &state.inner.staff_sign_ins;
+    let counted = match guard.attempt(&form.login, origin, Instant::now()) {
+        Ok(counted) => counted,
+        Err(left) => return wait_page(&state, &form.login, left),
+    };
 
     // Argon2 and the directory lookup are blocking work.
     let directory = std::sync::Arc::clone(&state.inner.staff);
     let (login, password) = (form.login.clone(), form.password);
     let checked = tokio::task::spawn_blocking(move || {
-        check_credentials(directory.as_ref(), &login, &password)
+        let checked = check_credentials(directory.as_ref(), &login, &password);
+        // The same lookup whether the login exists or not, so both take as long.
+        let known = match checked {
+            Err(LoginRefused::InvalidCredentials) => directory
+                .by_login(&login)
+                .ok()
+                .flatten()
+                .map(|account| account.id),
+            _ => None,
+        };
+        (checked, known)
     })
     .await;
 
     let refusal = match checked {
-        Ok(Ok(identity)) => return start_session(&state, identity),
-        Ok(Err(LoginRefused::InvalidCredentials)) => "staff-login-invalid",
-        Ok(Err(LoginRefused::NotStaff)) => "staff-login-not-staff",
-        Ok(Err(LoginRefused::Disabled)) => "staff-login-disabled",
-        Ok(Err(LoginRefused::Unavailable(_))) | Err(_) => "staff-login-unavailable",
+        Ok((Ok(identity), _)) => {
+            guard.signed_in(&form.login, origin, Instant::now());
+            return start_session(&state, identity);
+        }
+        Ok((Err(LoginRefused::InvalidCredentials), staff)) => {
+            let refusal = SignInRefused {
+                staff,
+                origin,
+                refusals: counted.refusals,
+                wait_seconds: counted.wait.map_or(0, |wait| wait.as_secs()),
+                unchecked: counted.unchecked,
+            };
+            record(&state, refusal).await;
+            let wait = counted.wait.map(|wait| wait_text(&state, wait));
+            return login_page(
+                &state,
+                &form.login,
+                Some(("staff-login-invalid", wait.as_deref())),
+                StatusCode::UNAUTHORIZED,
+            );
+        }
+        Ok((Err(LoginRefused::NotStaff), _)) => "staff-login-not-staff",
+        Ok((Err(LoginRefused::Disabled), _)) => "staff-login-disabled",
+        Ok((Err(LoginRefused::Unavailable(_)), _)) | Err(_) => "staff-login-unavailable",
     };
-    login_page(&state, &form.login, Some(refusal), StatusCode::UNAUTHORIZED)
+    // The password was right, or was never judged: this attempt does not count.
+    guard.not_refused(&form.login, origin, Instant::now());
+    login_page(
+        &state,
+        &form.login,
+        Some((refusal, None)),
+        StatusCode::UNAUTHORIZED,
+    )
+}
+
+/// Writes a refused sign-in to the audit log, when the log is connected.
+async fn record(state: &AppState, refusal: SignInRefused) {
+    let Some(journal) = state.sign_in_journal.clone() else {
+        return;
+    };
+    // A row that cannot be written (the writer's queue is full, or the store is closing)
+    // is given up: the refusal was already counted in memory and the wait still holds,
+    // and refusing to answer would turn a full queue into a closed staff door.
+    let _unwritten = tokio::task::spawn_blocking(move || journal.refused(refusal)).await;
+}
+
+/// "Wait 30 seconds before trying again", in whole seconds under a minute and whole
+/// minutes from there on, both rounded up so that the page never promises too early.
+fn wait_text(state: &AppState, wait: Duration) -> String {
+    let seconds = wait_seconds(wait);
+    if seconds < 60 {
+        state
+            .inner
+            .i18n
+            .get_numbers("staff-login-wait-seconds", &[("seconds", seconds)])
+    } else {
+        state.inner.i18n.get_numbers(
+            "staff-login-wait-minutes",
+            &[("minutes", seconds.div_ceil(60))],
+        )
+    }
+}
+
+/// `wait` in whole seconds, rounded up, and at least one.
+fn wait_seconds(wait: Duration) -> u64 {
+    let whole = wait.as_secs();
+    if wait.subsec_nanos() > 0 {
+        whole.saturating_add(1)
+    } else {
+        whole.max(1)
+    }
+}
+
+/// The answer to an attempt refused without checking the password (spec, item 22).
+fn wait_page(state: &AppState, login: &str, left: Duration) -> Response {
+    let wait = wait_text(state, left);
+    let mut response = login_page(
+        state,
+        login,
+        Some(("staff-login-waiting", Some(&wait))),
+        StatusCode::TOO_MANY_REQUESTS,
+    );
+    if let Ok(seconds) = HeaderValue::from_str(&wait_seconds(left).to_string()) {
+        response.headers_mut().insert(header::RETRY_AFTER, seconds);
+    }
+    response
 }
 
 /// Fields posted by the sign-out form.
@@ -164,7 +274,7 @@ fn start_session(state: &AppState, identity: elzevir_app::staff::StaffIdentity) 
 fn login_page(
     state: &AppState,
     login: &str,
-    error: Option<&'static str>,
+    error: Option<(&'static str, Option<&str>)>,
     status: StatusCode,
 ) -> Response {
     let Ok(csrf) = random_token() else {
@@ -174,7 +284,8 @@ fn login_page(
         t: &state.inner.i18n,
         csrf: &csrf,
         login,
-        error,
+        error: error.map(|(key, _)| key),
+        wait: error.and_then(|(_, wait)| wait),
     });
     *response.status_mut() = status;
     set_cookie(

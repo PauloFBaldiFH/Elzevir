@@ -33,15 +33,16 @@
 <fieldset class="checkout-box">
   <legend class="visually-hidden">{{ t.get("checkout-title") }}</legend>
   <label for="checkout-barcode" class="visually-hidden">{{ t.get("checkout-barcode") }}</label>
-  <input type="text" id="checkout-barcode" name="barcode" value="{{ barcode }}" maxlength="64" autocomplete="off" autofocus placeholder="{{ t.get("checkout-placeholder") }}">
+  <input type="text" id="checkout-barcode" name="barcode" maxlength="64" autocomplete="off" autofocus data-scan placeholder="{{ t.get("checkout-placeholder") }}">
   <label for="checkout-desk" class="visually-hidden">{{ t.get("circulation-desk") }}</label>
   <select id="checkout-desk" name="desk" title="{{ t.get("circulation-desk") }}">{% for desk in desks %}<option value="{{ desk.id }}"{% if desk.selected %} selected{% endif %}>{{ desk.name }}</option>{% endfor %}</select>
   {% if let Some(ticked) = on_site %}<label class="checkout-on-site"><input type="checkbox" name="on_site" value="1"{% if *ticked %} checked{% endif %}> {{ t.get("checkout-on-site") }}</label>{% endif %}
   <button type="submit" name="op" value="lend">{{ t.get("checkout-lend") }}</button>
-  {% if confirm %}<button type="submit" name="op" value="confirm">{{ t.get("checkout-confirm") }}</button>{% endif %}
 </fieldset>
 {% for restriction in restrictions %}<p class="codes-alert codes-refused" role="alert">{{ restriction.text }} <button type="submit" formaction="/equipe/leitores/{{ id }}/restricoes" name="lift" value="{{ restriction.kind }}">{{ t.get("restriction-lift") }}</button></p>{% endfor %}
 {% for notice in notices %}<p class="codes-alert{% if notice.refused %} codes-refused{% endif %}" role="{% if notice.refused %}alert{% else %}status{% endif %}">{{ notice.text }}</p>{% endfor %}
+{# The refused code waits here, out of the field, with its action (barcode-scan.md, item 13). #}
+{% if confirm %}<p class="codes-alert codes-refused pending-code"><span>{{ barcode }}</span> <button type="submit" name="op" value="confirm:{{ barcode }}">{{ t.get("checkout-confirm") }}</button></p>{% endif %}
 {# After the checkout box, so Enter in a box still lends. #}
 {% if edit_url.is_some() %}<fieldset class="patron-enrolment">
   <legend class="visually-hidden">{{ t.get("patron-enrolment-title") }}</legend>
