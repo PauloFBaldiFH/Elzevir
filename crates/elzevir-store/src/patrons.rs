@@ -52,6 +52,8 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &PatronCommand) -> Applied {
                 PatronOutput::Viewed(*patron)
             }
         }
+        // The list was read before the page left; the entry only records who saw it.
+        PatronCommand::ViewWaitingHolds { .. } => PatronOutput::WaitingHoldsViewed,
         PatronCommand::SetPassword {
             patron,
             password_hash,
