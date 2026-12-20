@@ -926,6 +926,13 @@ are separate actions. Clearing the search restores the full palette.
 Underline the selected operator even after focus moves to the condition.
 Changing the selection must leave the buttons in place.
 
+**Find a column** narrows the available choices by label or field ID.
+Words match in any order, ignoring case and accents. Selected columns stay
+visible in their current order. In **By column**, search applies only to
+**Add measure** and also accepts operation names. Enter focuses the first
+available match. Escape clears the search. Searching leaves the definition,
+undo history and preview unchanged.
+
 For inventory and bibliographic sources, choose **Preview output** in the
 column controls. Rows remain the default for existing definitions. The two
 count options apply the same operation separately to each selected field
@@ -1066,6 +1073,13 @@ no groups. A shared Work or Instance counts once in each matching branch,
 so adding branch counts can overstate collection-wide distinct totals.
 Use the regular summary preview and full export permissions and limits.
 Neither starting definition needs a branch parameter or SQL permission.
+
+In HTML block previews and full summaries, show the numeric ID and
+current branch name for every owning or holding branch grouping key,
+including keys after the first. Use the template gallery directory at
+display time. If the name is unavailable, keep the ID alone. Grouping,
+ordering and distinct counts always use IDs. Do not add names to detail
+rows, measure values, SQL results, saved definitions or downloads.
 
 **Withdrawn items** requires SQL permission. Its preview lists one row per withdrawn
 item in the sample, ordered by item ID, with the instance and both branches. The
