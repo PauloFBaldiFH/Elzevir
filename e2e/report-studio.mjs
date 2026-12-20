@@ -694,6 +694,22 @@ try {
   const savedPreview = JSON.parse(await readFile(await (await jsonDownload).path(), "utf8"));
   assert.deepEqual(savedPreview.columns, ["item_id","withdrawn"]);
   assert.deepEqual(savedPreview.rows, [[0,null]]);
+  const mixedFilter = "withdrawn = :value OR home_branch_id = :value AND NOT item_id = :value";
+  await page.locator("#studio-sql").fill("SELECT item_id FROM inventory_v1 WHERE " + mixedFilter + " ORDER BY item_id");
+  await page.locator('button[value="to_blocks"]').press("Enter");
+  assert.deepEqual(JSON.parse(await definition.inputValue()).filter, {
+    or:[{equal:"withdrawn"}, {and:[{equal:"home_branch_id"}, {not:{equal:"item_id"}}]}]
+  });
+  await page.locator('button[value="to_sql"]').press("Enter");
+  assert.equal(await page.locator("#studio-sql").inputValue(),
+    "SELECT item_id\nFROM inventory_v1\nWHERE (withdrawn = :value) OR ((home_branch_id = :value) AND (NOT (item_id = :value)))\nORDER BY item_id");
+  const incomplete = "SELECT item_id FROM inventory_v1 WHERE " + mixedFilter + " OR NOT";
+  const beforeRefusal = await definition.inputValue();
+  await page.locator("#studio-sql").fill(incomplete);
+  await page.locator('button[value="to_blocks"]').press("Enter");
+  assert.match(await page.getByRole("alert").innerText(), /NOT first, then AND, then OR/);
+  assert.equal(await page.locator("#studio-sql").inputValue(), incomplete);
+  assert.equal(await definition.inputValue(), beforeRefusal);
   await newReport.click();
   const operatorSearch = page.getByRole("searchbox", {name:"Find an operator"});
   const visibleOperators = page.locator(".studio-palette button:visible");

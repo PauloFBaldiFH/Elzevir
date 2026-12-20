@@ -842,7 +842,27 @@ fn discovery_clues_verify_distinct_public_works_and_explain_each_match() {
     assert_eq!(ask("", "", "serra").status(), 401);
     assert_eq!(ask(&desk, "wrong", "serra").status(), 403);
     assert_eq!(ask(&desk, token, &"a".repeat(1025)).status(), 413);
-    assert_eq!(ask(&desk, token, "serra ou vento").status(), 422);
+    let refused = |query: &str| {
+        let reply = ask(&desk, token, query);
+        assert_eq!(reply.status(), 422);
+        assert_eq!(reply.headers()["cache-control"], "no-store");
+        let body: serde_json::Value = serde_json::from_str(reply.body()).unwrap();
+        assert_eq!(body.as_object().unwrap().len(), 1);
+        let message = body["message"].as_str().unwrap();
+        assert!(!message.is_empty() && !message.contains("FictionalPrivate"));
+        message.to_owned()
+    };
+    assert_eq!(
+        refused("serra ou vento"),
+        refused("FictionalPrivate OR moon")
+    );
+    assert_ne!(refused("serra ou vento"), refused("serra e"));
+    assert!(refused("one two three four five six FictionalPrivate").contains('6'));
+    assert!(refused(&"x".repeat(33)).contains("32"));
+    assert!(refused(&"x".repeat(257)).contains("256"));
+    let denied = ask(&desk, "wrong", "serra ou vento");
+    assert_eq!(denied.status(), 403);
+    assert!(denied.body().is_empty());
     let reply = ask(&desk, token, "uma história sobre serra");
     assert_eq!(reply.status(), 200);
     assert_eq!(reply.headers()["cache-control"], "no-store");

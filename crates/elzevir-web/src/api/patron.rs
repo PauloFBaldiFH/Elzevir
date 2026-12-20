@@ -409,9 +409,11 @@ struct Placed {
 /// The code of a hold refusal (item 16), in the groups the OPAC tells apart.
 const fn hold_reason(refusal: &HoldRefused) -> &'static str {
     match refusal {
-        HoldRefused::UnknownPatron | HoldRefused::UnknownBarcode | HoldRefused::WrongItem => {
-            "unavailable"
-        }
+        // Setting aside is the desk's; its refusals never reach a patron.
+        HoldRefused::UnknownPatron
+        | HoldRefused::UnknownBarcode
+        | HoldRefused::WrongItem
+        | HoldRefused::ItemOnLoan => "unavailable",
         HoldRefused::UnknownBranch
         | HoldRefused::Rules(HoldRefusal::PickupNotValid | HoldRefusal::CannotBeTransferred) => {
             "pickup"

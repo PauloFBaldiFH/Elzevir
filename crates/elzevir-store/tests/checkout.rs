@@ -1723,6 +1723,14 @@ fn a_checkout_asks_before_taking_an_item_held_for_another_and_fills_the_holders_
         .lend("0002", "2026-11-20T12:00:00-03:00", true)
         .unwrap();
     assert_eq!(queue(&library), "1--");
+    // The Item is on loan now, so Caio's hold is not set aside for it (item 15).
+    let late = (library.annex, "2026-11-20T13:00:00-03:00");
+    let caio = HoldId(library.read("SELECT id FROM holds"));
+    assert_eq!(
+        library.set_aside(caio, "0002", late),
+        Err(HoldRefused::ItemOnLoan)
+    );
+    assert_eq!(queue(&library), "1--");
 }
 
 #[test]

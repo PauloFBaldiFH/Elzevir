@@ -143,7 +143,11 @@ For example, for two works called *Vento de inverno*, choose **Add “Holanda”
 to add that clue. Press **Enter** to search again. The word can match
 other fields too, so check the linked record before choosing a work.
 
-- Correct unsupported requests in place. If search is unavailable, wait
+- [Correct remembered words](specs/catalog/guided-discovery.md#correcting-remembered-words-ia13g)
+  in the same field. For example, if you typed `wind or sea`, search
+  for `wind` and `sea` separately. Entering both words together requires
+  both to match. Editing clears the message. Press **Enter** to retry.
+- If search is unavailable, wait
   and submit again. A temporary outage preserves your text.
 - If access has expired, the next denied submission clears the dialog's
   request and links. Press **Escape**, check the active account and
