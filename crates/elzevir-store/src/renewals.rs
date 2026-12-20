@@ -10,10 +10,9 @@ use elzevir_domain::catalog::{BranchId, ItemId, Money, PolicyId};
 use elzevir_domain::checkout::loan_rule;
 use elzevir_domain::circulation::{RenewalBase, renewal_due};
 use elzevir_domain::circulation_rules::{CirculationRule, RuleScopeKey};
-use elzevir_domain::due_date::{ConsiderLibraryHours, DueDateContext, LibraryHours};
 use elzevir_domain::hold::HoldItem;
 use elzevir_domain::patron::PatronId;
-use elzevir_domain::renewal::{RenewalFacts, RenewalRefusal, RenewalSettings, can_renew};
+use elzevir_domain::renewal::{RenewalFacts, RenewalRefusal, can_renew};
 use jiff::Zoned;
 use rusqlite::{Connection, OptionalExtension, params};
 
@@ -192,7 +191,7 @@ fn check(
 ) -> rusqlite::Result<Result<(), RenewalRefusal>> {
     Ok(can_renew(
         &facts(connection, rules, loan, at, now)?,
-        &RenewalSettings::default(),
+        &crate::policy::circulation_policy().renewal(),
         override_limit,
     ))
 }
@@ -301,14 +300,7 @@ fn apply(
         &loan.due,
         now,
         base,
-        &DueDateContext {
-            rule: &rule,
-            calendar: &calendar,
-            hours: &LibraryHours::default(),
-            consider_hours: ConsiderLibraryHours::Ignore,
-            return_before_expiry: false,
-            patron_expiry: Some(expires),
-        },
+        &crate::policy::circulation_policy().due_date(&rule, &calendar, Some(expires)),
     ) else {
         return Ok(None);
     };
@@ -411,7 +403,11 @@ fn auto_renew_loan(
         policy: Some(loan.policy),
     };
     let facts = facts(connection, rules, &loan, at, now)?;
-    let decided = auto_renewal(&facts, &RenewalSettings::default(), &loan.issued_at);
+    let decided = auto_renewal(
+        &facts,
+        &crate::policy::circulation_policy().renewal(),
+        &loan.issued_at,
+    );
     // Rules that give no due date leave the loan as it is, as the desk refuses it.
     if let AutoRenewal::Renewed { .. } = decided
         && apply(connection, rules, &loan, (at, expires), now, base)?.is_none()

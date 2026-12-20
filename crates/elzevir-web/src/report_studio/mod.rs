@@ -909,32 +909,44 @@ async fn display_groups(
     if page.mode != "blocks" || table.rows.is_empty() || page.group_labels.is_empty() {
         return table;
     }
-    let branch_fields = [Field::HomeBranchId.name(), Field::HoldingBranchId.name()];
-    let keys: Vec<_> = table
+    let Some(source) = InventorySource::for_version(page.source_version) else {
+        return table;
+    };
+    let dimension = source.count_dimension().name();
+    let keys = table
         .columns
         .iter()
         .take(page.group_labels.len())
-        .enumerate()
-        .filter_map(|(index, field)| branch_fields.contains(&field.as_str()).then_some(index))
-        .collect();
-    if keys.is_empty() {
-        return table;
+        .map(String::as_str);
+    let is_branch =
+        |key: &str| key == Field::HomeBranchId.name() || key == Field::HoldingBranchId.name();
+    // Directory names are optional. A missing directory must not hide chart categories.
+    let mut branches = std::collections::HashMap::new();
+    if keys.clone().any(is_branch)
+        && let Ok(names) = templates::branches(state).await
+    {
+        branches.extend(names.into_iter().map(|(id, name)| (id.to_string(), name)));
     }
-    // Directory names are optional presentation data, outside the analytical snapshot.
-    let Ok(branches) = templates::branches(state).await else {
-        return table;
-    };
-    let names: std::collections::HashMap<_, _> = branches
-        .into_iter()
-        .map(|(id, name)| (id.to_string(), name))
-        .collect();
-    for row in &mut table.rows {
-        for &index in &keys {
-            if let Some(Some(id)) = row.get_mut(index)
-                && let Some(name) = names.get(id)
+    for (index, key) in keys.enumerate() {
+        let categories;
+        let labels = if key == dimension {
+            let (_, zero, one) = elzevir_web_templates::SourceCounts::dimension_labels(dimension);
+            categories = std::collections::HashMap::from([
+                ("0".to_owned(), page.t.get(zero)),
+                ("1".to_owned(), page.t.get(one)),
+            ]);
+            &categories
+        } else if is_branch(key) {
+            &branches
+        } else {
+            continue;
+        };
+        for row in &mut table.rows {
+            if let Some(Some(value)) = row.get_mut(index)
+                && let Some(label) = labels.get(value)
             {
-                id.push_str(" · ");
-                id.push_str(name);
+                value.push_str(" · ");
+                value.push_str(label);
             }
         }
     }

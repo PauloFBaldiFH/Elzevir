@@ -105,11 +105,21 @@ pub fn checked_levels(mut levels: Vec<OverdueLevel>) -> Result<Vec<OverdueLevel>
 }
 
 /// How overdue notices count days.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct NoticeSettings {
     /// Days the branch is closed do not count, and no notice goes out on them
     /// (`OverdueNoticeCalendar`, off by default).
     pub calendar: bool,
+}
+
+/// The Koha defaults, for unit tests; operations take theirs from
+/// [`crate::policy::CirculationPolicy`].
+#[cfg(test)]
+impl Default for NoticeSettings {
+    fn default() -> Self {
+        crate::policy::CirculationPolicy::koha_defaults().notice()
+    }
 }
 
 /// Whether the branch sends overdue notices on `today`.

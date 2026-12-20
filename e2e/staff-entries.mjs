@@ -7,6 +7,7 @@
 // Usage: node staff-entries.mjs <elzevir binary> [browser ...]
 import assert from "node:assert/strict";
 import { execFileSync, spawn } from "node:child_process";
+import { once } from "node:events";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -97,6 +98,9 @@ try {
     console.log(`${name}: the staff entries lead somewhere and the not-found page is ready for a search`);
   }
 } finally {
+  // The server writes its index as it stops; remove the folder after it exits.
+  const exited = server.exitCode === null && server.signalCode === null ? once(server, "exit") : null;
   server.kill();
+  await exited;
   rmSync(dir, { recursive: true, force: true });
 }
