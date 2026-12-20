@@ -50,6 +50,7 @@
         <summary class="user-chip" aria-label="Open operator menu"><span class="avatar" aria-hidden="true">AN</span><span class="user-name">ana</span></summary>
         <div class="dropdown dropdown-end">
           <a href="/">Catalog</a>
+          <button type="button" data-keys aria-keyshortcuts="?" aria-controls="staff-keys">Keyboard shortcuts (?)</button>
           <form action="/equipe/logout" method="post"><input type="hidden" name="csrf" value="SESSION-CSRF"><button type="submit">Sign out</button></form>
         </div>
       </details>
@@ -69,6 +70,13 @@
       <label class="scope-btn tone-catalog" data-tooltip="Catalog · Alt+C"><input type="radio" name="escopo" value="acervo" data-shortcut="c" data-hint="Title, author, ISBN or subject…" data-label="Catalog" data-icon="bar-catalog" data-tone="catalog" checked><svg class="ico" aria-hidden="true" focusable="false"><use href="/static/elzevir-icons.svg#bar-catalog"></use></svg><span class="visually-hidden">Catalog</span></label><label class="scope-btn tone-catalog" data-tooltip="Authorities · coming soon"><input type="radio" name="escopo" value="autoridades" data-shortcut="a" data-hint="Person, organization or controlled subject…" data-label="Authorities" data-icon="mod-authorities" data-tone="catalog" disabled><svg class="ico" aria-hidden="true" focusable="false"><use href="/static/elzevir-icons.svg#mod-authorities"></use></svg><span class="visually-hidden">Authorities</span></label><label class="scope-btn tone-catalog" data-tooltip="Repositories · Alt+P"><input type="radio" name="escopo" value="repositorios" data-shortcut="p" data-hint="Title, author or subject of a digital deposit…" data-label="Repositories" data-icon="mod-repositories" data-tone="catalog"><svg class="ico" aria-hidden="true" focusable="false"><use href="/static/elzevir-icons.svg#mod-repositories"></use></svg><span class="visually-hidden">Repositories</span></label><span class="scope-divider" aria-hidden="true"></span><label class="scope-btn tone-circulation operation" data-tooltip="Renewal · coming soon"><input type="radio" name="escopo" value="renovacao" data-shortcut="r" data-hint="Scan or type the barcode to renew…" data-label="Renewal" data-icon="mod-renew" data-tone="circulation" disabled><svg class="ico" aria-hidden="true" focusable="false"><use href="/static/elzevir-icons.svg#mod-renew"></use></svg><span class="visually-hidden">Renewal</span></label>
     </fieldset>
   </form>
+  <dialog id="staff-keys" class="card-dialog" aria-labelledby="staff-keys-title">
+    <div class="card-dialog-head">
+      <h2 id="staff-keys-title">Keyboard shortcuts</h2>
+      <form method="dialog"><button class="tool-btn" type="submit" autofocus>Close</button></form>
+    </div>
+    <dl class="keys-list"><div><dt><kbd>Alt+C</kbd></dt><dd>Catalog</dd></div><div><dt><kbd>Alt+P</kbd></dt><dd>Repositories</dd></div><div><dt><kbd>/</kbd></dt><dd>Go to the search bar</dd></div><div><dt><kbd>Alt+N</kbd></dt><dd>New</dd></div><div><dt><kbd>Alt+K</kbd></dt><dd>Advanced search</dd></div><div><dt><kbd>Alt+I</kbd></dt><dd>AI · Local help</dd></div><div><dt><kbd>?</kbd></dt><dd>Keyboard shortcuts</dd></div></dl>
+  </dialog>
   <template id="guided-search">
     <form class="guided-search" method="post" action="/equipe/ia/pesquisa" autocomplete="off" data-unsupported="Check the fields, double quotes and years. Use up to 512 characters or try advanced search."
           data-invalid="The request exceeds the 256-character limit for remembered words. Shorten it and try again." data-empty="No match confirmed in the first 12 public results. Try fewer words."

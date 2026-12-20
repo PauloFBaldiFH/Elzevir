@@ -159,7 +159,9 @@ pub use staff_authority_merge::{AuthorityMergeDialog, MergeSide, MergeSwap};
 pub use staff_authority_unlink::{AuthorityUnlinkDialog, UnlinkWorkView};
 pub use staff_authority_unused::{UnusedAuthoritiesPage, UnusedAuthorityView, UnusedNotice};
 pub use staff_authority_works::{AuthorityWorkView, AuthorityWorksDialog};
-pub use staff_bar::{BarLink, BarScope, BarSearch, ScopeKind, StaffAdministration, StaffBar};
+pub use staff_bar::{
+    BarKey, BarLink, BarScope, BarSearch, ScopeKind, StaffAdministration, StaffBar,
+};
 pub use staff_basket_groups::{
     BasketGroupForm, BasketGroupRow, GroupActions, GroupBasketLink, StaffBasketGroup,
     StaffBasketGroups,

@@ -252,3 +252,85 @@ fn what_has_a_screen_is_not_marked_coming_soon() {
     );
     drop(server);
 }
+
+/// The keys the keyboard help lists, in order.
+fn help_keys(page: &str) -> Vec<String> {
+    let help = page
+        .split(r#"<dl class="keys-list">"#)
+        .nth(1)
+        .and_then(|rest| rest.split("</dl>").next())
+        .unwrap_or_default();
+    help.split("<kbd>")
+        .skip(1)
+        .filter_map(|rest| rest.split("</kbd>").next())
+        .map(str::to_owned)
+        .collect()
+}
+
+/// The keys the header answers: those its controls declare, and the `Alt` letters the script
+/// reads from `data-shortcut` on controls that are not disabled.
+fn declared_keys(page: &str) -> Vec<String> {
+    let header = page
+        .split("<header")
+        .nth(1)
+        .and_then(|rest| rest.split("</header>").next())
+        .unwrap_or_default();
+    let declared = header
+        .split("aria-keyshortcuts=\"")
+        .skip(1)
+        .filter_map(|rest| rest.split('"').next())
+        .map(str::to_owned);
+    let letters = header
+        .split('<')
+        .filter(|tag| {
+            !tag.split('>')
+                .next()
+                .unwrap_or_default()
+                .contains(" disabled")
+        })
+        .filter_map(|tag| tag.split("data-shortcut=\"").nth(1))
+        .filter_map(|rest| rest.split('"').next())
+        .map(|letter| format!("Alt+{}", letter.to_ascii_uppercase()));
+    let mut keys: Vec<String> = declared.chain(letters).collect();
+    keys.sort();
+    keys.dedup();
+    keys
+}
+
+/// `?` opens a help drawn from the registry: it lists exactly the keys the operator's header
+/// answers, so a key without permission is neither offered nor listed (interface §22 item 6).
+#[test]
+fn the_keyboard_help_lists_the_keys_the_header_answers() {
+    let data = tempfile::tempdir().unwrap();
+    with_accounts(data.path());
+    let (server, address) = start(data.path());
+    for login in ["adm", "cir", "lei", "cat", "new"] {
+        let cookie = sign_in(address, login);
+        let home = request(address, "GET", "/equipe", &cookie, "");
+        assert!(
+            home.contains(r#"<button type="button" data-keys aria-keyshortcuts="?""#),
+            "{login}: {home}"
+        );
+        let mut listed = help_keys(&home);
+        assert!(listed.contains(&"?".to_owned()), "{login}: {listed:?}");
+        listed.sort();
+        assert_eq!(listed, declared_keys(&home), "{login}");
+    }
+    let adm = help_keys(&request(
+        address,
+        "GET",
+        "/equipe",
+        &sign_in(address, "adm"),
+        "",
+    ));
+    let cir = help_keys(&request(
+        address,
+        "GET",
+        "/equipe",
+        &sign_in(address, "cir"),
+        "",
+    ));
+    assert!(adm.contains(&"Alt+L".to_owned()), "{adm:?}");
+    assert!(!cir.contains(&"Alt+L".to_owned()), "{cir:?}");
+    drop(server);
+}

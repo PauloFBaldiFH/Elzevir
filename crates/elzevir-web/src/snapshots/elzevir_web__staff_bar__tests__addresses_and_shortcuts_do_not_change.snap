@@ -59,3 +59,9 @@ tool tool-invoices mod-acquisitions circulation /equipe/aquisicao/notas-fiscais
 tool tool-late-orders mod-acquisitions circulation /equipe/aquisicao/pedidos-atrasados
 tool tool-budgets mod-acquisitions circulation /equipe/aquisicao/orcamentos
 tool tool-staff-profiles mod-admin admin /equipe/admin/perfis
+key / keys-focus-bar
+key Alt+N bar-new
+key Alt+K bar-advanced
+key Alt+L bar-lists
+key Alt+I help-title
+key ? keys-title
