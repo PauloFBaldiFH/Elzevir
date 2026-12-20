@@ -56,7 +56,13 @@ pub(crate) fn apply(
             {
                 return Err(invalid());
             }
-            let changed=connection.execute("UPDATE catalog_settings SET row_version=row_version+1 WHERE id=1 AND row_version=?1",[row_version]).map_err(StoreError::from)?;
+            let changed = connection
+                .execute(
+                    "UPDATE catalog_settings SET row_version = row_version + 1
+                     WHERE id = 1 AND row_version = ?1",
+                    [row_version],
+                )
+                .map_err(StoreError::from)?;
             if changed == 0 {
                 return Err(CommandFailed::Rejected(WriteRefusal::CatalogSettings(
                     CatalogSettingsRefusal::Stale,
@@ -67,11 +73,16 @@ pub(crate) fn apply(
                     return Err(invalid());
                 }
                 let encoded = serde_json::to_string(profile).map_err(StoreError::from)?;
-                let saved=connection.execute("INSERT INTO call_number_profiles(name,profile,row_version)
-                    SELECT ?1,?2,1 WHERE (SELECT count(*) FROM call_number_profiles)<32
-                    OR EXISTS(SELECT 1 FROM call_number_profiles WHERE name=?1)
-                    ON CONFLICT(name) DO UPDATE SET profile=excluded.profile,row_version=row_version+1",
-                    params![name,encoded]).map_err(StoreError::from)?;
+                let saved = connection
+                    .execute(
+                        "INSERT INTO call_number_profiles (name, profile, row_version)
+                         SELECT ?1, ?2, 1 WHERE (SELECT count(*) FROM call_number_profiles) < 32
+                         OR EXISTS (SELECT 1 FROM call_number_profiles WHERE name = ?1)
+                         ON CONFLICT(name) DO UPDATE SET profile = excluded.profile,
+                             row_version = row_version + 1",
+                        params![name, encoded],
+                    )
+                    .map_err(StoreError::from)?;
                 if saved == 0 {
                     return Err(invalid());
                 }
