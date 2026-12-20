@@ -137,14 +137,13 @@
       clear();
       // A maxlength attribute would silently truncate pasted conditions.
       const text = input.value;
-      const invalid = clues.checked ? form.dataset.invalid : form.dataset.unsupported;
+      if (document.activeElement === submit) input.focus();
       if (text.length > 1024 || [...text].length > (clues.checked ? 256 : 512)) {
-        status.textContent = invalid;
+        status.textContent = clues.checked ? form.dataset.invalid : form.dataset.unsupported;
         return;
       }
       const request = new AbortController();
       preview = request;
-      if (document.activeElement === submit) input.focus();
       submit.disabled = true;
       submit.setAttribute("aria-busy", "true");
       submit.after(stop);
@@ -158,7 +157,14 @@
         if (request.signal.aborted) return;
         if (response.status === 401 || response.status === 403) return deny();
         if (response.status === 422) {
-          status.textContent = invalid;
+          if (!clues.checked) {
+            status.textContent = form.dataset.unsupported;
+            return;
+          }
+          const { message } = await response.json();
+          if (request.signal.aborted) return;
+          if (typeof message !== "string" || !message) throw new Error();
+          status.textContent = message;
           return;
         }
         if (response.status === 503 && clues.checked) {
