@@ -332,6 +332,13 @@ export async function checkGuidance(page, base, signOut) {
   assert.equal(await form.locator("a[href], li").count(), 0);
 
   await form.getByRole("checkbox").check();
+  // Correct a missing list item without losing the other clues.
+  const malformed = await submit(clues, "serra,,vidro", 422);
+  await status.filter({ hasText: (await malformed.json()).message }).waitFor();
+  assert.equal(await input.inputValue(), "serra,,vidro");
+  await submit(clues, "serra,vidro", 200);
+  await form.getByText(await form.getAttribute("data-empty")).waitFor();
+  assert.equal(await input.inputValue(), "serra,vidro");
   // Rejected clues stay editable. The server supplies only the failed rule.
   const hints = new Set();
   for (const query of ["sea or sky", "sea and", "one two three four five six seven", "a".repeat(33)]) {

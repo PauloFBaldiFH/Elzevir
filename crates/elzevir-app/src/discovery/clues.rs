@@ -533,6 +533,50 @@ mod tests {
     }
 
     #[test]
+    fn discovery_clues_keep_all_list_words_and_the_original_request() {
+        for text in [
+            "serra,mar,água",
+            "Uma história sobre SERRA, mar e água",
+            "a story about serra , mar, and agua",
+        ] {
+            assert_eq!(terms(text), terms("serra mar agua"));
+            let choices = [choice(1, "Serra de vidro"), choice(2, "Serra azul")];
+            assert_eq!(choices[0].refinement(text, &choices), Some("vidro"));
+        }
+        assert_eq!(terms("serra,serra"), terms("serra serra"));
+        assert_eq!(terms("a,b,c,d,f,g").unwrap().len(), MAX_CLUES);
+        assert_eq!(terms(&format!("{:252},mar", "sol")), terms("sol mar"));
+    }
+
+    #[test]
+    fn discovery_clues_refuse_missing_list_words_and_preserve_diagnostics() {
+        for text in [
+            ",sea",
+            "sea,",
+            "sea, ,wind",
+            "a story about, rain",
+            "sol e, lua",
+            "a,,b",
+        ] {
+            assert_eq!(terms(text), Err(ClueProblem::NonLetters), "{text}");
+        }
+        for (text, reason) in [
+            ("sol,ou,lua", ClueProblem::Alternative),
+            ("sea,not wind", ClueProblem::Operator),
+            ("sea, and", ClueProblem::Conjunction),
+            ("a,b,c,d,f,g,h", ClueProblem::WordCount),
+            ("sea,2001", ClueProblem::NonLetters),
+            ("sea,-wind", ClueProblem::NonLetters),
+            ("sea,wind;rain", ClueProblem::NonLetters),
+            ("sea or wind,,", ClueProblem::Alternative),
+            (&format!("sea,{}", "a".repeat(33)), ClueProblem::WordLength),
+            (&format!("{:253},mar", "sol"), ClueProblem::RequestLength),
+        ] {
+            assert_eq!(terms(text), Err(reason), "{text}");
+        }
+    }
+
+    #[test]
     fn discovery_clues_are_bounded_and_all_required() {
         assert_eq!(terms("one two three four five and six").unwrap().len(), 6);
         assert_eq!(

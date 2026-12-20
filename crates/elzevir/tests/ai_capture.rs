@@ -945,6 +945,18 @@ fn discovery_clues_verify_distinct_public_works_and_explain_each_match() {
         let reply = ask(&desk, token, &refined);
         assert_eq!(reply.status(), 200);
         let next: serde_json::Value = serde_json::from_str(reply.body()).unwrap();
+        // A list requires the same evidence and returns the same public record.
+        for list in [
+            format!("serra,{word}"),
+            format!("uma história sobre serra, {word}"),
+        ] {
+            let response = ask(&desk, token, &list);
+            assert_eq!(response.status(), 200);
+            assert_eq!(
+                serde_json::from_str::<serde_json::Value>(response.body()).unwrap(),
+                next
+            );
+        }
         let only = next["candidates"].as_array().unwrap();
         assert_eq!(only.len(), 1);
         assert_eq!(only[0]["href"], href);

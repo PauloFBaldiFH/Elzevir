@@ -7,3 +7,4 @@ Decisions. Only literal words. No order change, ignored conditions, provider or 
 Dead ends. None.
 How to check. cargo nextest run --workspace --all-targets --locked, cargo xtask ci and bilingual browser checks.
 aff498e2e opened #1367. Specified comma lists, correction and limits.
+8f7789c2c specified the grammar. Chromium returned 422 and the new unit test returned NonLetters. Added HTTP and browser tests.
