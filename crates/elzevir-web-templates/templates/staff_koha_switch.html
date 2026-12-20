@@ -1,0 +1,39 @@
+{% extends "staff_base.html" %}
+{% block title %}{{ t.get("koha-switch-title") }}{% endblock %}
+{% block content %}
+<div class="registries koha-switch">
+<h1>{{ t.get("koha-switch-title") }}</h1>
+<p class="form-hint">{{ t.get("koha-switch-intro") }}</p>
+{% if let Some(recorded) = recorded %}
+<p class="muted">{{ recorded }}</p>
+<nav class="koha-switch-lists" aria-label="{{ t.get("koha-switch-lists") }}">
+  {% for list in lists %}<a href="{{ list.url }}"{% if list.current %} aria-current="page"{% endif %}>{{ list.label }}</a>{% endfor %}
+</nav>
+{% if rows.is_empty() %}<p class="form-hint" role="status">{{ t.get("koha-switch-empty-list") }}</p>{% else %}
+<p class="muted" role="status">{{ t.get_numbers("koha-switch-page", [("first", first), ("last", first + rows.len() as u64 - 1), ("total", total)]) }}</p>
+<table class="koha-switch-table">
+  <thead><tr>
+    <th scope="col">{{ t.get("koha-switch-kind") }}</th>
+    <th scope="col">{{ t.get("koha-switch-name") }}</th>
+    <th scope="col">{{ t.get("koha-switch-value") }}</th>
+    <th scope="col">{{ t.get("koha-switch-reason") }}</th>
+  </tr></thead>
+  <tbody>
+  {% for row in rows %}
+    <tr><td>{{ row.kind }}</td><td>{{ row.name }}</td><td>{{ row.value }}</td><td>{{ row.reason }}</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% endif %}
+{% if previous_url.is_some() || next_url.is_some() %}
+<nav class="patron-pages" aria-label="{{ t.get("koha-switch-pages") }}">
+  {% if let Some(url) = previous_url %}<a href="{{ url }}" rel="prev">{{ t.get("koha-switch-previous") }}</a>{% endif %}
+  {% if let Some(url) = next_url %}<a href="{{ url }}" rel="next">{{ t.get("koha-switch-next") }}</a>{% endif %}
+</nav>
+{% endif %}
+{% else %}
+<p class="form-hint" role="status">{{ t.get("koha-switch-none") }}</p>
+{% endif %}
+<p><a href="/equipe/admin/regras">{{ t.get("koha-switch-to-rules") }}</a></p>
+</div>
+{% endblock %}

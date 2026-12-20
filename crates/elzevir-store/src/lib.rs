@@ -149,6 +149,7 @@ mod koha_receipts;
 mod koha_rules;
 mod koha_staff;
 mod koha_statuses;
+mod koha_switch_report;
 mod koha_transfers;
 mod koha_types;
 mod koha_vendors;

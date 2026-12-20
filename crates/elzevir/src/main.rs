@@ -68,6 +68,7 @@ mod koha_serials_cli;
 mod koha_staff_cli;
 mod koha_statuses_cli;
 mod koha_suggestions_cli;
+mod koha_switch_report_cli;
 mod koha_uploads_cli;
 mod koha_vendors_cli;
 mod late_issues_run;
@@ -968,6 +969,7 @@ fn web_app(
     .with_loans(Arc::clone(store) as _)
     .with_item_statuses(Arc::clone(store) as _)
     .with_rules(Arc::clone(store) as _)
+    .with_switch_reports(Arc::clone(store) as _)
     .with_calendar(Arc::clone(store) as _)
     .with_notices(Arc::clone(store) as _)
     .with_board(Arc::clone(store) as _)

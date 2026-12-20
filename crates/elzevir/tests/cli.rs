@@ -368,8 +368,13 @@ fn koha_preferences_become_an_elzevir_toml() {
         "  OpacAllowSharingPrivateLists -> [opac] list_sharing",
         "OpacAllowPublicListCreation was on: patron lists are private in Elzevir; patrons' public lists come as library lists",
         "  ExpireReservesMaxPickUpDelay -> [circulation.holds] expire_waiting",
-        "not from Koha 26.05: LocalPreference",
-        "not copied: SMSSendPassword",
+        // The three lists (koha-preferences.md, items 10 to 12).
+        "applied (8):",
+        "stored without effect, in [koha_legacy] (0):",
+        "not brought (3):",
+        "  LocalPreference: not a Koha 26.05 preference",
+        "  OPACUserCSS: Elzevir's interface does it its own way",
+        "  SMSSendPassword: a password or a key, not copied",
         "OAI-PMH was on in Koha: [oai] is written turned off; check it and set enabled = true",
         "Koha sent e-mail for password recovery or self-registration: [opac] has them turned off; set [notices.email], then turn them on",
     ] {
@@ -703,7 +708,7 @@ fn a_koha_dump_switches_to_elzevir_in_one_command() {
         // DVD has no row in `itemtypes`: named by its code; REV only a rule names.
         "item types: 3 created with Koha's names",
         "circulation rules: 3 set, 2 left out",
-        "  id 4: branchcode not in the Elzevir",
+        "  id 4: issuelength = \"7\" (branch LUA, category any, item type any): branchcode not in the Elzevir",
         "  id 5: a rule_name Koha 26.05 does not have",
         // A branch not in `branches` refuses its record, as the import does.
         "records: 3 read, 2 stored, 1 refused",

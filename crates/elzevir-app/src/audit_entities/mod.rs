@@ -323,6 +323,9 @@ pub fn touched(command: &WriteCommand, output: &WriteOutput) -> Touched {
         | WriteCommand::MigrateKohaList(_)
         | WriteCommand::MigrateKohaLabelBatches(_)
         | WriteCommand::MigrateKohaCardBatches(_)
+        // The report of the switch names preferences and Koha's rules, which its own page
+        // reads (koha-cutover.md, item 11a).
+        | WriteCommand::KohaSwitchReported(_)
         | WriteCommand::ImportMovements(_)
         | WriteCommand::ImportPatrons(_)
         | WriteCommand::ImportRegistrations(_)

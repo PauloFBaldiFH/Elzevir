@@ -224,7 +224,7 @@ pub enum RuleEffect {
 }
 
 /// Why a stored rule has no effect yet, and the roadmap item that gives it one.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum PendingRule {
     /// Holds on the shelf, item-level holds from the OPAC and the shorter loan when holds
     /// queue: evolution item W2-20.
@@ -236,7 +236,7 @@ pub enum PendingRule {
 }
 
 /// The module a hidden rule belongs to.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum AbsentModule {
     /// Recalls (horizon item H-01).
     Recalls,

@@ -103,6 +103,7 @@ mod item_move;
 mod item_status;
 mod items;
 mod koha_addresses;
+mod koha_switch;
 mod label_batch_entries;
 mod label_batch_ways;
 mod label_batches;
@@ -373,6 +374,7 @@ pub struct AppState {
     loans: Option<Arc<dyn elzevir_app::loans::LoanDesk>>,
     item_statuses: Option<Arc<dyn elzevir_app::item_status::ItemStatusDesk>>,
     rules: Option<Arc<dyn elzevir_app::circulation_rules::RuleBook>>,
+    switch_reports: Option<koha_switch::Reader>,
     calendar: Option<Arc<dyn elzevir_app::calendar::CalendarBook>>,
     notices: Option<Arc<dyn elzevir_app::notices::NoticeQueue>>,
     phone: Option<Arc<dyn elzevir_app::notices::PhoneTest>>,
@@ -534,6 +536,7 @@ impl AppState {
             loans: None,
             item_statuses: None,
             rules: None,
+            switch_reports: None,
             calendar: None,
             notices: None,
             phone: None,
@@ -671,6 +674,17 @@ impl AppState {
     #[must_use]
     pub fn with_rules(mut self, book: Arc<dyn elzevir_app::circulation_rules::RuleBook>) -> Self {
         self.rules = Some(book);
+        self
+    }
+
+    /// Connects the switch report (docs/specs/migration/koha-cutover.md, item 11a).
+    /// Without it the switch page answers 404.
+    #[must_use]
+    pub fn with_switch_reports(
+        mut self,
+        reader: Arc<dyn elzevir_app::koha_switch_report::SwitchReportReader>,
+    ) -> Self {
+        self.switch_reports = Some(reader);
         self
     }
 
@@ -2026,6 +2040,7 @@ fn admin_routes() -> Router<AppState> {
             "/equipe/admin/regras",
             get(circulation_rules::rules).post(circulation_rules::set_rules),
         )
+        .route(koha_switch::PATH, get(koha_switch::page))
         .route(
             "/equipe/admin/avisos",
             get(notice_rules::notices).post(notice_rules::set_overdue_rule),

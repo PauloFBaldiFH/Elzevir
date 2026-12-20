@@ -45,6 +45,15 @@ Koha stores about 900 system preferences as untyped text. Elzevir adds fields to
 
 9. [`koha-sysprefs.md`](koha-sysprefs.md), "For Koha administrators: each system preference and its field", lists the Koha 26.05 preferences by tab, with their defaults and destinations in Elzevir (the field, or the triage destination and note). `cargo xtask codegen` generates it from the inventory and triage. CI (`codegen --check`) fails if the page is out of date.
 
+### The report in three lists (`W1-3`)
+
+10. **No preference disappears in silence.** The report puts every preference that differs from Koha's default, and every preference Koha 26.05 does not have, in exactly one of three lists, by name, with its reason. A preference at Koha's default is in none of them; the first line counts it (item 8). The reason is one of these:
+    - **Applied.** The preference became the named field of item 4. In `switch-from-koha`, a preference that a later step reads also counts as applied, with the step named ([cutover](koha-cutover.md), item 11a): `UseBranchTransferLimits` and `BranchTransferLimitsType` (transfer limits), `ChildNeedsGuarantor`, `borrowerRelationship`, `NoIssuesChargeGuarantees` and `NoIssuesChargeGuarantorsWithGuarantees` (guarantors), `LocalCoverImages` and `OPACLocalCoverImages` (covers), `DefaultClassificationSource` (label templates), `MARCOrgCode` (authority records) and `LibraryName` (appearance).
+    - **Stored without effect.** The value is kept in `[koha_legacy]`, which the server reads and ignores, because where it goes is a later decision. The triage destination (`destino` in `tools/sysprefs-triage.json`) gives the reason: `config` without a field (a field of `elzevir.toml` not written yet), `regra` (it becomes the default of a circulation rule), `fora-v1` (a module this version does not have), `revisar` (to be decided). This list shrinks on its own as each preference gets its place.
+    - **Not brought.** Elzevir will not use the value: a password or a key (item 7, no value written); a value its field does not take (item 6, the field named); a name Koha 26.05 does not have; or the triage destination `fixo` (Elzevir behaves one fixed way), `interface` (Elzevir's interface does it its own way) or `plataforma` (the platform takes care of it). A value of the last four is still kept in `[koha_legacy]` as text, for review.
+11. The lists name preferences and fields, never values, for the reason of item 8. The value is in `elzevir.toml` (items 4 and 6), except for passwords and keys.
+12. The report gives each list as a header with its count, then one line per preference, sorted by name: `applied (N)`, `stored without effect, in [koha_legacy] (N)` and `not brought (N)`. The reminders of item 8 follow the lists.
+
 ## 2. Edge cases
 
 1. Escapes in `sysprefs.sql` follow MySQL's format. `\n` is a newline and `''` is a quote. Defaults are compared after decoding.
@@ -58,7 +67,7 @@ Koha stores about 900 system preferences as untyped text. Elzevir adds fields to
 
 ## 4. Parity
 
-`livre` (configuration is an area for improvement, per CLAUDE.md). Unit tests in `elzevir-app::koha_prefs` cover each field, discarded defaults, non-default and unknown preferences, passwords, invalid values, incomplete pairs, and escapes. `elzevir-data` tests decoded defaults, and `crates/elzevir/src/config/mod.rs` tests that `[koha_legacy]` accepts only text. `crates/elzevir/tests/cli.rs` verifies that the command generates `elzevir.toml` and a report from a full dump containing default, non-default, unknown, and secret preferences.
+`livre` (configuration is an area for improvement, per CLAUDE.md). Unit tests in `elzevir-app::koha_prefs` cover each field, the three lists of items 10 to 12 (with a value a field refuses, a name Koha 26.05 does not have and one preference of each triage destination), discarded defaults, non-default and unknown preferences, passwords, invalid values, incomplete pairs, and escapes. `elzevir-data` tests decoded defaults, and `crates/elzevir/src/config/mod.rs` tests that `[koha_legacy]` accepts only text. `crates/elzevir/tests/cli.rs` verifies that the command generates `elzevir.toml` and a report from a full dump containing default, non-default, unknown, and secret preferences.
 
 ## 5. Deviations
 

@@ -86,6 +86,7 @@ pub mod koha_due_notices;
 pub mod koha_migration;
 pub mod koha_parity;
 pub mod koha_prefs;
+pub mod koha_switch_report;
 pub mod koha_types;
 pub mod koha_verify;
 pub mod label_batches;

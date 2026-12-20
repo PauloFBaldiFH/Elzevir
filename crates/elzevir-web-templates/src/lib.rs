@@ -65,6 +65,7 @@ mod staff_detail_lines;
 mod staff_duplicates;
 mod staff_holds_to_pull;
 mod staff_host_parts;
+mod staff_koha_switch;
 mod staff_order_search;
 mod staff_refusal;
 mod staff_serial_alerts;
@@ -228,6 +229,7 @@ pub use staff_item_status::{
     ItemStatusView, StaffHoldReasons, StaffItemStatus, StaffStatusNames, StatusForm,
     StatusKindNames,
 };
+pub use staff_koha_switch::{StaffKohaSwitch, SwitchListLink, SwitchRow};
 pub use staff_label_batches::{
     BatchAdded, BatchEntryRow, BatchPageLink, BatchRow, PrintDefaultsBox, StaffLabelBatch,
     StaffLabelBatchChoose, StaffLabelBatchNew, StaffLabelBatches,
@@ -1191,6 +1193,7 @@ mod tests {
             include_str!("../templates/staff_patron_form.html"),
             include_str!("../templates/staff_patron_guarantors.html"),
             include_str!("../templates/staff_circulation_rules.html"),
+            include_str!("../templates/staff_koha_switch.html"),
             include_str!("../templates/staff_notice_rules.html"),
             include_str!("../templates/staff_print_notices.html"),
             include_str!("../templates/staff_calendar.html"),
