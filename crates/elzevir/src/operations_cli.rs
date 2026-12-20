@@ -33,6 +33,9 @@ enum Action {
         time_zone: String,
         #[arg(long, conflicts_with = "hour")]
         disable_daily: bool,
+        /// Days a restore's previous copy is kept (1 to 365).
+        #[arg(long)]
+        previous_copy_days: Option<u16>,
     },
 }
 
@@ -50,10 +53,14 @@ pub(crate) fn run(args: Args) -> Result<(), String> {
             minute,
             time_zone,
             disable_daily,
+            previous_copy_days,
         } => {
             let mut policy = crate::admin::operations(&info)?.policy;
             if let Some(keep) = keep {
                 policy.keep = keep;
+            }
+            if let Some(days) = previous_copy_days {
+                policy.previous_copy_days = days;
             }
             if let (Some(hour), Some(minute)) = (hour, minute) {
                 policy.daily = Some(crate::operations_config::Daily {

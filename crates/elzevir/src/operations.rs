@@ -228,6 +228,17 @@ impl Client {
         .map_err(|_| ())?
     }
 
+    /// Records, through the writer, that the operator's tools removed a previous copy.
+    pub(crate) async fn record_previous_copy_removal(
+        &self,
+        removal: elzevir_app::previous_copy::PreviousCopyRemoval,
+    ) -> Result<(), String> {
+        let store = Arc::clone(&self.0.store);
+        tokio::task::spawn_blocking(move || crate::previous_copies::record(&store, removal))
+            .await
+            .map_err(|_| "recording worker failed".to_owned())?
+    }
+
     pub(crate) fn view(&self) -> Result<View, String> {
         let policy = crate::operations_config::load(&self.0.directory)?;
         let state = self

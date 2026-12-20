@@ -69,6 +69,13 @@ enum Action {
         #[arg(long)]
         confirm_restore: bool,
     },
+    /// List the previous copies that restores kept beside this institution.
+    PreviousCopies {
+        #[arg(long)]
+        data_dir: PathBuf,
+    },
+    /// Remove previous copies of the institution, recording each removal.
+    RemovePreviousCopy(RemovalArgs),
     /// Copy a completed backup to a new destination.
     Export {
         #[arg(long)]
@@ -78,6 +85,21 @@ enum Action {
         #[arg(long)]
         output: PathBuf,
     },
+}
+
+#[derive(clap::Args)]
+struct RemovalArgs {
+    #[arg(long)]
+    data_dir: PathBuf,
+    /// The copy to remove, as `previous-copies` lists it.
+    #[arg(long, required_unless_present = "expired", conflicts_with = "expired")]
+    id: Option<String>,
+    /// Remove every copy past the retention instead.
+    #[arg(long)]
+    expired: bool,
+    /// Required acknowledgement that the copy cannot be brought back.
+    #[arg(long = "confirm-removal")]
+    confirm: bool,
 }
 
 #[derive(clap::Args)]
@@ -150,7 +172,7 @@ pub(crate) fn make_directory(directory: &Path) -> Result<(), String> {
     }
 }
 
-fn snapshot_zst(
+pub(crate) fn snapshot_zst(
     data_dir: &Path,
     output: Option<PathBuf>,
     full: bool,
@@ -289,7 +311,7 @@ pub(crate) fn run(args: BackupArgs) -> Result<(), String> {
                     "restore requires --confirm-restore and a stopped institution".to_owned(),
                 );
             }
-            restore(
+            let kept = restore(
                 &input,
                 recovery_key.as_deref().unwrap_or(Path::new("")),
                 &data_dir,
@@ -297,14 +319,136 @@ pub(crate) fn run(args: BackupArgs) -> Result<(), String> {
             )?;
             println!(
                 "{}",
-                serde_json::json!({
-                    "state": "completed",
-                    "next": "Start the institution and check its local catalog.",
-                })
+                restore_answer(&data_dir, &kept, jiff::Timestamp::now())
             );
+        }
+        Action::PreviousCopies { data_dir } => {
+            println!("{}", previous_copies(&data_dir, jiff::Timestamp::now())?);
+        }
+        Action::RemovePreviousCopy(args) => {
+            let now = jiff::Timestamp::now();
+            let id = args.id.as_deref();
+            let removed = remove_previous(&args.data_dir, id, args.expired, args.confirm, now)?;
+            println!("{}", serde_json::json!({ "removed": removed }));
         }
     }
     Ok(())
+}
+
+/// The previous copies of the institution, as the CLI lists them.
+fn previous_copies(directory: &Path, now: jiff::Timestamp) -> Result<serde_json::Value, String> {
+    let days = crate::operations_config::load(directory)?.previous_copy_days;
+    let copies: Vec<_> = crate::previous_copies::list(directory, true)?
+        .iter()
+        .map(|copy| copy.json(now, days))
+        .collect();
+    Ok(serde_json::json!({ "retention_days": days, "previous_copies": copies }))
+}
+
+/// The CLI's answer to a completed restore. The restore is complete: a failure to
+/// describe the copy or apply the retention is reported beside it, never as a failure.
+fn restore_answer(directory: &Path, kept: &Kept, now: jiff::Timestamp) -> serde_json::Value {
+    let mut answer = serde_json::Map::new();
+    answer.insert("state".into(), "completed".into());
+    answer.insert(
+        "next".into(),
+        "Start the institution and check its local catalog.".into(),
+    );
+    answer.insert(
+        "replaced_database_written_after_the_backup".into(),
+        kept.written_after_backup.into(),
+    );
+    match restored(directory, &kept.id, now) {
+        Ok(report) => {
+            answer.insert("previous_copy".into(), report.copy);
+            match report.removed {
+                Ok(removed) => answer.insert("removed_past_retention".into(), removed.into()),
+                Err(error) => answer.insert("retention_error".into(), error.into()),
+            };
+        }
+        Err(error) => {
+            answer.insert("previous_copy_error".into(), error.into());
+        }
+    }
+    answer.into()
+}
+
+/// What a completed restore says about the copy it kept and the retention it applied.
+pub(crate) struct Restored {
+    /// The copy this restore kept, as `previous-copies` lists it.
+    pub copy: serde_json::Value,
+    /// The older copies removed because their retention had ended, or why the retention
+    /// could not be applied; the restore itself stands either way.
+    pub removed: Result<Vec<String>, String>,
+}
+
+/// Applies the retention to the older previous copies, keeping `kept`, and describes
+/// `kept`. The institution is still stopped and the restore is complete.
+pub(crate) fn restored(
+    directory: &Path,
+    kept: &str,
+    now: jiff::Timestamp,
+) -> Result<Restored, String> {
+    let days = crate::operations_config::load(directory)?.previous_copy_days;
+    let removed = crate::previous_copies::apply_retention(directory, now, days, Some(kept));
+    let copy = crate::previous_copies::list(directory, true)?
+        .into_iter()
+        .find(|copy| copy.id == kept)
+        .ok_or("the restore's previous copy is missing")?;
+    Ok(Restored {
+        copy: copy.json(now, days),
+        removed,
+    })
+}
+
+/// Removes one previous copy, or every one past the retention; the removal cannot be
+/// undone, so it needs `confirmed`. The institution may be stopped or running.
+pub(crate) fn remove_previous(
+    directory: &Path,
+    id: Option<&str>,
+    expired: bool,
+    confirmed: bool,
+    now: jiff::Timestamp,
+) -> Result<Vec<String>, String> {
+    if !confirmed {
+        return Err(
+            "removing a previous copy cannot be undone; repeat with --confirm-removal".to_owned(),
+        );
+    }
+    let directory = directory
+        .canonicalize()
+        .map_err(|_| "institution unavailable")?;
+    let days = crate::operations_config::load(&directory)?.previous_copy_days;
+    if expired {
+        return crate::previous_copies::apply_retention(&directory, now, days, None);
+    }
+    let copy = crate::previous_copies::list(&directory, true)?
+        .into_iter()
+        .find(|copy| Some(copy.id.as_str()) == id)
+        .ok_or("no previous copy with that identity; list them with `previous-copies`")?;
+    crate::previous_copies::remove(
+        &directory,
+        std::slice::from_ref(&copy),
+        elzevir_app::previous_copy::RemovalCause::Confirmed,
+    )
+}
+
+/// Whether the database about to be replaced was written after `manifest`'s backup was
+/// made, so that what changed since may remain only in the previous copy. A checkpoint
+/// also writes the file, so this says "may", never "did".
+fn written_after(manifest: &archive::Manifest, directory: &Path) -> bool {
+    let Ok(made) = manifest.created_at.parse::<jiff::Timestamp>() else {
+        // The reader refuses a manifest without a readable time, so this is not reached.
+        return false;
+    };
+    ["elzevir.db", "elzevir.db-wal"].iter().any(|name| {
+        std::fs::symlink_metadata(directory.join(name))
+            .ok()
+            .filter(std::fs::Metadata::is_file)
+            .and_then(|metadata| metadata.modified().ok())
+            .and_then(|time| jiff::Timestamp::try_from(time).ok())
+            .is_some_and(|written| written > made)
+    })
 }
 
 pub(crate) fn copy_new(source: &Path, output: &Path) -> Result<(), String> {
@@ -357,12 +501,22 @@ fn text(path: &Path) -> Result<String, String> {
 }
 
 /// Holds the original institution lock through all swaps and rollback paths.
+/// The previous copy a completed restore kept.
+#[derive(Debug)]
+pub(crate) struct Kept {
+    /// Its identity, as `previous-copies` lists it.
+    pub id: String,
+    /// Whether the replaced database was written after the backup was made.
+    pub written_after_backup: bool,
+}
+
+/// Returns the previous copy the restore kept.
 pub(crate) fn restore(
     input: &Path,
     key: &Path,
     directory: &Path,
     config: Option<&Path>,
-) -> Result<(), String> {
+) -> Result<Kept, String> {
     restore_with(input, key, directory, config, rebuild)
 }
 
@@ -372,9 +526,11 @@ fn restore_with(
     directory: &Path,
     config: Option<&Path>,
     rebuild_action: impl FnOnce(&Path) -> Result<(), String>,
-) -> Result<(), String> {
+) -> Result<Kept, String> {
+    let prepared = prepare(archive::extract(input, key)?, directory, true)?;
+    let written_after_backup = written_after(&prepared.archive.manifest, directory);
     restore_inner(
-        prepare(archive::extract(input, key)?, directory, true)?,
+        prepared,
         directory,
         config,
         rebuild_action,
@@ -382,7 +538,10 @@ fn restore_with(
         &mut false,
         None,
     )
-    .map(drop)
+    .map(|journal| Kept {
+        id: journal.id().to_owned(),
+        written_after_backup,
+    })
 }
 
 pub(crate) fn restore_rollback(
@@ -522,7 +681,7 @@ pub(crate) fn restore_personal(
         &mut swapping,
         Some(reviewed),
     )
-    .map(drop)
+    .map(|journal| crate::previous_copies::after_restore(directory, journal.id()))
     .map_err(|error| {
         if error == RECOVERED {
             error

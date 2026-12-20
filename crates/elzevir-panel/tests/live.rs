@@ -1429,6 +1429,37 @@ fn stopped_personal_restore_requires_a_fresh_matching_review_and_explicit_choice
 }
 
 #[test]
+fn restore_page_says_where_the_previous_copy_is_and_how_many_are_past_retention() {
+    let mut panel = connected();
+    panel.section = elzevir_panel::Section::Backup;
+    panel.backups.page = elzevir_panel::BackupPage::Restore;
+    let folder = "/srv/.elzevir-restore-0123456789abcdef-aa";
+    if let Mode::Live(state) = &mut panel.mode {
+        let operations = &mut state.snapshot.as_mut().unwrap().operations;
+        operations.previous_copy = Some((folder.into(), "2027-01-19".into()));
+        operations.expired_previous_copies = 2;
+    }
+    for (language, kept, past) in [
+        ("en", "Previous copy:", "Past retention: 2."),
+        ("pt-BR", "Cópia anterior:", "Fora do prazo: 2."),
+    ] {
+        let view = sized_screen(&panel, language, 140, 30);
+        assert!(view.contains(kept) && view.contains(folder), "{view}");
+        assert!(view.contains("2027-01-19"), "{view}");
+        assert!(view.contains(past), "{view}");
+        assert!(view.contains("remove-previous-copy --expired"), "{view}");
+    }
+    // Without copies, neither line is drawn.
+    if let Mode::Live(state) = &mut panel.mode {
+        let operations = &mut state.snapshot.as_mut().unwrap().operations;
+        operations.previous_copy = None;
+        operations.expired_previous_copies = 0;
+    }
+    let view = sized_screen(&panel, "en", 140, 30);
+    assert!(!view.contains("Previous copy:") && !view.contains("Past retention"));
+}
+
+#[test]
 fn restore_from_a_download_is_only_offered_for_the_observed_destination() {
     for suffix in ["age", "elzevir.zst"] {
         check_downloaded_restore(suffix);
