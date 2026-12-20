@@ -235,7 +235,6 @@ fn what_has_a_screen_is_not_marked_coming_soon() {
         "/equipe/aquisicao",
         "/equipe/ferramentas",
         "/equipe/busca?escopo=autoridades&q=a",
-        "/equipe/busca?escopo=renovacao&q=a",
         "/equipe/chat",
         "/equipe/agenda",
         "/equipe/notificacoes",

@@ -7,7 +7,7 @@ scope acervo bar-scope-catalog Alt+c bar-catalog catalog bar-hint-catalog /equip
 scope autoridades bar-scope-authorities Alt+a mod-authorities catalog bar-hint-authorities (none)
 scope repositorios bar-scope-repositories Alt+p mod-repositories catalog bar-hint-repositories /equipe/acervo?q=
 scope devolucao bar-scope-checkin Alt+d bar-checkin circulation bar-hint-checkin /equipe/circulacao/devolucao?codigo= operation
-scope renovacao bar-scope-renewal Alt+r mod-renew circulation bar-hint-renewal (none) operation
+scope renovacao bar-scope-renewal Alt+r mod-renew circulation bar-hint-renewal /equipe/circulacao/renovacao?codigo= operation
 new bar-new-record bar-catalog catalog /equipe/acervo/nova
 new bar-new-patron bar-patrons patrons /equipe/leitores/novo
 new bar-new-authority mod-authorities catalog (none)
