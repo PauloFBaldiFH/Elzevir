@@ -9,7 +9,7 @@ use elzevir_app::patron_account::{
 };
 use elzevir_app::patrons::{
     MAX_SEARCH_ROWS, Patron, PatronCategory, PatronCommand, PatronDesk, PatronDeskError,
-    PatronFields, PatronOutput, PatronQuery, PatronRow, ReadingHistory,
+    PatronFields, PatronOutput, PatronPage, PatronQuery, PatronRow, ReadingHistory,
 };
 use elzevir_app::staff::StaffId;
 use elzevir_domain::catalog::{BranchId, Money};
@@ -95,7 +95,7 @@ pub(crate) fn patron_of(row: &Row<'_>) -> rusqlite::Result<Patron> {
 /// statistics can still describe an empty library, and a join then scans every patron.
 // Unit separator between due moments: a zoned date-time never holds it.
 macro_rules! search_row {
-    ($filter:literal, $tail:literal) => {
+    ($filter:expr, $tail:literal) => {
         concat!(
             "SELECT p.id, p.cardnumber, p.surname, p.first_name,
                     (SELECT c.name FROM patron_categories c WHERE c.id = p.category_id),
@@ -128,23 +128,35 @@ const EXACT_IDS: &str = "SELECT id FROM patrons WHERE cardnumber = ?1
 /// One patron the first step found, by row id; `?1` the id.
 const EXACT_ROW: &str = search_row!("p.id = ?1", "");
 
-/// The second step, when the first found nobody: part of a name, and the values of
-/// searchable additional fields, whole or in part (patron-attributes.md, item 14). They
-/// have no unique index, so this step reads every patron.
-/// `?1` the text whole, `?2` unused, `?3` a `LIKE` pattern for names (or `NULL`), `?4` the
-/// most rows.
+/// The second step's filter, when the first found nobody: part of a name, and the values
+/// of searchable additional fields, whole or in part (patron-attributes.md, item 14). They
+/// have no unique index, so this step reads every patron. `?1` the text whole, `?3` a
+/// `LIKE` pattern for names (or `NULL`).
+macro_rules! names_filter {
+    () => {
+        "((?3 IS NOT NULL
+           AND (p.surname || ' ' || coalesce(p.first_name, '') LIKE ?3 ESCAPE '\\'
+                OR coalesce(p.first_name, '') || ' ' || p.surname LIKE ?3 ESCAPE '\\'))
+          OR EXISTS (SELECT 1 FROM patron_field_values v
+                     JOIN patron_fields f ON f.id = v.field_id AND f.searchable = 1
+                     LEFT JOIN patron_field_options o ON o.id = v.option_id
+                     WHERE v.patron_id = p.id
+                       AND (coalesce(o.label, v.text) = ?1 COLLATE NOCASE
+                            OR (?3 IS NOT NULL
+                                AND coalesce(o.label, v.text) LIKE ?3 ESCAPE '\\'))))"
+    };
+}
+
+/// One page of the second step: `?2` unused, `?4` the most rows, `?5` the rows skipped.
 const SEARCH_NAMES: &str = search_row!(
-    "((?3 IS NOT NULL
-       AND (p.surname || ' ' || coalesce(p.first_name, '') LIKE ?3 ESCAPE '\\'
-            OR coalesce(p.first_name, '') || ' ' || p.surname LIKE ?3 ESCAPE '\\'))
-      OR EXISTS (SELECT 1 FROM patron_field_values v
-                 JOIN patron_fields f ON f.id = v.field_id AND f.searchable = 1
-                 LEFT JOIN patron_field_options o ON o.id = v.option_id
-                 WHERE v.patron_id = p.id
-                   AND (coalesce(o.label, v.text) = ?1 COLLATE NOCASE
-                        OR (?3 IS NOT NULL
-                            AND coalesce(o.label, v.text) LIKE ?3 ESCAPE '\\'))))",
-    " ORDER BY p.surname, p.first_name, p.id LIMIT ?4"
+    names_filter!(),
+    " ORDER BY p.surname, p.first_name, p.id LIMIT ?4 OFFSET ?5"
+);
+
+/// How many patrons the second step finds in all: `?2` unused.
+const COUNT_NAMES: &str = concat!(
+    "SELECT count(*) FROM patrons p WHERE p.anonymized_at IS NULL AND ",
+    names_filter!()
 );
 
 /// The due moments a search step joins with the unit separator.
@@ -252,10 +264,15 @@ impl PatronDesk for ElzevirStore {
             .map_err(unavailable)
     }
 
-    fn search(&self, query: &PatronQuery) -> Result<Vec<PatronRow>, PatronDeskError> {
+    fn search_page(
+        &self,
+        query: &PatronQuery,
+        offset: usize,
+    ) -> Result<PatronPage, PatronDeskError> {
         let cpf = query.cpf.as_ref().map(|cpf| cpf.digits().to_owned());
         let name = query.name.as_deref().map(contains);
         let limit = i64::try_from(MAX_SEARCH_ROWS).unwrap_or(i64::MAX);
+        let skipped = i64::try_from(offset).unwrap_or(i64::MAX);
         self.readers()
             .read(|c| {
                 let ids = c
@@ -276,9 +293,31 @@ impl PatronDesk for ElzevirStore {
                             right.id.0,
                         ))
                     });
-                    return Ok(exact);
+                    let total = exact.len() as u64;
+                    let rows = exact
+                        .into_iter()
+                        .skip(offset)
+                        .take(MAX_SEARCH_ROWS)
+                        .collect();
+                    return Ok::<_, rusqlite::Error>(PatronPage { rows, total });
                 }
-                search_rows(c, SEARCH_NAMES, params![query.cardnumber, cpf, name, limit])
+                let rows = search_rows(
+                    c,
+                    SEARCH_NAMES,
+                    params![query.cardnumber, cpf, name, limit, skipped],
+                )?;
+                // A first page that is not full holds every match: no count to run.
+                let total = if offset == 0 && rows.len() < MAX_SEARCH_ROWS {
+                    rows.len() as u64
+                } else {
+                    c.prepare_cached(COUNT_NAMES)?
+                        .query_row(params![query.cardnumber, cpf, name], |row| {
+                            row.get::<_, i64>(0)
+                        })?
+                        // A count is never negative.
+                        .unsigned_abs()
+                };
+                Ok(PatronPage { rows, total })
             })
             .map_err(unavailable)
     }
