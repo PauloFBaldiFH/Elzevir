@@ -4,6 +4,7 @@ Partition count previews by ordered fields from one catalog source.
 ## Done
 Reviewed current single-field semantics, Koha Guided grouping and overlapping PR #1292 (filter operands).
 975306317 specified ordered groups. The previous converter refused the two-field query with Aggregation. The SQLite regression now passes for two and three keys.
+25a22cf4c implemented ordered keys, native controls, saved definitions and English keyboard tests. All 24 targeted tests passed. Moved the SQLite scenarios after the existing cases to avoid a concurrent insertion in #1292.
 ## Next
 Verify both browser journeys, the workspace checks and integration with #1292.
 ## Decisions
