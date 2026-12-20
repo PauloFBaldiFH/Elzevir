@@ -160,6 +160,8 @@ When focused, the items column becomes a spreadsheet grid anchored to its owning
 - **Filter and sort** in the grid (by status, branch, location) without leaving focus.
 - **Quick circulation** (Phase 3): on the item row, desk actions (check out to…, check in, renew) and history **only for users with circulation permission**. The patron never appears in the grid by default (§12).
 
+With [call number profiles](specs/catalog/call-number.md), the call number column offers Generate for the current row or empty cells. Preview and apply stay in the grid. Escape returns to the cell. Scanner rows inherit the branch and location but never a composed copy number.
+
 ### 5.1 Digital files card
 
 An Instance's digital deposit is shown as a card in the Items column, under the item pills, joined to the Instance by a connecting line labelled "digital copy" (Paulo, 2026-12-06). An Instance without a deposit has no card, only a "+ Digital files" action in its block. BIBFRAME exports the deposit as an electronic `bf:Item`, so it sits beside the physical items and stays out of the Instance block's description. Focusing the card makes it grow like the grid and shows a PDF or an image inside it. `Esc` closes the viewer, and a second `Esc` leaves the focus. The card's contents, routes and permissions are in the [deposit specification](specs/repository/deposit.md), stage 5, item 16.

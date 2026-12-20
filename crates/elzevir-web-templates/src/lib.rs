@@ -117,7 +117,7 @@ pub use advanced_panel::{
 pub use ai_settings::{CaptureOption, CaptureTotals, StaffCaptureSettings};
 pub use appearance::{CarouselGroup, StaffAppearance};
 pub use board::{BoardCard, KindChoice, StaffBoardNote, note_color};
-pub use catalog_settings::{BarcodeFormatChoice, StaffCatalogSettings};
+pub use catalog_settings::{BarcodeFormatChoice, ProfileForm, StaffCatalogSettings};
 pub use contents::{
     BlockForm, BlockKind, ButtonForm, CellForm, ContentChoice, ContentPreview, ContentPreviewFrame,
     ContentRow, ContentTab, DrawnBlock, DrawnButton, DrawnCard, DrawnCell, DrawnContact, DrawnLink,
@@ -680,6 +680,9 @@ pub struct ResultLine {
     pub items: u32,
     /// Items available.
     pub available: u32,
+    /// The address that opens it online, when it has online access
+    /// (docs/specs/opac/search-and-record.md, items 4 and 24).
+    pub online: Option<String>,
     /// The address of its main cover's thumbnail, when it has one
     /// (docs/specs/catalog/covers.md, item 9).
     pub cover: Option<String>,
@@ -708,7 +711,7 @@ impl ResultLine {
     /// every copy is out, or none when it has no copies.
     #[must_use]
     pub const fn signal_class(&self) -> &'static str {
-        if self.available > 0 {
+        if self.available > 0 || self.online.is_some() {
             "signal-available"
         } else if self.items > 0 {
             "signal-on-loan"
@@ -720,7 +723,7 @@ impl ResultLine {
     /// CSS class of the availability line.
     #[must_use]
     pub const fn availability_class(&self) -> &'static str {
-        if self.available > 0 {
+        if self.available > 0 || self.online.is_some() {
             "available"
         } else {
             "unavailable"
@@ -730,7 +733,10 @@ impl ResultLine {
     /// Availability, as a sentence.
     #[must_use]
     pub fn availability_text(&self, t: &I18n) -> String {
-        if self.items == 0 {
+        // Online access stands in for copies on the shelf (search-and-record.md, item 4).
+        if self.available == 0 && self.online.is_some() {
+            t.get("opac-availability-online")
+        } else if self.items == 0 {
             t.get("opac-availability-no-items")
         } else if self.available == 0 {
             t.get("opac-availability-none")
@@ -912,6 +918,23 @@ pub struct OpacRecordBody<'a> {
     pub notes: Vec<&'a str>,
     /// Contents notes.
     pub contents: Vec<&'a str>,
+    /// Its electronic locations that are the resource itself
+    /// (search-and-record.md, item 22).
+    pub online: Vec<OnlineLink<'a>>,
+    /// Its related resources, each with its notes (item 22).
+    pub related: Vec<OnlineLink<'a>>,
+}
+
+/// An electronic location on the record page (docs/specs/opac/search-and-record.md,
+/// items 22 and 23).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct OnlineLink<'a> {
+    /// The address, which is also the link's text.
+    pub address: &'a str,
+    /// Whether the address may be a link; otherwise it shows as text.
+    pub link: bool,
+    /// The notes that follow it.
+    pub notes: Vec<&'a str>,
 }
 
 /// A record page around an already rendered body.
@@ -937,6 +960,8 @@ pub struct OpacRecord<'a> {
     pub edition_fields: &'a str,
     /// Items, read for each request: loans, transfers and holds change without the record.
     pub items: Vec<ItemLine>,
+    /// Whether the record can be opened online (search-and-record.md, item 24).
+    pub online: bool,
     /// Where a patron places a hold on the record, when holds are open on the OPAC.
     pub hold_url: Option<String>,
     /// Where a reader saves the record to one of their lists, while patron lists are kept

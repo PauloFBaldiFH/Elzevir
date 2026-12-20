@@ -763,6 +763,9 @@ main > #advanced-panel { --card-bg: var(--elzevir-color-surface); --text-muted: 
 .opac-hit.has-pick { grid-template-columns: auto 48px minmax(0, 1fr) minmax(10rem, 16rem); }
 .opac-hit-pick { width: 18px; height: 18px; margin: 3px 0 0; accent-color: var(--elzevir-color-primary); }
 .opac-hit-save { font-weight: 600; }
+/* Online access (docs/specs/opac/search-and-record.md, items 4 and 22): an address is one
+   long word, so it wraps anywhere instead of widening its block. */
+.online-link, .opac-hit-online { overflow-wrap: anywhere; }
 .opac-list-adding-titles { display: grid; gap: 6px; margin: 0; padding-left: 1.2rem; }
 .opac-own-form fieldset > label:not(.opac-list-field) { display: flex; gap: 8px; align-items: center; }
 .opac-list-link { margin: 0 0 16px; }
@@ -1427,6 +1430,19 @@ dl.card-summary .summary-chips .chip-qualifier { color: inherit; opacity: 0.75; 
 .item-grid tr.row-new { background: color-mix(in srgb, var(--elzevir-color-work-bg) 60%, transparent); }
 .item-grid td.cell-suggested { font-style: italic; color: var(--text-muted); }
 .item-grid tr.row-new td[data-placeholder]:empty::before { content: attr(data-placeholder); font-style: italic; color: var(--text-muted); }
+.call-tools .call-choice[hidden], .call-tools .call-result[hidden] { display: none; }
+.call-tools select, .call-profile :is(select, input) { font: inherit; padding: 5px; color: var(--text-main); background: var(--card-bg); border: 1px solid var(--card-border); border-radius: 6px; }
+.call-result { flex-basis: 100%; padding: 8px; border-inline-start: 3px solid var(--inst-accent); }
+.call-result output { display: block; white-space: pre-wrap; overflow-wrap: anywhere; max-height: 10rem; overflow: auto; font-family: monospace; margin-bottom: 6px; }
+.call-profiles { margin-block: 2rem; }
+.call-profiles summary { padding: 8px 0; cursor: pointer; font-weight: 600; }
+.call-profile { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,16rem),1fr)); gap: 12px; }
+.call-profile output { white-space: pre-wrap; overflow-wrap: anywhere; font-family: monospace; }
+.call-profile output:not(:empty) { border-inline-start: 3px solid var(--inst-accent); padding: 8px; }
+.item-grid th button { font: inherit; color: var(--text-main); background: var(--card-bg); border: 1px solid var(--card-border); border-radius: 6px; cursor: pointer; }
+.call-profile label { display: grid; gap: 4px; align-content: end; }
+.call-profile :is(input, select) { width: 100%; min-width: 0; box-sizing: border-box; }
+.call-profile .call-wide { grid-column: 1 / -1; }
 .grid-suggestion { margin: 0 0 8px; }
 .item-grid .grid-signal { min-width: 0; width: 1.2rem; }
 .item-grid .grid-signal .signal-icon { margin-right: 0; }

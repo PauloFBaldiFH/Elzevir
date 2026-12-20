@@ -509,3 +509,65 @@ fn new_rows_count_on_by_the_format_chosen() {
     assert_status(&refused, 422);
     assert!(refused.contains("\"reason\":\"no-number\""), "{refused}");
 }
+
+#[test]
+fn configured_call_numbers_preview_in_the_grid_without_writing() {
+    let data = tempfile::tempdir().unwrap();
+    let (instance, _) = catalog(data.path());
+    let (_server, address) = start(data.path());
+    let chief = sign_in(address, "chief");
+    let token = csrf(&request(address, "GET", PAGE, &chief, ""));
+    let path = "/equipe/admin/catalogo/chamada";
+    let fields = [
+        ("csrf", token.as_str()),
+        ("row_version", "1"),
+        ("name", "Rare"),
+        ("action", "save"),
+        ("scheme", "primary"),
+        ("method", "none"),
+        ("mark", "none"),
+        ("edition", "later"),
+        ("copy", "later"),
+        ("layout", "R {inventory};v. {volume};ex. {copy}"),
+        ("separator", " / "),
+    ];
+    let example: Vec<_> = fields
+        .iter()
+        .map(|&(key, value)| {
+            if key == "action" {
+                (key, "example")
+            } else {
+                (key, value)
+            }
+        })
+        .collect();
+    let samples = post(address, &chief, path, &example);
+    assert_status(&samples, 200);
+    assert!(
+        samples.contains("R 0001\nR 0002 / v. 3 / ex. 2"),
+        "{samples}"
+    );
+    let saved = post(address, &chief, path, &fields);
+    assert_status(&saved, 303);
+    assert_status(&post(address, &chief, path, &fields), 409);
+    let grid = format!("/equipe/acervo/instancia/{instance}/exemplares");
+    let page = request(address, "GET", &grid, &chief, "");
+    assert!(
+        page.contains("Rare") && page.contains("data-grid=\"generate\""),
+        "{page}"
+    );
+    let headers = format!("{chief}Content-Type: application/json\r\nX-Elzevir-Csrf: {token}\r\n");
+    let body = r#"{"name":"Rare","volume":"3","choice":"","rows":[{"copy":"1","inventory":"007"},{"copy":"2","inventory":"008"}]}"#;
+    let response = request(address, "POST", &format!("{grid}/chamada"), &headers, body);
+    assert_status(&response, 200);
+    assert!(
+        response.contains(r#"["R 007 / v. 3","R 008 / v. 3 / ex. 2"]"#),
+        "{response}"
+    );
+    assert!(!request(address, "GET", &grid, &chief, "").contains("R 007"));
+    let headers = format!("{chief}Content-Type: application/json\r\n");
+    assert_status(
+        &request(address, "POST", &format!("{grid}/chamada"), &headers, body),
+        403,
+    );
+}
