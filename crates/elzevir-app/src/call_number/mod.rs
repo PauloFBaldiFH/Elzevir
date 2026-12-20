@@ -121,6 +121,23 @@ mod tests {
     }
 
     #[test]
+    fn profile_selects_an_independent_author_table() {
+        let (tables, _) = AuthorTable::parse("Assis 101\n@table kids\nAssis 202").unwrap();
+        let book = record(vec![agent(AgentKind::Person, "Assis, Ana", true)], None);
+        let mut profile = Profile::default();
+        for (name, expected) in [("", "869.3 A101d"), ("kids", "869.3 A202d")] {
+            profile.table_name = name.into();
+            let base = profile.prepare(&book, Some(&tables), "").unwrap();
+            assert_eq!(base.compose("", "", "").unwrap(), expected);
+        }
+        profile.table_name = "removed".into();
+        assert!(matches!(
+            profile.prepare(&book, Some(&tables), ""),
+            Err(Issue::Table)
+        ));
+    }
+
+    #[test]
     fn profile_uses_the_copy_and_skips_missing_parts() {
         let profile = Profile {
             layout: "{class};{notation};{edition}. ed.;v. {volume};ex. {copy}".into(),

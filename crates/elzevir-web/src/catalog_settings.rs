@@ -207,6 +207,13 @@ fn page(
             .map(|(name, p)| profile_form(name, p))
             .chain(std::iter::once(profile_form("", &Profile::default())))
             .collect(),
+        table_names: state
+            .inner
+            .config
+            .author_table
+            .iter()
+            .flat_map(|t| t.names().map(str::to_owned))
+            .collect(),
         table_available: state.inner.config.author_table.is_some(),
         formats,
         row_version: settings.row_version,
@@ -336,6 +343,7 @@ fn profile_form(name: &str, p: &Profile) -> ProfileForm {
     ProfileForm {
         name: name.into(),
         scheme: p.scheme.clone(),
+        table_name: p.table_name.clone(),
         layout: p.layout.clone(),
         separator: p.separator.clone(),
         method: match p.method {
@@ -410,9 +418,20 @@ pub(crate) async fn profile(
         "create" | "save" if fields.profile.valid() => {
             if fields.profile.layout.contains("{notation}")
                 && matches!(fields.profile.method, Method::Table | Method::Title)
-                && state.inner.config.author_table.is_none()
+                && state
+                    .inner
+                    .config
+                    .author_table
+                    .as_ref()
+                    .and_then(|t| t.select(&fields.profile.table_name))
+                    .is_none()
             {
-                return (StatusCode::UNPROCESSABLE_ENTITY, t.get("call-no-table")).into_response();
+                let key = if fields.profile.table_name.is_empty() {
+                    "call-no-table"
+                } else {
+                    "call-table-missing"
+                };
+                return (StatusCode::UNPROCESSABLE_ENTITY, t.get(key)).into_response();
             }
             Some(Box::new(fields.profile))
         }

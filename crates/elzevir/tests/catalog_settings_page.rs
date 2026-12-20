@@ -571,3 +571,47 @@ fn configured_call_numbers_preview_in_the_grid_without_writing() {
         403,
     );
 }
+
+#[test]
+fn a_named_table_stays_selected_when_its_file_section_disappears() {
+    let data = tempfile::tempdir().unwrap();
+    library(data.path());
+    let tables = data.path().join("authors.txt");
+    std::fs::write(
+        data.path().join("elzevir.toml"),
+        "[call_number]\nauthor_table = 'authors.txt'\n",
+    )
+    .unwrap();
+    std::fs::write(&tables, "Ab 101\n@table kids\nAb 202\n").unwrap();
+    let (server, address) = start(data.path());
+    let chief = sign_in(address, "chief");
+    let page = request(address, "GET", PAGE, &chief, "");
+    assert!(page.contains("value=\"kids\""));
+    let token = csrf(&page);
+    let path = "/equipe/admin/catalogo/chamada";
+    let mut fields = [
+        ("csrf", token.as_str()),
+        ("row_version", "1"),
+        ("name", "Children"),
+        ("action", "create"),
+        ("scheme", "primary"),
+        ("method", "table"),
+        ("mark", "one"),
+        ("edition", "later"),
+        ("copy", "later"),
+        ("layout", "{notation}"),
+        ("separator", " "),
+        ("table_name", "missing"),
+    ];
+    assert_status(&post(address, &chief, path, &fields), 422);
+    fields[11].1 = "kids";
+    assert_status(&post(address, &chief, path, &fields), 303);
+    let saved = request(address, "GET", PAGE, &chief, "");
+    assert!(saved.contains("value=\"kids\" selected>kids</option>"));
+    drop(server);
+    std::fs::write(&tables, "Ab 101\n").unwrap();
+    let (_server, address) = start(data.path());
+    let chief = sign_in(address, "chief");
+    let stale = request(address, "GET", PAGE, &chief, "");
+    assert!(stale.contains("value=\"kids\" selected>kids —"));
+}
