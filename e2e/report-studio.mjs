@@ -976,7 +976,7 @@ try {
   for (const format of ["browse","count","full_csv","full_tsv","full_json"]) {
     const refusal = await page.request.post(studio, {form:{...summaryForm,format}});
     assert.equal(refusal.status(), 422);
-    assert.match(await refusal.text(), /Count across the full collection for exact totals/);
+    assert.match(await refusal.text(), /Calculate across the full collection for all matching rows/);
   }
   await output.press("Home");
   assert.deepEqual(JSON.parse(await definition.inputValue()), originalRows);
@@ -1062,8 +1062,8 @@ try {
     return [branch, Number(summaryForm.value), ...summary.columns.map(field =>
       new Set(rows.map(row => row[v1Fields.indexOf(field)]).filter(value => value !== null)).size)];
   });
-  await page.getByRole("button", {name:"Count across the full collection"}).press("Enter");
-  await page.getByRole("heading", {name:"Full collection counts"}).waitFor();
+  await page.getByRole("button", {name:"Calculate across the full collection"}).press("Enter");
+  await page.getByRole("heading", {name:"Full collection summary"}).waitFor();
   assert.deepEqual(await page.locator(".studio-table tbody tr").evaluateAll(rows =>
     rows.map(tr => Array.from(tr.cells, td => Number(td.textContent)))), totals);
   assert.deepEqual(JSON.parse(await definition.inputValue()), pair);
@@ -1094,6 +1094,42 @@ try {
   const invalidDownload = await page.request.post(studio, {form:{...summaryForm,format:"summary_json",definition:JSON.stringify(originalRows)}});
   assert.equal(invalidDownload.status(),422);
   assert.equal(invalidDownload.headers()["content-disposition"],undefined);
+  assert.equal(await output.locator("[data-measure]").count(), 0);
+  await page.goto(studio + "/modelo?template=instance_holdings");
+  const holdings = JSON.parse(await definition.inputValue());
+  const holdingsForm = {csrf:await page.locator('#report-editor input[name="csrf"]').inputValue(),
+    mode:"blocks", definition:JSON.stringify(holdings)};
+  const holdingRows = await (await page.request.post(studio, {form:{...holdingsForm,format:"full_json"}})).json();
+  const quantities = ["item_count","withdrawn_count"];
+  await output.press("End");
+  assert.equal(await output.inputValue(), "max");
+  assert.deepEqual(JSON.parse(await definition.inputValue()).columns, quantities);
+  await page.locator("#studio-undo").press("Enter");
+  assert.deepEqual(JSON.parse(await definition.inputValue()), holdings);
+  for (const op of ["sum","avg","min","max"]) {
+    await output.selectOption(op);
+    const blocks = JSON.parse(await definition.inputValue());
+    assert.deepEqual(blocks.columns, quantities);
+    assert.equal(await page.locator("#column-work_id").count(), 0);
+    const response = await page.request.post(studio, {form:{...holdingsForm,format:"summary_json",definition:JSON.stringify(blocks)}});
+    const expected = quantities.map(field => {
+      const values = holdingRows.rows.map(row => row[holdingRows.columns.indexOf(field)]);
+      if (!values.length) return null;
+      const sum = values.reduce((a,b) => a+b,0);
+      return {sum,avg:sum/values.length,min:Math.min(...values),max:Math.max(...values)}[op];
+    });
+    assert.deepEqual((await response.json()).rows,[expected]);
+  }
+  await output.selectOption("avg");
+  await grouping.selectOption("work_id");
+  const byWork = JSON.parse(await definition.inputValue());
+  await page.locator('button[value="to_sql"]').press("Enter");
+  assert.match(await draft.inputValue(), /SELECT work_id, AVG\(item_count\), AVG\(withdrawn_count\)/);
+  await page.locator('button[value="to_blocks"]').press("Enter");
+  assert.deepEqual(JSON.parse(await definition.inputValue()), byWork);
+  const forged = await page.request.post(studio, {form:{...holdingsForm,format:"summary_json",
+    definition:JSON.stringify({...byWork,columns:["work_id"]})}});
+  assert.equal(forged.status(),422);
   assert.deepEqual(errors, []);
   console.log("report studio: keyboard and drag composition, undo/redo, private save, reopen, SQL, preview, download passed");
 } finally {

@@ -1,6 +1,6 @@
 {% extends "staff_base.html" %}
 {% block title %}{{ t.get("studio-title") }}{% endblock %}
-{% block head %}<script src="/static/elzevir-reports.js?v=22" defer></script>{% endblock %}
+{% block head %}<script src="/static/elzevir-reports.js?v=24" defer></script>{% endblock %}
 {% block content %}
 <div class="report-studio">
 <nav><a href="/equipe/relatorios">{{ t.get("reports-title") }}</a></nav>
@@ -114,12 +114,15 @@
 <option value="">{{ t.get("studio-output-rows") }}</option>
 <option value="present">{{ t.get("studio-output-present") }}</option>
 <option value="distinct">{{ t.get("studio-output-distinct") }}</option>
+{% for (op, label) in [("sum","studio-output-sum"),("avg","studio-output-avg"),("min","studio-output-min"),("max","studio-output-max")] %}
+<option value="{{ op }}" data-measure>{{ t.get(label) }}</option>
+{% endfor %}
 </select></label>
 <div id="studio-group-controls" hidden>
 <div id="studio-group-keys"></div>
 <p class="form-hint" id="studio-group-hint">{{ t.get("studio-group-hint") }}</p>
 </div>
-<p class="form-hint" id="studio-output-hint">{{ t.get("studio-output-hint") }}</p>
+<p class="form-hint" id="studio-output-hint">{{ t.get("studio-output-hint") }} <span id="studio-measure-hint" hidden>{{ t.get("studio-measure-hint") }}</span></p>
 {% endif %}
 <div id="studio-columns"></div>
 </fieldset>
@@ -151,7 +154,7 @@
 <p><code>{{ source }}</code> · {{ t.get(grain_label) }}</p>
 <dl>
 {% for (field, key, nullable, kind) in fields %}
-<dt><code>{{ field }}</code></dt><dd data-field="{{ field }}"{% if nullable %} data-nullable{% endif %}{% if *kind != "text" %} data-comparable{% endif %}{% if *kind == "flag" %} data-flag{% endif %}>{{ t.get(key) }}</dd>{% endfor %}
+<dt><code>{{ field }}</code></dt><dd data-field="{{ field }}"{% if nullable %} data-nullable{% endif %}{% if *kind != "text" %} data-comparable{% endif %}{% if *kind == "quantity" %} data-quantity{% endif %}{% if *kind == "flag" %} data-flag{% endif %}>{{ t.get(key) }}</dd>{% endfor %}
 </dl></details>
 {% if can_export %}<fieldset><legend>{{ t.get("studio-export") }}</legend><p class="form-hint">{{ t.get("studio-rerun") }}</p>
 {% for fmt in ["csv","tsv","json","ods","xlsx"] %}<button name="format" value="{{ fmt }}">{{ fmt|upper }}</button>{% endfor %}

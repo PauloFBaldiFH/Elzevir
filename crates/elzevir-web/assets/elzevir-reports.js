@@ -134,8 +134,23 @@
       container.append(row);
     }
   }
+  const quantities = fieldMap(dictionary.filter(el => el.hasAttribute("data-quantity")));
+  const measures = new Set();
+  if (output) {
+    document.getElementById("studio-measure-hint").hidden = !quantities.size;
+    for (const option of output.querySelectorAll("[data-measure]")) {
+      if (quantities.size) measures.add(option.value);
+      else option.remove();
+    }
+  }
   output?.addEventListener("change", () => change(() => {
-    if (output.value) model.count = output.value;
+    if (output.value) {
+      model.count = output.value;
+      if (measures.has(model.count)) {
+        model.columns = model.columns.filter(field => quantities.has(field));
+        if (!model.columns.length) model.columns.push(quantities.keys().next().value);
+      }
+    }
     else {
       delete model.count;
       delete model.group_by;
@@ -152,7 +167,8 @@
     syncDefinition();
     const columns = document.getElementById("studio-columns");
     columns.replaceChildren();
-    for (const field of [...model.columns, ...Array.from(fields.keys()).filter(f => !model.columns.includes(f))]) {
+    const available = measures.has(model.count) ? quantities : fields;
+    for (const field of [...model.columns, ...Array.from(available.keys()).filter(f => !model.columns.includes(f))]) {
       const row = node("div");
       row.className = "studio-column";
       const fieldLabel = node("label");
@@ -593,6 +609,7 @@
     if (model.count != null && !Array.from(output?.options ?? []).some(o => o.value && o.value === model.count)) throw new Error();
     const keys = groupKeys();
     if (keys.length && (!model.count || new Set(keys).size !== keys.length || !keys.every(f => fields.has(f)))) throw new Error();
+    if (measures.has(model.count) && !model.columns.every(f => quantities.has(f))) throw new Error();
     choose(selected); paint();
     document.getElementById("studio-blocks").hidden = false;
   } catch {
