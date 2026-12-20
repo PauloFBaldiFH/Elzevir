@@ -102,6 +102,27 @@ fn field_mode(name: &[&str]) -> Option<(RowField, Mode)> {
         ["titled", "exactly"]
         | ["with", "exact", "title"]
         | ["com", "título" | "titulo", "exato"] => Some((RowField::Title, Mode::Exact)),
+        ["exact", "author" | "contributor"] | ["autor" | "colaborador", "exato"] => {
+            Some((RowField::Author, Mode::Exact))
+        }
+        ["exact", "person"] | ["pessoa", "exata"] => Some((RowField::Person, Mode::Exact)),
+        ["exact", "organization"]
+        | [
+            "organização" | "organizacao" | "instituição" | "instituicao",
+            "exata",
+        ] => Some((RowField::Organization, Mode::Exact)),
+        ["exact", "event" | "meeting"] | ["evento", "exato"] => {
+            Some((RowField::Meeting, Mode::Exact))
+        }
+        ["exact", "subject"] | ["assunto", "exato"] => Some((RowField::Subject, Mode::Exact)),
+        ["exact", "series"] | ["série" | "serie", "exata"] => {
+            Some((RowField::Series, Mode::Exact))
+        }
+        ["exact", "publisher"] | ["editora", "exata"] => Some((RowField::Publisher, Mode::Exact)),
+        ["exact", "place", "of", "publication"]
+        | ["local", "de", "publicação" | "publicacao", "exato"] => {
+            Some((RowField::Place, Mode::Exact))
+        }
         ["whose", "title", "starts", "with"]
         | [
             "com",
