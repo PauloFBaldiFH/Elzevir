@@ -15,12 +15,12 @@ use axum::response::{IntoResponse, Redirect, Response};
 use elzevir_app::advanced_search::RowField;
 use elzevir_app::staff::Permission;
 use elzevir_web_templates::{
-    BarLink, BarScope, BarSearch, I18n, ScopeKind, StaffAdministration, StaffBar,
+    BarKey, BarLink, BarScope, BarSearch, I18n, ScopeKind, StaffAdministration, StaffBar,
 };
 
 use crate::catalog::CatalogParams;
 use crate::facets;
-use crate::generated::staff_screens::{MODULES, NEW_ENTRIES, SCOPES, SCREENS, TOOLS};
+use crate::generated::staff_screens::{KEYS, MODULES, NEW_ENTRIES, SCOPES, SCREENS, TOOLS};
 use crate::screens::{LinkEntry, ScopeEntry};
 use crate::session::ActiveSession;
 use crate::staff::current_session;
@@ -298,6 +298,7 @@ fn header_of<'a>(
             }
         })
         .collect();
+    let keys = keyboard_help(&scopes, state, session);
     StaffBar {
         t: &state.inner.i18n,
         login: &session.identity.login,
@@ -313,7 +314,36 @@ fn header_of<'a>(
         },
         focused: last(pairs, "foco") == "1",
         lists: crate::library_lists::keeps_library_lists(state, session),
+        keys,
     }
+}
+
+/// The keyboard help of this operator: the letter of each scope that works, then the
+/// header's own keys whose access test passes, in registry order (§22 item 6).
+fn keyboard_help(scopes: &[BarScope], state: &AppState, session: &ActiveSession) -> Vec<BarKey> {
+    scopes
+        .iter()
+        .filter(|scope| scope.ready)
+        .map(|scope| BarKey {
+            keys: format!("Alt+{}", scope.shortcut.to_ascii_uppercase()),
+            label_key: scope.label_key,
+        })
+        .chain(
+            KEYS.iter()
+                .filter(|key| (key.allowed)(state, session))
+                .map(|key| BarKey {
+                    keys: key.keys.to_owned(),
+                    label_key: key.label_key,
+                }),
+        )
+        .collect()
+}
+
+/// Whether the "New" menu holds anything for this operator, and so answers `Alt+N`.
+pub(crate) fn opens_new(state: &AppState, session: &ActiveSession) -> bool {
+    NEW_ENTRIES
+        .iter()
+        .any(|entry| (entry.allowed)(state, session))
 }
 
 /// How the short header of `staff_base.html` opens, up to the parameters of its address.
@@ -549,7 +579,26 @@ mod tests {
                 .unwrap();
             }
         }
+        for key in &KEYS {
+            writeln!(out, "key {} {}", key.keys, key.label_key).unwrap();
+        }
         insta::assert_snapshot!(out);
+    }
+
+    /// The keyboard help lists a scope letter and a header key side by side: none may be the
+    /// other, or the help would promise one key for two things.
+    #[test]
+    fn header_keys_and_scope_letters_never_meet() {
+        for key in &KEYS {
+            for scope in &SCOPES {
+                assert_ne!(
+                    key.keys,
+                    format!("Alt+{}", scope.shortcut.to_ascii_uppercase()),
+                    "{}",
+                    key.label_key
+                );
+            }
+        }
     }
 
     #[test]

@@ -304,6 +304,11 @@
     if (!(event.target instanceof Element)) return;
     if (event.target.closest('button[aria-controls="staff-help"]')) openHelp();
     if (event.target.closest("#staff-help .card-dialog-head button")) closeHelp();
+    if (event.target.closest("button[data-keys]")) {
+      for (const menu of document.querySelectorAll("details.menu[open]")) menu.open = false;
+      document.getElementById("staff-keys")?.showModal();
+      return;
+    }
     const filter = event.target.closest(".search-filter[data-advanced]");
     if (filter && document.getElementById("advanced-panel")) {
       event.preventDefault();
@@ -350,6 +355,15 @@
         showHint(radio);
         showFilter(radio);
         query()?.focus();
+      }
+      return;
+    }
+    // ? opens the keyboard help, drawn from the registry (interface §22 item 6).
+    if (event.key === "?" && !event.ctrlKey && !event.metaKey && !typing(event.target)) {
+      const keys = document.getElementById("staff-keys");
+      if (keys instanceof HTMLDialogElement && !document.querySelector("dialog[open]")) {
+        event.preventDefault();
+        keys.showModal();
       }
       return;
     }

@@ -3,7 +3,7 @@
 
 //! The registry of staff screens (interface §22, item 5), from `data/elzevir/staff-screens.json`.
 
-use crate::screens::{LinkEntry, ScopeEntry, Screen};
+use crate::screens::{KeyEntry, LinkEntry, ScopeEntry, Screen};
 
 /// Every declared staff screen, in registry order.
 pub(crate) static SCREENS: [Screen; 175] = [
@@ -1320,5 +1320,39 @@ pub(crate) const TOOLS: [LinkEntry; 37] = [
         tone: "admin",
         href: Some("/equipe/admin/perfis"),
         allowed: crate::staff_bar::manages_staff,
+    },
+];
+
+/// The header's own keys, for the keyboard help (§22 item 6).
+pub(crate) const KEYS: [KeyEntry; 6] = [
+    KeyEntry {
+        keys: "/",
+        label_key: "keys-focus-bar",
+        allowed: crate::staff_bar::any_staff,
+    },
+    KeyEntry {
+        keys: "Alt+N",
+        label_key: "bar-new",
+        allowed: crate::staff_bar::opens_new,
+    },
+    KeyEntry {
+        keys: "Alt+K",
+        label_key: "bar-advanced",
+        allowed: crate::staff_bar::any_staff,
+    },
+    KeyEntry {
+        keys: "Alt+L",
+        label_key: "bar-lists",
+        allowed: crate::library_lists::keeps_library_lists,
+    },
+    KeyEntry {
+        keys: "Alt+I",
+        label_key: "help-title",
+        allowed: crate::staff_bar::any_staff,
+    },
+    KeyEntry {
+        keys: "?",
+        label_key: "keys-title",
+        allowed: crate::staff_bar::any_staff,
     },
 ];
