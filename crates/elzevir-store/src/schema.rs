@@ -1036,6 +1036,10 @@ const MIGRATIONS: &[&str] = &[
     "CREATE INDEX IF NOT EXISTS items_by_shelf_mark
          ON items(upper(trim(call_number)), home_branch, instance_id)
          WHERE withdrawn = 0 AND call_number IS NOT NULL;",
+    // 220. The definition already belongs to exactly one staff account.
+    "CREATE TABLE IF NOT EXISTS report_favorites (
+         report_id INTEGER PRIMARY KEY REFERENCES report_definitions(id) ON DELETE CASCADE
+     ) STRICT;",
     include_str!("circulation_settings.sql"),
 ];
 

@@ -89,7 +89,7 @@
     expiry of waiting holds) come from the same `resolve` of the same file.
     `[circulation] long_overdue` stays outside: it is a schedule with
     thresholds, not one choice, and `W1-8b` owns it.
-12. **The institution row.** Migration 220 creates `circulation_settings`:
+12. **The institution row.** Migration 221 creates `circulation_settings`:
     one row (`id` is always 1), a `row_version`, and one typed column per
     choice of the registry whose domain is `circulation`, with a `CHECK`
     that accepts only the values of the choice's type (`0` or `1` for a

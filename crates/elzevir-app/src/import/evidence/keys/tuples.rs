@@ -7,7 +7,7 @@
 //! A vector of those numbers by row is the column's position list index, so
 //! a tuple compares numbers in place of values.
 use super::{
-    Budget, Column, Dropped, Error, Index, MAX_PAIRS, Occurrences, Pair, integer,
+    Band, Budget, Column, Dropped, Error, Index, MAX_PAIRS, Occurrences, Pair, integer,
     pass::{GROUP_BYTES, Large, Limits, MAX_CLASSES, class_of},
 };
 use crate::import::scratch::Scratch;
@@ -92,6 +92,8 @@ struct Peer {
     links: Vec<Link>,
     /// Frequency weight of each link, which tuples add up.
     weights: BTreeMap<Link, u64>,
+    /// Orphan band of each link's single-column pair (ADR 0022).
+    bands: BTreeMap<Link, Band>,
 }
 
 /// Peers in order, each with the single-column pairs that may start a tuple:
@@ -108,6 +110,7 @@ fn peers(pairs: &[Pair]) -> Vec<Peer> {
                 rows: pair.parent.rows,
                 links: Vec::new(),
                 weights: BTreeMap::new(),
+                bands: BTreeMap::new(),
             });
         }
         if pair.matched + pair.multiple > 0
@@ -117,6 +120,7 @@ fn peers(pairs: &[Pair]) -> Vec<Peer> {
             let link = (pair.child.column, pair.parent.column);
             peer.links.push(link);
             peer.weights.insert(link, pair.weight.unwrap_or_default());
+            peer.bands.insert(link, pair.band());
         }
     }
     peers.retain(|p| p.pairs_of_two().next().is_some());
@@ -174,9 +178,18 @@ impl Peer {
                         .map(|(c, p)| self.weights.get(&(*c, *p)).copied().unwrap_or_default())
                         .sum(),
                 );
-                // A tuple grows only from one that holds every child value
-                // and whose parent tuple is not yet a complete unique key.
-                if pair.covers()
+                // Every shorter tuple inside a longer one grew, so only the
+                // single columns need checking (ADR 0022, composite keys).
+                pair.shorter_outside_review = child.iter().zip(&parent).any(|(c, p)| {
+                    !self
+                        .bands
+                        .get(&(*c, *p))
+                        .is_some_and(|band| band.reviewable())
+                });
+                // A tuple grows only from one whose orphans stay in the
+                // review band and whose parent tuple is not yet a complete
+                // unique key.
+                if pair.covers_for_review()
                     && pair.matched + pair.multiple > 0
                     && pair.parent.distinct < pair.parent.rows
                 {

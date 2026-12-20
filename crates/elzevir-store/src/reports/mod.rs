@@ -325,6 +325,29 @@ impl ReportReader for ElzevirStore {
         studio::accepts_sql(sql)
     }
 
+    fn set_favorite(
+        &self,
+        owner: StaffId,
+        report_id: i64,
+        favorite: bool,
+    ) -> Result<(), PreviewError> {
+        use elzevir_app::commands::{WriteCommand, WriteOutput};
+        let command = WriteCommand::SetReportFavorite {
+            owner,
+            report_id,
+            favorite,
+        };
+        match self
+            .submit_as(owner.0, command)
+            .map_err(|_| PreviewError::Unavailable)?
+            .wait()
+        {
+            Ok(WriteOutput::ReportFavoriteSet) => Ok(()),
+            Err(crate::CommandFailed::Rejected(_)) => Err(PreviewError::Refused),
+            _ => Err(PreviewError::Unavailable),
+        }
+    }
+
     fn save_draft(&self, owner: StaffId, draft: Draft) -> Result<i64, PreviewError> {
         use elzevir_app::commands::{WriteCommand, WriteOutput};
         match self

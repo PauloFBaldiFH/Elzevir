@@ -44,3 +44,13 @@ pub struct PreviousCopyPutBack {
     /// The full backup of the state it replaced, made just before.
     pub replaced_state_backup: String,
 }
+
+/// Folders that interrupted restores left beside the institution, removed on the
+/// operator's confirmation. It names the folders, never their contents.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct RestoreLeftoversRemoval {
+    /// The folder names, as `backup leftovers` listed them.
+    pub folders: Vec<String>,
+    /// The bytes they held.
+    pub bytes: u64,
+}

@@ -96,6 +96,11 @@ pub(crate) fn safety_path(directory: &Path, id: &str) -> Result<PathBuf, String>
 pub(crate) fn copy_prefix(directory: &Path) -> Result<String, String> {
     Ok(format!(".elzevir-restore-{}-", scope(directory)?))
 }
+/// The name every staging folder of a restore of this institution starts with, so the
+/// staging folder of a killed restore is known as this institution's.
+pub(crate) fn stage_prefix(directory: &Path) -> Result<String, String> {
+    Ok(format!(".elzevir-stage-{}-", scope(directory)?))
+}
 
 /// Deletes the previous copy `id` that a completed restore kept: its folder and the
 /// original server configuration saved beside that configuration. Refuses while any

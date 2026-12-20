@@ -98,7 +98,7 @@ pub(crate) fn list(directory: &Path, measure: bool) -> Result<Vec<PreviousCopy>,
 }
 
 /// The bytes of regular files under `path`, without following links.
-fn size(path: &Path, depth: usize) -> Result<u64, String> {
+pub(crate) fn size(path: &Path, depth: usize) -> Result<u64, String> {
     if depth > MAX_DEPTH {
         return Err("previous copy is nested too deeply".to_owned());
     }

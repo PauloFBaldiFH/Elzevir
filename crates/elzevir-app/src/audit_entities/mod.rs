@@ -314,7 +314,8 @@ pub fn touched(command: &WriteCommand, output: &WriteOutput) -> Touched {
         // A previous copy is a folder beside the institution, not an entity with a
         // history; the audit row names it (backup.md, "The previous copy").
         | WriteCommand::PreviousCopyRemoved(_)
-        | WriteCommand::PreviousCopyPutBack(_) => Touched::Nothing(Untouched::Internal),
+        | WriteCommand::PreviousCopyPutBack(_)
+        | WriteCommand::RestoreLeftoversRemoved(_) => Touched::Nothing(Untouched::Internal),
         WriteCommand::ConfirmCapture(_) => {
             let Some(family) = as_variant!(output, WriteOutput::Capture) else {
                 return Touched::Nothing(Untouched::Bulk);
@@ -324,7 +325,7 @@ pub fn touched(command: &WriteCommand, output: &WriteOutput) -> Touched {
                 .id(E::Instance, family.instance.0)
                 .or(Untouched::Bulk)
         }
-        WriteCommand::SaveReport(staff, _) => one(E::StaffAccount, staff.0),
+        WriteCommand::SaveReport(staff, _) | WriteCommand::SetReportFavorite { owner: staff, .. } => one(E::StaffAccount, staff.0),
         WriteCommand::ImportAuthorities(_)
         | WriteCommand::MigrateKohaAuthorities(_)
         | WriteCommand::MigrateKohaList(_)

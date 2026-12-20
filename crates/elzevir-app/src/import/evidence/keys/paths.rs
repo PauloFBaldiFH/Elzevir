@@ -264,7 +264,7 @@ where
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::import::evidence::keys::{Budget, Dropped, Nulls, WEIGHTS};
+    use crate::import::evidence::keys::{Budget, Dropped, Nulls, ORPHANS, WEIGHTS};
 
     fn coverage(complete: bool, dropped: Vec<Dropped>) -> Coverage {
         Coverage {
@@ -272,6 +272,7 @@ mod tests {
             dropped,
             nulls: Nulls::NeverEqual,
             weights: WEIGHTS,
+            orphans: ORPHANS,
         }
     }
 

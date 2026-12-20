@@ -159,6 +159,9 @@ impl<H: CommandHandler> WriterHandle<H> {
         handler: H,
     ) -> Result<Self, StoreError> {
         connection.set_prepared_statement_cache_capacity(crate::cached::WRITER_STATEMENTS);
+        // Before the thread starts, so the read pool, opened after this returns, loads
+        // the statistics this writes.
+        refresh_statistics(&connection)?;
         let (queue, requests) = mpsc::sync_channel(config.queue_capacity.get());
         let max_batch = config.max_batch.get();
         let circulation = config.circulation;
@@ -215,6 +218,20 @@ impl<H: CommandHandler> Drop for WriterHandle<H> {
         // Destructors cannot return maintenance errors. Explicit Store::shutdown does.
         drop(self.shutdown());
     }
+}
+
+/// Analyzes again every table whose size changed tenfold since its statistics were
+/// gathered (docs/specs/operations/store-shutdown.md, "Statistics on opening").
+///
+/// `PRAGMA optimize` at shutdown only looks at tables the writer's own connection planned
+/// with statistics, and rows written while the store was closed (a bulk load, a restored
+/// copy) are seen by nobody. Statistics gathered while a table had one row then make the
+/// planner scan it whole, even on `id = ?` (T-MED-03). In the mask, `0x10000` checks
+/// every table, `0x02` analyzes the ones that need it and `0x10` samples a bounded number
+/// of rows per index, so opening a large database stays quick.
+fn refresh_statistics(connection: &Connection) -> Result<(), StoreError> {
+    connection.execute_batch("PRAGMA optimize = 0x10012;")?;
+    Ok(())
 }
 
 /// The writer loop: wait for one command, take whatever else is already queued (up to

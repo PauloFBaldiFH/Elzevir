@@ -101,6 +101,47 @@ Proof on the oracle on 2026-12-04: `tools/koha-parity/staff-permissions-setup.sq
 38. **The first administrator.** `elzevir init` with a setup profile creates the first branch and grants it to the administrator it creates (D9: the administrator made at installation gets every branch, and there is only that one). Branches created later are granted on the account page.
 39. **Koha's staff in the switch.** An account the switch creates with circulation, whose Koha permissions also allowed running reports (`reports` module, `execute_reports`), gets its Koha home library (`borrowers.branchcode`) as report branch when that branch is already in the Elzevir. The switch report counts the grants it made. Koha lets such an account read circulation reports of every library unless `IndependentBranches` is on; the switch grants only the home library because a report branch opens individual records, and the account page widens it with a person's decision and an audit entry.
 
+### Permissions by verb, domain and reach (evolution roadmap `W2-06`)
+
+Paulo approved on 2026-12-19 (decision F-10 of the v7.5 audit) that the permissions of circulation, fines, patrons and administration be split by **verb**, **domain** and **reach**. Items 40 to 49 are the rule; roadmap item `W2-06` puts it in the code, and until it does, items 1 to 39 describe what runs. The other 31 permissions (cataloguing, reports, news and pages, serials, acquisitions, staff accounts, staff interface) are already split this way and do not change.
+
+40. **What a permission is.** A permission is a verb on a domain (what), given with a reach (where). The verbs are: **see**, **operate** (the everyday work of the domain), **open an exception** (go past a rule that would refuse), **configure** (change the library's policy of the domain), and the irreversible verbs, which are always permissions of their own (**merge**, **anonymize**, **delete**). A broader verb never implies a narrower one by accident: receiving a payment does not allow a discount, and seeing a patron does not allow editing them.
+41. **The split.** Each of today's four broad permissions becomes the permissions of this table. A permission marked "with its item" is created by the roadmap item that brings the work it allows, never before, so that no box on the profiles page allows nothing (interface §22 item 13).
+
+    | Today | Becomes | Allows | Koha |
+    |---|---|---|---|
+    | circulation | **operate the desk** | Check out, check in, renew, mark notices printed, the in-house use of check-in, opening a patron's record at the desk, and revealing the full ID number there (audited, interface §18.4) | `circulate_remaining_permissions` |
+    | | **open a desk exception** | Confirm a checkout or renewal that the block matrix sends to an exception, with a mandatory reason and an `audit_log` entry. Created by `W1-8c` (decision E5), before this split, from circulation | `force_checkout`, `override_renewals` |
+    | | **choose the due date** | Lend with a due date other than the policy's, within its ceiling; beyond the ceiling it also needs the desk exception. With its item, `W2-16` | — (Koha's `SpecifyDueDate` is a preference for every account) |
+    | | **manage restrictions** | Lift a suspension, and place and lift a manual restriction (with its item, `W2-11`) | `manage_restrictions` |
+    | | **back office of circulation** | Send and receive transfers, set an Item aside for its hold, mark Item statuses, and keep the lists of statuses and of hold cancellation reasons | `circulate_remaining_permissions` |
+    | holds | **place and change holds** (unchanged) | Place, cancel and suspend a patron's holds; the list of holds awaiting pickup | `reserveforothers.place_holds` |
+    | | **reorder a hold queue** | Move a hold in the queue of a title, with a reason. With its item, `W2-21` | `reserveforothers.modify_holds_priority` |
+    | fines | **receive a payment** | Payment, and settlement by replacement or compensation | `updatecharges.remaining_permissions` |
+    | | **write off** | Write-off, and voiding a credit | `updatecharges.writeoff` |
+    | | **manual charges and credits** | Manual debit and credit, discount and refund, each with a reason. With their item, `W2-12` | `manual_invoice`, `manual_credit`, `discount`, `refund` |
+    | patrons | **see patrons** | Find patrons and open the record outside the desk | `borrowers.list_borrowers` |
+    | | **register and edit patrons** | Create and edit patrons, their categories and additional fields, guarantors, the spreadsheet import, enrolment renewal, card batches, and the requests waiting for staff | `borrowers.edit_borrowers` |
+    | | **merge patrons** | Merge two records (irreversible) | `borrowers.merge_borrowers` |
+    | | **anonymize and delete patrons** | Anonymize, apply retention, and delete a record that has no movement (with its item, `W2-27`) | `borrowers.delete_borrowers`, `tools.delete_anonymize_patrons` |
+    | | **privacy** | Export a patron's data, see a consented reading history, and see who opened the record | `borrowers.view_checkout_history`, `view_holds_history` |
+    | administration | **circulation policy** | The rules, the calendar, transfer limits, and the choices of the loan, holds and desk groups | `parameters.manage_circ_rules`, `tools.edit_calendar` |
+    | | **money and blocks policy** | The choices of the money and patron blocks groups, the fee rules and the block matrix | `parameters.manage_circ_rules` |
+    | | **notices policy** | The notice texts and triggers | `tools.edit_notices`, `edit_notice_status_triggers` |
+    | | **privacy policy** | Retention times and the other privacy choices | `parameters.manage_sysprefs` |
+    | | **OPAC and appearance** | Appearance, catalog settings, the capture station's choices, and the public noticeboard | `parameters.manage_sysprefs` |
+    | | **system** | The Koha switch report, previous copies, and the operation of the installation | `parameters.parameters_remaining_permissions` |
+
+    The exact names on the profiles page, in both languages, follow the glossary (`W1-5c`). `W2-06` may join or split two rows of the table when the code shows that one rule cannot hold them apart, and says so in its pull request; it may never join an irreversible verb with another one.
+42. **Reach.** Giving a profile to an account carries the list of branches where it holds. An empty list means every branch, which is what happens today. The server applies the reach through the session's active branch (interface §22 item 2): an operation at a branch outside the list is refused with the permission and the branch named (item 27). "See patrons of other branches" is a permission of its own, for networks (Koha: `view_borrower_infos_from_any_libraries`); without it, an account with a reach sees the patrons of its branches. The report branches of items 31 to 39 stay as they are: they already are a reach, for one kind of reading.
+43. **Nobody loses anything (the migration rule).** The migration of `W2-06` gives each account and profile every new permission that covers what its broad permission allowed: circulation gives operate the desk, manage restrictions and back office of circulation (and keeps the desk exception that `W1-8c` gave); fines gives receive a payment and write off; patrons gives see patrons, register and edit, merge, anonymize and delete, and privacy; administration gives every administration permission of item 41. A permission created later, with its item, is given in that item's migration to the accounts that could do its work before (for example, choose the due date to whoever has the desk exception), and to nobody when the work did not exist. A test compares, profile by profile, the set of routes each profile may open before and after the migration, and it must find no loss.
+44. **Removing is a decision.** The first time the profiles page opens after the migration, it says which profiles received the irreversible permissions (merge, anonymize and delete) and the desk exception, so that taking them away is a conscious choice of the library. Granting nothing and leaving the desk without exceptions until someone configures it was considered and refused: it breaks the service on the first day.
+45. **Each permission explains itself.** On the profiles page each permission has a line that says what it allows, on which screens, and its risk ("deletes records that cannot be recovered"). The refusal page (item 27) names the new permission.
+46. **One test, one place.** The access test of each screen in the registry (interface §22 item 5) is the one its route applies, and the permission of each command (`WriteCommand::permission`) is the one its page checks (item 12). `cargo xtask check-entries` keeps the first; the writer keeps the second.
+47. **History.** Granting, revoking, and changing a profile or a reach show in the History of the account and of the profile, with who did it and when (`W1-15`).
+48. **The switch.** The table of item 17 gains a row for each new permission, read from the Koha sub-permission of item 41. A Koha account whose module flag is on gets every permission of that module, as today.
+49. **Profiles by segment.** The setup profiles (school, public, university, network) bring staff profiles that use the split, such as a desk assistant without exceptions and without money. They are delivered with the setup profiles (`W4-19`), not by `W2-06`.
+
 ## 2. Edge cases
 
 1. Two profiles whose names differ only in case: the second is refused as a name in use.
@@ -147,7 +188,7 @@ The Elzevir keeps per-account permissions for the accounts with no profile (item
 ## 4. Out of scope
 
 - Deleting records: the Elzevir has no command for it yet (Koha `editcatalogue.delete_all_items`). Deleting Items is not out of scope: the batch deletion exists (`crates/elzevir-app/src/item_deletion.rs`) behind its own permission (`DeleteItems` in `crates/elzevir-app/src/staff.rs`; the "delete Items" row of the table in item 17).
-- Permissions by branch (Koha's `IndependentBranches` and `view_borrower_infos_from_any_libraries`).
+- Permissions by branch (Koha's `IndependentBranches` and `view_borrower_infos_from_any_libraries`), until roadmap item `W2-06` (item 42).
 - Renaming a staff account.
 - Koha's per-library staff restrictions and its locked accounts (`login_attempts`): an account comes enabled.
 - Two-factor authentication for staff (out of Phase 8).

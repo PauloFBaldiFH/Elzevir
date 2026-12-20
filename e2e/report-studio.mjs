@@ -54,6 +54,21 @@ try {
   await findColumn.press("Escape");
   assert.ok(await page.locator("#column-withdrawn").isVisible());
   assert.equal(await definition.inputValue(), beforeColumnSearch);
+  // Reapplying the existing comparison must not consume the pending column redo.
+  const undo = page.locator("#studio-undo");
+  const redo = page.locator("#studio-redo");
+  await page.locator('[data-op="equal"]').press("Enter");
+  await page.locator("#socket-1").press("Enter");
+  assert.equal(await definition.inputValue(), beforeColumnSearch);
+  assert.ok(await undo.isDisabled());
+  assert.ok(await redo.isEnabled());
+  await redo.press("Enter");
+  assert.ok(await page.locator("#column-holding_branch_id").isChecked());
+  await undo.press("Enter");
+  await page.locator("#field-1").selectOption("home_branch_id");
+  assert.ok(await redo.isDisabled());
+  await undo.press("Enter");
+  assert.equal(await definition.inputValue(), beforeColumnSearch);
   const templates = page.getByText("Report templates", {exact:true});
   for (const [name, source, key, scope, flag, category] of [
     ["Hubs without Works", "hubs_v1", "hub_id", "full_hubs", "has_works", "Without Works"],
@@ -1027,6 +1042,23 @@ try {
   await page.getByRole("button", {name:"Search reports"}).click();
   const found = page.locator(".report-studio details table tbody tr");
   assert.equal(await found.count(), 1);
+  const draftTitle = page.locator('#report-editor [name="name"]');
+  await draftTitle.fill("Unsaved draft");
+  await found.getByRole("button", {name:/Add to favorites/}).press("Enter");
+  const removeFavorite = found.getByRole("button", {name:/Remove from favorites/});
+  await removeFavorite.waitFor();
+  assert.ok(await removeFavorite.evaluate(node => node === document.activeElement));
+  assert.equal(await draftTitle.inputValue(), "Unsaved draft");
+  const favorites = page.getByRole("checkbox", {name:"Favorites only"});
+  await draftTitle.clear();
+  await favorites.press("Space");
+  await page.getByRole("button", {name:"Search reports"}).click();
+  await removeFavorite.press("Enter");
+  await found.waitFor({state:"detached"});
+  assert.ok(await favorites.isChecked());
+  assert.ok(await favorites.evaluate(node => node === document.activeElement));
+  await favorites.press("Space");
+  await page.getByRole("button", {name:"Search reports"}).click();
   await found.getByRole("link", {name:"Make a copy"}).click();
   assert.equal(await page.locator("#studio-sql").inputValue(), savedSql);
   assert.equal(await page.locator('input[name="id"]').inputValue(), "0");

@@ -2,6 +2,37 @@
 // Native form controls expose the same expression tree to pointer and keyboard.
 (() => {
   "use strict";
+  // Refresh just the saved list so marking a favorite keeps the editor draft.
+  const library = document.getElementById("studio-library");
+  library?.addEventListener("submit", async event => {
+    const marker = event.target;
+    if (!marker.matches("[data-favorite]")) return;
+    event.preventDefault();
+    if (library.hasAttribute("aria-busy")) return;
+    library.setAttribute("aria-busy", "true");
+    const button = marker.querySelector("button");
+    const status = library.querySelector('[role="status"]');
+    status.textContent = "";
+    try {
+      const response = await fetch(marker.action, {
+        method: "POST", body: new URLSearchParams(new FormData(marker)),
+      });
+      if (!response.ok) throw new Error();
+      const doc = new DOMParser().parseFromString(await response.text(), "text/html");
+      const updated = doc.getElementById("studio-library");
+      if (!updated) throw new Error();
+      const restore = document.activeElement === button;
+      library.replaceChildren(...updated.childNodes);
+      if (restore) {
+        (document.getElementById(button.id) || library.querySelector('[name="favorites"]')).focus();
+      }
+    } catch {
+      status.textContent = library.dataset.error;
+    } finally {
+      library.removeAttribute("aria-busy");
+    }
+  });
+
   const normalize = text => text.trim().toLowerCase().normalize("NFD").replace(/\p{M}/gu, "");
   const templates = document.getElementById("studio-templates");
   if (templates) {
@@ -400,7 +431,7 @@
       return;
     }
     document.getElementById("studio-status").textContent = "";
-    remember(before);
+    if (JSON.stringify(model) !== before) remember(before);
     paint(focus);
   }
   const termSources = {

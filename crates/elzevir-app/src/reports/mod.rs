@@ -346,6 +346,17 @@ pub trait ReportReader: Send + Sync {
     /// Checks a SQL definition against an empty isolated inventory before import.
     fn accepts_inventory_sql(&self, sql: &str) -> bool;
 
+    /// Marks or unmarks an accessible report without editing the definition.
+    ///
+    /// # Errors
+    /// Refuses inaccessible reports and propagates writer failures.
+    fn set_favorite(
+        &self,
+        owner: crate::staff::StaffId,
+        report_id: i64,
+        favorite: bool,
+    ) -> Result<(), studio::PreviewError>;
+
     /// Saves a checked private definition through the institution writer.
     ///
     /// # Errors
