@@ -6,7 +6,7 @@
 //! [`elzevir_domain::acquisitions::receipt::Undoable`]; the line, its basket, its
 //! receipt, its parent and its Items are read here, in the command's transaction.
 
-use elzevir_app::invoices::{InvoiceChangeRefusal, InvoiceOutput};
+use elzevir_app::invoices::{InvoiceChangeRefusal, InvoiceCommand, InvoiceOutput};
 use elzevir_app::item_deletion::DeletedResult;
 use elzevir_app::order_line_items::ON_ORDER;
 use elzevir_app::order_lines::LineId;
@@ -42,7 +42,16 @@ pub(crate) fn undo_receipt(tx: &WriteTx<'_>, undo: &ReceiptUndo) -> Checked<Invo
     let connection = tx.connection();
     let line = read_received(connection, undo.line)?;
     if line.row_version != undo.line_version {
-        return Err(refused(InvoiceChangeRefusal::LineStale));
+        let repeated = crate::order_receipts::already_recorded(
+            tx,
+            undo.line,
+            |command| matches!(command, InvoiceCommand::UndoReceipt(recorded) if recorded == undo),
+        )?;
+        return Err(refused(if repeated {
+            InvoiceChangeRefusal::AlreadyUndone
+        } else {
+            InvoiceChangeRefusal::LineStale
+        }));
     }
     let parent = match line.parent {
         Some(parent) => Some((parent, parent_state(connection, parent)?)),

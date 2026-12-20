@@ -14,8 +14,8 @@ use axum::http::{HeaderMap, StatusCode, header};
 use axum::response::{IntoResponse, Redirect, Response};
 use elzevir_app::authority_search::AuthorityClass;
 use elzevir_app::reports::catalog::{
-    BlockSource, BranchSource, ColumnCount, Field, FieldComparison, FundOrders, HeadingLookup,
-    InventorySource, MAX_OPERANDS, Membership, MembershipOperand,
+    BlockSource, BranchSource, ColumnCount, ComparisonInput, Field, FieldComparison, FundOrders,
+    HeadingLookup, InventorySource, MAX_OPERANDS, Membership, MembershipOperand,
 };
 use elzevir_app::reports::studio::{Definition, Draft, PageCursor, PreviewError};
 use elzevir_app::reports::{BranchQuery, ConversionError, ReportError, ReportReader};
@@ -189,6 +189,21 @@ fn membership_labels(relation: Membership) -> (&'static str, &'static str) {
     }
 }
 
+fn studio_field(
+    source: BlockSource,
+    field: Field,
+) -> (&'static str, &'static str, bool, &'static str) {
+    let (name, label) = source.dictionary_entry(field);
+    let kind = if FieldComparison::IS_YES.accepts(source, field) {
+        "flag"
+    } else if FieldComparison::EQ.accepts(source, field) {
+        "number"
+    } else {
+        "text"
+    };
+    (name, label, source.nullable(field), kind)
+}
+
 fn screen<'a>(
     state: &'a AppState,
     session: &'a ActiveSession,
@@ -227,16 +242,7 @@ fn screen<'a>(
         grain_label,
         fields: fields
             .iter()
-            .copied()
-            .map(|field| {
-                let (name, label) = source.dictionary_entry(field);
-                (
-                    name,
-                    label,
-                    source.nullable(field),
-                    FieldComparison::EQ.accepts(source, field),
-                )
-            })
+            .map(|&field| studio_field(source, field))
             .collect(),
         membership_filters: source
             .memberships()
@@ -256,7 +262,14 @@ fn screen<'a>(
         comparisons: FieldComparison::ALL
             .into_iter()
             .filter(|op| fields.iter().any(|&field| op.accepts(source, field)))
-            .map(|op| (op.block, op.label, op.symbol, op.presence))
+            .map(|op| {
+                let input = match op.input {
+                    ComparisonInput::Parameter => "parameter",
+                    ComparisonInput::Presence => "presence",
+                    ComparisonInput::Flag => "flag",
+                };
+                (op.block, op.label, op.symbol, input)
+            })
             .collect(),
         library: Vec::new(),
         show_library: false,

@@ -100,6 +100,21 @@ pub struct LineReceipt {
     pub suggestion: Option<SuggestionReceived>,
 }
 
+impl LineReceipt {
+    /// Whether `sent_before` is this same confirmation sent again: everything the person
+    /// read and typed is equal, the versions included. The instant the server stamps on
+    /// the suggestion's notice differs between two sendings of one form and is not
+    /// compared (docs/specs/acquisitions/receiving.md, "A confirmation sent twice").
+    #[must_use]
+    pub fn repeats(&self, sent_before: &Self) -> bool {
+        let mut before = sent_before.clone();
+        if let (Some(before), Some(now)) = (before.suggestion.as_mut(), self.suggestion.as_ref()) {
+            before.at.clone_from(&now.at);
+        }
+        before == *self
+    }
+}
+
 /// The suggestion a receipt makes available (item 18; Koha: `ModReceiveOrder`,
 /// `ModSuggestion` with `STATUS => 'AVAILABLE'`, and `finishreceive.pl`, `reason`).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

@@ -1297,3 +1297,131 @@ fn the_items_made_on_receiving_are_deleted_unless_the_catalog_keeps_one() {
     assert_eq!((left, gone), (0, 2));
     assert_eq!(library.stored(LineId(1))[..3], ["3", "0", "ordered"]);
 }
+
+/// The Pass 2 probe of the repeated confirmation, with the answer asserted (item 23): a
+/// partial receipt whose confirmation is sent three times writes its copies, its split
+/// line, its Items and its audit entry once, and the repetitions are told that the
+/// receipt is already recorded, not that someone changed the line.
+#[test]
+fn a_receipt_confirmed_again_is_already_recorded_and_writes_once() {
+    let library = library();
+    library
+        .connection()
+        .execute_batch(&format!(
+            "INSERT INTO branches (id, name) VALUES (1, 'Central');
+             INSERT INTO circulation_policies (id, name) VALUES (1, 'Empréstimo');
+             INSERT INTO baskets (id, vendor_id, name, created_on, closed_on, standing,
+                 items_made)
+                 VALUES (4, {alfa}, 'Cesta no recebimento', '2027-01-02', '2027-01-03', 0,
+                     'receiving');",
+            alfa = library.alfa.0
+        ))
+        .unwrap();
+    library.line(1, 4, 3, false);
+    let confirmation = LineReceipt {
+        made: OrderItems::Checked {
+            library: ItemsMade::Ordering,
+            copies: Some(copies(Some("R100"))),
+        },
+        ..receipt(1, 1, 2, "29.99")
+    };
+    let counts = || -> Vec<i64> {
+        [
+            "SELECT count(*) FROM items",
+            "SELECT count(*) FROM order_lines",
+            "SELECT count(*) FROM order_line_items",
+            "SELECT coalesce(sum(received), 0) FROM order_lines",
+            "SELECT coalesce(sum(quantity), 0) FROM order_lines",
+            "SELECT count(*) FROM audit_log",
+        ]
+        .iter()
+        .map(|sql| {
+            library
+                .connection()
+                .query_row(sql, [], |row| row.get(0))
+                .unwrap()
+        })
+        .collect()
+    };
+    let refusal = |result: Result<InvoiceOutput, InvoicesError>| match result {
+        Err(InvoicesError::Refused(refusal)) => refusal,
+        other => panic!("expected a refusal, got {other:?}"),
+    };
+    library.received(confirmation.clone());
+    let written = counts();
+    for _ in 0..2 {
+        assert_eq!(
+            refusal(library.receive(confirmation.clone())),
+            InvoiceChangeRefusal::AlreadyReceived
+        );
+        assert_eq!(counts(), written);
+    }
+    assert_eq!(
+        InvoiceChangeRefusal::AlreadyReceived.message_key(),
+        "receipt-already-saved"
+    );
+
+    // The same form from another account is not a repetition: someone else changed the line.
+    let other = account(&library.store, "outra", &[Permission::ReceiveOrders]);
+    let theirs = library.store.change_invoices(
+        other,
+        InvoiceCommand::Receive(Box::new(confirmation.clone())),
+    );
+    assert_eq!(refusal(theirs), InvoiceChangeRefusal::LineStale);
+    // Nor is a different receipt read at the same stale version.
+    let different = LineReceipt {
+        copies: 1,
+        ..confirmation.clone()
+    };
+    assert_eq!(
+        refusal(library.receive(different)),
+        InvoiceChangeRefusal::LineStale
+    );
+
+    // The first form sent again after a second receipt is still that first receipt.
+    library.received(receipt(1, 2, 1, "29.99"));
+    let written = counts();
+    assert_eq!(
+        refusal(library.receive(confirmation)),
+        InvoiceChangeRefusal::AlreadyReceived
+    );
+    assert_eq!(counts(), written);
+}
+
+/// Undoing a receipt twice with the version read once: the second is told the receipt was
+/// already undone (item 23).
+#[test]
+fn a_receipt_undone_again_is_already_undone() {
+    let library = library();
+    library.line(1, 1, 3, false);
+    library.received(receipt(1, 1, 3, "29.99"));
+    let undo = InvoiceCommand::UndoReceipt(ReceiptUndo {
+        line: LineId(1),
+        line_version: 2,
+        library: ItemsMade::Ordering,
+        item_status: ItemStatusChange::Unchanged,
+        rounding: PriceRounding::Exact,
+    });
+    let send = |who| library.store.change_invoices(who, undo.clone());
+    assert!(matches!(
+        send(library.receiver),
+        Ok(InvoiceOutput::ReceiptUndone(_))
+    ));
+    let audit = || -> i64 {
+        library
+            .connection()
+            .query_row("SELECT count(*) FROM audit_log", [], |row| row.get(0))
+            .unwrap()
+    };
+    let written = audit();
+    assert!(matches!(
+        send(library.receiver),
+        Err(InvoicesError::Refused(InvoiceChangeRefusal::AlreadyUndone))
+    ));
+    assert_eq!(audit(), written);
+    let other = account(&library.store, "outra", &[Permission::ReceiveOrders]);
+    assert!(matches!(
+        send(other),
+        Err(InvoicesError::Refused(InvoiceChangeRefusal::LineStale))
+    ));
+}

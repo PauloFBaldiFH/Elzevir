@@ -595,7 +595,22 @@ patron-first-name = Nome
 patron-expires-hint = Num leitor novo, deixe a validade vazia para que venha da categoria.
 patron-history-consent = O leitor concordou em guardar o histórico de leitura
 patron-error-cpf = Este CPF não é válido: são 11 dígitos, e os dois últimos conferem os outros.
-patron-error-no-category = Crie antes uma categoria de leitor.
+patron-error-no-category = Um leitor precisa de uma categoria, e ainda não há nenhuma. Crie a primeira abaixo: o que foi digitado fica.
+patron-first-category = Primeira categoria de leitor
+patron-first-category-hint = Dê um nome à categoria e diga quantos meses dura a matrícula. Dá para mudar depois em Categorias de leitor.
+patron-first-category-name = Nome da categoria
+patron-first-category-months = Matrícula em meses
+patron-first-category-create = Criar categoria
+patron-category-created = Categoria criada e escolhida. Confira o resto e grave o leitor.
+patron-duplicates-title = Esta pessoa pode já estar cadastrada
+patron-duplicates-summary = { $total ->
+    [one] Um leitor cadastrado tem
+   *[other] { $total } leitores cadastrados têm
+} o mesmo sobrenome e nome, e a mesma data de nascimento ou nenhuma registrada.
+patron-duplicates-shown = São listados os primeiros { $shown }.
+patron-duplicates-hint = Nada foi gravado. Abra a ficha existente para usá-la, ou grave assim mesmo se for outra pessoa.
+patron-duplicates-save-anyway = Gravar assim mesmo: é outra pessoa
+patron-registered = Leitor cadastrado. O campo de empréstimo está pronto.
 
 ## Regras de circulação (docs/specs/circulacao/regras.md)
 rules-title = Regras de circulação
@@ -1903,6 +1918,23 @@ trail-circ-cancel-hold = Reserva cancelada
 trail-circ-suspend-hold = Reserva suspensa ou retomada
 trail-circ-lift-restriction = Restrição retirada
 trail-serial-alerts-change = Alertas de fascículo novo alterados
+trail-a-patron = um leitor
+trail-item-link = Histórico
+trail-item-back = Voltar ao exemplar
+trail-item-hint = Tudo o que foi registrado sobre este exemplar, do mais recente ao mais antigo. Uma linha só mostra o nome do leitor para quem pode ver leitores, e só de leitor que guarda o histórico de leitura.
+trail-item-gone = Exemplar número { $item }, que não existe mais
+trail-item-status = { $status }: { $was } → { $became }
+trail-item-circ-checkout = Emprestado a { $patron }
+trail-item-circ-checkin = Devolvido
+trail-item-circ-renew = Renovado
+trail-item-circ-place-hold = Reserva feita por { $patron }
+trail-circ-set-hold-aside = Separado para uma reserva
+trail-circ-transfer = Enviado a outra biblioteca
+trail-catalog-add-item = Exemplar incluído
+trail-catalog-save-items = Alterado na grade de exemplares
+trail-catalog-change-item-list = Alterado por uma lista de códigos de barras
+trail-catalog-move-item = Movido para outro registro
+trail-acquisitions-receive-order-line = Recebido de um pedido
 holds-suspended = Suspensa, { $position }º na fila
 holds-suspended-until = Suspensa até { $date }, { $position }º na fila
 holds-suspend = Suspender
@@ -2966,6 +2998,9 @@ studio-not-equal = Diferente do parâmetro
 studio-less = Menor que o parâmetro
 studio-less-or-equal = Menor ou igual ao parâmetro
 studio-greater-or-equal = Maior ou igual ao parâmetro
+studio-is-yes = Sim (1)
+studio-is-no = Não (0)
+studio-flag-hint = Sim (1) e Não (0) mantêm a resposta fixa quando você muda o parâmetro.
 studio-is-null = Valor ausente
 studio-is-not-null = Valor presente
 studio-greater = Maior que o parâmetro
@@ -2974,7 +3009,7 @@ studio-or = Qualquer uma (OU)
 studio-not = Negar (NÃO)
 studio-undo = Desfazer
 studio-redo = Refazer
-studio-language = Use um SELECT com uma única fonte ({ $sources }). Compare campos inteiros com :value. Use condições booleanas, CASE, COUNT, SUM, MIN, MAX, AVG, GROUP BY, HAVING e ORDER BY. Use os nomes de campo sem aspas. SQL e blocos têm rascunhos independentes.
+studio-language = Use um SELECT com uma única fonte ({ $sources }). Compare campos inteiros com :value. Para campos de sim ou não, você também pode usar = 1 ou = 0, como em withdrawn = 0. Use condições booleanas, CASE, COUNT, SUM, MIN, MAX, AVG, GROUP BY, HAVING e ORDER BY. Use os nomes de campo sem aspas. SQL e blocos têm rascunhos independentes.
 studio-dictionary = Dicionário de dados
 studio-template-agents = Agentes bibliográficos
 studio-agent-grain = Uma linha por agente do catálogo, incluindo agentes sem contribuições para obras.
@@ -3185,7 +3220,7 @@ studio-convert-aggregation = Use COUNT(campo) ou COUNT(DISTINCT campo) em todas 
 studio-convert-grouping = Comece com um campo de agrupamento seguido das contagens. Use apenas esse mesmo campo em GROUP BY e ORDER BY, em ordem crescente.
 studio-convert-source = Use FROM com uma única fonte publicada sem aliases ou junções.
 studio-convert-filter = Os filtros em blocos comparam campos usando =, <>, !=, <, <=, > ou >=. Complete cada condição. Os blocos aplicam primeiro NOT, depois AND e por último OR. Use parênteses para alterar a ordem.
-studio-convert-parameter = Use o parâmetro :value em letras minúsculas à direita de cada comparação.
+studio-convert-parameter = Nos blocos, use :value em minúsculas à direita da comparação. Apenas campos de sim ou não também aceitam = 1 ou = 0.
 studio-sql-position = Linha { $line }, coluna { $column }
 studio-convert-order = Para converter este rascunho, use ORDER BY com a chave da fonte em ordem crescente. Para contribuições, atribuições de assunto ou idiomas, use work_id seguido de contribution_position, subject_position ou language_position, respectivamente. Para relações entre obras, use work_id seguido de relation_position.
 studio-convert-extra = O rascunho contém uma cláusula ou instrução adicional. Os blocos aceitam uma única consulta que termine em ORDER BY com a chave completa da fonte em ordem crescente.
@@ -6594,6 +6629,8 @@ receiving-receive = Receber
 receiving-by-fund = Recebido por fundo
 receipt-saved = Exemplares recebidos.
 receipt-undone = Recebimento desfeito: os exemplares aguardam recebimento de novo.
+receipt-already-saved = Este recebimento já foi registrado. Nada foi recebido duas vezes.
+receipt-already-undone = Este recebimento já foi desfeito. Nada mais mudou.
 receiving-undo = Desfazer recebimento
 receiving-undo-column = Desfazer
 receipt-heading = Receber { $title }

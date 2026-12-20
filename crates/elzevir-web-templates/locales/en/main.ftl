@@ -1567,7 +1567,22 @@ patron-first-name = First name
 patron-expires-hint = Leave the expiry empty on a new patron to take it from the category.
 patron-history-consent = The patron agreed to keep the reading history
 patron-error-cpf = This is not a valid ID number: 11 digits whose last two check the others.
-patron-error-no-category = Create a patron category first.
+patron-error-no-category = A patron needs a category, and there is none yet. Create the first one below: what you typed stays.
+patron-first-category = First patron category
+patron-first-category-hint = Name the category and how many months an enrolment lasts. You can change it later under Patron categories.
+patron-first-category-name = Category name
+patron-first-category-months = Enrolment in months
+patron-first-category-create = Create category
+patron-category-created = Category created and chosen. Check the rest and save the patron.
+patron-duplicates-title = This person may already be registered
+patron-duplicates-summary = { $total ->
+    [one] One patron on file has
+   *[other] { $total } patrons on file have
+} the same surname and given name, and the same date of birth or none recorded.
+patron-duplicates-shown = The first { $shown } are listed.
+patron-duplicates-hint = Nothing was saved. Open the existing record to use it, or save anyway if this is another person.
+patron-duplicates-save-anyway = Save anyway: it is another person
+patron-registered = Patron registered. The checkout field is ready.
 
 ## Circulation rules (docs/specs/circulation/rules.md)
 rules-title = Circulation rules
@@ -2870,6 +2885,23 @@ trail-circ-cancel-hold = Hold cancelled
 trail-circ-suspend-hold = Hold suspended or resumed
 trail-circ-lift-restriction = Restriction lifted
 trail-serial-alerts-change = New-issue alerts changed
+trail-a-patron = a patron
+trail-item-link = History
+trail-item-back = Back to the Item
+trail-item-hint = Everything recorded about this Item, newest first. A line names the patron only for staff who may see patrons, and only a patron who keeps a reading history.
+trail-item-gone = Item number { $item }, which no longer exists
+trail-item-status = { $status }: { $was } → { $became }
+trail-item-circ-checkout = Lent to { $patron }
+trail-item-circ-checkin = Returned
+trail-item-circ-renew = Renewed
+trail-item-circ-place-hold = Hold placed by { $patron }
+trail-circ-set-hold-aside = Set aside for a hold
+trail-circ-transfer = Sent to another branch
+trail-catalog-add-item = Item added
+trail-catalog-save-items = Changed in the Items grid
+trail-catalog-change-item-list = Changed in a list of barcodes
+trail-catalog-move-item = Moved to another record
+trail-acquisitions-receive-order-line = Received from an order
 holds-suspended = Suspended, place { $position } in the queue
 holds-suspended-until = Suspended until { $date }, place { $position } in the queue
 holds-suspend = Suspend
@@ -3889,6 +3921,9 @@ studio-not-equal = Differs from parameter
 studio-less = Less than parameter
 studio-less-or-equal = At most the parameter
 studio-greater-or-equal = At least the parameter
+studio-is-yes = Yes (1)
+studio-is-no = No (0)
+studio-flag-hint = Yes (1) and No (0) keep the same answer when you change the parameter.
 studio-is-null = Value is missing
 studio-is-not-null = Value is present
 studio-greater = Greater than parameter
@@ -3897,7 +3932,7 @@ studio-or = Either (OR)
 studio-not = Negate (NOT)
 studio-undo = Undo
 studio-redo = Redo
-studio-language = Use one SELECT with a single source ({ $sources }). Compare integer fields with :value. Use Boolean conditions, CASE, COUNT, SUM, MIN, MAX, AVG, GROUP BY, HAVING and ORDER BY. Use field names without quotes. SQL drafts and blocks are edited independently.
+studio-language = Use one SELECT with a single source ({ $sources }). Compare integer fields with :value. For yes/no fields you can also use = 1 or = 0, as in withdrawn = 0. Use Boolean conditions, CASE, COUNT, SUM, MIN, MAX, AVG, GROUP BY, HAVING and ORDER BY. Use field names without quotes. SQL drafts and blocks are edited independently.
 studio-dictionary = Data dictionary
 studio-template-agents = Bibliographic Agents
 studio-agent-grain = One row per catalog Agent, including Agents with no Work contributions.
@@ -4108,7 +4143,7 @@ studio-convert-aggregation = Use COUNT(field) or COUNT(DISTINCT field) for all m
 studio-convert-grouping = Start with one group field followed by the counts. Use that same field alone in GROUP BY and ORDER BY, in ascending order.
 studio-convert-source = Use FROM with a single published source without aliases or joins.
 studio-convert-filter = Block filters compare fields using =, <>, !=, <, <=, >, or >=. Complete each condition. Blocks apply NOT first, then AND, then OR. Use parentheses to change the order.
-studio-convert-parameter = Use the lowercase parameter :value on the right side of each comparison.
+studio-convert-parameter = Blocks require :value in lowercase on the right. Only yes/no fields also accept = 1 or = 0.
 studio-sql-position = Line { $line }, column { $column }
 studio-convert-order = To convert this draft, use ORDER BY with the source key in ascending order. For contributions, subject assignments or languages, use work_id followed by contribution_position, subject_position or language_position respectively. For Work relationships, use work_id followed by relation_position.
 studio-convert-extra = This draft contains an additional clause or statement. Blocks support a single query ending in ORDER BY with the complete source key in ascending order.
@@ -6598,6 +6633,8 @@ receiving-receive = Receive
 receiving-by-fund = Received by fund
 receipt-saved = Copies received.
 receipt-undone = Receipt undone: the copies await receiving again.
+receipt-already-saved = This receipt was already recorded. Nothing was received twice.
+receipt-already-undone = This receipt was already undone. Nothing else changed.
 receiving-undo = Undo receipt
 receiving-undo-column = Undo
 receipt-heading = Receive { $title }

@@ -98,8 +98,20 @@ pub(crate) async fn show(
         Err(response) => return *response,
     };
     let notices = [
-        params.recebida.as_ref().map(|_| "receipt-saved"),
-        params.desfeito.as_ref().map(|_| "receipt-undone"),
+        params.recebida.as_deref().map(|recebida| {
+            if recebida == "repetida" {
+                "receipt-already-saved"
+            } else {
+                "receipt-saved"
+            }
+        }),
+        params.desfeito.as_deref().map(|desfeito| {
+            if desfeito == "repetido" {
+                "receipt-already-undone"
+            } else {
+                "receipt-undone"
+            }
+        }),
     ]
     .into_iter()
     .flatten()
@@ -261,6 +273,10 @@ pub(crate) async fn undo(
             Redirect::to(&format!("{}?desfeito=1", receiving_page(invoice))).into_response()
         }
         Ok(Ok(_)) => crate::baskets::unavailable(),
+        // Sent twice: the first sending did the work, so the answer is where it led.
+        Ok(Err(elzevir_app::invoices::InvoiceChangeRefusal::AlreadyUndone)) => {
+            Redirect::to(&format!("{}?desfeito=repetido", receiving_page(invoice))).into_response()
+        }
         Ok(Err(refusal)) => {
             let notice = refused(state.inner.i18n.get(refusal.message_key()));
             let shown = page(

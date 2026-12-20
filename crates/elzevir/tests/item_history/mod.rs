@@ -1,0 +1,150 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//! An Item's History (docs/specs/catalog/history.md, section 6; evolution roadmap item
+//! W1-15): every recorded command that touched the Item, a patron named only to staff
+//! who may see patrons and only when the patron keeps a reading history, and a deleted
+//! Item's History still read.
+
+use std::path::Path;
+
+use elzevir_app::circulation_rules::CirculationCommand;
+use elzevir_app::commands::WriteCommand;
+use elzevir_app::item_status::{ItemStatusChange, StatusKind};
+use elzevir_app::loans::{CheckinRequest, CheckoutRequest};
+use elzevir_domain::catalog::{BranchId, ItemId};
+use elzevir_domain::patron::PatronId;
+
+use super::{assert_status, library, open, request, sign_in, start, stock, submit};
+
+fn at(time: &str) -> jiff::Zoned {
+    format!("{time}[America/Sao_Paulo]").parse().unwrap()
+}
+
+/// Ana borrows and returns Item 0001, which is then marked damaged. Returns its id.
+fn lent_and_damaged(data: &Path, ana: i64) -> i64 {
+    let db = rusqlite::Connection::open(data.join("elzevir.db")).unwrap();
+    let item: i64 = db
+        .query_row("SELECT id FROM items WHERE barcode = '0001'", [], |row| {
+            row.get(0)
+        })
+        .unwrap();
+    drop(db);
+    let store = open(data);
+    submit(
+        &store,
+        WriteCommand::Circulation(CirculationCommand::Checkout(CheckoutRequest {
+            patron: PatronId(ana),
+            barcode: "0001".to_owned(),
+            desk: BranchId(1),
+            on_site: false,
+            confirmed: false,
+            at: at("2026-03-02T10:00:00"),
+        })),
+    );
+    submit(
+        &store,
+        WriteCommand::Circulation(CirculationCommand::Checkin(CheckinRequest {
+            barcode: "0001".to_owned(),
+            desk: BranchId(1),
+            at: at("2026-03-05T10:00:00"),
+            record_local_use: false,
+        })),
+    );
+    submit(
+        &store,
+        WriteCommand::Circulation(CirculationCommand::SetItemStatus(ItemStatusChange {
+            item: ItemId(item),
+            kind: StatusKind::Damaged,
+            from: 0,
+            to: 1,
+            at: at("2026-03-06T10:00:00"),
+        })),
+    );
+    store.shutdown().unwrap();
+    item
+}
+
+#[test]
+fn the_item_history_names_a_patron_only_where_the_screen_may() {
+    let data = tempfile::tempdir().unwrap();
+    let ana = library(data.path());
+    stock(data.path());
+    let item = lent_and_damaged(data.path(), ana);
+    let history = format!("/equipe/circulacao/exemplar/{item}/historico");
+    let read = |data: &Path, login: &str| {
+        let (server, address) = start(data);
+        let session = sign_in(address, login);
+        let page = request(address, "GET", &history, &session, "");
+        drop(server);
+        page
+    };
+    // Ana keeps no reading history: no one sees her name.
+    let unnamed = read(data.path(), "cir");
+    assert_status(&unnamed, 200);
+    assert!(
+        unnamed.contains("4 entries, page 1 of 1, newest first."),
+        "{unnamed}"
+    );
+    for said in [
+        "Dom Casmurro · 0001",
+        "Item added",
+        "Lent to a patron",
+        "Returned",
+        "Damaged: None → Damaged (1)",
+        "/equipe/circulacao/exemplar?codigo=0001",
+    ] {
+        assert!(unnamed.contains(said), "{said}: {unnamed}");
+    }
+    assert!(!unnamed.contains("Silva, Ana"), "{unnamed}");
+    {
+        let db = rusqlite::Connection::open(data.path().join("elzevir.db")).unwrap();
+        db.execute("UPDATE patrons SET reading_history = 1", [])
+            .unwrap();
+    }
+    let named = read(data.path(), "cir");
+    assert!(named.contains("Lent to Silva, Ana"), "{named}");
+    // The cataloguer sees the Item and not the patron: the line has no name.
+    let catalogued = read(data.path(), "cat");
+    assert_status(&catalogued, 200);
+    assert!(catalogued.contains("Lent to a patron"), "{catalogued}");
+    assert!(!catalogued.contains("Silva, Ana"), "{catalogued}");
+    // The patrons-only account may not see the Item.
+    assert_status(&read(data.path(), "lei"), 403);
+}
+
+#[test]
+fn a_deleted_item_keeps_its_history_and_an_unknown_kind_is_another_change() {
+    let data = tempfile::tempdir().unwrap();
+    library(data.path());
+    {
+        let db = rusqlite::Connection::open(data.path().join("elzevir.db")).unwrap();
+        db.execute(
+            "INSERT INTO audit_log (kind, command, actor, at)
+             VALUES ('circ.from_a_later_version', '{}', NULL, '2026-02-01T10:00:00Z')",
+            [],
+        )
+        .unwrap();
+        db.execute(
+            "INSERT INTO audit_entities (entity_kind, entity_id, audit_seq)
+             VALUES (4, 999999, last_insert_rowid())",
+            [],
+        )
+        .unwrap();
+    }
+    let (server, address) = start(data.path());
+    let cir = sign_in(address, "cir");
+    let page = request(
+        address,
+        "GET",
+        "/equipe/circulacao/exemplar/999999/historico",
+        &cir,
+        "",
+    );
+    drop(server);
+    assert_status(&page, 200);
+    assert!(
+        page.contains("Item number 999999, which no longer exists"),
+        "{page}"
+    );
+    assert!(page.contains("Other change"), "{page}");
+    assert!(page.contains("no staff account"), "{page}");
+}

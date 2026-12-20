@@ -363,6 +363,10 @@ pub(crate) fn routes() -> axum::Router<AppState> {
             get(crate::item_status::item_status).post(crate::item_status::change_status),
         )
         .route(
+            "/equipe/circulacao/exemplar/{id}/historico",
+            get(crate::item_trail::history),
+        )
+        .route(
             "/equipe/circulacao/situacoes",
             get(crate::item_status::status_names).post(crate::item_status::change_name),
         )
@@ -408,22 +412,36 @@ pub(crate) fn open(state: &AppState, headers: &HeaderMap) -> Result<Opened, Box<
     Ok((session, patrons, loans))
 }
 
+/// Query string of the record.
+#[derive(serde::Deserialize)]
+pub(crate) struct RecordParams {
+    /// `1` right after the patron was registered (patrons.md, item 18a).
+    novo: Option<String>,
+}
+
 /// `GET /equipe/leitores/{id}`: the record, only with the circulation permission, and every
 /// opening in the audit log (interface §18.1).
 pub(crate) async fn record(
     State(state): State<AppState>,
     headers: HeaderMap,
     Path(id): Path<i64>,
+    Query(params): Query<RecordParams>,
 ) -> Response {
     match open(&state, &headers) {
         Ok((session, patrons, loans)) => {
+            let mut outcome = Outcome::default();
+            if params.novo.as_deref() == Some("1") {
+                outcome
+                    .notices
+                    .push(ok(state.inner.i18n.get("patron-registered")));
+            }
             page(
                 &state,
                 &session,
                 &headers,
                 (patrons, loans),
                 PatronId(id),
-                Outcome::default(),
+                outcome,
             )
             .await
         }
