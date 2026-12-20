@@ -73,17 +73,20 @@ impl Candidate {
             {
                 return None;
             }
-            others.extend(
-                choices
-                    .iter()
-                    .filter(|c| c.work != self.work)
-                    .filter_map(|c| c.contributor.as_deref())
-                    .map(plain),
-            );
             credit
-        } else {
+        } else if plain_title(&self.title) {
             &self.title
+        } else {
+            return None;
         };
+        // A title word can also find another Work through its contributor.
+        others.extend(
+            choices
+                .iter()
+                .filter(|c| c.work != self.work)
+                .filter_map(|c| c.contributor.as_deref())
+                .map(plain),
+        );
         let mut best = None;
         let mut longest = 0;
         for word in source.split(|c: char| !c.is_alphanumeric() && !is_combining_mark(c)) {
@@ -107,6 +110,16 @@ impl Candidate {
         }
         best
     }
+}
+
+// Check the whole label before splitting it. Splitting first would turn
+// addresses and markup into ordinary words we could offer as new clues.
+fn plain_title(title: &str) -> bool {
+    title.split(' ').all(|part| {
+        part.trim_end_matches('.').chars().all(|c| {
+            c.is_alphanumeric() || is_combining_mark(c) || ",'’‘“”\"-–—:;!?()[]«»…".contains(c)
+        })
+    })
 }
 
 // Treat a credit as literal words only. Do not turn pieces of addresses,
@@ -347,6 +360,35 @@ mod tests {
             contributor: Some(name.to_owned()),
             ..choice(id, title)
         }
+    }
+
+    #[test]
+    fn discovery_clues_skip_suspect_title_sources_but_keep_other_choices() {
+        for title in [
+            "Serra contato@example.invalid",
+            "Serra https://example.invalid/arquivo",
+            "Serra example.invalid",
+            "Serra <em>arquivo</em>",
+            "Serra &lt;arquivo&gt;",
+            "Serra \u{202e}arquivo",
+            "Serra arquivo\nextra",
+        ] {
+            let choices = [choice(1, title), choice(2, "Serra: ‘Águas’ — vol. 2")];
+            assert_eq!(choices[0].refinement("serra", &choices), None, "{title}");
+            assert_eq!(choices[1].refinement("serra", &choices), Some("Águas"));
+        }
+    }
+
+    #[test]
+    fn discovery_clues_skip_title_words_shared_with_other_first_credits() {
+        let choices = [
+            credited(1, "Serra de Cristal Azul", "Azul"),
+            credited(2, "Serra de Vidro", "Campos"),
+            credited(3, "Serra", "CRÍSTAL, Ana"),
+        ];
+        assert_eq!(choices[0].refinement("serra", &choices), Some("Azul"));
+        assert_eq!(choices[1].refinement("serra", &choices), Some("Vidro"));
+        assert_eq!(choices[0].refinement("serra azul", &choices), None);
     }
 
     #[test]
