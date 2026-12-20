@@ -499,8 +499,8 @@ pub(super) fn directory_size(batch: &Dir, name: &str) -> Result<u64, String> {
 mod tests {
     use super::*;
     use elzevir_app::import::recipe::{
-        Column, Decision, Engine, ForeignKey, Format, ItemMapping, Mapping, Member, Reader, Recipe,
-        Source, VERSION_ITEMS,
+        Column, Decision, Engine, ForeignKey, Format, ItemMapping, Mapping, Member, Orphans,
+        Reader, Recipe, Source, VERSION_ITEMS,
     };
 
     fn member(digest: char, header: &[&str]) -> Member {
@@ -681,6 +681,37 @@ mod tests {
             [format!("B{PAGE_ROWS}-0")]
         );
         assert_eq!(barcodes(&mut page, item, last - 1), [format!("B{last}-0")]);
+    }
+
+    #[test]
+    fn confirmed_orphan_copies_are_left_out_and_listed() {
+        let mut plan = recipe();
+        if let Some(keys) = plan.source.members[1].foreign_keys.as_mut() {
+            keys[0].orphans = Some(Orphans::LeaveOut);
+        }
+        let projector = Projector::new(&plan).unwrap();
+        let item = projector.item_member().unwrap();
+        assert!(item.leaves_out_orphans());
+        let (_temp, dir) = batch();
+        build(&dir, u64::MAX, &projector, copies(&[(1, 1)]), titles(1)).unwrap();
+        assert_eq!(left_out(&dir).unwrap(), None, "nothing to list");
+        // Rows 3 and 5 belong to title 4, which is not there.
+        let counts = [(1, 1), (4, 2), (2, 1)];
+        build(&dir, u64::MAX, &projector, copies(&counts), titles(3)).unwrap();
+        assert_eq!(
+            left_out(&dir).unwrap(),
+            Some(LeftOutItems {
+                count: 2,
+                rows: vec![3, 5]
+            })
+        );
+        let mut page = page(&dir, 0).unwrap();
+        assert_eq!(barcodes(&mut page, item, 0), ["B1-0"]);
+        assert_eq!(barcodes(&mut page, item, 1), ["B2-0"]);
+        assert_eq!(page.copies(item, 2, 4), Ok(Copies::Rows(Vec::new())));
+        // Rebuilding without orphans forgets the old list.
+        build(&dir, u64::MAX, &projector, copies(&[(1, 1)]), titles(1)).unwrap();
+        assert_eq!(left_out(&dir).unwrap(), None);
     }
 
     #[test]

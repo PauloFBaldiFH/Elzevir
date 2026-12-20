@@ -7,9 +7,11 @@
 )]
 
 use elzevir_app::import::recipe::link_values::{HeadingRow, HeadingRows, LinkRow, LinkRows};
-use elzevir_app::import::recipe::project::{Copies, ProjectedRow, ProjectionError, Projector};
+use elzevir_app::import::recipe::project::{
+    Copies, LeftOutTitleLink, ProjectedRow, ProjectionError, Projector,
+};
 use elzevir_app::import::recipe::rehearse::{LinkRefusal, RefusedLink};
-use elzevir_app::import::recipe::{Engine, Recipe};
+use elzevir_app::import::recipe::{Engine, Orphans, Recipe};
 use elzevir_domain::catalog::AgentKind;
 use serde_json::{Value, json};
 
@@ -88,8 +90,11 @@ fn place(row: u64, values: &[&str]) -> LinkRow {
 }
 
 fn project(rows: LinkRows) -> ProjectedRow {
-    let recipe = recipe();
-    Projector::new(&recipe)
+    project_with(&recipe(), rows)
+}
+
+fn project_with(recipe: &Recipe, rows: LinkRows) -> ProjectedRow {
+    Projector::new(recipe)
         .unwrap()
         .project_linked(
             2,
@@ -355,5 +360,82 @@ fn a_title_the_link_index_left_for_later_starts_the_next_page() {
             .window_linked(rows(), 1, |_, _| Ok(Copies::Rows(Vec::new())), later)
             .err(),
         Some(ProjectionError::LinkIndex { row: 3 })
+    );
+}
+
+/// The recipe with orphans confirmed as left out on the junction's
+/// reference to the authors and, when `place` is set, on the titles'
+/// reference to the places.
+fn leaving_out(place: bool) -> Recipe {
+    let mut recipe = recipe();
+    let members = &mut recipe.source.members;
+    members[3].foreign_keys.as_mut().unwrap()[1].orphans = Some(Orphans::LeaveOut);
+    if place {
+        members[0].foreign_keys.as_mut().unwrap()[0].orphans = Some(Orphans::LeaveOut);
+    }
+    recipe
+}
+
+#[test]
+fn confirmed_orphan_link_rows_are_left_out_and_the_title_keeps_its_other_links() {
+    let rows = || {
+        LinkRows::Rows(vec![
+            junction(3, &["1", "9", "aut"], None),
+            junction(5, &["1", "7", "edt"], Some((2, &["7", "Garnier", "c", ""]))),
+            LinkRow {
+                mapping: 2,
+                via: None,
+                authority: None,
+            },
+        ])
+    };
+    let projected = project_with(&leaving_out(true), rows());
+    assert_eq!(projected.link_refusal, None);
+    let headings: Vec<_> = projected
+        .record
+        .contributions
+        .iter()
+        .map(|link| link.heading.as_str())
+        .collect();
+    assert_eq!(headings, ["Assis, Machado de", "Garnier"]);
+    assert_eq!(
+        projected.record.instance.place, None,
+        "written without the place"
+    );
+    assert_eq!(
+        projected.left_out_links,
+        [
+            LeftOutTitleLink {
+                link: 2,
+                member: 4,
+                row: 3
+            },
+            LeftOutTitleLink {
+                link: 3,
+                member: 1,
+                row: 2
+            },
+        ],
+        "the junction row in N:N, the title row in N:1"
+    );
+
+    // An unconfirmed reference still refuses the title, and nothing is
+    // listed as left out.
+    let projected = project_with(&leaving_out(false), rows());
+    assert_eq!(
+        projected.link_refusal,
+        Some(RefusedLink {
+            member: 1,
+            row: 2,
+            reason: LinkRefusal::DanglingReference,
+        })
+    );
+    assert!(projected.left_out_links.is_empty());
+    let projected = project(rows());
+    assert_eq!(
+        projected
+            .link_refusal
+            .map(|refused| (refused.member, refused.row)),
+        Some((4, 3))
     );
 }

@@ -138,7 +138,7 @@ pub fn shape(subject: usize, link: &LinkMapping) -> LinkShape {
 /// member (the subject's in N:1, the junction's in N:N) leaves orphan rows
 /// out (ADR 0022, spec "References with orphans", point 4).
 #[must_use]
-pub fn leaves_out_orphans(members: &[super::Member], subject: usize, link: &LinkMapping) -> bool {
+pub fn leaves_out_orphans(members: &[Member], subject: usize, link: &LinkMapping) -> bool {
     let from = match shape(subject, link) {
         LinkShape::Subject => return false,
         LinkShape::ToOne => subject,

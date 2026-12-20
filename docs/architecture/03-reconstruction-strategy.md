@@ -627,7 +627,7 @@ The 2026-11-28 revision adds independent authority and patron imports to the uni
 | 4m, merged | Permanent home for unprojected ("preserve") data and import lineage, with retention per batch kind. Requires 4l. |
 | 4n, merged | Widen: Items and 1:N, then N:N and authorities by role, then patrons behind the permission boundary. |
 | 4o, merged | More detectors under the 4i contract, ISMN first. |
-| ADR 0022 (before 4p), merged | ADR 0022 (orphan references as graded evidence, option C): contract, `candidate_with_orphans` in key discovery, the proposal list and per-band scoring. The holdout engine freeze moves to its merge. A recipe reference confirmed over orphans keeps today's rule (not offerable) until its writer step. |
+| ADR 0022 (before 4p), merged | ADR 0022 (orphan references as graded evidence, option C): contract, `candidate_with_orphans` in key discovery, the proposal list and per-band scoring. The holdout engine freeze moves to its merge. Writer step merged after it: a recipe reference confirmed with `"orphans": "leave_out"` is offerable within the 5% review band; orphan link rows are left out, orphan Item rows are never written, and both are listed in the write review (key engine unchanged). |
 | 4p | Holdout evaluation as the phase 4 exit: freeze engine and thresholds, then import a data family no agent has seen, with every profile disabled, after approval. |
 | 5 | Advanced review and binaries in separate deliveries. Require a layout and oracle before accepting Biblioteca Fácil, PGDMP, or ISIS records. |
 | 6 | Measure scale, authorized pilot, operation, and retention. Optional AI can propose a reviewable recipe using permitted data. |

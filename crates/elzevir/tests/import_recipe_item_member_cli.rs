@@ -99,9 +99,21 @@ fn targets(targets: &[&str]) -> Value {
 /// Stages both members and writes a complete recipe for them; returns the
 /// batch id and the recipe path.
 fn staged(data: &Path, sources: &Path, copies_csv: &str) -> (String, PathBuf) {
+    staged_with(data, sources, TITLES, copies_csv, None)
+}
+
+/// [`staged`] with other titles and, when given, an `orphans` confirmation
+/// on the copies' reference to the titles.
+fn staged_with(
+    data: &Path,
+    sources: &Path,
+    titles_csv: &str,
+    copies_csv: &str,
+    orphans: Option<&str>,
+) -> (String, PathBuf) {
     let titles = sources.join("obras.csv");
     let copies = sources.join("exemplares.csv");
-    fs::write(&titles, TITLES).unwrap();
+    fs::write(&titles, titles_csv).unwrap();
     fs::write(&copies, copies_csv).unwrap();
     let output = command(data, "stage-set")
         .args(["--origin", "library"])
@@ -128,6 +140,10 @@ fn staged(data: &Path, sources: &Path, copies_csv: &str) -> (String, PathBuf) {
             .and_then(|member| member.get("sha256").cloned())
             .unwrap()
     };
+    let mut reference = json!({"columns": [2], "member": 1, "key": [1]});
+    if let Some(orphans) = orphans {
+        reference["orphans"] = json!(orphans);
+    }
     let recipe = json!({
         "recipe": "elzevir-import",
         "version": 2,
@@ -146,7 +162,7 @@ fn staged(data: &Path, sources: &Path, copies_csv: &str) -> (String, PathBuf) {
                     "tombo", "obra", "barcode", "casa", "acervo", "politica", "estante",
                 ]),
                 "primary_key": [1],
-                "foreign_keys": [{"columns": [2], "member": 1, "key": [1]}]
+                "foreign_keys": [reference]
             }
         ]},
         "mapping": {
@@ -349,4 +365,39 @@ fn written_items_are_found_by_barcode() {
     assert_eq!(found("Iracema", SearchScope::Public), ["Iracema"]);
     assert_eq!(found("Senhora", SearchScope::Public), ["Senhora"]);
     store.shutdown().unwrap();
+}
+
+#[test]
+fn a_copy_that_reaches_no_title_is_left_out_listed_and_never_written() {
+    let dir = tempfile::tempdir().unwrap();
+    let sources = tempfile::tempdir().unwrap();
+    let data = dir.path();
+    library(data);
+    let titles: String = std::iter::once("id,titulo\n".to_owned())
+        .chain((1..=20).map(|n| format!("{n},Título {n}\n")))
+        .collect();
+    // One copy per title, and in row 12 a copy of a title that is not there.
+    let copies: String =
+        std::iter::once("tombo,obra,barcode,casa,acervo,politica,estante\n".to_owned())
+            .chain((1..=21).map(|n| {
+                let obra = if n == 11 { 99 } else { n.min(20) };
+                format!("T{n},{obra},B-{n:03},Central,Central,Normal,E1\n")
+            }))
+            .collect();
+
+    let (batch, recipe) = staged_with(data, sources.path(), &titles, &copies, None);
+    let refused = write(data, &batch, &recipe, &[]);
+    assert_eq!(refused.status.code(), Some(1), "unconfirmed: {refused:?}");
+
+    let (batch, recipe) = staged_with(data, sources.path(), &titles, &copies, Some("leave_out"));
+    let review = success(&write(data, &batch, &recipe, &[]));
+    let left_out = &review["review"]["items"]["left_out"];
+    assert_eq!(left_out["count"], 1, "{review}");
+    assert_eq!(left_out["rows"], json!([12]));
+    assert_eq!(review["review"]["items"]["counts"]["new"], 20, "{review}");
+    let stamp = review["stamp"].as_str().unwrap().to_owned();
+    success(&write(data, &batch, &recipe, &["--approve", &stamp]));
+    let written = barcodes(data);
+    assert_eq!(written.len(), 20);
+    assert!(written.iter().all(|(_, barcode)| barcode != "B-011"));
 }
