@@ -30,6 +30,19 @@ The most frequent desk task is adding an item to a book the library already has.
 
 11. The app layer asks the listing port (`CatalogListing::scanned`) for the code's owner: family head (Hub or Work), Instance, and, for a barcode, item. Read directly from the database using the unique `items.barcode` index and the `match_keys` key. This bypasses the search index, so an item saved a second ago is already findable.
 
+### Operating by code: where the focus rests (W1-19)
+
+These rules hold for the screens that take readings one after another: the patron record's checkout field and the check-in desk, and the staff header that leads to them. They are the first part of the "operate by barcode" field pattern; the result strip, the "already done" answer and the header running the operation in place come with later items of the evolution roadmap.
+
+12. **After any answer, the focus is in the field and the field is empty.** A code that was lent, returned or refused leaves the field; what happened to it is said in the notice lines.
+13. **A refusal that asks for confirmation keeps its code in its own line**, next to the "Confirm and lend" button, which carries the code (`op=confirm:<barcode>`). The field is empty and focused. `Enter` in the field lends what is in the field: the next reading never confirms the pending exception, and reading on dismisses it.
+14. **The focus never rests on a button while the screen expects a code.** At the check-in desk the button that sets a returned Item aside for its hold is reached with `Tab` or the pointer, gestures a barcode reader does not make.
+15. **The desk opened from the header** (interface spec §22 item 2) still shows the code in the field and waits for the operator, because the desk's branch is chosen there. The focus is in the field, after the code, and `Enter` returns it. A second reading made without confirming the first joins it and is refused in sight; before, it returned the first Item and lost the second in silence. The header returning at the first reading is item W2-01.
+16. **The staff home takes a reading without a click**: its initial focus is the header's field, in the first scope the operator may use (interface spec §22 item 7).
+17. **A page changed in place** (`prefetch.js`) moves the focus as a full load does: to the field the new page marks with `autofocus`.
+18. **A reading that arrives before the answer to the previous one is kept.** With scripts, when the field's form has been sent and the answer has not come, the field is emptied for the next reading; an `Enter` then does not send the form again, which would abandon the answer on its way. The reading is held, in this browser tab only, and sent as soon as the answer shows, one reading at a time, in order. Held readings are dropped after 30 seconds or when the answer is another screen. Without scripts the browser sends each `Enter` as it comes, as before.
+19. **No shortcut is announced without effect.** A scope or tool that does not exist yet shows no shortcut in its tooltip (interface spec §22 item 6).
+
 ## 2. Origin in Koha
 
 - Catalog search by barcode and ISBN: `catalogue/search.pl` (`bc` and `nb` indexes), which shows results. A single result opens the detail (`catalogue/detail.pl`).
@@ -39,6 +52,8 @@ The most frequent desk task is adding an item to a book the library already has.
 ## 3. Parity
 
 `livre` (interface and search). Intentional difference: Koha opens the record detail. Elzevir opens the item grid directly, where the work happens.
+
+Items 12 to 19 have their proof in `e2e/operate-by-code.mjs`, with a simulated barcode reader, and in `crates/elzevir-web/tests/`.
 
 Tests: `crates/elzevir-app/src/listing.rs` (decision rule, case by case), `crates/elzevir-store/tests/listing.rs` (barcode and ISBN-10/13 lookup on oracle records), and `crates/elzevir-web/tests/staff_catalog.rs` (page attributes and form with ISBN).
 
