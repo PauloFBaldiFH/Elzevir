@@ -1279,6 +1279,35 @@ try {
   await measureAt(5).selectOption("min.item_count");
   await page.locator("#studio-undo").press("Enter");
   assert.deepEqual(JSON.parse(await definition.inputValue()), overview);
+  for (const [name, key] of [
+    ["Holdings by owning branch","home_branch_id"],
+    ["Holdings by holding branch","holding_branch_id"],
+  ]) {
+    await newReport.click();
+    await templates.click();
+    await page.getByRole("link", {name, exact:true}).press("Enter");
+    const branchSummary = JSON.parse(await definition.inputValue());
+    assert.deepEqual(branchSummary, {version:2, columns:["item_id","instance_id","work_id"],
+      count:["present","distinct","distinct"], group_by:key, filter:null});
+    assert.equal(await grouping.inputValue(), key);
+    await page.locator('button[value="to_sql"]').press("Enter");
+    assert.equal(await draft.inputValue(), "SELECT " + key +
+      ", COUNT(item_id), COUNT(DISTINCT instance_id), COUNT(DISTINCT work_id)\nFROM inventory_v2\nGROUP BY " +
+      key + "\nORDER BY " + key);
+    await page.locator('button[value="to_blocks"]').press("Enter");
+    assert.deepEqual(JSON.parse(await definition.inputValue()), branchSummary);
+    const branchDetail = {version:2,columns:[key,"instance_id","work_id"],filter:null};
+    const detail = await page.request.post(studio, {form:{...workForm,format:"full_json",definition:JSON.stringify(branchDetail)}});
+    const rows = (await detail.json()).rows;
+    const ids = [...new Set(rows.map(row => row[0]))].sort((a,b) => a-b);
+    const expected = ids.map(id => {
+      const items = rows.filter(row => row[0] === id);
+      return [id, items.length, new Set(items.map(row => row[1])).size, new Set(items.map(row => row[2])).size];
+    });
+    const file = page.waitForEvent("download");
+    await page.locator('button[value="summary_json"]').press("Enter");
+    assert.deepEqual(JSON.parse(await readFile(await (await file).path(), "utf8")).rows, expected);
+  }
   assert.deepEqual(errors, []);
   console.log("report studio: keyboard and drag composition, undo/redo, private save, reopen, SQL, preview, download passed");
 } finally {
