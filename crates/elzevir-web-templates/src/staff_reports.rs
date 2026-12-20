@@ -315,7 +315,14 @@ impl SourceCounts {
     }
 
     fn chart(&self, dimension: &str) -> (&'static str, [(&'static str, u64); 2]) {
-        let (caption, zero, one) = match dimension {
+        let (caption, zero, one) = Self::dimension_labels(dimension);
+        (caption, [(zero, self.zero), (one, self.one)])
+    }
+
+    /// Fluent keys for the caption and both categories of an inventory count dimension.
+    #[must_use]
+    pub fn dimension_labels(dimension: &str) -> (&'static str, &'static str, &'static str) {
+        match dimension {
             "related_has_items" => (
                 "studio-relation-chart",
                 "studio-related-no-items",
@@ -361,8 +368,7 @@ impl SourceCounts {
                 "studio-retained-items",
                 "studio-withdrawn-items",
             ),
-        };
-        (caption, [(zero, self.zero), (one, self.one)])
+        }
     }
 }
 
