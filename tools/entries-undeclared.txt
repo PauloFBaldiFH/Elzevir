@@ -94,6 +94,7 @@
 /equipe/busca
 /equipe/circulacao/exemplar
 /equipe/circulacao/exemplar/{id}
+/equipe/circulacao/exemplar/{id}/historico
 /equipe/circulacao/limites
 /equipe/circulacao/motivos
 /equipe/circulacao/situacoes
