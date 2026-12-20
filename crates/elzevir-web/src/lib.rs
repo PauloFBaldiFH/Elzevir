@@ -154,6 +154,7 @@ mod patron_form;
 mod patron_guarantors;
 mod patron_holds;
 mod patron_login;
+mod patron_part_trail;
 mod patron_password;
 mod patron_privacy;
 mod patron_recovery;

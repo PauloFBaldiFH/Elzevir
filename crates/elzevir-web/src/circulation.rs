@@ -303,10 +303,34 @@ pub(crate) async fn desks(
 /// The session, the patron desk and the loan desk.
 pub(crate) type Opened = (ActiveSession, Arc<dyn PatronDesk>, Arc<dyn LoanDesk>);
 
+/// The History pages of patrons, their holds and account lines, and Items
+/// (docs/specs/catalog/history.md, sections 5 to 7).
+fn history_routes() -> axum::Router<AppState> {
+    use axum::routing::get;
+    axum::Router::new()
+        .route(
+            "/equipe/leitores/{id}/historico",
+            get(crate::patron_trail::history),
+        )
+        .route(
+            "/equipe/leitores/{id}/reservas/{hold}/historico",
+            get(crate::patron_part_trail::hold),
+        )
+        .route(
+            "/equipe/leitores/{id}/conta/{line}/historico",
+            get(crate::patron_part_trail::account_line),
+        )
+        .route(
+            "/equipe/circulacao/exemplar/{id}/historico",
+            get(crate::item_trail::history),
+        )
+}
+
 /// The circulation routes.
 pub(crate) fn routes() -> axum::Router<AppState> {
     use axum::routing::{get, post};
     axum::Router::new()
+        .merge(history_routes())
         .route("/equipe/leitores/{id}", get(record))
         .route("/equipe/leitores/{id}/circulacao", post(circulate))
         .route("/equipe/leitores/{id}/cpf", post(reveal_cpf))
@@ -343,10 +367,6 @@ pub(crate) fn routes() -> axum::Router<AppState> {
             get(crate::hold_history::history),
         )
         .route(
-            "/equipe/leitores/{id}/historico",
-            get(crate::patron_trail::history),
-        )
-        .route(
             "/equipe/leitores/{id}/recibo",
             get(crate::checkout_slip::slip),
         )
@@ -361,10 +381,6 @@ pub(crate) fn routes() -> axum::Router<AppState> {
         .route(
             "/equipe/circulacao/exemplar",
             get(crate::item_status::item_status).post(crate::item_status::change_status),
-        )
-        .route(
-            "/equipe/circulacao/exemplar/{id}/historico",
-            get(crate::item_trail::history),
         )
         .route(
             "/equipe/circulacao/situacoes",
