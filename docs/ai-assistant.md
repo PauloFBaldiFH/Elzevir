@@ -109,6 +109,11 @@ closes help and discards the request.
   Check the [matching mode](specs/catalog/guided-discovery.md#title-matching-ia7f)
   next to Title before opening the catalog. The ordinary `titled "North Wind"`
   finds both words in any order.
+- To [find an article or chapter](specs/catalog/guided-discovery.md#finding-parts-by-host-title-ia7j),
+  try `titled "Torre" in the host "Boletim"`. Check **Title** for the
+  part and **Host item** for the journal or book. If you only remember
+  the journal, try `host title "Boletim"`. Check each result because
+  different publications may share the same title.
 - To narrow the search to an edition, try
   `published by "North Press" published in "Porto" in the series "Tides"`.
   Use `by` for a contributor and `published by` for a publisher. You can
