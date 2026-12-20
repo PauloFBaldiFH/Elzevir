@@ -1074,6 +1074,14 @@ so adding branch counts can overstate collection-wide distinct totals.
 Use the regular summary preview and full export permissions and limits.
 Neither starting definition needs a branch parameter or SQL permission.
 
+When a visual report groups by `agent_kind`, `subject_kind`,
+`identifier_kind` or `relation_kind`, show each code alongside its localized
+catalog label in HTML previews and full summaries. Resolve the vocabulary
+by field, since the same number means different things across sources.
+Keep unknown codes and NULL unchanged. No headings or identifier values
+are needed. Grouping, ordering, measures, detail rows, SQL results, saved
+definitions and downloads keep the original codes.
+
 When a block report groups by the source's binary count dimension, show
 the numeric key and its localized chart category together in HTML previews
 and full summaries. For example, group Works by the presence of Items or
