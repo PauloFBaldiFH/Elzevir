@@ -340,6 +340,8 @@ Target: 60 FPS in transitions and perceptible response < 100 ms on a basic circu
 
 Letter shortcuts apply only outside text fields. Shortcuts avoid conflicts with the most common browser shortcuts (`Ctrl+N` is captured only when focus is in the list).
 
+The keyboard grammar shared by every staff module, and the twelve interaction patterns, are in [interaction patterns](specs/interface/interaction-patterns.md). The shortcuts above are the catalog's own and agree with it.
+
 ## 14. Waves and acceptance criteria
 
 | Stage | Includes | Depends on | Acceptance |
