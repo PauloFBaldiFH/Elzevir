@@ -200,7 +200,7 @@ fn guided_discovery_finds_public_parts_by_linked_and_described_host_titles() {
         ],
         false,
     );
-    let request = r#"na obra principal “faróis inventados”"#;
+    let request = "na obra principal “faróis inventados”";
     assert_eq!(
         guided(request),
         search(&index, &manual, SearchScope::Public)
