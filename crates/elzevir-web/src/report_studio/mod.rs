@@ -14,8 +14,8 @@ use axum::http::{HeaderMap, StatusCode, header};
 use axum::response::{IntoResponse, Redirect, Response};
 use elzevir_app::authority_search::AuthorityClass;
 use elzevir_app::reports::catalog::{
-    BlockSource, BranchSource, Field, FieldComparison, FundOrders, HeadingLookup, InventorySource,
-    MAX_OPERANDS, Membership, MembershipOperand,
+    BlockSource, BranchSource, ColumnCount, Field, FieldComparison, FundOrders, HeadingLookup,
+    InventorySource, MAX_OPERANDS, Membership, MembershipOperand,
 };
 use elzevir_app::reports::studio::{Definition, Draft, PageCursor, PreviewError};
 use elzevir_app::reports::{BranchQuery, ConversionError, ReportError, ReportReader};
@@ -214,7 +214,10 @@ fn screen<'a>(
         period,
         funds: None,
         source_version,
-        counting: blocks.is_some_and(|d| d.count.is_some()),
+        count_label: blocks.and_then(|d| d.count).map(|count| match count {
+            ColumnCount::Present => "studio-output-present",
+            ColumnCount::Distinct => "studio-output-distinct",
+        }),
         default_field: default_field.name(),
         grain_label,
         fields: fields
@@ -685,7 +688,10 @@ pub(crate) async fn run(
     }
     let csv = super::report_download::Delimited::csv(input.csv_semicolon, input.csv_bom);
     let full = Action::from_action(&input.format, csv);
-    if input.mode == "blocks" && page.counting && (full.is_some() || input.format == "browse") {
+    if input.mode == "blocks"
+        && page.count_label.is_some()
+        && (full.is_some() || input.format == "browse")
+    {
         let mut page = page;
         page.message = Some("studio-count-scope");
         return (StatusCode::UNPROCESSABLE_ENTITY, render(&page)).into_response();

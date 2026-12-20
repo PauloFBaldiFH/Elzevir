@@ -182,8 +182,8 @@ pub struct ReportStudio<'a> {
     pub funds: Option<FundParameters<'a>>,
     /// Block version used by this source dictionary.
     pub source_version: u8,
-    /// Selected block projection is a single summary of the preview sample.
-    pub counting: bool,
+    /// Label of the selected sample count for the editor without JavaScript.
+    pub count_label: Option<&'static str>,
     /// Field used to initialize comparisons and group the full count.
     pub default_field: &'static str,
     /// Description of the source population.

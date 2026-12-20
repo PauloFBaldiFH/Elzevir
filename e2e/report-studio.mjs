@@ -930,6 +930,8 @@ try {
   await page.locator('input[name="name"]').fill(title + " counts");
   await page.locator('button[value="save"]').press("Enter");
   await page.waitForURL(/\?id=\d+$/);
+  const savedSummary = await page.request.get(page.url());
+  assert.match(await savedSummary.text(), /<noscript><strong>Count distinct values<\/strong>/);
   assert.equal(await output.inputValue(), "distinct");
   await page.locator('button[value="html"]').press("Enter");
   await page.waitForSelector("#preview-title");
