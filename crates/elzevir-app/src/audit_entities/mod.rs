@@ -312,7 +312,8 @@ pub fn touched(command: &WriteCommand, output: &WriteOutput) -> Touched {
         // A previous copy is a folder beside the institution, not an entity with a
         // history; the audit row names it (backup.md, "The previous copy").
         | WriteCommand::PreviousCopyRemoved(_)
-        | WriteCommand::PreviousCopyPutBack(_) => Touched::Nothing(Untouched::Internal),
+        | WriteCommand::PreviousCopyPutBack(_)
+        | WriteCommand::RestoreLeftoversRemoved(_) => Touched::Nothing(Untouched::Internal),
         WriteCommand::ConfirmCapture(_) => {
             let Some(family) = as_variant!(output, WriteOutput::Capture) else {
                 return Touched::Nothing(Untouched::Bulk);

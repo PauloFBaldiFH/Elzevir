@@ -229,7 +229,14 @@ the member and logical row.
   mapping decision starts `pending`, as in the phase 4g review. Suggestions
   from evidence and the thesaurus are shown beside each column, never
   written into the recipe. Only `candidate` pairs become structure; ambiguous,
-  incompatible and unmapped pairs stay evidence. Child columns that are a
+  incompatible and unmapped pairs stay evidence. A `candidate_with_orphans`
+  pair (ADR 0022) is never preselected: the proposal lists it apart, with
+  the child member and columns, the parent member and key, the orphan rows,
+  the distinct orphan values, the child's nonblank rows and distinct values,
+  and the first orphan row. Declaring it is the operator's explicit choice;
+  until the writer step for references with orphans merges, its rehearsal
+  counts the orphans as unresolved references and the recipe is not
+  offerable. Child columns that are a
   candidate for more than one parent, and references past the limit of 64
   per member, are listed by position and not written. An inventory from
   another key discovery version is refused. A set captured for patrons gets

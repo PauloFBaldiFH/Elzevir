@@ -58,7 +58,12 @@ its operational contract and permissions.
    original and transformation separate. The MVP can rescan the private source.
    Require measurement and a retention decision before adding disk-based staging.
 3. Offer competing proposals with inspectable evidence and counts (distinct
-   parents, non-null references, resolved, orphaned, and ambiguous). Qualify
+   parents, non-null references, resolved, orphaned, and ambiguous). Orphan
+   references are graded evidence, never a silent veto nor a silent
+   acceptance: a relation with up to 5% orphans can be proposed for review,
+   never preselected
+   ([ADR 0022](../../adr/0022-orphan-references-as-graded-evidence.md),
+   [bands](structural-inventory.md#orphan-references-as-graded-evidence-definition-orphans-1)). Qualify
    local identifiers by origin, entity, system, and lexical value. A repeated
    ISBN, label, or card requires review. Inclusion of values between columns
    alone is insufficient to link. Conflicts of role, ownership, circulation,

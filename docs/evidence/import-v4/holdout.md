@@ -12,8 +12,8 @@ development samples so the holdout result has something to compare with.
 
 | Item | Value |
 | --- | --- |
-| Engine | `main` at `4f3ac3ac7` (merge of PR #1225) |
-| Key discovery | `keys::pass` version 3, weights `keys-1`, floor 600 centibits |
+| Engine | `main` at the merge of the ADR 0022 implementation (it replaces `4f3ac3ac7`, the merge of PR #1225, as ADR 0022 requires) |
+| Key discovery | `keys::pass` version 3, weights `keys-1`, floor 600 centibits, orphan bands `orphans-1` (5% review, 20% refused, 50 matched rows) |
 | Identifier detectors | definition `identifiers-8`, prior -425, threshold 1000 |
 | Thesaurus | version 2 |
 | Profiles | none; every system profile disabled |
@@ -45,10 +45,14 @@ frozen setup:
 - [`keys.py`](holdout/keys.py) `predict` stages a folder of CSVs in a
   fresh data directory and writes every reported pair to a predictions
   file. It never reads an oracle. `keys.py score` compares a predictions
-  file with an oracle. Only `candidate` pairs count as proposed relations,
+  file with an oracle. `candidate` pairs count as proposed relations,
   because only those become foreign keys in a proposed recipe
   ([import-recipe.md](../../specs/catalog/import-recipe.md), "Proposing and
-  editing").
+  editing"). `candidate_with_orphans` pairs (ADR 0022) are proposed for
+  review and never preselected; the score counts them apart and together
+  with `candidate`, lists every wrong proposal, and, when the oracle has a
+  third column with each relation's true orphan share in percent, reports
+  the true relations per orphan band.
 
 ## Protocol
 
@@ -104,6 +108,57 @@ surrogate keys, and its orphan references will make those pairs
 column names would contradict the key discovery rule that no label
 establishes a match ([structural-inventory.md](../../specs/catalog/structural-inventory.md)),
 so it needs an approved ADR and is out of scope for this freeze.
+
+### After ADR 0022 (definition `orphans-1`, not blind)
+
+Measured again on the same samples with the graded orphan bands, as ADR
+0022 requires. Not blind, like the run above. Proposals are unchanged: the
+same one right proposal, no wrong one, and no `candidate_with_orphans`.
+Of the distinct pairs outside the oracles, 159 moved from `incompatible`
+to `ambiguous` (now 1,483 `ambiguous`, 3,597 `incompatible`, 21,800
+`unmapped`), because a share of orphans below 20% of the rows no longer
+vetoes alone.
+
+### Tramavelho Q7 after ADR 0022 (not blind)
+
+The Q7 family (`tools/schema-discovery/tramavelho-q7`) has 8 true
+relations, each with exactly 2% orphan rows. Its answer key has been
+public since `b2d47f5`, so this is a development measure, not evidence for
+step 4p. The oracle below is built from `gabarito.json` with each
+relation's orphan share.
+
+| Run | Pairs | `candidate` | `candidate_with_orphans` | True ones `ambiguous` | True ones `incompatible` | Wrong proposals |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Before (Pass 1 delta) | 1,068 | 0 | — | 0 | 8 | 0 |
+| `orphans-1` | 1,068 | 0 | 4 | 4 | 0 | 0 |
+
+- The four proposed for review are `giro_log.unitx`, `pec_run.raiz`,
+  `trc_mesh.vlm` and `two_risco.obrax`: 2% of rows and 2% to 4% of
+  distinct values without a parent, each shown with its counts and first
+  orphan row.
+- The four left `ambiguous` meet the row share but not the distinct
+  share, because every orphan is a different value: `giro_log.who_x`
+  (48 of 543 values, 8.8%), `two_risco.hand` (18 of 262, 6.9%),
+  `prm_leaf.selo` (12 of 52, 23%) and `trc_mesh.seed` (24 of 84, 29%).
+  The ADR requires both shares on purpose, and the thresholds stay as
+  fixed; they remain in the report with their orphan evidence.
+- None of the 8 is `incompatible` any more, and no other pair was
+  proposed (18 `incompatible`, 1,042 `unmapped`).
+
+```sh
+W=$(mktemp -d) E=$PWD/target/debug/elzevir H=docs/evidence/import-v4/holdout
+python3 -I $H/mysql_to_csv.py $W/csv tools/schema-discovery/tramavelho-q7/input/dump.sql
+python3 -I - > $W/oracle.tsv <<'PY'
+import json
+g = json.load(open("tools/schema-discovery/tramavelho-q7/evaluation/gabarito.json"))
+for r in g["relacoes"]:
+    o, d = r["origem"], r["destino"]
+    share = 100 * r["orfas"] / g["tabelas"][o["tabela"]]["linhas"]
+    print(f"{o['tabela']}.{o['coluna']}\t{d['tabela']}.{d['coluna']}\t{share:.2f}")
+PY
+python3 -I $H/keys.py predict $E $W/csv $W/q7.tsv
+python3 -I $H/keys.py score $W/q7.tsv $W/oracle.tsv
+```
 
 To repeat the baseline from the repository root, after
 `cargo build -p elzevir --bin elzevir`:

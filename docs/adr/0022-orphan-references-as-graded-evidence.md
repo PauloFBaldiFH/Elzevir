@@ -12,6 +12,17 @@
   first, then the key engine, the recipe review and the per-band scoring
   of `keys.py`, in pull requests of their own. Until that merges, the
   engine keeps today's rule.
+- **Implemented** (2026-12-20) as definition `orphans-1` of key discovery
+  version 3: the contract in the structural inventory, the
+  `candidate_with_orphans` assessment, the composite prerequisite, the
+  proposal list and the per-band score. Two readings of this record are
+  stated in the specification: the 20% band reads the row share ("one row
+  in five"), so a pair whose distinct share alone is high stays
+  `ambiguous` rather than `incompatible`; and a band 5% pair competes only
+  with clean covers and with band 5% pairs whose parent key is complete
+  and unique. Writing a confirmed reference with orphans without its link
+  is a later step of the recipe writer; until then such a recipe stays not
+  offerable.
 - **Basis:** findings F1-03 and F1-04 of the v7.5 audit (Pass 1 delta,
   section 1.6), the [holdout protocol](../evidence/import-v4/holdout.md)
   and [ADR 0014](0014-key-discovery-in-one-pass.md).

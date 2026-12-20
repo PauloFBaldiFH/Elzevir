@@ -20,3 +20,11 @@ pub(crate) fn directory() -> io::Result<tempfile::TempDir> {
 pub(crate) fn directory_in(path: impl AsRef<Path>) -> io::Result<tempfile::TempDir> {
     builder().tempdir_in(path)
 }
+/// A private folder in `path` whose name starts with `prefix`, so a folder that an
+/// interrupted process leaves behind can be told apart from anyone else's.
+pub(crate) fn directory_named_in(
+    path: impl AsRef<Path>,
+    prefix: &str,
+) -> io::Result<tempfile::TempDir> {
+    builder().prefix(prefix).tempdir_in(path)
+}

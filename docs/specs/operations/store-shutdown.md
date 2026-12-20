@@ -13,6 +13,23 @@ Shutdown returns an SQLite error, writer panic, or
 The server can then distinguish clean shutdown from incomplete maintenance.
 `Drop` retains best-effort cleanup when it cannot return an error.
 
+## Statistics on opening
+
+`Store::open` runs `PRAGMA optimize = 0x10012` on the writer's connection before the
+writer thread and the read pool start (T-MED-03 of the evolution roadmap). It analyzes
+again every table whose row count changed tenfold since its statistics were gathered,
+sampling a bounded number of rows per index, and skips the rest.
+
+The `PRAGMA optimize` at shutdown only looks at tables that the writer's own connection
+planned with statistics. Rows written while the store was closed (a bulk load, a restored
+copy) or tables that only the read pool queries are not seen there, and statistics
+gathered while a table held one row make the planner scan the whole table even on
+`id = ?`. With 100,000 patrons the patron record took 5 ms instead of under 1 ms
+([T-MED-03](../../performance/t-med-03-patron-record.md)).
+
+Out of scope: rows loaded while the store is open keep the statistics of the opening
+until the next one.
+
 ## Origin and parity
 
 This implements the checkpoint shutdown in A7 of the operational roadmap
@@ -25,3 +42,6 @@ and process signals outside its scope.
 - A queued command is acknowledged before return and the WAL is absent or empty.
 - The database can be reopened with the committed data.
 - An external reader with an active snapshot causes an explicit checkpoint error.
+- Statistics gathered with one patron, then 2,000 patrons loaded while the store was
+  closed: after opening, the record's reads look the patron up by id
+  (`opening_the_store_refreshes_statistics_left_by_a_tiny_library`).

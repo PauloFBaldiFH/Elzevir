@@ -104,6 +104,7 @@ mod repository_cli;
 mod repository_fs;
 mod repository_public;
 mod restore_journal;
+mod restore_leftovers;
 mod runtime_info;
 mod server_config;
 mod service;
