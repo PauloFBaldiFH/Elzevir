@@ -21,6 +21,7 @@ use elzevir_domain::catalog::AgentId;
 
 use super::{assert_status, library, open, request, sign_in, start, submit};
 
+mod settings;
 mod staff;
 
 fn vendor(name: &str, active: bool) -> Vendor {

@@ -190,6 +190,60 @@ const STAFF_PROFILE: Kept = Kept {
     back: "trail-profiles-back",
 };
 
+/// The patron categories, on one page.
+const CATEGORIES: &str = "/equipe/leitores/categorias";
+
+const CATEGORY: Kept = Kept {
+    entity: AuditEntity::PatronCategory,
+    access: crate::staff_bar::manages_patrons,
+    scope: "",
+    page: |_| CATEGORIES.to_owned(),
+    address: |id| format!("{CATEGORIES}/{id}/historico"),
+    about: "trail-category-about",
+    gone: "trail-category-gone",
+    list: CATEGORIES,
+    back: "trail-categories-back",
+};
+
+/// The institution's circulation rules, one entity.
+const RULES: Kept = Kept {
+    entity: AuditEntity::CirculationRules,
+    access: crate::staff_bar::administers,
+    scope: "",
+    page: |_| "/equipe/admin/regras".to_owned(),
+    address: |_| "/equipe/admin/regras/historico".to_owned(),
+    about: "trail-rules-about",
+    gone: "trail-rules-about",
+    list: "/equipe/admin/regras",
+    back: "trail-rules-back",
+};
+
+/// The catalog settings, one row of settings.
+const CATALOG_SETTINGS: Kept = Kept {
+    entity: AuditEntity::Settings,
+    access: crate::catalog_settings::offered,
+    scope: "",
+    page: |_| "/equipe/admin/catalogo".to_owned(),
+    address: |_| "/equipe/admin/catalogo/historico".to_owned(),
+    about: "trail-catalog-settings-about",
+    gone: "trail-catalog-settings-about",
+    list: "/equipe/admin/catalogo",
+    back: "trail-catalog-settings-back",
+};
+
+/// The portal's appearance, the other row of settings.
+const APPEARANCE: Kept = Kept {
+    entity: AuditEntity::Settings,
+    access: crate::staff_bar::sets_appearance,
+    scope: "",
+    page: |_| "/equipe/admin/aparencia".to_owned(),
+    address: |_| "/equipe/admin/aparencia/historico".to_owned(),
+    about: "trail-appearance-about",
+    gone: "trail-appearance-about",
+    list: "/equipe/admin/aparencia",
+    back: "trail-appearance-back",
+};
+
 /// The registries of branches, shelving places, collections and policies.
 const REGISTRIES: &str = "/equipe/admin/cadastros";
 
@@ -248,6 +302,10 @@ pub(crate) fn routes() -> Router<AppState> {
             "/equipe/admin/cadastros/politicas/{id}/historico",
             get(policy),
         )
+        .route("/equipe/leitores/categorias/{id}/historico", get(category))
+        .route("/equipe/admin/regras/historico", get(rules))
+        .route("/equipe/admin/catalogo/historico", get(catalog_settings))
+        .route("/equipe/admin/aparencia/historico", get(appearance))
 }
 
 /// A History page's handler: the path's id and the page asked for, read as `$kept` says.
@@ -332,6 +390,46 @@ page!(
     /// History.
     policy,
     POLICY
+);
+
+page!(
+    /// `GET /equipe/leitores/categorias/{id}/historico`: a patron category's History.
+    category,
+    CATEGORY
+);
+
+/// The handler of an entity there is one of: the page asked for, read as `$kept` says
+/// for the entity's fixed id.
+macro_rules! one {
+    ($(#[$doc:meta])* $name:ident, $kept:expr, $id:expr) => {
+        $(#[$doc])*
+        pub(crate) async fn $name(
+            State(state): State<AppState>,
+            headers: HeaderMap,
+            Query(query): Query<TrailQuery>,
+        ) -> Response {
+            history(&state, &headers, $id, query.page(), &$kept).await
+        }
+    };
+}
+
+one!(
+    /// `GET /equipe/admin/regras/historico`: the circulation rules' History.
+    rules,
+    RULES,
+    elzevir_app::audit_entities::RULES
+);
+one!(
+    /// `GET /equipe/admin/catalogo/historico`: the catalog settings' History.
+    catalog_settings,
+    CATALOG_SETTINGS,
+    elzevir_app::audit_entities::CATALOG_SETTINGS
+);
+one!(
+    /// `GET /equipe/admin/aparencia/historico`: the appearance's History.
+    appearance,
+    APPEARANCE,
+    elzevir_app::audit_entities::APPEARANCE
 );
 
 /// What the page read.

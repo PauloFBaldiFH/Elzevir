@@ -316,7 +316,11 @@ pub fn describe(entry: &TrailEntry, earlier: Option<&TrailEntry>) -> What {
         WriteCommand::Catalog(
             crate::catalog::CatalogCommand::CreateBranch { name }
             | crate::catalog::CatalogCommand::CreatePolicy { name },
-        ) => What::Named {
+        )
+        | WriteCommand::Patrons(PatronCommand::ChangeCategory(
+            crate::patrons::CategoryChange::Create { name, .. }
+            | crate::patrons::CategoryChange::Update { name, .. },
+        )) => What::Named {
             kind: entry.kind.clone(),
             name: name.clone(),
         },
