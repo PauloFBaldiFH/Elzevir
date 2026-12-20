@@ -2814,6 +2814,62 @@ hold-history-ending = Outcome
 hold-history-reason = Reason
 hold-history-filled = Filled
 hold-history-cancelled = Cancelled
+trail-patron-title = History
+trail-patron-hint = Everything recorded about this patron, newest first. Opening this page is recorded as an opening of the record.
+trail-summary = { $total ->
+    [one] 1 entry
+   *[other] { $total } entries
+}, page { $page } of { $pages }, newest first.
+trail-pages = Pages of the History
+trail-no-account = no staff account (OPAC, API or automatic run)
+trail-blank = (blank)
+trail-change = { $part }: { $was } → { $became }
+trail-change-unshown = { $part } changed
+trail-additional-fields = Additional fields
+trail-patron-gone = This patron's History is not shown.
+trail-patron-gone-value = Patron number { $patron } was anonymized or does not exist.
+trail-patron-gone-source = An anonymized patron's History would be a reading history without consent, so no screen shows it (data protection).
+trail-patron-gone-next = Search for the patron again under Patrons.
+trail-patrons-add = Enrolled
+trail-patrons-update = Record changed:
+trail-patrons-update-whole = Record changed (no earlier record in the History to compare with)
+trail-patrons-view = Record opened
+trail-patrons-reveal-cpf = ID number shown
+trail-patrons-anonymize = Anonymized
+trail-patrons-export = Data exported
+trail-patrons-set-password = Password changed
+trail-patrons-set-reading-history = Reading history { $state ->
+    [on] kept
+   *[off] not kept
+}
+trail-patrons-set-due-notices = Due-date notices changed
+trail-patrons-set-auto-renew = Automatic renewal { $state ->
+    [on] turned on
+   *[off] turned off
+}
+trail-patrons-set-guarantor-view = What guarantors see changed
+trail-patrons-set-guarantors = Guarantors changed
+trail-patrons-self-register = Registered on the OPAC
+trail-patrons-confirm-registration = Registration on the OPAC confirmed
+trail-patrons-start-password-recovery = Password recovery started
+trail-patrons-recover-password = Password chosen through recovery
+trail-patrons-withdraw-password-recovery = Password recovery withdrawn
+trail-patrons-renew-enrolment = Enrolment renewed
+trail-patrons-replace-card = Card replaced
+trail-patrons-merge = Merged with another record
+trail-patrons-ask-details = Change of details requested
+trail-patrons-approve-details = Change of details approved
+trail-patrons-deny-details = Change of details denied
+trail-circ-checkout = Lent { $barcode }
+trail-circ-checkin = Returned { $barcode }
+trail-circ-renew = Renewed { $barcode }
+trail-circ-pay = Payment taken
+trail-circ-void = Credit voided
+trail-circ-place-hold = Hold placed on { $barcode }
+trail-circ-cancel-hold = Hold cancelled
+trail-circ-suspend-hold = Hold suspended or resumed
+trail-circ-lift-restriction = Restriction lifted
+trail-serial-alerts-change = New-issue alerts changed
 holds-suspended = Suspended, place { $position } in the queue
 holds-suspended-until = Suspended until { $date }, place { $position } in the queue
 holds-suspend = Suspend

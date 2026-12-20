@@ -345,3 +345,39 @@ fn migration_216_backfills_from_the_log_what_the_store_links_live() {
     drop(ElzevirStore::open(&path, &StoreConfig::default(), ElzevirHandler).unwrap());
     assert_eq!(links_after(&path, before), backfilled);
 }
+
+/// The trail reads a page at a time with its total, and finds the newest command of a
+/// kind before a place in the log, past the page (docs/specs/catalog/history.md, section 5).
+#[test]
+fn the_trail_reads_pages_and_the_latest_command_before_one() {
+    use elzevir_app::trail::TrailReader;
+    let dir = tempfile::tempdir().unwrap();
+    let Desk { store, patron, .. } = desk(&dir);
+    for command in named_by_id(patron) {
+        submit(&store, command);
+    }
+    let all = store.trail(AuditEntity::Patron, patron.0, 0, 100).unwrap();
+    assert_eq!(all.total, all.entries.len());
+    assert_eq!(all.entries.first().unwrap().kind, "patrons.export");
+    assert_eq!(all.entries.last().unwrap().kind, "patrons.add");
+    let page = store.trail(AuditEntity::Patron, patron.0, 1, 2).unwrap();
+    assert_eq!((page.total, page.entries.len()), (all.total, 2));
+    assert_eq!(page.entries, all.entries[1..3]);
+    let newest = all.entries.first().unwrap().seq;
+    let added = store
+        .latest_before(
+            AuditEntity::Patron,
+            patron.0,
+            newest,
+            &["patrons.add", "patrons.update"],
+        )
+        .unwrap()
+        .unwrap();
+    assert_eq!(added.kind, "patrons.add");
+    assert!(
+        store
+            .latest_before(AuditEntity::Patron, patron.0, added.seq, &["patrons.add"])
+            .unwrap()
+            .is_none()
+    );
+}
