@@ -1,0 +1,499 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//! The choice registry, `data/elzevir/policy-choices.json` (ADR 0021, item 6; evolution
+//! roadmap item W1-8a): read and validated here, generated into `elzevir-data` by `codegen`.
+//!
+//! Validation refuses what would make the registry lie: a key twice, a type or value it does
+//! not know, a Koha origin that is not a preference of the pinned inventory, a default other
+//! than Koha's, an exception by level before roadmap item `R-03` turns exceptions on, and a
+//! Fluent ID that either language lacks.
+
+use std::collections::BTreeSet;
+use std::fmt::Write as _;
+
+use serde_json::Value;
+
+/// The committed registry.
+pub(crate) const JSON: &str = "data/elzevir/policy-choices.json";
+
+/// The domains that have a settings row (ADR 0021, item 4). Later groups add theirs.
+const DOMAINS: [(&str, &str); 1] = [("circulation", "Circulation")];
+
+/// Moments of application, by their registry name.
+const MOMENTS: [(&str, &str); 1] = [("next_operations", "NextOperations")];
+
+/// Sensitivities, by their registry name.
+const SENSITIVITIES: [(&str, &str); 3] = [
+    ("ordinary", "Ordinary"),
+    ("money", "Money"),
+    ("patron_block", "PatronBlock"),
+];
+
+/// Channels, by their registry name, in the order the generated lists keep.
+const CHANNELS: [(&str, &str); 5] = [
+    ("desk", "Desk"),
+    ("opac", "Opac"),
+    ("api", "Api"),
+    ("sip2", "Sip2"),
+    ("periodic_run", "PeriodicRun"),
+];
+
+/// One validated choice.
+pub(crate) struct Choice {
+    key: String,
+    variant: String,
+    domain: &'static str,
+    column: String,
+    value: String,
+    koha_origin: Vec<String>,
+    effect: String,
+    moment: &'static str,
+    fluent: [String; 3],
+    permission: String,
+    sensitivity: &'static str,
+    consumers: Vec<&'static str>,
+}
+
+impl Choice {
+    /// The Fluent IDs the choice names: group, question and search words.
+    pub(crate) fn fluent_keys(&self) -> impl Iterator<Item = &str> {
+        self.fluent.iter().map(String::as_str)
+    }
+}
+
+fn text<'a>(value: &'a Value, name: &str, at: &str) -> Result<&'a str, String> {
+    value
+        .get(name)
+        .and_then(Value::as_str)
+        .filter(|text| !text.is_empty())
+        .ok_or_else(|| format!("{JSON}: {at}: `{name}` is missing or empty"))
+}
+
+fn named(
+    value: &Value,
+    name: &str,
+    at: &str,
+    allowed: &[(&str, &'static str)],
+) -> Result<&'static str, String> {
+    let found = text(value, name, at)?;
+    lookup(found, name, at, allowed)
+}
+
+fn lookup(
+    found: &str,
+    name: &str,
+    at: &str,
+    allowed: &[(&str, &'static str)],
+) -> Result<&'static str, String> {
+    allowed
+        .iter()
+        .find(|(registry, _)| *registry == found)
+        .map(|(_, variant)| *variant)
+        .ok_or_else(|| {
+            let names: Vec<&str> = allowed.iter().map(|(registry, _)| *registry).collect();
+            format!("{JSON}: {at}: `{name}` is {found:?}, expected one of {names:?}")
+        })
+}
+
+fn snake_case(text: &str) -> bool {
+    text.chars().next().is_some_and(|c| c.is_ascii_lowercase())
+        && text
+            .chars()
+            .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '_')
+}
+
+/// `domain.group.name`, each part in `snake_case`, the domain one with a settings row.
+fn key_parts<'a>(key: &'a str, at: &str) -> Result<(&'static str, &'a str), String> {
+    let parts: Vec<&str> = key.split('.').collect();
+    let [domain, group, column] = parts.as_slice() else {
+        return Err(format!(
+            "{JSON}: {at}: key {key:?} is not `domain.group.name`"
+        ));
+    };
+    if ![domain, group, column].iter().all(|part| snake_case(part)) {
+        return Err(format!("{JSON}: {at}: key {key:?} is not in snake_case"));
+    }
+    Ok((lookup(domain, "key", at, &DOMAINS)?, column))
+}
+
+/// A roadmap item, such as `W2-20` or `R-03`.
+fn roadmap_item(text: &str) -> bool {
+    text.split_once('-').is_some_and(|(wave, number)| {
+        wave.chars().next().is_some_and(|c| c.is_ascii_uppercase())
+            && wave.chars().all(|c| c.is_ascii_alphanumeric())
+            && !number.is_empty()
+            && number.chars().all(|c| c.is_ascii_alphanumeric())
+    })
+}
+
+/// The effect, as the Rust expression of an `elzevir_data::policy_choice::ChoiceEffect`.
+fn effect(value: &Value, at: &str) -> Result<String, String> {
+    let item = |variant: &str, item: &Value| match item.as_str() {
+        Some(item) if roadmap_item(item) => Ok(format!("ChoiceEffect::{variant}({item:?})")),
+        _ => Err(format!(
+            "{JSON}: {at}: a choice without effect names the roadmap item that gives it one"
+        )),
+    };
+    match value.get("effect") {
+        Some(Value::String(effect)) if effect == "decides" => {
+            Ok("ChoiceEffect::Decides".to_owned())
+        }
+        Some(Value::String(effect)) if effect == "annotation" => {
+            Ok("ChoiceEffect::Note".to_owned())
+        }
+        Some(Value::Object(object)) if object.len() == 1 => match object.iter().next() {
+            Some((name, roadmap)) if name == "stored_without_effect" => {
+                item("StoredWithoutEffect", roadmap)
+            }
+            Some((name, roadmap)) if name == "hidden" => item("Hidden", roadmap),
+            _ => Err(format!("{JSON}: {at}: unknown `effect`")),
+        },
+        _ => Err(format!(
+            "{JSON}: {at}: `effect` is \"decides\", \"annotation\", \
+             {{\"stored_without_effect\": item}} or {{\"hidden\": item}}"
+        )),
+    }
+}
+
+/// The type and Koha default, as the Rust expression of a `ChoiceType`, checked against the
+/// default of every Koha origin.
+fn value_type(value: &Value, at: &str, koha_defaults: &[&str]) -> Result<String, String> {
+    match text(value, "type", at)? {
+        "boolean" => {
+            let default = value
+                .get("koha_default")
+                .and_then(Value::as_bool)
+                .ok_or_else(|| format!("{JSON}: {at}: a boolean needs a boolean `koha_default`"))?;
+            let koha = if default { "1" } else { "0" };
+            if let Some(other) = koha_defaults.iter().find(|found| **found != koha) {
+                return Err(format!(
+                    "{JSON}: {at}: `koha_default` is {default}, but Koha installs {other:?}"
+                ));
+            }
+            Ok(format!("ChoiceType::Boolean {{ koha_default: {default} }}"))
+        }
+        other => Err(format!(
+            "{JSON}: {at}: type {other:?} is not supported yet; add it to ChoiceType first"
+        )),
+    }
+}
+
+fn strings<'a>(value: &'a Value, name: &str, at: &str) -> Result<Vec<&'a str>, String> {
+    value
+        .get(name)
+        .and_then(Value::as_array)
+        .ok_or_else(|| format!("{JSON}: {at}: `{name}` is not a list"))?
+        .iter()
+        .map(|item| {
+            item.as_str()
+                .filter(|item| !item.is_empty())
+                .ok_or_else(|| format!("{JSON}: {at}: `{name}` holds a non-text item"))
+        })
+        .collect()
+}
+
+/// The defaults of the Koha preferences named, refusing a name the inventory lacks.
+fn koha_defaults<'a>(
+    names: &[&str],
+    inventory: &'a Value,
+    at: &str,
+) -> Result<Vec<&'a str>, String> {
+    let preferences = inventory
+        .get("sysprefs")
+        .and_then(Value::as_array)
+        .ok_or("the Koha preference inventory has no sysprefs array")?;
+    names
+        .iter()
+        .map(|name| {
+            preferences
+                .iter()
+                .find(|preference| preference.get("name").and_then(Value::as_str) == Some(name))
+                .and_then(|preference| preference.get("default").and_then(Value::as_str))
+                .ok_or_else(|| {
+                    format!("{JSON}: {at}: {name:?} is not a preference of the Koha inventory")
+                })
+        })
+        .collect()
+}
+
+fn choice(value: &Value, index: usize, inventory: &Value) -> Result<Choice, String> {
+    let at = format!("choices[{index}]");
+    let key = text(value, "key", &at)?;
+    let (domain, column) = key_parts(key, &at)?;
+    let origin = strings(value, "koha_origin", &at)?;
+    if origin.is_empty() {
+        return Err(format!(
+            "{JSON}: {at}: `koha_origin` names at least one Koha preference"
+        ));
+    }
+    let defaults = koha_defaults(&origin, inventory, &at)?;
+    // The exception by level is designed and off until R-03 (ADR 0021, item 5).
+    if !strings(value, "exceptions", &at)?.is_empty() {
+        return Err(format!(
+            "{JSON}: {at}: exceptions by level stay off until roadmap item R-03"
+        ));
+    }
+    let permission = text(value, "permission", &at)?;
+    if !snake_case(permission) {
+        return Err(format!(
+            "{JSON}: {at}: `permission` is a permission's snake_case name"
+        ));
+    }
+    let mut consumers = strings(value, "consumers", &at)?
+        .into_iter()
+        .map(|channel| lookup(channel, "consumers", &at, &CHANNELS))
+        .collect::<Result<Vec<_>, _>>()?;
+    let count = consumers.len();
+    consumers.sort_by_key(|variant| CHANNELS.iter().position(|(_, known)| known == variant));
+    consumers.dedup();
+    if consumers.is_empty() || consumers.len() != count {
+        return Err(format!(
+            "{JSON}: {at}: `consumers` names each channel once, at least one"
+        ));
+    }
+    Ok(Choice {
+        key: key.to_owned(),
+        variant: crate::codegen::camel_case(column),
+        domain,
+        column: column.to_owned(),
+        value: value_type(value, &at, &defaults)?,
+        koha_origin: origin.into_iter().map(str::to_owned).collect(),
+        effect: effect(value, &at)?,
+        moment: named(value, "moment", &at, &MOMENTS)?,
+        fluent: [
+            text(value, "group", &at)?.to_owned(),
+            text(value, "question", &at)?.to_owned(),
+            text(value, "search_words", &at)?.to_owned(),
+        ],
+        permission: permission.to_owned(),
+        sensitivity: named(value, "sensitivity", &at, &SENSITIVITIES)?,
+        consumers,
+    })
+}
+
+/// Reads and validates the registry; the choices come back sorted by key.
+pub(crate) fn read(json: &Value, inventory: &Value) -> Result<Vec<Choice>, String> {
+    let mut choices = json
+        .get("choices")
+        .and_then(Value::as_array)
+        .ok_or_else(|| format!("{JSON}: `choices` is missing"))?
+        .iter()
+        .enumerate()
+        .map(|(index, value)| choice(value, index, inventory))
+        .collect::<Result<Vec<_>, _>>()?;
+    choices.sort_by(|a, b| a.key.cmp(&b.key));
+    let mut seen = BTreeSet::new();
+    for choice in &choices {
+        // Two keys of different domains may end alike, but the Rust variant must be unique.
+        if !seen.insert(choice.variant.as_str()) {
+            return Err(format!(
+                "{JSON}: two choices end in `{}`; a choice's last part is unique",
+                choice.column
+            ));
+        }
+    }
+    Ok(choices)
+}
+
+/// Refuses a Fluent ID of the registry that a language file lacks.
+pub(crate) fn check_fluent(choices: &[Choice], files: &[(&str, String)]) -> Result<(), String> {
+    let mut errors = Vec::new();
+    for (path, source) in files {
+        let keys = crate::entries::fluent_keys(source);
+        for key in choices.iter().flat_map(Choice::fluent_keys) {
+            if !keys.contains(key) {
+                errors.push(format!("{path}: no message {key:?} for {JSON}"));
+            }
+        }
+    }
+    if errors.is_empty() {
+        Ok(())
+    } else {
+        Err(errors.join("\n"))
+    }
+}
+
+/// The generated `policy_choices.rs`.
+pub(crate) fn generate(choices: &[Choice], header: &str) -> Result<String, String> {
+    let error = |e: std::fmt::Error| e.to_string();
+    let mut out = header.to_owned();
+    write!(
+        out,
+        "//! The choice registry (ADR 0021, item 6), from `{JSON}`.\n\n\
+         use crate::RuleScope;\n\
+         use crate::policy_choice::{{\n\
+             Channel, ChoiceDomain, ChoiceEffect, ChoiceInfo, ChoiceType, Moment, Sensitivity,\n\
+         }};\n\n\
+         /// A policy choice, one per entry of the registry.\n\
+         #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]\n\
+         pub enum ChoiceKey {{\n"
+    )
+    .map_err(error)?;
+    for choice in choices {
+        writeln!(out, "    /// `{}`.\n    {},", choice.key, choice.variant).map_err(error)?;
+    }
+    write!(
+        out,
+        "}}\n\n\
+         /// No choice allows an exception by level before roadmap item R-03.\n\
+         const NO_EXCEPTION: &[RuleScope] = &[];\n\n\
+         impl ChoiceKey {{\n\
+         /// Every choice, sorted by key.\n\
+         pub const ALL: [Self; {}] = [\n",
+        choices.len()
+    )
+    .map_err(error)?;
+    for choice in choices {
+        writeln!(out, "Self::{},", choice.variant).map_err(error)?;
+    }
+    out.push_str(
+        "];\n\n\
+         /// What the registry declares about this choice.\n\
+         #[must_use]\n\
+         pub const fn info(self) -> &'static ChoiceInfo {\n\
+         match self {\n",
+    );
+    for choice in choices {
+        let consumers = choice
+            .consumers
+            .iter()
+            .map(|channel| format!("Channel::{channel}"))
+            .collect::<Vec<_>>()
+            .join(", ");
+        let [group, question, search_words] = &choice.fluent;
+        writeln!(
+            out,
+            "Self::{} => &ChoiceInfo {{ key: {:?}, domain: ChoiceDomain::{}, column: {:?}, \
+             value: {}, exceptions: NO_EXCEPTION, koha_origin: &{:?}, effect: {}, \
+             moment: Moment::{}, group: {group:?}, question: {question:?}, \
+             search_words: {search_words:?}, permission: {:?}, \
+             sensitivity: Sensitivity::{}, consumers: &[{consumers}] }},",
+            choice.variant,
+            choice.key,
+            choice.domain,
+            choice.column,
+            choice.value,
+            choice.koha_origin,
+            choice.effect,
+            choice.moment,
+            choice.permission,
+            choice.sensitivity,
+        )
+        .map_err(error)?;
+    }
+    out.push_str(
+        "}\n}\n\n\
+         /// Looks a choice up by its stable key.\n\
+         #[must_use]\n\
+         pub fn from_key(key: &str) -> Option<Self> {\n\
+         match key {\n",
+    );
+    for choice in choices {
+        writeln!(out, "{:?} => Some(Self::{}),", choice.key, choice.variant).map_err(error)?;
+    }
+    out.push_str("_ => None,\n}\n}\n}\n");
+    Ok(out)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    fn inventory() -> Value {
+        json!({ "sysprefs": [
+            { "name": "ReturnBeforeExpiry", "default": "0" },
+            { "name": "AllowFineOverride", "default": "0" }
+        ] })
+    }
+
+    fn entry() -> Value {
+        json!({
+            "key": "circulation.due_date.return_before_expiry",
+            "type": "boolean",
+            "koha_default": false,
+            "exceptions": [],
+            "koha_origin": ["ReturnBeforeExpiry"],
+            "effect": "decides",
+            "moment": "next_operations",
+            "group": "g",
+            "question": "q",
+            "search_words": "s",
+            "permission": "administration",
+            "sensitivity": "ordinary",
+            "consumers": ["sip2", "desk"]
+        })
+    }
+
+    fn refusal(change: impl FnOnce(&mut Value)) -> String {
+        let mut value = entry();
+        change(&mut value);
+        match read(&json!({ "choices": [value] }), &inventory()) {
+            Ok(_) => panic!("accepted"),
+            Err(error) => error,
+        }
+    }
+
+    #[test]
+    fn a_valid_entry_generates_its_variant_and_ordered_channels() {
+        let choices = read(&json!({ "choices": [entry()] }), &inventory()).unwrap();
+        let source = generate(&choices, "").unwrap();
+        assert!(source.contains("ReturnBeforeExpiry,"));
+        assert!(source.contains("consumers: &[Channel::Desk, Channel::Sip2]"));
+        assert!(source.contains("ChoiceType::Boolean { koha_default: false }"));
+    }
+
+    #[test]
+    fn refuses_what_would_make_the_registry_lie() {
+        assert!(
+            refusal(|v| v["key"] = json!("circulation.return_before_expiry"))
+                .contains("domain.group.name")
+        );
+        assert!(refusal(|v| v["key"] = json!("opac.due_date.x")).contains("expected one of"));
+        assert!(
+            refusal(|v| v["koha_origin"] = json!(["NoSuchPreference"]))
+                .contains("not a preference")
+        );
+        assert!(refusal(|v| v["koha_origin"] = json!([])).contains("at least one"));
+        assert!(refusal(|v| v["koha_default"] = json!(true)).contains("Koha installs"));
+        assert!(refusal(|v| v["type"] = json!("money")).contains("not supported yet"));
+        assert!(refusal(|v| v["exceptions"] = json!(["branch"])).contains("R-03"));
+        assert!(refusal(|v| v["effect"] = json!({ "hidden": "later" })).contains("roadmap item"));
+        assert!(refusal(|v| v["consumers"] = json!(["desk", "desk"])).contains("once"));
+        assert!(refusal(|v| v["consumers"] = json!([])).contains("once"));
+        assert!(refusal(|v| v["permission"] = json!("Administration")).contains("snake_case"));
+        assert!(refusal(|v| v["moment"] = json!("now")).contains("expected one of"));
+    }
+
+    #[test]
+    fn effects_without_effect_name_their_roadmap_item() {
+        let mut value = entry();
+        value["effect"] = json!({ "stored_without_effect": "W2-20" });
+        let choices = read(&json!({ "choices": [value] }), &inventory()).unwrap();
+        assert!(
+            generate(&choices, "")
+                .unwrap()
+                .contains("ChoiceEffect::StoredWithoutEffect(\"W2-20\")")
+        );
+    }
+
+    #[test]
+    fn a_column_name_is_unique() {
+        let mut other = entry();
+        other["key"] = json!("circulation.renewal.return_before_expiry");
+        let error = read(&json!({ "choices": [entry(), other] }), &inventory())
+            .err()
+            .unwrap();
+        assert!(error.contains("unique"));
+    }
+
+    #[test]
+    fn a_missing_fluent_message_is_refused() {
+        let choices = read(&json!({ "choices": [entry()] }), &inventory()).unwrap();
+        let files = [("en.ftl", "g = G\nq = Q\n".to_owned())];
+        assert!(
+            check_fluent(&choices, &files)
+                .unwrap_err()
+                .contains("no message \"s\"")
+        );
+    }
+}

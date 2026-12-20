@@ -1777,6 +1777,10 @@ koha-switch-left-unknown-item-type = Not brought: Elzevir has no circulation pol
 rules-error-unknown-branch = That branch no longer exists.
 rules-error-unknown-category = That patron category no longer exists.
 rules-error-unknown-policy = That circulation policy no longer exists.
+# Policy choices (ADR 0021): the registry data/elzevir/policy-choices.json names these.
+choice-group-loans-and-due-dates = Loans and due dates
+choice-return-before-expiry = Should a due date stop at the end of the patron's enrolment?
+choice-return-before-expiry-search = due date, enrolment, expiry, end of enrolment, membership, ReturnBeforeExpiry
 notices-error-levels = Each notice level appears once, after at least one day and after the level before it.
 notices-title = Notices
 notices-intro = Overdue notices go out once a day, on the day a loan is exactly as many days late as a level says. A branch with no rule of its own uses the rules of any branch.

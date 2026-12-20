@@ -1,0 +1,210 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//! The types of the choice registry (ADR 0021, item 6;
+//! docs/specs/operations/policy-choices.md).
+//!
+//! A policy choice is a value that changes the result of an operation and that the library,
+//! not the server operator, decides. The registry, `data/elzevir/policy-choices.json`,
+//! declares each one; `cargo xtask codegen` turns it into [`ChoiceKey`] and its
+//! [`ChoiceInfo`]. These types are written by hand; the table is generated.
+
+use crate::RuleScope;
+pub use crate::generated::policy_choices::ChoiceKey;
+
+/// What a stored value does in this version, for circulation rules and policy choices
+/// alike (decision D3 of the v7.5 audit: values are kept whatever the effect).
+///
+/// `P` says why a value has no effect yet and `M` names the module a hidden value belongs
+/// to: circulation rules use their own reasons, policy choices name the roadmap item.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum DeclaredEffect<P, M> {
+    /// The value changes the result of an operation.
+    Decides,
+    /// Text shown with the value: it decides nothing and promises nothing.
+    Note,
+    /// A legitimate value kept but not applied yet.
+    StoredWithoutEffect(P),
+    /// A value of a module this version does not have: kept, not shown, not editable.
+    Hidden(M),
+}
+
+/// The declared effect of a policy choice. A choice without effect names the roadmap item
+/// that gives it one, or that brings its module, such as `W2-20`.
+pub type ChoiceEffect = DeclaredEffect<&'static str, &'static str>;
+
+/// The domain a choice belongs to, which is the settings row that stores it (ADR 0021,
+/// item 4). Later groups add their domains with their rows.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub enum ChoiceDomain {
+    /// Circulation: the row `circulation_settings`.
+    Circulation,
+}
+
+/// The type of a choice's value, with the value Koha installs.
+///
+/// The type decides the column's `CHECK`, the validation and the screen's control. Every
+/// value the Koha preference accepts has a value of the type (ADR 0021, item 8).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ChoiceType {
+    /// Yes or no; Koha's `YesNo` preferences, stored as `0` and `1`.
+    Boolean {
+        /// The value of a new Koha installation.
+        koha_default: bool,
+    },
+}
+
+/// When a saved value takes effect, for the screen to say.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Moment {
+    /// The next operations; what was already recorded does not change.
+    NextOperations,
+}
+
+/// Whether changing the choice needs a reason and an impact preview (ADR 0021, item 4).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Sensitivity {
+    /// No reason required.
+    Ordinary,
+    /// The choice moves money: a reason and an impact preview are required.
+    Money,
+    /// The choice blocks patrons: a reason and an impact preview are required.
+    PatronBlock,
+}
+
+/// A channel through which an operation reaches the library's policy (ADR 0021, item 1).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub enum Channel {
+    /// The staff desk.
+    Desk,
+    /// The patron's account in the OPAC.
+    Opac,
+    /// The REST API at `/api/v1`.
+    Api,
+    /// SIP2 terminals: self-check and automated returns.
+    Sip2,
+    /// The periodic run: automatic renewal, fines and notices.
+    PeriodicRun,
+}
+
+/// Everything the registry declares about one choice.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ChoiceInfo {
+    /// The stable key, `domain.group.name`, used in code, audit entries and migration.
+    pub key: &'static str,
+    /// The domain, which is the settings row that stores the choice.
+    pub domain: ChoiceDomain,
+    /// The column of that row, which is the key's last part.
+    pub column: &'static str,
+    /// The type of the value, with Koha's default.
+    pub value: ChoiceType,
+    /// The levels allowed an exception (branch, patron category). Empty for every choice
+    /// until roadmap item `R-03` turns exceptions on (ADR 0021, item 5).
+    pub exceptions: &'static [RuleScope],
+    /// The Koha preferences the choice comes from.
+    pub koha_origin: &'static [&'static str],
+    /// What the value does in this version.
+    pub effect: ChoiceEffect,
+    /// When a saved value takes effect.
+    pub moment: Moment,
+    /// Fluent ID of the group the screen shows the choice in.
+    pub group: &'static str,
+    /// Fluent ID of the question the choice answers.
+    pub question: &'static str,
+    /// Fluent ID of the words that find the choice in the task search.
+    pub search_words: &'static str,
+    /// The staff permission that may change it, as the permission's `snake_case` name.
+    pub permission: &'static str,
+    /// Whether a change needs a reason and an impact preview.
+    pub sensitivity: Sensitivity,
+    /// The channels whose operations the value decides.
+    pub consumers: &'static [Channel],
+}
+
+impl ChoiceKey {
+    /// The stable key, such as `circulation.due_date.return_before_expiry`.
+    #[must_use]
+    pub const fn key(self) -> &'static str {
+        self.info().key
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn every_key_round_trips_and_names_its_column() {
+        for choice in ChoiceKey::ALL {
+            assert_eq!(ChoiceKey::from_key(choice.key()), Some(choice));
+            assert!(
+                choice
+                    .key()
+                    .ends_with(&format!(".{}", choice.info().column))
+            );
+        }
+        assert_eq!(ChoiceKey::from_key("circulation.due_date"), None);
+        assert_eq!(ChoiceKey::from_key(""), None);
+    }
+
+    #[test]
+    fn keys_are_unique_and_sorted() {
+        let keys: Vec<_> = ChoiceKey::ALL.iter().map(|choice| choice.key()).collect();
+        let mut sorted = keys.clone();
+        sorted.sort_unstable();
+        sorted.dedup();
+        assert_eq!(keys, sorted);
+    }
+
+    /// Every Koha origin is a preference of the pinned inventory, and the registry's
+    /// default is the value a new Koha installation has.
+    #[test]
+    fn origins_are_koha_preferences_with_the_same_default() {
+        for choice in ChoiceKey::ALL {
+            assert!(!choice.info().koha_origin.is_empty(), "{}", choice.key());
+            for name in choice.info().koha_origin {
+                let preference = crate::koha_syspref(name).unwrap();
+                match choice.info().value {
+                    ChoiceType::Boolean { koha_default } => assert_eq!(
+                        preference.default,
+                        if koha_default { "1" } else { "0" },
+                        "{}",
+                        choice.key()
+                    ),
+                }
+            }
+        }
+    }
+
+    /// The exception by level is designed and off (ADR 0021, item 5; decision F-03).
+    #[test]
+    fn no_choice_allows_an_exception_before_r_03() {
+        for choice in ChoiceKey::ALL {
+            assert!(choice.info().exceptions.is_empty(), "{}", choice.key());
+        }
+    }
+
+    #[test]
+    fn return_before_expiry_is_declared_as_decision_d1_says() {
+        let info = ChoiceKey::ReturnBeforeExpiry.info();
+        assert_eq!(info.key, "circulation.due_date.return_before_expiry");
+        assert_eq!(info.domain, ChoiceDomain::Circulation);
+        assert_eq!(info.column, "return_before_expiry");
+        assert_eq!(
+            info.value,
+            ChoiceType::Boolean {
+                koha_default: false
+            }
+        );
+        assert_eq!(info.koha_origin, ["ReturnBeforeExpiry"]);
+        assert_eq!(info.effect, ChoiceEffect::Decides);
+        assert_eq!(
+            info.consumers,
+            [
+                Channel::Desk,
+                Channel::Opac,
+                Channel::Api,
+                Channel::Sip2,
+                Channel::PeriodicRun
+            ]
+        );
+    }
+}
