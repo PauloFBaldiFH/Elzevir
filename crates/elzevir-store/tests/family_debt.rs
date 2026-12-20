@@ -22,7 +22,7 @@ use elzevir_app::patrons::{
     ReadingHistory,
 };
 use elzevir_domain::catalog::{BranchId, InstanceId, Money};
-use elzevir_domain::checkout::{Confirm, Impossible};
+use elzevir_domain::checkout::{Confirm, Impossible, Owed};
 use elzevir_domain::circulation_rules::RuleScopeKey;
 use elzevir_domain::guarantor::{GuaranteeLimits, GuaranteeRule, Guarantor};
 use elzevir_domain::patron::{Enrolment, PatronCategoryId, PatronId};
@@ -255,6 +255,14 @@ impl Library {
     }
 }
 
+/// A debt as the refusal carries it: the amount, and the limit it passed if one.
+fn owed(cents: i64, limit: Option<i64>) -> Owed {
+    Owed {
+        owed: Money(cents),
+        limit: limit.map(Money),
+    }
+}
+
 #[test]
 fn the_family_debt_blocks_or_asks_at_checkout() {
     let library = Library::open();
@@ -301,7 +309,7 @@ fn the_family_debt_blocks_or_asks_at_checkout() {
     assert_eq!(
         library.lend(mother, "0001"),
         Err(CheckoutRefusal::Impossible(vec![
-            Impossible::GuaranteesDebt(Money(700))
+            Impossible::GuaranteesDebt(owed(700, Some(500)))
         ]))
     );
     // The father's guarantee owes 4.00 and the family 9.00, under the limits: every
@@ -309,9 +317,9 @@ fn the_family_debt_blocks_or_asks_at_checkout() {
     assert_eq!(
         library.lend(father, "0001"),
         Err(CheckoutRefusal::NeedsConfirmation(vec![
-            Confirm::GuaranteesDebt(Money(400)),
-            Confirm::FamilyDebt(Money(900)),
-            Confirm::Debt(Money(200)),
+            Confirm::GuaranteesDebt(owed(400, None)),
+            Confirm::FamilyDebt(owed(900, None)),
+            Confirm::Debt(owed(200, None)),
         ]))
     );
     // The second child's family is the mother and her guarantees, without the father:
@@ -319,7 +327,7 @@ fn the_family_debt_blocks_or_asks_at_checkout() {
     assert_eq!(
         library.lend(second, "0001"),
         Err(CheckoutRefusal::Impossible(vec![Impossible::FamilyDebt(
-            Money(700)
+            owed(700, Some(600))
         )]))
     );
     // A patron without guarantors or guarantees has no family debt.

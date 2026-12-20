@@ -87,7 +87,14 @@ pub enum RenewalRefusal {
     OnSite,
     /// No more renewals are allowed (Koha: `too_many`).
     #[error("no more renewals are allowed")]
-    TooMany,
+    TooMany {
+        /// The renewals already made.
+        renewals: u32,
+        /// The `renewalsallowed` rule that decided, with its scope; `None` when no rule
+        /// covers the loan, which allows none (docs/specs/circulation/renewal.md, item 8).
+        /// Boxed so that the refusal stays small in every result that carries it.
+        rule: Option<Box<CirculationRule>>,
+    },
     /// An overdue loan blocks it (Koha: `overdue`).
     #[error("an overdue loan blocks the renewal")]
     Overdue,
@@ -96,6 +103,8 @@ pub enum RenewalRefusal {
     TooMuchOwing {
         /// The balance.
         owed: Money,
+        /// The limit it passed (`FineNoRenewals`).
+        limit: Money,
     },
     /// Someone else is waiting for the Item (Koha: `on_reserve`); not overridden.
     #[error("the item is on hold")]
@@ -105,6 +114,8 @@ pub enum RenewalRefusal {
     TooSoon {
         /// The soonest the loan may be renewed.
         soonest: Zoned,
+        /// The `norenewalbefore` rule that set it, with its scope; boxed like `TooMany`'s.
+        rule: Box<CirculationRule>,
     },
 }
 
@@ -145,11 +156,14 @@ pub fn can_renew(
     if override_limit {
         return Ok(());
     }
-    let value = |kind| effective_rule(facts.rules, kind, &facts.at).map(|rule| rule.value.as_str());
-    if let Some(soonest) = soonest(facts, *settings, value(RuleKind::Norenewalbefore))
+    if let Some(rule) = effective_rule(facts.rules, RuleKind::Norenewalbefore, &facts.at)
+        && let Some(soonest) = soonest(facts, *settings, Some(rule.value.as_str()))
         && soonest > facts.now
     {
-        return Err(RenewalRefusal::TooSoon { soonest });
+        return Err(RenewalRefusal::TooSoon {
+            soonest,
+            rule: Box::new(rule.clone()),
+        });
     }
     Ok(())
 }
@@ -159,8 +173,12 @@ pub(crate) fn limits(
     facts: &RenewalFacts<'_>,
     settings: &RenewalSettings,
 ) -> Result<(), RenewalRefusal> {
-    if u64::from(facts.renewals) >= renewals_allowed(facts.rules, &facts.at) {
-        return Err(RenewalRefusal::TooMany);
+    let rule = effective_rule(facts.rules, RuleKind::Renewalsallowed, &facts.at);
+    if u64::from(facts.renewals) >= rule.map_or(0, |rule| perl_number_ceiling(&rule.value)) {
+        return Err(RenewalRefusal::TooMany {
+            renewals: facts.renewals,
+            rule: rule.cloned().map(Box::new),
+        });
     }
     let this_overdue = facts.due < facts.now;
     let blocked = match settings.overdues {
@@ -171,12 +189,13 @@ pub(crate) fn limits(
     if blocked {
         return Err(RenewalRefusal::Overdue);
     }
-    if settings
+    if let Some(limit) = settings
         .fine_limit
-        .is_some_and(|limit| facts.balance.0 > limit.0)
+        .filter(|limit| facts.balance.0 > limit.0)
     {
         return Err(RenewalRefusal::TooMuchOwing {
             owed: facts.balance,
+            limit,
         });
     }
     Ok(())
@@ -250,10 +269,23 @@ mod tests {
 
     #[test]
     fn renewals_are_counted_against_the_rule() {
-        assert_eq!(check(&facts(&[])), Err(RenewalRefusal::TooMany));
+        // With no rule, the refusal says so: none is allowed.
+        assert_eq!(
+            check(&facts(&[])),
+            Err(RenewalRefusal::TooMany {
+                renewals: 0,
+                rule: None
+            })
+        );
         for none in ["", "0", "many"] {
             let rules = [rule(RuleKind::Renewalsallowed, none)];
-            assert_eq!(check(&facts(&rules)), Err(RenewalRefusal::TooMany));
+            assert_eq!(
+                check(&facts(&rules)),
+                Err(RenewalRefusal::TooMany {
+                    renewals: 0,
+                    rule: rules.first().cloned().map(Box::new)
+                })
+            );
         }
         let rules = [rule(RuleKind::Renewalsallowed, "2")];
         assert_eq!(check(&facts(&rules)), Ok(()));
@@ -261,7 +293,14 @@ mod tests {
             renewals: 2,
             ..facts(&rules)
         };
-        assert_eq!(check(&used), Err(RenewalRefusal::TooMany));
+        // The refusal carries the rule that decided, with its value and scope.
+        assert_eq!(
+            check(&used),
+            Err(RenewalRefusal::TooMany {
+                renewals: 2,
+                rule: rules.first().cloned().map(Box::new)
+            })
+        );
         assert_eq!(can_renew(&used, &RenewalSettings::default(), true), Ok(()));
         let on_site = RenewalFacts {
             on_site: true,
@@ -311,7 +350,8 @@ mod tests {
         assert_eq!(
             check(&facts(&rules)),
             Err(RenewalRefusal::TooSoon {
-                soonest: on(23, 23)
+                soonest: on(23, 23),
+                rule: Box::new(rule(RuleKind::Norenewalbefore, "3")),
             })
         );
         let by_date = RenewalSettings {
@@ -345,7 +385,8 @@ mod tests {
         assert_eq!(
             check(&owing(10_001)),
             Err(RenewalRefusal::TooMuchOwing {
-                owed: Money(10_001)
+                owed: Money(10_001),
+                limit: DEFAULT_FINE_LIMIT,
             })
         );
         assert_eq!(
@@ -371,7 +412,10 @@ mod tests {
             renewals: 2,
             ..held
         };
-        assert_eq!(check(&used), Err(RenewalRefusal::TooMany));
+        assert!(matches!(
+            check(&used),
+            Err(RenewalRefusal::TooMany { renewals: 2, .. })
+        ));
     }
 
     #[test]

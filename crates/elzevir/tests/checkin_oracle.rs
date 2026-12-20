@@ -233,7 +233,7 @@ fn renew(library: &Library, barcode: &str, at: &str) -> Result<(Zoned, u32), Ren
 fn renewal_error(refusal: &RenewRefusal) -> &'static str {
     match refusal {
         RenewRefusal::Refused(RenewalRefusal::TooSoon { .. }) => "too_soon",
-        RenewRefusal::Refused(RenewalRefusal::TooMany) => "too_many",
+        RenewRefusal::Refused(RenewalRefusal::TooMany { .. }) => "too_many",
         RenewRefusal::Refused(RenewalRefusal::Overdue) => "overdue",
         RenewRefusal::Refused(RenewalRefusal::OnSite) => "onsite_checkout",
         RenewRefusal::Refused(RenewalRefusal::TooMuchOwing { .. }) => "too_much_owing",
@@ -450,6 +450,20 @@ fn credit(
     };
 }
 
+/// The debt of each confirmation asked, `None` for a confirmation of another kind.
+fn debts_asked(refusal: CirculationRefusal) -> Vec<Option<Money>> {
+    let CirculationRefusal::Checkout(CheckoutRefusal::NeedsConfirmation(asked)) = refusal else {
+        panic!("no confirmation asked: {refusal:?}");
+    };
+    asked
+        .iter()
+        .map(|reason| match reason {
+            Confirm::Debt(debt) => Some(debt.owed),
+            _ => None,
+        })
+        .collect()
+}
+
 #[test]
 fn late_returns_are_fined_and_settled_as_the_oracle_did() {
     let path = Path::new(env!("CARGO_MANIFEST_DIR"))
@@ -510,12 +524,7 @@ fn late_returns_are_fined_and_settled_as_the_oracle_did() {
         desk,
         &recording.debt.at,
     );
-    assert_eq!(
-        asked.unwrap_err(),
-        CirculationRefusal::Checkout(CheckoutRefusal::NeedsConfirmation(vec![Confirm::Debt(
-            cents(koha_debt)
-        )]))
-    );
+    assert_eq!(debts_asked(asked.unwrap_err()), [Some(cents(koha_debt))]);
     assert!(
         recording.debt.answer["blockers"]
             .as_object()

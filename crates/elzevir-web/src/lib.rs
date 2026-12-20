@@ -119,6 +119,7 @@ mod label_ranges;
 mod late_orders;
 mod library_list_adding;
 mod library_lists;
+mod loan_refusals;
 mod move_search;
 mod new_record;
 mod new_work;
