@@ -238,20 +238,29 @@ fn terms(text: &str) -> Result<Vec<String>, ClueProblem> {
     if text.chars().any(char::is_control) {
         return Err(ClueProblem::NonLetters);
     }
-    let text = plain(text);
+    // Keep commas as tokens so empty list entries cannot disappear.
+    let text = plain(text).replace(',', " , ");
     let mut words = Vec::new();
-    let mut conjunction = false;
+    let mut pending = None;
     let input: Vec<_> = text.split_whitespace().collect();
     let rest = match input.as_slice() {
         ["a", "story", "about", rest @ ..] | ["uma", "historia", "sobre", rest @ ..] => rest,
         all => all,
     };
     for &word in rest {
+        if word == "," {
+            if words.is_empty() || pending.is_some() {
+                return Err(ClueProblem::NonLetters);
+            }
+            pending = Some(ClueProblem::NonLetters);
+            continue;
+        }
         if matches!(word, "and" | "e") {
-            if conjunction || words.is_empty() {
+            // A conjunction can follow a comma but never another conjunction.
+            if pending == Some(ClueProblem::Conjunction) || words.is_empty() {
                 return Err(ClueProblem::Conjunction);
             }
-            conjunction = true;
+            pending = Some(ClueProblem::Conjunction);
             continue;
         }
         if !word.chars().all(char::is_alphabetic) {
@@ -269,11 +278,11 @@ fn terms(text: &str) -> Result<Vec<String>, ClueProblem> {
         if RESERVED.contains(&word) {
             return Err(ClueProblem::Operator);
         }
-        conjunction = false;
+        pending = None;
         words.push(word.to_owned());
     }
-    if conjunction {
-        return Err(ClueProblem::Conjunction);
+    if let Some(reason) = pending {
+        return Err(reason);
     }
     if words.is_empty() {
         return Err(ClueProblem::Empty);
@@ -530,6 +539,50 @@ mod tests {
         }
         assert!(terms(&format!("{:256}", "sol")).is_ok());
         assert!(terms(&"á".repeat(32)).is_ok());
+    }
+
+    #[test]
+    fn discovery_clues_keep_all_list_words_and_the_original_request() {
+        for text in [
+            "serra,mar,água",
+            "Uma história sobre SERRA, mar e água",
+            "a story about serra , mar, and agua",
+        ] {
+            assert_eq!(terms(text), terms("serra mar agua"));
+            let choices = [choice(1, "Serra de vidro"), choice(2, "Serra azul")];
+            assert_eq!(choices[0].refinement(text, &choices), Some("vidro"));
+        }
+        assert_eq!(terms("serra,serra"), terms("serra serra"));
+        assert_eq!(terms("a,b,c,d,f,g").unwrap().len(), MAX_CLUES);
+        assert_eq!(terms(&format!("{:252},mar", "sol")), terms("sol mar"));
+    }
+
+    #[test]
+    fn discovery_clues_refuse_missing_list_words_and_preserve_diagnostics() {
+        for text in [
+            ",sea",
+            "sea,",
+            "sea, ,wind",
+            "a story about, rain",
+            "sol e, lua",
+            "a,,b",
+        ] {
+            assert_eq!(terms(text), Err(ClueProblem::NonLetters), "{text}");
+        }
+        for (text, reason) in [
+            ("sol,ou,lua", ClueProblem::Alternative),
+            ("sea,not wind", ClueProblem::Operator),
+            ("sea, and", ClueProblem::Conjunction),
+            ("a,b,c,d,f,g,h", ClueProblem::WordCount),
+            ("sea,2001", ClueProblem::NonLetters),
+            ("sea,-wind", ClueProblem::NonLetters),
+            ("sea,wind;rain", ClueProblem::NonLetters),
+            ("sea or wind,,", ClueProblem::Alternative),
+            (&format!("sea,{}", "a".repeat(33)), ClueProblem::WordLength),
+            (&format!("{:253},mar", "sol"), ClueProblem::RequestLength),
+        ] {
+            assert_eq!(terms(text), Err(reason), "{text}");
+        }
     }
 
     #[test]
