@@ -278,6 +278,7 @@ impl HoldRefusal {
 
 /// The library's settings for holds, with Koha's defaults.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct HoldSettings {
     /// `maxoutstanding`: a balance above it blocks holds; `None` does not limit.
     pub max_outstanding: Option<Money>,
@@ -285,12 +286,12 @@ pub struct HoldSettings {
     pub max_reserves: Option<u32>,
 }
 
+/// The Koha defaults, for unit tests; operations take theirs from
+/// [`crate::policy::CirculationPolicy`].
+#[cfg(test)]
 impl Default for HoldSettings {
     fn default() -> Self {
-        Self {
-            max_outstanding: Some(Money(500)),
-            max_reserves: Some(50),
-        }
+        crate::policy::CirculationPolicy::koha_defaults().hold(crate::policy::HoldPlacer::Patron)
     }
 }
 

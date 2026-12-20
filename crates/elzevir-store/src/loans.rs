@@ -6,12 +6,11 @@ use elzevir_app::commands::{WriteOutput, WriteRefusal};
 use elzevir_app::loans::{CheckedOut, CheckoutRefusal, CheckoutRequest, LoanId, checked_barcode};
 use elzevir_domain::catalog::{BranchId, ItemId, PolicyId};
 use elzevir_domain::checkout::{
-    CheckoutFacts, CheckoutSettings, CurrentLoan, HeldFor, ItemFacts, LimitQuery, LoanHolder,
-    check_checkout, loan_rule, too_many,
+    CheckoutFacts, CurrentLoan, HeldFor, ItemFacts, LimitQuery, LoanHolder, check_checkout,
+    loan_rule, too_many,
 };
 use elzevir_domain::circulation::{checkout_due, on_site_due};
 use elzevir_domain::circulation_rules::{CirculationRule, RuleScopeKey};
-use elzevir_domain::due_date::{ConsiderLibraryHours, DueDateContext, LibraryHours};
 use elzevir_domain::hold::{HoldItem, HoldMatch};
 use elzevir_domain::patron::{PatronCategoryId, PatronId};
 use jiff::civil::Date;
@@ -281,7 +280,7 @@ pub(crate) fn checkout(connection: &Connection, request: &CheckoutRequest) -> Ap
             too_many: too_many(&rules, &query, &loans),
             held_for_another: held_for_another(answered, request.patron),
         },
-        &CheckoutSettings::default(),
+        &crate::policy::circulation_policy().checkout(),
     );
     if !check.impossible.is_empty() {
         return Err(refused(CheckoutRefusal::Impossible(check.impossible)));
@@ -304,14 +303,7 @@ pub(crate) fn checkout(connection: &Connection, request: &CheckoutRequest) -> Ap
     } else {
         checkout_due(
             &request.at,
-            &DueDateContext {
-                rule: &rule,
-                calendar: &calendar,
-                hours: &LibraryHours::default(),
-                consider_hours: ConsiderLibraryHours::Ignore,
-                return_before_expiry: false,
-                patron_expiry: Some(expires),
-            },
+            &crate::policy::circulation_policy().due_date(&rule, &calendar, Some(expires)),
         )
     }
     .map_err(|_| refused(CheckoutRefusal::NoDueDate))?;

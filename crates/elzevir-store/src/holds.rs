@@ -11,10 +11,11 @@ use elzevir_app::loans::checked_barcode;
 use elzevir_domain::catalog::{BranchId, InstanceId, ItemId, Money, PolicyId};
 use elzevir_domain::circulation_rules::{CirculationRule, RuleScopeKey};
 use elzevir_domain::hold::{
-    CurrentHold, Found, HoldItem, HoldMatch, HoldPatron, HoldRequestFacts, HoldSettings,
-    HoldTarget, QueueState, QueuedHold, TransferLimit, check_hold, hold_for_item, pickup_days,
+    CurrentHold, Found, HoldItem, HoldMatch, HoldPatron, HoldRequestFacts, HoldTarget, QueueState,
+    QueuedHold, TransferLimit, check_hold, hold_for_item, pickup_days,
 };
 use elzevir_domain::patron::{PatronCategoryId, PatronId};
+use elzevir_domain::policy::HoldPlacer;
 use jiff::civil::Date;
 use rusqlite::types::Type;
 use rusqlite::{Connection, OptionalExtension, params};
@@ -200,16 +201,11 @@ pub(crate) fn place_hold(connection: &Connection, request: &HoldRequest) -> Appl
         limits: &limits,
         today,
     };
-    // Koha's staff desk (`reserve/placerequest.pl`) does not look at the debt; the OPAC and
-    // the REST API do (`Koha::Patron::can_place_holds`).
-    let settings = if request.by_patron {
-        HoldSettings::default()
+    let settings = crate::policy::circulation_policy().hold(if request.by_patron {
+        HoldPlacer::Patron
     } else {
-        HoldSettings {
-            max_outstanding: None,
-            ..HoldSettings::default()
-        }
-    };
+        HoldPlacer::Staff
+    });
     check_hold(&facts, target, request.pickup, &settings)
         .map_err(|refusal| refused(HoldRefused::Rules(refusal)))?;
     let queued: i64 = connection

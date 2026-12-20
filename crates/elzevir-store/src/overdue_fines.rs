@@ -3,11 +3,11 @@
 
 use elzevir_app::circulation_rules::{CirculationOutput, OverduesCharged};
 use elzevir_app::commands::{WriteOutput, WriteRefusal};
-use elzevir_domain::account::{DebtSettings, fine_rule};
+use elzevir_domain::account::fine_rule;
 use elzevir_domain::catalog::{BranchId, Money, PolicyId};
 use elzevir_domain::checkout::loan_rule;
 use elzevir_domain::circulation_rules::{CirculationRule, RuleScopeKey};
-use elzevir_domain::fine::{FineContext, FineSettings, calc_fine};
+use elzevir_domain::fine::{FineContext, calc_fine};
 use elzevir_domain::patron::PatronId;
 use jiff::Zoned;
 use rusqlite::Connection;
@@ -62,7 +62,7 @@ pub(crate) fn update_overdue_fine(
     at: &Zoned,
     moment: FineMoment,
 ) -> rusqlite::Result<Option<Money>> {
-    let settings = FineSettings::default();
+    let settings = crate::policy::circulation_policy().fine();
     if moment == FineMoment::DailyRun
         && !settings.charge_on_closed_days
         && read_calendar(connection, late.holding.0)?.is_closed(at.date())
@@ -85,7 +85,7 @@ pub(crate) fn update_overdue_fine(
         connection,
         &overdue,
         amount,
-        DebtSettings::default().max_fine,
+        crate::policy::circulation_policy().debt().max_fine,
         &at.to_string(),
     )
 }
@@ -100,7 +100,7 @@ pub(crate) fn overdue_fine(
     late: &LateLoan,
     at: &Zoned,
 ) -> rusqlite::Result<Option<Money>> {
-    let settings = FineSettings::default();
+    let settings = crate::policy::circulation_policy().fine();
     let Some((category, _)) = find_patron(connection, late.patron)? else {
         return Ok(None);
     };

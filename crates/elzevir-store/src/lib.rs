@@ -207,6 +207,7 @@ mod patron_retention;
 mod patrons;
 mod pending;
 mod places;
+mod policy;
 mod preview;
 mod readers;
 mod receipts;

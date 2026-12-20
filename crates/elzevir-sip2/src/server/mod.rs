@@ -11,9 +11,9 @@ use std::sync::Arc;
 use elzevir_app::loans::LoanDesk;
 use elzevir_app::patron_account::PatronAccounts;
 use elzevir_app::patrons::PatronDesk;
+use elzevir_app::policy::CirculationPolicies;
 use elzevir_app::self_check::SelfCheck;
 use elzevir_app::staff::{Permission, StaffDirectory, StaffIdentity, log_in};
-use elzevir_domain::account::DebtSettings;
 use elzevir_domain::catalog::BranchId;
 use jiff::Zoned;
 
@@ -64,8 +64,8 @@ pub struct Desk {
     pub loans: Arc<dyn LoanDesk>,
     /// Items, holds and branches as a terminal reads them.
     pub self_check: Arc<dyn SelfCheck>,
-    /// The library's debt settings.
-    pub debt: DebtSettings,
+    /// The circulation policy in force, asked at each request.
+    pub policy: Arc<dyn CirculationPolicies>,
     /// Where a renewal's new period starts (Koha: `ManualRenewalPeriodBase`).
     pub renewal_base: elzevir_domain::circulation::RenewalBase,
     /// A check-in of an Item not on loan records an in-house use
