@@ -508,26 +508,30 @@ pub(crate) fn generate(registry: &Registry, header: &str) -> Result<Vec<(String,
         }
         out.push_str("];\n");
     }
-    write!(
-        out,
-        "\n/// The header's own keys, for the keyboard help (§22 item 6).\n\
-         pub(crate) const KEYS: [KeyEntry; {}] = [\n",
-        registry.keys.len()
-    )
-    .map_err(error)?;
-    for key in &registry.keys {
-        writeln!(
-            out,
-            "    KeyEntry {{ keys: {:?}, label_key: {:?}, allowed: crate::{} }},",
-            key.keys, key.label, key.access
-        )
-        .map_err(error)?;
-    }
-    out.push_str("];\n");
+    write_keys(&mut out, &registry.keys).map_err(error)?;
     Ok(vec![
         ("mod.rs".to_owned(), index),
         ("staff_screens.rs".to_owned(), out),
     ])
+}
+
+/// Writes `KEYS`, the header's own keys, for the keyboard help.
+fn write_keys(out: &mut String, keys: &[Key]) -> std::fmt::Result {
+    write!(
+        out,
+        "\n/// The header's own keys, for the keyboard help (§22 item 6).\n\
+         pub(crate) const KEYS: [KeyEntry; {}] = [\n",
+        keys.len()
+    )?;
+    for key in keys {
+        writeln!(
+            out,
+            "    KeyEntry {{ keys: {:?}, label_key: {:?}, allowed: crate::{} }},",
+            key.keys, key.label, key.access
+        )?;
+    }
+    out.push_str("];\n");
+    Ok(())
 }
 
 #[cfg(test)]
