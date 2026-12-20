@@ -2728,6 +2728,7 @@ checkin-hold-set-aside = Set aside for the hold
 hold-set-aside-waiting = Put it on the hold shelf; it waits until { $date }.
 hold-set-aside-transit = Send it to { $branch } for the hold.
 hold-error-wrong-item = This item cannot fill this hold.
+hold-error-item-on-loan = This item was lent in the meantime, so the hold was not set aside and keeps its place in the queue. The next check-in of the item offers the hold again.
 holds-waiting = Waiting until { $date }
 holds-in-transit = In transit to the pickup branch
 hold-error-unknown-branch = No such pickup branch.

@@ -1,0 +1,62 @@
+{
+ "koha_version": "26.05.06.000",
+ "spec": [
+  "docs/specs/circulation/holds.md"
+ ],
+ "recorder": "tools/holds-recorder/on_loan.py",
+ "patron": {
+  "category": "B",
+  "library": "MAIN"
+ },
+ "pickup": "MAIN",
+ "preferences": {
+  "ReservesControlBranch": "PatronLibrary",
+  "ReservesNeedReturns": "1",
+  "ReservesMaxPickUpDelay": "7",
+  "ExcludeHolidaysFromMaxPickUpDelay": "0",
+  "HoldsAutoFill": "0",
+  "ConfirmFutureHolds": "0",
+  "LocalHoldsPriority": "None",
+  "TrapHoldsOnOrder": "1",
+  "AllowHoldPolicyOverride": "0",
+  "UseBranchTransferLimits": "0"
+ },
+ "item": {
+  "barcode": "1511",
+  "item_type": "BK",
+  "home_library": "MAIN",
+  "holding_library": "MAIN"
+ },
+ "rules": [
+  {
+   "context": {
+    "item_type_id": "*",
+    "library_id": "MAIN",
+    "patron_category_id": "*"
+   },
+   "rules": {
+    "daysmode": "Datedue",
+    "hardduedate": "",
+    "hardduedatecompare": "-1",
+    "holds_per_record": "",
+    "holds_pickup_period": "",
+    "issuelength": "14",
+    "lengthunit": "days",
+    "maxissueqty": "4",
+    "maxonsiteissueqty": "4",
+    "reservesallowed": "3"
+   }
+  }
+ ],
+ "found": true,
+ "lent_confirms": [
+  "RESERVED"
+ ],
+ "at": "2026-12-19T23:14:00+00:00",
+ "refused": true,
+ "status": null,
+ "priority": 1,
+ "item_set": false,
+ "waiting_date": null,
+ "on_loan": true
+}
