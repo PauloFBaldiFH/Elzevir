@@ -74,6 +74,8 @@ pub enum MainEntry<'a> {
     Person(&'a str),
     /// An organization, a meeting or a jurisdiction: its first word.
     Corporate(&'a str),
+    /// Use the complete local filing text, including internal spaces.
+    Filing(&'a str),
     /// No author: the first word of the title, with no mark of the title.
     Title,
 }
@@ -256,6 +258,7 @@ impl AuthorTable {
     ) -> Result<Notation, NotationError> {
         let (key, mark) = match entry {
             MainEntry::Person(name) => (author_key(name), mark),
+            MainEntry::Filing(name) => (name_key(name), mark),
             MainEntry::Corporate(name) => (name_key(first_word(name)), mark),
             MainEntry::Title => (name_key(first_word(filed)), ""),
         };
