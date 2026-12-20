@@ -72,10 +72,9 @@ impl Measure {
 }
 
 struct Summary {
-    operation: ColumnAggregate,
+    inputs: Vec<(usize, ColumnAggregate)>,
     columns: Vec<String>,
     keys: Vec<usize>,
-    distinct: Vec<bool>,
     groups: BTreeMap<Vec<Option<Value>>, Vec<Measure>>,
     remaining: usize,
     matched: usize,
@@ -87,37 +86,41 @@ impl Summary {
         let source = InventorySource::for_version(detail.version).ok_or(PreviewError::Refused)?;
         let count = detail.count.take().ok_or(PreviewError::Refused)?;
         let groups = std::mem::take(&mut detail.group_by);
-        let columns = groups
-            .iter()
-            .map(|f| f.name().to_owned())
-            .chain(detail.columns.iter().map(|&f| count.sql(f)))
-            .collect();
-        let distinct = detail
-            .columns
-            .iter()
-            .map(|&field| count == ColumnAggregate::Distinct && source.row_key() != [field])
-            .collect::<Vec<_>>();
-        let mut keys = Vec::new();
-        for key in groups {
-            let index = detail
+        let pairs = count
+            .measures(&detail.columns)
+            .ok_or(PreviewError::Refused)?;
+        detail.columns.clear();
+        // Each input field is projected once even when several measures or a key use it.
+        let mut index = |field| {
+            detail
                 .columns
                 .iter()
-                .position(|&f| f == key)
+                .position(|&f| f == field)
                 .unwrap_or_else(|| {
-                    detail.columns.push(key);
+                    detail.columns.push(field);
                     detail.columns.len() - 1
-                });
-            keys.push(index);
+                })
+        };
+        let mut columns: Vec<_> = groups.iter().map(|f| f.name().to_owned()).collect();
+        let mut inputs = Vec::new();
+        for (field, op) in pairs {
+            columns.push(op.sql(field));
+            let reduction = if op == ColumnAggregate::Distinct && source.row_key() == [field] {
+                ColumnAggregate::Present
+            } else {
+                op
+            };
+            inputs.push((index(field), reduction));
         }
+        let keys: Vec<_> = groups.into_iter().map(index).collect();
         let mut groups = BTreeMap::new();
         if keys.is_empty() {
-            groups.insert(Vec::new(), vec![Measure::default(); distinct.len()]);
+            groups.insert(Vec::new(), vec![Measure::default(); inputs.len()]);
         }
         Ok(Self {
-            operation: count,
+            inputs,
             columns,
             keys,
-            distinct,
             groups,
             remaining: DISTINCT_LIMIT,
             matched: 0,
@@ -134,20 +137,20 @@ impl Summary {
         let measures = match self.groups.entry(key) {
             std::collections::btree_map::Entry::Occupied(entry) => entry.into_mut(),
             std::collections::btree_map::Entry::Vacant(entry) if !full => {
-                entry.insert(vec![Measure::default(); self.distinct.len()])
+                entry.insert(vec![Measure::default(); self.inputs.len()])
             }
             std::collections::btree_map::Entry::Vacant(_) => return Err(PreviewError::Refused),
         };
-        for (i, (measure, distinct)) in measures.iter_mut().zip(&self.distinct).enumerate() {
+        for (measure, &(i, operation)) in measures.iter_mut().zip(&self.inputs) {
             let Some(item) = value(row.get(i).ok_or(PreviewError::Unavailable)?.as_ref())? else {
                 continue;
             };
             if !matches!(
-                self.operation,
+                operation,
                 ColumnAggregate::Present | ColumnAggregate::Distinct
             ) {
-                measure.observe(self.operation, &item)?;
-            } else if *distinct {
+                measure.observe(operation, &item)?;
+            } else if operation == ColumnAggregate::Distinct {
                 if !measure.seen.insert(item) {
                     continue;
                 }
@@ -171,7 +174,12 @@ impl Summary {
                             Value::Text(s) => Cell::Text(s),
                         })
                     })
-                    .chain(measures.into_iter().map(|m| m.result(self.operation)))
+                    .chain(
+                        measures
+                            .into_iter()
+                            .zip(&self.inputs)
+                            .map(|(m, &(_, op))| m.result(op)),
+                    )
                     .collect()
             })
             .collect();
@@ -215,6 +223,68 @@ mod tests {
     use super::*;
 
     #[test]
+    fn mixed_measures_share_inputs_but_reduce_independently() {
+        let sql = "SELECT hub_id, COUNT(work_id), AVG(item_count), MAX(item_count), COUNT(DISTINCT item_count), COUNT(hub_id)\nFROM work_holdings_v1\nGROUP BY hub_id\nORDER BY hub_id";
+        let blocks = Definition::try_from_sql(sql).unwrap();
+        let mut restored: Definition =
+            serde_json::from_str(&serde_json::to_string(&blocks).unwrap()).unwrap();
+        assert_eq!(restored.sql().unwrap(), sql);
+        let mut summary = Summary::new(&mut restored).unwrap();
+        assert_eq!(restored.columns.len(), 3);
+        let n = |v| Some(Cell::Integer(v));
+        for (work, items, hub) in [(1, 0, None), (2, 4, None), (3, 4, None), (4, 4, n(9))] {
+            summary.push(&[n(work), n(items), hub]).unwrap();
+        }
+        assert_eq!(
+            summary.finish().rows,
+            [
+                vec![
+                    None,
+                    n(3),
+                    Some(Cell::Real(2.666_666_666_666_666_5)),
+                    n(4),
+                    n(2),
+                    n(0)
+                ],
+                vec![n(9), n(1), Some(Cell::Real(4.0)), n(4), n(1), n(1)],
+            ]
+        );
+    }
+
+    #[test]
+    fn per_column_operations_must_match_the_projection_and_budget() {
+        for ops in [
+            "[]",
+            r#"["avg"]"#,
+            r#"["avg","avg"]"#,
+            r#"["avg","sum","max"]"#,
+        ] {
+            let json = format!(
+                r#"{{"version":13,"columns":["item_count","item_count"],"count":{ops},"filter":null}}"#
+            );
+            let blocks: Definition = serde_json::from_str(&json).unwrap();
+            assert!(blocks.sql().is_none());
+        }
+        let mut fields = Vec::new();
+        for field in ["item_count", "withdrawn_count", "instance_count"] {
+            for op in ["COUNT", "SUM", "AVG", "MIN", "MAX"] {
+                fields.push(format!("{op}({field})"));
+            }
+        }
+        fields.push("COUNT(work_id)".to_owned());
+        let measures = fields.join(", ");
+        assert!(
+            Definition::try_from_sql(&format!("SELECT {measures} FROM work_holdings_v1")).is_ok()
+        );
+        assert!(
+            Definition::try_from_sql(&format!(
+                "SELECT hub_id, {measures} FROM work_holdings_v1 GROUP BY hub_id ORDER BY hub_id"
+            ))
+            .is_err()
+        );
+    }
+
+    #[test]
     fn holdings_operations_use_each_row_including_zero_and_preserve_empty_results() {
         let n = |x| Some(Cell::Integer(x));
         for (op, expected) in [
@@ -252,7 +322,7 @@ mod tests {
             "AVG(has_items)",
             "MIN(hub_id)",
             "MAX(DISTINCT item_count)",
-            "SUM(item_count), MAX(instance_count)",
+            "SUM(item_count), MAX(instance_count), SUM(item_count)",
         ] {
             assert!(
                 Definition::try_from_sql(&format!("SELECT {expr} FROM work_holdings_v1")).is_err()

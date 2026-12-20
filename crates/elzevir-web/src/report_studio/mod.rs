@@ -14,8 +14,9 @@ use axum::http::{HeaderMap, StatusCode, header};
 use axum::response::{IntoResponse, Redirect, Response};
 use elzevir_app::authority_search::AuthorityClass;
 use elzevir_app::reports::catalog::{
-    BlockSource, BranchSource, ColumnAggregate, ComparisonInput, Field, FieldComparison,
-    FundOrders, HeadingLookup, InventorySource, MAX_OPERANDS, Membership, MembershipOperand,
+    Aggregation, BlockSource, BranchSource, ColumnAggregate, ComparisonInput, Field,
+    FieldComparison, FundOrders, HeadingLookup, InventorySource, MAX_OPERANDS, MAX_PROJECTION,
+    Membership, MembershipOperand,
 };
 use elzevir_app::reports::studio::{Definition, Draft, PageCursor, PreviewError};
 use elzevir_app::reports::{BranchQuery, ConversionError, ReportError, ReportReader};
@@ -189,6 +190,20 @@ fn membership_labels(relation: Membership) -> (&'static str, &'static str) {
     }
 }
 
+fn aggregation_label(aggregation: &Aggregation) -> &'static str {
+    match aggregation {
+        Aggregation::ByColumn(_) => "studio-output-by-column",
+        Aggregation::Uniform(count) => match count {
+            ColumnAggregate::Present => "studio-output-present",
+            ColumnAggregate::Distinct => "studio-output-distinct",
+            ColumnAggregate::Sum => "studio-output-sum",
+            ColumnAggregate::Avg => "studio-output-avg",
+            ColumnAggregate::Min => "studio-output-min",
+            ColumnAggregate::Max => "studio-output-max",
+        },
+    }
+}
+
 fn studio_field(
     source: BlockSource,
     field: Field,
@@ -238,14 +253,11 @@ fn screen<'a>(
             .filter(|field| fields.contains(field))
             .map(|&field| source.dictionary_entry(field).1)
             .collect(),
-        count_label: blocks.and_then(|d| d.count).map(|count| match count {
-            ColumnAggregate::Present => "studio-output-present",
-            ColumnAggregate::Distinct => "studio-output-distinct",
-            ColumnAggregate::Sum => "studio-output-sum",
-            ColumnAggregate::Avg => "studio-output-avg",
-            ColumnAggregate::Min => "studio-output-min",
-            ColumnAggregate::Max => "studio-output-max",
-        }),
+        max_projection: MAX_PROJECTION,
+        count_label: blocks
+            .as_ref()
+            .and_then(|d| d.count.as_ref())
+            .map(aggregation_label),
         default_field: default_field.name(),
         grain_label,
         fields: fields
