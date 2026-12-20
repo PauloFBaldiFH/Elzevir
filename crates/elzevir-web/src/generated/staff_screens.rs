@@ -6,7 +6,7 @@
 use crate::screens::{KeyEntry, LinkEntry, ScopeEntry, Screen};
 
 /// Every declared staff screen, in registry order.
-pub(crate) static SCREENS: [Screen; 166] = [
+pub(crate) static SCREENS: [Screen; 174] = [
     Screen {
         route: "/equipe/circulacao/devolucao",
         name_key: "bar-scope-checkin",
@@ -96,6 +96,46 @@ pub(crate) static SCREENS: [Screen; 166] = [
         route: "/equipe/aquisicao/orcamentos/{id}/historico",
         name_key: "history-heading",
         allowed: crate::budgets::keeps_budgets,
+    },
+    Screen {
+        route: "/equipe/admin/perfis/contas/{id}/historico",
+        name_key: "history-heading",
+        allowed: crate::staff_bar::manages_staff,
+    },
+    Screen {
+        route: "/equipe/admin/perfis/{id}/historico",
+        name_key: "history-heading",
+        allowed: crate::staff_bar::manages_staff,
+    },
+    Screen {
+        route: "/equipe/admin/cadastros/bibliotecas/{id}/historico",
+        name_key: "history-heading",
+        allowed: crate::staff_bar::catalogues,
+    },
+    Screen {
+        route: "/equipe/admin/cadastros/politicas/{id}/historico",
+        name_key: "history-heading",
+        allowed: crate::staff_bar::catalogues,
+    },
+    Screen {
+        route: "/equipe/leitores/categorias/{id}/historico",
+        name_key: "history-heading",
+        allowed: crate::staff_bar::manages_patrons,
+    },
+    Screen {
+        route: "/equipe/admin/regras/historico",
+        name_key: "history-heading",
+        allowed: crate::staff_bar::administers,
+    },
+    Screen {
+        route: "/equipe/admin/catalogo/historico",
+        name_key: "history-heading",
+        allowed: crate::catalog_settings::offered,
+    },
+    Screen {
+        route: "/equipe/admin/aparencia/historico",
+        name_key: "history-heading",
+        allowed: crate::staff_bar::sets_appearance,
     },
     Screen {
         route: "/equipe/importar/leitores",

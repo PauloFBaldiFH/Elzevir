@@ -4,6 +4,8 @@
 //! by what it reads with, who may open it and where it leads back. Its lines name no
 //! patron.
 
+use std::collections::BTreeMap;
+
 use axum::Router;
 use axum::extract::{Path, Query, State};
 use axum::http::{HeaderMap, StatusCode};
@@ -12,7 +14,7 @@ use axum::routing::get;
 use elzevir_app::audit_entities::AuditEntity;
 use elzevir_app::catalog::CatalogReadError;
 use elzevir_app::trail::{
-    TRAIL_PAGE_SIZE, TrailEntry, TrailPage, TrailReader, describe, record_kinds,
+    TRAIL_PAGE_SIZE, TrailEntry, TrailPage, TrailReader, What, describe, record_kinds,
 };
 use elzevir_app::vendors::VendorId;
 use elzevir_web_templates::StaffEntityTrail;
@@ -161,6 +163,114 @@ const BUDGET: Kept = Kept {
 /// The list of budgets.
 const BUDGETS: &str = "/equipe/aquisicao/orcamentos";
 
+/// The staff profiles and their accounts, on one page.
+const PROFILES: &str = "/equipe/admin/perfis";
+
+const STAFF_ACCOUNT: Kept = Kept {
+    entity: AuditEntity::StaffAccount,
+    access: crate::staff_bar::manages_staff,
+    scope: "",
+    page: |_| PROFILES.to_owned(),
+    address: |id| format!("{PROFILES}/contas/{id}/historico"),
+    about: "trail-staff-account-about",
+    gone: "trail-staff-account-gone",
+    list: PROFILES,
+    back: "trail-profiles-back",
+};
+
+const STAFF_PROFILE: Kept = Kept {
+    entity: AuditEntity::StaffProfile,
+    access: crate::staff_bar::manages_staff,
+    scope: "",
+    page: |_| PROFILES.to_owned(),
+    address: |id| format!("{PROFILES}/{id}/historico"),
+    about: "trail-staff-profile-about",
+    gone: "trail-staff-profile-gone",
+    list: PROFILES,
+    back: "trail-profiles-back",
+};
+
+/// The patron categories, on one page.
+const CATEGORIES: &str = "/equipe/leitores/categorias";
+
+const CATEGORY: Kept = Kept {
+    entity: AuditEntity::PatronCategory,
+    access: crate::staff_bar::manages_patrons,
+    scope: "",
+    page: |_| CATEGORIES.to_owned(),
+    address: |id| format!("{CATEGORIES}/{id}/historico"),
+    about: "trail-category-about",
+    gone: "trail-category-gone",
+    list: CATEGORIES,
+    back: "trail-categories-back",
+};
+
+/// The institution's circulation rules, one entity.
+const RULES: Kept = Kept {
+    entity: AuditEntity::CirculationRules,
+    access: crate::staff_bar::administers,
+    scope: "",
+    page: |_| "/equipe/admin/regras".to_owned(),
+    address: |_| "/equipe/admin/regras/historico".to_owned(),
+    about: "trail-rules-about",
+    gone: "trail-rules-about",
+    list: "/equipe/admin/regras",
+    back: "trail-rules-back",
+};
+
+/// The catalog settings, one row of settings.
+const CATALOG_SETTINGS: Kept = Kept {
+    entity: AuditEntity::Settings,
+    access: crate::catalog_settings::offered,
+    scope: "",
+    page: |_| "/equipe/admin/catalogo".to_owned(),
+    address: |_| "/equipe/admin/catalogo/historico".to_owned(),
+    about: "trail-catalog-settings-about",
+    gone: "trail-catalog-settings-about",
+    list: "/equipe/admin/catalogo",
+    back: "trail-catalog-settings-back",
+};
+
+/// The portal's appearance, the other row of settings.
+const APPEARANCE: Kept = Kept {
+    entity: AuditEntity::Settings,
+    access: crate::staff_bar::sets_appearance,
+    scope: "",
+    page: |_| "/equipe/admin/aparencia".to_owned(),
+    address: |_| "/equipe/admin/aparencia/historico".to_owned(),
+    about: "trail-appearance-about",
+    gone: "trail-appearance-about",
+    list: "/equipe/admin/aparencia",
+    back: "trail-appearance-back",
+};
+
+/// The registries of branches, shelving places, collections and policies.
+const REGISTRIES: &str = "/equipe/admin/cadastros";
+
+const BRANCH: Kept = Kept {
+    entity: AuditEntity::Branch,
+    access: crate::staff_bar::catalogues,
+    scope: "",
+    page: |_| REGISTRIES.to_owned(),
+    address: |id| format!("{REGISTRIES}/bibliotecas/{id}/historico"),
+    about: "trail-branch-about",
+    gone: "trail-branch-gone",
+    list: REGISTRIES,
+    back: "trail-registries-back",
+};
+
+const POLICY: Kept = Kept {
+    entity: AuditEntity::CirculationPolicy,
+    access: crate::staff_bar::catalogues,
+    scope: "",
+    page: |_| REGISTRIES.to_owned(),
+    address: |id| format!("{REGISTRIES}/politicas/{id}/historico"),
+    about: "trail-policy-about",
+    gone: "trail-policy-gone",
+    list: REGISTRIES,
+    back: "trail-registries-back",
+};
+
 /// The History pages of section 8.
 pub(crate) fn routes() -> Router<AppState> {
     Router::new()
@@ -179,6 +289,23 @@ pub(crate) fn routes() -> Router<AppState> {
         )
         .route("/equipe/aquisicao/fundos/{id}/historico", get(fund))
         .route("/equipe/aquisicao/orcamentos/{id}/historico", get(budget))
+        .route(
+            "/equipe/admin/perfis/contas/{id}/historico",
+            get(staff_account),
+        )
+        .route("/equipe/admin/perfis/{id}/historico", get(staff_profile))
+        .route(
+            "/equipe/admin/cadastros/bibliotecas/{id}/historico",
+            get(branch),
+        )
+        .route(
+            "/equipe/admin/cadastros/politicas/{id}/historico",
+            get(policy),
+        )
+        .route("/equipe/leitores/categorias/{id}/historico", get(category))
+        .route("/equipe/admin/regras/historico", get(rules))
+        .route("/equipe/admin/catalogo/historico", get(catalog_settings))
+        .route("/equipe/admin/aparencia/historico", get(appearance))
 }
 
 /// A History page's handler: the path's id and the page asked for, read as `$kept` says.
@@ -243,12 +370,76 @@ page!(
     budget,
     BUDGET
 );
+page!(
+    /// `GET /equipe/admin/perfis/contas/{id}/historico`: a staff account's History.
+    staff_account,
+    STAFF_ACCOUNT
+);
+page!(
+    /// `GET /equipe/admin/perfis/{id}/historico`: a staff profile's History.
+    staff_profile,
+    STAFF_PROFILE
+);
+page!(
+    /// `GET /equipe/admin/cadastros/bibliotecas/{id}/historico`: a branch's History.
+    branch,
+    BRANCH
+);
+page!(
+    /// `GET /equipe/admin/cadastros/politicas/{id}/historico`: a circulation policy's
+    /// History.
+    policy,
+    POLICY
+);
+
+page!(
+    /// `GET /equipe/leitores/categorias/{id}/historico`: a patron category's History.
+    category,
+    CATEGORY
+);
+
+/// The handler of an entity there is one of: the page asked for, read as `$kept` says
+/// for the entity's fixed id.
+macro_rules! one {
+    ($(#[$doc:meta])* $name:ident, $kept:expr, $id:expr) => {
+        $(#[$doc])*
+        pub(crate) async fn $name(
+            State(state): State<AppState>,
+            headers: HeaderMap,
+            Query(query): Query<TrailQuery>,
+        ) -> Response {
+            history(&state, &headers, $id, query.page(), &$kept).await
+        }
+    };
+}
+
+one!(
+    /// `GET /equipe/admin/regras/historico`: the circulation rules' History.
+    rules,
+    RULES,
+    elzevir_app::audit_entities::RULES
+);
+one!(
+    /// `GET /equipe/admin/catalogo/historico`: the catalog settings' History.
+    catalog_settings,
+    CATALOG_SETTINGS,
+    elzevir_app::audit_entities::CATALOG_SETTINGS
+);
+one!(
+    /// `GET /equipe/admin/aparencia/historico`: the appearance's History.
+    appearance,
+    APPEARANCE,
+    elzevir_app::audit_entities::APPEARANCE
+);
 
 /// What the page read.
 struct Read {
     name: Option<String>,
     page: TrailPage,
-    earlier: Vec<Option<TrailEntry>>,
+    /// What each entry on the page did.
+    whats: Vec<What>,
+    /// The names of the branches the lines name.
+    branches: BTreeMap<i64, String>,
 }
 
 async fn history(
@@ -271,9 +462,25 @@ async fn history(
     let read = tokio::task::spawn_blocking(move || {
         let offset = (page - 1).saturating_mul(TRAIL_PAGE_SIZE);
         let read = trail.trail(entity, id, offset, TRAIL_PAGE_SIZE)?;
+        let earlier = earlier_records(trail.as_ref(), entity, id, &read.entries)?;
+        let whats: Vec<What> = read
+            .entries
+            .iter()
+            .zip(&earlier)
+            .map(|(entry, earlier)| describe(entry, earlier.as_ref()))
+            .collect();
+        let mut branches = BTreeMap::new();
+        for what in &whats {
+            if let What::Reports { branch, .. } = what
+                && let Some(name) = trail.name(AuditEntity::Branch, *branch)?
+            {
+                branches.insert(*branch, name);
+            }
+        }
         Ok::<_, CatalogReadError>(Read {
             name: trail.name(entity, id)?,
-            earlier: earlier_records(trail.as_ref(), entity, id, &read.entries)?,
+            whats,
+            branches,
             page: read,
         })
     })
@@ -282,14 +489,14 @@ async fn history(
         return StatusCode::SERVICE_UNAVAILABLE.into_response();
     };
     let t = &state.inner.i18n;
-    let words = Words::plain(t);
+    let words = Words::plain(t).naming_branches(read.branches);
     let pages = read.page.total.div_ceil(TRAIL_PAGE_SIZE).max(1);
     let lines = read
         .page
         .entries
         .iter()
-        .zip(&read.earlier)
-        .map(|(entry, earlier)| words.line(entry, describe(entry, earlier.as_ref())))
+        .zip(read.whats)
+        .map(|(entry, what)| words.line(entry, what))
         .collect();
     let (about, back) = match read.name {
         Some(name) => (

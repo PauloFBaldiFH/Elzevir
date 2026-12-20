@@ -181,7 +181,8 @@ fn profile_id(page: &str, name: &str) -> String {
 fn staff_id(page: &str, login: &str) -> String {
     let row = page
         .split("<tr>")
-        .find(|row| row.contains(&format!(">{login}</th>")))
+        // The login is followed by the link to the account's History.
+        .find(|row| row.contains(&format!("<th scope=\"row\">{login} <a ")))
         .unwrap();
     row.split_once("name=\"staff\" value=\"")
         .unwrap()

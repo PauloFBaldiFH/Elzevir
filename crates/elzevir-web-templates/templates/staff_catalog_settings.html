@@ -5,6 +5,7 @@
 {% block content %}
 <div class="content-form catalog-settings">
 <h1>{{ t.get("catalog-settings-title") }}</h1>
+<p class="entity-history-link"><a href="/equipe/admin/catalogo/historico">{{ t.get("trail-item-link") }}</a></p>
 <p class="muted">{{ t.get("catalog-settings-intro") }}</p>
 {% if let Some(message) = notice %}<p class="codes-alert" role="status">{{ message }}</p>{% endif %}
 {% if let Some(message) = refused %}<p class="codes-alert codes-refused" role="alert">{{ message }}</p>{% endif %}

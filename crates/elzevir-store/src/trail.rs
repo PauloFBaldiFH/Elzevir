@@ -160,6 +160,13 @@ impl TrailReader for ElzevirStore {
             AuditEntity::Invoice => "SELECT number FROM invoices WHERE id = ?1",
             AuditEntity::Fund => "SELECT code || ' · ' || name FROM funds WHERE id = ?1",
             AuditEntity::Budget => "SELECT description FROM budgets WHERE id = ?1",
+            AuditEntity::StaffAccount => "SELECT login FROM staff_accounts WHERE id = ?1",
+            AuditEntity::StaffProfile => "SELECT name FROM staff_profiles WHERE id = ?1",
+            AuditEntity::Branch => "SELECT name FROM branches WHERE id = ?1",
+            AuditEntity::CirculationPolicy => "SELECT name FROM circulation_policies WHERE id = ?1",
+            AuditEntity::PatronCategory => "SELECT name FROM patron_categories WHERE id = ?1",
+            // One entity each, always there: its heading needs no name.
+            AuditEntity::CirculationRules | AuditEntity::Settings => "SELECT '' WHERE ?1 > 0",
             _ => return Ok(None),
         };
         self.readers()

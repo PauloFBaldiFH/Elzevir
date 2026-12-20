@@ -105,3 +105,33 @@ The page of section 8 also serves a subscription, a basket, an order line, an in
 5. **A deleted entity keeps its History**, named by its number, with the way back to the list (subscriptions, baskets, invoices or budgets).
 
 Tests: `crates/elzevir/tests/entity_history/mod.rs` (a budget and its fund through the server: the lines, the links on the budget's page and the refusal to a cataloguer) and `crates/elzevir/tests/subscription_delete.rs` (the subscription's link, its History after deletion and the refusal to a circulation account).
+
+## 10. The History of staff accounts, staff profiles, branches and circulation policies (evolution wave 1, `W1-15`)
+
+The page of section 8 also serves the entities of Administration that people and rows of the registries are.
+
+1. **Where.**
+   - A staff account: `GET /equipe/admin/perfis/contas/{id}/historico`, and a staff profile: `GET /equipe/admin/perfis/{id}/historico`, linked from the account's row and the profile's box on the staff profiles page, for staff who manage staff accounts. Both lead back to that page.
+   - A branch: `GET /equipe/admin/cadastros/bibliotecas/{id}/historico`, and a circulation policy: `GET /equipe/admin/cadastros/politicas/{id}/historico`, linked from their rows on the branches and policies page, for staff who catalogue, as that page asks. Both lead back to it.
+   - Any other account gets the refusal page of section 8.
+2. **What each holds.** A staff account: its creation, the profile given to it, a password a manager set, being disabled or enabled ("Account deactivated", "Account reactivated"), refused sign-ins, a saved report, and the branches whose loan reports it sees. A staff profile: its creation (the store now returns the new profile's number, so the save that created it is in its History), each save and each account given it. A branch: its creation, renaming, deletion, contact details and barcode prefix, its calendar, the circulation rules and overdue notice rules set for it, and the accounts given its loan reports. A circulation policy: its creation, renaming, deletion, transfer limits and the circulation rules set for it.
+3. **The registries.** A change of the branches and policies page used to be declared as having no History. It now touches the branch or policy it changes; a shelving place or a collection still has no History. Changes logged before this version were not linked, so those changes are missing from a branch's or policy's History. A branch added by its own command (not through this page) was already linked; branches and policies brought by the switch from Koha are a bulk step with its own report.
+4. **Lines.** One sentence per change, with the name a row got when it was added or renamed ("Renamed to …"), and for the loan reports the account and the branch by name ("cir now sees the loan reports of …"; a deleted branch is named by its number). No values before and after, as in section 9.
+5. **No patron.** These Histories name no patron.
+
+Tests: `crates/elzevir-app/src/audit_entities/tests.rs` (a registry change touches its branch or policy, a shelving place nothing) and `crates/elzevir/tests/entity_history/staff.rs` (an account, a profile, a branch and a policy through the server: their lines, the links on their pages and the refusals).
+
+## 11. The History of patron categories, the circulation rules and the settings (evolution wave 1, `W1-15`)
+
+The page of section 8 also serves the last entities of section 4: a patron category, the institution's circulation rules and its two rows of settings.
+
+1. **Where.**
+   - A patron category: `GET /equipe/leitores/categorias/{id}/historico`, linked from its row on the categories page, for staff who keep patrons. It leads back to that page.
+   - The circulation rules: `GET /equipe/admin/regras/historico`, the catalog settings: `GET /equipe/admin/catalogo/historico`, and the portal's appearance: `GET /equipe/admin/aparencia/historico`. Each is linked under its page's heading, for the staff who may open that page (administration), and leads back to it.
+   - Any other account gets the refusal page of section 8.
+2. **One of each.** The rules and each row of settings are one entity with a fixed number (section 4), so their addresses take no number. Their heading names the page, and they are never "deleted": with no change yet, the History says so with no entries.
+3. **What each holds.** A patron category: its creation and each save with the name it got, deletion, its guarantor rules, the circulation rules, overdue notice rules and due date notices set for it. The circulation rules: every change of a rule at any scope, whose own branch, category or policy History shows it too. The catalog settings: saves and call number profiles. The appearance: saves, logo and carousel.
+4. **Lines.** One sentence per change, without the values before and after, as in section 9. The rules page itself shows the values in force.
+5. **No patron.** These Histories name no patron; a category's History does not list its patrons.
+
+Tests: `crates/elzevir/tests/entity_history/settings.rs` (a category and the rules through the server, the settings' empty Histories, the links on each page and the refusals).

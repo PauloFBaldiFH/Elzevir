@@ -19,6 +19,8 @@ pub(crate) struct Words<'a> {
     patrons: BTreeMap<i64, String>,
     /// The library's names of the status numbers.
     statuses: Vec<StatusName>,
+    /// The branches a line may name, by id; any other is named by its number.
+    branches: BTreeMap<i64, String>,
 }
 
 impl<'a> Words<'a> {
@@ -29,7 +31,13 @@ impl<'a> Words<'a> {
             own: None,
             patrons: BTreeMap::new(),
             statuses: Vec::new(),
+            branches: BTreeMap::new(),
         }
+    }
+
+    /// The same words, naming these branches.
+    pub(crate) fn naming_branches(self, branches: BTreeMap<i64, String>) -> Self {
+        Self { branches, ..self }
     }
 
     /// An entity's own sentences first, the patrons a line may name and the status names.
@@ -44,6 +52,7 @@ impl<'a> Words<'a> {
             own: Some(own),
             patrons,
             statuses,
+            branches: BTreeMap::new(),
         }
     }
 
@@ -60,7 +69,14 @@ impl<'a> Words<'a> {
                 )
             },
         );
-        let (what, changes) = self.sentence(&entry.kind, what);
+        // A registry change names what it did after its kind (history.md, section 10).
+        let kind = match &what {
+            What::Done { kind, .. } | What::Turned { kind, .. } | What::Named { kind, .. } => {
+                kind.clone()
+            }
+            _ => entry.kind.clone(),
+        };
+        let (what, changes) = self.sentence(&kind, what);
         TrailLine {
             at: entry.at.clone().unwrap_or_default(),
             when,
@@ -147,6 +163,27 @@ impl<'a> Words<'a> {
                     Some(whole) => (t.get(&whole), Vec::new()),
                     None => (said(&[]), Vec::new()),
                 }
+            }
+            What::Named { name, .. } => (said(&[("name", &name)]), Vec::new()),
+            What::Reports {
+                login,
+                branch,
+                grant,
+            } => {
+                let branch = self.branches.get(&branch).cloned().unwrap_or_else(|| {
+                    t.get_with("trail-branch-number", "number", &branch.to_string())
+                });
+                (
+                    t.get_texts(
+                        if grant {
+                            "trail-staff-report-branch-granted"
+                        } else {
+                            "trail-staff-report-branch-revoked"
+                        },
+                        &[("branch", &branch), ("login", &login)],
+                    ),
+                    Vec::new(),
+                )
             }
             What::Renamed { was, became } => (
                 match was {
