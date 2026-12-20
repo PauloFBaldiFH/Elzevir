@@ -78,6 +78,8 @@ enum Action {
     RemovePreviousCopy(RemovalArgs),
     /// Put a previous copy back in place of the stopped institution.
     RestorePreviousCopy(PutBackArgs),
+    /// Remove the folders that interrupted restores left beside the institution.
+    RemoveLeftovers(LeftoverArgs),
     /// Copy a completed backup to a new destination.
     Export {
         #[arg(long)]
@@ -117,6 +119,27 @@ struct PutBackArgs {
     /// Required acknowledgement that the current state is replaced (it is saved first).
     #[arg(long = "confirm-restore")]
     confirm: bool,
+}
+
+#[derive(clap::Args)]
+struct LeftoverArgs {
+    #[arg(long)]
+    data_dir: PathBuf,
+    /// The server configuration, when it is not `server.toml` in the data folder.
+    #[arg(long)]
+    config: Option<PathBuf>,
+    /// List what would be removed and what would be kept, removing nothing.
+    #[arg(long, conflicts_with = "confirm")]
+    dry_run: bool,
+    /// Required acknowledgement that the folders cannot be brought back.
+    #[arg(long = "confirm-removal")]
+    confirm: bool,
+    /// Also remove folders that hold `original-*` files.
+    #[arg(long)]
+    including_originals: bool,
+    /// An unscoped `.tmp` staging folder to remove, by the name the list gives.
+    #[arg(long)]
+    also: Vec<String>,
 }
 
 #[derive(clap::Args)]
@@ -351,6 +374,7 @@ pub(crate) fn run(args: BackupArgs) -> Result<(), String> {
         }
         Action::RemovePreviousCopy(args) => println!("{}", remove_previous_cli(&args)?),
         Action::RestorePreviousCopy(args) => println!("{}", restore_previous(&args)?),
+        Action::RemoveLeftovers(args) => println!("{}", remove_leftovers(&args)?),
     }
     Ok(())
 }
@@ -386,6 +410,29 @@ fn restore_previous(args: &PutBackArgs) -> Result<serde_json::Value, String> {
     })
 }
 
+fn remove_leftovers(args: &LeftoverArgs) -> Result<serde_json::Value, String> {
+    if !args.dry_run && !args.confirm {
+        return Err(
+            "removing leftover folders cannot be undone; see what would go with --dry-run, \
+             then repeat with --confirm-removal"
+                .to_owned(),
+        );
+    }
+    let config = args
+        .config
+        .clone()
+        .unwrap_or_else(|| args.data_dir.join("server.toml"));
+    crate::restore_leftovers::remove(
+        &args.data_dir,
+        &config,
+        &crate::restore_leftovers::Removal {
+            dry_run: args.dry_run,
+            including_originals: args.including_originals,
+            also: args.also.clone(),
+        },
+    )
+}
+
 /// The previous copies of the institution, as the CLI lists them.
 fn previous_copies(directory: &Path, now: jiff::Timestamp) -> Result<serde_json::Value, String> {
     let days = crate::operations_config::load(directory)?.previous_copy_days;
@@ -393,7 +440,16 @@ fn previous_copies(directory: &Path, now: jiff::Timestamp) -> Result<serde_json:
         .iter()
         .map(|copy| copy.json(now, days))
         .collect();
-    Ok(serde_json::json!({ "retention_days": days, "previous_copies": copies }))
+    let leftovers: Vec<_> =
+        crate::restore_leftovers::find(directory, &directory.join("server.toml"))?
+            .iter()
+            .map(crate::restore_leftovers::Leftover::json)
+            .collect();
+    Ok(serde_json::json!({
+        "retention_days": days,
+        "previous_copies": copies,
+        "leftovers": leftovers,
+    }))
 }
 
 /// The CLI's answer to a completed restore. The restore is complete: a failure to
@@ -781,9 +837,12 @@ fn restore_inner(
     let full = configuration.is_some();
     let config = restore_config(&directory, config, &restored, personal_review)?;
 
-    let stage =
-        crate::private_temp::directory_in(crate::restore_journal::trusted_parent(&directory)?)
-            .map_err(|_| "cannot stage restore")?;
+    let stage_prefix = crate::restore_journal::stage_prefix(&directory)?;
+    let stage = crate::private_temp::directory_named_in(
+        crate::restore_journal::trusted_parent(&directory)?,
+        &stage_prefix,
+    )
+    .map_err(|_| "cannot stage restore")?;
     crate::file_owner::operator_private(stage.path())?;
     let mut replacements = Vec::new();
     for (name, target) in [
@@ -807,8 +866,9 @@ fn restore_inner(
 
     let config_stage;
     if let Some(source) = configuration {
-        config_stage = crate::private_temp::directory_in(
+        config_stage = crate::private_temp::directory_named_in(
             config.parent().ok_or("configuration needs a parent")?,
+            &stage_prefix,
         )
         .map_err(|_| "cannot stage restored configuration")?;
         archive::write_new(&config_stage.path().join("server.toml"), source.as_bytes())?;
