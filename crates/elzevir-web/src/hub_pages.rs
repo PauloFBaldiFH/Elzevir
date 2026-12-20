@@ -8,8 +8,8 @@ use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Redirect, Response};
 use elzevir_web_templates::{HubLink, HubSection, StaffHub};
 
-use crate::generated::staff_screens::{HUBS, SCOPES, SCREENS};
-use crate::screens::{HubEntry, Screen};
+use crate::generated::staff_screens::{HUBS, PENDING, SCOPES, SCREENS};
+use crate::screens::{Count, HubEntry, PendingEntry, Screen};
 use crate::session::ActiveSession;
 use crate::staff::current_session;
 use crate::{AppState, render};
@@ -28,6 +28,9 @@ const SECTIONS: [(&[&str], &str); 5] = [
     (&["print"], "hub-print"),
     (&["register", "policy"], "hub-records-and-policy"),
 ];
+
+/// The heading of the "Pending" section, which comes after "Do now".
+const PENDING_HEADING: &str = "hub-pending";
 
 /// The heading of the section that ends with the link to Administration.
 const RECORDS_AND_POLICY: &str = "hub-records-and-policy";
@@ -76,19 +79,19 @@ pub(crate) async fn hub(
     else {
         return StatusCode::NOT_FOUND.into_response();
     };
-    page(&state, &headers, entry)
+    page(&state, &headers, entry).await
 }
 
 /// `GET /equipe/admin`: Administration's page (§22 items 17 and 19).
 pub(crate) async fn administration(State(state): State<AppState>, headers: HeaderMap) -> Response {
     match HUBS.iter().find(|entry| entry.key == ADMINISTRATION) {
-        Some(entry) => page(&state, &headers, entry),
+        Some(entry) => page(&state, &headers, entry).await,
         None => StatusCode::NOT_FOUND.into_response(),
     }
 }
 
 /// The page of `hub` for the signed-in operator, or the refusal that names the permission.
-fn page(state: &AppState, headers: &HeaderMap, hub: &HubEntry) -> Response {
+async fn page(state: &AppState, headers: &HeaderMap, hub: &HubEntry) -> Response {
     let Some(session) = current_session(state, headers) else {
         return Redirect::to("/equipe/login").into_response();
     };
@@ -99,18 +102,35 @@ fn page(state: &AppState, headers: &HeaderMap, hub: &HubEntry) -> Response {
         .then(|| HUBS.iter().find(|entry| entry.key == ADMINISTRATION))
         .flatten()
         .map(|entry| entry.route);
+    let t = &state.inner.i18n;
+    let mut sections = sections(hub.key, state, &session, administration.is_some());
+    let pending = pending(hub.key, state, &session).await;
+    if !pending.is_empty() {
+        let after = usize::from(
+            sections
+                .first()
+                .is_some_and(|section| section.heading_key == SECTIONS[0].1),
+        );
+        sections.insert(
+            after,
+            HubSection {
+                heading_key: PENDING_HEADING,
+                links: pending,
+            },
+        );
+    }
     render(&StaffHub {
-        t: &state.inner.i18n,
+        t,
         name_key: hub.name_key,
         tone: hub.tone,
-        sections: sections(hub.key, state, &session, administration.is_some()),
+        sections,
         administration,
         others: HUBS
             .iter()
             .filter(|other| other.key != hub.key && opens(other.key, state, &session))
             .map(|other| HubLink {
                 href: other.route,
-                name_key: other.name_key,
+                text: t.get(other.name_key),
                 keys: None,
             })
             .collect(),
@@ -140,7 +160,7 @@ fn sections(
                 })
                 .map(|screen| HubLink {
                     href: screen.route,
-                    name_key: screen.name_key,
+                    text: state.inner.i18n.get(screen.name_key),
                     keys: scope_keys(screen, state, session),
                 })
                 .collect(),
@@ -148,6 +168,68 @@ fn sections(
         .filter(|section| {
             !section.links.is_empty()
                 || (administration && section.heading_key == RECORDS_AND_POLICY)
+        })
+        .collect()
+}
+
+/// The counts a hub's page shows: each from its domain's reading port, read once.
+#[derive(Default)]
+struct Counts {
+    circulation: Option<elzevir_app::pending::CirculationWork>,
+    patrons: Option<elzevir_app::pending::PatronsWork>,
+}
+
+impl Counts {
+    fn of(&self, count: Count) -> Option<u64> {
+        match count {
+            Count::HoldsToPull => self.circulation.map(|work| work.holds_to_pull),
+            Count::WaitingHolds => self.circulation.map(|work| work.waiting_holds),
+            Count::NoticesToPrint => self.circulation.map(|work| work.notices_to_print),
+            Count::DetailRequests => self.patrons.map(|work| work.detail_requests),
+        }
+    }
+}
+
+/// The "Pending" lines of `hub` for this operator: a line for each work list of the hub
+/// that the operator may open and that has work. A count that could not be read leaves its
+/// lines out, and the page opens without them (§22 item 19).
+async fn pending(hub: &str, state: &AppState, session: &ActiveSession) -> Vec<HubLink> {
+    let lines: Vec<&PendingEntry> = PENDING
+        .iter()
+        .filter(|line| line.hub == hub && (line.allowed)(state, session))
+        .collect();
+    let Some(reader) = state.pending.clone().filter(|_| !lines.is_empty()) else {
+        return Vec::new();
+    };
+    let wants = |domain: &[Count]| lines.iter().any(|line| domain.contains(&line.count));
+    let circulation = wants(&[
+        Count::HoldsToPull,
+        Count::WaitingHolds,
+        Count::NoticesToPrint,
+    ]);
+    let patrons = wants(&[Count::DetailRequests]);
+    let today = crate::patrons::today(state);
+    let read = tokio::task::spawn_blocking(move || Counts {
+        // A failed reading is no count: the line is left out, never shown as zero.
+        circulation: circulation
+            .then(|| reader.circulation_work(today).ok())
+            .flatten(),
+        patrons: patrons.then(|| reader.patrons_work().ok()).flatten(),
+    })
+    .await;
+    let counts = read.unwrap_or_default();
+    let t = &state.inner.i18n;
+    lines
+        .into_iter()
+        .filter_map(|line| {
+            counts
+                .of(line.count)
+                .filter(|count| *count > 0)
+                .map(|count| HubLink {
+                    href: line.route,
+                    text: t.get_numbers(line.text_key, &[("count", count)]),
+                    keys: None,
+                })
         })
         .collect()
 }
@@ -161,4 +243,31 @@ fn scope_keys(screen: &Screen, state: &AppState, session: &ActiveSession) -> Opt
                 && (scope.allowed)(state, session)
         })
         .map(|scope| format!("Alt+{}", scope.shortcut.to_ascii_uppercase()))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn every_count_has_one_line_and_the_line_takes_its_lists_hub() {
+        for count in [
+            Count::HoldsToPull,
+            Count::WaitingHolds,
+            Count::NoticesToPrint,
+            Count::DetailRequests,
+        ] {
+            let lines: Vec<&PendingEntry> =
+                PENDING.iter().filter(|line| line.count == count).collect();
+            assert_eq!(lines.len(), 1, "{count:?}");
+            let screen = SCREENS
+                .iter()
+                .find(|screen| lines.first().is_some_and(|line| line.route == screen.route));
+            assert!(
+                screen
+                    .is_some_and(|screen| lines.first().is_some_and(|line| line.hub == screen.hub)),
+                "{count:?}"
+            );
+        }
+    }
 }

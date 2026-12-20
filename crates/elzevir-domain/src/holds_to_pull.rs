@@ -72,6 +72,25 @@ pub struct PullFilter {
     pub branch: Option<BranchId>,
 }
 
+impl PullFilter {
+    /// Days before today of the first day when the list opens without a filter.
+    ///
+    /// Koha: `HoldsToPullStartDate` empty, so `PULL_INTERVAL` in `circ/pendingreserves.pl`.
+    pub const DAYS_BACK: i8 = 2;
+
+    /// The filter the list opens with on `today`: every branch, from [`Self::DAYS_BACK`]
+    /// days before through today. The count of the hub page reads the same rows
+    /// (interface §22 item 19).
+    #[must_use]
+    pub fn opening(today: Date) -> Self {
+        Self {
+            first: today.saturating_sub(jiff::Span::new().days(Self::DAYS_BACK)),
+            last: today,
+            branch: None,
+        }
+    }
+}
+
 /// One row of the list: an Instance with Items to pull.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PullEntry {

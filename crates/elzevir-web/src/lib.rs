@@ -464,7 +464,8 @@ pub struct AppState {
     sign_in_journal: Option<Arc<dyn elzevir_app::staff::SignInJournal>>,
     /// The trail of every entity beyond the catalog (history.md, section 5).
     trail: Option<Arc<dyn elzevir_app::trail::TrailReader>>,
-    pending: Option<Arc<dyn elzevir_app::pending::PendingReader>>,
+    /// The counts of pending work: the home's and each hub's (§22 items 14 and 19).
+    pending: Option<Arc<dyn elzevir_app::pending::HubPending>>,
     accounts: Option<Arc<dyn elzevir_app::patron_account::PatronAccounts>>,
     details: Option<Arc<dyn elzevir_app::patron_details::DetailRequests>>,
     drafts: Option<Arc<draft_station::Drafts>>,
@@ -1121,10 +1122,10 @@ impl AppState {
         self
     }
 
-    /// Connects the counts of the desk's pending work (interface spec, §22 item 14).
-    /// Without them the module cards show no counts.
+    /// Connects the counts of pending work (interface spec, §22 items 14 and 19). Without
+    /// them the module cards and the hub pages show no counts.
     #[must_use]
-    pub fn with_pending(mut self, reader: Arc<dyn elzevir_app::pending::PendingReader>) -> Self {
+    pub fn with_pending(mut self, reader: Arc<dyn elzevir_app::pending::HubPending>) -> Self {
         self.pending = Some(reader);
         self
     }

@@ -550,7 +550,7 @@ impl PatronAccounts for ElzevirStore {
 
 #[cfg(test)]
 mod tests {
-    use super::{EXACT_IDS, EXACT_ROW, contains};
+    use super::{EXACT_IDS, EXACT_ROW, PATRON, contains};
     use crate::{ElzevirHandler, ElzevirStore, StoreConfig};
 
     #[test]
@@ -595,4 +595,57 @@ mod tests {
             );
         }
     }
+
+    /// Statistics gathered while the library had one patron, then a bulk load while the
+    /// store was closed: opening the store gathers them again, so the record's reads look
+    /// the patron up by id instead of scanning every patron (T-MED-03).
+    #[test]
+    fn opening_the_store_refreshes_statistics_left_by_a_tiny_library() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("plan.db");
+        ElzevirStore::open(&path, &StoreConfig::default(), ElzevirHandler)
+            .unwrap()
+            .shutdown()
+            .unwrap();
+        let load = rusqlite::Connection::open(&path).unwrap();
+        load.execute_batch(
+            "INSERT INTO branches (name) VALUES ('Synthetic');
+             INSERT INTO patron_categories (name, enrolment_months) VALUES ('Synthetic', 12);
+             INSERT INTO patrons (cardnumber, surname, branch_id, category_id, enrolled, expires)
+             VALUES ('V0', 'Volume', 1, 1, '2026-01-01', '2027-01-01');
+             ANALYZE;
+             WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 2000)
+             INSERT INTO patrons (cardnumber, surname, branch_id, category_id, enrolled, expires)
+             SELECT 'V' || i, 'Volume', 1, 1, '2026-01-01', '2027-01-01' FROM n;",
+        )
+        .unwrap();
+        drop(load);
+        let plans = || {
+            let c = rusqlite::Connection::open(&path).unwrap();
+            [PATRON, GUARANTEES]
+                .map(|statement| {
+                    c.prepare(&format!("EXPLAIN QUERY PLAN {statement}"))
+                        .unwrap()
+                        .query_map([1], |row| row.get::<_, String>(3))
+                        .unwrap()
+                        .collect::<Result<Vec<_>, _>>()
+                        .unwrap()
+                })
+                .concat()
+        };
+        let scans = |steps: &[String]| steps.iter().any(|step| step.starts_with("SCAN p"));
+        // The failure this guards against, as it is before the store opens.
+        assert!(scans(&plans()), "{:?}", plans());
+        let store = ElzevirStore::open(&path, &StoreConfig::default(), ElzevirHandler).unwrap();
+        let steps = plans();
+        assert!(!scans(&steps), "{steps:?}");
+        store.shutdown().unwrap();
+    }
+
+    /// The guarantees half of the record (`crate::guarantors::read`), which joins patrons.
+    const GUARANTEES: &str = "SELECT p.id, p.cardnumber, p.first_name, p.surname, NULL,
+                                     g.relationship
+                              FROM patron_guarantors g JOIN patrons p ON p.id = g.guarantee_id
+                              WHERE g.guarantor_id = ?1
+                              ORDER BY p.surname, p.first_name, p.id";
 }

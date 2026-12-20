@@ -41,6 +41,7 @@ mod operate_by_code;
 mod part_history;
 mod patron_history;
 mod refusal_pages;
+mod report_favorites;
 mod store_access;
 
 struct Server(Child);
@@ -2643,6 +2644,7 @@ fn check_library_pagination(
     let next = library("q=Shelf-&method=blocks&order=recent&page_size=10&page=2");
     assert!(next.contains(">Shelf-09</a>") && !next.contains(">Shelf-10</a>"));
     assert_status(&library("page_size=0"), 400);
+    report_favorites::check_page_clamping(&db, library);
 }
 
 fn check_revoked_report_grants(
@@ -2657,6 +2659,7 @@ fn check_revoked_report_grants(
     let db = rusqlite::Connection::open(data.join("elzevir.db")).unwrap();
     db.execute("DELETE FROM staff_permissions WHERE permission='report_sql' AND staff_id=(SELECT id FROM staff_accounts WHERE login='analyst')",[]).unwrap();
     let history = |suffix: &str| request(addr, "GET", &format!("{path}/{suffix}"), cookie, "");
+    report_favorites::check_revoked_sql(addr, path, form, token);
     let blocks = history("2/historico");
     assert_status(&blocks, 200);
     assert!(!blocks.contains("href=\"?revision=2\""));
