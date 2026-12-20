@@ -41,6 +41,7 @@ mod operate_by_code;
 mod part_history;
 mod patron_history;
 mod refusal_pages;
+mod report_favorites;
 mod store_access;
 
 struct Server(Child);

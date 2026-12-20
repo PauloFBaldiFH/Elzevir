@@ -1,0 +1,83 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//! A favorite follows its private definition independently of revisions.
+
+use super::{
+    Permission, StaffCommand, WriteCommand, assert_status, csrf, hash_password, library, open,
+    request, sign_in, start, submit,
+};
+
+#[test]
+fn only_the_owner_can_mark_a_visible_report_without_creating_a_revision() {
+    let data = tempfile::tempdir().unwrap();
+    library(data.path());
+    let store = open(data.path());
+    for login in ["owner", "peer"] {
+        submit(
+            &store,
+            WriteCommand::Staff(StaffCommand::Create {
+                login: login.into(),
+                password_hash: hash_password("synthetic-password").unwrap(),
+                permissions: [Permission::StaffInterface, Permission::ReportStudio]
+                    .into_iter()
+                    .collect(),
+            }),
+        );
+    }
+    store.shutdown().unwrap();
+    let (_server, addr) = start(data.path());
+    let path = "/equipe/relatorios/estudio";
+    let owner = sign_in(addr, "owner");
+    let peer = sign_in(addr, "peer");
+    let get = |who: &str, query: &str| request(addr, "GET", &format!("{path}?{query}"), who, "");
+    let post = |who: &str, suffix: &str, body: &str| {
+        request(
+            addr,
+            "POST",
+            &format!("{path}{suffix}"),
+            &format!("{who}Content-Type: application/x-www-form-urlencoded\r\n"),
+            body,
+        )
+    };
+    let page = get(&owner, "");
+    let token = csrf(&page);
+    let save = |args: &str| post(&owner, "", &format!("csrf={token}&format=save&{args}"));
+    assert_status(&save("name=Stacks"), 303);
+    let marker = |who: &str, csrf: &str, state: bool| {
+        post(
+            who,
+            "/favorito",
+            &format!("csrf={csrf}&report_id=1&favorite={state}"),
+        )
+    };
+    let filter = "favorites=true&method=blocks&page_size=10&order=recent";
+    assert!(!get(&owner, filter).contains(">Stacks</a>"));
+    assert_status(&marker(&owner, "invalid", true), 403);
+    assert_status(&marker(&peer, csrf(&get(&peer, "")), true), 404);
+    for _ in 0..2 {
+        assert_status(&marker(&owner, token, true), 303);
+    }
+    assert!(get(&owner, filter).contains(">Stacks</a>"));
+    assert!(!get(&peer, filter).contains("Stacks"));
+    assert_status(&save("name=Renamed&id=1&revision=1"), 303);
+    assert_status(&save("name=Copy"), 303);
+    let marked = get(&owner, filter);
+    assert!(marked.contains(">Renamed</a>") && !marked.contains(">Copy</a>"));
+    assert!(!get(&owner, &format!("{filter}&q=Copy")).contains(">Renamed</a>"));
+    assert_status(&marker(&owner, token, false), 303);
+    let empty = get(&owner, filter);
+    assert!(empty.contains("No saved report matches this search."));
+    assert!(get(&owner, "").contains(">Renamed</a>"));
+    let db = rusqlite::Connection::open(data.path().join("elzevir.db")).unwrap();
+    let count = |sql: &str| db.query_row(sql, [], |row| row.get::<_, i64>(0)).unwrap();
+    assert_eq!(
+        count("SELECT count(*) FROM report_revisions WHERE report_id=1"),
+        2
+    );
+    assert_eq!(count("SELECT count(*) FROM report_favorites"), 0);
+    assert_eq!(
+        count(
+            "SELECT count(*) FROM audit_log WHERE kind='reports.favorite' AND json_extract(payload,'$.report_id')=1 AND payload NOT LIKE '%Stacks%'"
+        ),
+        3
+    );
+}
