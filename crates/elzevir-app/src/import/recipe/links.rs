@@ -134,6 +134,33 @@ pub fn shape(subject: usize, link: &LinkMapping) -> LinkShape {
     }
 }
 
+/// Whether the reference a non-subject link mapping reads to its authority
+/// member (the subject's in N:1, the junction's in N:N) leaves orphan rows
+/// out (ADR 0022, spec "References with orphans", point 4).
+#[must_use]
+pub fn leaves_out_orphans(members: &[super::Member], subject: usize, link: &LinkMapping) -> bool {
+    let from = match shape(subject, link) {
+        LinkShape::Subject => return false,
+        LinkShape::ToOne => subject,
+        LinkShape::Junction { via } => via,
+    };
+    let key = link
+        .member
+        .checked_sub(1)
+        .and_then(|index| members.get(index))
+        .and_then(|member| member.primary_key.as_ref());
+    from.checked_sub(1)
+        .and_then(|index| members.get(index))
+        .and_then(|member| member.foreign_keys.as_ref())
+        .is_some_and(|keys| {
+            keys.iter().any(|reference| {
+                reference.member == link.member
+                    && Some(&reference.key) == key
+                    && reference.leaves_out_orphans()
+            })
+        })
+}
+
 /// A link mapping that breaks a rule of "Writing links".
 #[derive(Debug, thiserror::Error, PartialEq, Eq, Clone, Copy)]
 pub enum LinkProblem {

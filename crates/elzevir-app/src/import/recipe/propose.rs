@@ -146,6 +146,7 @@ pub fn propose(
             columns: pair.child.components().collect(),
             member: pair.parent.member,
             key: pair.parent.components().collect(),
+            orphans: None,
         };
         let found = parents
             .entry((pair.child.member, reference.columns.clone()))

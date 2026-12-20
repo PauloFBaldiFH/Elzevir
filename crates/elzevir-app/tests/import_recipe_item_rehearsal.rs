@@ -81,6 +81,7 @@ fn with_copies(copy_targets: &[&str]) -> Recipe {
         columns: vec![2],
         member: 1,
         key: vec![1],
+        orphans: None,
     }]);
     recipe(
         vec![titles, copies],
@@ -142,6 +143,7 @@ fn item_member_rows_are_counted_and_checked_without_the_catalog() {
             invalid: 2,
             first_invalid: Some(3),
             blank: 1,
+            left_out: 0,
         })
     );
     assert!(!report.offerable());
@@ -238,6 +240,7 @@ fn items_on_the_subject_are_counted_per_title_row() {
             invalid: 1,
             first_invalid: Some(4),
             blank: 1,
+            left_out: 0,
         })
     );
     assert!(!report.offerable());

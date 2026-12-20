@@ -341,6 +341,10 @@ impl Batches {
                 }
                 None => None,
             };
+            let left_out_items = match copies {
+                Some(_) => item_index::left_out(directory)?,
+                None => None,
+            };
             let members = &recipe.source.members;
             let mut links = if projector.reads_other_members() {
                 if !link_index::current(directory, projector, members)? {
@@ -370,6 +374,10 @@ impl Batches {
                             .map_or(LinkRows::Rows(Vec::new()), |page| page.rows(index)))
                     },
                 )
+                .map(|window| Window {
+                    left_out_items,
+                    ..window
+                })
                 .map_err(|error| error.to_string())
         })
     }

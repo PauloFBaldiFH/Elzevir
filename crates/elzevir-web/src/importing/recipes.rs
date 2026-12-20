@@ -342,6 +342,10 @@ fn present_page(
                 .iter()
                 .map(|fields| (fields.barcode.clone(), fields.call_number.clone()))
                 .collect(),
+            left_out: items.left_out.as_ref().map(|left| {
+                let rows: Vec<String> = left.rows.iter().map(u64::to_string).collect();
+                (left.count, rows.join(", "))
+            }),
             written: page
                 .written
                 .as_ref()
@@ -456,7 +460,15 @@ fn present(review: SourceReview<RecipeReview>) -> Result<RecipeView, BatchError>
         references: rehearsal
             .references
             .iter()
-            .map(|r| (r.member, r.index, r.blank, r.unresolved))
+            .map(|r| {
+                (
+                    r.member,
+                    r.index,
+                    r.blank,
+                    r.unresolved,
+                    r.orphans.is_some(),
+                )
+            })
             .collect(),
         personal: rehearsal
             .personal

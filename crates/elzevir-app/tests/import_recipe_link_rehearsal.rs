@@ -137,6 +137,8 @@ fn count(
         blank,
         refused,
         first_refused: first,
+        left_out: 0,
+        first_left_out: None,
     }
 }
 

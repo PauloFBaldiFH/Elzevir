@@ -133,6 +133,7 @@ fn duplicate_blank_and_unresolved_keys_are_reported_not_repaired() {
         columns: vec![1],
         member: 1,
         key: vec![1],
+        orphans: None,
     }]);
     let child = {
         let mut rows = child;
@@ -164,6 +165,7 @@ fn a_member_can_reference_its_own_key_with_trimmed_values() {
         columns: vec![2],
         member: 1,
         key: vec![1],
+        orphans: None,
     }]);
     let report = run(
         &recipe(members, &["preserve", "preserve", "Work.title"]),

@@ -54,6 +54,7 @@ fn sample() -> Recipe {
                         columns: vec![1],
                         member: 1,
                         key: vec![4],
+                        orphans: None,
                     }]),
                 },
             ],
@@ -253,16 +254,19 @@ fn keys_stay_inside_their_members() {
             columns: vec![1],
             member: 3,
             key: vec![1],
+            orphans: None,
         },
         ForeignKey {
             columns: vec![1, 2],
             member: 1,
             key: vec![4],
+            orphans: None,
         },
         ForeignKey {
             columns: vec![1],
             member: 1,
             key: vec![9],
+            orphans: None,
         },
     ] {
         let mut recipe = sample();
@@ -281,6 +285,7 @@ fn keys_stay_inside_their_members() {
         columns: vec![1],
         member: 2,
         key: vec![2],
+        orphans: None,
     }]);
     recipe.validate().unwrap();
 }
