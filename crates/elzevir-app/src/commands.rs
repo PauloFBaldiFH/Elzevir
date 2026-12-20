@@ -894,10 +894,6 @@ impl WriteCommand {
     /// (docs/specs/operations/staff-profiles.md, items 10 and 11). Checked where a person's
     /// request becomes a command, and again by the writer.
     #[must_use]
-    #[expect(
-        clippy::too_many_lines,
-        reason = "the permission table, one arm per family"
-    )]
     pub const fn permission(&self) -> Permission {
         match self {
             // Koha: `circulate_remaining_permissions` for the desk, which here also marks
