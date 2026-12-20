@@ -44,6 +44,15 @@ pub fn interpret(text: &str) -> Option<Discovery> {
         if operator == Operator::Or && rows.iter().any(|row| row.text == value) {
             return None;
         }
+        // The public analyzer drops tokens of 40 UTF-8 bytes or more before
+        // folding. Refuse the whole request instead of losing a required word.
+        if mode == Mode::Approximate
+            && value
+                .split(|c: char| !c.is_alphanumeric())
+                .any(|word| word.len() >= 40)
+        {
+            return None;
+        }
         // A quoted year is ambiguous here. Never turn it into a place filter.
         if field == RowField::Place && !value.chars().any(char::is_alphabetic) {
             return None;
@@ -112,6 +121,16 @@ fn condition(prefix: &str, rows: &[Row]) -> Option<(RowField, Mode, Operator)> {
 
 fn field_mode(name: &[&str]) -> Option<(RowField, Mode)> {
     match name {
+        ["approximate", "title"]
+        | ["with", "approximate", "title"]
+        | ["título" | "titulo", "aproximado"]
+        | ["com", "título" | "titulo", "aproximado"] => Some((RowField::Title, Mode::Approximate)),
+        ["approximate", "author" | "contributor"] | ["autor" | "colaborador", "aproximado"] => {
+            Some((RowField::Author, Mode::Approximate))
+        }
+        ["approximate", "subject"] | ["assunto", "aproximado"] => {
+            Some((RowField::Subject, Mode::Approximate))
+        }
         ["titled", "exactly"]
         | ["with", "exact", "title"]
         | ["com", "título" | "titulo", "exato"] => Some((RowField::Title, Mode::Exact)),
