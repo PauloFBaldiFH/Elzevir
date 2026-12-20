@@ -235,3 +235,12 @@ and distinguish repeats from conflicting numbers. Show changes relative to the
 chosen installed section, or check a new table without a baseline. No writes,
 automatic activation, table contents in URLs or preview history. Clear results
 when inputs change. Offer a downloadable JSON report. XLSX is a separate slice.
+
+Limit each request to 8 MiB, 100,000 physical lines and 64 delimited columns.
+Use the existing import reader for quoted fields, UTF-8 with optional BOM and
+explicit Latin-1. Report syntax errors by logical record and entry problems by
+physical source line. A paired row can contribute two entries. A malformed
+mapping or quote stops comparison. Compare first occurrences only, including
+when reporting keys absent from a partial file. Return at most ten sample
+entries and 1,000 issue references, with 20 shown on screen. Two concurrent
+checks can run, with a ten-second processing budget checked between rows.
