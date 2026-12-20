@@ -263,6 +263,81 @@ mod tests {
     }
 
     #[test]
+    fn guided_discovery_keeps_exact_fields_distinct_and_round_trips_exclusions() {
+        for (field, markers) in [
+            (
+                RowField::Author,
+                &[
+                    "exact author",
+                    "exact contributor",
+                    "autor exato",
+                    "colaborador exato",
+                ][..],
+            ),
+            (RowField::Person, &["exact person", "pessoa exata"]),
+            (
+                RowField::Organization,
+                &[
+                    "exact organization",
+                    "organização exata",
+                    "instituição exata",
+                    "ORGANIZACAO EXATA",
+                    "instituicao exata",
+                ],
+            ),
+            (
+                RowField::Meeting,
+                &["exact meeting", "exact event", "evento exato"],
+            ),
+            (RowField::Subject, &["exact subject", "assunto exato"]),
+            (
+                RowField::Series,
+                &["exact series", "série exata", "serie exata"],
+            ),
+            (RowField::Publisher, &["exact publisher", "editora exata"]),
+            (
+                RowField::Place,
+                &[
+                    "exact place of publication",
+                    "local de publicação exato",
+                    "local de publicacao exato",
+                ],
+            ),
+        ] {
+            for marker in markers {
+                let plan = interpret(&format!(
+                    r#"titled "Exact author" except {marker} “Sá &m2=all” since 1998"#
+                ))
+                .unwrap();
+                assert_eq!(plan.rows.first.mode, Mode::All);
+                let [row] = plan.rows.later.as_slice() else {
+                    panic!("expected exactly one exclusion");
+                };
+                assert_eq!(row.field, field, "{marker}");
+                assert_eq!(row.mode, Mode::Exact);
+                assert_eq!(row.operator, Operator::Not);
+                assert_eq!(row.text, "Sá &m2=all");
+                assert_eq!(plan.years, YearRange::parse(Some("1998"), None));
+                let mut pairs = plan.rows.pairs();
+                pairs.push(("q".into(), plan.rows.first.text.clone()));
+                assert_eq!(Rows::from_pairs(&pairs, false), plan.rows);
+            }
+        }
+        for bad in [
+            r#"exact author "Vale" by "Mira""#,
+            r#"sobre "Rio" exceto assunto exato "Mar""#,
+            r#"exact place of publication "2001""#,
+            r#"exact host item "Tides""#,
+            r#"exact barcode "42""#,
+            r#"exact "Vale""#,
+            r#"exact person "Vale" or exact subject "Mar""#,
+            r#"exact publisher "Luar" exact series"#,
+        ] {
+            assert!(interpret(bad).is_none(), "{bad}");
+        }
+    }
+
+    #[test]
     fn guided_discovery_only_changes_the_requested_title_mode() {
         for (prefix, mode) in [
             ("titled", Mode::All),
