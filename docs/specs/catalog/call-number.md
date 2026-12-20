@@ -106,7 +106,7 @@ exceptions, then save the grid normally. Canceling a preview preserves the draft
 Keep the original rows first. They remain the default table for old profiles and
 legacy suggestions. To add an independent table, append a line starting with
 `@table ` and a unique, case-sensitive identifier (1 to 48 ASCII letters, digits,
-hyphens or underscores), followed by its rows. Repeat for each additional table.
+hyphens or underscores), followed by its rows. Repeat for up to 32 additional tables.
 The following numbers are invented for testing.
 
 ```text

@@ -34,6 +34,7 @@ struct Entry {
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct AuthorTable {
     letters: BTreeMap<char, Vec<Entry>>,
+    named: BTreeMap<String, Self>,
 }
 
 /// What reading a table found, for the library to check against the book.
@@ -61,6 +62,9 @@ pub enum TableError {
     /// No line gave an entry.
     #[error("the table has no entries")]
     Empty,
+    /// Malformed or repeated section header.
+    #[error("invalid or duplicate author table name on line {0}")]
+    Header(usize),
 }
 
 /// How the record is entered: the main entry decides the letter and the number.
@@ -103,17 +107,63 @@ impl AuthorTable {
     ///
     /// # Errors
     ///
-    /// [`TableError`] when the text is too long or has no entries.
+    /// [`TableError`] for excessive input, invalid headers or empty sections.
     pub fn parse(text: &str) -> Result<(Self, TableReport), TableError> {
         let mut report = TableReport::default();
-        let mut seen: BTreeMap<char, BTreeSet<String>> = BTreeMap::new();
-        let mut rows: BTreeMap<char, Vec<(Entry, usize)>> = BTreeMap::new();
+        let mut table = Self::default();
+        let mut name = "";
+        let mut rows = Vec::new();
         let text = text.strip_prefix('\u{feff}').unwrap_or(text);
         for (index, line) in text.lines().enumerate() {
             let number = index + 1;
             if number > MAX_TABLE_LINES {
                 return Err(TableError::TooLong);
             }
+            if let Some(header) = line.trim().strip_prefix('@') {
+                table.add_section(name, std::mem::take(&mut rows), &mut report)?;
+                name = header.strip_prefix("table ").unwrap_or("").trim();
+                if table.named.len() >= 32
+                    || name.is_empty()
+                    || name.len() > 48
+                    || table.named.contains_key(name)
+                    || !name
+                        .bytes()
+                        .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'_' | b'-'))
+                {
+                    return Err(TableError::Header(number));
+                }
+            } else {
+                rows.push((number, line));
+            }
+        }
+        table.add_section(name, rows, &mut report)?;
+        Ok((table, report))
+    }
+
+    /// The empty name selects the original table. Missing sections never fall back.
+    #[must_use]
+    pub fn select(&self, name: &str) -> Option<&Self> {
+        if name.is_empty() {
+            Some(self)
+        } else {
+            self.named.get(name)
+        }
+    }
+
+    /// Stable identifiers available for selection in addition to the default.
+    pub fn names(&self) -> impl Iterator<Item = &str> {
+        self.named.keys().map(String::as_str)
+    }
+
+    fn add_section(
+        &mut self,
+        name: &str,
+        lines: Vec<(usize, &str)>,
+        report: &mut TableReport,
+    ) -> Result<(), TableError> {
+        let mut seen: BTreeMap<char, BTreeSet<String>> = BTreeMap::new();
+        let mut rows: BTreeMap<char, Vec<(Entry, usize)>> = BTreeMap::new();
+        for (number, line) in lines {
             let line = line.trim_end_matches('\r');
             let trimmed = line.trim();
             if trimmed.is_empty() || trimmed.starts_with('#') {
@@ -168,10 +218,21 @@ impl AuthorTable {
                 entries.into_iter().map(|(entry, _)| entry).collect(),
             );
         }
-        if report.entries == 0 {
+        if letters.is_empty() {
             return Err(TableError::Empty);
         }
-        Ok((Self { letters }, report))
+        if name.is_empty() {
+            self.letters = letters;
+        } else {
+            self.named.insert(
+                name.to_owned(),
+                Self {
+                    letters,
+                    ..Self::default()
+                },
+            );
+        }
+        Ok(())
     }
 
     /// The notation of a record entered under `entry`, with `title` the title proper.
@@ -473,5 +534,30 @@ mod tests {
         let (_, report) = AuthorTable::parse("Ab 12\nAc 11\nAb 13\n").unwrap();
         assert_eq!(report.out_of_order, [2]);
         assert_eq!(report.repeated, [3]);
+    }
+}
+
+#[cfg(test)]
+mod sections {
+    use super::{AuthorTable, TableError};
+
+    #[test]
+    fn isolates_duplicate_detection_and_preserves_line_numbers() {
+        let (tables, report) = AuthorTable::parse("Ab 101\n@table other\nAb 202\nAb 203").unwrap();
+        assert_eq!(tables.names().collect::<Vec<_>>(), ["other"]);
+        assert_eq!(report.entries, 2);
+        assert_eq!(report.repeated, [4]);
+        assert_eq!(
+            AuthorTable::parse("Ab 100\n@table x\nAb 201\n@table x"),
+            Err(TableError::Header(4))
+        );
+        assert_eq!(
+            AuthorTable::parse("Ab 100\n@table x"),
+            Err(TableError::Empty)
+        );
+        assert_eq!(
+            AuthorTable::parse("Ab 100\n@table ../x"),
+            Err(TableError::Header(2))
+        );
     }
 }

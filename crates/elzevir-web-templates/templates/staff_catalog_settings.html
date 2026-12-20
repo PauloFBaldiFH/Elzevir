@@ -48,6 +48,17 @@
 <option value="letters"{% if profile.method == "letters" %} selected{% endif %}>{{ t.get("call-letters") }}</option>
 <option value="none"{% if profile.method == "none" %} selected{% endif %}>{{ t.get("call-none") }}</option>
 </select></label>
+{% if !table_names.is_empty() || !profile.table_name.is_empty() %}
+<label>{{ t.get("call-table-source") }}<select name="table_name">
+<option value="">{{ t.get("call-table-default") }}</option>
+{% if !profile.table_name.is_empty() && !table_names.contains(&profile.table_name) %}
+<option value="{{ profile.table_name }}" selected>{{ profile.table_name }} — {{ t.get("call-table-missing") }}</option>
+{% endif %}
+{% for id in table_names %}
+<option value="{{ id }}"{% if *id == profile.table_name %} selected{% endif %}>{{ id }}</option>
+{% endfor %}
+</select></label>
+{% endif %}
 <label>{{ t.get("call-mark") }}<select name="mark">
 <option value="none"{% if profile.mark == "none" %} selected{% endif %}>{{ t.get("call-none") }}</option>
 <option value="one"{% if profile.mark == "one" %} selected{% endif %}>{{ t.get("call-one") }}</option>
