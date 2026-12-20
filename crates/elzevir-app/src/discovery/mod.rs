@@ -255,6 +255,59 @@ mod tests {
     use super::*;
 
     #[test]
+    fn guided_discovery_expands_only_explicit_publication_decades() {
+        for suffix in [
+            "in the 1990s",
+            "published in the 1990s",
+            "nos anos 1990",
+            "NA DÉCADA DE 1990",
+            "publicadas nos anos 1990",
+            "publicadas na decada de 1990",
+        ] {
+            let query = format!(r#"titled "in the 1980s" except by "Mira" {suffix}"#);
+            let plan = interpret(&query).unwrap();
+            assert_eq!(plan.years, YearRange::parse(Some("1990"), Some("1999")));
+            assert_eq!(plan.rows.first.text, "in the 1980s");
+            assert_eq!(plan.rows.later[0].operator, Operator::Not);
+        }
+        for start in (1000..=2990).step_by(10) {
+            let query = format!(r#"about "Rain" in the {start}s"#);
+            let years = interpret(&query).unwrap().years.unwrap();
+            assert_eq!((years.from, years.to), (Some(start), Some(start + 9)));
+        }
+        assert_eq!(
+            interpret(r#"sobre "Mar" em 1990"#).unwrap().years,
+            YearRange::parse(Some("1990"), Some("1990"))
+        );
+        assert_eq!(interpret(r#"titled "nos anos 1990""#).unwrap().years, None);
+        assert!(interpret("nos anos 1990").is_none());
+    }
+
+    #[test]
+    fn guided_discovery_never_guesses_a_decade_or_discards_a_second_period() {
+        for suffix in [
+            "in the 90s",
+            "nos anos 90",
+            "in the 1990",
+            "in the 1991s",
+            "na década de 1995",
+            "nos anos 1990s",
+            "nos anos １９９０",
+            "in the 0990s",
+            "in the 3000s",
+            "in the 1990ss",
+            "nos anos 1990 desde 1991",
+            "in the 1990s or in the 2000s",
+            "na década de",
+        ] {
+            assert!(
+                interpret(&format!(r#"about "Rain" {suffix}"#)).is_none(),
+                "{suffix}"
+            );
+        }
+    }
+
+    #[test]
     fn guided_discovery_limits_approximate_spelling_to_requested_rows() {
         for (marker, field) in [
             ("approximate title", RowField::Title),
