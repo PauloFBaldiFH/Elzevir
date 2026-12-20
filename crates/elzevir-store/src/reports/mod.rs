@@ -585,6 +585,27 @@ mod studio_tests {
                 cell(0)
             ]]
         );
+        for (modifier, value, expected) in [
+            (
+                "DISTINCT ",
+                5,
+                [reference[0], reference[1], reference[2], 0],
+            ),
+            ("", 5, [3, 3, 3, 0]),
+            ("DISTINCT ", 6, [0, 0, 0, 0]),
+        ] {
+            let sql = format!(
+                "SELECT COUNT({modifier}item_id), COUNT({modifier}instance_id), COUNT({modifier}work_id), COUNT({modifier}hub_id) FROM inventory_v2 WHERE work_id=:value"
+            );
+            let blocks = Definition::try_from_sql(&sql).unwrap();
+            let saved = serde_json::to_string(&blocks).unwrap();
+            let restored: Definition = serde_json::from_str(&saved).unwrap();
+            for query in [sql, restored.sql().unwrap()] {
+                let result = studio::preview(&rows, &query, value).unwrap();
+                assert_eq!(result.rows, [expected.map(cell).to_vec()]);
+            }
+            assert!(studio::block_page(&rows, restored, value).is_err());
+        }
         let sql = "SELECT item_id,instance_id,work_id,hub_id FROM inventory_v2 WHERE work_id=:value ORDER BY item_id";
         let blocks = Definition::try_from_sql(sql).unwrap();
         assert_eq!(blocks.version, 2);
