@@ -1459,6 +1459,9 @@ pub struct InstanceView {
     /// The titles and numbers of its hosts, which search finds it by
     /// (docs/specs/catalog/parts-and-host.md, item 25).
     pub hosts: crate::host_view::IndexedHosts,
+    /// The Instance's electronic locations, in order (docs/specs/opac/search-and-record.md,
+    /// item 22).
+    pub electronic_locations: Vec<crate::description::ElectronicLocation>,
     /// Hidden from the public catalogue.
     pub opac_hidden: bool,
     /// Where the cover it shows comes from, if it has one from a source: a kept main
@@ -1705,6 +1708,19 @@ pub trait CatalogReader: Send + Sync {
         &self,
         instances: &[InstanceId],
     ) -> Result<Vec<(InstanceId, ItemState)>, CatalogReadError>;
+
+    /// The address that opens each of `instances` online: its first electronic location
+    /// that gives online access ([`crate::description::ElectronicLocation::gives_online_access`]).
+    /// An Instance without one is left out. One read for all of them
+    /// (docs/specs/opac/search-and-record.md, items 4 and 24).
+    ///
+    /// # Errors
+    ///
+    /// When storage fails.
+    fn online_access(
+        &self,
+        instances: &[InstanceId],
+    ) -> Result<BTreeMap<InstanceId, String>, CatalogReadError>;
 
     /// The code tables, for showing names in place of codes.
     ///

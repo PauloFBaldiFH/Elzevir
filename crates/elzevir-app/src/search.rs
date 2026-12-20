@@ -164,7 +164,8 @@ pub struct SearchDocument {
     pub original_languages: Vec<String>,
     /// The collections of the Items, by number, distinct (item 30).
     pub collections: Vec<String>,
-    /// At least one Item can be lent now (item 32).
+    /// At least one Item can be lent now, or the Instance can be opened online now
+    /// (item 32; docs/specs/opac/search-and-record.md, item 24).
     pub available: bool,
     /// Every status an Item has now, distinct, in [`ITEM_STATUSES`] order (item 45).
     pub item_statuses: Vec<&'static str>,
@@ -182,8 +183,8 @@ pub struct SearchDocument {
     pub usable: bool,
 }
 
-/// The one value of [`Facet::Availability`]: an Instance with an Item that can be lent now
-/// (docs/specs/catalog/advanced-search.md, item 32).
+/// The one value of [`Facet::Availability`]: an Instance with an Item that can be lent now,
+/// or with online access (docs/specs/catalog/advanced-search.md, item 32).
 pub const AVAILABLE: &str = "available";
 
 /// The values of [`Facet::ItemStatus`], in the order the panel lists them
@@ -343,7 +344,8 @@ pub fn document_of(instance: &InstanceView, items: &[ItemView]) -> SearchDocumen
         audiences: audiences(instance),
         supplements: instance.supplements.clone(),
         original_languages: instance.original_languages.clone(),
-        available: items.iter().any(|item| item.state().is_available()),
+        available: items.iter().any(|item| item.state().is_available())
+            || crate::description::has_online_access(&instance.electronic_locations),
         item_statuses: item_statuses(items),
         acquired: acquired_days(items),
         collections: numbers(
@@ -1478,6 +1480,7 @@ mod tests {
                 notes: Vec::new(),
                 languages: Vec::new(),
                 hosts: crate::host_view::IndexedHosts::default(),
+                electronic_locations: Vec::new(),
                 opac_hidden: false,
                 cover: None,
             }))
@@ -1500,6 +1503,13 @@ mod tests {
             _: &[InstanceId],
         ) -> Result<Vec<(InstanceId, crate::catalog::ItemState)>, CatalogReadError> {
             Ok(Vec::new())
+        }
+
+        fn online_access(
+            &self,
+            _: &[InstanceId],
+        ) -> Result<std::collections::BTreeMap<InstanceId, String>, CatalogReadError> {
+            Ok(std::collections::BTreeMap::new())
         }
 
         fn codes(&self) -> Result<crate::catalog::CodeLists, CatalogReadError> {
@@ -1647,6 +1657,39 @@ mod tests {
         let document = document_of(&view, &[]);
         assert_eq!(document.audiences, ["Ensino médio.", "maudience:juv"]);
         assert_eq!(document.supplements, ["bibliography"]);
+    }
+
+    #[test]
+    fn an_instance_with_online_access_is_available_without_items() {
+        use crate::description::{ElectronicLocation, LocationKind};
+        let fake = Fake {
+            effects: Vec::new(),
+            existing: vec![InstanceId(1)],
+            batches: Mutex::new(Vec::new()),
+        };
+        let view = fake.instance(InstanceId(1)).unwrap().unwrap();
+        let at = |address: &str, kind| ElectronicLocation {
+            address: address.to_owned(),
+            kind,
+        };
+        let online = InstanceView {
+            electronic_locations: vec![at("https://example.org/book", LocationKind::Resource)],
+            ..view.clone()
+        };
+        assert!(document_of(&online, &[]).available);
+        // A related resource, or an address that cannot be a link, opens nothing.
+        for kind in [LocationKind::Related { notes: Vec::new() }, LocationKind::Resource] {
+            let address = if kind == LocationKind::Resource {
+                "javascript:alert(1)"
+            } else {
+                "https://example.org/contents"
+            };
+            let none = InstanceView {
+                electronic_locations: vec![at(address, kind)],
+                ..view.clone()
+            };
+            assert!(!document_of(&none, &[]).available);
+        }
     }
 
     #[test]

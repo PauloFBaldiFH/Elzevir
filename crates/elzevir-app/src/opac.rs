@@ -146,6 +146,9 @@ pub struct ResultRow {
     pub items: u32,
     /// Items available ([`crate::catalog::ItemState::is_available`]).
     pub available: u32,
+    /// The address that opens it online, when it has online access
+    /// (docs/specs/opac/search-and-record.md, items 4 and 24).
+    pub online: Option<String>,
     /// The format group of its published deposit's primary file
     /// ([`crate::search::file_format`]), when it has one (deposit.md, stage 5, item 7).
     pub digital: Option<&'static str>,
@@ -381,12 +384,14 @@ fn named_collections(
     Ok((facet, chosen))
 }
 
-/// The hits with their Items counted, read for all of them at once.
+/// The hits with their Items counted and their online access, each read for all of them
+/// at once.
 pub(crate) fn with_availability<C: CatalogReader + ?Sized>(
     catalog: &C,
     hits: Vec<SearchHit>,
 ) -> Result<Vec<ResultRow>, OpacError> {
     let instances: Vec<InstanceId> = hits.iter().map(|hit| hit.instance).collect();
+    let mut online = catalog.online_access(&instances)?;
     let mut counts: BTreeMap<InstanceId, (u32, u32)> = BTreeMap::new();
     for (instance, state) in catalog.item_statuses(&instances)? {
         let (items, available) = counts.entry(instance).or_default();
@@ -400,6 +405,7 @@ pub(crate) fn with_availability<C: CatalogReader + ?Sized>(
         .map(|hit| {
             let (items, available) = counts.get(&hit.instance).copied().unwrap_or_default();
             ResultRow {
+                online: online.remove(&hit.instance),
                 hit,
                 items,
                 available,
