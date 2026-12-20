@@ -86,3 +86,7 @@ None, because this delivery has no parity area.
 addresses, `public_url`, `[backup]`, `[tunnel]`, reload,
 secrets, built-in HTTPS, and service handling have their own stages.
 Unimplemented keys are rejected.
+
+The library's policy choices, which ADR 0021 moves from the domain file to
+typed rows of the database, are listed in the
+[choice registry](policy-choices.md).
