@@ -6,7 +6,7 @@ use elzevir_app::import::{
     recipe::{
         ForeignKey, Reader, Recipe, RecipeError, Status,
         convert::Staged,
-        propose::{Left, PrimaryCandidate, propose},
+        propose::{Left, PrimaryCandidate, WithOrphans, propose},
     },
     scratch::MemoryScratch,
 };
@@ -67,6 +67,7 @@ fn candidate(child: Column, parent: Column) -> Pair {
         parent,
         matched: 4,
         orphans: 0,
+        orphan_values: 0,
         multiple: 0,
         first_match: Some((2, 2)),
         first_orphan: None,
@@ -75,6 +76,7 @@ fn candidate(child: Column, parent: Column) -> Pair {
         weight: Some(1_000),
         competing: false,
         assessment: Assessment::Candidate,
+        shorter_outside_review: false,
     }
 }
 
@@ -201,4 +203,49 @@ fn another_key_version_or_a_subject_outside_the_batch_is_refused() {
     assert!(propose(&members, &[synthetic(Vec::new())], 3).is_err());
     let outside = vec![candidate(column(2, 1), column(5, 1))];
     assert!(propose(&members, &[synthetic(outside)], 1).is_err());
+}
+
+/// ADR 0022: a reference with orphans in the review band is listed for the
+/// operator with its orphan evidence and never written into the draft.
+#[test]
+fn a_reference_with_orphans_is_listed_and_never_preselected() {
+    let parent: String = std::iter::once("id,title".to_owned())
+        .chain((1..=40).map(|n| format!("k{n},t{n}")))
+        .collect::<Vec<_>>()
+        .join("\n");
+    // 100 child rows over 40 parents, then 2 rows with an orphan value.
+    let mut child: String = std::iter::once("ref".to_owned())
+        .chain((0..100).map(|n| format!("k{}", n % 40 + 1)))
+        .collect::<Vec<_>>()
+        .join("\n");
+    child.push_str("\nmissing\nmissing");
+    let (parent, child) = (table(&parent), table(&child));
+    let found = inventory(&[parent.clone(), child.clone()], 2).unwrap();
+    let pair = found.pairs.iter().find(|p| p.parent.column == 1).unwrap();
+    assert!(matches!(pair.assessment, Assessment::CandidateWithOrphans));
+    let members = [staged(A, &parent), staged(B, &child)];
+    let proposal = propose(&members, &[found], 1).unwrap();
+    assert!(
+        proposal
+            .recipe
+            .source
+            .members
+            .iter()
+            .all(|m| m.foreign_keys.is_none())
+    );
+    assert!(proposal.primary_candidates.is_empty());
+    assert_eq!(
+        proposal.with_orphans,
+        vec![WithOrphans {
+            member: 2,
+            columns: vec![1],
+            parent: 1,
+            key: vec![1],
+            orphans: 2,
+            orphan_values: 1,
+            nonblank: 102,
+            distinct: 41,
+            first_orphan: Some(102),
+        }]
+    );
 }

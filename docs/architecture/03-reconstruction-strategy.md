@@ -607,7 +607,7 @@ Phase 12 is detailed as items interleaved in the evolution waves, and the work a
 
 ### Universal import v4 track
 
-**Increment 1a approved by Paulo on 2026-11-28. Revised phase 4 order (steps 0 and 4i to 4p) approved by Paulo on 2026-12-16**, from the universal import audit (PRs #1018 to #1021). This track has its own numbering. Approval for dedicated migration of a Koha installation remains recorded in global Phase 5.
+**Increment 1a approved by Paulo on 2026-11-28. Revised phase 4 order (steps 0 and 4i to 4p) approved by Paulo on 2026-12-16**, from the universal import audit (PRs #1018 to #1021). Steps 4i to 4o merged from 2026-12-16 to 2026-12-18 under ADRs 0013 to 0020; the rows were marked on 2026-12-20. This track has its own numbering. Approval for dedicated migration of a Koha installation remains recorded in global Phase 5.
 The 2026-11-28 revision adds independent authority and patron imports to the universal tool contract. Phase 0 gathers evidence and tests that protect current behavior. [Study and inventory](../evidence/import-v4/README.md) and [proposed contract](../specs/catalog/universal-import-v4.md).
 
 | Order | First verifiable delivery and phase boundary |
@@ -620,13 +620,14 @@ The 2026-11-28 revision adds independent authority and patron imports to the uni
 | 3, merged | Combined selection and optional movements. Oracle for the seven combinations, resumption and reimport, versions revalidated in the transaction. |
 | 4a to 4h, merged | Read-only inference: column roles, entity roles, single and composite keys, junctions and their reuse, staff field review, and identifier evidence (ISBN, ISSN, DOI). No inferred plan reaches a writer. |
 | 0, merged | Before any new step: CLI catalog confirmation records the actor and checks permission (B-01); the CLI applies the mixed-source access policy (B-03); a catalog batch refuses a dump with patron tables unless the operator can inventory sources (B-04). Merged in PRs #1023, #1025 and #1026 on 2026-12-16; the up-front refusal of B-01 and the remaining edge-case proofs came with the wave 1 lane. |
-| 4i | Detector contract without new detectors: several hypotheses per value and column, named features and counter-evidence, summed log2 weights with a versioned definition. Migrate ISBN, ISSN, and DOI; a header plus one checksum is no longer "likely". |
-| 4j | Key and relation discovery at scale: one value-grouping pass with disk spill, results marked incomplete instead of refused, composite keys beyond two columns. Measure 100k and 1M rows and 100 tables. |
-| 4k | Read-only executable recipe: versioned source description (members, columns, nulls, keys, foreign keys) plus a separate BIBFRAME mapping, identical in CLI and Staff. One header thesaurus. Requires 4i. |
-| 4l | Narrow write slice: one profile-less tabular source, Work and Instance with title and identifiers, recipe, native preview, writer confirmation, and re-import without duplicates through the existing executor and matching. Requires 0, 4i, and 4k. |
-| 4m | Permanent home for unprojected ("preserve") data and import lineage, with retention per batch kind. Requires 4l. |
-| 4n | Widen: Items and 1:N, then N:N and authorities by role, then patrons behind the permission boundary. |
-| 4o | More detectors under the 4i contract, ISMN first. |
+| 4i, merged | Detector contract without new detectors: several hypotheses per value and column, named features and counter-evidence, summed log2 weights with a versioned definition. Migrate ISBN, ISSN, and DOI; a header plus one checksum is no longer "likely". |
+| 4j, merged | Key and relation discovery at scale: one value-grouping pass with disk spill, results marked incomplete instead of refused, composite keys beyond two columns. Measure 100k and 1M rows and 100 tables. |
+| 4k, merged | Read-only executable recipe: versioned source description (members, columns, nulls, keys, foreign keys) plus a separate BIBFRAME mapping, identical in CLI and Staff. One header thesaurus. Requires 4i. |
+| 4l, merged | Narrow write slice: one profile-less tabular source, Work and Instance with title and identifiers, recipe, native preview, writer confirmation, and re-import without duplicates through the existing executor and matching. Requires 0, 4i, and 4k. |
+| 4m, merged | Permanent home for unprojected ("preserve") data and import lineage, with retention per batch kind. Requires 4l. |
+| 4n, merged | Widen: Items and 1:N, then N:N and authorities by role, then patrons behind the permission boundary. |
+| 4o, merged | More detectors under the 4i contract, ISMN first. |
+| ADR 0022 (before 4p), merged | ADR 0022 (orphan references as graded evidence, option C): contract, `candidate_with_orphans` in key discovery, the proposal list and per-band scoring. The holdout engine freeze moves to its merge. A recipe reference confirmed over orphans keeps today's rule (not offerable) until its writer step. |
 | 4p | Holdout evaluation as the phase 4 exit: freeze engine and thresholds, then import a data family no agent has seen, with every profile disabled, after approval. |
 | 5 | Advanced review and binaries in separate deliveries. Require a layout and oracle before accepting Biblioteca Fácil, PGDMP, or ISIS records. |
 | 6 | Measure scale, authorized pilot, operation, and retention. Optional AI can propose a reviewable recipe using permitted data. |

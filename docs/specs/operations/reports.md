@@ -915,6 +915,8 @@ comparisons. Operator search narrows those choices further. Applying or
 dropping a comparison uses that field, even on an existing condition.
 With **All operators**, keep the existing field when compatible. The
 chooser and search never edit the definition or enter its history.
+Reapplying a condition that leaves the definition unchanged preserves both
+undo and redo. A different edit after undo clears redo.
 Escape in the search clears both filters and keeps focus in the search.
 After undo, redo or removal, if the apply button is disabled by the
 filters, focus the search so the operator can recover by keyboard.
@@ -931,7 +933,9 @@ Words match in any order, ignoring case and accents. Selected columns stay
 visible in their current order. In **By column**, search applies only to
 **Add measure** and also accepts operation names. Enter focuses the first
 available match. Escape clears the search. Searching leaves the definition,
-undo history and preview unchanged.
+undo history and preview unchanged. Removing a measure focuses the selector
+in its place. If the search leaves **Add measure** disabled there, focus
+returns to **Find a column** with the search intact.
 
 For inventory and bibliographic sources, choose **Preview output** in the
 column controls. Rows remain the default for existing definitions. The two
@@ -1104,6 +1108,21 @@ withdrawal condition is part of the SQL and stays in the saved revision.
 The private library shows when each report’s current revision was saved (UTC).
 Choose **Recently saved** to see the latest edits first. Reports saved in the same
 second appear in title order, including across page boundaries.
+
+**Private favorites.** In My reports, mark or unmark a saved report by
+keyboard. Favorites only combines with the title and method filters before
+sorting and pagination. Keep the search, order and page size after each
+change. Clamp the page when the last match leaves it and leave the filter
+available when no favorites match.
+
+A favorite belongs to the private definition. It survives renaming and
+editing without changing the saved time, consuming a revision or affecting
+other reports. New reports and copies start unmarked. Transfers omit
+favorites. Set the requested state explicitly so a retry cannot reverse it.
+Only the signed-in owner may change a currently accessible report, using
+a CSRF-protected POST. Recheck the current definition and its SQL, branch
+or fund access on the writer. Record the report ID and requested state in
+the staff audit without the title, query, parameters or results.
 
 Saved definitions are private to the account and institution. Each save
 records a revision with the mode and original text or validated tree. The

@@ -412,7 +412,7 @@ fn the_home_count_opens_the_list_of_holds_waiting_for_pickup() {
         )),
         "{home}"
     );
-    assert!(home.contains("<a class=\"module-link\" href=\"/equipe/circulacao/devolucao\">"));
+    assert!(home.contains("<a class=\"module-link\" href=\"/equipe/modulo/circulacao\">"));
     assert!(request(address, "GET", "/equipe/barra", &res, "").contains(path));
 
     // The groups add up to the home count; a closed day changes nothing.

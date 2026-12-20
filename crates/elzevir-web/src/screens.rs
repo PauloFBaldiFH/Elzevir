@@ -16,8 +16,23 @@ pub(crate) struct Screen {
     pub(crate) route: &'static str,
     /// The Fluent key of the screen's name.
     pub(crate) name_key: &'static str,
+    /// Its home hub (§22 item 18), or `home`.
+    pub(crate) hub: &'static str,
+    /// What it is, which decides the section of the hub page that lists it (§22 item 19).
+    pub(crate) kind: &'static str,
+    /// The screen that sends it what it needs (a selection, a kind), for a screen that
+    /// answers nothing useful alone; the hub page lists that screen instead (§22 item 19).
+    pub(crate) from: Option<&'static str>,
     /// The access test the screen applies.
     pub(crate) allowed: Allowed,
+}
+
+/// One hub of §22 item 18 and the address of its page (item 19).
+pub(crate) struct HubEntry {
+    pub(crate) key: &'static str,
+    pub(crate) route: &'static str,
+    pub(crate) name_key: &'static str,
+    pub(crate) tone: &'static str,
 }
 
 /// One search scope: what the operator types and the screen that answers.

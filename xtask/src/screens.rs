@@ -61,8 +61,21 @@ const ENDING_PLACEHOLDERS: [&str; 4] = ["W1-5b", "W1-5c", "W1-6", "W1-7"];
 /// One staff screen.
 pub(crate) struct Screen {
     pub(crate) route: String,
+    pub(crate) hub: String,
+    pub(crate) kind: String,
     pub(crate) access: String,
     pub(crate) name: String,
+    /// The screen that sends to it what it needs, such as the selection to print, for a
+    /// screen that answers nothing useful alone; its hub page lists that screen instead.
+    pub(crate) from: Option<String>,
+}
+
+/// One hub of §22 item 18 and the screen that is its page (item 19).
+pub(crate) struct Hub {
+    pub(crate) key: String,
+    pub(crate) route: String,
+    pub(crate) name: String,
+    pub(crate) tone: String,
 }
 
 /// An entry of one of the header's lists: where it leads, or the roadmap item that will
@@ -121,6 +134,7 @@ pub(crate) struct Registry {
     pub(crate) modules: Vec<Entry>,
     pub(crate) tools: Vec<Entry>,
     pub(crate) keys: Vec<Key>,
+    pub(crate) hubs: Vec<Hub>,
     pub(crate) screen_keys: Vec<ScreenKey>,
 }
 
@@ -143,6 +157,7 @@ impl Registry {
             .chain(self.entries().map(|(_, entry)| entry.label.as_str()))
             .chain(self.scopes.iter().map(|scope| scope.hint.as_str()))
             .chain(self.keys.iter().map(|key| key.label.as_str()))
+            .chain(self.hubs.iter().map(|hub| hub.name.as_str()))
             .chain(self.screen_keys.iter().map(|key| key.label.as_str()))
             .collect()
     }
@@ -205,12 +220,18 @@ fn staff_route(value: &Value, at: &str) -> Result<String, String> {
 fn screen(value: &Value, index: usize) -> Result<Screen, String> {
     let at = format!("screens[{index}]");
     let route = staff_route(value, &at)?;
-    one_of(value, "hub", &at, &HUBS)?;
-    one_of(value, "kind", &at, &KINDS)?;
+    let hub = one_of(value, "hub", &at, &HUBS)?;
+    let kind = one_of(value, "kind", &at, &KINDS)?;
     Ok(Screen {
         route,
+        hub,
+        kind,
         access: access_path(value, &at)?,
         name: text(value, "name", &at)?.to_owned(),
+        from: value
+            .get("from")
+            .map(|_| text(value, "from", &at).map(str::to_owned))
+            .transpose()?,
     })
 }
 
@@ -343,6 +364,49 @@ fn key(value: &Value, index: usize) -> Result<Key, String> {
     })
 }
 
+/// The hubs of §22 item 18, each once and in that order, each with one page: the screen of
+/// kind `hub` of its own hub (item 19).
+/// A registry without the list (the unit tests' small ones) has no hub pages.
+fn hubs(json: &Value, screens: &[Screen]) -> Result<Vec<Hub>, String> {
+    if json.get("hubs").is_none() {
+        return Ok(Vec::new());
+    }
+    let hubs = array(json, "hubs")?
+        .iter()
+        .enumerate()
+        .map(|(index, value)| {
+            let at = format!("hubs[{index}]");
+            Ok(Hub {
+                key: one_of(value, "key", &at, &HUBS[1..])?,
+                route: staff_route(value, &at)?,
+                name: text(value, "name", &at)?.to_owned(),
+                tone: one_of(value, "tone", &at, &TONES)?,
+            })
+        })
+        .collect::<Result<Vec<_>, String>>()?;
+    let keys: Vec<&str> = hubs.iter().map(|hub| hub.key.as_str()).collect();
+    if keys != HUBS[1..] {
+        return Err(format!(
+            "{JSON}: `hubs` lists {keys:?}; it must list {:?}, in that order",
+            &HUBS[1..]
+        ));
+    }
+    for hub in &hubs {
+        let pages: Vec<&str> = screens
+            .iter()
+            .filter(|screen| screen.hub == hub.key && screen.kind == "hub")
+            .map(|screen| screen.route.as_str())
+            .collect();
+        if pages != [hub.route.as_str()] {
+            return Err(format!(
+                "{JSON}: the hub {:?} has the pages {pages:?}; it needs exactly its own, {:?}",
+                hub.key, hub.route
+            ));
+        }
+    }
+    Ok(hubs)
+}
+
 /// A key of one screen, checked against the screens and the header's keys.
 fn screen_key(
     value: &Value,
@@ -381,6 +445,33 @@ fn screen_key(
     })
 }
 
+/// No route declared twice, and every screen reached `from` another one reached directly.
+fn routes_once_and_reached(screens: &[Screen], support: &[Support]) -> Result<(), String> {
+    for screen in screens {
+        if let Some(from) = &screen.from
+            && !screens
+                .iter()
+                .any(|other| &other.route == from && other.from.is_none())
+        {
+            return Err(format!(
+                "{JSON}: {:?} is reached from {from:?}, which is not a screen reached directly",
+                screen.route
+            ));
+        }
+    }
+    let mut routes = BTreeSet::new();
+    let declared = screens
+        .iter()
+        .map(|screen| &screen.route)
+        .chain(support.iter().map(|support| &support.route));
+    for route in declared {
+        if !routes.insert(route.as_str()) {
+            return Err(format!("{JSON}: the route {route:?} is declared twice"));
+        }
+    }
+    Ok(())
+}
+
 /// Reads and validates the registry: every field present and of a known value, no route or
 /// scope twice, no shortcut twice or reserved, every list entry on a declared screen.
 pub(crate) fn read(json: &Value) -> Result<Registry, String> {
@@ -397,16 +488,7 @@ pub(crate) fn read(json: &Value) -> Result<Registry, String> {
         .enumerate()
         .map(|(index, value)| supporting(value, index, &screens))
         .collect::<Result<Vec<_>, _>>()?;
-    let mut routes = BTreeSet::new();
-    let declared = screens
-        .iter()
-        .map(|screen| &screen.route)
-        .chain(support.iter().map(|support| &support.route));
-    for route in declared {
-        if !routes.insert(route.as_str()) {
-            return Err(format!("{JSON}: the route {route:?} is declared twice"));
-        }
-    }
+    routes_once_and_reached(&screens, &support)?;
     let scopes = array(json, "scopes")?
         .iter()
         .enumerate()
@@ -474,6 +556,7 @@ pub(crate) fn read(json: &Value) -> Result<Registry, String> {
             .collect::<Result<Vec<_>, _>>()
     };
     Ok(Registry {
+        hubs: hubs(json, &screens)?,
         support,
         new: list("new")?,
         modules: list("modules")?,
@@ -497,7 +580,7 @@ pub(crate) fn generate(registry: &Registry, header: &str) -> Result<Vec<(String,
     write!(
         out,
         "//! The registry of staff screens (interface §22, item 5), from `{JSON}`.\n\n\
-         use crate::screens::{{KeyEntry, LinkEntry, ScopeEntry, Screen, ScreenKeyEntry}};\n\n\
+         use crate::screens::{{HubEntry, KeyEntry, LinkEntry, ScopeEntry, Screen, ScreenKeyEntry}};\n\n\
          /// Every declared staff screen, in registry order.\n\
          pub(crate) static SCREENS: [Screen; {}] = [\n",
         registry.screens.len()
@@ -506,8 +589,8 @@ pub(crate) fn generate(registry: &Registry, header: &str) -> Result<Vec<(String,
     for screen in &registry.screens {
         writeln!(
             out,
-            "    Screen {{ route: {:?}, name_key: {:?}, allowed: crate::{} }},",
-            screen.route, screen.name, screen.access
+            "    Screen {{ route: {:?}, name_key: {:?}, hub: {:?}, kind: {:?}, from: {:?}, allowed: crate::{} }},",
+            screen.route, screen.name, screen.hub, screen.kind, screen.from, screen.access
         )
         .map_err(error)?;
     }
@@ -578,11 +661,31 @@ pub(crate) fn generate(registry: &Registry, header: &str) -> Result<Vec<(String,
         out.push_str("];\n");
     }
     write_keys(&mut out, &registry.keys).map_err(error)?;
+    write_hubs(&mut out, &registry.hubs).map_err(error)?;
     write_screen_keys(&mut out, &registry.screen_keys).map_err(error)?;
     Ok(vec![
         ("mod.rs".to_owned(), index),
         ("staff_screens.rs".to_owned(), out),
     ])
+}
+
+/// Writes `HUBS`, the hubs and their pages, in the order of §22 item 18.
+fn write_hubs(out: &mut String, hubs: &[Hub]) -> std::fmt::Result {
+    write!(
+        out,
+        "\n/// The hubs and their pages, in the order of §22 item 18.\n\
+         pub(crate) const HUBS: [HubEntry; {}] = [\n",
+        hubs.len()
+    )?;
+    for hub in hubs {
+        writeln!(
+            out,
+            "    HubEntry {{ key: {:?}, route: {:?}, name_key: {:?}, tone: {:?} }},",
+            hub.key, hub.route, hub.name, hub.tone
+        )?;
+    }
+    out.push_str("];\n");
+    Ok(())
 }
 
 /// Writes `KEYS`, the header's own keys, for the keyboard help.
@@ -670,6 +773,69 @@ mod tests {
         assert!(stray.err().unwrap().contains("which is not a screen"));
         let twice = with(r#"{ "route": "/equipe/a", "serves": "/equipe/a" }"#);
         assert!(twice.err().unwrap().contains("declared twice"));
+    }
+
+    #[test]
+    fn every_hub_is_listed_once_in_order_with_one_page_of_its_own() {
+        let screen = |route: &str, hub: &str, kind: &str| {
+            format!(
+                r#"{{ "route": "{route}", "hub": "{hub}", "kind": "{kind}", "access": "staff_bar::any_staff", "name": "n" }}"#
+            )
+        };
+        let page = |key: &str| format!("/equipe/modulo/{key}");
+        let hub = |key: &str| {
+            format!(
+                r#"{{ "key": "{key}", "route": "{}", "name": "hub-{key}", "tone": "admin" }}"#,
+                page(key)
+            )
+        };
+        let with = |screens: &[String], hubs: &[String]| {
+            let json = format!(
+                r#"{{ "screens": [{}], "scopes": [], "new": [], "modules": [], "tools": [], "hubs": [{}] }}"#,
+                screens.join(","),
+                hubs.join(",")
+            );
+            read(&serde_json::from_str(&json).unwrap()).map(|registry| registry.hubs.len())
+        };
+        let keys = &HUBS[1..];
+        let pages: Vec<String> = keys
+            .iter()
+            .map(|key| screen(&page(key), key, "hub"))
+            .collect();
+        let listed: Vec<String> = keys.iter().map(|key| hub(key)).collect();
+        assert_eq!(with(&pages, &listed), Ok(10));
+        // One missing, out of order, a page of another hub, and a second page.
+        assert!(with(&pages, &listed[1..]).is_err());
+        let mut swapped = listed.clone();
+        swapped.swap(0, 1);
+        assert!(with(&pages, &swapped).is_err());
+        let mut elsewhere = pages.clone();
+        elsewhere[0] = screen(&page(keys[0]), keys[1], "hub");
+        assert!(with(&elsewhere, &listed).is_err());
+        let mut second = pages.clone();
+        second.push(screen("/equipe/outra", keys[0], "hub"));
+        assert!(
+            with(&second, &listed)
+                .err()
+                .unwrap()
+                .contains("exactly its own")
+        );
+    }
+
+    #[test]
+    fn a_screen_is_reached_from_a_screen_reached_directly() {
+        let with = |from: &str| {
+            let json = format!(
+                r#"{{ "screens": [
+                     {{ "route": "/equipe/a", "hub": "catalog", "kind": "worklist", "access": "staff_bar::any_staff", "name": "a" }},
+                     {{ "route": "/equipe/a/imprimir", "hub": "catalog", "kind": "print", "access": "staff_bar::any_staff", "name": "p", "from": "{from}" }}
+                   ], "scopes": [], "new": [], "modules": [], "tools": [] }}"#
+            );
+            read(&serde_json::from_str(&json).unwrap()).map(|registry| registry.screens.len())
+        };
+        assert_eq!(with("/equipe/a"), Ok(2));
+        assert!(with("/equipe/b").is_err());
+        assert!(with("/equipe/a/imprimir").is_err());
     }
 
     #[test]

@@ -76,6 +76,10 @@ enum Action {
     },
     /// Remove previous copies of the institution, recording each removal.
     RemovePreviousCopy(RemovalArgs),
+    /// Put a previous copy back in place of the stopped institution.
+    RestorePreviousCopy(PutBackArgs),
+    /// Remove the folders that interrupted restores left beside the institution.
+    RemoveLeftovers(LeftoverArgs),
     /// Copy a completed backup to a new destination.
     Export {
         #[arg(long)]
@@ -100,6 +104,42 @@ struct RemovalArgs {
     /// Required acknowledgement that the copy cannot be brought back.
     #[arg(long = "confirm-removal")]
     confirm: bool,
+}
+
+#[derive(clap::Args)]
+struct PutBackArgs {
+    #[arg(long)]
+    data_dir: PathBuf,
+    /// The copy to put back, as `previous-copies` lists it.
+    #[arg(long)]
+    id: String,
+    /// Check the copy and say what would change, changing nothing.
+    #[arg(long, conflicts_with = "confirm")]
+    dry_run: bool,
+    /// Required acknowledgement that the current state is replaced (it is saved first).
+    #[arg(long = "confirm-restore")]
+    confirm: bool,
+}
+
+#[derive(clap::Args)]
+struct LeftoverArgs {
+    #[arg(long)]
+    data_dir: PathBuf,
+    /// The server configuration, when it is not `server.toml` in the data folder.
+    #[arg(long)]
+    config: Option<PathBuf>,
+    /// List what would be removed and what would be kept, removing nothing.
+    #[arg(long, conflicts_with = "confirm")]
+    dry_run: bool,
+    /// Required acknowledgement that the folders cannot be brought back.
+    #[arg(long = "confirm-removal")]
+    confirm: bool,
+    /// Also remove folders that hold `original-*` files.
+    #[arg(long)]
+    including_originals: bool,
+    /// An unscoped `.tmp` staging folder to remove, by the name the list gives.
+    #[arg(long)]
+    also: Vec<String>,
 }
 
 #[derive(clap::Args)]
@@ -178,6 +218,17 @@ pub(crate) fn snapshot_zst(
     full: bool,
     config: Option<PathBuf>,
 ) -> Result<(), String> {
+    println!("{}", write_snapshot_zst(data_dir, output, full, config)?);
+    Ok(())
+}
+
+/// [`snapshot_zst`] without printing: the answer is returned for a caller that has its own.
+pub(crate) fn write_snapshot_zst(
+    data_dir: &Path,
+    output: Option<PathBuf>,
+    full: bool,
+    config: Option<PathBuf>,
+) -> Result<serde_json::Value, String> {
     let _lock = lock(data_dir)?;
     let output = if let Some(path) = output {
         path
@@ -226,11 +277,7 @@ pub(crate) fn snapshot_zst(
         },
         |_| Ok(()),
     )?;
-    println!(
-        "{}",
-        serde_json::json!({"id":manifest.id,"path":output,"state":"completed"})
-    );
-    Ok(())
+    Ok(serde_json::json!({"id":manifest.id,"path":output,"state":"completed"}))
 }
 
 pub(crate) fn run(args: BackupArgs) -> Result<(), String> {
@@ -325,14 +372,65 @@ pub(crate) fn run(args: BackupArgs) -> Result<(), String> {
         Action::PreviousCopies { data_dir } => {
             println!("{}", previous_copies(&data_dir, jiff::Timestamp::now())?);
         }
-        Action::RemovePreviousCopy(args) => {
-            let now = jiff::Timestamp::now();
-            let id = args.id.as_deref();
-            let removed = remove_previous(&args.data_dir, id, args.expired, args.confirm, now)?;
-            println!("{}", serde_json::json!({ "removed": removed }));
-        }
+        Action::RemovePreviousCopy(args) => println!("{}", remove_previous_cli(&args)?),
+        Action::RestorePreviousCopy(args) => println!("{}", restore_previous(&args)?),
+        Action::RemoveLeftovers(args) => println!("{}", remove_leftovers(&args)?),
     }
     Ok(())
+}
+
+fn remove_previous_cli(args: &RemovalArgs) -> Result<serde_json::Value, String> {
+    let now = jiff::Timestamp::now();
+    let id = args.id.as_deref();
+    let removed = remove_previous(&args.data_dir, id, args.expired, args.confirm, now)?;
+    Ok(serde_json::json!({ "removed": removed }))
+}
+
+fn restore_previous(args: &PutBackArgs) -> Result<serde_json::Value, String> {
+    use crate::previous_copies::PutBack;
+    let mode = match (args.dry_run, args.confirm) {
+        (true, _) => PutBack::DryRun,
+        (false, true) => PutBack::Confirmed,
+        (false, false) => {
+            return Err(
+                "putting a previous copy back replaces the current state (saved first); \
+                 repeat with --confirm-restore, or see what would change with --dry-run"
+                    .to_owned(),
+            );
+        }
+    };
+    crate::previous_copies::put_back(&args.data_dir, &args.id, mode, |output, config| {
+        write_snapshot_zst(
+            &args.data_dir,
+            Some(output.to_path_buf()),
+            config.is_file(),
+            config.is_file().then(|| config.to_path_buf()),
+        )
+        .map(drop)
+    })
+}
+
+fn remove_leftovers(args: &LeftoverArgs) -> Result<serde_json::Value, String> {
+    if !args.dry_run && !args.confirm {
+        return Err(
+            "removing leftover folders cannot be undone; see what would go with --dry-run, \
+             then repeat with --confirm-removal"
+                .to_owned(),
+        );
+    }
+    let config = args
+        .config
+        .clone()
+        .unwrap_or_else(|| args.data_dir.join("server.toml"));
+    crate::restore_leftovers::remove(
+        &args.data_dir,
+        &config,
+        &crate::restore_leftovers::Removal {
+            dry_run: args.dry_run,
+            including_originals: args.including_originals,
+            also: args.also.clone(),
+        },
+    )
 }
 
 /// The previous copies of the institution, as the CLI lists them.
@@ -342,7 +440,16 @@ fn previous_copies(directory: &Path, now: jiff::Timestamp) -> Result<serde_json:
         .iter()
         .map(|copy| copy.json(now, days))
         .collect();
-    Ok(serde_json::json!({ "retention_days": days, "previous_copies": copies }))
+    let leftovers: Vec<_> =
+        crate::restore_leftovers::find(directory, &directory.join("server.toml"))?
+            .iter()
+            .map(crate::restore_leftovers::Leftover::json)
+            .collect();
+    Ok(serde_json::json!({
+        "retention_days": days,
+        "previous_copies": copies,
+        "leftovers": leftovers,
+    }))
 }
 
 /// The CLI's answer to a completed restore. The restore is complete: a failure to
@@ -730,9 +837,12 @@ fn restore_inner(
     let full = configuration.is_some();
     let config = restore_config(&directory, config, &restored, personal_review)?;
 
-    let stage =
-        crate::private_temp::directory_in(crate::restore_journal::trusted_parent(&directory)?)
-            .map_err(|_| "cannot stage restore")?;
+    let stage_prefix = crate::restore_journal::stage_prefix(&directory)?;
+    let stage = crate::private_temp::directory_named_in(
+        crate::restore_journal::trusted_parent(&directory)?,
+        &stage_prefix,
+    )
+    .map_err(|_| "cannot stage restore")?;
     crate::file_owner::operator_private(stage.path())?;
     let mut replacements = Vec::new();
     for (name, target) in [
@@ -756,8 +866,9 @@ fn restore_inner(
 
     let config_stage;
     if let Some(source) = configuration {
-        config_stage = crate::private_temp::directory_in(
+        config_stage = crate::private_temp::directory_named_in(
             config.parent().ok_or("configuration needs a parent")?,
+            &stage_prefix,
         )
         .map_err(|_| "cannot stage restored configuration")?;
         archive::write_new(&config_stage.path().join("server.toml"), source.as_bytes())?;

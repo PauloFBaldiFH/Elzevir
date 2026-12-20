@@ -3,6 +3,7 @@
 //! by `catalog.change_item_list`, every Item that passes written in one transaction
 //! (docs/specs/catalog/item-batches.md, items 5 to 12).
 
+use elzevir_domain::policy::CirculationPolicy;
 use std::collections::HashMap;
 
 use elzevir_app::catalog::ItemStatus;
@@ -70,9 +71,15 @@ pub(crate) fn change_item_list(
             if listed.fields.notes != after.notes {
                 write_notes(connection, item, &after.notes)?;
             }
-            let (columns, circulation, returned) =
-                apply(connection, &change, item, &listed.fields, &after, columns)
-                    .map_err(StoreError::from)?;
+            let (columns, circulation, returned) = apply(
+                connection,
+                &change,
+                item,
+                &listed.fields,
+                (&after, &tx.circulation_policy()),
+                columns,
+            )
+            .map_err(StoreError::from)?;
             if columns.is_empty() && !returned {
                 ItemResult::Unchanged
             } else {
@@ -135,7 +142,7 @@ fn apply(
     change: &ItemListChange,
     item: ItemId,
     before: &ListedFields,
-    after: &ListedFields,
+    (after, policy): (&ListedFields, &CirculationPolicy),
     columns: Vec<ListColumn>,
 ) -> rusqlite::Result<(Vec<ListColumn>, ItemStatusChanged, bool)> {
     let at = change.at.as_ref().map(ToString::to_string);
@@ -150,7 +157,7 @@ fn apply(
                 item,
                 before.status.lost,
                 after.status.lost,
-                moment,
+                (moment, policy),
             )?;
         }
     }

@@ -8,8 +8,8 @@
 //! grouping is exact and the hash only routes.
 pub use super::paths::{discover, discover_with};
 use super::{
-    Assessment, Budget, Column, Coverage, Dropped, Error, Inventory, MAX_PAIRS, Nulls, Pair,
-    WEIGHTS, assess, earliest, integer, tuples, value_weight,
+    Assessment, Budget, Column, Coverage, Dropped, Error, Inventory, MAX_PAIRS, Nulls, ORPHANS,
+    Pair, WEIGHTS, assess, earliest, integer, tuples, value_weight,
 };
 use crate::import::{
     scratch::Scratch,
@@ -180,7 +180,10 @@ where
     if !dropped.is_empty() {
         // A left-out column could have competed with any of them.
         for pair in &mut pairs {
-            if matches!(pair.assessment, Assessment::Candidate) {
+            if matches!(
+                pair.assessment,
+                Assessment::Candidate | Assessment::CandidateWithOrphans
+            ) {
                 pair.assessment = Assessment::Ambiguous;
             }
         }
@@ -194,6 +197,7 @@ where
             dropped,
             nulls: Nulls::NeverEqual,
             weights: WEIGHTS,
+            orphans: ORPHANS,
         }),
     })
 }
@@ -375,6 +379,8 @@ struct Counter {
     first_match: Option<(u64, u64)>,
     first_multiple: Option<u64>,
     first_orphan: Option<u64>,
+    /// Distinct child values the parent column does not hold.
+    orphan_values: u64,
     weight: u64,
 }
 
@@ -523,6 +529,7 @@ impl Counters {
             }
             for (counter, present) in row.iter_mut().zip(&self.present) {
                 if !present {
+                    counter.orphan_values += 1;
                     earliest(&mut counter.first_orphan, rows.first);
                 }
             }
@@ -572,6 +579,7 @@ fn pair(child: Column, parent: Column, counter: Counter) -> Pair {
         parent,
         matched: counter.matched,
         orphans: nonblank.saturating_sub(counter.matched + counter.multiple),
+        orphan_values: counter.orphan_values,
         multiple: counter.multiple,
         first_match: counter.first_match,
         first_orphan: counter.first_orphan,
@@ -580,6 +588,7 @@ fn pair(child: Column, parent: Column, counter: Counter) -> Pair {
         weight: Some(counter.weight),
         competing: false,
         assessment: Assessment::Unmapped,
+        shorter_outside_review: false,
     }
 }
 

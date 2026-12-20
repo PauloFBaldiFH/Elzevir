@@ -616,7 +616,6 @@ impl CirculationForm {
 
 /// The command the desk form asks for: lend, confirm, renew or return.
 fn desk_command(
-    state: &AppState,
     form: &CirculationForm,
     (patron, desk): (PatronId, BranchId),
     at: Zoned,
@@ -646,13 +645,11 @@ fn desk_command(
             override_limit: false,
             at,
             by_patron: None,
-            base: state.inner.config.renewal_base,
         }),
         Some(("return", barcode)) => CirculationCommand::Checkin(CheckinRequest {
             barcode: barcode.to_owned(),
             desk,
             at,
-            record_local_use: state.inner.config.record_local_use,
         }),
         _ => return None,
     })
@@ -677,7 +674,7 @@ pub(crate) async fn circulate(
     let desk = BranchId(form.desk);
     let at = now(&state);
     let on_site = state.inner.config.on_site_checkouts && form.on_site.is_some();
-    let Some(command) = desk_command(&state, &form, (patron, desk), at, on_site) else {
+    let Some(command) = desk_command(&form, (patron, desk), at, on_site) else {
         return (StatusCode::BAD_REQUEST, "unknown action").into_response();
     };
     let actor = session.identity.id;
@@ -838,7 +835,6 @@ pub(crate) async fn check_in(
         barcode: form.barcode.clone(),
         desk,
         at: now(&state),
-        record_local_use: state.inner.config.record_local_use,
     });
     let actor = session.identity.id;
     let done = tokio::task::spawn_blocking(move || loans.circulate(actor, command)).await;

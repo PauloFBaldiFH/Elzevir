@@ -408,6 +408,7 @@ fn positions(key: &keys::Column) -> String {
 fn key_row(p: &keys::Pair, t: &super::I18n) -> Vec<String> {
     let decision = match p.assessment {
         keys::Assessment::Candidate => "import-keys-candidate",
+        keys::Assessment::CandidateWithOrphans => "import-keys-candidate-orphans",
         keys::Assessment::Ambiguous if p.competing => "import-keys-competing",
         keys::Assessment::Ambiguous => "import-evidence-ambiguous",
         keys::Assessment::Incompatible if p.parent.distinct != p.parent.rows => {
@@ -526,7 +527,7 @@ fn authority_counts(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use keys::{Budget, Coverage, Dropped, Inventory, Nulls, WEIGHTS};
+    use keys::{Budget, Coverage, Dropped, Inventory, Nulls, ORPHANS, WEIGHTS};
 
     fn inventory(dropped: Vec<Dropped>) -> Inventory {
         Inventory {
@@ -538,6 +539,7 @@ mod tests {
                 dropped,
                 nulls: Nulls::NeverEqual,
                 weights: WEIGHTS,
+                orphans: ORPHANS,
             }),
         }
     }

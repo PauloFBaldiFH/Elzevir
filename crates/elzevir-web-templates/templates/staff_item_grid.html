@@ -1,5 +1,5 @@
 <elz-item-grid class="item-grid" data-endpoint="{{ endpoint }}" data-version="{{ version }}" data-barcodes="/equipe/acervo/exemplares/codigos"{% if let Some(text) = automatic %} data-automatic="{{ text }}"{% endif %}
-     data-failed="{{ t.get("edit-failed") }}" data-stale="{{ t.get("edit-stale") }}" data-refused="{{ t.get("items-refused") }}" data-saved="{{ t.get("edit-saved") }}"{% if let Some(suggestion) = suggestion %} data-suggested="{{ suggestion.call_number }}"{% endif %}>
+     data-failed="{{ t.get("edit-failed") }}" data-stale="{{ t.get("edit-stale") }}" data-refused="{{ t.get("items-refused") }}" data-row="{{ t.get("items-row") }}" data-saved="{{ t.get("edit-saved") }}"{% if let Some(suggestion) = suggestion %} data-suggested="{{ suggestion.call_number }}"{% endif %}>
   <div class="grid-tools">
     <strong class="grid-title">{{ t.get("items-grid-title") }}</strong>
     <label>{{ t.get("items-add-count") }} <input type="number" class="grid-add-count" min="1" max="500" value="1"></label>
@@ -13,6 +13,10 @@
     <button type="button" class="grid-save" data-grid="save">{{ t.get("items-save") }}</button>
     <span class="form-hint">{{ t.get("edit-done-hint") }}</span>
     <button type="button" data-grid="close">{{ t.get("items-close") }}</button>
+  </div>
+  <div class="grid-tools grid-batch" role="group" aria-labelledby="grid-batch-title">
+    <strong class="grid-title" id="grid-batch-title">{{ t.get("items-batch-title") }}</strong>
+    {% for column in columns %}{% if let Some(list) = column.list %}<label>{{ t.get(column.label_key) }} <select class="grid-batch-value" data-col="{{ column.name }}" data-list="{{ list }}"><option value="">{{ t.get("items-batch-above") }}</option></select></label>{% endif %}{% endfor %}
   </div>
   {% if let Some(suggestion) = suggestion %}<p class="form-hint grid-suggestion">{{ t.get("items-suggested-call-number") }} <strong>{{ suggestion.call_number }}</strong> ({{ t.get("items-suggested-entry") }} {{ suggestion.entry }})</p>{% endif %}
   {% if !profiles.is_empty() %}
@@ -58,6 +62,7 @@
   </div>
   {% endif %}
   <p class="grid-alert" role="alert" hidden></p>
+  <p class="grid-cell-reason" id="grid-cell-reason" aria-live="polite" hidden></p>
   {% if can_label %}<p class="grid-label-batch" hidden><a href="/equipe/etiquetas/lotes/adicionar">{{ t.get("label-batch-add-new-items") }}</a></p>{% endif %}
   {% if can_delete %}<div class="grid-delete" role="alertdialog" data-not-saved="{{ t.get("items-delete-not-saved") }}" data-pending="{{ t.get("items-delete-pending") }}" hidden>
     <span>{{ t.get("items-delete-question") }} <strong class="grid-delete-label"></strong></span>

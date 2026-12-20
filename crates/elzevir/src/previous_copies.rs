@@ -8,11 +8,14 @@
 //! operator's own tools list it, apply the retention and remove it.
 
 use elzevir_app::commands::{WriteCommand, WriteOutput};
-use elzevir_app::previous_copy::{PreviousCopyRemoval, RemovalCause};
+use elzevir_app::previous_copy::{PreviousCopyPutBack, PreviousCopyRemoval, RemovalCause};
 use std::path::{Path, PathBuf};
 
 /// Most folder levels walked to add up a copy's size; a search index is shallower.
 const MAX_DEPTH: usize = 8;
+
+/// The note a copy keeps once it has been put back, so a repeated request changes nothing.
+const PUT_BACK: &str = "put-back.json";
 
 /// One previous copy of this institution.
 #[derive(Debug, Clone)]
@@ -49,6 +52,7 @@ impl PreviousCopy {
             "kept_until": self.kept_until(days).to_string(),
             "expired": self.expired(now, days),
             "bytes": self.bytes,
+            "put_back": self.path.join(PUT_BACK).is_file(),
         })
     }
 }
@@ -94,7 +98,7 @@ pub(crate) fn list(directory: &Path, measure: bool) -> Result<Vec<PreviousCopy>,
 }
 
 /// The bytes of regular files under `path`, without following links.
-fn size(path: &Path, depth: usize) -> Result<u64, String> {
+pub(crate) fn size(path: &Path, depth: usize) -> Result<u64, String> {
     if depth > MAX_DEPTH {
         return Err("previous copy is nested too deeply".to_owned());
     }
@@ -218,6 +222,126 @@ pub(crate) fn record(
         WriteOutput::PreviousCopyRemovalRecorded => Ok(()),
         _ => Err("unexpected answer from the store".to_owned()),
     }
+}
+
+/// What `restore-previous-copy` was asked to do.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum PutBack {
+    /// Check the copy and say what would change, changing nothing.
+    DryRun,
+    /// Put it back; the operator confirmed.
+    Confirmed,
+}
+
+/// Puts the previous copy `id` back in place of the stopped institution in `directory`.
+///
+/// Nothing changes until the copy's own database image passes its integrity check and a
+/// full backup of the current state exists. The swap uses the restore journal, so an
+/// interruption is finished by `recover-restore`. A copy already put back is reported
+/// as such, and nothing changes.
+pub(crate) fn put_back(
+    directory: &Path,
+    id: &str,
+    mode: PutBack,
+    backup: impl FnOnce(&Path, &Path) -> Result<(), String>,
+) -> Result<serde_json::Value, String> {
+    let directory = directory
+        .canonicalize()
+        .map_err(|_| "institution directory unavailable")?;
+    let copy = list(&directory, true)?
+        .into_iter()
+        .find(|copy| copy.id == id)
+        .ok_or("no previous copy with that identity; list them with `previous-copies`")?;
+    if copy.path.join(PUT_BACK).is_file() {
+        return Ok(serde_json::json!({"state": "already_put_back", "id": copy.id}));
+    }
+    let journal = crate::restore_journal::previous(&directory, id)?;
+    let held = journal.held(&directory)?;
+    if !held.iter().any(|name| name == "elzevir.db") {
+        return Err(
+            "this previous copy no longer holds a database; nothing was changed".to_owned(),
+        );
+    }
+    elzevir_store::inspect_snapshot_controlled(
+        &copy.path.join("database.sqlite"),
+        std::sync::Arc::new(|| false),
+    )
+    .map_err(|error| {
+        format!("the previous copy failed its integrity check ({error}); nothing was changed")
+    })?;
+    // Kept inside the copy: private to the operator, and kept and removed with it.
+    let replaced_state = copy.path.join(format!(
+        "replaced-state-{}.elzevir.zst",
+        crate::backup_archive::identifier()?
+    ));
+    if mode == PutBack::DryRun {
+        return Ok(serde_json::json!({
+            "state": "dry_run",
+            "id": copy.id,
+            "path": copy.path,
+            "integrity": "ok",
+            "would_put_back": held,
+            "current_state_would_be_saved_to": replaced_state,
+        }));
+    }
+    // The current state may hold work done since the restore; keep it first.
+    backup(&replaced_state, journal.config())?;
+    let lock = crate::backup_cli::lock(&directory)?;
+    journal.put_back(&directory, &lock)?;
+    let note = serde_json::json!({
+        "put_back_at": jiff::Timestamp::now().to_string(),
+        "replaced_state_backup": replaced_state,
+    });
+    crate::backup_archive::write_new(
+        &copy.path.join(PUT_BACK),
+        &serde_json::to_vec(&note).map_err(|_| "cannot encode the put-back note")?,
+    )?;
+    let record = PreviousCopyPutBack {
+        id: copy.id.clone(),
+        created_at: copy.created.to_string(),
+        replaced_state_backup: replaced_state.display().to_string(),
+    };
+    let recorded = record_put_back(&directory, record, lock);
+    let mut answer = serde_json::json!({
+        "state": "put_back",
+        "id": copy.id,
+        "put_back": held,
+        "replaced_state_backup": replaced_state,
+        "next": "Start the institution and check its local catalog.",
+    });
+    if let (Err(error), Some(object)) = (recorded, answer.as_object_mut()) {
+        // The files are back either way; say plainly that the History lacks the row.
+        object.insert("record_error".to_owned(), error.into());
+    }
+    Ok(answer)
+}
+
+/// Records the return in the database that is now in place, still under `lock`.
+fn record_put_back(
+    directory: &Path,
+    record: PreviousCopyPutBack,
+    lock: crate::InstitutionLock,
+) -> Result<(), String> {
+    let store = elzevir_store::ElzevirStore::open(
+        &directory.join("elzevir.db"),
+        &elzevir_store::StoreConfig::default(),
+        elzevir_store::ElzevirHandler,
+    )
+    .map_err(|_| "cannot open the database put back to record the return")?;
+    let written = match store
+        .submit(WriteCommand::PreviousCopyPutBack(Box::new(record)))
+        .map_err(|e| e.to_string())?
+        .wait()
+        .map_err(|e| e.to_string())?
+    {
+        WriteOutput::PreviousCopyPutBackRecorded => Ok(()),
+        _ => Err("unexpected answer from the store".to_owned()),
+    };
+    let closed = store
+        .shutdown()
+        .map_err(|_| "cannot close the institution's database".to_owned());
+    drop(lock);
+    written.and(closed)
 }
 
 /// Removes, and records, every previous copy past the retention at `now`, except `keep`.
@@ -352,6 +476,140 @@ mod tests {
         assert_eq!(removal["id"], kept.id.as_str());
         assert_eq!(removal["cause"], "confirmed");
         assert!(removal["bytes"].as_u64().unwrap() > 0);
+    }
+
+    /// Writes one audit row into the stopped institution, as work done since a backup.
+    fn work(directory: &Path) {
+        let crate::DataDir {
+            store, _lock: lock, ..
+        } = crate::open_store(directory).unwrap();
+        record(
+            &store,
+            PreviousCopyRemoval {
+                id: "cd".repeat(16),
+                created_at: jiff::Timestamp::now().to_string(),
+                bytes: 1,
+                cause: RemovalCause::Confirmed,
+            },
+        )
+        .unwrap();
+        store.shutdown().unwrap();
+        drop(lock);
+    }
+
+    fn rows(directory: &Path, kind: &str) -> usize {
+        let db = rusqlite::Connection::open(directory.join("elzevir.db")).unwrap();
+        db.query_row(
+            "SELECT COUNT(*) FROM audit_log WHERE kind = ?1",
+            [kind],
+            |row| row.get::<_, i64>(0),
+        )
+        .map(|count| usize::try_from(count).unwrap())
+        .unwrap()
+    }
+
+    fn save_current(directory: &Path) -> impl FnOnce(&Path, &Path) -> Result<(), String> + '_ {
+        |output, _config| snapshot_zst(directory, Some(output.to_path_buf()), false, None)
+    }
+
+    #[test]
+    fn a_previous_copy_is_put_back_after_saving_the_current_state_and_only_once() {
+        let root = tempfile::tempdir().unwrap();
+        let directory = institution(root.path());
+        let image = backup(&directory, root.path(), "first");
+        // Work done after the backup lives only in the previous copy once restored.
+        work(&directory);
+        let kept = restore(&image, Path::new(""), &directory, None).unwrap();
+        assert!(kept.written_after_backup);
+        assert_eq!(rows(&directory, "operations.previous_copy_removed"), 0);
+
+        let dry = put_back(
+            &directory,
+            &kept.id,
+            PutBack::DryRun,
+            save_current(&directory),
+        )
+        .unwrap();
+        assert_eq!(dry["state"], "dry_run");
+        assert_eq!(dry["integrity"], "ok");
+        assert!(
+            dry["would_put_back"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .any(|name| name == "elzevir.db")
+        );
+        assert_eq!(rows(&directory, "operations.previous_copy_removed"), 0);
+        let copy = list(&directory, false).unwrap().remove(0);
+        assert!(!std::fs::read_dir(&copy.path).unwrap().any(|entry| {
+            entry
+                .unwrap()
+                .file_name()
+                .to_string_lossy()
+                .starts_with("replaced-state-")
+        }));
+
+        let done = put_back(
+            &directory,
+            &kept.id,
+            PutBack::Confirmed,
+            save_current(&directory),
+        )
+        .unwrap();
+        assert_eq!(done["state"], "put_back");
+        assert!(done.get("record_error").is_none());
+        // The work is back, and the return is in the History of the database put back.
+        assert_eq!(rows(&directory, "operations.previous_copy_removed"), 1);
+        assert_eq!(rows(&directory, "operations.previous_copy_put_back"), 1);
+        assert!(!crate::restore_journal::pending(&directory));
+        let saved = PathBuf::from(done["replaced_state_backup"].as_str().unwrap());
+        assert_eq!(saved.parent(), Some(copy.path.as_path()));
+        crate::backup_archive::verify(&saved, Path::new("")).unwrap();
+        let listed = list(&directory, false).unwrap();
+        assert_eq!(listed[0].json(jiff::Timestamp::now(), 30)["put_back"], true);
+
+        let again = put_back(
+            &directory,
+            &kept.id,
+            PutBack::Confirmed,
+            save_current(&directory),
+        )
+        .unwrap();
+        assert_eq!(again["state"], "already_put_back");
+        assert_eq!(rows(&directory, "operations.previous_copy_put_back"), 1);
+    }
+
+    #[test]
+    fn a_damaged_or_unknown_copy_is_refused_before_anything_changes() {
+        let root = tempfile::tempdir().unwrap();
+        let directory = institution(root.path());
+        let image = backup(&directory, root.path(), "first");
+        work(&directory);
+        let kept = restore(&image, Path::new(""), &directory, None).unwrap();
+        assert_eq!(
+            put_back(
+                &directory,
+                &"ab".repeat(16),
+                PutBack::Confirmed,
+                save_current(&directory)
+            )
+            .unwrap_err(),
+            "no previous copy with that identity; list them with `previous-copies`"
+        );
+        let copy = list(&directory, false).unwrap().remove(0);
+        std::fs::write(copy.path.join("database.sqlite"), b"not a database").unwrap();
+        let refusal = put_back(
+            &directory,
+            &kept.id,
+            PutBack::Confirmed,
+            save_current(&directory),
+        )
+        .unwrap_err();
+        assert!(refusal.contains("integrity check"), "{refusal}");
+        assert!(refusal.ends_with("nothing was changed"));
+        assert_eq!(rows(&directory, "operations.previous_copy_removed"), 0);
+        assert!(copy.path.join("original-elzevir.db").is_file());
+        assert!(!crate::restore_journal::pending(&directory));
     }
 
     #[test]

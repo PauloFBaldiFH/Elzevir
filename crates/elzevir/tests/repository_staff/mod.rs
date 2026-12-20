@@ -646,7 +646,7 @@ fn bar_in_the_repository_scope(browser: &Browser) {
         .unwrap()
         .0;
     assert!(!filter.contains("hidden"), "{filter}");
-    assert!(bar.contains("href=\"/equipe/acervo?f=deposit%3Aany\""));
+    assert!(bar.contains("href=\"/equipe/modulo/repositorio\""));
 }
 
 #[test]

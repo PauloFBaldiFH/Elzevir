@@ -29,7 +29,6 @@ use elzevir_app::patrons::{
 use elzevir_app::staff::{Permission, hash_password};
 use elzevir_domain::catalog::BranchId;
 use elzevir_domain::catalog::Money;
-use elzevir_domain::circulation::RenewalBase;
 use elzevir_domain::guarantor::{GuaranteeLimits, GuaranteeRule, Guarantor};
 use elzevir_domain::patron::{PatronCategoryId, PatronId};
 use elzevir_sip2::{Desk, Encoding, SipEvent, Terminal, Terminator, serve};
@@ -178,8 +177,6 @@ fn converse(setup: &Setup, messages: &[&str]) -> (Vec<String>, Vec<SipEvent>) {
         loans: Arc::clone(store) as _,
         self_check: Arc::clone(store) as _,
         policy: Arc::clone(store) as _,
-        renewal_base: RenewalBase::DueDate,
-        record_local_use: false,
         currency: Some("BRL".to_owned()),
         terminals: ["term1", "reader"]
             .into_iter()

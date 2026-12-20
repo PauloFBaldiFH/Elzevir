@@ -150,6 +150,11 @@ fn dispatch(
     command: &WriteCommand,
 ) -> Result<WriteOutput, CommandFailed<WriteRefusal>> {
     match command {
+        WriteCommand::SetReportFavorite {
+            owner,
+            report_id,
+            favorite,
+        } => crate::reports::library::set_favorite(tx, *owner, *report_id, *favorite),
         WriteCommand::SaveReport(owner, draft) => crate::reports::library::save(tx, *owner, draft),
         WriteCommand::ImportMovements(cmd) => crate::movement_import::apply(tx, cmd),
         WriteCommand::ImportRecipe(page) => crate::recipe_catalog::write(tx, page),
@@ -173,6 +178,10 @@ fn dispatch(
         // Likewise, the files are already gone; the row records who removed what, and why
         // (backup.md, "The previous copy").
         WriteCommand::PreviousCopyRemoved(_) => Ok(WriteOutput::PreviousCopyRemovalRecorded),
+        WriteCommand::PreviousCopyPutBack(_) => Ok(WriteOutput::PreviousCopyPutBackRecorded),
+        WriteCommand::RestoreLeftoversRemoved(_) => {
+            Ok(WriteOutput::RestoreLeftoversRemovalRecorded)
+        }
         WriteCommand::ImportPatrons(cmd) => crate::patron_import::apply(tx, cmd),
         WriteCommand::SelectCapture(choice) => crate::ai_settings::apply(tx, choice),
         WriteCommand::CaptureUsage(scope, event) => crate::capture_usage::apply(tx, *scope, event),

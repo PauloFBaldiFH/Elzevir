@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // No staff entry without a destination (docs/UI_BIBFRAME_INTERACTION_SPEC.md, §22 items 16
 // and 17; evolution roadmap item W1-2). By keyboard only: the Administration module of the
-// home opens its page, Alt+L opens the library's lists, and an address nothing answers
+// home opens its page, the Circulation module its hub page and that page its screens and the
+// other hubs (item 19, W1-5b), Alt+L opens the library's lists, and an address nothing answers
 // shows the not-found page with the focus in the header's field.
 //
 // Usage: node staff-entries.mjs <elzevir binary> [browser ...]
@@ -63,13 +64,32 @@ async function check(name, browser, base) {
   await page.waitForURL(`${base}/equipe/admin`);
   await page.locator("main h1").waitFor();
   assert.equal(await page.locator("main h1").textContent(), "Administration", name);
-  assert.ok((await page.locator("main a.module-card").count()) >= 3, `${name}: the administration screens`);
+  assert.ok((await page.locator("main .hub-section a").count()) >= 3, `${name}: the administration screens`);
   assert.equal(await focused(page), "bar-query", `${name}: the focus on the Administration page`);
   // Each screen it lists opens.
-  for (const href of await page.locator("main a.module-card").evaluateAll((links) => links.map((link) => link.getAttribute("href")))) {
+  for (const href of await page.locator("main .hub-section a").evaluateAll((links) => links.map((link) => link.getAttribute("href")))) {
     const answer = await context.request.get(`${base}${href}`, { headers: { Accept: "text/html" } });
     assert.equal(answer.status(), 200, `${name}: ${href}`);
   }
+
+  // A hub page by keyboard (§22 item 19, W1-5b): from the home, the Circulation module opens
+  // its page; "Do now" comes first, and its first entry opens the check-in desk.
+  await page.goto(`${base}/equipe`);
+  await page.locator('main a[href="/equipe/modulo/circulacao"]').first().focus();
+  await page.keyboard.press("Enter");
+  await page.waitForURL(`${base}/equipe/modulo/circulacao`);
+  assert.equal(await page.locator("main h1").textContent(), "Circulation", name);
+  assert.equal(await page.locator("main .hub-section h2").first().textContent(), "Do now", name);
+  assert.equal(await focused(page), "bar-query", `${name}: the focus on the hub page`);
+  await page.locator("main .hub-section a").first().focus();
+  await page.keyboard.press("Enter");
+  await page.waitForURL(`${base}/equipe/circulacao/devolucao`);
+  // Every other hub is one step away, by the line under the sections.
+  await page.goto(`${base}/equipe/modulo/circulacao`);
+  await page.locator('main .hub-others a[href="/equipe/modulo/catalogo"]').focus();
+  await page.keyboard.press("Enter");
+  await page.waitForURL(`${base}/equipe/modulo/catalogo`);
+  assert.equal(await page.locator("main h1").textContent(), "Catalog", name);
 
   // Alt+L opens the lists from any staff page, a text field included.
   assert.equal(await focused(page), "bar-query", name);

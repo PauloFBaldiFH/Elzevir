@@ -156,7 +156,8 @@ When focused, the items column becomes a spreadsheet grid anchored to its owning
 - **Keyboard**: arrow keys move between cells, `Tab`/`Shift+Tab` move along the row, `Enter` confirms and moves down, `F2` or typing edits, `Esc` cancels the cell (a second `Esc` leaves the grid), `Ctrl+D` copies the cell above (sequential inventory entry), and `Ctrl+Enter` saves the batch.
 - **Barcode scanner**: acts like a keyboard. In the "barcode" column, a rapid sequence ending in `Enter` fills the cell and moves down to the next row. At the last row, it creates a row inheriting branch, location, type, and call number from the previous one ("+ New item (scan)" in the sketch).
 - **Batch inventory numbering**: "+N rows" with starting number and increment (`2026/0001…0020`). Barcodes come from scans or a sequence.
-- **Save**: altered rows go in a single atomic batch command (`catalog.save_items`). All rows are accepted or none are. Each refusal (duplicate barcode, unknown branch) comes back marked on the cell. Save at batch level to avoid a write per keystroke.
+- **Values for the whole batch** ([items](specs/catalog/items.md), items 30 to 32): above the grid, home branch, current branch, location, collection, and circulation policy are chosen once, and every new row starts with them. A library with one branch and one policy is never asked.
+- **Save**: altered rows go in a single atomic batch command (`catalog.save_items`). All rows are accepted or none are. Each refusal (duplicate barcode, unknown branch) comes back marked on the cell, and says why in text: "Row 3, Home branch: This column cannot be empty." in the message, and the refused cell's own line when it has the focus ([items](specs/catalog/items.md), items 33 and 34). Save at batch level to avoid a write per keystroke.
 - **Filter and sort** in the grid (by status, branch, location) without leaving focus.
 - **Quick circulation** (Phase 3): on the item row, desk actions (check out to…, check in, renew) and history **only for users with circulation permission**. The patron never appears in the grid by default (§12).
 
@@ -717,6 +718,13 @@ Basis: Paulo's home screen draft (`elzevir-home-v11`, 2026-11-20), adapted to th
     - **System map and "Go to."** "Show all" opens the system map: the ten hubs with every screen the account may open, drawn from the registry, with a filter field. The bar's "Go to" scope searches the same registry by name, description, and search words. `Alt+M` focuses the bar in that scope, and `Enter` with the field empty opens the system map; `Alt+H` goes to the hub page of the current screen. Both letters are fixed only after the check against browsers and screen readers that is part of the acceptance of `W1-5c`, following the keyboard grammar of the [interaction patterns](specs/interface/interaction-patterns.md).
     - **In force.** Item `W1-5c` of the evolution roadmap puts the ten hubs in the interface, after the registry (`W1-5a`) and the hub pages (`W1-5b`, which adds their anatomy to this section). Until then the home and the menu keep the nine modules of the draft.
 
+19. **Hub pages (W1-5b).** Each hub of item 18 has a page with the same anatomy, drawn from the registry (item 5) and not written by hand. The registry lists the hubs, each with the address of its page, its name, and its tone; the page is a screen of kind `hub` of its own hub, and `check-entries` refuses a hub without exactly one. Administration's page stays at `/equipe/admin` (item 17); the others are at `/equipe/modulo/{hub}`, with the hub's pt-BR name in the address (`circulacao`, `leitores`, `catalogo`, `autoridades`, `repositorio`, `periodicos`, `aquisicoes`, `relatorios`, `portal`).
+    - **Sections, in this order.** "Do now": the hub's operations, each with its scope letter when a scope of the bar leads to it. "Lists": its worklists. "Records". "Print". "Records and policy": its shared records and policies, then a link to Administration, their home, on every hub page but Administration's. A section shows the screens of the hub whose address has no parameter and whose access test passes for the operator, in registry order; a section with none is absent, never shown empty. A screen with a parameter (one record) is reached from a screen the page lists, and so is a screen that answers nothing useful alone, such as the print of a selection: the registry names, under `from`, the screen that sends it what it needs.
+    - **Pending tasks and recent screens** join the page in the second pull request of `W1-5b`: counts that open their list, with no patron name (item 14), and the screens this account opened in the hub.
+    - **Other hubs.** Under the sections, a line of links to the other hubs the operator may use, so every hub page is one step from every other.
+    - **Permission.** The page answers an operator who may use at least one screen of the hub (item 18), and is the refusal page of item 16 for the others.
+    - **Reached from the home.** Until `W1-5c` draws the ten hubs, each module of the home leads to the page of its hub: Circulation, Patrons, Cataloguing, Authorities, Repositories, Reports, and Administration to theirs, Serials and acquisitions to Serials, whose page links to Acquisitions among the other hubs. Tools keeps its marker until `W1-5c`.
+
 ## 23. OPAC home page
 
 Starts from OPAC draft v2 (Paulo, 2026-11-20) with three changes he requested: a narrower carousel, a staff-style noticeboard on the left, and shortcuts between the two interfaces.
@@ -796,15 +804,31 @@ Paulo's proposal, 2026-11-20. Loans appear as cards to the left of the patron re
 
 1. **The link.** Card title links to `GET /equipe/acervo?q={tombo}`. Under the single-field rule (§20 item 1), a known inventory number opens that item's grid. The URL carries only the inventory number.
 2. **The boundary stays on the server.** The catalog has no knowledge of where the operator came from:
-   - no parameter, cookie, or state carries the patron;
+   - no parameter, cookie, or state sent to the browser carries the patron;
    - the server ignores `Referer`;
-   - the page is the same as for someone arriving through search.
+   - the page is the same as for someone arriving through search, apart from the "Back to the service" button of item 5, which carries nothing of the patron.
+
+   The one state about the patron being served that the server keeps is the **service pointer** of item 5 (Paulo, 2026-12-19, decision F-05 of the v7.5 audit). It replaces the earlier rule that no state of the service lives on the server, and it never reaches the catalog's HTML.
 3. **Outbound animation.** A browser page transition (cross-document View Transitions, `@view-transition { navigation: auto; }`):
    - card and item row in the grid have the same transition name, `item-{id do exemplar}`, so the card slides into the row;
    - the rest of the screen slides right because the catalog is on the left side of the boundary (§18).
 
    The transition name uses the item ID already in the catalog HTML. A browser without this feature navigates normally.
 4. **Return.** Use browser Back or the → arrow from the item on loan (§18.2 item 5). The arrow reopens the patron record through the server and records the access in `audit_log`. The animation runs in reverse.
+5. **Service in progress (roadmap item `W2-05`).** An operator who leaves the patron record to look at the catalog returns to the same patron with one gesture, without depending on the browser's Back, which a second search in between defeats.
+   - **One pointer per session, kept on the server.** Opening a patron record makes that patron the session's service in progress; opening another patron's record replaces it. The pointer belongs to the staff session, not to the account: two browsers of the same account do not share it.
+   - **The browser learns only that there is one.** While a service is in progress the header shows a "Back to the service" button, beside the active branch (§22 item 2). The button and the page carry no name, card number, ID number, or patron identifier; the return route finds the patron through the session.
+   - **It ends.** "End service" on the patron record (or `Esc` twice there), signing out, the end of the session, and a time without activity that the library chooses in its privacy policy each delete the pointer; the button then goes away. Ending leaves nothing behind: the next page contains nothing of that patron.
+   - **Permission and audit.** The button exists only for an account with circulation or patron permission. The return route applies the patron record's own permission and records the opening in `audit_log`, as any opening of the record does.
+   - **`Alt+U`.** With a service in progress, `Alt+U` returns to the patron record; without one, it focuses the bar in the Patrons scope (§22 item 6).
+   - **Checkout from the catalog** (§18.2) may lend to the patron being served, after an explicit confirmation ("Lend to the patron being served?"). The confirmation shows the name in a fragment the server answers at that moment, through the patron side's route, outside the catalog's HTML.
+   - **Five privacy conditions.** Each is an acceptance criterion of `W2-05`, with its own test:
+     1. With a service in progress, the HTML of every catalog page contains no name, ID number, card number, or identifier of the patron (the boundary probe, extended).
+     2. `Alt+U` with a service in progress returns to the patron record; without one, it focuses the bar in the Patrons scope.
+     3. After the time without activity, the button is gone and `Alt+U` behaves as without a service (tested with an injected clock).
+     4. Each return records an opening of the patron record in `audit_log`, with the account and the instant.
+     5. Two browsers of the same account do not share the pointer.
+   - **In force.** Item `W2-05` of the evolution roadmap puts the pointer in place. Until then, no state of the service lives on the server, and the return is the browser's Back or the → arrow of item 4.
 
 ### 24.5 Catalog
 

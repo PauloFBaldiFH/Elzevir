@@ -4,6 +4,7 @@
 use std::sync::mpsc::{self, Receiver, SyncSender, TrySendError};
 use std::thread::JoinHandle;
 
+use elzevir_domain::policy::{CirculationFile, CirculationPolicy};
 use rusqlite::{Connection, Transaction, params};
 use serde::Serialize;
 use tokio::sync::oneshot;
@@ -44,6 +45,7 @@ pub trait CommandHandler: Send + 'static {
 /// `audit_log` entry it belongs to.
 pub struct WriteTx<'a> {
     connection: &'a Connection,
+    circulation: &'a CirculationFile,
     audit_seq: i64,
     actor: Option<i64>,
 }
@@ -53,6 +55,12 @@ impl WriteTx<'_> {
     #[must_use]
     pub fn connection(&self) -> &Connection {
         self.connection
+    }
+
+    /// The circulation policy in force for this command (ADR 0021, item 1).
+    #[must_use]
+    pub const fn circulation_policy(&self) -> CirculationPolicy {
+        crate::policy::circulation_policy(self.circulation)
     }
 
     /// The staff account the command comes from; `None` for the system (the command line,
@@ -145,11 +153,15 @@ impl<H: CommandHandler> WriterHandle<H> {
         handler: H,
     ) -> Result<Self, StoreError> {
         connection.set_prepared_statement_cache_capacity(crate::cached::WRITER_STATEMENTS);
+        // Before the thread starts, so the read pool, opened after this returns, loads
+        // the statistics this writes.
+        refresh_statistics(&connection)?;
         let (queue, requests) = mpsc::sync_channel(config.queue_capacity.get());
         let max_batch = config.max_batch.get();
+        let circulation = config.circulation;
         let thread = std::thread::Builder::new()
             .name("elzevir-writer".to_owned())
-            .spawn(move || run(connection, handler, &requests, max_batch))
+            .spawn(move || run(connection, handler, &requests, (max_batch, &circulation)))
             .map_err(|e| StoreError::Thread(e.to_string()))?;
         Ok(Self {
             queue: Some(queue),
@@ -202,13 +214,27 @@ impl<H: CommandHandler> Drop for WriterHandle<H> {
     }
 }
 
+/// Analyzes again every table whose size changed tenfold since its statistics were
+/// gathered (docs/specs/operations/store-shutdown.md, "Statistics on opening").
+///
+/// `PRAGMA optimize` at shutdown only looks at tables the writer's own connection planned
+/// with statistics, and rows written while the store was closed (a bulk load, a restored
+/// copy) are seen by nobody. Statistics gathered while a table had one row then make the
+/// planner scan it whole, even on `id = ?` (T-MED-03). In the mask, `0x10000` checks
+/// every table, `0x02` analyzes the ones that need it and `0x10` samples a bounded number
+/// of rows per index, so opening a large database stays quick.
+fn refresh_statistics(connection: &Connection) -> Result<(), StoreError> {
+    connection.execute_batch("PRAGMA optimize = 0x10012;")?;
+    Ok(())
+}
+
 /// The writer loop: wait for one command, take whatever else is already queued (up to
 /// `max_batch`), commit them together, repeat until the queue closes.
 fn run<H: CommandHandler>(
     mut connection: Connection,
     mut handler: H,
     requests: &Receiver<Request<H>>,
-    max_batch: usize,
+    (max_batch, circulation): (usize, &CirculationFile),
 ) -> Result<(), StoreError> {
     while let Ok(first) = requests.recv() {
         let mut batch = Vec::with_capacity(max_batch);
@@ -219,7 +245,7 @@ fn run<H: CommandHandler>(
                 Err(_) => break,
             }
         }
-        commit_batch(&mut connection, &mut handler, batch);
+        commit_batch(&mut connection, &mut handler, batch, circulation);
     }
     connection.execute_batch("PRAGMA optimize;")?;
     let busy = connection.query_row_cached("PRAGMA wal_checkpoint(TRUNCATE)", [], |row| {
@@ -236,6 +262,7 @@ fn commit_batch<H: CommandHandler>(
     connection: &mut Connection,
     handler: &mut H,
     batch: Vec<Request<H>>,
+    circulation: &CirculationFile,
 ) {
     let tx = match connection.transaction() {
         Ok(tx) => tx,
@@ -243,7 +270,7 @@ fn commit_batch<H: CommandHandler>(
     };
     let mut outcomes = Vec::with_capacity(batch.len());
     for request in batch {
-        let outcome = apply_one(&tx, handler, request.actor, &request.command);
+        let outcome = apply_one(&tx, handler, (request.actor, circulation), &request.command);
         outcomes.push((request.reply, outcome));
     }
     match tx.commit() {
@@ -264,7 +291,7 @@ fn commit_batch<H: CommandHandler>(
 fn apply_one<H: CommandHandler>(
     tx: &Transaction<'_>,
     handler: &mut H,
-    actor: Option<i64>,
+    (actor, circulation): (Option<i64>, &CirculationFile),
     command: &H::Command,
 ) -> Outcome<H> {
     let savepoint = CommandSavepoint::start(tx)?;
@@ -278,6 +305,7 @@ fn apply_one<H: CommandHandler>(
     .map_err(StoreError::from)?;
     let write = WriteTx {
         connection: tx,
+        circulation,
         audit_seq: tx.last_insert_rowid(),
         actor,
     };

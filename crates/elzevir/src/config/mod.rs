@@ -12,6 +12,7 @@ use elzevir_app::drafts::DraftField;
 use elzevir_domain::call_number::{AuthorTable, MAX_TABLE_LINES, TableReport};
 use elzevir_domain::long_overdue::{DEFAULT_MAX_DAYS, LongOverdueSettings};
 use elzevir_domain::mobile_number::{MobileNumber, NumberDefaults};
+use elzevir_domain::policy::{CirculationFile, CirculationPolicy};
 use elzevir_domain::serial::history::{IssueCount, IssueCounts};
 use elzevir_sources::{
     DEFAULT_TIMEOUT, DEFAULT_Z3950_PORT, DraftServer, MAX_NAME_CHARS, RecordCharset, SruServer,
@@ -959,17 +960,6 @@ struct CallNumber {
     author_table: Option<PathBuf>,
 }
 
-/// How the daily run renews loans (docs/specs/circulation/automatic-renewal.md).
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) struct AutomaticRenewal {
-    /// Where the new period starts.
-    pub(crate) base: elzevir_domain::circulation::RenewalBase,
-    /// Whether the run sends the result notices.
-    pub(crate) notices: bool,
-    /// Whether patrons turn it on and off on the OPAC.
-    pub(crate) patrons_control: bool,
-}
-
 /// The configuration as the server uses it.
 #[derive(Debug)]
 #[expect(
@@ -987,20 +977,9 @@ pub(crate) struct Loaded {
     pub(crate) time_zone: TimeZone,
     /// How long overdue Items are declared lost, when they are.
     pub(crate) long_overdue: Option<LongOverdueSettings>,
-    /// Whether holds waiting past their last day are cancelled.
-    pub(crate) expire_waiting_holds: bool,
-    /// Whether patrons suspend and resume their own holds.
-    pub(crate) patrons_suspend_holds: bool,
-    /// Where a renewal's new period starts.
-    pub(crate) renewal_base: elzevir_domain::circulation::RenewalBase,
-    /// Whether the desk lends Items to be used inside the library.
-    pub(crate) on_site_checkouts: bool,
-    /// Whether a check-in of an Item not on loan records an in-house use.
-    pub(crate) record_local_use: bool,
-    /// Where a renewed enrolment's new period starts.
-    pub(crate) enrolment_renewal_base: elzevir_domain::patron::EnrolmentRenewalBase,
-    /// The automatic renewals.
-    pub(crate) automatic_renewal: AutomaticRenewal,
+    /// The circulation choices the file sets, handed once to the store, which resolves
+    /// them against Koha's defaults (docs/specs/operations/policy-choices.md, item 9).
+    pub(crate) circulation: CirculationFile,
     /// Whether the search box completes each word.
     pub(crate) complete_words: bool,
     /// Whether a new expected issue takes the note of the issue received before it.
@@ -1121,6 +1100,14 @@ fn parse(text: &str, path: &Path) -> Result<Config, String> {
     })
 }
 
+impl Loaded {
+    /// The circulation policy the file gives, each value with its source: what the
+    /// listeners and screens that do not ask the store yet read.
+    pub(crate) const fn policy(&self) -> CirculationPolicy {
+        CirculationPolicy::resolve(&self.circulation)
+    }
+}
+
 /// Reads `data_dir/elzevir.toml` and what it points to; no file is no configuration.
 pub(crate) fn load(data_dir: &Path) -> Result<Loaded, String> {
     let path = data_dir.join("elzevir.toml");
@@ -1187,18 +1174,16 @@ pub(crate) fn from_text(
         table_report,
         time_zone,
         long_overdue,
-        expire_waiting_holds: circulation.holds.expire_waiting.unwrap_or(false),
-        patrons_suspend_holds: circulation.holds.patrons_suspend.unwrap_or(true),
-        renewal_base: circulation.renewal_base.unwrap_or_default(),
-        on_site_checkouts: circulation.on_site_checkouts.unwrap_or(false),
-        record_local_use: circulation.record_local_use.unwrap_or(false),
-        enrolment_renewal_base: circulation.enrolment_renewal_base.unwrap_or_default(),
-        automatic_renewal: AutomaticRenewal {
-            base: circulation.automatic_renewal_base.unwrap_or_default(),
-            notices: circulation.automatic_renewal_notices.unwrap_or(true),
-            patrons_control: circulation
-                .patrons_control_automatic_renewal
-                .unwrap_or(false),
+        circulation: CirculationFile {
+            renewal_base: circulation.renewal_base,
+            automatic_renewal_base: circulation.automatic_renewal_base,
+            automatic_renewal_notices: circulation.automatic_renewal_notices,
+            patrons_control_automatic_renewal: circulation.patrons_control_automatic_renewal,
+            on_site_checkouts: circulation.on_site_checkouts,
+            record_local_use: circulation.record_local_use,
+            enrolment_renewal_base: circulation.enrolment_renewal_base,
+            expire_waiting_holds: circulation.holds.expire_waiting,
+            patrons_suspend_holds: circulation.holds.patrons_suspend,
         },
         complete_words: config.search.complete_words.unwrap_or(true),
         carry_notes: config.serials.carry_notes.unwrap_or(true),
@@ -1581,13 +1566,25 @@ mod tests {
     #[test]
     fn waiting_holds_expire_only_when_asked() {
         let dir = tempfile::tempdir().unwrap();
-        assert!(!load(dir.path()).unwrap().expire_waiting_holds);
+        assert!(
+            !load(dir.path())
+                .unwrap()
+                .policy()
+                .expire_waiting_holds()
+                .value
+        );
         std::fs::write(
             dir.path().join("elzevir.toml"),
             "[circulation.holds]\nexpire_waiting = true\n",
         )
         .unwrap();
-        assert!(load(dir.path()).unwrap().expire_waiting_holds);
+        assert!(
+            load(dir.path())
+                .unwrap()
+                .policy()
+                .expire_waiting_holds()
+                .value
+        );
     }
 
     #[test]
@@ -1857,10 +1854,16 @@ mod tests {
     fn a_renewal_starts_at_the_due_date_unless_set_to_now() {
         use elzevir_domain::circulation::RenewalBase;
         let dir = tempfile::tempdir().unwrap();
-        assert_eq!(load(dir.path()).unwrap().renewal_base, RenewalBase::DueDate);
+        assert_eq!(
+            load(dir.path()).unwrap().policy().renewal_base().value,
+            RenewalBase::DueDate
+        );
         let path = dir.path().join("elzevir.toml");
         std::fs::write(&path, "[circulation]\nrenewal_base = \"now\"\n").unwrap();
-        assert_eq!(load(dir.path()).unwrap().renewal_base, RenewalBase::Now);
+        assert_eq!(
+            load(dir.path()).unwrap().policy().renewal_base().value,
+            RenewalBase::Now
+        );
         std::fs::write(&path, "[circulation]\nrenewal_base = \"today\"\n").unwrap();
         assert!(load(dir.path()).is_err());
     }
@@ -1871,7 +1874,11 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("elzevir.toml");
         assert_eq!(
-            load(dir.path()).unwrap().enrolment_renewal_base,
+            load(dir.path())
+                .unwrap()
+                .policy()
+                .enrolment_renewal_base()
+                .value,
             EnrolmentRenewalBase::Now
         );
         for (text, base) in [
@@ -1880,7 +1887,14 @@ mod tests {
         ] {
             let line = format!("[circulation]\nenrolment_renewal_base = \"{text}\"\n");
             std::fs::write(&path, line).unwrap();
-            assert_eq!(load(dir.path()).unwrap().enrolment_renewal_base, base);
+            assert_eq!(
+                load(dir.path())
+                    .unwrap()
+                    .policy()
+                    .enrolment_renewal_base()
+                    .value,
+                base
+            );
         }
         std::fs::write(
             &path,
@@ -1893,25 +1907,31 @@ mod tests {
     #[test]
     fn on_site_checkouts_are_off_unless_turned_on() {
         let dir = tempfile::tempdir().unwrap();
-        assert!(!load(dir.path()).unwrap().on_site_checkouts);
+        assert!(!load(dir.path()).unwrap().policy().on_site_checkouts().value);
         std::fs::write(
             dir.path().join("elzevir.toml"),
             "[circulation]\non_site_checkouts = true\n",
         )
         .unwrap();
-        assert!(load(dir.path()).unwrap().on_site_checkouts);
+        assert!(load(dir.path()).unwrap().policy().on_site_checkouts().value);
     }
 
     #[test]
     fn in_house_use_is_not_recorded_unless_turned_on() {
+        use elzevir_domain::policy::Source;
         let dir = tempfile::tempdir().unwrap();
-        assert!(!load(dir.path()).unwrap().record_local_use);
+        let absent = load(dir.path()).unwrap().policy().record_local_use();
+        assert!(!absent.value);
+        assert_eq!(absent.source, Source::KohaDefault);
         std::fs::write(
             dir.path().join("elzevir.toml"),
             "[circulation]\nrecord_local_use = true\n",
         )
         .unwrap();
-        assert!(load(dir.path()).unwrap().record_local_use);
+        // The value names the key it came from, for the refusals and the screen that explain.
+        let set = load(dir.path()).unwrap().policy().record_local_use();
+        assert!(set.value);
+        assert_eq!(set.source, Source::File("[circulation] record_local_use"));
     }
 
     #[test]
@@ -1921,31 +1941,49 @@ mod tests {
         let path = dir.path().join("elzevir.toml");
         std::fs::write(&path, "[circulation]\nrenewal_base = \"now\"\n").unwrap();
         let loaded = load(dir.path()).unwrap();
-        assert_eq!(loaded.automatic_renewal.base, RenewalBase::DueDate);
-        assert!(loaded.automatic_renewal.notices);
-        assert!(!loaded.automatic_renewal.patrons_control);
+        assert_eq!(
+            loaded.policy().automatic_renewal_base().value,
+            RenewalBase::DueDate
+        );
+        assert!(loaded.policy().automatic_renewal_notices().value);
+        assert!(!loaded.policy().patrons_control_automatic_renewal().value);
         std::fs::write(
             &path,
             "[circulation]\nautomatic_renewal_base = \"now\"\nautomatic_renewal_notices = false\npatrons_control_automatic_renewal = true\n",
         )
         .unwrap();
         let loaded = load(dir.path()).unwrap();
-        assert_eq!(loaded.automatic_renewal.base, RenewalBase::Now);
-        assert!(!loaded.automatic_renewal.notices);
-        assert!(loaded.automatic_renewal.patrons_control);
-        assert_eq!(loaded.renewal_base, RenewalBase::DueDate);
+        assert_eq!(
+            loaded.policy().automatic_renewal_base().value,
+            RenewalBase::Now
+        );
+        assert!(!loaded.policy().automatic_renewal_notices().value);
+        assert!(loaded.policy().patrons_control_automatic_renewal().value);
+        assert_eq!(loaded.policy().renewal_base().value, RenewalBase::DueDate);
     }
 
     #[test]
     fn patrons_suspend_their_holds_unless_turned_off() {
         let dir = tempfile::tempdir().unwrap();
-        assert!(load(dir.path()).unwrap().patrons_suspend_holds);
+        assert!(
+            load(dir.path())
+                .unwrap()
+                .policy()
+                .patrons_suspend_holds()
+                .value
+        );
         std::fs::write(
             dir.path().join("elzevir.toml"),
             "[circulation.holds]\npatrons_suspend = false\n",
         )
         .unwrap();
-        assert!(!load(dir.path()).unwrap().patrons_suspend_holds);
+        assert!(
+            !load(dir.path())
+                .unwrap()
+                .policy()
+                .patrons_suspend_holds()
+                .value
+        );
     }
 
     #[test]

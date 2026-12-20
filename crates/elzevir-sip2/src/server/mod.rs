@@ -66,11 +66,6 @@ pub struct Desk {
     pub self_check: Arc<dyn SelfCheck>,
     /// The circulation policy in force, asked at each request.
     pub policy: Arc<dyn CirculationPolicies>,
-    /// Where a renewal's new period starts (Koha: `ManualRenewalPeriodBase`).
-    pub renewal_base: elzevir_domain::circulation::RenewalBase,
-    /// A check-in of an Item not on loan records an in-house use
-    /// (Koha: `RecordLocalUseOnReturn`).
-    pub record_local_use: bool,
     /// The currency of `BH`.
     pub currency: Option<String>,
     /// The terminals allowed to sign in.

@@ -9,6 +9,7 @@ use elzevir_domain::catalog::{BranchId, Money, PolicyId};
 use elzevir_domain::circulation_rules::{CirculationRule, RuleScopeKey, effective_rule};
 use elzevir_domain::lost_item::{LostReturn, refund};
 use elzevir_domain::patron::PatronId;
+use elzevir_domain::policy::CirculationPolicy;
 use jiff::Zoned;
 use rusqlite::types::Type;
 use rusqlite::{Connection, OptionalExtension, params};
@@ -182,10 +183,10 @@ pub(crate) fn found_by_rules(
     connection: &Connection,
     item: i64,
     place: FoundAt,
-    at: &Zoned,
+    (at, policy): (&Zoned, &CirculationPolicy),
 ) -> rusqlite::Result<LostFound> {
     let rules = crate::circulation_rules::read_rules(connection)?;
-    found(connection, &rules, item, place, at)
+    found(connection, &rules, item, place, (at, policy))
 }
 
 /// Runs the steps of a finding for the Item, which was lost and is not any more.
@@ -194,7 +195,7 @@ pub(crate) fn found(
     rules: &[CirculationRule],
     item: i64,
     place: FoundAt,
-    at: &Zoned,
+    (at, policy): (&Zoned, &CirculationPolicy),
 ) -> rusqlite::Result<LostFound> {
     let found_item = connection.query_row(
         "SELECT home_branch, holding_branch, policy_id, replacement_price_cents
@@ -254,8 +255,14 @@ pub(crate) fn found(
                         .map(|charge| (charge.patron, charge.loan))
                 });
             if let Some((patron, Some(loan))) = from {
-                done.charged =
-                    charge_last_loan(connection, rules, item, &found_item, (patron, loan), at)?;
+                done.charged = charge_last_loan(
+                    connection,
+                    rules,
+                    item,
+                    &found_item,
+                    (patron, loan),
+                    (at, policy),
+                )?;
             }
         }
         _ => {}
@@ -285,7 +292,7 @@ fn charge_last_loan(
     item: i64,
     found_item: &FoundItem,
     (patron, loan): (PatronId, i64),
-    at: &Zoned,
+    (at, policy): (&Zoned, &CirculationPolicy),
 ) -> rusqlite::Result<Option<Money>> {
     let last: Option<(Option<i64>, String)> = connection
         .query_row(
@@ -313,7 +320,7 @@ fn charge_last_loan(
         replacement_price: found_item.replacement_price,
         due,
     };
-    let fine = update_overdue_fine(connection, rules, &late, at, FineMoment::Return)?;
+    let fine = update_overdue_fine(connection, rules, &late, at, (FineMoment::Return, policy))?;
     close_overdue(
         connection,
         patron,
