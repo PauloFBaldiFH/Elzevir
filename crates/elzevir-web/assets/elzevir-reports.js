@@ -188,7 +188,11 @@
       columns.append(row);
     }
     document.getElementById("studio-tree").replaceChildren(socket(model.filter, [], v => {model.filter = v;}, () => {model.filter = null;}));
-    if (focus) document.getElementById(focus)?.focus();
+    if (focus) {
+      const target = document.getElementById(focus);
+      if (target?.matches("[data-apply-operator]:disabled")) search.focus();
+      else target?.focus();
+    }
   }
   function valid(tree, depth, count) {
     if (depth > 8 || ++count.n > 32 || !tree || typeof tree !== "object" || Object.keys(tree).length !== 1) return false;
@@ -496,7 +500,7 @@
       else {
         const options = fieldOptions(operator);
         const fallback = options.has(form.dataset.defaultField) ? form.dataset.defaultField : options.keys().next().value;
-        set({[operator]:options.has(arg) ? arg : fallback});
+        set({[operator]:compareField.value || (options.has(arg) ? arg : fallback)});
       }
     }, focusId);
     const insert = button(label("apply"), () => apply(selected));
@@ -552,7 +556,7 @@
     region.addEventListener("drop", e => {
       e.preventDefault(); e.stopPropagation();
       const operator = e.dataTransfer.getData("application/x-elzevir-predicate");
-      if (ops.has(operator)) apply(operator);
+      if (ops.has(operator) && !ops.get(operator).hidden) apply(operator);
     });
     return region;
   }
@@ -569,15 +573,31 @@
   const search = document.getElementById("studio-operator-search");
   const searchStatus = document.getElementById("studio-search-status");
   const normalize = text => text.trim().toLowerCase().normalize("NFD").replace(/\p{M}/gu, "");
-  search.addEventListener("input", () => {
+  const compareField = document.getElementById("studio-compare-field");
+  for (const [field, title] of fields) {
+    if (comparableFields.has(field) || nullableFields.has(field) || flagFields.has(field)) {
+      compareField.add(new Option(title, field));
+    }
+  }
+  function filterOperators() {
     const term = normalize(search.value);
+    const field = compareField.value;
     for (const [op, el] of ops) {
-      el.hidden = !normalize(el.textContent).includes(term) && comparisons.get(op)?.toLowerCase() !== term;
+      const eligible = !field || (comparisons.has(op) && fieldOptions(op).has(field));
+      const matches = normalize(el.textContent).includes(term) || comparisons.get(op)?.toLowerCase() === term;
+      el.hidden = !eligible || !matches;
     }
     searchStatus.textContent = form.querySelector("[data-op]:not([hidden])") ? "" : searchStatus.dataset.empty;
     updateApplyButtons();
-  });
+  }
+  compareField.addEventListener("change", filterOperators);
+  search.addEventListener("input", filterOperators);
   search.addEventListener("keydown", event => {
+    if (event.key === "Escape" && !event.isComposing && (search.value || compareField.value)) {
+      event.preventDefault();
+      search.value = compareField.value = "";
+      filterOperators();
+    }
     if (event.key === "Enter" && !event.isComposing) {
       event.preventDefault();
       form.querySelector("[data-op]:not([hidden])")?.focus();
@@ -610,7 +630,7 @@
     const keys = groupKeys();
     if (keys.length && (!model.count || new Set(keys).size !== keys.length || !keys.every(f => fields.has(f)))) throw new Error();
     if (measures.has(model.count) && !model.columns.every(f => quantities.has(f))) throw new Error();
-    choose(selected); paint();
+    filterOperators(); choose(selected); paint();
     document.getElementById("studio-blocks").hidden = false;
   } catch {
     document.getElementById("studio-status").textContent = label("invalid");
