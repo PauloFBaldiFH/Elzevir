@@ -9,6 +9,10 @@
 //! `t_med_02_measure_desk_pending` is the measurement the evolution roadmap asks for before
 //! the hub pages (`T-MED-02`): the staff home and the desk's work lists with open loans.
 //! Its numbers and what they decide are in `docs/performance/t-med-02-desk-pending.md`.
+//!
+//! The "patron record" line is the proof of `T-MED-03`: it must not grow with the library
+//! when the statistics describe a library of one patron
+//! (`docs/performance/t-med-03-patron-record.md`).
 #![expect(
     clippy::unwrap_used,
     reason = "integration helpers fail the test on error"
@@ -106,8 +110,10 @@ fn sign_in(address: SocketAddr, login: &str) -> String {
 
 /// One account, then `patrons` fictional patrons and `patrons / 10` vendors written
 /// straight to the database after the store closed, as a bulk import leaves it: the
-/// planner's statistics still describe the empty library. Returns the first patron's id.
-fn seed(data: &Path, patrons: u32) -> i64 {
+/// planner's statistics still describe the empty library, or, with `statistics_of_one`,
+/// the library when it had one patron, as in the Pass 3 measurement (T-MED-03). Returns
+/// the first patron's id.
+fn seed(data: &Path, patrons: u32, statistics_of_one: bool) -> i64 {
     let store = ElzevirStore::open(
         &data.join("elzevir.db"),
         &StoreConfig::default(),
@@ -139,6 +145,16 @@ fn seed(data: &Path, patrons: u32) -> i64 {
              INSERT INTO patron_categories (name, enrolment_months) VALUES ('Estudante', 12);",
         )
         .unwrap();
+    if statistics_of_one {
+        connection
+            .execute_batch(
+                "INSERT INTO patrons (cardnumber, surname, first_name, branch_id, category_id,
+                                      enrolled, expires)
+                 VALUES ('V000000', 'Volume', 'Leitor 0', 1, 1, '2026-01-31', '2027-01-31');
+                 ANALYZE;",
+            )
+            .unwrap();
+    }
     connection
         .execute(
             "WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < ?1)
@@ -193,7 +209,7 @@ fn p3_measure_staff_pages() {
     for patrons in [1_000_u32, 20_000, 100_000] {
         let data = tempfile::tempdir().unwrap();
         let seeding = Instant::now();
-        let first = seed(data.path(), patrons);
+        let first = seed(data.path(), patrons, true);
         println!(
             "P3W\tseed\tpatrons={patrons}\tvendors={}\tseed_ms={}",
             patrons / 10,
@@ -306,7 +322,7 @@ fn t_med_02_measure_desk_pending() {
     let patrons = 100_000_u32;
     for loans in [0_u32, 10_000, 100_000] {
         let data = tempfile::tempdir().unwrap();
-        let first = seed(data.path(), patrons);
+        let first = seed(data.path(), patrons, false);
         if loans > 0 {
             seed_desk(data.path(), first, patrons, loans);
         }
