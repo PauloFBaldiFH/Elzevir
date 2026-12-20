@@ -763,6 +763,9 @@ main > #advanced-panel { --card-bg: var(--elzevir-color-surface); --text-muted: 
 .opac-hit.has-pick { grid-template-columns: auto 48px minmax(0, 1fr) minmax(10rem, 16rem); }
 .opac-hit-pick { width: 18px; height: 18px; margin: 3px 0 0; accent-color: var(--elzevir-color-primary); }
 .opac-hit-save { font-weight: 600; }
+/* Online access (docs/specs/opac/search-and-record.md, items 4 and 22): an address is one
+   long word, so it wraps anywhere instead of widening its block. */
+.online-link, .opac-hit-online { overflow-wrap: anywhere; }
 .opac-list-adding-titles { display: grid; gap: 6px; margin: 0; padding-left: 1.2rem; }
 .opac-own-form fieldset > label:not(.opac-list-field) { display: flex; gap: 8px; align-items: center; }
 .opac-list-link { margin: 0 0 16px; }
