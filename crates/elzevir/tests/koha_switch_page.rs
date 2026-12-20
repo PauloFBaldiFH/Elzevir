@@ -1,0 +1,344 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//! The switch from Koha says what was applied, stored without effect and not brought, on
+//! the terminal and on Administration > Switch from Koha
+//! (docs/specs/migration/koha-preferences.md, items 10 to 12; koha-cutover.md, item 11a;
+//! task W1-3).
+#![expect(
+    clippy::unwrap_used,
+    reason = "integration helpers fail the test on error"
+)]
+
+use std::io::{Read, Write};
+use std::net::{SocketAddr, TcpStream};
+use std::path::Path;
+use std::process::{Child, Command, Output};
+use std::time::{Duration, Instant};
+
+use elzevir_app::commands::{StaffCommand, WriteCommand};
+use elzevir_app::koha_switch_report::{Outcome, SwitchReportReader};
+use elzevir_app::staff::{Permission, hash_password, with_split_out};
+use elzevir_store::{ElzevirHandler, ElzevirStore, StoreConfig};
+
+/// Unknown names, enough to fill more than one page of "not brought".
+const LOCAL_PREFERENCES: usize = 55;
+
+/// The fictional library: Koha's patron fixture, one record, preferences that cover the
+/// three lists, and one rule of each fate.
+fn dump() -> String {
+    let patrons = std::fs::read_to_string(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../elzevir-app/tests/data/koha-patrons.sql"
+    ))
+    .unwrap();
+    let locals: Vec<String> = (1..=LOCAL_PREFERENCES)
+        .map(|n| format!("('LocalPreference{n:02}','x')"))
+        .collect();
+    let record = |biblionumber: u32, title: &str| {
+        format!(
+            "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\\n<record xmlns=\"http://www.loc.gov/MARC21/slim\">\
+             <leader>00000nam a2200000 a 4500</leader>\
+             <datafield tag=\"245\" ind1=\"0\" ind2=\"0\"><subfield code=\"a\">{title}</subfield></datafield>\
+             <datafield tag=\"999\" ind1=\" \" ind2=\" \"><subfield code=\"c\">{biblionumber}</subfield>\
+             <subfield code=\"d\">{biblionumber}</subfield></datafield></record>"
+        )
+    };
+    patrons.replace(
+        "-- Dump completed",
+        &format!(
+            "CREATE TABLE `biblio_metadata` (`id` int(11) NOT NULL, `biblionumber` int(11) NOT NULL, \
+             `format` varchar(16) NOT NULL, `schema` varchar(16) NOT NULL, `metadata` longtext NOT NULL);\n\
+             INSERT INTO `biblio_metadata` VALUES (1,10,'marcxml','MARC21','{first}'),\
+             (2,11,'marcxml','MARC21','{second}');\n\
+             CREATE TABLE `systempreferences` (`variable` varchar(50) NOT NULL, `value` mediumtext);\n\
+             INSERT INTO `systempreferences` VALUES ('ExpireReservesMaxPickUpDelay','1'),\
+             ('PatronAnonymizeDelay','three years'),('SMSSendPassword','fictional'),\
+             ('virtualshelves','0'),('AccountAutoReconcile','1'),('MARCOrgCode','XX-Fic'),\
+             ('maxoutstanding','5'),{locals};\n\
+             CREATE TABLE `circulation_rules` (`id` int(11) NOT NULL, `branchcode` varchar(10), \
+             `categorycode` varchar(10), `itemtype` varchar(10), `rule_name` varchar(32) NOT NULL, \
+             `rule_value` varchar(32) NOT NULL);\n\
+             INSERT INTO `circulation_rules` VALUES (1,NULL,NULL,NULL,'issuelength','21'),\
+             (2,'CTR','ADU',NULL,'note','Fictional note'),(3,NULL,NULL,NULL,'hold_fee','1.50'),\
+             (4,NULL,'ADU',NULL,'recalls_allowed','2'),(5,'LUA',NULL,NULL,'issuelength','7'),\
+             (6,NULL,NULL,NULL,'no_such_rule','1');\n\
+             -- Dump completed",
+            locals = locals.join(","),
+            first = record(10, "O cortiço"),
+            second = record(11, "Dom Casmurro"),
+        ),
+    )
+}
+
+fn elzevir(args: &[&str]) -> Output {
+    Command::new(env!("CARGO_BIN_EXE_elzevir"))
+        .args(args)
+        .output()
+        .unwrap()
+}
+
+fn text(bytes: &[u8]) -> String {
+    String::from_utf8_lossy(bytes).into_owned()
+}
+
+/// The server, stopped when the test ends.
+struct Server(Child);
+
+impl Drop for Server {
+    fn drop(&mut self) {
+        drop(self.0.kill());
+        drop(self.0.wait());
+    }
+}
+
+fn start(data: &Path) -> (Server, SocketAddr) {
+    let path = data.join("output.log");
+    let output = std::fs::File::create(&path).unwrap();
+    let mut server = Server(
+        Command::new(env!("CARGO_BIN_EXE_elzevir"))
+            .args(["serve", "--data-dir"])
+            .arg(data)
+            .args(["--listen", "127.0.0.1:0"])
+            .stdout(output.try_clone().unwrap())
+            .stderr(output)
+            .spawn()
+            .unwrap(),
+    );
+    let deadline = Instant::now() + Duration::from_mins(1);
+    loop {
+        let output = std::fs::read_to_string(&path).unwrap();
+        if let Some(address) = output
+            .lines()
+            .find_map(|line| line.strip_prefix("elzevir: listening on http://"))
+        {
+            return (server, address.parse().unwrap());
+        }
+        assert!(server.0.try_wait().unwrap().is_none(), "{output}");
+        assert!(Instant::now() < deadline, "{output}");
+        std::thread::sleep(Duration::from_millis(20));
+    }
+}
+
+fn request(address: SocketAddr, method: &str, path: &str, headers: &str, body: &str) -> String {
+    let mut stream = TcpStream::connect_timeout(&address, Duration::from_secs(5)).unwrap();
+    stream
+        .set_read_timeout(Some(Duration::from_secs(10)))
+        .unwrap();
+    write!(
+        stream,
+        "{method} {path} HTTP/1.0\r\nHost: localhost\r\n{headers}Content-Length: {}\r\n\r\n{body}",
+        body.len(),
+    )
+    .unwrap();
+    let mut response = String::new();
+    stream.read_to_string(&mut response).unwrap();
+    response
+}
+
+fn after<'a>(text: &'a str, start: &str, end: char) -> &'a str {
+    text.split_once(start).unwrap().1.split_once(end).unwrap().0
+}
+
+/// Signs in and returns the `Cookie:` header line of the session.
+fn sign_in(address: SocketAddr, login: &str) -> String {
+    let page = request(address, "GET", "/equipe/login", "", "");
+    let cookie = format!(
+        "elzevir_login_csrf={}",
+        after(&page, "elzevir_login_csrf=", ';')
+    );
+    let csrf = after(&page, "name=\"csrf\" value=\"", '"');
+    let signed = request(
+        address,
+        "POST",
+        "/equipe/login",
+        &format!("Cookie: {cookie}\r\nContent-Type: application/x-www-form-urlencoded\r\n"),
+        &format!("login={login}&password=synthetic-password&csrf={csrf}"),
+    );
+    assert!(signed.starts_with("HTTP/1.0 303 "), "{signed}");
+    format!(
+        "Cookie: elzevir_session={}\r\n",
+        after(&signed, "elzevir_session=", ';')
+    )
+}
+
+fn open_store(data: &Path) -> ElzevirStore {
+    ElzevirStore::open(
+        &data.join("elzevir.db"),
+        &StoreConfig::default(),
+        ElzevirHandler,
+    )
+    .unwrap()
+}
+
+fn recorded_entries(data: &Path) -> i64 {
+    let connection = rusqlite::Connection::open(data.join("elzevir.db")).unwrap();
+    connection
+        .query_row(
+            "SELECT count(*) FROM audit_log WHERE kind = 'koha.switch_reported'",
+            [],
+            |row| row.get(0),
+        )
+        .unwrap()
+}
+
+#[test]
+fn the_switch_lists_what_was_applied_stored_and_not_brought() {
+    let dir = tempfile::tempdir().unwrap();
+    let sql = dir.path().join("library.sql");
+    std::fs::write(&sql, dump()).unwrap();
+    let data = dir.path().join("data");
+    let data_arg = data.to_str().unwrap();
+    let switch = elzevir(&[
+        "switch-from-koha",
+        "--data-dir",
+        data_arg,
+        sql.to_str().unwrap(),
+    ]);
+    assert!(switch.status.success(), "{}", text(&switch.stderr));
+    let report = text(&switch.stdout);
+    for line in [
+        "applied (2):",
+        "  ExpireReservesMaxPickUpDelay -> [circulation.holds] expire_waiting",
+        "  MARCOrgCode: read by the switch: authority records",
+        "stored without effect, in [koha_legacy] (1):",
+        "  AccountAutoReconcile: where it goes is still to be decided",
+        "not brought (58):",
+        "  LocalPreference01: not a Koha 26.05 preference",
+        "  PatronAnonymizeDelay: [privacy] anonymize_expired_days does not take this value",
+        "  SMSSendPassword: a password or a key, not copied",
+        "  virtualshelves: Elzevir behaves one fixed way",
+        "circulation rules: 4 set, 2 left out",
+        "circulation rules applied (2):",
+        "  id 1: issuelength = \"21\" (branch any, category any, item type any)",
+        "  id 2: note = \"Fictional note\" (branch CTR, category ADU, item type any): the note of the rule line",
+        "circulation rules stored without effect (2):",
+        "  id 3: hold_fee = \"1.50\" (branch any, category any, item type any): no effect until evolution item W2-33",
+        "  id 4: recalls_allowed = \"2\" (branch any, category ADU, item type any): recalls, a module this version does not have",
+        "circulation rules not brought (2):",
+        "  id 5: issuelength = \"7\" (branch LUA, category any, item type any): branchcode not in the Elzevir",
+        "  id 6: a rule_name Koha 26.05 does not have",
+    ] {
+        assert!(
+            report.lines().any(|found| found == line),
+            "{line} not in\n{report}"
+        );
+    }
+    // The preference at Koha's default is in no list, and no value leaves the dump.
+    assert!(!report.contains("maxoutstanding:"), "{report}");
+    assert!(!report.contains("fictional") && !report.contains("three years"));
+
+    // The audit log keeps the same lists, rule values included.
+    let store = open_store(&data);
+    let recorded = store.latest_switch_report().unwrap().unwrap();
+    assert!(recorded.actor.is_none());
+    assert!(recorded.at.is_some());
+    assert_eq!(recorded.report.counts(), [4, 3, 2 + LOCAL_PREFERENCES + 3]);
+    assert_eq!(
+        recorded.report.lines(Outcome::StoredWithoutEffect).count(),
+        3
+    );
+    store
+        .submit(WriteCommand::Staff(StaffCommand::Create {
+            login: "adm".to_owned(),
+            password_hash: hash_password("synthetic-password").unwrap(),
+            permissions: with_split_out(
+                [Permission::StaffInterface, Permission::Administration].into(),
+            ),
+        }))
+        .unwrap()
+        .wait()
+        .unwrap();
+    store
+        .submit(WriteCommand::Staff(StaffCommand::Create {
+            login: "cir".to_owned(),
+            password_hash: hash_password("synthetic-password").unwrap(),
+            permissions: with_split_out(
+                [Permission::StaffInterface, Permission::Circulation].into(),
+            ),
+        }))
+        .unwrap()
+        .wait()
+        .unwrap();
+    store.shutdown().unwrap();
+
+    // A second switch on the same directory is refused and records nothing.
+    let again = elzevir(&[
+        "switch-from-koha",
+        "--data-dir",
+        data_arg,
+        sql.to_str().unwrap(),
+    ]);
+    assert!(!again.status.success());
+    assert_eq!(recorded_entries(&data), 1);
+
+    the_page_shows_the_lists(&data);
+}
+
+fn the_page_shows_the_lists(data: &Path) {
+    let (_server, address) = start(data);
+    let adm = sign_in(address, "adm");
+    let get = |path: &str| request(address, "GET", path, &adm, "");
+
+    let home = get("/equipe");
+    assert!(home.contains("href=\"/equipe/admin/troca-koha\""), "{home}");
+
+    // Stored without effect opens first.
+    let stored = get("/equipe/admin/troca-koha");
+    assert!(stored.starts_with("HTTP/1.0 200 "), "{stored}");
+    assert!(stored.contains("by the command line."), "{stored}");
+    for text in [
+        "Applied (4)",
+        "Stored without effect (3)",
+        "Not brought (60)",
+        "<td>AccountAutoReconcile</td><td></td><td>Kept in [koha_legacy]: where it goes is still to be decided.</td>",
+        "Recalls allowed (total) (rule 4; branch any, category ADU, item type any)</td><td>2</td>",
+        "Kept, no effect yet: hold and rental fees are applied in a later version.",
+    ] {
+        assert!(stored.contains(text), "{text} not in\n{stored}");
+    }
+    assert!(stored.contains("aria-current=\"page\">Stored without effect (3)"));
+
+    // Not brought: 60 lines, 50 to a page, and the next page reachable.
+    let first = get("/equipe/admin/troca-koha?lista=nao-trazido");
+    assert!(first.contains("Lines 1 to 50 of 60."), "{first}");
+    assert_eq!(first.matches("<tr><td>").count(), 50);
+    assert!(first.contains("pagina=2\" rel=\"next\""), "{first}");
+    let second = get("/equipe/admin/troca-koha?lista=nao-trazido&pagina=2");
+    assert!(second.contains("Lines 51 to 60 of 60."), "{second}");
+    assert!(second.contains("Not brought: Elzevir has no branch with this code."));
+    assert!(second.contains("rel=\"prev\""));
+    let past = get("/equipe/admin/troca-koha?lista=nao-trazido&pagina=9");
+    assert!(past.starts_with("HTTP/1.0 303 "), "{past}");
+
+    // No preference value reaches the page.
+    assert!(!first.contains("three years") && !second.contains("fictional"));
+
+    // Without the administration permission the page does not open.
+    let cir = sign_in(address, "cir");
+    let refused = request(address, "GET", "/equipe/admin/troca-koha", &cir, "");
+    assert!(refused.starts_with("HTTP/1.0 403 "), "{refused}");
+}
+
+#[test]
+fn without_a_switch_the_page_says_so() {
+    let dir = tempfile::tempdir().unwrap();
+    let store = open_store(dir.path());
+    store
+        .submit(WriteCommand::Staff(StaffCommand::Create {
+            login: "adm".to_owned(),
+            password_hash: hash_password("synthetic-password").unwrap(),
+            permissions: with_split_out(
+                [Permission::StaffInterface, Permission::Administration].into(),
+            ),
+        }))
+        .unwrap()
+        .wait()
+        .unwrap();
+    assert!(store.latest_switch_report().unwrap().is_none());
+    store.shutdown().unwrap();
+    let (_server, address) = start(dir.path());
+    let adm = sign_in(address, "adm");
+    let page = request(address, "GET", "/equipe/admin/troca-koha", &adm, "");
+    assert!(page.starts_with("HTTP/1.0 200 "), "{page}");
+    assert!(page.contains("No switch from Koha was recorded in this library."));
+    assert!(!page.contains("<table"));
+}

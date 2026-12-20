@@ -12,8 +12,8 @@ use elzevir_domain::acquisitions::receipt::{ItemStatusChange, ReceiptItemStatuse
 use elzevir_domain::serial::history::IssueCount;
 
 use crate::cover_lookup::OutsideSource;
-use crate::koha_switch_report::{PreferenceFate, PreferenceLine};
 use crate::import::koha_sql::{self, DumpError, DumpProblem, MAX_DATABASE_DUMP_BYTES, Target};
+use crate::koha_switch_report::{PreferenceFate, PreferenceLine};
 
 /// Most rows read from `systempreferences`; Koha 26.05 has fewer than a thousand.
 const MAX_PREFERENCES: usize = 10_000;
@@ -1033,10 +1033,12 @@ pub fn prefs_config(dump: &PrefsDump) -> PrefsConfig {
         ..PrefsReport::default()
     };
     let legacy = legacy(&values, &mut report);
-    report.lines.extend(values.placed.iter().map(|(name, field)| PreferenceLine {
-        name: name.clone(),
-        fate: PreferenceFate::Field((*field).to_owned()),
-    }));
+    report
+        .lines
+        .extend(values.placed.iter().map(|(name, field)| PreferenceLine {
+            name: name.clone(),
+            fate: PreferenceFate::Field((*field).to_owned()),
+        }));
     report.lines.sort_by(|a, b| a.name.cmp(&b.name));
     report.placed = values.placed;
     PrefsConfig {

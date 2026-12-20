@@ -103,27 +103,7 @@ pub(crate) fn run(args: &SwitchFromKohaArgs) -> Result<(), String> {
     let mut read = read_all(args)?;
     report.push(step("reading the dump", started.elapsed()));
 
-    let started = Instant::now();
-    let mut config = read.config.toml.clone();
-    config.push_str(&crate::koha_attributes_cli::sip2_block(&read.plan).unwrap_or_default());
-    write_config(&read.config_path, &config)?;
-    report.push(step("preferences", started.elapsed()));
-    let file = read
-        .config_path
-        .file_name()
-        .map_or_else(String::new, |name| name.to_string_lossy().into_owned());
-    report.push(format!("written to {file}\n"));
-    // The preferences a later step reads count as applied (koha-preferences.md, item 10).
-    let mut lists = SwitchReport {
-        preferences: read.config.report.lines.clone(),
-        rules: Vec::new(),
-    };
-    lists.read_by_the_switch();
-    report.push(crate::koha_prefs_cli::report(
-        &read.config.report,
-        &lists.preferences,
-    ));
-    report.push(crate::koha_attributes_cli::sip2_report(&read.plan, &file));
+    let mut lists = write_preferences(&read, &mut report)?;
 
     let started = Instant::now();
     let patrons = migrate_patrons(store, &read.plan).map_err(|e| format!("patrons: {e}"))?;
@@ -314,6 +294,33 @@ fn migrate_files(
     report.push(step("digital files", started.elapsed()));
     report.push(crate::koha_uploads_cli::report(&uploads));
     Ok(())
+}
+
+/// Writes the preferences and reports them; the lists start with them, and the
+/// preferences a later step reads count as applied (items 5 and 11a; koha-preferences.md,
+/// item 10).
+fn write_preferences(read: &Read, report: &mut Vec<String>) -> Result<SwitchReport, String> {
+    let started = Instant::now();
+    let mut config = read.config.toml.clone();
+    config.push_str(&crate::koha_attributes_cli::sip2_block(&read.plan).unwrap_or_default());
+    write_config(&read.config_path, &config)?;
+    report.push(step("preferences", started.elapsed()));
+    let file = read
+        .config_path
+        .file_name()
+        .map_or_else(String::new, |name| name.to_string_lossy().into_owned());
+    report.push(format!("written to {file}\n"));
+    let mut lists = SwitchReport {
+        preferences: read.config.report.lines.clone(),
+        rules: Vec::new(),
+    };
+    lists.read_by_the_switch();
+    report.push(crate::koha_prefs_cli::report(
+        &read.config.report,
+        &lists.preferences,
+    ));
+    report.push(crate::koha_attributes_cli::sip2_report(&read.plan, &file));
+    Ok(lists)
 }
 
 fn step(name: &str, took: Duration) -> String {

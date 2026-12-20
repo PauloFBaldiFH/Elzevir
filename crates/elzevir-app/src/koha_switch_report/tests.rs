@@ -36,7 +36,11 @@ const PREFERENCES: [(&str, &str); 13] = [
 
 fn fate(lines: &[PreferenceLine], name: &str) -> PreferenceFate {
     let found: Vec<&PreferenceLine> = lines.iter().filter(|line| line.name == name).collect();
-    assert_eq!(found.len(), 1, "{name} must be in exactly one list: {lines:?}");
+    assert_eq!(
+        found.len(),
+        1,
+        "{name} must be in exactly one list: {lines:?}"
+    );
     found.first().unwrap().fate.clone()
 }
 
@@ -57,9 +61,18 @@ fn every_preference_off_its_default_is_in_exactly_one_list_with_its_reason() {
     assert_eq!(fate(lines, "SMSSendPassword"), PreferenceFate::Secret);
     assert_eq!(fate(lines, "virtualshelves"), PreferenceFate::Fixed);
     assert_eq!(fate(lines, "OPACUserCSS"), PreferenceFate::Interface);
-    assert_eq!(fate(lines, "AccessControlAllowOrigin"), PreferenceFate::Platform);
-    assert_eq!(fate(lines, "1PageOrderPDFText"), PreferenceFate::LaterModule);
-    assert_eq!(fate(lines, "AccountAutoReconcile"), PreferenceFate::ToDecide);
+    assert_eq!(
+        fate(lines, "AccessControlAllowOrigin"),
+        PreferenceFate::Platform
+    );
+    assert_eq!(
+        fate(lines, "1PageOrderPDFText"),
+        PreferenceFate::LaterModule
+    );
+    assert_eq!(
+        fate(lines, "AccountAutoReconcile"),
+        PreferenceFate::ToDecide
+    );
     assert_eq!(fate(lines, "finesCalendar"), PreferenceFate::BecomesRule);
     assert_eq!(fate(lines, "dateformat"), PreferenceFate::NoFieldYet);
     // `import-koha-prefs` alone has no step that reads it.
@@ -111,7 +124,11 @@ fn each_rule_goes_by_its_declared_effect_or_the_reason_it_was_left_out() {
         &[(5, RuleLeftover::Incomplete)],
         &[(6, RuleLeftover::UnknownCategory)],
     );
-    let fates: Vec<(u64, RuleFate)> = report.rules.iter().map(|line| (line.id, line.fate)).collect();
+    let fates: Vec<(u64, RuleFate)> = report
+        .rules
+        .iter()
+        .map(|line| (line.id, line.fate))
+        .collect();
     assert_eq!(
         fates,
         [
@@ -124,7 +141,10 @@ fn each_rule_goes_by_its_declared_effect_or_the_reason_it_was_left_out() {
         ]
     );
     // The hidden kind keeps its value in the report.
-    assert_eq!(report.rules.get(3).unwrap().rule.as_ref().unwrap().value, "2");
+    assert_eq!(
+        report.rules.get(3).unwrap().rule.as_ref().unwrap().value,
+        "2"
+    );
     assert!(report.rules.get(4).unwrap().rule.is_none());
     assert_eq!(report.counts(), [2, 2, 2]);
     let stored: Vec<u64> = report

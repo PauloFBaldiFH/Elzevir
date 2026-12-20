@@ -41,7 +41,11 @@ pub(crate) fn preference_lists(lines: &[PreferenceLine]) -> Vec<String> {
             .iter()
             .filter(|line| line.fate.outcome() == outcome)
             .collect();
-        out.push(format!("{} ({}):", preference_heading(outcome), listed.len()));
+        out.push(format!(
+            "{} ({}):",
+            preference_heading(outcome),
+            listed.len()
+        ));
         out.extend(listed.into_iter().map(|line| match &line.fate {
             PreferenceFate::Field(field) => format!("  {} -> {field}", line.name),
             fate => format!("  {}: {}", line.name, preference_reason(fate)),
@@ -136,9 +140,7 @@ fn rule_reason(fate: RuleFate) -> Option<&'static str> {
         }
         RuleFate::Pending(PendingRule::Fees) => "no effect until evolution item W2-33",
         RuleFate::Hidden(AbsentModule::Recalls) => "recalls, a module this version does not have",
-        RuleFate::Hidden(AbsentModule::Bookings) => {
-            "bookings, a module this version does not have"
-        }
+        RuleFate::Hidden(AbsentModule::Bookings) => "bookings, a module this version does not have",
         RuleFate::Hidden(AbsentModule::ArticleRequests) => {
             "article requests, a module this version does not have"
         }

@@ -85,8 +85,7 @@ pub(crate) async fn page(
     let Some(reader) = state.switch_reports.clone() else {
         return StatusCode::NOT_FOUND.into_response();
     };
-    let Ok(Ok(recorded)) =
-        tokio::task::spawn_blocking(move || reader.latest_switch_report()).await
+    let Ok(Ok(recorded)) = tokio::task::spawn_blocking(move || reader.latest_switch_report()).await
     else {
         return StatusCode::SERVICE_UNAVAILABLE.into_response();
     };

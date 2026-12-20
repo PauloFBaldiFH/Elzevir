@@ -252,7 +252,8 @@ impl SwitchReport {
             .iter()
             .map(|rule| {
                 let left = left_at_writing.iter().find(|(id, _)| *id == rule.id);
-                let fate = left.map_or_else(|| kind_fate(&rule.name), |(_, why)| RuleFate::Left(*why));
+                let fate =
+                    left.map_or_else(|| kind_fate(&rule.name), |(_, why)| RuleFate::Left(*why));
                 RuleLine {
                     id: rule.id,
                     rule: Some(rule.clone()),
