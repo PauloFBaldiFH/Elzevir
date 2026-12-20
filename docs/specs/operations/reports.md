@@ -892,13 +892,28 @@ For inventory and bibliographic sources, choose **Preview output** in the
 column controls. Rows remain the default for existing definitions. The two
 count options apply the same operation separately to each selected field
 after filtering the preview sample (at most 1,000 source rows). Both ignore
-NULL, include zero and return one row of zeros if no row matches. With three
+NULL and include zero. Without grouping, an empty sample returns one row of zeros. With three
 items linked to two Works, distinct counts of item ID and Work ID return
 3 and 2. Counting present Work IDs returns 3. No joins are introduced.
 
-Counts round-trip as `COUNT(field)` or `COUNT(DISTINCT field)` for every
-projected field, with no ordering, alias or grouping clause. Mixed projections,
-`COUNT(*)` and grouped queries stay in SQL. Saving, revision transfer and
+For either count, **Group by** optionally selects one field from the same
+catalog source, independently of the fields to count. For example, group
+by owning branch and count distinct item IDs and Work IDs. Each branch
+gets its own totals, even if a Work appears at several branches. Never add
+these distinct Work totals to estimate the number of Works in the collection.
+
+Filter the sample first. Show one row per group, with the group key first
+in ascending SQLite order. All missing keys form one NULL group. Counts
+still ignore NULL operands within a group. An empty selection produces no
+groups. The 100-row preview limit applies after grouping, with a separate
+notice for additional groups. Returning to Rows clears grouping in the
+same undo step. Saved definitions without a group key keep their meaning.
+
+For block conversion use `COUNT(field)` or `COUNT(DISTINCT field)` uniformly.
+Ungrouped counts have no ordering. Grouped projections start with a bare
+field that must also be the sole GROUP BY and ascending ORDER BY key.
+Aliases, mixed measures, `COUNT(*)`, multiple keys and HAVING stay in SQL.
+Saving, revision transfer and
 preview downloads preserve the operation or its result. To browse, count
 or export the full collection, switch back to rows. Distinct values can
 repeat across pages and page counts cannot be added. The scoped branch

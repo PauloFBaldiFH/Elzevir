@@ -182,6 +182,8 @@ pub struct ReportStudio<'a> {
     pub funds: Option<FundParameters<'a>>,
     /// Block version used by this source dictionary.
     pub source_version: u8,
+    /// Dictionary label of the optional grouping field for a saved summary.
+    pub group_label: Option<&'static str>,
     /// Label of the selected sample count for the editor without JavaScript.
     pub count_label: Option<&'static str>,
     /// Field used to initialize comparisons and group the full count.

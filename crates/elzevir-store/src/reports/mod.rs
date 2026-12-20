@@ -559,6 +559,70 @@ mod studio_tests {
     }
 
     #[test]
+    fn grouped_counts_preserve_entity_grain_and_null_groups() {
+        // The first two Items share an Instance. Work 5 spans both branches.
+        let row = |item, instance, branch, withdrawn, work, hub: Option<i64>| {
+            [item, instance, branch, branch, withdrawn, work]
+                .map(rusqlite::types::Value::Integer)
+                .into_iter()
+                .chain([hub.into()])
+                .collect()
+        };
+        let sample = [
+            row(1, 10, 2, 0, 5, None),
+            row(2, 10, 2, 0, 5, None),
+            row(3, 20, 1, 0, 5, None),
+            row(4, 30, 1, 0, 6, Some(40)),
+            row(5, 31, 1, 1, 7, Some(40)),
+        ];
+        let cell = |n| Some(Cell::Integer(n));
+        for (query, value, expected) in [
+            ("SELECT home_branch_id, COUNT(DISTINCT item_id), COUNT(DISTINCT work_id)
+              FROM inventory_v2 WHERE withdrawn = :value GROUP BY home_branch_id ORDER BY home_branch_id ASC",
+              0, vec![vec![cell(1),cell(2),cell(2)],vec![cell(2),cell(2),cell(1)]]),
+            ("SELECT work_id, COUNT(DISTINCT instance_id) FROM inventory_v2
+              WHERE withdrawn = :value GROUP BY work_id ORDER BY work_id",
+              0, vec![vec![cell(5),cell(2)],vec![cell(6),cell(1)]]),
+            ("SELECT hub_id, COUNT(item_id), COUNT(hub_id) FROM inventory_v2 GROUP BY hub_id ORDER BY hub_id",
+              0, vec![vec![None,cell(3),cell(0)],vec![cell(40),cell(2),cell(2)]]),
+            ("SELECT work_id, COUNT(item_id) FROM inventory_v2 WHERE withdrawn = :value GROUP BY work_id ORDER BY work_id",
+              2, vec![]),
+        ] {
+            let blocks = Definition::try_from_sql(query).unwrap();
+            let saved = serde_json::to_string(&blocks).unwrap();
+            let restored: Definition = serde_json::from_str(&saved).unwrap();
+            let generated = restored.sql().unwrap();
+            assert_eq!(Definition::try_from_sql(&generated).unwrap().sql().unwrap(), generated);
+            for sql in [query, &generated] {
+                assert_eq!(studio::preview(&sample, sql, value).unwrap().rows, expected, "{sql}");
+            }
+            assert!(studio::block_page(&sample, restored, value).is_err());
+        }
+    }
+
+    #[test]
+    fn grouped_preview_caps_groups_after_counting_the_source_sample() {
+        let items: Vec<_> = (1..=1001)
+            .map(|id| {
+                [id, 1, id % 101, 1, 0]
+                    .map(rusqlite::types::Value::Integer)
+                    .to_vec()
+            })
+            .collect();
+        let sql = Definition::try_from_sql(
+            "SELECT home_branch_id, COUNT(item_id) FROM inventory_v1 GROUP BY home_branch_id ORDER BY home_branch_id"
+        ).unwrap().sql().unwrap();
+        let result = studio::preview(&items, &sql, 0).unwrap();
+        assert_eq!(result.sampled, 1000);
+        assert!(result.partial_source && result.partial_result);
+        assert_eq!(result.rows.len(), 100);
+        for (key, row) in (0..100).zip(result.rows) {
+            let total = if (1..=91).contains(&key) { 10 } else { 9 };
+            assert_eq!(row, [Some(Cell::Integer(key)), Some(Cell::Integer(total))]);
+        }
+    }
+
+    #[test]
     fn bibliographic_inventory_counts_entities_and_preserves_optional_hubs() {
         let db = Connection::open_in_memory().unwrap();
         db.execute_batch("CREATE TABLE works(id INTEGER PRIMARY KEY, hub_id INTEGER);

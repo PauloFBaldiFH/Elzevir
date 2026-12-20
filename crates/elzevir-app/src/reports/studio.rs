@@ -165,9 +165,12 @@ impl Predicate {
 pub struct Definition {
     /// Definition format version.
     pub version: u8,
-    /// A single row of counts over the filtered inventory sample. Absent for detail rows.
+    /// Counts over the filtered inventory sample. Absent for detail rows.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub count: Option<ColumnCount>,
+    /// Optional source field that partitions a count preview into ordered groups.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub group_by: Option<Field>,
     /// Display order of unique projected fields.
     pub columns: Vec<Field>,
     /// Optional predicate tree.
@@ -210,11 +213,19 @@ impl Definition {
             }
             columns.push(field.name());
         }
+        let group = match self.group_by {
+            Some(field) if self.count.is_some() && source.fields().contains(&field) => {
+                Some(field.name())
+            }
+            Some(_) => return None,
+            None => None,
+        };
         let projection = if let Some(count) = self.count {
             source.inventory()?;
-            self.columns
-                .iter()
-                .map(|&f| count.sql(f))
+            group
+                .into_iter()
+                .map(str::to_owned)
+                .chain(self.columns.iter().map(|&f| count.sql(f)))
                 .collect::<Vec<_>>()
                 .join(", ")
         } else {
@@ -225,7 +236,12 @@ impl Definition {
             sql.push_str("\nWHERE ");
             sql.push_str(&filter.emit(source, 1, &mut 0, &mut Vec::new())?);
         }
-        if self.count.is_none() {
+        if let Some(key) = group {
+            sql.push_str("\nGROUP BY ");
+            sql.push_str(key);
+            sql.push_str("\nORDER BY ");
+            sql.push_str(key);
+        } else if self.count.is_none() {
             sql.push_str("\nORDER BY ");
             sql.push_str(&source.key_sql());
         }

@@ -75,13 +75,23 @@
     future.length = 0;
   }
   const output = document.getElementById("studio-output");
+  const groupBy = document.getElementById("studio-group-by");
+  groupBy?.addEventListener("change", () => change(() => {
+    if (groupBy.value) model.group_by = groupBy.value;
+    else delete model.group_by;
+  }, groupBy.id));
   output?.addEventListener("change", () => change(() => {
     if (output.value) model.count = output.value;
-    else delete model.count;
+    else {
+      delete model.count;
+      delete model.group_by;
+    }
   }, output.id));
   function paint(focus) {
     if (output) {
       output.value = model.count ?? "";
+      groupBy.value = model.group_by ?? "";
+      document.getElementById("studio-group-controls").hidden = !model.count;
       document.getElementById("studio-detail-actions").hidden = Boolean(model.count);
     }
     syncDefinition();
@@ -534,6 +544,7 @@
     if (model.version !== Number(form.dataset.sourceVersion) || !Array.isArray(model.columns) || !model.columns.length || new Set(model.columns).size !== model.columns.length ||
         !model.columns.every(f => fields.has(f)) || (model.filter !== null && !valid(model.filter, 1, {n:0}))) throw new Error();
     if (model.count != null && !Array.from(output?.options ?? []).some(o => o.value && o.value === model.count)) throw new Error();
+    if (model.group_by != null && (!model.count || !fields.has(model.group_by))) throw new Error();
     choose(selected); paint();
     document.getElementById("studio-blocks").hidden = false;
   } catch {

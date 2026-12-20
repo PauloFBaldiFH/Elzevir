@@ -327,6 +327,7 @@ fn block_template(
     let source = source.into();
     let blocks = Definition {
         count: None,
+        group_by: None,
         version: match source {
             BlockSource::FundOrders => BlockSource::FUND_VERSION,
             BlockSource::Assigned(branch) => branch as u8,

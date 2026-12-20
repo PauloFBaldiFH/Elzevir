@@ -87,6 +87,7 @@ mod tests {
     fn fixture() -> (Definition, Preview) {
         let blocks = Definition {
             count: None,
+            group_by: None,
             version: BranchSource::Circulation as u8,
             columns: vec![Field::Returns, Field::BranchName, Field::LocalUses],
             filter: None,
