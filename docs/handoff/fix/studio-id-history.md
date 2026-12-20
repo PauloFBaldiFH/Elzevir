@@ -6,3 +6,4 @@
 - Decisions. Exact text, one focus session. Keep the history cap. #1381 changes the private library independently.
 - Dead ends. None.
 - How to check. Browser journey plus a full stack of 40 edits on a disposable institution.
+- Regression after 86acc954f. Check exact restoration, retained focus, Tab, redo and continued typing before blur.

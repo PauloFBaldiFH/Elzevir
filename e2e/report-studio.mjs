@@ -213,6 +213,32 @@ try {
     await page.keyboard.press("Enter");
     const idLabel = relation === "related_work" ? "target Work" : relation;
     const ids = page.getByRole("textbox",{name:new RegExp("Catalog " + idLabel + " IDs", "i")});
+    if (name === "Works by related Work") {
+      await ids.fill("123");
+      await undo.press("Enter");
+      assert.equal(await ids.inputValue(), ":value");
+      await ids.press("End");
+      await ids.press("5");
+      assert.ok(await redo.isDisabled());
+      await ids.press("Backspace");
+      assert.ok(await ids.evaluate(el => el === document.activeElement));
+      assert.ok(await undo.isDisabled());
+      assert.ok(await redo.isEnabled());
+      await ids.press("Tab");
+      await redo.press("Enter");
+      assert.equal(await ids.inputValue(), "123");
+      await undo.press("Enter");
+      await ids.fill("456");
+      await ids.fill(":value");
+      assert.ok(await redo.isEnabled());
+      await ids.fill("78");
+      await ids.press("9");
+      assert.equal(await ids.inputValue(), "789");
+      assert.ok(await redo.isDisabled());
+      await undo.press("Enter");
+      assert.equal(await ids.inputValue(), ":value");
+      assert.ok(await undo.isDisabled());
+    }
     if (relation === "related_work") {
       await ids.fill("9007199254740993, :value");
       await page.locator('button[value="to_sql"]').press("Enter");
