@@ -319,9 +319,8 @@ fn screen<'a>(
             })
             .collect(),
         library: Vec::new(),
-        show_library: false,
         favorites: false,
-        library_query: String::new(),
+        library_query: None,
         copy_source: None,
         source_revision: input.source_revision,
         search: String::new(),
@@ -396,7 +395,7 @@ impl Open {
 }
 
 #[derive(Deserialize)]
-struct Favorite {
+struct FavoriteForm {
     csrf: String,
     report_id: i64,
     favorite: bool,
@@ -406,7 +405,7 @@ async fn favorite(
     State(state): State<AppState>,
     headers: HeaderMap,
     Query(open): Query<Open>,
-    Form(form): Form<Favorite>,
+    Form(form): Form<FavoriteForm>,
 ) -> Response {
     let (session, account) = match access(&state, &headers).await {
         Ok(pair) => pair,
@@ -489,7 +488,7 @@ pub(crate) async fn page(
     page.copy_source = copy_source;
     let search = open.q.trim().to_lowercase();
     page.favorites = open.favorites;
-    page.library_query = match open.library_query(sql) {
+    let query = match open.library_query(sql) {
         Ok(query) => query,
         Err(status) => return status.into_response(),
     };
@@ -510,8 +509,11 @@ pub(crate) async fn page(
     page.page = open.page.clamp(1, page.pages);
     page.search = open.q;
     page.order = open.order;
-    page.show_library = open.id == 0
-        && (open.favorites || !library.is_empty() || !search.is_empty() || !page.method.is_empty());
+    if open.id == 0
+        && (open.favorites || !library.is_empty() || !search.is_empty() || !page.method.is_empty())
+    {
+        page.library_query = Some(query);
+    }
     page.library = library
         .into_iter()
         .skip((page.page - 1) * page.page_size)

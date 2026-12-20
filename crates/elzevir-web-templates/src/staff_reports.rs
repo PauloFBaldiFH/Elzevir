@@ -212,12 +212,10 @@ pub struct ReportStudio<'a> {
     pub revision: i64,
     /// Operator-assigned name.
     pub name: &'a str,
-    /// Display the owner library on the new-report screen.
-    pub show_library: bool,
     /// Restrict results to the owner's favorites.
     pub favorites: bool,
     /// Encoded library filters for the return trip after changing a favorite.
-    pub library_query: String,
+    pub library_query: Option<String>,
     /// Title and revision used to start a new, unsaved copy.
     pub copy_source: Option<(String, i64)>,
     /// Historical revision used as the starting point for this edit.

@@ -5,6 +5,7 @@ Mark and filter owner-only favorites without changing the definition or its revi
 Reviewed Guided saved reports and tests, grants, the writer, audit events and the private library. #1370 edits other Studio sections. #1371 and #1380 touch shared files. No competing migration found.
 7bdb7824b reproduced the missing filter. Implemented the marker, audit, route, bilingual controls and browser checks on top of #1370 and #1376.
 f73a6092d passed native Chromium in Portuguese and the revoked-grant and pagination checks. Corrected the audit assertion to read audit_log.command.
+540fbbfbd reconciled staff navigation. Both server tests passed including audit content. English keyboard and native Portuguese browser runs passed before the Clippy refactor.
 ## Next
 Verify server, browser and workspace checks, reconcile #1371 and monitor #1381.
 ## Decisions

@@ -653,20 +653,8 @@ impl WriteCommand {
         }
     }
 
-    /// Payload stored alongside the actor and action. Credential changes record the target
-    /// and, for patrons, whether OPAC access was enabled. Other commands keep their
-    /// existing representation for readers such as the catalog history.
-    #[must_use]
-    pub fn audit_payload(&self) -> impl Serialize {
-        if let Some(rows) = self.switch_rows() {
-            return AuditPayload::Registration { rows };
-        }
-        if let Self::Issues(command) = self
-            && let Some(payload) = issue_audit(command)
-        {
-            return payload;
-        }
-        match self {
+    fn report_audit(&self) -> Option<AuditPayload<'_>> {
+        Some(match self {
             Self::SetReportFavorite {
                 report_id,
                 favorite,
@@ -679,6 +667,27 @@ impl WriteCommand {
                 report_id: draft.id,
                 previous_revision: draft.revision,
             },
+            _ => return None,
+        })
+    }
+
+    /// Payload stored alongside the actor and action. Credential changes record the target
+    /// and, for patrons, whether OPAC access was enabled. Other commands keep their
+    /// existing representation for readers such as the catalog history.
+    #[must_use]
+    pub fn audit_payload(&self) -> impl Serialize {
+        if let Some(payload) = self.report_audit() {
+            return payload;
+        }
+        if let Some(rows) = self.switch_rows() {
+            return AuditPayload::Registration { rows };
+        }
+        if let Self::Issues(command) = self
+            && let Some(payload) = issue_audit(command)
+        {
+            return payload;
+        }
+        match self {
             Self::ImportMovements(cmd) => AuditPayload::Registration {
                 rows: cmd.document.rows().len(),
             },

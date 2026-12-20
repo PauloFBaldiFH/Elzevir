@@ -13,7 +13,7 @@
 <label>{{ t.get("studio-definition-file") }} <input type="file" name="file" accept=".json,application/json" required></label>
 <button>{{ t.get("studio-open-draft") }}</button>
 </form></details>{% endif %}
-{% if show_library %}<details open id="studio-library" data-error="{{ t.get("studio-favorite-error") }}"><summary>{{ t.get("studio-mine") }}</summary>
+{% if let Some(library_query) = library_query %}<details open id="studio-library" data-error="{{ t.get("studio-favorite-error") }}"><summary>{{ t.get("studio-mine") }}</summary>
 <div role="status"></div>
 <form method="get" class="studio-bar" action="/equipe/relatorios/estudio">
 <label>{{ t.get("studio-search") }} <input type="search" name="q" value="{{ search }}" maxlength="100"></label>
