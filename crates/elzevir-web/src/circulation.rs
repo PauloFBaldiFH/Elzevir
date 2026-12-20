@@ -309,6 +309,10 @@ pub(crate) fn routes() -> axum::Router<AppState> {
             get(checkin_desk).post(check_in),
         )
         .route(
+            "/equipe/circulacao/renovacao",
+            get(crate::renewal_desk::desk).post(crate::renewal_desk::renew),
+        )
+        .route(
             "/equipe/circulacao/exemplar",
             get(crate::item_status::item_status).post(crate::item_status::change_status),
         )
