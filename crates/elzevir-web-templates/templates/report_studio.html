@@ -1,6 +1,6 @@
 {% extends "staff_base.html" %}
 {% block title %}{{ t.get("studio-title") }}{% endblock %}
-{% block head %}<script src="/static/elzevir-reports.js?v=22" defer></script>{% endblock %}
+{% block head %}<script src="/static/elzevir-reports.js?v=23" defer></script>{% endblock %}
 {% block content %}
 <div class="report-studio">
 <nav><a href="/equipe/relatorios">{{ t.get("reports-title") }}</a></nav>
@@ -125,7 +125,14 @@
 </fieldset>
 <fieldset><legend>{{ t.get("studio-filter") }}</legend>
 <p class="form-hint">{{ t.get("studio-sockets") }}{% if period.is_none() && funds.is_none() %} {{ t.get("studio-flag-hint") }}{% endif %}</p>
-<label>{{ t.get("studio-find-operator") }} <input id="studio-operator-search" type="search" aria-controls="studio-palette" autocomplete="off"></label>
+<p class="form-hint" id="studio-compare-hint">{{ t.get("studio-compare-hint") }}</p>
+<div class="studio-comparison-tools">
+<label>{{ t.get("studio-compare-field") }}
+<select id="studio-compare-field" aria-controls="studio-palette" aria-describedby="studio-compare-hint" autocomplete="off">
+<option value="">{{ t.get("studio-all-operators") }}</option>
+</select></label>
+<label>{{ t.get("studio-find-operator") }} <input id="studio-operator-search" type="search" aria-describedby="studio-compare-hint" aria-controls="studio-palette" autocomplete="off"></label>
+</div>
 <div class="studio-palette" id="studio-palette">
 {% for (value, key, symbol, input) in comparisons %}<button type="button" draggable="true" data-op="{{ value }}" data-symbol="{{ symbol }}"{% if *input == "presence" %} data-presence{% else if *input == "flag" %} data-flag{% endif %}>{{ t.get(key) }}</button>{% endfor %}
 {% for (op, target, key, ids) in membership_filters %}<button type="button" draggable="true" data-op="{{ op }}" data-id-field="{{ target }}" data-ids-label="{{ t.get(ids) }}">{{ t.get(key) }}</button>{% endfor %}
