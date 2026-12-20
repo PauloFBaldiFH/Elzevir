@@ -915,6 +915,8 @@ comparisons. Operator search narrows those choices further. Applying or
 dropping a comparison uses that field, even on an existing condition.
 With **All operators**, keep the existing field when compatible. The
 chooser and search never edit the definition or enter its history.
+Reapplying a condition that leaves the definition unchanged preserves both
+undo and redo. A different edit after undo clears redo.
 Escape in the search clears both filters and keeps focus in the search.
 After undo, redo or removal, if the apply button is disabled by the
 filters, focus the search so the operator can recover by keyboard.
