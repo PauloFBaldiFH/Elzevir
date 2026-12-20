@@ -60,8 +60,8 @@ fn only_the_owner_can_mark_a_visible_report_without_creating_a_revision() {
     assert!(!get(&peer, filter).contains("Stacks"));
     assert_status(&save("name=Renamed&id=1&revision=1"), 303);
     assert_status(&save("name=Copy"), 303);
-    let marked = get(&owner, filter);
-    assert!(marked.contains(">Renamed</a>") && !marked.contains(">Copy</a>"));
+    let filtered = get(&owner, filter);
+    assert!(filtered.contains(">Renamed</a>") && !filtered.contains(">Copy</a>"));
     assert!(!get(&owner, &format!("{filter}&q=Copy")).contains(">Renamed</a>"));
     assert_status(&marker(&owner, token, false), 303);
     let empty = get(&owner, filter);
