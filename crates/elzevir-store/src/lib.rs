@@ -240,6 +240,7 @@ mod vendor_contracts;
 mod vendor_index;
 mod vendors;
 mod versioned;
+mod waiting_holds;
 mod worklist;
 mod writer;
 

@@ -336,6 +336,13 @@
         if (menu.open) menu.querySelector("a")?.focus();
         return;
       }
+      // A screen of the header's first row with a letter of its own (Lists).
+      const tool = document.querySelector(`.top-tools a[data-shortcut="${letter}"]`);
+      if (tool instanceof HTMLAnchorElement) {
+        event.preventDefault();
+        tool.click();
+        return;
+      }
       const radio = document.querySelector(`.scope-actions input[data-shortcut="${letter}"]:not(:disabled)`);
       if (radio instanceof HTMLInputElement) {
         event.preventDefault();

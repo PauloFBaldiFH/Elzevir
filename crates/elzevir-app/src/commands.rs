@@ -536,6 +536,7 @@ const fn patron_kind(command: &PatronCommand) -> &'static str {
         PatronCommand::Update(_) => "patrons.update",
         PatronCommand::View(_) => "patrons.view",
         PatronCommand::RevealCpf(_) => "patrons.reveal_cpf",
+        PatronCommand::ViewWaitingHolds { .. } => "patrons.view_waiting_holds",
         PatronCommand::SetPassword { .. } => "patrons.set_password",
         PatronCommand::SetReadingHistory { .. } => "patrons.set_reading_history",
         PatronCommand::SetDueNotices { .. } => "patrons.set_due_notices",
@@ -854,7 +855,9 @@ impl WriteCommand {
                 CirculationCommand::PlaceHold(_)
                 | CirculationCommand::CancelHold(_)
                 | CirculationCommand::SuspendHold(_),
-            ) => Permission::Holds,
+            )
+            // The list of waiting holds exists to act on them (holds.md, item 30).
+            | Self::Patrons(PatronCommand::ViewWaitingHolds { .. }) => Permission::Holds,
             // Koha: `updatecharges`.
             Self::Circulation(CirculationCommand::Pay(_) | CirculationCommand::VoidCredit(_)) => {
                 Permission::Fines

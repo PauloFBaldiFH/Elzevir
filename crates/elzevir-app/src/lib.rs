@@ -169,4 +169,5 @@ pub mod transfers;
 pub mod typed_names;
 pub mod unimarc;
 pub mod vendors;
+pub mod waiting_holds;
 pub mod worklist;

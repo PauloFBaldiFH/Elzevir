@@ -199,6 +199,7 @@ mod transfers;
 mod vendor_contracts;
 mod vendor_purchasing;
 mod vendors;
+mod waiting_holds;
 
 use elzevir_domain::call_number::AuthorTable;
 use std::sync::Arc;
@@ -2043,6 +2044,7 @@ fn admin_routes() -> Router<AppState> {
                 .layer(axum::extract::DefaultBodyLimit::max(1024)),
         )
         .merge(serial_routes())
+        .route("/equipe/admin", get(staff_bar::administration))
         .route("/equipe/admin/memory", get(staff::memory))
         .route(
             "/equipe/admin/calendario",

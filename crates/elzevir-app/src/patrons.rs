@@ -40,6 +40,14 @@ pub enum PatronCommand {
     /// Records that a staff member asked to see the patron's whole CPF; changes nothing
     /// else (interface §18.4: the whole CPF only by an explicit, logged action).
     RevealCpf(PatronId),
+    /// Records that a staff member opened the list of holds waiting for pickup; changes
+    /// nothing else (docs/specs/circulation/holds.md, item 30).
+    ViewWaitingHolds {
+        /// The pickup branch chosen; `None` for every branch.
+        branch: Option<BranchId>,
+        /// The patrons named on the page shown.
+        patrons: Vec<PatronId>,
+    },
     /// Sets the patron's OPAC password, or takes it away (docs/specs/opac/patron-account.md,
     /// items 1 to 4). Carries only the hash, never the password.
     SetPassword {
@@ -313,6 +321,8 @@ pub enum PatronOutput {
     Updated(PatronId),
     /// The opening of the record was logged.
     Viewed(PatronId),
+    /// The opening of the list of holds waiting for pickup was logged.
+    WaitingHoldsViewed,
     /// The patron's OPAC password was set or taken away.
     PasswordSet(PatronId),
     /// The patron's choice about the reading history was recorded.

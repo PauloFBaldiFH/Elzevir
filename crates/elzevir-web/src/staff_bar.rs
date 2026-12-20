@@ -13,7 +13,9 @@ use axum::middleware::Next;
 use axum::response::{IntoResponse, Redirect, Response};
 use elzevir_app::advanced_search::RowField;
 use elzevir_app::staff::Permission;
-use elzevir_web_templates::{BarLink, BarScope, BarSearch, I18n, ScopeKind, StaffBar};
+use elzevir_web_templates::{
+    BarLink, BarScope, BarSearch, I18n, ScopeKind, StaffAdministration, StaffBar,
+};
 
 use crate::catalog::CatalogParams;
 use crate::facets;
@@ -22,6 +24,9 @@ use crate::staff::current_session;
 use crate::{AppState, render};
 
 /// The catalog's scope, whose bar carries the advanced search's other rows and filters.
+/// The Administration page, and the start of the addresses of the screens it lists.
+const ADMINISTRATION: &str = "/equipe/admin";
+
 const CATALOG_SCOPE: &str = "acervo";
 
 /// The repository's scope: the catalog listing kept to Instances with a deposit
@@ -187,8 +192,8 @@ const NEW_ENTRIES: [LinkEntry; 5] = [
         "bar-new-subscription",
         "mod-serials",
         "circulation",
-        None,
-        any_staff,
+        Some("/equipe/periodicos/assinaturas/nova"),
+        creates_subscriptions,
     ),
 ];
 
@@ -250,14 +255,14 @@ const MODULES: [LinkEntry; 9] = [
         "module-administration",
         "mod-rules",
         "admin",
-        Some("/equipe/admin"),
-        administers,
+        Some(ADMINISTRATION),
+        opens_administration,
     ),
 ];
 
 /// Screens that exist today, listed in the drawer under the modules until each module page
 /// gathers its own.
-const TOOLS: [LinkEntry; 36] = [
+const TOOLS: [LinkEntry; 37] = [
     link(
         "import-authority-review",
         "mod-import",
@@ -341,6 +346,13 @@ const TOOLS: [LinkEntry; 36] = [
         "circulation",
         Some("/equipe/circulacao/separar"),
         circulates,
+    ),
+    link(
+        "tool-holds-waiting",
+        "mod-holds",
+        "circulation",
+        Some(crate::waiting_holds::PATH),
+        waits_holds,
     ),
     link(
         "tool-printed-notices",
@@ -532,6 +544,12 @@ fn circulates(state: &AppState, session: &ActiveSession) -> bool {
         && session.identity.can(Permission::Circulation)
 }
 
+fn waits_holds(state: &AppState, session: &ActiveSession) -> bool {
+    state.patrons.is_some()
+        && state.loans.is_some()
+        && crate::waiting_holds::sees_waiting_holds(session)
+}
+
 fn catalogues(_: &AppState, session: &ActiveSession) -> bool {
     session.identity.can(Permission::Cataloguing)
 }
@@ -563,6 +581,46 @@ pub(crate) fn works_suggestions(state: &AppState, session: &ActiveSession) -> bo
 
 fn administers(_: &AppState, session: &ActiveSession) -> bool {
     session.identity.can(Permission::Administration)
+}
+
+/// Whether the Administration page has anything for this operator (§22 item 17).
+fn opens_administration(state: &AppState, session: &ActiveSession) -> bool {
+    !administration_links(state, session).is_empty()
+}
+
+/// The registry's screens under the Administration address that this operator may use, in
+/// registry order.
+fn administration_links(state: &AppState, session: &ActiveSession) -> Vec<BarLink> {
+    links(&TOOLS, state, session)
+        .into_iter()
+        .filter(|link| {
+            link.href
+                .and_then(|href| href.strip_prefix(ADMINISTRATION))
+                .is_some_and(|rest| rest.starts_with('/'))
+        })
+        .collect()
+}
+
+/// `GET /equipe/admin`: the Administration page, with the administration screens this
+/// operator may use (§22 item 17).
+pub(crate) async fn administration(State(state): State<AppState>, headers: HeaderMap) -> Response {
+    let Some(session) = current_session(&state, &headers) else {
+        return Redirect::to("/equipe/login").into_response();
+    };
+    let screens = administration_links(&state, &session);
+    if screens.is_empty() {
+        return crate::refusal::lacking(&session, |session| opens_administration(&state, session));
+    }
+    render(&StaffAdministration {
+        t: &state.inner.i18n,
+        screens,
+    })
+}
+
+fn creates_subscriptions(state: &AppState, session: &ActiveSession) -> bool {
+    state.subscriptions.is_some()
+        && state.serials.is_some()
+        && session.identity.can(Permission::CreateSubscriptions)
 }
 
 fn sets_appearance(state: &AppState, session: &ActiveSession) -> bool {
@@ -742,6 +800,7 @@ fn header_of<'a>(
             BarSearch::default()
         },
         focused: last(pairs, "foco") == "1",
+        lists: crate::library_lists::keeps_library_lists(state, session),
     }
 }
 

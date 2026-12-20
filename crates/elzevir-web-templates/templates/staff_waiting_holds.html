@@ -1,0 +1,44 @@
+{% extends "staff_base.html" %}
+{% block title %}{{ t.get("waiting-title") }}{% endblock %}
+{% block content %}
+<div class="registries waiting-holds">
+<h1>{{ t.get("waiting-title") }}</h1>
+<p class="form-hint">{{ t.get("waiting-intro") }}</p>
+<form method="get" action="/equipe/circulacao/aguardando" class="pull-filter">
+  <label>{{ t.get("waiting-branch") }} <select name="biblioteca"><option value="">{{ t.get("waiting-every-branch") }}</option>{% for branch in branches %}<option value="{{ branch.id }}"{% if branch.selected %} selected{% endif %}>{{ branch.name }}</option>{% endfor %}</select></label>
+  <button type="submit">{{ t.get("waiting-show") }}</button>
+</form>
+<p class="muted" role="status">{{ counts }}</p>
+{% if groups.is_empty() %}<p class="form-hint">{{ t.get("waiting-empty") }}</p>{% else %}
+{% if let Some(range) = range %}<p class="muted">{{ range }}</p>{% endif %}
+{% for group in groups %}
+<section aria-labelledby="{{ group.id }}">
+<h2 id="{{ group.id }}">{{ group.heading }}</h2>
+<p class="form-hint">{{ group.hint }}</p>
+<table class="waiting-table">
+  <thead><tr>
+    <th scope="col">{{ t.get("waiting-last-day") }}</th>
+    <th scope="col">{{ t.get("waiting-patron") }}</th>
+    <th scope="col">{{ t.get("waiting-hold-title") }}</th>
+    <th scope="col">{{ t.get("waiting-barcode") }}</th>
+    <th scope="col">{{ t.get("waiting-pickup") }}</th>
+    <th scope="col">{{ t.get("waiting-since") }}</th>
+  </tr></thead>
+  <tbody>
+  {% for row in group.rows %}
+    <tr><td>{{ row.last_day }}</td><td><a href="{{ row.patron_url }}">{{ row.patron }}</a></td><td>{{ row.title }}</td><td>{{ row.barcode }}</td><td>{{ row.pickup }}</td><td>{{ row.since }}</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+</section>
+{% endfor %}
+{% endif %}
+{% if previous_url.is_some() || next_url.is_some() %}
+<nav class="patron-pages" aria-label="{{ t.get("waiting-pages") }}">
+  {% if let Some(url) = previous_url %}<a href="{{ url }}" rel="prev">{{ t.get("waiting-previous") }}</a>{% endif %}
+  {% if let Some(url) = next_url %}<a href="{{ url }}" rel="next">{{ t.get("waiting-next") }}</a>{% endif %}
+</nav>
+{% endif %}
+<p><a href="/equipe/circulacao/separar">{{ t.get("waiting-to-pull") }}</a></p>
+</div>
+{% endblock %}

@@ -57,6 +57,7 @@ async fn pending_chips(state: &AppState, session: &ActiveSession) -> Vec<Pending
         return Vec::new();
     };
     let t = &state.inner.i18n;
+    let opens_waiting = state.loans.is_some() && crate::waiting_holds::sees_waiting_holds(session);
     [
         ("home-pending-overdue", counts.overdue),
         ("home-pending-holds", counts.waiting_holds),
@@ -67,7 +68,10 @@ async fn pending_chips(state: &AppState, session: &ActiveSession) -> Vec<Pending
     .map(|(key, count)| PendingChip {
         module: "module-circulation",
         text: t.get_numbers(key, &[("count", count)]),
-        href: None,
+        // The waiting holds open their work list for those who act on holds
+        // (holds.md, item 26).
+        href: (key == "home-pending-holds" && opens_waiting)
+            .then(|| crate::waiting_holds::PATH.to_owned()),
     })
     .collect()
 }

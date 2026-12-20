@@ -28,6 +28,19 @@ pub struct StaffBar<'a> {
     /// Whether the page's initial focus is the bar's field, because the page has no field
     /// of its own (docs/specs/catalog/barcode-scan.md, item 16).
     pub focused: bool,
+    /// Whether this operator keeps the library's lists, and so gets the Lists button.
+    pub lists: bool,
+}
+
+/// The Administration page: the administration screens this operator may use
+/// (interface §22 item 17).
+#[derive(Template)]
+#[template(path = "staff_administration.html")]
+pub struct StaffAdministration<'a> {
+    /// Interface texts.
+    pub t: &'a I18n,
+    /// The screens, in registry order.
+    pub screens: Vec<BarLink>,
 }
 
 /// On the catalog, the bar as row 1 of the advanced search
