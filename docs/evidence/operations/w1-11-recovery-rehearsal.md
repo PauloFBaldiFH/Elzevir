@@ -62,7 +62,7 @@ only in the previous copy until its retention ends.
   follow-up; it is not part of `W1-11`.
 - **Interrupted attempts leave folders.** After `kill -9`, a `.tmp*`
   folder (the operator-private staging folder) and an
-  `.elzevir-restore-*` folder stayed in the parent of the data folder. Nothing removes it. A
+  `.elzevir-restore-*` folder stayed in the parent of the data folder. Nothing removes them. A
   follow-up should let `previous-copies` report such folders and remove
   them on confirmation.
 
