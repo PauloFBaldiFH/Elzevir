@@ -157,6 +157,7 @@ mod patron_privacy;
 mod patron_recovery;
 mod patron_registration;
 mod patron_sheet;
+mod patron_trail;
 mod patrons;
 mod payment_methods;
 mod pill_loans;
@@ -451,6 +452,8 @@ pub struct AppState {
     staff_profiles: Option<Arc<dyn elzevir_app::staff_profiles::StaffProfiles>>,
     /// Where refused staff sign-ins are recorded (staff-profiles.md, item 25).
     sign_in_journal: Option<Arc<dyn elzevir_app::staff::SignInJournal>>,
+    /// The trail of every entity beyond the catalog (history.md, section 5).
+    trail: Option<Arc<dyn elzevir_app::trail::TrailReader>>,
     pending: Option<Arc<dyn elzevir_app::pending::PendingReader>>,
     accounts: Option<Arc<dyn elzevir_app::patron_account::PatronAccounts>>,
     details: Option<Arc<dyn elzevir_app::patron_details::DetailRequests>>,
@@ -579,6 +582,7 @@ impl AppState {
             routing_lists: None,
             staff_profiles: None,
             sign_in_journal: None,
+            trail: None,
             pending: None,
             accounts: None,
             details: None,
@@ -1096,6 +1100,14 @@ impl AppState {
         journal: Arc<dyn elzevir_app::staff::SignInJournal>,
     ) -> Self {
         self.sign_in_journal = Some(journal);
+        self
+    }
+
+    /// Connects the trails of patrons and other entities (docs/specs/catalog/history.md,
+    /// section 5). Without them their History pages answer 404.
+    #[must_use]
+    pub fn with_trail(mut self, reader: Arc<dyn elzevir_app::trail::TrailReader>) -> Self {
+        self.trail = Some(reader);
         self
     }
 

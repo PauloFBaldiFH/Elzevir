@@ -1,0 +1,102 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//! The trail of an entity, read from `audit_log` through `audit_entities`
+//! (docs/specs/catalog/history.md, section 5).
+
+use elzevir_app::audit_entities::AuditEntity;
+use elzevir_app::catalog::CatalogReadError;
+use elzevir_app::trail::{TrailEntry, TrailPage, TrailReader};
+use rusqlite::{Row, params};
+
+use crate::ElzevirStore;
+
+/// Reads the columns `l.seq, l.kind, l.at, s.login, l.command`, in that order.
+fn entry_of(row: &Row<'_>) -> rusqlite::Result<TrailEntry> {
+    Ok(TrailEntry {
+        seq: row.get(0)?,
+        kind: row.get(1)?,
+        at: row.get(2)?,
+        actor: row.get(3)?,
+        command: row.get(4)?,
+    })
+}
+
+/// A count or position as SQLite takes it; past `i64` is past any table.
+fn sql_number(number: usize) -> i64 {
+    i64::try_from(number).unwrap_or(i64::MAX)
+}
+
+impl TrailReader for ElzevirStore {
+    fn trail(
+        &self,
+        entity: AuditEntity,
+        id: i64,
+        offset: usize,
+        limit: usize,
+    ) -> Result<TrailPage, CatalogReadError> {
+        self.readers()
+            .read(|c| {
+                let total: i64 = c
+                    .prepare_cached(
+                        "SELECT count(*) FROM audit_entities
+                         WHERE entity_kind = ?1 AND entity_id = ?2",
+                    )?
+                    .query_row(params![entity.number(), id], |row| row.get(0))?;
+                let entries = c
+                    .prepare_cached(
+                        "SELECT l.seq, l.kind, l.at, s.login, l.command
+                         FROM audit_entities e
+                         JOIN audit_log l ON l.seq = e.audit_seq
+                         LEFT JOIN staff_accounts s ON s.id = l.actor
+                         WHERE e.entity_kind = ?1 AND e.entity_id = ?2
+                         ORDER BY e.audit_seq DESC
+                         LIMIT ?3 OFFSET ?4",
+                    )?
+                    .query_map(
+                        params![entity.number(), id, sql_number(limit), sql_number(offset)],
+                        entry_of,
+                    )?
+                    .collect::<rusqlite::Result<Vec<_>>>()?;
+                Ok(TrailPage {
+                    entries,
+                    total: usize::try_from(total).unwrap_or(0),
+                })
+            })
+            .map_err(|error: rusqlite::Error| CatalogReadError(error.to_string()))
+    }
+
+    fn latest_before(
+        &self,
+        entity: AuditEntity,
+        id: i64,
+        seq: i64,
+        kinds: &[&str],
+    ) -> Result<Option<TrailEntry>, CatalogReadError> {
+        self.readers()
+            .read(|c| {
+                let mut statement = c.prepare_cached(
+                    "SELECT l.seq, l.kind, l.at, s.login, l.command
+                     FROM audit_entities e
+                     JOIN audit_log l ON l.seq = e.audit_seq
+                     LEFT JOIN staff_accounts s ON s.id = l.actor
+                     WHERE e.entity_kind = ?1 AND e.entity_id = ?2 AND e.audit_seq < ?3
+                       AND l.kind = ?4
+                     ORDER BY e.audit_seq DESC
+                     LIMIT 1",
+                )?;
+                let mut latest: Option<TrailEntry> = None;
+                for kind in kinds {
+                    let found = statement
+                        .query_map(params![entity.number(), id, seq, kind], entry_of)?
+                        .next()
+                        .transpose()?;
+                    if let Some(found) = found
+                        && latest.as_ref().is_none_or(|latest| found.seq > latest.seq)
+                    {
+                        latest = Some(found);
+                    }
+                }
+                Ok(latest)
+            })
+            .map_err(|error: rusqlite::Error| CatalogReadError(error.to_string()))
+    }
+}
