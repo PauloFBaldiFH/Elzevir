@@ -4254,7 +4254,7 @@ studio-to-blocks = Replace block draft with this SQL
 studio-convert-statement = To convert this draft, use one SELECT statement written in ASCII.
 studio-convert-limit = The draft exceeds the block editor’s size limit. Shorten the SQL or simplify the filter.
 studio-convert-columns = Select source fields by name and list each field only once.
-studio-convert-aggregation = Use one operation for all measures. COUNT and COUNT DISTINCT accept all fields. SUM, AVG, MIN and MAX require holdings quantities. Keep HAVING in SQL.
+studio-convert-aggregation = Use one aggregate for all measures. COUNT and COUNT(DISTINCT field) accept all fields. SUM, AVG, MIN and MAX require holdings quantities. Keep HAVING in SQL.
 studio-convert-grouping = Start with the grouping fields followed by measures. Use the same fields in the same order in GROUP BY and ORDER BY. Sort each field in ascending order.
 studio-convert-source = Use FROM with a single published source without aliases or joins.
 studio-convert-filter = Block filters compare fields using =, <>, !=, <, <=, >, or >=. Complete each condition. Blocks apply NOT first, then AND, then OR. Use parentheses to change the order.

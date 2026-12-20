@@ -35,8 +35,8 @@ struct Measure {
 }
 
 impl Measure {
-    fn observe(&mut self, op: ColumnAggregate, item: Value) -> Result<(), PreviewError> {
-        let Value::Integer(n) = item else {
+    fn observe(&mut self, op: ColumnAggregate, item: &Value) -> Result<(), PreviewError> {
+        let &Value::Integer(n) = item else {
             return Err(PreviewError::Unavailable);
         };
         let previous = self.quantity.unwrap_or(n);
@@ -57,6 +57,7 @@ impl Measure {
 
     #[expect(
         clippy::cast_precision_loss,
+        clippy::float_arithmetic,
         reason = "AVG returns SQLite REAL, while sums and counts stay exact integers"
     )]
     fn result(self, op: ColumnAggregate) -> Option<Cell> {
@@ -145,7 +146,7 @@ impl Summary {
                 self.operation,
                 ColumnAggregate::Present | ColumnAggregate::Distinct
             ) {
-                measure.observe(self.operation, item)?;
+                measure.observe(self.operation, &item)?;
             } else if *distinct {
                 if !measure.seen.insert(item) {
                     continue;

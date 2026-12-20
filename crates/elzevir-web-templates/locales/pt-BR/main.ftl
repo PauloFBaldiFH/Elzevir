@@ -3281,7 +3281,7 @@ studio-to-blocks = Substituir rascunho de blocos por este SQL
 studio-convert-statement = Para converter este rascunho, use uma única instrução SELECT escrita em ASCII.
 studio-convert-limit = O rascunho excede o limite de tamanho do editor de blocos. Encurte o SQL ou simplifique o filtro.
 studio-convert-columns = Selecione os campos da fonte pelo nome, sem repetir nenhum campo.
-studio-convert-aggregation = Use uma operação para todas as medidas. COUNT e COUNT DISTINCT aceitam todos os campos. SUM, AVG, MIN e MAX exigem quantidades do acervo. Mantenha HAVING no SQL.
+studio-convert-aggregation = Use uma função de agregação para todas as medidas. COUNT e COUNT(DISTINCT campo) aceitam todos os campos. SUM, AVG, MIN e MAX exigem quantidades do acervo. Mantenha HAVING no SQL.
 studio-convert-grouping = Comece pelos campos de agrupamento, seguidos das medidas. Use os mesmos campos na mesma sequência em GROUP BY e ORDER BY. Ordene cada campo em ordem crescente.
 studio-convert-source = Use FROM com uma única fonte publicada sem aliases ou junções.
 studio-convert-filter = Os filtros em blocos comparam campos usando =, <>, !=, <, <=, > ou >=. Complete cada condição. Os blocos aplicam primeiro NOT, depois AND e por último OR. Use parênteses para alterar a ordem.
