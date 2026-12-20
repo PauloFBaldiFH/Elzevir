@@ -749,6 +749,7 @@ try {
   const visibleOperators = page.locator(".studio-palette button:visible");
   const beforeSearch = await definition.inputValue();
   // A filtered-out selection disables Apply. History must still restore keyboard focus.
+  await page.locator('[data-op="is_yes"]').press("Enter");
   await page.locator("#socket-1").press("Enter");
   await operatorSearch.fill("no such operator");
   await page.locator("#studio-undo").press("Enter");
@@ -757,9 +758,19 @@ try {
   assert.ok(await operatorSearch.evaluate(el => el === document.activeElement));
   await page.locator("#studio-tree").getByRole("button", {name:"Remove"}).press("Enter");
   assert.ok(await operatorSearch.evaluate(el => el === document.activeElement));
+  assert.equal(JSON.parse(await definition.inputValue()).filter, null);
+  await page.locator("#studio-undo").press("Enter");
+  await page.locator("#studio-undo").press("Enter");
+  assert.equal(await definition.inputValue(), beforeSearch);
   const compareField = page.getByRole("combobox", {name:"Compare a field", exact:true});
   await operatorSearch.press("Escape");
   assert.deepEqual(await compareField.locator("option").evaluateAll(os => os.map(o => o.value)), ["", ...v1Fields]);
+  await page.setViewportSize({width:390, height:840});
+  const fieldBox = await compareField.boundingBox();
+  const searchBox = await operatorSearch.boundingBox();
+  assert.ok(fieldBox.height >= 36 && fieldBox.x + fieldBox.width <= 390);
+  assert.ok(searchBox.y >= fieldBox.y + fieldBox.height);
+  await page.setViewportSize({width:1366, height:768});
   await compareField.selectOption("home_branch_id");
   assert.equal(await visibleOperators.count(), 6);
   assert.equal(await definition.inputValue(), beforeSearch);
