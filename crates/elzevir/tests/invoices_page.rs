@@ -1490,3 +1490,63 @@ fn the_receipt_form_makes_the_line_s_suggestion_available() {
     let form = get(address, &receiver, &form_path);
     assert!(body(&form).contains("available already"), "{}", body(&form));
 }
+
+/// A confirmation sent twice (receiving.md, item 23): the second answer leads to the
+/// receiving page and says the receipt was already recorded, instead of blaming someone
+/// and sending the person back to the form.
+#[test]
+fn a_receipt_form_sent_twice_says_it_was_already_recorded() {
+    let data = tempfile::tempdir().unwrap();
+    let vendor = library(data.path());
+    received_line(data.path(), vendor);
+    let (_server, address) = start(data.path());
+    let form_path = format!("{LIST}/1/receber/1");
+    let receiver = sign_in(address, "recebe");
+    let form = get(address, &receiver, &form_path);
+    assert_status(&form, 200);
+    let token = csrf(body(&form));
+    let fields = |copies: &str| {
+        vec![
+            ("csrf", token.clone()),
+            ("versao_linha", "2".to_owned()),
+            ("versao_nota", "1".to_owned()),
+            ("exemplares", copies.to_owned()),
+            ("dia", "2027-01-09".to_owned()),
+            ("fundo", "1".to_owned()),
+            ("preco", "10.00".to_owned()),
+            ("imposto", "0".to_owned()),
+            ("reposicao", "10".to_owned()),
+            ("nota", String::new()),
+        ]
+    };
+    let posted = |fields: Vec<(&'static str, String)>| {
+        let borrowed: Vec<(&str, &str)> = fields
+            .iter()
+            .map(|(name, value)| (*name, value.as_str()))
+            .collect();
+        post(address, &receiver, &form_path, &borrowed)
+    };
+    let first = posted(fields("1"));
+    assert_status(&first, 303);
+    assert_eq!(location(&first), format!("{LIST}/1/receber?recebida=1"));
+
+    let again = posted(fields("1"));
+    assert_status(&again, 303);
+    assert_eq!(
+        location(&again),
+        format!("{LIST}/1/receber?recebida=repetida")
+    );
+    let page = get(address, &receiver, &location(&again));
+    let shown = body(&page);
+    assert!(
+        shown.contains("This receipt was already recorded. Nothing was received twice.")
+            && !shown.contains("Someone changed this line")
+            && !shown.contains("Copies received."),
+        "{shown}"
+    );
+
+    // A different receipt on the version read before is still a line changed since.
+    let stale = posted(fields("2"));
+    assert_status(&stale, 422);
+    assert!(body(&stale).contains("Someone changed this line"));
+}
