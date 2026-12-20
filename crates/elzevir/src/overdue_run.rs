@@ -22,7 +22,6 @@ use elzevir_app::commands::{WriteCommand, WriteOutput};
 use elzevir_app::content_images::unused_before;
 use elzevir_app::contents::{ContentCommand, ContentOutput};
 use elzevir_app::patrons::{PatronCommand, PatronOutput, Retention};
-use elzevir_domain::circulation::RenewalBase;
 use elzevir_domain::long_overdue::LongOverdueSettings;
 use elzevir_store::ElzevirStore;
 use jiff::tz::TimeZone;
@@ -106,23 +105,9 @@ fn count(value: usize) -> u64 {
 }
 
 /// Renews the loans marked for automatic renewal, once a day, before the notices as in
-/// Koha's `cron.daily`.
-async fn auto_renew(
-    store: &Arc<ElzevirStore>,
-    at: &jiff::Zoned,
-    (base, notices): (RenewalBase, bool),
-    instance: &str,
-) {
-    let event = match submit(
-        store,
-        CirculationCommand::AutoRenew {
-            at: at.clone(),
-            base,
-            notices,
-        },
-    )
-    .await
-    {
+/// Koha's `cron.daily`; the base and the notices are the store's policy.
+async fn auto_renew(store: &Arc<ElzevirStore>, at: &jiff::Zoned, instance: &str) {
+    let event = match submit(store, CirculationCommand::AutoRenew { at: at.clone() }).await {
         Some(CirculationOutput::AutoRenewed { renewed, refused }) => Event::AutoRenewed {
             renewed: count(renewed),
             refused: count(refused),
@@ -166,12 +151,7 @@ async fn queue_notices(store: &Arc<ElzevirStore>, at: &jiff::Zoned, instance: &s
 pub(crate) async fn run(
     store: Arc<ElzevirStore>,
     time_zone: TimeZone,
-    (long_overdue, expire_holds, retention, auto_renewal): (
-        Option<LongOverdueSettings>,
-        bool,
-        Retention,
-        (RenewalBase, bool),
-    ),
+    (long_overdue, expire_holds, retention): (Option<LongOverdueSettings>, bool, Retention),
     instance: String,
     mut shutdown: tokio::sync::watch::Receiver<bool>,
 ) {
@@ -215,7 +195,7 @@ pub(crate) async fn run(
             _ => Event::SuspendedHoldsFailed,
         };
         logging::emit(&instance, event);
-        auto_renew(&store, &at, auto_renewal, &instance).await;
+        auto_renew(&store, &at, &instance).await;
         queue_notices(&store, &at, &instance).await;
         forget_images(&store, &instance).await;
         if retention != Retention::default() {

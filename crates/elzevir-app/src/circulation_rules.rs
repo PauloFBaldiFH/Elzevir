@@ -3,7 +3,6 @@
 
 pub use elzevir_data::RuleKind;
 use elzevir_domain::catalog::BranchId;
-use elzevir_domain::circulation::RenewalBase;
 use elzevir_domain::circulation_rules::{
     CirculationRule, RuleEffect, RuleScopeKey, RuleValueError, checked_value, rule_effect,
 };
@@ -167,14 +166,12 @@ pub enum CirculationCommand {
         at: Zoned,
     },
     /// Renews the loans marked for automatic renewal: the daily run
-    /// (docs/specs/circulation/automatic-renewal.md).
+    /// (docs/specs/circulation/automatic-renewal.md). Where the new period starts and
+    /// whether notices go out are the policy's (`AutomaticRenewalPeriodBase`,
+    /// `AutoRenewalNotices`).
     AutoRenew {
         /// When, in the library's time zone.
         at: Zoned,
-        /// Where a renewal's new period starts (Koha: `AutomaticRenewalPeriodBase`).
-        base: RenewalBase,
-        /// Whether the result notices are queued (Koha: `AutoRenewalNotices`).
-        notices: bool,
     },
 }
 

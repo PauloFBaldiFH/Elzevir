@@ -70,7 +70,6 @@ pub(crate) async fn renew(
         override_limit: false,
         at: now(&state),
         by_patron: None,
-        base: state.inner.config.renewal_base,
     });
     let actor = session.identity.id;
     let done = tokio::task::spawn_blocking(move || loans.circulate(actor, command)).await;

@@ -15,6 +15,7 @@ use elzevir_domain::circulation_rules::CirculationRule;
 use elzevir_domain::circulation_rules::{RuleScopeKey, effective_rule};
 use elzevir_domain::hold::HoldItem;
 use elzevir_domain::patron::PatronId;
+use elzevir_domain::policy::CirculationPolicy;
 use elzevir_domain::suspension::{LateReturn, suspension_until};
 use jiff::Zoned;
 use jiff::civil::Date;
@@ -155,7 +156,7 @@ fn suspend_late(
     rules: &[CirculationRule],
     item: &Item,
     loan: &Loan,
-    request: &CheckinRequest,
+    (request, policy): (&CheckinRequest, &CirculationPolicy),
 ) -> rusqlite::Result<Option<Date>> {
     let Some((category, _)) = find_patron(connection, loan.patron)? else {
         return Ok(None);
@@ -177,7 +178,7 @@ fn suspend_late(
         calendar: &calendar,
         suspended_until: current,
     };
-    match suspension_until(&late, &crate::policy::circulation_policy().suspension()) {
+    match suspension_until(&late, &policy.suspension()) {
         Some(until) => suspend(connection, loan.patron, until, &request.at.to_string()).map(Some),
         None => Ok(None),
     }
@@ -192,10 +193,10 @@ fn fine_late(
     rules: &[CirculationRule],
     item: &Item,
     loan: &Loan,
-    request: &CheckinRequest,
+    (request, policy): (&CheckinRequest, &CirculationPolicy),
 ) -> rusqlite::Result<Option<Money>> {
     let mut fine = None;
-    if crate::policy::circulation_policy().fine().on_return && item.lost == 0 {
+    if policy.fine().on_return && item.lost == 0 {
         let late = LateLoan {
             loan: loan.id,
             patron: loan.patron,
@@ -205,7 +206,13 @@ fn fine_late(
             replacement_price: item.replacement_price,
             due: loan.due.clone(),
         };
-        fine = update_overdue_fine(connection, rules, &late, &request.at, FineMoment::Return)?;
+        fine = update_overdue_fine(
+            connection,
+            rules,
+            &late,
+            &request.at,
+            (FineMoment::Return, policy),
+        )?;
     }
     close_overdue(
         connection,
@@ -283,7 +290,11 @@ fn domain_refused(refusal: DomainRefusal) -> CommandFailed<WriteRefusal> {
 /// Applies `circ.checkin` inside the writer's transaction.
 ///
 /// Koha: `C4::Circulation::AddReturn`.
-pub(crate) fn checkin(connection: &Connection, request: &CheckinRequest) -> Applied {
+pub(crate) fn checkin(
+    connection: &Connection,
+    request: &CheckinRequest,
+    circulation: &CirculationPolicy,
+) -> Applied {
     let barcode =
         checked_barcode(&request.barcode).ok_or_else(|| refused(CheckinRefusal::UnknownBarcode))?;
     let item = find_item(connection, barcode)
@@ -326,18 +337,18 @@ pub(crate) fn checkin(connection: &Connection, request: &CheckinRequest) -> Appl
         return_blocked,
         at: request.at.clone(),
     };
-    let done =
-        decide(&facts, &crate::policy::circulation_policy().checkin()).map_err(domain_refused)?;
+    let done = decide(&facts, &circulation.checkin()).map_err(domain_refused)?;
     let mut patron = None;
     let mut suspended_until = None;
     let mut fine = None;
     if let (LoanOutcome::Ended { overdue }, Some(loan)) = (done.loan, &loan) {
         end_loan(connection, loan, item.id, request).map_err(storage)?;
         patron = Some(loan.patron);
-        fine = fine_late(connection, &rules, &item, loan, request).map_err(storage)?;
+        let late = (request, circulation);
+        fine = fine_late(connection, &rules, &item, loan, late).map_err(storage)?;
         if overdue {
             suspended_until =
-                suspend_late(connection, &rules, &item, loan, request).map_err(storage)?;
+                suspend_late(connection, &rules, &item, loan, late).map_err(storage)?;
         }
     }
     let found = done.lost == LostOutcome::Found;
@@ -352,13 +363,13 @@ pub(crate) fn checkin(connection: &Connection, request: &CheckinRequest) -> Appl
         .map_err(storage)?;
     let lost_found = if found {
         let place = FoundAt::checkin(request.desk);
-        crate::lost_found::found(connection, &rules, item.id, place, &request.at)
-            .map_err(storage)?
+        let moment = (&request.at, circulation);
+        crate::lost_found::found(connection, &rules, item.id, place, moment).map_err(storage)?
     } else {
         LostFound::default()
     };
     record_transfer(connection, done.destination, transfer, item.id, request).map_err(storage)?;
-    let local_use = done.loan == LoanOutcome::NotOnLoan && request.record_local_use;
+    let local_use = done.loan == LoanOutcome::NotOnLoan && circulation.record_local_use().value;
     if local_use {
         connection
             .execute(

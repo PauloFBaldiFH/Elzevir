@@ -24,6 +24,7 @@ use elzevir_domain::circulation::RenewalBase;
 use elzevir_domain::circulation_rules::RuleScopeKey;
 use elzevir_domain::due_notice::{DueNotice, DueNotices};
 use elzevir_domain::patron::{Enrolment, PatronCategoryId, PatronId};
+use elzevir_domain::policy::CirculationFile;
 use elzevir_store::{CommandFailed, ElzevirHandler, ElzevirStore, StoreConfig};
 use jiff::Zoned;
 use jiff::civil::date;
@@ -62,10 +63,18 @@ fn named(store: &ElzevirStore, table: CodeTable, code: &str, name: &str) {
 }
 
 fn library() -> Library {
+    library_with(CirculationFile::default())
+}
+
+/// A library whose `elzevir.toml` sets `circulation`.
+fn library_with(circulation: CirculationFile) -> Library {
     let dir = tempfile::tempdir().unwrap();
     let store = ElzevirStore::open(
         &dir.path().join("elzevir.db"),
-        &StoreConfig::default(),
+        &StoreConfig {
+            circulation,
+            ..StoreConfig::default()
+        },
         ElzevirHandler,
     )
     .unwrap();
@@ -220,19 +229,12 @@ impl Library {
         .unwrap();
     }
 
-    /// The run on `day` with the period from `base`: how many renewed and refused.
-    fn run(&self, day: &str, base: RenewalBase) -> (usize, usize) {
-        self.run_with(day, base, true)
-    }
-
-    fn run_with(&self, day: &str, base: RenewalBase, notices: bool) -> (usize, usize) {
+    /// The run on `day`, with the base and notices of the library's file: how many
+    /// renewed and refused.
+    fn run(&self, day: &str) -> (usize, usize) {
         match submit(
             &self.store,
-            WriteCommand::Circulation(CirculationCommand::AutoRenew {
-                at: at(day),
-                base,
-                notices,
-            }),
+            WriteCommand::Circulation(CirculationCommand::AutoRenew { at: at(day) }),
         ) {
             Ok(WriteOutput::Circulation(CirculationOutput::AutoRenewed { renewed, refused })) => {
                 (renewed, refused)
@@ -341,27 +343,23 @@ fn a_loan_is_renewed_once_due_until_its_last_renewal() {
     let ana = library.patron("1", None);
     // Due on 12-05 at the end of the day.
     library.lend("0001", ana, "2026-11-21");
-    assert_eq!(library.run("2026-12-02", RenewalBase::DueDate), (0, 1));
+    assert_eq!(library.run("2026-12-02"), (0, 1));
     assert_eq!(
         library.loan("0001"),
         result("2026-12-05", 0, Some("auto_too_soon"))
     );
-    assert_eq!(
-        library.run("2026-12-02", RenewalBase::DueDate),
-        (0, 0),
-        "once a day"
-    );
+    assert_eq!(library.run("2026-12-02"), (0, 0), "once a day");
     // Without `noautorenewalbefore`, the soonest moment is the due date itself.
-    assert_eq!(library.run("2026-12-05", RenewalBase::DueDate), (0, 1));
-    assert_eq!(library.run("2026-12-06", RenewalBase::DueDate), (1, 0));
+    assert_eq!(library.run("2026-12-05"), (0, 1));
+    assert_eq!(library.run("2026-12-06"), (1, 0));
     assert_eq!(library.loan("0001"), result("2026-12-19", 1, None));
     // Two allowed, one made: the next is the last.
-    assert_eq!(library.run("2026-12-20", RenewalBase::DueDate), (1, 0));
+    assert_eq!(library.run("2026-12-20"), (1, 0));
     assert_eq!(
         library.loan("0001"),
         result("2027-01-02", 2, Some("auto_renew_final"))
     );
-    assert_eq!(library.run("2027-01-03", RenewalBase::DueDate), (0, 1));
+    assert_eq!(library.run("2027-01-03"), (0, 1));
     assert_eq!(
         library.loan("0001"),
         result("2027-01-02", 2, Some("too_many"))
@@ -370,13 +368,16 @@ fn a_loan_is_renewed_once_due_until_its_last_renewal() {
 
 #[test]
 fn noautorenewalbefore_opens_the_days_before_and_the_base_can_be_now() {
-    let library = library();
+    let library = library_with(CirculationFile {
+        automatic_renewal_base: Some(RenewalBase::Now),
+        ..CirculationFile::default()
+    });
     library.rule("noautorenewalbefore", "3");
     let ana = library.patron("1", None);
     library.lend("0001", ana, "2026-11-21");
     // Three days before 12-05 at the end of the day: 12-02 at the end of the day.
-    assert_eq!(library.run("2026-12-02", RenewalBase::Now), (0, 1));
-    assert_eq!(library.run("2026-12-03", RenewalBase::Now), (1, 0));
+    assert_eq!(library.run("2026-12-02"), (0, 1));
+    assert_eq!(library.run("2026-12-03"), (1, 0));
     assert_eq!(library.loan("0001"), result("2026-12-17", 1, None));
 }
 
@@ -417,7 +418,6 @@ fn a_hold_a_debt_and_age_refuse_and_a_patron_can_turn_it_off() {
             barcode: "0002".to_owned(),
             desk: library.central,
             at: at("2026-12-06"),
-            record_local_use: false,
         })),
     );
     assert!(
@@ -430,7 +430,7 @@ fn a_hold_a_debt_and_age_refuse_and_a_patron_can_turn_it_off() {
     library.lend("0004", dan, "2026-11-21");
     // Dan does not want automatic renewals: the run does not look at the loan.
     library.set_auto_renew(dan, false).unwrap();
-    assert_eq!(library.run("2026-12-06", RenewalBase::DueDate), (0, 2));
+    assert_eq!(library.run("2026-12-06"), (0, 2));
     assert_eq!(
         library.loan("0001"),
         result("2026-12-05", 0, Some("on_reserve"))
@@ -443,7 +443,7 @@ fn a_hold_a_debt_and_age_refuse_and_a_patron_can_turn_it_off() {
 
     // Fourteen days after the loan was made, too late comes before the hold.
     library.rule("no_auto_renewal_after", "14");
-    assert_eq!(library.run("2026-12-07", RenewalBase::DueDate), (0, 2));
+    assert_eq!(library.run("2026-12-07"), (0, 2));
     assert_eq!(
         library.loan("0001"),
         result("2026-12-05", 0, Some("auto_too_late"))
@@ -456,10 +456,10 @@ fn a_rule_without_automatic_renewal_leaves_the_loan_unmarked() {
     library.rule("auto_renew", "0");
     let ana = library.patron("1", None);
     library.lend("0001", ana, "2026-11-21");
-    assert_eq!(library.run("2026-12-06", RenewalBase::DueDate), (0, 0));
+    assert_eq!(library.run("2026-12-06"), (0, 0));
     // A later change of the rule does not mark the loan already made.
     library.rule("auto_renew", "1");
-    assert_eq!(library.run("2026-12-07", RenewalBase::DueDate), (0, 0));
+    assert_eq!(library.run("2026-12-07"), (0, 0));
     assert_eq!(library.loan("0001"), result("2026-12-05", 0, None));
 }
 
@@ -485,11 +485,10 @@ fn a_notice_per_loan_for_a_renewal_or_a_changed_refusal_the_cron_names() {
             barcode: "0003".to_owned(),
             desk: library.central,
             at: at("2026-12-06"),
-            record_local_use: false,
         })),
     )
     .unwrap();
-    assert_eq!(library.run("2026-12-06", RenewalBase::DueDate), (1, 2));
+    assert_eq!(library.run("2026-12-06"), (1, 2));
     let central = library.central.0;
     let sent = vec![
         (
@@ -507,7 +506,7 @@ fn a_notice_per_loan_for_a_renewal_or_a_changed_refusal_the_cron_names() {
     ];
     assert_eq!(library.notices(), sent);
     // The same hold again, and a renewed loan too soon: nothing new.
-    assert_eq!(library.run("2026-12-07", RenewalBase::DueDate), (0, 3));
+    assert_eq!(library.run("2026-12-07"), (0, 3));
     assert_eq!(library.notices(), sent);
 }
 
@@ -527,7 +526,7 @@ fn a_digest_lists_the_patrons_loans_but_those_too_soon() {
     library.hold(bia, "0003");
     // Eva's only loan is too soon: no notice.
     library.lend("0004", eva, "2026-11-25");
-    assert_eq!(library.run("2026-12-06", RenewalBase::DueDate), (1, 3));
+    assert_eq!(library.run("2026-12-06"), (1, 3));
     // Dan has no e-mail address: the notice is failed, as Koha's queue ends.
     assert_eq!(
         library.notices(),
@@ -542,14 +541,14 @@ fn a_digest_lists_the_patrons_loans_but_those_too_soon() {
 
 #[test]
 fn with_the_notices_off_the_run_queues_nothing() {
-    let library = library();
+    let library = library_with(CirculationFile {
+        automatic_renewal_notices: Some(false),
+        ..CirculationFile::default()
+    });
     let ana = library.patron("1", Some("ana@example.org"));
     library.wants_notice(ana, false);
     library.lend("0001", ana, "2026-11-21");
-    assert_eq!(
-        library.run_with("2026-12-06", RenewalBase::DueDate, false),
-        (1, 0)
-    );
+    assert_eq!(library.run("2026-12-06"), (1, 0));
     assert!(library.notices().is_empty());
 }
 
@@ -571,7 +570,7 @@ fn the_loans_show_the_automatic_renewal_while_the_patron_has_it_on() {
             .collect::<Vec<_>>()
     };
     assert_eq!(shown(&library), [Some(ScheduledRenewal { last: None }); 2]);
-    library.run("2026-12-06", RenewalBase::DueDate);
+    library.run("2026-12-06");
     let held = ScheduledRenewal {
         last: Some(AutoRenewal::Refused(AutoRenewalRefusal::OnHold)),
     };

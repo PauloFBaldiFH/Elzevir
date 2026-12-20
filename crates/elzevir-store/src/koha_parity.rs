@@ -2,6 +2,7 @@
 //! The Elzevir's own answers on the loans of a switched copy, for `elzevir parity-koha`
 //! (docs/specs/migration/koha-parity.md, item 7). Read only.
 
+use elzevir_domain::policy::CirculationPolicy;
 use std::collections::{BTreeMap, BTreeSet};
 
 use elzevir_app::koha_parity::{LoanAnswers, ParityGap, ReturnHold, hold_answer, renewal_answer};
@@ -42,9 +43,14 @@ impl crate::ElzevirStore {
     ) -> Result<BTreeMap<u64, Result<LoanAnswers, ParityGap>>, StoreError> {
         self.readers().read(|connection| {
             let rules = read_rules(connection)?;
+            let policy = crate::policy::circulation_policy(&self.circulation);
             let mut answers = BTreeMap::new();
             for itemnumber in itemnumbers {
-                let asked = Moments { now, renewals_at };
+                let asked = Moments {
+                    now,
+                    renewals_at,
+                    policy: &policy,
+                };
                 answers.insert(
                     *itemnumber,
                     answer(connection, &rules, *itemnumber, &asked)?,
@@ -59,6 +65,8 @@ impl crate::ElzevirStore {
 struct Moments<'a> {
     now: &'a Zoned,
     renewals_at: &'a Zoned,
+    /// The policy in force, as for an operation.
+    policy: &'a CirculationPolicy,
 }
 
 /// A loan of the Elzevir and where it started.
@@ -100,12 +108,14 @@ fn answer(
     // The same computation as `circ.checkout`, from the loan's own start.
     let due = checkout_due(
         &loan.issued_at,
-        &crate::policy::circulation_policy().due_date(&rule, &calendar, Some(expires)),
+        &asked.policy.due_date(&rule, &calendar, Some(expires)),
     )
     .map(|due| due.strftime(KOHA_MINUTE).to_string())
     .map_err(|_| ParityGap::NoDueDate);
-    let fine = overdue_fine(connection, rules, &loan.late, asked.now)?.map_or(0, |fine| fine.0);
-    let Some(renewal) = staff_renewal(connection, rules, item, asked.renewals_at)? else {
+    let fine = overdue_fine(connection, rules, &loan.late, (asked.now, asked.policy))?
+        .map_or(0, |fine| fine.0);
+    let Some(renewal) = staff_renewal(connection, rules, item, (asked.renewals_at, asked.policy))?
+    else {
         return Ok(Err(ParityGap::NotOnLoan));
     };
     Ok(Ok(LoanAnswers {

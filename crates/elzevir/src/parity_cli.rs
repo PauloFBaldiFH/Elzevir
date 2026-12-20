@@ -9,7 +9,7 @@ use std::path::PathBuf;
 use clap::Args;
 use elzevir_app::koha_parity::{KohaAnswers, ParityGap, Question, QuestionCheck, compare};
 
-use crate::open_store;
+use crate::open_store_with;
 
 /// Largest recorder file read, far above the answers of a large library.
 const MAX_ANSWERS_BYTES: u64 = 256 * 1024 * 1024;
@@ -28,8 +28,9 @@ pub(crate) struct ParityKohaArgs {
 /// (items 6 to 8).
 pub(crate) fn run(args: &ParityKohaArgs) -> Result<(), String> {
     let koha = read_answers(&args.answers)?;
-    let data = open_store(&args.data_dir)?;
-    let zone = crate::config::load(&args.data_dir)?.time_zone;
+    let loaded = crate::config::load(&args.data_dir)?;
+    let data = open_store_with(&args.data_dir, loaded.circulation)?;
+    let zone = loaded.time_zone;
     let moment = |name: &str, text: &str| {
         jiff::civil::DateTime::strptime("%Y-%m-%d %H:%M", text)
             .and_then(|moment| moment.to_zoned(zone.clone()))

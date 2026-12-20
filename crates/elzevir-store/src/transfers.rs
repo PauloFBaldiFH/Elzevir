@@ -11,6 +11,7 @@ use elzevir_app::transfers::{
 };
 use elzevir_domain::catalog::{BranchId, ItemId, PolicyId};
 use elzevir_domain::hold::HoldItem;
+use elzevir_domain::policy::CirculationPolicy;
 use rusqlite::{Connection, OptionalExtension, params};
 
 use crate::circulation_rules::read_rules;
@@ -73,7 +74,11 @@ fn branch_exists(connection: &Connection, branch: BranchId) -> rusqlite::Result<
 /// holds the Item back unless the staff ignore it, and the Item leaves the desk's branch.
 ///
 /// Koha: `C4::Circulation::transferbook` and `C4::Items::ModItemTransfer`.
-pub(crate) fn transfer(connection: &Connection, request: &TransferRequest) -> Applied {
+pub(crate) fn transfer(
+    connection: &Connection,
+    request: &TransferRequest,
+    policy: &CirculationPolicy,
+) -> Applied {
     let barcode = checked_barcode(&request.barcode)
         .ok_or_else(|| refused(TransferRefusal::UnknownBarcode))?;
     let item = find_item(connection, barcode)
@@ -95,9 +100,8 @@ pub(crate) fn transfer(connection: &Connection, request: &TransferRequest) -> Ap
             barcode: barcode.to_owned(),
             desk: request.from,
             at: request.at.clone(),
-            record_local_use: false,
         };
-        match crate::returns::checkin(connection, &checkin) {
+        match crate::returns::checkin(connection, &checkin, policy) {
             Ok(WriteOutput::Circulation(CirculationOutput::CheckedIn(back))) => back.patron,
             Err(CommandFailed::Rejected(WriteRefusal::Circulation(
                 CirculationRefusal::Checkin(CheckinRefusal::Withdrawn),
