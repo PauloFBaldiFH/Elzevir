@@ -228,6 +228,8 @@ pub struct StaffOrderLine<'a> {
     pub transfer: Option<String>,
     /// Where the line came from and went to by a move (item 20).
     pub moves: Vec<OrderLineMove>,
+    /// The line's History, once it exists (docs/specs/catalog/history.md, section 8).
+    pub history: Option<String>,
 }
 
 /// The form that cancels a line (docs/specs/acquisitions/orders.md, item 19).

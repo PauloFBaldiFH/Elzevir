@@ -147,6 +147,19 @@ impl TrailReader for ElzevirStore {
             AuditEntity::Agent => "SELECT heading FROM agents WHERE id = ?1",
             AuditEntity::Subject => "SELECT heading FROM subjects WHERE id = ?1",
             AuditEntity::Vendor => "SELECT name FROM vendors WHERE id = ?1",
+            AuditEntity::Subscription => {
+                "SELECT n.title FROM subscriptions s JOIN instances n ON n.id = s.instance_id
+                 WHERE s.id = ?1"
+            }
+            AuditEntity::Basket => "SELECT name FROM baskets WHERE id = ?1",
+            // A line whose record was deleted keeps no title, but the line is still there.
+            AuditEntity::OrderLine => {
+                "SELECT coalesce(n.title, '') FROM order_lines o
+                 LEFT JOIN instances n ON n.id = o.instance_id WHERE o.id = ?1"
+            }
+            AuditEntity::Invoice => "SELECT number FROM invoices WHERE id = ?1",
+            AuditEntity::Fund => "SELECT code || ' · ' || name FROM funds WHERE id = ?1",
+            AuditEntity::Budget => "SELECT description FROM budgets WHERE id = ?1",
             _ => return Ok(None),
         };
         self.readers()

@@ -292,6 +292,9 @@ pub struct StaffSubscription<'a> {
     pub csrf: &'a str,
     /// The edit form's address, for staff who may edit.
     pub edit_url: Option<String>,
+    /// The subscription's History of changes (docs/specs/catalog/history.md, section 8),
+    /// told apart from its serial history above.
+    pub trail: String,
     /// The delete button's address and the version read, for staff who may delete.
     pub delete: Option<(String, i64)>,
     /// Why deleting was refused.

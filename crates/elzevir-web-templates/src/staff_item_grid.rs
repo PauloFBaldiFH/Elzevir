@@ -38,6 +38,8 @@ pub struct ItemGrid<'a> {
     pub profiles: Vec<String>,
     /// At least one automatic assignment.
     pub has_scopes: bool,
+    /// Recorded access points for an explicit filing choice.
+    pub headings: Vec<String>,
 }
 
 /// A call number suggested from the classification and the author table.

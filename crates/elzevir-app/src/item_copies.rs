@@ -156,6 +156,14 @@ mod tests {
     struct Stored(&'static [&'static str]);
 
     impl ItemGridSource for Stored {
+        fn shelf_matches(
+            &self,
+            _: InstanceId,
+            probes: &[crate::call_number::ShelfProbe],
+        ) -> Result<Vec<Vec<crate::call_number::ShelfMatch>>, CatalogReadError> {
+            Ok(vec![Vec::new(); probes.len()])
+        }
+
         fn grid_items(&self, _: InstanceId) -> Result<Vec<GridItem>, CatalogReadError> {
             Ok(Vec::new())
         }

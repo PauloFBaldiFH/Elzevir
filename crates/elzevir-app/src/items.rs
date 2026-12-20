@@ -333,6 +333,16 @@ pub struct GridItem {
 
 /// Port: what the grid reads.
 pub trait ItemGridSource: Send + Sync {
+    /// Check distinct numbers on a read snapshot, preserving request order.
+    ///
+    /// # Errors
+    /// When the comparison cannot be completed.
+    fn shelf_matches(
+        &self,
+        instance: InstanceId,
+        probes: &[crate::call_number::ShelfProbe],
+    ) -> Result<Vec<Vec<crate::call_number::ShelfMatch>>, CatalogReadError>;
+
     /// The Items of `instance`, in creation order.
     ///
     /// # Errors

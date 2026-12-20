@@ -500,23 +500,55 @@ impl InventorySource {
     }
 }
 
-/// Preview reduction applied independently to each selected inventory field.
+/// Operation shared by block previews and snapshot summaries.
+/// The serialized definition retains the original `count` key.
 #[derive(Clone, Copy, Debug, Deserialize, Serialize, PartialEq, Eq)]
 #[serde(rename_all = "snake_case")]
-pub enum ColumnCount {
+pub enum ColumnAggregate {
     /// Count all non-NULL occurrences, including repeated values.
     Present,
     /// Count unique non-NULL values.
     Distinct,
+    /// Total of the observed quantities.
+    Sum,
+    /// Arithmetic mean of the observed quantities.
+    Avg,
+    /// Smallest quantity.
+    Min,
+    /// Largest quantity.
+    Max,
 }
 
-impl ColumnCount {
+impl Field {
+    /// Holdings totals at the published Work or Instance grain.
+    #[must_use]
+    pub const fn is_quantity(self) -> bool {
+        matches!(
+            self,
+            Self::InstanceCount | Self::ItemCount | Self::WithdrawnCount
+        )
+    }
+}
+
+impl ColumnAggregate {
+    pub(super) fn accepts(self, field: Field) -> bool {
+        matches!(self, Self::Present | Self::Distinct) || field.is_quantity()
+    }
+
     pub(super) fn sql(self, field: Field) -> String {
-        let modifier = match self {
-            Self::Present => "",
-            Self::Distinct => "DISTINCT ",
+        let function = match self {
+            Self::Present | Self::Distinct => "COUNT",
+            Self::Sum => "SUM",
+            Self::Avg => "AVG",
+            Self::Min => "MIN",
+            Self::Max => "MAX",
         };
-        format!("COUNT({modifier}{})", field.name())
+        let modifier = if self == Self::Distinct {
+            "DISTINCT "
+        } else {
+            ""
+        };
+        format!("{function}({modifier}{})", field.name())
     }
 }
 
