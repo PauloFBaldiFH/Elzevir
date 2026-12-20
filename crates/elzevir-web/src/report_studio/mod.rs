@@ -847,7 +847,7 @@ async fn preview(
     if let Some(comparison) = comparison {
         page.circulation_notes = guided::explain(page.t, &comparison, &result);
     }
-    page.result = Some(display(result));
+    page.result = Some(display_groups(state, &page, result).await);
     ([(header::CACHE_CONTROL, "no-store")], render(&page)).into_response()
 }
 
@@ -898,6 +898,49 @@ fn display(result: elzevir_app::reports::studio::Preview) -> StudioResult {
     }
 }
 
+// Only the block compiler guarantees that the leading columns are group keys.
+// A SQL draft may use the same column names while retaining inactive blocks.
+async fn display_groups(
+    state: &AppState,
+    page: &ReportStudio<'_>,
+    result: elzevir_app::reports::studio::Preview,
+) -> StudioResult {
+    let mut table = display(result);
+    if page.mode != "blocks" || table.rows.is_empty() || page.group_labels.is_empty() {
+        return table;
+    }
+    let branch_fields = [Field::HomeBranchId.name(), Field::HoldingBranchId.name()];
+    let keys: Vec<_> = table
+        .columns
+        .iter()
+        .take(page.group_labels.len())
+        .enumerate()
+        .filter_map(|(index, field)| branch_fields.contains(&field.as_str()).then_some(index))
+        .collect();
+    if keys.is_empty() {
+        return table;
+    }
+    // Directory names are optional presentation data, outside the analytical snapshot.
+    let Ok(branches) = templates::branches(state).await else {
+        return table;
+    };
+    let names: std::collections::HashMap<_, _> = branches
+        .into_iter()
+        .map(|(id, name)| (id.to_string(), name))
+        .collect();
+    for row in &mut table.rows {
+        for &index in &keys {
+            if let Some(Some(id)) = row.get_mut(index)
+                && let Some(name) = names.get(id)
+            {
+                id.push_str(" · ");
+                id.push_str(name);
+            }
+        }
+    }
+    table
+}
+
 async fn full_inventory(
     state: &AppState,
     headers: &HeaderMap,
@@ -929,7 +972,7 @@ async fn full_inventory(
         Ok((_, current)) if current.id == account.id => match prepared {
             Prepared::Summary(result, None, _) => {
                 page.scope = StudioScope::Summary;
-                page.result = Some(display(result));
+                page.result = Some(display_groups(state, &page, result).await);
                 ([(header::CACHE_CONTROL, "no-store")], render(&page)).into_response()
             }
             Prepared::Count(count) => {

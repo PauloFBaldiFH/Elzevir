@@ -1353,6 +1353,17 @@ try {
     const file = page.waitForEvent("download");
     await page.locator('button[value="summary_json"]').press("Enter");
     assert.deepEqual(JSON.parse(await readFile(await (await file).path(), "utf8")).rows, expected);
+    if (key === "home_branch_id") {
+      await second.selectOption("holding_branch_id");
+      await page.locator('button[value="html"]').press("Enter");
+      await page.getByRole("heading", {name:"Full collection summary"}).waitFor({state:"detached"});
+      await page.waitForSelector("#preview-title");
+      const twoKeys = await page.request.post(studio, {form:{...workForm,format:"json",definition:await definition.inputValue()}});
+      const both = (await twoKeys.json()).rows;
+      assert.deepEqual(await summaryCells(), both.map(([home,holding,...values]) => [
+        home + " · " + branchNames.get(home), holding + " · " + branchNames.get(holding), ...values.map(String),
+      ]));
+    }
   }
   assert.deepEqual(errors, []);
   console.log("report studio: keyboard and drag composition, undo/redo, private save, reopen, SQL, preview, download passed");
