@@ -105,6 +105,10 @@ harness = false
 name = "work_links"
 harness = false
 
+[[bench]]
+name = "writer_queue"
+harness = false
+
 [features]
 # Counts every allocation (small overhead); shown at /equipe/admin/memory.
 alloc-count = ["dep:stats_alloc"]
