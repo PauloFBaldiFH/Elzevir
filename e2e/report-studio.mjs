@@ -1179,6 +1179,48 @@ try {
   const forged = await page.request.post(studio, {form:{...holdingsForm,format:"summary_json",
     definition:JSON.stringify({...byWork,columns:["work_id"]})}});
   assert.equal(forged.status(),422);
+  await page.goto(studio + "/modelo?template=work_holdings");
+  const works = JSON.parse(await definition.inputValue());
+  const workForm = {csrf:await page.locator('#report-editor input[name="csrf"]').inputValue(),mode:"blocks"};
+  const detailWorks = await (await page.request.post(studio, {form:{...workForm,format:"full_json",
+    definition:JSON.stringify(works)}})).json();
+  for (const field of works.columns.slice(1)) await page.locator("#column-" + field).press("Space");
+  await output.selectOption("by_column");
+  const measureAt = i => page.locator("#studio-measure-" + i);
+  await measureAt(1).selectOption("avg.item_count");
+  assert.equal(await page.evaluate(() => document.activeElement.id), "studio-measure-1");
+  assert.equal(await measureAt(2).locator('[value="avg.item_count"],[value="avg.work_id"]').count(), 0);
+  await measureAt(2).selectOption("max.item_count");
+  const mixed = {...works, columns:["work_id","item_count","item_count"],count:["present","avg","max"]};
+  assert.deepEqual(JSON.parse(await definition.inputValue()), mixed);
+  const lastControls = page.locator(".studio-column").filter({has:measureAt(2)}).locator("button");
+  await lastControls.first().press("Enter");
+  assert.equal(await measureAt(1).inputValue(), "max.item_count");
+  await lastControls.last().press("Enter");
+  assert.equal(await measureAt(2).inputValue(), "");
+  for (let i = 0; i < 2; ++i) await page.locator("#studio-undo").press("Enter");
+  assert.deepEqual(JSON.parse(await definition.inputValue()), mixed);
+  await page.locator('button[value="to_sql"]').press("Enter");
+  assert.equal(await draft.inputValue(), "SELECT COUNT(work_id), AVG(item_count), MAX(item_count)\nFROM work_holdings_v1");
+  await page.locator('button[value="to_blocks"]').press("Enter");
+  await page.locator('input[name="name"]').fill("Mixed holdings");
+  await page.locator('button[value="save"]').click();
+  await page.waitForURL(/\?id=\d+/);
+  await page.reload();
+  assert.equal(await output.inputValue(), "by_column");
+  assert.deepEqual(JSON.parse(await definition.inputValue()), mixed);
+  const itemsPerWork = detailWorks.rows.map(row => row[detailWorks.columns.indexOf("item_count")]);
+  const expectedWork = itemsPerWork.length
+    ? [itemsPerWork.length,itemsPerWork.reduce((a,b) => a+b,0)/itemsPerWork.length,Math.max(...itemsPerWork)]
+    : [0,null,null];
+  const workSummary = await page.request.post(studio, {form:{...workForm,format:"summary_json",definition:JSON.stringify(mixed)}});
+  assert.deepEqual((await workSummary.json()).rows,[expectedWork]);
+  const workPreview = await page.request.post(studio, {form:{...workForm,format:"json",definition:JSON.stringify(mixed)}});
+  const previewWork = await workPreview.json();
+  assert.deepEqual(previewWork.columns, ["COUNT(work_id)","AVG(item_count)","MAX(item_count)"]);
+  if (itemsPerWork.length <= 1000) assert.deepEqual(previewWork.rows,[expectedWork]);
+  await output.press("Home");
+  assert.deepEqual(JSON.parse(await definition.inputValue()).columns, ["work_id","item_count"]);
   assert.deepEqual(errors, []);
   console.log("report studio: keyboard and drag composition, undo/redo, private save, reopen, SQL, preview, download passed");
 } finally {

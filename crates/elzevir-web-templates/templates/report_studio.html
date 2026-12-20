@@ -1,6 +1,6 @@
 {% extends "staff_base.html" %}
 {% block title %}{{ t.get("studio-title") }}{% endblock %}
-{% block head %}<script src="/static/elzevir-reports.js?v=24" defer></script>{% endblock %}
+{% block head %}<script src="/static/elzevir-reports.js?v=26" defer></script>{% endblock %}
 {% block content %}
 <div class="report-studio">
 <nav><a href="/equipe/relatorios">{{ t.get("reports-title") }}</a></nav>
@@ -110,9 +110,10 @@
 <fieldset><legend>{{ t.get("studio-columns") }}</legend>
 {% if period.is_none() && funds.is_none() %}
 <label>{{ t.get("studio-output") }}
-<select id="studio-output" aria-describedby="studio-output-hint">
+<select id="studio-output" data-limit="{{ max_projection }}" aria-describedby="studio-output-hint">
 <option value="">{{ t.get("studio-output-rows") }}</option>
 <option value="present">{{ t.get("studio-output-present") }}</option>
+<option value="by_column">{{ t.get("studio-output-by-column") }}</option>
 <option value="distinct">{{ t.get("studio-output-distinct") }}</option>
 {% for (op, label) in [("sum","studio-output-sum"),("avg","studio-output-avg"),("min","studio-output-min"),("max","studio-output-max")] %}
 <option value="{{ op }}" data-measure>{{ t.get(label) }}</option>
@@ -223,6 +224,7 @@
 </select></label>
 {% endfor %}
 {% for (role, key) in [
+    ("measure","studio-measure"), ("addMeasure","studio-add-measure"),
     ("groupBy","studio-group-by"), ("noGroup","studio-no-group"),
     ("thenBy","studio-then-by"), ("addGroup","studio-add-group"),
     ("findLanguage","studio-find-language"), ("removeLanguage","studio-remove-language"),

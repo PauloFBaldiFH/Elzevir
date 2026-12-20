@@ -96,38 +96,43 @@
       row.append(control);
     }
   }
-  function paintGroups() {
-    const container = document.getElementById("studio-group-keys");
+  function paintSelectors(container, grouping) {
     container.replaceChildren();
-    const keys = groupKeys();
-    const id = i => i ? "studio-group-by-" + i : "studio-group-by";
+    const keys = grouping ? groupKeys() : pairs();
+    const choices = grouping ? fields : pairOptions;
+    const update = grouping ? setGroups : setPairs;
+    const limit = Number(output.dataset.limit) - (grouping ? model.columns.length : groupKeys().length);
+    const id = i => grouping ? (i ? "studio-group-by-" + i : "studio-group-by") : "studio-measure-" + i;
     // One extra selector offers only the fields still available.
-    for (let i = 0; i <= keys.length && i < fields.size; ++i) {
+    for (let i = 0; i <= keys.length && i < choices.size && i < limit; ++i) {
       const current = keys[i];
       const row = node("div");
       row.className = "studio-column";
-      const caption = node("label", i ? label("thenBy") + " " + (i + 1) : label("groupBy"));
+      const caption = node("label", grouping
+        ? (i ? label("thenBy") + " " + (i + 1) : label("groupBy"))
+        : (current ? label("measure") + " " + (i + 1) : label("addMeasure")));
       const select = node("select");
       select.id = id(i);
-      select.setAttribute("aria-describedby", "studio-group-hint");
-      if (!i || !current) select.add(new Option(label(i ? "addGroup" : "noGroup"), ""));
-      for (const [field, name] of fields) {
+      select.setAttribute("aria-describedby", grouping ? "studio-group-hint" : "studio-output-hint");
+      if ((grouping && !i) || !current) select.add(new Option(label(grouping ? (i ? "addGroup" : "noGroup") : "addMeasure"), ""));
+      for (const [field, name] of choices) {
         if (current === field || !keys.includes(field)) select.add(new Option(name, field));
       }
       select.value = current ?? "";
       select.addEventListener("change", () => change(() => {
         const next = keys.slice();
         next[i] = select.value;
-        setGroups(select.value ? next : []);
+        update(select.value ? next : []);
       }, select.id));
       caption.append(select);
       row.append(caption);
       if (current) {
-        const name = label("groupBy") + " · " + fields.get(current);
-        moveControls(row, keys, i, name, id, setGroups);
+        const name = label(grouping ? "groupBy" : "measure") + " · " + choices.get(current);
+        moveControls(row, keys, i, name, id, update);
         const remove = button(label("remove"), () => change(() => {
-          setGroups(keys.filter(key => key !== current));
+          update(keys.filter(key => key !== current));
         }, id(i)));
+        remove.disabled = !grouping && keys.length === 1;
         remove.setAttribute("aria-label", label("remove") + " · " + name);
         row.append(remove);
       }
@@ -143,7 +148,26 @@
       else option.remove();
     }
   }
+  const pairOptions = new Map();
+  for (const option of output?.options ?? []) {
+    if (!option.value || option.value === "by_column") continue;
+    for (const [field, name] of measures.has(option.value) ? quantities : fields) {
+      pairOptions.set(option.value + "." + field, option.textContent + " · " + name);
+    }
+  }
+  function pairs() {
+    return model.columns.map((field, i) => model.count[i] + "." + field);
+  }
+  function setPairs(items) {
+    model.count = items.map(item => item.split(".")[0]);
+    model.columns = items.map(item => item.split(".")[1]);
+  }
   output?.addEventListener("change", () => change(() => {
+    if (output.value === "by_column") {
+      model.count = model.columns.map(() => model.count || "present");
+      return;
+    }
+    model.columns = [...new Set(model.columns)];
     if (output.value) {
       model.count = output.value;
       if (measures.has(model.count)) {
@@ -158,14 +182,19 @@
   }, output.id));
   function paint(focus) {
     if (output) {
-      output.value = model.count ?? "";
-      if (model.count) paintGroups();
+      output.value = Array.isArray(model.count) ? "by_column" : model.count ?? "";
+      if (model.count) paintSelectors(document.getElementById("studio-group-keys"), true);
       document.getElementById("studio-group-controls").hidden = !model.count;
       document.getElementById("studio-summary").hidden = !model.count;
       document.getElementById("studio-detail-actions").hidden = Boolean(model.count);
     }
     syncDefinition();
     const columns = document.getElementById("studio-columns");
+    if (Array.isArray(model.count)) paintSelectors(columns, false);
+    else paintColumns(columns);
+    paintTree(focus);
+  }
+  function paintColumns(columns) {
     columns.replaceChildren();
     const available = measures.has(model.count) ? quantities : fields;
     for (const field of [...model.columns, ...Array.from(available.keys()).filter(f => !model.columns.includes(f))]) {
@@ -176,7 +205,7 @@
       input.type = "checkbox";
       const at = model.columns.indexOf(field);
       input.checked = at >= 0;
-      input.disabled = at >= 0 && model.columns.length === 1;
+      input.disabled = at >= 0 ? model.columns.length === 1 : Boolean(output && model.columns.length + groupKeys().length >= Number(output.dataset.limit));
       input.id = "column-" + field;
       input.addEventListener("change", () => change(() => {
         if (at < 0) model.columns.push(field);
@@ -187,6 +216,8 @@
       moveControls(row, model.columns, at, fields.get(field), () => input.id, items => { model.columns = items; });
       columns.append(row);
     }
+  }
+  function paintTree(focus) {
     document.getElementById("studio-tree").replaceChildren(socket(model.filter, [], v => {model.filter = v;}, () => {model.filter = null;}));
     if (focus) {
       const target = document.getElementById(focus);
@@ -624,9 +655,16 @@
   mode();
   try {
     model = JSON.parse(form.elements.definition.value);
-    if (model.version !== Number(form.dataset.sourceVersion) || !Array.isArray(model.columns) || !model.columns.length || new Set(model.columns).size !== model.columns.length ||
+    if (model.version !== Number(form.dataset.sourceVersion) || !Array.isArray(model.columns) || !model.columns.length ||
         !model.columns.every(f => fields.has(f)) || (model.filter !== null && !valid(model.filter, 1, {n:0}))) throw new Error();
-    if (model.count != null && !Array.from(output?.options ?? []).some(o => o.value && o.value === model.count)) throw new Error();
+    if (output && model.columns.length + groupKeys().length > Number(output.dataset.limit)) throw new Error();
+    if (Array.isArray(model.count)) {
+      if (model.count.length !== model.columns.length || !model.count.every(op => typeof op === "string") ||
+          new Set(pairs()).size !== model.columns.length || !pairs().every(pair => pairOptions.has(pair))) throw new Error();
+    } else {
+      if (new Set(model.columns).size !== model.columns.length) throw new Error();
+      if (model.count != null && !Array.from(output?.options ?? []).some(o => o.value && o.value !== "by_column" && o.value === model.count)) throw new Error();
+    }
     const keys = groupKeys();
     if (keys.length && (!model.count || new Set(keys).size !== keys.length || !keys.every(f => fields.has(f)))) throw new Error();
     if (measures.has(model.count) && !model.columns.every(f => quantities.has(f))) throw new Error();

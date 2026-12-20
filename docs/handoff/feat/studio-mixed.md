@@ -3,8 +3,9 @@
 Combine distinct field and operation pairs in one grouped or ungrouped report.
 ## Done
 Reviewed Guided reports, catalog, converter, snapshot reduction and #1343 (draft preservation).
+After 039149988 implemented ordered measures, shared inputs, conversion, bilingual editor and browser coverage. The initial 32 report tests passed.
 ## Next
-Test SQL, snapshot parity and keyboard editing.
+Run local CI, Chromium and the multi-page fixture. Check concurrent changes before marking ready.
 ## Decisions
 Keep scalar count for uniform reports and accept ordered operations for per-column editing. Reuse the 16-column SQLite limit.
 ## Dead ends
