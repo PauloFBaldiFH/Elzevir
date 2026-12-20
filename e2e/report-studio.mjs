@@ -31,6 +31,29 @@ try {
   assert.deepEqual(await page.locator("[data-field]").evaluateAll(nodes => nodes.map(el => el.dataset.field)), v1Fields);
   assert.equal(await page.locator("[data-presence]").count(), 0);
   const newReport = page.getByRole("link", {name:"New report / My reports"});
+  const findColumn = page.getByRole("searchbox", {name:"Find a column", exact:true});
+  const beforeColumnSearch = await definition.inputValue();
+  await findColumn.fill("BRANCH hólding");
+  assert.ok(await page.locator("#column-withdrawn").isHidden());
+  assert.ok(await page.locator("#column-item_id").isVisible());
+  const holdingRow = page.locator(".studio-column").filter({has:page.locator("#column-holding_branch_id")});
+  assert.equal(await holdingRow.getByRole("button").count(), 0);
+  await findColumn.press("Enter");
+  assert.equal(await page.evaluate(() => document.activeElement.id), "column-holding_branch_id");
+  await page.keyboard.press("Space");
+  assert.equal(await holdingRow.getByRole("button").count(), 2);
+  await findColumn.fill("no-such-column");
+  await findColumn.press("Enter");
+  assert.ok(await findColumn.evaluate(el => el === document.activeElement));
+  assert.ok(await page.locator("#column-holding_branch_id").isVisible());
+  await page.locator("#column-holding_branch_id").press("Space");
+  assert.ok(await findColumn.evaluate(el => el === document.activeElement));
+  await page.locator("#studio-undo").press("Enter");
+  assert.ok(await page.locator("#column-holding_branch_id").isChecked());
+  await page.locator("#studio-undo").press("Enter");
+  await findColumn.press("Escape");
+  assert.ok(await page.locator("#column-withdrawn").isVisible());
+  assert.equal(await definition.inputValue(), beforeColumnSearch);
   const templates = page.getByText("Report templates", {exact:true});
   for (const [name, source, key, scope, flag, category] of [
     ["Hubs without Works", "hubs_v1", "hub_id", "full_hubs", "has_works", "Without Works"],
@@ -902,6 +925,9 @@ try {
   await shot("preview");
   const outdated = page.locator("#studio-outdated");
   assert.equal(await outdated.textContent(), "");
+  await findColumn.fill("branch");
+  assert.equal(await outdated.textContent(), "");
+  await findColumn.press("Escape");
   await operatorSearch.fill("both");
   assert.equal(await outdated.textContent(), "");
   await operatorSearch.press("Escape");
@@ -1257,8 +1283,16 @@ try {
   for (const field of works.columns.slice(1)) await page.locator("#column-" + field).press("Space");
   await output.selectOption("by_column");
   const measureAt = i => page.locator("#studio-measure-" + i);
+  const currentChoices = await measureAt(0).locator("option").count();
+  await findColumn.fill("item_count average");
+  assert.equal(await measureAt(0).locator("option").count(), currentChoices);
+  assert.equal(await measureAt(1).locator("option").count(), 2);
+  await findColumn.press("Enter");
+  assert.equal(await page.evaluate(() => document.activeElement.id), "studio-measure-1");
   await measureAt(1).selectOption("avg.item_count");
   assert.equal(await page.evaluate(() => document.activeElement.id), "studio-measure-1");
+  assert.ok(await measureAt(2).isDisabled());
+  await findColumn.press("Escape");
   assert.equal(await measureAt(2).locator('[value="avg.item_count"],[value="avg.work_id"]').count(), 0);
   await measureAt(2).selectOption("max.item_count");
   const mixed = {...works, columns:["work_id","item_count","item_count"],count:["present","avg","max"]};
