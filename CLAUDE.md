@@ -167,7 +167,7 @@ Starting with the first item of the [evolution roadmap](docs/architecture/03-rec
 9. Does what was done show in the History of the entity?
 10. Does the text pass `check-terms`?
 
-`check-entries` and `check-terms` do not exist in `xtask` yet: items `W1-5a` and `W1-5c` of the roadmap create them. Until then, answer question 1 by showing where the screen is reached and with which permission, and question 10 by checking the text against the approved terms. The interaction patterns the questions name enter the interaction specification with item `T-DOC-03`.
+`cargo xtask check-entries` (item `W1-5a`) compares the registry of staff screens, `data/elzevir/staff-screens.json`, with the router, so a new staff screen is declared there in the pull request that adds it. Until the registry draws the hubs, answer question 1 also by showing where the screen is reached and with which permission. `check-terms` does not exist in `xtask` yet (item `W1-5c` of the roadmap creates it): until then, answer question 10 by checking the text against the approved terms. The interaction patterns the questions name enter the interaction specification with item `T-DOC-03`.
 
 Keep PRs small (up to ~500 lines) and focused on one subject. Write Conventional Commits in English, for example `feat(circ): ...` and `fix(marc): ...`. Source files start with `// SPDX-License-Identifier: GPL-3.0-or-later`.
 

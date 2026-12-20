@@ -1,0 +1,49 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//! The shapes of the registry of staff screens (interface §22, item 5). The registry itself
+//! is data, `data/elzevir/staff-screens.json`, which `cargo xtask codegen` writes into
+//! `generated/staff_screens.rs` and `cargo xtask check-entries` compares with the router.
+
+use crate::AppState;
+use crate::session::ActiveSession;
+
+/// Who may use a screen or an entry, judged on the server for the header and again for the
+/// dispatch.
+pub(crate) type Allowed = fn(&AppState, &ActiveSession) -> bool;
+
+/// One staff screen of the registry.
+pub(crate) struct Screen {
+    /// The router's address, with `{…}` for a parameter.
+    pub(crate) route: &'static str,
+    /// The Fluent key of the screen's name.
+    pub(crate) name_key: &'static str,
+    /// The access test the screen applies.
+    pub(crate) allowed: Allowed,
+}
+
+/// One search scope: what the operator types and the screen that answers.
+pub(crate) struct ScopeEntry {
+    /// The value of `escopo`.
+    pub(crate) key: &'static str,
+    pub(crate) label_key: &'static str,
+    pub(crate) hint_key: &'static str,
+    pub(crate) icon: &'static str,
+    pub(crate) tone: &'static str,
+    /// Letter used with Alt (§22 item 6).
+    pub(crate) shortcut: char,
+    /// Path of the screen that answers and the query parameter it reads; `None` while the
+    /// screen does not exist yet, so the scope shows as a disabled placeholder.
+    pub(crate) target: Option<(&'static str, &'static str)>,
+    /// Whether it acts on an Item instead of searching (the draft's "operations").
+    pub(crate) operation: bool,
+    pub(crate) allowed: Allowed,
+}
+
+/// One link of the header, the drawer or the home: a module, a tool or a "New" entry.
+pub(crate) struct LinkEntry {
+    pub(crate) label_key: &'static str,
+    pub(crate) icon: &'static str,
+    pub(crate) tone: &'static str,
+    /// Where it goes; `None` while the screen does not exist yet (a placeholder).
+    pub(crate) href: Option<&'static str>,
+    pub(crate) allowed: Allowed,
+}

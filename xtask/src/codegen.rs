@@ -152,17 +152,23 @@ fn pages(root: &Path) -> Result<Vec<(PathBuf, String)>, String> {
 pub(crate) fn run(root: &Path, mode: Mode) -> Result<(), String> {
     let files = all_files(root)?;
     let out_dir = root.join(OUT_DIR);
-    let mut outputs = Vec::with_capacity(files.len() + 1);
+    let mut outputs = Vec::with_capacity(files.len() + 3);
     for file in &files {
         outputs.push((out_dir.join(&file.name), rustfmt(&file.source)?));
+    }
+    let web_dir = root.join(crate::screens::OUT_DIR);
+    for (name, source) in web_files(root)? {
+        outputs.push((web_dir.join(name), rustfmt(&source)?));
     }
     outputs.extend(pages(root)?);
     let mut stale = Vec::new();
     for (path, text) in &outputs {
         match mode {
             Mode::Write => {
-                std::fs::create_dir_all(&out_dir)
-                    .map_err(|e| format!("cannot create {}: {e}", out_dir.display()))?;
+                if let Some(directory) = path.parent() {
+                    std::fs::create_dir_all(directory)
+                        .map_err(|e| format!("cannot create {}: {e}", directory.display()))?;
+                }
                 std::fs::write(path, text)
                     .map_err(|e| format!("cannot write {}: {e}", path.display()))?;
             }
@@ -176,13 +182,14 @@ pub(crate) fn run(root: &Path, mode: Mode) -> Result<(), String> {
     }
     if stale.is_empty() {
         println!(
-            "codegen: {} files {} in {OUT_DIR}, and {}",
+            "codegen: {} files {} in {OUT_DIR}, the screen registry in {}, and {}",
             files.len(),
             if mode == Mode::Write {
                 "written"
             } else {
                 "up to date"
             },
+            crate::screens::OUT_DIR,
             crate::sysprefs::PAGE
         );
         Ok(())
@@ -192,6 +199,13 @@ pub(crate) fn run(root: &Path, mode: Mode) -> Result<(), String> {
             stale.join("\n  ")
         ))
     }
+}
+
+/// The files generated into the web crate: the registry of staff screens.
+fn web_files(root: &Path) -> Result<Vec<(String, String)>, String> {
+    let json = read_json(&root.join(crate::screens::JSON))?;
+    let registry = crate::screens::read(&json)?;
+    crate::screens::generate(&registry, &header(crate::screens::JSON))
 }
 
 /// Header placed on every generated file.
