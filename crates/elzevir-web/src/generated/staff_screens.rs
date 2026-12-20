@@ -6,7 +6,7 @@
 use crate::screens::{LinkEntry, ScopeEntry, Screen};
 
 /// Every declared staff screen, in registry order.
-pub(crate) static SCREENS: [Screen; 98] = [
+pub(crate) static SCREENS: [Screen; 137] = [
     Screen {
         route: "/equipe/circulacao/devolucao",
         name_key: "bar-scope-checkin",
@@ -53,6 +53,51 @@ pub(crate) static SCREENS: [Screen; 98] = [
         allowed: crate::staff_bar::circulates,
     },
     Screen {
+        route: "/equipe/acervo/autoridade/{id}/historico",
+        name_key: "history-heading",
+        allowed: crate::staff_bar::catalogues,
+    },
+    Screen {
+        route: "/equipe/acervo/assunto/{id}/historico",
+        name_key: "history-heading",
+        allowed: crate::staff_bar::catalogues,
+    },
+    Screen {
+        route: "/equipe/aquisicao/fornecedores/{id}/historico",
+        name_key: "history-heading",
+        allowed: crate::vendors::keeps_vendors,
+    },
+    Screen {
+        route: "/equipe/periodicos/assinaturas/{id}/alteracoes",
+        name_key: "history-heading",
+        allowed: crate::serials::subscriptions::sees_subscriptions,
+    },
+    Screen {
+        route: "/equipe/aquisicao/cestas/{id}/historico",
+        name_key: "history-heading",
+        allowed: crate::baskets::keeps_baskets,
+    },
+    Screen {
+        route: "/equipe/aquisicao/linhas/{id}/historico",
+        name_key: "history-heading",
+        allowed: crate::order_line_pages::keeps_order_lines,
+    },
+    Screen {
+        route: "/equipe/aquisicao/notas-fiscais/{id}/historico",
+        name_key: "history-heading",
+        allowed: crate::invoices::keeps_invoices,
+    },
+    Screen {
+        route: "/equipe/aquisicao/fundos/{id}/historico",
+        name_key: "history-heading",
+        allowed: crate::budgets::keeps_budgets,
+    },
+    Screen {
+        route: "/equipe/aquisicao/orcamentos/{id}/historico",
+        name_key: "history-heading",
+        allowed: crate::budgets::keeps_budgets,
+    },
+    Screen {
         route: "/equipe/importar/leitores",
         name_key: "import-patron-review",
         allowed: crate::staff_bar::patron_imports,
@@ -91,6 +136,156 @@ pub(crate) static SCREENS: [Screen; 98] = [
         route: "/equipe/etiquetas",
         name_key: "tool-labels-cards",
         allowed: crate::print_adjustments::keeps_print_settings,
+    },
+    Screen {
+        route: "/equipe/etiquetas/ajustes",
+        name_key: "print-adjustments-title",
+        allowed: crate::print_adjustments::keeps_settings,
+    },
+    Screen {
+        route: "/equipe/etiquetas/ajustes/nova",
+        name_key: "print-adjustments-new",
+        allowed: crate::print_adjustments::keeps_settings,
+    },
+    Screen {
+        route: "/equipe/etiquetas/ajustes/{id}",
+        name_key: "print-adjustments-title",
+        allowed: crate::print_adjustments::keeps_settings,
+    },
+    Screen {
+        route: "/equipe/etiquetas/carteirinhas",
+        name_key: "card-designs-title",
+        allowed: crate::print_adjustments::keeps_settings,
+    },
+    Screen {
+        route: "/equipe/etiquetas/carteirinhas/nova",
+        name_key: "card-designs-new",
+        allowed: crate::print_adjustments::keeps_settings,
+    },
+    Screen {
+        route: "/equipe/etiquetas/carteirinhas/{id}",
+        name_key: "card-designs-title",
+        allowed: crate::print_adjustments::keeps_settings,
+    },
+    Screen {
+        route: "/equipe/etiquetas/desenhos",
+        name_key: "label-designs-title",
+        allowed: crate::print_adjustments::keeps_settings,
+    },
+    Screen {
+        route: "/equipe/etiquetas/desenhos/novo",
+        name_key: "label-designs-new",
+        allowed: crate::print_adjustments::keeps_settings,
+    },
+    Screen {
+        route: "/equipe/etiquetas/desenhos/{id}",
+        name_key: "label-designs-title",
+        allowed: crate::print_adjustments::keeps_settings,
+    },
+    Screen {
+        route: "/equipe/etiquetas/folhas",
+        name_key: "print-sheets-title",
+        allowed: crate::print_adjustments::keeps_settings,
+    },
+    Screen {
+        route: "/equipe/etiquetas/folhas/nova",
+        name_key: "print-sheets-new",
+        allowed: crate::print_adjustments::keeps_settings,
+    },
+    Screen {
+        route: "/equipe/etiquetas/folhas/{id}",
+        name_key: "print-sheets-title",
+        allowed: crate::print_adjustments::keeps_settings,
+    },
+    Screen {
+        route: "/equipe/etiquetas/imagens",
+        name_key: "library-images-title",
+        allowed: crate::print_adjustments::keeps_settings,
+    },
+    Screen {
+        route: "/equipe/etiquetas/imagens/nova",
+        name_key: "library-images-new",
+        allowed: crate::print_adjustments::keeps_settings,
+    },
+    Screen {
+        route: "/equipe/etiquetas/imagens/{id}",
+        name_key: "library-images-title",
+        allowed: crate::print_adjustments::keeps_settings,
+    },
+    Screen {
+        route: "/equipe/etiquetas/etiqueta",
+        name_key: "label-one-title",
+        allowed: crate::label_batches::keeps_batches,
+    },
+    Screen {
+        route: "/equipe/etiquetas/lotes",
+        name_key: "label-batches-title",
+        allowed: crate::label_batches::keeps_batches,
+    },
+    Screen {
+        route: "/equipe/etiquetas/lotes/novo",
+        name_key: "label-batches-new",
+        allowed: crate::label_batches::keeps_batches,
+    },
+    Screen {
+        route: "/equipe/etiquetas/lotes/{id}",
+        name_key: "label-batches-title",
+        allowed: crate::label_batches::keeps_batches,
+    },
+    Screen {
+        route: "/equipe/etiquetas/lotes/adicionar",
+        name_key: "label-batch-add-title",
+        allowed: crate::label_batches::keeps_batches,
+    },
+    Screen {
+        route: "/equipe/etiquetas/lotes/faixa",
+        name_key: "label-range-title",
+        allowed: crate::label_batches::keeps_batches,
+    },
+    Screen {
+        route: "/equipe/etiquetas/lotes/faixa/impressao",
+        name_key: "label-range-print-title",
+        allowed: crate::label_print::prints_labels,
+    },
+    Screen {
+        route: "/equipe/etiquetas/lotes/{id}/impressao",
+        name_key: "label-print-listed-title",
+        allowed: crate::label_print::prints_labels,
+    },
+    Screen {
+        route: "/equipe/etiquetas/impressao",
+        name_key: "label-print-listed-title",
+        allowed: crate::label_print::prints_labels,
+    },
+    Screen {
+        route: "/equipe/etiquetas/lotes/carteirinhas",
+        name_key: "card-batches-title",
+        allowed: crate::card_batches::keeps_card_batches,
+    },
+    Screen {
+        route: "/equipe/etiquetas/lotes/carteirinhas/novo",
+        name_key: "card-batches-new",
+        allowed: crate::card_batches::keeps_card_batches,
+    },
+    Screen {
+        route: "/equipe/etiquetas/lotes/carteirinhas/{id}",
+        name_key: "card-batches-title",
+        allowed: crate::card_batches::keeps_card_batches,
+    },
+    Screen {
+        route: "/equipe/etiquetas/lotes/carteirinhas/adicionar",
+        name_key: "card-batch-add-title",
+        allowed: crate::card_batches::keeps_card_batches,
+    },
+    Screen {
+        route: "/equipe/etiquetas/lotes/carteirinhas/impressao",
+        name_key: "card-print-listed-title",
+        allowed: crate::card_print::prints_cards,
+    },
+    Screen {
+        route: "/equipe/etiquetas/lotes/carteirinhas/{id}/impressao",
+        name_key: "card-print-listed-title",
+        allowed: crate::card_print::prints_cards,
     },
     Screen {
         route: "/equipe/importar/autoridades",

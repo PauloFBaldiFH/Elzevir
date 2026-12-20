@@ -11,6 +11,10 @@ use crate::circulation_rules::CirculationCommand;
 use crate::commands::WriteCommand;
 use crate::patrons::{PatronCommand, PatronFields, ReadingHistory};
 
+mod records;
+
+pub use records::{AGENT_HEADING_KINDS, SUBJECT_HEADING_KINDS, VENDOR_RECORD_KINDS, VendorPart};
+
 /// Lines a page of a trail shows.
 pub const TRAIL_PAGE_SIZE: usize = 50;
 
@@ -90,6 +94,27 @@ pub trait TrailReader: Send + Sync {
     ///
     /// When storage fails.
     fn item(&self, id: i64) -> Result<Option<TrailItem>, CatalogReadError>;
+
+    /// The name of an entity of the History pages of section 8 with this id, if it still
+    /// exists; `None` for any other entity.
+    ///
+    /// # Errors
+    ///
+    /// When storage fails.
+    fn name(&self, entity: AuditEntity, id: i64) -> Result<Option<String>, CatalogReadError>;
+}
+
+/// The kinds of command that hold an entity's record (or heading), so that two of them
+/// in a row say what changed; empty for an entity whose changes name no parts.
+#[must_use]
+pub fn record_kinds(entity: AuditEntity) -> &'static [&'static str] {
+    match entity {
+        AuditEntity::Patron => &PATRON_RECORD_KINDS,
+        AuditEntity::Vendor => &VENDOR_RECORD_KINDS,
+        AuditEntity::Agent => &AGENT_HEADING_KINDS,
+        AuditEntity::Subject => &SUBJECT_HEADING_KINDS,
+        _ => &[],
+    }
 }
 
 /// An Item, as its History names it.
@@ -139,11 +164,20 @@ pub enum PatronPart {
     AdditionalFields,
 }
 
+/// A part of a record whose changes the trail lists.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Part {
+    /// A part of a patron's record.
+    Patron(PatronPart),
+    /// A part of a vendor's record.
+    Vendor(VendorPart),
+}
+
 /// What a part was and became; `values` is `None` where the trail does not show them.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PartChange {
     /// The part.
-    pub part: PatronPart,
+    pub part: Part,
     /// What it was and what it became, each empty when blank.
     pub values: Option<(String, String)>,
 }
@@ -188,10 +222,18 @@ pub enum What {
     Changed(Vec<PartChange>),
     /// The record changed, with no earlier record in the trail to say which parts.
     ChangedWhole,
+    /// An authority's heading was set: to `became`, from `was` when an earlier edit in
+    /// the trail set it.
+    Renamed {
+        /// The heading an earlier edit left, if the trail has one.
+        was: Option<String>,
+        /// The heading it got.
+        became: String,
+    },
 }
 
-/// The line of `entry`. `earlier` is the previous whole record of the same patron, for a
-/// change of the record; a command this build cannot read is described by its kind alone,
+/// The line of `entry`. `earlier` is the previous command of [`record_kinds`] in the same
+/// trail, for a change of the record; a command this build cannot read is described by its kind alone,
 /// so a later or damaged entry still shows ("Other change" when the kind has no sentence).
 #[must_use]
 pub fn describe(entry: &TrailEntry, earlier: Option<&TrailEntry>) -> What {
@@ -243,6 +285,17 @@ pub fn describe(entry: &TrailEntry, earlier: Option<&TrailEntry>) -> What {
                 None => What::ChangedWhole,
             }
         }
+        WriteCommand::Vendors(crate::vendors::VendorCommand::Edit { vendor, .. }) => {
+            records::vendor(vendor, earlier.map(|earlier| earlier.command.as_str()))
+        }
+        WriteCommand::Catalog(crate::catalog::CatalogCommand::UpdateAgent(update)) => {
+            records::heading(&update.changes, earlier.map(|e| e.command.as_str()))
+                .unwrap_or_else(|| done(None))
+        }
+        WriteCommand::Catalog(crate::catalog::CatalogCommand::UpdateSubject(update)) => {
+            records::heading(&update.changes, earlier.map(|e| e.command.as_str()))
+                .unwrap_or_else(|| done(None))
+        }
         _ => done(None),
     }
 }
@@ -268,7 +321,7 @@ pub fn changes(before: &PatronFields, after: &PatronFields) -> Vec<PartChange> {
     let mut shown = |part, was: String, became: String| {
         if was != became {
             parts.push(PartChange {
-                part,
+                part: Part::Patron(part),
                 values: Some((was, became)),
             });
         }
@@ -322,9 +375,15 @@ pub fn changes(before: &PatronFields, after: &PatronFields) -> Vec<PartChange> {
         unshown
             .into_iter()
             .filter(|(_, changed)| *changed)
-            .map(|(part, _)| PartChange { part, values: None }),
+            .map(|(part, _)| PartChange {
+                part: Part::Patron(part),
+                values: None,
+            }),
     );
-    parts.sort_by_key(|change| change.part as u8);
+    parts.sort_by_key(|change| match change.part {
+        Part::Patron(part) => part as u8,
+        Part::Vendor(part) => part as u8,
+    });
     parts
 }
 

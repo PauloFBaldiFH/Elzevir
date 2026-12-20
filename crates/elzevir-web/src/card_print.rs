@@ -213,6 +213,12 @@ fn read_all(
     }))
 }
 
+/// Whether the operator may print cards, as `opened` checks it: the card batches' test
+/// and the print settings connected.
+pub(crate) fn prints_cards(state: &AppState, session: &ActiveSession) -> bool {
+    crate::card_batches::keeps_card_batches(state, session) && state.print_settings.is_some()
+}
+
 /// The signed-in operator and everything a print of `source` reads, or the answer that
 /// ends the request.
 async fn opened(

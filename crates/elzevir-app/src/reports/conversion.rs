@@ -3,8 +3,8 @@
 //! Other valid SQL remains in the SQL editor and can still be run.
 
 use super::catalog::{
-    ColumnCount, Field, FieldComparison, INTEGER_AGGREGATES, InventorySource, Membership,
-    MembershipOperand,
+    Aggregation, ColumnAggregate, Field, FieldComparison, INTEGER_AGGREGATES, InventorySource,
+    Membership, MembershipOperand,
 };
 use super::studio::{Definition, Predicate};
 
@@ -238,7 +238,7 @@ impl<'a> Tokens<'a> {
         source.field(self.peek()?)
     }
 
-    // Commit the leading fields only when followed by COUNT. Keep the
+    // Commit the leading fields only when followed by an aggregate. Keep the
     // original diagnostic offsets for ordinary projections.
     fn group_keys(&mut self, source: InventorySource) -> Vec<Field> {
         let mut probe = *self;
@@ -249,7 +249,10 @@ impl<'a> Tokens<'a> {
                 break;
             }
             keys.push(key);
-            if probe.peek() == Some("count") {
+            if probe
+                .peek()
+                .is_some_and(|name| INTEGER_AGGREGATES.contains(&name))
+            {
                 *self = probe;
                 return keys;
             }
@@ -280,28 +283,34 @@ impl<'a> Tokens<'a> {
     fn projection(
         &mut self,
         source: InventorySource,
-    ) -> Result<(Vec<Field>, Option<ColumnCount>), ConversionError> {
+    ) -> Result<(Vec<Field>, Option<Aggregation>), ConversionError> {
         let mut columns = Vec::new();
-        let mut count = None;
+        let mut operations = Vec::new();
         loop {
             let mut arg = *self;
-            let operation = if arg.consume("count") {
-                arg.require("(", ConversionError::Aggregation)?;
-                if arg.peek() == Some("*") {
-                    return Err(ConversionError::Aggregation);
-                }
-                Some(if arg.consume("distinct") {
-                    ColumnCount::Distinct
+            let operation =
+                if let Some(name) = arg.peek().filter(|name| INTEGER_AGGREGATES.contains(name)) {
+                    arg.next();
+                    arg.require("(", ConversionError::Aggregation)?;
+                    if arg.peek() == Some("*") {
+                        return Err(ConversionError::Aggregation);
+                    }
+                    Some(match name {
+                        "count" if arg.consume("distinct") => ColumnAggregate::Distinct,
+                        "count" => ColumnAggregate::Present,
+                        "sum" => ColumnAggregate::Sum,
+                        "avg" => ColumnAggregate::Avg,
+                        "min" => ColumnAggregate::Min,
+                        "max" => ColumnAggregate::Max,
+                        _ => return Err(ConversionError::Aggregation),
+                    })
                 } else {
-                    ColumnCount::Present
-                })
-            } else {
-                None
-            };
-            if !columns.is_empty() && count != operation {
+                    None
+                };
+            if !columns.is_empty() && operations.is_empty() != operation.is_none() {
                 return Err(ConversionError::Aggregation);
             }
-            count = operation;
+
             *self = arg;
             let field = self.peek_field(source).ok_or_else(|| {
                 let mut lookahead = *self;
@@ -314,11 +323,23 @@ impl<'a> Tokens<'a> {
                     ConversionError::Columns
                 }
             })?;
-            if columns.contains(&field) {
+            if operation.is_some_and(|op| !op.accepts(field)) {
+                return Err(ConversionError::Aggregation);
+            }
+            if let Some(op) = operation {
+                if columns
+                    .iter()
+                    .zip(&operations)
+                    .any(|(&f, &other)| f == field && other == op)
+                {
+                    return Err(ConversionError::Columns);
+                }
+                operations.push(op);
+            } else if columns.contains(&field) {
                 return Err(ConversionError::Columns);
             }
             self.next();
-            if count.is_some() {
+            if operation.is_some() {
                 self.require(")", ConversionError::Aggregation)?;
             }
             columns.push(field);
@@ -326,6 +347,13 @@ impl<'a> Tokens<'a> {
                 break;
             }
         }
+        let count = match operations.first() {
+            None => None,
+            Some(&first) if operations.iter().all(|&op| op == first) => {
+                Some(Aggregation::Uniform(first))
+            }
+            Some(_) => Some(Aggregation::ByColumn(operations)),
+        };
         Ok((columns, count))
     }
 
@@ -435,7 +463,7 @@ mod tests {
         for sql in [
             "SELECT COUNT(item_id), withdrawn FROM inventory_v1",
             "SELECT item_id, COUNT(withdrawn) FROM inventory_v1",
-            "SELECT COUNT(item_id), COUNT(DISTINCT withdrawn) FROM inventory_v1",
+            "SELECT COUNT(item_id), COUNT(DISTINCT withdrawn), COUNT(item_id) FROM inventory_v1",
             "SELECT COUNT(item_id), COUNT(item_id) FROM inventory_v1",
             "SELECT COUNT(DISTINCT *) FROM inventory_v1",
             "SELECT COUNT(work_id) FROM inventory_v1",
@@ -506,13 +534,13 @@ mod tests {
 
     #[test]
     fn counts_are_opt_in_and_exclude_scoped_sources() {
-        use crate::reports::catalog::{BlockSource, BranchSource, ColumnCount, Field};
+        use crate::reports::catalog::{BlockSource, BranchSource, ColumnAggregate, Field};
         let detail = r#"{"version":1,"columns":["item_id"],"filter":null}"#;
         let mut blocks: Definition = serde_json::from_str(detail).unwrap();
         assert_eq!(serde_json::to_string(&blocks).unwrap(), detail);
         blocks.group_by = vec![Field::ItemId];
         assert!(blocks.sql().is_none());
-        blocks.count = Some(ColumnCount::Distinct);
+        blocks.count = Some(super::Aggregation::Uniform(ColumnAggregate::Distinct));
         blocks.group_by.push(Field::WorkId);
         assert!(blocks.sql().is_none());
         blocks.group_by.clear();

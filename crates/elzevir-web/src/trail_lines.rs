@@ -5,7 +5,7 @@
 use std::collections::BTreeMap;
 
 use elzevir_app::item_status::StatusName;
-use elzevir_app::trail::{PartChange, PatronPart, TrailEntry, What};
+use elzevir_app::trail::{Part, PartChange, PatronPart, TrailEntry, VendorPart, What};
 use elzevir_domain::account::PaymentKind;
 use elzevir_web_templates::{I18n, TrailChange, TrailLine};
 
@@ -138,10 +138,26 @@ impl<'a> Words<'a> {
                 )
             }
             What::Changed(parts) => (
-                t.get("trail-patrons-update"),
+                said(&[]),
                 parts.iter().map(|part| change(t, part)).collect(),
             ),
-            What::ChangedWhole => (t.get("trail-patrons-update-whole"), Vec::new()),
+            What::ChangedWhole => {
+                let whole = key.as_deref().map(|key| format!("{key}-whole"));
+                match whole.filter(|whole| t.has(whole)) {
+                    Some(whole) => (t.get(&whole), Vec::new()),
+                    None => (said(&[]), Vec::new()),
+                }
+            }
+            What::Renamed { was, became } => (
+                match was {
+                    Some(was) => t.get_texts(
+                        "trail-heading-changed",
+                        &[("was", &was), ("became", &became)],
+                    ),
+                    None => t.get_with("trail-heading-set", "became", &became),
+                },
+                Vec::new(),
+            ),
         }
     }
 }
@@ -154,17 +170,37 @@ fn change(t: &I18n, change: &PartChange) -> TrailChange {
             text.to_owned()
         }
     };
+    // A yes-or-no part keeps "on" and "off" in the trail; the screen says it in words.
+    let said = |text: &str| match (change.part, text) {
+        (Part::Vendor(VendorPart::Active), "on") => t.get("trail-yes"),
+        (Part::Vendor(VendorPart::Active), "off") => t.get("trail-no"),
+        _ => blank(text),
+    };
     TrailChange {
         part: t.get(part_label(change.part)),
         values: change
             .values
             .as_ref()
-            .map(|(was, became)| (blank(was), blank(became))),
+            .map(|(was, became)| (said(was), said(became))),
     }
 }
 
 /// The record's own label for each part.
-fn part_label(part: PatronPart) -> &'static str {
+fn part_label(part: Part) -> &'static str {
+    match part {
+        Part::Patron(part) => patron_part_label(part),
+        Part::Vendor(part) => match part {
+            VendorPart::Name => "trail-part-vendor-name",
+            VendorPart::Active => "trail-part-vendor-active",
+            VendorPart::Notes => "trail-part-vendor-notes",
+            VendorPart::Contacts => "trail-part-vendor-contacts",
+            VendorPart::Purchasing => "trail-part-vendor-purchasing",
+        },
+    }
+}
+
+/// The patron record's own label for each part.
+fn patron_part_label(part: PatronPart) -> &'static str {
     match part {
         PatronPart::CardNumber => "patron-cardnumber",
         PatronPart::Surname => "patron-surname",

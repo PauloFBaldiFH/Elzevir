@@ -189,8 +189,9 @@ pub(crate) fn screen_at(
         .iter()
         .map(|screen| (screen.route, screen.name_key, screen.allowed))
         .filter(|(route, _, _)| covers(route, path))
-        // The longest address is the closest screen.
-        .max_by_key(|(route, _, _)| route.len())?;
+        // The closest screen has the most segments, then the most written out:
+        // `/lotes/faixa` is closer to its path than `/lotes/{id}`.
+        .max_by_key(|(route, _, _)| closeness(route))?;
     if allowed(state, session) {
         return None;
     }
@@ -199,6 +200,14 @@ pub(crate) fn screen_at(
         label_key,
         opened_by,
     })
+}
+
+/// How closely `route` fits a path it covers: its segments, then those that are not a
+/// `{…}` placeholder.
+fn closeness(route: &str) -> (usize, usize) {
+    let segments = route.split('/');
+    let written = route.split('/').filter(|segment| !segment.starts_with('{'));
+    (segments.count(), written.count())
 }
 
 /// Whether the screen at `route` covers `path`: the path is the route or under it, segment
@@ -551,6 +560,20 @@ mod tests {
         assert!(covers("/equipe/leitores/{id}", "/equipe/leitores/7"));
         assert!(!covers("/equipe/leitores/{id}", "/equipe/leitores"));
         assert!(!covers("/equipe/leitores/{id}", "/equipe/leitores/"));
+    }
+
+    #[test]
+    fn a_written_segment_is_closer_than_a_placeholder() {
+        assert!(
+            closeness("/equipe/etiquetas/lotes/faixa") > closeness("/equipe/etiquetas/lotes/{id}")
+        );
+        let path = "/equipe/etiquetas/lotes/faixa";
+        let closest = SCREENS
+            .iter()
+            .filter(|screen| covers(screen.route, path))
+            .max_by_key(|screen| closeness(screen.route))
+            .map(|screen| screen.route);
+        assert_eq!(closest, Some("/equipe/etiquetas/lotes/faixa"));
     }
 
     #[test]

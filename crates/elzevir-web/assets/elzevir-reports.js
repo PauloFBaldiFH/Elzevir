@@ -4,6 +4,51 @@
   "use strict";
   const form = document.getElementById("report-editor");
   if (!form) return;
+  const warning = document.getElementById("studio-outdated");
+  const continuation = document.getElementById("studio-continuation");
+  const controls = form.elements;
+  // Only execution inputs affect the result. Keep the inactive draft independent.
+  const parameters = ["value", "from", "to", "budget", "prefix", "amount"]
+    .map(name => controls.namedItem(name)).filter(Boolean);
+  const original = parameters.map(input => input.value);
+  const originalMode = controls.mode.value;
+  const originalDraft = activeDraft();
+  function activeDraft() {
+    return controls.mode.value === "sql" ? controls.sql.value : controls.definition.value;
+  }
+  function refreshOutput() {
+    if (!warning) return false;
+    const changed = controls.mode.value !== originalMode || activeDraft() !== originalDraft ||
+      parameters.some((input, i) => input.value !== original[i] || input.validity.badInput);
+    const message = changed ? warning.dataset.warning : "";
+    if (warning.textContent !== message) warning.textContent = message;
+    if (continuation) {
+      const next = continuation.querySelector("button");
+      next.disabled = changed;
+      if (changed) next.setAttribute("aria-describedby", "studio-restart");
+      else next.removeAttribute("aria-describedby");
+      document.getElementById("studio-restart").hidden = !changed;
+    }
+    return changed;
+  }
+  if (warning) {
+    form.addEventListener("input", refreshOutput);
+    form.addEventListener("change", refreshOutput);
+    window.addEventListener("pageshow", refreshOutput);
+  }
+  continuation?.addEventListener("submit", event => {
+    if (refreshOutput()) {
+      event.preventDefault();
+      return;
+    }
+    // Preserve edits without replacing the original cursor or revision.
+    for (const key of ["name", "sql", "csv_semicolon", "csv_bom"]) {
+      const input = controls.namedItem(key);
+      if (!input) continue;
+      const value = input.type === "checkbox" ? String(input.checked) : input.value;
+      continuation.elements.namedItem(key).value = value;
+    }
+  });
   const locationLink = document.querySelector("[data-sql-offset]");
   if (locationLink) {
     const editor = form.elements.sql;
@@ -66,6 +111,7 @@
   };
   function syncDefinition() {
     form.elements.definition.value = JSON.stringify(model);
+    refreshOutput();
     document.getElementById("studio-undo").disabled = !past.length;
     document.getElementById("studio-redo").disabled = !future.length;
   }
@@ -96,46 +142,85 @@
       row.append(control);
     }
   }
-  function paintGroups() {
-    const container = document.getElementById("studio-group-keys");
+  function paintSelectors(container, grouping) {
     container.replaceChildren();
-    const keys = groupKeys();
-    const id = i => i ? "studio-group-by-" + i : "studio-group-by";
+    const keys = grouping ? groupKeys() : pairs();
+    const choices = grouping ? fields : pairOptions;
+    const update = grouping ? setGroups : setPairs;
+    const limit = Number(output.dataset.limit) - (grouping ? model.columns.length : groupKeys().length);
+    const id = i => grouping ? (i ? "studio-group-by-" + i : "studio-group-by") : "studio-measure-" + i;
     // One extra selector offers only the fields still available.
-    for (let i = 0; i <= keys.length && i < fields.size; ++i) {
+    for (let i = 0; i <= keys.length && i < choices.size && i < limit; ++i) {
       const current = keys[i];
       const row = node("div");
       row.className = "studio-column";
-      const caption = node("label", i ? label("thenBy") + " " + (i + 1) : label("groupBy"));
+      const caption = node("label", grouping
+        ? (i ? label("thenBy") + " " + (i + 1) : label("groupBy"))
+        : (current ? label("measure") + " " + (i + 1) : label("addMeasure")));
       const select = node("select");
       select.id = id(i);
-      select.setAttribute("aria-describedby", "studio-group-hint");
-      if (!i || !current) select.add(new Option(label(i ? "addGroup" : "noGroup"), ""));
-      for (const [field, name] of fields) {
+      select.setAttribute("aria-describedby", grouping ? "studio-group-hint" : "studio-output-hint");
+      if ((grouping && !i) || !current) select.add(new Option(label(grouping ? (i ? "addGroup" : "noGroup") : "addMeasure"), ""));
+      for (const [field, name] of choices) {
         if (current === field || !keys.includes(field)) select.add(new Option(name, field));
       }
       select.value = current ?? "";
       select.addEventListener("change", () => change(() => {
         const next = keys.slice();
         next[i] = select.value;
-        setGroups(select.value ? next : []);
+        update(select.value ? next : []);
       }, select.id));
       caption.append(select);
       row.append(caption);
       if (current) {
-        const name = label("groupBy") + " · " + fields.get(current);
-        moveControls(row, keys, i, name, id, setGroups);
+        const name = label(grouping ? "groupBy" : "measure") + " · " + choices.get(current);
+        moveControls(row, keys, i, name, id, update);
         const remove = button(label("remove"), () => change(() => {
-          setGroups(keys.filter(key => key !== current));
+          update(keys.filter(key => key !== current));
         }, id(i)));
+        remove.disabled = !grouping && keys.length === 1;
         remove.setAttribute("aria-label", label("remove") + " · " + name);
         row.append(remove);
       }
       container.append(row);
     }
   }
+  const quantities = fieldMap(dictionary.filter(el => el.hasAttribute("data-quantity")));
+  const measures = new Set();
+  if (output) {
+    document.getElementById("studio-measure-hint").hidden = !quantities.size;
+    for (const option of output.querySelectorAll("[data-measure]")) {
+      if (quantities.size) measures.add(option.value);
+      else option.remove();
+    }
+  }
+  const pairOptions = new Map();
+  for (const option of output?.options ?? []) {
+    if (!option.value || option.value === "by_column") continue;
+    for (const [field, name] of measures.has(option.value) ? quantities : fields) {
+      pairOptions.set(option.value + "." + field, option.textContent + " · " + name);
+    }
+  }
+  function pairs() {
+    return model.columns.map((field, i) => model.count[i] + "." + field);
+  }
+  function setPairs(items) {
+    model.count = items.map(item => item.split(".")[0]);
+    model.columns = items.map(item => item.split(".")[1]);
+  }
   output?.addEventListener("change", () => change(() => {
-    if (output.value) model.count = output.value;
+    if (output.value === "by_column") {
+      model.count = model.columns.map(() => model.count || "present");
+      return;
+    }
+    model.columns = [...new Set(model.columns)];
+    if (output.value) {
+      model.count = output.value;
+      if (measures.has(model.count)) {
+        model.columns = model.columns.filter(field => quantities.has(field));
+        if (!model.columns.length) model.columns.push(quantities.keys().next().value);
+      }
+    }
     else {
       delete model.count;
       delete model.group_by;
@@ -143,16 +228,22 @@
   }, output.id));
   function paint(focus) {
     if (output) {
-      output.value = model.count ?? "";
-      if (model.count) paintGroups();
+      output.value = Array.isArray(model.count) ? "by_column" : model.count ?? "";
+      if (model.count) paintSelectors(document.getElementById("studio-group-keys"), true);
       document.getElementById("studio-group-controls").hidden = !model.count;
       document.getElementById("studio-summary").hidden = !model.count;
       document.getElementById("studio-detail-actions").hidden = Boolean(model.count);
     }
     syncDefinition();
     const columns = document.getElementById("studio-columns");
+    if (Array.isArray(model.count)) paintSelectors(columns, false);
+    else paintColumns(columns);
+    paintTree(focus);
+  }
+  function paintColumns(columns) {
     columns.replaceChildren();
-    for (const field of [...model.columns, ...Array.from(fields.keys()).filter(f => !model.columns.includes(f))]) {
+    const available = measures.has(model.count) ? quantities : fields;
+    for (const field of [...model.columns, ...Array.from(available.keys()).filter(f => !model.columns.includes(f))]) {
       const row = node("div");
       row.className = "studio-column";
       const fieldLabel = node("label");
@@ -160,7 +251,7 @@
       input.type = "checkbox";
       const at = model.columns.indexOf(field);
       input.checked = at >= 0;
-      input.disabled = at >= 0 && model.columns.length === 1;
+      input.disabled = at >= 0 ? model.columns.length === 1 : Boolean(output && model.columns.length + groupKeys().length >= Number(output.dataset.limit));
       input.id = "column-" + field;
       input.addEventListener("change", () => change(() => {
         if (at < 0) model.columns.push(field);
@@ -171,8 +262,14 @@
       moveControls(row, model.columns, at, fields.get(field), () => input.id, items => { model.columns = items; });
       columns.append(row);
     }
+  }
+  function paintTree(focus) {
     document.getElementById("studio-tree").replaceChildren(socket(model.filter, [], v => {model.filter = v;}, () => {model.filter = null;}));
-    if (focus) document.getElementById(focus)?.focus();
+    if (focus) {
+      const target = document.getElementById(focus);
+      if (target?.matches("[data-apply-operator]:disabled")) search.focus();
+      else target?.focus();
+    }
   }
   function valid(tree, depth, count) {
     if (depth > 8 || ++count.n > 32 || !tree || typeof tree !== "object" || Object.keys(tree).length !== 1) return false;
@@ -480,7 +577,7 @@
       else {
         const options = fieldOptions(operator);
         const fallback = options.has(form.dataset.defaultField) ? form.dataset.defaultField : options.keys().next().value;
-        set({[operator]:options.has(arg) ? arg : fallback});
+        set({[operator]:compareField.value || (options.has(arg) ? arg : fallback)});
       }
     }, focusId);
     const insert = button(label("apply"), () => apply(selected));
@@ -536,7 +633,7 @@
     region.addEventListener("drop", e => {
       e.preventDefault(); e.stopPropagation();
       const operator = e.dataTransfer.getData("application/x-elzevir-predicate");
-      if (ops.has(operator)) apply(operator);
+      if (ops.has(operator) && !ops.get(operator).hidden) apply(operator);
     });
     return region;
   }
@@ -553,15 +650,31 @@
   const search = document.getElementById("studio-operator-search");
   const searchStatus = document.getElementById("studio-search-status");
   const normalize = text => text.trim().toLowerCase().normalize("NFD").replace(/\p{M}/gu, "");
-  search.addEventListener("input", () => {
+  const compareField = document.getElementById("studio-compare-field");
+  for (const [field, title] of fields) {
+    if (comparableFields.has(field) || nullableFields.has(field) || flagFields.has(field)) {
+      compareField.add(new Option(title, field));
+    }
+  }
+  function filterOperators() {
     const term = normalize(search.value);
+    const field = compareField.value;
     for (const [op, el] of ops) {
-      el.hidden = !normalize(el.textContent).includes(term) && comparisons.get(op)?.toLowerCase() !== term;
+      const eligible = !field || (comparisons.has(op) && fieldOptions(op).has(field));
+      const matches = normalize(el.textContent).includes(term) || comparisons.get(op)?.toLowerCase() === term;
+      el.hidden = !eligible || !matches;
     }
     searchStatus.textContent = form.querySelector("[data-op]:not([hidden])") ? "" : searchStatus.dataset.empty;
     updateApplyButtons();
-  });
+  }
+  compareField.addEventListener("change", filterOperators);
+  search.addEventListener("input", filterOperators);
   search.addEventListener("keydown", event => {
+    if (event.key === "Escape" && !event.isComposing && (search.value || compareField.value)) {
+      event.preventDefault();
+      search.value = compareField.value = "";
+      filterOperators();
+    }
     if (event.key === "Enter" && !event.isComposing) {
       event.preventDefault();
       form.querySelector("[data-op]:not([hidden])")?.focus();
@@ -588,12 +701,20 @@
   mode();
   try {
     model = JSON.parse(form.elements.definition.value);
-    if (model.version !== Number(form.dataset.sourceVersion) || !Array.isArray(model.columns) || !model.columns.length || new Set(model.columns).size !== model.columns.length ||
+    if (model.version !== Number(form.dataset.sourceVersion) || !Array.isArray(model.columns) || !model.columns.length ||
         !model.columns.every(f => fields.has(f)) || (model.filter !== null && !valid(model.filter, 1, {n:0}))) throw new Error();
-    if (model.count != null && !Array.from(output?.options ?? []).some(o => o.value && o.value === model.count)) throw new Error();
+    if (output && model.columns.length + groupKeys().length > Number(output.dataset.limit)) throw new Error();
+    if (Array.isArray(model.count)) {
+      if (model.count.length !== model.columns.length || !model.count.every(op => typeof op === "string") ||
+          new Set(pairs()).size !== model.columns.length || !pairs().every(pair => pairOptions.has(pair))) throw new Error();
+    } else {
+      if (new Set(model.columns).size !== model.columns.length) throw new Error();
+      if (model.count != null && !Array.from(output?.options ?? []).some(o => o.value && o.value !== "by_column" && o.value === model.count)) throw new Error();
+    }
     const keys = groupKeys();
     if (keys.length && (!model.count || new Set(keys).size !== keys.length || !keys.every(f => fields.has(f)))) throw new Error();
-    choose(selected); paint();
+    if (measures.has(model.count) && !model.columns.every(f => quantities.has(f))) throw new Error();
+    filterOperators(); choose(selected); paint();
     document.getElementById("studio-blocks").hidden = false;
   } catch {
     document.getElementById("studio-status").textContent = label("invalid");

@@ -8,7 +8,7 @@ use axum::Json;
 use axum::extract::{Path, State};
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Redirect, Response};
-use elzevir_app::call_number::suggest;
+use elzevir_app::call_number::{ShelfArea, ShelfProbe, suggest};
 use elzevir_app::catalog::{CodeLists, Named, Place};
 use elzevir_app::editing::Edit;
 use elzevir_app::export::stored_record;
@@ -211,6 +211,11 @@ pub(crate) async fn item_grid(
         t: &state.inner.i18n,
         endpoint: format!("/equipe/acervo/instancia/{id}/exemplares"),
         version: view.version,
+        headings: view
+            .contributors
+            .into_iter()
+            .map(|(_, heading)| heading)
+            .collect(),
         can_delete: session.identity.can(Permission::DeleteItems),
         can_label: crate::label_batches::keeps_batches(&state, &session),
         columns: COLUMNS,
@@ -221,6 +226,7 @@ pub(crate) async fn item_grid(
             place_list("locations", &codes.locations, |id| id.0),
             place_list("collections", &codes.collections, |id| id.0),
         ],
+        has_scopes: profiles.values().any(|p| !p.scope.is_empty()),
         profiles: profiles.into_keys().collect(),
         suggestion: suggestion.map(|suggestion| SuggestedCallNumber {
             call_number: suggestion.call_number,
@@ -274,6 +280,8 @@ pub(crate) async fn save_items(
 
 #[derive(Deserialize)]
 pub(crate) struct Preview {
+    #[serde(default)]
+    adjustment: elzevir_app::call_number::Adjustment,
     name: String,
     volume: String,
     choice: String,
@@ -282,11 +290,101 @@ pub(crate) struct Preview {
 
 #[derive(Deserialize)]
 struct PreviewRow {
+    #[serde(default)]
+    home: String,
+    #[serde(default)]
+    collection: String,
     copy: String,
     inventory: String,
 }
 
-/// Resolve the bibliographic portion once per preview. This endpoint never writes.
+impl PreviewRow {
+    fn shelf_probe(&self, area: ShelfArea, value: &str) -> Result<ShelfProbe, &'static str> {
+        let id = |s: &str| s.parse::<i64>().ok().filter(|id| *id > 0).ok_or("location");
+        let within_collection = area == ShelfArea::Collection;
+        Ok(ShelfProbe {
+            number: value.trim_matches(' ').to_ascii_uppercase(),
+            branch: match area {
+                ShelfArea::Off => return Err("off"),
+                ShelfArea::Library => None,
+                _ => Some(id(&self.home)?),
+            },
+            within_collection,
+            collection: if within_collection && !self.collection.is_empty() {
+                Some(id(&self.collection)?)
+            } else {
+                None
+            },
+        })
+    }
+}
+
+impl Preview {
+    fn compose(
+        &self,
+        profiles: &std::collections::BTreeMap<String, elzevir_app::call_number::Profile>,
+        record: &elzevir_app::catalog::NewRecord,
+        table: Option<&elzevir_domain::call_number::AuthorTable>,
+        items: &dyn elzevir_app::items::ItemGridSource,
+        instance: InstanceId,
+    ) -> Result<serde_json::Value, elzevir_app::call_number::Issue> {
+        use elzevir_app::call_number::{Issue, automatic_profile};
+        use serde_json::json;
+        use std::collections::{BTreeMap, btree_map::Entry};
+        let mut prepared = BTreeMap::new();
+        let mut values = Vec::new();
+        let mut sources = Vec::new();
+        let mut positions = BTreeMap::new();
+        let mut checks = Vec::new();
+        for (index, row) in self.rows.iter().enumerate() {
+            let (name, profile) = if self.name.is_empty() {
+                let Some(pair) = automatic_profile(profiles, &row.home, &row.collection) else {
+                    return Ok(json!({"unmatched":index}));
+                };
+                pair
+            } else {
+                profiles.get_key_value(&self.name).ok_or(Issue::Layout)?
+            };
+            let base = match prepared.entry(name) {
+                Entry::Occupied(e) => e.into_mut(),
+                Entry::Vacant(e) => {
+                    let choice = if self.name.is_empty() {
+                        ""
+                    } else {
+                        &self.choice
+                    };
+                    match profile.adjusted(record, table, choice, &self.adjustment) {
+                        Err(Issue::Choose(_)) if self.name.is_empty() => {
+                            return Ok(json!({"chooseProfile":name}));
+                        }
+                        result => e.insert(result?),
+                    }
+                }
+            };
+            let value = base.compose(&row.copy, &row.inventory, &self.volume)?;
+            let check = row.shelf_probe(profile.shelf, &value).map(|probe| {
+                *positions.entry(probe.clone()).or_insert_with(|| {
+                    checks.push(probe);
+                    checks.len() - 1
+                })
+            });
+            values.push(value);
+            sources.push(
+                json!({"name":name,"filing":base.filing,"entry":base.entry,"shelf":profile.shelf,
+                "check":check.as_ref().ok(), "skipped":check.err()}),
+            );
+        }
+        let matches = if checks.is_empty() {
+            Some(Vec::new())
+        } else {
+            items.shelf_matches(instance, &checks).ok()
+        };
+        Ok(json!({"values":values,"sources":sources,"matches":matches,
+            "entry":sources.first().and_then(|s|s.get("entry"))}))
+    }
+}
+
+/// Resolve the bibliographic portion once per selected profile. This endpoint never writes.
 pub(crate) async fn preview(
     State(state): State<AppState>,
     headers: HeaderMap,
@@ -302,10 +400,12 @@ pub(crate) async fn preview(
         || body.rows.len() > MAX_ROWS
         || body.volume.len() > 128
         || body.choice.len() > 1024
-        || body
-            .rows
-            .iter()
-            .any(|r| r.copy.len() > 256 || r.inventory.len() > 256)
+        || body.rows.iter().any(|r| {
+            r.copy.len() > 256
+                || r.inventory.len() > 256
+                || r.home.len() > 20
+                || r.collection.len() > 20
+        })
     {
         return StatusCode::UNPROCESSABLE_ENTITY.into_response();
     }
@@ -314,21 +414,19 @@ pub(crate) async fn preview(
     };
     let table = state.inner.config.author_table.clone();
     let records = Arc::clone(&state.inner.staff_ports.records);
+    let items = Arc::clone(&state.inner.staff_ports.items);
     let result = tokio::task::spawn_blocking(move || {
-        let profile = store.profiles().map_err(drop)?.remove(&body.name);
-        let stored = stored_record(&*records, InstanceId(id)).map_err(drop)?;
-        let (Some(profile), Some(stored)) = (profile, stored) else {
+        let profiles = store.profiles().map_err(drop)?;
+        let Some(stored) = stored_record(&*records, InstanceId(id)).map_err(drop)? else {
             return Ok::<_, ()>(Err(Issue::Layout));
         };
-        let prepared = profile.prepare(&stored.record, table.as_deref(), &body.choice);
-        Ok(prepared.and_then(|base| {
-            let values = body
-                .rows
-                .iter()
-                .map(|r| base.compose(&r.copy, &r.inventory, &body.volume))
-                .collect::<Result<Vec<_>, _>>()?;
-            Ok(json!({"values":values,"entry":base.entry}))
-        }))
+        Ok(body.compose(
+            &profiles,
+            &stored.record,
+            table.as_deref(),
+            &*items,
+            InstanceId(id),
+        ))
     })
     .await;
     let key = match result {

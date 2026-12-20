@@ -6,8 +6,8 @@ use serde::{Deserialize, Serialize};
 
 pub use super::catalog::Field;
 use super::catalog::{
-    BlockSource, BranchSource, ColumnCount, FieldComparison, InventorySource, Membership,
-    MembershipKey, MembershipOperand,
+    Aggregation, BlockSource, BranchSource, FieldComparison, InventorySource, MAX_PROJECTION,
+    Membership, MembershipKey, MembershipOperand,
 };
 
 /// A field predicate or a Boolean combination of child predicates.
@@ -165,13 +165,13 @@ impl Predicate {
 pub struct Definition {
     /// Definition format version.
     pub version: u8,
-    /// Counts over the filtered inventory sample. Absent for detail rows.
+    /// Aggregation over filtered source rows. Absent for detail rows.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub count: Option<ColumnCount>,
+    pub count: Option<Aggregation>,
     /// Ordered partition keys for a count preview, independent of the measures.
     #[serde(default, skip_serializing_if = "Vec::is_empty", with = "group_keys")]
     pub group_by: Vec<Field>,
-    /// Display order of unique projected fields.
+    /// Display order. A field may repeat with a different operation.
     pub columns: Vec<Field>,
     /// Optional predicate tree.
     pub filter: Option<Predicate>,
@@ -247,19 +247,28 @@ impl Definition {
         if self.columns.is_empty() || (self.count.is_none() && !self.group_by.is_empty()) {
             return None;
         }
-        let columns = names(&self.columns)?;
         let groups = names(&self.group_by)?;
-        let projection = if let Some(count) = self.count {
+        let projection = if let Some(count) = &self.count {
             source.inventory()?;
+            if self.columns.len() + groups.len() > usize::from(MAX_PROJECTION)
+                || self.columns.iter().any(|f| !source.fields().contains(f))
+            {
+                return None;
+            }
             groups
                 .iter()
                 .copied()
                 .map(str::to_owned)
-                .chain(self.columns.iter().map(|&f| count.sql(f)))
+                .chain(
+                    count
+                        .measures(&self.columns)?
+                        .into_iter()
+                        .map(|(field, op)| op.sql(field)),
+                )
                 .collect::<Vec<_>>()
                 .join(", ")
         } else {
-            columns.join(", ")
+            names(&self.columns)?.join(", ")
         };
         let mut sql = format!("SELECT {projection}\nFROM {}", source.name());
         if let Some(filter) = &self.filter {

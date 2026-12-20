@@ -28,13 +28,13 @@ pub(super) enum Format {
 
 #[derive(Clone, Copy)]
 pub(super) enum Action {
-    Summary,
+    Summary(Option<Format>),
     Count,
     Download(Format),
 }
 
 pub(super) enum Prepared {
-    Summary(Preview),
+    Summary(Preview, Option<Format>, InventorySource),
     Count(SourceCounts),
     Download(Export),
 }
@@ -42,7 +42,10 @@ pub(super) enum Prepared {
 impl Action {
     pub(super) fn from_action(action: &str, csv: Delimited) -> Option<Self> {
         match action {
-            "summary" => Some(Self::Summary),
+            "summary" => Some(Self::Summary(None)),
+            "summary_csv" => Some(Self::Summary(Some(Format::Csv(csv)))),
+            "summary_tsv" => Some(Self::Summary(Some(Format::Tsv))),
+            "summary_json" => Some(Self::Summary(Some(Format::Json))),
             "count" => Some(Self::Count),
             "full_csv" => Some(Self::Download(Format::Csv(csv))),
             "full_tsv" => Some(Self::Download(Format::Tsv)),
@@ -53,14 +56,31 @@ impl Action {
 }
 
 impl Format {
+    pub(super) fn summary(self, source: InventorySource, result: &Preview) -> Response {
+        let source = source.name();
+        let (mime, extension) = self.attachment();
+        let body = match self {
+            Self::Csv(csv) => csv.encode(result, true),
+            Self::Tsv => Delimited::TSV.encode(result, true),
+            Self::Json => serde_json::json!({
+                "version": 1, "scope": "full_summary", "source": source,
+                "matched": result.sampled, "columns": result.columns, "rows": result.rows,
+            })
+            .to_string()
+            .into_bytes(),
+        };
+        crate::report_download::attachment(
+            mime,
+            &format!("{source}-full-summary.{extension}"),
+            body,
+        )
+    }
+
     fn attachment(self) -> (&'static str, &'static str) {
         match self {
-            Self::Csv(_) => ("text/csv; charset=utf-8", "inventory-full.csv"),
-            Self::Tsv => (
-                "text/tab-separated-values; charset=utf-8",
-                "inventory-full.tsv",
-            ),
-            Self::Json => ("application/json", "inventory-full.json"),
+            Self::Csv(_) => ("text/csv; charset=utf-8", "csv"),
+            Self::Tsv => ("text/tab-separated-values; charset=utf-8", "tsv"),
+            Self::Json => ("application/json", "json"),
         }
     }
 }
@@ -130,14 +150,14 @@ impl Export {
     }
 
     pub(super) fn response(self) -> Response {
-        let (mime, name) = self.format.attachment();
+        let (mime, extension) = self.format.attachment();
         let reader: Box<dyn Read + Send> = Box::new(self.file);
         (
             [
                 (header::CONTENT_TYPE, mime.to_owned()),
                 (
                     header::CONTENT_DISPOSITION,
-                    format!("attachment; filename=\"{name}\""),
+                    format!("attachment; filename=\"inventory-full.{extension}\""),
                 ),
                 (header::CACHE_CONTROL, "no-store".to_owned()),
                 (header::CONTENT_LENGTH, self.bytes.to_string()),
@@ -173,10 +193,10 @@ pub(super) async fn prepare(
         let source =
             InventorySource::for_version(definition.version).ok_or(PreviewError::Refused)?;
         let mut result = match action {
-            Action::Summary => {
+            Action::Summary(format) => {
                 return definition
                     .full_summary(reader.as_ref(), value, check_request)
-                    .map(Prepared::Summary);
+                    .map(|result| Prepared::Summary(result, format, source));
             }
             Action::Count => {
                 // Validate the submitted columns before substituting the chart dimension.
@@ -198,7 +218,7 @@ pub(super) async fn prepare(
         reader.visit_inventory_snapshot(&definition, value, &mut |page, last| {
             check_request()?;
             match &mut result {
-                Prepared::Summary(_) => Err(PreviewError::Refused),
+                Prepared::Summary(..) => Err(PreviewError::Refused),
                 Prepared::Count(count) => {
                     for row in &page.rows {
                         match row.as_slice() {

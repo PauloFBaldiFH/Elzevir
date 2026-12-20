@@ -593,6 +593,8 @@ fn a_named_table_stays_selected_when_its_file_section_disappears() {
         ("csrf", token.as_str()),
         ("row_version", "1"),
         ("name", "Children"),
+        ("personal", "surname"),
+        ("corporate", "full"),
         ("action", "create"),
         ("scheme", "primary"),
         ("method", "table"),
@@ -604,14 +606,122 @@ fn a_named_table_stays_selected_when_its_file_section_disappears() {
         ("table_name", "missing"),
     ];
     assert_status(&post(address, &chief, path, &fields), 422);
-    fields[11].1 = "kids";
+    fields
+        .iter_mut()
+        .find(|(key, _)| *key == "table_name")
+        .unwrap()
+        .1 = "kids";
     assert_status(&post(address, &chief, path, &fields), 303);
     let saved = request(address, "GET", PAGE, &chief, "");
     assert!(saved.contains("value=\"kids\" selected>kids</option>"));
+    assert!(saved.contains("value=\"surname\" selected>"));
+    assert!(saved.contains("value=\"full\" selected>"));
     drop(server);
     std::fs::write(&tables, "Ab 101\n").unwrap();
     let (_server, address) = start(data.path());
     let chief = sign_in(address, "chief");
     let stale = request(address, "GET", PAGE, &chief, "");
     assert!(stale.contains("value=\"kids\" selected>kids —"));
+}
+
+#[test]
+fn automatic_preview_resolves_each_draft_item_and_allows_a_manual_override() {
+    let data = tempfile::tempdir().unwrap();
+    let (instance, [home, _, _]) = catalog(data.path());
+    let db = rusqlite::Connection::open(data.path().join("elzevir.db")).unwrap();
+    db.execute(
+        "INSERT INTO collections(branch_id,name) VALUES(?1,'Special test shelves')",
+        [home],
+    )
+    .unwrap();
+    let collection = db.last_insert_rowid();
+    db.execute(
+        "INSERT INTO instances(work_id,title,edition)
+         SELECT work_id,'Alternative edition','3' FROM instances WHERE id = ?1",
+        [instance],
+    )
+    .unwrap();
+    let sibling = db.last_insert_rowid();
+    db.execute(
+        "INSERT INTO items(instance_id,home_branch,holding_branch,policy_id,call_number,collection_id)
+         SELECT ?1, home_branch, holding_branch, policy_id, ' s 01 ', ?2
+         FROM items WHERE instance_id = ?3 LIMIT 1",
+        [sibling,collection,instance],
+    ).unwrap();
+    drop(db);
+    let (_server, address) = start(data.path());
+    let chief = sign_in(address, "chief");
+    let page = request(address, "GET", PAGE, &chief, "");
+    assert!(page.contains("Special test shelves"));
+    let token = csrf(&page);
+    let save = |version: &str, name: &str, scope: &str, layout: &str| {
+        post(
+            address,
+            &chief,
+            "/equipe/admin/catalogo/chamada",
+            &[
+                ("csrf", token.as_str()),
+                ("row_version", version),
+                ("name", name),
+                ("action", "create"),
+                ("scheme", "primary"),
+                ("scope", scope),
+                ("shelf", "collection"),
+                ("method", "none"),
+                ("mark", "none"),
+                ("edition", "later"),
+                ("copy", "later"),
+                ("layout", layout),
+                ("separator", " "),
+            ],
+        )
+    };
+    let grid = format!("/equipe/acervo/instancia/{instance}/exemplares");
+    let headers = format!("{chief}Content-Type: application/json\r\nX-Elzevir-Csrf: {token}\r\n");
+    let preview = |name: &str| {
+        let body = serde_json::json!({"name":name,"choice":"","volume":"","rows":[
+            {"home":home.to_string(),"collection":collection.to_string(),"inventory":"01","copy":""},
+            {"home":home.to_string(),"collection":"","inventory":"02","copy":""},
+            {"home":"","collection":"","inventory":"03","copy":""}
+        ]});
+        request(
+            address,
+            "POST",
+            &format!("{grid}/chamada"),
+            &headers,
+            &body.to_string(),
+        )
+    };
+    assert_status(
+        &save(
+            "1",
+            "Special",
+            &format!("{home}/{collection}"),
+            "S {inventory}",
+        ),
+        303,
+    );
+    assert_status(
+        &save("2", "Branch", &home.to_string(), "B {inventory}"),
+        303,
+    );
+    let unmatched = preview("");
+    assert!(
+        unmatched.contains(r#""unmatched":2"#) && !unmatched.contains("S 01"),
+        "{unmatched}"
+    );
+    assert_status(&save("3", "Fallback", "*", "F {inventory}"), 303);
+    assert_status(&save("4", "Duplicate", "*", "D {inventory}"), 422);
+    let automatic = preview("");
+    assert!(
+        automatic.contains(r#"["S 01","B 02","F 03"]"#),
+        "{automatic}"
+    );
+    assert!(automatic.contains(r#""kind":"instance""#), "{automatic}");
+    assert!(automatic.contains("Alternative edition"), "{automatic}");
+    assert!(automatic.contains(r#""skipped":"location""#), "{automatic}");
+    assert!(!preview("Branch").contains("Alternative edition"));
+    assert!(preview("Branch").contains(r#"["B 01","B 02","B 03"]"#));
+    let html = request(address, "GET", &grid, &chief, "");
+    assert!(html.contains("class=\"call-profile-name\"><option value=\"\""));
 }

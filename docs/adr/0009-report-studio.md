@@ -47,13 +47,18 @@ The v1 IR stores the version, fields in order, and a typed predicate. A numeric
 field connects to comparison with the parameter. A predicate connects to
 the Boolean AND, OR, and NOT slots. The server enforces limits of five distinct
 columns for inventory_v1, 32 nodes, and eight levels. Conversion accepts an ordered detail
-projection or uniform COUNT(field) or COUNT(DISTINCT field) expressions over
-the filtered inventory sample. Grouping fields must come first and match
+projection or an ordered list of measures over the filtered inventory sample.
+A measure pairs a catalog field with an operation. A field may occur with
+different operations. Group keys and measures share the isolated SQLite
+limit of 16 output columns. The snapshot reader projects each input field
+once and maps every measure and grouping key to its input position.
+Counts accept all published fields. SUM, AVG, MIN and MAX apply only to
+quantities identified by the holdings catalog. Grouping fields must come first and match
 the GROUP BY and ascending ORDER BY lists in order. This makes the first
 100 groups deterministic. Other aggregates remain SQL with their original
 text. Each conversion is an explicit action.
 
-Full collection summaries accept count blocks only. The application reduces
+Full collection summaries accept aggregate blocks only. The application reduces
 filtered detail pages from the existing snapshot reader, preserving the
 source grain. Each distinct measure keeps its own set per group unless the
 field alone identifies a source row. The shared entry limit bounds memory

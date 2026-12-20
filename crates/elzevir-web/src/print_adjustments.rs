@@ -47,7 +47,7 @@ pub(crate) fn routes() -> Router<AppState> {
 }
 
 /// Whether the operator may keep sheets and adjustments (item 25).
-fn keeps_settings(state: &AppState, session: &ActiveSession) -> bool {
+pub(crate) fn keeps_settings(state: &AppState, session: &ActiveSession) -> bool {
     state.print_settings.is_some() && session.identity.can(Permission::LabelsAndCards)
 }
 

@@ -1880,6 +1880,9 @@ class ItemGridElement extends HTMLElement {
     this.callTools = this.querySelector(".call-tools");
     this.callTools?.addEventListener("input", (event) => {
       this.cancelNumbers();
+      if (event.target.matches(".call-source")) {
+        this.callTools.querySelector(".call-local").closest("label").hidden = event.target.value !== "local";
+      }
       if (event.target.matches(".call-profile-name")) this.callTools.querySelector(".call-choice").hidden = true;
     });
     const template = this.querySelector("template.grid-columns");
@@ -2144,6 +2147,8 @@ class ItemGridElement extends HTMLElement {
     const rows = batch ? [...this.body.rows] : [this.active?.parentElement];
     const index = (name) => this.columns.findIndex((column) => column.name === name);
     const call = index("call_number");
+    const home = index("home_branch");
+    const collection = index("collection");
     const inventory = index("inventory_number");
     const copy = index("copy_number");
     const targets = rows.filter((row) => row && !row.hasAttribute("data-auto") &&
@@ -2151,17 +2156,24 @@ class ItemGridElement extends HTMLElement {
     if (!targets.length) return this.alert(tools.dataset.empty);
     const snapshot = () => targets.map((row) => {
       const cells = this.cells(row);
-      return [this.value(cells[call]), this.value(cells[copy]), this.value(cells[inventory])];
+      return [this.value(cells[call]), this.value(cells[copy]), this.value(cells[inventory]),
+        this.value(cells[home]), this.value(cells[collection])];
     });
     const before = snapshot();
     const current = () => !this.input && targets.every((row) => row.parentNode === this.body) &&
       JSON.stringify(before) === JSON.stringify(snapshot());
     const choices = tools.querySelector(".call-choice");
+    const sourceChoice = tools.querySelector(".call-source").value;
     const request = {
       name: tools.querySelector(".call-profile-name").value,
+      adjustment: {
+        source: sourceChoice,
+        local: sourceChoice === "local" ? tools.querySelector(".call-local").value : "",
+        mark: tools.querySelector(".call-mark").value || null,
+      },
       volume: tools.querySelector(".call-volume").value,
       choice: choices.hidden ? "" : choices.querySelector("select").value,
-      rows: before.map(([, copy, inventory]) => ({ copy, inventory })),
+      rows: before.map(([, copy, inventory, home, collection]) => ({ copy, inventory, home, collection })),
     };
     const pending = { targets, call, current };
     this.numberPreview = pending;
@@ -2179,6 +2191,10 @@ class ItemGridElement extends HTMLElement {
       // The error below leaves every draft cell intact.
     }
     if (pending !== this.numberPreview) return;
+    if (Number.isInteger(result?.unmatched)) {
+      return this.alert("#" + (targets[result.unmatched].sectionRowIndex + 1) + " · " + tools.dataset.unmatched);
+    }
+    if (result?.chooseProfile) return this.alert(tools.dataset.manual + " " + result.chooseProfile);
     if (result?.choices) {
       const select = choices.querySelector("select");
       select.replaceChildren(...result.choices.map((value) => new Option(value, value)));
@@ -2193,10 +2209,23 @@ class ItemGridElement extends HTMLElement {
     if (!current()) return this.alert(tools.dataset.changed);
     pending.values = result.values;
     const panel = tools.querySelector(".call-result");
-    const entry = result.entry ? tools.dataset.entry + " " + result.entry + " · " : "";
-    const lines = result.values.map((value, i) =>
-      "#" + (targets[i].sectionRowIndex + 1) + "   " + (before[i][0] ? before[i][0] + " → " : "") + value);
-    panel.querySelector("output").textContent = entry + lines.join("\n");
+    const filingLabel = tools.querySelector(".call-adjust").dataset.filing;
+    const lines = result.values.map((value, i) => {
+      const source = result.sources[i];
+      const filing = source.filing ? " · " + filingLabel + " " + source.filing : "";
+      const entry = source.entry ? " · " + tools.dataset.entry + " " + source.entry : "";
+      const shelf = panel.dataset;
+      const hits = result.matches?.[source.check];
+      const notice = source.skipped ? shelf[source.skipped] : !hits ? shelf.failed :
+        hits.map((hit) => {
+          const example = [hit.title, hit.edition].filter(Boolean).join(" · ");
+          return shelf[source.shelf] + " · " + shelf[hit.kind] + " " + shelf.count + " " +
+            hit.count + " · #" + hit.instance + " " + example;
+        }).join("\n");
+      return "#" + (targets[i].sectionRowIndex + 1) + " · " + source.name + filing + entry +
+        " · " + (before[i][0] ? before[i][0] + " → " : "") + value + (notice ? "\n↳ " + notice : "");
+    });
+    panel.querySelector("output").textContent = lines.join("\n");
     panel.hidden = false;
     panel.querySelector("button").focus();
   }

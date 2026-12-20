@@ -190,6 +190,8 @@ pub struct ReportStudio<'a> {
     pub group_labels: Vec<&'static str>,
     /// Label of the selected sample count for the editor without JavaScript.
     pub count_label: Option<&'static str>,
+    /// Combined limit on grouping keys and measures.
+    pub max_projection: u8,
     /// Field used to initialize comparisons and group the full count.
     pub default_field: &'static str,
     /// Description of the source population.
