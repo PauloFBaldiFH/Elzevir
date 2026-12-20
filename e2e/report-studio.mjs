@@ -663,7 +663,40 @@ try {
   }
   await newReport.click();
   await templates.click();
-  await page.getByRole("combobox", {name:"Branch", exact:true}).selectOption("1");
+  const branchChoice = page.getByRole("combobox", {name:"Branch", exact:true});
+  await branchChoice.selectOption("1");
+  const findTemplate = page.getByRole("searchbox", {name:"Find a template"});
+  assert.equal(await findTemplate.count(), 1);
+  const templateChoices = page.locator("#studio-templates :is(a,button):visible");
+  const offeredTemplates = await templateChoices.allTextContents();
+  const templateStatus = page.locator("#studio-template-status");
+  await findTemplate.fill("  ROLE   contribútion ");
+  assert.deepEqual(await templateChoices.allTextContents(), [
+    "Works by contribution role", "Instances by contribution role", "Items by contribution role"
+  ]);
+  assert.equal(await templateStatus.innerText(), "Matching templates: 3");
+  assert.ok(await branchChoice.isHidden());
+  assert.ok(await page.locator("#branch-summary-hint").isHidden());
+  await findTemplate.press("Enter");
+  assert.equal(await page.locator(":focus").innerText(), "Works by contribution role");
+  await findTemplate.fill("no such template");
+  await findTemplate.press("Enter");
+  assert.equal(await templateChoices.count(), 0);
+  assert.match(await templateStatus.innerText(), /No matching templates/);
+  assert.ok(await findTemplate.evaluate(el => document.activeElement === el));
+  await findTemplate.press("Escape");
+  assert.deepEqual(await templateChoices.allTextContents(), offeredTemplates);
+  await findTemplate.fill("owning holdings");
+  assert.deepEqual(await templateChoices.allTextContents(), ["Holdings by owning branch"]);
+  assert.ok(await page.locator("#branch-summary-hint").isVisible());
+  await page.getByRole("button", {name:"Clear template search"}).press("Enter");
+  assert.ok(await findTemplate.evaluate(el => document.activeElement === el));
+  assert.deepEqual(await templateChoices.allTextContents(), offeredTemplates);
+  await findTemplate.fill("items owning");
+  assert.deepEqual(await templateChoices.allTextContents(), ["Items by owning branch"]);
+  await findTemplate.press("Enter");
+  assert.ok(await branchChoice.evaluate(el => document.activeElement === el));
+  assert.equal(await branchChoice.inputValue(), "1");
   await page.getByRole("button", {name:"Items by owning branch"}).click();
   assert.deepEqual(JSON.parse(await definition.inputValue()).filter, {equal:"home_branch_id"});
   await page.getByRole("button", {name:"Run preview"}).click();
@@ -909,6 +942,9 @@ try {
   const plainContext = await browser.newContext({javaScriptEnabled:false, storageState:await context.storageState()});
   try {
     const plainPage = await plainContext.newPage();
+    await plainPage.goto(base + "/equipe/relatorios/estudio/modelos");
+    assert.ok(await plainPage.locator("#studio-template-search").isHidden());
+    assert.deepEqual(await plainPage.locator("#studio-templates :is(a,button):visible").allTextContents(), offeredTemplates);
     await plainPage.goto(base + "/equipe/relatorios/estudio");
     await plainPage.locator('select[name="mode"]').selectOption("sql");
     await plainPage.locator("#studio-sql").fill(originalSql);

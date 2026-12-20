@@ -1021,7 +1021,17 @@ Blocks and SQL use the same isolated projection, keeping operator SQL away
 from the library database. No patron data is copied. See ADR 0009 and the
 matrix in `docs/evidence/reports-studio/` for coverage and remaining milestones.
 
-On the new-report screen, open **Report templates** and choose a branch by name.
+On the new-report screen, open **Report templates**. **Find a template**
+matches all typed words anywhere in the displayed title, in any order,
+ignoring case and accents. Search only the choices already on the page.
+Keep the original order, related hints and selected branch. Count each
+branch action separately. Announce the match count or explain how to
+clear an empty search. Enter focuses the first match without opening it.
+For a branch action, focus the branch selector first. Escape or **Clear**
+restores every choice and returns focus to the search. Without scripts
+the full permitted list remains available.
+
+Choose a branch by name for the two branch-specific detail reports.
 **Items by owning branch** filters on the item’s home branch. **Items by holding
 branch** filters on its current holding branch. Each draft uses the selected branch ID
 as its integer run parameter and includes
