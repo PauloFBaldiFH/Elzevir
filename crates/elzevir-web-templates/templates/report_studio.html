@@ -85,7 +85,15 @@
 <section data-blocks aria-label="{{ t.get("studio-blocks") }}">
 <h2>{{ t.get("studio-blocks") }}</h2>
 {% if period.is_none() && funds.is_none() %}
-<button id="studio-summary" name="format" value="summary"{% if count_label.is_none() %} hidden{% endif %}>{{ t.get("studio-summary") }}</button>
+<div id="studio-summary"{% if count_label.is_none() %} hidden{% endif %}>
+<button name="format" value="summary">{{ t.get("studio-summary") }}</button>
+{% if can_export %}
+<fieldset><legend>{{ t.get("studio-summary-export") }}</legend>
+{% for fmt in ["csv","tsv","json"] %}<button name="format" value="summary_{{ fmt }}">{{ fmt|upper }}</button>{% endfor %}
+</fieldset>
+<p class="form-hint">{{ t.get("studio-summary-export-hint") }}</p>
+{% endif %}
+</div>
 <div id="studio-detail-actions"{% if count_label.is_some() %} hidden{% endif %}>
 <button name="format" value="count">{% if default_field != "withdrawn" %}{{ t.get("studio-count-entities") }}{% else %}{{ t.get("studio-count") }}{% endif %}</button>
 <button name="format" value="browse">{{ t.get("studio-browse") }}</button>
