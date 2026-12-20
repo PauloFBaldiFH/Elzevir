@@ -158,7 +158,7 @@ pub use staff_authority_merge::{AuthorityMergeDialog, MergeSide, MergeSwap};
 pub use staff_authority_unlink::{AuthorityUnlinkDialog, UnlinkWorkView};
 pub use staff_authority_unused::{UnusedAuthoritiesPage, UnusedAuthorityView, UnusedNotice};
 pub use staff_authority_works::{AuthorityWorkView, AuthorityWorksDialog};
-pub use staff_bar::{BarLink, BarScope, BarSearch, ScopeKind, StaffBar};
+pub use staff_bar::{BarLink, BarScope, BarSearch, ScopeKind, StaffAdministration, StaffBar};
 pub use staff_basket_groups::{
     BasketGroupForm, BasketGroupRow, GroupActions, GroupBasketLink, StaffBasketGroup,
     StaffBasketGroups,
@@ -1178,6 +1178,7 @@ mod tests {
             include_str!("../templates/staff_home.html"),
             include_str!("../templates/staff_bar.html"),
             include_str!("../templates/staff_base.html"),
+            include_str!("../templates/staff_administration.html"),
             include_str!("../templates/staff_refusal.html"),
             include_str!("../templates/staff_not_found.html"),
             include_str!("../templates/staff_catalog.html"),
