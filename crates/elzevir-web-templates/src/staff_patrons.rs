@@ -472,6 +472,44 @@ pub struct StaffPatronForm<'a> {
     /// Whether the mobile number shows: only when the library has a channel to the phone
     /// (docs/specs/circulation/message-preferences.md, item 22).
     pub mobile: bool,
+    /// Message key of what the last action did, besides saving (a category created).
+    pub notice: Option<&'static str>,
+    /// The first category, created in place, when a new patron's form finds none
+    /// (docs/specs/circulation/patrons.md, item 18b).
+    pub first_category: Option<FirstCategoryView>,
+    /// The patrons on file who may be the person typed (patrons.md, item 18c).
+    pub duplicates: Option<DuplicatesView>,
+}
+
+/// The first patron category as typed on the new patron's form (patrons.md, item 18b).
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct FirstCategoryView {
+    /// Its name.
+    pub name: String,
+    /// Its enrolment months.
+    pub months: String,
+}
+
+/// The possible duplicates of the person typed (patrons.md, item 18c).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DuplicatesView {
+    /// How many there are, and how many are listed, in one sentence.
+    pub summary: String,
+    /// The patrons listed.
+    pub rows: Vec<DuplicateRow>,
+}
+
+/// A patron on file who may be the person typed.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DuplicateRow {
+    /// Surname, then given name.
+    pub name: String,
+    /// Card number.
+    pub cardnumber: String,
+    /// Date of birth as shown, or an empty text.
+    pub born: String,
+    /// Where the existing patron opens.
+    pub url: String,
 }
 
 /// The OPAC password part of the patron form (docs/specs/opac/patron-account.md, item 2).

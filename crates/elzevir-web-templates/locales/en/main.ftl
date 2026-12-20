@@ -1567,7 +1567,22 @@ patron-first-name = First name
 patron-expires-hint = Leave the expiry empty on a new patron to take it from the category.
 patron-history-consent = The patron agreed to keep the reading history
 patron-error-cpf = This is not a valid ID number: 11 digits whose last two check the others.
-patron-error-no-category = Create a patron category first.
+patron-error-no-category = A patron needs a category, and there is none yet. Create the first one below: what you typed stays.
+patron-first-category = First patron category
+patron-first-category-hint = Name the category and how many months an enrolment lasts. You can change it later under Patron categories.
+patron-first-category-name = Category name
+patron-first-category-months = Enrolment in months
+patron-first-category-create = Create category
+patron-category-created = Category created and chosen. Check the rest and save the patron.
+patron-duplicates-title = This person may already be registered
+patron-duplicates-summary = { $total ->
+    [one] One patron on file has
+   *[other] { $total } patrons on file have
+} the same surname and given name, and the same date of birth or none recorded.
+patron-duplicates-shown = The first { $shown } are listed.
+patron-duplicates-hint = Nothing was saved. Open the existing record to use it, or save anyway if this is another person.
+patron-duplicates-save-anyway = Save anyway: it is another person
+patron-registered = Patron registered. The checkout field is ready.
 
 ## Circulation rules (docs/specs/circulation/rules.md)
 rules-title = Circulation rules

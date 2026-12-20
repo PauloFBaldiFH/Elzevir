@@ -370,6 +370,15 @@ impl PatronDesk for ElzevirStore {
             .map_err(unavailable)
     }
 
+    fn possible_duplicates(
+        &self,
+        typed: &elzevir_app::patrons::TypedPerson,
+    ) -> Result<elzevir_app::patrons::PossibleDuplicates, PatronDeskError> {
+        self.readers()
+            .read(|c| crate::self_registration::desk_duplicates(c, typed))
+            .map_err(unavailable)
+    }
+
     fn relationships(&self) -> Result<Vec<String>, PatronDeskError> {
         self.readers()
             .read(crate::guarantors::relationships)

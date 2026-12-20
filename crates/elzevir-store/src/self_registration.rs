@@ -5,13 +5,16 @@
 use elzevir_app::commands::{WriteCommand, WriteOutput, WriteRefusal};
 use elzevir_app::patron_account::PatronAccountError;
 use elzevir_app::patrons::checked_patron;
-use elzevir_app::patrons::{PatronCommand, PatronOutput, PatronRefusal};
+use elzevir_app::patrons::{
+    MAX_DUPLICATES, PatronCommand, PatronOutput, PatronRefusal, PossibleDuplicate,
+    PossibleDuplicates, TypedPerson,
+};
 use elzevir_app::self_registration::{
     Known, REQUEST_LIFE, Registered, RegistrationOffer, RegistrationRequest, SelfRegistration,
-    SelfRegistrations, may_be,
+    SelfRegistrations, may_be, same_person,
 };
 use elzevir_domain::catalog::BranchId;
-use elzevir_domain::patron::PatronCategoryId;
+use elzevir_domain::patron::{PatronCategoryId, PatronId};
 use jiff::Timestamp;
 use jiff::civil::Date;
 use rusqlite::{Connection, OptionalExtension, params};
@@ -148,6 +151,52 @@ fn possible_duplicate(
         }
     }
     Ok(false)
+}
+
+/// The patrons on file who may be the person typed at the desk
+/// (docs/specs/circulation/patrons.md, item 18c), by the rule of the self-registration.
+pub(crate) fn desk_duplicates(
+    connection: &Connection,
+    typed: &TypedPerson,
+) -> rusqlite::Result<PossibleDuplicates> {
+    let mut statement = connection.prepare_cached(
+        "SELECT id, cardnumber, surname, first_name, date_of_birth FROM patrons
+         WHERE anonymized_at IS NULL
+         ORDER BY surname, first_name, cardnumber",
+    )?;
+    let mut rows = statement.query([])?;
+    let mut found = PossibleDuplicates::default();
+    let typed = Known {
+        surname: &typed.surname,
+        first_name: typed.first_name.as_deref(),
+        date_of_birth: typed.date_of_birth,
+    };
+    while let Some(row) = rows.next()? {
+        let surname: String = row.get(2)?;
+        let first_name: Option<String> = row.get(3)?;
+        let born = row
+            .get::<_, Option<String>>(4)?
+            .and_then(|text| text.parse::<Date>().ok());
+        let on_file = Known {
+            surname: &surname,
+            first_name: first_name.as_deref(),
+            date_of_birth: born,
+        };
+        if !same_person(on_file, typed) {
+            continue;
+        }
+        found.total += 1;
+        if found.patrons.len() < MAX_DUPLICATES {
+            found.patrons.push(PossibleDuplicate {
+                id: PatronId(row.get(0)?),
+                cardnumber: row.get(1)?,
+                surname,
+                first_name,
+                date_of_birth: born,
+            });
+        }
+    }
+    Ok(found)
 }
 
 impl ElzevirStore {
