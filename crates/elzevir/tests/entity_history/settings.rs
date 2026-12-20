@@ -11,11 +11,10 @@ use elzevir_domain::patron::{Enrolment, PatronCategoryId};
 
 use crate::{assert_status, library, open, request, sign_in, start, submit};
 
-#[test]
-fn a_category_the_rules_and_the_settings_each_have_a_history() {
-    let data = tempfile::tempdir().unwrap();
-    library(data.path());
-    let category: i64 = rusqlite::Connection::open(data.path().join("elzevir.db"))
+/// An administrator who keeps patrons, the library's category renamed and given a rule.
+/// Returns the category's id.
+fn renamed_with_a_rule(data: &std::path::Path) -> i64 {
+    let category: i64 = rusqlite::Connection::open(data.join("elzevir.db"))
         .unwrap()
         .query_row(
             "SELECT id FROM patron_categories WHERE name = 'Estudante'",
@@ -23,7 +22,7 @@ fn a_category_the_rules_and_the_settings_each_have_a_history() {
             |row| row.get(0),
         )
         .unwrap();
-    let store = open(data.path());
+    let store = open(data);
     submit(
         &store,
         WriteCommand::Staff(StaffCommand::Create {
@@ -59,6 +58,14 @@ fn a_category_the_rules_and_the_settings_each_have_a_history() {
         })),
     );
     store.shutdown().unwrap();
+    category
+}
+
+#[test]
+fn a_category_the_rules_and_the_settings_each_have_a_history() {
+    let data = tempfile::tempdir().unwrap();
+    library(data.path());
+    let category = renamed_with_a_rule(data.path());
     let history = format!("/equipe/leitores/categorias/{category}/historico");
     let (server, address) = start(data.path());
     let adm = sign_in(address, "adm");
