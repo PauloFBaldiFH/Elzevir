@@ -17,32 +17,34 @@ The Criterion bench `crates/elzevir/benches/writer_queue.rs` grows out of the Pa
 cargo bench -p elzevir --bench writer_queue
 ```
 
-One run on 2026-12-20, on `main` at `0e8cf50`, release (bench) profile, in a cloud container with four cores of an Intel Xeon at 2.30 GHz and a virtual disk. Criterion took 10 samples per load over 20 to 40 s. The percentiles cover every checkout timed in the samples and the warm-up. All data is fictional or from the repository's test fixture.
+Two runs on 2026-12-20, on `main` at `0e8cf50`, release (bench) profile, in a cloud container with four cores of an Intel Xeon at 2.30 GHz and a virtual disk. Criterion took 10 samples per load over 20 to 40 s. The percentiles cover every checkout timed in the samples and the warm-up. All data is fictional or from the repository's test fixture.
 
 ## Results
 
-Checkout wait in milliseconds. "Busy" counts the times a desk was told to try again.
+Checkout wait in milliseconds, first run, then the second. "Busy" counts the times a desk was told to try again.
 
-| Load | Checkouts | p50 | p95 | p99 | Maximum | Busy | Criterion mean | Load done |
-|---|---|---|---|---|---|---|---|---|
-| Nothing else | 53,064 | 1.4 | **6.7** | 8.5 | 31.6 | 0 | 1.9 | — |
-| Batch of 1,000 Items | 9,936 | 6.6 | **14.0** | 18.4 | 27.0 | 0 | 7.8 | 2,566 changes |
-| Import of 10,000 records | 232 | 353 | **854** | 863 | 1,038 | 32 | 414 | 40,000 records |
-| Batch and import | 168 | 639 | **953** | 958 | 958 | 22 | 844 | 51 changes, 40,000 records |
+| Load | Checkouts | p50 | p95 | p99 | Maximum | Busy | Load done in the first run |
+|---|---|---|---|---|---|---|---|
+| Nothing else | 53,064 / 43,912 | 1.4 / 1.5 | **6.7 / 6.5** | 8.5 / 8.3 | 31.6 / 25.7 | 0 / 0 | — |
+| Batch of 1,000 Items | 9,936 / 11,008 | 6.6 / 8.8 | **14.0 / 16.5** | 18.4 / 21.1 | 27.0 / 35.8 | 0 / 0 | 2,566 changes |
+| Import of 10,000 records | 232 / 232 | 353 / 552 | **854 / 874** | 863 / 906 | 1,038 / 907 | 32 / 43 | 40,000 records |
+| Batch and import | 168 / 168 | 639 / 593 | **953 / 895** | 958 / 912 | 958 / 915 | 22 / 16 | 51 changes, 40,000 records |
+
+Criterion's mean checkout wait in the two runs was 1.9 and 1.9 ms with nothing else, 7.8 and 9.1 ms with the batch, 414 and 465 ms with the import, and 844 and 659 ms with both.
 
 The baseline is higher than Pass 3's (p95 3.2 ms). Here each desk also takes the Item back, so 16 commands compete instead of 8.
 
 ## What the numbers say
 
-- **The batch of 1,000 Items is inside the budget.** One change of 1,000 Items holds the writer for about 8 ms (2,566 changes in 20 s), and the desk's 95th percentile goes from 6.7 to 14 ms. At this size the batch does not need to be split into smaller transactions. The 5,000-Item maximum of the same batch action was not measured. Five times the work suggests about 40 ms of hold, close to the budget, but that is an estimate.
-- **The import is far outside the budget, and it is not a long transaction.** The import already writes one record per command, in transactions of up to 256. The wait comes from the queue. The import fills all 1,024 places and keeps them full, so a desk command that gets in waits behind up to 1,024 records. The writer took about 1,330 records per second in this run (40,000 in 30 s), and 1,024 records at that rate is about 0.77 s, which matches the measured median and 95th percentile. When the queue is full, the desk is refused with "busy": 32 times in 232 checkouts.
+- **The batch of 1,000 Items is inside the budget.** One change of 1,000 Items holds the writer for about 8 ms (2,566 changes in 20 s), and the desk's 95th percentile goes from 6.5 to 6.7 ms up to 14 to 16.5 ms. At this size the batch does not need to be split into smaller transactions. The 5,000-Item maximum of the same batch action was not measured. Five times the work suggests about 40 ms of hold, close to the budget, but that is an estimate.
+- **The import is far outside the budget, and it is not a long transaction.** The import already writes one record per command, in transactions of up to 256. The wait comes from the queue. The import fills all 1,024 places and keeps them full, so a desk command that gets in waits behind up to 1,024 records. The writer took about 1,330 records per second in this run (40,000 in 30 s), and 1,024 records at that rate is about 0.77 s, which matches the measured median and 95th percentile. When the queue is full, the desk is refused with "busy": 32 and 43 times in 232 checkouts.
 - **Splitting batches would not fix the import.** The roadmap card planned that, if the wait went over the budget, every new batch would be split into smaller transactions with a common identifier. The import is already split. What it lacks is a limit on how far ahead of the desk it may queue, or priority for the desk.
 
 ## The decision this asks for
 
 This pull request changes no behavior, as the card requires. The measurement asks for a decision before `W2-23` and before any long-running import runs beside the desk in production.
 
-1. **Batches like the 1,000-Item change** stay one transaction (14 ms at the 95th percentile with 8 desks). A new batch measures itself with this bench at its largest size. It is split into smaller transactions with a common identifier only if it goes over the budget there.
+1. **Batches like the 1,000-Item change** stay one transaction (14 to 16.5 ms at the 95th percentile with 8 desks). A new batch measures itself with this bench at its largest size. It is split into smaller transactions with a common identifier only if it goes over the budget there.
 2. **Imports and anything else that queues many commands with `submit_waiting`** need one of these, measured with this bench before choosing:
    - **A small window.** The import keeps at most a few dozen records waiting in the queue, for example 32. The desk then waits behind at most that many, about 25 ms at this machine's rate. The queue stays first in, first out, and the cost is somewhat smaller group commits for the import.
    - **The desk first.** The writer takes commands submitted with `submit` (the desk, the forms) ahead of those submitted with `submit_waiting`. An import still fills a transaction of up to 256 records (about 190 ms of writing), so this needs smaller import transactions too.

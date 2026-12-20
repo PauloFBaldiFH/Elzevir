@@ -18,7 +18,11 @@
 //! budget is about: a 95th percentile under 50 ms with 8 desks and a batch in progress.
 //! The results and what they decide are in `docs/performance/t-med-01-writer-queue.md`.
 //! Run with `cargo bench -p elzevir --bench writer_queue`.
-#![expect(clippy::unwrap_used, reason = "benchmark binary: fails loudly")]
+#![expect(
+    clippy::unwrap_used,
+    clippy::panic,
+    reason = "benchmark binary: fails loudly"
+)]
 
 use std::collections::BTreeSet;
 use std::num::NonZeroUsize;
@@ -145,7 +149,10 @@ fn desks(library: &Library, iterations: u64, timings: &Timings) -> Duration {
                     let mut waits = Vec::with_capacity(per_desk);
                     for step in 0..per_desk {
                         let barcode = format!("D{desk}-{:03}", step % DESK_ITEMS);
-                        let patron = library.patrons[(desk + step) % library.patrons.len()];
+                        let patron = *library
+                            .patrons
+                            .get((desk + step) % library.patrons.len())
+                            .unwrap();
                         let (wait, busy) =
                             until_done(library, || checkout(library, patron, &barcode));
                         timings.busy.fetch_add(busy, Ordering::Relaxed);
@@ -257,23 +264,24 @@ fn report(
 ) {
     let mut waits = std::mem::take(&mut *timings.checkouts.lock().unwrap());
     waits.sort_unstable();
-    let at = |share: f64| {
-        let place = (waits.len() as f64 * share) as usize;
-        waits[place.min(waits.len() - 1)].as_secs_f64() * 1000.0
+    // The wait at `per_mille` of the sorted waits, in microseconds.
+    let at = |per_mille: usize| {
+        let place = (waits.len() * per_mille / 1000).min(waits.len() - 1);
+        waits.get(place).unwrap().as_micros()
     };
     println!(
-        "T-MED-01\t{}\tcheckouts={}\tp50_ms={:.2}\tp95_ms={:.2}\tp99_ms={:.2}\tmax_ms={:.2}\
-         \tbusy={}\tbatch_changes={}\trecords_imported={}\twall_s={:.0}",
+        "T-MED-01\t{}\tcheckouts={}\tp50_us={}\tp95_us={}\tp99_us={}\tmax_us={}\
+         \tbusy={}\tbatch_changes={}\trecords_imported={}\twall_s={}",
         load.name(),
         waits.len(),
-        at(0.50),
-        at(0.95),
-        at(0.99),
-        at(1.0),
+        at(500),
+        at(950),
+        at(990),
+        at(1000),
         timings.busy.load(Ordering::Relaxed),
         changes.load(Ordering::Relaxed),
         imported.load(Ordering::Relaxed),
-        wall.as_secs_f64(),
+        wall.as_secs(),
     );
 }
 
@@ -287,126 +295,20 @@ fn library() -> Library {
     .unwrap();
     let import = without_barcodes(STAFF_EXPORT).repeat(IMPORT_COPIES);
     create_codes(&store, &import);
-    let submit = |command| store.submit_waiting(command).unwrap().wait().unwrap();
-    for (code, name) in [("B1", "Central"), ("B2", "Anexo")] {
-        submit(WriteCommand::Catalog(CatalogCommand::NameCodes(vec![
-            NamedCode {
-                table: CodeTable::Branch,
-                code: code.to_owned(),
-                name: name.to_owned(),
-            },
-        ])));
-    }
-    submit(WriteCommand::Catalog(CatalogCommand::NameCodes(vec![
-        NamedCode {
-            table: CodeTable::ItemType,
-            code: "P1".to_owned(),
-            name: "Livros".to_owned(),
-        },
-    ])));
-    let codes = store.codes().unwrap();
-    let branch = |name: &str| {
-        codes
-            .branches
-            .iter()
-            .find(|branch| branch.name == name)
-            .unwrap()
-            .id
-    };
-    let (desk, other) = (branch("Central"), branch("Anexo"));
-    submit(WriteCommand::Circulation(CirculationCommand::SetRules(
-        RuleChange {
-            scope: RuleScopeKey::default(),
-            values: [("maxissueqty", "1000"), ("issuelength", "14")]
-                .into_iter()
-                .map(|(rule, value)| (rule.to_owned(), Some(value.to_owned())))
-                .collect(),
-        },
-    )));
-    let WriteOutput::Patrons(PatronOutput::CategoryChanged(Some(category))) = submit(
-        WriteCommand::Patrons(PatronCommand::ChangeCategory(CategoryChange::Create {
-            name: "Adulto".to_owned(),
-            enrolment: Enrolment::Until(date(2027, 12, 31)),
-        })),
-    ) else {
-        panic!("no category");
-    };
-    let patrons = (0..64)
-        .map(|number| {
-            let WriteOutput::Patrons(PatronOutput::Added(patron)) = submit(WriteCommand::Patrons(
-                PatronCommand::Add(Box::new(PatronFields {
-                    cardnumber: format!("P{number:04}"),
-                    surname: format!("Leitor {number}"),
-                    first_name: None,
-                    cpf: None,
-                    date_of_birth: None,
-                    email: None,
-                    phone: None,
-                    mobile_number: None,
-                    address: None,
-                    branch: desk,
-                    category,
-                    enrolled: date(2026, 1, 31),
-                    expires: None,
-                    staff_note: None,
-                    reading_history: ReadingHistory::NotKept,
-                    extra: Vec::new(),
-                })),
-            )) else {
-                panic!("no patron");
-            };
-            patron
-        })
-        .collect();
-    let record = |title: String| {
-        let WriteOutput::Catalog(CatalogOutput::Record { instance, .. }) = submit(
-            WriteCommand::Catalog(CatalogCommand::AddRecord(Box::new(NewRecord {
-                work_title: title.clone(),
-                work_description: elzevir_domain::statement::Description::default(),
-                hub: None,
-                relations: Vec::new(),
-                classification: None,
-                classification_scheme: None,
-                summary: None,
-                audience: None,
-                languages: Vec::new(),
-                contributions: Vec::new(),
-                subjects: Vec::new(),
-                items: RecordItems::default(),
-                source: None,
-                instance: NewInstance {
-                    title,
-                    ..NewInstance::default()
-                },
-            }))),
-        ) else {
-            panic!("no record");
-        };
-        instance
-    };
-    let item = |instance: InstanceId, barcode: String| {
-        submit(WriteCommand::Catalog(CatalogCommand::AddItem(Box::new(
-            NewItem {
-                instance,
-                item: ItemData {
-                    barcode: Some(barcode),
-                    ..ItemData::new("B1", "P1")
-                },
-            },
-        ))));
-    };
-    let lent = record("Desk copies".to_owned());
+    let (desk, other) = desk_codes(&store);
+    let patrons = patrons(&store, desk);
+    let lent = record(&store, "Desk copies".to_owned());
     for desk in 0..DESKS {
         for number in 0..DESK_ITEMS {
-            item(lent, format!("D{desk}-{number:03}"));
+            item(&store, lent, format!("D{desk}-{number:03}"));
         }
     }
     let batch: Vec<InstanceId> = (0..BATCH_INSTANCES)
-        .map(|number| record(format!("Batch title {number}")))
+        .map(|number| record(&store, format!("Batch title {number}")))
         .collect();
     for (place, &instance) in batch.iter().enumerate() {
         for number in 0..BATCH_ITEMS / BATCH_INSTANCES {
-            item(instance, format!("L{place}-{number:03}"));
+            item(&store, instance, format!("L{place}-{number:03}"));
         }
     }
     Library {
@@ -418,6 +320,135 @@ fn library() -> Library {
         import,
         _directory: directory,
     }
+}
+
+fn submit(store: &ElzevirStore, command: WriteCommand) -> WriteOutput {
+    store.submit_waiting(command).unwrap().wait().unwrap()
+}
+
+/// Two branches, the desk's and another, an item type, and rules that let a patron
+/// borrow many Items.
+fn desk_codes(store: &ElzevirStore) -> (BranchId, BranchId) {
+    let named = |table, code: &str, name: &str| NamedCode {
+        table,
+        code: code.to_owned(),
+        name: name.to_owned(),
+    };
+    for code in [
+        named(CodeTable::Branch, "B1", "Central"),
+        named(CodeTable::Branch, "B2", "Anexo"),
+        named(CodeTable::ItemType, "P1", "Livros"),
+    ] {
+        submit(
+            store,
+            WriteCommand::Catalog(CatalogCommand::NameCodes(vec![code])),
+        );
+    }
+    let codes = store.codes().unwrap();
+    let branch = |name: &str| {
+        codes
+            .branches
+            .iter()
+            .find(|branch| branch.name == name)
+            .unwrap()
+            .id
+    };
+    submit(
+        store,
+        WriteCommand::Circulation(CirculationCommand::SetRules(RuleChange {
+            scope: RuleScopeKey::default(),
+            values: [("maxissueqty", "1000"), ("issuelength", "14")]
+                .into_iter()
+                .map(|(rule, value)| (rule.to_owned(), Some(value.to_owned())))
+                .collect(),
+        })),
+    );
+    (branch("Central"), branch("Anexo"))
+}
+
+/// 64 fictional patrons of one category, enrolled at `branch`.
+fn patrons(store: &ElzevirStore, branch: BranchId) -> Vec<PatronId> {
+    let WriteOutput::Patrons(PatronOutput::CategoryChanged(Some(category))) = submit(
+        store,
+        WriteCommand::Patrons(PatronCommand::ChangeCategory(CategoryChange::Create {
+            name: "Adulto".to_owned(),
+            enrolment: Enrolment::Until(date(2027, 12, 31)),
+        })),
+    ) else {
+        panic!("no category");
+    };
+    (0..64)
+        .map(|number| {
+            let fields = PatronFields {
+                cardnumber: format!("P{number:04}"),
+                surname: format!("Leitor {number}"),
+                first_name: None,
+                cpf: None,
+                date_of_birth: None,
+                email: None,
+                phone: None,
+                mobile_number: None,
+                address: None,
+                branch,
+                category,
+                enrolled: date(2026, 1, 31),
+                expires: None,
+                staff_note: None,
+                reading_history: ReadingHistory::NotKept,
+                extra: Vec::new(),
+            };
+            let WriteOutput::Patrons(PatronOutput::Added(patron)) = submit(
+                store,
+                WriteCommand::Patrons(PatronCommand::Add(Box::new(fields))),
+            ) else {
+                panic!("no patron");
+            };
+            patron
+        })
+        .collect()
+}
+
+/// A Work and Instance titled `title`, without Items.
+fn record(store: &ElzevirStore, title: String) -> InstanceId {
+    let WriteOutput::Catalog(CatalogOutput::Record { instance, .. }) = submit(
+        store,
+        WriteCommand::Catalog(CatalogCommand::AddRecord(Box::new(NewRecord {
+            work_title: title.clone(),
+            work_description: elzevir_domain::statement::Description::default(),
+            hub: None,
+            relations: Vec::new(),
+            classification: None,
+            classification_scheme: None,
+            summary: None,
+            audience: None,
+            languages: Vec::new(),
+            contributions: Vec::new(),
+            subjects: Vec::new(),
+            items: RecordItems::default(),
+            source: None,
+            instance: NewInstance {
+                title,
+                ..NewInstance::default()
+            },
+        }))),
+    ) else {
+        panic!("no record");
+    };
+    instance
+}
+
+/// An Item of `instance` at the desk's branch.
+fn item(store: &ElzevirStore, instance: InstanceId, barcode: String) {
+    submit(
+        store,
+        WriteCommand::Catalog(CatalogCommand::AddItem(Box::new(NewItem {
+            instance,
+            item: ItemData {
+                barcode: Some(barcode),
+                ..ItemData::new("B1", "P1")
+            },
+        }))),
+    );
 }
 
 /// The export without `952$p`, so that its copies do not collide on barcodes.
