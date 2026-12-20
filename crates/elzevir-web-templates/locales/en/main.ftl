@@ -4170,6 +4170,7 @@ import-keys-orphans = Missing parent
 import-keys-multiple = Multiple parents
 import-keys-cardinality = Observed relationship
 import-keys-candidate = Candidate · verify the roles
+import-keys-candidate-orphans = Candidate with orphans · review each missing parent
 import-keys-competing = Several keys cover every reference
 import-keys-incomplete = Blank or duplicate parent key
 import-evidence-csv = Inspect columns · UTF-8 CSV (comma)

@@ -201,7 +201,9 @@ multiple match by logical row, with the header at row one.
 
 - No common nonblank value gives no proposal. An orphan, duplicate or
   blank parent key makes the relationship incompatible, even when the
-  offending parent is unreferenced.
+  offending parent is unreferenced. Version 3 grades orphans instead
+  (see "Orphan references as graded evidence"); the parent side stays as
+  written here.
 - For complete unique parents and covered references, report observed
   one-to-one or many-to-one cardinality. Flag competing columns across
   all members when more than one contains all nonblank child values.
@@ -385,6 +387,76 @@ for version 3 merges.
   of phase 4e are otherwise unchanged. An incomplete analysis has no
   candidate and therefore no junction. Junction plans move to version 2,
   and a version 1 plan is refused and needs a fresh review.
+
+## Orphan references as graded evidence (definition `orphans-1`)
+
+Status: accepted with [ADR 0022](../../adr/0022-orphan-references-as-graded-evidence.md)
+(option C, Paulo, 2026-12-20). It changes the version 3 rule "an orphan
+makes the relationship incompatible" for the child side only. The
+inventory stays version 3 and reports `orphans: "orphans-1"` beside
+`weights`; any change to the numbers below is a new definition.
+
+- Each pair reports `orphan_values`, the distinct nonblank child values
+  (or tuples) that no parent holds, beside `orphans`, the child rows that
+  hold them. The row share is `orphans` over the child's nonblank rows;
+  the distinct share is `orphan_values` over the child's `distinct`.
+  Shares are compared with integers (`100 · part ≤ 5 · whole`).
+- The **band** of a pair:
+  - `0`: no orphan;
+  - `5`: both shares at most 5%;
+  - `20`: outside band `5`, with a row share below 20%;
+  - `refused`: a row share of 20% or more.
+
+  Both shares guard the review band: the row share alone can hide many
+  distinct broken values behind one frequent valid value, and the
+  distinct share alone can hide one broken value repeated on many rows.
+  The refused band reads rows, where one row in five has no parent (the
+  ADR's reason for 20%); a column whose distinct share alone is high stays
+  `ambiguous`, with its counts shown, for a person to judge.
+- A duplicate or blank parent key still makes the pair `incompatible`,
+  whatever its band. The band does not relax the parent side.
+- Band `0` keeps every version 3 rule. Band `refused` is `incompatible`,
+  as before. Band `20` is `ambiguous`, with the orphan counts shown.
+- Band `5` is `candidate_with_orphans` when the pair meets every other
+  condition of a `candidate` (many-to-one, no blank child cell, at least
+  three distinct references, a weight of at least 600 centibits, no
+  competing parent) and has at least 50 matched rows. Otherwise it is
+  `ambiguous`. `candidate_with_orphans` is never merged into
+  `candidate`: no recipe, path or junction is built from it.
+- Many-to-one means more matched rows than distinct matched values (the
+  child's `distinct` minus `orphan_values`); with no orphan this is the
+  version 3 test unchanged.
+- **Competition.** A pair in band `0` covers the child, as before, and
+  competes only with the other band `0` covers of the same child, so
+  nothing proposed before is lost. A pair in band `5` covers the child up
+  to its orphans. It competes with every band `0` cover of the same child
+  and with every other band `5` pair of that child whose parent key is
+  complete and unique (a parent with a blank or duplicate key could not
+  be the target and is incompatible anyway): two such parents, or one of
+  them beside a clean cover, leave the band `5` pair `ambiguous`. The one
+  with fewer orphans does not win by that alone.
+- **Composite keys.** A tuple is an orphan when no parent tuple equals it,
+  and tuples take the same bands. A tuple of three or four columns is
+  compared only when every tuple one column shorter inside it is in band
+  `0` or `5` (in place of "has no orphans"), with the other conditions of
+  version 3. A tuple in band `5` is `candidate_with_orphans` only when
+  every shorter tuple inside it, single columns aligned with the same
+  parent columns included, is in band `0` or `5`; otherwise it is
+  `ambiguous`.
+- An incomplete inventory leaves no `candidate_with_orphans`, as it
+  leaves no `candidate`.
+- **Paths and junctions** still need clean `candidate` pairs, so a two-step
+  path never crosses a reference with orphans.
+- The count, the first orphan row and the shares stay in the report. Staff
+  labels the pair "Candidate with orphans · review each missing parent" and shows
+  the missing-parent count in its column. Nothing is written or chosen.
+- A proposed recipe never preselects a `candidate_with_orphans` pair (see
+  [import-recipe.md](import-recipe.md), "Proposing and editing").
+
+```sh
+cargo test --locked -p elzevir-app --test import_keys_orphans
+python3 -I docs/evidence/import-v4/holdout/keys.py score PREDICTIONS ORACLE
+```
 
 ## Evidence for junction tables (phase 4e)
 
