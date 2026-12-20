@@ -864,9 +864,10 @@ async fn the_items_of_the_selection_change_at_once_or_come_back_refused() {
     assert_eq!(anonymous.status(), StatusCode::UNAUTHORIZED);
     let bia = signed_in_as(&app, "bia").await;
     let page = body(send(&app, get("/equipe/acervo", Some(&bia), None)).await).await;
-    // Readers get the card, authority Works (authorities.md, item 28) and read-only help.
+    // Readers get the card, authority Works (authorities.md, item 28), read-only help and the
+    // header's keyboard help.
     assert!(!page.contains("selection-items"));
-    assert_eq!(page.matches("<dialog").count(), 3);
+    assert_eq!(page.matches("<dialog").count(), 4);
     let (_, help) = page.split_once(r#"<dialog id="staff-help""#).unwrap();
     let (help, _) = help.split_once("</dialog>").unwrap();
     assert!(!help.contains("<form") && !help.contains("<input"));

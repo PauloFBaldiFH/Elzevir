@@ -47,3 +47,11 @@ pub(crate) struct LinkEntry {
     pub(crate) href: Option<&'static str>,
     pub(crate) allowed: Allowed,
 }
+
+/// One key of the header itself, for the keyboard help (§22 item 6).
+pub(crate) struct KeyEntry {
+    /// The keys as the help writes them: `/`, `?` or `Alt+` and a letter.
+    pub(crate) keys: &'static str,
+    pub(crate) label_key: &'static str,
+    pub(crate) allowed: Allowed,
+}

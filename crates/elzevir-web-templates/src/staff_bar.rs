@@ -30,6 +30,8 @@ pub struct StaffBar<'a> {
     pub focused: bool,
     /// Whether this operator keeps the library's lists, and so gets the Lists button.
     pub lists: bool,
+    /// The keyboard help: the keys this operator may use, scopes first (§22 item 6).
+    pub keys: Vec<BarKey>,
 }
 
 /// The Administration page: the administration screens this operator may use
@@ -111,6 +113,15 @@ pub struct BarScope {
     pub ready: bool,
     /// Whether it searches or acts on an Item.
     pub kind: ScopeKind,
+}
+
+/// One line of the keyboard help.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct BarKey {
+    /// The keys, as `Alt+U`, `/` or `?`.
+    pub keys: String,
+    /// Message key of what they do.
+    pub label_key: &'static str,
 }
 
 /// One entry of the "New" menu.

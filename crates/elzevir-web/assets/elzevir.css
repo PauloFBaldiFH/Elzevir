@@ -2509,6 +2509,9 @@ main:has(.content-reading) { max-width: 46rem; }
 .card-dialog::backdrop { background: rgb(0 0 0 / 0.35); }
 .card-dialog-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 4px; }
 .card-dialog-head h2 { margin: 0; font-size: 1.05rem; }
+.keys-list { display: grid; gap: 6px; margin: 12px 0 0; }
+.keys-list div { display: grid; grid-template-columns: 7rem 1fr; gap: 12px; align-items: baseline; }
+.keys-list dd { margin: 0; }
 .card-part { margin-top: 14px; }
 .card-part h3 { margin: 0 0 8px; font-size: 0.78rem; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: var(--text-muted); }
 .card-buttons { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0 0; }

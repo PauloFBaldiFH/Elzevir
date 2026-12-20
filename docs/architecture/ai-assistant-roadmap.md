@@ -1092,3 +1092,22 @@ It renders the public mode and literal value. The catalog owns the
 typing error allowance and visibility rules. Refuse words that its
 analyzer would discard. Keep remembered words literal. No new index,
 provider, persistence or automatic retry.
+
+### IA13h title and credit checks for remembered words
+
+Rechecked main at `38dc3b0d2` after #1344 passed all seven Main jobs.
+Leave staff permissions, History, Studio and panel work with #1353,
+#1352, #1351, #1354 and #241. No shared language pack changes.
+
+The [functional review](ai-assistant-functional-review.md) treats catalog
+text as untrusted. A title can contain an address. Splitting it into
+words before checking the label offered fragments such as `contato`
+as possible clues. [Check the whole source](../specs/catalog/guided-discovery.md#checking-suggested-words-against-displayed-labels-ia13h)
+and compare potential words against other displayed credits too.
+A conservative check may suppress a useful button. Keep the verified
+candidate and link, and leave the operator free to edit the request.
+
+The only production caller of the refinement method is the staff
+clue handler. Its optional suggestion already supports absence.
+Keep the three-candidate bound, the same evidence, the same authorization
+checks and explicit resubmission. No extra reads, provider or storage.

@@ -162,6 +162,11 @@ Review or edit the words, then press **Enter** to search again. This
 starts a fresh public search, which can also find other works. At six
 words, replace a clue to try a different one.
 
+A verified result can appear without an **Add** button. The assistant
+[skips titles with address or markup characters](specs/catalog/guided-discovery.md#checking-suggested-words-against-displayed-labels-ia13h)
+when choosing a new word. It also avoids words in another displayed
+credit. You can still open the record or type a different clue.
+
 If [two works have the same title](specs/catalog/guided-discovery.md#distinguishing-works-with-the-same-title-ia7i),
 the button can use a word from the first credited name shown beside it.
 For example, for two works called *Vento de inverno*, choose **Add “Holanda”**
