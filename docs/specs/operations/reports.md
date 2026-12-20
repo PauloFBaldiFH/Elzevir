@@ -935,11 +935,26 @@ Average divides the sum by the number of non-NULL observations across all
 pages. Refuse integer sum overflow. A full calculation and its downloads
 use the same source grain, filters and limits as full counts.
 
-Use one operation throughout the projection. Blocks support `COUNT(field)`,
+Choose **By column** to mix operations. Each measure combines one operation
+and one eligible source field. Add, change, move and remove measures by
+keyboard. The same field can appear with different operations. Reject
+identical pairs and more than 16 output columns including grouping keys,
+the isolated SQLite limit. Returning to a single operation or Rows keeps
+each selected field once, in first-use order, subject to eligibility.
+Undo restores the previous measures.
+
+On Work holdings, `COUNT(work_id), AVG(item_count), MAX(item_count)`
+counts Works and reports the mean and maximum number of Items per Work.
+Read each required field once per source row. Each measure retains its own
+NULL, distinct and empty-result semantics. Keep the scalar `count` operation
+for existing reports. By column uses an ordered array under the same key
+with one operation per entry in `columns`. Reject mismatched lengths.
+
+Blocks support `COUNT(field)`,
 `COUNT(DISTINCT field)` and, on quantities, `SUM`, `AVG`, `MIN` and `MAX`.
 Ungrouped summaries have no ordering. Grouped projections start with bare
 fields that must match GROUP BY and ascending ORDER BY in order and length.
-Aliases, mixed measures, `COUNT(*)` and HAVING stay in SQL.
+Aliases, `COUNT(*)` and HAVING stay in SQL.
 Saving, revision transfer and
 preview downloads preserve the operation or its result.
 
