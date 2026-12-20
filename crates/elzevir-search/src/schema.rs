@@ -164,7 +164,7 @@ pub(crate) const fn facet_field(facet: Facet) -> &'static str {
         Facet::OriginalLanguage => "original_language",
         Facet::Location => "location",
         Facet::Collection => "collection",
-        Facet::Availability => "availability",
+        Facet::Availability => "available_now",
         Facet::Language => "language",
         Facet::Subject => "subject_heading",
         Facet::Author => "author_heading",
@@ -237,7 +237,10 @@ pub(crate) fn build() -> (Schema, Fields) {
         supplement: builder.add_text_field("supplement", facet.clone()),
         original_language: builder.add_text_field("original_language", facet.clone()),
         collection: builder.add_text_field("collection", facet.clone()),
-        availability: builder.add_text_field("availability", facet.clone()),
+        // Named `available_now` since online access counts as availability
+        // (search-and-record.md, item 24): the new name changes the schema, so an index
+        // built under the older rule is dropped and filled again when it is opened.
+        availability: builder.add_text_field("available_now", facet.clone()),
         exact_key: builder.add_text_field("exact_key", STRING),
         // Keep repository-only fields after the catalog query schema, the collection
         // names first: query parsers take a prefix of this schema.

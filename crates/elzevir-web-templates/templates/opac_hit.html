@@ -13,6 +13,7 @@
   </div>
   <div class="opac-hit-copies">
     <span class="availability {{ row.availability_class() }}">{{ row.availability_text(t) }}</span>
+    {% if let Some(address) = row.online %}<a class="opac-hit-online" href="{{ address }}" rel="noopener noreferrer">{{ t.get("opac-online-open") }}</a>{% endif %}
     {% if let Some(call_number) = row.call_number %}<span class="opac-call-pill {{ row.signal_class() }}">{{ call_number }}</span>{% endif %}
     {% if row.saving %}<a class="opac-hit-save" href="/conta/listas/adicionar?registro={{ row.instance }}">{{ t.get("opac-list-save-to") }}</a>{% endif %}
   </div>

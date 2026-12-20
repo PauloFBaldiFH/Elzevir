@@ -270,6 +270,7 @@ fn catalog_with_record() -> common::Catalog {
         notes: Vec::new(),
         languages: Vec::new(),
         hosts: elzevir_app::host_view::IndexedHosts::default(),
+        electronic_locations: Vec::new(),
         opac_hidden: false,
         cover: None,
     };
