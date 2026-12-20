@@ -40,6 +40,8 @@ const BRANCHES: Table = Table {
     users: "SELECT (SELECT count(*) FROM items WHERE home_branch = ?1 OR holding_branch = ?1)
                  + (SELECT count(*) FROM sublocations WHERE branch_id = ?1)
                  + (SELECT count(*) FROM collections WHERE branch_id = ?1)
+                 + (SELECT count(*) FROM call_number_profiles
+                    WHERE json_extract(profile, '$.scope') = CAST(?1 AS TEXT))
                  + (SELECT count(*) FROM patrons WHERE branch_id = ?1)
                  + (SELECT count(*) FROM circulation_rules WHERE branch_id = ?1)
                  + (SELECT count(*) FROM overdue_notice_rules WHERE branch_id = ?1)",
@@ -62,7 +64,10 @@ const COLLECTIONS: Table = Table {
     taken: "SELECT 1 FROM collections WHERE name = ?1 AND id <> ?2
              AND branch_id = coalesce(?3, (SELECT branch_id FROM collections WHERE id = ?2))",
     rename: "UPDATE collections SET name = ?2, row_version = row_version + 1 WHERE id = ?1",
-    users: "SELECT count(*) FROM items WHERE collection_id = ?1",
+    users: "SELECT (SELECT count(*) FROM items WHERE collection_id = ?1)
+                 + (SELECT count(*) FROM call_number_profiles
+                    WHERE json_extract(profile, '$.scope') = (SELECT branch_id || '/' || id
+                        FROM collections WHERE id = ?1))",
     delete: "DELETE FROM collections WHERE id = ?1",
 };
 

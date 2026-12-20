@@ -2144,6 +2144,8 @@ class ItemGridElement extends HTMLElement {
     const rows = batch ? [...this.body.rows] : [this.active?.parentElement];
     const index = (name) => this.columns.findIndex((column) => column.name === name);
     const call = index("call_number");
+    const home = index("home_branch");
+    const collection = index("collection");
     const inventory = index("inventory_number");
     const copy = index("copy_number");
     const targets = rows.filter((row) => row && !row.hasAttribute("data-auto") &&
@@ -2151,7 +2153,8 @@ class ItemGridElement extends HTMLElement {
     if (!targets.length) return this.alert(tools.dataset.empty);
     const snapshot = () => targets.map((row) => {
       const cells = this.cells(row);
-      return [this.value(cells[call]), this.value(cells[copy]), this.value(cells[inventory])];
+      return [this.value(cells[call]), this.value(cells[copy]), this.value(cells[inventory]),
+        this.value(cells[home]), this.value(cells[collection])];
     });
     const before = snapshot();
     const current = () => !this.input && targets.every((row) => row.parentNode === this.body) &&
@@ -2161,7 +2164,7 @@ class ItemGridElement extends HTMLElement {
       name: tools.querySelector(".call-profile-name").value,
       volume: tools.querySelector(".call-volume").value,
       choice: choices.hidden ? "" : choices.querySelector("select").value,
-      rows: before.map(([, copy, inventory]) => ({ copy, inventory })),
+      rows: before.map(([, copy, inventory, home, collection]) => ({ copy, inventory, home, collection })),
     };
     const pending = { targets, call, current };
     this.numberPreview = pending;
@@ -2179,6 +2182,10 @@ class ItemGridElement extends HTMLElement {
       // The error below leaves every draft cell intact.
     }
     if (pending !== this.numberPreview) return;
+    if (Number.isInteger(result?.unmatched)) {
+      return this.alert("#" + (targets[result.unmatched].sectionRowIndex + 1) + " · " + tools.dataset.unmatched);
+    }
+    if (result?.chooseProfile) return this.alert(tools.dataset.manual + " " + result.chooseProfile);
     if (result?.choices) {
       const select = choices.querySelector("select");
       select.replaceChildren(...result.choices.map((value) => new Option(value, value)));
@@ -2193,10 +2200,13 @@ class ItemGridElement extends HTMLElement {
     if (!current()) return this.alert(tools.dataset.changed);
     pending.values = result.values;
     const panel = tools.querySelector(".call-result");
-    const entry = result.entry ? tools.dataset.entry + " " + result.entry + " · " : "";
-    const lines = result.values.map((value, i) =>
-      "#" + (targets[i].sectionRowIndex + 1) + "   " + (before[i][0] ? before[i][0] + " → " : "") + value);
-    panel.querySelector("output").textContent = entry + lines.join("\n");
+    const lines = result.values.map((value, i) => {
+      const source = result.sources[i];
+      const entry = source.entry ? " · " + tools.dataset.entry + " " + source.entry : "";
+      return "#" + (targets[i].sectionRowIndex + 1) + " · " + source.name + entry +
+        " · " + (before[i][0] ? before[i][0] + " → " : "") + value;
+    });
+    panel.querySelector("output").textContent = lines.join("\n");
     panel.hidden = false;
     panel.querySelector("button").focus();
   }

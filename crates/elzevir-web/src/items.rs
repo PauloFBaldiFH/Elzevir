@@ -221,6 +221,7 @@ pub(crate) async fn item_grid(
             place_list("locations", &codes.locations, |id| id.0),
             place_list("collections", &codes.collections, |id| id.0),
         ],
+        has_scopes: profiles.values().any(|p| !p.scope.is_empty()),
         profiles: profiles.into_keys().collect(),
         suggestion: suggestion.map(|suggestion| SuggestedCallNumber {
             call_number: suggestion.call_number,
@@ -282,11 +283,62 @@ pub(crate) struct Preview {
 
 #[derive(Deserialize)]
 struct PreviewRow {
+    #[serde(default)]
+    home: String,
+    #[serde(default)]
+    collection: String,
     copy: String,
     inventory: String,
 }
 
-/// Resolve the bibliographic portion once per preview. This endpoint never writes.
+impl Preview {
+    fn compose(
+        &self,
+        profiles: &std::collections::BTreeMap<String, elzevir_app::call_number::Profile>,
+        record: &elzevir_app::catalog::NewRecord,
+        table: Option<&elzevir_domain::call_number::AuthorTable>,
+    ) -> Result<serde_json::Value, elzevir_app::call_number::Issue> {
+        use elzevir_app::call_number::{Issue, automatic_profile};
+        use serde_json::json;
+        use std::collections::{BTreeMap, btree_map::Entry};
+        let mut prepared = BTreeMap::new();
+        let mut values = Vec::new();
+        let mut sources = Vec::new();
+        for (index, row) in self.rows.iter().enumerate() {
+            let (name, profile) = if self.name.is_empty() {
+                let Some(pair) = automatic_profile(profiles, &row.home, &row.collection) else {
+                    return Ok(json!({"unmatched":index}));
+                };
+                pair
+            } else {
+                profiles.get_key_value(&self.name).ok_or(Issue::Layout)?
+            };
+            let base = match prepared.entry(name) {
+                Entry::Occupied(e) => e.into_mut(),
+                Entry::Vacant(e) => {
+                    let choice = if self.name.is_empty() {
+                        ""
+                    } else {
+                        &self.choice
+                    };
+                    match profile.prepare(record, table, choice) {
+                        Err(Issue::Choose(_)) if self.name.is_empty() => {
+                            return Ok(json!({"chooseProfile":name}));
+                        }
+                        result => e.insert(result?),
+                    }
+                }
+            };
+            values.push(base.compose(&row.copy, &row.inventory, &self.volume)?);
+            sources.push(json!({"name":name,"entry":base.entry}));
+        }
+        Ok(
+            json!({"values":values,"sources":sources,"entry":sources.first().and_then(|s|s.get("entry"))}),
+        )
+    }
+}
+
+/// Resolve the bibliographic portion once per selected profile. This endpoint never writes.
 pub(crate) async fn preview(
     State(state): State<AppState>,
     headers: HeaderMap,
@@ -302,10 +354,12 @@ pub(crate) async fn preview(
         || body.rows.len() > MAX_ROWS
         || body.volume.len() > 128
         || body.choice.len() > 1024
-        || body
-            .rows
-            .iter()
-            .any(|r| r.copy.len() > 256 || r.inventory.len() > 256)
+        || body.rows.iter().any(|r| {
+            r.copy.len() > 256
+                || r.inventory.len() > 256
+                || r.home.len() > 20
+                || r.collection.len() > 20
+        })
     {
         return StatusCode::UNPROCESSABLE_ENTITY.into_response();
     }
@@ -315,20 +369,11 @@ pub(crate) async fn preview(
     let table = state.inner.config.author_table.clone();
     let records = Arc::clone(&state.inner.staff_ports.records);
     let result = tokio::task::spawn_blocking(move || {
-        let profile = store.profiles().map_err(drop)?.remove(&body.name);
-        let stored = stored_record(&*records, InstanceId(id)).map_err(drop)?;
-        let (Some(profile), Some(stored)) = (profile, stored) else {
+        let profiles = store.profiles().map_err(drop)?;
+        let Some(stored) = stored_record(&*records, InstanceId(id)).map_err(drop)? else {
             return Ok::<_, ()>(Err(Issue::Layout));
         };
-        let prepared = profile.prepare(&stored.record, table.as_deref(), &body.choice);
-        Ok(prepared.and_then(|base| {
-            let values = body
-                .rows
-                .iter()
-                .map(|r| base.compose(&r.copy, &r.inventory, &body.volume))
-                .collect::<Result<Vec<_>, _>>()?;
-            Ok(json!({"values":values,"entry":base.entry}))
-        }))
+        Ok(body.compose(&profiles, &stored.record, table.as_deref()))
     })
     .await;
     let key = match result {

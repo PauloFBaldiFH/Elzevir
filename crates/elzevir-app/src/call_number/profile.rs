@@ -51,6 +51,9 @@ pub enum Frequency {
 pub struct Profile {
     /// Primary or a scheme code.
     pub scheme: String,
+    /// Empty for manual use, * for the library, otherwise branch or branch/collection.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub scope: String,
     /// Optional section of the installed author table file.
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub table_name: String,
@@ -72,6 +75,7 @@ impl Default for Profile {
     fn default() -> Self {
         Self {
             scheme: "primary".into(),
+            scope: String::new(),
             table_name: String::new(),
             method: Method::Table,
             mark: Mark::One,
@@ -167,6 +171,7 @@ impl Profile {
     #[must_use]
     pub fn valid(&self) -> bool {
         self.parts().is_ok()
+            && super::Scope::parse(&self.scope).is_some()
             && self.table_name.len() <= 48
             && self
                 .table_name
