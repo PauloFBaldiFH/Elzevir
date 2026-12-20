@@ -22,6 +22,7 @@ use elzevir_app::loans::{CheckoutRequest, LoanDesk};
 use elzevir_app::patrons::{
     CategoryChange, PatronCommand, PatronFields, PatronOutput, ReadingHistory,
 };
+use elzevir_app::pending::CirculationPending;
 use elzevir_domain::catalog::{BranchId, InstanceId};
 use elzevir_domain::circulation_rules::RuleScopeKey;
 use elzevir_domain::patron::{Enrolment, PatronCategoryId, PatronId};
@@ -281,6 +282,18 @@ fn the_list_counts_shelf_items_patrons_and_the_first_hold() {
     assert_eq!(barcodes(&annex[0]), vec![("0002", "Anexo")]);
     // Holds placed before the first day do not count.
     assert!(library.list((2026, 11, 21), None).is_empty());
+    // The Circulation hub page counts the rows of the list as it opens: every branch, from
+    // two days before through today (interface §22 item 19).
+    let work = |day: (i16, i8, i8)| {
+        library
+            .store
+            .circulation_work(date(day.0, day.1, day.2))
+            .unwrap()
+    };
+    assert_eq!(work((2026, 11, 20)).holds_to_pull, 1);
+    assert_eq!(work((2026, 11, 22)).holds_to_pull, 1);
+    assert_eq!(work((2026, 11, 23)).holds_to_pull, 0);
+    assert_eq!(work((2026, 11, 20)).waiting_holds, 0);
 
     // Set aside, the hold leaves the list and its Item waits for pickup; the other hold
     // asks only for the Item on loan.
@@ -297,6 +310,9 @@ fn the_list_counts_shelf_items_patrons_and_the_first_hold() {
         other => panic!("{other:?}"),
     }
     assert!(library.list((2026, 11, 18), None).is_empty());
+    assert_eq!(work((2026, 11, 20)).holds_to_pull, 0);
+    assert_eq!(work((2026, 11, 20)).waiting_holds, 1);
+    assert_eq!(library.store.waiting_holds(None).unwrap().len(), 1);
 }
 
 #[test]

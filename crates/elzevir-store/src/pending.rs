@@ -2,7 +2,12 @@
 //! The desk's pending work counted on SQLite (`docs/UI_BIBFRAME_INTERACTION_SPEC.md`,
 //! §22 item 14).
 
-use elzevir_app::pending::{PendingCounts, PendingError, PendingReader};
+use elzevir_app::holds_to_pull::PullFilter;
+use elzevir_app::pending::{
+    CirculationPending, CirculationWork, PatronsPending, PatronsWork, PendingCounts, PendingError,
+    PendingReader,
+};
+use jiff::civil::Date;
 use jiff::tz::TimeZone;
 use jiff::{SignedDuration, Timestamp, Zoned};
 use rusqlite::Connection;
@@ -73,6 +78,50 @@ impl PendingReader for ElzevirStore {
                         "SELECT count(*) FROM notices
                          WHERE status = 'pending' AND transport = 'print'",
                     )?,
+                })
+            })
+            .map_err(|error: rusqlite::Error| PendingError(error.to_string()))
+    }
+}
+
+fn length<T>(rows: &[T]) -> u64 {
+    u64::try_from(rows.len()).unwrap_or(u64::MAX)
+}
+
+/// Each count reads the rows of the list it opens, through the list's own reading where
+/// one is cheap enough, so the two cannot drift apart (interface §22 item 19).
+impl CirculationPending for ElzevirStore {
+    fn circulation_work(&self, today: Date) -> Result<CirculationWork, PendingError> {
+        self.readers()
+            .read(|c| {
+                Ok(CirculationWork {
+                    holds_to_pull: u64::try_from(crate::holds_to_pull::pull_count(
+                        c,
+                        PullFilter::opening(today),
+                    )?)
+                    .unwrap_or(u64::MAX),
+                    // The predicate of the list (waiting_holds.rs) with no branch chosen.
+                    waiting_holds: count(c, "SELECT count(*) FROM holds WHERE found = 'W'")?,
+                    // The predicate and joins of the print queue (notices.rs, `pending`).
+                    notices_to_print: count(
+                        c,
+                        "SELECT count(*) FROM notices n
+                         JOIN patrons p ON p.id = n.patron_id
+                         JOIN branches b ON b.id = n.branch_id
+                         WHERE n.status = 'pending' AND n.transport = 'print'",
+                    )?,
+                })
+            })
+            .map_err(|error: rusqlite::Error| PendingError(error.to_string()))
+    }
+}
+
+impl PatronsPending for ElzevirStore {
+    fn patrons_work(&self) -> Result<PatronsWork, PendingError> {
+        self.readers()
+            .read(|c| {
+                Ok(PatronsWork {
+                    detail_requests: length(&crate::patron_details::requests(c, None)?),
                 })
             })
             .map_err(|error: rusqlite::Error| PendingError(error.to_string()))

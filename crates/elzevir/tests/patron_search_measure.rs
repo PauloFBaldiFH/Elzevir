@@ -240,10 +240,15 @@ fn p3_measure_staff_pages() {
 
 /// What a busy desk leaves in a library seeded by [`seed`]: `loans` open loans, half of them
 /// overdue, and one twentieth of that number each of holds waiting for pickup, holds to
-/// pull, and notices to print. One fictional Item per row, written as [`seed`] writes.
+/// pull, and notices to print. One fictional Item per row, written as [`seed`] writes. The
+/// holds to pull are placed today, so the list and the hub's count read them as they open.
 fn seed_desk(data: &Path, first_patron: i64, patrons: u32, loans: u32) {
     let connection = rusqlite::Connection::open(data.join("elzevir.db")).unwrap();
     let each = loans / 20;
+    let today = jiff::Timestamp::now()
+        .to_zoned(jiff::tz::TimeZone::get("America/Sao_Paulo").unwrap())
+        .date()
+        .to_string();
     connection
         .execute_batch(
             "INSERT INTO circulation_policies (name) VALUES ('Geral');
@@ -280,12 +285,13 @@ fn seed_desk(data: &Path, first_patron: i64, patrons: u32, loans: u32) {
             "INSERT INTO holds (patron_id, instance_id, item_id, pickup_id, priority, placed_on,
                                 created_at, found, waiting_since)
              SELECT ?1 + (id % ?2), id, CASE WHEN id <= ?3 + ?4 THEN id END, 1,
-                    CASE WHEN id <= ?3 + ?4 THEN 0 ELSE 1 END, '2026-01-05',
+                    CASE WHEN id <= ?3 + ?4 THEN 0 ELSE 1 END,
+                    CASE WHEN id <= ?3 + ?4 THEN '2026-01-05' ELSE ?5 END,
                     '2026-01-05T10:00:00-03:00[America/Sao_Paulo]',
                     CASE WHEN id <= ?3 + ?4 THEN 'W' END,
                     CASE WHEN id <= ?3 + ?4 THEN '2026-01-06' END
              FROM items WHERE id > ?3",
-            rusqlite::params![first_patron, patrons, loans, each],
+            rusqlite::params![first_patron, patrons, loans, each, today],
         )
         .unwrap();
     connection
@@ -326,6 +332,9 @@ fn t_med_02_measure_desk_pending() {
                 "/equipe/circulacao/transferencias",
                 "<tr",
             ),
+            // The hub pages read the counts of their lists (interface §22 item 19).
+            ("Circulation hub page", "/equipe/modulo/circulacao", "<li>"),
+            ("Patrons hub page", "/equipe/modulo/leitores", "<li>"),
         ];
         for (label, path, marker) in pages {
             measure_page(
