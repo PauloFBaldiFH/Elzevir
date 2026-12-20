@@ -54,6 +54,21 @@ try {
   await findColumn.press("Escape");
   assert.ok(await page.locator("#column-withdrawn").isVisible());
   assert.equal(await definition.inputValue(), beforeColumnSearch);
+  // Reapplying the existing comparison must not consume the pending column redo.
+  const undo = page.locator("#studio-undo");
+  const redo = page.locator("#studio-redo");
+  await page.locator('[data-op="equal"]').press("Enter");
+  await page.locator("#socket-1").press("Enter");
+  assert.equal(await definition.inputValue(), beforeColumnSearch);
+  assert.ok(await undo.isDisabled());
+  assert.ok(await redo.isEnabled());
+  await redo.press("Enter");
+  assert.ok(await page.locator("#column-holding_branch_id").isChecked());
+  await undo.press("Enter");
+  await page.locator("#field-1").selectOption("home_branch_id");
+  assert.ok(await redo.isDisabled());
+  await undo.press("Enter");
+  assert.equal(await definition.inputValue(), beforeColumnSearch);
   const templates = page.getByText("Report templates", {exact:true});
   for (const [name, source, key, scope, flag, category] of [
     ["Hubs without Works", "hubs_v1", "hub_id", "full_hubs", "has_works", "Without Works"],
