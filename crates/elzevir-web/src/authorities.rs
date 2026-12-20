@@ -107,6 +107,7 @@ fn heading_block(
 ) -> Response {
     let t = &state.inner.i18n;
     let count = |n: usize| u64::try_from(n).unwrap_or(u64::MAX);
+    let history = format!("{endpoint}/historico");
     render(&RecordForm {
         t,
         endpoint,
@@ -133,6 +134,7 @@ fn heading_block(
                 &[("works", count(works)), ("instances", count(instances))],
             ),
             identifiers: identifiers.iter().map(identifier_chip).collect(),
+            history,
         }),
     })
 }
