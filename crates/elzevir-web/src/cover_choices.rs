@@ -51,6 +51,12 @@ fn row(t: &I18n, choice: &CoverChoice) -> ChoiceRow {
 type Opened = (ActiveSession, Arc<dyn CoverLibrary>, Arc<dyn CoverFinder>);
 
 /// [`Opened`]; 404 when "Look for covers" is off.
+/// Whether the operator may look for covers in the configured sources: the test `opened`
+/// applies, for the registry of staff screens (interface §22 item 5).
+pub(crate) fn looks_for_covers(state: &AppState, session: &ActiveSession) -> bool {
+    crate::covers::keeps_covers(state, session) && state.cover_finder.is_some()
+}
+
 fn opened(state: &AppState, headers: &HeaderMap) -> Result<Opened, Box<Response>> {
     let (session, covers) = open(state, headers)?;
     let Some(finder) = state.cover_finder.clone() else {
