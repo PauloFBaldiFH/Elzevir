@@ -419,7 +419,8 @@ pub(super) fn matched_page(
     mut definition: Definition,
     value: i64,
 ) -> Result<(Preview, Option<PageCursor>), PreviewError> {
-    if definition.columns.is_empty() {
+    // A summary has no row cursor. Never sum independent page counts.
+    if definition.count.is_some() || definition.columns.is_empty() {
         return Err(PreviewError::Refused);
     }
     let source = InventorySource::for_version(definition.version).ok_or(PreviewError::Refused)?;
@@ -949,6 +950,7 @@ mod tests {
         };
         let field = Field::OrderedAmount;
         let mut definition = Definition {
+            count: None,
             version: BlockSource::FUND_VERSION,
             columns: vec![field],
             filter: None,
@@ -1133,6 +1135,7 @@ mod paging_tests {
         let pool = crate::ReadPool::open(&path, std::num::NonZeroUsize::MIN).unwrap();
         let mut reader = pool.export_reader().unwrap();
         let definition = Definition {
+            count: None,
             version: 1,
             columns: vec![Field::ItemId],
             filter: Some(Predicate::Equal(Field::Withdrawn)),
@@ -1195,6 +1198,7 @@ mod paging_tests {
             WITH RECURSIVE ids(n) AS (VALUES(1) UNION ALL SELECT n+1 FROM ids WHERE n<1230)
             INSERT INTO items SELECT n*2,17,2,2,n>1000 FROM ids").unwrap();
         let definition = Definition {
+            count: None,
             version: 1,
             columns: vec![Field::InstanceId],
             filter: Some(Predicate::Equal(Field::Withdrawn)),
