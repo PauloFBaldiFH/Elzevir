@@ -3418,3 +3418,6 @@ main:has(.suggestion-worklist) { max-width: 72rem; }
 .inspection-results table { width: 100%; border-collapse: collapse; margin-block: 1rem; }
 .inspection-results :is(th,td) { padding: 5px; text-align: start; border-bottom: 1px solid var(--card-border); }
 .inspection-results caption { font-weight: 600; }
+#table-preview fieldset { min-width: 0; width: 100%; box-sizing: border-box; border: 1px solid var(--card-border); }
+#table-preview fieldset[hidden] { display: none; }
+#table-preview :is(input[type=file], input[type=number]) { max-width: 100%; box-sizing: border-box; }

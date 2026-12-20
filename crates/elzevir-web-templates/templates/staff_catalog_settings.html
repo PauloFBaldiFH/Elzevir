@@ -35,6 +35,7 @@
 <p class="form-hint">{{ t.get("call-profiles-intro") }}</p>
 {% if !table_available %}<p class="form-hint">{{ t.get("call-no-table") }}</p>{% endif %}
 {% include "author_table_inspection.html" %}
+{% include "author_table_preview.html" %}
 <datalist id="call-schemes"><option value="primary"></option><option value="ddc"></option><option value="udc"></option><option value="lcc"></option></datalist>
 {% for profile in profiles %}
 <details{% if profile.name.is_empty() && profiles.len() == 1 %} open{% endif %}>

@@ -1,0 +1,64 @@
+<details id="table-preview">
+<summary>{{ t.get("tp-title") }}</summary>
+<p class="form-hint">{{ t.get("tp-help") }}</p>
+<form class="inspect-search" method="post" action="/equipe/admin/catalogo/tabela/previa" data-token="{{ csrf }}">
+<label>{{ t.get("tp-file") }}<input type="file" required accept=".csv,.txt,.tsv"></label>
+<label>{{ t.get("tp-format") }}<select name="delimiter">
+<option value="comma">{{ t.get("tp-comma") }}</option>
+<option value="semicolon">{{ t.get("tp-semicolon") }}</option>
+<option value="tab">TSV</option>
+<option value="">{{ t.get("tp-text") }}</option>
+</select></label>
+<label>{{ t.get("tp-encoding") }}<select name="encoding"><option value="utf8">UTF-8</option><option value="latin1">ISO-8859-1</option></select></label>
+{% if table_available %}
+<label>{{ t.get("tp-compare") }}<select name="section">
+<option value="@">{{ t.get("tp-standalone") }}</option>
+<option value="">{{ t.get("call-table-default") }}</option>
+{% for id in table_names %}<option value="{{ id }}">{{ id }}</option>{% endfor %}
+</select></label>
+{% endif %}
+<fieldset class="inspect-search">
+<legend>{{ t.get("tp-columns") }}</legend>
+<label>{{ t.get("inspect-heading") }}<input type="number" required min="1" max="64" name="heading" value="1"></label>
+<label>{{ t.get("call-digits") }}<input type="number" required min="1" max="64" name="number" value="2"></label>
+<label>{{ t.get("tp-paired") }}<input type="number" min="1" max="64" name="paired"></label>
+<label><input type="checkbox" name="header" value="true">{{ t.get("tp-header") }}</label>
+</fieldset>
+<button type="submit">{{ t.get("tp-run") }}</button>
+<button type="reset">{{ t.get("call-cancel") }}</button>
+</form>
+<p role="status" tabindex="-1"></p>
+<div class="inspection-results" hidden>
+<p data-counts></p>
+<table><caption>{{ t.get("tp-sample") }}</caption>
+<thead><tr><th>{{ t.get("inspect-line") }}</th><th>{{ t.get("inspect-heading") }}</th><th>{{ t.get("call-digits") }}</th></tr></thead>
+<tbody></tbody></table>
+<p class="form-hint">{{ t.get("tp-limit-note") }}</p>
+<ul></ul>
+<button type="button">{{ t.get("tp-export") }}</button>
+</div>
+<div hidden>
+<span data-code="accepted">{{ t.get("tp-msg-accepted") }}</span>
+<span data-code="rejected">{{ t.get("tp-msg-rejected") }}</span>
+<span data-code="repeated">{{ t.get("tp-msg-repeated") }}</span>
+<span data-code="conflicts">{{ t.get("tp-msg-conflicts") }}</span>
+<span data-code="added">{{ t.get("tp-msg-added") }}</span>
+<span data-code="changed">{{ t.get("tp-msg-changed") }}</span>
+<span data-code="removed">{{ t.get("tp-msg-removed") }}</span>
+<span data-code="invalid">{{ t.get("tp-msg-invalid") }}</span>
+<span data-code="repeat">{{ t.get("tp-msg-repeat") }}</span>
+<span data-code="conflict">{{ t.get("tp-msg-conflict") }}</span>
+<span data-code="first">{{ t.get("tp-msg-first") }}</span>
+<span data-code="encoding">{{ t.get("tp-msg-encoding") }}</span>
+<span data-code="mapping">{{ t.get("tp-msg-mapping") }}</span>
+<span data-code="section">{{ t.get("tp-msg-section") }}</span>
+<span data-code="limit">{{ t.get("tp-msg-limit") }}</span>
+<span data-code="quotes">{{ t.get("tp-msg-quotes") }}</span>
+<span data-code="busy">{{ t.get("tp-msg-busy") }}</span>
+<span data-code="empty">{{ t.get("tp-msg-empty") }}</span>
+<span data-code="ready">{{ t.get("tp-msg-ready") }}</span>
+<span data-code="missing">{{ t.get("tp-msg-missing") }}</span>
+<span data-code="error">{{ t.get("tp-msg-error") }}</span>
+<span data-code="reading">{{ t.get("tp-msg-reading") }}</span>
+</div>
+</details>
