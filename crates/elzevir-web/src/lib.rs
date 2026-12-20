@@ -2031,6 +2031,7 @@ fn admin_routes() -> Router<AppState> {
                 .layer(axum::extract::DefaultBodyLimit::max(1024)),
         )
         .merge(serial_routes())
+        .route("/equipe/admin", get(staff_bar::administration))
         .route("/equipe/admin/memory", get(staff::memory))
         .route(
             "/equipe/admin/calendario",
