@@ -737,6 +737,21 @@ fn an_item_is_lent_renewed_and_returned_from_the_patrons_side_of_the_wall() {
     assert!(renewed.contains("This loan has no renewals left."));
     let again = post("lend", "0001");
     assert_status(&again, 422);
+    // Lending what the patron already has asks for confirmation: the code leaves the
+    // field for a line of its own, whose button carries it, and the field keeps the focus
+    // (docs/specs/catalog/barcode-scan.md, items 12 and 13).
+    assert!(
+        again.contains(r#"pending-code"><span>0001</span> <button type="submit" name="op" value="confirm:0001">Confirm and lend</button>"#)
+            && again.contains(r#"name="barcode" maxlength="64" autocomplete="off" autofocus data-scan"#),
+        "{again}"
+    );
+    // The next reading is handled by itself and dismisses the pending code.
+    let unknown = post("lend", "9999");
+    assert_status(&unknown, 422);
+    assert!(!unknown.contains("pending-code"), "{unknown}");
+    // Confirming sends the code its button carries, whatever the field holds.
+    let confirmed = post("confirm%3A0001", "");
+    assert!(!confirmed.contains("pending-code"), "{confirmed}");
     // The Item belongs at the annex, so the desk sends it there.
     let back = post("return%3A0001", "");
     assert_status(&back, 200);
@@ -1325,6 +1340,14 @@ fn a_returned_item_is_set_aside_for_its_hold_at_the_checkin_desk() {
             && scanned.contains("Set aside for the hold"),
         "{scanned}"
     );
+    // The focus stays in the empty field, not on the button a reader's Enter would press
+    // (barcode-scan.md, item 14).
+    assert!(
+        scanned.contains(
+            r#"name="barcode" maxlength="64" autocomplete="off" value="" autofocus data-scan>"#
+        ) && scanned.contains(r#"<button type="submit">Set aside for the hold</button>"#),
+        "{scanned}"
+    );
     // The checkin desk still shows nothing about the patron.
     assert!(!below_header(&scanned).contains("Silva") && !scanned.contains("000123"));
     let hold = hidden(&scanned, "hold").to_owned();
@@ -1474,7 +1497,13 @@ fn the_staff_header_offers_only_permitted_scopes_and_dispatches_the_search() {
         &cir,
         "",
     );
-    assert!(desk.contains(r#"value="0001">"#), "{desk}");
+    // The code waits in the field, which has the focus; the button never has it
+    // (docs/specs/catalog/barcode-scan.md, items 14 and 15).
+    assert!(
+        desk.contains(r#"value="0001" autofocus data-scan>"#)
+            && desk.contains(r#"<button type="submit">Return</button>"#),
+        "{desk}"
+    );
     // Cataloguers see the catalog and "New record", never the patron side of the wall.
     let cat = sign_in(address, "cat");
     let bar = request(address, "GET", "/equipe/barra?escopo=leitores", &cat, "");
@@ -1520,6 +1549,34 @@ fn the_staff_header_offers_only_permitted_scopes_and_dispatches_the_search() {
 }
 
 /// Whether the header's scope radio `key` is the one checked.
+/// docs/specs/catalog/barcode-scan.md, items 16 and 19.
+#[test]
+fn the_header_announces_no_idle_shortcut_and_takes_the_focus_at_home() {
+    let data = tempfile::tempdir().unwrap();
+    library(data.path());
+    let (server, address) = start(data.path());
+    let cir = sign_in(address, "cir");
+    let bar = request(address, "GET", "/equipe/barra?escopo=devolucao", &cir, "");
+    // No shortcut is announced for a scope that does not exist yet (item 19), and home,
+    // which has no field of its own, starts in the header's field (item 16).
+    assert!(
+        bar.contains("Checkin · Alt+D")
+            && bar.contains("Renewal · coming soon")
+            && bar.contains("Authorities · coming soon")
+            && !bar.contains("Alt+R")
+            && !bar.contains("Alt+A")
+            && !bar.contains("Alt+L")
+            && !bar.contains("autofocus"),
+        "{bar}"
+    );
+    let home = request(address, "GET", "/equipe", &cir, "");
+    assert!(
+        home.contains(r#"id="bar-query" value="" autofocus"#),
+        "{home}"
+    );
+    drop(server);
+}
+
 fn checked(bar: &str, key: &str) -> bool {
     bar.split_once(&format!(r#"value="{key}""#))
         .and_then(|(_, rest)| rest.split_once('>'))

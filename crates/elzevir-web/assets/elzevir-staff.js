@@ -912,3 +912,121 @@
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start);
   else start();
 })();
+
+// Operating by code (docs/specs/catalog/barcode-scan.md, items 15, 17 and 18): the focus
+// rests in the field that takes the next reading, and a reading that arrives before the
+// answer to the previous one is held and sent when the answer shows.
+(() => {
+  const KEY = "elzevir-held-readings";
+  // Held readings older than this belong to an answer that never came.
+  const HOLD_MS = 30000;
+  const field = () => document.querySelector("input[data-scan]");
+  const pathOf = (form) => new URL(form.action, location.href).pathname;
+  // The form whose answer is on its way.
+  let sent = null;
+  // The form a submit was last asked of, until the browser builds what it sends.
+  let leaving = null;
+
+  const read = () => {
+    try {
+      const saved = JSON.parse(sessionStorage.getItem(KEY) ?? "null");
+      if (saved && Array.isArray(saved.codes) && Date.now() - saved.at < HOLD_MS) return saved;
+    } catch {
+      // Storage refused or its text is not ours: nothing is held.
+    }
+    return null;
+  };
+  const write = (saved) => {
+    try {
+      if (saved) sessionStorage.setItem(KEY, JSON.stringify(saved));
+      else sessionStorage.removeItem(KEY);
+    } catch {
+      // Without storage a reading made before the answer is typed again by the operator.
+    }
+  };
+  const keep = (form, change) => {
+    const saved = read() ?? { codes: [], partial: "" };
+    change(saved);
+    write({ ...saved, path: pathOf(form), at: Date.now() });
+  };
+
+  // A code already in the field (the desk opened from the header) keeps the caret after it.
+  // The initial focus may come after this script runs, so the caret is placed both now
+  // and when the focus arrives.
+  const settle = () => {
+    const input = field();
+    if (!input?.value) return;
+    const toEnd = () => input.setSelectionRange(input.value.length, input.value.length);
+    toEnd();
+    if (document.activeElement !== input) input.addEventListener("focus", toEnd, { once: true });
+  };
+
+  document.addEventListener("submit", (event) => {
+    const form = event.target;
+    if (!(form instanceof HTMLFormElement)) return;
+    const input = form.querySelector("input[data-scan]");
+    if (!(input instanceof HTMLInputElement)) return;
+    if (sent) {
+      // Sending again would abandon the answer on its way: hold this reading instead.
+      event.preventDefault();
+      const code = input.value.trim();
+      input.value = "";
+      if (code) keep(form, (saved) => saved.codes.push(code));
+      return;
+    }
+    leaving = form;
+  });
+  // The browser builds what it sends only when no listener refused the submit, and tells
+  // so here. From this point the field can be emptied for the next reading without
+  // changing what is sent; waiting any longer could erase that reading's first characters.
+  document.addEventListener("formdata", (event) => {
+    if (event.target !== leaving) return;
+    leaving = null;
+    sent = event.target;
+    const input = sent.querySelector("input[data-scan]");
+    if (input instanceof HTMLInputElement) input.value = "";
+  });
+  // Half a reading typed when the answer replaces the page continues in the new field.
+  window.addEventListener("pagehide", () => {
+    const input = field();
+    if (sent && input?.form === sent && input.value) {
+      keep(sent, (saved) => {
+        saved.partial = input.value;
+      });
+    }
+  });
+
+  const resume = () => {
+    sent = null;
+    const input = field();
+    const saved = read();
+    const form = input?.form;
+    if (!saved || !form || pathOf(form) !== saved.path) {
+      write(null);
+      return;
+    }
+    const code = saved.codes.shift();
+    if (code === undefined) {
+      write(null);
+      input.value = `${saved.partial ?? ""}${input.value}`;
+      settle();
+      return;
+    }
+    write({ ...saved, at: Date.now() });
+    input.value = code;
+    // The button Enter would press, so the form says which operation it is.
+    form.requestSubmit(form.querySelector('button[type="submit"]'));
+  };
+
+  window.addEventListener("pageshow", (event) => {
+    if (event.persisted) sent = null;
+  });
+  // A page changed in place moves the focus as a full load does.
+  document.addEventListener("elzevir:navigate", () => {
+    const target = document.querySelector("main [autofocus]") ?? document.querySelector("#staff-bar [autofocus]");
+    if (target instanceof HTMLElement) target.focus();
+    settle();
+  });
+  settle();
+  resume();
+})();
