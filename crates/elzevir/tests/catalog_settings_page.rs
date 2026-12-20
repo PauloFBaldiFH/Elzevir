@@ -745,7 +745,7 @@ fn inspect_author_tables_without_writing() {
     .unwrap();
     let mut text = String::from("Ab 101\nAd 109\n");
     for i in 10..30 {
-        text.push_str(&format!("B{i} {i}\n"));
+        writeln!(text, "B{i} {i}").unwrap();
     }
     text.push_str("@table junior\nAb 202\nAd 209\nAb 999\n???\nAf 100\n");
     std::fs::write(&file, &text).unwrap();
@@ -780,7 +780,7 @@ fn inspect_author_tables_without_writing() {
     }
     assert!(!get("heading=Z", &admin).contains("<mark>"));
     let stale = get("section=gone&heading=Ad", &admin);
-    assert!(stale.contains("role=\"alert\""));
+    assert!(stale.contains("<p role=\"alert\">"));
     assert!(!stale.contains("<strong>A109</strong>"));
     assert_status(&get(&format!("heading={}", "a".repeat(257)), &admin), 400);
     assert_eq!(std::fs::read_to_string(file).unwrap(), text);

@@ -334,20 +334,26 @@ fn note(list: &mut Vec<usize>, line: usize) {
 
 /// The text before the number, the number, and the text after it.
 fn split_row(line: &str) -> Option<(&str, &str, &str)> {
-    let separated: Vec<&str> = if line.contains(['\t', ';']) {
-        line.split(['\t', ';']).collect()
+    let delimiters: &[char] = if line.contains(['\t', ';']) {
+        &['\t', ';']
     } else if line.contains(',') && line.split(',').any(|part| is_number(part.trim())) {
-        line.split(',').collect()
+        &[',']
     } else {
-        line.split(' ').filter(|part| !part.is_empty()).collect()
+        &[' ']
     };
-    let at = separated.iter().position(|part| is_number(part.trim()))?;
-    let number = separated.get(at)?.trim();
-    let start = line.find(number)?;
-    let left = line.get(..start)?;
-    let right = line.get(start + number.len()..)?;
-    let (left, right) = (clean(left), clean(right));
-    (!left.is_empty() || !right.is_empty()).then_some((left, number, right))
+    // Track the actual field. Its digits may also occur in the heading.
+    let mut start = 0;
+    for field in line.split(delimiters) {
+        let end = start + field.len();
+        let number = field.trim();
+        if is_number(number) {
+            let left = clean(line.get(..start)?);
+            let right = clean(line.get(end..)?);
+            return (!left.is_empty() || !right.is_empty()).then_some((left, number, right));
+        }
+        start = end + 1; // All permitted separators are one byte.
+    }
+    None
 }
 
 /// A side of a row without the separators around it.
@@ -491,6 +497,22 @@ mod tests {
 
     fn table() -> AuthorTable {
         AuthorTable::parse(TABLE).unwrap().0
+    }
+
+    #[test]
+    fn inspect_the_numeric_field_even_when_its_digits_occur_in_the_heading() {
+        let (table, report) =
+            AuthorTable::parse("B29 29\n@table other\nÉ29; 29 ;F29\n???\n").unwrap();
+        assert_eq!(report.entries, 3);
+        assert_eq!(report.not_understood, [4]);
+        assert!(table.report().not_understood.is_empty());
+        assert_eq!(table.match_key("b29").unwrap().1.text, "B29");
+        let other = table.select("other").unwrap();
+        assert_eq!(other.report().not_understood, [4]);
+        let (offset, entry) = other.match_key("f29").unwrap();
+        assert_eq!(offset, 1);
+        assert_eq!(entry.line, 3);
+        assert_eq!(other.rows(offset).next(), Some(entry));
     }
 
     #[test]

@@ -219,3 +219,6 @@ and full notation. Distinguish no file, missing section and missing initial.
 Open the page containing the match and browse in groups of 15. A GET cannot
 save a profile, edit the file or change an Item. Fatal startup errors retain
 their existing behavior. The layout examples remain fictional.
+
+For a numeric field that also appears within a heading, split at the field
+boundary. For example, the invented row `B29 29` preserves the heading `B29`.
