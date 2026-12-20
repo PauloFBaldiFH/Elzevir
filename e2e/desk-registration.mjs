@@ -9,6 +9,7 @@
 // Usage: node desk-registration.mjs <elzevir binary> [browser ...]
 import assert from "node:assert/strict";
 import { execFileSync, spawn } from "node:child_process";
+import { once } from "node:events";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -193,7 +194,10 @@ for (const name of browsers) {
     }
     console.log(`${name}: from a new installation to the first loan, nothing typed lost, and the duplicate warned`);
   } finally {
+    // The server writes its index as it stops; remove the folder after it exits.
+    const exited = server.exitCode === null && server.signalCode === null ? once(server, "exit") : null;
     server.kill();
+    await exited;
     rmSync(dir, { recursive: true, force: true });
   }
 }
