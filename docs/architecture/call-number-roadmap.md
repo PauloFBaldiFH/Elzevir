@@ -1,0 +1,280 @@
+# Call number generation and shelf management
+
+**Resume here.** This is a proposed execution plan for the catalog tool, subordinate to
+[the evolution roadmap](03-reconstruction-strategy.md), [decisions](04-decisions.md)
+and [implementation decisions](05-implementation-decisions.md). It changes no
+product behavior. [The working specification](../specs/catalog/call-number.md)
+describes what ships. Keep proposed behavior here until its slice lands.
+
+**First work item: CN-01.** Deliver a read-only table check in Catalog settings.
+Do not wait for a scan, implement all phases at once or rebuild existing profiles.
+The IDs below are units of acceptance. Split them into reviewable PRs where needed.
+A slash between IDs in a dependency list means both are required.
+
+## Baseline and boundaries
+
+Verified against main at `3a40cd9bb79b4e9313fa50e12d1e08853b73b479`, including
+[#1358](https://github.com/PauloFBaldiFH/Elzevir/pull/1358).
+All CN tasks below start **planned**. Reconcile with newer merges before coding.
+
+| Area | Already working | Where to start |
+| --- | --- | --- |
+| Table lookup | Local text, default and named sections, diagnostics, preceding normalized entry and first-row fallback within a letter | [AuthorTable](../../crates/elzevir-domain/src/call_number.rs) |
+| Profiles | Up to 32, manual or automatic by home branch and collection with library fallback. Read primary, DDC, UDC, LCC or local classification from the Work. Edition, year, volume, copy, inventory and separators | [Profile](../../crates/elzevir-app/src/call_number/profile.rs), [scope](../../crates/elzevir-app/src/call_number/scope.rs), [settings persistence](../../crates/elzevir-store/src/catalog_settings.rs) |
+| Entry | People, families, organizations, events, title, explicit contributor and local overrides. Work mark of zero to three letters. PHA printed or locally abbreviated | [Filing](../../crates/elzevir-app/src/call_number/filing.rs), [composition](../../crates/elzevir-app/src/call_number/mod.rs) |
+| Interaction | Administrator layout examples use fictional data. Actual lookup in Instance item grid, Alt+G, preview, cancel, apply to draft, fill empty draft rows, separate save | [Settings](../../crates/elzevir-web/src/catalog_settings.rs), [form](../../crates/elzevir-web-templates/templates/staff_catalog_settings.html), [Items](../../crates/elzevir-web/src/items.rs), [grid](../../crates/elzevir-web/assets/elzevir-catalog.js) |
+| Shelf | Indexed equality warning by scope, distinguishing other editions, shared agents and other Works. Copies may share a mark. No ordered neighbors or reservation of numbers | [Shelf query](../../crates/elzevir-store/src/shelf.rs) |
+| Operations | Single configured local file, read on startup, shared in [web config](../../crates/elzevir-web/src/lib.rs). Existing [archive](../../crates/elzevir/src/backup_archive.rs) and [restore](../../crates/elzevir/src/backup_cli.rs) paths | Exercise a round trip before changing ownership or storage |
+
+Keep classification, author notation, shelf order and label layout separate.
+The cataloger chooses a recorded class. Do not infer one from a subject heading.
+Preserve imported and manually edited Item values. Generating a suggestion must
+never rewrite a Work, authority, Instance or saved Item. Preserve legacy behavior
+without profiles. Keep MARC21 and UNIMARC mapping at the boundary.
+A user may accept a shared number. A warning is evidence for review.
+
+## Source inventory for a fresh session
+
+The following private inputs were available to the original contributor.
+They are **not repository dependencies**. Use synthetic fixtures in CI. Use
+library-supplied copies locally for edition checks. Keep source and redistribution
+terms with each table. Do not assume that an upload permits public distribution.
+
+| Input | Evidence and remaining work |
+| --- | --- |
+| cutter.csv | 12,330 rows, 26 initials. The Rust parser reported no skipped, repeated or out-of-order rows. Exact input lookups reproduced the numbers. This verifies round trips only. Samples agree with Cutter-Sanborn, Swanson-Swift revision (1969), supplied as tabela-1969-copia-1.pdf. Verify edition and intermediate names independently. |
+| Heloísa de Almeida Prado, PHA scan | A small transcription was exercised in Chromium. No complete verified transcription. Prefer CSV or XLSX. Otherwise extract offline, retain page references, review both sides of shared-number rows and every uncertain reading before activation. |
+| C. A. Cutter original | ICO-05 three-figure PDF exceeded the previous upload limit. Obtain smaller parts or structured data. Obtain two-figure source separately. Neither is established by the Sanborn sample. |
+| G063.pdf | Library of Congress Classification and Shelflisting Manual G 63, July 2013. Check current guidance, schedule-specific instructions and local shelf evidence. |
+| Luis F. Málaga, Fénix 5 (1947) | Article and tables supplied in 301-Texto del artículo-364-1-10-20201010.pdf. OCR needs review. Verify alphabet, cases and filing independently. |
+
+Original CSV SHA-256 for identifying the same private sample:
+`c8519cd8423a90fa8787a5ee76a042ea8a27222712cd51bb90745a356cdc13c0`.
+If a source is missing, mark only that edition unverified. Never fabricate
+rows, silently substitute another edition or claim full coverage from a sample.
+
+## 1. Make table administration usable without a shell
+
+**CN-01 · Read-only inspection.** Start in the existing Catalog settings screen,
+under its administrator permission. Show active table IDs, counts and diagnostics
+by source line, linked profiles and a search box. Retain bounded parse diagnostics
+at load time if currently discarded. Offer a real lookup with normalized key,
+matched row, fallback reason and resulting notation. Keep fictional layout examples
+clearly separate. No upload, writes, new schema or restart mechanism in this slice.
+
+Acceptance fixture, invented for automated tests:
+
+```text
+Ab 101
+Ad 109
+@table junior
+Ab 202
+Ad 209
+```
+
+- Exact Ad, intermediate Ac and before-first Aa produce A109, A101 and A101
+  in the default table with no mark. Ac in junior gives A202. Z has no match.
+- Show a missing section separately from a missing initial. Exercise no file,
+  duplicate normalized key, malformed row and decreasing decimal number.
+  Compare against current startup behavior before changing error handling.
+- Exercise keyboard navigation and direct unauthorized access. Visiting, looking
+  up and canceling leave profile revisions, file contents and Item values intact.
+  Cover both locales. Keep large tables paginated and out of the HTML payload.
+
+**CN-02 · Import preview, after CN-01.** Support TXT, CSV and TSV, then XLSX
+in a separately testable increment. Reuse existing bounded readers where suitable.
+Select sheet, header, encoding, delimiter, heading and number columns, including
+paired headings. Preserve raw line numbers, quoted commas and leading zeroes.
+Flag numeric cells that lost formatting. Bound bytes, expanded workbook size,
+rows, columns and processing time. Never evaluate formulas or follow external links.
+Show accepted, rejected, repeated and ambiguous rows and an exportable report.
+Prove cancel leaves the active version unchanged. Compare parsed rows to
+independently decoded input, including malformed quotes and duplicate conflicts.
+
+**CN-03 · Version and activate, after CN-02.** First document the storage decision
+and compatibility with existing file-backed installations. Define a single source of
+truth per table, stable ID, immutable versions, source, edition, digest, actor and
+activation time. Show a diff and impacted profiles. Require administrator permission,
+CSRF and expected revision. Reject unresolved conflicting keys and empty sections.
+Stage and validate completely before activation. Keep the last valid version on
+failure. Prevent removal of referenced versions. Support explicit rollback.
+
+**CN-04 · Live use and recovery, after CN-03.** Resolve one version snapshot for
+the whole batch across legacy, settings and grid paths. Detect stale previews on
+apply. Switch atomically without server restart. No automatic renumbering. Test
+two administrators racing, a reader during activation, interrupted activation,
+restart and rollback. Restore into a clean library through CLI and operations
+panel where supported. Compare digests, active versions, profile links and
+example outputs. Include a legacy archive. Ship activation only with a working
+recovery path. Keep incomplete admin actions inaccessible.
+
+## 2. Distinguish notation systems
+
+**CN-05 · Verified table profiles, after CN-01.** Bind explicit system and edition
+metadata to local tables. Keep generic tables available. Test Sanborn and PHA
+separately against independently checked examples at boundaries and between rows.
+Keep the local PHA option A848d → A84d, A72d → A72d, A7 → A7, 007 → 00.
+Apply it after lookup only. Never shorten a Cutter to imitate another scheme.
+Warn on incompatible choices without silently changing old profiles.
+
+**CN-06 · Original Cutter and Málaga, after CN-05.** Separate acceptance sets
+for original two-figure, original three-figure and Málaga. Record printed
+instructions, exceptions, edition, page and expected result for each. Test names
+with initials, accents and exceptional prefixes. Use a distinct filing strategy
+when the generic predecessor rule fails. Enable each verified method independently.
+
+**CN-07 · LC Cutter, after CN-05 and CN-12 for shelf-aware expansion.** Selecting
+LCC today only reads a class. Implement G 63 provisional suggestions separately.
+Test initial groups, numerals, expansion, existing Cutters and instructions that
+override the general table. Distinguish a class Cutter from the book number.
+Respect imported values and punctuation. Compare neighboring entries and defer
+to human review when the schedule or available interval is ambiguous.
+
+## 3. Cataloging policy and exceptions
+
+**CN-08 · Entry and title decisions, after CN-01.** Make the reason for each
+choice visible, including language, nonfiling characters where available, article
+removal and fallback. Cover multiple creators, homonyms, pseudonyms, compound
+surnames, particles, families, subordinate bodies, conferences, anonymous works,
+preferred titles and titles beginning with digits. Respect recorded scripts and
+explicit transliteration. Ask for a filing form when none is reliable.
+Test the same name in different roles and ensure a title entry gets no second mark.
+
+**CN-09 · Collection rules, after CN-08.** Add optional policies for biographies
+(subject versus creator), translations, adaptations, collected works, anthologies,
+children's collections, reference and local subdivisions. Model each rule with
+its source, conditions, priority and explanation. Keep defaults stable. Test two
+branches with opposing policies, an unavailable subject agent and overlapping
+rules. Never infer an identity from a shared label.
+
+**CN-10 · Physical parts, after CN-08.** Distinguish edition, publication year,
+part, volume, serial issue, chronology, supplement, copy and accession number.
+Define which values are persisted or entered for one preview. Support Roman
+numerals, ranges and literal designations without guessing. Verify first-copy
+suppression, a multivolume set and a bound serial. Missing parts leave no dangling
+prefixes. Keep historical layout strings readable.
+
+## 4. Make the shelf useful during decisions
+
+**CN-11 · Order contract, after CN-01.** Collect librarian-approved ordering
+examples per scheme. Define typed sort components separately from display text,
+retaining punctuation, zeroes and a stable tie-breaker. Include DDC decimals,
+UDC compound signs, LC class integers and decimal Cutters, local prefixes,
+volumes 2 and 10, copies and unparseable legacy marks. Document which schemes
+support ordering. Keep equality warnings available for unsupported orders.
+Prove comparator transitivity and stable ordering across rebuilds.
+
+**CN-12 · Neighbors, after CN-11.** Build an indexed, versioned ordering path
+with bounded backfill and invalidation on edits, transfers and withdrawals.
+Show the preceding and following Items in the selected shelf scope with the
+candidate highlighted. Exclude the Item being edited. Check branch isolation,
+first and last positions, ties, empty shelves and index rebuilds. Compare
+query plans and measured latency with a full reference ordering on test data.
+
+**CN-13 · Resolve collisions, after CN-08 / CN-12.** Offer explained alternatives
+using another edition's established notation, a longer title mark, year, volume
+or an allowed expansion. Show affected neighbors and rerun the check after
+manual adjustment and before commit when stale. Test simultaneous catalogers,
+legitimate shared copies and homonyms. Preserve the ability to confirm a shared
+mark. Do not invent a suffix or guarantee exclusive allocation.
+
+## 5. Profiles and labels
+
+**CN-14 · Visual builder, after CN-01.** Round-trip existing layouts through
+ordered components, literal prefixes, conditional display and separators.
+Provide keyboard move controls, an advanced text mode and editable starter
+profiles for school, public, academic, special and personal collections.
+Preview a selected record with its actual table and distinguish missing data
+from omitted parts. Verify opening and saving unchanged preserves output.
+Expose additional CN-09 and CN-10 components when available.
+
+**CN-15 · Spine preview, after CN-14.** Reuse the [label design and printing
+path](../specs/catalog/labels.md). Let a label arrange components across lines
+independently of the stored shelf mark. Check long classes, narrow stock, accents,
+missing parts, clipping and PDF output. Confirm the same Item in the grid,
+catalog, public display and printed label. Test a physical label with a librarian.
+
+## 6. Maintain an existing collection safely
+
+**CN-16 · Read-only audit, after CN-04 / CN-13.** Reuse [Item batch selection](../specs/catalog/item-batches.md).
+Filter by branch, collection, scheme and data quality. Compare saved and proposed
+values with the exact profile and table version. Identify missing, shared,
+uninterpretable and manually protected numbers. Treat unknown provenance as
+requiring review. Support empty-only and explicit selection, export and cancel.
+Verify counts, restricted branches and a mixed collection with legitimate exceptions.
+
+**CN-17 · Apply and recover, after CN-16.** Require a separate authorized
+confirmation tied to the reviewed selection, expected Item revisions and policy
+snapshot. Use bounded, resumable, idempotent batches with audit history.
+Skip or stop on stale data with an explicit report. Reversal restores only
+values still owned by the run. Prove recovery after interruption and a later
+manual edit. No blind overwrite or silent partial success.
+
+**CN-18 · Reprint and reconcile, after CN-15 / CN-17.** Queue only changed Items
+for label review. Track printed, deferred and reversed changes. Reconcile catalog,
+search, inventory order and print selections after apply and reversal. Exercise
+a failed print and retry without changing any number twice.
+
+## 7. Release evidence and handoff
+
+**CN-19 · Validation throughout, final review after CN-01 through CN-18.**
+Maintain a matrix per supported system, edition and locale. Record fixture,
+source page or local policy, expected and actual result, commit and reviewer.
+Separate parser checks, independent bibliographic examples, browser journeys
+and human validation. Use Koha only for comparable behavior, such as the
+relevant builders and label paths. Record the command and missing evidence
+if an oracle is offline. Keep unsupported methods out of readiness claims.
+
+Run small and large synthetic catalogs under concurrent preview, update and
+circulation. Record dataset, hardware, cold and warm runs, p50/p95, memory,
+write waits and query plans. Agree on release thresholds using measurements.
+Rehearse setup, cataloging, exception handling, label printing, batch reversal
+and restore with catalogers. Publish administrator and operator instructions
+in the project's documentation conventions and localized in-product help.
+
+### Delivery sequence
+
+1. **First usable increment** — CN-01, CN-02, CN-03 and CN-04. CN-05 and
+   CN-11 can start after CN-01. Coordinate shared files before parallel work.
+2. **Catalog pilot** — CN-05, CN-08 to CN-15. Run CN-06 by available edition
+   and CN-07 alongside shelf work. Record pending sources explicitly.
+3. **Collection maintenance** — CN-16 to CN-18. Close CN-19 only with evidence
+   for all claimed methods. Review each deferred method separately with the owner.
+
+### Session restart
+
+Read [agent instructions](../../AGENTS.md), [architecture](../ARCHITECTURE_VISION.md)
+and [catalog interaction](../UI_BIBFRAME_INTERACTION_SPEC.md). Inspect the
+latest main and open PRs before selecting the first unresolved dependency.
+Respect approved decisions and meaningful parallel work. Keep the cataloging
+cards, connecting lines, staff bar and reader card intact.
+
+```sh
+git fetch origin main
+git rev-parse origin/main
+git log -10 --oneline origin/main -- docs/specs/catalog/call-number.md crates/elzevir-app/src/call_number
+gh pr list --state open --limit 100
+python3 -I tools/pr-integration.py overlaps crates/elzevir-domain/src/call_number.rs crates/elzevir-web/src/catalog_settings.rs docs/specs/catalog/call-number.md
+```
+
+Update the relevant specification with the slice. Include permissions, branch
+scope, audit, failure behavior, accessibility, pt-BR and English whenever applicable.
+Run at least the relevant checks below plus affected store, browser, backup,
+migration and printing tests. These commands are a starting point, not evidence
+that later tasks pass.
+
+```sh
+cargo test -p elzevir-domain --lib call_number
+cargo test -p elzevir-app --lib call_number
+cargo test -p elzevir --test catalog_settings_page
+cargo fmt --all -- --check
+cargo xtask ci
+```
+
+Carry a short progress entry in each implementation PR and update this plan's
+status for accepted tasks. Keep temporary branch handoffs separate. A draft PR
+is work in review. Confirm the merge and evidence before claiming completion.
+
+| ID and state | Base and branch | PR and paths | Checks actually run | Missing proof or decision | Next exact action |
+| --- | --- | --- | --- | --- | --- |
+| CN-01 planned | Baseline above | No implementation PR yet | See baseline only | Determine how parse diagnostics reach settings | Trace AuthorTable::parse to the settings handler, add fixture and permission tests |
