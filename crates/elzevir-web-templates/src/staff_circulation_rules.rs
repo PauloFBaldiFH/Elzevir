@@ -83,6 +83,9 @@ pub struct RuleRow {
     pub blank: bool,
     /// Whether an empty value may be kept.
     pub can_be_blank: bool,
+    /// Whether the value is stored but not applied in this version
+    /// (docs/specs/circulation/rules.md, item 17).
+    pub stored_only: bool,
     /// Why this scope cannot set it, as shown; `None` when it can.
     pub not_scoped: Option<String>,
     /// The value that applies here, as shown.

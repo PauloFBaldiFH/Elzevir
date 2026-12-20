@@ -1,26 +1,32 @@
-# Handoff: lane 4 of evolution wave 1 (W1-20, W1-4, W1-3, W1-16)
+# Handoff: lane 4 of evolution wave 1 (W1-4 now; then W1-3, W1-16)
 
-Branch `claude/project-thread-4eg3c8`, restarted from `main` after #1290 (W1-20 PR 1) merged.
-One draft PR at a time; Paulo marks ready and merges.
+Branch `claude/project-thread-4eg3c8`, restarted from `main` after #1298 (W1-20) merged.
+This file also replaced the W1-20 one that #1298 left on `main`; delete it before presenting.
 
 ## Goal
 
-W1-20 PR 2: the staff patron search says the true total, pages in the address (`pagina`),
-and is walked with the arrow keys. Done when a web test shows 120 matches say 120 and the
-51st is reachable, checks pass. Then W1-4, W1-3, W1-16 (prompt:
-`/mnt/project-files/elzevir-raias/raia-4-balcao-e-leitores.md`).
+W1-4: the rules screen shows 45 kinds (38 that decide or annotate, 7 marked "Stored, no effect
+yet"), hides 12, refuses an edit of a hidden kind posted by hand, keeps every migrated value.
+A new kind without a declared effect must fail (exhaustive `match`). Exit class N2.
 
 ## Done
 
-- Spec item 10; `PatronDesk::search_page` + `PatronPage`; store paging and count; web `pagina`, status line, previous/next; arrows in `elzevir-staff.js`; tests `patron_search_pages.rs`, store `a_search_pages_by_fifty_and_counts_every_match`, e2e `patron-search-keys.mjs` (passes in Chromium here; Firefox only in CI).
+- Counts checked on main: 57 kinds; Pass 2 probe `p2_rule_kinds_without_effect` still passes
+  (run as a temporary copy of `crates/elzevir-store/tests/checkout.rs` plus the probe).
+- Spec `docs/specs/circulation/rules.md` items 16 to 19 and the table.
+- `rule_effect` (domain), `refuse_hidden` + `CirculationRefusal::HiddenRule` (app, checked in the
+  store's `SetRules` dispatch), screen filter and mark, Fluent `rules-error-hidden`,
+  `rules-stored-mark`, `rules-stored-hint`; tests in domain, store `circulation_rules.rs`, web
+  `crates/elzevir/tests/circulation_rules.rs`.
 
 ## Next
 
-1. Full checks, release measurement of the count's cost, PR description, remove this file.
+1. Full checks, PR description (ten questions), delete this file, then open the PR.
 
 ## Decisions
 
-- No migration. Count runs only when the first page is full or a later page is asked.
+- The effect lives in the domain as an exhaustive `match` (Pass 3, S-CAU-02), not in a data
+  file; W1-8a may generate it later.
 
 ## Dead ends
 
@@ -30,6 +36,7 @@ and is walked with the arrow keys. Done when a web test shows 120 matches say 12
 
 ```sh
 export CARGO_PROFILE_DEV_DEBUG=0 CARGO_INCREMENTAL=0
-cargo nextest run -p elzevir --test patron_search_pages
-cargo nextest run -p elzevir-store --test patrons
+cargo nextest run -p elzevir-domain circulation_rules
+cargo nextest run -p elzevir --test circulation_rules
+cargo nextest run -p elzevir-store --test circulation_rules
 ```
