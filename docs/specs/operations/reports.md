@@ -1090,6 +1090,16 @@ report ID and revision separately so that saving after browsing still creates
 a new report or updates the open one.
 Operator SQL and preview downloads use the sample.
 
+In the interactive editor, label the displayed output as belonging to the
+previous run when the method, active draft, parameter, dates or fund inputs
+change. Keep the output readable. Disable **Next page** while those inputs
+differ. Restore the continuation when the original inputs return, including
+through undo. Running **Browse full inventory** again starts at the beginning.
+The choice of operator, report title, inactive SQL draft and CSV settings
+do not change the displayed block results. Carry the current title, SQL
+draft and CSV choices forward on continuation. Keep the original cursor,
+report identity and revision. Editing alone never runs or saves a report.
+
 **Count all matching items** returns the exact number of inventory items that
 match the current blocks and parameter, including matches beyond the preview
 sample. The count uses one snapshot from the start of the collection and
