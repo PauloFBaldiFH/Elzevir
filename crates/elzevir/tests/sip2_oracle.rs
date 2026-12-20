@@ -31,7 +31,6 @@ use elzevir_app::circulation_rules::CirculationCommand;
 use elzevir_app::commands::{StaffCommand, WriteCommand, WriteOutput};
 use elzevir_app::patrons::{PatronCommand, PatronFields, PatronOutput, ReadingHistory};
 use elzevir_app::staff::{Permission, hash_password};
-use elzevir_domain::account::DebtSettings;
 use elzevir_sip2::{Desk, Encoding, Terminal, Terminator, checksum, serve, verify_checksum};
 use jiff::Zoned;
 use jiff::civil::date;
@@ -272,7 +271,7 @@ fn every_recorded_message_is_answered_as_koha_answered_it() {
         accounts: Arc::clone(&store) as _,
         loans: Arc::clone(&store) as _,
         self_check: Arc::clone(&store) as _,
-        debt: DebtSettings::default(),
+        policy: Arc::clone(&store) as _,
         renewal_base: elzevir_domain::circulation::RenewalBase::DueDate,
         record_local_use: false,
         currency: Some("REA".to_owned()),

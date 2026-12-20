@@ -73,6 +73,7 @@ pub enum SuspensionsCalendar {
 
 /// The library's settings for suspensions, with Koha's defaults.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct SuspensionSettings {
     /// `SuspensionsCalendar`.
     pub calendar: SuspensionsCalendar,
@@ -83,13 +84,12 @@ pub struct SuspensionSettings {
     pub cumulative: bool,
 }
 
+/// The Koha defaults, for unit tests; operations take theirs from
+/// [`crate::policy::CirculationPolicy`].
+#[cfg(test)]
 impl Default for SuspensionSettings {
     fn default() -> Self {
-        Self {
-            calendar: SuspensionsCalendar::NoSuspensionsWhenClosed,
-            fines_calendar: FinesCalendar::NoFinesWhenClosed,
-            cumulative: false,
-        }
+        crate::policy::CirculationPolicy::koha_defaults().suspension()
     }
 }
 

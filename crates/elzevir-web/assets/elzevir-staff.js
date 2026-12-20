@@ -1101,3 +1101,31 @@ document.addEventListener("input", (event) => {
   const form = event.target.closest?.(".call-profile");
   if (form) form.querySelector("output").textContent = "";
 });
+
+// Other settings on the page can have unsaved edits.
+document.addEventListener("submit", async (event) => {
+  const form = event.target;
+  if (!(form instanceof HTMLFormElement)) return;
+  const panel = form.closest("#author-table");
+  if (!panel) return;
+  event.preventDefault();
+  if (panel.hasAttribute("aria-busy")) return;
+  const query = new URLSearchParams(new FormData(form));
+  if (event.submitter?.name) query.set(event.submitter.name, event.submitter.value);
+  const url = new URL(form.action);
+  url.search = query;
+  panel.setAttribute("aria-busy", "true");
+  try {
+    const response = await fetch(url, { redirect: "error" });
+    if (!response.ok) throw new Error();
+    const page = new DOMParser().parseFromString(await response.text(), "text/html");
+    const next = page.getElementById("author-table");
+    if (!next) throw new Error();
+    panel.replaceWith(next);
+    next.querySelector(".inspection-results").focus();
+  } catch {
+    panel.querySelector('[role="alert"]').hidden = false;
+  } finally {
+    panel.removeAttribute("aria-busy");
+  }
+});

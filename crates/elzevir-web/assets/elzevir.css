@@ -1194,6 +1194,9 @@ dl.card-summary .summary-chips .chip-qualifier { color: inherit; opacity: 0.75; 
 .record-form .new-mark { font-size: 0.7rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: var(--elzevir-color-out-text); background: var(--elzevir-color-out-bg); border-radius: 999px; padding: 1px 7px; white-space: nowrap; }
 .card[data-level] { cursor: pointer; }
 .card[data-level]:focus-visible { outline: 3px solid var(--work-accent); outline-offset: 2px; }
+.item-pill[data-level]:focus-visible { outline: 3px solid var(--work-accent); outline-offset: 2px; }
+.choosing-source { outline: 2px dashed var(--work-accent); outline-offset: 2px; }
+.keys-status { margin: 0.25rem 0; padding: 0.35rem 0.6rem; border-left: 3px solid var(--work-accent); }
 .card.focused { border-color: var(--pill-text); box-shadow: 0 26px 52px -12px rgba(15, 23, 42, 0.24), 0 0 0 2.5px color-mix(in srgb, var(--pill-text) 32%, transparent); }
 .dimmed { opacity: 0.35; }
 /* A lit chain (listagem.md, item 45j): at once, with no transition. */
@@ -2045,6 +2048,9 @@ main:has(.report-studio), main:has(.ready-reports) {max-width:80rem}
 .moving-item .family-grid[data-lit] .card-work.drop-ready { opacity: 1; }
 .moving-item .card-work.drop-ready { outline: 2px dashed var(--work-accent); outline-offset: 3px; }
 .moving-item .card-work.drop-over { outline-style: solid; box-shadow: 0 0 0 6px var(--work-pill), var(--shadow-card); }
+.moving-item .family-grid[data-lit] .card-auth.drop-ready { opacity: 1; }
+.moving-item .card-auth.drop-ready { outline: 2px dashed var(--work-accent); outline-offset: 3px; }
+.moving-item .card-auth.drop-over { outline-style: solid; }
 .card-instance > .card-top[draggable="true"] { cursor: grab; }
 .card-instance > .card-top[draggable="true"]:active { cursor: grabbing; }
 .work-empty { margin: 8px 0 6px; font-size: 0.82rem; }
@@ -3408,3 +3414,12 @@ main:has(.suggestion-worklist) { max-width: 72rem; }
   .issue-table tbody th { padding-right: 2rem; }
   .issue-generate-fields { grid-template-columns: 1fr; }
 }
+
+/* Installed author tables in Catalog settings. */
+.inspect-search { display: flex; flex-wrap: wrap; gap: 12px; align-items: end; }
+.inspect-search label { display: grid; gap: 4px; min-width: 0; flex: 1 1 14rem; }
+.inspect-search :is(input,select) { min-width: 0; padding: 6px; font: inherit; color: var(--text-main); background: var(--card-bg); border: 1px solid var(--card-border); border-radius: 6px; }
+.inspection-results { overflow-wrap: anywhere; margin-block: 1rem; }
+.inspection-results table { width: 100%; border-collapse: collapse; margin-block: 1rem; }
+.inspection-results :is(th,td) { padding: 5px; text-align: start; border-bottom: 1px solid var(--card-border); }
+.inspection-results caption { font-weight: 600; }

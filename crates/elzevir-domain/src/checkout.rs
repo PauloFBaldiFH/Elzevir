@@ -326,6 +326,7 @@ pub enum LostItemCheckout {
 
 /// The library's settings for checkouts, with Koha's defaults.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct CheckoutSettings {
     /// `AllowTooManyOverride` (Koha: on).
     pub allow_too_many_override: bool,
@@ -339,15 +340,12 @@ pub struct CheckoutSettings {
     pub debt: DebtSettings,
 }
 
+/// The Koha defaults, for unit tests; operations take theirs from
+/// [`crate::policy::CirculationPolicy`].
+#[cfg(test)]
 impl Default for CheckoutSettings {
     fn default() -> Self {
-        Self {
-            allow_too_many_override: true,
-            allow_not_for_loan_override: false,
-            lost_item: LostItemCheckout::Alert,
-            auto_return_checked_out: false,
-            debt: DebtSettings::default(),
-        }
+        crate::policy::CirculationPolicy::koha_defaults().checkout()
     }
 }
 

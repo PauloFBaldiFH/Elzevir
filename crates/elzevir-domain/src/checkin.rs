@@ -55,6 +55,7 @@ pub struct OpenTransfer {
 
 /// The library's settings for checkins, with Koha's defaults.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct CheckinSettings {
     /// `BlockReturnOfWithdrawnItems` (Koha: on).
     pub block_withdrawn: bool,
@@ -65,13 +66,12 @@ pub struct CheckinSettings {
     pub automatic_return: bool,
 }
 
+/// The Koha defaults, for unit tests; operations take theirs from
+/// [`crate::policy::CirculationPolicy`].
+#[cfg(test)]
 impl Default for CheckinSettings {
     fn default() -> Self {
-        Self {
-            block_withdrawn: true,
-            block_lost: false,
-            automatic_return: true,
-        }
+        crate::policy::CirculationPolicy::koha_defaults().checkin()
     }
 }
 

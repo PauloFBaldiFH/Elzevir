@@ -376,8 +376,13 @@ pub(crate) fn queue_overdue_notices(connection: &Connection, at: &Zoned) -> Appl
         ));
     }
     let rules = read_rules(connection).map_err(storage)?;
-    let (due, patrons) =
-        due_today(connection, &rules, today, NoticeSettings::default()).map_err(storage)?;
+    let (due, patrons) = due_today(
+        connection,
+        &rules,
+        today,
+        crate::policy::circulation_policy().notice(),
+    )
+    .map_err(storage)?;
     for ((patron, branch, level), items) in &due {
         let Some((category, email)) = patrons.get(patron) else {
             continue;

@@ -8,15 +8,14 @@ use elzevir_app::loans::{CheckedIn, CheckinRefusal, CheckinRequest, checked_barc
 use elzevir_domain::account::OverdueStatus;
 use elzevir_domain::catalog::{BranchId, ItemId, Money, PolicyId};
 use elzevir_domain::checkin::{
-    CheckinFacts, CheckinRefusal as DomainRefusal, CheckinSettings, Destination, LoanOutcome,
-    LostOutcome, OpenTransfer, ReturnPolicy, TransferReason, checkin as decide, return_branch,
+    CheckinFacts, CheckinRefusal as DomainRefusal, Destination, LoanOutcome, LostOutcome,
+    OpenTransfer, ReturnPolicy, TransferReason, checkin as decide, return_branch,
 };
 use elzevir_domain::circulation_rules::CirculationRule;
 use elzevir_domain::circulation_rules::{RuleScopeKey, effective_rule};
-use elzevir_domain::fine::FineSettings;
 use elzevir_domain::hold::HoldItem;
 use elzevir_domain::patron::PatronId;
-use elzevir_domain::suspension::{LateReturn, SuspensionSettings, suspension_until};
+use elzevir_domain::suspension::{LateReturn, suspension_until};
 use jiff::Zoned;
 use jiff::civil::Date;
 use rusqlite::{Connection, OptionalExtension, params};
@@ -178,7 +177,7 @@ fn suspend_late(
         calendar: &calendar,
         suspended_until: current,
     };
-    match suspension_until(&late, &SuspensionSettings::default()) {
+    match suspension_until(&late, &crate::policy::circulation_policy().suspension()) {
         Some(until) => suspend(connection, loan.patron, until, &request.at.to_string()).map(Some),
         None => Ok(None),
     }
@@ -196,7 +195,7 @@ fn fine_late(
     request: &CheckinRequest,
 ) -> rusqlite::Result<Option<Money>> {
     let mut fine = None;
-    if FineSettings::default().on_return && item.lost == 0 {
+    if crate::policy::circulation_policy().fine().on_return && item.lost == 0 {
         let late = LateLoan {
             loan: loan.id,
             patron: loan.patron,
@@ -327,7 +326,8 @@ pub(crate) fn checkin(connection: &Connection, request: &CheckinRequest) -> Appl
         return_blocked,
         at: request.at.clone(),
     };
-    let done = decide(&facts, &CheckinSettings::default()).map_err(domain_refused)?;
+    let done =
+        decide(&facts, &crate::policy::circulation_policy().checkin()).map_err(domain_refused)?;
     let mut patron = None;
     let mut suspended_until = None;
     let mut fine = None;

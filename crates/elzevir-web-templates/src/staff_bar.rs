@@ -32,6 +32,8 @@ pub struct StaffBar<'a> {
     pub lists: bool,
     /// The keyboard help: the keys this operator may use, scopes first (§22 item 6).
     pub keys: Vec<BarKey>,
+    /// The keys of the screen the header is drawn on, under the header's own (§13).
+    pub screen_keys: Vec<BarKey>,
 }
 
 /// A hub page, drawn from the registry of staff screens (interface §22 item 19).
