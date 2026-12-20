@@ -841,3 +841,7 @@ With automatic selection enabled, show the resolved profile for each draft row i
 Generated call numbers show advisory conflicts per draft row. Keep the row editable and offer the same apply and cancel actions even when sharing a number is intentional.
 
 In the call number preview, keep optional filing adjustments collapsed. Show the chosen entry separately from the table row. Changing an adjustment cancels the pending preview. Only the resulting call number enters the Item draft.
+
+For an XLSX author table, let administrators choose the sheet by position
+and confirm its name in the result. Explain numeric formatting loss and
+formula refusal. Cancel clears the comparison without installing anything.

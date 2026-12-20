@@ -244,3 +244,14 @@ mapping or quote stops comparison. Compare first occurrences only, including
 when reporting keys absent from a partial file. Return at most ten sample
 entries and 1,000 issue references, with 20 shown on screen. Two concurrent
 checks can run, with a ten-second processing budget checked between rows.
+
+## 11. Spreadsheet preview (CN-02b)
+
+Accept XLSX by one-based sheet position in workbook order. Report the selected
+name and sheet count. Use the same mapping and comparison as CSV. Skip the
+first populated row for a header and preserve worksheet row numbers across
+gaps. Preserve text digits exactly. Warn on numeric notation cells because
+display formatting can hide lost leading zeroes. Refuse cell formulas anywhere
+in the workbook, even with cached values. Never follow links. Apply the import
+archive and XML checks with a 32 MiB expanded limit and the preview limits on
+the selected sheet. This stricter policy leaves migration imports unchanged.
