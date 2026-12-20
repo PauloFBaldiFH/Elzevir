@@ -724,6 +724,10 @@ koha-switch-left-unknown-item-type = Não trazida: o Elzevir não tem política 
 rules-error-unknown-branch = Essa unidade não existe mais.
 rules-error-unknown-category = Essa categoria de leitor não existe mais.
 rules-error-unknown-policy = Essa política de circulação não existe mais.
+# Escolhas de política (ADR 0021): o registro data/elzevir/policy-choices.json cita estas.
+choice-group-loans-and-due-dates = Empréstimo e prazo
+choice-return-before-expiry = O vencimento deve parar no fim da validade da inscrição do leitor?
+choice-return-before-expiry-search = vencimento, prazo, validade, inscrição, fim da inscrição, matrícula, ReturnBeforeExpiry
 notices-error-levels = Cada nível de aviso aparece uma vez só, depois de pelo menos um dia e depois do nível anterior.
 notices-title = Avisos
 notices-intro = Os avisos de atraso saem uma vez por dia, no dia em que o empréstimo tem exatamente os dias de atraso do nível. Uma unidade sem regra própria usa as regras de qualquer unidade.

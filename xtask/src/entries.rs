@@ -21,7 +21,7 @@ use crate::screens;
 const WEB_SOURCES: &str = "crates/elzevir-web/src";
 
 /// The Fluent files whose keys the registry names, English first.
-const FLUENT: [&str; 2] = [
+pub(crate) const FLUENT: [&str; 2] = [
     "crates/elzevir-web-templates/locales/en/main.ftl",
     "crates/elzevir-web-templates/locales/pt-BR/main.ftl",
 ];
@@ -122,7 +122,7 @@ fn instantiates(route: &str, address: &str) -> bool {
 }
 
 /// The message identifiers of a Fluent file.
-fn fluent_keys(source: &str) -> BTreeSet<&str> {
+pub(crate) fn fluent_keys(source: &str) -> BTreeSet<&str> {
     source
         .lines()
         .filter_map(|line| line.split_once(" ="))
