@@ -127,6 +127,23 @@ hub-print = Impressão
 hub-records-and-policy = Cadastros e política
 hub-to-administration = Mais cadastros e política na Administração
 hub-others = Outros módulos
+hub-pending = Pendências
+hub-pending-holds-to-pull = { $count ->
+    [one] 1 título com reservas a separar
+   *[other] { $count } títulos com reservas a separar
+}
+hub-pending-waiting-holds = { $count ->
+    [one] 1 reserva aguardando retirada
+   *[other] { $count } reservas aguardando retirada
+}
+hub-pending-notices-to-print = { $count ->
+    [one] 1 aviso para imprimir
+   *[other] { $count } avisos para imprimir
+}
+hub-pending-detail-requests = { $count ->
+    [one] 1 pedido de alteração de dados
+   *[other] { $count } pedidos de alteração de dados
+}
 tool-import = Importar registros
 tool-holds-to-pull = Reservas a separar
 tool-holds-waiting = Reservas aguardando retirada
@@ -2113,6 +2130,7 @@ trail-staff-set-active = { $state ->
 }
 trail-staff-report-branch-granted = { $login } passa a ver os relatórios de empréstimos de { $branch }
 trail-staff-report-branch-revoked = { $login } deixa de ver os relatórios de empréstimos de { $branch }
+trail-reports-favorite = Favorito de relatório atualizado
 trail-reports-save = Relatório salvo
 trail-catalog-create-branch = Unidade cadastrada: { $name }
 trail-catalog-create-policy = Política de circulação cadastrada: { $name }
@@ -3514,6 +3532,10 @@ studio-name = Nome do relatório
 studio-save = Salvar como privado
 studio-revision = Revisão
 studio-new = Novo relatório / Meus relatórios
+studio-favorites-only = Somente favoritos
+studio-favorite = Adicionar aos favoritos
+studio-unfavorite = Remover dos favoritos
+studio-favorite-error = Não foi possível atualizar os favoritos. Tente novamente.
 studio-mine = Meus relatórios
 studio-save-refused = Não foi possível salvar. Confira o título, o SQL e os limites da definição. Se outra revisão foi salva, reabra o relatório antes de editar.
 studio-to-sql = Substituir rascunho SQL por estes blocos

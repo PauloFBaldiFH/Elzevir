@@ -134,6 +134,23 @@ hub-print = Print
 hub-records-and-policy = Records and policy
 hub-to-administration = More records and policy under Administration
 hub-others = Other hubs
+hub-pending = Pending
+hub-pending-holds-to-pull = { $count ->
+    [one] 1 title with holds to pull
+   *[other] { $count } titles with holds to pull
+}
+hub-pending-waiting-holds = { $count ->
+    [one] 1 hold waiting for pickup
+   *[other] { $count } holds waiting for pickup
+}
+hub-pending-notices-to-print = { $count ->
+    [one] 1 notice to print
+   *[other] { $count } notices to print
+}
+hub-pending-detail-requests = { $count ->
+    [one] 1 request to change details
+   *[other] { $count } requests to change details
+}
 tool-import = Import records
 tool-holds-to-pull = Holds to pull
 tool-holds-waiting = Holds waiting for pickup
@@ -3172,6 +3189,7 @@ trail-staff-set-active = { $state ->
 }
 trail-staff-report-branch-granted = { $login } now sees the loan reports of { $branch }
 trail-staff-report-branch-revoked = { $login } no longer sees the loan reports of { $branch }
+trail-reports-favorite = Report favorite updated
 trail-reports-save = Report saved
 trail-catalog-create-branch = Branch added: { $name }
 trail-catalog-create-policy = Circulation policy added: { $name }
@@ -4529,6 +4547,10 @@ studio-name = Report name
 studio-save = Save privately
 studio-revision = Revision
 studio-new = New report / My reports
+studio-favorites-only = Favorites only
+studio-favorite = Add to favorites
+studio-unfavorite = Remove from favorites
+studio-favorite-error = Could not update favorites. Please try again.
 studio-mine = My reports
 studio-save-refused = Save refused. Check the title, SQL or definition limits. If another revision was saved, reopen it before editing.
 studio-to-sql = Replace SQL draft with these blocks

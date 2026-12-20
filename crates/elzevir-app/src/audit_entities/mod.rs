@@ -323,7 +323,7 @@ pub fn touched(command: &WriteCommand, output: &WriteOutput) -> Touched {
                 .id(E::Instance, family.instance.0)
                 .or(Untouched::Bulk)
         }
-        WriteCommand::SaveReport(staff, _) => one(E::StaffAccount, staff.0),
+        WriteCommand::SaveReport(staff, _) | WriteCommand::SetReportFavorite { owner: staff, .. } => one(E::StaffAccount, staff.0),
         WriteCommand::ImportAuthorities(_)
         | WriteCommand::MigrateKohaAuthorities(_)
         | WriteCommand::MigrateKohaList(_)

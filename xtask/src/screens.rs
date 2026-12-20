@@ -125,6 +125,14 @@ pub(crate) struct ScreenKey {
     pub(crate) access: String,
 }
 
+/// A line of a hub page's "Pending" section (§22 item 19): a work list and the count of a
+/// domain's reading port that gives its size. Hub and access come from the list's screen.
+pub(crate) struct Pending {
+    pub(crate) screen: usize,
+    pub(crate) text: String,
+    pub(crate) count: String,
+}
+
 /// The whole registry.
 pub(crate) struct Registry {
     pub(crate) screens: Vec<Screen>,
@@ -136,6 +144,7 @@ pub(crate) struct Registry {
     pub(crate) keys: Vec<Key>,
     pub(crate) hubs: Vec<Hub>,
     pub(crate) screen_keys: Vec<ScreenKey>,
+    pub(crate) pending: Vec<Pending>,
 }
 
 impl Registry {
@@ -159,6 +168,7 @@ impl Registry {
             .chain(self.keys.iter().map(|key| key.label.as_str()))
             .chain(self.hubs.iter().map(|hub| hub.name.as_str()))
             .chain(self.screen_keys.iter().map(|key| key.label.as_str()))
+            .chain(self.pending.iter().map(|line| line.text.as_str()))
             .collect()
     }
 }
@@ -445,6 +455,56 @@ fn screen_key(
     })
 }
 
+/// The "Pending" lines: each on a work list that its hub page lists, each count once.
+/// A registry without the list (the unit tests' small ones) has none.
+fn pending(json: &Value, screens: &[Screen]) -> Result<Vec<Pending>, String> {
+    let lines = json
+        .get("pending")
+        .and_then(Value::as_array)
+        .map_or_else(Vec::new, Clone::clone)
+        .iter()
+        .enumerate()
+        .map(|(index, value)| {
+            let at = format!("pending[{index}]");
+            let route = text(value, "screen", &at)?;
+            let screen = screens
+                .iter()
+                .position(|screen| {
+                    screen.route == route
+                        && screen.kind == "worklist"
+                        && screen.from.is_none()
+                        && !route.contains('{')
+                })
+                .ok_or_else(|| {
+                    format!("{JSON}: {at}: {route:?} is not a work list its hub page lists")
+                })?;
+            let count = text(value, "count", &at)?;
+            let mut letters = count.chars();
+            if !letters
+                .next()
+                .is_some_and(|first| first.is_ascii_uppercase())
+                || !letters.all(|letter| letter.is_ascii_alphanumeric())
+            {
+                return Err(format!(
+                    "{JSON}: {at}: the count {count:?} is not a variant name"
+                ));
+            }
+            Ok(Pending {
+                screen,
+                text: text(value, "text", &at)?.to_owned(),
+                count: count.to_owned(),
+            })
+        })
+        .collect::<Result<Vec<_>, String>>()?;
+    let mut counts = BTreeSet::new();
+    for line in &lines {
+        if !counts.insert(line.count.as_str()) {
+            return Err(format!("{JSON}: two pending lines show {}", line.count));
+        }
+    }
+    Ok(lines)
+}
+
 /// No route declared twice, and every screen reached `from` another one reached directly.
 fn routes_once_and_reached(screens: &[Screen], support: &[Support]) -> Result<(), String> {
     for screen in screens {
@@ -557,6 +617,7 @@ pub(crate) fn read(json: &Value) -> Result<Registry, String> {
     };
     Ok(Registry {
         hubs: hubs(json, &screens)?,
+        pending: pending(json, &screens)?,
         support,
         new: list("new")?,
         modules: list("modules")?,
@@ -580,7 +641,7 @@ pub(crate) fn generate(registry: &Registry, header: &str) -> Result<Vec<(String,
     write!(
         out,
         "//! The registry of staff screens (interface §22, item 5), from `{JSON}`.\n\n\
-         use crate::screens::{{HubEntry, KeyEntry, LinkEntry, ScopeEntry, Screen, ScreenKeyEntry}};\n\n\
+         use crate::screens::{{Count, HubEntry, KeyEntry, LinkEntry, PendingEntry, ScopeEntry, Screen, ScreenKeyEntry}};\n\n\
          /// Every declared staff screen, in registry order.\n\
          pub(crate) static SCREENS: [Screen; {}] = [\n",
         registry.screens.len()
@@ -663,6 +724,7 @@ pub(crate) fn generate(registry: &Registry, header: &str) -> Result<Vec<(String,
     write_keys(&mut out, &registry.keys).map_err(error)?;
     write_hubs(&mut out, &registry.hubs).map_err(error)?;
     write_screen_keys(&mut out, &registry.screen_keys).map_err(error)?;
+    write_pending(&mut out, registry).map_err(error)?;
     Ok(vec![
         ("mod.rs".to_owned(), index),
         ("staff_screens.rs".to_owned(), out),
@@ -682,6 +744,28 @@ fn write_hubs(out: &mut String, hubs: &[Hub]) -> std::fmt::Result {
             out,
             "    HubEntry {{ key: {:?}, route: {:?}, name_key: {:?}, tone: {:?} }},",
             hub.key, hub.route, hub.name, hub.tone
+        )?;
+    }
+    out.push_str("];\n");
+    Ok(())
+}
+
+/// Writes `PENDING`, the lines of the hubs' "Pending" sections, in registry order.
+fn write_pending(out: &mut String, registry: &Registry) -> std::fmt::Result {
+    write!(
+        out,
+        "\n/// The lines of the hub pages' \"Pending\" sections (§22 item 19).\n\
+         pub(crate) const PENDING: [PendingEntry; {}] = [\n",
+        registry.pending.len()
+    )?;
+    for line in &registry.pending {
+        let Some(screen) = registry.screens.get(line.screen) else {
+            return Err(std::fmt::Error);
+        };
+        writeln!(
+            out,
+            "    PendingEntry {{ route: {:?}, text_key: {:?}, hub: {:?}, count: Count::{}, allowed: crate::{} }},",
+            screen.route, line.text, screen.hub, line.count, screen.access
         )?;
     }
     out.push_str("];\n");
@@ -836,6 +920,35 @@ mod tests {
         assert_eq!(with("/equipe/a"), Ok(2));
         assert!(with("/equipe/b").is_err());
         assert!(with("/equipe/a/imprimir").is_err());
+    }
+
+    #[test]
+    fn a_pending_line_is_on_a_work_list_its_hub_page_lists_and_each_count_once() {
+        let with = |lines: &str| {
+            let json = format!(
+                r#"{{ "screens": [
+                     {{ "route": "/equipe/a", "hub": "catalog", "kind": "worklist", "access": "staff_bar::any_staff", "name": "a" }},
+                     {{ "route": "/equipe/b", "hub": "catalog", "kind": "operation", "access": "staff_bar::any_staff", "name": "b" }},
+                     {{ "route": "/equipe/a/{{id}}", "hub": "catalog", "kind": "worklist", "access": "staff_bar::any_staff", "name": "c" }}
+                   ], "scopes": [], "new": [], "modules": [], "tools": [], "pending": [{lines}] }}"#
+            );
+            read(&serde_json::from_str(&json).unwrap()).map(|registry| registry.pending.len())
+        };
+        let line = |screen: &str, count: &str| {
+            format!(r#"{{ "screen": "{screen}", "text": "t", "count": "{count}" }}"#)
+        };
+        assert_eq!(with(&line("/equipe/a", "HoldsToPull")), Ok(1));
+        // Not a work list, one with a parameter, or no screen at all.
+        assert!(with(&line("/equipe/b", "HoldsToPull")).is_err());
+        assert!(with(&line("/equipe/a/{id}", "HoldsToPull")).is_err());
+        assert!(with(&line("/equipe/z", "HoldsToPull")).is_err());
+        // A count that is not a variant name, or one taken twice.
+        assert!(with(&line("/equipe/a", "holds_to_pull")).is_err());
+        let twice = [
+            line("/equipe/a", "HoldsToPull"),
+            line("/equipe/a", "HoldsToPull"),
+        ];
+        assert!(with(&twice.join(",")).is_err());
     }
 
     #[test]
