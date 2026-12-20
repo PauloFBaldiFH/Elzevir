@@ -377,6 +377,46 @@ fn category_named(store: &ElzevirStore, name: &str) -> PatronCategoryId {
 }
 
 #[test]
+fn an_exact_card_number_or_cpf_wins_over_part_of_another_patrons_name() {
+    use elzevir_app::patrons::{PatronDesk, PatronQuery};
+    let dir = tempfile::tempdir().unwrap();
+    let (store, branch, category) = library(&dir);
+    add(&store, fields(branch, category)).unwrap();
+    // Bruno's name holds Ana's card number and the digits of her CPF.
+    let mut bruno = fields(branch, category);
+    bruno.cardnumber = "000200".to_owned();
+    bruno.surname = "Souza".to_owned();
+    bruno.first_name = Some("Bruno 000123 52998224725".to_owned());
+    bruno.cpf = None;
+    add(&store, bruno).unwrap();
+    let mut carla = fields(branch, category);
+    carla.cardnumber = "000300".to_owned();
+    carla.surname = "Costa".to_owned();
+    carla.first_name = Some("Carla".to_owned());
+    carla.cpf = None;
+    let PatronOutput::Added(carla) = add(&store, carla).unwrap() else {
+        panic!("not added");
+    };
+    let found = |text: &str| -> Vec<String> {
+        store
+            .search(&PatronQuery::parse(text).unwrap())
+            .unwrap()
+            .into_iter()
+            .map(|row| row.cardnumber)
+            .collect()
+    };
+    assert_eq!(found("000123"), ["000123"]);
+    assert_eq!(found("52998224725"), ["000123"]);
+    assert_eq!(found("529.982.247-25"), ["000123"]);
+    // No identifier matches: the name step runs.
+    assert_eq!(found("00012"), ["000200"]);
+    assert_eq!(found("bruno"), ["000200"]);
+    // An anonymized patron is found by no step, and the name step finds no one else.
+    run(&store, PatronCommand::Anonymize(carla)).unwrap();
+    assert_eq!(found("000300"), Vec::<String>::new());
+}
+
+#[test]
 fn a_search_finds_card_numbers_cpfs_and_parts_of_names_and_views_are_logged() {
     use elzevir_app::patrons::{PatronDesk, PatronQuery};
     use elzevir_app::staff::StaffId;

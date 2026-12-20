@@ -858,8 +858,9 @@ pub trait PatronDesk: Send + Sync {
     /// When storage fails.
     fn patron(&self, id: PatronId) -> Result<Option<Patron>, PatronDeskError>;
 
-    /// The patrons whose card number or CPF is the query, or whose name holds it, by
-    /// surname, at most [`MAX_SEARCH_ROWS`].
+    /// The patrons whose card number, former card number or CPF is the query; only when
+    /// none is, those whose name or searchable additional field holds it. By surname, at
+    /// most [`MAX_SEARCH_ROWS`] (docs/specs/circulation/patrons.md, item 10).
     ///
     /// # Errors
     ///
