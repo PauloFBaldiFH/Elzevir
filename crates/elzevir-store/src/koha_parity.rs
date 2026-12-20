@@ -9,7 +9,6 @@ use elzevir_domain::catalog::{BranchId, ItemId, PolicyId};
 use elzevir_domain::checkout::loan_rule;
 use elzevir_domain::circulation::checkout_due;
 use elzevir_domain::circulation_rules::{CirculationRule, RuleScopeKey};
-use elzevir_domain::due_date::{ConsiderLibraryHours, DueDateContext, LibraryHours};
 use elzevir_domain::hold::{HoldItem, HoldMatch};
 use elzevir_domain::patron::PatronId;
 use jiff::Zoned;
@@ -101,14 +100,7 @@ fn answer(
     // The same computation as `circ.checkout`, from the loan's own start.
     let due = checkout_due(
         &loan.issued_at,
-        &DueDateContext {
-            rule: &rule,
-            calendar: &calendar,
-            hours: &LibraryHours::default(),
-            consider_hours: ConsiderLibraryHours::Ignore,
-            return_before_expiry: false,
-            patron_expiry: Some(expires),
-        },
+        &crate::policy::circulation_policy().due_date(&rule, &calendar, Some(expires)),
     )
     .map(|due| due.strftime(KOHA_MINUTE).to_string())
     .map_err(|_| ParityGap::NoDueDate);

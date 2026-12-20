@@ -33,6 +33,7 @@ pub enum NoRenewalBeforePrecision {
 
 /// The library's settings for renewals, with Koha's defaults.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct RenewalSettings {
     /// `OverduesBlockRenewing`.
     pub overdues: OverduesBlockRenewing,
@@ -45,13 +46,12 @@ pub struct RenewalSettings {
 /// Koha's default `FineNoRenewals`, 100 in the currency.
 pub const DEFAULT_FINE_LIMIT: Money = Money(10_000);
 
+/// The Koha defaults, for unit tests; operations take theirs from
+/// [`crate::policy::CirculationPolicy`].
+#[cfg(test)]
 impl Default for RenewalSettings {
     fn default() -> Self {
-        Self {
-            overdues: OverduesBlockRenewing::Allow,
-            precision: NoRenewalBeforePrecision::ExactTime,
-            fine_limit: Some(DEFAULT_FINE_LIMIT),
-        }
+        crate::policy::CirculationPolicy::koha_defaults().renewal()
     }
 }
 

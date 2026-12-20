@@ -1,10 +1,11 @@
 # Policy choices: the registry
 
-> Status: evolution roadmap card `W1-8a`, pull request 1 of 5, under
-> [ADR 0021](../../adr/0021-single-policy-resolution.md). This slice adds the
-> registry and its generated code; nothing reads them yet. The single
-> resolution (PR 2), the `circulation_settings` row (PR 3), the screen
-> (PR 4) and the Koha switch (PR 5) extend this specification.
+> Status: evolution roadmap card `W1-8a`, under
+> [ADR 0021](../../adr/0021-single-policy-resolution.md). Pull request 1 added
+> the registry and its generated code (items 1 to 5); pull request 2a gives
+> circulation one point of assembly (items 6 to 8), changing no value. The
+> file values (2b), the `circulation_settings` row (PR 3), the screen (PR 4)
+> and the Koha switch (PR 5) extend this specification.
 
 ## 1. Behavior
 
@@ -40,6 +41,26 @@
    `rule_effect` of the domain (`RuleEffect` is `DeclaredEffect` with the
    rules' own reasons); a choice's effect comes from the registry.
 5. The registry holds no code of any institution.
+6. **One point assembles circulation's options.** `CirculationPolicy` in
+   `elzevir_domain::policy` builds every option structure an operation
+   reads: the debt, checkout, renewal, hold, check-in, fine, suspension and
+   notice settings, and the due-date context. A hold placed at the staff
+   desk ignores the debt and one placed by the patron (OPAC, API) does not,
+   as in Koha; the policy says which, by who places it. The structures are
+   `#[non_exhaustive]` and have `Default` only in the domain's unit tests, so
+   no other crate can build one: the drift of a channel building its own from
+   `Default` (ADR 0021, context, fact 1) no longer compiles.
+7. The store asks one function, `policy::circulation_policy`, in every write
+   path that applies policy (checkout, renewal, automatic renewal, holds,
+   check-in, fines, suspensions, overdue notices and the Koha parity check).
+   Channels that only read, such as SIP2, ask the same resolution through the
+   application port `CirculationPolicies`; the SIP2 desk no longer carries
+   debt settings of its own and decides a patron's standing and fee limit
+   with the debt settings of that request.
+8. Today every value is Koha's default, the value each structure had as its
+   `Default` before; `ReturnBeforeExpiry` takes it from the registry. The
+   recorded circulation scenarios and the `koha-*` proofs are the net: none
+   is re-recorded.
 
 ## 2. Koha origins
 
@@ -92,8 +113,12 @@ None: the registry decides nothing by itself.
 
 ## 6. Out of scope
 
-- Reading the choices, their storage and their screen: PRs 2 to 5 of
-  `W1-8a`.
+- The file values (`[circulation]` of `elzevir.toml`) reaching the
+  resolution with their source: PR 2b. The institution row, its screen and
+  the switch: PRs 3 to 5 of `W1-8a`.
+- The Koha test replays of `elzevir-scenarios` keep building their own
+  due-date context: they reproduce Koha's tests with the preferences each
+  test sets, which is their purpose.
 - The impact preview query of each choice arrives with the screen (PR 4).
 - Exceptions by level: `R-03`. Money and patron-block choices: `W1-8b` and
   `W1-8c`. Closed days: `W1-8d`. The other groups: `W2-28`.

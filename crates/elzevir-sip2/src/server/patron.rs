@@ -10,6 +10,7 @@ use elzevir_app::loans::PatronLoan;
 use elzevir_app::patron_account;
 use elzevir_app::patrons::Patron;
 use elzevir_app::self_check::{OverLimit, Standing, perl_number, two_decimals};
+use elzevir_domain::account::DebtSettings;
 use elzevir_domain::catalog::Money;
 use elzevir_domain::hold::Found;
 use jiff::Zoned;
@@ -34,6 +35,8 @@ pub(crate) struct FoundPatron {
     pub(crate) owed: Money,
     pub(crate) balance: Money,
     pub(crate) standing: Standing,
+    /// The debt settings the standing was decided with.
+    pub(crate) debt: DebtSettings,
 }
 
 impl FoundPatron {
@@ -101,7 +104,12 @@ pub(crate) fn find(
     let holds = desk.loans.holds(id).map_err(|_| Unavailable)?;
     let expires = patron.fields.expires.unwrap_or(patron.fields.enrolled);
     let family = desk.loans.family_debt(id).map_err(|_| Unavailable)?;
-    let standing = Standing::of(restricted, (expires, today), (owed, family), &desk.debt);
+    let debt = desk
+        .policy
+        .circulation_policy()
+        .map_err(|_| Unavailable)?
+        .debt();
+    let standing = Standing::of(restricted, (expires, today), (owed, family), &debt);
     Ok(Some(FoundPatron {
         patron,
         password_hash: credentials.password_hash,
@@ -110,6 +118,7 @@ pub(crate) fn find(
         owed,
         balance,
         standing,
+        debt,
     }))
 }
 
@@ -215,10 +224,7 @@ pub(crate) fn information(
             .patron_password
             .as_deref()
             .map(|password| found.password_matches(password));
-        (
-            known(session, found, ok),
-            details(session, found, asked, now),
-        )
+        (known(session, found, ok), details(found, asked, now))
     });
     Ok(Response::PatronInformation(PatronInformationResponse {
         language: asked.language.clone(),
@@ -229,12 +235,7 @@ pub(crate) fn information(
     }))
 }
 
-fn details(
-    session: &Session<'_>,
-    found: &FoundPatron,
-    asked: &PatronInformation,
-    now: &Zoned,
-) -> PatronDetails {
+fn details(found: &FoundPatron, asked: &PatronInformation, now: &Zoned) -> PatronDetails {
     let overdue: Vec<String> = found
         .loans
         .iter()
@@ -276,8 +277,7 @@ fn details(
         }
     });
     let fields = &found.patron.fields;
-    let limit = session
-        .desk
+    let limit = found
         .debt
         .limit
         .filter(|limit| limit.0 != 0)

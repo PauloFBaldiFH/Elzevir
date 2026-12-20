@@ -400,6 +400,7 @@ pub fn rule_money(value: &str) -> Option<Money> {
 
 /// The library's settings for debts, with Koha's defaults.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct DebtSettings {
     /// `noissuescharge` (Koha: 5): above it the patron cannot borrow; zero or none never
     /// blocks.
@@ -412,14 +413,12 @@ pub struct DebtSettings {
     pub max_fine: Option<Money>,
 }
 
+/// The Koha defaults, for unit tests; operations take theirs from
+/// [`crate::policy::CirculationPolicy`].
+#[cfg(test)]
 impl Default for DebtSettings {
     fn default() -> Self {
-        Self {
-            limit: Some(Money(500)),
-            allow_override: false,
-            all_need_override: true,
-            max_fine: None,
-        }
+        crate::policy::CirculationPolicy::koha_defaults().debt()
     }
 }
 

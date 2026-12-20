@@ -27,7 +27,6 @@ use elzevir_app::patrons::{
     CategoryChange, PatronCommand, PatronFields, PatronOutput, ReadingHistory,
 };
 use elzevir_app::staff::{Permission, hash_password};
-use elzevir_domain::account::DebtSettings;
 use elzevir_domain::catalog::BranchId;
 use elzevir_domain::catalog::Money;
 use elzevir_domain::circulation::RenewalBase;
@@ -178,7 +177,7 @@ fn converse(setup: &Setup, messages: &[&str]) -> (Vec<String>, Vec<SipEvent>) {
         accounts: Arc::clone(store) as _,
         loans: Arc::clone(store) as _,
         self_check: Arc::clone(store) as _,
-        debt: DebtSettings::default(),
+        policy: Arc::clone(store) as _,
         renewal_base: RenewalBase::DueDate,
         record_local_use: false,
         currency: Some("BRL".to_owned()),

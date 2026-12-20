@@ -131,6 +131,7 @@ pub mod patron_lists;
 pub mod patron_sheet;
 pub mod patrons;
 pub mod pending;
+pub mod policy;
 pub mod previous_copy;
 pub mod print_settings;
 pub mod printing;
