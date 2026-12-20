@@ -1,6 +1,6 @@
 # Known deviations
 
-**Intentional** differences between Elzevir and Koha 26.05.05 in areas requiring parity (dates and calendars, fines, the hold queue, MARC export, SIP2, Z39.50. See [doc 04](architecture/04-decisions.md), §2).
+**Intentional** differences between Elzevir and Koha 26.05.06 in areas requiring parity (dates and calendars, fines, the hold queue, MARC export, SIP2, Z39.50. See [doc 04](architecture/04-decisions.md), §2).
 
 The rule is exact parity by default. A differential scenario may diverge from the Koha oracle only if the deviation is listed here. The scenario runner (task 1.0) reads this file, accepts a listed scenario's difference, and rejects all others. `cargo xtask check-deviations` validates the format in CI.
 
