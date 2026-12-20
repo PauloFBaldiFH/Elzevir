@@ -1111,3 +1111,20 @@ The only production caller of the refinement method is the staff
 clue handler. Its optional suggestion already supports absence.
 Keep the three-candidate bound, the same evidence, the same authorization
 checks and explicit resubmission. No extra reads, provider or storage.
+
+### IA7n lists of remembered words
+
+Rechecked main at `5e76afb1b` after #1355 passed all seven Main checks.
+The catalog, test cleanup, reporting and panel work in #1366, #1365,
+#1364, #1361 and #241 uses other paths.
+
+The [functional review](ai-assistant-functional-review.md) asks for
+verified evidence when a reader remembers only fragments. Staff can
+now [list the clues](../specs/catalog/guided-discovery.md#lists-of-remembered-words-ia7n)
+in the same input. Each comma separates required words. Reject missing
+entries and keep the original budget, order and evidence checks.
+
+Candidate search and refinement both use the same private parser.
+Check that a list and the equivalent plain words give identical public
+results and evidence. Keep the staff request editable, with no extra
+calls, stored history or changes to the structured filters.

@@ -270,6 +270,25 @@ and explicitly scope an empty result to the reviewed matches. An unavailable
 index or catalog returns 503, never partial or empty success. Editing, switching
 mode or closing the dialog discards the results and any outstanding response.
 
+## Lists of remembered words (IA7n)
+
+In remembered-words mode, a comma between words requires both clues.
+For example, `serra,vidro` and `serra, vidro` mean `serra vidro`.
+Allow a conjunction immediately after a comma, as in
+`a story about rain, wind, and sea`. A comma never means OR or a
+phrase. Keep every word in order, including duplicates. The original
+character budget includes commas. Each clue counts toward the same
+six-word limit, even when separated without spaces.
+
+Reject leading, trailing or doubled commas, commas inside or immediately
+after the introduction, and commas after a conjunction. Use the ordinary
+punctuation refusal for a misplaced comma. Check each word from left to
+right, including negations and alternatives beside a comma. Do not split
+other punctuation or change the filter grammar.
+
+The same catalog search, evidence and public links apply. Adding a
+suggested word preserves the operator's commas and waits for submission.
+
 ## Refining ambiguous remembered words (IA7g)
 
 When two or three verified Works match, offer at most one word per
