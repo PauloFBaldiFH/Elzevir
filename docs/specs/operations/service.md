@@ -43,6 +43,10 @@
    executable, R on configuration, and modify access to data. A7 leaves ACL changes,
    changes to existing data ownership, and account creation to the A9
    installer. Registration operations require OS privileges.
+   A registration that fails takes back the program's institution binding
+   (`.elzevir-instance-*.json` beside the executable) when this attempt
+   wrote it, so a corrected retry with another configuration is not refused
+   as "another institution". A binding that was already there stays.
 7. Process shutdown uses the same control for Unix Ctrl+C/SIGTERM and Windows
    SCM STOP/SHUTDOWN. Handlers are installed before announcing readiness.
    SCM receives StartPending, Running only after listeners and metadata are
@@ -59,6 +63,28 @@
    holds the lock while waiting. The manager's external deadline can forcibly
    terminate it. WAL recovery guarantees apply in that case, without claiming
    clean shutdown. Service status is separate from `elzevir status`.
+
+## 1a. Before installing by hand
+
+What the recovery rehearsal of `W1-11` needed on a machine without the A9
+installer (Debian and Windows 11, 2026-12-20):
+
+- **Linux.** The executable is in a folder that `root` controls (for
+  example `/opt/elzevir/elzevir`). The configuration and the data folder
+  are outside `/home` and `/root` (for example `/etc/elzevir/` and
+  `/var/lib/elzevir/data`). The non-root service account exists first:
+  `useradd --system --no-create-home --shell /usr/sbin/nologin elzevir`, and
+  owns the data folder's contents. A restore run with `sudo` needs the
+  folder that holds the data folder to belong to `root` ("privileged
+  restore requires an administrator-controlled institution parent").
+- **Windows.** `service install`, `start`, `stop` and `backup restore` run
+  in an elevated terminal; without elevation the restore stops before any
+  change with "cannot set administrator ownership". The virtual account
+  `NT SERVICE\NAME` needs an inheritable grant on the data folder
+  (`(OI)(CI)M` or more) and read on the configuration.
+
+A restore keeps these grants: see "Security ACLs on Windows" in
+[backup.md](backup.md).
 
 ## 2. Koha origins
 
