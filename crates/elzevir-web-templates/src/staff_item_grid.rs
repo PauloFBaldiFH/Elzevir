@@ -36,6 +36,8 @@ pub struct ItemGrid<'a> {
     pub suggestion: Option<SuggestedCallNumber>,
     /// Named call number layouts in display order.
     pub profiles: Vec<String>,
+    /// At least one automatic assignment.
+    pub has_scopes: bool,
 }
 
 /// A call number suggested from the classification and the author table.

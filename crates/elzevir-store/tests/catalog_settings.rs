@@ -267,7 +267,10 @@ fn call_number_profiles_survive_restart_and_reject_stale_writes() {
         profile,
         row_version,
     };
-    let profile = Profile::default();
+    let profile = Profile {
+        scope: "*".into(),
+        ..Profile::default()
+    };
     store
         .change(actor, command(1, Some(Box::new(profile.clone()))))
         .unwrap();
@@ -278,6 +281,17 @@ fn call_number_profiles_survive_restart_and_reject_stale_writes() {
     store.shutdown().unwrap();
     let store = open(&dir);
     assert_eq!(store.profiles().unwrap().get("Study"), Some(&profile));
+    let duplicate = CatalogSettingsCommand::Profile {
+        name: "Other".into(),
+        row_version: 2,
+        profile: Some(Box::new(profile.clone())),
+    };
+    assert_eq!(
+        store.change(actor, duplicate),
+        Err(CatalogSettingsError::Refused(
+            CatalogSettingsRefusal::InvalidProfile
+        ))
+    );
     let bad = Profile {
         layout: "{unknown}".into(),
         ..profile
@@ -290,5 +304,76 @@ fn call_number_profiles_survive_restart_and_reject_stale_writes() {
     );
     store.change(actor, command(2, None)).unwrap();
     assert!(store.profiles().unwrap().is_empty());
+    store.shutdown().unwrap();
+}
+
+#[test]
+fn assigned_registry_rows_cannot_be_removed_or_reused() {
+    use elzevir_app::call_number::Profile;
+    use elzevir_app::catalog::{CatalogOutput, CatalogRefusal};
+    use elzevir_app::commands::WriteRefusal;
+    use elzevir_app::registries::{RegistryChange, RegistryEntry, RegistryList, RegistryRefusal};
+    use elzevir_store::CommandFailed;
+    let dir = tempfile::tempdir().unwrap();
+    let store = open(&dir);
+    let actor = admin(&store);
+    let change = |change| {
+        store
+            .submit(WriteCommand::Catalog(CatalogCommand::ChangeRegistry(
+                change,
+            )))
+            .unwrap()
+            .wait()
+    };
+    let create = |list| {
+        let Ok(WriteOutput::Catalog(CatalogOutput::RegistryChanged(Some(entry)))) =
+            change(RegistryChange::Create {
+                list,
+                name: "West".into(),
+            })
+        else {
+            panic!("missing registry entry")
+        };
+        entry
+    };
+    let home = create(RegistryList::Branches);
+    let RegistryEntry::Branch(branch) = home else {
+        panic!("expected branch")
+    };
+    let shelves = create(RegistryList::Collections(branch));
+    let RegistryEntry::Collection(collection) = shelves else {
+        panic!("expected collection")
+    };
+    for (version, entry, scope) in [
+        (1, shelves, format!("{}/{}", branch.0, collection.0)),
+        (3, home, branch.0.to_string()),
+    ] {
+        let save = |row_version, profile| {
+            store.change(
+                actor,
+                CatalogSettingsCommand::Profile {
+                    name: "Test".into(),
+                    row_version,
+                    profile,
+                },
+            )
+        };
+        save(
+            version,
+            Some(Box::new(Profile {
+                scope,
+                ..Profile::default()
+            })),
+        )
+        .unwrap();
+        assert!(matches!(
+            change(RegistryChange::Delete(entry)),
+            Err(CommandFailed::Rejected(WriteRefusal::Catalog(
+                CatalogRefusal::Registry(RegistryRefusal::InUse)
+            )))
+        ));
+        save(version + 1, None).unwrap();
+        change(RegistryChange::Delete(entry)).unwrap();
+    }
     store.shutdown().unwrap();
 }

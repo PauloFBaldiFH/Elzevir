@@ -7,7 +7,9 @@ use elzevir_domain::catalog::AgentKind;
 
 use crate::catalog::NewRecord;
 mod profile;
+mod scope;
 pub use profile::{Frequency, Issue, Mark, Method, Prepared, Profile};
+pub use scope::{Scope, automatic_profile};
 
 /// A suggested call number.
 #[derive(Debug, Clone, PartialEq, Eq)]

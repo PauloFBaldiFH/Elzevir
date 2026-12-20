@@ -41,6 +41,14 @@
 <input type="hidden" name="csrf" value="{{ csrf }}">
 <input type="hidden" name="row_version" value="{{ row_version }}">
 <label>{{ t.get("call-name") }}<input name="name" maxlength="64" required value="{{ profile.name }}"{% if !profile.name.is_empty() %} readonly{% endif %}></label>
+<label>{{ t.get("call-scope") }}<select name="scope">
+<option value="">{{ t.get("call-manual") }}</option>
+<option value="*"{% if profile.scope == "*" %} selected{% endif %}>{{ t.get("call-fallback") }}</option>
+{% for (key, label) in scopes %}
+<option value="{{ key }}"{% if *key == profile.scope %} selected{% endif %}>{{ label }}</option>
+{% endfor %}
+</select></label>
+<p class="form-hint">{{ t.get("call-scope-help") }}</p>
 <label>{{ t.get("call-scheme") }}<input name="scheme" list="call-schemes" required maxlength="40" value="{{ profile.scheme }}"></label>
 <label>{{ t.get("call-method") }}<select name="method">
 <option value="table"{% if profile.method == "table" %} selected{% endif %}>{{ t.get("call-table") }}</option>

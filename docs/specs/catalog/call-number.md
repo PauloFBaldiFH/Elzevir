@@ -127,3 +127,22 @@ blocks table-based generation until reinstated or explicitly replaced. Never
 rename an identifier to reuse it for a different table. The file-wide size and
 line limits still apply. Each section needs entries. All use the same lookup
 rules. A section does not install a new filing algorithm.
+
+## 6. Automatic selection per Item
+
+In Catalog settings, an administrator can assign one automatic destination to
+each profile. Leave it manual (the default), make it the library fallback, or
+choose a home branch or a collection within that branch. Match registry IDs,
+never display names. Only one profile may own a given destination. To transfer
+a destination, first set its old profile to manual. Any profile remains available
+for explicit selection. Existing profile data needs no migration.
+
+When assignments exist the grid starts in Automatic. For each draft row, prefer
+the collection in its home branch, then the home branch, then the library
+fallback. A temporary holding branch never changes the result. Blank home fields
+can only match the library fallback. A batch can use several profiles, each
+prepared once. Show the chosen profile beside each result. Refuse the full
+preview when any row has no matching profile. Where a classification needs a
+choice in automatic mode, ask for explicit profile selection to avoid sharing
+the choice across schemes. A change to home branch or collection invalidates
+an outstanding preview. Applying suggestions and saving remain separate actions.
