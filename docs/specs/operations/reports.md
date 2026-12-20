@@ -864,6 +864,23 @@ compose with other conditions. For example, a Work can have a missing Hub,
 while the identifier of a row in the Hub source is always required. Zero
 counts as a present value. The same predicates round-trip through the SQL editor.
 
+**Yes (1)** and **No (0)** compare a binary field with a fixed value.
+Choose a field in the condition. For example, combine **No (0)** on
+`withdrawn` with **Equals parameter** on `home_branch_id` to list the
+Items still in the collection at the selected owning branch. Changing
+the branch leaves the withdrawal condition intact. Saving or transferring
+the blocks keeps the choice and omits the run parameter.
+
+Supported fields are `withdrawn`, `has_items`, `has_works`,
+`has_contributions`, `has_assignments`, `is_primary`, `is_uncontrolled`,
+`is_first` and `related_has_items` where published. Accept exactly
+`= 0` and `= 1` on those fields when converting SQL, including the
+**Withdrawn items** template. The blocks use `is_no` and `is_yes`.
+Keep `= :value` parameterized even when the current value is zero or one.
+Reject fixed comparisons on IDs, amounts and counts, and preserve both
+drafts on conversion failure. Apply the same conditions to preview,
+browsing, full counts and downloads.
+
 **Find an operator** filters the block palette by its displayed name (ignoring
 case and accents) or by an exact comparison symbol such as `<=`. Press Enter
 to focus the first match. Selecting an operator and applying it to a condition
