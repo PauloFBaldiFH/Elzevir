@@ -205,6 +205,8 @@ pub struct ProfileOutput {
     pub changed: Vec<(StaffId, BTreeSet<Permission>)>,
     /// Accounts disabled or given a new password (items 14 and 15).
     pub signed_out: Vec<StaffId>,
+    /// The profile a save created, so that its History starts with its creation.
+    pub created: Option<ProfileId>,
 }
 
 /// The profiles failed or refused.
