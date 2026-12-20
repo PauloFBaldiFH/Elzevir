@@ -11,7 +11,7 @@ use elzevir_app::commands::{StaffCommand, WriteCommand};
 use elzevir_app::staff::{Permission, hash_password};
 use elzevir_app::staff_profiles::{ProfileCommand, ProfileName};
 
-use super::{library, open, request, sign_in, start, submit};
+use super::{library, open, request, start, submit};
 
 /// Two profiles nobody follows yet, and an account that may only sign in.
 fn profiles(data: &Path) {
@@ -37,6 +37,14 @@ fn profiles(data: &Path) {
             permissions: [Permission::StaffInterface].into(),
         }),
     );
+}
+
+/// Signs in; the header lines are those of a browser opening a page.
+fn sign_in(address: std::net::SocketAddr, login: &str) -> String {
+    format!(
+        "{}Accept: text/html,*/*;q=0.8\r\n",
+        super::sign_in(address, login)
+    )
 }
 
 fn status(response: &str) -> &str {
@@ -241,10 +249,21 @@ fn parts_of_a_page_and_scripts_get_no_whole_page() {
         address,
         "GET",
         "/equipe/admin/memory",
-        &format!("{cir}Accept: application/json\r\n"),
+        &format!(
+            "{}Accept: application/json\r\n",
+            super::sign_in(address, "cir")
+        ),
         "",
     );
     assert_eq!((status(&script), body(&script)), ("403", ""), "{script}");
+    let bare = request(
+        address,
+        "GET",
+        "/equipe/admin/memory",
+        &super::sign_in(address, "cir"),
+        "",
+    );
+    assert_eq!((status(&bare), body(&bare)), ("403", ""), "{bare}");
     let sent = request(address, "POST", "/equipe/nao-existe", &cir, "");
     assert_eq!((status(&sent), body(&sent)), ("404", ""), "{sent}");
     drop(server);

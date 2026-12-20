@@ -74,14 +74,12 @@ fn wanted(method: &Method, path: &str, headers: &HeaderMap) -> Option<Wanted> {
     if headers.contains_key("hx-request") {
         return Some(Wanted::Part);
     }
-    // A browser opening a page asks for HTML; a script's request asks for anything.
+    // A browser opening a page asks for HTML by name; a script's request asks for anything
+    // or for nothing, and must keep reading the bare status.
     headers
         .get(header::ACCEPT)
-        .is_none_or(|accept| {
-            accept
-                .to_str()
-                .is_ok_and(|accept| accept.contains("text/html"))
-        })
+        .and_then(|accept| accept.to_str().ok())
+        .is_some_and(|accept| accept.contains("text/html"))
         .then_some(Wanted::Page)
 }
 
@@ -272,9 +270,10 @@ mod tests {
             Some(Wanted::Page)
         ));
         assert!(matches!(
-            wanted(&Method::GET, "/equipe", &HeaderMap::new()),
+            wanted(&Method::GET, "/equipe", &browser),
             Some(Wanted::Page)
         ));
+        assert!(wanted(&Method::GET, "/equipe/x", &HeaderMap::new()).is_none());
         let mut part = browser.clone();
         part.insert("hx-request", HeaderValue::from_static("true"));
         assert!(matches!(
