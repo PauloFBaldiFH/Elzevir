@@ -236,6 +236,73 @@ mod tests {
     use super::*;
 
     #[test]
+    fn guided_discovery_limits_approximate_spelling_to_requested_rows() {
+        for (marker, field) in [
+            ("approximate title", RowField::Title),
+            ("with approximate title", RowField::Title),
+            ("título aproximado", RowField::Title),
+            ("COM TITULO APROXIMADO", RowField::Title),
+            ("approximate author", RowField::Author),
+            ("approximate contributor", RowField::Author),
+            ("autor aproximado", RowField::Author),
+            ("colaborador aproximado", RowField::Author),
+            ("approximate subject", RowField::Subject),
+            ("assunto aproximado", RowField::Subject),
+        ] {
+            let request = format!(
+                r#"{marker} “Sá &m2=exact” ou "Vale" exact series "Luar" publisher "Sol" since 2000"#
+            );
+            let plan = interpret(&request).unwrap();
+            let [choice, series, publisher] = plan.rows.later.as_slice() else {
+                panic!("expected an alternative and two common constraints");
+            };
+            for row in [&plan.rows.first, choice] {
+                assert_eq!(row.field, field);
+                assert_eq!(row.mode, Mode::Approximate);
+            }
+            assert_eq!(plan.rows.first.text, "Sá &m2=exact");
+            assert_eq!(choice.operator, Operator::Or);
+            assert_eq!(series.mode, Mode::Exact);
+            assert_eq!(publisher.mode, Mode::All);
+            assert_eq!(plan.years, YearRange::parse(Some("2000"), None));
+            let mut pairs = plan.rows.pairs();
+            pairs.push(("q".into(), plan.rows.first.text.clone()));
+            assert_eq!(Rows::from_pairs(&pairs, false), plan.rows);
+        }
+        let plan =
+            interpret(r#"titled "Approximate subject" except approximate subject "Mar""#).unwrap();
+        assert_eq!(plan.rows.first.mode, Mode::All);
+        assert_eq!(plan.rows.later[0].operator, Operator::Not);
+        assert_eq!(plan.rows.later[0].mode, Mode::Approximate);
+    }
+
+    #[test]
+    fn guided_discovery_refuses_ambiguous_or_unindexed_approximate_words() {
+        let limit = "é".repeat(20);
+        let short = format!("{}a", "é".repeat(19));
+        assert!(interpret(&format!(r#"approximate title "{short}-{short}""#)).is_some());
+        for bad in [
+            format!(r#"approximate title "Garden {limit}""#),
+            format!(r#"autor aproximado "Vale" ou "Ana,{limit}""#),
+            format!(r#"by "Mira" except approximate subject "{limit}""#),
+        ] {
+            assert!(interpret(&bad).is_none(), "{bad}");
+        }
+        for bad in [
+            r#"approximate author "Vale" by "Mira""#,
+            r#"exact subject "History" approximate subject "Sea""#,
+            r#"título aproximado exato "Mar""#,
+            r#"approximate title "Sea" or exact title "River""#,
+            r#"about "Sea" approximate author"#,
+            r#"approximate "Sea""#,
+            r#"approximate barcode "1234""#,
+            r#"approximate publisher "Mira""#,
+        ] {
+            assert!(interpret(bad).is_none(), "{bad}");
+        }
+    }
+
+    #[test]
     fn guided_discovery_groups_only_the_first_fields_alternatives() {
         for (marker, field, mode) in [
             ("pessoa ou família", RowField::Person, Mode::All),

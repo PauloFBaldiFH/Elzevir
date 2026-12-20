@@ -7,3 +7,4 @@ Decisions. Use the public approximate mode only on explicit request. Keep ordina
 Dead ends. None.
 How to check. cargo nextest run --workspace --all-targets --locked, cargo xtask ci, browser checks and the guided_discovery fuzz target.
 bd975fbd3 opened #1344. Specified three fields and guarded against words dropped by the public analyzer.
+c9675d575 documented the syntax. The previous browser returned 422. The new parser test failed with no plan. Added manual search and keyboard regression tests.
