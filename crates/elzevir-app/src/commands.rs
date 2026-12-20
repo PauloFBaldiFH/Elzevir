@@ -62,6 +62,10 @@ pub enum WriteCommand {
     /// `koha.switch_reported`: what the switch applied, stored without effect and did not
     /// bring; it changes nothing else (docs/specs/migration/koha-cutover.md, item 11a).
     KohaSwitchReported(Box<crate::koha_switch_report::SwitchReport>),
+    /// `operations.previous_copy_removed`: the operator's tools removed a previous copy
+    /// kept by a restore; the files are gone and the audit row is the whole effect
+    /// (docs/specs/operations/backup.md, "The previous copy").
+    PreviousCopyRemoved(Box<crate::previous_copy::PreviousCopyRemoval>),
     /// Reviewed circulation import submitted by a private batch owner.
     #[serde(skip)]
     ImportMovements(Box<crate::import::movements::Command>),
@@ -317,6 +321,8 @@ pub enum WriteOutput {
     SignInRefusalRecorded,
     /// The switch report is in the audit log.
     KohaSwitchReportRecorded,
+    /// The removal of a previous copy is in the audit log.
+    PreviousCopyRemovalRecorded,
     /// A staff account was created.
     StaffCreated(StaffId),
     /// A catalog command succeeded.
@@ -751,6 +757,7 @@ impl WriteCommand {
             Self::MigrateKohaLabelBatches(_) => "labels.migrate_koha_batches",
             Self::MigrateKohaCardBatches(_) => "cards.migrate_koha_batches",
             Self::KohaSwitchReported(_) => "koha.switch_reported",
+            Self::PreviousCopyRemoved(_) => "operations.previous_copy_removed",
             Self::ImportPatrons(_) => "patrons.import",
             Self::SelectCapture(_) => "ai.select_capture",
             Self::CaptureUsage(_, event) => event.kind(),
@@ -967,6 +974,7 @@ impl WriteCommand {
             // settings, and the preferences the switch report names.
             Self::Circulation(_)
             | Self::KohaSwitchReported(_)
+            | Self::PreviousCopyRemoved(_)
             | Self::Board(_)
             | Self::Appearance(_)
             | Self::SelectCapture(_)

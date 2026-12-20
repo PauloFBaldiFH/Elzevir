@@ -111,6 +111,7 @@ fn stored_plans(directory: &Path) -> Result<Vec<Plan>, String> {
         crate::operations_config::Policy {
             keep: plan.keep,
             daily: plan.daily.clone(),
+            ..crate::operations_config::Policy::default()
         }
         .validate()?;
     }
@@ -181,6 +182,7 @@ pub(crate) fn upsert(directory: &Path, definition: Definition) -> Result<Plan, S
     crate::operations_config::Policy {
         keep: plan.keep,
         daily: plan.daily.clone(),
+        ..crate::operations_config::Policy::default()
     }
     .validate()?;
     if let Some(existing) = plans.iter_mut().find(|existing| existing.id == id) {
@@ -221,6 +223,7 @@ pub(crate) fn due(
         if let Some(date) = (crate::operations_config::Policy {
             keep: plan.keep,
             daily: plan.daily,
+            ..crate::operations_config::Policy::default()
         })
         .due(at, claims.get(&plan.id).copied())
         {
