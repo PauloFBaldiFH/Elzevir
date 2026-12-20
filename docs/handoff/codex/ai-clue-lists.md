@@ -1,0 +1,8 @@
+# IA7n · Lists of remembered words
+
+Goal. Accept comma-separated clues with the same public evidence, limits and refusal rules as space-separated words.
+Done. #1355 passed all seven Main checks. Rechecked #1366, #1365, #1364, #1361 and #241. No overlapping paths.
+Next. Specify the grammar, reproduce the refusal, add unit and HTTP tests, implement and verify.
+Decisions. Only literal words. No order change, ignored conditions, provider or stored query.
+Dead ends. None.
+How to check. cargo nextest run --workspace --all-targets --locked, cargo xtask ci and bilingual browser checks.
