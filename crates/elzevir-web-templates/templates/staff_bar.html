@@ -56,7 +56,7 @@
   <dialog id="staff-keys" class="card-dialog" aria-labelledby="staff-keys-title">
     <div class="card-dialog-head">
       <h2 id="staff-keys-title">{{ t.get("keys-title") }}</h2>
-      <form method="dialog"><button class="tool-btn" type="submit" autofocus>{{ t.get("bar-close") }}</button></form>
+      <form method="dialog"><button class="tool-btn" type="submit">{{ t.get("bar-close") }}</button></form>
     </div>
     <dl class="keys-list">{% for key in keys %}<div><dt><kbd>{{ key.keys }}</kbd></dt><dd>{{ t.get(key.label_key) }}</dd></div>{% endfor %}</dl>
   </dialog>
