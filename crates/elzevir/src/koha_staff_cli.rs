@@ -28,7 +28,8 @@ pub(crate) fn report(plan: &KohaPlan, done: &KohaStaffMigrated) -> String {
         "staff accounts: {} migrated ({} without a password, {} with their own permissions \
          past the profile limit), {} left out for a login in use, {} without Koha's staff \
          interface, {} without a login, {} with a login the Elzevir does not accept\n\
-         staff profiles: {} created, {} existing used\n",
+         staff profiles: {} created, {} existing used\n\
+         report branches: {} granted from Koha's home library\n",
         done.accounts,
         done.without_password,
         done.own_permissions,
@@ -38,5 +39,6 @@ pub(crate) fn report(plan: &KohaPlan, done: &KohaStaffMigrated) -> String {
         left(StaffLeftover::InvalidLogin),
         done.profiles_created,
         done.profiles_reused,
+        done.report_branches,
     )
 }

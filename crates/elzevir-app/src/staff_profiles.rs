@@ -4,6 +4,7 @@
 
 use std::collections::BTreeSet;
 
+use elzevir_domain::catalog::BranchId;
 use serde::{Deserialize, Serialize};
 
 use crate::staff::{Permission, StaffId};
@@ -180,6 +181,12 @@ pub enum ProfileRefusal {
     /// No account would keep both staff interface and staff accounts (item 6).
     #[error("no account would keep the management of staff accounts")]
     LastAdministrator,
+    /// An account may not grant a report branch to itself (item 34).
+    #[error("an account does not grant report branches to itself")]
+    OwnReportBranch,
+    /// The branch no longer exists (item 33).
+    #[error("unknown branch")]
+    UnknownBranch,
 }
 
 impl ProfileRefusal {
@@ -193,8 +200,22 @@ impl ProfileRefusal {
             Self::UnknownProfile | Self::UnknownAccount => "staff-profile-gone",
             Self::LoginTaken(_) => "staff-account-login-taken",
             Self::LastAdministrator => "staff-profile-last-administrator",
+            Self::OwnReportBranch => "staff-report-branch-own",
+            Self::UnknownBranch => "staff-report-branch-gone",
         }
     }
+}
+
+/// One branch on a staff account's page, with whether the account reads its individual
+/// circulation records (items 31 and 32).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ReportBranch {
+    /// The branch.
+    pub id: BranchId,
+    /// Its name.
+    pub name: String,
+    /// Whether the account holds it as a report branch.
+    pub granted: bool,
 }
 
 /// The accounts whose permissions a change replaced, with their new permissions, so that
@@ -246,6 +267,32 @@ pub trait StaffProfiles: Send + Sync {
         actor: StaffId,
         command: ProfileCommand,
     ) -> Result<ProfileOutput, ProfileError>;
+
+    /// The account `staff` and every branch of the institution, by name, each marked when
+    /// the account holds it as a report branch; `None` when the account does not exist
+    /// (item 32).
+    ///
+    /// # Errors
+    /// [`ProfileError::Unavailable`] when storage fails.
+    fn report_branches(
+        &self,
+        staff: StaffId,
+    ) -> Result<Option<(StaffMember, Vec<ReportBranch>)>, ProfileError>;
+
+    /// Grants or revokes report branch `branch` of the account `login` as `actor`, waiting
+    /// for the writer (items 33 and 34).
+    ///
+    /// # Errors
+    /// [`ProfileRefusal::OwnReportBranch`] when `actor` grants to itself,
+    /// [`ProfileRefusal::UnknownBranch`] or [`ProfileRefusal::UnknownAccount`] when either is
+    /// gone, and [`ProfileError::Busy`] or [`ProfileError::Unavailable`].
+    fn set_report_branch(
+        &self,
+        actor: StaffId,
+        login: &str,
+        branch: BranchId,
+        grant: bool,
+    ) -> Result<(), ProfileError>;
 }
 
 /// Whether some account in `accounts` keeps both staff interface and staff accounts.

@@ -25,6 +25,10 @@ pub struct KohaStaff {
     /// (koha-verification.md, item 27).
     #[serde(default)]
     pub borrowernumber: u64,
+    /// Koha's home library (`borrowers.branchcode`) when the account ran Koha's reports and
+    /// gets circulation here: the switch grants it as report branch (item 39).
+    #[serde(default)]
+    pub report_branch: Option<String>,
 }
 
 /// The Koha profiles and the accounts that follow them (item 18).
@@ -63,6 +67,8 @@ pub struct KohaStaffMigrated {
     pub profiles_reused: usize,
     /// Accounts left out for a login already in use.
     pub logins_taken: usize,
+    /// Report branches granted from Koha's home library (item 39).
+    pub report_branches: usize,
 }
 
 // Koha's module bits (`userflags`).
@@ -174,6 +180,10 @@ pub(super) fn read(tables: &BTreeMap<Table, Vec<Row>>, plan: &mut KohaPlan) {
                 Some(login) => Ok(KohaStaff {
                     login,
                     password_hash: text(row, "password").filter(|hash| is_koha_hash(hash)),
+                    report_branch: (permissions.contains(&Permission::Circulation)
+                        && runs_reports(flags, sub.unwrap_or(&none)))
+                    .then(|| text(row, "branchcode"))
+                    .flatten(),
                     permissions,
                     borrowernumber: borrower.unwrap_or(0),
                 }),
@@ -191,6 +201,15 @@ pub(super) fn read(tables: &BTreeMap<Table, Vec<Row>>, plan: &mut KohaPlan) {
         profiles: profiles(&accounts),
         accounts,
     };
+}
+
+/// Whether Koha let the account run saved reports (item 39).
+///
+/// Koha: `C4::Auth::haspermission` with `{ reports => 'execute_reports' }`.
+fn runs_reports(flags: u64, granted: &BTreeSet<(u32, String)>) -> bool {
+    flags & (1 << SUPERLIBRARIAN) != 0
+        || flags & (1 << REPORTS) != 0
+        || granted.contains(&(REPORTS, "execute_reports".to_owned()))
 }
 
 /// One profile per permission set, the most followed first, then by the permissions;
@@ -282,6 +301,7 @@ mod tests {
             password_hash: None,
             permissions: permissions.iter().copied().collect(),
             borrowernumber: 0,
+            report_branch: None,
         };
         let desk = [Permission::StaffInterface, Permission::Circulation];
         let all = Permission::ALL;
