@@ -6,3 +6,4 @@ Next. Specify the accepted syntax, reproduce the refusal, add tests and implemen
 Decisions. No inferred century, new provider, field or search API.
 Dead ends. None.
 How to check. Run guided discovery tests, browser, fuzz target, cargo xtask ci and full workspace checks.
+4f513a53e opened #1385. Specified decades and refusal boundaries.
