@@ -10,7 +10,7 @@ use crate::search::{YEARS, YearRange};
 /// Conditions to inspect before opening an ordinary advanced search.
 #[derive(Debug, PartialEq, Eq)]
 pub struct Discovery {
-    /// A required public word field followed by required or excluded fields.
+    /// One public field with optional alternatives, then required or excluded fields.
     pub rows: Rows,
     /// Inclusive publication years, if requested.
     pub years: Option<YearRange>,
@@ -27,9 +27,9 @@ pub fn interpret(text: &str) -> Option<Discovery> {
     let mut rows: Vec<Row> = Vec::new();
     while let Some(start) = rest.find(['"', '“']) {
         let (prefix, quoted) = rest.split_at(start);
-        let (field, mode, operator) = condition(&prefix.to_lowercase(), rows.is_empty())?;
+        let (field, mode, operator) = condition(&prefix.to_lowercase(), &rows)?;
         // The OPAC would silently drop any row beyond its public limit.
-        if rows.len() >= MAX_ROWS || rows.iter().any(|row| row.field == field) {
+        if rows.len() >= MAX_ROWS {
             return None;
         }
         let (value, tail) = if let Some(open) = quoted.strip_prefix('“') {
@@ -39,6 +39,9 @@ pub fn interpret(text: &str) -> Option<Discovery> {
         };
         let value = value.trim();
         if value.contains(['"', '“', '”']) || value.chars().count() > MAX_QUERY_CHARS {
+            return None;
+        }
+        if operator == Operator::Or && rows.iter().any(|row| row.text == value) {
             return None;
         }
         // A quoted year is ambiguous here. Never turn it into a place filter.
@@ -73,9 +76,19 @@ pub fn interpret(text: &str) -> Option<Discovery> {
     })
 }
 
-fn condition(prefix: &str, first: bool) -> Option<(RowField, Mode, Operator)> {
+fn condition(prefix: &str, rows: &[Row]) -> Option<(RowField, Mode, Operator)> {
     let words: Vec<_> = prefix.split_whitespace().collect();
+    let first = rows.is_empty();
     let (operator, name) = match words.as_slice() {
+        // The OPAC joins each row to everything above it. A later OR could
+        // bypass a required field or an exclusion, so only extend the first group.
+        ["or" | "ou"] => {
+            let initial = rows.first()?;
+            return rows
+                .iter()
+                .all(|row| row.field == initial.field)
+                .then_some((initial.field, initial.mode, Operator::Or));
+        }
         ["find", "works", rest @ ..]
         | ["buscar", "obras", rest @ ..]
         | ["find" | "works" | "buscar" | "obras", rest @ ..]
@@ -94,7 +107,7 @@ fn condition(prefix: &str, first: bool) -> Option<(RowField, Mode, Operator)> {
         rest => (Operator::And, rest),
     };
     let (field, mode) = field_mode(name)?;
-    Some((field, mode, operator))
+    (!rows.iter().any(|row| row.field == field)).then_some((field, mode, operator))
 }
 
 fn field_mode(name: &[&str]) -> Option<(RowField, Mode)> {
