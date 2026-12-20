@@ -32,7 +32,7 @@ Elzevir is a Rust library system that reconstructs Koha's **behavior** from spec
   - Never include local codes from the Koha test instance in the core, migrations, enums, seed data, or domain specifications. This applies to item types, locations, collections, and any other institutional abbreviations.
   - Branches, locations, collections, and circulation policies are generic records that users create freely.
   - Data from the local instance exists exclusively as test fixtures in the MARC import/export adapter at the boundary.
-- `reference/koha/` is a **read-only reference** (GPLv3, submodule pinned to Koha 26.05.05). It is outside the Cargo workspace. Fetch it with `git submodule update --init --depth 1 reference/koha`.
+- `reference/koha/` is a **read-only reference** (GPLv3, submodule pinned to Koha 26.05.06). It is outside the Cargo workspace. Fetch it with `git submodule update --init --depth 1 reference/koha`.
 
 ## How to work on a task
 

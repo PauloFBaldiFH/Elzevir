@@ -4,7 +4,7 @@ Código de **referência de leitura**, fora do workspace Cargo. Nada aqui é com
 
 | Caminho | O que é | Versão fixada |
 |---|---|---|
-| `koha/` | Koha upstream ([Koha-Community/Koha](https://github.com/Koha-Community/Koha)), GPLv3, como submódulo git raso | tag `v26.05.05-1`, commit `4f25ee4dced64026e546e047a0b7cbb371902e10` (`Koha.pm`: `26.05.05.000`) |
+| `koha/` | Koha upstream ([Koha-Community/Koha](https://github.com/Koha-Community/Koha)), GPLv3, como submódulo git raso | tag `v26.05.06-1`, commit `c1c966b62dabdeeffafd7412d222a2688de68dc0` (`Koha.pm`: `26.05.06.000`) |
 | `bibframe/bibframe.rdf` | Ontologia BIBFRAME da Library of Congress ([id.loc.gov/ontologies/bibframe.rdf](https://id.loc.gov/ontologies/bibframe.rdf)), CC0, cópia sem alteração | 3.0.1 (2025-12-03), SHA-256 `bac76ca817071521f8ef6e49a71cc2044d4ff4b019e7b7fefa1f5847ec6c69ca` |
 | `loc-vocabularies/*.skosrdf.nt.gz` | Vocabulários da Library of Congress em lote ([id.loc.gov/download](https://id.loc.gov/download/)): `cataloging`, `languages` e `countries`, domínio público, cópia sem alteração | baixados em 2026-11-15; SHA-256 em `data/loc/vocabularies.json` |
 
