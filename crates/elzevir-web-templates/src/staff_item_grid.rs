@@ -34,6 +34,8 @@ pub struct ItemGrid<'a> {
     /// The call number a new Item starts with, from the library's author table
     /// (docs/specs/catalog/call-number.md).
     pub suggestion: Option<SuggestedCallNumber>,
+    /// Named call number layouts in display order.
+    pub profiles: Vec<String>,
 }
 
 /// A call number suggested from the classification and the author table.

@@ -1256,10 +1256,7 @@ pub fn router(state: AppState) -> Router {
             "/equipe/acervo/nova",
             get(new_record::new_family).post(creating::create_family),
         )
-        .route(
-            "/equipe/acervo/instancia/{id}/exemplares",
-            get(items::item_grid).post(items::save_items),
-        )
+        .merge(item_grid_routes())
         .route(
             "/equipe/acervo/instancia/{id}/nova",
             get(new_record::new_instance),
@@ -1310,6 +1307,18 @@ pub fn router(state: AppState) -> Router {
         .merge(circulation::routes())
         .merge(api::routes());
     layered(routes, state)
+}
+
+fn item_grid_routes() -> Router<AppState> {
+    Router::new()
+        .route(
+            "/equipe/acervo/instancia/{id}/exemplares",
+            get(items::item_grid).post(items::save_items),
+        )
+        .route(
+            "/equipe/acervo/instancia/{id}/exemplares/chamada",
+            post(items::preview),
+        )
 }
 
 /// What runs around every route: the site blocks follow the library's day, a staff page
@@ -1478,6 +1487,10 @@ fn appearance_routes() -> Router<AppState> {
         .route(
             "/equipe/admin/catalogo",
             get(catalog_settings::form).post(catalog_settings::save),
+        )
+        .route(
+            "/equipe/admin/catalogo/chamada",
+            post(catalog_settings::profile),
         )
         .route(
             "/equipe/admin/aparencia",
