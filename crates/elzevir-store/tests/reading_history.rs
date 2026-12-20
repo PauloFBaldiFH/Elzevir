@@ -1,0 +1,395 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//! A patron's own reading history as the OPAC account reads it
+//! (docs/specs/opac/patron-account.md, items 54 to 58; evolution roadmap item W1-13).
+#![expect(
+    clippy::unwrap_used,
+    clippy::panic,
+    reason = "integration test: helper functions fail the test on error"
+)]
+
+use elzevir_app::catalog::{
+    CatalogCommand, CatalogOutput, CatalogReader, InstanceChange, InstanceUpdate, ItemData,
+    NewContribution, NewInstance, NewItem, NewRecord, RecordItems,
+};
+use elzevir_app::codes::{CodeTable, NamedCode};
+use elzevir_app::commands::{WriteCommand, WriteOutput};
+use elzevir_app::item_deletion::ItemDeletion;
+use elzevir_app::patron_account::{
+    HISTORY_PAGE, HistoryAsk, HistoryOrder, PatronAccounts, ReadingHistoryPage,
+};
+use elzevir_app::patrons::{
+    CategoryChange, PatronCommand, PatronFields, PatronOutput, ReadingHistory,
+};
+use elzevir_domain::catalog::{AgentKind, InstanceId};
+use elzevir_domain::patron::{Enrolment, PatronId};
+use elzevir_store::{ElzevirHandler, ElzevirStore, StoreConfig};
+use jiff::civil::date;
+
+fn submit(store: &ElzevirStore, command: WriteCommand) -> WriteOutput {
+    store.submit(command).unwrap().wait().unwrap()
+}
+
+/// A record titled `title` by `author`, with one Item; the Instance and the Item's number.
+fn record(store: &ElzevirStore, title: &str, author: Option<&str>) -> (InstanceId, i64) {
+    let WriteOutput::Catalog(CatalogOutput::Record { instance, .. }) = submit(
+        store,
+        WriteCommand::Catalog(CatalogCommand::AddRecord(Box::new(NewRecord {
+            work_title: title.to_owned(),
+            work_description: elzevir_domain::statement::Description::default(),
+            hub: None,
+            relations: Vec::new(),
+            classification: None,
+            classification_scheme: None,
+            summary: None,
+            audience: None,
+            languages: Vec::new(),
+            contributions: author
+                .into_iter()
+                .map(|heading| NewContribution {
+                    kind: AgentKind::Person,
+                    heading: heading.to_owned(),
+                    role: Some("aut".to_owned()),
+                    role_term: None,
+                    primary: true,
+                    name_parts: Vec::new(),
+                    identifiers: Vec::new(),
+                    authority: None,
+                })
+                .collect(),
+            subjects: Vec::new(),
+            items: RecordItems::default(),
+            source: None,
+            instance: NewInstance {
+                title: title.to_owned(),
+                ..NewInstance::default()
+            },
+        }))),
+    ) else {
+        panic!("no record");
+    };
+    submit(
+        store,
+        WriteCommand::Catalog(CatalogCommand::AddItem(Box::new(NewItem {
+            instance,
+            item: ItemData::new("B1", "P1"),
+        }))),
+    );
+    let item = store.items(instance).unwrap().first().unwrap().id.0;
+    (instance, item)
+}
+
+/// A library with two fictional patrons, Ana (who keeps a reading history) and Bruno
+/// (who does not), and three records: "Zebra" by Assis, "abelha" by Queiroz, "Mapa".
+struct Library {
+    dir: tempfile::TempDir,
+    store: ElzevirStore,
+    ana: PatronId,
+    bruno: PatronId,
+    zebra: (InstanceId, i64),
+    abelha: (InstanceId, i64),
+    mapa: (InstanceId, i64),
+}
+
+fn library() -> Library {
+    let dir = tempfile::tempdir().unwrap();
+    let store = ElzevirStore::open(
+        &dir.path().join("elzevir.db"),
+        &StoreConfig::default(),
+        ElzevirHandler,
+    )
+    .unwrap();
+    for (table, code, name) in [
+        (CodeTable::Branch, "B1", "Central"),
+        (CodeTable::ItemType, "P1", "Livros"),
+    ] {
+        submit(
+            &store,
+            WriteCommand::Catalog(CatalogCommand::NameCodes(vec![NamedCode {
+                table,
+                code: code.to_owned(),
+                name: name.to_owned(),
+            }])),
+        );
+    }
+    let branch = store.codes().unwrap().branches.first().unwrap().id;
+    let WriteOutput::Patrons(PatronOutput::CategoryChanged(Some(category))) = submit(
+        &store,
+        WriteCommand::Patrons(PatronCommand::ChangeCategory(CategoryChange::Create {
+            name: "Estudante".to_owned(),
+            enrolment: Enrolment::Months(12),
+        })),
+    ) else {
+        panic!("no category");
+    };
+    let patron = |card: &str, name: &str, reading_history| {
+        let WriteOutput::Patrons(PatronOutput::Added(id)) = submit(
+            &store,
+            WriteCommand::Patrons(PatronCommand::Add(Box::new(PatronFields {
+                cardnumber: card.to_owned(),
+                surname: "Silva".to_owned(),
+                first_name: Some(name.to_owned()),
+                cpf: None,
+                date_of_birth: None,
+                email: None,
+                phone: None,
+                mobile_number: None,
+                address: None,
+                branch,
+                category,
+                enrolled: date(2026, 1, 31),
+                expires: None,
+                staff_note: None,
+                reading_history,
+                extra: Vec::new(),
+            }))),
+        ) else {
+            panic!("no patron");
+        };
+        id
+    };
+    let ana = patron("000401", "Ana", ReadingHistory::Kept);
+    let bruno = patron("000402", "Bruno", ReadingHistory::NotKept);
+    let zebra = record(&store, "Zebra", Some("Assis, Machado de"));
+    let abelha = record(&store, "abelha", Some("Queiroz, Rachel de"));
+    let mapa = record(&store, "Mapa", None);
+    Library {
+        dir,
+        store,
+        ana,
+        bruno,
+        zebra,
+        abelha,
+        mapa,
+    }
+}
+
+impl Library {
+    /// A returned loan of `item`, put straight in as the check-in writes it: only the
+    /// patron, the Item and the days matter here.
+    fn returned(&self, patron: Option<PatronId>, item: i64, issued: &str, returned: &str) {
+        rusqlite::Connection::open(self.dir.path().join("elzevir.db"))
+            .unwrap()
+            .execute(
+                "INSERT INTO returned_loans (item_id, patron_id, branch_id, issued_at, due,
+                                             on_site, returned_at, return_branch_id)
+                 VALUES (?1, ?2, 1, ?3 || 'T09:00:00-03:00[America/Sao_Paulo]', ?4, 0,
+                         ?4 || 'T10:00:00-03:00[America/Sao_Paulo]', 1)",
+                rusqlite::params![item, patron.map(|id| id.0), issued, returned],
+            )
+            .unwrap();
+    }
+
+    fn history(&self, patron: PatronId, ask: HistoryAsk) -> Option<ReadingHistoryPage> {
+        self.store.reading_history(patron, ask).unwrap()
+    }
+}
+
+const fn ask(page: usize, order: HistoryOrder) -> HistoryAsk {
+    HistoryAsk {
+        page,
+        order,
+        kept_from: None,
+    }
+}
+
+fn titles(page: &ReadingHistoryPage) -> Vec<&str> {
+    page.loans
+        .iter()
+        .map(|loan| loan.title.as_deref().unwrap_or("-"))
+        .collect()
+}
+
+#[test]
+fn only_the_patron_who_consents_has_a_history_and_only_their_own_loans() {
+    let library = library();
+    library.returned(
+        Some(library.ana),
+        library.zebra.1,
+        "2026-10-01",
+        "2026-10-08",
+    );
+    library.returned(
+        Some(library.ana),
+        library.abelha.1,
+        "2026-11-01",
+        "2026-11-05",
+    );
+    // Returned without consent: the check-in kept no patron.
+    library.returned(None, library.mapa.1, "2026-11-10", "2026-11-12");
+    library.returned(
+        Some(library.bruno),
+        library.mapa.1,
+        "2026-09-01",
+        "2026-09-02",
+    );
+
+    let page = library
+        .history(library.ana, ask(1, HistoryOrder::Returned))
+        .unwrap();
+    assert_eq!((page.total, page.page, page.pages()), (2, 1, 1));
+    assert_eq!(titles(&page), ["abelha", "Zebra"]);
+    let latest = &page.loans[0];
+    assert_eq!(latest.author.as_deref(), Some("Queiroz, Rachel de"));
+    assert_eq!(latest.record, Some(library.abelha.0));
+    assert_eq!(
+        (latest.issued, latest.returned),
+        (date(2026, 11, 1), date(2026, 11, 5))
+    );
+    // Bruno does not keep a history: no page, even with a row that names him.
+    assert_eq!(
+        library.history(library.bruno, ask(1, HistoryOrder::Returned)),
+        None
+    );
+    // Nobody: no page.
+    assert_eq!(
+        library.history(PatronId(9_999), ask(1, HistoryOrder::Returned)),
+        None
+    );
+
+    // Consent withdrawn: the page is gone, and nothing was erased (item 27), so it is
+    // back when the patron agrees again.
+    let choose = |choice| {
+        library
+            .store
+            .set_reading_history(library.ana, choice)
+            .unwrap();
+    };
+    choose(ReadingHistory::NotKept);
+    assert_eq!(
+        library.history(library.ana, ask(1, HistoryOrder::Returned)),
+        None
+    );
+    choose(ReadingHistory::Kept);
+    let again = library.history(library.ana, ask(1, HistoryOrder::Returned));
+    assert_eq!(again.unwrap().total, 2);
+
+    // Anonymized: no page, and the loans no longer name anyone.
+    submit(
+        &library.store,
+        WriteCommand::Patrons(PatronCommand::Anonymize(library.ana)),
+    );
+    assert_eq!(
+        library.history(library.ana, ask(1, HistoryOrder::Returned)),
+        None
+    );
+}
+
+#[test]
+fn the_history_is_ordered_paged_and_cut_at_the_retention_period() {
+    let library = library();
+    library.returned(
+        Some(library.ana),
+        library.zebra.1,
+        "2026-10-01",
+        "2026-10-08",
+    );
+    library.returned(
+        Some(library.ana),
+        library.abelha.1,
+        "2026-11-01",
+        "2026-11-05",
+    );
+    library.returned(
+        Some(library.ana),
+        library.mapa.1,
+        "2026-09-01",
+        "2026-09-03",
+    );
+    let read = |order| library.history(library.ana, ask(1, order)).unwrap();
+    assert_eq!(
+        titles(&read(HistoryOrder::Returned)),
+        ["abelha", "Zebra", "Mapa"]
+    );
+    // Capitals do not decide the order by title.
+    assert_eq!(
+        titles(&read(HistoryOrder::Title)),
+        ["abelha", "Mapa", "Zebra"]
+    );
+    // A title without an author comes after those that have one.
+    assert_eq!(
+        titles(&read(HistoryOrder::Author)),
+        ["Zebra", "abelha", "Mapa"]
+    );
+
+    // A return before the first day kept does not show, even before the daily run takes
+    // its patron away (lgpd.md, item 21); the day itself still does.
+    let within = |day| {
+        library
+            .history(
+                library.ana,
+                HistoryAsk {
+                    kept_from: Some(day),
+                    ..ask(1, HistoryOrder::Returned)
+                },
+            )
+            .unwrap()
+    };
+    assert_eq!(titles(&within(date(2026, 10, 8))), ["abelha", "Zebra"]);
+    assert_eq!(within(date(2026, 10, 9)).total, 1);
+    assert_eq!(within(date(2027, 1, 1)).total, 0);
+    assert_eq!(within(date(2027, 1, 1)).pages(), 1);
+
+    // Twenty a page; a page past the last one, or page 0, reads as a real page.
+    for day in 1..=22 {
+        let day = format!("2026-08-{day:02}");
+        library.returned(Some(library.ana), library.zebra.1, &day, &day);
+    }
+    let first = library
+        .history(library.ana, ask(0, HistoryOrder::Returned))
+        .unwrap();
+    assert_eq!((first.total, first.page, first.pages()), (25, 1, 2));
+    assert_eq!(first.loans.len(), HISTORY_PAGE);
+    let last = library
+        .history(library.ana, ask(99, HistoryOrder::Returned))
+        .unwrap();
+    assert_eq!((last.page, last.loans.len()), (2, 5));
+    assert_eq!(last.loans[4].returned, date(2026, 8, 1));
+}
+
+#[test]
+fn a_hidden_record_has_no_link_and_a_deleted_item_keeps_its_title() {
+    let library = library();
+    library.returned(
+        Some(library.ana),
+        library.zebra.1,
+        "2026-10-01",
+        "2026-10-08",
+    );
+    library.returned(
+        Some(library.ana),
+        library.abelha.1,
+        "2026-11-01",
+        "2026-11-05",
+    );
+    // "Zebra" is hidden from the public catalogue; the Item of "abelha" is deleted, with
+    // its record.
+    let version = library
+        .store
+        .instance(library.zebra.0)
+        .unwrap()
+        .unwrap()
+        .version;
+    submit(
+        &library.store,
+        WriteCommand::Catalog(CatalogCommand::UpdateInstance(Box::new(InstanceUpdate {
+            instance: library.zebra.0,
+            row_version: version,
+            changes: vec![InstanceChange::OpacHidden(true)],
+        }))),
+    );
+    let mut deletion =
+        ItemDeletion::new(vec![elzevir_domain::catalog::ItemId(library.abelha.1)]).unwrap();
+    deletion.delete_empty = true;
+    submit(
+        &library.store,
+        WriteCommand::Catalog(CatalogCommand::DeleteItems(deletion)),
+    );
+    let page = library
+        .history(library.ana, ask(1, HistoryOrder::Returned))
+        .unwrap();
+    // The patron still reads what they borrowed, without a link to what the public
+    // catalogue no longer shows.
+    assert_eq!(titles(&page), ["abelha", "Zebra"]);
+    assert_eq!(page.loans[0].record, None);
+    assert_eq!(page.loans[1].record, None);
+}

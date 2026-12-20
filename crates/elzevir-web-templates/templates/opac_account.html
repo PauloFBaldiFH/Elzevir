@@ -143,6 +143,7 @@
 <section class="panel" aria-labelledby="history-title">
   <h2 id="history-title">{{ t.get("opac-history-title") }}</h2>
   <p class="muted">{% if keeps_history %}{{ t.get("opac-history-kept") }}{% else %}{{ t.get("opac-history-not-kept") }}{% endif %}</p>
+  {% if keeps_history %}<p><a class="history-open" href="/conta/historico">{{ t.get("opac-history-open") }}</a></p>{% endif %}
   <form method="post" action="/conta/historico">
     <input type="hidden" name="csrf" value="{{ csrf }}">
     {% if keeps_history %}<button type="submit" class="quiet">{{ t.get("opac-history-stop") }}</button>{% else %}<input type="hidden" name="keep" value="1"><button type="submit" class="quiet">{{ t.get("opac-history-start") }}</button>{% endif %}

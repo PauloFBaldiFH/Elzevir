@@ -658,6 +658,55 @@ pub struct IconText<'a> {
     pub text: &'a str,
 }
 
+/// One returned loan of the reading history page.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct HistoryLoan {
+    /// The title, or the text that says it is no longer in the catalog.
+    pub title: String,
+    /// The main author.
+    pub author: Option<String>,
+    /// The public record, while there is one.
+    pub url: Option<String>,
+    /// "Lent on …, returned on …".
+    pub dates: String,
+}
+
+/// One order of the reading history.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct HistoryOrderLink {
+    /// Its name.
+    pub label: String,
+    /// The first page in this order.
+    pub url: String,
+    /// Whether the list is in this order now.
+    pub current: bool,
+}
+
+/// `GET /conta/historico`: the patron's own reading history
+/// (docs/specs/opac/patron-account.md, items 54 to 58).
+#[derive(Template)]
+#[template(path = "opac_reading_history.html")]
+pub struct OpacReadingHistory<'a> {
+    /// Interface texts.
+    pub t: &'a I18n,
+    /// "N returned loans".
+    pub count: String,
+    /// "Page 2 of 5".
+    pub page_text: String,
+    /// How long each loan is kept, when the library set a period.
+    pub retention: Option<String>,
+    /// The orders offered, the current one marked.
+    pub orders: Vec<HistoryOrderLink>,
+    /// The number of the first loan of the page in the whole list, from 1.
+    pub first: usize,
+    /// The loans of the page.
+    pub loans: Vec<HistoryLoan>,
+    /// The page before, if any.
+    pub previous: Option<String>,
+    /// The page after, if any.
+    pub next: Option<String>,
+}
+
 /// One search result as the list shows it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ResultLine {

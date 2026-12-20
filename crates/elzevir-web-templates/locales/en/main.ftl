@@ -3392,6 +3392,24 @@ opac-history-start = Keep my reading history
 opac-history-stop = Stop keeping my reading history
 opac-history-started = From now on, the items you return are kept in your reading history.
 opac-history-stopped = From now on, the items you return are not kept.
+opac-history-open = See my reading history
+opac-history-none = No returned loan is kept in your reading history yet.
+opac-history-count = { $count ->
+    [one] 1 returned loan
+   *[other] { $count } returned loans
+}
+opac-history-page = Page { $page } of { $pages }
+opac-history-retention = { $days ->
+    [one] Each returned loan is kept for 1 day.
+   *[other] Each returned loan is kept for { $days } days.
+}
+opac-history-order = Order
+opac-history-order-date = Latest return first
+opac-history-order-title = Title
+opac-history-order-author = Author
+opac-history-dates = Lent on { $issued }, returned on { $returned }
+opac-history-untitled = Title no longer in the catalog
+opac-history-pages = Reading history pages
 opac-renewals-left = { $count ->
     [0] No renewals left
     [one] One renewal left

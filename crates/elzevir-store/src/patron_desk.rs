@@ -456,6 +456,16 @@ impl PatronAccounts for ElzevirStore {
             })
     }
 
+    fn reading_history(
+        &self,
+        id: PatronId,
+        ask: elzevir_app::patron_account::HistoryAsk,
+    ) -> Result<Option<elzevir_app::patron_account::ReadingHistoryPage>, PatronAccountError> {
+        self.readers()
+            .read(|c| crate::patron_reading_history::page(c, id, ask))
+            .map_err(|error: rusqlite::Error| PatronAccountError(error.to_string()))
+    }
+
     fn set_reading_history(
         &self,
         id: PatronId,
