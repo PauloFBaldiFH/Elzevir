@@ -19,19 +19,21 @@
     function filterTemplates() {
       const words = normalize(search.value).split(/\s+/).filter(Boolean);
       let count = 0;
+      let showHint = false;
       first = null;
       for (const {control, row, title} of choices) {
         const match = words.every(word => title.includes(word));
         row.hidden = !match;
         if (control instanceof HTMLButtonElement) control.disabled = !match;
         if (match) {
+          if (control.getAttribute("aria-describedby") === branchHint.id) showHint = true;
           first ??= control;
           count++;
         }
       }
       if (branchForm) branchForm.hidden = !branchForm.querySelector("button:enabled");
       if (noBranches) noBranches.hidden = words.length > 0;
-      branchHint.hidden = !templates.querySelector('p:not([hidden]) > a[aria-describedby="branch-summary-hint"]');
+      branchHint.hidden = !showHint;
       status.textContent = count ? status.dataset.count + " " + count : status.dataset.empty;
     }
     function clearTemplates() {
