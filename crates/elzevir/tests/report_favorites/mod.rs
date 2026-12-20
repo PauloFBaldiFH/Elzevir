@@ -76,7 +76,7 @@ fn only_the_owner_can_mark_a_visible_report_without_creating_a_revision() {
     assert_eq!(count("SELECT count(*) FROM report_favorites"), 0);
     assert_eq!(
         count(
-            "SELECT count(*) FROM audit_log WHERE kind='reports.favorite' AND json_extract(payload,'$.report_id')=1 AND payload NOT LIKE '%Stacks%'"
+            "SELECT count(*) FROM audit_log WHERE kind='reports.favorite' AND json_extract(command,'$.report_id')=1 AND command NOT LIKE '%Stacks%'"
         ),
         3
     );
