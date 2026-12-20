@@ -22,7 +22,7 @@
     </div>
     <div class="top-tools">
       <button type="button" class="tool-btn ai-btn" aria-haspopup="dialog" aria-controls="staff-help" aria-keyshortcuts="Alt+I" aria-label="{{ t.get("help-title") }}" title="{{ t.get("help-title") }} · Alt+I">{% call icon("tool-ai") %}{% endcall %}<span>{{ t.get("bar-ai") }}</span></button>
-      <button type="button" class="tool-btn" disabled title="{{ t.get("bar-lists") }} · {{ t.get("bar-soon") }}">{% call icon("tool-lists") %}{% endcall %}<span>{{ t.get("bar-lists") }}</span></button>
+      {% if lists %}<a class="tool-btn" href="/equipe/listas" data-shortcut="l" aria-keyshortcuts="Alt+L" title="{{ t.get("bar-lists") }} · Alt+L">{% call icon("tool-lists") %}{% endcall %}<span>{{ t.get("bar-lists") }}</span></a>{% endif %}
       {% call soon("tool-chat", "bar-chat") %}{% endcall %}
       {% call soon("mod-calendar", "bar-calendar") %}{% endcall %}
       <a class="icon-btn" href="/" aria-label="{{ t.get("nav-to-opac") }}" title="{{ t.get("nav-to-opac") }}">{% call icon("nav-opac") %}{% endcall %}</a>

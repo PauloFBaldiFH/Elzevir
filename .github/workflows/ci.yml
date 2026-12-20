@@ -120,6 +120,9 @@ jobs:
       - name: Check that no barcode reading is lost or joined to another in Chromium and Firefox
         working-directory: e2e
         run: npm run operate-by-code -- ../target/debug/elzevir chromium firefox
+      - name: Check that the staff entries lead somewhere in Chromium and Firefox
+        working-directory: e2e
+        run: npm run staff-entries -- ../target/debug/elzevir chromium firefox
       - name: Check that the patron list pages and is walked by keyboard in Chromium and Firefox
         working-directory: e2e
         run: npm run patron-search-keys -- ../target/debug/elzevir chromium firefox

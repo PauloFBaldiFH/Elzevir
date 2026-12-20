@@ -12,6 +12,7 @@
     "patron-card-after-sign-out": "node patron-card-after-sign-out.mjs",
     "staff-sign-in-wait": "node staff-sign-in-wait.mjs",
     "operate-by-code": "node operate-by-code.mjs",
+    "staff-entries": "node staff-entries.mjs",
     "patron-search-keys": "node patron-search-keys.mjs",
     "desk-registration": "node desk-registration.mjs",
     "page-editor": "node page-editor.mjs",
