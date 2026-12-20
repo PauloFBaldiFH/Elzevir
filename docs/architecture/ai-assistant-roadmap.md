@@ -990,3 +990,22 @@ The staff help endpoint is the only production caller of
 localized button. Selection edits the request. Only a new submission
 rechecks permissions and searches the public catalog across fields.
 A distinguishing word among these choices cannot guarantee a unique hit.
+
+### IA13g recovering from a refused clue request
+
+IA7i (#1280) reached main with all seven checks passing. Rechecked main
+at `8b21a40ab`. The shared translation work in #1279 merged. The private
+page changes in #1284 own the router and browser privacy policy. Keep
+those untouched. #1285 and #241 use other paths.
+
+Seven different refused requests produced one generic hint in each
+language. [Explain the first failed rule](../specs/catalog/guided-discovery.md#correcting-remembered-words-ia13g)
+where the operator edits the request. The application identifies the
+reason in the existing parser. Only the web help handler matches
+`ClueError::Unsupported` and now receives its typed reason. The two
+public visibility test callers use successful candidate lists.
+
+The staff script reads a fixed localized message from an authorized
+422 reply. It discards delayed feedback after an edit. No rejected
+input in the response, added persistence, provider call or change
+to public visibility. The filter preview keeps its own error contract.

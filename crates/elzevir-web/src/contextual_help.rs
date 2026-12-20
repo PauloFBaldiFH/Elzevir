@@ -202,21 +202,39 @@ async fn matches_for(
     state: &AppState,
     headers: &HeaderMap,
     text: String,
-) -> Result<Json<Value>, StatusCode> {
-    use elzevir_app::discovery::clues::{ClueError, Field, candidates};
+) -> Result<(StatusCode, Json<Value>), StatusCode> {
+    use elzevir_app::discovery::clues::{ClueError, ClueProblem, Field, candidates};
     authorize(state, headers, "search").await?;
     let ports = state.inner.opac.clone();
-    let (found, text) = tokio::task::spawn_blocking(move || {
-        candidates(&*ports.index, &*ports.catalog, &text).map(|found| (found, text))
+    let (result, text) = tokio::task::spawn_blocking(move || {
+        (candidates(&*ports.index, &*ports.catalog, &text), text)
     })
     .await
-    .map_err(|_| StatusCode::SERVICE_UNAVAILABLE)?
-    .map_err(|error| match error {
-        ClueError::Unsupported => StatusCode::UNPROCESSABLE_ENTITY,
-        ClueError::Search(_) | ClueError::Catalog(_) => StatusCode::SERVICE_UNAVAILABLE,
-    })?;
+    .map_err(|_| StatusCode::SERVICE_UNAVAILABLE)?;
     authorize(state, headers, "search").await?;
     let t = &state.inner.i18n;
+    let found = match result {
+        Ok(found) => found,
+        Err(ClueError::Unsupported(problem)) => {
+            let key = match problem {
+                ClueProblem::RequestLength => "guided-invalid",
+                ClueProblem::Empty => "guided-missing-word",
+                ClueProblem::Conjunction => "guided-conjunction",
+                ClueProblem::Alternative => "guided-alternative",
+                ClueProblem::Operator => "guided-operator",
+                ClueProblem::NonLetters => "guided-letters",
+                ClueProblem::WordLength => "guided-word-length",
+                ClueProblem::WordCount => "guided-word-count",
+            };
+            return Ok((
+                StatusCode::UNPROCESSABLE_ENTITY,
+                Json(json!({"message": t.get(key)})),
+            ));
+        }
+        Err(ClueError::Search(_) | ClueError::Catalog(_)) => {
+            return Err(StatusCode::SERVICE_UNAVAILABLE);
+        }
+    };
     let question = (found.len() > 1).then(|| t.get("guided-question"));
     let choices: Vec<_> = found
         .iter()
@@ -247,5 +265,8 @@ async fn matches_for(
             })
         })
         .collect();
-    Ok(Json(json!({"candidates": choices, "question": question})))
+    Ok((
+        StatusCode::OK,
+        Json(json!({"candidates": choices, "question": question})),
+    ))
 }
