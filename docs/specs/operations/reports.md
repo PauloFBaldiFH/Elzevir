@@ -879,7 +879,8 @@ Supported fields are `withdrawn`, `has_items`, `has_works`,
 Keep `= :value` parameterized even when the current value is zero or one.
 Reject fixed comparisons on IDs, amounts and counts, and preserve both
 drafts on conversion failure. Apply the same conditions to preview,
-browsing, full counts and downloads.
+browsing, full counts and downloads. In a grouped preview, apply both
+the fixed condition and the parameter before counting the sample by group.
 
 **Find an operator** filters the block palette by its displayed name (ignoring
 case and accents) or by an exact comparison symbol such as `<=`. Press Enter
