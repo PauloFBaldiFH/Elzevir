@@ -65,6 +65,29 @@
 22. An on-site loan is never renewed (Koha: `CanBookBeRenewed` returns `onsite_checkout`), and the patron record marks it "On site" in place of the renewals left.
 23. Out of scope: `OnSiteCheckoutsForce` (on-site checkout for a blocked patron), `OnSiteCheckoutAutoCheck`, `SwitchOnSiteCheckouts` (turning overdue on-site loans into regular loans), and `SpecifyDueDate`.
 
+### Explained refusals (item `W1-14`, first form)
+
+24. Every reason that refuses a checkout, or asks the staff to confirm it, shows as one line with four parts in this order: the fact, the value in force, the source of that value, and the next step ([interaction patterns](../interface/interaction-patterns.md), §1.8). Several reasons show as several lines, in the order of item 8. The decision does not change: only the text does.
+25. The source of a rule value is the rule that decided, as the check found it: `too_many` returns the scope of the limit rule (item 6), and the screen names that scope (branch, patron category and circulation policy, "any" for an open dimension). The screen does not resolve the rules again. When no rule covers the loan, the line says that no circulation rule sets the limit here, so the limit is 0.
+26. Values this version keeps at Koha's default, with no setting yet (`noissuescharge` 5.00, `AllFinesNeedOverride` on, `AllowFineOverride` off, `AllowTooManyOverride` on, `AllowNotForLoanOverride` off, `IssueLostItem` "alert"), are named as Koha's default, by the preference name. Item `W1-8a` turns them into choices, and the second form of `W1-14` then shows the source stored with the command ([ADR 0021](../../adr/0021-single-policy-resolution.md), §3).
+27. The guarantees' and family limits come from the patron's category ([guarantors](guarantors.md), item 10). A line about another patron's data (their debt, a loan or a hold of theirs) states the amount or the fact and never names that patron.
+28. The next step of a rule value depends on the account: with the Administration permission, the line names where the rule is changed (Administration › Circulation rules); without it, the line says that an account with the Administration permission changes it.
+29. The lines, in English (pt-BR in the language pack):
+
+| Reason | Fact and value | Source | Next step |
+|---|---|---|---|
+| Suspended until a date | Suspended until the date | The patron's restriction | Lift it in the patron's restrictions, or lend from that date |
+| Suspended until lifted | Suspended, with no end date | The patron's restriction | Lift it in the patron's restrictions |
+| Enrolment over | Enrolment ended on the date | The patron's record | Renew the enrolment |
+| Debt over the limit | Owes the amount; the limit is the amount | `noissuescharge`, Koha's default | Receive a payment in the patron's account |
+| Guarantees' or family debt | They owe the amount; the limit is the amount | The patron category | Receive a payment |
+| Loan limit (refused or to confirm) | Count of limit | The rule's scope, or no rule | Return a loan, change the rule (item 28), or confirm with `AllowTooManyOverride` |
+| Category may borrow none | The limit is 0 | The rule's scope, or no rule | As above |
+| Any debt (to confirm) | Owes the amount | `AllFinesNeedOverride`, Koha's default | Confirm, or receive a payment |
+| Not for loan, withdrawn, restricted | The Item's status | The Item's record | Change the Item's status in the catalog |
+| Lost (to confirm) | The Item is lost | `IssueLostItem`, Koha's default | Confirm: lending marks it found |
+| On loan to another patron, already with this patron, held for another patron | The fact | The loan or the hold | Confirm, or return the Item first; for this patron, renew instead |
+
 ## 2. Origin in Koha
 
 - `C4::Circulation::CanBookBeIssued` (order of rejections, preferences).

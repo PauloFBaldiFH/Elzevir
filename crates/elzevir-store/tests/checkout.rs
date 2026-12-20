@@ -38,10 +38,10 @@ use elzevir_app::patrons::{
     CategoryChange, PatronCommand, PatronFields, PatronOutput, ReadingHistory,
 };
 use elzevir_app::pending::PendingReader;
-use elzevir_domain::account::{DebitType, PaymentKind, PaymentRefusal};
+use elzevir_domain::account::{DebitType, DebtSettings, PaymentKind, PaymentRefusal};
 use elzevir_domain::catalog::{BranchId, InstanceId, ItemId, Money};
 use elzevir_domain::checkin::{Destination, LoanOutcome, LostOutcome, TransferReason};
-use elzevir_domain::checkout::{Alert, Confirm, HeldFor, Impossible, TooManyReason};
+use elzevir_domain::checkout::{Alert, Confirm, HeldFor, Impossible, Owed, TooManyReason};
 use elzevir_domain::circulation::RenewalBase;
 use elzevir_domain::circulation_rules::RuleScopeKey;
 use elzevir_domain::hold::{Found, HoldMatch, HoldRefusal};
@@ -524,7 +524,9 @@ fn the_patron_and_the_item_can_stop_a_checkout() {
     // The enrolment ends on 2026-12-31: on the next day the patron has expired.
     assert_eq!(
         library.lend("0003", "2027-01-01T10:00:00-03:00", true),
-        Err(CheckoutRefusal::Impossible(vec![Impossible::PatronExpired]))
+        Err(CheckoutRefusal::Impossible(vec![
+            Impossible::PatronExpired(date(2026, 12, 31))
+        ]))
     );
     assert_eq!(
         library.lend("9999", "2026-11-19T10:00:00-03:00", true),
@@ -701,12 +703,12 @@ fn a_loan_is_renewed_within_its_count_and_not_too_soon() {
         .unwrap();
     let due = |text: &str| -> Zoned { format!("{text}[America/Sao_Paulo]").parse().unwrap() };
     assert_eq!(lent.due, due("2026-11-26T23:59:00-03:00"));
-    assert_eq!(
-        library.renew("0001", "2026-11-20T10:00:00-03:00", false),
-        Err(RenewRefusal::Refused(RenewalRefusal::TooSoon {
-            soonest: due("2026-11-23T23:59:00-03:00")
-        }))
-    );
+    let soon = library.renew("0001", "2026-11-20T10:00:00-03:00", false);
+    let Err(RenewRefusal::Refused(RenewalRefusal::TooSoon { soonest, rule })) = soon else {
+        panic!("not too soon");
+    };
+    assert_eq!(soonest, due("2026-11-23T23:59:00-03:00"));
+    assert_eq!(rule.value, "3");
     // The new period starts at the due date.
     let renewed = library
         .renew("0001", "2026-11-24T10:00:00-03:00", false)
@@ -719,9 +721,13 @@ fn a_loan_is_renewed_within_its_count_and_not_too_soon() {
             renewals: 1,
         }
     );
+    let many = library.renew("0001", "2026-12-01T10:00:00-03:00", false);
+    let Err(RenewRefusal::Refused(RenewalRefusal::TooMany { renewals, rule })) = many else {
+        panic!("not too many");
+    };
     assert_eq!(
-        library.renew("0001", "2026-12-01T10:00:00-03:00", false),
-        Err(RenewRefusal::Refused(RenewalRefusal::TooMany))
+        (renewals, rule.map(|rule| rule.value)),
+        (1, Some("1".to_owned()))
     );
     let forced = library
         .renew("0001", "2026-12-01T10:00:00-03:00", true)
@@ -836,7 +842,7 @@ fn a_late_return_charges_its_fine_and_debts_hold_back_checkouts() {
     assert_eq!(
         library.lend("0002", "2026-12-01T10:00:00-03:00", false),
         Err(CheckoutRefusal::NeedsConfirmation(vec![Confirm::Debt(
-            Money(200)
+            Owed::against(Money(200), &DebtSettings::default())
         )]))
     );
     library
@@ -849,9 +855,9 @@ fn a_late_return_charges_its_fine_and_debts_hold_back_checkouts() {
     assert_eq!(back.fine, Some(Money(600)));
     assert_eq!(
         library.lend("0003", "2026-12-21T10:00:00-03:00", true),
-        Err(CheckoutRefusal::Impossible(vec![Impossible::Debt(Money(
-            800
-        ))]))
+        Err(CheckoutRefusal::Impossible(vec![Impossible::Debt(
+            Owed::against(Money(800), &DebtSettings::default())
+        )]))
     );
     // One fine per late return.
     assert_eq!(library.read::<i64>("SELECT count(*) FROM account_lines"), 2);
@@ -2244,7 +2250,8 @@ fn fines_over_the_limit_and_holds_block_a_renewal_and_the_opac_renews_only_its_o
     assert_eq!(
         library.renew("0001", at, false),
         Err(RenewRefusal::Refused(RenewalRefusal::TooMuchOwing {
-            owed: Money(12_000)
+            owed: Money(12_000),
+            limit: Money(10_000),
         }))
     );
     assert_eq!(library.renew("0001", at, true).unwrap().renewals, 1);

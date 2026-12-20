@@ -22,8 +22,9 @@ use elzevir_web_templates::{PillInstance, StaffItemPill};
 use serde::Deserialize;
 
 use crate::catalog::pill_line;
-use crate::circulation::{now, open, refusal_notices};
+use crate::circulation::{now, open};
 use crate::icons::item_icon;
+use crate::loan_refusals::explained;
 use crate::security::tokens_match;
 use crate::{AppState, render};
 
@@ -133,7 +134,8 @@ pub(crate) async fn lend(
     line.refused = match lent {
         Lent::Done => Vec::new(),
         Lent::Refused(key) => vec![t.get(key)],
-        Lent::Rules(refusal) => refusal_notices(t, &refusal)
+        Lent::Rules(refusal) => explained(&state, &session, &refusal)
+            .await
             .into_iter()
             .map(|notice| notice.text)
             .collect(),

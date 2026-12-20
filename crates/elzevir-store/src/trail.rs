@@ -100,6 +100,28 @@ impl TrailReader for ElzevirStore {
             .map_err(|error: rusqlite::Error| CatalogReadError(error.to_string()))
     }
 
+    fn shares(
+        &self,
+        (entity, id): (AuditEntity, i64),
+        (with, with_id): (AuditEntity, i64),
+    ) -> Result<bool, CatalogReadError> {
+        self.readers()
+            .read(|c| {
+                c.prepare_cached(
+                    "SELECT EXISTS (
+                         SELECT 1 FROM audit_entities a
+                         JOIN audit_entities b ON b.audit_seq = a.audit_seq
+                         WHERE a.entity_kind = ?1 AND a.entity_id = ?2
+                           AND b.entity_kind = ?3 AND b.entity_id = ?4)",
+                )?
+                .query_row(
+                    params![entity.number(), id, with.number(), with_id],
+                    |row| row.get(0),
+                )
+            })
+            .map_err(|error: rusqlite::Error| CatalogReadError(error.to_string()))
+    }
+
     fn item(&self, id: i64) -> Result<Option<TrailItem>, CatalogReadError> {
         self.readers()
             .read(|c| {

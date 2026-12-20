@@ -1906,6 +1906,7 @@ dependencies = [
  "futures-util",
  "getrandom 0.4.3",
  "http-body-util",
+ "insta",
  "jiff",
  "serde",
  "serde_json",

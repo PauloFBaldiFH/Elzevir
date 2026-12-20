@@ -26,9 +26,15 @@ fuzz_target!(|text: &str| {
             };
             assert_eq!(row.operator, operator);
             assert_eq!(parts.next().unwrap().trim(), row.text);
-            if row.mode != Mode::All {
-                assert_eq!(row.field, RowField::Title);
-                assert!(matches!(row.mode, Mode::Exact | Mode::Start | Mode::Phrase));
+            let exact = prefix
+                .split_whitespace()
+                .any(|word| matches!(word, "exact" | "exactly" | "exato" | "exata"));
+            assert_eq!(row.mode == Mode::Exact, exact);
+            match row.mode {
+                Mode::All => {}
+                Mode::Exact => assert!(row.field.has_exact()),
+                Mode::Start | Mode::Phrase => assert_eq!(row.field, RowField::Title),
+                _ => panic!("unsupported guided mode"),
             }
             assert!(!fields.contains(&row.field));
             fields.push(row.field);

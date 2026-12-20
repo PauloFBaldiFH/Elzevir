@@ -10,6 +10,7 @@
 //! - `check-deviations`: validates `docs/known-deviations.md`.
 //! - `check-sysprefs`: every Koha preference has a destination in `tools/sysprefs-triage.json`.
 //! - `check-english`: flags likely Portuguese prose in Markdown and Rust comments.
+//! - `check-entries`: the registry of staff screens and the web router agree.
 //! - `ledger [where <name>]`: port ledger, Koha subs cited with `/// Koha:` (needs
 //!   `reference/koha`).
 //! - `ci`: runs every check above, with `codegen` in check mode.
@@ -23,11 +24,13 @@ mod charsets;
 mod codegen;
 mod currencies;
 mod deviations;
+mod entries;
 mod file_size;
 mod i18n;
 mod layers;
 mod ledger;
 mod marc_framework;
+mod screens;
 mod search_fields;
 mod sysprefs;
 mod vocabularies;
@@ -44,6 +47,7 @@ fn main() -> ExitCode {
         "codegen" => codegen::run(&root, codegen_mode()),
         "check-deviations" => deviations::run(&root),
         "check-sysprefs" => sysprefs::run(&root),
+        "check-entries" => entries::run(&root),
         "ledger" => ledger::run(&root, &std::env::args().skip(2).collect::<Vec<_>>()),
         "check-links" => i18n::check_links(&root),
         "check-english" => i18n::check_english(&root),
@@ -56,11 +60,12 @@ fn main() -> ExitCode {
             .and_then(|()| codegen::run(&root, codegen::Mode::Check))
             .and_then(|()| deviations::run(&root))
             .and_then(|()| sysprefs::run(&root))
+            .and_then(|()| entries::run(&root))
             .and_then(|()| i18n::check_links(&root))
             .and_then(|()| i18n::check_fluent(&root))
             .and_then(|()| i18n::check_english(&root)),
         _ => Err(format!(
-            "unknown command `{command}`; expected one of: check-layers, check-file-size, codegen [--check], check-deviations, check-sysprefs, check-links, check-fluent, check-english, check-comments-only, check-translation, ledger, ci"
+            "unknown command `{command}`; expected one of: check-layers, check-file-size, codegen [--check], check-deviations, check-sysprefs, check-entries, check-links, check-fluent, check-english, check-comments-only, check-translation, ledger, ci"
         )),
     };
     match result {

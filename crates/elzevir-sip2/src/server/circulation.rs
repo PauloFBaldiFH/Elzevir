@@ -572,7 +572,7 @@ fn renewal_message(refusal: &CirculationRefusal) -> String {
     let code = match refusal {
         CirculationRefusal::Renew(RenewRefusal::Refused(reason)) => match reason {
             RenewalRefusal::OnHold => "Item unavailable due to outstanding holds",
-            RenewalRefusal::TooMany => "Item has reached maximum renewals",
+            RenewalRefusal::TooMany { .. } => "Item has reached maximum renewals",
             RenewalRefusal::TooSoon { .. } => "too_soon",
             RenewalRefusal::Overdue => "overdue",
             RenewalRefusal::OnSite => "onsite_checkout",

@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! The staff header (interface §22): one registry of search scopes and "New" entries, the
-//! header drawn into every staff screen, and the search dispatch behind it.
+//! The staff header (interface §22): the header drawn into every staff screen from the
+//! registry of staff screens (`data/elzevir/staff-screens.json`, item 5), and the search
+//! dispatch behind it.
 //!
-//! Features from later roadmaps join as registry entries once their screens exist; until then
-//! they have no entry, so nothing on the page points to a screen that is not there.
+//! Features from later roadmaps join the registry once their screens exist; until then they
+//! have no entry, so nothing on the page points to a screen that is not there.
 
 use askama::Template;
 use axum::body::{Body, HttpBody};
@@ -19,558 +20,69 @@ use elzevir_web_templates::{
 
 use crate::catalog::CatalogParams;
 use crate::facets;
+use crate::generated::staff_screens::{MODULES, NEW_ENTRIES, SCOPES, SCREENS, TOOLS};
+use crate::screens::{LinkEntry, ScopeEntry};
 use crate::session::ActiveSession;
 use crate::staff::current_session;
 use crate::{AppState, render};
 
-/// The catalog's scope, whose bar carries the advanced search's other rows and filters.
 /// The Administration page, and the start of the addresses of the screens it lists.
 const ADMINISTRATION: &str = "/equipe/admin";
 
+/// The catalog's scope, whose bar carries the advanced search's other rows and filters.
 const CATALOG_SCOPE: &str = "acervo";
 
 /// The repository's scope: the catalog listing kept to Instances with a deposit
 /// (docs/specs/repository/deposit.md, stage 5, item 15).
 const REPOSITORY_SCOPE: &str = "repositorios";
 
-/// The Repository scope with every deposit, whatever its state.
-const REPOSITORY_LISTING: &str = "/equipe/acervo?f=deposit%3Aany";
-
-/// Who may use an entry, judged on the server for the header and again for the dispatch.
-type Allowed = fn(&AppState, &ActiveSession) -> bool;
-
-/// One search scope: what the operator types and the screen that answers.
-struct ScopeEntry {
-    /// The value of `escopo`.
-    key: &'static str,
-    label_key: &'static str,
-    hint_key: &'static str,
-    icon: &'static str,
-    tone: &'static str,
-    /// Letter used with Alt (§22 item 6).
-    shortcut: char,
-    /// Path of the screen that answers and the query parameter it reads; `None` while the
-    /// screen does not exist yet, so the scope shows as a disabled placeholder.
-    target: Option<(&'static str, &'static str)>,
-    /// Whether it acts on an Item instead of searching (the draft's "operations").
-    operation: bool,
-    allowed: Allowed,
-}
-
-/// One link of the header, the drawer or the home: a module, a tool or a "New" entry.
-struct LinkEntry {
-    label_key: &'static str,
-    icon: &'static str,
-    tone: &'static str,
-    /// Where it goes; `None` while the screen does not exist yet (a placeholder).
-    href: Option<&'static str>,
-    allowed: Allowed,
-}
-
-const fn link(
-    label_key: &'static str,
-    icon: &'static str,
-    tone: &'static str,
-    href: Option<&'static str>,
-    allowed: Allowed,
-) -> LinkEntry {
-    LinkEntry {
-        label_key,
-        icon,
-        tone,
-        href,
-        allowed,
-    }
-}
-
-/// The search scopes, in the order of the home-v11 draft.
-const SCOPES: [ScopeEntry; 6] = [
-    ScopeEntry {
-        key: "leitores",
-        label_key: "bar-scope-patrons",
-        hint_key: "bar-hint-patrons",
-        icon: "bar-patrons",
-        tone: "patrons",
-        shortcut: 'u',
-        target: Some(("/equipe/leitores", "q")),
-        operation: false,
-        allowed: sees_patrons,
-    },
-    ScopeEntry {
-        key: CATALOG_SCOPE,
-        label_key: "bar-scope-catalog",
-        hint_key: "bar-hint-catalog",
-        icon: "bar-catalog",
-        tone: "catalog",
-        shortcut: 'c',
-        target: Some(("/equipe/acervo", "q")),
-        operation: false,
-        allowed: any_staff,
-    },
-    ScopeEntry {
-        key: "autoridades",
-        label_key: "bar-scope-authorities",
-        hint_key: "bar-hint-authorities",
-        icon: "mod-authorities",
-        tone: "catalog",
-        shortcut: 'a',
-        target: None,
-        operation: false,
-        allowed: any_staff,
-    },
-    ScopeEntry {
-        key: REPOSITORY_SCOPE,
-        label_key: "bar-scope-repositories",
-        hint_key: "bar-hint-repositories",
-        icon: "mod-repositories",
-        // The repository is part of the catalog (§22 item 8).
-        tone: "catalog",
-        shortcut: 'p',
-        // The catalog listing with a deposit filter (deposit.md, stage 5, item 15).
-        target: Some(("/equipe/acervo", "q")),
-        operation: false,
-        allowed: repository_staff,
-    },
-    ScopeEntry {
-        key: "devolucao",
-        label_key: "bar-scope-checkin",
-        hint_key: "bar-hint-checkin",
-        icon: "bar-checkin",
-        tone: "circulation",
-        shortcut: 'd',
-        // The desk opens with the barcode filled in, so the desk's branch is still chosen there.
-        target: Some(("/equipe/circulacao/devolucao", "codigo")),
-        operation: true,
-        allowed: circulates,
-    },
-    ScopeEntry {
-        key: "renovacao",
-        label_key: "bar-scope-renewal",
-        hint_key: "bar-hint-renewal",
-        icon: "mod-renew",
-        tone: "circulation",
-        shortcut: 'r',
-        target: None,
-        operation: true,
-        allowed: any_staff,
-    },
-];
-
-/// The "New" menu, in the draft's order.
-const NEW_ENTRIES: [LinkEntry; 5] = [
-    link(
-        "bar-new-record",
-        "bar-catalog",
-        "catalog",
-        Some("/equipe/acervo/nova"),
-        catalogues,
-    ),
-    link(
-        "bar-new-patron",
-        "bar-patrons",
-        "patrons",
-        Some("/equipe/leitores/novo"),
-        manages_patrons,
-    ),
-    link(
-        "bar-new-authority",
-        "mod-authorities",
-        "catalog",
-        None,
-        any_staff,
-    ),
-    // A deposit belongs to an Instance without one, so the entry opens the catalog with a
-    // notice (deposit.md, stage 5, item 17).
-    link(
-        "bar-new-repository",
-        "mod-repositories",
-        "catalog",
-        Some("/equipe/acervo?novo=deposito"),
-        repository_staff,
-    ),
-    link(
-        "bar-new-subscription",
-        "mod-serials",
-        "circulation",
-        Some("/equipe/periodicos/assinaturas/nova"),
-        creates_subscriptions,
-    ),
-];
-
-/// The main modules of the home and the drawer, in the draft's order and tones.
-const MODULES: [LinkEntry; 9] = [
-    link(
-        "module-circulation",
-        "bar-circulation",
-        "circulation",
-        Some("/equipe/circulacao/devolucao"),
-        circulates,
-    ),
-    link(
-        "module-patrons",
-        "bar-patrons",
-        "patrons",
-        Some("/equipe/leitores"),
-        sees_patrons,
-    ),
-    link(
-        "module-cataloguing",
-        "bar-catalog",
-        "catalog",
-        Some("/equipe/acervo"),
-        any_staff,
-    ),
-    link(
-        "module-authorities",
-        "mod-authorities",
-        "catalog",
-        None,
-        any_staff,
-    ),
-    // One Repositories module (§22 item 11), leading to the Repository scope of the
-    // catalog (deposit.md, stage 5, item 17).
-    link(
-        "module-repositories",
-        "mod-repositories",
-        "catalog",
-        Some(REPOSITORY_LISTING),
-        repository_staff,
-    ),
-    link(
-        "module-serials",
-        "mod-serials",
-        "circulation",
-        None,
-        any_staff,
-    ),
-    link(
-        "module-reports",
-        "mod-reports",
-        "admin",
-        Some("/equipe/relatorios"),
-        has_reports,
-    ),
-    link("module-tools", "mod-tools", "admin", None, any_staff),
-    link(
-        "module-administration",
-        "mod-rules",
-        "admin",
-        Some(ADMINISTRATION),
-        opens_administration,
-    ),
-];
-
-/// Screens that exist today, listed in the drawer under the modules until each module page
-/// gathers its own.
-const TOOLS: [LinkEntry; 37] = [
-    link(
-        "import-authority-review",
-        "mod-import",
-        "catalog",
-        Some("/equipe/importar/autoridades"),
-        imports,
-    ),
-    link(
-        "import-patron-review",
-        "mod-import",
-        "patrons",
-        Some("/equipe/importar/leitores"),
-        patron_imports,
-    ),
-    link(
-        "tool-patron-sheet",
-        "mod-import",
-        "patrons",
-        Some("/equipe/leitores/planilha"),
-        manages_patrons,
-    ),
-    link(
-        "tool-import",
-        "mod-import",
-        "catalog",
-        Some("/equipe/acervo/importar"),
-        imports,
-    ),
-    link(
-        "tool-inventory",
-        "mod-tools",
-        "catalog",
-        Some("/equipe/acervo/inventario"),
-        catalogues,
-    ),
-    link(
-        "tool-item-batches",
-        "mod-tools",
-        "catalog",
-        Some("/equipe/acervo/exemplares/lote"),
-        catalogues,
-    ),
-    link(
-        "tool-library-lists",
-        "mod-tools",
-        "catalog",
-        Some("/equipe/listas"),
-        crate::library_lists::keeps_library_lists,
-    ),
-    link(
-        "tool-labels-cards",
-        "mod-tools",
-        "catalog",
-        Some("/equipe/etiquetas"),
-        crate::print_adjustments::keeps_print_settings,
-    ),
-    link(
-        "tool-authority-duplicates",
-        "mod-tools",
-        "catalog",
-        Some("/equipe/acervo/autoridades/duplicadas"),
-        catalogues,
-    ),
-    link(
-        "tool-authority-unused",
-        "mod-tools",
-        "catalog",
-        Some("/equipe/acervo/autoridades/sem-uso"),
-        catalogues,
-    ),
-    link(
-        "tool-authority-linking",
-        "mod-tools",
-        "catalog",
-        Some("/equipe/acervo/autoridades/ligar"),
-        catalogues,
-    ),
-    link(
-        "tool-holds-to-pull",
-        "mod-holds",
-        "circulation",
-        Some("/equipe/circulacao/separar"),
-        circulates,
-    ),
-    link(
-        "tool-holds-waiting",
-        "mod-holds",
-        "circulation",
-        Some(crate::waiting_holds::PATH),
-        waits_holds,
-    ),
-    link(
-        "tool-printed-notices",
-        "mod-notices",
-        "circulation",
-        Some("/equipe/circulacao/avisos"),
-        circulates,
-    ),
-    link(
-        "tool-registries",
-        "mod-registries",
-        "admin",
-        Some("/equipe/admin/cadastros"),
-        catalogues,
-    ),
-    link(
-        "tool-rules",
-        "mod-admin",
-        "admin",
-        Some("/equipe/admin/regras"),
-        administers,
-    ),
-    link(
-        "tool-koha-switch",
-        "mod-import",
-        "admin",
-        Some(crate::koha_switch::PATH),
-        administers,
-    ),
-    link(
-        "tool-notices",
-        "mod-bell",
-        "admin",
-        Some("/equipe/admin/avisos"),
-        administers,
-    ),
-    link(
-        "tool-calendar",
-        "mod-calendar",
-        "admin",
-        Some("/equipe/admin/calendario"),
-        administers,
-    ),
-    link(
-        "tool-appearance",
-        "mod-appearance",
-        "admin",
-        Some("/equipe/admin/aparencia"),
-        sets_appearance,
-    ),
-    link(
-        "ai-settings-title",
-        "tool-ai",
-        "admin",
-        Some("/equipe/admin/ia"),
-        crate::ai_settings::offered,
-    ),
-    link(
-        "tool-catalog-settings",
-        "mod-admin",
-        "admin",
-        Some("/equipe/admin/catalogo"),
-        crate::catalog_settings::offered,
-    ),
-    link(
-        "tool-contents",
-        "mod-news",
-        "admin",
-        Some("/equipe/conteudo"),
-        writes_contents,
-    ),
-    link(
-        "tool-subscriptions",
-        "mod-serials",
-        "circulation",
-        Some("/equipe/periodicos/assinaturas"),
-        crate::serials::subscriptions::sees_subscriptions,
-    ),
-    link(
-        "tool-serial-frequencies",
-        "mod-serials",
-        "circulation",
-        Some("/equipe/periodicos/frequencias"),
-        sets_serials,
-    ),
-    link(
-        "tool-serial-patterns",
-        "mod-serials",
-        "circulation",
-        Some("/equipe/periodicos/padroes"),
-        sets_serials,
-    ),
-    link(
-        "tool-serial-claims",
-        "mod-serials",
-        "circulation",
-        Some("/equipe/periodicos/reclamacoes"),
-        crate::serials::claims::claims_issues,
-    ),
-    link(
-        "tool-serial-expiry",
-        "mod-serials",
-        "circulation",
-        Some(crate::serials::expiry::WORKLIST),
-        crate::serials::expiry::checks_expiry,
-    ),
-    link(
-        "tool-suggestions",
-        "mod-acquisitions",
-        "circulation",
-        Some("/equipe/aquisicao/sugestoes"),
-        works_suggestions,
-    ),
-    link(
-        "tool-suggestion-reasons",
-        "mod-acquisitions",
-        "circulation",
-        Some("/equipe/aquisicao/motivos"),
-        works_suggestions,
-    ),
-    link(
-        "tool-currencies",
-        "mod-acquisitions",
-        "circulation",
-        Some("/equipe/aquisicao/moedas"),
-        crate::currencies::keeps_currencies,
-    ),
-    link(
-        "tool-vendors",
-        "mod-acquisitions",
-        "circulation",
-        Some("/equipe/aquisicao/fornecedores"),
-        crate::vendors::keeps_vendors,
-    ),
-    link(
-        "tool-baskets",
-        "mod-acquisitions",
-        "circulation",
-        Some("/equipe/aquisicao/cestas"),
-        crate::baskets::keeps_baskets,
-    ),
-    link(
-        "tool-invoices",
-        "mod-acquisitions",
-        "circulation",
-        Some("/equipe/aquisicao/notas-fiscais"),
-        crate::invoices::keeps_invoices,
-    ),
-    link(
-        "tool-late-orders",
-        "mod-acquisitions",
-        "circulation",
-        Some("/equipe/aquisicao/pedidos-atrasados"),
-        crate::late_orders::checks_late_orders,
-    ),
-    link(
-        "tool-budgets",
-        "mod-acquisitions",
-        "circulation",
-        Some("/equipe/aquisicao/orcamentos"),
-        crate::budgets::keeps_budgets,
-    ),
-    link(
-        "tool-staff-profiles",
-        "mod-admin",
-        "admin",
-        Some("/equipe/admin/perfis"),
-        manages_staff,
-    ),
-];
-
-fn any_staff(_: &AppState, _: &ActiveSession) -> bool {
+pub(crate) fn any_staff(_: &AppState, _: &ActiveSession) -> bool {
     true
 }
 
-fn has_reports(state: &AppState, _: &ActiveSession) -> bool {
+pub(crate) fn has_reports(state: &AppState, _: &ActiveSession) -> bool {
     state.reports.is_some()
 }
 
-fn sees_patrons(state: &AppState, session: &ActiveSession) -> bool {
+pub(crate) fn sees_patrons(state: &AppState, session: &ActiveSession) -> bool {
     state.patrons.is_some()
         && (session.identity.can(Permission::Circulation)
             || session.identity.can(Permission::Patrons))
 }
 
-fn circulates(state: &AppState, session: &ActiveSession) -> bool {
+pub(crate) fn circulates(state: &AppState, session: &ActiveSession) -> bool {
     state.patrons.is_some()
         && state.loans.is_some()
         && session.identity.can(Permission::Circulation)
 }
 
-fn waits_holds(state: &AppState, session: &ActiveSession) -> bool {
+pub(crate) fn waits_holds(state: &AppState, session: &ActiveSession) -> bool {
     state.patrons.is_some()
         && state.loans.is_some()
         && crate::waiting_holds::sees_waiting_holds(session)
 }
 
-fn catalogues(_: &AppState, session: &ActiveSession) -> bool {
+pub(crate) fn catalogues(_: &AppState, session: &ActiveSession) -> bool {
     session.identity.can(Permission::Cataloguing)
 }
 
-fn repository_staff(state: &AppState, session: &ActiveSession) -> bool {
+pub(crate) fn repository_staff(state: &AppState, session: &ActiveSession) -> bool {
     state.desk.is_some() && catalogues(state, session)
 }
 
-fn imports(state: &AppState, session: &ActiveSession) -> bool {
+pub(crate) fn imports(state: &AppState, session: &ActiveSession) -> bool {
     state.imports.is_some() && session.identity.can(Permission::Cataloguing)
 }
 
-fn patron_imports(state: &AppState, session: &ActiveSession) -> bool {
+pub(crate) fn patron_imports(state: &AppState, session: &ActiveSession) -> bool {
     state.imports.is_some() && session.identity.can(Permission::Patrons)
 }
 
-fn manages_staff(_: &AppState, session: &ActiveSession) -> bool {
+pub(crate) fn manages_staff(_: &AppState, session: &ActiveSession) -> bool {
     session.identity.can(Permission::StaffAccounts)
 }
 
-fn writes_contents(state: &AppState, session: &ActiveSession) -> bool {
+pub(crate) fn writes_contents(state: &AppState, session: &ActiveSession) -> bool {
     state.contents.is_some() && session.identity.can(Permission::NewsAndPages)
 }
 
@@ -579,12 +91,12 @@ pub(crate) fn works_suggestions(state: &AppState, session: &ActiveSession) -> bo
     state.suggestions.is_some() && session.identity.can(Permission::PurchaseSuggestions)
 }
 
-fn administers(_: &AppState, session: &ActiveSession) -> bool {
+pub(crate) fn administers(_: &AppState, session: &ActiveSession) -> bool {
     session.identity.can(Permission::Administration)
 }
 
 /// Whether the Administration page has anything for this operator (§22 item 17).
-fn opens_administration(state: &AppState, session: &ActiveSession) -> bool {
+pub(crate) fn opens_administration(state: &AppState, session: &ActiveSession) -> bool {
     !administration_links(state, session).is_empty()
 }
 
@@ -617,21 +129,21 @@ pub(crate) async fn administration(State(state): State<AppState>, headers: Heade
     })
 }
 
-fn creates_subscriptions(state: &AppState, session: &ActiveSession) -> bool {
+pub(crate) fn creates_subscriptions(state: &AppState, session: &ActiveSession) -> bool {
     state.subscriptions.is_some()
         && state.serials.is_some()
         && session.identity.can(Permission::CreateSubscriptions)
 }
 
-fn sets_appearance(state: &AppState, session: &ActiveSession) -> bool {
+pub(crate) fn sets_appearance(state: &AppState, session: &ActiveSession) -> bool {
     state.appearance.is_some() && session.identity.can(Permission::Administration)
 }
 
-fn sets_serials(state: &AppState, session: &ActiveSession) -> bool {
+pub(crate) fn sets_serials(state: &AppState, session: &ActiveSession) -> bool {
     state.serials.is_some() && session.identity.can(Permission::SerialSettings)
 }
 
-fn manages_patrons(state: &AppState, session: &ActiveSession) -> bool {
+pub(crate) fn manages_patrons(state: &AppState, session: &ActiveSession) -> bool {
     state.patrons.is_some() && session.identity.can(Permission::Patrons)
 }
 
@@ -673,32 +185,12 @@ pub(crate) fn screen_at(
     session: &ActiveSession,
     path: &str,
 ) -> Option<RefusedScreen> {
-    let scopes = SCOPES.iter().filter_map(|entry| {
-        entry
-            .target
-            .map(|(href, _)| (href, entry.label_key, entry.allowed))
-    });
-    let links = [&NEW_ENTRIES[..], &MODULES[..], &TOOLS[..]]
-        .into_iter()
-        .flatten()
-        .filter_map(|entry| {
-            entry
-                .href
-                .map(|href| (href, entry.label_key, entry.allowed))
-        });
-    let (_, label_key, allowed) = scopes
-        .chain(links)
-        .map(|(href, label_key, allowed)| {
-            let address = href.split_once('?').map_or(href, |(address, _)| address);
-            (address, label_key, allowed)
-        })
-        .filter(|(address, _, _)| {
-            path.strip_prefix(address)
-                .is_some_and(|rest| rest.is_empty() || rest.starts_with('/'))
-        })
-        // The longest address is the closest screen; of equals, the first in the registry.
-        .rev()
-        .max_by_key(|(address, _, _)| address.len())?;
+    let (_, label_key, allowed) = SCREENS
+        .iter()
+        .map(|screen| (screen.route, screen.name_key, screen.allowed))
+        .filter(|(route, _, _)| covers(route, path))
+        // The longest address is the closest screen.
+        .max_by_key(|(route, _, _)| route.len())?;
     if allowed(state, session) {
         return None;
     }
@@ -706,6 +198,17 @@ pub(crate) fn screen_at(
     Some(RefusedScreen {
         label_key,
         opened_by,
+    })
+}
+
+/// Whether the screen at `route` covers `path`: the path is the route or under it, segment
+/// by segment, with a `{…}` segment of the route standing for any one segment.
+fn covers(route: &str, path: &str) -> bool {
+    let mut segments = path.split('/');
+    route.split('/').all(|expected| {
+        segments.next().is_some_and(|segment| {
+            segment == expected || (expected.starts_with('{') && !segment.is_empty())
+        })
     })
 }
 
@@ -994,6 +497,60 @@ mod tests {
             )
             .collect::<Vec<_>>();
         assert_eq!(tones, ["catalog"; 3]);
+    }
+
+    /// Every address and shortcut the header offers, in registry order: the registry may move
+    /// or grow, but an approved address or shortcut does not change (W1-5a).
+    #[test]
+    fn addresses_and_shortcuts_do_not_change() {
+        use std::fmt::Write as _;
+        let mut out = String::new();
+        for scope in &SCOPES {
+            let target = scope.target.map_or_else(
+                || "(none)".to_owned(),
+                |(path, name)| format!("{path}?{name}="),
+            );
+            writeln!(
+                out,
+                "scope {} {} Alt+{} {} {} {} {target}{}",
+                scope.key,
+                scope.label_key,
+                scope.shortcut,
+                scope.icon,
+                scope.tone,
+                scope.hint_key,
+                if scope.operation { " operation" } else { "" }
+            )
+            .unwrap();
+        }
+        for (list, entries) in [
+            ("new", &NEW_ENTRIES[..]),
+            ("module", &MODULES[..]),
+            ("tool", &TOOLS[..]),
+        ] {
+            for entry in entries {
+                writeln!(
+                    out,
+                    "{list} {} {} {} {}",
+                    entry.label_key,
+                    entry.icon,
+                    entry.tone,
+                    entry.href.unwrap_or("(none)")
+                )
+                .unwrap();
+            }
+        }
+        insta::assert_snapshot!(out);
+    }
+
+    #[test]
+    fn a_screen_covers_its_address_and_what_is_under_it() {
+        assert!(covers("/equipe/leitores", "/equipe/leitores"));
+        assert!(covers("/equipe/leitores", "/equipe/leitores/7/historico"));
+        assert!(!covers("/equipe/leitores", "/equipe/leitoresx"));
+        assert!(covers("/equipe/leitores/{id}", "/equipe/leitores/7"));
+        assert!(!covers("/equipe/leitores/{id}", "/equipe/leitores"));
+        assert!(!covers("/equipe/leitores/{id}", "/equipe/leitores/"));
     }
 
     #[test]

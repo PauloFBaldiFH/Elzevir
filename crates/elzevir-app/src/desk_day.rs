@@ -410,7 +410,7 @@ pub fn transfer_answer(sent: bool, keys: &[&str], hold: &str) -> String {
 
 #[cfg(test)]
 mod tests {
-    use elzevir_domain::checkout::{HeldFor, Impossible};
+    use elzevir_domain::checkout::{HeldFor, Impossible, Owed};
     use elzevir_domain::hold::HoldRefusal;
     use elzevir_domain::renewal::RenewalRefusal;
     use elzevir_domain::suspension::SuspensionEnd;
@@ -617,7 +617,7 @@ mod tests {
         let due: Zoned = "2026-12-11T23:59:00[America/Sao_Paulo]".parse().unwrap();
         assert_eq!(checkout_answer(Ok(&due)), "ok due 2026-12-11 23:59");
         let suspended = CheckoutRefusal::Impossible(vec![
-            Impossible::PatronExpired,
+            Impossible::PatronExpired(jiff::civil::date(2026, 11, 30)),
             Impossible::Suspended(SuspensionEnd::WhenLifted),
         ]);
         assert_eq!(
@@ -626,8 +626,14 @@ mod tests {
         );
         let confirm = CheckoutRefusal::NeedsConfirmation(vec![
             Confirm::Held(HeldFor::Waiting),
-            Confirm::Debt(Money(700)),
-            Confirm::Debt(Money(700)),
+            Confirm::Debt(Owed {
+                owed: Money(700),
+                limit: None,
+            }),
+            Confirm::Debt(Owed {
+                owed: Money(700),
+                limit: None,
+            }),
         ]);
         assert_eq!(
             checkout_answer(Err(&confirm)),
@@ -639,7 +645,10 @@ mod tests {
         );
         assert_eq!(renew_answer(Ok(&due)), "ok due 2026-12-11 23:59");
         assert_eq!(
-            renew_answer(Err(&RenewRefusal::Refused(RenewalRefusal::TooMany))),
+            renew_answer(Err(&RenewRefusal::Refused(RenewalRefusal::TooMany {
+                renewals: 1,
+                rule: None,
+            }))),
             "too_many"
         );
         assert_eq!(renew_answer(Err(&RenewRefusal::NotOnLoan)), "no_checkout");

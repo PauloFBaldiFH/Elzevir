@@ -82,23 +82,26 @@ pub(crate) async fn history(
     let t = &state.inner.i18n;
     match read {
         Ok(Ok(Some(read))) => page_of(t, id, page, read),
-        Ok(Ok(None)) => {
-            let number = id.0.to_string();
-            let mut response = render(&StaffRefusal {
-                t,
-                fact: t.get("trail-patron-gone"),
-                lines: vec![
-                    t.get_with("trail-patron-gone-value", "patron", &number),
-                    t.get("trail-patron-gone-source"),
-                    t.get("trail-patron-gone-next"),
-                ],
-            });
-            *response.status_mut() = StatusCode::NOT_FOUND;
-            response
-        }
+        Ok(Ok(None)) => gone(t, id),
         Ok(Err(error)) => failed(&error),
         Err(_) => StatusCode::SERVICE_UNAVAILABLE.into_response(),
     }
+}
+
+/// The refusal for an anonymized or unknown patron: nothing is shown or logged.
+pub(crate) fn gone(t: &I18n, id: PatronId) -> Response {
+    let number = id.0.to_string();
+    let mut response = render(&StaffRefusal {
+        t,
+        fact: t.get("trail-patron-gone"),
+        lines: vec![
+            t.get_with("trail-patron-gone-value", "patron", &number),
+            t.get("trail-patron-gone-source"),
+            t.get("trail-patron-gone-next"),
+        ],
+    });
+    *response.status_mut() = StatusCode::NOT_FOUND;
+    response
 }
 
 /// For each change of the record on the page, the whole record before it: the next older
@@ -133,7 +136,7 @@ fn earlier_records(
 }
 
 /// The store could not read the trail.
-fn unavailable(error: elzevir_app::catalog::CatalogReadError) -> PatronDeskError {
+pub(crate) fn unavailable(error: elzevir_app::catalog::CatalogReadError) -> PatronDeskError {
     PatronDeskError::Unavailable(error.0)
 }
 

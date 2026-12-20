@@ -8,6 +8,7 @@ pub mod guided;
 pub use conversion::{ConversionDiagnostic, ConversionError, SqlPosition};
 pub mod spreadsheet;
 pub mod studio;
+mod summary;
 
 use elzevir_domain::catalog::BranchId;
 use jiff::civil::Date;

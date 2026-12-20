@@ -88,6 +88,40 @@ fn every_entry_of_the_home_and_the_drawer_leads_somewhere() {
     drop(server);
 }
 
+/// The registry's access test is the one the route applies: what the home and the drawer
+/// hide from an operator, the server refuses them (W1-5a; `cargo xtask check-entries` leaves
+/// this half to a running server).
+#[test]
+fn what_the_header_hides_the_server_refuses() {
+    let data = tempfile::tempdir().unwrap();
+    with_accounts(data.path());
+    let (server, address) = start(data.path());
+    let adm = sign_in(address, "adm");
+    let everything = staff_links(&request(address, "GET", "/equipe", &adm, ""));
+    for login in ["cir", "lei", "cat", "new"] {
+        let cookie = sign_in(address, login);
+        let shown = staff_links(&request(address, "GET", "/equipe", &cookie, ""));
+        // A link with a query is a view of a screen, such as the Repository module's listing
+        // of the catalog: the screen's own access is the route's, and the view's narrower one
+        // only decides whom the entry is offered to.
+        let hidden: Vec<&String> = everything
+            .iter()
+            .filter(|link| !shown.contains(link) && !link.contains('?'))
+            .collect();
+        assert!(!hidden.is_empty(), "{login}");
+        for link in hidden {
+            let answer = request(address, "GET", link, &cookie, "");
+            assert_eq!(
+                status(&answer),
+                "403",
+                "{login} {link}: {}",
+                answer.lines().next().unwrap_or_default()
+            );
+        }
+    }
+    drop(server);
+}
+
 #[test]
 fn administration_lists_the_screens_the_operator_may_use() {
     let data = tempfile::tempdir().unwrap();
