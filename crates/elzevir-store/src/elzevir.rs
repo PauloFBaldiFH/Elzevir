@@ -174,6 +174,9 @@ fn dispatch(
         // (backup.md, "The previous copy").
         WriteCommand::PreviousCopyRemoved(_) => Ok(WriteOutput::PreviousCopyRemovalRecorded),
         WriteCommand::PreviousCopyPutBack(_) => Ok(WriteOutput::PreviousCopyPutBackRecorded),
+        WriteCommand::RestoreLeftoversRemoved(_) => {
+            Ok(WriteOutput::RestoreLeftoversRemovalRecorded)
+        }
         WriteCommand::ImportPatrons(cmd) => crate::patron_import::apply(tx, cmd),
         WriteCommand::SelectCapture(choice) => crate::ai_settings::apply(tx, choice),
         WriteCommand::CaptureUsage(scope, event) => crate::capture_usage::apply(tx, *scope, event),
