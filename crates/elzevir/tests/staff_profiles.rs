@@ -181,7 +181,7 @@ fn profile_id(page: &str, name: &str) -> String {
 fn staff_id(page: &str, login: &str) -> String {
     let row = page
         .split("<tr>")
-        .find(|row| row.contains(&format!(">{login}</th>")))
+        .find(|row| row.contains(&format!(">{login}</a></th>")))
         .unwrap();
     row.split_once("name=\"staff\" value=\"")
         .unwrap()
@@ -404,3 +404,4 @@ fn an_account_is_created_disabled_and_given_a_password_on_the_page() {
     );
     assert!(!attempt.starts_with("HTTP/1.0 303 "), "{attempt}");
 }
+mod report_branches;

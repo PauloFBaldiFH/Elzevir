@@ -460,7 +460,7 @@ fn populate(
     let data = crate::open_store(data_dir)?;
     write_administrator(&data.store, login, hash)?;
     if let Some(profile) = profile {
-        use elzevir_app::catalog::CatalogCommand;
+        use elzevir_app::catalog::{CatalogCommand, CatalogOutput};
         let key = match profile {
             Profile::Public => "setup-public",
             Profile::School => "setup-school",
@@ -474,11 +474,26 @@ fn populate(
                 name: messages.get("setup-policy"),
             },
         ] {
-            data.store
+            let output = data
+                .store
                 .submit(WriteCommand::Catalog(command))
                 .map_err(|error| error.to_string())?
                 .wait()
                 .map_err(|error| error.to_string())?;
+            // The administrator made at installation reads the individual circulation
+            // records of every branch, and the first one is all there is
+            // (staff-profiles.md, item 38).
+            if let WriteOutput::Catalog(CatalogOutput::Branch(branch)) = output {
+                data.store
+                    .submit(WriteCommand::Staff(StaffCommand::SetReportBranch {
+                        login: login.to_owned(),
+                        branch: branch.0,
+                        grant: true,
+                    }))
+                    .map_err(|error| error.to_string())?
+                    .wait()
+                    .map_err(|error| error.to_string())?;
+            }
         }
     }
     drop(crate::open_index(data_dir)?);

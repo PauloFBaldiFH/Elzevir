@@ -264,3 +264,31 @@ fn default_init_creates_the_institution_and_index_in_xdg_data_home() {
     assert!(data.join("index/meta.json").is_file());
     assert!(log_in(&open(&data), "admin", PASSWORD).is_ok());
 }
+
+#[test]
+fn a_setup_profile_grants_its_first_branch_to_the_first_administrator() {
+    // staff-profiles.md, item 38: the administrator made at installation reads the
+    // individual circulation records of the only branch there is.
+    let root = tempfile::tempdir().unwrap();
+    let result = init(root.path(), &["--profile", "public"], PASSWORD);
+    assert!(
+        result.status.success(),
+        "{}",
+        String::from_utf8_lossy(&result.stderr)
+    );
+    let db = rusqlite::Connection::open(root.path().join("data-local/elzevir.db")).unwrap();
+    let granted: Vec<(String, i64)> = db
+        .prepare(
+            "SELECT s.login, g.branch_id FROM report_branch_grants g
+             JOIN staff_accounts s ON s.id = g.staff_id",
+        )
+        .unwrap()
+        .query_map([], |row| Ok((row.get(0)?, row.get(1)?)))
+        .unwrap()
+        .collect::<Result<_, _>>()
+        .unwrap();
+    let branch: i64 = db
+        .query_row("SELECT id FROM branches", [], |row| row.get(0))
+        .unwrap();
+    assert_eq!(granted, vec![("admin".to_owned(), branch)]);
+}

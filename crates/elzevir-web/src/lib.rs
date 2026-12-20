@@ -192,6 +192,7 @@ mod shipments;
 mod short_notices;
 mod sru;
 mod staff;
+mod staff_account;
 mod staff_bar;
 mod staff_profiles;
 mod staff_sign_in;
@@ -2096,6 +2097,10 @@ fn admin_routes() -> Router<AppState> {
         .route(
             "/equipe/admin/perfis",
             get(staff_profiles::profiles).post(staff_profiles::change),
+        )
+        .route(
+            "/equipe/admin/perfis/contas/{id}",
+            get(staff_account::page).post(staff_account::change),
         )
 }
 

@@ -51,16 +51,33 @@ The server checks the operator's staff and circulation permissions and joins the
 current branch assignments before paginating. Accounts start with zero assignments,
 including on upgrade. A checkout disappears from the report when returned.
 
-The local institution administrator manages assignments with the service stopped,
-using the same data directory as the server. For example, to grant access to loans
-issued at branch ID 2 and later revoke it, run these commands separately.
+### Report branches
+
+The branches an account may read are its **report branches**. Whoever manages
+staff accounts grants and revokes them on the staff account's page
+(`/equipe/admin/perfis/contas/{id}`, reached from **Staff profiles**), and
+each grant and revocation shows in the History of the account and of the
+branch ([staff profiles](staff-profiles.md), items 31 to 39). Nobody grants
+report branches to their own account. The administrator created by
+`elzevir init` gets the first branch, and the Koha switch grants the home
+library to accounts that ran Koha reports.
+
+Each report page that reads individual records says which branches the
+account reads and why: "You see individual loans and returns at: Central,
+North. These are your report branches; whoever manages staff accounts grants
+them." An account with none reads, instead, that it has no report branches
+and that whoever manages staff accounts grants them on its account page.
+
+The command line keeps doing the same with the service stopped, using the
+same data directory as the server, for an institution whose only
+administrator needs a branch:
 
 ```sh
 elzevir staff report-branch --data-dir ./data --login ana --branch 2
 elzevir staff report-branch --data-dir ./data --login ana --branch 2 --revoke
 ```
 
-Repeat the grant command for each authorized branch. Assignments apply to individual loan reports and the Studio circulation template.
+Assignments apply to individual loan reports and the Studio circulation template.
 The three fixed aggregate reports retain their institution-wide scope.
 
 ### Daily returns

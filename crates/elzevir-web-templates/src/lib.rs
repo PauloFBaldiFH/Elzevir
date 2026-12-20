@@ -70,6 +70,7 @@ mod staff_order_search;
 mod staff_refusal;
 mod staff_serial_alerts;
 pub use staff_capture::StaffCapture;
+mod staff_account;
 mod staff_card_batches;
 mod staff_card_designs;
 mod staff_card_print;
@@ -151,6 +152,7 @@ pub use purchase_suggestions::{
     SuggestionChoice, SuggestionCostFields, SuggestionDuplicate, SuggestionHolder, SuggestionInput,
     SuggestionInputKind, WorklistLine, WorklistReader, WorklistTab,
 };
+pub use staff_account::{BranchBox, StaffAccountPage};
 pub use staff_authority_duplicates::{
     AuthorityDuplicatesPage, DuplicateGroupView, DuplicateMemberView,
 };

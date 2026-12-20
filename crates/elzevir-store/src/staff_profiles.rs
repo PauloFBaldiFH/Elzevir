@@ -8,8 +8,9 @@ use elzevir_app::commands::{StaffCommand, WriteCommand, WriteOutput, WriteRefusa
 use elzevir_app::staff::{Permission, StaffId};
 use elzevir_app::staff_profiles::{
     MAX_PROFILES, ProfileCommand, ProfileError, ProfileId, ProfileName, ProfileOutput,
-    ProfileRefusal, StaffMember, StaffProfile, StaffProfiles, keeps_an_administrator,
+    ProfileRefusal, ReportBranch, StaffMember, StaffProfile, StaffProfiles, keeps_an_administrator,
 };
+use elzevir_domain::catalog::BranchId;
 use rusqlite::{Connection, ErrorCode, OptionalExtension, params};
 
 use crate::cached::CachedStatements;
@@ -409,6 +410,69 @@ impl StaffProfiles for ElzevirStore {
             Ok(_) => Err(unavailable(&"the writer answered with another result")),
             Err(CommandFailed::Rejected(WriteRefusal::Profile(refusal))) => {
                 Err(ProfileError::Refused(refusal))
+            }
+            Err(failure) => Err(unavailable(&failure)),
+        }
+    }
+
+    fn report_branches(
+        &self,
+        staff: StaffId,
+    ) -> Result<Option<(StaffMember, Vec<ReportBranch>)>, ProfileError> {
+        self.readers()
+            .read(|connection| {
+                let Some(member) = read_members(connection)?
+                    .into_iter()
+                    .find(|member| member.id == staff)
+                else {
+                    return Ok(None);
+                };
+                let mut statement = connection.prepare_cached(
+                    "SELECT b.id, b.name, EXISTS(SELECT 1 FROM report_branch_grants g
+                         WHERE g.staff_id = ?1 AND g.branch_id = b.id)
+                     FROM branches b ORDER BY b.name, b.id",
+                )?;
+                let branches = statement
+                    .query_map([staff.0], |row| {
+                        Ok(ReportBranch {
+                            id: BranchId(row.get(0)?),
+                            name: row.get(1)?,
+                            granted: row.get(2)?,
+                        })
+                    })?
+                    .collect::<Result<Vec<_>, _>>()?;
+                Ok(Some((member, branches)))
+            })
+            .map_err(|error: StoreError| unavailable(&error))
+    }
+
+    fn set_report_branch(
+        &self,
+        actor: StaffId,
+        login: &str,
+        branch: BranchId,
+        grant: bool,
+    ) -> Result<(), ProfileError> {
+        let command = StaffCommand::SetReportBranch {
+            login: login.to_owned(),
+            branch: branch.0,
+            grant,
+        };
+        let pending = self
+            .submit_as(actor.0, WriteCommand::Staff(command))
+            .map_err(|error| match error {
+                SubmitError::Busy => ProfileError::Busy,
+                SubmitError::Closed => unavailable(&error),
+            })?;
+        match pending.wait() {
+            Ok(WriteOutput::ReportBranchUpdated) => Ok(()),
+            Ok(_) => Err(unavailable(&"the writer answered with another result")),
+            Err(CommandFailed::Rejected(WriteRefusal::Profile(refusal))) => {
+                Err(ProfileError::Refused(refusal))
+            }
+            // Accounts are never deleted (item 14), so the missing half is the branch.
+            Err(CommandFailed::Rejected(WriteRefusal::UnknownReportAssignment)) => {
+                Err(ProfileError::Refused(ProfileRefusal::UnknownBranch))
             }
             Err(failure) => Err(unavailable(&failure)),
         }
