@@ -14,6 +14,7 @@
 {% if let Some(item) = item %}
 <section aria-labelledby="item-status-item">
   <h2 id="item-status-item">{{ item.title }}</h2>
+  <p><a href="{{ item.history }}">{{ t.get("trail-item-link") }}</a></p>
   <dl class="item-status-facts">
     <dt>{{ t.get("checkout-barcode") }}</dt><dd>{{ item.barcode }}</dd>
     {% if !item.call_number.is_empty() %}<dt>{{ t.get("item-status-call-number") }}</dt><dd>{{ item.call_number }}</dd>{% endif %}

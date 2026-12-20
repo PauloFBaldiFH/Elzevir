@@ -57,3 +57,37 @@ pub struct TrailChange {
     /// What it was and became; `None` where the History does not show the values.
     pub values: Option<(String, String)>,
 }
+
+/// The History of an Item or another entity, a page at a time, newest first.
+#[derive(Template)]
+#[template(path = "staff_entity_trail.html")]
+pub struct StaffEntityTrail<'a> {
+    /// Interface texts.
+    pub t: &'a I18n,
+    /// The page's area in the bar.
+    pub scope: &'static str,
+    /// What the History is of, as a heading.
+    pub about: String,
+    /// The way back: the address and its words.
+    pub back: (String, String),
+    /// What the page holds and what it leaves out.
+    pub hint: String,
+    /// The lines of the page.
+    pub lines: Vec<TrailLine>,
+    /// How many lines the whole History has.
+    pub total: u64,
+    /// This page, from 1.
+    pub page: u64,
+    /// How many pages there are, at least 1.
+    pub pages: u64,
+    /// The page's own address, without the page number.
+    pub address: String,
+}
+
+impl StaffEntityTrail<'_> {
+    /// The address of another page of the same History.
+    #[must_use]
+    pub fn page_link(&self, page: u64) -> String {
+        format!("{}?pagina={page}", self.address)
+    }
+}

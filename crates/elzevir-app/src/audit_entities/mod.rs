@@ -417,9 +417,7 @@ fn catalog(command: &CatalogCommand, output: &CatalogOutput) -> Touched {
         | CatalogCommand::AddInstance(_)
         | CatalogCommand::AddExpression(_)
         | CatalogCommand::AddRelatedWork(_)
-        | CatalogCommand::SaveItems(_)
         | CatalogCommand::ChangeItems(_)
-        | CatalogCommand::ChangeItemList(_)
         | CatalogCommand::DeleteItems(_)
         | CatalogCommand::ConfirmIdentifier(_)
         | CatalogCommand::ConfirmIdentifiers(_)
@@ -427,6 +425,26 @@ fn catalog(command: &CatalogCommand, output: &CatalogOutput) -> Touched {
         | CatalogCommand::SetStatements(_)
         | CatalogCommand::EditStatements(_)
         | CatalogCommand::HubToSeries(_) => records,
+        // Each saved row is in its Item's History too (history.md, section 6).
+        CatalogCommand::SaveItems(_) => {
+            let saved = if let CatalogOutput::ItemsSaved { items, .. } = output {
+                items.iter().map(|item| item.0).collect()
+            } else {
+                Vec::new()
+            };
+            records.ids(E::Item, saved)
+        }
+        // Each Item of the list that changed; a refused or unchanged one did not.
+        CatalogCommand::ChangeItemList(_) => {
+            let changed = as_variant!(output, CatalogOutput::ItemListChanged)
+                .into_iter()
+                .flatten()
+                .filter(|outcome| {
+                    matches!(outcome.result, crate::item_list::ItemResult::Changed { .. })
+                })
+                .map(|outcome| outcome.item.0);
+            records.ids(E::Item, changed.collect::<Vec<_>>())
+        }
         CatalogCommand::AddItem(_) => records.maybe(
             E::Item,
             as_variant!(output, CatalogOutput::Item).map(|i| i.0),

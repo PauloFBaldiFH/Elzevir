@@ -156,3 +156,33 @@ fn an_output_of_another_family_touches_nothing_rather_than_something_wrong() {
         Touched::Nothing(Untouched::Run)
     );
 }
+
+/// A row saved in the Items grid is in its Item's History, besides its Instance's
+/// (docs/specs/catalog/history.md, section 6).
+#[test]
+fn each_saved_row_is_in_its_item_history() {
+    use crate::catalog::{CatalogCommand, CatalogOutput};
+    use elzevir_domain::catalog::{InstanceId, ItemId};
+    let command = WriteCommand::Catalog(CatalogCommand::SaveItems(Box::new(
+        crate::items::ItemsUpdate {
+            instance: InstanceId(3),
+            row_version: 1,
+            rows: Vec::new(),
+            automatic: None,
+        },
+    )));
+    let output = WriteOutput::Catalog(CatalogOutput::ItemsSaved {
+        instance: InstanceId(3),
+        row_version: 2,
+        items: vec![ItemId(7), ItemId(8)],
+        automatic: vec![None, None],
+    });
+    assert_eq!(
+        touched(&command, &output),
+        Touched::Entities(vec![
+            id(AuditEntity::Instance, 3),
+            id(AuditEntity::Item, 7),
+            id(AuditEntity::Item, 8),
+        ])
+    );
+}
