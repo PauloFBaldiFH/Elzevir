@@ -138,7 +138,7 @@ fn forget(connection: &Connection, patron: PatronId) -> Result<usize, StoreError
 }
 
 /// The requests that wait, for one patron or for all, oldest first.
-fn requests(
+pub(crate) fn requests(
     connection: &Connection,
     patron: Option<PatronId>,
 ) -> rusqlite::Result<Vec<DetailRequest>> {

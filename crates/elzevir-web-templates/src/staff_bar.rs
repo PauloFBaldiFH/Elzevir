@@ -54,7 +54,8 @@ pub struct StaffHub<'a> {
     pub others: Vec<HubLink>,
 }
 
-/// One section of a hub page.
+/// One section of a hub page. "Pending" (`hub-pending`) comes after "Do now", and only
+/// with a line of work: none is drawn for a count of zero or when counting failed.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct HubSection {
     /// The Fluent key of its heading.
@@ -68,8 +69,9 @@ pub struct HubSection {
 pub struct HubLink {
     /// Where it leads.
     pub href: &'static str,
-    /// The Fluent key of the screen's or the hub's name.
-    pub name_key: &'static str,
+    /// The screen's or the hub's name, or a "Pending" line with its count, which never
+    /// names a patron.
+    pub text: String,
     /// The scope letter that leads to the screen, as `Alt+D`.
     pub keys: Option<String>,
 }
