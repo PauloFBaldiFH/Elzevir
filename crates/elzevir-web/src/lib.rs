@@ -267,9 +267,6 @@ pub struct WebConfig {
     /// the reading history page shows nothing older
     /// (docs/specs/circulation/lgpd.md, items 12 and 21).
     pub reading_history_days: Option<u32>,
-    /// Where a renewal's new period starts (docs/specs/circulation/renewal.md, item 5;
-    /// Koha: `ManualRenewalPeriodBase`).
-    pub renewal_base: elzevir_domain::circulation::RenewalBase,
     /// Whether patrons turn the automatic renewal of their loans on and off on the OPAC
     /// (docs/specs/circulation/automatic-renewal.md, item 16; Koha:
     /// `AllowPatronToControlAutorenewal`).
@@ -299,9 +296,6 @@ pub struct WebConfig {
     /// Whether an Item made without a barcode is numbered automatically
     /// (docs/specs/serials/receiving.md, item 22.5; Koha: `autoBarcode`).
     pub auto_barcode: elzevir_domain::barcode::AutoBarcode,
-    /// Whether a check-in of an Item not on loan records an in-house use
-    /// (docs/specs/circulation/check-in.md, item 10; Koha: `RecordLocalUseOnReturn`).
-    pub record_local_use: bool,
     /// How acquisitions sum and round prices (docs/specs/acquisitions/budgets.md, item 19;
     /// Koha: `CalculateFundValuesIncludingTax`, `OrderPriceRounding`).
     pub fund_values: elzevir_domain::acquisitions::totals::FundValues,
@@ -351,7 +345,6 @@ impl Default for WebConfig {
             time_zone: jiff::tz::TimeZone::UTC,
             patrons_suspend_holds: true,
             reading_history_days: None,
-            renewal_base: elzevir_domain::circulation::RenewalBase::DueDate,
             patrons_control_auto_renewal: false,
             on_site_checkouts: false,
             carry_notes: true,
@@ -361,7 +354,6 @@ impl Default for WebConfig {
             routing_adds_holds: false,
             issue_counts: elzevir_domain::serial::history::IssueCounts::default(),
             auto_barcode: elzevir_domain::barcode::AutoBarcode::Off,
-            record_local_use: false,
             fund_values: elzevir_domain::acquisitions::totals::FundValues::default(),
             items_made: elzevir_domain::acquisitions::basket::ItemsMade::Ordering,
             receipt_item_statuses:

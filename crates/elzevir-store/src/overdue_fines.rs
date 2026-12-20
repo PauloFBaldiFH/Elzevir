@@ -9,6 +9,7 @@ use elzevir_domain::checkout::loan_rule;
 use elzevir_domain::circulation_rules::{CirculationRule, RuleScopeKey};
 use elzevir_domain::fine::{FineContext, calc_fine};
 use elzevir_domain::patron::PatronId;
+use elzevir_domain::policy::CirculationPolicy;
 use jiff::Zoned;
 use rusqlite::Connection;
 use rusqlite::types::Type;
@@ -60,16 +61,16 @@ pub(crate) fn update_overdue_fine(
     rules: &[CirculationRule],
     late: &LateLoan,
     at: &Zoned,
-    moment: FineMoment,
+    (moment, policy): (FineMoment, &CirculationPolicy),
 ) -> rusqlite::Result<Option<Money>> {
-    let settings = crate::policy::circulation_policy().fine();
+    let settings = policy.fine();
     if moment == FineMoment::DailyRun
         && !settings.charge_on_closed_days
         && read_calendar(connection, late.holding.0)?.is_closed(at.date())
     {
         return Ok(None);
     }
-    let Some(amount) = overdue_fine(connection, rules, late, at)? else {
+    let Some(amount) = overdue_fine(connection, rules, late, (at, policy))? else {
         return Ok(None);
     };
     if amount.0 <= 0 {
@@ -85,7 +86,7 @@ pub(crate) fn update_overdue_fine(
         connection,
         &overdue,
         amount,
-        crate::policy::circulation_policy().debt().max_fine,
+        policy.debt().max_fine,
         &at.to_string(),
     )
 }
@@ -98,9 +99,9 @@ pub(crate) fn overdue_fine(
     connection: &Connection,
     rules: &[CirculationRule],
     late: &LateLoan,
-    at: &Zoned,
+    (at, policy): (&Zoned, &CirculationPolicy),
 ) -> rusqlite::Result<Option<Money>> {
-    let settings = crate::policy::circulation_policy().fine();
+    let settings = policy.fine();
     let Some((category, _)) = find_patron(connection, late.patron)? else {
         return Ok(None);
     };
@@ -163,6 +164,7 @@ fn loans_out(connection: &Connection) -> rusqlite::Result<Vec<LateLoan>> {
 pub(crate) fn charge_overdues(
     connection: &Connection,
     at: &Zoned,
+    policy: &CirculationPolicy,
 ) -> Result<WriteOutput, CommandFailed<WriteRefusal>> {
     let storage = |error: rusqlite::Error| CommandFailed::from(StoreError::from(error));
     let rules = read_rules(connection).map_err(storage)?;
@@ -172,9 +174,15 @@ pub(crate) fn charge_overdues(
             continue;
         }
         charged.overdue += 1;
-        if update_overdue_fine(connection, &rules, &late, at, FineMoment::DailyRun)
-            .map_err(storage)?
-            .is_some()
+        if update_overdue_fine(
+            connection,
+            &rules,
+            &late,
+            at,
+            (FineMoment::DailyRun, policy),
+        )
+        .map_err(storage)?
+        .is_some()
         {
             charged.charged += 1;
         }

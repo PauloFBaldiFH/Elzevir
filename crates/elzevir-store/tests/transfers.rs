@@ -256,7 +256,6 @@ impl Library {
                 barcode: barcode.to_owned(),
                 desk,
                 at: AT.parse().unwrap(),
-                record_local_use: false,
             })),
         ) {
             Ok(WriteOutput::Circulation(CirculationOutput::CheckedIn(done))) => done.hold,
@@ -357,7 +356,6 @@ fn an_item_leaves_from_the_desk_replaces_an_open_transfer_and_can_be_cancelled()
             barcode: "0001".to_owned(),
             desk: north,
             at: AT.parse().unwrap(),
-            record_local_use: false,
         })),
     )
     .unwrap();
@@ -450,7 +448,6 @@ fn a_transfer_limit_refuses_the_transfer_and_the_return_from_that_branch() {
                 barcode: barcode.to_owned(),
                 desk: north,
                 at: AT.parse().unwrap(),
-                record_local_use: false,
             })),
         )
     };

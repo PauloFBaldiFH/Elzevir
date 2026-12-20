@@ -61,6 +61,34 @@
    `Default` before; `ReturnBeforeExpiry` takes it from the registry. The
    recorded circulation scenarios and the `koha-*` proofs are the net: none
    is re-recorded.
+9. **The file values reach the resolution once, with their source.** The
+   `[circulation]` keys of `elzevir.toml` that are institutional choices
+   (`renewal_base`, `automatic_renewal_base`, `automatic_renewal_notices`,
+   `patrons_control_automatic_renewal`, `on_site_checkouts`,
+   `record_local_use`, `enrolment_renewal_base`, and `[circulation.holds]`
+   `expire_waiting` and `patrons_suspend`) are read into one
+   `CirculationFile` and handed to the store when it opens
+   (`StoreConfig.circulation`). `CirculationPolicy::resolve` gives each one
+   as a `Resolved` value with its `Source`: Koha's default when the key is
+   absent, or the file, naming the key, when it is set. The refusals and the
+   choices screen of PR 4 read that source; they do not recompute it.
+10. Requests no longer carry these values. A renewal does not say where its
+    period starts and a check-in does not say whether it records an in-house
+    use: the store reads both from the policy of the operation, the same at
+    the desk, in the OPAC, through the API, over SIP2 and in the periodic
+    run. The automatic renewal command carries only its moment. Logged
+    commands written before this change still read: the dropped fields are
+    ignored.
+11. The commands of the binary that run circulation operations on a data
+    directory (`serve`, `desk-day`, `auto-renew-koha`, `parity-koha`,
+    `due-notices-koha`) open the store with the file values; the other
+    commands keep Koha's defaults, since they apply no circulation policy.
+    Values that the web screens and the periodic run read before a request
+    reaches the store (the on-site checkout field, the enrolment renewal
+    base, the patron's hold suspension and automatic renewal switches, the
+    expiry of waiting holds) come from the same `resolve` of the same file.
+    `[circulation] long_overdue` stays outside: it is a schedule with
+    thresholds, not one choice, and `W1-8b` owns it.
 
 ## 2. Koha origins
 
@@ -113,9 +141,7 @@ None: the registry decides nothing by itself.
 
 ## 6. Out of scope
 
-- The file values (`[circulation]` of `elzevir.toml`) reaching the
-  resolution with their source: PR 2b. The institution row, its screen and
-  the switch: PRs 3 to 5 of `W1-8a`.
+- The institution row, its screen and the switch: PRs 3 to 5 of `W1-8a`.
 - The Koha test replays of `elzevir-scenarios` keep building their own
   due-date context: they reproduce Koha's tests with the preferences each
   test sets, which is their purpose.
