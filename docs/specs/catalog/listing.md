@@ -115,7 +115,7 @@
 ### Record toolbar, column headers and Edit (catalog review, part 3)
 
 45f. An open family shows a **record toolbar** between its card and its blocks, as in the review sketch: a collapse button (closes the family, as `Esc` does), the family title and the BIBFRAME node it opens on (`bf:Hub/{id}` or `bf:Work/{id}` of the first Work), then the actions, each a button with an inline SVG icon and its label:
-    - **Catalog with AI** and **Catalog card / References**: shown disabled with "coming soon" until their own parts land (the AI draft source and the printed catalog card), as the staff bar does for future entries.
+    - **Catalog with AI** and **Catalog card / References**: shown disabled with "coming soon" until their own parts land (the AI draft source and the printed catalog card), as the staff bar did for future entries. Under the [interaction specification](../../UI_BIBFRAME_INTERACTION_SPEC.md), §22 item 13, they leave the menu when item `W1-5c` of the evolution roadmap closes, and return when their parts land.
     - **Import** (cataloguers): a link to `/equipe/acervo/importar`.
     - **Export ▾**: MARC21 and MARCXML of every Instance of the family, through the batch export (`/equipe/acervo/lote/marc?format=…&head={head}`, [batch](batch.md) items 5 to 8). Each Instance keeps its own export menu for the other formats.
     - **+ List**: selects the family and moves the focus to the selection bar's list chooser, which adds it to a saved list ([batch](batch.md)).
