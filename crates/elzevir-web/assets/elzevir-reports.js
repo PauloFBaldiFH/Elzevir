@@ -2,6 +2,59 @@
 // Native form controls expose the same expression tree to pointer and keyboard.
 (() => {
   "use strict";
+  const normalize = text => text.trim().toLowerCase().normalize("NFD").replace(/\p{M}/gu, "");
+  const templates = document.getElementById("studio-templates");
+  if (templates) {
+    const tools = document.getElementById("studio-template-tools");
+    const search = document.getElementById("studio-template-search");
+    const status = document.getElementById("studio-template-status");
+    const branchForm = templates.querySelector("form");
+    const noBranches = document.getElementById("studio-no-branches");
+    const branchHint = document.getElementById("branch-summary-hint");
+    // Index only the actions the server offered, excluding branch names and hints.
+    const choices = Array.from(templates.querySelectorAll("a, button"), control => ({
+      control, row: control.closest("p") || control, title: normalize(control.textContent)
+    }));
+    let first;
+    function filterTemplates() {
+      const words = normalize(search.value).split(/\s+/).filter(Boolean);
+      let count = 0;
+      first = null;
+      for (const {control, row, title} of choices) {
+        const match = words.every(word => title.includes(word));
+        row.hidden = !match;
+        if (control instanceof HTMLButtonElement) control.disabled = !match;
+        if (match) {
+          first ??= control;
+          count++;
+        }
+      }
+      if (branchForm) branchForm.hidden = !branchForm.querySelector("button:enabled");
+      if (noBranches) noBranches.hidden = words.length > 0;
+      branchHint.hidden = !templates.querySelector('p:not([hidden]) > a[aria-describedby="branch-summary-hint"]');
+      status.textContent = count ? status.dataset.count + " " + count : status.dataset.empty;
+    }
+    function clearTemplates() {
+      search.value = "";
+      filterTemplates();
+      search.focus();
+    }
+    tools.querySelector("button").addEventListener("click", clearTemplates);
+    search.addEventListener("input", filterTemplates);
+    search.addEventListener("keydown", event => {
+      if (event.isComposing) return;
+      if (event.key === "Escape") {
+        event.preventDefault();
+        clearTemplates();
+      } else if (event.key === "Enter") {
+        event.preventDefault();
+        (first?.form?.elements.branch || first)?.focus();
+      }
+    });
+    filterTemplates();
+    tools.hidden = false;
+    return;
+  }
   const form = document.getElementById("report-editor");
   if (!form) return;
   const warning = document.getElementById("studio-outdated");
@@ -649,7 +702,6 @@
   }
   const search = document.getElementById("studio-operator-search");
   const searchStatus = document.getElementById("studio-search-status");
-  const normalize = text => text.trim().toLowerCase().normalize("NFD").replace(/\p{M}/gu, "");
   const compareField = document.getElementById("studio-compare-field");
   for (const [field, title] of fields) {
     if (comparableFields.has(field) || nullableFields.has(field) || flagFields.has(field)) {

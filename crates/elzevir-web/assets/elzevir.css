@@ -1970,6 +1970,11 @@ button.quiet { border: 1px solid var(--elzevir-color-border-strong); background:
 .report-studio section, .report-studio details, .report-studio fieldset {margin-block:1rem}
 .report-studio fieldset {min-width:0; padding:1rem; border:1px solid var(--elzevir-color-border)}
 .studio-bar, .studio-palette, .studio-column, .studio-socket-tools {display:flex; flex-wrap:wrap; align-items:center; gap:.5rem}
+#studio-template-tools .studio-bar {margin-top:.4rem}
+#studio-template-search {flex:1 1 20rem; min-width:0; max-width:36rem; min-height:2.625rem}
+#studio-templates select {max-width:100%}
+#studio-templates form:not([hidden]) {display:flex; flex-wrap:wrap; gap:.5rem; align-items:center}
+#studio-templates form label {min-width:0}
 .studio-column {margin:.35rem 0}
 .studio-column label {min-width:14rem}
 .report-studio textarea, .report-studio pre {width:100%; box-sizing:border-box; font:1rem/1.5 monospace; overflow:auto}
