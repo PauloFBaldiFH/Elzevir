@@ -5,6 +5,10 @@
 //! (docs/specs/circulation/patrons.md, item 10). It prints numbers and asserts nothing
 //! about speed, because machines vary; run it with
 //! `cargo test --release -p elzevir --test patron_search_measure -- --ignored --nocapture`.
+//!
+//! `t_med_02_measure_desk_pending` is the measurement the evolution roadmap asks for before
+//! the hub pages (`T-MED-02`): the staff home and the desk's work lists with open loans.
+//! Its numbers and what they decide are in `docs/performance/t-med-02-desk-pending.md`.
 #![expect(
     clippy::unwrap_used,
     reason = "integration helpers fail the test on error"
@@ -231,5 +235,106 @@ fn p3_measure_staff_pages() {
             "/equipe/aquisicao/fornecedores",
             "/equipe/aquisicao/fornecedores/",
         );
+    }
+}
+
+/// What a busy desk leaves in a library seeded by [`seed`]: `loans` open loans, half of them
+/// overdue, and one twentieth of that number each of holds waiting for pickup, holds to
+/// pull, and notices to print. One fictional Item per row, written as [`seed`] writes.
+fn seed_desk(data: &Path, first_patron: i64, patrons: u32, loans: u32) {
+    let connection = rusqlite::Connection::open(data.join("elzevir.db")).unwrap();
+    let each = loans / 20;
+    connection
+        .execute_batch(
+            "INSERT INTO circulation_policies (name) VALUES ('Geral');
+             INSERT INTO works (title) VALUES ('Obra de medida');",
+        )
+        .unwrap();
+    connection
+        .execute(
+            "WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < ?1)
+             INSERT INTO instances (id, work_id, title)
+             SELECT i, 1, printf('Volume de medida %06d', i) FROM n",
+            [loans + 2 * each],
+        )
+        .unwrap();
+    connection
+        .execute(
+            "INSERT INTO items (id, instance_id, barcode, home_branch, holding_branch, policy_id)
+             SELECT id, id, printf('M%07d', id), 1, 1, 1 FROM instances",
+            [],
+        )
+        .unwrap();
+    connection
+        .execute(
+            "INSERT INTO loans (item_id, patron_id, branch_id, issued_at, due, on_site)
+             SELECT id, ?1 + (id % ?2), 1, '2026-01-05T10:00:00-03:00[America/Sao_Paulo]',
+                    CASE WHEN id % 2 = 0 THEN '2026-01-19T23:59:00-03:00[America/Sao_Paulo]'
+                         ELSE '2099-01-19T23:59:00-03:00[America/Sao_Paulo]' END, 0
+             FROM items WHERE id <= ?3",
+            rusqlite::params![first_patron, patrons, loans],
+        )
+        .unwrap();
+    connection
+        .execute(
+            "INSERT INTO holds (patron_id, instance_id, item_id, pickup_id, priority, placed_on,
+                                created_at, found, waiting_since)
+             SELECT ?1 + (id % ?2), id, CASE WHEN id <= ?3 + ?4 THEN id END, 1,
+                    CASE WHEN id <= ?3 + ?4 THEN 0 ELSE 1 END, '2026-01-05',
+                    '2026-01-05T10:00:00-03:00[America/Sao_Paulo]',
+                    CASE WHEN id <= ?3 + ?4 THEN 'W' END,
+                    CASE WHEN id <= ?3 + ?4 THEN '2026-01-06' END
+             FROM items WHERE id > ?3",
+            rusqlite::params![first_patron, patrons, loans, each],
+        )
+        .unwrap();
+    connection
+        .execute(
+            "WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < ?3)
+             INSERT INTO notices (patron_id, kind, level, branch_id, transport, day, created_at)
+             SELECT ?1 + (i % ?2), 'OVERDUE', 1, 1, 'print', '2026-01-20',
+                    '2026-01-20T08:00:00-03:00[America/Sao_Paulo]'
+             FROM n",
+            rusqlite::params![first_patron, patrons, each],
+        )
+        .unwrap();
+}
+
+#[test]
+#[ignore = "measurement: run with --release -- --ignored --nocapture"]
+fn t_med_02_measure_desk_pending() {
+    let patrons = 100_000_u32;
+    for loans in [0_u32, 10_000, 100_000] {
+        let data = tempfile::tempdir().unwrap();
+        let first = seed(data.path(), patrons);
+        if loans > 0 {
+            seed_desk(data.path(), first, patrons, loans);
+        }
+        let (_server, address) = start(data.path());
+        let cookie = sign_in(address, "med");
+        let pages = [
+            ("staff home", "/equipe", "<a "),
+            (
+                "holds waiting for pickup",
+                "/equipe/circulacao/aguardando",
+                "<tr",
+            ),
+            ("holds to pull", "/equipe/circulacao/separar", "<tr"),
+            ("notices to print", "/equipe/circulacao/avisos", "<tr"),
+            (
+                "transfers to receive",
+                "/equipe/circulacao/transferencias",
+                "<tr",
+            ),
+        ];
+        for (label, path, marker) in pages {
+            measure_page(
+                address,
+                &cookie,
+                &format!("{patrons} patrons, {loans} open loans: {label}"),
+                path,
+                marker,
+            );
+        }
     }
 }
