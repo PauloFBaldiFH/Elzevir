@@ -189,6 +189,21 @@ fn membership_labels(relation: Membership) -> (&'static str, &'static str) {
     }
 }
 
+fn studio_field(
+    source: BlockSource,
+    field: Field,
+) -> (&'static str, &'static str, bool, &'static str) {
+    let (name, label) = source.dictionary_entry(field);
+    let kind = if FieldComparison::IS_YES.accepts(source, field) {
+        "flag"
+    } else if FieldComparison::EQ.accepts(source, field) {
+        "number"
+    } else {
+        "text"
+    };
+    (name, label, source.nullable(field), kind)
+}
+
 fn screen<'a>(
     state: &'a AppState,
     session: &'a ActiveSession,
@@ -227,22 +242,7 @@ fn screen<'a>(
         grain_label,
         fields: fields
             .iter()
-            .copied()
-            .map(|field| {
-                let (name, label) = source.dictionary_entry(field);
-                (
-                    name,
-                    label,
-                    source.nullable(field),
-                    if FieldComparison::IS_YES.accepts(source, field) {
-                        "flag"
-                    } else if FieldComparison::EQ.accepts(source, field) {
-                        "number"
-                    } else {
-                        "text"
-                    },
-                )
-            })
+            .map(|&field| studio_field(source, field))
             .collect(),
         membership_filters: source
             .memberships()
