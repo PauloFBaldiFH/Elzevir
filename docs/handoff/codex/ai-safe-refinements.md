@@ -8,3 +8,4 @@ Dead ends. None.
 How to check. Run discovery_clues tests, Chromium, cargo xtask ci and full workspace checks.
 278834bcc opened #1355. Specified title and credit safeguards.
 2f34ee4ce specified the scope. Both new unit tests failed as expected. Real Chromium suggested contato from a fictional address. Added an HTTP regression.
+fa1867aad added regressions. Check the entire title before splitting and compare other first credits. Next verify the full workspace and browser, then close the handoff.

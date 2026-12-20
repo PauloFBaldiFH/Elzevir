@@ -73,17 +73,20 @@ impl Candidate {
             {
                 return None;
             }
-            others.extend(
-                choices
-                    .iter()
-                    .filter(|c| c.work != self.work)
-                    .filter_map(|c| c.contributor.as_deref())
-                    .map(plain),
-            );
             credit
-        } else {
+        } else if plain_title(&self.title) {
             &self.title
+        } else {
+            return None;
         };
+        // A title word can also find another Work through its contributor.
+        others.extend(
+            choices
+                .iter()
+                .filter(|c| c.work != self.work)
+                .filter_map(|c| c.contributor.as_deref())
+                .map(plain),
+        );
         let mut best = None;
         let mut longest = 0;
         for word in source.split(|c: char| !c.is_alphanumeric() && !is_combining_mark(c)) {
@@ -107,6 +110,16 @@ impl Candidate {
         }
         best
     }
+}
+
+// Check the whole label before splitting it. Splitting first would turn
+// addresses and markup into ordinary words we could offer as new clues.
+fn plain_title(title: &str) -> bool {
+    title.split(' ').all(|part| {
+        part.trim_end_matches('.').chars().all(|c| {
+            c.is_alphanumeric() || is_combining_mark(c) || ",'’‘“”\"-–—:;!?()[]«»…".contains(c)
+        })
+    })
 }
 
 // Treat a credit as literal words only. Do not turn pieces of addresses,
