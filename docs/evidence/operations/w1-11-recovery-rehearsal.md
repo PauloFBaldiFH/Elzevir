@@ -36,10 +36,13 @@ The prerequisites the run needed are in
 | Full backup (`snapshot-zst --full`) | 40 KB archive | 39,479-byte archive |
 | Restore by CLI | 130 ms (run 1, twice) | 516 ms, `replaced_database_written_after_the_backup: true` |
 | Previous copy named with retention | yes | yes: 3,783,299 bytes, kept 30 days |
-| Service starts after an elevated restore without manual permission changes | not stated in the report | yes: straight to `Running` |
+| Service starts after an elevated restore without manual permission changes | yes: `sudo backup restore` in 176 ms, service `active (running)`, data still owned by `elzevir` | yes: straight to `Running` |
 | `previous-copies`, `remove-previous-copy` refused without `--confirm-removal`, removal with it | yes | yes |
 | `operations.previous_copy_removed` in `audit_log` | yes (SQLite query) | not queried |
 | `recover-restore` refused without `--confirm-restore` | yes | yes |
+| Removal while the service runs | yes: one copy removed with the service `active`, the other kept | not run |
+| Return to the previous copy by hand | yes: `original-elzevir.db` and `original-index` moved back, service `active` | not run |
+| Service restart to the first HTTP 200 | 1,546 ms | not measured |
 
 Times are for databases of about 2 MB; they say the restore adds no
 noticeable wait at that size, not what it costs on a production database.
@@ -48,19 +51,33 @@ noticeable wait at that size, not what it costs on a production database.
 said so (`replaced_database_written_after_the_backup`), and that data stays
 only in the previous copy until its retention ends.
 
+## Findings of run 2
+
+- **Returning to the previous copy is manual.** The copy holds
+  `original-elzevir.db`, `original-index`, `database.sqlite` and
+  `journal.json`; going back means moving files by hand and knowing which
+  is which, and clearing the data folder with `rm -rf "$DATA"/*` misses its
+  hidden files. A command that puts a previous copy back (stopped
+  institution, with its own journal and confirmation) is a candidate
+  follow-up; it is not part of `W1-11`.
+- **A killed restore leaves a staging folder.** After `kill -9`, a
+  `.tmp*` folder (the operator-private staging folder) stayed in the parent
+  of the data folder beside the previous copy. Nothing removes it. A
+  follow-up should let `previous-copies` report such folders and remove
+  them on confirmation.
+
 ## Not yet rehearsed
 
 The item stays open until these are run on Paulo's machine:
 
-1. **Forced interruption.** With a 2 MB database the restore ended before
-   `kill -9` took effect, so `recover-restore` after a real interruption was
-   not observed. It needs a database large enough to interrupt (thousands of
-   records). The recovery itself is covered by
+1. **Forced interruption in the middle of the swap.** On Debian, `kill -9`
+   50 ms after starting the restore came too late: the restore of a 2 MB
+   archive finished in 66 ms, and `recover-restore` answered that there
+   was nothing to recover. It needs an archive large enough to interrupt.
+   The recovery itself is covered by
    `restore_journal::tests::crash_between_file_moves_is_recoverable_without_an_available_live_database`.
-2. **Return to the previous copy** by hand (step 6 of the script).
-3. **First desk service after the restore**, with the time from start to
-   the first checkout and the hold (step 7; reported as partial).
-4. **Debian with this build:** that the service starts after `sudo backup
-   restore` without `chown`.
-5. **Removal while the service runs** (recorded through the administration
-   channel), on either platform.
+2. **First desk service after the restore**: the time from the service
+   start (1,546 ms to the first HTTP 200 on Debian) to a checkout with the
+   hold done in the browser.
+3. **Windows**: removal while the service runs, return to the previous
+   copy, and the `audit_log` row.
