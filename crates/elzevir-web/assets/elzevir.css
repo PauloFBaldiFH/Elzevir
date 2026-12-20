@@ -1430,7 +1430,12 @@ dl.card-summary .summary-chips .chip-qualifier { color: inherit; opacity: 0.75; 
 .item-grid tr.row-new { background: color-mix(in srgb, var(--elzevir-color-work-bg) 60%, transparent); }
 .item-grid td.cell-suggested { font-style: italic; color: var(--text-muted); }
 .item-grid tr.row-new td[data-placeholder]:empty::before { content: attr(data-placeholder); font-style: italic; color: var(--text-muted); }
-.call-tools .call-choice[hidden], .call-tools .call-result[hidden] { display: none; }
+.call-adjust { min-width: 0; max-width: 100%; }
+.call-adjust summary { cursor: pointer; color: var(--inst-accent); }
+.call-adjust[open] { flex-basis: 100%; padding: 8px; border: 1px solid var(--card-border); border-radius: 6px; }
+.call-adjust label { flex-wrap: wrap; margin-block: 4px; }
+.call-adjust select, .call-adjust .call-local { width: min(30rem, 100%); min-width: 0; }
+.call-adjust label[hidden], .call-tools .call-choice[hidden], .call-tools .call-result[hidden] { display: none; }
 .call-tools select, .call-profile :is(select, input) { font: inherit; padding: 5px; color: var(--text-main); background: var(--card-bg); border: 1px solid var(--card-border); border-radius: 6px; }
 .call-result { flex-basis: 100%; padding: 8px; border-inline-start: 3px solid var(--inst-accent); }
 .call-result output { display: block; white-space: pre-wrap; overflow-wrap: anywhere; max-height: 10rem; overflow: auto; font-family: monospace; margin-bottom: 6px; }

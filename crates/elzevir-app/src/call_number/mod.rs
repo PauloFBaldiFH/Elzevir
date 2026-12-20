@@ -6,10 +6,14 @@ use elzevir_domain::call_number::{AuthorTable, MainEntry, NotationError};
 use elzevir_domain::catalog::AgentKind;
 
 use crate::catalog::NewRecord;
+mod filing;
+pub use filing::{Adjustment, Corporate, Personal};
 mod profile;
 mod scope;
+mod shelf;
 pub use profile::{Frequency, Issue, Mark, Method, Prepared, Profile};
 pub use scope::{Scope, automatic_profile};
+pub use shelf::{ShelfArea, ShelfKind, ShelfMatch, ShelfProbe};
 
 /// A suggested call number.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -260,6 +264,104 @@ mod tests {
                 .unwrap()
                 .call_number,
             "869.3 E33d"
+        );
+    }
+
+    #[test]
+    fn personal_filing_keeps_particles_and_compound_surnames() {
+        let mut author = agent(AgentKind::Person, "De la Cruz Peña, José, 1901-1980", true);
+        author.name_parts = crate::typed_names::typed_name_parts(author.kind, &author.heading);
+        let book = record(vec![author], None);
+        let mut profile = Profile {
+            method: Method::Letters,
+            personal: Personal::Base,
+            ..Profile::default()
+        };
+        let base = profile.prepare(&book, None, "").unwrap();
+        assert_eq!(base.filing, "De la Cruz Peña, José");
+        assert_eq!(base.compose("", "", "").unwrap(), "869.3 DELd");
+        profile.personal = Personal::Surname;
+        assert_eq!(
+            profile.prepare(&book, None, "").unwrap().filing,
+            "De la Cruz Peña"
+        );
+    }
+
+    #[test]
+    fn institutional_filing_and_temporary_selection_are_independent() {
+        use crate::catalog::NamePart;
+        use elzevir_domain::catalog::NamePartKind;
+        let mut body = agent(AgentKind::Organization, "Banco Central. Arquivo", true);
+        body.name_parts.push(NamePart {
+            kind: NamePartKind::Subordinate,
+            start: 15,
+        });
+        let book = record(
+            vec![body, agent(AgentKind::Person, "Assis, Ana", false)],
+            None,
+        );
+        let table = AuthorTable::parse(
+            "Banco 11\nBanco Central 22\nBanco Central Arquivo 33\nAssis 44\nDom 55",
+        )
+        .unwrap()
+        .0;
+        let run = |corporate, adjustment: Adjustment| {
+            Profile {
+                corporate,
+                ..Profile::default()
+            }
+            .adjusted(&book, Some(&table), "", &adjustment)
+            .unwrap()
+            .compose("", "", "")
+            .unwrap()
+        };
+        assert_eq!(run(Corporate::First, Adjustment::default()), "869.3 B11d");
+        assert_eq!(run(Corporate::Base, Adjustment::default()), "869.3 B22d");
+        assert_eq!(run(Corporate::Full, Adjustment::default()), "869.3 B33d");
+        let mut adjustment = Adjustment {
+            source: "agent:Assis, Ana".into(),
+            mark: Some(Mark::Three),
+            ..Adjustment::default()
+        };
+        assert_eq!(run(Corporate::First, adjustment), "869.3 A44dom");
+        adjustment = Adjustment {
+            source: "title".into(),
+            mark: Some(Mark::Two),
+            ..Adjustment::default()
+        };
+        assert_eq!(run(Corporate::First, adjustment), "869.3 D55");
+        assert_eq!(
+            book.contributions.first().unwrap().heading,
+            "Banco Central. Arquivo"
+        );
+    }
+
+    #[test]
+    fn ambiguous_and_stale_headings_require_review() {
+        let author = agent(AgentKind::Person, "Assis, Ana", true);
+        let book = record(vec![author.clone(), author], None);
+        let p = Profile::default();
+        for source in ["", "agent:Assis, Ana", "agent:Absent", "local"] {
+            let adjustment = Adjustment {
+                source: source.into(),
+                ..Adjustment::default()
+            };
+            assert!(matches!(
+                p.adjusted(&book, Some(&table()), "", &adjustment),
+                Err(Issue::Entry)
+            ));
+        }
+        let local = Adjustment {
+            source: "local".into(),
+            local: "Assis, Ana".into(),
+            ..Adjustment::default()
+        };
+        assert_eq!(
+            p.adjusted(&book, Some(&table()), "", &local)
+                .unwrap()
+                .compose("", "", "")
+                .unwrap(),
+            "869.3 A848d"
         );
     }
 }

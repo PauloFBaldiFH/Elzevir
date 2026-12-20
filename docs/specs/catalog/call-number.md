@@ -146,3 +146,51 @@ preview when any row has no matching profile. Where a classification needs a
 choice in automatic mode, ask for explicit profile selection to avoid sharing
 the choice across schemes. A change to home branch or collection invalidates
 an outstanding preview. Applying suggestions and saving remain separate actions.
+
+## 7. Review shared call numbers
+
+Each profile chooses the comparison area: home branch (default), same collection
+in that branch, whole library, or off. An unassigned collection compares with
+other unassigned items in that branch. A missing home branch makes a local check
+incomplete. Always state when a check was disabled or could not run.
+
+Check generated values against saved, non-withdrawn Items during preview. A copy
+of the same Instance may share its call number. This includes other rows of the
+same draft. Report distinct other Instances and distinguish these cases:
+
+- Same Work, different Instance. Check edition, year and volume.
+- Different Works sharing a primary agent record. Check the title mark.
+- Other Works. Check classification and the authorized entry, including possible
+  homonyms. Shared headings do not establish personal identity.
+
+Show a count and one example for each category with the Instance identifier,
+title and edition. Compare case-insensitively for ASCII and ignore surrounding
+spaces. Preserve internal punctuation, spaces and leading zeroes. Use an indexed
+lookup and reuse identical requests in a batch. These warnings describe a read
+snapshot. They do not reserve a number, impose uniqueness, manufacture suffixes
+or change existing Items. Manual edits after preview are outside the check.
+
+## 8. Filing the entry
+
+The library chooses two independent rules per profile. Older profiles keep their
+current behavior. For people and families, use the recorded heading (default),
+the first structured name element, or the part of that element before the first
+comma. Preserve compound surnames and particles in their cataloged order. Never
+infer a surname from the last word. For organizations and meetings choose the
+existing first-word table lookup, the first structured element, or the full
+heading including subordinate units. Structured boundaries count characters.
+For unstructured text the first element is the full heading. Table normalization
+still handles particles, accents, apostrophes and Mc. The three-letter method
+keeps its original behavior when no new rule is selected.
+
+In the grid, allow a temporary choice of title, a saved contributor, or a local
+filing string. Reject a missing or ambiguous selected heading, never silently use
+a different person. The local string supplies a lookup entry, never an authority
+edit or a raw Cutter number. Show the filing text separately from the matched
+table row. Offer a temporary title mark of zero to three letters to distinguish
+Works. A title entry never gets a second title mark. Preserve the profile's
+notation method (table, letters or none). Run the usual shelf checks again for
+every new preview. The explicit choices apply to all selected draft rows.
+
+Two identical headings do not prove identity. Do not invent a suffix from dates,
+assign authority identifiers, or claim that an alternative is unique.

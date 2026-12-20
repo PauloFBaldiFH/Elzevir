@@ -4,6 +4,51 @@
   "use strict";
   const form = document.getElementById("report-editor");
   if (!form) return;
+  const warning = document.getElementById("studio-outdated");
+  const continuation = document.getElementById("studio-continuation");
+  const controls = form.elements;
+  // Only execution inputs affect the result. Keep the inactive draft independent.
+  const parameters = ["value", "from", "to", "budget", "prefix", "amount"]
+    .map(name => controls.namedItem(name)).filter(Boolean);
+  const original = parameters.map(input => input.value);
+  const originalMode = controls.mode.value;
+  const originalDraft = activeDraft();
+  function activeDraft() {
+    return controls.mode.value === "sql" ? controls.sql.value : controls.definition.value;
+  }
+  function refreshOutput() {
+    if (!warning) return false;
+    const changed = controls.mode.value !== originalMode || activeDraft() !== originalDraft ||
+      parameters.some((input, i) => input.value !== original[i] || input.validity.badInput);
+    const message = changed ? warning.dataset.warning : "";
+    if (warning.textContent !== message) warning.textContent = message;
+    if (continuation) {
+      const next = continuation.querySelector("button");
+      next.disabled = changed;
+      if (changed) next.setAttribute("aria-describedby", "studio-restart");
+      else next.removeAttribute("aria-describedby");
+      document.getElementById("studio-restart").hidden = !changed;
+    }
+    return changed;
+  }
+  if (warning) {
+    form.addEventListener("input", refreshOutput);
+    form.addEventListener("change", refreshOutput);
+    window.addEventListener("pageshow", refreshOutput);
+  }
+  continuation?.addEventListener("submit", event => {
+    if (refreshOutput()) {
+      event.preventDefault();
+      return;
+    }
+    // Preserve edits without replacing the original cursor or revision.
+    for (const key of ["name", "sql", "csv_semicolon", "csv_bom"]) {
+      const input = controls.namedItem(key);
+      if (!input) continue;
+      const value = input.type === "checkbox" ? String(input.checked) : input.value;
+      continuation.elements.namedItem(key).value = value;
+    }
+  });
   const locationLink = document.querySelector("[data-sql-offset]");
   if (locationLink) {
     const editor = form.elements.sql;
@@ -66,6 +111,7 @@
   };
   function syncDefinition() {
     form.elements.definition.value = JSON.stringify(model);
+    refreshOutput();
     document.getElementById("studio-undo").disabled = !past.length;
     document.getElementById("studio-redo").disabled = !future.length;
   }
@@ -134,8 +180,23 @@
       container.append(row);
     }
   }
+  const quantities = fieldMap(dictionary.filter(el => el.hasAttribute("data-quantity")));
+  const measures = new Set();
+  if (output) {
+    document.getElementById("studio-measure-hint").hidden = !quantities.size;
+    for (const option of output.querySelectorAll("[data-measure]")) {
+      if (quantities.size) measures.add(option.value);
+      else option.remove();
+    }
+  }
   output?.addEventListener("change", () => change(() => {
-    if (output.value) model.count = output.value;
+    if (output.value) {
+      model.count = output.value;
+      if (measures.has(model.count)) {
+        model.columns = model.columns.filter(field => quantities.has(field));
+        if (!model.columns.length) model.columns.push(quantities.keys().next().value);
+      }
+    }
     else {
       delete model.count;
       delete model.group_by;
@@ -152,7 +213,8 @@
     syncDefinition();
     const columns = document.getElementById("studio-columns");
     columns.replaceChildren();
-    for (const field of [...model.columns, ...Array.from(fields.keys()).filter(f => !model.columns.includes(f))]) {
+    const available = measures.has(model.count) ? quantities : fields;
+    for (const field of [...model.columns, ...Array.from(available.keys()).filter(f => !model.columns.includes(f))]) {
       const row = node("div");
       row.className = "studio-column";
       const fieldLabel = node("label");
@@ -613,6 +675,7 @@
     if (model.count != null && !Array.from(output?.options ?? []).some(o => o.value && o.value === model.count)) throw new Error();
     const keys = groupKeys();
     if (keys.length && (!model.count || new Set(keys).size !== keys.length || !keys.every(f => fields.has(f)))) throw new Error();
+    if (measures.has(model.count) && !model.columns.every(f => quantities.has(f))) throw new Error();
     filterOperators(); choose(selected); paint();
     document.getElementById("studio-blocks").hidden = false;
   } catch {

@@ -226,6 +226,7 @@ mod schema;
 mod self_check;
 mod serial_alert_queue;
 mod serial_alerts;
+mod shelf;
 mod staff_accounts;
 mod staff_profiles;
 mod statements;

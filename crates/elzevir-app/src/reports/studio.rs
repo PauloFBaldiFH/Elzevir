@@ -6,7 +6,7 @@ use serde::{Deserialize, Serialize};
 
 pub use super::catalog::Field;
 use super::catalog::{
-    BlockSource, BranchSource, ColumnCount, FieldComparison, InventorySource, Membership,
+    BlockSource, BranchSource, ColumnAggregate, FieldComparison, InventorySource, Membership,
     MembershipKey, MembershipOperand,
 };
 
@@ -165,9 +165,9 @@ impl Predicate {
 pub struct Definition {
     /// Definition format version.
     pub version: u8,
-    /// Counts over the filtered inventory sample. Absent for detail rows.
+    /// Aggregation over filtered source rows. Absent for detail rows.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub count: Option<ColumnCount>,
+    pub count: Option<ColumnAggregate>,
     /// Ordered partition keys for a count preview, independent of the measures.
     #[serde(default, skip_serializing_if = "Vec::is_empty", with = "group_keys")]
     pub group_by: Vec<Field>,
@@ -251,6 +251,9 @@ impl Definition {
         let groups = names(&self.group_by)?;
         let projection = if let Some(count) = self.count {
             source.inventory()?;
+            if self.columns.iter().any(|&field| !count.accepts(field)) {
+                return None;
+            }
             groups
                 .iter()
                 .copied()
