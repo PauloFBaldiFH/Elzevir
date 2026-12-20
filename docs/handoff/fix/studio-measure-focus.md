@@ -8,3 +8,4 @@
 - How to check. Run the Studio browser journey. PR #1368 changes separate grouping assertions.
 - Tests after 12e00c4ea. Cover a match already in use, Escape, undo, and an enabled replacement.
 - Implementation after 1ea9e3d04. Reuse the existing search fallback for the disabled column selector. Bump the editor script URL. Run both browser checks and repository gates.
+- Verification on 55f810b6f passed both browser journeys, repository gates and 4,925 nextest cases (9 skipped). Incorporated #1368 at 51eb0f433 with independent assertions intact. Repeat verification.
