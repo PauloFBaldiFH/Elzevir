@@ -883,6 +883,16 @@ drafts on conversion failure. Apply the same conditions to preview,
 browsing, full counts and downloads. In a grouped preview, apply both
 the fixed condition and the parameter before counting the sample by group.
 
+**Compare a field** lists only fields with at least one comparison in
+the current source. Choosing one narrows the palette to its supported
+comparisons. Operator search narrows those choices further. Applying or
+dropping a comparison uses that field, even on an existing condition.
+With **All operators**, keep the existing field when compatible. The
+chooser and search never edit the definition or enter its history.
+Escape in the search clears both filters and keeps focus in the search.
+After undo, redo or removal, if the apply button is disabled by the
+filters, focus the search so the operator can recover by keyboard.
+
 **Find an operator** filters the block palette by its displayed name (ignoring
 case and accents) or by an exact comparison symbol such as `<=`. Press Enter
 to focus the first match. Selecting an operator and applying it to a condition
