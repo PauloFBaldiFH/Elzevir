@@ -23,6 +23,9 @@ pub enum ConversionError {
     /// Unsupported aggregates and grouping require SQL mode.
     #[error("aggregation requires SQL mode")]
     Aggregation,
+    /// Grouped counts must project, group and sort on the same field.
+    #[error("expected one matching group and order key")]
+    Grouping,
     /// The source must be a supported inventory relation without joins.
     #[error("expected a single versioned inventory source")]
     Source,
@@ -73,7 +76,7 @@ impl ConversionDiagnostic {
 }
 
 impl Definition {
-    /// Recognizes ordered rows or single-row counts and their block filters. Rejects the entire input on mismatch.
+    /// Recognizes ordered rows or counts with an optional grouping field and their block filters. Rejects the entire input on mismatch.
     #[must_use]
     pub fn from_sql(sql: &str) -> Option<Self> {
         // Callers checking only representability use the original optional result.
@@ -140,6 +143,7 @@ impl Definition {
             }
         }
         .unwrap_or(InventorySource::Inventory);
+        let group_by = tokens.group_key(source);
         let (columns, count) = tokens.projection(source)?;
         tokens.require("from", ConversionError::Columns)?;
         tokens.require(source.name(), ConversionError::Source)?;
@@ -148,6 +152,15 @@ impl Definition {
         } else {
             None
         };
+        if let Some(key) = group_by {
+            for token in ["group", "by", key.name(), "order", "by", key.name()] {
+                tokens.require(token, ConversionError::Grouping)?;
+            }
+            tokens.consume("asc");
+            if !matches!(tokens.peek(), None | Some(";")) {
+                return Err(ConversionError::Grouping);
+            }
+        }
         match tokens.peek() {
             Some("group" | "having") => return Err(ConversionError::Aggregation),
             Some(
@@ -184,6 +197,7 @@ impl Definition {
         }
         let definition = Self {
             count,
+            group_by,
             version: source as u8,
             columns,
             filter,
@@ -232,6 +246,19 @@ impl<'a> Tokens<'a> {
     }
     fn peek_field(self, source: InventorySource) -> Option<Field> {
         source.field(self.peek()?)
+    }
+
+    // Only a leading field followed by COUNT can introduce a grouped projection.
+    // Leave ordinary column lists untouched, including their diagnostic offsets.
+    fn group_key(&mut self, source: InventorySource) -> Option<Field> {
+        let mut probe = *self;
+        let key = source.field(probe.next()?)?;
+        if probe.consume(",") && probe.peek() == Some("count") {
+            *self = probe;
+            Some(key)
+        } else {
+            None
+        }
     }
 
     fn projection(
@@ -397,12 +424,49 @@ mod tests {
     }
 
     #[test]
+    fn grouping_requires_the_same_published_key_in_all_three_clauses() {
+        use crate::reports::catalog::InventorySource;
+        for source in InventorySource::ALL {
+            for field in source.fields() {
+                let key = field.name();
+                let sql = format!(
+                    "SELECT {key}, COUNT(DISTINCT {key})\nFROM {}\nGROUP BY {key}\nORDER BY {key}",
+                    source.name()
+                );
+                assert_eq!(Definition::try_from_sql(&sql).unwrap().sql().unwrap(), sql);
+            }
+        }
+        for tail in [
+            "",
+            "GROUP BY withdrawn ORDER BY home_branch_id",
+            "GROUP BY home_branch_id",
+            "GROUP BY home_branch_id, withdrawn ORDER BY home_branch_id",
+            "GROUP BY home_branch_id HAVING count(item_id) > :value ORDER BY home_branch_id",
+            "GROUP BY home_branch_id ORDER BY item_id",
+            "GROUP BY home_branch_id ORDER BY home_branch_id DESC",
+            "GROUP BY home_branch_id ORDER BY home_branch_id, item_id",
+        ] {
+            let sql = format!("SELECT home_branch_id, COUNT(item_id) FROM inventory_v1 {tail}");
+            assert_eq!(
+                Definition::try_from_sql(&sql).unwrap_err(),
+                ConversionError::Grouping,
+                "{sql}"
+            );
+        }
+    }
+
+    #[test]
     fn counts_are_opt_in_and_exclude_scoped_sources() {
         use crate::reports::catalog::{BlockSource, BranchSource, ColumnCount, Field};
         let detail = r#"{"version":1,"columns":["item_id"],"filter":null}"#;
         let mut blocks: Definition = serde_json::from_str(detail).unwrap();
         assert_eq!(serde_json::to_string(&blocks).unwrap(), detail);
+        blocks.group_by = Some(Field::ItemId);
+        assert!(blocks.sql().is_none());
         blocks.count = Some(ColumnCount::Distinct);
+        blocks.group_by = Some(Field::WorkId);
+        assert!(blocks.sql().is_none());
+        blocks.group_by = None;
         blocks.version = BlockSource::FUND_VERSION;
         blocks.columns = vec![Field::FundCode];
         assert!(blocks.fund_sql().is_none());
@@ -426,6 +490,7 @@ mod tests {
                     );
                     let definition = Definition {
                         count: None,
+                        group_by: None,
                         version: source as u8,
                         columns: source.row_key().to_vec(),
                         filter: Some(

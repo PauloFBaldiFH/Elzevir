@@ -951,6 +951,7 @@ mod tests {
         let field = Field::OrderedAmount;
         let mut definition = Definition {
             count: None,
+            group_by: None,
             version: BlockSource::FUND_VERSION,
             columns: vec![field],
             filter: None,
@@ -1136,6 +1137,7 @@ mod paging_tests {
         let mut reader = pool.export_reader().unwrap();
         let definition = Definition {
             count: None,
+            group_by: None,
             version: 1,
             columns: vec![Field::ItemId],
             filter: Some(Predicate::Equal(Field::Withdrawn)),
@@ -1199,6 +1201,7 @@ mod paging_tests {
             INSERT INTO items SELECT n*2,17,2,2,n>1000 FROM ids").unwrap();
         let definition = Definition {
             count: None,
+            group_by: None,
             version: 1,
             columns: vec![Field::InstanceId],
             filter: Some(Predicate::Equal(Field::Withdrawn)),

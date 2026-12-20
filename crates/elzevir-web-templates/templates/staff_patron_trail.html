@@ -1,0 +1,21 @@
+{% extends "staff_base.html" %}
+{% block scope %}leitores{% endblock %}
+{% block title %}{{ t.get("trail-patron-title") }} · {{ name }}{% endblock %}
+{% block content %}
+<div class="patrons trail-page">
+<p><a href="{{ record }}">{{ t.get("hold-history-back") }}</a></p>
+<h1>{{ t.get("trail-patron-title") }}</h1>
+<p>{{ name }} · {{ t.get("patron-cardnumber") }}: {{ cardnumber }}</p>
+<p class="form-hint">{{ t.get("trail-patron-hint") }}</p>
+<p class="form-hint">{{ t.get_numbers("trail-summary", [("total", total), ("page", page), ("pages", pages)]) }}</p>
+{% if lines.is_empty() %}
+<p class="history-empty">{{ t.get("history-empty") }}</p>
+{% else %}
+<ol class="history-list trail-list">
+  {% for line in lines %}<li>{% if line.at.is_empty() %}<span class="history-when">{{ line.when }}</span>{% else %}<time class="history-when" datetime="{{ line.at }}">{{ line.when }}</time>{% endif %} <span class="history-who">{{ line.who }}</span> <span class="history-what">{{ line.what }}</span>{% if !line.changes.is_empty() %}
+    <ul class="trail-changes">{% for change in line.changes %}<li>{% if let Some((was, became)) = change.values %}{{ t.get_texts("trail-change", [("part", change.part.as_str()), ("was", was.as_str()), ("became", became.as_str())]) }}{% else %}{{ t.get_with("trail-change-unshown", "part", change.part) }}{% endif %}</li>{% endfor %}</ul>{% endif %}</li>
+  {% endfor %}</ol>
+{% endif %}
+{% if pages > 1 %}<nav class="duplicate-pages" aria-label="{{ t.get("trail-pages") }}">{% if page > 1 %}<a href="{{ self.page_link(page - 1) }}" rel="prev">{{ t.get("authority-duplicates-previous") }}</a>{% endif %}{% if page < pages %}<a href="{{ self.page_link(page + 1) }}" rel="next">{{ t.get("authority-duplicates-next") }}</a>{% endif %}</nav>{% endif %}
+</div>
+{% endblock %}
