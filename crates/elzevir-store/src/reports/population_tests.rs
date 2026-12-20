@@ -89,6 +89,10 @@ fn works_and_instances_preserve_empty_entities_and_match_the_catalog() {
         assert_eq!(exported, expected);
         assert!(studio::preview(&rows, &sql, 2).unwrap().rows.is_empty());
     }
+}
+
+#[test]
+fn population_sources_reject_foreign_fields_and_joins() {
     for denied in [
         "SELECT item_count FROM instances_v1",
         "SELECT instance_count FROM instance_holdings_v1",
