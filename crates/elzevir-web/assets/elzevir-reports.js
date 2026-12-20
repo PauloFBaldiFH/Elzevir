@@ -146,6 +146,7 @@
       output.value = model.count ?? "";
       if (model.count) paintGroups();
       document.getElementById("studio-group-controls").hidden = !model.count;
+      document.getElementById("studio-summary").hidden = !model.count;
       document.getElementById("studio-detail-actions").hidden = Boolean(model.count);
     }
     syncDefinition();

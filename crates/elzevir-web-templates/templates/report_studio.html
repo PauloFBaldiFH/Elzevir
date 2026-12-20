@@ -1,6 +1,6 @@
 {% extends "staff_base.html" %}
 {% block title %}{{ t.get("studio-title") }}{% endblock %}
-{% block head %}<script src="/static/elzevir-reports.js?v=21" defer></script>{% endblock %}
+{% block head %}<script src="/static/elzevir-reports.js?v=22" defer></script>{% endblock %}
 {% block content %}
 <div class="report-studio">
 <nav><a href="/equipe/relatorios">{{ t.get("reports-title") }}</a></nav>
@@ -85,6 +85,7 @@
 <section data-blocks aria-label="{{ t.get("studio-blocks") }}">
 <h2>{{ t.get("studio-blocks") }}</h2>
 {% if period.is_none() && funds.is_none() %}
+<button id="studio-summary" name="format" value="summary"{% if count_label.is_none() %} hidden{% endif %}>{{ t.get("studio-summary") }}</button>
 <div id="studio-detail-actions"{% if count_label.is_some() %} hidden{% endif %}>
 <button name="format" value="count">{% if default_field != "withdrawn" %}{{ t.get("studio-count-entities") }}{% else %}{{ t.get("studio-count") }}{% endif %}</button>
 <button name="format" value="browse">{{ t.get("studio-browse") }}</button>
@@ -164,9 +165,9 @@
 <li><span>{{ t.get(key) }}</span> <meter aria-label="{{ t.get(key) }}" min="0" max="{{ counts.meter_maximum() }}" value="{{ value }}">{{ value }}</meter> <strong>{{ value }}</strong></li>
 {% endfor %}</ul></figure>{% endif %}
 {% if let Some(data) = result %}
-<section aria-labelledby="preview-title"><h2 id="preview-title">{% if scope.live() %}{{ t.get("studio-browse") }}{% else %}{{ t.get("studio-preview") }}{% endif %}</h2>
+<section aria-labelledby="preview-title"><h2 id="preview-title">{% if scope.summary() %}{{ t.get("studio-summary-title") }}{% else if scope.live() %}{{ t.get("studio-browse") }}{% else %}{{ t.get("studio-preview") }}{% endif %}</h2>
 {% if scope.live() %}<p>{{ t.get("studio-browse-hint") }}</p>{% endif %}
-<p>{{ t.get("studio-sampled") }} {{ data.sampled }} · {{ t.get("studio-returned") }} {{ data.rows.len() }}</p>
+<p>{% if scope.summary() %}{{ t.get("studio-summary-matched") }}{% else %}{{ t.get("studio-sampled") }}{% endif %} {{ data.sampled }} · {{ t.get("studio-returned") }} {{ data.rows.len() }}</p>
 {% if !scope.live() && data.partial_source %}<p>{{ t.get("studio-partial-source") }}</p>{% endif %}
 {% if !scope.live() && data.partial_result %}<p>{{ t.get("studio-partial-result") }}</p>{% endif %}
 {% if !circulation_notes.is_empty() %}

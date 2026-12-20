@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Bounded block report definitions compiled against a versioned analytical source.
 
+mod summary;
+
 use elzevir_domain::acquisitions::{amount::AMOUNT_SCALE, totals::Balance};
 use serde::{Deserialize, Serialize};
 

@@ -3,6 +3,7 @@
 Compute exact grouped counts across a single authorized inventory snapshot.
 ## Done
 Reviewed the snapshot visitor, Koha Guided and its tests, and concurrent PRs. No path overlap.
+f0d3fd10a defined the full-summary contract. Implemented bounded reduction and a separate Studio action. All 26 targeted tests passed.
 ## Next
 Add the reducer, explicit block action, tests and bilingual scope messages.
 ## Decisions
