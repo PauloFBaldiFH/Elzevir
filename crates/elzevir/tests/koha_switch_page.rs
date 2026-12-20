@@ -314,8 +314,14 @@ fn the_page_shows_the_lists(data: &Path) {
 
     // Without the administration permission the page does not open.
     let cir = sign_in(address, "cir");
-    let refused = request(address, "GET", "/equipe/admin/troca-koha", &cir, "");
+    let browser = format!("{cir}Accept: text/html\r\n");
+    let refused = request(address, "GET", "/equipe/admin/troca-koha", &browser, "");
     assert!(refused.starts_with("HTTP/1.0 403 "), "{refused}");
+    // The refusal page names the permission (interaction question 7).
+    assert!(
+        refused.contains("does not have the permission") && refused.contains("“Administration”"),
+        "{refused}"
+    );
 }
 
 #[test]

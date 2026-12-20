@@ -1,0 +1,291 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//! The holds waiting for pickup, as a work list for the desk
+//! (docs/specs/circulation/holds.md, items 26 to 31).
+
+use elzevir_domain::catalog::BranchId;
+use elzevir_domain::hold::HoldId;
+use elzevir_domain::patron::PatronId;
+use jiff::civil::Date;
+
+/// Rows on one page of the list (holds.md, item 28).
+pub const ROWS_PER_PAGE: usize = 50;
+
+/// A hold set aside and waiting at its pickup branch, as the list shows it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct WaitingHold {
+    /// Which hold.
+    pub hold: HoldId,
+    /// Its patron.
+    pub patron: PatronId,
+    /// The patron's surname.
+    pub surname: String,
+    /// The patron's first name.
+    pub first_name: Option<String>,
+    /// The Instance's title.
+    pub title: String,
+    /// The barcode of the Item set aside; `None` when it has none.
+    pub barcode: Option<String>,
+    /// The pickup branch.
+    pub pickup_id: BranchId,
+    /// The pickup branch's name.
+    pub pickup: String,
+    /// The day it started waiting; a hold brought from Koha may lack it.
+    pub waiting_since: Option<Date>,
+    /// The last day to pick it up; a hold brought from Koha may lack it.
+    pub last_day: Option<Date>,
+}
+
+/// The three groups of the list, in the order the page shows them (holds.md, item 26).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub enum WaitingGroup {
+    /// The last day for pickup is today.
+    DueToday,
+    /// The last day is after today, or not known.
+    Waiting,
+    /// The last day is before today: the hold is to collect from the shelf.
+    Past,
+}
+
+impl WaitingGroup {
+    /// Every group, in the page's order.
+    pub const ALL: [Self; 3] = [Self::DueToday, Self::Waiting, Self::Past];
+
+    /// The group of a hold whose last day is `last_day`, on `today` in the library time
+    /// zone. A closed day changes nothing: the last day was counted without skipping
+    /// closed days, and the expiry run does not skip them either (holds.md, item 26).
+    /// A hold with no last day, as some brought from Koha are, waits: Koha's tab of
+    /// expired holds asks for `today > expirationdate`, which a missing date never meets.
+    ///
+    /// Koha: `circ/waitingreserves.pl`.
+    #[must_use]
+    pub fn of(last_day: Option<Date>, today: Date) -> Self {
+        match last_day.map(|day| day.cmp(&today)) {
+            Some(std::cmp::Ordering::Equal) => Self::DueToday,
+            Some(std::cmp::Ordering::Less) => Self::Past,
+            Some(std::cmp::Ordering::Greater) | None => Self::Waiting,
+        }
+    }
+
+    const fn index(self) -> usize {
+        match self {
+            Self::DueToday => 0,
+            Self::Waiting => 1,
+            Self::Past => 2,
+        }
+    }
+}
+
+/// One row of a page: the hold and its group.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct WaitingRow {
+    /// The hold's group.
+    pub group: WaitingGroup,
+    /// The hold.
+    pub hold: WaitingHold,
+}
+
+/// A page of the list, with the counts of the whole list.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct WaitingPage {
+    /// Holds in each group of the whole list, in the order of [`WaitingGroup::ALL`].
+    pub counts: [usize; 3],
+    /// The page shown, from 1.
+    pub page: usize,
+    /// How many pages the list has; at least 1.
+    pub pages: usize,
+    /// The rows of this page, groups continuing from the previous page.
+    pub rows: Vec<WaitingRow>,
+}
+
+impl WaitingPage {
+    /// Every hold of the list.
+    #[must_use]
+    pub fn total(&self) -> usize {
+        self.counts.iter().sum()
+    }
+
+    /// The patrons named on this page, each once, in the order they first appear.
+    #[must_use]
+    pub fn patrons(&self) -> Vec<PatronId> {
+        let mut seen = Vec::new();
+        for row in &self.rows {
+            if !seen.contains(&row.hold.patron) {
+                seen.push(row.hold.patron);
+            }
+        }
+        seen
+    }
+}
+
+/// Where the list goes for the page asked.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum PageOf {
+    /// The page asked exists.
+    Shown(WaitingPage),
+    /// The page asked is past the end: this is the last page (holds.md, item 28).
+    PastTheEnd(usize),
+}
+
+/// Groups `holds` on `today` and cuts page `page` (from 1). Within a group, rows follow
+/// the last day, then the day the hold started waiting (Koha's order), the pickup branch
+/// and the hold, with unknown days last.
+#[must_use]
+pub fn page_of(holds: Vec<WaitingHold>, today: Date, page: usize) -> PageOf {
+    let mut rows: Vec<WaitingRow> = holds
+        .into_iter()
+        .map(|hold| WaitingRow {
+            group: WaitingGroup::of(hold.last_day, today),
+            hold,
+        })
+        .collect();
+    rows.sort_by(|a, b| {
+        a.group
+            .cmp(&b.group)
+            .then_with(|| known_first(a.hold.last_day, b.hold.last_day))
+            .then_with(|| known_first(a.hold.waiting_since, b.hold.waiting_since))
+            .then_with(|| a.hold.pickup.cmp(&b.hold.pickup))
+            .then_with(|| a.hold.hold.0.cmp(&b.hold.hold.0))
+    });
+    let mut counts = [0; 3];
+    for row in &rows {
+        if let Some(count) = counts.get_mut(row.group.index()) {
+            *count += 1;
+        }
+    }
+    let pages = rows.len().div_ceil(ROWS_PER_PAGE).max(1);
+    let page = page.max(1);
+    if page > pages {
+        return PageOf::PastTheEnd(pages);
+    }
+    let rows = rows
+        .into_iter()
+        .skip((page - 1) * ROWS_PER_PAGE)
+        .take(ROWS_PER_PAGE)
+        .collect();
+    PageOf::Shown(WaitingPage {
+        counts,
+        page,
+        pages,
+        rows,
+    })
+}
+
+/// Known days in order, then unknown ones.
+fn known_first(a: Option<Date>, b: Option<Date>) -> std::cmp::Ordering {
+    match (a, b) {
+        (Some(a), Some(b)) => a.cmp(&b),
+        (Some(_), None) => std::cmp::Ordering::Less,
+        (None, Some(_)) => std::cmp::Ordering::Greater,
+        (None, None) => std::cmp::Ordering::Equal,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn day(text: &str) -> Date {
+        text.parse().unwrap()
+    }
+
+    fn hold(id: i64, patron: i64, last_day: Option<&str>) -> WaitingHold {
+        WaitingHold {
+            hold: HoldId(id),
+            patron: PatronId(patron),
+            surname: format!("Surname {patron}"),
+            first_name: None,
+            title: format!("Title {id}"),
+            barcode: Some(format!("B{id}")),
+            pickup_id: BranchId(1),
+            pickup: "Central".to_owned(),
+            waiting_since: Some(day("2026-12-01")),
+            last_day: last_day.map(day),
+        }
+    }
+
+    fn shown(page: PageOf) -> WaitingPage {
+        match page {
+            PageOf::Shown(page) => page,
+            PageOf::PastTheEnd(last) => panic!("past the end, last {last}"),
+        }
+    }
+
+    #[test]
+    fn the_last_day_against_today_gives_the_group() {
+        let today = day("2026-12-20");
+        assert_eq!(
+            WaitingGroup::of(Some(today), today),
+            WaitingGroup::DueToday
+        );
+        assert_eq!(
+            WaitingGroup::of(Some(day("2026-12-21")), today),
+            WaitingGroup::Waiting
+        );
+        assert_eq!(
+            WaitingGroup::of(Some(day("2026-12-19")), today),
+            WaitingGroup::Past
+        );
+        assert_eq!(WaitingGroup::of(None, today), WaitingGroup::Waiting);
+    }
+
+    #[test]
+    fn groups_come_in_order_and_their_counts_add_up_to_every_hold() {
+        let today = day("2026-12-20");
+        let holds = vec![
+            hold(1, 10, Some("2026-12-18")),
+            hold(2, 11, Some("2026-12-25")),
+            hold(3, 12, Some("2026-12-20")),
+            hold(4, 10, None),
+            hold(5, 13, Some("2026-12-22")),
+        ];
+        let page = shown(page_of(holds, today, 1));
+        assert_eq!(page.counts, [1, 3, 1]);
+        assert_eq!(page.total(), 5);
+        let order: Vec<i64> = page.rows.iter().map(|row| row.hold.hold.0).collect();
+        assert_eq!(order, [3, 5, 2, 4, 1]);
+        assert_eq!(
+            page.patrons(),
+            [PatronId(12), PatronId(13), PatronId(11), PatronId(10)]
+        );
+    }
+
+    #[test]
+    fn the_same_last_day_follows_the_day_it_started_waiting() {
+        let today = day("2026-12-20");
+        let mut later = hold(1, 10, Some("2026-12-24"));
+        later.waiting_since = Some(day("2026-12-17"));
+        let mut earlier = hold(2, 11, Some("2026-12-24"));
+        earlier.waiting_since = Some(day("2026-12-15"));
+        let page = shown(page_of(vec![later, earlier], today, 1));
+        let order: Vec<i64> = page.rows.iter().map(|row| row.hold.hold.0).collect();
+        assert_eq!(order, [2, 1]);
+    }
+
+    #[test]
+    fn pages_hold_fifty_rows_and_a_page_past_the_end_names_the_last() {
+        let today = day("2026-12-20");
+        let holds = || -> Vec<WaitingHold> {
+            (1..=120)
+                .map(|id| hold(id, id, Some("2026-12-24")))
+                .collect()
+        };
+        let first = shown(page_of(holds(), today, 1));
+        assert_eq!((first.page, first.pages, first.rows.len()), (1, 3, 50));
+        let third = shown(page_of(holds(), today, 3));
+        assert_eq!(third.rows.len(), 20);
+        assert_eq!(third.total(), 120);
+        assert_eq!(page_of(holds(), today, 4), PageOf::PastTheEnd(3));
+        assert_eq!(shown(page_of(holds(), today, 0)).page, 1);
+    }
+
+    #[test]
+    fn an_empty_list_has_one_empty_page() {
+        let page = shown(page_of(Vec::new(), day("2026-12-20"), 1));
+        assert_eq!((page.pages, page.total()), (1, 0));
+        assert!(page.rows.is_empty() && page.patrons().is_empty());
+        assert_eq!(
+            page_of(Vec::new(), day("2026-12-20"), 2),
+            PageOf::PastTheEnd(1)
+        );
+    }
+}
