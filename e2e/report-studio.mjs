@@ -1197,7 +1197,11 @@ try {
   await page.waitForSelector("#preview-title");
   assert.deepEqual(await page.locator(".studio-table thead th").allTextContents(), [...pair.group_by, ...headers]);
   const pairPreview = await page.request.post(studio, {form:{...summaryForm,format:"json",definition:JSON.stringify(pair)}});
-  assert.deepEqual((await pairPreview.json()).rows, groupedRows.map(([branch,...values]) => [branch, Number(summaryForm.value), ...values]));
+  const pairRows = (await pairPreview.json()).rows;
+  assert.deepEqual(pairRows, groupedRows.map(([branch,...values]) => [branch, Number(summaryForm.value), ...values]));
+  const withdrawalRows = rows => labeledRows(rows).map(([branch,flag,...values]) =>
+    [branch, flag + " · " + (flag === "0" ? "Not withdrawn" : "Withdrawn"), ...values]);
+  assert.deepEqual(await summaryCells(), withdrawalRows(pairRows));
   // Reconcile snapshot counts with the full detail download, independent of preview limits.
   const detailResponse = await page.request.post(studio, {form:{...summaryForm, format:"full_json",
     definition:JSON.stringify({...originalRows,columns:v1Fields})}});
@@ -1210,7 +1214,7 @@ try {
   });
   await page.getByRole("button", {name:"Calculate across the full collection"}).press("Enter");
   await page.getByRole("heading", {name:"Full collection summary"}).waitFor();
-  assert.deepEqual(await summaryCells(), labeledRows(totals));
+  assert.deepEqual(await summaryCells(), withdrawalRows(totals));
   assert.deepEqual(JSON.parse(await definition.inputValue()), pair);
   const summaryColumns = [...pair.group_by, ...headers];
   for (const extension of ["csv","tsv","json"]) {
@@ -1352,6 +1356,18 @@ try {
   await measureAt(5).selectOption("min.item_count");
   await page.locator("#studio-undo").press("Enter");
   assert.deepEqual(JSON.parse(await definition.inputValue()), overview);
+  await grouping.selectOption("has_items");
+  await page.locator('button[value="summary"]').press("Enter");
+  await page.getByRole("heading", {name:"Full collection summary"}).waitFor();
+  const groupedFile = page.waitForEvent("download");
+  await page.locator('button[value="summary_json"]').press("Enter");
+  const groupedWorks = JSON.parse(await readFile(await (await groupedFile).path(), "utf8"));
+  assert.deepEqual(await summaryCells(), groupedWorks.rows.map(([flag,...values]) =>
+    [flag + " · " + (flag === 0 ? "Without Items" : "With Items"), ...values.map(String)]));
+  await page.locator('button[value="to_sql"]').press("Enter");
+  await page.locator('button[value="html"]').press("Enter");
+  await page.waitForSelector("#preview-title");
+  for (const [flag] of await summaryCells()) assert.match(flag, /^[01]$/);
   for (const [name, key] of [
     ["Holdings by owning branch","home_branch_id"],
     ["Holdings by holding branch","holding_branch_id"],
