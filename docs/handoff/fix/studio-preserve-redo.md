@@ -7,3 +7,4 @@
 - Dead ends. None.
 - How to check. Run the Studio journey, local gates and workspace tests. #1381 concerns favorites in another section.
 - Coverage after 193854df8. Check the pending column redo, replay it, then change the field and undo the genuine edit.
+- English regression in 7270a9093 failed at the enabled Undo button. Compare serialized definitions before recording an edit. Preserve validation and repaint focus. Bump the editor script version.

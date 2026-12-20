@@ -400,7 +400,7 @@
       return;
     }
     document.getElementById("studio-status").textContent = "";
-    remember(before);
+    if (JSON.stringify(model) !== before) remember(before);
     paint(focus);
   }
   const termSources = {
