@@ -152,7 +152,11 @@ closes help and discards the request.
   includes Brazilian Portuguese.
 
 For a half-remembered title, switch to remembered
-words and try `lighthouse island`. Check the supporting fields against
+words and try `lighthouse island`. You can also
+[list the clues](specs/catalog/guided-discovery.md#lists-of-remembered-words-ia7n)
+as `lighthouse, island` or `lighthouse, island, and storm`.
+Every word is required. Use up to six words and remove any extra comma
+if a list entry is empty. Check the supporting fields against
 the linked public record. Both modes run locally.
 
 When several works fit, [a button under a title](specs/catalog/guided-discovery.md#refining-ambiguous-remembered-words-ia7g)

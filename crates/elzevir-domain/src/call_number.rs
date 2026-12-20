@@ -333,7 +333,8 @@ fn note(list: &mut Vec<usize>, line: usize) {
 }
 
 /// The text before the number, the number, and the text after it.
-fn split_row(line: &str) -> Option<(&str, &str, &str)> {
+#[must_use]
+pub fn split_row(line: &str) -> Option<(&str, &str, &str)> {
     let delimiters: &[char] = if line.contains(['\t', ';']) {
         &['\t', ';']
     } else if line.contains(',') && line.split(',').any(|part| is_number(part.trim())) {

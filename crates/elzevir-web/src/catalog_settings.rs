@@ -612,3 +612,41 @@ mod inspection {
         view
     }
 }
+
+/// Read one proposed section. Authenticate before buffering the bounded body.
+pub(crate) async fn preview_table(
+    State(state): State<AppState>,
+    Query(mapping): Query<elzevir_app::call_number::preview::Mapping>,
+    request: axum::extract::Request,
+) -> Response {
+    use elzevir_app::call_number::preview::{MAX_BYTES, check};
+    static SLOTS: tokio::sync::Semaphore = tokio::sync::Semaphore::const_new(2);
+    let (session, _) = match open(&state, request.headers()) {
+        Ok(opened) => opened,
+        Err(response) => return *response,
+    };
+    let token = request
+        .headers()
+        .get("x-csrf-token")
+        .and_then(|v| v.to_str().ok());
+    if !token.is_some_and(|value| tokens_match(&session.csrf, value)) {
+        return StatusCode::FORBIDDEN.into_response();
+    }
+    let Ok(slot) = SLOTS.try_acquire() else {
+        return StatusCode::TOO_MANY_REQUESTS.into_response();
+    };
+    let Ok(bytes) = axum::body::to_bytes(request.into_body(), MAX_BYTES).await else {
+        return StatusCode::PAYLOAD_TOO_LARGE.into_response();
+    };
+    let table = state.inner.config.author_table.clone();
+    match tokio::task::spawn_blocking(move || {
+        let _slot = slot;
+        check(&bytes, &mapping, table.as_deref())
+    })
+    .await
+    {
+        Ok(Ok(report)) => axum::Json(report).into_response(),
+        Ok(Err(problem)) => (StatusCode::UNPROCESSABLE_ENTITY, axum::Json(problem)).into_response(),
+        Err(_) => StatusCode::INTERNAL_SERVER_ERROR.into_response(),
+    }
+}

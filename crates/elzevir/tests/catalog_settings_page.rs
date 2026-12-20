@@ -785,3 +785,52 @@ fn inspect_author_tables_without_writing() {
     assert_status(&get(&format!("heading={}", "a".repeat(257)), &admin), 400);
     assert_eq!(std::fs::read_to_string(file).unwrap(), text);
 }
+
+#[test]
+fn preview_table_checks_access_and_preserves_the_loaded_section() {
+    let data = tempfile::tempdir().unwrap();
+    library(data.path());
+    let file = data.path().join("authors.txt");
+    std::fs::write(
+        data.path().join("elzevir.toml"),
+        "[call_number]\nauthor_table = 'authors.txt'\n",
+    )
+    .unwrap();
+    std::fs::write(&file, "Ab 001\nAz 999\n").unwrap();
+    let (_server, address) = start(data.path());
+    let admin = sign_in(address, "admin");
+    let editor = sign_in(address, "editor");
+    let token = csrf(&request(address, "GET", PAGE, &admin, ""));
+    let preview = |who: &str, csrf: &str, body: &str| {
+        request(
+            address,
+            "POST",
+            "/equipe/admin/catalogo/tabela/previa?encoding=utf8&delimiter=comma&section=&header=true",
+            &format!("{who}X-CSRF-Token: {csrf}\r\nContent-Type: application/octet-stream\r\n"),
+            body,
+        )
+    };
+    let input = "name,number\r\nAb,002\r\n\"Ada, F.\",007\r\nAb,002\r\nAb,003\r\nBad,x";
+    assert_status(&preview(&editor, &token, input), 403);
+    assert_status(&preview(&admin, "invalid", input), 403);
+    let response = preview(&admin, &token, input);
+    assert_status(&response, 200);
+    for expected in [
+        r#""accepted":2"#,
+        r#""repeated":1"#,
+        r#""conflicts":1"#,
+        r#""rejected":1"#,
+        r#""added":1"#,
+        r#""removed":1"#,
+        r#""changed":1"#,
+        r#"[3,"Ada, F.","007"]"#,
+    ] {
+        assert!(response.contains(expected), "{response}");
+    }
+    assert_status(&preview(&admin, &token, "a,b\n\"unterminated,1"), 422);
+    assert_eq!(std::fs::read_to_string(file).unwrap(), "Ab 001\nAz 999\n");
+    assert!(
+        request(address, "GET", &format!("{PAGE}?heading=Ab"), &admin, "")
+            .contains("<strong>A001</strong>")
+    );
+}
