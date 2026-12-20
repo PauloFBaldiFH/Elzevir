@@ -36,9 +36,12 @@ try {
   await findColumn.fill("BRANCH hólding");
   assert.ok(await page.locator("#column-withdrawn").isHidden());
   assert.ok(await page.locator("#column-item_id").isVisible());
+  const holdingRow = page.locator(".studio-column").filter({has:page.locator("#column-holding_branch_id")});
+  assert.equal(await holdingRow.getByRole("button").count(), 0);
   await findColumn.press("Enter");
   assert.equal(await page.evaluate(() => document.activeElement.id), "column-holding_branch_id");
   await page.keyboard.press("Space");
+  assert.equal(await holdingRow.getByRole("button").count(), 2);
   await findColumn.fill("no-such-column");
   await findColumn.press("Enter");
   assert.ok(await findColumn.evaluate(el => el === document.activeElement));

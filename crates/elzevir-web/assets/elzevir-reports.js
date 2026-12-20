@@ -192,7 +192,7 @@
         reordered.splice(dest, 0, reordered.splice(at, 1)[0]);
         update(reordered);
       }, focus(dest)));
-      control.disabled = at < 0 || dest < 0 || dest >= items.length;
+      control.disabled = dest < 0 || dest >= items.length;
       control.setAttribute("aria-label", label(key) + " · " + name);
       row.append(control);
     }
@@ -366,7 +366,7 @@
       }, input.id));
       fieldLabel.append(input, " " + fields.get(field));
       row.append(fieldLabel);
-      moveControls(row, model.columns, at, fields.get(field), () => input.id, items => { model.columns = items; });
+      if (at >= 0) moveControls(row, model.columns, at, fields.get(field), () => input.id, items => { model.columns = items; });
       columns.append(row);
     }
   }
