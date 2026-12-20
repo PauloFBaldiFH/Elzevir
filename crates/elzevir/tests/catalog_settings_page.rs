@@ -593,6 +593,7 @@ fn a_named_table_stays_selected_when_its_file_section_disappears() {
         ("csrf", token.as_str()),
         ("row_version", "1"),
         ("name", "Children"),
+        ("digits", "pha_two"),
         ("personal", "surname"),
         ("corporate", "full"),
         ("action", "create"),
@@ -611,9 +612,15 @@ fn a_named_table_stays_selected_when_its_file_section_disappears() {
         .find(|(key, _)| *key == "table_name")
         .unwrap()
         .1 = "kids";
+    let mut example = fields;
+    example.iter_mut().find(|(k, _)| *k == "action").unwrap().1 = "example";
+    let samples = post(address, &chief, path, &example);
+    assert_status(&samples, 200);
+    assert!(samples.contains("S12p\nS12p"));
     assert_status(&post(address, &chief, path, &fields), 303);
     let saved = request(address, "GET", PAGE, &chief, "");
     assert!(saved.contains("value=\"kids\" selected>kids</option>"));
+    assert!(saved.contains("value=\"pha_two\" selected>"));
     assert!(saved.contains("value=\"surname\" selected>"));
     assert!(saved.contains("value=\"full\" selected>"));
     drop(server);

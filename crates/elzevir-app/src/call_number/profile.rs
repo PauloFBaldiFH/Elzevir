@@ -19,6 +19,29 @@ pub enum Method {
     None,
 }
 
+/// Numeric display applied after lookup, independent of the table file.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum TableDigits {
+    /// Keep the number exactly as supplied.
+    #[default]
+    Original,
+    /// Printed PHA number, up to three digits.
+    PhaThree,
+    /// Local PHA abbreviation, omitting the third digit.
+    PhaTwo,
+}
+
+impl TableDigits {
+    fn display(self, number: &str) -> Result<&str, Issue> {
+        match (self, number.len()) {
+            (Self::Original, _) | (_, 0..=2) | (Self::PhaThree, 3) => Ok(number),
+            (Self::PhaTwo, 3) => number.get(..2).ok_or(Issue::Digits),
+            _ => Err(Issue::Digits),
+        }
+    }
+}
+
 /// Significant characters taken from the title.
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -51,6 +74,9 @@ pub enum Frequency {
 pub struct Profile {
     /// Primary or a scheme code.
     pub scheme: String,
+    /// Display policy for numbers in a local table.
+    #[serde(default)]
+    pub digits: TableDigits,
     /// Personal and family filing policy.
     #[serde(default)]
     pub personal: Personal,
@@ -84,6 +110,7 @@ impl Default for Profile {
     fn default() -> Self {
         Self {
             scheme: "primary".into(),
+            digits: TableDigits::Original,
             personal: Personal::Recorded,
             corporate: Corporate::First,
             shelf: super::ShelfArea::Branch,
@@ -114,6 +141,9 @@ pub enum Issue {
     /// No installed table.
     #[error("author table unavailable")]
     Table,
+    /// The selected row does not fit the PHA policy.
+    #[error("expected at most three PHA digits")]
+    Digits,
     /// No entry for this heading.
     #[error("check the main entry")]
     Entry,
@@ -208,7 +238,7 @@ impl Profile {
             Method::None => String::new(),
             Method::Letters => format!("SAM{mark}"),
             Method::Title => "P42".into(),
-            Method::Table => format!("S123{mark}"),
+            Method::Table => format!("S{}{mark}", self.digits.display("123")?),
         };
         let mut base = Prepared {
             profile: self,
@@ -383,7 +413,13 @@ impl Profile {
                 .unwrap_or_default(),
             _ => name,
         };
-        Ok((n.notation, n.entry, filing.to_owned()))
+        let digits = self.digits.display(&n.number)?;
+        let notation = if digits == n.number {
+            n.notation
+        } else {
+            n.notation.replacen(&n.number, digits, 1)
+        };
+        Ok((notation, n.entry, filing.to_owned()))
     }
 }
 

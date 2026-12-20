@@ -75,6 +75,11 @@
 {% endfor %}
 </select></label>
 {% endif %}
+<label>{{ t.get("call-digits") }}<select name="digits">
+<option value="original"{% if profile.digits == "original" %} selected{% endif %}>{{ t.get("call-digits-original") }}</option>
+<option value="pha_three"{% if profile.digits == "pha_three" %} selected{% endif %}>{{ t.get("call-digits-three") }}</option>
+<option value="pha_two"{% if profile.digits == "pha_two" %} selected{% endif %}>{{ t.get("call-digits-two") }}</option>
+</select><small>{{ t.get("call-digits-help") }}</small></label>
 <label>{{ t.get("filing-personal") }}<select name="personal">
 <option value="recorded"{% if profile.personal == "recorded" %} selected{% endif %}>{{ t.get("filing-recorded") }}</option>
 <option value="base"{% if profile.personal == "base" %} selected{% endif %}>{{ t.get("filing-base") }}</option>
