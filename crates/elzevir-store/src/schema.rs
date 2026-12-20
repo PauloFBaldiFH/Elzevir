@@ -1036,6 +1036,7 @@ const MIGRATIONS: &[&str] = &[
     "CREATE INDEX IF NOT EXISTS items_by_shelf_mark
          ON items(upper(trim(call_number)), home_branch, instance_id)
          WHERE withdrawn = 0 AND call_number IS NOT NULL;",
+    include_str!("circulation_settings.sql"),
 ];
 
 /// The migration that creates `match_keys`.

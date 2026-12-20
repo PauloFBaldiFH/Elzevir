@@ -57,10 +57,16 @@ impl WriteTx<'_> {
         self.connection
     }
 
-    /// The circulation policy in force for this command (ADR 0021, item 1).
-    #[must_use]
-    pub const fn circulation_policy(&self) -> CirculationPolicy {
-        crate::policy::circulation_policy(self.circulation)
+    /// The circulation policy in force for this command, read in its transaction
+    /// (ADR 0021, item 1).
+    ///
+    /// # Errors
+    /// The institution row could not be read.
+    pub fn circulation_policy(&self) -> Result<CirculationPolicy, StoreError> {
+        Ok(crate::policy::circulation_policy(
+            self.connection(),
+            self.circulation,
+        )?)
     }
 
     /// The staff account the command comes from; `None` for the system (the command line,

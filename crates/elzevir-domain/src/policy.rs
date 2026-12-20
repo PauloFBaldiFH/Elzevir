@@ -7,10 +7,10 @@
 //! the desk, the OPAC, the API, SIP2 and the periodic run cannot drift apart by building
 //! their own.
 //!
-//! A value the library sets in the `[circulation]` section of `elzevir.toml` is resolved
-//! here, with its source: the file when the key is there, else Koha's default (ADR 0021,
-//! items 2 and 5). The other values are Koha's defaults, which Elzevir applies today; the
-//! institution row joins the resolution in a later slice of `W1-8a`.
+//! Each choice is resolved here with its source, the first that is set of: the institution
+//! row (`circulation_settings`, saved on a staff screen or by the switch from Koha), the
+//! `elzevir.toml` key, and Koha's default (ADR 0021, items 2 and 5). The other values are
+//! Koha's defaults, which Elzevir applies today.
 
 use elzevir_data::policy_choice::{ChoiceKey, ChoiceType};
 use jiff::civil::Date;
@@ -47,6 +47,12 @@ pub enum Source {
     KohaDefault,
     /// The `elzevir.toml` key that set it, such as `[circulation] renewal_base`.
     File(&'static str),
+    /// The row of the institution, at the version that holds the value; who saved it and
+    /// when are in its History.
+    Institution {
+        /// The version of the row.
+        row_version: i64,
+    },
 }
 
 /// A value in force, with where it comes from.
@@ -65,6 +71,49 @@ const fn resolve<T: Copy>(file: Option<T>, key: &'static str, koha_default: T) -
             value,
             source: Source::File(key),
         },
+        None => Resolved {
+            value: koha_default,
+            source: Source::KohaDefault,
+        },
+    }
+}
+
+/// The circulation choices saved in the institution row, `circulation_settings`: `None`
+/// where the column is empty, so the file or Koha's default applies (ADR 0021, item 4).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct CirculationRow {
+    /// `circulation.due_date.return_before_expiry` (Koha: `ReturnBeforeExpiry`).
+    pub return_before_expiry: Option<bool>,
+    /// The version of the row, which an edit must name.
+    pub row_version: i64,
+}
+
+impl CirculationRow {
+    /// A row with every column empty.
+    pub const EMPTY: Self = Self {
+        return_before_expiry: None,
+        row_version: 0,
+    };
+
+    /// The value saved in `column`, with the row's version as its source.
+    const fn saved<T: Copy>(&self, column: Option<T>) -> Option<Resolved<T>> {
+        match column {
+            Some(value) => Some(Resolved {
+                value,
+                source: Source::Institution {
+                    row_version: self.row_version,
+                },
+            }),
+            None => None,
+        }
+    }
+}
+
+/// The value of a choice that only the institution row and Koha set: `elzevir.toml` has no
+/// key for it.
+const fn saved_or_koha<T: Copy>(saved: Option<Resolved<T>>, koha_default: T) -> Resolved<T> {
+    match saved {
+        Some(resolved) => resolved,
         None => Resolved {
             value: koha_default,
             source: Source::KohaDefault,
@@ -100,7 +149,7 @@ pub struct CirculationFile {
 /// The circulation policy in force for one operation.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct CirculationPolicy {
-    return_before_expiry: bool,
+    return_before_expiry: Resolved<bool>,
     renewal_base: Resolved<RenewalBase>,
     automatic_renewal_base: Resolved<RenewalBase>,
     automatic_renewal_notices: Resolved<bool>,
@@ -123,24 +172,31 @@ impl CirculationPolicy {
     /// The policy of a new Koha installation: every value at Koha's default.
     #[must_use]
     pub const fn koha_defaults() -> Self {
-        Self::resolve(&CirculationFile {
-            renewal_base: None,
-            automatic_renewal_base: None,
-            automatic_renewal_notices: None,
-            patrons_control_automatic_renewal: None,
-            on_site_checkouts: None,
-            record_local_use: None,
-            enrolment_renewal_base: None,
-            expire_waiting_holds: None,
-            patrons_suspend_holds: None,
-        })
+        Self::resolve(
+            &CirculationFile {
+                renewal_base: None,
+                automatic_renewal_base: None,
+                automatic_renewal_notices: None,
+                patrons_control_automatic_renewal: None,
+                on_site_checkouts: None,
+                record_local_use: None,
+                enrolment_renewal_base: None,
+                expire_waiting_holds: None,
+                patrons_suspend_holds: None,
+            },
+            &CirculationRow::EMPTY,
+        )
     }
 
-    /// The policy with the values the file sets, and Koha's default for the others.
+    /// The policy in force: for each choice, the institution row's value, else the
+    /// file's, else Koha's default.
     #[must_use]
-    pub const fn resolve(file: &CirculationFile) -> Self {
+    pub const fn resolve(file: &CirculationFile, row: &CirculationRow) -> Self {
         Self {
-            return_before_expiry: koha_boolean(ChoiceKey::ReturnBeforeExpiry),
+            return_before_expiry: saved_or_koha(
+                row.saved(row.return_before_expiry),
+                koha_boolean(ChoiceKey::ReturnBeforeExpiry),
+            ),
             renewal_base: resolve(
                 file.renewal_base,
                 "[circulation] renewal_base",
@@ -187,6 +243,13 @@ impl CirculationPolicy {
                 true,
             ),
         }
+    }
+
+    /// Whether a due date stops at the end of the patron's enrolment (Koha:
+    /// `ReturnBeforeExpiry`, off).
+    #[must_use]
+    pub const fn return_before_expiry(&self) -> Resolved<bool> {
+        self.return_before_expiry
     }
 
     /// Where a renewal's new period starts (Koha: `ManualRenewalPeriodBase`, `date_due`).
@@ -357,7 +420,7 @@ impl CirculationPolicy {
     /// What computing a due date reads besides the rule, the calendar and the patron.
     ///
     /// Koha: `ConsiderLibraryHoursInCirculation` is not applied (Elzevir keeps no opening
-    /// hours yet), `ReturnBeforeExpiry` from the registry.
+    /// hours yet), `ReturnBeforeExpiry` as resolved.
     #[must_use]
     pub const fn due_date<'a>(
         &self,
@@ -370,7 +433,7 @@ impl CirculationPolicy {
             calendar,
             hours: &NO_HOURS,
             consider_hours: ConsiderLibraryHours::Ignore,
-            return_before_expiry: self.return_before_expiry,
+            return_before_expiry: self.return_before_expiry.value,
             patron_expiry,
         }
     }
@@ -427,7 +490,7 @@ mod tests {
             patrons_suspend_holds: Some(false),
             ..CirculationFile::default()
         };
-        let policy = CirculationPolicy::resolve(&file);
+        let policy = CirculationPolicy::resolve(&file, &CirculationRow::EMPTY);
         assert_eq!(
             policy.renewal_base(),
             Resolved {
@@ -440,10 +503,13 @@ mod tests {
             Source::File("[circulation.holds] patrons_suspend")
         );
         // A key set to Koha's own value still comes from the file.
-        let same = CirculationPolicy::resolve(&CirculationFile {
-            record_local_use: Some(false),
-            ..CirculationFile::default()
-        });
+        let same = CirculationPolicy::resolve(
+            &CirculationFile {
+                record_local_use: Some(false),
+                ..CirculationFile::default()
+            },
+            &CirculationRow::EMPTY,
+        );
         assert_eq!(
             same.record_local_use().source,
             Source::File("[circulation] record_local_use")
@@ -465,5 +531,77 @@ mod tests {
         assert!(!context.return_before_expiry);
         assert_eq!(context.consider_hours, ConsiderLibraryHours::Ignore);
         assert_eq!(*context.hours, LibraryHours::default());
+    }
+
+    #[test]
+    fn the_institution_row_wins_and_names_its_version() {
+        let row = CirculationRow {
+            return_before_expiry: Some(true),
+            row_version: 4,
+        };
+        let policy = CirculationPolicy::resolve(&CirculationFile::default(), &row);
+        assert_eq!(
+            policy.return_before_expiry(),
+            Resolved {
+                value: true,
+                source: Source::Institution { row_version: 4 },
+            }
+        );
+        // An empty column leaves Koha's default, and the other choices keep their sources.
+        let empty = CirculationPolicy::resolve(
+            &CirculationFile {
+                record_local_use: Some(true),
+                ..CirculationFile::default()
+            },
+            &CirculationRow {
+                row_version: 4,
+                ..CirculationRow::EMPTY
+            },
+        );
+        assert_eq!(
+            empty.return_before_expiry(),
+            Resolved {
+                value: false,
+                source: Source::KohaDefault,
+            }
+        );
+        assert_eq!(
+            empty.record_local_use().source,
+            Source::File("[circulation] record_local_use")
+        );
+    }
+
+    /// The choice decides (ADR 0021, item 6): its two values give two due dates for a
+    /// patron whose enrolment ends before the loan would.
+    ///
+    /// Koha: `C4::Circulation::CalcDateDue`, `ReturnBeforeExpiry`.
+    #[test]
+    fn return_before_expiry_stops_the_due_date_at_the_enrolment_end() {
+        let rule = LoanRule {
+            issue_length: 14,
+            renewal_period: None,
+            unit: crate::due_date::LengthUnit::Days,
+            days_mode: crate::due_date::DaysMode::Days,
+            hard_due_date: None,
+        };
+        let calendar = Calendar::always_open();
+        let start: jiff::Zoned = "2026-03-02T10:00:00[America/Sao_Paulo]".parse().unwrap();
+        let expiry = jiff::civil::date(2026, 3, 9);
+        let due = |saved: Option<bool>| {
+            let row = CirculationRow {
+                return_before_expiry: saved,
+                row_version: 2,
+            };
+            let policy = CirculationPolicy::resolve(&CirculationFile::default(), &row);
+            crate::due_date::calc_date_due(
+                &start,
+                false,
+                &policy.due_date(&rule, &calendar, Some(expiry)),
+            )
+            .unwrap()
+        };
+        assert_eq!(due(None).date(), jiff::civil::date(2026, 3, 16));
+        assert_eq!(due(Some(false)).date(), jiff::civil::date(2026, 3, 16));
+        assert_eq!(due(Some(true)).date(), expiry);
     }
 }

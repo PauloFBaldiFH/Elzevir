@@ -206,6 +206,9 @@ fn dispatch(
         WriteCommand::Content(command) => crate::contents::apply(tx, command),
         WriteCommand::Appearance(command) => crate::appearance::apply(tx, command),
         WriteCommand::CatalogSettings(command) => crate::catalog_settings::apply(tx, command),
+        WriteCommand::CirculationSettings(command) => {
+            crate::circulation_settings::apply(tx, command)
+        }
         WriteCommand::Cover(command) => crate::covers::apply(tx, command),
         WriteCommand::Serials(command) => crate::serial_settings::apply(tx, command),
         WriteCommand::Currencies(command) => crate::currencies::apply(tx, command),
