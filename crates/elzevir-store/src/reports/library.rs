@@ -41,7 +41,8 @@ impl Scope {
 
 pub(super) fn list(db: &Connection, owner: StaffId, sql: bool) -> rusqlite::Result<Library> {
     let mut statement = db.prepare(
-        "SELECT d.id, d.name, d.revision, r.mode, r.saved_at, r.body
+        "SELECT d.id, d.name, d.revision, r.mode, r.saved_at, r.body,
+                EXISTS(SELECT 1 FROM report_favorites f WHERE f.report_id=d.id)
          FROM report_definitions d JOIN report_revisions r
            ON r.report_id=d.id AND r.revision=d.revision
          WHERE d.owner=?1 AND (?2 OR r.mode='blocks')
@@ -66,7 +67,7 @@ pub(super) fn list(db: &Connection, owner: StaffId, sql: bool) -> rusqlite::Resu
                 continue;
             }
         }
-        library.push((r.get(0)?, r.get(1)?, r.get(2)?, mode, r.get(4)?));
+        library.push((r.get(0)?, r.get(1)?, r.get(2)?, mode, r.get(4)?, r.get(6)?));
     }
     Ok(library)
 }
@@ -130,6 +131,47 @@ pub(super) fn history(
     }))
 }
 
+fn report_access(db: &Connection, owner: StaffId) -> Result<bool, CommandFailed<WriteRefusal>> {
+    let allowed = |grant: &str| {
+        db.query_row(
+            "SELECT EXISTS(SELECT 1 FROM staff_permissions WHERE staff_id=?1 AND permission=?2)",
+            params![owner.0, grant],
+            |r| r.get::<_, bool>(0),
+        )
+        .map_err(StoreError::from)
+    };
+    let sql = allowed("report_sql")?;
+    if !allowed("staff_interface")? || !allowed("report_studio")? {
+        return Err(CommandFailed::Rejected(WriteRefusal::ReportRevision));
+    }
+    Ok(sql)
+}
+
+pub(crate) fn set_favorite(
+    tx: &WriteTx<'_>,
+    owner: StaffId,
+    report_id: i64,
+    favorite: bool,
+) -> Result<WriteOutput, CommandFailed<WriteRefusal>> {
+    let db = tx.connection();
+    let sql = report_access(db, owner)?;
+    if tx.actor() != Some(owner.0)
+        || load(db, owner, report_id, None, sql)
+            .map_err(StoreError::from)?
+            .is_none()
+    {
+        return Err(CommandFailed::Rejected(WriteRefusal::ReportRevision));
+    }
+    let statement = if favorite {
+        "INSERT INTO report_favorites(report_id) VALUES (?1) ON CONFLICT DO NOTHING"
+    } else {
+        "DELETE FROM report_favorites WHERE report_id=?1"
+    };
+    db.execute(statement, [report_id])
+        .map_err(StoreError::from)?;
+    Ok(WriteOutput::ReportFavoriteSet)
+}
+
 pub(crate) fn save(
     tx: &WriteTx<'_>,
     owner: StaffId,
@@ -145,18 +187,7 @@ pub(crate) fn save(
     {
         return Err(refuse());
     }
-    let allowed = |grant: &str| {
-        db.query_row(
-            "SELECT EXISTS(SELECT 1 FROM staff_permissions WHERE staff_id=?1 AND permission=?2)",
-            params![owner.0, grant],
-            |r| r.get::<_, bool>(0),
-        )
-        .map_err(StoreError::from)
-    };
-    let sql = allowed("report_sql")?;
-    if !allowed("staff_interface")? || !allowed("report_studio")? {
-        return Err(refuse());
-    }
+    let sql = report_access(db, owner)?;
     let scope = match draft.mode.as_str() {
         "blocks" => {
             let definition =
