@@ -775,6 +775,16 @@ mod studio_tests {
                 rows
             );
         }
+        let sql = "SELECT COUNT(DISTINCT instance_id) FROM inventory_v1 WHERE withdrawn = 1 AND home_branch_id = :value";
+        let compiled = Definition::try_from_sql(sql).unwrap().sql().unwrap();
+        for query in [sql, &compiled] {
+            for (branch, count) in [(4, 1), (7, 1), (9, 0)] {
+                assert_eq!(
+                    studio::preview(&sample, query, branch).unwrap().rows,
+                    [vec![Some(Cell::Integer(count))]]
+                );
+            }
+        }
     }
 
     #[test]

@@ -188,16 +188,16 @@ pub struct ReportStudio<'a> {
     pub default_field: &'static str,
     /// Description of the source population.
     pub grain_label: &'static str,
-    /// Field identifiers, Fluent keys, nullability and parameter comparison support.
-    pub fields: Vec<(&'static str, &'static str, bool, bool)>,
+    /// Field identifiers, Fluent keys, nullability and comparison type.
+    pub fields: Vec<(&'static str, &'static str, bool, &'static str)>,
     /// Relationship operators, target identifiers and Fluent labels for the button and ID input.
     pub membership_filters: Vec<(&'static str, String, &'static str, &'static str)>,
     /// Named choices offered by the active source.
     pub code_lists: Vec<StudioCodeList>,
     /// Maximum number of operands in a membership list.
     pub operand_limit: usize,
-    /// Block identifiers, Fluent labels and SQL symbols for field comparisons.
-    pub comparisons: Vec<(&'static str, &'static str, &'static str, bool)>,
+    /// Block identifiers, Fluent labels, SQL symbols and input kinds for comparisons.
+    pub comparisons: Vec<(&'static str, &'static str, &'static str, &'static str)>,
     /// Open definition or zero for a new draft.
     pub id: i64,
     /// Revision against which the next save compares.

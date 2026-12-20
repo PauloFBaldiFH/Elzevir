@@ -38,12 +38,14 @@
   const fieldMap = entries => new Map(entries.map(el => [el.dataset.field, el.textContent]));
   const fields = fieldMap(dictionary);
   const comparableFields = fieldMap(dictionary.filter(el => el.hasAttribute("data-comparable")));
+  const flagFields = fieldMap(dictionary.filter(el => el.hasAttribute("data-flag")));
   const nullableFields = fieldMap(dictionary.filter(el => el.hasAttribute("data-nullable")));
   const ops = new Map(Array.from(form.querySelectorAll("[data-op]"), el => [el.dataset.op, el]));
   const idsLabel = op => ops.get(op)?.dataset.idsLabel;
   const idFields = op => ops.get(op).dataset.idField.split(",");
   const isPresence = op => ops.get(op).hasAttribute("data-presence");
-  const fieldOptions = op => isPresence(op) ? nullableFields : comparableFields;
+  const isFlag = op => ops.get(op).hasAttribute("data-flag");
+  const fieldOptions = op => isFlag(op) ? flagFields : isPresence(op) ? nullableFields : comparableFields;
   const comparisons = new Map(Array.from(form.querySelectorAll("[data-symbol]"),
     el => [el.dataset.op, el.dataset.symbol]));
   const labels = document.querySelector("#studio-labels").content;
@@ -438,7 +440,7 @@
       select.id = "field-" + position;
       for (const [f, title] of fieldOptions(op)) select.add(new Option(title, f, false, f === arg));
       select.addEventListener("change", () => change(() => set({[op]:select.value}), select.id));
-      region.append(select, " " + comparisons.get(op) + (isPresence(op) ? "" : " :value"));
+      region.append(select, " " + comparisons.get(op) + (isPresence(op) || isFlag(op) ? "" : " :value"));
     } else if (idsLabel(op)) {
       const targets = idFields(op);
       const single = targets.length > 1;

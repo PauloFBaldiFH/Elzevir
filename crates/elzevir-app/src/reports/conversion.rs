@@ -29,8 +29,8 @@ pub enum ConversionError {
     /// The filter cannot be represented by the supported predicate blocks.
     #[error("unsupported block filter")]
     Filter,
-    /// Each comparison must use the bound integer parameter.
-    #[error("expected the :value parameter")]
+    /// The comparison needs a bound parameter or a supported flag value.
+    #[error("expected :value or a supported flag value")]
     Parameter,
     /// Rows must be ordered by ascending source row ID.
     #[error("expected ascending source row ID order")]
@@ -357,6 +357,14 @@ impl<'a> Tokens<'a> {
         let op = self.peek().ok_or(ConversionError::Filter)?;
         let predicate = FieldComparison::parse(op, source, field).ok_or(ConversionError::Filter)?;
         self.next();
+        if op == "=" && FieldComparison::IS_YES.accepts(source, field) {
+            if self.consume("1") {
+                return Ok((FieldComparison::IS_YES.build)(field));
+            }
+            if self.consume("0") {
+                return Ok((FieldComparison::IS_NO.build)(field));
+            }
+        }
         self.require(":value", ConversionError::Parameter)?;
         Ok(predicate)
     }
