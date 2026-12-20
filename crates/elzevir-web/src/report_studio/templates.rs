@@ -147,7 +147,7 @@ async fn template_input(
     account: &StaffAccount,
     query: TemplateQuery,
 ) -> Result<Input, StatusCode> {
-    use InventorySource::{Bibliographic, Instances, Works};
+    use InventorySource::{Bibliographic, InstanceHoldings, Instances, Works};
     use Membership::{Agent, Language, RelatedWork, Role, Subject};
 
     let t = &state.inner.i18n;
@@ -201,10 +201,7 @@ async fn template_input(
         Template::WorkHoldingsSummary => {
             holdings_summary(t.get("studio-template-holdings-summary"))
         }
-        Template::InstanceHoldings => all(
-            InventorySource::InstanceHoldings,
-            "studio-template-instance-holdings",
-        ),
+        Template::InstanceHoldings => all(InstanceHoldings, "studio-template-instance-holdings"),
         Template::WorkSubjects => all(InventorySource::WorkSubjects, "studio-template-assignments"),
         Template::WorksByIdentifierType => by(
             Works,

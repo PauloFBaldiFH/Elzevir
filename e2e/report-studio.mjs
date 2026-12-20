@@ -1260,6 +1260,7 @@ try {
   assert.deepEqual(JSON.parse(await definition.inputValue()), mixed);
   await output.press("Home");
   assert.deepEqual(JSON.parse(await definition.inputValue()).columns, ["work_id","item_count"]);
+  await newReport.click();
   await templates.click();
   await page.getByRole("link", {name:"Work holdings summary", exact:true}).press("Enter");
   assert.equal(await output.inputValue(), "by_column");
