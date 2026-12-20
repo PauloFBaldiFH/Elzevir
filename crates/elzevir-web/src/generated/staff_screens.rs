@@ -6,7 +6,7 @@
 use crate::screens::{LinkEntry, ScopeEntry, Screen};
 
 /// Every declared staff screen, in registry order.
-pub(crate) static SCREENS: [Screen; 140] = [
+pub(crate) static SCREENS: [Screen; 170] = [
     Screen {
         route: "/equipe/circulacao/devolucao",
         name_key: "bar-scope-checkin",
@@ -396,6 +396,156 @@ pub(crate) static SCREENS: [Screen; 140] = [
         route: "/equipe/aquisicao/moedas",
         name_key: "tool-currencies",
         allowed: crate::currencies::keeps_currencies,
+    },
+    Screen {
+        route: "/equipe/leitores/{id}",
+        name_key: "patron-record-name",
+        allowed: crate::staff_bar::circulates,
+    },
+    Screen {
+        route: "/equipe/leitores/{id}/editar",
+        name_key: "patron-edit",
+        allowed: crate::staff_bar::manages_patrons,
+    },
+    Screen {
+        route: "/equipe/leitores/{id}/fiadores",
+        name_key: "guarantors-title",
+        allowed: crate::staff_bar::manages_patrons,
+    },
+    Screen {
+        route: "/equipe/leitores/{id}/historico",
+        name_key: "trail-patron-title",
+        allowed: crate::staff_bar::circulates,
+    },
+    Screen {
+        route: "/equipe/leitores/{id}/reservas/historico",
+        name_key: "hold-history-title",
+        allowed: crate::staff_bar::circulates,
+    },
+    Screen {
+        route: "/equipe/leitores/alteracoes",
+        name_key: "detail-requests-title",
+        allowed: crate::patron_details::reviews_requests,
+    },
+    Screen {
+        route: "/equipe/leitores/carteirinhas",
+        name_key: "card-print-listed-title",
+        allowed: crate::patron_cards::prints_patron_cards,
+    },
+    Screen {
+        route: "/equipe/leitores/campos",
+        name_key: "patron-fields-title",
+        allowed: crate::staff_bar::manages_patrons,
+    },
+    Screen {
+        route: "/equipe/leitores/categorias",
+        name_key: "patron-categories-title",
+        allowed: crate::staff_bar::manages_patrons,
+    },
+    Screen {
+        route: "/equipe/circulacao/exemplar",
+        name_key: "item-status-title",
+        allowed: crate::item_status::marks_items,
+    },
+    Screen {
+        route: "/equipe/circulacao/exemplar/{id}/historico",
+        name_key: "history-heading",
+        allowed: crate::item_trail::sees_item_history,
+    },
+    Screen {
+        route: "/equipe/circulacao/transferencias",
+        name_key: "transfer-title",
+        allowed: crate::staff_bar::circulates,
+    },
+    Screen {
+        route: "/equipe/circulacao/limites",
+        name_key: "transfer-limits-title",
+        allowed: crate::transfer_limits::sets_limits,
+    },
+    Screen {
+        route: "/equipe/circulacao/motivos",
+        name_key: "hold-reasons-title",
+        allowed: crate::staff_bar::circulates,
+    },
+    Screen {
+        route: "/equipe/circulacao/situacoes",
+        name_key: "status-names-title",
+        allowed: crate::item_status::marks_items,
+    },
+    Screen {
+        route: "/equipe/periodicos/assinaturas/{id}",
+        name_key: "record-new-subscription",
+        allowed: crate::serials::subscriptions::sees_subscriptions,
+    },
+    Screen {
+        route: "/equipe/conteudo/nova",
+        name_key: "contents-title",
+        allowed: crate::staff_bar::writes_contents,
+    },
+    Screen {
+        route: "/equipe/conteudo/{id}",
+        name_key: "contents-title",
+        allowed: crate::staff_bar::writes_contents,
+    },
+    Screen {
+        route: "/equipe/mural/nova",
+        name_key: "board-new-title",
+        allowed: crate::board::keeps_notes,
+    },
+    Screen {
+        route: "/equipe/mural/{id}",
+        name_key: "board-edit-title",
+        allowed: crate::board::keeps_notes,
+    },
+    Screen {
+        route: "/equipe/noticia/{id}",
+        name_key: "contents-news",
+        allowed: crate::staff_bar::any_staff,
+    },
+    Screen {
+        route: "/equipe/pagina/{address}",
+        name_key: "contents-pages",
+        allowed: crate::staff_bar::any_staff,
+    },
+    Screen {
+        route: "/equipe/listas/{id}",
+        name_key: "library-lists-title",
+        allowed: crate::library_lists::keeps_library_lists,
+    },
+    Screen {
+        route: "/equipe/relatorios/devolucoes",
+        name_key: "reports-daily-returns",
+        allowed: crate::reports::reads_circulation,
+    },
+    Screen {
+        route: "/equipe/relatorios/emprestimos",
+        name_key: "reports-open-loans",
+        allowed: crate::reports::reads_circulation,
+    },
+    Screen {
+        route: "/equipe/relatorios/estudio",
+        name_key: "studio-title",
+        allowed: crate::report_studio::uses_studio,
+    },
+    Screen {
+        route: "/equipe/relatorios/estudio/modelos",
+        name_key: "studio-templates",
+        allowed: crate::report_studio::uses_studio,
+    },
+    Screen {
+        route: "/equipe/relatorios/estudio/modelo",
+        name_key: "studio-title",
+        allowed: crate::report_studio::uses_studio,
+    },
+    Screen {
+        route: "/equipe/relatorios/estudio/assistente",
+        name_key: "studio-guided",
+        allowed: crate::report_studio::guides_reports,
+    },
+    Screen {
+        route: "/equipe/relatorios/estudio/{id}/historico",
+        name_key: "history-heading",
+        allowed: crate::report_studio::uses_studio,
     },
     Screen {
         route: "/equipe/aquisicao/fornecedores/novo",

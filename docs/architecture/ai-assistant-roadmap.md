@@ -1071,3 +1071,24 @@ The staff preview is the only production caller of the interpreter.
 It already shows localized OR labels and the public form accepts the
 same operators. Keep its eight rows, ordinary match modes and visibility
 rules. The clues path and the provider boundary are unchanged.
+
+### IA7m uncertain spelling in guided search
+
+Rechecked main at `bb53dc749` after #1327. Its original Windows ARM64
+job was still running, but three later Main runs passed with the same
+guided search files. Leave Studio, the screen registry, shared language
+packs and Item preview with #1338, #1343, #1342 and #1341. The panel in
+#241 uses separate paths.
+
+When an operator remembers a title, contributor or subject but doubts
+the spelling, offer [explicit approximate comparisons](../specs/catalog/guided-discovery.md#uncertain-spelling-ia7m).
+The [functional review](ai-assistant-functional-review.md) calls for
+inspectable conditions and the same hits as a manual search. Keep the
+typed value, including a suspected mistake. Only the operator chooses
+which comparison to relax. A name match supplies no authority identity.
+
+The existing staff preview is the interpreter's only production caller.
+It renders the public mode and literal value. The catalog owns the
+typing error allowance and visibility rules. Refuse words that its
+analyzer would discard. Keep remembered words literal. No new index,
+provider, persistence or automatic retry.
