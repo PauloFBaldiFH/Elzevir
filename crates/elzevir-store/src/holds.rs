@@ -473,6 +473,19 @@ pub(crate) fn set_hold_aside(connection: &Connection, request: &HoldAside) -> Ap
     if hold.instance != instance || hold.item.is_some_and(|asked| asked != item) {
         return Err(refused(HoldRefused::WrongItem));
     }
+    // Another desk may have lent the Item between the check-in and this confirmation: the
+    // hold then keeps its place in the queue. A hold already waiting is confirmed again.
+    // Koha: `C4::Reserves::ModReserveAffect` (`return 0 if $item->checkout && !$already_on_shelf`).
+    let on_loan: bool = connection
+        .query_row(
+            "SELECT EXISTS (SELECT 1 FROM loans WHERE item_id = ?1)",
+            [item],
+            |row| row.get(0),
+        )
+        .map_err(storage)?;
+    if on_loan && !hold.waiting {
+        return Err(refused(HoldRefused::ItemOnLoan));
+    }
     let at = request.at.to_string();
     let open: Option<i64> = connection
         .query_row(

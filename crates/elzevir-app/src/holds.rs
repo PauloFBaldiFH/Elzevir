@@ -151,6 +151,10 @@ pub enum HoldRefused {
     /// another Item.
     #[error("the item cannot fill this hold")]
     WrongItem,
+    /// The Item is on loan, so the hold is not set aside for it: another desk lent it
+    /// between the check-in and the confirmation (item 15).
+    #[error("the item was lent in the meantime")]
+    ItemOnLoan,
     /// The library's rules refuse it.
     #[error(transparent)]
     Rules(#[from] HoldRefusal),
@@ -174,6 +178,7 @@ impl HoldRefused {
             Self::UnknownHold => "hold-error-unknown-hold",
             Self::UnknownReason => "hold-reason-error-unknown",
             Self::WrongItem => "hold-error-wrong-item",
+            Self::ItemOnLoan => "hold-error-item-on-loan",
             Self::SetAside => "hold-error-set-aside",
             Self::SuspendSetAside => "hold-error-suspend-set-aside",
             Self::Rules(refusal) => match refusal {

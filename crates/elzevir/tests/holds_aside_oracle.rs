@@ -21,11 +21,13 @@ use elzevir_app::catalog::{
 };
 use elzevir_app::circulation_rules::{CirculationCommand, CirculationOutput, CirculationRefusal};
 use elzevir_app::commands::{WriteCommand, WriteOutput, WriteRefusal};
-use elzevir_app::holds::{HoldAside, HoldLevel, HoldRequest};
+use elzevir_app::holds::{HoldAside, HoldLevel, HoldRefused, HoldRequest};
 use elzevir_app::loans::{CheckinRequest, CheckoutRefusal, CheckoutRequest, LoanDesk};
+use elzevir_app::patrons::{PatronCommand, PatronFields, PatronOutput, ReadingHistory};
 use elzevir_domain::catalog::BranchId;
 use elzevir_domain::checkout::Confirm;
 use elzevir_domain::hold::{Found, HoldMatch};
+use elzevir_domain::patron::PatronId;
 use elzevir_store::CommandFailed;
 use jiff::Zoned;
 use jiff::civil::Date;
@@ -258,4 +260,164 @@ fn borrow(library: &Library, barcode: &str, desk: BranchId, at: &str) -> Borrowe
         held_confirm,
         filled: library.store.holds(library.patron).unwrap().is_empty(),
     }
+}
+
+/// The recording of a hold confirmed after another desk lent the Item
+/// (`tools/holds-recorder/on_loan.py`).
+#[derive(Deserialize)]
+struct LentMeanwhile {
+    patron: RecordedPatron,
+    pickup: String,
+    item: RecordedItem,
+    rules: Vec<RecordedRules>,
+    at: String,
+    /// The check-in offered the hold.
+    found: bool,
+    /// What Koha asked to confirm before lending the Item to another patron.
+    lent_confirms: Vec<String>,
+    /// Koha did not set the hold aside.
+    refused: bool,
+    #[serde(flatten)]
+    after: AfterRefusal,
+}
+
+/// The hold and the Item after the confirmation.
+#[derive(Deserialize)]
+struct AfterRefusal {
+    status: Option<String>,
+    priority: u32,
+    item_set: bool,
+    on_loan: bool,
+}
+
+/// The patron the hold is for; the library's own patron is the one who borrows.
+fn add_holder(library: &Library, branch: BranchId) -> PatronId {
+    let Ok(WriteOutput::Patrons(PatronOutput::Added(holder))) = submit(
+        &library.store,
+        WriteCommand::Patrons(PatronCommand::Add(Box::new(PatronFields {
+            cardnumber: "000002".to_owned(),
+            surname: "Ficticio".to_owned(),
+            first_name: None,
+            cpf: None,
+            date_of_birth: None,
+            email: None,
+            phone: None,
+            mobile_number: None,
+            address: None,
+            branch,
+            category: library.category,
+            enrolled: jiff::civil::date(2026, 1, 1),
+            expires: None,
+            staff_note: None,
+            reading_history: ReadingHistory::NotKept,
+            extra: Vec::new(),
+        }))),
+    ) else {
+        panic!("no holder");
+    };
+    holder
+}
+
+#[test]
+fn a_hold_is_not_set_aside_for_an_item_lent_meanwhile_as_the_oracle_refused() {
+    let path = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../scenarios/circulacao/reservas-exemplar-emprestado.koha.json");
+    let recording: LentMeanwhile =
+        serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
+    let item = &recording.item;
+    let codes = BTreeSet::from([
+        (true, recording.patron.library.clone()),
+        (true, recording.pickup.clone()),
+        (true, item.home_library.clone()),
+        (true, item.holding_library.clone()),
+        (false, item.item_type.clone()),
+    ]);
+    let dir = tempfile::tempdir().unwrap();
+    let library = Library::new(
+        &dir,
+        &codes,
+        &recording.patron.library,
+        &recording.patron.category,
+    );
+    let pickup = library.branches[&recording.pickup];
+    library.add_item(
+        &item.barcode,
+        (item.home_library.as_str(), item.holding_library.as_str()),
+        &item.item_type,
+        ItemStatus::default(),
+    );
+    library.set_rules(&recording.rules).unwrap();
+    let holder = add_holder(&library, library.branches[&recording.patron.library]);
+    let at = local(&recording.at);
+    let Ok(WriteOutput::Circulation(CirculationOutput::HoldPlaced(placed))) = submit(
+        &library.store,
+        WriteCommand::Circulation(CirculationCommand::PlaceHold(HoldRequest {
+            patron: holder,
+            barcode: item.barcode.clone(),
+            level: HoldLevel::Record,
+            pickup,
+            at: at.clone(),
+            by_patron: false,
+        })),
+    ) else {
+        panic!("no hold");
+    };
+    let Ok(WriteOutput::Circulation(CirculationOutput::CheckedIn(back))) = submit(
+        &library.store,
+        WriteCommand::Circulation(CirculationCommand::Checkin(CheckinRequest {
+            barcode: item.barcode.clone(),
+            desk: pickup,
+            at: at.clone(),
+            record_local_use: false,
+        })),
+    ) else {
+        panic!("no checkin");
+    };
+    assert_eq!(
+        back.hold.map(|hold| hold.found) == Some(HoldMatch::Reserved(placed.hold)),
+        recording.found
+    );
+    // Another desk lends the Item before the hold is confirmed.
+    let lent = borrow(&library, &item.barcode, pickup, &recording.at);
+    assert_eq!(
+        lent.held_confirm,
+        recording
+            .lent_confirms
+            .iter()
+            .any(|code| code == "RESERVED")
+    );
+    let aside = submit(
+        &library.store,
+        WriteCommand::Circulation(CirculationCommand::SetHoldAside(HoldAside {
+            hold: placed.hold,
+            barcode: item.barcode.clone(),
+            desk: pickup,
+            at,
+        })),
+    );
+    let refused = matches!(
+        aside,
+        Err(CommandFailed::Rejected(WriteRefusal::Circulation(
+            CirculationRefusal::Hold(HoldRefused::ItemOnLoan)
+        )))
+    );
+    assert_eq!(refused, recording.refused, "{aside:?}");
+    let holds = library.store.holds(holder).unwrap();
+    let hold = holds.iter().find(|hold| hold.id == placed.hold).unwrap();
+    assert_eq!(
+        (
+            hold.found.map(Found::code),
+            hold.priority,
+            hold.barcode.is_some()
+        ),
+        (
+            recording.after.status.as_deref(),
+            recording.after.priority,
+            recording.after.item_set
+        )
+    );
+    assert_eq!(
+        library.store.loans(library.patron).unwrap().len() == 1,
+        recording.after.on_loan
+    );
 }

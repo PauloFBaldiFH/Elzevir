@@ -70,9 +70,11 @@ fn status(t: &I18n, hold: &PatronHold) -> String {
 /// A hold refusal told to the patron.
 const fn refusal_key(refusal: &HoldRefused) -> &'static str {
     match refusal {
-        HoldRefused::UnknownPatron | HoldRefused::UnknownBarcode | HoldRefused::WrongItem => {
-            "opac-hold-unavailable"
-        }
+        // Setting aside is the desk's; its refusals never reach a patron.
+        HoldRefused::UnknownPatron
+        | HoldRefused::UnknownBarcode
+        | HoldRefused::WrongItem
+        | HoldRefused::ItemOnLoan => "opac-hold-unavailable",
         // A transfer limit keeps the Item from that branch, so another may serve.
         HoldRefused::UnknownBranch
         | HoldRefused::Rules(HoldRefusal::PickupNotValid | HoldRefusal::CannotBeTransferred) => {
