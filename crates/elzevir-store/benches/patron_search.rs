@@ -68,10 +68,16 @@ fn measure(
 }
 
 /// `patrons` fictional patrons spread over 97 surnames, each with a former card number.
+/// The statistics are gathered while the library has one patron, as after a bulk import,
+/// so the bench also proves that the plan does not depend on them.
 fn seed(db: &Connection, patrons: u32) -> rusqlite::Result<()> {
     db.execute_batch(
         "INSERT INTO branches (name) VALUES ('Synthetic');
-         INSERT INTO patron_categories (name, enrolment_months) VALUES ('Synthetic', 12);",
+         INSERT INTO patron_categories (name, enrolment_months) VALUES ('Synthetic', 12);
+         INSERT INTO patrons (cardnumber, surname, first_name, branch_id, category_id,
+                              enrolled, expires)
+         VALUES ('V000000', 'Volume0', 'Leitor 0', 1, 1, '2026-01-01', '2027-01-01');
+         ANALYZE;",
     )?;
     db.execute(
         "WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < ?1)

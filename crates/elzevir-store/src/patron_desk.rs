@@ -89,15 +89,18 @@ pub(crate) fn patron_of(row: &Row<'_>) -> rusqlite::Result<Patron> {
     })
 }
 
-/// One search step: the row every step shows, for the patrons `$filter` keeps. `?1` the
-/// card number, `?2` the CPF digits, `?3` a `LIKE` pattern for names (or `NULL`), `?4` the
-/// most rows; a step may leave some of them unused.
+/// The row a search shows, for the patrons `$filter` keeps, then `$tail`. The category and
+/// branch names are scalar subqueries rather than joins, so a step over one table keeps a
+/// plan that does not depend on the planner's statistics: after a bulk import the
+/// statistics can still describe an empty library, and a join then scans every patron.
 // Unit separator between due moments: a zoned date-time never holds it.
-macro_rules! search_step {
-    ($filter:literal) => {
+macro_rules! search_row {
+    ($filter:literal, $tail:literal) => {
         concat!(
-            "SELECT p.id, p.cardnumber, p.surname, p.first_name, c.name, p.expires,
-                    b.name,
+            "SELECT p.id, p.cardnumber, p.surname, p.first_name,
+                    (SELECT c.name FROM patron_categories c WHERE c.id = p.category_id),
+                    p.expires,
+                    (SELECT b.name FROM branches b WHERE b.id = p.branch_id),
                     (SELECT group_concat(l.due, char(31)) FROM loans l
                      WHERE l.patron_id = p.id),
                     (SELECT count(*) FROM holds h WHERE h.patron_id = p.id),
@@ -107,29 +110,30 @@ macro_rules! search_step {
                     (SELECT coalesce(sum(a.outstanding), 0) FROM account_lines a
                      WHERE a.patron_id = p.id AND a.debit_type IS NOT NULL)
              FROM patrons p
-             JOIN patron_categories c ON c.id = p.category_id
-             JOIN branches b ON b.id = p.branch_id
              WHERE p.anonymized_at IS NULL AND ",
             $filter,
-            " ORDER BY p.surname, p.first_name, p.id
-             LIMIT ?4"
+            $tail
         )
     };
 }
 
-/// The first step (docs/specs/circulation/patrons.md, item 10): only the unique indexes of
-/// the card number, the former card numbers and the CPF, so a card scan costs the same in a
-/// library of any size. Each branch of the `UNION` is one index lookup.
-const SEARCH_EXACT: &str = search_step!(
-    "p.id IN (SELECT id FROM patrons WHERE cardnumber = ?1
-              UNION SELECT patron_id FROM patron_former_cards WHERE cardnumber = ?1
-              UNION SELECT id FROM patrons WHERE cpf = ?2)"
-);
+/// The first step (docs/specs/circulation/patrons.md, item 10): `?1` the card number, `?2`
+/// the CPF digits. Only the unique indexes of the card number, the former card numbers and
+/// the CPF, one index lookup per branch of the `UNION`, so a card scan costs the same in a
+/// library of any size.
+const EXACT_IDS: &str = "SELECT id FROM patrons WHERE cardnumber = ?1
+                         UNION SELECT patron_id FROM patron_former_cards WHERE cardnumber = ?1
+                         UNION SELECT id FROM patrons WHERE cpf = ?2";
+
+/// One patron the first step found, by row id; `?1` the id.
+const EXACT_ROW: &str = search_row!("p.id = ?1", "");
 
 /// The second step, when the first found nobody: part of a name, and the values of
 /// searchable additional fields, whole or in part (patron-attributes.md, item 14). They
 /// have no unique index, so this step reads every patron.
-const SEARCH_NAMES: &str = search_step!(
+/// `?1` the text whole, `?2` unused, `?3` a `LIKE` pattern for names (or `NULL`), `?4` the
+/// most rows.
+const SEARCH_NAMES: &str = search_row!(
     "((?3 IS NOT NULL
        AND (p.surname || ' ' || coalesce(p.first_name, '') LIKE ?3 ESCAPE '\\'
             OR coalesce(p.first_name, '') || ' ' || p.surname LIKE ?3 ESCAPE '\\'))
@@ -139,7 +143,8 @@ const SEARCH_NAMES: &str = search_step!(
                  WHERE v.patron_id = p.id
                    AND (coalesce(o.label, v.text) = ?1 COLLATE NOCASE
                         OR (?3 IS NOT NULL
-                            AND coalesce(o.label, v.text) LIKE ?3 ESCAPE '\\'))))"
+                            AND coalesce(o.label, v.text) LIKE ?3 ESCAPE '\\'))))",
+    " ORDER BY p.surname, p.first_name, p.id LIMIT ?4"
 );
 
 /// The due moments a search step joins with the unit separator.
@@ -173,17 +178,14 @@ fn contains(text: &str) -> String {
     pattern
 }
 
-/// The rows of one search step, with its parameters bound by position.
+/// The rows of one search statement, with its parameters bound by position.
 fn search_rows(
     c: &rusqlite::Connection,
     step: &str,
-    cardnumber: &str,
-    cpf: Option<&str>,
-    name: Option<&str>,
-    limit: i64,
+    bound: impl rusqlite::Params,
 ) -> rusqlite::Result<Vec<PatronRow>> {
     let mut statement = c.prepare_cached(step)?;
-    let rows = statement.query_map(params![cardnumber, cpf, name, limit], |row| {
+    let rows = statement.query_map(bound, |row| {
         Ok(PatronRow {
             id: PatronId(row.get(0)?),
             cardnumber: row.get(1)?,
@@ -256,25 +258,27 @@ impl PatronDesk for ElzevirStore {
         let limit = i64::try_from(MAX_SEARCH_ROWS).unwrap_or(i64::MAX);
         self.readers()
             .read(|c| {
-                let exact = search_rows(
-                    c,
-                    SEARCH_EXACT,
-                    &query.cardnumber,
-                    cpf.as_deref(),
-                    None,
-                    limit,
-                )?;
+                let ids = c
+                    .prepare_cached(EXACT_IDS)?
+                    .query_map(params![query.cardnumber, cpf], |row| row.get::<_, i64>(0))?
+                    .collect::<rusqlite::Result<Vec<_>>>()?;
+                let mut exact = Vec::with_capacity(ids.len());
+                for id in ids {
+                    exact.extend(search_rows(c, EXACT_ROW, params![id])?);
+                }
                 if !exact.is_empty() {
+                    // The order the second step's `ORDER BY` gives: byte order of the
+                    // surname, then the given name with none first, then the id.
+                    exact.sort_by(|left, right| {
+                        (&left.surname, &left.first_name, left.id.0).cmp(&(
+                            &right.surname,
+                            &right.first_name,
+                            right.id.0,
+                        ))
+                    });
                     return Ok(exact);
                 }
-                search_rows(
-                    c,
-                    SEARCH_NAMES,
-                    &query.cardnumber,
-                    cpf.as_deref(),
-                    name.as_deref(),
-                    limit,
-                )
+                search_rows(c, SEARCH_NAMES, params![query.cardnumber, cpf, name, limit])
             })
             .map_err(unavailable)
     }
@@ -488,10 +492,49 @@ impl PatronAccounts for ElzevirStore {
 
 #[cfg(test)]
 mod tests {
-    use super::contains;
+    use super::{EXACT_IDS, EXACT_ROW, contains};
+    use crate::{ElzevirHandler, ElzevirStore, StoreConfig};
 
     #[test]
     fn like_wildcards_are_escaped() {
         assert_eq!(contains("a_b%c\\"), "%a\\_b\\%c\\\\%");
+    }
+
+    /// Statistics gathered while the library had one patron, then a bulk import: the plan
+    /// of the first step must still look patrons up by index, never scan them (W1-20).
+    #[test]
+    fn the_exact_step_never_scans_patrons_even_with_stale_statistics() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("plan.db");
+        ElzevirStore::open(&path, &StoreConfig::default(), ElzevirHandler)
+            .unwrap()
+            .shutdown()
+            .unwrap();
+        let c = rusqlite::Connection::open(&path).unwrap();
+        c.execute_batch(
+            "INSERT INTO branches (name) VALUES ('Synthetic');
+             INSERT INTO patron_categories (name, enrolment_months) VALUES ('Synthetic', 12);
+             INSERT INTO patrons (cardnumber, surname, branch_id, category_id, enrolled, expires)
+             VALUES ('V0', 'Volume', 1, 1, '2026-01-01', '2027-01-01');
+             ANALYZE;
+             WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 2000)
+             INSERT INTO patrons (cardnumber, surname, branch_id, category_id, enrolled, expires)
+             SELECT 'V' || i, 'Volume', 1, 1, '2026-01-01', '2027-01-01' FROM n;",
+        )
+        .unwrap();
+        let plan = |statement: &str, bound: &[&dyn rusqlite::ToSql]| -> Vec<String> {
+            c.prepare(&format!("EXPLAIN QUERY PLAN {statement}"))
+                .unwrap()
+                .query_map(bound, |row| row.get(3))
+                .unwrap()
+                .collect::<Result<_, _>>()
+                .unwrap()
+        };
+        for steps in [plan(EXACT_IDS, &[&"V1", &"V1"]), plan(EXACT_ROW, &[&1])] {
+            assert!(
+                steps.iter().all(|step| !step.starts_with("SCAN")),
+                "{steps:?}"
+            );
+        }
     }
 }
