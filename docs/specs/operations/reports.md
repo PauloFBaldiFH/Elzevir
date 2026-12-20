@@ -931,7 +931,9 @@ Words match in any order, ignoring case and accents. Selected columns stay
 visible in their current order. In **By column**, search applies only to
 **Add measure** and also accepts operation names. Enter focuses the first
 available match. Escape clears the search. Searching leaves the definition,
-undo history and preview unchanged.
+undo history and preview unchanged. Removing a measure focuses the selector
+in its place. If the search leaves **Add measure** disabled there, focus
+returns to **Find a column** with the search intact.
 
 For inventory and bibliographic sources, choose **Preview output** in the
 column controls. Rows remain the default for existing definitions. The two

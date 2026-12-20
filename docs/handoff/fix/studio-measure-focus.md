@@ -1,0 +1,8 @@
+# Preserve focus after removing a measure
+
+- Goal. Keep keyboard users in the editor after removing the last listed measure.
+- Done. Reproduced on dbb5b17be in Portuguese Chromium. Focus fell to BODY when the replacement selector was disabled.
+- Next. Check disabled and enabled targets, then fix focus restoration.
+- Decisions. Keep the current query and focus its input only when the selector cannot take focus.
+- Dead ends. None.
+- How to check. Run the Studio browser journey. PR #1368 changes separate grouping assertions.
