@@ -321,6 +321,7 @@ body {
 .advanced-head .help-sheet { display: none; }
 .staff-bar .ai-btn { border-color: var(--elzevir-tone-catalog-border); background: var(--elzevir-tone-catalog-soft); color: var(--elzevir-tone-catalog); }
 .icon-btn:disabled, .tool-btn:disabled, .search-filter:disabled { cursor: not-allowed; opacity: 0.55; }
+a.tool-btn { text-decoration: none; }
 .search-filter { display: grid; place-items: center; width: 33px; height: 32px; padding: 0; border: 0; border-radius: 7px; background: transparent; color: var(--elzevir-color-muted); }
 .search-filter[hidden] { display: none; }
 a.search-filter:hover, a.search-filter:focus-visible { background: var(--elzevir-tone-catalog-soft); color: var(--elzevir-tone-catalog); }
