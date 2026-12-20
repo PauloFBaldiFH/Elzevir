@@ -26,6 +26,7 @@ use crate::invoices::{
     Opened, Posted, invoice_page, open, refused_field, row, vendor_names, with_status,
 };
 use crate::security::tokens_match;
+use crate::session::ActiveSession;
 use crate::suggestion_cost::fund_groups;
 use crate::{AppState, render};
 
@@ -52,6 +53,12 @@ fn value<'a>(pairs: &'a [(String, String)], name: &str) -> Option<&'a str> {
         .iter()
         .find(|(key, _)| key == name)
         .map(|(_, value)| value.as_str())
+}
+
+/// Whether the operator may merge invoices, as `open_to_merge` checks it.
+pub(crate) fn merges_invoices(state: &AppState, session: &ActiveSession) -> bool {
+    crate::invoices::keeps_invoices(state, session)
+        && session.identity.can(Permission::MergeInvoices)
 }
 
 /// The operator signed in with `merge_invoices`; or the answer that ends the request.

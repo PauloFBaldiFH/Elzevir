@@ -68,6 +68,14 @@ struct Ports {
     settings: Arc<dyn SerialSettings>,
 }
 
+/// Whether the operator may edit subscriptions, as `authorize` checks it for the edit
+/// form; the history form asks for the same permission.
+pub(crate) fn edits_subscriptions(state: &AppState, session: &ActiveSession) -> bool {
+    state.subscriptions.is_some()
+        && state.serials.is_some()
+        && session.identity.can(Permission::EditSubscriptions)
+}
+
 /// The signed-in staff member with `permission`, with the ports, or the answer that ends
 /// the request (items 23.2 and 23.3).
 fn authorize(

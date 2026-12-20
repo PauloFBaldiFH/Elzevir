@@ -83,7 +83,9 @@ fn compare(
         let declared = registry
             .screens
             .iter()
-            .any(|screen| instantiates(route, &screen.route));
+            .map(|screen| &screen.route)
+            .chain(registry.support.iter().map(|support| &support.route))
+            .any(|declared| instantiates(route, declared));
         let waiting = undeclared.contains(route.as_str());
         if declared && waiting {
             errors.push(format!("{route} is declared; remove it from {UNDECLARED}"));
@@ -94,18 +96,20 @@ fn compare(
             ));
         }
     }
-    for screen in &registry.screens {
-        if !routes
-            .keys()
-            .any(|route| instantiates(route, &screen.route))
-        {
+    let declared = registry
+        .screens
+        .iter()
+        .map(|screen| &screen.route)
+        .chain(registry.support.iter().map(|support| &support.route));
+    for declared in declared {
+        if !routes.keys().any(|route| instantiates(route, declared)) {
             errors.push(format!(
-                "{}: the screen {} has no GET route in {WEB_SOURCES}",
-                screens::JSON,
-                screen.route
+                "{}: the screen {declared} has no GET route in {WEB_SOURCES}",
+                screens::JSON
             ));
         }
     }
+
     for route in undeclared {
         if !routes.contains_key(*route) {
             errors.push(format!("{UNDECLARED}: {route} is not a GET route"));

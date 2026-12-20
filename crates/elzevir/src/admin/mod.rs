@@ -55,6 +55,11 @@ enum Command {
     },
     /// Ordered shutdown, for a server running in the background.
     Stop,
+    /// Record that the operator's tools removed a restore's previous copy; the server
+    /// cannot reach those files, only the institution's audit log.
+    PreviousCopyRemoved {
+        removal: elzevir_app::previous_copy::PreviousCopyRemoval,
+    },
 }
 
 #[derive(Serialize, Deserialize)]
@@ -75,6 +80,7 @@ enum Outcome {
     Job { job: crate::operations::Job },
     Operations { view: crate::operations::View },
     AdministratorCreated,
+    Recorded,
     Stopping,
     Error { code: ErrorCode },
 }
@@ -101,6 +107,10 @@ async fn frame(reader: impl AsyncRead + Unpin, limit: usize) -> io::Result<Vec<u
     Ok(bytes)
 }
 
+#[expect(
+    clippy::too_many_lines,
+    reason = "one match arm per administrative command"
+)]
 async fn handle(
     stream: Stream,
     probe: Arc<Probe>,
@@ -184,6 +194,15 @@ async fn handle(
             operations
                 .policy(&policy)
                 .map(|view| Outcome::Operations { view }),
+        ),
+        Some(Request {
+            command: Command::PreviousCopyRemoved { removal },
+            ..
+        }) => operation_result(
+            operations
+                .record_previous_copy_removal(removal)
+                .await
+                .map(|()| Outcome::Recorded),
         ),
         Some(Request {
             command: Command::Stop,
@@ -270,6 +289,17 @@ pub(crate) fn create_administrator(
     )? {
         Outcome::AdministratorCreated => Ok(()),
         _ => Err("administrator creation refused".into()),
+    }
+}
+
+/// Asks a running server to record the removal of a previous copy in its audit log.
+pub(crate) fn record_previous_copy_removal(
+    info: &RuntimeInfo,
+    removal: elzevir_app::previous_copy::PreviousCopyRemoval,
+) -> Result<(), String> {
+    match call(info, Command::PreviousCopyRemoved { removal })? {
+        Outcome::Recorded => Ok(()),
+        _ => Err("the server refused to record the removal".to_owned()),
     }
 }
 

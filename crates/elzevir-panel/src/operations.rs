@@ -324,6 +324,11 @@ pub struct Operations {
     pub object_destination: Option<(String, String)>,
     /// Settings reloaded from the selected installation after a completed restore.
     pub restored_institution: Option<crate::Institution>,
+    /// The newest previous copy a restore kept beside the institution: its folder and
+    /// the end of its retention (backup.md, "The previous copy").
+    pub previous_copy: Option<(String, String)>,
+    /// How many previous copies are past their retention.
+    pub expired_previous_copies: usize,
     /// Completed validation awaiting review.
     pub review: Option<RestoreReview>,
     /// Result of checking the local catalog and the retained file.

@@ -255,3 +255,40 @@ fn a_taken_barcode_is_passed_over() {
         Some(Ok(Some("NORTE26120002".to_owned())))
     );
 }
+
+#[test]
+fn call_number_profiles_survive_restart_and_reject_stale_writes() {
+    use elzevir_app::call_number::Profile;
+    let dir = tempfile::tempdir().unwrap();
+    let store = open(&dir);
+    let actor = admin(&store);
+    let command = |row_version, profile| CatalogSettingsCommand::Profile {
+        name: "Study".into(),
+        profile,
+        row_version,
+    };
+    let profile = Profile::default();
+    store
+        .change(actor, command(1, Some(Box::new(profile.clone()))))
+        .unwrap();
+    assert_eq!(
+        store.change(actor, command(1, None)),
+        Err(CatalogSettingsError::Refused(CatalogSettingsRefusal::Stale))
+    );
+    store.shutdown().unwrap();
+    let store = open(&dir);
+    assert_eq!(store.profiles().unwrap().get("Study"), Some(&profile));
+    let bad = Profile {
+        layout: "{unknown}".into(),
+        ..profile
+    };
+    assert_eq!(
+        store.change(actor, command(2, Some(Box::new(bad)))),
+        Err(CatalogSettingsError::Refused(
+            CatalogSettingsRefusal::InvalidProfile
+        ))
+    );
+    store.change(actor, command(2, None)).unwrap();
+    assert!(store.profiles().unwrap().is_empty());
+    store.shutdown().unwrap();
+}

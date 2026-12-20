@@ -138,3 +138,33 @@ fn cli_source_sets_refuse_a_disabled_account_and_keep_local_operators() {
     // An ID with no staff account is a local operator, as for CLI registrations.
     success(stage_set(data.path(), "9", &files));
 }
+
+/// W1-10: the Q7 `mysqldump` file, with patron tables, is inventoried as it is by an
+/// account with mixed-source access, and an account with cataloguing alone cannot
+/// stage it (B-04).
+#[test]
+fn cli_inventories_the_q7_mysqldump_only_with_mixed_source_access() {
+    let data = tempfile::tempdir().unwrap();
+    let dump = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../tools/schema-discovery/tramavelho-q7/input/dump.sql");
+    staff_account(data.path(), 7, &["staff_interface", "cataloguing"], false);
+    staff_account(data.path(), 8, &MIXED, false);
+    refusal(&stage_set(data.path(), "7", std::slice::from_ref(&dump)));
+
+    let staged = success(stage_set(data.path(), "8", &[dump]));
+    let id = staged.split_whitespace().nth(1).unwrap();
+    let manifest: serde_json::Value = serde_json::from_str(staged.lines().nth(1).unwrap()).unwrap();
+    let sha256 = manifest["members"][0]["sha256"].as_str().unwrap();
+    let report: serde_json::Value = serde_json::from_str(&success(inspect(
+        data.path(),
+        "8",
+        id,
+        sha256,
+        "sql-values",
+    )))
+    .unwrap();
+    let tables = report["report"]["tables"].as_object().unwrap();
+    assert_eq!(tables.len(), 9);
+    let rows: u64 = tables.values().map(|t| t["rows"].as_u64().unwrap()).sum();
+    assert_eq!(rows, 7150);
+}

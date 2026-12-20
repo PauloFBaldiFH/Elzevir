@@ -9,16 +9,17 @@ use libfuzzer_sys::fuzz_target;
 fuzz_target!(|text: &str| {
     if let Some(plan) = interpret(text) {
         // The public search must retain every accepted row and year bound.
-        let mut fields = Vec::new();
+        let mut previous = Vec::new();
         let mut parts = text.split(['"', '“', '”']);
         assert_eq!(plan.rows.first.operator, Operator::And);
         for row in std::iter::once(&plan.rows.first).chain(&plan.rows.later) {
-            assert!(fields.len() < MAX_ROWS);
+            assert!(previous.len() < MAX_ROWS);
             assert!(!row.field.is_staff_only());
             // Derive polarity from the input between quotes, independently of the plan.
             let prefix = parts.next().unwrap().to_lowercase();
             let mut words = prefix.split_whitespace();
             let operator = match (words.next(), words.next()) {
+                (Some("or" | "ou"), None) => Operator::Or,
                 (Some("except" | "exceto"), _)
                 | (Some("and"), Some("not"))
                 | (Some("e"), Some("não" | "nao")) => Operator::Not,
@@ -26,12 +27,27 @@ fuzz_target!(|text: &str| {
             };
             assert_eq!(row.operator, operator);
             assert_eq!(parts.next().unwrap().trim(), row.text);
-            if row.mode != Mode::All {
-                assert_eq!(row.field, RowField::Title);
-                assert!(matches!(row.mode, Mode::Exact | Mode::Start | Mode::Phrase));
+            if operator == Operator::Or {
+                assert!(!previous.is_empty());
+                assert_eq!(row.mode, plan.rows.first.mode);
+                for &(field, value) in &previous {
+                    assert_eq!(row.field, field);
+                    assert_ne!(row.text.as_str(), value);
+                }
+            } else {
+                assert!(!previous.iter().any(|&(field, _)| row.field == field));
+                let exact = prefix
+                    .split_whitespace()
+                    .any(|word| matches!(word, "exact" | "exactly" | "exato" | "exata"));
+                assert_eq!(row.mode == Mode::Exact, exact);
             }
-            assert!(!fields.contains(&row.field));
-            fields.push(row.field);
+            match row.mode {
+                Mode::All => {}
+                Mode::Exact => assert!(row.field.has_exact()),
+                Mode::Start | Mode::Phrase => assert_eq!(row.field, RowField::Title),
+                _ => panic!("unsupported guided mode"),
+            }
+            previous.push((row.field, row.text.as_str()));
         }
         let mut pairs = plan.rows.pairs();
         pairs.push(("q".into(), plan.rows.first.text.clone()));

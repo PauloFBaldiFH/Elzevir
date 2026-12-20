@@ -12,6 +12,7 @@ use elzevir_app::advanced_search::Rows;
 use elzevir_app::browse::{BrowseField, BrowseFrom};
 use elzevir_app::catalog::{CatalogReader, CodeLists, ItemStatus, ItemView, Movement};
 use elzevir_app::covers::ShownCover;
+use elzevir_app::description::{ElectronicLocation, LocationKind};
 use elzevir_app::field_search::FieldQuery;
 use elzevir_app::listing::FamilyHead;
 use elzevir_app::opac::{
@@ -26,8 +27,8 @@ use elzevir_app::search::{
 use elzevir_domain::catalog::{InstanceId, NoteKind, WorkId};
 use elzevir_web_templates::{
     ActiveFilter, AdvancedPanel, CoverLink, DigitalFile, FacetLink, FamilyLine, HeadingsView, I18n,
-    IconText, ItemLine, OpacHome, OpacNotFound, OpacRecord, OpacRecordBody, OpacResults,
-    RecentCard, ResultLine, ResultsPanel, url_encode,
+    IconText, ItemLine, OnlineLink, OpacHome, OpacNotFound, OpacRecord, OpacRecordBody,
+    OpacResults, RecentCard, ResultLine, ResultsPanel, url_encode,
 };
 
 use crate::catalog::family_line;
@@ -62,6 +63,8 @@ pub(crate) struct RenderedRecord {
     /// have moved into or out of a Hub since, that family no longer holds the record and
     /// the canvas is left out until the record is rendered again.
     head: FamilyHead,
+    /// Whether it can be opened online (search-and-record.md, item 24).
+    online: bool,
 }
 
 /// Rendered records, by Instance, with the record version they were rendered for. A body
@@ -534,6 +537,7 @@ pub(crate) fn result_line(
         call_number: row.hit.call_number.clone(),
         items: row.items,
         available: row.available,
+        online: row.online.clone(),
         cover: covers.get(&row.hit.instance).map(ShownCover::thumbnail_url),
         sketch: covers
             .get(&row.hit.instance)
@@ -690,6 +694,7 @@ pub(crate) async fn record_page(
                     .keeps_patron_lists()
                     .then(|| format!("/conta/listas/adicionar?registro={}", id.0)),
                 items,
+                online: record.online,
                 more_works: family.as_ref().map_or(0, |(_, more)| *more),
                 family: family.map(|(line, _)| line),
                 covers,
@@ -856,6 +861,7 @@ fn rendered_record(state: &AppState, id: InstanceId) -> Result<Option<Shown>, ()
         work_fields,
         edition_fields,
         head,
+        online: elzevir_app::description::has_online_access(&page.instance.electronic_locations),
     });
     cache.put(id, version, Arc::clone(&record));
     let family = canvas(head)?;
@@ -913,7 +919,31 @@ fn record_body<'a>(state: &'a AppState, page: &'a RecordPage) -> OpacRecordBody<
             .chain(instance.typed_notes.iter().map(String::as_str))
             .collect(),
         contents: notes(&instance.notes, |kind| kind == NoteKind::Contents),
+        online: online_links(&instance.electronic_locations, false),
+        related: online_links(&instance.electronic_locations, true),
     }
+}
+
+/// The electronic locations of `locations` that are related resources, or else those that
+/// are the resource itself, in order (search-and-record.md, items 22 and 23).
+fn online_links(locations: &[ElectronicLocation], related: bool) -> Vec<OnlineLink<'_>> {
+    locations
+        .iter()
+        .filter_map(|location| {
+            let notes = match (&location.kind, related) {
+                (LocationKind::Resource, false) => Vec::new(),
+                (LocationKind::Related { notes }, true) => {
+                    notes.iter().map(String::as_str).collect()
+                }
+                _ => return None,
+            };
+            Some(OnlineLink {
+                address: &location.address,
+                link: location.is_link(),
+                notes,
+            })
+        })
+        .collect()
 }
 
 /// The texts of the notes whose kind passes `keep`, in order.

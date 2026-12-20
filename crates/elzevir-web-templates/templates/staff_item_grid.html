@@ -15,6 +15,20 @@
     <button type="button" data-grid="close">{{ t.get("items-close") }}</button>
   </div>
   {% if let Some(suggestion) = suggestion %}<p class="form-hint grid-suggestion">{{ t.get("items-suggested-call-number") }} <strong>{{ suggestion.call_number }}</strong> ({{ t.get("items-suggested-entry") }} {{ suggestion.entry }})</p>{% endif %}
+  {% if !profiles.is_empty() %}
+  <div class="grid-tools call-tools" data-empty="{{ t.get("call-empty") }}" data-changed="{{ t.get("call-changed") }}" data-entry="{{ t.get("items-suggested-entry") }}">
+    <label>{{ t.get("call-profile") }}<select class="call-profile-name">{% for name in profiles %}<option>{{ name }}</option>{% endfor %}</select></label>
+    <label>{{ t.get("call-volume") }}<input class="call-volume" maxlength="32"></label>
+    <label class="call-choice" hidden>{{ t.get("call-choose") }}<select></select></label>
+    <button type="button" data-grid="generate" aria-keyshortcuts="Alt+G">{{ t.get("call-generate") }} (Alt+G)</button>
+    <button type="button" data-grid="generate-empty">{{ t.get("call-fill") }}</button>
+    <div class="call-result" hidden>
+      <output aria-live="polite"></output>
+      <button type="button" data-grid="apply-number">{{ t.get("call-apply") }}</button>
+      <button type="button" data-grid="cancel-number">{{ t.get("call-cancel") }}</button>
+    </div>
+  </div>
+  {% endif %}
   <p class="grid-alert" role="alert" hidden></p>
   {% if can_label %}<p class="grid-label-batch" hidden><a href="/equipe/etiquetas/lotes/adicionar">{{ t.get("label-batch-add-new-items") }}</a></p>{% endif %}
   {% if can_delete %}<div class="grid-delete" role="alertdialog" data-not-saved="{{ t.get("items-delete-not-saved") }}" data-pending="{{ t.get("items-delete-pending") }}" hidden>
@@ -30,7 +44,7 @@
   </div>
   <div class="grid-scroll">
   <table role="grid" aria-label="{{ t.get("items-grid-title") }}">
-    <thead><tr><th scope="col" class="grid-signal-head">{{ t.get("items-column-status") }}</th>{% for column in columns %}<th scope="col" data-col="{{ column.name }}">{{ t.get(column.label_key) }}</th>{% endfor %}</tr></thead>
+    <thead><tr><th scope="col" class="grid-signal-head">{{ t.get("items-column-status") }}</th>{% for column in columns %}<th scope="col" data-col="{{ column.name }}">{{ t.get(column.label_key) }}{% if !profiles.is_empty() && column.name == "call_number" %} <button type="button" data-grid="generate" title="{{ t.get("call-generate") }}">{{ t.get("call-short") }}</button>{% endif %}</th>{% endfor %}</tr></thead>
     <tbody>
       {% for row in rows %}<tr data-id="{{ row.id }}"><td class="grid-signal {{ row.signal_class }}" title="{{ t.get(row.signal_key) }}"><svg class="signal-icon" aria-hidden="true" focusable="false"><use href="/static/elzevir-icons.svg#{{ row.signal_icon }}"></use></svg><span class="visually-hidden">{{ t.get(row.signal_key) }}</span></td>{% for cell in row.cells %}{% if let Some(name) = cell.name %}<td role="gridcell" tabindex="-1" data-value="{{ cell.value }}">{{ name }}</td>{% else %}<td role="gridcell" tabindex="-1">{{ cell.value }}</td>{% endif %}{% endfor %}</tr>
       {% endfor %}

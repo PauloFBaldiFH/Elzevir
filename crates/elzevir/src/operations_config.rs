@@ -12,12 +12,16 @@ use std::{
 pub(crate) struct Policy {
     pub keep: u16,
     pub daily: Option<Daily>,
+    /// Days a restore's previous copy is kept before the operator's tools remove it
+    /// (backup.md, "The previous copy"). It holds patron data, so it is bounded too.
+    pub previous_copy_days: u16,
 }
 impl Default for Policy {
     fn default() -> Self {
         Self {
             keep: 7,
             daily: None,
+            previous_copy_days: 30,
         }
     }
 }
@@ -34,6 +38,9 @@ impl Policy {
     pub(crate) fn validate(&self) -> Result<(), String> {
         if !(1..=365).contains(&self.keep) {
             return Err("retention must be between 1 and 365".to_owned());
+        }
+        if !(1..=365).contains(&self.previous_copy_days) {
+            return Err("previous copy retention must be between 1 and 365 days".to_owned());
         }
         if let Some(daily) = &self.daily
             && (daily.hour > 23
@@ -212,6 +219,7 @@ mod tests {
                 minute: 30,
                 time_zone: "America/New_York".to_owned(),
             }),
+            ..Policy::default()
         };
         policy.validate().unwrap();
         let first: jiff::Timestamp = "2026-11-01T05:30:00Z".parse().unwrap();
@@ -242,11 +250,43 @@ mod tests {
                 directory.path(),
                 &Policy {
                     keep: 0,
-                    daily: None
+                    daily: None,
+                    ..Policy::default()
                 }
             )
             .is_err()
         );
         assert_eq!(load(directory.path()).unwrap().keep, 7);
+    }
+
+    #[test]
+    fn previous_copy_retention_is_typed_bounded_and_defaults_for_older_files() {
+        let directory = tempfile::tempdir().unwrap();
+        // A file written before the key existed keeps the default of 30 days.
+        std::fs::write(directory.path().join("operations.toml"), "keep = 5\n").unwrap();
+        let policy = load(directory.path()).unwrap();
+        assert_eq!((policy.keep, policy.previous_copy_days), (5, 30));
+        for days in [0, 366] {
+            let refused = Policy {
+                previous_copy_days: days,
+                ..Policy::default()
+            };
+            assert_eq!(
+                save(directory.path(), &refused).unwrap_err(),
+                "previous copy retention must be between 1 and 365 days"
+            );
+        }
+        let chosen = Policy {
+            previous_copy_days: 90,
+            ..Policy::default()
+        };
+        save(directory.path(), &chosen).unwrap();
+        assert_eq!(load(directory.path()).unwrap().previous_copy_days, 90);
+        std::fs::write(
+            directory.path().join("operations.toml"),
+            "previous_copy_days = \"thirty\"\n",
+        )
+        .unwrap();
+        assert!(load(directory.path()).is_err());
     }
 }

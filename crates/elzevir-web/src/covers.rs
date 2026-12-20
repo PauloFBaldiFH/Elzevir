@@ -33,6 +33,12 @@ pub(crate) const MAX_COVER_UPLOAD: usize = MAX_IMAGE_BYTES + 64 * 1024;
 const CACHE_A_YEAR: &str = "public, max-age=31536000, immutable";
 
 /// The staff session that may change covers, and the covers.
+/// Whether the operator may look after an Instance's covers: the test [`open`] applies,
+/// for the registry of staff screens (interface §22 item 5).
+pub(crate) fn keeps_covers(state: &AppState, session: &ActiveSession) -> bool {
+    state.covers.is_some() && session.identity.can(Permission::Cataloguing)
+}
+
 pub(crate) fn open(
     state: &AppState,
     headers: &HeaderMap,

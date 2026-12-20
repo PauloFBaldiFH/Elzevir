@@ -6,7 +6,7 @@
 use crate::screens::{LinkEntry, ScopeEntry, Screen};
 
 /// Every declared staff screen, in registry order.
-pub(crate) static SCREENS: [Screen; 45] = [
+pub(crate) static SCREENS: [Screen; 97] = [
     Screen {
         route: "/equipe/circulacao/devolucao",
         name_key: "bar-scope-checkin",
@@ -41,6 +41,16 @@ pub(crate) static SCREENS: [Screen; 45] = [
         route: "/equipe/leitores/planilha",
         name_key: "tool-patron-sheet",
         allowed: crate::staff_bar::manages_patrons,
+    },
+    Screen {
+        route: "/equipe/leitores/{id}/reservas/{hold}/historico",
+        name_key: "history-heading",
+        allowed: crate::staff_bar::circulates,
+    },
+    Screen {
+        route: "/equipe/leitores/{id}/conta/{line}/historico",
+        name_key: "history-heading",
+        allowed: crate::staff_bar::circulates,
     },
     Screen {
         route: "/equipe/importar/leitores",
@@ -173,6 +183,201 @@ pub(crate) static SCREENS: [Screen; 45] = [
         allowed: crate::currencies::keeps_currencies,
     },
     Screen {
+        route: "/equipe/aquisicao/fornecedores/novo",
+        name_key: "vendors-new",
+        allowed: crate::vendors::keeps_vendors,
+    },
+    Screen {
+        route: "/equipe/aquisicao/fornecedores/{id}",
+        name_key: "vendors-record",
+        allowed: crate::vendors::keeps_vendors,
+    },
+    Screen {
+        route: "/equipe/aquisicao/fornecedores/{id}/contratos",
+        name_key: "contracts-title",
+        allowed: crate::vendor_contracts::sees_contracts,
+    },
+    Screen {
+        route: "/equipe/aquisicao/fornecedores/{id}/cestas",
+        name_key: "baskets-title",
+        allowed: crate::baskets::keeps_baskets,
+    },
+    Screen {
+        route: "/equipe/aquisicao/fornecedores/{id}/cestas/nova",
+        name_key: "baskets-new",
+        allowed: crate::baskets::keeps_baskets,
+    },
+    Screen {
+        route: "/equipe/aquisicao/fornecedores/{id}/grupos",
+        name_key: "basket-groups-link",
+        allowed: crate::basket_groups::opens_groups,
+    },
+    Screen {
+        route: "/equipe/aquisicao/fornecedores/{id}/grupos/novo",
+        name_key: "basket-groups-new",
+        allowed: crate::basket_groups::opens_groups,
+    },
+    Screen {
+        route: "/equipe/aquisicao/fornecedores/{id}/recebimentos",
+        name_key: "shipments-title",
+        allowed: crate::invoice_receiving::receives_orders,
+    },
+    Screen {
+        route: "/equipe/aquisicao/formas-de-pagamento",
+        name_key: "payment-methods-title",
+        allowed: crate::vendors::keeps_vendors,
+    },
+    Screen {
+        route: "/equipe/aquisicao/cestas/{id}",
+        name_key: "basket-record",
+        allowed: crate::baskets::keeps_baskets,
+    },
+    Screen {
+        route: "/equipe/aquisicao/cestas/{id}/linhas/nova",
+        name_key: "order-line-new",
+        allowed: crate::order_line_pages::keeps_order_lines,
+    },
+    Screen {
+        route: "/equipe/aquisicao/cestas/{id}/linhas/arquivo",
+        name_key: "order-file-title",
+        allowed: crate::order_line_pages::keeps_order_lines,
+    },
+    Screen {
+        route: "/equipe/aquisicao/grupos/{id}",
+        name_key: "basket-group-record",
+        allowed: crate::basket_groups::opens_groups,
+    },
+    Screen {
+        route: "/equipe/aquisicao/linhas",
+        name_key: "order-search-title",
+        allowed: crate::order_line_pages::keeps_order_lines,
+    },
+    Screen {
+        route: "/equipe/aquisicao/linhas/copiar",
+        name_key: "order-copy-title",
+        allowed: crate::order_line_pages::keeps_order_lines,
+    },
+    Screen {
+        route: "/equipe/aquisicao/linhas/{id}",
+        name_key: "order-line-name",
+        allowed: crate::order_line_pages::keeps_order_lines,
+    },
+    Screen {
+        route: "/equipe/aquisicao/linhas/{id}/transferir",
+        name_key: "order-line-transfer-title",
+        allowed: crate::order_line_pages::keeps_order_lines,
+    },
+    Screen {
+        route: "/equipe/aquisicao/motivos-de-cancelamento",
+        name_key: "cancel-reasons-title",
+        allowed: crate::order_line_pages::keeps_order_lines,
+    },
+    Screen {
+        route: "/equipe/aquisicao/motivos-de-ajuste",
+        name_key: "adjustment-reasons-title",
+        allowed: crate::invoices::keeps_invoices,
+    },
+    Screen {
+        route: "/equipe/aquisicao/notas-fiscais/nova",
+        name_key: "invoices-new",
+        allowed: crate::invoices::creates_invoices,
+    },
+    Screen {
+        route: "/equipe/aquisicao/notas-fiscais/juntar",
+        name_key: "invoice-merge-title",
+        allowed: crate::invoice_merge::merges_invoices,
+    },
+    Screen {
+        route: "/equipe/aquisicao/notas-fiscais/{id}",
+        name_key: "invoice-record",
+        allowed: crate::invoices::keeps_invoices,
+    },
+    Screen {
+        route: "/equipe/aquisicao/notas-fiscais/{id}/receber",
+        name_key: "receiving-title",
+        allowed: crate::invoice_receiving::receives_orders,
+    },
+    Screen {
+        route: "/equipe/aquisicao/notas-fiscais/{id}/receber/{line}",
+        name_key: "receipt-form-title",
+        allowed: crate::invoice_receiving::receives_orders,
+    },
+    Screen {
+        route: "/equipe/aquisicao/orcamentos/{id}",
+        name_key: "funds-title",
+        allowed: crate::budgets::keeps_budgets,
+    },
+    Screen {
+        route: "/equipe/aquisicao/orcamentos/{id}/copiar",
+        name_key: "budget-copy-title",
+        allowed: crate::budgets::changes_budgets,
+    },
+    Screen {
+        route: "/equipe/aquisicao/orcamentos/{id}/mover-linhas",
+        name_key: "budget-move-title",
+        allowed: crate::budgets::changes_budgets,
+    },
+    Screen {
+        route: "/equipe/aquisicao/sugestoes/nova",
+        name_key: "staff-suggestion-title",
+        allowed: crate::staff_bar::works_suggestions,
+    },
+    Screen {
+        route: "/equipe/aquisicao/sugestoes/{id}",
+        name_key: "suggestion-edit-title",
+        allowed: crate::staff_bar::works_suggestions,
+    },
+    Screen {
+        route: "/equipe/periodicos/assinaturas/{id}/fasciculos",
+        name_key: "subscription-issues-name",
+        allowed: crate::serials::subscriptions::sees_subscriptions,
+    },
+    Screen {
+        route: "/equipe/periodicos/assinaturas/{id}/receber",
+        name_key: "receive-issues-title",
+        allowed: crate::serials::receive::receives_issues,
+    },
+    Screen {
+        route: "/equipe/periodicos/assinaturas/{id}/editar",
+        name_key: "subscription-edit",
+        allowed: crate::serials::subscription_form::edits_subscriptions,
+    },
+    Screen {
+        route: "/equipe/periodicos/assinaturas/{id}/historico",
+        name_key: "subscription-history-edit",
+        allowed: crate::serials::subscription_form::edits_subscriptions,
+    },
+    Screen {
+        route: "/equipe/periodicos/assinaturas/{id}/renovar",
+        name_key: "subscription-renew",
+        allowed: crate::serials::renewal::renews,
+    },
+    Screen {
+        route: "/equipe/periodicos/assinaturas/{id}/circulacao",
+        name_key: "routing-list-name",
+        allowed: crate::serials::routing::keeps_routing_lists,
+    },
+    Screen {
+        route: "/equipe/periodicos/frequencias/nova",
+        name_key: "serial-frequency-new",
+        allowed: crate::staff_bar::sets_serials,
+    },
+    Screen {
+        route: "/equipe/periodicos/frequencias/{id}",
+        name_key: "serial-frequency-edit",
+        allowed: crate::staff_bar::sets_serials,
+    },
+    Screen {
+        route: "/equipe/periodicos/padroes/nova",
+        name_key: "serial-pattern-new",
+        allowed: crate::staff_bar::sets_serials,
+    },
+    Screen {
+        route: "/equipe/periodicos/padroes/{id}",
+        name_key: "serial-pattern-edit",
+        allowed: crate::staff_bar::sets_serials,
+    },
+    Screen {
         route: "/equipe/relatorios",
         name_key: "module-reports",
         allowed: crate::staff_bar::has_reports,
@@ -231,6 +436,61 @@ pub(crate) static SCREENS: [Screen; 45] = [
         route: "/equipe/admin/perfis",
         name_key: "tool-staff-profiles",
         allowed: crate::staff_bar::manages_staff,
+    },
+    Screen {
+        route: "/equipe",
+        name_key: "staff-home-title",
+        allowed: crate::staff_bar::any_staff,
+    },
+    Screen {
+        route: "/equipe/acervo/importar/todos",
+        name_key: "import-library-title",
+        allowed: crate::importing::inventories_imports,
+    },
+    Screen {
+        route: "/equipe/acervo/importar/{id}",
+        name_key: "import-title",
+        allowed: crate::staff_bar::imports,
+    },
+    Screen {
+        route: "/equipe/acervo/importar/{id}/resultado",
+        name_key: "import-result",
+        allowed: crate::staff_bar::imports,
+    },
+    Screen {
+        route: "/equipe/importar/autoridades/{id}",
+        name_key: "import-authority-review",
+        allowed: crate::staff_bar::imports,
+    },
+    Screen {
+        route: "/equipe/importar/leitores/{id}",
+        name_key: "import-patron-review",
+        allowed: crate::staff_bar::patron_imports,
+    },
+    Screen {
+        route: "/equipe/acervo/captura/{id}/{revision}",
+        name_key: "capture-review-title",
+        allowed: crate::capture_station::reviews_captures,
+    },
+    Screen {
+        route: "/equipe/acervo/instancia/{id}/capas",
+        name_key: "covers-title",
+        allowed: crate::covers::keeps_covers,
+    },
+    Screen {
+        route: "/equipe/acervo/instancia/{id}/capas/procurar",
+        name_key: "covers-look-title",
+        allowed: crate::cover_choices::looks_for_covers,
+    },
+    Screen {
+        route: "/equipe/acervo/instancia/{instance}/deposito",
+        name_key: "desk-title",
+        allowed: crate::staff_bar::repository_staff,
+    },
+    Screen {
+        route: "/equipe/repositorio/{deposit}",
+        name_key: "desk-title",
+        allowed: crate::staff_bar::repository_staff,
     },
 ];
 

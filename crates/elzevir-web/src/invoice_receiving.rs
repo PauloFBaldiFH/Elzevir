@@ -26,6 +26,7 @@ use crate::baskets::{basket_page, blocking};
 use crate::budgets::{amount_text, balance_text};
 use crate::circulation::{ok, refused};
 use crate::invoices::{Opened, invoice_page, open, open_to_post, read, send};
+use crate::session::ActiveSession;
 use crate::{AppState, render};
 
 /// Where invoice `id` receives lines.
@@ -73,6 +74,12 @@ impl ReceivingParams {
                     .as_deref()
                     .is_some_and(|stored| digits(stored).contains(&isbn)))
     }
+}
+
+/// Whether the operator receives orders, as `receiver` checks it.
+pub(crate) fn receives_orders(state: &AppState, session: &ActiveSession) -> bool {
+    crate::invoices::keeps_invoices(state, session)
+        && session.identity.can(Permission::ReceiveOrders)
 }
 
 /// The operator who receives, or the answer that ends the request (Koha's `parcel.pl`

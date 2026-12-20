@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! The catalog's settings the library changes on a staff screen: for now the automatic
+//! Institutional call number profiles and the automatic
 //! barcode format (docs/specs/catalog/automatic-barcodes.md, items 16 to 20).
 
 use elzevir_domain::barcode::AutoBarcode;
@@ -28,13 +28,22 @@ impl CatalogSettings {
 }
 
 /// A change to the catalog settings (items 17 and 20).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub enum CatalogSettingsCommand {
     /// The barcode format chosen on the screen, with the version the person read.
     Save {
         /// The format.
         auto_barcode: AutoBarcode,
         /// The version the person edited.
+        row_version: i64,
+    },
+    /// Save or remove a named layout without changing barcode generation.
+    Profile {
+        /// Library-assigned display name.
+        name: String,
+        /// None removes the profile.
+        profile: Option<Box<crate::call_number::Profile>>,
+        /// Catalog settings revision the administrator read.
         row_version: i64,
     },
     /// The switch: Koha's `autoBarcode` (item 20).
@@ -49,6 +58,7 @@ impl CatalogSettingsCommand {
     #[must_use]
     pub const fn kind(&self) -> &'static str {
         match self {
+            Self::Profile { .. } => "catalog_settings.profile",
             Self::Save { .. } => "catalog_settings.save",
             Self::MigrateKoha { .. } => "catalog_settings.migrate_koha",
         }
@@ -61,6 +71,9 @@ pub enum CatalogSettingsRefusal {
     /// Someone saved the settings since they were read (item 17).
     #[error("the catalog settings changed meanwhile")]
     Stale,
+    /// Invalid name, layout or profile limit.
+    #[error("invalid call number profile")]
+    InvalidProfile,
 }
 
 /// The catalog settings failed or were refused.
@@ -88,6 +101,14 @@ pub struct NextBarcode {
 
 /// The catalog settings, read and changed.
 pub trait CatalogSettingsStore: Send + Sync {
+    /// Named call number layouts in display order.
+    ///
+    /// # Errors
+    /// Returns a storage failure when a layout cannot be read.
+    fn profiles(
+        &self,
+    ) -> Result<std::collections::BTreeMap<String, crate::call_number::Profile>, CatalogSettingsError>;
+
     /// The stored settings.
     ///
     /// # Errors

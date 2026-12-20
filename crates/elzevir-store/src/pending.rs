@@ -3,7 +3,8 @@
 //! §22 item 14).
 
 use elzevir_app::pending::{PendingCounts, PendingError, PendingReader};
-use jiff::{Timestamp, Zoned};
+use jiff::tz::TimeZone;
+use jiff::{SignedDuration, Timestamp, Zoned};
 use rusqlite::Connection;
 
 use crate::ElzevirStore;
@@ -13,24 +14,51 @@ fn count(connection: &Connection, sql: &str) -> rusqlite::Result<u64> {
     Ok(u64::try_from(counted).unwrap_or(0))
 }
 
-/// Loans past due at `now`. The due time is stored with its zone, which text order does
-/// not follow, so each one is read and compared as a time.
+/// How far a stored due time's wall clock can be from its instant: jiff bounds a zone's
+/// offset below 26 hours either way.
+const WIDEST_OFFSET: SignedDuration = SignedDuration::from_hours(26);
+
+/// The wall clock of `at` in UTC, written as a stored due time starts.
+fn wall_clock(at: Timestamp) -> String {
+    at.to_zoned(TimeZone::UTC)
+        .strftime("%Y-%m-%dT%H:%M:%S")
+        .to_string()
+}
+
+/// Loans past due at `now`, lost Items left out.
+///
+/// The due time is stored with its zone (`2026-01-19T23:59:00-03:00[America/Sao_Paulo]`),
+/// so text order follows its wall clock and not its instant. A wall clock more than the
+/// widest offset before `now` is past whatever its zone, and one more than that after is
+/// not yet due: those are counted by the index on `due` without reading a row. Only the
+/// loans due in the two days around `now` are read and compared as times.
 fn overdue(connection: &Connection, now: Timestamp) -> rusqlite::Result<u64> {
+    // A clock this close to the ends of jiff's range is not a real "now"; the bound then
+    // falls back to the end, which still counts every loan right, only more slowly.
+    let early = wall_clock(now.checked_sub(WIDEST_OFFSET).unwrap_or(Timestamp::MIN));
+    let late = wall_clock(now.checked_add(WIDEST_OFFSET).unwrap_or(Timestamp::MAX));
+    let surely: i64 = connection
+        .prepare_cached(
+            "SELECT count(*) FROM loans l JOIN items i ON i.id = l.item_id
+             WHERE l.due < ?1 AND i.lost = 0",
+        )?
+        .query_row([&early], |row| row.get(0))?;
     let mut statement = connection.prepare_cached(
-        "SELECT l.due FROM loans l JOIN items i ON i.id = l.item_id WHERE i.lost = 0",
+        "SELECT l.due FROM loans l JOIN items i ON i.id = l.item_id
+         WHERE l.due >= ?1 AND l.due < ?2 AND i.lost = 0",
     )?;
-    let mut late = 0;
-    let mut rows = statement.query([])?;
+    let mut rows = statement.query([&early, &late])?;
+    let mut past = u64::try_from(surely).unwrap_or(0);
     while let Some(row) = rows.next()? {
         let due: String = row.get(0)?;
         let due: Zoned = due.parse().map_err(|error: jiff::Error| {
             rusqlite::Error::FromSqlConversionFailure(0, rusqlite::types::Type::Text, error.into())
         })?;
         if due.timestamp() < now {
-            late += 1;
+            past += 1;
         }
     }
-    Ok(late)
+    Ok(past)
 }
 
 impl PendingReader for ElzevirStore {
@@ -48,5 +76,86 @@ impl PendingReader for ElzevirStore {
                 })
             })
             .map_err(|error: rusqlite::Error| PendingError(error.to_string()))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use jiff::tz::{Offset, TimeZone};
+    use jiff::{SignedDuration, Timestamp};
+    use rusqlite::Connection;
+
+    use super::overdue;
+
+    /// Every loan's due time compared as a time: the count the bounds must keep.
+    fn each_one(connection: &Connection, now: Timestamp) -> u64 {
+        let mut statement = connection
+            .prepare("SELECT l.due FROM loans l JOIN items i ON i.id = l.item_id WHERE i.lost = 0")
+            .unwrap();
+        let dues = statement
+            .query_map([], |row| row.get::<_, String>(0))
+            .unwrap()
+            .map(|due| due.unwrap().parse::<jiff::Zoned>().unwrap());
+        dues.filter(|due| due.timestamp() < now)
+            .count()
+            .try_into()
+            .unwrap()
+    }
+
+    #[test]
+    fn the_bounds_count_what_reading_every_loan_counts() {
+        let connection = Connection::open_in_memory().unwrap();
+        connection
+            .execute_batch(
+                "CREATE TABLE items (id INTEGER PRIMARY KEY, lost INTEGER NOT NULL);
+                 CREATE TABLE loans (id INTEGER PRIMARY KEY, item_id INTEGER NOT NULL, due TEXT);
+                 CREATE INDEX loans_by_due ON loans (due);",
+            )
+            .unwrap();
+        let now: Timestamp = "2026-03-08T06:30:00Z".parse().unwrap();
+        let zones = [
+            TimeZone::get("America/Sao_Paulo").unwrap(),
+            TimeZone::get("Pacific/Kiritimati").unwrap(),
+            TimeZone::get("Pacific/Pago_Pago").unwrap(),
+            TimeZone::get("America/New_York").unwrap(),
+            TimeZone::UTC,
+            TimeZone::fixed(Offset::from_seconds(25 * 3600 + 59 * 60).unwrap()),
+            TimeZone::fixed(Offset::from_seconds(-(25 * 3600 + 59 * 60)).unwrap()),
+        ];
+        let mut item = 0;
+        for zone in &zones {
+            // Every quarter hour from three days before `now` to three days after, with a
+            // second on either side of `now` itself, and a lost Item now and then.
+            let quarters = (-288..=288).map(|quarter| SignedDuration::from_mins(15 * quarter));
+            let seconds = [-1, 0, 1].map(SignedDuration::from_secs);
+            for shift in quarters.chain(seconds) {
+                item += 1;
+                let due = (now + shift).to_zoned(zone.clone());
+                connection
+                    .execute(
+                        "INSERT INTO items (id, lost) VALUES (?1, ?2)",
+                        rusqlite::params![item, i64::from(item % 7 == 0)],
+                    )
+                    .unwrap();
+                connection
+                    .execute(
+                        "INSERT INTO loans (item_id, due) VALUES (?1, ?2)",
+                        rusqlite::params![item, due.to_string()],
+                    )
+                    .unwrap();
+            }
+        }
+        for probe in [
+            now,
+            now - SignedDuration::from_hours(30),
+            now + SignedDuration::from_hours(30),
+        ] {
+            assert_eq!(
+                overdue(&connection, probe).unwrap(),
+                each_one(&connection, probe),
+                "{probe}"
+            );
+        }
+        assert!(overdue(&connection, now).unwrap() > 0);
     }
 }

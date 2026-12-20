@@ -30,9 +30,10 @@ const HUBS: [&str; 11] = [
 ];
 
 /// What a screen is, which decides where a hub page shows it (Pass 3, document 30, §5): an
-/// operation, a worklist, one record, a register of shared records, a policy, a print, a
-/// hub's own page, or support for another screen (a fragment, a file or a field check).
-const KINDS: [&str; 8] = [
+/// operation, a worklist, one record, a register of shared records, a policy, a print, or a
+/// hub's own page. Support routes (a fragment, a file, a field check) are listed apart, under
+/// `support`, each with the screen it serves.
+const KINDS: [&str; 7] = [
     "operation",
     "worklist",
     "record",
@@ -40,7 +41,6 @@ const KINDS: [&str; 8] = [
     "policy",
     "print",
     "hub",
-    "support",
 ];
 
 /// The domain tones of §22 item 8.
@@ -86,9 +86,16 @@ pub(crate) struct Scope {
     pub(crate) operation: bool,
 }
 
+/// A route that is not a screen of its own: a fragment, a dialog, a file or a field check
+/// that one screen asks for. It takes the home and the access of the screen it serves.
+pub(crate) struct Support {
+    pub(crate) route: String,
+}
+
 /// The whole registry.
 pub(crate) struct Registry {
     pub(crate) screens: Vec<Screen>,
+    pub(crate) support: Vec<Support>,
     pub(crate) scopes: Vec<Scope>,
     pub(crate) new: Vec<Entry>,
     pub(crate) modules: Vec<Entry>,
@@ -160,21 +167,39 @@ fn array<'a>(json: &'a Value, name: &str) -> Result<&'a Vec<Value>, String> {
         .ok_or_else(|| format!("{JSON}: `{name}` is missing"))
 }
 
+fn staff_route(value: &Value, at: &str) -> Result<String, String> {
+    let route = text(value, "route", at)?;
+    if (route == "/equipe" || route.starts_with("/equipe/")) && !route.contains('?') {
+        Ok(route.to_owned())
+    } else {
+        Err(format!(
+            "{JSON}: {at}: route {route:?} is not a staff address without a query"
+        ))
+    }
+}
+
 fn screen(value: &Value, index: usize) -> Result<Screen, String> {
     let at = format!("screens[{index}]");
-    let route = text(value, "route", &at)?;
-    if !(route == "/equipe" || route.starts_with("/equipe/")) || route.contains('?') {
-        return Err(format!(
-            "{JSON}: {at}: route {route:?} is not a staff address without a query"
-        ));
-    }
+    let route = staff_route(value, &at)?;
     one_of(value, "hub", &at, &HUBS)?;
     one_of(value, "kind", &at, &KINDS)?;
     Ok(Screen {
-        route: route.to_owned(),
+        route,
         access: access_path(value, &at)?,
         name: text(value, "name", &at)?.to_owned(),
     })
+}
+
+fn supporting(value: &Value, index: usize, screens: &[Screen]) -> Result<Support, String> {
+    let at = format!("support[{index}]");
+    let route = staff_route(value, &at)?;
+    let serves = text(value, "serves", &at)?;
+    if !screens.iter().any(|screen| screen.route == serves) {
+        return Err(format!(
+            "{JSON}: {at}: it serves {serves:?}, which is not a screen"
+        ));
+    }
+    Ok(Support { route })
 }
 
 /// A list entry, which takes its access from its screen unless it names its own.
@@ -276,13 +301,22 @@ pub(crate) fn read(json: &Value) -> Result<Registry, String> {
         .enumerate()
         .map(|(index, value)| screen(value, index))
         .collect::<Result<Vec<_>, _>>()?;
+    let support = json
+        .get("support")
+        .and_then(Value::as_array)
+        .map_or_else(Vec::new, Clone::clone)
+        .iter()
+        .enumerate()
+        .map(|(index, value)| supporting(value, index, &screens))
+        .collect::<Result<Vec<_>, _>>()?;
     let mut routes = BTreeSet::new();
-    for screen in &screens {
-        if !routes.insert(screen.route.as_str()) {
-            return Err(format!(
-                "{JSON}: the route {:?} is declared twice",
-                screen.route
-            ));
+    let declared = screens
+        .iter()
+        .map(|screen| &screen.route)
+        .chain(support.iter().map(|support| &support.route));
+    for route in declared {
+        if !routes.insert(route.as_str()) {
+            return Err(format!("{JSON}: the route {route:?} is declared twice"));
         }
     }
     let scopes = array(json, "scopes")?
@@ -321,6 +355,7 @@ pub(crate) fn read(json: &Value) -> Result<Registry, String> {
             .collect::<Result<Vec<_>, _>>()
     };
     Ok(Registry {
+        support,
         new: list("new")?,
         modules: list("modules")?,
         tools: list("tools")?,
@@ -453,6 +488,27 @@ mod tests {
         let read = registry(SCOPE, "").unwrap();
         assert_eq!(read.scopes.len(), 1);
         assert_eq!(read.scopes[0].entry.access, "staff_bar::any_staff");
+    }
+
+    #[test]
+    fn a_support_route_serves_a_declared_screen_and_is_declared_once() {
+        let with = |support: &str| {
+            let json = format!(
+                r#"{{ "screens": [{{ "route": "/equipe/a", "hub": "catalog", "kind": "worklist", "access": "staff_bar::any_staff", "name": "a" }}],
+                     "support": [{support}], "scopes": [], "new": [], "modules": [], "tools": [] }}"#
+            );
+            read(&serde_json::from_str(&json).unwrap())
+        };
+        assert_eq!(
+            with(r#"{ "route": "/equipe/a/campos", "serves": "/equipe/a" }"#)
+                .err()
+                .map(|_| ()),
+            None
+        );
+        let stray = with(r#"{ "route": "/equipe/a/campos", "serves": "/equipe/b" }"#);
+        assert!(stray.err().unwrap().contains("which is not a screen"));
+        let twice = with(r#"{ "route": "/equipe/a", "serves": "/equipe/a" }"#);
+        assert!(twice.err().unwrap().contains("declared twice"));
     }
 
     #[test]

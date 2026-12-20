@@ -98,11 +98,23 @@ Enter to try again. Editing or switching modes also stops the wait.
 The server may still finish a search it has started. Pressing Escape
 closes help and discards the request.
 
+- To [try several values](specs/catalog/guided-discovery.md#alternative-values-in-the-first-field-ia7l),
+  put that field first. Try `about "Rivers" or "Lakes" by "Mira" since 2000`.
+  Both subjects require Mira as a contributor and a publication year
+  of 2000 or later. Name the subject field once. Check the **or** row
+  before opening the catalog. Each value uses one of the eight rows.
+  For more than one exact heading, try `exact subject "Rivers" or "Lakes"`.
 - To [exclude a field](specs/catalog/guided-discovery.md#explicit-exclusions-ia7h),
   try `by "Andrade" except published in "Belém"`. This keeps works by
   Andrade while removing editions published in Belém. Start with a
   required field. Each `except` or `and not` applies to one later field.
   Check the exclusion in the preview before opening the catalog.
+- For [a whole heading](specs/catalog/guided-discovery.md#exact-names-subjects-and-publication-values-ia7k),
+  try `exact author "Vale, Ana" exact subject "History"`. This excludes
+  longer entries such as “Vale, Ana Paula” and “History of Brazil”.
+  Keep the words in catalog order. Check **Exact field** beside each
+  requested field before opening the catalog. Use `by "Vale, Ana"` or
+  `about "History"` to search for the words more broadly.
 - To match a whole title, try `titled exactly "North Wind"`. For the
   beginning, use `whose title starts with "North Wind"`. For adjacent
   words anywhere in the title, use `whose title contains the phrase "North Wind"`.

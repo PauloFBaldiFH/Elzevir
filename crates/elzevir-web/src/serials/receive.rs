@@ -286,6 +286,12 @@ fn page(
     .into_response()
 }
 
+/// Whether the operator may receive issues, as `opened` checks it.
+pub(crate) fn receives_issues(state: &AppState, session: &ActiveSession) -> bool {
+    super::subscriptions::sees_subscriptions(state, session)
+        && session.identity.can(Permission::ReceiveIssues)
+}
+
 /// The subscription and its issues for staff who may receive, or the answer that ends the
 /// request.
 async fn opened(

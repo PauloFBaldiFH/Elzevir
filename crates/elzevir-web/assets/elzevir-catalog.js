@@ -1877,11 +1877,16 @@ class ItemGridElement extends HTMLElement {
   connectedCallback() {
     if (this.ready) return;
     this.ready = true;
+    this.callTools = this.querySelector(".call-tools");
+    this.callTools?.addEventListener("input", (event) => {
+      this.cancelNumbers();
+      if (event.target.matches(".call-profile-name")) this.callTools.querySelector(".call-choice").hidden = true;
+    });
     const template = this.querySelector("template.grid-columns");
     this.columns = [...(template?.content.children ?? [])].map((marker) => ({
       name: marker.dataset.col,
       list: marker.dataset.list,
-      inherited: marker.hasAttribute("data-inherited"),
+      inherited: marker.hasAttribute("data-inherited") && !(this.callTools && marker.dataset.col === "call_number"),
     }));
     this.body = this.querySelector("tbody");
     // Each list: code → name and name or code → code (item 29).
@@ -2126,9 +2131,103 @@ class ItemGridElement extends HTMLElement {
     this.addRows(count, start, step, barcodes);
   }
 
+  // A preview is attached to the original rows, even if focus moves while waiting.
+  cancelNumbers() {
+    this.numberPreview = null;
+    this.callTools.querySelector(".call-result").hidden = true;
+  }
+
+  async generateNumbers(batch) {
+    this.commit();
+    this.cancelNumbers();
+    const tools = this.callTools;
+    const rows = batch ? [...this.body.rows] : [this.active?.parentElement];
+    const index = (name) => this.columns.findIndex((column) => column.name === name);
+    const call = index("call_number");
+    const inventory = index("inventory_number");
+    const copy = index("copy_number");
+    const targets = rows.filter((row) => row && !row.hasAttribute("data-auto") &&
+      (!batch || !this.value(this.cells(row)[call]).trim()));
+    if (!targets.length) return this.alert(tools.dataset.empty);
+    const snapshot = () => targets.map((row) => {
+      const cells = this.cells(row);
+      return [this.value(cells[call]), this.value(cells[copy]), this.value(cells[inventory])];
+    });
+    const before = snapshot();
+    const current = () => !this.input && targets.every((row) => row.parentNode === this.body) &&
+      JSON.stringify(before) === JSON.stringify(snapshot());
+    const choices = tools.querySelector(".call-choice");
+    const request = {
+      name: tools.querySelector(".call-profile-name").value,
+      volume: tools.querySelector(".call-volume").value,
+      choice: choices.hidden ? "" : choices.querySelector("select").value,
+      rows: before.map(([, copy, inventory]) => ({ copy, inventory })),
+    };
+    const pending = { targets, call, current };
+    this.numberPreview = pending;
+    this.querySelector(".grid-alert").hidden = true;
+    let result;
+    try {
+      const token = this.closest(".catalog")?.dataset.csrf ?? "";
+      const response = await fetch(this.dataset.endpoint + "/chamada", {
+        method: "POST", credentials: "same-origin",
+        headers: { "Content-Type": "application/json", "X-Elzevir-Csrf": token },
+        body: JSON.stringify(request),
+      });
+      if (response.ok) result = await response.json();
+    } catch {
+      // The error below leaves every draft cell intact.
+    }
+    if (pending !== this.numberPreview) return;
+    if (result?.choices) {
+      const select = choices.querySelector("select");
+      select.replaceChildren(...result.choices.map((value) => new Option(value, value)));
+      choices.hidden = false;
+      select.focus();
+      return;
+    }
+    if (!result?.values || result.values.length !== targets.length) {
+      this.alert(result?.message || this.dataset.failed);
+      return;
+    }
+    if (!current()) return this.alert(tools.dataset.changed);
+    pending.values = result.values;
+    const panel = tools.querySelector(".call-result");
+    const entry = result.entry ? tools.dataset.entry + " " + result.entry + " · " : "";
+    const lines = result.values.map((value, i) =>
+      "#" + (targets[i].sectionRowIndex + 1) + "   " + (before[i][0] ? before[i][0] + " → " : "") + value);
+    panel.querySelector("output").textContent = entry + lines.join("\n");
+    panel.hidden = false;
+    panel.querySelector("button").focus();
+  }
+
+  applyNumbers() {
+    const preview = this.numberPreview;
+    this.cancelNumbers();
+    if (!preview?.values || !preview.current()) return this.alert(this.callTools.dataset.changed);
+    preview.targets.forEach((row, i) => {
+      this.setValue(this.cells(row)[preview.call], preview.values[i]);
+      this.mark(row);
+    });
+    this.place(this.cells(preview.targets[0])[preview.call]);
+  }
+
   key(event) {
     const target = event.target;
     if (!(target instanceof Element)) return;
+    if (this.callTools && event.key === "Escape" && this.numberPreview) {
+      event.preventDefault();
+      event.stopPropagation();
+      this.cancelNumbers();
+      this.active?.focus();
+      return;
+    }
+    if (this.callTools && event.altKey && event.key.toLowerCase() === "g") {
+      event.preventDefault();
+      event.stopPropagation();
+      this.generateNumbers(false);
+      return;
+    }
     // The question before deleting an Item has ordinary buttons; Esc takes it back.
     if (target.closest(".grid-delete")) {
       if (event.key === "Escape") {
@@ -2140,6 +2239,7 @@ class ItemGridElement extends HTMLElement {
       return;
     }
     // The tools (rows to add, first inventory number) are ordinary fields.
+    if (target.closest("th button")) { event.stopPropagation(); return; }
     if (target.closest(".grid-tools") && !(event.key === "Enter" && (event.ctrlKey || event.metaKey))) {
       if (event.key === "Escape") this.close();
       event.stopPropagation();
@@ -2266,7 +2366,14 @@ class ItemGridElement extends HTMLElement {
     const target = event.target;
     if (!(target instanceof Element)) return;
     const action = target.closest("[data-grid]")?.dataset.grid;
-    if (action === "save") {
+    if (action === "generate" || action === "generate-empty") {
+      this.generateNumbers(action === "generate-empty");
+    } else if (action === "apply-number") {
+      this.applyNumbers();
+    } else if (action === "cancel-number") {
+      this.cancelNumbers();
+      this.active?.focus();
+    } else if (action === "save") {
       this.commit();
       this.save();
     } else if (action === "add") {
@@ -2416,6 +2523,7 @@ class ItemGridElement extends HTMLElement {
   }
 
   async save() {
+    if (this.callTools) this.cancelNumbers();
     // A row still waiting for a scan is not sent.
     for (const row of this.body.querySelectorAll("tr[data-auto]")) {
       if (row.previousElementSibling) row.remove();

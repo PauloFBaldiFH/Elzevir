@@ -171,22 +171,30 @@ pub(crate) async fn item_grid(
     let catalog = Arc::clone(&state.inner.opac.catalog);
     let records = Arc::clone(&state.inner.staff_ports.records);
     let table = state.inner.config.author_table.clone();
+    let settings = state.catalog_settings.clone();
     let instance = InstanceId(id);
     let read = tokio::task::spawn_blocking(move || {
         let view = catalog.instance(instance).map_err(drop)?;
         let rows = items.grid_items(instance).map_err(drop)?;
         let codes = catalog.codes().map_err(drop)?;
-        let suggestion = match table {
+        let profiles = settings
+            .map(|s| s.profiles())
+            .transpose()
+            .map_err(drop)?
+            .unwrap_or_default();
+        let suggestion = match table.filter(|_| profiles.is_empty()) {
             Some(table) => stored_record(&*records, instance)
                 .map_err(drop)?
                 .and_then(|stored| suggest(&stored.record, &table).ok()),
             None => None,
         };
-        Ok::<_, ()>((view, rows, codes, suggestion))
+        Ok::<_, ()>((view, rows, codes, suggestion, profiles))
     })
     .await;
-    let (view, rows, codes, suggestion) = match read {
-        Ok(Ok((Some(view), rows, codes, suggestion))) => (view, rows, codes, suggestion),
+    let (view, rows, codes, suggestion, profiles) = match read {
+        Ok(Ok((Some(view), rows, codes, suggestion, profiles))) => {
+            (view, rows, codes, suggestion, profiles)
+        }
         Ok(Ok((None, ..))) => return (StatusCode::NOT_FOUND, "no such record").into_response(),
         Ok(Err(())) | Err(_) => {
             return (StatusCode::SERVICE_UNAVAILABLE, "catalog unavailable").into_response();
@@ -213,6 +221,7 @@ pub(crate) async fn item_grid(
             place_list("locations", &codes.locations, |id| id.0),
             place_list("collections", &codes.collections, |id| id.0),
         ],
+        profiles: profiles.into_keys().collect(),
         suggestion: suggestion.map(|suggestion| SuggestedCallNumber {
             call_number: suggestion.call_number,
             entry: suggestion.entry,
@@ -261,6 +270,80 @@ pub(crate) async fn save_items(
         }),
     };
     apply(&state, &session, Edit::Items(Box::new(update))).await
+}
+
+#[derive(Deserialize)]
+pub(crate) struct Preview {
+    name: String,
+    volume: String,
+    choice: String,
+    rows: Vec<PreviewRow>,
+}
+
+#[derive(Deserialize)]
+struct PreviewRow {
+    copy: String,
+    inventory: String,
+}
+
+/// Resolve the bibliographic portion once per preview. This endpoint never writes.
+pub(crate) async fn preview(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Path(id): Path<i64>,
+    Json(body): Json<Preview>,
+) -> Response {
+    use elzevir_app::call_number::Issue;
+    use serde_json::json;
+    if let Err(status) = authorize(&state, &headers) {
+        return status.into_response();
+    }
+    if body.rows.is_empty()
+        || body.rows.len() > MAX_ROWS
+        || body.volume.len() > 128
+        || body.choice.len() > 1024
+        || body
+            .rows
+            .iter()
+            .any(|r| r.copy.len() > 256 || r.inventory.len() > 256)
+    {
+        return StatusCode::UNPROCESSABLE_ENTITY.into_response();
+    }
+    let Some(store) = state.catalog_settings.clone() else {
+        return StatusCode::NOT_FOUND.into_response();
+    };
+    let table = state.inner.config.author_table.clone();
+    let records = Arc::clone(&state.inner.staff_ports.records);
+    let result = tokio::task::spawn_blocking(move || {
+        let profile = store.profiles().map_err(drop)?.remove(&body.name);
+        let stored = stored_record(&*records, InstanceId(id)).map_err(drop)?;
+        let (Some(profile), Some(stored)) = (profile, stored) else {
+            return Ok::<_, ()>(Err(Issue::Layout));
+        };
+        let prepared = profile.prepare(&stored.record, table.as_deref(), &body.choice);
+        Ok(prepared.and_then(|base| {
+            let values = body
+                .rows
+                .iter()
+                .map(|r| base.compose(&r.copy, &r.inventory, &body.volume))
+                .collect::<Result<Vec<_>, _>>()?;
+            Ok(json!({"values":values,"entry":base.entry}))
+        }))
+    })
+    .await;
+    let key = match result {
+        Ok(Ok(Ok(answer))) => return Json(answer).into_response(),
+        Ok(Ok(Err(Issue::Choose(numbers)))) => {
+            return Json(json!({"choices":numbers})).into_response();
+        }
+        Ok(Ok(Err(Issue::MissingClass))) => "call-no-class",
+        Ok(Ok(Err(Issue::Table))) => "call-no-table",
+        Ok(Ok(Err(Issue::Entry))) => "call-no-entry",
+        Ok(Ok(Err(Issue::Value))) => "call-no-value",
+        Ok(Ok(Err(Issue::Layout))) => "call-profile-stale",
+        _ => return StatusCode::SERVICE_UNAVAILABLE.into_response(),
+    };
+    Json(json!({"message":state.inner.i18n.get(key)})).into_response()
 }
 
 #[cfg(test)]
