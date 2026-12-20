@@ -46,7 +46,7 @@ An administrator uses the catalog settings page to preview and save a named layo
 Profiles share the settings version and writer audit trail with barcode settings.
 A stale edit cannot replace another edit. Remove the last profile to restore section 1.
 The table remains an installation input. Profiles can also work without any table.
-The installation supplies one table at a time. No third-party data is bundled.
+An installation can keep several tables in one file. No third-party data is bundled.
 
 Each profile chooses the main Work classification or a scheme (including local
 sources), a notation, the significant title mark length, edition and copy rules,
@@ -75,7 +75,7 @@ selection never assigns a subject or derives a missing class. Using `lcc` select
 that classification only, without generating an LC Cutter or appending an imported
 item portion. Check the result before accepting it.
 
-The two table modes use the same file in section 1. For a table-free installation
+The two table modes select a section of the file in section 1. For a table-free installation
 use the first three letters or no notation. A title entry omits its work mark.
 A mark uses zero to three letters. The first recorded language governs article
 removal for Portuguese, English, Spanish, French and German. If unknown, keep
@@ -100,3 +100,30 @@ In the item grid, select a profile, then use Generate or `Alt+G` on the active r
 Review the before and after values. The batch action affects only empty cells.
 Choose a classification if prompted and generate again. Apply to draft, edit any
 exceptions, then save the grid normally. Canceling a preview preserves the draft.
+
+## 5. Multiple author tables
+
+Keep the original rows first. They remain the default table for old profiles and
+legacy suggestions. To add an independent table, append a line starting with
+`@table ` and a unique, case-sensitive identifier (1 to 48 ASCII letters, digits,
+hyphens or underscores), followed by its rows. Repeat for each additional table.
+The following numbers are invented for testing.
+
+```text
+Ab 101
+Am 140
+@table local-children
+Ab 210
+Am 260
+@table reference
+Ab 310
+Am 380
+```
+
+Keep the same path in the institution directory for backup and restore. Restart
+after editing the file. Select the table in each profile. The layout sample is
+fictional. Verify an actual lookup in the item grid. A missing named table
+blocks table-based generation until reinstated or explicitly replaced. Never
+rename an identifier to reuse it for a different table. The file-wide size and
+line limits still apply. Each section needs entries. All use the same lookup
+rules. A section does not install a new filing algorithm.
