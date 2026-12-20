@@ -136,6 +136,32 @@ pub fn changes_of(rows: &[ClassificationRow]) -> Result<[WorkChange; 2], FieldEr
     ])
 }
 
+/// Include repeated numbers inside a single classification, even those
+/// retained behind the editable row.
+pub(crate) fn numbers(record: &NewRecord, scheme: &str) -> std::collections::BTreeSet<String> {
+    let mut values = std::collections::BTreeSet::new();
+    if (scheme == "primary" || record.classification_scheme.as_deref() == Some(scheme))
+        && let Some(value) = &record.classification
+    {
+        values.insert(value.trim().to_owned());
+    }
+    if scheme != "primary" {
+        for resource in classifications(&record.work_description.statements)
+            .filter(|r| scheme_of(r) == Some(scheme))
+        {
+            for s in &resource.statements {
+                if s.property == "classificationPortion"
+                    && let Value::Literal { text, .. } = &s.value
+                {
+                    values.insert(text.trim().to_owned());
+                }
+            }
+        }
+    }
+    values.remove("");
+    values
+}
+
 fn classifications(statements: &[Statement]) -> impl Iterator<Item = &Resource> {
     statements
         .iter()
@@ -404,6 +430,33 @@ mod tests {
                 ..row.clone()
             })
             .collect()
+    }
+
+    #[test]
+    fn profile_can_choose_between_repeated_secondary_classifications() {
+        let book = imported(vec![
+            field(*b"082", *b"04", &[(b'a', "020")]),
+            field(*b"080", *b"  ", &[(b'a', "94(81/83)"), (b'a', "94(44)")]),
+        ]);
+        assert_eq!(
+            numbers(&book, "primary").into_iter().collect::<Vec<_>>(),
+            ["020"]
+        );
+        let p = crate::call_number::Profile {
+            scheme: "udc".into(),
+            layout: "{class}".into(),
+            ..Default::default()
+        };
+        assert!(
+            matches!(p.prepare(&book,None,""),Err(crate::call_number::Issue::Choose(v)) if v.len()==2)
+        );
+        assert_eq!(
+            p.prepare(&book, None, "94(81/83)")
+                .unwrap()
+                .compose("", "", "")
+                .unwrap(),
+            "94(81/83)"
+        );
     }
 
     #[test]

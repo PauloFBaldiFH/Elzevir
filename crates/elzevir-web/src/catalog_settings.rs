@@ -8,6 +8,7 @@ use axum::Form;
 use axum::extract::{Query, State};
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Redirect, Response};
+use elzevir_app::call_number::{Frequency, Mark, Method, Profile};
 use elzevir_app::catalog_settings::{
     CatalogSettings, CatalogSettingsCommand, CatalogSettingsError, CatalogSettingsRefusal,
     CatalogSettingsStore, NextBarcode,
@@ -15,6 +16,7 @@ use elzevir_app::catalog_settings::{
 use elzevir_app::staff::Permission;
 use elzevir_domain::barcode::AutoBarcode;
 use elzevir_domain::barcode_format::AutomaticRefusal;
+use elzevir_web_templates::ProfileForm;
 use elzevir_web_templates::{BarcodeFormatChoice, I18n, StaffCatalogSettings};
 use serde::Deserialize;
 
@@ -117,6 +119,7 @@ fn next_text(t: &I18n, next: &NextBarcode, branch: Option<&str>) -> (String, boo
 /// whose prefix the branch format's preview uses.
 struct Shown {
     settings: CatalogSettings,
+    profiles: std::collections::BTreeMap<String, Profile>,
     next: Vec<NextBarcode>,
     /// The first branch, in name order, with a barcode prefix (item 17).
     branch: Option<String>,
@@ -138,6 +141,7 @@ async fn read(
         let next = store.next_barcodes(today, first.map(|(_, prefix)| prefix))?;
         Ok(Shown {
             settings: store.catalog_settings()?,
+            profiles: store.profiles()?,
             next,
             branch: first.map(|(branch, _)| codes.branch(*branch).to_owned()),
         })
@@ -161,6 +165,7 @@ fn page(
     let file = state.inner.config.auto_barcode;
     let Shown {
         settings,
+        profiles,
         next,
         branch,
     } = shown;
@@ -197,6 +202,12 @@ fn page(
     let body = render(&StaffCatalogSettings {
         t,
         csrf: &session.csrf,
+        profiles: profiles
+            .iter()
+            .map(|(name, p)| profile_form(name, p))
+            .chain(std::iter::once(profile_form("", &Profile::default())))
+            .collect(),
+        table_available: state.inner.config.author_table.is_some(),
         formats,
         row_version: settings.row_version,
         from_file,
@@ -308,8 +319,119 @@ pub(crate) async fn save(
                 Err(response) => *response,
             }
         }
-        Err(CatalogSettingsError::Busy | CatalogSettingsError::Unavailable(_)) => {
-            StatusCode::SERVICE_UNAVAILABLE.into_response()
+        Err(
+            CatalogSettingsError::Refused(CatalogSettingsRefusal::InvalidProfile)
+            | CatalogSettingsError::Busy
+            | CatalogSettingsError::Unavailable(_),
+        ) => StatusCode::SERVICE_UNAVAILABLE.into_response(),
+    }
+}
+
+fn profile_form(name: &str, p: &Profile) -> ProfileForm {
+    let frequency = |f| match f {
+        Frequency::All => "all",
+        Frequency::Later => "later",
+        Frequency::Never => "never",
+    };
+    ProfileForm {
+        name: name.into(),
+        scheme: p.scheme.clone(),
+        layout: p.layout.clone(),
+        separator: p.separator.clone(),
+        method: match p.method {
+            Method::Table => "table",
+            Method::Title => "title",
+            Method::Letters => "letters",
+            Method::None => "none",
+        },
+        mark: match p.mark {
+            Mark::None => "none",
+            Mark::One => "one",
+            Mark::Two => "two",
+            Mark::Three => "three",
+        },
+        edition: frequency(p.edition),
+        copy: frequency(p.copy),
+    }
+}
+
+#[derive(Deserialize)]
+pub(crate) struct ProfileFields {
+    csrf: String,
+    row_version: i64,
+    name: String,
+    action: String,
+    #[serde(flatten)]
+    profile: Profile,
+}
+
+/// A separate form leaves the barcode setting and existing Items intact.
+pub(crate) async fn profile(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Form(fields): Form<ProfileFields>,
+) -> Response {
+    let (session, store) = match open(&state, &headers) {
+        Ok(pair) => pair,
+        Err(r) => return *r,
+    };
+    if !tokens_match(&session.csrf, &fields.csrf) {
+        return StatusCode::FORBIDDEN.into_response();
+    }
+    let t = &state.inner.i18n;
+    let invalid = || {
+        (
+            StatusCode::UNPROCESSABLE_ENTITY,
+            t.get("call-profile-invalid"),
+        )
+            .into_response()
+    };
+    if fields.action == "example" {
+        return match fields.profile.examples() {
+            Ok(examples) => examples.join("\n").into_response(),
+            Err(_) => invalid(),
+        };
+    }
+    let name = fields.name.trim().to_owned();
+    if fields.action == "create" {
+        let check = Arc::clone(&store);
+        let candidate = name.clone();
+        match tokio::task::spawn_blocking(move || {
+            check.profiles().map(|ps| ps.contains_key(&candidate))
+        })
+        .await
+        {
+            Ok(Ok(false)) => {}
+            Ok(Ok(true)) => return (StatusCode::CONFLICT, t.get("call-duplicate")).into_response(),
+            _ => return StatusCode::SERVICE_UNAVAILABLE.into_response(),
         }
+    }
+    let profile = match fields.action.as_str() {
+        "create" | "save" if fields.profile.valid() => {
+            if fields.profile.layout.contains("{notation}")
+                && matches!(fields.profile.method, Method::Table | Method::Title)
+                && state.inner.config.author_table.is_none()
+            {
+                return (StatusCode::UNPROCESSABLE_ENTITY, t.get("call-no-table")).into_response();
+            }
+            Some(Box::new(fields.profile))
+        }
+        "remove" => None,
+        _ => return invalid(),
+    };
+    let command = CatalogSettingsCommand::Profile {
+        name,
+        profile,
+        row_version: fields.row_version,
+    };
+    match tokio::task::spawn_blocking(move || store.change(session.identity.id, command)).await {
+        Ok(Ok(())) => {
+            Redirect::to("/equipe/admin/catalogo?feito=salvo#call-profiles").into_response()
+        }
+        Ok(Err(CatalogSettingsError::Refused(CatalogSettingsRefusal::Stale))) => {
+            (StatusCode::CONFLICT, t.get("call-profile-stale")).into_response()
+        }
+        Ok(Err(CatalogSettingsError::Refused(CatalogSettingsRefusal::InvalidProfile))) => invalid(),
+        _ => StatusCode::SERVICE_UNAVAILABLE.into_response(),
     }
 }

@@ -29,5 +29,55 @@
     <button type="submit">{{ t.get("catalog-settings-save") }}</button>
   </div>
 </form>
+<section id="call-profiles" class="call-profiles">
+<h2>{{ t.get("call-profiles") }}</h2>
+<p class="form-hint">{{ t.get("call-profiles-intro") }}</p>
+{% if !table_available %}<p class="form-hint">{{ t.get("call-no-table") }}</p>{% endif %}
+<datalist id="call-schemes"><option value="primary"></option><option value="ddc"></option><option value="udc"></option><option value="lcc"></option></datalist>
+{% for profile in profiles %}
+<details{% if profile.name.is_empty() && profiles.len() == 1 %} open{% endif %}>
+<summary>{% if profile.name.is_empty() %}{{ t.get("call-profile-new") }}{% else %}{{ profile.name }}{% endif %}</summary>
+<form method="post" action="/equipe/admin/catalogo/chamada" class="call-profile">
+<input type="hidden" name="csrf" value="{{ csrf }}">
+<input type="hidden" name="row_version" value="{{ row_version }}">
+<label>{{ t.get("call-name") }}<input name="name" maxlength="64" required value="{{ profile.name }}"{% if !profile.name.is_empty() %} readonly{% endif %}></label>
+<label>{{ t.get("call-scheme") }}<input name="scheme" list="call-schemes" required maxlength="40" value="{{ profile.scheme }}"></label>
+<label>{{ t.get("call-method") }}<select name="method">
+<option value="table"{% if profile.method == "table" %} selected{% endif %}>{{ t.get("call-table") }}</option>
+<option value="title"{% if profile.method == "title" %} selected{% endif %}>{{ t.get("call-title") }}</option>
+<option value="letters"{% if profile.method == "letters" %} selected{% endif %}>{{ t.get("call-letters") }}</option>
+<option value="none"{% if profile.method == "none" %} selected{% endif %}>{{ t.get("call-none") }}</option>
+</select></label>
+<label>{{ t.get("call-mark") }}<select name="mark">
+<option value="none"{% if profile.mark == "none" %} selected{% endif %}>{{ t.get("call-none") }}</option>
+<option value="one"{% if profile.mark == "one" %} selected{% endif %}>{{ t.get("call-one") }}</option>
+<option value="two"{% if profile.mark == "two" %} selected{% endif %}>{{ t.get("call-two") }}</option>
+<option value="three"{% if profile.mark == "three" %} selected{% endif %}>{{ t.get("call-three") }}</option>
+</select></label>
+<label>{{ t.get("call-edition") }}<select name="edition">
+<option value="all"{% if profile.edition == "all" %} selected{% endif %}>{{ t.get("call-all") }}</option>
+<option value="later"{% if profile.edition == "later" %} selected{% endif %}>{{ t.get("call-later") }}</option>
+<option value="never"{% if profile.edition == "never" %} selected{% endif %}>{{ t.get("call-never") }}</option>
+</select></label>
+<label>{{ t.get("call-copy") }}<select name="copy">
+<option value="all"{% if profile.copy == "all" %} selected{% endif %}>{{ t.get("call-all") }}</option>
+<option value="later"{% if profile.copy == "later" %} selected{% endif %}>{{ t.get("call-later") }}</option>
+<option value="never"{% if profile.copy == "never" %} selected{% endif %}>{{ t.get("call-never") }}</option>
+</select></label>
+<label>{{ t.get("call-separator") }}<input name="separator" maxlength="8" value="{{ profile.separator }}"></label>
+<label class="call-wide">{{ t.get("call-layout") }}<input name="layout" required maxlength="256" spellcheck="false" value="{{ profile.layout }}"></label>
+<p class="form-hint call-wide">{{ t.get("call-layout-hint") }}
+<code>&#123;class&#125; &#123;notation&#125; &#123;edition&#125; &#123;year&#125; &#123;volume&#125; &#123;copy&#125; &#123;inventory&#125;</code></p>
+<div class="form-actions call-wide">
+<button type="button" class="call-example" data-error="{{ t.get("edit-failed") }}">{{ t.get("call-example") }}</button>
+<button type="submit" name="action" value="{% if profile.name.is_empty() %}create{% else %}save{% endif %}">{{ t.get("catalog-settings-save") }}</button>
+{% if !profile.name.is_empty() %}<details><summary>{{ t.get("call-remove") }}</summary>
+<button type="submit" name="action" value="remove" formnovalidate>{{ t.get("call-remove-confirm") }}</button></details>{% endif %}
+</div>
+<output class="call-wide" aria-live="polite"></output>
+</form>
+</details>
+{% endfor %}
+</section>
 </div>
 {% endblock %}

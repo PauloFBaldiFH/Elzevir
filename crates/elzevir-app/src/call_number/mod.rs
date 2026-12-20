@@ -6,6 +6,8 @@ use elzevir_domain::call_number::{AuthorTable, MainEntry, NotationError};
 use elzevir_domain::catalog::AgentKind;
 
 use crate::catalog::NewRecord;
+mod profile;
+pub use profile::{Frequency, Issue, Mark, Method, Prepared, Profile};
 
 /// A suggested call number.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -116,6 +118,91 @@ mod tests {
             identifiers: Vec::new(),
             authority: None,
         }
+    }
+
+    #[test]
+    fn profile_uses_the_copy_and_skips_missing_parts() {
+        let profile = Profile {
+            layout: "{class};{notation};{edition}. ed.;v. {volume};ex. {copy}".into(),
+            ..Profile::default()
+        };
+        let mut book = record(
+            vec![agent(AgentKind::Person, "Assis, Machado de", true)],
+            Some("2. ed."),
+        );
+        book.languages = vec!["por".into()];
+        let base = profile.prepare(&book, Some(&table()), "").unwrap();
+        assert_eq!(
+            base.compose("02", "", "").unwrap(),
+            "869.3 A848d 2. ed. ex. 02"
+        );
+        assert_eq!(
+            base.compose("1", "", "3").unwrap(),
+            "869.3 A848d 2. ed. v. 3"
+        );
+    }
+
+    #[test]
+    fn profile_uses_title_language_and_never_truncates_a_year_into_an_edition() {
+        let mut book = record(
+            vec![agent(AgentKind::Person, "Assis, Ana", true)],
+            Some("2024 printing"),
+        );
+        book.instance.title = "Die Hard".into();
+        book.languages = vec!["eng".into()];
+        let mut p = Profile::default();
+        let run = |p: &Profile, book: &NewRecord| {
+            p.prepare(book, Some(&table()), "")
+                .unwrap()
+                .compose("", "", "")
+                .unwrap()
+        };
+        assert_eq!(run(&p, &book), "869.3 A848d");
+        book.instance.title = "L’amour".into();
+        book.languages = vec!["fra".into()];
+        assert_eq!(run(&p, &book), "869.3 A848a");
+        p.mark = Mark::None;
+        assert_eq!(run(&p, &book), "869.3 A848");
+        book.languages = vec!["por".into()];
+        book.instance.title = "O livro".into();
+        p.mark = Mark::Two;
+        assert_eq!(run(&p, &book), "869.3 A848Li");
+        p.method = Method::Letters;
+        assert_eq!(run(&p, &book), "869.3 ASSli");
+    }
+
+    #[test]
+    fn local_layouts_reject_malformed_or_ambiguous_components() {
+        for layout in [
+            "{unknown}",
+            "{class};{class}",
+            "{class} {copy}",
+            "{copy}",
+            "{{class}",
+            "{class};",
+            "{class}\n",
+        ] {
+            assert!(
+                !Profile {
+                    layout: layout.into(),
+                    ..Profile::default()
+                }
+                .valid()
+            );
+        }
+        let book = record(vec![], None);
+        let mut p = Profile::default();
+        assert!(matches!(p.prepare(&book, None, ""), Err(Issue::Table)));
+        p.scheme = "udc".into();
+        assert!(matches!(
+            p.prepare(&book, Some(&table()), ""),
+            Err(Issue::MissingClass)
+        ));
+        p.layout = "R {inventory};ex. {copy}".into();
+        p.separator = " / ".into();
+        let base = p.prepare(&book, None, "").unwrap();
+        assert_eq!(base.compose("A", "0007", "").unwrap(), "R 0007 / ex. A");
+        assert_eq!(base.compose("", "", ""), Err(Issue::Value));
     }
 
     fn table() -> AuthorTable {

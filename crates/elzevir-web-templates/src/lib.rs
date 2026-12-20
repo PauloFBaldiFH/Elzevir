@@ -117,7 +117,7 @@ pub use advanced_panel::{
 pub use ai_settings::{CaptureOption, CaptureTotals, StaffCaptureSettings};
 pub use appearance::{CarouselGroup, StaffAppearance};
 pub use board::{BoardCard, KindChoice, StaffBoardNote, note_color};
-pub use catalog_settings::{BarcodeFormatChoice, StaffCatalogSettings};
+pub use catalog_settings::{BarcodeFormatChoice, ProfileForm, StaffCatalogSettings};
 pub use contents::{
     BlockForm, BlockKind, ButtonForm, CellForm, ContentChoice, ContentPreview, ContentPreviewFrame,
     ContentRow, ContentTab, DrawnBlock, DrawnButton, DrawnCard, DrawnCell, DrawnContact, DrawnLink,
