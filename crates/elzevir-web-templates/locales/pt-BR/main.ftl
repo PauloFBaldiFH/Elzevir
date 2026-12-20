@@ -1862,6 +1862,62 @@ hold-history-ending = Resultado
 hold-history-reason = Motivo
 hold-history-filled = Retirada
 hold-history-cancelled = Cancelada
+trail-patron-title = Histórico
+trail-patron-hint = Tudo o que foi registrado sobre este leitor, do mais recente ao mais antigo. Abrir esta página fica registrado como abertura do cadastro.
+trail-summary = { $total ->
+    [one] 1 registro
+   *[other] { $total } registros
+}, página { $page } de { $pages }, do mais recente ao mais antigo.
+trail-pages = Páginas do histórico
+trail-no-account = sem conta da equipe (portal, API ou rotina automática)
+trail-blank = (vazio)
+trail-change = { $part }: { $was } → { $became }
+trail-change-unshown = { $part } alterado
+trail-additional-fields = Campos adicionais
+trail-patron-gone = O histórico deste leitor não é mostrado.
+trail-patron-gone-value = O leitor número { $patron } foi anonimizado ou não existe.
+trail-patron-gone-source = O histórico de um leitor anonimizado seria um histórico de leitura sem consentimento, por isso nenhuma tela o mostra (proteção de dados).
+trail-patron-gone-next = Procure o leitor novamente em Leitores.
+trail-patrons-add = Cadastrado
+trail-patrons-update = Cadastro alterado:
+trail-patrons-update-whole = Cadastro alterado (sem cadastro anterior no histórico para comparar)
+trail-patrons-view = Cadastro aberto
+trail-patrons-reveal-cpf = CPF mostrado
+trail-patrons-anonymize = Anonimizado
+trail-patrons-export = Dados exportados
+trail-patrons-set-password = Senha alterada
+trail-patrons-set-reading-history = Histórico de leitura { $state ->
+    [on] guardado
+   *[off] não guardado
+}
+trail-patrons-set-due-notices = Avisos de vencimento alterados
+trail-patrons-set-auto-renew = Renovação automática { $state ->
+    [on] ligada
+   *[off] desligada
+}
+trail-patrons-set-guarantor-view = O que os responsáveis veem foi alterado
+trail-patrons-set-guarantors = Responsáveis alterados
+trail-patrons-self-register = Cadastrado pelo portal
+trail-patrons-confirm-registration = Cadastro pelo portal confirmado
+trail-patrons-start-password-recovery = Recuperação de senha iniciada
+trail-patrons-recover-password = Senha escolhida pela recuperação
+trail-patrons-withdraw-password-recovery = Recuperação de senha retirada
+trail-patrons-renew-enrolment = Matrícula renovada
+trail-patrons-replace-card = Carteirinha substituída
+trail-patrons-merge = Mesclado com outro cadastro
+trail-patrons-ask-details = Alteração de dados pedida
+trail-patrons-approve-details = Alteração de dados aprovada
+trail-patrons-deny-details = Alteração de dados recusada
+trail-circ-checkout = Emprestado { $barcode }
+trail-circ-checkin = Devolvido { $barcode }
+trail-circ-renew = Renovado { $barcode }
+trail-circ-pay = Pagamento recebido
+trail-circ-void = Crédito anulado
+trail-circ-place-hold = Reserva feita de { $barcode }
+trail-circ-cancel-hold = Reserva cancelada
+trail-circ-suspend-hold = Reserva suspensa ou retomada
+trail-circ-lift-restriction = Restrição retirada
+trail-serial-alerts-change = Alertas de fascículo novo alterados
 holds-suspended = Suspensa, { $position }º na fila
 holds-suspended-until = Suspensa até { $date }, { $position }º na fila
 holds-suspend = Suspender

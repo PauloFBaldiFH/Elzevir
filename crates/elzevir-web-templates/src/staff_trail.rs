@@ -1,0 +1,59 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//! The History of an entity beyond the catalog (docs/specs/catalog/history.md,
+//! section 5).
+
+use askama::Template;
+
+use crate::I18n;
+
+/// A patron's History, a page at a time, newest first.
+#[derive(Template)]
+#[template(path = "staff_patron_trail.html")]
+pub struct StaffPatronTrail<'a> {
+    /// Interface texts.
+    pub t: &'a I18n,
+    /// The patron's name.
+    pub name: String,
+    /// The patron's card number.
+    pub cardnumber: String,
+    /// The patron's record, to go back.
+    pub record: String,
+    /// The lines of the page.
+    pub lines: Vec<TrailLine>,
+    /// How many lines the whole History has.
+    pub total: u64,
+    /// This page, from 1.
+    pub page: u64,
+    /// How many pages there are, at least 1.
+    pub pages: u64,
+}
+
+impl StaffPatronTrail<'_> {
+    /// The address of another page of the same History.
+    #[must_use]
+    pub fn page_link(&self, page: u64) -> String {
+        format!("{}/historico?pagina={page}", self.record)
+    }
+}
+
+/// One line of a History.
+pub struct TrailLine {
+    /// When, `YYYY-MM-DDTHH:MM:SSZ`; empty before the log kept times.
+    pub at: String,
+    /// When, as shown until the script puts it in the viewer's time.
+    pub when: String,
+    /// Who: the staff login, or the words for no account.
+    pub who: String,
+    /// What, in the words of the screen.
+    pub what: String,
+    /// For a change of a record, each part with what it was and became.
+    pub changes: Vec<TrailChange>,
+}
+
+/// A part a change touched.
+pub struct TrailChange {
+    /// The part's label.
+    pub part: String,
+    /// What it was and became; `None` where the History does not show the values.
+    pub values: Option<(String, String)>,
+}
