@@ -1337,6 +1337,56 @@ mod tests {
     }
 
     #[test]
+    fn guided_discovery_applies_shared_conditions_to_both_alternatives() {
+        use elzevir_app::discovery::interpret;
+
+        let books = (1..=9).map(|id| SearchDocument {
+            contributors: vec![if id == 3 { "Lake" } else { "Mira" }.to_owned()],
+            subjects: match id {
+                1 | 3 => vec!["Rivers".into()],
+                4 => vec!["Rivers and lakes".into()],
+                5 => vec!["Rivers".into(), "Lakes".into()],
+                _ => vec!["Lakes".into()],
+            },
+            publisher: Some(if id == 6 { "Vale" } else { "Sun" }.to_owned()),
+            year: match id {
+                7 => None,
+                8 => Some("1999".into()),
+                _ => Some("2000".into()),
+            },
+            opac_hidden: id == 9,
+            ..document(id, id, None, &[], &[])
+        });
+        let index = indexed(books.collect());
+        let plan = interpret(
+            r#"exact subject "Rivers" or "Lakes" by "Mira" except publisher "Vale" since 2000"#,
+        )
+        .unwrap();
+        let manual = Rows::from_pairs(
+            &[
+                ("in".into(), "subject".into()),
+                ("q".into(), "Rivers".into()),
+                ("m".into(), "exact".into()),
+                ("op2".into(), "or".into()),
+                ("in2".into(), "subject".into()),
+                ("q2".into(), "Lakes".into()),
+                ("m2".into(), "exact".into()),
+                ("op3".into(), "and".into()),
+                ("in3".into(), "author".into()),
+                ("q3".into(), "Mira".into()),
+                ("op4".into(), "not".into()),
+                ("in4".into(), "publisher".into()),
+                ("q4".into(), "Vale".into()),
+            ],
+            false,
+        );
+        assert_eq!(plan.rows, manual);
+        let expected = public_hits(&index, &manual, YearRange::parse(Some("2000"), None));
+        assert_eq!(expected, [1, 2, 5]);
+        assert_eq!(public_hits(&index, &plan.rows, plan.years), expected);
+    }
+
+    #[test]
     fn guided_discovery_exact_fields_match_whole_public_values() {
         use elzevir_app::discovery::interpret;
 
