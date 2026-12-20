@@ -48,8 +48,8 @@ field connects to comparison with the parameter. A predicate connects to
 the Boolean AND, OR, and NOT slots. The server enforces limits of five distinct
 columns, 32 nodes, and eight levels. Conversion accepts an ordered detail
 projection or uniform COUNT(field) or COUNT(DISTINCT field) expressions over
-the filtered inventory sample. An optional grouping field must come first
-and be the sole GROUP BY and ascending ORDER BY key. This makes the first
+the filtered inventory sample. Grouping fields must come first and match
+the GROUP BY and ascending ORDER BY lists in order. This makes the first
 100 groups deterministic. Other aggregates remain SQL with their original
 text. Each conversion is an explicit action.
 
