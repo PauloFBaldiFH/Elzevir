@@ -2108,6 +2108,7 @@ class ItemGridElement extends HTMLElement {
       this.lists[datalist.id.replace(/^grid-list-/, "")] = { names, codes };
     }
     for (const cell of this.querySelectorAll("tbody td[role=gridcell]")) cell.dataset.orig = this.value(cell);
+    this.startBatch();
     this.saved = false;
     this.addEventListener("keydown", (event) => this.key(event));
     this.addEventListener("click", (event) => this.click(event));
@@ -2122,6 +2123,62 @@ class ItemGridElement extends HTMLElement {
 
   cells(row) {
     return [...row.querySelectorAll("td[role=gridcell]")];
+  }
+
+  // Values for the whole batch (items.md, items 30 to 34): each list column chosen once
+  // above the grid. A list with one name is chosen already, so a library with one branch
+  // and one policy is never asked; otherwise this tab's last choice comes back.
+  startBatch() {
+    this.batch = [...this.querySelectorAll("select.grid-batch-value")];
+    for (const select of this.batch) {
+      this.fillBatch(select);
+      select.addEventListener("change", () => this.changeBatch(select));
+    }
+  }
+
+  // The options of a batch list: a shelving place or collection only of the batch's home
+  // branch, when one is chosen.
+  fillBatch(select) {
+    const keep = select.value || recalled(`elzevir.grid.${select.dataset.col}`) || "";
+    const branch = this.batchValue("home_branch");
+    const perBranch = select.dataset.list === "locations" || select.dataset.list === "collections";
+    const options = [...(this.querySelector(`#grid-list-${select.dataset.list}`)?.options ?? [])]
+      .filter((option) => !perBranch || (branch && option.dataset.branch === branch));
+    select.replaceChildren(select.options[0], ...options.map((option) => new Option(option.value, option.dataset.code ?? option.value)));
+    const required = select.dataset.col === "home_branch" || select.dataset.col === "policy";
+    if (required && options.length === 1) select.value = options[0].dataset.code ?? options[0].value;
+    else if (options.some((option) => (option.dataset.code ?? option.value) === keep)) select.value = keep;
+  }
+
+  batchValue(name) {
+    return this.batch?.find((select) => select.dataset.col === name)?.value ?? "";
+  }
+
+  // A batch value goes into the column of every row not yet saved, and is kept for the
+  // tab's next grid; a new home branch offers its own places.
+  changeBatch(select) {
+    remember(`elzevir.grid.${select.dataset.col}`, select.value);
+    if (select.dataset.col === "home_branch") {
+      for (const other of this.batch) if (other.dataset.list === "locations" || other.dataset.list === "collections") this.fillBatch(other);
+    }
+    for (const each of this.batch) {
+      const index = this.columns.findIndex((column) => column.name === each.dataset.col);
+      if (index < 0 || !each.value) continue;
+      for (const row of this.body.rows) {
+        if (row.dataset.id) continue;
+        this.setValue(this.cells(row)[index], each.value);
+        this.mark(row);
+      }
+    }
+  }
+
+  // "Row 3, Home branch: This column cannot be empty." (items.md, item 35).
+  reasonOf(cell) {
+    if (!cell.classList.contains("invalid")) return "";
+    const row = cell.parentElement;
+    const index = this.cells(row).indexOf(cell);
+    const heading = this.querySelector(`th[data-col="${this.columns[index]?.name}"]`)?.firstChild?.textContent?.trim() ?? "";
+    return `${this.dataset.row} ${row.sectionRowIndex + 1}, ${heading}: ${cell.dataset.reason ?? ""}`;
   }
 
   // What the batch carries: the code of a coded cell, which shows the name (item 29).
@@ -2158,6 +2215,11 @@ class ItemGridElement extends HTMLElement {
     for (const other of this.querySelectorAll("tbody td[tabindex='0']")) other.tabIndex = -1;
     cell.tabIndex = 0;
     cell.focus();
+    const reason = this.querySelector(".grid-cell-reason");
+    if (reason) {
+      reason.textContent = this.reasonOf(cell);
+      reason.hidden = !reason.textContent;
+    }
   }
 
   at(cell) {
@@ -2260,7 +2322,8 @@ class ItemGridElement extends HTMLElement {
       cell.setAttribute("role", "gridcell");
       cell.tabIndex = -1;
       row.append(cell);
-      this.setValue(cell, column.inherited && above[index] ? this.value(above[index]) : "");
+      const batch = this.batchValue(column.name);
+      this.setValue(cell, batch || (column.inherited && above[index] ? this.value(above[index]) : ""));
       // The first call number starts as the suggested one, marked until it is confirmed
       // by saving or typed over (numero-de-chamada.md).
       if (column.name === "call_number" && !this.value(cell) && this.dataset.suggested) {
@@ -2764,9 +2827,13 @@ class ItemGridElement extends HTMLElement {
       cell.classList.remove("invalid");
       cell.removeAttribute("title");
       cell.removeAttribute("aria-invalid");
+      cell.removeAttribute("aria-describedby");
+      delete cell.dataset.reason;
     }
     for (const row of this.querySelectorAll("tr.invalid")) row.classList.remove("invalid");
     this.querySelector(".grid-alert").hidden = true;
+    const reason = this.querySelector(".grid-cell-reason");
+    if (reason) reason.hidden = true;
     this.offerLabels([]);
     if (sent.length === 0) return;
     const rows = sent.map((row) => {
@@ -2829,9 +2896,13 @@ class ItemGridElement extends HTMLElement {
       }
       cell.classList.add("invalid");
       cell.title = error.message;
+      cell.dataset.reason = error.message;
       cell.setAttribute("aria-invalid", "true");
+      cell.setAttribute("aria-describedby", "grid-cell-reason");
     }
-    this.alert(this.dataset.refused);
+    const reasons = [...this.querySelectorAll("td.invalid")].map((cell) => this.reasonOf(cell));
+    const rowReasons = [...this.querySelectorAll("tr.invalid")].map((row) => `${this.dataset.row} ${row.sectionRowIndex + 1}: ${row.title}`);
+    this.alert([this.dataset.refused, ...rowReasons, ...reasons].join("\n"));
     const first = this.querySelector("td.invalid");
     if (first) this.place(first);
   }
