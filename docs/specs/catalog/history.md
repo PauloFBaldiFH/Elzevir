@@ -77,3 +77,16 @@ Tests: `crates/elzevir-app/src/audit_entities/tests.rs` (each saved row is in it
 4. **What they hold.** A hold: placed (with the barcode), suspended or resumed, set aside, cancelled. An ended hold becomes a new row in Koha's way, so its History ends with its ending (section 4, item 3). An account line: each payment, write-off, replacement or compensation that took from it, with the amount, and each credit voided. A charge a periodic run made (overdue fines, lost Items) has no line of its own here, because the run does not record each line (section 4, item 5); the page says so.
 
 Tests: `crates/elzevir/tests/part_history/mod.rs` (through the server: the links on the record; a hold placed and a line paid; each reading an opening; another patron's address answers 404; the cataloguing account is refused).
+
+## 8. The History of an authority and of a vendor (evolution wave 1, `W1-15`)
+
+The entities without a patron's data share one History page, which differs only in what it reads, who may open it and where it leads back. The other entities of section 4 follow in the next slices.
+
+1. **Where.** A name authority's and a subject authority's block in the catalog has a **History** link (`GET /equipe/acervo/autoridade/{id}/historico` and `GET /equipe/acervo/assunto/{id}/historico`), for staff with the cataloguing permission, which the block needs too. A vendor's page has a **History** link (`GET /equipe/aquisicao/fornecedores/{id}/historico`) for staff who keep vendors. Any other account gets the refusal page that names the permission. The way back is the vendor's page; for an authority it is the catalog, because the authority's block has no address of its own.
+2. **What each holds.** An authority: each change of its heading, from the one an earlier change in the History left to the one it got ("Heading set to" when the History holds no earlier change: the heading an import gave is not in the log), unlinking, merging, marking as not a duplicate, deleting and linking to authority records. A vendor: added, changed, deleted, a contract added, and the baskets, basket groups, invoices and claims opened against it.
+3. **From what to what.** A vendor's change compares the whole vendor with the one the previous addition or change in the History holds: name, active (yes or no) and notes with their values; contacts and the address, ordering and invoicing details named without values, because each is a list or a group of values and not one. A change with no earlier record in the History says only that the vendor changed.
+4. **No patron.** These Histories name no patron: a claim or a basket line names none, and the page does not look one up.
+5. **A deleted entity keeps its History.** A deleted or merged authority, or a deleted vendor, is named by its number, and the way back is the catalog or the list of vendors. Lines, paging and "Other change" are those of section 5.
+
+Tests: `crates/elzevir-app/src/trail/tests.rs` (what a vendor's change and an authority's heading change say) and `crates/elzevir/tests/entity_history/mod.rs` (through the server: a vendor's changes, the link on its page, the refusal to a cataloguer and the History after deletion; an authority's headings over two pages, the link in its block and the refusal to a circulation account).
+

@@ -6,7 +6,7 @@
 use crate::screens::{LinkEntry, ScopeEntry, Screen};
 
 /// Every declared staff screen, in registry order.
-pub(crate) static SCREENS: [Screen; 97] = [
+pub(crate) static SCREENS: [Screen; 100] = [
     Screen {
         route: "/equipe/circulacao/devolucao",
         name_key: "bar-scope-checkin",
@@ -51,6 +51,21 @@ pub(crate) static SCREENS: [Screen; 97] = [
         route: "/equipe/leitores/{id}/conta/{line}/historico",
         name_key: "history-heading",
         allowed: crate::staff_bar::circulates,
+    },
+    Screen {
+        route: "/equipe/acervo/autoridade/{id}/historico",
+        name_key: "history-heading",
+        allowed: crate::staff_bar::catalogues,
+    },
+    Screen {
+        route: "/equipe/acervo/assunto/{id}/historico",
+        name_key: "history-heading",
+        allowed: crate::staff_bar::catalogues,
+    },
+    Screen {
+        route: "/equipe/aquisicao/fornecedores/{id}/historico",
+        name_key: "history-heading",
+        allowed: crate::vendors::keeps_vendors,
     },
     Screen {
         route: "/equipe/importar/leitores",
