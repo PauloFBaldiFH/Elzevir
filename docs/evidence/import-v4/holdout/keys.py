@@ -7,8 +7,12 @@ line per reported pair. It never reads an oracle, so its output can be
 committed before the answer key is revealed.
 
 `score` compares a predictions file with an oracle of
-`child_table.column<TAB>parent_table.column` lines. Only `candidate` pairs
-count as proposed relations, as in a proposed recipe.
+`child_table.column<TAB>parent_table.column` lines. `candidate` pairs count
+as proposed relations, as in a proposed recipe; `candidate_with_orphans`
+pairs (ADR 0022) are proposed for review and counted apart. An optional
+third oracle column gives a relation's true orphan share in percent; the
+score is then also reported per orphan band (0, 1 to 5, above 5 and below
+20, 20 or more), computed from that share.
 
 Usage:
   python3 -I keys.py predict ELZEVIR CSV_DIR PREDICTIONS.tsv
@@ -22,7 +26,9 @@ import sys
 import tempfile
 from pathlib import Path
 
-FIELDS = ["child", "parent", "assessment", "weight", "matched", "orphans", "competing"]
+FIELDS = ["child", "parent", "assessment", "weight", "matched", "orphans", "competing",
+          "orphan_values"]
+PROPOSED = ("candidate", "candidate_with_orphans")
 
 
 def run(elzevir, *args):
@@ -52,7 +58,7 @@ def predict(elzevir, csv_dir, predictions):
                 for side in (pair["child"], pair["parent"]):
                     table = names[side["member"]]
                     ends.append(f"{table}.{headers[table][side['column'] - 1]}")
-                rows.append([*ends, *(pair[k] for k in FIELDS[2:])])
+                rows.append([*ends, *(pair.get(k, "") for k in FIELDS[2:])])
     with open(predictions, "w", newline="", encoding="utf-8") as file:
         writer = csv.writer(file, delimiter="\t", lineterminator="\n")
         writer.writerow(FIELDS)
@@ -60,20 +66,41 @@ def predict(elzevir, csv_dir, predictions):
     print("pairs", len(rows), collections.Counter(r[2] for r in rows))
 
 
+def band(share):
+    """The ADR 0022 band of a true orphan share in percent."""
+    if share == 0:
+        return "0"
+    if share <= 5:
+        return "5"
+    return "20" if share < 20 else "refused"
+
+
 def score(predictions, oracle):
-    truth = {tuple(l.split("\t")) for l in Path(oracle).read_text().splitlines() if l}
+    lines = [l.split("\t") for l in Path(oracle).read_text().splitlines() if l]
+    truth = {(l[0], l[1]) for l in lines}
+    shares = {(l[0], l[1]): float(l[2]) for l in lines if len(l) > 2}
     with open(predictions, encoding="utf-8") as file:
         rows = list(csv.DictReader(file, delimiter="\t"))
     seen = {(r["child"], r["parent"]): r["assessment"] for r in rows}
-    proposed = {k for k, v in seen.items() if v == "candidate"}
-    right = len(proposed & truth)
     print("oracle relations", len(truth))
-    print("proposed", len(proposed), "right", right, "wrong", len(proposed) - right)
-    print("precision", f"{right}/{len(proposed)}", "recall", f"{right}/{len(truth)}")
+    for kind in (("candidate",), ("candidate_with_orphans",), PROPOSED):
+        proposed = {k for k, v in seen.items() if v in kind}
+        right = len(proposed & truth)
+        print(" + ".join(kind), "proposed", len(proposed), "right", right,
+              "wrong", len(proposed) - right,
+              "precision", f"{right}/{len(proposed)}", "recall", f"{right}/{len(truth)}")
+    for pair in sorted(k for k, v in seen.items() if v in PROPOSED and k not in truth):
+        print("wrong proposal", seen[pair], *pair)
     print("true relations by assessment",
           dict(collections.Counter(seen.get(t, "not reported") for t in truth)))
     print("other pairs by assessment",
           dict(collections.Counter(v for k, v in seen.items() if k not in truth)))
+    if shares:
+        for name in ("0", "5", "20", "refused"):
+            members = {t for t, s in shares.items() if band(s) == name}
+            if members:
+                found = collections.Counter(seen.get(t, "not reported") for t in members)
+                print("band", name, "relations", len(members), dict(found))
 
 
 if __name__ == "__main__":

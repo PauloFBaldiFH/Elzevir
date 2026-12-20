@@ -3138,6 +3138,7 @@ import-keys-orphans = Sem pai
 import-keys-multiple = Vários pais
 import-keys-cardinality = Relação observada
 import-keys-candidate = Candidata · verificar os papéis
+import-keys-candidate-orphans = Candidata com órfãs · revisar cada pai ausente
 import-keys-competing = Várias chaves cobrem todas as referências
 import-keys-incomplete = Chave do pai em branco ou duplicada
 import-evidence-csv = Analisar colunas · CSV UTF-8 (vírgula)
