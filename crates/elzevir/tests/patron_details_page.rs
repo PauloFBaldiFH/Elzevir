@@ -252,6 +252,24 @@ fn details(token: &str, changed: &[(&str, &str)]) -> String {
     format!("csrf={token}&{}", typed.join("&"))
 }
 
+/// The Patrons hub page counts the request, with no name, for those who review it only
+/// (interface §22 items 14 and 19).
+fn assert_hub_counts_one_request(address: SocketAddr, lei: &str, cir: &str) {
+    let hub = request(address, "GET", "/equipe/modulo/leitores", lei, "");
+    assert!(
+        hub.contains("<a href=\"/equipe/leitores/alteracoes\">1 request to change details</a>"),
+        "{hub}"
+    );
+    // The header's search hint has a "Silva" of its own: look at the page's body.
+    let main = hub.split_once("<main").unwrap().1;
+    assert!(
+        !main.contains("Silva") && !main.contains("ana@example.org"),
+        "{main}"
+    );
+    let other = request(address, "GET", "/equipe/modulo/leitores", cir, "");
+    assert!(!other.contains("request to change details"), "{other}");
+}
+
 #[test]
 fn a_patron_asks_and_the_staff_approve() {
     let data = tempfile::tempdir().unwrap();
@@ -315,21 +333,7 @@ fn a_patron_asks_and_the_staff_approve() {
         list.contains("Ana Silva") && list.contains("44 3555-0000"),
         "{list}"
     );
-    // The Patrons hub page counts the request, with no name, for those who review it
-    // only (interface §22 items 14 and 19).
-    let hub = request(address, "GET", "/equipe/modulo/leitores", &lei, "");
-    assert!(
-        hub.contains("<a href=\"/equipe/leitores/alteracoes\">1 request to change details</a>"),
-        "{hub}"
-    );
-    // The header's search hint has a "Silva" of its own: look at the page's body.
-    let main = hub.split_once("<main").unwrap().1;
-    assert!(
-        !main.contains("Silva") && !main.contains("ana@example.org"),
-        "{main}"
-    );
-    let other = request(address, "GET", "/equipe/modulo/leitores", &cir, "");
-    assert!(!other.contains("request to change details"), "{other}");
+    assert_hub_counts_one_request(address, &lei, &cir);
     let answer = format!("/equipe/leitores/{ana}/alteracoes");
     let token = csrf(&list).to_owned();
     assert_status(&post(address, &answer, &lei, "csrf=x&acao=aprovar"), 403);
