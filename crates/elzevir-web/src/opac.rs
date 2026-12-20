@@ -27,8 +27,8 @@ use elzevir_app::search::{
 use elzevir_domain::catalog::{InstanceId, NoteKind, WorkId};
 use elzevir_web_templates::{
     ActiveFilter, AdvancedPanel, CoverLink, DigitalFile, FacetLink, FamilyLine, HeadingsView, I18n,
-    IconText, ItemLine, OnlineLink, OpacHome, OpacNotFound, OpacRecord, OpacRecordBody, OpacResults,
-    RecentCard, ResultLine, ResultsPanel, url_encode,
+    IconText, ItemLine, OnlineLink, OpacHome, OpacNotFound, OpacRecord, OpacRecordBody,
+    OpacResults, RecentCard, ResultLine, ResultsPanel, url_encode,
 };
 
 use crate::catalog::family_line;

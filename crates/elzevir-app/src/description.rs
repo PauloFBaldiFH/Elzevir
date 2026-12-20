@@ -348,7 +348,9 @@ pub fn electronic_locations(instance: &Description) -> Vec<ElectronicLocation> {
 /// Whether any of `locations` gives online access (item 24).
 #[must_use]
 pub fn has_online_access(locations: &[ElectronicLocation]) -> bool {
-    locations.iter().any(ElectronicLocation::gives_online_access)
+    locations
+        .iter()
+        .any(ElectronicLocation::gives_online_access)
 }
 
 /// Whether `address` may become a link on a public page (item 23): a web address (`http`
@@ -372,9 +374,9 @@ pub fn is_link_address(address: &str) -> bool {
     let host = rest.split(['/', '?', '#']).next().unwrap_or_default();
     !host.is_empty()
         && !host.starts_with(['@', ':'])
-        && !address
-            .chars()
-            .any(|c| c.is_whitespace() || c.is_control() || matches!(c, '"' | '<' | '>' | '\\' | '`' | '^'))
+        && !address.chars().any(|c| {
+            c.is_whitespace() || c.is_control() || matches!(c, '"' | '<' | '>' | '\\' | '`' | '^')
+        })
 }
 
 #[cfg(test)]

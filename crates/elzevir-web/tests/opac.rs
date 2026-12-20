@@ -820,7 +820,10 @@ async fn a_record_with_online_access_links_it_and_reads_as_available() {
     // Every location is a link, in order, escaped, and leaks nothing to the outside site.
     let book = r#"<a class="online-link" href="https://example.org/book?a=1&#38;b=2" rel="noopener noreferrer">"#;
     let book_amp = r#"<a class="online-link" href="https://example.org/book?a=1&amp;b=2" rel="noopener noreferrer">"#;
-    let first = page.find(book).or_else(|| page.find(book_amp)).expect(&page);
+    let first = page
+        .find(book)
+        .or_else(|| page.find(book_amp))
+        .expect(&page);
     let mirror = page
         .find(r#"href="https://mirror.example.org/book" rel="noopener noreferrer""#)
         .unwrap();
@@ -838,7 +841,10 @@ async fn a_record_with_online_access_links_it_and_reads_as_available() {
     assert!(!page.contains("This record has no copies."));
 
     let (_, results) = get(&app, "/search?q=online", false).await;
-    assert!(results.contains(r#"<span class="availability available">Available online</span>"#), "{results}");
+    assert!(
+        results.contains(r#"<span class="availability available">Available online</span>"#),
+        "{results}"
+    );
     assert!(results.contains(r#"<a class="opac-hit-online" href="https://example.org/book?a=1&#38;b=2" rel="noopener noreferrer">Open online</a>"#)
         || results.contains(r#"<a class="opac-hit-online" href="https://example.org/book?a=1&amp;b=2" rel="noopener noreferrer">Open online</a>"#), "{results}");
 }

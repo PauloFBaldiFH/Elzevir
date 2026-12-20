@@ -128,7 +128,9 @@ fn first_hit(index: &TantivyIndex, words: &str) -> InstanceId {
     index
         .search(&SearchQuery::words(words), SearchScope::Staff, 0, 1)
         .unwrap()
-        .hits[0]
+        .hits
+        .first()
+        .unwrap()
         .instance
 }
 
@@ -154,23 +156,26 @@ fn the_public_record_links_its_electronic_location_and_the_results_open_it() {
         assert_eq!(status, StatusCode::OK);
         assert_eq!(page.contains("Online access"), resource, "{words}");
         assert_eq!(page.contains("Related resources"), !resource, "{words}");
-        let link = page
+        let address = page
             .split(r#"<a class="online-link" href=""#)
             .skip(1)
             .find(|rest| rest.split('"').next().unwrap_or_default().contains(needle));
-        assert!(link.is_some(), "{words}: no link to {needle}");
-        assert!(link.unwrap().contains(r#"rel="noopener noreferrer""#));
+        assert!(address.is_some(), "{words}: no link to {needle}");
+        assert!(address.unwrap().contains(r#"rel="noopener noreferrer""#));
         let (_, results) = get(&app, &format!("/search?q={}", words.replace(' ', "+")));
-        let line = results
+        let result = results
             .split(r#"<li class="result opac-hit">"#)
             .find(|line| line.contains(&format!(r#"href="/record/{}""#, instance.0)))
             .unwrap();
         // Only the resource itself opens online; a related resource is not access to it.
-        assert_eq!(line.contains("opac-hit-online"), resource, "{words}");
-        assert_eq!(line.contains(needle), resource, "{words}");
+        assert_eq!(result.contains("opac-hit-online"), resource, "{words}");
+        assert_eq!(result.contains(needle), resource, "{words}");
     }
     // A related resource keeps its link text as a note.
-    let (_, page) = get(&app, &format!("/record/{}", first_hit(&index, PROBED[1].0).0));
+    let (_, page) = get(
+        &app,
+        &format!("/record/{}", first_hit(&index, PROBED[1].0).0),
+    );
     assert!(page.contains("</a> · Sumário"), "{page}");
 }
 
@@ -183,7 +188,12 @@ fn a_title_that_exists_only_online_is_available_now() {
     let (words, needle) = PROBED[0];
     let instance = first_hit(&index, words);
     // Its copies go, so only the electronic location is left.
-    let items: Vec<_> = store.items(instance).unwrap().iter().map(|item| item.id).collect();
+    let items: Vec<_> = store
+        .items(instance)
+        .unwrap()
+        .iter()
+        .map(|item| item.id)
+        .collect();
     if !items.is_empty() {
         submit(
             &store,
@@ -200,27 +210,19 @@ fn a_title_that_exists_only_online_is_available_now() {
     );
     let (status, results) = get(&app, &filtered);
     assert_eq!(status, StatusCode::OK);
-    let line = results
+    let result = results
         .split(r#"<li class="result opac-hit">"#)
         .find(|line| line.contains(&format!(r#"href="/record/{}""#, instance.0)));
-    let line = line.unwrap_or_else(|| panic!("the filter left it out: {results}"));
-    assert!(line.contains(r#"<span class="availability available">Available online</span>"#));
-    assert!(line.contains(needle));
+    let result = result.unwrap_or_else(|| panic!("the filter left it out: {results}"));
+    assert!(result.contains(r#"<span class="availability available">Available online</span>"#));
+    assert!(result.contains(needle));
     let (_, page) = get(&app, &format!("/record/{}", instance.0));
     assert!(page.contains("Available online: see"));
     assert!(!page.contains("This record has no copies."));
 
     // Hidden from the public, it shows neither its page nor its link, and the filter does
     // not find it (item 25).
-    let version = store.instance(instance).unwrap().unwrap().version;
-    submit(
-        &store,
-        CatalogCommand::UpdateInstance(Box::new(InstanceUpdate {
-            instance,
-            row_version: version,
-            changes: vec![InstanceChange::OpacHidden(true)],
-        })),
-    );
+    set_hidden(&store, instance, true);
     let (status, page) = get(&app, &format!("/record/{}", instance.0));
     assert_eq!(status, StatusCode::NOT_FOUND);
     assert!(!page.contains(needle));

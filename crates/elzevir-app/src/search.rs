@@ -1678,7 +1678,10 @@ mod tests {
         };
         assert!(document_of(&online, &[]).available);
         // A related resource, or an address that cannot be a link, opens nothing.
-        for kind in [LocationKind::Related { notes: Vec::new() }, LocationKind::Resource] {
+        for kind in [
+            LocationKind::Related { notes: Vec::new() },
+            LocationKind::Resource,
+        ] {
             let address = if kind == LocationKind::Resource {
                 "javascript:alert(1)"
             } else {
