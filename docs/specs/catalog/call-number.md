@@ -207,3 +207,15 @@ two-digit rows and leading zeros. Reject longer rows in either PHA mode.
 This local convention applies equally to title entries. It never changes the
 filing order, title mark, class, edition, copy, source file or saved Items.
 Use the resulting shelf mark for collision checks. No table is bundled.
+
+## 9. Inspect installed tables (CN-01)
+
+In Catalog settings an administrator can inspect the loaded snapshot, with
+the number of accepted entries per section, dependent profiles and the first
+30 line references per diagnostic type per section. Look up a filing string
+in one section without applying profile rules or a title mark. Display the
+normalized key, exact or preceding row or first-row fallback, source line
+and full notation. Distinguish no file, missing section and missing initial.
+Open the page containing the match and browse in groups of 15. A GET cannot
+save a profile, edit the file or change an Item. Fatal startup errors retain
+their existing behavior. The layout examples remain fictional.
