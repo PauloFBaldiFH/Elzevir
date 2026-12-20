@@ -46,6 +46,30 @@ pub struct PrimaryCandidate {
     pub columns: Vec<usize>,
 }
 
+/// A reference with orphans in the review band (ADR 0022), listed for the
+/// operator and never written into the draft.
+#[derive(Serialize, Debug, Clone, PartialEq, Eq)]
+pub struct WithOrphans {
+    /// The reference as it would be declared.
+    pub member: usize,
+    /// Child positions, in comparison order.
+    pub columns: Vec<usize>,
+    /// One-based parent member.
+    pub parent: usize,
+    /// Parent positions, aligned with `columns`.
+    pub key: Vec<usize>,
+    /// Child rows whose value no parent holds.
+    pub orphans: u64,
+    /// Distinct child values no parent holds.
+    pub orphan_values: u64,
+    /// Child rows with a nonblank reference.
+    pub nonblank: u64,
+    /// Distinct nonblank child values.
+    pub distinct: u64,
+    /// First orphan row, counting the header as one.
+    pub first_orphan: Option<u64>,
+}
+
 /// A proposed draft and what the operator still chooses.
 #[derive(Serialize, Debug)]
 pub struct Proposal {
@@ -55,6 +79,8 @@ pub struct Proposal {
     pub primary_candidates: Vec<PrimaryCandidate>,
     /// Candidate pairs that did not become foreign keys.
     pub unwritten: Vec<Unwritten>,
+    /// References with orphans for the operator to confirm or leave out.
+    pub with_orphans: Vec<WithOrphans>,
 }
 
 impl Proposal {
@@ -88,8 +114,10 @@ impl Proposal {
 /// Proposes a draft for the members of one verified batch, in manifest
 /// order, from the inventories that key discovery wrote for them.
 ///
-/// Only `candidate` pairs are read: a pair that is ambiguous, incompatible
-/// or unmapped is evidence for the operator, never structure. `subject` is
+/// Only `candidate` pairs become structure: a pair that is ambiguous,
+/// incompatible or unmapped is evidence for the operator. A
+/// `candidate_with_orphans` pair is listed in `with_orphans` and never
+/// preselected (ADR 0022). `subject` is
 /// the one-based member whose rows describe the catalog.
 /// # Errors
 /// Refuses an inventory from another key discovery version, and any draft
@@ -106,6 +134,7 @@ pub fn propose(
     {
         return Err(RecipeError::Engine);
     }
+    let with_orphans = with_orphans(inventories);
     let candidates: Vec<&Pair> = inventories
         .iter()
         .flat_map(|inventory| &inventory.pairs)
@@ -187,5 +216,26 @@ pub fn propose(
         recipe,
         primary_candidates,
         unwritten,
+        with_orphans,
     })
+}
+
+/// The `candidate_with_orphans` pairs of every inventory, for the operator.
+fn with_orphans(inventories: &[Inventory]) -> Vec<WithOrphans> {
+    inventories
+        .iter()
+        .flat_map(|inventory| &inventory.pairs)
+        .filter(|pair| matches!(pair.assessment, Assessment::CandidateWithOrphans))
+        .map(|pair| WithOrphans {
+            member: pair.child.member,
+            columns: pair.child.components().collect(),
+            parent: pair.parent.member,
+            key: pair.parent.components().collect(),
+            orphans: pair.orphans,
+            orphan_values: pair.orphan_values,
+            nonblank: pair.child.rows.saturating_sub(pair.child.blank),
+            distinct: pair.child.distinct,
+            first_orphan: pair.first_orphan,
+        })
+        .collect()
 }

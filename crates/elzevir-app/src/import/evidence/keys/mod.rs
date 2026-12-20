@@ -43,6 +43,8 @@ pub struct Coverage {
     pub nulls: Nulls,
     /// The definition of the frequency weights, [`WEIGHTS`].
     pub weights: &'static str,
+    /// The definition of the orphan bands, [`ORPHANS`] (ADR 0022).
+    pub orphans: &'static str,
 }
 
 /// Version of the frequency weight definition: constants
@@ -53,6 +55,46 @@ pub const WEIGHTS: &str = "keys-1";
 pub const MIN_WEIGHT: u64 = 600;
 /// Most centibits one distinct value adds.
 pub const MAX_VALUE_WEIGHT: u64 = 2_000;
+
+/// Version of the orphan band definition (ADR 0022, option C): constants
+/// [`ORPHAN_REVIEW_PERCENT`], [`ORPHAN_REFUSED_PERCENT`] and
+/// [`ORPHAN_MIN_MATCHED`] and the rules in [`Pair::band`]. Any change to
+/// them is a new version.
+pub const ORPHANS: &str = "orphans-1";
+/// Highest orphan share, of rows and of distinct values, a pair may have
+/// and still be proposed for review.
+pub const ORPHAN_REVIEW_PERCENT: u64 = 5;
+/// Orphan share of the child's nonblank rows from which a pair is
+/// incompatible: one row in five without a parent.
+pub const ORPHAN_REFUSED_PERCENT: u64 = 20;
+/// Matched rows a pair with orphans needs before it can be proposed: below
+/// it a 5% share is two or three rows, which chance can give.
+pub const ORPHAN_MIN_MATCHED: u64 = 50;
+
+/// How far a pair's orphans go (ADR 0022). The review band needs both the
+/// row share and the distinct value share; the refused band reads the row
+/// share.
+#[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
+pub enum Band {
+    /// No orphan.
+    Clean,
+    /// Both shares at most [`ORPHAN_REVIEW_PERCENT`].
+    Review,
+    /// Outside the review band, with a row share below
+    /// [`ORPHAN_REFUSED_PERCENT`].
+    Wide,
+    /// A row share at [`ORPHAN_REFUSED_PERCENT`] or more.
+    Refused,
+}
+
+impl Band {
+    /// Whether a longer tuple may grow from, or be proposed over, a tuple
+    /// in this band.
+    #[must_use]
+    pub fn reviewable(self) -> bool {
+        matches!(self, Self::Clean | Self::Review)
+    }
+}
 
 /// One member that a budget left out of the comparison.
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize)]
@@ -127,6 +169,9 @@ pub enum Assessment {
     Ambiguous,
     /// Consistent many-to-one pattern for manual review.
     Candidate,
+    /// A candidate except for orphans within the review band (ADR 0022).
+    /// Never preselected and never a step of a path or a junction.
+    CandidateWithOrphans,
 }
 
 /// Child rows partition into blanks, unique matches, orphans and multiple matches.
@@ -140,6 +185,8 @@ pub struct Pair {
     pub matched: u64,
     /// Rows with no parent for their nonblank value.
     pub orphans: u64,
+    /// Distinct nonblank child values with no parent.
+    pub orphan_values: u64,
     /// Rows referencing multiple parents.
     pub multiple: u64,
     /// First matching logical row numbers (child, parent), counting headers as one.
@@ -157,6 +204,10 @@ pub struct Pair {
     pub competing: bool,
     /// Decision after considering the entire set.
     pub assessment: Assessment,
+    /// A shorter tuple inside this one is outside the review band, so its
+    /// orphans cannot make it a proposal (ADR 0022, composite keys).
+    #[serde(skip)]
+    pub shorter_outside_review: bool,
 }
 
 /// Value-free failures invalidate the entire comparison.
@@ -288,6 +339,7 @@ impl Pair {
             parent: parent.profile,
             matched: 0,
             orphans: 0,
+            orphan_values: 0,
             multiple: 0,
             first_match: None,
             first_orphan: None,
@@ -296,11 +348,13 @@ impl Pair {
             weight: None,
             competing: false,
             assessment: Assessment::Unmapped,
+            shorter_outside_review: false,
         };
         for (key, rows) in &child.values {
             match parent.values.get(key) {
                 None => {
                     pair.orphans += rows.count;
+                    pair.orphan_values += 1;
                     earliest(&mut pair.first_orphan, rows.first);
                 }
                 Some(target) if target.count == 1 => {
@@ -320,30 +374,76 @@ impl Pair {
         self.orphans == 0 && self.child.distinct > 0
     }
 
-    fn assess(&mut self, alternatives: usize) {
+    /// Covers the child up to orphans in the review band.
+    pub(super) fn covers_for_review(&self) -> bool {
+        self.child.distinct > 0 && self.band().reviewable()
+    }
+
+    /// The orphan band (ADR 0022): both shares within the review band, or
+    /// the row share against the refused band.
+    #[must_use]
+    pub fn band(&self) -> Band {
+        let nonblank = self.child.rows.saturating_sub(self.child.blank);
+        let rows = (self.orphans, nonblank);
+        let values = (self.orphan_values, self.child.distinct);
+        let at_most = |(part, whole): (u64, u64), percent: u64| {
+            u128::from(part) * 100 <= u128::from(whole) * u128::from(percent)
+        };
+        if self.orphans == 0 {
+            Band::Clean
+        } else if at_most(rows, ORPHAN_REVIEW_PERCENT) && at_most(values, ORPHAN_REVIEW_PERCENT) {
+            Band::Review
+        } else if u128::from(rows.0) * 100 < u128::from(rows.1) * u128::from(ORPHAN_REFUSED_PERCENT)
+        {
+            Band::Wide
+        } else {
+            Band::Refused
+        }
+    }
+
+    /// Could reach `candidate_with_orphans`: in the review band, with a
+    /// complete unique parent key. Such pairs compete with each other and
+    /// with clean covers (ADR 0022, competition).
+    fn rival_for_review(&self) -> bool {
+        self.covers() || (self.covers_for_review() && self.parent.distinct == self.parent.rows)
+    }
+
+    /// `clean` counts the child's covers without orphans, `rivals` those
+    /// that a pair in the review band competes with (ADR 0022, competition).
+    fn assess(&mut self, clean: usize, rivals: usize) {
         if self.matched + self.multiple == 0 {
             return;
         }
-        self.competing = self.covers() && alternatives > 1;
-        if self.orphans != 0 || self.parent.distinct != self.parent.rows {
+        let band = self.band();
+        self.competing = match band {
+            Band::Clean => self.covers() && clean > 1,
+            Band::Review => self.rival_for_review() && rivals > 1,
+            Band::Wide | Band::Refused => false,
+        };
+        if band == Band::Refused || self.parent.distinct != self.parent.rows {
             self.assessment = Assessment::Incompatible;
             return;
         }
-        let repeated = self.child.distinct < self.matched;
+        let matched_values = self.child.distinct.saturating_sub(self.orphan_values);
+        let repeated = matched_values < self.matched;
         self.cardinality = Some(if repeated {
             Cardinality::ManyToOne
         } else {
             Cardinality::OneToOne
         });
-        self.assessment = if self.competing
+        let weak = self.competing
             || !repeated
             || self.child.blank > 0
             || self.child.distinct < 3
-            || self.coincidental()
-        {
-            Assessment::Ambiguous
-        } else {
-            Assessment::Candidate
+            || self.coincidental();
+        self.assessment = match band {
+            Band::Clean if !weak => Assessment::Candidate,
+            Band::Review
+                if !weak && !self.shorter_outside_review && self.matched >= ORPHAN_MIN_MATCHED =>
+            {
+                Assessment::CandidateWithOrphans
+            }
+            _ => Assessment::Ambiguous,
         };
     }
 }
@@ -437,9 +537,10 @@ fn assess(pairs: &mut [Pair]) {
     // A late alternative can veto the first pair, even on a different table.
     pairs.sort_by_key(|p| p.child.positions());
     for group in pairs.chunk_by_mut(|a, b| a.child.positions() == b.child.positions()) {
-        let alternatives = group.iter().filter(|p| p.covers()).count();
+        let clean = group.iter().filter(|p| p.covers()).count();
+        let rivals = group.iter().filter(|p| p.rival_for_review()).count();
         for pair in group {
-            pair.assess(alternatives);
+            pair.assess(clean, rivals);
         }
     }
 }
