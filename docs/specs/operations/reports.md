@@ -926,6 +926,13 @@ are separate actions. Clearing the search restores the full palette.
 Underline the selected operator even after focus moves to the condition.
 Changing the selection must leave the buttons in place.
 
+**Find a column** narrows the available choices by label or field ID.
+Words match in any order, ignoring case and accents. Selected columns stay
+visible in their current order. In **By column**, search applies only to
+**Add measure** and also accepts operation names. Enter focuses the first
+available match. Escape clears the search. Searching leaves the definition,
+undo history and preview unchanged.
+
 For inventory and bibliographic sources, choose **Preview output** in the
 column controls. Rows remain the default for existing definitions. The two
 count options apply the same operation separately to each selected field
