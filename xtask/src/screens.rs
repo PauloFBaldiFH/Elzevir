@@ -101,6 +101,17 @@ pub(crate) struct Key {
     pub(crate) access: String,
 }
 
+/// A key of one screen, which the keyboard help lists only on that screen, under the
+/// header's keys: the catalog's arrows and letters (interface §13), the zoom (§24.1). It is
+/// any key but the header's own: never `/` or `?`, and `Alt` only with a reserved letter
+/// that no header key takes, so one key keeps one meaning (interaction patterns §2).
+pub(crate) struct ScreenKey {
+    pub(crate) screen: String,
+    pub(crate) keys: String,
+    pub(crate) label: String,
+    pub(crate) access: String,
+}
+
 /// The whole registry.
 pub(crate) struct Registry {
     pub(crate) screens: Vec<Screen>,
@@ -110,6 +121,7 @@ pub(crate) struct Registry {
     pub(crate) modules: Vec<Entry>,
     pub(crate) tools: Vec<Entry>,
     pub(crate) keys: Vec<Key>,
+    pub(crate) screen_keys: Vec<ScreenKey>,
 }
 
 impl Registry {
@@ -131,6 +143,7 @@ impl Registry {
             .chain(self.entries().map(|(_, entry)| entry.label.as_str()))
             .chain(self.scopes.iter().map(|scope| scope.hint.as_str()))
             .chain(self.keys.iter().map(|key| key.label.as_str()))
+            .chain(self.screen_keys.iter().map(|key| key.label.as_str()))
             .collect()
     }
 }
@@ -330,6 +343,38 @@ fn key(value: &Value, index: usize) -> Result<Key, String> {
     })
 }
 
+/// A key of one screen, checked against the screens and the header's keys.
+fn screen_key(value: &Value, index: usize, screens: &[Screen], header: &[Key]) -> Result<ScreenKey, String> {
+    let at = format!("screen_keys[{index}]");
+    let screen = text(value, "screen", &at)?;
+    if !screens.iter().any(|declared| declared.route == screen) {
+        return Err(format!("{JSON}: {at}: no screen has the route {screen:?}"));
+    }
+    let keys = text(value, "keys", &at)?;
+    let alt_letter = keys.strip_prefix("Alt+").and_then(|letter| {
+        let mut letters = letter.chars();
+        match (letters.next(), letters.next()) {
+            (Some(letter), None) if letter.is_ascii_alphabetic() => Some(letter),
+            _ => None,
+        }
+    });
+    let header_key = keys == "/"
+        || keys == "?"
+        || header.iter().any(|key| key.keys == keys)
+        || alt_letter.is_some_and(|letter| !RESERVED_SHORTCUTS.contains(&letter.to_ascii_lowercase()));
+    if header_key {
+        return Err(format!(
+            "{JSON}: {at}: {keys:?} belongs to the header, or to a scope, on every screen"
+        ));
+    }
+    Ok(ScreenKey {
+        screen: screen.to_owned(),
+        keys: keys.to_owned(),
+        label: text(value, "label", &at)?.to_owned(),
+        access: access_path(value, &at)?,
+    })
+}
+
 /// Reads and validates the registry: every field present and of a known value, no route or
 /// scope twice, no shortcut twice or reserved, every list entry on a declared screen.
 pub(crate) fn read(json: &Value) -> Result<Registry, String> {
@@ -398,6 +443,23 @@ pub(crate) fn read(json: &Value) -> Result<Registry, String> {
             return Err(format!("{JSON}: two header keys take {}", key.keys));
         }
     }
+    let screen_keys = json
+        .get("screen_keys")
+        .and_then(Value::as_array)
+        .map_or_else(Vec::new, Clone::clone)
+        .iter()
+        .enumerate()
+        .map(|(index, value)| screen_key(value, index, &screens, &keys))
+        .collect::<Result<Vec<_>, _>>()?;
+    let mut taken = BTreeSet::new();
+    for key in &screen_keys {
+        if !taken.insert((key.screen.as_str(), key.keys.as_str())) {
+            return Err(format!(
+                "{JSON}: two keys of {} take {}",
+                key.screen, key.keys
+            ));
+        }
+    }
     let list = |name: &str| {
         array(json, name)?
             .iter()
@@ -413,6 +475,7 @@ pub(crate) fn read(json: &Value) -> Result<Registry, String> {
         screens,
         scopes,
         keys,
+        screen_keys,
     })
 }
 
@@ -428,7 +491,7 @@ pub(crate) fn generate(registry: &Registry, header: &str) -> Result<Vec<(String,
     write!(
         out,
         "//! The registry of staff screens (interface §22, item 5), from `{JSON}`.\n\n\
-         use crate::screens::{{KeyEntry, LinkEntry, ScopeEntry, Screen}};\n\n\
+         use crate::screens::{{KeyEntry, LinkEntry, ScopeEntry, Screen, ScreenKeyEntry}};\n\n\
          /// Every declared staff screen, in registry order.\n\
          pub(crate) static SCREENS: [Screen; {}] = [\n",
         registry.screens.len()
@@ -509,6 +572,7 @@ pub(crate) fn generate(registry: &Registry, header: &str) -> Result<Vec<(String,
         out.push_str("];\n");
     }
     write_keys(&mut out, &registry.keys).map_err(error)?;
+    write_screen_keys(&mut out, &registry.screen_keys).map_err(error)?;
     Ok(vec![
         ("mod.rs".to_owned(), index),
         ("staff_screens.rs".to_owned(), out),
@@ -528,6 +592,25 @@ fn write_keys(out: &mut String, keys: &[Key]) -> std::fmt::Result {
             out,
             "    KeyEntry {{ keys: {:?}, label_key: {:?}, allowed: crate::{} }},",
             key.keys, key.label, key.access
+        )?;
+    }
+    out.push_str("];\n");
+    Ok(())
+}
+
+/// Writes `SCREEN_KEYS`, the keys of single screens, for the keyboard help.
+fn write_screen_keys(out: &mut String, keys: &[ScreenKey]) -> std::fmt::Result {
+    write!(
+        out,
+        "\n/// The keys of single screens, for the keyboard help of each (§13, §22 item 6).\n\
+         pub(crate) const SCREEN_KEYS: [ScreenKeyEntry; {}] = [\n",
+        keys.len()
+    )?;
+    for key in keys {
+        writeln!(
+            out,
+            "    ScreenKeyEntry {{ screen: {:?}, keys: {:?}, label_key: {:?}, allowed: crate::{} }},",
+            key.screen, key.keys, key.label, key.access
         )?;
     }
     out.push_str("];\n");
@@ -606,6 +689,37 @@ mod tests {
             assert!(with(&refused).is_err(), "{refused}");
         }
         assert!(with(r#"{ "keys": "/", "label": "", "access": "staff_bar::any_staff" }"#).is_err());
+    }
+
+    #[test]
+    fn a_screen_key_belongs_to_a_declared_screen_and_never_to_the_header() {
+        let with = |keys: &str| {
+            let json = format!(
+                r#"{{ "screens": [{{ "route": "/equipe/a", "hub": "catalog", "kind": "worklist", "access": "staff_bar::any_staff", "name": "a" }}],
+                     "scopes": [], "new": [], "modules": [], "tools": [],
+                     "keys": [{{ "keys": "Alt+K", "label": "l", "access": "staff_bar::any_staff" }}],
+                     "screen_keys": [{keys}] }}"#
+            );
+            read(&serde_json::from_str(&json).unwrap()).map(|registry| registry.screen_keys.len())
+        };
+        let key = |screen: &str, keys: &str| {
+            format!(
+                r#"{{ "screen": "{screen}", "keys": "{keys}", "label": "l", "access": "staff_bar::any_staff" }}"#
+            )
+        };
+        let a = |keys: &str| key("/equipe/a", keys);
+        assert_eq!(with(&[a("M"), a("F2 / E"), a("Alt+Z"), a("Ctrl+D")].join(",")), Ok(4));
+        // Another screen, the header's own keys, a scope's letter, or the same key twice.
+        for refused in [
+            key("/equipe/b", "M"),
+            a("/"),
+            a("?"),
+            a("Alt+K"),
+            a("Alt+U"),
+            [a("M"), a("M")].join(","),
+        ] {
+            assert!(with(&refused).is_err(), "{refused}");
+        }
     }
 
     #[test]

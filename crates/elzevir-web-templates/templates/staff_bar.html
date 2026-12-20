@@ -59,6 +59,8 @@
       <form method="dialog"><button class="tool-btn" type="submit">{{ t.get("bar-close") }}</button></form>
     </div>
     <dl class="keys-list">{% for key in keys %}<div><dt><kbd>{{ key.keys }}</kbd></dt><dd>{{ t.get(key.label_key) }}</dd></div>{% endfor %}</dl>
+    {% if !screen_keys.is_empty() %}<h3 class="keys-screen">{{ t.get("keys-screen") }}</h3>
+    <dl class="keys-list keys-list-screen">{% for key in screen_keys %}<div><dt><kbd>{{ key.keys }}</kbd></dt><dd>{{ t.get(key.label_key) }}</dd></div>{% endfor %}</dl>{% endif %}
   </dialog>
   <template id="guided-search">
     <form class="guided-search" method="post" action="/equipe/ia/pesquisa" autocomplete="off" data-unsupported="{{ t.get("guided-unsupported") }}"

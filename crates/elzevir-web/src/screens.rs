@@ -55,3 +55,13 @@ pub(crate) struct KeyEntry {
     pub(crate) label_key: &'static str,
     pub(crate) allowed: Allowed,
 }
+
+/// One key of a single screen, for that screen's keyboard help (§13, §22 item 6).
+pub(crate) struct ScreenKeyEntry {
+    /// The screen's route, as the registry declares it.
+    pub(crate) screen: &'static str,
+    /// The keys as the help writes them, such as `G, then A H W I X`.
+    pub(crate) keys: &'static str,
+    pub(crate) label_key: &'static str,
+    pub(crate) allowed: Allowed,
+}
