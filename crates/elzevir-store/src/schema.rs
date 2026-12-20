@@ -1020,6 +1020,12 @@ const MIGRATIONS: &[&str] = &[
     // what their JSON names (docs/specs/catalog/history.md, section 4); data only, filled
     // by `audit_entities::backfill`.
     "SELECT 1;",
+    // 217: named templates share the parent catalog settings revision.
+    "CREATE TABLE IF NOT EXISTS call_number_profiles (
+         name TEXT PRIMARY KEY CHECK(length(name) BETWEEN 1 AND 64),
+         profile TEXT NOT NULL CHECK(json_valid(profile)),
+         row_version INTEGER NOT NULL
+     ) STRICT;",
 ];
 
 /// The migration that creates `match_keys`.

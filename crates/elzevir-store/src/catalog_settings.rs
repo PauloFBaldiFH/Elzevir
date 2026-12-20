@@ -39,6 +39,50 @@ pub(crate) fn apply(
                 )));
             }
         }
+        CatalogSettingsCommand::Profile {
+            name,
+            profile,
+            row_version,
+        } => {
+            let invalid = || {
+                CommandFailed::Rejected(WriteRefusal::CatalogSettings(
+                    CatalogSettingsRefusal::InvalidProfile,
+                ))
+            };
+            if name.trim().is_empty()
+                || name.trim() != name
+                || name.chars().count() > 64
+                || name.chars().any(char::is_control)
+            {
+                return Err(invalid());
+            }
+            let changed=connection.execute("UPDATE catalog_settings SET row_version=row_version+1 WHERE id=1 AND row_version=?1",[row_version]).map_err(StoreError::from)?;
+            if changed == 0 {
+                return Err(CommandFailed::Rejected(WriteRefusal::CatalogSettings(
+                    CatalogSettingsRefusal::Stale,
+                )));
+            }
+            if let Some(profile) = profile {
+                if !profile.valid() {
+                    return Err(invalid());
+                }
+                let encoded = serde_json::to_string(profile).map_err(StoreError::from)?;
+                let saved=connection.execute("INSERT INTO call_number_profiles(name,profile,row_version)
+                    SELECT ?1,?2,1 WHERE (SELECT count(*) FROM call_number_profiles)<32
+                    OR EXISTS(SELECT 1 FROM call_number_profiles WHERE name=?1)
+                    ON CONFLICT(name) DO UPDATE SET profile=excluded.profile,row_version=row_version+1",
+                    params![name,encoded]).map_err(StoreError::from)?;
+                if saved == 0 {
+                    return Err(invalid());
+                }
+            } else if connection
+                .execute("DELETE FROM call_number_profiles WHERE name=?1", [name])
+                .map_err(StoreError::from)?
+                == 0
+            {
+                return Err(invalid());
+            }
+        }
         CatalogSettingsCommand::MigrateKoha { auto_barcode } => {
             connection
                 .execute(
@@ -57,6 +101,28 @@ fn unavailable(error: &rusqlite::Error) -> CatalogSettingsError {
 }
 
 impl CatalogSettingsStore for ElzevirStore {
+    fn profiles(
+        &self,
+    ) -> Result<
+        std::collections::BTreeMap<String, elzevir_app::call_number::Profile>,
+        CatalogSettingsError,
+    > {
+        self.readers()
+            .read(|c| {
+                let mut query = c.prepare("SELECT name,profile FROM call_number_profiles")?;
+                query
+                    .query_map([], |row| {
+                        let json: String = row.get(1)?;
+                        let profile = serde_json::from_str(&json).map_err(|e| {
+                            rusqlite::Error::FromSqlConversionFailure(1, Type::Text, Box::new(e))
+                        })?;
+                        Ok((row.get(0)?, profile))
+                    })?
+                    .collect()
+            })
+            .map_err(|e| unavailable(&e))
+    }
+
     fn catalog_settings(&self) -> Result<CatalogSettings, CatalogSettingsError> {
         self.readers()
             .read(|c| {
