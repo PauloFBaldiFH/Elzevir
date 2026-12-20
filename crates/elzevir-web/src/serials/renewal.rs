@@ -193,6 +193,12 @@ const fn stored_field(refusal: SubscriptionRefusal) -> &'static str {
     }
 }
 
+/// Whether the operator may renew subscriptions, as `opened` checks it.
+pub(crate) fn renews(state: &AppState, session: &ActiveSession) -> bool {
+    super::subscriptions::sees_subscriptions(state, session)
+        && session.identity.can(Permission::RenewSubscriptions)
+}
+
 /// The signed-in staff member who may renew, with the subscription read, or the answer
 /// that ends the request (items 14 and 16).
 async fn opened(

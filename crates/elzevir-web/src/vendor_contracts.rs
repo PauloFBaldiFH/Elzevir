@@ -40,6 +40,12 @@ fn changes_contracts(session: &ActiveSession) -> bool {
     session.identity.can(Permission::Contracts)
 }
 
+/// Whether the operator sees a vendor's contracts, as `open` checks it (item 23).
+pub(crate) fn sees_contracts(state: &AppState, session: &ActiveSession) -> bool {
+    state.vendors.is_some()
+        && (session.identity.can(Permission::Vendors) || changes_contracts(session))
+}
+
 /// The signed-in operator who sees contracts, with the vendors or the contracts
 /// permission, and the store; or the answer that ends the request (item 23).
 fn open(
