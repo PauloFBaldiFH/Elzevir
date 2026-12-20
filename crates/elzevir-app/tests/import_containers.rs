@@ -269,3 +269,14 @@ fn author_preview_preserves_sheet_positions_and_refuses_cached_formulas() {
         Some(("formula", 0))
     );
 }
+
+#[test]
+fn author_preview_limits_apply_to_sparse_sheet_coordinates() {
+    use elzevir_app::call_number::preview::{Mapping, check};
+    let mapping: Mapping = serde_json::from_str(r#"{"sheet":1,"encoding":"utf8"}"#).unwrap();
+    for address in ["A100001", "BM1"] {
+        let bytes = xlsx(format!(r#"<worksheet><sheetData><row><c r="{address}"><v>1</v></c></row></sheetData></worksheet>"#).as_bytes());
+        assert_eq!(check(&bytes, &mapping, None).err(), Some(("limit", 0)));
+    }
+    assert_eq!(check(b"plain", &mapping, None).err(), Some(("workbook", 0)));
+}

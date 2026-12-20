@@ -47,6 +47,46 @@ struct Check {
 }
 
 impl Check {
+    fn workbook(
+        &mut self,
+        bytes: &[u8],
+        position: usize,
+        columns: (usize, usize, usize),
+        header: bool,
+        start: Instant,
+    ) -> Result<(), (&'static str, u64)> {
+        let (h, n, second) = columns;
+        let limit = ("limit", 0);
+        use crate::import::containers::{self, Error};
+        let problem = |e| match e {
+            Error::Limit(_) => limit,
+            Error::Selection => ("sheet", 0),
+            Error::Cell { row, .. } => ("workbook", row),
+            _ => ("workbook", 0),
+        };
+        if containers::has_formulas(bytes, start).map_err(problem)? {
+            return Err(("formula", 0));
+        }
+        let sheet = containers::preview_sheet(bytes, position, n, start).map_err(problem)?;
+        self.report.sheet = Some(sheet.name);
+        self.report.sheets = sheet.count;
+        for (i, row) in sheet.rows.into_iter().enumerate() {
+            if start.elapsed().as_secs() >= 10 {
+                return Err(limit);
+            }
+            if (i == 0 && header) || row.cells.iter().all(String::is_empty) {
+                continue;
+            }
+            let line = usize::try_from(row.number).map_err(|_| limit)?;
+            if sheet.numeric.contains(&row.number) {
+                self.report.numeric += 1;
+                self.issue(line, "numeric", 0);
+            }
+            self.mapped(line, &row.cells, h, n, second);
+        }
+        Ok(())
+    }
+
     fn mapped(&mut self, line: usize, cells: &[String], h: usize, n: usize, second: usize) {
         let cell = |col: usize| cells.get(col - 1).map_or("", |s| s.trim());
         let left = cell(h);
@@ -185,33 +225,13 @@ pub fn check(
                 check.mapped(line, &row.cells, h, n, second);
             }
         } else if let Some(position) = map.sheet {
-            use crate::import::containers::{self, Error};
-            let problem = |e| match e {
-                Error::Limit(_) => limit,
-                Error::Selection => ("sheet", 0),
-                Error::Cell { row, .. } => ("workbook", row),
-                _ => ("workbook", 0),
-            };
-            if containers::has_formulas(bytes, start).map_err(problem)? {
-                return Err(("formula", 0));
-            }
-            let sheet = containers::preview_sheet(bytes, position, n, start).map_err(problem)?;
-            check.report.sheet = Some(sheet.name);
-            check.report.sheets = sheet.count;
-            for (i, row) in sheet.rows.into_iter().enumerate() {
-                if start.elapsed().as_secs() >= 10 {
-                    return Err(limit);
-                }
-                if (i == 0 && map.header == Some(true)) || row.cells.iter().all(String::is_empty) {
-                    continue;
-                }
-                let line = usize::try_from(row.number).map_err(|_| limit)?;
-                if sheet.numeric.contains(&row.number) {
-                    check.report.numeric += 1;
-                    check.issue(line, "numeric", 0);
-                }
-                check.mapped(line, &row.cells, h, n, second);
-            }
+            check.workbook(
+                bytes,
+                position,
+                (h, n, second),
+                map.header == Some(true),
+                start,
+            )?;
         }
     } else {
         let latin: String;

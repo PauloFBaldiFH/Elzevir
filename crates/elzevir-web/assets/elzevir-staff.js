@@ -1143,19 +1143,32 @@ document.addEventListener("submit", async (event) => {
     results.querySelector("tbody").replaceChildren();
     results.querySelector("ul").replaceChildren();
   }
+  function setFormat(panel, format) {
+    const fields = panel.querySelector("fieldset");
+    fields.hidden = fields.disabled = !format;
+    const sheet = panel.querySelector("[name=sheet]");
+    sheet.closest("label").hidden = sheet.disabled = format !== "xlsx";
+    panel.querySelector("[name=encoding]").closest("label").hidden = format === "xlsx";
+  }
   document.addEventListener("input", event => {
     const panel = event.target.closest("#table-preview");
     if (!panel) return;
     clear(panel);
-    const fields = panel.querySelector("fieldset");
-    fields.hidden = fields.disabled = !panel.querySelector("[name=delimiter]").value;
+    const format = panel.querySelector("[name=delimiter]");
+    if (event.target.type === "file") {
+      const filename = event.target.files[0]?.name.toLowerCase() ?? "";
+      if (filename.endsWith(".xlsx")) format.value = "xlsx";
+      else if (format.value === "xlsx") {
+        format.value = filename.endsWith(".txt") ? "" : filename.endsWith(".tsv") ? "tab" : "comma";
+      }
+    }
+    setFormat(panel, format.value);
   });
   document.addEventListener("reset", event => {
     const panel = event.target.closest("#table-preview");
     if (!panel) return;
     clear(panel);
-    const fields = panel.querySelector("fieldset");
-    fields.hidden = fields.disabled = false;
+    setFormat(panel, "comma");
   });
   document.addEventListener("submit", async event => {
     const form = event.target;
@@ -1171,6 +1184,10 @@ document.addEventListener("submit", async (event) => {
       return;
     }
     const query = new URLSearchParams(new FormData(form));
+    if (query.has("sheet")) {
+      query.delete("delimiter");
+      query.set("encoding", "utf8");
+    }
     if (!query.get("delimiter")) query.delete("delimiter");
     if (!query.get("paired")) query.delete("paired");
     if (query.get("section") === "@") query.delete("section");
@@ -1187,13 +1204,16 @@ document.addEventListener("submit", async (event) => {
       if (!response.ok) {
         const [code, row] = data ?? [response.status === 429 ? "busy" : "error"];
         status.textContent = msg(code) + (row ? " " + row : "");
+        status.focus();
         return;
       }
       const results = panel.querySelector(".inspection-results");
       const counts = ["accepted", "rejected", "repeated", "conflicts"];
       if (query.has("section")) counts.push("added", "changed", "removed");
-      results.querySelector("[data-counts]").textContent =
-        counts.map(key => msg(key) + " " + data[key]).join(" · ");
+      const summary = counts.map(key => msg(key) + " " + data[key]);
+      if (data.sheet) summary.unshift(msg("sheet-name") + " " + query.get("sheet") + "/" + data.sheets + " — " + data.sheet);
+      if (data.numeric) summary.push(msg("numeric") + " (" + data.numeric + ")");
+      results.querySelector("[data-counts]").textContent = summary.join(" · ");
       const body = results.querySelector("tbody");
       for (const entry of data.sample) {
         const row = body.insertRow();
