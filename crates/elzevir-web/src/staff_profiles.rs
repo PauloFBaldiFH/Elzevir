@@ -34,7 +34,7 @@ pub(crate) struct ProfilesParams {
 }
 
 /// The session and the profiles, for who may manage staff accounts.
-fn open(
+pub(crate) fn open(
     state: &AppState,
     headers: &HeaderMap,
 ) -> Result<(ActiveSession, Arc<dyn StaffProfiles>), Box<Response>> {

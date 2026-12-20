@@ -159,8 +159,10 @@ pub(crate) async fn open_loans(
         return StatusCode::SERVICE_UNAVAILABLE.into_response();
     };
     let next = next_page(&mut loans, |row| row.id);
+    let scope = scope(&state, operator).await;
     let page = elzevir_web_templates::OpenLoans {
         t: &state.inner.i18n,
+        scope,
         due_before: cursor
             .due_before
             .unwrap_or_else(|| today(&state))
@@ -188,6 +190,30 @@ async fn circulation_access(
         .clone()
         .ok_or_else(|| Box::new(StatusCode::NOT_FOUND.into_response()))?;
     Ok((account.id, reader))
+}
+
+/// The sentence that names the account's report branches, or says it has none and who
+/// grants them (reports.md, "Report branches"); empty when they cannot be read, since the
+/// rows below already follow the grants.
+async fn scope(state: &AppState, operator: elzevir_app::staff::StaffId) -> String {
+    let Some(profiles) = state.staff_profiles.clone() else {
+        return String::new();
+    };
+    let read = tokio::task::spawn_blocking(move || profiles.report_branches(operator)).await;
+    let Ok(Ok(Some((_, branches)))) = read else {
+        return String::new();
+    };
+    let names: Vec<String> = branches
+        .into_iter()
+        .filter(|branch| branch.granted)
+        .map(|branch| branch.name)
+        .collect();
+    let t = &state.inner.i18n;
+    if names.is_empty() {
+        t.get("reports-branches-none")
+    } else {
+        t.get_with("reports-branches-yours", "branches", &names.join(", "))
+    }
 }
 
 fn next_page<T>(rows: &mut Vec<T>, id: impl FnOnce(&T) -> i64) -> Option<i64> {
@@ -221,8 +247,10 @@ pub(crate) async fn daily_returns(
         return StatusCode::SERVICE_UNAVAILABLE.into_response();
     };
     let next = next_page(&mut rows, |row| row.id);
+    let scope = scope(&state, operator).await;
     let page = elzevir_web_templates::DailyReturns {
         t: &state.inner.i18n,
+        scope,
         day: day.to_string(),
         next,
         rows: rows

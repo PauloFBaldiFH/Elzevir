@@ -6,7 +6,7 @@
 use crate::screens::{LinkEntry, ScopeEntry, Screen};
 
 /// Every declared staff screen, in registry order.
-pub(crate) static SCREENS: [Screen; 170] = [
+pub(crate) static SCREENS: [Screen; 175] = [
     Screen {
         route: "/equipe/circulacao/devolucao",
         name_key: "bar-scope-checkin",
@@ -116,6 +116,26 @@ pub(crate) static SCREENS: [Screen; 170] = [
         route: "/equipe/admin/cadastros/politicas/{id}/historico",
         name_key: "history-heading",
         allowed: crate::staff_bar::catalogues,
+    },
+    Screen {
+        route: "/equipe/leitores/categorias/{id}/historico",
+        name_key: "history-heading",
+        allowed: crate::staff_bar::manages_patrons,
+    },
+    Screen {
+        route: "/equipe/admin/regras/historico",
+        name_key: "history-heading",
+        allowed: crate::staff_bar::administers,
+    },
+    Screen {
+        route: "/equipe/admin/catalogo/historico",
+        name_key: "history-heading",
+        allowed: crate::catalog_settings::offered,
+    },
+    Screen {
+        route: "/equipe/admin/aparencia/historico",
+        name_key: "history-heading",
+        allowed: crate::staff_bar::sets_appearance,
     },
     Screen {
         route: "/equipe/importar/leitores",
@@ -800,6 +820,11 @@ pub(crate) static SCREENS: [Screen; 170] = [
     Screen {
         route: "/equipe/admin/perfis",
         name_key: "tool-staff-profiles",
+        allowed: crate::staff_bar::manages_staff,
+    },
+    Screen {
+        route: "/equipe/admin/perfis/contas/{id}",
+        name_key: "staff-account-title",
         allowed: crate::staff_bar::manages_staff,
     },
     Screen {
