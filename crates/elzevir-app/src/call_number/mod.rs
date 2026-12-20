@@ -11,7 +11,7 @@ pub use filing::{Adjustment, Corporate, Personal};
 mod profile;
 mod scope;
 mod shelf;
-pub use profile::{Frequency, Issue, Mark, Method, Prepared, Profile};
+pub use profile::{Frequency, Issue, Mark, Method, Prepared, Profile, TableDigits};
 pub use scope::{Scope, automatic_profile};
 pub use shelf::{ShelfArea, ShelfKind, ShelfMatch, ShelfProbe};
 
@@ -141,6 +141,43 @@ mod tests {
             profile.prepare(&book, Some(&tables), ""),
             Err(Issue::Table)
         ));
+    }
+
+    #[test]
+    fn pha_shortens_only_the_matched_number() {
+        let book = record(
+            vec![agent(AgentKind::Person, "Assis, Machado de", true)],
+            Some("2. ed."),
+        );
+        let run = |digits, method, rows| {
+            let p = Profile {
+                digits,
+                method,
+                ..Profile::default()
+            };
+            let t = AuthorTable::parse(rows).unwrap().0;
+            p.prepare(&book, Some(&t), "")?.compose("02", "", "")
+        };
+        for (digits, row, expected) in [
+            (TableDigits::PhaThree, "Assi 848", "A848d"),
+            (TableDigits::PhaTwo, "Assi 848", "A84d"),
+            (TableDigits::PhaTwo, "Assi 007", "A00d"),
+            (TableDigits::PhaTwo, "Assi 72", "A72d"),
+            (TableDigits::PhaTwo, "Assi 7", "A7d"),
+            (TableDigits::Original, "Assi 1234", "A1234d"),
+        ] {
+            assert_eq!(
+                run(digits, Method::Table, row).unwrap(),
+                format!("869.3 {expected} 2. ed. ex. 02")
+            );
+        }
+        assert_eq!(
+            run(TableDigits::PhaTwo, Method::Title, "Do 729").unwrap(),
+            "869.3 D72 2. ed. ex. 02"
+        );
+        for digits in [TableDigits::PhaThree, TableDigits::PhaTwo] {
+            assert_eq!(run(digits, Method::Table, "Assi 1234"), Err(Issue::Digits));
+        }
     }
 
     #[test]

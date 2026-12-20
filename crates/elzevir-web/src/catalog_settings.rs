@@ -350,7 +350,7 @@ pub(crate) async fn save(
 }
 
 fn profile_form(name: &str, p: &Profile) -> ProfileForm {
-    use elzevir_app::call_number::{Corporate, Personal, ShelfArea};
+    use elzevir_app::call_number::{Corporate, Personal, ShelfArea, TableDigits};
     let frequency = |f| match f {
         Frequency::All => "all",
         Frequency::Later => "later",
@@ -359,6 +359,11 @@ fn profile_form(name: &str, p: &Profile) -> ProfileForm {
     ProfileForm {
         name: name.into(),
         scheme: p.scheme.clone(),
+        digits: match p.digits {
+            TableDigits::Original => "original",
+            TableDigits::PhaThree => "pha_three",
+            TableDigits::PhaTwo => "pha_two",
+        },
         personal: match p.personal {
             Personal::Recorded => "recorded",
             Personal::Base => "base",
