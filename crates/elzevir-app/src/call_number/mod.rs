@@ -7,6 +7,7 @@ use elzevir_domain::catalog::AgentKind;
 
 use crate::catalog::NewRecord;
 mod filing;
+pub mod preview;
 pub use filing::{Adjustment, Corporate, Personal};
 mod profile;
 mod scope;

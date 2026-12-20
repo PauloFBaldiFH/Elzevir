@@ -1129,3 +1129,94 @@ document.addEventListener("submit", async (event) => {
     panel.removeAttribute("aria-busy");
   }
 });
+
+// A proposed author table stays separate from the installed snapshot and profile drafts.
+(() => {
+  const checks = new WeakMap();
+  function clear(panel) {
+    checks.get(panel)?.abort();
+    checks.delete(panel);
+    panel.querySelector("[role=status]").textContent = "";
+    const results = panel.querySelector(".inspection-results");
+    results.hidden = true;
+    results.querySelector("button").onclick = null;
+    results.querySelector("tbody").replaceChildren();
+    results.querySelector("ul").replaceChildren();
+  }
+  document.addEventListener("input", event => {
+    const panel = event.target.closest("#table-preview");
+    if (!panel) return;
+    clear(panel);
+    const fields = panel.querySelector("fieldset");
+    fields.hidden = fields.disabled = !panel.querySelector("[name=delimiter]").value;
+  });
+  document.addEventListener("reset", event => {
+    const panel = event.target.closest("#table-preview");
+    if (!panel) return;
+    clear(panel);
+    const fields = panel.querySelector("fieldset");
+    fields.hidden = fields.disabled = false;
+  });
+  document.addEventListener("submit", async event => {
+    const form = event.target;
+    const panel = form.closest("#table-preview");
+    if (!panel) return;
+    event.preventDefault();
+    clear(panel);
+    const msg = code => panel.querySelector('[data-code="' + code + '"]').textContent;
+    const status = panel.querySelector("[role=status]");
+    const file = form.querySelector("[type=file]").files[0];
+    if (!file || file.size > 8388608) {
+      status.textContent = msg("limit");
+      return;
+    }
+    const query = new URLSearchParams(new FormData(form));
+    if (!query.get("delimiter")) query.delete("delimiter");
+    if (!query.get("paired")) query.delete("paired");
+    if (query.get("section") === "@") query.delete("section");
+    const controller = new AbortController();
+    checks.set(panel, controller);
+    status.textContent = msg("reading");
+    try {
+      const response = await fetch(form.action + "?" + query, {
+        method: "POST", body: file, signal: controller.signal, redirect: "error",
+        headers: { "X-CSRF-Token": form.dataset.token, "Content-Type": "application/octet-stream" }
+      });
+      const data = response.ok || response.status === 422 ? await response.json() : null;
+      if (controller.signal.aborted) return;
+      if (!response.ok) {
+        const [code, row] = data ?? [response.status === 429 ? "busy" : "error"];
+        status.textContent = msg(code) + (row ? " " + row : "");
+        return;
+      }
+      const results = panel.querySelector(".inspection-results");
+      const counts = ["accepted", "rejected", "repeated", "conflicts"];
+      if (query.has("section")) counts.push("added", "changed", "removed");
+      results.querySelector("[data-counts]").textContent =
+        counts.map(key => msg(key) + " " + data[key]).join(" · ");
+      const body = results.querySelector("tbody");
+      for (const entry of data.sample) {
+        const row = body.insertRow();
+        for (const cell of entry) row.insertCell().textContent = cell;
+      }
+      for (const [line, kind, first] of data.issues.slice(0, 20)) {
+        const li = document.createElement("li");
+        li.textContent = line + " — " + msg(kind) + (first ? " (" + msg("first") + " " + first + ")" : "");
+        results.querySelector("ul").append(li);
+      }
+      results.querySelector("button").onclick = () => {
+        const report = { mapping: Object.fromEntries(query), ...data };
+        const link = document.createElement("a");
+        link.href = URL.createObjectURL(new Blob([JSON.stringify(report, null, 2)], { type: "application/json" }));
+        link.download = "author-table-preview.json";
+        link.click();
+        setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+      };
+      results.hidden = false;
+      status.textContent = msg(data.accepted ? "ready" : "empty");
+      status.focus();
+    } catch {
+      if (!controller.signal.aborted) status.textContent = msg("error");
+    }
+  });
+})();

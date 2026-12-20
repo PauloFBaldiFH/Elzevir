@@ -1509,6 +1509,10 @@ fn appearance_routes() -> Router<AppState> {
             post(catalog_settings::profile),
         )
         .route(
+            "/equipe/admin/catalogo/tabela/previa",
+            post(catalog_settings::preview_table),
+        )
+        .route(
             "/equipe/admin/aparencia",
             get(appearance::form).post(appearance::save),
         )
