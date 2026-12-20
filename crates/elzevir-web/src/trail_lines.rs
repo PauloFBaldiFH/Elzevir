@@ -1,0 +1,173 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//! The lines of a History in the words of the screen (docs/specs/catalog/history.md,
+//! sections 5 and 6), shared by the History pages of each entity.
+
+use std::collections::BTreeMap;
+
+use elzevir_app::item_status::StatusName;
+use elzevir_app::trail::{PartChange, PatronPart, TrailEntry, What};
+use elzevir_web_templates::{I18n, TrailChange, TrailLine};
+
+/// What a History page needs to put its lines in words.
+pub(crate) struct Words<'a> {
+    t: &'a I18n,
+    /// The entity's own sentences, tried before the common ones: `trail-item-` and the
+    /// kind, for an Item's History.
+    own: Option<&'static str>,
+    /// The patrons a line may name, by id; any other is "a patron".
+    patrons: BTreeMap<i64, String>,
+    /// The library's names of the status numbers.
+    statuses: Vec<StatusName>,
+}
+
+impl<'a> Words<'a> {
+    /// The common sentences, naming no patron.
+    pub(crate) fn plain(t: &'a I18n) -> Self {
+        Self {
+            t,
+            own: None,
+            patrons: BTreeMap::new(),
+            statuses: Vec::new(),
+        }
+    }
+
+    /// An entity's own sentences first, the patrons a line may name and the status names.
+    pub(crate) fn of(
+        t: &'a I18n,
+        own: &'static str,
+        patrons: BTreeMap<i64, String>,
+        statuses: Vec<StatusName>,
+    ) -> Self {
+        Self {
+            t,
+            own: Some(own),
+            patrons,
+            statuses,
+        }
+    }
+
+    /// The line of a logged command.
+    pub(crate) fn line(&self, entry: &TrailEntry, what: What) -> TrailLine {
+        let t = self.t;
+        let when = entry.at.as_deref().map_or_else(
+            || t.get("history-unknown-time"),
+            |at| {
+                format!(
+                    "{} {} UTC",
+                    at.get(..10).unwrap_or(at),
+                    at.get(11..16).unwrap_or("")
+                )
+            },
+        );
+        let (what, changes) = self.sentence(&entry.kind, what);
+        TrailLine {
+            at: entry.at.clone().unwrap_or_default(),
+            when,
+            who: entry
+                .actor
+                .clone()
+                .unwrap_or_else(|| t.get("trail-no-account")),
+            what,
+            changes,
+        }
+    }
+
+    /// The key of a kind's sentence: the entity's own, else the common one, else none.
+    fn key(&self, kind: &str) -> Option<String> {
+        let kind = kind.replace(['.', '_'], "-");
+        self.own
+            .map(|own| format!("{own}{kind}"))
+            .into_iter()
+            .chain([format!("trail-{kind}")])
+            .find(|key| self.t.has(key))
+    }
+
+    /// The sentence of a command kind; "Other change" for a kind this build has no sentence
+    /// for.
+    fn sentence(&self, kind: &str, what: What) -> (String, Vec<TrailChange>) {
+        let t = self.t;
+        let key = self.key(kind);
+        let said = |texts: &[(&str, &str)]| {
+            key.as_deref()
+                .map_or_else(|| t.get("history-other"), |key| t.get_texts(key, texts))
+        };
+        match what {
+            What::Done {
+                barcode, patron, ..
+            } => {
+                let named = patron
+                    .and_then(|patron| self.patrons.get(&patron).cloned())
+                    .unwrap_or_else(|| t.get("trail-a-patron"));
+                (
+                    said(&[
+                        ("barcode", barcode.as_deref().unwrap_or("")),
+                        ("patron", &named),
+                    ]),
+                    Vec::new(),
+                )
+            }
+            What::Turned { on, .. } => (
+                said(&[("state", if on { "on" } else { "off" })]),
+                Vec::new(),
+            ),
+            What::Status { status, from, to } => {
+                let label = |number| crate::item_status::label(t, &self.statuses, status, number);
+                (
+                    t.get_texts(
+                        "trail-item-status",
+                        &[
+                            ("status", &t.get(crate::item_status::generic_key(status))),
+                            ("was", &label(from)),
+                            ("became", &label(to)),
+                        ],
+                    ),
+                    Vec::new(),
+                )
+            }
+            What::Changed(parts) => (
+                t.get("trail-patrons-update"),
+                parts.iter().map(|part| change(t, part)).collect(),
+            ),
+            What::ChangedWhole => (t.get("trail-patrons-update-whole"), Vec::new()),
+        }
+    }
+}
+
+fn change(t: &I18n, change: &PartChange) -> TrailChange {
+    let blank = |text: &str| {
+        if text.is_empty() {
+            t.get("trail-blank")
+        } else {
+            text.to_owned()
+        }
+    };
+    TrailChange {
+        part: t.get(part_label(change.part)),
+        values: change
+            .values
+            .as_ref()
+            .map(|(was, became)| (blank(was), blank(became))),
+    }
+}
+
+/// The record's own label for each part.
+fn part_label(part: PatronPart) -> &'static str {
+    match part {
+        PatronPart::CardNumber => "patron-cardnumber",
+        PatronPart::Surname => "patron-surname",
+        PatronPart::FirstName => "patron-first-name",
+        PatronPart::IdNumber => "patron-cpf",
+        PatronPart::DateOfBirth => "patron-date-of-birth",
+        PatronPart::Email => "patron-email",
+        PatronPart::Phone => "patron-phone",
+        PatronPart::MobileNumber => "patron-mobile-number",
+        PatronPart::Address => "patron-address",
+        PatronPart::Branch => "patron-branch",
+        PatronPart::Category => "patron-category",
+        PatronPart::Enrolled => "patron-enrolled",
+        PatronPart::Expires => "patron-expires",
+        PatronPart::StaffNote => "patron-staff-note",
+        PatronPart::ReadingHistory => "patron-reading-history",
+        PatronPart::AdditionalFields => "trail-additional-fields",
+    }
+}

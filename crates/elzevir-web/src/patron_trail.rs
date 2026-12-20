@@ -10,15 +10,15 @@ use axum::response::{IntoResponse, Response};
 use elzevir_app::audit_entities::AuditEntity;
 use elzevir_app::patrons::{Patron, PatronCommand, PatronDeskError};
 use elzevir_app::trail::{
-    PATRON_RECORD_KINDS, PartChange, PatronPart, TRAIL_PAGE_SIZE, TrailEntry, TrailPage,
-    TrailReader, What, describe,
+    PATRON_RECORD_KINDS, TRAIL_PAGE_SIZE, TrailEntry, TrailPage, TrailReader, describe,
 };
 use elzevir_domain::patron::PatronId;
-use elzevir_web_templates::{I18n, StaffPatronTrail, StaffRefusal, TrailChange, TrailLine};
+use elzevir_web_templates::{I18n, StaffPatronTrail, StaffRefusal};
 use serde::Deserialize;
 
 use crate::circulation::open;
 use crate::patrons::{failed, full_name};
+use crate::trail_lines::Words;
 use crate::{AppState, render};
 
 /// Query string of the page.
@@ -27,6 +27,13 @@ pub(crate) struct TrailQuery {
     /// The page, from 1.
     #[serde(default)]
     pagina: Option<usize>,
+}
+
+impl TrailQuery {
+    /// The page asked for, from 1.
+    pub(crate) fn page(&self) -> usize {
+        self.pagina.unwrap_or(1).max(1)
+    }
 }
 
 /// What the page read: the patron, the page and each line's earlier record.
@@ -53,7 +60,7 @@ pub(crate) async fn history(
     };
     let actor = session.identity.id;
     let id = PatronId(id);
-    let page = query.pagina.unwrap_or(1).max(1);
+    let page = query.page();
     let read = tokio::task::spawn_blocking(move || {
         let Some(patron) = patrons.patron(id)? else {
             return Ok(None);
@@ -137,11 +144,13 @@ fn page_of(t: &I18n, id: PatronId, page: usize, read: Read) -> Response {
         earlier,
     } = read;
     let pages = trail.total.div_ceil(TRAIL_PAGE_SIZE).max(1);
+    // The patron's own History: lines need not name them.
+    let words = Words::plain(t);
     let lines = trail
         .entries
         .iter()
         .zip(&earlier)
-        .map(|(entry, earlier)| line(t, entry, describe(entry, earlier.as_ref())))
+        .map(|(entry, earlier)| words.line(entry, describe(entry, earlier.as_ref())))
         .collect();
     render(&StaffPatronTrail {
         t,
@@ -153,96 +162,4 @@ fn page_of(t: &I18n, id: PatronId, page: usize, read: Read) -> Response {
         page: u64::try_from(page).unwrap_or(u64::MAX),
         pages: u64::try_from(pages).unwrap_or(u64::MAX),
     })
-}
-
-fn line(t: &I18n, entry: &TrailEntry, what: What) -> TrailLine {
-    let when = entry.at.as_deref().map_or_else(
-        || t.get("history-unknown-time"),
-        |at| {
-            format!(
-                "{} {} UTC",
-                at.get(..10).unwrap_or(at),
-                at.get(11..16).unwrap_or("")
-            )
-        },
-    );
-    let (sentence, changes) = sentence(t, &entry.kind, what);
-    TrailLine {
-        at: entry.at.clone().unwrap_or_default(),
-        when,
-        who: entry
-            .actor
-            .clone()
-            .unwrap_or_else(|| t.get("trail-no-account")),
-        what: sentence,
-        changes,
-    }
-}
-
-/// The sentence of a command kind, `trail-` and the kind with dashes; "Other change" for a
-/// kind this build has no sentence for.
-fn sentence(t: &I18n, kind: &str, what: What) -> (String, Vec<TrailChange>) {
-    let key = format!("trail-{}", kind.replace(['.', '_'], "-"));
-    let known = t.has(&key);
-    let said = |texts: &[(&str, &str)]| {
-        if known {
-            t.get_texts(&key, texts)
-        } else {
-            t.get("history-other")
-        }
-    };
-    match what {
-        What::Done { barcode, .. } => (
-            said(&[("barcode", barcode.as_deref().unwrap_or(""))]),
-            Vec::new(),
-        ),
-        What::Turned { on, .. } => (
-            said(&[("state", if on { "on" } else { "off" })]),
-            Vec::new(),
-        ),
-        What::Changed(parts) => (
-            t.get("trail-patrons-update"),
-            parts.iter().map(|part| change(t, part)).collect(),
-        ),
-        What::ChangedWhole => (t.get("trail-patrons-update-whole"), Vec::new()),
-    }
-}
-
-fn change(t: &I18n, change: &PartChange) -> TrailChange {
-    let blank = |text: &str| {
-        if text.is_empty() {
-            t.get("trail-blank")
-        } else {
-            text.to_owned()
-        }
-    };
-    TrailChange {
-        part: t.get(part_label(change.part)),
-        values: change
-            .values
-            .as_ref()
-            .map(|(was, became)| (blank(was), blank(became))),
-    }
-}
-
-/// The record's own label for each part.
-fn part_label(part: PatronPart) -> &'static str {
-    match part {
-        PatronPart::CardNumber => "patron-cardnumber",
-        PatronPart::Surname => "patron-surname",
-        PatronPart::FirstName => "patron-first-name",
-        PatronPart::IdNumber => "patron-cpf",
-        PatronPart::DateOfBirth => "patron-date-of-birth",
-        PatronPart::Email => "patron-email",
-        PatronPart::Phone => "patron-phone",
-        PatronPart::MobileNumber => "patron-mobile-number",
-        PatronPart::Address => "patron-address",
-        PatronPart::Branch => "patron-branch",
-        PatronPart::Category => "patron-category",
-        PatronPart::Enrolled => "patron-enrolled",
-        PatronPart::Expires => "patron-expires",
-        PatronPart::StaffNote => "patron-staff-note",
-        PatronPart::ReadingHistory => "patron-reading-history",
-        PatronPart::AdditionalFields => "trail-additional-fields",
-    }
 }
