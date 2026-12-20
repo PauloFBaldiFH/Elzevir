@@ -877,23 +877,26 @@ NULL and include zero. Without grouping, an empty sample returns one row of zero
 items linked to two Works, distinct counts of item ID and Work ID return
 3 and 2. Counting present Work IDs returns 3. No joins are introduced.
 
-For either count, **Group by** optionally selects one field from the same
-catalog source, independently of the fields to count. For example, group
-by owning branch and count distinct item IDs and Work IDs. Each branch
-gets its own totals, even if a Work appears at several branches. Never add
+For either count, **Group by** selects zero or more distinct fields from the
+same catalog source, independently of the fields to count. Add, move and
+remove keys by keyboard. For example, group by owning branch and withdrawal
+flag and count distinct item IDs and Work IDs. Each combination gets its
+own totals, even if a Work appears at several branches. Never add
 these distinct Work totals to estimate the number of Works in the collection.
 
-Filter the sample first. Show one row per group, with the group key first
-in ascending SQLite order. All missing keys form one NULL group. Counts
+Filter the sample first. Show one row per combination, with the keys first
+in the chosen order. SQLite sorts each key ascending. Missing values group
+together only when the other keys also match. Counts
 still ignore NULL operands within a group. An empty selection produces no
 groups. The 100-row preview limit applies after grouping, with a separate
 notice for additional groups. Returning to Rows clears grouping in the
-same undo step. Saved definitions without a group key keep their meaning.
+same undo step. Omit `group_by` without keys. Keep the original field name
+for one key and use an ordered array for several keys.
 
 For block conversion use `COUNT(field)` or `COUNT(DISTINCT field)` uniformly.
-Ungrouped counts have no ordering. Grouped projections start with a bare
-field that must also be the sole GROUP BY and ascending ORDER BY key.
-Aliases, mixed measures, `COUNT(*)`, multiple keys and HAVING stay in SQL.
+Ungrouped counts have no ordering. Grouped projections start with bare
+fields that must match GROUP BY and ascending ORDER BY in order and length.
+Aliases, mixed measures, `COUNT(*)` and HAVING stay in SQL.
 Saving, revision transfer and
 preview downloads preserve the operation or its result. To browse, count
 or export the full collection, switch back to rows. Distinct values can
