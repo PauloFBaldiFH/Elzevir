@@ -213,10 +213,7 @@ mod tests {
     #[test]
     fn the_last_day_against_today_gives_the_group() {
         let today = day("2026-12-20");
-        assert_eq!(
-            WaitingGroup::of(Some(today), today),
-            WaitingGroup::DueToday
-        );
+        assert_eq!(WaitingGroup::of(Some(today), today), WaitingGroup::DueToday);
         assert_eq!(
             WaitingGroup::of(Some(day("2026-12-21")), today),
             WaitingGroup::Waiting

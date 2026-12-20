@@ -96,9 +96,9 @@ pub(crate) async fn waiting_holds(
     let now = today(&state);
     let catalog = Arc::clone(&state.inner.opac.catalog);
     let read = tokio::task::spawn_blocking(move || {
-        let codes = catalog
-            .codes()
-            .map_err(|error| elzevir_app::patrons::PatronDeskError::Unavailable(error.to_string()))?;
+        let codes = catalog.codes().map_err(|error| {
+            elzevir_app::patrons::PatronDeskError::Unavailable(error.to_string())
+        })?;
         if chosen.is_some_and(|id| !codes.branches.iter().any(|branch| branch.id == id)) {
             return Ok(None);
         }
