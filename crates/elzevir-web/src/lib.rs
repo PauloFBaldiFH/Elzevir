@@ -131,6 +131,7 @@ mod opac_account;
 mod opac_holds;
 mod opac_hosts;
 mod opac_lists;
+mod opac_reading_history;
 mod opac_suggestions;
 mod order_cancel_reasons;
 mod order_file_page;
@@ -260,6 +261,10 @@ pub struct WebConfig {
     /// Whether patrons suspend and resume their own holds on the OPAC and the API
     /// (docs/specs/opac/patron-account.md, item 25a; Koha: `SuspendHoldsOpac`).
     pub patrons_suspend_holds: bool,
+    /// For how many days a returned loan keeps its patron, when the library set a period;
+    /// the reading history page shows nothing older
+    /// (docs/specs/circulation/lgpd.md, items 12 and 21).
+    pub reading_history_days: Option<u32>,
     /// Where a renewal's new period starts (docs/specs/circulation/renewal.md, item 5;
     /// Koha: `ManualRenewalPeriodBase`).
     pub renewal_base: elzevir_domain::circulation::RenewalBase,
@@ -343,6 +348,7 @@ impl Default for WebConfig {
             author_table: None,
             time_zone: jiff::tz::TimeZone::UTC,
             patrons_suspend_holds: true,
+            reading_history_days: None,
             renewal_base: elzevir_domain::circulation::RenewalBase::DueDate,
             patrons_control_auto_renewal: false,
             on_site_checkouts: false,
@@ -1410,7 +1416,7 @@ fn patron_routes() -> Router<AppState> {
             "/conta/reservas/{hold}/retomar",
             post(opac_holds::resume_hold),
         )
-        .route("/conta/historico", post(opac_holds::set_history))
+        .route("/conta/historico", opac_reading_history::routes())
         .route("/conta/avisos", post(due_notices::set_own_due_notices))
         .route("/conta/renovacao", post(due_notices::set_own_auto_renew))
         .route("/conta/fiadores", post(opac_account::set_guarantor_view))
