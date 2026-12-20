@@ -1,8 +1,7 @@
 # ADR 0023: Fees as circulation policy
 
-- **Status:** proposed on 2026-12-20 for roadmap card `T-ADR-03`; awaits
-  Paulo's approval. Card `W2-33` starts only after this ADR is accepted and
-  on `main`.
+- **Status:** accepted, alternative B (Paulo, 2026-12-20, roadmap card
+  `T-ADR-03`). Card `W2-33` follows this ADR.
 - **Roadmap:** [doc 03](../architecture/03-reconstruction-strategy.md),
   "Evolution roadmap (v7.5 audit)", evolution wave 2, group 2.4 (`W2-33`).
 - **Basis:** decision D10 of the v7.5 audit (approved by Paulo on
