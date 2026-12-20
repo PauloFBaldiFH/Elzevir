@@ -37,6 +37,7 @@ mod contract;
 mod entries;
 mod item_history;
 mod operate_by_code;
+mod part_history;
 mod patron_history;
 mod refusal_pages;
 mod store_access;

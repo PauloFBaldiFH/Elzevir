@@ -68,3 +68,12 @@ Tests: `crates/elzevir-app/src/trail/tests.rs` (sentences, parts from what to wh
 4. **A deleted Item keeps its History.** The page reads the History of an Item that no longer exists, named by its number.
 
 Tests: `crates/elzevir-app/src/audit_entities/tests.rs` (each saved row is in its Item's History) and `crates/elzevir/tests/item_history/mod.rs` (through the server: the lines of a loan, return and status change; the patron unnamed without consent, named with it, never for the cataloguer; refused to a patrons-only account; a deleted Item's History and "Other change").
+
+## 7. The History of a placed hold and of an account line (evolution wave 1, `W1-15`)
+
+1. **Where.** Each placed hold on the patron's record has a **History** link (`GET /equipe/leitores/{patron}/reservas/{hold}/historico`), and so has each line of the patron's account (`GET /equipe/leitores/{patron}/conta/{line}/historico`). Both need the circulation permission, as the record does, and lead back to it.
+2. **They are the patron's data.** Reading either is logged as an opening of the patron's record (`patrons.view`) before the page leaves the server, and an anonymized or unknown patron's are refused as in section 5, item 5.
+3. **Only under their patron.** A hold or line whose History shares no command with the patron's answers 404 under that patron's address, so no address shows one patron's hold under another's name and logs the wrong opening. A hold or line with no recorded command shows an empty History.
+4. **What they hold.** A hold: placed (with the barcode), suspended or resumed, set aside, cancelled. An ended hold becomes a new row in Koha's way, so its History ends with its ending (section 4, item 3). An account line: each payment, write-off, replacement or compensation that took from it, with the amount, and each credit voided. A charge a periodic run made (overdue fines, lost Items) has no line of its own here, because the run does not record each line (section 4, item 5); the page says so.
+
+Tests: `crates/elzevir/tests/part_history/mod.rs` (through the server: the links on the record; a hold placed and a line paid; each reading an opening; another patron's address answers 404; the cataloguing account is refused).

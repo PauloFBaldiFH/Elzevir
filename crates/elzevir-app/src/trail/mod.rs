@@ -72,6 +72,18 @@ pub trait TrailReader: Send + Sync {
         kinds: &[&str],
     ) -> Result<Option<TrailEntry>, CatalogReadError>;
 
+    /// Whether a command in the trail of one entity also touched another: a hold's or an
+    /// account line's with its patron's.
+    ///
+    /// # Errors
+    ///
+    /// When storage fails.
+    fn shares(
+        &self,
+        entity: (AuditEntity, i64),
+        with: (AuditEntity, i64),
+    ) -> Result<bool, CatalogReadError>;
+
     /// The Item with this id, if it still exists.
     ///
     /// # Errors
@@ -149,6 +161,13 @@ pub enum What {
         /// the screen may (history.md, section 6).
         patron: Option<i64>,
     },
+    /// Money was taken or credited on account lines.
+    Paid {
+        /// A payment, a write-off, a replacement or a compensation.
+        kind: elzevir_domain::account::PaymentKind,
+        /// How much.
+        amount: elzevir_domain::catalog::Money,
+    },
     /// A status of an Item changed, from one number to another (0 is none).
     Status {
         /// Which status.
@@ -197,6 +216,10 @@ pub fn describe(entry: &TrailEntry, earlier: Option<&TrailEntry>) -> What {
             CirculationCommand::PlaceHold(request) => {
                 named(Some(&request.barcode), Some(request.patron.0))
             }
+            CirculationCommand::Pay(payment) => What::Paid {
+                kind: payment.kind,
+                amount: payment.amount,
+            },
             CirculationCommand::SetItemStatus(change) => What::Status {
                 status: change.kind,
                 from: change.from,
