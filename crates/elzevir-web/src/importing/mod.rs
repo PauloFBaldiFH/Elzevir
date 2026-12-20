@@ -121,6 +121,12 @@ struct ImportSession {
     pt: bool,
 }
 
+/// Whether the operator may see every operator's staged batches: the tests of the import
+/// session and of [`library::list`], for the registry of staff screens (interface §22 item 5).
+pub(crate) fn inventories_imports(state: &AppState, session: &ActiveSession) -> bool {
+    crate::staff_bar::imports(state, session) && session.identity.can_inventory_sources()
+}
+
 impl FromRequestParts<AppState> for ImportSession {
     type Rejection = Response;
 
