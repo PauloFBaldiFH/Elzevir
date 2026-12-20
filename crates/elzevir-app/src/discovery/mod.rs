@@ -149,6 +149,12 @@ fn word_field(name: &[&str]) -> Option<RowField> {
         | ["publicadas", "em"]
         | ["place", "of", "publication"]
         | ["local", "de", "publicação" | "publicacao"] => Some(RowField::Place),
+        // The public filter searches titles. Host record numbers belong to staff search.
+        ["host", "title" | "item"]
+        | ["in", "the", "host"]
+        | ["obra", "principal"]
+        | ["na", "obra", "principal"]
+        | ["título" | "titulo", "da", "obra", "principal"] => Some(RowField::HostItem),
         ["series" | "série" | "serie"] | ["in", "the", "series"] | ["na", "série" | "serie"] => {
             Some(RowField::Series)
         }

@@ -4,7 +4,8 @@ Goal: find parts by the title of a journal, book or other host through an existi
 Done: #1286 merged with seven Main checks passing. Rechecked 58855cbfe and open #1307, #1306, #1296, #1292 and #241. No overlapping paths. Leave the staff bar and shared translations with the other fronts.
 294243b8e opened #1308. Specified the two languages, the public host-item row and the separation from staff identifiers.
 31e6309b9 recorded the grammar. Chromium returned 422 for a title and host request against the fictional parts catalog. Added application, SQLite and Tantivy tests and a browser check.
-Next: implement and verify.
+cb7b73b11 added regression coverage. The parser now uses the existing public HostItem row. Updated the operator guide and roadmap.
+Next: verify the workspace and browser journeys. Remove the handoff before review.
 Decisions: explicit host title only. Use RowField::HostItem and the public scope. No host record number, inferred material type, new index or provider.
 Dead ends: none.
 How to check: guided discovery unit tests, host_search against SQLite and Tantivy, staff browser journey and workspace checks.
