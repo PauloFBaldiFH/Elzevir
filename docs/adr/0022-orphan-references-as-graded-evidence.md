@@ -1,13 +1,17 @@
 # ADR 0022: Orphan references as graded evidence, always for human review
 
-- **Status:** proposed (study `W1-10-E` of evolution wave 1, decision D6
-  of the v7.5 audit). Paulo's approval or rejection is item `T-ADR-02` of
-  the [evolution roadmap](../architecture/03-reconstruction-strategy.md#evolution-roadmap-v75-audit),
-  due before step 4p of the import track. The contract of
+- **Status:** accepted, option C (Paulo, 2026-12-20, item `T-ADR-02` of
+  the [evolution roadmap](../architecture/03-reconstruction-strategy.md#evolution-roadmap-v75-audit)).
+  Proposed by the study `W1-10-E` of evolution wave 1 (decision D6 of the
+  v7.5 audit). The thresholds and the blind protocol below are the ones
+  fixed before the decision and stay as written.
+- **Implementation:** an item of the import track, before step 4p: the
+  contract of
   [universal-import-v4.md](../specs/catalog/universal-import-v4.md) and of
   the [structural inventory](../specs/catalog/structural-inventory.md)
-  changes only after Paulo approves this record, in a pull request of the
-  import track of its own.
+  first, then the key engine, the recipe review and the per-band scoring
+  of `keys.py`, in pull requests of their own. Until that merges, the
+  engine keeps today's rule.
 - **Basis:** findings F1-03 and F1-04 of the v7.5 audit (Pass 1 delta,
   section 1.6), the [holdout protocol](../evidence/import-v4/holdout.md)
   and [ADR 0014](0014-key-discovery-in-one-pass.md).
@@ -205,12 +209,12 @@ replace it.
 
 ## Consequences
 
-- If approved: a pull request of the import track changes
+- With the approval: a pull request of the import track changes
   `structural-inventory.md` and `universal-import-v4.md`, then the engine
   (a new assessment and its report, the composite prerequisite, the recipe
   review), with tests for each row of the table above. The engine freeze of
   `holdout.md` moves to that merge, before any holdout data arrives.
 - The baseline of the development samples is measured again and recorded
   as non-blind.
-- Until approved, nothing changes: this record is a study, and the Q7
-  measure of 0 of 8 stays the recorded baseline.
+- Until the implementation merges, nothing changes in the engine, and the
+  Q7 measure of 0 of 8 stays the recorded baseline.
