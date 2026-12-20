@@ -10,7 +10,7 @@ for interpretation. This local assistant has no Koha counterpart.
 ## Supported requests
 
 For example, `Find works by "Silva" about "botany" between 1990 and 2005`.
-An optional introduction precedes one to eight distinct fields in any order, with
+An optional introduction precedes one to eight rows in any order, with
 optional conjunctions or explicit exclusions between fields. A publication period can come last.
 
 | Meaning | English | Brazilian Portuguese |
@@ -32,10 +32,33 @@ optional conjunctions or explicit exclusions between fields. A publication perio
 Use straight double quotes or paired curved double quotes to delimit each
 value. Use all words unless the operator explicitly asks for a supported mode. Preserve every
 condition and every stated date bound. Use the same year limits as the catalog.
-Reject unknown clauses, repeated fields, control characters, empty values,
+Reject unknown clauses, repeated field names, control characters, empty values,
 unmatched quotes, invalid or reversed periods and overlong input without
 dropping any condition. Offer ordinary search separately. General conversation,
 follow-ups and ranking ambiguous descriptions are outside this first slice.
+
+## Alternative values in the first field (IA7l)
+
+Try `about "Rivers" or "Lakes" by "Mira" since 2000` or
+`sobre “Rios” ou “Lagos” de “Mira” desde 2000`. Both subjects require
+the same contributor and publication period. The operator can also
+exclude a later field from all alternatives.
+
+Immediately after the first value, accept one or more additional quoted
+values joined by a bare `or` or `ou`. Each inherits the first field
+and its mode, including exact, phrase or starts with. Each consumes one
+of the eight public rows. In the preview and the OPAC, show every
+alternative in order with its own localized OR label. Use the ordinary
+[advanced search](advanced-search.md) order of operations. Apply all
+later conditions to the entire group. Inside quotes these words are
+literal, and `person or family` still names one field.
+
+Reject an identical trimmed value in the group, a repeated field name,
+a change of field or mode after OR, an empty or missing operand and
+any alternative after another condition. For example, in
+`by "Mira" about "Rivers" or "Lakes"` the public form would allow
+"Lakes" without "Mira". Refuse the whole request with 422 and no link.
+Put the alternatives first instead. The remembered-words mode is unchanged.
 
 ## Finding parts by host title (IA7j)
 
@@ -69,9 +92,9 @@ Use the [advanced search](advanced-search.md) operator `not` on that row.
 Keep the field's match mode and the normal inclusive publication bounds.
 Show each exclusion in the localized preview before opening the public
 catalog. A required row without an explicit conjunction still uses `and`.
-Keep the eight-row limit and the rule against repeating a field, even
+Keep the eight-row limit and the rule against repeating a field name, even
 with opposite operators. Reject a leading exclusion, a missing or doubled
-marker operand, alternatives, negated dates and incomplete clauses with
+marker operand, alternatives on exclusions, negated dates and incomplete clauses with
 422. Offer no partial link. Remembered words retain their own grammar.
 
 ## Title matching (IA7f)
@@ -138,7 +161,7 @@ An event is a named meeting in the catalog. Never look up readers, staff,
 branches or calendar entries.
 
 Keep the order and operator of every row. Reject duplicate aliases, alternatives
-between clauses, requests for families alone and a ninth distinct field.
+between clauses, requests for families alone and a ninth row.
 The public search can retain eight rows, plus a separate publication period.
 Never silently omit a condition from the preview or link.
 

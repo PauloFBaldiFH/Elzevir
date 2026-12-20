@@ -94,6 +94,7 @@ mod panel_startup;
 mod parity_cli;
 mod patron_sheet_cli;
 mod personal_update;
+mod previous_copies;
 mod private_record;
 mod private_temp;
 mod process_runner;

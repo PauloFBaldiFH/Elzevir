@@ -184,6 +184,7 @@ pub(super) fn draw(ui: &mut Controls<'_, '_>, area: Rect, panel: &Panel, obs: Op
         ],
     );
     let top = webdav(ui, r, panel, ops);
+    let top = previous_copy(ui, r, top, ops);
     let history = row(area, top, area.height.saturating_sub(top));
     block(ui.f, history, m.get("restore-history"));
     let jobs: Vec<_> = ops
@@ -223,6 +224,38 @@ pub(super) fn draw(ui: &mut Controls<'_, '_>, area: Rect, panel: &Panel, obs: Op
             false,
         );
     }
+}
+
+/// Says where the newest previous copy is and until when it is kept, and how many are
+/// past retention, below the source; returns the next free row.
+fn previous_copy(
+    ui: &mut Controls<'_, '_>,
+    r: Rect,
+    top: u16,
+    ops: Option<&crate::operations::Operations>,
+) -> u16 {
+    let m = ui.m;
+    let mut top = top;
+    if let Some((path, date)) = ops.and_then(|o| o.previous_copy.as_ref()) {
+        let text = m.values(
+            "restore-previous-copy",
+            &[("path", path.clone()), ("date", date.clone())],
+        );
+        line(ui.f, row(r, top, 1), text, theme::TEXT, false);
+        top += 1;
+    }
+    if let Some(count) = ops
+        .map(|o| o.expired_previous_copies)
+        .filter(|count| *count > 0)
+    {
+        let text = m.values(
+            "restore-previous-copies-expired",
+            &[("count", count.to_string())],
+        );
+        line(ui.f, row(r, top, 1), text, theme::WARNING, false);
+        top += 1;
+    }
+    top
 }
 
 fn webdav(

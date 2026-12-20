@@ -1050,3 +1050,24 @@ The existing mode label and URL apply to each row, including exclusions.
 Keep the public field rules, scope and year bounds. Check the exact
 markers in the parser fuzz target as well as the public form. No new
 provider, query execution at preview time or saved context.
+
+### IA7l alternative values in the first field
+
+IA7k (#1316) merged at `2fc14fb79`. The two missing History entries
+also failed on its first parent. Rechecked `adeed3633` after #1325
+registered those screens. The registry check passes. Leave the OPAC
+availability work in #1326, Studio in #1320 and #1323 and the panel
+in #241 to their respective owners.
+
+For [multiple conditions](ai-assistant-functional-review.md), an operator
+may remember two possible subjects and know the author. The public
+search combines each row with everything above it. Allowing an arbitrary
+OR at the end could admit another author's work. Support
+[alternative values in the first field](../specs/catalog/guided-discovery.md#alternative-values-in-the-first-field-ia7l)
+so the same later constraints apply to either choice. Check this order
+against a manual public query and a record that matches both choices.
+
+The staff preview is the only production caller of the interpreter.
+It already shows localized OR labels and the public form accepts the
+same operators. Keep its eight rows, ordinary match modes and visibility
+rules. The clues path and the provider boundary are unchanged.
