@@ -31,16 +31,35 @@ Median and 95th percentile, in milliseconds.
 - Holds waiting for pickup and notices to print stay well inside the budget.
 - Transfers to receive were not measured under volume: no transfer was seeded. Their number follows the transfers in transit, not the open loans.
 
+## After the fix (migration 217)
+
+The two readings outside the budget were fixed in the lane that owns migrations, right after this measurement.
+
+- **Holds to pull.** The query plan confirmed the cause: for each Item of a held Instance, the question "does a hold wait on this Item?" scanned the whole `holds` table (`SCAN w`), because `holds` had no index by Item. Migration 217 adds `holds_by_item`, and the same question becomes an index search. The reading is otherwise unchanged.
+- **Overdue count.** The due time keeps its zone, so text order follows its wall clock and not its instant, but a wall clock can be at most 26 hours away from its instant (jiff's widest offset). The count now takes every loan whose wall clock is more than 26 hours before now as overdue and every loan more than 26 hours after as not yet due, both through the new index `loans_by_due`, and reads and compares as a time only the loans due within those two days. The count is the same as reading every loan: a unit test in `crates/elzevir-store/src/pending.rs` compares both over every quarter hour of six days in seven zones, the two widest offsets included.
+
+The same test, run again on the same container class, with the fix:
+
+| Page | No open loan | 10,000 open loans | 100,000 open loans |
+|---|---|---|---|
+| Staff home (three counts) | 0.4 / 0.6 | 1.7 / 2.8 | 18.7 / **22.3** |
+| Holds waiting for pickup (500 and 5,000 waiting) | 0.4 / 0.5 | 0.9 / 1.5 | 4.5 / 5.4 |
+| Holds to pull (500 and 5,000 in the queue) | 0.2 / 0.4 | 0.7 / 0.9 | 5.7 / **6.7** |
+| Notices to print (500 and 5,000 queued) | 0.2 / 0.3 | 1.0 / 1.6 | 1.1 / 1.6 |
+| Transfers to receive (none in transit) | 0.3 / 0.4 | 0.4 / 1.7 | 0.6 / 4.6 |
+
+Both pages are now well inside the budget. The pull list still came out empty in the seeded library, as before the fix, so these numbers are the cost of reading the queue and the held Instances' Items, not of drawing many rows; a library where thousands of holds can be pulled at once draws one row per Instance, which this test does not measure.
+
 ## What this decides for `W1-5b`
 
 | Pending count | Decision |
 |---|---|
 | Holds waiting for pickup | Direct count. |
 | Notices to print | Direct count. |
-| Overdue loans | Stays on the home as it is. It needs a **prepared reading** before any page adds to its cost or repeats it: a hub page that shows it together with other counts would pass 100 ms at this size. The form of the prepared reading (for instance, the due instant stored beside the due time so that the database can compare it) is for the item that builds it; a migration belongs to the lane that owns migrations. |
-| Holds to pull | **Not a direct count.** Counting it is computing the list, at 2 s. It enters a hub page only after a prepared reading, and the list itself needs the same work to meet the budget. |
+| Overdue loans | Direct count, since migration 217 (22 ms for the whole home at 100,000 open loans). Before it, the count needed a prepared reading. |
+| Holds to pull | Direct count, since migration 217: counting it is computing the list, which now takes 7 ms at 5,000 holds in the queue (2 s before). That was measured with nothing to pull, so `W1-5b` confirms it with this test and pullable holds seeded when it adds the count. |
 | Transfers to receive | Direct count, to be confirmed by this same test once transfers are seeded. |
 
 The counts of the other hubs (change requests, import batches in review, authority work lists, late issues, suggestions, late orders) do not grow with the open loans and were not measured here. Each is measured by `W1-5b` when it adds the count, with this test extended.
 
-The pull list being slow at this size is a finding of this measurement, not a change it makes. It was not known to the v7.5 audit, which measured the staff pages with no open loan.
+The pull list being slow at this size was a finding of this measurement; the fix came afterwards, in its own pull request (section "After the fix"). It was not known to the v7.5 audit, which measured the staff pages with no open loan.

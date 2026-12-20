@@ -327,7 +327,13 @@ pub fn read(input: impl BufRead, reader: Reader) -> Result<Report, String> {
         }
         Reader::SqlValues => values::read(input)
             .map(|tables| Report::SqlValues { tables })
-            .map_err(|e| format!("SQL VALUES at byte {}: {}", e.offset, e.problem)),
+            .map_err(|e| {
+                format!(
+                    "SQL VALUES at byte {}: {}; nothing was counted, so review the source \
+                     from that byte",
+                    e.offset, e.problem
+                )
+            }),
         Reader::MarcXmlReport => hybrid::read(input).map(Report::MarcXmlReport),
     }
 }
