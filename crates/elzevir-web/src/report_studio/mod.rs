@@ -195,7 +195,9 @@ fn screen<'a>(
     account: &StaffAccount,
     input: &'a Input,
 ) -> ReportStudio<'a> {
-    let (source, source_version, default_field, grain_label) = input.dictionary();
+    let blocks = serde_json::from_str::<Definition>(&input.definition).ok();
+    let (source, source_version, default_field, grain_label) =
+        input.dictionary(blocks.as_ref().map(|d| d.version));
     let period = match source {
         BlockSource::Inventory(_) | BlockSource::FundOrders => None,
         BlockSource::Assigned(branch) => Some(input.dates(branch, crate::patrons::today(state))),
@@ -212,6 +214,7 @@ fn screen<'a>(
         period,
         funds: None,
         source_version,
+        counting: blocks.is_some_and(|d| d.count.is_some()),
         default_field: default_field.name(),
         grain_label,
         fields: fields
@@ -545,10 +548,7 @@ impl Input {
         }
     }
 
-    fn dictionary(&self) -> (BlockSource, u8, Field, &'static str) {
-        let version = serde_json::from_str::<Definition>(&self.definition)
-            .ok()
-            .map(|d| d.version);
+    fn dictionary(&self, version: Option<u8>) -> (BlockSource, u8, Field, &'static str) {
         if self.mode == "blocks" && version == Some(BlockSource::FUND_VERSION) {
             return (
                 BlockSource::FundOrders,
@@ -684,7 +684,13 @@ pub(crate) async fn run(
         return convert(&state, &session, &account, &mut input);
     }
     let csv = super::report_download::Delimited::csv(input.csv_semicolon, input.csv_bom);
-    if let Some(action) = Action::from_action(&input.format, csv) {
+    let full = Action::from_action(&input.format, csv);
+    if input.mode == "blocks" && page.counting && (full.is_some() || input.format == "browse") {
+        let mut page = page;
+        page.message = Some("studio-count-scope");
+        return (StatusCode::UNPROCESSABLE_ENTITY, render(&page)).into_response();
+    }
+    if let Some(action) = full {
         return full_inventory(&state, &headers, &account, &input, page, action).await;
     }
     if input.format == "browse" {

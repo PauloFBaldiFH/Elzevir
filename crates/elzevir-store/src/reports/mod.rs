@@ -794,5 +794,14 @@ mod studio_tests {
         let count = studio::preview(&items, "SELECT count(*) FROM inventory_v1", 0).unwrap();
         assert_eq!(count.rows, vec![vec![Some(Cell::Integer(1000))]]);
         assert!(!count.partial_result);
+        let sql = Definition::try_from_sql(
+            "SELECT COUNT(DISTINCT item_id), COUNT(DISTINCT instance_id), COUNT(DISTINCT withdrawn) FROM inventory_v1"
+        ).unwrap().sql().unwrap();
+        let summary = studio::preview(&items, &sql, 0).unwrap();
+        assert!(summary.partial_source && !summary.partial_result);
+        assert_eq!(
+            summary.rows,
+            [[1000, 1, 1].map(|n| Some(Cell::Integer(n))).to_vec()]
+        );
     }
 }
