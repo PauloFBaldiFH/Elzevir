@@ -687,6 +687,11 @@ try {
   await newReport.click();
   await templates.click();
   const branchChoice = page.getByRole("combobox", {name:"Branch", exact:true});
+  const branchNames = new Map(await branchChoice.evaluate(select =>
+    Array.from(select.options, option => [Number(option.value), option.textContent])));
+  const labeledRows = rows => rows.map(([id,...values]) => [id + " · " + branchNames.get(id), ...values.map(String)]);
+  const summaryCells = () => page.locator(".studio-table tbody tr").evaluateAll(rows =>
+    rows.map(tr => Array.from(tr.cells, td => td.textContent)));
   await branchChoice.selectOption("1");
   const findTemplate = page.getByRole("searchbox", {name:"Find a template"});
   assert.equal(await findTemplate.count(), 1);
@@ -1157,10 +1162,9 @@ try {
   await page.locator('button[value="html"]').press("Enter");
   await page.waitForSelector("#preview-title");
   assert.deepEqual(await page.locator(".studio-table thead th").allTextContents(), [grouped.group_by, ...headers]);
-  const groupedRows = await page.locator(".studio-table tbody tr").evaluateAll(rows =>
-    rows.map(tr => Array.from(tr.cells, td => Number(td.textContent))));
   const groupedPreview = await page.request.post(studio, {form:{...summaryForm,format:"json",definition:JSON.stringify(grouped)}});
-  assert.deepEqual((await groupedPreview.json()).rows, groupedRows);
+  const groupedRows = (await groupedPreview.json()).rows;
+  assert.deepEqual(await summaryCells(), labeledRows(groupedRows));
   assert.ok(await page.locator("#studio-detail-actions").isHidden());
   // Each key is unique. Focus follows a key when the order changes.
   const second = page.locator("#studio-group-by-1");
@@ -1206,8 +1210,7 @@ try {
   });
   await page.getByRole("button", {name:"Calculate across the full collection"}).press("Enter");
   await page.getByRole("heading", {name:"Full collection summary"}).waitFor();
-  assert.deepEqual(await page.locator(".studio-table tbody tr").evaluateAll(rows =>
-    rows.map(tr => Array.from(tr.cells, td => Number(td.textContent)))), totals);
+  assert.deepEqual(await summaryCells(), labeledRows(totals));
   assert.deepEqual(JSON.parse(await definition.inputValue()), pair);
   const summaryColumns = [...pair.group_by, ...headers];
   for (const extension of ["csv","tsv","json"]) {
@@ -1364,6 +1367,10 @@ try {
     assert.equal(await draft.inputValue(), "SELECT " + key +
       ", COUNT(item_id), COUNT(DISTINCT instance_id), COUNT(DISTINCT work_id)\nFROM inventory_v2\nGROUP BY " +
       key + "\nORDER BY " + key);
+    // Even with a matching inactive block draft, SQL results stay numeric.
+    await page.locator('button[value="html"]').press("Enter");
+    await page.waitForSelector("#preview-title");
+    for (const [id] of await summaryCells()) assert.match(id, /^\d+$/);
     await page.locator('button[value="to_blocks"]').press("Enter");
     assert.deepEqual(JSON.parse(await definition.inputValue()), branchSummary);
     const branchDetail = {version:2,columns:[key,"instance_id","work_id"],filter:null};
@@ -1374,9 +1381,23 @@ try {
       const items = rows.filter(row => row[0] === id);
       return [id, items.length, new Set(items.map(row => row[1])).size, new Set(items.map(row => row[2])).size];
     });
+    await page.locator('button[value="summary"]').press("Enter");
+    await page.getByRole("heading", {name:"Full collection summary"}).waitFor();
+    assert.deepEqual(await summaryCells(), labeledRows(expected));
     const file = page.waitForEvent("download");
     await page.locator('button[value="summary_json"]').press("Enter");
     assert.deepEqual(JSON.parse(await readFile(await (await file).path(), "utf8")).rows, expected);
+    if (key === "home_branch_id") {
+      await second.selectOption("holding_branch_id");
+      await page.locator('button[value="html"]').press("Enter");
+      await page.getByRole("heading", {name:"Full collection summary"}).waitFor({state:"detached"});
+      await page.waitForSelector("#preview-title");
+      const twoKeys = await page.request.post(studio, {form:{...workForm,format:"json",definition:await definition.inputValue()}});
+      const both = (await twoKeys.json()).rows;
+      assert.deepEqual(await summaryCells(), both.map(([home,holding,...values]) => [
+        home + " · " + branchNames.get(home), holding + " · " + branchNames.get(holding), ...values.map(String),
+      ]));
+    }
   }
   assert.deepEqual(errors, []);
   console.log("report studio: keyboard and drag composition, undo/redo, private save, reopen, SQL, preview, download passed");

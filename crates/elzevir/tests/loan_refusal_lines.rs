@@ -345,3 +345,127 @@ fn the_desk_refusal_names_the_value_the_rule_and_the_next_step() {
     );
     drop(server);
 }
+
+/// Opens the stopped library's store, sets `values` at the default scope and closes it.
+fn set_rules(data: &Path, values: &[(&str, Option<&str>)]) {
+    let store = ElzevirStore::open(
+        &data.join("elzevir.db"),
+        &StoreConfig::default(),
+        ElzevirHandler,
+    )
+    .unwrap();
+    submit(
+        &store,
+        WriteCommand::Circulation(CirculationCommand::SetRules(RuleChange {
+            scope: RuleScopeKey::default(),
+            values: values
+                .iter()
+                .map(|(name, value)| ((*name).to_owned(), value.map(str::to_owned)))
+                .collect(),
+        })),
+    );
+    store.shutdown().unwrap();
+}
+
+/// The result lines of a desk page, in order.
+fn lines(page: &str) -> Vec<&str> {
+    page.split("<p class=\"codes-alert")
+        .skip(1)
+        .filter_map(|piece| piece.split_once("\">"))
+        .filter_map(|(_, rest)| rest.split("</p>").next())
+        .collect()
+}
+
+/// The renewal desk at `/equipe/circulacao/renovacao` for `account`: posts one reading.
+fn renewal_desk(address: SocketAddr, account: &str) -> impl Fn(&str) -> String {
+    let cookie = sign_in(address, account);
+    let page = request(address, "GET", "/equipe/circulacao/renovacao", &cookie, "");
+    assert!(page.starts_with("HTTP/1.0 200 "), "{page}");
+    let token = value_after(&page, "name=\"csrf\" value=\"").to_owned();
+    let headers = format!("{cookie}Content-Type: application/x-www-form-urlencoded\r\n");
+    move |barcode| {
+        request(
+            address,
+            "POST",
+            "/equipe/circulacao/renovacao",
+            &headers,
+            &format!("csrf={token}&barcode={barcode}"),
+        )
+    }
+}
+
+/// Renewing by barcode at the renewal desk answers what the patron record answers for the
+/// same loan, refusal by refusal, after one line that names the barcode
+/// (docs/specs/circulation/renewal.md, items 10 to 13; W1-6).
+#[test]
+fn the_renewal_desk_refuses_with_the_records_lines() {
+    let data = tempfile::tempdir().unwrap();
+    let patron = library(data.path());
+    let (server, address) = start(data.path());
+    assert!(desk(address, patron, "cir")("lend", "0001").contains("Lent until"));
+    // Asks the record and then the desk, so the record's refusal comes first and writes
+    // nothing either may see.
+    let compare = |address: SocketAddr, account: &str| {
+        let on_record = desk(address, patron, account)("renew%3A0001", "");
+        let at_desk = renewal_desk(address, account)("0001");
+        assert!(at_desk.starts_with("HTTP/1.0 422 "), "{at_desk}");
+        let refused = lines(&at_desk);
+        assert_eq!(refused.first(), Some(&"Not renewed: 0001."), "{at_desk}");
+        assert_eq!(refused[1..], lines(&on_record)[..], "{on_record}");
+        // The page names no patron (renewal.md, item 12).
+        assert!(
+            !at_desk.contains("Leitor") && !at_desk.contains("W0001"),
+            "{at_desk}"
+        );
+        refused[1].to_owned()
+    };
+    // No rule sets renewals: too many, without a rule, for the desk and for an administrator.
+    assert!(compare(address, "cir").starts_with("This loan was renewed 0 times"));
+    assert!(compare(address, "adm").contains("Administration › Circulation rules"));
+    drop(server);
+
+    // Too soon: renewals open three days before the due date.
+    set_rules(
+        data.path(),
+        &[
+            ("renewalsallowed", Some("1")),
+            ("norenewalbefore", Some("3")),
+        ],
+    );
+    let (server, address) = start(data.path());
+    assert!(compare(address, "cir").starts_with("It is too soon to renew this loan"));
+    drop(server);
+
+    // Allowed once: the desk renews and says until when; the next reading is too many,
+    // now with the rule that decided.
+    set_rules(data.path(), &[("norenewalbefore", None)]);
+    let (server, address) = start(data.path());
+    let renew = renewal_desk(address, "cir");
+    let renewed = renew("0001");
+    assert!(renewed.starts_with("HTTP/1.0 200 "), "{renewed}");
+    let done = lines(&renewed);
+    assert_eq!(done.len(), 1, "{renewed}");
+    assert!(done[0].starts_with("Renewed: 0001, until "), "{renewed}");
+    // The field is empty and ready for the next reading (barcode-scan.md, item 13).
+    assert!(
+        renewed.contains(
+            r#"name="barcode" maxlength="64" autocomplete="off" value="" autofocus data-scan"#
+        ),
+        "{renewed}"
+    );
+    assert!(
+        compare(address, "cir").starts_with("This loan was renewed 1 times; the rule allows 1.")
+    );
+
+    // An Item that is not on loan, and a barcode no Item has, in one line each.
+    let free = renew("0002");
+    assert_eq!(lines(&free), ["0002 is not on loan."], "{free}");
+    assert!(
+        free.contains(r#"<a href="/equipe/circulacao/exemplar?codigo=0002">Look up the item</a>"#),
+        "{free}"
+    );
+    let unknown = renew("9999");
+    assert_eq!(lines(&unknown).len(), 2, "{unknown}");
+    assert_eq!(lines(&unknown)[0], "Not renewed: 9999.", "{unknown}");
+    drop(server);
+}

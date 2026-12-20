@@ -271,7 +271,7 @@ pub use staff_patrons::{
     PatronHeader, PatronLine, RestrictionRow, SheetChoices, SheetLineView, SheetResult, SlipLine,
     SlipSection, StaffCheckin, StaffCheckoutSlip, StaffHoldHistory, StaffPatron,
     StaffPatronCategories, StaffPatronFields, StaffPatronForm, StaffPatronGuarantors,
-    StaffPatronSheet, StaffPatrons, StatusChip,
+    StaffPatronSheet, StaffPatrons, StaffRenewal, StatusChip,
 };
 pub use staff_print_images::{ImageFacts, ImageForm, ImageRow, StaffPrintImage, StaffPrintImages};
 pub use staff_print_settings::{

@@ -180,6 +180,7 @@ mod record_form;
 mod record_order_lines;
 mod refusal;
 mod registries;
+mod renewal_desk;
 mod report_download;
 mod report_studio;
 mod reports;

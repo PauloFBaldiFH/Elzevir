@@ -1074,6 +1074,13 @@ so adding branch counts can overstate collection-wide distinct totals.
 Use the regular summary preview and full export permissions and limits.
 Neither starting definition needs a branch parameter or SQL permission.
 
+In HTML block previews and full summaries, show the numeric ID and
+current branch name for every owning or holding branch grouping key,
+including keys after the first. Use the template gallery directory at
+display time. If the name is unavailable, keep the ID alone. Grouping,
+ordering and distinct counts always use IDs. Do not add names to detail
+rows, measure values, SQL results, saved definitions or downloads.
+
 **Withdrawn items** requires SQL permission. Its preview lists one row per withdrawn
 item in the sample, ordered by item ID, with the instance and both branches. The
 withdrawal condition is part of the SQL and stays in the saved revision.
