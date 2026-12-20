@@ -4,6 +4,7 @@ Open a ready-to-edit collection overview using the existing mixed measures.
 ## Done
 Reviewed Guided reports and tests, Work holdings grain and concurrent locale changes in #1347 and #1348.
 Before implementation the new template query failed with HTTP 400.
+554f30299 added browser coverage and specification. Implemented typed measures and bilingual template link. Checks running.
 ## Next
 Exercise the missing template, implement it and run workspace and browser checks.
 ## Decisions
