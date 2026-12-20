@@ -6,3 +6,4 @@
 - Decisions. Keep the current query and focus its input only when the selector cannot take focus.
 - Dead ends. None.
 - How to check. Run the Studio browser journey. PR #1368 changes separate grouping assertions.
+- Tests after 12e00c4ea. Cover a match already in use, Escape, undo, and an enabled replacement.

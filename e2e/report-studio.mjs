@@ -1300,8 +1300,19 @@ try {
   const lastControls = page.locator(".studio-column").filter({has:measureAt(2)}).locator("button");
   await lastControls.first().press("Enter");
   assert.equal(await measureAt(1).inputValue(), "max.item_count");
+  // The remaining measure already uses the only match, so Add measure cannot take focus.
+  await findColumn.fill("max.item_count");
+  await lastControls.last().press("Enter");
+  assert.ok(await measureAt(2).isDisabled());
+  assert.ok(await findColumn.evaluate(el => el === document.activeElement));
+  assert.equal(await findColumn.inputValue(), "max.item_count");
+  await page.keyboard.press("Escape");
+  assert.ok(await measureAt(2).isEnabled());
+  await page.locator("#studio-undo").press("Enter");
+  assert.equal(await measureAt(2).inputValue(), "avg.item_count");
   await lastControls.last().press("Enter");
   assert.equal(await measureAt(2).inputValue(), "");
+  assert.ok(await measureAt(2).evaluate(el => el === document.activeElement));
   for (let i = 0; i < 2; ++i) await page.locator("#studio-undo").press("Enter");
   assert.deepEqual(JSON.parse(await definition.inputValue()), mixed);
   await page.locator('button[value="to_sql"]').press("Enter");
