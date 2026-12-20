@@ -120,3 +120,18 @@ The page of section 8 also serves the entities of Administration that people and
 5. **No patron.** These Histories name no patron.
 
 Tests: `crates/elzevir-app/src/audit_entities/tests.rs` (a registry change touches its branch or policy, a shelving place nothing) and `crates/elzevir/tests/entity_history/staff.rs` (an account, a profile, a branch and a policy through the server: their lines, the links on their pages and the refusals).
+
+## 11. The History of patron categories, the circulation rules and the settings (evolution wave 1, `W1-15`)
+
+The page of section 8 also serves the last entities of section 4: a patron category, the institution's circulation rules and its two rows of settings.
+
+1. **Where.**
+   - A patron category: `GET /equipe/leitores/categorias/{id}/historico`, linked from its row on the categories page, for staff who keep patrons. It leads back to that page.
+   - The circulation rules: `GET /equipe/admin/regras/historico`, the catalog settings: `GET /equipe/admin/catalogo/historico`, and the portal's appearance: `GET /equipe/admin/aparencia/historico`. Each is linked under its page's heading, for the staff who may open that page (administration), and leads back to it.
+   - Any other account gets the refusal page of section 8.
+2. **One of each.** The rules and each row of settings are one entity with a fixed number (section 4), so their addresses take no number. Their heading names the page, and they are never "deleted": with no change yet, the History says so with no entries.
+3. **What each holds.** A patron category: its creation and each save with the name it got, deletion, its guarantor rules, the circulation rules, overdue notice rules and due date notices set for it. The circulation rules: every change of a rule at any scope, whose own branch, category or policy History shows it too. The catalog settings: saves and call number profiles. The appearance: saves, logo and carousel.
+4. **Lines.** One sentence per change, without the values before and after, as in section 9. The rules page itself shows the values in force.
+5. **No patron.** These Histories name no patron; a category's History does not list its patrons.
+
+Tests: `crates/elzevir/tests/entity_history/settings.rs` (a category and the rules through the server, the settings' empty Histories, the links on each page and the refusals).
