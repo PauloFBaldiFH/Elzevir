@@ -25,6 +25,8 @@ use crate::session::ActiveSession;
 use crate::staff::current_session;
 use crate::{AppState, render};
 
+mod inspection;
+
 const PAGE: &str = "/equipe/admin/catalogo";
 
 /// The barcode format in force: the one saved on the page, else `elzevir.toml`'s
@@ -170,6 +172,7 @@ fn page(
     state: &AppState,
     session: &ActiveSession,
     shown: &Shown,
+    params: &PageParams,
     chosen: AutoBarcode,
     notice: Option<String>,
     refused: Option<(StatusCode, String)>,
@@ -222,6 +225,12 @@ fn page(
             .map(|(name, p)| profile_form(name, p))
             .chain(std::iter::once(profile_form("", &Profile::default())))
             .collect(),
+        inspection: state
+            .inner
+            .config
+            .author_table
+            .as_deref()
+            .map(|table| inspection::inspect(table, params, shown, t)),
         table_names: state
             .inner
             .config
@@ -240,8 +249,11 @@ fn page(
 }
 
 /// Query string of the page: what the last change did.
-#[derive(Deserialize)]
+#[derive(Default, Deserialize)]
 pub(crate) struct PageParams {
+    section: Option<String>,
+    heading: Option<String>,
+    table_page: Option<usize>,
     #[serde(default)]
     feito: Option<String>,
 }
@@ -256,6 +268,14 @@ pub(crate) async fn form(
         Ok(opened) => opened,
         Err(response) => return *response,
     };
+    if params.section.as_ref().is_some_and(|s| s.len() > 48)
+        || params
+            .heading
+            .as_ref()
+            .is_some_and(|s| s.chars().count() > 256 || s.chars().any(char::is_control))
+    {
+        return StatusCode::BAD_REQUEST.into_response();
+    }
     let read = match read(&state, &store).await {
         Ok(read) => read,
         Err(response) => return *response,
@@ -265,7 +285,7 @@ pub(crate) async fn form(
         .auto_barcode_or(state.inner.config.auto_barcode);
     let notice = (params.feito.as_deref() == Some("salvo"))
         .then(|| state.inner.i18n.get("catalog-settings-saved"));
-    page(&state, &session, &read, chosen, notice, None)
+    page(&state, &session, &read, &params, chosen, notice, None)
 }
 
 /// The fields the form posts.
@@ -304,6 +324,7 @@ pub(crate) async fn save(
                     &state,
                     &session,
                     &read,
+                    &PageParams::default(),
                     chosen,
                     None,
                     Some((StatusCode::UNPROCESSABLE_ENTITY, message)),
@@ -331,6 +352,7 @@ pub(crate) async fn save(
                     &state,
                     &session,
                     &read,
+                    &PageParams::default(),
                     format,
                     None,
                     Some((

@@ -732,3 +732,56 @@ fn automatic_preview_resolves_each_draft_item_and_allows_a_manual_override() {
     let html = request(address, "GET", &grid, &chief, "");
     assert!(html.contains("class=\"call-profile-name\"><option value=\"\""));
 }
+
+#[test]
+fn inspect_author_tables_without_writing() {
+    let data = tempfile::tempdir().unwrap();
+    library(data.path());
+    let file = data.path().join("authors.txt");
+    std::fs::write(
+        data.path().join("elzevir.toml"),
+        "[call_number]\nauthor_table = 'authors.txt'\n",
+    )
+    .unwrap();
+    let mut text = String::from("Ab 101\nAd 109\n");
+    for i in 10..30 {
+        text.push_str(&format!("B{i} {i}\n"));
+    }
+    text.push_str("@table junior\nAb 202\nAd 209\nAb 999\n???\nAf 100\n");
+    std::fs::write(&file, &text).unwrap();
+    let (_server, address) = start(data.path());
+    let admin = sign_in(address, "admin");
+    let editor = sign_in(address, "editor");
+    let get = |query: &str, who: &str| request(address, "GET", &format!("{PAGE}?{query}"), who, "");
+    let denied = get("section=junior&heading=Ac", &editor);
+    assert_status(&denied, 403);
+    assert!(!denied.contains("A202"));
+    for (query, expected) in [
+        ("heading=Ad", "A109"),
+        ("heading=Ac", "A101"),
+        ("heading=Aa", "A101"),
+        ("heading=Ac&section=junior", "A202"),
+        ("heading=B29", "B29"),
+    ] {
+        let page = get(query, &admin);
+        assert_status(&page, 200);
+        assert!(
+            page.contains(&format!("<strong>{expected}</strong>")),
+            "{query}"
+        );
+        assert!(page.contains("name=\"row_version\" value=\"1\""));
+    }
+    let first = get("heading=Ac", &admin);
+    assert!(!first.contains("<td>B29</td>"));
+    assert!(get("table_page=2", &admin).contains("<td>B29</td>"));
+    let junior = get("section=junior", &admin);
+    for line in 26..=28 {
+        assert!(junior.contains(&format!("— {line}</li>")));
+    }
+    assert!(!get("heading=Z", &admin).contains("<mark>"));
+    let stale = get("section=gone&heading=Ad", &admin);
+    assert!(stale.contains("role=\"alert\""));
+    assert!(!stale.contains("<strong>A109</strong>"));
+    assert_status(&get(&format!("heading={}", "a".repeat(257)), &admin), 400);
+    assert_eq!(std::fs::read_to_string(file).unwrap(), text);
+}

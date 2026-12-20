@@ -26,6 +26,8 @@ pub struct StaffCatalogSettings<'a> {
     pub scopes: &'a [(String, String)],
     /// Whether the installation provides an author table.
     pub table_available: bool,
+    /// Inspection of the loaded snapshot, independent of profile edits.
+    pub inspection: Option<TableInspection>,
     /// Installed named sections.
     pub table_names: Vec<String>,
     /// What the last change did, as shown.
@@ -83,4 +85,35 @@ pub struct ProfileForm {
     pub layout: String,
     /// Separator between present parts.
     pub separator: String,
+}
+
+/// Bounded view of a single author table section.
+#[derive(Default)]
+pub struct TableInspection {
+    /// Whether this request opened the inspector.
+    pub open: bool,
+    /// Installed identifiers and counts.
+    pub sections: Vec<(String, usize)>,
+    /// Requested identifier.
+    pub selected: String,
+    /// Missing section in a stale request.
+    pub missing: bool,
+    /// Profiles using the selected table.
+    pub users: Vec<String>,
+    /// Typed heading.
+    pub heading: String,
+    /// Filing key.
+    pub key: String,
+    /// Match explanation.
+    pub reason: String,
+    /// Matched heading, number and file line.
+    pub result: Option<(String, String, usize)>,
+    /// Localized issue names and source line lists.
+    pub diagnostics: Vec<(String, String)>,
+    /// Line, heading, digits and match flag.
+    pub rows: Vec<(usize, String, String, bool)>,
+    /// One-based current page.
+    pub page: usize,
+    /// Last page.
+    pub pages: usize,
 }

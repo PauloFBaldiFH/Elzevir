@@ -21,20 +21,23 @@ const MAX_REPORTED: usize = 30;
 
 /// One entry of the table.
 #[derive(Debug, Clone, PartialEq, Eq)]
-struct Entry {
+pub struct TableEntry {
+    /// One-based line in the installed file.
+    pub line: usize,
     /// The entry as the sort compares it ([`name_key`]).
-    key: String,
+    pub key: String,
     /// The number, as printed.
-    number: String,
+    pub number: String,
     /// The entry as printed.
-    text: String,
+    pub text: String,
 }
 
 /// An author table, its entries by initial letter and in key order.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct AuthorTable {
-    letters: BTreeMap<char, Vec<Entry>>,
+    letters: BTreeMap<char, Vec<TableEntry>>,
     named: BTreeMap<String, Self>,
+    report: TableReport,
 }
 
 /// What reading a table found, for the library to check against the book.
@@ -142,6 +145,48 @@ impl AuthorTable {
         Ok((table, report))
     }
 
+    /// Counts and bounded diagnostics for this section only.
+    #[must_use]
+    pub fn report(&self) -> &TableReport {
+        &self.report
+    }
+
+    /// Browse in filing order, skipping whole initial groups before the offset.
+    pub fn rows(&self, mut offset: usize) -> impl Iterator<Item = &TableEntry> {
+        self.letters.values().flat_map(move |group| {
+            let skip = offset.min(group.len());
+            offset -= skip;
+            group.iter().skip(skip)
+        })
+    }
+
+    /// Locate a normalized filing key and its zero-based position in this section.
+    /// A key before all entries in its initial group selects the first.
+    ///
+    /// # Errors
+    /// Returns a missing or unsupported initial without crossing letter boundaries.
+    pub fn match_key(&self, key: &str) -> Result<(usize, &TableEntry), NotationError> {
+        let letter = key
+            .chars()
+            .next()
+            .filter(char::is_ascii_lowercase)
+            .ok_or(NotationError::NoLetter)?;
+        let entries = self
+            .letters
+            .get(&letter)
+            .ok_or(NotationError::NoEntryForLetter)?;
+        let index = entries
+            .partition_point(|row| row.key.as_str() <= key)
+            .saturating_sub(1);
+        let start: usize = self
+            .letters
+            .range(..letter)
+            .map(|(_, rows)| rows.len())
+            .sum();
+        let found = entries.get(index).ok_or(NotationError::NoEntryForLetter)?;
+        Ok((start + index, found))
+    }
+
     /// The empty name selects the original table. Missing sections never fall back.
     #[must_use]
     pub fn select(&self, name: &str) -> Option<&Self> {
@@ -161,10 +206,11 @@ impl AuthorTable {
         &mut self,
         name: &str,
         lines: Vec<(usize, &str)>,
-        report: &mut TableReport,
+        total: &mut TableReport,
     ) -> Result<(), TableError> {
+        let mut report = TableReport::default();
         let mut seen: BTreeMap<char, BTreeSet<String>> = BTreeMap::new();
-        let mut rows: BTreeMap<char, Vec<(Entry, usize)>> = BTreeMap::new();
+        let mut rows: BTreeMap<char, Vec<TableEntry>> = BTreeMap::new();
         for (number, line) in lines {
             let line = line.trim_end_matches('\r');
             let trimmed = line.trim();
@@ -192,44 +238,52 @@ impl AuthorTable {
                     note(&mut report.repeated, number);
                     continue;
                 }
-                rows.entry(letter).or_default().push((
-                    Entry {
-                        key,
-                        number: digits.to_owned(),
-                        text: side.to_owned(),
-                    },
-                    number,
-                ));
+                rows.entry(letter).or_default().push(TableEntry {
+                    line: number,
+                    key,
+                    number: digits.to_owned(),
+                    text: side.to_owned(),
+                });
             }
         }
         let mut letters = BTreeMap::new();
         for (letter, mut entries) in rows {
             // Stable: a key repeated is refused above, so the order is total.
-            entries.sort_by(|a, b| a.0.key.cmp(&b.0.key));
+            entries.sort_by(|a, b| a.key.cmp(&b.key));
             // Decimal numbering (1, 11, 111, 112 ... 12) compares as text.
             for pair in entries.windows(2) {
-                if let [(before, _), (entry, line)] = pair
+                if let [before, entry] = pair
                     && entry.number < before.number
                 {
-                    note(&mut report.out_of_order, *line);
+                    note(&mut report.out_of_order, entry.line);
                 }
             }
             report.entries += entries.len();
-            letters.insert(
-                letter,
-                entries.into_iter().map(|(entry, _)| entry).collect(),
-            );
+            letters.insert(letter, entries);
         }
         if letters.is_empty() {
             return Err(TableError::Empty);
         }
+        total.lines += report.lines;
+        total.entries += report.entries;
+        for (all, local) in [
+            (&mut total.not_understood, &report.not_understood),
+            (&mut total.out_of_order, &report.out_of_order),
+            (&mut total.repeated, &report.repeated),
+        ] {
+            for &line in local {
+                note(all, line);
+            }
+        }
         if name.is_empty() {
+            self.report = report;
             self.letters = letters;
         } else {
             self.named.insert(
                 name.to_owned(),
                 Self {
                     letters,
+                    report,
                     ..Self::default()
                 },
             );
@@ -262,22 +316,8 @@ impl AuthorTable {
             MainEntry::Corporate(name) => (name_key(first_word(name)), mark),
             MainEntry::Title => (name_key(first_word(filed)), ""),
         };
-        let letter = key
-            .chars()
-            .next()
-            .filter(char::is_ascii_lowercase)
-            .ok_or(NotationError::NoLetter)?;
-        let entries = self
-            .letters
-            .get(&letter)
-            .ok_or(NotationError::NoEntryForLetter)?;
-        // The last entry at or before the name; a name before them all takes the first.
-        let found = entries
-            .iter()
-            .take_while(|candidate| candidate.key <= key)
-            .last()
-            .or_else(|| entries.first())
-            .ok_or(NotationError::NoEntryForLetter)?;
+        let (_, found) = self.match_key(&key)?;
+        let letter = found.key.chars().next().ok_or(NotationError::NoLetter)?;
         Ok(Notation {
             notation: format!("{}{}{mark}", letter.to_ascii_uppercase(), found.number),
             entry: found.text.clone(),
