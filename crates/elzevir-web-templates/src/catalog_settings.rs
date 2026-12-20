@@ -59,6 +59,8 @@ pub struct ProfileForm {
     pub name: String,
     /// Primary or the classification source.
     pub scheme: String,
+    /// Area for advisory shelf checks.
+    pub shelf: &'static str,
     /// Automatic destination.
     pub scope: String,
     /// Empty selects the original table.

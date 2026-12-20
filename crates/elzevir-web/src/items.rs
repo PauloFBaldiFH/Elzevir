@@ -8,7 +8,7 @@ use axum::Json;
 use axum::extract::{Path, State};
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Redirect, Response};
-use elzevir_app::call_number::suggest;
+use elzevir_app::call_number::{ShelfArea, ShelfProbe, suggest};
 use elzevir_app::catalog::{CodeLists, Named, Place};
 use elzevir_app::editing::Edit;
 use elzevir_app::export::stored_record;
@@ -291,12 +291,35 @@ struct PreviewRow {
     inventory: String,
 }
 
+impl PreviewRow {
+    fn shelf_probe(&self, area: ShelfArea, value: &str) -> Result<ShelfProbe, &'static str> {
+        let id = |s: &str| s.parse::<i64>().ok().filter(|id| *id > 0).ok_or("location");
+        let within_collection = area == ShelfArea::Collection;
+        Ok(ShelfProbe {
+            number: value.trim_matches(' ').to_ascii_uppercase(),
+            branch: match area {
+                ShelfArea::Off => return Err("off"),
+                ShelfArea::Library => None,
+                _ => Some(id(&self.home)?),
+            },
+            within_collection,
+            collection: if within_collection && !self.collection.is_empty() {
+                Some(id(&self.collection)?)
+            } else {
+                None
+            },
+        })
+    }
+}
+
 impl Preview {
     fn compose(
         &self,
         profiles: &std::collections::BTreeMap<String, elzevir_app::call_number::Profile>,
         record: &elzevir_app::catalog::NewRecord,
         table: Option<&elzevir_domain::call_number::AuthorTable>,
+        items: &dyn elzevir_app::items::ItemGridSource,
+        instance: InstanceId,
     ) -> Result<serde_json::Value, elzevir_app::call_number::Issue> {
         use elzevir_app::call_number::{Issue, automatic_profile};
         use serde_json::json;
@@ -304,6 +327,8 @@ impl Preview {
         let mut prepared = BTreeMap::new();
         let mut values = Vec::new();
         let mut sources = Vec::new();
+        let mut positions = BTreeMap::new();
+        let mut checks = Vec::new();
         for (index, row) in self.rows.iter().enumerate() {
             let (name, profile) = if self.name.is_empty() {
                 let Some(pair) = automatic_profile(profiles, &row.home, &row.collection) else {
@@ -329,12 +354,24 @@ impl Preview {
                     }
                 }
             };
-            values.push(base.compose(&row.copy, &row.inventory, &self.volume)?);
-            sources.push(json!({"name":name,"entry":base.entry}));
+            let value = base.compose(&row.copy, &row.inventory, &self.volume)?;
+            let check = row.shelf_probe(profile.shelf, &value).map(|probe| {
+                *positions.entry(probe.clone()).or_insert_with(|| {
+                    checks.push(probe);
+                    checks.len() - 1
+                })
+            });
+            values.push(value);
+            sources.push(json!({"name":name,"entry":base.entry,"shelf":profile.shelf,
+                "check":check.as_ref().ok(), "skipped":check.err()}));
         }
-        Ok(
-            json!({"values":values,"sources":sources,"entry":sources.first().and_then(|s|s.get("entry"))}),
-        )
+        let matches = if checks.is_empty() {
+            Some(Vec::new())
+        } else {
+            items.shelf_matches(instance, &checks).ok()
+        };
+        Ok(json!({"values":values,"sources":sources,"matches":matches,
+            "entry":sources.first().and_then(|s|s.get("entry"))}))
     }
 }
 
@@ -368,12 +405,19 @@ pub(crate) async fn preview(
     };
     let table = state.inner.config.author_table.clone();
     let records = Arc::clone(&state.inner.staff_ports.records);
+    let items = Arc::clone(&state.inner.staff_ports.items);
     let result = tokio::task::spawn_blocking(move || {
         let profiles = store.profiles().map_err(drop)?;
         let Some(stored) = stored_record(&*records, InstanceId(id)).map_err(drop)? else {
             return Ok::<_, ()>(Err(Issue::Layout));
         };
-        Ok(body.compose(&profiles, &stored.record, table.as_deref()))
+        Ok(body.compose(
+            &profiles,
+            &stored.record,
+            table.as_deref(),
+            &*items,
+            InstanceId(id),
+        ))
     })
     .await;
     let key = match result {
