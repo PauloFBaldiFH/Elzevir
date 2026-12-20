@@ -61,7 +61,7 @@
 
 ### Reading a patron's History
 
-20. **Reading the History is an opening (evolution roadmap item W1-15).** The History of a patron ([history](../catalog/history.md), section 5) is logged as an opening of the record (`patrons.view`) before it leaves the server, so who read a patron's trail is itself in that trail. An anonymized patron's History is shown to no one: with the patron's name gone, the History would still list what the patron borrowed, a reading history kept without consent. Koha keeps `action_logs` after deleting a patron and shows them in its log viewer; the Elzevir empties the personal fields of the log on anonymization (item 5) and does not show the trail at all.
+20. **Reading the History is an opening (evolution roadmap item W1-15).** The History of a patron ([history](../catalog/history.md), section 5) is logged as an opening of the record (`patrons.view`) before it leaves the server, so who read a patron's trail is itself in that trail. An anonymized patron's History is shown to no one: with the patron's name gone, the History would still list what the patron borrowed, a reading history kept without consent. Koha keeps `action_logs` after deleting a patron and shows them in its log viewer; the Elzevir empties the personal fields of the log on anonymization (item 5) and does not show the trail at all. For the same reason an Item's History names a patron only for staff who may see patrons and only when the patron keeps a reading history ([history](../catalog/history.md), section 6).
 
 ## 2. Origin in Koha
 

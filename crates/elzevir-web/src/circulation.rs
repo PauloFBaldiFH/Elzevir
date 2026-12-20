@@ -292,6 +292,10 @@ pub(crate) fn routes() -> axum::Router<AppState> {
             get(crate::item_status::item_status).post(crate::item_status::change_status),
         )
         .route(
+            "/equipe/circulacao/exemplar/{id}/historico",
+            get(crate::item_trail::history),
+        )
+        .route(
             "/equipe/circulacao/situacoes",
             get(crate::item_status::status_names).post(crate::item_status::change_name),
         )

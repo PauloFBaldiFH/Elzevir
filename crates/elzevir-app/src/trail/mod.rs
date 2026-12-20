@@ -71,6 +71,22 @@ pub trait TrailReader: Send + Sync {
         seq: i64,
         kinds: &[&str],
     ) -> Result<Option<TrailEntry>, CatalogReadError>;
+
+    /// The Item with this id, if it still exists.
+    ///
+    /// # Errors
+    ///
+    /// When storage fails.
+    fn item(&self, id: i64) -> Result<Option<TrailItem>, CatalogReadError>;
+}
+
+/// An Item, as its History names it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct TrailItem {
+    /// Its barcode, if it has one.
+    pub barcode: Option<String>,
+    /// The title of its Instance.
+    pub title: String,
 }
 
 /// A part of a patron's record.
@@ -129,6 +145,18 @@ pub enum What {
         kind: String,
         /// The barcode the command names, if any.
         barcode: Option<String>,
+        /// The patron the command names, if any: an Item's History names them only where
+        /// the screen may (history.md, section 6).
+        patron: Option<i64>,
+    },
+    /// A status of an Item changed, from one number to another (0 is none).
+    Status {
+        /// Which status.
+        status: crate::item_status::StatusKind,
+        /// The number it had.
+        from: i64,
+        /// The number it got.
+        to: i64,
     },
     /// A choice turned on or off.
     Turned {
@@ -148,19 +176,32 @@ pub enum What {
 /// so a later or damaged entry still shows ("Other change" when the kind has no sentence).
 #[must_use]
 pub fn describe(entry: &TrailEntry, earlier: Option<&TrailEntry>) -> What {
-    let done = |barcode: Option<&String>| What::Done {
+    let named = |barcode: Option<&String>, patron: Option<i64>| What::Done {
         kind: entry.kind.clone(),
         barcode: barcode.cloned(),
+        patron,
     };
+    let done = |barcode: Option<&String>| named(barcode, None);
     let Ok(command) = serde_json::from_str::<WriteCommand>(&entry.command) else {
         return done(None);
     };
     match &command {
         WriteCommand::Circulation(circulation) => match circulation {
-            CirculationCommand::Checkout(request) => done(Some(&request.barcode)),
+            CirculationCommand::Checkout(request) => {
+                named(Some(&request.barcode), Some(request.patron.0))
+            }
             CirculationCommand::Checkin(request) => done(Some(&request.barcode)),
-            CirculationCommand::Renew(request) => done(Some(&request.barcode)),
-            CirculationCommand::PlaceHold(request) => done(Some(&request.barcode)),
+            CirculationCommand::Renew(request) => {
+                named(Some(&request.barcode), request.by_patron.map(|p| p.0))
+            }
+            CirculationCommand::PlaceHold(request) => {
+                named(Some(&request.barcode), Some(request.patron.0))
+            }
+            CirculationCommand::SetItemStatus(change) => What::Status {
+                status: change.kind,
+                from: change.from,
+                to: change.to,
+            },
             _ => done(None),
         },
         WriteCommand::Patrons(PatronCommand::SetReadingHistory {

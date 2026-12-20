@@ -75,11 +75,65 @@
     future.length = 0;
   }
   const output = document.getElementById("studio-output");
-  const groupBy = document.getElementById("studio-group-by");
-  groupBy?.addEventListener("change", () => change(() => {
-    if (groupBy.value) model.group_by = groupBy.value;
+  function groupKeys() {
+    if (model.group_by == null) return [];
+    return Array.isArray(model.group_by) ? model.group_by : [model.group_by];
+  }
+  function setGroups(keys) {
+    if (keys.length) model.group_by = keys.length === 1 ? keys[0] : keys;
     else delete model.group_by;
-  }, groupBy.id));
+  }
+  function moveControls(row, items, at, name, focus, update) {
+    for (const [offset, key] of [[-1,"up"],[1,"down"]]) {
+      const dest = at + offset;
+      const control = button(label(key), () => change(() => {
+        const reordered = items.slice();
+        reordered.splice(dest, 0, reordered.splice(at, 1)[0]);
+        update(reordered);
+      }, focus(dest)));
+      control.disabled = at < 0 || dest < 0 || dest >= items.length;
+      control.setAttribute("aria-label", label(key) + " · " + name);
+      row.append(control);
+    }
+  }
+  function paintGroups() {
+    const container = document.getElementById("studio-group-keys");
+    container.replaceChildren();
+    const keys = groupKeys();
+    const id = i => i ? "studio-group-by-" + i : "studio-group-by";
+    // One extra selector offers only the fields still available.
+    for (let i = 0; i <= keys.length && i < fields.size; ++i) {
+      const current = keys[i];
+      const row = node("div");
+      row.className = "studio-column";
+      const caption = node("label", i ? label("thenBy") + " " + (i + 1) : label("groupBy"));
+      const select = node("select");
+      select.id = id(i);
+      select.setAttribute("aria-describedby", "studio-group-hint");
+      if (!i || !current) select.add(new Option(label(i ? "addGroup" : "noGroup"), ""));
+      for (const [field, name] of fields) {
+        if (current === field || !keys.includes(field)) select.add(new Option(name, field));
+      }
+      select.value = current ?? "";
+      select.addEventListener("change", () => change(() => {
+        const next = keys.slice();
+        next[i] = select.value;
+        setGroups(select.value ? next : []);
+      }, select.id));
+      caption.append(select);
+      row.append(caption);
+      if (current) {
+        const name = label("groupBy") + " · " + fields.get(current);
+        moveControls(row, keys, i, name, id, setGroups);
+        const remove = button(label("remove"), () => change(() => {
+          setGroups(keys.filter(key => key !== current));
+        }, id(i)));
+        remove.setAttribute("aria-label", label("remove") + " · " + name);
+        row.append(remove);
+      }
+      container.append(row);
+    }
+  }
   output?.addEventListener("change", () => change(() => {
     if (output.value) model.count = output.value;
     else {
@@ -90,7 +144,7 @@
   function paint(focus) {
     if (output) {
       output.value = model.count ?? "";
-      groupBy.value = model.group_by ?? "";
+      if (model.count) paintGroups();
       document.getElementById("studio-group-controls").hidden = !model.count;
       document.getElementById("studio-detail-actions").hidden = Boolean(model.count);
     }
@@ -113,15 +167,7 @@
       }, input.id));
       fieldLabel.append(input, " " + fields.get(field));
       row.append(fieldLabel);
-      for (const [offset, key] of [[-1,"up"],[1,"down"]]) {
-        const dest = at + offset;
-        const control = button(label(key), () => change(() => {
-          model.columns.splice(dest, 0, model.columns.splice(at, 1)[0]);
-        }, "column-" + field));
-        control.disabled = at < 0 || dest < 0 || dest >= model.columns.length;
-        control.setAttribute("aria-label", label(key) + " · " + fields.get(field));
-        row.append(control);
-      }
+      moveControls(row, model.columns, at, fields.get(field), () => input.id, items => { model.columns = items; });
       columns.append(row);
     }
     document.getElementById("studio-tree").replaceChildren(socket(model.filter, [], v => {model.filter = v;}, () => {model.filter = null;}));
@@ -544,7 +590,8 @@
     if (model.version !== Number(form.dataset.sourceVersion) || !Array.isArray(model.columns) || !model.columns.length || new Set(model.columns).size !== model.columns.length ||
         !model.columns.every(f => fields.has(f)) || (model.filter !== null && !valid(model.filter, 1, {n:0}))) throw new Error();
     if (model.count != null && !Array.from(output?.options ?? []).some(o => o.value && o.value === model.count)) throw new Error();
-    if (model.group_by != null && (!model.count || !fields.has(model.group_by))) throw new Error();
+    const keys = groupKeys();
+    if (keys.length && (!model.count || new Set(keys).size !== keys.length || !keys.every(f => fields.has(f)))) throw new Error();
     choose(selected); paint();
     document.getElementById("studio-blocks").hidden = false;
   } catch {

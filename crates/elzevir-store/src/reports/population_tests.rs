@@ -48,7 +48,7 @@ fn works_and_instances_preserve_empty_entities_and_match_the_catalog() {
     for (source, reference, expected) in cases {
         let blocks = Definition {
             count: None,
-            group_by: None,
+            group_by: Vec::new(),
             version: source as u8,
             columns: source.fields().to_vec(),
             filter: None,
