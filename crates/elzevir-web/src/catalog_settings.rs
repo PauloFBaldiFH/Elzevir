@@ -350,6 +350,7 @@ pub(crate) async fn save(
 }
 
 fn profile_form(name: &str, p: &Profile) -> ProfileForm {
+    use elzevir_app::call_number::ShelfArea;
     let frequency = |f| match f {
         Frequency::All => "all",
         Frequency::Later => "later",
@@ -358,6 +359,12 @@ fn profile_form(name: &str, p: &Profile) -> ProfileForm {
     ProfileForm {
         name: name.into(),
         scheme: p.scheme.clone(),
+        shelf: match p.shelf {
+            ShelfArea::Library => "library",
+            ShelfArea::Branch => "branch",
+            ShelfArea::Collection => "collection",
+            ShelfArea::Off => "off",
+        },
         scope: p.scope.clone(),
         table_name: p.table_name.clone(),
         layout: p.layout.clone(),

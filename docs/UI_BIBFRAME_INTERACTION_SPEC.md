@@ -829,3 +829,5 @@ Paulo's proposal, 2026-11-20. Loans appear as cards to the left of the patron re
 - Choosing the initial mode in `elzevir.toml`.
 
 With automatic selection enabled, show the resolved profile for each draft row in the call number preview. Selecting a named profile overrides automatic selection for that preview.
+
+Generated call numbers show advisory conflicts per draft row. Keep the row editable and offer the same apply and cancel actions even when sharing a number is intentional.
