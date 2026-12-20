@@ -950,6 +950,45 @@ try {
   await output.press("Home");
   assert.deepEqual(JSON.parse(await definition.inputValue()), originalRows);
   assert.ok(await page.locator("#studio-detail-actions").isVisible());
+  // A grouping key is independent of the counted columns and survives SQL and save.
+  const grouping = page.getByRole("combobox", {name:"Group by", exact:true});
+  assert.ok(await page.locator("#studio-group-controls").isHidden());
+  await output.press("End");
+  assert.deepEqual(await grouping.locator("option").evaluateAll(options => options.map(o => o.value)), ["", ...v1Fields]);
+  for (let i = 0; i < 3; ++i) await grouping.press("ArrowDown");
+  assert.equal(await grouping.inputValue(), "home_branch_id");
+  assert.ok(await grouping.evaluate(el => el === document.activeElement));
+  const grouped = {...summary, group_by:"home_branch_id"};
+  assert.deepEqual(JSON.parse(await definition.inputValue()), grouped);
+  await output.press("Home");
+  assert.deepEqual(JSON.parse(await definition.inputValue()), originalRows);
+  await page.locator("#studio-undo").press("Enter");
+  assert.equal(await grouping.inputValue(), grouped.group_by);
+  await page.locator('button[value="to_sql"]').press("Enter");
+  const groupedSql = "SELECT home_branch_id, " + headers.join(", ") +
+    "\nFROM inventory_v1\nWHERE withdrawn = :value\nGROUP BY home_branch_id\nORDER BY home_branch_id";
+  const draft = page.locator("#studio-sql");
+  assert.equal(await draft.inputValue(), groupedSql);
+  const wrongOrder = groupedSql.replace("ORDER BY home_branch_id", "ORDER BY item_id");
+  await draft.fill(wrongOrder);
+  await page.locator('button[value="to_blocks"]').press("Enter");
+  assert.match(await page.getByRole("alert").innerText(), /same field alone in GROUP BY and ORDER BY/);
+  assert.equal(await draft.inputValue(), wrongOrder);
+  assert.deepEqual(JSON.parse(await definition.inputValue()), grouped);
+  await draft.fill(groupedSql);
+  await page.locator('button[value="to_blocks"]').press("Enter");
+  assert.equal(await grouping.inputValue(), grouped.group_by);
+  await page.locator('button[value="save"]').press("Enter");
+  await page.waitForURL(/\?id=\d+$/);
+  assert.deepEqual(JSON.parse(await definition.inputValue()), grouped);
+  await page.locator('button[value="html"]').press("Enter");
+  await page.waitForSelector("#preview-title");
+  assert.deepEqual(await page.locator(".studio-table thead th").allTextContents(), [grouped.group_by, ...headers]);
+  const groupedRows = await page.locator(".studio-table tbody tr").evaluateAll(rows =>
+    rows.map(tr => Array.from(tr.cells, td => Number(td.textContent))));
+  const groupedPreview = await page.request.post(studio, {form:{...summaryForm,format:"json",definition:JSON.stringify(grouped)}});
+  assert.deepEqual((await groupedPreview.json()).rows, groupedRows);
+  assert.ok(await page.locator("#studio-detail-actions").isHidden());
   assert.deepEqual(errors, []);
   console.log("report studio: keyboard and drag composition, undo/redo, private save, reopen, SQL, preview, download passed");
 } finally {
