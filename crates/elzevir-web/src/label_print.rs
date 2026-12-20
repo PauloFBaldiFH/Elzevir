@@ -367,6 +367,14 @@ fn positions(sheet: Option<&Sheet>, start: u16) -> Vec<StartPosition> {
         .collect()
 }
 
+/// Whether the operator may print labels, as `opened` checks it: the batches' test, the
+/// print settings and the label reader connected.
+pub(crate) fn prints_labels(state: &AppState, session: &ActiveSession) -> bool {
+    crate::label_batches::keeps_batches(state, session)
+        && state.print_settings.is_some()
+        && state.label_reader.is_some()
+}
+
 /// The signed-in operator and everything a print of `source` reads, or the answer that
 /// ends the request.
 pub(crate) async fn opened(
