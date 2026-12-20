@@ -28,8 +28,8 @@ use elzevir_domain::catalog::BranchId;
 use elzevir_domain::circulation_rules::RuleScopeKey;
 use elzevir_domain::notice::{NoticeLevel, OverdueLevel, Transports};
 use elzevir_domain::patron::{Cpf, Enrolment, PatronCategoryId, PatronId};
-use elzevir_store::{ElzevirHandler, ElzevirStore, StoreConfig};
 use jiff::civil::date;
+use store_access::{open, submit};
 
 mod circulation_reports;
 #[path = "../../elzevir-web/tests/contract/mod.rs"]
@@ -38,6 +38,7 @@ mod entries;
 mod operate_by_code;
 mod patron_history;
 mod refusal_pages;
+mod store_access;
 
 struct Server(Child);
 
@@ -90,19 +91,6 @@ fn request(address: SocketAddr, method: &str, path: &str, headers: &str, body: &
     let mut response = String::new();
     stream.read_to_string(&mut response).unwrap();
     response
-}
-
-fn open(data: &Path) -> ElzevirStore {
-    ElzevirStore::open(
-        &data.join("elzevir.db"),
-        &StoreConfig::default(),
-        ElzevirHandler,
-    )
-    .unwrap()
-}
-
-fn submit(store: &ElzevirStore, command: WriteCommand) -> WriteOutput {
-    store.submit(command).unwrap().wait().unwrap()
 }
 
 /// Three accounts (circulation, patrons, cataloguing only), a branch, a category and Ana.
