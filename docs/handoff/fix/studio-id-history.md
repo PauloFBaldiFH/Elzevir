@@ -1,0 +1,8 @@
+# Keep history when typing returns to the original IDs
+
+- Goal. Preserve both stacks for an unchanged ID editing session.
+- Done. Reproduced in Portuguese Chromium on 2e2b711a3. After undo, typing and deleting a digit permanently disabled redo.
+- Next. Add coverage for undo, redo and editing after returning to the original value.
+- Decisions. Exact text, one focus session. Keep the history cap. #1381 changes the private library independently.
+- Dead ends. None.
+- How to check. Browser journey plus a full stack of 40 edits on a disposable institution.
