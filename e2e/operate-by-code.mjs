@@ -112,10 +112,20 @@ async function ready(page, id, where) {
   assert.deepEqual(await focus(page), { id, tag: "INPUT", value: "" }, where);
 }
 
+/** The sequence number of the newest audit entry. */
+function lastOperation(dir) {
+  const db = new DatabaseSync(join(dir, "elzevir.db"), { readOnly: true });
+  const { last } = db.prepare("SELECT COALESCE(MAX(seq), 0) AS last FROM audit_log").get();
+  db.close();
+  return last;
+}
+
 async function check(name, browser, base, dir) {
   const context = await browser.newContext({ locale: "en-US" });
   const page = await context.newPage();
   const card = name === "chromium" ? "900001" : "900002";
+  // The browsers share one library, so only what this one writes is compared.
+  const before = lastOperation(dir);
 
   // Enrol a fictional patron for this browser.
   await page.goto(`${base}/equipe/login`);
@@ -212,8 +222,8 @@ async function check(name, browser, base, dir) {
   // What the audit log has: each reading once, in the order read.
   const db = new DatabaseSync(join(dir, "elzevir.db"), { readOnly: true });
   const done = db
-    .prepare("SELECT kind, command FROM audit_log WHERE kind IN ('circ.checkout', 'circ.checkin') ORDER BY seq")
-    .all()
+    .prepare("SELECT kind, command FROM audit_log WHERE kind IN ('circ.checkout', 'circ.checkin') AND seq > ? ORDER BY seq")
+    .all(before)
     .map((row) => `${row.kind} ${row.command.match(/"barcode":"([^"]*)"/)?.[1]}`)
     .filter((line) => [first, second, third, fourth, "999999"].some((code) => line.endsWith(` ${code}`)));
   db.close();
