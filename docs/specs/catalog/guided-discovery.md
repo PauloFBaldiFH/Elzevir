@@ -30,7 +30,7 @@ optional conjunctions or explicit exclusions between fields. A publication perio
 | Inclusive years | in YYYY, between YYYY and YYYY | em YYYY, entre YYYY e YYYY |
 
 Use straight double quotes or paired curved double quotes to delimit each
-value. Use all words unless the operator explicitly asks for a title mode. Preserve every
+value. Use all words unless the operator explicitly asks for a supported mode. Preserve every
 condition and every stated date bound. Use the same year limits as the catalog.
 Reject unknown clauses, repeated fields, control characters, empty values,
 unmatched quotes, invalid or reversed periods and overlong input without
@@ -93,7 +93,39 @@ Use the matching row's mode in the OPAC link, even after another condition.
 Only the title row changes. Exact matching uses the catalog's comparison
 without case, accents or punctuation. Its title values include series.
 Refuse repeated titles across modes, incomplete markers, unsupported modes
-and modifiers on other fields. Never substitute an all-words search.
+and title modifiers on other fields. Never substitute an all-words search.
+
+## Exact names, subjects and publication values (IA7k)
+
+For example, `exact author "Vale, Ana" exact subject "History" since 2000`.
+Use the ordinary public **Exact field** mode for each explicitly named
+field. The value matches one whole indexed heading, ignoring case,
+accents and punctuation under the catalog's comparison. Word order
+matters. Two separate names cannot supply halves of one exact match.
+
+| Field | English | Brazilian Portuguese |
+| --- | --- | --- |
+| Contributor | `exact author`, `exact contributor` | `autor exato`, `colaborador exato` |
+| Person or family | `exact person` | `pessoa exata` |
+| Organization | `exact organization` | `organização exata`, `instituição exata` |
+| Meeting | `exact event`, `exact meeting` | `evento exato` |
+| Subject | `exact subject` | `assunto exato` |
+| Series | `exact series` | `série exata` |
+| Publisher | `exact publisher` | `editora exata` |
+| Place | `exact place of publication` | `local de publicação exato` |
+
+Accept these Portuguese markers without accents too. Retain each
+field's existing coverage. For instance, a person can be a contributor
+or a subject. Exact author searches indexed contributors, including
+secondary contributors. It does not identify a particular authority.
+Use indexed headings for exact comparison. Variant-only word hits
+do not suffice.
+
+Keep each row's operator, displayed value and mode, including a later
+exclusion. Reject repeated fields across modes, incomplete markers,
+unsupported fields such as an exact host title and a numeric-only place.
+Never infer exact matching from quotation marks. An ordinary request
+such as `about "History"` still searches for words.
 
 ## Names in the public catalog (IA7e)
 
