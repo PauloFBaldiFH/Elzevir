@@ -1250,6 +1250,14 @@ try {
   const previewWork = await workPreview.json();
   assert.deepEqual(previewWork.columns, ["COUNT(work_id)","AVG(item_count)","MAX(item_count)"]);
   if (itemsPerWork.length <= 1000) assert.deepEqual(previewWork.rows,[expectedWork]);
+  await page.locator('button[value="html"]').press("Enter");
+  await page.waitForSelector("#preview-title");
+  assert.equal(await outdated.textContent(), "");
+  await measureAt(2).selectOption("min.item_count");
+  assert.match(await outdated.textContent(), /previous run/);
+  await page.locator("#studio-undo").press("Enter");
+  assert.equal(await outdated.textContent(), "");
+  assert.deepEqual(JSON.parse(await definition.inputValue()), mixed);
   await output.press("Home");
   assert.deepEqual(JSON.parse(await definition.inputValue()).columns, ["work_id","item_count"]);
   assert.deepEqual(errors, []);
