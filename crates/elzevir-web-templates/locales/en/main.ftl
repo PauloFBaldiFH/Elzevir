@@ -149,6 +149,15 @@ staff-login-submit = Sign in
 staff-login-welcome = Welcome to the staff area
 staff-login-welcome-lead = Sign in to catalog, lend and look after the collection.
 staff-login-invalid = Invalid username or password.
+staff-login-waiting = Too many refused attempts for this username from this computer or network, so the password was not checked.
+staff-login-wait-seconds = { $seconds ->
+    [one] Wait 1 second before trying again.
+   *[other] Wait { $seconds } seconds before trying again.
+}
+staff-login-wait-minutes = { $minutes ->
+    [one] Wait 1 minute before trying again.
+   *[other] Wait { $minutes } minutes before trying again.
+}
 staff-login-not-staff = This account cannot use the staff interface.
 staff-login-unavailable = Sign in is temporarily unavailable. Try again shortly.
 

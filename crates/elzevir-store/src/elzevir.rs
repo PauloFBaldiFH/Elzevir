@@ -185,6 +185,10 @@ fn dispatch(
         WriteCommand::Staff(StaffCommand::MigrateKoha(batch)) => {
             crate::koha_staff::apply(tx.connection(), batch)
         }
+        // The audit row the writer has just written is the whole effect.
+        WriteCommand::Staff(StaffCommand::SignInRefused(_)) => {
+            Ok(WriteOutput::SignInRefusalRecorded)
+        }
         WriteCommand::Catalog(command) => crate::catalog::apply(tx, command),
         WriteCommand::Patrons(command) => crate::patrons::apply(tx, command),
         WriteCommand::Circulation(command) => crate::circulation_rules::apply(tx, command),
@@ -337,6 +341,22 @@ impl StaffDirectory for ElzevirStore {
                 })
             })
             .transpose()
+    }
+}
+
+impl elzevir_app::staff::SignInJournal for ElzevirStore {
+    fn refused(
+        &self,
+        refusal: elzevir_app::staff::SignInRefused,
+    ) -> Result<(), StaffDirectoryError> {
+        // No actor: nobody is signed in. The row is the audit log's own.
+        let pending = self
+            .submit(WriteCommand::Staff(StaffCommand::SignInRefused(refusal)))
+            .map_err(|error| StaffDirectoryError(error.to_string()))?;
+        pending
+            .wait()
+            .map(|_recorded| ())
+            .map_err(|failure| StaffDirectoryError(failure.to_string()))
     }
 }
 

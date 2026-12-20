@@ -8,6 +8,8 @@
 #[path = "staff_login/capture.rs"]
 mod capture;
 mod common;
+#[path = "staff_login/wait.rs"]
+mod wait;
 
 use std::sync::Arc;
 
