@@ -1,0 +1,51 @@
+{% if let Some(v) = inspection %}
+<details id="author-table" {% if v.open %}open{% endif %}>
+<summary>{{ t.get("inspect-title") }}</summary>
+<p class="form-hint">{{ t.get("inspect-help") }}</p>
+<form method="get" action="/equipe/admin/catalogo#author-table" class="inspect-search">
+<label>{{ t.get("call-table-source") }}
+<select name="section">
+{% if v.missing %}<option selected value="{{ v.selected }}">{{ v.selected }} — {{ t.get("call-table-missing") }}</option>{% endif %}
+{% for (id, count) in v.sections %}
+<option value="{{ id }}"{% if *id == v.selected %} selected{% endif %}>{% if id.is_empty() %}{{ t.get("call-table-default") }}{% else %}{{ id }}{% endif %} ({{ count }})</option>
+{% endfor %}
+</select></label>
+<label>{{ t.get("inspect-heading") }}<input name="heading" maxlength="256" value="{{ v.heading }}"></label>
+<button type="submit">{{ t.get("inspect-search") }}</button>
+</form>
+<p role="alert" hidden>{{ t.get("inspect-failure") }}</p>
+<div tabindex="-1" class="inspection-results">
+<p><strong>{{ t.get("inspect-profiles") }}</strong>
+{% if v.users.is_empty() %} — {% else %}{{ v.users|join(", ") }}{% endif %}</p>
+{% if v.missing %}
+<p role="alert">{{ t.get("call-table-missing") }}</p>
+{% else %}
+{% if !v.diagnostics.is_empty() %}
+<p class="form-hint">{{ t.get("inspect-lines") }}</p>
+<ul>{% for (label, numbers) in v.diagnostics %}<li>{{ label }} — {{ numbers }}</li>{% endfor %}</ul>
+{% endif %}
+{% if !v.reason.is_empty() %}
+<p role="status">{{ t.get("inspect-key") }} <code>{{ v.key }}</code> · {{ v.reason }}
+{% if let Some((entry, notation, line)) = v.result %}
+ · {{ t.get("inspect-line") }} {{ line }} · {{ entry }} → <strong>{{ notation }}</strong>
+{% endif %}</p>
+{% endif %}
+<table>
+<caption>{% if v.selected.is_empty() %}{{ t.get("call-table-default") }}{% else %}{{ v.selected }}{% endif %} · {{ t.get("inspect-page") }} {{ v.page }} / {{ v.pages }}</caption>
+<thead><tr><th scope="col">{{ t.get("inspect-line") }}</th><th scope="col">{{ t.get("inspect-heading") }}</th><th scope="col">{{ t.get("call-digits") }}</th></tr></thead>
+<tbody>{% for (line, heading, digits, matched) in v.rows %}
+<tr><td>{{ line }}</td><td>{% if *matched %}<mark>{{ heading }}</mark>{% else %}{{ heading }}{% endif %}</td><td>{{ digits }}</td></tr>
+{% endfor %}</tbody>
+</table>
+{% if v.pages > 1 %}
+<form method="get" action="/equipe/admin/catalogo#author-table">
+<input type="hidden" name="heading" value="{{ v.heading }}">
+<input type="hidden" name="section" value="{{ v.selected }}">
+{% if v.page > 1 %}<button name="table_page" value="{{ v.page - 1 }}">{{ t.get("inspect-back") }}</button>{% endif %}
+{% if v.page < v.pages %}<button name="table_page" value="{{ v.page + 1 }}">{{ t.get("inspect-next") }}</button>{% endif %}
+</form>
+{% endif %}
+{% endif %}
+</div>
+</details>
+{% endif %}

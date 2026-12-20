@@ -192,7 +192,7 @@
         reordered.splice(dest, 0, reordered.splice(at, 1)[0]);
         update(reordered);
       }, focus(dest)));
-      control.disabled = at < 0 || dest < 0 || dest >= items.length;
+      control.disabled = dest < 0 || dest >= items.length;
       control.setAttribute("aria-label", label(key) + " · " + name);
       row.append(control);
     }
@@ -216,7 +216,8 @@
       select.id = id(i);
       select.setAttribute("aria-describedby", grouping ? "studio-group-hint" : "studio-output-hint");
       if ((grouping && !i) || !current) select.add(new Option(label(grouping ? (i ? "addGroup" : "noGroup") : "addMeasure"), ""));
-      for (const [field, name] of choices) {
+      // filterColumns supplies the choices for the empty Add measure selector.
+      if (grouping || current) for (const [field, name] of choices) {
         if (current === field || !keys.includes(field)) select.add(new Option(name, field));
       }
       select.value = current ?? "";
@@ -281,6 +282,57 @@
       delete model.group_by;
     }
   }, output.id));
+  const columns = document.getElementById("studio-columns");
+  const columnSearch = document.getElementById("studio-column-search");
+  const columnStatus = document.getElementById("studio-column-status");
+  function filterColumns() {
+    const words = normalize(columnSearch.value).split(/\s+/).filter(Boolean);
+    const matches = (id, name) => {
+      const text = normalize(id + " " + name);
+      return words.every(word => text.includes(word));
+    };
+    let first;
+    let count = 0;
+    if (Array.isArray(model.count)) {
+      const keys = pairs();
+      const add = document.getElementById("studio-measure-" + keys.length);
+      if (add) {
+        add.options.length = 1;
+        for (const [key, name] of pairOptions) {
+          if (keys.includes(key) || !matches(key, name)) continue;
+          add.add(new Option(name, key));
+          count++;
+        }
+        add.disabled = !count;
+        if (count) first = add;
+      }
+    } else {
+      for (const input of columns.querySelectorAll("input:not(:checked)")) {
+        const field = input.id.slice("column-".length);
+        const row = input.closest(".studio-column");
+        row.hidden = !matches(field, fields.get(field));
+        if (!row.hidden && !input.disabled) {
+          first ??= input;
+          count++;
+        }
+      }
+    }
+    columnStatus.textContent = !words.length ? "" : count
+      ? columnStatus.dataset.count + " (" + count + ")" : columnStatus.dataset.empty;
+    return first;
+  }
+  columnSearch.addEventListener("input", filterColumns);
+  columnSearch.addEventListener("keydown", event => {
+    if (event.isComposing) return;
+    if (event.key === "Escape" && columnSearch.value) {
+      event.preventDefault();
+      columnSearch.value = "";
+      filterColumns();
+    } else if (event.key === "Enter") {
+      event.preventDefault();
+      filterColumns()?.focus();
+    }
+  });
   function paint(focus) {
     if (output) {
       output.value = Array.isArray(model.count) ? "by_column" : model.count ?? "";
@@ -290,9 +342,9 @@
       document.getElementById("studio-detail-actions").hidden = Boolean(model.count);
     }
     syncDefinition();
-    const columns = document.getElementById("studio-columns");
     if (Array.isArray(model.count)) paintSelectors(columns, false);
     else paintColumns(columns);
+    filterColumns();
     paintTree(focus);
   }
   function paintColumns(columns) {
@@ -314,7 +366,7 @@
       }, input.id));
       fieldLabel.append(input, " " + fields.get(field));
       row.append(fieldLabel);
-      moveControls(row, model.columns, at, fields.get(field), () => input.id, items => { model.columns = items; });
+      if (at >= 0) moveControls(row, model.columns, at, fields.get(field), () => input.id, items => { model.columns = items; });
       columns.append(row);
     }
   }
@@ -323,6 +375,7 @@
     if (focus) {
       const target = document.getElementById(focus);
       if (target?.matches("[data-apply-operator]:disabled")) search.focus();
+      else if (target?.closest(".studio-column[hidden]")) columnSearch.focus();
       else target?.focus();
     }
   }

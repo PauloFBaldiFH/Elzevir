@@ -1981,7 +1981,12 @@ button.quiet { border: 1px solid var(--elzevir-color-border-strong); background:
 #studio-templates form:not([hidden]) {display:flex; flex-wrap:wrap; gap:.5rem; align-items:center}
 #studio-templates form label {min-width:0}
 .studio-column {margin:.35rem 0}
-.studio-column label {min-width:14rem}
+.studio-column label {flex-basis:100%; min-width:0}
+.studio-column button {align-self:stretch; padding-inline:.4rem; flex:1 1 0; min-width:0; white-space:normal; overflow-wrap:anywhere}
+.studio-column:has(button) {margin-bottom:1rem}
+.studio-column select {max-width:100%}
+#studio-column-search {box-sizing:border-box; width:100%; min-height:2.625rem}
+#studio-columns .studio-column[hidden] {display:none}
 .report-studio textarea, .report-studio pre {width:100%; box-sizing:border-box; font:1rem/1.5 monospace; overflow:auto}
 .report-studio textarea {padding:.75rem}
 .studio-comparison-tools {
@@ -3398,3 +3403,12 @@ main:has(.suggestion-worklist) { max-width: 72rem; }
   .issue-table tbody th { padding-right: 2rem; }
   .issue-generate-fields { grid-template-columns: 1fr; }
 }
+
+/* Installed author tables in Catalog settings. */
+.inspect-search { display: flex; flex-wrap: wrap; gap: 12px; align-items: end; }
+.inspect-search label { display: grid; gap: 4px; min-width: 0; flex: 1 1 14rem; }
+.inspect-search :is(input,select) { min-width: 0; padding: 6px; font: inherit; color: var(--text-main); background: var(--card-bg); border: 1px solid var(--card-border); border-radius: 6px; }
+.inspection-results { overflow-wrap: anywhere; margin-block: 1rem; }
+.inspection-results table { width: 100%; border-collapse: collapse; margin-block: 1rem; }
+.inspection-results :is(th,td) { padding: 5px; text-align: start; border-bottom: 1px solid var(--card-border); }
+.inspection-results caption { font-weight: 600; }

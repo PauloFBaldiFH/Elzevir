@@ -6,7 +6,7 @@ and [implementation decisions](05-implementation-decisions.md). It changes no
 product behavior. [The working specification](../specs/catalog/call-number.md)
 describes what ships. Keep proposed behavior here until its slice lands.
 
-**First work item: CN-01.** Deliver a read-only table check in Catalog settings.
+**Resume at CN-02 after confirming the merge of [CN-01](https://github.com/PauloFBaldiFH/Elzevir/pull/1364).** Start with a read-only delimited-text import preview.
 Do not wait for a scan, implement all phases at once or rebuild existing profiles.
 The IDs below are units of acceptance. Split them into reviewable PRs where needed.
 A slash between IDs in a dependency list means both are required.
@@ -15,7 +15,7 @@ A slash between IDs in a dependency list means both are required.
 
 Verified against main at `3a40cd9bb79b4e9313fa50e12d1e08853b73b479`, including
 [#1358](https://github.com/PauloFBaldiFH/Elzevir/pull/1358).
-All CN tasks below start **planned**. Reconcile with newer merges before coding.
+Tasks without a progress entry remain **planned**. Reconcile with newer merges before coding.
 
 | Area | Already working | Where to start |
 | --- | --- | --- |
@@ -277,4 +277,4 @@ is work in review. Confirm the merge and evidence before claiming completion.
 
 | ID and state | Base and branch | PR and paths | Checks actually run | Missing proof or decision | Next exact action |
 | --- | --- | --- | --- | --- | --- |
-| CN-01 planned | Baseline above | No implementation PR yet | See baseline only | Determine how parse diagnostics reach settings | Trace AuthorTable::parse to the settings handler, add fixture and permission tests |
+| CN-01 implemented, verify merge | f250c9e6c, codex/cn01-table-inspection | [#1364](https://github.com/PauloFBaldiFH/Elzevir/pull/1364), domain lookup and Catalog settings | Private CSV round trip, Chromium in both locales, see PR for checks | Human edition review remains separate | CN-02, compare a proposed upload with the loaded snapshot without activation |

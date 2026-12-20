@@ -1,6 +1,6 @@
 {% extends "staff_base.html" %}
 {% block title %}{{ t.get("studio-title") }}{% endblock %}
-{% block head %}<script src="/static/elzevir-reports.js?v=26" defer></script>{% endblock %}
+{% block head %}<script src="/static/elzevir-reports.js?v=28" defer></script>{% endblock %}
 {% block content %}
 <div class="report-studio">
 <nav><a href="/equipe/relatorios">{{ t.get("reports-title") }}</a></nav>
@@ -125,6 +125,10 @@
 </div>
 <p class="form-hint" id="studio-output-hint">{{ t.get("studio-output-hint") }} <span id="studio-measure-hint" hidden>{{ t.get("studio-measure-hint") }}</span></p>
 {% endif %}
+<label>{{ t.get("studio-find-column") }}
+<input id="studio-column-search" type="search" autocomplete="off" maxlength="100" aria-controls="studio-columns" aria-describedby="studio-column-hint"></label>
+<p class="form-hint" id="studio-column-hint">{{ t.get("studio-column-hint") }}{% if period.is_none() && funds.is_none() %} {{ t.get("studio-column-measures") }}{% endif %}</p>
+<div id="studio-column-status" role="status" data-count="{{ t.get("studio-column-count") }}" data-empty="{{ t.get("studio-column-empty") }}"></div>
 <div id="studio-columns"></div>
 </fieldset>
 <fieldset><legend>{{ t.get("studio-filter") }}</legend>

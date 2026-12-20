@@ -170,6 +170,7 @@ fn page(
     state: &AppState,
     session: &ActiveSession,
     shown: &Shown,
+    params: &PageParams,
     chosen: AutoBarcode,
     notice: Option<String>,
     refused: Option<(StatusCode, String)>,
@@ -222,6 +223,12 @@ fn page(
             .map(|(name, p)| profile_form(name, p))
             .chain(std::iter::once(profile_form("", &Profile::default())))
             .collect(),
+        inspection: state
+            .inner
+            .config
+            .author_table
+            .as_deref()
+            .map(|table| inspection::inspect(table, params, shown, t)),
         table_names: state
             .inner
             .config
@@ -240,8 +247,11 @@ fn page(
 }
 
 /// Query string of the page: what the last change did.
-#[derive(Deserialize)]
+#[derive(Default, Deserialize)]
 pub(crate) struct PageParams {
+    section: Option<String>,
+    heading: Option<String>,
+    table_page: Option<usize>,
     #[serde(default)]
     feito: Option<String>,
 }
@@ -256,6 +266,14 @@ pub(crate) async fn form(
         Ok(opened) => opened,
         Err(response) => return *response,
     };
+    if params.section.as_ref().is_some_and(|s| s.len() > 48)
+        || params
+            .heading
+            .as_ref()
+            .is_some_and(|s| s.chars().count() > 256 || s.chars().any(char::is_control))
+    {
+        return StatusCode::BAD_REQUEST.into_response();
+    }
     let read = match read(&state, &store).await {
         Ok(read) => read,
         Err(response) => return *response,
@@ -265,7 +283,7 @@ pub(crate) async fn form(
         .auto_barcode_or(state.inner.config.auto_barcode);
     let notice = (params.feito.as_deref() == Some("salvo"))
         .then(|| state.inner.i18n.get("catalog-settings-saved"));
-    page(&state, &session, &read, chosen, notice, None)
+    page(&state, &session, &read, &params, chosen, notice, None)
 }
 
 /// The fields the form posts.
@@ -304,6 +322,7 @@ pub(crate) async fn save(
                     &state,
                     &session,
                     &read,
+                    &PageParams::default(),
                     chosen,
                     None,
                     Some((StatusCode::UNPROCESSABLE_ENTITY, message)),
@@ -331,6 +350,7 @@ pub(crate) async fn save(
                     &state,
                     &session,
                     &read,
+                    &PageParams::default(),
                     format,
                     None,
                     Some((
@@ -490,5 +510,105 @@ pub(crate) async fn profile(
         }
         Ok(Err(CatalogSettingsError::Refused(CatalogSettingsRefusal::InvalidProfile))) => invalid(),
         _ => StatusCode::SERVICE_UNAVAILABLE.into_response(),
+    }
+}
+
+mod inspection {
+    //! CN-01. A read-only view of the same snapshot used by Item previews.
+
+    use elzevir_domain::call_number::{AuthorTable, MainEntry, NotationError, name_key};
+    use elzevir_web_templates::{I18n, TableInspection};
+    use std::cmp::Ordering;
+
+    use super::{Method, PageParams, Shown};
+
+    const PAGE_SIZE: usize = 15;
+
+    pub(super) fn inspect(
+        root: &AuthorTable,
+        params: &PageParams,
+        shown: &Shown,
+        t: &I18n,
+    ) -> TableInspection {
+        let mut view = TableInspection {
+            open: params.section.is_some() || params.heading.is_some(),
+            selected: params.section.clone().unwrap_or_default(),
+            heading: params.heading.clone().unwrap_or_default(),
+            sections: std::iter::once("")
+                .chain(root.names())
+                .filter_map(|id| Some((id.to_owned(), root.select(id)?.report().entries)))
+                .collect(),
+            ..Default::default()
+        };
+        view.users = shown
+            .profiles
+            .iter()
+            .filter(|(_, p)| {
+                p.table_name == view.selected
+                    && matches!(p.method, Method::Table | Method::Title)
+                    && p.layout.contains("{notation}")
+            })
+            .map(|(name, _)| name.clone())
+            .collect();
+        let Some(table) = root.select(&view.selected) else {
+            view.missing = true;
+            return view;
+        };
+        let report = table.report();
+        for (label, lines) in [
+            ("inspect-unread", &report.not_understood),
+            ("inspect-repeated", &report.repeated),
+            ("inspect-order", &report.out_of_order),
+        ] {
+            if !lines.is_empty() {
+                view.diagnostics.push((
+                    t.get(label),
+                    lines
+                        .iter()
+                        .map(usize::to_string)
+                        .collect::<Vec<_>>()
+                        .join(", "),
+                ));
+            }
+        }
+        let mut matched = None;
+        if !view.heading.trim().is_empty() {
+            view.key = name_key(&view.heading);
+            view.reason = t.get(match table.match_key(&view.key) {
+                Err(NotationError::NoLetter) => "inspect-letter",
+                Err(NotationError::NoEntryForLetter) => "inspect-absent",
+                Ok((index, row)) => {
+                    matched = Some(index);
+                    if let Ok(n) = table.lookup(MainEntry::Filing(&view.heading), "", "") {
+                        view.result = Some((n.entry, n.notation, row.line));
+                    }
+                    match row.key.cmp(&view.key) {
+                        Ordering::Equal => "inspect-exact",
+                        Ordering::Less => "inspect-previous",
+                        Ordering::Greater => "inspect-first",
+                    }
+                }
+            });
+        }
+        view.pages = report.entries.div_ceil(PAGE_SIZE).max(1);
+        view.page = params
+            .table_page
+            .unwrap_or_else(|| matched.unwrap_or(0) / PAGE_SIZE + 1)
+            .clamp(1, view.pages);
+        let offset = (view.page - 1) * PAGE_SIZE;
+        view.rows = table
+            .rows(offset)
+            .take(PAGE_SIZE)
+            .enumerate()
+            .map(|(i, r)| {
+                (
+                    r.line,
+                    r.text.clone(),
+                    r.number.clone(),
+                    matched == Some(offset + i),
+                )
+            })
+            .collect();
+        view
     }
 }
