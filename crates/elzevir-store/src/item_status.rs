@@ -12,6 +12,7 @@ use elzevir_app::item_status::{
 use elzevir_domain::account::OverdueStatus;
 use elzevir_domain::catalog::{BranchId, ItemId, Money, PolicyId};
 use elzevir_domain::patron::PatronId;
+use elzevir_domain::policy::CirculationPolicy;
 use jiff::Zoned;
 use rusqlite::types::Type;
 use rusqlite::{Connection, OptionalExtension, params};
@@ -119,7 +120,11 @@ fn find_item(
 ///
 /// Koha: `catalogue/updateitem.pl`, `Koha::Item::store` and, for lost,
 /// `C4::Circulation::LostItem` from `moredetail`.
-pub(crate) fn set_status(connection: &Connection, change: &ItemStatusChange) -> Applied {
+pub(crate) fn set_status(
+    connection: &Connection,
+    change: &ItemStatusChange,
+    policy: &CirculationPolicy,
+) -> Applied {
     checked_change(change).map_err(refused)?;
     let item = find_item(connection, change.item, change.kind)
         .map_err(storage)?
@@ -152,8 +157,13 @@ pub(crate) fn set_status(connection: &Connection, change: &ItemStatusChange) -> 
         lose(connection, change, &item, &at, &mut done).map_err(storage)?;
         if change.to == 0 {
             // Found at the item page: the rules of the Item's home branch (item 10).
-            done.found = found_by_rules(connection, change.item.0, FoundAt::ELSEWHERE, &change.at)
-                .map_err(storage)?;
+            done.found = found_by_rules(
+                connection,
+                change.item.0,
+                FoundAt::ELSEWHERE,
+                (&change.at, policy),
+            )
+            .map_err(storage)?;
         }
     }
     Ok(WriteOutput::Circulation(
@@ -171,7 +181,7 @@ pub(crate) fn lost_in_batch(
     item: ItemId,
     from: i64,
     to: i64,
-    at: &Zoned,
+    (at, policy): (&Zoned, &CirculationPolicy),
 ) -> rusqlite::Result<ItemStatusChanged> {
     let mut done = ItemStatusChanged::default();
     if from == 0 && to > 0 {
@@ -187,7 +197,7 @@ pub(crate) fn lost_in_batch(
         };
         lose(connection, &change, &found, &at.to_string(), &mut done)?;
     } else if from > 0 && to == 0 {
-        done.found = found_by_rules(connection, item.0, FoundAt::ELSEWHERE, at)?;
+        done.found = found_by_rules(connection, item.0, FoundAt::ELSEWHERE, (at, policy))?;
     }
     Ok(done)
 }

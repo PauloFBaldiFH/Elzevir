@@ -74,9 +74,17 @@ fn named(store: &ElzevirStore, table: CodeTable, code: &str, name: &str) {
 
 fn library() -> Library {
     let dir = tempfile::tempdir().unwrap();
+    // In-house uses are recorded, so a check-in of an Item not on loan is a local use.
+    let circulation = elzevir_domain::policy::CirculationFile {
+        record_local_use: Some(true),
+        ..elzevir_domain::policy::CirculationFile::default()
+    };
     let store = ElzevirStore::open(
         &dir.path().join("elzevir.db"),
-        &StoreConfig::default(),
+        &StoreConfig {
+            circulation,
+            ..StoreConfig::default()
+        },
         ElzevirHandler,
     )
     .unwrap();
@@ -245,7 +253,6 @@ impl Library {
                 barcode: barcode.to_owned(),
                 desk,
                 at: at(day),
-                record_local_use: true,
             })),
         );
         assert!(
@@ -325,7 +332,6 @@ fn a_visit_gives_one_notice_of_each_kind_until_the_sender_runs() {
             override_limit: true,
             at: at("2026-12-02"),
             by_patron: None,
-            base: elzevir_domain::circulation::RenewalBase::default(),
         })),
     );
     assert!(renewed.is_ok(), "{renewed:?}");

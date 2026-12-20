@@ -15,6 +15,7 @@ use elzevir_domain::hold::{
     QueuedHold, TransferLimit, check_hold, hold_for_item, pickup_days,
 };
 use elzevir_domain::patron::{PatronCategoryId, PatronId};
+use elzevir_domain::policy::CirculationPolicy;
 use elzevir_domain::policy::HoldPlacer;
 use jiff::civil::Date;
 use rusqlite::types::Type;
@@ -163,7 +164,11 @@ pub(crate) fn fix_priority(connection: &Connection, instance: i64) -> rusqlite::
 /// of the Instance's queue.
 ///
 /// Koha: `Koha::REST::V1::Holds::add`, `C4::Reserves::CalculatePriority`, `AddReserve`.
-pub(crate) fn place_hold(connection: &Connection, request: &HoldRequest) -> Applied {
+pub(crate) fn place_hold(
+    connection: &Connection,
+    request: &HoldRequest,
+    policy: &CirculationPolicy,
+) -> Applied {
     let today = request.at.date();
     let barcode =
         checked_barcode(&request.barcode).ok_or_else(|| refused(HoldRefused::UnknownBarcode))?;
@@ -201,7 +206,7 @@ pub(crate) fn place_hold(connection: &Connection, request: &HoldRequest) -> Appl
         limits: &limits,
         today,
     };
-    let settings = crate::policy::circulation_policy().hold(if request.by_patron {
+    let settings = policy.hold(if request.by_patron {
         HoldPlacer::Patron
     } else {
         HoldPlacer::Staff

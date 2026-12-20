@@ -270,6 +270,8 @@ pub struct Store<H: CommandHandler> {
     readers: ReadPool,
     /// The registries an Item refers to, kept until the database changes.
     code_lists: versioned::Versioned<elzevir_app::catalog::CodeLists>,
+    /// The file's circulation values, which every read of the policy resolves with.
+    circulation: elzevir_domain::policy::CirculationFile,
 }
 
 impl<H: CommandHandler> Store<H> {
@@ -282,6 +284,7 @@ impl<H: CommandHandler> Store<H> {
             mut writer,
             readers,
             code_lists: _,
+            circulation: _,
         } = self;
         drop(readers);
         writer.shutdown()
@@ -301,6 +304,7 @@ impl<H: CommandHandler> Store<H> {
             writer,
             readers,
             code_lists: versioned::Versioned::default(),
+            circulation: config.circulation,
         })
     }
 

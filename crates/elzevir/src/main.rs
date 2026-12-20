@@ -399,7 +399,18 @@ pub(crate) struct DataDir {
     _lock: InstitutionLock,
 }
 
+/// Opens the store with Koha's defaults for every circulation choice: for the commands
+/// that run no circulation operation.
 pub(crate) fn open_store(data_dir: &Path) -> Result<DataDir, String> {
+    open_store_with(data_dir, elzevir_domain::policy::CirculationFile::default())
+}
+
+/// Opens the store with the circulation choices `elzevir.toml` sets, which the store
+/// resolves in each operation (docs/specs/operations/policy-choices.md, item 9).
+pub(crate) fn open_store_with(
+    data_dir: &Path,
+    circulation: elzevir_domain::policy::CirculationFile,
+) -> Result<DataDir, String> {
     if restore_journal::pending(data_dir) {
         return Err(
             "interrupted restore requires backup recover-restore before startup".to_owned(),
@@ -410,7 +421,10 @@ pub(crate) fn open_store(data_dir: &Path) -> Result<DataDir, String> {
     let lock = lock_data(data_dir)?;
     let store = ElzevirStore::open(
         &data_dir.join("elzevir.db"),
-        &StoreConfig::default(),
+        &StoreConfig {
+            circulation,
+            ..StoreConfig::default()
+        },
         ElzevirHandler,
     )
     .map_err(|e| e.to_string())?;
@@ -809,17 +823,17 @@ fn suggestion_settings(
 
 /// What the web screens take from the server settings and `elzevir.toml`.
 fn web_config(settings: &server_config::Settings, loaded: &config::Loaded) -> WebConfig {
+    let policy = loaded.policy();
     WebConfig {
         secure_cookies: !settings.insecure_cookies,
         iri_base: settings.iri_base.clone(),
         public_address: settings.public_address.clone(),
         author_table: loaded.author_table.clone(),
         time_zone: loaded.time_zone.clone(),
-        patrons_suspend_holds: loaded.patrons_suspend_holds,
+        patrons_suspend_holds: policy.patrons_suspend_holds().value,
         reading_history_days: loaded.retention.reading_history_days,
-        patrons_control_auto_renewal: loaded.automatic_renewal.patrons_control,
-        renewal_base: loaded.renewal_base,
-        on_site_checkouts: loaded.on_site_checkouts,
+        patrons_control_auto_renewal: policy.patrons_control_automatic_renewal().value,
+        on_site_checkouts: policy.on_site_checkouts().value,
         carry_notes: loaded.carry_notes,
         previous_issue_loanable: loaded.previous_issue_loanable,
         renewal_adds_suggestion: loaded.renewal_adds_suggestion,
@@ -827,12 +841,11 @@ fn web_config(settings: &server_config::Settings, loaded: &config::Loaded) -> We
         routing_adds_holds: loaded.routing.adds_holds,
         issue_counts: loaded.issue_counts,
         auto_barcode: loaded.auto_barcode,
-        record_local_use: loaded.record_local_use,
         fund_values: loaded.fund_values,
         items_made: loaded.items_made,
         receipt_item_statuses: loaded.receipt_item_statuses,
         marc_order: loaded.marc_order.clone(),
-        enrolment_renewal_base: loaded.enrolment_renewal_base,
+        enrolment_renewal_base: policy.enrolment_renewal_base().value,
         patron_details: loaded.patron_details,
         list_sharing: loaded.list_sharing.clone(),
         cataloguer: loaded.cataloguer.clone(),
@@ -1079,16 +1092,7 @@ impl Listeners {
         instance: &str,
     ) -> Result<Self, String> {
         Ok(Self {
-            _sip2: sip2_server::open(
-                loaded.sip2.as_ref(),
-                store,
-                &loaded.time_zone,
-                sip2_server::DeskRules {
-                    renewal_base: loaded.renewal_base,
-                    record_local_use: loaded.record_local_use,
-                },
-                instance,
-            )?,
+            _sip2: sip2_server::open(loaded.sip2.as_ref(), store, &loaded.time_zone, instance)?,
             _z3950: z3950_server::open(loaded.z3950.as_ref(), catalog, index, instance)?,
         })
     }
@@ -1100,8 +1104,6 @@ struct Background {
     long_overdue: Option<elzevir_domain::long_overdue::LongOverdueSettings>,
     expire_holds: bool,
     retention: elzevir_app::patrons::Retention,
-    /// Where an automatic renewal's period starts, and whether it sends its notices.
-    auto_renewal: (elzevir_domain::circulation::RenewalBase, bool),
     mail: Option<notice_mail::MailSettings>,
     /// The channels to the phone; with none, the pending notices to the phone fail.
     phone: Vec<notice_phone::Channel>,
@@ -1122,7 +1124,7 @@ impl From<&config::Loaded> for Background {
         Self {
             time_zone: loaded.time_zone.clone(),
             long_overdue: loaded.long_overdue,
-            expire_holds: loaded.expire_waiting_holds,
+            expire_holds: loaded.policy().expire_waiting_holds().value,
             retention: elzevir_app::patrons::Retention {
                 registration_requests: loaded
                     .self_registration
@@ -1130,10 +1132,6 @@ impl From<&config::Loaded> for Background {
                     .is_some_and(|names| names.verify.is_some()),
                 ..loaded.retention
             },
-            auto_renewal: (
-                loaded.automatic_renewal.base,
-                loaded.automatic_renewal.notices,
-            ),
             mail: loaded.mail.clone(),
             phone: loaded.phone.clone(),
             numbers: loaded.numbers.clone(),
@@ -1172,12 +1170,7 @@ impl Background {
         let mut runs = vec![runtime.spawn(overdue_run::run(
             Arc::clone(store),
             self.time_zone.clone(),
-            (
-                self.long_overdue,
-                self.expire_holds,
-                retention,
-                self.auto_renewal,
-            ),
+            (self.long_overdue, self.expire_holds, retention),
             instance.to_owned(),
             control.receiver(),
         ))];
@@ -1260,7 +1253,7 @@ fn serve_controlled(
     let DataDir {
         store,
         _lock: institution_lock,
-    } = open_store(data_dir)?;
+    } = open_store_with(data_dir, loaded.circulation)?;
     let lock = Arc::new(institution_lock);
     let store = Arc::new(store);
     let _logs = logging::start(data_dir)?;

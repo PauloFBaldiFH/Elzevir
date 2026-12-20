@@ -12,6 +12,7 @@ use elzevir_domain::circulation::{RenewalBase, renewal_due};
 use elzevir_domain::circulation_rules::{CirculationRule, RuleScopeKey};
 use elzevir_domain::hold::HoldItem;
 use elzevir_domain::patron::PatronId;
+use elzevir_domain::policy::CirculationPolicy;
 use elzevir_domain::renewal::{RenewalFacts, RenewalRefusal, can_renew};
 use jiff::Zoned;
 use rusqlite::{Connection, OptionalExtension, params};
@@ -187,11 +188,11 @@ fn check(
     loan: &Loan,
     at: RuleScopeKey,
     now: &Zoned,
-    override_limit: bool,
+    (override_limit, policy): (bool, &CirculationPolicy),
 ) -> rusqlite::Result<Result<(), RenewalRefusal>> {
     Ok(can_renew(
         &facts(connection, rules, loan, at, now)?,
-        &crate::policy::circulation_policy().renewal(),
+        &policy.renewal(),
         override_limit,
     ))
 }
@@ -205,7 +206,7 @@ pub(crate) fn staff_renewal(
     connection: &Connection,
     rules: &[CirculationRule],
     item: i64,
-    now: &Zoned,
+    (now, policy): (&Zoned, &CirculationPolicy),
 ) -> rusqlite::Result<Option<Result<(), RenewalRefusal>>> {
     let Some(loan) = loan_of_item(connection, item)? else {
         return Ok(None);
@@ -218,16 +219,20 @@ pub(crate) fn staff_renewal(
         category: Some(category),
         policy: Some(loan.policy),
     };
-    check(connection, rules, &loan, at, now, false).map(Some)
+    check(connection, rules, &loan, at, now, (false, policy)).map(Some)
 }
 
 /// Applies `circ.renew` inside the writer's transaction. The rules and the calendar are
 /// those of the branch that holds the Item, the patron's category and the Item's policy;
-/// the new period starts at the due date or at the renewal, as the request says
+/// the new period starts at the due date or at the renewal, as the policy says
 /// (`ManualRenewalPeriodBase`).
 ///
 /// Koha: `C4::Circulation::CanBookBeRenewed` and `C4::Circulation::AddRenewal`.
-pub(crate) fn renew(connection: &Connection, request: &RenewRequest) -> Applied {
+pub(crate) fn renew(
+    connection: &Connection,
+    request: &RenewRequest,
+    policy: &CirculationPolicy,
+) -> Applied {
     let barcode =
         checked_barcode(&request.barcode).ok_or_else(|| refused(RenewRefusal::UnknownBarcode))?;
     let loan = find_loan(connection, barcode)
@@ -260,7 +265,7 @@ pub(crate) fn renew(connection: &Connection, request: &RenewRequest) -> Applied 
         &loan,
         at,
         &request.at,
-        request.override_limit,
+        (request.override_limit, policy),
     )
     .map_err(storage)?
     .map_err(|refusal| refused(RenewRefusal::Refused(refusal)))?;
@@ -270,7 +275,7 @@ pub(crate) fn renew(connection: &Connection, request: &RenewRequest) -> Applied 
         &loan,
         (at, expires),
         &request.at,
-        request.base,
+        (policy.renewal_base().value, policy),
     )
     .map_err(storage)?
     .ok_or_else(|| refused(RenewRefusal::NoDueDate))?;
@@ -283,8 +288,8 @@ pub(crate) fn renew(connection: &Connection, request: &RenewRequest) -> Applied 
     )))
 }
 
-/// Renews the loan at `now`: the new due date by the rules and calendar at `at`, from
-/// `base`, the count plus one and the moment; `None`, writing nothing, when the rules give
+/// Renews the loan at `now`: the new due date by the rules and calendar at `at` and the
+/// policy, from `base`, the count plus one and the moment; `None`, writing nothing, when the rules give
 /// no due date (Koha: `AddRenewal`).
 fn apply(
     connection: &Connection,
@@ -292,7 +297,7 @@ fn apply(
     loan: &Loan,
     (at, expires): (RuleScopeKey, jiff::civil::Date),
     now: &Zoned,
-    base: RenewalBase,
+    (base, policy): (RenewalBase, &CirculationPolicy),
 ) -> rusqlite::Result<Option<(Zoned, u32)>> {
     let calendar = read_calendar(connection, loan.branch.0)?;
     let rule = loan_rule(rules, &at, USE_DAYS_MODE);
@@ -300,7 +305,7 @@ fn apply(
         &loan.due,
         now,
         base,
-        &crate::policy::circulation_policy().due_date(&rule, &calendar, Some(expires)),
+        &policy.due_date(&rule, &calendar, Some(expires)),
     ) else {
         return Ok(None);
     };
@@ -342,8 +347,7 @@ pub(crate) fn set_auto_renew(
 pub(crate) fn auto_renew(
     connection: &Connection,
     now: &Zoned,
-    base: RenewalBase,
-    notices: bool,
+    policy: &CirculationPolicy,
 ) -> Applied {
     let (mut renewed, mut refused) = (0, 0);
     if first_run_today(connection, "auto_renewals", now.date()).map_err(storage)? {
@@ -362,7 +366,7 @@ pub(crate) fn auto_renew(
         let mut results = Vec::new();
         for item in items {
             if let Some(run) =
-                auto_renew_loan(connection, &rules, item, now, base).map_err(storage)?
+                auto_renew_loan(connection, &rules, item, now, policy).map_err(storage)?
             {
                 match run.result {
                     AutoRenewal::Renewed { .. } => renewed += 1,
@@ -371,7 +375,7 @@ pub(crate) fn auto_renew(
                 results.push(run);
             }
         }
-        if notices {
+        if policy.automatic_renewal_notices().value {
             crate::due_notices::queue_renewal_notices(connection, &results, now)
                 .map_err(storage)?;
         }
@@ -389,7 +393,7 @@ fn auto_renew_loan(
     rules: &[CirculationRule],
     item: i64,
     now: &Zoned,
-    base: RenewalBase,
+    policy: &CirculationPolicy,
 ) -> rusqlite::Result<Option<RunResult>> {
     let Some(loan) = loan_of_item(connection, item)? else {
         return Ok(None);
@@ -403,14 +407,18 @@ fn auto_renew_loan(
         policy: Some(loan.policy),
     };
     let facts = facts(connection, rules, &loan, at, now)?;
-    let decided = auto_renewal(
-        &facts,
-        &crate::policy::circulation_policy().renewal(),
-        &loan.issued_at,
-    );
+    let decided = auto_renewal(&facts, &policy.renewal(), &loan.issued_at);
     // Rules that give no due date leave the loan as it is, as the desk refuses it.
     if let AutoRenewal::Renewed { .. } = decided
-        && apply(connection, rules, &loan, (at, expires), now, base)?.is_none()
+        && apply(
+            connection,
+            rules,
+            &loan,
+            (at, expires),
+            now,
+            (policy.automatic_renewal_base().value, policy),
+        )?
+        .is_none()
     {
         return Ok(None);
     }

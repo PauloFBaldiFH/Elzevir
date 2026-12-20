@@ -7,9 +7,10 @@
 //! the desk, the OPAC, the API, SIP2 and the periodic run cannot drift apart by building
 //! their own.
 //!
-//! The values are Koha's defaults, which Elzevir applies today. The choice registry decides
-//! which of them the library may change, and later slices of `W1-8a` resolve those from the
-//! institution row and the file.
+//! A value the library sets in the `[circulation]` section of `elzevir.toml` is resolved
+//! here, with its source: the file when the key is there, else Koha's default (ADR 0021,
+//! items 2 and 5). The other values are Koha's defaults, which Elzevir applies today; the
+//! institution row joins the resolution in a later slice of `W1-8a`.
 
 use elzevir_data::policy_choice::{ChoiceKey, ChoiceType};
 use jiff::civil::Date;
@@ -19,10 +20,12 @@ use crate::calendar::Calendar;
 use crate::catalog::Money;
 use crate::checkin::CheckinSettings;
 use crate::checkout::{CheckoutSettings, LostItemCheckout};
+use crate::circulation::RenewalBase;
 use crate::due_date::{ConsiderLibraryHours, DueDateContext, LibraryHours, LoanRule};
 use crate::fine::{FineSettings, FinesCalendar};
 use crate::hold::HoldSettings;
 use crate::notice::NoticeSettings;
+use crate::patron::EnrolmentRenewalBase;
 use crate::renewal::{
     DEFAULT_FINE_LIMIT, NoRenewalBeforePrecision, OverduesBlockRenewing, RenewalSettings,
 };
@@ -37,10 +40,76 @@ pub enum HoldPlacer {
     Patron,
 }
 
+/// Where a value in force comes from (ADR 0021, item 2).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Source {
+    /// The value a new Koha installation has: nothing else set it.
+    KohaDefault,
+    /// The `elzevir.toml` key that set it, such as `[circulation] renewal_base`.
+    File(&'static str),
+}
+
+/// A value in force, with where it comes from.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Resolved<T> {
+    /// The value.
+    pub value: T,
+    /// Its source.
+    pub source: Source,
+}
+
+/// The first value that is set, in the order of precedence: the file, then Koha's default.
+const fn resolve<T: Copy>(file: Option<T>, key: &'static str, koha_default: T) -> Resolved<T> {
+    match file {
+        Some(value) => Resolved {
+            value,
+            source: Source::File(key),
+        },
+        None => Resolved {
+            value: koha_default,
+            source: Source::KohaDefault,
+        },
+    }
+}
+
+/// The circulation values of `elzevir.toml`, as the file gives them: `None` where the key is
+/// absent. The server reads the file once and hands these to the store when it opens.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct CirculationFile {
+    /// `[circulation] renewal_base` (Koha: `ManualRenewalPeriodBase`).
+    pub renewal_base: Option<RenewalBase>,
+    /// `[circulation] automatic_renewal_base` (Koha: `AutomaticRenewalPeriodBase`).
+    pub automatic_renewal_base: Option<RenewalBase>,
+    /// `[circulation] automatic_renewal_notices` (Koha: `AutoRenewalNotices`).
+    pub automatic_renewal_notices: Option<bool>,
+    /// `[circulation] patrons_control_automatic_renewal` (Koha:
+    /// `AllowPatronToControlAutorenewal`).
+    pub patrons_control_automatic_renewal: Option<bool>,
+    /// `[circulation] on_site_checkouts` (Koha: `OnSiteCheckouts`).
+    pub on_site_checkouts: Option<bool>,
+    /// `[circulation] record_local_use` (Koha: `RecordLocalUseOnReturn`).
+    pub record_local_use: Option<bool>,
+    /// `[circulation] enrolment_renewal_base` (Koha: `BorrowerRenewalPeriodBase`).
+    pub enrolment_renewal_base: Option<EnrolmentRenewalBase>,
+    /// `[circulation.holds] expire_waiting` (Koha: `ExpireReservesMaxPickUpDelay`).
+    pub expire_waiting_holds: Option<bool>,
+    /// `[circulation.holds] patrons_suspend` (Koha: `SuspendHoldsOpac`).
+    pub patrons_suspend_holds: Option<bool>,
+}
+
 /// The circulation policy in force for one operation.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct CirculationPolicy {
     return_before_expiry: bool,
+    renewal_base: Resolved<RenewalBase>,
+    automatic_renewal_base: Resolved<RenewalBase>,
+    automatic_renewal_notices: Resolved<bool>,
+    patrons_control_automatic_renewal: Resolved<bool>,
+    on_site_checkouts: Resolved<bool>,
+    record_local_use: Resolved<bool>,
+    enrolment_renewal_base: Resolved<EnrolmentRenewalBase>,
+    expire_waiting_holds: Resolved<bool>,
+    patrons_suspend_holds: Resolved<bool>,
 }
 
 /// The value a new Koha installation has for a yes-or-no choice of the registry.
@@ -51,12 +120,134 @@ const fn koha_boolean(choice: ChoiceKey) -> bool {
 }
 
 impl CirculationPolicy {
-    /// The policy of a new Koha installation: every choice at the default of the registry.
+    /// The policy of a new Koha installation: every value at Koha's default.
     #[must_use]
     pub const fn koha_defaults() -> Self {
+        Self::resolve(&CirculationFile {
+            renewal_base: None,
+            automatic_renewal_base: None,
+            automatic_renewal_notices: None,
+            patrons_control_automatic_renewal: None,
+            on_site_checkouts: None,
+            record_local_use: None,
+            enrolment_renewal_base: None,
+            expire_waiting_holds: None,
+            patrons_suspend_holds: None,
+        })
+    }
+
+    /// The policy with the values the file sets, and Koha's default for the others.
+    #[must_use]
+    pub const fn resolve(file: &CirculationFile) -> Self {
         Self {
             return_before_expiry: koha_boolean(ChoiceKey::ReturnBeforeExpiry),
+            renewal_base: resolve(
+                file.renewal_base,
+                "[circulation] renewal_base",
+                RenewalBase::DueDate,
+            ),
+            automatic_renewal_base: resolve(
+                file.automatic_renewal_base,
+                "[circulation] automatic_renewal_base",
+                RenewalBase::DueDate,
+            ),
+            automatic_renewal_notices: resolve(
+                file.automatic_renewal_notices,
+                "[circulation] automatic_renewal_notices",
+                true,
+            ),
+            patrons_control_automatic_renewal: resolve(
+                file.patrons_control_automatic_renewal,
+                "[circulation] patrons_control_automatic_renewal",
+                false,
+            ),
+            on_site_checkouts: resolve(
+                file.on_site_checkouts,
+                "[circulation] on_site_checkouts",
+                false,
+            ),
+            record_local_use: resolve(
+                file.record_local_use,
+                "[circulation] record_local_use",
+                false,
+            ),
+            enrolment_renewal_base: resolve(
+                file.enrolment_renewal_base,
+                "[circulation] enrolment_renewal_base",
+                EnrolmentRenewalBase::Now,
+            ),
+            expire_waiting_holds: resolve(
+                file.expire_waiting_holds,
+                "[circulation.holds] expire_waiting",
+                false,
+            ),
+            patrons_suspend_holds: resolve(
+                file.patrons_suspend_holds,
+                "[circulation.holds] patrons_suspend",
+                true,
+            ),
         }
+    }
+
+    /// Where a renewal's new period starts (Koha: `ManualRenewalPeriodBase`, `date_due`).
+    #[must_use]
+    pub const fn renewal_base(&self) -> Resolved<RenewalBase> {
+        self.renewal_base
+    }
+
+    /// Where an automatic renewal's new period starts (Koha: `AutomaticRenewalPeriodBase`,
+    /// `date_due`).
+    #[must_use]
+    pub const fn automatic_renewal_base(&self) -> Resolved<RenewalBase> {
+        self.automatic_renewal_base
+    }
+
+    /// Whether the automatic renewals send their result notices (Koha:
+    /// `AutoRenewalNotices`, on).
+    #[must_use]
+    pub const fn automatic_renewal_notices(&self) -> Resolved<bool> {
+        self.automatic_renewal_notices
+    }
+
+    /// Whether patrons turn automatic renewal on and off on the OPAC (Koha:
+    /// `AllowPatronToControlAutorenewal`, off).
+    #[must_use]
+    pub const fn patrons_control_automatic_renewal(&self) -> Resolved<bool> {
+        self.patrons_control_automatic_renewal
+    }
+
+    /// Whether the desk lends Items to be used inside the library (Koha: `OnSiteCheckouts`,
+    /// off).
+    #[must_use]
+    pub const fn on_site_checkouts(&self) -> Resolved<bool> {
+        self.on_site_checkouts
+    }
+
+    /// Whether a check-in of an Item not on loan records an in-house use (Koha:
+    /// `RecordLocalUseOnReturn`, off).
+    #[must_use]
+    pub const fn record_local_use(&self) -> Resolved<bool> {
+        self.record_local_use
+    }
+
+    /// Where a renewed enrolment's new period starts (Koha: `BorrowerRenewalPeriodBase`,
+    /// `now`).
+    #[must_use]
+    pub const fn enrolment_renewal_base(&self) -> Resolved<EnrolmentRenewalBase> {
+        self.enrolment_renewal_base
+    }
+
+    /// Whether holds waiting past their last day are cancelled (Koha:
+    /// `ExpireReservesMaxPickUpDelay`, off).
+    #[must_use]
+    pub const fn expire_waiting_holds(&self) -> Resolved<bool> {
+        self.expire_waiting_holds
+    }
+
+    /// Whether patrons suspend and resume their own holds (Koha: `SuspendHoldsOpac`, on).
+    #[must_use]
+    pub const fn patrons_suspend_holds(&self) -> Resolved<bool> {
+        self.patrons_suspend_holds
     }
 
     /// How a patron's debt limits checkouts and fines.
@@ -211,6 +402,53 @@ mod tests {
         assert!(policy.fine().on_return);
         assert!(!policy.suspension().cumulative);
         assert!(!policy.notice().calendar);
+    }
+
+    /// A key in the file wins over Koha's default and says so; an absent key gives Koha's
+    /// default (ADR 0021, item 5).
+    #[test]
+    fn a_file_value_wins_over_the_koha_default_and_carries_its_key() {
+        let defaults = CirculationPolicy::koha_defaults();
+        assert_eq!(
+            defaults.renewal_base(),
+            Resolved {
+                value: RenewalBase::DueDate,
+                source: Source::KohaDefault
+            }
+        );
+        assert!(defaults.patrons_suspend_holds().value);
+        assert!(defaults.automatic_renewal_notices().value);
+        assert_eq!(
+            defaults.enrolment_renewal_base().value,
+            EnrolmentRenewalBase::Now
+        );
+        let file = CirculationFile {
+            renewal_base: Some(RenewalBase::Now),
+            patrons_suspend_holds: Some(false),
+            ..CirculationFile::default()
+        };
+        let policy = CirculationPolicy::resolve(&file);
+        assert_eq!(
+            policy.renewal_base(),
+            Resolved {
+                value: RenewalBase::Now,
+                source: Source::File("[circulation] renewal_base")
+            }
+        );
+        assert_eq!(
+            policy.patrons_suspend_holds().source,
+            Source::File("[circulation.holds] patrons_suspend")
+        );
+        // A key set to Koha's own value still comes from the file.
+        let same = CirculationPolicy::resolve(&CirculationFile {
+            record_local_use: Some(false),
+            ..CirculationFile::default()
+        });
+        assert_eq!(
+            same.record_local_use().source,
+            Source::File("[circulation] record_local_use")
+        );
+        assert_eq!(policy.on_site_checkouts(), defaults.on_site_checkouts());
     }
 
     #[test]

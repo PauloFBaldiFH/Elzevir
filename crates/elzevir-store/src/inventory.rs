@@ -170,7 +170,8 @@ pub(crate) fn scan(
             })),
         }
     }
-    let seen_on = scan.seen_on.to_string();
+    let (seen_on, policy) = (scan.seen_on.to_string(), tx.circulation_policy());
+    let found_at = (&scan.at, &policy);
     let mut changed = BTreeSet::new();
     for item in found.iter().filter(|item| !item.withdrawn) {
         // Item 5: seen that day, and found if it was lost.
@@ -186,7 +187,7 @@ pub(crate) fn scan(
         if item.lost {
             changed.insert(item.instance);
             let place = crate::lost_found::FoundAt::ELSEWHERE;
-            crate::lost_found::found_by_rules(tx.connection(), item.item.0, place, &scan.at)
+            crate::lost_found::found_by_rules(tx.connection(), item.item.0, place, found_at)
                 .map_err(StoreError::from)?;
         }
     }

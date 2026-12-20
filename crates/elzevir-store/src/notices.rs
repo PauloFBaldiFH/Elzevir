@@ -2,6 +2,7 @@
 //! Overdue notice rules, the queue of notices and what the sender reads from it
 //! (docs/specs/circulation/notices.md).
 
+use elzevir_domain::policy::CirculationPolicy;
 use std::collections::hash_map::Entry;
 use std::collections::{BTreeMap, HashMap};
 
@@ -366,7 +367,11 @@ pub(crate) fn first_run_today(
 ///
 /// Koha: `misc/cronjobs/overdue_notices.pl -t`, with `OverdueNoticeFrom` `cron`
 /// (`issues.branchcode`).
-pub(crate) fn queue_overdue_notices(connection: &Connection, at: &Zoned) -> Applied {
+pub(crate) fn queue_overdue_notices(
+    connection: &Connection,
+    at: &Zoned,
+    policy: &CirculationPolicy,
+) -> Applied {
     let today = at.date();
     let created_at = at.to_string();
     let mut queued = 0;
@@ -376,13 +381,7 @@ pub(crate) fn queue_overdue_notices(connection: &Connection, at: &Zoned) -> Appl
         ));
     }
     let rules = read_rules(connection).map_err(storage)?;
-    let (due, patrons) = due_today(
-        connection,
-        &rules,
-        today,
-        crate::policy::circulation_policy().notice(),
-    )
-    .map_err(storage)?;
+    let (due, patrons) = due_today(connection, &rules, today, policy.notice()).map_err(storage)?;
     for ((patron, branch, level), items) in &due {
         let Some((category, email)) = patrons.get(patron) else {
             continue;
