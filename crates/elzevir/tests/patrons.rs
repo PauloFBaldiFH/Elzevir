@@ -2991,3 +2991,132 @@ fn check_full_inventory_exports(
         }
     }
 }
+
+/// Median, 95th percentile and maximum of 30 requests of `path`, in microseconds, with the
+/// body size and how often `marker` occurs in the last answer.
+fn measure_page(address: SocketAddr, cookie: &str, label: &str, path: &str, marker: &str) {
+    let mut micros = Vec::new();
+    let mut last = String::new();
+    for _ in 0..30 {
+        let one = Instant::now();
+        last = request(address, "GET", path, cookie, "");
+        micros.push(one.elapsed().as_micros());
+    }
+    micros.sort_unstable();
+    let status = last.split(' ').nth(1).unwrap_or("?").to_owned();
+    let body = last
+        .split_once("\r\n\r\n")
+        .map_or(0, |(_, body)| body.len());
+    println!(
+        "P3W\t{label}\tstatus={status}\tp50_us={}\tp95_us={}\tmax_us={}\tbody_bytes={body}\tmarker_count={}",
+        micros[micros.len() / 2],
+        micros[micros.len() * 95 / 100],
+        micros[micros.len() - 1],
+        last.matches(marker).count()
+    );
+}
+
+/// The Pass 3 measurement (v7.5 audit, document 80, M-1), kept as a bench for W1-20: staff
+/// pages of a real server over libraries of three sizes, seeded with fictional rows. The
+/// "patron search by card" line must stay below 5 ms in every size
+/// (docs/specs/circulation/patrons.md, item 10). Prints numbers; asserts nothing about
+/// speed, because CI machines vary.
+#[test]
+#[ignore = "measurement: run with --release -- --ignored --nocapture"]
+fn p3_measure_staff_pages() {
+    for patrons in [1_000_u32, 20_000, 100_000] {
+        let data = tempfile::tempdir().unwrap();
+        let ana = library(data.path());
+        let store = open(data.path());
+        submit(
+            &store,
+            WriteCommand::Staff(StaffCommand::Create {
+                login: "med".to_owned(),
+                password_hash: hash_password("synthetic-password").unwrap(),
+                permissions: with_split_out(
+                    [
+                        Permission::StaffInterface,
+                        Permission::Circulation,
+                        Permission::Patrons,
+                        Permission::Vendors,
+                    ]
+                    .into(),
+                ),
+            }),
+        );
+        store.shutdown().unwrap();
+        let vendors = patrons / 10;
+        let seeding = Instant::now();
+        {
+            let connection = rusqlite::Connection::open(data.path().join("elzevir.db")).unwrap();
+            connection
+                .execute(
+                    "WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < ?1)
+                     INSERT INTO patrons (cardnumber, surname, first_name, branch_id, category_id,
+                                          enrolled, expires, reading_history)
+                     SELECT printf('V%06d', i), 'Volume' || (i % 97), 'Leitor ' || i,
+                            p.branch_id, p.category_id, p.enrolled, p.expires, p.reading_history
+                     FROM n, (SELECT * FROM patrons ORDER BY id LIMIT 1) p",
+                    [patrons],
+                )
+                .unwrap();
+            connection
+                .execute(
+                    "WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < ?1)
+                     INSERT INTO vendors (name, active, notes)
+                     SELECT printf('Fornecedor %06d', i), 1, '' FROM n",
+                    [vendors],
+                )
+                .unwrap();
+        }
+        println!(
+            "P3W\tseed\tpatrons={patrons}\tvendors={vendors}\tseed_ms={}",
+            seeding.elapsed().as_millis()
+        );
+        let (_server, address) = start(data.path());
+        let cookie = sign_in(address, "med");
+        let size = format!("{patrons} patrons");
+        measure_page(
+            address,
+            &cookie,
+            &format!("{size}: staff home"),
+            "/equipe",
+            "<a ",
+        );
+        measure_page(
+            address,
+            &cookie,
+            &format!("{size}: patron search by card"),
+            &format!("/equipe/leitores?q=V{:06}", patrons / 2),
+            "/equipe/leitores/",
+        );
+        measure_page(
+            address,
+            &cookie,
+            &format!("{size}: patron search by a name every patron has"),
+            "/equipe/leitores?q=Leitor",
+            "/equipe/leitores/",
+        );
+        measure_page(
+            address,
+            &cookie,
+            &format!("{size}: patron search by a name one patron has"),
+            &format!("/equipe/leitores?q=Leitor+{}", patrons - 1),
+            "/equipe/leitores/",
+        );
+        measure_page(
+            address,
+            &cookie,
+            &format!("{size}: patron record"),
+            &format!("/equipe/leitores/{ana}"),
+            "<section",
+        );
+        measure_page(
+            address,
+            &cookie,
+            &format!("{vendors} vendors: vendor list"),
+            "/equipe/aquisicao/fornecedores",
+            "/equipe/aquisicao/fornecedores/",
+        );
+    }
+}

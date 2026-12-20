@@ -89,42 +89,60 @@ pub(crate) fn patron_of(row: &Row<'_>) -> rusqlite::Result<Patron> {
     })
 }
 
-/// `?1` the card number, `?2` the CPF digits, `?3` a `LIKE` pattern for names (or
-/// `NULL`), `?4` the most rows. `?1` and `?3` also find the values of searchable additional
-/// fields (docs/specs/circulation/patron-attributes.md, item 14).
+/// One search step: the row every step shows, for the patrons `$filter` keeps. `?1` the
+/// card number, `?2` the CPF digits, `?3` a `LIKE` pattern for names (or `NULL`), `?4` the
+/// most rows; a step may leave some of them unused.
 // Unit separator between due moments: a zoned date-time never holds it.
-const SEARCH: &str = "SELECT p.id, p.cardnumber, p.surname, p.first_name, c.name, p.expires,
-                             b.name,
-                             (SELECT group_concat(l.due, char(31)) FROM loans l
-                              WHERE l.patron_id = p.id),
-                             (SELECT count(*) FROM holds h WHERE h.patron_id = p.id),
-                             (SELECT count(*) FROM holds h
-                              WHERE h.patron_id = p.id AND h.found = 'W'),
-                             p.enrolled, p.reading_history,
-                             (SELECT coalesce(sum(a.outstanding), 0) FROM account_lines a
-                              WHERE a.patron_id = p.id AND a.debit_type IS NOT NULL)
-                      FROM patrons p
-                      JOIN patron_categories c ON c.id = p.category_id
-                      JOIN branches b ON b.id = p.branch_id
-                      WHERE p.anonymized_at IS NULL
-                        AND (p.cardnumber = ?1
-                         OR p.id IN (SELECT patron_id FROM patron_former_cards
-                                     WHERE cardnumber = ?1)
-                         OR p.cpf = ?2
-                         OR (?3 IS NOT NULL
-                             AND (p.surname || ' ' || coalesce(p.first_name, '') LIKE ?3 ESCAPE '\\'
-                                  OR coalesce(p.first_name, '') || ' ' || p.surname LIKE ?3 ESCAPE '\\'))
-                         OR EXISTS (SELECT 1 FROM patron_field_values v
-                                    JOIN patron_fields f ON f.id = v.field_id AND f.searchable = 1
-                                    LEFT JOIN patron_field_options o ON o.id = v.option_id
-                                    WHERE v.patron_id = p.id
-                                      AND (coalesce(o.label, v.text) = ?1 COLLATE NOCASE
-                                           OR (?3 IS NOT NULL
-                                               AND coalesce(o.label, v.text) LIKE ?3 ESCAPE '\\'))))
-                      ORDER BY p.surname, p.first_name, p.id
-                      LIMIT ?4";
+macro_rules! search_step {
+    ($filter:literal) => {
+        concat!(
+            "SELECT p.id, p.cardnumber, p.surname, p.first_name, c.name, p.expires,
+                    b.name,
+                    (SELECT group_concat(l.due, char(31)) FROM loans l
+                     WHERE l.patron_id = p.id),
+                    (SELECT count(*) FROM holds h WHERE h.patron_id = p.id),
+                    (SELECT count(*) FROM holds h
+                     WHERE h.patron_id = p.id AND h.found = 'W'),
+                    p.enrolled, p.reading_history,
+                    (SELECT coalesce(sum(a.outstanding), 0) FROM account_lines a
+                     WHERE a.patron_id = p.id AND a.debit_type IS NOT NULL)
+             FROM patrons p
+             JOIN patron_categories c ON c.id = p.category_id
+             JOIN branches b ON b.id = p.branch_id
+             WHERE p.anonymized_at IS NULL AND ",
+            $filter,
+            " ORDER BY p.surname, p.first_name, p.id
+             LIMIT ?4"
+        )
+    };
+}
 
-/// The due moments `SEARCH` joins with the unit separator.
+/// The first step (docs/specs/circulation/patrons.md, item 10): only the unique indexes of
+/// the card number, the former card numbers and the CPF, so a card scan costs the same in a
+/// library of any size. Each branch of the `UNION` is one index lookup.
+const SEARCH_EXACT: &str = search_step!(
+    "p.id IN (SELECT id FROM patrons WHERE cardnumber = ?1
+              UNION SELECT patron_id FROM patron_former_cards WHERE cardnumber = ?1
+              UNION SELECT id FROM patrons WHERE cpf = ?2)"
+);
+
+/// The second step, when the first found nobody: part of a name, and the values of
+/// searchable additional fields, whole or in part (patron-attributes.md, item 14). They
+/// have no unique index, so this step reads every patron.
+const SEARCH_NAMES: &str = search_step!(
+    "((?3 IS NOT NULL
+       AND (p.surname || ' ' || coalesce(p.first_name, '') LIKE ?3 ESCAPE '\\'
+            OR coalesce(p.first_name, '') || ' ' || p.surname LIKE ?3 ESCAPE '\\'))
+      OR EXISTS (SELECT 1 FROM patron_field_values v
+                 JOIN patron_fields f ON f.id = v.field_id AND f.searchable = 1
+                 LEFT JOIN patron_field_options o ON o.id = v.option_id
+                 WHERE v.patron_id = p.id
+                   AND (coalesce(o.label, v.text) = ?1 COLLATE NOCASE
+                        OR (?3 IS NOT NULL
+                            AND coalesce(o.label, v.text) LIKE ?3 ESCAPE '\\'))))"
+);
+
+/// The due moments a search step joins with the unit separator.
 fn dues(joined: Option<&str>) -> rusqlite::Result<Vec<Zoned>> {
     joined
         .into_iter()
@@ -153,6 +171,40 @@ fn contains(text: &str) -> String {
     }
     pattern.push('%');
     pattern
+}
+
+/// The rows of one search step, with its parameters bound by position.
+fn search_rows(
+    c: &rusqlite::Connection,
+    step: &str,
+    cardnumber: &str,
+    cpf: Option<&str>,
+    name: Option<&str>,
+    limit: i64,
+) -> rusqlite::Result<Vec<PatronRow>> {
+    let mut statement = c.prepare_cached(step)?;
+    let rows = statement.query_map(params![cardnumber, cpf, name, limit], |row| {
+        Ok(PatronRow {
+            id: PatronId(row.get(0)?),
+            cardnumber: row.get(1)?,
+            surname: row.get(2)?,
+            first_name: row.get(3)?,
+            category_name: row.get(4)?,
+            expires: day(&row.get::<_, String>(5)?)?,
+            branch_name: row.get(6)?,
+            loans_due: dues(row.get::<_, Option<String>>(7)?.as_deref())?,
+            holds: row.get(8)?,
+            holds_waiting: row.get(9)?,
+            enrolled: day(&row.get::<_, String>(10)?)?,
+            reading_history: if row.get::<_, i64>(11)? == 1 {
+                ReadingHistory::Kept
+            } else {
+                ReadingHistory::NotKept
+            },
+            owed: Money(row.get(12)?),
+        })
+    })?;
+    rows.collect()
 }
 
 impl PatronDesk for ElzevirStore {
@@ -204,30 +256,25 @@ impl PatronDesk for ElzevirStore {
         let limit = i64::try_from(MAX_SEARCH_ROWS).unwrap_or(i64::MAX);
         self.readers()
             .read(|c| {
-                let mut statement = c.prepare_cached(SEARCH)?;
-                let rows =
-                    statement.query_map(params![query.cardnumber, cpf, name, limit], |row| {
-                        Ok(PatronRow {
-                            id: PatronId(row.get(0)?),
-                            cardnumber: row.get(1)?,
-                            surname: row.get(2)?,
-                            first_name: row.get(3)?,
-                            category_name: row.get(4)?,
-                            expires: day(&row.get::<_, String>(5)?)?,
-                            branch_name: row.get(6)?,
-                            loans_due: dues(row.get::<_, Option<String>>(7)?.as_deref())?,
-                            holds: row.get(8)?,
-                            holds_waiting: row.get(9)?,
-                            enrolled: day(&row.get::<_, String>(10)?)?,
-                            reading_history: if row.get::<_, i64>(11)? == 1 {
-                                ReadingHistory::Kept
-                            } else {
-                                ReadingHistory::NotKept
-                            },
-                            owed: Money(row.get(12)?),
-                        })
-                    })?;
-                rows.collect::<rusqlite::Result<Vec<_>>>()
+                let exact = search_rows(
+                    c,
+                    SEARCH_EXACT,
+                    &query.cardnumber,
+                    cpf.as_deref(),
+                    None,
+                    limit,
+                )?;
+                if !exact.is_empty() {
+                    return Ok(exact);
+                }
+                search_rows(
+                    c,
+                    SEARCH_NAMES,
+                    &query.cardnumber,
+                    cpf.as_deref(),
+                    name.as_deref(),
+                    limit,
+                )
             })
             .map_err(unavailable)
     }
