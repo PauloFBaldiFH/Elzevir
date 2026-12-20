@@ -368,10 +368,19 @@ fn a_title_the_link_index_left_for_later_starts_the_next_page() {
 /// reference to the places.
 fn leaving_out(place: bool) -> Recipe {
     let mut recipe = recipe();
-    let members = &mut recipe.source.members;
-    members[3].foreign_keys.as_mut().unwrap()[1].orphans = Some(Orphans::LeaveOut);
+    let mut confirm = |member: usize, place: usize| {
+        let reference = recipe
+            .source
+            .members
+            .get_mut(member)
+            .and_then(|member| member.foreign_keys.as_mut())
+            .and_then(|keys| keys.get_mut(place))
+            .unwrap();
+        reference.orphans = Some(Orphans::LeaveOut);
+    };
+    confirm(3, 1);
     if place {
-        members[0].foreign_keys.as_mut().unwrap()[0].orphans = Some(Orphans::LeaveOut);
+        confirm(0, 0);
     }
     recipe
 }

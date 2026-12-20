@@ -412,10 +412,7 @@ where
     }
     report.links = links::resolve(link_plans, &seen);
     report.references = resolve(waiting, &seen);
-    if let (Some(items), Some(member)) = (item_count.as_mut(), &recipe.mapping.items) {
-        items.left_out = left_out_items(recipe, member.member, &report.references);
-    }
-    report.items = item_count;
+    report.items = item_count.map(|items| with_left_out(recipe, items, &report.references));
     report.patrons = patron_side.map(patrons::PatronSide::finish);
     Ok(report)
 }
@@ -447,6 +444,18 @@ fn resolve(
 
 /// Item rows of `member` whose reference to the subject reaches no title
 /// row, when the recipe leaves them out.
+/// `items` with the item rows left out for a confirmed orphan reference.
+fn with_left_out(
+    recipe: &Recipe,
+    mut items: ItemCount,
+    references: &[ReferenceCount],
+) -> ItemCount {
+    if let Some(mapping) = &recipe.mapping.items {
+        items.left_out = left_out_items(recipe, mapping.member, references);
+    }
+    items
+}
+
 fn left_out_items(recipe: &Recipe, member: usize, references: &[ReferenceCount]) -> u64 {
     let place = member
         .checked_sub(1)

@@ -124,11 +124,11 @@ fn staged_with(
             .unwrap()
     };
     let reference = |columns: usize, member: usize| {
-        let mut reference = json!({"columns": [columns], "member": member, "key": [1]});
         if leave_out {
-            reference["orphans"] = json!("leave_out");
+            json!({"columns": [columns], "member": member, "key": [1], "orphans": "leave_out"})
+        } else {
+            json!({"columns": [columns], "member": member, "key": [1]})
         }
-        reference
     };
     let recipe = json!({
         "recipe": "elzevir-import",

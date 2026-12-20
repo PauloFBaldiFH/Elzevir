@@ -77,10 +77,10 @@ fn item_source_with(
     let text = String::from_utf8(output.stdout).unwrap();
     let id = text.split_whitespace().nth(1).unwrap().to_owned();
     let digest = |bytes: &str| format!("{:x}", sha2::Sha256::digest(bytes.as_bytes()));
-    let mut reference = json!({"columns": [2], "member": 1, "key": [1]});
-    if let Some(orphans) = orphans {
-        reference["orphans"] = json!(orphans);
-    }
+    let reference = match orphans {
+        Some(orphans) => json!({"columns": [2], "member": 1, "key": [1], "orphans": orphans}),
+        None => json!({"columns": [2], "member": 1, "key": [1]}),
+    };
     let recipe = json!({
         "recipe": "elzevir-import",
         "version": 2,

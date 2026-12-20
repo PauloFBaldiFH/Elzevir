@@ -140,10 +140,10 @@ fn staged_with(
             .and_then(|member| member.get("sha256").cloned())
             .unwrap()
     };
-    let mut reference = json!({"columns": [2], "member": 1, "key": [1]});
-    if let Some(orphans) = orphans {
-        reference["orphans"] = json!(orphans);
-    }
+    let reference = match orphans {
+        Some(orphans) => json!({"columns": [2], "member": 1, "key": [1], "orphans": orphans}),
+        None => json!({"columns": [2], "member": 1, "key": [1]}),
+    };
     let recipe = json!({
         "recipe": "elzevir-import",
         "version": 2,

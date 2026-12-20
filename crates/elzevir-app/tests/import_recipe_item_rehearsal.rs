@@ -280,8 +280,14 @@ fn twenty(orphans: usize) -> (Table, Table) {
 
 fn leaving_out() -> Recipe {
     let mut recipe = with_copies(&COPY_TARGETS);
-    if let Some(keys) = recipe.source.members[1].foreign_keys.as_mut() {
-        keys[0].orphans = Some(Orphans::LeaveOut);
+    let reference = recipe
+        .source
+        .members
+        .get_mut(1)
+        .and_then(|copies| copies.foreign_keys.as_mut())
+        .and_then(|keys| keys.first_mut());
+    if let Some(reference) = reference {
+        reference.orphans = Some(Orphans::LeaveOut);
     }
     recipe
 }
