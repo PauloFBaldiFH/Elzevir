@@ -17,7 +17,9 @@ use elzevir_app::circulation_rules::{
 use elzevir_app::staff::Permission;
 use elzevir_data::RuleScope;
 use elzevir_domain::catalog::{BranchId, PolicyId};
-use elzevir_domain::circulation_rules::{CirculationRule, RuleScopeKey, explain_rule};
+use elzevir_domain::circulation_rules::{
+    CirculationRule, RuleEffect, RuleScopeKey, explain_rule, rule_effect,
+};
 use elzevir_domain::patron::PatronCategoryId;
 use elzevir_web_templates::{
     Choice, I18n, RuleGroupPart, RuleRow, ScopeLine, StaffCirculationRules,
@@ -344,7 +346,9 @@ pub(crate) async fn set_rules(
 /// The refusal as the screen says it, with the rule's label where it names one.
 fn refusal_text(t: &I18n, refusal: &CirculationRefusal) -> String {
     let rule = match refusal {
-        CirculationRefusal::UnknownRule(rule) | CirculationRefusal::BadValue { rule, .. } => {
+        CirculationRefusal::UnknownRule(rule)
+        | CirculationRefusal::HiddenRule(rule)
+        | CirculationRefusal::BadValue { rule, .. } => {
             RuleKind::from_koha_name(rule).map_or_else(|| rule.clone(), |kind| label(t, kind))
         }
         _ => String::new(),
@@ -558,7 +562,8 @@ fn overview(
         .collect()
 }
 
-/// Every kind at `scope`, in its group, with the value that applies and its origin.
+/// Every kind shown at `scope`, in its group, with the value that applies and its origin.
+/// Hidden kinds are left out, and so is a group left with none (spec, item 17).
 fn groups(
     t: &I18n,
     names: &Names,
@@ -573,9 +578,11 @@ fn groups(
             rows: members
                 .iter()
                 .filter_map(|name| RuleKind::from_koha_name(name))
+                .filter(|kind| !matches!(rule_effect(*kind), RuleEffect::Hidden(_)))
                 .map(|kind| row(t, names, stored, scope, typed, kind))
                 .collect(),
         })
+        .filter(|group| !group.rows.is_empty())
         .collect()
 }
 
@@ -649,6 +656,7 @@ fn row(
         value,
         blank,
         can_be_blank: kind.info().can_be_blank,
+        stored_only: matches!(rule_effect(kind), RuleEffect::StoredWithoutEffect(_)),
         not_scoped: unused_dimension(kind, scope).map(|dimension| {
             t.get(match dimension {
                 RuleScope::Branch => "rules-not-scoped-branch",
@@ -707,6 +715,7 @@ mod tests {
                 ),
             },
             CirculationRefusal::Repeated,
+            CirculationRefusal::HiddenRule("recalls_allowed".to_owned()),
             CirculationRefusal::UnknownBranch,
             CirculationRefusal::UnknownCategory,
             CirculationRefusal::UnknownPolicy,
