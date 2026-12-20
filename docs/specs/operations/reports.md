@@ -1074,6 +1074,14 @@ so adding branch counts can overstate collection-wide distinct totals.
 Use the regular summary preview and full export permissions and limits.
 Neither starting definition needs a branch parameter or SQL permission.
 
+When a block report groups by the source's binary count dimension, show
+the numeric key and its localized chart category together in HTML previews
+and full summaries. For example, group Works by the presence of Items or
+group Items by withdrawal status within each branch. Only the grouping
+key receives a label. Keep the original values in detail rows, measures,
+SQL results, downloads and stored definitions. Leave NULL and unexpected
+values unchanged.
+
 In HTML block previews and full summaries, show the numeric ID and
 current branch name for every owning or holding branch grouping key,
 including keys after the first. Use the template gallery directory at
