@@ -1,6 +1,6 @@
 {% extends "staff_base.html" %}
 {% block title %}{{ t.get("studio-title") }}{% endblock %}
-{% block head %}<script src="/static/elzevir-reports.js?v=19" defer></script>{% endblock %}
+{% block head %}<script src="/static/elzevir-reports.js?v=20" defer></script>{% endblock %}
 {% block content %}
 <div class="report-studio">
 <nav><a href="/equipe/relatorios">{{ t.get("reports-title") }}</a></nav>
@@ -94,7 +94,7 @@
 </fieldset>
 <p class="form-hint">{{ t.get("studio-full-export-hint") }}</p>{% endif %}
 </div>
-{% if let Some(key) = count_label %}<noscript><strong>{{ t.get(key) }}</strong>{% if let Some(group) = group_label %} · {{ t.get("studio-group-by") }} {{ t.get(group) }}{% endif %} · {{ t.get("studio-count-scope") }}</noscript>{% endif %}
+{% if let Some(key) = count_label %}<noscript><strong>{{ t.get(key) }}</strong>{% if !group_labels.is_empty() %} · {{ t.get("studio-group-by") }} {% for group in group_labels %}{% if !loop.first %}, {% endif %}{{ t.get(group) }}{% endfor %}{% endif %} · {{ t.get("studio-count-scope") }}</noscript>{% endif %}
 {% endif %}
 <noscript>{{ t.get("studio-noscript") }}</noscript>
 <div id="studio-blocks" hidden>
@@ -107,11 +107,7 @@
 <option value="distinct">{{ t.get("studio-output-distinct") }}</option>
 </select></label>
 <div id="studio-group-controls" hidden>
-<label>{{ t.get("studio-group-by") }}
-<select id="studio-group-by" aria-describedby="studio-group-hint">
-<option value="">{{ t.get("studio-no-group") }}</option>
-{% for (field, key, _, _) in fields %}<option value="{{ field }}">{{ t.get(key) }}</option>{% endfor %}
-</select></label>
+<div id="studio-group-keys"></div>
 <p class="form-hint" id="studio-group-hint">{{ t.get("studio-group-hint") }}</p>
 </div>
 <p class="form-hint" id="studio-output-hint">{{ t.get("studio-output-hint") }}</p>
@@ -208,6 +204,8 @@
 </select></label>
 {% endfor %}
 {% for (role, key) in [
+    ("groupBy","studio-group-by"), ("noGroup","studio-no-group"),
+    ("thenBy","studio-then-by"), ("addGroup","studio-add-group"),
     ("findLanguage","studio-find-language"), ("removeLanguage","studio-remove-language"),
     ("addedLanguage","studio-added-language"), ("removedLanguage","studio-removed-language"),
     ("languageHint","studio-language-hint"), ("noLanguage","studio-no-language"),

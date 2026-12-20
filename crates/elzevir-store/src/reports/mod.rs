@@ -577,6 +577,15 @@ mod studio_tests {
         ];
         let cell = |n| Some(Cell::Integer(n));
         for (query, value, expected) in [
+            ("SELECT home_branch_id, withdrawn, COUNT(DISTINCT item_id), COUNT(DISTINCT work_id)
+              FROM inventory_v2 GROUP BY home_branch_id, withdrawn ORDER BY home_branch_id ASC, withdrawn",
+              0, vec![vec![cell(1),cell(0),cell(2),cell(2)],vec![cell(1),cell(1),cell(1),cell(1)],
+                      vec![cell(2),cell(0),cell(2),cell(1)]]),
+            ("SELECT hub_id, home_branch_id, withdrawn, COUNT(item_id) FROM inventory_v2
+              WHERE withdrawn = :value GROUP BY hub_id, home_branch_id, withdrawn
+              ORDER BY hub_id, home_branch_id, withdrawn ASC",
+              0, vec![vec![None,cell(1),cell(0),cell(1)],vec![None,cell(2),cell(0),cell(2)],
+                      vec![cell(40),cell(1),cell(0),cell(1)]]),
             ("SELECT home_branch_id, COUNT(DISTINCT item_id), COUNT(DISTINCT work_id)
               FROM inventory_v2 WHERE withdrawn = :value GROUP BY home_branch_id ORDER BY home_branch_id ASC",
               0, vec![vec![cell(1),cell(2),cell(2)],vec![cell(2),cell(2),cell(1)]]),

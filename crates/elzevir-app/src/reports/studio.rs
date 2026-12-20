@@ -162,13 +162,41 @@ pub struct Definition {
     /// Counts over the filtered inventory sample. Absent for detail rows.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub count: Option<ColumnCount>,
-    /// Optional source field that partitions a count preview into ordered groups.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub group_by: Option<Field>,
+    /// Ordered partition keys for a count preview, independent of the measures.
+    #[serde(default, skip_serializing_if = "Vec::is_empty", with = "group_keys")]
+    pub group_by: Vec<Field>,
     /// Display order of unique projected fields.
     pub columns: Vec<Field>,
     /// Optional predicate tree.
     pub filter: Option<Predicate>,
+}
+
+// Preserve the scalar representation in existing revisions and transfers.
+mod group_keys {
+    use super::Field;
+    use serde::{Deserialize, Deserializer, Serialize, Serializer};
+
+    #[derive(Deserialize)]
+    #[serde(untagged)]
+    enum Keys {
+        One(Field),
+        Many(Vec<Field>),
+    }
+
+    pub(super) fn deserialize<'de, D: Deserializer<'de>>(input: D) -> Result<Vec<Field>, D::Error> {
+        Ok(match Option::<Keys>::deserialize(input)? {
+            None => Vec::new(),
+            Some(Keys::One(key)) => vec![key],
+            Some(Keys::Many(keys)) => keys,
+        })
+    }
+
+    pub(super) fn serialize<S: Serializer>(keys: &[Field], output: S) -> Result<S::Ok, S::Error> {
+        match keys {
+            [key] => key.serialize(output),
+            _ => keys.serialize(output),
+        }
+    }
 }
 
 impl Definition {
@@ -197,27 +225,29 @@ impl Definition {
     }
 
     fn compile(&self, source: BlockSource) -> Option<String> {
-        if self.columns.is_empty() || self.columns.len() > source.fields().len() {
-            return None;
-        }
-        let mut columns = Vec::new();
-        for field in &self.columns {
-            if !source.fields().contains(field) || columns.contains(&field.name()) {
+        let names = |fields: &[Field]| {
+            if fields.len() > source.fields().len() {
                 return None;
             }
-            columns.push(field.name());
-        }
-        let group = match self.group_by {
-            Some(field) if self.count.is_some() && source.fields().contains(&field) => {
-                Some(field.name())
+            let mut names = Vec::new();
+            for field in fields {
+                if !source.fields().contains(field) || names.contains(&field.name()) {
+                    return None;
+                }
+                names.push(field.name());
             }
-            Some(_) => return None,
-            None => None,
+            Some(names)
         };
+        if self.columns.is_empty() || (self.count.is_none() && !self.group_by.is_empty()) {
+            return None;
+        }
+        let columns = names(&self.columns)?;
+        let groups = names(&self.group_by)?;
         let projection = if let Some(count) = self.count {
             source.inventory()?;
-            group
-                .into_iter()
+            groups
+                .iter()
+                .copied()
                 .map(str::to_owned)
                 .chain(self.columns.iter().map(|&f| count.sql(f)))
                 .collect::<Vec<_>>()
@@ -230,11 +260,12 @@ impl Definition {
             sql.push_str("\nWHERE ");
             sql.push_str(&filter.emit(source, 1, &mut 0, &mut Vec::new())?);
         }
-        if let Some(key) = group {
+        if !groups.is_empty() {
+            let keys = groups.join(", ");
             sql.push_str("\nGROUP BY ");
-            sql.push_str(key);
+            sql.push_str(&keys);
             sql.push_str("\nORDER BY ");
-            sql.push_str(key);
+            sql.push_str(&keys);
         } else if self.count.is_none() {
             sql.push_str("\nORDER BY ");
             sql.push_str(&source.key_sql());

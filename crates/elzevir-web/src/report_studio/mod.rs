@@ -214,11 +214,13 @@ fn screen<'a>(
         period,
         funds: None,
         source_version,
-        group_label: blocks
+        group_labels: blocks
             .as_ref()
-            .and_then(|d| d.group_by)
+            .iter()
+            .flat_map(|d| &d.group_by)
             .filter(|field| fields.contains(field))
-            .map(|field| source.dictionary_entry(field).1),
+            .map(|&field| source.dictionary_entry(field).1)
+            .collect(),
         count_label: blocks.and_then(|d| d.count).map(|count| match count {
             ColumnCount::Present => "studio-output-present",
             ColumnCount::Distinct => "studio-output-distinct",

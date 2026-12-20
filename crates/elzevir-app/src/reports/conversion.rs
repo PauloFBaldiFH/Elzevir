@@ -23,8 +23,8 @@ pub enum ConversionError {
     /// Unsupported aggregates and grouping require SQL mode.
     #[error("aggregation requires SQL mode")]
     Aggregation,
-    /// Grouped counts must project, group and sort on the same field.
-    #[error("expected one matching group and order key")]
+    /// Grouped counts must project, group and sort on the same ordered fields.
+    #[error("expected matching grouping and ordering fields")]
     Grouping,
     /// The source must be a supported inventory relation without joins.
     #[error("expected a single versioned inventory source")]
@@ -76,7 +76,7 @@ impl ConversionDiagnostic {
 }
 
 impl Definition {
-    /// Recognizes ordered rows or counts with an optional grouping field and their block filters. Rejects the entire input on mismatch.
+    /// Recognizes ordered rows or counts with optional grouping fields and their block filters. Rejects the entire input on mismatch.
     #[must_use]
     pub fn from_sql(sql: &str) -> Option<Self> {
         // Callers checking only representability use the original optional result.
@@ -143,7 +143,7 @@ impl Definition {
             }
         }
         .unwrap_or(InventorySource::Inventory);
-        let group_by = tokens.group_key(source);
+        let group_by = tokens.group_keys(source);
         let (columns, count) = tokens.projection(source)?;
         tokens.require("from", ConversionError::Columns)?;
         tokens.require(source.name(), ConversionError::Source)?;
@@ -152,11 +152,9 @@ impl Definition {
         } else {
             None
         };
-        if let Some(key) = group_by {
-            for token in ["group", "by", key.name(), "order", "by", key.name()] {
-                tokens.require(token, ConversionError::Grouping)?;
-            }
-            tokens.consume("asc");
+        if !group_by.is_empty() {
+            tokens.keys("group", &group_by, ConversionError::Grouping)?;
+            tokens.keys("order", &group_by, ConversionError::Grouping)?;
             if !matches!(tokens.peek(), None | Some(";")) {
                 return Err(ConversionError::Grouping);
             }
@@ -176,15 +174,7 @@ impl Definition {
             Some(_) => return Err(ConversionError::Source),
         }
         if count.is_none() {
-            tokens.require("order", ConversionError::Order)?;
-            tokens.require("by", ConversionError::Order)?;
-            for (i, field) in source.row_key().iter().enumerate() {
-                if i > 0 {
-                    tokens.require(",", ConversionError::Order)?;
-                }
-                tokens.require(field.name(), ConversionError::Order)?;
-                tokens.consume("asc");
-            }
+            tokens.keys("order", source.row_key(), ConversionError::Order)?;
             if matches!(tokens.peek(), Some("desc" | "," | "collate" | "nulls")) {
                 return Err(ConversionError::Order);
             }
@@ -248,17 +238,43 @@ impl<'a> Tokens<'a> {
         source.field(self.peek()?)
     }
 
-    // Only a leading field followed by COUNT can introduce a grouped projection.
-    // Leave ordinary column lists untouched, including their diagnostic offsets.
-    fn group_key(&mut self, source: InventorySource) -> Option<Field> {
+    // Commit the leading fields only when followed by COUNT. Keep the
+    // original diagnostic offsets for ordinary projections.
+    fn group_keys(&mut self, source: InventorySource) -> Vec<Field> {
         let mut probe = *self;
-        let key = source.field(probe.next()?)?;
-        if probe.consume(",") && probe.peek() == Some("count") {
-            *self = probe;
-            Some(key)
-        } else {
-            None
+        let mut keys = Vec::new();
+        while let Some(key) = probe.peek_field(source) {
+            probe.next();
+            if !probe.consume(",") || keys.contains(&key) {
+                break;
+            }
+            keys.push(key);
+            if probe.peek() == Some("count") {
+                *self = probe;
+                return keys;
+            }
         }
+        Vec::new()
+    }
+
+    fn keys(
+        &mut self,
+        clause: &str,
+        fields: &[Field],
+        error: ConversionError,
+    ) -> Result<(), ConversionError> {
+        self.require(clause, error)?;
+        self.require("by", error)?;
+        for (i, key) in fields.iter().enumerate() {
+            if i > 0 {
+                self.require(",", error)?;
+            }
+            self.require(key.name(), error)?;
+            if clause == "order" {
+                self.consume("asc");
+            }
+        }
+        Ok(())
     }
 
     fn projection(
@@ -456,17 +472,42 @@ mod tests {
     }
 
     #[test]
+    fn grouped_counts_require_exact_ordered_keys_and_preserve_old_revisions() {
+        use crate::reports::catalog::Field;
+        let single = r#"{"version":1,"count":"present","group_by":"withdrawn","columns":["item_id"],"filter":null}"#;
+        let mut definition: Definition = serde_json::from_str(single).unwrap();
+        assert_eq!(serde_json::to_string(&definition).unwrap(), single);
+        definition.group_by.push(Field::Withdrawn);
+        assert!(definition.sql().is_none());
+        let select = "SELECT withdrawn, item_id, COUNT(item_id) FROM inventory_v1";
+        for tail in [
+            "GROUP BY item_id, withdrawn ORDER BY withdrawn, item_id",
+            "GROUP BY withdrawn ORDER BY withdrawn, item_id",
+            "GROUP BY withdrawn, item_id ORDER BY item_id, withdrawn",
+            "GROUP BY withdrawn, item_id ORDER BY withdrawn",
+            "GROUP BY withdrawn, item_id ORDER BY withdrawn ASC, item_id DESC",
+            "GROUP BY withdrawn, item_id ORDER BY withdrawn, item_id, instance_id",
+        ] {
+            assert_eq!(
+                Definition::try_from_sql(&format!("{select} {tail}")).unwrap_err(),
+                ConversionError::Grouping
+            );
+        }
+        assert!(Definition::try_from_sql("SELECT item_id, item_id, COUNT(item_id) FROM inventory_v1 GROUP BY item_id, item_id ORDER BY item_id, item_id").is_err());
+    }
+
+    #[test]
     fn counts_are_opt_in_and_exclude_scoped_sources() {
         use crate::reports::catalog::{BlockSource, BranchSource, ColumnCount, Field};
         let detail = r#"{"version":1,"columns":["item_id"],"filter":null}"#;
         let mut blocks: Definition = serde_json::from_str(detail).unwrap();
         assert_eq!(serde_json::to_string(&blocks).unwrap(), detail);
-        blocks.group_by = Some(Field::ItemId);
+        blocks.group_by = vec![Field::ItemId];
         assert!(blocks.sql().is_none());
         blocks.count = Some(ColumnCount::Distinct);
-        blocks.group_by = Some(Field::WorkId);
+        blocks.group_by.push(Field::WorkId);
         assert!(blocks.sql().is_none());
-        blocks.group_by = None;
+        blocks.group_by.clear();
         blocks.version = BlockSource::FUND_VERSION;
         blocks.columns = vec![Field::FundCode];
         assert!(blocks.fund_sql().is_none());
@@ -490,7 +531,7 @@ mod tests {
                     );
                     let definition = Definition {
                         count: None,
-                        group_by: None,
+                        group_by: Vec::new(),
                         version: source as u8,
                         columns: source.row_key().to_vec(),
                         filter: Some(
