@@ -8,10 +8,10 @@
 <div class="hub-sections tone-{{ tone }}">{% for section in sections %}
   <section class="hub-section" aria-labelledby="hub-section-{{ loop.index }}">
     <h2 id="hub-section-{{ loop.index }}">{{ t.get(section.heading_key) }}</h2>
-    <ul class="hub-links">{% for link in section.links %}<li><a href="{{ link.href }}">{{ link.text }}</a>{% if let Some(keys) = link.keys %} <kbd>{{ keys }}</kbd>{% endif %}</li>{% endfor %}{% if section.heading_key == "hub-records-and-policy" %}{% if let Some(href) = administration %}<li><a href="{{ href }}">{{ t.get("hub-to-administration") }}</a></li>{% endif %}{% endif %}</ul>
+    <ul class="hub-links">{% for link in section.links %}<li>{% if let Some(href) = link.href %}<a href="{{ href }}">{{ link.text }}</a>{% else %}{{ link.text }}{% endif %}{% if let Some(keys) = link.keys %} <kbd>{{ keys }}</kbd>{% endif %}</li>{% endfor %}{% if section.heading_key == "hub-records-and-policy" %}{% if let Some(href) = administration %}<li><a href="{{ href }}">{{ t.get("hub-to-administration") }}</a></li>{% endif %}{% endif %}</ul>
   </section>{% endfor %}
 </div>
 {% if !others.is_empty() %}<nav class="hub-others" aria-label="{{ t.get("hub-others") }}"><h2>{{ t.get("hub-others") }}</h2>
-  <ul class="hub-links">{% for hub in others %}<li><a href="{{ hub.href }}">{{ hub.text }}</a></li>{% endfor %}</ul>
+  <ul class="hub-links">{% for hub in others %}<li>{% if let Some(href) = hub.href %}<a href="{{ href }}">{{ hub.text }}</a>{% endif %}</li>{% endfor %}</ul>
 </nav>{% endif %}
 {% endblock %}

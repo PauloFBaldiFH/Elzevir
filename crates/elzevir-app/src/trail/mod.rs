@@ -102,6 +102,36 @@ pub trait TrailReader: Send + Sync {
     ///
     /// When storage fails.
     fn name(&self, entity: AuditEntity, id: i64) -> Result<Option<String>, CatalogReadError>;
+
+    /// The records of the kinds in `entities` that commands of the staff account `actor`
+    /// touched, the latest first, each once, at most `limit`; the "Recent" section of a
+    /// hub page (interface §22 item 19). It reads only the account's own commands, and at
+    /// most [`RECENT_COMMANDS_READ`] of them, so a long bulk task cannot slow the page.
+    ///
+    /// # Errors
+    ///
+    /// When storage fails.
+    fn recent(
+        &self,
+        actor: crate::staff::StaffId,
+        entities: &[AuditEntity],
+        limit: usize,
+    ) -> Result<Vec<RecentRecord>, CatalogReadError>;
+}
+
+/// The most of an account's own latest commands the "Recent" section reads.
+pub const RECENT_COMMANDS_READ: usize = 1_000;
+
+/// A record a staff account recently changed.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RecentRecord {
+    /// Which kind of record.
+    pub entity: AuditEntity,
+    /// Its id.
+    pub id: i64,
+    /// When the account last changed it, `YYYY-MM-DDTHH:MM:SSZ`; `None` before the log
+    /// kept times.
+    pub at: Option<String>,
 }
 
 /// The kinds of command that hold an entity's record (or heading), so that two of them
