@@ -711,3 +711,90 @@ fn the_serial_alert_has_a_text_and_a_short_text() {
         1
     );
 }
+
+/// The rules screen shows what decides, marks what is only stored and hides the rules of
+/// modules this version does not have, keeping their values (docs/specs/circulation/
+/// rules.md, items 16 to 19; evolution item W1-4).
+#[test]
+fn the_screen_marks_stored_rules_and_hides_those_of_absent_modules() {
+    let data = tempfile::tempdir().unwrap();
+    library(data.path());
+    // Values a Koha migration brought: one hidden kind and one stored kind.
+    rusqlite::Connection::open(data.path().join("elzevir.db"))
+        .unwrap()
+        .execute_batch(
+            "INSERT INTO circulation_rules (kind, value) VALUES ('recalls_allowed', '3');
+             INSERT INTO circulation_rules (kind, value) VALUES ('hold_fee', '2.50');",
+        )
+        .unwrap();
+    let (server, address) = start(data.path());
+    let adm = sign_in(address, "adm");
+    let scope = "/equipe/admin/regras?branch=0&category=0&policy=0";
+    let page = request(address, "GET", scope, &adm, "");
+    assert_status(&page, 200);
+
+    // 45 kinds: 38 that decide or annotate, and 7 marked; none of the 12 hidden.
+    assert_eq!(page.matches("class=\"rule-row\"").count(), 45, "{page}");
+    assert_eq!(page.matches("data-effect=\"stored\"").count(), 7);
+    assert_eq!(page.matches(">Stored, no effect yet<").count(), 7);
+    for hidden in [
+        "recalls_allowed",
+        "recalls_per_record",
+        "on_shelf_recalls",
+        "recall_due_date_interval",
+        "recall_overdue_fine",
+        "recall_shelf_time",
+        "bookings_lead_period",
+        "bookings_trail_period",
+        "article_requests",
+        "article_request_fee",
+        "open_article_requests_limit",
+        "unseen_renewals_allowed",
+    ] {
+        assert!(!page.contains(&format!("rule-{hidden}\"")), "{hidden}");
+    }
+    assert!(!page.contains("Recalls allowed (total)"));
+    // The stored kind shows its migrated value and stays editable.
+    assert!(
+        page.contains("name=\"v.hold_fee\" value=\"2.50\""),
+        "{page}"
+    );
+    // The overview still counts the hidden value: three rules at any scope.
+    assert!(page.contains(">3 rules<"), "{page}");
+
+    // A hidden kind posted by hand is refused, and its value stays.
+    let headers = format!("{adm}Content-Type: application/x-www-form-urlencoded\r\n");
+    let form = |fields: &str| format!("csrf={}&branch=0&category=0&policy=0&{fields}", csrf(&page));
+    let refused = request(
+        address,
+        "POST",
+        "/equipe/admin/regras",
+        &headers,
+        &form("v.recalls_allowed=9"),
+    );
+    assert_status(&refused, 422);
+    assert!(
+        refused.contains(
+            "Recalls allowed (total) belongs to a module this version of Elzevir does not have."
+        ),
+        "{refused}"
+    );
+    // A stored kind is still saved as typed.
+    let saved = request(
+        address,
+        "POST",
+        "/equipe/admin/regras",
+        &headers,
+        &form("v.hold_fee=1.00"),
+    );
+    assert_status(&saved, 303);
+    drop(server);
+    assert_eq!(
+        count(
+            data.path(),
+            "SELECT count(*) FROM circulation_rules
+             WHERE (kind, value) IN (VALUES ('recalls_allowed', '3'), ('hold_fee', '1.00'))"
+        ),
+        2
+    );
+}
