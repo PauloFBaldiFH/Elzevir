@@ -55,9 +55,9 @@ impl Check {
         header: bool,
         start: Instant,
     ) -> Result<(), (&'static str, u64)> {
+        use crate::import::containers::{self, Error};
         let (h, n, second) = columns;
         let limit = ("limit", 0);
-        use crate::import::containers::{self, Error};
         let problem = |e| match e {
             Error::Limit(_) => limit,
             Error::Selection => ("sheet", 0),
@@ -165,6 +165,11 @@ fn breaks(bytes: &[u8]) -> usize {
     count
 }
 
+fn invalid_text(bytes: &[u8]) -> bool {
+    let last_line = !bytes.is_empty() && !bytes.ends_with(b"\n") && !bytes.ends_with(b"\r");
+    bytes.contains(&0) || breaks(bytes) + usize::from(last_line) > MAX_TABLE_LINES
+}
+
 /// Preview without mutation. Fatal errors never yield a partial comparison.
 ///
 /// # Errors
@@ -176,15 +181,7 @@ pub fn check(
 ) -> Result<Report, (&'static str, u64)> {
     let start = Instant::now();
     let limit = ("limit", 0);
-    if bytes.len() > MAX_BYTES
-        || (map.sheet.is_none()
-            && (bytes.contains(&0)
-                || breaks(bytes)
-                    + usize::from(
-                        !bytes.is_empty() && !bytes.ends_with(b"\n") && !bytes.ends_with(b"\r"),
-                    )
-                    > MAX_TABLE_LINES))
-    {
+    if bytes.len() > MAX_BYTES || (map.sheet.is_none() && invalid_text(bytes)) {
         return Err(limit);
     }
     let baseline = map
