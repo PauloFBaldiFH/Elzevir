@@ -976,7 +976,7 @@ try {
   for (const format of ["browse","count","full_csv","full_tsv","full_json"]) {
     const refusal = await page.request.post(studio, {form:{...summaryForm,format}});
     assert.equal(refusal.status(), 422);
-    assert.match(await refusal.text(), /These counts cover the preview sample only/);
+    assert.match(await refusal.text(), /Count across the full collection for exact totals/);
   }
   await output.press("Home");
   assert.deepEqual(JSON.parse(await definition.inputValue()), originalRows);
@@ -1052,6 +1052,25 @@ try {
   assert.deepEqual(await page.locator(".studio-table thead th").allTextContents(), [...pair.group_by, ...headers]);
   const pairPreview = await page.request.post(studio, {form:{...summaryForm,format:"json",definition:JSON.stringify(pair)}});
   assert.deepEqual((await pairPreview.json()).rows, groupedRows.map(([branch,...values]) => [branch, Number(summaryForm.value), ...values]));
+  // Reconcile snapshot counts with the full detail download, independent of preview limits.
+  const detailResponse = await page.request.post(studio, {form:{...summaryForm, format:"full_json",
+    definition:JSON.stringify({...originalRows,columns:v1Fields})}});
+  const matching = (await detailResponse.json()).rows;
+  const branches = [...new Set(matching.map(row => row[2]))].sort((a,b) => a-b);
+  const totals = branches.map(branch => {
+    const rows = matching.filter(row => row[2] === branch);
+    return [branch, Number(summaryForm.value), ...summary.columns.map(field =>
+      new Set(rows.map(row => row[v1Fields.indexOf(field)]).filter(value => value !== null)).size)];
+  });
+  await page.getByRole("button", {name:"Count across the full collection"}).press("Enter");
+  await page.getByRole("heading", {name:"Full collection counts"}).waitFor();
+  assert.deepEqual(await page.locator(".studio-table tbody tr").evaluateAll(rows =>
+    rows.map(tr => Array.from(tr.cells, td => Number(td.textContent)))), totals);
+  assert.deepEqual(JSON.parse(await definition.inputValue()), pair);
+  await output.press("Home");
+  assert.ok(await page.locator("#studio-summary").isHidden());
+  const noMeasure = await page.request.post(studio, {form:{...summaryForm,format:"summary",definition:JSON.stringify(originalRows)}});
+  assert.equal(noMeasure.status(),422);
   assert.deepEqual(errors, []);
   console.log("report studio: keyboard and drag composition, undo/redo, private save, reopen, SQL, preview, download passed");
 } finally {

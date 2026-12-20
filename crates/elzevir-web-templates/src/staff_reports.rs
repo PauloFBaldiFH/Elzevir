@@ -389,6 +389,8 @@ pub struct ReportChart {
 
 /// A sampled preview or a page of the full live collection.
 pub enum StudioScope {
+    /// Exact counts over all matching rows in one snapshot.
+    Summary,
     /// Run against the first sample.
     Preview,
     /// Exclusive continuation ID, or the end of the inventory.
@@ -396,13 +398,16 @@ pub enum StudioScope {
 }
 
 impl StudioScope {
+    fn summary(&self) -> bool {
+        matches!(self, Self::Summary)
+    }
     fn live(&self) -> bool {
         matches!(self, Self::Live(_))
     }
     fn next_key(&self) -> Option<(i64, Option<i64>)> {
         match self {
             Self::Live(next) => *next,
-            Self::Preview => None,
+            Self::Preview | Self::Summary => None,
         }
     }
 }
