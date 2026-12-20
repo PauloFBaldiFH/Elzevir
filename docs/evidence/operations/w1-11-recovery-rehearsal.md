@@ -38,10 +38,10 @@ The prerequisites the run needed are in
 | Previous copy named with retention | yes | yes: 3,783,299 bytes, kept 30 days |
 | Service starts after an elevated restore without manual permission changes | yes: `sudo backup restore` in 176 ms, service `active (running)`, data still owned by `elzevir` | yes: straight to `Running` |
 | `previous-copies`, `remove-previous-copy` refused without `--confirm-removal`, removal with it | yes | yes |
-| `operations.previous_copy_removed` in `audit_log` | yes (SQLite query) | not queried |
+| `operations.previous_copy_removed` in `audit_log` | yes (SQLite query) | not queried (no `sqlite3` on the host) |
 | `recover-restore` refused without `--confirm-restore` | yes | yes |
-| Removal while the service runs | yes: one copy removed with the service `active`, the other kept | not run |
-| Return to the previous copy by hand | yes: `original-elzevir.db` and `original-index` moved back, service `active` | not run |
+| Removal while the service runs | yes: one copy removed with the service `active`, the other kept | yes: one copy removed with the service `Running` |
+| Return to the previous copy by hand | yes: `original-elzevir.db` and `original-index` moved back, service `active` | yes: same files moved back, service `Running`, `server.started` logged without errors |
 | Service restart to the first HTTP 200 | 1,546 ms | not measured |
 
 Times are for databases of about 2 MB; they say the restore adds no
@@ -60,9 +60,9 @@ only in the previous copy until its retention ends.
   hidden files. A command that puts a previous copy back (stopped
   institution, with its own journal and confirmation) is a candidate
   follow-up; it is not part of `W1-11`.
-- **A killed restore leaves a staging folder.** After `kill -9`, a
-  `.tmp*` folder (the operator-private staging folder) stayed in the parent
-  of the data folder beside the previous copy. Nothing removes it. A
+- **Interrupted attempts leave folders.** After `kill -9`, a `.tmp*`
+  folder (the operator-private staging folder) and an
+  `.elzevir-restore-*` folder stayed in the parent of the data folder. Nothing removes it. A
   follow-up should let `previous-copies` report such folders and remove
   them on confirmation.
 
@@ -79,5 +79,5 @@ The item stays open until these are run on Paulo's machine:
 2. **First desk service after the restore**: the time from the service
    start (1,546 ms to the first HTTP 200 on Debian) to a checkout with the
    hold done in the browser.
-3. **Windows**: removal while the service runs, return to the previous
-   copy, and the `audit_log` row.
+3. **The `audit_log` row on Windows**: the host has no `sqlite3`; the
+   Linux run already showed the row.
