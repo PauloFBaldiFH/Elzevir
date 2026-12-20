@@ -226,6 +226,7 @@ fn parse(text: &str, today: Option<Date>) -> Option<Comparison> {
         None => (None, 0),
     };
     let blocks = Definition {
+        count: None,
         version: BranchSource::Circulation as u8,
         columns,
         filter,

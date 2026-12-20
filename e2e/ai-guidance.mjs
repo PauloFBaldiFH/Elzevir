@@ -27,6 +27,7 @@ export async function checkGuidance(page, base, signOut) {
     assert.equal(reply.status(), expected);
     assert.equal(reply.request().postData(), text);
     assert.ok(!reply.request().headers().referer);
+    return reply;
   }
 
   async function denied() {
@@ -94,7 +95,12 @@ export async function checkGuidance(page, base, signOut) {
       assert.ok(await focused(input));
       assert.equal(await input.inputValue(), "Wind");
       assert.ok(await mode.isChecked());
+      // Editing while the 422 body is being read must discard its feedback too.
       await input.press("Enter");
+      await page.evaluate(() => {
+        const call = window.heldGuidance.calls[2];
+        call.resolve({ status: 422, json: () => new Promise(resolve => { call.finish = resolve; }) });
+      });
       await input.fill("Rain");
       assert.ok(await aborted(2));
       assert.equal(await status.textContent(), "");
@@ -104,7 +110,8 @@ export async function checkGuidance(page, base, signOut) {
       assert.ok(await submitButton.isEnabled());
       assert.ok(await stop.isHidden());
       assert.equal(await submitButton.getAttribute("aria-busy"), null);
-      for (const i of [1, 2, 3]) await release(i);
+      await page.evaluate(() => window.heldGuidance.calls[2].finish({ message: "Stale" }));
+      for (const i of [1, 3]) await release(i);
       assert.equal(await status.textContent(), "");
       assert.equal(await form.locator("a[href]").count(), 0);
       // A reply from a closed dialog cannot populate its replacement.
@@ -249,12 +256,36 @@ export async function checkGuidance(page, base, signOut) {
   assert.equal(await form.locator("a[href], li").count(), 0);
 
   await form.getByRole("checkbox").check();
-  // Simulate ambiguous results in the empty smoke institution. Only explicit
-  // submission may send a second request, checked by the real server.
+  // Rejected clues stay editable. The server supplies only the failed rule.
+  const hints = new Set();
+  for (const query of ["sea or sky", "sea and", "one two three four five six seven", "a".repeat(33)]) {
+    const reply = await submit(clues, query, 422);
+    const { message } = await reply.json();
+    assert.ok(message && !message.includes(query));
+    await status.filter({ hasText: message }).waitFor();
+    assert.equal(await status.textContent(), message);
+    assert.equal(await input.inputValue(), query);
+    assert.ok(await focused(input));
+    assert.equal(await form.locator("a[href], li").count(), 0);
+    hints.add(message);
+  }
+  assert.equal(hints.size, 4);
   const requests = [];
   page.on("request", request => {
     if (request.url() === clues) requests.push(request.postData());
   });
+  const tooLong = "🌙".repeat(257);
+  await input.fill(tooLong);
+  assert.equal(await status.textContent(), "");
+  await form.locator("button[type=submit]").click();
+  assert.ok((await status.innerText()).includes("256"));
+  assert.equal(await input.inputValue(), tooLong);
+  assert.deepEqual(requests, []);
+  assert.ok(await focused(input));
+  await input.fill("sea");
+  assert.equal(await status.textContent(), "");
+  // Simulate ambiguous results in the empty smoke institution. Only explicit
+  // submission may send a second request, checked by the real server.
   const choices = {
     question: "Which title?",
     candidates: [

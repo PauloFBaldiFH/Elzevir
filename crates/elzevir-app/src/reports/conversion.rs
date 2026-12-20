@@ -3,7 +3,8 @@
 //! Other valid SQL remains in the SQL editor and can still be run.
 
 use super::catalog::{
-    Field, FieldComparison, INTEGER_AGGREGATES, InventorySource, Membership, MembershipOperand,
+    ColumnCount, Field, FieldComparison, INTEGER_AGGREGATES, InventorySource, Membership,
+    MembershipOperand,
 };
 use super::studio::{Definition, Predicate};
 
@@ -19,7 +20,7 @@ pub enum ConversionError {
     /// The projection must consist of distinct inventory fields.
     #[error("expected unique inventory fields")]
     Columns,
-    /// Aggregate functions and grouping require SQL mode.
+    /// Unsupported aggregates and grouping require SQL mode.
     #[error("aggregation requires SQL mode")]
     Aggregation,
     /// The source must be a supported inventory relation without joins.
@@ -72,8 +73,7 @@ impl ConversionDiagnostic {
 }
 
 impl Definition {
-    /// Recognizes the projected fields, parameter predicates and deterministic order
-    /// that version one blocks can reproduce. Rejects the entire input on mismatch.
+    /// Recognizes ordered rows or single-row counts and their block filters. Rejects the entire input on mismatch.
     #[must_use]
     pub fn from_sql(sql: &str) -> Option<Self> {
         // Callers checking only representability use the original optional result.
@@ -140,28 +140,7 @@ impl Definition {
             }
         }
         .unwrap_or(InventorySource::Inventory);
-        let mut columns = Vec::new();
-        loop {
-            let field = tokens.peek_field(source).ok_or_else(|| {
-                let mut lookahead = *tokens;
-                if lookahead.next().is_some_and(|name| {
-                    INTEGER_AGGREGATES.contains(&name) || matches!(name, "total" | "group_concat")
-                }) && lookahead.peek() == Some("(")
-                {
-                    ConversionError::Aggregation
-                } else {
-                    ConversionError::Columns
-                }
-            })?;
-            if columns.contains(&field) {
-                return Err(ConversionError::Columns);
-            }
-            tokens.next();
-            columns.push(field);
-            if !tokens.consume(",") {
-                break;
-            }
-        }
+        let (columns, count) = tokens.projection(source)?;
         tokens.require("from", ConversionError::Columns)?;
         tokens.require(source.name(), ConversionError::Source)?;
         let filter = if tokens.consume("where") {
@@ -183,23 +162,28 @@ impl Definition {
             Some(_) if filter.is_some() => return Err(ConversionError::Filter),
             Some(_) => return Err(ConversionError::Source),
         }
-        tokens.require("order", ConversionError::Order)?;
-        tokens.require("by", ConversionError::Order)?;
-        for (i, field) in source.row_key().iter().enumerate() {
-            if i > 0 {
-                tokens.require(",", ConversionError::Order)?;
+        if count.is_none() {
+            tokens.require("order", ConversionError::Order)?;
+            tokens.require("by", ConversionError::Order)?;
+            for (i, field) in source.row_key().iter().enumerate() {
+                if i > 0 {
+                    tokens.require(",", ConversionError::Order)?;
+                }
+                tokens.require(field.name(), ConversionError::Order)?;
+                tokens.consume("asc");
             }
-            tokens.require(field.name(), ConversionError::Order)?;
-            tokens.consume("asc");
-        }
-        if matches!(tokens.peek(), Some("desc" | "," | "collate" | "nulls")) {
-            return Err(ConversionError::Order);
+            if matches!(tokens.peek(), Some("desc" | "," | "collate" | "nulls")) {
+                return Err(ConversionError::Order);
+            }
+        } else if tokens.peek() == Some("order") {
+            return Err(ConversionError::Aggregation);
         }
         tokens.consume(";");
         if tokens.peek().is_some() {
             return Err(ConversionError::ExtraClause);
         }
         let definition = Self {
+            count,
             version: source as u8,
             columns,
             filter,
@@ -249,9 +233,86 @@ impl<'a> Tokens<'a> {
     fn peek_field(self, source: InventorySource) -> Option<Field> {
         source.field(self.peek()?)
     }
-    // One binary group per level, with parenthesized children. This avoids imposing
-    // one interpretation of an unparenthesized chain with mixed SQL precedence.
+
+    fn projection(
+        &mut self,
+        source: InventorySource,
+    ) -> Result<(Vec<Field>, Option<ColumnCount>), ConversionError> {
+        let mut columns = Vec::new();
+        let mut count = None;
+        loop {
+            let mut arg = *self;
+            let operation = if arg.consume("count") {
+                arg.require("(", ConversionError::Aggregation)?;
+                if arg.peek() == Some("*") {
+                    return Err(ConversionError::Aggregation);
+                }
+                Some(if arg.consume("distinct") {
+                    ColumnCount::Distinct
+                } else {
+                    ColumnCount::Present
+                })
+            } else {
+                None
+            };
+            if !columns.is_empty() && count != operation {
+                return Err(ConversionError::Aggregation);
+            }
+            count = operation;
+            *self = arg;
+            let field = self.peek_field(source).ok_or_else(|| {
+                let mut lookahead = *self;
+                if lookahead.next().is_some_and(|name| {
+                    INTEGER_AGGREGATES.contains(&name) || matches!(name, "total" | "group_concat")
+                }) && lookahead.peek() == Some("(")
+                {
+                    ConversionError::Aggregation
+                } else {
+                    ConversionError::Columns
+                }
+            })?;
+            if columns.contains(&field) {
+                return Err(ConversionError::Columns);
+            }
+            self.next();
+            if count.is_some() {
+                self.require(")", ConversionError::Aggregation)?;
+            }
+            columns.push(field);
+            if !self.consume(",") {
+                break;
+            }
+        }
+        Ok((columns, count))
+    }
+
+    // Each OR operand is a complete AND group. Explicit parentheses restart
+    // the grammar, and the compiler checks the resulting tree's size and depth.
     fn expression(
+        &mut self,
+        source: InventorySource,
+        depth: usize,
+    ) -> Result<Predicate, ConversionError> {
+        let mut left = self.conjunction(source, depth)?;
+        while self.consume("or") {
+            left = Predicate::Or(Box::new([left, self.conjunction(source, depth)?]));
+        }
+        Ok(left)
+    }
+
+    fn conjunction(
+        &mut self,
+        source: InventorySource,
+        depth: usize,
+    ) -> Result<Predicate, ConversionError> {
+        let mut left = self.atom(source, depth)?;
+        while self.consume("and") {
+            left = Predicate::And(Box::new([left, self.atom(source, depth)?]));
+        }
+        Ok(left)
+    }
+
+    fn atom(
         &mut self,
         source: InventorySource,
         depth: usize,
@@ -259,28 +320,8 @@ impl<'a> Tokens<'a> {
         if depth > 16 {
             return Err(ConversionError::Limit);
         }
-        let left = self.atom(source, depth)?;
-        let Some(op @ ("and" | "or")) = self.peek() else {
-            return Ok(left);
-        };
-        self.consume(op);
-        let pair = Box::new([left, self.atom(source, depth)?]);
-        Ok(if op == "and" {
-            Predicate::And(pair)
-        } else {
-            Predicate::Or(pair)
-        })
-    }
-    fn atom(
-        &mut self,
-        source: InventorySource,
-        depth: usize,
-    ) -> Result<Predicate, ConversionError> {
         if self.consume("not") {
-            self.require("(", ConversionError::Filter)?;
-            let child = self.expression(source, depth + 1)?;
-            self.require(")", ConversionError::Filter)?;
-            return Ok(Predicate::Not(Box::new(child)));
+            return Ok(Predicate::Not(Box::new(self.atom(source, depth + 1)?)));
         }
         if self.consume("(") {
             let child = self.expression(source, depth + 1)?;
@@ -326,6 +367,51 @@ mod tests {
     use super::{ConversionError, Definition};
 
     #[test]
+    fn counts_round_trip_for_all_catalog_fields_and_refuse_mixed_projections() {
+        use crate::reports::catalog::InventorySource;
+        for source in InventorySource::ALL {
+            for field in source.fields() {
+                for modifier in ["", "DISTINCT "] {
+                    let sql = format!(
+                        "SELECT COUNT({modifier}{})\nFROM {}",
+                        field.name(),
+                        source.name()
+                    );
+                    assert_eq!(Definition::try_from_sql(&sql).unwrap().sql().unwrap(), sql);
+                }
+            }
+        }
+        for sql in [
+            "SELECT COUNT(item_id), withdrawn FROM inventory_v1",
+            "SELECT item_id, COUNT(withdrawn) FROM inventory_v1",
+            "SELECT COUNT(item_id), COUNT(DISTINCT withdrawn) FROM inventory_v1",
+            "SELECT COUNT(item_id), COUNT(item_id) FROM inventory_v1",
+            "SELECT COUNT(DISTINCT *) FROM inventory_v1",
+            "SELECT COUNT(work_id) FROM inventory_v1",
+            "SELECT COUNT(item_id) FROM inventory_v1 ORDER BY item_id",
+            "SELECT COUNT(item_id) FROM inventory_v1 GROUP BY withdrawn",
+            "SELECT COUNT(item_id) FROM inventory_v1; SELECT 1",
+        ] {
+            assert!(Definition::from_sql(sql).is_none(), "{sql}");
+        }
+    }
+
+    #[test]
+    fn counts_are_opt_in_and_exclude_scoped_sources() {
+        use crate::reports::catalog::{BlockSource, BranchSource, ColumnCount, Field};
+        let detail = r#"{"version":1,"columns":["item_id"],"filter":null}"#;
+        let mut blocks: Definition = serde_json::from_str(detail).unwrap();
+        assert_eq!(serde_json::to_string(&blocks).unwrap(), detail);
+        blocks.count = Some(ColumnCount::Distinct);
+        blocks.version = BlockSource::FUND_VERSION;
+        blocks.columns = vec![Field::FundCode];
+        assert!(blocks.fund_sql().is_none());
+        blocks.version = BranchSource::Circulation as u8;
+        blocks.columns = vec![Field::Checkouts];
+        assert!(blocks.branch_sql().is_none());
+    }
+
+    #[test]
     fn presence_filters_follow_each_sources_dictionary_in_both_directions() {
         use crate::reports::catalog::InventorySource;
 
@@ -339,6 +425,7 @@ mod tests {
                         source.name()
                     );
                     let definition = Definition {
+                        count: None,
                         version: source as u8,
                         columns: source.row_key().to_vec(),
                         filter: Some(
@@ -371,6 +458,39 @@ mod tests {
         ] {
             let sql = format!("SELECT work_id FROM works_v1 WHERE {condition} ORDER BY work_id");
             assert!(Definition::from_sql(&sql).is_none(), "{sql}");
+        }
+    }
+
+    #[test]
+    fn chained_filters_keep_editor_limits_and_diagnostics() {
+        let query = |filter: &str| {
+            format!("SELECT item_id FROM inventory_v1 WHERE {filter} ORDER BY item_id")
+        };
+        let term = "item_id = :value";
+        for op in [" AND ", " OR "] {
+            let sql = query(&[term; 8].join(op));
+            let generated = Definition::try_from_sql(&sql).unwrap().sql().unwrap();
+            assert_eq!(
+                Definition::try_from_sql(&generated).unwrap().sql().unwrap(),
+                generated
+            );
+            assert_eq!(
+                Definition::try_from_sql(&query(&[term; 9].join(op))).unwrap_err(),
+                ConversionError::Limit
+            );
+        }
+        let nested = format!("{}{}", "NOT ".repeat(100), term);
+        assert_eq!(
+            Definition::try_from_sql(&query(&nested)).unwrap_err(),
+            ConversionError::Limit
+        );
+
+        for (suffix, invalid) in [("AND OR", "OR"), ("OR NOT", "ORDER"), ("AND NOT ()", ")")] {
+            let sql = query(&format!("{term} OR {term} {suffix}"));
+            let diagnostic = Definition::diagnose_sql(&sql).unwrap_err();
+            assert_eq!(diagnostic.reason, ConversionError::Filter);
+            let rest = sql.get(diagnostic.position.unwrap().offset..).unwrap();
+            assert_eq!(rest.split_ascii_whitespace().next(), Some(invalid));
         }
     }
 

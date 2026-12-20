@@ -55,7 +55,14 @@ guided-open = Pesquisar no catálogo público em nova aba
 guided-clues = Só lembro algumas palavras
 guided-hint = Experimente “uma história sobre vento e mar” sem as aspas. Cada palavra após a introdução deve aparecer no título, no nome de um colaborador, em um assunto ou no resumo. Evite dados pessoais.
 guided-find = Procurar obras possíveis
-guided-invalid = Use de uma a seis palavras com até 32 letras cada. Para usar filtros ou datas, desmarque esta opção.
+guided-invalid = A busca por palavras lembradas ultrapassou o limite de 256 caracteres. Encurte o texto e tente novamente.
+guided-missing-word = Esta busca precisa de pelo menos uma palavra lembrada. Digite uma palavra da obra.
+guided-conjunction = Esta busca exige uma palavra de cada lado de “e” ou “and”. Acrescente a palavra que falta ou retire a conjunção.
+guided-alternative = Esta busca exige todas as palavras lembradas. Pesquise cada alternativa separadamente.
+guided-operator = Esta busca reconheceu uma palavra de filtro ou exclusão. Desmarque a opção de palavras lembradas para descrever filtros.
+guided-letters = As palavras lembradas só podem conter letras. Retire números, pontuação e quebras de linha ou use os filtros para datas.
+guided-word-length = Uma palavra lembrada ultrapassou o limite de 32 letras. Encurte a palavra ou tente outra.
+guided-word-count = Esta busca aceita até 6 palavras lembradas. Retire uma palavra e tente novamente.
 guided-empty = Nenhuma correspondência confirmada nos primeiros 12 resultados públicos. Tente menos palavras.
 guided-results = Possíveis obras · Abra o título em uma nova aba para conferir o registro.
 guided-question = Qual título parece familiar? Confira as palavras antes de pesquisar novamente.
@@ -367,6 +374,15 @@ staff-login-submit = Entrar
 staff-login-welcome = Boas-vindas à área da equipe
 staff-login-welcome-lead = Entre para catalogar, emprestar e cuidar do acervo.
 staff-login-invalid = Usuário ou senha inválidos.
+staff-login-waiting = Muitas tentativas recusadas para este usuário a partir deste computador ou desta rede; por isso a senha não foi conferida.
+staff-login-wait-seconds = { $seconds ->
+    [one] Aguarde 1 segundo antes de tentar de novo.
+   *[other] Aguarde { $seconds } segundos antes de tentar de novo.
+}
+staff-login-wait-minutes = { $minutes ->
+    [one] Aguarde 1 minuto antes de tentar de novo.
+   *[other] Aguarde { $minutes } minutos antes de tentar de novo.
+}
 staff-login-not-staff = Esta conta precisa de acesso à área da equipe.
 staff-login-unavailable = A área da equipe está temporariamente indisponível.
 staff-home-title = Área da equipe
@@ -1761,6 +1777,7 @@ checkin-hold-set-aside = Separar para a reserva
 hold-set-aside-waiting = Coloque na estante de reservas; aguarda retirada até { $date }.
 hold-set-aside-transit = Envie para { $branch }, para a reserva.
 hold-error-wrong-item = Este exemplar não atende a esta reserva.
+hold-error-item-on-loan = Este exemplar foi emprestado nesse intervalo, então a reserva não foi separada e continua na fila. A próxima devolução do exemplar oferece a reserva de novo.
 holds-waiting = Aguarda retirada até { $date }
 holds-in-transit = Em trânsito para a retirada
 hold-error-unknown-branch = Unidade de retirada inexistente.
@@ -2783,6 +2800,12 @@ studio-sql = SQL analítico
 studio-value = Parâmetro inteiro (:value)
 studio-preview = Executar prévia
 studio-noscript = Ative o JavaScript para editar os blocos. O relatório inicial pode ser executado neste formulário.
+studio-output = Resultado da prévia
+studio-output-rows = Linhas
+studio-output-present = Contar valores presentes
+studio-output-distinct = Contar valores distintos
+studio-output-hint = Cada coluna é contada separadamente na amostra filtrada. As contagens ignoram NULL e incluem zero. Escolha Linhas para usar o acervo completo.
+studio-count-scope = Estas contagens abrangem apenas a amostra da prévia. Escolha Linhas em Resultado da prévia para usar o acervo completo.
 studio-columns = Colunas em ordem de exibição
 studio-filter = Expressão de filtro
 studio-find-operator = Buscar operador
@@ -3008,9 +3031,9 @@ studio-to-blocks = Substituir rascunho de blocos por este SQL
 studio-convert-statement = Para converter este rascunho, use uma única instrução SELECT escrita em ASCII.
 studio-convert-limit = O rascunho excede o limite de tamanho do editor de blocos. Encurte o SQL ou simplifique o filtro.
 studio-convert-columns = Selecione os campos da fonte pelo nome, sem repetir nenhum campo.
-studio-convert-aggregation = Use o editor SQL para funções de agregação e para as cláusulas GROUP BY e HAVING.
+studio-convert-aggregation = Os blocos aceitam COUNT(campo) ou COUNT(DISTINCT campo) em todas as colunas selecionadas, sem ORDER BY. Use o editor SQL para outras agregações, GROUP BY ou HAVING.
 studio-convert-source = Use FROM com uma única fonte publicada sem aliases ou junções.
-studio-convert-filter = Os filtros em blocos comparam campos usando =, <>, !=, <, <=, > ou >=. Use parênteses para agrupar condições com AND, OR ou NOT.
+studio-convert-filter = Os filtros em blocos comparam campos usando =, <>, !=, <, <=, > ou >=. Complete cada condição. Os blocos aplicam primeiro NOT, depois AND e por último OR. Use parênteses para alterar a ordem.
 studio-convert-parameter = Use o parâmetro :value em letras minúsculas à direita de cada comparação.
 studio-sql-position = Linha { $line }, coluna { $column }
 studio-convert-order = Para converter este rascunho, use ORDER BY com a chave da fonte em ordem crescente. Para contribuições, atribuições de assunto ou idiomas, use work_id seguido de contribution_position, subject_position ou language_position, respectivamente. Para relações entre obras, use work_id seguido de relation_position.

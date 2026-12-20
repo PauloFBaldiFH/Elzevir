@@ -441,6 +441,33 @@ pub trait StaffDirectory: Send + Sync {
     fn by_login(&self, login: &str) -> Result<Option<StaffAccount>, StaffDirectoryError>;
 }
 
+/// A staff sign-in refused for its login or password, as the audit log keeps it
+/// (docs/specs/operations/staff-profiles.md, item 25).
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct SignInRefused {
+    /// The account, when the typed login names one. The typed login itself is never
+    /// kept: it may be a password typed into the wrong field.
+    pub staff: Option<StaffId>,
+    /// The address the connection came from, when the listener knows it.
+    pub origin: Option<std::net::IpAddr>,
+    /// Refusals in a row of this login from this origin, this one included.
+    pub refusals: u32,
+    /// The wait this refusal started, in seconds; zero when it started none.
+    pub wait_seconds: u64,
+    /// Attempts refused without checking the password during the wait before this one.
+    pub unchecked: u32,
+}
+
+/// Port: where refused staff sign-ins are recorded.
+pub trait SignInJournal: Send + Sync {
+    /// Records one refusal.
+    ///
+    /// # Errors
+    ///
+    /// Storage failures.
+    fn refused(&self, refusal: SignInRefused) -> Result<(), StaffDirectoryError>;
+}
+
 /// A storage failure while looking up staff.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 #[error("staff directory unavailable: {0}")]

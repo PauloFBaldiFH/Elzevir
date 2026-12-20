@@ -173,6 +173,9 @@ pub enum StaffCommand {
     /// Creates Koha's staff accounts and their profiles in the switch
     /// (docs/specs/operations/staff-profiles.md, items 16 to 20).
     MigrateKoha(Box<crate::koha_migration::KohaStaffBatch>),
+    /// Records a refused sign-in; it changes nothing else
+    /// (docs/specs/operations/staff-profiles.md, item 25).
+    SignInRefused(crate::staff::SignInRefused),
 }
 
 #[derive(Serialize)]
@@ -307,6 +310,8 @@ pub enum WriteOutput {
     },
     /// A report branch assignment was applied.
     ReportBranchUpdated,
+    /// A refused staff sign-in is in the audit log.
+    SignInRefusalRecorded,
     /// A staff account was created.
     StaffCreated(StaffId),
     /// A catalog command succeeded.
@@ -560,6 +565,7 @@ const fn staff_kind(command: &StaffCommand) -> &'static str {
         StaffCommand::SetReportBranch { .. } => "staff.report_branch",
         StaffCommand::Create { .. } => "staff.create",
         StaffCommand::MigrateKoha(_) => "staff.migrate_koha",
+        StaffCommand::SignInRefused(_) => "staff.sign_in_refused",
         StaffCommand::Profile(command) => command.kind(),
     }
 }

@@ -500,6 +500,26 @@ impl InventorySource {
     }
 }
 
+/// Preview reduction applied independently to each selected inventory field.
+#[derive(Clone, Copy, Debug, Deserialize, Serialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum ColumnCount {
+    /// Count all non-NULL occurrences, including repeated values.
+    Present,
+    /// Count unique non-NULL values.
+    Distinct,
+}
+
+impl ColumnCount {
+    pub(super) fn sql(self, field: Field) -> String {
+        let modifier = match self {
+            Self::Present => "",
+            Self::Distinct => "DISTINCT ",
+        };
+        format!("COUNT({modifier}{})", field.name())
+    }
+}
+
 /// Aggregates permitted over the integer inventory projection.
 pub const INTEGER_AGGREGATES: [&str; 5] = ["count", "sum", "min", "max", "avg"];
 

@@ -62,7 +62,14 @@ guided-open = Search the public catalog in a new tab
 guided-clues = I remember a few words
 guided-hint = Try “a story about winter wind” without the quotes. Each word after the introduction must appear in the title, a contributor’s name, a subject or the summary. Leave out personal details.
 guided-find = Find possible works
-guided-invalid = Use one to six words of up to 32 letters each. For filters or dates, switch off this option.
+guided-invalid = The request exceeds the 256-character limit for remembered words. Shorten it and try again.
+guided-missing-word = This search needs at least one remembered word. Type a word from the work.
+guided-conjunction = This search needs a word on each side of “and” or “e”. Add the missing word or remove the conjunction.
+guided-alternative = This search requires every remembered word. Search for each alternative separately.
+guided-operator = This search treats a word as a filter or exclusion. Uncheck the remembered words option to describe filters.
+guided-letters = Remembered words must contain only letters. Remove numbers, punctuation and line breaks, or switch to filters for dates.
+guided-word-length = A remembered word exceeds 32 letters. Shorten it or try a different word.
+guided-word-count = This search accepts up to 6 remembered words. Remove a word and try again.
 guided-empty = No match confirmed in the first 12 public results. Try fewer words.
 guided-results = Possible works · Open a title in a new tab to check the record.
 guided-question = Which title looks familiar? Review your words before searching again.
@@ -149,6 +156,15 @@ staff-login-submit = Sign in
 staff-login-welcome = Welcome to the staff area
 staff-login-welcome-lead = Sign in to catalog, lend and look after the collection.
 staff-login-invalid = Invalid username or password.
+staff-login-waiting = Too many refused attempts for this username from this computer or network, so the password was not checked.
+staff-login-wait-seconds = { $seconds ->
+    [one] Wait 1 second before trying again.
+   *[other] Wait { $seconds } seconds before trying again.
+}
+staff-login-wait-minutes = { $minutes ->
+    [one] Wait 1 minute before trying again.
+   *[other] Wait { $minutes } minutes before trying again.
+}
 staff-login-not-staff = This account cannot use the staff interface.
 staff-login-unavailable = Sign in is temporarily unavailable. Try again shortly.
 
@@ -2728,6 +2744,7 @@ checkin-hold-set-aside = Set aside for the hold
 hold-set-aside-waiting = Put it on the hold shelf; it waits until { $date }.
 hold-set-aside-transit = Send it to { $branch } for the hold.
 hold-error-wrong-item = This item cannot fill this hold.
+hold-error-item-on-loan = This item was lent in the meantime, so the hold was not set aside and keeps its place in the queue. The next check-in of the item offers the hold again.
 holds-waiting = Waiting until { $date }
 holds-in-transit = In transit to the pickup branch
 hold-error-unknown-branch = No such pickup branch.
@@ -3706,6 +3723,12 @@ studio-sql = Analytical SQL
 studio-value = Integer parameter (:value)
 studio-preview = Run preview
 studio-noscript = Enable JavaScript to edit the blocks. The initial report can be run with this form.
+studio-output = Preview output
+studio-output-rows = Rows
+studio-output-present = Count non-NULL values
+studio-output-distinct = Count distinct values
+studio-output-hint = Each column is counted separately in the filtered sample. Counts skip NULL and include zero. Choose Rows for full collection actions.
+studio-count-scope = These counts cover the preview sample only. Choose Rows under Preview output to use the full collection.
 studio-columns = Columns in display order
 studio-filter = Filter expression
 studio-find-operator = Find an operator
@@ -3931,9 +3954,9 @@ studio-to-blocks = Replace block draft with this SQL
 studio-convert-statement = To convert this draft, use one SELECT statement written in ASCII.
 studio-convert-limit = The draft exceeds the block editor’s size limit. Shorten the SQL or simplify the filter.
 studio-convert-columns = Select source fields by name and list each field only once.
-studio-convert-aggregation = Use the SQL editor for aggregate functions, GROUP BY, or HAVING.
+studio-convert-aggregation = Blocks support COUNT(field) or COUNT(DISTINCT field) across all selected columns without ORDER BY. Use the SQL editor for other aggregates, GROUP BY or HAVING.
 studio-convert-source = Use FROM with a single published source without aliases or joins.
-studio-convert-filter = Block filters compare fields using =, <>, !=, <, <=, >, or >=. Use parentheses to group conditions joined by AND, OR, or NOT.
+studio-convert-filter = Block filters compare fields using =, <>, !=, <, <=, >, or >=. Complete each condition. Blocks apply NOT first, then AND, then OR. Use parentheses to change the order.
 studio-convert-parameter = Use the lowercase parameter :value on the right side of each comparison.
 studio-sql-position = Line { $line }, column { $column }
 studio-convert-order = To convert this draft, use ORDER BY with the source key in ascending order. For contributions, subject assignments or languages, use work_id followed by contribution_position, subject_position or language_position respectively. For Work relationships, use work_id followed by relation_position.

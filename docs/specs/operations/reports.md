@@ -869,6 +869,30 @@ case and accents) or by an exact comparison symbol such as `<=`. Press Enter
 to focus the first match. Selecting an operator and applying it to a condition
 are separate actions. Clearing the search restores the full palette.
 
+For inventory and bibliographic sources, choose **Preview output** in the
+column controls. Rows remain the default for existing definitions. The two
+count options apply the same operation separately to each selected field
+after filtering the preview sample (at most 1,000 source rows). Both ignore
+NULL, include zero and return one row of zeros if no row matches. With three
+items linked to two Works, distinct counts of item ID and Work ID return
+3 and 2. Counting present Work IDs returns 3. No joins are introduced.
+
+Counts round-trip as `COUNT(field)` or `COUNT(DISTINCT field)` for every
+projected field, with no ordering, alias or grouping clause. Mixed projections,
+`COUNT(*)` and grouped queries stay in SQL. Saving, revision transfer and
+preview downloads preserve the operation or its result. To browse, count
+or export the full collection, switch back to rows. Distinct values can
+repeat across pages and page counts cannot be added. The scoped branch
+and fund sources refuse this option.
+
+When converting a SQL filter to blocks, evaluate comparisons and presence
+tests first, then `NOT`, then `AND`, then `OR`, as SQLite does. For example,
+`withdrawn = :value OR home_branch_id = :value AND NOT item_id = :value`
+keeps every item matching the withdrawal flag. Parentheses around the first
+two comparisons apply the item exclusion to both branches instead. Preserve
+explicit groups and the order of operands. Reject incomplete conditions and
+trees beyond the existing block limits without replacing either draft.
+
 When a SQL draft cannot be converted to blocks, the editor identifies a
 part the converter cannot represent, such as aggregation, the source,
 the filter or the ordering. For a specific token or missing input, the message

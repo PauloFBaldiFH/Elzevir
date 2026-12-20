@@ -694,6 +694,22 @@ try {
   const savedPreview = JSON.parse(await readFile(await (await jsonDownload).path(), "utf8"));
   assert.deepEqual(savedPreview.columns, ["item_id","withdrawn"]);
   assert.deepEqual(savedPreview.rows, [[0,null]]);
+  const mixedFilter = "withdrawn = :value OR home_branch_id = :value AND NOT item_id = :value";
+  await page.locator("#studio-sql").fill("SELECT item_id FROM inventory_v1 WHERE " + mixedFilter + " ORDER BY item_id");
+  await page.locator('button[value="to_blocks"]').press("Enter");
+  assert.deepEqual(JSON.parse(await definition.inputValue()).filter, {
+    or:[{equal:"withdrawn"}, {and:[{equal:"home_branch_id"}, {not:{equal:"item_id"}}]}]
+  });
+  await page.locator('button[value="to_sql"]').press("Enter");
+  assert.equal(await page.locator("#studio-sql").inputValue(),
+    "SELECT item_id\nFROM inventory_v1\nWHERE (withdrawn = :value) OR ((home_branch_id = :value) AND (NOT (item_id = :value)))\nORDER BY item_id");
+  const incomplete = "SELECT item_id FROM inventory_v1 WHERE " + mixedFilter + " OR NOT";
+  const beforeRefusal = await definition.inputValue();
+  await page.locator("#studio-sql").fill(incomplete);
+  await page.locator('button[value="to_blocks"]').press("Enter");
+  assert.match(await page.getByRole("alert").innerText(), /NOT first, then AND, then OR/);
+  assert.equal(await page.locator("#studio-sql").inputValue(), incomplete);
+  assert.equal(await definition.inputValue(), beforeRefusal);
   await newReport.click();
   const operatorSearch = page.getByRole("searchbox", {name:"Find an operator"});
   const visibleOperators = page.locator(".studio-palette button:visible");
@@ -889,6 +905,51 @@ try {
   assert.ok(await bars.first().getAttribute("value"));
   await page.locator(".report-chart").first().scrollIntoViewIfNeeded();
   await shot("collection-chart");
+  // Count each selected column independently, without changing row filters.
+  await page.goto(base + "/equipe/relatorios/estudio");
+  const output = page.getByRole("combobox", {name:"Preview output"});
+  const originalRows = JSON.parse(await definition.inputValue());
+  assert.equal(await output.inputValue(), "");
+  await output.press("ArrowDown");
+  assert.equal((await definition.evaluate(el => JSON.parse(el.value))).count, "present");
+  await output.press("End");
+  assert.equal(await output.inputValue(), "distinct");
+  assert.ok(await output.evaluate(el => el === document.activeElement));
+  await page.locator("#studio-undo").press("Enter");
+  assert.equal(await output.inputValue(), "present");
+  await page.locator("#studio-redo").press("Enter");
+  const summary = {...originalRows, count:"distinct"};
+  assert.deepEqual(JSON.parse(await definition.inputValue()), summary);
+  assert.ok(await page.locator("#studio-detail-actions").isHidden());
+  await page.locator('button[value="to_sql"]').press("Enter");
+  const headers = summary.columns.map(field => "COUNT(DISTINCT " + field + ")");
+  assert.equal(await page.locator("#studio-sql").inputValue(),
+    "SELECT " + headers.join(", ") + "\nFROM inventory_v1\nWHERE withdrawn = :value");
+  await page.locator('button[value="to_blocks"]').press("Enter");
+  assert.deepEqual(JSON.parse(await definition.inputValue()), summary);
+  await page.locator('input[name="name"]').fill(title + " counts");
+  await page.locator('button[value="save"]').press("Enter");
+  await page.waitForURL(/\?id=\d+$/);
+  const savedSummary = await page.request.get(page.url());
+  assert.match(await savedSummary.text(), /<noscript><strong>Count distinct values<\/strong>/);
+  assert.equal(await output.inputValue(), "distinct");
+  await page.locator('button[value="html"]').press("Enter");
+  await page.waitForSelector("#preview-title");
+  assert.deepEqual(await page.locator(".studio-table thead th").allTextContents(), headers);
+  const counts = (await page.locator(".studio-table tbody td").allTextContents()).map(Number);
+  const studio = base + "/equipe/relatorios/estudio";
+  const summaryForm = {csrf:await page.locator('#report-editor input[name="csrf"]').inputValue(),
+    mode:"blocks", definition:JSON.stringify(summary), value:await page.locator('#report-editor [name="value"]').inputValue()};
+  const preview = await page.request.post(studio, {form:{...summaryForm,format:"json"}});
+  assert.deepEqual((await preview.json()).rows, [counts]);
+  for (const format of ["browse","count","full_csv","full_tsv","full_json"]) {
+    const refusal = await page.request.post(studio, {form:{...summaryForm,format}});
+    assert.equal(refusal.status(), 422);
+    assert.match(await refusal.text(), /These counts cover the preview sample only/);
+  }
+  await output.press("Home");
+  assert.deepEqual(JSON.parse(await definition.inputValue()), originalRows);
+  assert.ok(await page.locator("#studio-detail-actions").isVisible());
   assert.deepEqual(errors, []);
   console.log("report studio: keyboard and drag composition, undo/redo, private save, reopen, SQL, preview, download passed");
 } finally {

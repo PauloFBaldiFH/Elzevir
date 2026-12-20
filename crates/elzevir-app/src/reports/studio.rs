@@ -6,8 +6,8 @@ use serde::{Deserialize, Serialize};
 
 pub use super::catalog::Field;
 use super::catalog::{
-    BlockSource, BranchSource, FieldComparison, InventorySource, Membership, MembershipKey,
-    MembershipOperand,
+    BlockSource, BranchSource, ColumnCount, FieldComparison, InventorySource, Membership,
+    MembershipKey, MembershipOperand,
 };
 
 /// A field predicate or a Boolean combination of child predicates.
@@ -159,6 +159,9 @@ impl Predicate {
 pub struct Definition {
     /// Definition format version.
     pub version: u8,
+    /// A single row of counts over the filtered inventory sample. Absent for detail rows.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub count: Option<ColumnCount>,
     /// Display order of unique projected fields.
     pub columns: Vec<Field>,
     /// Optional predicate tree.
@@ -201,13 +204,25 @@ impl Definition {
             }
             columns.push(field.name());
         }
-        let mut sql = format!("SELECT {}\nFROM {}", columns.join(", "), source.name());
+        let projection = if let Some(count) = self.count {
+            source.inventory()?;
+            self.columns
+                .iter()
+                .map(|&f| count.sql(f))
+                .collect::<Vec<_>>()
+                .join(", ")
+        } else {
+            columns.join(", ")
+        };
+        let mut sql = format!("SELECT {projection}\nFROM {}", source.name());
         if let Some(filter) = &self.filter {
             sql.push_str("\nWHERE ");
             sql.push_str(&filter.emit(source, 1, &mut 0, &mut Vec::new())?);
         }
-        sql.push_str("\nORDER BY ");
-        sql.push_str(&source.key_sql());
+        if self.count.is_none() {
+            sql.push_str("\nORDER BY ");
+            sql.push_str(&source.key_sql());
+        }
         Some(sql)
     }
 }

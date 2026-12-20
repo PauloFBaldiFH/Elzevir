@@ -1077,6 +1077,9 @@ pub struct StaffLogin<'a> {
     pub login: &'a str,
     /// Message key of the error to show, if any.
     pub error: Option<&'static str>,
+    /// How long to wait before the next attempt, already in words, after `error`
+    /// (docs/specs/operations/staff-profiles.md, item 24).
+    pub wait: Option<&'a str>,
 }
 
 /// Staff home page: the notice board and the main modules (interface §22 item 11).
@@ -1227,6 +1230,7 @@ mod tests {
             csrf: "token",
             login: "<script>",
             error: Some("staff-login-invalid"),
+            wait: None,
         }
         .render()
         .unwrap();
