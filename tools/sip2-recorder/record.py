@@ -21,7 +21,8 @@ the Item ends where it started; it also asks with a wrong password and unknown b
 Use it only on the disposable test instance, and only with its sample patron.
 
 The output keeps every response as Koha wrote it, except the patron's personal fields
-(name, address, e-mail, phone, birth date), which become NAME, ADDRESS and so on, and
+(name, address, e-mail, phone, birth date), which become NAME, ADDRESS and so on, the
+Item's title, which becomes ITEMTITLE, and
 the card, logins, passwords and barcode of the run, which become placeholders in requests
 and responses alike, field by field. Checksums are kept as Koha computed them, so they no
 longer match the masked text. Check the file before sending it.
@@ -34,9 +35,13 @@ import re
 import socket
 import sys
 
-KOHA_VERSION = "26.05.05.000"
+KOHA_VERSION = "26.05.06.000"
 # Personal fields of patron responses, replaced by a placeholder.
 PERSONAL = {"AE": "NAME", "BD": "ADDRESS", "BE": "EMAIL", "BF": "PHONE", "PB": "BIRTH", "DA": "NAME"}
+# The Item's title is not personal; a placeholder keeps the replay's catalog fictional.
+TITLE = ("AJ", "ITEMTITLE")
+NOTES = ("Sample patron and one Item of the disposable test instance. Login, passwords, card, barcode, "
+         "title and personal fields are placeholders.")
 WRONG_PASSWORD = "not-the-password"
 UNKNOWN_BARCODE = "ELZEVIR-NO-SUCH-ITEM"
 
@@ -100,7 +105,7 @@ class Recording:
         for field, value, placeholder in self.secrets:
             if value:
                 text = re.sub(rf"{FIELD_START}{field}{re.escape(value)}(?=\|)", field + placeholder, text)
-        for field, placeholder in PERSONAL.items():
+        for field, placeholder in [*PERSONAL.items(), TITLE]:
             text = re.sub(rf"{FIELD_START}{field}[^|]+", field + placeholder, text)
         # The patron's name inside screen messages ("Item not checked out to <name>").
         for name in self.names:
@@ -176,6 +181,8 @@ def main():
     lent = converse(terminal, recording, env)
     json.dump({
         "koha": KOHA_VERSION,
+        "recorded_with": "tools/sip2-recorder/record.py",
+        "notes": NOTES,
         "institution": env["institution"],
         "lent": lent,
         "exchanges": recording.exchanges,

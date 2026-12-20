@@ -22,10 +22,12 @@ use std::io::{self, Cursor, Read, Write};
 use std::path::Path;
 use std::sync::Arc;
 
+use elzevir_app::calendar::{CalendarAction, CalendarChange, HolidayText};
 use elzevir_app::catalog::{
     CatalogCommand, CatalogOutput, ItemData, ItemNotes, ItemStatus, NewInstance, NewItem,
     NewRecord, RecordItems,
 };
+use elzevir_app::circulation_rules::CirculationCommand;
 use elzevir_app::commands::{StaffCommand, WriteCommand, WriteOutput};
 use elzevir_app::patrons::{PatronCommand, PatronFields, PatronOutput, ReadingHistory};
 use elzevir_app::staff::{Permission, hash_password};
@@ -35,6 +37,11 @@ use jiff::Zoned;
 use jiff::civil::date;
 use oracle::{Library, RecordedRules, submit};
 use serde::Deserialize;
+
+/// The day of the recording, as SIP2 writes it before the time of day.
+const DAY: &str = "20261219    ";
+/// The OPAC password of the replay's patron.
+const PATRON_PASSWORD: &str = "leitura-segura";
 
 #[derive(Deserialize)]
 struct Recording {
@@ -85,7 +92,7 @@ fn item(branch: &str) -> ItemData {
         home_branch: branch.to_owned(),
         holding_branch: branch.to_owned(),
         item_type: "BK".to_owned(),
-        call_number: Some("B869.3 R28".to_owned()),
+        call_number: Some("310.62 P94".to_owned()),
         location: None,
         collection: None,
         price: None,
@@ -105,10 +112,28 @@ fn library(dir: &tempfile::TempDir, branch: &str) -> Library {
     let rules: Vec<RecordedRules> = serde_json::from_str(
         r#"[{"context": {"library_id": "*", "patron_category_id": "*", "item_type_id": "*"},
              "rules": {"issuelength": "14", "maxissueqty": "5", "renewalsallowed": "2",
-                       "lengthunit": "days"}}]"#,
+                       "lengthunit": "days", "daysmode": "Datedue"}}]"#,
     )
     .unwrap();
     library.set_rules(&rules).unwrap();
+    // The oracle's branch closes on weekends, so a loan due on a Saturday is due on Monday
+    // (`scenarios/circulacao/devolucao-renovacao.koha.json`, `calendar`).
+    for weekday in [0, 6] {
+        submit(
+            &library.store,
+            WriteCommand::Circulation(CirculationCommand::ChangeCalendar(CalendarChange {
+                branch: library.branches[branch],
+                action: CalendarAction::CloseWeekday {
+                    weekday,
+                    text: HolidayText {
+                        title: "Fim de semana".to_owned(),
+                        description: None,
+                    },
+                },
+            })),
+        )
+        .unwrap();
+    }
     let Ok(WriteOutput::Catalog(CatalogOutput::Record { instance, .. })) = submit(
         &library.store,
         WriteCommand::Catalog(CatalogCommand::AddRecord(Box::new(NewRecord {
@@ -168,7 +193,7 @@ fn library(dir: &tempfile::TempDir, branch: &str) -> Library {
         &library.store,
         WriteCommand::Patrons(PatronCommand::SetPassword {
             patron,
-            password_hash: Some(hash_password("leitura-segura").unwrap()),
+            password_hash: Some(hash_password(PATRON_PASSWORD).unwrap()),
         }),
     )
     .unwrap();
@@ -201,14 +226,15 @@ fn comparable(response: &str) -> String {
     }
     let mut out = String::with_capacity(text.len());
     let mut rest = text.as_str();
-    while let Some(at) = rest.find("20261126    ") {
+    while let Some(at) = rest.find(DAY) {
         let (before, after) = rest.split_at(at);
         out.push_str(before);
         let time = after.get(12..18).unwrap_or_default();
         if time == "235900" {
             out.push_str(after.get(..18).unwrap_or(after));
         } else {
-            out.push_str("20261126    NOW___");
+            out.push_str(DAY);
+            out.push_str("NOW___");
         }
         rest = after.get(18..).unwrap_or_default();
     }
@@ -222,6 +248,7 @@ fn as_recorded(ours: &str) -> String {
         .replace("|BDRua A, 1|", "|BDADDRESS|")
         .replace("|BEana@example.org|", "|BEEMAIL|")
         .replace("|BF4499990000|", "|BFPHONE|")
+        .replace("|PB19900101|", "|PBBIRTH|")
 }
 
 fn with_deviations(koha: &str) -> String {
@@ -257,7 +284,7 @@ fn every_recorded_message_is_answered_as_koha_answered_it() {
             encoding: Encoding::Latin1,
         }],
         clock: Arc::new(|| {
-            "2026-11-26T07:34:40-03:00[America/Sao_Paulo]"
+            "2026-12-19T20:37:36-03:00[America/Sao_Paulo]"
                 .parse::<Zoned>()
                 .unwrap()
         }),
@@ -265,7 +292,11 @@ fn every_recorded_message_is_answered_as_koha_answered_it() {
     };
     let mut sent = Vec::new();
     for (sequence, exchange) in recording.exchanges.iter().enumerate() {
-        sent.extend_from_slice(checksummed(&exchange.request, sequence).as_bytes());
+        // The recording hides the password the terminal sent; the replay sends its patron's.
+        let request = exchange
+            .request
+            .replace("|ADPATRON-PASSWORD|", &format!("|AD{PATRON_PASSWORD}|"));
+        sent.extend_from_slice(checksummed(&request, sequence).as_bytes());
         sent.push(b'\r');
     }
     let mut wire = Wire {
