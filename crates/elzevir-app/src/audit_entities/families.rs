@@ -1,0 +1,393 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//! The declarations of the smaller command families: covers, serials, acquisitions, staff
+//! profiles, patron categories, password recovery, enrolment and detail requests.
+
+use super::{AuditEntity as E, Touched, Touches, Untouched, as_variant, one};
+use crate::basket_groups::GroupCommand;
+use crate::baskets::{BasketCommand, BasketOutput};
+use crate::budgets::{BudgetCommand, BudgetOutput};
+use crate::commands::WriteOutput;
+use crate::covers::CoverCommand;
+use crate::invoice_adjustments::AdjustmentChange;
+use crate::invoices::{InvoiceCommand, InvoiceOutput};
+use crate::late_orders::LateOrderCommand;
+use crate::order_lines::{LineCommand, LineOutput};
+use crate::password_recovery::{RecoveryCommand, RecoveryOutput};
+use crate::patron_details::DetailsCommand;
+use crate::patron_enrolment::{EnrolmentCommand, EnrolmentOutput};
+use crate::patrons::{CategoryChange, PatronOutput};
+use crate::serial_alerts::{SerialAlertChange, SerialAlertCommand};
+use crate::serial_issues::IssueCommand;
+use crate::staff_profiles::ProfileCommand;
+use crate::subscriptions::{SubscriptionCommand, SubscriptionOutput};
+use crate::vendors::{VendorCommand, VendorOutput};
+
+/// An Instance's covers.
+pub(super) fn cover(command: &CoverCommand) -> Touched {
+    match command {
+        CoverCommand::Add { instance, .. }
+        | CoverCommand::Remove { instance, .. }
+        | CoverCommand::MakeMain { instance, .. }
+        | CoverCommand::RemoveLink { instance } => one(E::Instance, instance.0),
+        CoverCommand::Looked { .. } | CoverCommand::Searched { .. } => {
+            Touched::Nothing(Untouched::Run)
+        }
+        CoverCommand::MigrateKoha { .. } => Touched::Nothing(Untouched::Bulk),
+    }
+}
+
+/// A subscription.
+pub(super) fn subscription(command: &SubscriptionCommand, output: &WriteOutput) -> Touched {
+    match command {
+        SubscriptionCommand::Create { .. } => as_variant!(output, WriteOutput::Subscriptions)
+            .and_then(|done| {
+                if let SubscriptionOutput::Saved { id, .. } = done {
+                    Some(id.0)
+                } else {
+                    None
+                }
+            })
+            .map_or(Touched::Nothing(Untouched::Run), |id| {
+                one(E::Subscription, id)
+            }),
+        SubscriptionCommand::Edit { id, .. }
+        | SubscriptionCommand::Delete { id, .. }
+        | SubscriptionCommand::EditHistory { id, .. }
+        | SubscriptionCommand::Renew { id, .. }
+        | SubscriptionCommand::Close { id, .. }
+        | SubscriptionCommand::Reopen { id, .. } => one(E::Subscription, id.0),
+        SubscriptionCommand::MigrateKoha { .. } => Touched::Nothing(Untouched::Bulk),
+    }
+}
+
+/// A subscription's issues.
+pub(super) fn issue(command: &IssueCommand) -> Touched {
+    match command {
+        IssueCommand::Change { subscription, .. }
+        | IssueCommand::Add { subscription, .. }
+        | IssueCommand::Delete { subscription, .. }
+        | IssueCommand::Generate { subscription, .. } => one(E::Subscription, subscription.0),
+        IssueCommand::Claim(claim) => one(E::Vendor, claim.vendor.0),
+        IssueCommand::MarkLate { .. } => Touched::Nothing(Untouched::Run),
+        IssueCommand::MigrateKoha(_) => Touched::Nothing(Untouched::Bulk),
+    }
+}
+
+/// A patron's alert on a subscription.
+pub(super) fn serial_alert(command: &SerialAlertCommand) -> Touched {
+    let touches = Touches::default().id(E::Patron, command.patron.0);
+    match command.change {
+        SerialAlertChange::Ask(subscription) | SerialAlertChange::Stop(subscription) => {
+            touches.id(E::Subscription, subscription.0)
+        }
+        SerialAlertChange::StopAll => touches,
+    }
+    .or(Untouched::Run)
+}
+
+/// A vendor and its contracts.
+pub(super) fn vendor(command: &VendorCommand, output: &WriteOutput) -> Touched {
+    match command {
+        VendorCommand::Add(_) => as_variant!(output, WriteOutput::Vendors)
+            .and_then(|done| {
+                if let VendorOutput::Saved { id, .. } = done {
+                    Some(id.0)
+                } else {
+                    None
+                }
+            })
+            .map_or(Touched::Nothing(Untouched::Run), |id| one(E::Vendor, id)),
+        VendorCommand::Edit { id, .. } | VendorCommand::Delete { id, .. } => one(E::Vendor, id.0),
+        VendorCommand::AddContract { vendor, .. } => one(E::Vendor, vendor.0),
+        // A contract is named by its own id only; the vendor's page lists its contracts.
+        VendorCommand::EditContract { .. }
+        | VendorCommand::DeleteContract(_)
+        | VendorCommand::ChangePaymentMethod(_) => Touched::Nothing(Untouched::NoHistory),
+        VendorCommand::MigrateKoha(_) => Touched::Nothing(Untouched::Bulk),
+    }
+}
+
+/// A basket.
+pub(super) fn basket(command: &BasketCommand, output: &WriteOutput) -> Touched {
+    match command {
+        BasketCommand::Add { vendor, .. } => {
+            let basket = as_variant!(output, WriteOutput::Baskets).and_then(|done| {
+                if let BasketOutput::Saved { id, .. } = done {
+                    Some(id.0)
+                } else {
+                    None
+                }
+            });
+            Touches::default()
+                .id(E::Vendor, vendor.0)
+                .maybe(E::Basket, basket)
+                .or(Untouched::Run)
+        }
+        BasketCommand::Edit { id, .. }
+        | BasketCommand::SetUsers { id, .. }
+        | BasketCommand::Close { id, .. }
+        | BasketCommand::Reopen { id, .. }
+        | BasketCommand::RecordOrderMail { id, .. } => one(E::Basket, id.0),
+        BasketCommand::Delete(deletion) => one(E::Basket, deletion.id.0),
+        BasketCommand::MigrateKoha(_) => Touched::Nothing(Untouched::Bulk),
+    }
+}
+
+/// A basket group: the baskets it groups.
+pub(super) fn group(command: &GroupCommand) -> Touched {
+    match command {
+        GroupCommand::Add {
+            vendor, baskets, ..
+        } => Touches::default()
+            .id(E::Vendor, vendor.0)
+            .ids(E::Basket, baskets.iter().map(|basket| basket.0))
+            .or(Untouched::Run),
+        GroupCommand::Edit { baskets, .. } => Touches::default()
+            .ids(E::Basket, baskets.iter().map(|basket| basket.0))
+            .or(Untouched::NoHistory),
+        GroupCommand::Close { .. } | GroupCommand::Reopen { .. } | GroupCommand::Delete { .. } => {
+            Touched::Nothing(Untouched::NoHistory)
+        }
+    }
+}
+
+/// An order line.
+pub(super) fn line(command: &LineCommand, output: &WriteOutput) -> Touched {
+    let saved = as_variant!(output, WriteOutput::OrderLines).and_then(|done| {
+        if let LineOutput::Saved { id, .. } = done {
+            Some(id.0)
+        } else {
+            None
+        }
+    });
+    match command {
+        LineCommand::Add {
+            basket, instance, ..
+        } => Touches::default()
+            .id(E::Basket, basket.0)
+            .id(E::Instance, instance.0)
+            .maybe(E::OrderLine, saved)
+            .or(Untouched::Run),
+        LineCommand::AddWithRecord { basket, .. } => Touches::default()
+            .id(E::Basket, basket.0)
+            .maybe(E::OrderLine, saved)
+            .or(Untouched::Run),
+        LineCommand::Edit { id, .. } | LineCommand::Remove { id, .. } => one(E::OrderLine, id.0),
+        LineCommand::Cancel(cancel) => one(E::OrderLine, cancel.id.0),
+        LineCommand::Transfer(transfer) => Touches::default()
+            .id(E::OrderLine, transfer.id.0)
+            .id(E::Basket, transfer.basket.0)
+            .or(Untouched::Run),
+        LineCommand::Duplicate(duplication) => Touches::default()
+            .ids(E::OrderLine, duplication.lines.iter().map(|line| line.0))
+            .id(E::Basket, duplication.basket.0)
+            .maybe(E::Fund, duplication.fund.map(|fund| fund.0))
+            .or(Untouched::Run),
+        LineCommand::ChangeCancelReason(_) => Touched::Nothing(Untouched::NoHistory),
+        LineCommand::MigrateKoha(_) => Touched::Nothing(Untouched::Bulk),
+    }
+}
+
+/// An invoice and what is received on it.
+pub(super) fn invoice(command: &InvoiceCommand, output: &WriteOutput) -> Touched {
+    match command {
+        InvoiceCommand::Add { vendor, .. } => {
+            let invoice = as_variant!(output, WriteOutput::Invoices).and_then(|done| {
+                if let InvoiceOutput::Saved { id, .. } = done {
+                    Some(id.0)
+                } else {
+                    None
+                }
+            });
+            Touches::default()
+                .id(E::Vendor, vendor.0)
+                .maybe(E::Invoice, invoice)
+                .or(Untouched::Run)
+        }
+        InvoiceCommand::Edit { id, .. }
+        | InvoiceCommand::Close { id, .. }
+        | InvoiceCommand::Reopen { id, .. }
+        | InvoiceCommand::Delete { id, .. } => one(E::Invoice, id.0),
+        InvoiceCommand::Merge { id, others, .. } => Touches::default()
+            .id(E::Invoice, id.0)
+            .ids(E::Invoice, others.iter().map(|(other, _)| other.0))
+            .or(Untouched::Run),
+        InvoiceCommand::Adjustment(AdjustmentChange::Add { invoice, .. }) => {
+            one(E::Invoice, invoice.0)
+        }
+        // An adjustment is named by its own id; the invoice's page lists them.
+        InvoiceCommand::Adjustment(
+            AdjustmentChange::Edit { .. } | AdjustmentChange::Delete { .. },
+        )
+        | InvoiceCommand::AdjustmentReason(_) => Touched::Nothing(Untouched::NoHistory),
+        InvoiceCommand::Receive(receipt) => Touches::default()
+            .id(E::OrderLine, receipt.line.0)
+            .id(E::Invoice, receipt.invoice.0)
+            .id(E::Fund, receipt.fund.0)
+            .ids(E::Item, receipt.items.iter().map(|item| item.0))
+            .or(Untouched::Run),
+        InvoiceCommand::UndoReceipt(undo) => one(E::OrderLine, undo.line.0),
+        InvoiceCommand::MigrateKoha(_)
+        | InvoiceCommand::MigrateKohaReasons(_)
+        | InvoiceCommand::MigrateKohaReceipts(_) => Touched::Nothing(Untouched::Bulk),
+    }
+}
+
+/// A claim of late order lines.
+pub(super) fn late_order(command: &LateOrderCommand) -> Touched {
+    match command {
+        LateOrderCommand::Claim(claim) => Touches::default()
+            .id(E::Vendor, claim.vendor.0)
+            .ids(E::OrderLine, claim.lines.iter().map(|line| line.0))
+            .or(Untouched::Run),
+        LateOrderCommand::ChangeDelivery(change) => one(E::OrderLine, change.line.0),
+        LateOrderCommand::MigrateKoha(_) => Touched::Nothing(Untouched::Bulk),
+    }
+}
+
+/// A budget and its funds.
+pub(super) fn budget(command: &BudgetCommand, output: &WriteOutput) -> Touched {
+    let done = as_variant!(output, WriteOutput::Budgets);
+    match command {
+        BudgetCommand::AddBudget(_) => done
+            .and_then(|done| {
+                if let BudgetOutput::BudgetSaved(id) = done {
+                    Some(id.0)
+                } else {
+                    None
+                }
+            })
+            .map_or(Touched::Nothing(Untouched::Run), |id| one(E::Budget, id)),
+        BudgetCommand::EditBudget { id, .. } | BudgetCommand::DeleteBudget(id) => {
+            one(E::Budget, id.0)
+        }
+        BudgetCommand::CopyBudget(copy) => {
+            let copied = done.and_then(|done| {
+                if let BudgetOutput::Copied { id, .. } = done {
+                    Some(id.0)
+                } else {
+                    None
+                }
+            });
+            Touches::default()
+                .id(E::Budget, copy.from.0)
+                .maybe(E::Budget, copied)
+                .or(Untouched::Run)
+        }
+        BudgetCommand::MoveLines(moved) => Touches::default()
+            .id(E::Budget, moved.from.0)
+            .id(E::Budget, moved.to.0)
+            .or(Untouched::Run),
+        BudgetCommand::AddFund { budget, .. } => {
+            let fund = done.and_then(|done| {
+                if let BudgetOutput::FundSaved(id) = done {
+                    Some(id.0)
+                } else {
+                    None
+                }
+            });
+            Touches::default()
+                .id(E::Budget, budget.0)
+                .maybe(E::Fund, fund)
+                .or(Untouched::Run)
+        }
+        BudgetCommand::EditFund { id, .. } | BudgetCommand::DeleteFund { id, .. } => {
+            one(E::Fund, id.0)
+        }
+        BudgetCommand::MigrateKoha(_) => Touched::Nothing(Untouched::Bulk),
+    }
+}
+
+/// Staff profiles and the accounts given one.
+pub(super) fn profile(command: &ProfileCommand, output: &WriteOutput) -> Touched {
+    // The accounts whose permissions changed or that were signed out, as the store says.
+    let accounts = as_variant!(output, WriteOutput::Profile).map_or_else(Vec::new, |done| {
+        done.changed
+            .iter()
+            .map(|(staff, _)| staff.0)
+            .chain(done.signed_out.iter().map(|staff| staff.0))
+            .collect()
+    });
+    let touches = Touches::default().ids(E::StaffAccount, accounts);
+    match command {
+        ProfileCommand::Save { profile, .. } => {
+            touches.maybe(E::StaffProfile, profile.map(|profile| profile.0))
+        }
+        ProfileCommand::Remove(profile) => touches.id(E::StaffProfile, profile.0),
+        ProfileCommand::Give { staff, profile } => touches
+            .id(E::StaffAccount, staff.0)
+            .id(E::StaffProfile, profile.0),
+        ProfileCommand::Open { login, profile, .. } => {
+            touches.login(login).id(E::StaffProfile, profile.0)
+        }
+        ProfileCommand::SetPassword { staff, .. } | ProfileCommand::SetActive { staff, .. } => {
+            touches.id(E::StaffAccount, staff.0)
+        }
+    }
+    // A new profile saved without an account names no id yet.
+    .or(Untouched::NoHistory)
+}
+
+/// A patron category.
+pub(super) fn category(change: &CategoryChange, output: &PatronOutput) -> Touched {
+    match change {
+        CategoryChange::Create { .. } => as_variant!(output, PatronOutput::CategoryChanged)
+            .copied()
+            .flatten()
+            .map_or(Touched::Nothing(Untouched::Run), |id| {
+                one(E::PatronCategory, id.0)
+            }),
+        CategoryChange::Update { category, .. }
+        | CategoryChange::Delete(category)
+        | CategoryChange::SetGuarantee { category, .. } => one(E::PatronCategory, category.0),
+    }
+}
+
+/// A patron's password recovery. Only the start names the patron; the rest go by the
+/// key, and a finished recovery says whose it was.
+pub(super) fn recovery(command: &RecoveryCommand, output: &PatronOutput) -> Touched {
+    match command {
+        RecoveryCommand::Start { patron, .. } => one(E::Patron, patron.0),
+        RecoveryCommand::Finish { .. } => as_variant!(output, PatronOutput::Recovery)
+            .and_then(|done| {
+                if let RecoveryOutput::Finished(patron) = done {
+                    patron.map(|patron| patron.0)
+                } else {
+                    None
+                }
+            })
+            .map_or(Touched::Nothing(Untouched::Run), |id| one(E::Patron, id)),
+        RecoveryCommand::Withdraw { .. } => Touched::Nothing(Untouched::Run),
+    }
+}
+
+/// A patron's enrolment.
+pub(super) fn enrolment(command: &EnrolmentCommand, output: &PatronOutput) -> Touched {
+    match command {
+        EnrolmentCommand::Renew { patron, .. } | EnrolmentCommand::ReplaceCard { patron, .. } => {
+            one(E::Patron, patron.0)
+        }
+        EnrolmentCommand::Merge { keeper, .. } => {
+            let merged = as_variant!(output, PatronOutput::Enrolment).and_then(|done| {
+                if let EnrolmentOutput::Merged(merged) = done {
+                    Some(merged.merged.0)
+                } else {
+                    None
+                }
+            });
+            Touches::default()
+                .id(E::Patron, keeper.0)
+                .maybe(E::Patron, merged)
+                .or(Untouched::Run)
+        }
+    }
+}
+
+/// A patron's request to change their details.
+pub(super) fn details(command: &DetailsCommand) -> Touched {
+    match command {
+        DetailsCommand::Ask { patron, .. }
+        | DetailsCommand::Approve(patron)
+        | DetailsCommand::Deny(patron) => one(E::Patron, patron.0),
+    }
+}
