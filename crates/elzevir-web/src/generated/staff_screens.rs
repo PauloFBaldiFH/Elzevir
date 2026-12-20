@@ -6,10 +6,15 @@
 use crate::screens::{KeyEntry, LinkEntry, ScopeEntry, Screen};
 
 /// Every declared staff screen, in registry order.
-pub(crate) static SCREENS: [Screen; 175] = [
+pub(crate) static SCREENS: [Screen; 176] = [
     Screen {
         route: "/equipe/circulacao/devolucao",
         name_key: "bar-scope-checkin",
+        allowed: crate::staff_bar::circulates,
+    },
+    Screen {
+        route: "/equipe/circulacao/renovacao",
+        name_key: "renewal-desk-title",
         allowed: crate::staff_bar::circulates,
     },
     Screen {
@@ -948,9 +953,9 @@ pub(crate) const SCOPES: [ScopeEntry; 6] = [
         icon: "mod-renew",
         tone: "circulation",
         shortcut: 'r',
-        target: None,
+        target: Some(("/equipe/circulacao/renovacao", "codigo")),
         operation: true,
-        allowed: crate::staff_bar::any_staff,
+        allowed: crate::staff_bar::circulates,
     },
 ];
 
