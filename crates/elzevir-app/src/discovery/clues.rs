@@ -350,6 +350,35 @@ mod tests {
     }
 
     #[test]
+    fn discovery_clues_skip_suspect_title_sources_but_keep_other_choices() {
+        for title in [
+            "Serra contato@example.invalid",
+            "Serra https://example.invalid/arquivo",
+            "Serra example.invalid",
+            "Serra <em>arquivo</em>",
+            "Serra &lt;arquivo&gt;",
+            "Serra \u{202e}arquivo",
+            "Serra arquivo\nextra",
+        ] {
+            let choices = [choice(1, title), choice(2, "Serra: ‘Águas’ — vol. 2")];
+            assert_eq!(choices[0].refinement("serra", &choices), None, "{title}");
+            assert_eq!(choices[1].refinement("serra", &choices), Some("Águas"));
+        }
+    }
+
+    #[test]
+    fn discovery_clues_skip_title_words_shared_with_other_first_credits() {
+        let choices = [
+            credited(1, "Serra de Cristal Azul", "Azul"),
+            credited(2, "Serra de Vidro", "Campos"),
+            credited(3, "Serra", "CRÍSTAL, Ana"),
+        ];
+        assert_eq!(choices[0].refinement("serra", &choices), Some("Azul"));
+        assert_eq!(choices[1].refinement("serra", &choices), Some("Vidro"));
+        assert_eq!(choices[0].refinement("serra azul", &choices), None);
+    }
+
+    #[test]
     fn discovery_clues_use_displayed_credits_only_for_a_title_tie() {
         let choices = [
             credited(1, "Céu de inverno", "Marés, Ângela"),

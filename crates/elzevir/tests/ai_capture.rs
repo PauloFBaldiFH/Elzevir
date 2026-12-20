@@ -743,13 +743,6 @@ fn guided_discovery_proposes_only_encoded_public_filters_for_the_current_session
 }
 
 fn index_clue_records(root: &Path, selected: &[usize]) {
-    use elzevir_app::import::{ImportOptions, import_marc21};
-    let store = ElzevirStore::open(
-        &root.join("elzevir.db"),
-        &StoreConfig::default(),
-        ElzevirHandler,
-    )
-    .unwrap();
     let records = include_bytes!("data/advanced-search-fictional.mrc");
     let sample: Vec<u8> = records
         .split_inclusive(|b| *b == 0x1d)
@@ -757,8 +750,19 @@ fn index_clue_records(root: &Path, selected: &[usize]) {
         .filter(|(index, _)| selected.contains(&(index + 1)))
         .flat_map(|(_, record)| record.iter().copied())
         .collect();
-    let report = import_marc21(sample.as_slice(), &store, &ImportOptions::default()).unwrap();
-    assert_eq!(report.imported, u64::try_from(selected.len()).unwrap());
+    index_clue_sample(root, &sample, selected.len());
+}
+
+fn index_clue_sample(root: &Path, sample: &[u8], count: usize) {
+    use elzevir_app::import::{ImportOptions, import_marc21};
+    let store = ElzevirStore::open(
+        &root.join("elzevir.db"),
+        &StoreConfig::default(),
+        ElzevirHandler,
+    )
+    .unwrap();
+    let report = import_marc21(sample, &store, &ImportOptions::default()).unwrap();
+    assert_eq!(report.imported, u64::try_from(count).unwrap());
     // Finish indexing before boot so the first query cannot race the worker.
     let path = root.join("index");
     std::fs::create_dir_all(&path).unwrap();
@@ -774,6 +778,54 @@ fn index_clue_records(root: &Path, selected: &[usize]) {
     .unwrap();
     drop(index);
     store.shutdown().unwrap();
+}
+
+#[test]
+fn discovery_clues_keep_public_links_without_offering_address_fragments() {
+    use elzevir_marc::{Field, Record, Subfield, Tag};
+
+    let dir = institution();
+    let mut sample = Vec::new();
+    for title in ["Serra contato@example.invalid", "Serra de vidro"] {
+        Record {
+            leader: *b"00000nam a2200000 i 4500",
+            fields: vec![Field::Data {
+                tag: Tag::new(*b"245"),
+                indicators: *b"00",
+                subfields: vec![Subfield {
+                    code: b'a',
+                    value: title.as_bytes().to_vec(),
+                }],
+            }],
+        }
+        .write_iso2709(&mut sample)
+        .unwrap();
+    }
+    index_clue_sample(dir.path(), &sample, 2);
+    let (_server, address) = start(dir.path(), "", PIN, None);
+    let desk = login(address, "desk");
+    let bar = request(address, "/equipe/barra", &desk, "", None);
+    let token = field(bar.body(), r#"name="csrf" value=""#);
+    let reply = request(
+        address,
+        "/equipe/ia/pistas",
+        &desk,
+        token,
+        Some(("text/plain", b"serra")),
+    );
+    assert_eq!(reply.status(), 200);
+    let result: serde_json::Value = serde_json::from_str(reply.body()).unwrap();
+    let choices = result["candidates"].as_array().unwrap();
+    assert_eq!(choices.len(), 2);
+    let find = |title: &str| choices.iter().find(|c| c["title"] == title).unwrap();
+    let first = find("Serra contato@example.invalid");
+    assert!(first["refinement"].is_null());
+    assert_eq!(first["evidence"][0][1], "serra");
+    assert_eq!(
+        request(address, first["href"].as_str().unwrap(), "", "", None).status(),
+        200
+    );
+    assert_eq!(find("Serra de vidro")["refinement"]["word"], "vidro");
 }
 
 #[test]

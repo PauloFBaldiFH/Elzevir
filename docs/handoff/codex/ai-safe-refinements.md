@@ -7,3 +7,4 @@ Decisions. Use displayed labels only. No extra lookups, shared translations or r
 Dead ends. None.
 How to check. Run discovery_clues tests, Chromium, cargo xtask ci and full workspace checks.
 278834bcc opened #1355. Specified title and credit safeguards.
+2f34ee4ce specified the scope. Both new unit tests failed as expected. Real Chromium suggested contato from a fictional address. Added an HTTP regression.
