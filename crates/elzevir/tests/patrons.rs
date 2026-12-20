@@ -34,6 +34,7 @@ use store_access::{open, submit};
 mod circulation_reports;
 #[path = "../../elzevir-web/tests/contract/mod.rs"]
 mod contract;
+mod entity_history;
 mod entries;
 mod item_history;
 mod operate_by_code;
