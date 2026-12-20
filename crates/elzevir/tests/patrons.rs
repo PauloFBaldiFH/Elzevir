@@ -34,6 +34,7 @@ use jiff::civil::date;
 mod circulation_reports;
 #[path = "../../elzevir-web/tests/contract/mod.rs"]
 mod contract;
+mod entries;
 mod operate_by_code;
 mod refusal_pages;
 
