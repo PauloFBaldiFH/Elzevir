@@ -4,6 +4,51 @@
   "use strict";
   const form = document.getElementById("report-editor");
   if (!form) return;
+  const warning = document.getElementById("studio-outdated");
+  const continuation = document.getElementById("studio-continuation");
+  const controls = form.elements;
+  // Only execution inputs affect the result. Keep the inactive draft independent.
+  const parameters = ["value", "from", "to", "budget", "prefix", "amount"]
+    .map(name => controls.namedItem(name)).filter(Boolean);
+  const original = parameters.map(input => input.value);
+  const originalMode = controls.mode.value;
+  const originalDraft = activeDraft();
+  function activeDraft() {
+    return controls.mode.value === "sql" ? controls.sql.value : controls.definition.value;
+  }
+  function refreshOutput() {
+    if (!warning) return false;
+    const changed = controls.mode.value !== originalMode || activeDraft() !== originalDraft ||
+      parameters.some((input, i) => input.value !== original[i] || input.validity.badInput);
+    const message = changed ? warning.dataset.warning : "";
+    if (warning.textContent !== message) warning.textContent = message;
+    if (continuation) {
+      const next = continuation.querySelector("button");
+      next.disabled = changed;
+      if (changed) next.setAttribute("aria-describedby", "studio-restart");
+      else next.removeAttribute("aria-describedby");
+      document.getElementById("studio-restart").hidden = !changed;
+    }
+    return changed;
+  }
+  if (warning) {
+    form.addEventListener("input", refreshOutput);
+    form.addEventListener("change", refreshOutput);
+    window.addEventListener("pageshow", refreshOutput);
+  }
+  continuation?.addEventListener("submit", event => {
+    if (refreshOutput()) {
+      event.preventDefault();
+      return;
+    }
+    // Preserve edits without replacing the original cursor or revision.
+    for (const key of ["name", "sql", "csv_semicolon", "csv_bom"]) {
+      const input = controls.namedItem(key);
+      if (!input) continue;
+      const value = input.type === "checkbox" ? String(input.checked) : input.value;
+      continuation.elements.namedItem(key).value = value;
+    }
+  });
   const locationLink = document.querySelector("[data-sql-offset]");
   if (locationLink) {
     const editor = form.elements.sql;
@@ -66,6 +111,7 @@
   };
   function syncDefinition() {
     form.elements.definition.value = JSON.stringify(model);
+    refreshOutput();
     document.getElementById("studio-undo").disabled = !past.length;
     document.getElementById("studio-redo").disabled = !future.length;
   }
