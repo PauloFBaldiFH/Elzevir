@@ -1415,6 +1415,30 @@ try {
       ]));
     }
   }
+  // The same numeric code has a different label in each catalog vocabulary.
+  for (const [template,field,labels] of [
+    ["agents","agent_kind",["person","organization","meeting","family"]],
+    ["subjects","subject_kind",["topic","place","person","title","genre/form","period","organization","meeting","family"]],
+    ["instance_identifiers","identifier_kind",["ISBN","ISSN","LCCN","EAN","control number","DOI","ISMN","OCLC number"]],
+    ["work_relations","relation_kind",["translation of","adaptation of","part of","supplement to","continuation of"]],
+  ]) {
+    await page.goto(studio + "/modelo?template=" + template);
+    await output.selectOption("present");
+    await grouping.selectOption(field);
+    for (const [screen,format] of [["html","json"],["summary","summary_json"]]) {
+      await page.locator('button[value="' + screen + '"]').press("Enter");
+      await page.waitForSelector("#preview-title");
+      const file = page.waitForEvent("download");
+      await page.locator('button[value="' + format + '"]').press("Enter");
+      const data = JSON.parse(await readFile(await (await file).path(), "utf8"));
+      assert.equal(data.columns[0], field);
+      assert.deepEqual(await summaryCells(), data.rows.map(([code,...counts]) => {
+        assert.equal(typeof code, "number");
+        const label = labels[code - 1];
+        return [label ? code + " · " + label : String(code), ...counts.map(String)];
+      }));
+    }
+  }
   assert.deepEqual(errors, []);
   console.log("report studio: keyboard and drag composition, undo/redo, private save, reopen, SQL, preview, download passed");
 } finally {
