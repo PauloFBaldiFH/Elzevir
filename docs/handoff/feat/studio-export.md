@@ -3,6 +3,7 @@
 Export exact block counts as CSV, TSV and JSON.
 ## Done
 Checked the snapshot path, Guided reports and PR #1320 (field selection). No shared behavior.
+97e5af84d specified the download contract. Added the actions, localized buttons and keyboard checks against full detail JSON.
 ## Next
 Wire the three actions, test downloads and check permissions and limits.
 ## Decisions

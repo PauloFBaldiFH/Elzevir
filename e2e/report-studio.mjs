@@ -1067,10 +1067,33 @@ try {
   assert.deepEqual(await page.locator(".studio-table tbody tr").evaluateAll(rows =>
     rows.map(tr => Array.from(tr.cells, td => Number(td.textContent)))), totals);
   assert.deepEqual(JSON.parse(await definition.inputValue()), pair);
+  const summaryColumns = [...pair.group_by, ...headers];
+  for (const extension of ["csv","tsv","json"]) {
+    const pending = page.waitForEvent("download");
+    await page.locator('button[value="summary_' + extension + '"]').press("Enter");
+    const attachment = await pending;
+    assert.equal(attachment.suggestedFilename(), "inventory_v1-full-summary." + extension);
+    const body = await readFile(await attachment.path(), "utf8");
+    if (extension === "json") {
+      assert.deepEqual(JSON.parse(body), {version:1,scope:"full_summary",source:"inventory_v1",
+        matched:matching.length,columns:summaryColumns,rows:totals});
+    } else {
+      const separator = extension === "tsv" ? "\t" : ",";
+      assert.equal(body, [summaryColumns, ...totals].map(row => row.join(separator) + "\r\n").join(""));
+    }
+  }
+  const withOptions = await page.request.post(studio, {form:{...summaryForm,format:"summary_csv",
+    definition:JSON.stringify(pair),csv_semicolon:true,csv_bom:true}});
+  assert.equal(withOptions.headers()["cache-control"],"no-store");
+  assert.equal((await withOptions.body()).toString(), "\ufeff" +
+    [summaryColumns, ...totals].map(row => row.join(";") + "\r\n").join(""));
   await output.press("Home");
   assert.ok(await page.locator("#studio-summary").isHidden());
   const noMeasure = await page.request.post(studio, {form:{...summaryForm,format:"summary",definition:JSON.stringify(originalRows)}});
   assert.equal(noMeasure.status(),422);
+  const invalidDownload = await page.request.post(studio, {form:{...summaryForm,format:"summary_json",definition:JSON.stringify(originalRows)}});
+  assert.equal(invalidDownload.status(),422);
+  assert.equal(invalidDownload.headers()["content-disposition"],undefined);
   assert.deepEqual(errors, []);
   console.log("report studio: keyboard and drag composition, undo/redo, private save, reopen, SQL, preview, download passed");
 } finally {
