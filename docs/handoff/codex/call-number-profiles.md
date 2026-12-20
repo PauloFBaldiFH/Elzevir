@@ -7,3 +7,4 @@ Dead ends: none. Check with cargo test -p elzevir-app --lib call_number and carg
 Spec and interaction contract updated. Named profiles will use the catalog settings writer.
 Profile preparation passes the app test (four matching tests). Added a store restart and an HTTP test. Next: persist profiles and connect previews.
 Writer, migration and UI connected. Restart/conflict test and HTTP grid preview tests passed. Added admin example and keyboard controls. Next: verify latest assets, clippy and schema.
+Integrated main f3f9b42fe, moved the migration to 218. Browser preview, keyboard and blank-cell flows passed with corrected staff script. Rechecking after merge.

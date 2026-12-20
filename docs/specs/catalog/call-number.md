@@ -36,7 +36,7 @@
 
 ## 3. Parity
 
-`livre`: interface and configuration. Koha Nexus Cutter Calculator options (omit the title letter, item, fixed main entry, read table from PDF) are deferred.
+`livre`: interface and configuration. Profiles support omitting the title letter and adding copy information. A fixed main entry and reading a table from PDF are deferred.
 
 Tests: `crates/elzevir-domain/src/call_number.rs` (table and notation), `crates/elzevir-app/src/call_number/mod.rs` (suggestion), `crates/elzevir/src/config/mod.rs` (`elzevir.toml`), and `crates/elzevir-web/tests/staff_catalog.rs` (grid).
 
