@@ -222,3 +222,16 @@ their existing behavior. The layout examples remain fictional.
 
 For a numeric field that also appears within a heading, split at the field
 boundary. For example, the invented row `B29 29` preserves the heading `B29`.
+
+## 10. Preview a table file (CN-02a)
+
+Under Catalog settings, administrators can check one proposed section without
+installing it. Read a local TXT in printed row format or CSV/TSV with explicit
+delimiter, encoding, optional header, heading and number columns and optional
+second heading. Use one-based column numbers. Keep leading zeroes. Ignore blank
+lines and TXT comments. Reject section headers in a single-section preview.
+Use the same normalized keys as lookup. Keep the first number for comparison
+and distinguish repeats from conflicting numbers. Show changes relative to the
+chosen installed section, or check a new table without a baseline. No writes,
+automatic activation, table contents in URLs or preview history. Clear results
+when inputs change. Offer a downloadable JSON report. XLSX is a separate slice.
