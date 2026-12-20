@@ -59,6 +59,10 @@
 18. **Signing out clears the cache.** The answer to `POST /equipe/logout` and to `POST /conta/sair` carries `Clear-Site-Data: "cache"`, which makes the browser drop what it kept of the site, pages kept for "back" included. A browser that ignores the header keeps nothing private anyway, by item 17.
 19. Session expiry by inactivity keeps its fixed period here; the period, the warning before it and the kept draft become library choices in item `W2-28`. The mark "personal data" per route lives in code in this item and moves to the screen registry with item `W1-5a`.
 
+### Reading a patron's History
+
+20. **Reading the History is an opening (evolution roadmap item W1-15).** The History of a patron ([history](../catalog/history.md), section 5) is logged as an opening of the record (`patrons.view`) before it leaves the server, so who read a patron's trail is itself in that trail. An anonymized patron's History is shown to no one: with the patron's name gone, the History would still list what the patron borrowed, a reading history kept without consent. Koha keeps `action_logs` after deleting a patron and shows them in its log viewer; the Elzevir empties the personal fields of the log on anonymization (item 5) and does not show the trail at all.
+
 ## 2. Origin in Koha
 
 - `Koha::Patron::anonymize` (`reference/koha/Koha/Patron.pm`): rejects patrons with loans, clears personal columns, and marks `anonymized`. Koha fills required fields with random text. Here the card number becomes `anon-{id}` and the other fields become empty.

@@ -234,6 +234,7 @@ mod subscription_renewal;
 mod subscriptions;
 mod suggestions;
 mod summary_holdings_import;
+mod trail;
 mod transfers;
 mod vendor_contracts;
 mod vendor_index;

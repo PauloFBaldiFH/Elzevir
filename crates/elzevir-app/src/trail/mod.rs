@@ -1,0 +1,313 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//! The trail of an entity beyond the catalog (docs/specs/catalog/history.md, section 5):
+//! the logged commands that touched it, a page at a time, each described in the
+//! language of the screen, and for a changed record, what each part was and became.
+
+use serde_json::Value;
+
+use crate::audit_entities::AuditEntity;
+use crate::catalog::CatalogReadError;
+use crate::circulation_rules::CirculationCommand;
+use crate::commands::WriteCommand;
+use crate::patrons::{PatronCommand, PatronFields, ReadingHistory};
+
+/// Lines a page of a trail shows.
+pub const TRAIL_PAGE_SIZE: usize = 50;
+
+/// The kinds of command that hold a patron's whole record, so that two of them in a row
+/// say what changed.
+pub const PATRON_RECORD_KINDS: [&str; 2] = ["patrons.add", "patrons.update"];
+
+/// One logged command in the trail of an entity.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct TrailEntry {
+    /// Its place in the log, which orders the trail.
+    pub seq: i64,
+    /// The command kind, such as `circ.checkout`.
+    pub kind: String,
+    /// When, `YYYY-MM-DDTHH:MM:SSZ` in UTC; `None` before the log kept times.
+    pub at: Option<String>,
+    /// The login of the staff account; `None` without an account (the OPAC, the API, a
+    /// periodic run or the command line) or when the account is gone.
+    pub actor: Option<String>,
+    /// The command, as the log keeps it.
+    pub command: String,
+}
+
+/// A page of a trail, newest first.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct TrailPage {
+    /// The commands on the page.
+    pub entries: Vec<TrailEntry>,
+    /// How many commands the whole trail has.
+    pub total: usize,
+}
+
+/// Port: the trail of an entity. The store implements it.
+pub trait TrailReader: Send + Sync {
+    /// The commands that touched the entity, newest first, skipping `offset` and taking
+    /// at most `limit`, with the trail's total.
+    ///
+    /// # Errors
+    ///
+    /// When storage fails.
+    fn trail(
+        &self,
+        entity: AuditEntity,
+        id: i64,
+        offset: usize,
+        limit: usize,
+    ) -> Result<TrailPage, CatalogReadError>;
+
+    /// The newest command of one of `kinds` that touched the entity before `seq`.
+    ///
+    /// # Errors
+    ///
+    /// When storage fails.
+    fn latest_before(
+        &self,
+        entity: AuditEntity,
+        id: i64,
+        seq: i64,
+        kinds: &[&str],
+    ) -> Result<Option<TrailEntry>, CatalogReadError>;
+}
+
+/// A part of a patron's record.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[repr(u8)]
+pub enum PatronPart {
+    /// The card number.
+    CardNumber,
+    /// The surname.
+    Surname,
+    /// The first name.
+    FirstName,
+    /// The ID number, never shown in a trail, as the record masks it.
+    IdNumber,
+    /// The date of birth.
+    DateOfBirth,
+    /// The e-mail.
+    Email,
+    /// The phone.
+    Phone,
+    /// The mobile number.
+    MobileNumber,
+    /// The address.
+    Address,
+    /// The home branch.
+    Branch,
+    /// The category.
+    Category,
+    /// The day of enrolment.
+    Enrolled,
+    /// The end of the enrolment.
+    Expires,
+    /// The staff note.
+    StaffNote,
+    /// Whether the reading history is kept.
+    ReadingHistory,
+    /// The additional fields.
+    AdditionalFields,
+}
+
+/// What a part was and became; `values` is `None` where the trail does not show them.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PartChange {
+    /// The part.
+    pub part: PatronPart,
+    /// What it was and what it became, each empty when blank.
+    pub values: Option<(String, String)>,
+}
+
+/// What a logged command did, in the words of the screen.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum What {
+    /// The command's own sentence, by kind, naming an Item by barcode where it has one.
+    Done {
+        /// The command kind.
+        kind: String,
+        /// The barcode the command names, if any.
+        barcode: Option<String>,
+    },
+    /// A choice turned on or off.
+    Turned {
+        /// The command kind.
+        kind: String,
+        /// On or off.
+        on: bool,
+    },
+    /// The record changed: these parts, from what to what.
+    Changed(Vec<PartChange>),
+    /// The record changed, with no earlier record in the trail to say which parts.
+    ChangedWhole,
+}
+
+/// The line of `entry`. `earlier` is the previous whole record of the same patron, for a
+/// change of the record; a command this build cannot read is described by its kind alone,
+/// so a later or damaged entry still shows ("Other change" when the kind has no sentence).
+#[must_use]
+pub fn describe(entry: &TrailEntry, earlier: Option<&TrailEntry>) -> What {
+    let done = |barcode: Option<&String>| What::Done {
+        kind: entry.kind.clone(),
+        barcode: barcode.cloned(),
+    };
+    let Ok(command) = serde_json::from_str::<WriteCommand>(&entry.command) else {
+        return done(None);
+    };
+    match &command {
+        WriteCommand::Circulation(circulation) => match circulation {
+            CirculationCommand::Checkout(request) => done(Some(&request.barcode)),
+            CirculationCommand::Checkin(request) => done(Some(&request.barcode)),
+            CirculationCommand::Renew(request) => done(Some(&request.barcode)),
+            CirculationCommand::PlaceHold(request) => done(Some(&request.barcode)),
+            _ => done(None),
+        },
+        WriteCommand::Patrons(PatronCommand::SetReadingHistory {
+            reading_history, ..
+        }) => What::Turned {
+            kind: entry.kind.clone(),
+            on: *reading_history == ReadingHistory::Kept,
+        },
+        WriteCommand::Patrons(PatronCommand::SetAutoRenew { on, .. }) => What::Turned {
+            kind: entry.kind.clone(),
+            on: *on,
+        },
+        WriteCommand::Patrons(PatronCommand::Update(update)) => {
+            match earlier.and_then(|earlier| record_of(&earlier.command)) {
+                Some(before) => What::Changed(changes(&before, &update.fields)),
+                None => What::ChangedWhole,
+            }
+        }
+        _ => done(None),
+    }
+}
+
+/// The whole record a logged enrolment or change holds.
+fn record_of(command: &str) -> Option<PatronFields> {
+    match serde_json::from_str::<WriteCommand>(command).ok()? {
+        WriteCommand::Patrons(PatronCommand::Add(fields)) => Some(*fields),
+        WriteCommand::Patrons(PatronCommand::Update(update)) => Some(update.fields),
+        _ => None,
+    }
+}
+
+/// The parts that differ between two records, in the order of the form. The ID number,
+/// the branch, the category, the reading history and the additional fields are named
+/// without their values: the record masks the first, the reading history is a choice the
+/// patron's consent governs, and the others hold ids the log does not resolve to names.
+#[must_use]
+pub fn changes(before: &PatronFields, after: &PatronFields) -> Vec<PartChange> {
+    use PatronPart as P;
+    use erased::Shown;
+    let mut parts = Vec::new();
+    let mut shown = |part, was: String, became: String| {
+        if was != became {
+            parts.push(PartChange {
+                part,
+                values: Some((was, became)),
+            });
+        }
+    };
+    shown(
+        P::CardNumber,
+        before.cardnumber.shown(),
+        after.cardnumber.shown(),
+    );
+    shown(P::Surname, before.surname.shown(), after.surname.shown());
+    shown(
+        P::FirstName,
+        before.first_name.shown(),
+        after.first_name.shown(),
+    );
+    let id_number = (P::IdNumber, json(&before.cpf) != json(&after.cpf));
+    shown(
+        P::DateOfBirth,
+        before.date_of_birth.shown(),
+        after.date_of_birth.shown(),
+    );
+    shown(P::Email, before.email.shown(), after.email.shown());
+    shown(P::Phone, before.phone.shown(), after.phone.shown());
+    shown(
+        P::MobileNumber,
+        json_text(&before.mobile_number),
+        json_text(&after.mobile_number),
+    );
+    shown(P::Address, before.address.shown(), after.address.shown());
+    shown(P::Enrolled, before.enrolled.shown(), after.enrolled.shown());
+    shown(P::Expires, before.expires.shown(), after.expires.shown());
+    shown(
+        P::StaffNote,
+        before.staff_note.shown(),
+        after.staff_note.shown(),
+    );
+    let unshown = [
+        id_number,
+        (P::Branch, before.branch != after.branch),
+        (P::Category, before.category != after.category),
+        (
+            P::ReadingHistory,
+            before.reading_history != after.reading_history,
+        ),
+        (
+            P::AdditionalFields,
+            json(&before.extra) != json(&after.extra),
+        ),
+    ];
+    parts.extend(
+        unshown
+            .into_iter()
+            .filter(|(_, changed)| *changed)
+            .map(|(part, _)| PartChange { part, values: None }),
+    );
+    parts.sort_by_key(|change| change.part as u8);
+    parts
+}
+
+/// A value's JSON text without quotes, for a value whose JSON is its text.
+fn json_text<T: serde::Serialize>(value: &T) -> String {
+    match serde_json::to_value(value).unwrap_or(Value::Null) {
+        Value::Null => String::new(),
+        Value::String(text) => text,
+        other => other.to_string(),
+    }
+}
+
+/// A value as JSON text: enough to compare, never shown.
+fn json<T: serde::Serialize>(value: &T) -> String {
+    serde_json::to_value(value)
+        .unwrap_or(Value::Null)
+        .to_string()
+}
+
+/// Values shown as text, blank when absent.
+mod erased {
+    use std::fmt::Display;
+
+    /// A value with a text for the screen.
+    pub(super) trait Shown {
+        /// The text; empty when the value is absent.
+        fn shown(&self) -> String;
+    }
+
+    impl Shown for String {
+        fn shown(&self) -> String {
+            self.clone()
+        }
+    }
+
+    impl Shown for jiff::civil::Date {
+        fn shown(&self) -> String {
+            self.to_string()
+        }
+    }
+
+    impl<T: Display> Shown for Option<T> {
+        fn shown(&self) -> String {
+            self.as_ref().map(ToString::to_string).unwrap_or_default()
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests;
