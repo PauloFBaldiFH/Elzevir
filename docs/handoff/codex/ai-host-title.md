@@ -2,7 +2,8 @@
 
 Goal: find parts by the title of a journal, book or other host through an existing public filter.
 Done: #1286 merged with seven Main checks passing. Rechecked 58855cbfe and open #1307, #1306, #1296, #1292 and #241. No overlapping paths. Leave the staff bar and shared translations with the other fronts.
-Next: specify the literal field, reproduce the refusal, implement and test.
+294243b8e opened #1308. Specified the two languages, the public host-item row and the separation from staff identifiers.
+Next: reproduce and add regression coverage.
 Decisions: explicit host title only. Use RowField::HostItem and the public scope. No host record number, inferred material type, new index or provider.
 Dead ends: none.
 How to check: guided discovery unit tests, host_search against SQLite and Tantivy, staff browser journey and workspace checks.

@@ -25,6 +25,7 @@ optional conjunctions or explicit exclusions between fields. A publication perio
 | Publisher | `publisher`, `published by` | `editora`, `da editora`, `publicadas por`, `publicadas pela` |
 | Place of publication | `published in`, `place of publication` | `publicadas em`, `local de publicação`, `local de publicacao` |
 | Series | `series`, `in the series` | `série`, `serie`, `na série`, `na serie` |
+| Host title | `host title`, `host item`, `in the host` | `obra principal`, `na obra principal`, `título da obra principal`, `titulo da obra principal` |
 | Conjunction | and | e |
 | Inclusive years | in YYYY, between YYYY and YYYY | em YYYY, entre YYYY e YYYY |
 
@@ -35,6 +36,25 @@ Reject unknown clauses, repeated fields, control characters, empty values,
 unmatched quotes, invalid or reversed periods and overlong input without
 dropping any condition. Offer ordinary search separately. General conversation,
 follow-ups and ranking ambiguous descriptions are outside this first slice.
+
+## Finding parts by host title (IA7j)
+
+For a chapter or article, try `titled "Torre" in the host "Boletim"`
+or `com título “Torre” na obra principal “Boletim”`. Show the existing
+public **Host item** row (`in=host-item`) and keep the part's own title
+separate. Search all words of the quoted host title. Dates and other
+rows still constrain the part. A later host row can be excluded.
+
+Use [the catalog's host title search](parts-and-host.md), which covers
+linked and described hosts. A title match cannot prove a link to one
+specific record or restrict the type of material. The preview only
+proposes filters. The operator opens the public search explicitly.
+
+Reject a repeated host field, bare `host`, host record numbers as a
+field, unsupported match modes and unquoted requests. A quoted value
+such as `"1984"` under an explicit host title remains a title. Never
+produce the staff-only `host` field or infer a host from publication
+place, a series or an unqualified `in`.
 
 ## Explicit exclusions (IA7h)
 
