@@ -3,7 +3,9 @@
 
 //! The registry of staff screens (interface §22, item 5), from `data/elzevir/staff-screens.json`.
 
-use crate::screens::{HubEntry, KeyEntry, LinkEntry, ScopeEntry, Screen, ScreenKeyEntry};
+use crate::screens::{
+    Count, HubEntry, KeyEntry, LinkEntry, PendingEntry, ScopeEntry, Screen, ScreenKeyEntry,
+};
 
 /// Every declared staff screen, in registry order.
 pub(crate) static SCREENS: [Screen; 185] = [
@@ -2105,5 +2107,37 @@ pub(crate) const SCREEN_KEYS: [ScreenKeyEntry; 13] = [
         keys: "Esc",
         label_key: "keys-block-escape",
         allowed: crate::staff_bar::any_staff,
+    },
+];
+
+/// The lines of the hub pages' "Pending" sections (§22 item 19).
+pub(crate) const PENDING: [PendingEntry; 4] = [
+    PendingEntry {
+        route: "/equipe/circulacao/separar",
+        text_key: "hub-pending-holds-to-pull",
+        hub: "circulation",
+        count: Count::HoldsToPull,
+        allowed: crate::staff_bar::circulates,
+    },
+    PendingEntry {
+        route: "/equipe/circulacao/aguardando",
+        text_key: "hub-pending-waiting-holds",
+        hub: "circulation",
+        count: Count::WaitingHolds,
+        allowed: crate::staff_bar::waits_holds,
+    },
+    PendingEntry {
+        route: "/equipe/circulacao/avisos",
+        text_key: "hub-pending-notices-to-print",
+        hub: "circulation",
+        count: Count::NoticesToPrint,
+        allowed: crate::staff_bar::circulates,
+    },
+    PendingEntry {
+        route: "/equipe/leitores/alteracoes",
+        text_key: "hub-pending-detail-requests",
+        hub: "patrons",
+        count: Count::DetailRequests,
+        allowed: crate::patron_details::reviews_requests,
     },
 ];

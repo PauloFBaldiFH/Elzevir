@@ -134,6 +134,23 @@ hub-print = Print
 hub-records-and-policy = Records and policy
 hub-to-administration = More records and policy under Administration
 hub-others = Other hubs
+hub-pending = Pending
+hub-pending-holds-to-pull = { $count ->
+    [one] 1 title with holds to pull
+   *[other] { $count } titles with holds to pull
+}
+hub-pending-waiting-holds = { $count ->
+    [one] 1 hold waiting for pickup
+   *[other] { $count } holds waiting for pickup
+}
+hub-pending-notices-to-print = { $count ->
+    [one] 1 notice to print
+   *[other] { $count } notices to print
+}
+hub-pending-detail-requests = { $count ->
+    [one] 1 request to change details
+   *[other] { $count } requests to change details
+}
 tool-import = Import records
 tool-holds-to-pull = Holds to pull
 tool-holds-waiting = Holds waiting for pickup
