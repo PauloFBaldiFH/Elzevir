@@ -718,6 +718,45 @@ mod studio_tests {
     }
 
     #[test]
+    fn fixed_withdrawal_and_parameterized_owning_branch_survive_reopening() {
+        let source = Connection::open_in_memory().unwrap();
+        source.execute_batch(
+            "CREATE TABLE items(id INTEGER PRIMARY KEY, instance_id, home_branch, holding_branch, withdrawn);
+             INSERT INTO items VALUES (1,30,4,7,0),(2,30,4,4,1),(3,32,7,4,0),(4,33,7,7,8);"
+        ).unwrap();
+        let sample = studio::sample_after(&source, InventorySource::Inventory, None).unwrap();
+        for (filter, branch, expected) in [
+            ("withdrawn = 0 AND home_branch_id = :value", 4, vec![1]),
+            ("withdrawn = 0 AND home_branch_id = :value", 7, vec![3]),
+            ("home_branch_id = :value AND withdrawn = 1", 7, vec![4]),
+            ("withdrawn = 1", 7, vec![2, 4]),
+            ("withdrawn = :value", 7, vec![]),
+            (
+                "withdrawn = 1 OR home_branch_id = :value AND NOT withdrawn = 1",
+                4,
+                vec![1, 2, 4],
+            ),
+        ] {
+            let sql = format!("SELECT item_id FROM inventory_v1 WHERE {filter} ORDER BY item_id");
+            let blocks = Definition::try_from_sql(&sql).unwrap();
+            let saved = serde_json::to_string(&blocks).unwrap();
+            let reopened = serde_json::from_str(&saved).unwrap();
+            let rows: Vec<_> = expected
+                .into_iter()
+                .map(|id| vec![Some(Cell::Integer(id))])
+                .collect();
+            assert_eq!(studio::preview(&sample, &sql, branch).unwrap().rows, rows);
+            assert_eq!(
+                studio::block_page(&sample, reopened, branch)
+                    .unwrap()
+                    .0
+                    .rows,
+                rows
+            );
+        }
+    }
+
+    #[test]
     fn inventory_comparisons_keep_boundary_rows_when_converted() {
         let sample = [[1, 1, 1, 1, 0], [2, 1, 1, 1, 0], [3, 1, 1, 1, 0]]
             .map(|row| row.map(rusqlite::types::Value::Integer).to_vec());
