@@ -16,8 +16,8 @@
   </div>
   {% if let Some(suggestion) = suggestion %}<p class="form-hint grid-suggestion">{{ t.get("items-suggested-call-number") }} <strong>{{ suggestion.call_number }}</strong> ({{ t.get("items-suggested-entry") }} {{ suggestion.entry }})</p>{% endif %}
   {% if !profiles.is_empty() %}
-  <div class="grid-tools call-tools" data-empty="{{ t.get("call-empty") }}" data-changed="{{ t.get("call-changed") }}" data-entry="{{ t.get("items-suggested-entry") }}">
-    <label>{{ t.get("call-profile") }}<select class="call-profile-name">{% for name in profiles %}<option>{{ name }}</option>{% endfor %}</select></label>
+  <div class="grid-tools call-tools" data-unmatched="{{ t.get("call-unmatched") }}" data-manual="{{ t.get("call-explicit") }}" data-empty="{{ t.get("call-empty") }}" data-changed="{{ t.get("call-changed") }}" data-entry="{{ t.get("items-suggested-entry") }}">
+    <label>{{ t.get("call-profile") }}<select class="call-profile-name">{% if has_scopes %}<option value="">{{ t.get("call-auto") }}</option>{% endif %}{% for name in profiles %}<option>{{ name }}</option>{% endfor %}</select></label>
     <label>{{ t.get("call-volume") }}<input class="call-volume" maxlength="32"></label>
     <label class="call-choice" hidden>{{ t.get("call-choose") }}<select></select></label>
     <button type="button" data-grid="generate" aria-keyshortcuts="Alt+G">{{ t.get("call-generate") }} (Alt+G)</button>
