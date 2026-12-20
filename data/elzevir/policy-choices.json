@@ -1,0 +1,20 @@
+{
+  "_comment": "The choice registry (ADR 0021, item 6; docs/specs/operations/policy-choices.md; evolution roadmap item W1-8a). `cargo xtask codegen` validates it and writes crates/elzevir-data/src/generated/policy_choices.rs. A choice: its stable key `domain.group.column` (the domain names the settings row, the last part its column), the type of its value and the value a new Koha installation has, the levels allowed an exception (empty until roadmap item R-03), the Koha preferences it comes from, its effect (`decides`, `annotation`, or `stored_without_effect` and `hidden` with the roadmap item that ends them), the moment a saved value applies, the Fluent IDs of its group, question and search words, the staff permission that changes it, its sensitivity (`ordinary`, `money`, `patron_block`) and the channels it decides in. No code of any institution goes here.",
+  "choices": [
+    {
+      "key": "circulation.due_date.return_before_expiry",
+      "type": "boolean",
+      "koha_default": false,
+      "exceptions": [],
+      "koha_origin": ["ReturnBeforeExpiry"],
+      "effect": "decides",
+      "moment": "next_operations",
+      "group": "choice-group-loans-and-due-dates",
+      "question": "choice-return-before-expiry",
+      "search_words": "choice-return-before-expiry-search",
+      "permission": "administration",
+      "sensitivity": "ordinary",
+      "consumers": ["desk", "opac", "api", "sip2", "periodic_run"]
+    }
+  ]
+}

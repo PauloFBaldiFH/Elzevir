@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Tables generated from the pinned Koha reference (circulation rule kinds, MARC frameworks, vocabularies)
-//! and from the Library of Congress MARC-8 code tables, BIBFRAME ontology and controlled vocabularies.
+//! from the Library of Congress MARC-8 code tables, BIBFRAME ontology and controlled vocabularies,
+//! and from Elzevir's own registries (the policy choices).
 //!
 //! The types in this file are written by hand. The tables live in `src/generated/`, which
 //! `cargo xtask codegen` writes from `koha-lock.json`, `data/koha-<series>/` and `data/loc/`; never edit
@@ -9,6 +10,7 @@
 pub mod bibframe;
 pub mod currency;
 mod generated;
+pub mod policy_choice;
 pub mod vocabulary;
 
 pub use generated::circulation_rule_kinds::RuleKind;

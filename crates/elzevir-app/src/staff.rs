@@ -627,6 +627,20 @@ mod tests {
         })
     }
 
+    /// The choice registry names its permission by the permission's `snake_case` name
+    /// (ADR 0021, item 6); a name that is not a permission would leave a choice unguarded.
+    #[test]
+    fn every_policy_choice_names_a_permission() {
+        for choice in elzevir_data::policy_choice::ChoiceKey::ALL {
+            let name = choice.info().permission;
+            assert!(
+                serde_json::from_value::<Permission>(serde_json::Value::from(name)).is_ok(),
+                "{}: {name}",
+                choice.key()
+            );
+        }
+    }
+
     #[test]
     fn a_disabled_account_is_told_only_after_the_password() {
         let mut dir = directory(&[Permission::StaffInterface]);

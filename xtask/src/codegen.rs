@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Code generation: `koha-lock.json` and `data/koha-<series>/*.json` become Rust in
-//! `crates/elzevir-data/src/generated/`.
+//! Code generation: `koha-lock.json`, `data/koha-<series>/*.json` and the registries of
+//! `data/elzevir/` become Rust in `crates/elzevir-data/src/generated/` and
+//! `crates/elzevir-web/src/generated/`.
 //!
 //! `codegen` writes the files; `codegen --check` fails when a committed file differs from
 //! what would be generated, so CI catches hand edits and forgotten regenerations.
@@ -58,6 +59,7 @@ fn all_files(root: &Path) -> Result<Vec<Generated>, String> {
     let bibframe = read_json(&root.join(BIBFRAME_JSON))?;
     let vocabularies = read_json(&root.join(VOCABULARIES_JSON))?;
     let currencies = read_json(&root.join(crate::currencies::JSON))?;
+    let choices = policy_choices(root, &sysprefs)?;
 
     let mut files = vec![
         Generated {
@@ -71,6 +73,13 @@ fn all_files(root: &Path) -> Result<Vec<Generated>, String> {
         Generated {
             name: "circulation_rule_kinds.rs".to_owned(),
             source: circulation_rule_kinds(&rule_kinds)?,
+        },
+        Generated {
+            name: "policy_choices.rs".to_owned(),
+            source: crate::policy_choices::generate(
+                &choices,
+                &header(crate::policy_choices::JSON),
+            )?,
         },
         Generated {
             name: "iso5426.rs".to_owned(),
@@ -135,6 +144,27 @@ fn all_files(root: &Path) -> Result<Vec<Generated>, String> {
         }),
     );
     Ok(files)
+}
+
+/// The choice registry, validated against the Koha preference inventory and the Fluent files.
+fn policy_choices(
+    root: &Path,
+    inventory: &Value,
+) -> Result<Vec<crate::policy_choices::Choice>, String> {
+    let choices = crate::policy_choices::read(
+        &read_json(&root.join(crate::policy_choices::JSON))?,
+        inventory,
+    )?;
+    let fluent = crate::entries::FLUENT
+        .iter()
+        .map(|path| {
+            std::fs::read_to_string(root.join(path))
+                .map(|source| (*path, source))
+                .map_err(|e| format!("cannot read {path}: {e}"))
+        })
+        .collect::<Result<Vec<_>, _>>()?;
+    crate::policy_choices::check_fluent(&choices, &fluent)?;
+    Ok(choices)
 }
 
 /// The Markdown pages generated with the code, relative to the workspace root.
@@ -219,7 +249,7 @@ fn header(from: &str) -> String {
 fn module_index() -> String {
     let mut out = header("xtask/src/codegen.rs");
     out.push_str(
-        "//! Tables generated from the pinned Koha reference, Library of Congress sources and ISO 4217.\n\n\
+        "//! Tables generated from the pinned Koha reference, Library of Congress sources, ISO 4217 and Elzevir's registries.\n\n\
          pub(crate) mod bibframe;\n\
          #[expect(clippy::too_many_lines, reason = \"one match arm per Koha rule kind\")]\n\
          pub(crate) mod circulation_rule_kinds;\n\
@@ -239,6 +269,7 @@ fn module_index() -> String {
          pub(crate) mod marc21_framework_9xx;\n\
          pub(crate) mod marc8;\n\
          pub(crate) mod marc8_eacc;\n\
+         pub(crate) mod policy_choices;\n\
          pub(crate) mod search_fields;\n\
          pub(crate) mod vocabularies;\n\
          pub(crate) mod vocabulary_cataloging;\n\
