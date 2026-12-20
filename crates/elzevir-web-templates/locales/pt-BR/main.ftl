@@ -406,6 +406,10 @@ patrons-found = { $count ->
     [one] 1 leitor encontrado
    *[other] { $count } leitores encontrados
 }
+patrons-found-page = Leitores { $first } a { $last } de { $total }. Refine a busca ou vá para a próxima página.
+patrons-pages = Páginas de leitores encontrados
+patrons-previous = Página anterior
+patrons-next = Próxima página
 patrons-none = Nenhum leitor encontrado.
 patrons-back = Voltar aos leitores
 patron-cardnumber = Carteirinha

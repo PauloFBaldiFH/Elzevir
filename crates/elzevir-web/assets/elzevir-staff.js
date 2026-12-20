@@ -534,6 +534,29 @@
   else start();
 })();
 
+// The patron list (docs/specs/circulation/patrons.md, item 10): Down from the search field
+// goes to the first patron, Down and Up move between patrons, and Enter opens the one with
+// the focus, as any link does. The toolbar between them is not in the way.
+document.addEventListener("keydown", (event) => {
+  if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
+  if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+  const links = [...document.querySelectorAll(".patron-list .patron-line-name a")];
+  if (links.length === 0) return;
+  const at = links.indexOf(document.activeElement);
+  if (at === -1) {
+    if (event.key !== "ArrowDown" || document.activeElement?.id !== "patron-query") return;
+    event.preventDefault();
+    links[0].focus();
+    return;
+  }
+  event.preventDefault();
+  if (event.key === "ArrowUp" && at === 0) {
+    document.getElementById("patron-query")?.focus();
+    return;
+  }
+  links[event.key === "ArrowDown" ? Math.min(at + 1, links.length - 1) : at - 1].focus();
+});
+
 // News and pages: "Add image" sends the chosen file and writes its Markdown where the
 // cursor is, with the description selected to be typed over (docs/specs/interface/
 // news-and-pages.md, item 17). The box stays hidden without scripts.
