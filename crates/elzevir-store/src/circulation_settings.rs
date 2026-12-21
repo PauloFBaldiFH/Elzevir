@@ -153,7 +153,7 @@ pub(crate) fn add_high_holds_columns(connection: &Connection) -> rusqlite::Resul
     add_missing(connection, &HIGH_HOLDS_COLUMNS)
 }
 
-/// The group "Enrolment" (migration 235; expiry-notices.md): the days before the end of an
+/// The group "Enrolment" (migration 236; expiry-notices.md): the days before the end of an
 /// enrolment its notice goes; empty means Koha's default, none.
 const ENROLMENT_COLUMNS: [(&str, &str); 1] = [(
     "membership_expiry_days_notice",
@@ -161,7 +161,7 @@ const ENROLMENT_COLUMNS: [(&str, &str); 1] = [(
          CHECK (membership_expiry_days_notice BETWEEN 0 AND 4294967295)",
 )];
 
-/// Migration 235: adds each column of the group "Enrolment" that the row lacks,
+/// Migration 236: adds each column of the group "Enrolment" that the row lacks,
 /// and to the patron categories whether they require the notice.
 pub(crate) fn add_enrolment_columns(connection: &Connection) -> rusqlite::Result<()> {
     add_missing(connection, &ENROLMENT_COLUMNS)?;
@@ -195,7 +195,7 @@ const PATRON_FORM_COLUMNS: [(&str, &str); 2] = [
     ),
 ];
 
-/// Migration 237: adds each column of the patron form that the row lacks.
+/// Migration 238: adds each column of the patron form that the row lacks.
 pub(crate) fn add_patron_form_columns(connection: &Connection) -> rusqlite::Result<()> {
     add_missing(connection, &PATRON_FORM_COLUMNS)
 }

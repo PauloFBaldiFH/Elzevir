@@ -1,12 +1,13 @@
--- Undo migration 237 (its columns go with `circulation_settings` below).
--- Undo migration 236 (`patron_messages`).
+-- Undo migration 238 (its columns go with `circulation_settings` below).
+-- Undo migration 237 (`patron_messages`).
 DROP TABLE patron_messages;
--- Undo migration 235 (the rebuilt notices, texts and preferences are dropped or rebuilt
+-- Undo migration 236 (the rebuilt notices, texts and preferences are dropped or rebuilt
 -- again below; its choice goes with `circulation_settings`).
 DELETE FROM notices WHERE kind = 'MEMBERSHIP_EXPIRY';
 ALTER TABLE notices DROP COLUMN expires;
 ALTER TABLE patron_categories DROP COLUMN tell_enrolment_end;
 DROP INDEX patrons_by_expiry;
+-- Undo migration 235 (its columns go with `appearance` below).
 -- Undo migration 234 (the bin of the catalog, with its permission; the retention columns
 -- go with `catalog_settings` below).
 DROP TABLE deleted_instance_files;

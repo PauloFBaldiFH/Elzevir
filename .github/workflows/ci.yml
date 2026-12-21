@@ -117,6 +117,9 @@ jobs:
       - name: Check the home cover carousel by keyboard and with reduced motion in Chromium and Firefox
         working-directory: e2e
         run: npm run home-carousel -- ../target/debug/elzevir chromium firefox
+      - name: Check every OPAC background, the reading over each one and the browser icon in Chromium and Firefox
+        working-directory: e2e
+        run: npm run opac-backdrop -- ../target/debug/elzevir chromium firefox
       - name: Check that a patron record does not come back after signing out in Chromium and Firefox
         working-directory: e2e
         run: npm run patron-card-after-sign-out -- ../target/debug/elzevir chromium firefox
@@ -129,6 +132,9 @@ jobs:
       - name: Check that the catalog's blocks are walked by keyboard in Chromium and Firefox
         working-directory: e2e
         run: npm run catalog-block-keys -- ../target/debug/elzevir chromium firefox
+      - name: Check that the relationships of a block are read and followed by keyboard in Chromium and Firefox
+        working-directory: e2e
+        run: npm run catalog-cords -- ../target/debug/elzevir chromium firefox
       - name: Check the item grid's batch values and refusals in text in Chromium and Firefox
         working-directory: e2e
         run: npm run item-grid-batch -- ../target/debug/elzevir chromium firefox
