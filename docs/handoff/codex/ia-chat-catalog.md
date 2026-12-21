@@ -11,3 +11,4 @@ author table controller in the staff bundle. Keep clear of it and reassess
 before wiring the dialog. Other locale edits concern unrelated keys.
 Dead ends: none.
 How to check: run the discovery tests, staff login browser scenario and CI.
+After d97127a1a both turn tests failed against the existing literal grammar, including an ordinal without context.
