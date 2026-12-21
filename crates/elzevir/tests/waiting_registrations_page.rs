@@ -53,8 +53,11 @@ fn library(data: &Path, registrations: usize) -> Library {
     )
     .unwrap();
     for (login, permissions) in [
-        ("ana", &[Permission::Patrons, Permission::OperateDesk][..]),
-        ("pat", &[Permission::Patrons]),
+        (
+            "ana",
+            &[Permission::EditPatrons, Permission::OperateDesk][..],
+        ),
+        ("pat", &[Permission::EditPatrons]),
         ("cir", &[Permission::OperateDesk]),
     ] {
         submit(
