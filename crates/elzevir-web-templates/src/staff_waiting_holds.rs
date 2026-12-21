@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! The holds waiting for pickup, as a work list (docs/specs/circulation/holds.md,
-//! items 26 to 30).
+//! The holds waiting for pickup, as a work list, and the actions on the holds ticked
+//! there (docs/specs/circulation/holds.md, items 26 to 35).
 
 use askama::Template;
 
-use crate::{DeskOption, I18n};
+use crate::{DeskOption, I18n, Notice};
 
 /// The page of the holds waiting for pickup.
 #[derive(Template)]
@@ -12,6 +12,18 @@ use crate::{DeskOption, I18n};
 pub struct StaffWaitingHolds<'a> {
     /// Interface texts.
     pub t: &'a I18n,
+    /// The session's form token.
+    pub csrf: &'a str,
+    /// What the last action did, one line per outcome.
+    pub notices: Vec<Notice>,
+    /// The branch chosen, sent back with an action.
+    pub branch: Option<i64>,
+    /// The page shown, sent back with an action.
+    pub page: usize,
+    /// Today, `YYYY-MM-DD`: the earliest last day the form offers.
+    pub today: String,
+    /// The library's cancellation reasons, by id and name.
+    pub reasons: Vec<(i64, String)>,
     /// The pickup branches; none selected means every branch.
     pub branches: Vec<DeskOption>,
     /// The holds of each group and the total, in one sentence.
@@ -42,6 +54,8 @@ pub struct WaitingGroupView {
 /// One waiting hold.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct WaitingRowView {
+    /// The hold, ticked to act on it.
+    pub hold: i64,
     /// The patron, surname first.
     pub patron: String,
     /// The holds part of the patron's record, where the hold is cancelled.

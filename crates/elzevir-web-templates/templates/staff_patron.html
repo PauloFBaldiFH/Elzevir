@@ -11,6 +11,7 @@
 <input type="hidden" name="csrf" value="{{ csrf }}">
 <article class="patron-record wall-patron" aria-labelledby="patron-name">
 <span class="cord-port patron-port" aria-hidden="true"></span>
+<div class="patron-zone patron-zone-who">
 <div class="patron-head">
   <span class="patron-initials" aria-hidden="true">{{ header.initials }}</span>
   <div class="patron-who">
@@ -30,7 +31,28 @@
     <a class="icon-button" href="/equipe/leitores/{{ id }}/recibo?rapido=1" target="_blank" rel="noopener" title="{{ t.get("slip-quick-title") }}" aria-label="{{ t.get("slip-quick-title") }}"><svg aria-hidden="true" focusable="false"><use href="/static/elzevir-icons.svg#circ-quick-slip"></use></svg></a>
   </div>
 </div>
-{% if expired %}<p class="codes-alert codes-refused" role="alert">{{ t.get("patron-expired-alert") }}</p>{% endif %}
+{# Zone 1 ends with the situation; its actions post through their own form, below, so Enter in the barcode box still lends (patrons.md, item 45). #}
+<section class="patron-situation" aria-labelledby="situation-title">
+  <h2 id="situation-title" class="visually-hidden">{{ t.get("patron-situation-title") }}</h2>
+  {% if situation.is_empty() %}<p class="situation-clear">{{ t.get("patron-situation-clear") }}</p>{% else %}
+  <ul class="situation-list">
+  {% for line in situation %}
+    <li class="situation-line tone-{{ line.tone }}">
+      <span class="situation-operation">{{ line.operation }}</span>
+      <span class="situation-fact">{{ line.fact }}</span>
+      {% match line.action %}
+      {% when SituationAction::Lift(restrictions) %}{% for restriction in restrictions %}<span class="situation-restriction">{{ restriction.text }} <button type="submit" form="patron-situation-actions" formaction="/equipe/leitores/{{ id }}/restricoes" name="lift" value="{{ restriction.kind }}">{{ t.get("restriction-lift") }}</button></span>{% endfor %}
+      {% when SituationAction::RenewEnrolment %}<button type="submit" form="patron-situation-actions" formaction="/equipe/leitores/{{ id }}/matricula">{{ t.get("patron-enrolment-renew") }}</button>
+      {% when SituationAction::Pay %}<a class="situation-action" href="#account-title" data-zoom-to="full">{{ t.get("patron-situation-pay") }}</a>
+      {% when SituationAction::None %}
+      {% endmatch %}
+      <details class="situation-why"><summary>{{ t.get("patron-situation-why") }}</summary><p>{{ line.source }}</p><p>{{ line.next }}</p></details>
+    </li>
+  {% endfor %}
+  </ul>{% endif %}
+</section>
+</div>
+<div class="patron-zone patron-zone-operate">
 <fieldset class="checkout-box">
   <legend class="visually-hidden">{{ t.get("checkout-title") }}</legend>
   <label for="checkout-barcode" class="visually-hidden">{{ t.get("checkout-barcode") }}</label>
@@ -39,7 +61,6 @@
   {% if let Some(ticked) = on_site %}<label class="checkout-on-site"><input type="checkbox" name="on_site" value="1"{% if *ticked %} checked{% endif %}> {{ t.get("checkout-on-site") }}</label>{% endif %}
   <button type="submit" name="op" value="lend">{{ t.get("checkout-lend") }}</button>
 </fieldset>
-{% for restriction in restrictions %}<p class="codes-alert codes-refused" role="alert">{{ restriction.text }} <button type="submit" formaction="/equipe/leitores/{{ id }}/restricoes" name="lift" value="{{ restriction.kind }}">{{ t.get("restriction-lift") }}</button></p>{% endfor %}
 {% for notice in notices %}<p class="codes-alert{% if notice.refused %} codes-refused{% endif %}" role="{% if notice.refused %}alert{% else %}status{% endif %}">{{ notice.text }}</p>{% endfor %}
 {# The refused code waits here, out of the field, with its action (barcode-scan.md, item 13). #}
 {% if confirm %}<p class="codes-alert codes-refused pending-code"><span>{{ barcode }}</span>{% if keep_offer %} <label><input type="checkbox" name="keep_loan_period" value="1"> {{ t.get("checkout-keep-loan-period") }}</label>{% endif %} <button type="submit" name="op" value="confirm:{{ barcode }}">{{ t.get("checkout-confirm") }}</button></p>{% endif %}
@@ -54,21 +75,8 @@
   {% if keep_offer %}<label><input type="checkbox" name="keep_loan_period" value="1"> {{ t.get("checkout-keep-loan-period") }}</label>{% endif %}
   <button type="submit" name="op" value="{{ exception_op }}:{{ barcode }}">{% if exception_op == "renew-except" %}{{ t.get("desk-exception-renew") }}{% else %}{{ t.get("desk-exception-open") }}{% endif %}</button>
 </fieldset>{% endif %}
-{# After the checkout box, so Enter in a box still lends. #}
-{% if edit_url.is_some() %}<fieldset class="patron-enrolment">
-  <legend class="visually-hidden">{{ t.get("patron-enrolment-title") }}</legend>
-  <button type="submit" formaction="/equipe/leitores/{{ id }}/matricula" formnovalidate>{{ t.get("patron-enrolment-renew") }}</button>
-  <label for="new-cardnumber">{{ t.get("patron-card-new") }}</label>
-  <input type="text" id="new-cardnumber" name="new_cardnumber" maxlength="32" autocomplete="off" placeholder="{{ t.get("patron-card-next") }}">
-  <button type="submit" formaction="/equipe/leitores/{{ id }}/carteirinha" formnovalidate>{{ t.get("patron-card-replace") }}</button>
-</fieldset>
-<fieldset class="patron-enrolment patron-merge">
-  <legend class="visually-hidden">{{ t.get("patron-merge-title") }}</legend>
-  <label for="merged-cardnumber">{{ t.get("patron-merge-cardnumber") }}</label>
-  <input type="text" id="merged-cardnumber" name="merged_cardnumber" maxlength="32" autocomplete="off">
-  <label><input type="checkbox" name="merge_confirm" value="1"> {{ t.get("patron-merge-confirm") }}</label>
-  <button type="submit" class="danger" formaction="/equipe/leitores/{{ id }}/mesclar" formnovalidate>{{ t.get("patron-merge") }}</button>
-</fieldset>{% endif %}
+</div>
+<div class="patron-zone patron-zone-all">
 <p class="patron-summary z-compact">
   <a href="#holds-title" data-zoom-to="full">{{ t.get_numbers("holds-title", [("count", holds.len() as u64)]) }}</a>
   {% if let Some(owed) = owed %}<a href="#account-title" data-zoom-to="full">{{ owed }}</a>{% endif %}
@@ -105,6 +113,22 @@
   </section>
   {% endif %}
 </div>
+{# Rare and irreversible actions stay out of the path of the checkout, after the data (patrons.md, item 45). #}
+{% if edit_url.is_some() %}<fieldset class="patron-enrolment">
+  <legend class="visually-hidden">{{ t.get("patron-enrolment-title") }}</legend>
+  <button type="submit" formaction="/equipe/leitores/{{ id }}/matricula" formnovalidate>{{ t.get("patron-enrolment-renew") }}</button>
+  <label for="new-cardnumber">{{ t.get("patron-card-new") }}</label>
+  <input type="text" id="new-cardnumber" name="new_cardnumber" maxlength="32" autocomplete="off" placeholder="{{ t.get("patron-card-next") }}">
+  <button type="submit" formaction="/equipe/leitores/{{ id }}/carteirinha" formnovalidate>{{ t.get("patron-card-replace") }}</button>
+</fieldset>
+<fieldset class="patron-enrolment patron-merge">
+  <legend class="visually-hidden">{{ t.get("patron-merge-title") }}</legend>
+  <label for="merged-cardnumber">{{ t.get("patron-merge-cardnumber") }}</label>
+  <input type="text" id="merged-cardnumber" name="merged_cardnumber" maxlength="32" autocomplete="off">
+  <label><input type="checkbox" name="merge_confirm" value="1"> {{ t.get("patron-merge-confirm") }}</label>
+  <button type="submit" class="danger" formaction="/equipe/leitores/{{ id }}/mesclar" formnovalidate>{{ t.get("patron-merge") }}</button>
+</fieldset>{% endif %}
+</div>
 </article>
 {# After the record, so Enter in the barcode box lends; the stylesheet puts it on the left. #}
 <section class="wall-loans" aria-labelledby="loans-title">
@@ -127,6 +151,10 @@
   </ol>
 </section>
 <svg class="wall-cords" aria-hidden="true" focusable="false"></svg>
+</form>
+<form id="patron-situation-actions" method="post" action="/equipe/leitores/{{ id }}/restricoes" hidden>
+<input type="hidden" name="csrf" value="{{ csrf }}">
+{% for desk in desks %}{% if desk.selected %}<input type="hidden" name="desk" value="{{ desk.id }}">{% endif %}{% endfor %}
 </form>
 <section class="patron-holds z-full" aria-labelledby="holds-title">
   <h2 id="holds-title">{{ t.get_numbers("holds-title", [("count", holds.len() as u64)]) }}</h2>
