@@ -129,6 +129,10 @@ closes help and discards the request.
   Check the [matching mode](specs/catalog/guided-discovery.md#title-matching-ia7f)
   next to Title before opening the catalog. The ordinary `titled "North Wind"`
   finds both words in any order.
+- If you know the [call number](specs/catalog/guided-discovery.md#whole-item-call-numbers-ia7u),
+  try `call number "004.2 M57" by "Mira"`. Enter the whole shelf mark,
+  including spaces and punctuation. Check availability in the catalog.
+  For a classification prefix, use the classification field below.
 - To [find a classification](specs/catalog/guided-discovery.md#classification-numbers-and-prefixes-ia7t),
   try `classification "869.3"` for the whole number. Use
   `classification "869.3*" by "Mira"` to include longer numbers starting
