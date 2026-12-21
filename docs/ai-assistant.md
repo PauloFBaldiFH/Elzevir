@@ -144,6 +144,10 @@ closes help and discards the request.
   The [person field](specs/catalog/guided-discovery.md#names-in-the-public-catalog-ia7e)
   also covers families. Use `by` to limit a name to contributors.
   Choose up to eight different fields and one publication period.
+- For [a publication decade](specs/catalog/guided-discovery.md#publication-decades-ia7o),
+  try `about "Rivers" in the 1990s`. Check that the preview shows
+  1990–1999. Use four digits to avoid guessing the century.
+  For a single year, use `about "Rivers" in 1990`.
 - To include the starting or ending year, try `about "Rivers" since 1998`
   or `by "Mira" through 2005`.
 - For a strict cutoff, try `by "Mira" before 2000`. The preview ends

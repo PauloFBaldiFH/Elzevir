@@ -1128,3 +1128,17 @@ Candidate search and refinement both use the same private parser.
 Check that a list and the equivalent plain words give identical public
 results and evidence. Keep the staff request editable, with no extra
 calls, stored history or changes to the structured filters.
+
+### IA7o publication decades in guided discovery
+
+Rechecked main at `1d1dbb3a7` after #1367 passed all seven Main jobs.
+The open backup, permissions, Studio, import, catalog and panel changes
+use separate paths. Keep their contracts and shared language packs intact.
+
+An operator may remember the decade of an edition without its year.
+Translate an [explicit decade](../specs/catalog/guided-discovery.md#publication-decades-ia7o)
+to both inclusive publication bounds. The staff preview is the only
+production consumer of the interpreter. It already shows both years
+and opens the public form. Compare the result with manual bounds,
+including undated editions, hidden records and exclusions. No clock,
+provider, new index or stored query is needed.
