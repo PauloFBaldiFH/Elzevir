@@ -948,11 +948,23 @@ pub(crate) async fn check_in(
     if !tokens_match(&session.csrf, &form.csrf) {
         return StatusCode::FORBIDDEN.into_response();
     }
-    let desk = BranchId(form.desk);
+    check_in_code(&state, &session, loans, &form.barcode, BranchId(form.desk)).await
+}
+
+/// Returns the Item with `barcode` at `desk` and answers with the check-in desk, at the
+/// same branch, saying what happened: the desk's own form and the header's Check-in scope
+/// without scripts (interface §22 item 2) both end here. No patron data is shown.
+pub(crate) async fn check_in_code(
+    state: &AppState,
+    session: &ActiveSession,
+    loans: Arc<dyn LoanDesk>,
+    barcode: &str,
+    desk: BranchId,
+) -> Response {
     let command = CirculationCommand::Checkin(CheckinRequest {
-        barcode: form.barcode.clone(),
+        barcode: barcode.to_owned(),
         desk,
-        at: now(&state),
+        at: now(state),
     });
     let actor = session.identity.id;
     let done = tokio::task::spawn_blocking(move || loans.circulate(actor, command)).await;
@@ -960,7 +972,7 @@ pub(crate) async fn check_in(
     let mut aside = None;
     let notices = match done {
         Ok(Ok(CirculationOutput::CheckedIn(back))) => {
-            let names = match desks(&state, None).await {
+            let names = match desks(state, None).await {
                 Ok(names) => names,
                 Err(response) => return response,
             };
@@ -970,10 +982,10 @@ pub(crate) async fn check_in(
                 .filter(|hold| !matches!(hold.found, HoldMatch::Waiting(_)))
                 .map(|hold| AsideForm {
                     hold: hold.found.hold().0,
-                    barcode: form.barcode.trim().to_owned(),
+                    barcode: barcode.trim().to_owned(),
                     desk: desk.0,
                 });
-            checkin_notices(t, form.barcode.trim(), &back, &names)
+            checkin_notices(t, barcode.trim(), &back, &names)
         }
         Ok(Ok(_)) => Vec::new(),
         Ok(Err(CirculationDeskError::Refused(refusal))) => refusal_notices(t, &refusal),
@@ -983,8 +995,8 @@ pub(crate) async fn check_in(
         }
     };
     checkin_page(
-        &state,
-        &session,
+        state,
+        session,
         Some(desk),
         CheckinView {
             notices,

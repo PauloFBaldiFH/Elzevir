@@ -5,6 +5,7 @@
 //! `e2e/operate-by-code.mjs`.
 
 mod active_branch;
+mod in_place;
 
 use super::{assert_status, csrf, library, request, selected_desk, sign_in, start, stock};
 
