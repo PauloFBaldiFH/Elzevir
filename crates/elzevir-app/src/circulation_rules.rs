@@ -168,6 +168,14 @@ pub enum CirculationCommand {
         /// When, in the library's time zone.
         at: Zoned,
     },
+    /// Queues the notices of the enrolments about to end: the daily run
+    /// (docs/specs/circulation/expiry-notices.md). How many days before is the policy's.
+    QueueExpiryNotices {
+        /// When, in the library's time zone.
+        at: Zoned,
+        /// Whether the library has a channel to phones.
+        phone: bool,
+    },
     /// Renews the loans marked for automatic renewal: the daily run
     /// (docs/specs/circulation/automatic-renewal.md). Where the new period starts and
     /// whether notices go out are the policy's (`AutomaticRenewalPeriodBase`,
@@ -215,6 +223,7 @@ impl CirculationCommand {
             Self::QueueOverdueNotices { .. } => "circ.queue_overdue_notices",
             Self::SetDueNotices { .. } => "circ.set_due_notices",
             Self::QueueDueNotices { .. } => "circ.queue_due_notices",
+            Self::QueueExpiryNotices { .. } => "circ.queue_expiry_notices",
             Self::AutoRenew { .. } => "circ.auto_renew",
         }
     }
@@ -396,6 +405,11 @@ pub enum CirculationOutput {
     DueNoticesSet,
     /// How many notices before and on the due date the daily run queued.
     DueNoticesQueued {
+        /// Notices queued.
+        queued: usize,
+    },
+    /// How many notices of enrolments about to end the daily run queued.
+    ExpiryNoticesQueued {
         /// Notices queued.
         queued: usize,
     },

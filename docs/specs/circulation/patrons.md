@@ -46,7 +46,7 @@
     - **Arrow keys (W1-20).** On the list, `↓` from the search field moves to the first patron, `↓` and `↑` move between patrons, and `Enter` opens the one that has the focus. No patron is reached by `Tab` through the toolbar first. Each row shows card number, name, category, and expiry, with "expired" where applicable.
 11. A search finding **one patron, by card number**, goes directly to the record (card scan).
 12. **Record** at `/equipe/leitores/{id}`, on the other side of the access boundary (interface §18.1), requires circulation permission. Each opening goes to `audit_log` (`patrons.view`, who opened it and when) **before** data leaves the server. The record shows populated fields, masked CPF, and a notice if enrollment has expired.
-13. **Categories** at `/equipe/leitores/categorias`, for users with patron permission: name and period (months **or** fixed date, rejecting both or neither), patron count per category, create, save, and delete. Rejections show on the same page.
+13. **Categories** at `/equipe/leitores/categorias`, for users with patron permission: name and period (months **or** fixed date, rejecting both or neither), patron count per category, create, save, and delete. Each category also says whether its patrons are always told that their enrolment is about to end ([expiry notices](expiry-notices.md), item 3). Rejections show on the same page.
 13a. **Additional fields** at `/equipe/leitores/campos`, with patron permission and a link on the categories page: fields the library defines (text, date, or list), with the rules in [additional patron fields](patron-attributes.md).
 14. The staff home page shows the "Patrons" link only to users with circulation or patron permission. Catalog pages carry no patron data.
 

@@ -79,6 +79,7 @@ mod editing;
 mod editor;
 mod effects;
 mod elzevir;
+mod expiry_notices;
 mod funds;
 mod guarantors;
 mod koha_contents;

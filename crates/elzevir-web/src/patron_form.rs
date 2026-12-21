@@ -315,6 +315,7 @@ async fn form_page_with(
     let first_category =
         (categories.is_empty() && page.action == NEW).then_some(extras.first_category);
     let extra_fields = extra_inputs(fields, &categories, &page.values);
+    let boxes = crate::due_notices::Boxes::of(state).await;
     let mut response = render(&StaffPatronForm {
         extra_fields,
         t: &state.inner.i18n,
@@ -340,10 +341,10 @@ async fn form_page_with(
         first_category,
         duplicates: extras.duplicates,
         due_notices: page.due_notices.map(|mut section| {
-            let boxes = crate::due_notices::Boxes::of(state);
             section.form.mobile = boxes.mobile;
             section.form.suggestions = boxes.suggestion;
             section.form.serials = boxes.serial;
+            section.form.expiries = boxes.expiry;
             section
         }),
     });

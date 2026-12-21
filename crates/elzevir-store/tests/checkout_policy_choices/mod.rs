@@ -24,6 +24,13 @@ mod high_holds;
 mod overdue_renewals;
 mod situation;
 
+/// When the choices screen is opened, after every loan of these tests is due.
+fn previewed() -> Zoned {
+    "2026-12-15T10:00:00-03:00[America/Sao_Paulo]"
+        .parse()
+        .unwrap()
+}
+
 const RETURN_BEFORE_EXPIRY: Choice = Choice(ChoiceKey::ReturnBeforeExpiry);
 
 fn change(
@@ -236,7 +243,11 @@ fn the_preview_counts_open_loans_and_the_last_change_names_what_it_replaced() {
     let store = &library.store;
     let preview = |on| {
         store
-            .impact(ChoiceKey::ReturnBeforeExpiry, ChoiceValue::Boolean(on))
+            .impact(
+                ChoiceKey::ReturnBeforeExpiry,
+                ChoiceValue::Boolean(on),
+                &previewed(),
+            )
             .unwrap()
     };
     assert_eq!(

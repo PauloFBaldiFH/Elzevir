@@ -1,3 +1,9 @@
+-- Undo migration 237 (the rebuilt notices, texts and preferences are dropped or rebuilt
+-- again below; its choice goes with `circulation_settings`).
+DELETE FROM notices WHERE kind = 'MEMBERSHIP_EXPIRY';
+ALTER TABLE notices DROP COLUMN expires;
+ALTER TABLE patron_categories DROP COLUMN tell_enrolment_end;
+DROP INDEX patrons_by_expiry;
 -- Undo migration 232 (the split of the circulation and fines permissions): each broad
 -- permission goes back to whoever holds any of its parts.
 INSERT OR IGNORE INTO staff_permissions (staff_id, permission)

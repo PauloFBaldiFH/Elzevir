@@ -345,6 +345,14 @@
     impact preview: which loans a change shortens depends on the holds at
     each future checkout.
 
+27. **The group "Enrolment"** (evolution roadmap item `W2-24`, PR 1;
+    [the notice that an enrolment is about to end](../circulation/expiry-notices.md),
+    items 1 and 8). Its choice, `membership_expiry_days_notice`, comes from
+    `MembershipExpiryDaysNotice`: a whole number of days, zero for no
+    notice. Its impact preview counts the patrons whose enrolment ends that
+    many days from today, and how many of them the run would tell; a preview
+    is asked with the moment the screen was opened, never the store's clock.
+
 ## 2. Koha origins
 
 Koha keeps its preferences as rows of one key and value table,
