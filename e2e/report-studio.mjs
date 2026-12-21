@@ -1064,7 +1064,15 @@ try {
   await page.getByRole("link", {name:"Open current report"}).click();
   assert.equal(await page.locator('input[name="revision"]').inputValue(), "2");
   assert.equal(await page.locator("#studio-sql").inputValue(), savedSql);
+  await page.locator('button[value="html"]').press("Enter");
+  await page.waitForSelector("#preview-title");
   await page.getByRole("link", {name:"New report / My reports"}).click();
+  const runs = page.locator("#studio-runs");
+  await runs.locator("summary").press("Enter");
+  await runs.locator("tbody tr").first().getByRole("link", {name:/Revision history.*Revision 2/}).press("Enter");
+  await page.waitForURL(/\/historico\?revision=2$/);
+  assert.equal(await page.locator("main pre code").textContent(), savedSql);
+  await page.goto(base + "/equipe/relatorios/estudio");
   await page.getByRole("link", {name:title,exact:true}).waitFor();
   await page.setViewportSize({width:1920,height:1080});
   await shot("library");

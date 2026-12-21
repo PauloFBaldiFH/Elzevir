@@ -178,6 +178,15 @@ export async function checkGuidance(page, base, signOut) {
   const values = await status.locator("li bdi").allTextContents();
   assert.equal(values.length, 5);
   assert.deepEqual(values.slice(0, 4), ["Mira", "North", "Porto", "Tides"]);
+  // Keep the supplied ISBN in the public form. Never drop a bad alternative.
+  await submit(filters, 'com ISBN "0-8044-2957-x" de "Mira"', 200);
+  await preview.waitFor();
+  const isbnQuery = new URL(await preview.getAttribute("href"), base).searchParams;
+  assert.deepEqual(["in", "q", "in2", "q2"].map(key => isbnQuery.get(key)),
+    ["identifier", "0-8044-2957-x", "author", "Mira"]);
+  await submit(filters, 'isbn "080442957X" or "9780804429574"', 422);
+  await status.filter({ hasText: await form.getAttribute("data-unsupported") }).waitFor();
+  assert.equal(await form.locator("a[href], li").count(), 0);
   // Notes also covers summaries. A narrower request cannot reuse this link.
   await submit(filters, 'no resumo ou nas notas "Farol" de "Mira"', 200);
   await preview.waitFor();

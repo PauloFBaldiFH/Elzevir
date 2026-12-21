@@ -1,3 +1,4 @@
+-- Undo migration 229 (its column goes with `circulation_settings` below).
 -- Undo migration 228 (Studio runs index).
 DROP INDEX audit_report_runs;
 -- Undo migration 227 (author tables).

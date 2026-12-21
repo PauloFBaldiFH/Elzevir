@@ -628,3 +628,67 @@ fn the_exception_reasons_page_keeps_the_register_and_its_history() {
     assert!(refused.contains("“Administration”"), "{refused}");
     drop(server);
 }
+
+const OVERDUES: &str = "circulation.desk_blocks.overdues_block_renewing";
+
+/// A choice from a list: one radio button per word with Koha's in force, the preview of
+/// the word picked, a word outside the list refused, and the reason in the History
+/// (policy-choices.md, item 24).
+#[test]
+fn a_choice_from_a_list_offers_its_words_and_refuses_any_other() {
+    let data = tempfile::tempdir().unwrap();
+    library(data.path());
+    let (server, address) = start(data.path());
+    let admin = sign_in(address, "admin");
+    let get = |path: &str| request(address, "GET", path, &admin, "");
+    let page = get(PAGE);
+    assert_says(
+        &page,
+        &[
+            "When a patron has overdue loans, which renewals are refused?",
+            "In force: None: overdue loans do not stop a renewal, Koha",
+            "Koha preference OverduesBlockRenewing",
+            "name=\"value\" value=\"allow\"",
+            "name=\"value\" value=\"block\"",
+            "name=\"value\" value=\"blockitem\"",
+        ],
+    );
+    let token = csrf(&page);
+    let form = |action: &str, value: &str, reason: &str| {
+        post(
+            address,
+            &admin,
+            PAGE,
+            &[
+                ("csrf", &token),
+                ("row_version", "1"),
+                ("choice", OVERDUES),
+                ("action", action),
+                ("value", value),
+                ("reason", reason),
+            ],
+        )
+    };
+    let previewed = form("preview", "block", "board decision");
+    assert_status(&previewed, 200);
+    assert_says(
+        &previewed,
+        &[
+            "Open loans whose renewal the overdues refuse: 0 now, 0 with",
+            ">board decision</textarea>",
+        ],
+    );
+    // A word outside the list is a forged form, like "maybe" for a yes or no choice.
+    assert_status(&form("save", "sometimes", "board decision"), 400);
+    assert_status(&form("save", "blockitem", ""), 422);
+    assert_status(&form("save", "blockitem", "board decision"), 303);
+    assert_says(
+        &get(PAGE),
+        &["In force: Only the renewal of the overdue loan itself, saved by the library"],
+    );
+    assert_says(
+        &get("/equipe/admin/escolhas/historico"),
+        &["Only the renewal of the overdue loan itself Reason: board decision"],
+    );
+    drop(server);
+}

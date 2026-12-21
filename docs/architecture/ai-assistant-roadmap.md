@@ -1166,3 +1166,16 @@ through the existing public field. The staff preview already translates
 the label and opens the ordinary catalog. Keep the same visibility
 checks and refuse a summary-only search because it would silently
 include notes. No provider, new index, storage or API changes.
+
+### IA7r guided ISBN lookup
+
+Rechecked main at `0569816b7` after #1432 merged. Renewal and panel
+changes use separate paths. Reuse the strict domain capture ISBN
+validator for [explicit ISBN requests](../specs/catalog/guided-discovery.md#looking-up-a-supplied-isbn-ia7r).
+The validator can return a converted number. Keep the entered value
+because the public identifier row searches the supplied form and
+does not certify the type or uniqueness of a match.
+
+Only the staff preview calls the interpreter in production. Preserve
+the existing public field label, manual lookup rules and visibility
+checks. No new provider, persistence, permissions or index fields.

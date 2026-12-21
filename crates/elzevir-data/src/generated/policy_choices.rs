@@ -23,6 +23,8 @@ pub enum ChoiceKey {
     AllFinesNeedOverride,
     /// `circulation.desk_blocks.allow_fine_override`.
     AllowFineOverride,
+    /// `circulation.desk_blocks.overdues_block_renewing`.
+    OverduesBlockRenewing,
     /// `circulation.due_date.return_before_expiry`.
     ReturnBeforeExpiry,
 }
@@ -154,6 +156,33 @@ const ALLOW_FINE_OVERRIDE: ChoiceInfo = ChoiceInfo {
     consumers: &[Channel::Desk, Channel::Sip2],
 };
 
+/// `circulation.desk_blocks.overdues_block_renewing`.
+const OVERDUES_BLOCK_RENEWING: ChoiceInfo = ChoiceInfo {
+    key: "circulation.desk_blocks.overdues_block_renewing",
+    domain: ChoiceDomain::Circulation,
+    column: "overdues_block_renewing",
+    value: ChoiceType::Options {
+        values: &["allow", "block", "blockitem"],
+        koha_default: "allow",
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["OverduesBlockRenewing"],
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-desk-blocks",
+    question: "choice-overdues-block-renewing",
+    search_words: "choice-overdues-block-renewing-search",
+    permission: "administration",
+    sensitivity: Sensitivity::PatronBlock,
+    consumers: &[
+        Channel::Desk,
+        Channel::Opac,
+        Channel::Api,
+        Channel::Sip2,
+        Channel::PeriodicRun,
+    ],
+};
+
 /// `circulation.due_date.return_before_expiry`.
 const RETURN_BEFORE_EXPIRY: ChoiceInfo = ChoiceInfo {
     key: "circulation.due_date.return_before_expiry",
@@ -182,13 +211,14 @@ const RETURN_BEFORE_EXPIRY: ChoiceInfo = ChoiceInfo {
 
 impl ChoiceKey {
     /// Every choice, sorted by key.
-    pub const ALL: [Self; 7] = [
+    pub const ALL: [Self; 8] = [
         Self::CheckoutDebtLimit,
         Self::HoldDebtLimit,
         Self::OverdueFineCap,
         Self::RenewalDebtLimit,
         Self::AllFinesNeedOverride,
         Self::AllowFineOverride,
+        Self::OverduesBlockRenewing,
         Self::ReturnBeforeExpiry,
     ];
 
@@ -202,6 +232,7 @@ impl ChoiceKey {
             Self::RenewalDebtLimit => &RENEWAL_DEBT_LIMIT,
             Self::AllFinesNeedOverride => &ALL_FINES_NEED_OVERRIDE,
             Self::AllowFineOverride => &ALLOW_FINE_OVERRIDE,
+            Self::OverduesBlockRenewing => &OVERDUES_BLOCK_RENEWING,
             Self::ReturnBeforeExpiry => &RETURN_BEFORE_EXPIRY,
         }
     }
@@ -216,6 +247,7 @@ impl ChoiceKey {
             "circulation.debt.renewal_debt_limit" => Some(Self::RenewalDebtLimit),
             "circulation.desk_blocks.all_fines_need_override" => Some(Self::AllFinesNeedOverride),
             "circulation.desk_blocks.allow_fine_override" => Some(Self::AllowFineOverride),
+            "circulation.desk_blocks.overdues_block_renewing" => Some(Self::OverduesBlockRenewing),
             "circulation.due_date.return_before_expiry" => Some(Self::ReturnBeforeExpiry),
             _ => None,
         }

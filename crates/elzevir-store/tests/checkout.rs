@@ -283,6 +283,7 @@ impl Library {
             WriteCommand::Circulation(CirculationCommand::Renew(RenewRequest {
                 barcode: barcode.to_owned(),
                 override_limit,
+                exception: None,
                 at,
                 by_patron: None,
             })),
@@ -2165,6 +2166,7 @@ fn fines_over_the_limit_and_holds_block_a_renewal_and_the_opac_renews_only_its_o
             RenewRequest {
                 barcode: "0001".to_owned(),
                 override_limit: true,
+                exception: None,
                 at: format!("{at}[America/Sao_Paulo]").parse().unwrap(),
                 by_patron: None,
             },

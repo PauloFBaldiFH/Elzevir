@@ -117,6 +117,40 @@ becomes data.
     at those values and the checkout's debt check: every answer is Koha's,
     and only the confirmations over the limit need an exception. Exit class:
     N3 for the rows, N2 for the permission and the form.
+16. **The overdue row.** The choice
+    `circulation.desk_blocks.overdues_block_renewing` (Koha:
+    `OverduesBlockRenewing`) takes one of three values: `allow` (Koha's
+    default) renews whatever is overdue; `block` refuses the renewal of every
+    loan of a patron who has an overdue loan; `blockitem` refuses only the
+    renewal of the overdue loan itself ([renewal](renewal.md), item 1). The
+    refusal names the value and its source. At the desk, where the value
+    refuses, the matrix sends the overdue to an exception: Koha lets any
+    account with `override_renewals` go past it, and the Elzevir asks for the
+    desk exception permission and a reason. The OPAC, the API, SIP2 and the
+    automatic renewal refuse, as in Koha, and never open an exception.
+17. **The exception at renewal.** The renewal command carries the exception
+    like the checkout (items 11 and 12): the server refuses it from an
+    account without the permission ("does not have the Desk exceptions
+    permission", nothing renewed) and checks its reason against the
+    register. The exception passes the overdue row only: the renewal count,
+    the earliest date (`norenewalbefore`), the balance over `FineNoRenewals`
+    and a hold still refuse, each with its own line. Koha's
+    `override_limit`, which the desk never sends, needs the same permission
+    when an active staff account sends it; a command run from the command
+    line, with no account, keeps it. The renewal line shows the button "Open
+    the exception and renew" only to an account with the permission; the
+    others read who to ask. The exception goes into the audit entry of the
+    renewal and shows in the History like the checkout's (item 14).
+18. **Proof against the oracle.** `tools/koha-parity/overdue_renewals.pl`
+    runs Koha's `CanBookBeRenewed` with `OverduesBlockRenewing` at each of
+    its three values (through `OVERRIDE_SYSPREF_<name>`), for a fictional
+    patron with two loans, inserted in one transaction that is undone: this
+    loan overdue or not, the other loan overdue or not, and with and without
+    `override_limit` (24 lines, recorded on Koha 26.05.06 on 2026-12-21, in
+    `koha-overdue-renewals-oracle.tsv`). The domain test replays each line
+    through `CirculationPolicy::resolve` with the institution row at that
+    value and `can_renew`: every answer is Koha's (24 of 24). Exit class: N3
+    for the row, N2 for the exception at renewal.
 
 ## 2. Out of scope
 
@@ -124,7 +158,7 @@ becomes data.
   and requests in a queue (form C): roadmap evolution wave 2 and the network
   study.
 - The other rows of the matrix (loan limit, not for loan, lost Item, Item on
-  loan to another patron, renewal limit, suspended patron, withdrawn and lost
+  loan to another patron, renewal limit and earliest renewal date, suspended patron, withdrawn and lost
   Items at check-in): roadmap card `W2-28`.
 - The split of the circulation permission into operate the desk, manage
   restrictions and back office (staff profiles, items 40 to 49): `W2-06`.

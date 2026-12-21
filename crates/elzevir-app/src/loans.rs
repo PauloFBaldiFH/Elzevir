@@ -189,8 +189,13 @@ pub struct RenewRequest {
     /// The Item's barcode, as typed or scanned.
     pub barcode: String,
     /// The staff override the renewal count, the overdue block and the earliest date
-    /// (Koha: `override_limit`).
+    /// (Koha: `override_limit`); only an account with the desk exception permission.
     pub override_limit: bool,
+    /// The desk exception that lets an overdue loan renew, with its reason
+    /// (docs/specs/circulation/desk-exceptions.md, item 17). It passes the overdue row
+    /// only: the count, the debt and the earliest date still refuse.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub exception: Option<crate::desk_exceptions::DeskException>,
     /// When, in the library's time zone.
     pub at: Zoned,
     /// The patron renewing their own loan on the OPAC: the loan must be theirs and no
@@ -229,6 +234,13 @@ pub enum RenewRefusal {
     /// renewal from a debarred patron).
     #[error("a restricted patron renews at the desk")]
     Restricted,
+    /// The account that asked to override or sent an exception lacks the desk exception
+    /// permission (desk-exceptions.md, item 17).
+    #[error("only an account with the desk exception permission overrides a renewal")]
+    ExceptionNotPermitted,
+    /// The exception's reason was refused.
+    #[error(transparent)]
+    ExceptionReason(crate::desk_exceptions::DeskExceptionRefusal),
 }
 
 impl RenewRefusal {
@@ -246,6 +258,8 @@ impl RenewRefusal {
             Self::Refused(RenewalRefusal::OnHold) => "renew-error-on-hold",
             Self::NoDueDate => "checkout-error-no-due-date",
             Self::Restricted => "renew-error-restricted",
+            Self::ExceptionNotPermitted => "renew-error-exception-not-permitted",
+            Self::ExceptionReason(refusal) => refusal.message_key(),
         }
     }
 }
