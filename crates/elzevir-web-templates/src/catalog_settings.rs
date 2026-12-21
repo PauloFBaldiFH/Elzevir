@@ -98,6 +98,10 @@ pub struct TableInspection {
     pub selected: String,
     /// Missing section in a stale request.
     pub missing: bool,
+    /// The selected managed version failed verification.
+    pub unverified: bool,
+    /// Where generation reads the selected section, one sentence per line.
+    pub origin: Vec<String>,
     /// Profiles using the selected table.
     pub users: Vec<String>,
     /// Typed heading.

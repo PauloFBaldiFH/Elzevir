@@ -241,3 +241,79 @@ fn a_switch_refuses_earlier_previews_and_never_renumbers_saved_items() {
     drop(desk);
     assert_eq!(saved_call_numbers(data.path()), saved);
 }
+
+#[test]
+fn inspection_and_upload_comparison_read_the_section_generation_uses() {
+    let data = tempfile::tempdir().unwrap();
+    library(data.path());
+    std::fs::write(
+        data.path().join("elzevir.toml"),
+        "[call_number]\nauthor_table = 'authors.txt'\n",
+    )
+    .unwrap();
+    std::fs::write(data.path().join("authors.txt"), file()).unwrap();
+    publish(data.path(), "kids", &rows(300), "file");
+    publish(data.path(), "junior", &rows(400), "new");
+    let (server, address) = start(data.path());
+    let admin = sign_in(address, "admin");
+    let get = |query: &str| request(address, "GET", &format!("{PAGE}?{query}"), &admin, "");
+    let kids = get("section=kids&heading=Ab");
+    assert!(kids.contains("<strong>A300</strong>"), "{kids}");
+    for text in ["Source: saved version", "Synthetic", "replaces the section"] {
+        assert!(kids.contains(text), "{text}");
+    }
+    let default = get("heading=Ab");
+    assert!(default.contains("<strong>A100</strong>"));
+    assert!(default.contains("Source: startup file"));
+    assert!(!default.contains("replaces the section"));
+    let junior = get("section=junior&heading=Ab");
+    assert!(junior.contains("<strong>A400</strong>"));
+    assert!(!junior.contains("replaces the section"), "new section");
+    assert!(junior.contains("value=\"junior\""));
+    let token = csrf(&request(address, "GET", PAGE, &admin, ""));
+    let compare = |section: &str| {
+        request(
+            address,
+            "POST",
+            &format!("/equipe/admin/catalogo/tabela/previa?encoding=utf8&section={section}"),
+            &format!("{admin}X-CSRF-Token: {token}\r\nContent-Type: application/octet-stream\r\n"),
+            "aa 300",
+        )
+    };
+    // The upload matches the saved kids version, not the shadowed file rows.
+    let same = compare("kids");
+    assert_status(&same, 200);
+    assert!(same.contains(r#""changed":0"#), "{same}");
+    assert!(compare("").contains(r#""changed":1"#));
+    drop(server);
+
+    rusqlite::Connection::open(data.path().join("elzevir.db"))
+        .unwrap()
+        .execute(
+            "UPDATE author_table_versions SET content = 'damaged' WHERE section = 'junior'",
+            [],
+        )
+        .unwrap();
+    let (_server, address) = start(data.path());
+    let admin = sign_in(address, "admin");
+    let damaged = request(
+        address,
+        "GET",
+        &format!("{PAGE}?section=junior&heading=Ab"),
+        &admin,
+        "",
+    );
+    assert_status(&damaged, 200);
+    assert!(damaged.contains("failed verification"), "{damaged}");
+    assert!(!damaged.contains("<strong>A4"));
+    let token = csrf(&damaged);
+    let refused = request(
+        address,
+        "POST",
+        "/equipe/admin/catalogo/tabela/previa?encoding=utf8&section=junior",
+        &format!("{admin}X-CSRF-Token: {token}\r\nContent-Type: application/octet-stream\r\n"),
+        "aa 400",
+    );
+    assert_status(&refused, 422);
+    assert!(refused.contains("unverified"), "{refused}");
+}

@@ -470,4 +470,33 @@ fn the_renewal_desk_refuses_with_the_records_lines() {
     assert_eq!(lines(&unknown).len(), 2, "{unknown}");
     assert_eq!(lines(&unknown)[0], "Not renewed: 9999.", "{unknown}");
     drop(server);
+
+    // The renewal records where it was made: the session's active branch, the only one
+    // (renewal.md, item 15).
+    let store = ElzevirStore::open(
+        &data.path().join("elzevir.db"),
+        &StoreConfig::default(),
+        ElzevirHandler,
+    )
+    .unwrap();
+    let desks: Vec<Option<i64>> = store
+        .readers()
+        .read(|connection| {
+            let mut statement = connection.prepare(
+                "SELECT json_extract(command, '$.Circulation.Renew.desk') FROM audit_log
+                 WHERE kind = 'circ.renew' ORDER BY seq",
+            )?;
+            statement
+                .query_map([], |row| row.get(0))?
+                .collect::<Result<Vec<_>, _>>()
+        })
+        .unwrap();
+    let central: i64 = store
+        .readers()
+        .read(|connection| {
+            connection.query_row("SELECT min(id) FROM branches", [], |row| row.get(0))
+        })
+        .unwrap();
+    store.shutdown().unwrap();
+    assert_eq!(desks, [Some(central)]);
 }

@@ -196,6 +196,12 @@ pub struct RenewRequest {
     /// only: the count, the debt and the earliest date still refuse.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub exception: Option<crate::desk_exceptions::DeskException>,
+    /// The branch the renewal was made at: the session's active branch at a staff desk
+    /// (Koha: the `branch` of `AddRenewal`, which its statistics keep). It records where
+    /// the renewal happened and nothing more: the rules stay those of the Item's holding
+    /// branch. `None` on the OPAC, by SIP2 and in the API.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub desk: Option<BranchId>,
     /// When, in the library's time zone.
     pub at: Zoned,
     /// The patron renewing their own loan on the OPAC: the loan must be theirs and no

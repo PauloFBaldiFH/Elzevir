@@ -139,6 +139,7 @@ mod opac_account;
 mod opac_holds;
 mod opac_hosts;
 mod opac_lists;
+mod opac_password_change;
 mod opac_reading_history;
 mod opac_suggestions;
 mod order_cancel_reasons;
@@ -325,6 +326,9 @@ pub struct WebConfig {
     /// without the staff (docs/specs/opac/patron-account.md, items 47 and 50; Koha:
     /// `OPACPatronDetails`, `AutoApprovePatronProfileSettings`); `None` when off.
     pub patron_details: Option<bool>,
+    /// Whether signed-in patrons change their own password (docs/specs/opac/
+    /// patron-account.md, item 59; Koha: `OpacPasswordChange`, on by default).
+    pub password_change: bool,
     /// The OPAC's public address invitation links point to, when patrons share their lists
     /// by link (docs/specs/opac/lists.md, item 21; Koha: `OpacAllowSharingPrivateLists`);
     /// `None` when off.
@@ -370,6 +374,7 @@ impl Default for WebConfig {
             marc_order: elzevir_app::order_file::MarcOrderMapping::default(),
             enrolment_renewal_base: elzevir_domain::patron::EnrolmentRenewalBase::Now,
             patron_details: None,
+            password_change: true,
             list_sharing: None,
             cataloguer: None,
             numbers: elzevir_domain::mobile_number::NumberDefaults::default(),
@@ -480,6 +485,7 @@ pub struct AppState {
     pending: Option<Arc<dyn elzevir_app::pending::HubPending>>,
     accounts: Option<Arc<dyn elzevir_app::patron_account::PatronAccounts>>,
     details: Option<Arc<dyn elzevir_app::patron_details::DetailRequests>>,
+    own_passwords: Option<Arc<dyn elzevir_app::own_password::OwnPasswords>>,
     drafts: Option<Arc<draft_station::Drafts>>,
     authority_sources: Option<Arc<dyn elzevir_app::authority_sources::AuthoritySource>>,
     /// The list the top bar's Authorities scope opens (authorities.md, item 33).
@@ -613,6 +619,7 @@ impl AppState {
             pending: None,
             accounts: None,
             details: None,
+            own_passwords: None,
             drafts: None,
             authority_sources: None,
             authority_lookup: None,
@@ -1193,6 +1200,18 @@ impl AppState {
         self.details = Some(details);
         self
     }
+
+    /// Connects the signed-in patrons' own passwords
+    /// (docs/specs/opac/patron-account.md, items 59 to 63). Without them
+    /// `/conta/senha/trocar` answers 404.
+    #[must_use]
+    pub fn with_own_passwords(
+        mut self,
+        passwords: Arc<dyn elzevir_app::own_password::OwnPasswords>,
+    ) -> Self {
+        self.own_passwords = Some(passwords);
+        self
+    }
 }
 
 impl AppState {
@@ -1366,7 +1385,7 @@ pub fn router(state: AppState) -> Router {
         .merge(content_routes())
         .merge(suggestion_routes().merge(invoice_routes()))
         .merge(appearance_routes())
-        .merge(patron_routes())
+        .merge(patron_routes().merge(opac_password_change::routes()))
         .merge(admin_routes())
         .merge(authority_routes())
         .merge(importing::routes())

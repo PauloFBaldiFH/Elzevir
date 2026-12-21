@@ -1133,6 +1133,11 @@ Show the number of accessible matches after all filters, before paging,
 and the current page out of the total. Keep the no-match message for
 empty results. Category selection remains exact.
 
+When a title, method, category or favorites filter is applied, offer
+**Clear filters** even on an empty result. Return to the first page of
+My reports with the last submitted order and page size. This navigation
+works without JavaScript and follows the editor's draft warning rules.
+
 **Leaving the editor.** With JavaScript, request the browser's native
 confirmation before leaving a page with local edits to the title, mode,
 blocks or SQL, including an inactive draft. Compare with the editor as

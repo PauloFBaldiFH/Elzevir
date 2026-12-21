@@ -92,11 +92,14 @@ pub(crate) async fn renewed(
     barcode: &str,
 ) -> Result<Answer, Response> {
     let barcode = barcode.trim().to_owned();
+    // Where it happened: the session's active branch, as on the record (item 15).
+    let desk = crate::active_branch::active(state, session).await;
     // The record's renewal, field for field (item 11): no limit override, no patron.
     let command = CirculationCommand::Renew(RenewRequest {
         barcode: barcode.clone(),
         override_limit: false,
         exception: None,
+        desk,
         at: now(state),
         by_patron: None,
     });
