@@ -96,6 +96,9 @@ pub enum NoticeAbout {
     /// A new issue of a subscription the patron asked to be told about
     /// (docs/specs/serials/history-and-alerts.md, item 26).
     SerialIssue(SerialIssueAbout),
+    /// The patron's enrolment ends on this day
+    /// (docs/specs/circulation/expiry-notices.md).
+    EnrolmentEnding(Date),
 }
 
 /// A notice waiting to go out, by e-mail or on paper.

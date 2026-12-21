@@ -765,6 +765,7 @@ impl Table {
                 "can_be_guarantee",
                 "noissueschargeguarantees",
                 "noissueschargeguarantorswithguarantees",
+                "enforce_expiry_notice",
             ],
             Self::Borrowers => BORROWER_COLUMNS,
             Self::Debarments => &["borrowernumber", "type", "expiration", "created"],

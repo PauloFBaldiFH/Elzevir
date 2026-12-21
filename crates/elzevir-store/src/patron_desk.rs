@@ -328,7 +328,8 @@ impl PatronDesk for ElzevirStore {
                 let mut statement = c.prepare_cached(
                     "SELECT c.id, c.name, c.enrolment_months, c.enrolment_until,
                             (SELECT count(*) FROM patrons p WHERE p.category_id = c.id),
-                            c.guarantee, c.may_guarantee, c.guarantees_limit, c.family_limit
+                            c.guarantee, c.may_guarantee, c.guarantees_limit, c.family_limit,
+                            c.tell_enrolment_end
                      FROM patron_categories c ORDER BY c.name, c.id",
                 )?;
                 let rows = statement.query_map([], |row| {
@@ -354,6 +355,7 @@ impl PatronDesk for ElzevirStore {
                             guarantees: row.get::<_, Option<i64>>(7)?.map(Money),
                             family: row.get::<_, Option<i64>>(8)?.map(Money),
                         },
+                        expiry_notice: row.get(9)?,
                     })
                 })?;
                 rows.collect::<rusqlite::Result<Vec<_>>>()

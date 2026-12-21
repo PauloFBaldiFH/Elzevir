@@ -158,7 +158,7 @@ id: DEV-0010
 area: reservas
 koha: Koha::Hold::add_cancellation_request, circ/returns.pl, C4::SIP::ILS::Transaction::Checkin::do_checkin
 scenarios: crates/elzevir-store/tests/hold_rules/cancellation_requests.rs
-decided_by: Proposed by the holds lane (repository parity rule); awaiting Paulo's confirmation
+decided_by: Paulo
 date: 2026-12-21
 ```
 
