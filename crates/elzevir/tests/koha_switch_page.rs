@@ -213,6 +213,19 @@ fn open_store(data: &Path) -> ElzevirStore {
     .unwrap()
 }
 
+/// A staff account with one permission besides the staff interface.
+fn account(store: &ElzevirStore, login: &str, permission: Permission) {
+    store
+        .submit(WriteCommand::Staff(StaffCommand::Create {
+            login: login.to_owned(),
+            password_hash: hash_password("synthetic-password").unwrap(),
+            permissions: with_split_out([Permission::StaffInterface, permission].into()),
+        }))
+        .unwrap()
+        .wait()
+        .unwrap();
+}
+
 fn recorded_entries(data: &Path) -> i64 {
     let connection = rusqlite::Connection::open(data.join("elzevir.db")).unwrap();
     connection
@@ -298,28 +311,8 @@ fn the_switch_lists_what_was_applied_stored_and_not_brought() {
         recorded.report.lines(Outcome::StoredWithoutEffect).count(),
         3
     );
-    store
-        .submit(WriteCommand::Staff(StaffCommand::Create {
-            login: "adm".to_owned(),
-            password_hash: hash_password("synthetic-password").unwrap(),
-            permissions: with_split_out(
-                [Permission::StaffInterface, Permission::Administration].into(),
-            ),
-        }))
-        .unwrap()
-        .wait()
-        .unwrap();
-    store
-        .submit(WriteCommand::Staff(StaffCommand::Create {
-            login: "cir".to_owned(),
-            password_hash: hash_password("synthetic-password").unwrap(),
-            permissions: with_split_out(
-                [Permission::StaffInterface, Permission::OperateDesk].into(),
-            ),
-        }))
-        .unwrap()
-        .wait()
-        .unwrap();
+    account(&store, "adm", Permission::Administration);
+    account(&store, "cir", Permission::OperateDesk);
     store.shutdown().unwrap();
 
     // A second switch on the same directory is refused and records nothing.
@@ -467,17 +460,7 @@ fn the_page_shows_the_lists(data: &Path) {
 fn without_a_switch_the_page_says_so() {
     let dir = tempfile::tempdir().unwrap();
     let store = open_store(dir.path());
-    store
-        .submit(WriteCommand::Staff(StaffCommand::Create {
-            login: "adm".to_owned(),
-            password_hash: hash_password("synthetic-password").unwrap(),
-            permissions: with_split_out(
-                [Permission::StaffInterface, Permission::Administration].into(),
-            ),
-        }))
-        .unwrap()
-        .wait()
-        .unwrap();
+    account(&store, "adm", Permission::Administration);
     assert!(store.latest_switch_report().unwrap().is_none());
     store.shutdown().unwrap();
     let (_server, address) = start(dir.path());

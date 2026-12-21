@@ -1,6 +1,4 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-#![expect(clippy::unwrap_used, reason = "a test fails on error")]
-
 use std::collections::BTreeSet;
 
 use super::*;

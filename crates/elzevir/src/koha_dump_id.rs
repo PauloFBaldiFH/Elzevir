@@ -63,8 +63,6 @@ impl<R: BufRead> BufRead for Identified<R> {
 
 #[cfg(test)]
 mod tests {
-    #![expect(clippy::unwrap_used, reason = "a test fails on error")]
-
     use super::*;
 
     #[test]

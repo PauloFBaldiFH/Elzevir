@@ -17,20 +17,6 @@ fn has(text: &str, wanted: &[&str]) {
     }
 }
 
-fn account(data: &Path, login: &str, permission: Permission) {
-    let store = open_store(data);
-    store
-        .submit(WriteCommand::Staff(StaffCommand::Create {
-            login: login.to_owned(),
-            password_hash: hash_password("synthetic-password").unwrap(),
-            permissions: with_split_out([Permission::StaffInterface, permission].into()),
-        }))
-        .unwrap()
-        .wait()
-        .unwrap();
-    store.shutdown().unwrap();
-}
-
 /// The fields of the acceptance form on `page`, as the browser would post them.
 fn form(page: &str) -> String {
     let field = |name: &str| after(page, &format!("name=\"{name}\" value=\""), '"').to_owned();
@@ -93,8 +79,10 @@ impl Library {
         let compressed = write("second.sql.gz", &gz.finish().unwrap());
         let data = dir.path().join("data");
         std::fs::create_dir(&data).unwrap();
-        account(&data, "adm", Permission::Administration);
-        account(&data, "cir", Permission::OperateDesk);
+        let store = open_store(&data);
+        account(&store, "adm", Permission::Administration);
+        account(&store, "cir", Permission::OperateDesk);
+        store.shutdown().unwrap();
         Self {
             _dir: dir,
             data,
@@ -160,7 +148,7 @@ fn the_switch_starts_with_the_report_about_its_copy_accepted() {
     store.shutdown().unwrap();
 
     // After the switch the page opens on what was done, with the report one link away.
-    let (_server, address) = start(&library.data);
+    let (server, address) = start(&library.data);
     let adm = sign_in(address, "adm");
     let page = request(address, "GET", "/equipe/admin/troca-koha", &adm, "");
     has(
@@ -182,7 +170,7 @@ fn the_switch_starts_with_the_report_about_its_copy_accepted() {
     assert!(!before.contains("<form method=\"post\" action=\"/equipe/admin/troca-koha"));
 
     // Nothing is made or accepted about a library that already switched.
-    drop(_server);
+    drop(server);
     let late = library.run("report-koha-switch", &[&library.first]);
     assert!(!late.status.success());
     has(&said(&late), &["already has a catalog"]);

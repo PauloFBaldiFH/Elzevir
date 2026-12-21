@@ -318,8 +318,6 @@ pub(crate) fn number(count: usize) -> u64 {
 
 #[cfg(test)]
 mod tests {
-    #![expect(clippy::unwrap_used, reason = "a test fails on error")]
-
     use std::collections::BTreeSet;
 
     use elzevir_app::koha_left_behind::Topic;
