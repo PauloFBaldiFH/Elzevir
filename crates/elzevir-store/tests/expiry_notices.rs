@@ -439,7 +439,7 @@ fn a_category_gives_the_preference_and_records_the_requirement() {
     );
 }
 
-/// Migration 237 rebuilds the notices, their texts and the preferences for the new kinds,
+/// Migration 233 rebuilds the notices, their texts and the preferences for the new kinds,
 /// and keeps what the library already had.
 #[test]
 fn the_migration_keeps_the_notices_the_texts_and_the_preferences() {

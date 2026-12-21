@@ -40,6 +40,15 @@ fn combination(mask: usize) -> Vec<&'static str> {
         .collect()
 }
 
+/// The schema version before the split.
+const BEFORE_THE_SPLIT: i64 = 231;
+
+/// Undoes what the migrations after the split added, since they run again after it: the
+/// enrolment notice (docs/specs/circulation/expiry-notices.md).
+const UNDO_LATER: &str = "ALTER TABLE notices DROP COLUMN expires;
+    ALTER TABLE patron_categories DROP COLUMN tell_enrolment_end;
+    ALTER TABLE circulation_settings DROP COLUMN membership_expiry_days_notice;";
+
 fn login(mask: usize) -> String {
     format!("split-{mask}")
 }
@@ -61,9 +70,6 @@ fn accounts(data: &Path) {
     }
     store.shutdown().unwrap();
     let connection = rusqlite::Connection::open(data.join("elzevir.db")).unwrap();
-    let version: i64 = connection
-        .query_row("PRAGMA user_version", [], |row| row.get(0))
-        .unwrap();
     for mask in 0..1 << BROAD.len() {
         for name in combination(mask) {
             connection
@@ -76,7 +82,9 @@ fn accounts(data: &Path) {
         }
     }
     connection
-        .execute_batch(&format!("PRAGMA user_version = {};", version - 1))
+        .execute_batch(&format!(
+            "{UNDO_LATER} PRAGMA user_version = {BEFORE_THE_SPLIT};"
+        ))
         .unwrap();
     drop(connection);
     open(data).shutdown().unwrap();

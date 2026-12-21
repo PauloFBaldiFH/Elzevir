@@ -1083,7 +1083,7 @@ const MIGRATIONS: &[&str] = &[
     "SELECT 1;",
     // 232: the split of the circulation and fines permissions (staff-profiles.md, item 43a).
     include_str!("circulation_permissions.sql"),
-    // 237: the notice that an enrolment is about to end (expiry-notices.md); its columns are
+    // 233: the notice that an enrolment is about to end (expiry-notices.md); its columns are
     // added by `circulation_settings::add_enrolment_columns` when missing.
     include_str!("enrolment_notice.sql"),
 ];

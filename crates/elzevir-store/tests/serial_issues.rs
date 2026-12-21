@@ -562,7 +562,7 @@ fn the_migration_keeps_the_issues_and_lets_subscription_editors_receive() {
          DROP TABLE import_catalog_cursors; DROP TABLE content_versions; DROP TABLE suggestion_costs;
          DROP TABLE serial_alerts; ALTER TABLE subscriptions DROP COLUMN offers_alerts; ALTER TABLE subscriptions DROP COLUMN manual_history;
          ALTER TABLE subscriptions DROP COLUMN staff_issue_count;
-         ALTER TABLE subscriptions DROP COLUMN opac_issue_count; PRAGMA user_version = 143;",
+         ALTER TABLE subscriptions DROP COLUMN opac_issue_count; ALTER TABLE notices DROP COLUMN expires; PRAGMA user_version = 143;",
     )
     .unwrap();
     drop(db);
