@@ -16,7 +16,7 @@ permissions:
 
 concurrency:
   # A new push to a pull request cancels its older run. Called from main.yml, each
-  # run gets a group of its own, so a merge never cancels the run of the one before.
+  # run gets a group of its own here; main.yml decides which merges wait for the newest.
   group: ci-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
   cancel-in-progress: true
 
@@ -129,6 +129,9 @@ jobs:
       - name: Check that the catalog's blocks are walked by keyboard in Chromium and Firefox
         working-directory: e2e
         run: npm run catalog-block-keys -- ../target/debug/elzevir chromium firefox
+      - name: Check that the relationships of a block are read and followed by keyboard in Chromium and Firefox
+        working-directory: e2e
+        run: npm run catalog-cords -- ../target/debug/elzevir chromium firefox
       - name: Check the item grid's batch values and refusals in text in Chromium and Firefox
         working-directory: e2e
         run: npm run item-grid-batch -- ../target/debug/elzevir chromium firefox

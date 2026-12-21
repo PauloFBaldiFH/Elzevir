@@ -128,11 +128,13 @@ fn a_found_cover_is_kept_and_a_search_is_remembered_by_its_values() {
                 instance: TALES,
                 fingerprint: tales.fingerprint(),
                 found: Some(found(4242)),
+                partial: false,
             },
             Searched {
                 instance: MANUAL,
                 fingerprint: manual.fingerprint(),
                 found: None,
+                partial: false,
             },
         ],
         now,
@@ -177,6 +179,7 @@ fn a_changed_value_lifts_the_block_and_a_cover_sent_meanwhile_wins() {
             instance: TALES,
             fingerprint: tales.fingerprint(),
             found: None,
+            partial: false,
         }],
         now,
     );
@@ -207,6 +210,7 @@ fn a_changed_value_lifts_the_block_and_a_cover_sent_meanwhile_wins() {
             instance: TALES,
             fingerprint: again.fingerprint(),
             found: Some(found(7)),
+            partial: false,
         }],
         at(1_800_000_100),
     );
@@ -224,6 +228,7 @@ fn a_changed_value_lifts_the_block_and_a_cover_sent_meanwhile_wins() {
                 instance: InstanceId(99),
                 fingerprint: again.fingerprint(),
                 found: Some(found(8)),
+                partial: false,
             }],
             now,
         ),
@@ -244,6 +249,7 @@ fn an_archive_cover_keeps_its_identifier_and_the_database_checks_it() {
         vec![Searched {
             instance: TALES,
             fingerprint: tales.fingerprint(),
+            partial: false,
             found: Some(FoundCover::Kept {
                 cover: Box::new(prepare(&png()).unwrap()),
                 source: CoverSource::InternetArchive {

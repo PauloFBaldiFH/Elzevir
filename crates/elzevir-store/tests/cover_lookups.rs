@@ -11,8 +11,8 @@ use elzevir_app::commands::{WriteCommand, WriteOutput};
 use elzevir_app::cover_lookup::{CoverCandidates, CoverLink, FoundCover, Looked};
 use elzevir_app::cover_sketch::CoverSketch;
 use elzevir_app::covers::{
-    CoverCommand, CoverError, CoverLibrary, CoverOutput, CoverRefusal, CoverSource, ShownCover,
-    prepare,
+    CoverCommand, CoverError, CoverLibrary, CoverOutput, CoverRefusal, CoverSource, CoverTally,
+    ShownCover, prepare,
 };
 use elzevir_app::staff::StaffId;
 use elzevir_domain::catalog::{IdentifierKind, InstanceId};
@@ -117,17 +117,20 @@ fn a_found_cover_is_kept_and_a_miss_is_remembered() {
                 instance: NOVEL,
                 isbn: "0306406152".to_owned(),
                 found: Some(found(1_162_784)),
+                partial: false,
             },
             Looked {
                 instance: ATLAS,
                 isbn: "8571647593".to_owned(),
                 found: None,
+                partial: false,
             },
             // An Instance removed while the run looked is skipped.
             Looked {
                 instance: InstanceId(99),
                 isbn: "8571647593".to_owned(),
                 found: None,
+                partial: false,
             },
         ],
         now,
@@ -173,6 +176,7 @@ fn a_cover_the_library_sent_meanwhile_wins_and_a_removed_one_never_returns() {
             }
             .to_owned(),
             found: Some(found(7)),
+            partial: false,
         }]
     };
     assert_eq!(keep(&store, results(ATLAS), at(1_800_000_100)), 0);
@@ -199,6 +203,7 @@ fn a_cover_the_library_sent_meanwhile_wins_and_a_removed_one_never_returns() {
             instance: NOVEL,
             isbn: "0306406152".to_owned(),
             found: None,
+            partial: false,
         }],
         at(1_900_000_000),
     );
@@ -215,6 +220,7 @@ fn a_cover_the_library_sent_meanwhile_wins_and_a_removed_one_never_returns() {
             instance: NOVEL,
             isbn: "9791090636071".to_owned(),
             found: None,
+            partial: false,
         }],
         at(1_900_000_000),
     );
@@ -239,6 +245,7 @@ fn looked(instance: InstanceId, isbn: &str, found: Option<FoundCover>) -> Vec<Lo
         instance,
         isbn: isbn.to_owned(),
         found,
+        partial: false,
     }]
 }
 
@@ -377,4 +384,68 @@ fn removing_an_outside_address_blocks_its_isbn() {
         )
         .is_err()
     );
+}
+
+#[test]
+fn a_partial_miss_keeps_the_address_and_is_asked_again_the_next_day() {
+    let (_dir, store, _db) = institution();
+    let start = 1_800_000_000;
+    let link = Some(FoundCover::Link(google()));
+    keep(&store, looked(ATLAS, "8571647593", link), at(start));
+    // Edge case 31: a month later Google does not answer, and Amazon has nothing.
+    let mut miss = looked(ATLAS, "8571647593", None);
+    miss[0].partial = true;
+    let month = start + 30 * 86_400;
+    keep(&store, miss, at(month));
+    assert_eq!(store.link(ATLAS).unwrap(), Some(google()));
+    let atlas = store.candidates(Some(NOVEL), 1).unwrap().remove(0);
+    assert_eq!(atlas.due(at(month + 3_600)), None);
+    assert!(atlas.due(at(month + 86_400)).is_some());
+    // When every source answers and none has it, the address goes (item 27).
+    keep(
+        &store,
+        looked(ATLAS, "8571647593", None),
+        at(month + 86_400),
+    );
+    assert_eq!(store.link(ATLAS).unwrap(), None);
+}
+
+#[test]
+fn covers_are_counted_by_the_source_shown() {
+    let (_dir, store, _db) = institution();
+    let when = at(1_800_000_000);
+    assert_eq!(
+        store.tally().unwrap(),
+        CoverTally {
+            without: 3,
+            ..CoverTally::default()
+        }
+    );
+    keep(&store, looked(NOVEL, "0306406152", Some(found(7))), when);
+    let amazon = CoverLink::amazon("8571647593").unwrap();
+    let link = Some(FoundCover::Link(amazon));
+    keep(&store, looked(ATLAS, "8571647593", link), when);
+    let counted = CoverTally {
+        open_library: 1,
+        amazon: 1,
+        without: 1,
+        ..CoverTally::default()
+    };
+    assert_eq!(store.tally().unwrap(), counted);
+    // A cover the library sends shows before the address, so the Instance counts as local.
+    let own = CoverCommand::Add {
+        instance: ATLAS,
+        cover: Box::new(prepare(&png()).unwrap()),
+        source: CoverSource::Local,
+        first: true,
+        author: Some(StaffId(1)),
+        at: when,
+    };
+    store.change(StaffId(1), own).unwrap();
+    let counted = CoverTally {
+        local: 1,
+        amazon: 0,
+        ..counted
+    };
+    assert_eq!(store.tally().unwrap(), counted);
 }

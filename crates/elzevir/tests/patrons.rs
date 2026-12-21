@@ -34,6 +34,7 @@ use store_access::{open, submit};
 mod circulation_reports;
 #[path = "../../elzevir-web/tests/contract/mod.rs"]
 mod contract;
+mod cords;
 mod entity_history;
 mod entries;
 mod item_history;
@@ -104,7 +105,7 @@ fn library(data: &Path) -> i64 {
     let store = open(data);
     for (login, permission) in [
         ("cir", Permission::OperateDesk),
-        ("lei", Permission::Patrons),
+        ("lei", Permission::EditPatrons),
         ("cat", Permission::Cataloguing),
     ] {
         submit(
