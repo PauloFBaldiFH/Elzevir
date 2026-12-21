@@ -53,6 +53,7 @@ fn recipe() -> Recipe {
         columns: vec![2],
         member: 1,
         key: vec![1],
+        orphans: None,
     }]);
     Recipe {
         recipe: Format::ElzevirImport,

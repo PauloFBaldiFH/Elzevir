@@ -15,7 +15,7 @@ pub use crate::import::recipe::link_values::{
 };
 use crate::import::recipe::link_values::{check_part, parts};
 use crate::import::recipe::links::{LinkMapping, LinkShape};
-use crate::import::recipe::{Column, Recipe};
+use crate::import::recipe::{Column, ForeignKey, Recipe};
 
 /// The first refused link row of a mapping.
 #[derive(Serialize, Debug, Clone, Copy, PartialEq, Eq)]
@@ -26,6 +26,16 @@ pub struct RefusedLink {
     pub row: u64,
     /// Why it is refused.
     pub reason: LinkRefusal,
+}
+
+/// A link row left out because its reference reaches no row and the
+/// recipe confirms such rows are left out (ADR 0022).
+#[derive(Serialize, Debug, Clone, Copy, PartialEq, Eq)]
+pub struct LeftOutLink {
+    /// 1-based member the row belongs to.
+    pub member: usize,
+    /// Logical row of that member, counting the header as 1.
+    pub row: u64,
 }
 
 /// Counts for one link mapping.
@@ -41,9 +51,29 @@ pub struct LinkCount {
     pub refused: u64,
     /// The first refused link row, in the order the titles' links are read.
     pub first_refused: Option<RefusedLink>,
+    /// Link rows left out for a confirmed orphan reference.
+    #[serde(skip_serializing_if = "is_zero")]
+    pub left_out: u64,
+    /// The first of them, in the same order.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub first_left_out: Option<LeftOutLink>,
+}
+
+#[expect(
+    clippy::trivially_copy_pass_by_ref,
+    reason = "serde's skip_serializing_if passes a reference"
+)]
+fn is_zero(value: &u64) -> bool {
+    *value == 0
 }
 
 impl LinkCount {
+    fn leave_out(&mut self, member: usize, row: u64) {
+        self.left_out += 1;
+        self.first_left_out
+            .get_or_insert(LeftOutLink { member, row });
+    }
+
     fn refuse(&mut self, member: usize, row: u64, reason: LinkRefusal) {
         self.refused += 1;
         self.first_refused.get_or_insert(RefusedLink {
@@ -98,6 +128,10 @@ pub(super) struct Plan<'r> {
     to_authority: &'r [usize],
     /// N:N: columns of the junction that refer to the subject.
     to_subject: &'r [usize],
+    /// The reference to the authority member leaves orphans out.
+    authority_leave_out: bool,
+    /// N:N: the junction's reference to the subject leaves orphans out.
+    subject_leave_out: bool,
     authority_key: &'r [usize],
     count: LinkCount,
     authorities: HashMap<Tuple, (u64, Check)>,
@@ -123,8 +157,10 @@ pub(super) fn plans(recipe: &Recipe) -> Vec<Plan<'_>> {
                 subject,
                 subject_key: primary_key(recipe, subject),
                 from,
-                to_authority: reference(recipe, from, link.member),
-                to_subject: reference(recipe, from, subject),
+                to_authority: columns(reference(recipe, from, link.member)),
+                to_subject: columns(reference(recipe, from, subject)),
+                authority_leave_out: leaves_out(reference(recipe, from, link.member)),
+                subject_leave_out: leaves_out(reference(recipe, from, subject)),
                 authority_key: primary_key(recipe, link.member),
                 count: LinkCount {
                     index: offset + 1,
@@ -132,6 +168,8 @@ pub(super) fn plans(recipe: &Recipe) -> Vec<Plan<'_>> {
                     blank: 0,
                     refused: 0,
                     first_refused: None,
+                    left_out: 0,
+                    first_left_out: None,
                 },
                 authorities: HashMap::new(),
                 pending: Vec::new(),
@@ -148,12 +186,12 @@ fn primary_key(recipe: &Recipe, number: usize) -> &[usize] {
         .unwrap_or_default()
 }
 
-/// Columns of `from`'s single foreign key to `to`'s primary key; none when
-/// the shape does not use one.
-fn reference(recipe: &Recipe, from: usize, to: usize) -> &[usize] {
+/// `from`'s single foreign key to `to`'s primary key; none when the shape
+/// does not use one.
+fn reference(recipe: &Recipe, from: usize, to: usize) -> Option<&ForeignKey> {
     let primary = primary_key(recipe, to);
     if from == to || primary.is_empty() {
-        return &[];
+        return None;
     }
     from.checked_sub(1)
         .and_then(|index| recipe.source.members.get(index))
@@ -164,7 +202,14 @@ fn reference(recipe: &Recipe, from: usize, to: usize) -> &[usize] {
                 .flatten()
                 .find(|reference| reference.member == to && reference.key == primary)
         })
-        .map_or(&[], |reference| reference.columns.as_slice())
+}
+
+fn columns(reference: Option<&ForeignKey>) -> &[usize] {
+    reference.map_or(&[], |reference| reference.columns.as_slice())
+}
+
+fn leaves_out(reference: Option<&ForeignKey>) -> bool {
+    reference.is_some_and(ForeignKey::leaves_out_orphans)
 }
 
 /// A key tuple of these positions, or `None` when it is blank or there are
@@ -248,13 +293,19 @@ impl Plan<'_> {
             let missing_subject = pending
                 .subject
                 .is_some_and(|subject| !subjects.is_some_and(|seen| seen.contains(&subject)));
-            let Some(&(authority_row, authority)) = self
-                .authorities
-                .get(&pending.authority)
-                .filter(|_| !missing_subject)
-            else {
-                self.count
-                    .refuse(self.from, pending.row, LinkRefusal::DanglingReference);
+            let found = self.authorities.get(&pending.authority);
+            let Some(&(authority_row, authority)) = found.filter(|_| !missing_subject) else {
+                let leave_out = if missing_subject {
+                    self.subject_leave_out
+                } else {
+                    self.authority_leave_out
+                };
+                if leave_out {
+                    self.count.leave_out(self.from, pending.row);
+                } else {
+                    self.count
+                        .refuse(self.from, pending.row, LinkRefusal::DanglingReference);
+                }
                 continue;
             };
             if let Check::Refused(reason) = pending.local {

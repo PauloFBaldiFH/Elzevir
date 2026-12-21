@@ -5,3 +5,12 @@
 - Branch: `main`
 - Latest synced commit: `0d5b25d`
 - Contents: MARC fixtures, FOLIO/Evergreen/Koha/Biblivre/OpenBiblio/PMB/SLiMS samples, SQL dumps, `.backup`/`.bkp` files, and large release assets (`.zst` + `.sha256`).
+
+## Workspace tests
+
+From the Elzevir root run `bash tools/import-test-fixtures.sh` once before
+Clippy, workspace tests or import browser tests. This populates the ignored
+`samples-import-tool/` directory from a pinned public revision. It requires
+Bash, Git with partial clone support and tar. On Windows use Git Bash.
+The script checks the original sample tree and refuses to replace existing
+files. Run it only in a checkout without that directory.

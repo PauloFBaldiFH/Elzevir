@@ -1040,6 +1040,7 @@ const MIGRATIONS: &[&str] = &[
     "CREATE TABLE IF NOT EXISTS report_favorites (
          report_id INTEGER PRIMARY KEY REFERENCES report_definitions(id) ON DELETE CASCADE
      ) STRICT;",
+    include_str!("circulation_settings.sql"),
 ];
 
 /// The migration that creates `match_keys`.
