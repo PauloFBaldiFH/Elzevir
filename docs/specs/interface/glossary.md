@@ -1,6 +1,6 @@
 # Interface glossary
 
-> Status: v1, item `W1-5c` of the [evolution roadmap](../../architecture/03-reconstruction-strategy.md#evolution-roadmap-v75-audit), pull request 1 (component CMP-9). Based on the vocabulary decisions of the v7.5 audit (Pass 2, document 51, and Pass 3, document 40, section 7, decision E7) and on decision D4 (Patrons, Serials, Acquisitions, Staff).
+> Status: v2, item `W1-5c` of the [evolution roadmap](../../architecture/03-reconstruction-strategy.md#evolution-roadmap-v75-audit), pull requests 1 and 1b (component CMP-9). Based on the vocabulary decisions of the v7.5 audit (Pass 2, document 51, and Pass 3, document 40, section 7, decision E7) and on decision D4 (Patrons, Serials, Acquisitions, Staff).
 
 The interface says one name for each concept, in each language. The glossary is data, `data/elzevir/glossary.json`, and `cargo xtask check-terms` keeps the interface text to it.
 
@@ -31,6 +31,8 @@ The interface says one name for each concept, in each language. The glossary is 
 17. **Circulation policy** ("política de circulação"). Koha's "item type" appears only where the text speaks of Koha data (the import of a Koha export, the report of a switch from Koha). A label part that prints the material type says "Material type".
 18. **Catalog** in English is spelled catalog, cataloging, cataloged: the dominant form of the interface. The `[printing] cataloguer` key of `elzevir.toml` keeps its name.
 
+19. **Delete, remove, discard** ("apagar", "retirar", "descartar"). To delete is to make the data stop existing (a saved search, a staff profile, a cover, a portal page, an import batch); to remove is to take something out of a list, a selection or an unsaved form while it goes on existing (an entry of a label batch, a filter, a block of a page, a reason from a list of reasons); to discard is to leave what was typed and not saved. English already says delete, remove and discard; the texts where "remove" made data stop existing now say "delete" (a cover, a portal page, a profile, a note on the board, a backup plan of the panel). Portuguese no longer says "excluir" or "remover": "excluir" stays only where it means to leave out (a search exclusion, a record left out of an import).
+
 ## Out of scope of this version
 
-19. The verbs (delete, remove, discard; save, apply) and the remaining nouns of Pass 2, document 51 (library card and its printed support, Instance and "edição", the loan noun and the checkout verb in English) join in later pull requests of `W1-5c`, each with its corrections, so that every word the glossary lists is enforced from the pull request that lists it.
+20. The verbs save and apply, and the remaining nouns of Pass 2, document 51 (library card and its printed support, Instance and "edição", the loan noun and the checkout verb in English) join in later pull requests of `W1-5c`, each with its corrections, so that every word the glossary lists is enforced from the pull request that lists it.

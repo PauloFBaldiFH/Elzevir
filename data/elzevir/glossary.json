@@ -311,6 +311,67 @@
       "en": "History",
       "pt-BR": "Histórico",
       "definition": "What was done to a record and by whom, read from the audit trail; the holdings of a subscription are its holdings summary."
+    },
+    {
+      "concept": "delete",
+      "en": "delete",
+      "pt-BR": "apagar",
+      "definition": "The data stops existing (a saved search, a profile, a cover, an authority no Work names).",
+      "avoid": {
+        "pt-BR": [
+          "excluir",
+          "exclua",
+          "excluí",
+          "excluiu",
+          "excluído",
+          "excluída",
+          "excluídos",
+          "excluídas",
+          "exclusão",
+          "exclusões"
+        ]
+      },
+      "except": {
+        "pt-BR": {
+          "guided-privacy": "excluir means to leave out here (a search exclusion, a record left out of an import), not to delete",
+          "guided-operator": "excluir means to leave out here (a search exclusion, a record left out of an import), not to delete",
+          "import-recipe-help": "excluir means to leave out here (a search exclusion, a record left out of an import), not to delete",
+          "import-summary": "excluir means to leave out here (a search exclusion, a record left out of an import), not to delete",
+          "import-excluded": "excluir means to leave out here (a search exclusion, a record left out of an import), not to delete",
+          "import-exclude": "excluir means to leave out here (a search exclusion, a record left out of an import), not to delete"
+        }
+      }
+    },
+    {
+      "concept": "remove",
+      "en": "remove",
+      "pt-BR": "retirar",
+      "definition": "Something leaves a list, a selection or a form and goes on existing (an entry of a batch, a filter, a block of a page before saving).",
+      "avoid": {
+        "pt-BR": [
+          "remover",
+          "remova",
+          "removam",
+          "remove",
+          "removem",
+          "removeu",
+          "removido",
+          "removida",
+          "removidos",
+          "removidas",
+          "removendo",
+          "remoção",
+          "remoções",
+          "remova-as",
+          "remova-o"
+        ]
+      }
+    },
+    {
+      "concept": "discard",
+      "en": "discard",
+      "pt-BR": "descartar",
+      "definition": "Leave what was typed and not saved; nothing stored changes."
     }
   ]
 }

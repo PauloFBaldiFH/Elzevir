@@ -244,7 +244,7 @@ fn removal_notices(days: i64) -> Vec<String> {
     (days - 1..=days + 1)
         .map(|day| {
             let date = today.checked_add(jiff::Span::new().days(day)).unwrap();
-            format!("Removed on {date} if nobody works on it before then")
+            format!("Deleted on {date} if nobody works on it before then")
         })
         .collect()
 }
@@ -631,7 +631,7 @@ fn staff_import_reviews_private_revisions_and_commits_with_the_session_actor() {
     for _ in 0..2 {
         let page = get(result, &ana);
         assert_status(&page, 200);
-        assert!(page.contains("saved edits were removed"));
+        assert!(page.contains("saved edits were deleted"));
     }
     assert_status(&get(result, &bia), 404);
     let download = get(&format!("{result}?download=true"), &ana);
