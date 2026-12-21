@@ -1065,7 +1065,7 @@ fn a_new_page_is_a_draft_until_published() {
     assert!(list.contains("status-draft\">Draft<"), "{list}");
     let form = request(address, "GET", "/equipe/conteudo/1", editor, "");
     assert!(
-        form.contains("Readers do not see this page until it is published."),
+        form.contains("Patrons do not see this page until it is published."),
         "{form}"
     );
     assert!(form.contains("name=\"action\" value=\"publish\""), "{form}");
@@ -1089,7 +1089,7 @@ fn a_new_page_is_a_draft_until_published() {
     assert!(read("/").contains("href=\"/page/clube-de-leitura\">Clube de leitura<"));
     let form = request(address, "GET", "/equipe/conteudo/1", editor, "");
     assert!(
-        form.contains("Readers find this page at /page/clube-de-leitura.")
+        form.contains("Patrons find this page at /page/clube-de-leitura.")
             && form.contains("It is listed under the board of the home page."),
         "{form}"
     );
@@ -1372,7 +1372,7 @@ fn the_pages_tab_says_where_each_page_is_linked_and_who_changed_it() {
     let preview = request(address, "GET", "/equipe/conteudo/2/ver", editor, "");
     assert_status(&preview, 200);
     assert!(
-        preview.contains("Preview: readers do not see this page until it is published."),
+        preview.contains("Preview: patrons do not see this page until it is published."),
         "{preview}"
     );
     assert!(preview.contains("14 dias."), "{preview}");
@@ -1747,11 +1747,11 @@ fn a_hero_opens_the_page_and_its_buttons_lead_where_readers_may_go() {
     // The editor marks the draft page's button; publishing the page brings it back.
     let form = request(address, "GET", "/equipe/conteudo/3", editor, "");
     assert!(
-        form.contains("Destination unavailable: readers do not see this page now"),
+        form.contains("Destination unavailable: patrons do not see this page now"),
         "{form}"
     );
     assert!(
-        form.contains("Inscrições (not shown to readers now)"),
+        form.contains("Inscrições (not shown to patrons now)"),
         "{form}"
     );
     assert!(
@@ -2437,7 +2437,7 @@ fn columns_hold_a_text_and_an_image_side_by_side() {
     assert_status(&undescribed, 422);
     assert!(
         undescribed.contains(
-            "Block 1, Columns, cell 2: Describe the image for readers who cannot see it."
+            "Block 1, Columns, cell 2: Describe the image for patrons who cannot see it."
         ),
         "{undescribed}"
     );

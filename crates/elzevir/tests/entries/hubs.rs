@@ -105,7 +105,7 @@ fn a_hub_page_follows_the_operators_permissions() {
         main.contains("<h1>Circulation</h1>")
             && main.contains(r#"<h2 id="hub-section-1">Do now</h2>"#)
             && main
-                .contains(r#"<a href="/equipe/circulacao/devolucao">Checkin</a> <kbd>Alt+D</kbd>"#)
+                .contains(r#"<a href="/equipe/circulacao/devolucao">Return</a> <kbd>Alt+D</kbd>"#)
             && main
                 .contains(r#"<a href="/equipe/circulacao/renovacao">Renewal</a> <kbd>Alt+R</kbd>"#),
         "{main}"
