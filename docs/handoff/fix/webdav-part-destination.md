@@ -4,3 +4,4 @@ Next: Reproduce on loopback, cover changing capacity, implement and validate.
 Decisions: Reuse existing local errors. No automatic retry, file reuse or directory sweeps.
 Dead ends: Final publication checks alone cannot stop redundant network requests.
 How to check: python3 e2e/webdav-upload-restart.py target/debug/elzevir and cargo test -p elzevir --bin elzevir object_storage.
+97c9732d1 started handoff. The loopback fixture observed the third GET after directory replacement. Next implement destination and remaining-space checks.

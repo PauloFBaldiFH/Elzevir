@@ -402,6 +402,36 @@ mod tests {
         assert_eq!(invalid.unwrap_err(), super::super::CORRUPT);
     }
 
+    #[tokio::test]
+    async fn multipart_space_tracks_only_unwritten_bytes_and_the_publication_copy() {
+        use super::super::{FOLDER_FULL, MISSING, PART};
+        let op = Operator::new(opendal::services::Memory::default()).unwrap();
+        let digest = super::super::hash(b"fixture");
+        let size = PART + 1;
+        op.write(&format!("{digest}.parts-v1"), size.to_string())
+            .await
+            .unwrap();
+        op.write(
+            &format!("{digest}.v1.0"),
+            vec![0; usize::try_from(PART).unwrap()],
+        )
+        .await
+        .unwrap();
+        // The last part is absent. Only insufficient space should prevent its GET.
+        let reserve = if cfg!(windows) { size } else { 0 };
+        for (free, expected) in [
+            (Some(reserve), FOLDER_FULL),
+            (Some(reserve + 1), MISSING),
+            (None, MISSING),
+        ] {
+            let mut output = tempfile::tempfile().unwrap();
+            let mut space = [Some(size + reserve), free].into_iter();
+            let result = parts::download(&op, &digest, &mut output, || space.next().unwrap()).await;
+            assert_eq!(result.unwrap_err(), expected);
+            assert_eq!(output.metadata().unwrap().len(), PART);
+        }
+    }
+
     #[test]
     fn publication_needs_room_for_one_more_copy_only_when_space_is_known() {
         let dir = tempfile::tempdir().unwrap();
