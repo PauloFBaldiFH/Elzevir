@@ -9,6 +9,7 @@ use elzevir_domain::situation::{CheckoutLine, SituationLine};
 use elzevir_domain::suspension::{RestrictionKind, SuspensionEnd};
 use elzevir_web_templates::{I18n, RestrictionRow, SituationAction, SituationRow};
 
+use elzevir_app::restrictions::{HeldRestriction, RestrictionCause, StaffRestriction};
 use elzevir_app::staff::Permission;
 
 use crate::AppState;
@@ -27,24 +28,53 @@ pub(crate) struct Allowed {
     pub(crate) lift: bool,
 }
 
-/// The patron's restrictions as shown: a suspension with its end, or the restriction of
-/// the overdue notices.
-pub(crate) fn restriction_rows(
-    t: &I18n,
-    restrictions: &[(RestrictionKind, SuspensionEnd)],
-) -> Vec<RestrictionRow> {
+/// The patron's restrictions as shown: a suspension with its end, the restriction of the
+/// overdue notices, or one the staff placed, with its type, reason, author and day.
+pub(crate) fn restriction_rows(t: &I18n, restrictions: &[HeldRestriction]) -> Vec<RestrictionRow> {
     restrictions
         .iter()
-        .map(|(kind, end)| RestrictionRow {
-            kind: kind.as_str(),
-            text: match kind {
-                RestrictionKind::Suspension => {
-                    suspension_text(t, *end, "patron-suspended", "patron-suspended-lifted")
-                }
-                RestrictionKind::Overdues => t.get("patron-restricted-overdues"),
+        .map(|held| match &held.cause {
+            RestrictionCause::Rule(kind) => RestrictionRow {
+                kind: Some(kind.as_str()),
+                text: match kind {
+                    RestrictionKind::Suspension => {
+                        suspension_text(t, held.end, "patron-suspended", "patron-suspended-lifted")
+                    }
+                    RestrictionKind::Overdues => t.get("patron-restricted-overdues"),
+                },
+            },
+            RestrictionCause::Staff(placed) => RestrictionRow {
+                kind: None,
+                text: staff_restriction_text(t, placed, held.end),
             },
         })
         .collect()
+}
+
+/// A restriction the staff placed, in one paragraph: until when, its type, why, and who
+/// placed it and when, each only when the restriction has it.
+fn staff_restriction_text(t: &I18n, placed: &StaffRestriction, end: SuspensionEnd) -> String {
+    let day = crate::patrons::shown(t, placed.placed_on);
+    let mut said = vec![suspension_text(
+        t,
+        end,
+        "patron-restricted-staff",
+        "patron-restricted-staff-lifted",
+    )];
+    if let Some(name) = &placed.type_name {
+        said.push(t.get_with("patron-restricted-type", "type", name));
+    }
+    if let Some(reason) = &placed.reason {
+        said.push(t.get_with("patron-restricted-reason", "reason", reason));
+    }
+    said.push(match &placed.placed_by {
+        Some(login) => t.get_texts(
+            "patron-restricted-placed-by",
+            &[("login", login), ("date", &day)],
+        ),
+        None => t.get_with("patron-restricted-placed", "date", &day),
+    });
+    said.join(" ")
 }
 
 /// The hold check's refusal of the patron, worded with its source and next step.
@@ -195,7 +225,7 @@ pub(crate) async fn shown(
     state: &AppState,
     session: &ActiveSession,
     lines: &[SituationLine],
-    restrictions: &[(RestrictionKind, SuspensionEnd)],
+    restrictions: &[HeldRestriction],
 ) -> Vec<SituationRow> {
     let t = &state.inner.i18n;
     let names_a_rule = lines.iter().any(|line| {

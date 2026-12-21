@@ -148,6 +148,9 @@ impl<'a> Words<'a> {
                     Vec::new(),
                 )
             }
+            What::Restricted { until, reason } => {
+                (restricted_text(t, said(&[]), until, &reason), Vec::new())
+            }
             What::Status { status, from, to } => {
                 let label = |number| crate::item_status::label(t, &self.statuses, status, number);
                 (
@@ -301,6 +304,26 @@ fn patron_part_label(part: PatronPart) -> &'static str {
         PatronPart::ReadingHistory => "patron-reading-history",
         PatronPart::AdditionalFields => "trail-additional-fields",
     }
+}
+
+/// The line of a restriction the staff placed or lifted, `said`: until when it holds, and why
+/// (suspension.md, item 20).
+fn restricted_text(
+    t: &I18n,
+    mut said: String,
+    until: Option<jiff::civil::Date>,
+    reason: &str,
+) -> String {
+    if let Some(until) = until {
+        let day = crate::patrons::shown(t, until);
+        said.push(' ');
+        said.push_str(&t.get_with("trail-restricted-until", "date", &day));
+    }
+    if !reason.is_empty() {
+        said.push(' ');
+        said.push_str(&t.get_with("choice-reason-said", "reason", reason));
+    }
+    said
 }
 
 /// The words a line that went through a desk exception ends with (desk-exceptions.md,

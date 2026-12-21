@@ -464,7 +464,7 @@ type RecordRead = (
     elzevir_app::patrons::Patron,
     Vec<elzevir_app::loans::PatronLoan>,
     (
-        Vec<(elzevir_domain::suspension::RestrictionKind, SuspensionEnd)>,
+        Vec<elzevir_app::restrictions::HeldRestriction>,
         Vec<elzevir_domain::situation::SituationLine>,
     ),
     (

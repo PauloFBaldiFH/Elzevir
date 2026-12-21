@@ -149,6 +149,7 @@ pub mod record_lists;
 pub mod registries;
 pub mod reports;
 pub mod repository;
+pub mod restrictions;
 pub mod routing_lists;
 pub mod saved_searches;
 pub mod search;

@@ -113,6 +113,9 @@ pub enum CirculationCommand {
         /// Which restriction.
         kind: RestrictionKind,
     },
+    /// The restrictions the staff place by their own decision, and their types
+    /// (docs/specs/circulation/suspension.md, items 14 to 21).
+    StaffRestriction(crate::restrictions::StaffRestrictionCommand),
     /// Sets the library's text of a notice, or goes back to the built-in one
     /// (docs/specs/circulation/notices.md).
     SetNoticeText {
@@ -234,6 +237,7 @@ impl CirculationCommand {
             Self::SetShortNoticeText { .. } => "circ.set_short_notice_text",
             Self::ReadTelegram { .. } => "circ.read_telegram",
             Self::LiftRestriction { .. } => "circ.lift_restriction",
+            Self::StaffRestriction(command) => command.kind(),
             Self::QueueOverdueNotices { .. } => "circ.queue_overdue_notices",
             Self::SetDueNotices { .. } => "circ.set_due_notices",
             Self::QueueDueNotices { .. } => "circ.queue_due_notices",
@@ -393,6 +397,10 @@ pub enum CirculationOutput {
     WaitingHoldCollected(crate::waiting_holds::WaitingHoldCollected),
     /// A cancellation reason was added, renamed or removed.
     CancellationReasonChanged,
+    /// The staff restricted a patron.
+    Restricted(crate::restrictions::RestrictionId),
+    /// A restriction type was added, renamed or removed.
+    RestrictionTypeChanged,
     /// An Item was set aside for a hold.
     HoldSetAside(SetAside),
     /// How many waiting holds were cancelled for being past their last day.
@@ -537,6 +545,9 @@ pub enum CirculationRefusal {
     /// The patron has no restriction of that kind.
     #[error("the patron has no such restriction")]
     NoRestriction,
+    /// A restriction by the staff, its lifting or a restriction type was refused.
+    #[error(transparent)]
+    Restriction(#[from] crate::restrictions::RestrictionRefusal),
     /// An Item's status or a status name was refused.
     #[error(transparent)]
     ItemStatus(#[from] crate::item_status::ItemStatusRefusal),
@@ -595,6 +606,7 @@ impl CirculationRefusal {
             Self::DueNotices(DueNoticesError::Days) => "due-notices-error-days",
             Self::DueNotices(DueNoticesError::Digest) => "due-notices-error-digest",
             Self::NoRestriction => "restriction-error-none",
+            Self::Restriction(refusal) => refusal.message_key(),
             Self::ItemStatus(refusal) => refusal.message_key(),
         }
     }

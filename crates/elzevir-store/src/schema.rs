@@ -1094,6 +1094,8 @@ const MIGRATIONS: &[&str] = &[
     "",
     // 237: the words staff find a patron by (patrons.md, item 47).
     include_str!("patron_names.sql"),
+    // 238: restrictions placed by the staff (suspension.md, items 14 to 21).
+    include_str!("manual_restrictions.sql"),
 ];
 
 /// The migration that creates `match_keys`.

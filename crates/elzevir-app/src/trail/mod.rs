@@ -10,6 +10,7 @@ use crate::catalog::CatalogReadError;
 use crate::circulation_rules::CirculationCommand;
 use crate::commands::WriteCommand;
 use crate::patrons::{PatronCommand, PatronFields, ReadingHistory};
+use crate::restrictions::StaffRestrictionCommand;
 
 mod records;
 
@@ -235,6 +236,14 @@ pub enum What {
         /// How much.
         amount: elzevir_domain::catalog::Money,
     },
+    /// The staff restricted the patron, or lifted a restriction they had placed
+    /// (docs/specs/circulation/suspension.md, item 20).
+    Restricted {
+        /// Until when; `None` until lifted. `None` too when it was lifted.
+        until: Option<jiff::civil::Date>,
+        /// Why; empty once the patron is anonymized.
+        reason: String,
+    },
     /// A status of an Item changed, from one number to another (0 is none).
     Status {
         /// Which status.
@@ -428,6 +437,18 @@ fn circulation_line(entry: &TrailEntry, circulation: &CirculationCommand) -> Wha
             kind: payment.kind,
             amount: payment.amount,
         },
+        CirculationCommand::StaffRestriction(StaffRestrictionCommand::Place(asked)) => {
+            What::Restricted {
+                until: asked.until,
+                reason: asked.reason.clone(),
+            }
+        }
+        CirculationCommand::StaffRestriction(StaffRestrictionCommand::Lift(lift)) => {
+            What::Restricted {
+                until: None,
+                reason: lift.reason.clone(),
+            }
+        }
         CirculationCommand::SetItemStatus(change) => What::Status {
             status: change.kind,
             from: change.from,

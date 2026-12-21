@@ -18,10 +18,24 @@
 12. **Lift a suspension.** With circulation permission, each effective suspension appears in the patron record with a "Lift" button (`circ.lift_restriction` command, Koha: `DelUniqueDebarment`). Lifting a suspension the patron does not have is rejected.
 13. **Closed days and accumulation are institution choices** (evolution roadmap item `W1-8d`). `SuspensionsCalendar` (item 6) and `CumulativeRestrictionPeriods` (item 5) are choices of the group "Closed days" under Administration ([policy choices](../operations/policy-choices.md), item 25): `circulation.closed_days.suspensions_calendar` (`noSuspensionsWhenClosed` or `ignoreCalendar`) and `circulation.closed_days.cumulative_restriction_periods` (yes or no), each with Koha's default. They block patrons, so a change needs its reason. The days late follow `circulation.closed_days.fines_calendar` ([overdue fines](fines.md), item 12), as in Koha. The same resolved values decide the suspension at the desk and over SIP2.
 
+### Restrictions placed by the staff
+
+Evolution roadmap item `W2-11`. The suspensions above come from a rule; these come from a decision of a person.
+
+14. **Types.** The library keeps a register of restriction types ("Damage to the collection", "Conduct"), each a name of 1 to 100 characters, unique whatever the case (`circ.change_restriction_type`). Elzevir ships none. A type taken out of the register, or renamed, leaves the restrictions already placed with the name they had.
+15. **Placing.** With the permission to manage restrictions, `circ.restrict` restricts a patron with a **reason** for the staff (1 to 500 characters), and, if the staff want, a type, the day it ends, and a text for the patron (up to 500 characters). Without an end it holds until lifted. The account and the moment are kept. An end that is today or before is refused, since it would stop nothing (item 8); an unknown or anonymized patron and an unknown type are refused.
+16. **What it stops.** The same as a suspension: checkouts and holds, and renewals as `RestrictionBlockRenewing` says (Koha: `is_debarred` looks at every restriction together, whatever its type). It holds through the day before it ends (item 8). With several, the latest end applies, and one without an end takes precedence (item 10). The desk, the OPAC, the API and SIP2 read the same restrictions.
+17. **Who reads what.** On the record the staff read the type, the reason, who placed it and when. The patron reads until when and the text written for them, on their account and in the API (`kind` `staff`, `message`), and never the reason.
+18. **Lifting.** `circ.lift_manual_restriction` lifts one restriction, named by its number, with a reason of its own. A patron may have several, and each is lifted alone; the "Lift" of item 12 concerns only the ones the rules made. Lifting one that is not there, or that is another patron's, is refused.
+19. **Merging.** The restrictions the staff placed on both records all stay on the one kept, with their entries in the History.
+20. **History.** Placing and lifting show in the patron's History with the account, the moment and the reason.
+21. **Anonymizing.** The reason, the text for the patron and the reason for lifting leave the restriction and `audit_log` ([LGPD](lgpd.md), item 5). The restriction itself stays with the anonymized record, as every suspension does.
+
 ## 2. Origin in Koha
 
 - `C4::Circulation::AddReturn`, `_debar_user_on_return`, `_calculate_new_debar_dt`, `_GetCircControlBranch` (`CircControl` = `ItemHomeLibrary`, `HomeOrHoldingBranch` = `holdingbranch`).
 - `Koha::Patron::Debarments::AddUniqueDebarment`, `Koha::Patron::is_debarred`.
+- `Koha::Patron::Debarments::AddDebarment`, `DelDebarment` and `UpdateBorrowerDebarmentFlags`, `members/mod_debarment.pl`, and the `restriction_types` table (items 14 to 18). Koha asks for `edit_borrowers` to place and lift; here it is the permission to manage restrictions, Koha's `manage_restrictions`.
 - `C4::Circulation::CanBookBeIssued` (`DEBARRED`, `USERBLOCKEDWITHENDDATE`, `USERBLOCKEDNOENDDATE`).
 
 ## 3. Parity
@@ -29,6 +43,8 @@
 `exigida`. Evidence so far: `crates/elzevir-domain/src/suspension.rs` (grace period, interval, maximum, cumulative calculation, calendar), `crates/elzevir-store/tests/checkout.rs` (overdue check-in suspends, checkout rejected until the end, new suspension does not shorten the current one), and `crates/elzevir/tests/checkin_oracle.rs`, which replays `scenarios/circulacao/devolucao-renovacao.koha.json`. A check-in four days past the due date, with a weekend and holidays during the overdue period and the suspension, gives the same end date as Koha, and the next checkout is rejected with `DEBARRED` and `USERBLOCKEDWITHENDDATE`.
 
 `crates/elzevir-domain/tests/data/koha-suspensions-closed-days-oracle.tsv`: the oracle's `_calculate_new_debar_dt` for the 8 combinations of `finesCalendar`, `SuspensionsCalendar` and `CumulativeRestrictionPeriods` (item 13), for a patron with no suspension and one suspended until a closed day, over 8 pairs of due date and return on a fictional branch closed on Sundays and four dated days around the turn of the year (due on a closed day, two closed days in a row, returned on a closed day, grace). Recorded by `tools/koha-parity/suspensions_closed_days.pl` in a transaction rolled back, with `OVERRIDE_SYSPREF_*`; the replay (`policy_suspensions_oracle.rs`) agrees on all 128 lines.
+
+Items 14 to 21: `crates/elzevir-app/src/restrictions.rs` (texts and dates) and `crates/elzevir-store/tests/checkout_restrictions/mod.rs` (what a restriction stops and until when, two at once, lifting, the types, the merge, the anonymization).
 
 ## 4. Edge cases
 
@@ -40,8 +56,9 @@
 
 - Hourly loans do not yet cause suspension. Koha mixes hours and days in that calculation (`DateTime::Duration` with `finedays × 24`), and the oracle has yet to verify this.
 - `RestrictionBlockRenewing` (off by default): suspension does not prevent renewal.
-- Manual restrictions and `AutoRemoveOverduesRestrictions` (default `no`) come later.
+- `AutoRemoveOverduesRestrictions` (default `no`) comes later, and so do Koha's limits by type (`lift_after_payment`, `fee_limit`).
 
 ## 6. Deviations
 
-None.
+- Koha accepts a restriction without a comment, one that ended in the past, and lifts without asking why. Here placing and lifting need a reason, and an end that has come is refused (items 15 and 18).
+- Koha shows the patron the comment written by the staff. Here the staff's reason and the text for the patron are two fields (item 17).

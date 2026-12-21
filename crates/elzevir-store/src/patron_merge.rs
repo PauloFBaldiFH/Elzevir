@@ -88,6 +88,8 @@ pub(crate) fn merge(
     move_notices(connection, keeper, merged)?;
     move_field_values(connection, keeper, merged)?;
     move_restrictions(connection, keeper, merged)?;
+    crate::manual_restrictions::merge_history(connection, keeper, merged)
+        .map_err(StoreError::from)?;
     // Its number stays taken and still finds the person (item 34).
     run(
         "INSERT OR REPLACE INTO patron_former_cards (cardnumber, patron_id, replaced_on)
@@ -178,7 +180,8 @@ fn move_field_values(
 }
 
 /// A kind both records hold keeps the later end, and one without an end wins: Koha keeps
-/// both and restricts the patron until the later one (item 33).
+/// both and restricts the patron until the later one (item 33). The staff's own restrictions
+/// all go to the record kept: each is a decision of its own (suspension.md, item 19).
 fn move_restrictions(
     connection: &Connection,
     keeper: PatronId,
@@ -189,9 +192,10 @@ fn move_restrictions(
              WHEN kept.expires IS NULL OR gone.expires IS NULL THEN NULL
              ELSE max(kept.expires, gone.expires) END
          FROM patron_restrictions AS gone
-         WHERE kept.patron_id = ?1 AND gone.patron_id = ?2 AND gone.kind = kept.kind",
+         WHERE kept.patron_id = ?1 AND gone.patron_id = ?2 AND gone.kind = kept.kind
+           AND kept.kind <> 'MANUAL'",
         "DELETE FROM patron_restrictions
-         WHERE patron_id = ?2
+         WHERE patron_id = ?2 AND kind <> 'MANUAL'
            AND kind IN (SELECT kind FROM patron_restrictions WHERE patron_id = ?1)",
         "UPDATE patron_restrictions SET patron_id = ?1 WHERE patron_id = ?2",
     ] {

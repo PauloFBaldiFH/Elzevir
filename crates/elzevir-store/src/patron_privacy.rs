@@ -70,6 +70,7 @@ pub(crate) fn anonymize(
     identifiers.extend(former_identifiers(connection, patron)?);
     identifiers.extend(former_cards(connection, patron)?);
     scrub_audit_log(connection, identifiers)?;
+    crate::manual_restrictions::scrub_history(connection, patron).map_err(StoreError::from)?;
     // The tables whose treatment the declaration of personal data decides alone (items 22
     // to 27): the history and the ended holds stay without the patron (item 3), a notice
     // keeps what it was about and not where it went (item 4), and the rest goes.

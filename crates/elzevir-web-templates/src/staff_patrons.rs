@@ -310,8 +310,9 @@ pub enum SituationAction {
 /// One restriction of the patron, with its lift button.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RestrictionRow {
-    /// The kind as posted by the lift button.
-    pub kind: &'static str,
+    /// The kind as posted by the lift button; none on a restriction the staff placed, which
+    /// is lifted with a reason.
+    pub kind: Option<&'static str>,
     /// What it says.
     pub text: String,
 }

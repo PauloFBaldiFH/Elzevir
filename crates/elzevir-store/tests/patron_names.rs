@@ -300,17 +300,18 @@ fn a_database_from_before_the_index_has_its_patrons_indexed_when_it_opens() {
     let connection = Connection::open(library.dir.path().join("elzevir.db")).unwrap();
     library.store.shutdown().unwrap();
     let rewind = include_str!("data/rewind_import.sql");
-    let start = rewind
-        .find("DROP TRIGGER IF EXISTS patron_names_added")
-        .unwrap();
+    // Back to before the index, whatever number its migration has and what came after it.
     let end = rewind.find("DROP TABLE IF EXISTS patron_names;").unwrap();
-    connection
-        .execute_batch(rewind.get(start..end).unwrap())
+    let undone = rewind.get(..end).unwrap();
+    let version: i64 = undone
+        .rsplit("-- Undo migration ")
+        .next()
+        .and_then(|header| header.split(' ').next())
+        .unwrap()
+        .parse()
         .unwrap();
+    connection.execute_batch(undone).unwrap();
     connection.execute_batch("DROP TABLE patron_names").unwrap();
-    let version: i64 = connection
-        .query_row("PRAGMA user_version", [], |row| row.get(0))
-        .unwrap();
     connection
         .pragma_update(None, "user_version", version - 1)
         .unwrap();

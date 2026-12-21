@@ -56,7 +56,10 @@ fn every_kind() -> Vec<SituationLine> {
 fn suspension(t: &I18n) -> Vec<RestrictionRow> {
     restriction_rows(
         t,
-        &[(RestrictionKind::Suspension, SuspensionEnd::WhenLifted)],
+        &[HeldRestriction {
+            cause: RestrictionCause::Rule(RestrictionKind::Suspension),
+            end: SuspensionEnd::WhenLifted,
+        }],
     )
 }
 
