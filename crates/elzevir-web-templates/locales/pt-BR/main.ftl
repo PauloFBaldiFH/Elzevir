@@ -3745,6 +3745,8 @@ studio-category = Categoria
 studio-all-categories = Todas as categorias
 studio-no-category = Sem categoria
 studio-set-category = Salvar categoria
+studio-library-saving = Salvando a alteração…
+studio-library-skipped = Uma alteração adicional não foi enviada. Confira a lista antes de tentar novamente.
 studio-library-error = Não foi possível atualizar o relatório. Tente novamente.
 studio-received = Compartilhados comigo
 studio-sharing = Compartilhar esta revisão
@@ -3791,6 +3793,10 @@ studio-page-size = Relatórios por página
 studio-outdated = Este resultado é de uma execução anterior. Execute o relatório novamente para aplicar as alterações.
 studio-restart = Para continuar daqui, restaure as opções anteriores. Para recomeçar com os novos filtros, escolha Percorrer acervo completo.
 studio-next = Próxima página
+studio-matches = { $total ->
+    [one] 1 relatório encontrado
+   *[other] { $total } relatórios encontrados
+}. Página { $page } de { $pages }.
 studio-no-match = Nenhum relatório salvo corresponde à busca.
 studio-withdrawal-chart = Exemplares correspondentes por situação de baixa
 studio-retained-items = Não baixados
@@ -6881,6 +6887,7 @@ worklist-empty-search = Nenhuma sugestão desta aba corresponde a “{ $search }
 worklist-pick = Selecionar “{ $title }”
 worklist-reason = Motivo: { $reason }
 worklist-library-own = Sugerida pela biblioteca
+worklist-reader-withheld = Sugerida por um leitor (o nome pede a permissão de leitores ou de circulação)
 worklist-manager = Responsável: { $login }
 worklist-archived-chip = Arquivada
 worklist-selected = Com as sugestões selecionadas

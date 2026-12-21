@@ -1114,6 +1114,14 @@ The private library shows when each report’s current revision was saved (UTC).
 Choose **Recently saved** to see the latest edits first. Reports saved in the same
 second appear in title order, including across page boundaries.
 
+In **My reports**, match a literal part of the title without regard to
+case or accents. Treat consecutive spaces as one and keep punctuation
+literal. Preserve spelling in saved titles and the search box. A query
+containing only combining marks must not match the entire library.
+Show the number of accessible matches after all filters, before paging,
+and the current page out of the total. Keep the no-match message for
+empty results. Category selection remains exact.
+
 **Leaving the editor.** With JavaScript, request the browser's native
 confirmation before leaving a page with local edits to the title, mode,
 blocks or SQL, including an inactive draft. Compare with the editor as
@@ -1158,6 +1166,12 @@ Use the same ownership, source permissions, CSRF and revision guarantees as
 favorites. Categories survive edits and stay out of copies and transfers.
 Record only the report ID and whether a category was set in the audit.
 Changing one preference never overwrites the other.
+
+During an in-place update, announce that saving is in progress and mark
+favorite and category actions unavailable. Keep the fields editable.
+Do not queue or send additional submissions. If one is attempted, explain
+that it was not sent and keep the notice after the list refreshes. Restore
+the actions after success or failure and allow an explicit retry.
 
 When a favorite or category refreshes the list in place, keep pending
 search text, filters, order and page size, including changes made while

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Operating by code (docs/specs/catalog/barcode-scan.md, items 12 to 19; evolution roadmap
-// item W1-19). A simulated barcode reader, which types a code and presses Enter and never
+// item W1-19; the header's first reading executes since W2-01). A simulated barcode reader, which types a code and presses Enter and never
 // uses the pointer, goes through the desk steps of the Pass 3 acceptance script that do not
 // need the header to run the operation in place, step 6, renewal by the header's Renewal
 // scope (W1-6), and step 7, the Authorities scope (W1-7). These are the Pass 3 probes that
@@ -178,34 +178,22 @@ async function check(name, browser, base, dir) {
   await until(page, async () => (await notices(page)).some((text) => text.includes(fourth)), `${fourth} lent after confirmation`);
   await ready(page, "checkout-barcode", `${name}: after the confirmation`);
 
-  // Step 6, taken here while the loans are out (W1-6). Alt+R and a reading: the renewal
-  // desk opens with the code, Enter renews it; then an Item that is not on loan says so.
+  // Step 6, taken here while the loans are out (W1-6). Alt+R and a reading: the first
+  // reading renews (W2-01, decision F-07); then an Item that is not on loan says so.
   await page.keyboard.press("Alt+KeyR");
   await until(page, async () => (await focus(page)).id === "bar-query", "the header's field after Alt+R");
   await scan(page, first);
-  await page.waitForURL(/\/equipe\/circulacao\/renovacao\?codigo=/);
-  await until(page, async () => (await focus(page)).id === "renewal-barcode", "the renewal desk's field");
-  assert.equal((await focus(page)).value, first, `${name}: the renewal desk shows the code`);
-  await page.keyboard.press("Enter");
   await until(page, async () => (await notices(page)).some((text) => text.startsWith(`Renewed: ${first}, until `)), `${first} renewed`);
   await ready(page, "renewal-barcode", `${name}: after renewing ${first}`);
   await scan(page, third);
   await until(page, async () => (await notices(page)).includes(`${third} is not on loan.`), `${third} not on loan`);
   await ready(page, "renewal-barcode", `${name}: after ${third}`);
 
-  // Step 4. Alt+D and a reading: the desk opens with the code and the focus after it.
+  // Step 4. Alt+D and a reading: the first reading returns the Item at the session's
+  // active branch (W2-01, decision F-07), and the desk shows what happened.
   await page.keyboard.press("Alt+KeyD");
   await until(page, async () => (await focus(page)).id === "bar-query", "the header's field after Alt+D");
   await scan(page, first);
-  await page.waitForURL(/\/equipe\/circulacao\/devolucao\?codigo=/);
-  await until(page, async () => (await focus(page)).id === "checkin-barcode", "the desk's field");
-  assert.equal((await focus(page)).value, first, `${name}: the desk shows the code`);
-  assert.deepEqual(
-    await page.evaluate(() => [document.activeElement.selectionStart, document.activeElement.selectionEnd]),
-    [first.length, first.length],
-    `${name}: the caret is after the code`,
-  );
-  await page.keyboard.press("Enter");
   await until(page, async () => (await notices(page)).some((text) => text.includes(first)), `${first} returned`);
   await ready(page, "checkin-barcode", `${name}: after returning ${first}`);
 

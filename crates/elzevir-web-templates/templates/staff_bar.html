@@ -40,7 +40,8 @@
       </details>
     </div>
   </div>
-  {% if !scopes.is_empty() %}<form class="search-row" action="/equipe/busca" method="get" role="search">
+  {% if !scopes.is_empty() %}<form class="search-row" action="/equipe/busca" method="post" role="search">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
     <div class="search-field">
       {% if let Some(scope) = self.selected() %}<span class="active-scope tone-{{ scope.tone }}" id="bar-scope-label" aria-hidden="true">{% call icon(scope.icon) %}{% endcall %}<span>{{ t.get(scope.label_key) }}</span></span>{% endif %}
       <span class="bar-field"{% if search.field.is_none() %} hidden{% endif %}>{% if let Some(field) = search.field %}{{ field }}{% endif %}</span>

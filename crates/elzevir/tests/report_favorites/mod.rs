@@ -122,8 +122,11 @@ pub(super) fn check_page_clamping(db: &rusqlite::Connection, library: impl Fn(&s
         [],
     )
     .unwrap();
+    let second = library("q=Shelf-&page_size=10&page=2");
+    assert!(second.contains("11 reports found. Page 2 of 2."));
     let only = library("q=Shelf-&favorites=true&page_size=10&page=2");
     assert_status(&only, 200);
+    assert!(only.contains("1 report found. Page 1 of 1."));
     assert!(only.contains(">Shelf-10</a>") && !only.contains(">Shelf-00</a>"));
     assert!(!only.contains(r#"name="page""#));
 }
@@ -450,4 +453,38 @@ fn studio_run_links_keep_the_exact_revision_and_follow_live_permissions() {
     assert!(revoked.contains("#1 · Revision 1"));
     assert!(!revoked.contains(link));
     assert_status(&get(link), 404);
+}
+
+#[test]
+fn studio_title_search_folds_accents_and_counts_only_visible_matches() {
+    let data = sharing_accounts();
+    let (_server, addr) = start(data.path());
+    let path = "/equipe/relatorios/estudio";
+    let sender = sign_in(addr, "sender");
+    let recipient = sign_in(addr, "recipient");
+    let get = |who: &str, q: &str| request(addr, "GET", &format!("{path}?q={q}"), who, "");
+    let page = get(&sender, "");
+    for name in ["Circula%C3%A7%C3%A3o+anual", "Circulacao+mensal"] {
+        assert_status(
+            &request(
+                addr,
+                "POST",
+                path,
+                &format!("{sender}Content-Type: application/x-www-form-urlencoded\r\n"),
+                &format!("csrf={}&format=save&name={name}", csrf(&page)),
+            ),
+            303,
+        );
+    }
+    let found = get(&sender, "CULACAO+++an");
+    assert!(found.contains(">Circulação anual</a>"));
+    assert!(found.contains("1 report found. Page 1 of 1."));
+    assert!(!found.contains(">Circulacao mensal</a>"));
+    let both = get(&sender, "circulac%CC%A7a%CC%83o");
+    assert!(both.contains("2 reports found. Page 1 of 1."));
+    for query in ["%CC%81", "%25", "circulacao."] {
+        assert!(get(&sender, query).contains("No saved report matches"));
+    }
+    let foreign = get(&recipient, "circulacao");
+    assert!(!foreign.contains("reports found") && !foreign.contains(">Circulação anual</a>"));
 }

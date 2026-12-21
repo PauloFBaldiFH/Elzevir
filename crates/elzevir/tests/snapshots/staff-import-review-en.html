@@ -50,7 +50,8 @@
       </details>
     </div>
   </div>
-  <form class="search-row" action="/equipe/busca" method="get" role="search">
+  <form class="search-row" action="/equipe/busca" method="post" role="search">
+    <input type="hidden" name="csrf" value="SESSION-CSRF">
     <div class="search-field">
       <span class="active-scope tone-catalog" id="bar-scope-label" aria-hidden="true"><svg class="ico" aria-hidden="true" focusable="false"><use href="/static/elzevir-icons.svg#bar-catalog"></use></svg><span>Catalog</span></span>
       <span class="bar-field" hidden></span>

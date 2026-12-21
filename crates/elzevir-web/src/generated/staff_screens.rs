@@ -2269,3 +2269,29 @@ pub(crate) const PENDING: [PendingEntry; 11] = [
         allowed: crate::late_orders::checks_late_orders,
     },
 ];
+
+/// The staff routes whose answers may show a patron's name, card number or ID
+/// number (lgpd.md, item 28): screens, then support routes.
+pub(crate) const PATRON_DATA_ROUTES: [&str; 21] = [
+    "/equipe/circulacao/devolucao",
+    "/equipe/circulacao/separar",
+    "/equipe/circulacao/aguardando",
+    "/equipe/circulacao/avisos",
+    "/equipe/leitores",
+    "/equipe/leitores/{id}/reservas/{hold}/historico",
+    "/equipe/leitores/{id}/conta/{line}/historico",
+    "/equipe/aquisicao/sugestoes",
+    "/equipe/leitores/{id}",
+    "/equipe/leitores/{id}/editar",
+    "/equipe/leitores/{id}/fiadores",
+    "/equipe/leitores/{id}/historico",
+    "/equipe/leitores/{id}/reservas/historico",
+    "/equipe/leitores/alteracoes",
+    "/equipe/leitores/carteirinhas",
+    "/equipe/aquisicao/sugestoes/{id}",
+    "/equipe/periodicos/assinaturas/{id}/circulacao",
+    "/equipe/importar/leitores/{id}",
+    "/equipe/periodicos/assinaturas/{id}/circulacao/guia",
+    "/equipe/leitores/{id}/recibo",
+    "/equipe/leitores/{id}/conta/{line}/recibo",
+];

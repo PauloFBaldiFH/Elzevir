@@ -4758,6 +4758,8 @@ studio-category = Category
 studio-all-categories = All categories
 studio-no-category = No category
 studio-set-category = Save category
+studio-library-saving = Saving your change…
+studio-library-skipped = An additional change was not sent. Check the list before trying again.
 studio-library-error = Could not update the report. Please try again.
 studio-received = Shared with me
 studio-sharing = Share this revision
@@ -4804,6 +4806,10 @@ studio-page-size = Reports per page
 studio-outdated = This output is from a previous run. Run the report again to apply your changes.
 studio-restart = To continue from here, restore the original settings. To start over with the new filters, choose Browse full inventory.
 studio-next = Next page
+studio-matches = { $total ->
+    [one] 1 report found
+   *[other] { $total } reports found
+}. Page { $page } of { $pages }.
 studio-no-match = No saved report matches this search.
 studio-withdrawal-chart = Matching items by withdrawal status
 studio-retained-items = Not withdrawn
@@ -6885,6 +6891,7 @@ worklist-empty-search = No suggestion on this tab matches “{ $search }”.
 worklist-pick = Select “{ $title }”
 worklist-reason = Reason: { $reason }
 worklist-library-own = Suggested by the library
+worklist-reader-withheld = Suggested by a patron (the name needs the patrons or circulation permission)
 worklist-manager = Managed by { $login }
 worklist-archived-chip = Archived
 worklist-selected = With the selected suggestions
