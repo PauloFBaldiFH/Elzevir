@@ -80,6 +80,9 @@ pub enum CirculationCommand {
     /// Notifies again, moves the last day of, or cancels holds waiting for pickup, from
     /// the list (docs/specs/circulation/holds.md, items 32 to 35).
     ActOnWaitingHolds(crate::waiting_holds::WaitingHoldsChange),
+    /// Cancels the hold past its last day of the Item read and says where the Item goes
+    /// (holds.md, items 37 to 40).
+    CollectWaitingHold(crate::waiting_holds::CollectWaitingHold),
     /// Suspends or resumes a hold (docs/specs/circulation/holds.md, item 19).
     SuspendHold(HoldSuspensionRequest),
     /// Resumes the holds suspended until a day that has come
@@ -220,6 +223,7 @@ impl CirculationCommand {
             Self::ChangeCancellationReason(_) => "circ.change_cancellation_reason",
             Self::SetHoldAside(_) => "circ.set_hold_aside",
             Self::ActOnWaitingHolds(_) => "circ.act_on_waiting_holds",
+            Self::CollectWaitingHold(_) => "circ.collect_waiting_hold",
             Self::ChargeOverdues { .. } => "circ.charge_overdues",
             Self::MarkLongOverdue { .. } => "circ.mark_long_overdue",
             Self::ExpireHolds { .. } => "circ.expire_holds",
@@ -366,6 +370,8 @@ pub enum CirculationOutput {
     HoldCancelled,
     /// The list's action went through for some holds and left the others.
     WaitingHoldsActed(crate::waiting_holds::WaitingHoldsActed),
+    /// The hold of the Item read was cancelled.
+    WaitingHoldCollected(crate::waiting_holds::WaitingHoldCollected),
     /// A cancellation reason was added, renamed or removed.
     CancellationReasonChanged,
     /// An Item was set aside for a hold.

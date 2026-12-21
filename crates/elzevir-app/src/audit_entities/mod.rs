@@ -559,6 +559,19 @@ fn patrons(command: &PatronCommand, output: &PatronOutput) -> Touched {
     }
 }
 
+/// The Item read, and the hold cancelled with its patron (holds.md, item 40).
+fn collected(
+    collect: &crate::waiting_holds::CollectWaitingHold,
+    output: &CirculationOutput,
+) -> Touched {
+    let done = as_variant!(output, CirculationOutput::WaitingHoldCollected);
+    Touches::default()
+        .ids(AuditEntity::Hold, done.map(|done| done.hold.0))
+        .ids(AuditEntity::Patron, done.map(|done| done.patron.0))
+        .barcode(&collect.barcode)
+        .or(Untouched::Run)
+}
+
 /// The holds ticked, and the patrons of those acted on (holds.md, item 36).
 fn waiting_holds(
     change: &crate::waiting_holds::WaitingHoldsChange,
@@ -640,6 +653,7 @@ fn circulation(command: &CirculationCommand, output: &CirculationOutput) -> Touc
             .id(E::Hold, cancel.hold.0)
             .or(Untouched::Run),
         CirculationCommand::ActOnWaitingHolds(change) => waiting_holds(change, output),
+        CirculationCommand::CollectWaitingHold(collect) => collected(collect, output),
         CirculationCommand::SetHoldAside(aside) => Touches::default()
             .id(E::Hold, aside.hold.0)
             .barcode(&aside.barcode)

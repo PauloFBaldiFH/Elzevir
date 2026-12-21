@@ -72,7 +72,7 @@
 28. **Counts and pages.** The page says how many holds each group has and the total. Without a branch chosen, the total is the home count, since both count the same holds. The list shows 50 rows to a page, the groups continuing from one page to the next, with the previous and next pages. A page past the end goes to the last one. On the home, the count's link sits on the Circulation card beside the card's own link to the check-in desk.
 29. **Branch.** The staff can keep one pickup branch. Koha starts from the branch the staff member signed in at; Elzevir sessions have no branch, so the list starts with every branch, as the pull list does ([holds to pull](holds-to-pull.md), item 6). A hold waiting at another branch than the desk's is listed with its pickup branch, and leaves the list when the desk's branch is chosen.
 30. **Permission and log.** The list needs the holds permission (Koha asks `circulate_remaining_permissions`; Elzevir asks the permission that places and cancels holds, since the list exists to act on them). It names patrons, so opening it is logged before the page leaves the server, as one `patrons.view_waiting_holds` entry with the branch and the patrons on the page. The entry shows in the History of each of those patrons. The list is read when it opens: a hold cancelled or picked up after the home counted it is not on it, and the page's total says so by being smaller.
-31. **Later** (`W2-22`, PRs 2 to 4): collecting by reading the barcode, a fourth group for holds the patron asked to cancel (`waiting_hold_cancellation`, stored without effect today; [rules](rules.md), item 18), the pickup reminder, the cancellation notice and the hold slips.
+31. **Later** (`W2-22`, PRs 3 and 4): a fourth group for holds the patron asked to cancel (`waiting_hold_cancellation`, stored without effect today; [rules](rules.md), item 18), the pickup reminder, the cancellation notice and the hold slips.
 
 ### Acting on waiting holds (`W2-22`, PR 1)
 
@@ -81,6 +81,17 @@
 34. **Change the last day** (Koha: `reserve/modrequest.pl`, `ModReserve` with `expirationdate`, under `reserveforothers`). The staff choose a new last day, today or later; it may be later than the one set (to extend the pickup period) or earlier. A day before today changes no hold and says so. The new day moves the hold between the groups at once (item 26), and the expiry run (item 18) reads it. No notice goes out, as in Koha.
 35. **Cancel** (Koha: `circ/waitingreserves.pl`, `cancel` and `cancelall`). Cancels each ticked hold as the record does (items 21 and 22), with one of the library's reasons or none; a reason removed in the meantime refuses the whole action (`UnknownReason`). The queue of each record is renumbered. The Item stays on the hold shelf until the staff take it off; its next check-in looks for the next hold, as after the expiry run.
 36. **Permission.** The actions need the holds permission, as the list does (Koha: `reserveforothers` for changing a hold, and the circulation permission for the waiting holds page). Without it the page answers the refusal page that names the permission.
+
+### Collecting past holds by barcode (`W2-22`, PR 2)
+
+37. **Reading.** The list has a barcode field, focused when the page opens and after each answer, empty for the next reading (interaction pattern 1.12). Reading an Item whose hold waits past its last day (the third group of item 26) cancels the hold with no reason, renumbers the queue, and shows the list again, whose counts say how many are left. Readings made before the answer arrives are kept in order, as at the check-in. The group can be emptied with a scanner alone.
+38. **Where the Item goes.** The result line says it, in this order (Koha: `circ/waitingreserves.pl`, `cancel`):
+    - Another hold can take the Item, by the same search as the check-in: keep it and check it in, which sets it aside at this branch or sends it to the pickup branch. Collecting itself does not set it aside, as in Koha.
+    - The Item is marked lost: check it in, which records it as found. Koha sends no lost Item home either, and says nothing.
+    - The Item is away from its home branch: a transfer home is recorded with the reason `CancelReserve`, unless one is already open. As in Koha, transfer limits are not asked.
+    - Otherwise it goes back to the shelf.
+39. **Refusals.** A barcode of no Item (`UnknownBarcode`), an Item with no hold waiting (`NoWaitingHold`: the next step is the check-in), and a hold not past its last day or with none recorded (`NotPastLastDay`: it stays; to cancel it earlier, tick it, item 35) change nothing, and the line names the barcode. Reading the Item just collected again is not an error: the line says it was collected a moment ago.
+40. **Permission and log.** As item 36. Each reading that cancels is one `circ.collect_waiting_hold` write, in the History of the hold, its patron and the Item. The line names no patron.
 
 ## 2. Origin in Koha
 
