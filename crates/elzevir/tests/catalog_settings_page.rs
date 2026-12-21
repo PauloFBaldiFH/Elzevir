@@ -618,6 +618,19 @@ fn a_named_table_stays_selected_when_its_file_section_disappears() {
     assert_status(&samples, 200);
     assert!(samples.contains("S12p\nS12p"));
     assert_status(&post(address, &chief, path, &fields), 303);
+    let compare = |suffix: &str| {
+        let response = request(
+            address, "POST",
+            &format!("/equipe/admin/catalogo/tabela/previa?encoding=utf8{suffix}"),
+            &format!("{chief}X-CSRF-Token: {token}\r\nContent-Type: application/octet-stream\r\n"),
+            "Ab 301",
+        );
+        assert_status(&response, 200);
+        response
+    };
+    assert!(compare("&section=kids").contains(r#""names":["Children"]"#));
+    assert!(compare("&section=").contains(r#""names":[]"#));
+    assert!(!compare("").contains(r#""impact":"#));
     let saved = request(address, "GET", PAGE, &chief, "");
     assert!(saved.contains("value=\"kids\" selected>kids</option>"));
     assert!(saved.contains("value=\"pha_two\" selected>"));
