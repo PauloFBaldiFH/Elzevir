@@ -373,3 +373,74 @@ fn the_record_reads_in_three_zones_with_the_situation_first() {
     );
     drop(server);
 }
+
+/// The sections of the third zone: only those with something to show or do, each at its own
+/// address, and an action answers with its own section open (interface §24.2, item 8).
+#[test]
+fn a_section_of_the_record_opens_by_its_address_and_after_its_action() {
+    let dir = tempfile::tempdir().unwrap();
+    let ana = library(dir.path());
+    let (server, address) = start(dir.path());
+    let cookie = sign_in(address, "mesa");
+    let get = |query: &str| {
+        let record = request(
+            address,
+            "GET",
+            &format!("/equipe/leitores/{ana}{query}"),
+            &cookie,
+            "",
+        );
+        assert_status(&record, 200);
+        record
+    };
+    // The section open, which the strip marks and the only panel without `hidden` shows.
+    let open = |record: &str| {
+        let (before, _) = record.split_once("\" aria-current=\"true\">").unwrap();
+        let marked = before
+            .rsplit_once("data-section-to=\"")
+            .unwrap()
+            .1
+            .to_owned();
+        let shown: Vec<&str> = record
+            .split("<div class=\"patron-panel z-full\" data-section=\"")
+            .skip(1)
+            .filter_map(|panel| panel.split_once('>'))
+            .filter_map(|(tag, _)| tag.strip_suffix('"'))
+            .collect();
+        assert_eq!(shown, [marked.as_str()], "{record}");
+        marked
+    };
+
+    let record = get("");
+    assert_eq!(open(&record), "cadastro");
+    assert!(record.contains("data-zoom=\"compact\""), "{record}");
+    // No debts, alerts or routing lists: neither section is there, empty.
+    for absent in ["conta", "avisos"] {
+        let section = format!("data-section=\"{absent}\"");
+        assert!(!record.contains(&section), "{record}");
+        assert!(!record.contains(&format!("?secao={absent}\"")), "{record}");
+    }
+    // A section asked for opens in the full view, the only one that shows it.
+    let history = get("?secao=historico");
+    assert_eq!(open(&history), "historico");
+    assert!(history.contains("data-zoom=\"full\""), "{history}");
+    assert!(history.contains("did not agree to keep a reading history"));
+    // One the record lacks, or no section at all, leaves the record as it opens alone.
+    for other in ["?secao=conta", "?secao=outra", "?secao="] {
+        let record = get(other);
+        assert_eq!(open(&record), "cadastro");
+        assert!(record.contains("data-zoom=\"compact\""), "{record}");
+    }
+
+    // The holds form answers with the holds open, its refusal at the top.
+    let token = csrf(&history).to_owned();
+    let refused = post(
+        address,
+        &cookie,
+        &format!("/equipe/leitores/{ana}/reservas"),
+        &format!("csrf={token}&desk=1&op=place&barcode=unknown&level=record&pickup=1"),
+    );
+    assert_status(&refused, 422);
+    assert_eq!(open(&refused), "reservas");
+    drop(server);
+}

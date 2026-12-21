@@ -2108,7 +2108,7 @@ pub(crate) const HUBS: [HubEntry; 10] = [
 ];
 
 /// The keys of single screens, for the keyboard help of each (§13, §22 item 6).
-pub(crate) const SCREEN_KEYS: [ScreenKeyEntry; 13] = [
+pub(crate) const SCREEN_KEYS: [ScreenKeyEntry; 18] = [
     ScreenKeyEntry {
         screen: "/equipe/acervo",
         keys: "↑ ↓",
@@ -2186,6 +2186,36 @@ pub(crate) const SCREEN_KEYS: [ScreenKeyEntry; 13] = [
         keys: "Esc",
         label_key: "keys-block-escape",
         allowed: crate::staff_bar::any_staff,
+    },
+    ScreenKeyEntry {
+        screen: "/equipe/leitores/{id}",
+        keys: "Ctrl+← Ctrl+→",
+        label_key: "keys-record-section",
+        allowed: crate::staff_bar::circulates,
+    },
+    ScreenKeyEntry {
+        screen: "/equipe/leitores/{id}",
+        keys: "F2",
+        label_key: "patron-edit",
+        allowed: crate::staff_bar::manages_patrons,
+    },
+    ScreenKeyEntry {
+        screen: "/equipe/leitores/{id}",
+        keys: "F8",
+        label_key: "keys-record-slip",
+        allowed: crate::staff_bar::circulates,
+    },
+    ScreenKeyEntry {
+        screen: "/equipe/leitores/{id}",
+        keys: "F9",
+        label_key: "keys-record-pay",
+        allowed: crate::staff_bar::receives_payments,
+    },
+    ScreenKeyEntry {
+        screen: "/equipe/leitores/{id}",
+        keys: "Alt+Z",
+        label_key: "keys-zoom",
+        allowed: crate::staff_bar::circulates,
     },
 ];
 

@@ -460,7 +460,9 @@ fn the_home_count_opens_the_list_of_holds_waiting_for_pickup() {
     // The row links to the record, where the hold is cancelled; a hold cancelled after
     // the home counted it is not on the list.
     let third = ids.get(2).unwrap();
-    assert!(second.contains(&format!("href=\"/equipe/leitores/{third}#holds-title\"")));
+    assert!(second.contains(&format!(
+        "href=\"/equipe/leitores/{third}?secao=reservas#holds-title\""
+    )));
     let record = format!("/equipe/leitores/{third}");
     let page = request(address, "GET", &record, &res, "");
     assert!(page.contains("id=\"holds-title\""), "{page}");

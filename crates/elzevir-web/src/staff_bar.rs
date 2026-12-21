@@ -116,6 +116,10 @@ pub(crate) fn sets_serials(state: &AppState, session: &ActiveSession) -> bool {
     state.serials.is_some() && session.identity.can(Permission::SerialSettings)
 }
 
+pub(crate) fn receives_payments(state: &AppState, session: &ActiveSession) -> bool {
+    circulates(state, session) && session.identity.can(Permission::ReceivePayments)
+}
+
 pub(crate) fn manages_patrons(state: &AppState, session: &ActiveSession) -> bool {
     state.patrons.is_some() && session.identity.can(Permission::Patrons)
 }

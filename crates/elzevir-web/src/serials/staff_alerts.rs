@@ -156,9 +156,10 @@ pub(crate) async fn remove(
     let staff = session.identity.id;
     let sent = tokio::task::spawn_blocking(move || send(&*alerts, command, staff)).await;
     match sent {
-        Ok(Ok(())) => {
-            Redirect::to(&format!("/equipe/leitores/{id}#avisos-de-fasciculos")).into_response()
-        }
+        Ok(Ok(())) => Redirect::to(&format!(
+            "/equipe/leitores/{id}?secao=avisos#avisos-de-fasciculos"
+        ))
+        .into_response(),
         // Removing refuses only a patron who is gone.
         Ok(Err(SerialAlertsError::Refused(_))) => StatusCode::NOT_FOUND.into_response(),
         Ok(Err(_)) | Err(_) => StatusCode::SERVICE_UNAVAILABLE.into_response(),
