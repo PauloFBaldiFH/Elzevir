@@ -123,13 +123,25 @@ async fn publish_with_space(
     let mut stage = publication_stage(parent, size, available())?;
     let mut sum = Sha256::new();
     let mut buf = vec![0; 65536];
+    let mut copied = 0_u64;
+    let mut next_check = super::PART;
     loop {
+        // The transfer file already occupies its space. Only the unwritten
+        // portion of the publication copy still needs room.
+        if copied >= next_check && copied < size {
+            check_folder()?;
+            if available().is_some_and(|free| free < size - copied) {
+                return Err(super::FOLDER_FULL.into());
+            }
+            next_check += super::PART;
+        }
         let n = file.read(&mut buf).map_err(|e| destination_error(&e))?;
         if n == 0 {
             break;
         }
         let bytes = buf.get(..n).ok_or(FOLDER_UNWRITABLE)?;
         stage.write_all(bytes).map_err(|e| destination_error(&e))?;
+        copied += n as u64;
         sum.update(bytes);
         // Keep the worker's shutdown and progress checks responsive.
         tokio::task::yield_now().await;
