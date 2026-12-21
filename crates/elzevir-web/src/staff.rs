@@ -53,7 +53,10 @@ async fn pending_chips(state: &AppState, session: &ActiveSession) -> Vec<Pending
         return Vec::new();
     }
     let now = jiff::Timestamp::now();
-    let Ok(Ok(counts)) = tokio::task::spawn_blocking(move || reader.pending(now)).await else {
+    // At the session's active branch (interface §22 item 14).
+    let branch = crate::active_branch::active(state, session).await;
+    let Ok(Ok(counts)) = tokio::task::spawn_blocking(move || reader.pending(now, branch)).await
+    else {
         return Vec::new();
     };
     let t = &state.inner.i18n;
@@ -70,8 +73,10 @@ async fn pending_chips(state: &AppState, session: &ActiveSession) -> Vec<Pending
         text: t.get_numbers(key, &[("count", count)]),
         // The waiting holds open their work list for those who act on holds
         // (holds.md, item 26).
-        href: (key == "home-pending-holds" && opens_waiting)
-            .then(|| crate::waiting_holds::PATH.to_owned()),
+        href: (key == "home-pending-holds" && opens_waiting).then(|| match branch {
+            Some(branch) => format!("{}?biblioteca={}", crate::waiting_holds::PATH, branch.0),
+            None => crate::waiting_holds::PATH.to_owned(),
+        }),
     })
     .collect()
 }

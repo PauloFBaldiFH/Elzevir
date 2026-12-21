@@ -101,6 +101,37 @@ pub struct OpacPasswordChange<'a> {
     pub step: OwnPasswordStep,
 }
 
+/// One month of the Privacy page's openings (docs/specs/opac/patron-account.md, item 67).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PrivacyMonth {
+    /// The month and year, in the interface language.
+    pub month: String,
+    /// Openings of the record.
+    pub opened: usize,
+    /// Times the full ID number was shown.
+    pub id_number_shown: usize,
+    /// Copies of the data staff took.
+    pub copied: usize,
+}
+
+/// `GET /conta/privacidade` (docs/specs/opac/patron-account.md, items 64 to 68).
+#[derive(Template)]
+#[template(path = "opac_privacy.html")]
+pub struct OpacPrivacy<'a> {
+    /// Interface texts.
+    pub t: &'a I18n,
+    /// Anti-forgery token of the patron session.
+    pub csrf: &'a str,
+    /// What the library keeps: each section's name and its rows (item 65).
+    pub kept: Vec<(String, usize)>,
+    /// For how long, as sentences generated from the retention in force (item 66).
+    pub periods: Vec<String>,
+    /// Who opened the record, per month, the latest first (item 67).
+    pub openings: Vec<PrivacyMonth>,
+    /// The refusal of the download's password, by message key (item 68).
+    pub error: Option<&'static str>,
+}
+
 /// What a person typed on the self-registration form, shown again with a refusal; the
 /// passwords are never shown again (docs/specs/opac/patron-account.md, item 37).
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
