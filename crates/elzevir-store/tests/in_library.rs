@@ -239,6 +239,7 @@ impl Library {
                 at: "2026-11-20T16:00:00-03:00[America/Sao_Paulo]"
                     .parse()
                     .unwrap(),
+                returned: None,
             })),
         ) {
             Ok(WriteOutput::Circulation(CirculationOutput::CheckedIn(done))) => done,
