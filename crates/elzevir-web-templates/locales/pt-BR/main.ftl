@@ -719,6 +719,7 @@ rules-blank = vazio
 rules-blank-hint = Guarda um valor vazio de propósito, que esconde uma regra menos específica.
 rules-origin-here = este escopo
 rules-origin-none = sem regra
+rules-origin-none-on-shelf = sem regra: vale 0, “Se algum indisponível”, e só se reserva exemplar que já saiu
 rules-origin-from = de { $branch } · { $category } · { $policy }
 rules-why = Por que vale esta regra?
 rules-priority-branch = A regra de uma unidade específica tem prioridade sobre a que vale para todas as unidades.

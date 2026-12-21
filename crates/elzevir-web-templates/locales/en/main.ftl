@@ -1781,6 +1781,7 @@ rules-blank = empty
 rules-blank-hint = Keep an empty value on purpose, which hides a less specific rule.
 rules-origin-here = this scope
 rules-origin-none = no rule
+rules-origin-none-on-shelf = no rule: 0 applies, “If any unavailable”, so only items already out can be held
 rules-origin-from = from { $branch } · { $category } · { $policy }
 rules-why = Why this rule?
 rules-priority-branch = A rule for one branch takes priority over a rule for all branches.

@@ -43,7 +43,7 @@
 
 | Kind | Effect | Why, and when it changes |
 |---|---|---|
-| `onshelfholds` | Decides | Whether an Item on the shelf may be held: 1 always, 0 (and no rule) only an Item that is out, 2 only when every Item the patron could hold is out ([holds](holds.md), item 4.8; W2-20, PR 1) |
+| `onshelfholds` | Decides | Whether an Item on the shelf may be held: 1 always, 0 (and no rule) only an Item that is out, 2 only when every Item the patron could hold is out ([holds](holds.md), item 4.8; W2-20, PR 1). Without a rule its effective cell says that 0 applies and what it means |
 | `opacitemholds`, `decreaseloanholds` | Stored, no effect yet | Hold and loan rules the store does not read yet; W2-20 gives them effect, with recorded scenarios |
 | `waiting_hold_cancellation` | Stored, no effect yet | The patron's request to cancel a waiting hold; W2-22 |
 | `hold_fee`, `expire_reserves_charge`, `rentaldiscount` | Stored, no effect yet | Charges without a fee policy that feeds them; W2-33 |
