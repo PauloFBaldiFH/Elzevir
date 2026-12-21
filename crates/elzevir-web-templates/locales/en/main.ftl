@@ -25,7 +25,6 @@ bar-hint-repositories = Title, author or subject of a digital deposit…
 bar-hint-checkin = Scan or type the item barcode…
 bar-hint-renewal = Scan or type the barcode to renew…
 bar-hint-go-to = Type what you want to do, such as holiday or fine…
-bar-soon = coming soon
 bar-advanced = Advanced search
 keys-title = Keyboard shortcuts
 keys-focus-bar = Go to the search bar
@@ -5555,6 +5554,23 @@ authority-duplicates-distinct-label = Keep this authority apart from the others 
 authority-duplicates-pages = Pages of groups
 authority-duplicates-previous = Previous page
 authority-duplicates-next = Next page
+authority-list-title = Find an authority
+authority-list-filter = Start of a name or of a variant form
+authority-list-search = Search
+authority-list-empty = Type the start of a name or of a subject, or of one of their variant forms.
+authority-list-classes = Classes of authority
+authority-list-agents = Agents ({ $count })
+authority-list-subjects = Subjects ({ $count })
+authority-list-count = { $first }–{ $last } of { $total }: headings that begin with it first, then by how many Works name them.
+authority-list-past = No authority on this page; { $total } in all.
+authority-list-none = No authority has a name or a variant form that starts with “{ $query }”. Try fewer or shorter words.
+authority-list-unavailable = The authority search cannot be read right now. Try again in a moment.
+authority-list-also = Also known as: { $forms }
+authority-list-works = { $count ->
+    [one] 1 Work
+   *[other] { $count } Works
+}
+authority-list-pages = Pages of the list
 authority-duplicates-gone = One of these authorities no longer exists. Reload the list.
 authority-duplicates-error = Only authorities of one class can be marked as not the same.
 tool-authority-unused = Unused authorities

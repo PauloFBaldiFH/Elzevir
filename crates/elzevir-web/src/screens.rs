@@ -49,9 +49,8 @@ pub(crate) struct ScopeEntry {
     /// Letter used with Alt (§22 item 6); `None` for "Go to", whose `Alt+M` waits for the
     /// browser and screen reader check (§22 item 18).
     pub(crate) shortcut: Option<char>,
-    /// Path of the screen that answers and the query parameter it reads; `None` while the
-    /// screen does not exist yet, so the scope shows as a disabled placeholder.
-    pub(crate) target: Option<(&'static str, &'static str)>,
+    /// Path of the screen that answers and the query parameter it reads.
+    pub(crate) target: (&'static str, &'static str),
     /// Whether it acts on an Item instead of searching (the draft's "operations").
     pub(crate) operation: bool,
     pub(crate) allowed: Allowed,
