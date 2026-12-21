@@ -426,9 +426,9 @@ fn the_fund_names_who_may_use_it() {
     let saved = save(address, &keeper, &token, &fields);
     assert_status(&saved, 200);
     assert!(
-        saved.contains("Owner, users and branch")
+        saved.contains("Owner, managers and branch")
             && saved.contains("owner: keeper")
-            && saved.contains("1 user<"),
+            && saved.contains("1 manager<"),
         "{saved}"
     );
     let edit = request(address, "GET", &format!("{PAGE}?editar=1"), &keeper, "");
