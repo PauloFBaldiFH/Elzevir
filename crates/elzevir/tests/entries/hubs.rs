@@ -262,6 +262,7 @@ fn recent_records_come_from_the_accounts_own_commands() {
             at: "2026-03-10T10:00:00-03:00[America/Sao_Paulo]"
                 .parse()
                 .unwrap(),
+            returned: None,
         })),
     ] {
         store.submit_as(adm, command).unwrap().wait().unwrap();
