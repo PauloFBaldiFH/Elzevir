@@ -255,3 +255,22 @@ display formatting can hide lost leading zeroes. Refuse cell formulas anywhere
 in the workbook, even with cached values. Never follow links. Apply the import
 archive and XML checks with a 32 MiB expanded limit and the preview limits on
 the selected sheet. This stricter policy leaves migration imports unchanged.
+
+## 12. Reproducible version candidates (CN-03a)
+
+The preview report includes an optional candidate with format and SHA-256
+or an explicit reason for withholding it. Only one complete section can
+become a candidate. Reject empty input, invalid entries, conflicting keys,
+numeric spreadsheet notation that needs review, decreasing decimal numbers,
+lossy conversion and oversized output. Equal normalized keys with identical
+numbers keep the first spelling as in preview. Counts and comparisons remain
+available when a candidate is withheld.
+
+Format 1 sorts by the lookup key, then writes each number as text, a tab,
+the trimmed heading and LF in UTF-8 without BOM. Apply the same 8 MiB and
+100,000 line ceilings after expanding paired headings. Require exact agreement
+with the production reader on every heading, key and number. The lowercase
+SHA-256 covers these bytes alone. On reload check format, digest, limits and
+canonical encoding. Source lines remain in the preview report. Version line
+numbers refer to the canonical order. No installation or retained upload.
+See [ADR 0024](../../adr/0024-author-table-versions.md).
