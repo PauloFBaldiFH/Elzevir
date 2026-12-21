@@ -562,7 +562,7 @@ async fn history(
             .collect();
         let mut branches = BTreeMap::new();
         for what in &whats {
-            if let What::Reports { branch, .. } = what
+            if let What::Reports { branch, .. } | What::ActiveBranch { branch } = what
                 && let Some(name) = trail.name(AuditEntity::Branch, *branch)?
             {
                 branches.insert(*branch, name);

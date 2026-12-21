@@ -174,11 +174,9 @@ impl<'a> Words<'a> {
                 }
             }
             What::Named { name, .. } => (said(&[("name", &name)]), Vec::new()),
-            What::Reports {
-                login,
-                branch,
-                grant,
-            } => (self.reports(&login, branch, grant), Vec::new()),
+            what @ (What::Reports { .. } | What::ActiveBranch { .. }) => {
+                (self.of_branch(&what), Vec::new())
+            }
             What::Chose {
                 choices, reason, ..
             } => {
@@ -206,20 +204,36 @@ impl<'a> Words<'a> {
     }
 
     /// An account given or denied a branch's circulation reports.
-    fn reports(&self, login: &str, branch: i64, grant: bool) -> String {
+    /// A branch by its name, or by its number once it is gone.
+    fn branch(&self, branch: i64) -> String {
+        self.branches.get(&branch).cloned().unwrap_or_else(|| {
+            self.t
+                .get_with("trail-branch-number", "number", &branch.to_string())
+        })
+    }
+
+    /// A line about a staff account and a branch: a report branch given or taken back,
+    /// or the session's active branch changed; empty for any other line.
+    fn of_branch(&self, what: &What) -> String {
         let t = self.t;
-        let branch =
-            self.branches.get(&branch).cloned().unwrap_or_else(|| {
-                t.get_with("trail-branch-number", "number", &branch.to_string())
-            });
-        t.get_texts(
-            if grant {
-                "trail-staff-report-branch-granted"
-            } else {
-                "trail-staff-report-branch-revoked"
-            },
-            &[("branch", &branch), ("login", login)],
-        )
+        match what {
+            What::Reports {
+                login,
+                branch,
+                grant,
+            } => t.get_texts(
+                if *grant {
+                    "trail-staff-report-branch-granted"
+                } else {
+                    "trail-staff-report-branch-revoked"
+                },
+                &[("branch", &self.branch(*branch)), ("login", login)],
+            ),
+            What::ActiveBranch { branch } => {
+                t.get_with("trail-staff-active-branch", "branch", &self.branch(*branch))
+            }
+            _ => String::new(),
+        }
     }
 }
 

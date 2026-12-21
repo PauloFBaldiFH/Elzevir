@@ -272,6 +272,11 @@ pub enum What {
         /// Given (`true`) or taken back.
         grant: bool,
     },
+    /// A staff session moved to another active branch (staff-profiles.md, item 53).
+    ActiveBranch {
+        /// The branch's number.
+        branch: i64,
+    },
     /// Policy choices were saved (`Some`) or emptied back to the file or Koha's default
     /// (`None`), in the order the command gives them (policy-choices.md, item 21).
     Chose {
@@ -395,6 +400,9 @@ pub fn describe(entry: &TrailEntry, earlier: Option<&TrailEntry>) -> What {
             branch: *branch,
             grant: *grant,
         },
+        WriteCommand::Staff(crate::commands::StaffCommand::ActiveBranch(change)) => {
+            What::ActiveBranch { branch: change.to }
+        }
         WriteCommand::CirculationSettings(change) => settings(&entry.kind, change),
         _ => done(None),
     }

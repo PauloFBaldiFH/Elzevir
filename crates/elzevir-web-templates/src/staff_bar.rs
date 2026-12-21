@@ -33,6 +33,25 @@ pub struct StaffBar<'a> {
     pub keys: Vec<BarKey>,
     /// The keys of the screen the header is drawn on, under the header's own (§13).
     pub screen_keys: Vec<BarKey>,
+    /// The institution's branches, the session's active one marked (§22 item 2); empty
+    /// when there are none. With more than one, the header offers to change it.
+    pub branches: Vec<BarBranch>,
+    /// Whether a change of branch is recorded, and so offered.
+    pub branch_changes: bool,
+    /// The address of the screen the header is drawn on, where a change of branch goes
+    /// back to.
+    pub back: String,
+}
+
+/// A branch in the header (docs/specs/operations/staff-profiles.md, items 50 to 55).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct BarBranch {
+    /// Branch id.
+    pub id: i64,
+    /// Its name.
+    pub name: String,
+    /// Whether the session is at it.
+    pub selected: bool,
 }
 
 /// A hub page, drawn from the registry of staff screens (interface §22 item 19).
@@ -119,6 +138,19 @@ pub struct BarSearch {
 }
 
 impl StaffBar<'_> {
+    /// The branch the session is at.
+    #[must_use]
+    pub fn active_branch(&self) -> Option<&BarBranch> {
+        self.branches.iter().find(|branch| branch.selected)
+    }
+
+    /// Whether the header offers to change the active branch: there is another one to go
+    /// to and the change can be recorded.
+    #[must_use]
+    pub fn changes_branch(&self) -> bool {
+        self.branch_changes && self.branches.len() > 1
+    }
+
     /// The scope the page starts with.
     #[must_use]
     pub fn selected(&self) -> Option<&BarScope> {
