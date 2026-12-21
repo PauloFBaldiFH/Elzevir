@@ -181,6 +181,25 @@ export async function checkGuidance(page, base, signOut) {
     assert.equal(await chat.locator("a, li").count(), 0);
     assert.deepEqual(await send("winter", 200), { message: "winter", context: "", previous: [] });
     await chat.getByText(await form.getAttribute("data-empty")).waitFor();
+    // Clearing the chat cancels a pending search even if the transport still replies.
+    await page.evaluate(url => {
+      const fetch = window.fetch;
+      window.fetch = (path, options) => {
+        if (new URL(path, location.href).href !== url) return fetch(path, options);
+        window.fetch = fetch;
+        return new Promise(resolve => {
+          window.lateChat = { signal: options.signal, resolve };
+        });
+      };
+    }, url);
+    await message.press("Enter");
+    await chat.locator(".chat-stop").waitFor();
+    await chat.locator(".chat-clear").click();
+    assert.ok(await page.evaluate(candidates => {
+      window.lateChat.resolve(Response.json({ candidates }));
+      return window.lateChat.signal.aborted;
+    }, choices));
+    assert.equal(await answer.textContent(), "");
     await toggle.click();
     assert.equal(await input.inputValue(), "Unsent filters");
     await toggle.click();

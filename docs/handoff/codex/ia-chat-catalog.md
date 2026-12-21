@@ -14,3 +14,4 @@ How to check: run the discovery tests, staff login browser scenario and CI.
 After d97127a1a both turn tests failed against the existing literal grammar, including an ordinal without context.
 After 6713d956c the interpreter and resolver pass all 13 clue tests. Added reordering, visibility and HTTP refusal tests for the next step.
 After e9b4be71d added a 4096-byte no-store endpoint with live authorization before and after the query and separate guided-chat Fluent keys. The other locale changes concern check-in, staff grants, author tables and preference triage only. Browser proof staged before dialog wiring.
+After 79f26a124 all three targeted web tests passed. Wired only the search help controller. #1490 edits a separate author table closure roughly 1000 lines away. Running Chromium with the fictional two-credit catalog, and the staff smoke test.
