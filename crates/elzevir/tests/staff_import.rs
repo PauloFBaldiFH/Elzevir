@@ -269,7 +269,7 @@ fn each_batch_page_shows_the_day_the_daily_removal_deletes_it() {
     }
     drop(db);
     let fixture = Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../elzevir-store/tests/data/import-samples/02-folio/datasets/cornell/instances.tsv");
+        .join("../../samples-import-tool/02-folio/datasets/cornell/instances.tsv");
     let staged = Command::new(env!("CARGO_BIN_EXE_elzevir"))
         .args(["import", "stage-set", "--data-dir"])
         .arg(data.path())
@@ -890,7 +890,7 @@ fn staff_can_select_native_registries_and_confirm_the_biblivre_profile() {
 #[test]
 fn postgres_inventory_agrees_with_cli_and_cannot_confirm_a_stale_report() {
     let file = Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../elzevir-store/tests/data/import-samples/BKP_BIBLIOTECA (2).backup");
+        .join("../../samples-import-tool/BKP_BIBLIOTECA (2).backup");
     let output = Command::new(env!("CARGO_BIN_EXE_elzevir"))
         .args(["import", "inventory"])
         .arg(&file)
@@ -966,8 +966,7 @@ fn postgres_inventory_agrees_with_cli_and_cannot_confirm_a_stale_report() {
 fn staff_source_sets_require_current_permissions_and_complete_uploads() {
     let data = tempfile::tempdir().unwrap();
     let ana_id = account(data.path());
-    let fixture =
-        Path::new(env!("CARGO_MANIFEST_DIR")).join("../elzevir-store/tests/data/import-samples");
+    let fixture = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../samples-import-tool");
     // A pre-existing batch owned by an operator who now only has cataloguing:
     // the CLI applies the same rule as Staff, so stage it while Ana still has
     // patrons and circulation, then take them away.
@@ -1073,7 +1072,7 @@ fn staff_groups_archive_members_in_the_order_selected() {
     let data = tempfile::tempdir().unwrap();
     account(data.path());
     let fixture = Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../elzevir-store/tests/data/import-samples/evergreen-sample.zip");
+        .join("../../samples-import-tool/evergreen-sample.zip");
     let stage = Command::new(env!("CARGO_BIN_EXE_elzevir"))
         .args(["import", "stage", "--operator", "2", "--data-dir"])
         .arg(data.path())
@@ -1118,7 +1117,7 @@ fn staff_private_relation_review_checks_permission_revision_and_source_bytes() {
     let dir = tempfile::tempdir().unwrap();
     account(dir.path());
     let samples = Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../elzevir-store/tests/data/import-samples/02-folio/datasets/cornell");
+        .join("../../samples-import-tool/02-folio/datasets/cornell");
     let staged = Command::new(env!("CARGO_BIN_EXE_elzevir"))
         .args(["import", "stage-set", "--operator", "2", "--data-dir"])
         .arg(dir.path())
@@ -1503,8 +1502,8 @@ fn field_review_rechecks_staff_decisions_in_the_cli_and_rejects_ambiguous_forms(
 fn inspected_source_is_private_scoped_and_identical_in_cli_and_staff() {
     let dir = tempfile::tempdir().unwrap();
     account(dir.path());
-    let hybrid = Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../elzevir-store/tests/data/import-samples/MARCXML-sample.sql");
+    let hybrid =
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("../../samples-import-tool/MARCXML-sample.sql");
     let first = dir.path().join("a");
     let second = dir.path().join("b");
     let table = dir.path().join("opaque");

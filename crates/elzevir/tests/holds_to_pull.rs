@@ -532,8 +532,8 @@ fn the_desk_lends_on_site_when_the_library_turns_it_on() {
     let checkout = |address: SocketAddr, barcode: &str| {
         let cir = sign_in(address, "cir");
         let page = request(address, "GET", &record, &cir, "");
-        let desks = page.split_once("id=\"checkout-desk\"").unwrap().1;
-        let desk = after(desks, "value=\"").to_owned();
+        // The record lends at the session's active branch, which it carries.
+        let desk = after(page.split_once("name=\"desk\"").unwrap().1, "value=\"").to_owned();
         let form = format!("{cir}Content-Type: application/x-www-form-urlencoded\r\n");
         let lent = request(
             address,

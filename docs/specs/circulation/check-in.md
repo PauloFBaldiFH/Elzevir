@@ -4,7 +4,7 @@
 
 ## 1. Behavior
 
-1. The `circ.checkin` command requires circulation permission and receives the barcode, desk branch, and time in the library's time zone. Trim spaces from the barcode.
+1. The `circ.checkin` command requires circulation permission and receives the barcode, desk branch, and time in the library's time zone. Trim spaces from the barcode. At the staff desks the desk branch is the session's active branch ([staff profiles](../operations/staff-profiles.md), items 50 to 55), which the desk names and does not ask for (item `W2-02`); SIP2 sends its own.
 2. Rejections with no writes: unknown barcode (Koha: `BadBarcode`) and withdrawn item (`withdrawn` differs from 0 with `BlockReturnOfWithdrawnItems` enabled, the default).
 3. If there is a loan, it ends and moves to closed loans with the check-in date and desk branch. The patron remains recorded only when their reading history is retained ([patrons](patrons.md), §5). The response identifies who had the item and whether it was overdue (due date before check-in, Koha: `is_overdue`). Overdue check-in can suspend the patron ([suspension](suspension.md)).
 4. Check-in still happens without a loan (Koha: `NotIssued`). The item goes to the desk branch and follows the transfer rules.

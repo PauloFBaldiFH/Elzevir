@@ -8,7 +8,7 @@ const base = process.env.ELZEVIR_URL ?? "http://127.0.0.1:8080";
 const login = process.env.ELZEVIR_LOGIN ?? "admin";
 const password = process.env.ELZEVIR_PASSWORD;
 assert.ok(password, "ELZEVIR_PASSWORD is required");
-const fixture = new URL("../crates/elzevir-store/tests/data/import-samples/02-folio/datasets/cornell/", import.meta.url);
+const fixture = new URL("../samples-import-tool/02-folio/datasets/cornell/", import.meta.url);
 const records = await Promise.all(
   ["instances.tsv", "recordholdings.tsv", "items.tsv"].map(async (name) => ({
     name,
@@ -59,7 +59,7 @@ try {
   assert.deepEqual(replay.identities.map((d) => d.member), [3, 2, 1]);
   console.log("e2e: Cornell hierarchy and explicit recipe replay passed after renaming and reordering");
 
-  const samples = new URL("../crates/elzevir-store/tests/data/import-samples/", import.meta.url);
+  const samples = new URL("../samples-import-tool/", import.meta.url);
   await stage(await Promise.all(["04-openbiblio/biblio.sql", "MARCXML-sample.sql"].map(async (path, index) => ({
     name: `member-${index}`,
     mimeType: "application/octet-stream",
