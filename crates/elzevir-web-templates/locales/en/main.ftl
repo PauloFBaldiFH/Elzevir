@@ -790,6 +790,16 @@ browse-pages = Pages of headings
 browse-previous = Previous
 browse-next = Next
 did-you-mean = Did you mean:
+see-reference = You searched for “{ $typed }”; see
+see-reference-adopted = “{ $typed }” is also a heading of its own:
+see-reference-agent = ({ $count ->
+    [one] author, 1 title
+   *[other] author, { $count } titles
+})
+see-reference-subject = ({ $count ->
+    [one] subject, 1 title
+   *[other] subject, { $count } titles
+})
 search-op-and = and
 search-op-or = or
 search-op-not = not

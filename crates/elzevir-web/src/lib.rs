@@ -208,6 +208,7 @@ mod return_when;
 mod saved_searches;
 mod screens;
 mod security;
+mod see_references;
 mod serials;
 mod session;
 mod shipments;

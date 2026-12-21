@@ -4821,6 +4821,16 @@ browse-pages = Páginas de cabeçalhos
 browse-previous = Anteriores
 browse-next = Próximos
 did-you-mean = Você quis dizer:
+see-reference = Você buscou “{ $typed }”; veja
+see-reference-adopted = “{ $typed }” também é um cabeçalho próprio:
+see-reference-agent = ({ $count ->
+    [one] autor, 1 título
+   *[other] autor, { $count } títulos
+})
+see-reference-subject = ({ $count ->
+    [one] assunto, 1 título
+   *[other] assunto, { $count } títulos
+})
 search-op-and = e
 search-op-or = ou
 search-op-not = exceto
