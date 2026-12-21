@@ -1083,8 +1083,6 @@ const MIGRATIONS: &[&str] = &[
     "SELECT 1;",
     // 232: the split of the circulation and fines permissions (staff-profiles.md, item 43a).
     include_str!("circulation_permissions.sql"),
-    // 235: the default of the home carousel (cover-carousel.md, item 16).
-    include_str!("appearance_carousel_default.sql"),
 ];
 
 /// The migration that creates `match_keys`.

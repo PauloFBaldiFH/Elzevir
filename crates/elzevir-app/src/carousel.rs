@@ -149,9 +149,9 @@ pub struct CarouselSettings {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
 pub enum CarouselModel {
     /// A row of covers that scrolls sideways.
+    #[default]
     Strip,
     /// One larger cover in the middle, the others tilted at its sides.
-    #[default]
     Coverflow,
     /// One cover at a time with its text, and small covers below.
     Spotlight,
@@ -179,25 +179,15 @@ impl CarouselModel {
 }
 
 /// The home carousel as the library set it on the appearance page (items 14 and 16).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
 pub struct HomeCarousel {
     /// How it moves.
     pub model: CarouselModel,
     /// Its source and count.
     pub settings: CarouselSettings,
-    /// Whether it turns by itself every 5 seconds (item 9); on unless the library turns
-    /// it off.
+    /// Whether it turns by itself every 5 seconds (item 9); off unless the library
+    /// turns it on.
     pub moves: bool,
-}
-
-impl Default for HomeCarousel {
-    fn default() -> Self {
-        Self {
-            model: CarouselModel::default(),
-            settings: CarouselSettings::default(),
-            moves: true,
-        }
-    }
 }
 
 /// The titles the index is asked for (item 4).

@@ -28,11 +28,11 @@ The OPAC home has shown a strip of the titles catalogued last since task 3.3: th
 ### Models (part a3)
 
 7. **Three models.** The library picks how the carousel moves:
-   - **Strip**: a row of covers of the same height that scrolls sideways with snapping, as the strip of today. Previous and next buttons move it by one screen.
-   - **Coverflow** (the default, Paulo, 2026-12-21): one cover in the middle, larger, with the others tilted at its sides; previous and next bring the neighbour to the middle, and a click on a cover at the side brings it there before its link is followed. The covers loop, so the last titles wait at the left of the first. This is the 3D model of Koha Nexus.
+   - **Strip** (the default): a row of covers of the same height that scrolls sideways with snapping, as the strip of today. Previous and next buttons move it by one screen.
+   - **Coverflow**: one cover in the middle, larger, with the others tilted at its sides; previous and next bring the neighbour to the middle, and a click on a cover at the side brings it there before its link is followed. The covers loop, so the last titles wait at the left of the first. This is the 3D model of Koha Nexus.
    - **Spotlight**: one cover at a time, at the image size, with its title, author and date beside it and a row of small covers below to pick another.
 8. **Each cover is a link** to its record page (`/record/{id}`), with the title as the image's text alternative, and the title and first author under or beside it as text. A cover image that fails to load leaves its sketch with the title on it, or, for a cover kept before sketches existed, the title in a box of the same size.
-9. **Moving by itself.** "Turns by itself" is on by default (Paulo, 2026-12-21), and the library may turn it off. When on, the carousel moves to the next cover every 5 seconds, and:
+9. **Moving by itself.** The library may turn on "Turns by itself", off by default. When on, the carousel moves to the next cover every 5 seconds, and:
    - a "Pause" button comes first in the carousel, and its choice is kept for the reader's visit;
    - it stops while the pointer is over it or the focus is inside it;
    - it never moves by itself when the reader's system asks for reduced motion.
@@ -46,11 +46,11 @@ The OPAC home has shown a strip of the titles catalogued last since task 3.3: th
 
 14. **The appearance page.** `GET /equipe/admin/aparencia` gains a "Home carousel" group: the model (three choices with a small drawing each), the source (new titles, or a published library list chosen by name), the count (4 to 24) and "Turns by itself". The group shows how many titles the carousel shows now (those that pass item 1, up to the count), and says when they are fewer than 4 (item 5) or when the chosen list is no longer published (item 2). The source offers only published library lists.
 15. **Permission and command.** Changing the carousel needs **administration**, as the rest of the appearance (appearance.md, item 5). `appearance.carousel` saves the four settings with the version it read; a stale version is refused and the form keeps what was chosen. The command goes to `audit_log` with the person who ran it.
-16. **Storage.** Four columns of the `appearance` row (a new migration): `carousel_model` (`strip`, `coverflow`, `spotlight`), `carousel_list_id` (a library list, or empty for new titles), `carousel_count` (4 to 24) and `carousel_moves` (0 or 1), with `CHECK`s. Deleting the list empties `carousel_list_id` (a trigger on `record_lists`). The server reads them with the rest of the appearance (item 7 there). The default changed on 2026-12-21 from Strip, still, to Coverflow that turns by itself: a migration gives it to a library that never saved the carousel, which the audit log tells, and leaves a saved choice as it is, even when it is the old default.
+16. **Storage.** Four columns of the `appearance` row (a new migration): `carousel_model` (`strip`, `coverflow`, `spotlight`), `carousel_list_id` (a library list, or empty for new titles), `carousel_count` (4 to 24) and `carousel_moves` (0 or 1), with `CHECK`s. Deleting the list empties `carousel_list_id` (a trigger on `record_lists`). The server reads them with the rest of the appearance (item 7 there).
 
 ### The Koha switch
 
-17. **Nothing to bring.** Koha has no carousel. The copy's carousel lives in `OPACUserJS`, which the switch already reports as not carried over (appearance.md, item 9), and its nightly list in a file of Koha Nexus outside the database. After the switch the carousel shows new titles with the defaults of items 7 and 9, which a library changes on the appearance page.
+17. **Nothing to bring.** Koha has no carousel. The copy's carousel lives in `OPACUserJS`, which the switch already reports as not carried over (appearance.md, item 9), and its nightly list in a file of Koha Nexus outside the database. After the switch the carousel shows new titles in the Strip model, which a library changes on the appearance page.
 
 ## 2. Edge cases
 
@@ -66,7 +66,6 @@ The OPAC home has shown a strip of the titles catalogued last since task 3.3: th
 10. A title has a kept cover and a Google address: the kept cover shows, and the browser asks Google nothing for it.
 11. The library turns Google off in `[covers] sources` and restarts: titles whose only cover is a Google address leave the carousel, and item 5 may bring back the text strip.
 12. A square picture (1:1) keeps its whole width, with its blurred copy above and below; one of 5:7 loses 7% of its width and has no blurred copy.
-13. A library saved Strip, still, before the default changed: it keeps it.
 
 ## 3. Origin
 
@@ -81,7 +80,7 @@ No Koha behavior to match, so no oracle proof. The proof is the "done when" of d
 ## 5. Choices
 
 1. **Covers from every source** (Paulo, 2026-12-12): kept covers and the Google Books and Amazon addresses alike (item 1), since Open Library has few covers of Brazilian books, and Koha Nexus too uses Amazon covers. Google's terms forbid keeping its pictures and Amazon gives no license to keep them, so, as on the record page, the reader's browser loads them from the source, and the sketch the server keeps (covers.md, item 29) stands in while they load or when they never do. The first draft counted kept covers only, so that the home loaded nothing from another site; Paulo chose more titles over that.
-2. **Coverflow that turns by itself, by default** (Paulo, 2026-12-21; the first version was a Strip that stayed still). It moves every 5 seconds, with a Pause button, and stops under the pointer, with the focus inside and with reduced motion (item 9), as WCAG 2.2.2 asks; Koha Nexus moves every 3.5 seconds, always. The Showcase block never moves by itself (page-builder.md, item 33).
+2. **Does not move by itself unless the library asks**, unlike Koha Nexus (3.5 seconds, always). The Showcase block never moves by itself (page-builder.md, item 33); the carousel follows it by default, and when the library turns it on, it uses 5 seconds and a Pause button (item 9).
 3. **Text strip when there are too few covers** (item 5), in place of an empty or half-empty carousel.
 
 ## 6. Out of this version
