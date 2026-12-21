@@ -2543,7 +2543,6 @@ main:has(.content-reading) { max-width: 46rem; }
 .backdrop-choice:has(input:focus-visible) { outline: 3px solid var(--elzevir-color-primary); outline-offset: 2px; }
 .backdrop-name { display: flex; align-items: center; gap: 8px; padding: 7px 10px; }
 .backdrop-sample { position: relative; display: block; height: 96px; overflow: hidden; isolation: isolate; border-bottom: 1px solid var(--elzevir-color-border); background-color: var(--elzevir-color-page); }
-.backdrop-sample::before, .backdrop-sample::after { position: absolute; }
 .backdrop-sample::before { -webkit-mask: var(--backdrop-a) var(--backdrop-sample-fit, center bottom / cover no-repeat); mask: var(--backdrop-a) var(--backdrop-sample-fit, center bottom / cover no-repeat); }
 .backdrop-sample::after { -webkit-mask: var(--backdrop-b) var(--backdrop-sample-fit, center bottom / cover no-repeat); mask: var(--backdrop-b) var(--backdrop-sample-fit, center bottom / cover no-repeat); }
 .backdrop-sample[data-backdrop="dots"] { background-image: radial-gradient(var(--elzevir-color-page-dot) 0.9px, transparent 0.9px); background-size: 12px 12px; }
@@ -3490,6 +3489,7 @@ main:has(.suggestion-worklist) { max-width: 72rem; }
 [data-backdrop="confetti"] { --backdrop-a: url("/static/backdrops/confetti-a.svg"); --backdrop-b: url("/static/backdrops/confetti-b.svg"); --backdrop-strength: 0.34; --backdrop-fit: center top / 450px repeat; --backdrop-sample-fit: center top / 162px repeat; }
 html[data-backdrop="plain"] body, html[data-sheet] body { background-image: none; }
 html[data-sheet]:not([data-backdrop="own"]) body::before, html[data-sheet]:not([data-backdrop="own"]) body::after, .backdrop-sample::before, .backdrop-sample::after { content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none; background: var(--elzevir-tone-catalog); opacity: var(--backdrop-strength); }
+.backdrop-sample::before, .backdrop-sample::after { position: absolute; }
 html[data-sheet]:not([data-backdrop="own"]) body::before { -webkit-mask: var(--backdrop-a) var(--backdrop-fit, center bottom / cover no-repeat); mask: var(--backdrop-a) var(--backdrop-fit, center bottom / cover no-repeat); }
 html[data-sheet]:not([data-backdrop="own"]) body::after { -webkit-mask: var(--backdrop-b) var(--backdrop-fit, center bottom / cover no-repeat); mask: var(--backdrop-b) var(--backdrop-fit, center bottom / cover no-repeat); }
 [data-accent] { --backdrop-turn: 55deg; }
@@ -3499,6 +3499,10 @@ html[data-sheet] body::after, .backdrop-sample::after { filter: hue-rotate(var(-
 :root[data-theme="dark"] .page-backdrop { filter: brightness(0.55); }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .page-backdrop { filter: brightness(0.55); } }
 [data-sheet] main { width: calc(100% - 28px); margin: 28px auto; padding: 22px clamp(14px, 2vw, 28px) 28px; border: 1px solid var(--elzevir-color-border); border-radius: 16px; background: var(--elzevir-color-page); box-shadow: 0 10px 34px rgba(15, 23, 42, 0.1); }
+[data-sheet] main:has(.opac-canvas) { max-width: 103rem; }
+[data-sheet] .opac-canvas { width: auto; margin: 0; }
+[data-sheet] main:has(> #advanced-panel:not([hidden])) { max-width: 75rem; }
+[data-sheet] main > #advanced-panel { margin-inline: 0; }
 [data-sheet] main:has(> .opac-home) { width: auto; margin: 0; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; }
 [data-sheet] .opac-home > :not(.visually-hidden, .panel) { padding: 14px 16px 18px; border: 1px solid var(--elzevir-color-border); border-radius: 14px; background: var(--elzevir-color-page); }
 [data-sheet] .site-footer { width: calc(100% - 28px); margin-bottom: 28px; border: 1px solid var(--elzevir-color-border); border-radius: 16px; background: var(--elzevir-color-page); }
