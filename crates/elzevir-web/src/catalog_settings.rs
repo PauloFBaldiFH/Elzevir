@@ -50,7 +50,7 @@ pub(crate) fn offered(state: &AppState, session: &ActiveSession) -> bool {
 }
 
 /// The signed-in administrator and the settings, or the answer that ends the request.
-fn open(
+pub(crate) fn open(
     state: &AppState,
     headers: &HeaderMap,
 ) -> Result<(ActiveSession, Arc<dyn CatalogSettingsStore>), Box<Response>> {
@@ -359,6 +359,8 @@ pub(crate) async fn save(
         }
         Err(
             CatalogSettingsError::Refused(CatalogSettingsRefusal::InvalidProfile)
+            | CatalogSettingsError::AuthorTable(_)
+            | CatalogSettingsError::Denied
             | CatalogSettingsError::Busy
             | CatalogSettingsError::Unavailable(_),
         ) => StatusCode::SERVICE_UNAVAILABLE.into_response(),

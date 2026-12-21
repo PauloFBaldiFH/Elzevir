@@ -234,6 +234,7 @@ fn desks(data: &Path) {
                                     on_site: false,
                                     confirmed: true,
                                     exception: None,
+                                    keep_loan_period: false,
                                     at: at.clone(),
                                 },
                             ))

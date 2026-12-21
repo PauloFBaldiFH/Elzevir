@@ -374,11 +374,15 @@ def exercise(binary, root, server, env, multipart):
                 assert not list(destination.iterdir())
 
                 server.interrupt_download = False
-                if not multipart and sys.platform == "linux":
+                if sys.platform == "linux":
                     moved = root / "detached"
+                    reads = len(server.reads)
                     server.move_destination = (destination, moved)
                     failure = wait_job(info, start_job(info, recover), "failed")
                     assert failure.get("storage_failure") == "destination_unavailable", failure
+                    # The server moves the folder while serving the second part.
+                    # The worker must stop before asking for the third.
+                    assert server.reads[reads:][-1] == server.hold, server.reads[reads:]
                     assert not list(moved.glob("*.elzevir.zst"))
                     assert list(destination.iterdir()) == [destination / "existing"]
                     assert (destination / "existing").read_bytes() == b"unrelated"

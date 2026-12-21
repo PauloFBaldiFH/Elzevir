@@ -3001,6 +3001,7 @@ checkout-lend = Lend
 checkout-on-site = On site, due today
 loan-on-site = On site: due today, not renewed
 checkout-confirm = Confirm and lend
+checkout-keep-loan-period = Keep the loan period
 desk-exception-title = Open a desk exception
 desk-exception-reason = Reason
 desk-exception-pick = Choose a reason
@@ -3017,6 +3018,20 @@ checkout-done = Lent until { $date }: { $barcode }.
 checkout-alert-lost = The item was lost; it is found now.
 checkout-alert-debt = The patron owes { $amount }. The library chose to only warn below the checkout debt limit (Administration > Policy choices).
 checkout-alert-returned = Another patron had this item; it was returned first.
+checkout-alert-shortened = Loan shortened to { $days ->
+    [one] 1 day
+   *[other] { $days } days
+  }, until { $date }: { $holds ->
+    [one] 1 other patron waits
+   *[other] { $holds } other patrons wait
+  } for this title.
+checkout-alert-not-shortened = Loan period kept, as asked: { $holds ->
+    [one] 1 other patron waits
+   *[other] { $holds } other patrons wait
+  } for this title, which would have been lent for { $days ->
+    [one] 1 day
+   *[other] { $days } days
+  }.
 checkout-impossible-suspended = The patron is suspended until { $date }.
 checkout-impossible-suspended-lifted = The patron is suspended until the staff lift it.
 checkout-impossible-expired = The patron's enrolment ended on { $date }.
@@ -3045,6 +3060,14 @@ checkout-confirm-lost = The item is lost.
 checkout-confirm-held-waiting = The item is waiting for another patron's hold.
 checkout-confirm-held-in-transit = The item is in transit for another patron's hold.
 checkout-confirm-held = The item can fill another patron's hold.
+# Many patrons wait for the title: the loan is shorter (docs/specs/circulation/high-holds.md).
+checkout-confirm-high-holds = { $holds ->
+    [one] 1 other patron waits
+   *[other] { $holds } other patrons wait
+  } for this title: the loan is shortened to { $days ->
+    [one] 1 day
+   *[other] { $days } days
+  }, until { $date }.
 # Where the value of a refused checkout or renewal comes from, and what resolves it
 # (docs/specs/circulation/checkout.md, items 24 to 29).
 loan-source-rule = Source: the circulation rule “{ $rule }”, { $value }, set for { $branch } · { $category } · { $policy }.
@@ -3080,6 +3103,7 @@ loan-next-ask-exception-or-pay = Next: receive a payment first, or ask someone w
 loan-next-confirm = Next: confirm to lend anyway.
 loan-next-confirm-or-status = Next: confirm to lend anyway, or change the item's status in the catalog.
 loan-next-confirm-found = Next: confirm to lend it; the loan marks it found.
+loan-next-confirm-shortened = Next: confirm to lend for the shorter period, or tick “Keep the loan period” before confirming.
 loan-next-confirm-or-leave = Next: confirm to lend it anyway, or leave it for the hold.
 loan-next-return-today = Next: return it by the end of the day.
 loan-next-return-and-lend = Next: return the item and lend it again, if no hold waits for it.
@@ -3283,6 +3307,7 @@ trail-patrons-anonymize = Anonymized
 trail-patrons-export = Data exported
 trail-patrons-set-password = Password changed
 trail-patrons-change-own-password = Password changed by the patron
+trail-patrons-forget-own-history = Reading history forgotten by the patron
 trail-patrons-set-reading-history = Reading history { $state ->
     [on] kept
    *[off] not kept
@@ -3454,6 +3479,8 @@ trail-patrons-set-category-guarantee = Guarantor rules changed
 trail-circ-set-due-notices = Due date notices changed
 trail-catalog-settings-profile = Call number profile changed
 trail-catalog-settings-save = Catalog settings saved
+trail-author-table-publish = Author table section published
+trail-author-table-rollback = Author table section rolled back to an earlier version
 trail-circulation-settings-save = Choice saved: { $choices }
 trail-circulation-settings-reset = Choice back to the default: { $choices }
 trail-circulation-settings-migrate-koha = Choices brought from Koha: { $choices }
@@ -3882,6 +3909,22 @@ opac-privacy-download-hint = A file with everything the library keeps about you,
 opac-privacy-password = Password
 opac-privacy-download = Download my data
 opac-privacy-wrong-password = The password is not right.
+opac-privacy-forget-title = Forget my history
+opac-privacy-forget-hint = Take your name off the items you returned and the holds of yours that ended. The library keeps them without your name, for its statistics, and neither you nor the staff will see them as yours again.
+opac-privacy-forget-which = What to forget
+opac-privacy-forget-loans = Returned loans
+opac-privacy-forget-holds = Ended holds
+opac-privacy-forget-all = Both
+opac-privacy-forget-confirm = I understand this cannot be undone
+opac-privacy-forget = Forget
+opac-privacy-forget-unconfirmed = Tick the box that says you understand this cannot be undone.
+opac-privacy-forgotten = { $loans ->
+    [one] 1 returned loan
+   *[other] { $loans } returned loans
+} and { $holds ->
+    [one] 1 ended hold
+   *[other] { $holds } ended holds
+} no longer carry your name.
 opac-registration-open = Create an account
 opac-registration-title = Create an account
 opac-registration-hint = Fill in your details and choose a password. The library confirms your registration at your next visit.
@@ -3962,6 +4005,18 @@ opac-history-order-author = Author
 opac-history-dates = Lent on { $issued }, returned on { $returned }
 opac-history-untitled = Title no longer in the catalog
 opac-history-pages = Reading history pages
+opac-history-found = { $count ->
+    [one] 1 returned loan found
+   *[other] { $count } returned loans found
+}
+opac-history-none-found = No returned loan holds these words.
+opac-history-search = Search title or author
+opac-history-search-go = Search
+opac-history-download = Download my reading history
+opac-history-column-title = Title
+opac-history-column-author = Author
+opac-history-column-issued = Lent on
+opac-history-column-returned = Returned on
 opac-renewals-left = { $count ->
     [0] No renewals left
     [one] One renewal left
@@ -8363,6 +8418,13 @@ inspect-origin-file = Source: startup file. Line numbers refer to that file.
 inspect-origin-managed = Source: saved version { $version } (revision { $revision }), { $source }, edition { $edition }. Line numbers refer to the saved version.
 inspect-origin-shadow = This saved version replaces the section with the same name in the startup file, which generation no longer reads.
 inspect-unverified = The selected saved version failed verification. Generation refuses profiles that use this section. Ask an administrator to check the author table history.
+author-table-default-section = the default section
+author-table-refused-stale = Nothing was published: the author table section “{ $section }” or a call number profile that uses it changed after the comparison (revision or saved profiles). Compare the file again and review the new result.
+author-table-refused-expired = Nothing was published: this comparison expired or was already used (comparisons last 15 minutes and publish once). Compare the file again.
+author-table-refused-invalid = Nothing was published: the file, the section “{ $section }” or the source and edition cannot be saved as a version (each entry must be accepted, and source and edition filled in, up to 256 characters). Correct the file or the details and compare again.
+author-table-refused-target = Nothing was published: the chosen version does not fit the section “{ $section }” (it is already selected, belongs to another section or does not exist). Choose another version from the section's history.
+author-table-refused-unverified = Nothing was published: the saved version selected for “{ $section }” failed verification. Roll the section back to a verified version first.
+author-table-refused-corrupt = Nothing changed: the saved version chosen for “{ $section }” failed verification and cannot be selected. Choose another version from the section's history.
 tp-title = Check an author table file
 tp-help = Preview only. One section, up to 8 MiB and 100,000 lines. The file is sent to this library for checking and is not installed.
 tp-file = Local file

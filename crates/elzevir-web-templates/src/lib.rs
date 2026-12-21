@@ -601,6 +601,24 @@ impl I18n {
         self.format(key, Some(&args))
     }
 
+    /// Formats `key` with named numbers, which choose plural forms, and named texts.
+    #[must_use]
+    pub fn get_numbers_and_texts(
+        &self,
+        key: &str,
+        numbers: &[(&str, u64)],
+        texts: &[(&str, &str)],
+    ) -> String {
+        let mut args = fluent_bundle::FluentArgs::new();
+        for (name, value) in numbers {
+            args.set(*name, FluentValue::from(*value));
+        }
+        for (name, value) in texts {
+            args.set(*name, FluentValue::from(*value));
+        }
+        self.format(key, Some(&args))
+    }
+
     /// Formats `key` with named numbers, so that plural forms are chosen by the language.
     #[must_use]
     pub fn get_numbers(&self, key: &str, numbers: &[(&str, u64)]) -> String {
@@ -704,8 +722,10 @@ pub struct HistoryOrderLink {
 pub struct OpacReadingHistory<'a> {
     /// Interface texts.
     pub t: &'a I18n,
-    /// "N returned loans".
+    /// "N returned loans", or "N returned loans found" with a search.
     pub count: String,
+    /// The search typed, shown again in its field (spec, item 71).
+    pub search: Option<String>,
     /// "Page 2 of 5".
     pub page_text: String,
     /// How long each loan is kept, when the library set a period.

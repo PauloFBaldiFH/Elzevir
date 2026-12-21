@@ -617,6 +617,7 @@ const fn patron_kind(command: &PatronCommand) -> &'static str {
         PatronCommand::SetPassword { .. } => "patrons.set_password",
         PatronCommand::ChangeOwnPassword { .. } => "patrons.change_own_password",
         PatronCommand::SetReadingHistory { .. } => "patrons.set_reading_history",
+        PatronCommand::ForgetOwnHistory { .. } => "patrons.forget_own_history",
         PatronCommand::SetDueNotices { .. } => "patrons.set_due_notices",
         PatronCommand::SetAutoRenew { .. } => "patrons.set_auto_renew",
         PatronCommand::SetGuarantors { .. } => "patrons.set_guarantors",

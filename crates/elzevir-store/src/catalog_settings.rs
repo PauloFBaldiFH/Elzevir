@@ -149,6 +149,32 @@ impl CatalogSettingsStore for ElzevirStore {
             .map_err(|e| unavailable(&e))
     }
 
+    fn author_table(
+        &self,
+        actor: StaffId,
+        command: elzevir_app::call_number::versions::Command,
+    ) -> Result<i64, CatalogSettingsError> {
+        let pending = self
+            .submit_as(actor.0, WriteCommand::AuthorTable(Box::new(command)))
+            .map_err(|error| match error {
+                SubmitError::Busy => CatalogSettingsError::Busy,
+                SubmitError::Closed => CatalogSettingsError::Unavailable(error.to_string()),
+            })?;
+        match pending.wait() {
+            Ok(WriteOutput::AuthorTable(revision)) => Ok(revision),
+            Ok(_) => Err(CatalogSettingsError::Unavailable(
+                "the writer answered with another result".to_owned(),
+            )),
+            Err(CommandFailed::Rejected(WriteRefusal::AuthorTable(refusal))) => {
+                Err(CatalogSettingsError::AuthorTable(refusal))
+            }
+            Err(CommandFailed::Rejected(WriteRefusal::NotPermitted(_))) => {
+                Err(CatalogSettingsError::Denied)
+            }
+            Err(failure) => Err(CatalogSettingsError::Unavailable(failure.to_string())),
+        }
+    }
+
     fn catalog_settings(&self) -> Result<CatalogSettings, CatalogSettingsError> {
         self.readers()
             .read(|c| {

@@ -201,6 +201,7 @@ impl Library {
                 on_site: false,
                 confirmed: true,
                 exception: None,
+                keep_loan_period: false,
                 at: at("2026-11-19T10:00:00-03:00"),
             })),
         )
