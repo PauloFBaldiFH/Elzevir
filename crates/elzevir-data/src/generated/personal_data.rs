@@ -154,6 +154,7 @@ pub const PERSONAL_TABLES: &[PersonalTable] = &[
             "created_at",
             "updated_at",
             "note",
+            "send_id",
         ],
         export: &["account_lines"],
         anonymized: Anonymized::Kept,
