@@ -35,7 +35,7 @@ pub(crate) fn routes() -> Router<AppState> {
 
 /// Whether `session` sees who asked for alerts: the patrons permission (item 22).
 fn sees_patrons(session: &ActiveSession) -> bool {
-    session.identity.can(Permission::Patrons)
+    session.identity.can(Permission::EditPatrons)
 }
 
 /// The alerts block of `subscription`'s page: how many asked, and who for staff with the

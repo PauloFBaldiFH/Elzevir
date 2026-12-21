@@ -277,8 +277,8 @@
   <label for="new-cardnumber">{{ t.get("patron-card-new") }}</label>
   <input type="text" id="new-cardnumber" name="new_cardnumber" maxlength="32" autocomplete="off" placeholder="{{ t.get("patron-card-next") }}">
   <button type="submit" formaction="/equipe/leitores/{{ id }}/carteirinha" formnovalidate>{{ t.get("patron-card-replace") }}</button>
-</fieldset>
-<fieldset class="patron-enrolment patron-merge">
+</fieldset>{% endif %}
+{% if may_merge %}<fieldset class="patron-enrolment patron-merge">
   <legend class="visually-hidden">{{ t.get("patron-merge-title") }}</legend>
   <label for="merged-cardnumber">{{ t.get("patron-merge-cardnumber") }}</label>
   <input type="text" id="merged-cardnumber" name="merged_cardnumber" maxlength="32" autocomplete="off">

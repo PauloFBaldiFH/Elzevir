@@ -55,7 +55,7 @@ fn library() -> Library {
             password_hash: String::new(),
             permissions: [
                 Permission::Cataloguing,
-                Permission::Patrons,
+                Permission::EditPatrons,
                 Permission::OperateDesk,
                 Permission::StaffInterface,
             ]
