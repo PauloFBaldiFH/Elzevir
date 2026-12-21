@@ -277,8 +277,7 @@ fn decade(start: &str) -> Option<YearRange> {
 }
 
 // A proposal cannot swap reversed bounds or drop a malformed endpoint.
-fn interval(start: &str, end: &str) -> Option<YearRange> {
-    let (start, end) = (bound(start, 0)?, bound(end, 0)?);
+fn interval(start: u16, end: u16) -> Option<YearRange> {
     (start <= end).then_some(YearRange {
         from: Some(start),
         to: Some(end),
@@ -299,12 +298,17 @@ fn period(suffix: &str) -> Option<YearRange> {
             let year = bound(year, 0)?;
             (Some(year), Some(year))
         }
+        ["after", start, "and", "before", end]
+        | ["após" | "apos", start, "e", "antes", "de", end]
+        | ["depois", "de", start, "e", "antes", "de", end] => {
+            return interval(bound(start, 1)?, bound(end, -1)?);
+        }
         ["between", start, "and", end] | ["entre", start, "e", end] => {
-            return interval(start, end);
+            return interval(bound(start, 0)?, bound(end, 0)?);
         }
         [years] | ["published" | "publicadas", years] => {
             let (start, end) = years.split_once(['-', '–'])?;
-            return interval(start, end);
+            return interval(bound(start, 0)?, bound(end, 0)?);
         }
         ["since" | "from" | "desde", year] | ["a", "partir", "de", year] => {
             (Some(bound(year, 0)?), None)

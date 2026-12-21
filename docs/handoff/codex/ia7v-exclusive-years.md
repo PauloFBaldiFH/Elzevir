@@ -7,3 +7,4 @@ Decisions: convert to the existing inclusive public bounds once.
 Dead ends: none.
 How to check: run guided_discovery tests, staff-login and the workspace gates.
 After 77d5450e7: strict interval test failed on the missing plan. Search, browser and fuzz cases added.
+Implemented after 6f8d3aeed. Reused bound validation. Running guided tests and CI.
