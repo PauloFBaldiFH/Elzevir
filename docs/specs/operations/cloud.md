@@ -105,6 +105,10 @@ interruption. Restart never repeats a download. History opens the matching
 receipt for review, even without a managed local copy. The most recently
 accepted attempt determines the guidance. A new panel asks for a folder
 before retrying and never infers a local file from a completed job.
+For each download with a matching receipt, distinguish insufficient space,
+an unavailable folder, a write failure and an existing file in the history
+row. Use that job's own outcome, even after a newer attempt for the same
+archive. Without a matching observation keep the generic job state.
 An earlier account, a missing receipt or a generic legacy cloud job grants
 no recovery action.
 

@@ -1,5 +1,7 @@
 # Milestone D — restore
 
+> The PNG screen captures this page used to link were removed from the repository on 2026-12-21, because evidence is kept as text (see "Evidence without images" in `CLAUDE.md`). The labels below remain as a record of what was captured. The images are still in the git history before that change.
+
 Milestone C entered the main by [PR #300](https://github.com/PauloFBaldiFH/Elzevir/pull/300). The basis of this comparison is `c799bd96` and Milestone D code is in `1b6c6d9d`. The comparative study identified two obstacles in the recovery of a copy. It was necessary to discover the F2 key to choose files. In the personal installation, the review also offered a replacement that the helper only performs in managed installations. [Study and priorities](../../operations-panel-roadmap.md) · [Restore contract in the panel](../../specs/operations/operations-panel.md)
 
 ## Visual comparison
@@ -8,18 +10,18 @@ The core images are the 08 and 09 proposals of the author's package. Images from
 
 | Course | Before | Proposal | Mark D |
 | --- | --- | --- | --- |
-| File Selection | ![Previous selector with shortcuts](before-picker.png) | ![Reference provided for the selector](08-restore-picker.png) | ![Selector with clickable controls and item details](choose-file-160x45.png) |
-| Review on personal installation | ![Application choice in the previous version](before-review.png) | ![Reference provided for verification](09-restore-verification.png) | ![Destination, observed conditions, authenticated scope and personal procedure](personal-review-80x24.png) |
+| File Selection | Previous selector with shortcuts | Reference provided for the selector | Selector with clickable controls and item details |
+| Review on personal installation | Application choice in the previous version | Reference provided for verification | Destination, observed conditions, authenticated scope and personal procedure |
 
 The selector gives access to the personal folder, backup folder and cloud files. In 160×45 the list and details are side by side. In 80×24 the list gains the width of the terminal. The review path saves on-screen the destination, copy date, scheme, scope and impact on database and configuration. The free disk and session count are observations of the time of the query. The preparation and security checks continue in the executable.
 
 | Status of operation | Real Capture |
 | --- | --- |
-| Before first validation | [Restore area](restore-start.png) |
-| Choice of copy and key in the panel host | [Copies of the institution](choose-file-80x24.png) · [Files for key selection](key-picker.png) |
-| Paths filled before authentication | [Validate copy](verify-key-file.png) |
-| Review available after authentication | [Return to power station](verified-copy-80x24.png) · [Personal widescreen review](personal-review.png) |
-| Diverging key after previous validation | [Unavailable validation and revision failure](key-mismatch.png) |
+| Before first validation | Restore area |
+| Choice of copy and key in the panel host | Copies of the institution · Files for key selection |
+| Paths filled before authentication | Validate copy |
+| Review available after authentication | Return to power station · Personal widescreen review |
+| Diverging key after previous validation | Unavailable validation and revision failure |
 
 ## What the trial proved
 

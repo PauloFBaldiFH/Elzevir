@@ -2788,6 +2788,68 @@ opac-password-change = Trocar a senha
 opac-password-current = Senha atual
 opac-password-wrong-current = A senha atual não está certa.
 opac-password-changed = Sua senha foi trocada. Os outros lugares em que você estava conectado saíram da conta.
+opac-privacy = Privacidade
+opac-privacy-intro = O que a biblioteca guarda sobre você, por quanto tempo e quantas vezes a equipe da biblioteca abriu o seu cadastro. Você também pode baixar uma cópia de tudo.
+opac-privacy-kept-title = O que guardamos
+opac-privacy-kept-patron = Seu cadastro: nome, número do cartão, CPF, contato e endereço
+opac-privacy-kept-additional-fields = Dados adicionais do seu cadastro
+opac-privacy-kept-former-cards = Números de cartão que você usou antes
+opac-privacy-kept-loans = Empréstimos em aberto
+opac-privacy-kept-returned-loans = Empréstimos devolvidos ligados a você
+opac-privacy-kept-holds = Reservas em aberto
+opac-privacy-kept-ended-holds = Reservas encerradas ligadas a você
+opac-privacy-kept-account-lines = Débitos e pagamentos
+opac-privacy-kept-account-offsets = Pagamentos aplicados a débitos
+opac-privacy-kept-restrictions = Suspensões e bloqueios
+opac-privacy-kept-notices = Avisos enviados a você
+opac-privacy-kept-notice-items = Exemplares citados nos seus avisos
+opac-privacy-kept-notice-suggestions = Decisões sobre sugestões de compra nos seus avisos
+opac-privacy-kept-notice-serial-issues = Fascículos novos citados nos seus alertas
+opac-privacy-kept-message-preferences = Suas escolhas de mensagens
+opac-privacy-kept-telegram-links = Conversas do Telegram ligadas a você
+opac-privacy-kept-suggestions = Suas sugestões de compra
+opac-privacy-kept-lists = Listas que você mantém ou que foram compartilhadas com você
+opac-privacy-kept-serial-alerts = Alertas de fascículos novos que você pediu
+opac-privacy-kept-routing-lists = Listas de circulação que citam você
+opac-privacy-kept-card-batches = Lotes de carteirinhas que citam você
+opac-privacy-kept-guarantors = Seus fiadores
+opac-privacy-kept-guarantees = Leitores de quem você é fiador
+opac-privacy-kept-detail-request = Seu pedido de mudança de dados, aguardando
+opac-privacy-kept-password-recovery = Um link para escolher a senha, aguardando
+opac-privacy-kept-origins = Sistemas de onde veio o seu cadastro
+opac-privacy-kept-record-access = Vezes em que a equipe da biblioteca abriu o seu cadastro
+opac-privacy-kept-other = Outros registros ({ $key })
+opac-privacy-periods-title = Por quanto tempo
+opac-privacy-history-kept-days = Você mantém um histórico de leitura: os exemplares que você devolve e as suas reservas encerradas ficam ligados a você por { $days ->
+    [one] 1 dia
+   *[other] { $days } dias
+}; depois a biblioteca os guarda sem o seu nome.
+opac-privacy-history-kept = Você mantém um histórico de leitura: os exemplares que você devolve e as suas reservas encerradas ficam ligados a você até você deixar de mantê-lo.
+opac-privacy-history-not-kept = Você não mantém histórico de leitura: quando você devolve um exemplar ou uma reserva sua se encerra, a biblioteca guarda o registro sem o seu nome.
+opac-privacy-history-choose = Escolher se mantém um histórico de leitura
+opac-privacy-expired-days = Se a sua inscrição vencer, o seu cadastro é anonimizado { $days ->
+    [one] 1 dia
+   *[other] { $days } dias
+} depois do vencimento, a menos que ainda haja um empréstimo, uma reserva ou um débito em aberto.
+opac-privacy-expired-kept = O seu cadastro continua depois que a inscrição vence, até a biblioteca anonimizá-lo.
+opac-privacy-suggestions-days = Uma sugestão de compra que não aguarda mais decisão é apagada { $days ->
+    [one] 1 dia
+   *[other] { $days } dias
+} depois da última mudança.
+opac-privacy-suggestions-kept = As suas sugestões de compra ficam até a biblioteca apagá-las.
+opac-privacy-account = Os seus débitos e pagamentos ficam como registro financeiro da biblioteca, também depois que o cadastro é anonimizado.
+opac-privacy-openings-title = Quem abriu o seu cadastro
+opac-privacy-openings-intro = Quantas vezes por mês a equipe da biblioteca abriu o seu cadastro, viu o seu CPF completo ou copiou os seus dados. Os nomes da equipe não aparecem.
+opac-privacy-openings-none = A equipe da biblioteca não abriu o seu cadastro.
+opac-privacy-month = Mês
+opac-privacy-opened = Cadastro aberto
+opac-privacy-id-number-shown = CPF mostrado
+opac-privacy-copied = Dados copiados
+opac-privacy-download-title = Baixar meus dados
+opac-privacy-download-hint = Um arquivo com tudo o que a biblioteca guarda sobre você, o mesmo arquivo que a biblioteca lhe entregaria. Digite a senha de novo, porque outra pessoa pode usar este computador.
+opac-privacy-password = Senha
+opac-privacy-download = Baixar meus dados
+opac-privacy-wrong-password = A senha não está certa.
 opac-registration-open = Criar uma conta
 opac-registration-title = Criar uma conta
 opac-registration-hint = Preencha seus dados e escolha uma senha. A biblioteca confirma o cadastro na sua próxima visita.
