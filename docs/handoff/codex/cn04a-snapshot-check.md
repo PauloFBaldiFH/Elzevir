@@ -11,3 +11,9 @@ Implemented streaming event checks, production decode and comparison against
 the audit payload for all published versions and baselines. Tests include
 a replacement with another valid content/digest pair and a removed rollback.
 Next: verify both recovery paths, lint and check against current main.
+
+1ab6d8f75: 14 catalog tests and 5 backup tests passed. Moved the legacy path
+into elzevir.toml in the test fixture. All four backup_cli tests now pass,
+including file-only and mixed libraries in CLI and personal recovery.
+Panel lock/signature test passed. Use cargo xtask ci to rebuild a stale xtask.
+Next: confirm legacy schema and lint. Defer activation to the reviewed path.

@@ -12,11 +12,12 @@ use elzevir_domain::call_number::{AuthorTable, MainEntry};
 use std::path::Path;
 
 const FILE: &str = "Ab 100\n@table kids\nAb 007\n";
-const CONFIG: &str = "[server]\ndata_dir = '.'\n[call_number]\nauthor_table = 'legacy.txt'\n";
+const CONFIG: &str = "[call_number]\nauthor_table = 'legacy.txt'\n";
 
 fn make_archive(directory: &Path, output: &Path, managed: bool) {
     let data = crate::open_store(directory).unwrap();
     let store = &data.store;
+    std::fs::write(directory.join("elzevir.toml"), CONFIG).unwrap();
     std::fs::write(directory.join("legacy.txt"), FILE).unwrap();
     if managed {
         let result = store
@@ -60,7 +61,13 @@ fn make_archive(directory: &Path, output: &Path, managed: bool) {
             .wait()
             .unwrap();
     }
-    archive::create(directory, CONFIG, output, Some(store.readers())).unwrap();
+    archive::create(
+        directory,
+        "[institution]\nname = 'Recovered'\n",
+        output,
+        Some(store.readers()),
+    )
+    .unwrap();
     data.store.shutdown().unwrap();
 }
 
