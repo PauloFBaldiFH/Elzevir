@@ -1152,7 +1152,7 @@ notice-center-one-patron = Somente os avisos de um leitor.
 notice-center-record = Ficha do leitor
 notice-center-everyone = Avisos de todos os leitores
 notice-center-runs = { $late ->
-    [0] Rodadas do dia: todas já rodaram hoje.
+    [0] Rodadas do dia: nenhuma deixou de rodar hoje.
     [one] Rodadas do dia: 1 ainda não rodou hoje.
    *[other] Rodadas do dia: { $late } ainda não rodaram hoje.
 }
@@ -1162,6 +1162,7 @@ notice-center-run-renewals = Renovações automáticas
 notice-center-run-fines = Multas
 notice-center-run-holds = Reservas vencidas
 notice-center-run-never = Nunca rodou.
+notice-center-run-off = Desligada nesta biblioteca: a reserva não retirada espera até a equipe cancelar. Quem cuida do servidor liga com expire_waiting na seção [circulation.holds] do elzevir.toml.
 notice-center-run-on = Rodou por último em { $date }.
 notice-center-run-queued = Rodou por último em { $date }: { $count ->
     [0] nenhum aviso gerado.

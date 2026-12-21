@@ -291,6 +291,9 @@ pub struct WebConfig {
     /// The server sends the e-mail notices: `[notices.email]` is set
     /// (docs/specs/circulation/notices.md, item 47).
     pub notices_by_email: bool,
+    /// The hourly run cancels the holds past their last pickup day, `expire_waiting` in
+    /// `[circulation.holds]` (docs/specs/circulation/holds.md, item 18).
+    pub expires_waiting_holds: bool,
     /// Whether patrons turn the automatic renewal of their loans on and off on the OPAC
     /// (docs/specs/circulation/automatic-renewal.md, item 16; Koha:
     /// `AllowPatronToControlAutorenewal`).
@@ -375,6 +378,7 @@ impl Default for WebConfig {
             anonymize_expired_days: None,
             suggestions_days: None,
             notices_by_email: false,
+            expires_waiting_holds: false,
             patrons_control_auto_renewal: false,
             on_site_checkouts: false,
             carry_notes: true,

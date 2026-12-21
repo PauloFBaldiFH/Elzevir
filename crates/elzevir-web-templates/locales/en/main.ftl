@@ -2216,7 +2216,7 @@ notice-center-one-patron = Notices to one patron only.
 notice-center-record = Patron record
 notice-center-everyone = Notices to every patron
 notice-center-runs = { $late ->
-    [0] Daily runs: all went through today.
+    [0] Daily runs: none missed today.
     [one] Daily runs: 1 has not gone through today.
    *[other] Daily runs: { $late } have not gone through today.
 }
@@ -2226,6 +2226,7 @@ notice-center-run-renewals = Automatic renewals
 notice-center-run-fines = Fines
 notice-center-run-holds = Expired holds
 notice-center-run-never = Has never run.
+notice-center-run-off = Off in this library: a hold not picked up waits until the staff cancel it. Whoever looks after the server turns it on with expire_waiting in the [circulation.holds] section of elzevir.toml.
 notice-center-run-on = Last ran on { $date }.
 notice-center-run-queued = Last ran on { $date }: { $count ->
     [0] no notice queued.

@@ -245,6 +245,8 @@ fn the_list_pages_filters_and_says_what_waits_for_a_mail_server() {
     assert!(first.contains("[notices.email]"), "{first}");
     // The runs of the day are above the list.
     assert!(first.contains("Overdue notices"), "{first}");
+    // The library never turned the expired holds run on: it is off, not missed.
+    assert!(first.contains("Off in this library"), "{first}");
     let second = get(&format!("{PAGE}?pagina=2"));
     assert!(second.contains("Notices 51 to 62 of 62"), "{second}");
     // Past the end goes to the last page; a filter the page never writes is refused.

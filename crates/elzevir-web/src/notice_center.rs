@@ -298,7 +298,11 @@ async fn show(
         t,
         &session.csrf,
         read,
-        (today(state), !state.inner.config.notices_by_email),
+        today(state),
+        (
+            !state.inner.config.notices_by_email,
+            state.inner.config.expires_waiting_holds,
+        ),
         notices,
     ))
 }
@@ -307,7 +311,8 @@ fn page_of<'a>(
     t: &'a I18n,
     csrf: &'a str,
     read: Read,
-    (today, no_mail): (Date, bool),
+    today: Date,
+    (no_mail, expires_holds): (bool, bool),
     notices: Vec<Notice>,
 ) -> StaffNoticeCenter<'a> {
     let Read {
@@ -322,6 +327,13 @@ fn page_of<'a>(
         .lines
         .first()
         .map(|line| full_name(&line.surname, line.first_name.as_deref()));
+    let runs: Vec<RunRow> = runs
+        .iter()
+        .map(|run| {
+            let on = run.name != RunName::ExpiredHolds || expires_holds;
+            run_row(t, run, on, today)
+        })
+        .collect();
     StaffNoticeCenter {
         t,
         csrf,
@@ -329,8 +341,8 @@ fn page_of<'a>(
         patron: ask
             .patron
             .map(|patron| (patron.0, named.unwrap_or_default())),
-        runs: runs.iter().map(|run| run_row(t, run, today)).collect(),
-        late_runs: number(runs.iter().filter(|run| run.day != Some(today)).count()),
+        late_runs: number(runs.iter().filter(|run| run.late.is_some()).count()),
+        runs,
         no_mail: (no_mail && waiting_for_mail > 0).then(|| {
             t.get_numbers(
                 "notice-center-no-mail",
@@ -485,9 +497,11 @@ fn row(t: &I18n, line: &NoticeLine) -> NoticeRow {
     }
 }
 
-/// Whether a daily run went through today, and what it queued (item 48).
-fn run_row(t: &I18n, run: &DailyRun, today: Date) -> RunRow {
+/// Whether a daily run went through today, and what it queued (item 48). A run the library
+/// keeps off says so and is never late.
+fn run_row(t: &I18n, run: &DailyRun, on: bool, today: Date) -> RunRow {
     let said = match (run.day, run.queued) {
+        _ if !on => t.get("notice-center-run-off"),
         (None, _) => t.get("notice-center-run-never"),
         (Some(day), None) => t.get_with("notice-center-run-on", "date", &shown(t, day)),
         (Some(day), Some(queued)) => t.get_count_and_texts(
@@ -505,7 +519,7 @@ fn run_row(t: &I18n, run: &DailyRun, today: Date) -> RunRow {
             RunName::ExpiredHolds => "notice-center-run-holds",
         }),
         said,
-        late: (run.day != Some(today)).then(|| t.get("notice-center-run-late")),
+        late: (on && run.day != Some(today)).then(|| t.get("notice-center-run-late")),
     }
 }
 
@@ -605,9 +619,15 @@ mod tests {
                     day: None,
                     queued: None,
                 };
-                let row = run_row(&t, &run, jiff::civil::date(2026, 12, 21));
+                let today = jiff::civil::date(2026, 12, 21);
+                let row = run_row(&t, &run, true, today);
                 assert!(!row.name.starts_with("notice-center-"), "{}", row.name);
                 assert!(row.late.is_some());
+                // A run the library keeps off is not one that failed to run.
+                let off = run_row(&t, &run, false, today);
+                assert_eq!(off.late, None);
+                assert_ne!(off.said, row.said);
+                assert!(off.said.contains("expire_waiting"), "{}", off.said);
             }
         }
     }
