@@ -23,6 +23,7 @@ use elzevir_app::staff::Permission;
 use elzevir_domain::catalog::{BranchId, Money};
 use elzevir_domain::checkin::{Destination, LoanOutcome, LostOutcome};
 use elzevir_domain::checkout::{Alert, Confirm};
+use elzevir_domain::high_holds::HighHolds;
 use elzevir_domain::hold::HoldMatch;
 use elzevir_domain::patron::{PatronId, is_expired};
 use elzevir_domain::renewal::RenewalRefusal;
@@ -42,11 +43,18 @@ use crate::{AppState, render};
 
 /// What the last circulation action left on the page.
 #[derive(Default)]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "independent marks the page shows, as in the template it fills"
+)]
 pub(crate) struct Outcome {
     pub(crate) notices: Vec<Notice>,
     /// The barcode to keep in the box, when a checkout waits for confirmation.
     pub(crate) barcode: String,
     pub(crate) confirm: bool,
+    /// The confirmation may keep the loan period although many patrons wait
+    /// (high-holds.md, item 13).
+    pub(crate) keep_offer: bool,
     /// The reasons the exception form offers, when the checkout needs a desk exception and
     /// the account may open one (desk-exceptions.md, item 10).
     pub(crate) exception: Option<Vec<(i64, String)>>,
@@ -542,6 +550,7 @@ pub(crate) async fn page(
         barcode: outcome.barcode,
         notices: outcome.notices,
         confirm: outcome.confirm,
+        keep_offer: outcome.keep_offer,
         exception: outcome.exception,
         exception_op: outcome.exception_op,
         on_site: state
@@ -651,6 +660,9 @@ pub(crate) struct CirculationForm {
     /// The exception's free text.
     #[serde(default)]
     exception_note: String,
+    /// "Keep the loan period" at a confirmation (Koha: `override_high_holds_tmp`).
+    #[serde(default)]
+    keep_loan_period: Option<String>,
 }
 
 impl CirculationForm {
@@ -698,6 +710,7 @@ fn desk_command(
             on_site,
             confirmed: false,
             exception: None,
+            keep_loan_period: false,
             at,
         }),
         // The confirmation carries the refused code, so the field is free for the next
@@ -709,6 +722,7 @@ fn desk_command(
             on_site,
             confirmed: true,
             exception: None,
+            keep_loan_period: form.keep_loan_period.is_some(),
             at,
         }),
         // The exception confirms too: it is asked only of what needs confirming.
@@ -719,6 +733,7 @@ fn desk_command(
             on_site,
             confirmed: true,
             exception: Some(form.exception()),
+            keep_loan_period: form.keep_loan_period.is_some(),
             at,
         }),
         // The exception passes the overdue row only (desk-exceptions.md, item 17).
@@ -789,6 +804,12 @@ pub(crate) async fn circulate(
             outcome.notices.extend(lent.alerts.iter().map(|alert| {
                 ok(match alert {
                     Alert::Lost(_) => t.get("checkout-alert-lost"),
+                    Alert::LoanShortened(shortened) => {
+                        shortened_text(t, "checkout-alert-shortened", shortened)
+                    }
+                    Alert::LoanNotShortened(shortened) => {
+                        shortened_text(t, "checkout-alert-not-shortened", shortened)
+                    }
                     Alert::ReturnedFromAnother => t.get("checkout-alert-returned"),
                     // The library chose to warn only below the limit (desk-exceptions.md,
                     // item 9).
@@ -818,6 +839,7 @@ pub(crate) async fn circulate(
             if let Some(pending) = pending(&refusal) {
                 outcome.barcode = form.code().trim().to_owned();
                 outcome.on_site = on_site;
+                outcome.keep_offer = asks_shorter_loan(&refusal);
                 match pending {
                     Pending::Confirm => outcome.confirm = true,
                     Pending::Exception(op) if session.identity.can(Permission::DeskException) => {
@@ -862,6 +884,28 @@ enum Pending {
     /// A desk exception with its reason, to lend (`except`) or to renew (`renew-except`)
     /// (desk-exceptions.md, items 10 and 17).
     Exception(&'static str),
+}
+
+/// Whether the refused checkout asks to confirm a shorter loan, so the confirmation may
+/// keep the loan period instead (high-holds.md, item 13).
+fn asks_shorter_loan(refusal: &CirculationRefusal) -> bool {
+    matches!(
+        refusal,
+        CirculationRefusal::Checkout(CheckoutRefusal::NeedsConfirmation(confirms))
+            if confirms.iter().any(|reason| matches!(reason, Confirm::HighHolds { .. }))
+    )
+}
+
+/// A line about a loan the waiting holds shorten, or would have shortened.
+pub(crate) fn shortened_text(t: &I18n, key: &str, shortened: &HighHolds) -> String {
+    t.get_numbers_and_texts(
+        key,
+        &[
+            ("holds", u64::try_from(shortened.holds).unwrap_or(u64::MAX)),
+            ("days", u64::from(shortened.duration)),
+        ],
+        &[("date", &due_text(t, &shortened.due))],
+    )
 }
 
 /// What `refusal` waits for, if a checkout can still go through.

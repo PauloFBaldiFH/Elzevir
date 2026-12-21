@@ -1942,6 +1942,7 @@ checkout-lend = Emprestar
 checkout-on-site = No local, devolve hoje
 loan-on-site = No local: devolve hoje, sem renovação
 checkout-confirm = Confirmar e emprestar
+checkout-keep-loan-period = Manter o prazo
 desk-exception-title = Abrir exceção no balcão
 desk-exception-reason = Motivo
 desk-exception-pick = Escolha um motivo
@@ -1958,6 +1959,20 @@ checkout-done = Emprestado até { $date }: { $barcode }.
 checkout-alert-lost = O exemplar estava perdido; agora foi encontrado.
 checkout-alert-debt = O leitor deve { $amount }. A biblioteca escolheu só avisar abaixo do teto de dívida para empréstimo (Administração > Escolhas de política).
 checkout-alert-returned = Outro leitor tinha este exemplar; ele foi devolvido antes.
+checkout-alert-shortened = Prazo reduzido para { $days ->
+    [one] 1 dia
+   *[other] { $days } dias
+  }, até { $date }: { $holds ->
+    [one] 1 outro leitor espera
+   *[other] { $holds } outros leitores esperam
+  } este título.
+checkout-alert-not-shortened = Prazo mantido, como pedido: { $holds ->
+    [one] 1 outro leitor espera
+   *[other] { $holds } outros leitores esperam
+  } este título, que seria emprestado por { $days ->
+    [one] 1 dia
+   *[other] { $days } dias
+  }.
 checkout-impossible-suspended = O leitor está suspenso até { $date }.
 checkout-impossible-suspended-lifted = O leitor está suspenso até a equipe retirar a suspensão.
 checkout-impossible-expired = A inscrição do leitor venceu em { $date }.
@@ -1986,6 +2001,14 @@ checkout-confirm-lost = O exemplar está perdido.
 checkout-confirm-held-waiting = O exemplar aguarda a retirada de uma reserva de outro leitor.
 checkout-confirm-held-in-transit = O exemplar está em trânsito para uma reserva de outro leitor.
 checkout-confirm-held = O exemplar atende a uma reserva de outro leitor.
+# Muitos leitores esperam o título: o empréstimo fica mais curto (docs/specs/circulation/high-holds.md).
+checkout-confirm-high-holds = { $holds ->
+    [one] 1 outro leitor espera
+   *[other] { $holds } outros leitores esperam
+  } este título: o prazo é reduzido para { $days ->
+    [one] 1 dia
+   *[other] { $days } dias
+  }, até { $date }.
 # De onde vem o valor de um empréstimo ou renovação recusados, e o que resolve
 # (docs/specs/circulation/checkout.md, itens 24 a 29).
 loan-source-rule = Origem: a regra de circulação “{ $rule }”, { $value }, definida para { $branch } · { $category } · { $policy }.
@@ -2021,6 +2044,7 @@ loan-next-ask-exception-or-pay = Próximo passo: receber um pagamento antes, ou 
 loan-next-confirm = Próximo passo: confirmar para emprestar mesmo assim.
 loan-next-confirm-or-status = Próximo passo: confirmar para emprestar mesmo assim, ou mudar a situação do exemplar no catálogo.
 loan-next-confirm-found = Próximo passo: confirmar para emprestar; o empréstimo o marca como encontrado.
+loan-next-confirm-shortened = Próximo passo: confirmar para emprestar pelo prazo reduzido, ou marcar “Manter o prazo” antes de confirmar.
 loan-next-confirm-or-leave = Próximo passo: confirmar para emprestar mesmo assim, ou deixá-lo para a reserva.
 loan-next-return-today = Próximo passo: devolvê-lo até o fim do dia.
 loan-next-return-and-lend = Próximo passo: devolver o exemplar e emprestá-lo de novo, se nenhuma reserva o espera.
@@ -2224,6 +2248,7 @@ trail-patrons-anonymize = Anonimizado
 trail-patrons-export = Dados exportados
 trail-patrons-set-password = Senha alterada
 trail-patrons-change-own-password = Senha alterada pelo leitor
+trail-patrons-forget-own-history = Histórico de leitura esquecido pelo leitor
 trail-patrons-set-reading-history = Histórico de leitura { $state ->
     [on] guardado
    *[off] não guardado
@@ -2395,6 +2420,8 @@ trail-patrons-set-category-guarantee = Regras de fiadores alteradas
 trail-circ-set-due-notices = Avisos de vencimento alterados
 trail-catalog-settings-profile = Perfil de número de chamada alterado
 trail-catalog-settings-save = Configurações do catálogo salvas
+trail-author-table-publish = Seção da tabela de autores publicada
+trail-author-table-rollback = Seção da tabela de autores voltou a uma versão anterior
 trail-circulation-settings-save = Escolha salva: { $choices }
 trail-circulation-settings-reset = Escolha de volta ao padrão: { $choices }
 trail-circulation-settings-migrate-koha = Escolhas trazidas do Koha: { $choices }
@@ -2826,6 +2853,22 @@ opac-privacy-download-hint = Um arquivo com tudo o que a biblioteca guarda sobre
 opac-privacy-password = Senha
 opac-privacy-download = Baixar meus dados
 opac-privacy-wrong-password = A senha não está certa.
+opac-privacy-forget-title = Esquecer meu histórico
+opac-privacy-forget-hint = Tire o seu nome dos exemplares que você devolveu e das suas reservas encerradas. A biblioteca os guarda sem o seu nome, para as estatísticas, e nem você nem a equipe os verão de novo como seus.
+opac-privacy-forget-which = O que esquecer
+opac-privacy-forget-loans = Empréstimos devolvidos
+opac-privacy-forget-holds = Reservas encerradas
+opac-privacy-forget-all = Os dois
+opac-privacy-forget-confirm = Entendo que isso não pode ser desfeito
+opac-privacy-forget = Esquecer
+opac-privacy-forget-unconfirmed = Marque a caixa que diz que você entende que isso não pode ser desfeito.
+opac-privacy-forgotten = { $loans ->
+    [one] 1 empréstimo devolvido
+   *[other] { $loans } empréstimos devolvidos
+} e { $holds ->
+    [one] 1 reserva encerrada
+   *[other] { $holds } reservas encerradas
+} não levam mais o seu nome.
 opac-registration-open = Criar uma conta
 opac-registration-title = Criar uma conta
 opac-registration-hint = Preencha seus dados e escolha uma senha. A biblioteca confirma o cadastro na sua próxima visita.
@@ -2906,6 +2949,18 @@ opac-history-order-author = Autor
 opac-history-dates = Emprestado em { $issued }, devolvido em { $returned }
 opac-history-untitled = Título que não está mais no catálogo
 opac-history-pages = Páginas do histórico de leitura
+opac-history-found = { $count ->
+    [one] 1 empréstimo devolvido encontrado
+   *[other] { $count } empréstimos devolvidos encontrados
+}
+opac-history-none-found = Nenhum empréstimo devolvido tem estas palavras.
+opac-history-search = Buscar título ou autor
+opac-history-search-go = Buscar
+opac-history-download = Baixar meu histórico de leitura
+opac-history-column-title = Título
+opac-history-column-author = Autor
+opac-history-column-issued = Emprestado em
+opac-history-column-returned = Devolvido em
 opac-renewals-left = { $count ->
     [0] Nenhuma renovação restante
     [one] Uma renovação restante
@@ -8408,6 +8463,13 @@ inspect-origin-file = Origem: arquivo de inicialização. Os números de linha s
 inspect-origin-managed = Origem: versão salva { $version } (revisão { $revision }), { $source }, edição { $edition }. Os números de linha se referem à versão salva.
 inspect-origin-shadow = Esta versão salva substitui a seção de mesmo nome do arquivo de inicialização, que a geração não lê mais.
 inspect-unverified = A versão salva selecionada falhou na verificação. A geração recusa os perfis que usam esta seção. Peça a um administrador que confira o histórico da tabela de autores.
+author-table-default-section = a seção padrão
+author-table-refused-stale = Nada foi publicado: a seção “{ $section }” da tabela de autores ou um perfil de número de chamada que a usa mudou depois da comparação (revisão ou perfis salvos). Compare o arquivo de novo e revise o novo resultado.
+author-table-refused-expired = Nada foi publicado: esta comparação expirou ou já foi usada (comparações valem 15 minutos e publicam uma vez). Compare o arquivo de novo.
+author-table-refused-invalid = Nada foi publicado: o arquivo, a seção “{ $section }” ou a fonte e a edição não podem ser salvos como versão (todas as entradas precisam ser aceitas, e fonte e edição preenchidas, com até 256 caracteres). Corrija o arquivo ou os dados e compare de novo.
+author-table-refused-target = Nada foi publicado: a versão escolhida não serve para a seção “{ $section }” (já está selecionada, é de outra seção ou não existe). Escolha outra versão no histórico da seção.
+author-table-refused-unverified = Nada foi publicado: a versão salva selecionada para “{ $section }” falhou na verificação. Volte a seção a uma versão verificada primeiro.
+author-table-refused-corrupt = Nada mudou: a versão salva escolhida para “{ $section }” falhou na verificação e não pode ser selecionada. Escolha outra versão no histórico da seção.
 tp-title = Conferir arquivo de tabela de autor
 tp-help = Somente prévia. Uma seção de até 8 MiB e 100.000 linhas. O arquivo é enviado à biblioteca para conferência, sem instalação.
 tp-file = Arquivo local

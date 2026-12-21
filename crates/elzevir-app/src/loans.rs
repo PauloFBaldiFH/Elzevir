@@ -43,6 +43,11 @@ pub struct CheckoutRequest {
     /// send one.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub exception: Option<crate::desk_exceptions::DeskException>,
+    /// The desk keeps the loan period although many patrons wait for the record (Koha:
+    /// `override_high_holds`, "Don't decrease loan length based on holds"); SIP2 and the
+    /// OPAC never send it (docs/specs/circulation/high-holds.md, item 13).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub keep_loan_period: bool,
     /// When, in the library's time zone.
     pub at: Zoned,
 }

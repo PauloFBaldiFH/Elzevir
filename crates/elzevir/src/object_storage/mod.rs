@@ -719,7 +719,7 @@ mod tests {
         op.write(&digest, b"checked".to_vec()).await.unwrap();
         let mut full = File::options().write(true).open("/dev/full").unwrap();
         assert_eq!(
-            parts::download(&op, &digest, &mut full, || None)
+            parts::download(&op, &digest, &mut full, || Ok(None))
                 .await
                 .unwrap_err(),
             FOLDER_FULL
