@@ -314,3 +314,95 @@ fn an_incoming_sql_definition_needs_the_recipients_own_live_sql_grant() {
     assert_status(&open(), 404);
     assert!(!request(addr, "GET", path, &recipient, "").contains("PrivateSQL"));
 }
+
+#[test]
+fn studio_runs_are_private_and_only_verified_revisions_are_attributed() {
+    let data = sharing_accounts();
+    let (_server, addr) = start(data.path());
+    let path = "/equipe/relatorios/estudio";
+    let sender = sign_in(addr, "sender");
+    let recipient = sign_in(addr, "recipient");
+    let get = |who: &str| request(addr, "GET", path, who, "");
+    let run = |who: &str, token: &str, args: &str| {
+        request(
+            addr,
+            "POST",
+            path,
+            &format!("{who}Content-Type: application/x-www-form-urlencoded\r\n"),
+            &format!("csrf={token}&value=654321&name=SensitiveTitle&{args}"),
+        )
+    };
+    let page = get(&sender);
+    let token = csrf(&page);
+    let post = |args: &str| run(&sender, token, args);
+    assert_status(&post("format=save"), 303);
+    assert_status(&run(&sender, "wrong", "format=html"), 403);
+    assert_status(&post("format=html&definition=broken"), 422);
+    assert!(!get(&sender).contains("id=\"studio-runs\""));
+    assert_status(&post("format=html&id=1&revision=1"), 200);
+    let history = get(&sender);
+    assert!(history.contains("id=\"studio-runs\""));
+    assert!(history.contains("#1 · Revision 1"));
+    let foreign = get(&recipient);
+    assert!(!foreign.contains("id=\"studio-runs\""));
+    assert_status(&run(&recipient, csrf(&foreign), "format=csv"), 403);
+    assert_status(
+        &run(&recipient, csrf(&foreign), "format=html&id=1&revision=1"),
+        200,
+    );
+    assert!(!get(&recipient).contains("#1 · Revision 1"));
+    assert_status(&post("format=json&id=1&revision=77"), 200);
+    assert_status(
+        &post(
+            "format=html&id=1&revision=1&definition=%7B%22version%22%3A1%2C%22columns%22%3A%5B%22item_id%22%5D%2C%22filter%22%3Anull%7D",
+        ),
+        200,
+    );
+    for action in ["count", "browse", "full_csv"] {
+        assert_status(&post(&format!("format={action}")), 200);
+    }
+    let db = rusqlite::Connection::open(data.path().join("elzevir.db")).unwrap();
+    db.execute(
+        "INSERT INTO staff_permissions SELECT id,'report_sql' FROM staff_accounts WHERE login='sender'",
+        [],
+    ).unwrap();
+    assert_status(
+        &post("format=html&mode=sql&sql=SELECT+item_id+FROM+inventory_v1+ORDER+BY+item_id"),
+        200,
+    );
+    let events = db
+        .prepare("SELECT command FROM audit_log WHERE kind='reports.run' ORDER BY seq")
+        .unwrap()
+        .query_map([], |r| r.get::<_, String>(0))
+        .unwrap()
+        .collect::<Result<Vec<_>, _>>()
+        .unwrap();
+    assert_eq!(events.len(), 8);
+    assert!(events[7].contains("\"sql\":true"));
+    assert_eq!(
+        events
+            .iter()
+            .filter(|s| s.contains("\"report_id\":1"))
+            .count(),
+        1
+    );
+    for event in &events {
+        for secret in [
+            "SELECT",
+            "inventory_v1",
+            "SensitiveTitle",
+            "654321",
+            "item_id",
+            "columns",
+            "withdrawn",
+        ] {
+            assert!(!event.contains(secret));
+        }
+    }
+    for _ in 0..20 {
+        assert_status(&post("format=html"), 200);
+    }
+    let latest = get(&sender);
+    assert_eq!(latest.matches("data-studio-run").count(), 20);
+    assert!(!latest.contains("#1 · Revision 1"));
+}

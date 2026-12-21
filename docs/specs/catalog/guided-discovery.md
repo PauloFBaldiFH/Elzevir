@@ -26,6 +26,7 @@ optional conjunctions or explicit exclusions between fields. A publication perio
 | Place of publication | `published in`, `place of publication` | `publicadas em`, `local de publicação`, `local de publicacao` |
 | Series | `series`, `in the series` | `série`, `serie`, `na série`, `na serie` |
 | Host title | `host title`, `host item`, `in the host` | `obra principal`, `na obra principal`, `título da obra principal`, `titulo da obra principal` |
+| Summary and notes | `in notes`, `in summary or notes` | `nas notas`, `no resumo ou nas notas` |
 | Conjunction | and | e |
 | Inclusive years | in YYYY, between YYYY and YYYY | em YYYY, entre YYYY e YYYY |
 
@@ -59,6 +60,20 @@ any alternative after another condition. For example, in
 `by "Mira" about "Rivers" or "Lakes"` the public form would allow
 "Lakes" without "Mira". Refuse the whole request with 422 and no link.
 Put the alternatives first instead. The remembered-words mode is unchanged.
+
+## Remembered details in notes (IA7q)
+
+Try `in notes "lighthouse" by "Mira"` or `nas notas "farol" de "Mira"`.
+Use the public Notes row, which searches both summary and bibliographic
+notes. A title or subject alone cannot satisfy it. The longer field
+name contains a literal conjunction and still occupies one row.
+Only an alternative after a quoted value adds another row.
+
+Support the ordinary all-words mode, exclusions, alternatives in the
+first field and an optional publication period. Refuse a summary-only
+request, exact or approximate notes and a repeated field under another
+name. Show the entered words and field label in the preview. Never
+retrieve or display note contents there.
 
 ## Finding parts by host title (IA7j)
 

@@ -186,6 +186,11 @@ fn word_field(name: &[&str]) -> Option<RowField> {
     match name {
         ["titled"] | ["com", "título" | "titulo"] => Some(RowField::Title),
         ["by" | "por" | "de"] => Some(RowField::Author),
+        // The public Notes field always includes summaries. Never promise either alone.
+        ["in", "notes"]
+        | ["in", "summary", "or", "notes"]
+        | ["nas", "notas"]
+        | ["no", "resumo", "ou", "nas", "notas"] => Some(RowField::Note),
         ["about" | "sobre"] => Some(RowField::Subject),
         ["person" | "pessoa"]
         | ["person", "or", "family"]
@@ -702,6 +707,48 @@ mod tests {
             r#"patron "Vale""#,
         ] {
             assert!(interpret(bad).is_none(), "{bad}");
+        }
+    }
+
+    #[test]
+    fn guided_discovery_notes_use_one_public_field_in_both_languages() {
+        for name in [
+            "in notes",
+            "in summary or notes",
+            "nas notas",
+            "no resumo ou nas notas",
+        ] {
+            let text = format!(r#"{name} “Farol” ou "Ilha" exceto de "Mira" 1992–1997"#);
+            let plan = interpret(&text).unwrap();
+            assert_eq!(plan.rows.first.field, RowField::Note);
+            assert_eq!(plan.rows.first.mode, Mode::All);
+            assert_eq!(plan.rows.first.text, "Farol");
+            let [other, excluded] = plan.rows.later.as_slice() else {
+                panic!("expected three rows")
+            };
+            assert_eq!(
+                (other.field, other.operator),
+                (RowField::Note, Operator::Or)
+            );
+            assert_eq!(
+                (excluded.field, excluded.operator),
+                (RowField::Author, Operator::Not)
+            );
+            assert_eq!(plan.years, YearRange::parse(Some("1992"), Some("1997")));
+        }
+    }
+
+    #[test]
+    fn guided_discovery_never_broadens_a_narrower_notes_request() {
+        for text in [
+            r#"in summary "Mira""#,
+            r#"no resumo "Mira""#,
+            r#"exact notes "Mira""#,
+            r#"approximate notes "Mira""#,
+            r#"in notes "Farol" no resumo ou nas notas "Ilha""#,
+            r#"in staff notes "Mira""#,
+        ] {
+            assert!(interpret(text).is_none(), "{text}");
         }
     }
 

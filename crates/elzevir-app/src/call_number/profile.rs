@@ -177,6 +177,14 @@ fn clean(value: &str, max: usize) -> bool {
 }
 
 impl Profile {
+    /// Whether rendering this layout can consult this exact author table section.
+    #[must_use]
+    pub fn uses_section(&self, section: &str) -> bool {
+        self.table_name == section
+            && matches!(self.method, Method::Table | Method::Title)
+            && self.layout.contains("{notation}")
+    }
+
     fn parts(&self) -> Result<Vec<Part<'_>>, Issue> {
         if !clean(&self.layout, 256)
             || !clean(&self.separator, 8)

@@ -1068,6 +1068,9 @@ const MIGRATIONS: &[&str] = &[
     "SELECT 1;",
     // 227. Immutable author table versions and their selection history.
     include_str!("author_tables.sql"),
+    // 228. Bound the cost of recent runs independently of unrelated staff activity.
+    "CREATE INDEX IF NOT EXISTS audit_report_runs ON audit_log(actor,seq)
+         WHERE kind='reports.run';",
 ];
 
 /// The migration that creates `match_keys`.
