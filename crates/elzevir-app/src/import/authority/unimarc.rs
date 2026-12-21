@@ -163,11 +163,19 @@ fn project(
                                     agency: agency.into(),
                                     number: n.into(),
                                 });
+                        let needs_review = additional || ids.next().is_some();
+                        // A "see also" that leads to no record stays in the original only
+                        // (authority-export.md, item 16).
+                        if (target.is_none() || needs_review)
+                            && unprojected.last() != Some(&position)
+                        {
+                            unprojected.push(position);
+                        }
                         relations.push(Reference {
                             form: Some(value),
                             target,
                             field: position,
-                            needs_review: additional || ids.next().is_some(),
+                            needs_review,
                         });
                     }
                 }

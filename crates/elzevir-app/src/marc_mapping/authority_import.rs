@@ -122,6 +122,7 @@ pub(crate) fn project(
     let mut relations = Vec::new();
     let mut sources = Vec::new();
     let mut unprojected = Vec::new();
+    let mut thesaurus = None;
     for (i, field) in record.fields.iter().enumerate() {
         let position = i + 1;
         let tag = field.tag();
@@ -162,7 +163,10 @@ pub(crate) fn project(
                 let additional = subfields
                     .iter()
                     .any(|s| !supported.contains(&s.code) && !b"vxyz01".contains(&s.code));
-                if additional || indicators[1] != b' ' {
+                let qualified = additional || indicators[1] != b' ';
+                // A title that ignores no character says nothing more in its indicator.
+                let title = tag.ends_with(b"30") && indicators[1] == b'0';
+                if qualified {
                     unprojected.push(position);
                 }
                 match tag[0] {
@@ -174,11 +178,14 @@ pub(crate) fn project(
                     }
                     b'4' => variants.push(heading),
                     _ => {
-                        relations.push(reference(
-                            heading,
-                            position,
-                            additional || indicators[1] != b' ',
-                        ));
+                        let link =
+                            reference(heading, position, qualified && (additional || !title));
+                        // A "see also" that leads to no record stays in the original only
+                        // (authority-export.md, item 16).
+                        if link.target.is_none() && !qualified {
+                            unprojected.push(position);
+                        }
+                        relations.push(link);
                     }
                 }
             }
@@ -191,6 +198,17 @@ pub(crate) fn project(
                     unprojected.push(position);
                 }
             }
+            Field::Data { subfields, .. } if tag == b"040" => {
+                if thesaurus.is_none() {
+                    thesaurus = subfields
+                        .iter()
+                        .find(|s| s.code == b'f')
+                        .and_then(|s| text(&s.value))
+                        .filter(|code| !code.chars().any(char::is_control))
+                        .map(str::to_owned);
+                }
+                unprojected.push(position);
+            }
             // UNIMARC authority access points have their own meanings.
             _ if unimarc_access_point(tag) => {
                 return Err("incompatible authority family");
@@ -198,9 +216,13 @@ pub(crate) fn project(
             _ => unprojected.push(position),
         }
     }
+    let mut authorized = authorized.ok_or("missing authorized form")?;
+    // `008/11` alone says little: Koha writes `a` there in every record
+    // (authority-export.md, item 15).
+    authorized.thesaurus = thesaurus;
     Ok(Unit {
         key: agency.zip(number).and_then(|(a, n)| key(a, n)),
-        authorized: authorized.ok_or("missing authorized form")?,
+        authorized,
         compound,
         variants,
         relations,
