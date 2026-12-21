@@ -82,6 +82,12 @@ pub enum CatalogSettingsError {
     /// The change was refused.
     #[error(transparent)]
     Refused(#[from] CatalogSettingsRefusal),
+    /// An author table change was refused; nothing was written (ADR 0025).
+    #[error(transparent)]
+    AuthorTable(#[from] crate::call_number::versions::Refusal),
+    /// The account may not change author tables.
+    #[error("not permitted")]
+    Denied,
     /// The writer queue is full; try again.
     #[error("the writer is busy")]
     Busy,
@@ -119,6 +125,18 @@ pub trait CatalogSettingsStore: Send + Sync {
         &self,
         file: Option<std::sync::Arc<elzevir_domain::call_number::AuthorTable>>,
     ) -> Result<crate::call_number::Tables, CatalogSettingsError>;
+
+    /// Applies a reviewed author table change as `actor` and returns the new revision.
+    /// The writer checks permission, the expected revision and the profile impact again.
+    ///
+    /// # Errors
+    /// [`CatalogSettingsError::AuthorTable`] or [`CatalogSettingsError::Denied`] when
+    /// refused, otherwise a storage failure.
+    fn author_table(
+        &self,
+        actor: StaffId,
+        command: crate::call_number::versions::Command,
+    ) -> Result<i64, CatalogSettingsError>;
 
     /// The stored settings.
     ///
