@@ -8,12 +8,13 @@
 use std::io::{self, ErrorKind, Read, Write};
 use std::sync::Arc;
 
+use elzevir_app::identity::{IdentityProvider, LocalIdentities, Proof};
 use elzevir_app::loans::LoanDesk;
 use elzevir_app::patron_account::PatronAccounts;
 use elzevir_app::patrons::PatronDesk;
 use elzevir_app::policy::CirculationPolicies;
 use elzevir_app::self_check::SelfCheck;
-use elzevir_app::staff::{Permission, StaffDirectory, StaffIdentity, log_in};
+use elzevir_app::staff::{Permission, StaffDirectory, StaffIdentity};
 use elzevir_domain::catalog::BranchId;
 use jiff::Zoned;
 
@@ -74,6 +75,13 @@ pub struct Desk {
     pub clock: Arc<dyn Fn() -> Zoned + Send + Sync>,
     /// Where each message goes in the log.
     pub log: Arc<dyn Fn(SipEvent) + Send + Sync>,
+}
+
+impl Desk {
+    /// The identity port the terminals' login asks (docs/specs/operations/identity.md).
+    fn identities(&self) -> impl IdentityProvider + use<> {
+        LocalIdentities::new(Arc::clone(&self.staff), Some(Arc::clone(&self.accounts)))
+    }
 }
 
 /// The staff identity and terminal of a connection that signed in.
@@ -209,12 +217,13 @@ fn check_login<'desk>(login: &Login, desk: &'desk Desk) -> Option<Session<'desk>
         .terminals
         .iter()
         .find(|terminal| terminal.login == user)?;
-    let staff = log_in(
-        desk.staff.as_ref(),
-        user,
-        login.password.as_deref().unwrap_or_default(),
-    )
-    .ok()?;
+    let staff = desk
+        .identities()
+        .staff(Proof::Password {
+            name: user,
+            password: login.password.as_deref().unwrap_or_default(),
+        })
+        .ok()?;
     staff.can(Permission::Circulation).then_some(Session {
         desk,
         terminal,
