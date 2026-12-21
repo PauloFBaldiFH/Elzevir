@@ -7,3 +7,4 @@
 - Dead ends. None.
 - How to check. Run the Report Studio journey plus the delayed favorite scenario.
 - Browser coverage after e9af54a0c. Delay the category save, select backward in the next draft, then type over it. Share request timing with the favorite test.
+- English check 0a497c0f7 collapsed the selection to 12. Use one focus path for matching controls, preserve selection only for unchanged text, and keep the removed-row fallback. Script version 35.
