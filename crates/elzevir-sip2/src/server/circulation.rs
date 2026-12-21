@@ -639,10 +639,15 @@ mod tests {
             shortened: elzevir_domain::high_holds::HighHolds {
                 holds: 3,
                 duration: 3,
-                due: "2026-11-23T23:59:00-03:00[America/Sao_Paulo]".parse().unwrap(),
+                due: "2026-11-23T23:59:00-03:00[America/Sao_Paulo]"
+                    .parse()
+                    .unwrap(),
             },
             origin: Source::KohaDefault,
         };
-        assert_eq!(confirmation_refusal(&[shortened]), Ok(Some(koha.to_owned())));
+        assert_eq!(
+            confirmation_refusal(&[shortened]),
+            Ok(Some(koha.to_owned()))
+        );
     }
 }

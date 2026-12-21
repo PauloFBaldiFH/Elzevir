@@ -555,7 +555,9 @@ fn three_waiting(data: &Path) {
                     barcode: "0001".to_owned(),
                     level: elzevir_app::holds::HoldLevel::Record,
                     pickup: central,
-                    at: "2026-11-20T10:00:00-03:00[America/Sao_Paulo]".parse().unwrap(),
+                    at: "2026-11-20T10:00:00-03:00[America/Sao_Paulo]"
+                        .parse()
+                        .unwrap(),
                     by_patron: false,
                 },
             )),

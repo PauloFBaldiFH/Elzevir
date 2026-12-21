@@ -5,11 +5,11 @@ use elzevir_app::circulation_rules::{CirculationOutput, CirculationRefusal, Rule
 use elzevir_app::commands::{WriteOutput, WriteRefusal};
 use elzevir_app::loans::{CheckedOut, CheckoutRefusal, CheckoutRequest, LoanId, checked_barcode};
 use elzevir_app::staff::Permission;
-use elzevir_domain::catalog::{BranchId, ItemId, PolicyId};
 use elzevir_domain::calendar::Calendar;
+use elzevir_domain::catalog::{BranchId, ItemId, PolicyId};
 use elzevir_domain::checkout::{
-    Alert, CheckoutFacts, Confirm, CurrentLoan, HeldFor, ItemFacts, LimitQuery, LoanHolder,
-    check_checkout, loan_rule, too_many,
+    Alert, CheckoutCheck, CheckoutFacts, Confirm, CurrentLoan, HeldFor, ItemFacts, LimitQuery,
+    LoanHolder, check_checkout, loan_rule, too_many,
 };
 use elzevir_domain::circulation::{checkout_due, on_site_due};
 use elzevir_domain::circulation_rules::{CirculationRule, RuleScopeKey, effective_rule};
@@ -273,15 +273,20 @@ fn shortened_loan(
     connection: &Connection,
     (rules, scope, policy): (&[CirculationRule], &RuleScopeKey, &CirculationPolicy),
     (request, instance): (&CheckoutRequest, i64),
-    (regular, days_mode, calendar): (&Zoned, DaysMode, &Calendar),
+    (regular, days_mode, calendar): (Option<&Zoned>, DaysMode, &Calendar),
 ) -> Result<Option<HighHolds>, CommandFailed<WriteRefusal>> {
     let settings = policy.high_holds();
-    if !settings.enabled {
+    // Without a due date the checkout is refused later (`NoDueDate`).
+    let Some(regular) = regular.filter(|_| settings.enabled) else {
         return Ok(None);
-    }
-    let (other_holds, items) =
-        high_holds_record(connection, rules, (request.patron, instance), request.at.date())
-            .map_err(storage)?;
+    };
+    let (other_holds, items) = high_holds_record(
+        connection,
+        rules,
+        (request.patron, instance),
+        request.at.date(),
+    )
+    .map_err(storage)?;
     let rule = effective_rule(rules, RuleKind::Decreaseloanholds, scope);
     high_holds(
         &HighHoldsFacts {
@@ -296,6 +301,65 @@ fn shortened_loan(
         &settings,
     )
     .map_err(|_| refused(CheckoutRefusal::NoDueDate))
+}
+
+/// The check, once what it asks to confirm was confirmed, and through a desk exception
+/// when one is needed or given.
+fn confirmed(
+    connection: &Connection,
+    (request, actor): (&CheckoutRequest, Option<i64>),
+    check: CheckoutCheck,
+) -> Result<CheckoutCheck, CommandFailed<WriteRefusal>> {
+    if !check.confirm.is_empty() && !request.confirmed {
+        return Err(refused(CheckoutRefusal::NeedsConfirmation(check.confirm)));
+    }
+    if check.confirm.iter().any(Confirm::needs_exception) || request.exception.is_some() {
+        check_exception(connection, (request, actor), &check.confirm)?;
+    }
+    Ok(check)
+}
+
+/// Asks to confirm the shorter loan, or, when the desk keeps the loan period, says what
+/// it would have been (Koha: `needsconfirmation{HIGHHOLDS}` or `alerts{HIGHHOLDS}`).
+fn ask_for_shorter_loan(
+    check: &mut CheckoutCheck,
+    shortened: Option<&HighHolds>,
+    request: &CheckoutRequest,
+    policy: &CirculationPolicy,
+) {
+    let Some(shortened) = shortened else {
+        return;
+    };
+    if request.keep_loan_period {
+        check
+            .alerts
+            .push(Alert::LoanNotShortened(shortened.clone()));
+    } else {
+        check.confirm.push(Confirm::HighHolds {
+            shortened: shortened.clone(),
+            origin: policy.decrease_loan_high_holds().source,
+        });
+    }
+}
+
+/// The due date once the confirmed shorter loan applies, and the alert that says so. An
+/// on-site loan already ends sooner and stays so (high-holds.md, item 15; DEV-0008).
+fn shorten(
+    due: Zoned,
+    shortened: Option<HighHolds>,
+    request: &CheckoutRequest,
+    alerts: &mut Vec<Alert>,
+) -> Zoned {
+    let Some(shortened) = shortened.filter(|_| !request.keep_loan_period) else {
+        return due;
+    };
+    let due = if shortened.due < due {
+        shortened.due.clone()
+    } else {
+        due
+    };
+    alerts.push(Alert::LoanShortened(shortened));
+    due
 }
 
 /// Applies `circ.checkout` inside the writer's transaction.
@@ -368,47 +432,24 @@ pub(crate) fn checkout(
         &request.at,
         &policy.due_date(&rule, &calendar, Some(expires)),
     );
-    let shortened = match &regular_due {
-        Ok(regular) => shortened_loan(
-            connection,
-            (&rules, &scope, policy),
-            (request, item.instance),
-            (regular, rule.days_mode, &calendar),
-        )?,
-        Err(_) => None,
-    };
-    if let Some(shortened) = &shortened {
-        if request.keep_loan_period {
-            check.alerts.push(Alert::LoanNotShortened(shortened.clone()));
-        } else {
-            check.confirm.push(Confirm::HighHolds {
-                shortened: shortened.clone(),
-                origin: policy.decrease_loan_high_holds().source,
-            });
-        }
-    }
-    if !check.confirm.is_empty() && !request.confirmed {
-        return Err(refused(CheckoutRefusal::NeedsConfirmation(check.confirm)));
-    }
-    if check.confirm.iter().any(Confirm::needs_exception) || request.exception.is_some() {
-        check_exception(connection, (request, actor), &check.confirm)?;
-    }
+    let shortened = shortened_loan(
+        connection,
+        (&rules, &scope, policy),
+        (request, item.instance),
+        (regular_due.as_ref().ok(), rule.days_mode, &calendar),
+    )?;
+    ask_for_shorter_loan(&mut check, shortened.as_ref(), request, policy);
+    let mut check = confirmed(connection, (request, actor), check)?;
     if item.facts.on_loan.is_some() {
         return Err(refused(CheckoutRefusal::OnLoan));
     }
-    let mut due = if request.on_site {
+    let due = if request.on_site {
         on_site_due(&request.at)
     } else {
         regular_due
     }
     .map_err(|_| refused(CheckoutRefusal::NoDueDate))?;
-    if let Some(shortened) = shortened.filter(|_| !request.keep_loan_period) {
-        // An on-site loan already ends sooner and stays so (high-holds.md, item 15).
-        if shortened.due < due {
-            due = shortened.due.clone();
-        }
-        check.alerts.push(Alert::LoanShortened(shortened));
-    }
+    let due = shorten(due, shortened, request, &mut check.alerts);
     let auto_renew = elzevir_domain::auto_renewal::marks_loan(&rules, &scope);
     let loan = record_loan(
         connection,

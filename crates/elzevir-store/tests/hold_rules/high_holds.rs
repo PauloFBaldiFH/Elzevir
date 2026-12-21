@@ -263,7 +263,11 @@ fn the_dynamic_count_reads_the_records_items() {
         let borrower = library.patron("000800");
         for card in ["000801", "000802", "000803"] {
             let patron = library.patron(card);
-            assert!(library.hold(patron, "000A", HoldLevel::Record, false).is_ok());
+            assert!(
+                library
+                    .hold(patron, "000A", HoldLevel::Record, false)
+                    .is_ok()
+            );
         }
         library.shorten_after(1, 3);
         library.choose(

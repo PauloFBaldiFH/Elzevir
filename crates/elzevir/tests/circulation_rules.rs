@@ -745,7 +745,10 @@ fn the_screen_marks_stored_rules_and_hides_those_of_absent_modules() {
     );
     // `onshelfholds` and `decreaseloanholds` decide since W2-20, so their rows carry no mark.
     for deciding in ["onshelfholds", "decreaseloanholds"] {
-        let row = page.split(&format!("for=\"rule-{deciding}\"")).nth(1).unwrap();
+        let row = page
+            .split(&format!("for=\"rule-{deciding}\""))
+            .nth(1)
+            .unwrap();
         assert!(
             !row.split("</th>").next().unwrap().contains("rules-stored"),
             "{deciding}"

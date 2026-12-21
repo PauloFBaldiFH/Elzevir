@@ -43,6 +43,10 @@ use crate::{AppState, render};
 
 /// What the last circulation action left on the page.
 #[derive(Default)]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "independent marks the page shows, as in the template it fills"
+)]
 pub(crate) struct Outcome {
     pub(crate) notices: Vec<Notice>,
     /// The barcode to keep in the box, when a checkout waits for confirmation.
@@ -441,6 +445,10 @@ fn record_links(state: &AppState, session: &ActiveSession, id: PatronId) -> [Opt
     ]
 }
 
+#[expect(
+    clippy::too_many_lines,
+    reason = "one read and one template field per part of the record"
+)]
 pub(crate) async fn page(
     state: &AppState,
     session: &ActiveSession,
@@ -779,7 +787,9 @@ pub(crate) async fn circulate(
             outcome.notices.extend(lent.alerts.iter().map(|alert| {
                 ok(match alert {
                     Alert::Lost(_) => t.get("checkout-alert-lost"),
-                    Alert::LoanShortened(shortened) => shortened_text(t, "checkout-alert-shortened", shortened),
+                    Alert::LoanShortened(shortened) => {
+                        shortened_text(t, "checkout-alert-shortened", shortened)
+                    }
                     Alert::LoanNotShortened(shortened) => {
                         shortened_text(t, "checkout-alert-not-shortened", shortened)
                     }

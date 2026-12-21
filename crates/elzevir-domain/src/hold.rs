@@ -1143,13 +1143,25 @@ mod tests {
         let with = |rules: &[CirculationRule]| holdable_ignoring_counts(rules, &patron(), &book);
         let allowed = rule(RuleKind::Reservesallowed, None, "1");
         assert!(!with(&[]), "no reservesallowed rule allows none");
-        assert!(with(&[allowed.clone()]));
-        assert!(with(&[allowed.clone(), rule(RuleKind::MaxHolds, None, "0")]));
-        assert!(with(&[allowed.clone(), rule(RuleKind::HoldsPerDay, None, "0")]));
-        assert!(!with(&[allowed.clone(), rule(RuleKind::HoldsPerRecord, None, "0")]));
+        assert!(with(std::slice::from_ref(&allowed)));
+        assert!(with(&[
+            allowed.clone(),
+            rule(RuleKind::MaxHolds, None, "0")
+        ]));
+        assert!(with(&[
+            allowed.clone(),
+            rule(RuleKind::HoldsPerDay, None, "0")
+        ]));
+        assert!(!with(&[
+            allowed.clone(),
+            rule(RuleKind::HoldsPerRecord, None, "0")
+        ]));
         assert!(!with(&[rule(RuleKind::Reservesallowed, None, "0")]));
         assert!(with(&[rule(RuleKind::Reservesallowed, None, "")]));
-        assert!(!with(&[allowed, rule(RuleKind::Holdallowed, None, "not_allowed")]));
+        assert!(!with(&[
+            allowed,
+            rule(RuleKind::Holdallowed, None, "not_allowed")
+        ]));
     }
 
     #[test]
