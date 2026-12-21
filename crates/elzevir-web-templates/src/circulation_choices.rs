@@ -41,15 +41,13 @@ pub struct ChoiceShown {
     pub anchor: String,
     /// The question the choice answers.
     pub question: String,
-    /// Whether the value is an amount or no limit, in place of yes or no.
-    pub money: bool,
-    /// Whether the value is a whole number, typed in the field.
-    pub number: bool,
+    /// How the value is given: `yes_no`, `money` (an amount or no limit), `list` (one of
+    /// the options), `number` (a whole number typed) or `set` (any of the options checked,
+    /// none included).
+    pub field: &'static str,
     /// The values of a list or set choice, by name with their label; empty for another
     /// type.
     pub options: Vec<(&'static str, String)>,
-    /// Whether any of the values may be checked, none included, in place of one.
-    pub set: bool,
     /// The radio button checked: `yes`, `no`, `no_limit`, `limit` or a value's name.
     pub picked: &'static str,
     /// The values of a set choice checked.

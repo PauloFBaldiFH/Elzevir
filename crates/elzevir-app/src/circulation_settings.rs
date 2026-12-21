@@ -53,9 +53,9 @@ impl ChoiceValue {
     pub fn fits(self, choice: ChoiceKey) -> bool {
         match (self, choice.info().value) {
             (Self::Boolean(_), ChoiceType::Boolean { .. })
-            | (Self::MoneyLimit(_), ChoiceType::MoneyLimit { .. }) => true,
+            | (Self::MoneyLimit(_), ChoiceType::MoneyLimit { .. })
+            | (Self::WholeNumber(_), ChoiceType::WholeNumber { .. }) => true,
             (Self::Option(name), ChoiceType::Options { values, .. }) => values.contains(&name.0),
-            (Self::WholeNumber(_), ChoiceType::WholeNumber { .. }) => true,
             (Self::OptionSet(set), ChoiceType::OptionSet { values, .. }) => set.within(values),
             _ => false,
         }

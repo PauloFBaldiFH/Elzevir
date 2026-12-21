@@ -875,8 +875,7 @@ const HIGH_HOLDS_VALUE: &str = "circulation.high_holds.decrease_loan_high_holds_
 const HIGH_HOLDS_STATUSES: &str = "circulation.high_holds.decrease_loan_high_holds_ignore_statuses";
 
 /// The group "Holds and loan period": a whole number typed in its field, refused with the
-/// next step when it is not one, and a set of statuses from checkboxes, none checked
-/// included; each change and its undo are in the History (high-holds.md, part b).
+/// next step when it is not one (high-holds.md, part b).
 #[test]
 fn the_high_holds_group_takes_a_number_and_a_set_of_statuses() {
     let data = tempfile::tempdir().unwrap();
@@ -925,10 +924,23 @@ fn the_high_holds_group_takes_a_number_and_a_set_of_statuses() {
     );
     assert_status(&number("3", "1"), 303);
     assert_says(&get(PAGE), &["In force: 3, saved by the library"]);
+    drop(server);
+}
+
+/// The ignored statuses: checkboxes, none checked saving the empty set, and the undo
+/// bringing the set back (high-holds.md, part b).
+#[test]
+fn the_ignored_statuses_are_checked_emptied_and_undone() {
+    let data = tempfile::tempdir().unwrap();
+    library(data.path());
+    let (server, address) = start(data.path());
+    let admin = sign_in(address, "admin");
+    let get = |path: &str| request(address, "GET", path, &admin, "");
+    let token = csrf(&get(PAGE));
     let statuses = |boxes: &[&str]| {
         let mut fields = vec![
             ("csrf", token.as_str()),
-            ("row_version", "2"),
+            ("row_version", "1"),
             ("choice", HIGH_HOLDS_STATUSES),
             ("action", "save"),
         ];
@@ -954,7 +966,7 @@ fn the_high_holds_group_takes_a_number_and_a_set_of_statuses() {
         PAGE,
         &[
             ("csrf", &token),
-            ("row_version", "3"),
+            ("row_version", "2"),
             ("choice", HIGH_HOLDS_STATUSES),
             ("action", "save"),
         ],
@@ -967,7 +979,7 @@ fn the_high_holds_group_takes_a_number_and_a_set_of_statuses() {
         PAGE,
         &[
             ("csrf", &token),
-            ("row_version", "4"),
+            ("row_version", "3"),
             ("choice", HIGH_HOLDS_STATUSES),
             ("undo", "save:itemlost,withdrawn"),
         ],

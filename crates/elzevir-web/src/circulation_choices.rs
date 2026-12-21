@@ -381,8 +381,13 @@ fn choice_shown(t: &I18n, shown: &Shown, choice: ChoiceKey) -> ChoiceShown {
         key: info.key,
         anchor: info.key.replace('.', "-"),
         question: t.get(info.question),
-        money: matches!(info.value, ChoiceType::MoneyLimit { .. }),
-        number: matches!(info.value, ChoiceType::WholeNumber { .. }),
+        field: match info.value {
+            ChoiceType::Boolean { .. } => "yes_no",
+            ChoiceType::MoneyLimit { .. } => "money",
+            ChoiceType::Options { .. } => "list",
+            ChoiceType::WholeNumber { .. } => "number",
+            ChoiceType::OptionSet { .. } => "set",
+        },
         options: match info.value {
             ChoiceType::Options { values, .. } | ChoiceType::OptionSet { values, .. } => values
                 .iter()
@@ -392,7 +397,6 @@ fn choice_shown(t: &I18n, shown: &Shown, choice: ChoiceKey) -> ChoiceShown {
             | ChoiceType::MoneyLimit { .. }
             | ChoiceType::WholeNumber { .. } => Vec::new(),
         },
-        set: matches!(info.value, ChoiceType::OptionSet { .. }),
         picked: match value {
             ChoiceValue::Boolean(true) => "yes",
             ChoiceValue::Boolean(false) => "no",
