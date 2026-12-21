@@ -268,14 +268,19 @@ async fn pending(hub: &str, state: &AppState, session: &ActiveSession) -> Vec<Hu
 }
 
 /// The letter of the bar's scope that leads to `screen`, for an operator who may use it.
-fn scope_keys(screen: &Screen, state: &AppState, session: &ActiveSession) -> Option<String> {
+pub(crate) fn scope_keys(
+    screen: &Screen,
+    state: &AppState,
+    session: &ActiveSession,
+) -> Option<String> {
     SCOPES
         .iter()
         .find(|scope| {
             scope.target.is_some_and(|(route, _)| route == screen.route)
                 && (scope.allowed)(state, session)
         })
-        .map(|scope| format!("Alt+{}", scope.shortcut.to_ascii_uppercase()))
+        .and_then(|scope| scope.shortcut)
+        .map(|letter| format!("Alt+{}", letter.to_ascii_uppercase()))
 }
 
 #[cfg(test)]

@@ -23,6 +23,7 @@
 <section class="modules-area" aria-labelledby="modules-title">
   <div class="heading-line">
     <h2 class="eyebrow" id="modules-title">{{ t.get("home-modules") }}</h2>
+    <a class="sub-action" href="/equipe/mapa">{{ t.get("home-show-all") }}</a>
   </div>
   <div class="module-grid">{% for module in modules %}
     {% if self.links_on(module.label_key) %}<div class="module-card tone-{{ module.tone }} has-links"><span class="module-icon"><svg class="ico ico-lg" aria-hidden="true" focusable="false"><use href="/static/elzevir-icons.svg#{{ module.icon }}"></use></svg></span><span class="module-name"><a class="module-link" href="{{ module.href }}">{{ t.get(module.label_key) }}</a>{% for chip in pending %}{% if chip.module == module.label_key %}{% if let Some(link) = chip.href %}<a class="pending-chip" href="{{ link }}">{{ chip.text }}</a>{% else %}<small class="pending-chip">{{ chip.text }}</small>{% endif %}{% endif %}{% endfor %}</span></div>

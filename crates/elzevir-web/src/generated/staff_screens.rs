@@ -8,13 +8,14 @@ use crate::screens::{
 };
 
 /// Every declared staff screen, in registry order.
-pub(crate) static SCREENS: [Screen; 188] = [
+pub(crate) static SCREENS: [Screen; 189] = [
     Screen {
         route: "/equipe/circulacao/devolucao",
         name_key: "bar-scope-checkin",
         hub: "circulation",
         kind: "operation",
         from: None,
+        words: &["return", "checkin", "devolver", "devolução"],
         allowed: crate::staff_bar::circulates,
     },
     Screen {
@@ -23,6 +24,7 @@ pub(crate) static SCREENS: [Screen; 188] = [
         hub: "circulation",
         kind: "operation",
         from: None,
+        words: &["renew", "renovar"],
         allowed: crate::staff_bar::circulates,
     },
     Screen {
@@ -31,6 +33,7 @@ pub(crate) static SCREENS: [Screen; 188] = [
         hub: "circulation",
         kind: "worklist",
         from: None,
+        words: &["pull", "holds", "reserva", "reservas", "separar"],
         allowed: crate::staff_bar::circulates,
     },
     Screen {
@@ -39,6 +42,14 @@ pub(crate) static SCREENS: [Screen; 188] = [
         hub: "circulation",
         kind: "worklist",
         from: None,
+        words: &[
+            "pickup",
+            "shelf",
+            "holds",
+            "retirada",
+            "prateleira",
+            "reservas",
+        ],
         allowed: crate::staff_bar::waits_holds,
     },
     Screen {
@@ -47,6 +58,7 @@ pub(crate) static SCREENS: [Screen; 188] = [
         hub: "circulation",
         kind: "worklist",
         from: None,
+        words: &["print", "overdue", "imprimir", "atraso"],
         allowed: crate::staff_bar::circulates,
     },
     Screen {
@@ -55,6 +67,7 @@ pub(crate) static SCREENS: [Screen; 188] = [
         hub: "patrons",
         kind: "operation",
         from: None,
+        words: &["patron", "borrower", "leitor", "usuário"],
         allowed: crate::staff_bar::sees_patrons,
     },
     Screen {
@@ -63,6 +76,7 @@ pub(crate) static SCREENS: [Screen; 188] = [
         hub: "patrons",
         kind: "operation",
         from: None,
+        words: &["register", "enrol", "cadastrar", "inscrever", "leitor"],
         allowed: crate::staff_bar::manages_patrons,
     },
     Screen {
@@ -71,6 +85,7 @@ pub(crate) static SCREENS: [Screen; 188] = [
         hub: "patrons",
         kind: "operation",
         from: None,
+        words: &[],
         allowed: crate::staff_bar::manages_patrons,
     },
     Screen {
@@ -79,6 +94,7 @@ pub(crate) static SCREENS: [Screen; 188] = [
         hub: "patrons",
         kind: "record",
         from: None,
+        words: &[],
         allowed: crate::staff_bar::circulates,
     },
     Screen {
@@ -87,6 +103,7 @@ pub(crate) static SCREENS: [Screen; 188] = [
         hub: "patrons",
         kind: "record",
         from: None,
+        words: &[],
         allowed: crate::staff_bar::circulates,
     },
     Screen {
@@ -95,6 +112,7 @@ pub(crate) static SCREENS: [Screen; 188] = [
         hub: "authorities",
         kind: "record",
         from: None,
+        words: &[],
         allowed: crate::staff_bar::catalogues,
     },
     Screen {
@@ -103,6 +121,7 @@ pub(crate) static SCREENS: [Screen; 188] = [
         hub: "authorities",
         kind: "record",
         from: None,
+        words: &[],
         allowed: crate::staff_bar::catalogues,
     },
     Screen {
@@ -111,6 +130,7 @@ pub(crate) static SCREENS: [Screen; 188] = [
         hub: "acquisitions",
         kind: "record",
         from: None,
+        words: &[],
         allowed: crate::vendors::keeps_vendors,
     },
     Screen {
@@ -119,6 +139,7 @@ pub(crate) static SCREENS: [Screen; 188] = [
         hub: "serials",
         kind: "record",
         from: None,
+        words: &[],
         allowed: crate::serials::subscriptions::sees_subscriptions,
     },
     Screen {
@@ -127,6 +148,7 @@ pub(crate) static SCREENS: [Screen; 188] = [
         hub: "acquisitions",
         kind: "record",
         from: None,
+        words: &[],
         allowed: crate::baskets::keeps_baskets,
     },
     Screen {
@@ -135,6 +157,7 @@ pub(crate) static SCREENS: [Screen; 188] = [
         hub: "acquisitions",
         kind: "record",
         from: None,
+        words: &[],
         allowed: crate::order_line_pages::keeps_order_lines,
     },
     Screen {
@@ -143,6 +166,7 @@ pub(crate) static SCREENS: [Screen; 188] = [
         hub: "acquisitions",
         kind: "record",
         from: None,
+        words: &[],
         allowed: crate::invoices::keeps_invoices,
     },
     Screen {
@@ -151,6 +175,7 @@ pub(crate) static SCREENS: [Screen; 188] = [
         hub: "acquisitions",
         kind: "record",
         from: None,
+        words: &[],
         allowed: crate::budgets::keeps_budgets,
     },
     Screen {
@@ -159,6 +184,7 @@ pub(crate) static SCREENS: [Screen; 188] = [
         hub: "acquisitions",
         kind: "record",
         from: None,
+        words: &[],
         allowed: crate::budgets::keeps_budgets,
     },
     Screen {
@@ -167,6 +193,7 @@ pub(crate) static SCREENS: [Screen; 188] = [
         hub: "administration",
         kind: "record",
         from: None,
+        words: &[],
         allowed: crate::staff_bar::manages_staff,
     },
     Screen {
@@ -175,6 +202,7 @@ pub(crate) static SCREENS: [Screen; 188] = [
         hub: "administration",
         kind: "record",
         from: None,
+        words: &[],
         allowed: crate::staff_bar::manages_staff,
     },
     Screen {
@@ -183,6 +211,7 @@ pub(crate) static SCREENS: [Screen; 188] = [
         hub: "administration",
         kind: "record",
         from: None,
+        words: &[],
         allowed: crate::staff_bar::catalogues,
     },
     Screen {
@@ -191,6 +220,7 @@ pub(crate) static SCREENS: [Screen; 188] = [
         hub: "administration",
         kind: "record",
         from: None,
+        words: &[],
         allowed: crate::staff_bar::catalogues,
     },
     Screen {
@@ -199,6 +229,7 @@ pub(crate) static SCREENS: [Screen; 188] = [
         hub: "patrons",
         kind: "record",
         from: None,
+        words: &[],
         allowed: crate::staff_bar::manages_patrons,
     },
     Screen {
@@ -207,6 +238,7 @@ pub(crate) static SCREENS: [Screen; 188] = [
         hub: "administration",
         kind: "record",
         from: None,
+        words: &[],
         allowed: crate::staff_bar::administers,
     },
     Screen {
@@ -215,6 +247,7 @@ pub(crate) static SCREENS: [Screen; 188] = [
         hub: "administration",
         kind: "record",
         from: None,
+        words: &[],
         allowed: crate::catalog_settings::offered,
     },
     Screen {
@@ -223,6 +256,7 @@ pub(crate) static SCREENS: [Screen; 188] = [
         hub: "administration",
         kind: "record",
         from: None,
+        words: &[],
         allowed: crate::circulation_choices::offered,
     },
     Screen {
@@ -231,6 +265,7 @@ pub(crate) static SCREENS: [Screen; 188] = [
         hub: "portal",
         kind: "record",
         from: None,
+        words: &[],
         allowed: crate::staff_bar::sets_appearance,
     },
     Screen {
@@ -239,6 +274,7 @@ pub(crate) static SCREENS: [Screen; 188] = [
         hub: "patrons",
         kind: "worklist",
         from: None,
+        words: &[],
         allowed: crate::staff_bar::patron_imports,
     },
     Screen {
@@ -247,6 +283,7 @@ pub(crate) static SCREENS: [Screen; 188] = [
         hub: "catalog",
         kind: "worklist",
         from: None,
+        words: &[],
         allowed: crate::staff_bar::any_staff,
     },
     Screen {
@@ -255,6 +292,7 @@ pub(crate) static SCREENS: [Screen; 188] = [
         hub: "catalog",
         kind: "operation",
         from: None,
+        words: &[],
         allowed: crate::staff_bar::catalogues,
     },
     Screen {
@@ -263,6 +301,7 @@ pub(crate) static SCREENS: [Screen; 188] = [
         hub: "catalog",
         kind: "operation",
         from: None,
+        words: &["import", "marc", "importar"],
         allowed: crate::staff_bar::imports,
     },
     Screen {
@@ -271,6 +310,7 @@ pub(crate) static SCREENS: [Screen; 188] = [
         hub: "catalog",
         kind: "operation",
         from: None,
+        words: &["inventory", "stocktaking", "inventário"],
         allowed: crate::staff_bar::catalogues,
     },
     Screen {
@@ -279,6 +319,7 @@ pub(crate) static SCREENS: [Screen; 188] = [
         hub: "catalog",
         kind: "operation",
         from: None,
+        words: &[],
         allowed: crate::staff_bar::catalogues,
     },
     Screen {
@@ -287,6 +328,7 @@ pub(crate) static SCREENS: [Screen; 188] = [
         hub: "catalog",
         kind: "worklist",
         from: None,
+        words: &[],
         allowed: crate::library_lists::keeps_library_lists,
     },
     Screen {
@@ -295,6 +337,16 @@ pub(crate) static SCREENS: [Screen; 188] = [
         hub: "catalog",
         kind: "print",
         from: None,
+        words: &[
+            "label",
+            "labels",
+            "spine",
+            "card",
+            "etiqueta",
+            "etiquetas",
+            "lombada",
+            "carteirinha",
+        ],
         allowed: crate::print_adjustments::keeps_print_settings,
     },
     Screen {
@@ -303,6 +355,7 @@ pub(crate) static SCREENS: [Screen; 188] = [
         hub: "catalog",
         kind: "register",
         from: None,
+        words: &[],
         allowed: crate::print_adjustments::keeps_settings,
     },
     Screen {
@@ -311,6 +364,7 @@ pub(crate) static SCREENS: [Screen; 188] = [
         hub: "catalog",
         kind: "operation",
         from: None,
+        words: &[],
         allowed: crate::print_adjustments::keeps_settings,
     },
     Screen {
@@ -319,6 +373,7 @@ pub(crate) static SCREENS: [Screen; 188] = [
         hub: "catalog",
         kind: "record",
         from: None,
+        words: &[],
         allowed: crate::print_adjustments::keeps_settings,
     },
     Screen {
@@ -327,6 +382,7 @@ pub(crate) static SCREENS: [Screen; 188] = [
         hub: "catalog",
         kind: "register",
         from: None,
+        words: &[],
         allowed: crate::print_adjustments::keeps_settings,
     },
     Screen {
@@ -335,6 +391,7 @@ pub(crate) static SCREENS: [Screen; 188] = [
         hub: "catalog",
         kind: "operation",
         from: None,
+        words: &[],
         allowed: crate::print_adjustments::keeps_settings,
     },
     Screen {
@@ -343,6 +400,7 @@ pub(crate) static SCREENS: [Screen; 188] = [
         hub: "catalog",
         kind: "record",
         from: None,
+        words: &[],
         allowed: crate::print_adjustments::keeps_settings,
     },
     Screen {
@@ -351,6 +409,7 @@ pub(crate) static SCREENS: [Screen; 188] = [
         hub: "catalog",
         kind: "register",
         from: None,
+        words: &[],
         allowed: crate::print_adjustments::keeps_settings,
     },
     Screen {
@@ -359,6 +418,7 @@ pub(crate) static SCREENS: [Screen; 188] = [
         hub: "catalog",
         kind: "operation",
         from: None,
+        words: &[],
         allowed: crate::print_adjustments::keeps_settings,
     },
     Screen {
@@ -367,6 +427,7 @@ pub(crate) static SCREENS: [Screen; 188] = [
         hub: "catalog",
         kind: "record",
         from: None,
+        words: &[],
         allowed: crate::print_adjustments::keeps_settings,
     },
     Screen {
@@ -375,6 +436,7 @@ pub(crate) static SCREENS: [Screen; 188] = [
         hub: "catalog",
         kind: "register",
         from: None,
+        words: &[],
         allowed: crate::print_adjustments::keeps_settings,
     },
     Screen {
@@ -383,6 +445,7 @@ pub(crate) static SCREENS: [Screen; 188] = [
         hub: "catalog",
         kind: "operation",
         from: None,
+        words: &[],
         allowed: crate::print_adjustments::keeps_settings,
     },
     Screen {
@@ -391,6 +454,7 @@ pub(crate) static SCREENS: [Screen; 188] = [
         hub: "catalog",
         kind: "record",
         from: None,
+        words: &[],
         allowed: crate::print_adjustments::keeps_settings,
     },
     Screen {
@@ -399,6 +463,7 @@ pub(crate) static SCREENS: [Screen; 188] = [
         hub: "catalog",
         kind: "register",
         from: None,
+        words: &[],
         allowed: crate::print_adjustments::keeps_settings,
     },
     Screen {
@@ -407,6 +472,7 @@ pub(crate) static SCREENS: [Screen; 188] = [
         hub: "catalog",
         kind: "operation",
         from: None,
+        words: &[],
         allowed: crate::print_adjustments::keeps_settings,
     },
     Screen {
@@ -415,6 +481,7 @@ pub(crate) static SCREENS: [Screen; 188] = [
         hub: "catalog",
         kind: "record",
         from: None,
+        words: &[],
         allowed: crate::print_adjustments::keeps_settings,
     },
     Screen {
@@ -423,6 +490,7 @@ pub(crate) static SCREENS: [Screen; 188] = [
         hub: "catalog",
         kind: "print",
         from: Some("/equipe/etiquetas/lotes"),
+        words: &[],
         allowed: crate::label_batches::keeps_batches,
     },
     Screen {
@@ -431,6 +499,7 @@ pub(crate) static SCREENS: [Screen; 188] = [
         hub: "catalog",
         kind: "worklist",
         from: None,
+        words: &[],
         allowed: crate::label_batches::keeps_batches,
     },
     Screen {
@@ -439,6 +508,7 @@ pub(crate) static SCREENS: [Screen; 188] = [
         hub: "catalog",
         kind: "operation",
         from: None,
+        words: &[],
         allowed: crate::label_batches::keeps_batches,
     },
     Screen {
@@ -447,6 +517,7 @@ pub(crate) static SCREENS: [Screen; 188] = [
         hub: "catalog",
         kind: "record",
         from: None,
+        words: &[],
         allowed: crate::label_batches::keeps_batches,
     },
     Screen {
@@ -455,6 +526,7 @@ pub(crate) static SCREENS: [Screen; 188] = [
         hub: "catalog",
         kind: "operation",
         from: None,
+        words: &[],
         allowed: crate::label_batches::keeps_batches,
     },
     Screen {
@@ -463,6 +535,7 @@ pub(crate) static SCREENS: [Screen; 188] = [
         hub: "catalog",
         kind: "operation",
         from: None,
+        words: &[],
         allowed: crate::label_batches::keeps_batches,
     },
     Screen {
@@ -471,6 +544,7 @@ pub(crate) static SCREENS: [Screen; 188] = [
         hub: "catalog",
         kind: "print",
         from: Some("/equipe/etiquetas/lotes/faixa"),
+        words: &[],
         allowed: crate::label_print::prints_labels,
     },
     Screen {
@@ -479,6 +553,7 @@ pub(crate) static SCREENS: [Screen; 188] = [
         hub: "catalog",
         kind: "print",
         from: None,
+        words: &[],
         allowed: crate::label_print::prints_labels,
     },
     Screen {
@@ -487,6 +562,7 @@ pub(crate) static SCREENS: [Screen; 188] = [
         hub: "catalog",
         kind: "print",
         from: None,
+        words: &[],
         allowed: crate::label_print::prints_labels,
     },
     Screen {
@@ -495,6 +571,7 @@ pub(crate) static SCREENS: [Screen; 188] = [
         hub: "catalog",
         kind: "worklist",
         from: None,
+        words: &[],
         allowed: crate::card_batches::keeps_card_batches,
     },
     Screen {
@@ -503,6 +580,7 @@ pub(crate) static SCREENS: [Screen; 188] = [
         hub: "catalog",
         kind: "operation",
         from: None,
+        words: &[],
         allowed: crate::card_batches::keeps_card_batches,
     },
     Screen {
@@ -511,6 +589,7 @@ pub(crate) static SCREENS: [Screen; 188] = [
         hub: "catalog",
         kind: "record",
         from: None,
+        words: &[],
         allowed: crate::card_batches::keeps_card_batches,
     },
     Screen {
@@ -519,6 +598,7 @@ pub(crate) static SCREENS: [Screen; 188] = [
         hub: "catalog",
         kind: "operation",
         from: None,
+        words: &[],
         allowed: crate::card_batches::keeps_card_batches,
     },
     Screen {
@@ -527,6 +607,7 @@ pub(crate) static SCREENS: [Screen; 188] = [
         hub: "catalog",
         kind: "print",
         from: None,
+        words: &[],
         allowed: crate::card_print::prints_cards,
     },
     Screen {
@@ -535,6 +616,7 @@ pub(crate) static SCREENS: [Screen; 188] = [
         hub: "catalog",
         kind: "print",
         from: None,
+        words: &[],
         allowed: crate::card_print::prints_cards,
     },
     Screen {
@@ -543,6 +625,7 @@ pub(crate) static SCREENS: [Screen; 188] = [
         hub: "authorities",
         kind: "worklist",
         from: None,
+        words: &[],
         allowed: crate::staff_bar::imports,
     },
     Screen {
@@ -551,6 +634,7 @@ pub(crate) static SCREENS: [Screen; 188] = [
         hub: "authorities",
         kind: "worklist",
         from: None,
+        words: &[],
         allowed: crate::staff_bar::catalogues,
     },
     Screen {
@@ -559,6 +643,7 @@ pub(crate) static SCREENS: [Screen; 188] = [
         hub: "authorities",
         kind: "worklist",
         from: None,
+        words: &[],
         allowed: crate::staff_bar::catalogues,
     },
     Screen {
@@ -567,6 +652,7 @@ pub(crate) static SCREENS: [Screen; 188] = [
         hub: "authorities",
         kind: "worklist",
         from: None,
+        words: &[],
         allowed: crate::staff_bar::catalogues,
     },
     Screen {
@@ -575,6 +661,7 @@ pub(crate) static SCREENS: [Screen; 188] = [
         hub: "serials",
         kind: "worklist",
         from: None,
+        words: &[],
         allowed: crate::serials::subscriptions::sees_subscriptions,
     },
     Screen {
@@ -583,6 +670,7 @@ pub(crate) static SCREENS: [Screen; 188] = [
         hub: "serials",
         kind: "operation",
         from: None,
+        words: &[],
         allowed: crate::staff_bar::creates_subscriptions,
     },
     Screen {
@@ -591,6 +679,7 @@ pub(crate) static SCREENS: [Screen; 188] = [
         hub: "serials",
         kind: "worklist",
         from: None,
+        words: &[],
         allowed: crate::serials::claims::claims_issues,
     },
     Screen {
@@ -599,6 +688,7 @@ pub(crate) static SCREENS: [Screen; 188] = [
         hub: "serials",
         kind: "worklist",
         from: None,
+        words: &[],
         allowed: crate::serials::expiry::checks_expiry,
     },
     Screen {
@@ -607,6 +697,7 @@ pub(crate) static SCREENS: [Screen; 188] = [
         hub: "administration",
         kind: "register",
         from: None,
+        words: &[],
         allowed: crate::staff_bar::sets_serials,
     },
     Screen {
@@ -615,6 +706,7 @@ pub(crate) static SCREENS: [Screen; 188] = [
         hub: "administration",
         kind: "register",
         from: None,
+        words: &[],
         allowed: crate::staff_bar::sets_serials,
     },
     Screen {
@@ -623,6 +715,7 @@ pub(crate) static SCREENS: [Screen; 188] = [
         hub: "acquisitions",
         kind: "worklist",
         from: None,
+        words: &[],
         allowed: crate::staff_bar::works_suggestions,
     },
     Screen {
@@ -631,6 +724,7 @@ pub(crate) static SCREENS: [Screen; 188] = [
         hub: "acquisitions",
         kind: "register",
         from: None,
+        words: &["supplier", "vendor", "fornecedor", "distribuidor"],
         allowed: crate::vendors::keeps_vendors,
     },
     Screen {
@@ -639,6 +733,7 @@ pub(crate) static SCREENS: [Screen; 188] = [
         hub: "acquisitions",
         kind: "worklist",
         from: None,
+        words: &[],
         allowed: crate::baskets::keeps_baskets,
     },
     Screen {
@@ -647,6 +742,7 @@ pub(crate) static SCREENS: [Screen; 188] = [
         hub: "acquisitions",
         kind: "worklist",
         from: None,
+        words: &[],
         allowed: crate::invoices::keeps_invoices,
     },
     Screen {
@@ -655,6 +751,7 @@ pub(crate) static SCREENS: [Screen; 188] = [
         hub: "acquisitions",
         kind: "worklist",
         from: None,
+        words: &[],
         allowed: crate::late_orders::checks_late_orders,
     },
     Screen {
@@ -663,6 +760,7 @@ pub(crate) static SCREENS: [Screen; 188] = [
         hub: "acquisitions",
         kind: "worklist",
         from: None,
+        words: &["fund", "budget", "fundo", "verba", "orçamento"],
         allowed: crate::budgets::keeps_budgets,
     },
     Screen {
@@ -671,6 +769,7 @@ pub(crate) static SCREENS: [Screen; 188] = [
         hub: "administration",
         kind: "register",
         from: None,
+        words: &[],
         allowed: crate::staff_bar::works_suggestions,
     },
     Screen {
@@ -679,6 +778,7 @@ pub(crate) static SCREENS: [Screen; 188] = [
         hub: "administration",
         kind: "register",
         from: None,
+        words: &["currency", "exchange", "moeda", "câmbio"],
         allowed: crate::currencies::keeps_currencies,
     },
     Screen {
@@ -687,6 +787,7 @@ pub(crate) static SCREENS: [Screen; 188] = [
         hub: "patrons",
         kind: "record",
         from: None,
+        words: &[],
         allowed: crate::staff_bar::circulates,
     },
     Screen {
@@ -695,6 +796,7 @@ pub(crate) static SCREENS: [Screen; 188] = [
         hub: "patrons",
         kind: "operation",
         from: None,
+        words: &[],
         allowed: crate::staff_bar::manages_patrons,
     },
     Screen {
@@ -703,6 +805,7 @@ pub(crate) static SCREENS: [Screen; 188] = [
         hub: "patrons",
         kind: "operation",
         from: None,
+        words: &[],
         allowed: crate::staff_bar::manages_patrons,
     },
     Screen {
@@ -711,6 +814,7 @@ pub(crate) static SCREENS: [Screen; 188] = [
         hub: "patrons",
         kind: "record",
         from: None,
+        words: &[],
         allowed: crate::staff_bar::circulates,
     },
     Screen {
@@ -719,6 +823,7 @@ pub(crate) static SCREENS: [Screen; 188] = [
         hub: "patrons",
         kind: "record",
         from: None,
+        words: &[],
         allowed: crate::staff_bar::circulates,
     },
     Screen {
@@ -727,6 +832,7 @@ pub(crate) static SCREENS: [Screen; 188] = [
         hub: "patrons",
         kind: "worklist",
         from: None,
+        words: &[],
         allowed: crate::patron_details::reviews_requests,
     },
     Screen {
@@ -735,6 +841,7 @@ pub(crate) static SCREENS: [Screen; 188] = [
         hub: "patrons",
         kind: "print",
         from: Some("/equipe/leitores"),
+        words: &[],
         allowed: crate::patron_cards::prints_patron_cards,
     },
     Screen {
@@ -743,6 +850,7 @@ pub(crate) static SCREENS: [Screen; 188] = [
         hub: "administration",
         kind: "register",
         from: None,
+        words: &[],
         allowed: crate::staff_bar::manages_patrons,
     },
     Screen {
@@ -751,6 +859,7 @@ pub(crate) static SCREENS: [Screen; 188] = [
         hub: "administration",
         kind: "register",
         from: None,
+        words: &[],
         allowed: crate::staff_bar::manages_patrons,
     },
     Screen {
@@ -759,6 +868,7 @@ pub(crate) static SCREENS: [Screen; 188] = [
         hub: "circulation",
         kind: "operation",
         from: None,
+        words: &[],
         allowed: crate::item_status::marks_items,
     },
     Screen {
@@ -767,6 +877,7 @@ pub(crate) static SCREENS: [Screen; 188] = [
         hub: "circulation",
         kind: "record",
         from: None,
+        words: &[],
         allowed: crate::item_trail::sees_item_history,
     },
     Screen {
@@ -775,6 +886,7 @@ pub(crate) static SCREENS: [Screen; 188] = [
         hub: "circulation",
         kind: "worklist",
         from: None,
+        words: &["transfer", "transferência"],
         allowed: crate::staff_bar::circulates,
     },
     Screen {
@@ -783,6 +895,7 @@ pub(crate) static SCREENS: [Screen; 188] = [
         hub: "administration",
         kind: "register",
         from: None,
+        words: &[],
         allowed: crate::transfer_limits::sets_limits,
     },
     Screen {
@@ -791,6 +904,7 @@ pub(crate) static SCREENS: [Screen; 188] = [
         hub: "administration",
         kind: "register",
         from: None,
+        words: &[],
         allowed: crate::staff_bar::circulates,
     },
     Screen {
@@ -799,6 +913,7 @@ pub(crate) static SCREENS: [Screen; 188] = [
         hub: "administration",
         kind: "register",
         from: None,
+        words: &[],
         allowed: crate::item_status::marks_items,
     },
     Screen {
@@ -807,6 +922,7 @@ pub(crate) static SCREENS: [Screen; 188] = [
         hub: "serials",
         kind: "record",
         from: None,
+        words: &[],
         allowed: crate::serials::subscriptions::sees_subscriptions,
     },
     Screen {
@@ -815,6 +931,7 @@ pub(crate) static SCREENS: [Screen; 188] = [
         hub: "portal",
         kind: "operation",
         from: Some("/equipe/conteudo"),
+        words: &[],
         allowed: crate::staff_bar::writes_contents,
     },
     Screen {
@@ -823,6 +940,7 @@ pub(crate) static SCREENS: [Screen; 188] = [
         hub: "portal",
         kind: "operation",
         from: None,
+        words: &[],
         allowed: crate::staff_bar::writes_contents,
     },
     Screen {
@@ -831,7 +949,17 @@ pub(crate) static SCREENS: [Screen; 188] = [
         hub: "home",
         kind: "operation",
         from: None,
+        words: &["note", "board", "recado", "mural"],
         allowed: crate::board::keeps_notes,
+    },
+    Screen {
+        route: "/equipe/mapa",
+        name_key: "map-title",
+        hub: "home",
+        kind: "worklist",
+        from: None,
+        words: &["map", "all", "screens", "mapa", "todas", "telas"],
+        allowed: crate::staff_bar::any_staff,
     },
     Screen {
         route: "/equipe/mural/{id}",
@@ -839,6 +967,7 @@ pub(crate) static SCREENS: [Screen; 188] = [
         hub: "home",
         kind: "operation",
         from: None,
+        words: &[],
         allowed: crate::board::keeps_notes,
     },
     Screen {
@@ -847,6 +976,7 @@ pub(crate) static SCREENS: [Screen; 188] = [
         hub: "home",
         kind: "record",
         from: None,
+        words: &[],
         allowed: crate::staff_bar::any_staff,
     },
     Screen {
@@ -855,6 +985,7 @@ pub(crate) static SCREENS: [Screen; 188] = [
         hub: "home",
         kind: "record",
         from: None,
+        words: &[],
         allowed: crate::staff_bar::any_staff,
     },
     Screen {
@@ -863,6 +994,7 @@ pub(crate) static SCREENS: [Screen; 188] = [
         hub: "catalog",
         kind: "record",
         from: None,
+        words: &[],
         allowed: crate::library_lists::keeps_library_lists,
     },
     Screen {
@@ -871,6 +1003,7 @@ pub(crate) static SCREENS: [Screen; 188] = [
         hub: "reports",
         kind: "worklist",
         from: None,
+        words: &[],
         allowed: crate::reports::reads_circulation,
     },
     Screen {
@@ -879,6 +1012,7 @@ pub(crate) static SCREENS: [Screen; 188] = [
         hub: "reports",
         kind: "worklist",
         from: None,
+        words: &[],
         allowed: crate::reports::reads_circulation,
     },
     Screen {
@@ -887,6 +1021,7 @@ pub(crate) static SCREENS: [Screen; 188] = [
         hub: "reports",
         kind: "operation",
         from: None,
+        words: &[],
         allowed: crate::report_studio::uses_studio,
     },
     Screen {
@@ -895,6 +1030,7 @@ pub(crate) static SCREENS: [Screen; 188] = [
         hub: "reports",
         kind: "register",
         from: None,
+        words: &[],
         allowed: crate::report_studio::uses_studio,
     },
     Screen {
@@ -903,6 +1039,7 @@ pub(crate) static SCREENS: [Screen; 188] = [
         hub: "reports",
         kind: "operation",
         from: Some("/equipe/relatorios/estudio/modelos"),
+        words: &[],
         allowed: crate::report_studio::uses_studio,
     },
     Screen {
@@ -911,6 +1048,7 @@ pub(crate) static SCREENS: [Screen; 188] = [
         hub: "reports",
         kind: "operation",
         from: None,
+        words: &[],
         allowed: crate::report_studio::guides_reports,
     },
     Screen {
@@ -919,6 +1057,7 @@ pub(crate) static SCREENS: [Screen; 188] = [
         hub: "reports",
         kind: "record",
         from: None,
+        words: &[],
         allowed: crate::report_studio::uses_studio,
     },
     Screen {
@@ -927,6 +1066,7 @@ pub(crate) static SCREENS: [Screen; 188] = [
         hub: "reports",
         kind: "operation",
         from: Some("/equipe/relatorios/estudio"),
+        words: &[],
         allowed: crate::report_studio::uses_studio,
     },
     Screen {
@@ -935,6 +1075,7 @@ pub(crate) static SCREENS: [Screen; 188] = [
         hub: "acquisitions",
         kind: "operation",
         from: None,
+        words: &[],
         allowed: crate::vendors::keeps_vendors,
     },
     Screen {
@@ -943,6 +1084,7 @@ pub(crate) static SCREENS: [Screen; 188] = [
         hub: "acquisitions",
         kind: "record",
         from: None,
+        words: &[],
         allowed: crate::vendors::keeps_vendors,
     },
     Screen {
@@ -951,6 +1093,7 @@ pub(crate) static SCREENS: [Screen; 188] = [
         hub: "acquisitions",
         kind: "record",
         from: None,
+        words: &[],
         allowed: crate::vendor_contracts::sees_contracts,
     },
     Screen {
@@ -959,6 +1102,7 @@ pub(crate) static SCREENS: [Screen; 188] = [
         hub: "acquisitions",
         kind: "worklist",
         from: None,
+        words: &[],
         allowed: crate::baskets::keeps_baskets,
     },
     Screen {
@@ -967,6 +1111,7 @@ pub(crate) static SCREENS: [Screen; 188] = [
         hub: "acquisitions",
         kind: "operation",
         from: None,
+        words: &[],
         allowed: crate::baskets::keeps_baskets,
     },
     Screen {
@@ -975,6 +1120,7 @@ pub(crate) static SCREENS: [Screen; 188] = [
         hub: "acquisitions",
         kind: "worklist",
         from: None,
+        words: &[],
         allowed: crate::basket_groups::opens_groups,
     },
     Screen {
@@ -983,6 +1129,7 @@ pub(crate) static SCREENS: [Screen; 188] = [
         hub: "acquisitions",
         kind: "operation",
         from: None,
+        words: &[],
         allowed: crate::basket_groups::opens_groups,
     },
     Screen {
@@ -991,6 +1138,7 @@ pub(crate) static SCREENS: [Screen; 188] = [
         hub: "acquisitions",
         kind: "operation",
         from: None,
+        words: &[],
         allowed: crate::invoice_receiving::receives_orders,
     },
     Screen {
@@ -999,6 +1147,7 @@ pub(crate) static SCREENS: [Screen; 188] = [
         hub: "administration",
         kind: "register",
         from: None,
+        words: &[],
         allowed: crate::vendors::keeps_vendors,
     },
     Screen {
@@ -1007,6 +1156,7 @@ pub(crate) static SCREENS: [Screen; 188] = [
         hub: "acquisitions",
         kind: "record",
         from: None,
+        words: &[],
         allowed: crate::baskets::keeps_baskets,
     },
     Screen {
@@ -1015,6 +1165,7 @@ pub(crate) static SCREENS: [Screen; 188] = [
         hub: "acquisitions",
         kind: "operation",
         from: None,
+        words: &[],
         allowed: crate::order_line_pages::keeps_order_lines,
     },
     Screen {
@@ -1023,6 +1174,7 @@ pub(crate) static SCREENS: [Screen; 188] = [
         hub: "acquisitions",
         kind: "operation",
         from: None,
+        words: &[],
         allowed: crate::order_line_pages::keeps_order_lines,
     },
     Screen {
@@ -1031,6 +1183,7 @@ pub(crate) static SCREENS: [Screen; 188] = [
         hub: "acquisitions",
         kind: "record",
         from: None,
+        words: &[],
         allowed: crate::basket_groups::opens_groups,
     },
     Screen {
@@ -1039,6 +1192,7 @@ pub(crate) static SCREENS: [Screen; 188] = [
         hub: "acquisitions",
         kind: "worklist",
         from: None,
+        words: &[],
         allowed: crate::order_line_pages::keeps_order_lines,
     },
     Screen {
@@ -1047,6 +1201,7 @@ pub(crate) static SCREENS: [Screen; 188] = [
         hub: "acquisitions",
         kind: "operation",
         from: None,
+        words: &[],
         allowed: crate::order_line_pages::keeps_order_lines,
     },
     Screen {
@@ -1055,6 +1210,7 @@ pub(crate) static SCREENS: [Screen; 188] = [
         hub: "acquisitions",
         kind: "record",
         from: None,
+        words: &[],
         allowed: crate::order_line_pages::keeps_order_lines,
     },
     Screen {
@@ -1063,6 +1219,7 @@ pub(crate) static SCREENS: [Screen; 188] = [
         hub: "acquisitions",
         kind: "operation",
         from: None,
+        words: &[],
         allowed: crate::order_line_pages::keeps_order_lines,
     },
     Screen {
@@ -1071,6 +1228,7 @@ pub(crate) static SCREENS: [Screen; 188] = [
         hub: "administration",
         kind: "register",
         from: None,
+        words: &[],
         allowed: crate::order_line_pages::keeps_order_lines,
     },
     Screen {
@@ -1079,6 +1237,7 @@ pub(crate) static SCREENS: [Screen; 188] = [
         hub: "administration",
         kind: "register",
         from: None,
+        words: &[],
         allowed: crate::invoices::keeps_invoices,
     },
     Screen {
@@ -1087,6 +1246,7 @@ pub(crate) static SCREENS: [Screen; 188] = [
         hub: "acquisitions",
         kind: "operation",
         from: None,
+        words: &[],
         allowed: crate::invoices::creates_invoices,
     },
     Screen {
@@ -1095,6 +1255,7 @@ pub(crate) static SCREENS: [Screen; 188] = [
         hub: "acquisitions",
         kind: "operation",
         from: None,
+        words: &[],
         allowed: crate::invoice_merge::merges_invoices,
     },
     Screen {
@@ -1103,6 +1264,7 @@ pub(crate) static SCREENS: [Screen; 188] = [
         hub: "acquisitions",
         kind: "record",
         from: None,
+        words: &[],
         allowed: crate::invoices::keeps_invoices,
     },
     Screen {
@@ -1111,6 +1273,7 @@ pub(crate) static SCREENS: [Screen; 188] = [
         hub: "acquisitions",
         kind: "operation",
         from: None,
+        words: &[],
         allowed: crate::invoice_receiving::receives_orders,
     },
     Screen {
@@ -1119,6 +1282,7 @@ pub(crate) static SCREENS: [Screen; 188] = [
         hub: "acquisitions",
         kind: "operation",
         from: None,
+        words: &[],
         allowed: crate::invoice_receiving::receives_orders,
     },
     Screen {
@@ -1127,6 +1291,7 @@ pub(crate) static SCREENS: [Screen; 188] = [
         hub: "acquisitions",
         kind: "record",
         from: None,
+        words: &[],
         allowed: crate::budgets::keeps_budgets,
     },
     Screen {
@@ -1135,6 +1300,7 @@ pub(crate) static SCREENS: [Screen; 188] = [
         hub: "acquisitions",
         kind: "operation",
         from: None,
+        words: &[],
         allowed: crate::budgets::changes_budgets,
     },
     Screen {
@@ -1143,6 +1309,7 @@ pub(crate) static SCREENS: [Screen; 188] = [
         hub: "acquisitions",
         kind: "operation",
         from: None,
+        words: &[],
         allowed: crate::budgets::changes_budgets,
     },
     Screen {
@@ -1151,6 +1318,7 @@ pub(crate) static SCREENS: [Screen; 188] = [
         hub: "acquisitions",
         kind: "operation",
         from: None,
+        words: &[],
         allowed: crate::staff_bar::works_suggestions,
     },
     Screen {
@@ -1159,6 +1327,7 @@ pub(crate) static SCREENS: [Screen; 188] = [
         hub: "acquisitions",
         kind: "record",
         from: None,
+        words: &[],
         allowed: crate::staff_bar::works_suggestions,
     },
     Screen {
@@ -1167,6 +1336,7 @@ pub(crate) static SCREENS: [Screen; 188] = [
         hub: "serials",
         kind: "worklist",
         from: None,
+        words: &[],
         allowed: crate::serials::subscriptions::sees_subscriptions,
     },
     Screen {
@@ -1175,6 +1345,7 @@ pub(crate) static SCREENS: [Screen; 188] = [
         hub: "serials",
         kind: "operation",
         from: None,
+        words: &[],
         allowed: crate::serials::receive::receives_issues,
     },
     Screen {
@@ -1183,6 +1354,7 @@ pub(crate) static SCREENS: [Screen; 188] = [
         hub: "serials",
         kind: "operation",
         from: None,
+        words: &[],
         allowed: crate::serials::subscription_form::edits_subscriptions,
     },
     Screen {
@@ -1191,6 +1363,7 @@ pub(crate) static SCREENS: [Screen; 188] = [
         hub: "serials",
         kind: "operation",
         from: None,
+        words: &[],
         allowed: crate::serials::subscription_form::edits_subscriptions,
     },
     Screen {
@@ -1199,6 +1372,7 @@ pub(crate) static SCREENS: [Screen; 188] = [
         hub: "serials",
         kind: "operation",
         from: None,
+        words: &[],
         allowed: crate::serials::renewal::renews,
     },
     Screen {
@@ -1207,6 +1381,7 @@ pub(crate) static SCREENS: [Screen; 188] = [
         hub: "serials",
         kind: "record",
         from: None,
+        words: &[],
         allowed: crate::serials::routing::keeps_routing_lists,
     },
     Screen {
@@ -1215,6 +1390,7 @@ pub(crate) static SCREENS: [Screen; 188] = [
         hub: "administration",
         kind: "operation",
         from: None,
+        words: &[],
         allowed: crate::staff_bar::sets_serials,
     },
     Screen {
@@ -1223,6 +1399,7 @@ pub(crate) static SCREENS: [Screen; 188] = [
         hub: "administration",
         kind: "operation",
         from: None,
+        words: &[],
         allowed: crate::staff_bar::sets_serials,
     },
     Screen {
@@ -1231,6 +1408,7 @@ pub(crate) static SCREENS: [Screen; 188] = [
         hub: "administration",
         kind: "operation",
         from: None,
+        words: &[],
         allowed: crate::staff_bar::sets_serials,
     },
     Screen {
@@ -1239,6 +1417,7 @@ pub(crate) static SCREENS: [Screen; 188] = [
         hub: "administration",
         kind: "operation",
         from: None,
+        words: &[],
         allowed: crate::staff_bar::sets_serials,
     },
     Screen {
@@ -1247,6 +1426,7 @@ pub(crate) static SCREENS: [Screen; 188] = [
         hub: "reports",
         kind: "operation",
         from: None,
+        words: &["report", "statistics", "relatório", "estatística"],
         allowed: crate::staff_bar::has_reports,
     },
     Screen {
@@ -1255,6 +1435,7 @@ pub(crate) static SCREENS: [Screen; 188] = [
         hub: "portal",
         kind: "worklist",
         from: None,
+        words: &["news", "page", "notícia", "notícias", "página"],
         allowed: crate::staff_bar::writes_contents,
     },
     Screen {
@@ -1263,6 +1444,9 @@ pub(crate) static SCREENS: [Screen; 188] = [
         hub: "portal",
         kind: "policy",
         from: None,
+        words: &[
+            "color", "colour", "logo", "theme", "cor", "cores", "logotipo", "tema",
+        ],
         allowed: crate::staff_bar::sets_appearance,
     },
     Screen {
@@ -1271,6 +1455,7 @@ pub(crate) static SCREENS: [Screen; 188] = [
         hub: "circulation",
         kind: "hub",
         from: None,
+        words: &[],
         allowed: crate::hub_pages::opens_circulation,
     },
     Screen {
@@ -1279,6 +1464,7 @@ pub(crate) static SCREENS: [Screen; 188] = [
         hub: "patrons",
         kind: "hub",
         from: None,
+        words: &[],
         allowed: crate::hub_pages::opens_patrons,
     },
     Screen {
@@ -1287,6 +1473,7 @@ pub(crate) static SCREENS: [Screen; 188] = [
         hub: "catalog",
         kind: "hub",
         from: None,
+        words: &[],
         allowed: crate::hub_pages::opens_catalog,
     },
     Screen {
@@ -1295,6 +1482,7 @@ pub(crate) static SCREENS: [Screen; 188] = [
         hub: "authorities",
         kind: "hub",
         from: None,
+        words: &[],
         allowed: crate::hub_pages::opens_authorities,
     },
     Screen {
@@ -1303,6 +1491,7 @@ pub(crate) static SCREENS: [Screen; 188] = [
         hub: "repository",
         kind: "hub",
         from: None,
+        words: &[],
         allowed: crate::hub_pages::opens_repository,
     },
     Screen {
@@ -1311,6 +1500,7 @@ pub(crate) static SCREENS: [Screen; 188] = [
         hub: "serials",
         kind: "hub",
         from: None,
+        words: &[],
         allowed: crate::hub_pages::opens_serials,
     },
     Screen {
@@ -1319,6 +1509,7 @@ pub(crate) static SCREENS: [Screen; 188] = [
         hub: "acquisitions",
         kind: "hub",
         from: None,
+        words: &[],
         allowed: crate::hub_pages::opens_acquisitions,
     },
     Screen {
@@ -1327,6 +1518,7 @@ pub(crate) static SCREENS: [Screen; 188] = [
         hub: "reports",
         kind: "hub",
         from: None,
+        words: &[],
         allowed: crate::hub_pages::opens_reports,
     },
     Screen {
@@ -1335,6 +1527,7 @@ pub(crate) static SCREENS: [Screen; 188] = [
         hub: "portal",
         kind: "hub",
         from: None,
+        words: &[],
         allowed: crate::hub_pages::opens_portal,
     },
     Screen {
@@ -1343,6 +1536,7 @@ pub(crate) static SCREENS: [Screen; 188] = [
         hub: "administration",
         kind: "hub",
         from: None,
+        words: &[],
         allowed: crate::staff_bar::opens_administration,
     },
     Screen {
@@ -1351,6 +1545,18 @@ pub(crate) static SCREENS: [Screen; 188] = [
         hub: "administration",
         kind: "register",
         from: None,
+        words: &[
+            "branch",
+            "branches",
+            "library",
+            "location",
+            "collection",
+            "biblioteca",
+            "bibliotecas",
+            "unidade",
+            "localização",
+            "coleção",
+        ],
         allowed: crate::staff_bar::catalogues,
     },
     Screen {
@@ -1359,6 +1565,19 @@ pub(crate) static SCREENS: [Screen; 188] = [
         hub: "administration",
         kind: "policy",
         from: None,
+        words: &[
+            "fine",
+            "fines",
+            "loan",
+            "period",
+            "limit",
+            "multa",
+            "multas",
+            "prazo",
+            "prazos",
+            "empréstimo",
+            "limite",
+        ],
         allowed: crate::staff_bar::administers,
     },
     Screen {
@@ -1367,6 +1586,7 @@ pub(crate) static SCREENS: [Screen; 188] = [
         hub: "administration",
         kind: "record",
         from: None,
+        words: &["koha", "migration", "migração"],
         allowed: crate::staff_bar::administers,
     },
     Screen {
@@ -1375,6 +1595,9 @@ pub(crate) static SCREENS: [Screen; 188] = [
         hub: "administration",
         kind: "policy",
         from: None,
+        words: &[
+            "overdue", "notice", "reminder", "aviso", "atraso", "lembrete",
+        ],
         allowed: crate::staff_bar::administers,
     },
     Screen {
@@ -1383,6 +1606,16 @@ pub(crate) static SCREENS: [Screen; 188] = [
         hub: "administration",
         kind: "policy",
         from: None,
+        words: &[
+            "holiday",
+            "holidays",
+            "closing",
+            "closed",
+            "feriado",
+            "feriados",
+            "fechamento",
+            "recesso",
+        ],
         allowed: crate::staff_bar::administers,
     },
     Screen {
@@ -1391,6 +1624,7 @@ pub(crate) static SCREENS: [Screen; 188] = [
         hub: "administration",
         kind: "policy",
         from: None,
+        words: &[],
         allowed: crate::ai_settings::offered,
     },
     Screen {
@@ -1399,6 +1633,7 @@ pub(crate) static SCREENS: [Screen; 188] = [
         hub: "administration",
         kind: "policy",
         from: None,
+        words: &[],
         allowed: crate::catalog_settings::offered,
     },
     Screen {
@@ -1407,6 +1642,18 @@ pub(crate) static SCREENS: [Screen; 188] = [
         hub: "administration",
         kind: "policy",
         from: None,
+        words: &[
+            "choice",
+            "setting",
+            "preference",
+            "fine",
+            "debt",
+            "escolha",
+            "configuração",
+            "preferência",
+            "multa",
+            "dívida",
+        ],
         allowed: crate::circulation_choices::offered,
     },
     Screen {
@@ -1415,6 +1662,17 @@ pub(crate) static SCREENS: [Screen; 188] = [
         hub: "administration",
         kind: "register",
         from: None,
+        words: &[
+            "permission",
+            "permissions",
+            "login",
+            "password",
+            "staff",
+            "permissão",
+            "permissões",
+            "senha",
+            "equipe",
+        ],
         allowed: crate::staff_bar::manages_staff,
     },
     Screen {
@@ -1423,6 +1681,7 @@ pub(crate) static SCREENS: [Screen; 188] = [
         hub: "administration",
         kind: "record",
         from: None,
+        words: &[],
         allowed: crate::staff_bar::manages_staff,
     },
     Screen {
@@ -1431,6 +1690,7 @@ pub(crate) static SCREENS: [Screen; 188] = [
         hub: "home",
         kind: "hub",
         from: None,
+        words: &[],
         allowed: crate::staff_bar::any_staff,
     },
     Screen {
@@ -1439,6 +1699,7 @@ pub(crate) static SCREENS: [Screen; 188] = [
         hub: "catalog",
         kind: "worklist",
         from: None,
+        words: &[],
         allowed: crate::importing::inventories_imports,
     },
     Screen {
@@ -1447,6 +1708,7 @@ pub(crate) static SCREENS: [Screen; 188] = [
         hub: "catalog",
         kind: "record",
         from: None,
+        words: &[],
         allowed: crate::staff_bar::imports,
     },
     Screen {
@@ -1455,6 +1717,7 @@ pub(crate) static SCREENS: [Screen; 188] = [
         hub: "catalog",
         kind: "record",
         from: None,
+        words: &[],
         allowed: crate::staff_bar::imports,
     },
     Screen {
@@ -1463,6 +1726,7 @@ pub(crate) static SCREENS: [Screen; 188] = [
         hub: "authorities",
         kind: "record",
         from: None,
+        words: &[],
         allowed: crate::staff_bar::imports,
     },
     Screen {
@@ -1471,6 +1735,7 @@ pub(crate) static SCREENS: [Screen; 188] = [
         hub: "patrons",
         kind: "record",
         from: None,
+        words: &[],
         allowed: crate::staff_bar::patron_imports,
     },
     Screen {
@@ -1479,6 +1744,7 @@ pub(crate) static SCREENS: [Screen; 188] = [
         hub: "catalog",
         kind: "record",
         from: None,
+        words: &[],
         allowed: crate::capture_station::reviews_captures,
     },
     Screen {
@@ -1487,6 +1753,7 @@ pub(crate) static SCREENS: [Screen; 188] = [
         hub: "catalog",
         kind: "record",
         from: None,
+        words: &[],
         allowed: crate::covers::keeps_covers,
     },
     Screen {
@@ -1495,6 +1762,7 @@ pub(crate) static SCREENS: [Screen; 188] = [
         hub: "catalog",
         kind: "operation",
         from: None,
+        words: &[],
         allowed: crate::cover_choices::looks_for_covers,
     },
     Screen {
@@ -1503,6 +1771,7 @@ pub(crate) static SCREENS: [Screen; 188] = [
         hub: "repository",
         kind: "operation",
         from: None,
+        words: &[],
         allowed: crate::staff_bar::repository_staff,
     },
     Screen {
@@ -1511,19 +1780,20 @@ pub(crate) static SCREENS: [Screen; 188] = [
         hub: "repository",
         kind: "record",
         from: None,
+        words: &[],
         allowed: crate::staff_bar::repository_staff,
     },
 ];
 
 /// The search scopes, in the order of the home-v11 draft.
-pub(crate) const SCOPES: [ScopeEntry; 6] = [
+pub(crate) const SCOPES: [ScopeEntry; 7] = [
     ScopeEntry {
         key: "leitores",
         label_key: "bar-scope-patrons",
         hint_key: "bar-hint-patrons",
         icon: "bar-patrons",
         tone: "patrons",
-        shortcut: 'u',
+        shortcut: Some('u'),
         target: Some(("/equipe/leitores", "q")),
         operation: false,
         allowed: crate::staff_bar::sees_patrons,
@@ -1534,7 +1804,7 @@ pub(crate) const SCOPES: [ScopeEntry; 6] = [
         hint_key: "bar-hint-catalog",
         icon: "bar-catalog",
         tone: "catalog",
-        shortcut: 'c',
+        shortcut: Some('c'),
         target: Some(("/equipe/acervo", "q")),
         operation: false,
         allowed: crate::staff_bar::any_staff,
@@ -1545,7 +1815,7 @@ pub(crate) const SCOPES: [ScopeEntry; 6] = [
         hint_key: "bar-hint-authorities",
         icon: "mod-authorities",
         tone: "catalog",
-        shortcut: 'a',
+        shortcut: Some('a'),
         target: None,
         operation: false,
         allowed: crate::staff_bar::any_staff,
@@ -1556,7 +1826,7 @@ pub(crate) const SCOPES: [ScopeEntry; 6] = [
         hint_key: "bar-hint-repositories",
         icon: "mod-repositories",
         tone: "catalog",
-        shortcut: 'p',
+        shortcut: Some('p'),
         target: Some(("/equipe/acervo", "q")),
         operation: false,
         allowed: crate::staff_bar::repository_staff,
@@ -1567,7 +1837,7 @@ pub(crate) const SCOPES: [ScopeEntry; 6] = [
         hint_key: "bar-hint-checkin",
         icon: "bar-checkin",
         tone: "circulation",
-        shortcut: 'd',
+        shortcut: Some('d'),
         target: Some(("/equipe/circulacao/devolucao", "codigo")),
         operation: true,
         allowed: crate::staff_bar::circulates,
@@ -1578,10 +1848,21 @@ pub(crate) const SCOPES: [ScopeEntry; 6] = [
         hint_key: "bar-hint-renewal",
         icon: "mod-renew",
         tone: "circulation",
-        shortcut: 'r',
+        shortcut: Some('r'),
         target: Some(("/equipe/circulacao/renovacao", "codigo")),
         operation: true,
         allowed: crate::staff_bar::circulates,
+    },
+    ScopeEntry {
+        key: "ir",
+        label_key: "bar-scope-go-to",
+        hint_key: "bar-hint-go-to",
+        icon: "bar-menu",
+        tone: "admin",
+        shortcut: None,
+        target: Some(("/equipe/mapa", "q")),
+        operation: false,
+        allowed: crate::staff_bar::any_staff,
     },
 ];
 

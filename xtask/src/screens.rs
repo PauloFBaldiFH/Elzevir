@@ -68,6 +68,9 @@ pub(crate) struct Screen {
     /// The screen that sends to it what it needs, such as the selection to print, for a
     /// screen that answers nothing useful alone; its hub page lists that screen instead.
     pub(crate) from: Option<String>,
+    /// Search words beside its name, for "Go to" and the system map (§22 item 18): the
+    /// words a person types for the work, in both languages, lower case.
+    pub(crate) words: Vec<String>,
 }
 
 /// One hub of §22 item 18 and the screen that is its page (item 19).
@@ -99,7 +102,9 @@ pub(crate) struct Scope {
     pub(crate) entry: Entry,
     pub(crate) parameter: Option<String>,
     pub(crate) hint: String,
-    pub(crate) shortcut: char,
+    /// The letter with `Alt`; `None` for "Go to", whose `Alt+M` waits for the browser and
+    /// screen reader check (§22 item 18).
+    pub(crate) shortcut: Option<char>,
     pub(crate) operation: bool,
 }
 
@@ -242,7 +247,35 @@ fn screen(value: &Value, index: usize) -> Result<Screen, String> {
             .get("from")
             .map(|_| text(value, "from", &at).map(str::to_owned))
             .transpose()?,
+        words: words(value, &at)?,
     })
+}
+
+/// A screen's search words: an optional list of lower-case words, each once.
+fn words(value: &Value, at: &str) -> Result<Vec<String>, String> {
+    let Some(list) = value.get("words") else {
+        return Ok(Vec::new());
+    };
+    let list = list
+        .as_array()
+        .ok_or_else(|| format!("{JSON}: {at}: `words` is a list"))?;
+    let mut seen = BTreeSet::new();
+    list.iter()
+        .map(|word| {
+            let word = word
+                .as_str()
+                .filter(|word| {
+                    !word.is_empty() && !word.chars().any(|c| c.is_uppercase() || c.is_whitespace())
+                })
+                .ok_or_else(|| format!("{JSON}: {at}: a search word is one lower-case word"))?;
+            if !seen.insert(word) {
+                return Err(format!(
+                    "{JSON}: {at}: the search word {word:?} is listed twice"
+                ));
+            }
+            Ok(word.to_owned())
+        })
+        .collect()
 }
 
 fn supporting(value: &Value, index: usize, screens: &[Screen]) -> Result<Support, String> {
@@ -318,14 +351,19 @@ fn entry(value: &Value, at: &str, screens: &[Screen]) -> Result<Entry, String> {
 fn scope(value: &Value, index: usize, screens: &[Screen]) -> Result<Scope, String> {
     let at = format!("scopes[{index}]");
     let entry = entry(value, &at, screens)?;
-    let shortcut = text(value, "shortcut", &at)?;
-    let mut letters = shortcut.chars();
-    let (Some(shortcut), None) = (letters.next(), letters.next()) else {
-        return Err(format!("{JSON}: {at}: a shortcut is one letter"));
+    let shortcut = if value.get("shortcut").is_some() {
+        let shortcut = text(value, "shortcut", &at)?;
+        let mut letters = shortcut.chars();
+        let (Some(shortcut), None) = (letters.next(), letters.next()) else {
+            return Err(format!("{JSON}: {at}: a shortcut is one letter"));
+        };
+        if !shortcut.is_ascii_lowercase() {
+            return Err(format!("{JSON}: {at}: a shortcut is one lowercase letter"));
+        }
+        Some(shortcut)
+    } else {
+        None
     };
-    if !shortcut.is_ascii_lowercase() {
-        return Err(format!("{JSON}: {at}: a shortcut is one lowercase letter"));
-    }
     let parameter = value
         .get("parameter")
         .map(|_| text(value, "parameter", &at).map(str::to_owned))
@@ -569,17 +607,20 @@ pub(crate) fn read(json: &Value) -> Result<Registry, String> {
                 scope.key
             ));
         }
-        if RESERVED_SHORTCUTS.contains(&scope.shortcut) {
+        let Some(shortcut) = scope.shortcut else {
+            continue;
+        };
+        if RESERVED_SHORTCUTS.contains(&shortcut) {
             return Err(format!(
                 "{JSON}: the scope {:?} takes the reserved shortcut Alt+{}",
                 scope.key,
-                scope.shortcut.to_ascii_uppercase()
+                shortcut.to_ascii_uppercase()
             ));
         }
-        if !shortcuts.insert(scope.shortcut) {
+        if !shortcuts.insert(shortcut) {
             return Err(format!(
                 "{JSON}: two entries take the shortcut Alt+{}",
-                scope.shortcut.to_ascii_uppercase()
+                shortcut.to_ascii_uppercase()
             ));
         }
     }
@@ -662,8 +703,8 @@ pub(crate) fn generate(registry: &Registry, header: &str) -> Result<Vec<(String,
     for screen in &registry.screens {
         writeln!(
             out,
-            "    Screen {{ route: {:?}, name_key: {:?}, hub: {:?}, kind: {:?}, from: {:?}, allowed: crate::{} }},",
-            screen.route, screen.name, screen.hub, screen.kind, screen.from, screen.access
+            "    Screen {{ route: {:?}, name_key: {:?}, hub: {:?}, kind: {:?}, from: {:?}, words: &{:?}, allowed: crate::{} }},",
+            screen.route, screen.name, screen.hub, screen.kind, screen.from, screen.words, screen.access
         )
         .map_err(error)?;
     }

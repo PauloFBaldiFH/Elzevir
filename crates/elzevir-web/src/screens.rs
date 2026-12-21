@@ -23,6 +23,9 @@ pub(crate) struct Screen {
     /// The screen that sends it what it needs (a selection, a kind), for a screen that
     /// answers nothing useful alone; the hub page lists that screen instead (§22 item 19).
     pub(crate) from: Option<&'static str>,
+    /// Search words beside its name, in both languages, lower case, for "Go to" and the
+    /// system map (§22 item 18).
+    pub(crate) words: &'static [&'static str],
     /// The access test the screen applies.
     pub(crate) allowed: Allowed,
 }
@@ -43,8 +46,9 @@ pub(crate) struct ScopeEntry {
     pub(crate) hint_key: &'static str,
     pub(crate) icon: &'static str,
     pub(crate) tone: &'static str,
-    /// Letter used with Alt (§22 item 6).
-    pub(crate) shortcut: char,
+    /// Letter used with Alt (§22 item 6); `None` for "Go to", whose `Alt+M` waits for the
+    /// browser and screen reader check (§22 item 18).
+    pub(crate) shortcut: Option<char>,
     /// Path of the screen that answers and the query parameter it reads; `None` while the
     /// screen does not exist yet, so the scope shows as a disabled placeholder.
     pub(crate) target: Option<(&'static str, &'static str)>,

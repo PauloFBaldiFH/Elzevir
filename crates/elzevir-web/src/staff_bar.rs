@@ -320,9 +320,11 @@ fn keyboard_help(scopes: &[BarScope], state: &AppState, session: &ActiveSession)
     scopes
         .iter()
         .filter(|scope| scope.ready)
-        .map(|scope| BarKey {
-            keys: format!("Alt+{}", scope.shortcut.to_ascii_uppercase()),
-            label_key: scope.label_key,
+        .filter_map(|scope| {
+            scope.shortcut.map(|letter| BarKey {
+                keys: format!("Alt+{}", letter.to_ascii_uppercase()),
+                label_key: scope.label_key,
+            })
         })
         .chain(
             KEYS.iter()
@@ -511,10 +513,13 @@ mod tests {
         // Lists tools of the draft.
         let reserved = ['i', 'k', 'l', 'n'];
         for (index, entry) in SCOPES.iter().enumerate() {
-            assert!(!reserved.contains(&entry.shortcut), "{}", entry.key);
+            let Some(letter) = entry.shortcut else {
+                continue;
+            };
+            assert!(!reserved.contains(&letter), "{}", entry.key);
             for other in &SCOPES[index + 1..] {
                 assert_ne!(entry.key, other.key);
-                assert_ne!(entry.shortcut, other.shortcut);
+                assert_ne!(Some(letter), other.shortcut);
             }
         }
     }
@@ -555,10 +560,12 @@ mod tests {
             );
             writeln!(
                 out,
-                "scope {} {} Alt+{} {} {} {} {target}{}",
+                "scope {} {} {} {} {} {} {target}{}",
                 scope.key,
                 scope.label_key,
-                scope.shortcut,
+                scope
+                    .shortcut
+                    .map_or_else(|| "(no key)".to_owned(), |letter| format!("Alt+{letter}")),
                 scope.icon,
                 scope.tone,
                 scope.hint_key,
@@ -587,10 +594,10 @@ mod tests {
     #[test]
     fn header_keys_and_scope_letters_never_meet() {
         for key in &KEYS {
-            for scope in &SCOPES {
+            for letter in SCOPES.iter().filter_map(|scope| scope.shortcut) {
                 assert_ne!(
                     key.keys,
-                    format!("Alt+{}", scope.shortcut.to_ascii_uppercase()),
+                    format!("Alt+{}", letter.to_ascii_uppercase()),
                     "{}",
                     key.label_key
                 );
