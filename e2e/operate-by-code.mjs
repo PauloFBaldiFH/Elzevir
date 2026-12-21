@@ -1,12 +1,15 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Operating by code (docs/specs/catalog/barcode-scan.md, items 12 to 19; evolution roadmap
+// Operating by code (docs/specs/catalog/barcode-scan.md, items 12 to 20; evolution roadmap
 // items W1-19 and W2-01). A simulated barcode reader, which types a code and presses Enter
-// and never uses the pointer, goes through the Pass 3 acceptance script: the desk steps,
-// returns and renewals by the header in place, with the result strip (steps 4 to 6), and the
-// Authorities scope (step 7, W1-7). These are the Pass 3 probes that lost the second
-// reading, joined a reading to a refused code and lost a reading on the home screen, with
-// their findings turned into assertions: every reading is one operation, none is lost
-// or joined to another, and after each answer the focus is in an empty field.
+// and never uses the pointer but to confirm, runs the whole nine-step acceptance script of
+// Pass 3 (document 31, section 5): the desk steps, returns and renewals by the header in
+// place with the result strip (steps 4 to 6), the Authorities scope (7), "Go to" (8) and the
+// Patrons scope (9); then steps 1 to 6 again with scripts off, where the header's form and
+// the desks answer with pages. These are the Pass 3 probes that lost the second reading,
+// joined a reading to a refused code and lost a reading on the home screen, with their
+// findings turned into assertions: every reading is one operation, none is lost or joined to
+// another, after each answer the focus is in an empty field, the strip names no patron, and
+// each operation records the account and the session's active branch.
 //
 // Usage: node operate-by-code.mjs <elzevir binary> [browser ...]
 import assert from "node:assert/strict";
@@ -42,7 +45,7 @@ function marcRecord() {
   return Buffer.from(leader + directory + body + "\x1d");
 }
 
-/** A library with one record, six Items, a limit of two loans and a fictional patron's category. */
+/** A library with one record, fourteen Items, a limit of two loans and a fictional patron's category. */
 function library() {
   const dir = mkdtempSync(join(tmpdir(), "elzevir-by-code-"));
   writeFileSync(join(dir, "elzevir.lock"), "");
@@ -65,6 +68,8 @@ function library() {
     "INSERT INTO items (instance_id, barcode, home_branch, holding_branch, policy_id) SELECT id, ?, 1, 1, 1 FROM instances LIMIT 1",
   );
   for (let number = 101; number <= 106; number++) item.run(`000${number}`);
+  // The run without scripts has its own Items.
+  for (let number = 201; number <= 208; number++) item.run(`000${number}`);
   db.close();
   return dir;
 }
@@ -251,6 +256,20 @@ async function check(name, browser, base, dir) {
   assert.equal(await page.evaluate(() => document.activeElement?.textContent), "Quaresma, Íris", `${name}: Down reaches the row`);
   await Promise.all([page.waitForURL(/\/equipe\/acervo\?f=author/), page.keyboard.press("Enter")]);
 
+  // Step 8. "Go to" and a word of what to do: the screen it names. Alt+M stays reserved
+  // until a person checks it with a screen reader (PR 1426), so the scope is chosen in
+  // the header's row of scopes.
+  await page.locator('.scope-btn:has(input[value="ir"])').click();
+  await until(page, async () => (await focus(page)).id === "bar-query", "the header's field in Go to");
+  await page.keyboard.type("holiday");
+  await Promise.all([page.waitForURL(/\/equipe\/admin\/calendario/), page.keyboard.press("Enter")]);
+
+  // Step 9. Alt+U: the header's field in the Patrons scope. Going back to the service of
+  // step 1 is item W2-05 (decision F-05), not yet on main.
+  await page.keyboard.press("Alt+KeyU");
+  await until(page, async () => (await focus(page)).id === "bar-query", "the header's field after Alt+U");
+  assert.ok(await page.locator('.scope-actions input[value="leitores"]').isChecked(), `${name}: Alt+U picks Patrons`);
+
   // No shortcut is announced for what does not exist yet.
   const announced = await page.evaluate(() =>
     [...document.querySelectorAll("#staff-bar [data-tooltip], #staff-bar [title]")].map(
@@ -283,6 +302,113 @@ async function check(name, browser, base, dir) {
     ],
     `${name}: the operations in the audit log`,
   );
+  // Each operation recorded the account and the session's active branch.
+  const audit = new DatabaseSync(join(dir, "elzevir.db"), { readOnly: true });
+  const places = audit
+    .prepare(
+      `SELECT a.kind, s.login,
+              COALESCE(json_extract(a.command, '$.Circulation.Checkout.desk'),
+                       json_extract(a.command, '$.Circulation.Renew.desk'),
+                       json_extract(a.command, '$.Circulation.Checkin.desk')) AS desk
+       FROM audit_log a LEFT JOIN staff_accounts s ON s.id = a.actor
+       WHERE a.kind IN ('circ.checkout', 'circ.renew', 'circ.checkin') AND a.seq > ?`,
+    )
+    .all(before);
+  audit.close();
+  for (const place of places) {
+    assert.deepEqual([place.login, place.desk], ["admin", 1], `${name}: ${place.kind} recorded where and by whom`);
+  }
+  await context.close();
+}
+
+/** Steps 1 to 6 with scripts off: the header's form and the desks answer with pages. */
+async function plain(name, browser, base, dir) {
+  const context = await browser.newContext({ locale: "en-US", javaScriptEnabled: false });
+  const page = await context.newPage();
+  const card = name === "chromium" ? "910001" : "910002";
+  const [first, second, third, fourth] = name === "chromium" ? ["000201", "000202", "000203", "000204"] : ["000205", "000206", "000207", "000208"];
+  const before = lastOperation(dir);
+  await page.goto(`${base}/equipe/login`);
+  await page.fill("#login", "admin");
+  await page.fill("#password", password);
+  await Promise.all([page.waitForURL(`${base}/equipe`), page.click("form.login button[type=submit]")]);
+  await page.goto(`${base}/equipe/leitores/novo`);
+  await page.fill("input[name=cardnumber]", card);
+  await page.fill("input[name=surname]", "Fictícia");
+  await page.fill("input[name=first_name]", `${name} plain`);
+  await page.selectOption("select[name=branch]", "1");
+  await page.selectOption("select[name=category]", "1");
+  await Promise.all([
+    page.waitForURL(/\/equipe\/leitores\/\d+(\/editar|\?novo=1)/),
+    page.locator("form:has(input[name=cardnumber]) button[type=submit]").first().click(),
+  ]);
+
+  // Step 1. Home: the field has the focus without a script, and a reading opens the record.
+  await page.goto(`${base}/equipe`);
+  await ready(page, "bar-query", `${name} without scripts: home`);
+  await Promise.all([page.waitForURL(/\/equipe\/leitores\/\d+$/), scan(page, card)]);
+  await ready(page, "checkout-barcode", `${name} without scripts: the record`);
+  const record = page.url();
+
+  // Steps 2 and 3. Two loans, a refusal past the limit, a fourth reading handled alone.
+  for (const code of [first, second, third, fourth]) {
+    await Promise.all([page.waitForEvent("load"), scan(page, code)]);
+    await ready(page, "checkout-barcode", `${name} without scripts: after ${code}`);
+  }
+  assert.equal(await page.locator(".pending-code span").textContent(), fourth, `${name} without scripts: the last refusal waits alone`);
+  await Promise.all([page.waitForEvent("load"), page.locator(".pending-code button").click()]);
+  await ready(page, "checkout-barcode", `${name} without scripts: after the confirmation`);
+
+  // Step 6. The Renewal scope, chosen in the row of scopes: the reading renews and the
+  // answer is the renewal desk, saying so, its field empty.
+  await page.goto(record);
+  await page.locator('.scope-btn:has(input[value="renovacao"])').click();
+  await page.locator("#bar-query").focus();
+  await Promise.all([page.waitForEvent("load"), scan(page, first)]);
+  assert.ok((await notices(page)).some((text) => text.startsWith(`Renewed: ${first}, until `)), `${name} without scripts: ${first} renewed`);
+  await ready(page, "renewal-barcode", `${name} without scripts: the renewal desk`);
+
+  // Step 4. The Check-in scope: the first reading returns; the desk takes the next ones.
+  await page.goto(record);
+  await page.locator('.scope-btn:has(input[value="devolucao"])').click();
+  await page.locator("#bar-query").focus();
+  await Promise.all([page.waitForEvent("load"), scan(page, first)]);
+  assert.ok((await notices(page)).includes(`Returned: ${first}.`), `${name} without scripts: ${first} returned`);
+  await ready(page, "checkin-barcode", `${name} without scripts: the check-in desk`);
+  for (const code of [second, fourth]) {
+    await Promise.all([page.waitForEvent("load"), scan(page, code)]);
+    assert.ok((await notices(page)).includes(`Returned: ${code}.`), `${name} without scripts: ${code} returned`);
+    await ready(page, "checkin-barcode", `${name} without scripts: after ${code}`);
+  }
+
+  // Step 5. A code no Item has, then a valid one.
+  await Promise.all([page.waitForEvent("load"), scan(page, "999999")]);
+  assert.ok((await page.locator(".codes-refused").count()) > 0, `${name} without scripts: 999999 refused`);
+  await ready(page, "checkin-barcode", `${name} without scripts: after 999999`);
+  await Promise.all([page.waitForEvent("load"), scan(page, third)]);
+  assert.ok((await notices(page)).includes(`${third} was not on loan.`), `${name} without scripts: ${third}`);
+  await ready(page, "checkin-barcode", `${name} without scripts: after ${third}`);
+
+  const db = new DatabaseSync(join(dir, "elzevir.db"), { readOnly: true });
+  const done = db
+    .prepare("SELECT kind, command FROM audit_log WHERE kind IN ('circ.checkout', 'circ.renew', 'circ.checkin') AND seq > ? ORDER BY seq")
+    .all(before)
+    .map((row) => `${row.kind} ${row.command.match(/"barcode":"([^"]*)"/)?.[1]}`);
+  db.close();
+  assert.deepEqual(
+    done,
+    [
+      `circ.checkout ${first}`,
+      `circ.checkout ${second}`,
+      `circ.checkout ${fourth}`,
+      `circ.renew ${first}`,
+      `circ.checkin ${first}`,
+      `circ.checkin ${second}`,
+      `circ.checkin ${fourth}`,
+      `circ.checkin ${third}`,
+    ],
+    `${name} without scripts: the operations in the audit log`,
+  );
   await context.close();
 }
 
@@ -293,10 +419,11 @@ try {
     const browser = await playwright[name].launch();
     try {
       await check(name, browser, base, dir);
+      await plain(name, browser, base, dir);
     } finally {
       await browser.close();
     }
-    console.log(`${name}: every reading was one operation and the focus stayed in an empty field`);
+    console.log(`${name}: every reading was one operation and the focus stayed in an empty field, with and without scripts`);
   }
 } finally {
   // The server writes its index as it stops; remove the folder after it exits.

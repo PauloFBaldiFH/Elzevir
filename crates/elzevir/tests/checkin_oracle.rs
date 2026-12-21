@@ -218,6 +218,7 @@ fn renew(library: &Library, barcode: &str, at: &str) -> Result<(Zoned, u32), Ren
             barcode: barcode.to_owned(),
             override_limit: false,
             exception: None,
+            desk: None,
             at: zoned(at),
             by_patron: None,
         }),

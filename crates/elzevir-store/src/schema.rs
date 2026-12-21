@@ -1077,6 +1077,11 @@ const MIGRATIONS: &[&str] = &[
     // 230: the group "Closed days" of the circulation choices (policy-choices.md, item 25),
     // six columns added by `circulation_settings::add_closed_days_columns` when missing.
     "SELECT 1;",
+    // 231: the group "Holds and loan period" of the circulation choices (high-holds.md,
+    // part b), five columns added by `circulation_settings::add_high_holds_columns` when
+    // missing.
+    "SELECT 1;",
+    // 232: the split of the circulation and fines permissions (staff-profiles.md, item 43a).
     include_str!("circulation_permissions.sql"),
 ];
 
@@ -1181,6 +1186,8 @@ const OVERDUE_CHOICE_VERSION: i64 = 229;
 
 /// The migration that adds the columns of the group "Closed days" to `circulation_settings`.
 const CLOSED_DAYS_VERSION: i64 = 230;
+/// The migration that adds the columns of the group "Holds and loan period" (W2-20).
+const HIGH_HOLDS_VERSION: i64 = 231;
 /// Migration that drops `extra`.
 const DROP_EXTRA_VERSION: i64 = 13;
 /// Migration that adds the classes, and fills them with content, media, carrier and issuance.
@@ -1393,6 +1400,9 @@ fn apply_migrations(
             }
             if version == CLOSED_DAYS_VERSION {
                 crate::circulation_settings::add_closed_days_columns(&tx)?;
+            }
+            if version == HIGH_HOLDS_VERSION {
+                crate::circulation_settings::add_high_holds_columns(&tx)?;
             }
             if version == NO_CODES_VERSION || version == POLICIES_VERSION || version == 61 {
                 check_foreign_keys(&tx, version)?;

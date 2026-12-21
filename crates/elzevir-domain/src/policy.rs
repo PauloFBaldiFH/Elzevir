@@ -23,6 +23,7 @@ use crate::checkout::{CheckoutSettings, LostItemCheckout};
 use crate::circulation::RenewalBase;
 use crate::due_date::{ConsiderLibraryHours, DueDateContext, LibraryHours, LoanRule};
 use crate::fine::{FineSettings, FinesCalendar};
+use crate::high_holds::{HighHoldsControl, HighHoldsSettings, IgnoredStatuses};
 use crate::hold::HoldSettings;
 use crate::notice::NoticeSettings;
 use crate::patron::EnrolmentRenewalBase;
@@ -153,6 +154,20 @@ pub struct CirculationRow {
     pub cumulative_restriction_periods: Option<bool>,
     /// `circulation.closed_days.overdue_notice_calendar` (Koha: `OverdueNoticeCalendar`).
     pub overdue_notice_calendar: Option<bool>,
+    /// `circulation.high_holds.decrease_loan_high_holds` (Koha: `decreaseLoanHighHolds`).
+    pub decrease_loan_high_holds: Option<bool>,
+    /// `circulation.high_holds.decrease_loan_high_holds_control` (Koha:
+    /// `decreaseLoanHighHoldsControl`).
+    pub decrease_loan_high_holds_control: Option<HighHoldsControl>,
+    /// `circulation.high_holds.decrease_loan_high_holds_value` (Koha:
+    /// `decreaseLoanHighHoldsValue`).
+    pub decrease_loan_high_holds_value: Option<u32>,
+    /// `circulation.high_holds.decrease_loan_high_holds_duration` (Koha:
+    /// `decreaseLoanHighHoldsDuration`).
+    pub decrease_loan_high_holds_duration: Option<u32>,
+    /// `circulation.high_holds.decrease_loan_high_holds_ignore_statuses` (Koha:
+    /// `decreaseLoanHighHoldsIgnoreStatuses`).
+    pub decrease_loan_high_holds_ignore_statuses: Option<IgnoredStatuses>,
     /// The version of the row, which an edit must name.
     pub row_version: i64,
 }
@@ -174,6 +189,11 @@ impl CirculationRow {
         suspensions_calendar: None,
         cumulative_restriction_periods: None,
         overdue_notice_calendar: None,
+        decrease_loan_high_holds: None,
+        decrease_loan_high_holds_control: None,
+        decrease_loan_high_holds_value: None,
+        decrease_loan_high_holds_duration: None,
+        decrease_loan_high_holds_ignore_statuses: None,
         row_version: 0,
     };
 
@@ -245,6 +265,7 @@ pub struct CirculationPolicy {
     suspensions_calendar: Resolved<SuspensionsCalendar>,
     cumulative_restriction_periods: Resolved<bool>,
     overdue_notice_calendar: Resolved<bool>,
+    high_holds: HighHoldsChoices,
     renewal_base: Resolved<RenewalBase>,
     automatic_renewal_base: Resolved<RenewalBase>,
     automatic_renewal_notices: Resolved<bool>,
@@ -261,7 +282,10 @@ pub struct CirculationPolicy {
 const fn koha_boolean(choice: ChoiceKey) -> bool {
     match choice.info().value {
         ChoiceType::Boolean { koha_default } => koha_default,
-        ChoiceType::MoneyLimit { .. } | ChoiceType::Options { .. } => false,
+        ChoiceType::MoneyLimit { .. }
+        | ChoiceType::Options { .. }
+        | ChoiceType::WholeNumber { .. }
+        | ChoiceType::OptionSet { .. } => false,
     }
 }
 
@@ -274,7 +298,10 @@ const fn koha_overdues() -> OverduesBlockRenewing {
                 None => OverduesBlockRenewing::Allow,
             }
         }
-        ChoiceType::Boolean { .. } | ChoiceType::MoneyLimit { .. } => OverduesBlockRenewing::Allow,
+        ChoiceType::Boolean { .. }
+        | ChoiceType::MoneyLimit { .. }
+        | ChoiceType::WholeNumber { .. }
+        | ChoiceType::OptionSet { .. } => OverduesBlockRenewing::Allow,
     }
 }
 
@@ -285,9 +312,10 @@ const fn koha_fines_calendar() -> FinesCalendar {
             Some(value) => value,
             None => FinesCalendar::NoFinesWhenClosed,
         },
-        ChoiceType::Boolean { .. } | ChoiceType::MoneyLimit { .. } => {
-            FinesCalendar::NoFinesWhenClosed
-        }
+        ChoiceType::Boolean { .. }
+        | ChoiceType::MoneyLimit { .. }
+        | ChoiceType::WholeNumber { .. }
+        | ChoiceType::OptionSet { .. } => FinesCalendar::NoFinesWhenClosed,
     }
 }
 
@@ -300,9 +328,88 @@ const fn koha_suspensions_calendar() -> SuspensionsCalendar {
                 None => SuspensionsCalendar::NoSuspensionsWhenClosed,
             }
         }
-        ChoiceType::Boolean { .. } | ChoiceType::MoneyLimit { .. } => {
-            SuspensionsCalendar::NoSuspensionsWhenClosed
+        ChoiceType::Boolean { .. }
+        | ChoiceType::MoneyLimit { .. }
+        | ChoiceType::WholeNumber { .. }
+        | ChoiceType::OptionSet { .. } => SuspensionsCalendar::NoSuspensionsWhenClosed,
+    }
+}
+
+/// The group "Holds and loan period", resolved: the institution row's values, else Koha's
+/// (`elzevir.toml` has no key for them).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct HighHoldsChoices {
+    enabled: Resolved<bool>,
+    control: Resolved<HighHoldsControl>,
+    threshold: Resolved<u32>,
+    duration: Resolved<u32>,
+    ignored: Resolved<IgnoredStatuses>,
+}
+
+impl HighHoldsChoices {
+    const fn resolve(row: &CirculationRow) -> Self {
+        Self {
+            enabled: saved_or_koha(
+                row.saved(row.decrease_loan_high_holds),
+                koha_boolean(ChoiceKey::DecreaseLoanHighHolds),
+            ),
+            control: saved_or_koha(
+                row.saved(row.decrease_loan_high_holds_control),
+                koha_high_holds_control(),
+            ),
+            threshold: saved_or_koha(
+                row.saved(row.decrease_loan_high_holds_value),
+                koha_whole_number(ChoiceKey::DecreaseLoanHighHoldsValue),
+            ),
+            duration: saved_or_koha(
+                row.saved(row.decrease_loan_high_holds_duration),
+                koha_whole_number(ChoiceKey::DecreaseLoanHighHoldsDuration),
+            ),
+            ignored: saved_or_koha(
+                row.saved(row.decrease_loan_high_holds_ignore_statuses),
+                koha_ignored_statuses(),
+            ),
         }
+    }
+}
+
+/// The value a new Koha installation has for `decreaseLoanHighHoldsControl`, from the
+/// registry.
+const fn koha_high_holds_control() -> HighHoldsControl {
+    match ChoiceKey::DecreaseLoanHighHoldsControl.info().value {
+        ChoiceType::Options { koha_default, .. } => {
+            match HighHoldsControl::from_koha(koha_default) {
+                Some(value) => value,
+                None => HighHoldsControl::Static,
+            }
+        }
+        ChoiceType::Boolean { .. }
+        | ChoiceType::MoneyLimit { .. }
+        | ChoiceType::WholeNumber { .. }
+        | ChoiceType::OptionSet { .. } => HighHoldsControl::Static,
+    }
+}
+
+/// The value a new Koha installation has for a whole-number choice of the registry.
+const fn koha_whole_number(choice: ChoiceKey) -> u32 {
+    match choice.info().value {
+        ChoiceType::WholeNumber { koha_default } => koha_default,
+        ChoiceType::Boolean { .. }
+        | ChoiceType::MoneyLimit { .. }
+        | ChoiceType::Options { .. }
+        | ChoiceType::OptionSet { .. } => 0,
+    }
+}
+
+/// The value a new Koha installation has for `decreaseLoanHighHoldsIgnoreStatuses`, from
+/// the registry.
+const fn koha_ignored_statuses() -> IgnoredStatuses {
+    match ChoiceKey::DecreaseLoanHighHoldsIgnoreStatuses.info().value {
+        ChoiceType::OptionSet { koha_default, .. } => IgnoredStatuses::from_names(koha_default),
+        ChoiceType::Boolean { .. }
+        | ChoiceType::MoneyLimit { .. }
+        | ChoiceType::Options { .. }
+        | ChoiceType::WholeNumber { .. } => IgnoredStatuses::NONE,
     }
 }
 
@@ -310,7 +417,10 @@ const fn koha_suspensions_calendar() -> SuspensionsCalendar {
 const fn koha_money(choice: ChoiceKey) -> MoneyLimit {
     match choice.info().value {
         ChoiceType::MoneyLimit { koha_default_cents } => MoneyLimit::from_cents(koha_default_cents),
-        ChoiceType::Boolean { .. } | ChoiceType::Options { .. } => MoneyLimit::NoLimit,
+        ChoiceType::Boolean { .. }
+        | ChoiceType::Options { .. }
+        | ChoiceType::WholeNumber { .. }
+        | ChoiceType::OptionSet { .. } => MoneyLimit::NoLimit,
     }
 }
 
@@ -346,6 +456,10 @@ impl CirculationPolicy {
     /// The policy in force: for each choice, the institution row's value, else the
     /// file's, else Koha's default.
     #[must_use]
+    #[expect(
+        clippy::too_many_lines,
+        reason = "one field per choice, each reading its own column and default"
+    )]
     pub const fn resolve(file: &CirculationFile, row: &CirculationRow) -> Self {
         Self {
             return_before_expiry: saved_or_koha(
@@ -401,6 +515,7 @@ impl CirculationPolicy {
                 row.saved(row.overdue_notice_calendar),
                 koha_boolean(ChoiceKey::OverdueNoticeCalendar),
             ),
+            high_holds: HighHoldsChoices::resolve(row),
             renewal_base: resolve(
                 file.renewal_base,
                 "[circulation] renewal_base",
@@ -536,6 +651,40 @@ impl CirculationPolicy {
     #[must_use]
     pub const fn overdue_notice_calendar(&self) -> Resolved<bool> {
         self.overdue_notice_calendar
+    }
+
+    /// Whether a loan is shorter when many patrons wait (Koha: `decreaseLoanHighHolds`,
+    /// off).
+    #[must_use]
+    pub const fn decrease_loan_high_holds(&self) -> Resolved<bool> {
+        self.high_holds.enabled
+    }
+
+    /// How the waiting holds are counted (Koha: `decreaseLoanHighHoldsControl`, `static`).
+    #[must_use]
+    pub const fn decrease_loan_high_holds_control(&self) -> Resolved<HighHoldsControl> {
+        self.high_holds.control
+    }
+
+    /// The holds allowed before a loan is shorter (Koha: `decreaseLoanHighHoldsValue`,
+    /// empty, read as 0).
+    #[must_use]
+    pub const fn decrease_loan_high_holds_value(&self) -> Resolved<u32> {
+        self.high_holds.threshold
+    }
+
+    /// The shorter loan in days where no rule sets it (Koha:
+    /// `decreaseLoanHighHoldsDuration`, empty, read as 0).
+    #[must_use]
+    pub const fn decrease_loan_high_holds_duration(&self) -> Resolved<u32> {
+        self.high_holds.duration
+    }
+
+    /// The Item statuses left out of the dynamic count (Koha:
+    /// `decreaseLoanHighHoldsIgnoreStatuses`, none).
+    #[must_use]
+    pub const fn decrease_loan_high_holds_ignore_statuses(&self) -> Resolved<IgnoredStatuses> {
+        self.high_holds.ignored
     }
 
     /// Where a renewal's new period starts (Koha: `ManualRenewalPeriodBase`, `date_due`).
@@ -692,6 +841,23 @@ impl CirculationPolicy {
             calendar: self.suspensions_calendar.value,
             fines_calendar: self.fines_calendar.value,
             cumulative: self.cumulative_restriction_periods.value,
+        }
+    }
+
+    /// When a loan is shorter because many patrons wait
+    /// ([high holds](../../../docs/specs/circulation/high-holds.md)).
+    ///
+    /// Koha: `decreaseLoanHighHolds`, `decreaseLoanHighHoldsControl`,
+    /// `decreaseLoanHighHoldsValue`, `decreaseLoanHighHoldsDuration` and
+    /// `decreaseLoanHighHoldsIgnoreStatuses` as resolved.
+    #[must_use]
+    pub const fn high_holds(&self) -> HighHoldsSettings {
+        HighHoldsSettings {
+            enabled: self.high_holds.enabled.value,
+            control: Some(self.high_holds.control.value),
+            threshold: self.high_holds.threshold.value,
+            duration: self.high_holds.duration.value,
+            ignored: self.high_holds.ignored.value,
         }
     }
 

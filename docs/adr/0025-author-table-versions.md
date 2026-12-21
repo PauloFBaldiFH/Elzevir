@@ -1,4 +1,4 @@
-# ADR 0024: Version author tables by section
+# ADR 0025: Version author tables by section
 
 Status: proposed for CN-03. The content contract, internal SQLite
 writer, reviewed takeover, archive verification and resolution at

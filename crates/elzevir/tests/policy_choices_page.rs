@@ -872,3 +872,128 @@ fn the_block_matrix_shows_each_situation_with_its_answer_and_source() {
     assert_status(&request(address, "GET", MATRIX, &editor, ""), 403);
     drop(server);
 }
+
+const HIGH_HOLDS_VALUE: &str = "circulation.high_holds.decrease_loan_high_holds_value";
+const HIGH_HOLDS_STATUSES: &str = "circulation.high_holds.decrease_loan_high_holds_ignore_statuses";
+
+/// The group "Holds and loan period": a whole number typed in its field, refused with the
+/// next step when it is not one (high-holds.md, part b).
+#[test]
+fn the_high_holds_group_takes_a_number_and_a_set_of_statuses() {
+    let data = tempfile::tempdir().unwrap();
+    library(data.path());
+    let (server, address) = start(data.path());
+    let admin = sign_in(address, "admin");
+    let get = |path: &str| request(address, "GET", path, &admin, "");
+    let page = get(PAGE);
+    assert_says(
+        &page,
+        &[
+            "Holds and loan period",
+            "When many patrons wait for a title, should a new loan of it be shorter?",
+            "How many waiting holds are allowed before a loan is shorter?",
+            "In force: 0, Koha",
+            "Koha preference decreaseLoanHighHoldsValue",
+            "name=\"amount\" inputmode=\"numeric\"",
+            "type=\"checkbox\" name=\"value\" value=\"itemlost\"",
+            "In force: None, Koha",
+        ],
+    );
+    let token = csrf(&page);
+    let number = |amount: &str, version: &str| {
+        post(
+            address,
+            &admin,
+            PAGE,
+            &[
+                ("csrf", &token),
+                ("row_version", version),
+                ("choice", HIGH_HOLDS_VALUE),
+                ("action", "save"),
+                ("value", "number"),
+                ("amount", amount),
+            ],
+        )
+    };
+    let refused = number("three", "1");
+    assert_status(&refused, 422);
+    assert_says(
+        &refused,
+        &[
+            "type a whole number of zero or more, such as 3.",
+            "value=\"three\"",
+        ],
+    );
+    assert_status(&number("3", "1"), 303);
+    assert_says(&get(PAGE), &["In force: 3, saved by the library"]);
+    drop(server);
+}
+
+/// The ignored statuses: checkboxes, none checked saving the empty set, and the undo
+/// bringing the set back (high-holds.md, part b).
+#[test]
+fn the_ignored_statuses_are_checked_emptied_and_undone() {
+    let data = tempfile::tempdir().unwrap();
+    library(data.path());
+    let (server, address) = start(data.path());
+    let admin = sign_in(address, "admin");
+    let get = |path: &str| request(address, "GET", path, &admin, "");
+    let token = csrf(&get(PAGE));
+    let statuses = |boxes: &[&str]| {
+        let mut fields = vec![
+            ("csrf", token.as_str()),
+            ("row_version", "1"),
+            ("choice", HIGH_HOLDS_STATUSES),
+            ("action", "save"),
+        ];
+        fields.extend(boxes.iter().map(|name| ("value", *name)));
+        post(address, &admin, PAGE, &fields)
+    };
+    assert_status(&statuses(&["shelved"]), 400);
+    assert_status(&statuses(&["withdrawn", "itemlost"]), 303);
+    let page = get(PAGE);
+    assert_says(
+        &page,
+        &[
+            "In force: Lost, Withdrawn, saved by the library",
+            "value=\"itemlost\" checked",
+            "value=\"withdrawn\" checked",
+        ],
+    );
+    assert!(!page.contains("value=\"damaged\" checked"), "{page}");
+    // No box checked saves the empty set, which the undo brings back to the two statuses.
+    let emptied = post(
+        address,
+        &admin,
+        PAGE,
+        &[
+            ("csrf", &token),
+            ("row_version", "2"),
+            ("choice", HIGH_HOLDS_STATUSES),
+            ("action", "save"),
+        ],
+    );
+    assert_status(&emptied, 303);
+    assert_says(&get(PAGE), &["In force: None, saved by the library"]);
+    let undone = post(
+        address,
+        &admin,
+        PAGE,
+        &[
+            ("csrf", &token),
+            ("row_version", "3"),
+            ("choice", HIGH_HOLDS_STATUSES),
+            ("undo", "save:itemlost,withdrawn"),
+        ],
+    );
+    assert_status(&undone, 303);
+    assert_says(
+        &get(PAGE),
+        &["In force: Lost, Withdrawn, saved by the library"],
+    );
+    assert_says(
+        &get("/equipe/admin/escolhas/historico"),
+        &["Which items stay out of the count of holdable items?"],
+    );
+    drop(server);
+}

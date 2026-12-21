@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Immutable section versions and selection events (ADR 0024).
+//! Immutable section versions and selection events (ADR 0025).
 #[path = "author_table_verification.rs"]
 mod verify;
 use elzevir_app::call_number::preview::Version;
@@ -217,7 +217,7 @@ pub(crate) fn resolve(
     // One statement reads every latest event, so all sections come from one snapshot.
     // Versions are immutable, so loading their content afterwards keeps that view.
     let mut statement = db.prepare(
-        "SELECT e.section,e.revision,e.version,v.format,v.sha256
+        "SELECT e.section,e.revision,e.version,v.format,v.sha256,v.source,v.edition
  FROM author_table_events e LEFT JOIN author_table_versions v USING(section,version)
  WHERE e.revision=(SELECT max(revision) FROM author_table_events l WHERE l.section=e.section)
  ORDER BY e.section",
@@ -230,16 +230,20 @@ pub(crate) fn resolve(
                 r.get::<_, i64>(2)?,
                 r.get::<_, Option<u8>>(3)?,
                 r.get::<_, Option<String>>(4)?,
+                r.get::<_, Option<String>>(5)?,
+                r.get::<_, Option<String>>(6)?,
             ))
         })?
         .collect::<Result<Vec<_>, _>>()?;
     let mut tables = Tables::file(file);
-    for (section, revision, version, format, sha256) in latest {
+    for (section, revision, version, format, sha256, source, edition) in latest {
         let table = selected(db, &section, version, format, sha256.as_deref())?;
         let managed = Managed {
             revision,
             version,
             sha256: sha256.unwrap_or_default(),
+            source: source.unwrap_or_default(),
+            edition: edition.unwrap_or_default(),
             table,
         };
         tables = tables.with_managed(section, managed);

@@ -615,6 +615,7 @@ const fn patron_kind(command: &PatronCommand) -> &'static str {
         PatronCommand::RevealCpf(_) => "patrons.reveal_cpf",
         PatronCommand::ViewWaitingHolds { .. } => "patrons.view_waiting_holds",
         PatronCommand::SetPassword { .. } => "patrons.set_password",
+        PatronCommand::ChangeOwnPassword { .. } => "patrons.change_own_password",
         PatronCommand::SetReadingHistory { .. } => "patrons.set_reading_history",
         PatronCommand::SetDueNotices { .. } => "patrons.set_due_notices",
         PatronCommand::SetAutoRenew { .. } => "patrons.set_auto_renew",
@@ -1215,6 +1216,11 @@ fn patron_audit(command: &PatronCommand) -> Option<AuditPayload<'_>> {
         } => AuditPayload::Patron {
             target: *patron,
             access_enabled: password_hash.is_some(),
+        },
+        // Never the hash (patron-account.md, item 62).
+        PatronCommand::ChangeOwnPassword { patron, .. } => AuditPayload::Patron {
+            target: *patron,
+            access_enabled: true,
         },
         // Never the key nor the password (patron-account.md, item 33).
         PatronCommand::Recovery(command) => AuditPayload::PasswordRecovery {

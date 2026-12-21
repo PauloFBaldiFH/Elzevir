@@ -1,17 +1,19 @@
 # Milestone A — visual review of the Elzevir panel
 
+> The PNG screen captures this page used to link were removed from the repository on 2026-12-21, because evidence is kept as text (see "Evidence without images" in `CLAUDE.md`). The labels below remain as a record of what was captured. The images are still in the git history before that change.
+
 The executable overview brings together service status, copy protection, access and updates. The pending visual decision is the approval of this dashboard and its controls before starting Milestone B.
 
 ## Screenshots of the running panel
 
 | What to review | Open Image |
 | --- | --- |
-| Dashboard complete and comparison with the main proposal | [Execution in 160×45](dashboard-160x45.png) · [Proposal and implementation side by side](proposal-comparison.png) |
-| Density and hierarchy against the two conceptual boards and the three rejected screens | [Visual comparison](reference-comparison.png) |
-| Reading in intermediate window | [120×30](dashboard-120x30.png) |
-| Fixed actions, scrolling and addresses in the compact window | [80×24 when opening](dashboard-80x24.png) · [♪ After you roll ♪](dashboard-80x24-access.png) |
-| Empty installation opening and backup confirmation | [New installation](fresh-installation.png) · [Mouse Open Dialog](backup-dialog.png) |
-| States of the component used on the screens, in the demonstration gallery | [Focus and hover](gallery-focus-hover.png) · [Pressed button](gallery-pressed.png) · [Simulated error result](gallery-release.png) |
+| Dashboard complete and comparison with the main proposal | Execution in 160×45 · Proposal and implementation side by side |
+| Density and hierarchy against the two conceptual boards and the three rejected screens | Visual comparison |
+| Reading in intermediate window | 120×30 |
+| Fixed actions, scrolling and addresses in the compact window | 80×24 when opening · ♪ After you roll ♪ |
+| Empty installation opening and backup confirmation | New installation · Mouse Open Dialog |
+| States of the component used on the screens, in the demonstration gallery | Focus and hover · Pressed button · Simulated error result |
 
 Captures were obtained from Linux binary with a temporary library. The test opened a pseudoterminal, sent SGR mouse events to Crossterm, read ANSI output, and rastered cells with pyte, Pillow and DejaVu Sans Mono. Images identified as proposed, inspiration and previous result in comparisons came from the attachment. Colors and the ratio of cells may vary in the operator terminal emulator.
 

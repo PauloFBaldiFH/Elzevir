@@ -1,5 +1,7 @@
 # Reporting studio — inventory milestones and private library
 
+> The PNG screen captures this page used to link were removed from the repository on 2026-12-21, because evidence is kept as text (see "Evidence without images" in `CLAUDE.md`). The labels below remain as a record of what was captured. The images are still in the git history before that change.
+
 The first milestone entered the PR #317. The second part of `595429ab`. The block analysis unit is an example. In SQL, an aggregation can change this unit. The sample uses the first IDs of the institution and can favor old copies. For full operational statistics, the three fixed reports remain available. Their charts count all groups of the query.
 
 ## How to experiment
@@ -37,7 +39,7 @@ The repository fixes the Koha 26.05.05, commit `4f25ee4`. The submodule was not 
 - `cargo test --locked -p elzevir-app --lib reports` opens the two spreadsheet formats with independent reader. `cargo test --locked -p elzevir-web --lib` covers text cells and the ranking of graphics.
 - In a test account with the three permissions and English interface, run `node e2e/report-studio.mjs` with `ELZEVIR_URL`, `ELZEVIR_LOGIN` and `ELZEVIR_PASSWORD`. The script uses a new account or a unique report title in `ELZEVIR_REPORT_NAME`. Chromium 156 and Playwright 1.63 run the route with mouse and keyboard. PNG files come from the compiled application.
 
-[Blocks](blocks.png) · [Library](library.png) · [Previa](preview.png) · [SQL](sql.png) · [Acquis chart](collection-chart.png)
+Blocks · Library · Previa · SQL · Acquis chart
 
 ## Preview performance
 

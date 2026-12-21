@@ -446,11 +446,11 @@ All 916 Koha system preferences and their destinations in Elzevir. Preferences w
 | `WhenLostChargeReplacementFee` | `1` | Fixed behavior: Koha default (enabled): marking a checked-out item lost charges the replacement cost (lost-items.md, item 4). |
 | `WhenLostForgiveFine` | `0` | Fixed behavior: Koha default (disabled): the lost item's fine stays LOST, with no forgiveness (lost-items.md, item 4). |
 | `canreservefromotherbranches` | `1` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
-| `decreaseLoanHighHolds` | `0` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
-| `decreaseLoanHighHoldsControl` | `static` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
-| `decreaseLoanHighHoldsDuration` | (empty) | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
-| `decreaseLoanHighHoldsIgnoreStatuses` | (empty) | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
-| `decreaseLoanHighHoldsValue` | (empty) | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
+| `decreaseLoanHighHolds` | `0` | Policy choice: `circulation.high_holds.decrease_loan_high_holds` of data/elzevir/policy-choices.json, in the group "Holds and loan period" (docs/specs/circulation/high-holds.md), set under Administration > Policy choices; the switch saves the value Koha had. |
+| `decreaseLoanHighHoldsControl` | `static` | Policy choice: `circulation.high_holds.decrease_loan_high_holds_control` of data/elzevir/policy-choices.json, in the group "Holds and loan period" (docs/specs/circulation/high-holds.md), set under Administration > Policy choices; the switch saves the value Koha had. |
+| `decreaseLoanHighHoldsDuration` | (empty) | Policy choice: `circulation.high_holds.decrease_loan_high_holds_duration` of data/elzevir/policy-choices.json, in the group "Holds and loan period" (docs/specs/circulation/high-holds.md), set under Administration > Policy choices; the switch saves the value Koha had. |
+| `decreaseLoanHighHoldsIgnoreStatuses` | (empty) | Policy choice: `circulation.high_holds.decrease_loan_high_holds_ignore_statuses` of data/elzevir/policy-choices.json, in the group "Holds and loan period" (docs/specs/circulation/high-holds.md), set under Administration > Policy choices; the switch saves the value Koha had. |
+| `decreaseLoanHighHoldsValue` | (empty) | Policy choice: `circulation.high_holds.decrease_loan_high_holds_value` of data/elzevir/policy-choices.json, in the group "Holds and loan period" (docs/specs/circulation/high-holds.md), set under Administration > Policy choices; the switch saves the value Koha had. |
 | `emailLibrarianWhenHoldIsPlaced` | `0` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
 | `finesCalendar` | `noFinesWhenClosed` | Policy choice: `circulation.closed_days.fines_calendar` of data/elzevir/policy-choices.json, in the group "Closed days" (docs/specs/circulation/fines.md), set under Administration > Policy choices; the switch saves the value Koha had. |
 | `finesMode` | `off` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
@@ -715,7 +715,7 @@ All 916 Koha system preferences and their destinations in Elzevir. Preferences w
 | `OpacMetaRobots` | `noindex,nofollow` | To be decided: Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior. |
 | `OpacNewsLibrarySelect` | `0` | To be decided: Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior. |
 | `OpacNoItemTypeImages` | `0` | To be decided: Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior. |
-| `OpacPasswordChange` | `1` | To be decided: Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior. |
+| `OpacPasswordChange` | `1` | **`[opac] password_change`**. 0 becomes false; on is the default. The per-category categories.change_password is not carried. See docs/specs/opac/patron-account.md, item 59. |
 | `OpacPublic` | `1` | To be decided: Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior. |
 | `OpacRenewalAllowed` | `1` | Fixed behavior: Fixed on, as in Koha by default. Patrons renew from their own account (docs/specs/opac/patron-account.md). |
 | `OpacRenewalBranch` | `checkoutbranch` | To be decided: Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior. |

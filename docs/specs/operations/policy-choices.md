@@ -26,7 +26,7 @@
    | Field | Meaning |
    |---|---|
    | `key` | The stable key `domain.group.column`, in `snake_case`. The domain names the settings row (`circulation` → `circulation_settings`), the last part is its column, unique across the registry. Audit entries and the switch from Koha use the key. |
-   | `type`, `koha_default` | The type of the value and the value a new Koha installation has: `boolean` (Koha's `YesNo`, stored as `0` and `1`) or `money_limit` (an amount or no limit, with Koha's default as Koha writes it, item 23); a later group adds its types to `ChoiceType` first. |
+   | `type`, `koha_default` | The type of the value and the value a new Koha installation has: `boolean` (Koha's `YesNo`, stored as `0` and `1`), `money_limit` (an amount or no limit, with Koha's default as Koha writes it, item 23), `options` (item 24), `whole_number` or `option_set` (item 26); a later group adds its types to `ChoiceType` first. |
    | `exceptions` | The levels (branch, patron category) allowed an exception. It stays empty until roadmap card `R-03` turns exceptions on (decision F-03). |
    | `koha_origin` | The Koha preferences the choice comes from, at least one. |
    | `effect` | `decides`, `annotation`, `{"stored_without_effect": item}` or `{"hidden": item}`, where `item` is the roadmap card that gives the value an effect or brings its module. |
@@ -328,6 +328,23 @@
     have no impact preview: which loans a change touches depends on future
     closed days, so the screen shows no count for them.
 
+26. **The group "Holds and loan period"** (evolution roadmap item `W2-20`,
+    PR 3; [shorter loan when holds wait](../circulation/high-holds.md),
+    items 7 to 11). Its five choices come from the five
+    `decreaseLoanHighHolds` preferences and bring two types. A **whole
+    number** (`whole_number`, Koha's `integer` preferences) is kept as an
+    integer column whose `CHECK` holds it between 0 and 4294967295; Koha's
+    empty default is read as 0; the screen offers one text field and refuses
+    anything but digits, saying so. A **set of options** (`option_set`,
+    Koha's `multiple` preferences) declares one to 16 words, like `options`,
+    and Koha's default among them; it is kept as Koha's text, the words of
+    the set joined by commas in the declared order, empty for none; the
+    screen offers one checkbox each, and no box checked saves the empty set,
+    which differs from "Use the default". The History logs a set as the list
+    of its words. Migration 231 adds the five columns. These choices have no
+    impact preview: which loans a change shortens depends on the holds at
+    each future checkout.
+
 ## 2. Koha origins
 
 Koha keeps its preferences as rows of one key and value table,
@@ -367,6 +384,9 @@ both values by the recording of item 22
   (`data/koha-<series>/sysprefs.json`), or no origin at all;
 - a `koha_default` that differs from the default Koha installs for an origin;
 - a type it does not know;
+- a `whole_number` default that is neither empty nor digits;
+- an `option_set` with no word, more than 16, a word twice, or a default
+  word it does not list;
 - an exception by level before `R-03`;
 - an effect without effect that names no roadmap card;
 - a channel named twice, an unknown channel, or no channel;
