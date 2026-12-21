@@ -191,7 +191,7 @@ fn item_label(t: &I18n, codes: &CodeLists, item: &ItemView) -> String {
     parts.join(" · ")
 }
 
-fn name_of<Id: PartialEq>(names: &[Named<Id>], id: Id) -> Option<String> {
+fn name_of<Id: PartialEq + Copy>(names: &[Named<Id>], id: Id) -> Option<String> {
     names
         .iter()
         .find(|named| named.id == id)

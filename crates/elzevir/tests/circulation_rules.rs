@@ -739,7 +739,10 @@ fn the_screen_marks_stored_rules_and_hides_those_of_absent_modules() {
     assert_eq!(page.matches(">Stored, no effect yet<").count(), 5);
     // Without a rule the screen says which value decides (holds.md, items 4.8 and 4.9).
     assert!(page.contains("no rule: 0 applies"), "{page}");
-    assert!(page.contains("no rule: the patron may choose the item"), "{page}");
+    assert!(
+        page.contains("no rule: the patron may choose the item"),
+        "{page}"
+    );
     // `onshelfholds` decides since W2-20, so its row carries no mark.
     let on_shelf = page.split("for=\"rule-onshelfholds\"").nth(1).unwrap();
     assert!(
