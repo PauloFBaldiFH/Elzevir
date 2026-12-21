@@ -258,6 +258,8 @@ fn author_preview_preserves_sheet_positions_and_refuses_cached_formulas() {
     let bytes = data("<v>15</v>");
     let report = serde_json::to_value(check(&bytes, &map(1), None).unwrap()).unwrap();
     assert_eq!(report["sheet"], "Livros");
+    assert_eq!(report["withheld"], "numeric");
+    assert!(report["candidate"].is_null());
     assert_eq!(
         report["sample"],
         serde_json::json!([[5, "Abe", "007"], [5, "Cab", "007"], [9, "Dog", "15"]])

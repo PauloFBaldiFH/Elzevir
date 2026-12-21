@@ -5,3 +5,4 @@ Next: exercise corruption, exact round trips, invalid and partial inputs. Keep a
 Decision: use one canonical section with the production reader. No archive ownership change.
 Dead ends: none.
 Verify: cargo test -p elzevir-app --lib call_number
+bdc5c4772 specified the format. The digest test failed with null before implementation and passed afterward. Added exact canonical decode, refusal reasons and tests. Next run the full focused checks before retiring this note.
