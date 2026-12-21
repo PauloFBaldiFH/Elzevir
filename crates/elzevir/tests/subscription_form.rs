@@ -254,7 +254,7 @@ fn library(data: &Path) {
     for (login, permission) in [
         ("assinaturas", Permission::EditSubscriptions),
         ("editor", Permission::EditSubscriptions),
-        ("balcao", Permission::Circulation),
+        ("balcao", Permission::OperateDesk),
     ] {
         let created = submit(
             &store,

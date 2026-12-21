@@ -104,7 +104,7 @@ fn request(address: SocketAddr, method: &str, path: &str, headers: &str, body: &
 fn library(data: &Path) -> i64 {
     let store = open(data);
     for (login, permission) in [
-        ("cir", Permission::Circulation),
+        ("cir", Permission::OperateDesk),
         ("lei", Permission::Patrons),
         ("cat", Permission::Cataloguing),
     ] {

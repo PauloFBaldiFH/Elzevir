@@ -176,7 +176,7 @@ pub(crate) async fn status_names_for(
     state: &AppState,
     session: &crate::session::ActiveSession,
 ) -> Option<Vec<StatusName>> {
-    if !session.identity.can(Permission::Circulation) {
+    if !session.identity.can(Permission::CirculationBackOffice) {
         return None;
     }
     let Some(desk) = state.item_statuses.clone() else {
@@ -207,9 +207,9 @@ pub(crate) async fn change(
     {
         return StatusCode::FORBIDDEN.into_response();
     }
-    // A request made by hand that carries a status without the desk's permission is
+    // A request made by hand that carries a status without the back office of circulation is
     // refused whole (item 17).
-    if asks_the_desk(&pairs) && !session.identity.can(Permission::Circulation) {
+    if asks_the_desk(&pairs) && !session.identity.can(Permission::CirculationBackOffice) {
         return StatusCode::FORBIDDEN.into_response();
     }
     let posted = Posted {

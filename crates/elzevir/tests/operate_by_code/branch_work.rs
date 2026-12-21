@@ -35,7 +35,7 @@ fn the_desks_ask_no_branch_and_the_pending_work_follows_the_active_one() {
             permissions: with_split_out(
                 [
                     Permission::StaffInterface,
-                    Permission::Circulation,
+                    Permission::OperateDesk,
                     Permission::Holds,
                 ]
                 .into(),

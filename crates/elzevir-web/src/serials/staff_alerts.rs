@@ -60,7 +60,7 @@ pub(crate) async fn subscription_block(
     let t = &state.inner.i18n;
     let zone = &state.inner.config.time_zone;
     // The patron's page needs the circulation permission (interface §18.1).
-    let opens = session.identity.can(Permission::Circulation);
+    let opens = session.identity.can(Permission::OperateDesk);
     Some(SubscriptionAlerts {
         count: t.get_numbers(
             "subscription-alerts-count",

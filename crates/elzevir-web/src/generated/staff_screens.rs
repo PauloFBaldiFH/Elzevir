@@ -34,7 +34,7 @@ pub(crate) static SCREENS: [Screen; 193] = [
         kind: "worklist",
         from: None,
         words: &["pull", "holds", "reserva", "reservas", "separar"],
-        allowed: crate::staff_bar::circulates,
+        allowed: crate::staff_bar::backs_circulation,
     },
     Screen {
         route: "/equipe/circulacao/aguardando",
@@ -905,7 +905,7 @@ pub(crate) static SCREENS: [Screen; 193] = [
         kind: "worklist",
         from: None,
         words: &["transfer", "transferência"],
-        allowed: crate::staff_bar::circulates,
+        allowed: crate::staff_bar::backs_circulation,
     },
     Screen {
         route: "/equipe/circulacao/limites",
@@ -923,7 +923,7 @@ pub(crate) static SCREENS: [Screen; 193] = [
         kind: "register",
         from: None,
         words: &[],
-        allowed: crate::staff_bar::circulates,
+        allowed: crate::staff_bar::backs_circulation,
     },
     Screen {
         route: "/equipe/circulacao/situacoes",
@@ -2211,7 +2211,7 @@ pub(crate) const PENDING: [PendingEntry; 11] = [
         text_key: "hub-pending-holds-to-pull",
         hub: "circulation",
         count: Count::HoldsToPull,
-        allowed: crate::staff_bar::circulates,
+        allowed: crate::staff_bar::backs_circulation,
     },
     PendingEntry {
         route: "/equipe/circulacao/aguardando",
