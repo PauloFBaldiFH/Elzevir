@@ -214,13 +214,13 @@ fn the_switch_names_only_the_places_that_still_have_their_code() {
         CatalogCommand::NameCodes(vec![named(CodeTable::Location, "FIC1", "Sala azul")]),
     )
     .unwrap();
-    let names = vec![
+    let from_koha = vec![
         named(CodeTable::Location, "FIC1", "Infantil"),
         named(CodeTable::Location, "FIC2", "Infantil"),
         named(CodeTable::Location, "FIC4", "Sem exemplar"),
         named(CodeTable::Collection, "FIC2", "Outra lista"),
     ];
-    let name = || match run(&store, CatalogCommand::NameKohaPlaces(names.clone())).unwrap() {
+    let name = || match run(&store, CatalogCommand::NameKohaPlaces(from_koha.clone())).unwrap() {
         CatalogOutput::CodesNamed([_, _, locations, collections]) => (locations, collections),
         other => panic!("{other:?}"),
     };
