@@ -29,7 +29,7 @@ pub(super) fn read(
             let mut book = Xlsx::new(cursor).map_err(|_| Error::Workbook)?;
             let names = book.sheet_names();
             let rows = sheet(&names, choice)?
-                .map(|name| xlsx(&mut book, name))
+                .map(|name| xlsx(&mut book, name, |_, _, _| Ok(())))
                 .transpose()?;
             Ok((names, rows))
         }
@@ -72,7 +72,11 @@ fn sheet<'a>(names: &[String], choice: Option<&'a Selection>) -> Result<Option<&
     Ok(Some(name))
 }
 
-fn xlsx(book: &mut Xlsx<Cursor<&[u8]>>, name: &str) -> Result<Vec<TableRow>, Error> {
+fn xlsx(
+    book: &mut Xlsx<Cursor<&[u8]>>,
+    name: &str,
+    mut visit: impl FnMut(u64, usize, &DataRef<'_>) -> Result<(), Error>,
+) -> Result<Vec<TableRow>, Error> {
     let mut source = book
         .worksheet_cells_reader(name)
         .map_err(|_| Error::Workbook)?;
@@ -85,6 +89,7 @@ fn xlsx(book: &mut Xlsx<Cursor<&[u8]>>, name: &str) -> Result<Vec<TableRow>, Err
         }
         let (row, column) = cell.get_position();
         let at = (u64::from(row) + 1, column as usize + 1);
+        visit(at.0, at.1, cell.get_value())?;
         match cell.get_value() {
             DataRef::Empty => {}
             DataRef::Error(_) => return Err(cell_error(at)),
@@ -193,6 +198,7 @@ fn grid(rows: usize, columns: usize) -> Result<usize, Error> {
 
 #[derive(Default)]
 pub(super) struct Bounds {
+    pub(super) formula: bool,
     ods: OdsBounds,
     cells: usize,
     shared_strings: usize,
@@ -236,6 +242,7 @@ impl Bounds {
                         return Err(Error::Limit("workbook XML element bytes"));
                     }
                     if kind == Kind::Xlsx {
+                        self.formula |= element.local_name().as_ref() == b"f";
                         self.xlsx_element(&element)?;
                         if value_span.is_none()
                             && matches!(element.local_name().as_ref(), b"c" | b"si")
@@ -514,4 +521,54 @@ fn repetitions(element: &BytesStart<'_>, key: &[u8], max: u64) -> Result<usize, 
         .filter(|value| (1..=max).contains(value))
         .and_then(|value| usize::try_from(value).ok())
         .ok_or(Error::Limit("worksheet repetition"))
+}
+
+/// Saved values and formatting diagnostics for the read-only table preview.
+pub(crate) struct PreviewSheet {
+    pub(crate) name: String,
+    pub(crate) count: usize,
+    pub(crate) numeric: BTreeSet<u64>,
+    pub(crate) rows: Vec<TableRow>,
+}
+
+pub(crate) fn preview_sheet(
+    bytes: &[u8],
+    position: usize,
+    number: usize,
+    start: std::time::Instant,
+) -> Result<PreviewSheet, Error> {
+    let mut book = Xlsx::new(Cursor::new(bytes)).map_err(|_| Error::Workbook)?;
+    let names = book.sheet_names();
+    sheet(&names, None)?;
+    let name = names
+        .get(position.checked_sub(1).ok_or(Error::Selection)?)
+        .ok_or(Error::Selection)?;
+    let mut numeric = BTreeSet::new();
+    let mut total = 0;
+    let rows = xlsx(&mut book, name, |row, column, value| {
+        if row > elzevir_domain::call_number::MAX_TABLE_LINES as u64
+            || column > 64
+            || start.elapsed().as_secs() >= 10
+        {
+            return Err(Error::Limit("preview dimensions or time"));
+        }
+        total += match value {
+            DataRef::SharedString(v) => v.len(),
+            DataRef::String(v) => v.len(),
+            _ => 0,
+        };
+        if total > 32 * 1024 * 1024 {
+            return Err(Error::Limit("preview cell bytes"));
+        }
+        if column == number && matches!(value, DataRef::Int(_) | DataRef::Float(_)) {
+            numeric.insert(row);
+        }
+        Ok(())
+    })?;
+    Ok(PreviewSheet {
+        name: name.clone(),
+        count: names.len(),
+        numeric,
+        rows,
+    })
 }

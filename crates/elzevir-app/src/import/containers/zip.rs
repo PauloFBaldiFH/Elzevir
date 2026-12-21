@@ -25,19 +25,7 @@ impl Walker<'_> {
         path: &mut Vec<String>,
         depth: usize,
     ) -> Result<(), Error> {
-        let (count, start) = directory(bytes)?;
-        self.budget.members(count)?;
-        let mut archive = ZipArchive::new(Cursor::new(bytes)).map_err(|_| Error::Archive)?;
-        if archive.len() != count || archive.central_directory_start() != start as u64 {
-            return Err(Error::Name);
-        }
-        let members = members(&mut archive, &mut self.budget)?;
-        if archive
-            .has_overlapping_files()
-            .map_err(|_| Error::Archive)?
-        {
-            return Err(Error::Archive);
-        }
+        let (mut archive, members) = open(bytes, &mut self.budget)?;
         if let Some(kind) = workbook_kind(&members)? {
             let mut bounds = book::Bounds::default();
             for (index, member) in members
@@ -214,4 +202,45 @@ fn u32_at(bytes: &[u8], offset: usize) -> Result<u32, Error> {
         .and_then(|bytes| bytes.try_into().ok())
         .map(u32::from_le_bytes)
         .ok_or(Error::Archive)
+}
+
+fn open<'a>(bytes: &'a [u8], budget: &mut Budget) -> Result<(Archive<'a>, Vec<Member>), Error> {
+    let (count, start) = directory(bytes)?;
+    budget.members(count)?;
+    let mut archive = ZipArchive::new(Cursor::new(bytes)).map_err(|_| Error::Archive)?;
+    if archive.len() != count || archive.central_directory_start() != start as u64 {
+        return Err(Error::Name);
+    }
+    let members = members(&mut archive, budget)?;
+    if archive
+        .has_overlapping_files()
+        .map_err(|_| Error::Archive)?
+    {
+        return Err(Error::Archive);
+    }
+    Ok((archive, members))
+}
+
+/// Validate a standalone workbook and detect formulas even outside the selected sheet.
+pub(crate) fn has_formulas(bytes: &[u8], start: std::time::Instant) -> Result<bool, Error> {
+    let mut budget = Budget {
+        members: 0,
+        remaining: (bytes.len() as u64 * super::MAX_ARCHIVE_RATIO).min(32 * 1024 * 1024),
+    };
+    let (mut archive, members) = open(bytes, &mut budget)?;
+    if workbook_kind(&members)? != Some(Kind::Xlsx) {
+        return Err(Error::Workbook);
+    }
+    let mut bounds = book::Bounds::default();
+    for (index, member) in members.iter().enumerate().filter(|(_, m)| !m.directory) {
+        if start.elapsed().as_secs() >= 10 {
+            return Err(Error::Limit("preview time"));
+        }
+        let data = member_bytes(&mut archive, index, member.expanded)?;
+        bounds.inspect(Kind::Xlsx, &member.name, &data)?;
+        if bounds.formula {
+            return Ok(true);
+        }
+    }
+    Ok(false)
 }
