@@ -8,7 +8,7 @@ use crate::screens::{
 };
 
 /// Every declared staff screen, in registry order.
-pub(crate) static SCREENS: [Screen; 185] = [
+pub(crate) static SCREENS: [Screen; 187] = [
     Screen {
         route: "/equipe/circulacao/devolucao",
         name_key: "bar-scope-checkin",
@@ -216,6 +216,14 @@ pub(crate) static SCREENS: [Screen; 185] = [
         kind: "record",
         from: None,
         allowed: crate::catalog_settings::offered,
+    },
+    Screen {
+        route: "/equipe/admin/escolhas/historico",
+        name_key: "history-heading",
+        hub: "administration",
+        kind: "record",
+        from: None,
+        allowed: crate::circulation_choices::offered,
     },
     Screen {
         route: "/equipe/admin/aparencia/historico",
@@ -1386,6 +1394,14 @@ pub(crate) static SCREENS: [Screen; 185] = [
         allowed: crate::catalog_settings::offered,
     },
     Screen {
+        route: "/equipe/admin/escolhas",
+        name_key: "choices-title",
+        hub: "administration",
+        kind: "policy",
+        from: None,
+        allowed: crate::circulation_choices::offered,
+    },
+    Screen {
         route: "/equipe/admin/perfis",
         name_key: "tool-staff-profiles",
         hub: "administration",
@@ -1668,7 +1684,7 @@ pub(crate) const MODULES: [LinkEntry; 9] = [
 ];
 
 /// Screens listed in the drawer under the modules until each module page gathers its own.
-pub(crate) const TOOLS: [LinkEntry; 37] = [
+pub(crate) const TOOLS: [LinkEntry; 38] = [
     LinkEntry {
         label_key: "import-authority-review",
         icon: "mod-import",
@@ -1822,6 +1838,13 @@ pub(crate) const TOOLS: [LinkEntry; 37] = [
         tone: "admin",
         href: Some("/equipe/admin/catalogo"),
         allowed: crate::catalog_settings::offered,
+    },
+    LinkEntry {
+        label_key: "choices-title",
+        icon: "mod-admin",
+        tone: "admin",
+        href: Some("/equipe/admin/escolhas"),
+        allowed: crate::circulation_choices::offered,
     },
     LinkEntry {
         label_key: "tool-contents",

@@ -5,13 +5,17 @@
 //! chosen by an exhaustive match, so a choice added to the registry does not compile until
 //! it says which column it writes.
 
+use elzevir_app::audit_entities::{AuditEntity, CIRCULATION_SETTINGS};
 use elzevir_app::circulation_settings::{
-    Choice, ChoiceKey, ChoiceValue, CirculationSettingsCommand, CirculationSettingsRefusal,
+    Choice, ChoiceKey, ChoiceValue, CirculationSettingsCommand, CirculationSettingsError,
+    CirculationSettingsRefusal, CirculationSettingsStore, Impact, LoggedChange,
 };
-use elzevir_app::commands::{WriteOutput, WriteRefusal};
+use elzevir_app::commands::{WriteCommand, WriteOutput, WriteRefusal};
+use elzevir_app::staff::StaffId;
+use elzevir_domain::policy::{CirculationPolicy, CirculationRow};
 use rusqlite::{Connection, params};
 
-use crate::{CommandFailed, StoreError, WriteTx};
+use crate::{CommandFailed, ElzevirStore, StoreError, SubmitError, WriteTx};
 
 /// The value a column holds: `NULL` empties it.
 fn stored(value: Option<ChoiceValue>) -> Option<i64> {
@@ -74,4 +78,124 @@ pub(crate) fn apply(
 
 fn refused(refusal: CirculationSettingsRefusal) -> CommandFailed<WriteRefusal> {
     CommandFailed::Rejected(WriteRefusal::CirculationSettings(refusal))
+}
+
+fn unavailable(error: &impl std::fmt::Display) -> CirculationSettingsError {
+    CirculationSettingsError::Unavailable(error.to_string())
+}
+
+/// The open loans and their patrons, counted by how the due date stands to the patron's
+/// enrolment end: `>` for those due after it, `=` for those due on it. Read-only.
+fn loans_against_enrolment(connection: &Connection, after: bool) -> rusqlite::Result<(u64, u64)> {
+    let sql = if after {
+        "SELECT count(*), count(DISTINCT l.patron_id) FROM loans l
+           JOIN patrons p ON p.id = l.patron_id
+          WHERE substr(l.due, 1, 10) > p.expires"
+    } else {
+        "SELECT count(*), count(DISTINCT l.patron_id) FROM loans l
+           JOIN patrons p ON p.id = l.patron_id
+          WHERE substr(l.due, 1, 10) = p.expires"
+    };
+    connection.query_row(sql, [], |row| {
+        let count = |index| {
+            row.get::<_, i64>(index)
+                .map(|n| u64::try_from(n).unwrap_or(0))
+        };
+        Ok((count(0)?, count(1)?))
+    })
+}
+
+impl CirculationSettingsStore for ElzevirStore {
+    fn circulation_row(&self) -> Result<CirculationRow, CirculationSettingsError> {
+        self.readers()
+            .read(crate::policy::circulation_row)
+            .map_err(|e| unavailable(&e))
+    }
+
+    fn policy_in_force(&self) -> Result<CirculationPolicy, CirculationSettingsError> {
+        self.readers()
+            .read(|connection| crate::policy::circulation_policy(connection, &self.circulation))
+            .map_err(|e| unavailable(&e))
+    }
+
+    fn impact(
+        &self,
+        choice: ChoiceKey,
+        value: ChoiceValue,
+    ) -> Result<Option<Impact>, CirculationSettingsError> {
+        // Each choice says what it previews, so a new one does not compile without it.
+        match (choice, value) {
+            (ChoiceKey::ReturnBeforeExpiry, ChoiceValue::Boolean(on)) => self
+                .readers()
+                .read(|connection| loans_against_enrolment(connection, on))
+                .map(|(loans, patrons)| {
+                    Some(if on {
+                        Impact::LoansPastEnrolment { loans, patrons }
+                    } else {
+                        Impact::LoansAtEnrolmentEnd { loans, patrons }
+                    })
+                })
+                .map_err(|e| unavailable(&e)),
+        }
+    }
+
+    fn changes(&self) -> Result<Vec<LoggedChange>, CirculationSettingsError> {
+        let rows: Vec<(i64, Option<String>, Option<String>, String)> = self
+            .readers()
+            .read(|connection| {
+                let mut statement = connection.prepare(
+                    "SELECT a.seq, a.at, s.login, a.command
+                       FROM audit_entities e
+                       JOIN audit_log a ON a.seq = e.audit_seq
+                       LEFT JOIN staff_accounts s ON s.id = a.actor
+                      WHERE e.entity_kind = ?1 AND e.entity_id = ?2
+                      ORDER BY a.seq",
+                )?;
+                statement
+                    .query_map(
+                        params![AuditEntity::Settings.number(), CIRCULATION_SETTINGS],
+                        |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?)),
+                    )?
+                    .collect()
+            })
+            .map_err(|e| unavailable(&e))?;
+        Ok(rows
+            .into_iter()
+            .filter_map(|(seq, at, actor, command)| {
+                // Only this row's own commands; any other kind on the entity is skipped.
+                match serde_json::from_str::<WriteCommand>(&command) {
+                    Ok(WriteCommand::CirculationSettings(command)) => Some(LoggedChange {
+                        seq,
+                        at,
+                        actor,
+                        command,
+                    }),
+                    _ => None,
+                }
+            })
+            .collect())
+    }
+
+    fn change(
+        &self,
+        actor: StaffId,
+        command: CirculationSettingsCommand,
+    ) -> Result<(), CirculationSettingsError> {
+        let pending = self
+            .submit_as(actor.0, WriteCommand::CirculationSettings(command))
+            .map_err(|error| match error {
+                SubmitError::Busy => CirculationSettingsError::Busy,
+                SubmitError::Closed => unavailable(&error),
+            })?;
+        match pending.wait() {
+            Ok(WriteOutput::CirculationSettings) => Ok(()),
+            Ok(_) => Err(CirculationSettingsError::Unavailable(
+                "the writer answered with another result".to_owned(),
+            )),
+            Err(CommandFailed::Rejected(WriteRefusal::CirculationSettings(refusal))) => {
+                Err(CirculationSettingsError::Refused(refusal))
+            }
+            Err(failure) => Err(unavailable(&failure)),
+        }
+    }
 }

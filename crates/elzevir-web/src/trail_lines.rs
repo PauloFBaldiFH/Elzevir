@@ -71,9 +71,10 @@ impl<'a> Words<'a> {
         );
         // A registry change names what it did after its kind (history.md, section 10).
         let kind = match &what {
-            What::Done { kind, .. } | What::Turned { kind, .. } | What::Named { kind, .. } => {
-                kind.clone()
-            }
+            What::Done { kind, .. }
+            | What::Turned { kind, .. }
+            | What::Named { kind, .. }
+            | What::Chose { kind, .. } => kind.clone(),
             _ => entry.kind.clone(),
         };
         let (what, changes) = self.sentence(&kind, what);
@@ -169,22 +170,14 @@ impl<'a> Words<'a> {
                 login,
                 branch,
                 grant,
-            } => {
-                let branch = self.branches.get(&branch).cloned().unwrap_or_else(|| {
-                    t.get_with("trail-branch-number", "number", &branch.to_string())
-                });
-                (
-                    t.get_texts(
-                        if grant {
-                            "trail-staff-report-branch-granted"
-                        } else {
-                            "trail-staff-report-branch-revoked"
-                        },
-                        &[("branch", &branch), ("login", &login)],
-                    ),
-                    Vec::new(),
-                )
-            }
+            } => (self.reports(&login, branch, grant), Vec::new()),
+            What::Chose { choices, .. } => (
+                said(&[(
+                    "choices",
+                    &crate::circulation_choices::said_all(t, &choices),
+                )]),
+                Vec::new(),
+            ),
             What::Renamed { was, became } => (
                 match was {
                     Some(was) => t.get_texts(
@@ -196,6 +189,23 @@ impl<'a> Words<'a> {
                 Vec::new(),
             ),
         }
+    }
+
+    /// An account given or denied a branch's circulation reports.
+    fn reports(&self, login: &str, branch: i64, grant: bool) -> String {
+        let t = self.t;
+        let branch =
+            self.branches.get(&branch).cloned().unwrap_or_else(|| {
+                t.get_with("trail-branch-number", "number", &branch.to_string())
+            });
+        t.get_texts(
+            if grant {
+                "trail-staff-report-branch-granted"
+            } else {
+                "trail-staff-report-branch-revoked"
+            },
+            &[("branch", &branch), ("login", login)],
+        )
     }
 }
 

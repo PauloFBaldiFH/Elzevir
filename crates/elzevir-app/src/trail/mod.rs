@@ -239,6 +239,17 @@ pub enum What {
         /// Given (`true`) or taken back.
         grant: bool,
     },
+    /// Policy choices were saved (`Some`) or emptied back to the file or Koha's default
+    /// (`None`), in the order the command gives them (policy-choices.md, item 21).
+    Chose {
+        /// The command kind.
+        kind: String,
+        /// Each choice and the value it got.
+        choices: Vec<(
+            crate::circulation_settings::ChoiceKey,
+            Option<crate::circulation_settings::ChoiceValue>,
+        )>,
+    },
     /// An authority's heading was set: to `became`, from `was` when an earlier edit in
     /// the trail set it.
     Renamed {
@@ -342,7 +353,36 @@ pub fn describe(entry: &TrailEntry, earlier: Option<&TrailEntry>) -> What {
             branch: *branch,
             grant: *grant,
         },
+        WriteCommand::CirculationSettings(change) => What::Chose {
+            kind: entry.kind.clone(),
+            choices: chosen(change),
+        },
         _ => done(None),
+    }
+}
+
+/// The choices a change of the circulation choices touched, with the values they got.
+fn chosen(
+    change: &crate::circulation_settings::CirculationSettingsCommand,
+) -> Vec<(
+    crate::circulation_settings::ChoiceKey,
+    Option<crate::circulation_settings::ChoiceValue>,
+)> {
+    use crate::circulation_settings::{Choice, CirculationSettingsCommand as C};
+    match change {
+        C::Save {
+            choice: Choice(key),
+            value,
+            ..
+        } => vec![(*key, Some(*value))],
+        C::Reset {
+            choice: Choice(key),
+            ..
+        } => vec![(*key, None)],
+        C::MigrateKoha { values } => values
+            .iter()
+            .map(|(Choice(key), value)| (*key, Some(*value)))
+            .collect(),
     }
 }
 

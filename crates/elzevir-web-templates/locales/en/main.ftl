@@ -1843,6 +1843,52 @@ rules-error-unknown-policy = That circulation policy no longer exists.
 choice-group-loans-and-due-dates = Loans and due dates
 choice-return-before-expiry = Should a due date stop at the end of the patron's enrolment?
 choice-return-before-expiry-search = due date, enrolment, expiry, end of enrolment, membership, ReturnBeforeExpiry
+choice-yes = Yes
+choice-no = No
+choice-unsaved = nothing saved (the file or Koha's default)
+choice-said = { $choice } { $value }
+choice-source-koha = In force: { $value }, Koha's default. The library saved no value.
+choice-source-file = In force: { $value }, from elzevir.toml ({ $key }). The library saved no value.
+choice-source-institution = In force: { $value }, saved by the library (version { $version } of the choices).
+choice-origin = Comes from the Koha preference { $names }.
+choice-channel-desk = at the desk
+choice-channel-opac = in the OPAC
+choice-channel-api = in the API
+choice-channel-sip2 = at SIP2 terminals
+choice-channel-periodic-run = in the periodic run
+choice-moment-next-operations = Decides { $channels }, from the next operation on. What was already recorded does not change.
+choice-preview-past-enrolment =
+    If you save yes now: { $loans ->
+        [one] one open loan
+       *[other] { $loans } open loans
+    } of { $patrons ->
+        [one] one patron
+       *[other] { $patrons } patrons
+    } { $loans ->
+        [one] is
+       *[other] are
+    } due after the patron's enrolment ends; at the next renewal the due date stops at that end. Recorded due dates do not change.
+choice-preview-at-enrolment-end =
+    If you save no now: { $loans ->
+        [one] one open loan
+       *[other] { $loans } open loans
+    } of { $patrons ->
+        [one] one patron
+       *[other] { $patrons } patrons
+    } { $loans ->
+        [one] is
+       *[other] are
+    } due on the patron's enrolment end; at the next renewal the due date runs the whole loan period. Recorded due dates do not change.
+choice-last-change = Last change: { $when }, { $who }, from { $was } to { $became }.
+choices-title = Policy choices
+choices-intro = The choices the library makes about how circulation works. Each one decides at the desk, in the OPAC, in the API, at SIP2 terminals and in the periodic run alike. A value saved here wins over elzevir.toml and over Koha's default.
+choices-save = Save
+choices-reset = Use the default
+choices-undo = Undo
+choices-saved = Choice saved. It decides from the next operation on.
+choices-reset-done = Choice back to the default: elzevir.toml or Koha's default decides again.
+choices-error-stale = Someone saved the choices after you opened this page. The page now shows what is saved; choose again if needed.
+choices-error-value = That value does not fit the choice "{ $choice }". Choose yes or no and save again.
 notices-error-levels = Each notice level appears once, after at least one day and after the level before it.
 notices-title = Notices
 notices-intro = Overdue notices go out once a day, on the day a loan is exactly as many days late as a level says. A branch with no rule of its own uses the rules of any branch.
@@ -3211,6 +3257,8 @@ trail-rules-about = Circulation rules
 trail-rules-back = Back to the circulation rules
 trail-catalog-settings-about = Catalog settings
 trail-catalog-settings-back = Back to the catalog settings
+trail-choices-about = Policy choices
+trail-choices-back = Back to the policy choices
 trail-appearance-about = Appearance of the portal
 trail-appearance-back = Back to the appearance
 trail-patrons-create-category = Category added: { $name }
@@ -3220,6 +3268,9 @@ trail-patrons-set-category-guarantee = Guarantor rules changed
 trail-circ-set-due-notices = Due date notices changed
 trail-catalog-settings-profile = Call number profile changed
 trail-catalog-settings-save = Catalog settings saved
+trail-circulation-settings-save = Choice saved: { $choices }
+trail-circulation-settings-reset = Choice back to the default: { $choices }
+trail-circulation-settings-migrate-koha = Choices brought from Koha: { $choices }
 trail-appearance-save = Appearance saved
 trail-appearance-logo = Logo replaced
 trail-appearance-remove-logo = Logo removed
