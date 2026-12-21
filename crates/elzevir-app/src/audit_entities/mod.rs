@@ -521,6 +521,7 @@ fn patrons(command: &PatronCommand, output: &PatronOutput) -> Touched {
         | PatronCommand::SetPassword { patron: id, .. }
         | PatronCommand::ChangeOwnPassword { patron: id, .. }
         | PatronCommand::SetReadingHistory { patron: id, .. }
+        | PatronCommand::ForgetOwnHistory { patron: id, .. }
         | PatronCommand::SetDueNotices { patron: id, .. }
         | PatronCommand::SetAutoRenew { patron: id, .. }
         | PatronCommand::SetGuarantorView { patron: id, .. } => patron(id.0),

@@ -1201,6 +1201,44 @@ mod tests {
     }
 
     #[test]
+    fn guided_discovery_call_numbers_match_any_item_of_visible_instances() {
+        use elzevir_app::discovery::interpret;
+
+        let index = indexed(
+            (1..=5)
+                .map(|id| SearchDocument {
+                    classification: Some("004.2 M57".into()),
+                    call_numbers: match id {
+                        1 => vec!["Other".into(), "004.2 m57".into()],
+                        2 => vec!["004.2 M570".into()],
+                        3 => vec!["QA 76/3".into()],
+                        4 => vec![],
+                        _ => vec!["004.2 M57".into()],
+                    },
+                    opac_hidden: id == 5,
+                    contributors: vec!["Mira".into()],
+                    ..document(id, id, None, &[], &[])
+                })
+                .collect(),
+        );
+        for (request, expected) in [
+            (r#"call number "004.2 M57""#, vec![1]),
+            (
+                r#"com número de chamada "004.2 M57" ou "QA 76/3" de "Mira""#,
+                vec![1, 3],
+            ),
+            (r#"by "Mira" except call number "004.2 M57""#, vec![2, 3, 4]),
+        ] {
+            let plan = interpret(request).unwrap();
+            assert_eq!(
+                public_hits(&index, &plan.rows, plan.years),
+                expected,
+                "{request}"
+            );
+        }
+    }
+
+    #[test]
     fn guided_discovery_classification_distinguishes_whole_numbers_from_prefixes() {
         use elzevir_app::discovery::interpret;
 

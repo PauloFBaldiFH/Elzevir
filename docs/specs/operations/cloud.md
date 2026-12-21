@@ -147,7 +147,11 @@ keep the existing `destination_unwritable` result.
 For multipart recovery, validate the length marker before using it to
 check the free space available to the worker in the destination folder.
 If known space cannot hold one archive (two on Windows), report
-`destination_full` before requesting the first part. A failed space query
+`destination_full` before requesting the first part. Before each subsequent part, recheck
+the destination and space for the remaining bytes plus the full Windows
+publication copy. If the selected directory changes on Unix or resolves
+elsewhere on Windows, stop with `destination_unavailable` before the next
+request. Keep the publication checks after the final part. A failed space query
 alone must not block recovery. Show the space requirement in the folder
 form in both languages, including at 80×24.
 

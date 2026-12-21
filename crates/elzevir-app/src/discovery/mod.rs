@@ -56,6 +56,9 @@ pub fn interpret(text: &str) -> Option<Discovery> {
             return None;
         }
         // Only the final star has a wildcard meaning in a public classification row.
+        if field == RowField::CallNumber && value.contains(['*', '?']) {
+            return None;
+        }
         if field == RowField::Classification
             && value
                 .strip_suffix('*')
@@ -218,6 +221,10 @@ fn word_field(name: &[&str]) -> Option<RowField> {
         | ["in", "summary", "or", "notes"]
         | ["nas", "notas"]
         | ["no", "resumo", "ou", "nas", "notas"] => Some(RowField::Note),
+        ["call", "number"]
+        | ["with", "call", "number"]
+        | ["número" | "numero", "de", "chamada"]
+        | ["com", "número" | "numero", "de", "chamada"] => Some(RowField::CallNumber),
         ["classification" | "classificação" | "classificacao"]
         | ["with", "classification"]
         | ["com", "classificação" | "classificacao"] => Some(RowField::Classification),
@@ -738,6 +745,40 @@ mod tests {
             r#"patron "Vale""#,
         ] {
             assert!(interpret(bad).is_none(), "{bad}");
+        }
+    }
+
+    #[test]
+    fn guided_discovery_call_numbers_preserve_whole_shelf_marks() {
+        for marker in [
+            "call number",
+            "with call number",
+            "número de chamada",
+            "com numero de chamada",
+        ] {
+            let text = format!(r#"{marker} “004.2  M57” ou "QA 76/3" desde 1990"#);
+            let plan = interpret(&text).unwrap();
+            assert_eq!(plan.rows.first.field, RowField::CallNumber);
+            assert_eq!(plan.rows.first.text, "004.2  M57");
+            let [other] = plan.rows.later.as_slice() else {
+                panic!("expected one alternative")
+            };
+            assert_eq!(
+                (other.field, other.operator),
+                (RowField::CallNumber, Operator::Or)
+            );
+            assert_eq!(other.text, "QA 76/3");
+            assert_eq!(plan.years, YearRange::parse(Some("1990"), None));
+        }
+        for text in [
+            r#"call number "004*""#,
+            r#"call number "004" or "Q? 76""#,
+            r#"by "Mira" except call number "8*6""#,
+            r#"call number "A" número de chamada "B""#,
+            r#"barcode "004""#,
+            r#"inventory number "004""#,
+        ] {
+            assert!(interpret(text).is_none(), "{text}");
         }
     }
 

@@ -3342,6 +3342,7 @@ trail-patrons-anonymize = Anonymized
 trail-patrons-export = Data exported
 trail-patrons-set-password = Password changed
 trail-patrons-change-own-password = Password changed by the patron
+trail-patrons-forget-own-history = Reading history forgotten by the patron
 trail-patrons-set-reading-history = Reading history { $state ->
     [on] kept
    *[off] not kept
@@ -3941,6 +3942,22 @@ opac-privacy-download-hint = A file with everything the library keeps about you,
 opac-privacy-password = Password
 opac-privacy-download = Download my data
 opac-privacy-wrong-password = The password is not right.
+opac-privacy-forget-title = Forget my history
+opac-privacy-forget-hint = Take your name off the items you returned and the holds of yours that ended. The library keeps them without your name, for its statistics, and neither you nor the staff will see them as yours again.
+opac-privacy-forget-which = What to forget
+opac-privacy-forget-loans = Returned loans
+opac-privacy-forget-holds = Ended holds
+opac-privacy-forget-all = Both
+opac-privacy-forget-confirm = I understand this cannot be undone
+opac-privacy-forget = Forget
+opac-privacy-forget-unconfirmed = Tick the box that says you understand this cannot be undone.
+opac-privacy-forgotten = { $loans ->
+    [one] 1 returned loan
+   *[other] { $loans } returned loans
+} and { $holds ->
+    [one] 1 ended hold
+   *[other] { $holds } ended holds
+} no longer carry your name.
 opac-registration-open = Create an account
 opac-registration-title = Create an account
 opac-registration-hint = Fill in your details and choose a password. The library confirms your registration at your next visit.
@@ -4021,6 +4038,18 @@ opac-history-order-author = Author
 opac-history-dates = Lent on { $issued }, returned on { $returned }
 opac-history-untitled = Title no longer in the catalog
 opac-history-pages = Reading history pages
+opac-history-found = { $count ->
+    [one] 1 returned loan found
+   *[other] { $count } returned loans found
+}
+opac-history-none-found = No returned loan holds these words.
+opac-history-search = Search title or author
+opac-history-search-go = Search
+opac-history-download = Download my reading history
+opac-history-column-title = Title
+opac-history-column-author = Author
+opac-history-column-issued = Lent on
+opac-history-column-returned = Returned on
 opac-renewals-left = { $count ->
     [0] No renewals left
     [one] One renewal left
