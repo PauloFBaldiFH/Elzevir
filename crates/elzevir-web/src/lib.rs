@@ -1283,7 +1283,10 @@ pub fn router(state: AppState) -> Router {
         .route("/oai", get(oai::get).post(oai::post))
         .route("/sru", get(sru::get).post(sru::post))
         .route("/equipe/barra", get(staff_bar::bar))
-        .route("/equipe/busca", get(staff_bar::search))
+        .route(
+            "/equipe/busca",
+            get(staff_bar::search).post(staff_bar::submit),
+        )
         .route("/equipe", get(staff::home))
         .route("/equipe/acervo", get(catalog::catalog))
         .route("/equipe/acervo/contagem", get(advanced_panel::count))
