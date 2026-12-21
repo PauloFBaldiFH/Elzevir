@@ -222,9 +222,27 @@ fn bound(text: &str, offset: i16) -> Option<u16> {
     YEARS.contains(&included).then_some(included)
 }
 
+fn decade(start: &str) -> Option<YearRange> {
+    // Never round an arbitrary publication year down to a decade.
+    if !start.ends_with('0') {
+        return None;
+    }
+    Some(YearRange {
+        from: Some(bound(start, 0)?),
+        to: Some(bound(start, 9)?),
+    })
+}
+
 fn period(suffix: &str) -> Option<YearRange> {
     let words: Vec<_> = suffix.split_whitespace().collect();
     let (from, to) = match words.as_slice() {
+        ["in", "the", years] | ["published", "in", "the", years] => {
+            return decade(years.strip_suffix('s')?);
+        }
+        ["nos", "anos", start]
+        | ["publicadas", "nos", "anos", start]
+        | ["na", "década" | "decada", "de", start]
+        | ["publicadas", "na", "década" | "decada", "de", start] => return decade(start),
         ["in" | "em", year] | ["published", "in", year] | ["publicadas", "em", year] => {
             let year = bound(year, 0)?;
             (Some(year), Some(year))
@@ -253,6 +271,59 @@ fn period(suffix: &str) -> Option<YearRange> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn guided_discovery_expands_only_explicit_publication_decades() {
+        for suffix in [
+            "in the 1990s",
+            "published in the 1990s",
+            "nos anos 1990",
+            "NA DÉCADA DE 1990",
+            "publicadas nos anos 1990",
+            "publicadas na decada de 1990",
+        ] {
+            let query = format!(r#"titled "in the 1980s" except by "Mira" {suffix}"#);
+            let plan = interpret(&query).unwrap();
+            assert_eq!(plan.years, YearRange::parse(Some("1990"), Some("1999")));
+            assert_eq!(plan.rows.first.text, "in the 1980s");
+            assert_eq!(plan.rows.later[0].operator, Operator::Not);
+        }
+        for start in (1000..=2990).step_by(10) {
+            let query = format!(r#"about "Rain" in the {start}s"#);
+            let years = interpret(&query).unwrap().years.unwrap();
+            assert_eq!((years.from, years.to), (Some(start), Some(start + 9)));
+        }
+        assert_eq!(
+            interpret(r#"sobre "Mar" em 1990"#).unwrap().years,
+            YearRange::parse(Some("1990"), Some("1990"))
+        );
+        assert_eq!(interpret(r#"titled "nos anos 1990""#).unwrap().years, None);
+        assert!(interpret("nos anos 1990").is_none());
+    }
+
+    #[test]
+    fn guided_discovery_never_guesses_a_decade_or_discards_a_second_period() {
+        for suffix in [
+            "in the 90s",
+            "nos anos 90",
+            "in the 1990",
+            "in the 1991s",
+            "na década de 1995",
+            "nos anos 1990s",
+            "nos anos １９９０",
+            "in the 0990s",
+            "in the 3000s",
+            "in the 1990ss",
+            "nos anos 1990 desde 1991",
+            "in the 1990s or in the 2000s",
+            "na década de",
+        ] {
+            assert!(
+                interpret(&format!(r#"about "Rain" {suffix}"#)).is_none(),
+                "{suffix}"
+            );
+        }
+    }
 
     #[test]
     fn guided_discovery_limits_approximate_spelling_to_requested_rows() {
