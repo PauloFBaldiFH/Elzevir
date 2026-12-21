@@ -1129,7 +1129,8 @@ Changing one preference never overwrites the other.
 
 When a favorite or category refreshes the list in place, keep pending
 search text, filters, order and page size, including changes made while
-waiting. Keep focus and text selection in the search field. Use only
+waiting. Keep focus, caret position and selection direction in the search
+field and in a category input when its row and text survive the refresh. Use only
 category options still offered by the server. Pending filters take effect
 on the next search.
 
