@@ -197,6 +197,14 @@ When a branch is behind or conflicts, merge `origin/main` into it (never rebase 
 6. **Revalidate.** Run every check in "Before opening a PR" after the merge, plus the scenarios of the parity areas either side touched. If that needs the oracle and it is unavailable, follow the oracle rule above.
 7. **Escalate instead of guessing.** When intents contradict, a resolution would drop or change behavior, the conflict touches a ruleset or workflow, data or a released migration, a security boundary, or an architectural contract, or you are not sure: do not push a resolution. Add the `hold` label, explain both sides and the options in the pull request, and ask Paulo.
 
+## Evidence without images
+
+Never save or commit PNG files (or other raster images) as proof: screenshots, screen captures, visual references or comparisons, before and after pictures, or evidence of a test, benchmark, milestone, or browser run (Paulo, 2026-12-21). This applies to `docs/evidence/`, specifications, handoff files, pull request branches, and every other folder.
+
+- Record evidence as text: the command and its output in a log, a short JSON or TSV summary, CLI output in a code block, a snapshot (`insta`), or an assertion in a test or browser script that passes.
+- A script that takes screenshots (for example `e2e/report-studio.mjs` with `ELZEVIR_EVIDENCE`, or `tools/panel/capture_dashboard.py`) writes them to a temporary folder outside the repository. Describe what they showed in text.
+- `.gitignore` ignores `*.png`. The only exception is the desktop icons in `desktop/icons/`, which the Tauri build lists in `desktop/tauri.conf.json`. A new product asset that truly needs a PNG gets its own explicit exception in `.gitignore`, with the file that references it, in the pull request that adds it. Never use `git add -f` to commit an evidence image.
+
 ## Data, privacy, and secrets
 
 - Keep Koha backups, patron data, passwords, tokens, and instance addresses that contain credentials out of the repository.

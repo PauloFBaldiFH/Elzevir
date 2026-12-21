@@ -1,5 +1,7 @@
 # Milestone E · Internet addresses and publication
 
+> The PNG screen captures this page used to link were removed from the repository on 2026-12-21, because evidence is kept as text (see "Evidence without images" in `CLAUDE.md`). The labels below remain as a record of what was captured. The images are still in the git history before that change.
+
 The `be79b410` base panel, integrated by PR #304, already allowed to register an address, authorize Cloudflare and test accesses. In “Manage”, the operator found the registration, recovery, connector and domain commands on the same list of shortcuts. Milestone E gives entries to these decisions and keeps the execution by the host's assistant. [Comparative study 08 opportunity](../../operations-panel-roadmap.md) · [Central contract](../../specs/operations/access-addresses.md) · [Registration and recovery protocol](../../specs/operations/broker.md)
 
 ## Visual comparison
@@ -8,16 +10,16 @@ The images of the base and the delivery were captured from Elzevir running in a 
 
 | Task | Base of Milestone D | Reference | Milestone E |
 | --- | --- | --- | --- |
-| Find catalog and staff access | ![Previous address tab](before-addresses.png) | ![Proposal 10, addresses and connectivity](10-cloudflare-addresses.png) | ![Observed addresses and publication status in 160×45](addresses-160x45.png) |
-| Manage the free address | ![Previous management with shortcuts](before-management.png) | ![Proposal 11, management and recovery](11-cloudflare-manage-subdomain.png) | ![Register and mouse recovery in 80×24](free-subdomain-80x24.png) |
-| Request a name | [Previous entry by shortcut g](before-management.png) | ![Proposal 12, name request](12-cloudflare-get-free-subdomain.png) | ![Request form with name subject to approval](request-free-subdomain-80x24.png) |
+| Find catalog and staff access | Previous address tab | Proposal 10, addresses and connectivity | Observed addresses and publication status in 160×45 |
+| Manage the free address | Previous management with shortcuts | Proposal 11, management and recovery | Register and mouse recovery in 80×24 |
+| Request a name | Previous entry by shortcut g | Proposal 12, name request | Request form with name subject to approval |
 
 | Other tasks | Catches of execution |
 | --- | --- |
-| Use a compact window | [Overview on 80×24](addresses-80x24.png) |
-| Preparing publication with the institution's domain | [Own domain path](domain-160x45.png) · [Account authorization](authorize-cloudflare.png) · [Revision of both names and login display](review-domain-80x24.png) |
-| Check which endpoints responded | [Catalog and staff HTTP](tests-160x45.png) · [Connector event projection](connector-events.png) |
-| Recognizing the failure of an address service query | [Receipt of the assistant in the institution without registration](lookup-without-registration.png) |
+| Use a compact window | Overview on 80×24 |
+| Preparing publication with the institution's domain | Own domain path · Account authorization · Revision of both names and login display |
+| Check which endpoints responded | Catalog and staff HTTP · Connector event projection |
+| Recognizing the failure of an address service query | Receipt of the assistant in the institution without registration |
 
 ## What has been verified
 
