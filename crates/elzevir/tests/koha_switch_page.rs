@@ -19,6 +19,8 @@ use elzevir_app::koha_switch_report::{Outcome, SwitchReportReader};
 use elzevir_app::staff::{Permission, hash_password, with_split_out};
 use elzevir_store::{ElzevirHandler, ElzevirStore, StoreConfig};
 
+mod koha_switch_acceptance;
+
 /// Unknown names, enough to fill more than one page of "not brought".
 const LOCAL_PREFERENCES: usize = 55;
 
@@ -231,6 +233,7 @@ fn the_switch_lists_what_was_applied_stored_and_not_brought() {
     let data_arg = data.to_str().unwrap();
     let switch = elzevir(&[
         "switch-from-koha",
+        "--rehearsal",
         "--data-dir",
         data_arg,
         sql.to_str().unwrap(),
@@ -322,6 +325,7 @@ fn the_switch_lists_what_was_applied_stored_and_not_brought() {
     // A second switch on the same directory is refused and records nothing.
     let again = elzevir(&[
         "switch-from-koha",
+        "--rehearsal",
         "--data-dir",
         data_arg,
         sql.to_str().unwrap(),
@@ -354,16 +358,16 @@ fn the_report_names_the_overdue_notice_rules(report: &str) {
 fn the_report_ends_with_what_stays_in_koha(report: &str) {
     let (_, left) = report.split_once("== what stays in Koha\n").unwrap();
     for line in [
-        "to finish in Koha before the switch: none",
-        "to set up again in Elzevir (1): Elzevir has them, the switch does not bring them",
+        "To finish in Koha before the switch: none",
+        "To set up again in Elzevir (1): Elzevir has them, but the switch does not bring them: write them down and make them again.",
         "  Z39.50 and SRU servers to search records in: 2",
-        "saved SQL reports (2): none is brought; the last to run come first",
+        "Saved SQL reports (2): None is brought; the last to run come first. See whether Elzevir's reports answer the ones in use, and keep the results you need.",
         "  \"Loans of the month\": last run on 2026-11-30",
         "  \"Shelf check\": never run",
         "  circulation ODUE: 2 texts; write it in Administration > Notices",
-        "  members LOCAL_CARD: 1 texts; Elzevir has no such notice",
+        "  members LOCAL_CARD: 1 text; Elzevir has no such notice",
         "  files attached to patrons: 1",
-        "plugins: none",
+        "Plugins: none",
         "  koha_plugin_example_table: 3 rows",
     ] {
         assert!(
@@ -481,5 +485,6 @@ fn without_a_switch_the_page_says_so() {
     let page = request(address, "GET", "/equipe/admin/troca-koha", &adm, "");
     assert!(page.starts_with("HTTP/1.0 200 "), "{page}");
     assert!(page.contains("No switch from Koha was recorded in this library."));
+    assert!(page.contains("elzevir report-koha-switch"));
     assert!(!page.contains("<table"));
 }

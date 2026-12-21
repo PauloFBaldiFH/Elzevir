@@ -1,6 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Administration > Switch from Koha: the latest switch report, one list at a time
-//! (docs/specs/migration/koha-cutover.md, item 11a).
+//! (docs/specs/migration/koha-cutover.md, item 11a), and the report read and accepted
+//! before it (docs/specs/migration/before-the-switch.md).
+
+pub(crate) mod preview;
+pub mod report;
 
 use std::sync::Arc;
 
@@ -8,6 +12,7 @@ use axum::extract::{Query, State};
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Redirect, Response};
 use elzevir_app::koha_migration::{KohaRule, RuleLeftover};
+use elzevir_app::koha_switch_report::preview::SwitchStart;
 use elzevir_app::koha_switch_report::{
     LINES_PER_PAGE, Outcome, PreferenceFate, PreferenceLine, RecordedSwitch, ReportLine, RuleFate,
     RuleLine, SwitchReport, SwitchStep,
@@ -32,6 +37,10 @@ const MAX_PAGE: usize = 10_000;
 pub(crate) struct SwitchParams {
     lista: Option<String>,
     pagina: Option<String>,
+    /// `antes`: the report read before the switch.
+    relatorio: Option<String>,
+    /// A group of that report, whole.
+    grupo: Option<String>,
 }
 
 /// The value of `lista` for each list.
@@ -82,25 +91,23 @@ pub(crate) async fn page(
     if !session.identity.can(Permission::Administration) {
         return crate::refusal::lacks(&[Permission::Administration]);
     }
-    let Some(reader) = state.switch_reports.clone() else {
-        return StatusCode::NOT_FOUND.into_response();
-    };
-    let Ok(Ok(recorded)) = tokio::task::spawn_blocking(move || reader.latest_switch_report()).await
-    else {
-        return StatusCode::SERVICE_UNAVAILABLE.into_response();
+    let recorded = match latest_switch(&state).await {
+        Ok(recorded) => recorded,
+        Err(response) => return *response,
     };
     let t = &state.inner.i18n;
+    // Before the switch the page is the report to read and accept, and afterward it is one
+    // link away (before-the-switch.md, item 10).
+    let before = recorded.is_none() || params.relatorio.is_some() || params.grupo.is_some();
+    let preview = match preview::latest(&state).await {
+        Ok(preview) => preview,
+        Err(response) => return *response,
+    };
+    if let (true, Some(preview)) = (before, preview.as_ref()) {
+        return preview::show(&state, &session, preview, recorded.is_some(), &params);
+    }
     let Some(recorded) = recorded else {
-        return render(&StaffKohaSwitch {
-            t,
-            recorded: None,
-            lists: Vec::new(),
-            rows: Vec::new(),
-            total: 0,
-            first: 0,
-            previous_url: None,
-            next_url: None,
-        });
+        return nothing_recorded(&state, None);
     };
     let outcome = params.outcome();
     let total = recorded.report.lines(outcome).count();
@@ -121,6 +128,9 @@ pub(crate) async fn page(
     render(&StaffKohaSwitch {
         t,
         recorded: Some(recorded_line(t, &recorded)),
+        started: started_line(t, &recorded.report.start),
+        before: preview.map(|_| format!("{PATH}?relatorio={}", preview::BEFORE)),
+        refused: None,
         lists: lists(t, &recorded.report, outcome),
         rows,
         total: u64::try_from(total).unwrap_or(u64::MAX),
@@ -130,15 +140,67 @@ pub(crate) async fn page(
     })
 }
 
-/// When the switch ran, and that it ran from the command line or by whom.
-fn recorded_line(t: &I18n, recorded: &RecordedSwitch) -> String {
-    let when = recorded.at.as_deref().map_or_else(String::new, |at| {
+/// The latest switch, read outside the async threads.
+async fn latest_switch(state: &AppState) -> Result<Option<RecordedSwitch>, Box<Response>> {
+    let Some(reader) = state.switch_reports.clone() else {
+        return Err(Box::new(StatusCode::NOT_FOUND.into_response()));
+    };
+    match tokio::task::spawn_blocking(move || reader.latest_switch_report()).await {
+        Ok(Ok(recorded)) => Ok(recorded),
+        _ => Err(Box::new(StatusCode::SERVICE_UNAVAILABLE.into_response())),
+    }
+}
+
+/// The page without a switch and without a report: how to make one
+/// (before-the-switch.md, item 12).
+fn nothing_recorded(state: &AppState, refused: Option<(StatusCode, String)>) -> Response {
+    let (status, refused) = refused.map_or((StatusCode::OK, None), |(status, text)| {
+        (status, Some(text))
+    });
+    let body = render(&StaffKohaSwitch {
+        t: &state.inner.i18n,
+        recorded: None,
+        started: None,
+        before: None,
+        refused,
+        lists: Vec::new(),
+        rows: Vec::new(),
+        total: 0,
+        first: 0,
+        previous_url: None,
+        next_url: None,
+    });
+    (status, body).into_response()
+}
+
+/// An instant of the audit log as people read it.
+fn when(at: Option<&str>) -> String {
+    at.map_or_else(String::new, |at| {
         format!(
             "{} {} UTC",
             at.get(..10).unwrap_or(at),
             at.get(11..16).unwrap_or("")
         )
-    });
+    })
+}
+
+/// How the switch started, when it recorded it (before-the-switch.md, item 18).
+fn started_line(t: &I18n, start: &SwitchStart) -> Option<String> {
+    match start {
+        SwitchStart::Unrecorded => None,
+        SwitchStart::Rehearsal => Some(t.get("koha-switch-started-rehearsal")),
+        SwitchStart::Accepted { dump, acceptance } => Some(preview::accepted_line(
+            t,
+            "koha-switch-started-accepted",
+            acceptance,
+            Some(dump),
+        )),
+    }
+}
+
+/// When the switch ran, and that it ran from the command line or by whom.
+fn recorded_line(t: &I18n, recorded: &RecordedSwitch) -> String {
+    let when = when(recorded.at.as_deref());
     let who = recorded
         .actor
         .clone()

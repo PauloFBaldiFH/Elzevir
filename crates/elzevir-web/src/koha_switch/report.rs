@@ -1,0 +1,359 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//! The report before the switch from Koha in words, the same on the page and on the
+//! terminal (docs/specs/migration/before-the-switch.md, items 5 to 8), and the lines of
+//! what stays in Koha (docs/specs/migration/koha-left-behind.md, items 15 and 16).
+
+use std::fmt::Write as _;
+
+use elzevir_app::koha_left_behind::{Group, LeftLine, NoticeCounterpart};
+use elzevir_app::koha_migration::OverdueLeftover;
+use elzevir_app::koha_switch_report::preview::{
+    EXAMPLES, GAPS, GapState, PreviewGroup, PreviewLine, SwitchPreview,
+};
+use elzevir_web_templates::{I18n, SwitchRow};
+
+use super::{preference_row, rule_row};
+
+/// The key of a group of what stays in Koha, in the texts.
+const fn left_group_key(group: Group) -> &'static str {
+    match group {
+        Group::FinishFirst => "koha-left-group-finish-first",
+        Group::SetUpAgain => "koha-left-group-set-up-again",
+        Group::NotInVersion => "koha-left-group-not-in-version",
+        Group::SqlReports => "koha-left-group-sql-reports",
+        Group::Notices => "koha-left-group-notices",
+        Group::ValueLists => "koha-left-group-value-lists",
+        Group::AdditionalFields => "koha-left-group-additional-fields",
+        Group::Attachments => "koha-left-group-attachments",
+        Group::Cataloguing => "koha-left-group-cataloguing",
+        Group::Plugins => "koha-left-group-plugins",
+        Group::OtherTables => "koha-left-group-other-tables",
+        Group::History => "koha-left-group-history",
+    }
+}
+
+const fn group_key(group: PreviewGroup) -> &'static str {
+    match group {
+        PreviewGroup::Left(group) => left_group_key(group),
+        PreviewGroup::RulesNotBrought => "koha-before-group-rules-not-brought",
+        PreviewGroup::RulesWithoutEffect => "koha-before-group-rules-without-effect",
+        PreviewGroup::OverdueRules => "koha-before-group-overdue-rules",
+        PreviewGroup::PreferencesUnknown => "koha-before-group-preferences-unknown",
+        PreviewGroup::PreferencesWithoutEffect => "koha-before-group-preferences-without-effect",
+        PreviewGroup::PreferencesNotBrought => "koha-before-group-preferences-not-brought",
+    }
+}
+
+/// The name of a group.
+#[must_use]
+pub fn group_name(t: &I18n, group: PreviewGroup) -> String {
+    t.get(group_key(group))
+}
+
+/// What the library does about a group.
+#[must_use]
+pub fn group_advice(t: &I18n, group: PreviewGroup) -> String {
+    t.get(&format!("{}-do", group_key(group)))
+}
+
+/// The key of a counted subject: its name, in lower case with hyphens.
+fn topic_key(name: &str) -> String {
+    let mut key = String::from("koha-left-topic");
+    for letter in name.chars() {
+        if letter.is_ascii_uppercase() {
+            key.push('-');
+        }
+        key.push(letter.to_ascii_lowercase());
+    }
+    key
+}
+
+/// One line of what stays in Koha, with counts and names of settings only.
+#[must_use]
+pub fn left_line(t: &I18n, line: &LeftLine) -> String {
+    match line {
+        LeftLine::Counted { topic, count } => {
+            let subject = t.get(&topic_key(topic.name()));
+            t.get_count_and_texts(
+                "koha-left-counted",
+                ("count", *count),
+                &[("subject", &subject)],
+            )
+        }
+        LeftLine::Report { name, last_run } => match last_run {
+            Some(day) => t.get_texts(
+                "koha-left-report-run",
+                &[("name", name), ("day", &day.to_string())],
+            ),
+            None => t.get_with("koha-left-report-never", "name", name),
+        },
+        LeftLine::Notice {
+            module,
+            code,
+            texts,
+            counterpart,
+        } => {
+            let key = match counterpart {
+                NoticeCounterpart::Editable => "koha-left-notice-editable",
+                NoticeCounterpart::Written => "koha-left-notice-written",
+                NoticeCounterpart::None => "koha-left-notice-none",
+            };
+            t.get_count_and_texts(
+                key,
+                ("count", *texts),
+                &[("module", module), ("code", code)],
+            )
+        }
+        LeftLine::ValueList { category, values } => t.get_count_and_texts(
+            "koha-left-value-list",
+            ("count", *values),
+            &[("category", category)],
+        ),
+        LeftLine::AdditionalField {
+            table,
+            name,
+            values,
+        } => t.get_count_and_texts(
+            "koha-left-field",
+            ("count", *values),
+            &[("table", table), ("name", name)],
+        ),
+        LeftLine::Framework {
+            code,
+            name,
+            required,
+        } => {
+            let framework = if code.is_empty() {
+                t.get("koha-left-framework-default")
+            } else {
+                format!("{code} \"{name}\"")
+            };
+            if required.is_empty() {
+                t.get_with("koha-left-framework-free", "framework", &framework)
+            } else {
+                t.get_texts(
+                    "koha-left-framework",
+                    &[("framework", &framework), ("fields", &required.join(", "))],
+                )
+            }
+        }
+        LeftLine::Plugin { class } => class.clone(),
+        LeftLine::OtherTable { table, rows } => {
+            t.get_count_and_texts("koha-left-table", ("count", *rows), &[("table", table)])
+        }
+    }
+}
+
+const fn overdue_key(why: OverdueLeftover) -> &'static str {
+    match why {
+        OverdueLeftover::Incomplete => "koha-before-overdue-incomplete",
+        OverdueLeftover::NoCategory => "koha-before-overdue-no-category",
+        OverdueLeftover::UnknownBranch => "koha-before-overdue-unknown-branch",
+        OverdueLeftover::UnknownCategory => "koha-before-overdue-unknown-category",
+        OverdueLeftover::CategoryWithoutNotices => "koha-before-overdue-category-without-notices",
+        OverdueLeftover::NoFirstDelay => "koha-before-overdue-no-first-delay",
+        OverdueLeftover::NoLevel => "koha-before-overdue-no-level",
+        OverdueLeftover::Days => "koha-before-overdue-days",
+        OverdueLeftover::AlreadyThere => "koha-before-overdue-already-there",
+    }
+}
+
+/// One line of the report.
+#[must_use]
+pub fn line(t: &I18n, line: PreviewLine<'_>) -> String {
+    let named = |row: SwitchRow| {
+        let key = if row.value.is_empty() {
+            "koha-before-line"
+        } else {
+            "koha-before-valued"
+        };
+        t.get_texts(
+            key,
+            &[
+                ("name", &row.name),
+                ("value", &row.value),
+                ("reason", &row.reason),
+            ],
+        )
+    };
+    match line {
+        PreviewLine::Left(line) => left_line(t, line),
+        PreviewLine::Preference(line) => named(preference_row(t, line)),
+        PreviewLine::Rule(line) => named(rule_row(t, line)),
+        PreviewLine::OverdueRule(id, why) => t.get_texts(
+            "koha-before-line",
+            &[
+                (
+                    "name",
+                    &t.get_with("koha-before-overdue-rule", "id", &id.to_string()),
+                ),
+                ("reason", &t.get(overdue_key(why))),
+            ],
+        ),
+    }
+}
+
+/// A group with lines, as the report shows it.
+pub(crate) struct Shown {
+    pub(crate) group: PreviewGroup,
+    pub(crate) total: usize,
+    pub(crate) examples: Vec<String>,
+}
+
+/// The groups with lines, each with its first three, and the names of those without one
+/// (item 6).
+pub(crate) fn groups(t: &I18n, preview: &SwitchPreview) -> (Vec<Shown>, Vec<String>) {
+    let mut shown = Vec::new();
+    let mut empty = Vec::new();
+    for group in PreviewGroup::ALL {
+        let lines = preview.lines(group);
+        if lines.is_empty() {
+            empty.push(group_name(t, group));
+            continue;
+        }
+        shown.push(Shown {
+            group,
+            total: lines.len(),
+            examples: lines
+                .iter()
+                .take(EXAMPLES)
+                .map(|shown| line(t, *shown))
+                .collect(),
+        });
+    }
+    (shown, empty)
+}
+
+/// A point of the rehearsal in words: its number and subject, where it stands, and why
+/// when it is not resolved (item 7).
+pub(crate) fn gaps(t: &I18n) -> Vec<(String, String, Option<String>)> {
+    GAPS.iter()
+        .map(|(number, state)| {
+            let subject = t.get(&format!("koha-before-gap-{number}"));
+            let (key, note) = match state {
+                GapState::Resolved => ("koha-before-gap-resolved", None),
+                GapState::Accepted => ("koha-before-gap-accepted", Some(())),
+                GapState::Pending => ("koha-before-gap-pending", Some(())),
+            };
+            (
+                format!("G{number}. {subject}"),
+                t.get(key),
+                note.map(|()| t.get(&format!("koha-before-gap-{number}-note"))),
+            )
+        })
+        .collect()
+}
+
+/// The whole report for the terminal, with every line of every group at the end when
+/// `annex` asks for it (items 2 and 3).
+#[must_use]
+pub fn report(t: &I18n, preview: &SwitchPreview, annex: bool) -> String {
+    let (shown, empty) = groups(t, preview);
+    let mut lines = vec![
+        t.get("koha-before-title"),
+        t.get_with("koha-before-copy", "copy", preview.dump.short()),
+        t.get("koha-before-intro"),
+        String::new(),
+    ];
+    for group in &shown {
+        lines.push(heading(t, group.group, group.total));
+        lines.extend(
+            group
+                .examples
+                .iter()
+                .map(|example| format!("  - {example}")),
+        );
+        let more = group.total.saturating_sub(group.examples.len());
+        if more > 0 {
+            lines.push(format!(
+                "  {}",
+                t.get_numbers("koha-before-more", &[("count", number(more))])
+            ));
+        }
+        lines.push(format!("  {}", group_advice(t, group.group)));
+        lines.push(String::new());
+    }
+    if !empty.is_empty() {
+        lines.push(t.get_with("koha-before-empty", "groups", &empty.join("; ")));
+        lines.push(String::new());
+    }
+    lines.push(t.get("koha-before-gaps"));
+    for (point, state, note) in gaps(t) {
+        let mut text = format!("  {point}: {state}");
+        if let Some(note) = note {
+            // Writing to a String cannot fail.
+            write!(text, ". {note}").unwrap_or_default();
+        }
+        lines.push(text);
+    }
+    if annex {
+        lines.push(String::new());
+        lines.push(t.get("koha-before-annex"));
+        for group in shown {
+            lines.push(heading(t, group.group, group.total));
+            lines.extend(
+                preview
+                    .lines(group.group)
+                    .into_iter()
+                    .map(|shown| format!("  - {}", line(t, shown))),
+            );
+        }
+    }
+    let mut text = lines.join("\n");
+    text.push('\n');
+    text
+}
+
+pub(crate) fn heading(t: &I18n, group: PreviewGroup, total: usize) -> String {
+    t.get_count_and_texts(
+        "koha-before-group",
+        ("count", number(total)),
+        &[("group", &group_name(t, group))],
+    )
+}
+
+pub(crate) fn number(count: usize) -> u64 {
+    u64::try_from(count).unwrap_or(u64::MAX)
+}
+
+#[cfg(test)]
+mod tests {
+    #![expect(clippy::unwrap_used, reason = "a test fails on error")]
+
+    use std::collections::BTreeSet;
+
+    use elzevir_app::koha_left_behind::Topic;
+
+    use super::*;
+
+    #[test]
+    fn every_subject_group_and_reason_has_its_own_text_in_both_languages() {
+        for t in [I18n::english().unwrap(), I18n::portuguese().unwrap()] {
+            let topics: BTreeSet<String> = Topic::ALL
+                .iter()
+                .map(|topic| {
+                    let key = topic_key(topic.name());
+                    assert!(t.has(&key), "{key}");
+                    t.get(&key)
+                })
+                .collect();
+            assert_eq!(topics.len(), Topic::ALL.len());
+            let groups: BTreeSet<String> = PreviewGroup::ALL
+                .into_iter()
+                .map(|group| {
+                    assert!(t.has(&format!("{}-do", group_key(group))));
+                    group_name(&t, group)
+                })
+                .collect();
+            assert_eq!(groups.len(), PreviewGroup::ALL.len());
+            for (number, state) in GAPS {
+                assert!(t.has(&format!("koha-before-gap-{number}")));
+                assert_eq!(
+                    t.has(&format!("koha-before-gap-{number}-note")),
+                    state != GapState::Resolved,
+                    "G{number}"
+                );
+            }
+        }
+    }
+}

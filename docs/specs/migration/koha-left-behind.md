@@ -1,6 +1,6 @@
 # What stays in Koha (v0)
 
-> Status: v0, item `W3-01` of the [evolution roadmap](../../architecture/03-reconstruction-strategy.md#evolution-roadmap-v75-audit), in two pull requests. The first (this version) reads the dump and prints the list at the end of [`switch-from-koha`](koha-cutover.md). The second adds the report for the library's management, read and accepted before the switch. Exit class: N2.
+> Status: v0, item `W3-01` of the [evolution roadmap](../../architecture/03-reconstruction-strategy.md#evolution-roadmap-v75-audit), in two pull requests. This page reads the dump and prints the list at the end of [`switch-from-koha`](koha-cutover.md). [Before the switch](before-the-switch.md) is the report for the library's management made from it, read and accepted before the switch. Exit class: N2.
 
 The switch brings a library's records, patrons, circulation, serials and acquisitions, and each step reports the rows it left out. None of those reports says anything about what no step reads. A library had no way to know, before leaving Koha, that its SQL reports, its overdue notice rules or a plugin's tables would not come. This list says it.
 
@@ -55,7 +55,7 @@ The switch brings a library's records, patrons, circulation, serials and acquisi
 ### On the terminal
 
 15. The list is the last section of the switch's report, "what stays in Koha", with one header for each group: its name, how many lines it has and what to do. All the names are printed, because the printed report is the one that keeps the detail.
-16. Its text is in English, like the rest of the command's output.
+16. Its text is in English, like the rest of the command's output. The same messages, in both languages, are in the report [before the switch](before-the-switch.md).
 
 ## 2. Koha sources
 
@@ -69,5 +69,4 @@ The switch brings a library's records, patrons, circulation, serials and acquisi
 
 ## 4. Out of this version
 
-- The report for the library's management, its page and its acceptance before the switch (the second pull request of `W3-01`).
 - Bringing any of what is listed. Each subject belongs to its own item of the roadmap, when it has one.
