@@ -84,6 +84,16 @@ only in the previous copy until its retention ends.
 | `restore-previous-copy --confirm-restore` | `put_back`, current state saved as `replaced-state-6621b81c….elzevir.zst`; service started and the catalog opened |
 | `audit_log` rows on Windows | not queried (no `sqlite3` on the host); the Debian run showed the removal row, and the put-back and leftover rows are covered by unit tests |
 
+**Reading the 232.5 s.** The card asks for measured times, not a
+threshold, so the time is recorded, not judged. It is a stopwatch time
+that includes the operator's sign-in, finding the patron and the Item, and
+the checkout; the split between service start and the person's steps was
+not measured on Windows. The service did not rebuild the search index at
+start: the restore rebuilds it before it returns (part of its 10.5 s),
+and on Debian the service answered its first HTTP 200 1,546 ms after
+start. A later run that wants the split should take the first HTTP 200 on
+Windows separately.
+
 The steps up to the first desk service ran with the `38dc3b0` executable,
 because the new archive had not been downloaded yet; the two new commands
 were then run with the `2e2b711` executable, as listed. So the interrupted
