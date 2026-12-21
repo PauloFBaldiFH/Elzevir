@@ -202,6 +202,15 @@ operation without falling back to broad permissions. Windows tests verify
 ownership, inheritance, and permissions for temporary files and directories,
 plus restore and rollback of the fictional database.
 
+The change of owner needs administrator rights, and without them it fails
+only after the DACL has closed the new folder to whoever made it. So on
+Windows `backup restore`, `recover-restore`, `restore-previous-copy`,
+`remove-previous-copy` and `remove-leftovers`, and Restore in the panel,
+check those rights first. The refusal comes before the archive is read or any
+folder is made. It says that nothing was changed, why the rights are needed
+and how to open an elevated PowerShell; the panel says to reopen Elzevir as
+administrator. On Linux an ordinary account restores the institution it owns.
+
 Before comparing declared destinations, restore resolves the institution
 directory and the target parent. Ordinary paths, canonical Windows paths
 (with the verbatim prefix), and aliases resolving to the same directory
