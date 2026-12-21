@@ -366,3 +366,21 @@ invalidate it. Apply still requires the draft to be unchanged since the
 preview. Saving remains a separate action. A switch never changes the call
 number of a saved Item, a draft cell or a pending preview. Generation and
 apply checks are read only. No route activates or rolls back a section.
+
+## 18. Inspect the sections generation uses (CN-04c)
+
+The inspection of section 9 and the upload comparison of section 10 read
+the same view as generation (section 17). The section list includes managed
+sections that exist only in SQLite. Counts and rows come from the selected
+saved version where one exists, otherwise from the startup file. The
+inspection states the source. For a managed section it gives the saved
+version, the revision, and the declared source and edition. It also says
+when that version replaces a startup file section with the same ID, which
+generation no longer reads. Line numbers then refer to the canonical order
+of the saved version, not to the uploaded file.
+
+An upload compared with a managed section compares with its selected
+version. If that version fails verification, the inspection shows the
+refusal of section 17 with no rows, and the upload comparison refuses with
+the code `unverified`. The section stays listed with no entries. These
+pages remain read only.
