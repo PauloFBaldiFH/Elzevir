@@ -178,6 +178,15 @@ export async function checkGuidance(page, base, signOut) {
   const values = await status.locator("li bdi").allTextContents();
   assert.equal(values.length, 5);
   assert.deepEqual(values.slice(0, 4), ["Mira", "North", "Porto", "Tides"]);
+  await submit(filters, 'com número de chamada "004.2 M57" de "Mira"', 200);
+  await preview.waitFor();
+  const shelf = new URL(await preview.getAttribute("href"), base).searchParams;
+  assert.deepEqual(["in", "q", "in2", "q2"].map(key => shelf.get(key)),
+    ["call-number", "004.2 M57", "author", "Mira"]);
+  assert.equal(await status.locator("li bdi").first().textContent(), "004.2 M57");
+  await submit(filters, 'call number "004*"', 422);
+  await status.filter({ hasText: await form.getAttribute("data-unsupported") }).waitFor();
+  assert.equal(await form.locator("a[href], li").count(), 0);
   // Keep the prefix visible and never interpret an embedded star as a wildcard.
   await submit(filters, 'com classificação "869.3*" de "Mira"', 200);
   await preview.waitFor();

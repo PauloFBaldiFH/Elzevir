@@ -3321,6 +3321,7 @@ trail-patrons-anonymize = Anonymized
 trail-patrons-export = Data exported
 trail-patrons-set-password = Password changed
 trail-patrons-change-own-password = Password changed by the patron
+trail-patrons-forget-own-history = Reading history forgotten by the patron
 trail-patrons-set-reading-history = Reading history { $state ->
     [on] kept
    *[off] not kept
@@ -3492,6 +3493,8 @@ trail-patrons-set-category-guarantee = Guarantor rules changed
 trail-circ-set-due-notices = Due date notices changed
 trail-catalog-settings-profile = Call number profile changed
 trail-catalog-settings-save = Catalog settings saved
+trail-author-table-publish = Author table section published
+trail-author-table-rollback = Author table section rolled back to an earlier version
 trail-circulation-settings-save = Choice saved: { $choices }
 trail-circulation-settings-reset = Choice back to the default: { $choices }
 trail-circulation-settings-migrate-koha = Choices brought from Koha: { $choices }
@@ -3920,6 +3923,22 @@ opac-privacy-download-hint = A file with everything the library keeps about you,
 opac-privacy-password = Password
 opac-privacy-download = Download my data
 opac-privacy-wrong-password = The password is not right.
+opac-privacy-forget-title = Forget my history
+opac-privacy-forget-hint = Take your name off the items you returned and the holds of yours that ended. The library keeps them without your name, for its statistics, and neither you nor the staff will see them as yours again.
+opac-privacy-forget-which = What to forget
+opac-privacy-forget-loans = Returned loans
+opac-privacy-forget-holds = Ended holds
+opac-privacy-forget-all = Both
+opac-privacy-forget-confirm = I understand this cannot be undone
+opac-privacy-forget = Forget
+opac-privacy-forget-unconfirmed = Tick the box that says you understand this cannot be undone.
+opac-privacy-forgotten = { $loans ->
+    [one] 1 returned loan
+   *[other] { $loans } returned loans
+} and { $holds ->
+    [one] 1 ended hold
+   *[other] { $holds } ended holds
+} no longer carry your name.
 opac-registration-open = Create an account
 opac-registration-title = Create an account
 opac-registration-hint = Fill in your details and choose a password. The library confirms your registration at your next visit.
@@ -4000,6 +4019,18 @@ opac-history-order-author = Author
 opac-history-dates = Lent on { $issued }, returned on { $returned }
 opac-history-untitled = Title no longer in the catalog
 opac-history-pages = Reading history pages
+opac-history-found = { $count ->
+    [one] 1 returned loan found
+   *[other] { $count } returned loans found
+}
+opac-history-none-found = No returned loan holds these words.
+opac-history-search = Search title or author
+opac-history-search-go = Search
+opac-history-download = Download my reading history
+opac-history-column-title = Title
+opac-history-column-author = Author
+opac-history-column-issued = Lent on
+opac-history-column-returned = Returned on
 opac-renewals-left = { $count ->
     [0] No renewals left
     [one] One renewal left
@@ -8394,6 +8425,13 @@ inspect-origin-file = Source: startup file. Line numbers refer to that file.
 inspect-origin-managed = Source: saved version { $version } (revision { $revision }), { $source }, edition { $edition }. Line numbers refer to the saved version.
 inspect-origin-shadow = This saved version replaces the section with the same name in the startup file, which generation no longer reads.
 inspect-unverified = The selected saved version failed verification. Generation refuses profiles that use this section. Ask an administrator to check the author table history.
+author-table-default-section = the default section
+author-table-refused-stale = Nothing was published: the author table section “{ $section }” or a call number profile that uses it changed after the comparison (revision or saved profiles). Compare the file again and review the new result.
+author-table-refused-expired = Nothing was published: this comparison expired or was already used (comparisons last 15 minutes and publish once). Compare the file again.
+author-table-refused-invalid = Nothing was published: the file, the section “{ $section }” or the source and edition cannot be saved as a version (each entry must be accepted, and source and edition filled in, up to 256 characters). Correct the file or the details and compare again.
+author-table-refused-target = Nothing was published: the chosen version does not fit the section “{ $section }” (it is already selected, belongs to another section or does not exist). Choose another version from the section's history.
+author-table-refused-unverified = Nothing was published: the saved version selected for “{ $section }” failed verification. Roll the section back to a verified version first.
+author-table-refused-corrupt = Nothing changed: the saved version chosen for “{ $section }” failed verification and cannot be selected. Choose another version from the section's history.
 tp-title = Check an author table file
 tp-help = Preview only. One section, up to 8 MiB and 100,000 lines. The file is sent to this library for checking and is not installed.
 tp-file = Local file

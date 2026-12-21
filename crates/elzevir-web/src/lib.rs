@@ -12,6 +12,7 @@ mod ai_settings;
 mod api;
 mod appearance;
 mod assets;
+mod author_tables;
 mod authorities;
 mod authority_duplicates;
 mod authority_linking;
@@ -1302,7 +1303,12 @@ impl AppState {
 
 /// The account pages kept outside `patron_routes`, which is at its length limit.
 fn account_pages() -> Router<AppState> {
-    opac_password_change::routes().merge(opac_privacy::routes())
+    opac_password_change::routes()
+        .merge(opac_privacy::routes())
+        .route(
+            "/conta/historico/exportar",
+            get(opac_reading_history::export),
+        )
 }
 
 /// All routes, with security headers on every response.
@@ -1609,6 +1615,18 @@ fn appearance_routes() -> Router<AppState> {
         .route(
             "/equipe/admin/catalogo/tabela/previa",
             post(catalog_settings::preview_table),
+        )
+        .route(
+            "/equipe/admin/catalogo/tabela/revisao",
+            post(author_tables::review),
+        )
+        .route(
+            "/equipe/admin/catalogo/tabela/publicar",
+            post(author_tables::publish),
+        )
+        .route(
+            "/equipe/admin/catalogo/tabela/reverter",
+            post(author_tables::rollback),
         )
         .route(
             "/equipe/admin/aparencia",
