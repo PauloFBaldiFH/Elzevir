@@ -137,3 +137,16 @@ date: 2026-12-21
 ```
 
 When many patrons wait for the record, Koha asks to confirm the shorter loan of `decreaseLoanHighHolds` for an on-site checkout too (`checkHighHolds` measures against `CalcDateDue`, which ignores the on-site flag), and the desk form then sends the shorter due date with the checkout (`circulation.tt` sets `duedatespec` to `returndate`), so an on-site loan, due at the end of the day, comes out due days later. Elzevir asks the same confirmation, as recorded (`crates/elzevir-store/tests/hold_rules/koha-high-holds-checkout.tsv`, case "desk on site asks"), but keeps the earlier of the two due dates, so an on-site loan still ends the same day. A shorter loan exists to bring the Item back sooner; lengthening an on-site loan would do the opposite ([high holds](specs/circulation/high-holds.md), item 15).
+
+## DEV-0009: A return date after the check-in or before the loan is refused
+
+```deviation
+id: DEV-0009
+area: circulacao
+koha: C4::Circulation::AddReturn, circ/returns.pl
+scenarios: crates/elzevir-store/tests/backdated_returns.rs
+decided_by: Proposed by the check-in lane (evolution roadmap W2-14, failure cases of its card); awaiting Paulo's confirmation
+date: 2026-12-21
+```
+
+Koha takes any return date `AddReturn` is given. Its desk's date picker offers only past dates, but the server does not check: a date in the future charges the fine up to that date (17.00 for a return date 22 days late, recorded on the oracle), and a date before the checkout closes the loan before it began, with no fine. Elzevir refuses both, with nothing written: `ReturnedInFuture` with the date given and `ReturnedBeforeCheckout` with the day of the checkout. Every other recorded case gives Koha's fine, check-in date and suspension (`crates/elzevir-store/tests/data/koha-backdated-returns-oracle.tsv`; [check-in](specs/circulation/check-in.md), item 20).

@@ -71,6 +71,7 @@ pub mod host_editing;
 pub mod host_view;
 pub mod hosts;
 pub mod hub_series;
+pub mod identity;
 pub mod import;
 pub mod import_detection;
 pub mod instance_move;

@@ -9,7 +9,8 @@ use axum::extract::{ConnectInfo, State};
 use axum::http::request::Parts;
 use axum::http::{HeaderMap, HeaderValue, StatusCode, header};
 use axum::response::{IntoResponse, Redirect, Response};
-use elzevir_app::staff::{LoginRefused, Permission, SignInRefused, log_in as check_credentials};
+use elzevir_app::identity::{IdentityProvider, Proof};
+use elzevir_app::staff::{LoginRefused, Permission, SignInRefused};
 use elzevir_web_templates::{PendingChip, StaffHome, StaffLogin};
 use serde::Deserialize;
 
@@ -130,10 +131,14 @@ pub(crate) async fn log_in(
     };
 
     // Argon2 and the directory lookup are blocking work.
+    let identities = state.identities();
     let directory = std::sync::Arc::clone(&state.inner.staff);
     let (login, password) = (form.login.clone(), form.password);
     let checked = tokio::task::spawn_blocking(move || {
-        let checked = check_credentials(directory.as_ref(), &login, &password);
+        let checked = identities.staff(Proof::Password {
+            name: &login,
+            password: &password,
+        });
         // The same lookup whether the login exists or not, so both take as long.
         let known = match checked {
             Err(LoginRefused::InvalidCredentials) => directory

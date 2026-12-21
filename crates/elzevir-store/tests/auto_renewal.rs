@@ -420,6 +420,7 @@ fn a_hold_a_debt_and_age_refuse_and_a_patron_can_turn_it_off() {
             barcode: "0002".to_owned(),
             desk: library.central,
             at: at("2026-12-06"),
+            returned: None,
         })),
     );
     assert!(
@@ -487,6 +488,7 @@ fn a_notice_per_loan_for_a_renewal_or_a_changed_refusal_the_cron_names() {
             barcode: "0003".to_owned(),
             desk: library.central,
             at: at("2026-12-06"),
+            returned: None,
         })),
     )
     .unwrap();
