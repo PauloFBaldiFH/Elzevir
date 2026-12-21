@@ -36,6 +36,7 @@ my %outputs = (
     'marc21_framework.json'       => marc21_framework($koha_dir),
     'iso5426.json'                => iso5426($koha_dir),
     'search_fields.json'          => search_fields($koha_dir),
+    'tables.json'                 => tables($koha_dir),
 );
 
 my $stale = 0;
@@ -299,6 +300,20 @@ sub search_fields {
     return {
         source  => { file => $file, sha256 => sha256_hex($source) },
         indexes => \%out,
+    };
+}
+
+# Koha: every table a fresh installation creates (installer/data/mysql/kohastructure.sql),
+# by name only, so that the switch can say where the rows of each one go.
+sub tables {
+    my ($dir) = @_;
+    my $file = 'installer/data/mysql/kohastructure.sql';
+    my $source = slurp("$dir/$file");
+    my @names = sort $source =~ /^CREATE TABLE `(\w+)` \(/mg;
+    die "no tables in $file\n" unless @names;
+    return {
+        source => { file => $file, sha256 => sha256_hex($source) },
+        tables => \@names,
     };
 }
 

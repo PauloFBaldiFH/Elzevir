@@ -65,6 +65,7 @@ fn reason_text(t: &I18n, reason: &str) -> String {
         "ReturnToHome" => t.get("transfer-reason-return-to-home"),
         "ReturnToHolding" => t.get("transfer-reason-return-to-holding"),
         "Reserve" => t.get("transfer-reason-reserve"),
+        "CancelReserve" => t.get("transfer-reason-cancel-reserve"),
         other => other.to_owned(),
     }
 }

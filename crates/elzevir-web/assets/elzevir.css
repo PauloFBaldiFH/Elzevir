@@ -329,6 +329,16 @@ summary.branch-chip::-webkit-details-marker { display: none; }
 #staff-help { width: min(520px, calc(100vw - 32px)); padding: 20px; border: 1px solid var(--elzevir-color-border); border-radius: 12px; background: var(--elzevir-color-surface); color: var(--elzevir-color-text); line-height: 1.5; overflow-wrap: anywhere; }
 #staff-help::backdrop { background: rgb(0 0 0 / 0.35); }
 #staff-help button { background: var(--elzevir-color-soft); color: inherit; }
+#staff-help form[hidden] { display: none; }
+#staff-help .chat-toggle { margin-block: 0.75rem; }
+.catalog-chat textarea { min-width: 0; resize: vertical; }
+.chat-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+#staff-help .chat-send { background: var(--elzevir-color-primary); color: var(--elzevir-color-primary-text); }
+.chat-turns { display: grid; gap: 0.4rem; }
+.chat-turns > div { justify-self: end; padding: 0.4rem 0.75rem; border-radius: 0.75rem; background: var(--elzevir-color-soft); }
+.catalog-chat ol { margin-block: 0.5rem; padding-inline-start: 1.5rem; }
+.catalog-chat li + li { margin-top: 0.6rem; }
+.catalog-chat li button { display: inline-flex; }
 .guided-search { margin-top: 1rem; padding-top: 1rem; border-top: 1px solid var(--elzevir-color-border); gap: 0.5rem; }
 .guided-search label { font-weight: 650; }
 .guided-search textarea, #guided-report { min-width: 0; resize: vertical; }
@@ -360,7 +370,7 @@ a.search-filter:hover, a.search-filter:focus-visible { background: var(--elzevir
 a { color: var(--elzevir-color-primary); }
 main { max-width: var(--elzevir-measure); margin: 0 auto; padding: var(--elzevir-space); }
 form { display: grid; gap: calc(var(--elzevir-space) / 2); }
-input, .guided-search textarea, #guided-report {
+input, .guided-search textarea, .catalog-chat textarea, #guided-report {
   font: inherit;
   padding: 0.5rem 0.75rem;
   border: 1px solid var(--elzevir-color-border);
@@ -1285,6 +1295,16 @@ dl.card-summary .summary-chips .chip-qualifier { color: inherit; opacity: 0.75; 
 .works-form .authority-works li { padding: 6px 0; border-bottom: 1px solid var(--elzevir-color-border); }
 .works-form .authority-works li:last-child { border-bottom: 0; }
 .works-form .authority-works a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
+/* The list of cords (docs/specs/catalog/cord-list.md): one relation per line. */
+.works-form .cord-lines .cord-line { display: block; padding: 2px 4px; border-radius: 4px; color: var(--text-main); text-decoration: none; }
+.works-form .cord-lines a.cord-line .move-title { text-decoration: underline; text-underline-offset: 2px; }
+.works-form .cord-line:focus-visible { outline: 2px solid var(--work-accent); outline-offset: -2px; }
+.cord-line .badge-icon { width: 14px; height: 14px; vertical-align: -2px; color: var(--auth-accent); }
+.cord-relation { color: var(--text-muted); }
+.cord-no-role { color: var(--text-muted); font-style: italic; }
+.cords-page .authority-works { max-height: none; }
+a.card-works { text-decoration: none; }
+.card-links { display: flex; flex-wrap: wrap; gap: 0 6px; }
 .works-form .move-actions { align-items: center; }
 .works-form .move-actions a { margin-right: auto; color: var(--pill-text, var(--elzevir-color-primary)); font-weight: 600; }
 /* Merge into another authority, beside Unlink (authority-merge.md, items 13 and 14). */
