@@ -917,3 +917,85 @@ fn catalog_chat_rechecks_order_identity_and_visibility_for_each_reference() {
         .opac_hidden = true;
     assert!(matches!(select(&previous), Err(ChatError::Changed)));
 }
+
+#[test]
+fn catalog_chat_details_follow_the_exact_public_edition() {
+    use elzevir_app::discovery::clues::chat::{ChatError, Detail, respond};
+
+    let catalog = Catalog::default();
+    let index = Index(vec![hit(1, "Stale"), hit(2, "Stale")]);
+    for id in [1, 2] {
+        let mut record = view(id, "Winter");
+        record.summary = Some(format!("Edition {id}"));
+        catalog
+            .records
+            .lock()
+            .unwrap()
+            .insert(id, (1, record, vec![]));
+    }
+    let both = [(WorkId(1), InstanceId(1)), (WorkId(2), InstanceId(2))];
+    let second = &both[1..];
+    let ask =
+        |question: &str, previous: &[_]| respond(&index, &catalog, question, "winter", previous);
+    assert!(matches!(ask("Fale mais", &[]), Err(ChatError::Invalid)));
+    assert!(matches!(
+        ask("Tell me more", &[both[1], both[0]]),
+        Err(ChatError::Changed)
+    ));
+    assert!(matches!(
+        ask("Tell me more", &[(WorkId(2), InstanceId(1))]),
+        Err(ChatError::Changed)
+    ));
+    let ambiguous = ask("Fale mais", &both).unwrap();
+    assert_eq!(ambiguous.choices.len(), 2);
+    assert!(ambiguous.details.is_empty());
+
+    let reads = catalog.reads.load(Ordering::SeqCst);
+    let answer = ask("Fale mais", second).unwrap();
+    assert_eq!(catalog.reads.load(Ordering::SeqCst) - reads, 2);
+    assert_eq!(answer.choices.len(), 1);
+    assert_eq!(answer.choices[0].instance, InstanceId(2));
+    assert_eq!(
+        answer.details,
+        [
+            (Detail::Summary, Some("Edition 2".into())),
+            (Detail::Subjects, None),
+            (Detail::Publisher, Some("Editora".into())),
+            (Detail::Date, Some("1995".into())),
+        ]
+    );
+
+    {
+        let mut records = catalog.records.lock().unwrap();
+        records.get_mut(&1).unwrap().1.opac_hidden = true;
+        let (_, record, _) = records.get_mut(&2).unwrap();
+        record.summary = Some("<img src=x>".into());
+        record.subjects = vec![
+            (SubjectKind::Topic, "Wind".into()),
+            (SubjectKind::Topic, "Rain".into()),
+        ];
+    }
+    for (question, field, text) in [
+        ("Qual é o resumo?", Detail::Summary, "<img src=x>"),
+        ("What are the subjects?", Detail::Subjects, "Wind · Rain"),
+        ("Quem publicou?", Detail::Publisher, "Editora"),
+        ("When was it published?", Detail::Date, "1995"),
+    ] {
+        assert_eq!(
+            ask(question, second).unwrap().details,
+            [(field, Some(text.into()))]
+        );
+    }
+    catalog
+        .records
+        .lock()
+        .unwrap()
+        .get_mut(&2)
+        .unwrap()
+        .1
+        .opac_hidden = true;
+    assert!(matches!(
+        ask("Tell me more", second),
+        Err(ChatError::Changed)
+    ));
+}

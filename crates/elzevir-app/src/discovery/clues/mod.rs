@@ -185,6 +185,17 @@ pub fn candidates(
     catalog: &dyn CatalogReader,
     text: &str,
 ) -> Result<Vec<Candidate>, ClueError> {
+    verified(index, catalog, text, |_| {})
+}
+
+// Let chat project additional fields from the same read that verified each
+// public match, without retaining entire records or reading an ID twice.
+fn verified(
+    index: &dyn SearchIndex,
+    catalog: &dyn CatalogReader,
+    text: &str,
+    mut inspect: impl FnMut(&InstanceView),
+) -> Result<Vec<Candidate>, ClueError> {
     let words = terms(text).map_err(ClueError::Unsupported)?;
     let query = words.join(" ");
     let hits = index.search(&SearchQuery::words(&query), SearchScope::Public, 0, 12)?;
@@ -206,6 +217,7 @@ pub fn candidates(
         let Some(evidence) = evidence(&view, &words) else {
             continue;
         };
+        inspect(&view);
         found.push(Candidate {
             work: view.work,
             instance: view.id,
