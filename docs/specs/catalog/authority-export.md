@@ -70,6 +70,7 @@ The authority file is the library's own work: names told apart, variant forms ga
 - App: the mapping (each rewrite of item 11, `$9`, the generated record of each class, identifiers, thesaurus).
 - Store: `crates/elzevir-store/tests/authority_export.rs`: the round trip in an empty library (the second export equals the first), Koha's records, merges and renames, repeated keys, classes, small batches.
 - CLI: `crates/elzevir/tests/cli.rs`.
+- Measure (2026-12-21, development build, container of 4 cores): 150,606 authorities, 100,000 of them agents and half of these paired with their subject, in 3.5 s.
 
 ## 5. Out of this version
 
