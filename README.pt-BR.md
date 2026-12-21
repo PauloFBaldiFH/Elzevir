@@ -4,7 +4,7 @@ Elzevir
 
 **O Elzevir é um sistema de bibliotecas de código aberto baseado em BIBFRAME 2.0.** Em um computador com Windows ou Linux, você pode catalogar o acervo, registrar empréstimos e publicar um catálogo pesquisável. A equipe e os leitores usam o navegador. O executável em Rust já inclui o banco de dados SQLite e o mecanismo de busca Tantivy.
 
-[Site](https://elzevir.app/pt-br/) · [Versões](https://github.com/PauloFBaldiFH/Elzevir/releases) · [Guia de operação](docs/operations.md) · [GPL-3.0 ou posterior](LICENSE)
+[Site](https://elzevir.app/pt-br/) · [Versões](https://github.com/PauloFBaldiFH/Elzevir/releases) · [Guia de operação](docs/operations.md) · [Privacidade](PRIVACY.pt-BR.md) · [GPL-3.0 ou posterior](LICENSE)
 
 > [!IMPORTANT]
 > **Versão alfa.** Experimente a demonstração ou use uma cópia do catálogo para avaliar o sistema antes de considerar o uso em produção.

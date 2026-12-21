@@ -9,8 +9,8 @@ use elzevir_app::cover_lookup::search::choices::ChoiceRecord;
 use elzevir_app::cover_sketch::CoverSketch;
 use elzevir_app::covers::{
     ArchiveIdentifier, CoverCommand, CoverError, CoverFile, CoverFormat, CoverId, CoverLibrary,
-    CoverOutput, CoverRefusal, CoverSize, CoverSource, CoverSummary, MAX_COVERS, PreparedCover,
-    ShownCover,
+    CoverOutput, CoverRefusal, CoverSize, CoverSource, CoverSummary, CoverTally, MAX_COVERS,
+    PreparedCover, ShownCover,
 };
 use elzevir_app::staff::StaffId;
 use elzevir_domain::catalog::InstanceId;
@@ -345,6 +345,43 @@ impl CoverLibrary for ElzevirStore {
                     },
                 )
                 .optional()
+            })
+            .map_err(|error| unavailable(&error))
+    }
+
+    fn tally(&self) -> Result<CoverTally, CoverError> {
+        self.readers()
+            .read(|c| {
+                c.query_row(
+                    "SELECT count(*) FILTER (WHERE shown = 'local'),
+                            count(*) FILTER (WHERE shown = 'open_library'),
+                            count(*) FILTER (WHERE shown = 'internet_archive'),
+                            count(*) FILTER (WHERE shown = 'google'),
+                            count(*) FILTER (WHERE shown = 'amazon'),
+                            count(*) FILTER (WHERE shown IS NULL)
+                     FROM (SELECT coalesce(
+                               (SELECT source FROM covers
+                                WHERE instance_id = instances.id AND position = 1),
+                               (SELECT source FROM cover_links
+                                WHERE instance_id = instances.id)) AS shown
+                           FROM instances)",
+                    [],
+                    |row| {
+                        let count = |column: usize| {
+                            // A count is never negative.
+                            row.get::<_, i64>(column)
+                                .map(|count| u64::try_from(count).unwrap_or(0))
+                        };
+                        Ok(CoverTally {
+                            local: count(0)?,
+                            open_library: count(1)?,
+                            internet_archive: count(2)?,
+                            google: count(3)?,
+                            amazon: count(4)?,
+                            without: count(5)?,
+                        })
+                    },
+                )
             })
             .map_err(|error| unavailable(&error))
     }

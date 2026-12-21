@@ -492,6 +492,11 @@ pub struct KohaPlan {
     pub rules: Vec<KohaRule>,
     /// Circulation rules left out, by `id`.
     pub rules_left: Vec<(u64, RuleLeftover)>,
+    /// The fine values of a library that charges no fines, by `id` (koha-cutover.md, item
+    /// 7c).
+    pub fines_off: Vec<KohaRule>,
+    /// The rules that take the place of a preference, for any scope and without an `id`.
+    pub rules_of_preferences: Vec<KohaRule>,
     /// Calendar entries that come, weekly and annual first (troca-do-koha.md, item 7b).
     pub holidays: Vec<KohaHoliday>,
     /// Calendar rows left out, by table and `id`.

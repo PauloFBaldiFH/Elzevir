@@ -133,6 +133,9 @@ pub struct StaffPatron<'a> {
     pub may_pay: bool,
     /// Whether the staff member may write off debts and void credits (item 41).
     pub may_write_off: bool,
+    /// Whether the merge box shows: only to whom may merge patrons
+    /// (docs/specs/operations/staff-profiles.md, item 43b).
+    pub may_merge: bool,
     /// The patron's alert requests, for staff with the patrons permission
     /// (docs/specs/serials/history-and-alerts.md, item 22).
     pub serial_alerts: Vec<crate::PatronAlertRow>,
@@ -590,10 +593,11 @@ pub struct PasswordSection {
 /// anonymization (docs/specs/circulation/lgpd.md, items 6 and 11).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct AnonymizeSection {
-    /// Where the export form posts.
-    pub export: String,
-    /// Where the anonymization form posts.
-    pub action: String,
+    /// Where the export form posts; none without the privacy permission
+    /// (docs/specs/operations/staff-profiles.md, item 43b).
+    pub export: Option<String>,
+    /// Where the anonymization form posts; none without the permission to anonymize.
+    pub action: Option<String>,
     /// Message key of why the last anonymization was refused.
     pub refused: Option<&'static str>,
 }
