@@ -43,7 +43,7 @@ impl crate::ElzevirStore {
     ) -> Result<BTreeMap<u64, Result<LoanAnswers, ParityGap>>, StoreError> {
         self.readers().read(|connection| {
             let rules = read_rules(connection)?;
-            let policy = crate::policy::circulation_policy(&self.circulation);
+            let policy = crate::policy::circulation_policy(connection, &self.circulation)?;
             let mut answers = BTreeMap::new();
             for itemnumber in itemnumbers {
                 let asked = Moments {
