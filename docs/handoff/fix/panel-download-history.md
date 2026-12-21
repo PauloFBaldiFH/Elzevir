@@ -5,3 +5,4 @@ Decisions: Use only existing receipt-bound observations. No changes to files or 
 Dead ends: The latest archive result cannot explain older attempts.
 How to check: cargo test -p elzevir-panel --test live download, cargo xtask ci, cargo nextest run --workspace, cargo deny check and clippy.
 4a678d93b opened handoff. The 80x24 test showed Failed for all five jobs. Next map four local outcomes and clarify interrupted guidance.
+b81ef7ac4 covered each failure. Four download tests now pass. Next run the full workspace and GitHub checks.
