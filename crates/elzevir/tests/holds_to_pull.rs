@@ -306,7 +306,8 @@ fn the_list_shows_the_items_to_pull_to_the_circulation_staff() {
     let path = "/equipe/circulacao/separar?de=2026-11-18&ate=2026-11-20&biblioteca=";
     assert_status(&request(address, "GET", path, &cat, ""), 403);
     assert!(
-        request(address, "GET", "/equipe/barra", &cir, "").contains("/equipe/circulacao/separar")
+        request(address, "GET", "/equipe/modulo/circulacao", &cir, "")
+            .contains("/equipe/circulacao/separar")
     );
 
     let page = request(address, "GET", path, &cir, "");

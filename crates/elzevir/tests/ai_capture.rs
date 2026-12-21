@@ -361,13 +361,13 @@ fn only_an_administrator_can_choose_a_host_profile_for_restart() {
     let ordinary = login(address, "cataloger");
     assert_eq!(request(address, ADMIN, &ordinary, "", None).status(), 403);
     assert!(
-        !request(address, "/equipe/barra", &ordinary, "", None)
+        !request(address, "/equipe/admin", &ordinary, "", None)
             .body()
             .contains(ADMIN)
     );
     let admin = login(address, "admin");
     assert!(
-        request(address, "/equipe/barra", &admin, "", None)
+        request(address, "/equipe/admin", &admin, "", None)
             .body()
             .contains(ADMIN)
     );

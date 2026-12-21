@@ -264,8 +264,8 @@ fn only_administrators_change_the_appearance() {
         ),
         403,
     );
-    // The administration menu links the page for the administrator only.
-    let bar = |session: &str| request(address, "GET", "/equipe/barra?escopo=acervo", session, "");
+    // The Portal hub page links the page for the administrator only.
+    let bar = |session: &str| request(address, "GET", "/equipe/modulo/portal", session, "");
     assert!(bar(&admin).contains(PAGE));
     assert!(!bar(&editor).contains(PAGE));
     // A forged token is refused.

@@ -149,7 +149,8 @@ fn staff_accounts_profiles_branches_and_policies_each_have_a_history() {
             "Profile given to an account",
             "Account deactivated",
             "cir now sees the loan reports of Biblioteca Norte",
-            "href=\"/equipe/admin/perfis\"",
+            // The way back is the account's own page.
+            &format!("href=\"/equipe/admin/perfis/contas/{}\"", ids.account),
         ],
     );
     assert_says(

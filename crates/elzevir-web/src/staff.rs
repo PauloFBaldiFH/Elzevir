@@ -66,7 +66,7 @@ async fn pending_chips(state: &AppState, session: &ActiveSession) -> Vec<Pending
     .into_iter()
     .filter(|(_, count)| *count > 0)
     .map(|(key, count)| PendingChip {
-        module: "module-circulation",
+        module: "hub-circulation",
         text: t.get_numbers(key, &[("count", count)]),
         // The waiting holds open their work list for those who act on holds
         // (holds.md, item 26).

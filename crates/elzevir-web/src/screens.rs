@@ -58,8 +58,8 @@ pub(crate) struct LinkEntry {
     pub(crate) label_key: &'static str,
     pub(crate) icon: &'static str,
     pub(crate) tone: &'static str,
-    /// Where it goes; `None` while the screen does not exist yet (a placeholder).
-    pub(crate) href: Option<&'static str>,
+    /// Where it goes: a list entry always has a screen (§22 item 13).
+    pub(crate) href: &'static str,
     pub(crate) allowed: Allowed,
 }
 

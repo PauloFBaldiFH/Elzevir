@@ -19,10 +19,9 @@ pub struct StaffBar<'a> {
     pub scopes: Vec<BarScope>,
     /// What the "New" menu may create, in registry order; the menu is left out when empty.
     pub new_entries: Vec<BarLink>,
-    /// The main modules, for the drawer.
+    /// The hubs this operator may open, for the menu, which lists them and not their
+    /// screens (interface §22 item 18).
     pub modules: Vec<BarLink>,
-    /// The screens that exist today, listed in the drawer under the modules.
-    pub tools: Vec<BarLink>,
     /// The search the bar holds on the catalog; empty elsewhere.
     pub search: BarSearch,
     /// Whether the page's initial focus is the bar's field, because the page has no field
@@ -165,8 +164,8 @@ pub struct BarLink {
     pub icon: &'static str,
     /// Domain tone.
     pub tone: &'static str,
-    /// Where it goes; `None` for a placeholder of a screen that does not exist yet.
-    pub href: Option<&'static str>,
+    /// Where it goes.
+    pub href: &'static str,
 }
 
 /// What a scope does, which decides its tone and the divider before it.

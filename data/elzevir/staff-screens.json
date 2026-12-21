@@ -1,5 +1,5 @@
 {
-  "_comment": "The registry of staff screens (docs/UI_BIBFRAME_INTERACTION_SPEC.md, section 22, item 5; evolution roadmap item W1-5a). `cargo xtask codegen` writes crates/elzevir-web/src/generated/staff_screens.rs from it and `cargo xtask check-entries` compares it with the router. A screen: its route, its home hub (item 18), its kind, the access test the server applies (a function of elzevir-web, as a path from the crate root) and the Fluent key of its name. A support route (a fragment, a dialog, a file or a field check) names the screen it serves instead. The header's lists name a screen by its route, with an optional query; `access` there overrides the screen's only for such a view, and decides whom the entry is offered to, while the route keeps the screen's own access. A list entry without a screen is a placeholder left from the rule of 2026-11-20 and names the navigation item that gives it a destination; no new placeholder is accepted (item 13). `keys` declares the header's own keys for the keyboard help (item 6): `/`, `?` or Alt with a reserved letter, each with its access test. `hubs` lists the ten hubs of item 18, in order, each with the address of its page, a screen of kind `hub` of that hub (item 19). A screen that answers nothing useful alone names under `from` the screen that sends it what it needs, and its hub page lists that screen instead. `screen_keys` declares the keys of one screen (interface §13): the help lists them on that screen only, under the header's keys; none is `/`, `?` or a header key, and `Alt` goes only with a reserved letter. `pending` declares the lines of the hub pages' \"Pending\" section (item 19): a work list its hub page lists, the Fluent key of the line (which takes `$count`), and the count of a domain's reading port that gives the list's size; the line takes the list's hub and access.",
+  "_comment": "The registry of staff screens (docs/UI_BIBFRAME_INTERACTION_SPEC.md, section 22, item 5; evolution roadmap item W1-5a). `cargo xtask codegen` writes crates/elzevir-web/src/generated/staff_screens.rs from it and `cargo xtask check-entries` compares it with the router. A screen: its route, its home hub (item 18), its kind, the access test the server applies (a function of elzevir-web, as a path from the crate root) and the Fluent key of its name. A support route (a fragment, a dialog, a file or a field check) names the screen it serves instead. The header's lists name a screen by its route, with an optional query; `access` there overrides the screen's only for such a view, and decides whom the entry is offered to, while the route keeps the screen's own access. A list entry without a screen is a placeholder left from the rule of 2026-11-20 and names the navigation item that gives it a destination; no new placeholder is accepted (item 13). `keys` declares the header's own keys for the keyboard help (item 6): `/`, `?` or Alt with a reserved letter, each with its access test. `hubs` lists the ten hubs of item 18, in order, each with the address of its page, a screen of kind `hub` of that hub (item 19), and the icon with which the home and the menu show it; the home and the menu list the hubs and nothing else (item 18). A screen that answers nothing useful alone names under `from` the screen that sends it what it needs, and its hub page lists that screen instead. `screen_keys` declares the keys of one screen (interface §13): the help lists them on that screen only, under the header's keys; none is `/`, `?` or a header key, and `Alt` goes only with a reserved letter. `pending` declares the lines of the hub pages' \"Pending\" section (item 19): a work list its hub page lists, the Fluent key of the line (which takes `$count`), and the count of a domain's reading port that gives the list's size; the line takes the list's hub and access.",
   "screens": [
     { "route": "/equipe/circulacao/devolucao", "hub": "circulation", "kind": "operation", "access": "staff_bar::circulates", "name": "bar-scope-checkin" },
     { "route": "/equipe/circulacao/renovacao", "hub": "circulation", "kind": "operation", "access": "staff_bar::circulates", "name": "renewal-desk-title" },
@@ -267,16 +267,16 @@
     { "route": "/equipe/relatorios/estudio/{id}/definicao", "serves": "/equipe/relatorios/estudio" }
   ],
   "hubs": [
-    { "key": "circulation", "route": "/equipe/modulo/circulacao", "name": "hub-circulation", "tone": "circulation" },
-    { "key": "patrons", "route": "/equipe/modulo/leitores", "name": "hub-patrons", "tone": "patrons" },
-    { "key": "catalog", "route": "/equipe/modulo/catalogo", "name": "hub-catalog", "tone": "catalog" },
-    { "key": "authorities", "route": "/equipe/modulo/autoridades", "name": "hub-authorities", "tone": "catalog" },
-    { "key": "repository", "route": "/equipe/modulo/repositorio", "name": "hub-repository", "tone": "catalog" },
-    { "key": "serials", "route": "/equipe/modulo/periodicos", "name": "hub-serials", "tone": "catalog" },
-    { "key": "acquisitions", "route": "/equipe/modulo/aquisicoes", "name": "hub-acquisitions", "tone": "admin" },
-    { "key": "reports", "route": "/equipe/modulo/relatorios", "name": "hub-reports", "tone": "admin" },
-    { "key": "portal", "route": "/equipe/modulo/portal", "name": "hub-portal", "tone": "patrons" },
-    { "key": "administration", "route": "/equipe/admin", "name": "hub-administration", "tone": "admin" }
+    { "key": "circulation", "route": "/equipe/modulo/circulacao", "name": "hub-circulation", "icon": "bar-circulation", "tone": "circulation" },
+    { "key": "patrons", "route": "/equipe/modulo/leitores", "name": "hub-patrons", "icon": "bar-patrons", "tone": "patrons" },
+    { "key": "catalog", "route": "/equipe/modulo/catalogo", "name": "hub-catalog", "icon": "bar-catalog", "tone": "catalog" },
+    { "key": "authorities", "route": "/equipe/modulo/autoridades", "name": "hub-authorities", "icon": "mod-authorities", "tone": "catalog" },
+    { "key": "repository", "route": "/equipe/modulo/repositorio", "name": "hub-repository", "icon": "mod-repositories", "tone": "catalog" },
+    { "key": "serials", "route": "/equipe/modulo/periodicos", "name": "hub-serials", "icon": "mod-serials", "tone": "catalog" },
+    { "key": "acquisitions", "route": "/equipe/modulo/aquisicoes", "name": "hub-acquisitions", "icon": "mod-acquisitions", "tone": "admin" },
+    { "key": "reports", "route": "/equipe/modulo/relatorios", "name": "hub-reports", "icon": "mod-reports", "tone": "admin" },
+    { "key": "portal", "route": "/equipe/modulo/portal", "name": "hub-portal", "icon": "mod-news", "tone": "patrons" },
+    { "key": "administration", "route": "/equipe/admin", "name": "hub-administration", "icon": "mod-rules", "tone": "admin" }
   ],
   "pending": [
     { "screen": "/equipe/circulacao/separar", "text": "hub-pending-holds-to-pull", "count": "HoldsToPull" },
@@ -325,59 +325,7 @@
   "new": [
     { "screen": "/equipe/acervo/nova", "label": "bar-new-record", "icon": "bar-catalog", "tone": "catalog" },
     { "screen": "/equipe/leitores/novo", "label": "bar-new-patron", "icon": "bar-patrons", "tone": "patrons" },
-    { "screen": null, "planned": "W1-5c", "access": "staff_bar::any_staff", "label": "bar-new-authority", "icon": "mod-authorities", "tone": "catalog" },
     { "screen": "/equipe/acervo", "query": "novo=deposito", "access": "staff_bar::repository_staff", "label": "bar-new-repository", "icon": "mod-repositories", "tone": "catalog" },
-    { "screen": "/equipe/periodicos/assinaturas/nova", "label": "bar-new-subscription", "icon": "mod-serials", "tone": "circulation" }
-  ],
-  "modules": [
-    { "screen": "/equipe/modulo/circulacao", "label": "module-circulation", "icon": "bar-circulation", "tone": "circulation" },
-    { "screen": "/equipe/modulo/leitores", "label": "module-patrons", "icon": "bar-patrons", "tone": "patrons" },
-    { "screen": "/equipe/modulo/catalogo", "label": "module-cataloguing", "icon": "bar-catalog", "tone": "catalog" },
-    { "screen": "/equipe/modulo/autoridades", "label": "module-authorities", "icon": "mod-authorities", "tone": "catalog" },
-    { "screen": "/equipe/modulo/repositorio", "label": "module-repositories", "icon": "mod-repositories", "tone": "catalog" },
-    { "screen": "/equipe/modulo/periodicos", "label": "module-serials", "icon": "mod-serials", "tone": "circulation" },
-    { "screen": "/equipe/modulo/relatorios", "label": "module-reports", "icon": "mod-reports", "tone": "admin" },
-    { "screen": null, "planned": "W1-5c", "access": "staff_bar::any_staff", "label": "module-tools", "icon": "mod-tools", "tone": "admin" },
-    { "screen": "/equipe/admin", "label": "module-administration", "icon": "mod-rules", "tone": "admin" }
-  ],
-  "tools": [
-    { "screen": "/equipe/importar/autoridades", "label": "import-authority-review", "icon": "mod-import", "tone": "catalog" },
-    { "screen": "/equipe/importar/leitores", "label": "import-patron-review", "icon": "mod-import", "tone": "patrons" },
-    { "screen": "/equipe/leitores/planilha", "label": "tool-patron-sheet", "icon": "mod-import", "tone": "patrons" },
-    { "screen": "/equipe/acervo/importar", "label": "tool-import", "icon": "mod-import", "tone": "catalog" },
-    { "screen": "/equipe/acervo/inventario", "label": "tool-inventory", "icon": "mod-tools", "tone": "catalog" },
-    { "screen": "/equipe/acervo/exemplares/lote", "label": "tool-item-batches", "icon": "mod-tools", "tone": "catalog" },
-    { "screen": "/equipe/listas", "label": "tool-library-lists", "icon": "mod-tools", "tone": "catalog" },
-    { "screen": "/equipe/etiquetas", "label": "tool-labels-cards", "icon": "mod-tools", "tone": "catalog" },
-    { "screen": "/equipe/acervo/autoridades/duplicadas", "label": "tool-authority-duplicates", "icon": "mod-tools", "tone": "catalog" },
-    { "screen": "/equipe/acervo/autoridades/sem-uso", "label": "tool-authority-unused", "icon": "mod-tools", "tone": "catalog" },
-    { "screen": "/equipe/acervo/autoridades/ligar", "label": "tool-authority-linking", "icon": "mod-tools", "tone": "catalog" },
-    { "screen": "/equipe/circulacao/separar", "label": "tool-holds-to-pull", "icon": "mod-holds", "tone": "circulation" },
-    { "screen": "/equipe/circulacao/aguardando", "label": "tool-holds-waiting", "icon": "mod-holds", "tone": "circulation" },
-    { "screen": "/equipe/circulacao/avisos", "label": "tool-printed-notices", "icon": "mod-notices", "tone": "circulation" },
-    { "screen": "/equipe/admin/cadastros", "label": "tool-registries", "icon": "mod-registries", "tone": "admin" },
-    { "screen": "/equipe/admin/regras", "label": "tool-rules", "icon": "mod-admin", "tone": "admin" },
-    { "screen": "/equipe/admin/troca-koha", "label": "tool-koha-switch", "icon": "mod-import", "tone": "admin" },
-    { "screen": "/equipe/admin/avisos", "label": "tool-notices", "icon": "mod-bell", "tone": "admin" },
-    { "screen": "/equipe/admin/calendario", "label": "tool-calendar", "icon": "mod-calendar", "tone": "admin" },
-    { "screen": "/equipe/admin/aparencia", "label": "tool-appearance", "icon": "mod-appearance", "tone": "admin" },
-    { "screen": "/equipe/admin/ia", "label": "ai-settings-title", "icon": "tool-ai", "tone": "admin" },
-    { "screen": "/equipe/admin/catalogo", "label": "tool-catalog-settings", "icon": "mod-admin", "tone": "admin" },
-    { "screen": "/equipe/admin/escolhas", "label": "choices-title", "icon": "mod-admin", "tone": "admin" },
-    { "screen": "/equipe/conteudo", "label": "tool-contents", "icon": "mod-news", "tone": "admin" },
-    { "screen": "/equipe/periodicos/assinaturas", "label": "tool-subscriptions", "icon": "mod-serials", "tone": "circulation" },
-    { "screen": "/equipe/periodicos/frequencias", "label": "tool-serial-frequencies", "icon": "mod-serials", "tone": "circulation" },
-    { "screen": "/equipe/periodicos/padroes", "label": "tool-serial-patterns", "icon": "mod-serials", "tone": "circulation" },
-    { "screen": "/equipe/periodicos/reclamacoes", "label": "tool-serial-claims", "icon": "mod-serials", "tone": "circulation" },
-    { "screen": "/equipe/periodicos/vencimentos", "label": "tool-serial-expiry", "icon": "mod-serials", "tone": "circulation" },
-    { "screen": "/equipe/aquisicao/sugestoes", "label": "tool-suggestions", "icon": "mod-acquisitions", "tone": "circulation" },
-    { "screen": "/equipe/aquisicao/motivos", "label": "tool-suggestion-reasons", "icon": "mod-acquisitions", "tone": "circulation" },
-    { "screen": "/equipe/aquisicao/moedas", "label": "tool-currencies", "icon": "mod-acquisitions", "tone": "circulation" },
-    { "screen": "/equipe/aquisicao/fornecedores", "label": "tool-vendors", "icon": "mod-acquisitions", "tone": "circulation" },
-    { "screen": "/equipe/aquisicao/cestas", "label": "tool-baskets", "icon": "mod-acquisitions", "tone": "circulation" },
-    { "screen": "/equipe/aquisicao/notas-fiscais", "label": "tool-invoices", "icon": "mod-acquisitions", "tone": "circulation" },
-    { "screen": "/equipe/aquisicao/pedidos-atrasados", "label": "tool-late-orders", "icon": "mod-acquisitions", "tone": "circulation" },
-    { "screen": "/equipe/aquisicao/orcamentos", "label": "tool-budgets", "icon": "mod-acquisitions", "tone": "circulation" },
-    { "screen": "/equipe/admin/perfis", "label": "tool-staff-profiles", "icon": "mod-admin", "tone": "admin" }
+    { "screen": "/equipe/periodicos/assinaturas/nova", "label": "bar-new-subscription", "icon": "mod-serials", "tone": "catalog" }
   ]
 }

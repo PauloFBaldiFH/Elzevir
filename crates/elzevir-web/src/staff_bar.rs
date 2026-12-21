@@ -18,9 +18,7 @@ use elzevir_web_templates::{BarKey, BarLink, BarScope, BarSearch, I18n, ScopeKin
 
 use crate::catalog::CatalogParams;
 use crate::facets;
-use crate::generated::staff_screens::{
-    KEYS, MODULES, NEW_ENTRIES, SCOPES, SCREEN_KEYS, SCREENS, TOOLS,
-};
+use crate::generated::staff_screens::{KEYS, MODULES, NEW_ENTRIES, SCOPES, SCREEN_KEYS, SCREENS};
 use crate::screens::{LinkEntry, ScopeEntry, Screen};
 use crate::session::ActiveSession;
 use crate::staff::current_session;
@@ -130,7 +128,7 @@ fn links(entries: &[LinkEntry], state: &AppState, session: &ActiveSession) -> Ve
         .collect()
 }
 
-/// The modules of the staff home for this operator (§22 item 11).
+/// The hubs of the staff home for this operator (§22 items 11 and 18).
 pub(crate) fn home_modules(state: &AppState, session: &ActiveSession) -> Vec<BarLink> {
     links(&MODULES, state, session)
 }
@@ -288,7 +286,6 @@ fn header_of<'a>(
         scopes,
         new_entries: links(&NEW_ENTRIES, state, session),
         modules: links(&MODULES, state, session),
-        tools: links(&TOOLS, state, session),
         search: if chosen == Some(CATALOG_SCOPE) || chosen == Some(REPOSITORY_SCOPE) {
             catalog_search(pairs, &state.inner.i18n)
         } else {
@@ -569,19 +566,12 @@ mod tests {
             )
             .unwrap();
         }
-        for (list, entries) in [
-            ("new", &NEW_ENTRIES[..]),
-            ("module", &MODULES[..]),
-            ("tool", &TOOLS[..]),
-        ] {
+        for (list, entries) in [("new", &NEW_ENTRIES[..]), ("module", &MODULES[..])] {
             for entry in entries {
                 writeln!(
                     out,
                     "{list} {} {} {} {}",
-                    entry.label_key,
-                    entry.icon,
-                    entry.tone,
-                    entry.href.unwrap_or("(none)")
+                    entry.label_key, entry.icon, entry.tone, entry.href
                 )
                 .unwrap();
             }

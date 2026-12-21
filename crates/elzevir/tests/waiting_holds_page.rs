@@ -404,7 +404,7 @@ fn the_home_count_opens_the_list_of_holds_waiting_for_pickup() {
     let res = sign_in(address, "res");
     let path = "/equipe/circulacao/aguardando";
 
-    // The home count links to the list, and the drawer has it.
+    // The home count links to the list, and the Circulation hub page has it.
     let home = request(address, "GET", "/equipe", &res, "");
     assert!(
         home.contains(&format!(
@@ -413,7 +413,7 @@ fn the_home_count_opens_the_list_of_holds_waiting_for_pickup() {
         "{home}"
     );
     assert!(home.contains("<a class=\"module-link\" href=\"/equipe/modulo/circulacao\">"));
-    assert!(request(address, "GET", "/equipe/barra", &res, "").contains(path));
+    assert!(request(address, "GET", "/equipe/modulo/circulacao", &res, "").contains(path));
     // The Circulation hub page has the same count under "Pending", opening the list, and
     // no patron (interface §22 items 14 and 19).
     let hub = request(address, "GET", "/equipe/modulo/circulacao", &res, "");
@@ -577,7 +577,7 @@ fn without_the_holds_permission_the_list_does_not_open() {
         "{home}"
     );
     assert!(!home.contains(&format!("href=\"{path}\"")), "{home}");
-    assert!(!request(address, "GET", "/equipe/barra", &cir, "").contains(path));
+    assert!(!request(address, "GET", "/equipe/modulo/circulacao", &cir, "").contains(path));
     // Nor does the hub page show the line: it follows the list's access, and with no other
     // work the section is absent, not empty (§22 item 19).
     let hub = request(address, "GET", "/equipe/modulo/circulacao", &cir, "");

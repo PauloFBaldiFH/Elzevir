@@ -444,7 +444,7 @@ mod tests {
             })
             .collect();
         let json = format!(
-            r#"{{ "screens": [{}], "scopes": [], "new": [], "modules": [], "tools": [] }}"#,
+            r#"{{ "screens": [{}], "scopes": [], "new": [] }}"#,
             screens.join(",")
         );
         screens::read(&serde_json::from_str(&json).unwrap()).unwrap()

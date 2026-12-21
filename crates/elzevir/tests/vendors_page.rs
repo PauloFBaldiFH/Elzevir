@@ -409,12 +409,12 @@ fn staff_without_the_permission_are_refused_and_unknown_vendors_are_404() {
         ),
         403,
     );
-    let drawer = request(address, "GET", "/equipe/barra", &cataloguer, "");
-    assert!(!body(&drawer).contains(LIST), "{drawer}");
+    let hub = request(address, "GET", "/equipe/modulo/aquisicoes", &cataloguer, "");
+    assert!(!body(&hub).contains(LIST), "{hub}");
 
     let serials = sign_in(address, "serials");
-    let drawer = request(address, "GET", "/equipe/barra", &serials, "");
-    assert!(body(&drawer).contains(LIST), "{drawer}");
+    let hub = request(address, "GET", "/equipe/modulo/aquisicoes", &serials, "");
+    assert!(body(&hub).contains(LIST), "{hub}");
     assert_status(
         &request(address, "GET", &format!("{LIST}/99"), &serials, ""),
         404,
