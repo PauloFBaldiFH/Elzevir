@@ -1781,8 +1781,8 @@
       "nota": "Decide in the cataloging spec (Phase 1)."
     },
     "MaxFine": {
-      "destino": "revisar",
-      "nota": "Decide in the patron spec (Phase 2)."
+      "destino": "escolha",
+      "nota": "`circulation.debt.overdue_fine_cap` of data/elzevir/policy-choices.json, set under Administration > Policy choices; the switch saves the value Koha had."
     },
     "maxItemsInSearchResults": {
       "destino": "revisar",
@@ -1805,8 +1805,8 @@
       "nota": "Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior."
     },
     "maxoutstanding": {
-      "destino": "revisar",
-      "nota": "Required parity: decide each preference individually in the circulation spec (Phase 3)."
+      "destino": "escolha",
+      "nota": "`circulation.debt.hold_debt_limit` of data/elzevir/policy-choices.json, set under Administration > Policy choices; the switch saves the value Koha had."
     },
     "maxRecordsForFacets": {
       "destino": "revisar",

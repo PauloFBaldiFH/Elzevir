@@ -1055,6 +1055,7 @@ const MIGRATIONS: &[&str] = &[
          FOREIGN KEY (report_id,revision) REFERENCES report_revisions(report_id,revision) ON DELETE CASCADE
      ) STRICT, WITHOUT ROWID;
      CREATE INDEX IF NOT EXISTS report_shares_received ON report_shares(recipient);",
+    include_str!("circulation_debt_settings.sql"),
 ];
 
 /// The migration that creates `match_keys`.

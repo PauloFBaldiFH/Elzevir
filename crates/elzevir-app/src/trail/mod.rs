@@ -279,6 +279,8 @@ pub enum What {
             crate::circulation_settings::ChoiceKey,
             Option<crate::circulation_settings::ChoiceValue>,
         )>,
+        /// The reason the change gave, if any (item 23).
+        reason: Option<String>,
     },
     /// An authority's heading was set: to `became`, from `was` when an earlier edit in
     /// the trail set it.
@@ -386,6 +388,7 @@ pub fn describe(entry: &TrailEntry, earlier: Option<&TrailEntry>) -> What {
         WriteCommand::CirculationSettings(change) => What::Chose {
             kind: entry.kind.clone(),
             choices: chosen(change),
+            reason: change.reason().map(str::to_owned),
         },
         _ => done(None),
     }

@@ -362,3 +362,117 @@ fn the_choices_page_refuses_bad_forms_and_staff_without_administration() {
     );
     drop(server);
 }
+
+const HOLD_LIMIT: &str = "circulation.debt.hold_debt_limit";
+
+/// A money choice: the amount or "No limit", a preview of the typed amount that saves
+/// nothing, the mandatory reason, the amount refusals that keep what was typed, the
+/// reason in the last change and in the History (policy-choices.md, item 23).
+#[test]
+fn a_money_choice_previews_the_amount_typed_and_needs_a_reason() {
+    let data = tempfile::tempdir().unwrap();
+    library(data.path());
+    let (server, address) = start(data.path());
+    let admin = sign_in(address, "admin");
+    let get = |path: &str| request(address, "GET", path, &admin, "");
+    let page = get(PAGE);
+    assert_says(
+        &page,
+        &[
+            "<h2>Debt and fines</h2>",
+            "Above what debt can a patron not place holds in the OPAC and the API?",
+            "In force: 5.00, Koha",
+            "What is the most a patron may owe in overdue fines at one time?",
+            "In force: No limit, Koha",
+            "Koha preference maxoutstanding",
+            "Koha preference MaxFine",
+            "Reason for the change",
+            "name=\"amount\"",
+            "value=\"preview\"",
+        ],
+    );
+    let token = csrf(&page);
+    let form = |action: &str, value: &str, amount: &str, reason: &str| {
+        post(
+            address,
+            &admin,
+            PAGE,
+            &[
+                ("csrf", &token),
+                ("row_version", "1"),
+                ("choice", HOLD_LIMIT),
+                ("action", action),
+                ("value", value),
+                ("amount", amount),
+                ("reason", reason),
+            ],
+        )
+    };
+
+    // A preview of the amount typed saves nothing and keeps what was typed.
+    let previewed = form("preview", "limit", "7,50", "board decision");
+    assert_status(&previewed, 200);
+    assert_says(
+        &previewed,
+        &[
+            "Patrons who owe more than the limit: 0 now, 0 with 7.50.",
+            "value=\"7,50\"",
+            ">board decision</textarea>",
+            "name=\"row_version\" value=\"1\"",
+        ],
+    );
+
+    // Refusals keep the amount and the reason typed.
+    let no_reason = form("save", "limit", "7,50", "  ");
+    assert_status(&no_reason, 422);
+    assert_says(&no_reason, &["say why in", "value=\"7,50\""]);
+    for amount in ["0", "abc", "-1"] {
+        let wrong = form("save", "limit", amount, "board decision");
+        assert_status(&wrong, 422);
+        assert_says(
+            &wrong,
+            &["the amount is above zero", ">board decision</textarea>"],
+        );
+    }
+
+    let saved = form("save", "limit", "7,50", "board decision");
+    assert_status(&saved, 303);
+    let page = get(PAGE);
+    assert_says(
+        &page,
+        &[
+            "In force: 7.50, saved by the library (version 2 of the choices).",
+            "to 7.50. Reason: board decision",
+            "name=\"undo\" value=\"reset:\"",
+        ],
+    );
+
+    // The undo of a money choice needs a reason too.
+    let undo = |reason: &str| {
+        post(
+            address,
+            &admin,
+            PAGE,
+            &[
+                ("csrf", &token),
+                ("row_version", "2"),
+                ("choice", HOLD_LIMIT),
+                ("undo", "reset:"),
+                ("reason", reason),
+            ],
+        )
+    };
+    assert_status(&undo(""), 422);
+    assert_status(&undo("trial over"), 303);
+    assert_says(&get(PAGE), &["In force: 5.00, Koha"]);
+
+    let history = get("/equipe/admin/escolhas/historico");
+    assert_says(
+        &history,
+        &[
+            "Choice saved: Above what debt can a patron not place holds in the OPAC and the API? 7.50 Reason: board decision",
+            "Reason: trial over",
+        ],
+    );
+    drop(server);
+}

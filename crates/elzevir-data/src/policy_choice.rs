@@ -50,6 +50,46 @@ pub enum ChoiceType {
         /// The value of a new Koha installation.
         koha_default: bool,
     },
+    /// An amount of money above which something stops, or no limit at all; Koha's amount
+    /// preferences, where empty and zero both mean no limit. Stored in cents: `0` is the
+    /// library's explicit "no limit", any other value the amount.
+    MoneyLimit {
+        /// The value of a new Koha installation, in cents; `None` is no limit.
+        koha_default_cents: Option<i64>,
+    },
+}
+
+/// Reads a Koha amount preference as Perl compares it with a debt: empty, zero and any
+/// value that is not a number mean no limit (`None`); a number is read to the cent, a
+/// third decimal rounded half up. `Err` for a value a library would not mean as an amount,
+/// such as a negative one or text, which the switch from Koha reports as not brought.
+///
+/// # Errors
+/// The text, when it is not an amount.
+pub fn koha_amount(text: &str) -> Result<Option<i64>, &str> {
+    let trimmed = text.trim();
+    if trimmed.is_empty() {
+        return Ok(None);
+    }
+    let (whole, fraction) = trimmed.split_once('.').unwrap_or((trimmed, ""));
+    let digits = |part: &str| part.chars().all(|c| c.is_ascii_digit());
+    if whole.len() > 12
+        || !digits(whole)
+        || !digits(fraction)
+        || (whole.is_empty() && fraction.is_empty())
+    {
+        return Err(text);
+    }
+    let units: i64 = if whole.is_empty() {
+        0
+    } else {
+        whole.parse().map_err(|_| text)?
+    };
+    let mut tenths = fraction.bytes().map(|b| i64::from(b - b'0'));
+    let cents = tenths.next().unwrap_or(0) * 10 + tenths.next().unwrap_or(0);
+    let round_up = i64::from(tenths.next().unwrap_or(0) >= 5);
+    let total = units * 100 + cents + round_up;
+    Ok((total != 0).then_some(total))
 }
 
 /// When a saved value takes effect, for the screen to say.
@@ -169,6 +209,12 @@ mod tests {
                         "{}",
                         choice.key()
                     ),
+                    ChoiceType::MoneyLimit { koha_default_cents } => assert_eq!(
+                        koha_amount(preference.default),
+                        Ok(koha_default_cents),
+                        "{}",
+                        choice.key()
+                    ),
                 }
             }
         }
@@ -199,6 +245,23 @@ mod tests {
         for choice in ChoiceKey::ALL {
             assert!(choice.info().exceptions.is_empty(), "{}", choice.key());
         }
+    }
+
+    /// Koha compares these preferences as Perl numbers: empty and zero are no limit.
+    #[test]
+    fn koha_amounts_read_as_perl_compares_them() {
+        assert_eq!(koha_amount(""), Ok(None));
+        assert_eq!(koha_amount("0"), Ok(None));
+        assert_eq!(koha_amount("0.00"), Ok(None));
+        assert_eq!(koha_amount("5"), Ok(Some(500)));
+        assert_eq!(koha_amount(" 100 "), Ok(Some(10_000)));
+        assert_eq!(koha_amount("2.5"), Ok(Some(250)));
+        assert_eq!(koha_amount(".75"), Ok(Some(75)));
+        assert_eq!(koha_amount("0.005"), Ok(Some(1)));
+        assert_eq!(koha_amount("-1"), Err("-1"));
+        assert_eq!(koha_amount("5,00"), Err("5,00"));
+        assert_eq!(koha_amount("."), Err("."));
+        assert_eq!(koha_amount("1234567890123"), Err("1234567890123"));
     }
 
     #[test]

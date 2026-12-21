@@ -19,19 +19,31 @@
   <input type="hidden" name="choice" value="{{ choice.key }}">
   <fieldset aria-describedby="{{ choice.anchor }}-source {{ choice.anchor }}-applies">
     <legend>{{ choice.question }}</legend>
-    <label><input type="radio" name="value" value="yes"{% if choice.yes %} checked{% endif %}> {{ t.get("choice-yes") }}</label>
-    <label><input type="radio" name="value" value="no"{% if !choice.yes %} checked{% endif %}> {{ t.get("choice-no") }}</label>
+    {% if choice.money %}
+    <label><input type="radio" name="value" value="no_limit"{% if choice.picked == "no_limit" %} checked{% endif %}> {{ t.get("choice-no-limit") }}</label>
+    <label><input type="radio" name="value" value="limit"{% if choice.picked == "limit" %} checked{% endif %}> {{ t.get("choice-limit-of") }}</label>
+    <input type="text" name="amount" inputmode="decimal" maxlength="16" size="10" value="{{ choice.amount }}" aria-label="{{ t.get("choice-limit-of") }}">
+    {% else %}
+    <label><input type="radio" name="value" value="yes"{% if choice.picked == "yes" %} checked{% endif %}> {{ t.get("choice-yes") }}</label>
+    <label><input type="radio" name="value" value="no"{% if choice.picked == "no" %} checked{% endif %}> {{ t.get("choice-no") }}</label>
+    {% endif %}
   </fieldset>
+  {% if choice.needs_reason %}
+  <label for="{{ choice.anchor }}-reason">{{ t.get("choice-reason") }}</label>
+  <textarea id="{{ choice.anchor }}-reason" name="reason" maxlength="500" rows="2" aria-describedby="{{ choice.anchor }}-reason-hint">{{ choice.reason }}</textarea>
+  <p class="form-hint" id="{{ choice.anchor }}-reason-hint">{{ t.get("choice-reason-hint") }}</p>
+  {% endif %}
   <p class="form-hint" id="{{ choice.anchor }}-source">{{ choice.source }}</p>
   <p class="form-hint" id="{{ choice.anchor }}-applies">{{ choice.applies }}</p>
   <p class="form-hint">{{ choice.origin }}</p>
   {% if let Some(text) = choice.preview %}<p class="policy-choice-preview" role="note">{{ text }}</p>{% endif %}
   <div class="form-actions">
+    {% if choice.money %}<button type="submit" name="action" value="preview">{{ t.get("choices-preview") }}</button>{% endif %}
     <button type="submit" name="action" value="save">{{ t.get("choices-save") }}</button>
     {% if choice.saved %}<button type="submit" name="action" value="reset">{{ t.get("choices-reset") }}</button>{% endif %}
   </div>
   {% if let Some(text) = choice.last %}<p class="policy-choice-last">{{ text }}
-  {% if let Some((action, value)) = choice.undo %}<button type="submit" name="undo" value="{{ action }}:{{ value }}">{{ t.get("choices-undo") }}</button>{% endif %}</p>{% endif %}
+  {% if let Some(undo) = choice.undo %}<button type="submit" name="undo" value="{{ undo }}">{{ t.get("choices-undo") }}</button>{% endif %}</p>{% endif %}
 </form>
 {% endfor %}
 </section>

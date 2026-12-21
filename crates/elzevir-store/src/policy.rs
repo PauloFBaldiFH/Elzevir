@@ -7,7 +7,8 @@
 
 use elzevir_app::circulation_rules::CirculationDeskError;
 use elzevir_app::policy::CirculationPolicies;
-use elzevir_domain::policy::{CirculationFile, CirculationPolicy, CirculationRow};
+use elzevir_domain::catalog::Money;
+use elzevir_domain::policy::{CirculationFile, CirculationPolicy, CirculationRow, MoneyLimit};
 use rusqlite::{Connection, OptionalExtension};
 
 use crate::ElzevirStore;
@@ -29,17 +30,38 @@ pub(crate) fn circulation_policy(
 pub(crate) fn circulation_row(connection: &Connection) -> rusqlite::Result<CirculationRow> {
     Ok(connection
         .query_row(
-            "SELECT return_before_expiry, row_version FROM circulation_settings WHERE id = 1",
+            "SELECT return_before_expiry, hold_debt_limit, overdue_fine_cap, row_version
+               FROM circulation_settings WHERE id = 1",
             [],
             |row| {
                 Ok(CirculationRow {
                     return_before_expiry: row.get::<_, Option<i64>>(0)?.map(|saved| saved != 0),
-                    row_version: row.get(1)?,
+                    hold_debt_limit: row.get::<_, Option<i64>>(1)?.map(money_limit),
+                    overdue_fine_cap: row.get::<_, Option<i64>>(2)?.map(money_limit),
+                    row_version: row.get(3)?,
                 })
             },
         )
         .optional()?
         .unwrap_or(CirculationRow::EMPTY))
+}
+
+/// A money choice's column: `0` is the library's "no limit", any other value the amount
+/// in cents (the column's `CHECK` keeps it from being negative).
+pub(crate) const fn money_limit(cents: i64) -> MoneyLimit {
+    if cents > 0 {
+        MoneyLimit::Above(Money(cents))
+    } else {
+        MoneyLimit::NoLimit
+    }
+}
+
+/// The column of a money choice: `0` for no limit, else the amount in cents.
+pub(crate) const fn money_column(limit: MoneyLimit) -> i64 {
+    match limit {
+        MoneyLimit::NoLimit => 0,
+        MoneyLimit::Above(Money(cents)) => cents,
+    }
 }
 
 impl CirculationPolicies for ElzevirStore {

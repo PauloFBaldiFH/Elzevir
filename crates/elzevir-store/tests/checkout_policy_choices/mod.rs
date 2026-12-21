@@ -15,6 +15,8 @@ use elzevir_domain::policy::Source;
 
 use super::*;
 
+mod debt;
+
 const RETURN_BEFORE_EXPIRY: Choice = Choice(ChoiceKey::ReturnBeforeExpiry);
 
 fn change(
@@ -31,6 +33,7 @@ fn save(library: &Library, on: bool, row_version: i64) -> Result<(), Circulation
             choice: RETURN_BEFORE_EXPIRY,
             value: ChoiceValue::Boolean(on),
             row_version,
+            reason: None,
         },
     ) {
         Ok(WriteOutput::CirculationSettings) => Ok(()),
@@ -150,6 +153,7 @@ fn a_save_on_an_old_version_is_refused_and_a_reset_brings_the_default_back() {
         CirculationSettingsCommand::Reset {
             choice: RETURN_BEFORE_EXPIRY,
             row_version: 2,
+            reason: None,
         },
     );
     assert!(
