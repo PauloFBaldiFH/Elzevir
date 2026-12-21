@@ -406,3 +406,48 @@ fn studio_runs_are_private_and_only_verified_revisions_are_attributed() {
     assert_eq!(latest.matches("data-studio-run").count(), 20);
     assert!(!latest.contains("#1 · Revision 1"));
 }
+
+#[test]
+fn studio_run_links_keep_the_exact_revision_and_follow_live_permissions() {
+    let data = sharing_accounts();
+    let db = rusqlite::Connection::open(data.path().join("elzevir.db")).unwrap();
+    db.execute(
+        "INSERT INTO staff_permissions SELECT id,'report_sql' FROM staff_accounts WHERE login='sender'",
+        [],
+    ).unwrap();
+    let (_server, addr) = start(data.path());
+    let path = "/equipe/relatorios/estudio";
+    let sender = sign_in(addr, "sender");
+    let recipient = sign_in(addr, "recipient");
+    let get = |url: &str| request(addr, "GET", url, &sender, "");
+    let page = get(path);
+    let token = csrf(&page);
+    let post = |args: &str| {
+        request(
+            addr,
+            "POST",
+            path,
+            &format!("{sender}Content-Type: application/x-www-form-urlencoded\r\n"),
+            &format!("csrf={token}&name=Test&{args}"),
+        )
+    };
+    let sql = "mode=sql&sql=SELECT+item_id+FROM+inventory_v1+ORDER+BY+item_id";
+    assert_status(&post(&format!("format=save&{sql}")), 303);
+    assert_status(&post(&format!("format=html&id=1&revision=1&{sql}")), 200);
+    assert_status(&post("format=save&id=1&revision=1"), 303);
+    let link = "/equipe/relatorios/estudio/1/historico?revision=1";
+    assert!(get(path).contains(&format!("href=\"{link}\"")));
+    let old = get(link);
+    assert_status(&old, 200);
+    assert!(old.contains("SELECT item_id FROM inventory_v1"));
+    assert_status(&request(addr, "GET", link, &recipient, ""), 404);
+    assert_eq!(get(path).matches("data-studio-run").count(), 1);
+    db.execute(
+        "DELETE FROM staff_permissions WHERE permission='report_sql' AND staff_id=(SELECT id FROM staff_accounts WHERE login='sender')",
+        [],
+    ).unwrap();
+    let revoked = get(path);
+    assert!(revoked.contains("#1 · Revision 1"));
+    assert!(!revoked.contains(link));
+    assert_status(&get(link), 404);
+}
