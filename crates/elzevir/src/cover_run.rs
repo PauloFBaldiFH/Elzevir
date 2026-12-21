@@ -9,7 +9,8 @@ use std::time::{Duration, Instant};
 use elzevir_app::commands::{WriteCommand, WriteOutput};
 use elzevir_app::cover_lookup::search::{SearchCandidates, Searched, search};
 use elzevir_app::cover_lookup::{
-    Answer, CoverCandidates, Fetch, LOOKUP_BATCH, OutsideSource, REQUESTS_PER_RUN, RunStop, look_up,
+    Answer, CoverCandidates, Fetch, LOOKUP_BATCH, OutsideSource, REQUESTS_PER_RUN, RunStop,
+    StoppedSources, look_up,
 };
 use elzevir_app::covers::{CoverCommand, CoverOutput};
 use elzevir_domain::catalog::InstanceId;
@@ -108,36 +109,86 @@ pub(crate) fn user_agent(contact: Option<&str>) -> String {
 }
 
 /// What one run did.
+#[derive(Default)]
 struct Ran {
     looked: usize,
     kept: usize,
-    stop: Option<RunStop>,
+    /// The sources that failed, and whether the requests were used (item 23).
+    stopped: StoppedSources,
+    /// Whether the catalog could not be read or written, which ends the run.
+    storage_failed: bool,
 }
 
-/// One run: the lookups by ISBN, then, when Open Library or the Internet Archive is on
-/// and the run has not stopped, the searches without an ISBN (items 20 to 34).
-fn run_once(store: &ElzevirStore, network: &mut Network, sources: &[OutsideSource]) -> Ran {
-    let mut ran = Ran {
-        looked: 0,
-        kept: 0,
-        stop: None,
-    };
-    look_ups(store, network, sources, &mut ran);
-    let searching = [OutsideSource::OpenLibrary, OutsideSource::InternetArchive];
-    if ran.stop.is_none() && sources.iter().any(|source| searching.contains(source)) {
-        searches(store, network, sources, &mut ran);
+impl Ran {
+    /// Whether nothing more can be asked of any of `sources`.
+    fn over(&self, sources: &[OutsideSource]) -> bool {
+        self.storage_failed || !sources.iter().any(|source| self.stopped.asks(*source))
     }
+
+    /// How the run ended, for the log.
+    fn outcome(&self, sources: &[OutsideSource]) -> &'static str {
+        if self.storage_failed {
+            "storage"
+        } else if self.stopped.spent() {
+            "spent"
+        } else if self.stopped.reasons().next().is_none() {
+            "done"
+        } else if self.over(sources) {
+            "stopped"
+        } else {
+            "partial"
+        }
+    }
+
+    /// The sources that failed and why, as `amazon:refused google:unreachable`.
+    fn failures(&self) -> String {
+        let failures: Vec<String> = self
+            .stopped
+            .reasons()
+            .map(|(source, stop)| format!("{}:{}", source.as_str(), stop_name(stop)))
+            .collect();
+        failures.join(" ")
+    }
+}
+
+/// One run: the lookups by ISBN, then, while Open Library or the Internet Archive is on
+/// and still answers, the searches without an ISBN (items 20 to 34).
+fn run_once(store: &ElzevirStore, network: &mut dyn Fetch, sources: &[OutsideSource]) -> Ran {
+    let mut ran = Ran::default();
+    // The Archive takes no ISBN (item 32), so alone it has nothing to look up.
+    let by_isbn: Vec<OutsideSource> = sources
+        .iter()
+        .copied()
+        .filter(|source| *source != OutsideSource::InternetArchive)
+        .collect();
+    let searched: Vec<OutsideSource> = sources
+        .iter()
+        .copied()
+        .filter(|source| {
+            matches!(
+                source,
+                OutsideSource::OpenLibrary | OutsideSource::InternetArchive
+            )
+        })
+        .collect();
+    look_ups(store, network, &by_isbn, &mut ran);
+    searches(store, network, &searched, &mut ran);
     ran
 }
 
-/// The due Instances in Instance order, 50 at a time, until the catalog ends or the run
-/// stops (items 20 to 27), asking `sources` in their order.
-fn look_ups(store: &ElzevirStore, network: &mut Network, sources: &[OutsideSource], ran: &mut Ran) {
+/// The due Instances in Instance order, 50 at a time, until the catalog ends or no source
+/// can be asked (items 20 to 27), asking `sources` in their order.
+fn look_ups(
+    store: &ElzevirStore,
+    network: &mut dyn Fetch,
+    sources: &[OutsideSource],
+    ran: &mut Ran,
+) {
     let mut after: Option<InstanceId> = None;
     let mut batch: Vec<(InstanceId, String)> = Vec::with_capacity(LOOKUP_BATCH);
-    loop {
+    while !ran.over(sources) {
         let Ok(page) = store.candidates(after, PAGE) else {
-            ran.stop = Some(RunStop::Unreadable);
+            ran.storage_failed = true;
             return;
         };
         let last_page = page.len() < PAGE;
@@ -148,17 +199,19 @@ fn look_ups(store: &ElzevirStore, network: &mut Network, sources: &[OutsideSourc
                 .filter_map(|candidate| Some((candidate.instance, candidate.due(now)?))),
         );
         while batch.len() >= LOOKUP_BATCH || (last_page && !batch.is_empty()) {
+            if ran.over(sources) {
+                return;
+            }
             let take = batch.len().min(LOOKUP_BATCH);
             let chunk: Vec<_> = batch.drain(..take).collect();
-            match look(store, network, sources, &chunk) {
-                Ok(kept) => {
-                    ran.looked += chunk.len();
-                    ran.kept += kept;
-                }
-                Err(stop) => {
-                    ran.stop = Some(stop);
-                    return;
-                }
+            let results = look_up(network, sources, &mut ran.stopped, &chunk);
+            let looked = results.len();
+            let command = CoverCommand::Looked {
+                results,
+                at: jiff::Timestamp::now(),
+            };
+            if looked > 0 && !keep(store, command, looked, ran) {
+                return;
             }
         }
         if last_page {
@@ -168,45 +221,50 @@ fn look_ups(store: &ElzevirStore, network: &mut Network, sources: &[OutsideSourc
 }
 
 /// The due Instances without an ISBN in Instance order, each searched in `sources`, kept
-/// 50 at a time, until the catalog ends or the run stops (items 30 to 34).
-fn searches(store: &ElzevirStore, network: &mut Network, sources: &[OutsideSource], ran: &mut Ran) {
+/// 50 at a time, until the catalog ends or no source can be asked (items 30 to 34).
+fn searches(
+    store: &ElzevirStore,
+    network: &mut dyn Fetch,
+    sources: &[OutsideSource],
+    ran: &mut Ran,
+) {
     let mut after: Option<InstanceId> = None;
     let mut results: Vec<Searched> = Vec::with_capacity(LOOKUP_BATCH);
-    loop {
+    while !ran.over(sources) {
         let Ok(page) = store.search_candidates(after, PAGE) else {
-            ran.stop = Some(RunStop::Unreadable);
+            ran.storage_failed = true;
             return;
         };
         let last_page = page.len() < PAGE;
         after = page.last().map(|candidate| candidate.instance).or(after);
         let now = jiff::Timestamp::now();
         for candidate in &page {
+            if ran.over(sources) {
+                break;
+            }
             let Some(key) = candidate.due(now) else {
                 continue;
             };
-            match search(network, sources, &key) {
-                Ok(found) => results.push(Searched {
+            if let Some(outcome) = search(network, sources, &mut ran.stopped, &key) {
+                results.push(Searched {
                     instance: candidate.instance,
                     fingerprint: key.fingerprint(),
-                    found,
-                }),
-                Err(stop) => {
-                    ran.stop = Some(stop);
-                    return;
-                }
+                    found: outcome.found,
+                    partial: outcome.partial,
+                });
             }
             if results.len() >= LOOKUP_BATCH && !keep_searches(store, &mut results, ran) {
                 return;
             }
         }
         if last_page {
-            keep_searches(store, &mut results, ran);
-            return;
+            break;
         }
     }
+    keep_searches(store, &mut results, ran);
 }
 
-/// Keeps `results` and empties it; `false` when they could not be kept, which stops the
+/// Keeps `results` and empties it; `false` when they could not be kept, which ends the
 /// run.
 fn keep_searches(store: &ElzevirStore, results: &mut Vec<Searched>, ran: &mut Ran) -> bool {
     if results.is_empty() {
@@ -217,6 +275,12 @@ fn keep_searches(store: &ElzevirStore, results: &mut Vec<Searched>, ran: &mut Ra
         results: std::mem::take(results),
         at: jiff::Timestamp::now(),
     };
+    keep(store, command, looked, ran)
+}
+
+/// Runs `command`, which keeps what was found for `looked` Instances, and counts them;
+/// `false` when it could not be kept, which ends the run.
+fn keep(store: &ElzevirStore, command: CoverCommand, looked: usize, ran: &mut Ran) -> bool {
     if let Ok(Ok(WriteOutput::Cover(CoverOutput::Looked { kept }))) = store
         .submit(WriteCommand::Cover(command))
         .map(elzevir_store::Pending::wait)
@@ -225,39 +289,17 @@ fn keep_searches(store: &ElzevirStore, results: &mut Vec<Searched>, ran: &mut Ra
         ran.kept += kept;
         true
     } else {
-        ran.stop = Some(RunStop::Unreadable);
+        ran.storage_failed = true;
         false
     }
 }
 
-/// Looks one batch up and keeps what it found; the number of covers kept.
-fn look(
-    store: &ElzevirStore,
-    network: &mut Network,
-    sources: &[OutsideSource],
-    batch: &[(InstanceId, String)],
-) -> Result<usize, RunStop> {
-    let results = look_up(network, sources, batch)?;
-    let command = CoverCommand::Looked {
-        results,
-        at: jiff::Timestamp::now(),
-    };
-    match store
-        .submit(WriteCommand::Cover(command))
-        .map(elzevir_store::Pending::wait)
-    {
-        Ok(Ok(WriteOutput::Cover(CoverOutput::Looked { kept }))) => Ok(kept),
-        _ => Err(RunStop::Unreadable),
-    }
-}
-
-const fn stop_name(stop: Option<RunStop>) -> &'static str {
+const fn stop_name(stop: RunStop) -> &'static str {
     match stop {
-        None => "done",
-        Some(RunStop::Spent) => "spent",
-        Some(RunStop::Refused) => "refused",
-        Some(RunStop::Unreachable) => "unreachable",
-        Some(RunStop::Unreadable) => "unreadable",
+        RunStop::Spent => "spent",
+        RunStop::Refused => "refused",
+        RunStop::Unreachable => "unreachable",
+        RunStop::Unreadable => "unreadable",
     }
 }
 
@@ -272,7 +314,7 @@ pub(crate) async fn run(
         return;
     }
     let Ok(agent) = crate::http_client::secure_agent(5, TIMEOUT) else {
-        crate::logging::covers_looked(&instance, 0, 0, "unreachable");
+        crate::logging::covers_looked(&instance, 0, 0, "stopped", "");
         return;
     };
     let user_agent = user_agent(settings.contact.as_deref());
@@ -290,14 +332,19 @@ pub(crate) async fn run(
         let store = Arc::clone(&store);
         let mut network = Network::for_run(agent.clone(), user_agent.clone());
         let sources = settings.sources.clone();
-        let ran =
-            tokio::task::spawn_blocking(move || run_once(&store, &mut network, &sources)).await;
-        if let Ok(ran) = ran {
+        let ran = tokio::task::spawn_blocking(move || {
+            let ran = run_once(&store, &mut network, &sources);
+            let outcome = ran.outcome(&sources);
+            (ran, outcome)
+        })
+        .await;
+        if let Ok((ran, outcome)) = ran {
             crate::logging::covers_looked(
                 &instance,
                 u64::try_from(ran.looked).unwrap_or(u64::MAX),
                 u64::try_from(ran.kept).unwrap_or(u64::MAX),
-                stop_name(ran.stop),
+                outcome,
+                &ran.failures(),
             );
         }
     }

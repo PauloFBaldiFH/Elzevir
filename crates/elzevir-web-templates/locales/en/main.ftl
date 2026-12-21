@@ -6128,6 +6128,7 @@ appearance-carousel-titles = { $count ->
     [one] The carousel shows 1 title now.
    *[other] The carousel shows { $count } titles now.
 }
+appearance-carousel-covers = Covers in the catalog now: Open Library { $open_library }, Google Books { $google }, Amazon { $amazon }, Internet Archive { $internet_archive }, sent by the library { $local }. Without a cover: { $without }. The server looks for the missing ones every hour while it is on.
 appearance-carousel-too-few = With fewer than 4 titles, the home shows the text strip of new titles in place of the carousel.
 appearance-carousel-list-gone = The chosen list is no longer published, so the carousel shows new titles.
 appearance-carousel-error-list = Choose a published library list or the new titles.

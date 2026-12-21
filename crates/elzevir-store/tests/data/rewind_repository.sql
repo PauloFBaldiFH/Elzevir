@@ -1,3 +1,4 @@
+-- Undo migration 235 (data only: `appearance` is dropped below).
 -- Undo migration 232 (the split of the circulation and fines permissions): each broad
 -- permission goes back to whoever holds any of its parts.
 INSERT OR IGNORE INTO staff_permissions (staff_id, permission)

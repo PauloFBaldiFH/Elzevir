@@ -1869,6 +1869,13 @@ a.module-card:hover, a.module-card:focus-visible { transform: translateY(-2px); 
 .carousel-link { display: flex; flex-direction: column; gap: 8px; border-radius: 8px; color: var(--elzevir-color-text); text-decoration: none; }
 .carousel-link:focus-visible { outline: 3px solid var(--elzevir-tone-catalog); outline-offset: 3px; }
 .cover-stack.carousel-cover { width: 140px; height: 210px; font-size: 0.8rem; filter: drop-shadow(0 6px 10px rgba(15, 23, 42, 0.18)); }
+/* Every cover of a carousel has the same 2:3 shape (cover-carousel.md, item 6): the picture
+   fills it, cut a little at the sides or at the foot; one too wide or too tall for that, such
+   as a square book, stays whole over a blurred copy of itself, which the script adds. */
+.cover-stack.carousel-cover { overflow: hidden; border-radius: 6px; }
+.cover-stack.carousel-cover > .cover-picture { object-fit: cover; object-position: center; border-radius: 0; }
+.cover-stack.carousel-cover.is-framed > .cover-picture { object-fit: contain; }
+.cover-stack.carousel-cover > .cover-backdrop { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transform: scale(1.3); filter: blur(12px) brightness(0.75); }
 .carousel-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .carousel-title { display: -webkit-box; overflow: hidden; font-size: 13.5px; line-height: 1.25; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
 .carousel-meta, .carousel-date { color: var(--elzevir-color-muted); font-size: 11.5px; }

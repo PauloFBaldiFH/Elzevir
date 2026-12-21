@@ -484,6 +484,7 @@ fn an_outside_address_loads_from_its_source_until_the_library_removes_it() {
     .unwrap();
     let small = "https://images-na.ssl-images-amazon.com/images/P/8571647593.01.TZZZZZZZ.jpg";
     let medium = "https://images-na.ssl-images-amazon.com/images/P/8571647593.01.MZZZZZZZ.jpg";
+    let large = "https://images-na.ssl-images-amazon.com/images/P/8571647593.01.LZZZZZZZ.jpg";
     let results = searched(address, "atlas", "A fictional atlas");
     assert!(
         results.contains(&format!(
@@ -512,7 +513,7 @@ fn an_outside_address_loads_from_its_source_until_the_library_removes_it() {
     );
     assert!(policy.contains("default-src 'self';"), "{policy}");
     let record = get(address, "/record/2", "");
-    assert!(record.contains(&format!("src=\"{medium}\"")), "{record}");
+    assert!(record.contains(&format!("src=\"{large}\"")), "{record}");
     // Item 24: the staff page names the source and the address, and removes it.
     let page = get(address, "/equipe/acervo/instancia/2/capas", &running.cat);
     assert!(

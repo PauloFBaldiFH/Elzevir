@@ -13,6 +13,7 @@ use elzevir_app::carousel::{
     CarouselCount, CarouselModel, CarouselRead, CarouselSettings, CarouselSource, HomeCarousel,
     ReadSource,
 };
+use elzevir_app::covers::CoverTally;
 use elzevir_app::record_lists::{LibraryListLine, ListId};
 use elzevir_web_templates::{CarouselGroup, ContentChoice};
 use serde::Deserialize;
@@ -32,14 +33,18 @@ const fn model_key(model: CarouselModel) -> &'static str {
     }
 }
 
-/// The published library lists, and the carousel's titles as `carousel` would show them
-/// now; either is `None` when it cannot be read.
+/// The published library lists, the carousel's titles as `carousel` would show them now,
+/// and the covers of each source; each is `None` when it cannot be read.
 async fn read_now(
     state: &AppState,
     carousel: &HomeCarousel,
-) -> (Option<Vec<LibraryListLine>>, Option<CarouselRead>) {
+) -> (
+    Option<Vec<LibraryListLine>>,
+    Option<CarouselRead>,
+    Option<CoverTally>,
+) {
     let Some(lists) = state.library_lists.clone() else {
-        return (None, None);
+        return (None, None, None);
     };
     let worker = state.clone();
     let settings = carousel.settings;
@@ -55,16 +60,20 @@ async fn read_now(
             .carousel
             .read(settings, &*worker.inner.opac.index, &*lists)
             .ok();
-        (published, read)
+        let covers = worker
+            .covers
+            .as_ref()
+            .and_then(|covers| covers.tally().ok());
+        (published, read, covers)
     })
     .await
-    .unwrap_or((None, None))
+    .unwrap_or((None, None, None))
 }
 
 /// The group as the page shows it for `carousel` (item 14).
 pub(crate) async fn group(state: &AppState, carousel: &HomeCarousel) -> CarouselGroup {
     let t = &state.inner.i18n;
-    let (published, read) = read_now(state, carousel).await;
+    let (published, read, covers) = read_now(state, carousel).await;
     let chosen = match carousel.settings.source {
         CarouselSource::NewTitles => None,
         CarouselSource::List(list) => Some(list),
@@ -103,6 +112,19 @@ pub(crate) async fn group(state: &AppState, carousel: &HomeCarousel) -> Carousel
         titles: read.as_ref().map(|read| {
             let count = u64::try_from(read.titles.len()).unwrap_or(u64::MAX);
             t.get_numbers("appearance-carousel-titles", &[("count", count)])
+        }),
+        covers: covers.map(|covers| {
+            t.get_numbers(
+                "appearance-carousel-covers",
+                &[
+                    ("open_library", covers.open_library),
+                    ("google", covers.google),
+                    ("amazon", covers.amazon),
+                    ("internet_archive", covers.internet_archive),
+                    ("local", covers.local),
+                    ("without", covers.without),
+                ],
+            )
         }),
         warning,
     }

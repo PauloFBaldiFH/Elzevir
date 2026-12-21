@@ -6122,6 +6122,7 @@ appearance-carousel-titles = { $count ->
     [one] O carrossel mostra 1 título agora.
    *[other] O carrossel mostra { $count } títulos agora.
 }
+appearance-carousel-covers = Capas no catálogo agora: Open Library { $open_library }, Google Books { $google }, Amazon { $amazon }, Internet Archive { $internet_archive }, enviadas pela biblioteca { $local }. Sem capa: { $without }. O servidor procura as que faltam a cada hora enquanto está ligado.
 appearance-carousel-too-few = Com menos de 4 títulos, a página inicial mostra a faixa de novidades em texto no lugar do carrossel.
 appearance-carousel-list-gone = A lista escolhida não está mais publicada, então o carrossel mostra as novidades.
 appearance-carousel-error-list = Escolha uma lista publicada da biblioteca ou as novidades.

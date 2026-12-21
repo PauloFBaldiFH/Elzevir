@@ -49,7 +49,14 @@ function bindOneCarousel(root) {
   const enlarge = (item) => {
     const img = item?.querySelector("img[data-large]");
     if (!img) return;
-    img.src = img.dataset.large;
+    const large = new Image();
+    large.referrerPolicy = "no-referrer";
+    // The small picture stays until the larger one is here, and for good when the source
+    // has none: Amazon answers a blank picture of one pixel then.
+    large.addEventListener("load", () => {
+      if (large.naturalWidth >= Math.max(2, img.naturalWidth)) img.src = large.src;
+    });
+    large.src = img.dataset.large;
     img.removeAttribute("data-large");
   };
   // Coverflow: the middle cover, with the others turned at its sides; on phones only half
@@ -352,8 +359,32 @@ document.addEventListener("close", (event) => {
 // drawn after it comes back. Without this script the drawing stays under the picture.
 function coverLoaded(img) {
   "use strict";
+  // Amazon answers a blank picture of one pixel for a cover it no longer has.
+  if (img.naturalWidth <= 1) {
+    coverFailed(img);
+    return;
+  }
   const stack = img.closest(".cover-stack");
-  if (stack) stack.classList.add("is-loaded");
+  if (!stack) return;
+  stack.classList.add("is-loaded");
+  if (stack.classList.contains("carousel-cover")) frameCover(img, stack);
+}
+// A carousel cover fills its 2:3 box (cover-carousel.md, item 6). A picture that would lose
+// more than a fifth of itself is shown whole instead, over a blurred copy that fills the box.
+function frameCover(img, stack) {
+  "use strict";
+  const shape = (img.naturalWidth / img.naturalHeight) * 1.5;
+  const framed = Math.min(shape, 1 / shape) < 0.8;
+  stack.classList.toggle("is-framed", framed);
+  stack.querySelector(".cover-backdrop")?.remove();
+  if (!framed) return;
+  const backdrop = document.createElement("img");
+  backdrop.className = "cover-backdrop";
+  backdrop.alt = "";
+  backdrop.setAttribute("aria-hidden", "true");
+  backdrop.referrerPolicy = "no-referrer";
+  backdrop.src = img.currentSrc || img.src;
+  img.before(backdrop);
 }
 function coverFailed(img) {
   "use strict";
