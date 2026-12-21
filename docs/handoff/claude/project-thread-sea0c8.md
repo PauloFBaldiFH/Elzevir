@@ -10,17 +10,12 @@ the PR is open ready.
 
 ## Done
 
-- (nothing committed yet)
+- Spec (8773877e), index page + lookup port + screen + registry without placeholders, tests through the server, e2e step 7 in `operate-by-code.mjs`.
 
 ## Next
 
-1. Spec: `docs/specs/catalog/authorities.md` new section (items 33 on), interface §22
-   items 13 and 17.
-2. Index: `AuthorityIndex::page` (count + offset) in `elzevir-search/src/authorities.rs`.
-3. App: `authority_search::AuthorityLookup` port, implemented by `IndexedSuggestions`.
-4. Web: `/equipe/acervo/autoridades` screen, registry entry, scope gets the screen, drop
-   `ENDING_PLACEHOLDERS` / `ScopeEntry.target: Option` / `BarScope.ready`.
-5. Tests: index unit tests, integration test through the binary, snapshot update.
+1. Full checks (fmt, clippy, nextest, deny, xtask ci), e2e `operate-by-code.mjs` in Chromium.
+2. Delete this file, open the PR ready (body in the thread's notes).
 
 ## Decisions
 
