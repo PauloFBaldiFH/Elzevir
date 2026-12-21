@@ -10,8 +10,18 @@ pub(super) async fn verified(
     parent: &Path,
     output: &Path,
 ) -> Result<(), String> {
-    // Space queries can be unsupported even when writes succeed.
-    let available = || fs4::available_space(parent).ok();
+    #[cfg(unix)]
+    let opened = parent.metadata().map_err(|e| destination_error(&e))?;
+    #[cfg(windows)]
+    let resolved = parent.canonicalize().map_err(|e| destination_error(&e))?;
+    let available = || {
+        #[cfg(unix)]
+        check_directory(parent, &opened)?;
+        #[cfg(windows)]
+        check_resolved(parent, &resolved)?;
+        // Space queries can be unsupported even when writes succeed.
+        Ok(fs4::available_space(parent).ok())
+    };
     #[cfg(target_os = "linux")]
     if let Some((directory, mut file)) = anonymous(parent) {
         parts::download(op, digest, &mut file, available).await?;
@@ -22,10 +32,9 @@ pub(super) async fn verified(
     {
         // tempfile's Windows persistence calls use these native paths directly.
         // Keep the extended-length prefix for both sides of the final move.
-        let parent = parent.canonicalize().map_err(|e| destination_error(&e))?;
-        let mut file = transfer_file(&parent)?;
+        let mut file = transfer_file(&resolved)?;
         parts::download(op, digest, &mut file, available).await?;
-        publish_copy(file, digest, &parent, output).await
+        publish_copy(file, digest, &resolved, output).await
     }
 
     #[cfg(not(windows))]
@@ -37,6 +46,24 @@ pub(super) async fn verified(
         }
         persist(stage, parent, output, || Ok(()))
     }
+}
+
+#[cfg(unix)]
+fn check_directory(selected: &Path, opened: &std::fs::Metadata) -> Result<(), String> {
+    use std::os::unix::fs::MetadataExt as _;
+    let current = selected.metadata().map_err(|e| destination_error(&e))?;
+    if (current.dev(), current.ino()) != (opened.dev(), opened.ino()) {
+        return Err(super::FOLDER_MISSING.into());
+    }
+    Ok(())
+}
+
+#[cfg(any(windows, test))]
+fn check_resolved(selected: &Path, resolved: &Path) -> Result<(), String> {
+    if selected.canonicalize().map_err(|e| destination_error(&e))? != resolved {
+        return Err(super::FOLDER_MISSING.into());
+    }
+    Ok(())
 }
 
 // On Windows tempfile opens an exclusive handle with FILE_FLAG_DELETE_ON_CLOSE.
@@ -74,15 +101,7 @@ async fn publish_copy(
 
     // The selected path may be a junction. Use the original resolved folder
     // for both files, but refuse to report a copy through a redirected path.
-    let check_folder = || -> Result<(), String> {
-        let current = super::download_parent(output)
-            .canonicalize()
-            .map_err(|e| destination_error(&e))?;
-        if current != parent {
-            return Err(super::FOLDER_MISSING.into());
-        }
-        Ok(())
-    };
+    let check_folder = || check_resolved(super::download_parent(output), parent);
     check_folder()?;
     let target = parent.join(output.file_name().ok_or(FOLDER_UNWRITABLE)?);
     file.rewind().map_err(|e| destination_error(&e))?;
@@ -184,19 +203,10 @@ fn anonymous(parent: &Path) -> Option<(File, File)> {
 #[cfg(target_os = "linux")]
 fn publish(directory: &File, file: &File, output: &Path) -> Result<(), String> {
     use rustix::fs::{AtFlags, linkat};
-    use std::os::unix::fs::MetadataExt as _;
 
     // linkat follows the directory handle even after its pathname is replaced.
     let opened = directory.metadata().map_err(|e| destination_error(&e))?;
-    let still_selected = || -> Result<(), String> {
-        let current = super::download_parent(output)
-            .metadata()
-            .map_err(|e| destination_error(&e))?;
-        if (current.dev(), current.ino()) != (opened.dev(), opened.ino()) {
-            return Err(super::FOLDER_MISSING.into());
-        }
-        Ok(())
-    };
+    let still_selected = || check_directory(super::download_parent(output), &opened);
     file.sync_all().map_err(|e| destination_error(&e))?;
     still_selected()?;
     let name = output.file_name().ok_or(FOLDER_UNWRITABLE)?;
@@ -393,12 +403,12 @@ mod tests {
             (Some(required), super::super::MISSING),
             (None, super::super::MISSING),
         ] {
-            let result = parts::download(&op, &digest, &mut output, || available).await;
+            let result = parts::download(&op, &digest, &mut output, || Ok(available)).await;
             assert_eq!(result.unwrap_err(), expected);
             assert_eq!(output.metadata().unwrap().len(), 0);
         }
         op.write(&marker, (size + 1).to_string()).await.unwrap();
-        let invalid = parts::download(&op, &digest, &mut output, || Some(0)).await;
+        let invalid = parts::download(&op, &digest, &mut output, || Ok(Some(0))).await;
         assert_eq!(invalid.unwrap_err(), super::super::CORRUPT);
     }
 
@@ -426,7 +436,8 @@ mod tests {
         ] {
             let mut output = tempfile::tempfile().unwrap();
             let mut space = [Some(size + reserve), free].into_iter();
-            let result = parts::download(&op, &digest, &mut output, || space.next().unwrap()).await;
+            let result =
+                parts::download(&op, &digest, &mut output, || Ok(space.next().unwrap())).await;
             assert_eq!(result.unwrap_err(), expected);
             assert_eq!(output.metadata().unwrap().len(), PART);
         }

@@ -108,7 +108,7 @@ pub(super) async fn download(
     op: &Operator,
     digest: &str,
     output: &mut File,
-    available: impl FnOnce() -> Option<u64>,
+    mut available: impl FnMut() -> Result<Option<u64>, String>,
 ) -> Result<(), String> {
     let mut sum = Sha256::new();
     match read_object(op, digest, PART, &mut *output, &mut sum).await {
@@ -117,13 +117,14 @@ pub(super) async fn download(
         Err(error) => return Err(error),
     }
     let size = read_size(op, &format!("{digest}.parts-v1")).await?;
-    // The bounded marker gives us the length before any part is requested.
-    // Windows retains the verified transfer while writing the publication copy.
-    let required = if cfg!(windows) { size * 2 } else { size };
-    if available().is_some_and(|free| free < required) {
-        return Err(super::FOLDER_FULL.into());
-    }
+    // Windows keeps the transfer while writing a full publication copy.
+    // Bytes already staged are already reflected in the free-space reading.
+    let reserve = if cfg!(windows) { size } else { 0 };
     for index in 0..size.div_ceil(PART) {
+        let remaining = size - index * PART;
+        if available()?.is_some_and(|free| free < remaining + reserve) {
+            return Err(super::FOLDER_FULL.into());
+        }
         let key = format!("{digest}.v1.{index}");
         let length = part_size(size, index);
         if read_object(op, &key, length, &mut *output, &mut sum).await? != length {
