@@ -1298,6 +1298,16 @@ dl.card-summary .summary-chips .chip-qualifier { color: inherit; opacity: 0.75; 
 .unused-name .badge-icon { width: 16px; height: 16px; flex: none; align-self: center; color: var(--auth-accent); }
 .unused-authority form { margin: 0 0 0 auto; }
 .unused-authority form button { min-height: 0; padding: 4px 10px; font-size: 0.85rem; }
+/* The list of authorities of the top bar's Authorities scope (authorities.md, items 36
+   to 39): a tab per class, then the rows as the unused authorities list draws them. */
+.authority-tabs { display: flex; gap: 16px; margin: 8px 0; }
+.authority-tabs a[aria-current="page"] { font-weight: 600; text-decoration: none; }
+.authority-list { list-style: none; margin: 12px 0; padding: 0 12px; border: 1px solid var(--elzevir-color-border); border-radius: 10px; background: var(--card-bg); }
+.authority-line { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; padding: 6px 0; border-top: 1px solid var(--elzevir-color-border); }
+.authority-line:first-child { border-top: 0; }
+.authority-line-name { min-width: 0; overflow-wrap: anywhere; }
+.authority-line .badge-icon { width: 16px; height: 16px; vertical-align: -2px; color: var(--auth-accent); }
+.authority-variants { flex-basis: 100%; font-size: 0.85rem; }
 /* A narrow authority block has three buttons beside its pill: the pill keeps only its
    icon, which names the kind, and its text stays for screen readers. */
 @container (max-width: 15rem) {

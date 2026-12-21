@@ -68,6 +68,7 @@
     { "route": "/equipe/etiquetas/lotes/carteirinhas/impressao", "hub": "catalog", "kind": "print", "access": "card_print::prints_cards", "name": "card-print-listed-title" },
     { "route": "/equipe/etiquetas/lotes/carteirinhas/{id}/impressao", "hub": "catalog", "kind": "print", "access": "card_print::prints_cards", "name": "card-print-listed-title" },
     { "route": "/equipe/importar/autoridades", "hub": "authorities", "kind": "worklist", "access": "staff_bar::imports", "name": "import-authority-review" },
+    { "route": "/equipe/acervo/autoridades", "hub": "authorities", "kind": "worklist", "access": "authority_list::looks_up", "name": "authority-list-title", "words": ["heading", "variant", "cabeçalho", "variante", "remissiva"] },
     { "route": "/equipe/acervo/autoridades/duplicadas", "hub": "authorities", "kind": "worklist", "access": "staff_bar::catalogues", "name": "tool-authority-duplicates" },
     { "route": "/equipe/acervo/autoridades/sem-uso", "hub": "authorities", "kind": "worklist", "access": "staff_bar::catalogues", "name": "tool-authority-unused" },
     { "route": "/equipe/acervo/autoridades/ligar", "hub": "authorities", "kind": "worklist", "access": "staff_bar::catalogues", "name": "tool-authority-linking" },
@@ -319,7 +320,7 @@
   "scopes": [
     { "key": "leitores", "screen": "/equipe/leitores", "parameter": "q", "label": "bar-scope-patrons", "hint": "bar-hint-patrons", "icon": "bar-patrons", "tone": "patrons", "shortcut": "u" },
     { "key": "acervo", "screen": "/equipe/acervo", "parameter": "q", "label": "bar-scope-catalog", "hint": "bar-hint-catalog", "icon": "bar-catalog", "tone": "catalog", "shortcut": "c" },
-    { "key": "autoridades", "screen": null, "planned": "W1-7", "access": "staff_bar::any_staff", "label": "bar-scope-authorities", "hint": "bar-hint-authorities", "icon": "mod-authorities", "tone": "catalog", "shortcut": "a" },
+    { "key": "autoridades", "screen": "/equipe/acervo/autoridades", "parameter": "q", "label": "bar-scope-authorities", "hint": "bar-hint-authorities", "icon": "mod-authorities", "tone": "catalog", "shortcut": "a" },
     { "key": "repositorios", "screen": "/equipe/acervo", "parameter": "q", "access": "staff_bar::repository_staff", "label": "bar-scope-repositories", "hint": "bar-hint-repositories", "icon": "mod-repositories", "tone": "catalog", "shortcut": "p" },
     { "key": "devolucao", "screen": "/equipe/circulacao/devolucao", "parameter": "codigo", "operation": true, "label": "bar-scope-checkin", "hint": "bar-hint-checkin", "icon": "bar-checkin", "tone": "circulation", "shortcut": "d" },
     { "key": "renovacao", "screen": "/equipe/circulacao/renovacao", "parameter": "codigo", "operation": true, "label": "bar-scope-renewal", "hint": "bar-hint-renewal", "icon": "mod-renew", "tone": "circulation", "shortcut": "r" },

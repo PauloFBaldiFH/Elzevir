@@ -12,6 +12,7 @@ use elzevir_app::staff::{Permission, hash_password};
 
 use super::{library, open, request, start, stock, submit};
 
+mod authorities;
 mod hubs;
 mod map;
 
@@ -203,10 +204,9 @@ fn what_has_a_screen_is_not_marked_coming_soon() {
         "{home}"
     );
     // No placeholder remains on the home or in the header (§22 items 13 and 17): no entry
-    // marked "coming soon" and no disabled button. The one scope still waiting, Authorities
-    // (W1-7), is a disabled choice of the search, not an entry.
+    // marked "coming soon" and no disabled button; since W1-7 no scope waits either.
     assert_eq!(marked_soon(&home), Vec::<&str>::new());
-    assert!(!home.contains("coming soon</small>"), "{home}");
+    assert!(!home.contains("coming soon"), "{home}");
     let disabled: Vec<&str> = home
         .split("<button type=\"button\"")
         .skip(1)
@@ -217,7 +217,6 @@ fn what_has_a_screen_is_not_marked_coming_soon() {
     // What the markers stood for answers nothing, so nothing points there.
     for nothing in [
         "/equipe/autoridades",
-        "/equipe/acervo/autoridades",
         "/equipe/acervo/autoridades/nova",
         "/equipe/ferramentas",
         "/equipe/chat",

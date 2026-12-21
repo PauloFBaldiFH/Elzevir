@@ -14,6 +14,7 @@ mod assets;
 mod authorities;
 mod authority_duplicates;
 mod authority_linking;
+mod authority_list;
 mod authority_merge;
 mod authority_station;
 mod authority_unlink;
@@ -477,6 +478,8 @@ pub struct AppState {
     details: Option<Arc<dyn elzevir_app::patron_details::DetailRequests>>,
     drafts: Option<Arc<draft_station::Drafts>>,
     authority_sources: Option<Arc<dyn elzevir_app::authority_sources::AuthoritySource>>,
+    /// The list the top bar's Authorities scope opens (authorities.md, item 33).
+    authority_lookup: Option<Arc<dyn elzevir_app::authority_search::AuthorityLookup>>,
     oai: Option<OaiRepository>,
     sru: Option<SruServer>,
     printer: Option<Arc<dyn elzevir_app::printing::Printer>>,
@@ -607,6 +610,7 @@ impl AppState {
             details: None,
             drafts: None,
             authority_sources: None,
+            authority_lookup: None,
             oai: None,
             sru: None,
             printer: None,
@@ -1180,6 +1184,18 @@ impl AppState {
     #[must_use]
     pub fn with_draft_sources(mut self, source: Arc<dyn elzevir_app::drafts::DraftSource>) -> Self {
         self.drafts = Some(Arc::new(draft_station::Drafts::new(source)));
+        self
+    }
+
+    /// Connects the list of authorities that the top bar's Authorities scope opens
+    /// (docs/specs/catalog/authorities.md, item 33). Without it the list answers 404 and
+    /// the header has no Authorities scope.
+    #[must_use]
+    pub fn with_authority_lookup(
+        mut self,
+        lookup: Arc<dyn elzevir_app::authority_search::AuthorityLookup>,
+    ) -> Self {
+        self.authority_lookup = Some(lookup);
         self
     }
 
@@ -2196,6 +2212,7 @@ fn authority_routes() -> Router<AppState> {
             "/equipe/acervo/assunto/{id}/fundir",
             get(authority_merge::subject_dialog).post(authority_merge::merge_subject),
         )
+        .route("/equipe/acervo/autoridades", get(authority_list::list))
         .route(
             "/equipe/acervo/autoridades/duplicadas",
             get(authority_duplicates::list).post(authority_duplicates::mark_distinct),

@@ -9,13 +9,13 @@ use std::path::Path;
 use std::sync::{Mutex, PoisonError};
 
 use elzevir_app::authority_search::{
-    AuthorityBatch, AuthorityClass, AuthorityDocument, AuthorityIndex, FoundAuthority,
+    AuthorityBatch, AuthorityClass, AuthorityDocument, AuthorityIndex, FoundAuthority, FoundPage,
 };
 use elzevir_app::authority_unlink::LinkedAuthority;
 use elzevir_app::search::SearchError;
 use elzevir_domain::catalog::{AgentId, SubjectId};
-use tantivy::collector::TopDocs;
 use tantivy::collector::sort_key::SortByStaticFastValue;
+use tantivy::collector::{Count, TopDocs};
 use tantivy::directory::MmapDirectory;
 use tantivy::query::{BooleanQuery, EmptyQuery, Occur, Query, RegexQuery, TermQuery};
 use tantivy::schema::{
@@ -176,14 +176,9 @@ impl TantivyAuthorities {
         document
     }
 
-    /// Up to `limit` authorities of `class` matching `query`, most used first.
-    fn top(
-        &self,
-        class: AuthorityClass,
-        query: Box<dyn Query>,
-        limit: usize,
-    ) -> Result<Vec<LinkedAuthority>, SearchError> {
-        let query = BooleanQuery::new(vec![
+    /// `query` within `class`.
+    fn of_class(&self, class: AuthorityClass, query: Box<dyn Query>) -> BooleanQuery {
+        BooleanQuery::new(vec![
             (
                 Occur::Must,
                 Box::new(TermQuery::new(
@@ -192,12 +187,44 @@ impl TantivyAuthorities {
                 )) as Box<dyn Query>,
             ),
             (Occur::Must, query),
-        ]);
+        ])
+    }
+
+    /// How many authorities of `class` match `query`.
+    fn count(&self, class: AuthorityClass, query: Box<dyn Query>) -> Result<usize, SearchError> {
+        self.reader
+            .searcher()
+            .search(&self.of_class(class, query), &Count)
+            .map_err(error)
+    }
+
+    /// Up to `limit` authorities of `class` matching `query`, most used first.
+    fn top(
+        &self,
+        class: AuthorityClass,
+        query: Box<dyn Query>,
+        limit: usize,
+    ) -> Result<Vec<LinkedAuthority>, SearchError> {
+        self.top_after(class, query, 0, limit)
+    }
+
+    /// Up to `limit` authorities of `class` matching `query`, most used first, after the
+    /// first `skip`.
+    fn top_after(
+        &self,
+        class: AuthorityClass,
+        query: Box<dyn Query>,
+        skip: usize,
+        limit: usize,
+    ) -> Result<Vec<LinkedAuthority>, SearchError> {
+        let query = self.of_class(class, query);
         let searcher = self.reader.searcher();
-        let top = TopDocs::with_limit(limit.max(1)).order_by((
-            SortByStaticFastValue::<u64>::for_field("works"),
-            Order::Desc,
-        ));
+        let top = TopDocs::with_limit(limit.max(1))
+            .and_offset(skip)
+            .order_by((
+                SortByStaticFastValue::<u64>::for_field("works"),
+                Order::Desc,
+            ));
         let found = searcher.search(&query, &top).map_err(error)?;
         let mut authorities = Vec::with_capacity(found.len());
         for (_, address) in found {
@@ -297,6 +324,58 @@ impl AuthorityIndex for TantivyAuthorities {
             }
         }
         Ok(found)
+    }
+
+    fn page(
+        &self,
+        class: AuthorityClass,
+        text: &str,
+        skip: usize,
+        limit: usize,
+    ) -> Result<FoundPage, SearchError> {
+        let words = self.words(text);
+        if words.is_empty() {
+            return Ok(FoundPage::default());
+        }
+        let beginning = || prefix(self.fields.start, &words.join(" "));
+        // A heading that begins with the text has every word of it at the start of one of
+        // its words, so the second part is the first query without the first part.
+        let every_word = || {
+            let mut parts: Vec<(Occur, Box<dyn Query>)> = words
+                .iter()
+                .map(|word| (Occur::Must, prefix(self.fields.words, word)))
+                .collect();
+            parts.push((Occur::MustNot, beginning()));
+            Box::new(BooleanQuery::new(parts)) as Box<dyn Query>
+        };
+        let begin = self.count(class, beginning())?;
+        let total = begin.saturating_add(self.count(class, every_word())?);
+        let mut found = Vec::new();
+        if limit > 0 && skip < begin {
+            found.extend(
+                self.top_after(class, beginning(), skip, limit.min(begin - skip))?
+                    .into_iter()
+                    .map(|authority| FoundAuthority {
+                        authority,
+                        begins: true,
+                    }),
+            );
+        }
+        let left = limit.saturating_sub(found.len());
+        if left > 0 && total > begin.max(skip) {
+            found.extend(
+                self.top_after(class, every_word(), skip.saturating_sub(begin), left)?
+                    .into_iter()
+                    .map(|authority| FoundAuthority {
+                        authority,
+                        begins: false,
+                    }),
+            );
+        }
+        Ok(FoundPage {
+            found,
+            total: u64::try_from(total).unwrap_or(u64::MAX),
+        })
     }
 }
 
@@ -409,6 +488,45 @@ mod tests {
         assert_eq!(agents(&index, "lia"), [(4, true), (2, false)]);
         let one = index.find(AuthorityClass::Agent, "li", 1).unwrap();
         assert_eq!(one.len(), 1);
+    }
+
+    fn paged(
+        index: &TantivyAuthorities,
+        text: &str,
+        skip: usize,
+        limit: usize,
+    ) -> (Vec<(i64, bool)>, u64) {
+        let page = index
+            .page(AuthorityClass::Agent, text, skip, limit)
+            .unwrap();
+        let found = page
+            .found
+            .into_iter()
+            .map(|found| (parts(found.authority).1, found.begins))
+            .collect();
+        (found, page.total)
+    }
+
+    #[test]
+    fn a_page_counts_every_match_and_continues_where_the_last_one_ended() {
+        let index = catalog();
+        // Heading starts first (4, 3), then a word that starts with it (2), in pages of 2.
+        assert_eq!(paged(&index, "li", 0, 2), (vec![(4, true), (3, true)], 3));
+        assert_eq!(paged(&index, "li", 2, 2), (vec![(2, false)], 3));
+        assert_eq!(paged(&index, "li", 1, 2), (vec![(3, true), (2, false)], 3));
+        assert_eq!(paged(&index, "li", 6, 2), (vec![], 3));
+        // Accents ignored either way; a variant form alone finds its authority.
+        assert_eq!(
+            paged(&index, "LÍA", 0, 10),
+            (vec![(4, true), (2, false)], 2)
+        );
+        assert_eq!(paged(&index, "machado de", 0, 10), (vec![(1, false)], 1));
+        assert_eq!(paged(&index, "assis", 0, 10), (vec![(1, true)], 1));
+        assert_eq!(paged(&index, "achado", 0, 10), (vec![], 0));
+        assert_eq!(paged(&index, " ,; ", 0, 10), (vec![], 0));
+        // The count is the class's own.
+        let subjects = index.page(AuthorityClass::Subject, "hor", 0, 0).unwrap();
+        assert_eq!((subjects.found.len(), subjects.total), (0, 1));
     }
 
     #[test]

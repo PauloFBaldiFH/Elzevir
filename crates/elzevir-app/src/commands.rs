@@ -123,6 +123,9 @@ pub enum WriteCommand {
     Appearance(AppearanceCommand),
     /// Changes the catalog settings (docs/specs/catalog/automatic-barcodes.md, item 17).
     CatalogSettings(CatalogSettingsCommand),
+    /// Internal version selection. Serialize only metadata and fingerprints for audit.
+    #[serde(skip_deserializing)]
+    AuthorTable(Box<crate::call_number::versions::Command>),
     /// Changes the circulation choices of the institution
     /// (docs/specs/operations/policy-choices.md, item 13).
     CirculationSettings(CirculationSettingsCommand),
@@ -387,6 +390,8 @@ pub enum WriteOutput {
     Appearance(AppearanceOutput),
     /// A catalog settings command succeeded.
     CatalogSettings,
+    /// New section revision, including rollbacks.
+    AuthorTable(i64),
     /// A circulation choices command succeeded.
     CirculationSettings,
     /// A cover command succeeded.
@@ -499,6 +504,9 @@ pub enum WriteRefusal {
     /// A catalog settings command was refused.
     #[error(transparent)]
     CatalogSettings(#[from] CatalogSettingsRefusal),
+    /// A section change failed validation or lost a race.
+    #[error(transparent)]
+    AuthorTable(#[from] crate::call_number::versions::Refusal),
     /// A circulation choices command was refused.
     #[error(transparent)]
     CirculationSettings(#[from] CirculationSettingsRefusal),
@@ -912,6 +920,7 @@ impl WriteCommand {
             Self::Content(command) => command.kind(),
             Self::Appearance(command) => command.kind(),
             Self::CatalogSettings(command) => command.kind(),
+            Self::AuthorTable(command) => command.kind(),
             Self::CirculationSettings(command) => command.kind(),
             Self::Cover(command) => command.kind(),
             Self::Serials(command) => command.kind(),
@@ -1061,6 +1070,7 @@ impl WriteCommand {
             | Self::Board(_)
             | Self::Appearance(_)
             | Self::SelectCapture(_)
+            | Self::AuthorTable(_)
             | Self::CatalogSettings(_)
             | Self::CirculationSettings(_) => Permission::Administration,
             // Koha: `tools.upload_local_cover_images`; here editing the record is enough

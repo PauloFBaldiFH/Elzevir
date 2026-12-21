@@ -416,3 +416,15 @@ Announce the message as text in the existing status region. Keep the
 request editable and return focus from the submit button to the input.
 Editing, changing modes and closing remove the feedback. A delayed
 message cannot replace newer results. Access loss still clears the form.
+
+## Compact publication intervals (IA7p)
+
+After the final quoted field, accept a single token such as `1992–1997`
+or `1992-1997`, optionally preceded by `published` or `publicadas`.
+Both endpoints are inclusive, just as in `between 1992 and 1997`.
+Keep all other conditions. Inside quotes the same text is literal.
+
+Require two four-digit catalog years in ascending order or equal.
+Reject missing, shortened, reversed or repeated bounds, additional
+conditions after the interval and separators other than a hyphen or
+en dash. A range alone cannot start a search.

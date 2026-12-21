@@ -274,3 +274,24 @@ SHA-256 covers these bytes alone. On reload check format, digest, limits and
 canonical encoding. Source lines remain in the preview report. Version line
 numbers refer to the canonical order. No installation or retained upload.
 See [ADR 0024](../../adr/0024-author-table-versions.md).
+
+## 13. Section storage (CN-03b)
+
+In-process administrator commands only. The default section has the empty ID.
+Named IDs follow the installed file syntax. Store immutable verified content,
+source and edition per section and creation revision. The latest committed
+event selects its version. Each event references the writer audit row for
+actor and UTC time. Keep content out of audit JSON. A missing or disabled
+account cannot change a section.
+
+First publication expects revision zero. A reviewed file baseline supplied
+by the caller is captured at version zero in the same savepoint. A new
+section has no such version. Further publications and rollbacks must match
+the current revision. Rollback selects a verified older version in the same
+section, records a fresh revision and never copies or deletes the payload.
+Refuse missing targets, the already selected version and corrupt content.
+An absent section and failed verification are distinct read outcomes.
+
+Only the storage contract is available here. File resolution and Item
+generation remain unchanged until the takeover, profile impact, stale
+preview and recovery checks in CN-03 and CN-04 are integrated.
