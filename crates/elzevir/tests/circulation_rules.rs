@@ -733,10 +733,19 @@ fn the_screen_marks_stored_rules_and_hides_those_of_absent_modules() {
     let page = request(address, "GET", scope, &adm, "");
     assert_status(&page, 200);
 
-    // 45 kinds: 38 that decide or annotate, and 7 marked; none of the 12 hidden.
+    // 45 kinds: 39 that decide or annotate, and 6 marked; none of the 12 hidden.
     assert_eq!(page.matches("class=\"rule-row\"").count(), 45, "{page}");
-    assert_eq!(page.matches("data-effect=\"stored\"").count(), 7);
-    assert_eq!(page.matches(">Stored, no effect yet<").count(), 7);
+    assert_eq!(page.matches("data-effect=\"stored\"").count(), 6);
+    assert_eq!(page.matches(">Stored, no effect yet<").count(), 6);
+    // `onshelfholds` decides since W2-20, so its row carries no mark.
+    let on_shelf = page.split("for=\"rule-onshelfholds\"").nth(1).unwrap();
+    assert!(
+        !on_shelf
+            .split("</th>")
+            .next()
+            .unwrap()
+            .contains("rules-stored")
+    );
     for hidden in [
         "recalls_allowed",
         "recalls_per_record",

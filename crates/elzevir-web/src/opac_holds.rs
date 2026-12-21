@@ -419,3 +419,22 @@ pub(crate) async fn set_history(
         Ok(Err(_)) | Err(_) => StatusCode::SERVICE_UNAVAILABLE.into_response(),
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn an_item_on_the_shelf_sends_the_patron_to_the_desk() {
+        for refusal in [HoldRefusal::OnShelf, HoldRefusal::OtherOnShelf] {
+            assert_eq!(
+                refusal_key(&HoldRefused::Rules(refusal)),
+                "opac-hold-on-shelf"
+            );
+        }
+        assert_eq!(
+            refusal_key(&HoldRefused::Rules(HoldRefusal::OutOfCirculation)),
+            "opac-hold-not-allowed"
+        );
+    }
+}

@@ -213,7 +213,8 @@ pub(crate) fn place_hold(
     let rules = read_rules(connection).map_err(storage)?;
     let holds = current_holds(connection, request.patron).map_err(storage)?;
     let items = instance_items(connection, instance).map_err(storage)?;
-    let limits = limits_of(connection, items.iter().map(|shelved| &shelved.item)).map_err(storage)?;
+    let limits =
+        limits_of(connection, items.iter().map(|shelved| &shelved.item)).map_err(storage)?;
     let target = match request.level {
         HoldLevel::Item => HoldTarget::Item(ItemId(item)),
         HoldLevel::Record => HoldTarget::Record,

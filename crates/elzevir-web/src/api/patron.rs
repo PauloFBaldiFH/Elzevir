@@ -678,3 +678,15 @@ async fn change_suspension(
         Ok(Err(_)) | Err(_) => unavailable(),
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn an_item_on_the_shelf_has_its_own_reason() {
+        for refusal in [HoldRefusal::OnShelf, HoldRefusal::OtherOnShelf] {
+            assert_eq!(hold_reason(&HoldRefused::Rules(refusal)), "on_shelf");
+        }
+    }
+}

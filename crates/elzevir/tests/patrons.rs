@@ -673,6 +673,8 @@ fn stock(data: &Path) {
             values: vec![
                 ("maxissueqty".to_owned(), Some("5".to_owned())),
                 ("issuelength".to_owned(), Some("7".to_owned())),
+                // Items on the shelf may be held, as at the oracle's MAIN (holds.md, 4.8).
+                ("onshelfholds".to_owned(), Some("1".to_owned())),
             ],
         })),
     );

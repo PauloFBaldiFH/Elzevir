@@ -459,8 +459,7 @@ pub fn check_hold(
         HoldTarget::Record => facts.items.iter().collect(),
     };
     let serves = asked.iter().any(|shelved| {
-        pickup_locations(facts.rules, facts.patron, &shelved.item, facts.branches)
-            .contains(&pickup)
+        pickup_locations(facts.rules, facts.patron, &shelved.item, facts.branches).contains(&pickup)
     });
     if !serves {
         return Err(HoldRefusal::PickupNotValid);
@@ -489,13 +488,13 @@ fn check_shelf(facts: &HoldRequestFacts<'_>, shelved: &ShelvedItem) -> Result<()
         return Err(HoldRefusal::OutOfCirculation);
     }
     match OnShelfHolds::for_item(facts.rules, facts.patron, &shelved.item) {
-        OnShelfHolds::Allowed => Ok(()),
         OnShelfHolds::IfAnyUnavailable if shelved.shelf == HoldShelf::OnShelf => {
             Err(HoldRefusal::OnShelf)
         }
-        OnShelfHolds::IfAnyUnavailable => Ok(()),
         OnShelfHolds::IfAllUnavailable if any_on_shelf(facts) => Err(HoldRefusal::OtherOnShelf),
-        OnShelfHolds::IfAllUnavailable => Ok(()),
+        OnShelfHolds::Allowed | OnShelfHolds::IfAnyUnavailable | OnShelfHolds::IfAllUnavailable => {
+            Ok(())
+        }
     }
 }
 
@@ -1195,10 +1194,19 @@ mod tests {
         let on_shelf = shelved(&[book], HoldShelf::OnShelf);
         let record = HoldTarget::Record;
         // 0, and no rule at all: only an Item that is out may be held.
-        assert_eq!(on_shelf_check(None, &on_shelf, record), Err(HoldRefusal::OnShelf));
-        assert_eq!(on_shelf_check(Some("0"), &on_shelf, record), Err(HoldRefusal::OnShelf));
+        assert_eq!(
+            on_shelf_check(None, &on_shelf, record),
+            Err(HoldRefusal::OnShelf)
+        );
+        assert_eq!(
+            on_shelf_check(Some("0"), &on_shelf, record),
+            Err(HoldRefusal::OnShelf)
+        );
         // A value Koha does not read as 1 or 2 is 0.
-        assert_eq!(on_shelf_check(Some(""), &on_shelf, record), Err(HoldRefusal::OnShelf));
+        assert_eq!(
+            on_shelf_check(Some(""), &on_shelf, record),
+            Err(HoldRefusal::OnShelf)
+        );
         assert_eq!(on_shelf_check(Some("1"), &on_shelf, record), Ok(()));
         assert_eq!(
             on_shelf_check(Some("2"), &on_shelf, record),
@@ -1222,7 +1230,10 @@ mod tests {
                 shelf: HoldShelf::Out,
             },
         ];
-        assert_eq!(on_shelf_check(Some("0"), &items, HoldTarget::Record), Ok(()));
+        assert_eq!(
+            on_shelf_check(Some("0"), &items, HoldTarget::Record),
+            Ok(())
+        );
         assert_eq!(
             on_shelf_check(Some("0"), &items, HoldTarget::Item(ItemId(1))),
             Err(HoldRefusal::OnShelf)
@@ -1269,7 +1280,12 @@ mod tests {
             today: today(),
         };
         assert_eq!(
-            check_hold(&facts, HoldTarget::Item(ItemId(2)), CENTRAL, &HoldSettings::default()),
+            check_hold(
+                &facts,
+                HoldTarget::Item(ItemId(2)),
+                CENTRAL,
+                &HoldSettings::default()
+            ),
             Ok(())
         );
     }

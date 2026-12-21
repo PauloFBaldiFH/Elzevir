@@ -8,8 +8,8 @@
 )]
 
 use elzevir_app::catalog::{
-    CatalogCommand, CatalogOutput, CatalogReader, ItemData, ItemNotes, ItemStatus, NewInstance, NewItem,
-    NewRecord, RecordItems,
+    CatalogCommand, CatalogOutput, CatalogReader, ItemData, ItemNotes, ItemStatus, NewInstance,
+    NewItem, NewRecord, RecordItems,
 };
 use elzevir_app::circulation_rules::{
     CirculationCommand, CirculationOutput, CirculationRefusal, RuleChange,
@@ -72,7 +72,7 @@ fn library(on_shelf: Option<&str>) -> Library {
         )
         .unwrap();
     }
-    let central = store.codes().unwrap().branches[0].id;
+    let central = store.codes().unwrap().branches.first().unwrap().id;
     let Ok(WriteOutput::Patrons(PatronOutput::CategoryChanged(Some(category)))) = submit(
         &store,
         WriteCommand::Patrons(PatronCommand::ChangeCategory(CategoryChange::Create {
@@ -106,7 +106,11 @@ fn library(on_shelf: Option<&str>) -> Library {
     ) else {
         panic!("no record");
     };
-    let mut values = vec![("reservesallowed", "5"), ("maxissueqty", "5"), ("issuelength", "14")];
+    let mut values = vec![
+        ("reservesallowed", "5"),
+        ("maxissueqty", "5"),
+        ("issuelength", "14"),
+    ];
     values.extend(on_shelf.map(|value| ("onshelfholds", value)));
     submit(
         &store,
@@ -471,7 +475,16 @@ fn where_the_item_stands_decides_as_koha_decides() {
         .collect();
     assert_eq!(cases.len(), 32);
     for fields in cases {
-        let [value, a, b, a_status, a_available, b_status, b_available, record] = fields[..]
+        let [
+            value,
+            a,
+            b,
+            a_status,
+            a_available,
+            b_status,
+            b_available,
+            record,
+        ] = fields[..]
         else {
             panic!("{fields:?}");
         };
