@@ -1406,30 +1406,7 @@ fn apply_migrations(
             if version == ENTITY_HISTORY_VERSION {
                 crate::audit_entities::backfill(&tx)?;
             }
-            if version == DEBT_CHOICES_VERSION {
-                crate::circulation_settings::add_debt_columns(&tx)?;
-            }
-            if version == BLOCK_CHOICES_VERSION {
-                crate::circulation_settings::add_block_columns(&tx)?;
-            }
-            if version == OVERDUE_CHOICE_VERSION {
-                crate::circulation_settings::add_overdue_column(&tx)?;
-            }
-            if version == CLOSED_DAYS_VERSION {
-                crate::circulation_settings::add_closed_days_columns(&tx)?;
-            }
-            if version == HIGH_HOLDS_VERSION {
-                crate::circulation_settings::add_high_holds_columns(&tx)?;
-            }
-            if version == CATALOG_BIN_VERSION {
-                crate::record_bin::add_columns(&tx)?;
-            }
-            if version == BACKGROUND_VERSION {
-                crate::appearance::add_background_columns(&tx)?;
-            }
-            if version == ENROLMENT_NOTICE_VERSION {
-                crate::circulation_settings::add_enrolment_columns(&tx)?;
-            }
+            add_columns(&tx, version)?;
             if version == NO_CODES_VERSION || version == POLICIES_VERSION || version == 61 {
                 check_foreign_keys(&tx, version)?;
             }
@@ -1437,6 +1414,23 @@ fn apply_migrations(
         }
     }
     tx.commit()?;
+    Ok(())
+}
+
+/// The columns a migration adds in code, each when missing, since a rebuilt schema may
+/// already have them.
+fn add_columns(connection: &Connection, version: i64) -> Result<(), StoreError> {
+    match version {
+        DEBT_CHOICES_VERSION => crate::circulation_settings::add_debt_columns(connection)?,
+        BLOCK_CHOICES_VERSION => crate::circulation_settings::add_block_columns(connection)?,
+        OVERDUE_CHOICE_VERSION => crate::circulation_settings::add_overdue_column(connection)?,
+        CLOSED_DAYS_VERSION => crate::circulation_settings::add_closed_days_columns(connection)?,
+        HIGH_HOLDS_VERSION => crate::circulation_settings::add_high_holds_columns(connection)?,
+        CATALOG_BIN_VERSION => crate::record_bin::add_columns(connection)?,
+        BACKGROUND_VERSION => crate::appearance::add_background_columns(connection)?,
+        ENROLMENT_NOTICE_VERSION => crate::circulation_settings::add_enrolment_columns(connection)?,
+        _ => {}
+    }
     Ok(())
 }
 
