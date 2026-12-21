@@ -70,6 +70,31 @@ impl Tables {
         self
     }
 
+    /// The baseline a reviewed upload to `section` replaces, chosen from this view:
+    /// the selected managed version, the startup file section at first takeover, or none
+    /// for a new section.
+    ///
+    /// # Errors
+    /// [`Unverified`] when the managed selection failed verification; it must be rolled
+    /// back to a verified version before anything is published over it.
+    pub fn baseline<'a>(
+        &'a self,
+        section: &'a str,
+    ) -> Result<super::preview::Baseline<'a>, Unverified> {
+        use super::preview::Baseline;
+        Ok(match self.managed.get(section) {
+            Some(managed) => Baseline::Managed {
+                section,
+                revision: managed.revision,
+                table: managed.table.as_deref().map_err(|e| *e)?,
+            },
+            None => match self.file.as_deref() {
+                Some(file) if file.select(section).is_some() => Baseline::File(file),
+                file => Baseline::New(file),
+            },
+        })
+    }
+
     /// Whether any section can be selected at all.
     #[must_use]
     pub fn available(&self) -> bool {
@@ -229,6 +254,34 @@ mod tests {
             Origin::Managed { shadows: false, .. }
         ));
         assert!(matches!(view.origin("other"), Origin::Absent));
+    }
+
+    #[test]
+    fn the_baseline_follows_ownership() {
+        use crate::call_number::preview::Baseline;
+        let file = Tables::file(Some(parsed("Ab 101\n@table kids\nAb 202\n")));
+        assert!(matches!(file.baseline("kids"), Ok(Baseline::File(_))));
+        assert!(matches!(
+            file.baseline("junior"),
+            Ok(Baseline::New(Some(_)))
+        ));
+        let view = file.with_managed("kids".into(), managed(4, "Ab 303"));
+        assert!(matches!(
+            view.baseline("kids"),
+            Ok(Baseline::Managed { revision: 4, .. })
+        ));
+        let broken = view.with_managed(
+            String::new(),
+            Managed {
+                table: Err(Unverified),
+                ..managed(2, "Ab 1")
+            },
+        );
+        assert_eq!(broken.baseline("").err(), Some(Unverified));
+        assert!(matches!(
+            Tables::default().baseline("x"),
+            Ok(Baseline::New(None))
+        ));
     }
 
     #[test]
