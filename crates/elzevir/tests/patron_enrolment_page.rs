@@ -94,7 +94,10 @@ fn submit(store: &ElzevirStore, command: WriteCommand) -> WriteOutput {
 fn library(data: &Path) -> i64 {
     let store = open(data);
     for (login, permissions) in [
-        ("mesa", vec![Permission::OperateDesk, Permission::Patrons]),
+        (
+            "mesa",
+            vec![Permission::OperateDesk, Permission::EditPatrons],
+        ),
         ("cir", vec![Permission::OperateDesk]),
     ] {
         let mut set: std::collections::BTreeSet<Permission> = permissions.into_iter().collect();

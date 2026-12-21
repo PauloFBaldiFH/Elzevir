@@ -42,7 +42,7 @@ pub(crate) fn has_reports(state: &AppState, _: &ActiveSession) -> bool {
 pub(crate) fn sees_patrons(state: &AppState, session: &ActiveSession) -> bool {
     state.patrons.is_some()
         && (session.identity.can(Permission::OperateDesk)
-            || session.identity.can(Permission::Patrons))
+            || session.identity.can(Permission::SeePatrons))
 }
 
 pub(crate) fn circulates(state: &AppState, session: &ActiveSession) -> bool {
@@ -77,7 +77,7 @@ pub(crate) fn imports(state: &AppState, session: &ActiveSession) -> bool {
 }
 
 pub(crate) fn patron_imports(state: &AppState, session: &ActiveSession) -> bool {
-    state.imports.is_some() && session.identity.can(Permission::Patrons)
+    state.imports.is_some() && session.identity.can(Permission::EditPatrons)
 }
 
 pub(crate) fn manages_staff(_: &AppState, session: &ActiveSession) -> bool {
@@ -121,7 +121,7 @@ pub(crate) fn receives_payments(state: &AppState, session: &ActiveSession) -> bo
 }
 
 pub(crate) fn manages_patrons(state: &AppState, session: &ActiveSession) -> bool {
-    state.patrons.is_some() && session.identity.can(Permission::Patrons)
+    state.patrons.is_some() && session.identity.can(Permission::EditPatrons)
 }
 
 /// The entries this operator may use, as the templates draw them. Placeholders are open to

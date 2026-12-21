@@ -1,3 +1,17 @@
+-- Undo migration 233 (the split of the patrons permission): the broad permission goes
+-- back to whoever holds any of its parts.
+INSERT OR IGNORE INTO staff_permissions (staff_id, permission)
+    SELECT staff_id, 'patrons' FROM staff_permissions
+    WHERE permission IN
+        ('see_patrons', 'edit_patrons', 'merge_patrons', 'anonymize_patrons', 'patron_privacy');
+INSERT OR IGNORE INTO staff_profile_permissions (profile_id, permission)
+    SELECT profile_id, 'patrons' FROM staff_profile_permissions
+    WHERE permission IN
+        ('see_patrons', 'edit_patrons', 'merge_patrons', 'anonymize_patrons', 'patron_privacy');
+DELETE FROM staff_permissions WHERE permission IN
+    ('see_patrons', 'edit_patrons', 'merge_patrons', 'anonymize_patrons', 'patron_privacy');
+DELETE FROM staff_profile_permissions WHERE permission IN
+    ('see_patrons', 'edit_patrons', 'merge_patrons', 'anonymize_patrons', 'patron_privacy');
 -- Undo migration 232 (the split of the circulation and fines permissions): each broad
 -- permission goes back to whoever holds any of its parts.
 INSERT OR IGNORE INTO staff_permissions (staff_id, permission)

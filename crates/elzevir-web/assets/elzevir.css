@@ -298,7 +298,7 @@ summary.branch-chip::-webkit-details-marker { display: none; }
 .branch-chip .branch-name { max-width: 16ch; overflow: hidden; text-overflow: ellipsis; }
 .branch-choices .dropdown-note { margin: 4px 10px 6px; color: var(--elzevir-color-muted); font-size: 12px; }
 .branch-choices button[aria-current="true"] { font-weight: 700; background: var(--elzevir-color-soft); }
-.desk-branch { align-self: center; color: var(--elzevir-color-muted); font-size: 13px; white-space: nowrap; }
+.desk-branch { align-self: center; color: var(--elzevir-color-muted); font-size: 13px; overflow-wrap: break-word; }
 .avatar { display: grid; place-items: center; width: 25px; height: 25px; border-radius: 50%; background: var(--elzevir-tone-catalog); color: #ffffff; font-size: 10px; }
 .search-row { display: flex; align-items: center; gap: 13px; min-width: 0; margin: 0; padding: 10px clamp(14px, 1.75vw, 38px); }
 .search-field { display: flex; flex: 1 1 auto; align-items: center; min-width: 230px; height: 42px; border: 1.5px solid var(--elzevir-color-border-strong); border-radius: 11px; background: var(--elzevir-color-surface); }
@@ -362,10 +362,33 @@ a.search-filter:hover, a.search-filter:focus-visible { background: var(--elzevir
 .drawer-list a:hover, .drawer-list a:focus-visible { background: var(--elzevir-color-soft); }
 .drawer-list .ico { width: 18px; height: 18px; color: var(--tone); }
 .scope-fallback { height: 100%; border: 0; border-right: 1px solid var(--elzevir-color-border); background: transparent; color: inherit; font: inherit; }
-@media (max-width: 46rem) {
+/* The staff header on narrow screens (§22 item 2): labels go before tools, and no tool goes. */
+.user-name { max-width: 16ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.branch-menu, .branch-chip, .branch-chip .branch-name { min-width: 0; }
+@media (max-width: 72rem) {
   .product-label, .user-name { display: none; }
+  .user-chip { padding-right: 5px; }
+}
+@media (max-width: 60rem) {
+  .staff-bar .tool-btn[title] > span { display: none; }
+}
+/* On a phone the brand and the tools share lines that wrap in reading order, and the active
+   branch takes the width its line has left, so its name stays readable. */
+@media (max-width: 46rem) {
+  .staff-bar .top-row { position: relative; flex-wrap: wrap; justify-content: flex-start; gap: 9px; }
+  .staff-bar .brand-side, .staff-bar .top-tools { display: contents; }
+  .staff-bar .top-divider, .staff-bar .brand-logo + .brand-name, .staff-bar .new-btn > span { display: none; }
+  .staff-bar .staff-brand { max-width: 40%; }
+  .staff-bar .brand-logo { max-width: 100%; }
+  .staff-bar .top-tools > :is(.branch-menu, .branch-chip) { flex: 1 1 11rem; }
+  .staff-bar .branch-chip .branch-name { flex: 1; max-width: none; }
+  /* A menu opens across the header, whichever line its button is on. */
+  .staff-bar .top-row .menu { position: static; }
+  .staff-bar .top-row .dropdown { top: calc(100% - 4px); right: 14px; left: 14px; min-width: 0; }
   .search-row { flex-wrap: wrap; }
   .search-field { flex-basis: 100%; min-width: 0; }
+  .scope-actions { position: relative; flex: 0 1 auto; flex-wrap: wrap; min-width: 0; }
+  .scope-btn { position: static; }
 }
 a { color: var(--elzevir-color-primary); }
 main { max-width: var(--elzevir-measure); margin: 0 auto; padding: var(--elzevir-space); }
@@ -1898,6 +1921,13 @@ a.module-card:hover, a.module-card:focus-visible { transform: translateY(-2px); 
 .carousel-link { display: flex; flex-direction: column; gap: 8px; border-radius: 8px; color: var(--elzevir-color-text); text-decoration: none; }
 .carousel-link:focus-visible { outline: 3px solid var(--elzevir-tone-catalog); outline-offset: 3px; }
 .cover-stack.carousel-cover { width: 140px; height: 210px; font-size: 0.8rem; filter: drop-shadow(0 6px 10px rgba(15, 23, 42, 0.18)); }
+/* Every cover of a carousel has the same 2:3 shape (cover-carousel.md, item 6): the picture
+   fills it, cut a little at the sides or at the foot; one too wide or too tall for that, such
+   as a square book, stays whole over a blurred copy of itself, which the script adds. */
+.cover-stack.carousel-cover { overflow: hidden; border-radius: 6px; }
+.cover-stack.carousel-cover > .cover-picture { object-fit: cover; object-position: center; border-radius: 0; }
+.cover-stack.carousel-cover.is-framed > .cover-picture { object-fit: contain; }
+.cover-stack.carousel-cover > .cover-backdrop { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transform: scale(1.3); filter: blur(12px) brightness(0.75); }
 .carousel-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .carousel-title { display: -webkit-box; overflow: hidden; font-size: 13.5px; line-height: 1.25; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
 .carousel-meta, .carousel-date { color: var(--elzevir-color-muted); font-size: 11.5px; }
