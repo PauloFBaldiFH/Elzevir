@@ -358,4 +358,81 @@ mod tests {
         assert_eq!(values(&plan.rules), [(1, "")]);
         assert_eq!(plan.rules_of_preferences, []);
     }
+
+    /// Koha's answers on the oracle (`tools/koha-parity/rules_by_preference.pl`) are the
+    /// ones of the rules the switch writes, resolved without the preference.
+    #[test]
+    fn the_rules_answer_as_koha_does_with_the_preference() {
+        use elzevir_domain::checkout::loan_rule;
+        use elzevir_domain::circulation_rules::{CirculationRule, effective_rule};
+        use elzevir_domain::due_date::DaysMode;
+        use elzevir_domain::hold::pickup_days;
+
+        let recorded = include_str!("../../tests/data/koha-rules-by-preference-oracle.tsv");
+        let mut cases = 0;
+        for line in recorded.lines().filter(|line| !line.starts_with('#')) {
+            let [preference, value, general, branch, answer] =
+                line.split('\t').collect::<Vec<_>>()[..]
+            else {
+                panic!("{line}");
+            };
+            let name = match (preference, branch) {
+                ("useDaysMode", _) => "daysmode",
+                ("ReservesMaxPickUpDelay", _) => "holds_pickup_period",
+                (_, "finedays 2") => "finedays",
+                _ => "fine",
+            };
+            let rows: Vec<String> = [("NULL", general), ("'CTR'", branch)]
+                .iter()
+                .enumerate()
+                .filter(|(_, (_, rule))| *rule != "-")
+                .map(|(at, (scope, rule))| {
+                    let rule = rule.trim_start_matches("finedays ").replace("blank", "");
+                    format!("({},{scope},NULL,NULL,'{name}','{rule}')", at + 1)
+                })
+                .chain(["(9,NULL,NULL,NULL,'issuelength','7')".to_owned()])
+                .collect();
+            let plan =
+                plan_with_preferences(&format!("('{preference}','{value}')"), &rows.join(","));
+            let rules: Vec<CirculationRule> = plan
+                .rules_batch()
+                .rules
+                .iter()
+                .map(|rule| CirculationRule {
+                    kind: RuleKind::from_koha_name(&rule.name).unwrap(),
+                    scope: shape(rule),
+                    value: rule.value.clone(),
+                })
+                .collect();
+            let at = RuleScopeKey {
+                branch: Some(BranchId(0)),
+                ..RuleScopeKey::default()
+            };
+            match name {
+                "daysmode" => assert_eq!(
+                    loan_rule(&rules, &at, "Calendar").days_mode,
+                    DaysMode::from_koha(answer),
+                    "{line}"
+                ),
+                "holds_pickup_period" => {
+                    assert_eq!(pickup_days(&rules, &at).to_string(), answer, "{line}");
+                }
+                // The suspension by days is the same in the three modes.
+                "finedays" => assert_eq!(
+                    effective_rule(&rules, RuleKind::Finedays, &at)
+                        .unwrap()
+                        .value,
+                    "2",
+                    "{line}"
+                ),
+                _ => assert_eq!(
+                    effective_rule(&rules, RuleKind::Fine, &at).is_some(),
+                    answer != "0.00",
+                    "{line}"
+                ),
+            }
+            cases += 1;
+        }
+        assert_eq!(cases, 36);
+    }
 }
