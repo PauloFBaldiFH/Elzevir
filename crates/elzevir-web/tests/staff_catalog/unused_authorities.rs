@@ -43,6 +43,19 @@ async fn the_list_reads_by_heading_and_names_what_a_record_keeps() {
 }
 
 #[tokio::test]
+async fn the_authorities_hub_counts_the_list_as_it_opens() {
+    let app = app();
+    let ana = signed_in(&app).await;
+    let hub = body(send(&app, get("/equipe/modulo/autoridades", Some(&ana), None)).await).await;
+    assert!(
+        hub.contains(&format!(
+            r#"<a href="{LIST}">3 authorities no Work names</a>"#
+        )),
+        "{hub}"
+    );
+}
+
+#[tokio::test]
 async fn the_list_needs_a_session_and_the_cataloguing_permission() {
     let app = app();
     let anonymous = send(&app, get(LIST, None, None)).await;

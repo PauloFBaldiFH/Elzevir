@@ -2134,7 +2134,7 @@ pub(crate) const SCREEN_KEYS: [ScreenKeyEntry; 13] = [
 ];
 
 /// The lines of the hub pages' "Pending" sections (§22 item 19).
-pub(crate) const PENDING: [PendingEntry; 7] = [
+pub(crate) const PENDING: [PendingEntry; 11] = [
     PendingEntry {
         route: "/equipe/circulacao/separar",
         text_key: "hub-pending-holds-to-pull",
@@ -2162,6 +2162,34 @@ pub(crate) const PENDING: [PendingEntry; 7] = [
         hub: "patrons",
         count: Count::DetailRequests,
         allowed: crate::patron_details::reviews_requests,
+    },
+    PendingEntry {
+        route: "/equipe/importar/leitores",
+        text_key: "hub-pending-patron-imports",
+        hub: "patrons",
+        count: Count::PatronImports,
+        allowed: crate::staff_bar::patron_imports,
+    },
+    PendingEntry {
+        route: "/equipe/acervo/importar/todos",
+        text_key: "hub-pending-staged-batches",
+        hub: "catalog",
+        count: Count::StagedBatches,
+        allowed: crate::importing::inventories_imports,
+    },
+    PendingEntry {
+        route: "/equipe/importar/autoridades",
+        text_key: "hub-pending-authority-imports",
+        hub: "authorities",
+        count: Count::AuthorityImports,
+        allowed: crate::staff_bar::imports,
+    },
+    PendingEntry {
+        route: "/equipe/acervo/autoridades/sem-uso",
+        text_key: "hub-pending-unused-authorities",
+        hub: "authorities",
+        count: Count::UnusedAuthorities,
+        allowed: crate::staff_bar::catalogues,
     },
     PendingEntry {
         route: "/equipe/periodicos/vencimentos",

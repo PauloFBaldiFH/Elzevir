@@ -163,6 +163,22 @@ hub-pending-late-order-lines = { $count ->
     [one] 1 late order line
    *[other] { $count } late order lines
 }
+hub-pending-unused-authorities = { $count ->
+    [one] 1 authority no Work names
+   *[other] { $count } authorities no Work names
+}
+hub-pending-staged-batches = { $count ->
+    [one] 1 import batch staged
+   *[other] { $count } import batches staged
+}
+hub-pending-authority-imports = { $count ->
+    [one] 1 authority batch to review
+   *[other] { $count } authority batches to review
+}
+hub-pending-patron-imports = { $count ->
+    [one] 1 patron registration batch to review
+   *[other] { $count } patron registration batches to review
+}
 hub-pending-detail-requests = { $count ->
     [one] 1 request to change details
    *[other] { $count } requests to change details
