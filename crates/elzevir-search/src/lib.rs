@@ -1201,6 +1201,43 @@ mod tests {
     }
 
     #[test]
+    fn guided_discovery_issn_uses_public_identifiers_and_keeps_limits() {
+        use elzevir_app::discovery::interpret;
+
+        let index = indexed(
+            (1..=5)
+                .map(|id| SearchDocument {
+                    title: "0378-5955".into(),
+                    identifiers: match id {
+                        1 => vec!["2434561X".into()],
+                        3 => vec![],
+                        _ => vec!["03785955".into()],
+                    },
+                    opac_hidden: id == 4,
+                    year: Some(if id == 5 { "1989" } else { "1990" }.into()),
+                    ..document(id, id, None, &[], &[])
+                })
+                .collect(),
+        );
+        for (request, expected) in [
+            (r#"issn "2434-561x""#, vec![1]),
+            (r#"com ISSN "0378 5955" desde 1990"#, vec![2]),
+            (
+                r#"with ISSN "0378-5955" or "2434561X" since 1990"#,
+                vec![1, 2],
+            ),
+            (r#"titled "0378-5955" except issn "03785955""#, vec![1, 3]),
+        ] {
+            let plan = interpret(request).unwrap();
+            assert_eq!(
+                public_hits(&index, &plan.rows, plan.years),
+                expected,
+                "{request}"
+            );
+        }
+    }
+
+    #[test]
     fn guided_discovery_isbn_matches_only_supplied_public_identifiers() {
         use elzevir_app::discovery::interpret;
 

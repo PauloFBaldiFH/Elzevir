@@ -178,6 +178,15 @@ export async function checkGuidance(page, base, signOut) {
   const values = await status.locator("li bdi").allTextContents();
   assert.equal(values.length, 5);
   assert.deepEqual(values.slice(0, 4), ["Mira", "North", "Porto", "Tides"]);
+  // A bare alternative must remain an ISSN even though both codes share one field.
+  await submit(filters, 'com ISSN "2434-561x" ou "0378 5955" desde 1990', 200);
+  await preview.waitFor();
+  const serial = new URL(await preview.getAttribute("href"), base).searchParams;
+  assert.deepEqual(["in", "q", "in2", "q2", "year_from"].map(key => serial.get(key)),
+    ["identifier", "2434-561x", "identifier", "0378 5955", "1990"]);
+  await submit(filters, 'issn "2434-561X" or "080442957X"', 422);
+  await status.filter({ hasText: await form.getAttribute("data-unsupported") }).waitFor();
+  assert.equal(await form.locator("a[href], li").count(), 0);
   // Keep the supplied ISBN in the public form. Never drop a bad alternative.
   await submit(filters, 'com ISBN "0-8044-2957-x" de "Mira"', 200);
   await preview.waitFor();
