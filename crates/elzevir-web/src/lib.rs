@@ -1311,7 +1311,7 @@ impl AppState {
     }
 }
 
-/// The account pages kept outside `patron_routes`, which is at its length limit.
+/// The patron pages kept outside `patron_routes`, which is at its length limit.
 fn account_pages() -> Router<AppState> {
     opac_password_change::routes()
         .merge(opac_privacy::routes())
@@ -1320,6 +1320,10 @@ fn account_pages() -> Router<AppState> {
             get(opac_reading_history::export),
         )
         .route("/conta/reservas/historico", get(opac_ended_holds::page))
+        .route(
+            "/equipe/leitores/{id}/autocadastro",
+            post(waiting_registrations::accept),
+        )
 }
 
 /// All routes, with security headers on every response.
@@ -1542,10 +1546,6 @@ fn patron_routes() -> Router<AppState> {
             get(patron_details::own_details).post(patron_details::ask_details),
         )
         .route("/equipe/leitores/alteracoes", get(patron_details::requests))
-        .route(
-            "/equipe/leitores/{id}/autocadastro",
-            post(waiting_registrations::accept),
-        )
         .route(
             "/equipe/leitores/{id}/alteracoes",
             post(patron_details::answer),
