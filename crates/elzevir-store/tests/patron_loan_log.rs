@@ -16,7 +16,6 @@ use elzevir_app::circulation_rules::{CirculationCommand, CirculationOutput, Rule
 use elzevir_app::codes::{CodeTable, NamedCode};
 use elzevir_app::commands::{WriteCommand, WriteOutput};
 use elzevir_app::holds::{HoldCancellation, HoldId, HoldLevel, HoldRequest};
-use elzevir_app::koha_migration::KohaHistoryBatch;
 use elzevir_app::loans::{CheckinRequest, CheckoutRequest, RenewRequest};
 use elzevir_app::patron_account::PatronAccounts;
 use elzevir_app::patrons::{
@@ -463,9 +462,7 @@ fn the_koha_switch_logs_how_many_and_the_run_counts_what_older_versions_logged()
     let library = library();
     submit(
         &library.store,
-        WriteCommand::Patrons(PatronCommand::MigrateKohaHistory(Box::new(
-            KohaHistoryBatch::default(),
-        ))),
+        WriteCommand::Patrons(PatronCommand::MigrateKohaHistory(Box::default())),
     );
     let logged = |kind: &str| -> String {
         library

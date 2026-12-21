@@ -205,8 +205,9 @@ fn a_patron_searches_copies_and_forgets_their_history() {
     };
     // What the staff read of Ana, before and after she forgets.
     let staff = sign_in(address, "cir");
+    let as_staff = |path: String| request(address, "GET", &path, &staff, "");
     let staff_history = format!("/equipe/leitores/{ana}/historico");
-    let trail = request(address, "GET", &staff_history, &staff, "");
+    let trail = as_staff(staff_history.clone());
     assert!(
         trail.contains("Lent 0001") && trail.contains("Returned 0001"),
         "{trail}"
@@ -229,7 +230,7 @@ fn a_patron_searches_copies_and_forgets_their_history() {
 
     // The staff's log forgets with her (lgpd.md, items 35 to 37): no line of her History
     // names the Item, and the fine stays on her account.
-    let trail = request(address, "GET", &staff_history, &staff, "");
+    let trail = as_staff(staff_history);
     assert_status(&trail, 200);
     assert!(
         trail.contains("Reading history forgotten by the patron")
@@ -237,13 +238,7 @@ fn a_patron_searches_copies_and_forgets_their_history() {
             && !trail.contains("Returned 0001"),
         "{trail}"
     );
-    let record = request(
-        address,
-        "GET",
-        &format!("/equipe/leitores/{ana}"),
-        &staff,
-        "",
-    );
+    let record = as_staff(format!("/equipe/leitores/{ana}"));
     assert!(record.contains("Overdue fine · 0001"), "{record}");
 
     // Item 74: logged without a staff actor, and the rows stay without anyone.
