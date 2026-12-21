@@ -62,6 +62,7 @@ mod content_showcase;
 mod contents;
 mod contents_shown;
 mod contextual_help;
+mod cords;
 mod cover_choices;
 mod covers;
 mod creating;
@@ -467,6 +468,8 @@ pub struct AppState {
     /// The hosts and parts of Instances (docs/specs/catalog/parts-and-host.md, items 19
     /// and 20).
     hosts: Option<Arc<dyn elzevir_app::host_view::HostReader>>,
+    /// The relations of a block of the canvas (docs/specs/catalog/cord-list.md).
+    cords: Option<Arc<dyn elzevir_app::cords::CordReader>>,
     /// The network for "Look for covers" (covers.md, item 33).
     cover_finder: Option<Arc<dyn elzevir_app::cover_lookup::search::choices::CoverFinder>>,
     /// The page security policy: images only from the server and from the hosts of the
@@ -622,6 +625,7 @@ impl AppState {
             pages: None,
             covers: None,
             hosts: None,
+            cords: None,
             cover_finder: None,
             policy: security::policy(&config.cover_hosts),
             appearance: None,
@@ -1061,6 +1065,14 @@ impl AppState {
     #[must_use]
     pub fn with_hosts(mut self, hosts: Arc<dyn elzevir_app::host_view::HostReader>) -> Self {
         self.hosts = Some(hosts);
+        self
+    }
+
+    /// Connects the relations of the canvas's blocks (docs/specs/catalog/cord-list.md).
+    /// Without them the list of cords does not exist.
+    #[must_use]
+    pub fn with_cords(mut self, cords: Arc<dyn elzevir_app::cords::CordReader>) -> Self {
+        self.cords = Some(cords);
         self
     }
 
@@ -2142,6 +2154,7 @@ fn block_routes() -> Router<AppState> {
             "/equipe/acervo/instancia/{id}/campos",
             get(record_fields::record_fields),
         )
+        .route("/equipe/acervo/cordas/{block}", get(cords::show))
         .route(
             "/equipe/acervo/instancia/{id}/partes",
             get(host_parts::dialog),

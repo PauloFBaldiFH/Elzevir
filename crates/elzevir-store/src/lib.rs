@@ -67,6 +67,7 @@ mod config;
 mod content_images;
 mod content_versions;
 mod contents;
+mod cords;
 mod cover_lookups;
 mod cover_searches;
 mod covers;

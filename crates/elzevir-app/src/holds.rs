@@ -171,6 +171,12 @@ pub enum HoldRefused {
         /// The most one action takes.
         most: usize,
     },
+    /// The Item read has no hold waiting for pickup (holds.md, item 39).
+    #[error("the item has no hold waiting for pickup")]
+    NoWaitingHold,
+    /// The Item's hold is not past its last day, or has none recorded (holds.md, item 39).
+    #[error("the hold is still within its pickup period")]
+    NotPastLastDay(Option<Date>),
 }
 
 impl HoldRefused {
@@ -188,6 +194,9 @@ impl HoldRefused {
             Self::SetAside => "hold-error-set-aside",
             Self::SuspendSetAside => "hold-error-suspend-set-aside",
             Self::TooManyAtOnce { .. } => "waiting-error-too-many",
+            Self::NoWaitingHold => "waiting-collect-error-not-waiting",
+            Self::NotPastLastDay(Some(_)) => "waiting-collect-error-not-past",
+            Self::NotPastLastDay(None) => "waiting-collect-error-no-last-day",
             Self::Rules(refusal) => match refusal {
                 HoldRefusal::PickupNotValid => "hold-error-pickup",
                 HoldRefusal::Restricted => "hold-error-restricted",

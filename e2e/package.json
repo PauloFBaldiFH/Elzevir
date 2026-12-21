@@ -14,6 +14,7 @@
     "staff-sign-in-wait": "node staff-sign-in-wait.mjs",
     "operate-by-code": "node operate-by-code.mjs",
     "catalog-block-keys": "node catalog-block-keys.mjs",
+    "catalog-cords": "node catalog-cords.mjs",
     "item-grid-batch": "node item-grid-batch.mjs",
     "call-number-apply": "node call-number-apply.mjs",
     "call-number-publish": "node call-number-publish.mjs",
