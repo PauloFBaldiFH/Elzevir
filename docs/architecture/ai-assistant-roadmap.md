@@ -1142,3 +1142,15 @@ production consumer of the interpreter. It already shows both years
 and opens the public form. Compare the result with manual bounds,
 including undated editions, hidden records and exclusions. No clock,
 provider, new index or stored query is needed.
+
+### IA7p compact publication intervals
+
+After #1385 and the successful Main run on #1401, checked main at
+`e4a906a31`. Reporting, checkout documentation and panel work touch
+other paths. The only production consumer remains the staff preview.
+
+A desk operator can type a [short interval](../specs/catalog/guided-discovery.md#compact-publication-intervals-ia7p)
+after all quoted conditions. Reuse the explicit two-year check so
+the catalog cannot silently swap or discard an endpoint. Compare
+the preview with the long form and verify public hits with hidden
+and undated records. No change to storage, permissions or providers.

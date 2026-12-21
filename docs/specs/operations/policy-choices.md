@@ -296,7 +296,7 @@
     `OverduesBlockRenewing`, default `allow`), the first choice of the type
     `options`: a closed list of words, declared in the registry with Koha's
     default among them, kept as a text column whose `CHECK` holds the same
-    list (migration 227). The screen offers them as one radio button each;
+    list (migration 228). The screen offers them as one radio button each;
     the command refuses any other word (`WrongType`); the switch from Koha
     saves the value only when Koha's text is exactly one of the words. Its
     preview counts the open loans whose renewal the overdues refuse now and
