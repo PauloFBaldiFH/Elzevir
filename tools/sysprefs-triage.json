@@ -251,12 +251,12 @@
       "nota": "Staff cannot mark a single loan for automatic renewal; the circulation rule and the patron decide (automatic-renewal.md, section 6). Marking it at the desk becomes a choice of the group \"Loan and due date\"."
     },
     "AllowStaffToSetCheckoutsVisibilityForGuarantor": {
-      "destino": "revisar",
-      "nota": "Decide in the patron spec (Phase 2)."
+      "destino": "fixo",
+      "nota": "Staff with the patrons permission may always set it, at the request of the patron or the family (guarantors.md, item 13). Nothing shows to the guarantor until someone turns it on, and each change is logged."
     },
     "AllowStaffToSetFinesVisibilityForGuarantor": {
-      "destino": "revisar",
-      "nota": "Decide in the patron spec (Phase 2)."
+      "destino": "fixo",
+      "nota": "Staff with the patrons permission may always set it, at the request of the patron or the family (guarantors.md, item 13). Nothing shows to the guarantor until someone turns it on, and each change is logged."
     },
     "AllowTooManyOverride": {
       "destino": "planejada",
@@ -300,12 +300,14 @@
       "nota": "Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior."
     },
     "AnonymizeLastBorrower": {
-      "destino": "revisar",
-      "nota": "Decide in the patron spec (Phase 2)."
+      "destino": "planejada",
+      "item": "W4-18",
+      "nota": "The last borrower is kept only with the reading history, whose period is already a setting. This period comes with the choice to keep the last borrower at all, in the group \"Privacy and retention\"."
     },
     "AnonymizeLastBorrowerDays": {
-      "destino": "revisar",
-      "nota": "Decide in the patron spec (Phase 2)."
+      "destino": "planejada",
+      "item": "W4-18",
+      "nota": "The last borrower is kept only with the reading history, whose period is already a setting. This period comes with the choice to keep the last borrower at all, in the group \"Privacy and retention\"."
     },
     "AnonymousPatron": {
       "destino": "revisar",
@@ -449,8 +451,9 @@
       "nota": "A receipt shows the number of the payment line, one sequence for the whole library. The numbering by year or by branch that public accounting asks for comes with receiving payment."
     },
     "AutoEmailNewUser": {
-      "destino": "revisar",
-      "nota": "Decide in the patron spec (Phase 2)."
+      "destino": "planejada",
+      "item": "W2-25",
+      "nota": "A new patron gets no welcome message. It comes with the missing notices."
     },
     "AutoILLBackendPriority": {
       "destino": "fora-v1",
@@ -470,8 +473,9 @@
       "nota": "There is no dialog to dismiss: the check-in itself sends the item to its branch and says so (check-in.md, item 8)."
     },
     "AutomaticEmailReceipts": {
-      "destino": "revisar",
-      "nota": "Decide in the patron spec (Phase 2)."
+      "destino": "planejada",
+      "item": "W2-13",
+      "nota": "The receipt of a payment is printed (receipts.md). Sending it by e-mail comes with receiving payment."
     },
     "AutomaticItemReturn": {
       "destino": "planejada",
@@ -484,12 +488,12 @@
       "nota": "See docs/specs/circulation/automatic-renewal.md, item 6."
     },
     "autoMemberNum": {
-      "destino": "revisar",
-      "nota": "Decide in the patron spec (Phase 2)."
+      "destino": "interface",
+      "nota": "Self-registration and the replacement of a card take the next number when the field is empty (patrons.md, item 29), and staff may always type the one on the card."
     },
     "autoMemberNumValue": {
-      "destino": "revisar",
-      "nota": "Decide in the patron spec (Phase 2)."
+      "destino": "interface",
+      "nota": "The next number is read from the numbers in use, former cards included, so there is no counter to keep right (patrons.md, item 30)."
     },
     "AutoRemoveOverduesRestrictions": {
       "destino": "planejada",
@@ -592,12 +596,13 @@
       "nota": "Refused today, as in Koha by default. Refusing leaves the loan open on the patron, with the fine running, for something the library did to the item, so it becomes a row of the block matrix (decision F-01)."
     },
     "BorrowerMandatoryField": {
-      "destino": "revisar",
-      "nota": "Decide in the patron spec (Phase 2)."
+      "destino": "planejada",
+      "item": "W2-24",
+      "nota": "The card lets the library choose what its patron form asks for and what it requires."
     },
     "borrowerRelationship": {
-      "destino": "revisar",
-      "nota": "Decide in the patron spec (Phase 2)."
+      "destino": "regra",
+      "nota": "The library keeps its own list of relationships (guarantors.md, item 1), and the switch brings Koha's."
     },
     "BorrowerRenewalPeriodBase": {
       "destino": "config",
@@ -609,12 +614,13 @@
       "nota": "The audit_log records every write. There is no setting to enable or disable."
     },
     "BorrowersTitles": {
-      "destino": "revisar",
-      "nota": "Decide in the patron spec (Phase 2)."
+      "destino": "regra",
+      "nota": "A library that uses titles such as \"Dr.\" registers an additional field with its list of values (patron-attributes.md)."
     },
     "BorrowerUnwantedField": {
-      "destino": "revisar",
-      "nota": "Decide in the patron spec (Phase 2)."
+      "destino": "planejada",
+      "item": "W2-24",
+      "nota": "The card lets the library choose what its patron form asks for and what it requires."
     },
     "BranchTransferLimitsType": {
       "destino": "regra",
@@ -666,8 +672,9 @@
       "nota": "Koha reads it only with separate branches. The rule \"holds allowed from\" already limits holds by branch and policy (holds.md, item 4.6)."
     },
     "CardnumberLength": {
-      "destino": "revisar",
-      "nota": "Decide in the patron spec (Phase 2)."
+      "destino": "planejada",
+      "item": "W2-24",
+      "nota": "A card number has up to 32 characters (patrons.md, item 4). A fixed length, which catches a scan cut short, comes with the library's own form."
     },
     "CardnumberLog": {
       "destino": "fixo",
@@ -710,16 +717,18 @@
       "nota": "`circulation.closed_days.charge_fines_on_closed_days` of data/elzevir/policy-choices.json, in the group \"Closed days\" (docs/specs/circulation/fines.md), set under Administration > Policy choices; the switch saves the value Koha had."
     },
     "CheckPrevCheckout": {
-      "destino": "revisar",
-      "nota": "Decide in the patron spec (Phase 2)."
+      "destino": "planejada",
+      "item": "W2-29",
+      "nota": "The card warns when the patron already took the title, for patrons who agreed to keep their reading history, with the period to look back as a choice."
     },
     "CheckPrevCheckoutDelay": {
-      "destino": "revisar",
-      "nota": "Decide in the patron spec (Phase 2)."
+      "destino": "planejada",
+      "item": "W2-29",
+      "nota": "The card warns when the patron already took the title, for patrons who agreed to keep their reading history, with the period to look back as a choice."
     },
     "ChildNeedsGuarantor": {
-      "destino": "plataforma",
-      "nota": "Hidden preference in Koha (internal state, OAI-PMH, usage statistics)."
+      "destino": "regra",
+      "nota": "Each patron category says whether its patrons never, may or must have a guarantor (guarantors.md, item 2). The switch reads it to fill the categories."
     },
     "CircAutoPrintQuickSlip": {
       "destino": "planejada",
@@ -791,8 +800,9 @@
       "nota": "Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior."
     },
     "CollapseFieldsPatronAddForm": {
-      "destino": "revisar",
-      "nota": "Decide in the patron spec (Phase 2)."
+      "destino": "planejada",
+      "item": "W2-24",
+      "nota": "There is one short form (patrons.md, item 4). Which fields come first and which stay folded comes with the library's own form."
     },
     "ComponentSortField": {
       "destino": "revisar",
@@ -826,12 +836,12 @@
       "nota": "Decide in the cataloging spec (Phase 1)."
     },
     "CookieConsent": {
-      "destino": "revisar",
-      "nota": "Decide in the patron spec (Phase 2)."
+      "destino": "fixo",
+      "nota": "No banner: the only cookies are those that keep a person signed in, and no visitor is tracked. There is nothing to consent to."
     },
     "CookieConsentedJS": {
-      "destino": "revisar",
-      "nota": "Decide in the patron spec (Phase 2)."
+      "destino": "plataforma",
+      "nota": "It runs a script of the library's after consent. Elzevir loads no script that the library writes (appearance.md, item 9)."
     },
     "CreateAVFromCataloguing": {
       "destino": "revisar",
@@ -961,12 +971,12 @@
       "nota": "Long overdue items of every category are marked lost (account.md, section 5). Sparing some categories, such as teachers, becomes a choice beside the other long overdue ones."
     },
     "DefaultPatronSearchFields": {
-      "destino": "revisar",
-      "nota": "Decide in the patron spec (Phase 2)."
+      "destino": "regra",
+      "nota": "The search always reads the card number, former cards, CPF and name, and each additional field says whether it is searched too (patron-attributes.md, item 14)."
     },
     "DefaultPatronSearchMethod": {
-      "destino": "revisar",
-      "nota": "Decide in the patron spec (Phase 2)."
+      "destino": "interface",
+      "nota": "The search finds any part of the name, which includes the ones that start with the text, and an exact card number or CPF comes alone and first (patrons.md, item 10)."
     },
     "DefaultSaveRecordFileID": {
       "destino": "revisar",
@@ -1118,16 +1128,19 @@
       "nota": "A new suggestion shows in the staff worklist and sends no e-mail to the library (suggestions.md). Whether to send one, and to which address, becomes a choice of the group \"Acquisitions and suggestions\"."
     },
     "EmailFieldPrecedence": {
-      "destino": "revisar",
-      "nota": "Decide in the patron spec (Phase 2)."
+      "destino": "planejada",
+      "item": "W2-24",
+      "nota": "A patron has one e-mail address (patrons.md, item 4), so there is nothing to choose between. A second address, such as the one from work or of the family, comes with the fields of the library's form."
     },
     "EmailFieldPrimary": {
-      "destino": "revisar",
-      "nota": "Decide in the patron spec (Phase 2)."
+      "destino": "planejada",
+      "item": "W2-24",
+      "nota": "A patron has one e-mail address (patrons.md, item 4), so there is nothing to choose between. A second address, such as the one from work or of the family, comes with the fields of the library's form."
     },
     "EmailFieldSelection": {
-      "destino": "revisar",
-      "nota": "Decide in the patron spec (Phase 2)."
+      "destino": "planejada",
+      "item": "W2-24",
+      "nota": "A patron has one e-mail address (patrons.md, item 4), so there is nothing to choose between. A second address, such as the one from work or of the family, comes with the fields of the library's form."
     },
     "emailLibrarianWhenHoldIsPlaced": {
       "destino": "planejada",
@@ -1161,8 +1174,9 @@
       "nota": "A new suggestion shows in the staff worklist and sends no e-mail to the library (suggestions.md). Whether to send one, and to which address, becomes a choice of the group \"Acquisitions and suggestions\"."
     },
     "EmailSMSSendDriverFromAddress": {
-      "destino": "revisar",
-      "nota": "Decide in the patron spec (Phase 2)."
+      "destino": "config",
+      "chave": "[notices.sms]",
+      "nota": "Koha names a Perl driver and its account. Elzevir sends to the address of any SMS service, with the token in an environment variable, and has WhatsApp and Telegram beside it (message-preferences.md, item 20)."
     },
     "EnableAdvancedCatalogingEditor": {
       "destino": "revisar",
@@ -1174,12 +1188,13 @@
       "nota": "Booking an item for a future date needs hourly loans and opening hours first (`U-03`)."
     },
     "EnableBorrowerFiles": {
-      "destino": "revisar",
-      "nota": "Decide in the patron spec (Phase 2)."
+      "destino": "fora-v1",
+      "retomada": "a library in use has to keep documents of patrons, with its legal basis and period stated",
+      "nota": "Copies of documents are the heaviest personal data a library can hold. The fields and the notes cover what the desk needs (patrons.md and patron-attributes.md)."
     },
     "EnableExpiredPasswordReset": {
-      "destino": "revisar",
-      "nota": "Decide in the patron spec (Phase 2)."
+      "destino": "fixo",
+      "nota": "Passwords do not expire. Forcing people to change them from time to time leads to weaker ones, and current guidance on passwords advises against it."
     },
     "EnableItemGroupHolds": {
       "destino": "fora-v1",
@@ -1208,12 +1223,12 @@
       "nota": "Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior."
     },
     "EnhancedMessagingPreferences": {
-      "destino": "revisar",
-      "nota": "Decide in the patron spec (Phase 2)."
+      "destino": "fixo",
+      "nota": "Always on: staff see and change which notices each patron gets (message-preferences.md). Off, a patron who asks to stop a notice could not be served."
     },
     "EnhancedMessagingPreferencesOPAC": {
-      "destino": "revisar",
-      "nota": "Decide in the patron spec (Phase 2)."
+      "destino": "fixo",
+      "nota": "Always on: patrons choose their own notices in the OPAC account (message-preferences.md, item 6). They decide how the library writes to them."
     },
     "ERMModule": {
       "destino": "fora-v1",
@@ -1267,18 +1282,18 @@
       "nota": "A hold past its last day is cancelled even on a closed day, as in Koha by default (holds.md, item 18). It joins the question about which closed days count."
     },
     "ExportCircHistory": {
-      "destino": "planejada",
-      "item": "W2-26",
-      "nota": "The loans of a patron go out in the complete export of their data (lgpd.md), for the staff. The list of loans with the description of each title, for the patron, comes with the page \"Privacy\"."
+      "destino": "fora-v1",
+      "retomada": "a library asks to take the titles a patron has on loan out as catalog records",
+      "nota": "The loans go out in the complete copy of the patron's data (lgpd.md, item 9), and patrons download their own reading history (patron-account.md, item 72). What is missing is the export of those titles as catalog records from the patron record."
     },
     "ExportRemoveFields": {
-      "destino": "planejada",
-      "item": "W2-26",
-      "nota": "The loans of a patron go out in the complete export of their data (lgpd.md), for the staff. The list of loans with the description of each title, for the patron, comes with the page \"Privacy\"."
+      "destino": "fora-v1",
+      "retomada": "a library asks to take the titles a patron has on loan out as catalog records",
+      "nota": "The loans go out in the complete copy of the patron's data (lgpd.md, item 9), and patrons download their own reading history (patron-account.md, item 72). What is missing is the export of those titles as catalog records from the patron record."
     },
     "ExtendedPatronAttributes": {
-      "destino": "revisar",
-      "nota": "Decide in the patron spec (Phase 2)."
+      "destino": "regra",
+      "nota": "Always available: a library that wants no additional field registers none (patron-attributes.md)."
     },
     "FacetLabelTruncationLength": {
       "destino": "revisar",
@@ -1297,16 +1312,17 @@
       "nota": "Planned for elzevir.toml ([interface], with languages and date formats), with no field yet. Non-default values go to [koha_legacy]."
     },
     "FailedLoginAttempts": {
-      "destino": "revisar",
-      "nota": "Decide in the patron spec (Phase 2)."
+      "destino": "fixo",
+      "nota": "After 5 wrong passwords in 15 minutes the card number waits 15 minutes (patron-account.md, item 7). A lock that lasts until staff act, as Koha's, would let anyone lock another person out. The attempts and the wait of staff accounts become a choice with `W2-28`."
     },
     "FallbackToSMSIfNoEmail": {
-      "destino": "revisar",
-      "nota": "Decide in the patron spec (Phase 2)."
+      "destino": "interface",
+      "nota": "The patron chooses e-mail, mobile or both for each notice, the answer to a suggestion included, so nothing falls back by itself to a number they did not choose (message-preferences.md, items 2 and 21)."
     },
     "FeeOnChangePatronCategory": {
-      "destino": "revisar",
-      "nota": "Decide in the patron spec (Phase 2)."
+      "destino": "planejada",
+      "item": "W2-24",
+      "nota": "Categories charge no enrolment fee (patrons.md, section 5). The enrolment cycle decides the fee, and charging it on a change of category goes with it."
     },
     "FilterBeforeOverdueReport": {
       "destino": "interface",
@@ -1365,8 +1381,9 @@
       "nota": "Covered by Elzevir's platform (panel, server elzevir.toml, sessions, SMTP)."
     },
     "ForcePasswordResetWhenSetByStaff": {
-      "destino": "revisar",
-      "nota": "Decide in the patron spec (Phase 2)."
+      "destino": "planejada",
+      "item": "W2-26",
+      "nota": "A password that staff set works until the patron changes it. Asking for a new one at the first sign-in comes with the complete account."
     },
     "FRBRizeEditions": {
       "destino": "fora-v1",
@@ -1653,12 +1670,13 @@
       "nota": "Elzevir search uses Tantivy. Decide in the search spec (Phase 1) which settings become options."
     },
     "intranetreadinghistory": {
-      "destino": "revisar",
-      "nota": "Decide in the patron spec (Phase 2)."
+      "destino": "planejada",
+      "item": "W4-18",
+      "nota": "Only patrons who agreed have a history, and staff do not open it on the patron record (patrons.md, section 5). Whether staff may see it is a choice of the group \"Privacy and retention\"."
     },
     "IntranetReadingHistoryHolds": {
-      "destino": "revisar",
-      "nota": "Decide in the patron spec (Phase 2)."
+      "destino": "fixo",
+      "nota": "The ended holds open with the circulation permission, and each opening is logged (holds.md, item 25). Staff answer \"what happened to my hold\" with it, and the permission already says who may."
     },
     "IntranetSlipPrinterJS": {
       "destino": "interface",
@@ -1784,8 +1802,8 @@
       "nota": "Decide in the authority spec."
     },
     "ListOwnerDesignated": {
-      "destino": "revisar",
-      "nota": "Decide in the patron spec (Phase 2)."
+      "destino": "fixo",
+      "nota": "Nobody inherits the lists: a patron owns no public list, and a shared one is handed over by its owner or ends with them (lists.md, items 25 and 27). A person who took over private reading lists would see what someone else read."
     },
     "ListOwnershipUponPatronDeletion": {
       "destino": "fixo",
@@ -1947,16 +1965,17 @@
       "nota": "Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior."
     },
     "MembershipExpiryDaysNotice": {
-      "destino": "revisar",
-      "nota": "Decide in the patron spec (Phase 2)."
+      "destino": "planejada",
+      "item": "W2-24",
+      "nota": "The card brings the notice before the enrolment expires, with its number of days."
     },
     "MergeReportFields": {
       "destino": "revisar",
       "nota": "Decide in the cataloging spec (Phase 1)."
     },
     "minPasswordLength": {
-      "destino": "revisar",
-      "nota": "Decide in the patron spec (Phase 2)."
+      "destino": "fixo",
+      "nota": "At least 8 characters for patrons (patron-account.md). Fewer would be unsafe, and a patron who wants a longer one types it."
     },
     "NewItemsDefaultLocation": {
       "destino": "revisar",
@@ -2014,12 +2033,14 @@
       "nota": "The audit_log records every write. There is no setting to enable or disable."
     },
     "NotifyBorrowerDeparture": {
-      "destino": "revisar",
-      "nota": "Decide in the patron spec (Phase 2)."
+      "destino": "planejada",
+      "item": "W2-24",
+      "nota": "The desk is told when the enrolment has expired, not before. How many days ahead comes with the enrolment cycle."
     },
     "NotifyPasswordChange": {
-      "destino": "revisar",
-      "nota": "Decide in the patron spec (Phase 2)."
+      "destino": "planejada",
+      "item": "W2-26",
+      "nota": "The page and the History say that the password changed (patron-account.md, item 62), and no notice goes out. The notice, which warns of a change the patron did not make, comes with the complete account."
     },
     "NovelistSelectEnabled": {
       "destino": "fora-v1",
@@ -2717,8 +2738,9 @@
       "nota": "Elzevir search uses Tantivy. Decide in the search spec (Phase 1) which settings become options."
     },
     "PatronAgeRestriction": {
-      "destino": "revisar",
-      "nota": "Decide in the patron spec (Phase 2)."
+      "destino": "planejada",
+      "item": "W2-24",
+      "nota": "Self-registration has no age limit. It is often a rule of the institution for minors, so it comes with the library's own form."
     },
     "PatronAnonymizeDelay": {
       "destino": "config",
@@ -2731,16 +2753,18 @@
       "nota": "The patron is found after Enter, by name, card or document (patrons.md). Suggestions while typing come with this card."
     },
     "PatronDuplicateMatchingAddFields": {
-      "destino": "revisar",
-      "nota": "Decide in the patron spec (Phase 2)."
+      "destino": "fixo",
+      "nota": "Surname, given name and date of birth, Koha's default, compared without case and with a missing value treated as unknown (patrons.md, item 18c). Card number and CPF are unique anyway, and the staff member decides in the end."
     },
     "patronimages": {
-      "destino": "revisar",
-      "nota": "Decide in the patron spec (Phase 2)."
+      "destino": "fora-v1",
+      "retomada": "the library's legal review of minors and of photos is done (card `X-02`)",
+      "nota": "A photo is personal data with its own consent. It is decided together with the registration of minors (patron-cards.md, item 17)."
     },
     "PatronQuickAddFields": {
-      "destino": "revisar",
-      "nota": "Decide in the patron spec (Phase 2)."
+      "destino": "planejada",
+      "item": "W2-24",
+      "nota": "There is one short form (patrons.md, item 4). Which fields come first and which stay folded comes with the library's own form."
     },
     "PatronRemovalDelay": {
       "destino": "fixo",
@@ -2813,12 +2837,13 @@
       "nota": "Needs the mail server of [notices.email], so self_registration is written turned off. See docs/specs/opac/patron-account.md, item 41."
     },
     "PatronsPerPage": {
-      "destino": "revisar",
-      "nota": "Decide in the patron spec (Phase 2)."
+      "destino": "interface",
+      "nota": "Pages of 50, with the true total and the arrow keys to walk the list (patrons.md, item 10)."
     },
     "PhoneNotification": {
-      "destino": "revisar",
-      "nota": "Decide in the patron spec (Phase 2)."
+      "destino": "fora-v1",
+      "retomada": "a library in use has a service that calls patrons",
+      "nota": "Voice calls need a service under contract. Notices reach the phone as SMS, WhatsApp or Telegram (message-preferences.md)."
     },
     "PlaceHoldsOnOrdersFromSuggestions": {
       "destino": "planejada",
@@ -2826,8 +2851,9 @@
       "nota": "Ordering from a suggestion places no hold for the patron who suggested it (orders.md, section 5). The card closes the loop with that patron."
     },
     "PrefillGuaranteeField": {
-      "destino": "revisar",
-      "nota": "Decide in the patron spec (Phase 2)."
+      "destino": "planejada",
+      "item": "W2-24",
+      "nota": "The form of a dependent starts empty. Copying the address and phone of the guarantor comes with the library's own form."
     },
     "PrefillItem": {
       "destino": "revisar",
@@ -2881,12 +2907,14 @@
       "nota": "Decide for each tool when it is specified."
     },
     "PrivacyPolicyConsent": {
-      "destino": "revisar",
-      "nota": "Decide in the patron spec (Phase 2)."
+      "destino": "planejada",
+      "item": "W2-26",
+      "nota": "The page \"Privacy\" (patron-account.md, items 64 to 70) says what the library keeps and for how long, and asks for no consent to a policy of the library. The consent, with the address of the policy, comes with the complete account."
     },
     "PrivacyPolicyURL": {
-      "destino": "revisar",
-      "nota": "Decide in the patron spec (Phase 2)."
+      "destino": "planejada",
+      "item": "W2-26",
+      "nota": "The page \"Privacy\" (patron-account.md, items 64 to 70) says what the library keeps and for how long, and asks for no consent to a policy of the library. The consent, with the address of the policy, comes with the complete account."
     },
     "ProcessingFeeNote": {
       "destino": "planejada",
@@ -2894,20 +2922,21 @@
       "nota": "The processing fee is charged with its type and the title (lost-items.md, item 4), with no text of the library's. The text becomes a choice among those about money."
     },
     "ProtectSuperlibrarianPrivileges": {
-      "destino": "revisar",
-      "nota": "Decide in the patron spec (Phase 2)."
+      "destino": "planejada",
+      "item": "W2-28",
+      "nota": "An account that manages staff accounts may give any permission today, administration included (staff-profiles.md). Reserving it to those who already have it becomes a choice of the group \"Staff and access\"."
     },
     "Pseudonymization": {
-      "destino": "revisar",
-      "nota": "Decide in the patron spec (Phase 2)."
+      "destino": "interface",
+      "nota": "Loans and returns stay for the statistics when a patron is anonymized or the period of the history ends, with the link to the person removed (lgpd.md, items 2 and 13). There is no second copy of the database to protect."
     },
     "PseudonymizationPatronFields": {
-      "destino": "revisar",
-      "nota": "Decide in the patron spec (Phase 2)."
+      "destino": "interface",
+      "nota": "Loans and returns stay for the statistics when a patron is anonymized or the period of the history ends, with the link to the person removed (lgpd.md, items 2 and 13). There is no second copy of the database to protect."
     },
     "PseudonymizationTransactionFields": {
-      "destino": "revisar",
-      "nota": "Decide in the patron spec (Phase 2)."
+      "destino": "interface",
+      "nota": "Loans and returns stay for the statistics when a patron is anonymized or the period of the history ends, with the link to the person removed (lgpd.md, items 2 and 13). There is no second copy of the database to protect."
     },
     "PurgeListShareInvitesOlderThan": {
       "destino": "revisar",
@@ -2971,8 +3000,9 @@
       "nota": "Always recorded: every checkout goes to the audit log with the staff account that made it. A desk operation with no author could not be checked later."
     },
     "RedirectGuaranteeEmail": {
-      "destino": "revisar",
-      "nota": "Decide in the patron spec (Phase 2)."
+      "destino": "planejada",
+      "item": "W2-25",
+      "nota": "Notices go only to the patron. A copy to the guarantor comes with the missing notices, and for minors with card `X-02`."
     },
     "RedirectToSoleResult": {
       "destino": "revisar",
@@ -3047,8 +3077,8 @@
       "nota": "The card creates the types of payment (cash, card, Pix and others) and the choice to require one."
     },
     "RequireStrongPassword": {
-      "destino": "revisar",
-      "nota": "Decide in the patron spec (Phase 2)."
+      "destino": "fixo",
+      "nota": "The length is what protects a password, and there is no rule about capital letters and digits, which leads people to predictable ones such as \"Senha123\" (patron-account.md)."
     },
     "ReservesControlBranch": {
       "destino": "planejada",
@@ -3105,8 +3135,9 @@
       "nota": "A suspended patron still renews at the desk, as in Koha by default (suspension.md, section 5). It becomes a choice of the group \"Patron blocks\"."
     },
     "RestrictPatronsWithFailedNotices": {
-      "destino": "revisar",
-      "nota": "Decide in the patron spec (Phase 2)."
+      "destino": "planejada",
+      "item": "W2-25",
+      "nota": "A failed notice stays in the queue as failed (notices.md, item 21). The notice center shows it to staff, and what to do with the patron is chosen there."
     },
     "RetainCatalogSearchTerms": {
       "destino": "revisar",
@@ -3307,8 +3338,9 @@
       "nota": "The staff interface is redesigned. Preferences become design tokens or are removed."
     },
     "ShowPatronFirstnameIfDifferentThanPreferredname": {
-      "destino": "revisar",
-      "nota": "Decide in the patron spec (Phase 2)."
+      "destino": "planejada",
+      "item": "W2-24",
+      "nota": "There is one given name and no preferred name yet. The preferred name, which includes the social name used in Brazil, comes with the fields of the library's form, and with it which name each screen shows."
     },
     "ShowPatronImageInWebBasedSelfCheck": {
       "destino": "fora-v1",
@@ -3339,25 +3371,30 @@
       "nota": "An item with a positive \"not for loan\" status fills no hold, and one on order may (holds.md, item 13). Keeping out only some of those statuses, such as an item still being processed, becomes a choice of the group \"Holds\"."
     },
     "SMSSendAdditionalOptions": {
-      "destino": "revisar",
-      "nota": "Decide in the patron spec (Phase 2)."
+      "destino": "config",
+      "chave": "[notices.sms]",
+      "nota": "Koha names a Perl driver and its account. Elzevir sends to the address of any SMS service, with the token in an environment variable, and has WhatsApp and Telegram beside it (message-preferences.md, item 20)."
     },
     "SMSSendDriver": {
-      "destino": "revisar",
-      "nota": "Decide in the patron spec (Phase 2)."
+      "destino": "config",
+      "chave": "[notices.sms]",
+      "nota": "Koha names a Perl driver and its account. Elzevir sends to the address of any SMS service, with the token in an environment variable, and has WhatsApp and Telegram beside it (message-preferences.md, item 20)."
     },
     "SMSSendMaxChar": {
-      "destino": "revisar",
-      "nota": "Decide in the patron spec (Phase 2)."
+      "destino": "config",
+      "chave": "[notices.sms] max_chars",
+      "nota": "Same rule: a longer text is cut and ends with \"...\" (message-preferences.md, item 20)."
     },
     "SMSSendPassword": {
-      "destino": "revisar",
-      "segredo": true,
-      "nota": "Decide in the patron spec (Phase 2)."
+      "destino": "config",
+      "chave": "[notices.sms]",
+      "nota": "Koha names a Perl driver and its account. Elzevir sends to the address of any SMS service, with the token in an environment variable, and has WhatsApp and Telegram beside it (message-preferences.md, item 20).",
+      "segredo": true
     },
     "SMSSendUsername": {
-      "destino": "revisar",
-      "nota": "Decide in the patron spec (Phase 2)."
+      "destino": "config",
+      "chave": "[notices.sms]",
+      "nota": "Koha names a Perl driver and its account. Elzevir sends to the address of any SMS service, with the token in an environment variable, and has WhatsApp and Telegram beside it (message-preferences.md, item 20)."
     },
     "SocialNetworks": {
       "destino": "revisar",
@@ -3423,8 +3460,9 @@
       "nota": "It says which branch sends the item that meets a hold. The list of holds to pull shows the hold to every branch that has a copy; the network item gives it to one, by an order the network registers."
     },
     "StatisticsFields": {
-      "destino": "revisar",
-      "nota": "Decide in the patron spec (Phase 2)."
+      "destino": "planejada",
+      "item": "W2-26",
+      "nota": "The patron record has no tab of counts. The card brings the full account of the patron, and the counts by policy, location and collection depend on the reading history they agreed to keep."
     },
     "StockRotation": {
       "destino": "fora-v1",
@@ -3576,8 +3614,9 @@
       "nota": "External enrichment services (covers, reviews) are deferred until after v1."
     },
     "TalkingTechItivaPhoneNotification": {
-      "destino": "revisar",
-      "nota": "Decide in the patron spec (Phase 2)."
+      "destino": "fora-v1",
+      "retomada": "a library in use has a service that calls patrons",
+      "nota": "Voice calls need a service under contract. Notices reach the phone as SMS, WhatsApp or Telegram (message-preferences.md)."
     },
     "TaxRates": {
       "destino": "interface",
@@ -3621,8 +3660,9 @@
       "nota": "Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior."
     },
     "TrackLastPatronActivityTriggers": {
-      "destino": "revisar",
-      "nota": "Decide in the patron spec (Phase 2)."
+      "destino": "planejada",
+      "item": "W4-18",
+      "nota": "The last day a patron was active is not kept. It is what tells an abandoned record from an active one when personal data is removed, so what counts as activity becomes a choice of the group \"Privacy and retention\"."
     },
     "TransfersBlockCirc": {
       "destino": "fixo",
@@ -3677,12 +3717,14 @@
       "nota": "Every renewal counts for one limit, that of the circulation rule (rules.md). A second limit, for renewals nobody saw the item for, only matters where patrons renew many times from home."
     },
     "UnsubscribeReflectionDelay": {
-      "destino": "revisar",
-      "nota": "Decide in the patron spec (Phase 2)."
+      "destino": "planejada",
+      "item": "W2-26",
+      "nota": "The card brings the request of a patron to be erased, which staff answer. The days to change their mind come with it."
     },
     "UpdateExpiryDateOnCategoryChange": {
-      "destino": "revisar",
-      "nota": "Decide in the patron spec (Phase 2)."
+      "destino": "planejada",
+      "item": "W2-24",
+      "nota": "Moving a patron to another category keeps the expiry date, which staff change in the same form (patrons.md, item 16). Asking, or recalculating, comes with the enrolment cycle."
     },
     "UpdateItemLocationOnCheckin": {
       "destino": "planejada",
@@ -3710,8 +3752,9 @@
       "nota": "The list of holds to pull does not mark an item not found on the shelf (holds-to-pull.md). The card brings the search on the shelf and its two outcomes."
     },
     "UpdateMessagingPrefsOnCategoryChange": {
-      "destino": "revisar",
-      "nota": "Decide in the patron spec (Phase 2)."
+      "destino": "planejada",
+      "item": "W2-24",
+      "nota": "Moving a patron to another category keeps their notices. Asking, or taking those of the new category, comes with the enrolment cycle."
     },
     "UpdateNotForLoanStatusOnCheckin": {
       "destino": "planejada",
@@ -3732,8 +3775,8 @@
       "nota": "Decide for each tool when it is specified."
     },
     "uppercasesurnames": {
-      "destino": "revisar",
-      "nota": "Decide in the patron spec (Phase 2)."
+      "destino": "fixo",
+      "nota": "The name is kept as the person writes it. Capital letters lose information that cannot be recovered (\"de\", \"da\", \"McKay\"), and a printed card can set its own style."
     },
     "URLLinkText": {
       "destino": "revisar",
@@ -3820,8 +3863,9 @@
       "nota": "An item with no replacement price charges nothing when lost (lost-items.md, section 6). A default price becomes a choice of the debt rules (decision D2)."
     },
     "useDischarge": {
-      "destino": "revisar",
-      "nota": "Decide in the patron spec (Phase 2)."
+      "destino": "planejada",
+      "item": "Q-01",
+      "nota": "The card brings the statement that the patron owes nothing, in two kinds, with a code anyone can check."
     },
     "UseHoldsQueueFilterOptions": {
       "destino": "interface",
