@@ -353,10 +353,9 @@ async function checkRoles(name, browser, base) {
   await page.goto(`${base}/search?q=vozes+${name}`);
   const record = await page.locator('a[href^="/record/"]').first().getAttribute("href");
   await page.goto(new URL(record, base).href);
-  const open = await until(page, async () => {
-    const texts = await drawn();
-    return texts.length > 0 ? texts : undefined;
-  }, `${name}: the cords of the public record`);
+  // Its one label is drawn only where the font leaves room for it, so the cords are awaited.
+  await until(page, () => page.locator("svg.cords .cord-path").count(), `${name}: the cords of the public record`);
+  const open = await drawn();
   const said = await page.locator(".card-work").first().getAttribute("data-cord-label");
   assert.equal(said, "written by|contribution|contribution|about", `${name}: the kinds of link of the public record`);
   assert.ok(!open.includes("trl") && !open.includes("no role"), `${name}: no role on the public record: ${open}`);
