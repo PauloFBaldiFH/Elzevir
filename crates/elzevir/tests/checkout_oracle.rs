@@ -121,6 +121,7 @@ fn checkout(
             desk: library.branches[desk],
             on_site: false,
             confirmed,
+            exception: None,
             at: "2026-11-19T10:00:00-03:00[America/Sao_Paulo]"
                 .parse()
                 .unwrap(),

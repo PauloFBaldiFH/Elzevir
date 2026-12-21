@@ -75,6 +75,36 @@
       "permission": "administration",
       "sensitivity": "money",
       "consumers": ["desk", "sip2", "periodic_run"]
+    },
+    {
+      "key": "circulation.desk_blocks.allow_fine_override",
+      "type": "boolean",
+      "koha_default": false,
+      "exceptions": [],
+      "koha_origin": ["AllowFineOverride"],
+      "effect": "decides",
+      "moment": "next_operations",
+      "group": "choice-group-desk-blocks",
+      "question": "choice-allow-fine-override",
+      "search_words": "choice-allow-fine-override-search",
+      "permission": "administration",
+      "sensitivity": "patron_block",
+      "consumers": ["desk", "sip2"]
+    },
+    {
+      "key": "circulation.desk_blocks.all_fines_need_override",
+      "type": "boolean",
+      "koha_default": true,
+      "exceptions": [],
+      "koha_origin": ["AllFinesNeedOverride"],
+      "effect": "decides",
+      "moment": "next_operations",
+      "group": "choice-group-desk-blocks",
+      "question": "choice-all-fines-need-override",
+      "search_words": "choice-all-fines-need-override-search",
+      "permission": "administration",
+      "sensitivity": "patron_block",
+      "consumers": ["desk", "sip2"]
     }
   ]
 }

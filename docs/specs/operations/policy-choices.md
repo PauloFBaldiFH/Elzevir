@@ -281,6 +281,16 @@
       renewal check, the same way: the checkout is impossible exactly where
       Koha's patron is over the limit, and the renewal is refused exactly
       where Koha answers `too_much_owing`.
+24. **The group "Desk blocks"** (evolution roadmap item `W1-8c`). Its
+    choices are the rows of the block matrix
+    ([desk exceptions](../circulation/desk-exceptions.md)); each blocks
+    patrons, so a change needs its reason. This item adds the debt rows:
+    `circulation.desk_blocks.allow_fine_override` (Koha: `AllowFineOverride`,
+    default no) and `circulation.desk_blocks.all_fines_need_override` (Koha:
+    `AllFinesNeedOverride`, default yes), boolean columns of the institution
+    row (migration 226), read at the desk and over SIP2. The switch from Koha
+    saves them like every boolean choice (item 22). Their effect and their
+    proof against the oracle are in desk exceptions, items 8 to 15.
 
 ## 2. Koha origins
 

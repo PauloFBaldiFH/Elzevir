@@ -32,6 +32,9 @@ pub(crate) struct Sources<'a> {
     pub(crate) names: &'a Names,
     /// Whether the account has the Administration permission.
     pub(crate) may_change_rules: bool,
+    /// Whether the account may open a desk exception, which decides the step of a debt
+    /// over its limit (docs/specs/circulation/desk-exceptions.md, item 10).
+    pub(crate) may_open_exception: bool,
 }
 
 /// The lines of `refusal` for the account of `session`: the scope names are read only when
@@ -51,6 +54,7 @@ pub(crate) async fn explained(
     let sources = Sources {
         names: names.as_ref().unwrap_or(&empty),
         may_change_rules: session.identity.can(Permission::Administration),
+        may_open_exception: session.identity.can(Permission::DeskException),
     };
     loan_refusal_notices(t, refusal, &sources)
 }
@@ -59,7 +63,10 @@ pub(crate) async fn explained(
 fn names_a_rule(refusal: &CirculationRefusal) -> bool {
     match refusal {
         CirculationRefusal::Checkout(
-            CheckoutRefusal::Impossible(_) | CheckoutRefusal::NeedsConfirmation(_),
+            CheckoutRefusal::Impossible(_)
+            | CheckoutRefusal::NeedsConfirmation(_)
+            | CheckoutRefusal::NeedsException(_)
+            | CheckoutRefusal::ExceptionNotPermitted(_),
         ) => true,
         CirculationRefusal::Renew(RenewRefusal::Refused(reason)) => matches!(
             reason,
@@ -84,6 +91,14 @@ pub(crate) fn loan_refusal_notices(
         CirculationRefusal::Checkout(CheckoutRefusal::NeedsConfirmation(reasons)) => reasons
             .iter()
             .map(|reason| confirm(t, reason, sources))
+            .collect(),
+        // The exception's own refusal first, then the situations it was asked for
+        // (desk-exceptions.md, item 11).
+        CirculationRefusal::Checkout(
+            refusal @ (CheckoutRefusal::NeedsException(reasons)
+            | CheckoutRefusal::ExceptionNotPermitted(reasons)),
+        ) => std::iter::once(t.get(refusal.message_key()))
+            .chain(reasons.iter().map(|reason| confirm(t, reason, sources)))
             .collect(),
         CirculationRefusal::Renew(RenewRefusal::Refused(reason)) => {
             vec![renewal(t, reason, sources)]
@@ -269,10 +284,17 @@ fn debt_to_confirm(
     category: Option<&str>,
     sources: &Sources<'_>,
 ) -> String {
+    // A debt over its limit only passes through a desk exception (desk-exceptions.md,
+    // item 10): the step says who can open it, and no account is told to merely confirm.
+    let own = match (owed.passed.limit(), sources.may_open_exception) {
+        (None, _) => "loan-next-confirm-or-pay",
+        (Some(_), true) => "loan-next-open-exception-or-pay",
+        (Some(_), false) => "loan-next-ask-exception-or-pay",
+    };
     line(
         owed_text(t, fact, owed),
         debt_source(t, owed, category),
-        next_for_setting(t, "loan-next-confirm-or-pay", owed_origin(owed), sources),
+        next_for_setting(t, own, owed_origin(owed), sources),
     )
 }
 

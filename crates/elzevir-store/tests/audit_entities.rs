@@ -180,6 +180,7 @@ fn script(patron: PatronId) -> Vec<WriteCommand> {
             desk: elzevir_domain::catalog::BranchId(1),
             on_site: false,
             confirmed: false,
+            exception: None,
             at: at("2026-03-02T10:00:00"),
         })),
         WriteCommand::Circulation(CirculationCommand::Renew(RenewRequest {

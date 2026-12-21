@@ -205,6 +205,7 @@ fn checkout(
             desk: library.branches[desk],
             on_site: false,
             confirmed: false,
+            exception: None,
             at: zoned(at),
         }),
     )

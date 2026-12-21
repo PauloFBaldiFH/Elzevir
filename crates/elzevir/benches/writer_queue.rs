@@ -201,6 +201,7 @@ fn checkout(library: &Library, patron: PatronId, barcode: &str) -> WriteCommand 
         desk: library.desk,
         on_site: false,
         confirmed: true,
+        exception: None,
         at: now(),
     }))
 }
