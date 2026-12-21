@@ -316,34 +316,7 @@ pub fn describe(entry: &TrailEntry, earlier: Option<&TrailEntry>) -> What {
         return done(None);
     };
     match &command {
-        WriteCommand::Circulation(circulation) => match circulation {
-            CirculationCommand::Checkout(request) => What::Done {
-                kind: entry.kind.clone(),
-                barcode: Some(request.barcode.clone()),
-                patron: Some(request.patron.0),
-                exception: request.exception.clone(),
-            },
-            CirculationCommand::Checkin(request) => done(Some(&request.barcode)),
-            CirculationCommand::Renew(request) => What::Done {
-                kind: entry.kind.clone(),
-                barcode: Some(request.barcode.clone()),
-                patron: request.by_patron.map(|p| p.0),
-                exception: request.exception.clone(),
-            },
-            CirculationCommand::PlaceHold(request) => {
-                named(Some(&request.barcode), Some(request.patron.0))
-            }
-            CirculationCommand::Pay(payment) => What::Paid {
-                kind: payment.kind,
-                amount: payment.amount,
-            },
-            CirculationCommand::SetItemStatus(change) => What::Status {
-                status: change.kind,
-                from: change.from,
-                to: change.to,
-            },
-            _ => done(None),
-        },
+        WriteCommand::Circulation(circulation) => circulation_line(entry, circulation),
         WriteCommand::Patrons(PatronCommand::SetReadingHistory {
             reading_history, ..
         }) => What::Turned {
@@ -404,6 +377,46 @@ pub fn describe(entry: &TrailEntry, earlier: Option<&TrailEntry>) -> What {
             What::ActiveBranch { branch: change.to }
         }
         WriteCommand::CirculationSettings(change) => settings(&entry.kind, change),
+        _ => done(None),
+    }
+}
+
+/// The line of a circulation command: who borrowed, renewed or held which Item, a payment, or
+/// a change of Item status. Kept apart from [`describe`] so each stays one screen long.
+fn circulation_line(entry: &TrailEntry, circulation: &CirculationCommand) -> What {
+    let named = |barcode: Option<&String>, patron: Option<i64>| What::Done {
+        kind: entry.kind.clone(),
+        barcode: barcode.cloned(),
+        patron,
+        exception: None,
+    };
+    let done = |barcode: Option<&String>| named(barcode, None);
+    match circulation {
+        CirculationCommand::Checkout(request) => What::Done {
+            kind: entry.kind.clone(),
+            barcode: Some(request.barcode.clone()),
+            patron: Some(request.patron.0),
+            exception: request.exception.clone(),
+        },
+        CirculationCommand::Checkin(request) => done(Some(&request.barcode)),
+        CirculationCommand::Renew(request) => What::Done {
+            kind: entry.kind.clone(),
+            barcode: Some(request.barcode.clone()),
+            patron: request.by_patron.map(|p| p.0),
+            exception: request.exception.clone(),
+        },
+        CirculationCommand::PlaceHold(request) => {
+            named(Some(&request.barcode), Some(request.patron.0))
+        }
+        CirculationCommand::Pay(payment) => What::Paid {
+            kind: payment.kind,
+            amount: payment.amount,
+        },
+        CirculationCommand::SetItemStatus(change) => What::Status {
+            status: change.kind,
+            from: change.from,
+            to: change.to,
+        },
         _ => done(None),
     }
 }
