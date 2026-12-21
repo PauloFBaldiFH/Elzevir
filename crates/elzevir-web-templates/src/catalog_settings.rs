@@ -120,4 +120,24 @@ pub struct TableInspection {
     pub page: usize,
     /// Last page.
     pub pages: usize,
+    /// Saved versions of the selected managed section, newest first.
+    pub versions: Vec<VersionRow>,
+    /// Latest revision of the selected section, which a rollback names.
+    pub revision: i64,
+    /// Fingerprint of the profiles that use the selected section, which a rollback names.
+    pub impact: String,
+}
+
+/// One saved version in the version list of a managed section.
+pub struct VersionRow {
+    /// Creation revision, zero for the startup file captured at takeover.
+    pub version: i64,
+    /// Declared source.
+    pub source: String,
+    /// Declared edition.
+    pub edition: String,
+    /// The start of the content digest, to tell versions apart.
+    pub digest: String,
+    /// Whether generation reads this version now.
+    pub selected: bool,
 }

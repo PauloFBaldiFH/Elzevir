@@ -13,7 +13,7 @@ use serde_json::Value;
 use super::{library, open, request, sign_in, start, status, stock, submit};
 
 /// The registry's screens that open alone: no parameter and no selection of another screen.
-fn screens() -> Vec<String> {
+pub(super) fn screens() -> Vec<String> {
     let path = concat!(
         env!("CARGO_MANIFEST_DIR"),
         "/../../data/elzevir/staff-screens.json"

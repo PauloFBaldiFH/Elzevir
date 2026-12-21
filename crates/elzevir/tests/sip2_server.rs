@@ -26,7 +26,7 @@ use elzevir_app::holds::{HoldLevel, HoldRequest};
 use elzevir_app::patrons::{
     CategoryChange, PatronCommand, PatronFields, PatronOutput, ReadingHistory,
 };
-use elzevir_app::staff::{Permission, hash_password};
+use elzevir_app::staff::{Permission, hash_password, with_split_out};
 use elzevir_domain::catalog::BranchId;
 use elzevir_domain::catalog::Money;
 use elzevir_domain::guarantor::{GuaranteeLimits, GuaranteeRule, Guarantor};
@@ -113,7 +113,9 @@ fn library(dir: &tempfile::TempDir) -> Setup {
         WriteCommand::Staff(StaffCommand::Create {
             login: "term1".to_owned(),
             password_hash: hash_password("terminal-secret").unwrap(),
-            permissions: [Permission::StaffInterface, Permission::Circulation].into(),
+            permissions: with_split_out(
+                [Permission::StaffInterface, Permission::OperateDesk].into(),
+            ),
         }),
     )
     .unwrap();

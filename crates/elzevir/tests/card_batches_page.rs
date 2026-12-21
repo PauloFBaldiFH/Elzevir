@@ -82,7 +82,7 @@ fn library(data: &Path) {
     )
     .unwrap();
     for (login, permissions) in [
-        ("desk", &[Permission::Circulation][..]),
+        ("desk", &[Permission::OperateDesk][..]),
         (
             "records",
             &[Permission::Patrons, Permission::LabelsAndCards],

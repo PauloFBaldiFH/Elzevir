@@ -14,7 +14,7 @@ use elzevir_app::loans::LoanDesk;
 use elzevir_web_templates::{Notice, StaffHoldReasons};
 use serde::Deserialize;
 
-use crate::circulation::{ok, open, refusal_notices, refused};
+use crate::circulation::{back_office, ok, refusal_notices, refused};
 use crate::security::tokens_match;
 use crate::session::ActiveSession;
 use crate::{AppState, render};
@@ -48,7 +48,7 @@ async fn reasons_page(
 
 /// `GET /equipe/circulacao/motivos`.
 pub(crate) async fn reasons(State(state): State<AppState>, headers: HeaderMap) -> Response {
-    match open(&state, &headers) {
+    match back_office(&state, &headers) {
         Ok((session, _, loans)) => reasons_page(&state, &session, loans, Vec::new()).await,
         Err(response) => *response,
     }
@@ -72,7 +72,7 @@ pub(crate) async fn change(
     headers: HeaderMap,
     Form(form): Form<ReasonForm>,
 ) -> Response {
-    let (session, _, loans) = match open(&state, &headers) {
+    let (session, _, loans) = match back_office(&state, &headers) {
         Ok(opened) => opened,
         Err(response) => return *response,
     };
