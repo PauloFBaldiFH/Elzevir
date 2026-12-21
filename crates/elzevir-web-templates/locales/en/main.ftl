@@ -1622,8 +1622,8 @@ registrations-found = { $count ->
 }
 registrations-found-page = Registrations { $first } to { $last } of { $total }, the oldest first.
 registrations-pages = Pages of registrations
-registrations-registered = Registered on
-registrations-choose = Choose
+registrations-registered = Registered on { $date }
+registrations-choose = Choose a category
 registrations-category-of = Category of { $name }
 registrations-accept = Confirm registration
 registrations-accept-name = Confirm registration of { $name }

@@ -178,7 +178,7 @@ fn staff_find_the_registrations_and_confirm_one() {
         .split_once("</select>")
         .unwrap()
         .0;
-    assert!(choices.contains("<option value=\"\">Choose</option>"));
+    assert!(choices.contains("<option value=\"\">Choose a category</option>"));
     assert!(choices.contains(">Adulto<") && !choices.contains(">Portal<"));
 
     // Without the token, or with the waiting category, nothing changes.

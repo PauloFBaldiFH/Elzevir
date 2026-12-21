@@ -552,8 +552,8 @@ registrations-found = { $count ->
 }
 registrations-found-page = Cadastros de { $first } a { $last } de { $total }, do mais antigo ao mais novo.
 registrations-pages = Páginas de cadastros
-registrations-registered = Cadastro feito em
-registrations-choose = Escolha
+registrations-registered = Cadastro feito em { $date }
+registrations-choose = Escolha a categoria
 registrations-category-of = Categoria de { $name }
 registrations-accept = Confirmar cadastro
 registrations-accept-name = Confirmar cadastro de { $name }

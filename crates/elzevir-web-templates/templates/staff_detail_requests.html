@@ -1,6 +1,7 @@
 {# What patrons sent and that waits for the staff: registrations made on the OPAC and
    requests to change details (docs/specs/opac/patron-account.md, items 40a and 51). #}
 {% extends "staff_base.html" %}
+{% block scope %}leitores{% endblock %}
 {% block title %}{{ t.get("patron-entries-title") }}{% endblock %}
 {% block content %}
 <div class="patrons">
@@ -11,18 +12,17 @@
 <p class="muted">{{ list.summary }}</p>
 {% if !list.rows.is_empty() %}<p class="form-hint">{{ t.get("registrations-hint") }}</p>
 {% if list.categories.is_empty() %}<p class="codes-alert" role="status">{{ t.get("registrations-no-category") }} <a href="/equipe/leitores/categorias">{{ t.get("patron-categories-title") }}</a></p>{% endif %}
-<table class="codes-table">
-  <thead><tr><th scope="col">{{ t.get("patron-name") }}</th><th scope="col">{{ t.get("patron-cardnumber") }}</th><th scope="col">{{ t.get("patron-branch") }}</th><th scope="col">{{ t.get("registrations-registered") }}</th><th scope="col">{{ t.get("patron-category") }}</th></tr></thead>
-  <tbody>{% for row in list.rows %}<tr id="registration-{{ row.id }}">
-    <th scope="row"><a href="{{ row.url }}">{{ row.name }}</a></th><td>{{ row.cardnumber }}</td><td>{{ row.branch }}</td><td>{{ row.enrolled }}</td>
-    <td>{% if !list.categories.is_empty() %}<form method="post" action="/equipe/leitores/{{ row.id }}/autocadastro">
+<ul class="registration-list">
+  {% for row in list.rows %}<li>
+    <div><a href="{{ row.url }}">{{ row.name }}</a><small class="muted">{{ t.get("patron-cardnumber") }} {{ row.cardnumber }} · {{ row.branch }} · {{ t.get_with("registrations-registered", "date", row.enrolled) }}</small></div>
+    {% if !list.categories.is_empty() %}<form method="post" action="/equipe/leitores/{{ row.id }}/autocadastro">
       <input type="hidden" name="csrf" value="{{ csrf }}">
       <input type="hidden" name="pagina" value="{{ list.page }}">
       <select name="category" required aria-label="{{ t.get_with("registrations-category-of", "name", row.name) }}"><option value="">{{ t.get("registrations-choose") }}</option>{% for (id, name) in list.categories %}<option value="{{ id }}">{{ name }}</option>{% endfor %}</select>
       <button type="submit" aria-label="{{ t.get_with("registrations-accept-name", "name", row.name) }}">{{ t.get("registrations-accept") }}</button>
-    </form>{% endif %}</td>
-  </tr>{% endfor %}</tbody>
-</table>
+    </form>{% endif %}
+  </li>{% endfor %}
+</ul>
 {% if list.previous_url.is_some() || list.next_url.is_some() %}<nav class="patron-pages" aria-label="{{ t.get("registrations-pages") }}">{% if let Some(url) = list.previous_url %}<a href="{{ url }}" rel="prev">{{ t.get("patrons-previous") }}</a>{% endif %}{% if let Some(url) = list.next_url %}<a href="{{ url }}" rel="next">{{ t.get("patrons-next") }}</a>{% endif %}</nav>{% endif %}{% endif %}
 </section>{% endif %}
 <h2>{{ t.get("detail-requests-title") }}</h2>
