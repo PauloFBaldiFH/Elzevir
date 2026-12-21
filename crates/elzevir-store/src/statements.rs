@@ -42,7 +42,10 @@ fn kind_of(number: i64) -> Result<EntityKind, StoreError> {
 
 /// The version an edit of `entity` names: its own, or for an Instance its record's.
 /// Constant SQL per kind; the id is a parameter.
-fn current_version(connection: &Connection, entity: EntityRef) -> Result<Option<i64>, StoreError> {
+pub(crate) fn current_version(
+    connection: &Connection,
+    entity: EntityRef,
+) -> Result<Option<i64>, StoreError> {
     let sql = match entity.entity {
         EntityKind::Hub => "SELECT row_version FROM hubs WHERE id = ?1",
         EntityKind::Work => "SELECT row_version FROM works WHERE id = ?1",

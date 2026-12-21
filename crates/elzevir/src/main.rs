@@ -1186,7 +1186,7 @@ impl Background {
         let t = Arc::new(language_bundle(language)?);
         let mut runs = vec![runtime.spawn(overdue_run::run(
             Arc::clone(store),
-            self.time_zone.clone(),
+            (self.time_zone.clone(), !self.phone.is_empty()),
             (self.long_overdue, self.expire_holds, retention),
             instance.to_owned(),
             control.receiver(),

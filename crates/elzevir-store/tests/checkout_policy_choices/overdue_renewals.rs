@@ -215,6 +215,7 @@ fn the_preview_counts_the_loans_the_overdues_keep_from_renewing() {
             .impact(
                 ChoiceKey::OverduesBlockRenewing,
                 ChoiceValue::Option(OptionName(value)),
+                &previewed(),
             )
             .unwrap()
     };

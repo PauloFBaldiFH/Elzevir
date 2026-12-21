@@ -350,8 +350,8 @@ fn state_with_catalog(
             permissions: [Permission::StaffInterface].into(),
             active: true,
         },
-        // Catalogues, works the desk and its back office, and deletes Items: the item batches offer the
-        // statuses, the grid "Delete Item".
+        // Catalogues, works the desk and its back office, and deletes Items and records: the
+        // item batches offer the statuses, the grid "Delete Item".
         StaffAccount {
             id: StaffId(3),
             login: "caio".to_owned(),
@@ -362,6 +362,7 @@ fn state_with_catalog(
                 Permission::OperateDesk,
                 Permission::CirculationBackOffice,
                 Permission::DeleteItems,
+                Permission::DeleteRecords,
             ]
             .into(),
             active: true,
