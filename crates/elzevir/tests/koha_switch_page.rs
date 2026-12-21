@@ -238,19 +238,6 @@ fn the_switch_lists_what_was_applied_stored_and_not_brought() {
         "circulation rules not brought (2):",
         "  id 5: issuelength = \"7\" (branch LUA, category any, item type any): branchcode not in the Elzevir",
         "  id 6: a rule_name Koha 26.05 does not have",
-        "== what stays in Koha",
-        "to finish in Koha before the switch: none",
-        "to set up again in Elzevir (1): Elzevir has them, the switch does not bring them",
-        "  overdue notice rules, by branch and category (until they are set in \
-         Administration > Notices, no overdue notice goes out): 2",
-        "saved SQL reports (2): none is brought; the last to run come first",
-        "  \"Loans of the month\": last run on 2026-11-30",
-        "  \"Shelf check\": never run",
-        "  circulation ODUE: 2 texts; write it in Administration > Notices",
-        "  members LOCAL_CARD: 1 texts; Elzevir has no such notice",
-        "  files attached to patrons: 1",
-        "plugins: none",
-        "  koha_plugin_example_table: 3 rows",
     ] {
         assert!(
             report.lines().any(|found| found == line),
@@ -260,14 +247,8 @@ fn the_switch_lists_what_was_applied_stored_and_not_brought() {
     // The preference at Koha's default is in no list, and no value leaves the dump.
     assert!(!report.contains("maxoutstanding:"), "{report}");
     assert!(!report.contains("three years"));
-    for private in [
-        "fictional",
-        "example_column",
-        "An example text",
-        "example-patron.pdf",
-    ] {
-        assert!(!report.contains(private), "{private} in\n{report}");
-    }
+    assert!(!report.contains("fictional"), "{report}");
+    the_report_ends_with_what_stays_in_koha(&report);
 
     // The audit log keeps the same lists, rule values included.
     let store = open_store(&data);
@@ -321,6 +302,33 @@ fn the_switch_lists_what_was_applied_stored_and_not_brought() {
     assert_eq!(recorded_entries(&data), 1);
 
     the_page_shows_the_lists(&data);
+}
+
+/// docs/specs/migration/koha-left-behind.md.
+fn the_report_ends_with_what_stays_in_koha(report: &str) {
+    let (_, left) = report.split_once("== what stays in Koha\n").unwrap();
+    for line in [
+        "to finish in Koha before the switch: none",
+        "to set up again in Elzevir (1): Elzevir has them, the switch does not bring them",
+        "  overdue notice rules, by branch and category (until they are set in \
+         Administration > Notices, no overdue notice goes out): 2",
+        "saved SQL reports (2): none is brought; the last to run come first",
+        "  \"Loans of the month\": last run on 2026-11-30",
+        "  \"Shelf check\": never run",
+        "  circulation ODUE: 2 texts; write it in Administration > Notices",
+        "  members LOCAL_CARD: 1 texts; Elzevir has no such notice",
+        "  files attached to patrons: 1",
+        "plugins: none",
+        "  koha_plugin_example_table: 3 rows",
+    ] {
+        assert!(
+            left.lines().any(|found| found == line),
+            "{line} not in\n{left}"
+        );
+    }
+    for private in ["example_column", "An example text", "example-patron.pdf"] {
+        assert!(!report.contains(private), "{private} in\n{report}");
+    }
 }
 
 fn the_page_shows_the_lists(data: &Path) {

@@ -179,51 +179,15 @@ impl LeftTables {
                         });
                 }
             }
-            Table::ChargeTypes | Table::RestrictionTypes | Table::RecordSources => {
-                if !cells.is_on("is_system") {
-                    self.count(
-                        match table {
-                            Table::ChargeTypes => Topic::ChargeTypes,
-                            Table::RestrictionTypes => Topic::RestrictionTypes,
-                            _ => Topic::RecordSources,
-                        },
-                        1,
-                    );
-                }
-            }
-            Table::MessageQueue => {
-                let pending = cells.text("status") == "pending";
-                self.count(
-                    if pending {
-                        Topic::UnsentNotices
-                    } else {
-                        Topic::SentNotices
-                    },
-                    1,
-                );
-            }
-            Table::ReturnClaims => {
-                let resolved = !cells.text("resolution").is_empty();
-                self.count(
-                    if resolved {
-                        Topic::ResolvedReturnClaims
-                    } else {
-                        Topic::OpenReturnClaims
-                    },
-                    1,
-                );
-            }
-            // The local uses come (koha-circulation.md, item 22).
-            Table::Statistics => {
-                if cells.text("type") != "localuse" {
-                    self.count(Topic::Statistics, 1);
-                }
-            }
-            // The open transfers come (transfers.md, item 17).
-            Table::Transfers => {
-                if !cells.text("datearrived").is_empty() || !cells.text("datecancelled").is_empty()
-                {
-                    self.count(Topic::EndedTransfers, 1);
+            Table::ChargeTypes
+            | Table::RestrictionTypes
+            | Table::RecordSources
+            | Table::MessageQueue
+            | Table::ReturnClaims
+            | Table::Statistics
+            | Table::Transfers => {
+                if let Some(topic) = topic_of(table, cells) {
+                    self.count(topic, 1);
                 }
             }
         }
@@ -301,6 +265,37 @@ impl LeftTables {
         // Stable, so the order given above stays inside each group.
         lines.sort_by_key(LeftLine::group);
         LeftBehind { lines }
+    }
+}
+
+/// The subject a row counts to, by what its columns say, or `None` for a row the switch
+/// brings or Koha made (item 9).
+fn topic_of(table: Table, cells: &Cells) -> Option<Topic> {
+    let the_library_made = !cells.is_on("is_system");
+    match table {
+        Table::ChargeTypes => the_library_made.then_some(Topic::ChargeTypes),
+        Table::RestrictionTypes => the_library_made.then_some(Topic::RestrictionTypes),
+        Table::RecordSources => the_library_made.then_some(Topic::RecordSources),
+        Table::MessageQueue => Some(if cells.text("status") == "pending" {
+            Topic::UnsentNotices
+        } else {
+            Topic::SentNotices
+        }),
+        Table::ReturnClaims => Some(if cells.text("resolution").is_empty() {
+            Topic::OpenReturnClaims
+        } else {
+            Topic::ResolvedReturnClaims
+        }),
+        // The local uses come (koha-circulation.md, item 22).
+        Table::Statistics => (cells.text("type") != "localuse").then_some(Topic::Statistics),
+        // The open transfers come (transfers.md, item 17).
+        Table::Transfers => {
+            let ended = ["datearrived", "datecancelled"]
+                .iter()
+                .any(|column| !cells.text(column).is_empty());
+            ended.then_some(Topic::EndedTransfers)
+        }
+        _ => None,
     }
 }
 
