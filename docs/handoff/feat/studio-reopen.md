@@ -3,8 +3,9 @@
 Open an exact saved revision from recent runs without executing it.
 ## Done
 Read Guided.pm get_saved_reports and Guided.t last_run, ADR 0009 and Studio history access. No overlapping PR.
+ac01fdcfa reproduced the missing link. Implemented the bounded read-time check, native link and browser check. Six HTTP tests passed.
 ## Next
-Check stale links, new revisions and access changes over HTTP.
+Run Chromium in both locales and all workspace checks.
 ## Decisions
 Use the same owner, SQL and scope checks as revision history. No audit schema change.
 ## Dead ends

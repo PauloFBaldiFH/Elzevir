@@ -491,7 +491,7 @@ pub(crate) async fn page(
             return Ok((
                 reader.library(owner, sql)?,
                 reader.received(owner)?,
-                reader.recent_runs(owner)?,
+                reader.recent_runs(owner, sql)?,
                 None,
             ));
         }
