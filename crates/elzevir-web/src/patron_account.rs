@@ -23,6 +23,7 @@ use crate::AppState;
 use crate::circulation::{Outcome, money, now, ok, open, page, refusal_notices, refused};
 use crate::patrons::shown;
 use crate::security::tokens_match;
+use crate::session::ActiveSession;
 
 /// Most characters of an amount typed at the desk.
 const MAX_AMOUNT_LENGTH: usize = 12;
@@ -106,7 +107,7 @@ impl PayForm {
 
     /// The refusal when the account lacks what the form asks: writing off and voiding a credit have their own
     /// (docs/specs/operations/staff-profiles.md, item 41), as the writer checks too.
-    fn refused(&self, session: &crate::session::ActiveSession) -> Option<Response> {
+    fn refused(&self, session: &ActiveSession) -> Option<Response> {
         let needed = self.permission();
         (!session.identity.can(needed)).then(|| crate::refusal::lacks(&[needed]))
     }
@@ -204,7 +205,6 @@ pub(crate) async fn pay(
     let Some(desk) = form.desk else {
         return (StatusCode::BAD_REQUEST, "unknown action").into_response();
     };
-    let t = &state.inner.i18n;
     let patron = PatronId(id);
     let desk = BranchId(desk);
     if let Err(refusal) =
@@ -212,6 +212,31 @@ pub(crate) async fn pay(
     {
         return refusal;
     }
+    let outcome = match recorded(&state, &session, &loans, form, (patron, desk)).await {
+        Ok(outcome) => outcome,
+        Err(response) => return response,
+    };
+    page(
+        &state,
+        &session,
+        &headers,
+        (patrons, loans),
+        patron,
+        outcome,
+    )
+    .await
+}
+
+/// Does what the account form asks at `desk`, and what the page says of it.
+async fn recorded(
+    state: &AppState,
+    session: &ActiveSession,
+    loans: &Arc<dyn LoanDesk>,
+    form: PayForm,
+    (patron, desk): (PatronId, BranchId),
+) -> Result<Outcome, Response> {
+    let t = &state.inner.i18n;
+    let actor = session.identity.id;
     let mut outcome = Outcome {
         desk: Some(desk),
         ..Outcome::default()
@@ -223,36 +248,17 @@ pub(crate) async fn pay(
             line,
             note: (!note.is_empty()).then(|| note.to_owned()),
             desk,
-            at: now(&state),
+            at: now(state),
         });
-        match void_notices(&loans, session.identity.id, command, t).await {
-            Ok(notices) => outcome.notices = notices,
-            Err(response) => return response,
-        }
-        return page(
-            &state,
-            &session,
-            &headers,
-            (patrons, loans),
-            patron,
-            outcome,
-        )
-        .await;
+        outcome.notices = void_notices(loans, actor, command, t).await?;
+        return Ok(outcome);
     }
     let Some(kind) = form.kind else {
-        return (StatusCode::BAD_REQUEST, "unknown action").into_response();
+        return Err((StatusCode::BAD_REQUEST, "unknown action").into_response());
     };
     let Some(amount) = typed_amount(&form.amount) else {
         outcome.notices.push(refused(t.get("account-error-amount")));
-        return page(
-            &state,
-            &session,
-            &headers,
-            (patrons, loans),
-            patron,
-            outcome,
-        )
-        .await;
+        return Ok(outcome);
     };
     let command = CirculationCommand::Pay(PaymentRequest {
         patron,
@@ -260,10 +266,10 @@ pub(crate) async fn pay(
         amount,
         lines: form.lines,
         desk,
-        at: now(&state),
+        at: now(state),
     });
-    match circulate(&loans, session.identity.id, command, t).await {
-        Ok(Ok(CirculationOutput::Paid(paid))) => {
+    match circulate(loans, actor, command, t).await? {
+        Ok(CirculationOutput::Paid(paid)) => {
             let key = match kind {
                 PaymentKind::Payment => "account-paid",
                 PaymentKind::Writeoff => "account-written-off",
@@ -278,19 +284,10 @@ pub(crate) async fn pay(
                 ],
             )));
         }
-        Ok(Ok(_)) => {}
-        Ok(Err(notices)) => outcome.notices = notices,
-        Err(response) => return response,
+        Ok(_) => {}
+        Err(notices) => outcome.notices = notices,
     }
-    page(
-        &state,
-        &session,
-        &headers,
-        (patrons, loans),
-        patron,
-        outcome,
-    )
-    .await
+    Ok(outcome)
 }
 
 #[cfg(test)]
