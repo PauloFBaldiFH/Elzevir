@@ -364,7 +364,7 @@ fn main() -> ExitCode {
                 (admin, Permission::Administration),
                 (cataloguing, Permission::Cataloguing),
                 (circulation, Permission::OperateDesk),
-                (patrons, Permission::Patrons),
+                (patrons, Permission::EditPatrons),
                 (report_studio, Permission::ReportStudio),
                 (report_sql, Permission::ReportSql),
                 (report_export, Permission::ReportExport),
@@ -872,6 +872,7 @@ fn web_config(settings: &server_config::Settings, loaded: &config::Loaded) -> We
             .iter()
             .filter_map(|source| source.link_source())
             .collect(),
+        cover_sources: loaded.covers.sources.clone(),
         ..WebConfig::default()
     }
 }

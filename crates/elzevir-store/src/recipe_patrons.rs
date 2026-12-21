@@ -38,7 +38,7 @@ fn allowed(c: &Connection, actor: i64, mixed: bool) -> Result<bool, StoreError> 
     )?;
     let held: i64 = c.query_row(
         "SELECT count(*) FROM staff_permissions WHERE staff_id=?1
-         AND permission IN ('patrons','staff_interface')",
+         AND permission IN ('edit_patrons','staff_interface')",
         [actor],
         |row| row.get(0),
     )?;

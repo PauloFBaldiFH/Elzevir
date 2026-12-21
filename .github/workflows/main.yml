@@ -12,6 +12,13 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  # On main, one run at a time and only the newest commit waits: when several merges
+  # arrive close together, the ones in between are covered by the run of the last one.
+  # A run that has started is never cancelled. Each tag has a group of its own.
+  group: main-${{ github.ref }}
+  cancel-in-progress: false
+
 env:
   CARGO_TERM_COLOR: always
   CARGO_INCREMENTAL: "0"
