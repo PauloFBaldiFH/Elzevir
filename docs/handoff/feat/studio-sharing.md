@@ -1,0 +1,13 @@
+# Recipient-specific report sharing
+## Goal
+Let an owner share the current definition with an individual colleague as a draft and revoke future opens.
+## Done
+Reviewed Guided reports and tests, ADR 0009, current grants and portable definitions. #1389 reconciled its own script version. #1396 and #1408 change other locale entries.
+## Next
+Prove denial, revocation and revision expiry in HTTP tests, implement and verify in both languages.
+## Decisions
+No public link, results, execution or inherited rights. Require owner export. Copies are independent.
+## Dead ends
+None.
+## How to check
+Run cargo test --locked -p elzevir --test patrons report_favorites and the Studio browser test.
