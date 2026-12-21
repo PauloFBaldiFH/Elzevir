@@ -3820,6 +3820,68 @@ opac-password-change = Change password
 opac-password-current = Current password
 opac-password-wrong-current = The current password is not right.
 opac-password-changed = Your password changed. Other places where you were signed in were signed out.
+opac-privacy = Privacy
+opac-privacy-intro = What the library keeps about you, for how long, and how often library staff opened your record. You can also download a copy of all of it.
+opac-privacy-kept-title = What we keep
+opac-privacy-kept-patron = Your record: name, card number, ID number, contact and address
+opac-privacy-kept-additional-fields = Additional details on your record
+opac-privacy-kept-former-cards = Card numbers you used before
+opac-privacy-kept-loans = Loans now open
+opac-privacy-kept-returned-loans = Returned loans linked to you
+opac-privacy-kept-holds = Holds now open
+opac-privacy-kept-ended-holds = Ended holds linked to you
+opac-privacy-kept-account-lines = Debts and payments
+opac-privacy-kept-account-offsets = Payments applied to debts
+opac-privacy-kept-restrictions = Suspensions and blocks
+opac-privacy-kept-notices = Notices sent to you
+opac-privacy-kept-notice-items = Items named in your notices
+opac-privacy-kept-notice-suggestions = Decisions on purchase suggestions in your notices
+opac-privacy-kept-notice-serial-issues = New issues named in your alerts
+opac-privacy-kept-message-preferences = Your choices of messages
+opac-privacy-kept-telegram-links = Telegram chats linked to you
+opac-privacy-kept-suggestions = Your purchase suggestions
+opac-privacy-kept-lists = Lists you keep or that are shared with you
+opac-privacy-kept-serial-alerts = Alerts of new issues you asked for
+opac-privacy-kept-routing-lists = Routing lists that name you
+opac-privacy-kept-card-batches = Card batches that name you
+opac-privacy-kept-guarantors = Your guarantors
+opac-privacy-kept-guarantees = Patrons you are the guarantor of
+opac-privacy-kept-detail-request = Your request to change your details, waiting
+opac-privacy-kept-password-recovery = A link to choose a password, waiting
+opac-privacy-kept-origins = Systems your record came from
+opac-privacy-kept-record-access = Times library staff opened your record
+opac-privacy-kept-other = Other records ({ $key })
+opac-privacy-periods-title = For how long
+opac-privacy-history-kept-days = You keep a reading history: the items you return and your ended holds stay linked to you for { $days ->
+    [one] 1 day
+   *[other] { $days } days
+}, then the library keeps them without your name.
+opac-privacy-history-kept = You keep a reading history: the items you return and your ended holds stay linked to you until you stop keeping it.
+opac-privacy-history-not-kept = You do not keep a reading history: when you return an item or a hold of yours ends, the library keeps it without your name.
+opac-privacy-history-choose = Choose whether to keep a reading history
+opac-privacy-expired-days = If your enrolment expires, your record is anonymized { $days ->
+    [one] 1 day
+   *[other] { $days } days
+} after the expiry date, unless a loan, a hold or a debt is still open.
+opac-privacy-expired-kept = Your record stays after your enrolment expires, until the library anonymizes it.
+opac-privacy-suggestions-days = A purchase suggestion that no longer waits for a decision is deleted { $days ->
+    [one] 1 day
+   *[other] { $days } days
+} after its last change.
+opac-privacy-suggestions-kept = Your purchase suggestions stay until the library deletes them.
+opac-privacy-account = Your debts and payments stay as the library's financial record, also after your record is anonymized.
+opac-privacy-openings-title = Who opened your record
+opac-privacy-openings-intro = How many times library staff opened your record, saw your full ID number or copied your data, per month. Staff names are not shown.
+opac-privacy-openings-none = Library staff have not opened your record.
+opac-privacy-month = Month
+opac-privacy-opened = Record opened
+opac-privacy-id-number-shown = ID number shown
+opac-privacy-copied = Data copied
+opac-privacy-download-title = Download my data
+opac-privacy-download-hint = A file with everything the library keeps about you, the same file the library would give you. Type your password again, since someone else may use this computer.
+opac-privacy-password = Password
+opac-privacy-download = Download my data
+opac-privacy-wrong-password = The password is not right.
 opac-registration-open = Create an account
 opac-registration-title = Create an account
 opac-registration-hint = Fill in your details and choose a password. The library confirms your registration at your next visit.

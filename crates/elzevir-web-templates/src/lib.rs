@@ -139,8 +139,8 @@ pub use markdown::{markdown_excerpt, markdown_html};
 pub use opac_account::{
     HoldItemChoice, NewPasswordStep, OpacAccount, OpacGuarantorView, OpacHoldForm, OpacHoldRow,
     OpacLoan, OpacLogin, OpacNotice, OpacPasswordAsk, OpacPasswordChange, OpacPasswordNew,
-    OpacRegistration, OpacRelative, OwnPasswordStep, PatronPanel, PickupChoice, RegistrationStep,
-    RegistrationValues,
+    OpacPrivacy, OpacRegistration, OpacRelative, OwnPasswordStep, PatronPanel, PickupChoice,
+    PrivacyMonth, RegistrationStep, RegistrationValues,
 };
 pub use opac_lists::{
     AddingChoice, InvitedList, OpacList, OpacListAdding, OpacListInvitation, OpacListLink,
