@@ -254,12 +254,6 @@ fn the_switch_lists_what_was_applied_stored_and_not_brought() {
         "circulation rules: 5 set, 3 left out",
         "circulation rule made of a preference: daysmode = \"Days\" for any branch, category and item type",
         "circulation rule made of a preference: holds_pickup_period = \"3\" for any branch, category and item type",
-        "overdue notice rules: 1 set, 2 left out",
-        "  overduerules id 2: the patron category has overdue notices turned off in Koha",
-        "  overduerules id 3: its branch keeps one rule that does nothing, so that it does not start to use the rules of any branch",
-        "  overduerules id 1, second notice: Koha sends it to the phone, which Elzevir's overdue notices do not use; choose e-mail or paper in Administration > Notices",
-        "  text of the first notice: Koha's letters ODUE do not come; write it in Administration > Notices",
-        "  the overdue notices of today are Koha's: Elzevir's start tomorrow",
         "circulation rules applied (3):",
         "  id 8: daysmode = \"Days\" (branch CTR, category any, item type any)",
         "  id 1: issuelength = \"21\" (branch any, category any, item type any)",
@@ -281,6 +275,7 @@ fn the_switch_lists_what_was_applied_stored_and_not_brought() {
     assert!(!report.contains("maxoutstanding:"), "{report}");
     assert!(!report.contains("three years"));
     assert!(!report.contains("fictional"), "{report}");
+    the_report_names_the_overdue_notice_rules(&report);
     the_report_ends_with_what_stays_in_koha(&report);
 
     // The audit log keeps the same lists, rule values included.
@@ -336,6 +331,23 @@ fn the_switch_lists_what_was_applied_stored_and_not_brought() {
     rules_answer_as_koha_did(&data, sql.to_str().unwrap());
 
     the_page_shows_the_lists(&data);
+}
+
+/// docs/specs/migration/koha-cutover.md, item 7d.
+fn the_report_names_the_overdue_notice_rules(report: &str) {
+    for line in [
+        "overdue notice rules: 1 set, 2 left out",
+        "  overduerules id 2: the patron category has overdue notices turned off in Koha",
+        "  overduerules id 3: its branch keeps one rule that does nothing, so that it does not start to use the rules of any branch",
+        "  overduerules id 1, second notice: Koha sends it to the phone, which Elzevir's overdue notices do not use; choose e-mail or paper in Administration > Notices",
+        "  text of the first notice: Koha's letters ODUE do not come; write it in Administration > Notices",
+        "  the overdue notices of today are Koha's: Elzevir's start tomorrow",
+    ] {
+        assert!(
+            report.lines().any(|found| found == line),
+            "{line} not in\n{report}"
+        );
+    }
 }
 
 /// docs/specs/migration/koha-left-behind.md.

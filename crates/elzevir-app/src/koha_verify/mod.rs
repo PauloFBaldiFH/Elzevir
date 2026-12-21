@@ -1047,9 +1047,9 @@ mod tests {
         assert_eq!(
             rules.unexplained,
             vec![
+                ("(*, #9)".to_owned(), Unexplained::ExtraBy("rule")),
                 ("1".to_owned(), Unexplained::Field("levels")),
                 ("3".to_owned(), Unexplained::Missing),
-                ("(*, #9)".to_owned(), Unexplained::ExtraBy("rule")),
             ]
         );
     }
