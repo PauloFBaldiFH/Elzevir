@@ -3,20 +3,25 @@
 
 use std::time::{Duration, Instant};
 
-use elzevir_app::reports::catalog::{CirculationGroup, CirculationGrouping, CirculationRow};
+use elzevir_app::reports::catalog::{
+    BlockSource, BranchSource, CirculationGroup, CirculationGrouping, CirculationRow,
+};
 use elzevir_app::reports::{BranchScope, CirculationLine, PatronsLine, Period};
 use elzevir_app::staff::StaffId;
 use elzevir_domain::catalog::BranchId;
 use jiff::civil::Date;
 use rusqlite::{Connection, Result, params};
 
+/// The branches assigned to `operator`, while the operator may open the branch totals
+/// (lgpd.md, item 31; both branch sources declare the same permissions).
 pub(super) fn branches(db: &Connection, operator: StaffId) -> Result<Vec<(BranchId, String)>> {
+    let projection = BlockSource::Assigned(BranchSource::Circulation).projection();
+    if !super::permitted(db, operator, &projection)? {
+        return Ok(Vec::new());
+    }
     let mut query = db.prepare_cached(
         "SELECT b.id,b.name FROM report_branch_grants g
          JOIN branches b ON b.id=g.branch_id WHERE g.staff_id=?1
-         AND NOT EXISTS (SELECT 1 FROM disabled_staff WHERE staff_id=?1)
-         AND (SELECT count(*) FROM staff_permissions WHERE staff_id=?1
-              AND permission IN ('staff_interface','circulation','report_studio'))=3
          ORDER BY b.name,b.id",
     )?;
     query
