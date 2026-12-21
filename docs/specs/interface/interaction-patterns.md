@@ -157,4 +157,4 @@ Two risks are checked before a key is fixed on a screen: `Alt` plus letter combi
 - The ten hubs, the names, and the end of "coming soon" markers: the interaction specification, §22, items 13 and 18 (`T-DOC-04`).
 - The first scan in the top bar already executing, and the active branch of the session: `T-DOC-05`.
 - The "service in progress" pointer: `T-DOC-06`.
-- The glossary of approved terms and `check-terms`: `W1-5c`.
+- The glossary of approved terms and `check-terms`: [glossary](glossary.md) (`W1-5c`).

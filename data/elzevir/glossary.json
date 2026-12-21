@@ -1,0 +1,316 @@
+{
+  "about": "The interface glossary (W1-5c, CMP-9): one name per concept in each language. Specification: docs/specs/interface/glossary.md. `cargo xtask check-terms` fails when interface text uses a word listed under `avoid`, unless the message is listed under `except` with its reason.",
+  "concepts": [
+    {
+      "concept": "patron",
+      "en": "patron",
+      "pt-BR": "leitor",
+      "definition": "A person the library serves: borrows, places holds, owes and pays.",
+      "avoid": {
+        "en": [
+          "reader",
+          "readers"
+        ],
+        "pt-BR": [
+          "usuário",
+          "usuários",
+          "usuária",
+          "usuárias"
+        ]
+      },
+      "except": {
+        "en": {
+          "import-inspect-reader": "the file parser the import uses, not a person",
+          "import-junction-input": "the file parser the import uses, not a person",
+          "import-junction-delimiter": "the file parser the import uses, not a person"
+        },
+        "pt-BR": {
+          "broker-username": "the account name of the remote tunnel service, not a person of the library",
+          "transfer-alias": "the account on an SSH server",
+          "storage-failed-denied": "the account on a WebDAV server"
+        }
+      }
+    },
+    {
+      "concept": "staff",
+      "en": "staff",
+      "pt-BR": "equipe",
+      "definition": "The people who work in the library; one of them signs in with a staff account and is called the operator where it matters who did something.",
+      "avoid": {
+        "en": [
+          "user",
+          "users"
+        ]
+      },
+      "except": {
+        "en": {
+          "broker-username": "the account name of the remote tunnel service",
+          "address-sftp": "the account on an SFTP server",
+          "transfer-alias": "the account on an SSH server"
+        }
+      }
+    },
+    {
+      "concept": "staff account",
+      "en": "staff account",
+      "pt-BR": "conta da equipe",
+      "definition": "What a person of the staff signs in with; its profile grants permissions."
+    },
+    {
+      "concept": "serials",
+      "en": "Serials",
+      "pt-BR": "Periódicos",
+      "definition": "Subscriptions to serial publications and the issues they bring.",
+      "avoid": {
+        "pt-BR": [
+          "seriados",
+          "seriado"
+        ]
+      }
+    },
+    {
+      "concept": "acquisitions",
+      "en": "Acquisitions",
+      "pt-BR": "Aquisições",
+      "definition": "Buying for the collection: suggestions, vendors, baskets, orders, invoices, funds and budgets."
+    },
+    {
+      "concept": "branch",
+      "en": "branch",
+      "pt-BR": "unidade",
+      "definition": "One place of the library where items live and patrons are served; the institution is the library."
+    },
+    {
+      "concept": "enrolment",
+      "en": "enrolment",
+      "pt-BR": "inscrição",
+      "definition": "The period in which a patron may use the library; it is the enrolment that expires, not the patron record."
+    },
+    {
+      "concept": "library card",
+      "en": "library card",
+      "pt-BR": "carteirinha",
+      "definition": "The patron's card and its number; \"cartão\" names only the printed support."
+    },
+    {
+      "concept": "ID number",
+      "en": "ID number",
+      "pt-BR": "CPF",
+      "definition": "The Brazilian individual taxpayer number, masked on every screen.",
+      "avoid": {
+        "en": [
+          "CPF"
+        ]
+      }
+    },
+    {
+      "concept": "fine",
+      "en": "fine",
+      "pt-BR": "multa",
+      "definition": "What is charged for keeping an item past its due date."
+    },
+    {
+      "concept": "fee",
+      "en": "fee",
+      "pt-BR": "tarifa",
+      "definition": "What is charged for a service (a hold, a lost item's processing, an article request).",
+      "avoid": {
+        "pt-BR": [
+          "taxa",
+          "taxas"
+        ]
+      }
+    },
+    {
+      "concept": "exchange rate",
+      "en": "exchange rate",
+      "pt-BR": "câmbio",
+      "definition": "The value of a foreign currency in the library's currency."
+    },
+    {
+      "concept": "tax rate",
+      "en": "tax rate",
+      "pt-BR": "alíquota",
+      "definition": "The percentage of tax on an invoice line."
+    },
+    {
+      "concept": "debt",
+      "en": "debt",
+      "pt-BR": "dívida",
+      "definition": "The total a patron owes; the lines of the account are debits and credits."
+    },
+    {
+      "concept": "loan",
+      "en": "loan",
+      "pt-BR": "empréstimo",
+      "definition": "An item lent to a patron; in English the noun is \"loan\" and the action is \"check out\"."
+    },
+    {
+      "concept": "return",
+      "en": "return",
+      "pt-BR": "devolução",
+      "definition": "Bringing a lent item back.",
+      "avoid": {
+        "en": [
+          "check-in",
+          "check-ins",
+          "checkin",
+          "checked in",
+          "check in",
+          "checking in"
+        ]
+      }
+    },
+    {
+      "concept": "hold",
+      "en": "hold",
+      "pt-BR": "reserva",
+      "definition": "A patron's request for a title or an item, kept in a queue."
+    },
+    {
+      "concept": "notice",
+      "en": "notice",
+      "pt-BR": "aviso",
+      "definition": "What goes to a patron or a vendor; a note for the staff is a message on the board."
+    },
+    {
+      "concept": "restriction",
+      "en": "restriction",
+      "pt-BR": "restrição",
+      "definition": "A block someone placed on a patron; a suspension comes from lateness, and an impediment is anything that stops a loan."
+    },
+    {
+      "concept": "Work",
+      "en": "Work",
+      "pt-BR": "Obra",
+      "definition": "bf:Work: the conceptual essence of a resource."
+    },
+    {
+      "concept": "Instance",
+      "en": "Instance",
+      "pt-BR": "Instância",
+      "definition": "bf:Instance: a material embodiment of a Work; the staff always read \"Instance\", the public catalog may label it an edition."
+    },
+    {
+      "concept": "Item",
+      "en": "item",
+      "pt-BR": "exemplar",
+      "definition": "bf:Item: one copy the library holds, with its barcode.",
+      "avoid": {
+        "pt-BR": [
+          "item",
+          "itens"
+        ]
+      },
+      "except": {
+        "pt-BR": {
+          "contents-md-sample-item": "an entry of a list in a portal page, not a bf:Item",
+          "contents-item-legend": "an entry of a list in a portal page, not a bf:Item",
+          "contents-links-hint": "an entry of a list in a portal page, not a bf:Item",
+          "contents-error-in-item": "an entry of a list in a portal page, not a bf:Item",
+          "contents-error-many-items": "an entry of a list in a portal page, not a bf:Item",
+          "contents-error-no-items": "an entry of a list in a portal page, not a bf:Item",
+          "covers-source-internet-archive": "the Internet Archive names its records items",
+          "restore-details": "an entry of the list of backups",
+          "import-columns-help": "names the import target Item.catalog"
+        }
+      }
+    },
+    {
+      "concept": "Hub",
+      "en": "Hub",
+      "pt-BR": "Hub",
+      "definition": "bf:Hub: groups the Works that share a title, such as translations."
+    },
+    {
+      "concept": "circulation policy",
+      "en": "circulation policy",
+      "pt-BR": "política de circulação",
+      "definition": "What an item follows when lent; Koha's item type exists only at the migration boundary.",
+      "avoid": {
+        "en": [
+          "item type",
+          "item types"
+        ],
+        "pt-BR": [
+          "tipo de exemplar",
+          "tipos de exemplar"
+        ]
+      },
+      "except": {
+        "en": {
+          "import-problem-item-type": "Koha's item type, read from a Koha export",
+          "koha-switch-rule-name": "Koha's item type, in the report of a switch from Koha",
+          "koha-switch-left-unknown-item-type": "Koha's item type, in the report of a switch from Koha"
+        },
+        "pt-BR": {
+          "import-problem-item-type": "Koha's item type, read from a Koha export",
+          "koha-switch-rule-name": "Koha's item type, in the report of a switch from Koha",
+          "koha-switch-left-unknown-item-type": "Koha's item type, in the report of a switch from Koha"
+        }
+      }
+    },
+    {
+      "concept": "status",
+      "en": "status",
+      "pt-BR": "situação",
+      "definition": "The state of an item, a patron or a line.",
+      "avoid": {
+        "pt-BR": [
+          "status"
+        ]
+      }
+    },
+    {
+      "concept": "invoice",
+      "en": "invoice",
+      "pt-BR": "nota fiscal",
+      "definition": "The vendor's bill for what was received.",
+      "avoid": {
+        "pt-BR": [
+          "fatura",
+          "faturas"
+        ]
+      }
+    },
+    {
+      "concept": "basket",
+      "en": "basket",
+      "pt-BR": "cesta",
+      "definition": "Order lines gathered for one vendor; once sent it is an order, and its lines are on order."
+    },
+    {
+      "concept": "manager",
+      "en": "manager",
+      "pt-BR": "gestor",
+      "definition": "A staff account that may change a basket or a fund besides the one who created or owns it (Koha's basket and fund users)."
+    },
+    {
+      "concept": "catalog",
+      "en": "catalog",
+      "pt-BR": "catálogo",
+      "definition": "The library's records; English spells catalog, cataloging, cataloged.",
+      "avoid": {
+        "en": [
+          "catalogue",
+          "catalogues",
+          "cataloguing",
+          "catalogued",
+          "cataloguer",
+          "cataloguers"
+        ]
+      },
+      "except": {
+        "en": {
+          "card-cataloguer-missing": "names the elzevir.toml keys cataloguer and cataloguer_registration"
+        }
+      }
+    },
+    {
+      "concept": "history",
+      "en": "History",
+      "pt-BR": "Histórico",
+      "definition": "What was done to a record and by whom, read from the audit trail; the holdings of a subscription are its holdings summary."
+    }
+  ]
+}

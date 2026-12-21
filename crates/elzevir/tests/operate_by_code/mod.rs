@@ -68,7 +68,7 @@ fn the_header_announces_no_idle_shortcut_and_takes_the_focus_at_home() {
     let bar = request(address, "GET", "/equipe/barra?escopo=devolucao", &cir, "");
     // No shortcut is announced for a scope that does not exist yet (item 19).
     assert!(
-        bar.contains("Checkin · Alt+D")
+        bar.contains("Return · Alt+D")
             && bar.contains("Renewal · Alt+R")
             && bar.contains("Authorities · coming soon")
             && !bar.contains("Alt+A")

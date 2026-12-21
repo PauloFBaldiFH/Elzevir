@@ -516,8 +516,8 @@ fn an_outside_address_loads_from_its_source_until_the_library_removes_it() {
     // Item 24: the staff page names the source and the address, and removes it.
     let page = get(address, "/equipe/acervo/instancia/2/capas", &running.cat);
     assert!(
-        page.contains("Amazon: the reader&#x27;s browser loads this address")
-            || page.contains("Amazon: the reader&#39;s browser loads this address"),
+        page.contains("Amazon: the patron&#x27;s browser loads this address")
+            || page.contains("Amazon: the patron&#39;s browser loads this address"),
         "{page}"
     );
     assert!(page.contains(medium), "{page}");

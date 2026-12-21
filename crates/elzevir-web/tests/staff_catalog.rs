@@ -684,18 +684,18 @@ async fn the_work_lists_show_what_the_person_touched_and_imported_today() {
     // Outside a list, "whole catalog" is the one marked; the others order the search shown.
     let browse = page("/equipe/acervo").await;
     assert!(browse.contains(
-        r#"<a href="/equipe/acervo" aria-current="page">Whole catalog</a><a href="/equipe/acervo?q=&#38;sort=newest">Catalogued last</a><a href="/equipe/acervo?q=&#38;sort=date">Newest published</a><a href="/equipe/acervo?q=&#38;sort=relevance">Most relevant</a>"#
+        r#"<a href="/equipe/acervo" aria-current="page">Whole catalog</a><a href="/equipe/acervo?q=&#38;sort=newest">Cataloged last</a><a href="/equipe/acervo?q=&#38;sort=date">Newest published</a><a href="/equipe/acervo?q=&#38;sort=relevance">Most relevant</a>"#
     ));
     assert!(!browse.contains("My recent") && !browse.contains("Imported today"));
     let newest = page("/equipe/acervo?q=livro&sort=newest").await;
     assert!(newest.contains(
-        r#"<a href="/equipe/acervo?q=livro&#38;sort=newest" aria-current="page">Catalogued last</a>"#
+        r#"<a href="/equipe/acervo?q=livro&#38;sort=newest" aria-current="page">Cataloged last</a>"#
     ));
     assert!(newest.contains(r#"<a href="/equipe/acervo">Whole catalog</a>"#));
     // Ana's list, still at its address, starts with what ana touched last, without
     // counts or facet menus; no view is marked.
     let recent = page("/equipe/acervo?list=recent").await;
-    assert!(recent.contains(r#"<a href="/equipe/acervo?sort=newest">Catalogued last</a>"#));
+    assert!(recent.contains(r#"<a href="/equipe/acervo?sort=newest">Cataloged last</a>"#));
     assert!(!recent.contains(r#"aria-current="page">"#));
     // Only the saved lists' menu, no facet.
     assert!(!recent.contains("data-facet=") && !recent.contains("facet-families"));
