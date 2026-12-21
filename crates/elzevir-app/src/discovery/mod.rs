@@ -56,6 +56,9 @@ pub fn interpret(text: &str) -> Option<Discovery> {
             return None;
         }
         // Only the final star has a wildcard meaning in a public classification row.
+        if field == RowField::CallNumber && value.contains(['*', '?']) {
+            return None;
+        }
         if field == RowField::Classification
             && value
                 .strip_suffix('*')
@@ -218,6 +221,10 @@ fn word_field(name: &[&str]) -> Option<RowField> {
         | ["in", "summary", "or", "notes"]
         | ["nas", "notas"]
         | ["no", "resumo", "ou", "nas", "notas"] => Some(RowField::Note),
+        ["call", "number"]
+        | ["with", "call", "number"]
+        | ["número" | "numero", "de", "chamada"]
+        | ["com", "número" | "numero", "de", "chamada"] => Some(RowField::CallNumber),
         ["classification" | "classificação" | "classificacao"]
         | ["with", "classification"]
         | ["com", "classificação" | "classificacao"] => Some(RowField::Classification),

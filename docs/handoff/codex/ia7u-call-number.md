@@ -7,3 +7,4 @@ Decisions: keep punctuation and spaces. Only classification supports prefix sear
 Dead ends: none.
 How to check: run `cargo nextest run -E 'test(guided_discovery)'` and the staff guidance browser scenario.
 Tests after 731d8e336: guided_discovery_call_numbers failed on a missing plan as expected. Next implement and run the gates.
+Implemented after 8424f95ab. Workspace checks running. Dependency policy passed.
