@@ -64,6 +64,10 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &CirculationCommand) -> Applied {
         }
         CirculationCommand::Pay(request) => crate::accounts::pay(connection, request),
         CirculationCommand::VoidCredit(request) => crate::accounts::void(connection, request),
+        CirculationCommand::PostManual(entry) => crate::accounts::post_manual(connection, entry),
+        CirculationCommand::UseCredits(request) => {
+            crate::accounts::use_credits(connection, request)
+        }
         CirculationCommand::SetItemStatus(change) => {
             crate::item_status::set_status(connection, change, &policy)
         }

@@ -1080,6 +1080,7 @@ fn void(library: &Library, line: i64, note: Option<&str>) -> Result<Voided, Void
 }
 
 /// docs/specs/circulation/account.md, items 28 to 31 and edge cases 8 to 10.
+mod checkout_manual_entries;
 mod checkout_payments;
 mod checkout_policy_choices;
 mod checkout_restrictions;

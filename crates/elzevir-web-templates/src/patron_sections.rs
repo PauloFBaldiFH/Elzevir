@@ -45,17 +45,17 @@ impl PatronSection {
         Self::ALL.into_iter().find(|section| section.slug() == slug)
     }
 
-    /// The sections this record has: one without anything to show or do is left out, and
-    /// History and Registration always have something.
+    /// The sections this record has: one without anything to show or do is left out. The
+    /// account is always there, even with no entry (account.md, item 43), and History and
+    /// Registration always have something.
     #[must_use]
-    pub fn present(holds: bool, account: bool, notices: bool) -> Vec<Self> {
+    pub fn present(holds: bool, notices: bool) -> Vec<Self> {
         Self::ALL
             .into_iter()
             .filter(|section| match section {
                 Self::Holds => holds,
-                Self::Account => account,
                 Self::Notices => notices,
-                Self::History | Self::Registration => true,
+                Self::Account | Self::History | Self::Registration => true,
             })
             .collect()
     }
@@ -77,9 +77,13 @@ mod tests {
     #[test]
     fn an_empty_section_is_left_out() {
         assert_eq!(
-            PatronSection::present(false, false, false),
-            [PatronSection::History, PatronSection::Registration]
+            PatronSection::present(false, false),
+            [
+                PatronSection::Account,
+                PatronSection::History,
+                PatronSection::Registration
+            ]
         );
-        assert_eq!(PatronSection::present(true, true, true), PatronSection::ALL);
+        assert_eq!(PatronSection::present(true, true), PatronSection::ALL);
     }
 }

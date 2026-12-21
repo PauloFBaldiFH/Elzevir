@@ -10,7 +10,7 @@
 use elzevir_app::serials::{FrequencyId, PatternId, SerialCommand, SerialRow};
 use std::collections::BTreeSet;
 
-use elzevir_app::accounts::{AccountLineId, PaymentRequest, VoidRequest};
+use elzevir_app::accounts::{AccountLineId, ManualEntry, PaymentRequest, SendId, VoidRequest};
 use elzevir_app::basket_groups::{GroupCommand, GroupId};
 use elzevir_app::baskets::{BasketCommand, BasketDeletion, BasketId};
 use elzevir_app::board::{Audience, BoardCommand, NoteContent, NoteKind, NoteText};
@@ -36,7 +36,7 @@ use elzevir_app::staff_profiles::{ProfileCommand, ProfileName};
 use elzevir_app::subscriptions::{SubscriptionCommand, SubscriptionDraft, SubscriptionId};
 use elzevir_app::transfers::TransferId;
 use elzevir_app::vendors::{ContractId, VendorCommand, VendorId};
-use elzevir_domain::account::PaymentKind;
+use elzevir_domain::account::{ManualKind, PaymentKind};
 use elzevir_domain::acquisitions::budget::BudgetId;
 use elzevir_domain::acquisitions::currency::CurrencyCode;
 use elzevir_domain::acquisitions::fund::FundId;
@@ -142,6 +142,18 @@ fn circulation_command(permission: Permission, at: jiff::Zoned) -> WriteCommand 
                 send: None,
             }))
         }
+        Permission::ManualCharges => {
+            WriteCommand::Circulation(CirculationCommand::PostManual(ManualEntry {
+                patron: PatronId(1),
+                kind: ManualKind::Charge,
+                amount: Money(100),
+                reason: "Chave perdida".to_owned(),
+                barcode: None,
+                desk: BranchId(1),
+                at,
+                send: SendId::parse(&"a".repeat(64)).unwrap(),
+            }))
+        }
         Permission::WriteOff => {
             WriteCommand::Circulation(CirculationCommand::VoidCredit(VoidRequest {
                 patron: PatronId(1),
@@ -229,7 +241,8 @@ fn command_for(permission: Permission, author: StaffId) -> WriteCommand {
         | Permission::ManageRestrictions
         | Permission::Holds
         | Permission::ReceivePayments
-        | Permission::WriteOff => circulation_command(permission, at),
+        | Permission::WriteOff
+        | Permission::ManualCharges => circulation_command(permission, at),
         Permission::EditPatrons
         | Permission::MergePatrons
         | Permission::AnonymizePatrons

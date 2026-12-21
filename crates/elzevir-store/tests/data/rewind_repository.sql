@@ -1,3 +1,6 @@
+-- Undo migration 243 (the permission to post manual charges and credits).
+DELETE FROM staff_permissions WHERE permission = 'manual_charges';
+DELETE FROM staff_profile_permissions WHERE permission = 'manual_charges';
 -- Undo migration 242 (restrictions placed by the staff).
 DROP TABLE IF EXISTS restriction_types;
 DROP TABLE IF EXISTS patron_restrictions_new;

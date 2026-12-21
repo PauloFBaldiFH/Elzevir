@@ -349,6 +349,14 @@ pub(crate) fn routes() -> axum::Router<AppState> {
             get(crate::checkout_slip::slip),
         )
         .route(
+            "/equipe/leitores/{id}/conta/debito",
+            get(crate::manual_entry::charge_form).post(crate::manual_entry::charge),
+        )
+        .route(
+            "/equipe/leitores/{id}/conta/credito",
+            get(crate::manual_entry::credit_form).post(crate::manual_entry::credit),
+        )
+        .route(
             "/equipe/leitores/{id}/restricoes",
             get(crate::patron_restrictions::restrictions)
                 .post(crate::patron_holds::lift_restriction),
@@ -557,9 +565,9 @@ fn read_record(
 fn sections(
     headers: &HeaderMap,
     asked: Option<PatronSection>,
-    (holds, account, notices): (bool, bool, bool),
+    (holds, notices): (bool, bool),
 ) -> (&'static str, Vec<PatronSection>, PatronSection) {
-    let present = PatronSection::present(holds, account, notices);
+    let present = PatronSection::present(holds, notices);
     let open = asked.filter(|section| present.contains(section));
     let zoom = if open.is_some() {
         "full"
@@ -613,7 +621,6 @@ pub(crate) async fn page(
         outcome.section,
         (
             may_hold || !holds.is_empty(),
-            !account.is_empty(),
             !(serial_alerts.is_empty() && routing_lists.is_empty()),
         ),
     );
@@ -664,6 +671,8 @@ pub(crate) async fn page(
             .config
             .on_site_checkouts
             .then_some(outcome.on_site),
+        credits_wait: crate::patron_account::credits_wait(&account),
+        may_charge: session.identity.can(Permission::ManualCharges),
         account: account_rows(t, &account),
         holds: crate::patron_holds::hold_rows(t, &holds),
         cancel_reasons: reasons.into_iter().map(by_id_and_name).collect(),

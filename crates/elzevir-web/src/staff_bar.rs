@@ -63,6 +63,11 @@ pub(crate) fn restricts(state: &AppState, session: &ActiveSession) -> bool {
     circulates(state, session) && session.identity.can(Permission::ManageRestrictions)
 }
 
+/// Whether the operator posts manual charges and credits, at the desk (account.md, item 38).
+pub(crate) fn charges(state: &AppState, session: &ActiveSession) -> bool {
+    circulates(state, session) && session.identity.can(Permission::ManualCharges)
+}
+
 pub(crate) fn waits_holds(state: &AppState, session: &ActiveSession) -> bool {
     state.patrons.is_some()
         && state.loans.is_some()

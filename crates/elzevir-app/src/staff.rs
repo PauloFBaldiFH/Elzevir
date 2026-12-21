@@ -138,6 +138,10 @@ pub enum Permission {
     ///
     /// Koha: the `updatecharges.writeoff` permission.
     WriteOff,
+    /// May post a manual charge or a manual credit (item 41; account.md, item 38).
+    ///
+    /// Koha: the `updatecharges.manual_invoice` and `manual_credit` permissions.
+    ManualCharges,
     /// May edit staff profiles and give them to staff accounts.
     ///
     /// Koha: the `permissions` and `staffaccess` permissions.
@@ -290,7 +294,7 @@ pub enum Permission {
 
 impl Permission {
     /// Every permission, in the order the staff interface lists them.
-    pub const ALL: [Self; 54] = [
+    pub const ALL: [Self; 55] = [
         Self::StaffInterface,
         Self::System,
         Self::CirculationPolicy,
@@ -328,6 +332,7 @@ impl Permission {
         Self::Holds,
         Self::ReceivePayments,
         Self::WriteOff,
+        Self::ManualCharges,
         Self::SeePatrons,
         Self::EditPatrons,
         Self::MergePatrons,
@@ -384,6 +389,7 @@ impl Permission {
             Self::Holds => "holds",
             Self::ReceivePayments => "receive_payments",
             Self::WriteOff => "write_off",
+            Self::ManualCharges => "manual_charges",
             Self::StaffAccounts => "staff_accounts",
             Self::NewsAndPages => "news_and_pages",
             Self::SerialSettings => "serial_settings",
@@ -445,6 +451,7 @@ impl Permission {
             "holds" => Some(Self::Holds),
             "receive_payments" => Some(Self::ReceivePayments),
             "write_off" => Some(Self::WriteOff),
+            "manual_charges" => Some(Self::ManualCharges),
             "staff_accounts" => Some(Self::StaffAccounts),
             "news_and_pages" => Some(Self::NewsAndPages),
             "serial_settings" => Some(Self::SerialSettings),
@@ -487,7 +494,7 @@ impl Permission {
     /// checking the expiry of subscriptions in 10.6b1, routing lists in 10.7b1, receiving orders
     /// in 11.6a1, deleting baskets in 11.4a4, basket groups in 11.4a6, the desk exception in
     /// W1-8c, the parts of the circulation, fines, patrons and administration permissions in
-    /// W2-06, and deleting records in W3-02), which the
+    /// W2-06, deleting records in W3-02, and manual charges in W2-12), which the
     /// command line still gives along with it, as migrations 91, 108, 117, 120, 133, 139,
     /// 142, 144, 152, 155, 156, 164, 182, 192, 200, 203, 210, 225 and the split's did
     /// for the accounts of their time
@@ -499,6 +506,7 @@ impl Permission {
                 Self::Holds,
                 Self::ReceivePayments,
                 Self::WriteOff,
+                Self::ManualCharges,
                 Self::DeskException,
                 Self::ManageRestrictions,
                 Self::CirculationBackOffice,

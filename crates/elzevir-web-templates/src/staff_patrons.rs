@@ -128,6 +128,10 @@ pub struct StaffPatron<'a> {
     pub owed: Option<String>,
     /// The lines of the account, newest first.
     pub account: Vec<AccountRow>,
+    /// Whether credits wait while the patron owes (account.md, item 40).
+    pub credits_wait: bool,
+    /// Whether the staff member may post manual charges and credits (account.md, item 38).
+    pub may_charge: bool,
     /// The patron's holds, oldest first.
     pub holds: Vec<HoldRow>,
     /// The reasons a cancellation may give, by id and name (holds.md, item 21).
@@ -273,6 +277,8 @@ pub struct AccountRow {
     pub day: String,
     /// What it is, with the Item's barcode.
     pub description: String,
+    /// Why the staff posted it by hand, when they did (account.md, item 39).
+    pub reason: Option<String>,
     /// The amount, negative for a credit.
     pub amount: String,
     /// What is left of it.
@@ -375,6 +381,50 @@ pub struct RestrictionTyped {
     pub until: String,
     /// The text for the patron.
     pub patron_text: String,
+}
+
+/// The form of a manual charge or a manual credit (docs/specs/circulation/account.md, items
+/// 38 to 42).
+#[derive(Template)]
+#[template(path = "staff_manual_entry.html")]
+pub struct StaffManualEntry<'a> {
+    /// Interface texts.
+    pub t: &'a I18n,
+    /// Anti-forgery token of the session.
+    pub csrf: &'a str,
+    /// The name of this sending of the form (account.md, item 37).
+    pub send: String,
+    /// The patron's id.
+    pub id: i64,
+    /// The patron's name.
+    pub name: String,
+    /// Whether it is a credit; otherwise a charge.
+    pub credit: bool,
+    /// Why the last sending was refused.
+    pub notices: Vec<Notice>,
+    /// The branches; the selected one is where the entry is posted.
+    pub desks: Vec<DeskOption>,
+    /// What was typed in a form that was refused.
+    pub typed: EntryTyped,
+}
+
+/// The form of a manual charge or credit, as typed.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct EntryTyped {
+    /// The amount.
+    pub amount: String,
+    /// The reason.
+    pub reason: String,
+    /// The barcode of the Item it is about.
+    pub barcode: String,
+}
+
+impl EntryTyped {
+    /// Whether nothing was typed.
+    #[must_use]
+    pub fn is_empty(&self) -> bool {
+        self.amount.is_empty() && self.reason.is_empty() && self.barcode.is_empty()
+    }
 }
 
 /// The register of restriction types (docs/specs/circulation/suspension.md, item 24).

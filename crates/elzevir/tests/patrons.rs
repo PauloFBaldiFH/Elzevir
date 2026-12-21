@@ -39,6 +39,7 @@ mod entity_history;
 mod entries;
 mod hold_cancellation_requests;
 mod item_history;
+mod manual_entry_page;
 mod opac_item_holds;
 mod operate_by_code;
 mod part_history;

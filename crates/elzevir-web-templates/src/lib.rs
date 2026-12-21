@@ -281,11 +281,11 @@ pub use staff_order_lines::{
 pub use staff_order_search::{FoundLineRow, StaffOrderLineCopy, StaffOrderLineSearch};
 pub use staff_patrons::{
     AccountRow, AnonymizeSection, AsideForm, CategoryLine, DeskOption, DuplicateRow,
-    DuplicatesView, ExtraInput, FirstCategoryView, GuarantorRow, HoldHistoryRow, HoldRow,
+    DuplicatesView, EntryTyped, ExtraInput, FirstCategoryView, GuarantorRow, HoldHistoryRow, HoldRow,
     HoldSuspensionAction, LoanLine, Notice, PasswordSection, PatronFieldForm, PatronFormValues,
     PatronHeader, PatronLine, RestrictionLift, RestrictionRow, RestrictionTyped, SheetChoices,
     SheetLineView, SheetResult, SituationAction, SituationRow, SlipLine, SlipSection, StaffCheckin,
-    StaffCheckoutSlip, StaffHoldHistory, StaffPatron, StaffPatronCategories, StaffPatronFields,
+    StaffCheckoutSlip, StaffHoldHistory, StaffManualEntry, StaffPatron, StaffPatronCategories, StaffPatronFields,
     StaffPatronForm, StaffPatronGuarantors, StaffPatronRestrictions, StaffPatronSheet,
     StaffPatrons, StaffRenewal, StaffRestrictionTypes, StatusChip,
 };

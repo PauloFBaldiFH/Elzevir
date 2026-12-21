@@ -1621,6 +1621,8 @@ main:has(.import-workspace) { max-width: 90rem; }
 .account-lines .account-money { text-align: right; font-variant-numeric: tabular-nums; }
 .account-pay { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; }
 .account-pay input { width: 8rem; }
+.account-manual { display: flex; flex-wrap: wrap; gap: 1rem; }
+.account-reason { display: block; color: var(--elzevir-color-muted); }
 .hold-list { list-style: none; margin: 0 0 1rem; padding: 0; display: grid; gap: .5rem; }
 .hold { display: grid; gap: .25rem; padding: .5rem .75rem; border: 1px solid var(--elzevir-color-border); border-radius: var(--elzevir-radius); }
 .hold-title { font-weight: 600; }

@@ -211,6 +211,15 @@ impl PaymentKind {
     }
 }
 
+/// An entry the staff put on an account by hand (account.md, item 38).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
+pub enum ManualKind {
+    /// The patron owes (`MANUAL`).
+    Charge,
+    /// An amount in the patron's favour (`CREDIT`).
+    Credit,
+}
+
 /// How much of a credit goes to each debit, in the order given, and what is left of it.
 ///
 /// Each debit takes what it still owes, while the credit lasts; the debits are

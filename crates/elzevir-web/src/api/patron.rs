@@ -337,6 +337,7 @@ struct DebtJson {
     kind: String,
     amount: i64,
     outstanding: i64,
+    reason: Option<String>,
 }
 
 #[expect(
@@ -353,6 +354,7 @@ fn debt_json(line: AccountLine) -> DebtJson {
         .to_ascii_lowercase(),
         amount: line.amount.0,
         outstanding: line.outstanding.0,
+        reason: line.reason,
     }
 }
 

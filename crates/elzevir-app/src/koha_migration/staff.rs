@@ -170,6 +170,11 @@ pub fn koha_permissions(flags: u64, granted: &BTreeSet<(u32, String)>) -> BTreeS
             Permission::WriteOff => {
                 sub(UPDATE_CHARGES, "writeoff") && sub(BORROWERS, "edit_borrowers")
             }
+            Permission::ManualCharges => {
+                sub(UPDATE_CHARGES, "manual_invoice")
+                    && sub(UPDATE_CHARGES, "manual_credit")
+                    && sub(BORROWERS, "edit_borrowers")
+            }
             Permission::SeePatrons => {
                 sub(BORROWERS, "list_borrowers") || sub(BORROWERS, "edit_borrowers")
             }
@@ -314,6 +319,7 @@ mod tests {
                 Permission::PatronPrivacy,
                 Permission::ReceivePayments,
                 Permission::WriteOff,
+                Permission::ManualCharges,
             ]
             .into()
         );

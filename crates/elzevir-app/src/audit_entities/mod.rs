@@ -661,6 +661,27 @@ fn circulation(command: &CirculationCommand, output: &CirculationOutput) -> Touc
                 .maybe(E::AccountLine, line)
                 .or(Untouched::Run)
         }
+        CirculationCommand::PostManual(entry) => {
+            let line =
+                as_variant!(output, CirculationOutput::ManualPosted).map(|posted| posted.line.0);
+            let touches = Touches::default()
+                .id(E::Patron, entry.patron.0)
+                .maybe(E::AccountLine, line);
+            match &entry.barcode {
+                Some(barcode) => touches.barcode(barcode.trim()),
+                None => touches,
+            }
+            .or(Untouched::Run)
+        }
+        CirculationCommand::UseCredits(request) => {
+            let lines = as_variant!(output, CirculationOutput::CreditsUsed)
+                .map(|used| used.lines.clone())
+                .unwrap_or_default();
+            Touches::default()
+                .id(E::Patron, request.patron.0)
+                .ids(E::AccountLine, lines.iter().map(|line| line.0))
+                .or(Untouched::Run)
+        }
         CirculationCommand::SetItemStatus(change) => one(E::Item, change.item.0),
         CirculationCommand::Transfer(request) => Touches::default()
             .barcode(&request.barcode)

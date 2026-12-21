@@ -132,6 +132,7 @@ mod late_orders;
 mod library_list_adding;
 mod library_lists;
 mod loan_refusals;
+mod manual_entry;
 mod move_search;
 mod new_record;
 mod new_work;

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Paying and writing off what a patron owes (docs/specs/circulation/account.md).
 
-use elzevir_domain::account::{CreditType, DebitType, PaymentKind, PaymentRefusal};
+use elzevir_domain::account::{CreditType, DebitType, ManualKind, PaymentKind, PaymentRefusal};
 use elzevir_domain::catalog::{BranchId, Money};
 use elzevir_domain::patron::PatronId;
 use jiff::Zoned;
@@ -75,11 +75,11 @@ pub struct PaymentRequest {
     pub send: Option<SendId>,
 }
 
-/// A credit already recorded from the same form (account.md, item 37).
+/// A line already recorded from the same form (account.md, item 37).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct AlreadyRecorded {
-    /// The credit.
-    pub credit: AccountLineId,
+    /// The line it made.
+    pub line: AccountLineId,
     /// How much.
     pub amount: Money,
     /// When, as an RFC 9557 timestamp of the library's time zone.
@@ -190,6 +190,148 @@ impl VoidRefusal {
     }
 }
 
+/// Most characters of the reason of a manual entry (account.md, item 38).
+pub const MAX_ENTRY_REASON_CHARS: usize = 500;
+
+/// A charge or a credit put on an account by hand (account.md, items 38 to 42).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ManualEntry {
+    /// Whose account.
+    pub patron: PatronId,
+    /// A charge or a credit.
+    pub kind: ManualKind,
+    /// How much, above zero.
+    pub amount: Money,
+    /// Why; the staff and the patron read it (item 39).
+    pub reason: String,
+    /// The Item it is about, when there is one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub barcode: Option<String>,
+    /// The branch of the desk.
+    pub desk: BranchId,
+    /// When, in the library's time zone.
+    pub at: Zoned,
+    /// The form this entry came from.
+    pub send: SendId,
+}
+
+impl ManualEntry {
+    /// The entry as stored: the texts trimmed, an empty barcode as none.
+    ///
+    /// # Errors
+    ///
+    /// A [`ManualEntryRefusal`] for the amount or the reason.
+    pub fn checked(&self) -> Result<Self, ManualEntryRefusal> {
+        if self.amount.0 <= 0 {
+            return Err(ManualEntryRefusal::NotPositive);
+        }
+        let reason = self.reason.trim();
+        if reason.is_empty() {
+            return Err(ManualEntryRefusal::NoReason);
+        }
+        if reason.chars().count() > MAX_ENTRY_REASON_CHARS {
+            return Err(ManualEntryRefusal::ReasonTooLong);
+        }
+        let barcode = self.barcode.as_deref().map(str::trim);
+        Ok(Self {
+            reason: reason.to_owned(),
+            barcode: barcode.filter(|text| !text.is_empty()).map(str::to_owned),
+            ..self.clone()
+        })
+    }
+}
+
+/// A manual entry that was posted.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ManualPosted {
+    /// The line it made.
+    pub line: AccountLineId,
+    /// What the patron owes now.
+    pub owed: Money,
+}
+
+/// Why a manual entry was not posted (item 42).
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+pub enum ManualEntryRefusal {
+    /// No patron has this id.
+    #[error("no such patron")]
+    UnknownPatron,
+    /// Nothing, or less than nothing.
+    #[error("the amount must be more than zero")]
+    NotPositive,
+    /// The reason is missing.
+    #[error("a manual entry needs a reason")]
+    NoReason,
+    /// The reason is longer than [`MAX_ENTRY_REASON_CHARS`].
+    #[error("the reason is too long")]
+    ReasonTooLong,
+    /// No Item has the barcode.
+    #[error("no such item")]
+    UnknownItem,
+    /// The form was sent before and its line is on the account.
+    #[error("this form was already recorded")]
+    AlreadyRecorded(Box<AlreadyRecorded>),
+}
+
+impl ManualEntryRefusal {
+    /// Fluent key of the message.
+    #[must_use]
+    pub const fn message_key(&self) -> &'static str {
+        match self {
+            Self::UnknownPatron => "checkout-error-unknown-patron",
+            Self::NotPositive => "account-error-not-positive",
+            Self::NoReason => "account-manual-error-reason",
+            Self::ReasonTooLong => "account-manual-error-reason-long",
+            Self::UnknownItem => "account-manual-error-item",
+            Self::AlreadyRecorded(_) => "account-error-form-used",
+        }
+    }
+}
+
+/// Pays the debts of an account with the credits waiting on it (account.md, item 40).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct UseCredits {
+    /// Whose account.
+    pub patron: PatronId,
+    /// The branch of the desk.
+    pub desk: BranchId,
+    /// When, in the library's time zone.
+    pub at: Zoned,
+}
+
+/// Credits that paid debts.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CreditsUsed {
+    /// How much of the debt they paid.
+    pub used: Money,
+    /// The credits that paid something and the debts they paid.
+    pub lines: Vec<AccountLineId>,
+    /// What the patron owes now.
+    pub owed: Money,
+}
+
+/// Why no credit was used.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
+pub enum UseCreditsRefusal {
+    /// No patron has this id.
+    #[error("no such patron")]
+    UnknownPatron,
+    /// No credit has anything left, or nothing is owed.
+    #[error("no credit left, or no debt to pay with it")]
+    NothingToUse,
+}
+
+impl UseCreditsRefusal {
+    /// Fluent key of the message.
+    #[must_use]
+    pub const fn message_key(self) -> &'static str {
+        match self {
+            Self::UnknownPatron => "checkout-error-unknown-patron",
+            Self::NothingToUse => "account-error-no-credit",
+        }
+    }
+}
+
 /// What a line of the account is.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum LineKind {
@@ -214,6 +356,8 @@ pub struct AccountLine {
     pub outstanding: Money,
     /// The Item's barcode, when the line is about an Item.
     pub barcode: Option<String>,
+    /// Why the staff posted a manual charge or credit (item 39); none on any other line.
+    pub reason: Option<String>,
     /// Whether the line has the status `VOID`: a credit voided (item 32).
     pub void: bool,
 }
