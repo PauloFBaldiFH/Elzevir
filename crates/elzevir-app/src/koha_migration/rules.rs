@@ -12,6 +12,7 @@ use elzevir_domain::patron::PatronCategoryId;
 use serde::{Deserialize, Serialize};
 
 use super::dump::{Row, Table};
+use super::transfer_limits::preference as preference_value;
 use super::{KohaPlan, number};
 
 /// A rule of `circulation_rules`, with its scope as Koha's codes (`None` is "any").
@@ -50,6 +51,8 @@ pub enum RuleLeftover {
     UnknownCategory,
     /// An `itemtype` the Elzevir does not have as a circulation policy.
     UnknownItemType,
+    /// A fine value of a library whose `finesMode` is not `production`: Koha charges none.
+    FinesOff,
 }
 
 /// One write of rules.
@@ -136,6 +139,76 @@ pub(super) fn read(tables: &BTreeMap<Table, Vec<Row>>, plan: &mut KohaPlan) {
     }
     plan.rules.sort_by_key(|rule| rule.id);
     plan.rules_left.sort();
+    leave_fines_out(tables, plan);
+    for (preference, kind) in GENERAL_RULES {
+        let default = elzevir_data::koha_syspref(preference).map(|known| known.default);
+        // At Koha's default the Elzevir answers the same without a rule.
+        if let Some(value) =
+            preference_value(tables, preference).filter(|value| default != Some(value.as_str()))
+        {
+            take_the_place_of(kind, &value, plan);
+        }
+    }
+}
+
+/// The preferences Koha reads when no rule, or a blank one, answers, and the kind that
+/// answers in their place (koha-cutover.md, item 7c).
+///
+/// Koha: `Koha::CirculationRules::get_effective_daysmode`, `Koha::Hold::set_waiting`.
+const GENERAL_RULES: [(&str, RuleKind); 2] = [
+    ("useDaysMode", RuleKind::Daysmode),
+    ("ReservesMaxPickUpDelay", RuleKind::HoldsPickupPeriod),
+];
+
+/// Takes the fine values out of the rules unless Koha charges them. The Elzevir has no
+/// `finesMode`: a fine is charged when its rule has a value (account.md, section 5). The
+/// suspension by days does not depend on it.
+///
+/// Koha: `C4::Circulation::_CalculateAndUpdateFine`, `misc/cronjobs/fines.pl`.
+fn leave_fines_out(tables: &BTreeMap<Table, Vec<Row>>, plan: &mut KohaPlan) {
+    if preference_value(tables, "finesMode").as_deref() == Some("production") {
+        return;
+    }
+    let charges = |rule: &KohaRule| {
+        rule.name == RuleKind::Fine.koha_name()
+            && rule.value.chars().any(|digit| ('1'..='9').contains(&digit))
+    };
+    let (off, rules) = std::mem::take(&mut plan.rules)
+        .into_iter()
+        .partition(charges);
+    plan.rules = rules;
+    plan.fines_off = off;
+}
+
+/// Writes the value of a preference as the rule for any branch, category and item type,
+/// and in each blank rule, for which Koha reads the preference too. A rule with a value
+/// stays as it is.
+fn take_the_place_of(kind: RuleKind, value: &str, plan: &mut KohaPlan) {
+    let general = KohaRule {
+        id: 0,
+        branch: None,
+        category: None,
+        item_type: None,
+        name: kind.koha_name().to_owned(),
+        value: value.to_owned(),
+    };
+    if checked(&general).is_err() {
+        return;
+    }
+    let mut has_general = false;
+    for rule in plan
+        .rules
+        .iter_mut()
+        .filter(|rule| rule.name == general.name)
+    {
+        if rule.value.is_empty() {
+            value.clone_into(&mut rule.value);
+        }
+        has_general |= rule.branch.is_none() && rule.category.is_none() && rule.item_type.is_none();
+    }
+    if !has_general {
+        plan.rules_of_preferences.push(general);
+    }
 }
 
 impl KohaPlan {
@@ -143,7 +216,12 @@ impl KohaPlan {
     #[must_use]
     pub fn rules_batch(&self) -> KohaRulesBatch {
         KohaRulesBatch {
-            rules: self.rules.clone(),
+            rules: self
+                .rules
+                .iter()
+                .chain(&self.rules_of_preferences)
+                .cloned()
+                .collect(),
             transfer_limits: self.transfer_limits.clone(),
         }
     }
@@ -169,8 +247,15 @@ mod tests {
 
     /// The patrons' synthetic dump with Koha's rules table.
     fn plan_with_rules(rows: &str) -> KohaPlan {
+        plan_with_preferences("('finesMode','production')", rows)
+    }
+
+    /// The same with these rows of `systempreferences`.
+    fn plan_with_preferences(preferences: &str, rows: &str) -> KohaPlan {
         let dump = format!(
-            "{}\nCREATE TABLE `circulation_rules` (`id` int(11) NOT NULL, `branchcode` varchar(10), \
+            "{}\nCREATE TABLE `systempreferences` (`variable` varchar(50) NOT NULL, `value` \
+             mediumtext);\nINSERT INTO `systempreferences` VALUES {preferences};\n\
+             CREATE TABLE `circulation_rules` (`id` int(11) NOT NULL, `branchcode` varchar(10), \
              `categorycode` varchar(10), `itemtype` varchar(10), `rule_name` varchar(32) NOT NULL, \
              `rule_value` varchar(32) NOT NULL);\nINSERT INTO `circulation_rules` VALUES {rows};\n",
             include_str!("../../tests/data/koha-patrons.sql")
@@ -218,5 +303,59 @@ mod tests {
             plan.rule_item_types(),
             std::collections::BTreeSet::from(["LIV".to_owned()])
         );
+    }
+
+    fn values(rules: &[KohaRule]) -> Vec<(u64, &str)> {
+        rules
+            .iter()
+            .map(|rule| (rule.id, rule.value.as_str()))
+            .collect()
+    }
+
+    #[test]
+    fn fine_values_come_only_when_koha_charges_them() {
+        let rows = "(1,NULL,NULL,NULL,'fine','0.50'),(2,'CTR',NULL,NULL,'fine',''),\
+                    (3,NULL,'ADU',NULL,'fine','0.00'),(4,NULL,NULL,NULL,'finedays','2'),\
+                    (5,NULL,NULL,NULL,'chargeperiod','1')";
+        // Koha's default is `off`, and `test` charges nothing either.
+        for preferences in [
+            "('LibraryName','Fictional')",
+            "('finesMode','off')",
+            "('finesMode','test')",
+        ] {
+            let plan = plan_with_preferences(preferences, rows);
+            assert_eq!(values(&plan.fines_off), [(1, "0.50")], "{preferences}");
+            assert_eq!(
+                values(&plan.rules),
+                [(2, ""), (3, "0.00"), (4, "2"), (5, "1")]
+            );
+        }
+        let plan = plan_with_preferences("('finesMode','production')", rows);
+        assert_eq!(plan.fines_off, []);
+        assert_eq!(plan.rules.len(), 5);
+    }
+
+    #[test]
+    fn a_preference_answers_where_no_rule_has_a_value() {
+        let preferences = "('useDaysMode','Datedue'),('ReservesMaxPickUpDelay','3')";
+        let rows = "(1,'CTR',NULL,NULL,'daysmode',''),(2,'NRT',NULL,NULL,'daysmode','Days'),\
+                    (3,NULL,NULL,NULL,'holds_pickup_period','5')";
+        let plan = plan_with_preferences(preferences, rows);
+        // The blank rule of a branch reads the preference too; a value stays.
+        assert_eq!(values(&plan.rules), [(1, "Datedue"), (2, "Days"), (3, "5")]);
+        let made: Vec<_> = plan
+            .rules_of_preferences
+            .iter()
+            .map(|rule| (rule.name.as_str(), rule.value.as_str(), rule.branch.clone()))
+            .collect();
+        assert_eq!(made, [("daysmode", "Datedue", None)]);
+        assert_eq!(plan.rules_batch().rules.len(), 4);
+        // At Koha's default the Elzevir answers the same without a rule.
+        let plan = plan_with_preferences(
+            "('useDaysMode','Calendar'),('ReservesMaxPickUpDelay','7')",
+            "(1,'CTR',NULL,NULL,'daysmode','')",
+        );
+        assert_eq!(values(&plan.rules), [(1, "")]);
+        assert_eq!(plan.rules_of_preferences, []);
     }
 }

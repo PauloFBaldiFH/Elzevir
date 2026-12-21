@@ -72,14 +72,15 @@ fn dump() -> String {
              INSERT INTO `systempreferences` VALUES ('ExpireReservesMaxPickUpDelay','1'),\
              ('PatronAnonymizeDelay','three years'),('SMSSendPassword','fictional'),\
              ('virtualshelves','0'),('AccountAutoReconcile','1'),('MARCOrgCode','XX-Fic'),\
-             ('maxoutstanding','5'),('ReturnBeforeExpiry','1'),{locals};\n\
+             ('maxoutstanding','5'),('useDaysMode','Days'),('ReservesMaxPickUpDelay','3'),('ReturnBeforeExpiry','1'),{locals};\n\
              CREATE TABLE `circulation_rules` (`id` int(11) NOT NULL, `branchcode` varchar(10), \
              `categorycode` varchar(10), `itemtype` varchar(10), `rule_name` varchar(32) NOT NULL, \
              `rule_value` varchar(32) NOT NULL);\n\
              INSERT INTO `circulation_rules` VALUES (1,NULL,NULL,NULL,'issuelength','21'),\
              (2,'CTR','ADU',NULL,'note','Fictional note'),(3,NULL,NULL,NULL,'hold_fee','1.50'),\
              (4,NULL,'ADU',NULL,'recalls_allowed','2'),(5,'LUA',NULL,NULL,'issuelength','7'),\
-             (6,NULL,NULL,NULL,'no_such_rule','1');\n\
+             (6,NULL,NULL,NULL,'no_such_rule','1'),(7,NULL,NULL,NULL,'fine','0.75'),\
+             (8,'CTR',NULL,NULL,'daysmode','');\n\
              {left}\n-- Dump completed",
             left = LEFT_TABLES,
             locals = locals.join(","),
@@ -216,7 +217,7 @@ fn the_switch_lists_what_was_applied_stored_and_not_brought() {
     assert!(switch.status.success(), "{}", text(&switch.stderr));
     let report = text(&switch.stdout);
     for line in [
-        "applied (3):",
+        "applied (5):",
         "  ReturnBeforeExpiry: policy choice circulation.due_date.return_before_expiry, saved by switch-from-koha",
         "policy choices: circulation.due_date.return_before_expiry = yes from ReturnBeforeExpiry",
         "  ExpireReservesMaxPickUpDelay -> [circulation.holds] expire_waiting",
@@ -228,16 +229,21 @@ fn the_switch_lists_what_was_applied_stored_and_not_brought() {
         "  PatronAnonymizeDelay: [privacy] anonymize_expired_days does not take this value",
         "  SMSSendPassword: a password or a key, not copied",
         "  virtualshelves: Elzevir behaves one fixed way",
-        "circulation rules: 4 set, 2 left out",
-        "circulation rules applied (2):",
+        "  useDaysMode: read by the switch: the circulation rule for any branch, category and item type",
+        "circulation rules: 5 set, 3 left out",
+        "circulation rule made of a preference: daysmode = \"Days\" for any branch, category and item type",
+        "circulation rule made of a preference: holds_pickup_period = \"3\" for any branch, category and item type",
+        "circulation rules applied (3):",
+        "  id 8: daysmode = \"Days\" (branch CTR, category any, item type any)",
         "  id 1: issuelength = \"21\" (branch any, category any, item type any)",
         "  id 2: note = \"Fictional note\" (branch CTR, category ADU, item type any): the note of the rule line",
         "circulation rules stored without effect (2):",
         "  id 3: hold_fee = \"1.50\" (branch any, category any, item type any): no effect until evolution item W2-33",
         "  id 4: recalls_allowed = \"2\" (branch any, category ADU, item type any): recalls, a module this version does not have",
-        "circulation rules not brought (2):",
+        "circulation rules not brought (3):",
         "  id 5: issuelength = \"7\" (branch LUA, category any, item type any): branchcode not in the Elzevir",
         "  id 6: a rule_name Koha 26.05 does not have",
+        "  id 7: fine = \"0.75\" (branch any, category any, item type any): finesMode is not production, so Koha charges no fines",
     ] {
         assert!(
             report.lines().any(|found| found == line),
@@ -255,7 +261,7 @@ fn the_switch_lists_what_was_applied_stored_and_not_brought() {
     let recorded = store.latest_switch_report().unwrap().unwrap();
     assert!(recorded.actor.is_none());
     assert!(recorded.at.is_some());
-    assert_eq!(recorded.report.counts(), [5, 3, 2 + LOCAL_PREFERENCES + 3]);
+    assert_eq!(recorded.report.counts(), [8, 3, 3 + LOCAL_PREFERENCES + 3]);
     // The choice is saved in the institution row and decides the next loans.
     let policy = elzevir_app::policy::CirculationPolicies::circulation_policy(&store).unwrap();
     assert!(policy.return_before_expiry().value);
@@ -300,6 +306,7 @@ fn the_switch_lists_what_was_applied_stored_and_not_brought() {
     ]);
     assert!(!again.status.success());
     assert_eq!(recorded_entries(&data), 1);
+    rules_answer_as_koha_did(&data, sql.to_str().unwrap());
 
     the_page_shows_the_lists(&data);
 }
@@ -331,6 +338,37 @@ fn the_report_ends_with_what_stays_in_koha(report: &str) {
     }
 }
 
+/// Outside `finesMode` `production` Koha charges no fine, and `useDaysMode` and
+/// `ReservesMaxPickUpDelay` answer where no rule does (koha-cutover.md, item 7c). The
+/// check against the same dump finds nothing unexplained in the rules.
+fn rules_answer_as_koha_did(data: &Path, sql: &str) {
+    use elzevir_app::circulation_rules::RuleBook;
+    use elzevir_data::RuleKind;
+    use elzevir_domain::circulation_rules::{RuleScopeKey, effective_rule};
+
+    let store = open_store(data);
+    let rules = RuleBook::rules(&store).unwrap();
+    let general = |kind| {
+        effective_rule(&rules, kind, &RuleScopeKey::default()).map(|rule| rule.value.clone())
+    };
+    assert_eq!(general(RuleKind::Fine), None);
+    assert_eq!(general(RuleKind::Daysmode).as_deref(), Some("Days"));
+    assert_eq!(general(RuleKind::HoldsPickupPeriod).as_deref(), Some("3"));
+    store.shutdown().unwrap();
+
+    let verify = elzevir(&["verify-koha", "--data-dir", data.to_str().unwrap(), sql]);
+    let report = text(&verify.stdout);
+    assert!(
+        report.contains("finesMode is not production, so Koha charges no fines"),
+        "{report}\n{}",
+        text(&verify.stderr)
+    );
+    assert!(
+        !report.contains("daysmode (") && !report.contains("rule_value differs"),
+        "{report}"
+    );
+}
+
 fn the_page_shows_the_lists(data: &Path) {
     let (_server, address) = start(data);
     let adm = sign_in(address, "adm");
@@ -344,9 +382,9 @@ fn the_page_shows_the_lists(data: &Path) {
     assert!(stored.starts_with("HTTP/1.0 200 "), "{stored}");
     assert!(stored.contains("by the command line."), "{stored}");
     for text in [
-        "Applied (5)",
+        "Applied (8)",
         "Stored without effect (3)",
-        "Not brought (60)",
+        "Not brought (61)",
         "<td>AccountAutoReconcile</td><td></td><td>Kept in [koha_legacy]: where it goes is still to be decided.</td>",
         "Recalls allowed (total) (rule 4; branch any, category ADU, item type any)</td><td>2</td>",
         "Kept, no effect yet: hold and rental fees are applied in a later version.",
@@ -355,14 +393,15 @@ fn the_page_shows_the_lists(data: &Path) {
     }
     assert!(stored.contains("aria-current=\"page\">Stored without effect (3)"));
 
-    // Not brought: 60 lines, 50 to a page, and the next page reachable.
+    // Not brought: 61 lines, 50 to a page, and the next page reachable.
     let first = get("/equipe/admin/troca-koha?lista=nao-trazido");
-    assert!(first.contains("Lines 1 to 50 of 60."), "{first}");
+    assert!(first.contains("Lines 1 to 50 of 61."), "{first}");
     assert_eq!(first.matches("<tr><td>").count(), 50);
     assert!(first.contains("pagina=2\" rel=\"next\""), "{first}");
     let second = get("/equipe/admin/troca-koha?lista=nao-trazido&pagina=2");
-    assert!(second.contains("Lines 51 to 60 of 60."), "{second}");
+    assert!(second.contains("Lines 51 to 61 of 61."), "{second}");
     assert!(second.contains("Not brought: Elzevir has no branch with this code."));
+    assert!(second.contains("<td>0.75</td><td>Not brought: Koha was not charging fines"));
     assert!(second.contains("rel=\"prev\""));
     let past = get("/equipe/admin/troca-koha?lista=nao-trazido&pagina=9");
     assert!(past.starts_with("HTTP/1.0 303 "), "{past}");

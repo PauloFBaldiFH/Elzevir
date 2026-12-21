@@ -83,6 +83,8 @@ const fn step_name(step: SwitchStep) -> &'static str {
         SwitchStep::LabelTemplates => "label templates",
         SwitchStep::AuthorityRecords => "authority records",
         SwitchStep::Appearance => "appearance",
+        SwitchStep::FineValues => "the fine values of the circulation rules",
+        SwitchStep::GeneralRule => "the circulation rule for any branch, category and item type",
     }
 }
 
