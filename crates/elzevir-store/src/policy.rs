@@ -8,6 +8,7 @@
 use elzevir_app::circulation_rules::CirculationDeskError;
 use elzevir_app::policy::CirculationPolicies;
 use elzevir_domain::catalog::Money;
+use elzevir_domain::fine::FinesCalendar;
 use elzevir_domain::policy::{CirculationFile, CirculationPolicy, CirculationRow, MoneyLimit};
 use elzevir_domain::renewal::OverduesBlockRenewing;
 use rusqlite::{Connection, OptionalExtension};
@@ -33,7 +34,8 @@ pub(crate) fn circulation_row(connection: &Connection) -> rusqlite::Result<Circu
         .query_row(
             "SELECT return_before_expiry, checkout_debt_limit, renewal_debt_limit,
                     hold_debt_limit, overdue_fine_cap, row_version, allow_fine_override,
-                    all_fines_need_override, overdues_block_renewing
+                    all_fines_need_override, overdues_block_renewing, fines_calendar,
+                    fines_include_grace_period, charge_fines_on_closed_days
                FROM circulation_settings WHERE id = 1",
             [],
             |row| {
@@ -52,6 +54,16 @@ pub(crate) fn circulation_row(connection: &Connection) -> rusqlite::Result<Circu
                         .get::<_, Option<String>>(8)?
                         .as_deref()
                         .and_then(OverduesBlockRenewing::from_koha),
+                    fines_calendar: row
+                        .get::<_, Option<String>>(9)?
+                        .as_deref()
+                        .and_then(FinesCalendar::from_koha),
+                    fines_include_grace_period: row
+                        .get::<_, Option<i64>>(10)?
+                        .map(|saved| saved != 0),
+                    charge_fines_on_closed_days: row
+                        .get::<_, Option<i64>>(11)?
+                        .map(|saved| saved != 0),
                 })
             },
         )

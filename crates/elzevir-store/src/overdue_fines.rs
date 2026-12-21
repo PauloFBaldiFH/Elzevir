@@ -65,8 +65,8 @@ pub(crate) fn update_overdue_fine(
 ) -> rusqlite::Result<Option<Money>> {
     let settings = policy.fine();
     if moment == FineMoment::DailyRun
-        && !settings.charge_on_closed_days
-        && read_calendar(connection, late.holding.0)?.is_closed(at.date())
+        && !settings
+            .daily_run_charges(read_calendar(connection, late.holding.0)?.is_closed(at.date()))
     {
         return Ok(None);
     }

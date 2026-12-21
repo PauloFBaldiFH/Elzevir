@@ -302,6 +302,23 @@
     preview counts the open loans whose renewal the overdues refuse now and
     with the value previewed. Its effect and proof are in desk exceptions,
     items 16 to 18.
+25. **The group "Closed days"** (evolution roadmap item `W1-8d`). Its
+    choices decide how closed days count in fines, suspensions and notice
+    deadlines; all change what patrons pay or how long they are blocked, so
+    a change needs its reason. One migration (230) adds the six columns of
+    the group to the institution row, each nullable (empty means the file
+    or Koha's default): `fines_calendar` and `suspensions_calendar` (text,
+    `options`), `fines_include_grace_period`,
+    `charge_fines_on_closed_days`, `cumulative_restriction_periods` and
+    `overdue_notice_calendar` (boolean). Pull request 1 declares and uses
+    the three fine choices ([overdue fines](../circulation/fines.md), items
+    12 and 13); the suspension and notice choices follow in the next pull
+    requests of the item. The type `options` now also takes Koha's own
+    words as they are written (`noFinesWhenClosed`): a word of ASCII
+    letters and digits that starts with a letter. The switch from Koha
+    saves each choice like the others of its type (item 22). These choices
+    have no impact preview: which loans a change touches depends on future
+    closed days, so the screen shows no count for them.
 
 ## 2. Koha origins
 
@@ -376,4 +393,4 @@ None: the registry decides nothing by itself.
   wins over the preference, belongs there too. Patron-block choices:
   `W1-8c`.
 - `[circulation] long_overdue` stays in `elzevir.toml`: it is a schedule of
-  thresholds, not one ceiling, and `W1-8b` names only the four ceilings. Closed days: `W1-8d`. The other groups: `W2-28`.
+  thresholds, not one ceiling, and `W1-8b` names only the four ceilings. The other groups: `W2-28`.

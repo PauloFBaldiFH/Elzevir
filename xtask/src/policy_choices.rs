@@ -199,16 +199,17 @@ fn value_type(value: &Value, at: &str, koha_defaults: &[&str]) -> Result<String,
 /// among them.
 fn options(value: &Value, at: &str, koha_defaults: &[&str]) -> Result<String, String> {
     let values = strings(value, "options", at)?;
-    let snake = |name: &&str| {
-        name.chars()
-            .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '_')
+    // Koha's own names, which are words of ASCII letters and digits (`noFinesWhenClosed`).
+    let named = |name: &&str| {
+        name.chars().next().is_some_and(|c| c.is_ascii_alphabetic())
+            && name.chars().all(|c| c.is_ascii_alphanumeric() || c == '_')
     };
     let mut unique = values.clone();
     unique.sort_unstable();
     unique.dedup();
-    if values.len() < 2 || unique.len() != values.len() || !values.iter().all(snake) {
+    if values.len() < 2 || unique.len() != values.len() || !values.iter().all(named) {
         return Err(format!(
-            "{JSON}: {at}: `options` names at least two different lowercase values"
+            "{JSON}: {at}: `options` names at least two different values, each a word of ASCII letters and digits"
         ));
     }
     let default = text(value, "koha_default", at)?;
@@ -604,7 +605,9 @@ mod tests {
         ));
         assert!(with(json!(["allow"]), "allow").is_err());
         assert!(with(json!(["allow", "allow"]), "allow").is_err());
-        assert!(with(json!(["allow", "Block"]), "allow").is_err());
+        // Koha's own names, such as `noFinesWhenClosed`, are words of letters and digits.
+        assert!(with(json!(["allow", "block it"]), "allow").is_err());
+        assert!(with(json!(["allow", "2block"]), "allow").is_err());
         assert!(with(json!(["block", "blockitem"]), "allow").is_err());
         assert!(matches!(
             with(json!(["allow", "block"]), "block"),

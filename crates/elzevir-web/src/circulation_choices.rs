@@ -295,6 +295,9 @@ const fn saved(row: &CirculationRow, choice: ChoiceKey) -> bool {
         ChoiceKey::AllowFineOverride => row.allow_fine_override.is_some(),
         ChoiceKey::AllFinesNeedOverride => row.all_fines_need_override.is_some(),
         ChoiceKey::OverduesBlockRenewing => row.overdues_block_renewing.is_some(),
+        ChoiceKey::FinesCalendar => row.fines_calendar.is_some(),
+        ChoiceKey::FinesIncludeGracePeriod => row.fines_include_grace_period.is_some(),
+        ChoiceKey::ChargeFinesOnClosedDays => row.charge_fines_on_closed_days.is_some(),
     }
 }
 

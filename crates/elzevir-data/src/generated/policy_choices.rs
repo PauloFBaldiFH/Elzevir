@@ -11,6 +11,12 @@ use crate::policy_choice::{
 /// A policy choice, one per entry of the registry.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum ChoiceKey {
+    /// `circulation.closed_days.charge_fines_on_closed_days`.
+    ChargeFinesOnClosedDays,
+    /// `circulation.closed_days.fines_calendar`.
+    FinesCalendar,
+    /// `circulation.closed_days.fines_include_grace_period`.
+    FinesIncludeGracePeriod,
     /// `circulation.debt.checkout_debt_limit`.
     CheckoutDebtLimit,
     /// `circulation.debt.hold_debt_limit`.
@@ -31,6 +37,65 @@ pub enum ChoiceKey {
 
 /// No choice allows an exception by level before roadmap item R-03.
 const NO_EXCEPTION: &[RuleScope] = &[];
+
+/// `circulation.closed_days.charge_fines_on_closed_days`.
+const CHARGE_FINES_ON_CLOSED_DAYS: ChoiceInfo = ChoiceInfo {
+    key: "circulation.closed_days.charge_fines_on_closed_days",
+    domain: ChoiceDomain::Circulation,
+    column: "charge_fines_on_closed_days",
+    value: ChoiceType::Boolean {
+        koha_default: false,
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["ChargeFinesOnClosedDays"],
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-closed-days",
+    question: "choice-charge-fines-on-closed-days",
+    search_words: "choice-charge-fines-on-closed-days-search",
+    permission: "administration",
+    sensitivity: Sensitivity::Money,
+    consumers: &[Channel::Desk, Channel::Sip2, Channel::PeriodicRun],
+};
+
+/// `circulation.closed_days.fines_calendar`.
+const FINES_CALENDAR: ChoiceInfo = ChoiceInfo {
+    key: "circulation.closed_days.fines_calendar",
+    domain: ChoiceDomain::Circulation,
+    column: "fines_calendar",
+    value: ChoiceType::Options {
+        values: &["noFinesWhenClosed", "ignoreCalendar"],
+        koha_default: "noFinesWhenClosed",
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["finesCalendar"],
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-closed-days",
+    question: "choice-fines-calendar",
+    search_words: "choice-fines-calendar-search",
+    permission: "administration",
+    sensitivity: Sensitivity::Money,
+    consumers: &[Channel::Desk, Channel::Sip2, Channel::PeriodicRun],
+};
+
+/// `circulation.closed_days.fines_include_grace_period`.
+const FINES_INCLUDE_GRACE_PERIOD: ChoiceInfo = ChoiceInfo {
+    key: "circulation.closed_days.fines_include_grace_period",
+    domain: ChoiceDomain::Circulation,
+    column: "fines_include_grace_period",
+    value: ChoiceType::Boolean { koha_default: true },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["FinesIncludeGracePeriod"],
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-closed-days",
+    question: "choice-fines-include-grace-period",
+    search_words: "choice-fines-include-grace-period-search",
+    permission: "administration",
+    sensitivity: Sensitivity::Money,
+    consumers: &[Channel::Desk, Channel::Sip2, Channel::PeriodicRun],
+};
 
 /// `circulation.debt.checkout_debt_limit`.
 const CHECKOUT_DEBT_LIMIT: ChoiceInfo = ChoiceInfo {
@@ -211,7 +276,10 @@ const RETURN_BEFORE_EXPIRY: ChoiceInfo = ChoiceInfo {
 
 impl ChoiceKey {
     /// Every choice, sorted by key.
-    pub const ALL: [Self; 8] = [
+    pub const ALL: [Self; 11] = [
+        Self::ChargeFinesOnClosedDays,
+        Self::FinesCalendar,
+        Self::FinesIncludeGracePeriod,
         Self::CheckoutDebtLimit,
         Self::HoldDebtLimit,
         Self::OverdueFineCap,
@@ -226,6 +294,9 @@ impl ChoiceKey {
     #[must_use]
     pub const fn info(self) -> &'static ChoiceInfo {
         match self {
+            Self::ChargeFinesOnClosedDays => &CHARGE_FINES_ON_CLOSED_DAYS,
+            Self::FinesCalendar => &FINES_CALENDAR,
+            Self::FinesIncludeGracePeriod => &FINES_INCLUDE_GRACE_PERIOD,
             Self::CheckoutDebtLimit => &CHECKOUT_DEBT_LIMIT,
             Self::HoldDebtLimit => &HOLD_DEBT_LIMIT,
             Self::OverdueFineCap => &OVERDUE_FINE_CAP,
@@ -241,6 +312,13 @@ impl ChoiceKey {
     #[must_use]
     pub fn from_key(key: &str) -> Option<Self> {
         match key {
+            "circulation.closed_days.charge_fines_on_closed_days" => {
+                Some(Self::ChargeFinesOnClosedDays)
+            }
+            "circulation.closed_days.fines_calendar" => Some(Self::FinesCalendar),
+            "circulation.closed_days.fines_include_grace_period" => {
+                Some(Self::FinesIncludeGracePeriod)
+            }
             "circulation.debt.checkout_debt_limit" => Some(Self::CheckoutDebtLimit),
             "circulation.debt.hold_debt_limit" => Some(Self::HoldDebtLimit),
             "circulation.debt.overdue_fine_cap" => Some(Self::OverdueFineCap),

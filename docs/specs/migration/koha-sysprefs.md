@@ -277,7 +277,7 @@ All 916 Koha system preferences and their destinations in Elzevir. Preferences w
 | `CalculateFinesOnBackdate` | `1` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
 | `CalculateFinesOnReturn` | `1` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
 | `CanMarkHoldsToPullAsLost` | `do_not_allow` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
-| `ChargeFinesOnClosedDays` | `0` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
+| `ChargeFinesOnClosedDays` | `0` | Policy choice: `circulation.closed_days.charge_fines_on_closed_days` of data/elzevir/policy-choices.json, in the group "Closed days" (docs/specs/circulation/fines.md), set under Administration > Policy choices; the switch saves the value Koha had. |
 | `CircAutoPrintQuickSlip` | `qslip` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
 | `CircConfirmItemParts` | `0` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
 | `CircControl` | `ItemHomeLibrary` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
@@ -322,7 +322,7 @@ All 916 Koha system preferences and their destinations in Elzevir. Preferences w
 | `FineNoRenewalsBlockAutoRenew` | `0` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
 | `FineNoRenewalsBlockSelfCheckRenew` | `0` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
 | `FineNotifyAtCheckin` | `0` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
-| `FinesIncludeGracePeriod` | `1` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
+| `FinesIncludeGracePeriod` | `1` | Policy choice: `circulation.closed_days.fines_include_grace_period` of data/elzevir/policy-choices.json, in the group "Closed days" (docs/specs/circulation/fines.md), set under Administration > Policy choices; the switch saves the value Koha had. |
 | `FutureHoldsBlockRenewals` | `0` | Fixed behavior: Fixed off, as in Koha by default. Elzevir has no future-dated holds yet (docs/specs/circulation/renewal.md). |
 | `HidePersonalPatronDetailOnCirculation` | `0` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
 | `HoldCancellationRequestSIP` | `0` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
@@ -452,7 +452,7 @@ All 916 Koha system preferences and their destinations in Elzevir. Preferences w
 | `decreaseLoanHighHoldsIgnoreStatuses` | (empty) | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
 | `decreaseLoanHighHoldsValue` | (empty) | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
 | `emailLibrarianWhenHoldIsPlaced` | `0` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
-| `finesCalendar` | `noFinesWhenClosed` | Circulation rule: Together with daysmode, determines whether fines count closed days. |
+| `finesCalendar` | `noFinesWhenClosed` | Policy choice: `circulation.closed_days.fines_calendar` of data/elzevir/policy-choices.json, in the group "Closed days" (docs/specs/circulation/fines.md), set under Administration > Policy choices; the switch saves the value Koha had. |
 | `finesMode` | `off` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
 | `itemBarcodeFallbackSearch` | `0` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
 | `itemBarcodeInputFilter` | (empty) | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |

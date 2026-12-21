@@ -140,6 +140,12 @@ pub struct CirculationRow {
     pub all_fines_need_override: Option<bool>,
     /// `circulation.desk_blocks.overdues_block_renewing` (Koha: `OverduesBlockRenewing`).
     pub overdues_block_renewing: Option<OverduesBlockRenewing>,
+    /// `circulation.closed_days.fines_calendar` (Koha: `finesCalendar`).
+    pub fines_calendar: Option<FinesCalendar>,
+    /// `circulation.closed_days.fines_include_grace_period` (Koha: `FinesIncludeGracePeriod`).
+    pub fines_include_grace_period: Option<bool>,
+    /// `circulation.closed_days.charge_fines_on_closed_days` (Koha: `ChargeFinesOnClosedDays`).
+    pub charge_fines_on_closed_days: Option<bool>,
     /// The version of the row, which an edit must name.
     pub row_version: i64,
 }
@@ -155,6 +161,9 @@ impl CirculationRow {
         allow_fine_override: None,
         all_fines_need_override: None,
         overdues_block_renewing: None,
+        fines_calendar: None,
+        fines_include_grace_period: None,
+        charge_fines_on_closed_days: None,
         row_version: 0,
     };
 
@@ -220,6 +229,9 @@ pub struct CirculationPolicy {
     allow_fine_override: Resolved<bool>,
     all_fines_need_override: Resolved<bool>,
     overdues_block_renewing: Resolved<OverduesBlockRenewing>,
+    fines_calendar: Resolved<FinesCalendar>,
+    fines_include_grace_period: Resolved<bool>,
+    charge_fines_on_closed_days: Resolved<bool>,
     renewal_base: Resolved<RenewalBase>,
     automatic_renewal_base: Resolved<RenewalBase>,
     automatic_renewal_notices: Resolved<bool>,
@@ -250,6 +262,19 @@ const fn koha_overdues() -> OverduesBlockRenewing {
             }
         }
         ChoiceType::Boolean { .. } | ChoiceType::MoneyLimit { .. } => OverduesBlockRenewing::Allow,
+    }
+}
+
+/// The value a new Koha installation has for `finesCalendar`, from the registry.
+const fn koha_fines_calendar() -> FinesCalendar {
+    match ChoiceKey::FinesCalendar.info().value {
+        ChoiceType::Options { koha_default, .. } => match FinesCalendar::from_koha(koha_default) {
+            Some(value) => value,
+            None => FinesCalendar::NoFinesWhenClosed,
+        },
+        ChoiceType::Boolean { .. } | ChoiceType::MoneyLimit { .. } => {
+            FinesCalendar::NoFinesWhenClosed
+        }
     }
 }
 
@@ -326,6 +351,15 @@ impl CirculationPolicy {
             overdues_block_renewing: saved_or_koha(
                 row.saved(row.overdues_block_renewing),
                 koha_overdues(),
+            ),
+            fines_calendar: saved_or_koha(row.saved(row.fines_calendar), koha_fines_calendar()),
+            fines_include_grace_period: saved_or_koha(
+                row.saved(row.fines_include_grace_period),
+                koha_boolean(ChoiceKey::FinesIncludeGracePeriod),
+            ),
+            charge_fines_on_closed_days: saved_or_koha(
+                row.saved(row.charge_fines_on_closed_days),
+                koha_boolean(ChoiceKey::ChargeFinesOnClosedDays),
             ),
             renewal_base: resolve(
                 file.renewal_base,
@@ -425,6 +459,24 @@ impl CirculationPolicy {
     #[must_use]
     pub const fn overdues_block_renewing(&self) -> Resolved<OverduesBlockRenewing> {
         self.overdues_block_renewing
+    }
+
+    /// `circulation.closed_days.fines_calendar` (Koha: `finesCalendar`).
+    #[must_use]
+    pub const fn fines_calendar(&self) -> Resolved<FinesCalendar> {
+        self.fines_calendar
+    }
+
+    /// `circulation.closed_days.fines_include_grace_period` (Koha: `FinesIncludeGracePeriod`).
+    #[must_use]
+    pub const fn fines_include_grace_period(&self) -> Resolved<bool> {
+        self.fines_include_grace_period
+    }
+
+    /// `circulation.closed_days.charge_fines_on_closed_days` (Koha: `ChargeFinesOnClosedDays`).
+    #[must_use]
+    pub const fn charge_fines_on_closed_days(&self) -> Resolved<bool> {
+        self.charge_fines_on_closed_days
     }
 
     /// Where a renewal's new period starts (Koha: `ManualRenewalPeriodBase`, `date_due`).
@@ -559,27 +611,27 @@ impl CirculationPolicy {
 
     /// How overdue fines are counted.
     ///
-    /// Koha: `CalculateFinesOnReturn` on, `finesCalendar` `noFinesWhenClosed`,
-    /// `FinesIncludeGracePeriod` on, `ChargeFinesOnClosedDays` off.
+    /// Koha: `CalculateFinesOnReturn` on (fixed, decision F-01); `finesCalendar`,
+    /// `FinesIncludeGracePeriod` and `ChargeFinesOnClosedDays` as resolved.
     #[must_use]
     pub const fn fine(&self) -> FineSettings {
         FineSettings {
             on_return: true,
-            calendar: FinesCalendar::NoFinesWhenClosed,
-            include_grace: true,
-            charge_on_closed_days: false,
+            calendar: self.fines_calendar.value,
+            include_grace: self.fines_include_grace_period.value,
+            charge_on_closed_days: self.charge_fines_on_closed_days.value,
         }
     }
 
     /// How suspensions for late returns are counted.
     ///
-    /// Koha: `SuspensionsCalendar` `noSuspensionsWhenClosed`, `finesCalendar`
-    /// `noFinesWhenClosed`, `CumulativeRestrictionPeriods` off.
+    /// Koha: `SuspensionsCalendar` `noSuspensionsWhenClosed`, `finesCalendar` as resolved,
+    /// `CumulativeRestrictionPeriods` off.
     #[must_use]
     pub const fn suspension(&self) -> SuspensionSettings {
         SuspensionSettings {
             calendar: SuspensionsCalendar::NoSuspensionsWhenClosed,
-            fines_calendar: FinesCalendar::NoFinesWhenClosed,
+            fines_calendar: self.fines_calendar.value,
             cumulative: false,
         }
     }
@@ -883,3 +935,7 @@ mod desk_blocks_oracle;
 #[cfg(test)]
 #[path = "policy_overdue_oracle.rs"]
 mod overdue_oracle;
+
+#[cfg(test)]
+#[path = "policy_fines_oracle.rs"]
+mod fines_oracle;
