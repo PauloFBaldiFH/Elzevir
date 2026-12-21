@@ -5,7 +5,7 @@ use rusqlite::{Connection, OptionalExtension, params};
 
 pub(super) struct Rights {
     pub(super) sql: bool,
-    export: bool,
+    pub(super) export: bool,
 }
 
 pub(super) fn rights(db: &Connection, account: StaffId) -> rusqlite::Result<Option<Rights>> {

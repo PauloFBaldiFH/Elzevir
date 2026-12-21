@@ -291,6 +291,25 @@ pub trait ReportReader: Send + Sync {
         after: i64,
     ) -> Result<Vec<ReturnLine>, ReportError>;
 
+    /// Records a prepared response before delivery.
+    ///
+    /// # Errors
+    /// Returns a refusal on lost permissions or an error if recording failed.
+    fn record_run(
+        &self,
+        operator: crate::staff::StaffId,
+        run: studio::Run,
+    ) -> Result<(), studio::PreviewError>;
+
+    /// Latest twenty prepared Studio responses for this operator in UTC.
+    ///
+    /// # Errors
+    /// On storage failure.
+    fn recent_runs(
+        &self,
+        operator: crate::staff::StaffId,
+    ) -> Result<Vec<(String, studio::Run)>, ReportError>;
+
     /// Lists definitions belonging to this authenticated owner.
     ///
     /// # Errors

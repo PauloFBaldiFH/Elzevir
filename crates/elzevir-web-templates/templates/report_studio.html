@@ -13,6 +13,19 @@
 <label>{{ t.get("studio-definition-file") }} <input type="file" name="file" accept=".json,application/json" required></label>
 <button>{{ t.get("studio-open-draft") }}</button>
 </form></details>{% endif %}
+{% if !runs.is_empty() %}
+<details id="studio-runs"><summary>{{ t.get("studio-runs") }}</summary>
+<table><caption>{{ t.get("studio-runs-note") }}</caption>
+<thead><tr><th scope="col">{{ t.get("studio-run-time") }}</th><th scope="col">{{ t.get("studio-run-definition") }}</th>
+<th scope="col">{{ t.get("studio-method") }}</th><th scope="col">{{ t.get("studio-run-operation") }}</th>
+<th scope="col">{{ t.get("studio-run-output") }}</th></tr></thead>
+<tbody>{% for run in runs %}<tr data-studio-run>
+<th scope="row"><time datetime="{{ run.at }}">{{ run.at }}</time></th>
+<td>{% if let Some((key,rev)) = run.saved %}#{{ key }} · {{ t.get("studio-revision") }} {{ rev }}{% else %}{{ t.get("studio-run-draft") }}{% endif %}</td>
+<td>{{ t.get(run.editor) }}</td><td>{{ t.get(run.operation) }}</td>
+<td>{% if let Some(format) = run.download %}{{ format }}{% else %}{{ t.get("studio-run-screen") }}{% endif %}</td>
+</tr>{% endfor %}</tbody></table></details>
+{% endif %}
 {% if !received.is_empty() %}<details open><summary>{{ t.get("studio-received") }}</summary>
 <ul>{% for (key,title,rev) in received %}<li><a href="/equipe/relatorios/estudio/recebido/{{ key }}/{{ rev }}">{{ title }} · {{ t.get("studio-revision") }} {{ rev }} · {{ t.get("studio-open-draft") }}</a></li>{% endfor %}</ul>
 </details>{% endif %}

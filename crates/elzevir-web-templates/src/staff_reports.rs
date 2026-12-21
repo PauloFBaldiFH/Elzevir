@@ -172,6 +172,20 @@ pub struct StudioCodeList {
     pub choices: Vec<(u8, &'static str)>,
 }
 
+/// A prepared response from the operator's own audit history.
+pub struct StudioRun {
+    /// Database time in UTC.
+    pub at: String,
+    /// Verified report ID and revision, if any.
+    pub saved: Option<(i64, i64)>,
+    /// Translated editor label key.
+    pub editor: &'static str,
+    /// Translated operation label key.
+    pub operation: &'static str,
+    /// Standard file format or screen output.
+    pub download: Option<&'static str>,
+}
+
 /// Staff report designer.
 #[derive(Template)]
 #[template(path = "report_studio.html")]
@@ -238,6 +252,8 @@ pub struct ReportStudio<'a> {
     pub page_size: usize,
     /// Current grants received from colleagues as draft sources.
     pub received: Vec<(i64, String, i64)>,
+    /// Most recent Studio responses, newest first.
+    pub runs: Vec<StudioRun>,
     /// Owner's saved definitions.
     pub library: Vec<(i64, String, i64, String, String, bool, String)>,
     /// Interface language.
