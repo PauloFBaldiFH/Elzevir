@@ -18,17 +18,17 @@ No product code changes in this phase.
 
 ## Done
 
-- Nothing committed yet besides this file.
+- `crates/elzevir-store/tests/report_engine_cost.rs`, run at the three sizes; results in
+  `docs/performance/report-engine-cost.md`.
+- Editor proof, recorded in `docs/evidence/reports-studio/r0-block-editor-proof.md`.
+- `docs/adr/0027-compiled-report-queries.md`.
+- `docs/specs/operations/report-acceptance-corpus.md`.
 
 ## Next
 
-1. Measurement test `crates/elzevir-store/tests/report_engine_cost.rs` (ignored), run in
-   release, results in `docs/performance/report-engine-cost.md`.
-2. Editor proof, results in `docs/performance/report-editor-proof.md`.
-3. `docs/adr/0027-compiled-report-queries.md`.
-4. `docs/specs/operations/report-acceptance-corpus.md`.
-5. Run `cargo xtask ci`, `cargo fmt --all --check`, clippy on the new test.
-6. Delete this file in the last commit and mark the pull request ready.
+1. Run `cargo fmt --all --check`, clippy on the new test, and `cargo xtask ci`.
+2. Complete the pull request description.
+3. Delete this file in the last commit and mark the pull request ready.
 
 ## Decisions
 
@@ -39,7 +39,11 @@ No product code changes in this phase.
 
 ## Dead ends
 
-- None yet.
+- Updating a row to the value it already has writes nothing in SQLite, so the first
+  writer measurement showed an empty WAL. Each round now writes its own date.
+- Counting loans per Item before the join is eight times faster for the ranking of all
+  time and ten times slower for one month without an index by day of issue. Both are in
+  the cost record; do not make it a general rule of the compiler.
 
 ## How to check
 
