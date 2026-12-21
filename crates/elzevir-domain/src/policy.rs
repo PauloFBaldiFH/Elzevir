@@ -151,6 +151,8 @@ pub struct CirculationRow {
     /// `circulation.closed_days.cumulative_restriction_periods` (Koha:
     /// `CumulativeRestrictionPeriods`).
     pub cumulative_restriction_periods: Option<bool>,
+    /// `circulation.closed_days.overdue_notice_calendar` (Koha: `OverdueNoticeCalendar`).
+    pub overdue_notice_calendar: Option<bool>,
     /// The version of the row, which an edit must name.
     pub row_version: i64,
 }
@@ -171,6 +173,7 @@ impl CirculationRow {
         charge_fines_on_closed_days: None,
         suspensions_calendar: None,
         cumulative_restriction_periods: None,
+        overdue_notice_calendar: None,
         row_version: 0,
     };
 
@@ -241,6 +244,7 @@ pub struct CirculationPolicy {
     charge_fines_on_closed_days: Resolved<bool>,
     suspensions_calendar: Resolved<SuspensionsCalendar>,
     cumulative_restriction_periods: Resolved<bool>,
+    overdue_notice_calendar: Resolved<bool>,
     renewal_base: Resolved<RenewalBase>,
     automatic_renewal_base: Resolved<RenewalBase>,
     automatic_renewal_notices: Resolved<bool>,
@@ -393,6 +397,10 @@ impl CirculationPolicy {
                 row.saved(row.cumulative_restriction_periods),
                 koha_boolean(ChoiceKey::CumulativeRestrictionPeriods),
             ),
+            overdue_notice_calendar: saved_or_koha(
+                row.saved(row.overdue_notice_calendar),
+                koha_boolean(ChoiceKey::OverdueNoticeCalendar),
+            ),
             renewal_base: resolve(
                 file.renewal_base,
                 "[circulation] renewal_base",
@@ -522,6 +530,12 @@ impl CirculationPolicy {
     #[must_use]
     pub const fn cumulative_restriction_periods(&self) -> Resolved<bool> {
         self.cumulative_restriction_periods
+    }
+
+    /// `circulation.closed_days.overdue_notice_calendar` (Koha: `OverdueNoticeCalendar`).
+    #[must_use]
+    pub const fn overdue_notice_calendar(&self) -> Resolved<bool> {
+        self.overdue_notice_calendar
     }
 
     /// Where a renewal's new period starts (Koha: `ManualRenewalPeriodBase`, `date_due`).
@@ -686,7 +700,9 @@ impl CirculationPolicy {
     /// Koha: `OverdueNoticeCalendar` off.
     #[must_use]
     pub const fn notice(&self) -> NoticeSettings {
-        NoticeSettings { calendar: false }
+        NoticeSettings {
+            calendar: self.overdue_notice_calendar.value,
+        }
     }
 
     /// What computing a due date reads besides the rule, the calendar and the patron.
@@ -988,3 +1004,7 @@ mod fines_oracle;
 #[cfg(test)]
 #[path = "policy_suspensions_oracle.rs"]
 mod suspensions_oracle;
+
+#[cfg(test)]
+#[path = "policy_notices_oracle.rs"]
+mod notices_oracle;

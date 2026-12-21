@@ -392,6 +392,7 @@ pub const fn in_force(policy: &CirculationPolicy, choice: ChoiceKey) -> Resolved
             named(resolved.value.koha_name(), resolved.source)
         }
         ChoiceKey::CumulativeRestrictionPeriods => boolean(policy.cumulative_restriction_periods()),
+        ChoiceKey::OverdueNoticeCalendar => boolean(policy.overdue_notice_calendar()),
     }
 }
 

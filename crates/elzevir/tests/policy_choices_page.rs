@@ -769,6 +769,8 @@ fn the_suspension_choices_offer_kohas_words_and_need_a_reason() {
             "Koha preference SuspensionsCalendar",
             "name=\"value\" value=\"noSuspensionsWhenClosed\"",
             "Koha preference CumulativeRestrictionPeriods",
+            "Do overdue notices skip the days the library is closed, both to go out and to count the days late?",
+            "Koha preference OverdueNoticeCalendar",
         ],
     );
     let token = csrf(&page);

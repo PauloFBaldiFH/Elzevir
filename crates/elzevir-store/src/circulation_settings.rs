@@ -228,6 +228,11 @@ fn write(
                 SET cumulative_restriction_periods = ?1, row_version = row_version + 1
               WHERE id = 1 AND (?2 IS NULL OR row_version = ?2)"
         }
+        ChoiceKey::OverdueNoticeCalendar => {
+            "UPDATE circulation_settings
+                SET overdue_notice_calendar = ?1, row_version = row_version + 1
+              WHERE id = 1 AND (?2 IS NULL OR row_version = ?2)"
+        }
     };
     Ok(connection.execute(sql, params![stored(value), row_version])? == 1)
 }
