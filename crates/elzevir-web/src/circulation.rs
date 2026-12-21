@@ -19,7 +19,7 @@ use elzevir_app::loans::{
     RenewRequest,
 };
 use elzevir_app::patrons::{PatronCommand, PatronDesk};
-use elzevir_app::staff::Permission;
+use elzevir_app::staff::{Permission, StaffId};
 use elzevir_domain::catalog::{BranchId, Money};
 use elzevir_domain::checkin::{Destination, LoanOutcome, LostOutcome};
 use elzevir_domain::checkout::{Alert, Confirm};
@@ -27,10 +27,8 @@ use elzevir_domain::high_holds::HighHolds;
 use elzevir_domain::hold::HoldMatch;
 use elzevir_domain::patron::{PatronId, is_expired};
 use elzevir_domain::renewal::RenewalRefusal;
-use elzevir_domain::suspension::{RestrictionKind, SuspensionEnd};
-use elzevir_web_templates::{
-    AsideForm, DeskOption, I18n, Notice, RestrictionRow, StaffCheckin, StaffPatron,
-};
+use elzevir_domain::suspension::SuspensionEnd;
+use elzevir_web_templates::{AsideForm, DeskOption, I18n, Notice, StaffCheckin, StaffPatron};
 use jiff::Zoned;
 use serde::Deserialize;
 
@@ -363,7 +361,7 @@ pub(crate) fn routes() -> axum::Router<AppState> {
         )
         .route(
             crate::waiting_holds::PATH,
-            get(crate::waiting_holds::waiting_holds),
+            get(crate::waiting_holds::waiting_holds).post(crate::waiting_holds::act),
         )
         .route(
             "/equipe/circulacao/avisos",
@@ -459,14 +457,59 @@ fn record_links(state: &AppState, session: &ActiveSession, id: PatronId) -> [Opt
     ]
 }
 
-/// The status of the record page: only a refusal comes first; an action that went through
-/// may still ask for attention.
-fn record_status(notices: &[Notice]) -> StatusCode {
-    if notices.first().is_some_and(|notice| notice.refused) {
-        StatusCode::UNPROCESSABLE_ENTITY
-    } else {
-        StatusCode::OK
+/// What the record shows, read through the ports.
+type RecordRead = (
+    elzevir_app::patrons::Patron,
+    Vec<elzevir_app::loans::PatronLoan>,
+    (
+        Vec<(elzevir_domain::suspension::RestrictionKind, SuspensionEnd)>,
+        Vec<elzevir_domain::situation::SituationLine>,
+    ),
+    (
+        Money,
+        Vec<elzevir_app::accounts::AccountLine>,
+        Vec<elzevir_app::holds::PatronHold>,
+        Vec<elzevir_app::hold_reasons::CancellationReason>,
+    ),
+);
+
+/// Logs the opening (and the CPF shown), then reads the record; `None` for an unknown
+/// patron.
+fn read_record(
+    (patrons, loans): (&dyn PatronDesk, &dyn LoanDesk),
+    (actor, id, reveal_cpf): (StaffId, PatronId, bool),
+    (day, at, instant): (jiff::civil::Date, Option<BranchId>, &Zoned),
+) -> Result<Option<RecordRead>, elzevir_app::patrons::PatronDeskError> {
+    // The opening is logged before the data leaves the server.
+    patrons.apply(actor, PatronCommand::View(id))?;
+    if reveal_cpf {
+        patrons.apply(actor, PatronCommand::RevealCpf(id))?;
     }
+    let Some(patron) = patrons.patron(id)? else {
+        return Ok(None);
+    };
+    let current = loans.loans(id).map_err(unavailable)?;
+    let suspended = loans.restrictions(id, day).map_err(unavailable)?;
+    let owed = loans.owed(id).map_err(unavailable)?;
+    let account = loans.account(id).map_err(unavailable)?;
+    let holds = loans.holds(id).map_err(unavailable)?;
+    let reasons = if holds.is_empty() {
+        Vec::new()
+    } else {
+        loans.cancellation_reasons().map_err(unavailable)?
+    };
+    // At the desk's branch, which the checkout box names (patrons.md, item 39).
+    let branch = at.unwrap_or(patron.fields.branch);
+    let situation = loans
+        .situation(id, branch, instant)
+        .map_err(unavailable)?
+        .unwrap_or_default();
+    Ok(Some((
+        patron,
+        current,
+        (suspended, situation),
+        (owed, account, holds, reasons),
+    )))
 }
 
 pub(crate) async fn page(
@@ -480,40 +523,23 @@ pub(crate) async fn page(
     let actor = session.identity.id;
     let day = today(state);
     let reveal_cpf = outcome.reveal_cpf;
+    let at = desk_at(state, session, outcome.desk).await;
+    let moment = now(state);
+    let instant = moment.clone();
     let read = tokio::task::spawn_blocking(move || {
-        // The opening is logged before the data leaves the server.
-        patrons.apply(actor, PatronCommand::View(id))?;
-        if reveal_cpf {
-            patrons.apply(actor, PatronCommand::RevealCpf(id))?;
-        }
-        let Some(patron) = patrons.patron(id)? else {
-            return Ok(None);
-        };
-        let current = loans.loans(id).map_err(unavailable)?;
-        let suspended = loans.restrictions(id, day).map_err(unavailable)?;
-        let owed = loans.owed(id).map_err(unavailable)?;
-        let account = loans.account(id).map_err(unavailable)?;
-        let holds = loans.holds(id).map_err(unavailable)?;
-        let reasons = if holds.is_empty() {
-            Vec::new()
-        } else {
-            loans.cancellation_reasons().map_err(unavailable)?
-        };
-        Ok(Some((
-            patron,
-            current,
-            suspended,
-            (owed, account, holds, reasons),
-        )))
+        read_record(
+            (&*patrons, &*loans),
+            (actor, id, reveal_cpf),
+            (day, at, &instant),
+        )
     })
     .await;
-    let (patron, current, suspended, (owed, account, holds, reasons)) = match read {
+    let (patron, current, (suspended, situation), (owed, account, holds, reasons)) = match read {
         Ok(Ok(Some(read))) => read,
         Ok(Ok(None)) => return StatusCode::NOT_FOUND.into_response(),
         Ok(Err(error)) => return failed(&error),
         Err(_) => return StatusCode::SERVICE_UNAVAILABLE.into_response(),
     };
-    let at = desk_at(state, session, outcome.desk).await;
     // The patron's own branch stands in only without branches to read.
     let desks = match desks(state, at.or(Some(patron.fields.branch))).await {
         Ok(desks) => desks,
@@ -521,8 +547,13 @@ pub(crate) async fn page(
     };
     let serial_alerts = crate::serials::staff_alerts::patron_rows(state, session, id).await;
     let t = &state.inner.i18n;
-    let moment = now(state);
-    let status = record_status(&outcome.notices);
+    let situation = crate::patron_situation::shown(state, session, &situation, &suspended).await;
+    // Only a refusal comes first; an action that went through may still ask for attention.
+    let status = if outcome.notices.first().is_some_and(|notice| notice.refused) {
+        StatusCode::UNPROCESSABLE_ENTITY
+    } else {
+        StatusCode::OK
+    };
     let expired = patron
         .fields
         .expires
@@ -533,14 +564,13 @@ pub(crate) async fn page(
         name: full_name(&patron.fields.surname, patron.fields.first_name.as_deref()),
         header: header(t, &patron, &current, &moment, (owed, expired, reveal_cpf)),
         zoom: zoom(headers, ZoomScreen::PatronRecord),
-        expired,
         edit_url,
         suggest_url,
         card_batch_url,
         card_print_url,
         id: id.0,
         csrf: &session.csrf,
-        restrictions: restriction_rows(t, &suspended),
+        situation,
         owed: (owed.0 > 0).then(|| t.get_with("patron-owes", "amount", &money(t, owed))),
         loans: current
             .iter()
@@ -564,7 +594,6 @@ pub(crate) async fn page(
         may_hold: session.identity.can(Permission::Holds),
         may_pay: session.identity.can(Permission::ReceivePayments),
         may_write_off: session.identity.can(Permission::WriteOff),
-        may_lift: session.identity.can(Permission::ManageRestrictions),
         serial_alerts,
         routing_lists: crate::serials::routing_patron::patron_rows(state, session, id).await,
     });
@@ -614,26 +643,6 @@ pub(crate) async fn reveal_cpf(
         outcome,
     )
     .await
-}
-
-/// The patron's restrictions as shown: a suspension with its end, or the restriction of
-/// the overdue notices.
-fn restriction_rows(
-    t: &I18n,
-    restrictions: &[(RestrictionKind, SuspensionEnd)],
-) -> Vec<RestrictionRow> {
-    restrictions
-        .iter()
-        .map(|(kind, end)| RestrictionRow {
-            kind: kind.as_str(),
-            text: match kind {
-                RestrictionKind::Suspension => {
-                    suspension_text(t, *end, "patron-suspended", "patron-suspended-lifted")
-                }
-                RestrictionKind::Overdues => t.get("patron-restricted-overdues"),
-            },
-        })
-        .collect()
 }
 
 pub(crate) fn unavailable(error: CirculationDeskError) -> elzevir_app::patrons::PatronDeskError {

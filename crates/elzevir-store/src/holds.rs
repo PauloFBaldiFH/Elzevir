@@ -601,6 +601,7 @@ pub(crate) fn set_hold_aside(connection: &Connection, request: &HoldAside) -> Ap
                 item,
                 until: expires,
             };
+            // The patron may take no notice; setting aside goes on either way.
             queue_hold_notice(connection, &waiting, &request.at).map_err(storage)?;
         }
         SetAside {

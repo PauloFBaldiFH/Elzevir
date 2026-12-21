@@ -1587,7 +1587,6 @@ patron-branch = Home branch
 patron-expires = Enrolled until
 patron-enrolled = Enrolled on
 patron-expired = expired
-patron-expired-alert = This patron's enrolment is over.
 patron-enrolment-title = Enrolment and card
 patron-enrolment-renew = Renew enrolment
 patron-enrolment-renewed = Enrolment renewed until { $date }.
@@ -2150,7 +2149,7 @@ pull-counts = { $patrons ->
 pull-hold-line = first hold placed { $date }, pickup at { $pickup }
 pull-only-item = for Item { $barcode } only
 waiting-title = Holds waiting for pickup
-waiting-intro = Holds set aside on the shelf of their pickup branch. To cancel one, with or without a reason, open the patron's record.
+waiting-intro = Holds set aside on the shelf of their pickup branch. Tick holds to notify their patrons again, change their last day or cancel them, with or without a reason.
 waiting-branch = Pickup at
 waiting-every-branch = Every branch
 waiting-show = Show
@@ -2162,7 +2161,7 @@ waiting-due-today-hint = The hold ends after today: tell these patrons first.
 waiting-waiting = Waiting ({ $count })
 waiting-waiting-hint = Still within the pickup period.
 waiting-past = Past the pickup day, to collect ({ $count })
-waiting-past-hint = The last day has passed. Take the Item off the hold shelf and cancel the hold on the patron's record; when waiting holds expire, the hourly run cancels it.
+waiting-past-hint = The last day has passed. Take the Item off the hold shelf and cancel the hold here; when waiting holds expire, the hourly run cancels it.
 waiting-last-day = Last day
 waiting-patron = Patron
 waiting-hold-title = Title
@@ -2174,6 +2173,41 @@ waiting-pages = Pages of the list
 waiting-previous = Previous page
 waiting-next = Next page
 waiting-to-pull = Holds to pull
+# Actions on the holds ticked on the list (docs/specs/circulation/holds.md, items 32 to 35).
+waiting-ticked = With the holds ticked
+waiting-tick = Tick
+waiting-tick-row = Tick the hold of “{ $title }”
+waiting-notify = Notify again
+waiting-new-last-day = New last day
+waiting-change-last-day = Change the last day
+waiting-reason = Reason
+waiting-no-reason = No reason
+waiting-cancel = Cancel the holds
+waiting-notified = { $count ->
+    [one] Notified again: 1 hold. The notice goes by the patron's own preference.
+   *[other] Notified again: { $count } holds. Each notice goes by the patron's own preference.
+  }
+waiting-last-day-changed = { $count ->
+    [one] Last day changed to { $date } for 1 hold.
+   *[other] Last day changed to { $date } for { $count } holds.
+  }
+waiting-cancelled = { $count ->
+    [one] Cancelled: 1 hold. Take its Item off the hold shelf.
+   *[other] Cancelled: { $count } holds. Take their Items off the hold shelf.
+  }
+waiting-refused-not-waiting = { $count ->
+    [one] 1 ticked hold no longer waits: it was picked up, cancelled or sent back to the queue after the list was read. Source: the hold. Next: nothing to do; the list below is read again.
+   *[other] { $count } ticked holds no longer wait: they were picked up, cancelled or sent back to the queue after the list was read. Source: the holds. Next: nothing to do; the list below is read again.
+  }
+waiting-refused-no-notice = { $count ->
+    [one] 1 patron takes no “hold waiting” notice, so none was sent. Source: the patron's notice preferences. Next: call the patron, or change the preference on the record.
+   *[other] { $count } patrons take no “hold waiting” notice, so none was sent. Source: each patron's notice preferences. Next: call them, or change the preference on their records.
+  }
+waiting-refused-day-passed = The last day { $date } is before today, so no hold changed. Next: choose today or a later day.
+waiting-error-no-day = Choose the new last day before changing it.
+waiting-error-no-action = Choose what to do with the ticked holds.
+waiting-error-none-ticked = Tick at least one hold first.
+waiting-error-too-many = At most { $most } holds at once. Next: act on one page at a time.
 print-notices-title = Printed notices
 print-notices-empty = No printed notice is waiting.
 print-notices-hint = Print this page with the browser (one notice per page), then mark the notices as sent. Only the notices shown here are marked.
@@ -3111,6 +3145,21 @@ loan-next-return-overdue-or-exception = Next: return the overdue loans first, or
 loan-next-return-overdue-or-ask = Next: return the overdue loans first, or ask someone with the Desk exceptions permission to renew it.
 loan-next-return-for-hold = Next: return the item so it can fill the hold.
 loan-next-renew-from = Next: renew from { $date }.
+patron-situation-title = Situation
+patron-situation-clear = In good standing: nothing stops lending, renewing or placing holds.
+patron-situation-why = Why?
+patron-situation-stops-checkout = Stops checkouts
+patron-situation-exception-checkout = Checkouts only through a desk exception
+patron-situation-confirm-checkout = Checkouts ask to confirm
+patron-situation-warns-checkout = Checkouts go through with a warning
+patron-situation-stops-renewal = Stops renewals
+patron-situation-stops-hold = Stops holds
+patron-situation-pay = Receive a payment
+situation-debt-warning = The patron owes { $amount }, below the limit.
+situation-hold-debt = The patron owes { $amount }; the limit for holds placed at the desk is { $limit }.
+situation-hold-limit = The patron has as many holds as allowed: { $limit }.
+situation-source-hold-settings = Source: the library's hold settings ({ $setting }).
+situation-next-cancel-hold = Next: cancel a hold, or wait until one is filled.
 patron-suspended = Suspended until { $date }.
 patron-suspended-lifted = Suspended until the staff lift it.
 patron-restricted-overdues = Restricted for overdue items until the staff lift it.

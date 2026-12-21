@@ -1,0 +1,236 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//! The patron's situation on the record: each line with the operation it stops or
+//! conditions, its fact, and under "Why?" its source and next step, worded as the
+//! operation's own refusal (docs/specs/circulation/patrons.md, items 45 and 46).
+
+use elzevir_domain::checkout::{Alert, Confirm, Impossible};
+use elzevir_domain::hold::HoldRefusal;
+use elzevir_domain::situation::{CheckoutLine, SituationLine};
+use elzevir_domain::suspension::{RestrictionKind, SuspensionEnd};
+use elzevir_web_templates::{I18n, RestrictionRow, SituationAction, SituationRow};
+
+use elzevir_app::staff::Permission;
+
+use crate::AppState;
+use crate::circulation::{money, shortened_text, suspension_text};
+use crate::circulation_rules::{Names, names};
+use crate::loan_refusals::{Explained, Sources, confirm, debt_warning, impossible, renewal};
+use crate::session::ActiveSession;
+
+/// What the record lets the operator do, which decides each line's action.
+pub(crate) struct Allowed {
+    /// The patrons permission: renew the enrolment.
+    pub(crate) renew_enrolment: bool,
+    /// Receive a payment (docs/specs/operations/staff-profiles.md, item 41).
+    pub(crate) pay: bool,
+    /// Manage restrictions: lift a suspension (item 41).
+    pub(crate) lift: bool,
+}
+
+/// The patron's restrictions as shown: a suspension with its end, or the restriction of
+/// the overdue notices.
+pub(crate) fn restriction_rows(
+    t: &I18n,
+    restrictions: &[(RestrictionKind, SuspensionEnd)],
+) -> Vec<RestrictionRow> {
+    restrictions
+        .iter()
+        .map(|(kind, end)| RestrictionRow {
+            kind: kind.as_str(),
+            text: match kind {
+                RestrictionKind::Suspension => {
+                    suspension_text(t, *end, "patron-suspended", "patron-suspended-lifted")
+                }
+                RestrictionKind::Overdues => t.get("patron-restricted-overdues"),
+            },
+        })
+        .collect()
+}
+
+/// The hold check's refusal of the patron, worded with its source and next step.
+fn hold(t: &I18n, refusal: &HoldRefusal) -> Explained {
+    let settings = |setting: &str| t.get_with("situation-source-hold-settings", "setting", setting);
+    match refusal {
+        HoldRefusal::Restricted => Explained {
+            fact: t.get("hold-error-restricted"),
+            source: t.get("loan-source-restriction"),
+            next: t.get("loan-next-lift"),
+        },
+        HoldRefusal::DebtLimit { owed, limit } => Explained {
+            fact: t.get_texts(
+                "situation-hold-debt",
+                &[("amount", &money(t, *owed)), ("limit", &money(t, *limit))],
+            ),
+            source: settings("maxoutstanding"),
+            next: t.get("loan-next-pay"),
+        },
+        HoldRefusal::HoldLimit { limit } => Explained {
+            fact: t.get_with("situation-hold-limit", "limit", &limit.to_string()),
+            source: settings("maxreserves"),
+            next: t.get("situation-next-cancel-hold"),
+        },
+        // The patron's check gives no other refusal; were it to, the line still says it.
+        other => Explained {
+            fact: t.get("hold-error-hold-limit"),
+            source: settings(other.code()),
+            next: t.get("situation-next-cancel-hold"),
+        },
+    }
+}
+
+/// The action a line offers: lift for a suspension, renew for an expired enrolment, pay
+/// for a debt, each only for who may do it.
+fn action(
+    line: &SituationLine,
+    restrictions: &[RestrictionRow],
+    allowed: &Allowed,
+) -> SituationAction {
+    let debt = |reason: &Impossible| {
+        matches!(
+            reason,
+            Impossible::Debt(_) | Impossible::GuaranteesDebt(_) | Impossible::FamilyDebt(_)
+        )
+    };
+    match line {
+        SituationLine::Checkout(CheckoutLine::Impossible(Impossible::Suspended(_)))
+            if allowed.lift && !restrictions.is_empty() =>
+        {
+            SituationAction::Lift(restrictions.to_vec())
+        }
+        SituationLine::Checkout(CheckoutLine::Impossible(Impossible::PatronExpired(_)))
+            if allowed.renew_enrolment =>
+        {
+            SituationAction::RenewEnrolment
+        }
+        SituationLine::Checkout(CheckoutLine::Impossible(reason))
+            if debt(reason) && allowed.pay =>
+        {
+            SituationAction::Pay
+        }
+        SituationLine::Checkout(
+            CheckoutLine::Confirm(Confirm::Debt(_)) | CheckoutLine::Alert(Alert::Debt(_)),
+        ) if allowed.pay => SituationAction::Pay,
+        _ => SituationAction::None,
+    }
+}
+
+/// The record's rows of `lines`, in their order.
+pub(crate) fn rows(
+    t: &I18n,
+    lines: &[SituationLine],
+    restrictions: &[RestrictionRow],
+    (sources, allowed): (&Sources<'_>, &Allowed),
+) -> Vec<SituationRow> {
+    lines
+        .iter()
+        .map(|line| {
+            let (operation, tone, explained) = match line {
+                SituationLine::Checkout(CheckoutLine::Impossible(reason)) => (
+                    "patron-situation-stops-checkout",
+                    "refused",
+                    impossible(t, reason, sources),
+                ),
+                SituationLine::Checkout(CheckoutLine::Confirm(reason)) => (
+                    if reason.needs_exception() {
+                        "patron-situation-exception-checkout"
+                    } else {
+                        "patron-situation-confirm-checkout"
+                    },
+                    "warn",
+                    confirm(t, reason, sources),
+                ),
+                SituationLine::Checkout(CheckoutLine::Alert(alert)) => (
+                    "patron-situation-warns-checkout",
+                    "warn",
+                    match alert {
+                        Alert::Debt(owed) => debt_warning(t, owed, sources),
+                        // Only a debt reaches the situation: the other warnings are the
+                        // Item's, and the situation asks with an Item that has none.
+                        Alert::Lost(_) => item_alert(t, t.get("checkout-alert-lost")),
+                        Alert::ReturnedFromAnother => {
+                            item_alert(t, t.get("checkout-alert-returned"))
+                        }
+                        Alert::LoanShortened(shortened) => {
+                            item_alert(t, shortened_text(t, "checkout-alert-shortened", shortened))
+                        }
+                        Alert::LoanNotShortened(shortened) => item_alert(
+                            t,
+                            shortened_text(t, "checkout-alert-not-shortened", shortened),
+                        ),
+                    },
+                ),
+                SituationLine::Renewal(refusal) => (
+                    "patron-situation-stops-renewal",
+                    "refused",
+                    renewal(t, refusal, sources),
+                ),
+                SituationLine::Hold(refusal) => {
+                    ("patron-situation-stops-hold", "refused", hold(t, refusal))
+                }
+            };
+            SituationRow {
+                operation: t.get(operation),
+                tone,
+                fact: explained.fact,
+                source: explained.source,
+                next: explained.next,
+                action: action(line, restrictions, allowed),
+            }
+        })
+        .collect()
+}
+
+/// A warning that belongs to the Item: its fact, with the Item as its source.
+fn item_alert(t: &I18n, fact: String) -> Explained {
+    Explained {
+        fact,
+        source: t.get("loan-source-item"),
+        next: t.get("loan-next-item-status"),
+    }
+}
+
+/// The rows of `lines` for the account of `session`, with the actions of `restrictions`
+/// and the scope names of a limit's rule, read only when a line has one.
+pub(crate) async fn shown(
+    state: &AppState,
+    session: &ActiveSession,
+    lines: &[SituationLine],
+    restrictions: &[(RestrictionKind, SuspensionEnd)],
+) -> Vec<SituationRow> {
+    let t = &state.inner.i18n;
+    let names_a_rule = lines.iter().any(|line| {
+        matches!(
+            line,
+            SituationLine::Checkout(
+                CheckoutLine::Impossible(Impossible::TooMany(_))
+                    | CheckoutLine::Confirm(Confirm::TooMany(_))
+            )
+        )
+    });
+    let names = if names_a_rule {
+        names(state).await
+    } else {
+        None
+    };
+    let empty = Names::default();
+    let identity = &session.identity;
+    let sources = Sources {
+        names: names.as_ref().unwrap_or(&empty),
+        may_change_rules: identity.can(Permission::Administration),
+        may_open_exception: identity.can(Permission::DeskException),
+    };
+    let allowed = Allowed {
+        renew_enrolment: identity.can(Permission::Patrons),
+        pay: identity.can(Permission::ReceivePayments),
+        lift: identity.can(Permission::ManageRestrictions),
+    };
+    rows(
+        t,
+        lines,
+        &restriction_rows(t, restrictions),
+        (&sources, &allowed),
+    )
+}
+
+#[cfg(test)]
+mod tests;

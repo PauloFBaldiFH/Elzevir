@@ -1,13 +1,14 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! `GET /equipe/circulacao/aguardando`: the holds waiting for pickup, as a work list
-//! (docs/specs/circulation/holds.md, items 26 to 30).
+//! `/equipe/circulacao/aguardando`: the holds waiting for pickup, as a work list, and
+//! the actions on the holds ticked there (docs/specs/circulation/holds.md, items 26 to
+//! 35).
 
 use std::sync::Arc;
 
 use axum::extract::{Query, State};
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Redirect, Response};
-use elzevir_app::patrons::PatronCommand;
+use elzevir_app::patrons::{PatronCommand, PatronDesk};
 use elzevir_app::staff::Permission;
 use elzevir_app::waiting_holds::{
     PageOf, ROWS_PER_PAGE, WaitingGroup, WaitingHold, WaitingPage, page_of,
@@ -17,12 +18,17 @@ use jiff::civil::Date;
 use serde::Deserialize;
 
 use elzevir_web_templates::{
-    DeskOption, I18n, StaffWaitingHolds, WaitingGroupView, WaitingRowView,
+    DeskOption, I18n, Notice, StaffWaitingHolds, WaitingGroupView, WaitingRowView,
 };
 
 use crate::circulation::unavailable;
 use crate::patrons::{failed, full_name, shown, today};
+use crate::session::ActiveSession;
 use crate::{AppState, render};
+
+mod actions;
+
+pub(crate) use actions::act;
 
 /// The page's address.
 pub(crate) const PATH: &str = "/equipe/circulacao/aguardando";
@@ -66,12 +72,17 @@ fn page_url(branch: Option<BranchId>, page: usize) -> String {
 }
 
 /// Whether the operator may open the list: it exists to act on holds (holds.md, item 30).
-pub(crate) fn sees_waiting_holds(session: &crate::session::ActiveSession) -> bool {
+pub(crate) fn sees_waiting_holds(session: &ActiveSession) -> bool {
     session.identity.can(Permission::Holds)
 }
 
-/// What the page read: the branches, and the page or the last page's number.
-type Read = (Vec<elzevir_app::catalog::Named<BranchId>>, PageOf);
+/// What the page read: the branches, the page or the last page's number, and the
+/// library's cancellation reasons.
+type Read = (
+    Vec<elzevir_app::catalog::Named<BranchId>>,
+    PageOf,
+    Vec<elzevir_app::hold_reasons::CancellationReason>,
+);
 
 /// `GET /equipe/circulacao/aguardando`: every branch unless one is chosen.
 ///
@@ -85,15 +96,34 @@ pub(crate) async fn waiting_holds(
         Ok(opened) => opened,
         Err(response) => return *response,
     };
-    let Some(loans) = state.loans.clone() else {
-        return StatusCode::NOT_FOUND.into_response();
-    };
     let Ok(chosen) = params.branch() else {
         return (StatusCode::BAD_REQUEST, "bad branch").into_response();
     };
-    let asked = params.page();
+    show(
+        &state,
+        &session,
+        patrons,
+        (chosen, params.page()),
+        Vec::new(),
+    )
+    .await
+}
+
+/// The list at `chosen`, page `asked`, under the result lines of an action.
+async fn show(
+    state: &AppState,
+    session: &ActiveSession,
+    patrons: Arc<dyn PatronDesk>,
+    (chosen, asked): (Option<BranchId>, usize),
+    notices: Vec<Notice>,
+) -> Response {
+    let Some(loans) = state.loans.clone() else {
+        return StatusCode::NOT_FOUND.into_response();
+    };
     let actor = session.identity.id;
-    let now = today(&state);
+    let now = today(state);
+    // After an action the list may be shorter: its result lines stay with the last page.
+    let clamp = !notices.is_empty();
     let catalog = Arc::clone(&state.inner.opac.catalog);
     let read = tokio::task::spawn_blocking(move || {
         let codes = catalog.codes().map_err(|error| {
@@ -103,7 +133,10 @@ pub(crate) async fn waiting_holds(
             return Ok(None);
         }
         let holds = loans.waiting_holds(chosen).map_err(unavailable)?;
-        let page = page_of(holds, now, asked);
+        let page = match page_of(holds.clone(), now, asked) {
+            PageOf::PastTheEnd(last) if clamp => page_of(holds, now, last),
+            page => page,
+        };
         if let PageOf::Shown(shown) = &page {
             // The opening is logged before the names leave the server (holds.md, item 30).
             patrons.apply(
@@ -114,10 +147,15 @@ pub(crate) async fn waiting_holds(
                 },
             )?;
         }
-        Ok::<Option<Read>, elzevir_app::patrons::PatronDeskError>(Some((codes.branches, page)))
+        let reasons = loans.cancellation_reasons().map_err(unavailable)?;
+        Ok::<Option<Read>, elzevir_app::patrons::PatronDeskError>(Some((
+            codes.branches,
+            page,
+            reasons,
+        )))
     })
     .await;
-    let (branches, page) = match read {
+    let (branches, page, reasons) = match read {
         Ok(Ok(Some(read))) => read,
         Ok(Ok(None)) => return (StatusCode::NOT_FOUND, "no such branch").into_response(),
         Ok(Err(error)) => return failed(&error),
@@ -131,6 +169,15 @@ pub(crate) async fn waiting_holds(
     let t = &state.inner.i18n;
     render(&StaffWaitingHolds {
         t,
+        csrf: &session.csrf,
+        notices,
+        branch: chosen.map(|branch| branch.0),
+        page: page.page,
+        today: now.to_string(),
+        reasons: reasons
+            .into_iter()
+            .map(|reason| (reason.id.0, reason.name))
+            .collect(),
         branches: branches
             .into_iter()
             .map(|branch| DeskOption {
@@ -224,6 +271,7 @@ fn day(t: &I18n, day: Option<Date>) -> String {
 
 fn row_view(t: &I18n, hold: WaitingHold) -> WaitingRowView {
     WaitingRowView {
+        hold: hold.hold.0,
         patron: full_name(&hold.surname, hold.first_name.as_deref()),
         patron_url: format!("/equipe/leitores/{}#holds-title", hold.patron.0),
         title: hold.title,
