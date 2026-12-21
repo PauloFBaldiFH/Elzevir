@@ -1224,3 +1224,17 @@ paths. Combine [two strict publication limits](../specs/catalog/guided-discovery
 in one period. Reuse the single cutoff validation and reject an empty
 interval before the public search can reorder bounds. The staff preview,
 public search, index, permissions and provider boundary stay unchanged.
+
+### IA5d local catalog conversation
+
+After #1484 at `89a7bf8b6`, prioritize [multi-turn lookup](../specs/interface/contextual-help.md#catalog-conversation-ia5d).
+Keep at most six operator messages in the dialog. Rust interprets a
+new question, an additional clue or an ordinal selection. Ordered
+references are untrusted comparison values. Only the current public
+search supplies records. Session checks surround the lookup.
+
+The separate staff grants and author table work does not own the
+search help controller or its Fluent keys. Report Studio R0 is still
+under review. Leave reporting, provider-backed conversation and
+operations outside this read-only catalog slice. No provider profile
+is implicitly authorized for staff conversation.

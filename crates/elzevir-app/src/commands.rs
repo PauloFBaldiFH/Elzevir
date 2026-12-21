@@ -1008,7 +1008,8 @@ impl WriteCommand {
                 CirculationCommand::PlaceHold(_)
                 | CirculationCommand::CancelHold(_)
                 | CirculationCommand::SuspendHold(_)
-                | CirculationCommand::ActOnWaitingHolds(_),
+                | CirculationCommand::ActOnWaitingHolds(_)
+                | CirculationCommand::CollectWaitingHold(_),
             )
             // The list of waiting holds exists to act on them (holds.md, item 30).
             | Self::Patrons(PatronCommand::ViewWaitingHolds { .. }) => Permission::Holds,
@@ -1279,16 +1280,16 @@ const fn suggestion_audit(new: &crate::purchase_suggestions::NewSuggestion) -> A
     }
 }
 
-/// The permission of each invoice command.
-///
-/// Koha: `acquisition.delete_invoices`, `reopen_closed_invoices` and `merge_invoices`; the
-/// rest `edit_invoices` (receiving.md, item 2). Receiving asks `acquisition.order_receive`,
-/// all `finishreceive.pl` and `parcel.pl`'s undoing ask (receiving.md, items 11 and 20).
+/// The permission an invoice command needs.
 const fn invoice_permission(command: &InvoiceCommand) -> Permission {
     match command {
+        // Koha: `acquisition.delete_invoices`, `reopen_closed_invoices` and
+        // `merge_invoices`; the rest `edit_invoices` (receiving.md, item 2).
         InvoiceCommand::Delete { .. } => Permission::DeleteInvoices,
         InvoiceCommand::Merge { .. } => Permission::MergeInvoices,
         InvoiceCommand::Reopen { .. } => Permission::ReopenInvoices,
+        // Koha: `acquisition.order_receive`, all `finishreceive.pl` and `parcel.pl`'s
+        // undoing ask (receiving.md, items 11 and 20).
         InvoiceCommand::Receive(_) | InvoiceCommand::UndoReceipt(_) => Permission::ReceiveOrders,
         _ => Permission::Invoices,
     }

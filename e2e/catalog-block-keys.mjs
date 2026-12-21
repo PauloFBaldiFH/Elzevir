@@ -183,9 +183,10 @@ async function check(name, browser, base) {
   assert.equal(await page.locator("dialog[open]").count(), 1, `${name}: one dialog`);
   const listed = await help.locator(".keys-list-screen dt").allTextContents();
   const exercised = ["↑ ↓", "→", "← →", "Enter", "G, then A H W I X", "F2 / E", "M", "N", "Esc"];
-  // The keys this script does not press are proved by their own tests: Ctrl+Enter and
-  // Ctrl+D by the grid's, Alt+↑ and Alt+↓ by the form's, Alt+Z by the zoom's.
-  const elsewhere = ["Ctrl+Enter", "Ctrl+D", "Alt+↑ Alt+↓", "Alt+Z"];
+  // The keys this script does not press are proved by their own tests: C by
+  // catalog-cords.mjs, Ctrl+Enter and Ctrl+D by the grid's, Alt+↑ and Alt+↓ by the form's,
+  // Alt+Z by the zoom's.
+  const elsewhere = ["C", "Ctrl+Enter", "Ctrl+D", "Alt+↑ Alt+↓", "Alt+Z"];
   assert.deepEqual([...listed].sort(), [...exercised, ...elsewhere].sort(), `${name}: the screen's keys in the help`);
   await press("Escape");
   await until(page, async () => !(await help.evaluate((dialog) => dialog.open)), `${name}: Esc closes the help`);
