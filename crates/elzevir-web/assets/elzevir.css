@@ -1640,6 +1640,12 @@ main:has(.patron-page), main:has(.patron-list-page) { max-width: 90rem; }
 .checkout-box input { flex: 1; min-width: 10rem; height: 42px; padding: 0 14px; border: 1px solid var(--elzevir-color-border-strong); border-radius: 10px; }
 .checkout-box select { height: 42px; padding: 0 10px; border: 1px solid var(--elzevir-color-border-strong); border-radius: 10px; background: var(--elzevir-color-surface); color: inherit; font: inherit; }
 .checkout-box button { height: 42px; border-radius: 10px; font-weight: 700; }
+.profile-form { flex-wrap: wrap; align-items: center; }
+.profile-form h2 { flex-basis: 100%; margin: 0; }
+.permission-list { flex-basis: 100%; min-width: 0; margin: 0; padding: 0; border: 0; }
+.permission-list label { display: flex; gap: 8px; align-items: baseline; margin-top: 10px; }
+.checkout-box .permission-list input { flex: none; min-width: 0; height: auto; }
+.permission-list .form-hint { margin: 2px 0 0 24px; }
 .wall-patron .codes-alert { margin: 12px 0 0; }
 .patron-summary { display: flex; flex-wrap: wrap; gap: 8px 22px; margin: 14px 0 0; padding-top: 12px; border-top: 1px solid var(--elzevir-color-border); font-size: 14px; color: var(--elzevir-color-muted); }
 .patron-summary a { font-weight: 600; }
