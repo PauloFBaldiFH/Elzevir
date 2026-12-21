@@ -24,5 +24,6 @@ if [[ $("${repo[@]}" rev-parse "$revision:$folder") != "$expected" ]]; then
     echo 'Unexpected import fixture tree.' >&2
     exit 1
 fi
-"${repo[@]}" archive --format=tar --prefix=samples-import-tool/ "$expected" | tar -xf - -C "$tmp"
+# The bare repository does not inherit the workspace -text rule. Keep byte offsets stable.
+"${repo[@]}" -c core.autocrlf=false archive --format=tar --prefix=samples-import-tool/ "$expected" | tar -xf - -C "$tmp"
 mv "$tmp/samples-import-tool" .
