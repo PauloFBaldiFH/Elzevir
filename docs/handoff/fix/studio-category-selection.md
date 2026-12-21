@@ -6,3 +6,4 @@
 - Decisions. Restore only for unchanged text on the same field. Keep the existing fallback for removed rows.
 - Dead ends. None.
 - How to check. Run the Report Studio journey plus the delayed favorite scenario.
+- Browser coverage after e9af54a0c. Delay the category save, select backward in the next draft, then type over it. Share request timing with the favorite test.
