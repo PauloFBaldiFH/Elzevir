@@ -85,3 +85,32 @@ pub struct StaffExceptionReasons<'a> {
     /// How many reasons, as the table's caption says it.
     pub total: String,
 }
+
+/// `GET /equipe/admin/escolhas/matriz`: the block matrix of the desk, one row per situation
+/// (docs/specs/circulation/desk-exceptions.md, item 19).
+#[derive(Template)]
+#[template(path = "staff_block_matrix.html")]
+pub struct StaffBlockMatrix<'a> {
+    /// Interface texts.
+    pub t: &'a I18n,
+    /// The rows, in the matrix's order.
+    pub rows: Vec<MatrixRowShown>,
+    /// How many situations, as the table's caption says it.
+    pub total: String,
+    /// Whether the account may open the staff profiles, where the permission is given.
+    pub profiles_link: bool,
+}
+
+/// One row of the block matrix, as read.
+pub struct MatrixRowShown {
+    /// The situation.
+    pub situation: String,
+    /// The answer in force, with its reach for the overdue row.
+    pub answer: String,
+    /// The answers the library may choose, joined.
+    pub offered: String,
+    /// The value in force and where it comes from.
+    pub source: String,
+    /// The address of the choice that holds the answer, on the choices page.
+    pub change: String,
+}

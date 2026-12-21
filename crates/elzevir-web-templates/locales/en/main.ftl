@@ -1789,6 +1789,7 @@ rules-blank = empty
 rules-blank-hint = Keep an empty value on purpose, which hides a less specific rule.
 rules-origin-here = this scope
 rules-origin-none = no rule
+rules-origin-none-on-shelf = no rule: 0 applies, “If any unavailable”, so only items already out can be held
 rules-origin-from = from { $branch } · { $category } · { $policy }
 rules-why = Why this rule?
 rules-priority-branch = A rule for one branch takes priority over a rule for all branches.
@@ -1978,6 +1979,31 @@ exception-reasons-retired = Reason "{ $name }" retired: the desk no longer offer
 exception-reasons-error-name = A reason needs a name of 1 to { $max } characters. Type the name and save again.
 exception-reasons-error-taken = "{ $name }" is already a reason the desk offers (the names do not count capitals). Choose another name, or keep that reason.
 exception-reasons-error-unknown = The reason "{ $name }" is no longer offered: someone retired or renamed it after this page opened. The list now shows the reasons in force.
+block-matrix-link = Block matrix
+block-matrix-title = Block matrix of the desk
+block-matrix-back = Back to the policy choices
+block-matrix-intro = For each situation the desk meets, the library chooses one answer. Blocks: refused, with no way past it at the desk. Needs an exception: only an account with the Desk exceptions permission goes past it, giving a reason. Asks to confirm: anyone at the desk goes past it with one more click. Only warns: the operation goes on with an alert. The OPAC, the API and self-service never open an exception.
+block-matrix-who = Who may open an exception: the accounts whose profile has the Desk exceptions permission, under Staff profiles.
+block-matrix-caption = { $count ->
+    [one] 1 situation in this matrix
+   *[other] { $count } situations in this matrix
+}
+block-matrix-situation = Situation
+block-matrix-answer = Answer in force
+block-matrix-offered = Answers the library may choose
+block-matrix-source = Where it comes from
+block-matrix-change = Change
+block-matrix-change-label = Change the answer to: { $situation }
+block-matrix-debt-over = A patron owes more than the checkout debt limit
+block-matrix-debt-under = A patron owes something, within the checkout debt limit
+block-matrix-overdue-renewal = Renewing while the patron has overdue loans
+block-matrix-answer-blocks = Blocks
+block-matrix-answer-needs-exception = Needs an exception
+block-matrix-answer-asks-to-confirm = Asks to confirm
+block-matrix-answer-only-warns = Only warns
+block-matrix-answer-allows = Allows
+block-matrix-reach-block = for every renewal of the patron
+block-matrix-reach-blockitem = for the overdue loan only
 notices-error-levels = Each notice level appears once, after at least one day and after the level before it.
 notices-title = Notices
 notices-intro = Overdue notices go out once a day, on the day a loan is exactly as many days late as a level says. A branch with no rule of its own uses the rules of any branch.
@@ -3478,6 +3504,9 @@ hold-error-too-many = The patron has as many holds as the rules allow.
 hold-error-not-reservable = This item cannot be held.
 hold-error-other-branch = Only patrons of the item's branch may hold it.
 hold-error-transfer-limit = The item may not travel to that pickup library.
+hold-error-out-of-circulation = This item is lost, withdrawn or not for loan, so it cannot be held. Choose another item, or any item of the record.
+hold-error-on-shelf = This item is on the shelf, and the rule “Holds on items on the shelf” here is “If any unavailable” (0, also its value when no rule is set): only an item on loan or set aside can be held. Lend the item now, or change the rule under Administration, Circulation rules.
+hold-error-other-on-shelf = An item of this record is on the shelf, and the rule “Holds on items on the shelf” here is “If all unavailable” (2): holds wait until every item is out. Lend the item on the shelf now, or change the rule under Administration, Circulation rules.
 hold-error-set-aside = The item is set aside for the patron; only the desk can cancel it now.
 
 ## Overdue notices by e-mail (docs/specs/circulation/notices.md)
@@ -3788,6 +3817,7 @@ opac-hold-debt = You owe more than the limit for placing holds; please pay at th
 opac-hold-already = You already have a hold on this record.
 opac-hold-too-many = You have as many holds as allowed.
 opac-hold-not-allowed = This record cannot be held under the library's rules.
+opac-hold-on-shelf = A copy is on the shelf at the library, so the library’s rules take no hold now: borrow it at the desk.
 opac-history-title = Reading history
 opac-history-kept = The library keeps a record of the items you return, as you agreed.
 opac-history-not-kept = The library does not keep a record of the items you return.

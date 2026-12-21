@@ -124,7 +124,8 @@ pub use catalog_settings::{
     BarcodeFormatChoice, ProfileForm, StaffCatalogSettings, TableInspection,
 };
 pub use circulation_choices::{
-    ChoiceGroupShown, ChoiceShown, StaffCirculationChoices, StaffExceptionReasons,
+    ChoiceGroupShown, ChoiceShown, MatrixRowShown, StaffBlockMatrix, StaffCirculationChoices,
+    StaffExceptionReasons,
 };
 pub use contents::{
     BlockForm, BlockKind, ButtonForm, CellForm, ContentChoice, ContentPreview, ContentPreviewFrame,

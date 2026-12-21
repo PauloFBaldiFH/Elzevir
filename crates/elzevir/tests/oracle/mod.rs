@@ -132,8 +132,21 @@ impl Library {
         }
     }
 
-    /// Sets every recorded rule.
+    /// Sets every recorded rule, and lets Items on the shelf be held at any scope: the
+    /// recordings keep only the rules their recorder changed, and the oracle's MAIN rule
+    /// `onshelfholds` says "Yes"; the hold scenarios went through Koha's REST API, which does
+    /// not read it (holds.md, item 4.8).
     pub(crate) fn set_rules(&self, recorded: &[RecordedRules]) -> Result<(), String> {
+        submit(
+            &self.store,
+            WriteCommand::Circulation(CirculationCommand::SetRules(RuleChange {
+                scope: RuleScopeKey::default(),
+                values: [("onshelfholds".to_owned(), Some("1".to_owned()))]
+                    .into_iter()
+                    .collect(),
+            })),
+        )
+        .map_err(|error| format!("onshelfholds: {error:?}"))?;
         for rules in recorded {
             let values = rules
                 .rules

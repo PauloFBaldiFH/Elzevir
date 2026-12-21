@@ -430,6 +430,7 @@ const fn hold_reason(refusal: &HoldRefused) -> &'static str {
             HoldRefusal::HoldLimit { .. }
             | HoldRefusal::TooManyReservesToday { .. }
             | HoldRefusal::TooManyReserves { .. } => "too_many",
+            HoldRefusal::OnShelf | HoldRefusal::OtherOnShelf => "on_shelf",
             _ => "not_allowed",
         },
     }
@@ -676,5 +677,17 @@ async fn change_suspension(
         )))) => refused("set_aside"),
         Ok(Err(CirculationDeskError::Refused(_))) => error(StatusCode::NOT_FOUND, "not_found"),
         Ok(Err(_)) | Err(_) => unavailable(),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn an_item_on_the_shelf_has_its_own_reason() {
+        for refusal in [HoldRefusal::OnShelf, HoldRefusal::OtherOnShelf] {
+            assert_eq!(hold_reason(&HoldRefused::Rules(refusal)), "on_shelf");
+        }
     }
 }

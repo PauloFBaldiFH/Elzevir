@@ -92,6 +92,7 @@ const fn refusal_key(refusal: &HoldRefused) -> &'static str {
             HoldRefusal::HoldLimit { .. }
             | HoldRefusal::TooManyReservesToday { .. }
             | HoldRefusal::TooManyReserves { .. } => "opac-hold-too-many",
+            HoldRefusal::OnShelf | HoldRefusal::OtherOnShelf => "opac-hold-on-shelf",
             _ => "opac-hold-not-allowed",
         },
     }
@@ -416,5 +417,24 @@ pub(crate) async fn set_history(
             Redirect::to(&format!("/conta?aviso={code}#history-title")).into_response()
         }
         Ok(Err(_)) | Err(_) => StatusCode::SERVICE_UNAVAILABLE.into_response(),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn an_item_on_the_shelf_sends_the_patron_to_the_desk() {
+        for refusal in [HoldRefusal::OnShelf, HoldRefusal::OtherOnShelf] {
+            assert_eq!(
+                refusal_key(&HoldRefused::Rules(refusal)),
+                "opac-hold-on-shelf"
+            );
+        }
+        assert_eq!(
+            refusal_key(&HoldRefused::Rules(HoldRefusal::OutOfCirculation)),
+            "opac-hold-not-allowed"
+        );
     }
 }

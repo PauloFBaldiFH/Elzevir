@@ -1,0 +1,34 @@
+# Koha 26.0506000 on the oracle: tools/koha-parity/on_shelf_holds.pl
+# onshelfholds	A	B	A CanItemBeReserved	A available	B CanItemBeReserved	B available	record offered
+none	shelf	shelf	OK	0	OK	0	0
+none	lent	shelf	OK	1	OK	0	1
+none	lent	lent	OK	1	OK	1	1
+none	lost	shelf	OK	0	OK	0	0
+none	lost	lent	OK	0	OK	1	1
+none	ordered	shelf	OK	1	OK	0	1
+none	waiting	shelf	OK	1	OK	0	1
+none	damaged	lent	OK	0	OK	1	1
+0	shelf	shelf	OK	0	OK	0	0
+0	lent	shelf	OK	1	OK	0	1
+0	lent	lent	OK	1	OK	1	1
+0	lost	shelf	OK	0	OK	0	0
+0	lost	lent	OK	0	OK	1	1
+0	ordered	shelf	OK	1	OK	0	1
+0	waiting	shelf	OK	1	OK	0	1
+0	damaged	lent	OK	0	OK	1	1
+1	shelf	shelf	OK	1	OK	1	1
+1	lent	shelf	OK	1	OK	1	1
+1	lent	lent	OK	1	OK	1	1
+1	lost	shelf	OK	0	OK	1	1
+1	lost	lent	OK	0	OK	1	1
+1	ordered	shelf	OK	1	OK	1	1
+1	waiting	shelf	OK	1	OK	1	1
+1	damaged	lent	OK	1	OK	1	1
+2	shelf	shelf	OK	0	OK	0	0
+2	lent	shelf	OK	0	OK	0	0
+2	lent	lent	OK	1	OK	1	1
+2	lost	shelf	OK	0	OK	0	0
+2	lost	lent	OK	0	OK	1	1
+2	ordered	shelf	OK	0	OK	0	0
+2	waiting	shelf	OK	0	OK	0	0
+2	damaged	lent	OK	0	OK	0	0
