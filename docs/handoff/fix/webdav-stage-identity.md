@@ -15,3 +15,7 @@ How to check. Run `cargo test --locked -p elzevir --bin elzevir object_storage::
 Done. Specification in 2b0d1d778. This commit adds real filesystem transitions in temporary folders. On Linux, `cargo test --locked -p elzevir --bin elzevir object_storage::download::` passed the prior 15 tests and failed all three new ones. Cancellation and loss of capacity removed the replacement. Swapping during the final folder check returned success for a different file of equal length.
 
 Next. Protect the entire local copy, the final move and cleanup of a failed move. Re-run the red cases on the same filesystem.
+
+Done. Regressions in 4f507e91c. This commit spans every yield with the cleanup guard. The last identity check follows the folder check and the failed move path checks the returned temporary file. Windows compares volume and file indices via cap-std and cap-fs-ext, looking up the entry with FILE_FLAG_OPEN_REPARSE_POINT. No dependency change. All 34 object storage tests passed twice on Linux and formatting passed.
+
+Next. Run the workspace suite and the disposable loopback service with the real panel. Check Windows x64 and ARM64 in Main after merge. The directory is not locked during a filesystem operation and abrupt termination can leave an unpublished partial.
