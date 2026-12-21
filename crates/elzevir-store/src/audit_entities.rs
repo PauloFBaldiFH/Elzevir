@@ -4,7 +4,8 @@
 //! the command's transaction.
 
 use elzevir_app::audit_entities::{
-    APPEARANCE, AuditEntity as E, CATALOG_SETTINGS, EntityKey, RULES, Touch, Touched,
+    APPEARANCE, AuditEntity as E, CATALOG_SETTINGS, CIRCULATION_SETTINGS, EntityKey, RULES, Touch,
+    Touched,
 };
 use rusqlite::{OptionalExtension, params};
 
@@ -310,6 +311,21 @@ const PAST: &[(&str, E, Found)] = &[
         "catalog_settings.migrate_koha",
         E::Settings,
         Fixed(CATALOG_SETTINGS),
+    ),
+    (
+        "circulation_settings.save",
+        E::Settings,
+        Fixed(CIRCULATION_SETTINGS),
+    ),
+    (
+        "circulation_settings.reset",
+        E::Settings,
+        Fixed(CIRCULATION_SETTINGS),
+    ),
+    (
+        "circulation_settings.migrate_koha",
+        E::Settings,
+        Fixed(CIRCULATION_SETTINGS),
     ),
     ("catalog.move_item", E::Item, Id("$.Catalog.MoveItem.item")),
     (

@@ -76,7 +76,7 @@ pub(crate) fn change_item_list(
                 &change,
                 item,
                 &listed.fields,
-                (&after, &tx.circulation_policy()),
+                (&after, &tx.circulation_policy()?),
                 columns,
             )
             .map_err(StoreError::from)?;

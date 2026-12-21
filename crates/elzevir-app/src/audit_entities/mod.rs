@@ -68,7 +68,7 @@ pub enum AuditEntity {
     /// The institution's circulation rules, as one entity (id [`RULES`]).
     CirculationRules,
     /// One row of settings of the institution (ids [`CATALOG_SETTINGS`],
-    /// [`APPEARANCE`]).
+    /// [`APPEARANCE`], [`CIRCULATION_SETTINGS`]).
     Settings,
 }
 
@@ -78,6 +78,8 @@ pub const RULES: i64 = 1;
 pub const CATALOG_SETTINGS: i64 = 1;
 /// The id of the appearance row as an [`AuditEntity::Settings`] entity.
 pub const APPEARANCE: i64 = 2;
+/// The id of the circulation choices row as an [`AuditEntity::Settings`] entity.
+pub const CIRCULATION_SETTINGS: i64 = 3;
 
 impl AuditEntity {
     /// Every kind, in number order.
@@ -365,6 +367,7 @@ pub fn touched(command: &WriteCommand, output: &WriteOutput) -> Touched {
         WriteCommand::PatronLists(_) => Touched::Nothing(Untouched::PatronPrivate),
         WriteCommand::Appearance(_) => one(E::Settings, APPEARANCE),
         WriteCommand::CatalogSettings(_) => one(E::Settings, CATALOG_SETTINGS),
+        WriteCommand::CirculationSettings(_) => one(E::Settings, CIRCULATION_SETTINGS),
         WriteCommand::Cover(command) => families::cover(command),
         WriteCommand::Subscriptions(command) => families::subscription(command, output),
         WriteCommand::Issues(command) => families::issue(command),

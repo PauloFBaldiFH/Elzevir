@@ -37,6 +37,7 @@ pub mod carousel;
 pub mod catalog;
 pub mod catalog_settings;
 pub mod circulation_rules;
+pub mod circulation_settings;
 pub mod citation;
 pub mod classification_rows;
 pub mod codes;
