@@ -202,7 +202,7 @@ fn the_switch_lists_what_was_applied_stored_and_not_brought() {
         "  ExpireReservesMaxPickUpDelay -> [circulation.holds] expire_waiting",
         "  MARCOrgCode: read by the switch: authority records",
         "stored without effect, in [koha_legacy] (1):",
-        "  AccountAutoReconcile: where it goes is still to be decided",
+        "  AccountAutoReconcile: Elzevir does not have the setting for it yet",
         "not brought (58):",
         "  LocalPreference01: not a Koha 26.05 preference",
         "  PatronAnonymizeDelay: [privacy] anonymize_expired_days does not take this value",
@@ -296,7 +296,7 @@ fn the_page_shows_the_lists(data: &Path) {
         "Applied (5)",
         "Stored without effect (3)",
         "Not brought (60)",
-        "<td>AccountAutoReconcile</td><td></td><td>Kept in [koha_legacy]: where it goes is still to be decided.</td>",
+        "<td>AccountAutoReconcile</td><td></td><td>Kept in [koha_legacy]: Elzevir does not have the setting for it yet.</td>",
         "Recalls allowed (total) (rule 4; branch any, category ADU, item type any)</td><td>2</td>",
         "Kept, no effect yet: hold and rental fees are applied in a later version.",
     ] {

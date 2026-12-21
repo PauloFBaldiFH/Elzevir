@@ -1,49 +1,57 @@
-# Elzevir: Koha system preference triage (v0)
+# Elzevir: Koha system preference triage
 
-> Status: proposal (task 0.11), for Paulo to review. Date: 2026-11-12. Based on Koha 26.05.05.
+> Status: v0 on 2026-11-12 (task 0.11); under review entry by entry by evolution item `T-E10`, approved with the v7.5 roadmap on 2026-12-19. Based on Koha 26.05.06.
 
-Koha 26.05.05 has **915 system preferences**. Elzevir assigns each one a **destination** and adds an option to `elzevir.toml` only when justified (v1 target: fewer than 100 options, doc 02, §1 item 5).
+Koha 26.05.06 has **916 system preferences**. Elzevir gives each one a **destination** and the **reason** for it. The aim is not to have few options: it is that each institutional choice a library makes in Koha has a place in Elzevir, and that each one Elzevir does not offer says why.
 
 - Inventory extracted from Koha: [`data/koha-26.05/sysprefs.json`](../../data/koha-26.05/sysprefs.json) (name, default value, tab, and section of the preferences screen).
-- Destination for each preference: [`tools/sysprefs-triage.json`](../../tools/sysprefs-triage.json).
-- `cargo xtask check-sysprefs` (in CI) fails if any preference has no destination, for example when a new Koha version adds preferences.
+- Destination of each preference: [`tools/sysprefs-triage.json`](../../tools/sysprefs-triage.json).
+- The same, as a page for people who administer a Koha: [`koha-sysprefs.md`](../specs/migration/koha-sysprefs.md), written by `cargo xtask codegen`.
+- `cargo xtask check-sysprefs` (in CI) fails if a preference has no destination, for example when a new Koha version adds preferences, or if the fields of an entry do not fit it.
+- `cargo xtask sysprefs-rate` prints the counts and what each roadmap card creates. They are not copied here, because they change with every item.
 
 ## Destinations
 
-| Destination | Meaning | Count |
+| Destination | Meaning |
+|---|---|
+| `config` | A typed `elzevir.toml` key: installation, operation, or a setting not yet under Administration |
+| `escolha` | A policy choice of the registry (`data/elzevir/policy-choices.json`), saved by the library under Administration (ADR 0021) |
+| `planejada` | A choice the library will have. A roadmap card, named in `item`, creates it |
+| `regra` | Data the library edits (circulation rule, calendar, patron category or field, list) in place of a global option |
+| `interface` | The need is served by the interface in another way, which the note names |
+| `fixo` | One declared behavior, with no option |
+| `fora-v1` | Deferred with its module, until the condition in `retomada` |
+| `plataforma` | Out by architecture: Koha needs it for something Elzevir does not have (Perl templates, Zebra, MARC frameworks) or that the platform does itself |
+| `revisar` | Still to be decided |
+
+## Fields of an entry
+
+| Field | Taken by | Content |
 |---|---|---|
-| `config` | Becomes a typed `elzevir.toml` key | 14 |
-| `escolha` | Becomes a policy choice of the registry (`data/elzevir/policy-choices.json`), saved by the library under Administration (evolution items `W1-8a` and `W1-8b`, ADR 0021) | 5 |
-| `regra` | Becomes editable data (circulation rule or calendar) rather than a global option | 2 |
-| `fixo` | Elzevir adopts one behavior and offers no option | 29 |
-| `interface` | Redesigned interface: becomes a design *token* or is removed | 36 |
-| `plataforma` | Handled by the platform (panel, server, sessions, SMTP, internal state) | 55 |
-| `fora-v1` | Module excluded from v1 | 129 |
-| `revisar` | Decided individually in the module specification | 648 |
+| `destino` | every entry | One of the destinations above |
+| `nota` | every entry | The reason, for this preference, with the specification it comes from |
+| `campo` | `config` | The `elzevir.toml` key that `import-koha-prefs` fills |
+| `chave` | `config` | An `elzevir.toml` key that exists and that the import does not fill, so the library sets it by hand |
+| `item` | `planejada` (required), `regra` | The roadmap card ([doc 03](03-reconstruction-strategy.md#evolution-roadmap-v75-audit)) that creates the choice, or that gives the data its effect |
+| `retomada` | `fora-v1` | What makes the module resume, completing "resumes when …" |
+| `segredo` | any | A password or a key, never copied |
 
-## By tab on the preferences screen
+## How to decide
 
-| Koha tab | Preferences | Default destination | When the rest is decided |
-|---|---|---|---|
-| Circulation | 241 | `revisar` (2 already assigned `regra`: `useDaysMode`, `finesCalendar`) | Circulation spec, Phase 3. Parity is required: check each preference against the oracle |
-| OPAC | 153 | `revisar` | OPAC spec: appearance goes into *tokens*, behavior into `config` or `fixo` |
-| Patrons | 79 | `revisar` | Patron spec, Phase 2 |
-| Enhanced content | 66 | `fora-v1` | Covers and reviews from external services, after v1 |
-| Cataloging | 63 | `revisar` | Cataloging spec, Phase 1 |
-| Searching | 56 | `revisar` | Search spec, Phase 1 (search uses Tantivy, so many should become `fixo`) |
-| Administration | 44 | `plataforma` | — |
-| Staff interface | 36 | `interface` | — |
-| Acquisitions | 29 | `fora-v1` | — |
-| Logging | 26 | `fixo` | The `audit_log` records every write |
-| Authorities | 23 | `revisar` | Authority spec |
-| (hidden) | 17 | `plataforma` | — |
-| Tools | 16 | `revisar` | Per tool |
-| Interlibrary loans, Serials | 14 each | `fora-v1` | — |
-| Web services | 13 | `revisar` | OAI-PMH, SRU, and API specs |
-| I18N/L10N | 10 | `config` | — |
-| Accounting | 8 | `revisar` | Fines and payments spec, Phase 3 |
-| E-resource management, Preservation | 4 and 3 | `fora-v1` | — |
+1. **Read what the preference does** in Koha's source, not only its name or its description, and what Elzevir does today in the code and its specification.
+2. **Money, patron blocks, deadlines, and whatever institutions legitimately decide differently presume a choice** (decision D2). When in doubt between `fora-v1` or `fixo` and a choice, it is a choice.
+3. **`fixo` needs a concrete technical or library-science reason**: the other value would break an invariant, expose a patron, or lose nothing that some library uses. "As in Koha by default" is not a reason by itself.
+4. **`interface` names where the need is served.** If the need is not served today, it is `planejada` or `fora-v1`.
+5. **A delivered item wins.** An entry that an item already on `main` fixed changes only with that behavior.
 
-## Remaining work
+## The counting rule
 
-This is v0. Whole groups already have a destination and CI ensures none are overlooked, but **649 preferences** are decided individually in the corresponding module specification. A preference goes into `config` only with a written justification. The values that Biblioteca Municipal de Palotina changed from the defaults are the best starting point for that review. They can be read from the test instance when it is ready (preferences contain no patron data).
+Paulo's directive of about 95% of Koha's functional richness is a direction, not a coverage target ([doc 03](03-reconstruction-strategy.md#standing-product-directives-paulo-2026-12-19)). The count below only says where the preferences stand, and `cargo xtask sysprefs-rate` computes it from the triage:
+
+- **Applicable:** every preference except `plataforma`. It is the base of every percentage.
+- **Offered today:** `config` with `campo` or `chave`, `escolha`, `regra` without `item`, and `interface`.
+- **Planned:** `planejada`, `regra` with `item`, and `config` without a key yet.
+- **Declared fixed**, **deferred** and **to be decided:** `fixo`, `fora-v1` and `revisar`. A fixed behavior is never counted as offered, even when it equals Koha's default.
+- **Out by architecture:** `plataforma`, listed apart.
+
+Each preference counts once, with the same weight. The count says nothing about how much a preference matters, so it never closes an item: the entry's reason does.
