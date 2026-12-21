@@ -13,8 +13,10 @@ use elzevir_app::carousel::{
     CarouselCount, CarouselModel, CarouselRead, CarouselSettings, CarouselSource, HomeCarousel,
     ReadSource,
 };
+use elzevir_app::cover_lookup::OutsideSource;
+use elzevir_app::covers::CoverTally;
 use elzevir_app::record_lists::{LibraryListLine, ListId};
-use elzevir_web_templates::{CarouselGroup, ContentChoice};
+use elzevir_web_templates::{CarouselGroup, ContentChoice, I18n};
 use serde::Deserialize;
 
 use crate::AppState;
@@ -32,14 +34,18 @@ const fn model_key(model: CarouselModel) -> &'static str {
     }
 }
 
-/// The published library lists, and the carousel's titles as `carousel` would show them
-/// now; either is `None` when it cannot be read.
+/// The published library lists, the carousel's titles as `carousel` would show them now,
+/// and the covers of each source; each is `None` when it cannot be read.
 async fn read_now(
     state: &AppState,
     carousel: &HomeCarousel,
-) -> (Option<Vec<LibraryListLine>>, Option<CarouselRead>) {
+) -> (
+    Option<Vec<LibraryListLine>>,
+    Option<CarouselRead>,
+    Option<CoverTally>,
+) {
     let Some(lists) = state.library_lists.clone() else {
-        return (None, None);
+        return (None, None, None);
     };
     let worker = state.clone();
     let settings = carousel.settings;
@@ -55,16 +61,76 @@ async fn read_now(
             .carousel
             .read(settings, &*worker.inner.opac.index, &*lists)
             .ok();
-        (published, read)
+        let covers = worker
+            .covers
+            .as_ref()
+            .and_then(|covers| covers.tally().ok());
+        (published, read, covers)
     })
     .await
-    .unwrap_or((None, None))
+    .unwrap_or((None, None, None))
+}
+
+/// What the page says of the covers: how many each source gave, which sources are off,
+/// how many of the covers counted do not show for that reason, and whether the server
+/// looks for more (docs/specs/catalog/covers.md, item 36).
+fn cover_lines(t: &I18n, tally: &CoverTally, on: &[OutsideSource]) -> Vec<String> {
+    let mut lines = vec![t.get_numbers(
+        "appearance-carousel-covers",
+        &[
+            ("open_library", tally.open_library),
+            ("google", tally.google),
+            ("amazon", tally.amazon),
+            ("internet_archive", tally.internet_archive),
+            ("local", tally.local),
+            ("without", tally.without),
+        ],
+    )];
+    let off: Vec<OutsideSource> = OutsideSource::ALL
+        .into_iter()
+        .filter(|source| !on.contains(source))
+        .collect();
+    if !off.is_empty() {
+        let names: Vec<String> = off.iter().map(|source| source_name(t, *source)).collect();
+        lines.push(t.get_with(
+            "appearance-carousel-covers-off",
+            "sources",
+            &names.join(", "),
+        ));
+    }
+    // The browser loads these from the source's own address, which the page lets in only
+    // while the source is on; the covers the server keeps go on showing.
+    let hidden: u64 = off
+        .iter()
+        .map(|source| match source {
+            OutsideSource::Google => tally.google,
+            OutsideSource::Amazon => tally.amazon,
+            OutsideSource::OpenLibrary | OutsideSource::InternetArchive => 0,
+        })
+        .sum();
+    if hidden > 0 {
+        lines.push(t.get_numbers("appearance-carousel-covers-hidden", &[("count", hidden)]));
+    }
+    if !on.is_empty() {
+        lines.push(t.get("appearance-carousel-covers-search"));
+    }
+    lines
+}
+
+/// The name of an outside cover source.
+fn source_name(t: &I18n, source: OutsideSource) -> String {
+    t.get(match source {
+        OutsideSource::OpenLibrary => "covers-name-open-library",
+        OutsideSource::Google => "covers-name-google",
+        OutsideSource::Amazon => "covers-name-amazon",
+        OutsideSource::InternetArchive => "covers-name-internet-archive",
+    })
 }
 
 /// The group as the page shows it for `carousel` (item 14).
 pub(crate) async fn group(state: &AppState, carousel: &HomeCarousel) -> CarouselGroup {
     let t = &state.inner.i18n;
-    let (published, read) = read_now(state, carousel).await;
+    let (published, read, covers) = read_now(state, carousel).await;
     let chosen = match carousel.settings.source {
         CarouselSource::NewTitles => None,
         CarouselSource::List(list) => Some(list),
@@ -103,6 +169,9 @@ pub(crate) async fn group(state: &AppState, carousel: &HomeCarousel) -> Carousel
         titles: read.as_ref().map(|read| {
             let count = u64::try_from(read.titles.len()).unwrap_or(u64::MAX);
             t.get_numbers("appearance-carousel-titles", &[("count", count)])
+        }),
+        covers: covers.map_or_else(Vec::new, |covers| {
+            cover_lines(t, &covers, &state.inner.config.cover_sources)
         }),
         warning,
     }
@@ -219,6 +288,57 @@ pub(crate) async fn save(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    const TALLY: CoverTally = CoverTally {
+        local: 5,
+        open_library: 4,
+        internet_archive: 3,
+        google: 2,
+        amazon: 1,
+        without: 6,
+    };
+
+    /// covers.md, item 36: with every source on, the count and the hourly search.
+    #[test]
+    fn the_covers_are_counted_by_source() {
+        let t = I18n::english().unwrap();
+        let lines = cover_lines(&t, &TALLY, &OutsideSource::ALL);
+        assert_eq!(lines.len(), 2, "{lines:?}");
+        assert!(lines[0].contains("Amazon 1"), "{lines:?}");
+        assert!(lines[1].contains("every hour"), "{lines:?}");
+    }
+
+    /// Item 36: a source that is off is named, and its covers that no longer show are
+    /// counted; those the server keeps go on showing.
+    #[test]
+    fn a_source_that_is_off_is_named_with_the_covers_it_hides() {
+        let t = I18n::english().unwrap();
+        let kept = [OutsideSource::OpenLibrary, OutsideSource::InternetArchive];
+        let lines = cover_lines(&t, &TALLY, &kept);
+        assert_eq!(lines.len(), 4, "{lines:?}");
+        assert!(lines[1].contains("Google Books, Amazon"), "{lines:?}");
+        assert!(lines[2].contains('3'), "{lines:?}");
+
+        let only_links = [OutsideSource::Google, OutsideSource::Amazon];
+        let lines = cover_lines(&t, &TALLY, &only_links);
+        assert_eq!(lines.len(), 3, "{lines:?}");
+        assert!(
+            lines[1].contains("Open Library, Internet Archive"),
+            "{lines:?}"
+        );
+    }
+
+    /// Item 36: with no source on, the page promises no search.
+    #[test]
+    fn with_every_source_off_no_search_is_promised() {
+        let t = I18n::english().unwrap();
+        let lines = cover_lines(&t, &CoverTally::default(), &[]);
+        assert_eq!(lines.len(), 2, "{lines:?}");
+        assert!(
+            !lines.iter().any(|line| line.contains("every hour")),
+            "{lines:?}"
+        );
+    }
 
     fn fields(model: &str, source: &str, count: &str, moves: bool) -> CarouselFields {
         CarouselFields {

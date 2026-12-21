@@ -10,7 +10,7 @@ use super::text;
 use super::work::subject_of;
 
 /// The heading fields of an authority record, in the order they are looked for.
-const HEADING_TAGS: [&[u8; 3]; 8] = [
+pub(super) const HEADING_TAGS: [&[u8; 3]; 8] = [
     b"100", b"110", b"111", b"130", b"148", b"150", b"151", b"155",
 ];
 /// The variant ("see from") fields.

@@ -115,7 +115,7 @@ fn a_profile_gives_and_changes_the_permissions_of_its_accounts() {
     let wider = [
         Permission::StaffInterface,
         Permission::OperateDesk,
-        Permission::Patrons,
+        Permission::EditPatrons,
     ];
     let changed = save(&store, Some(desk), "Balcão", &wider).unwrap();
     assert_eq!(changed, [(ana, wider.into()), (bia, wider.into())]);

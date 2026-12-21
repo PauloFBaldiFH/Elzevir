@@ -108,7 +108,7 @@ fn accounts(path: &Path) {
     let store = open(path);
     for (login, permission) in [
         ("cataloguer", Permission::Cataloguing),
-        ("reader", Permission::Patrons),
+        ("reader", Permission::EditPatrons),
     ] {
         store
             .submit(WriteCommand::Staff(StaffCommand::Create {

@@ -169,10 +169,13 @@ folder still refers to the open directory. On Windows, recheck the
 resolved destination before the local copy and before the final move.
 If the destination disappears or changes during these checks, report
 `destination_unavailable` and require an explicit retry. A disconnected
-device is a local destination failure. For a named Unix staging file,
-verify that its name still identifies the open file before publication.
-Leave a replacement untouched during publication and cancellation, even
-when it uses the same temporary name.
+device is a local destination failure. For a named staging file, including
+the Windows publication copy, check that the temporary name still identifies
+the open file before the final move and before cleanup. If identity cannot
+be established, leave the entry untouched and refuse publication with
+`destination_unavailable`. Cancellation and failed writes must also leave
+a replacement untouched. These checks do not lock the directory against
+changes between a check and a filesystem operation.
 
 If the final name was created but the directory could not be synchronized
 or the selected path could no longer be confirmed,

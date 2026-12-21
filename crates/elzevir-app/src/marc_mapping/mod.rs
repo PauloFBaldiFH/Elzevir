@@ -41,7 +41,7 @@ use elzevir_domain::statement::{Description, Statement};
 use crate::catalog::{HubLink, NewContribution, NewNote, NewRecord, NewSubject};
 
 pub use authority::{AuthorityHeading, authority_heading};
-pub use export::bibframe_to_marc;
+pub use export::{authority_to_marc, bibframe_to_marc};
 
 /// Why a MARC21 record could not be mapped.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]

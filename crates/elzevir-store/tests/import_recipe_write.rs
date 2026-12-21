@@ -58,7 +58,7 @@ fn library() -> Library {
         "operator",
         &[
             Permission::Cataloguing,
-            Permission::Patrons,
+            Permission::EditPatrons,
             Permission::OperateDesk,
         ],
     );

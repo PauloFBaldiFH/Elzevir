@@ -36,7 +36,7 @@ const MAX_TEXT_FIELD: usize = 16 * 1024;
 /// `GET /equipe/leitores/planilha`.
 pub(crate) async fn page(State(state): State<AppState>, headers: HeaderMap) -> Response {
     match open(&state, &headers, |session| {
-        session.identity.can(Permission::Patrons)
+        session.identity.can(Permission::EditPatrons)
     }) {
         Ok((session, _)) => show(&state, &session, &SheetChoices::default(), None, None),
         Err(response) => *response,
@@ -159,7 +159,7 @@ pub(crate) async fn import(
     form: Result<Multipart, MultipartRejection>,
 ) -> Response {
     let (session, desk) = match open(&state, &headers, |session| {
-        session.identity.can(Permission::Patrons)
+        session.identity.can(Permission::EditPatrons)
     }) {
         Ok(opened) => opened,
         Err(response) => return *response,
