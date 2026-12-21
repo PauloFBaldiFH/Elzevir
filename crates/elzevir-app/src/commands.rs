@@ -965,62 +965,16 @@ impl WriteCommand {
     #[must_use]
     pub const fn permission(&self) -> Permission {
         match self {
-            // Koha: `circulate_remaining_permissions` for the desk, which here also marks
-            // printed notices and sends notices again (staff-profiles.md, item 41).
-            Self::Circulation(
-                CirculationCommand::Checkout(_)
-                | CirculationCommand::Checkin(_)
-                | CirculationCommand::Renew(_)
-                | CirculationCommand::MarkNotice { .. }
-                | CirculationCommand::ResendNotice { .. },
-            )
-            | Self::Patrons(
-                PatronCommand::View(_)
-                | PatronCommand::RevealCpf(_)
-                | PatronCommand::ViewNotices { .. },
-            )
-            | Self::ImportMovements(_) => Permission::OperateDesk,
-            // Koha: `circulate_remaining_permissions` too; the back office of item 41.
-            Self::Circulation(
-                CirculationCommand::SetHoldAside(_)
-                | CirculationCommand::SetItemStatus(_)
-                | CirculationCommand::ChangeStatusName(_)
-                | CirculationCommand::Transfer(_)
-                | CirculationCommand::CancelTransfer(_)
-                | CirculationCommand::ChangeCancellationReason(_),
-            ) => Permission::CirculationBackOffice,
-            // Koha: `circulate.manage_restrictions`.
-            Self::Circulation(CirculationCommand::LiftRestriction { .. }) => {
-                Permission::ManageRestrictions
-            }
-            // Koha: `reserveforothers`.
-            Self::Circulation(
-                CirculationCommand::PlaceHold(_)
-                | CirculationCommand::CancelHold(_)
-                | CirculationCommand::SuspendHold(_)
-                | CirculationCommand::ActOnWaitingHolds(_),
-            )
-            // The list of waiting holds exists to act on them (holds.md, item 30).
-            | Self::Patrons(PatronCommand::ViewWaitingHolds { .. }) => Permission::Holds,
-            // Koha: `updatecharges.writeoff` to write off, and to void a credit, which
-            // takes back what was received.
-            Self::Circulation(
-                CirculationCommand::Pay(PaymentRequest {
-                    kind: PaymentKind::Writeoff,
-                    ..
-                })
-                | CirculationCommand::VoidCredit(_),
-            ) => Permission::WriteOff,
-            // Koha: `updatecharges.remaining_permissions`.
-            Self::Circulation(CirculationCommand::Pay(_)) => Permission::ReceivePayments,
+            Self::Circulation(command) => circulation_permission(command),
+            Self::ImportMovements(_) => Permission::OperateDesk,
+            Self::Patrons(command) => patron_permission(command),
             // A patron's own list command comes with no staff account; staff never send it,
             // as `allowed` says (lists.md, item 26).
             // Koha: `borrowers.edit_borrowers` to see and remove a patron's requests
             // (history-and-alerts.md, item 22).
             // A card batch also passes with circulation, as `allowed` says
             // (patron-cards.md, item 37).
-            Self::Patrons(_)
-            | Self::ImportPatrons(_)
+            Self::ImportPatrons(_)
             | Self::ImportRecipePatrons(_)
             | Self::PatronLists(_)
             | Self::SerialAlerts(_)
@@ -1030,7 +984,9 @@ impl WriteCommand {
             // the whole team's, as in the draft, and only what the public sees needs
             // administration (docs/specs/interface/noticeboard.md, item 3).
             Self::Board(command) if !command.is_public() => Permission::StaffInterface,
-            Self::RecordReportRun(_, _) | Self::SaveReport(_, _) | Self::ChangeReportLibrary {..} => Permission::ReportStudio,
+            Self::RecordReportRun(_, _)
+            | Self::SaveReport(_, _)
+            | Self::ChangeReportLibrary { .. } => Permission::ReportStudio,
             // Koha: `tools.edit_additional_contents`.
             Self::Content(_) => Permission::NewsAndPages,
             // Koha: the `serials` module (frequencies-and-patterns.md, item 19).
@@ -1094,11 +1050,9 @@ impl WriteCommand {
             Self::Staff(StaffCommand::ActiveBranch(_)) => Permission::StaffInterface,
             // Koha: `permissions` and `staffaccess`.
             Self::Staff(_) => Permission::StaffAccounts,
-            // Koha: `manage_circ_rules`, `edit_calendar` and the notices for circulation (the
-            // nightly runs come with no staff member); `manage_sysprefs` for the appearance,
-            // the catalog settings, the circulation choices and the switch report.
-            Self::Circulation(_)
-            | Self::KohaSwitchReported(_)
+            // Koha: `manage_sysprefs` for the appearance, the catalog settings, the
+            // circulation choices and the switch report.
+            Self::KohaSwitchReported(_)
             | Self::PreviousCopyRemoved(_)
             | Self::PreviousCopyPutBack(_)
             | Self::RestoreLeftoversRemoved(_)
@@ -1274,6 +1228,61 @@ const fn suggestion_audit(new: &crate::purchase_suggestions::NewSuggestion) -> A
     AuditPayload::Suggestion {
         patron: new.patron,
         instance: new.instance,
+    }
+}
+
+/// The permission a circulation command needs (docs/specs/operations/staff-profiles.md,
+/// item 41).
+const fn circulation_permission(command: &CirculationCommand) -> Permission {
+    match command {
+        // Koha: `circulate_remaining_permissions` for the desk, which here also marks
+        // printed notices and sends notices again (staff-profiles.md, item 41).
+        CirculationCommand::Checkout(_)
+        | CirculationCommand::Checkin(_)
+        | CirculationCommand::Renew(_)
+        | CirculationCommand::MarkNotice { .. }
+        | CirculationCommand::ResendNotice { .. } => Permission::OperateDesk,
+        // Koha: `circulate_remaining_permissions` too; the back office of item 41.
+        CirculationCommand::SetHoldAside(_)
+        | CirculationCommand::SetItemStatus(_)
+        | CirculationCommand::ChangeStatusName(_)
+        | CirculationCommand::Transfer(_)
+        | CirculationCommand::CancelTransfer(_)
+        | CirculationCommand::ChangeCancellationReason(_) => Permission::CirculationBackOffice,
+        // Koha: `circulate.manage_restrictions`.
+        CirculationCommand::LiftRestriction { .. } => Permission::ManageRestrictions,
+        // Koha: `reserveforothers`.
+        CirculationCommand::PlaceHold(_)
+        | CirculationCommand::CancelHold(_)
+        | CirculationCommand::SuspendHold(_)
+        | CirculationCommand::ActOnWaitingHolds(_) => Permission::Holds,
+        // Koha: `updatecharges.writeoff` to write off, and to void a credit, which
+        // takes back what was received.
+        CirculationCommand::Pay(PaymentRequest {
+            kind: PaymentKind::Writeoff,
+            ..
+        })
+        | CirculationCommand::VoidCredit(_) => Permission::WriteOff,
+        // Koha: `updatecharges.remaining_permissions`.
+        CirculationCommand::Pay(_) => Permission::ReceivePayments,
+        // Koha: `manage_circ_rules`, `edit_calendar` and the notices; the nightly runs come
+        // with no staff member.
+        _ => Permission::Administration,
+    }
+}
+
+/// The permission a patron command needs (docs/specs/operations/staff-profiles.md,
+/// item 41).
+const fn patron_permission(command: &PatronCommand) -> Permission {
+    match command {
+        // Koha: `circulate_remaining_permissions`. The notices of patrons are listed for the
+        // desk, which sends them again (notices.md, item 41).
+        PatronCommand::View(_)
+        | PatronCommand::RevealCpf(_)
+        | PatronCommand::ViewNotices { .. } => Permission::OperateDesk,
+        // The list of waiting holds exists to act on them (holds.md, item 30).
+        PatronCommand::ViewWaitingHolds { .. } => Permission::Holds,
+        _ => Permission::Patrons,
     }
 }
 
