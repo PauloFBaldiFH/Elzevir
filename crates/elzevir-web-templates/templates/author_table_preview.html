@@ -12,13 +12,13 @@
 </select></label>
 <label hidden>{{ t.get("tp-sheet") }}<input type="number" name="sheet" min="1" max="256" value="1" required disabled></label>
 <label>{{ t.get("tp-encoding") }}<select name="encoding"><option value="utf8">UTF-8</option><option value="latin1">ISO-8859-1</option></select></label>
-{% if table_available %}
 <label>{{ t.get("tp-compare") }}<select name="section">
 <option value="@">{{ t.get("tp-standalone") }}</option>
 <option value="">{{ t.get("call-table-default") }}</option>
-{% for id in table_names %}<option value="{{ id }}">{{ id }}</option>{% endfor %}
+{% for id in table_names %}{% if !id.is_empty() %}<option value="{{ id }}">{{ id }}</option>{% endif %}{% endfor %}
+<option value="+">{{ t.get("tp-new-section") }}</option>
 </select></label>
-{% endif %}
+<label hidden>{{ t.get("tp-new-name") }}<input name="new_section" required disabled maxlength="48" pattern="[A-Za-z0-9_\-]+" aria-describedby="tp-new-hint"><span class="form-hint" id="tp-new-hint">{{ t.get("tp-new-hint") }}</span></label>
 <fieldset class="inspect-search">
 <legend>{{ t.get("tp-columns") }}</legend>
 <label>{{ t.get("inspect-heading") }}<input type="number" required min="1" max="64" name="heading" value="1"></label>
@@ -28,6 +28,13 @@
 </fieldset>
 <button type="submit">{{ t.get("tp-run") }}</button>
 <button type="reset">{{ t.get("call-cancel") }}</button>
+<fieldset data-publication hidden disabled>
+<legend>{{ t.get("tp-publication") }}</legend>
+<p class="form-hint">{{ t.get("tp-publication-help") }}</p>
+<label>{{ t.get("tp-source") }}<input name="source" maxlength="256" autocomplete="off"></label>
+<label>{{ t.get("tp-edition") }}<input name="edition" maxlength="256" autocomplete="off"></label>
+<button type="submit" data-review formaction="/equipe/admin/catalogo/tabela/revisao">{{ t.get("tp-review") }}</button>
+</fieldset>
 </form>
 <p role="status" tabindex="-1" aria-describedby="table-impact"></p>
 <div class="inspection-results" hidden>
@@ -38,7 +45,12 @@
 <tbody></tbody></table>
 <p class="form-hint">{{ t.get("tp-limit-note") }}</p>
 <ul></ul>
-<button type="button">{{ t.get("tp-export") }}</button>
+<button type="button" data-export>{{ t.get("tp-export") }}</button>
+<div data-publish hidden>
+<p data-publish-text></p>
+<button type="button" data-publish-go>{{ t.get("tp-publish") }}</button>
+<button type="button" data-publish-cancel>{{ t.get("call-cancel") }}</button>
+</div>
 </div>
 <div hidden>
 <span data-code="formula">{{ t.get("tp-msg-formula") }}</span>
@@ -71,5 +83,9 @@
 <span data-code="unverified">{{ t.get("inspect-unverified") }}</span>
 <span data-code="error">{{ t.get("tp-msg-error") }}</span>
 <span data-code="reading">{{ t.get("tp-msg-reading") }}</span>
+<span data-code="publish-confirm">{{ t.get("tp-publish-confirm") }}</span>
+<span data-code="reviewed">{{ t.get("tp-msg-reviewed") }}</span>
+<span data-code="publishing">{{ t.get("tp-msg-publishing") }}</span>
+<span data-code="default-section">{{ t.get("author-table-default-section") }}</span>
 </div>
 </details>
