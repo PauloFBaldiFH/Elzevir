@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The holds waiting for pickup as a work list, through the running server
-//! (docs/specs/circulation/holds.md, items 26 to 36; tasks W1-16 and W2-22).
+//! (docs/specs/circulation/holds.md, items 26 to 40; tasks W1-16 and W2-22).
 #![expect(
     clippy::unwrap_used,
     clippy::panic,
@@ -30,6 +30,7 @@ use jiff::ToSpan;
 use jiff::civil::{Date, date};
 
 mod waiting_holds_actions;
+mod waiting_holds_collect;
 
 /// Patrons with a waiting hold: one due today, one at the other branch, one past its
 /// pickup day, and the rest waiting, more than one page in all.
@@ -210,6 +211,17 @@ fn record(store: &ElzevirStore) -> i64 {
     ) else {
         panic!("no record");
     };
+    add_item(store, instance, "0001", "B1");
+    instance.0
+}
+
+/// An Item of `home`, now at Central.
+fn add_item(
+    store: &ElzevirStore,
+    instance: elzevir_domain::catalog::InstanceId,
+    barcode: &str,
+    home: &str,
+) {
     submit(
         store,
         WriteCommand::Catalog(CatalogCommand::AddItem(Box::new(NewItem {
@@ -218,9 +230,9 @@ fn record(store: &ElzevirStore) -> i64 {
                 issue_statement: None,
                 enumeration: None,
                 chronology: None,
-                barcode: Some("0001".to_owned()),
+                barcode: Some(barcode.to_owned()),
                 inventory_number: None,
-                home_branch: "B1".to_owned(),
+                home_branch: home.to_owned(),
                 holding_branch: "B1".to_owned(),
                 item_type: "P1".to_owned(),
                 call_number: None,
@@ -235,7 +247,6 @@ fn record(store: &ElzevirStore) -> i64 {
             },
         }))),
     );
-    instance.0
 }
 
 /// Fictional patrons `Leitor 01` to `Leitor 62`; returns their ids in order.
