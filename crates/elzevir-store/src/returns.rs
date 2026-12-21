@@ -359,6 +359,9 @@ pub(crate) fn checkin(
     let returned = returned_at(request, loan.as_ref()).map_err(refused)?;
     let transfer = open_transfer(connection, item.id).map_err(storage)?;
     let rules = read_rules(connection).map_err(storage)?;
+    let cancelled_on_request =
+        crate::hold_cancellation_requests::cancel_at_checkin(connection, item.id, &request.at)
+            .map_err(storage)?;
     // Koha looks for the hold once the Item is at the desk's branch.
     let hold = hold_answered(connection, &rules, &item, request.desk).map_err(storage)?;
     let policy = return_policy(&rules, &item);
@@ -434,6 +437,7 @@ pub(crate) fn checkin(
             suspended_until,
             fine,
             hold,
+            cancelled_on_request,
             local_use,
         },
     )))

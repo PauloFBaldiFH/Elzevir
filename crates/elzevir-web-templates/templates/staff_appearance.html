@@ -1,4 +1,4 @@
-{# The library's name, accent and logo (docs/specs/interface/appearance.md, items 1 to 6). #}
+{# The library's name, accent, logo, background and browser icon (docs/specs/interface/appearance.md, items 1 to 6 and 15 to 21). #}
 {% extends "staff_base.html" %}
 {% block scope %}{% endblock %}
 {% block title %}{{ t.get("appearance-title") }}{% endblock %}
@@ -47,10 +47,51 @@
     <button type="submit" class="danger">{{ t.get("appearance-logo-remove") }}</button>
   </form>{% endif %}
 </section>
+<section class="appearance-logo" aria-labelledby="appearance-icon-title">
+  <h2 id="appearance-icon-title">{{ t.get("appearance-icon") }}</h2>
+  {% if let Some(icon) = icon %}<p class="appearance-logo-now"><img class="appearance-icon-now" src="{{ icon }}" alt="{{ t.get("appearance-icon-current") }}" width="48" height="48"></p>{% else %}<p class="muted">{% if logo.is_some() %}{{ t.get("appearance-icon-logo") }}{% else %}{{ t.get("appearance-icon-none") }}{% endif %}</p>{% endif %}
+  <form method="post" action="/equipe/admin/aparencia/icone" enctype="multipart/form-data" class="appearance-logo-send" id="appearance-icon-form">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <input type="file" name="image" required accept="image/png,image/jpeg,image/gif,image/webp" aria-describedby="appearance-icon-hint" aria-label="{{ t.get("appearance-icon") }}">
+    <button type="submit" class="quiet">{{ t.get("appearance-icon-send") }}</button>
+  </form>
+  <p class="form-hint" id="appearance-icon-hint">{{ t.get("appearance-icon-hint") }}</p>
+  {% if icon.is_some() %}<form method="post" action="/equipe/admin/aparencia/icone/remover" id="appearance-icon-remove">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <button type="submit" class="danger">{{ t.get("appearance-icon-remove") }}</button>
+  </form>{% endif %}
+</section>
+<section class="appearance-logo" aria-labelledby="appearance-background-title">
+  <h2 id="appearance-background-title">{{ t.get("appearance-background") }}</h2>
+  <p class="muted">{{ t.get("appearance-background-intro") }}</p>
+  <form method="post" action="/equipe/admin/aparencia/fundo" id="appearance-background-form">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <input type="hidden" name="row_version" value="{{ row_version }}">
+    <fieldset class="backdrop-choices" data-accent="{{ accent }}" data-accent-preview>
+      <legend class="visually-hidden">{{ t.get("appearance-background") }}</legend>
+      {% for choice in backgrounds %}<label class="backdrop-choice"><span class="backdrop-sample" data-backdrop="{{ choice.value }}" aria-hidden="true">{% if choice.value == "own" %}{% if let Some(image) = background_image %}<img src="{{ image }}" alt="" loading="lazy">{% endif %}{% endif %}</span><span class="backdrop-name"><input type="radio" name="background" value="{{ choice.value }}"{% if choice.selected %} checked{% endif %}>{{ choice.label }}</span></label>{% endfor %}
+    </fieldset>
+    <div class="form-actions">
+      <button type="submit">{{ t.get("appearance-background-save") }}</button>
+    </div>
+  </form>
+  <h3 id="appearance-background-own-title">{{ t.get("appearance-background-own") }}</h3>
+  <form method="post" action="/equipe/admin/aparencia/fundo/imagem" enctype="multipart/form-data" class="appearance-logo-send" id="appearance-background-image-form">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <input type="file" name="image" required accept="image/png,image/jpeg,image/gif,image/webp" aria-describedby="appearance-background-hint" aria-label="{{ t.get("appearance-background-own") }}">
+    <button type="submit" class="quiet">{{ t.get("appearance-background-send") }}</button>
+  </form>
+  <p class="form-hint" id="appearance-background-hint">{{ t.get("appearance-background-hint") }}</p>
+  {% if background_image.is_some() %}<form method="post" action="/equipe/admin/aparencia/fundo/imagem/remover" id="appearance-background-image-remove">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <button type="submit" class="danger">{{ t.get("appearance-background-remove") }}</button>
+  </form>{% endif %}
+</section>
 <section class="appearance-carousel" aria-labelledby="appearance-carousel-title">
   <h2 id="appearance-carousel-title">{{ t.get("appearance-carousel") }}</h2>
   <p class="muted">{{ t.get("appearance-carousel-intro") }}</p>
   {% if let Some(titles) = carousel.titles %}<p class="form-hint" role="status">{{ titles }}</p>{% endif %}
+  {% if !carousel.covers.is_empty() %}<p class="form-hint" id="appearance-carousel-covers">{% for line in carousel.covers %}{{ line }} {% endfor %}</p>{% endif %}
   {% if let Some(warning) = carousel.warning %}<p class="codes-alert" role="status">{{ warning }}</p>{% endif %}
   <form method="post" action="/equipe/admin/aparencia/carrossel" id="appearance-carousel-form">
     <input type="hidden" name="csrf" value="{{ csrf }}">

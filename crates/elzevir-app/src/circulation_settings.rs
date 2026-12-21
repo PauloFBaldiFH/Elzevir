@@ -259,7 +259,7 @@ impl CirculationSettingsCommand {
 
     /// The permission the command needs: the one the registry names for the choice, and
     /// for the reasons of a desk exception the one that keeps the block matrix
-    /// (docs/specs/operations/staff-profiles.md, item 43c).
+    /// (docs/specs/operations/staff-profiles.md, item 43d).
     #[must_use]
     pub const fn permission(&self) -> Permission {
         match self {
@@ -410,6 +410,17 @@ pub enum Impact {
         /// How many with the value previewed.
         after: u64,
     },
+    /// The notice that an enrolment is about to end: the patrons whose enrolment ends that
+    /// many days from today, and how many of them the run would tell
+    /// (docs/specs/circulation/expiry-notices.md, item 8).
+    PatronsToTell {
+        /// The last day of the enrolment the run would look at.
+        day: jiff::civil::Date,
+        /// How many patrons' enrolment ends on it.
+        ending: u64,
+        /// How many of them get the notice.
+        told: u64,
+    },
     /// Overdue loans and renewals: the open loans whose renewal the overdues refuse now and
     /// with the value previewed, at the time of the preview.
     LoansNotRenewing {
@@ -522,6 +533,7 @@ pub fn in_force(policy: &CirculationPolicy, choice: ChoiceKey) -> Resolved<Choic
             named(resolved.value.koha_name(), resolved.source)
         }
         ChoiceKey::DecreaseLoanHighHoldsValue => whole(policy.decrease_loan_high_holds_value()),
+        ChoiceKey::MembershipExpiryDaysNotice => whole(policy.membership_expiry_days_notice()),
         ChoiceKey::DecreaseLoanHighHoldsDuration => {
             whole(policy.decrease_loan_high_holds_duration())
         }
@@ -584,7 +596,8 @@ pub trait CirculationSettingsStore: Send + Sync {
     /// [`CirculationSettingsError::Unavailable`] when storage fails.
     fn policy_in_force(&self) -> Result<CirculationPolicy, CirculationSettingsError>;
 
-    /// What saving `value` for `choice` would touch, when the choice has a preview.
+    /// What saving `value` for `choice` would touch at `at`, in the library's time zone,
+    /// when the choice has a preview.
     ///
     /// # Errors
     /// [`CirculationSettingsError::Unavailable`] when storage fails.
@@ -592,6 +605,7 @@ pub trait CirculationSettingsStore: Send + Sync {
         &self,
         choice: ChoiceKey,
         value: ChoiceValue,
+        at: &jiff::Zoned,
     ) -> Result<Option<Impact>, CirculationSettingsError>;
 
     /// Every reason of the register of desk exception reasons, retired ones too, by name

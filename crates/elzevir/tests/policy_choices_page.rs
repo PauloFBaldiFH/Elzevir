@@ -164,7 +164,7 @@ fn library(data: &Path) {
             [Permission::CirculationPolicy, Permission::MoneyPolicy].as_slice(),
         ),
         ("editor", &[Permission::NewsAndPages]),
-        // One part of the administration permission each (staff-profiles.md, item 43c).
+        // One part of the administration permission each (staff-profiles.md, item 43d).
         ("policy", &[Permission::CirculationPolicy]),
         ("money", &[Permission::MoneyPolicy]),
     ] {
@@ -376,7 +376,7 @@ fn the_choices_page_refuses_bad_forms_and_staff_without_administration() {
 
 /// Whoever may change some of the choices sees them all; each is changed only with the
 /// permission the registry names for it, and the reasons for a desk exception go with the
-/// block matrix (staff-profiles.md, item 43c).
+/// block matrix (staff-profiles.md, item 43d).
 #[test]
 fn each_choice_is_changed_with_its_own_permission() {
     let data = tempfile::tempdir().unwrap();

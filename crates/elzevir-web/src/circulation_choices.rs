@@ -31,13 +31,13 @@ const PAGE: &str = "/equipe/admin/escolhas";
 
 /// Whether the staff bar offers the page: whoever may change some of the choices sees
 /// them all, each with the permission that changes it
-/// (docs/specs/operations/staff-profiles.md, item 43c).
+/// (docs/specs/operations/staff-profiles.md, item 43d).
 pub(crate) fn offered(state: &AppState, session: &ActiveSession) -> bool {
     state.circulation_settings.is_some() && crate::staff_bar::sets_policy(session)
 }
 
 /// Whether the operator keeps the reasons for a desk exception, which go with the block
-/// matrix (item 43c).
+/// matrix (item 43d).
 pub(crate) fn keeps_reasons(state: &AppState, session: &ActiveSession) -> bool {
     state.circulation_settings.is_some() && session.identity.can(Permission::MoneyPolicy)
 }
@@ -186,6 +186,16 @@ fn preview_text(t: &I18n, choice: ChoiceKey, impact: Impact, value: ChoiceValue)
         Impact::LoansAtEnrolmentEnd { loans, patrons } => {
             ("choice-preview-at-enrolment-end", loans, patrons)
         }
+        Impact::PatronsToTell { day, ending, told } => {
+            return t.get_texts(
+                "choice-preview-expiry-notice",
+                &[
+                    ("date", &crate::patrons::shown(t, day)),
+                    ("ending", &ending.to_string()),
+                    ("told", &told.to_string()),
+                ],
+            );
+        }
         Impact::PatronsOverLimit { now, after } => {
             return counts(
                 t,
@@ -313,6 +323,7 @@ const fn other(value: ChoiceValue) -> Option<ChoiceValue> {
 async fn read(
     store: &Arc<dyn CirculationSettingsStore>,
     typed: Option<Typed>,
+    at: jiff::Zoned,
 ) -> Result<Shown, Box<Response>> {
     let store = Arc::clone(store);
     let read = move || -> Result<Shown, CirculationSettingsError> {
@@ -324,7 +335,7 @@ async fn read(
                 _ => other(in_force(&policy, choice).value),
             };
             if let Some(value) = previewed {
-                impacts.push((choice, value, store.impact(choice, value)?));
+                impacts.push((choice, value, store.impact(choice, value, &at)?));
             }
         }
         Ok(Shown {
@@ -362,6 +373,7 @@ const fn saved(row: &CirculationRow, choice: ChoiceKey) -> bool {
         ChoiceKey::DecreaseLoanHighHoldsControl => row.decrease_loan_high_holds_control.is_some(),
         ChoiceKey::DecreaseLoanHighHoldsValue => row.decrease_loan_high_holds_value.is_some(),
         ChoiceKey::DecreaseLoanHighHoldsDuration => row.decrease_loan_high_holds_duration.is_some(),
+        ChoiceKey::MembershipExpiryDaysNotice => row.membership_expiry_days_notice.is_some(),
         ChoiceKey::DecreaseLoanHighHoldsIgnoreStatuses => {
             row.decrease_loan_high_holds_ignore_statuses.is_some()
         }
@@ -509,7 +521,7 @@ pub(crate) async fn form(
         Ok(opened) => opened,
         Err(response) => return *response,
     };
-    let shown = match read(&store, None).await {
+    let shown = match read(&store, None, crate::circulation::now(&state)).await {
         Ok(shown) => shown,
         Err(response) => return *response,
     };
@@ -731,7 +743,7 @@ async fn again(
     fields: &ChoiceFields,
     refused: Option<String>,
 ) -> Response {
-    match read(store, typed(fields)).await {
+    match read(store, typed(fields), crate::circulation::now(state)).await {
         Ok(shown) => page(
             state,
             session,

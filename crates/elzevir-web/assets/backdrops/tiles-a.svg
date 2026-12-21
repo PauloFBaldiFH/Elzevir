@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 160" width="160" height="160">
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<path transform="rotate(0 80 80)" d="M80 80C96 58 96 34 80 10C64 34 64 58 80 80Z"/><path transform="rotate(90 80 80)" d="M80 80C96 58 96 34 80 10C64 34 64 58 80 80Z"/><path transform="rotate(180 80 80)" d="M80 80C96 58 96 34 80 10C64 34 64 58 80 80Z"/><path transform="rotate(270 80 80)" d="M80 80C96 58 96 34 80 10C64 34 64 58 80 80Z"/>
+<g transform="rotate(0 80 80)"><path fill="none" stroke="#000" stroke-width="5" d="M0 52A52 52 0 0 0 52 0"/><path opacity=".7" d="M0 0H34A34 34 0 0 1 0 34Z"/></g><g transform="rotate(90 80 80)"><path fill="none" stroke="#000" stroke-width="5" d="M0 52A52 52 0 0 0 52 0"/><path opacity=".7" d="M0 0H34A34 34 0 0 1 0 34Z"/></g><g transform="rotate(180 80 80)"><path fill="none" stroke="#000" stroke-width="5" d="M0 52A52 52 0 0 0 52 0"/><path opacity=".7" d="M0 0H34A34 34 0 0 1 0 34Z"/></g><g transform="rotate(270 80 80)"><path fill="none" stroke="#000" stroke-width="5" d="M0 52A52 52 0 0 0 52 0"/><path opacity=".7" d="M0 0H34A34 34 0 0 1 0 34Z"/></g>
+</svg>

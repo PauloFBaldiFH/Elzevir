@@ -1,17 +1,18 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! The library's name, logo and accent on SQLite (docs/specs/interface/appearance.md,
-//! items 1 to 8), and the home carousel (docs/specs/opac/cover-carousel.md, items 14 to
+//! The library's name, logo, accent, background and browser icon on SQLite
+//! (docs/specs/interface/appearance.md, items 1 to 8 and 15 to 21), and the home carousel (docs/specs/opac/cover-carousel.md, items 14 to
 //! 16).
 
 use elzevir_app::appearance::{
     Accent, Appearance, AppearanceCommand, AppearanceError, AppearanceOutput, AppearanceRefusal,
     AppearanceSettings, LibraryName,
 };
+use elzevir_app::backdrop::{Backdrop, Background, BackgroundChoice, OwnBackground};
 use elzevir_app::carousel::{
     CarouselCount, CarouselModel, CarouselSettings, CarouselSource, HomeCarousel,
 };
 use elzevir_app::commands::{WriteCommand, WriteOutput, WriteRefusal};
-use elzevir_app::content_images::ImageId;
+use elzevir_app::content_images::{ImageBytes, ImageId};
 use elzevir_app::contents::ContentRefusal;
 use elzevir_app::record_lists::ListId;
 use elzevir_app::staff::StaffId;
@@ -53,21 +54,45 @@ pub(crate) fn apply(
             AppearanceOutput::Done
         }
         AppearanceCommand::SetLogo { image, author, at } => {
-            let kept =
-                match crate::content_images::add(connection, image.image(), Some(*author), *at) {
-                    Ok(id) => id,
-                    Err(CommandFailed::Rejected(WriteRefusal::Content(
-                        ContentRefusal::ImagesFull,
-                    ))) => {
-                        return Err(refused(AppearanceRefusal::ImagesFull));
-                    }
-                    Err(failure) => return Err(failure),
-                };
-            set_logo(connection, Some(kept))?;
-            AppearanceOutput::Logo(kept)
+            let kept = keep(connection, image.image(), *author, *at)?;
+            set(connection, "logo_id = ?1", Some(kept))?;
+            AppearanceOutput::Image(kept)
         }
         AppearanceCommand::RemoveLogo => {
-            set_logo(connection, None)?;
+            set(connection, "logo_id = ?1", None)?;
+            AppearanceOutput::Done
+        }
+        AppearanceCommand::Background {
+            choice,
+            row_version,
+        } => {
+            choose_background(connection, *choice, *row_version)?;
+            AppearanceOutput::Done
+        }
+        AppearanceCommand::SetBackgroundImage { image, author, at } => {
+            let kept = keep(connection, image.image(), *author, *at)?;
+            set(
+                connection,
+                "background_image_id = ?1, background_image_shown = 1",
+                Some(kept),
+            )?;
+            AppearanceOutput::Image(kept)
+        }
+        AppearanceCommand::RemoveBackgroundImage => {
+            set(
+                connection,
+                "background_image_id = ?1, background_image_shown = 0",
+                None,
+            )?;
+            AppearanceOutput::Done
+        }
+        AppearanceCommand::SetIcon { image, author, at } => {
+            let kept = keep(connection, image.image(), *author, *at)?;
+            set(connection, "icon_id = ?1", Some(kept))?;
+            AppearanceOutput::Image(kept)
+        }
+        AppearanceCommand::RemoveIcon => {
+            set(connection, "icon_id = ?1", None)?;
             AppearanceOutput::Done
         }
         AppearanceCommand::Carousel {
@@ -90,16 +115,73 @@ pub(crate) fn apply(
     Ok(WriteOutput::Appearance(output))
 }
 
-fn set_logo(
+/// Keeps an image sent to the appearance page with those of news and pages.
+fn keep(
     connection: &Connection,
-    logo: Option<ImageId>,
+    image: &ImageBytes,
+    author: StaffId,
+    at: jiff::Timestamp,
+) -> Result<ImageId, CommandFailed<WriteRefusal>> {
+    crate::content_images::add(connection, image, Some(author), at).map_err(|failure| match failure
+    {
+        CommandFailed::Rejected(WriteRefusal::Content(ContentRefusal::ImagesFull)) => {
+            refused(AppearanceRefusal::ImagesFull)
+        }
+        failure => failure,
+    })
+}
+
+/// Runs `assignments`, a fixed text of this module where `?1` is `image`, on the row.
+fn set(
+    connection: &Connection,
+    assignments: &'static str,
+    image: Option<ImageId>,
 ) -> Result<(), CommandFailed<WriteRefusal>> {
     connection
         .execute(
-            "UPDATE appearance SET logo_id = ?1, row_version = row_version + 1 WHERE id = 1",
-            params![logo.map(|id| id.0)],
+            &format!(
+                "UPDATE appearance SET {assignments}, row_version = row_version + 1 WHERE id = 1"
+            ),
+            params![image.map(|id| id.0)],
         )
         .map_err(StoreError::from)?;
+    Ok(())
+}
+
+/// Chooses a drawing or the kept image over the version the person read (spec, item 21).
+fn choose_background(
+    connection: &Connection,
+    choice: BackgroundChoice,
+    row_version: i64,
+) -> Result<(), CommandFailed<WriteRefusal>> {
+    let drawing = match choice {
+        BackgroundChoice::Drawing(drawing) => Some(drawing.as_str()),
+        BackgroundChoice::Own => {
+            let kept: Option<i64> = connection
+                .query_row(
+                    "SELECT background_image_id FROM appearance WHERE id = 1",
+                    [],
+                    |row| row.get(0),
+                )
+                .map_err(StoreError::from)?;
+            if kept.is_none() {
+                return Err(refused(AppearanceRefusal::NoBackgroundImage));
+            }
+            None
+        }
+    };
+    let changed = connection
+        .execute(
+            "UPDATE appearance SET background = coalesce(?1, background),
+                                   background_image_shown = ?1 IS NULL,
+                                   row_version = row_version + 1
+             WHERE id = 1 AND row_version = ?2",
+            params![drawing, row_version],
+        )
+        .map_err(StoreError::from)?;
+    if changed == 0 {
+        return Err(refused(AppearanceRefusal::Stale));
+    }
     Ok(())
 }
 
@@ -149,11 +231,58 @@ fn save_carousel(
     Ok(())
 }
 
-/// The logo, which the hourly run keeps whatever the texts mention (spec, item 4).
-pub(crate) fn logo(connection: &Connection) -> rusqlite::Result<Option<ImageId>> {
-    connection.query_row("SELECT logo_id FROM appearance WHERE id = 1", [], |row| {
-        Ok(row.get::<_, Option<i64>>(0)?.map(ImageId))
-    })
+/// The logo, the background image and the icon, which the hourly run keeps whatever the
+/// texts mention (spec, item 4).
+pub(crate) fn images(connection: &Connection) -> rusqlite::Result<Vec<ImageId>> {
+    connection.query_row(
+        "SELECT logo_id, background_image_id, icon_id FROM appearance WHERE id = 1",
+        [],
+        |row| {
+            let kept: [Option<i64>; 3] = [row.get(0)?, row.get(1)?, row.get(2)?];
+            Ok(kept.into_iter().flatten().map(ImageId).collect())
+        },
+    )
+}
+
+/// The columns of the background and the icon, each with the step that adds it.
+const BACKGROUND_COLUMNS: [(&str, &str); 4] = [
+    (
+        "background",
+        "ALTER TABLE appearance ADD COLUMN background TEXT NOT NULL DEFAULT 'dots'
+             CHECK (background IN ('dots', 'plain', 'waves', 'shelf', 'reading', 'letters',
+                 'leaves', 'stars', 'hills', 'tiles', 'contours', 'aurora', 'confetti'))",
+    ),
+    (
+        "background_image_id",
+        "ALTER TABLE appearance ADD COLUMN background_image_id INTEGER
+             REFERENCES content_images (id)",
+    ),
+    (
+        "background_image_shown",
+        "ALTER TABLE appearance ADD COLUMN background_image_shown INTEGER NOT NULL DEFAULT 0
+             CHECK (background_image_shown = 0 OR
+                    (background_image_shown = 1 AND background_image_id IS NOT NULL))",
+    ),
+    (
+        "icon_id",
+        "ALTER TABLE appearance ADD COLUMN icon_id INTEGER REFERENCES content_images (id)",
+    ),
+];
+
+/// Adds each column of the background and the icon that the row lacks, so that a step run
+/// again on a schema that already has them changes nothing.
+pub(crate) fn add_background_columns(connection: &Connection) -> rusqlite::Result<()> {
+    for (column, sql) in BACKGROUND_COLUMNS {
+        let present: bool = connection.query_row(
+            "SELECT EXISTS (SELECT 1 FROM pragma_table_info('appearance') WHERE name = ?1)",
+            [column],
+            |row| row.get(0),
+        )?;
+        if !present {
+            connection.execute_batch(sql)?;
+        }
+    }
+    Ok(())
 }
 
 fn appearance(row: &Row<'_>) -> rusqlite::Result<Appearance> {
@@ -182,6 +311,17 @@ fn appearance(row: &Row<'_>) -> rusqlite::Result<Appearance> {
             },
             moves: row.get(7)?,
         },
+        background: Background {
+            drawing: Backdrop::from_name(&row.get::<_, String>(8)?).ok_or_else(|| invalid(8))?,
+            own: match row.get::<_, Option<i64>>(9)? {
+                Some(image) => Some(OwnBackground {
+                    image: ImageId(image),
+                    shown: row.get(10)?,
+                }),
+                None => None,
+            },
+        },
+        icon: row.get::<_, Option<i64>>(11)?.map(ImageId),
     })
 }
 
@@ -191,7 +331,8 @@ impl AppearanceSettings for ElzevirStore {
             .read(|c| {
                 c.query_row(
                     "SELECT name, logo_id, accent, row_version, carousel_model, carousel_list_id,
-                            carousel_count, carousel_moves
+                            carousel_count, carousel_moves, background, background_image_id,
+                            background_image_shown, icon_id
                      FROM appearance WHERE id = 1",
                     [],
                     appearance,

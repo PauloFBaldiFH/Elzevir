@@ -47,7 +47,7 @@ becomes data.
    characters, with spaces at the ends trimmed, and is unique among the
    reasons the desk offers, without regard to case. The page needs
    money and patron blocks ([staff profiles](../operations/staff-profiles.md),
-   item 43c); it is reached from the choices page
+   item 43d); it is reached from the choices page
    (`/equipe/admin/escolhas`) and returns to it.
 5. **Retiring a reason.** A retired reason is no longer offered at the desk,
    but stays in the register, so that every exception that gave it keeps its

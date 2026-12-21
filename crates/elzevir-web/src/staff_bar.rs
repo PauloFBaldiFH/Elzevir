@@ -94,18 +94,18 @@ pub(crate) fn works_suggestions(state: &AppState, session: &ActiveSession) -> bo
 }
 
 /// Whether the operator sees what the installation did, such as the Koha switch report
-/// (docs/specs/operations/staff-profiles.md, item 43c).
+/// (docs/specs/operations/staff-profiles.md, item 43d).
 pub(crate) fn runs_system(_: &AppState, session: &ActiveSession) -> bool {
     session.identity.can(Permission::System)
 }
 
-/// Whether the operator may change the calendar (item 43c).
+/// Whether the operator may change the calendar (item 43d).
 pub(crate) fn sets_calendar(state: &AppState, session: &ActiveSession) -> bool {
     state.calendar.is_some() && session.identity.can(Permission::CirculationPolicy)
 }
 
 /// Whether the operator may change some circulation rule: those that charge or suspend are
-/// the policy of money and patron blocks (item 43c).
+/// the policy of money and patron blocks (item 43d).
 pub(crate) fn sets_rules(state: &AppState, session: &ActiveSession) -> bool {
     state.rules.is_some() && sets_policy(session)
 }
@@ -121,7 +121,7 @@ pub(crate) const POLICIES: [Permission; 2] =
     [Permission::CirculationPolicy, Permission::MoneyPolicy];
 
 /// Why this account cannot change what needs `permission`, for a field of a page it may
-/// otherwise use; `None` when it can (docs/specs/operations/staff-profiles.md, item 43c).
+/// otherwise use; `None` when it can (docs/specs/operations/staff-profiles.md, item 43d).
 pub(crate) fn locked(t: &I18n, session: &ActiveSession, permission: Permission) -> Option<String> {
     (!session.identity.can(permission)).then(|| {
         t.get_with(
@@ -132,7 +132,7 @@ pub(crate) fn locked(t: &I18n, session: &ActiveSession, permission: Permission) 
     })
 }
 
-/// Whether the operator may change the notices (item 43c).
+/// Whether the operator may change the notices (item 43d).
 pub(crate) fn sets_notices(state: &AppState, session: &ActiveSession) -> bool {
     state.rules.is_some() && session.identity.can(Permission::NoticesPolicy)
 }

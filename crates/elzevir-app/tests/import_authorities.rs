@@ -10,7 +10,7 @@ fn two_homonyms_keep_their_components_variants_reciprocal_links_and_private_sour
     let batch = read(XML, Transport::Xml).unwrap();
     assert_eq!(batch.units.len(), 2);
     let (first, second) = (&batch.units[0], &batch.units[1]);
-    assert!(first.key != second.key);
+    assert_ne!(first.key, second.key);
     assert_eq!(first.authorized.kind, SubjectKind::Person);
     assert!(!first.authorized.name_parts.is_empty());
     assert_eq!(first.variants[0].heading, "Variante de teste");

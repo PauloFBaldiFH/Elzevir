@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! The library's name, logo and accent color (docs/specs/interface/appearance.md, part
-//! e1).
+//! The library's name, logo, accent color, background and browser icon
+//! (docs/specs/interface/appearance.md, items 1 to 7 and 15 to 21).
 
 use serde::{Deserialize, Serialize};
 
+use crate::backdrop::{Background, BackgroundChoice, BackgroundImage, IconImage};
 use crate::content_images::{ImageBytes, ImageId};
 use crate::staff::StaffId;
 
@@ -233,6 +234,10 @@ pub struct Appearance {
     pub logo: Option<ImageId>,
     /// The accent of the OPAC.
     pub accent: Accent,
+    /// The background of the OPAC.
+    pub background: Background,
+    /// The browser icon, if set; without one the logo stands in for it.
+    pub icon: Option<ImageId>,
     /// The carousel of the OPAC home (docs/specs/opac/cover-carousel.md, item 14).
     pub carousel: crate::carousel::HomeCarousel,
     /// Its version, for an edit.
@@ -262,6 +267,35 @@ pub enum AppearanceCommand {
     },
     /// The logo taken away.
     RemoveLogo,
+    /// The background, with the version the person read (spec, item 21).
+    Background {
+        /// The drawing, or the library's image.
+        choice: BackgroundChoice,
+        /// The version the person edited.
+        row_version: i64,
+    },
+    /// An image kept and made the background.
+    SetBackgroundImage {
+        /// The image.
+        image: BackgroundImage,
+        /// Who sent it.
+        author: StaffId,
+        /// When.
+        at: jiff::Timestamp,
+    },
+    /// The background image taken away; the drawing chosen last comes back.
+    RemoveBackgroundImage,
+    /// An image kept and made the browser icon.
+    SetIcon {
+        /// The image.
+        image: IconImage,
+        /// Who sent it.
+        author: StaffId,
+        /// When.
+        at: jiff::Timestamp,
+    },
+    /// The browser icon taken away.
+    RemoveIcon,
     /// The home carousel, with the version the person read
     /// (docs/specs/opac/cover-carousel.md, item 15).
     Carousel {
@@ -283,8 +317,30 @@ impl AppearanceCommand {
             Self::Save { .. } => "appearance.save",
             Self::SetLogo { .. } => "appearance.logo",
             Self::RemoveLogo => "appearance.remove_logo",
+            Self::Background { .. } => "appearance.background",
+            Self::SetBackgroundImage { .. } => "appearance.background_image",
+            Self::RemoveBackgroundImage => "appearance.remove_background_image",
+            Self::SetIcon { .. } => "appearance.icon",
+            Self::RemoveIcon => "appearance.remove_icon",
             Self::Carousel { .. } => "appearance.carousel",
             Self::MigrateKohaName(_) => "appearance.migrate_koha",
+        }
+    }
+
+    /// The image the command carries, which the audit names without its bytes.
+    #[must_use]
+    pub const fn image(&self) -> Option<&ImageBytes> {
+        match self {
+            Self::SetLogo { image, .. } => Some(image.image()),
+            Self::SetBackgroundImage { image, .. } => Some(image.image()),
+            Self::SetIcon { image, .. } => Some(image.image()),
+            Self::Save { .. }
+            | Self::RemoveLogo
+            | Self::Background { .. }
+            | Self::RemoveBackgroundImage
+            | Self::RemoveIcon
+            | Self::Carousel { .. }
+            | Self::MigrateKohaName(_) => None,
         }
     }
 }
@@ -294,8 +350,8 @@ impl AppearanceCommand {
 pub enum AppearanceOutput {
     /// The appearance changed.
     Done,
-    /// The logo now shown.
-    Logo(ImageId),
+    /// The image sent, now the logo, the background or the icon.
+    Image(ImageId),
 }
 
 /// Why an appearance change was refused.
@@ -310,6 +366,9 @@ pub enum AppearanceRefusal {
         crate::content_images::MAX_IMAGES
     )]
     ImagesFull,
+    /// There is no background image to show (spec, edge case 16).
+    #[error("the institution keeps no background image")]
+    NoBackgroundImage,
     /// The carousel's source is not a published library list
     /// (docs/specs/opac/cover-carousel.md, item 14).
     #[error("list {} is not a published library list", .0.0)]

@@ -1094,6 +1094,8 @@ history-items = { $count ->
 history-batch-items = Items changed in a batch
 history-list-items = Items changed in a batch (list)
 history-items-deleted = Items deleted: { $items }
+history-restored = Restored from the bin
+history-item-restored = Item restored from the bin
 history-item-moved = Item moved to another record
 history-other = Other change
 edit-done-hint = Ctrl+Enter
@@ -1987,6 +1989,9 @@ choice-decrease-loan-high-holds-ignore-statuses-damaged = Damaged
 choice-decrease-loan-high-holds-ignore-statuses-itemlost = Lost
 choice-decrease-loan-high-holds-ignore-statuses-withdrawn = Withdrawn
 choice-decrease-loan-high-holds-ignore-statuses-notforloan = Not for loan
+choice-group-enrolment = Enrolment
+choice-membership-expiry-days-notice = How many days before an enrolment ends does its notice go to the patron? Zero sends no notice.
+choice-membership-expiry-days-notice-search = enrolment, membership, expiry, end, notice, days, renew, MembershipExpiryDaysNotice
 choice-no-limit = No limit
 choice-limit-of = Limit of
 choice-number = Number
@@ -2001,6 +2006,8 @@ choice-preview-fine-cap =
     Patrons whose overdue fines already reach the cap: { $now } now, { $after } with { $value }; their fines stop growing. Fines already charged do not change.
 choice-preview-not-renewing =
     Open loans whose renewal the overdues refuse: { $now } now, { $after } with "{ $value }". Counted at this moment; only the next renewals change.
+choice-preview-expiry-notice =
+    Enrolments that end on { $date }, the day the run would look at today: { $ending }. Patrons it would tell: { $told }. The others did not ask for this notice, and their category does not require it.
 choice-yes = Yes
 choice-no = No
 choice-unsaved = nothing saved (the file or Koha's default)
@@ -2122,6 +2129,7 @@ notices-text-advance = Notice before the due date
 notices-text-due = Notice on the due date
 notices-text-renewal = Automatic renewal notice
 notices-text-hold = Hold waiting notice
+notices-text-membership-expiry = Notice that an enrolment is about to end
 notices-text-checkout = Checkout notice
 notices-text-checkin = Return notice
 notices-text-suggestion-accepted = Purchase suggestion accepted
@@ -2199,7 +2207,7 @@ waiting-intro = Holds set aside on the shelf of their pickup branch. Tick holds 
 waiting-branch = Pickup at
 waiting-every-branch = Every branch
 waiting-show = Show
-waiting-counts = Last day today: { $today }. Waiting: { $waiting }. Past the pickup day: { $past }. In all: { $total }.
+waiting-counts = Last day today: { $today }. Waiting: { $waiting }. Past the pickup day: { $past }. Patron asked to cancel: { $asked }. In all: { $total }.
 waiting-range = Holds { $first } to { $last } of { $total }.
 waiting-empty = No hold is waiting for pickup.
 waiting-due-today = Last day today ({ $count })
@@ -2208,6 +2216,8 @@ waiting-waiting = Waiting ({ $count })
 waiting-waiting-hint = Still within the pickup period.
 waiting-past = Past the pickup day, to collect ({ $count })
 waiting-past-hint = The last day has passed. Take the Item off the hold shelf and read its barcode above, which cancels the hold; when waiting holds expire, the hourly run cancels it.
+waiting-asked = Patron asked to cancel, to collect ({ $count })
+waiting-asked-hint = Take the Item off the hold shelf and read its barcode above, or check it in: either cancels the hold and says where the Item goes.
 waiting-last-day = Last day
 waiting-patron = Patron
 waiting-hold-title = Title
@@ -2222,7 +2232,7 @@ waiting-to-pull = Holds to pull
 # Actions on the holds ticked on the list (docs/specs/circulation/holds.md, items 32 to 35).
 waiting-collect = Collect past holds by barcode
 waiting-collect-button = Collect
-waiting-collect-hint = Read each Item past its pickup day as you take it off the hold shelf: its hold is cancelled and the line says where the Item goes.
+waiting-collect-hint = Read each Item past its pickup day, or whose patron asked to cancel, as you take it off the hold shelf: its hold is cancelled and the line says where the Item goes.
 waiting-collect-next-here = { $barcode }: hold cancelled. Another hold waits for this Item at { $branch }. Next: keep it and check it in to set it aside.
 waiting-collect-next-away = { $barcode }: hold cancelled. Another hold asks for this Item at { $branch }. Next: keep it and check it in to send it there.
 waiting-collect-transfer = { $barcode }: hold cancelled. Next: send the Item to { $branch }, its home branch; the transfer is recorded.
@@ -3470,6 +3480,8 @@ trail-catalog-add-item = Item added
 trail-catalog-save-items = Changed in the Items grid
 trail-catalog-change-item-list = Changed in a list of barcodes
 trail-catalog-move-item = Moved to another record
+trail-catalog-delete-items = Item deleted
+trail-catalog-restore = Restored from the bin
 trail-acquisitions-receive-order-line = Received from an order
 trail-hold-about = Hold number { $number } of { $patron }
 trail-line-about = Account line number { $number } of { $patron }
@@ -3604,6 +3616,11 @@ trail-circulation-settings-retire-exception-reason = Desk exception reason retir
 trail-appearance-save = Appearance saved
 trail-appearance-logo = Logo replaced
 trail-appearance-remove-logo = Logo deleted
+trail-appearance-background = OPAC background chosen
+trail-appearance-background-image = OPAC background image replaced
+trail-appearance-remove-background-image = OPAC background image deleted
+trail-appearance-icon = Browser icon replaced
+trail-appearance-remove-icon = Browser icon deleted
 trail-appearance-carousel = Carousel changed
 trail-subscriptions-create = Subscription created
 trail-subscriptions-edit = Subscription changed
@@ -3666,6 +3683,7 @@ holds-pickup-label = Pick up at
 holds-place = Place hold
 hold-placed = Hold placed, place { $position } in the queue.
 hold-cancelled = Hold cancelled.
+checkin-hold-cancelled-on-request = The hold that waited for this Item was cancelled, as its patron had asked.
 checkin-hold-reserved = It fills a hold to pick up at { $branch }.
 checkin-hold-in-transit = It was sent for a hold to pick up at { $branch }.
 checkin-hold-waiting = It is already waiting here for its hold.
@@ -3675,6 +3693,7 @@ hold-set-aside-transit = Send it to { $branch } for the hold.
 hold-error-wrong-item = This item cannot fill this hold.
 hold-error-item-on-loan = This item was lent in the meantime, so the hold was not set aside and keeps its place in the queue. The next return of the item offers the hold again.
 holds-waiting = Waiting until { $date }
+holds-asked-to-cancel = the patron asked to cancel; check the Item in to end the hold
 holds-in-transit = In transit to the pickup branch
 hold-error-unknown-branch = No such pickup branch.
 hold-error-unknown-hold = This patron has no such hold.
@@ -3696,6 +3715,7 @@ hold-error-other-on-shelf = An item of this record is on the shelf, and the rule
 hold-error-item-choice-not-allowed = The rule “Item-level holds in the OPAC” here is “N”: the patron holds the next item available only. Hold the record, or change the rule under Administration, Circulation rules.
 hold-error-item-choice-required = The rule “Item-level holds in the OPAC” here is “F”: the patron must choose the item. Hold one item, or change the rule under Administration, Circulation rules.
 hold-error-set-aside = The item is set aside for the patron; only the desk can cancel it now.
+hold-error-not-set-aside = The hold is in the queue, not waiting for pickup, so it can be cancelled at once.
 
 ## Overdue notices by e-mail (docs/specs/circulation/notices.md)
 
@@ -3725,6 +3745,15 @@ notice-hold-body =
 
     { $library }
 notice-hold-item = - { $title } ({ $barcode })
+notice-expiry-subject = Your enrolment at { $library } is about to end
+notice-expiry-body =
+    Dear { $name },
+
+    Your enrolment at { $library } ends on { $date }.
+
+    Come to the library to renew it and keep borrowing.
+
+    { $library }
 notice-advance-subject = Items due soon at { $library }
 notice-advance-body =
     Dear { $name },
@@ -3794,6 +3823,7 @@ notice-renewal-owing = you owe more than the library allows.
 notice-renewal-on-hold = another patron has a hold on it.
 notice-mobile-overdue = { $library }: overdue items: { $items }.
 notice-mobile-hold = { $library }: your hold { $items } is waiting for you until { $date }.
+notice-mobile-expiry = { $library }: your enrolment ends on { $date }. Renew it to keep borrowing.
 notice-mobile-advance = { $library }: due soon: { $items }.
 notice-mobile-due = { $library }: due today: { $items }.
 notice-mobile-renewal = { $library }: automatic renewal: { $items }.
@@ -3889,6 +3919,7 @@ due-notices-checkout = E-mail at each checkout and renewal at the desk
 due-notices-checkin = E-mail at each return
 due-notices-suggestion = E-mail with the library's answer to each purchase suggestion
 due-notices-serial = E-mail when a new issue arrives of a periodical with an alert asked for
+due-notices-expiry = E-mail when the enrolment is about to end
 due-notices-mobile = Message to the phone
 auto-renew-patron = Renew this patron's loans automatically
 auto-renew-own = Renew my loans automatically
@@ -3927,6 +3958,10 @@ home-pending-overdue = { $count ->
 home-pending-holds = { $count ->
     [one] 1 hold on the shelf
    *[other] { $count } holds on the shelf
+}
+home-pending-cancellations = { $count ->
+    [one] 1 patron asked to cancel a waiting hold
+   *[other] { $count } waiting holds whose patrons asked to cancel
 }
 home-pending-notices = { $count ->
     [one] 1 notice to print
@@ -4082,6 +4117,10 @@ opac-hold-cancelled = Hold cancelled.
 opac-hold-suspended = Hold suspended. It keeps its place in the queue.
 opac-hold-resumed = Hold resumed.
 opac-hold-suspend-set-aside = This item is already set aside for you, so the hold cannot be suspended.
+opac-hold-ask-cancel = Ask to cancel
+opac-hold-asked = You asked to cancel this hold. It ends when the library takes the item off the hold shelf.
+opac-hold-cancel-asked = Request made. The hold ends when the library takes the item off the hold shelf.
+opac-hold-back-in-queue = This hold went back to the queue; you can cancel it now.
 opac-hold-set-aside = This item is already set aside for you; to cancel, please ask at the library desk.
 opac-hold-unavailable = This record cannot be held online.
 opac-hold-pickup = The item cannot be picked up at that library; choose another.
@@ -5695,6 +5734,7 @@ staff-permission-vendors = Vendors and their contacts
 staff-permission-contracts = Vendors' contracts
 staff-permission-labels_and_cards = Labels and patron cards: sheets, printers and designs
 staff-permission-delete_items = Delete Items, one at a time or from a list
+staff-permission-delete_records = Delete Instances, Works and Hubs, and restore what was deleted
 staff-permission-budgets = Budgets and closing the year
 staff-permission-funds = Funds one may use
 staff-permission-all_funds = Every fund, whoever it names
@@ -5747,7 +5787,8 @@ staff-permission-about-currencies = Opens Currencies: the exchange rates that ne
 staff-permission-about-vendors = Opens Vendors and Payment methods: adds, changes and deletes vendors and their contacts.
 staff-permission-about-contracts = On a vendor's page, adds, changes and deletes the contracts.
 staff-permission-about-labels_and_cards = Opens the sheets, printer adjustments, designs and images of labels and cards. Printing Item labels needs cataloging.
-staff-permission-about-delete_items = Deletes an Item in the catalog, or many in Item batches. Goes together with cataloging. Risk: deleted Items cannot be recovered.
+staff-permission-about-delete_items = Deletes an Item in the catalog, or many in Item batches. Goes together with cataloging. Deleted Items go to the bin, from which this permission also restores them.
+staff-permission-about-delete_records = Deletes a whole record from the catalog, with its Items, and restores from the bin what was deleted. Goes together with cataloging.
 staff-permission-about-budgets = Opens Budgets: adds, changes, locks and deletes them, and closes the year.
 staff-permission-about-funds = On a budget's page, adds, changes and deletes the funds that name this person or nobody.
 staff-permission-about-all_funds = On a budget's page, uses and changes every fund, also those that name someone else.
@@ -5844,6 +5885,7 @@ guarantee-rule-required = Required
 guarantee-may-guarantee = May be guarantors
 guarantee-limit-guarantees = Guarantees' debt limit
 guarantee-limit-family = Family debt limit
+patron-category-expiry-notice = Always tell these patrons that their enrolment is about to end
 guarantor-view-title = What the guarantors see
 guarantor-view-staff-hint = The guarantors who are patrons see these on their own OPAC account.
 guarantor-view-checkouts = Current loans
@@ -6222,7 +6264,7 @@ catalog-settings-error-format = Choose one of the formats.
 ## The library's appearance (docs/specs/interface/appearance.md).
 tool-appearance = Appearance
 appearance-title = Appearance
-appearance-intro = The library's name, logo and color, as patrons see them on the OPAC.
+appearance-intro = The library's name, logo, color and background, as patrons see them on the OPAC.
 appearance-preview = How the OPAC bar looks
 appearance-sample-link = A link
 appearance-name = Library name
@@ -6244,7 +6286,7 @@ appearance-logo = Logo
 appearance-logo-current = Current logo
 appearance-logo-none = No logo yet: the bars show the name.
 appearance-logo-send = Send logo
-appearance-logo-hint = PNG, JPEG, GIF or WebP up to 1 MiB, shown at most 40 pixels high. It is also the browser tab's icon.
+appearance-logo-hint = PNG, JPEG, GIF or WebP up to 1 MiB, shown at most 40 pixels high. Without an icon of its own, the browser tab shows it too.
 appearance-logo-remove = Delete logo
 appearance-logo-saved = Logo saved.
 appearance-logo-removed = Logo deleted.
@@ -6255,6 +6297,48 @@ appearance-error-stale = Someone changed the appearance meanwhile. Review it and
 appearance-error-logo-big = The logo is larger than 1 MiB.
 appearance-error-logo-kind = The logo must be a PNG, JPEG, GIF or WebP image.
 appearance-error-images-full = The library already keeps 10,000 images.
+appearance-icon = Browser icon
+appearance-icon-current = Current browser icon
+appearance-icon-none = No icon yet: the browser tab shows Elzevir's.
+appearance-icon-logo = No icon yet: the browser tab shows the logo.
+appearance-icon-send = Send icon
+appearance-icon-hint = The small picture in the browser tab, on the OPAC and the staff pages. PNG, JPEG, GIF or WebP up to 5 MiB; a square drawing with few details reads best. It is made smaller by itself.
+appearance-icon-remove = Delete icon
+appearance-icon-saved = Browser icon saved.
+appearance-icon-removed = Browser icon deleted.
+appearance-background = OPAC background
+appearance-background-intro = The drawings take the OPAC color. The text of the pages stays on a plain sheet, so it reads well over any of them.
+appearance-background-dots = Dots
+appearance-background-plain = Plain
+appearance-background-waves = Waves
+appearance-background-shelf = Bookshelf
+appearance-background-reading = Reading
+appearance-background-letters = Letters
+appearance-background-leaves = Leaves
+appearance-background-stars = Constellations
+appearance-background-hills = Mountains
+appearance-background-tiles = Tiles
+appearance-background-contours = Contour lines
+appearance-background-aurora = Aurora
+appearance-background-confetti = Confetti
+appearance-background-image = Your image
+appearance-background-save = Save background
+appearance-background-saved = Background saved.
+appearance-background-own = Your own background
+appearance-background-send = Send background
+appearance-background-hint = A PNG, JPEG, GIF or WebP picture up to 12 MiB, with at least 600 pixels on its shorter side. A photo from a phone works: it is made smaller by itself, and the place where it was taken is not published.
+appearance-background-remove = Delete background image
+appearance-background-image-saved = Background image saved and in use.
+appearance-background-image-removed = Background image deleted. The drawing chosen before is in use.
+appearance-error-background = Choose a background from the list.
+appearance-error-background-none = The library keeps no background image. Send one or choose a drawing.
+appearance-error-background-big = The background is larger than 12 MiB. Send a smaller picture.
+appearance-error-background-small = The background has { $width } × { $height } pixels, and the shorter side needs at least 600. Send a larger picture.
+appearance-error-icon-big = The icon is larger than 5 MiB. Send a smaller picture.
+appearance-error-icon-small = The icon has { $width } × { $height } pixels, and the longer side needs at least 16. Send a larger picture.
+appearance-error-picture-kind = The file must be a PNG, JPEG, GIF or WebP image.
+appearance-error-picture-damaged = The image is damaged and cannot be read. Save it again or send another.
+appearance-error-picture-pixels = The image has { $width } × { $height } pixels. The most is 10,000 on a side and 40 million in all. Send a smaller picture.
 appearance-carousel = Home carousel
 appearance-carousel-intro = Covers of new titles or of a published list on the OPAC home. Only titles shown on the OPAC, with a cover from a source and a copy that is not lost or withdrawn, appear.
 appearance-carousel-model = Model
@@ -6273,6 +6357,13 @@ appearance-carousel-titles = { $count ->
     [one] The carousel shows 1 title now.
    *[other] The carousel shows { $count } titles now.
 }
+appearance-carousel-covers = Covers in the catalog now: Open Library { $open_library }, Google Books { $google }, Amazon { $amazon }, Internet Archive { $internet_archive }, sent by the library { $local }. Without a cover: { $without }.
+appearance-carousel-covers-off = Turned off in elzevir.toml, so the server does not ask: { $sources }.
+appearance-carousel-covers-hidden = { $count ->
+    [one] 1 of the covers counted comes from a source that is off and does not show to patrons.
+   *[other] { $count } of the covers counted come from a source that is off and do not show to patrons.
+}
+appearance-carousel-covers-search = The server looks for the missing ones every hour while it is on.
 appearance-carousel-too-few = With fewer than 4 titles, the home shows the text strip of new titles in place of the carousel.
 appearance-carousel-list-gone = The chosen list is no longer published, so the carousel shows new titles.
 appearance-carousel-error-list = Choose a published library list or the new titles.
@@ -6302,6 +6393,10 @@ covers-hint = PNG, JPEG, GIF or WebP, up to 5 MB and 10,000 pixels on a side. Th
 covers-add-first = Add as the main cover
 covers-add = Add cover
 covers-full = This record has 10 covers, the most it can have. Delete one to add another.
+covers-name-open-library = Open Library
+covers-name-google = Google Books
+covers-name-amazon = Amazon
+covers-name-internet-archive = Internet Archive
 covers-source-local = Sent by the library
 covers-source-open-library = Open Library, cover { $number }
 covers-source-internet-archive = Internet Archive, item { $identifier }

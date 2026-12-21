@@ -32,7 +32,7 @@
    | `effect` | `decides`, `annotation`, `{"stored_without_effect": item}` or `{"hidden": item}`, where `item` is the roadmap card that gives the value an effect or brings its module. |
    | `moment` | When a saved value applies. Today only `next_operations`: the next operations, while what was recorded does not change. |
    | `group`, `question`, `search_words` | Fluent IDs of the screen's group, the question the choice answers and the words of the task search, in both languages. |
-   | `permission` | The staff permission that changes it: `circulation_policy` or `money_policy` ([staff profiles](staff-profiles.md), item 43c). |
+   | `permission` | The staff permission that changes it: `circulation_policy` or `money_policy` ([staff profiles](staff-profiles.md), item 43d). |
    | `sensitivity` | `ordinary`, `money` or `patron_block`; the last two require a reason and an impact preview when the value changes. |
    | `consumers` | The channels whose operations it decides: `desk`, `opac`, `api`, `sip2`, `periodic_run`. |
 
@@ -348,6 +348,14 @@
     of its words. Migration 231 adds the five columns. These choices have no
     impact preview: which loans a change shortens depends on the holds at
     each future checkout.
+
+27. **The group "Enrolment"** (evolution roadmap item `W2-24`, PR 1;
+    [the notice that an enrolment is about to end](../circulation/expiry-notices.md),
+    items 1 and 8). Its choice, `membership_expiry_days_notice`, comes from
+    `MembershipExpiryDaysNotice`: a whole number of days, zero for no
+    notice. Its impact preview counts the patrons whose enrolment ends that
+    many days from today, and how many of them the run would tell; a preview
+    is asked with the moment the screen was opened, never the store's clock.
 
 ## 2. Koha origins
 

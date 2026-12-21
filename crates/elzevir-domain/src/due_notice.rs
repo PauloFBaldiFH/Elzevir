@@ -95,7 +95,7 @@ impl DueNotice {
 /// A patron's or a category's message preferences; `None` is no message.
 ///
 /// Koha: `borrower_message_preferences` for `Advance_Notice`, `Item_Due`, `Auto_Renewals`,
-/// `Hold_Filled`, `Item_Checkout` and `Item_Check_in`; Koha has no preference for the
+/// `Hold_Filled`, `Item_Checkout`, `Item_Check_in` and `Patron_Expiry`; Koha has no preference for the
 /// suggestion letters, which it sends by e-mail to every reader (`ModSuggestion`), nor for
 /// the new-issue alert, which it sends by e-mail to every requester (`SendAlerts`).
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -125,6 +125,10 @@ pub struct DueNotices {
     /// (docs/specs/serials/history-and-alerts.md, item 28); never a digest.
     #[serde(default)]
     pub serial: Option<DueNotice>,
+    /// The enrolment is about to end (Koha: `Patron_Expiry`;
+    /// docs/specs/circulation/expiry-notices.md, item 2); never a digest.
+    #[serde(default)]
+    pub expiry: Option<DueNotice>,
 }
 
 /// Why preferences are refused.
@@ -133,8 +137,9 @@ pub enum DueNoticesError {
     /// Days before the due date outside 1 to [`MAX_DAYS_BEFORE`].
     #[error("the days before the due date are 1 to 30")]
     Days,
-    /// A digest of the checkout, check-in, suggestion or serial message, which have none.
-    #[error("the checkout, check-in, suggestion and serial messages have no digest")]
+    /// A digest of the checkout, check-in, suggestion, serial or enrolment message, which
+    /// have none.
+    #[error("the checkout, check-in, suggestion, serial and enrolment messages have no digest")]
     Digest,
 }
 
@@ -156,6 +161,7 @@ pub fn checked(mut notices: DueNotices) -> Result<DueNotices, DueNoticesError> {
         notices.checkin,
         notices.suggestion,
         notices.serial,
+        notices.expiry,
     ]
     .iter()
     .flatten()
@@ -172,6 +178,7 @@ pub fn checked(mut notices: DueNotices) -> Result<DueNotices, DueNoticesError> {
         &mut notices.checkin,
         &mut notices.suggestion,
         &mut notices.serial,
+        &mut notices.expiry,
     ] {
         *notice = notice.filter(|notice| notice.by.any());
     }
