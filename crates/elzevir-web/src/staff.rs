@@ -145,7 +145,8 @@ pub(crate) async fn log_in(
     let refusal = match checked {
         Ok((Ok(identity), _)) => {
             guard.signed_in(&form.login, origin, Instant::now());
-            return start_session(&state, identity);
+            let branch = crate::active_branch::starting(&state, identity.id).await;
+            return start_session(&state, identity, branch);
         }
         Ok((Err(LoginRefused::InvalidCredentials), staff)) => {
             let refusal = SignInRefused {
@@ -258,8 +259,12 @@ pub(crate) async fn log_out(
     }
 }
 
-fn start_session(state: &AppState, identity: elzevir_app::staff::StaffIdentity) -> Response {
-    let Ok(id) = state.inner.sessions.start(identity) else {
+fn start_session(
+    state: &AppState,
+    identity: elzevir_app::staff::StaffIdentity,
+    branch: Option<i64>,
+) -> Response {
+    let Ok(id) = state.inner.sessions.start_at(identity, branch) else {
         return (StatusCode::INTERNAL_SERVER_ERROR, "internal error").into_response();
     };
     let mut response = Redirect::to("/equipe").into_response();

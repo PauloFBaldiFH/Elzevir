@@ -414,6 +414,7 @@ mod tests {
                 permissions: permissions.iter().copied().collect::<BTreeSet<_>>(),
             },
             csrf: String::new(),
+            branch: None,
         }
     }
 

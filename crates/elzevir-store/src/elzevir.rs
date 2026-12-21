@@ -207,6 +207,9 @@ fn dispatch(
         WriteCommand::Staff(StaffCommand::SignInRefused(_)) => {
             Ok(WriteOutput::SignInRefusalRecorded)
         }
+        WriteCommand::Staff(StaffCommand::ActiveBranch(change)) => {
+            active_branch(tx, change.to)
+        }
         WriteCommand::Catalog(command) => crate::catalog::apply(tx, command),
         WriteCommand::Patrons(command) => crate::patrons::apply(tx, command),
         WriteCommand::Circulation(command) => crate::circulation_rules::apply(tx, command),
@@ -277,6 +280,24 @@ fn set_report_branch(
     db.execute(sql, params![staff, branch])
         .map_err(StoreError::from)?;
     Ok(WriteOutput::ReportBranchUpdated)
+}
+
+/// A change of a session's active branch: the audit row is the whole effect, once the
+/// branch is known to exist (docs/specs/operations/staff-profiles.md, item 53).
+fn active_branch(tx: &WriteTx<'_>, branch: i64) -> Result<WriteOutput, CommandFailed<WriteRefusal>> {
+    let known: bool = tx
+        .connection()
+        .query_row(
+            "SELECT EXISTS(SELECT 1 FROM branches WHERE id = ?1)",
+            [branch],
+            |row| row.get(0),
+        )
+        .map_err(StoreError::from)?;
+    if known {
+        Ok(WriteOutput::ActiveBranchRecorded)
+    } else {
+        Err(CommandFailed::Rejected(WriteRefusal::UnknownActiveBranch(branch)))
+    }
 }
 
 fn create_staff(
@@ -370,6 +391,48 @@ impl StaffDirectory for ElzevirStore {
                 })
             })
             .transpose()
+    }
+}
+
+impl elzevir_app::staff::ActiveBranches for ElzevirStore {
+    fn changed(
+        &self,
+        change: elzevir_app::staff::ActiveBranchChanged,
+    ) -> Result<(), elzevir_app::staff::ActiveBranchError> {
+        use elzevir_app::staff::ActiveBranchError;
+        // The account sends its own change, so the audit log names it as the actor.
+        let pending = self
+            .submit_as(
+                change.staff.0,
+                WriteCommand::Staff(StaffCommand::ActiveBranch(change)),
+            )
+            .map_err(|error| StaffDirectoryError(error.to_string()))?;
+        match pending.wait() {
+            Ok(_recorded) => Ok(()),
+            Err(CommandFailed::Rejected(WriteRefusal::UnknownActiveBranch(branch))) => {
+                Err(ActiveBranchError::UnknownBranch(branch))
+            }
+            Err(failure) => Err(StaffDirectoryError(failure.to_string()).into()),
+        }
+    }
+
+    fn last(&self, staff: StaffId) -> Result<Option<i64>, StaffDirectoryError> {
+        self.readers()
+            .read(|connection| {
+                // `audit_by_actor` keeps this to the account's own rows, newest first.
+                connection
+                    .query_row(
+                        "SELECT json_extract(command, '$.Staff.ActiveBranch.to')
+                         FROM audit_log
+                         WHERE actor = ?1 AND kind = 'staff.active_branch'
+                         ORDER BY seq DESC LIMIT 1",
+                        [staff.0],
+                        |row| row.get::<_, Option<i64>>(0),
+                    )
+                    .optional()
+                    .map(Option::flatten)
+            })
+            .map_err(|error| StaffDirectoryError(error.to_string()))
     }
 }
 

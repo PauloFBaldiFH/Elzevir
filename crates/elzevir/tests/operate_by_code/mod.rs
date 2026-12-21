@@ -4,6 +4,8 @@
 //! The readings themselves, with a simulated barcode reader, are in
 //! `e2e/operate-by-code.mjs`.
 
+mod active_branch;
+
 use super::{assert_status, csrf, library, request, selected_desk, sign_in, start, stock};
 
 /// The desk's field is empty and has the focus, and no button has it: a reader's Enter

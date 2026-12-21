@@ -297,6 +297,16 @@ const PAST: &[(&str, E, Found)] = &[
         E::StaffAccount,
         Id("$.Staff.SignInRefused.staff"),
     ),
+    (
+        "staff.active_branch",
+        E::StaffAccount,
+        Id("$.Staff.ActiveBranch.staff"),
+    ),
+    (
+        "staff.active_branch",
+        E::Branch,
+        Id("$.Staff.ActiveBranch.to"),
+    ),
     ("appearance.save", E::Settings, Fixed(APPEARANCE)),
     ("appearance.logo", E::Settings, Fixed(APPEARANCE)),
     ("appearance.remove_logo", E::Settings, Fixed(APPEARANCE)),

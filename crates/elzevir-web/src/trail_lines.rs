@@ -179,6 +179,10 @@ impl<'a> Words<'a> {
                 branch,
                 grant,
             } => (self.reports(&login, branch, grant), Vec::new()),
+            What::ActiveBranch { branch } => (
+                self.t.get_with("trail-staff-active-branch", "branch", &self.branch(branch)),
+                Vec::new(),
+            ),
             What::Chose {
                 choices, reason, ..
             } => {
@@ -206,12 +210,17 @@ impl<'a> Words<'a> {
     }
 
     /// An account given or denied a branch's circulation reports.
+    /// A branch by its name, or by its number once it is gone.
+    fn branch(&self, branch: i64) -> String {
+        self.branches.get(&branch).cloned().unwrap_or_else(|| {
+            self.t
+                .get_with("trail-branch-number", "number", &branch.to_string())
+        })
+    }
+
     fn reports(&self, login: &str, branch: i64, grant: bool) -> String {
         let t = self.t;
-        let branch =
-            self.branches.get(&branch).cloned().unwrap_or_else(|| {
-                t.get_with("trail-branch-number", "number", &branch.to_string())
-            });
+        let branch = self.branch(branch);
         t.get_texts(
             if grant {
                 "trail-staff-report-branch-granted"

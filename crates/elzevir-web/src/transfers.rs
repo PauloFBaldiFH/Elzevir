@@ -118,6 +118,10 @@ async fn page(
     desk: Option<BranchId>,
     view: View,
 ) -> Response {
+    let desk = match desk {
+        Some(desk) => Some(desk),
+        None => crate::active_branch::active(state, session).await,
+    };
     let desks = match desks(state, desk).await {
         Ok(desks) => desks,
         Err(response) => return response,

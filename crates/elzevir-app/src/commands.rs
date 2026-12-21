@@ -208,6 +208,9 @@ pub enum StaffCommand {
     /// Records a refused sign-in; it changes nothing else
     /// (docs/specs/operations/staff-profiles.md, item 25).
     SignInRefused(crate::staff::SignInRefused),
+    /// Records a change of a session's active branch; it changes nothing else
+    /// (docs/specs/operations/staff-profiles.md, item 52).
+    ActiveBranch(crate::staff::ActiveBranchChanged),
 }
 
 #[derive(Serialize)]
@@ -360,6 +363,8 @@ pub enum WriteOutput {
     ReportBranchUpdated,
     /// A refused staff sign-in is in the audit log.
     SignInRefusalRecorded,
+    /// A change of a session's active branch is in the audit log.
+    ActiveBranchRecorded,
     /// The switch report is in the audit log.
     KohaSwitchReportRecorded,
     /// The removal of a previous copy is in the audit log.
@@ -470,6 +475,9 @@ pub enum WriteRefusal {
     /// Assignment requires an existing operator and branch.
     #[error("unknown staff login or branch")]
     UnknownReportAssignment,
+    /// A session's active branch must be a branch that exists.
+    #[error("unknown branch {0}")]
+    UnknownActiveBranch(i64),
     /// The staff account that sent the command lacks the permission it needs
     /// (docs/specs/operations/staff-profiles.md, item 11).
     #[error("this staff account lacks the `{}` permission", .0.as_str())]
@@ -633,6 +641,7 @@ const fn staff_kind(command: &StaffCommand) -> &'static str {
         StaffCommand::Create { .. } => "staff.create",
         StaffCommand::MigrateKoha(_) => "staff.migrate_koha",
         StaffCommand::SignInRefused(_) => "staff.sign_in_refused",
+        StaffCommand::ActiveBranch(_) => "staff.active_branch",
         StaffCommand::Profile(command) => command.kind(),
     }
 }
@@ -1049,6 +1058,9 @@ impl WriteCommand {
             // Koha: the `suggestions` module; a reader's own suggestion on the OPAC comes
             // with no staff account and passes (suggestions.md, item 23).
             Self::PurchaseSuggestions(_) => Permission::PurchaseSuggestions,
+            // Koha: any staff member changes the library of their own session
+            // (`changelibrary`); the account sends it for itself.
+            Self::Staff(StaffCommand::ActiveBranch(_)) => Permission::StaffInterface,
             // Koha: `permissions` and `staffaccess`.
             Self::Staff(_) => Permission::StaffAccounts,
             // Koha: `manage_circ_rules`, `edit_calendar` and the notices for circulation (the

@@ -23,6 +23,14 @@
       <a class="icon-btn" href="/" aria-label="{{ t.get("nav-to-opac") }}" title="{{ t.get("nav-to-opac") }}">{% call icon("nav-opac") %}{% endcall %}</a>
       <button type="button" class="icon-btn" data-theme-toggle hidden aria-label="{{ t.get("bar-theme") }}" title="{{ t.get("bar-theme") }}">{% call icon("bar-theme") %}{% endcall %}</button>
       <span class="top-divider" aria-hidden="true"></span>
+      {% if let Some(branch) = self.active_branch() %}{% if self.changes_branch() %}<details class="menu branch-menu">
+        <summary class="branch-chip" title="{{ t.get("active-branch-change") }}">{% call icon("page-place") %}{% endcall %}<span class="visually-hidden">{{ t.get("active-branch") }}: </span><span class="branch-name">{{ branch.name }}</span>{% call icon("bar-chevron") %}{% endcall %}</summary>
+        <form class="dropdown dropdown-end branch-choices" action="/equipe/unidade" method="post">
+          <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="volta" value="{{ back }}">
+          <p class="dropdown-note">{{ t.get("active-branch-choose") }}</p>
+          {% for option in branches %}<button type="submit" name="branch" value="{{ option.id }}"{% if option.selected %} aria-current="true"{% endif %}>{{ option.name }}</button>{% endfor %}
+        </form>
+      </details>{% else %}<span class="branch-chip" title="{{ t.get("active-branch") }}">{% call icon("page-place") %}{% endcall %}<span class="visually-hidden">{{ t.get("active-branch") }}: </span><span class="branch-name">{{ branch.name }}</span></span>{% endif %}{% endif %}
       <details class="menu">
         <summary class="user-chip" aria-label="{{ t.get("bar-user-menu") }}"><span class="avatar" aria-hidden="true">{{ self.initials() }}</span><span class="user-name">{{ login }}</span></summary>
         <div class="dropdown dropdown-end">
