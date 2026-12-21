@@ -1060,6 +1060,7 @@ const MIGRATIONS: &[&str] = &[
     // `circulation_settings::add_debt_columns` when missing, so that tests can run the
     // step again.
     "SELECT 1;",
+    include_str!("desk_exceptions.sql"),
 ];
 
 /// The migration that creates `match_keys`.

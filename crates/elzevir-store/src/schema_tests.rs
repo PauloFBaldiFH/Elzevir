@@ -1143,6 +1143,53 @@ fn migration_210_makes_basket_groups_gives_their_permission_and_runs_again() {
     assert!(empty_name.is_err());
 }
 
+/// Migration 225 gives the desk exception to whoever has circulation, and its register
+/// keeps a retired name apart from the offered ones (desk-exceptions.md, items 2 and 5).
+#[test]
+fn migration_225_gives_the_desk_exception_to_circulation_and_runs_again() {
+    let mut connection = Connection::open_in_memory().unwrap();
+    migrate_range(&mut connection, 0, 60, true).unwrap();
+    migrate_range(&mut connection, 60, 224, false).unwrap();
+    connection
+        .execute_batch(
+            "INSERT INTO staff_accounts (id, login, password_hash) VALUES
+                 (1, 'balcao', ''), (2, 'catalogo', '');
+             INSERT INTO staff_permissions (staff_id, permission) VALUES
+                 (1, 'circulation'), (2, 'cataloguing');
+             INSERT INTO staff_profiles (id, name) VALUES (1, 'Balcão'), (2, 'Catálogo');
+             INSERT INTO staff_profile_permissions (profile_id, permission) VALUES
+                 (1, 'circulation'), (2, 'cataloguing');",
+        )
+        .unwrap();
+    let holders = |connection: &Connection, sql: &str| -> Vec<i64> {
+        let mut statement = connection.prepare(sql).unwrap();
+        statement
+            .query_map([], |row| row.get(0))
+            .unwrap()
+            .map(Result::unwrap)
+            .collect()
+    };
+    let accounts = "SELECT staff_id FROM staff_permissions
+                    WHERE permission = 'desk_exception' ORDER BY 1";
+    let profiles = "SELECT profile_id FROM staff_profile_permissions
+                    WHERE permission = 'desk_exception' ORDER BY 1";
+    for _ in 0..2 {
+        migrate_range(&mut connection, 224, 225, false).unwrap();
+        assert_eq!(holders(&connection, accounts), [1]);
+        assert_eq!(holders(&connection, profiles), [1]);
+    }
+    let insert = |name: &str, retired: i64| {
+        connection.execute(
+            "INSERT INTO desk_exception_reasons (name, retired) VALUES (?1, ?2)",
+            rusqlite::params![name, retired],
+        )
+    };
+    assert_eq!(insert("Prazo de curso", 1).unwrap(), 1);
+    assert_eq!(insert("PRAZO DE CURSO", 0).unwrap(), 1);
+    assert!(insert("prazo de curso", 0).is_err());
+    assert!(insert("", 0).is_err());
+}
+
 #[test]
 fn migration_190_gives_the_order_permissions_to_administration_holders_and_runs_again() {
     let mut connection = Connection::open_in_memory().unwrap();

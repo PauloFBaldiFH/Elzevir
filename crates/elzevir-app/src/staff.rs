@@ -41,6 +41,12 @@ pub enum Permission {
     ///
     /// Koha: the `circulate` permission.
     Circulation,
+    /// May go past a situation that the block matrix sends to an exception, with a reason
+    /// (docs/specs/circulation/desk-exceptions.md, item 1).
+    ///
+    /// Koha: the `circulate.force_checkout` and `circulate.override_renewals` permissions,
+    /// and `circulate` for the preferences the matrix gathers.
+    DeskException,
     /// May enrol and edit patrons and their categories.
     ///
     /// Koha: the `borrowers` permission.
@@ -205,7 +211,7 @@ pub enum Permission {
 
 impl Permission {
     /// Every permission, in the order the staff interface lists them.
-    pub const ALL: [Self; 40] = [
+    pub const ALL: [Self; 41] = [
         Self::StaffInterface,
         Self::Administration,
         Self::StaffAccounts,
@@ -231,6 +237,7 @@ impl Permission {
         Self::LabelsAndCards,
         Self::DeleteItems,
         Self::Circulation,
+        Self::DeskException,
         Self::Holds,
         Self::Fines,
         Self::Patrons,
@@ -256,6 +263,7 @@ impl Permission {
             Self::Administration => "administration",
             Self::Cataloguing => "cataloguing",
             Self::Circulation => "circulation",
+            Self::DeskException => "desk_exception",
             Self::Patrons => "patrons",
             Self::ReportStudio => "report_studio",
             Self::ReportSql => "report_sql",
@@ -303,6 +311,7 @@ impl Permission {
             "administration" => Some(Self::Administration),
             "cataloguing" => Some(Self::Cataloguing),
             "circulation" => Some(Self::Circulation),
+            "desk_exception" => Some(Self::DeskException),
             "patrons" => Some(Self::Patrons),
             "report_studio" => Some(Self::ReportStudio),
             "report_sql" => Some(Self::ReportSql),
@@ -356,7 +365,7 @@ impl Permission {
     #[must_use]
     pub const fn split_out(self) -> &'static [Self] {
         match self {
-            Self::Circulation => &[Self::Holds, Self::Fines],
+            Self::Circulation => &[Self::Holds, Self::Fines, Self::DeskException],
             Self::Cataloguing => &[Self::PublicLists, Self::LabelsAndCards, Self::DeleteItems],
             Self::Administration => &[
                 Self::StaffAccounts,

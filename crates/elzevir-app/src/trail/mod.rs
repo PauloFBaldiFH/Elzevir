@@ -385,12 +385,26 @@ pub fn describe(entry: &TrailEntry, earlier: Option<&TrailEntry>) -> What {
             branch: *branch,
             grant: *grant,
         },
-        WriteCommand::CirculationSettings(change) => What::Chose {
-            kind: entry.kind.clone(),
+        WriteCommand::CirculationSettings(change) => settings(&entry.kind, change),
+        _ => done(None),
+    }
+}
+
+/// The line of a change of the circulation choices: the choices and values it saved, or
+/// the exception reason it added, renamed or retired.
+fn settings(kind: &str, change: &crate::circulation_settings::CirculationSettingsCommand) -> What {
+    match change {
+        crate::circulation_settings::CirculationSettingsCommand::ExceptionReason(reason) => {
+            What::Named {
+                kind: kind.to_owned(),
+                name: reason.name().trim().to_owned(),
+            }
+        }
+        _ => What::Chose {
+            kind: kind.to_owned(),
             choices: chosen(change),
             reason: change.reason().map(str::to_owned),
         },
-        _ => done(None),
     }
 }
 
@@ -416,6 +430,7 @@ fn chosen(
             .iter()
             .map(|(Choice(key), value)| (*key, Some(*value)))
             .collect(),
+        C::ExceptionReason(_) => Vec::new(),
     }
 }
 

@@ -66,3 +66,20 @@ pub struct ChoiceShown {
     /// The value the undo button posts, `action:value`.
     pub undo: Option<String>,
 }
+
+/// `GET /equipe/admin/escolhas/motivos`: the reasons the desk offers for an exception
+/// (docs/specs/circulation/desk-exceptions.md, items 4 to 7).
+#[derive(Template)]
+#[template(path = "staff_exception_reasons.html")]
+pub struct StaffExceptionReasons<'a> {
+    /// Interface texts.
+    pub t: &'a I18n,
+    /// Anti-forgery token of the session.
+    pub csrf: &'a str,
+    /// What the last change did, or why it was refused.
+    pub notices: Vec<crate::Notice>,
+    /// Each reason the desk offers, by id and name.
+    pub reasons: Vec<(i64, String)>,
+    /// How many reasons, as the table's caption says it.
+    pub total: String,
+}

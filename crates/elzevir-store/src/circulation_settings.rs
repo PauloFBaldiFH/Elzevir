@@ -141,6 +141,11 @@ pub(crate) fn apply(
                 write(connection, *choice, Some(*value), None)?;
             }
         }
+        CirculationSettingsCommand::ExceptionReason(change) => {
+            crate::desk_exceptions::change(connection, change)?
+                .map_err(CirculationSettingsRefusal::ExceptionReason)
+                .map_err(refused)?;
+        }
     }
     Ok(WriteOutput::CirculationSettings)
 }
@@ -308,6 +313,14 @@ impl CirculationSettingsStore for ElzevirStore {
             // A value of another type: `check` refuses it before any write.
             (_, _) => Ok(None),
         }
+    }
+
+    fn exception_reasons(
+        &self,
+    ) -> Result<Vec<elzevir_app::desk_exceptions::ExceptionReason>, CirculationSettingsError> {
+        self.readers()
+            .read(crate::desk_exceptions::all)
+            .map_err(|e| unavailable(&e))
     }
 
     fn changes(&self) -> Result<Vec<LoggedChange>, CirculationSettingsError> {

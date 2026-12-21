@@ -526,3 +526,105 @@ fn the_checkout_and_renewal_limits_show_and_keep_a_limit_of_zero() {
     );
     drop(server);
 }
+
+const REASONS: &str = "/equipe/admin/escolhas/motivos";
+
+/// The register of desk exception reasons: reached from the choices page, adds, refuses a
+/// name in use with its next step, retires, keeps its changes in the choices' History, and
+/// refuses staff without administration (docs/specs/circulation/desk-exceptions.md, items
+/// 4 to 7).
+#[test]
+fn the_exception_reasons_page_keeps_the_register_and_its_history() {
+    let data = tempfile::tempdir().unwrap();
+    library(data.path());
+    let (server, address) = start(data.path());
+    let admin = sign_in(address, "admin");
+    let get = |path: &str| request(address, "GET", path, &admin, "");
+    assert!(get(PAGE).contains(&format!("href=\"{REASONS}\"")));
+    let empty = get(REASONS);
+    assert_status(&empty, 200);
+    assert_says(
+        &empty,
+        &[
+            "Reasons for a desk exception",
+            "The library keeps no reasons yet",
+            "href=\"/equipe/admin/escolhas\"",
+            "href=\"/equipe/admin/escolhas/historico\"",
+        ],
+    );
+    let token = csrf(&empty);
+    let added = post(
+        address,
+        &admin,
+        REASONS,
+        &[("csrf", &token), ("name", " Course reading ")],
+    );
+    assert_status(&added, 200);
+    assert_says(
+        &added,
+        &[
+            "Reason &#34;Course reading&#34; saved.",
+            "1 reason offered at the desk",
+            "value=\"Course reading\"",
+        ],
+    );
+    let in_use = post(
+        address,
+        &admin,
+        REASONS,
+        &[("csrf", &token), ("name", "COURSE reading")],
+    );
+    assert_status(&in_use, 422);
+    assert_says(
+        &in_use,
+        &["&#34;COURSE reading&#34; is already a reason the desk offers"],
+    );
+    let retired = post(
+        address,
+        &admin,
+        REASONS,
+        &[
+            ("csrf", &token),
+            ("id", "1"),
+            ("name", "Course reading"),
+            ("retire", "1"),
+        ],
+    );
+    assert_status(&retired, 200);
+    assert_says(
+        &retired,
+        &[
+            "Reason &#34;Course reading&#34; retired",
+            "The library keeps no reasons yet",
+        ],
+    );
+    let history = get("/equipe/admin/escolhas/historico");
+    assert_says(
+        &history,
+        &[
+            "Desk exception reason added: Course reading",
+            "Desk exception reason retired: Course reading",
+        ],
+    );
+    assert_status(
+        &post(
+            address,
+            &admin,
+            REASONS,
+            &[("csrf", "forged"), ("name", "Other")],
+        ),
+        403,
+    );
+
+    let editor = sign_in(address, "editor");
+    let refused = request(
+        address,
+        "GET",
+        REASONS,
+        &format!("{editor}Accept: text/html\r\n"),
+        "",
+    );
+    assert_status(&refused, 403);
+    assert!(refused.contains("“Administration”"), "{refused}");
+    drop(server);
+}

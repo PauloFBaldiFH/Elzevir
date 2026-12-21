@@ -17,6 +17,7 @@ use super::*;
 
 mod debt;
 mod debt_limits;
+mod exception_reasons;
 
 const RETURN_BEFORE_EXPIRY: Choice = Choice(ChoiceKey::ReturnBeforeExpiry);
 
