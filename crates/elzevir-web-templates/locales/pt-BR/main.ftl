@@ -144,6 +144,18 @@ hub-pending-notices-to-print = { $count ->
     [one] 1 aviso para imprimir
    *[other] { $count } avisos para imprimir
 }
+hub-pending-expiring-subscriptions = { $count ->
+    [one] 1 assinatura vencendo em 30 dias ou vencida
+   *[other] { $count } assinaturas vencendo em 30 dias ou vencidas
+}
+hub-pending-suggestions = { $count ->
+    [one] 1 sugestão de aquisição para avaliar
+   *[other] { $count } sugestões de aquisição para avaliar
+}
+hub-pending-late-order-lines = { $count ->
+    [one] 1 linha de pedido atrasada
+   *[other] { $count } linhas de pedido atrasadas
+}
 hub-pending-detail-requests = { $count ->
     [one] 1 pedido de alteração de dados
    *[other] { $count } pedidos de alteração de dados

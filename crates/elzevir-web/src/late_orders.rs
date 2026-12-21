@@ -309,6 +309,16 @@ async fn page(
     response
 }
 
+/// The list's rows as it opens, with no filter, for the Acquisitions hub page (interface
+/// §22 item 19). `None` when they cannot be read.
+pub(crate) async fn opening_count(state: &AppState) -> Option<u64> {
+    let late_orders = state.late_orders.clone()?;
+    let query = Filter::default().query(today(state)).ok()?;
+    let read = tokio::task::spawn_blocking(move || late_orders.late_lines(&query));
+    let list = read.await.ok()?.ok()?;
+    u64::try_from(list.lines.len()).ok()
+}
+
 /// `GET /equipe/aquisicao/pedidos-atrasados` (item 5).
 pub(crate) async fn show(
     State(state): State<AppState>,

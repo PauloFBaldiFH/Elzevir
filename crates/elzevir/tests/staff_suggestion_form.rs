@@ -382,6 +382,17 @@ fn the_staff_change_status_archive_and_delete_selected_rows() {
     );
     let ids = row_ids(&pending);
     assert_eq!(ids.len(), 2, "{pending}");
+    // The Acquisitions hub page counts the pending tab, with no patron (interface §22
+    // items 14 and 19); with every suggestion declined, the line goes.
+    let hub = |buyer: &str| get(address, "/equipe/modulo/aquisicoes", buyer);
+    let counted_hub = hub(&buyer);
+    let main = counted_hub.split_once("<main").unwrap().1;
+    assert!(
+        main.contains(&format!(
+            "<a href=\"{WORKLIST}\">2 purchase suggestions to evaluate</a>"
+        )) && !main.contains("Souza"),
+        "{main}"
+    );
     let selected = ids
         .iter()
         .map(|id| format!("&id={id}"))
@@ -419,6 +430,7 @@ fn the_staff_change_status_archive_and_delete_selected_rows() {
         "{after}"
     );
     assert!(counted(&after, "Declined", 2), "{after}");
+    assert!(!hub(&buyer).contains("to evaluate"));
     let declined = get(address, &format!("{WORKLIST}?estado=rejected"), &buyer);
     assert!(declined.contains("Reason: Fora do perfil"), "{declined}");
 

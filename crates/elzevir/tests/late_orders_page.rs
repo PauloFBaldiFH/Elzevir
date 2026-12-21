@@ -319,6 +319,16 @@ fn the_late_list_needs_receiving_and_filters_by_delay_window_and_vendor() {
     let beta_at = shown.find("Atlas fictício").unwrap();
     assert!(beta_at < alfa_at, "oldest expected date first");
 
+    // The Acquisitions hub page counts the list's rows as it opens, for those who may
+    // open it only (interface §22 item 19).
+    let hub = get(address, &receiver, "/equipe/modulo/aquisicoes");
+    assert_has(
+        body(&hub),
+        &format!("<a href=\"{page}\">2 late order lines</a>"),
+    );
+    let other = get(address, &reader, "/equipe/modulo/aquisicoes");
+    assert!(!other.contains("late order line"), "{other}");
+
     let alfa = id_of(data.path(), "Agência Alfa");
     let only = body(&get(
         address,
