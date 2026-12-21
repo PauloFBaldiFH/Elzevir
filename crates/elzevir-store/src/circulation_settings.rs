@@ -15,6 +15,7 @@ use elzevir_app::staff::StaffId;
 use elzevir_domain::account::DebitType;
 use elzevir_domain::catalog::Money;
 use elzevir_domain::policy::{CirculationPolicy, CirculationRow, MoneyLimit};
+use elzevir_domain::renewal::OverduesBlockRenewing;
 use rusqlite::{Connection, params};
 
 use crate::{CommandFailed, ElzevirStore, StoreError, SubmitError, WriteTx};
@@ -61,6 +62,18 @@ const BLOCK_COLUMNS: [(&str, &str); 2] = [
     ),
 ];
 
+/// The overdue-renewal row's column (migration 227): Koha's name of the value, or `NULL`.
+const OVERDUE_COLUMN: [(&str, &str); 1] = [(
+    "overdues_block_renewing",
+    "ALTER TABLE circulation_settings ADD COLUMN overdues_block_renewing TEXT
+         CHECK (overdues_block_renewing IN ('allow', 'block', 'blockitem'))",
+)];
+
+/// Migration 227: adds the overdue-renewal row's column when the row lacks it.
+pub(crate) fn add_overdue_column(connection: &Connection) -> rusqlite::Result<()> {
+    add_missing(connection, &OVERDUE_COLUMN)
+}
+
 /// Migration 224: adds each ceiling's column that the row lacks, so that a step run again
 /// on a schema that already has them changes nothing.
 pub(crate) fn add_debt_columns(connection: &Connection) -> rusqlite::Result<()> {
@@ -89,11 +102,14 @@ fn add_missing(connection: &Connection, columns: &[(&str, &str)]) -> rusqlite::R
 }
 
 /// The value a column holds: `NULL` empties it.
-fn stored(value: Option<ChoiceValue>) -> Option<i64> {
-    value.map(|value| match value {
-        ChoiceValue::Boolean(on) => i64::from(on),
-        ChoiceValue::MoneyLimit(limit) => crate::policy::money_column(limit),
-    })
+fn stored(value: Option<ChoiceValue>) -> rusqlite::types::Value {
+    use rusqlite::types::Value;
+    match value {
+        None => Value::Null,
+        Some(ChoiceValue::Boolean(on)) => Value::Integer(i64::from(on)),
+        Some(ChoiceValue::MoneyLimit(limit)) => Value::Integer(crate::policy::money_column(limit)),
+        Some(ChoiceValue::Option(name)) => Value::Text(name.0.to_owned()),
+    }
 }
 
 /// Writes `value` into the choice's column; with `row_version`, only if the row is still
@@ -138,6 +154,11 @@ fn write(
         ChoiceKey::AllFinesNeedOverride => {
             "UPDATE circulation_settings
                 SET all_fines_need_override = ?1, row_version = row_version + 1
+              WHERE id = 1 AND (?2 IS NULL OR row_version = ?2)"
+        }
+        ChoiceKey::OverduesBlockRenewing => {
+            "UPDATE circulation_settings
+                SET overdues_block_renewing = ?1, row_version = row_version + 1
               WHERE id = 1 AND (?2 IS NULL OR row_version = ?2)"
         }
     };
@@ -212,6 +233,42 @@ fn loans_against_enrolment(connection: &Connection, after: bool) -> rusqlite::Re
         };
         Ok((count(0)?, count(1)?))
     })
+}
+
+/// Each open loan, by its patron and whether it is overdue at `at`.
+fn open_loans(connection: &Connection, at: jiff::Timestamp) -> rusqlite::Result<Vec<(i64, bool)>> {
+    let mut statement = connection.prepare("SELECT patron_id, due FROM loans")?;
+    let rows = statement.query_map([], |row| {
+        Ok((row.get::<_, i64>(0)?, row.get::<_, String>(1)?))
+    })?;
+    rows.map(|row| {
+        let (patron, due) = row?;
+        let due: jiff::Zoned = due.parse().map_err(|error: jiff::Error| {
+            rusqlite::Error::FromSqlConversionFailure(1, rusqlite::types::Type::Text, error.into())
+        })?;
+        Ok((patron, due.timestamp() < at))
+    })
+    .collect()
+}
+
+/// How many of `loans` a renewal would be refused for overdues under `value`.
+///
+/// Koha: `C4::Circulation::CanBookBeRenewed` (`overdue`).
+fn not_renewing(loans: &[(i64, bool)], value: OverduesBlockRenewing) -> u64 {
+    let late: std::collections::BTreeSet<i64> = loans
+        .iter()
+        .filter(|(_, overdue)| *overdue)
+        .map(|(patron, _)| *patron)
+        .collect();
+    let count = loans
+        .iter()
+        .filter(|(patron, overdue)| match value {
+            OverduesBlockRenewing::Allow => false,
+            OverduesBlockRenewing::Block => late.contains(patron),
+            OverduesBlockRenewing::BlockItem => *overdue,
+        })
+        .count();
+    u64::try_from(count).unwrap_or(u64::MAX)
 }
 
 /// How a debt limit measures what a patron owes.
@@ -345,6 +402,26 @@ impl CirculationSettingsStore for ElzevirStore {
                 })
                 .map(Some)
                 .map_err(|e| unavailable(&e)),
+            (ChoiceKey::OverduesBlockRenewing, ChoiceValue::Option(name)) => {
+                let Some(after) = OverduesBlockRenewing::from_koha(name.0) else {
+                    return Ok(None);
+                };
+                // The preview is about now: the store is the boundary that reads the clock.
+                let at = jiff::Timestamp::now();
+                self.readers()
+                    .read(|connection| -> rusqlite::Result<Impact> {
+                        let now = crate::policy::circulation_policy(connection, &self.circulation)?
+                            .overdues_block_renewing()
+                            .value;
+                        let loans = open_loans(connection, at)?;
+                        Ok(Impact::LoansNotRenewing {
+                            now: not_renewing(&loans, now),
+                            after: not_renewing(&loans, after),
+                        })
+                    })
+                    .map(Some)
+                    .map_err(|e| unavailable(&e))
+            }
             // A value of another type: `check` refuses it before any write.
             (_, _) => Ok(None),
         }

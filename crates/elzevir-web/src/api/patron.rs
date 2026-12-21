@@ -560,6 +560,7 @@ pub(crate) async fn renew(
         let request = RenewRequest {
             barcode: loan.barcode,
             override_limit: false,
+            exception: None,
             at,
             by_patron: Some(patron),
         };

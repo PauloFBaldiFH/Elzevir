@@ -369,7 +369,11 @@ pub(crate) const fn refusal_code(refusal: &RenewRefusal) -> &'static str {
         RenewRefusal::Refused(RenewalRefusal::OnHold) => "on_hold",
         RenewRefusal::Refused(RenewalRefusal::TooSoon { .. }) => "too_soon",
         RenewRefusal::NoDueDate => "no_due_date",
-        RenewRefusal::Restricted => "restricted",
+        // The OPAC never sends an override or an exception (desk-exceptions.md, item 3),
+        // so the last two do not come; if they did, the patron is sent to the desk.
+        RenewRefusal::Restricted
+        | RenewRefusal::ExceptionNotPermitted
+        | RenewRefusal::ExceptionReason(_) => "restricted",
     }
 }
 
@@ -415,6 +419,7 @@ pub(crate) async fn renew(
     let request = RenewRequest {
         barcode: barcode.clone(),
         override_limit: false,
+        exception: None,
         at: now(&state),
         by_patron: Some(patron),
     };

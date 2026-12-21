@@ -23,6 +23,48 @@ pub enum OverduesBlockRenewing {
     BlockItem,
 }
 
+impl RenewalSettings {
+    /// The same settings with overdues not blocking, as a desk exception opens them; the
+    /// source stays, so a line still names the choice.
+    #[must_use]
+    pub const fn overdues_passed(self) -> Self {
+        Self {
+            overdues: Resolved {
+                value: OverduesBlockRenewing::Allow,
+                source: self.overdues.source,
+            },
+            ..self
+        }
+    }
+}
+
+impl OverduesBlockRenewing {
+    /// Every value, in the order of Koha's list.
+    pub const ALL: [Self; 3] = [Self::Allow, Self::Block, Self::BlockItem];
+
+    /// Koha's name of the value, which the registry and the institution row use.
+    #[must_use]
+    pub const fn koha_name(self) -> &'static str {
+        match self {
+            Self::Allow => "allow",
+            Self::Block => "block",
+            Self::BlockItem => "blockitem",
+        }
+    }
+
+    /// The value Koha names `name`, if any; `const` so the registry's default resolves at
+    /// compile time.
+    #[must_use]
+    pub const fn from_koha(name: &str) -> Option<Self> {
+        match name.as_bytes() {
+            b"allow" => Some(Self::Allow),
+            b"block" => Some(Self::Block),
+            b"blockitem" => Some(Self::BlockItem),
+            _ => None,
+        }
+    }
+}
+
 /// How `norenewalbefore` counts (`NoRenewalBeforePrecision`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum NoRenewalBeforePrecision {

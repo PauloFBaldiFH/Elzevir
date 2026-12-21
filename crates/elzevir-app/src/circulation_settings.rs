@@ -38,17 +38,55 @@ pub enum ChoiceValue {
     Boolean(bool),
     /// An amount above which something stops, or no limit.
     MoneyLimit(MoneyLimit),
+    /// One of a closed list of values, by its name.
+    Option(OptionName),
 }
 
 impl ChoiceValue {
-    /// Whether the value is of the type `choice` declares.
+    /// Whether the value is of the type `choice` declares, and for a list one of its values.
     #[must_use]
-    pub const fn fits(self, choice: ChoiceKey) -> bool {
-        matches!(
-            (self, choice.info().value),
+    pub fn fits(self, choice: ChoiceKey) -> bool {
+        match (self, choice.info().value) {
             (Self::Boolean(_), ChoiceType::Boolean { .. })
-                | (Self::MoneyLimit(_), ChoiceType::MoneyLimit { .. })
-        )
+            | (Self::MoneyLimit(_), ChoiceType::MoneyLimit { .. }) => true,
+            (Self::Option(name), ChoiceType::Options { values, .. }) => values.contains(&name.0),
+            _ => false,
+        }
+    }
+}
+
+/// The name of a value of a list choice, one of those the registry declares, so it stays
+/// `Copy` and is logged by its name.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub struct OptionName(pub &'static str);
+
+impl OptionName {
+    /// The registry's own name for `name`, when some list choice declares it.
+    #[must_use]
+    pub fn declared(name: &str) -> Option<Self> {
+        ChoiceKey::ALL
+            .iter()
+            .filter_map(|choice| match choice.info().value {
+                ChoiceType::Options { values, .. } => Some(values),
+                _ => None,
+            })
+            .flat_map(|values| values.iter())
+            .find(|value| **value == name)
+            .map(|value| Self(value))
+    }
+}
+
+impl Serialize for OptionName {
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        serializer.serialize_str(self.0)
+    }
+}
+
+impl<'de> Deserialize<'de> for OptionName {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        let name = String::deserialize(deserializer)?;
+        Self::declared(&name)
+            .ok_or_else(|| serde::de::Error::custom(format!("unknown choice value `{name}`")))
     }
 }
 
@@ -249,6 +287,14 @@ pub enum Impact {
         /// How many with the value previewed.
         after: u64,
     },
+    /// Overdue loans and renewals: the open loans whose renewal the overdues refuse now and
+    /// with the value previewed, at the time of the preview.
+    LoansNotRenewing {
+        /// How many now.
+        now: u64,
+        /// How many with the value previewed.
+        after: u64,
+    },
 }
 
 /// The last change of one choice, read from its History, to show and to undo
@@ -331,6 +377,13 @@ pub const fn in_force(policy: &CirculationPolicy, choice: ChoiceKey) -> Resolved
         ChoiceKey::RenewalDebtLimit => money(policy.renewal_debt_limit()),
         ChoiceKey::HoldDebtLimit => money(policy.hold_debt_limit()),
         ChoiceKey::OverdueFineCap => money(policy.overdue_fine_cap()),
+        ChoiceKey::OverduesBlockRenewing => {
+            let resolved = policy.overdues_block_renewing();
+            Resolved {
+                value: ChoiceValue::Option(OptionName(resolved.value.koha_name())),
+                source: resolved.source,
+            }
+        }
     }
 }
 
@@ -483,6 +536,9 @@ mod tests {
             let value = match choice.info().value {
                 ChoiceType::Boolean { koha_default } => ChoiceValue::Boolean(!koha_default),
                 ChoiceType::MoneyLimit { .. } => ChoiceValue::MoneyLimit(MoneyLimit::NoLimit),
+                ChoiceType::Options { values, .. } => {
+                    ChoiceValue::Option(OptionName(values[values.len() - 1]))
+                }
             };
             let command = CirculationSettingsCommand::MigrateKoha {
                 values: vec![(Choice(choice), value)],
@@ -500,6 +556,9 @@ mod tests {
                 ChoiceType::Boolean { koha_default } => ChoiceValue::Boolean(koha_default),
                 ChoiceType::MoneyLimit { koha_default_cents } => {
                     ChoiceValue::MoneyLimit(MoneyLimit::from_cents(koha_default_cents))
+                }
+                ChoiceType::Options { koha_default, .. } => {
+                    ChoiceValue::Option(OptionName(koha_default))
                 }
             };
             assert_eq!(

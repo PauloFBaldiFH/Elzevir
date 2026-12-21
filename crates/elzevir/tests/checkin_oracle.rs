@@ -217,6 +217,7 @@ fn renew(library: &Library, barcode: &str, at: &str) -> Result<(Zoned, u32), Ren
         CirculationCommand::Renew(RenewRequest {
             barcode: barcode.to_owned(),
             override_limit: false,
+            exception: None,
             at: zoned(at),
             by_patron: None,
         }),
@@ -241,6 +242,7 @@ fn renewal_error(refusal: &RenewRefusal) -> &'static str {
         RenewRefusal::Restricted => "restriction",
         RenewRefusal::UnknownBarcode | RenewRefusal::NotOnLoan => "no_checkout",
         RenewRefusal::NoDueDate => "no_due_date",
+        RenewRefusal::ExceptionNotPermitted | RenewRefusal::ExceptionReason(_) => "exception",
     }
 }
 

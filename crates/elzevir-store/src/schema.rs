@@ -1066,6 +1066,9 @@ const MIGRATIONS: &[&str] = &[
     // by `circulation_settings::add_block_columns` when missing, so that tests can run the
     // step again.
     "SELECT 1;",
+    // 227: the overdue-renewal row of the block matrix (desk-exceptions.md, item 16), a
+    // column added by `circulation_settings::add_overdue_column` when missing.
+    "SELECT 1;",
 ];
 
 /// The migration that creates `match_keys`.
@@ -1164,6 +1167,8 @@ const ENTITY_HISTORY_VERSION: i64 = 216;
 const DEBT_CHOICES_VERSION: i64 = 224;
 /// The debt rows of the block matrix of the circulation choices (W1-8c).
 const BLOCK_CHOICES_VERSION: i64 = 226;
+/// The overdue-renewal row of the block matrix of the circulation choices (W1-8c).
+const OVERDUE_CHOICE_VERSION: i64 = 227;
 /// Migration that drops `extra`.
 const DROP_EXTRA_VERSION: i64 = 13;
 /// Migration that adds the classes, and fills them with content, media, carrier and issuance.
@@ -1370,6 +1375,9 @@ fn apply_migrations(
             }
             if version == BLOCK_CHOICES_VERSION {
                 crate::circulation_settings::add_block_columns(&tx)?;
+            }
+            if version == OVERDUE_CHOICE_VERSION {
+                crate::circulation_settings::add_overdue_column(&tx)?;
             }
             if version == NO_CODES_VERSION || version == POLICIES_VERSION || version == 61 {
                 check_foreign_keys(&tx, version)?;

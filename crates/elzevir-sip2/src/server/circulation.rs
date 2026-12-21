@@ -239,6 +239,7 @@ fn renew_as_checkout(
     let command = CirculationCommand::Renew(RenewRequest {
         barcode: item.barcode.clone(),
         override_limit: false,
+        exception: None,
         at: now.clone(),
         by_patron: None,
     });
@@ -541,6 +542,7 @@ pub(crate) fn renew(
     let command = CirculationCommand::Renew(RenewRequest {
         barcode: loan.barcode.clone(),
         override_limit: false,
+        exception: None,
         at: now.clone(),
         by_patron: None,
     });

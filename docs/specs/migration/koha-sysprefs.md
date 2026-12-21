@@ -367,7 +367,7 @@ All 916 Koha system preferences and their destinations in Elzevir. Preferences w
 | `OverdueNoticeCalendar` | `0` | Fixed behavior: Disabled, the Koha default. Overdue notices count calendar days. The domain already counts closed days if enabled (docs/specs/circulation/notices.md, item 9). |
 | `OverdueNoticeFrom` | `cron` | Fixed behavior: cron, the default. The notice comes from the checkout desk's branch (docs/specs/circulation/notices.md, item 6). |
 | `OverduesBlockCirc` | `noblock` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
-| `OverduesBlockRenewing` | `allow` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
+| `OverduesBlockRenewing` | `allow` | Policy choice: `circulation.desk_blocks.overdues_block_renewing` of data/elzevir/policy-choices.json, the overdue-renewal row of the block matrix (docs/specs/circulation/desk-exceptions.md), set under Administration > Policy choices; the switch saves the value Koha had. |
 | `PatronAutoComplete` | `1` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
 | `PatronRestrictionTypes` | `0` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
 | `PlaceHoldsOnOrdersFromSuggestions` | `0` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
