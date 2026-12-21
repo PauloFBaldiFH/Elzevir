@@ -6257,6 +6257,13 @@ appearance-carousel-titles = { $count ->
     [one] O carrossel mostra 1 título agora.
    *[other] O carrossel mostra { $count } títulos agora.
 }
+appearance-carousel-covers = Capas no catálogo agora: Open Library { $open_library }, Google Books { $google }, Amazon { $amazon }, Internet Archive { $internet_archive }, enviadas pela biblioteca { $local }. Sem capa: { $without }.
+appearance-carousel-covers-off = Fontes desligadas no elzevir.toml, que o servidor não consulta: { $sources }.
+appearance-carousel-covers-hidden = { $count ->
+    [one] 1 das capas contadas vem de uma fonte desligada e não aparece para os leitores.
+   *[other] { $count } das capas contadas vêm de uma fonte desligada e não aparecem para os leitores.
+}
+appearance-carousel-covers-search = O servidor procura as que faltam a cada hora enquanto está ligado.
 appearance-carousel-too-few = Com menos de 4 títulos, a página inicial mostra a faixa de novidades em texto no lugar do carrossel.
 appearance-carousel-list-gone = A lista escolhida não está mais publicada, então o carrossel mostra as novidades.
 appearance-carousel-error-list = Escolha uma lista publicada da biblioteca ou as novidades.
@@ -6286,6 +6293,10 @@ covers-hint = PNG, JPEG, GIF ou WebP, até 5 MB e 10.000 pixels de lado. A capa 
 covers-add-first = Adicionar como capa principal
 covers-add = Adicionar capa
 covers-full = Este registro tem 10 capas, o máximo. Apague uma para adicionar outra.
+covers-name-open-library = Open Library
+covers-name-google = Google Books
+covers-name-amazon = Amazon
+covers-name-internet-archive = Internet Archive
 covers-source-local = Enviada pela biblioteca
 covers-source-open-library = Open Library, capa { $number }
 covers-source-internet-archive = Internet Archive, item { $identifier }
