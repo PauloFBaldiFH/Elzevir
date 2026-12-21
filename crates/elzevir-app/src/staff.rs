@@ -477,6 +477,47 @@ pub trait SignInJournal: Send + Sync {
     fn refused(&self, refusal: SignInRefused) -> Result<(), StaffDirectoryError>;
 }
 
+/// A staff member changed the active branch of their session (interface §22 item 2;
+/// docs/specs/operations/staff-profiles.md, items 50 to 54).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct ActiveBranchChanged {
+    /// The account whose session changed branch.
+    pub staff: StaffId,
+    /// The branch the session was at; `None` when it was at the first branch because the
+    /// account had never chosen one.
+    pub from: Option<i64>,
+    /// The branch the session is at now.
+    pub to: i64,
+}
+
+/// Why a change of the active branch was not recorded.
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+pub enum ActiveBranchError {
+    /// The chosen branch does not exist (any more).
+    #[error("unknown branch {0}")]
+    UnknownBranch(i64),
+    /// The store could not record it.
+    #[error(transparent)]
+    Storage(#[from] StaffDirectoryError),
+}
+
+/// Port: where the changes of a session's active branch are recorded and read back.
+pub trait ActiveBranches: Send + Sync {
+    /// Records one change, in the account's name.
+    ///
+    /// # Errors
+    ///
+    /// A branch that does not exist, and storage failures.
+    fn changed(&self, change: ActiveBranchChanged) -> Result<(), ActiveBranchError>;
+
+    /// The branch this account chose last, so that its next session starts there.
+    ///
+    /// # Errors
+    ///
+    /// Storage failures.
+    fn last(&self, staff: StaffId) -> Result<Option<i64>, StaffDirectoryError>;
+}
+
 /// A storage failure while looking up staff.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 #[error("staff directory unavailable: {0}")]

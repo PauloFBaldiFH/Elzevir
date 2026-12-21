@@ -1128,6 +1128,13 @@ stale or foreign IDs, incoming copies and unsaved definitions as drafts.
 Never store titles, SQL, block text, parameters, result values or filenames
 in the event. The list does not grant access to any definition or result.
 
+Link a saved run to its exact revision in Revision history when the
+operator can still inspect it. Check ownership, SQL and source access
+when listing and again on opening. Drafts and inaccessible revisions
+remain plain text. A newer save does not redirect a link to the latest
+definition. Opening history never executes the report, restores inputs
+or adds another run.
+
 **Private categories.** In My reports, assign one optional category to a
 saved report. Trim outer spaces and keep spelling and case. Empty clears it.
 Reject control characters and names longer than 60 Unicode characters.

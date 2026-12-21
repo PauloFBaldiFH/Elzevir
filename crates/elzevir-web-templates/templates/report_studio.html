@@ -21,7 +21,9 @@
 <th scope="col">{{ t.get("studio-run-output") }}</th></tr></thead>
 <tbody>{% for run in runs %}<tr data-studio-run>
 <th scope="row"><time datetime="{{ run.at }}">{{ run.at }}</time></th>
-<td>{% if let Some((key,rev)) = run.saved %}#{{ key }} · {{ t.get("studio-revision") }} {{ rev }}{% else %}{{ t.get("studio-run-draft") }}{% endif %}</td>
+<td>{% if let Some((key,rev)) = run.saved %}
+{% if run.can_open %}<a href="/equipe/relatorios/estudio/{{ key }}/historico?revision={{ rev }}">{{ t.get("studio-history") }} · {% endif %}#{{ key }} · {{ t.get("studio-revision") }} {{ rev }}{% if run.can_open %}</a>{% endif %}
+{% else %}{{ t.get("studio-run-draft") }}{% endif %}</td>
 <td>{{ t.get(run.editor) }}</td><td>{{ t.get(run.operation) }}</td>
 <td>{% if let Some(format) = run.download %}{{ format }}{% else %}{{ t.get("studio-run-screen") }}{% endif %}</td>
 </tr>{% endfor %}</tbody></table></details>

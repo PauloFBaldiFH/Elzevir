@@ -34,6 +34,12 @@ pub(super) fn check_daily_returns(db: &rusqlite::Connection, address: SocketAddr
     assert_status(&get(cir, "?day=invalid"), 400);
 }
 
+/// The page under its header: the header names every branch in its menu of the session's
+/// active branch (interface §22 item 2), which says nothing about what the report shows.
+fn in_main(page: &str) -> &str {
+    page.split_once("<main").map_or(page, |(_, main)| main)
+}
+
 fn studio_library(data: &std::path::Path) -> rusqlite::Connection {
     library(data);
     stock(data);
@@ -62,7 +68,7 @@ fn studio_circulation_checks_the_desk_and_permissions_again_for_csv() {
     let cir = sign_in(address, "cir");
     let form = get(&cir);
     assert_status(&form, 200);
-    assert!(form.contains("Biblioteca Central") && !form.contains(">Anexo<"));
+    assert!(form.contains("Biblioteca Central") && !in_main(&form).contains(">Anexo<"));
     let token = csrf(&form);
     let post = |branch: i64, end: &str, format: &str, csrf: &str| {
         request(
@@ -138,7 +144,7 @@ fn studio_patron_totals_require_the_home_branch_and_only_export_counts() {
     let cir = sign_in(address, "cir");
     let form = get(&cir);
     assert_status(&form, 200);
-    assert!(form.contains("Biblioteca Central") && !form.contains(">Anexo<"));
+    assert!(form.contains("Biblioteca Central") && !in_main(&form).contains(">Anexo<"));
     assert!(!form.contains(r#"name="to""#));
     let token = csrf(&form);
     let post = |branch: &str, since: &str, format: &str, csrf: &str| {
@@ -316,7 +322,7 @@ fn circulation_blocks_keep_periods_and_grants_out_of_saved_revisions() {
     let html = run("html");
     assert_status(&html, 200);
     assert!(html.contains("<td>1</td><td>Biblioteca Central</td>"));
-    assert!(!html.contains("Anexo") && !html.contains("studio-generated-sql"));
+    assert!(!in_main(&html).contains("Anexo") && !html.contains("studio-generated-sql"));
     let notes = explanation(&html);
     assert!(notes.contains("2026-03-02") && notes.contains("In-house uses"));
     assert!(notes.contains("Block filters applied"));
@@ -550,7 +556,7 @@ fn guided_report_opens_scoped_blocks_without_running_or_saving_them() {
     let preview = submit("html");
     assert_status(&preview, 200);
     assert!(preview.contains("<td>Biblioteca Central</td><td>2</td><td>0</td>"));
-    assert!(!preview.contains("Anexo"));
+    assert!(!in_main(&preview).contains("Anexo"));
     let notes = explanation(&preview);
     assert!(notes.contains("2026-03-01") && notes.contains("2026-03-31"));
     assert!(notes.contains("In-house uses") && notes.contains("Returns"));
@@ -661,7 +667,7 @@ fn guided_count_filter_runs_on_assigned_totals_with_an_editable_parameter() {
     let included = run(2);
     assert_status(&included, 200);
     assert!(included.contains("<td>Biblioteca Central</td><td>2</td>"));
-    assert!(!included.contains("Anexo"));
+    assert!(!in_main(&included).contains("Anexo"));
     assert!(explanation(&included).contains("In-house uses · At least the parameter · 2"));
     let excluded = run(3);
     assert!(explanation(&excluded).contains("No matching rows"));
