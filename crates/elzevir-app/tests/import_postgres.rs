@@ -6,7 +6,7 @@ use elzevir_app::import::postgres::inventory;
 #[test]
 fn pg_dump_10_fixture_reconciles_both_tables() {
     let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../elzevir-store/tests/data/import-samples/BKP_BIBLIOTECA (2).backup");
+        .join("../../samples-import-tool/BKP_BIBLIOTECA (2).backup");
     let report = inventory(std::io::BufReader::new(std::fs::File::open(path).unwrap())).unwrap();
     assert_eq!(report.len(), 2);
     assert_eq!(report["public.acervo"].rows, 11561);
