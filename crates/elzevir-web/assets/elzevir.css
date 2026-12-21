@@ -1616,13 +1616,11 @@ main:has(.import-workspace) { max-width: 90rem; }
 .calendar h2 a { text-decoration: none; padding: 0 8px; }
 
 /* The patron's account, under the wall. */
-.patron-account { margin-top: 2rem; }
 .account-lines { border-collapse: collapse; width: 100%; }
 .account-lines th, .account-lines td { padding: 0.25rem 0.5rem; border-bottom: 1px solid var(--elzevir-color-border); text-align: left; }
 .account-lines .account-money { text-align: right; font-variant-numeric: tabular-nums; }
 .account-pay { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; }
 .account-pay input { width: 8rem; }
-.patron-holds { margin-top: 2rem; }
 .hold-list { list-style: none; margin: 0 0 1rem; padding: 0; display: grid; gap: .5rem; }
 .hold { display: grid; gap: .25rem; padding: .5rem .75rem; border: 1px solid var(--elzevir-color-border); border-radius: var(--elzevir-radius); }
 .hold-title { font-weight: 600; }
@@ -1690,10 +1688,22 @@ main:has(.patron-page), main:has(.patron-list-page) { max-width: 90rem; }
 .checkout-box .permission-list input { flex: none; min-width: 0; height: auto; }
 .permission-list .form-hint { margin: 2px 0 0 24px; }
 .wall-patron .codes-alert { margin: 12px 0 0; }
-.patron-summary { display: flex; flex-wrap: wrap; gap: 8px 22px; margin: 14px 0 0; padding-top: 12px; border-top: 1px solid var(--elzevir-color-border); font-size: 14px; color: var(--elzevir-color-muted); }
-.patron-summary a { font-weight: 600; }
-.patron-summary strong { color: var(--elzevir-color-text); }
-.patron-columns { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 28px; margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--elzevir-color-border); }
+.patron-sections { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; font-size: 14px; color: var(--elzevir-color-muted); }
+.patron-sections a { padding: 6px 12px; border-bottom: 3px solid transparent; border-radius: 8px 8px 0 0; color: inherit; font-weight: 600; text-decoration: none; }
+.patron-sections a:hover { color: var(--elzevir-tone-patrons); text-decoration: underline; }
+[data-zoom="full"] .patron-sections a[aria-current] { border-bottom-color: var(--elzevir-tone-patrons); color: var(--elzevir-tone-patrons); }
+.patron-sections .section-note { font-weight: 400; }
+.patron-sections kbd { font: 11px ui-monospace, monospace; padding: 1px 5px; border: 1px solid var(--elzevir-color-border); border-radius: 5px; }
+.patron-sections > kbd, .patron-until { margin-left: auto; }
+.patron-until strong { color: var(--elzevir-color-text); }
+.patron-panel { padding-top: 16px; }
+.patron-panel[hidden] { display: none; }
+.patron-panel h2:not(.column-head) { margin: 0 0 .75rem; font-size: 1.05rem; }
+.patron-panel section + section { margin-top: 1.5rem; }
+.patron-history-links { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
+.patron-columns { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 28px; }
+.patron-panel .patron-columns section { margin-top: 0; }
+.patron-enrolment { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 20px 0 0; padding: 14px 0 0; border: 0; border-top: 1px solid var(--elzevir-color-border); }
 .column-head { margin: 0 0 10px; font-size: 11.5px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--elzevir-color-muted); }
 .patron-fields { display: grid; grid-template-columns: auto 1fr; gap: 7px 12px; margin: 0; font-size: 14px; }
 .patron-fields dt { color: var(--elzevir-color-muted); }
@@ -1715,7 +1725,6 @@ main:has(.patron-page), main:has(.patron-list-page) { max-width: 90rem; }
 [data-zoom="compact"] .loan { grid-template-columns: minmax(0, 1fr) auto; }
 [data-zoom="compact"] .loan-top { grid-column: 1 / -1; }
 [data-zoom="compact"] .loan-actions { grid-column: 2; grid-row: 2; }
-.patron-page .patron-holds, .patron-page .patron-account { max-width: 52rem; margin-left: auto; }
 .patrons:has(.patron-list-page) > :not(.patron-list-page) { max-width: 40rem; }
 .patron-list-page .patron-toolbar { margin: 1.25rem 0 .75rem; }
 .patron-list-page .patron-toolbar p { margin: 0; }
