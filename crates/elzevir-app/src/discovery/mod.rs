@@ -218,9 +218,8 @@ fn word_field(name: &[&str]) -> Option<RowField> {
         | ["in", "summary", "or", "notes"]
         | ["nas", "notas"]
         | ["no", "resumo", "ou", "nas", "notas"] => Some(RowField::Note),
-        ["classification"]
+        ["classification" | "classificação" | "classificacao"]
         | ["with", "classification"]
-        | ["classificação" | "classificacao"]
         | ["com", "classificação" | "classificacao"] => Some(RowField::Classification),
         ["isbn" | "issn"] | ["with" | "com", "isbn" | "issn"] => Some(RowField::Identifier),
         ["about" | "sobre"] => Some(RowField::Subject),
