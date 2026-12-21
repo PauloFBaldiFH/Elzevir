@@ -275,6 +275,8 @@ const fn saved(row: &CirculationRow, choice: ChoiceKey) -> bool {
         ChoiceKey::RenewalDebtLimit => row.renewal_debt_limit.is_some(),
         ChoiceKey::HoldDebtLimit => row.hold_debt_limit.is_some(),
         ChoiceKey::OverdueFineCap => row.overdue_fine_cap.is_some(),
+        ChoiceKey::AllowFineOverride => row.allow_fine_override.is_some(),
+        ChoiceKey::AllFinesNeedOverride => row.all_fines_need_override.is_some(),
     }
 }
 

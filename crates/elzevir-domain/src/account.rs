@@ -408,8 +408,10 @@ pub struct DebtSettings {
     /// `noissuescharge` (Koha: 5): above it the patron cannot borrow; zero or none never
     /// blocks. With its source, which a refusal carries (ADR 0021, §3).
     pub limit: Resolved<Option<Money>>,
-    /// `AllowFineOverride` (Koha: off): the staff may confirm past the limit.
-    pub allow_override: bool,
+    /// `AllowFineOverride` (Koha: off): past the limit, a desk exception may lend
+    /// (docs/specs/circulation/desk-exceptions.md). With its source, which the exception
+    /// carries.
+    pub allow_override: Resolved<bool>,
     /// `AllFinesNeedOverride` (Koha: on): any debt asks the staff to confirm. With its
     /// source, which a refusal carries.
     pub all_need_override: Resolved<bool>,
@@ -446,7 +448,7 @@ pub fn check_debt(owed: Money, settings: &DebtSettings) -> DebtCheck {
     // A limit of zero is a limit: any debt passes it (Koha's `0.00`, which Perl reads as
     // true). No limit is `None`.
     let over = settings.limit.value.is_some_and(|limit| owed > limit);
-    if over && settings.allow_override {
+    if over && settings.allow_override.value {
         DebtCheck::Confirm(owed)
     } else if over {
         DebtCheck::Impossible(owed)
@@ -614,7 +616,7 @@ mod tests {
             DebtCheck::Impossible(Money(501))
         );
         let lenient = DebtSettings {
-            allow_override: true,
+            allow_override: Resolved::koha_default(true),
             all_need_override: Resolved::koha_default(false),
             ..settings
         };

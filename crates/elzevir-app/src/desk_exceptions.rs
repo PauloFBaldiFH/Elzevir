@@ -8,6 +8,86 @@ use serde::{Deserialize, Serialize};
 /// Most characters of a reason's name.
 pub const MAX_REASON_CHARS: usize = 100;
 
+/// Most characters of what the desk writes about an exception.
+pub const MAX_NOTE_CHARS: usize = 500;
+
+/// A desk exception: the staff account with the permission goes past what the block matrix
+/// sends to an exception, with a reason (docs/specs/circulation/desk-exceptions.md,
+/// items 11 to 14). The audit entry of the operation keeps it, with the account and the
+/// time.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct DeskException {
+    /// The reason from the register, with its name as the desk showed it: required while
+    /// the register offers any.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reason: Option<GivenReason>,
+    /// What the desk wrote: required while the register offers no reason, else optional.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub note: String,
+}
+
+/// A reason of the register, as the exception gave it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct GivenReason {
+    /// Which reason.
+    pub id: ExceptionReasonId,
+    /// Its name when the exception was opened.
+    pub name: String,
+}
+
+/// Why an exception's reason was refused.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
+pub enum DeskExceptionRefusal {
+    /// The register offers reasons, and the exception chose none.
+    #[error("the exception needs one of the library's reasons")]
+    ReasonRequired,
+    /// The reason is not one the register offers, or not by that name.
+    #[error("the reason is not offered")]
+    UnknownReason,
+    /// The register offers no reason, and the exception wrote none.
+    #[error("the exception needs a written reason")]
+    NoteRequired,
+    /// The note is longer than [`MAX_NOTE_CHARS`].
+    #[error("the note is longer than {MAX_NOTE_CHARS} characters")]
+    NoteTooLong,
+}
+
+impl DeskExceptionRefusal {
+    /// Fluent key of the message.
+    #[must_use]
+    pub const fn message_key(self) -> &'static str {
+        match self {
+            Self::ReasonRequired => "desk-exception-error-reason",
+            Self::UnknownReason => "desk-exception-error-unknown",
+            Self::NoteRequired => "desk-exception-error-note",
+            Self::NoteTooLong => "desk-exception-error-note-long",
+        }
+    }
+}
+
+impl DeskException {
+    /// Checks the exception against the reasons the register `offered` (items 12 and 13).
+    ///
+    /// # Errors
+    /// [`DeskExceptionRefusal`] for a missing, unknown or too long reason.
+    pub fn check(&self, offered: &[ExceptionReason]) -> Result<(), DeskExceptionRefusal> {
+        if self.note.chars().count() > MAX_NOTE_CHARS {
+            return Err(DeskExceptionRefusal::NoteTooLong);
+        }
+        let offers = offered.iter().any(|reason| !reason.retired);
+        match &self.reason {
+            Some(given) => offered
+                .iter()
+                .any(|reason| !reason.retired && reason.id == given.id && reason.name == given.name)
+                .then_some(())
+                .ok_or(DeskExceptionRefusal::UnknownReason),
+            None if offers => Err(DeskExceptionRefusal::ReasonRequired),
+            None if self.note.trim().is_empty() => Err(DeskExceptionRefusal::NoteRequired),
+            None => Ok(()),
+        }
+    }
+}
+
 /// An exception reason of the library's register.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 pub struct ExceptionReasonId(pub i64);
@@ -128,6 +208,50 @@ impl ExceptionReasonRefusal {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn an_exception_gives_a_reason_of_the_register_or_writes_one() {
+        let reason = |id, name: &str, retired| ExceptionReason {
+            id: ExceptionReasonId(id),
+            name: name.to_owned(),
+            retired,
+        };
+        let given = |id, name: &str| GivenReason {
+            id: ExceptionReasonId(id),
+            name: name.to_owned(),
+        };
+        let exception = |reason: Option<GivenReason>, note: &str| DeskException {
+            reason,
+            note: note.to_owned(),
+        };
+        let offered = [reason(1, "Old", true), reason(2, "Course reading", false)];
+        assert_eq!(
+            exception(None, "a note").check(&offered),
+            Err(DeskExceptionRefusal::ReasonRequired)
+        );
+        assert_eq!(
+            exception(Some(given(2, "Course reading")), "").check(&offered),
+            Ok(())
+        );
+        // A retired reason, or one renamed since the page was read, is not offered.
+        for stale in [given(1, "Old"), given(2, "Course")] {
+            assert_eq!(
+                exception(Some(stale), "").check(&offered),
+                Err(DeskExceptionRefusal::UnknownReason)
+            );
+        }
+        // With nothing offered, the desk writes the reason.
+        let retired = [reason(1, "Old", true)];
+        assert_eq!(
+            exception(None, "  ").check(&retired),
+            Err(DeskExceptionRefusal::NoteRequired)
+        );
+        assert_eq!(exception(None, "Course reading").check(&[]), Ok(()));
+        assert_eq!(
+            exception(None, &"x".repeat(MAX_NOTE_CHARS + 1)).check(&[]),
+            Err(DeskExceptionRefusal::NoteTooLong)
+        );
+    }
 
     #[test]
     fn names_are_trimmed_and_bounded() {

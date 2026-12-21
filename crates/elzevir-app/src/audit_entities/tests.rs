@@ -62,6 +62,7 @@ fn a_checkout_is_in_the_patron_and_the_item_history() {
         desk: BranchId(1),
         on_site: false,
         confirmed: false,
+        exception: None,
         at: now(),
     }));
     let output = WriteOutput::Circulation(CirculationOutput::CheckedOut(CheckedOut {

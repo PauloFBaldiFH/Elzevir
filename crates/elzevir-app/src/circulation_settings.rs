@@ -324,17 +324,20 @@ pub fn last_change(logged: &[LoggedChange], choice: ChoiceKey) -> Option<LastCha
 #[must_use]
 pub const fn in_force(policy: &CirculationPolicy, choice: ChoiceKey) -> Resolved<ChoiceValue> {
     match choice {
-        ChoiceKey::ReturnBeforeExpiry => {
-            let Resolved { value, source } = policy.return_before_expiry();
-            Resolved {
-                value: ChoiceValue::Boolean(value),
-                source,
-            }
-        }
+        ChoiceKey::ReturnBeforeExpiry => boolean(policy.return_before_expiry()),
+        ChoiceKey::AllowFineOverride => boolean(policy.allow_fine_override()),
+        ChoiceKey::AllFinesNeedOverride => boolean(policy.all_fines_need_override()),
         ChoiceKey::CheckoutDebtLimit => money(policy.checkout_debt_limit()),
         ChoiceKey::RenewalDebtLimit => money(policy.renewal_debt_limit()),
         ChoiceKey::HoldDebtLimit => money(policy.hold_debt_limit()),
         ChoiceKey::OverdueFineCap => money(policy.overdue_fine_cap()),
+    }
+}
+
+const fn boolean(resolved: Resolved<bool>) -> Resolved<ChoiceValue> {
+    Resolved {
+        value: ChoiceValue::Boolean(resolved.value),
+        source: resolved.source,
     }
 }
 

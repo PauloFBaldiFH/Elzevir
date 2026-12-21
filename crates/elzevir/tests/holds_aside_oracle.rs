@@ -239,6 +239,7 @@ fn borrow(library: &Library, barcode: &str, desk: BranchId, at: &str) -> Borrowe
                 desk,
                 on_site: false,
                 confirmed,
+                exception: None,
                 at: local(at),
             })),
         )

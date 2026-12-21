@@ -144,6 +144,7 @@ fn texts(t: &I18n, refusal: &CirculationRefusal, may_change_rules: bool) -> Vec<
     let sources = Sources {
         names: &names,
         may_change_rules,
+        may_open_exception: false,
     };
     loan_refusal_notices(t, refusal, &sources)
         .into_iter()
@@ -402,8 +403,8 @@ fn another_patrons_data_is_not_named() {
         lines.first().map(String::as_str),
         Some(
             "The patron's guarantees owe 3.00, over the limit of 2.00. Source: the patron \
-             category's limit for what guarantees owe. Next: confirm to lend anyway, or \
-             receive a payment first."
+             category's limit for what guarantees owe. Next: receive a payment first, or ask \
+             someone with the Desk exceptions permission to open an exception."
         )
     );
     assert_eq!(

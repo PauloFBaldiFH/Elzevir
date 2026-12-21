@@ -425,6 +425,19 @@ pub enum Confirm {
 }
 
 impl Confirm {
+    /// Whether only a desk exception goes past this reason, with the permission and a
+    /// reason (docs/specs/circulation/desk-exceptions.md): a debt above its limit, which
+    /// asks for confirmation only when `AllowFineOverride` sends it to an exception. Every
+    /// other reason asks any desk account to confirm.
+    #[must_use]
+    pub const fn needs_exception(&self) -> bool {
+        matches!(
+            self,
+            Self::Debt(owed) | Self::GuaranteesDebt(owed) | Self::FamilyDebt(owed)
+                if owed.passed.limit().is_some()
+        )
+    }
+
     /// The key Koha's `CanBookBeIssued` gives this reason in `needsconfirmation`.
     #[must_use]
     pub const fn koha_key(&self) -> &'static str {
@@ -528,6 +541,9 @@ pub enum Alert {
     ReturnedFromAnother,
     /// The Item is lost (`ITEM_LOST`).
     Lost(i64),
+    /// The patron owes this, below the limit, and the library chose to warn only
+    /// (`AllFinesNeedOverride` off, where Koha says nothing).
+    Debt(Owed),
 }
 
 /// Everything a checkout check found, each list in Koha's order.
@@ -601,20 +617,11 @@ pub struct CheckoutFacts {
     pub held_for_another: Option<HeldFor>,
 }
 
-/// Whether a checkout may happen.
+/// The patron's own, the guarantees' and the family's debt: what refuses, what asks to
+/// confirm, and the warning of a debt that does neither (desk-exceptions.md, item 9).
 ///
-/// Koha: `C4::Circulation::CanBookBeIssued`, for the patron's suspension, expiry, debt and
-/// family debt, the Item's current loan, the loan limits, the Item's status and the holds
-/// it answers.
-#[must_use]
-pub fn check_checkout(facts: &CheckoutFacts, settings: &CheckoutSettings) -> CheckoutCheck {
-    let mut check = CheckoutCheck::default();
-    if let Some(end) = facts.suspended {
-        check.impossible.push(Impossible::Suspended(end));
-    }
-    if let Some(day) = facts.expired_on {
-        check.impossible.push(Impossible::PatronExpired(day));
-    }
+/// Koha: `C4::Circulation::CanBookBeIssued` (`DEBT`, `DEBT_GUARANTEES`, `DEBT_GUARANTORS`).
+fn debt_lines(facts: &CheckoutFacts, settings: &CheckoutSettings, check: &mut CheckoutCheck) {
     let limited = |debt: LimitedDebt| {
         let settings = DebtSettings {
             limit: Resolved {
@@ -657,6 +664,28 @@ pub fn check_checkout(facts: &CheckoutFacts, settings: &CheckoutSettings) -> Che
             Some((DebtCheck::Clear, _)) | None => {}
         }
     }
+    if facts.owed.0 > 0 && check_debt(facts.owed, &settings.debt) == DebtCheck::Clear {
+        check
+            .alerts
+            .push(Alert::Debt(Owed::against(facts.owed, &settings.debt, None)));
+    }
+}
+
+/// Whether a checkout may happen.
+///
+/// Koha: `C4::Circulation::CanBookBeIssued`, for the patron's suspension, expiry, debt and
+/// family debt, the Item's current loan, the loan limits, the Item's status and the holds
+/// it answers.
+#[must_use]
+pub fn check_checkout(facts: &CheckoutFacts, settings: &CheckoutSettings) -> CheckoutCheck {
+    let mut check = CheckoutCheck::default();
+    if let Some(end) = facts.suspended {
+        check.impossible.push(Impossible::Suspended(end));
+    }
+    if let Some(day) = facts.expired_on {
+        check.impossible.push(Impossible::PatronExpired(day));
+    }
+    debt_lines(facts, settings, &mut check);
     match facts.item.on_loan {
         Some(LoanHolder::ThisPatron) => check.confirm.push(Confirm::Renew),
         Some(LoanHolder::AnotherPatron) if settings.auto_return_checked_out => {
@@ -1180,7 +1209,7 @@ mod tests {
         // With the override allowed, the staff confirm instead.
         let overridable = CheckoutSettings {
             debt: DebtSettings {
-                allow_override: true,
+                allow_override: Resolved::koha_default(true),
                 ..quiet.debt
             },
             ..quiet

@@ -224,6 +224,9 @@ pub enum What {
         /// The patron the command names, if any: an Item's History names them only where
         /// the screen may (history.md, section 6).
         patron: Option<i64>,
+        /// The desk exception a checkout went through, with its reason and note
+        /// (docs/specs/circulation/desk-exceptions.md, item 14).
+        exception: Option<crate::desk_exceptions::DeskException>,
     },
     /// Money was taken or credited on account lines.
     Paid {
@@ -301,6 +304,7 @@ pub fn describe(entry: &TrailEntry, earlier: Option<&TrailEntry>) -> What {
         kind: entry.kind.clone(),
         barcode: barcode.cloned(),
         patron,
+        exception: None,
     };
     let done = |barcode: Option<&String>| named(barcode, None);
     let Ok(command) = serde_json::from_str::<WriteCommand>(&entry.command) else {
@@ -308,9 +312,12 @@ pub fn describe(entry: &TrailEntry, earlier: Option<&TrailEntry>) -> What {
     };
     match &command {
         WriteCommand::Circulation(circulation) => match circulation {
-            CirculationCommand::Checkout(request) => {
-                named(Some(&request.barcode), Some(request.patron.0))
-            }
+            CirculationCommand::Checkout(request) => What::Done {
+                kind: entry.kind.clone(),
+                barcode: Some(request.barcode.clone()),
+                patron: Some(request.patron.0),
+                exception: request.exception.clone(),
+            },
             CirculationCommand::Checkin(request) => done(Some(&request.barcode)),
             CirculationCommand::Renew(request) => {
                 named(Some(&request.barcode), request.by_patron.map(|p| p.0))

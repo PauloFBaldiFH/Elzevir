@@ -202,6 +202,7 @@ impl Library {
                 desk: self.central,
                 on_site,
                 confirmed: false,
+                exception: None,
                 at: AT.parse().unwrap(),
             })),
         ) {

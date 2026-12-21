@@ -130,7 +130,7 @@ impl Standing {
     ) -> Self {
         // A terminal cannot confirm: only a debt over the limit counts.
         let mut strict = *debt;
-        strict.allow_override = false;
+        strict.allow_override.value = false;
         strict.all_need_override.value = false;
         let over = |owed: Money, limit: Option<Money>| {
             let mut settings = strict;
@@ -204,7 +204,7 @@ mod tests {
         );
         assert!(Standing::of(true, (today, today), alone(0), &debt).blocked());
         let mut lenient = debt;
-        lenient.allow_override = true;
+        lenient.allow_override.value = true;
         assert_eq!(
             Standing::of(false, (today, today), alone(501), &lenient).over_limit,
             Some(OverLimit::Own)

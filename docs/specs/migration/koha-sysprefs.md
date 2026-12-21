@@ -224,10 +224,10 @@ All 916 Koha system preferences and their destinations in Elzevir. Preferences w
 |---|---|---|
 | `AgeRestrictionMarker` | (empty) | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
 | `AgeRestrictionOverride` | `0` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
-| `AllFinesNeedOverride` | `1` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
+| `AllFinesNeedOverride` | `1` | Policy choice: `circulation.desk_blocks.all_fines_need_override` of data/elzevir/policy-choices.json, a debt row of the block matrix (docs/specs/circulation/desk-exceptions.md), set under Administration > Policy choices; the switch saves the value Koha had. |
 | `AllowAllMessageDeletion` | `0` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
 | `AllowCheckoutNotes` | `0` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
-| `AllowFineOverride` | `0` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
+| `AllowFineOverride` | `0` | Policy choice: `circulation.desk_blocks.allow_fine_override` of data/elzevir/policy-choices.json, a debt row of the block matrix (docs/specs/circulation/desk-exceptions.md), set under Administration > Policy choices; the switch saves the value Koha had. |
 | `AllowFineOverrideRenewing` | `0` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
 | `AllowHoldCheckoutOverride` | `1` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
 | `AllowHoldDateInFuture` | `0` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |

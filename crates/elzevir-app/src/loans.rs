@@ -38,6 +38,11 @@ pub struct CheckoutRequest {
     pub on_site: bool,
     /// The staff confirmed what the check asked to confirm (Koha: `issueconfirmed`).
     pub confirmed: bool,
+    /// The desk exception that goes past what the block matrix sends to one
+    /// (docs/specs/circulation/desk-exceptions.md, item 11); SIP2 and the OPAC never
+    /// send one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub exception: Option<crate::desk_exceptions::DeskException>,
     /// When, in the library's time zone.
     pub at: Zoned,
 }
@@ -68,6 +73,17 @@ pub enum CheckoutRefusal {
     /// The staff must confirm these first.
     #[error("the checkout needs confirmation")]
     NeedsConfirmation(Vec<Confirm>),
+    /// The checkout was confirmed without the desk exception that some of these need
+    /// (desk-exceptions.md, item 11).
+    #[error("the checkout needs a desk exception")]
+    NeedsException(Vec<Confirm>),
+    /// The account that sent the exception lacks the desk exception permission: the
+    /// server refuses it whatever the page showed (item 11).
+    #[error("only an account with the desk exception permission opens an exception")]
+    ExceptionNotPermitted(Vec<Confirm>),
+    /// The exception's reason was refused (items 12 and 13).
+    #[error(transparent)]
+    ExceptionReason(crate::desk_exceptions::DeskExceptionRefusal),
     /// The Item is on loan; returning and renewing come with task 3.5.
     #[error("the item is on loan")]
     OnLoan,
@@ -85,6 +101,9 @@ impl CheckoutRefusal {
             Self::UnknownPatron => "checkout-error-unknown-patron",
             Self::Impossible(_) => "checkout-error-impossible",
             Self::NeedsConfirmation(_) => "checkout-error-needs-confirmation",
+            Self::NeedsException(_) => "checkout-error-needs-exception",
+            Self::ExceptionNotPermitted(_) => "checkout-error-exception-not-permitted",
+            Self::ExceptionReason(refusal) => refusal.message_key(),
             Self::OnLoan => "checkout-error-on-loan",
             Self::NoDueDate => "checkout-error-no-due-date",
         }

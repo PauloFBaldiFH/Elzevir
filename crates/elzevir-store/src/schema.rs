@@ -1061,6 +1061,11 @@ const MIGRATIONS: &[&str] = &[
     // step again.
     "SELECT 1;",
     include_str!("desk_exceptions.sql"),
+    // 226: the debt rows of the block matrix of the circulation choices
+    // (docs/specs/circulation/desk-exceptions.md, items 8 to 10), one column each, added
+    // by `circulation_settings::add_block_columns` when missing, so that tests can run the
+    // step again.
+    "SELECT 1;",
 ];
 
 /// The migration that creates `match_keys`.
@@ -1157,6 +1162,8 @@ const ITEM_NOTES_VERSION: i64 = 157;
 const ENTITY_HISTORY_VERSION: i64 = 216;
 /// The ceilings of the group "Debt and fines" of the circulation choices (W1-8b).
 const DEBT_CHOICES_VERSION: i64 = 224;
+/// The debt rows of the block matrix of the circulation choices (W1-8c).
+const BLOCK_CHOICES_VERSION: i64 = 226;
 /// Migration that drops `extra`.
 const DROP_EXTRA_VERSION: i64 = 13;
 /// Migration that adds the classes, and fills them with content, media, carrier and issuance.
@@ -1360,6 +1367,9 @@ fn apply_migrations(
             }
             if version == DEBT_CHOICES_VERSION {
                 crate::circulation_settings::add_debt_columns(&tx)?;
+            }
+            if version == BLOCK_CHOICES_VERSION {
+                crate::circulation_settings::add_block_columns(&tx)?;
             }
             if version == NO_CODES_VERSION || version == POLICIES_VERSION || version == 61 {
                 check_foreign_keys(&tx, version)?;
