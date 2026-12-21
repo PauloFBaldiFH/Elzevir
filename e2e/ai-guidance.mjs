@@ -137,6 +137,65 @@ export async function checkGuidance(page, base, signOut) {
   await search.press("Alt+i");
   await procedure.waitFor();
   await checkWaiting();
+  async function checkChat() {
+    const url = base + "/equipe/ia/conversa";
+    const toggle = dialog.locator(".chat-toggle");
+    const chat = dialog.locator(".catalog-chat");
+    const message = chat.locator("textarea");
+    const answer = chat.locator("[role=status]");
+    const send = async (text, expected) => {
+      await message.fill(text);
+      const reply = page.waitForResponse(url);
+      await message.press("Enter");
+      const response = await reply;
+      assert.equal(response.status(), expected);
+      assert.ok(!response.request().headers().referer);
+      return response.request().postDataJSON();
+    };
+    await input.fill("Unsent filters");
+    await toggle.press("Enter");
+    assert.ok(await focused(message));
+    await send("the second one", 422);
+    assert.equal(await message.inputValue(), "the second one");
+    // Two public candidates. A follow-up sends no transcript or labels.
+    const titles = ["<img src=x>", "Winter wind"];
+    const previous = [["1", "11"], ["2", "22"]];
+    const choices = titles.map((title, i) => ({
+      title, href: "/record/" + previous[i][1], evidence: [["Title", "winter"]],
+    }));
+    const reply = (context, refs, candidates) => page.route(url, route => route.fulfill({
+      json: { context, previous: refs, candidates },
+    }), { times: 1 });
+    await reply("winter", previous, choices);
+    assert.deepEqual(await send("Do you have books about winter?", 200),
+      { message: "Do you have books about winter?", context: "", previous: [] });
+    await answer.locator("ol a").last().waitFor();
+    assert.equal(await answer.locator("img").count(), 0);
+    assert.equal(await answer.locator("a").first().textContent(), titles[0]);
+    await reply("winter", [previous[1]], [choices[1]]);
+    assert.deepEqual(await send("o segundo", 200), { message: "o segundo", context: "winter", previous });
+    await answer.locator('a[href="/record/22"]').waitFor();
+    assert.equal(await answer.locator("a").count(), 1);
+    await chat.locator(".chat-clear").click();
+    assert.ok(await focused(message));
+    assert.equal(await chat.locator("a, li").count(), 0);
+    assert.deepEqual(await send("winter", 200), { message: "winter", context: "", previous: [] });
+    await chat.getByText(await form.getAttribute("data-empty")).waitFor();
+    await toggle.click();
+    assert.equal(await input.inputValue(), "Unsent filters");
+    await toggle.click();
+    assert.equal(await message.inputValue(), "");
+    await page.route(url, route => route.continue({
+      headers: { ...route.request().headers(), "x-elzevir-csrf": "stale" },
+    }), { times: 1 });
+    await send("winter", 403);
+    await denied();
+    assert.equal(await chat.count(), 0);
+    await search.press("Alt+i");
+    await procedure.waitFor();
+  }
+  await checkChat();
+
   // Strict years become the inclusive endpoints the OPAC will actually use.
   const preview = form.locator("a");
   for (const [period, key, year] of [

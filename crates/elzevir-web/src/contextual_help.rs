@@ -131,6 +131,25 @@ async fn procedure(
             "stop": t.get("guided-stop"),
             "stopped": t.get("guided-stopped"),
         });
+        reply.insert(
+            "chat".into(),
+            json!({
+                "open": t.get("guided-chat-open"),
+                "back": t.get("guided-chat-back"),
+                "hint": t.get("guided-chat-hint"),
+                "send": t.get("guided-chat-send"),
+                "clear": t.get("guided-chat-clear"),
+                "label": t.get("guided-chat-label"),
+                "you": t.get("guided-chat-you"),
+                "active": t.get("guided-chat-active"),
+                "narrow": t.get("guided-chat-narrow"),
+                "choose": t.get("guided-chat-choose"),
+                "add": t.get("guided-chat-add"),
+                "invalid": t.get("guided-chat-invalid"),
+                "changed": t.get("guided-chat-changed"),
+                "expired": t.get("guided-chat-expired"),
+            }),
+        );
         reply.insert("waiting".into(), waiting);
     }
     Ok(Json(Value::Object(reply)))
@@ -203,7 +222,7 @@ async fn matches_for(
     headers: &HeaderMap,
     text: String,
 ) -> Result<(StatusCode, Json<Value>), StatusCode> {
-    use elzevir_app::discovery::clues::{ClueError, ClueProblem, Field, candidates};
+    use elzevir_app::discovery::clues::{ClueError, ClueProblem, candidates};
     authorize(state, headers, "search").await?;
     let ports = state.inner.opac.clone();
     let (result, text) = tokio::task::spawn_blocking(move || {
@@ -236,10 +255,23 @@ async fn matches_for(
         }
     };
     let question = (found.len() > 1).then(|| t.get("guided-question"));
-    let choices: Vec<_> = found
+    let choices = choices(t, &found, &text);
+    Ok((
+        StatusCode::OK,
+        Json(json!({"candidates": choices, "question": question})),
+    ))
+}
+
+fn choices(
+    t: &elzevir_web_templates::I18n,
+    found: &[elzevir_app::discovery::clues::Candidate],
+    text: &str,
+) -> Vec<Value> {
+    use elzevir_app::discovery::clues::Field;
+    found
         .iter()
         .map(|candidate| {
-            let refinement = candidate.refinement(&text, &found).map(
+            let refinement = candidate.refinement(text, found).map(
                 |word| json!({"word": word, "label": t.get_with("guided-add-word", "word", word)}),
             );
             let evidence: Vec<_> = candidate
@@ -264,9 +296,78 @@ async fn matches_for(
                 "refinement": refinement,
             })
         })
+        .collect()
+}
+
+#[derive(serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Message {
+    message: String,
+    #[serde(default)]
+    context: String,
+    // Keep 64-bit IDs out of JavaScript numbers.
+    #[serde(default)]
+    previous: Vec<[String; 2]>,
+}
+
+pub(crate) async fn chat(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    body: axum::body::Bytes,
+) -> impl IntoResponse {
+    (
+        [(header::CACHE_CONTROL, "no-store")],
+        answer(&state, &headers, &body).await,
+    )
+}
+
+async fn answer(
+    state: &AppState,
+    headers: &HeaderMap,
+    body: &[u8],
+) -> Result<Json<Value>, StatusCode> {
+    use elzevir_app::discovery::clues::chat::{ChatError, reply};
+    use elzevir_domain::catalog::{InstanceId, WorkId};
+
+    authorize(state, headers, "search").await?;
+    let invalid = StatusCode::UNPROCESSABLE_ENTITY;
+    let input: Message = serde_json::from_slice(body).map_err(|_| invalid)?;
+    let previous = input
+        .previous
+        .iter()
+        .map(|[work, instance]| {
+            Some((
+                WorkId(work.parse().ok()?),
+                InstanceId(instance.parse().ok()?),
+            ))
+        })
+        .collect::<Option<Vec<_>>>()
+        .ok_or(invalid)?;
+    let ports = state.inner.opac.clone();
+    let result = tokio::task::spawn_blocking(move || {
+        reply(
+            &*ports.index,
+            &*ports.catalog,
+            &input.message,
+            &input.context,
+            &previous,
+        )
+    })
+    .await
+    .map_err(|_| StatusCode::SERVICE_UNAVAILABLE)?;
+    authorize(state, headers, "search").await?;
+    let (context, found) = result.map_err(|error| match error {
+        ChatError::Invalid => invalid,
+        ChatError::Changed => StatusCode::CONFLICT,
+        ChatError::Unavailable => StatusCode::SERVICE_UNAVAILABLE,
+    })?;
+    let references: Vec<_> = found
+        .iter()
+        .map(|c| [c.work.0.to_string(), c.instance.0.to_string()])
         .collect();
-    Ok((
-        StatusCode::OK,
-        Json(json!({"candidates": choices, "question": question})),
-    ))
+    Ok(Json(json!({
+        "context": context,
+        "previous": references,
+        "candidates": choices(&state.inner.i18n, &found, &context),
+    })))
 }
