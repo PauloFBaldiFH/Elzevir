@@ -20,7 +20,8 @@ use crate::{CommandFailed, StoreError};
 const KEPT: &str = "t.patron_id = ?1 AND (?2 IS NULL OR substr(t.returned_at, 1, 10) >= ?2)";
 
 /// The main author of the Instance's Work.
-const AUTHOR: &str = "(SELECT a.heading FROM contributions c JOIN agents a ON a.id = c.agent_id
+pub(crate) const AUTHOR: &str =
+    "(SELECT a.heading FROM contributions c JOIN agents a ON a.id = c.agent_id
       WHERE c.work_id = n.work_id ORDER BY c.position LIMIT 1)";
 
 /// The `ORDER BY` of each order: fixed text, never built from the request. Titles follow
@@ -41,7 +42,7 @@ const fn order_by(order: HistoryOrder) -> &'static str {
 }
 
 /// Whether `patron` exists, is not anonymized and keeps a reading history now.
-fn consents(c: &Connection, patron: PatronId) -> rusqlite::Result<bool> {
+pub(crate) fn consents(c: &Connection, patron: PatronId) -> rusqlite::Result<bool> {
     Ok(c.query_row(
         "SELECT 1 FROM patrons WHERE id = ?1 AND anonymized_at IS NULL AND reading_history = 1",
         params![patron.0],

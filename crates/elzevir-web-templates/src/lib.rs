@@ -742,6 +742,27 @@ pub struct OpacReadingHistory<'a> {
     pub next: Option<String>,
 }
 
+/// `GET /conta/reservas/historico`: the patron's own ended holds
+/// (docs/specs/opac/patron-account.md, items 75 to 77).
+#[derive(Template)]
+#[template(path = "opac_ended_holds.html")]
+pub struct OpacEndedHolds<'a> {
+    /// Interface texts.
+    pub t: &'a I18n,
+    /// "N ended holds".
+    pub count: String,
+    /// "Page 2 of 5".
+    pub page_text: String,
+    /// The number of the first hold of the page in the whole list, from 1.
+    pub first: usize,
+    /// The holds of the page; `dates` says the library, the days and how it ended.
+    pub holds: Vec<HistoryLoan>,
+    /// The page before, if any.
+    pub previous: Option<String>,
+    /// The page after, if any.
+    pub next: Option<String>,
+}
+
 /// One search result as the list shows it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ResultLine {
