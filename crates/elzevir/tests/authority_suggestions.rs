@@ -13,7 +13,8 @@ use std::sync::Arc;
 
 use elzevir_app::authority_merge::{AuthorityMerge, MergedPair};
 use elzevir_app::authority_search::{
-    AuthorityBatch, AuthorityClass, AuthorityIndex, FoundAuthority, IndexedSuggestions,
+    AuthorityBatch, AuthorityClass, AuthorityIndex, AuthorityList, AuthorityLookup, FoundAuthority,
+    FoundPage, IndexedSuggestions, ListedAuthority,
     index_authorities_until,
 };
 use elzevir_app::catalog::{
@@ -285,6 +286,10 @@ impl AuthorityIndex for Broken {
     ) -> Result<Vec<FoundAuthority>, SearchError> {
         Err(SearchError("broken".to_owned()))
     }
+
+    fn page(&self, _: AuthorityClass, _: &str, _: usize, _: usize) -> Result<FoundPage, SearchError> {
+        Err(SearchError("broken".to_owned()))
+    }
 }
 
 #[test]
@@ -352,4 +357,117 @@ fn authorities_stored_before_the_index_are_queued_once_by_its_migration() {
         owned(&[("Assis, Machado de, 1839-1908", 2)])
     );
     assert_eq!(subjects(&found, "hortas"), ["Hortas urbanas"]);
+}
+
+fn listed(list: &AuthorityList) -> Vec<(String, Vec<String>, u64)> {
+    list.rows
+        .iter()
+        .map(|row: &ListedAuthority| (row.heading.clone(), row.variants.clone(), row.works))
+        .collect()
+}
+
+fn look_up(
+    found: &impl AuthorityLookup,
+    class: Option<AuthorityClass>,
+    text: &str,
+    page: usize,
+) -> AuthorityList {
+    found
+        .look_up(class, text, NonZeroUsize::new(page).unwrap())
+        .unwrap()
+}
+
+/// The top bar's list (authorities.md, items 35 to 38): three letters find the headings
+/// that begin with them and the authorities with a variant form that does, which the row
+/// shows; accents are ignored either way.
+#[test]
+fn the_list_finds_headings_and_variant_forms_by_their_start() {
+    let dir = tempfile::tempdir().unwrap();
+    let store = open(&dir);
+    catalog(&store);
+    add(&store, "Notas", vec![person("Ribeiro, Lia")], Vec::new());
+    let (from, from_version) = agent(&store, "Ribeyro, Lía");
+    let (into, into_version) = agent(&store, "Ribeiro, Lia");
+    submit(
+        &store,
+        CatalogCommand::MergeAuthorities(Box::new(AuthorityMerge {
+            pair: MergedPair::Agents { from, into },
+            from_version,
+            into_version,
+        })),
+    );
+    let index = Arc::new(TantivyAuthorities::in_memory().unwrap());
+    let found = suggestions(&store, &index);
+    let list = look_up(&found, None, "rib", 1);
+    assert_eq!(list.class, AuthorityClass::Agent);
+    assert_eq!((list.agents, list.subjects), (1, 0));
+    assert_eq!(listed(&list), [("Ribeiro, Lia".to_owned(), vec![], 2)]);
+    // Only the variant form holds "ribey": it is shown, with or without the accent.
+    for text in ["ribey", "RIBEY lía", "ribey lia"] {
+        assert_eq!(
+            listed(&look_up(&found, None, text, 1)),
+            [("Ribeiro, Lia".to_owned(), vec!["Ribeyro, Lía".to_owned()], 2)],
+            "{text}"
+        );
+    }
+    // An authority without variant forms is found by its heading alone.
+    assert_eq!(
+        listed(&look_up(&found, None, "lim", 1)),
+        [("Lima, Ana".to_owned(), vec![], 1)]
+    );
+    // Only subjects found: the list opens on them; uncontrolled terms are not there.
+    let list = look_up(&found, None, "hort", 1);
+    assert_eq!(list.class, AuthorityClass::Subject);
+    assert_eq!((list.agents, list.subjects), (0, 1));
+    assert_eq!(listed(&list), [("Hortas urbanas".to_owned(), vec![], 1)]);
+    let agents = look_up(&found, Some(AuthorityClass::Agent), "hort", 1);
+    assert!(agents.rows.is_empty());
+    assert_eq!(agents.total(), 0);
+    assert!(look_up(&found, None, "", 1).rows.is_empty());
+}
+
+/// Many matches come in pages of 25 with the true count, and a page past the last is empty
+/// with the count still there (item 37).
+#[test]
+fn many_matches_are_paged_with_their_total() {
+    let dir = tempfile::tempdir().unwrap();
+    let store = open(&dir);
+    let names: Vec<NewContribution> = (0..30)
+        .map(|n| person(&format!("Moura, Autor {n:02}")))
+        .collect();
+    add(&store, "Antologia", names, Vec::new());
+    let index = Arc::new(TantivyAuthorities::in_memory().unwrap());
+    let found = suggestions(&store, &index);
+    let first = look_up(&found, None, "mou", 1);
+    assert_eq!((first.rows.len(), first.agents), (25, 30));
+    let second = look_up(&found, None, "mou", 2);
+    assert_eq!((second.rows.len(), second.agents), (5, 30));
+    let mut every: Vec<String> = first
+        .rows
+        .iter()
+        .chain(&second.rows)
+        .map(|row| row.heading.clone())
+        .collect();
+    every.sort();
+    every.dedup();
+    assert_eq!(every.len(), 30);
+    let past = look_up(&found, None, "mou", 3);
+    assert_eq!((past.rows.len(), past.agents), (0, 30));
+}
+
+/// If the index cannot be read, the list says so rather than listing nothing (item 40).
+#[test]
+fn a_failing_index_fails_the_list() {
+    let dir = tempfile::tempdir().unwrap();
+    let store = open(&dir);
+    catalog(&store);
+    let found = IndexedSuggestions {
+        index: Arc::new(Broken),
+        rows: Arc::clone(&store),
+    };
+    assert!(
+        found
+            .look_up(None, "assis", NonZeroUsize::MIN)
+            .is_err()
+    );
 }

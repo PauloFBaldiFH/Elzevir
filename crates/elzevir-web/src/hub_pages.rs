@@ -276,7 +276,7 @@ pub(crate) fn scope_keys(
     SCOPES
         .iter()
         .find(|scope| {
-            scope.target.is_some_and(|(route, _)| route == screen.route)
+            scope.target.0 == screen.route
                 && (scope.allowed)(state, session)
         })
         .and_then(|scope| scope.shortcut)

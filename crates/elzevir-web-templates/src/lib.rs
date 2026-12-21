@@ -46,6 +46,7 @@ mod staff_authority_duplicates;
 mod staff_authority_linking;
 mod staff_authority_merge;
 mod staff_authority_unlink;
+mod staff_authority_list;
 mod staff_authority_unused;
 mod staff_authority_works;
 mod staff_bar;
@@ -165,6 +166,7 @@ pub use staff_authority_duplicates::{
 pub use staff_authority_linking::{AmbiguousView, AuthorityLinkingPage, LinkView};
 pub use staff_authority_merge::{AuthorityMergeDialog, MergeSide, MergeSwap};
 pub use staff_authority_unlink::{AuthorityUnlinkDialog, UnlinkWorkView};
+pub use staff_authority_list::{AuthorityListPage, AuthorityRow, AuthorityTab};
 pub use staff_authority_unused::{UnusedAuthoritiesPage, UnusedAuthorityView, UnusedNotice};
 pub use staff_authority_works::{AuthorityWorkView, AuthorityWorksDialog};
 pub use staff_bar::{

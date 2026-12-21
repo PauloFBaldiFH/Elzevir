@@ -10,7 +10,7 @@ use std::num::NonZeroUsize;
 use std::sync::Arc;
 
 use crate::authority_duplicates::folded;
-use crate::authority_unlink::LinkedAuthority;
+use crate::authority_unlink::{LinkedAuthority, UnlinkingKind};
 use crate::catalog::CatalogReadError;
 use crate::search::{Effect, EffectLog, EffectLogError, IndexReport, SearchError};
 use crate::suggestions::{
@@ -62,6 +62,15 @@ pub struct FoundAuthority {
     pub begins: bool,
 }
 
+/// One page of the authorities found, with how many are found in all.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct FoundPage {
+    /// The authorities of this page, in the order of [`AuthorityIndex::find`].
+    pub found: Vec<FoundAuthority>,
+    /// How many authorities of the class match, on every page.
+    pub total: u64,
+}
+
 /// Port: the authorities' search index.
 pub trait AuthorityIndex: Send + Sync {
     /// The last outbox id already in the index (0 for a new index).
@@ -92,6 +101,21 @@ pub trait AuthorityIndex: Send + Sync {
         text: &str,
         limit: usize,
     ) -> Result<Vec<FoundAuthority>, SearchError>;
+
+    /// The authorities [`AuthorityIndex::find`] would list for `text`, after the first
+    /// `skip` and at most `limit`, with how many it finds in all (authorities.md, items 35
+    /// and 37).
+    ///
+    /// # Errors
+    ///
+    /// When the index cannot be read.
+    fn page(
+        &self,
+        class: AuthorityClass,
+        text: &str,
+        skip: usize,
+        limit: usize,
+    ) -> Result<FoundPage, SearchError>;
 }
 
 /// Port: the authorities as the index sees them.
@@ -233,6 +257,199 @@ where
     }
 }
 
+/// How many authorities a page of the list shows (authorities.md, item 37).
+pub const LIST_PAGE: usize = 25;
+
+/// The longest search the list reads, in characters (item 37).
+pub const MAX_LOOKUP: usize = 200;
+
+/// An authority on the list (item 38).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ListedAuthority {
+    /// Which authority.
+    pub authority: LinkedAuthority,
+    /// Its class and kind, for its icon.
+    pub kind: UnlinkingKind,
+    /// Its heading.
+    pub heading: String,
+    /// Its variant forms that hold every word typed, when the heading does not.
+    pub variants: Vec<String>,
+    /// How many Works name it.
+    pub works: u64,
+}
+
+/// One page of the list of authorities (items 36 and 37).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct AuthorityList {
+    /// The tab shown.
+    pub class: AuthorityClass,
+    /// Its authorities on this page.
+    pub rows: Vec<ListedAuthority>,
+    /// How many agents are found in all.
+    pub agents: u64,
+    /// How many controlled subjects are found in all.
+    pub subjects: u64,
+}
+
+impl AuthorityList {
+    /// How many authorities the tab shown finds in all.
+    #[must_use]
+    pub const fn total(&self) -> u64 {
+        match self.class {
+            AuthorityClass::Agent => self.agents,
+            AuthorityClass::Subject => self.subjects,
+        }
+    }
+}
+
+/// Port: the list of authorities that the top bar's Authorities scope opens
+/// (authorities.md, items 33 to 41).
+pub trait AuthorityLookup: Send + Sync {
+    /// Page `page` (from 1) of the authorities of `class` that `text` finds, as
+    /// [`AuthorityIndex::find`] orders them; without a class, the agents, or the subjects
+    /// when only subjects are found (item 36).
+    ///
+    /// # Errors
+    ///
+    /// When the index or storage cannot be read.
+    fn look_up(
+        &self,
+        class: Option<AuthorityClass>,
+        text: &str,
+        page: NonZeroUsize,
+    ) -> Result<AuthorityList, CatalogReadError>;
+}
+
+impl<I, S> AuthorityLookup for IndexedSuggestions<I, S>
+where
+    I: AuthorityIndex + ?Sized,
+    S: SuggestionsById + AuthorityDocuments + ?Sized,
+{
+    fn look_up(
+        &self,
+        class: Option<AuthorityClass>,
+        text: &str,
+        page: NonZeroUsize,
+    ) -> Result<AuthorityList, CatalogReadError> {
+        let text: String = text.chars().take(MAX_LOOKUP).collect();
+        let failed = |error: SearchError| CatalogReadError(error.0);
+        let skip = (page.get() - 1).saturating_mul(LIST_PAGE);
+        let agents = self.index.page(AuthorityClass::Agent, &text, 0, 0).map_err(failed)?;
+        let subjects = self.index.page(AuthorityClass::Subject, &text, 0, 0).map_err(failed)?;
+        let class = class.unwrap_or(if agents.total == 0 && subjects.total > 0 {
+            AuthorityClass::Subject
+        } else {
+            AuthorityClass::Agent
+        });
+        let found = self.index.page(class, &text, skip, LIST_PAGE).map_err(failed)?;
+        Ok(AuthorityList {
+            class,
+            rows: self.listed(&found.found, &text)?,
+            agents: agents.total,
+            subjects: subjects.total,
+        })
+    }
+}
+
+impl<I, S> IndexedSuggestions<I, S>
+where
+    I: ?Sized,
+    S: SuggestionsById + AuthorityDocuments + ?Sized,
+{
+    /// The rows of `found`, in its order, without those storage no longer has.
+    fn listed(
+        &self,
+        found: &[FoundAuthority],
+        text: &str,
+    ) -> Result<Vec<ListedAuthority>, CatalogReadError> {
+        let authorities: Vec<LinkedAuthority> = found.iter().map(|found| found.authority).collect();
+        let agent_ids: Vec<_> = authorities
+            .iter()
+            .filter_map(|authority| match authority {
+                LinkedAuthority::Agent(id) => Some(*id),
+                LinkedAuthority::Subject(_) => None,
+            })
+            .collect();
+        let subject_ids: Vec<_> = authorities
+            .iter()
+            .filter_map(|authority| match authority {
+                LinkedAuthority::Subject(id) => Some(*id),
+                LinkedAuthority::Agent(_) => None,
+            })
+            .collect();
+        let agents = if agent_ids.is_empty() { Vec::new() } else { self.rows.agents_by_id(&agent_ids)? };
+        let subjects = if subject_ids.is_empty() {
+            Vec::new()
+        } else {
+            self.rows.subjects_by_id(&subject_ids)?
+        };
+        let documents = if authorities.is_empty() {
+            Vec::new()
+        } else {
+            self.rows
+                .authority_documents(&authorities)
+                .map_err(|error| CatalogReadError(error.0))?
+        };
+        let words = folded_words(text);
+        Ok(authorities
+            .into_iter()
+            .filter_map(|authority| {
+                let (kind, heading, works) = match authority {
+                    LinkedAuthority::Agent(id) => agents
+                        .iter()
+                        .find(|row| row.id == id)
+                        .map(|row| (UnlinkingKind::Agent(row.kind), &row.heading, row.works))?,
+                    LinkedAuthority::Subject(id) => subjects
+                        .iter()
+                        .find(|row| row.id == id)
+                        .map(|row| (UnlinkingKind::Subject(row.kind), &row.heading, row.works))?,
+                };
+                let variants = if holds_every_word(heading, &words) {
+                    Vec::new()
+                } else {
+                    documents
+                        .iter()
+                        .find(|(known, _)| *known == authority)
+                        .and_then(|(_, document)| document.as_ref())
+                        .map(|document| {
+                            document
+                                .variants
+                                .iter()
+                                .filter(|variant| holds_every_word(variant, &words))
+                                .cloned()
+                                .collect()
+                        })
+                        .unwrap_or_default()
+                };
+                Some(ListedAuthority {
+                    authority,
+                    kind,
+                    heading: heading.clone(),
+                    variants,
+                    works,
+                })
+            })
+            .collect())
+    }
+}
+
+/// The words of `text` as names compare: lower case and without accents.
+fn folded_words(text: &str) -> Vec<String> {
+    folded(text)
+        .split(|c: char| !c.is_alphanumeric())
+        .filter(|word| !word.is_empty())
+        .map(str::to_owned)
+        .collect()
+}
+
+/// Whether every word of `words` starts a word of `name` (item 35).
+fn holds_every_word(name: &str, words: &[String]) -> bool {
+    let own = folded_words(name);
+    words
+        .iter()
+        .all(|word| own.iter().any(|known| known.starts_with(word.as_str())))
+}
+
 fn begins(found: &[FoundAuthority], authority: LinkedAuthority) -> bool {
     found
         .iter()
@@ -322,6 +539,16 @@ mod tests {
             _: usize,
         ) -> Result<Vec<FoundAuthority>, SearchError> {
             Ok(Vec::new())
+        }
+
+        fn page(
+            &self,
+            _: AuthorityClass,
+            _: &str,
+            _: usize,
+            _: usize,
+        ) -> Result<FoundPage, SearchError> {
+            Ok(FoundPage::default())
         }
     }
 
