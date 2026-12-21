@@ -635,9 +635,8 @@
       "nota": "Koha uses it for bundles of items, and Elzevir has none (lost-items.md, section 6). A kit is one item today, with its pieces in the notes."
     },
     "CalculateFinesOnBackdate": {
-      "destino": "planejada",
-      "item": "W2-14",
-      "nota": "The card brings the check-in with a stated date, and with it whether the fine follows that date."
+      "destino": "fixo",
+      "nota": "No setting: it only matters when CalculateFinesOnReturn is off, and Elzevir always charges on return (decision F-01); a backdated check-in counts the fine up to its date (check-in.md, items 15 to 20)."
     },
     "CalculateFinesOnReturn": {
       "destino": "fixo",
