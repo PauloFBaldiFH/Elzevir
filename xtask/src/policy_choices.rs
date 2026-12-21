@@ -194,11 +194,12 @@ fn value_type(value: &Value, at: &str, koha_defaults: &[&str]) -> Result<String,
     }
 }
 
-/// A default amount as Koha installs it, in cents: empty and zero are no limit (`None`).
+/// A default amount as Koha installs it, in cents: empty and `0`, false in Perl, are no
+/// limit (`None`); `0.00` is a limit of zero.
 /// Only whole units with up to two decimals are accepted, which is how Koha writes them.
 fn cents(text: &str) -> Result<Option<i64>, String> {
     let wrong = || format!("{text:?} is not an amount");
-    if text.is_empty() {
+    if text.is_empty() || text == "0" {
         return Ok(None);
     }
     let (whole, fraction) = text.split_once('.').unwrap_or((text, ""));
@@ -212,8 +213,7 @@ fn cents(text: &str) -> Result<Option<i64>, String> {
     }
     let units: i64 = whole.parse().map_err(|_| wrong())?;
     let fraction: i64 = format!("{fraction:0<2}").parse().map_err(|_| wrong())?;
-    let total = units * 100 + fraction;
-    Ok((total != 0).then_some(total))
+    Ok(Some(units * 100 + fraction))
 }
 
 fn strings<'a>(value: &'a Value, name: &str, at: &str) -> Result<Vec<&'a str>, String> {
@@ -529,6 +529,7 @@ mod tests {
         );
         assert_eq!(cents(""), Ok(None));
         assert_eq!(cents("0"), Ok(None));
+        assert_eq!(cents("0.00"), Ok(Some(0)));
         assert_eq!(cents("2.5"), Ok(Some(250)));
         assert_eq!(cents("100"), Ok(Some(10_000)));
         assert!(cents("-1").is_err());

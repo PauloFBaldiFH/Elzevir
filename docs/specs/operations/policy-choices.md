@@ -196,20 +196,22 @@
 
 23. **The group "Debt and fines"** (evolution roadmap item `W1-8b`). Its
     choices have the type `money_limit`: an amount above which something
-    stops, or no limit. Koha keeps them as free-text amounts where empty and
-    zero both mean no limit, because Perl compares them in a boolean context
-    first (`CanBookBeIssued`, `CanBookBeRenewed`,
-    `Koha::Patron::can_place_holds`, `C4::Overdues::UpdateFine`). The
+    stops, or no limit. Koha keeps them as free text that Perl reads as true
+    or false before comparing it (`CanBookBeIssued`, `CanBookBeRenewed`,
+    `Koha::Patron::can_place_holds`, `C4::Overdues::UpdateFine`): empty and
+    `0` are false, so they mean no limit, while `0.00` is true and is a limit
+    of zero, which stops at any debt or charges no fine at all. Elzevir keeps
+    the three values apart: "No limit", a limit of 0.00, and an amount. The
     registry writes Koha's default as Koha installs it (`"5"`, `""`), and
     codegen checks it against the inventory and turns it into cents.
     - Migration 224 adds one column per ceiling of the group to
       `circulation_settings`, in cents: empty means the file or Koha's
-      default applies, `0` is the library's explicit "No limit", any other
-      value the amount; the `CHECK` refuses a negative value. An empty column
-      and "No limit" are not the same: resetting a saved "No limit" gives
-      Koha's 5.00 back. A limit of zero is refused (`AmountNotPositive`): in
-      Koha it meant no limit, and the screen should not show 0.00 for a value
-      that blocks nothing; "No limit" says it.
+      default applies, `-1` is the library's "No limit", and any other value
+      is the amount, zero included; the `CHECK` refuses anything below `-1`.
+      An empty column, "No limit" and a limit of zero are three different
+      things: resetting a saved "No limit" gives Koha's 5.00 back, and a
+      limit of zero refuses a patron who owes one cent. A negative amount is
+      refused (`NegativeAmount`).
     - `circulation.debt.hold_debt_limit` (Koha: `maxoutstanding`, 5.00):
       above it, a patron who owes more, counting debits and credits
       (`Koha::Account::balance`), places no hold in the OPAC or the API
@@ -238,8 +240,8 @@
       debt limit, the patrons whose debt is above the limit in force now and
       above the amount typed; for the fine cap, the patrons whose overdue
       fines already reach the cap now and with the amount typed, whose fines
-      would stop growing. A refusal (no reason, an amount that is not one,
-      zero) answers 422 with the page and what was typed kept, the reason
+      would stop growing. A refusal (no reason, an amount that is not one)
+      answers 422 with the page and what was typed kept, the reason
       included. The undo of a money choice posts the value it restores in
       cents and needs the reason too.
 

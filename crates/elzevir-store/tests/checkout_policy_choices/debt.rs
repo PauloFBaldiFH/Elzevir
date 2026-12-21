@@ -97,8 +97,8 @@ fn the_hold_debt_limit_saved_decides_the_next_hold_a_patron_places() {
         Err(CirculationSettingsRefusal::ReasonRequired(HOLD_LIMIT))
     );
     assert_eq!(
-        save_money(&library, HOLD_LIMIT, limit(0), Some("zero")),
-        Err(CirculationSettingsRefusal::AmountNotPositive(HOLD_LIMIT))
+        save_money(&library, HOLD_LIMIT, limit(-1), Some("below")),
+        Err(CirculationSettingsRefusal::NegativeAmount(HOLD_LIMIT))
     );
     assert_eq!(store.circulation_row().unwrap().hold_debt_limit, None);
 
@@ -131,10 +131,10 @@ fn the_hold_debt_limit_saved_decides_the_next_hold_a_patron_places() {
     );
 }
 
-/// "No limit" and an empty column are different: the first is the library's decision,
-/// the second gives Koha's 5.00 back.
+/// "No limit", a limit of zero and an empty column are three values: no debt stops the
+/// hold, any debt does, and Koha's 5.00 applies again.
 #[test]
-fn no_limit_is_saved_and_differs_from_the_default() {
+fn no_limit_a_zero_limit_and_the_default_are_three_values() {
     let dir = tempfile::tempdir().unwrap();
     let library = owing(&dir);
     let asked = (HoldLevel::Record, library.central);
@@ -154,11 +154,20 @@ fn no_limit_is_saved_and_differs_from_the_default() {
             .hold_asked(library.patron, "0001", asked, true)
             .is_ok()
     );
+    // A limit of zero is not "No limit": any debt stops the next hold (Koha's `0.00`).
+    save_money(&library, HOLD_LIMIT, limit(0), Some("no debt allowed")).unwrap();
+    assert_eq!(
+        library.hold_asked(library.patron, "0002", asked, true),
+        Err(HoldRefused::Rules(HoldRefusal::DebtLimit {
+            owed: Money(600),
+            limit: Money(0),
+        }))
+    );
     let reset = change(
         &library,
         CirculationSettingsCommand::Reset {
             choice: HOLD_LIMIT,
-            row_version: 2,
+            row_version: 3,
             reason: Some("back to Koha".to_owned()),
         },
     );
@@ -176,7 +185,7 @@ fn no_limit_is_saved_and_differs_from_the_default() {
     assert!(
         connection
             .execute(
-                "UPDATE circulation_settings SET hold_debt_limit = -1 WHERE id = 1",
+                "UPDATE circulation_settings SET hold_debt_limit = -2 WHERE id = 1",
                 []
             )
             .is_err()

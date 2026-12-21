@@ -85,7 +85,8 @@ const fn resolve<T: Copy>(file: Option<T>, key: &'static str, koha_default: T) -
 pub enum MoneyLimit {
     /// Nothing stops, whatever the amount.
     NoLimit,
-    /// Above this amount, which is more than zero.
+    /// Above this amount, zero or more: a limit of zero stops at any debt, or charges no
+    /// fine at all (Koha's `0.00`).
     Above(Money),
 }
 
@@ -99,11 +100,12 @@ impl MoneyLimit {
         }
     }
 
-    /// The limit Koha installs, from the registry's cents (`None` is no limit).
+    /// The limit from an amount in cents (`None` is no limit; a negative amount, which no
+    /// Koha preference holds, is read as no limit too).
     #[must_use]
     pub const fn from_cents(cents: Option<i64>) -> Self {
         match cents {
-            Some(cents) if cents > 0 => Self::Above(Money(cents)),
+            Some(cents) if cents >= 0 => Self::Above(Money(cents)),
             _ => Self::NoLimit,
         }
     }
@@ -717,7 +719,7 @@ mod tests {
             limited.hold(HoldPlacer::Patron).max_outstanding,
             Some(Money(1))
         );
-        assert_eq!(MoneyLimit::from_cents(Some(0)), MoneyLimit::NoLimit);
+        assert_eq!(MoneyLimit::from_cents(Some(0)), MoneyLimit::Above(Money(0)));
         assert_eq!(MoneyLimit::from_cents(None), MoneyLimit::NoLimit);
     }
 }

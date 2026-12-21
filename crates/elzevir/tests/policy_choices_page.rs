@@ -426,12 +426,15 @@ fn a_money_choice_previews_the_amount_typed_and_needs_a_reason() {
     let no_reason = form("save", "limit", "7,50", "  ");
     assert_status(&no_reason, 422);
     assert_says(&no_reason, &["say why in", "value=\"7,50\""]);
-    for amount in ["0", "abc", "-1"] {
+    for amount in ["abc", "-1", "1,234"] {
         let wrong = form("save", "limit", amount, "board decision");
         assert_status(&wrong, 422);
         assert_says(
             &wrong,
-            &["the amount is above zero", ">board decision</textarea>"],
+            &[
+                "type an amount of zero or more",
+                ">board decision</textarea>",
+            ],
         );
     }
 

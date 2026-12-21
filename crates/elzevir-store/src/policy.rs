@@ -46,20 +46,23 @@ pub(crate) fn circulation_row(connection: &Connection) -> rusqlite::Result<Circu
         .unwrap_or(CirculationRow::EMPTY))
 }
 
-/// A money choice's column: `0` is the library's "no limit", any other value the amount
-/// in cents (the column's `CHECK` keeps it from being negative).
+/// What a money choice's column holds for the library's "No limit"; any other value is
+/// the amount in cents, zero included (the column's `CHECK` allows nothing below it).
+const NO_LIMIT: i64 = -1;
+
+/// A money choice's column read back.
 pub(crate) const fn money_limit(cents: i64) -> MoneyLimit {
-    if cents > 0 {
-        MoneyLimit::Above(Money(cents))
-    } else {
+    if cents == NO_LIMIT {
         MoneyLimit::NoLimit
+    } else {
+        MoneyLimit::Above(Money(cents))
     }
 }
 
-/// The column of a money choice: `0` for no limit, else the amount in cents.
+/// The column of a money choice.
 pub(crate) const fn money_column(limit: MoneyLimit) -> i64 {
     match limit {
-        MoneyLimit::NoLimit => 0,
+        MoneyLimit::NoLimit => NO_LIMIT,
         MoneyLimit::Above(Money(cents)) => cents,
     }
 }

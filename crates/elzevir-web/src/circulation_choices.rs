@@ -501,7 +501,7 @@ fn refusal_text(t: &I18n, refusal: CirculationSettingsRefusal) -> String {
         | CirculationSettingsRefusal::WrongType(Choice(key)) => {
             t.get_with("choices-error-value", "choice", &t.get(key.info().question))
         }
-        CirculationSettingsRefusal::AmountNotPositive(Choice(key)) => t.get_with(
+        CirculationSettingsRefusal::NegativeAmount(Choice(key)) => t.get_with(
             "choices-error-amount",
             "choice",
             &t.get(key.info().question),

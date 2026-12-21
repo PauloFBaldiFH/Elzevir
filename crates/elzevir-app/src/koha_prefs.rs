@@ -1530,6 +1530,7 @@ mod tests {
         for (koha, limit) in [
             ("", MoneyLimit::NoLimit),
             ("0", MoneyLimit::NoLimit),
+            ("0.00", MoneyLimit::Above(Money(0))),
             ("20", MoneyLimit::Above(Money(2_000))),
             ("7.5", MoneyLimit::Above(Money(750))),
         ] {

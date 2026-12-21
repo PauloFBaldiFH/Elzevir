@@ -115,7 +115,7 @@ impl CirculationSettingsCommand {
     }
 
     /// The first choice that this command cannot write: one of another domain's row, a
-    /// value of another type, a money limit of zero or less, or a change of a money or
+    /// value of another type, a money limit below zero, or a change of a money or
     /// patron-block choice without a reason (items 14 and 23).
     ///
     /// # Errors
@@ -129,8 +129,8 @@ impl CirculationSettingsCommand {
                 Some(value) if !value.fits(choice.0) => {
                     Err(CirculationSettingsRefusal::WrongType(choice))
                 }
-                Some(ChoiceValue::MoneyLimit(MoneyLimit::Above(amount))) if amount.0 <= 0 => {
-                    Err(CirculationSettingsRefusal::AmountNotPositive(choice))
+                Some(ChoiceValue::MoneyLimit(MoneyLimit::Above(amount))) if amount.0 < 0 => {
+                    Err(CirculationSettingsRefusal::NegativeAmount(choice))
                 }
                 _ => Ok(()),
             }
@@ -177,9 +177,9 @@ pub enum CirculationSettingsRefusal {
     /// The value is not of the choice's type.
     #[error("the value does not fit {}", .0.0.key())]
     WrongType(Choice),
-    /// A money limit of zero or less: Koha read zero as no limit, which is its own value.
-    #[error("the amount of {} is not above zero", .0.0.key())]
-    AmountNotPositive(Choice),
+    /// A money limit below zero.
+    #[error("the amount of {} is below zero", .0.0.key())]
+    NegativeAmount(Choice),
     /// The choice moves money or blocks patrons, and the change gives no reason, or one
     /// longer than [`REASON_MAX_CHARS`].
     #[error("changing {} needs a reason", .0.0.key())]
@@ -498,7 +498,7 @@ mod tests {
         }
     }
 
-    /// A money or patron-block choice needs a reason; a limit is above zero (item 23).
+    /// A money or patron-block choice needs a reason; a limit is zero or more (item 23).
     #[test]
     fn money_choices_need_a_reason_and_an_amount_above_zero() {
         use elzevir_domain::catalog::Money;
@@ -520,9 +520,11 @@ mod tests {
             Ok(())
         );
         assert_eq!(
-            save(cap, limit(0), Some("zero")).check(),
-            Err(CirculationSettingsRefusal::AmountNotPositive(Choice(cap)))
+            save(cap, limit(-1), Some("below")).check(),
+            Err(CirculationSettingsRefusal::NegativeAmount(Choice(cap)))
         );
+        // A limit of zero is a limit: no debt, or no fine (Koha's `0.00`).
+        assert_eq!(save(cap, limit(0), Some("zero")).check(), Ok(()));
         assert_eq!(
             save(cap, ChoiceValue::Boolean(true), Some("r")).check(),
             Err(CirculationSettingsRefusal::WrongType(Choice(cap)))
