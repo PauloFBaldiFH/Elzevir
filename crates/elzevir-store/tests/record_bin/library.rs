@@ -3,7 +3,7 @@
 //! Fictional records and people only.
 
 use std::collections::BTreeSet;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use elzevir_app::catalog::{
     CatalogCommand, CatalogOutput, CatalogRefusal, StatementReader, StatementsUpdate,
@@ -101,7 +101,7 @@ fn full_record() -> Vec<Field> {
             *b" 7",
             &[
                 (b'a', "Assunto um"),
-                (b'x', "Aspecto"),
+                (b'z', "Cidade Fictícia"),
                 (b'2', "bnaf"),
                 (b'0', "(XX)s1"),
             ],
@@ -198,6 +198,16 @@ pub(crate) fn plain_record(number: &str, title: &str, barcode: &str) -> Vec<u8> 
     ])
 }
 
+/// A record that names its host by control number.
+pub(crate) fn part_record(number: &str, title: &str, host: &str) -> Vec<u8> {
+    iso2709(vec![
+        control(*b"001", number),
+        control(*b"003", "XX-Ficticia"),
+        data(*b"245", *b"10", &[(b'a', title)]),
+        data(*b"773", *b"0 ", &[(b'w', host)]),
+    ])
+}
+
 /// A value the ontology allows for `property`, as the coverage test of the model picks.
 fn sample(property: &bibframe::Property) -> Value {
     if property.kind == PropertyKind::Datatype {
@@ -232,12 +242,16 @@ pub(crate) const fn at(entity: EntityKind, id: i64) -> EntityRef {
     EntityRef { entity, id }
 }
 
+fn open(path: &Path) -> ElzevirStore {
+    ElzevirStore::open(path, &StoreConfig::default(), ElzevirHandler).unwrap()
+}
+
 impl Library {
     /// The catalog, with the full record and another one, "Registro vizinho".
     pub(crate) fn new() -> Self {
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("elzevir.db");
-        let store = ElzevirStore::open(&path, &StoreConfig::default(), ElzevirHandler).unwrap();
+        let store = open(&path);
         for (table, code) in [(CodeTable::Branch, "FICB"), (CodeTable::ItemType, "FICL")] {
             store
                 .submit(WriteCommand::Catalog(CatalogCommand::NameCodes(vec![
@@ -280,6 +294,29 @@ impl Library {
         library.fill();
         library.describe_all();
         library
+    }
+
+    /// The same library after `undo` took its schema back and the store migrated it again.
+    pub(crate) fn migrated_from(self, undo: &str) -> Self {
+        let Self {
+            _dir,
+            path,
+            store,
+            staff,
+            full,
+        } = self;
+        store.shutdown().unwrap();
+        Connection::open(&path)
+            .unwrap()
+            .execute_batch(undo)
+            .unwrap();
+        Self {
+            store: open(&path),
+            _dir,
+            path,
+            staff,
+            full,
+        }
     }
 
     pub(crate) fn import(&self, record: &[u8]) {
