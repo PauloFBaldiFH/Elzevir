@@ -605,3 +605,7 @@ mod tests {
         assert_eq!(due(Some(true)).date(), expiry);
     }
 }
+
+#[cfg(test)]
+#[path = "policy_oracle.rs"]
+mod oracle;

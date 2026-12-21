@@ -186,9 +186,13 @@
     fictional branch closed on weekends and on one holiday: an enrolment
     end after the due date, before it, on the holiday, on a Saturday, on the
     start day, in the past and absent; in the modes `Calendar`, `Datedue`
-    and `Days`; at checkout and at renewal. The domain test replays all 84
-    lines through `CirculationPolicy::resolve` with the institution row at
-    the same value.
+    and `Days`; at checkout and at renewal (84 lines, recorded on Koha
+    26.05.06 on 2026-12-21, in `America/Sao_Paulo`). The domain test replays
+    them through `CirculationPolicy::resolve` with the institution row at
+    the same value: the 78 lines an Elzevir patron can produce give Koha's
+    due date to the second, an enrolment end in the past included (the due
+    date is then that past day at 23:59, as in Koha). The 6 others are the
+    absent enrolment end with the choice on (edge cases below).
 
 ## 2. Koha origins
 
@@ -239,6 +243,16 @@ Unit tests of `elzevir-data` check that every key round-trips through
 `from_key`, that keys are sorted and unique, that every origin's Koha default
 matches, and that no choice allows an exception. A test of `elzevir-app`
 checks that every permission name is a staff permission.
+
+With `ReturnBeforeExpiry` on and a patron without an enrolment end, Koha
+caps the due date at 23:59 of the current day, because
+`dt_from_string(undef)` reads the empty date as now (its comment says the
+empty date is skipped). The recording keeps the 6 lines that show it. No
+Elzevir patron lacks an enrolment end: `patrons.expires` is required, and
+the switch derives an empty `dateexpiry` from the patron category
+([Koha patrons](../migration/koha-patrons.md), item 10), so the input never
+reaches a due date here and no deviation applies. The domain function skips
+the cap when it is given no end, as Koha's comment intends.
 
 ## 5. Deviations
 

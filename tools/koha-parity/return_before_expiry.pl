@@ -15,8 +15,9 @@
 #
 # The script prints one tab-separated line per case: case, days mode, renewal (0 or 1),
 # the preference (0 or 1), the start, the enrolment end (or NULL), and the due date
-# Koha gave, with its offset. No patron data. Run it on the disposable oracle only, with
-# `koha-shell library -c 'perl return_before_expiry.pl' > koha-return-before-expiry-oracle.tsv`.
+# Koha gave, with its offset; a first line `tz` names the zone Koha read the start in. No
+# patron data. Run it on the disposable oracle only, feeding it to `koha-shell library` on
+# its standard input, and keep what it prints as `koha-return-before-expiry-oracle.tsv`.
 use Modern::Perl;
 use C4::Context;
 use C4::Circulation qw( CalcDateDue );
@@ -45,6 +46,7 @@ my @cases = (
 say "# Koha "
     . C4::Context->preference('Version')
     . " on the oracle: tools/koha-parity/return_before_expiry.pl";
+say join "\t", 'tz', C4::Context->tz->name;
 say "# case\tdays mode\trenewal\tReturnBeforeExpiry\tstart\tenrolment end\tdue";
 
 $cache->clear_from_cache("${branch}_holidays");
