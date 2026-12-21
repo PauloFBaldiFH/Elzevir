@@ -861,8 +861,9 @@ fn an_unreadable_record_is_set_aside_and_the_switch_goes_on() {
             &format!("(4,13,'marcxml','MARC21','{broken}'),(3,12,'marcxml','MARC21',"),
         )
         .replace(
-            "(130,12,'B130','LUA','LUA','LIV')",
-            "(130,12,'B130','LUA','LUA','LIV'),(140,13,'B140','CTR','CTR','LIV')",
+            "(130,12,'B130','LUA','LUA','LIV',NULL,NULL)",
+            "(130,12,'B130','LUA','LUA','LIV',NULL,NULL),\
+             (140,13,'B140','CTR','CTR','LIV',NULL,NULL)",
         )
         .replace(
             ",(6,2,NULL,110,",
