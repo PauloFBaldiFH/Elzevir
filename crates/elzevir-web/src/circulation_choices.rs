@@ -74,6 +74,15 @@ pub(crate) fn said(t: &I18n, choice: ChoiceKey, value: Option<ChoiceValue>) -> S
     )
 }
 
+/// Choices and values, as one History line names them.
+pub(crate) fn said_all(t: &I18n, choices: &[(ChoiceKey, Option<ChoiceValue>)]) -> String {
+    choices
+        .iter()
+        .map(|(choice, value)| said(t, *choice, *value))
+        .collect::<Vec<_>>()
+        .join("; ")
+}
+
 /// Where the value in force comes from (item 17).
 fn source_text(t: &I18n, value: ChoiceValue, source: Source) -> String {
     let value = value_text(t, Some(value));
@@ -238,19 +247,18 @@ fn page(
     for choice in ChoiceKey::ALL {
         let group = choice.info().group;
         let shown = choice_shown(t, shown, choice);
-        match group_keys.iter().position(|key| *key == group) {
-            Some(index) => {
-                if let Some(existing) = groups.get_mut(index) {
-                    existing.choices.push(shown);
-                }
-            }
-            None => {
-                group_keys.push(group);
-                groups.push(ChoiceGroupShown {
-                    name: t.get(group),
-                    choices: vec![shown],
-                });
-            }
+        if let Some(existing) = group_keys
+            .iter()
+            .position(|key| *key == group)
+            .and_then(|index| groups.get_mut(index))
+        {
+            existing.choices.push(shown);
+        } else {
+            group_keys.push(group);
+            groups.push(ChoiceGroupShown {
+                name: t.get(group),
+                choices: vec![shown],
+            });
         }
     }
     let status = refused
@@ -347,7 +355,7 @@ fn command(fields: &ChoiceFields) -> Option<CirculationSettingsCommand> {
 }
 
 /// The refusal's message: what happened, and what to do next.
-fn refusal_text(t: &I18n, refusal: &CirculationSettingsRefusal) -> String {
+fn refusal_text(t: &I18n, refusal: CirculationSettingsRefusal) -> String {
     match refusal {
         CirculationSettingsRefusal::Stale => t.get("choices-error-stale"),
         CirculationSettingsRefusal::NotCirculation(Choice(key))
@@ -388,7 +396,7 @@ pub(crate) async fn save(
         Err(CirculationSettingsError::Refused(refusal)) => {
             // The page comes back with what is stored now, so the person sees what the
             // other change left before choosing again.
-            let message = refusal_text(&state.inner.i18n, &refusal);
+            let message = refusal_text(&state.inner.i18n, refusal);
             match read(&store).await {
                 Ok(shown) => page(
                     &state,
