@@ -354,18 +354,6 @@ fn library(data: &Path) -> Vec<i64> {
     ids
 }
 
-/// The count on the Circulation card of the home.
-fn home_count(home: &str) -> u64 {
-    let text = home
-        .split(" holds on the shelf")
-        .next()
-        .unwrap()
-        .rsplit('>')
-        .next()
-        .unwrap();
-    text.parse().unwrap()
-}
-
 /// The total the list states.
 fn list_total(page: &str) -> u64 {
     let after = page.split_once("In all: ").unwrap().1;
@@ -413,34 +401,11 @@ fn the_home_count_opens_the_list_of_holds_waiting_for_pickup() {
         .unwrap();
     let at_central = format!("{path}?biblioteca={central}");
     let home = request(address, "GET", "/equipe", &res, "");
-    assert!(
-        home.contains(&format!(
-            "<a class=\"pending-chip\" href=\"{at_central}\">61 holds on the shelf</a>"
-        )),
-        "{home}"
-    );
     assert!(home.contains("<a class=\"module-link\" href=\"/equipe/modulo/circulacao\">"));
     assert!(request(address, "GET", "/equipe/modulo/circulacao", &res, "").contains(path));
-    // The Circulation hub page has the same count under "Pending", opening the list, and
-    // no patron (interface §22 items 14 and 19).
-    let hub = request(address, "GET", "/equipe/modulo/circulacao", &res, "");
-    assert_status(&hub, 200);
-    assert!(
-        hub.contains(&format!(
-            "<a href=\"{at_central}\">61 holds waiting for pickup</a>"
-        )),
-        "{hub}"
-    );
-    assert!(hub.contains(">Pending</h2>"), "{hub}");
-    assert!(
-        !hub.contains("Leitor") && !hub.contains("Fictício"),
-        "{hub}"
-    );
+    assert_counted_at(address, &res, &at_central, 61);
 
-    // The list the count opens adds up to it; the whole list has the hold at Norte too.
-    let counted = request(address, "GET", &at_central, &res, "");
-    assert_status(&counted, 200);
-    assert_eq!(list_total(&counted), home_count(&home));
+    // The whole list has the hold at Norte too.
     let first = request(address, "GET", path, &res, "");
     assert_status(&first, 200);
     assert_eq!(list_total(&first), 62);
@@ -512,14 +477,38 @@ fn the_home_count_opens_the_list_of_holds_waiting_for_pickup() {
         after_cancel.contains("Past the pickup day: 0. In all: 61."),
         "{after_cancel}"
     );
-    let home = request(address, "GET", "/equipe", &res, "");
-    let at_central_now = request(address, "GET", &at_central, &res, "");
-    assert_eq!(list_total(&at_central_now), home_count(&home));
-    assert_eq!(home_count(&home), 60);
-    let hub = request(address, "GET", "/equipe/modulo/circulacao", &res, "");
-    assert!(hub.contains("60 holds waiting for pickup"), "{hub}");
+    assert_counted_at(address, &res, &at_central, 60);
     drop(server);
     assert_logged(data.path(), &ids);
+}
+
+/// The home and the Circulation hub page count `count` holds waiting at Central, link to
+/// the list at Central, and that list adds up to the count, with no patron on the hub page
+/// (interface §22 items 14 and 19).
+fn assert_counted_at(address: SocketAddr, account: &str, at_central: &str, count: u64) {
+    let home = request(address, "GET", "/equipe", account, "");
+    assert!(
+        home.contains(&format!(
+            "<a class=\"pending-chip\" href=\"{at_central}\">{count} holds on the shelf</a>"
+        )),
+        "{home}"
+    );
+    let hub = request(address, "GET", "/equipe/modulo/circulacao", account, "");
+    assert_status(&hub, 200);
+    assert!(
+        hub.contains(&format!(
+            "<a href=\"{at_central}\">{count} holds waiting for pickup</a>"
+        )),
+        "{hub}"
+    );
+    assert!(hub.contains(">Pending</h2>"), "{hub}");
+    assert!(
+        !hub.contains("Leitor") && !hub.contains("Fictício"),
+        "{hub}"
+    );
+    let counted = request(address, "GET", at_central, account, "");
+    assert_status(&counted, 200);
+    assert_eq!(list_total(&counted), count);
 }
 
 /// Each opening that showed names is one entry, in the History of each patron shown.
