@@ -7,14 +7,15 @@
 
 use std::net::SocketAddr;
 use std::path::Path;
+use std::time::{Duration, Instant};
 
 use elzevir_app::commands::WriteCommand;
 use elzevir_app::patrons::{PatronCommand, ReadingHistory};
 use elzevir_domain::patron::PatronId;
 
 use super::super::{
-    assert_status, csrf, late_return, library, open, patron_sign_in, request, start_with_password,
-    stock, submit,
+    assert_status, csrf, late_return, library, open, patron_sign_in, request, sign_in, start,
+    start_with_password, stock, submit,
 };
 
 /// Ana agrees to keep her reading history, before the server starts.
@@ -202,6 +203,14 @@ fn a_patron_searches_copies_and_forgets_their_history() {
             &body,
         )
     };
+    // What the staff read of Ana, before and after she forgets.
+    let staff = sign_in(address, "cir");
+    let staff_history = format!("/equipe/leitores/{ana}/historico");
+    let trail = request(address, "GET", &staff_history, &staff, "");
+    assert!(
+        trail.contains("Lent 0001") && trail.contains("Returned 0001"),
+        "{trail}"
+    );
     let unticked = forget(format!("csrf={}&parte=emprestimos", csrf(&page)));
     assert_status(&unticked, 422);
     assert!(unticked.contains("Tick the box"), "{unticked}");
@@ -217,6 +226,25 @@ fn a_patron_searches_copies_and_forgets_their_history() {
         "the history is empty"
     );
     assert_status(&forget("csrf=forged&parte=tudo&confirmo=1".to_owned()), 403);
+
+    // The staff's log forgets with her (lgpd.md, items 35 to 37): no line of her History
+    // names the Item, and the fine stays on her account.
+    let trail = request(address, "GET", &staff_history, &staff, "");
+    assert_status(&trail, 200);
+    assert!(
+        trail.contains("Reading history forgotten by the patron")
+            && !trail.contains("Lent 0001")
+            && !trail.contains("Returned 0001"),
+        "{trail}"
+    );
+    let record = request(
+        address,
+        "GET",
+        &format!("/equipe/leitores/{ana}"),
+        &staff,
+        "",
+    );
+    assert!(record.contains("Overdue fine · 0001"), "{record}");
 
     // Item 74: logged without a staff actor, and the rows stay without anyone.
     let db = rusqlite::Connection::open(data.path().join("elzevir.db")).unwrap();
@@ -342,5 +370,48 @@ fn a_patron_who_never_consented_has_no_history_page() {
         empty.contains("No returned loan is kept in your reading history yet.")
             && !empty.contains("Dom Casmurro"),
         "{empty}"
+    );
+}
+
+/// Whoever keeps no reading history has none in the staff's log either: the server's daily
+/// run takes the ended loan off it, with no period set in `[privacy]` (lgpd.md, item 37).
+#[test]
+fn the_daily_run_takes_ended_loans_off_the_staff_history_without_any_setting() {
+    let data = tempfile::tempdir().unwrap();
+    let ana = library(data.path());
+    stock(data.path());
+    late_return(data.path(), ana);
+    let naming = || -> i64 {
+        rusqlite::Connection::open(data.path().join("elzevir.db"))
+            .unwrap()
+            .query_row(
+                "SELECT count(*) FROM audit_log
+                 WHERE json_extract(command, '$.Circulation.Checkout.patron') = ?1",
+                [ana],
+                |row| row.get(0),
+            )
+            .unwrap()
+    };
+    assert_eq!(naming(), 1);
+    let (_server, address) = start(data.path());
+    let deadline = Instant::now() + Duration::from_mins(1);
+    while naming() > 0 {
+        assert!(Instant::now() < deadline, "the daily run did not come");
+        std::thread::sleep(Duration::from_millis(50));
+    }
+    let staff = sign_in(address, "cir");
+    let trail = request(
+        address,
+        "GET",
+        &format!("/equipe/leitores/{ana}/historico"),
+        &staff,
+        "",
+    );
+    assert_status(&trail, 200);
+    assert!(
+        trail.contains("Enrolled")
+            && !trail.contains("Lent 0001")
+            && !trail.contains("Returned 0001"),
+        "{trail}"
     );
 }
