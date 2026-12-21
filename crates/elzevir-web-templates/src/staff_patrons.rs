@@ -450,6 +450,8 @@ pub struct CategoryLine {
     pub guarantee: &'static str,
     /// Whether its patrons may be guarantors.
     pub may_guarantee: bool,
+    /// Whether every patron is told that the enrolment is about to end.
+    pub expiry_notice: bool,
     /// What its patrons' guarantees may owe (`12,50`), empty for no limit.
     pub guarantees_limit: String,
     /// What its patrons' families may owe (`12,50`), empty for no limit.

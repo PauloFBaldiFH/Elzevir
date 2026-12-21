@@ -226,6 +226,12 @@ pub enum Permission {
     ///
     /// Koha: the `tools.items_batchdel` permission.
     DeleteItems,
+    /// May delete Instances, Works and Hubs, and bring back what is in the bin
+    /// (docs/specs/catalog/record-bin.md, item 17).
+    ///
+    /// Koha: `editcatalogue.edit_catalogue`, which deletes a record, and
+    /// `editcatalogue.records_restore`.
+    DeleteRecords,
     /// May add, edit, lock and delete budgets and close the year
     /// (docs/specs/acquisitions/budgets.md, item 15).
     ///
@@ -284,7 +290,7 @@ pub enum Permission {
 
 impl Permission {
     /// Every permission, in the order the staff interface lists them.
-    pub const ALL: [Self; 53] = [
+    pub const ALL: [Self; 54] = [
         Self::StaffInterface,
         Self::System,
         Self::CirculationPolicy,
@@ -314,6 +320,7 @@ impl Permission {
         Self::PublicLists,
         Self::LabelsAndCards,
         Self::DeleteItems,
+        Self::DeleteRecords,
         Self::OperateDesk,
         Self::DeskException,
         Self::ManageRestrictions,
@@ -395,6 +402,7 @@ impl Permission {
             Self::PublicLists => "public_lists",
             Self::LabelsAndCards => "labels_and_cards",
             Self::DeleteItems => "delete_items",
+            Self::DeleteRecords => "delete_records",
             Self::Budgets => "budgets",
             Self::Funds => "funds",
             Self::AllFunds => "all_funds",
@@ -455,6 +463,7 @@ impl Permission {
             "public_lists" => Some(Self::PublicLists),
             "labels_and_cards" => Some(Self::LabelsAndCards),
             "delete_items" => Some(Self::DeleteItems),
+            "delete_records" => Some(Self::DeleteRecords),
             "budgets" => Some(Self::Budgets),
             "funds" => Some(Self::Funds),
             "all_funds" => Some(Self::AllFunds),
@@ -477,8 +486,8 @@ impl Permission {
     /// lists in 9.8a, labels and cards in 9.14a, deleting Items in 9.6b1, renewing and
     /// checking the expiry of subscriptions in 10.6b1, routing lists in 10.7b1, receiving orders
     /// in 11.6a1, deleting baskets in 11.4a4, basket groups in 11.4a6, the desk exception in
-    /// W1-8c, and the parts of the circulation, fines, patrons and administration permissions in W2-06),
-    /// which the
+    /// W1-8c, the parts of the circulation, fines, patrons and administration permissions in
+    /// W2-06, and deleting records in W3-02), which the
     /// command line still gives along with it, as migrations 91, 108, 117, 120, 133, 139,
     /// 142, 144, 152, 155, 156, 164, 182, 192, 200, 203, 210, 225 and the split's did
     /// for the accounts of their time
@@ -500,7 +509,12 @@ impl Permission {
                 Self::AnonymizePatrons,
                 Self::PatronPrivacy,
             ],
-            Self::Cataloguing => &[Self::PublicLists, Self::LabelsAndCards, Self::DeleteItems],
+            Self::Cataloguing => &[
+                Self::PublicLists,
+                Self::LabelsAndCards,
+                Self::DeleteItems,
+                Self::DeleteRecords,
+            ],
             Self::System => &[
                 Self::CirculationPolicy,
                 Self::MoneyPolicy,
@@ -831,7 +845,7 @@ mod tests {
     }
 
     /// Commands logged before the split of W2-06 hold the broad names
-    /// (docs/specs/operations/staff-profiles.md, items 43a to 43c).
+    /// (docs/specs/operations/staff-profiles.md, items 43a to 43d).
     #[test]
     fn the_names_from_before_the_split_still_read() {
         for (before, now) in [

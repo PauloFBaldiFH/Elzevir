@@ -811,7 +811,7 @@ All 916 Koha system preferences and their destinations in Elzevir. Preferences w
 | `ListOwnershipUponPatronDeletion` | `delete` | Fixed behavior: Fixed at delete: anonymizing a patron deletes the lists they own; the switch reports transfer and transfer_public. See docs/specs/opac/lists.md, items 27 and 37. |
 | `LockExpiredDelay` | (empty) | Fixed behavior: No account locking. An expired patron cannot sign in to the OPAC because of expiry, and anonymization follows [privacy] (docs/specs/circulation/lgpd.md, item 14). |
 | `MaxFine` | (empty) | Policy choice: `circulation.debt.overdue_fine_cap` of data/elzevir/policy-choices.json, set under Administration > Policy choices; the switch saves the value Koha had. |
-| `MembershipExpiryDaysNotice` | (empty) | To be decided: Decide in the patron spec (Phase 2). |
+| `MembershipExpiryDaysNotice` | (empty) | Policy choice: `circulation.enrolment.membership_expiry_days_notice` of data/elzevir/policy-choices.json, in the group "Enrolment" (docs/specs/circulation/expiry-notices.md), set under Administration > Policy choices; the switch saves the value Koha had. |
 | `NotifyBorrowerDeparture` | `30` | To be decided: Decide in the patron spec (Phase 2). |
 | `NotifyPasswordChange` | `1` | To be decided: Decide in the patron spec (Phase 2). |
 | `PatronAgeRestriction` | (empty) | To be decided: Decide in the patron spec (Phase 2). |

@@ -224,10 +224,10 @@ Shows source → destination, **what will move** (counts: "3 Instances, 12 items
 
 ### 7.4 Quarantine
 
-- Store quarantine as a **state** on the existing table. The block gets `quarantined_at` (§10) and leaves the normal listing, appearing under "Orphans and quarantine."
-- From quarantine: **restore** (return to the listing without children), **delete permanently** (only without children), or **merge** again.
-- A scheduled task lists quarantined entities older than N days for review. It never deletes them automatically.
-- **Undo**: every merge is in `audit_log` with before and after values. "Undo" is available in the notice bar until the next action, and afterward through the audit screen.
+- Quarantine is the **bin** of [ADR 0026](adr/0026-undoing-catalog-changes-and-merging-records.md) and of the [record bin](specs/catalog/record-bin.md). A block that is deleted, or absorbed by a merge, leaves the live tables. Its whole image goes to the deleted tables, so no listing, search, export or protocol can show it by mistake. It appears under "Deleted", in the Catalog hub.
+- From the bin: **restore** (the same number, the same place in the family, with its Items and authorities; what no longer fits is listed), **delete permanently**, or **merge** again.
+- The bin's period is a choice of the library. A block past it is listed for review. It is never purged by itself unless the library turns that on (Paulo, 2026-12-21).
+- **Undo**: "Undo" is available in the notice bar until the next action, and afterward in the block's History, to whoever may do what is undone. It is a new command: the History shows the change and its undoing (roadmap items `W3-03` and `W3-04`).
 
 ## 8. Search and listing share one screen
 
@@ -250,10 +250,10 @@ Every write is a typed writer command (`WriteCommand::Catalog`) recorded in `aud
 | New Work in a Hub | `catalog.add_record` with `hub` and `relations` | `works`, `work_relations` | new record, no source record. Hub and relationships do not enter MARC yet (mapping spec, §6) |
 | New Instance of a Work | `catalog.add_instance { work, … }` (new) | `instances`, `instance_identifiers` | new record generated from scratch |
 | Edit grid cells | `catalog.save_items { instance, linhas }` (new, batched) | `items` | `952` of that Instance: altered rows keep Koha subfields (`$9`, `$6`), and new rows become new `952` fields |
-| Merge Works | `catalog.merge { level: Work, from, into, origin: Delete \| Quarantine }` (new) | `instances.work_id`, `work_relations`, `work_languages`, `work_subjects`, plus `works.quarantined_at` or `DELETE` | moved Instances export Work fields from the destination |
-| Merge Instances | same, `level: Instance` | `items.instance_id`, `instance_identifiers`. The source's `source_records` stay with the source | moved items' `952` appears in the destination record |
-| Leave an orphan | part of `merge` (`origin: Quarantine`) | `quarantined_at` | orphan is excluded from export and indexing while quarantined |
-| Restore from quarantine | `catalog.restore { level, id }` (new) | `quarantined_at = NULL` | eligible for export again |
+| Merge Works | `catalog.merge { level: Work, from, into, origin: Delete \| Quarantine }` (new) | `instances.work_id`, `work_relations`, `work_languages`, `work_subjects`; the source's image goes to `deleted_works`, or nothing is kept in a clean merge | moved Instances export Work fields from the destination |
+| Merge Instances | same, `level: Instance` | `items.instance_id`, `instance_identifiers`. The source's `source_records` stay with its image | moved items' `952` appears in the destination record |
+| Delete a block | `catalog.delete_items`, and the deletion of a record (`W3-02`) | the image goes to `deleted_hubs`, `deleted_works`, `deleted_instances` or `deleted_items`, and the row goes out | out of export and of the index while in the bin |
+| Restore from the bin | `catalog.restore { entity, items }` | the row is written back from its image, with everything linked to it | eligible for export again, as it was |
 
 Integrity rules all run in the command:
 
@@ -272,7 +272,7 @@ The sketch shows things the current schema (migration 4) does not yet store. Eac
 | Tags ("adult," "fiction") | `Tag` vocabulary in `terms` + `work_tags` | local 690 or Elzevir only (decide with Paulo) |
 | Audience | **done** (task 2.1): `works.audience`, in the OPAC | 521 |
 | Notes | **done** (task 2.1): `instance_notes` (general, contents, local), in the index and OPAC | 500, 505, 590 |
-| Quarantine | `quarantined_at TEXT` in `hubs`, `works`, `instances`, `agents` | excluded from export |
+| Quarantine | **done** (`W3-02`): the image of the entity in the deleted tables ([record bin](specs/catalog/record-bin.md)), in place of a `quarantined_at` column | excluded from export |
 | Agent variant forms (after merge) | `agent_variants (agent_id, heading)` | 400 in authority records (authorities phase) |
 | Cover | cached file per Instance, outside SQLite | — |
 | On loan (yellow) | `loans` (Phase 3) | 952 `$q` in Koha, calculated |
@@ -660,6 +660,7 @@ Basis: Paulo's home screen draft (`elzevir-home-v11`, 2026-11-20), adapted to th
     - **The strip never shows the patron.** The bar is on every staff screen, the catalog's included (§18). No strip line carries a name, card number, or ID number. When the operation calls for the patron (a hold to set aside, a debt to receive), the line offers to open the service, which goes to the patron record's own route, with its permission and its `audit_log` entry.
     - **Without scripts** the bar's form sends the same `POST`, and the server answers with the scope's desk (`/equipe/circulacao/devolucao` or `/equipe/circulacao/renovacao`) showing the result, so the first reading executes there too. The desks stay screens of their own, for staff who prefer to work in them and for the modes that need more room (a stated return date and the book drop, roadmap item `W2-14`).
     - **The branch is the session's active branch.** A staff session has one active branch, shown in the header at all times, and every operation of the bar and of the desks uses it; no desk screen asks for the branch again. Changing it is an explicit gesture in the header, offered when the installation has more than one branch, and the change is recorded in `audit_log`. The audit entry of each operation keeps the branch where it was done. The pending counts of the home and of the hub pages follow the active branch. This also serves a single library with more than one desk, and it is the first step toward branch networks.
+    - **Narrow screens.** The header fits every width from 320 px up, so no staff page scrolls sideways because of it. Labels give way before tools: first the area label and the operator's name, then the words beside the icons, which keep their accessible names. On a phone the brand and the tools wrap into further lines in reading order, a menu opens across the header, and the active branch takes the width its line has left; its name is shortened with an ellipsis when it must be and is never hidden. `e2e/staff-entries.mjs` checks the widths in the browser.
     - **Koha reference.** The Check in and Renew tabs of Koha's header (`home-search.inc`) are `POST` forms to `circ/returns.pl` and `circ/renew.pl`, so the first reading executes there as well. Koha then changes page at every operation and shows the patron on the check-in page; Elzevir stays on the screen and keeps the patron out of the strip.
     - **In force.** The active branch is in the header since the first part of roadmap item `W2-02`: where a session starts, how it changes, and what is kept are items 50 to 55 of [staff profiles](specs/operations/staff-profiles.md), and the desks' branch lists start at it. Since the first part of roadmap item `W2-01` the bar's form is a `POST` with the session's token, the first reading of Check-in and Renewal executes at the active branch, and the answer is the scope's desk with the result, which is the behavior without scripts ([barcode scan](specs/catalog/barcode-scan.md), item 15); a search scope's `POST` goes where `GET /equipe/busca` goes. Since the second part of `W2-01`, with scripts, the answer is one line of the result strip under the header and the operator stays on the screen they were on ([barcode scan](specs/catalog/barcode-scan.md), item 20); the line never names the patron. Renewals record the active branch as check-ins do ([renewal](specs/circulation/renewal.md), item 15), and the whole nine-step acceptance script of Pass 3 runs in `e2e/operate-by-code.mjs`, steps 1 to 6 also with scripts off; `W2-01` is complete. Since the second part of `W2-02` no desk asks for the branch: the check-in desk and the patron record name the active branch and send it, and the pending counts follow it (item 14).
 3. **Permission.** A scope or "New" item appears only for staff with access to its screen. `/equipe/busca` refuses scopes without permission (403) and unknown scopes as invalid requests (400). Patrons requires circulation or patron permission (boundary, §18). Check-in and Renewal require circulation. Catalog applies to all staff. Repository requires cataloging permission.

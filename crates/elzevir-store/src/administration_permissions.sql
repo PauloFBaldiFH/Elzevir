@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: GPL-3.0-or-later
 -- The split of the administration permission (evolution roadmap item W2-06;
--- docs/specs/operations/staff-profiles.md, items 41, 43 and 43c). Every account and
+-- docs/specs/operations/staff-profiles.md, items 41, 43 and 43d). Every account and
 -- profile that held administration gets each permission it became: the system, the
 -- circulation policy, money and patron blocks, the notices, the catalog policy, and the
 -- portal and appearance, so that nobody loses what they could do; the broad name then goes. Running
