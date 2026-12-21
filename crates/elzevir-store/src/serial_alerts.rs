@@ -112,8 +112,9 @@ fn ask(
     Ok(SerialAlertOutput::Asked { again: false })
 }
 
-/// Item 24: anonymizing a patron deletes their requests (Koha keeps its `alert` rows, a
-/// deviation).
+/// Item 24: every request of a patron, which stopping them all and merging the patron delete;
+/// anonymizing deletes them too, by the declaration of personal data (Koha keeps its `alert`
+/// rows, a deviation).
 pub(crate) const ANONYMIZED: &str = "DELETE FROM serial_alerts WHERE patron_id = ?1";
 
 /// Item 24: the export carries each request's title, branch and date.

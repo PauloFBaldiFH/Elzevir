@@ -126,6 +126,18 @@ const LISTS: &[(&str, &str)] = &[
     // The routing lists that name them, by title, branch and position
     // (docs/specs/serials/routing-lists.md, item 19).
     ("routing_lists", crate::routing_list_privacy::EXPORTED),
+    // The patron's own message preferences, without the category's defaults
+    // (message-preferences.md; lgpd.md, item 9).
+    (
+        "message_preferences",
+        "SELECT * FROM due_notice_preferences WHERE patron_id = ?1 ORDER BY kind",
+    ),
+    // Where an import plan brought the patron from, with the id they have there
+    // (lgpd.md, item 9).
+    (
+        "origins",
+        "SELECT * FROM patron_origins WHERE patron_id = ?1 ORDER BY origin, agency, external_id",
+    ),
     // The numbers of replaced cards (patrons.md, item 30).
     (
         "former_cards",

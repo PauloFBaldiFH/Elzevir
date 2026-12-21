@@ -32,9 +32,6 @@ fn storage(error: rusqlite::Error) -> CommandFailed<WriteRefusal> {
 /// The database's time, in UTC, as the audit log keeps it.
 const NOW: &str = "strftime('%Y-%m-%dT%H:%M:%SZ', 'now')";
 
-/// Item 33: an anonymized patron leaves every batch (the patron's anonymization runs it).
-pub(crate) const ANONYMIZED: &str = "DELETE FROM card_batch_entries WHERE patron_id = ?1";
-
 /// Item 33: the merged patron's entries move to the patron kept, in place (`?1` kept, `?2`
 /// merged).
 pub(crate) const MERGED: &str = "UPDATE card_batch_entries SET patron_id = ?1 WHERE patron_id = ?2";
