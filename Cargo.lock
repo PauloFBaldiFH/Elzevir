@@ -1652,6 +1652,7 @@ dependencies = [
  "criterion",
  "elzevir-ai",
  "elzevir-app",
+ "elzevir-data",
  "elzevir-domain",
  "elzevir-marc",
  "elzevir-panel",
