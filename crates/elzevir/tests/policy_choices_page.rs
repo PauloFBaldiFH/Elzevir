@@ -15,7 +15,7 @@ use std::process::{Child, Command};
 use std::time::{Duration, Instant};
 
 use elzevir_app::commands::{StaffCommand, WriteCommand, WriteOutput};
-use elzevir_app::staff::{Permission, hash_password, with_split_out};
+use elzevir_app::staff::{Permission, hash_password};
 use elzevir_store::{ElzevirHandler, ElzevirStore, StoreConfig};
 
 struct Server(Child);
@@ -157,18 +157,26 @@ fn library(data: &Path) {
         ElzevirHandler,
     )
     .unwrap();
-    for (login, permission) in [
-        ("admin", Permission::System),
-        ("editor", Permission::NewsAndPages),
+    for (login, permissions) in [
+        // Both parts of the choices, and no staff accounts.
+        (
+            "admin",
+            [Permission::CirculationPolicy, Permission::MoneyPolicy].as_slice(),
+        ),
+        ("editor", &[Permission::NewsAndPages]),
         // One part of the administration permission each (staff-profiles.md, item 43c).
-        ("policy", Permission::CirculationPolicy),
-        ("money", Permission::MoneyPolicy),
+        ("policy", &[Permission::CirculationPolicy]),
+        ("money", &[Permission::MoneyPolicy]),
     ] {
         let created = store
             .submit(WriteCommand::Staff(StaffCommand::Create {
                 login: login.to_owned(),
                 password_hash: hash_password("synthetic-password").unwrap(),
-                permissions: with_split_out([permission, Permission::StaffInterface].into()),
+                permissions: permissions
+                    .iter()
+                    .copied()
+                    .chain([Permission::StaffInterface])
+                    .collect(),
             }))
             .unwrap()
             .wait()

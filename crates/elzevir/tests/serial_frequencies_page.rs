@@ -80,7 +80,7 @@ fn library(data: &Path) {
     .unwrap();
     for (login, permission) in [
         ("serials", Permission::SerialSettings),
-        ("admin", Permission::System),
+        ("admin", Permission::OpacAppearance),
     ] {
         let created = store
             .submit(WriteCommand::Staff(StaffCommand::Create {
