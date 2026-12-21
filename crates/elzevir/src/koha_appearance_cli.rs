@@ -68,6 +68,9 @@ pub(crate) fn report(prefs: &PrefsReport) -> String {
                 format!("{}.{:02}", cents / 100, cents % 100)
             }
             ChoiceValue::Option(name) => name.0.to_owned(),
+            ChoiceValue::WholeNumber(number) => number.to_string(),
+            ChoiceValue::OptionSet(set) if set.names().is_empty() => "none".to_owned(),
+            ChoiceValue::OptionSet(set) => set.names().join(", "),
         };
         text.push_str("policy choices: ");
         text.push_str(info.key);

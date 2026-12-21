@@ -111,3 +111,29 @@ date: 2026-12-10
 ```
 
 Koha's `safe_to_delete` does not look at transfers, so a batch deletes an Item on its way between branches, and its transfer goes with it. The receiving branch then waits for an Item that no longer exists. Elzevir refuses that Item as "in transit", after Koha's own reasons, so an Item that Koha would refuse is refused for Koha's reason ([item batches](specs/catalog/item-batches.md), item 24).
+
+## DEV-0007: The server refuses the Item choice that `opacitemholds` forbids
+
+```deviation
+id: DEV-0007
+area: reservas
+koha: C4::Reserves::CanItemBeReserved, C4::Reserves::CanBookBeReserved, Koha::CirculationRules::get_opacitemholds_policy
+scenarios: crates/elzevir-store/tests/hold_rules/opac_item.rs
+decided_by: Proposed by the holds lane (repository parity rule); awaiting Paulo's confirmation
+date: 2026-12-21
+```
+
+Koha applies `opacitemholds` only while building the OPAC hold form (`opac-reserve.pl`, `opac-reserve.tt`): under "N" it offers no Item, and under "F" it leaves out "next available item". When the form is posted, `opac-reserve.pl` checks the request with `CanItemBeReserved` or `CanBookBeReserved`, which do not read `opacitemholds`, so a request made by hand still places an Item hold under "N" or a record hold under "F". Elzevir checks the rule again on the server, at the boundary where the patron's request comes in (the OPAC form and the API), and refuses with `ItemChoiceNotAllowed` or `ItemChoiceRequired`. What the form offers is the same as Koha's in every recorded case (`crates/elzevir-store/tests/data/koha-opac-item-holds-oracle.tsv`); only a request the form does not offer gets a different answer ([holds](specs/circulation/holds.md), item 4.9).
+
+## DEV-0008: An on-site loan is not lengthened by the shorter loan of a much-held record
+
+```deviation
+id: DEV-0008
+area: circulacao
+koha: C4::Circulation::CanBookBeIssued, C4::Circulation::checkHighHolds, C4::Circulation::AddIssue
+scenarios: crates/elzevir-store/tests/hold_rules/high_holds.rs
+decided_by: Proposed by the holds lane (repository parity rule); awaiting Paulo's confirmation
+date: 2026-12-21
+```
+
+When many patrons wait for the record, Koha asks to confirm the shorter loan of `decreaseLoanHighHolds` for an on-site checkout too (`checkHighHolds` measures against `CalcDateDue`, which ignores the on-site flag), and the desk form then sends the shorter due date with the checkout (`circulation.tt` sets `duedatespec` to `returndate`), so an on-site loan, due at the end of the day, comes out due days later. Elzevir asks the same confirmation, as recorded (`crates/elzevir-store/tests/hold_rules/koha-high-holds-checkout.tsv`, case "desk on site asks"), but keeps the earlier of the two due dates, so an on-site loan still ends the same day. A shorter loan exists to bring the Item back sooner; lengthening an on-site loan would do the opposite ([high holds](specs/circulation/high-holds.md), item 15).

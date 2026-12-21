@@ -1062,7 +1062,7 @@ pub const KOHA_SYSPREFS: &[KohaSyspref] = &[
         default: "0",
         field: None,
         secret: false,
-        destination: SysprefDestination::ToDecide,
+        destination: SysprefDestination::Choice,
     },
     KohaSyspref {
         name: "CheckPrevCheckout",
@@ -1272,7 +1272,7 @@ pub const KOHA_SYSPREFS: &[KohaSyspref] = &[
         default: "0",
         field: None,
         secret: false,
-        destination: SysprefDestination::ToDecide,
+        destination: SysprefDestination::Choice,
     },
     KohaSyspref {
         name: "CurbsidePickup",
@@ -2007,7 +2007,7 @@ pub const KOHA_SYSPREFS: &[KohaSyspref] = &[
         default: "1",
         field: None,
         secret: false,
-        destination: SysprefDestination::ToDecide,
+        destination: SysprefDestination::Choice,
     },
     KohaSyspref {
         name: "FinesLog",
@@ -3818,9 +3818,9 @@ pub const KOHA_SYSPREFS: &[KohaSyspref] = &[
     KohaSyspref {
         name: "OpacPasswordChange",
         default: "1",
-        field: None,
+        field: Some("[opac] password_change"),
         secret: false,
-        destination: SysprefDestination::ToDecide,
+        destination: SysprefDestination::Config,
     },
     KohaSyspref {
         name: "OpacPublic",
@@ -4030,7 +4030,7 @@ pub const KOHA_SYSPREFS: &[KohaSyspref] = &[
         default: "0",
         field: None,
         secret: false,
-        destination: SysprefDestination::Fixed,
+        destination: SysprefDestination::Choice,
     },
     KohaSyspref {
         name: "OverdueNoticeFrom",
@@ -5262,7 +5262,7 @@ pub const KOHA_SYSPREFS: &[KohaSyspref] = &[
         default: "noSuspensionsWhenClosed",
         field: None,
         secret: false,
-        destination: SysprefDestination::ToDecide,
+        destination: SysprefDestination::Choice,
     },
     KohaSyspref {
         name: "SvcMaxReportRows",
@@ -5976,35 +5976,35 @@ pub const KOHA_SYSPREFS: &[KohaSyspref] = &[
         default: "0",
         field: None,
         secret: false,
-        destination: SysprefDestination::ToDecide,
+        destination: SysprefDestination::Choice,
     },
     KohaSyspref {
         name: "decreaseLoanHighHoldsControl",
         default: "static",
         field: None,
         secret: false,
-        destination: SysprefDestination::ToDecide,
+        destination: SysprefDestination::Choice,
     },
     KohaSyspref {
         name: "decreaseLoanHighHoldsDuration",
         default: "",
         field: None,
         secret: false,
-        destination: SysprefDestination::ToDecide,
+        destination: SysprefDestination::Choice,
     },
     KohaSyspref {
         name: "decreaseLoanHighHoldsIgnoreStatuses",
         default: "",
         field: None,
         secret: false,
-        destination: SysprefDestination::ToDecide,
+        destination: SysprefDestination::Choice,
     },
     KohaSyspref {
         name: "decreaseLoanHighHoldsValue",
         default: "",
         field: None,
         secret: false,
-        destination: SysprefDestination::ToDecide,
+        destination: SysprefDestination::Choice,
     },
     KohaSyspref {
         name: "defaultSortField",
@@ -6046,7 +6046,7 @@ pub const KOHA_SYSPREFS: &[KohaSyspref] = &[
         default: "noFinesWhenClosed",
         field: None,
         secret: false,
-        destination: SysprefDestination::Rule,
+        destination: SysprefDestination::Choice,
     },
     KohaSyspref {
         name: "finesMode",

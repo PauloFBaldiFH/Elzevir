@@ -1,5 +1,7 @@
 # Report Studio analytical catalog
 
+See the [Reporting Studio continuity guide](report-studio-continuity.md) for delivered sources, open work, acceptance cases and verification commands.
+
 ## Direction and current boundary
 
 Report Studio will describe bibliographic data in Elzevir's native BIBFRAME 2.0 model. The coverage goal includes every class, property and relationship pertinent to bibliographic analysis, including Hub, Work, Instance, Item, Agent, contributions and related resources. Use the pinned LC ontology for identifiers, domains and ranges, and Elzevir's stored relationships for the actual multiplicity of a query. MARC21 tags and Koha record layouts belong at the exchange boundary. Operational facts such as a loan, return or order line retain their own identity and link to bibliographic entities where applicable. [BIBFRAME decision](../adr/0003-complete-bibframe.md) · [Ontology metadata](../../crates/elzevir-data/src/bibframe.rs)
@@ -25,6 +27,8 @@ The five integer fields of `inventory_v1` form a released contract with one row 
    **First delivery.** The `inventory_v2` Item projection follows the two required relationships and carries the optional Hub reference. Blocks can project and compare these integer identifiers. SQL can count distinct represented Works and Instances. The same definition supports browsing and full block export. Counts over this source cover only entities represented by Items. [Inventory source catalog](../../crates/elzevir-app/src/reports/catalog.rs)
 
    **Independent populations.** `works_v1` and `instances_v1` start at their own primary keys. The optional Hub stays nullable. Both expose a binary `has_items` measure based on an indexed existence check, including withdrawn Items. Multiple matching descendants produce a single true value. Test the isolated rows against a grouped reference query, then page through sparse IDs and an empty first sample with the key omitted from the export. [Population tests](../../crates/elzevir-store/src/reports/population_tests.rs)
+
+   **Holdings by Hub.** `hub_holdings_v1` follows `bf:hasExpression` from each Hub to its Works, then Instances and Items. Count Works and Instances independently of the Item join. Preserve empty Hubs and exclude unlinked Works. Reconcile the four totals against `work_holdings_v1` grouped by non-null Hub, including a page boundary. Keep the existing lightweight presence test in `hubs_v1`.
 
    **Holdings by Work.** In `work_holdings_v1`, count Instances independently of Items and count withdrawn Items as a subset. Keep all Works and the optional Hub. Membership selects the whole Work. Check empty Works, empty Instances, repeated identifiers and several Items per Instance. Compare sums with independent catalog counts, test hidden keys over sparse pages and measure a dense Work. [Population tests](../../crates/elzevir-store/src/reports/population_tests.rs)
 

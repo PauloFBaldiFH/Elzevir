@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The holds waiting for pickup as a work list, through the running server
-//! (docs/specs/circulation/holds.md, items 26 to 30; task W1-16).
+//! (docs/specs/circulation/holds.md, items 26 to 36; tasks W1-16 and W2-22).
 #![expect(
     clippy::unwrap_used,
     clippy::panic,
@@ -28,6 +28,8 @@ use elzevir_domain::patron::Enrolment;
 use elzevir_store::{ElzevirHandler, ElzevirStore, StoreConfig};
 use jiff::ToSpan;
 use jiff::civil::{Date, date};
+
+mod waiting_holds_actions;
 
 /// Patrons with a waiting hold: one due today, one at the other branch, one past its
 /// pickup day, and the rest waiting, more than one page in all.
@@ -354,18 +356,6 @@ fn library(data: &Path) -> Vec<i64> {
     ids
 }
 
-/// The count on the Circulation card of the home.
-fn home_count(home: &str) -> u64 {
-    let text = home
-        .split(" holds on the shelf")
-        .next()
-        .unwrap()
-        .rsplit('>')
-        .next()
-        .unwrap();
-    text.parse().unwrap()
-}
-
 /// The total the list states.
 fn list_total(page: &str) -> u64 {
     let after = page.split_once("In all: ").unwrap().1;
@@ -404,36 +394,23 @@ fn the_home_count_opens_the_list_of_holds_waiting_for_pickup() {
     let res = sign_in(address, "res");
     let path = "/equipe/circulacao/aguardando";
 
-    // The home count links to the list, and the Circulation hub page has it.
+    // The home count is read at the session's active branch, the first (interface §22
+    // item 14): the 61 holds to be picked up at Central, not the one at Norte. It links to
+    // the list at Central, and the Circulation hub page has it.
+    let central: i64 = rusqlite::Connection::open(data.path().join("elzevir.db"))
+        .unwrap()
+        .query_row("SELECT min(id) FROM branches", [], |row| row.get(0))
+        .unwrap();
+    let at_central = format!("{path}?biblioteca={central}");
     let home = request(address, "GET", "/equipe", &res, "");
-    assert!(
-        home.contains(&format!(
-            "<a class=\"pending-chip\" href=\"{path}\">62 holds on the shelf</a>"
-        )),
-        "{home}"
-    );
     assert!(home.contains("<a class=\"module-link\" href=\"/equipe/modulo/circulacao\">"));
     assert!(request(address, "GET", "/equipe/modulo/circulacao", &res, "").contains(path));
-    // The Circulation hub page has the same count under "Pending", opening the list, and
-    // no patron (interface §22 items 14 and 19).
-    let hub = request(address, "GET", "/equipe/modulo/circulacao", &res, "");
-    assert_status(&hub, 200);
-    assert!(
-        hub.contains(&format!(
-            "<a href=\"{path}\">62 holds waiting for pickup</a>"
-        )),
-        "{hub}"
-    );
-    assert!(hub.contains(">Pending</h2>"), "{hub}");
-    assert!(
-        !hub.contains("Leitor") && !hub.contains("Fictício"),
-        "{hub}"
-    );
+    assert_counted_at(address, &res, &at_central, 61);
 
-    // The groups add up to the home count; a closed day changes nothing.
+    // The whole list has the hold at Norte too.
     let first = request(address, "GET", path, &res, "");
     assert_status(&first, 200);
-    assert_eq!(list_total(&first), home_count(&home));
+    assert_eq!(list_total(&first), 62);
     for text in [
         "Last day today: 1. Waiting: 60. Past the pickup day: 1. In all: 62.",
         "Holds 1 to 50 of 62.",
@@ -502,12 +479,38 @@ fn the_home_count_opens_the_list_of_holds_waiting_for_pickup() {
         after_cancel.contains("Past the pickup day: 0. In all: 61."),
         "{after_cancel}"
     );
-    let home = request(address, "GET", "/equipe", &res, "");
-    assert_eq!(list_total(&after_cancel), home_count(&home));
-    let hub = request(address, "GET", "/equipe/modulo/circulacao", &res, "");
-    assert!(hub.contains("61 holds waiting for pickup"), "{hub}");
+    assert_counted_at(address, &res, &at_central, 60);
     drop(server);
     assert_logged(data.path(), &ids);
+}
+
+/// The home and the Circulation hub page count `count` holds waiting at Central, link to
+/// the list at Central, and that list adds up to the count, with no patron on the hub page
+/// (interface §22 items 14 and 19).
+fn assert_counted_at(address: SocketAddr, account: &str, at_central: &str, count: u64) {
+    let home = request(address, "GET", "/equipe", account, "");
+    assert!(
+        home.contains(&format!(
+            "<a class=\"pending-chip\" href=\"{at_central}\">{count} holds on the shelf</a>"
+        )),
+        "{home}"
+    );
+    let hub = request(address, "GET", "/equipe/modulo/circulacao", account, "");
+    assert_status(&hub, 200);
+    assert!(
+        hub.contains(&format!(
+            "<a href=\"{at_central}\">{count} holds waiting for pickup</a>"
+        )),
+        "{hub}"
+    );
+    assert!(hub.contains(">Pending</h2>"), "{hub}");
+    assert!(
+        !hub.contains("Leitor") && !hub.contains("Fictício"),
+        "{hub}"
+    );
+    let counted = request(address, "GET", at_central, account, "");
+    assert_status(&counted, 200);
+    assert_eq!(list_total(&counted), count);
 }
 
 /// Each opening that showed names is one entry, in the History of each patron shown.
@@ -524,9 +527,9 @@ fn assert_logged(data: &Path, ids: &[i64]) {
         .unwrap()
         .collect::<Result<_, _>>()
         .unwrap();
-    // First page, second page, Norte, after the cancellation; not the page past the end
-    // nor the unknown branch.
-    assert_eq!(entries.len(), 4, "{entries:?}");
+    // Central (the home count's list), first page, second page, Norte, after the
+    // cancellation, Central again; not the page past the end nor the unknown branch.
+    assert_eq!(entries.len(), 6, "{entries:?}");
     let shown = |seq: i64| -> i64 {
         db.query_row(
             "SELECT count(*) FROM audit_entities WHERE audit_seq = ?1 AND entity_kind = ?2",
@@ -536,8 +539,8 @@ fn assert_logged(data: &Path, ids: &[i64]) {
         .unwrap()
     };
     let counts: Vec<i64> = entries.iter().map(|(seq, _)| shown(*seq)).collect();
-    assert_eq!(counts, [50, 12, 1, 50]);
-    let norte = entries.get(2).unwrap();
+    assert_eq!(counts, [50, 50, 12, 1, 50, 50]);
+    let norte = entries.get(3).unwrap();
     let second = ids.get(1).unwrap();
     assert!(
         norte.1.contains(&format!("\"patrons\":[{second}]")),
@@ -552,7 +555,7 @@ fn assert_logged(data: &Path, ids: &[i64]) {
             |row| row.get(0),
         )
         .unwrap();
-    assert_eq!(first_patron, 2);
+    assert_eq!(first_patron, 4);
 }
 
 #[test]
@@ -573,7 +576,7 @@ fn without_the_holds_permission_the_list_does_not_open() {
     // The home still counts for those who circulate, without the link.
     let home = request(address, "GET", "/equipe", &cir, "");
     assert!(
-        home.contains("<small class=\"pending-chip\">62 holds on the shelf</small>"),
+        home.contains("<small class=\"pending-chip\">61 holds on the shelf</small>"),
         "{home}"
     );
     assert!(!home.contains(&format!("href=\"{path}\"")), "{home}");

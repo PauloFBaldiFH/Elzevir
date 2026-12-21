@@ -7,8 +7,15 @@
   <p class="eyebrow"><a href="/conta#history-title">{{ t.get("opac-account") }}</a></p>
   <h1 id="reading-history-title">{{ t.get("opac-history-title") }}</h1>
   <p class="muted">{{ t.get("opac-history-kept") }}{% if let Some(retention) = retention %} {{ retention }}{% endif %}</p>
+  <p><a href="/conta/historico/exportar" download>{{ t.get("opac-history-download") }}</a></p>
+  <p><a href="/conta/reservas/historico">{{ t.get("opac-ended-holds-open") }}</a></p>
+  <form class="history-search" method="get" action="/conta/historico" role="search">
+    <label>{{ t.get("opac-history-search") }}
+      <input type="search" name="busca" maxlength="200" value="{% if let Some(search) = search %}{{ search }}{% endif %}"></label>
+    <button type="submit">{{ t.get("opac-history-search-go") }}</button>
+  </form>
   {% if loans.is_empty() %}
-  <p class="muted">{{ t.get("opac-history-none") }}</p>
+  <p class="muted" role="status">{% if search.is_some() %}{{ t.get("opac-history-none-found") }}{% else %}{{ t.get("opac-history-none") }}{% endif %}</p>
   {% else %}
   <p class="history-count" role="status">{{ count }} · {{ page_text }}</p>
   <nav class="history-order" aria-label="{{ t.get("opac-history-order") }}">

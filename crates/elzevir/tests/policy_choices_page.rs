@@ -692,3 +692,308 @@ fn a_choice_from_a_list_offers_its_words_and_refuses_any_other() {
     );
     drop(server);
 }
+
+const FINES_CALENDAR: &str = "circulation.closed_days.fines_calendar";
+
+/// The group "Closed days": its fine choices show Koha's words in force, the list choice
+/// takes one of Koha's own names, a change needs its reason, and the History keeps it
+/// (policy-choices.md, item 25; fines.md, item 12).
+#[test]
+fn the_closed_days_group_offers_kohas_words_and_needs_a_reason() {
+    let data = tempfile::tempdir().unwrap();
+    library(data.path());
+    let (server, address) = start(data.path());
+    let admin = sign_in(address, "admin");
+    let get = |path: &str| request(address, "GET", path, &admin, "");
+    let page = get(PAGE);
+    assert_says(
+        &page,
+        &[
+            "Closed days",
+            "Do the days the library is closed count toward an overdue fine?",
+            "In force: No: a fine counts only the days the library is open, Koha",
+            "Koha preference finesCalendar",
+            "name=\"value\" value=\"noFinesWhenClosed\"",
+            "name=\"value\" value=\"ignoreCalendar\"",
+            "Koha preference FinesIncludeGracePeriod",
+            "Koha preference ChargeFinesOnClosedDays",
+        ],
+    );
+    let token = csrf(&page);
+    let form = |value: &str, reason: &str| {
+        post(
+            address,
+            &admin,
+            PAGE,
+            &[
+                ("csrf", &token),
+                ("row_version", "1"),
+                ("choice", FINES_CALENDAR),
+                ("action", "save"),
+                ("value", value),
+                ("reason", reason),
+            ],
+        )
+    };
+    assert_status(&form("noSuspensionsWhenClosed", "board decision"), 400);
+    assert_status(&form("ignoreCalendar", ""), 422);
+    assert_status(&form("ignoreCalendar", "board decision"), 303);
+    assert_says(
+        &get(PAGE),
+        &["In force: Yes: a fine counts every day, open or closed, saved by the library"],
+    );
+    assert_says(
+        &get("/equipe/admin/escolhas/historico"),
+        &["Yes: a fine counts every day, open or closed Reason: board decision"],
+    );
+    drop(server);
+}
+
+const SUSPENSIONS_CALENDAR: &str = "circulation.closed_days.suspensions_calendar";
+
+/// The suspension choices of the group "Closed days": Koha's words in force, a change
+/// needs its reason, and the History keeps it (suspension.md, item 13).
+#[test]
+fn the_suspension_choices_offer_kohas_words_and_need_a_reason() {
+    let data = tempfile::tempdir().unwrap();
+    library(data.path());
+    let (server, address) = start(data.path());
+    let admin = sign_in(address, "admin");
+    let get = |path: &str| request(address, "GET", path, &admin, "");
+    let page = get(PAGE);
+    assert_says(
+        &page,
+        &[
+            "Do the days the library is closed count toward the days of a suspension for lateness?",
+            "In force: No: a suspension ends after its number of open days, Koha",
+            "Koha preference SuspensionsCalendar",
+            "name=\"value\" value=\"noSuspensionsWhenClosed\"",
+            "Koha preference CumulativeRestrictionPeriods",
+            "Do overdue notices skip the days the library is closed, both to go out and to count the days late?",
+            "Koha preference OverdueNoticeCalendar",
+        ],
+    );
+    let token = csrf(&page);
+    let form = |value: &str, reason: &str| {
+        post(
+            address,
+            &admin,
+            PAGE,
+            &[
+                ("csrf", &token),
+                ("row_version", "1"),
+                ("choice", SUSPENSIONS_CALENDAR),
+                ("action", "save"),
+                ("value", value),
+                ("reason", reason),
+            ],
+        )
+    };
+    assert_status(&form("noFinesWhenClosed", "board decision"), 400);
+    assert_status(&form("ignoreCalendar", ""), 422);
+    assert_status(&form("ignoreCalendar", "board decision"), 303);
+    assert_says(
+        &get("/equipe/admin/escolhas/historico"),
+        &["Yes: a suspension ends after its number of days, open or closed Reason: board decision"],
+    );
+    drop(server);
+}
+
+const MATRIX: &str = "/equipe/admin/escolhas/matriz";
+
+/// The block matrix reads each row from its choice: Koha's answers first, the library's
+/// after it saves them, each with its source and a link to the choice; only Administration
+/// opens it (desk-exceptions.md, item 19).
+#[test]
+fn the_block_matrix_shows_each_situation_with_its_answer_and_source() {
+    let data = tempfile::tempdir().unwrap();
+    library(data.path());
+    let (server, address) = start(data.path());
+    let admin = sign_in(address, "admin");
+    let get = |path: &str| request(address, "GET", path, &admin, "");
+    assert_says(
+        &get(PAGE),
+        &["<a href=\"/equipe/admin/escolhas/matriz\">Block matrix</a>"],
+    );
+    let matrix = get(MATRIX);
+    assert_status(&matrix, 200);
+    assert_says(
+        &matrix,
+        &[
+            "<h1>Block matrix of the desk</h1>",
+            "3 situations in this matrix",
+            "<th scope=\"row\">A patron owes more than the checkout debt limit</th>\n    <td>Blocks</td>\n    <td>Blocks · Needs an exception</td>",
+            "<td>Asks to confirm</td>",
+            "<td>Allows</td>\n    <td>Allows · Needs an exception</td>",
+            "In force: No, Koha&#39;s default.",
+            "href=\"/equipe/admin/escolhas#circulation-desk_blocks-overdues_block_renewing\"",
+        ],
+    );
+    // An account that does not manage staff reads where the permission is, without a link.
+    assert!(
+        !matrix.contains("href=\"/equipe/admin/perfis\""),
+        "{matrix}"
+    );
+    let token = csrf(&get(PAGE));
+    for (version, key, value) in [
+        ("1", "circulation.desk_blocks.allow_fine_override", "yes"),
+        ("2", "circulation.desk_blocks.all_fines_need_override", "no"),
+        (
+            "3",
+            "circulation.desk_blocks.overdues_block_renewing",
+            "blockitem",
+        ),
+    ] {
+        let saved = post(
+            address,
+            &admin,
+            PAGE,
+            &[
+                ("csrf", &token),
+                ("row_version", version),
+                ("choice", key),
+                ("action", "save"),
+                ("value", value),
+                ("reason", "board decision"),
+            ],
+        );
+        assert_status(&saved, 303);
+    }
+    assert_says(
+        &get(MATRIX),
+        &[
+            "<td>Needs an exception</td>",
+            "<td>Only warns</td>",
+            "<td>Needs an exception, for the overdue loan only</td>",
+            "saved by the library (version 4 of the choices)",
+        ],
+    );
+    let editor = sign_in(address, "editor");
+    assert_status(&request(address, "GET", MATRIX, &editor, ""), 403);
+    drop(server);
+}
+
+const HIGH_HOLDS_VALUE: &str = "circulation.high_holds.decrease_loan_high_holds_value";
+const HIGH_HOLDS_STATUSES: &str = "circulation.high_holds.decrease_loan_high_holds_ignore_statuses";
+
+/// The group "Holds and loan period": a whole number typed in its field, refused with the
+/// next step when it is not one (high-holds.md, part b).
+#[test]
+fn the_high_holds_group_takes_a_number_and_a_set_of_statuses() {
+    let data = tempfile::tempdir().unwrap();
+    library(data.path());
+    let (server, address) = start(data.path());
+    let admin = sign_in(address, "admin");
+    let get = |path: &str| request(address, "GET", path, &admin, "");
+    let page = get(PAGE);
+    assert_says(
+        &page,
+        &[
+            "Holds and loan period",
+            "When many patrons wait for a title, should a new loan of it be shorter?",
+            "How many waiting holds are allowed before a loan is shorter?",
+            "In force: 0, Koha",
+            "Koha preference decreaseLoanHighHoldsValue",
+            "name=\"amount\" inputmode=\"numeric\"",
+            "type=\"checkbox\" name=\"value\" value=\"itemlost\"",
+            "In force: None, Koha",
+        ],
+    );
+    let token = csrf(&page);
+    let number = |amount: &str, version: &str| {
+        post(
+            address,
+            &admin,
+            PAGE,
+            &[
+                ("csrf", &token),
+                ("row_version", version),
+                ("choice", HIGH_HOLDS_VALUE),
+                ("action", "save"),
+                ("value", "number"),
+                ("amount", amount),
+            ],
+        )
+    };
+    let refused = number("three", "1");
+    assert_status(&refused, 422);
+    assert_says(
+        &refused,
+        &[
+            "type a whole number of zero or more, such as 3.",
+            "value=\"three\"",
+        ],
+    );
+    assert_status(&number("3", "1"), 303);
+    assert_says(&get(PAGE), &["In force: 3, saved by the library"]);
+    drop(server);
+}
+
+/// The ignored statuses: checkboxes, none checked saving the empty set, and the undo
+/// bringing the set back (high-holds.md, part b).
+#[test]
+fn the_ignored_statuses_are_checked_emptied_and_undone() {
+    let data = tempfile::tempdir().unwrap();
+    library(data.path());
+    let (server, address) = start(data.path());
+    let admin = sign_in(address, "admin");
+    let get = |path: &str| request(address, "GET", path, &admin, "");
+    let token = csrf(&get(PAGE));
+    let statuses = |boxes: &[&str]| {
+        let mut fields = vec![
+            ("csrf", token.as_str()),
+            ("row_version", "1"),
+            ("choice", HIGH_HOLDS_STATUSES),
+            ("action", "save"),
+        ];
+        fields.extend(boxes.iter().map(|name| ("value", *name)));
+        post(address, &admin, PAGE, &fields)
+    };
+    assert_status(&statuses(&["shelved"]), 400);
+    assert_status(&statuses(&["withdrawn", "itemlost"]), 303);
+    let page = get(PAGE);
+    assert_says(
+        &page,
+        &[
+            "In force: Lost, Withdrawn, saved by the library",
+            "value=\"itemlost\" checked",
+            "value=\"withdrawn\" checked",
+        ],
+    );
+    assert!(!page.contains("value=\"damaged\" checked"), "{page}");
+    // No box checked saves the empty set, which the undo brings back to the two statuses.
+    let emptied = post(
+        address,
+        &admin,
+        PAGE,
+        &[
+            ("csrf", &token),
+            ("row_version", "2"),
+            ("choice", HIGH_HOLDS_STATUSES),
+            ("action", "save"),
+        ],
+    );
+    assert_status(&emptied, 303);
+    assert_says(&get(PAGE), &["In force: None, saved by the library"]);
+    let undone = post(
+        address,
+        &admin,
+        PAGE,
+        &[
+            ("csrf", &token),
+            ("row_version", "3"),
+            ("choice", HIGH_HOLDS_STATUSES),
+            ("undo", "save:itemlost,withdrawn"),
+        ],
+    );
+    assert_status(&undone, 303);
+    assert_says(
+        &get(PAGE),
+        &["In force: Lost, Withdrawn, saved by the library"],
+    );
+    assert_says(
+        &get("/equipe/admin/escolhas/historico"),
+        &["Which items stay out of the count of holdable items?"],
+    );
+    drop(server);
+}

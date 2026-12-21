@@ -7,12 +7,16 @@
     reason = "integration test: helper functions fail the test on error"
 )]
 
+use elzevir_app::calendar::{CalendarAction, CalendarChange, HolidayText};
 use elzevir_app::catalog::{
     CatalogCommand, CatalogOutput, CatalogReader, ItemData, ItemNotes, ItemStatus, NewInstance,
     NewItem, NewRecord, RecordItems,
 };
 use elzevir_app::circulation_rules::{
     CirculationCommand, CirculationOutput, CirculationRefusal, OverdueNoticeRule, RuleChange,
+};
+use elzevir_app::circulation_settings::{
+    Choice, ChoiceKey, ChoiceValue, CirculationSettingsCommand, CirculationSettingsStore,
 };
 use elzevir_app::codes::{CodeTable, NamedCode};
 use elzevir_app::commands::{WriteCommand, WriteOutput, WriteRefusal};
@@ -228,6 +232,7 @@ impl Library {
                 on_site: false,
                 confirmed: false,
                 exception: None,
+                keep_loan_period: false,
                 at: at(day),
             })),
         );
@@ -493,6 +498,7 @@ fn a_restricting_level_blocks_the_patron_until_the_staff_lift_it() {
                 on_site: false,
                 confirmed: true,
                 exception: None,
+                keep_loan_period: false,
                 at: at("2026-11-19"),
             })),
         )
@@ -567,7 +573,7 @@ fn the_sender_and_the_print_screen_read_pending_notices_with_their_items() {
     assert_eq!(barcodes, ["0001", "0002"]);
     assert_eq!(notice.items[0].title, "Dom Casmurro");
     // The staff home counts the desk's work at a time, naming no patron.
-    let counts = |day| library.store.pending(at(day).timestamp()).unwrap();
+    let counts = |day| library.store.pending(at(day).timestamp(), None).unwrap();
     assert_eq!(
         counts("2026-11-19"),
         PendingCounts {
@@ -579,7 +585,10 @@ fn the_sender_and_the_print_screen_read_pending_notices_with_their_items() {
     assert_eq!(counts("2026-11-03").overdue, 0);
     // The Circulation hub page counts the print queue the print screen reads
     // (interface §22 item 19).
-    let work = library.store.circulation_work(date(2026, 11, 19)).unwrap();
+    let work = library
+        .store
+        .circulation_work(date(2026, 11, 19), None)
+        .unwrap();
     assert_eq!(
         work.notices_to_print,
         u64::try_from(library.store.pending_prints(10).unwrap().len()).unwrap()
@@ -612,4 +621,66 @@ fn the_sender_and_the_print_screen_read_pending_notices_with_their_items() {
         })
         .unwrap();
     assert_eq!(status, "sent");
+}
+
+/// One loan due on Monday 2026-11-16, then central closed on Sundays (after the loan, so
+/// the due date stays), and a first-level rule at six days
+/// (docs/specs/circulation/notices.md, item 9).
+fn closed_on_sundays(library: &Library) {
+    let ana = library.patron("1", library.adults, Some("ana@example.org"));
+    library.lend("0001", ana, library.central, "2026-11-02");
+    submit(
+        &library.store,
+        WriteCommand::Circulation(CirculationCommand::ChangeCalendar(CalendarChange {
+            branch: library.central,
+            action: CalendarAction::CloseWeekday {
+                weekday: 0,
+                text: HolidayText {
+                    title: "Domingo".to_owned(),
+                    description: None,
+                },
+            },
+        })),
+    )
+    .unwrap();
+    library
+        .rule(
+            None,
+            library.adults,
+            vec![level(NoticeLevel::First, 6, EMAIL)],
+        )
+        .unwrap();
+}
+
+/// By Koha's default (`OverdueNoticeCalendar` off) every day counts and the run goes out
+/// on a Sunday.
+#[test]
+fn by_kohas_default_a_notice_counts_every_day_and_goes_out_when_closed() {
+    let dir = tempfile::tempdir().unwrap();
+    let library = library(&dir);
+    closed_on_sundays(&library);
+    assert_eq!(library.run("2026-11-21"), 0);
+    assert_eq!(library.run("2026-11-22"), 1);
+}
+
+/// With the library's choice saved, the run sends nothing on Sunday and the Sunday does
+/// not count: six open days late on Monday the 23rd.
+#[test]
+fn the_notice_calendar_saved_skips_the_closed_day_and_its_count() {
+    let dir = tempfile::tempdir().unwrap();
+    let library = library(&dir);
+    closed_on_sundays(&library);
+    let row_version = library.store.circulation_row().unwrap().row_version;
+    submit(
+        &library.store,
+        WriteCommand::CirculationSettings(CirculationSettingsCommand::Save {
+            choice: Choice(ChoiceKey::OverdueNoticeCalendar),
+            value: ChoiceValue::Boolean(true),
+            row_version,
+            reason: Some("board decision".to_owned()),
+        }),
+    )
+    .unwrap();
+    assert_eq!(library.run("2026-11-22"), 0);
+    assert_eq!(library.run("2026-11-23"), 1);
 }

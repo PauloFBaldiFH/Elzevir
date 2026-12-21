@@ -189,6 +189,8 @@ fn value_type(value: &Value, at: &str, koha_defaults: &[&str]) -> Result<String,
             ))
         }
         "options" => options(value, at, koha_defaults),
+        "whole_number" => whole_number(value, at, koha_defaults),
+        "option_set" => option_set(value, at, koha_defaults),
         other => Err(format!(
             "{JSON}: {at}: type {other:?} is not supported yet; add it to ChoiceType first"
         )),
@@ -199,16 +201,17 @@ fn value_type(value: &Value, at: &str, koha_defaults: &[&str]) -> Result<String,
 /// among them.
 fn options(value: &Value, at: &str, koha_defaults: &[&str]) -> Result<String, String> {
     let values = strings(value, "options", at)?;
-    let snake = |name: &&str| {
-        name.chars()
-            .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '_')
+    // Koha's own names, which are words of ASCII letters and digits (`noFinesWhenClosed`).
+    let named = |name: &&str| {
+        name.chars().next().is_some_and(|c| c.is_ascii_alphabetic())
+            && name.chars().all(|c| c.is_ascii_alphanumeric() || c == '_')
     };
     let mut unique = values.clone();
     unique.sort_unstable();
     unique.dedup();
-    if values.len() < 2 || unique.len() != values.len() || !values.iter().all(snake) {
+    if values.len() < 2 || unique.len() != values.len() || !values.iter().all(named) {
         return Err(format!(
-            "{JSON}: {at}: `options` names at least two different lowercase values"
+            "{JSON}: {at}: `options` names at least two different values, each a word of ASCII letters and digits"
         ));
     }
     let default = text(value, "koha_default", at)?;
@@ -224,6 +227,69 @@ fn options(value: &Value, at: &str, koha_defaults: &[&str]) -> Result<String, St
     }
     Ok(format!(
         "ChoiceType::Options {{ values: &{values:?}, koha_default: {default:?} }}"
+    ))
+}
+
+/// Koha's text of a default, checked against every Koha origin.
+fn same_default<'a>(value: &'a Value, at: &str, koha_defaults: &[&str]) -> Result<&'a str, String> {
+    let default = value
+        .get("koha_default")
+        .and_then(Value::as_str)
+        .ok_or_else(|| format!("{JSON}: {at}: `koha_default` is Koha's text"))?;
+    if let Some(other) = koha_defaults.iter().find(|found| **found != default) {
+        return Err(format!(
+            "{JSON}: {at}: `koha_default` is {default:?}, but Koha installs {other:?}"
+        ));
+    }
+    Ok(default)
+}
+
+/// A whole number of something, such as days or holds; Koha's `integer` preferences, where
+/// an empty value is read as 0 (`|| 0`).
+fn whole_number(value: &Value, at: &str, koha_defaults: &[&str]) -> Result<String, String> {
+    let default = same_default(value, at, koha_defaults)?;
+    let number: u32 = if default.is_empty() {
+        0
+    } else {
+        default.parse().map_err(|_| {
+            format!("{JSON}: {at}: `koha_default` {default:?} is not a whole number")
+        })?
+    };
+    Ok(format!(
+        "ChoiceType::WholeNumber {{ koha_default: {number} }}"
+    ))
+}
+
+/// Any of a closed list of values; Koha's `multiple` preferences, stored as the names
+/// joined by commas, Koha's default among them.
+fn option_set(value: &Value, at: &str, koha_defaults: &[&str]) -> Result<String, String> {
+    let values = strings(value, "options", at)?;
+    let named = |name: &&str| {
+        name.chars().next().is_some_and(|c| c.is_ascii_alphabetic())
+            && name.chars().all(|c| c.is_ascii_alphanumeric() || c == '_')
+    };
+    let mut unique = values.clone();
+    unique.sort_unstable();
+    unique.dedup();
+    // A set is kept in 16 bits.
+    if values.is_empty()
+        || values.len() > 16
+        || unique.len() != values.len()
+        || !values.iter().all(named)
+    {
+        return Err(format!(
+            "{JSON}: {at}: `options` names one to 16 different values, each a word of ASCII letters and digits"
+        ));
+    }
+    let default = same_default(value, at, koha_defaults)?;
+    let chosen: Vec<&str> = default.split(',').filter(|name| !name.is_empty()).collect();
+    if let Some(unknown) = chosen.iter().find(|name| !values.contains(name)) {
+        return Err(format!(
+            "{JSON}: {at}: `koha_default` names {unknown:?}, which is not one of the `options`"
+        ));
+    }
+    Ok(format!(
+        "ChoiceType::OptionSet {{ values: &{values:?}, koha_default: &{chosen:?} }}"
     ))
 }
 
@@ -604,12 +670,64 @@ mod tests {
         ));
         assert!(with(json!(["allow"]), "allow").is_err());
         assert!(with(json!(["allow", "allow"]), "allow").is_err());
-        assert!(with(json!(["allow", "Block"]), "allow").is_err());
+        // Koha's own names, such as `noFinesWhenClosed`, are words of letters and digits.
+        assert!(with(json!(["allow", "block it"]), "allow").is_err());
+        assert!(with(json!(["allow", "2block"]), "allow").is_err());
         assert!(with(json!(["block", "blockitem"]), "allow").is_err());
         assert!(matches!(
             with(json!(["allow", "block"]), "block"),
             Err(error) if error.contains("Koha installs")
         ));
+    }
+
+    fn with_preference(value: &mut Value, name: &str, default: &str) -> Value {
+        value["koha_origin"] = json!([name]);
+        let mut inventory = inventory();
+        inventory["sysprefs"]
+            .as_array_mut()
+            .unwrap()
+            .push(json!({ "name": name, "default": default }));
+        inventory
+    }
+
+    #[test]
+    fn a_whole_number_reads_kohas_empty_default_as_zero() {
+        let mut value = entry();
+        value["type"] = json!("whole_number");
+        value["koha_default"] = json!("");
+        let inventory = with_preference(&mut value, "decreaseLoanHighHoldsValue", "");
+        let choices = read(&json!({ "choices": [value.clone()] }), &inventory).unwrap();
+        assert!(
+            generate(&choices, "")
+                .unwrap()
+                .contains("ChoiceType::WholeNumber { koha_default: 0 }")
+        );
+        value["koha_default"] = json!("7");
+        let Err(error) = read(&json!({ "choices": [value] }), &inventory) else {
+            panic!("a default other than Koha's is refused");
+        };
+        assert!(error.contains("Koha installs"), "{error}");
+    }
+
+    #[test]
+    fn an_option_set_keeps_kohas_names_and_default() {
+        let with = |options: Value, default: &str| {
+            let mut value = entry();
+            value["type"] = json!("option_set");
+            value["options"] = options;
+            value["koha_default"] = json!(default);
+            let inventory =
+                with_preference(&mut value, "decreaseLoanHighHoldsIgnoreStatuses", default);
+            read(&json!({ "choices": [value] }), &inventory)
+        };
+        let choices = with(json!(["damaged", "itemlost"]), "").unwrap();
+        assert!(generate(&choices, "").unwrap().contains(
+            r#"ChoiceType::OptionSet { values: &["damaged", "itemlost"], koha_default: &[] }"#
+        ));
+        assert!(with(json!(["damaged", "itemlost"]), "itemlost").is_ok());
+        assert!(with(json!(["damaged", "itemlost"]), "withdrawn").is_err());
+        assert!(with(json!([]), "").is_err());
+        assert!(with(json!(["damaged", "damaged"]), "").is_err());
     }
 
     #[test]

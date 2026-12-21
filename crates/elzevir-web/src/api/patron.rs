@@ -398,6 +398,9 @@ pub(crate) async fn holds(State(state): State<AppState>, headers: HeaderMap) -> 
 pub(crate) struct HoldBody {
     instance: i64,
     pickup: i64,
+    /// The Item chosen; absent for the next Item available (`opacitemholds`).
+    #[serde(default)]
+    item: Option<i64>,
 }
 
 #[derive(Serialize)]
@@ -413,7 +416,9 @@ const fn hold_reason(refusal: &HoldRefused) -> &'static str {
         HoldRefused::UnknownPatron
         | HoldRefused::UnknownBarcode
         | HoldRefused::WrongItem
-        | HoldRefused::ItemOnLoan => "unavailable",
+        | HoldRefused::ItemOnLoan
+        // The list of waiting holds is the desk's too.
+        | HoldRefused::TooManyAtOnce { .. } => "unavailable",
         HoldRefused::UnknownBranch
         | HoldRefused::Rules(HoldRefusal::PickupNotValid | HoldRefusal::CannotBeTransferred) => {
             "pickup"
@@ -430,6 +435,9 @@ const fn hold_reason(refusal: &HoldRefused) -> &'static str {
             HoldRefusal::HoldLimit { .. }
             | HoldRefusal::TooManyReservesToday { .. }
             | HoldRefusal::TooManyReserves { .. } => "too_many",
+            HoldRefusal::OnShelf | HoldRefusal::OtherOnShelf => "on_shelf",
+            HoldRefusal::ItemChoiceNotAllowed => "item_not_allowed",
+            HoldRefusal::ItemChoiceRequired => "item_required",
             _ => "not_allowed",
         },
     }
@@ -457,14 +465,28 @@ pub(crate) async fn place_hold(
         let Some(page) = opac::record(&*catalog, InstanceId(body.instance)).map_err(drop)? else {
             return Ok(None);
         };
-        // A record hold names the record through any of its Items, as on the OPAC.
-        let Some(barcode) = page.items.into_iter().find_map(|item| item.barcode) else {
+        // A record hold names the record through any of its Items, as on the OPAC; an Item
+        // hold names the Item chosen, which must be the record's.
+        let asked = match body.item {
+            None => page
+                .items
+                .into_iter()
+                .find_map(|item| item.barcode)
+                .map(|barcode| (barcode, HoldLevel::Record)),
+            Some(chosen) => page
+                .items
+                .into_iter()
+                .find(|item| item.id.0 == chosen)
+                .and_then(|item| item.barcode)
+                .map(|barcode| (barcode, HoldLevel::Item)),
+        };
+        let Some((barcode, level)) = asked else {
             return Ok(Some(Err("unavailable")));
         };
         let command = CirculationCommand::PlaceHold(HoldRequest {
             patron,
             barcode,
-            level: HoldLevel::Record,
+            level,
             pickup: BranchId(body.pickup),
             at,
             by_patron: true,
@@ -561,6 +583,7 @@ pub(crate) async fn renew(
             barcode: loan.barcode,
             override_limit: false,
             exception: None,
+            desk: None,
             at,
             by_patron: Some(patron),
         };
@@ -676,5 +699,29 @@ async fn change_suspension(
         )))) => refused("set_aside"),
         Ok(Err(CirculationDeskError::Refused(_))) => error(StatusCode::NOT_FOUND, "not_found"),
         Ok(Err(_)) | Err(_) => unavailable(),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn an_item_on_the_shelf_has_its_own_reason() {
+        for refusal in [HoldRefusal::OnShelf, HoldRefusal::OtherOnShelf] {
+            assert_eq!(hold_reason(&HoldRefused::Rules(refusal)), "on_shelf");
+        }
+    }
+
+    #[test]
+    fn opacitemholds_has_its_own_reasons() {
+        assert_eq!(
+            hold_reason(&HoldRefused::Rules(HoldRefusal::ItemChoiceNotAllowed)),
+            "item_not_allowed"
+        );
+        assert_eq!(
+            hold_reason(&HoldRefused::Rules(HoldRefusal::ItemChoiceRequired)),
+            "item_required"
+        );
     }
 }

@@ -220,8 +220,8 @@ pub type RuleEffect = DeclaredEffect<PendingRule, AbsentModule>;
 /// Why a stored rule has no effect yet, and the roadmap item that gives it one.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum PendingRule {
-    /// Holds on the shelf, item-level holds from the OPAC and the shorter loan when holds
-    /// queue: evolution item W2-20.
+    /// The shorter loan when holds queue, until evolution item W2-20 gave it its effect.
+    /// No kind is pending for it any more; switch reports stored before still name it.
     HoldRules,
     /// The patron asking to cancel a hold already waiting: evolution item W2-22.
     WaitingHoldCancellation,
@@ -253,6 +253,7 @@ pub const fn rule_effect(kind: RuleKind) -> RuleEffect {
         | K::Chargeperiod
         | K::ChargeperiodChargeAt
         | K::Daysmode
+        | K::Decreaseloanholds
         | K::FillOtherBiblioHoldsPolicy
         | K::Fine
         | K::Finedays
@@ -276,6 +277,8 @@ pub const fn rule_effect(kind: RuleKind) -> RuleEffect {
         | K::NoAutoRenewalAfterHardLimit
         | K::Noautorenewalbefore
         | K::Norenewalbefore
+        | K::Onshelfholds
+        | K::Opacitemholds
         | K::Overduefinescap
         | K::PatronMaxissueqty
         | K::PatronMaxonsiteissueqty
@@ -286,9 +289,6 @@ pub const fn rule_effect(kind: RuleKind) -> RuleEffect {
         | K::Returnbranch
         | K::SuspensionChargeperiod => RuleEffect::Decides,
         K::Note => RuleEffect::Note,
-        K::Onshelfholds | K::Opacitemholds | K::Decreaseloanholds => {
-            RuleEffect::StoredWithoutEffect(PendingRule::HoldRules)
-        }
         K::WaitingHoldCancellation => {
             RuleEffect::StoredWithoutEffect(PendingRule::WaitingHoldCancellation)
         }
@@ -428,18 +428,18 @@ mod tests {
     }
 
     #[test]
-    fn the_declared_effects_count_38_shown_7_stored_and_12_hidden() {
+    fn the_declared_effects_count_41_shown_4_stored_and_12_hidden() {
         let effects: Vec<RuleEffect> = RuleKind::ALL
             .iter()
             .map(|kind| rule_effect(*kind))
             .collect();
         let count = |wanted: fn(&RuleEffect) -> bool| effects.iter().filter(|e| wanted(e)).count();
         assert_eq!(effects.len(), 57);
-        assert_eq!(count(|e| matches!(e, RuleEffect::Decides)), 37);
+        assert_eq!(count(|e| matches!(e, RuleEffect::Decides)), 40);
         assert_eq!(count(|e| matches!(e, RuleEffect::Note)), 1);
         assert_eq!(
             count(|e| matches!(e, RuleEffect::StoredWithoutEffect(_))),
-            7
+            4
         );
         assert_eq!(count(|e| matches!(e, RuleEffect::Hidden(_))), 12);
     }

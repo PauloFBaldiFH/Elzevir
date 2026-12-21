@@ -18,6 +18,27 @@ pub(crate) const fn refused(refusal: PatronRefusal) -> CommandFailed<WriteRefusa
     CommandFailed::Rejected(WriteRefusal::Patrons(refusal))
 }
 
+/// An opening of the record, its ID number shown or its data copied: only logged, for a
+/// patron who exists (docs/specs/circulation/lgpd.md, items 8 and 10).
+fn opening(
+    connection: &Connection,
+    command: &PatronCommand,
+    patron: PatronId,
+) -> Result<PatronOutput, CommandFailed<WriteRefusal>> {
+    if !crate::catalog::exists(
+        connection,
+        "SELECT 1 FROM patrons WHERE id = ?1 AND anonymized_at IS NULL",
+        patron.0,
+    )? {
+        return Err(refused(PatronRefusal::UnknownPatron));
+    }
+    Ok(if matches!(command, PatronCommand::Export(_)) {
+        PatronOutput::Exported(patron)
+    } else {
+        PatronOutput::Viewed(patron)
+    })
+}
+
 /// Applies one patron command inside the writer's transaction.
 pub(crate) fn apply(tx: &WriteTx<'_>, command: &PatronCommand) -> Applied {
     let output = match command {
@@ -38,26 +59,18 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &PatronCommand) -> Applied {
         }
         PatronCommand::View(patron)
         | PatronCommand::RevealCpf(patron)
-        | PatronCommand::Export(patron) => {
-            if !crate::catalog::exists(
-                tx.connection(),
-                "SELECT 1 FROM patrons WHERE id = ?1 AND anonymized_at IS NULL",
-                patron.0,
-            )? {
-                return Err(refused(PatronRefusal::UnknownPatron));
-            }
-            if matches!(command, PatronCommand::Export(_)) {
-                PatronOutput::Exported(*patron)
-            } else {
-                PatronOutput::Viewed(*patron)
-            }
-        }
+        | PatronCommand::Export(patron) => opening(tx.connection(), command, *patron)?,
         // The list was read before the page left; the entry only records who saw it.
         PatronCommand::ViewWaitingHolds { .. } => PatronOutput::WaitingHoldsViewed,
         PatronCommand::SetPassword {
             patron,
             password_hash,
         } => set_password(tx.connection(), *patron, password_hash.as_deref())?,
+        PatronCommand::ChangeOwnPassword {
+            patron,
+            password_hash,
+            replaces,
+        } => change_own_password(tx.connection(), *patron, password_hash, replaces)?,
         PatronCommand::ApplyRetention { today, retention } => {
             crate::patron_retention::apply(tx.connection(), *today, *retention)?
         }
@@ -68,6 +81,9 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &PatronCommand) -> Applied {
             patron,
             reading_history,
         } => set_reading_history(tx.connection(), *patron, *reading_history)?,
+        PatronCommand::ForgetOwnHistory { patron, part } => {
+            crate::patron_reading_history::forget(tx.connection(), *patron, *part)?
+        }
         PatronCommand::SetDueNotices { patron, notices } => {
             crate::due_notices::set_patron(tx.connection(), *patron, *notices)?
         }
@@ -150,6 +166,39 @@ fn set_password(
         .map_err(StoreError::from)?;
     if changed == 0 {
         return Err(refused(PatronRefusal::UnknownPatron));
+    }
+    Ok(PatronOutput::PasswordSet(patron))
+}
+
+/// Replaces the patron's own password only while the stored hash is still the one their
+/// current password matched (docs/specs/opac/patron-account.md, item 62); a password the
+/// staff changed or removed meanwhile makes the command stale.
+fn change_own_password(
+    connection: &Connection,
+    patron: PatronId,
+    password_hash: &str,
+    replaces: &str,
+) -> Result<PatronOutput, CommandFailed<WriteRefusal>> {
+    let changed = connection
+        .execute(
+            "UPDATE patrons SET password_hash = ?1
+             WHERE id = ?2 AND password_hash = ?3 AND anonymized_at IS NULL",
+            params![password_hash, patron.0, replaces],
+        )
+        .map_err(StoreError::from)?;
+    if changed == 0 {
+        let exists: bool = connection
+            .query_row(
+                "SELECT EXISTS (SELECT 1 FROM patrons WHERE id = ?1 AND anonymized_at IS NULL)",
+                [patron.0],
+                |row| row.get(0),
+            )
+            .map_err(StoreError::from)?;
+        return Err(refused(if exists {
+            PatronRefusal::Stale
+        } else {
+            PatronRefusal::UnknownPatron
+        }));
     }
     Ok(PatronOutput::PasswordSet(patron))
 }

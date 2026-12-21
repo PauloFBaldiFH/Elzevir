@@ -1,14 +1,32 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The holds waiting for pickup read from SQLite (docs/specs/circulation/holds.md,
-//! items 26 to 30). It reads the same holds the home counts and writes nothing.
+//! items 26 to 35). The list reads the same holds the home counts; its actions notify
+//! again, move the last day and cancel.
 
-use elzevir_app::waiting_holds::WaitingHold;
+use elzevir_app::circulation_rules::{CirculationOutput, CirculationRefusal};
+use elzevir_app::commands::{WriteOutput, WriteRefusal};
+use elzevir_app::holds::HoldRefused;
+use elzevir_app::waiting_holds::{
+    MOST_HOLDS_AT_ONCE, WaitingAction, WaitingHold, WaitingHoldsActed, WaitingHoldsChange,
+    WaitingRefusal,
+};
 use elzevir_domain::catalog::BranchId;
 use elzevir_domain::hold::HoldId;
 use elzevir_domain::patron::PatronId;
-use rusqlite::Connection;
+use rusqlite::{Connection, OptionalExtension, params};
 
-use crate::holds::date;
+use crate::holds::{date, end_hold, fix_priority};
+use crate::{CommandFailed, StoreError};
+
+type Applied = Result<WriteOutput, CommandFailed<WriteRefusal>>;
+
+fn refused(refusal: HoldRefused) -> CommandFailed<WriteRefusal> {
+    CommandFailed::Rejected(WriteRefusal::Circulation(CirculationRefusal::Hold(refusal)))
+}
+
+fn storage(error: rusqlite::Error) -> CommandFailed<WriteRefusal> {
+    StoreError::from(error).into()
+}
 
 /// The waiting holds at `branch`, or at every branch.
 pub(crate) fn waiting_holds(
@@ -47,4 +65,114 @@ pub(crate) fn waiting_holds(
             })
         })?
         .collect()
+}
+
+/// A waiting hold as an action reads it.
+struct Waiting {
+    patron: PatronId,
+    instance: i64,
+    pickup: BranchId,
+    item: Option<i64>,
+    last_day: Option<String>,
+}
+
+fn waiting(connection: &Connection, hold: HoldId) -> rusqlite::Result<Option<Waiting>> {
+    connection
+        .query_row(
+            "SELECT patron_id, instance_id, pickup_id, item_id, expires_on
+             FROM holds WHERE id = ?1 AND found = 'W'",
+            [hold.0],
+            |row| {
+                Ok(Waiting {
+                    patron: PatronId(row.get(0)?),
+                    instance: row.get(1)?,
+                    pickup: BranchId(row.get(2)?),
+                    item: row.get(3)?,
+                    last_day: row.get(4)?,
+                })
+            },
+        )
+        .optional()
+}
+
+/// Applies `circ.act_on_waiting_holds` inside the writer's transaction: each hold that
+/// still waits takes the action; the others are reported and left as they are.
+///
+/// Koha: `circ/waitingreserves.pl` (cancel) and `reserve/modrequest.pl` (`ModReserve`
+/// with `expirationdate`); notifying again has no Koha counterpart.
+pub(crate) fn act(connection: &Connection, change: &WaitingHoldsChange) -> Applied {
+    if change.holds.len() > MOST_HOLDS_AT_ONCE {
+        return Err(refused(HoldRefused::TooManyAtOnce {
+            most: MOST_HOLDS_AT_ONCE,
+        }));
+    }
+    let today = change.at.date();
+    let reason = match change.action {
+        WaitingAction::Cancel(Some(reason)) => Some(
+            crate::hold_reasons::name(connection, reason)
+                .map_err(storage)?
+                .ok_or_else(|| refused(HoldRefused::UnknownReason))?,
+        ),
+        _ => None,
+    };
+    let mut acted = WaitingHoldsActed::default();
+    for &hold in &change.holds {
+        let Some(found) = waiting(connection, hold).map_err(storage)? else {
+            acted.refused.push((hold, WaitingRefusal::NotWaiting));
+            continue;
+        };
+        let outcome = match change.action {
+            WaitingAction::NotifyAgain => notify_again(connection, &found, &change.at),
+            WaitingAction::ChangeLastDay(day) if day < today => {
+                Ok(Err(WaitingRefusal::DayPassed(day)))
+            }
+            WaitingAction::ChangeLastDay(day) => connection
+                .execute(
+                    "UPDATE holds SET expires_on = ?2 WHERE id = ?1",
+                    params![hold.0, day.to_string()],
+                )
+                .map(|_| Ok(())),
+            WaitingAction::Cancel(_) => end_hold(
+                connection,
+                hold.0,
+                &change.at.to_string(),
+                ("CANCELLED", reason.as_deref()),
+            )
+            .and_then(|()| fix_priority(connection, found.instance))
+            .map(Ok),
+        }
+        .map_err(storage)?;
+        match outcome {
+            Ok(()) => acted.done.push((hold, found.patron)),
+            Err(refusal) => acted.refused.push((hold, refusal)),
+        }
+    }
+    Ok(WriteOutput::Circulation(
+        CirculationOutput::WaitingHoldsActed(acted),
+    ))
+}
+
+/// Queues the "hold waiting" notice again, with the hold's last day as it is now.
+fn notify_again(
+    connection: &Connection,
+    found: &Waiting,
+    at: &jiff::Zoned,
+) -> rusqlite::Result<Result<(), WaitingRefusal>> {
+    let (Some(item), Some(last_day)) = (found.item, found.last_day.as_deref()) else {
+        // A hold brought from Koha without its Item or last day has nothing to tell.
+        return Ok(Err(WaitingRefusal::NoNotice));
+    };
+    let notice = crate::notices::WaitingHold {
+        patron: found.patron,
+        pickup: found.pickup,
+        item,
+        until: date(last_day, 4)?,
+    };
+    Ok(
+        if crate::notices::queue_hold_notice(connection, &notice, at)? {
+            Ok(())
+        } else {
+            Err(WaitingRefusal::NoNotice)
+        },
+    )
 }

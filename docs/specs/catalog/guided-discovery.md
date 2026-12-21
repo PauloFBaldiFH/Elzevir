@@ -29,6 +29,7 @@ optional conjunctions or explicit exclusions between fields. A publication perio
 | Summary and notes | `in notes`, `in summary or notes` | `nas notas`, `no resumo ou nas notas` |
 | ISBN lookup | `isbn`, `with isbn` | `isbn`, `com isbn` |
 | ISSN lookup | `issn`, `with issn` | `issn`, `com issn` |
+| Classification | `classification`, `with classification` | `classificação`, `classificacao`, `com classificação`, `com classificacao` |
 | Conjunction | and | e |
 | Inclusive years | in YYYY, between YYYY and YYYY | em YYYY, entre YYYY e YYYY |
 
@@ -62,6 +63,36 @@ any alternative after another condition. For example, in
 `by "Mira" about "Rivers" or "Lakes"` the public form would allow
 "Lakes" without "Mira". Refuse the whole request with 422 and no link.
 Put the alternatives first instead. The remembered-words mode is unchanged.
+
+## Whole Item call numbers (IA7u)
+
+Use `call number "004.2 M57"` or `com número de chamada "004.2 M57"`
+for a complete shelf mark. Accept the same markers with or without
+`with` or `com` and with unaccented `numero`. Preserve internal spaces,
+case and punctuation in the preview. The public catalog compares the
+whole value case-insensitively against any Item call number and returns
+visible Instances. A match says nothing about availability.
+
+Keep alternatives, exclusions and publication bounds. Reject the entire
+request if a call number contains `*` or `?`, including in an alternative.
+Only a Work classification accepts a final star. Never infer a barcode,
+inventory number or classification from a shelf mark.
+
+## Classification numbers and prefixes (IA7t)
+
+Try `classification "869.3" by "Mira"` for the whole number or
+`com classificação "869.3*" de "Mira"` for that number and its
+extensions. Use the existing public advanced classification row.
+Preserve leading zeros, letters, spaces and punctuation in the value.
+A single final star selects a prefix, independently for each alternative.
+Never add a star automatically. The preview keeps it visible.
+
+Require at least one letter or digit. Refuse a repeated or embedded
+star, a question mark or a malformed alternative even in an exclusion.
+Keep the normal row limit and reject repeated classification fields.
+A quoted title remains literal. This field searches the main Work
+classification, without guessing a scheme or searching Item call
+numbers, barcodes or inventory numbers.
 
 ## Looking up a supplied ISSN (IA7s)
 
@@ -277,6 +308,19 @@ in full with no link.
 A decade needs at least one field. Quoted text stays literal.
 `in 1990` and `em 1990` still select only that year.
 Remembered words keep their separate grammar.
+
+## Excluding both publication endpoints (IA7v)
+
+After the last quoted field, treat `after 1990 and before 2000` or
+`após 1990 e antes de 2000` as one publication period. Also accept
+`apos` and `depois de`. Both stated years are excluded. Show and open
+1991 through 1999 using the existing inclusive OPAC bounds. Keep every
+alternative and exclusion. A single remaining year is valid.
+
+Validate both supplied years against the catalog limits before adjusting
+either. Refuse adjacent, equal or reversed endpoints, incomplete clauses,
+mixed operators and extra conditions. Never guess a missing bound or
+interpret words inside a quoted value as a period.
 
 ## One-sided publication years (IA7c)
 

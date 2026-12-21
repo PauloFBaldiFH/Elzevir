@@ -12,6 +12,7 @@ mod ai_settings;
 mod api;
 mod appearance;
 mod assets;
+mod author_tables;
 mod authorities;
 mod authority_duplicates;
 mod authority_linking;
@@ -21,12 +22,14 @@ mod authority_station;
 mod authority_unlink;
 mod authority_unused;
 mod authority_works;
+mod bar_strip;
 mod basket_deletion;
 mod basket_group_order;
 mod basket_groups;
 mod basket_order_mail;
 mod baskets;
 mod batch;
+mod block_matrix;
 mod board;
 mod browse_view;
 mod budget_copy;
@@ -134,9 +137,12 @@ mod notice_rules;
 mod oai;
 mod opac;
 mod opac_account;
+mod opac_ended_holds;
 mod opac_holds;
 mod opac_hosts;
 mod opac_lists;
+mod opac_password_change;
+mod opac_privacy;
 mod opac_reading_history;
 mod opac_suggestions;
 mod order_cancel_reasons;
@@ -170,6 +176,7 @@ mod patron_privacy;
 mod patron_recovery;
 mod patron_registration;
 mod patron_sheet;
+mod patron_situation;
 mod patron_trail;
 mod patrons;
 mod payment_methods;
@@ -274,6 +281,12 @@ pub struct WebConfig {
     /// the reading history page shows nothing older
     /// (docs/specs/circulation/lgpd.md, items 12 and 21).
     pub reading_history_days: Option<u32>,
+    /// Days after the enrolment expired after which a patron is anonymized; the Privacy
+    /// page says so (docs/specs/opac/patron-account.md, item 66).
+    pub anonymize_expired_days: Option<u32>,
+    /// Days after their last change after which purchase suggestions no longer pending are
+    /// deleted; the Privacy page says so (item 66).
+    pub suggestions_days: Option<u32>,
     /// Whether patrons turn the automatic renewal of their loans on and off on the OPAC
     /// (docs/specs/circulation/automatic-renewal.md, item 16; Koha:
     /// `AllowPatronToControlAutorenewal`).
@@ -323,6 +336,9 @@ pub struct WebConfig {
     /// without the staff (docs/specs/opac/patron-account.md, items 47 and 50; Koha:
     /// `OPACPatronDetails`, `AutoApprovePatronProfileSettings`); `None` when off.
     pub patron_details: Option<bool>,
+    /// Whether signed-in patrons change their own password (docs/specs/opac/
+    /// patron-account.md, item 59; Koha: `OpacPasswordChange`, on by default).
+    pub password_change: bool,
     /// The OPAC's public address invitation links point to, when patrons share their lists
     /// by link (docs/specs/opac/lists.md, item 21; Koha: `OpacAllowSharingPrivateLists`);
     /// `None` when off.
@@ -352,6 +368,8 @@ impl Default for WebConfig {
             time_zone: jiff::tz::TimeZone::UTC,
             patrons_suspend_holds: true,
             reading_history_days: None,
+            anonymize_expired_days: None,
+            suggestions_days: None,
             patrons_control_auto_renewal: false,
             on_site_checkouts: false,
             carry_notes: true,
@@ -368,6 +386,7 @@ impl Default for WebConfig {
             marc_order: elzevir_app::order_file::MarcOrderMapping::default(),
             enrolment_renewal_base: elzevir_domain::patron::EnrolmentRenewalBase::Now,
             patron_details: None,
+            password_change: true,
             list_sharing: None,
             cataloguer: None,
             numbers: elzevir_domain::mobile_number::NumberDefaults::default(),
@@ -478,6 +497,7 @@ pub struct AppState {
     pending: Option<Arc<dyn elzevir_app::pending::HubPending>>,
     accounts: Option<Arc<dyn elzevir_app::patron_account::PatronAccounts>>,
     details: Option<Arc<dyn elzevir_app::patron_details::DetailRequests>>,
+    own_passwords: Option<Arc<dyn elzevir_app::own_password::OwnPasswords>>,
     drafts: Option<Arc<draft_station::Drafts>>,
     authority_sources: Option<Arc<dyn elzevir_app::authority_sources::AuthoritySource>>,
     /// The list the top bar's Authorities scope opens (authorities.md, item 33).
@@ -611,6 +631,7 @@ impl AppState {
             pending: None,
             accounts: None,
             details: None,
+            own_passwords: None,
             drafts: None,
             authority_sources: None,
             authority_lookup: None,
@@ -1191,6 +1212,18 @@ impl AppState {
         self.details = Some(details);
         self
     }
+
+    /// Connects the signed-in patrons' own passwords
+    /// (docs/specs/opac/patron-account.md, items 59 to 63). Without them
+    /// `/conta/senha/trocar` answers 404.
+    #[must_use]
+    pub fn with_own_passwords(
+        mut self,
+        passwords: Arc<dyn elzevir_app::own_password::OwnPasswords>,
+    ) -> Self {
+        self.own_passwords = Some(passwords);
+        self
+    }
 }
 
 impl AppState {
@@ -1269,6 +1302,17 @@ impl AppState {
     }
 }
 
+/// The account pages kept outside `patron_routes`, which is at its length limit.
+fn account_pages() -> Router<AppState> {
+    opac_password_change::routes()
+        .merge(opac_privacy::routes())
+        .route(
+            "/conta/historico/exportar",
+            get(opac_reading_history::export),
+        )
+        .route("/conta/reservas/historico", get(opac_ended_holds::page))
+}
+
 /// All routes, with security headers on every response.
 pub fn router(state: AppState) -> Router {
     let routes = Router::new()
@@ -1282,7 +1326,10 @@ pub fn router(state: AppState) -> Router {
         .route("/oai", get(oai::get).post(oai::post))
         .route("/sru", get(sru::get).post(sru::post))
         .route("/equipe/barra", get(staff_bar::bar))
-        .route("/equipe/busca", get(staff_bar::search))
+        .route(
+            "/equipe/busca",
+            get(staff_bar::search).post(staff_bar::submit),
+        )
         .route("/equipe", get(staff::home))
         .route("/equipe/acervo", get(catalog::catalog))
         .route("/equipe/acervo/contagem", get(advanced_panel::count))
@@ -1361,7 +1408,7 @@ pub fn router(state: AppState) -> Router {
         .merge(content_routes())
         .merge(suggestion_routes().merge(invoice_routes()))
         .merge(appearance_routes())
-        .merge(patron_routes())
+        .merge(patron_routes().merge(account_pages()))
         .merge(admin_routes())
         .merge(authority_routes())
         .merge(importing::routes())
@@ -1379,6 +1426,10 @@ fn item_grid_routes() -> Router<AppState> {
         .route(
             "/equipe/acervo/instancia/{id}/exemplares/chamada",
             post(items::preview),
+        )
+        .route(
+            "/equipe/acervo/instancia/{id}/exemplares/chamada/vigente",
+            post(items::current),
         )
 }
 
@@ -1554,6 +1605,7 @@ fn appearance_routes() -> Router<AppState> {
             "/equipe/admin/escolhas",
             get(circulation_choices::form).post(circulation_choices::save),
         )
+        .route("/equipe/admin/escolhas/matriz", get(block_matrix::matrix))
         .route(
             "/equipe/admin/escolhas/motivos",
             get(exception_reasons::reasons).post(exception_reasons::change),
@@ -1565,6 +1617,18 @@ fn appearance_routes() -> Router<AppState> {
         .route(
             "/equipe/admin/catalogo/tabela/previa",
             post(catalog_settings::preview_table),
+        )
+        .route(
+            "/equipe/admin/catalogo/tabela/revisao",
+            post(author_tables::review),
+        )
+        .route(
+            "/equipe/admin/catalogo/tabela/publicar",
+            post(author_tables::publish),
+        )
+        .route(
+            "/equipe/admin/catalogo/tabela/reverter",
+            post(author_tables::rollback),
         )
         .route(
             "/equipe/admin/aparencia",

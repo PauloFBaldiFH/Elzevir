@@ -277,7 +277,7 @@ All 916 Koha system preferences and their destinations in Elzevir. Preferences w
 | `CalculateFinesOnBackdate` | `1` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
 | `CalculateFinesOnReturn` | `1` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
 | `CanMarkHoldsToPullAsLost` | `do_not_allow` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
-| `ChargeFinesOnClosedDays` | `0` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
+| `ChargeFinesOnClosedDays` | `0` | Policy choice: `circulation.closed_days.charge_fines_on_closed_days` of data/elzevir/policy-choices.json, in the group "Closed days" (docs/specs/circulation/fines.md), set under Administration > Policy choices; the switch saves the value Koha had. |
 | `CircAutoPrintQuickSlip` | `qslip` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
 | `CircConfirmItemParts` | `0` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
 | `CircControl` | `ItemHomeLibrary` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
@@ -290,7 +290,7 @@ All 916 Koha system preferences and their destinations in Elzevir. Preferences w
 | `ConfirmFutureHolds` | `0` | Fixed behavior: 0: no future-dated holds (docs/specs/circulation/holds.md, §6). |
 | `ConsiderLibraryHoursInCirculation` | `close` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
 | `ConsiderOnSiteCheckoutsAsNormalCheckouts` | `1` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
-| `CumulativeRestrictionPeriods` | `0` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
+| `CumulativeRestrictionPeriods` | `0` | Policy choice: `circulation.closed_days.cumulative_restriction_periods` of data/elzevir/policy-choices.json, in the group "Closed days" (docs/specs/circulation/suspension.md), set under Administration > Policy choices; the switch saves the value Koha had. |
 | `CurbsidePickup` | `0` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
 | `DefaultHoldExpirationdate` | `0` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
 | `DefaultHoldExpirationdatePeriod` | `0` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
@@ -322,7 +322,7 @@ All 916 Koha system preferences and their destinations in Elzevir. Preferences w
 | `FineNoRenewalsBlockAutoRenew` | `0` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
 | `FineNoRenewalsBlockSelfCheckRenew` | `0` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
 | `FineNotifyAtCheckin` | `0` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
-| `FinesIncludeGracePeriod` | `1` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
+| `FinesIncludeGracePeriod` | `1` | Policy choice: `circulation.closed_days.fines_include_grace_period` of data/elzevir/policy-choices.json, in the group "Closed days" (docs/specs/circulation/fines.md), set under Administration > Policy choices; the switch saves the value Koha had. |
 | `FutureHoldsBlockRenewals` | `0` | Fixed behavior: Fixed off, as in Koha by default. Elzevir has no future-dated holds yet (docs/specs/circulation/renewal.md). |
 | `HidePersonalPatronDetailOnCirculation` | `0` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
 | `HoldCancellationRequestSIP` | `0` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
@@ -364,7 +364,7 @@ All 916 Koha system preferences and their destinations in Elzevir. Preferences w
 | `OnSiteCheckoutAutoCheck` | `0` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
 | `OnSiteCheckouts` | `0` | **`[circulation] on_site_checkouts`**. See docs/specs/circulation/checkout.md, item 19. |
 | `OnSiteCheckoutsForce` | `0` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
-| `OverdueNoticeCalendar` | `0` | Fixed behavior: Disabled, the Koha default. Overdue notices count calendar days. The domain already counts closed days if enabled (docs/specs/circulation/notices.md, item 9). |
+| `OverdueNoticeCalendar` | `0` | Policy choice: `circulation.closed_days.overdue_notice_calendar` of data/elzevir/policy-choices.json, in the group "Closed days" (docs/specs/circulation/notices.md), set under Administration > Policy choices; the switch saves the value Koha had. |
 | `OverdueNoticeFrom` | `cron` | Fixed behavior: cron, the default. The notice comes from the checkout desk's branch (docs/specs/circulation/notices.md, item 6). |
 | `OverduesBlockCirc` | `noblock` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
 | `OverduesBlockRenewing` | `allow` | Policy choice: `circulation.desk_blocks.overdues_block_renewing` of data/elzevir/policy-choices.json, the overdue-renewal row of the block matrix (docs/specs/circulation/desk-exceptions.md), set under Administration > Policy choices; the switch saves the value Koha had. |
@@ -416,7 +416,7 @@ All 916 Koha system preferences and their destinations in Elzevir. Preferences w
 | `StoreLastBorrower` | `0` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
 | `SuspendHoldsIntranet` | `1` | Fixed behavior: 1: staff suspend and resume holds on the patron record (docs/specs/circulation/holds.md, item 19). |
 | `SuspendHoldsOpac` | `1` | **`[circulation.holds] patrons_suspend`**. See docs/specs/opac/patron-account.md, item 25a. |
-| `SuspensionsCalendar` | `noSuspensionsWhenClosed` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
+| `SuspensionsCalendar` | `noSuspensionsWhenClosed` | Policy choice: `circulation.closed_days.suspensions_calendar` of data/elzevir/policy-choices.json, in the group "Closed days" (docs/specs/circulation/suspension.md), set under Administration > Policy choices; the switch saves the value Koha had. |
 | `SwitchOnSiteCheckouts` | `0` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
 | `TitleHoldFeeStrategy` | `highest` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
 | `TransferWhenCancelAllWaitingHolds` | `0` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
@@ -446,13 +446,13 @@ All 916 Koha system preferences and their destinations in Elzevir. Preferences w
 | `WhenLostChargeReplacementFee` | `1` | Fixed behavior: Koha default (enabled): marking a checked-out item lost charges the replacement cost (lost-items.md, item 4). |
 | `WhenLostForgiveFine` | `0` | Fixed behavior: Koha default (disabled): the lost item's fine stays LOST, with no forgiveness (lost-items.md, item 4). |
 | `canreservefromotherbranches` | `1` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
-| `decreaseLoanHighHolds` | `0` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
-| `decreaseLoanHighHoldsControl` | `static` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
-| `decreaseLoanHighHoldsDuration` | (empty) | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
-| `decreaseLoanHighHoldsIgnoreStatuses` | (empty) | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
-| `decreaseLoanHighHoldsValue` | (empty) | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
+| `decreaseLoanHighHolds` | `0` | Policy choice: `circulation.high_holds.decrease_loan_high_holds` of data/elzevir/policy-choices.json, in the group "Holds and loan period" (docs/specs/circulation/high-holds.md), set under Administration > Policy choices; the switch saves the value Koha had. |
+| `decreaseLoanHighHoldsControl` | `static` | Policy choice: `circulation.high_holds.decrease_loan_high_holds_control` of data/elzevir/policy-choices.json, in the group "Holds and loan period" (docs/specs/circulation/high-holds.md), set under Administration > Policy choices; the switch saves the value Koha had. |
+| `decreaseLoanHighHoldsDuration` | (empty) | Policy choice: `circulation.high_holds.decrease_loan_high_holds_duration` of data/elzevir/policy-choices.json, in the group "Holds and loan period" (docs/specs/circulation/high-holds.md), set under Administration > Policy choices; the switch saves the value Koha had. |
+| `decreaseLoanHighHoldsIgnoreStatuses` | (empty) | Policy choice: `circulation.high_holds.decrease_loan_high_holds_ignore_statuses` of data/elzevir/policy-choices.json, in the group "Holds and loan period" (docs/specs/circulation/high-holds.md), set under Administration > Policy choices; the switch saves the value Koha had. |
+| `decreaseLoanHighHoldsValue` | (empty) | Policy choice: `circulation.high_holds.decrease_loan_high_holds_value` of data/elzevir/policy-choices.json, in the group "Holds and loan period" (docs/specs/circulation/high-holds.md), set under Administration > Policy choices; the switch saves the value Koha had. |
 | `emailLibrarianWhenHoldIsPlaced` | `0` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
-| `finesCalendar` | `noFinesWhenClosed` | Circulation rule: Together with daysmode, determines whether fines count closed days. |
+| `finesCalendar` | `noFinesWhenClosed` | Policy choice: `circulation.closed_days.fines_calendar` of data/elzevir/policy-choices.json, in the group "Closed days" (docs/specs/circulation/fines.md), set under Administration > Policy choices; the switch saves the value Koha had. |
 | `finesMode` | `off` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
 | `itemBarcodeFallbackSearch` | `0` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
 | `itemBarcodeInputFilter` | (empty) | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
@@ -715,7 +715,7 @@ All 916 Koha system preferences and their destinations in Elzevir. Preferences w
 | `OpacMetaRobots` | `noindex,nofollow` | To be decided: Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior. |
 | `OpacNewsLibrarySelect` | `0` | To be decided: Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior. |
 | `OpacNoItemTypeImages` | `0` | To be decided: Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior. |
-| `OpacPasswordChange` | `1` | To be decided: Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior. |
+| `OpacPasswordChange` | `1` | **`[opac] password_change`**. 0 becomes false; on is the default. The per-category categories.change_password is not carried. See docs/specs/opac/patron-account.md, item 59. |
 | `OpacPublic` | `1` | To be decided: Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior. |
 | `OpacRenewalAllowed` | `1` | Fixed behavior: Fixed on, as in Koha by default. Patrons renew from their own account (docs/specs/opac/patron-account.md). |
 | `OpacRenewalBranch` | `checkoutbranch` | To be decided: Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior. |

@@ -37,6 +37,31 @@ pub enum FinesCalendar {
     NoFinesWhenClosed,
 }
 
+impl FinesCalendar {
+    /// Every value, Koha's default first.
+    pub const ALL: [Self; 2] = [Self::NoFinesWhenClosed, Self::Ignore];
+
+    /// Koha's name of the value, which the registry and the institution row use.
+    #[must_use]
+    pub const fn koha_name(self) -> &'static str {
+        match self {
+            Self::Ignore => "ignoreCalendar",
+            Self::NoFinesWhenClosed => "noFinesWhenClosed",
+        }
+    }
+
+    /// The value Koha names `name`, if any; `const` so the registry's default resolves at
+    /// compile time.
+    #[must_use]
+    pub const fn from_koha(name: &str) -> Option<Self> {
+        match name.as_bytes() {
+            b"ignoreCalendar" => Some(Self::Ignore),
+            b"noFinesWhenClosed" => Some(Self::NoFinesWhenClosed),
+            _ => None,
+        }
+    }
+}
+
 /// The library's settings for overdue fines, with Koha's defaults.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[non_exhaustive]
@@ -49,6 +74,17 @@ pub struct FineSettings {
     pub include_grace: bool,
     /// `ChargeFinesOnClosedDays` (Koha: off): the daily run charges on closed days too.
     pub charge_on_closed_days: bool,
+}
+
+impl FineSettings {
+    /// Whether the daily run charges a growing fine on a day the branch is `closed` (a late
+    /// return always charges).
+    ///
+    /// Koha: `misc/cronjobs/fines.pl` (`!$is_holiday || ChargeFinesOnClosedDays`)
+    #[must_use]
+    pub const fn daily_run_charges(&self, closed: bool) -> bool {
+        !closed || self.charge_on_closed_days
+    }
 }
 
 /// The Koha defaults, for unit tests; operations take theirs from

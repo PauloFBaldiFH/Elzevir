@@ -416,6 +416,12 @@ impl PatronAccounts for ElzevirStore {
             .map_err(|error: rusqlite::Error| PatronAccountError(error.to_string()))
     }
 
+    fn own_data(&self, id: PatronId) -> Result<Option<serde_json::Value>, PatronAccountError> {
+        self.readers()
+            .read(|c| crate::patron_export::export(c, id))
+            .map_err(|error: rusqlite::Error| PatronAccountError(error.to_string()))
+    }
+
     fn account(&self, id: PatronId) -> Result<Option<PatronAccount>, PatronAccountError> {
         self.readers()
             .read(|c| {
@@ -462,8 +468,55 @@ impl PatronAccounts for ElzevirStore {
         ask: elzevir_app::patron_account::HistoryAsk,
     ) -> Result<Option<elzevir_app::patron_account::ReadingHistoryPage>, PatronAccountError> {
         self.readers()
-            .read(|c| crate::patron_reading_history::page(c, id, ask))
+            .read(|c| crate::patron_reading_history::page(c, id, &ask))
             .map_err(|error: rusqlite::Error| PatronAccountError(error.to_string()))
+    }
+
+    fn whole_reading_history(
+        &self,
+        id: PatronId,
+        kept_from: Option<Date>,
+    ) -> Result<Option<Vec<elzevir_app::patron_account::ReadLoan>>, PatronAccountError> {
+        self.readers()
+            .read(|c| {
+                crate::patron_reading_history::all(
+                    c,
+                    id,
+                    elzevir_app::patron_account::HistoryOrder::Returned,
+                    kept_from,
+                )
+            })
+            .map_err(|error: rusqlite::Error| PatronAccountError(error.to_string()))
+    }
+
+    fn ended_holds(
+        &self,
+        id: PatronId,
+        page: usize,
+        kept_from: Option<Date>,
+    ) -> Result<Option<elzevir_app::patron_account::EndedHoldsPage>, PatronAccountError> {
+        self.readers()
+            .read(|c| crate::patron_ended_holds::page(c, id, page, kept_from))
+            .map_err(|error: rusqlite::Error| PatronAccountError(error.to_string()))
+    }
+
+    fn forget_history(
+        &self,
+        id: PatronId,
+        part: elzevir_app::patrons::HistoryPart,
+    ) -> Result<(usize, usize), PatronAccountError> {
+        let command = WriteCommand::Patrons(PatronCommand::ForgetOwnHistory { patron: id, part });
+        // No staff member acts: the audit log keeps the patron inside the command.
+        let pending = self
+            .submit(command)
+            .map_err(|error| PatronAccountError(error.to_string()))?;
+        match pending.wait() {
+            Ok(WriteOutput::Patrons(PatronOutput::HistoryForgotten { loans, holds })) => {
+                Ok((loans, holds))
+            }
+            Ok(other) => Err(PatronAccountError(format!("unexpected output {other:?}"))),
+            Err(failure) => Err(PatronAccountError(failure.to_string())),
+        }
     }
 
     fn set_reading_history(

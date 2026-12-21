@@ -613,7 +613,9 @@ const fn patron_kind(command: &PatronCommand) -> &'static str {
         PatronCommand::RevealCpf(_) => "patrons.reveal_cpf",
         PatronCommand::ViewWaitingHolds { .. } => "patrons.view_waiting_holds",
         PatronCommand::SetPassword { .. } => "patrons.set_password",
+        PatronCommand::ChangeOwnPassword { .. } => "patrons.change_own_password",
         PatronCommand::SetReadingHistory { .. } => "patrons.set_reading_history",
+        PatronCommand::ForgetOwnHistory { .. } => "patrons.forget_own_history",
         PatronCommand::SetDueNotices { .. } => "patrons.set_due_notices",
         PatronCommand::SetAutoRenew { .. } => "patrons.set_auto_renew",
         PatronCommand::SetGuarantors { .. } => "patrons.set_guarantors",
@@ -982,7 +984,8 @@ impl WriteCommand {
             Self::Circulation(
                 CirculationCommand::PlaceHold(_)
                 | CirculationCommand::CancelHold(_)
-                | CirculationCommand::SuspendHold(_),
+                | CirculationCommand::SuspendHold(_)
+                | CirculationCommand::ActOnWaitingHolds(_),
             )
             // The list of waiting holds exists to act on them (holds.md, item 30).
             | Self::Patrons(PatronCommand::ViewWaitingHolds { .. }) => Permission::Holds,
@@ -1201,6 +1204,11 @@ fn patron_audit(command: &PatronCommand) -> Option<AuditPayload<'_>> {
         } => AuditPayload::Patron {
             target: *patron,
             access_enabled: password_hash.is_some(),
+        },
+        // Never the hash (patron-account.md, item 62).
+        PatronCommand::ChangeOwnPassword { patron, .. } => AuditPayload::Patron {
+            target: *patron,
+            access_enabled: true,
         },
         // Never the key nor the password (patron-account.md, item 33).
         PatronCommand::Recovery(command) => AuditPayload::PasswordRecovery {

@@ -26,7 +26,7 @@
    | Field | Meaning |
    |---|---|
    | `key` | The stable key `domain.group.column`, in `snake_case`. The domain names the settings row (`circulation` → `circulation_settings`), the last part is its column, unique across the registry. Audit entries and the switch from Koha use the key. |
-   | `type`, `koha_default` | The type of the value and the value a new Koha installation has: `boolean` (Koha's `YesNo`, stored as `0` and `1`) or `money_limit` (an amount or no limit, with Koha's default as Koha writes it, item 23); a later group adds its types to `ChoiceType` first. |
+   | `type`, `koha_default` | The type of the value and the value a new Koha installation has: `boolean` (Koha's `YesNo`, stored as `0` and `1`), `money_limit` (an amount or no limit, with Koha's default as Koha writes it, item 23), `options` (item 24), `whole_number` or `option_set` (item 26); a later group adds its types to `ChoiceType` first. |
    | `exceptions` | The levels (branch, patron category) allowed an exception. It stays empty until roadmap card `R-03` turns exceptions on (decision F-03). |
    | `koha_origin` | The Koha preferences the choice comes from, at least one. |
    | `effect` | `decides`, `annotation`, `{"stored_without_effect": item}` or `{"hidden": item}`, where `item` is the roadmap card that gives the value an effect or brings its module. |
@@ -302,6 +302,48 @@
     preview counts the open loans whose renewal the overdues refuse now and
     with the value previewed. Its effect and proof are in desk exceptions,
     items 16 to 18.
+25. **The group "Closed days"** (evolution roadmap item `W1-8d`). Its
+    choices decide how closed days count in fines, suspensions and notice
+    deadlines; all change what patrons pay or how long they are blocked, so
+    a change needs its reason. One migration (230) adds the six columns of
+    the group to the institution row, each nullable (empty means the file
+    or Koha's default): `fines_calendar` and `suspensions_calendar` (text,
+    `options`), `fines_include_grace_period`,
+    `charge_fines_on_closed_days`, `cumulative_restriction_periods` and
+    `overdue_notice_calendar` (boolean). Pull request 1 declares and uses
+    the three fine choices ([overdue fines](../circulation/fines.md), items
+    12 and 13); pull request 2 the two suspension choices,
+    `circulation.closed_days.suspensions_calendar` and
+    `circulation.closed_days.cumulative_restriction_periods`
+    ([suspension](../circulation/suspension.md), item 13), which block
+    patrons; pull request 3 the notice choice,
+    `circulation.closed_days.overdue_notice_calendar`
+    ([notices](../circulation/notices.md), item 9), read by the daily
+    notices run. With the three pull requests every Koha preference of the
+    group is a choice; `CalculateFinesOnReturn` and
+    `NoRenewalBeforePrecision` stay fixed, as decision F-01 says. The type `options` now also takes Koha's own
+    words as they are written (`noFinesWhenClosed`): a word of ASCII
+    letters and digits that starts with a letter. The switch from Koha
+    saves each choice like the others of its type (item 22). These choices
+    have no impact preview: which loans a change touches depends on future
+    closed days, so the screen shows no count for them.
+
+26. **The group "Holds and loan period"** (evolution roadmap item `W2-20`,
+    PR 3; [shorter loan when holds wait](../circulation/high-holds.md),
+    items 7 to 11). Its five choices come from the five
+    `decreaseLoanHighHolds` preferences and bring two types. A **whole
+    number** (`whole_number`, Koha's `integer` preferences) is kept as an
+    integer column whose `CHECK` holds it between 0 and 4294967295; Koha's
+    empty default is read as 0; the screen offers one text field and refuses
+    anything but digits, saying so. A **set of options** (`option_set`,
+    Koha's `multiple` preferences) declares one to 16 words, like `options`,
+    and Koha's default among them; it is kept as Koha's text, the words of
+    the set joined by commas in the declared order, empty for none; the
+    screen offers one checkbox each, and no box checked saves the empty set,
+    which differs from "Use the default". The History logs a set as the list
+    of its words. Migration 231 adds the five columns. These choices have no
+    impact preview: which loans a change shortens depends on the holds at
+    each future checkout.
 
 ## 2. Koha origins
 
@@ -342,6 +384,9 @@ both values by the recording of item 22
   (`data/koha-<series>/sysprefs.json`), or no origin at all;
 - a `koha_default` that differs from the default Koha installs for an origin;
 - a type it does not know;
+- a `whole_number` default that is neither empty nor digits;
+- an `option_set` with no word, more than 16, a word twice, or a default
+  word it does not list;
 - an exception by level before `R-03`;
 - an effect without effect that names no roadmap card;
 - a channel named twice, an unknown channel, or no channel;
@@ -376,4 +421,4 @@ None: the registry decides nothing by itself.
   wins over the preference, belongs there too. Patron-block choices:
   `W1-8c`.
 - `[circulation] long_overdue` stays in `elzevir.toml`: it is a schedule of
-  thresholds, not one ceiling, and `W1-8b` names only the four ceilings. Closed days: `W1-8d`. The other groups: `W2-28`.
+  thresholds, not one ceiling, and `W1-8b` names only the four ceilings. The other groups: `W2-28`.

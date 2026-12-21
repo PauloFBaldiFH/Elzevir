@@ -1,0 +1,65 @@
+{# The patron's Privacy page (docs/specs/opac/patron-account.md, items 64 to 68). #}
+{% extends "base.html" %}
+{% block title %}{{ t.get("opac-privacy") }}{% endblock %}
+{% block content %}
+<div class="opac-narrow">
+<section class="panel" aria-labelledby="privacy-title">
+  <p class="eyebrow"><a href="/conta">{{ t.get("opac-my-account") }}</a></p>
+  <h1 id="privacy-title">{{ t.get("opac-privacy") }}</h1>
+  <p class="muted">{{ t.get("opac-privacy-intro") }}</p>
+</section>
+<section class="panel" aria-labelledby="privacy-kept-title">
+  <h2 id="privacy-kept-title">{{ t.get("opac-privacy-kept-title") }}</h2>
+  <dl class="account-facts privacy-kept">
+    {% for (name, rows) in kept %}<dt>{{ name }}</dt><dd>{{ rows }}</dd>{% endfor %}
+  </dl>
+</section>
+<section class="panel" aria-labelledby="privacy-periods-title">
+  <h2 id="privacy-periods-title">{{ t.get("opac-privacy-periods-title") }}</h2>
+  <ul class="privacy-periods">
+    {% for period in periods %}<li>{{ period }}</li>{% endfor %}
+  </ul>
+  <p><a href="/conta#history-title">{{ t.get("opac-privacy-history-choose") }}</a></p>
+</section>
+<section class="panel" aria-labelledby="privacy-openings-title">
+  <h2 id="privacy-openings-title">{{ t.get("opac-privacy-openings-title") }}</h2>
+  <p class="muted">{{ t.get("opac-privacy-openings-intro") }}</p>
+  {% if openings.is_empty() %}<p>{{ t.get("opac-privacy-openings-none") }}</p>{% else %}
+  <table class="privacy-openings">
+    <thead><tr><th scope="col">{{ t.get("opac-privacy-month") }}</th><th scope="col">{{ t.get("opac-privacy-opened") }}</th><th scope="col">{{ t.get("opac-privacy-id-number-shown") }}</th><th scope="col">{{ t.get("opac-privacy-copied") }}</th></tr></thead>
+    <tbody>
+    {% for month in openings %}<tr><th scope="row">{{ month.month }}</th><td>{{ month.opened }}</td><td>{{ month.id_number_shown }}</td><td>{{ month.copied }}</td></tr>{% endfor %}
+    </tbody>
+  </table>
+  {% endif %}
+</section>
+<section class="panel" aria-labelledby="privacy-forget-title">
+  <h2 id="privacy-forget-title">{{ t.get("opac-privacy-forget-title") }}</h2>
+  <p class="muted">{{ t.get("opac-privacy-forget-hint") }}</p>
+  {% if let Some(done) = forgotten %}<p class="codes-alert codes-saved" role="status">{{ done }}</p>{% endif %}
+  {% if let Some(key) = forget_error %}<p class="login-error" role="alert">{{ t.get(key) }}</p>{% endif %}
+  <form method="post" action="/conta/privacidade/esquecer">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <fieldset>
+      <legend>{{ t.get("opac-privacy-forget-which") }}</legend>
+      <label><input type="radio" name="parte" value="emprestimos" checked> {{ t.get("opac-privacy-forget-loans") }}</label>
+      <label><input type="radio" name="parte" value="reservas"> {{ t.get("opac-privacy-forget-holds") }}</label>
+      <label><input type="radio" name="parte" value="tudo"> {{ t.get("opac-privacy-forget-all") }}</label>
+    </fieldset>
+    <label><input type="checkbox" name="confirmo" value="1"{% if forget_error.is_some() %} autofocus{% endif %}> {{ t.get("opac-privacy-forget-confirm") }}</label>
+    <button type="submit">{{ t.get("opac-privacy-forget") }}</button>
+  </form>
+</section>
+<section class="panel patron-login" aria-labelledby="privacy-download-title">
+  <h2 id="privacy-download-title">{{ t.get("opac-privacy-download-title") }}</h2>
+  <p class="muted" id="privacy-download-hint">{{ t.get("opac-privacy-download-hint") }}</p>
+  {% if let Some(key) = error %}<p class="login-error" role="alert">{{ t.get(key) }}</p>{% endif %}
+  <form class="patron-login-form" method="post" action="/conta/privacidade/exportar">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <label>{{ t.get("opac-privacy-password") }}
+      <input type="password" name="senha" required maxlength="128" autocomplete="current-password" aria-describedby="privacy-download-hint"{% if error.is_some() %} autofocus{% endif %}></label>
+    <button type="submit">{{ t.get("opac-privacy-download") }}</button>
+  </form>
+</section>
+</div>
+{% endblock %}

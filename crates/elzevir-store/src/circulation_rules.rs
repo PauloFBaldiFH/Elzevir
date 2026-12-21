@@ -21,6 +21,21 @@ const fn refused(refusal: CirculationRefusal) -> CommandFailed<WriteRefusal> {
     CommandFailed::Rejected(WriteRefusal::Circulation(refusal))
 }
 
+/// Lifts the restriction of `kind`, refused when the patron has none.
+fn lift_restriction(
+    connection: &Connection,
+    patron: elzevir_domain::patron::PatronId,
+    kind: elzevir_domain::suspension::RestrictionKind,
+) -> Applied {
+    if crate::restrictions::lift(connection, patron, kind).map_err(StoreError::from)? {
+        Ok(WriteOutput::Circulation(
+            CirculationOutput::RestrictionLifted,
+        ))
+    } else {
+        Err(refused(CirculationRefusal::NoRestriction))
+    }
+}
+
 /// Applies one circulation command inside the writer's transaction.
 pub(crate) fn apply(tx: &WriteTx<'_>, command: &CirculationCommand) -> Applied {
     let (connection, policy) = (tx.connection(), tx.circulation_policy()?);
@@ -68,6 +83,9 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &CirculationCommand) -> Applied {
         CirculationCommand::SetHoldAside(request) => {
             crate::holds::set_hold_aside(connection, request)
         }
+        CirculationCommand::ActOnWaitingHolds(change) => {
+            crate::waiting_holds::act(connection, change)
+        }
         CirculationCommand::ChargeOverdues { at } => {
             crate::overdue_fines::charge_overdues(connection, at, &policy)
         }
@@ -104,13 +122,7 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &CirculationCommand) -> Applied {
             at,
         } => crate::notices::mark(connection, *notice, *outcome, at),
         CirculationCommand::LiftRestriction { patron, kind } => {
-            if crate::restrictions::lift(connection, *patron, *kind).map_err(StoreError::from)? {
-                Ok(WriteOutput::Circulation(
-                    CirculationOutput::RestrictionLifted,
-                ))
-            } else {
-                Err(refused(CirculationRefusal::NoRestriction))
-            }
+            lift_restriction(connection, *patron, *kind)
         }
         CirculationCommand::QueueOverdueNotices { at } => {
             crate::notices::queue_overdue_notices(connection, at, &policy)

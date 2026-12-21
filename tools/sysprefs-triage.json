@@ -655,8 +655,8 @@
       "nota": "The audit_log records every write. There is no setting to enable or disable."
     },
     "ChargeFinesOnClosedDays": {
-      "destino": "revisar",
-      "nota": "Required parity: decide each preference individually in the circulation spec (Phase 3)."
+      "destino": "escolha",
+      "nota": "`circulation.closed_days.charge_fines_on_closed_days` of data/elzevir/policy-choices.json, in the group \"Closed days\" (docs/specs/circulation/fines.md), set under Administration > Policy choices; the switch saves the value Koha had."
     },
     "CheckPrevCheckout": {
       "destino": "revisar",
@@ -783,8 +783,8 @@
       "nota": "Covered by Elzevir's platform (panel, server elzevir.toml, sessions, SMTP)."
     },
     "CumulativeRestrictionPeriods": {
-      "destino": "revisar",
-      "nota": "Required parity: decide each preference individually in the circulation spec (Phase 3)."
+      "destino": "escolha",
+      "nota": "`circulation.closed_days.cumulative_restriction_periods` of data/elzevir/policy-choices.json, in the group \"Closed days\" (docs/specs/circulation/suspension.md), set under Administration > Policy choices; the switch saves the value Koha had."
     },
     "CurbsidePickup": {
       "destino": "revisar",
@@ -811,24 +811,24 @@
       "nota": "Covered by Elzevir's platform (panel, server elzevir.toml, sessions, SMTP)."
     },
     "decreaseLoanHighHolds": {
-      "destino": "revisar",
-      "nota": "Required parity: decide each preference individually in the circulation spec (Phase 3)."
+      "destino": "escolha",
+      "nota": "`circulation.high_holds.decrease_loan_high_holds` of data/elzevir/policy-choices.json, in the group \"Holds and loan period\" (docs/specs/circulation/high-holds.md), set under Administration > Policy choices; the switch saves the value Koha had."
     },
     "decreaseLoanHighHoldsControl": {
-      "destino": "revisar",
-      "nota": "Required parity: decide each preference individually in the circulation spec (Phase 3)."
+      "destino": "escolha",
+      "nota": "`circulation.high_holds.decrease_loan_high_holds_control` of data/elzevir/policy-choices.json, in the group \"Holds and loan period\" (docs/specs/circulation/high-holds.md), set under Administration > Policy choices; the switch saves the value Koha had."
     },
     "decreaseLoanHighHoldsDuration": {
-      "destino": "revisar",
-      "nota": "Required parity: decide each preference individually in the circulation spec (Phase 3)."
+      "destino": "escolha",
+      "nota": "`circulation.high_holds.decrease_loan_high_holds_duration` of data/elzevir/policy-choices.json, in the group \"Holds and loan period\" (docs/specs/circulation/high-holds.md), set under Administration > Policy choices; the switch saves the value Koha had."
     },
     "decreaseLoanHighHoldsIgnoreStatuses": {
-      "destino": "revisar",
-      "nota": "Required parity: decide each preference individually in the circulation spec (Phase 3)."
+      "destino": "escolha",
+      "nota": "`circulation.high_holds.decrease_loan_high_holds_ignore_statuses` of data/elzevir/policy-choices.json, in the group \"Holds and loan period\" (docs/specs/circulation/high-holds.md), set under Administration > Policy choices; the switch saves the value Koha had."
     },
     "decreaseLoanHighHoldsValue": {
-      "destino": "revisar",
-      "nota": "Required parity: decide each preference individually in the circulation spec (Phase 3)."
+      "destino": "escolha",
+      "nota": "`circulation.high_holds.decrease_loan_high_holds_value` of data/elzevir/policy-choices.json, in the group \"Holds and loan period\" (docs/specs/circulation/high-holds.md), set under Administration > Policy choices; the switch saves the value Koha had."
     },
     "DefaultAuthorityTab": {
       "destino": "revisar",
@@ -1248,12 +1248,12 @@
       "nota": "Decide in the fines and payments spec (Phase 3)."
     },
     "finesCalendar": {
-      "destino": "regra",
-      "nota": "Together with daysmode, determines whether fines count closed days."
+      "destino": "escolha",
+      "nota": "`circulation.closed_days.fines_calendar` of data/elzevir/policy-choices.json, in the group \"Closed days\" (docs/specs/circulation/fines.md), set under Administration > Policy choices; the switch saves the value Koha had."
     },
     "FinesIncludeGracePeriod": {
-      "destino": "revisar",
-      "nota": "Required parity: decide each preference individually in the circulation spec (Phase 3)."
+      "destino": "escolha",
+      "nota": "`circulation.closed_days.fines_include_grace_period` of data/elzevir/policy-choices.json, in the group \"Closed days\" (docs/specs/circulation/fines.md), set under Administration > Policy choices; the switch saves the value Koha had."
     },
     "FinesLog": {
       "destino": "fixo",
@@ -2277,8 +2277,9 @@
       "nota": "External enrichment services (covers, reviews) are deferred until after v1."
     },
     "OpacPasswordChange": {
-      "destino": "revisar",
-      "nota": "Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior."
+      "destino": "config",
+      "campo": "[opac] password_change",
+      "nota": "0 becomes false; on is the default. The per-category categories.change_password is not carried. See docs/specs/opac/patron-account.md, item 59."
     },
     "OPACPatronDetails": {
       "destino": "config",
@@ -2560,8 +2561,8 @@
       "nota": "External enrichment services (covers, reviews) are deferred until after v1."
     },
     "OverdueNoticeCalendar": {
-      "destino": "fixo",
-      "nota": "Disabled, the Koha default. Overdue notices count calendar days. The domain already counts closed days if enabled (docs/specs/circulation/notices.md, item 9)."
+      "destino": "escolha",
+      "nota": "`circulation.closed_days.overdue_notice_calendar` of data/elzevir/policy-choices.json, in the group \"Closed days\" (docs/specs/circulation/notices.md), set under Administration > Policy choices; the switch saves the value Koha had."
     },
     "OverdueNoticeFrom": {
       "destino": "fixo",
@@ -3313,8 +3314,8 @@
       "nota": "See docs/specs/opac/patron-account.md, item 25a."
     },
     "SuspensionsCalendar": {
-      "destino": "revisar",
-      "nota": "Required parity: decide each preference individually in the circulation spec (Phase 3)."
+      "destino": "escolha",
+      "nota": "`circulation.closed_days.suspensions_calendar` of data/elzevir/policy-choices.json, in the group \"Closed days\" (docs/specs/circulation/suspension.md), set under Administration > Policy choices; the switch saves the value Koha had."
     },
     "SvcMaxReportRows": {
       "destino": "revisar",

@@ -209,13 +209,19 @@ pub(crate) async fn account(
             .collect(),
         details: (state.details.is_some() && state.inner.config.patron_details.is_some())
             .then_some("/conta/dados"),
+        password: crate::opac_password_change::offered(&state).then_some("/conta/senha/trocar"),
         suggestions: crate::opac_suggestions::offers(&state, standing)
             .then_some("/conta/sugestoes"),
         lists: state.patron_lists.is_some().then_some("/conta/listas"),
-        serial_alerts: (state.serial_alerts.is_some() && state.subscriptions.is_some())
-            .then_some("/conta/avisos-de-fasciculos"),
+        serial_alerts: serial_alerts_link(&state),
         routing_lists,
     }))
+}
+
+/// Where the patron's new-issue alerts are, while the library keeps subscriptions.
+fn serial_alerts_link(state: &AppState) -> Option<&'static str> {
+    (state.serial_alerts.is_some() && state.subscriptions.is_some())
+        .then_some("/conta/avisos-de-fasciculos")
 }
 
 /// A guarantee's loans and debts as the page shows them; their loans renew at the desk or
@@ -420,6 +426,7 @@ pub(crate) async fn renew(
         barcode: barcode.clone(),
         override_limit: false,
         exception: None,
+        desk: None,
         at: now(&state),
         by_patron: Some(patron),
     };

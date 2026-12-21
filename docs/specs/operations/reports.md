@@ -441,6 +441,16 @@ the filter includes every Hub, once per ID, regardless of the number of Works
 or Items. Full block JSON uses the scope `full_hubs`; the full-count chart
 groups matching Hubs by the presence of Works.
 
+**Holdings by Hub** opens version 15 on `hub_holdings_v1`. Each catalog Hub
+appears once in `hub_id` order. Follow its Works through `works.hub_id`,
+then their Instances and Items. Count each entity once at its own level,
+even when it has no children. Works without a Hub do not contribute.
+The four integer measures are `work_count`, `instance_count`, `item_count`
+and `withdrawn_count`. Total Items include withdrawn Items. Missing
+descendants count as zero. The full count groups Hubs by `has_items`,
+which is 1 for any Item and 0 otherwise. Full JSON uses
+`full_hub_holdings`. The original `hubs_v1` remains unchanged.
+
 **Holdings by Work** opens a version 13 block report on
 `work_holdings_v1`. Each row represents one Work, ordered by `work_id`.
 The optional `hub_id` is NULL for a Work without a Hub. Counts are
@@ -967,8 +977,9 @@ same undo step. Omit `group_by` without keys. Keep the original field name
 for one key and use an ordered array for several keys.
 
 For holdings, **Sum**, **Average**, **Minimum** and **Maximum** apply to
-Item and withdrawn Item counts per Work or Instance, and Instance counts
-per Work. Keep selected quantities or select the first available quantity
+Item and withdrawn Item counts per Hub, Work or Instance, Instance counts
+per Hub or Work, and Work counts per Hub. Keep selected quantities or
+select the first available quantity
 if none were selected. Undo restores the previous projection. Identifiers,
 flags and positions can group results but cannot be measured this way.
 Count zero holdings as zero. Ignore NULL operands. For an empty selection,
@@ -1114,6 +1125,19 @@ The private library shows when each report’s current revision was saved (UTC).
 Choose **Recently saved** to see the latest edits first. Reports saved in the same
 second appear in title order, including across page boundaries.
 
+In **My reports**, match a literal part of the title without regard to
+case or accents. Treat consecutive spaces as one and keep punctuation
+literal. Preserve spelling in saved titles and the search box. A query
+containing only combining marks must not match the entire library.
+Show the number of accessible matches after all filters, before paging,
+and the current page out of the total. Keep the no-match message for
+empty results. Category selection remains exact.
+
+When a title, method, category or favorites filter is applied, offer
+**Clear filters** even on an empty result. Return to the first page of
+My reports with the last submitted order and page size. This navigation
+works without JavaScript and follows the editor's draft warning rules.
+
 **Leaving the editor.** With JavaScript, request the browser's native
 confirmation before leaving a page with local edits to the title, mode,
 blocks or SQL, including an inactive draft. Compare with the editor as
@@ -1158,6 +1182,15 @@ Use the same ownership, source permissions, CSRF and revision guarantees as
 favorites. Categories survive edits and stay out of copies and transfers.
 Record only the report ID and whether a category was set in the audit.
 Changing one preference never overwrites the other.
+
+During an in-place update, announce that saving is in progress and mark
+favorite and category actions unavailable. Keep the fields editable.
+Do not queue or send additional submissions. If one is attempted, explain
+that it was not sent and keep the notice after the list refreshes. Restore
+the actions after success or failure and allow an explicit retry.
+After a successful refresh, confirm the submitted category update or
+favorite addition or removal, even if the row leaves the filtered list.
+Keep any notice about a separate unsent action alongside the confirmation.
 
 When a favorite or category refreshes the list in place, keep pending
 search text, filters, order and page size, including changes made while

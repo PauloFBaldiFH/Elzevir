@@ -5,6 +5,8 @@
 //! It sends the patron record's renewal command and words its refusals with the record's
 //! lines, so a barcode gets the same answer at both places.
 
+use std::sync::Arc;
+
 use axum::Form;
 use axum::extract::{Query, State};
 use axum::http::{HeaderMap, StatusCode};
@@ -12,7 +14,7 @@ use axum::response::{IntoResponse, Response};
 use elzevir_app::circulation_rules::{
     CirculationCommand, CirculationDeskError, CirculationOutput, CirculationRefusal,
 };
-use elzevir_app::loans::{RenewRefusal, RenewRequest};
+use elzevir_app::loans::{LoanDesk, RenewRefusal, RenewRequest};
 use elzevir_web_templates::{Notice, StaffRenewal};
 use serde::Deserialize;
 
@@ -63,13 +65,42 @@ pub(crate) async fn renew(
     if !tokens_match(&session.csrf, &form.csrf) {
         return StatusCode::FORBIDDEN.into_response();
     }
-    let barcode = form.barcode.trim().to_owned();
+    renew_code(&state, &session, loans, &form.barcode).await
+}
+
+/// Renews the loan of the Item with `barcode` and answers with the desk, the field empty,
+/// saying what happened: the desk's own form and the header's Renewal scope without
+/// scripts (interface §22 item 2) both end here. No patron data is shown.
+pub(crate) async fn renew_code(
+    state: &AppState,
+    session: &ActiveSession,
+    loans: Arc<dyn LoanDesk>,
+    barcode: &str,
+) -> Response {
+    match renewed(state, session, loans, barcode).await {
+        Ok(answer) => page(state, session, answer, ""),
+        Err(response) => response,
+    }
+}
+
+/// Renews the loan of the Item with `barcode` and says what happened, as the desk shows it
+/// and as the header's result strip shows it (interface §22 item 2). No patron data.
+pub(crate) async fn renewed(
+    state: &AppState,
+    session: &ActiveSession,
+    loans: Arc<dyn LoanDesk>,
+    barcode: &str,
+) -> Result<Answer, Response> {
+    let barcode = barcode.trim().to_owned();
+    // Where it happened: the session's active branch, as on the record (item 15).
+    let desk = crate::active_branch::active(state, session).await;
     // The record's renewal, field for field (item 11): no limit override, no patron.
     let command = CirculationCommand::Renew(RenewRequest {
         barcode: barcode.clone(),
         override_limit: false,
         exception: None,
-        at: now(&state),
+        desk,
+        at: now(state),
         by_patron: None,
     });
     let actor = session.identity.id;
@@ -100,22 +131,24 @@ pub(crate) async fn renew(
                 "barcode",
                 &barcode,
             ))];
-            notices.extend(crate::loan_refusals::explained(&state, &session, &refusal).await);
+            notices.extend(crate::loan_refusals::explained(state, session, &refusal).await);
             Answer::from(notices)
         }
         Ok(Err(CirculationDeskError::Busy)) => Answer::line(refused(t.get("circulation-busy"))),
         Ok(Err(CirculationDeskError::Unavailable(_))) | Err(_) => {
-            return StatusCode::SERVICE_UNAVAILABLE.into_response();
+            return Err(StatusCode::SERVICE_UNAVAILABLE.into_response());
         }
     };
-    page(&state, &session, answer, "")
+    Ok(answer)
 }
 
 /// What the desk shows under its field.
 #[derive(Default)]
-struct Answer {
-    notices: Vec<Notice>,
-    look_up: Option<String>,
+pub(crate) struct Answer {
+    /// The lines, the first saying whether it renewed.
+    pub(crate) notices: Vec<Notice>,
+    /// Where to look the Item up, when it was not on loan.
+    pub(crate) look_up: Option<String>,
 }
 
 impl Answer {

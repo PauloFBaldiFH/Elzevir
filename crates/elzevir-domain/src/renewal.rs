@@ -226,10 +226,34 @@ pub(crate) fn limits(
             rule: rule.cloned().map(Box::new),
         });
     }
-    let this_overdue = facts.due < facts.now;
+    patron_blocks(
+        settings,
+        facts.due < facts.now,
+        facts.other_overdue,
+        facts.balance,
+    )
+}
+
+/// The overdue block and the fine block, which hold for the patron's loans whatever their
+/// count: `this_overdue` for the loan renewed, `other_overdue` for any other loan of the
+/// patron. With `this_overdue` false and any loan of the patron as `other_overdue`, a
+/// refusal stops every renewal of the patron, so their situation states it
+/// (docs/specs/circulation/patrons.md, item 40).
+///
+/// # Errors
+///
+/// [`RenewalRefusal::Overdue`] or [`RenewalRefusal::TooMuchOwing`], in Koha's order.
+///
+/// Koha: `C4::Circulation::CanBookBeRenewed` (`overdue`, `too_much_owing`).
+pub fn patron_blocks(
+    settings: &RenewalSettings,
+    this_overdue: bool,
+    other_overdue: bool,
+    balance: Money,
+) -> Result<(), RenewalRefusal> {
     let blocked = match settings.overdues.value {
         OverduesBlockRenewing::Allow => false,
-        OverduesBlockRenewing::Block => this_overdue || facts.other_overdue,
+        OverduesBlockRenewing::Block => this_overdue || other_overdue,
         OverduesBlockRenewing::BlockItem => this_overdue,
     };
     if blocked {
@@ -240,10 +264,10 @@ pub(crate) fn limits(
     if let Some(limit) = settings
         .fine_limit
         .value
-        .filter(|limit| facts.balance.0 > limit.0)
+        .filter(|limit| balance.0 > limit.0)
     {
         return Err(RenewalRefusal::TooMuchOwing {
-            owed: facts.balance,
+            owed: balance,
             limit,
             origin: settings.fine_limit.source,
         });

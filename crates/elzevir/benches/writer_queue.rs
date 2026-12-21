@@ -202,6 +202,7 @@ fn checkout(library: &Library, patron: PatronId, barcode: &str) -> WriteCommand 
         on_site: false,
         confirmed: true,
         exception: None,
+        keep_loan_period: false,
         at: now(),
     }))
 }

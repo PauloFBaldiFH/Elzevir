@@ -273,7 +273,7 @@ with the production reader on every heading, key and number. The lowercase
 SHA-256 covers these bytes alone. On reload check format, digest, limits and
 canonical encoding. Source lines remain in the preview report. Version line
 numbers refer to the canonical order. No installation or retained upload.
-See [ADR 0024](../../adr/0024-author-table-versions.md).
+See [ADR 0025](../../adr/0025-author-table-versions.md).
 
 ## 13. Section storage (CN-03b)
 
@@ -334,3 +334,104 @@ version and a valid target within the same section for every event. Verify
 the selection against its audit record. A damaged history must not silently
 resolve from the file. Reject invalid images without repairing the source.
 Older snapshots from before migration 227 remain valid without these tables.
+
+## 17. Generation reads one view (CN-04b)
+
+Every generation path reads the author table through one view per request:
+the legacy suggestion in the Items grid, the profile preview and the check
+that a saved profile names an existing section. The view takes the startup
+file and the latest selection of every managed section from one committed
+SQLite snapshot. A managed section shadows the file section with the same ID,
+including the default section, and takes effect without a restart. A section
+that exists only under management can be selected in a profile. The settings
+inspection still shows the startup file. Showing managed content there is a
+separate slice.
+
+If the selected content of a managed section fails verification, a profile
+that consults that section refuses with its own message and nothing falls
+back to the file. Other sections and profiles that consult no table keep
+working. The legacy suggestion is then omitted. Verified content is kept in
+memory by format and digest. Content is immutable, so a cached parse is the
+same content. Damage to stored bytes after the first read in a process is
+found by the snapshot and restore checks of section 16, not by generation.
+
+Each preview returns a pin: a digest of the definitions of the profiles it
+used and, for each section they consult, the managed revision, version and
+digest, or a digest of the file section's rows, or its absence. Before Apply
+to draft fills any cell, the grid sends the pin back. The server recomputes it
+from the current profiles and view. A different pin, a removed profile or a
+section switch refuses the apply with a message that nothing was applied and
+a fresh preview is needed. Changes to other profiles or sections do not
+invalidate it. Apply still requires the draft to be unchanged since the
+preview. Saving remains a separate action. A switch never changes the call
+number of a saved Item, a draft cell or a pending preview. Generation and
+apply checks are read only. No route activates or rolls back a section.
+
+## 18. Inspect the sections generation uses (CN-04c)
+
+The inspection of section 9 and the upload comparison of section 10 read
+the same view as generation (section 17). The section list includes managed
+sections that exist only in SQLite. Counts and rows come from the selected
+saved version where one exists, otherwise from the startup file. The
+inspection states the source. For a managed section it gives the saved
+version, the revision, and the declared source and edition. It also says
+when that version replaces a startup file section with the same ID, which
+generation no longer reads. Line numbers then refer to the canonical order
+of the saved version, not to the uploaded file.
+
+An upload compared with a managed section compares with its selected
+version. If that version fails verification, the inspection shows the
+refusal of section 17 with no rows, and the upload comparison refuses with
+the code `unverified`. The section stays listed with no entries. These
+pages remain read only.
+
+## 19. Publish and roll back from a held review (CN-04d)
+
+Publication and rollback are server routes for an administrator of the
+signed-in session. Each request carries the session's CSRF token in the
+`X-CSRF-Token` header. Without the header the answer is 403. Without the
+Administration permission the answer is the refusal of the staff interface.
+The writer checks the account, the section revision and the profile impact
+again inside its transaction (section 15), so a check in the web layer never
+stands alone.
+
+1. `POST /equipe/admin/catalogo/tabela/revisao` takes the file bytes, the
+   mapping of section 10 with a required `section`, and `source` and
+   `edition`. The server chooses the baseline from the view generation reads
+   (section 17): the selected managed version, the startup file section at
+   first takeover, or none for a new section. Nothing is written. The answer
+   holds the comparison report and a one-use token.
+2. The session keeps the review fingerprint of section 15, the mapping, the
+   source and the edition, for 15 minutes. A new comparison replaces the one
+   held. Sign-out, the end of the session or the loss of Administration
+   drops it. Another session, even of the same account, cannot reach it.
+3. `POST /equipe/admin/catalogo/tabela/publicar?token=…` takes the file
+   bytes again. A token that does not name the held comparison changes
+   nothing and does not use it up. A matching token uses it up before the
+   body is read, whatever the outcome, so a request can publish it once.
+   The server rebuilds the submission from the resent bytes, the held mapping
+   and provenance, and a fresh view and fresh profiles. A difference from
+   what was reviewed refuses with `stale`.
+4. `POST /equipe/admin/catalogo/tabela/reverter` names `section`, the
+   `expected` revision, the `version` to select and the `impact`
+   fingerprint of the profiles the administrator saw. A different impact
+   or revision refuses with `stale`. The version must exist in that section
+   and differ from the selected one (`target`). A version that fails
+   verification cannot be selected (`corrupt`).
+5. When the selected managed version fails verification, a comparison of that
+   section refuses with `unverified`. Rollback to a verified version is the
+   way out, and publication works again after it.
+6. Refusals answer JSON with a `refusal` code (`stale`, `expired`,
+   `invalid`, `target`, `unverified` or `corrupt`) and a message in the
+   interface language. The message says nothing was written, the fact, the
+   rule, and the next step. A comparison with row problems answers the report
+   of section 10 instead.
+7. Each publication and rollback is recorded once in the History of the
+   catalog settings, as "Author table section published" or "Author table
+   section rolled back to an earlier version".
+8. Publication and rollback change only the section selection. Saved Items
+   keep their call numbers. Previews made before the change are refused on
+   apply (section 17).
+
+These routes have no screen yet. The comparison, confirmation, version
+history and rollback controls come with the next slice.

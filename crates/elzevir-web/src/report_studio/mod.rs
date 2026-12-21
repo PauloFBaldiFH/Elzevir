@@ -23,7 +23,7 @@ use elzevir_app::reports::catalog::{
 use elzevir_app::reports::studio::{
     Definition, Draft, Library, LibraryChange, PageCursor, PreviewError, valid_category,
 };
-use elzevir_app::reports::{BranchQuery, ConversionError, ReportError, ReportReader};
+use elzevir_app::reports::{BranchQuery, ConversionError, ReportError, ReportReader, search_text};
 use elzevir_app::staff::{Permission, StaffAccount};
 use elzevir_domain::acquisitions::{amount::Amount, budget::BudgetId};
 use elzevir_domain::catalog::{
@@ -353,6 +353,7 @@ fn screen<'a>(
         page: 1,
         pages: 1,
         page_size: 20,
+        matches: 0,
         csrf: &session.csrf,
         can_sql: !scoped && account.permissions.contains(&Permission::ReportSql),
         can_export: account.permissions.contains(&Permission::ReportExport),
@@ -539,7 +540,8 @@ fn populate_library(
     mut library: Library,
     sql: bool,
 ) -> Result<(), StatusCode> {
-    let search = open.q.trim().to_lowercase();
+    let empty = open.q.trim().is_empty();
+    let search = search_text(&open.q);
     page.favorites = open.favorites;
     let query = open.library_query(sql)?;
     page.categories = library
@@ -556,7 +558,7 @@ fn populate_library(
         (page.category.is_empty() || *category == page.category)
             && (!open.favorites || *favorite)
             && (open.method.is_empty() || *mode == open.method)
-            && title.to_lowercase().contains(&search)
+            && (empty || (!search.is_empty() && search_text(title).contains(&search)))
     });
     page.method = open.method;
     // Stable sorting keeps the library's title and ID order when values tie.
@@ -566,7 +568,8 @@ fn populate_library(
         _ => {}
     }
     page.page_size = open.page_size.unwrap_or(20);
-    page.pages = library.len().div_ceil(page.page_size).max(1);
+    page.matches = library.len();
+    page.pages = page.matches.div_ceil(page.page_size).max(1);
     page.page = open.page.clamp(1, page.pages);
     page.search = open.q;
     page.order = open.order;
@@ -574,7 +577,7 @@ fn populate_library(
         && (!page.category.is_empty()
             || open.favorites
             || !library.is_empty()
-            || !search.is_empty()
+            || !empty
             || !page.method.is_empty())
     {
         page.library_query = Some(query);
@@ -774,6 +777,7 @@ impl Input {
             InventorySource::WorkLanguages => "studio-language-grain",
             InventorySource::Subjects => "studio-subject-grain",
             InventorySource::WorkHoldings => "studio-holdings-grain",
+            InventorySource::HubHoldings => "studio-hub-holdings-grain",
             InventorySource::InstanceHoldings => "studio-instance-holdings-grain",
             InventorySource::Works => "studio-work-grain",
             InventorySource::Instances => "studio-instance-grain",

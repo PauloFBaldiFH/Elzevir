@@ -114,6 +114,8 @@ pub mod order_lines;
 pub mod order_receipts;
 pub mod order_record;
 pub mod order_transfers;
+pub mod own_data;
+pub mod own_password;
 pub mod page_address;
 pub mod page_cards;
 pub mod page_columns;

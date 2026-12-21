@@ -1,0 +1,348 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//! The patron boundary over every staff route (docs/specs/circulation/lgpd.md, items 19 and
+//! 28 to 30; doc 05, section 6, rule 3; evolution roadmap item W2-09): a page the screen
+//! registry does not mark as showing patron data never shows a patron's name, card number or
+//! ID number, and a marked page outside Patrons and Circulation shows none of them to staff
+//! without the patrons permission. Through the running server, with a fictitious patron who
+//! borrowed, held, suggested and keeps a list.
+#![expect(
+    clippy::unwrap_used,
+    clippy::panic,
+    reason = "integration helpers fail the test on error"
+)]
+
+mod common;
+mod running_server;
+
+use std::collections::BTreeSet;
+use std::net::SocketAddr;
+use std::path::Path;
+
+use elzevir_app::catalog::CatalogReader;
+use elzevir_app::commands::{StaffCommand, WriteCommand, WriteOutput};
+use elzevir_app::patrons::{
+    CategoryChange, PatronCommand, PatronFields, PatronOutput, ReadingHistory,
+};
+use elzevir_app::staff::{Permission, hash_password};
+use elzevir_domain::patron::{Cpf, Enrolment};
+use elzevir_store::ElzevirStore;
+use jiff::civil::date;
+use running_server::{filled, request, routed_addresses, sign_in, start};
+use rusqlite::Connection;
+use serde_json::Value;
+
+/// What identifies the fictitious patron on a page: surname, card number, ID number.
+const IDENTIFIERS: [&str; 4] = ["Quintanilha", "Z000123", "529.982.247-25", "52998224725"];
+
+fn submit(store: &ElzevirStore, command: WriteCommand) -> WriteOutput {
+    store.submit(command).unwrap().wait().unwrap()
+}
+
+/// The 200 records of the staff export, two staff accounts (every permission, and every
+/// permission but patrons) and the patron, whose id is 1 like the first Item and record.
+fn library() -> tempfile::TempDir {
+    let (dir, store) = common::imported();
+    for (login, permissions) in [
+        ("all", Permission::ALL.to_vec()),
+        (
+            "nopatrons",
+            Permission::ALL
+                .into_iter()
+                .filter(|permission| {
+                    ![Permission::Patrons, Permission::Circulation].contains(permission)
+                })
+                .collect(),
+        ),
+    ] {
+        submit(
+            &store,
+            WriteCommand::Staff(StaffCommand::Create {
+                login: login.to_owned(),
+                password_hash: hash_password("synthetic-password").unwrap(),
+                permissions: permissions.into_iter().collect(),
+            }),
+        );
+    }
+    let branch = store.codes().unwrap().branches.first().unwrap().id;
+    let WriteOutput::Patrons(PatronOutput::CategoryChanged(Some(category))) = submit(
+        &store,
+        WriteCommand::Patrons(PatronCommand::ChangeCategory(CategoryChange::Create {
+            name: "Estudante".to_owned(),
+            enrolment: Enrolment::Months(12),
+        })),
+    ) else {
+        panic!("no category");
+    };
+    let WriteOutput::Patrons(PatronOutput::Added(patron)) = submit(
+        &store,
+        WriteCommand::Patrons(PatronCommand::Add(Box::new(PatronFields {
+            cardnumber: "Z000123".to_owned(),
+            surname: "Quintanilha".to_owned(),
+            first_name: Some("Zebedeu".to_owned()),
+            cpf: Some(Cpf::parse("529.982.247-25").unwrap()),
+            date_of_birth: None,
+            email: Some("zebedeu@example.org".to_owned()),
+            phone: None,
+            mobile_number: None,
+            address: None,
+            branch,
+            category,
+            enrolled: date(2026, 1, 31),
+            expires: None,
+            staff_note: None,
+            reading_history: ReadingHistory::Kept,
+            extra: Vec::new(),
+        }))),
+    ) else {
+        panic!("no patron");
+    };
+    assert_eq!(patron.0, 1);
+    store.shutdown().unwrap();
+    fixture(&dir.path().join("elzevir.db"), branch.0);
+    dir
+}
+
+/// A loan of Item 1, a hold on the record of Item 2, a purchase suggestion and a list with
+/// record 1, written as a fixture while the server is stopped.
+fn fixture(database: &Path, branch: i64) {
+    Connection::open(database)
+        .unwrap()
+        .execute_batch(&format!(
+            "INSERT INTO loans (item_id, patron_id, branch_id, issued_at, due, on_site)
+                 VALUES (1, 1, {branch}, '2026-12-01T10:00:00-03:00[America/Sao_Paulo]',
+                         '2099-12-15T23:59:00-03:00[America/Sao_Paulo]', 0);
+             INSERT INTO holds (patron_id, instance_id, pickup_id, priority, placed_on,
+                                created_at)
+                 SELECT 1, instance_id, {branch}, 1, '2026-12-01',
+                        '2026-12-01T10:00:00-03:00[America/Sao_Paulo]'
+                 FROM items WHERE id = 2;
+             INSERT INTO suggestions (patron_id, title, status, suggested_on, branch_id)
+                 VALUES (1, 'Um título sugerido', 'pending', '2026-12-01', {branch});
+             INSERT INTO record_lists (id, patron_id, name, sort, published, sharees_change,
+                                       created_at, changed_at)
+                 VALUES (1, 1, 'Leituras', 'title', 0, 0, 1764590400, 1764590400);
+             INSERT INTO record_list_entries (list_id, instance_id, added_at, added_by)
+                 VALUES (1, 1, 1764590400, 1);"
+        ))
+        .unwrap();
+}
+
+/// The staff GET routes, with `1` for each parameter, and searches for the patron's first
+/// name in the catalog, the bar and the patron search: a page echoes what was typed, so the
+/// search uses a word the probe does not look for, and a hit would show the surname.
+fn staff_addresses() -> Vec<String> {
+    routed_addresses()
+        .into_iter()
+        .filter(|path| path == "/equipe" || path.starts_with("/equipe/"))
+        .chain(
+            [
+                "/equipe/busca?q=Zebedeu",
+                "/equipe/acervo?q=Zebedeu",
+                "/equipe/barra?q=Zebedeu",
+                "/equipe/leitores?q=Zebedeu",
+            ]
+            .map(str::to_owned),
+        )
+        .collect()
+}
+
+/// The marked routes of the registry, with `1` for each parameter, and their hubs.
+fn marked() -> Vec<(String, String)> {
+    let registry: Value = serde_json::from_str(
+        &std::fs::read_to_string(
+            Path::new(env!("CARGO_MANIFEST_DIR")).join("../../data/elzevir/staff-screens.json"),
+        )
+        .unwrap(),
+    )
+    .unwrap();
+    let hub_of = |route: &str| -> String {
+        registry
+            .get("screens")
+            .and_then(Value::as_array)
+            .unwrap()
+            .iter()
+            .find(|screen| screen["route"] == route)
+            .map_or_else(String::new, |screen| {
+                screen["hub"].as_str().unwrap().to_owned()
+            })
+    };
+    let mut found = Vec::new();
+    for section in ["screens", "support"] {
+        for entry in registry.get(section).and_then(Value::as_array).unwrap() {
+            if entry.get("patron_data") == Some(&Value::Bool(true)) {
+                let route = entry.get("route").and_then(Value::as_str).unwrap();
+                let hub = match entry.get("serves").and_then(Value::as_str) {
+                    Some(serves) => hub_of(serves),
+                    None => hub_of(route),
+                };
+                found.push((filled(route), hub));
+            }
+        }
+    }
+    found
+}
+
+/// Which of `addresses` answer `session` with something that names the patron.
+fn naming_the_patron(address: SocketAddr, session: &str, addresses: &[String]) -> BTreeSet<String> {
+    addresses
+        .iter()
+        .filter(|path| {
+            let answer = request(
+                address,
+                "GET",
+                path,
+                &format!("{session}Accept: text/html\r\n"),
+                "",
+            );
+            IDENTIFIERS
+                .iter()
+                .any(|identifier| answer.contains(identifier))
+        })
+        .cloned()
+        .collect()
+}
+
+#[test]
+fn only_marked_staff_pages_show_a_patron() {
+    let data = library();
+    let (server, address) = start(data.path());
+    let addresses = staff_addresses();
+    // The scan reached the staff area, the record included.
+    assert!(addresses.len() > 300, "{}", addresses.len());
+    let marked = marked();
+    let is_marked = |path: &str| {
+        let route = path.split('?').next().unwrap_or(path);
+        marked.iter().any(|(marked, _)| marked == route)
+    };
+    let (session, _) = sign_in(address, "all", "synthetic-password");
+    let showing = naming_the_patron(address, &session, &addresses);
+    // The probe sees the patron where it should, so its silence elsewhere means something.
+    for expected in [
+        "/equipe/leitores/1",
+        "/equipe/leitores?q=Zebedeu",
+        "/equipe/aquisicao/sugestoes",
+    ] {
+        assert!(
+            showing.contains(expected),
+            "{expected} does not show the patron"
+        );
+    }
+    let unmarked: Vec<&String> = showing.iter().filter(|path| !is_marked(path)).collect();
+    assert!(
+        unmarked.is_empty(),
+        "staff pages without the mark show the patron: {unmarked:?}"
+    );
+    // Outside Patrons and Circulation, a marked page names the patron only to staff who may
+    // see patrons.
+    let elsewhere: Vec<String> = addresses
+        .iter()
+        .filter(|path| {
+            marked.iter().any(|(route, hub)| {
+                route == path.split('?').next().unwrap_or(path)
+                    && !["patrons", "circulation"].contains(&hub.as_str())
+            })
+        })
+        .cloned()
+        .collect();
+    assert!(elsewhere.contains(&"/equipe/aquisicao/sugestoes/1".to_owned()));
+    let (session, _) = sign_in(address, "nopatrons", "synthetic-password");
+    let leaking = naming_the_patron(address, &session, &elsewhere);
+    assert!(
+        leaking.is_empty(),
+        "staff without the patrons permission see the patron on {leaking:?}"
+    );
+    // The suggestion still says a patron made it, without naming them.
+    let page = request(
+        address,
+        "GET",
+        "/equipe/aquisicao/sugestoes/1",
+        &format!("{session}Accept: text/html\r\n"),
+        "",
+    );
+    assert!(page.contains("Suggested by a patron"), "{page}");
+    drop(server);
+}
+
+/// The barcode of Item 1, on loan to the patron, and of a returnable Item whose record the
+/// patron is given a hold on here, so a check-in finds it.
+fn barcodes(database: &Path, branch: i64) -> [String; 2] {
+    let connection = Connection::open(database).unwrap();
+    let lent = connection
+        .query_row("SELECT barcode FROM items WHERE id = 1", [], |row| {
+            row.get(0)
+        })
+        .unwrap();
+    let (held, instance): (String, i64) = connection
+        .query_row(
+            "SELECT barcode, instance_id FROM items
+             WHERE withdrawn = 0 AND lost = 0 AND not_for_loan = 0
+               AND id NOT IN (SELECT item_id FROM loans)
+               AND instance_id NOT IN (SELECT instance_id FROM holds)
+             ORDER BY id LIMIT 1",
+            [],
+            |row| Ok((row.get(0)?, row.get(1)?)),
+        )
+        .unwrap();
+    connection
+        .execute(
+            "INSERT INTO holds (patron_id, instance_id, pickup_id, priority, placed_on,
+                                created_at)
+                 VALUES (1, ?1, ?2, 1, '2026-12-01',
+                         '2026-12-01T10:00:00-03:00[America/Sao_Paulo]')",
+            [instance, branch],
+        )
+        .unwrap();
+    [lent, held]
+}
+
+/// The header's operations (interface §22 item 2; barcode-scan.md, item 20; evolution
+/// roadmap item W2-01): what a reading in the Renewal or Check-in scope answers, as a line
+/// of the result strip or as the desk without scripts, never names the patron, though the
+/// loan and the hold it touches are theirs. The strip is on every staff screen.
+#[test]
+fn the_headers_operations_name_no_patron() {
+    let data = library();
+    let database = data.path().join("elzevir.db");
+    let branch: i64 = Connection::open(&database)
+        .unwrap()
+        .query_row("SELECT min(id) FROM branches", [], |row| row.get(0))
+        .unwrap();
+    let [lent, held] = barcodes(&database, branch);
+    let (server, address) = start(data.path());
+    let (session, token) = sign_in(address, "all", "synthetic-password");
+    let reading = |scope: &str, code: &str, in_place: bool| {
+        let part = if in_place { "HX-Request: true\r\n" } else { "" };
+        request(
+            address,
+            "POST",
+            "/equipe/busca",
+            &format!(
+                "{session}{part}Accept: text/html\r\nContent-Type: application/x-www-form-urlencoded\r\n"
+            ),
+            &format!("csrf={token}&escopo={scope}&q={code}"),
+        )
+    };
+    let answers = [
+        // Renewed or refused, the loan is the patron's.
+        reading("renovacao", &lent, true),
+        reading("renovacao", &lent, false),
+        // Returned: the loan ends; then not on loan.
+        reading("devolucao", &lent, true),
+        reading("devolucao", &lent, false),
+        // The other Item answers the patron's hold.
+        reading("devolucao", &held, true),
+        reading("devolucao", &held, false),
+    ];
+    for answer in &answers {
+        assert!(
+            !IDENTIFIERS
+                .iter()
+                .any(|identifier| answer.contains(identifier)),
+            "the header's answer names the patron: {answer}"
+        );
+    }
+    // The probe reached the operations: a line, then the desk.
+    assert!(answers[2].contains("strip-line"), "{}", answers[2]);
+    assert!(answers[4].contains("hold"), "{}", answers[4]);
+    drop(server);
+}

@@ -17,6 +17,8 @@
 9. With `useDefaultReplacementCost`, an item with a missing or zero replacement price uses the item type's default cost.
 10. With `cap_fine_to_replacement_price`, cap the amount at the replacement price if it is nonzero.
 11. Money is in integer cents, with no floating-point rounding.
+12. **Closed days are institution choices** (evolution roadmap item `W1-8d`). The three preferences that decide how closed days and the grace period count are choices of the group "Closed days" under Administration ([policy choices](../operations/policy-choices.md), item 25), each with Koha's default: `circulation.closed_days.fines_calendar` (Koha: `finesCalendar`, `noFinesWhenClosed` or `ignoreCalendar`, item 3), `circulation.closed_days.fines_include_grace_period` (Koha: `FinesIncludeGracePeriod`, default yes, item 5) and `circulation.closed_days.charge_fines_on_closed_days` (Koha: `ChargeFinesOnClosedDays`, default no). They change what patrons pay, so a change needs its reason. The same resolved values decide the fine at check-in, in the daily run and over SIP2.
+13. **The daily run on a closed day.** The daily run (Koha: `misc/cronjobs/fines.pl`) leaves a loan uncharged on a day the library of the run is closed, unless `ChargeFinesOnClosedDays` is on. The fine charged at check-in is not gated by this choice: Koha charges on return whatever the day.
 
 ## 2. Origin in Koha
 
@@ -29,6 +31,7 @@
 `exigida`. Scenarios:
 
 - `scenarios/circulacao/calcfine.t.yaml`: the 10 assertions in `CalcFine.t` (format in doc 05, §4), through check-in with `CalculateFinesOnReturn`.
+- `crates/elzevir-domain/tests/data/koha-fines-closed-days-oracle.tsv`: the oracle's `CalcFine` and the daily run's gate for the 8 combinations of the three closed-days choices (items 12 and 13), over 8 pairs of due date and end on a fictional branch closed on Sundays and four dated days around the turn of the year (due on a closed day, two closed days in a row, a period that starts or ends closed, grace). Recorded by `tools/koha-parity/fines_closed_days.pl` in a transaction rolled back, with `OVERRIDE_SYSPREF_*`; the replay (`policy_fines_oracle.rs`) agrees on all 64 lines.
 
 ## 4. Edge cases
 

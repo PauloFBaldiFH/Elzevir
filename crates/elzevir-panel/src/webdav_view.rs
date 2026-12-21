@@ -153,13 +153,16 @@ pub(super) fn download_receipt(ops: &Operations, job: u128) -> Option<&str> {
 
 pub(super) fn history(ui: &mut Controls<'_, '_>, area: Rect, ops: &Operations, job: &crate::Job) {
     let attempt = ops.webdav_attempts.iter().find(|a| a.job == job.id);
-    let state = if job.action == "dav-download"
-        && ops
-            .webdav_recoveries
-            .iter()
-            .any(|a| a.job == job.id && a.state == "storage-publication-uncertain")
-    {
-        "dav-unconfirmed"
+    let state = if job.action == "dav-download" {
+        let recovery = ops.webdav_recoveries.iter().find(|a| a.job == job.id);
+        match recovery.map(|a| a.state) {
+            Some("storage-publication-uncertain") => "dav-unconfirmed",
+            Some("storage-folder-full") => "dav-no-space",
+            Some("storage-folder-unavailable") => "dav-folder-error",
+            Some("storage-folder-unwritable") => "dav-write-failed",
+            Some("storage-failed-occupied") => "dav-file-exists",
+            _ => job.state,
+        }
     } else {
         attempt.map_or(job.state, |a| a.state)
     };

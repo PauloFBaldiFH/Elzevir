@@ -13,9 +13,11 @@ pub use filing::{Adjustment, Corporate, Personal};
 mod profile;
 mod scope;
 mod shelf;
+mod tables;
 pub use profile::{Frequency, Issue, Mark, Method, Prepared, Profile, TableDigits};
 pub use scope::{Scope, automatic_profile};
 pub use shelf::{ShelfArea, ShelfKind, ShelfMatch, ShelfProbe};
+pub use tables::{Managed, Origin, Tables, Unverified};
 
 /// A suggested call number.
 #[derive(Debug, Clone, PartialEq, Eq)]

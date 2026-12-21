@@ -4,7 +4,7 @@
 //! one, a page at a time, never stored by a cache.
 
 use axum::extract::{Query, State};
-use axum::http::{HeaderMap, StatusCode};
+use axum::http::{HeaderMap, StatusCode, header};
 use axum::response::{IntoResponse, Redirect, Response};
 use axum::routing::{MethodRouter, get};
 use elzevir_app::patron_account::{HistoryAsk, HistoryOrder, ReadLoan, ReadingHistoryPage};
@@ -24,6 +24,8 @@ pub(crate) struct HistoryParams {
     pagina: Option<String>,
     /// The order, as [`HistoryOrder::code`] names it.
     ordem: Option<String>,
+    /// Words of the title or main author (spec, item 71).
+    busca: Option<String>,
 }
 
 /// `/conta/historico`: reading the history, and the choice that keeps it or stops
@@ -34,7 +36,7 @@ pub(crate) fn routes() -> MethodRouter<AppState> {
 
 /// The first day still inside a retention period of `days` that ends `today`; `None`
 /// without a period, or when it reaches before the calendar.
-fn kept_from(today: Date, days: Option<u32>) -> Option<Date> {
+pub(crate) fn kept_from(today: Date, days: Option<u32>) -> Option<Date> {
     let span = Span::new().try_days(i64::from(days?)).ok()?;
     today.checked_sub(span).ok()
 }
@@ -64,35 +66,113 @@ async fn page(
             .unwrap_or(1),
         order: HistoryOrder::from_code(params.ordem.as_deref().unwrap_or_default()),
         kept_from: kept_from(today(&state), days),
+        search: params
+            .busca
+            .map(|search| search.trim().to_owned())
+            .filter(|search| !search.is_empty()),
     };
+    let shown = ask.clone();
     let read = tokio::task::spawn_blocking(move || accounts.reading_history(patron, ask)).await;
     match read {
-        Ok(Ok(Some(history))) => {
-            no_store(render(&view(&state.inner.i18n, &history, ask.order, days)))
-        }
+        Ok(Ok(Some(history))) => no_store(render(&view(&state.inner.i18n, &history, &shown, days))),
         // No consent now, or the patron is gone: as any address the OPAC does not have.
         Ok(Ok(None)) => no_store(crate::opac::not_found(&state)),
         Ok(Err(_)) | Err(_) => StatusCode::SERVICE_UNAVAILABLE.into_response(),
     }
 }
 
-/// The address of `page` in `order`.
-fn url(order: HistoryOrder, page: usize) -> String {
-    format!("/conta/historico?ordem={}&pagina={page}", order.code())
+/// `GET /conta/historico/exportar`: the whole history the page would list, as CSV, under
+/// the same consent (spec, item 72). Not logged, as the page is not.
+pub(crate) async fn export(State(state): State<AppState>, headers: HeaderMap) -> Response {
+    let Some(accounts) = state.accounts.clone() else {
+        return StatusCode::NOT_FOUND.into_response();
+    };
+    let Some(session) = current_patron(&state, &headers) else {
+        return Redirect::to("/conta/entrar").into_response();
+    };
+    let patron = session.identity.id;
+    let from = kept_from(today(&state), state.inner.config.reading_history_days);
+    let read =
+        tokio::task::spawn_blocking(move || accounts.whole_reading_history(patron, from)).await;
+    match read {
+        Ok(Ok(Some(loans))) => csv(&state.inner.i18n, &loans),
+        Ok(Ok(None)) => no_store(crate::opac::not_found(&state)),
+        Ok(Err(_)) | Err(_) => StatusCode::SERVICE_UNAVAILABLE.into_response(),
+    }
+}
+
+/// The loans as CSV, with the header in the page's language (item 72).
+fn csv(t: &I18n, loans: &[ReadLoan]) -> Response {
+    use crate::inventory::cell;
+    let header_row = [
+        "opac-history-column-title",
+        "opac-history-column-author",
+        "opac-history-column-issued",
+        "opac-history-column-returned",
+    ]
+    .map(|key| cell(&t.get(key)))
+    .join(",");
+    let mut body = header_row;
+    body.push_str("\r\n");
+    for loan in loans {
+        let title = loan
+            .title
+            .clone()
+            .unwrap_or_else(|| t.get("opac-history-untitled"));
+        let row = [
+            cell(&title),
+            cell(loan.author.as_deref().unwrap_or_default()),
+            loan.issued.to_string(),
+            loan.returned.to_string(),
+        ]
+        .join(",");
+        body.push_str(&row);
+        body.push_str("\r\n");
+    }
+    (
+        [
+            (header::CONTENT_TYPE, "text/csv; charset=utf-8"),
+            (
+                header::CONTENT_DISPOSITION,
+                "attachment; filename=\"historico-de-leitura.csv\"",
+            ),
+            (header::CACHE_CONTROL, "no-store"),
+        ],
+        body,
+    )
+        .into_response()
+}
+
+/// The address of `page` in `order`, keeping the search (spec, item 71).
+fn url(order: HistoryOrder, page: usize, search: Option<&str>) -> String {
+    let search = search.map_or_else(String::new, |search| {
+        format!("&busca={}", crate::staff_bar::query_value(search))
+    });
+    format!(
+        "/conta/historico?ordem={}&pagina={page}{search}",
+        order.code()
+    )
 }
 
 fn view<'a>(
     t: &'a I18n,
     history: &ReadingHistoryPage,
-    order: HistoryOrder,
+    ask: &HistoryAsk,
     days: Option<u32>,
 ) -> OpacReadingHistory<'a> {
     let number = |value: usize| u64::try_from(value).unwrap_or(u64::MAX);
     let pages = history.pages();
     let page = history.page;
+    let (order, search) = (ask.order, ask.search.as_deref());
+    let count_key = if search.is_some() {
+        "opac-history-found"
+    } else {
+        "opac-history-count"
+    };
     OpacReadingHistory {
         t,
-        count: t.get_numbers("opac-history-count", &[("count", number(history.total))]),
+        count: t.get_numbers(count_key, &[("count", number(history.total))]),
+        search: search.map(str::to_owned),
         page_text: t.get_numbers(
             "opac-history-page",
             &[("page", number(page)), ("pages", number(pages))],
@@ -107,7 +187,7 @@ fn view<'a>(
         .into_iter()
         .map(|(offered, key)| HistoryOrderLink {
             label: t.get(key),
-            url: url(offered, 1),
+            url: url(offered, 1, search),
             current: offered == order,
         })
         .collect(),
@@ -115,8 +195,8 @@ fn view<'a>(
             .saturating_mul(elzevir_app::patron_account::HISTORY_PAGE)
             .saturating_add(1),
         loans: history.loans.iter().map(|loan| line(t, loan)).collect(),
-        previous: (page > 1).then(|| url(order, page - 1)),
-        next: (page < pages).then(|| url(order, page + 1)),
+        previous: (page > 1).then(|| url(order, page - 1, search)),
+        next: (page < pages).then(|| url(order, page + 1, search)),
     }
 }
 

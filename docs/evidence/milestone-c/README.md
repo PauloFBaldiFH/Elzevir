@@ -1,5 +1,7 @@
 # Mark C — Cloud Schedules and Connections
 
+> The PNG screen captures this page used to link were removed from the repository on 2026-12-21, because evidence is kept as text (see "Evidence without images" in `CLAUDE.md`). The labels below remain as a record of what was captured. The images are still in the git history before that change.
+
 Continuity of the consolidated proposal. PR #275 has integrated Milestone B into the main in `0b509cd9`. The working branch is `codex/painel-marco-c`. The study commit is `9cfb0625`, the agenda center and cloud navigation are in `0bf0c92d`, the catalog correction in `47285011`, the setting of the compact terminal reading in `71b0e0b9` and the protected edition of the plan agenda in `d4120873`. [Study and matrix of priorities](../../operations-panel-roadmap.md) · [Panel contract](../../specs/operations/operations-panel.md) · [Cloud Contract](../../specs/operations/cloud.md)
 
 ## What the operator can do
@@ -15,14 +17,14 @@ Continuity of the consolidated proposal. PR #275 has integrated Milestone B into
 
 | Course | Evidence and conditions |
 | --- | --- |
-| Mark B, before the change | [Schedules open a form](before-schedules.png) · [Previous Cloud Area](before-cloud.png) |
-| Organisation | [160×45](schedules-160x45.png) · [80×24](schedules-80x24.png). Policy recorded by the panel and reread by the server CLI. |
-| External plan | [Plan selected in 160×45](selected-plan.png) · [80×24](selected-plan-80x24.png) · [Widescreen Editing](edit-plan.png) · [Compact editing](edit-plan-80x24.png). The review shows name, retention, time and time zone. |
-| Guided creation | [Connection choice](select-plan-connection-80x24.png) · [Review of the new plan](new-plan-80x24.png). CLI reread the identity of the connection and the policy recorded by the service. |
-| Result of the attempt | [160×45](plan-last-attempt.png) · [80×24](plan-last-attempt-80x24.png). Sending failure in the test with the local encrypted copy authenticated by CLI. |
-| Cloud Center | [160×45](cloud-160x45.png) · [80×24](cloud-80x24.png) · [Registered failure to consult providers](cloud-query-failed.png). The test installation starts without connections. |
-| New connection | [Can not open message](provider-filter.png) · [Compact Search](provider-filter-80x24.png) · [Configuring with the chosen provider](provider-review.png). Images show selection and revision. No Google account has been authenticated. |
-| Comparison with visual intent | [05–07 proposals next to executable screens](comparison.png). In 80 columns the local schedule is above the list of plans. The catalog has filter and focus per line. |
+| Mark B, before the change | Schedules open a form · Previous Cloud Area |
+| Organisation | 160×45 · 80×24. Policy recorded by the panel and reread by the server CLI. |
+| External plan | Plan selected in 160×45 · 80×24 · Widescreen Editing · Compact editing. The review shows name, retention, time and time zone. |
+| Guided creation | Connection choice · Review of the new plan. CLI reread the identity of the connection and the policy recorded by the service. |
+| Result of the attempt | 160×45 · 80×24. Sending failure in the test with the local encrypted copy authenticated by CLI. |
+| Cloud Center | 160×45 · 80×24 · Registered failure to consult providers. The test installation starts without connections. |
+| New connection | Can not open message · Compact Search · Configuring with the chosen provider. Images show selection and revision. No Google account has been authenticated. |
+| Comparison with visual intent | 05–07 proposals next to executable screens. In 80 columns the local schedule is above the list of plans. The catalog has filter and focus per line. |
 
 ## Exercised operations
 

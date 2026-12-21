@@ -63,6 +63,7 @@ fn a_checkout_is_in_the_patron_and_the_item_history() {
         on_site: false,
         confirmed: false,
         exception: None,
+        keep_loan_period: false,
         at: now(),
     }));
     let output = WriteOutput::Circulation(CirculationOutput::CheckedOut(CheckedOut {

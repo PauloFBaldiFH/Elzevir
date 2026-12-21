@@ -40,7 +40,8 @@
       </details>
     </div>
   </div>
-  {% if !scopes.is_empty() %}<form class="search-row" action="/equipe/busca" method="get" role="search">
+  {% if !scopes.is_empty() %}<form class="search-row" action="/equipe/busca" method="post" role="search">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
     <div class="search-field">
       {% if let Some(scope) = self.selected() %}<span class="active-scope tone-{{ scope.tone }}" id="bar-scope-label" aria-hidden="true">{% call icon(scope.icon) %}{% endcall %}<span>{{ t.get(scope.label_key) }}</span></span>{% endif %}
       <span class="bar-field"{% if search.field.is_none() %} hidden{% endif %}>{% if let Some(field) = search.field %}{{ field }}{% endif %}</span>
@@ -53,7 +54,11 @@
       <legend class="visually-hidden">{{ t.get("bar-scopes") }}</legend>
       {% for scope in scopes %}{% if scope.kind.divider_before() %}<span class="scope-divider" aria-hidden="true"></span>{% endif %}<label class="scope-btn tone-{{ scope.tone }}{% if scope.kind.is_operation() %} operation{% endif %}" data-tooltip="{{ t.get(scope.label_key) }}{% if let Some(letter) = scope.shortcut %} · Alt+{{ letter.to_ascii_uppercase() }}{% endif %}"><input type="radio" name="escopo" value="{{ scope.key }}"{% if let Some(letter) = scope.shortcut %} data-shortcut="{{ letter }}"{% endif %} data-hint="{{ t.get(scope.hint_key) }}" data-label="{{ t.get(scope.label_key) }}" data-icon="{{ scope.icon }}" data-tone="{{ scope.tone }}"{% if scope.selected %} checked{% endif %}>{% call icon(scope.icon) %}{% endcall %}<span class="visually-hidden">{{ t.get(scope.label_key) }}</span></label>{% endfor %}
     </fieldset>
-  </form>{% endif %}
+  </form>
+  <section class="bar-strip" id="bar-strip" aria-label="{{ t.get("bar-strip") }}" data-count="{{ self.strip_count() }}" data-failed="{{ self.strip_failed() }}" hidden>
+    <ol class="strip-lines" role="log" aria-live="polite"></ol>
+    <p class="strip-count"><span></span> <small>{{ t.get("bar-strip-clear") }}</small></p>
+  </section>{% endif %}
   <dialog id="staff-keys" class="card-dialog" aria-labelledby="staff-keys-title">
     <div class="card-dialog-head">
       <h2 id="staff-keys-title">{{ t.get("keys-title") }}</h2>

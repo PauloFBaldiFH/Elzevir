@@ -15,7 +15,7 @@ use super::*;
 const OVERDUES: Choice = Choice(ChoiceKey::OverduesBlockRenewing);
 const AT: &str = "2026-11-12T10:00:00-03:00";
 
-fn choose(library: &Library, value: &'static str) {
+pub(super) fn choose(library: &Library, value: &'static str) {
     save_money(
         library,
         OVERDUES,
@@ -27,7 +27,7 @@ fn choose(library: &Library, value: &'static str) {
 
 /// A patron with 0001 overdue since 2026-11-08 and 0002 due on 2026-11-17, two renewals
 /// allowed.
-fn late(dir: &tempfile::TempDir) -> Library {
+pub(super) fn late(dir: &tempfile::TempDir) -> Library {
     let library = library(dir);
     library.item("0001", ItemStatus::default());
     library.item("0002", ItemStatus::default());
@@ -58,6 +58,7 @@ fn renew_as(
         barcode: barcode.to_owned(),
         override_limit,
         exception,
+        desk: None,
         at: format!("{AT}[America/Sao_Paulo]").parse().unwrap(),
         by_patron: None,
     }));

@@ -200,10 +200,16 @@ const PAST: &[(&str, E, Found)] = &[
     ("patrons.anonymize", E::Patron, Id("$.Patrons.Anonymize")),
     ("patrons.export", E::Patron, Id("$.Patrons.Export")),
     ("patrons.set_password", E::Patron, Id("$.target")),
+    ("patrons.change_own_password", E::Patron, Id("$.target")),
     (
         "patrons.set_reading_history",
         E::Patron,
         Id("$.Patrons.SetReadingHistory.patron"),
+    ),
+    (
+        "patrons.forget_own_history",
+        E::Patron,
+        Id("$.Patrons.ForgetOwnHistory.patron"),
     ),
     (
         "patrons.set_due_notices",

@@ -55,6 +55,18 @@ pub fn interpret(text: &str) -> Option<Discovery> {
         {
             return None;
         }
+        // Only the final star has a wildcard meaning in a public classification row.
+        if field == RowField::CallNumber && value.contains(['*', '?']) {
+            return None;
+        }
+        if field == RowField::Classification
+            && value
+                .strip_suffix('*')
+                .unwrap_or(value)
+                .contains(['*', '?'])
+        {
+            return None;
+        }
         if field == RowField::Identifier {
             // Only one identifier group is allowed. Bare alternatives inherit its
             // marker because the public row no longer distinguishes ISBN from ISSN.
@@ -209,6 +221,13 @@ fn word_field(name: &[&str]) -> Option<RowField> {
         | ["in", "summary", "or", "notes"]
         | ["nas", "notas"]
         | ["no", "resumo", "ou", "nas", "notas"] => Some(RowField::Note),
+        ["call", "number"]
+        | ["with", "call", "number"]
+        | ["número" | "numero", "de", "chamada"]
+        | ["com", "número" | "numero", "de", "chamada"] => Some(RowField::CallNumber),
+        ["classification" | "classificação" | "classificacao"]
+        | ["with", "classification"]
+        | ["com", "classificação" | "classificacao"] => Some(RowField::Classification),
         ["isbn" | "issn"] | ["with" | "com", "isbn" | "issn"] => Some(RowField::Identifier),
         ["about" | "sobre"] => Some(RowField::Subject),
         ["person" | "pessoa"]
@@ -258,8 +277,7 @@ fn decade(start: &str) -> Option<YearRange> {
 }
 
 // A proposal cannot swap reversed bounds or drop a malformed endpoint.
-fn interval(start: &str, end: &str) -> Option<YearRange> {
-    let (start, end) = (bound(start, 0)?, bound(end, 0)?);
+fn interval(start: u16, end: u16) -> Option<YearRange> {
     (start <= end).then_some(YearRange {
         from: Some(start),
         to: Some(end),
@@ -280,12 +298,17 @@ fn period(suffix: &str) -> Option<YearRange> {
             let year = bound(year, 0)?;
             (Some(year), Some(year))
         }
+        ["after", start, "and", "before", end]
+        | ["após" | "apos", start, "e", "antes", "de", end]
+        | ["depois", "de", start, "e", "antes", "de", end] => {
+            return interval(bound(start, 1)?, bound(end, -1)?);
+        }
         ["between", start, "and", end] | ["entre", start, "e", end] => {
-            return interval(start, end);
+            return interval(bound(start, 0)?, bound(end, 0)?);
         }
         [years] | ["published" | "publicadas", years] => {
             let (start, end) = years.split_once(['-', '–'])?;
-            return interval(start, end);
+            return interval(bound(start, 0)?, bound(end, 0)?);
         }
         ["since" | "from" | "desde", year] | ["a", "partir", "de", year] => {
             (Some(bound(year, 0)?), None)
@@ -730,6 +753,84 @@ mod tests {
     }
 
     #[test]
+    fn guided_discovery_call_numbers_preserve_whole_shelf_marks() {
+        for marker in [
+            "call number",
+            "with call number",
+            "número de chamada",
+            "com numero de chamada",
+        ] {
+            let text = format!(r#"{marker} “004.2  M57” ou "QA 76/3" desde 1990"#);
+            let plan = interpret(&text).unwrap();
+            assert_eq!(plan.rows.first.field, RowField::CallNumber);
+            assert_eq!(plan.rows.first.text, "004.2  M57");
+            let [other] = plan.rows.later.as_slice() else {
+                panic!("expected one alternative")
+            };
+            assert_eq!(
+                (other.field, other.operator),
+                (RowField::CallNumber, Operator::Or)
+            );
+            assert_eq!(other.text, "QA 76/3");
+            assert_eq!(plan.years, YearRange::parse(Some("1990"), None));
+        }
+        for text in [
+            r#"call number "004*""#,
+            r#"call number "004" or "Q? 76""#,
+            r#"by "Mira" except call number "8*6""#,
+            r#"call number "A" número de chamada "B""#,
+            r#"barcode "004""#,
+            r#"inventory number "004""#,
+        ] {
+            assert!(interpret(text).is_none(), "{text}");
+        }
+    }
+
+    #[test]
+    fn guided_discovery_classification_keeps_each_explicit_prefix() {
+        for marker in [
+            "classification",
+            "with classification",
+            "classificação",
+            "com classificacao",
+        ] {
+            let text = format!(r#"{marker} “004.2” ou "QA 76.3*" de "Mira" desde 1990"#);
+            let plan = interpret(&text).unwrap();
+            assert_eq!(plan.rows.first.field, RowField::Classification);
+            assert_eq!(plan.rows.first.text, "004.2");
+            let [other, author] = plan.rows.later.as_slice() else {
+                panic!("expected two more rows")
+            };
+            assert_eq!(
+                (other.field, other.operator),
+                (RowField::Classification, Operator::Or)
+            );
+            assert_eq!(other.text, "QA 76.3*");
+            assert_eq!(author.field, RowField::Author);
+            assert_eq!(plan.years, YearRange::parse(Some("1990"), None));
+        }
+        let literal = interpret(r#"titled "Classification 8*6?""#).unwrap();
+        assert_eq!(literal.rows.first.text, "Classification 8*6?");
+    }
+
+    #[test]
+    fn guided_discovery_classification_rejects_ambiguous_patterns_in_full() {
+        for text in [
+            r#"classification "*""#,
+            r#"classification ".*""#,
+            r#"classification "*869""#,
+            r#"classification "86*9""#,
+            r#"classification "869**""#,
+            r#"classification "869" or "82?""#,
+            r#"by "Mira" except classification "8*6""#,
+            r#"classification "869" classificação "82""#,
+            r#"approximate classification "869""#,
+        ] {
+            assert!(interpret(text).is_none(), "{text}");
+        }
+    }
+
+    #[test]
     fn guided_discovery_issn_keeps_the_public_row_and_original_spelling() {
         for marker in ["ISSN", "find works with issn", "buscar obras com ISSN"] {
             let text = format!(r#"{marker} “2434-561x” ou "0378 5955" desde 1990"#);
@@ -1016,6 +1117,38 @@ mod tests {
             assert!(
                 interpret(&format!(r#"about "Rivers" {suffix}"#)).is_none(),
                 "{suffix}"
+            );
+        }
+    }
+
+    #[test]
+    fn guided_discovery_strict_intervals_exclude_both_years() {
+        for period in [
+            "after 1990 and before 2000",
+            "após 1990 e antes de 2000",
+            "apos 1990 e antes de 2000",
+            "depois de 1990 e antes de 2000",
+        ] {
+            let plan = interpret(&format!(r#"by "Mira" {period}"#)).unwrap();
+            assert_eq!(plan.years, YearRange::parse(Some("1991"), Some("1999")));
+        }
+        let single = interpret(r#"by "Mira" after 1000 and before 1002"#).unwrap();
+        assert_eq!(single.years, YearRange::parse(Some("1001"), Some("1001")));
+        let literal = interpret(r#"titled "After 1990 and before 2000""#).unwrap();
+        assert_eq!(literal.years, None);
+        for period in [
+            "after 1990 and before 1991",
+            "after 1990 and before 1990",
+            "após 2000 e antes de 1990",
+            "after 0999 and before 2000",
+            "after 1990 and before 3000",
+            "after 1990 or before 2000",
+            "after 1990 and before",
+            "depois de 1990 e antes de 2000 desde 1995",
+        ] {
+            assert!(
+                interpret(&format!(r#"by "Mira" {period}"#)).is_none(),
+                "{period}"
             );
         }
     }

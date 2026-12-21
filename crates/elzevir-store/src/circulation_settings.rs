@@ -69,9 +69,88 @@ const OVERDUE_COLUMN: [(&str, &str); 1] = [(
          CHECK (overdues_block_renewing IN ('allow', 'block', 'blockitem'))",
 )];
 
-/// Migration 227: adds the overdue-renewal row's column when the row lacks it.
+/// Migration 229: adds the overdue-renewal row's column when the row lacks it.
 pub(crate) fn add_overdue_column(connection: &Connection) -> rusqlite::Result<()> {
     add_missing(connection, &OVERDUE_COLUMN)
+}
+
+/// The group "Closed days" (migration 230; policy-choices.md, item 25), one column per
+/// Koha preference: Koha's name of the value, or yes and no; empty means Koha's default
+/// still gives the value. The suspension and notice columns are read from W1-8d's pull
+/// requests 2 and 3, which keep this one migration for the group.
+const CLOSED_DAYS_COLUMNS: [(&str, &str); 6] = [
+    (
+        "fines_calendar",
+        "ALTER TABLE circulation_settings ADD COLUMN fines_calendar TEXT
+             CHECK (fines_calendar IN ('noFinesWhenClosed', 'ignoreCalendar'))",
+    ),
+    (
+        "fines_include_grace_period",
+        "ALTER TABLE circulation_settings ADD COLUMN fines_include_grace_period INTEGER
+             CHECK (fines_include_grace_period IN (0, 1))",
+    ),
+    (
+        "charge_fines_on_closed_days",
+        "ALTER TABLE circulation_settings ADD COLUMN charge_fines_on_closed_days INTEGER
+             CHECK (charge_fines_on_closed_days IN (0, 1))",
+    ),
+    (
+        "suspensions_calendar",
+        "ALTER TABLE circulation_settings ADD COLUMN suspensions_calendar TEXT
+             CHECK (suspensions_calendar IN ('noSuspensionsWhenClosed', 'ignoreCalendar'))",
+    ),
+    (
+        "cumulative_restriction_periods",
+        "ALTER TABLE circulation_settings ADD COLUMN cumulative_restriction_periods INTEGER
+             CHECK (cumulative_restriction_periods IN (0, 1))",
+    ),
+    (
+        "overdue_notice_calendar",
+        "ALTER TABLE circulation_settings ADD COLUMN overdue_notice_calendar INTEGER
+             CHECK (overdue_notice_calendar IN (0, 1))",
+    ),
+];
+
+/// Migration 230: adds each column of the group "Closed days" that the row lacks.
+pub(crate) fn add_closed_days_columns(connection: &Connection) -> rusqlite::Result<()> {
+    add_missing(connection, &CLOSED_DAYS_COLUMNS)
+}
+
+/// The group "Holds and loan period" (migration 231; high-holds.md, part b), one column
+/// per Koha preference: yes and no, Koha's name of the control, whole numbers, and the
+/// ignored statuses as Koha's names joined by commas in Koha's order (empty for none);
+/// empty means Koha's default still gives the value.
+const HIGH_HOLDS_COLUMNS: [(&str, &str); 5] = [
+    (
+        "decrease_loan_high_holds",
+        "ALTER TABLE circulation_settings ADD COLUMN decrease_loan_high_holds INTEGER
+             CHECK (decrease_loan_high_holds IN (0, 1))",
+    ),
+    (
+        "decrease_loan_high_holds_control",
+        "ALTER TABLE circulation_settings ADD COLUMN decrease_loan_high_holds_control TEXT
+             CHECK (decrease_loan_high_holds_control IN ('static', 'dynamic'))",
+    ),
+    (
+        "decrease_loan_high_holds_value",
+        "ALTER TABLE circulation_settings ADD COLUMN decrease_loan_high_holds_value INTEGER
+             CHECK (decrease_loan_high_holds_value BETWEEN 0 AND 4294967295)",
+    ),
+    (
+        "decrease_loan_high_holds_duration",
+        "ALTER TABLE circulation_settings ADD COLUMN decrease_loan_high_holds_duration INTEGER
+             CHECK (decrease_loan_high_holds_duration BETWEEN 0 AND 4294967295)",
+    ),
+    (
+        "decrease_loan_high_holds_ignore_statuses",
+        "ALTER TABLE circulation_settings ADD COLUMN decrease_loan_high_holds_ignore_statuses
+             TEXT CHECK (length(decrease_loan_high_holds_ignore_statuses) <= 64)",
+    ),
+];
+
+/// Migration 231: adds each column of the group "Holds and loan period" that the row lacks.
+pub(crate) fn add_high_holds_columns(connection: &Connection) -> rusqlite::Result<()> {
+    add_missing(connection, &HIGH_HOLDS_COLUMNS)
 }
 
 /// Migration 224: adds each ceiling's column that the row lacks, so that a step run again
@@ -101,14 +180,21 @@ fn add_missing(connection: &Connection, columns: &[(&str, &str)]) -> rusqlite::R
     Ok(())
 }
 
-/// The value a column holds: `NULL` empties it.
-fn stored(value: Option<ChoiceValue>) -> rusqlite::types::Value {
+/// The value `choice`'s column holds: `NULL` empties it.
+fn stored(choice: Choice, value: Option<ChoiceValue>) -> rusqlite::types::Value {
+    use elzevir_data::policy_choice::ChoiceType;
     use rusqlite::types::Value;
     match value {
         None => Value::Null,
         Some(ChoiceValue::Boolean(on)) => Value::Integer(i64::from(on)),
         Some(ChoiceValue::MoneyLimit(limit)) => Value::Integer(crate::policy::money_column(limit)),
         Some(ChoiceValue::Option(name)) => Value::Text(name.0.to_owned()),
+        Some(ChoiceValue::WholeNumber(number)) => Value::Integer(i64::from(number)),
+        // `check` has kept the set to the choice's own values, written in their order.
+        Some(ChoiceValue::OptionSet(set)) => Value::Text(match choice.0.info().value {
+            ChoiceType::OptionSet { values, .. } => set.text(values),
+            _ => set.names().join(","),
+        }),
     }
 }
 
@@ -161,8 +247,63 @@ fn write(
                 SET overdues_block_renewing = ?1, row_version = row_version + 1
               WHERE id = 1 AND (?2 IS NULL OR row_version = ?2)"
         }
+        ChoiceKey::FinesCalendar => {
+            "UPDATE circulation_settings
+                SET fines_calendar = ?1, row_version = row_version + 1
+              WHERE id = 1 AND (?2 IS NULL OR row_version = ?2)"
+        }
+        ChoiceKey::FinesIncludeGracePeriod => {
+            "UPDATE circulation_settings
+                SET fines_include_grace_period = ?1, row_version = row_version + 1
+              WHERE id = 1 AND (?2 IS NULL OR row_version = ?2)"
+        }
+        ChoiceKey::ChargeFinesOnClosedDays => {
+            "UPDATE circulation_settings
+                SET charge_fines_on_closed_days = ?1, row_version = row_version + 1
+              WHERE id = 1 AND (?2 IS NULL OR row_version = ?2)"
+        }
+        ChoiceKey::SuspensionsCalendar => {
+            "UPDATE circulation_settings
+                SET suspensions_calendar = ?1, row_version = row_version + 1
+              WHERE id = 1 AND (?2 IS NULL OR row_version = ?2)"
+        }
+        ChoiceKey::CumulativeRestrictionPeriods => {
+            "UPDATE circulation_settings
+                SET cumulative_restriction_periods = ?1, row_version = row_version + 1
+              WHERE id = 1 AND (?2 IS NULL OR row_version = ?2)"
+        }
+        ChoiceKey::OverdueNoticeCalendar => {
+            "UPDATE circulation_settings
+                SET overdue_notice_calendar = ?1, row_version = row_version + 1
+              WHERE id = 1 AND (?2 IS NULL OR row_version = ?2)"
+        }
+        ChoiceKey::DecreaseLoanHighHolds => {
+            "UPDATE circulation_settings
+                SET decrease_loan_high_holds = ?1, row_version = row_version + 1
+              WHERE id = 1 AND (?2 IS NULL OR row_version = ?2)"
+        }
+        ChoiceKey::DecreaseLoanHighHoldsControl => {
+            "UPDATE circulation_settings
+                SET decrease_loan_high_holds_control = ?1, row_version = row_version + 1
+              WHERE id = 1 AND (?2 IS NULL OR row_version = ?2)"
+        }
+        ChoiceKey::DecreaseLoanHighHoldsValue => {
+            "UPDATE circulation_settings
+                SET decrease_loan_high_holds_value = ?1, row_version = row_version + 1
+              WHERE id = 1 AND (?2 IS NULL OR row_version = ?2)"
+        }
+        ChoiceKey::DecreaseLoanHighHoldsDuration => {
+            "UPDATE circulation_settings
+                SET decrease_loan_high_holds_duration = ?1, row_version = row_version + 1
+              WHERE id = 1 AND (?2 IS NULL OR row_version = ?2)"
+        }
+        ChoiceKey::DecreaseLoanHighHoldsIgnoreStatuses => {
+            "UPDATE circulation_settings
+                SET decrease_loan_high_holds_ignore_statuses = ?1, row_version = row_version + 1
+              WHERE id = 1 AND (?2 IS NULL OR row_version = ?2)"
+        }
     };
-    Ok(connection.execute(sql, params![stored(value), row_version])? == 1)
+    Ok(connection.execute(sql, params![stored(choice, value), row_version])? == 1)
 }
 
 /// Applies a circulation choices command.

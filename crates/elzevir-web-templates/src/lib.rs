@@ -124,7 +124,8 @@ pub use catalog_settings::{
     BarcodeFormatChoice, ProfileForm, StaffCatalogSettings, TableInspection,
 };
 pub use circulation_choices::{
-    ChoiceGroupShown, ChoiceShown, StaffCirculationChoices, StaffExceptionReasons,
+    ChoiceGroupShown, ChoiceShown, MatrixRowShown, StaffBlockMatrix, StaffCirculationChoices,
+    StaffExceptionReasons,
 };
 pub use contents::{
     BlockForm, BlockKind, ButtonForm, CellForm, ContentChoice, ContentPreview, ContentPreviewFrame,
@@ -136,9 +137,10 @@ pub use contents::{
 pub use due_notices::{DueNoticeChoice, DueNoticesForm, DueNoticesSection};
 pub use markdown::{markdown_excerpt, markdown_html};
 pub use opac_account::{
-    NewPasswordStep, OpacAccount, OpacGuarantorView, OpacHoldForm, OpacHoldRow, OpacLoan,
-    OpacLogin, OpacNotice, OpacPasswordAsk, OpacPasswordNew, OpacRegistration, OpacRelative,
-    PatronPanel, PickupChoice, RegistrationStep, RegistrationValues,
+    HoldItemChoice, NewPasswordStep, OpacAccount, OpacGuarantorView, OpacHoldForm, OpacHoldRow,
+    OpacLoan, OpacLogin, OpacNotice, OpacPasswordAsk, OpacPasswordChange, OpacPasswordNew,
+    OpacPrivacy, OpacRegistration, OpacRelative, OwnPasswordStep, PatronPanel, PickupChoice,
+    PrivacyMonth, RegistrationStep, RegistrationValues,
 };
 pub use opac_lists::{
     AddingChoice, InvitedList, OpacList, OpacListAdding, OpacListInvitation, OpacListLink,
@@ -156,8 +158,8 @@ pub use patron_details::{DetailInput, DetailRequestView, OpacDetails, StaffDetai
 pub use purchase_suggestions::{
     FundGroup, OpacSuggestionForm, OpacSuggestions, OwnSuggestionRow, ReasonListView,
     StaffSuggestionEdit, StaffSuggestionForm, StaffSuggestionReasons, StaffSuggestions,
-    SuggestionChoice, SuggestionCostFields, SuggestionDuplicate, SuggestionHolder, SuggestionInput,
-    SuggestionInputKind, WorklistLine, WorklistReader, WorklistTab,
+    SuggestedBy, SuggestionChoice, SuggestionCostFields, SuggestionDuplicate, SuggestionHolder,
+    SuggestionInput, SuggestionInputKind, WorklistLine, WorklistReader, WorklistTab,
 };
 pub use staff_account::{BranchBox, StaffAccountPage};
 pub use staff_authority_duplicates::{
@@ -171,7 +173,7 @@ pub use staff_authority_unused::{UnusedAuthoritiesPage, UnusedAuthorityView, Unu
 pub use staff_authority_works::{AuthorityWorkView, AuthorityWorksDialog};
 pub use staff_bar::{
     BarBranch, BarKey, BarLink, BarScope, BarSearch, HubLink, HubSection, MapHub, ScopeKind,
-    StaffBar, StaffHub, StaffMap,
+    StaffBar, StaffBarLine, StaffHub, StaffMap,
 };
 pub use staff_basket_groups::{
     BasketGroupForm, BasketGroupRow, GroupActions, GroupBasketLink, StaffBasketGroup,
@@ -277,10 +279,10 @@ pub use staff_patrons::{
     AccountRow, AnonymizeSection, AsideForm, CategoryLine, DeskOption, DuplicateRow,
     DuplicatesView, ExtraInput, FirstCategoryView, GuarantorRow, HoldHistoryRow, HoldRow,
     HoldSuspensionAction, LoanLine, Notice, PasswordSection, PatronFieldForm, PatronFormValues,
-    PatronHeader, PatronLine, RestrictionRow, SheetChoices, SheetLineView, SheetResult, SlipLine,
-    SlipSection, StaffCheckin, StaffCheckoutSlip, StaffHoldHistory, StaffPatron,
-    StaffPatronCategories, StaffPatronFields, StaffPatronForm, StaffPatronGuarantors,
-    StaffPatronSheet, StaffPatrons, StaffRenewal, StatusChip,
+    PatronHeader, PatronLine, RestrictionRow, SheetChoices, SheetLineView, SheetResult,
+    SituationAction, SituationRow, SlipLine, SlipSection, StaffCheckin, StaffCheckoutSlip,
+    StaffHoldHistory, StaffPatron, StaffPatronCategories, StaffPatronFields, StaffPatronForm,
+    StaffPatronGuarantors, StaffPatronSheet, StaffPatrons, StaffRenewal, StatusChip,
 };
 pub use staff_print_images::{ImageFacts, ImageForm, ImageRow, StaffPrintImage, StaffPrintImages};
 pub use staff_print_settings::{
@@ -599,6 +601,24 @@ impl I18n {
         self.format(key, Some(&args))
     }
 
+    /// Formats `key` with named numbers, which choose plural forms, and named texts.
+    #[must_use]
+    pub fn get_numbers_and_texts(
+        &self,
+        key: &str,
+        numbers: &[(&str, u64)],
+        texts: &[(&str, &str)],
+    ) -> String {
+        let mut args = fluent_bundle::FluentArgs::new();
+        for (name, value) in numbers {
+            args.set(*name, FluentValue::from(*value));
+        }
+        for (name, value) in texts {
+            args.set(*name, FluentValue::from(*value));
+        }
+        self.format(key, Some(&args))
+    }
+
     /// Formats `key` with named numbers, so that plural forms are chosen by the language.
     #[must_use]
     pub fn get_numbers(&self, key: &str, numbers: &[(&str, u64)]) -> String {
@@ -702,8 +722,10 @@ pub struct HistoryOrderLink {
 pub struct OpacReadingHistory<'a> {
     /// Interface texts.
     pub t: &'a I18n,
-    /// "N returned loans".
+    /// "N returned loans", or "N returned loans found" with a search.
     pub count: String,
+    /// The search typed, shown again in its field (spec, item 71).
+    pub search: Option<String>,
     /// "Page 2 of 5".
     pub page_text: String,
     /// How long each loan is kept, when the library set a period.
@@ -714,6 +736,27 @@ pub struct OpacReadingHistory<'a> {
     pub first: usize,
     /// The loans of the page.
     pub loans: Vec<HistoryLoan>,
+    /// The page before, if any.
+    pub previous: Option<String>,
+    /// The page after, if any.
+    pub next: Option<String>,
+}
+
+/// `GET /conta/reservas/historico`: the patron's own ended holds
+/// (docs/specs/opac/patron-account.md, items 75 to 77).
+#[derive(Template)]
+#[template(path = "opac_ended_holds.html")]
+pub struct OpacEndedHolds<'a> {
+    /// Interface texts.
+    pub t: &'a I18n,
+    /// "N ended holds".
+    pub count: String,
+    /// "Page 2 of 5".
+    pub page_text: String,
+    /// The number of the first hold of the page in the whole list, from 1.
+    pub first: usize,
+    /// The holds of the page; `dates` says the library, the days and how it ended.
+    pub holds: Vec<HistoryLoan>,
     /// The page before, if any.
     pub previous: Option<String>,
     /// The page after, if any.

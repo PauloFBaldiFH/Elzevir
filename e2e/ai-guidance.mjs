@@ -155,6 +155,13 @@ export async function checkGuidance(page, base, signOut) {
   assert.equal(interval.get("year_to"), "1997");
   await submit(filters, 'about "Rivers" 1997-1992', 422);
   assert.equal(await form.locator("a[href], li").count(), 0);
+  await submit(filters, 'de "Mira" após 1990 e antes de 2000', 200);
+  await preview.waitFor();
+  const strictYears = new URL(await preview.getAttribute("href"), base).searchParams;
+  assert.deepEqual(["year_from", "year_to"].map(key => strictYears.get(key)), ["1991", "1999"]);
+  assert.match(await status.innerText(), /1991.*1999/);
+  await submit(filters, 'by "Mira" after 1990 and before 1991', 422);
+  assert.equal(await form.locator("a[href], li").count(), 0);
   // Show both endpoints before opening the catalog. Never guess the century.
   await submit(filters, 'sobre "Rios" na década de 1990', 200);
   await preview.waitFor();
@@ -178,6 +185,25 @@ export async function checkGuidance(page, base, signOut) {
   const values = await status.locator("li bdi").allTextContents();
   assert.equal(values.length, 5);
   assert.deepEqual(values.slice(0, 4), ["Mira", "North", "Porto", "Tides"]);
+  await submit(filters, 'com número de chamada "004.2 M57" de "Mira"', 200);
+  await preview.waitFor();
+  const shelf = new URL(await preview.getAttribute("href"), base).searchParams;
+  assert.deepEqual(["in", "q", "in2", "q2"].map(key => shelf.get(key)),
+    ["call-number", "004.2 M57", "author", "Mira"]);
+  assert.equal(await status.locator("li bdi").first().textContent(), "004.2 M57");
+  await submit(filters, 'call number "004*"', 422);
+  await status.filter({ hasText: await form.getAttribute("data-unsupported") }).waitFor();
+  assert.equal(await form.locator("a[href], li").count(), 0);
+  // Keep the prefix visible and never interpret an embedded star as a wildcard.
+  await submit(filters, 'com classificação "869.3*" de "Mira"', 200);
+  await preview.waitFor();
+  const classification = new URL(await preview.getAttribute("href"), base).searchParams;
+  assert.deepEqual(["in", "q", "in2", "q2"].map(key => classification.get(key)),
+    ["classification", "869.3*", "author", "Mira"]);
+  assert.equal(await status.locator("li bdi").first().textContent(), "869.3*");
+  await submit(filters, 'classification "86*9"', 422);
+  await status.filter({ hasText: await form.getAttribute("data-unsupported") }).waitFor();
+  assert.equal(await form.locator("a[href], li").count(), 0);
   // A bare alternative must remain an ISSN even though both codes share one field.
   await submit(filters, 'com ISSN "2434-561x" ou "0378 5955" desde 1990', 200);
   await preview.waitFor();

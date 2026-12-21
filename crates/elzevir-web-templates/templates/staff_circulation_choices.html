@@ -5,7 +5,7 @@
 {% block content %}
 <div class="content-form policy-choices">
 <h1>{{ t.get("choices-title") }}</h1>
-<p class="entity-history-link"><a href="/equipe/admin/escolhas/historico">{{ t.get("trail-item-link") }}</a> · <a href="/equipe/admin/escolhas/motivos">{{ t.get("choices-exception-reasons-link") }}</a></p>
+<p class="entity-history-link"><a href="/equipe/admin/escolhas/historico">{{ t.get("trail-item-link") }}</a> · <a href="/equipe/admin/escolhas/matriz">{{ t.get("block-matrix-link") }}</a> · <a href="/equipe/admin/escolhas/motivos">{{ t.get("choices-exception-reasons-link") }}</a></p>
 <p class="muted">{{ t.get("choices-intro") }}</p>
 {% if let Some(message) = notice %}<p class="codes-alert" role="status">{{ message }}</p>{% endif %}
 {% if let Some(message) = refused %}<p class="codes-alert codes-refused" role="alert">{{ message }}</p>{% endif %}
@@ -19,11 +19,17 @@
   <input type="hidden" name="choice" value="{{ choice.key }}">
   <fieldset aria-describedby="{{ choice.anchor }}-source {{ choice.anchor }}-applies">
     <legend>{{ choice.question }}</legend>
-    {% if choice.money %}
+    {% if choice.field == "money" %}
     <label><input type="radio" name="value" value="no_limit"{% if choice.picked == "no_limit" %} checked{% endif %}> {{ t.get("choice-no-limit") }}</label>
     <label><input type="radio" name="value" value="limit"{% if choice.picked == "limit" %} checked{% endif %}> {{ t.get("choice-limit-of") }}</label>
     <input type="text" name="amount" inputmode="decimal" maxlength="16" size="10" value="{{ choice.amount }}" aria-label="{{ t.get("choice-limit-of") }}">
-    {% else if !choice.options.is_empty() %}
+    {% else if choice.field == "number" %}
+    <input type="hidden" name="value" value="number">
+    <label>{{ t.get("choice-number") }} <input type="text" name="amount" inputmode="numeric" pattern="[0-9]*" maxlength="10" size="6" value="{{ choice.amount }}"></label>
+    {% else if choice.field == "set" %}
+    {% for (name, label) in choice.options %}<label><input type="checkbox" name="value" value="{{ name }}"{% if choice.checked.contains(name) %} checked{% endif %}> {{ label }}</label>
+    {% endfor %}
+    {% else if choice.field == "list" %}
     {% for (name, label) in choice.options %}<label><input type="radio" name="value" value="{{ name }}"{% if choice.picked == *name %} checked{% endif %}> {{ label }}</label>
     {% endfor %}
     {% else %}
@@ -41,7 +47,7 @@
   <p class="form-hint">{{ choice.origin }}</p>
   {% if let Some(text) = choice.preview %}<p class="policy-choice-preview" role="note">{{ text }}</p>{% endif %}
   <div class="form-actions">
-    {% if choice.money || !choice.options.is_empty() %}<button type="submit" name="action" value="preview">{{ t.get("choices-preview") }}</button>{% endif %}
+    {% if choice.field == "money" || choice.field == "list" %}<button type="submit" name="action" value="preview">{{ t.get("choices-preview") }}</button>{% endif %}
     <button type="submit" name="action" value="save">{{ t.get("choices-save") }}</button>
     {% if choice.saved %}<button type="submit" name="action" value="reset">{{ t.get("choices-reset") }}</button>{% endif %}
   </div>

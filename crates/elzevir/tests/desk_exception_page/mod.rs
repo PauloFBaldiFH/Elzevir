@@ -63,6 +63,7 @@ fn owing(data: &Path) -> i64 {
             on_site: false,
             confirmed: true,
             exception: None,
+            keep_loan_period: false,
             at: at("2026-11-01"),
         })),
     );

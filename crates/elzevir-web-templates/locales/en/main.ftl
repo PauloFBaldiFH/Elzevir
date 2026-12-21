@@ -26,6 +26,10 @@ bar-hint-checkin = Scan or type the item barcode…
 bar-hint-renewal = Scan or type the barcode to renew…
 bar-hint-go-to = Type what you want to do, such as holiday or fine…
 bar-advanced = Advanced search
+bar-strip = What the readings did
+bar-strip-count = In this sequence: { $done } done, { $refused } refused.
+bar-strip-failed = { $code }: the server did not answer; read it again.
+bar-strip-clear = Esc with the field empty clears these lines.
 keys-title = Keyboard shortcuts
 keys-focus-bar = Go to the search bar
 keys-screen = On this screen
@@ -1218,6 +1222,8 @@ call-fill = Generate for empty cells
 call-choose = Choose a classification, then generate again
 call-empty = Select a row or add an item. Only empty cells are included in a batch.
 call-changed = The grid changed. Generate a fresh preview.
+call-preview-stale = The author table or the call number profile changed after this preview. Nothing was applied. Generate a fresh preview.
+call-table-unverified = The author table section this profile uses failed verification, so no call number was generated. Ask an administrator to check the author table history.
 call-apply = Apply to draft
 call-cancel = Cancel
 items-suggested-call-number = Suggested call number:
@@ -1581,7 +1587,6 @@ patron-branch = Home branch
 patron-expires = Enrolled until
 patron-enrolled = Enrolled on
 patron-expired = expired
-patron-expired-alert = This patron's enrolment is over.
 patron-enrolment-title = Enrolment and card
 patron-enrolment-renew = Renew enrolment
 patron-enrolment-renewed = Enrolment renewed until { $date }.
@@ -1789,6 +1794,8 @@ rules-blank = empty
 rules-blank-hint = Keep an empty value on purpose, which hides a less specific rule.
 rules-origin-here = this scope
 rules-origin-none = no rule
+rules-origin-none-on-shelf = no rule: 0 applies, “If any unavailable”, so only items already out can be held
+rules-origin-none-opac-item = no rule: the patron may choose the item, as with “Y”
 rules-origin-from = from { $branch } · { $category } · { $policy }
 rules-why = Why this rule?
 rules-priority-branch = A rule for one branch takes priority over a rule for all branches.
@@ -1900,8 +1907,44 @@ choice-overdues-block-renewing-search = overdue, late, renewal, renew, block, ma
 choice-overdues-block-renewing-allow = None: overdue loans do not stop a renewal
 choice-overdues-block-renewing-block = Every renewal, while any loan of the patron is overdue
 choice-overdues-block-renewing-blockitem = Only the renewal of the overdue loan itself
+choice-group-closed-days = Closed days
+choice-fines-calendar = Do the days the library is closed count toward an overdue fine?
+choice-fines-calendar-search = closed, holiday, calendar, fine, overdue, days, finesCalendar
+choice-fines-calendar-noFinesWhenClosed = No: a fine counts only the days the library is open
+choice-fines-calendar-ignoreCalendar = Yes: a fine counts every day, open or closed
+choice-fines-include-grace-period = Once a loan is past the grace period, does the fine count the grace days too?
+choice-fines-include-grace-period-search = grace, fine, overdue, days, FinesIncludeGracePeriod
+choice-charge-fines-on-closed-days = Does the daily fines run charge on the days the library is closed? A late return always charges its fine.
+choice-charge-fines-on-closed-days-search = closed, holiday, fine, daily, run, charge, ChargeFinesOnClosedDays
+choice-suspensions-calendar = Do the days the library is closed count toward the days of a suspension for lateness?
+choice-suspensions-calendar-search = closed, holiday, calendar, suspension, late, days, SuspensionsCalendar
+choice-suspensions-calendar-noSuspensionsWhenClosed = No: a suspension ends after its number of open days
+choice-suspensions-calendar-ignoreCalendar = Yes: a suspension ends after its number of days, open or closed
+choice-cumulative-restriction-periods = When a patron already suspended returns another loan late, does the new suspension start when the current one ends?
+choice-cumulative-restriction-periods-search = suspension, late, cumulative, add, period, CumulativeRestrictionPeriods
+choice-overdue-notice-calendar = Do overdue notices skip the days the library is closed, both to go out and to count the days late?
+choice-overdue-notice-calendar-search = closed, holiday, calendar, notice, overdue, late, days, OverdueNoticeCalendar
+choice-group-holds-and-loan-period = Holds and loan period
+choice-decrease-loan-high-holds = When many patrons wait for a title, should a new loan of it be shorter?
+choice-decrease-loan-high-holds-search = holds, waiting, demand, shorter, loan period, due date, decreaseLoanHighHolds
+choice-decrease-loan-high-holds-control = How are the waiting holds compared with the number below?
+choice-decrease-loan-high-holds-control-search = holds, waiting, count, items, threshold, decreaseLoanHighHoldsControl
+choice-decrease-loan-high-holds-control-static = Shorter once the holds on the title exceed the number
+choice-decrease-loan-high-holds-control-dynamic = Shorter once the holds exceed the title's holdable items plus the number
+choice-decrease-loan-high-holds-value = How many waiting holds are allowed before a loan is shorter?
+choice-decrease-loan-high-holds-value-search = holds, waiting, number, threshold, decreaseLoanHighHoldsValue
+choice-decrease-loan-high-holds-duration = How many days does the shorter loan last, where no circulation rule sets it?
+choice-decrease-loan-high-holds-duration-search = days, shorter, loan period, due date, decreaseLoanHighHoldsDuration, decreaseloanholds
+choice-decrease-loan-high-holds-ignore-statuses = Which items stay out of the count of holdable items?
+choice-decrease-loan-high-holds-ignore-statuses-search = damaged, lost, withdrawn, not for loan, items, count, decreaseLoanHighHoldsIgnoreStatuses
+choice-decrease-loan-high-holds-ignore-statuses-damaged = Damaged
+choice-decrease-loan-high-holds-ignore-statuses-itemlost = Lost
+choice-decrease-loan-high-holds-ignore-statuses-withdrawn = Withdrawn
+choice-decrease-loan-high-holds-ignore-statuses-notforloan = Not for loan
 choice-no-limit = No limit
 choice-limit-of = Limit of
+choice-number = Number
+choice-none = None
 choice-reason = Reason for the change
 choice-reason-hint = Required: this choice moves money or blocks patrons. The reason stays in the History.
 choice-reason-said = Reason: { $reason }
@@ -1959,6 +2002,7 @@ choices-reset-done = Choice back to the default: elzevir.toml or Koha's default 
 choices-error-stale = Someone saved the choices after you opened this page. The page now shows what is saved; choose again if needed.
 choices-error-value = That value does not fit the choice "{ $choice }". Choose yes or no and save again.
 choices-error-amount = "{ $choice }": type an amount of zero or more, with at most two decimals, such as 5.00. A limit of 0.00 stops at any debt; for none, choose "No limit".
+choices-error-number = "{ $choice }": type a whole number of zero or more, such as 3.
 choices-error-reason = "{ $choice }" moves money or blocks patrons: say why in "Reason for the change" (at most 500 characters) and save again.
 choices-exception-reasons-link = Reasons for a desk exception
 exception-reasons-title = Reasons for a desk exception
@@ -1978,6 +2022,31 @@ exception-reasons-retired = Reason "{ $name }" retired: the desk no longer offer
 exception-reasons-error-name = A reason needs a name of 1 to { $max } characters. Type the name and save again.
 exception-reasons-error-taken = "{ $name }" is already a reason the desk offers (the names do not count capitals). Choose another name, or keep that reason.
 exception-reasons-error-unknown = The reason "{ $name }" is no longer offered: someone retired or renamed it after this page opened. The list now shows the reasons in force.
+block-matrix-link = Block matrix
+block-matrix-title = Block matrix of the desk
+block-matrix-back = Back to the policy choices
+block-matrix-intro = For each situation the desk meets, the library chooses one answer. Blocks: refused, with no way past it at the desk. Needs an exception: only an account with the Desk exceptions permission goes past it, giving a reason. Asks to confirm: anyone at the desk goes past it with one more click. Only warns: the operation goes on with an alert. The OPAC, the API and self-service never open an exception.
+block-matrix-who = Who may open an exception: the accounts whose profile has the Desk exceptions permission, under Staff profiles.
+block-matrix-caption = { $count ->
+    [one] 1 situation in this matrix
+   *[other] { $count } situations in this matrix
+}
+block-matrix-situation = Situation
+block-matrix-answer = Answer in force
+block-matrix-offered = Answers the library may choose
+block-matrix-source = Where it comes from
+block-matrix-change = Change
+block-matrix-change-label = Change the answer to: { $situation }
+block-matrix-debt-over = A patron owes more than the checkout debt limit
+block-matrix-debt-under = A patron owes something, within the checkout debt limit
+block-matrix-overdue-renewal = Renewing while the patron has overdue loans
+block-matrix-answer-blocks = Blocks
+block-matrix-answer-needs-exception = Needs an exception
+block-matrix-answer-asks-to-confirm = Asks to confirm
+block-matrix-answer-only-warns = Only warns
+block-matrix-answer-allows = Allows
+block-matrix-reach-block = for every renewal of the patron
+block-matrix-reach-blockitem = for the overdue loan only
 notices-error-levels = Each notice level appears once, after at least one day and after the level before it.
 notices-title = Notices
 notices-intro = Overdue notices go out once a day, on the day a loan is exactly as many days late as a level says. A branch with no rule of its own uses the rules of any branch.
@@ -2080,7 +2149,7 @@ pull-counts = { $patrons ->
 pull-hold-line = first hold placed { $date }, pickup at { $pickup }
 pull-only-item = for Item { $barcode } only
 waiting-title = Holds waiting for pickup
-waiting-intro = Holds set aside on the shelf of their pickup branch. To cancel one, with or without a reason, open the patron's record.
+waiting-intro = Holds set aside on the shelf of their pickup branch. Tick holds to notify their patrons again, change their last day or cancel them, with or without a reason.
 waiting-branch = Pickup at
 waiting-every-branch = Every branch
 waiting-show = Show
@@ -2092,7 +2161,7 @@ waiting-due-today-hint = The hold ends after today: tell these patrons first.
 waiting-waiting = Waiting ({ $count })
 waiting-waiting-hint = Still within the pickup period.
 waiting-past = Past the pickup day, to collect ({ $count })
-waiting-past-hint = The last day has passed. Take the Item off the hold shelf and cancel the hold on the patron's record; when waiting holds expire, the hourly run cancels it.
+waiting-past-hint = The last day has passed. Take the Item off the hold shelf and cancel the hold here; when waiting holds expire, the hourly run cancels it.
 waiting-last-day = Last day
 waiting-patron = Patron
 waiting-hold-title = Title
@@ -2104,6 +2173,41 @@ waiting-pages = Pages of the list
 waiting-previous = Previous page
 waiting-next = Next page
 waiting-to-pull = Holds to pull
+# Actions on the holds ticked on the list (docs/specs/circulation/holds.md, items 32 to 35).
+waiting-ticked = With the holds ticked
+waiting-tick = Tick
+waiting-tick-row = Tick the hold of “{ $title }”
+waiting-notify = Notify again
+waiting-new-last-day = New last day
+waiting-change-last-day = Change the last day
+waiting-reason = Reason
+waiting-no-reason = No reason
+waiting-cancel = Cancel the holds
+waiting-notified = { $count ->
+    [one] Notified again: 1 hold. The notice goes by the patron's own preference.
+   *[other] Notified again: { $count } holds. Each notice goes by the patron's own preference.
+  }
+waiting-last-day-changed = { $count ->
+    [one] Last day changed to { $date } for 1 hold.
+   *[other] Last day changed to { $date } for { $count } holds.
+  }
+waiting-cancelled = { $count ->
+    [one] Cancelled: 1 hold. Take its Item off the hold shelf.
+   *[other] Cancelled: { $count } holds. Take their Items off the hold shelf.
+  }
+waiting-refused-not-waiting = { $count ->
+    [one] 1 ticked hold no longer waits: it was picked up, cancelled or sent back to the queue after the list was read. Source: the hold. Next: nothing to do; the list below is read again.
+   *[other] { $count } ticked holds no longer wait: they were picked up, cancelled or sent back to the queue after the list was read. Source: the holds. Next: nothing to do; the list below is read again.
+  }
+waiting-refused-no-notice = { $count ->
+    [one] 1 patron takes no “hold waiting” notice, so none was sent. Source: the patron's notice preferences. Next: call the patron, or change the preference on the record.
+   *[other] { $count } patrons take no “hold waiting” notice, so none was sent. Source: each patron's notice preferences. Next: call them, or change the preference on their records.
+  }
+waiting-refused-day-passed = The last day { $date } is before today, so no hold changed. Next: choose today or a later day.
+waiting-error-no-day = Choose the new last day before changing it.
+waiting-error-no-action = Choose what to do with the ticked holds.
+waiting-error-none-ticked = Tick at least one hold first.
+waiting-error-too-many = At most { $most } holds at once. Next: act on one page at a time.
 print-notices-title = Printed notices
 print-notices-empty = No printed notice is waiting.
 print-notices-hint = Print this page with the browser (one notice per page), then mark the notices as sent. Only the notices shown here are marked.
@@ -2931,6 +3035,7 @@ checkout-lend = Lend
 checkout-on-site = On site, due today
 loan-on-site = On site: due today, not renewed
 checkout-confirm = Confirm and lend
+checkout-keep-loan-period = Keep the loan period
 desk-exception-title = Open a desk exception
 desk-exception-reason = Reason
 desk-exception-pick = Choose a reason
@@ -2947,6 +3052,20 @@ checkout-done = Lent until { $date }: { $barcode }.
 checkout-alert-lost = The item was lost; it is found now.
 checkout-alert-debt = The patron owes { $amount }. The library chose to only warn below the checkout debt limit (Administration > Policy choices).
 checkout-alert-returned = Another patron had this item; it was returned first.
+checkout-alert-shortened = Loan shortened to { $days ->
+    [one] 1 day
+   *[other] { $days } days
+  }, until { $date }: { $holds ->
+    [one] 1 other patron waits
+   *[other] { $holds } other patrons wait
+  } for this title.
+checkout-alert-not-shortened = Loan period kept, as asked: { $holds ->
+    [one] 1 other patron waits
+   *[other] { $holds } other patrons wait
+  } for this title, which would have been lent for { $days ->
+    [one] 1 day
+   *[other] { $days } days
+  }.
 checkout-impossible-suspended = The patron is suspended until { $date }.
 checkout-impossible-suspended-lifted = The patron is suspended until the staff lift it.
 checkout-impossible-expired = The patron's enrolment ended on { $date }.
@@ -2975,6 +3094,14 @@ checkout-confirm-lost = The item is lost.
 checkout-confirm-held-waiting = The item is waiting for another patron's hold.
 checkout-confirm-held-in-transit = The item is in transit for another patron's hold.
 checkout-confirm-held = The item can fill another patron's hold.
+# Many patrons wait for the title: the loan is shorter (docs/specs/circulation/high-holds.md).
+checkout-confirm-high-holds = { $holds ->
+    [one] 1 other patron waits
+   *[other] { $holds } other patrons wait
+  } for this title: the loan is shortened to { $days ->
+    [one] 1 day
+   *[other] { $days } days
+  }, until { $date }.
 # Where the value of a refused checkout or renewal comes from, and what resolves it
 # (docs/specs/circulation/checkout.md, items 24 to 29).
 loan-source-rule = Source: the circulation rule “{ $rule }”, { $value }, set for { $branch } · { $category } · { $policy }.
@@ -3010,6 +3137,7 @@ loan-next-ask-exception-or-pay = Next: receive a payment first, or ask someone w
 loan-next-confirm = Next: confirm to lend anyway.
 loan-next-confirm-or-status = Next: confirm to lend anyway, or change the item's status in the catalog.
 loan-next-confirm-found = Next: confirm to lend it; the loan marks it found.
+loan-next-confirm-shortened = Next: confirm to lend for the shorter period, or tick “Keep the loan period” before confirming.
 loan-next-confirm-or-leave = Next: confirm to lend it anyway, or leave it for the hold.
 loan-next-return-today = Next: return it by the end of the day.
 loan-next-return-and-lend = Next: return the item and lend it again, if no hold waits for it.
@@ -3017,6 +3145,21 @@ loan-next-return-overdue-or-exception = Next: return the overdue loans first, or
 loan-next-return-overdue-or-ask = Next: return the overdue loans first, or ask someone with the Desk exceptions permission to renew it.
 loan-next-return-for-hold = Next: return the item so it can fill the hold.
 loan-next-renew-from = Next: renew from { $date }.
+patron-situation-title = Situation
+patron-situation-clear = In good standing: nothing stops lending, renewing or placing holds.
+patron-situation-why = Why?
+patron-situation-stops-checkout = Stops checkouts
+patron-situation-exception-checkout = Checkouts only through a desk exception
+patron-situation-confirm-checkout = Checkouts ask to confirm
+patron-situation-warns-checkout = Checkouts go through with a warning
+patron-situation-stops-renewal = Stops renewals
+patron-situation-stops-hold = Stops holds
+patron-situation-pay = Receive a payment
+situation-debt-warning = The patron owes { $amount }, below the limit.
+situation-hold-debt = The patron owes { $amount }; the limit for holds placed at the desk is { $limit }.
+situation-hold-limit = The patron has as many holds as allowed: { $limit }.
+situation-source-hold-settings = Source: the library's hold settings ({ $setting }).
+situation-next-cancel-hold = Next: cancel a hold, or wait until one is filled.
 patron-suspended = Suspended until { $date }.
 patron-suspended-lifted = Suspended until the staff lift it.
 patron-restricted-overdues = Restricted for overdue items until the staff lift it.
@@ -3212,6 +3355,8 @@ trail-patrons-reveal-cpf = ID number shown
 trail-patrons-anonymize = Anonymized
 trail-patrons-export = Data exported
 trail-patrons-set-password = Password changed
+trail-patrons-change-own-password = Password changed by the patron
+trail-patrons-forget-own-history = Reading history forgotten by the patron
 trail-patrons-set-reading-history = Reading history { $state ->
     [on] kept
    *[off] not kept
@@ -3383,6 +3528,8 @@ trail-patrons-set-category-guarantee = Guarantor rules changed
 trail-circ-set-due-notices = Due date notices changed
 trail-catalog-settings-profile = Call number profile changed
 trail-catalog-settings-save = Catalog settings saved
+trail-author-table-publish = Author table section published
+trail-author-table-rollback = Author table section rolled back to an earlier version
 trail-circulation-settings-save = Choice saved: { $choices }
 trail-circulation-settings-reset = Choice back to the default: { $choices }
 trail-circulation-settings-migrate-koha = Choices brought from Koha: { $choices }
@@ -3478,6 +3625,11 @@ hold-error-too-many = The patron has as many holds as the rules allow.
 hold-error-not-reservable = This item cannot be held.
 hold-error-other-branch = Only patrons of the item's branch may hold it.
 hold-error-transfer-limit = The item may not travel to that pickup library.
+hold-error-out-of-circulation = This item is lost, withdrawn or not for loan, so it cannot be held. Choose another item, or any item of the record.
+hold-error-on-shelf = This item is on the shelf, and the rule “Holds on items on the shelf” here is “If any unavailable” (0, also its value when no rule is set): only an item on loan or set aside can be held. Lend the item now, or change the rule under Administration, Circulation rules.
+hold-error-other-on-shelf = An item of this record is on the shelf, and the rule “Holds on items on the shelf” here is “If all unavailable” (2): holds wait until every item is out. Lend the item on the shelf now, or change the rule under Administration, Circulation rules.
+hold-error-item-choice-not-allowed = The rule “Item-level holds in the OPAC” here is “N”: the patron holds the next item available only. Hold the record, or change the rule under Administration, Circulation rules.
+hold-error-item-choice-required = The rule “Item-level holds in the OPAC” here is “F”: the patron must choose the item. Hold one item, or change the rule under Administration, Circulation rules.
 hold-error-set-aside = The item is set aside for the patron; only the desk can cancel it now.
 
 ## Overdue notices by e-mail (docs/specs/circulation/notices.md)
@@ -3740,6 +3892,88 @@ opac-password-mismatch = The two passwords are not the same.
 opac-password-gone = This link no longer works. Ask for a new one.
 opac-password-ask-again = Ask for a new link
 opac-password-done = Your password changed. You can sign in with it now.
+opac-password-change = Change password
+opac-password-current = Current password
+opac-password-wrong-current = The current password is not right.
+opac-password-changed = Your password changed. Other places where you were signed in were signed out.
+opac-privacy = Privacy
+opac-privacy-intro = What the library keeps about you, for how long, and how often library staff opened your record. You can also download a copy of all of it.
+opac-privacy-kept-title = What we keep
+opac-privacy-kept-patron = Your record: name, card number, ID number, contact and address
+opac-privacy-kept-additional-fields = Additional details on your record
+opac-privacy-kept-former-cards = Card numbers you used before
+opac-privacy-kept-loans = Loans now open
+opac-privacy-kept-returned-loans = Returned loans linked to you
+opac-privacy-kept-holds = Holds now open
+opac-privacy-kept-ended-holds = Ended holds linked to you
+opac-privacy-kept-account-lines = Debts and payments
+opac-privacy-kept-account-offsets = Payments applied to debts
+opac-privacy-kept-restrictions = Suspensions and blocks
+opac-privacy-kept-notices = Notices sent to you
+opac-privacy-kept-notice-items = Items named in your notices
+opac-privacy-kept-notice-suggestions = Decisions on purchase suggestions in your notices
+opac-privacy-kept-notice-serial-issues = New issues named in your alerts
+opac-privacy-kept-message-preferences = Your choices of messages
+opac-privacy-kept-telegram-links = Telegram chats linked to you
+opac-privacy-kept-suggestions = Your purchase suggestions
+opac-privacy-kept-lists = Lists you keep or that are shared with you
+opac-privacy-kept-serial-alerts = Alerts of new issues you asked for
+opac-privacy-kept-routing-lists = Routing lists that name you
+opac-privacy-kept-card-batches = Card batches that name you
+opac-privacy-kept-guarantors = Your guarantors
+opac-privacy-kept-guarantees = Patrons you are the guarantor of
+opac-privacy-kept-detail-request = Your request to change your details, waiting
+opac-privacy-kept-password-recovery = A link to choose a password, waiting
+opac-privacy-kept-origins = Systems your record came from
+opac-privacy-kept-record-access = Times library staff opened your record
+opac-privacy-kept-other = Other records ({ $key })
+opac-privacy-periods-title = For how long
+opac-privacy-history-kept-days = You keep a reading history: the items you return and your ended holds stay linked to you for { $days ->
+    [one] 1 day
+   *[other] { $days } days
+}, then the library keeps them without your name.
+opac-privacy-history-kept = You keep a reading history: the items you return and your ended holds stay linked to you until you stop keeping it.
+opac-privacy-history-not-kept = You do not keep a reading history: when you return an item or a hold of yours ends, the library keeps it without your name.
+opac-privacy-history-choose = Choose whether to keep a reading history
+opac-privacy-expired-days = If your enrolment expires, your record is anonymized { $days ->
+    [one] 1 day
+   *[other] { $days } days
+} after the expiry date, unless a loan, a hold or a debt is still open.
+opac-privacy-expired-kept = Your record stays after your enrolment expires, until the library anonymizes it.
+opac-privacy-suggestions-days = A purchase suggestion that no longer waits for a decision is deleted { $days ->
+    [one] 1 day
+   *[other] { $days } days
+} after its last change.
+opac-privacy-suggestions-kept = Your purchase suggestions stay until the library deletes them.
+opac-privacy-account = Your debts and payments stay as the library's financial record, also after your record is anonymized.
+opac-privacy-openings-title = Who opened your record
+opac-privacy-openings-intro = How many times library staff opened your record, saw your full ID number or copied your data, per month. Staff names are not shown.
+opac-privacy-openings-none = Library staff have not opened your record.
+opac-privacy-month = Month
+opac-privacy-opened = Record opened
+opac-privacy-id-number-shown = ID number shown
+opac-privacy-copied = Data copied
+opac-privacy-download-title = Download my data
+opac-privacy-download-hint = A file with everything the library keeps about you, the same file the library would give you. Type your password again, since someone else may use this computer.
+opac-privacy-password = Password
+opac-privacy-download = Download my data
+opac-privacy-wrong-password = The password is not right.
+opac-privacy-forget-title = Forget my history
+opac-privacy-forget-hint = Take your name off the items you returned and the holds of yours that ended. The library keeps them without your name, for its statistics, and neither you nor the staff will see them as yours again.
+opac-privacy-forget-which = What to forget
+opac-privacy-forget-loans = Returned loans
+opac-privacy-forget-holds = Ended holds
+opac-privacy-forget-all = Both
+opac-privacy-forget-confirm = I understand this cannot be undone
+opac-privacy-forget = Forget
+opac-privacy-forget-unconfirmed = Tick the box that says you understand this cannot be undone.
+opac-privacy-forgotten = { $loans ->
+    [one] 1 returned loan
+   *[other] { $loans } returned loans
+} and { $holds ->
+    [one] 1 ended hold
+   *[other] { $holds } ended holds
+} no longer carry your name.
 opac-registration-open = Create an account
 opac-registration-title = Create an account
 opac-registration-hint = Fill in your details and choose a password. The library confirms your registration at your next visit.
@@ -3770,6 +4004,10 @@ opac-account-expires = Enrolment valid until
 opac-hold-place = Place a hold
 opac-save-record = Save record
 opac-hold-hint = The first copy to come free is set aside for you at the library you choose; we let you know when it is waiting.
+opac-hold-choose-hint = The library asks you to choose the item. It is set aside for you at the library you choose when it comes free; we let you know when it is waiting.
+opac-hold-which = Which item
+opac-hold-next-available = The next item available
+opac-hold-item-due = due { $date }
 opac-hold-confirm = Confirm hold
 opac-hold-back = Back to the record
 opac-hold-waiting = Waiting for you until { $date }
@@ -3788,6 +4026,9 @@ opac-hold-debt = You owe more than the limit for placing holds; please pay at th
 opac-hold-already = You already have a hold on this record.
 opac-hold-too-many = You have as many holds as allowed.
 opac-hold-not-allowed = This record cannot be held under the library's rules.
+opac-hold-on-shelf = A copy is on the shelf at the library, so the library’s rules take no hold now: borrow it at the desk.
+opac-hold-item-not-allowed = The library’s rules take holds on this record for the next item available only; choose that option.
+opac-hold-item-required = The library’s rules ask you to choose the item; choose one of the list.
 opac-history-title = Reading history
 opac-history-kept = The library keeps a record of the items you return, as you agreed.
 opac-history-not-kept = The library does not keep a record of the items you return.
@@ -3813,6 +4054,31 @@ opac-history-order-author = Author
 opac-history-dates = Lent on { $issued }, returned on { $returned }
 opac-history-untitled = Title no longer in the catalog
 opac-history-pages = Reading history pages
+opac-history-found = { $count ->
+    [one] 1 returned loan found
+   *[other] { $count } returned loans found
+}
+opac-history-none-found = No returned loan holds these words.
+opac-history-search = Search title or author
+opac-history-search-go = Search
+opac-history-download = Download my reading history
+opac-history-column-title = Title
+opac-history-column-author = Author
+opac-history-column-issued = Lent on
+opac-history-column-returned = Returned on
+opac-ended-holds-title = Ended holds
+opac-ended-holds-open = See my ended holds
+opac-ended-holds-kept = The holds you picked up or that were cancelled, kept with your name because you keep a reading history.
+opac-ended-holds-none = No ended hold is kept with your name.
+opac-ended-holds-count = { $count ->
+    [one] 1 ended hold
+   *[other] { $count } ended holds
+}
+opac-ended-holds-line = Placed on { $placed } for { $branch }, ended on { $ended } · { $end }
+opac-ended-holds-picked-up = Picked up
+opac-ended-holds-cancelled = Cancelled
+opac-ended-holds-cancelled-for = Cancelled: { $reason }
+opac-ended-holds-pages = Ended holds pages
 opac-renewals-left = { $count ->
     [0] No renewals left
     [one] One renewal left
@@ -4673,6 +4939,9 @@ studio-template-holdings-summary = Work holdings summary
 studio-template-holdings-summary-hint = Count Works, Instances, Items and withdrawn Items. See the average and maximum number of Items per Work, including Works with no Items.
 studio-template-holdings = Holdings by Work
 studio-holdings-grain = One row per Work, even when counts are zero. Filters select whole Works. Totals include all Instances and all Items, including withdrawn Items.
+studio-template-hub-holdings = Holdings by Hub
+studio-hub-holdings-grain = One row per Hub, including Hubs without Works. Each Work and Instance counts once. Item totals include withdrawn Items.
+studio-work-count = Number of Works
 studio-template-instance-holdings = Holdings by Instance
 studio-instance-holdings-grain = One row per Instance, even when it has no Items. Totals include withdrawn Items. Identifier filters match only this Instance.
 studio-instance-count = Number of Instances
@@ -4728,6 +4997,11 @@ studio-category = Category
 studio-all-categories = All categories
 studio-no-category = No category
 studio-set-category = Save category
+studio-library-saving = Saving your change…
+studio-library-categorized = Category updated.
+studio-library-added = Report added to favorites.
+studio-library-removed = Report removed from favorites.
+studio-library-skipped = An additional change was not sent. Check the list before trying again.
 studio-library-error = Could not update the report. Please try again.
 studio-received = Shared with me
 studio-sharing = Share this revision
@@ -4774,6 +5048,10 @@ studio-page-size = Reports per page
 studio-outdated = This output is from a previous run. Run the report again to apply your changes.
 studio-restart = To continue from here, restore the original settings. To start over with the new filters, choose Browse full inventory.
 studio-next = Next page
+studio-matches = { $total ->
+    [one] 1 report found
+   *[other] { $total } reports found
+}. Page { $page } of { $pages }.
 studio-no-match = No saved report matches this search.
 studio-withdrawal-chart = Matching items by withdrawal status
 studio-retained-items = Not withdrawn
@@ -6855,6 +7133,7 @@ worklist-empty-search = No suggestion on this tab matches “{ $search }”.
 worklist-pick = Select “{ $title }”
 worklist-reason = Reason: { $reason }
 worklist-library-own = Suggested by the library
+worklist-reader-withheld = Suggested by a patron (the name needs the patrons or circulation permission)
 worklist-manager = Managed by { $login }
 worklist-archived-chip = Archived
 worklist-selected = With the selected suggestions
@@ -8171,7 +8450,7 @@ capture-retry = This revision has been submitted. Retrying retrieves its outcome
 capture-repeat = Retry confirmation
 
 inspect-title = Inspect author tables
-inspect-help = Counts show entries loaded at startup. Search by filing text to see the original number without profile adjustments or a title mark.
+inspect-help = Counts show the entries generation uses now: the selected saved version where one exists, otherwise the startup file. Search by filing text to see the original number without profile adjustments or a title mark.
 inspect-heading = Filing entry
 inspect-search = Look up
 inspect-profiles = Profiles using this table
@@ -8190,6 +8469,17 @@ inspect-page = Page
 inspect-back = Previous page
 inspect-next = Next page
 inspect-failure = Could not load the table. Try again or check your session.
+inspect-origin-file = Source: startup file. Line numbers refer to that file.
+inspect-origin-managed = Source: saved version { $version } (revision { $revision }), { $source }, edition { $edition }. Line numbers refer to the saved version.
+inspect-origin-shadow = This saved version replaces the section with the same name in the startup file, which generation no longer reads.
+inspect-unverified = The selected saved version failed verification. Generation refuses profiles that use this section. Ask an administrator to check the author table history.
+author-table-default-section = the default section
+author-table-refused-stale = Nothing was published: the author table section “{ $section }” or a call number profile that uses it changed after the comparison (revision or saved profiles). Compare the file again and review the new result.
+author-table-refused-expired = Nothing was published: this comparison expired or was already used (comparisons last 15 minutes and publish once). Compare the file again.
+author-table-refused-invalid = Nothing was published: the file, the section “{ $section }” or the source and edition cannot be saved as a version (each entry must be accepted, and source and edition filled in, up to 256 characters). Correct the file or the details and compare again.
+author-table-refused-target = Nothing was published: the chosen version does not fit the section “{ $section }” (it is already selected, belongs to another section or does not exist). Choose another version from the section's history.
+author-table-refused-unverified = Nothing was published: the saved version selected for “{ $section }” failed verification. Roll the section back to a verified version first.
+author-table-refused-corrupt = Nothing changed: the saved version chosen for “{ $section }” failed verification and cannot be selected. Choose another version from the section's history.
 tp-title = Check an author table file
 tp-help = Preview only. One section, up to 8 MiB and 100,000 lines. The file is sent to this library for checking and is not installed.
 tp-file = Local file

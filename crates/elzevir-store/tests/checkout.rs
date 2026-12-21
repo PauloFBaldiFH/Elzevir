@@ -166,13 +166,16 @@ fn library_with(dir: &tempfile::TempDir, circulation: CirculationFile) -> Librar
     ) else {
         panic!("no record");
     };
-    Library {
+    let library = Library {
         store,
         central,
         annex,
         patron,
         instance,
-    }
+    };
+    // Items on the shelf may be held, as at the oracle's MAIN (holds.md, item 4.8).
+    library.rules(&[("onshelfholds", "1")]);
+    library
 }
 
 impl Library {
@@ -237,6 +240,7 @@ impl Library {
                 on_site: false,
                 confirmed,
                 exception: None,
+                keep_loan_period: false,
                 at,
             })),
         ) {
@@ -284,6 +288,7 @@ impl Library {
                 barcode: barcode.to_owned(),
                 override_limit,
                 exception: None,
+                desk: None,
                 at,
                 by_patron: None,
             })),
@@ -1579,7 +1584,7 @@ fn a_hold_waiting_elsewhere_goes_back_to_the_queue_and_its_item_in_transit() {
         .unwrap();
     assert_eq!(queue(&library), "0W1 0W2");
     let now: jiff::Timestamp = "2026-11-22T15:00:00Z".parse().unwrap();
-    assert_eq!(library.store.pending(now).unwrap().waiting_holds, 2);
+    assert_eq!(library.store.pending(now, None).unwrap().waiting_holds, 2);
     let shown = library.store.holds(bia).unwrap();
     assert_eq!(
         (shown[0].found, shown[0].expires_on),
@@ -2167,6 +2172,7 @@ fn fines_over_the_limit_and_holds_block_a_renewal_and_the_opac_renews_only_its_o
                 barcode: "0001".to_owned(),
                 override_limit: true,
                 exception: None,
+                desk: None,
                 at: format!("{at}[America/Sao_Paulo]").parse().unwrap(),
                 by_patron: None,
             },

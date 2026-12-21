@@ -25,6 +25,26 @@ pub type Sessions = SessionStore<StaffIdentity>;
 
 type PendingCorrection = Option<(String, Vec<elzevir_app::batch::identifiers::Correction>)>;
 
+/// An author table comparison awaiting publication (docs/specs/catalog/call-number.md,
+/// section 19). Only the server holds the reviewed mapping and provenance: the
+/// publication request resends the file bytes alone.
+pub(crate) struct HeldReview {
+    /// One-use token that names this comparison in the publication request.
+    pub(crate) token: String,
+    /// Fingerprint of the reviewed bytes, baseline, provenance and profile impact.
+    pub(crate) review: elzevir_app::call_number::preview::Review,
+    /// The parsing choices and destination section that were reviewed.
+    pub(crate) mapping: elzevir_app::call_number::preview::Mapping,
+    /// Declared source of the reviewed publication.
+    pub(crate) source: String,
+    /// Declared edition of the reviewed publication.
+    pub(crate) edition: String,
+    /// After this instant the comparison must be made again.
+    pub(crate) until: Instant,
+}
+
+type PendingReview = Option<Box<HeldReview>>;
+
 struct Session<T> {
     identity: T,
     csrf: String,
@@ -33,6 +53,7 @@ struct Session<T> {
     last_seen: Instant,
     capture: Option<Box<capture::Held>>,
     correction: PendingCorrection,
+    author_review: PendingReview,
     capture_generation: u64,
     reading: Option<capture::Reading>,
 }
@@ -86,6 +107,7 @@ impl<T: Clone> SessionStore<T> {
                 last_seen: now,
                 capture: None,
                 correction: None,
+                author_review: None,
                 reading: None,
                 capture_generation: 0,
             },
@@ -134,6 +156,15 @@ impl<T: Clone> SessionStore<T> {
     }
 }
 
+impl SessionStore<elzevir_app::patron_account::PatronIdentity> {
+    /// Ends every open session of `patron` but the one with id `keep`
+    /// (docs/specs/opac/patron-account.md, item 63).
+    pub(crate) fn end_patron_except(&self, patron: elzevir_domain::patron::PatronId, keep: &str) {
+        self.lock()
+            .retain(|id, session| session.identity.id != patron || id == keep);
+    }
+}
+
 impl Sessions {
     /// Moves the session `id` of `operator` to `branch`; `false` when the session has
     /// ended or belongs to someone else, and nothing changes.
@@ -169,6 +200,26 @@ impl Sessions {
         Some(action(&mut session.correction))
     }
 
+    /// Replace or consume the author table comparison under the same lock as logout. Only
+    /// the administrator who holds the session reaches it.
+    pub(crate) fn with_author_review<T>(
+        &self,
+        id: &str,
+        operator: &StaffIdentity,
+        action: impl FnOnce(&mut PendingReview) -> T,
+    ) -> Option<T> {
+        let mut active = self.lock();
+        let session = active.get_mut(id)?;
+        if session.last_seen.elapsed() >= self.idle
+            || session.identity != *operator
+            || !operator.can(Permission::StaffInterface)
+            || !operator.can(Permission::Administration)
+        {
+            return None;
+        }
+        Some(action(&mut session.author_review))
+    }
+
     /// Ends every open session of the `accounts` (docs/specs/operations/staff-profiles.md,
     /// items 14 and 15).
     pub(crate) fn end_accounts(&self, accounts: &[StaffId]) {
@@ -198,6 +249,9 @@ impl Sessions {
                 session.reading = None;
                 session.capture_generation += 1;
             }
+            if !permissions.contains(&Permission::Administration) {
+                session.author_review = None;
+            }
             session.identity.permissions.clone_from(permissions);
             permissions.contains(&Permission::StaffInterface)
         });
@@ -224,11 +278,69 @@ mod operational_tests {
                 last_seen: now,
                 capture: None,
                 correction: None,
+                author_review: None,
                 reading: None,
                 capture_generation: 0,
             },
         );
         assert_eq!(sessions.count_at(now + Duration::from_secs(59)), 1);
         assert_eq!(sessions.count_at(now + Duration::from_mins(1)), 0);
+    }
+
+    fn held() -> Box<HeldReview> {
+        use elzevir_app::call_number::preview::{Baseline, Mapping, Submission};
+        let mapping: Mapping =
+            serde_json::from_str(r#"{"encoding":"utf8","section":"kids"}"#).unwrap();
+        let profiles = std::collections::BTreeMap::new();
+        let (review, _) = Submission {
+            bytes: b"Ab 101",
+            mapping: &mapping,
+            baseline: Baseline::New(None),
+            source: "Synthetic",
+            edition: "1",
+            profiles: &profiles,
+        }
+        .review()
+        .unwrap();
+        Box::new(HeldReview {
+            token: "fictional-review".to_owned(),
+            review,
+            mapping,
+            source: "Synthetic".to_owned(),
+            edition: "1".to_owned(),
+            until: Instant::now(),
+        })
+    }
+
+    #[test]
+    fn only_the_administrator_of_the_session_reaches_the_author_table_review() {
+        let sessions = Sessions::new(Duration::from_mins(1));
+        let admin = StaffIdentity {
+            id: StaffId(1),
+            login: "fictional".to_owned(),
+            permissions: BTreeSet::from([Permission::StaffInterface, Permission::Administration]),
+        };
+        let id = sessions.start(admin.clone()).unwrap();
+        let other = StaffIdentity {
+            id: StaffId(2),
+            ..admin.clone()
+        };
+        assert!(sessions.with_author_review(&id, &other, |_| ()).is_none());
+        let desk = StaffIdentity {
+            permissions: BTreeSet::from([Permission::StaffInterface]),
+            ..admin.clone()
+        };
+        assert!(sessions.with_author_review(&id, &desk, |_| ()).is_none());
+        sessions
+            .with_author_review(&id, &admin, |slot| *slot = Some(held()))
+            .unwrap();
+        let kept = |sessions: &Sessions| sessions.with_author_review(&id, &admin, |s| s.is_some());
+        assert_eq!(kept(&sessions), Some(true));
+        // Losing administration drops the held comparison with the permission.
+        sessions.follow(&[(StaffId(1), desk.permissions.clone())]);
+        sessions.follow(&[(StaffId(1), admin.permissions.clone())]);
+        assert_eq!(kept(&sessions), Some(false));
+        sessions.end(&id);
+        assert!(sessions.with_author_review(&id, &admin, |_| ()).is_none());
     }
 }

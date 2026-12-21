@@ -129,6 +129,15 @@ closes help and discards the request.
   Check the [matching mode](specs/catalog/guided-discovery.md#title-matching-ia7f)
   next to Title before opening the catalog. The ordinary `titled "North Wind"`
   finds both words in any order.
+- If you know the [call number](specs/catalog/guided-discovery.md#whole-item-call-numbers-ia7u),
+  try `call number "004.2 M57" by "Mira"`. Enter the whole shelf mark,
+  including spaces and punctuation. Check availability in the catalog.
+  For a classification prefix, use the classification field below.
+- To [find a classification](specs/catalog/guided-discovery.md#classification-numbers-and-prefixes-ia7t),
+  try `classification "869.3"` for the whole number. Use
+  `classification "869.3*" by "Mira"` to include longer numbers starting
+  with the same characters. Check the star in the preview before opening
+  the catalog. This searches the main classification of the Work.
 - To [find a serial by ISSN](specs/catalog/guided-discovery.md#looking-up-a-supplied-issn-ia7s),
   try `issn "2434-561X" or "0378-5955" since 1990`. Check both numbers
   against the serial if the preview is refused. The public identifier
@@ -167,6 +176,10 @@ closes help and discards the request.
   For a single year, use `about "Rivers" in 1990`.
 - To include the starting or ending year, try `about "Rivers" since 1998`
   or `by "Mira" through 2005`.
+- To [exclude both endpoints](specs/catalog/guided-discovery.md#excluding-both-publication-endpoints-ia7v),
+  try `by "Mira" after 1990 and before 2000`. Check that the preview
+  starts at 1991 and ends at 1999. Use `between 1990 and 2000` to
+  include both years.
 - For a strict cutoff, try `by "Mira" before 2000`. The preview ends
   at 1999. With `after 2000`, it starts at 2001. The
   [supported wording](specs/catalog/guided-discovery.md#one-sided-publication-years-ia7c)

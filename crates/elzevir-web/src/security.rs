@@ -127,6 +127,7 @@ const SIGN_OUT: [&str; 2] = ["/equipe/logout", "/conta/sair"];
 /// out (docs/specs/circulation/lgpd.md, items 17 and 18).
 pub(crate) async fn keep_private(request: Request, next: Next) -> Response {
     let class = RouteClass::of(request.uri().path());
+    let shows_patron_data = crate::screens::shows_patron_data(request.uri().path());
     let leaving = request.method() == Method::POST && SIGN_OUT.contains(&request.uri().path());
     let mut response = next.run(request).await;
     let headers = response.headers_mut();
@@ -135,6 +136,11 @@ pub(crate) async fn keep_private(request: Request, next: Next) -> Response {
             .entry(header::CACHE_CONTROL)
             .or_insert(HeaderValue::from_static("no-store"));
     }
+    // A route the registry marks as showing patron data keeps nothing, whatever its handler
+    // said (lgpd.md, item 29).
+    if shows_patron_data && !says_no_store(headers.get(header::CACHE_CONTROL)) {
+        headers.insert(header::CACHE_CONTROL, HeaderValue::from_static("no-store"));
+    }
     if leaving {
         headers.insert(
             HeaderName::from_static("clear-site-data"),
@@ -142,6 +148,13 @@ pub(crate) async fn keep_private(request: Request, next: Next) -> Response {
         );
     }
     response
+}
+
+/// Whether a `Cache-Control` value forbids keeping the answer.
+fn says_no_store(policy: Option<&HeaderValue>) -> bool {
+    policy
+        .and_then(|value| value.to_str().ok())
+        .is_some_and(|value| value.split(',').any(|part| part.trim() == "no-store"))
 }
 
 /// Compares two tokens in time that depends only on their length.
@@ -220,6 +233,16 @@ mod tests {
             policy(&["http://x.example", "https://x.example; script-src *", "*"]),
             DEFAULT_POLICY
         );
+    }
+
+    #[test]
+    fn only_a_policy_with_no_store_keeps_nothing() {
+        let says = |value: &str| says_no_store(Some(&HeaderValue::from_str(value).unwrap()));
+        assert!(says("no-store"));
+        assert!(says("private, no-store"));
+        assert!(!says("private, max-age=86400"));
+        assert!(!says("no-store-ish"));
+        assert!(!says_no_store(None));
     }
 
     #[test]

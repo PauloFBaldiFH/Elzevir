@@ -149,8 +149,10 @@ try {
     await newReport.click();
   }
   await templates.click();
+  const hubTotals = new Map();
   const workTotals = new Map();
   for (const [entity,version,keys] of [
+    ["Hub",15,["hub_id","work_count","instance_count"]],
     ["Work",13,["work_id","hub_id","instance_count"]],
     ["Instance",14,["instance_id","work_id","hub_id"]],
   ]) {
@@ -172,7 +174,16 @@ try {
     for (const [id,parent,third,items,withdrawn,present] of data.rows) {
       assert.ok(items >= withdrawn && withdrawn >= 0);
       assert.equal(present,Number(items > 0));
-      if (entity === "Work") {
+      if (entity === "Hub") {
+        hubTotals.set(id,{works:parent,instances:third,items,withdrawn});
+      } else if (entity === "Work") {
+        if (parent !== null) {
+          const hub = hubTotals.get(parent);
+          hub.works--;
+          hub.instances -= third;
+          hub.items -= items;
+          hub.withdrawn -= withdrawn;
+        }
         assert.ok(third >= 0);
         if (third === 0) assert.equal(items,0);
         workTotals.set(id,{hub:parent,instances:third,items,withdrawn});
@@ -197,6 +208,9 @@ try {
     assert.ok((await page.locator("#studio-sql").inputValue()).includes("item_count > :value"));
     await newReport.click();
     await templates.click();
+  }
+  for (const {works,instances,items,withdrawn} of hubTotals.values()) {
+    assert.deepEqual([works,instances,items,withdrawn],[0,0,0,0]);
   }
   for (const {instances,items,withdrawn} of workTotals.values()) {
     assert.deepEqual([instances,items,withdrawn],[0,0,0]);
@@ -1103,7 +1117,7 @@ try {
   await page.getByRole("link", {name:"Make a copy"}).click();
   assert.equal(await page.locator('input[name="name"]').inputValue(), "");
   assert.deepEqual(JSON.parse(await definition.inputValue()), oldBlocks);
-  const copyName = "Copy " + crypto.randomUUID();
+  const copyName = "Circulação " + crypto.randomUUID();
   await page.locator('input[name="name"]').fill(copyName);
   await page.locator('button[value="save"]').click();
   await page.waitForURL(/\?id=\d+$/);
@@ -1125,7 +1139,23 @@ try {
   await page.getByRole("link", {name:title,exact:true}).waitFor();
   await page.setViewportSize({width:1920,height:1080});
   await shot("library");
-  await page.getByRole('searchbox', {name:'Search reports'}).fill(title);
+  const titleSearch = page.getByRole("searchbox", {name:"Search reports"});
+  await titleSearch.fill(copyName.replace("Circulação", "CIRCULACAO"));
+  await titleSearch.press("Enter");
+  const singleMatch = page.getByRole("table", {name:"1 report found. Page 1 of 1.", exact:true});
+  await singleMatch.getByRole("link", {name:copyName, exact:true}).waitFor();
+  const clearLibrary = page.locator("#studio-library").getByRole("link", {name:"Clear filters"});
+  assert.ok(await clearLibrary.isVisible());
+  await page.goto(base + "/equipe/relatorios/estudio?q=missing&category=empty&method=sql&favorites=true&order=recent&page_size=50&page=3");
+  await page.getByText("No saved report matches this search.").waitFor();
+  await clearLibrary.press("Enter");
+  await page.waitForURL("**#studio-library");
+  assert.deepEqual(Object.fromEntries(new URL(page.url()).searchParams), {order:"recent", page_size:"50"});
+  assert.equal(await clearLibrary.count(), 0);
+  assert.equal(await titleSearch.inputValue(), "");
+  await page.getByRole("link", {name:copyName, exact:true}).waitFor();
+  await page.getByRole("link", {name:title, exact:true}).waitFor();
+  await titleSearch.fill(title);
   await page.getByRole("button", {name:"Search reports"}).click();
   const recent = page.locator("#studio-runs");
   await recent.locator("summary").press("Enter");
@@ -1153,14 +1183,32 @@ try {
     return release;
   }
   const label = "Catalog & research";
+  const libraryStatus = page.locator('#studio-library [role="status"]');
+  const saveCategory = found.getByRole("button", {name:/Save category/});
+  const favoriteButton = found.getByRole("button", {name:/Add to favorites/});
+  const categoryPosts = [];
+  const countCategory = request => {
+    if (request.method() === "POST" && request.url().includes("/estudio/categoria?")) categoryPosts.push(request.url());
+  };
+  page.on("request", countCategory);
   const releaseCategory = await holdPreference("categoria");
   await categoryInput.fill(label);
   await categoryInput.press("Enter");
+  assert.match(await libraryStatus.textContent(), /Saving/);
+  assert.ok(await saveCategory.isDisabled());
+  assert.ok(await favoriteButton.isDisabled());
   await categoryInput.fill("New category");
+  await categoryInput.press("Enter");
+  assert.match(await libraryStatus.textContent(), /not sent/);
   await categoryInput.evaluate(el => el.setSelectionRange(0, 3, "backward"));
   releaseCategory();
   await categoryFilter.locator("option", {hasText:label}).waitFor({state:"attached"});
   assert.ok(await categoryInput.evaluate(node => node === document.activeElement));
+  page.off("request", countCategory);
+  assert.equal(categoryPosts.length, 1);
+  assert.ok(await saveCategory.isEnabled());
+  assert.ok(await favoriteButton.isEnabled());
+  assert.match(await libraryStatus.textContent(), /Category updated\. .*not sent/);
   assert.equal(await categoryInput.inputValue(), "New category");
   assert.deepEqual(await categoryInput.evaluate(el =>
     [el.selectionStart, el.selectionEnd, el.selectionDirection]), [0, 3, "backward"]);
@@ -1170,9 +1218,15 @@ try {
   assert.equal(await filters.locator('[name="page_size"]').inputValue(), "50");
   assert.equal(await filters.locator('[name="order"]').inputValue(), "recent");
   assert.equal(await draftTitle.inputValue(), "Unsaved draft");
-  await found.getByRole("button", {name:/Add to favorites/}).press("Enter");
+  await page.route("**/estudio/favorito?*", route => route.fulfill({status:503}), {times:1});
+  await favoriteButton.press("Enter");
+  await libraryStatus.filter({hasText:"Could not update"}).waitFor();
+  assert.ok(await saveCategory.isEnabled());
+  assert.ok(await favoriteButton.isEnabled());
+  await favoriteButton.press("Enter");
   const removeFavorite = found.getByRole("button", {name:/Remove from favorites/});
   await removeFavorite.waitFor();
+  assert.equal(await libraryStatus.textContent(), "Report added to favorites.");
   assert.ok(await removeFavorite.evaluate(node => node === document.activeElement));
   assert.equal(await draftTitle.inputValue(), "Unsaved draft");
   const favorites = page.getByRole("checkbox", {name:"Favorites only"});
@@ -1203,6 +1257,7 @@ try {
   await page.getByRole("button", {name:"Search reports"}).click();
   await removeFavorite.press("Enter");
   await found.waitFor({state:"detached"});
+  assert.equal(await libraryStatus.textContent(), "Report removed from favorites.");
   assert.ok(await favorites.isChecked());
   assert.equal(await categoryFilter.inputValue(), label);
   assert.ok(await favorites.evaluate(node => node === document.activeElement));
@@ -1211,6 +1266,7 @@ try {
   await categoryInput.clear();
   await found.getByRole("button", {name:/Save category/}).press("Enter");
   await found.waitFor({state:"detached"});
+  assert.equal(await libraryStatus.textContent(), "Category updated.");
   assert.equal(await categoryFilter.inputValue(), label);
   assert.ok(await categoryFilter.evaluate(node => node === document.activeElement));
   await categoryFilter.selectOption("");
@@ -1433,6 +1489,15 @@ try {
   assert.equal(invalidDownload.status(),422);
   assert.equal(invalidDownload.headers()["content-disposition"],undefined);
   assert.equal(await output.locator("[data-measure]").count(), 0);
+  await page.goto(studio + "/modelo?template=hub_holdings");
+  const hubFields = ["work_count", "instance_count", "item_count", "withdrawn_count"];
+  await output.selectOption("sum");
+  const hubSummary = JSON.parse(await definition.inputValue());
+  assert.deepEqual(hubSummary.columns, hubFields);
+  await page.locator('button[value="to_sql"]').press("Enter");
+  assert.match(await draft.inputValue(), /SUM\(work_count\).*\sFROM hub_holdings_v1/);
+  await page.locator('button[value="to_blocks"]').press("Enter");
+  assert.deepEqual(JSON.parse(await definition.inputValue()), hubSummary);
   await page.goto(studio + "/modelo?template=instance_holdings");
   const holdings = JSON.parse(await definition.inputValue());
   const holdingsForm = {csrf:await page.locator('#report-editor input[name="csrf"]').inputValue(),

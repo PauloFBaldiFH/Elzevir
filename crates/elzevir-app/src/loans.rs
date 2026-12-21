@@ -43,6 +43,11 @@ pub struct CheckoutRequest {
     /// send one.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub exception: Option<crate::desk_exceptions::DeskException>,
+    /// The desk keeps the loan period although many patrons wait for the record (Koha:
+    /// `override_high_holds`, "Don't decrease loan length based on holds"); SIP2 and the
+    /// OPAC never send it (docs/specs/circulation/high-holds.md, item 13).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub keep_loan_period: bool,
     /// When, in the library's time zone.
     pub at: Zoned,
 }
@@ -196,6 +201,12 @@ pub struct RenewRequest {
     /// only: the count, the debt and the earliest date still refuse.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub exception: Option<crate::desk_exceptions::DeskException>,
+    /// The branch the renewal was made at: the session's active branch at a staff desk
+    /// (Koha: the `branch` of `AddRenewal`, which its statistics keep). It records where
+    /// the renewal happened and nothing more: the rules stay those of the Item's holding
+    /// branch. `None` on the OPAC, by SIP2 and in the API.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub desk: Option<BranchId>,
     /// When, in the library's time zone.
     pub at: Zoned,
     /// The patron renewing their own loan on the OPAC: the loan must be theirs and no
@@ -381,6 +392,20 @@ pub trait LoanDesk: Send + Sync {
         patron: PatronId,
     ) -> Result<elzevir_domain::checkout::FamilyDebt, CirculationDeskError>;
 
+    /// The patron's situation at the desk's `branch` at `now`: what stops or conditions a
+    /// checkout, a renewal or a hold, asked of the operations' own checks
+    /// (docs/specs/circulation/patrons.md, items 37 to 44); `None` for an unknown patron.
+    ///
+    /// # Errors
+    ///
+    /// When storage fails.
+    fn situation(
+        &self,
+        patron: PatronId,
+        branch: BranchId,
+        now: &Zoned,
+    ) -> Result<Option<Vec<elzevir_domain::situation::SituationLine>>, CirculationDeskError>;
+
     /// The patron's account, newest line first.
     ///
     /// # Errors
@@ -415,6 +440,20 @@ pub trait LoanDesk: Send + Sync {
     ///
     /// When storage fails.
     fn holds(&self, patron: PatronId) -> Result<Vec<PatronHold>, CirculationDeskError>;
+
+    /// What the patron's hold form offers for `instance` on `today`: the next Item
+    /// available and the Items the patron may choose (docs/specs/circulation/holds.md,
+    /// item 4.9); `None` when the patron or the record is unknown.
+    ///
+    /// # Errors
+    ///
+    /// When storage fails.
+    fn hold_choices(
+        &self,
+        patron: PatronId,
+        instance: elzevir_domain::catalog::InstanceId,
+        today: Date,
+    ) -> Result<Option<elzevir_domain::hold::HoldChoices>, CirculationDeskError>;
 
     /// The patron's ended holds, the latest first (docs/specs/circulation/holds.md,
     /// item 25).

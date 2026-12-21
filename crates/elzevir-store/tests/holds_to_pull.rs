@@ -112,6 +112,8 @@ fn library(dir: &tempfile::TempDir) -> Library {
     };
     let values = [
         ("reservesallowed", "5"),
+        // Items on the shelf may be held, as at the oracle's MAIN (holds.md, item 4.8).
+        ("onshelfholds", "1"),
         ("maxissueqty", "5"),
         ("issuelength", "14"),
     ]
@@ -213,6 +215,7 @@ impl Library {
                 on_site: false,
                 confirmed: true,
                 exception: None,
+                keep_loan_period: false,
                 at: AT.parse().unwrap(),
             })),
         ) {
@@ -288,7 +291,7 @@ fn the_list_counts_shelf_items_patrons_and_the_first_hold() {
     let work = |day: (i16, i8, i8)| {
         library
             .store
-            .circulation_work(date(day.0, day.1, day.2))
+            .circulation_work(date(day.0, day.1, day.2), None)
             .unwrap()
     };
     assert_eq!(work((2026, 11, 20)).holds_to_pull, 1);

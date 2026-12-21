@@ -37,6 +37,7 @@ mod contract;
 mod entity_history;
 mod entries;
 mod item_history;
+mod opac_item_holds;
 mod operate_by_code;
 mod part_history;
 mod patron_history;
@@ -673,20 +674,22 @@ fn stock(data: &Path) {
             values: vec![
                 ("maxissueqty".to_owned(), Some("5".to_owned())),
                 ("issuelength".to_owned(), Some("7".to_owned())),
+                // Items on the shelf may be held, as at the oracle's MAIN (holds.md, 4.8).
+                ("onshelfholds".to_owned(), Some("1".to_owned())),
             ],
         })),
     );
     store.shutdown().unwrap();
 }
 
-/// The branch the desk select starts at.
+/// The branch the desk works at: the session's, carried by its forms, never asked.
 fn selected_desk(page: &str) -> &str {
-    page.split_once("\" selected>")
-        .unwrap()
-        .0
-        .rsplit_once("value=\"")
+    page.split_once("<input type=\"hidden\" name=\"desk\" value=\"")
         .unwrap()
         .1
+        .split_once('"')
+        .unwrap()
+        .0
 }
 
 #[test]
@@ -1596,6 +1599,7 @@ fn the_patron_renews_a_loan_on_the_opac_while_renewals_are_left() {
             on_site: false,
             confirmed: true,
             exception: None,
+            keep_loan_period: false,
             at: "2026-11-19T10:00:00-03:00[America/Sao_Paulo]"
                 .parse()
                 .unwrap(),
@@ -1906,6 +1910,7 @@ fn the_patron_reads_the_account_and_renews_a_loan_through_the_api() {
             on_site: false,
             confirmed: true,
             exception: None,
+            keep_loan_period: false,
             at: jiff::Zoned::now()
                 .with_time_zone(jiff::tz::TimeZone::get("America/Sao_Paulo").unwrap()),
         })),

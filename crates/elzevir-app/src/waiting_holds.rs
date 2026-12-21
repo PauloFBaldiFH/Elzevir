@@ -1,11 +1,15 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The holds waiting for pickup, as a work list for the desk
-//! (docs/specs/circulation/holds.md, items 26 to 31).
+//! (docs/specs/circulation/holds.md, items 26 to 35).
 
 use elzevir_domain::catalog::BranchId;
 use elzevir_domain::hold::HoldId;
 use elzevir_domain::patron::PatronId;
+use jiff::Zoned;
 use jiff::civil::Date;
+use serde::{Deserialize, Serialize};
+
+use crate::hold_reasons::CancellationReasonId;
 
 /// Rows on one page of the list (holds.md, item 28).
 pub const ROWS_PER_PAGE: usize = 50;
@@ -178,6 +182,58 @@ fn known_first(a: Option<Date>, b: Option<Date>) -> std::cmp::Ordering {
         (None, Some(_)) => std::cmp::Ordering::Greater,
         (None, None) => std::cmp::Ordering::Equal,
     }
+}
+
+/// Most holds one action takes: a page of the list, with room to spare (holds.md,
+/// item 32).
+pub const MOST_HOLDS_AT_ONCE: usize = 200;
+
+/// What the desk does to the holds it ticked on the list (holds.md, items 32 to 35).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct WaitingHoldsChange {
+    /// The holds, in the list's order; at most [`MOST_HOLDS_AT_ONCE`].
+    pub holds: Vec<HoldId>,
+    /// What to do to each.
+    pub action: WaitingAction,
+    /// When, in the library's time zone.
+    pub at: Zoned,
+}
+
+/// One action of the list.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum WaitingAction {
+    /// Tells the patron again that the hold waits, by the patron's "hold waiting"
+    /// preference (holds.md, item 33).
+    NotifyAgain,
+    /// Moves the last day for pickup (Koha: `ModReserve` with `expirationdate`; holds.md,
+    /// item 34).
+    ChangeLastDay(Date),
+    /// Cancels the hold, with one of the library's reasons or none (holds.md, item 35).
+    Cancel(Option<CancellationReasonId>),
+}
+
+/// Why the action left one hold as it was.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
+pub enum WaitingRefusal {
+    /// The hold no longer waits: it was picked up, cancelled or sent back to the queue
+    /// since the list was read.
+    #[error("the hold no longer waits for pickup")]
+    NotWaiting,
+    /// The patron takes no "hold waiting" notice, so none was queued.
+    #[error("the patron takes no hold waiting notice")]
+    NoNotice,
+    /// The new last day is before today.
+    #[error("the last day {0} is before today")]
+    DayPassed(Date),
+}
+
+/// What the action did: the holds it changed, with their patrons, and those it left.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct WaitingHoldsActed {
+    /// The holds changed, each with its patron.
+    pub done: Vec<(HoldId, PatronId)>,
+    /// The holds left as they were, each with the reason.
+    pub refused: Vec<(HoldId, WaitingRefusal)>,
 }
 
 #[cfg(test)]

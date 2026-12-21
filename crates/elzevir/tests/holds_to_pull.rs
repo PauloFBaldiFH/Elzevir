@@ -276,7 +276,11 @@ fn library(data: &Path) -> i64 {
         &store,
         WriteCommand::Circulation(CirculationCommand::SetRules(RuleChange {
             scope: RuleScopeKey::default(),
-            values: vec![("reservesallowed".to_owned(), Some("5".to_owned()))],
+            values: vec![
+                ("reservesallowed".to_owned(), Some("5".to_owned())),
+                // Items on the shelf may be held, as at the oracle's MAIN (holds.md, 4.8).
+                ("onshelfholds".to_owned(), Some("1".to_owned())),
+            ],
         })),
     );
     submit(
@@ -528,8 +532,8 @@ fn the_desk_lends_on_site_when_the_library_turns_it_on() {
     let checkout = |address: SocketAddr, barcode: &str| {
         let cir = sign_in(address, "cir");
         let page = request(address, "GET", &record, &cir, "");
-        let desks = page.split_once("id=\"checkout-desk\"").unwrap().1;
-        let desk = after(desks, "value=\"").to_owned();
+        // The record lends at the session's active branch, which it carries.
+        let desk = after(page.split_once("name=\"desk\"").unwrap().1, "value=\"").to_owned();
         let form = format!("{cir}Content-Type: application/x-www-form-urlencoded\r\n");
         let lent = request(
             address,

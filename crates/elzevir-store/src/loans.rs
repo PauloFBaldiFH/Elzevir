@@ -1,20 +1,24 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! `circ.checkout`: lending an Item (docs/specs/circulation/checkout.md).
 
-use elzevir_app::circulation_rules::{CirculationOutput, CirculationRefusal};
+use elzevir_app::circulation_rules::{CirculationOutput, CirculationRefusal, RuleKind};
 use elzevir_app::commands::{WriteOutput, WriteRefusal};
 use elzevir_app::loans::{CheckedOut, CheckoutRefusal, CheckoutRequest, LoanId, checked_barcode};
 use elzevir_app::staff::Permission;
+use elzevir_domain::calendar::Calendar;
 use elzevir_domain::catalog::{BranchId, ItemId, PolicyId};
 use elzevir_domain::checkout::{
-    CheckoutFacts, Confirm, CurrentLoan, HeldFor, ItemFacts, LimitQuery, LoanHolder,
-    check_checkout, loan_rule, too_many,
+    Alert, CheckoutCheck, CheckoutFacts, Confirm, CurrentLoan, HeldFor, ItemFacts, LimitQuery,
+    LoanHolder, check_checkout, loan_rule, too_many,
 };
 use elzevir_domain::circulation::{checkout_due, on_site_due};
-use elzevir_domain::circulation_rules::{CirculationRule, RuleScopeKey};
+use elzevir_domain::circulation_rules::{CirculationRule, RuleScopeKey, effective_rule};
+use elzevir_domain::due_date::DaysMode;
+use elzevir_domain::high_holds::{HighHolds, HighHoldsFacts, high_holds};
 use elzevir_domain::hold::{HoldItem, HoldMatch};
 use elzevir_domain::patron::{PatronCategoryId, PatronId};
 use elzevir_domain::policy::CirculationPolicy;
+use jiff::Zoned;
 use jiff::civil::Date;
 use rusqlite::{Connection, OptionalExtension, params};
 
@@ -24,7 +28,7 @@ use crate::catalog::exists;
 use crate::circulation_rules::read_rules;
 use crate::desk_notices::{DeskItem, DeskNotice, queue_desk_notice};
 use crate::guarantors::family_debt;
-use crate::holds::{ItemHold, fill_at_checkout, hold_for_checkout};
+use crate::holds::{ItemHold, fill_at_checkout, high_holds_record, hold_for_checkout};
 use crate::restrictions::restricted;
 use crate::{CommandFailed, StoreError};
 
@@ -104,7 +108,10 @@ pub(crate) fn find_patron(
 
 /// The patron's loans as the limits count them: each at its Item's holding branch (Koha's
 /// default `CircControl` and `HomeOrHoldingBranch`).
-fn current_loans(connection: &Connection, patron: PatronId) -> rusqlite::Result<Vec<CurrentLoan>> {
+pub(crate) fn current_loans(
+    connection: &Connection,
+    patron: PatronId,
+) -> rusqlite::Result<Vec<CurrentLoan>> {
     let mut statement = connection.prepare_cached(
         "SELECT i.holding_branch, i.policy_id, l.on_site
          FROM loans l JOIN items i ON i.id = l.item_id
@@ -261,6 +268,103 @@ fn check_exception(
         .map_err(|refusal| refused(CheckoutRefusal::ExceptionReason(refusal)))
 }
 
+/// The shorter loan the waiting holds call for, if the library turned the check on.
+///
+/// Koha: `C4::Circulation::checkHighHolds`, called by `CanBookBeIssued` when
+/// `decreaseLoanHighHolds` is on.
+fn shortened_loan(
+    connection: &Connection,
+    (rules, scope, policy): (&[CirculationRule], &RuleScopeKey, &CirculationPolicy),
+    (request, instance): (&CheckoutRequest, i64),
+    (regular, days_mode, calendar): (Option<&Zoned>, DaysMode, &Calendar),
+) -> Result<Option<HighHolds>, CommandFailed<WriteRefusal>> {
+    let settings = policy.high_holds();
+    // Without a due date the checkout is refused later (`NoDueDate`).
+    let Some(regular) = regular.filter(|_| settings.enabled) else {
+        return Ok(None);
+    };
+    let (other_holds, items) = high_holds_record(
+        connection,
+        rules,
+        (request.patron, instance),
+        request.at.date(),
+    )
+    .map_err(storage)?;
+    let rule = effective_rule(rules, RuleKind::Decreaseloanholds, scope);
+    high_holds(
+        &HighHoldsFacts {
+            other_holds,
+            items: &items,
+            rule: rule.map(|rule| rule.value.as_str()),
+            issued_at: &request.at,
+            due: regular,
+            days_mode,
+            calendar,
+        },
+        &settings,
+    )
+    .map_err(|_| refused(CheckoutRefusal::NoDueDate))
+}
+
+/// The check, once what it asks to confirm was confirmed, and through a desk exception
+/// when one is needed or given.
+fn confirmed(
+    connection: &Connection,
+    (request, actor): (&CheckoutRequest, Option<i64>),
+    check: CheckoutCheck,
+) -> Result<CheckoutCheck, CommandFailed<WriteRefusal>> {
+    if !check.confirm.is_empty() && !request.confirmed {
+        return Err(refused(CheckoutRefusal::NeedsConfirmation(check.confirm)));
+    }
+    if check.confirm.iter().any(Confirm::needs_exception) || request.exception.is_some() {
+        check_exception(connection, (request, actor), &check.confirm)?;
+    }
+    Ok(check)
+}
+
+/// Asks to confirm the shorter loan, or, when the desk keeps the loan period, says what
+/// it would have been (Koha: `needsconfirmation{HIGHHOLDS}` or `alerts{HIGHHOLDS}`).
+fn ask_for_shorter_loan(
+    check: &mut CheckoutCheck,
+    shortened: Option<&HighHolds>,
+    request: &CheckoutRequest,
+    policy: &CirculationPolicy,
+) {
+    let Some(shortened) = shortened else {
+        return;
+    };
+    if request.keep_loan_period {
+        check
+            .alerts
+            .push(Alert::LoanNotShortened(shortened.clone()));
+    } else {
+        check.confirm.push(Confirm::HighHolds {
+            shortened: shortened.clone(),
+            origin: policy.decrease_loan_high_holds().source,
+        });
+    }
+}
+
+/// The due date once the confirmed shorter loan applies, and the alert that says so. An
+/// on-site loan already ends sooner and stays so (high-holds.md, item 15; DEV-0008).
+fn shorten(
+    due: Zoned,
+    shortened: Option<HighHolds>,
+    request: &CheckoutRequest,
+    alerts: &mut Vec<Alert>,
+) -> Zoned {
+    let Some(shortened) = shortened.filter(|_| !request.keep_loan_period) else {
+        return due;
+    };
+    let due = if shortened.due < due {
+        shortened.due.clone()
+    } else {
+        due
+    };
+    alerts.push(Alert::LoanShortened(shortened));
+    due
+}
+
 /// Applies `circ.checkout` inside the writer's transaction.
 ///
 /// The rules that apply are those of the Item's holding branch before the loan, the
@@ -303,7 +407,7 @@ pub(crate) fn checkout(
         switching_on_site: false,
         on_site_counts_as_normal: true,
     };
-    let check = check_checkout(
+    let mut check = check_checkout(
         &CheckoutFacts {
             suspended,
             expired_on: (expires < request.at.date()).then_some(expires),
@@ -318,15 +422,6 @@ pub(crate) fn checkout(
     if !check.impossible.is_empty() {
         return Err(refused(CheckoutRefusal::Impossible(check.impossible)));
     }
-    if !check.confirm.is_empty() && !request.confirmed {
-        return Err(refused(CheckoutRefusal::NeedsConfirmation(check.confirm)));
-    }
-    if check.confirm.iter().any(Confirm::needs_exception) || request.exception.is_some() {
-        check_exception(connection, (request, actor), &check.confirm)?;
-    }
-    if item.facts.on_loan.is_some() {
-        return Err(refused(CheckoutRefusal::OnLoan));
-    }
     let scope = RuleScopeKey {
         branch: Some(item.holding_branch),
         category: Some(category),
@@ -334,15 +429,30 @@ pub(crate) fn checkout(
     };
     let calendar = read_calendar(connection, item.holding_branch.0).map_err(storage)?;
     let rule = loan_rule(&rules, &scope, USE_DAYS_MODE);
+    // The loan as the rules give it, on-site or not: what a shorter loan is measured
+    // against (Koha: `checkHighHolds` calls `CalcDateDue` without the on-site flag).
+    let regular_due = checkout_due(
+        &request.at,
+        &policy.due_date(&rule, &calendar, Some(expires)),
+    );
+    let shortened = shortened_loan(
+        connection,
+        (&rules, &scope, policy),
+        (request, item.instance),
+        (regular_due.as_ref().ok(), rule.days_mode, &calendar),
+    )?;
+    ask_for_shorter_loan(&mut check, shortened.as_ref(), request, policy);
+    let mut check = confirmed(connection, (request, actor), check)?;
+    if item.facts.on_loan.is_some() {
+        return Err(refused(CheckoutRefusal::OnLoan));
+    }
     let due = if request.on_site {
         on_site_due(&request.at)
     } else {
-        checkout_due(
-            &request.at,
-            &policy.due_date(&rule, &calendar, Some(expires)),
-        )
+        regular_due
     }
     .map_err(|_| refused(CheckoutRefusal::NoDueDate))?;
+    let due = shorten(due, shortened, request, &mut check.alerts);
     let auto_renew = elzevir_domain::auto_renewal::marks_loan(&rules, &scope);
     let loan = record_loan(
         connection,

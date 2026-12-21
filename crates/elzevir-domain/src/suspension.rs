@@ -71,6 +71,31 @@ pub enum SuspensionsCalendar {
     Ignore,
 }
 
+impl SuspensionsCalendar {
+    /// Both values, in the order the screen offers them.
+    pub const ALL: [Self; 2] = [Self::NoSuspensionsWhenClosed, Self::Ignore];
+
+    /// Koha's name of the value, which the registry and the institution row use.
+    #[must_use]
+    pub const fn koha_name(self) -> &'static str {
+        match self {
+            Self::Ignore => "ignoreCalendar",
+            Self::NoSuspensionsWhenClosed => "noSuspensionsWhenClosed",
+        }
+    }
+
+    /// The value Koha names `name`, if any; `const` so the registry's default resolves at
+    /// compile time.
+    #[must_use]
+    pub const fn from_koha(name: &str) -> Option<Self> {
+        match name.as_bytes() {
+            b"ignoreCalendar" => Some(Self::Ignore),
+            b"noSuspensionsWhenClosed" => Some(Self::NoSuspensionsWhenClosed),
+            _ => None,
+        }
+    }
+}
+
 /// The library's settings for suspensions, with Koha's defaults.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[non_exhaustive]
@@ -112,8 +137,9 @@ pub struct LateReturn<'a> {
 
 /// The day a suspension for `late` ends, if the rules suspend at all.
 ///
-/// The suspension is `finedays` for each day late past the grace (`firstremind`), divided
-/// by `suspension_chargeperiod` when it is over 1 and capped by `maxsuspensiondays`;
+/// The suspension is `finedays` for each day late past the grace (`firstremind`), the
+/// grace days themselves not counted, divided by `suspension_chargeperiod` when it is
+/// over 1 and capped by `maxsuspensiondays`;
 /// counted from the return, or from the end of the current suspension with
 /// `CumulativeRestrictionPeriods`, over open days with `noSuspensionsWhenClosed`.
 ///
@@ -142,7 +168,10 @@ pub fn suspension_until(late: &LateReturn<'_>, settings: &SuspensionSettings) ->
     if units - grace <= 0 {
         return None;
     }
-    let mut days = units.saturating_mul(fine_days);
+    // Koha subtracts the grace from its `DateTime::Duration` of days late in place while
+    // testing it, so the days past the grace are what it multiplies; its own test expects
+    // `(5 - 1) * 2` (t/db_dependent/Circulation.t, "Suspesion expiration set").
+    let mut days = (units - grace).saturating_mul(fine_days);
     if let Some(period) = value(RuleKind::SuspensionChargeperiod).map(perl_whole)
         && period > 1
     {

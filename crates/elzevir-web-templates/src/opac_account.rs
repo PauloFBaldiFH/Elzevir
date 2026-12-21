@@ -77,6 +77,65 @@ pub struct OpacPasswordNew<'a> {
     pub step: NewPasswordStep,
 }
 
+/// What the page of a signed-in patron changing their password shows (items 60 to 62).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum OwnPasswordStep {
+    /// The form, with the reason of the last refusal.
+    Form {
+        /// Message key of the refusal, if any.
+        error: Option<&'static str>,
+    },
+    /// The password changed.
+    Done,
+}
+
+/// `GET` and `POST /conta/senha/trocar`.
+#[derive(Template)]
+#[template(path = "opac_password_change.html")]
+pub struct OpacPasswordChange<'a> {
+    /// Interface texts.
+    pub t: &'a I18n,
+    /// Anti-forgery token of the patron session.
+    pub csrf: &'a str,
+    /// What the page shows.
+    pub step: OwnPasswordStep,
+}
+
+/// One month of the Privacy page's openings (docs/specs/opac/patron-account.md, item 67).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PrivacyMonth {
+    /// The month and year, in the interface language.
+    pub month: String,
+    /// Openings of the record.
+    pub opened: usize,
+    /// Times the full ID number was shown.
+    pub id_number_shown: usize,
+    /// Copies of the data staff took.
+    pub copied: usize,
+}
+
+/// `GET /conta/privacidade` (docs/specs/opac/patron-account.md, items 64 to 68).
+#[derive(Template)]
+#[template(path = "opac_privacy.html")]
+pub struct OpacPrivacy<'a> {
+    /// Interface texts.
+    pub t: &'a I18n,
+    /// Anti-forgery token of the patron session.
+    pub csrf: &'a str,
+    /// What the library keeps: each section's name and its rows (item 65).
+    pub kept: Vec<(String, usize)>,
+    /// For how long, as sentences generated from the retention in force (item 66).
+    pub periods: Vec<String>,
+    /// Who opened the record, per month, the latest first (item 67).
+    pub openings: Vec<PrivacyMonth>,
+    /// The refusal of the download's password, by message key (item 68).
+    pub error: Option<&'static str>,
+    /// The refusal of the forget form, by message key (item 73).
+    pub forget_error: Option<&'static str>,
+    /// What forgetting the history did, after it was sent (item 73).
+    pub forgotten: Option<String>,
+}
+
 /// What a person typed on the self-registration form, shown again with a refusal; the
 /// passwords are never shown again (docs/specs/opac/patron-account.md, item 37).
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -205,6 +264,8 @@ pub struct OpacAccount<'a> {
     /// The page where the patron asks to change their details, when they may
     /// (docs/specs/opac/patron-account.md, item 48).
     pub details: Option<&'static str>,
+    /// The page where the patron changes their password, when they may (item 60).
+    pub password: Option<&'static str>,
     /// The reader's purchase suggestions, when the library takes them from this patron
     /// (docs/specs/acquisitions/suggestions.md, item 6).
     pub suggestions: Option<&'static str>,
@@ -296,6 +357,15 @@ pub struct PickupChoice {
     pub selected: bool,
 }
 
+/// An Item the patron may choose on the hold form (`opacitemholds`).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct HoldItemChoice {
+    /// The Item's id.
+    pub id: i64,
+    /// How the patron tells it apart: policy, branch, call number, barcode, due date.
+    pub label: String,
+}
+
 /// `GET /conta/reservar/{id}`: placing a hold on a record.
 #[derive(Template)]
 #[template(path = "opac_hold.html")]
@@ -312,6 +382,11 @@ pub struct OpacHoldForm<'a> {
     pub title: String,
     /// The pickup branches.
     pub pickups: Vec<PickupChoice>,
+    /// Whether "the next item available" is offered; when not, the patron must choose an
+    /// Item.
+    pub any_item: bool,
+    /// The Items the patron may choose; empty when the hold is a record hold only.
+    pub items: Vec<HoldItemChoice>,
     /// Why the hold was refused, as shown.
     pub error: Option<String>,
 }

@@ -1948,6 +1948,9 @@
               "set_aside",
               "debt",
               "already_held",
+              "on_shelf",
+              "item_not_allowed",
+              "item_required",
               "not_allowed"
             ]
           }
@@ -2258,6 +2261,11 @@
           "pickup": {
             "type": "integer",
             "description": "The pickup branch."
+          },
+          "item": {
+            "type": "integer",
+            "nullable": true,
+            "description": "The Item chosen, for an Item hold; absent or null for the next Item available."
           }
         },
         "additionalProperties": false

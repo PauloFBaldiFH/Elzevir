@@ -15,11 +15,14 @@ use elzevir_domain::policy::Source;
 
 use super::*;
 
+mod closed_days;
 mod debt;
 mod debt_limits;
 mod desk_blocks;
 mod exception_reasons;
+mod high_holds;
 mod overdue_renewals;
+mod situation;
 
 const RETURN_BEFORE_EXPIRY: Choice = Choice(ChoiceKey::ReturnBeforeExpiry);
 

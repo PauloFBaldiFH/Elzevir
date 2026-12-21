@@ -11,6 +11,18 @@ use crate::policy_choice::{
 /// A policy choice, one per entry of the registry.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum ChoiceKey {
+    /// `circulation.closed_days.charge_fines_on_closed_days`.
+    ChargeFinesOnClosedDays,
+    /// `circulation.closed_days.cumulative_restriction_periods`.
+    CumulativeRestrictionPeriods,
+    /// `circulation.closed_days.fines_calendar`.
+    FinesCalendar,
+    /// `circulation.closed_days.fines_include_grace_period`.
+    FinesIncludeGracePeriod,
+    /// `circulation.closed_days.overdue_notice_calendar`.
+    OverdueNoticeCalendar,
+    /// `circulation.closed_days.suspensions_calendar`.
+    SuspensionsCalendar,
     /// `circulation.debt.checkout_debt_limit`.
     CheckoutDebtLimit,
     /// `circulation.debt.hold_debt_limit`.
@@ -27,10 +39,140 @@ pub enum ChoiceKey {
     OverduesBlockRenewing,
     /// `circulation.due_date.return_before_expiry`.
     ReturnBeforeExpiry,
+    /// `circulation.high_holds.decrease_loan_high_holds`.
+    DecreaseLoanHighHolds,
+    /// `circulation.high_holds.decrease_loan_high_holds_control`.
+    DecreaseLoanHighHoldsControl,
+    /// `circulation.high_holds.decrease_loan_high_holds_duration`.
+    DecreaseLoanHighHoldsDuration,
+    /// `circulation.high_holds.decrease_loan_high_holds_ignore_statuses`.
+    DecreaseLoanHighHoldsIgnoreStatuses,
+    /// `circulation.high_holds.decrease_loan_high_holds_value`.
+    DecreaseLoanHighHoldsValue,
 }
 
 /// No choice allows an exception by level before roadmap item R-03.
 const NO_EXCEPTION: &[RuleScope] = &[];
+
+/// `circulation.closed_days.charge_fines_on_closed_days`.
+const CHARGE_FINES_ON_CLOSED_DAYS: ChoiceInfo = ChoiceInfo {
+    key: "circulation.closed_days.charge_fines_on_closed_days",
+    domain: ChoiceDomain::Circulation,
+    column: "charge_fines_on_closed_days",
+    value: ChoiceType::Boolean {
+        koha_default: false,
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["ChargeFinesOnClosedDays"],
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-closed-days",
+    question: "choice-charge-fines-on-closed-days",
+    search_words: "choice-charge-fines-on-closed-days-search",
+    permission: "administration",
+    sensitivity: Sensitivity::Money,
+    consumers: &[Channel::Desk, Channel::Sip2, Channel::PeriodicRun],
+};
+
+/// `circulation.closed_days.cumulative_restriction_periods`.
+const CUMULATIVE_RESTRICTION_PERIODS: ChoiceInfo = ChoiceInfo {
+    key: "circulation.closed_days.cumulative_restriction_periods",
+    domain: ChoiceDomain::Circulation,
+    column: "cumulative_restriction_periods",
+    value: ChoiceType::Boolean {
+        koha_default: false,
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["CumulativeRestrictionPeriods"],
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-closed-days",
+    question: "choice-cumulative-restriction-periods",
+    search_words: "choice-cumulative-restriction-periods-search",
+    permission: "administration",
+    sensitivity: Sensitivity::PatronBlock,
+    consumers: &[Channel::Desk, Channel::Sip2],
+};
+
+/// `circulation.closed_days.fines_calendar`.
+const FINES_CALENDAR: ChoiceInfo = ChoiceInfo {
+    key: "circulation.closed_days.fines_calendar",
+    domain: ChoiceDomain::Circulation,
+    column: "fines_calendar",
+    value: ChoiceType::Options {
+        values: &["noFinesWhenClosed", "ignoreCalendar"],
+        koha_default: "noFinesWhenClosed",
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["finesCalendar"],
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-closed-days",
+    question: "choice-fines-calendar",
+    search_words: "choice-fines-calendar-search",
+    permission: "administration",
+    sensitivity: Sensitivity::Money,
+    consumers: &[Channel::Desk, Channel::Sip2, Channel::PeriodicRun],
+};
+
+/// `circulation.closed_days.fines_include_grace_period`.
+const FINES_INCLUDE_GRACE_PERIOD: ChoiceInfo = ChoiceInfo {
+    key: "circulation.closed_days.fines_include_grace_period",
+    domain: ChoiceDomain::Circulation,
+    column: "fines_include_grace_period",
+    value: ChoiceType::Boolean { koha_default: true },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["FinesIncludeGracePeriod"],
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-closed-days",
+    question: "choice-fines-include-grace-period",
+    search_words: "choice-fines-include-grace-period-search",
+    permission: "administration",
+    sensitivity: Sensitivity::Money,
+    consumers: &[Channel::Desk, Channel::Sip2, Channel::PeriodicRun],
+};
+
+/// `circulation.closed_days.overdue_notice_calendar`.
+const OVERDUE_NOTICE_CALENDAR: ChoiceInfo = ChoiceInfo {
+    key: "circulation.closed_days.overdue_notice_calendar",
+    domain: ChoiceDomain::Circulation,
+    column: "overdue_notice_calendar",
+    value: ChoiceType::Boolean {
+        koha_default: false,
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["OverdueNoticeCalendar"],
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-closed-days",
+    question: "choice-overdue-notice-calendar",
+    search_words: "choice-overdue-notice-calendar-search",
+    permission: "administration",
+    sensitivity: Sensitivity::PatronBlock,
+    consumers: &[Channel::PeriodicRun],
+};
+
+/// `circulation.closed_days.suspensions_calendar`.
+const SUSPENSIONS_CALENDAR: ChoiceInfo = ChoiceInfo {
+    key: "circulation.closed_days.suspensions_calendar",
+    domain: ChoiceDomain::Circulation,
+    column: "suspensions_calendar",
+    value: ChoiceType::Options {
+        values: &["noSuspensionsWhenClosed", "ignoreCalendar"],
+        koha_default: "noSuspensionsWhenClosed",
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["SuspensionsCalendar"],
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-closed-days",
+    question: "choice-suspensions-calendar",
+    search_words: "choice-suspensions-calendar-search",
+    permission: "administration",
+    sensitivity: Sensitivity::PatronBlock,
+    consumers: &[Channel::Desk, Channel::Sip2],
+};
 
 /// `circulation.debt.checkout_debt_limit`.
 const CHECKOUT_DEBT_LIMIT: ChoiceInfo = ChoiceInfo {
@@ -209,9 +351,113 @@ const RETURN_BEFORE_EXPIRY: ChoiceInfo = ChoiceInfo {
     ],
 };
 
+/// `circulation.high_holds.decrease_loan_high_holds`.
+const DECREASE_LOAN_HIGH_HOLDS: ChoiceInfo = ChoiceInfo {
+    key: "circulation.high_holds.decrease_loan_high_holds",
+    domain: ChoiceDomain::Circulation,
+    column: "decrease_loan_high_holds",
+    value: ChoiceType::Boolean {
+        koha_default: false,
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["decreaseLoanHighHolds"],
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-holds-and-loan-period",
+    question: "choice-decrease-loan-high-holds",
+    search_words: "choice-decrease-loan-high-holds-search",
+    permission: "administration",
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Desk, Channel::Sip2],
+};
+
+/// `circulation.high_holds.decrease_loan_high_holds_control`.
+const DECREASE_LOAN_HIGH_HOLDS_CONTROL: ChoiceInfo = ChoiceInfo {
+    key: "circulation.high_holds.decrease_loan_high_holds_control",
+    domain: ChoiceDomain::Circulation,
+    column: "decrease_loan_high_holds_control",
+    value: ChoiceType::Options {
+        values: &["static", "dynamic"],
+        koha_default: "static",
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["decreaseLoanHighHoldsControl"],
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-holds-and-loan-period",
+    question: "choice-decrease-loan-high-holds-control",
+    search_words: "choice-decrease-loan-high-holds-control-search",
+    permission: "administration",
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Desk, Channel::Sip2],
+};
+
+/// `circulation.high_holds.decrease_loan_high_holds_duration`.
+const DECREASE_LOAN_HIGH_HOLDS_DURATION: ChoiceInfo = ChoiceInfo {
+    key: "circulation.high_holds.decrease_loan_high_holds_duration",
+    domain: ChoiceDomain::Circulation,
+    column: "decrease_loan_high_holds_duration",
+    value: ChoiceType::WholeNumber { koha_default: 0 },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["decreaseLoanHighHoldsDuration"],
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-holds-and-loan-period",
+    question: "choice-decrease-loan-high-holds-duration",
+    search_words: "choice-decrease-loan-high-holds-duration-search",
+    permission: "administration",
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Desk, Channel::Sip2],
+};
+
+/// `circulation.high_holds.decrease_loan_high_holds_ignore_statuses`.
+const DECREASE_LOAN_HIGH_HOLDS_IGNORE_STATUSES: ChoiceInfo = ChoiceInfo {
+    key: "circulation.high_holds.decrease_loan_high_holds_ignore_statuses",
+    domain: ChoiceDomain::Circulation,
+    column: "decrease_loan_high_holds_ignore_statuses",
+    value: ChoiceType::OptionSet {
+        values: &["damaged", "itemlost", "withdrawn", "notforloan"],
+        koha_default: &[],
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["decreaseLoanHighHoldsIgnoreStatuses"],
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-holds-and-loan-period",
+    question: "choice-decrease-loan-high-holds-ignore-statuses",
+    search_words: "choice-decrease-loan-high-holds-ignore-statuses-search",
+    permission: "administration",
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Desk, Channel::Sip2],
+};
+
+/// `circulation.high_holds.decrease_loan_high_holds_value`.
+const DECREASE_LOAN_HIGH_HOLDS_VALUE: ChoiceInfo = ChoiceInfo {
+    key: "circulation.high_holds.decrease_loan_high_holds_value",
+    domain: ChoiceDomain::Circulation,
+    column: "decrease_loan_high_holds_value",
+    value: ChoiceType::WholeNumber { koha_default: 0 },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["decreaseLoanHighHoldsValue"],
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-holds-and-loan-period",
+    question: "choice-decrease-loan-high-holds-value",
+    search_words: "choice-decrease-loan-high-holds-value-search",
+    permission: "administration",
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Desk, Channel::Sip2],
+};
+
 impl ChoiceKey {
     /// Every choice, sorted by key.
-    pub const ALL: [Self; 8] = [
+    pub const ALL: [Self; 19] = [
+        Self::ChargeFinesOnClosedDays,
+        Self::CumulativeRestrictionPeriods,
+        Self::FinesCalendar,
+        Self::FinesIncludeGracePeriod,
+        Self::OverdueNoticeCalendar,
+        Self::SuspensionsCalendar,
         Self::CheckoutDebtLimit,
         Self::HoldDebtLimit,
         Self::OverdueFineCap,
@@ -220,12 +466,23 @@ impl ChoiceKey {
         Self::AllowFineOverride,
         Self::OverduesBlockRenewing,
         Self::ReturnBeforeExpiry,
+        Self::DecreaseLoanHighHolds,
+        Self::DecreaseLoanHighHoldsControl,
+        Self::DecreaseLoanHighHoldsDuration,
+        Self::DecreaseLoanHighHoldsIgnoreStatuses,
+        Self::DecreaseLoanHighHoldsValue,
     ];
 
     /// What the registry declares about this choice.
     #[must_use]
     pub const fn info(self) -> &'static ChoiceInfo {
         match self {
+            Self::ChargeFinesOnClosedDays => &CHARGE_FINES_ON_CLOSED_DAYS,
+            Self::CumulativeRestrictionPeriods => &CUMULATIVE_RESTRICTION_PERIODS,
+            Self::FinesCalendar => &FINES_CALENDAR,
+            Self::FinesIncludeGracePeriod => &FINES_INCLUDE_GRACE_PERIOD,
+            Self::OverdueNoticeCalendar => &OVERDUE_NOTICE_CALENDAR,
+            Self::SuspensionsCalendar => &SUSPENSIONS_CALENDAR,
             Self::CheckoutDebtLimit => &CHECKOUT_DEBT_LIMIT,
             Self::HoldDebtLimit => &HOLD_DEBT_LIMIT,
             Self::OverdueFineCap => &OVERDUE_FINE_CAP,
@@ -234,6 +491,11 @@ impl ChoiceKey {
             Self::AllowFineOverride => &ALLOW_FINE_OVERRIDE,
             Self::OverduesBlockRenewing => &OVERDUES_BLOCK_RENEWING,
             Self::ReturnBeforeExpiry => &RETURN_BEFORE_EXPIRY,
+            Self::DecreaseLoanHighHolds => &DECREASE_LOAN_HIGH_HOLDS,
+            Self::DecreaseLoanHighHoldsControl => &DECREASE_LOAN_HIGH_HOLDS_CONTROL,
+            Self::DecreaseLoanHighHoldsDuration => &DECREASE_LOAN_HIGH_HOLDS_DURATION,
+            Self::DecreaseLoanHighHoldsIgnoreStatuses => &DECREASE_LOAN_HIGH_HOLDS_IGNORE_STATUSES,
+            Self::DecreaseLoanHighHoldsValue => &DECREASE_LOAN_HIGH_HOLDS_VALUE,
         }
     }
 
@@ -241,6 +503,18 @@ impl ChoiceKey {
     #[must_use]
     pub fn from_key(key: &str) -> Option<Self> {
         match key {
+            "circulation.closed_days.charge_fines_on_closed_days" => {
+                Some(Self::ChargeFinesOnClosedDays)
+            }
+            "circulation.closed_days.cumulative_restriction_periods" => {
+                Some(Self::CumulativeRestrictionPeriods)
+            }
+            "circulation.closed_days.fines_calendar" => Some(Self::FinesCalendar),
+            "circulation.closed_days.fines_include_grace_period" => {
+                Some(Self::FinesIncludeGracePeriod)
+            }
+            "circulation.closed_days.overdue_notice_calendar" => Some(Self::OverdueNoticeCalendar),
+            "circulation.closed_days.suspensions_calendar" => Some(Self::SuspensionsCalendar),
             "circulation.debt.checkout_debt_limit" => Some(Self::CheckoutDebtLimit),
             "circulation.debt.hold_debt_limit" => Some(Self::HoldDebtLimit),
             "circulation.debt.overdue_fine_cap" => Some(Self::OverdueFineCap),
@@ -249,6 +523,19 @@ impl ChoiceKey {
             "circulation.desk_blocks.allow_fine_override" => Some(Self::AllowFineOverride),
             "circulation.desk_blocks.overdues_block_renewing" => Some(Self::OverduesBlockRenewing),
             "circulation.due_date.return_before_expiry" => Some(Self::ReturnBeforeExpiry),
+            "circulation.high_holds.decrease_loan_high_holds" => Some(Self::DecreaseLoanHighHolds),
+            "circulation.high_holds.decrease_loan_high_holds_control" => {
+                Some(Self::DecreaseLoanHighHoldsControl)
+            }
+            "circulation.high_holds.decrease_loan_high_holds_duration" => {
+                Some(Self::DecreaseLoanHighHoldsDuration)
+            }
+            "circulation.high_holds.decrease_loan_high_holds_ignore_statuses" => {
+                Some(Self::DecreaseLoanHighHoldsIgnoreStatuses)
+            }
+            "circulation.high_holds.decrease_loan_high_holds_value" => {
+                Some(Self::DecreaseLoanHighHoldsValue)
+            }
             _ => None,
         }
     }

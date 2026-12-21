@@ -378,10 +378,16 @@ pub(crate) async fn draw_header(
 ) -> Response {
     let headers = request.headers().clone();
     let path = request.uri().path().to_owned();
-    let address = request
-        .uri()
-        .path_and_query()
-        .map_or_else(|| path.clone(), |address| address.as_str().to_owned());
+    // A change of branch goes back to the screen; the answer to the header's own form is
+    // not one, so it goes home.
+    let address = if path == "/equipe/busca" {
+        "/equipe".to_owned()
+    } else {
+        request
+            .uri()
+            .path_and_query()
+            .map_or_else(|| path.clone(), |address| address.as_str().to_owned())
+    };
     let response = next.run(request).await;
     let is_page = response
         .headers()
@@ -467,7 +473,6 @@ pub(crate) async fn search(
     Query(pairs): Query<Vec<(String, String)>>,
 ) -> Response {
     let escopo = last(&pairs, "escopo");
-    let query = last(&pairs, "q");
     let Some(session) = current_session(&state, &headers) else {
         return Redirect::to("/equipe/login").into_response();
     };
@@ -477,6 +482,13 @@ pub(crate) async fn search(
     if !(entry.allowed)(&state, &session) {
         return StatusCode::FORBIDDEN.into_response();
     }
+    dispatch(entry, pairs)
+}
+
+/// Sends the search to the screen of its scope: the destination of `GET /equipe/busca`,
+/// and of the header's form in a search scope.
+fn dispatch(entry: &ScopeEntry, pairs: Vec<(String, String)>) -> Response {
+    let query = last(&pairs, "q");
     let (target, parameter) = entry.target;
     // On the catalog the bar is row 1 of the advanced search and carries the rest of it
     // (docs/specs/catalog/advanced-search.md, items 12 and 17). The Repository scope is the
@@ -495,6 +507,87 @@ pub(crate) async fn search(
         return Redirect::to(target).into_response();
     }
     Redirect::to(&format!("{target}?{parameter}={}", query_value(query))).into_response()
+}
+
+/// The header's Check-in scope.
+const CHECKIN_SCOPE: &str = "devolucao";
+
+/// The header's Renewal scope.
+const RENEWAL_SCOPE: &str = "renovacao";
+
+/// `POST /equipe/busca`: the header's form (interface §22 item 2). In an operation scope
+/// the first reading executes, at the session's active branch, and the answer is the
+/// scope's desk with the result, so the page works without scripts; in a search scope it
+/// goes where `GET /equipe/busca` goes.
+pub(crate) async fn submit(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    axum::Form(pairs): axum::Form<Vec<(String, String)>>,
+) -> Response {
+    let Some(session) = current_session(&state, &headers) else {
+        return Redirect::to("/equipe/login").into_response();
+    };
+    if !crate::security::tokens_match(&session.csrf, &last(&pairs, "csrf")) {
+        return StatusCode::FORBIDDEN.into_response();
+    }
+    let pairs: Vec<(String, String)> = pairs.into_iter().filter(|(key, _)| key != "csrf").collect();
+    let escopo = last(&pairs, "escopo");
+    let Some(entry) = SCOPES.iter().find(|entry| entry.key == escopo) else {
+        return StatusCode::BAD_REQUEST.into_response();
+    };
+    let code = last(&pairs, "q");
+    let code = code.trim();
+    if !(entry.allowed)(&state, &session) {
+        if entry.operation && crate::bar_strip::wanted(&headers) {
+            return crate::bar_strip::not_allowed(&state, &session, code, entry.target.0).await;
+        }
+        return StatusCode::FORBIDDEN.into_response();
+    }
+    if !entry.operation {
+        return dispatch(entry, pairs);
+    }
+    if code.is_empty() {
+        return Redirect::to(entry.target.0).into_response();
+    }
+    operate(&state, &headers, entry, code).await
+}
+
+/// Runs the operation of `entry` on `code` where the desk would, and answers with the line
+/// of the header's result strip when the script asked for it, else with the desk.
+async fn operate(
+    state: &AppState,
+    headers: &HeaderMap,
+    entry: &ScopeEntry,
+    code: &str,
+) -> Response {
+    let (session, _, loans) = match crate::circulation::open(state, headers) {
+        Ok(opened) => opened,
+        Err(response) => return *response,
+    };
+    let in_place = crate::bar_strip::wanted(headers);
+    match entry.key {
+        CHECKIN_SCOPE => match crate::active_branch::active(state, &session).await {
+            Some(desk) if in_place => {
+                crate::bar_strip::checked_in(state, &session, loans, code, desk).await
+            }
+            Some(desk) => {
+                crate::circulation::check_in_code(state, &session, loans, code, desk).await
+            }
+            // No branch to return it at: the desk shows the code and asks (barcode-scan.md,
+            // item 15).
+            None => {
+                let desk = format!("{}?codigo={}", entry.target.0, query_value(code));
+                if in_place {
+                    crate::bar_strip::elsewhere(&desk)
+                } else {
+                    Redirect::to(&desk).into_response()
+                }
+            }
+        },
+        RENEWAL_SCOPE if in_place => crate::bar_strip::renewed(state, &session, loans, code).await,
+        RENEWAL_SCOPE => crate::renewal_desk::renew_code(state, &session, loans, code).await,
+        _ => StatusCode::BAD_REQUEST.into_response(),
+    }
 }
 
 /// The search's parameters for the catalog listing: in the Repository scope with a deposit

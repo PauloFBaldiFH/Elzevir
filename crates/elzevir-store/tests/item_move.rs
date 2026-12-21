@@ -159,6 +159,8 @@ fn library(dir: &tempfile::TempDir) -> Library {
     };
     let values = [
         ("reservesallowed", "5"),
+        // Items on the shelf may be held, as at the oracle's MAIN (holds.md, item 4.8).
+        ("onshelfholds", "1"),
         ("holds_per_record", "2"),
         ("maxissueqty", "5"),
     ]

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Budget-scoped fund comparison. Read costs only after checking the fund in the same snapshot.
 
-use elzevir_app::reports::catalog::{FundOrder, FundOrders};
+use elzevir_app::reports::catalog::{BlockSource, FundOrder, FundOrders};
 use elzevir_app::staff::StaffId;
 use elzevir_domain::acquisitions::amount::Amount;
 use elzevir_domain::acquisitions::budget::BudgetId;
@@ -21,16 +21,9 @@ struct VisibleFund {
     allocated: Amount,
 }
 
+/// Whether `operator` may open the fund comparison (lgpd.md, item 31).
 pub(super) fn allowed(db: &Connection, operator: StaffId) -> Result<bool> {
-    db.query_row(
-        "SELECT NOT EXISTS (SELECT 1 FROM disabled_staff WHERE staff_id=?1)
-         AND (SELECT count(*) FROM staff_permissions WHERE staff_id=?1
-            AND permission IN ('staff_interface','report_studio'))=2
-         AND EXISTS (SELECT 1 FROM staff_permissions WHERE staff_id=?1
-            AND permission IN ('budgets','funds','all_funds'))",
-        [operator.0],
-        |r| r.get(0),
-    )
+    super::permitted(db, operator, &BlockSource::FundOrders.projection())
 }
 
 fn visible(

@@ -19,6 +19,10 @@ bar-hint-checkin = Bipe ou digite o código de barras do exemplar…
 bar-hint-renewal = Bipe ou digite o código de barras para renovar…
 bar-hint-go-to = Digite o que quer fazer, como feriado ou multa…
 bar-advanced = Pesquisa avançada
+bar-strip = O que as leituras fizeram
+bar-strip-count = Nesta sequência: { $done } feitas, { $refused } recusadas.
+bar-strip-failed = { $code }: o servidor não respondeu; leia de novo.
+bar-strip-clear = Esc com o campo vazio limpa estas linhas.
 keys-title = Atalhos de teclado
 keys-focus-bar = Ir para a barra de busca
 keys-screen = Nesta tela
@@ -513,7 +517,6 @@ patron-branch = Unidade
 patron-expires = Inscrito até
 patron-enrolled = Inscrito em
 patron-expired = vencido
-patron-expired-alert = A inscrição deste leitor venceu.
 patron-enrolment-title = Inscrição e carteirinha
 patron-enrolment-renew = Renovar inscrição
 patron-enrolment-renewed = Inscrição renovada até { $date }.
@@ -727,6 +730,8 @@ rules-blank = vazio
 rules-blank-hint = Guarda um valor vazio de propósito, que esconde uma regra menos específica.
 rules-origin-here = este escopo
 rules-origin-none = sem regra
+rules-origin-none-on-shelf = sem regra: vale 0, “Se algum indisponível”, e só se reserva exemplar que já saiu
+rules-origin-none-opac-item = sem regra: o leitor pode escolher o exemplar, como em “Y”
 rules-origin-from = de { $branch } · { $category } · { $policy }
 rules-why = Por que vale esta regra?
 rules-priority-branch = A regra de uma unidade específica tem prioridade sobre a que vale para todas as unidades.
@@ -838,8 +843,44 @@ choice-overdues-block-renewing-search = atraso, atrasado, renovação, renovar, 
 choice-overdues-block-renewing-allow = Nenhuma: empréstimos em atraso não impedem a renovação
 choice-overdues-block-renewing-block = Todas, enquanto algum empréstimo do leitor estiver em atraso
 choice-overdues-block-renewing-blockitem = Só a renovação do próprio empréstimo em atraso
+choice-group-closed-days = Dias fechados
+choice-fines-calendar = Os dias em que a biblioteca está fechada contam na multa por atraso?
+choice-fines-calendar-search = fechado, feriado, calendário, multa, atraso, dias, finesCalendar
+choice-fines-calendar-noFinesWhenClosed = Não: a multa conta só os dias em que a biblioteca abre
+choice-fines-calendar-ignoreCalendar = Sim: a multa conta todos os dias, abertos ou fechados
+choice-fines-include-grace-period = Quando o empréstimo passa da carência, a multa conta também os dias da carência?
+choice-fines-include-grace-period-search = carência, multa, atraso, dias, FinesIncludeGracePeriod
+choice-charge-fines-on-closed-days = A cobrança diária de multas cobra nos dias em que a biblioteca está fechada? A devolução atrasada sempre cobra a sua multa.
+choice-charge-fines-on-closed-days-search = fechado, feriado, multa, diária, cobrança, ChargeFinesOnClosedDays
+choice-suspensions-calendar = Os dias em que a biblioteca está fechada contam nos dias de uma suspensão por atraso?
+choice-suspensions-calendar-search = fechado, feriado, calendário, suspensão, atraso, dias, SuspensionsCalendar
+choice-suspensions-calendar-noSuspensionsWhenClosed = Não: a suspensão termina depois do seu número de dias abertos
+choice-suspensions-calendar-ignoreCalendar = Sim: a suspensão termina depois do seu número de dias, abertos ou fechados
+choice-cumulative-restriction-periods = Quando um leitor já suspenso devolve outro empréstimo atrasado, a nova suspensão começa quando a atual termina?
+choice-cumulative-restriction-periods-search = suspensão, atraso, acumular, somar, período, CumulativeRestrictionPeriods
+choice-overdue-notice-calendar = Os avisos de atraso pulam os dias em que a biblioteca está fechada, tanto para sair quanto para contar os dias de atraso?
+choice-overdue-notice-calendar-search = fechado, feriado, calendário, aviso, atraso, dias, OverdueNoticeCalendar
+choice-group-holds-and-loan-period = Reservas e prazo do empréstimo
+choice-decrease-loan-high-holds = Quando muitos leitores esperam um título, o novo empréstimo dele deve ser mais curto?
+choice-decrease-loan-high-holds-search = reservas, espera, procura, mais curto, prazo, devolução, decreaseLoanHighHolds
+choice-decrease-loan-high-holds-control = Como as reservas em espera são comparadas com o número abaixo?
+choice-decrease-loan-high-holds-control-search = reservas, espera, contagem, exemplares, limite, decreaseLoanHighHoldsControl
+choice-decrease-loan-high-holds-control-static = Mais curto quando as reservas do título passam do número
+choice-decrease-loan-high-holds-control-dynamic = Mais curto quando as reservas passam dos exemplares reserváveis do título mais o número
+choice-decrease-loan-high-holds-value = Quantas reservas em espera são aceitas antes de o empréstimo ficar mais curto?
+choice-decrease-loan-high-holds-value-search = reservas, espera, número, limite, decreaseLoanHighHoldsValue
+choice-decrease-loan-high-holds-duration = Quantos dias dura o empréstimo mais curto, onde nenhuma regra de circulação o define?
+choice-decrease-loan-high-holds-duration-search = dias, mais curto, prazo, devolução, decreaseLoanHighHoldsDuration, decreaseloanholds
+choice-decrease-loan-high-holds-ignore-statuses = Quais exemplares ficam fora da contagem de exemplares reserváveis?
+choice-decrease-loan-high-holds-ignore-statuses-search = danificado, perdido, retirado, não circula, exemplares, contagem, decreaseLoanHighHoldsIgnoreStatuses
+choice-decrease-loan-high-holds-ignore-statuses-damaged = Danificado
+choice-decrease-loan-high-holds-ignore-statuses-itemlost = Perdido
+choice-decrease-loan-high-holds-ignore-statuses-withdrawn = Retirado
+choice-decrease-loan-high-holds-ignore-statuses-notforloan = Não circula
 choice-no-limit = Sem limite
 choice-limit-of = Limite de
+choice-number = Número
+choice-none = Nenhum
 choice-reason = Justificativa da mudança
 choice-reason-hint = Obrigatória: esta escolha mexe com dinheiro ou impede leitores. A justificativa fica no Histórico.
 choice-reason-said = Justificativa: { $reason }
@@ -897,6 +938,7 @@ choices-reset-done = Escolha de volta ao padrão: o elzevir.toml ou o padrão do
 choices-error-stale = Alguém salvou as escolhas depois que você abriu esta página. A página mostra agora o que está salvo; escolha de novo se precisar.
 choices-error-value = Esse valor não serve para a escolha "{ $choice }". Escolha sim ou não e salve de novo.
 choices-error-amount = "{ $choice }": digite um valor de zero ou mais, com no máximo duas casas decimais, como 5,00. Um limite de 0,00 para em qualquer dívida; para nenhum, escolha "Sem limite".
+choices-error-number = "{ $choice }": digite um número inteiro de zero ou mais, como 3.
 choices-error-reason = "{ $choice }" mexe com dinheiro ou impede leitores: diga o motivo em "Justificativa da mudança" (até 500 caracteres) e salve de novo.
 choices-exception-reasons-link = Motivos de exceção no balcão
 exception-reasons-title = Motivos de exceção no balcão
@@ -916,6 +958,31 @@ exception-reasons-retired = Motivo "{ $name }" aposentado: o balcão não o ofer
 exception-reasons-error-name = Um motivo precisa de um nome de 1 a { $max } caracteres. Digite o nome e salve de novo.
 exception-reasons-error-taken = "{ $name }" já é um motivo oferecido no balcão (os nomes não distinguem maiúsculas). Escolha outro nome ou mantenha aquele motivo.
 exception-reasons-error-unknown = O motivo "{ $name }" não é mais oferecido: alguém o aposentou ou renomeou depois que esta página abriu. A lista agora mostra os motivos em vigor.
+block-matrix-link = Matriz de impedimentos
+block-matrix-title = Matriz de impedimentos do balcão
+block-matrix-back = Voltar às escolhas de política
+block-matrix-intro = Para cada situação que o balcão encontra, a biblioteca escolhe uma resposta. Impede: recusa, sem saída no balcão. Exige exceção: só uma conta com a permissão de exceção no balcão passa por cima, dando um motivo. Pede confirmação: qualquer pessoa do balcão passa por cima com mais um clique. Só avisa: a operação segue com um alerta. O OPAC, a API e o autoatendimento nunca abrem exceção.
+block-matrix-who = Quem pode abrir exceção: as contas cujo perfil tem a permissão de exceção no balcão, em Perfis da equipe.
+block-matrix-caption = { $count ->
+    [one] 1 situação nesta matriz
+   *[other] { $count } situações nesta matriz
+}
+block-matrix-situation = Situação
+block-matrix-answer = Resposta em vigor
+block-matrix-offered = Respostas que a biblioteca pode escolher
+block-matrix-source = De onde vem
+block-matrix-change = Mudar
+block-matrix-change-label = Mudar a resposta de: { $situation }
+block-matrix-debt-over = O leitor deve mais que o teto de dívida para empréstimo
+block-matrix-debt-under = O leitor deve algo, dentro do teto de dívida para empréstimo
+block-matrix-overdue-renewal = Renovar quando o leitor tem empréstimos atrasados
+block-matrix-answer-blocks = Impede
+block-matrix-answer-needs-exception = Exige exceção
+block-matrix-answer-asks-to-confirm = Pede confirmação
+block-matrix-answer-only-warns = Só avisa
+block-matrix-answer-allows = Permite
+block-matrix-reach-block = em toda renovação do leitor
+block-matrix-reach-blockitem = só no empréstimo atrasado
 notices-error-levels = Cada nível de aviso aparece uma vez só, depois de pelo menos um dia e depois do nível anterior.
 notices-title = Avisos
 notices-intro = Os avisos de atraso saem uma vez por dia, no dia em que o empréstimo tem exatamente os dias de atraso do nível. Uma unidade sem regra própria usa as regras de qualquer unidade.
@@ -1018,7 +1085,7 @@ pull-counts = { $patrons ->
 pull-hold-line = primeira reserva feita em { $date }, retirada em { $pickup }
 pull-only-item = somente o exemplar { $barcode }
 waiting-title = Reservas aguardando retirada
-waiting-intro = Reservas separadas na estante da biblioteca de retirada. Para cancelar uma, com ou sem motivo, abra a ficha do leitor.
+waiting-intro = Reservas separadas na estante da biblioteca de retirada. Marque reservas para avisar os leitores de novo, mudar o último dia ou cancelá-las, com ou sem motivo.
 waiting-branch = Retirada em
 waiting-every-branch = Todas as bibliotecas
 waiting-show = Mostrar
@@ -1030,7 +1097,7 @@ waiting-due-today-hint = A reserva termina depois de hoje: avise estes leitores 
 waiting-waiting = Aguardando ({ $count })
 waiting-waiting-hint = Ainda dentro do prazo de retirada.
 waiting-past = Prazo de retirada vencido, a recolher ({ $count })
-waiting-past-hint = O último dia já passou. Tire o exemplar da estante de reservas e cancele a reserva na ficha do leitor; quando as reservas aguardando expiram, a rotina de cada hora a cancela.
+waiting-past-hint = O último dia já passou. Tire o exemplar da estante de reservas e cancele a reserva aqui; quando as reservas aguardando expiram, a rotina de cada hora a cancela.
 waiting-last-day = Último dia
 waiting-patron = Leitor
 waiting-hold-title = Título
@@ -1042,6 +1109,41 @@ waiting-pages = Páginas da lista
 waiting-previous = Página anterior
 waiting-next = Próxima página
 waiting-to-pull = Reservas a separar
+# Ações nas reservas marcadas na lista (docs/specs/circulation/holds.md, itens 32 a 35).
+waiting-ticked = Com as reservas marcadas
+waiting-tick = Marcar
+waiting-tick-row = Marcar a reserva de “{ $title }”
+waiting-notify = Avisar de novo
+waiting-new-last-day = Novo último dia
+waiting-change-last-day = Mudar o último dia
+waiting-reason = Motivo
+waiting-no-reason = Sem motivo
+waiting-cancel = Cancelar as reservas
+waiting-notified = { $count ->
+    [one] Aviso enviado de novo: 1 reserva. O aviso segue a preferência do próprio leitor.
+   *[other] Aviso enviado de novo: { $count } reservas. Cada aviso segue a preferência do próprio leitor.
+  }
+waiting-last-day-changed = { $count ->
+    [one] Último dia mudado para { $date } em 1 reserva.
+   *[other] Último dia mudado para { $date } em { $count } reservas.
+  }
+waiting-cancelled = { $count ->
+    [one] Cancelada: 1 reserva. Retire o exemplar da estante de reservas.
+   *[other] Canceladas: { $count } reservas. Retire os exemplares da estante de reservas.
+  }
+waiting-refused-not-waiting = { $count ->
+    [one] 1 reserva marcada já não aguarda: foi retirada, cancelada ou voltou à fila depois que a lista foi lida. Origem: a reserva. Próximo passo: nada a fazer; a lista abaixo foi lida de novo.
+   *[other] { $count } reservas marcadas já não aguardam: foram retiradas, canceladas ou voltaram à fila depois que a lista foi lida. Origem: as reservas. Próximo passo: nada a fazer; a lista abaixo foi lida de novo.
+  }
+waiting-refused-no-notice = { $count ->
+    [one] 1 leitor não recebe o aviso de “reserva aguardando”, então nenhum foi enviado. Origem: as preferências de aviso do leitor. Próximo passo: ligar para o leitor, ou mudar a preferência no registro.
+   *[other] { $count } leitores não recebem o aviso de “reserva aguardando”, então nenhum foi enviado. Origem: as preferências de aviso de cada leitor. Próximo passo: ligar para eles, ou mudar a preferência nos registros.
+  }
+waiting-refused-day-passed = O último dia { $date } é antes de hoje, então nenhuma reserva mudou. Próximo passo: escolher hoje ou um dia depois.
+waiting-error-no-day = Escolha o novo último dia antes de mudá-lo.
+waiting-error-no-action = Escolha o que fazer com as reservas marcadas.
+waiting-error-none-ticked = Marque ao menos uma reserva antes.
+waiting-error-too-many = No máximo { $most } reservas de uma vez. Próximo passo: agir uma página por vez.
 print-notices-title = Avisos impressos
 print-notices-empty = Nenhum aviso impresso esperando.
 print-notices-hint = Imprima esta página pelo navegador (um aviso por página) e depois marque os avisos como enviados. Só os avisos mostrados aqui são marcados.
@@ -1874,6 +1976,7 @@ checkout-lend = Emprestar
 checkout-on-site = No local, devolve hoje
 loan-on-site = No local: devolve hoje, sem renovação
 checkout-confirm = Confirmar e emprestar
+checkout-keep-loan-period = Manter o prazo
 desk-exception-title = Abrir exceção no balcão
 desk-exception-reason = Motivo
 desk-exception-pick = Escolha um motivo
@@ -1890,6 +1993,20 @@ checkout-done = Emprestado até { $date }: { $barcode }.
 checkout-alert-lost = O exemplar estava perdido; agora foi encontrado.
 checkout-alert-debt = O leitor deve { $amount }. A biblioteca escolheu só avisar abaixo do teto de dívida para empréstimo (Administração > Escolhas de política).
 checkout-alert-returned = Outro leitor tinha este exemplar; ele foi devolvido antes.
+checkout-alert-shortened = Prazo reduzido para { $days ->
+    [one] 1 dia
+   *[other] { $days } dias
+  }, até { $date }: { $holds ->
+    [one] 1 outro leitor espera
+   *[other] { $holds } outros leitores esperam
+  } este título.
+checkout-alert-not-shortened = Prazo mantido, como pedido: { $holds ->
+    [one] 1 outro leitor espera
+   *[other] { $holds } outros leitores esperam
+  } este título, que seria emprestado por { $days ->
+    [one] 1 dia
+   *[other] { $days } dias
+  }.
 checkout-impossible-suspended = O leitor está suspenso até { $date }.
 checkout-impossible-suspended-lifted = O leitor está suspenso até a equipe retirar a suspensão.
 checkout-impossible-expired = A inscrição do leitor venceu em { $date }.
@@ -1918,6 +2035,14 @@ checkout-confirm-lost = O exemplar está perdido.
 checkout-confirm-held-waiting = O exemplar aguarda a retirada de uma reserva de outro leitor.
 checkout-confirm-held-in-transit = O exemplar está em trânsito para uma reserva de outro leitor.
 checkout-confirm-held = O exemplar atende a uma reserva de outro leitor.
+# Muitos leitores esperam o título: o empréstimo fica mais curto (docs/specs/circulation/high-holds.md).
+checkout-confirm-high-holds = { $holds ->
+    [one] 1 outro leitor espera
+   *[other] { $holds } outros leitores esperam
+  } este título: o prazo é reduzido para { $days ->
+    [one] 1 dia
+   *[other] { $days } dias
+  }, até { $date }.
 # De onde vem o valor de um empréstimo ou renovação recusados, e o que resolve
 # (docs/specs/circulation/checkout.md, itens 24 a 29).
 loan-source-rule = Origem: a regra de circulação “{ $rule }”, { $value }, definida para { $branch } · { $category } · { $policy }.
@@ -1953,6 +2078,7 @@ loan-next-ask-exception-or-pay = Próximo passo: receber um pagamento antes, ou 
 loan-next-confirm = Próximo passo: confirmar para emprestar mesmo assim.
 loan-next-confirm-or-status = Próximo passo: confirmar para emprestar mesmo assim, ou mudar a situação do exemplar no catálogo.
 loan-next-confirm-found = Próximo passo: confirmar para emprestar; o empréstimo o marca como encontrado.
+loan-next-confirm-shortened = Próximo passo: confirmar para emprestar pelo prazo reduzido, ou marcar “Manter o prazo” antes de confirmar.
 loan-next-confirm-or-leave = Próximo passo: confirmar para emprestar mesmo assim, ou deixá-lo para a reserva.
 loan-next-return-today = Próximo passo: devolvê-lo até o fim do dia.
 loan-next-return-and-lend = Próximo passo: devolver o exemplar e emprestá-lo de novo, se nenhuma reserva o espera.
@@ -1960,6 +2086,21 @@ loan-next-return-overdue-or-exception = Próximo passo: devolver antes os empré
 loan-next-return-overdue-or-ask = Próximo passo: devolver antes os empréstimos atrasados, ou pedir a quem tem a permissão Exceções no balcão que renove.
 loan-next-return-for-hold = Próximo passo: devolver o exemplar para que ele atenda à reserva.
 loan-next-renew-from = Próximo passo: renovar a partir de { $date }.
+patron-situation-title = Situação
+patron-situation-clear = Em dia: nada impede emprestar, renovar ou reservar.
+patron-situation-why = Por quê?
+patron-situation-stops-checkout = Impede emprestar
+patron-situation-exception-checkout = Empréstimo só com exceção de balcão
+patron-situation-confirm-checkout = Empréstimo pede confirmação
+patron-situation-warns-checkout = Empréstimo segue com aviso
+patron-situation-stops-renewal = Impede renovar
+patron-situation-stops-hold = Impede reservar
+patron-situation-pay = Receber
+situation-debt-warning = O leitor deve { $amount }, abaixo do teto.
+situation-hold-debt = O leitor deve { $amount }; o teto para reservas feitas no balcão é { $limit }.
+situation-hold-limit = O leitor já tem todas as reservas permitidas: { $limit }.
+situation-source-hold-settings = Origem: as configurações de reserva da biblioteca ({ $setting }).
+situation-next-cancel-hold = Próximo passo: cancelar uma reserva ou esperar que uma seja atendida.
 patron-suspended = Suspenso até { $date }.
 patron-suspended-lifted = Suspenso até a equipe retirar a suspensão.
 patron-restricted-overdues = Suspenso por atraso até a equipe retirar a suspensão.
@@ -2155,6 +2296,8 @@ trail-patrons-reveal-cpf = CPF mostrado
 trail-patrons-anonymize = Anonimizado
 trail-patrons-export = Dados exportados
 trail-patrons-set-password = Senha alterada
+trail-patrons-change-own-password = Senha alterada pelo leitor
+trail-patrons-forget-own-history = Histórico de leitura esquecido pelo leitor
 trail-patrons-set-reading-history = Histórico de leitura { $state ->
     [on] guardado
    *[off] não guardado
@@ -2326,6 +2469,8 @@ trail-patrons-set-category-guarantee = Regras de fiadores alteradas
 trail-circ-set-due-notices = Avisos de vencimento alterados
 trail-catalog-settings-profile = Perfil de número de chamada alterado
 trail-catalog-settings-save = Configurações do catálogo salvas
+trail-author-table-publish = Seção da tabela de autores publicada
+trail-author-table-rollback = Seção da tabela de autores voltou a uma versão anterior
 trail-circulation-settings-save = Escolha salva: { $choices }
 trail-circulation-settings-reset = Escolha de volta ao padrão: { $choices }
 trail-circulation-settings-migrate-koha = Escolhas trazidas do Koha: { $choices }
@@ -2421,6 +2566,11 @@ hold-error-too-many = O leitor já tem o máximo de reservas que as regras permi
 hold-error-not-reservable = Este exemplar não pode ser reservado.
 hold-error-other-branch = Só leitores da unidade do exemplar podem reservá-lo.
 hold-error-transfer-limit = O exemplar não pode ir para essa biblioteca de retirada.
+hold-error-out-of-circulation = Este exemplar está extraviado, baixado ou fora de empréstimo e não pode ser reservado. Escolha outro exemplar ou qualquer exemplar do registro.
+hold-error-on-shelf = Este exemplar está na estante, e a regra “Reserva de exemplar na estante” aqui é “Se algum indisponível” (0, também o valor quando não há regra): só se reserva exemplar emprestado ou separado. Empreste o exemplar agora ou mude a regra em Administração, Regras de circulação.
+hold-error-other-on-shelf = Um exemplar deste registro está na estante, e a regra “Reserva de exemplar na estante” aqui é “Se todos indisponíveis” (2): a reserva espera todos os exemplares saírem. Empreste o exemplar da estante agora ou mude a regra em Administração, Regras de circulação.
+hold-error-item-choice-not-allowed = A regra “Reserva de exemplar específico pelo OPAC” aqui é “N”: o leitor só reserva o próximo exemplar disponível. Reserve o registro ou mude a regra em Administração, Regras de circulação.
+hold-error-item-choice-required = A regra “Reserva de exemplar específico pelo OPAC” aqui é “F”: o leitor precisa escolher o exemplar. Reserve um exemplar ou mude a regra em Administração, Regras de circulação.
 hold-error-set-aside = O exemplar já está separado para o leitor; agora só o balcão pode cancelar.
 item-status-on-loan = Emprestado, devolução em { $date }
 item-status-in-transit = Em trânsito
@@ -2686,6 +2836,88 @@ opac-password-mismatch = As duas senhas não são iguais.
 opac-password-gone = Este link não funciona mais. Peça um novo.
 opac-password-ask-again = Pedir um novo link
 opac-password-done = Sua senha foi trocada. Você já pode entrar com ela.
+opac-password-change = Trocar a senha
+opac-password-current = Senha atual
+opac-password-wrong-current = A senha atual não está certa.
+opac-password-changed = Sua senha foi trocada. Os outros lugares em que você estava conectado saíram da conta.
+opac-privacy = Privacidade
+opac-privacy-intro = O que a biblioteca guarda sobre você, por quanto tempo e quantas vezes a equipe da biblioteca abriu o seu cadastro. Você também pode baixar uma cópia de tudo.
+opac-privacy-kept-title = O que guardamos
+opac-privacy-kept-patron = Seu cadastro: nome, número do cartão, CPF, contato e endereço
+opac-privacy-kept-additional-fields = Dados adicionais do seu cadastro
+opac-privacy-kept-former-cards = Números de cartão que você usou antes
+opac-privacy-kept-loans = Empréstimos em aberto
+opac-privacy-kept-returned-loans = Empréstimos devolvidos ligados a você
+opac-privacy-kept-holds = Reservas em aberto
+opac-privacy-kept-ended-holds = Reservas encerradas ligadas a você
+opac-privacy-kept-account-lines = Débitos e pagamentos
+opac-privacy-kept-account-offsets = Pagamentos aplicados a débitos
+opac-privacy-kept-restrictions = Suspensões e bloqueios
+opac-privacy-kept-notices = Avisos enviados a você
+opac-privacy-kept-notice-items = Exemplares citados nos seus avisos
+opac-privacy-kept-notice-suggestions = Decisões sobre sugestões de compra nos seus avisos
+opac-privacy-kept-notice-serial-issues = Fascículos novos citados nos seus alertas
+opac-privacy-kept-message-preferences = Suas escolhas de mensagens
+opac-privacy-kept-telegram-links = Conversas do Telegram ligadas a você
+opac-privacy-kept-suggestions = Suas sugestões de compra
+opac-privacy-kept-lists = Listas que você mantém ou que foram compartilhadas com você
+opac-privacy-kept-serial-alerts = Alertas de fascículos novos que você pediu
+opac-privacy-kept-routing-lists = Listas de circulação que citam você
+opac-privacy-kept-card-batches = Lotes de carteirinhas que citam você
+opac-privacy-kept-guarantors = Seus fiadores
+opac-privacy-kept-guarantees = Leitores de quem você é fiador
+opac-privacy-kept-detail-request = Seu pedido de mudança de dados, aguardando
+opac-privacy-kept-password-recovery = Um link para escolher a senha, aguardando
+opac-privacy-kept-origins = Sistemas de onde veio o seu cadastro
+opac-privacy-kept-record-access = Vezes em que a equipe da biblioteca abriu o seu cadastro
+opac-privacy-kept-other = Outros registros ({ $key })
+opac-privacy-periods-title = Por quanto tempo
+opac-privacy-history-kept-days = Você mantém um histórico de leitura: os exemplares que você devolve e as suas reservas encerradas ficam ligados a você por { $days ->
+    [one] 1 dia
+   *[other] { $days } dias
+}; depois a biblioteca os guarda sem o seu nome.
+opac-privacy-history-kept = Você mantém um histórico de leitura: os exemplares que você devolve e as suas reservas encerradas ficam ligados a você até você deixar de mantê-lo.
+opac-privacy-history-not-kept = Você não mantém histórico de leitura: quando você devolve um exemplar ou uma reserva sua se encerra, a biblioteca guarda o registro sem o seu nome.
+opac-privacy-history-choose = Escolher se mantém um histórico de leitura
+opac-privacy-expired-days = Se a sua inscrição vencer, o seu cadastro é anonimizado { $days ->
+    [one] 1 dia
+   *[other] { $days } dias
+} depois do vencimento, a menos que ainda haja um empréstimo, uma reserva ou um débito em aberto.
+opac-privacy-expired-kept = O seu cadastro continua depois que a inscrição vence, até a biblioteca anonimizá-lo.
+opac-privacy-suggestions-days = Uma sugestão de compra que não aguarda mais decisão é apagada { $days ->
+    [one] 1 dia
+   *[other] { $days } dias
+} depois da última mudança.
+opac-privacy-suggestions-kept = As suas sugestões de compra ficam até a biblioteca apagá-las.
+opac-privacy-account = Os seus débitos e pagamentos ficam como registro financeiro da biblioteca, também depois que o cadastro é anonimizado.
+opac-privacy-openings-title = Quem abriu o seu cadastro
+opac-privacy-openings-intro = Quantas vezes por mês a equipe da biblioteca abriu o seu cadastro, viu o seu CPF completo ou copiou os seus dados. Os nomes da equipe não aparecem.
+opac-privacy-openings-none = A equipe da biblioteca não abriu o seu cadastro.
+opac-privacy-month = Mês
+opac-privacy-opened = Cadastro aberto
+opac-privacy-id-number-shown = CPF mostrado
+opac-privacy-copied = Dados copiados
+opac-privacy-download-title = Baixar meus dados
+opac-privacy-download-hint = Um arquivo com tudo o que a biblioteca guarda sobre você, o mesmo arquivo que a biblioteca lhe entregaria. Digite a senha de novo, porque outra pessoa pode usar este computador.
+opac-privacy-password = Senha
+opac-privacy-download = Baixar meus dados
+opac-privacy-wrong-password = A senha não está certa.
+opac-privacy-forget-title = Esquecer meu histórico
+opac-privacy-forget-hint = Tire o seu nome dos exemplares que você devolveu e das suas reservas encerradas. A biblioteca os guarda sem o seu nome, para as estatísticas, e nem você nem a equipe os verão de novo como seus.
+opac-privacy-forget-which = O que esquecer
+opac-privacy-forget-loans = Empréstimos devolvidos
+opac-privacy-forget-holds = Reservas encerradas
+opac-privacy-forget-all = Os dois
+opac-privacy-forget-confirm = Entendo que isso não pode ser desfeito
+opac-privacy-forget = Esquecer
+opac-privacy-forget-unconfirmed = Marque a caixa que diz que você entende que isso não pode ser desfeito.
+opac-privacy-forgotten = { $loans ->
+    [one] 1 empréstimo devolvido
+   *[other] { $loans } empréstimos devolvidos
+} e { $holds ->
+    [one] 1 reserva encerrada
+   *[other] { $holds } reservas encerradas
+} não levam mais o seu nome.
 opac-registration-open = Criar uma conta
 opac-registration-title = Criar uma conta
 opac-registration-hint = Preencha seus dados e escolha uma senha. A biblioteca confirma o cadastro na sua próxima visita.
@@ -2716,6 +2948,10 @@ opac-account-expires = Inscrição válida até
 opac-hold-place = Reservar
 opac-save-record = Salvar registro
 opac-hold-hint = O primeiro exemplar que ficar livre é separado para você na biblioteca escolhida; avisamos quando estiver à sua espera.
+opac-hold-choose-hint = A biblioteca pede que você escolha o exemplar. Ele é separado para você na biblioteca escolhida quando ficar livre; avisamos quando estiver à sua espera.
+opac-hold-which = Qual exemplar
+opac-hold-next-available = O próximo exemplar disponível
+opac-hold-item-due = devolução em { $date }
 opac-hold-confirm = Confirmar reserva
 opac-hold-back = Voltar ao registro
 opac-hold-waiting = À sua espera até { $date }
@@ -2734,6 +2970,9 @@ opac-hold-debt = Você deve mais que o limite para reservar; pague no balcão da
 opac-hold-already = Você já tem uma reserva deste registro.
 opac-hold-too-many = Você já tem o máximo de reservas permitido.
 opac-hold-not-allowed = As regras da biblioteca não permitem reservar este registro.
+opac-hold-on-shelf = Há um exemplar na estante da biblioteca, por isso as regras da biblioteca não aceitam reserva agora: pegue-o emprestado no balcão.
+opac-hold-item-not-allowed = As regras da biblioteca aceitam reserva deste registro só para o próximo exemplar disponível; escolha essa opção.
+opac-hold-item-required = As regras da biblioteca pedem que você escolha o exemplar; escolha um da lista.
 opac-history-title = Histórico de leitura
 opac-history-kept = A biblioteca guarda o registro dos exemplares que você devolve, como você autorizou.
 opac-history-not-kept = A biblioteca não guarda o registro dos exemplares que você devolve.
@@ -2759,6 +2998,31 @@ opac-history-order-author = Autor
 opac-history-dates = Emprestado em { $issued }, devolvido em { $returned }
 opac-history-untitled = Título que não está mais no catálogo
 opac-history-pages = Páginas do histórico de leitura
+opac-history-found = { $count ->
+    [one] 1 empréstimo devolvido encontrado
+   *[other] { $count } empréstimos devolvidos encontrados
+}
+opac-history-none-found = Nenhum empréstimo devolvido tem estas palavras.
+opac-history-search = Buscar título ou autor
+opac-history-search-go = Buscar
+opac-history-download = Baixar meu histórico de leitura
+opac-history-column-title = Título
+opac-history-column-author = Autor
+opac-history-column-issued = Emprestado em
+opac-history-column-returned = Devolvido em
+opac-ended-holds-title = Reservas encerradas
+opac-ended-holds-open = Ver minhas reservas encerradas
+opac-ended-holds-kept = As reservas que você retirou ou que foram canceladas, guardadas com o seu nome porque você mantém um histórico de leitura.
+opac-ended-holds-none = Nenhuma reserva encerrada está guardada com o seu nome.
+opac-ended-holds-count = { $count ->
+    [one] 1 reserva encerrada
+   *[other] { $count } reservas encerradas
+}
+opac-ended-holds-line = Feita em { $placed } para { $branch }, encerrada em { $ended } · { $end }
+opac-ended-holds-picked-up = Retirada
+opac-ended-holds-cancelled = Cancelada
+opac-ended-holds-cancelled-for = Cancelada: { $reason }
+opac-ended-holds-pages = Páginas das reservas encerradas
 opac-renewals-left = { $count ->
     [0] Nenhuma renovação restante
     [one] Uma renovação restante
@@ -3660,6 +3924,9 @@ studio-template-holdings-summary = Resumo do acervo por obra
 studio-template-holdings-summary-hint = Conte obras, instâncias, exemplares e exemplares baixados. Veja a média e o máximo de exemplares por obra, incluindo obras sem exemplares.
 studio-template-holdings = Acervo por obra
 studio-holdings-grain = Uma linha por obra, mesmo quando as contagens são zero. Os filtros selecionam obras inteiras. Os totais incluem todas as instâncias e todos os exemplares, inclusive os baixados.
+studio-template-hub-holdings = Acervo por Hub
+studio-hub-holdings-grain = Uma linha por Hub, inclusive os que não têm obras. Cada obra e cada instância contam uma vez. O total de exemplares inclui os baixados.
+studio-work-count = Número de obras
 studio-template-instance-holdings = Acervo por instância
 studio-instance-holdings-grain = Uma linha por instância, mesmo sem exemplares. Os totais incluem os exemplares baixados. Os filtros de identificador consideram apenas a própria instância.
 studio-instance-count = Número de instâncias
@@ -3715,6 +3982,11 @@ studio-category = Categoria
 studio-all-categories = Todas as categorias
 studio-no-category = Sem categoria
 studio-set-category = Salvar categoria
+studio-library-saving = Salvando a alteração…
+studio-library-categorized = Categoria atualizada.
+studio-library-added = Relatório adicionado aos favoritos.
+studio-library-removed = Relatório retirado dos favoritos.
+studio-library-skipped = Uma alteração adicional não foi enviada. Confira a lista antes de tentar novamente.
 studio-library-error = Não foi possível atualizar o relatório. Tente novamente.
 studio-received = Compartilhados comigo
 studio-sharing = Compartilhar esta revisão
@@ -3761,6 +4033,10 @@ studio-page-size = Relatórios por página
 studio-outdated = Este resultado é de uma execução anterior. Execute o relatório novamente para aplicar as alterações.
 studio-restart = Para continuar daqui, restaure as opções anteriores. Para recomeçar com os novos filtros, escolha Percorrer acervo completo.
 studio-next = Próxima página
+studio-matches = { $total ->
+    [one] 1 relatório encontrado
+   *[other] { $total } relatórios encontrados
+}. Página { $page } de { $pages }.
 studio-no-match = Nenhum relatório salvo corresponde à busca.
 studio-withdrawal-chart = Exemplares correspondentes por situação de baixa
 studio-retained-items = Não baixados
@@ -4791,6 +5067,8 @@ call-fill = Gerar para células vazias
 call-choose = Escolha uma classificação e gere novamente
 call-empty = Selecione uma linha ou adicione um exemplar. O lote só inclui células vazias.
 call-changed = A grade mudou. Gere outra prévia.
+call-preview-stale = A tabela de autores ou o perfil de número de chamada mudou depois desta prévia. Nada foi aplicado. Gere outra prévia.
+call-table-unverified = A seção da tabela de autores usada por este perfil falhou na verificação, e nenhum número de chamada foi gerado. Peça a um administrador que confira o histórico da tabela de autores.
 call-apply = Aplicar ao rascunho
 call-cancel = Cancelar
 items-suggested-call-number = Número de chamada sugerido:
@@ -6851,6 +7129,7 @@ worklist-empty-search = Nenhuma sugestão desta aba corresponde a “{ $search }
 worklist-pick = Selecionar “{ $title }”
 worklist-reason = Motivo: { $reason }
 worklist-library-own = Sugerida pela biblioteca
+worklist-reader-withheld = Sugerida por um leitor (o nome pede a permissão de leitores ou de circulação)
 worklist-manager = Responsável: { $login }
 worklist-archived-chip = Arquivada
 worklist-selected = Com as sugestões selecionadas
@@ -8220,7 +8499,7 @@ capture-retry = Esta revisão já foi enviada. Uma nova tentativa recupera o res
 capture-repeat = Tentar a confirmação novamente
 
 inspect-title = Consultar tabelas de autor
-inspect-help = As contagens mostram as entradas carregadas na inicialização. Pesquise pela entrada de ordenação para ver o número original sem ajustes do perfil ou marca da obra.
+inspect-help = As contagens mostram as entradas que a geração usa agora: a versão salva selecionada, quando existe, ou o arquivo de inicialização. Pesquise pela entrada de ordenação para ver o número original sem ajustes do perfil ou marca da obra.
 inspect-heading = Entrada de ordenação
 inspect-search = Consultar
 inspect-profiles = Perfis que usam esta tabela
@@ -8239,6 +8518,17 @@ inspect-page = Página
 inspect-back = Página anterior
 inspect-next = Próxima página
 inspect-failure = Não foi possível consultar a tabela. Tente novamente ou confira sua sessão.
+inspect-origin-file = Origem: arquivo de inicialização. Os números de linha se referem a esse arquivo.
+inspect-origin-managed = Origem: versão salva { $version } (revisão { $revision }), { $source }, edição { $edition }. Os números de linha se referem à versão salva.
+inspect-origin-shadow = Esta versão salva substitui a seção de mesmo nome do arquivo de inicialização, que a geração não lê mais.
+inspect-unverified = A versão salva selecionada falhou na verificação. A geração recusa os perfis que usam esta seção. Peça a um administrador que confira o histórico da tabela de autores.
+author-table-default-section = a seção padrão
+author-table-refused-stale = Nada foi publicado: a seção “{ $section }” da tabela de autores ou um perfil de número de chamada que a usa mudou depois da comparação (revisão ou perfis salvos). Compare o arquivo de novo e revise o novo resultado.
+author-table-refused-expired = Nada foi publicado: esta comparação expirou ou já foi usada (comparações valem 15 minutos e publicam uma vez). Compare o arquivo de novo.
+author-table-refused-invalid = Nada foi publicado: o arquivo, a seção “{ $section }” ou a fonte e a edição não podem ser salvos como versão (todas as entradas precisam ser aceitas, e fonte e edição preenchidas, com até 256 caracteres). Corrija o arquivo ou os dados e compare de novo.
+author-table-refused-target = Nada foi publicado: a versão escolhida não serve para a seção “{ $section }” (já está selecionada, é de outra seção ou não existe). Escolha outra versão no histórico da seção.
+author-table-refused-unverified = Nada foi publicado: a versão salva selecionada para “{ $section }” falhou na verificação. Volte a seção a uma versão verificada primeiro.
+author-table-refused-corrupt = Nada mudou: a versão salva escolhida para “{ $section }” falhou na verificação e não pode ser selecionada. Escolha outra versão no histórico da seção.
 tp-title = Conferir arquivo de tabela de autor
 tp-help = Somente prévia. Uma seção de até 8 MiB e 100.000 linhas. O arquivo é enviado à biblioteca para conferência, sem instalação.
 tp-file = Arquivo local

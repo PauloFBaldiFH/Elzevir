@@ -13,7 +13,7 @@ use axum::response::{IntoResponse, Redirect, Response};
 use elzevir_app::circulation_settings::{
     Choice, ChoiceKey, ChoiceValue, CirculationSettingsCommand, CirculationSettingsError,
     CirculationSettingsRefusal, CirculationSettingsStore, Impact, LastChange, LoggedChange,
-    MoneyLimit, OptionName, in_force, last_change,
+    MoneyLimit, OptionName, OptionSet, in_force, last_change,
 };
 use elzevir_app::staff::Permission;
 use elzevir_data::policy_choice::{Channel, ChoiceInfo, ChoiceType, Moment, Sensitivity};
@@ -55,27 +55,41 @@ pub(crate) fn open(
     Ok((session, store))
 }
 
-/// A value as read: yes, no, or the file's or Koha's when nothing is saved.
-fn value_text(t: &I18n, value: Option<ChoiceValue>) -> String {
+/// A value of `choice` as read: yes, no, or the file's or Koha's when nothing is saved.
+fn value_text(t: &I18n, choice: ChoiceKey, value: Option<ChoiceValue>) -> String {
     match value {
         Some(ChoiceValue::Boolean(true)) => t.get("choice-yes"),
         Some(ChoiceValue::Boolean(false)) => t.get("choice-no"),
         Some(ChoiceValue::MoneyLimit(limit)) => limit_text(t, limit),
-        Some(ChoiceValue::Option(name)) => option_text(t, name),
+        Some(ChoiceValue::Option(name)) => option_text(t, choice, name),
+        Some(ChoiceValue::WholeNumber(number)) => number.to_string(),
+        Some(ChoiceValue::OptionSet(set)) => set_text(t, choice, set),
         None => t.get("choice-unsaved"),
     }
 }
 
-/// A value of a list choice as the screen names it: its own label, by the question of the
-/// choice that declares it.
-fn option_text(t: &I18n, name: OptionName) -> String {
-    ChoiceKey::ALL
+/// The values of a set choice as the screen names them, joined; "None" for the empty set.
+fn set_text(t: &I18n, choice: ChoiceKey, set: OptionSet) -> String {
+    let names = set.names();
+    if names.is_empty() {
+        return t.get("choice-none");
+    }
+    names
         .iter()
-        .find(|choice| ChoiceValue::Option(name).fits(**choice))
-        .map_or_else(
-            || name.0.to_owned(),
-            |choice| t.get(&format!("{}-{}", choice.info().question, name.0)),
-        )
+        .map(|name| t.get(&format!("{}-{name}", choice.info().question)))
+        .collect::<Vec<_>>()
+        .join(", ")
+}
+
+/// A value of a list choice as the screen names it: its own label, by the question of the
+/// choice. Two choices can share one of Koha's words (`ignoreCalendar`), each with its
+/// own label, so the word alone does not say which.
+fn option_text(t: &I18n, choice: ChoiceKey, name: OptionName) -> String {
+    if ChoiceValue::Option(name).fits(choice) {
+        t.get(&format!("{}-{}", choice.info().question, name.0))
+    } else {
+        name.0.to_owned()
+    }
 }
 
 /// A money limit as read: "No limit", or the amount.
@@ -92,7 +106,7 @@ pub(crate) fn said(t: &I18n, choice: ChoiceKey, value: Option<ChoiceValue>) -> S
         "choice-said",
         &[
             ("choice", &t.get(choice.info().question)),
-            ("value", &value_text(t, value)),
+            ("value", &value_text(t, choice, value)),
         ],
     )
 }
@@ -107,8 +121,13 @@ pub(crate) fn said_all(t: &I18n, choices: &[(ChoiceKey, Option<ChoiceValue>)]) -
 }
 
 /// Where the value in force comes from (item 17).
-fn source_text(t: &I18n, value: ChoiceValue, source: Source) -> String {
-    let value = value_text(t, Some(value));
+pub(crate) fn source_text(
+    t: &I18n,
+    choice: ChoiceKey,
+    value: ChoiceValue,
+    source: Source,
+) -> String {
+    let value = value_text(t, choice, Some(value));
     match source {
         Source::KohaDefault => t.get_with("choice-source-koha", "value", &value),
         Source::File(key) => t.get_texts("choice-source-file", &[("value", &value), ("key", key)]),
@@ -144,7 +163,7 @@ fn applies_text(t: &I18n, info: &ChoiceInfo) -> String {
 }
 
 /// What saving `value` would touch (items 19 and 23).
-fn preview_text(t: &I18n, impact: Impact, value: ChoiceValue) -> String {
+fn preview_text(t: &I18n, choice: ChoiceKey, impact: Impact, value: ChoiceValue) -> String {
     let (key, loans, patrons) = match impact {
         Impact::LoansPastEnrolment { loans, patrons } => {
             ("choice-preview-past-enrolment", loans, patrons)
@@ -153,33 +172,51 @@ fn preview_text(t: &I18n, impact: Impact, value: ChoiceValue) -> String {
             ("choice-preview-at-enrolment-end", loans, patrons)
         }
         Impact::PatronsOverLimit { now, after } => {
-            return counts(t, "choice-preview-debt-limit", now, after, value);
+            return counts(
+                t,
+                "choice-preview-debt-limit",
+                now,
+                after,
+                &value_text(t, choice, Some(value)),
+            );
         }
         Impact::PatronsAtFineCap { now, after } => {
-            return counts(t, "choice-preview-fine-cap", now, after, value);
+            return counts(
+                t,
+                "choice-preview-fine-cap",
+                now,
+                after,
+                &value_text(t, choice, Some(value)),
+            );
         }
         Impact::LoansNotRenewing { now, after } => {
-            return counts(t, "choice-preview-not-renewing", now, after, value);
+            return counts(
+                t,
+                "choice-preview-not-renewing",
+                now,
+                after,
+                &value_text(t, choice, Some(value)),
+            );
         }
     };
     t.get_numbers(key, &[("loans", loans), ("patrons", patrons)])
 }
 
 /// A preview that counts patrons now and with the value previewed.
-fn counts(t: &I18n, key: &str, now: u64, after: u64, value: ChoiceValue) -> String {
+fn counts(t: &I18n, key: &str, now: u64, after: u64, value: &str) -> String {
     t.get_texts(
         key,
         &[
             ("now", &now.to_string()),
             ("after", &after.to_string()),
-            ("value", &value_text(t, Some(value))),
+            ("value", value),
         ],
     )
 }
 
 /// The last change and the form that undoes it: saving the value it replaced, or
 /// emptying the column when it replaced none (item 20).
-fn last_text(t: &I18n, last: &LastChange) -> (String, String) {
+fn last_text(t: &I18n, choice: ChoiceKey, last: &LastChange) -> (String, String) {
     let when = last.at.as_deref().map_or_else(
         || t.get("history-unknown-time"),
         |at| {
@@ -199,8 +236,8 @@ fn last_text(t: &I18n, last: &LastChange) -> (String, String) {
         &[
             ("when", &when),
             ("who", &who),
-            ("was", &value_text(t, last.before)),
-            ("became", &value_text(t, last.after)),
+            ("was", &value_text(t, choice, last.before)),
+            ("became", &value_text(t, choice, last.after)),
         ],
     );
     if let Some(reason) = &last.reason {
@@ -219,6 +256,8 @@ fn undo_value(before: Option<ChoiceValue>) -> String {
         Some(ChoiceValue::MoneyLimit(MoneyLimit::NoLimit)) => "save:no_limit".to_owned(),
         Some(ChoiceValue::MoneyLimit(MoneyLimit::Above(Money(cents)))) => format!("save:c{cents}"),
         Some(ChoiceValue::Option(name)) => format!("save:{}", name.0),
+        Some(ChoiceValue::WholeNumber(number)) => format!("save:n{number}"),
+        Some(ChoiceValue::OptionSet(set)) => format!("save:{}", set.names().join(",")),
         None => "reset:".to_owned(),
     }
 }
@@ -249,7 +288,10 @@ struct Typed {
 const fn other(value: ChoiceValue) -> Option<ChoiceValue> {
     match value {
         ChoiceValue::Boolean(on) => Some(ChoiceValue::Boolean(!on)),
-        ChoiceValue::MoneyLimit(_) | ChoiceValue::Option(_) => None,
+        ChoiceValue::MoneyLimit(_)
+        | ChoiceValue::Option(_)
+        | ChoiceValue::WholeNumber(_)
+        | ChoiceValue::OptionSet(_) => None,
     }
 }
 
@@ -295,6 +337,19 @@ const fn saved(row: &CirculationRow, choice: ChoiceKey) -> bool {
         ChoiceKey::AllowFineOverride => row.allow_fine_override.is_some(),
         ChoiceKey::AllFinesNeedOverride => row.all_fines_need_override.is_some(),
         ChoiceKey::OverduesBlockRenewing => row.overdues_block_renewing.is_some(),
+        ChoiceKey::FinesCalendar => row.fines_calendar.is_some(),
+        ChoiceKey::FinesIncludeGracePeriod => row.fines_include_grace_period.is_some(),
+        ChoiceKey::ChargeFinesOnClosedDays => row.charge_fines_on_closed_days.is_some(),
+        ChoiceKey::SuspensionsCalendar => row.suspensions_calendar.is_some(),
+        ChoiceKey::CumulativeRestrictionPeriods => row.cumulative_restriction_periods.is_some(),
+        ChoiceKey::OverdueNoticeCalendar => row.overdue_notice_calendar.is_some(),
+        ChoiceKey::DecreaseLoanHighHolds => row.decrease_loan_high_holds.is_some(),
+        ChoiceKey::DecreaseLoanHighHoldsControl => row.decrease_loan_high_holds_control.is_some(),
+        ChoiceKey::DecreaseLoanHighHoldsValue => row.decrease_loan_high_holds_value.is_some(),
+        ChoiceKey::DecreaseLoanHighHoldsDuration => row.decrease_loan_high_holds_duration.is_some(),
+        ChoiceKey::DecreaseLoanHighHoldsIgnoreStatuses => {
+            row.decrease_loan_high_holds_ignore_statuses.is_some()
+        }
     }
 }
 
@@ -309,7 +364,7 @@ fn amount_field(t: &I18n, limit: MoneyLimit) -> String {
 fn choice_shown(t: &I18n, shown: &Shown, choice: ChoiceKey) -> ChoiceShown {
     let info = choice.info();
     let resolved = in_force(&shown.policy, choice);
-    let last = last_change(&shown.changes, choice).map(|last| last_text(t, &last));
+    let last = last_change(&shown.changes, choice).map(|last| last_text(t, choice, &last));
     let typed = shown.typed.as_ref().filter(|typed| typed.choice == choice);
     // The form shows what the person typed, else the value in force.
     let value = typed
@@ -318,19 +373,30 @@ fn choice_shown(t: &I18n, shown: &Shown, choice: ChoiceKey) -> ChoiceShown {
     let amount = match (typed, value) {
         (Some(typed), _) => typed.amount.clone(),
         (None, ChoiceValue::MoneyLimit(limit)) => amount_field(t, limit),
-        (None, ChoiceValue::Boolean(_) | ChoiceValue::Option(_)) => String::new(),
+        (None, ChoiceValue::WholeNumber(number)) => number.to_string(),
+        (None, ChoiceValue::Boolean(_) | ChoiceValue::Option(_) | ChoiceValue::OptionSet(_)) => {
+            String::new()
+        }
     };
     ChoiceShown {
         key: info.key,
         anchor: info.key.replace('.', "-"),
         question: t.get(info.question),
-        money: matches!(info.value, ChoiceType::MoneyLimit { .. }),
+        field: match info.value {
+            ChoiceType::Boolean { .. } => "yes_no",
+            ChoiceType::MoneyLimit { .. } => "money",
+            ChoiceType::Options { .. } => "list",
+            ChoiceType::WholeNumber { .. } => "number",
+            ChoiceType::OptionSet { .. } => "set",
+        },
         options: match info.value {
-            ChoiceType::Options { values, .. } => values
+            ChoiceType::Options { values, .. } | ChoiceType::OptionSet { values, .. } => values
                 .iter()
                 .map(|name| (*name, t.get(&format!("{}-{name}", info.question))))
                 .collect(),
-            ChoiceType::Boolean { .. } | ChoiceType::MoneyLimit { .. } => Vec::new(),
+            ChoiceType::Boolean { .. }
+            | ChoiceType::MoneyLimit { .. }
+            | ChoiceType::WholeNumber { .. } => Vec::new(),
         },
         picked: match value {
             ChoiceValue::Boolean(true) => "yes",
@@ -338,18 +404,26 @@ fn choice_shown(t: &I18n, shown: &Shown, choice: ChoiceKey) -> ChoiceShown {
             ChoiceValue::MoneyLimit(MoneyLimit::NoLimit) => "no_limit",
             ChoiceValue::MoneyLimit(MoneyLimit::Above(_)) => "limit",
             ChoiceValue::Option(name) => name.0,
+            ChoiceValue::WholeNumber(_) => "number",
+            ChoiceValue::OptionSet(_) => "set",
+        },
+        checked: match value {
+            ChoiceValue::OptionSet(set) => set.names(),
+            _ => Vec::new(),
         },
         amount,
         reason: typed.map(|typed| typed.reason.clone()).unwrap_or_default(),
         needs_reason: !matches!(info.sensitivity, Sensitivity::Ordinary),
-        source: source_text(t, resolved.value, resolved.source),
+        source: source_text(t, choice, resolved.value, resolved.source),
         origin: t.get_with("choice-origin", "names", &info.koha_origin.join(", ")),
         applies: applies_text(t, info),
         preview: shown
             .impacts
             .iter()
             .find(|(key, _, _)| *key == choice)
-            .and_then(|(_, value, impact)| impact.map(|impact| preview_text(t, impact, *value))),
+            .and_then(|(_, value, impact)| {
+                impact.map(|impact| preview_text(t, choice, impact, *value))
+            }),
         saved: saved(&shown.row, choice),
         undo: last.as_ref().map(|(_, undo)| undo.clone()),
         last: last.map(|(text, _)| text),
@@ -429,28 +503,59 @@ pub(crate) async fn form(
 }
 
 /// The fields a choice's form posts.
-#[derive(Deserialize)]
 pub(crate) struct ChoiceFields {
-    #[serde(default)]
     csrf: String,
-    #[serde(default)]
     row_version: i64,
-    #[serde(default)]
     choice: String,
-    #[serde(default)]
     action: String,
-    #[serde(default)]
+    /// The radio button picked; for a set choice, every box checked, joined by commas.
     value: String,
-    /// The amount typed for a money choice whose value is `limit`.
-    #[serde(default)]
+    /// The amount typed for a money choice whose value is `limit`, or the number of a
+    /// whole-number choice.
     amount: String,
     /// Why, for a choice that moves money or blocks patrons (item 23).
-    #[serde(default)]
     reason: String,
-    /// The undo button: `save:yes`, `save:no`, `save:no_limit`, `save:c<cents>` or
-    /// `reset:`, in place of the action and value (item 20).
-    #[serde(default)]
+    /// The undo button: `save:yes`, `save:no`, `save:no_limit`, `save:c<cents>`,
+    /// `save:n<number>`, `save:` and the names of a set, or `reset:`, in place of the
+    /// action and value (item 20).
     undo: String,
+}
+
+/// The most boxes a set's form posts: the most values a set choice declares.
+const MAX_CHECKED: usize = 16;
+
+impl ChoiceFields {
+    /// The fields from the form's pairs, where a set's checked boxes repeat `value`; a
+    /// field the form does not send is empty, and past [`MAX_CHECKED`] values the rest
+    /// are dropped (the set then does not fit and is refused).
+    fn from_pairs(pairs: Vec<(String, String)>) -> Self {
+        let mut fields = Self {
+            csrf: String::new(),
+            row_version: 0,
+            choice: String::new(),
+            action: String::new(),
+            value: String::new(),
+            amount: String::new(),
+            reason: String::new(),
+            undo: String::new(),
+        };
+        let mut values: Vec<String> = Vec::new();
+        for (name, text) in pairs {
+            match name.as_str() {
+                "csrf" => fields.csrf = text,
+                "row_version" => fields.row_version = text.trim().parse().unwrap_or(0),
+                "choice" => fields.choice = text,
+                "action" => fields.action = text,
+                "value" if values.len() < MAX_CHECKED => values.push(text),
+                "amount" => fields.amount = text,
+                "reason" => fields.reason = text,
+                "undo" => fields.undo = text,
+                _ => {}
+            }
+        }
+        fields.value = values.join(",");
+        fields
+    }
 }
 
 /// What the fields ask for.
@@ -469,6 +574,8 @@ enum Unasked {
     Malformed,
     /// The amount typed is not an amount.
     Amount(ChoiceKey),
+    /// The number typed is not a whole number of zero or more.
+    Number(ChoiceKey),
 }
 
 /// The value the fields name for `choice`.
@@ -491,8 +598,30 @@ fn value_of(choice: ChoiceKey, value: &str, amount: &str) -> Result<ChoiceValue,
             .map(ChoiceValue::Option)
             .filter(|value| value.fits(choice))
             .ok_or(Unasked::Malformed),
+        (ChoiceType::WholeNumber { .. }, "number") => whole_number(amount)
+            .map(ChoiceValue::WholeNumber)
+            .ok_or(Unasked::Number(choice)),
+        (ChoiceType::WholeNumber { .. }, undone) => undone
+            .strip_prefix('n')
+            .and_then(whole_number)
+            .map(ChoiceValue::WholeNumber)
+            .ok_or(Unasked::Malformed),
+        // The checked boxes, joined by commas; none checked is the empty set.
+        (ChoiceType::OptionSet { .. }, names) => OptionSet::from_text(names)
+            .map(ChoiceValue::OptionSet)
+            .filter(|value| value.fits(choice))
+            .ok_or(Unasked::Malformed),
         (ChoiceType::Boolean { .. }, _) => Err(Unasked::Malformed),
     }
+}
+
+/// A whole number as typed: digits only, blanks around them allowed.
+fn whole_number(typed: &str) -> Option<u32> {
+    let typed = typed.trim();
+    if typed.is_empty() || !typed.bytes().all(|byte| byte.is_ascii_digit()) {
+        return None;
+    }
+    typed.parse().ok()
 }
 
 /// What the fields ask for, or why they ask for nothing.
@@ -599,8 +728,9 @@ async fn again(
 pub(crate) async fn save(
     State(state): State<AppState>,
     headers: HeaderMap,
-    Form(fields): Form<ChoiceFields>,
+    Form(pairs): Form<Vec<(String, String)>>,
 ) -> Response {
+    let fields = ChoiceFields::from_pairs(pairs);
     let (session, store) = match open(&state, &headers) {
         Ok(opened) => opened,
         Err(response) => return *response,
@@ -612,13 +742,14 @@ pub(crate) async fn save(
         Ok(Asked::Change(command)) => command,
         // A preview saves nothing: the page comes back with the impact of the value typed.
         Ok(Asked::Preview(..)) => return again(&state, &session, &store, &fields, None).await,
-        Err(Unasked::Amount(choice)) => {
+        Err(wrong @ (Unasked::Amount(choice) | Unasked::Number(choice))) => {
             let t = &state.inner.i18n;
-            let message = t.get_with(
-                "choices-error-amount",
-                "choice",
-                &t.get(choice.info().question),
-            );
+            let key = if wrong == Unasked::Number(choice) {
+                "choices-error-number"
+            } else {
+                "choices-error-amount"
+            };
+            let message = t.get_with(key, "choice", &t.get(choice.info().question));
             return again(&state, &session, &store, &fields, Some(message)).await;
         }
         Err(Unasked::Malformed) => return StatusCode::BAD_REQUEST.into_response(),
@@ -715,6 +846,84 @@ mod tests {
         let mut unknown = fields("save", "yes", "");
         unknown.choice = "circulation.due_date".to_owned();
         assert_eq!(command(&unknown), Err(Unasked::Malformed));
+    }
+
+    /// A whole number is typed in the field and undone as `n` and the number; a set comes
+    /// from the repeated boxes, none checked being the empty set.
+    #[test]
+    fn number_and_set_fields_read_what_was_typed_or_checked() {
+        let pairs = |list: &[(&str, &str)]| {
+            ChoiceFields::from_pairs(
+                list.iter()
+                    .map(|(name, text)| ((*name).to_owned(), (*text).to_owned()))
+                    .collect(),
+            )
+        };
+        let duration = ChoiceKey::DecreaseLoanHighHoldsDuration;
+        let typed = |amount: &str| {
+            pairs(&[
+                ("row_version", "4"),
+                ("choice", duration.key()),
+                ("action", "save"),
+                ("value", "number"),
+                ("amount", amount),
+            ])
+        };
+        assert!(matches!(
+            command(&typed(" 7 ")),
+            Ok(Asked::Change(CirculationSettingsCommand::Save {
+                value: ChoiceValue::WholeNumber(7),
+                row_version: 4,
+                ..
+            }))
+        ));
+        for wrong in ["", "-1", "7 days", "1.5", "99999999999"] {
+            assert_eq!(
+                command(&typed(wrong)),
+                Err(Unasked::Number(duration)),
+                "{wrong:?}"
+            );
+        }
+        let mut undo = typed("");
+        undo.undo = "save:n12".to_owned();
+        assert!(matches!(
+            command(&undo),
+            Ok(Asked::Change(CirculationSettingsCommand::Save {
+                value: ChoiceValue::WholeNumber(12),
+                ..
+            }))
+        ));
+        assert_eq!(undo_value(Some(ChoiceValue::WholeNumber(12))), "save:n12");
+        let statuses = ChoiceKey::DecreaseLoanHighHoldsIgnoreStatuses;
+        let checked = |boxes: &[&str]| {
+            let mut list = vec![("choice", statuses.key()), ("action", "save")];
+            list.extend(boxes.iter().map(|name| ("value", *name)));
+            command(&pairs(&list))
+        };
+        let set = OptionSet::from_text("damaged,withdrawn").unwrap();
+        assert!(matches!(
+            checked(&["withdrawn", "damaged"]),
+            Ok(Asked::Change(CirculationSettingsCommand::Save {
+                value: ChoiceValue::OptionSet(found),
+                ..
+            })) if found == set
+        ));
+        assert!(matches!(
+            checked(&[]),
+            Ok(Asked::Change(CirculationSettingsCommand::Save {
+                value: ChoiceValue::OptionSet(OptionSet::EMPTY),
+                ..
+            }))
+        ));
+        assert_eq!(checked(&["shelved"]), Err(Unasked::Malformed));
+        assert_eq!(
+            undo_value(Some(ChoiceValue::OptionSet(set))),
+            "save:damaged,withdrawn"
+        );
+        assert_eq!(
+            undo_value(Some(ChoiceValue::OptionSet(OptionSet::EMPTY))),
+            "save:"
+        );
     }
 
     /// An amount is typed with a comma or a point; "No limit" is its own value; the undo

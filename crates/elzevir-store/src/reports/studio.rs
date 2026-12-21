@@ -139,8 +139,13 @@ fn sample_sql(source: InventorySource, has_cursor: bool) -> Result<String> {
         InventorySource::Inventory => "SELECT e.id, e.instance_id, e.home_branch, e.holding_branch, e.withdrawn != 0 FROM items e",
         InventorySource::Bibliographic => "SELECT e.id, e.instance_id, e.home_branch, e.holding_branch, e.withdrawn != 0, n.work_id, w.hub_id
             FROM items e JOIN instances n ON n.id=e.instance_id JOIN works w ON w.id=n.work_id",
-        InventorySource::WorkHoldings | InventorySource::InstanceHoldings => {
-            let (keys, path) = if source == InventorySource::WorkHoldings {
+        InventorySource::HubHoldings | InventorySource::WorkHoldings | InventorySource::InstanceHoldings => {
+            let (keys, path) = if source == InventorySource::HubHoldings {
+                // Probe each parent level independently of the Item join.
+                ("e.id, (SELECT count(*) FROM works w WHERE w.hub_id=e.id),
+                    (SELECT count(*) FROM works w JOIN instances n ON n.work_id=w.id WHERE w.hub_id=e.id)",
+                 "hubs e LEFT JOIN works w ON w.hub_id=e.id LEFT JOIN instances n ON n.work_id=w.id LEFT JOIN items i ON i.instance_id=n.id")
+            } else if source == InventorySource::WorkHoldings {
                 // Count Instances separately so multiple Items cannot inflate their total.
                 ("e.id, e.hub_id, (SELECT count(*) FROM instances n WHERE n.work_id=e.id)",
                  "works e LEFT JOIN instances n ON n.work_id=e.id LEFT JOIN items i ON i.instance_id=n.id")

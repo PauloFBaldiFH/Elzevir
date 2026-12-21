@@ -3,14 +3,16 @@
 //! (docs/specs/opac/patron-account.md, items 54 to 58): the returned loans that still
 //! name the patron, only while the patron keeps a reading history.
 
-use elzevir_app::patron_account::{
-    HISTORY_PAGE, HistoryAsk, HistoryOrder, ReadLoan, ReadingHistoryPage, last_history_page,
-};
+use elzevir_app::commands::WriteRefusal;
+use elzevir_app::patron_account::{HistoryAsk, HistoryOrder, ReadLoan, ReadingHistoryPage};
+use elzevir_app::patrons::{HistoryPart, PatronOutput, PatronRefusal};
 use elzevir_domain::catalog::InstanceId;
 use elzevir_domain::patron::PatronId;
 use jiff::civil::Date;
 use rusqlite::types::Type;
 use rusqlite::{Connection, OptionalExtension, Row, params};
+
+use crate::{CommandFailed, StoreError};
 
 /// The loans counted and listed: the patron's, returned inside the retention period. The
 /// stored moments start with the library's day, so their first ten characters compare as
@@ -18,7 +20,8 @@ use rusqlite::{Connection, OptionalExtension, Row, params};
 const KEPT: &str = "t.patron_id = ?1 AND (?2 IS NULL OR substr(t.returned_at, 1, 10) >= ?2)";
 
 /// The main author of the Instance's Work.
-const AUTHOR: &str = "(SELECT a.heading FROM contributions c JOIN agents a ON a.id = c.agent_id
+pub(crate) const AUTHOR: &str =
+    "(SELECT a.heading FROM contributions c JOIN agents a ON a.id = c.agent_id
       WHERE c.work_id = n.work_id ORDER BY c.position LIMIT 1)";
 
 /// The `ORDER BY` of each order: fixed text, never built from the request. Titles follow
@@ -38,33 +41,31 @@ const fn order_by(order: HistoryOrder) -> &'static str {
     }
 }
 
-/// The page `ask` names of the history of `patron`, or `None` when the patron is gone,
-/// anonymized or does not keep a reading history now (spec, item 54).
-pub(crate) fn page(
+/// Whether `patron` exists, is not anonymized and keeps a reading history now.
+pub(crate) fn consents(c: &Connection, patron: PatronId) -> rusqlite::Result<bool> {
+    Ok(c.query_row(
+        "SELECT 1 FROM patrons WHERE id = ?1 AND anonymized_at IS NULL AND reading_history = 1",
+        params![patron.0],
+        |_| Ok(()),
+    )
+    .optional()?
+    .is_some())
+}
+
+/// Every returned loan kept for `patron` since `kept_from`, in `order`, or `None` when
+/// the patron is gone, anonymized or does not keep a reading history now (spec, items 54
+/// and 72). A patron's history is read whole: it is one person's loans, and the search of
+/// item 71 folds accents, which SQLite's `LIKE` does not.
+pub(crate) fn all(
     c: &Connection,
     patron: PatronId,
-    ask: HistoryAsk,
-) -> rusqlite::Result<Option<ReadingHistoryPage>> {
-    let consents = c
-        .query_row(
-            "SELECT 1 FROM patrons
-             WHERE id = ?1 AND anonymized_at IS NULL AND reading_history = 1",
-            params![patron.0],
-            |_| Ok(()),
-        )
-        .optional()?
-        .is_some();
-    if !consents {
+    order: HistoryOrder,
+    kept_from: Option<Date>,
+) -> rusqlite::Result<Option<Vec<ReadLoan>>> {
+    if !consents(c, patron)? {
         return Ok(None);
     }
-    let kept_from = ask.kept_from.map(|day| day.to_string());
-    let total: i64 = c.query_row(
-        &format!("SELECT count(*) FROM returned_loans t WHERE {KEPT}"),
-        params![patron.0, kept_from],
-        |row| row.get(0),
-    )?;
-    let total = usize::try_from(total).unwrap_or(0);
-    let page = ask.page.clamp(1, last_history_page(total));
+    let kept_from = kept_from.map(|day| day.to_string());
     // A deleted Item is read from `deleted_items`, and its Instance may still exist
     // (item-batches.md, item 27).
     let sql = format!(
@@ -76,16 +77,61 @@ pub(crate) fn page(
          LEFT JOIN deleted_items di ON di.id = t.item_id
          LEFT JOIN instances n ON n.id = coalesce(i.instance_id, di.instance_id)
          LEFT JOIN works w ON w.id = n.work_id
-         WHERE {KEPT} ORDER BY {} LIMIT ?3 OFFSET ?4",
-        order_by(ask.order)
+         WHERE {KEPT} ORDER BY {}",
+        order_by(order)
     );
-    let limit = i64::try_from(HISTORY_PAGE).unwrap_or(i64::MAX);
-    let offset = i64::try_from((page - 1).saturating_mul(HISTORY_PAGE)).unwrap_or(i64::MAX);
     let mut statement = c.prepare_cached(&sql)?;
     let loans = statement
-        .query_map(params![patron.0, kept_from, limit, offset], loan_of)?
+        .query_map(params![patron.0, kept_from], loan_of)?
         .collect::<rusqlite::Result<Vec<_>>>()?;
-    Ok(Some(ReadingHistoryPage { total, page, loans }))
+    Ok(Some(loans))
+}
+
+/// The page `ask` names of the history of `patron` (spec, items 54, 55 and 71).
+pub(crate) fn page(
+    c: &Connection,
+    patron: PatronId,
+    ask: &HistoryAsk,
+) -> rusqlite::Result<Option<ReadingHistoryPage>> {
+    Ok(all(c, patron, ask.order, ask.kept_from)?.map(|loans| ReadingHistoryPage::of(loans, ask)))
+}
+
+/// Takes `patron` off the returned loans, the ended holds or both that still carry them
+/// (spec, item 74). A patron who is gone or anonymized is refused.
+pub(crate) fn forget(
+    c: &Connection,
+    patron: PatronId,
+    part: HistoryPart,
+) -> Result<PatronOutput, CommandFailed<WriteRefusal>> {
+    let known = c
+        .query_row(
+            "SELECT 1 FROM patrons WHERE id = ?1 AND anonymized_at IS NULL",
+            params![patron.0],
+            |_| Ok(()),
+        )
+        .optional()
+        .map_err(StoreError::from)?
+        .is_some();
+    if !known {
+        return Err(crate::patrons::refused(PatronRefusal::UnknownPatron));
+    }
+    let unlink = |sql: &str, wanted: bool| -> Result<usize, StoreError> {
+        if wanted {
+            Ok(c.execute(sql, params![patron.0])?)
+        } else {
+            Ok(0)
+        }
+    };
+    Ok(PatronOutput::HistoryForgotten {
+        loans: unlink(
+            "UPDATE returned_loans SET patron_id = NULL WHERE patron_id = ?1",
+            part.loans(),
+        )?,
+        holds: unlink(
+            "UPDATE ended_holds SET patron_id = NULL WHERE patron_id = ?1",
+            part.holds(),
+        )?,
+    })
 }
 
 fn loan_of(row: &Row<'_>) -> rusqlite::Result<ReadLoan> {

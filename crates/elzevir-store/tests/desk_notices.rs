@@ -235,6 +235,7 @@ impl Library {
                 on_site: false,
                 confirmed: false,
                 exception: None,
+                keep_loan_period: false,
                 at: at(day),
             })),
         );
@@ -332,6 +333,7 @@ fn a_visit_gives_one_notice_of_each_kind_until_the_sender_runs() {
             barcode: "0002".to_owned(),
             override_limit: true,
             exception: None,
+            desk: None,
             at: at("2026-12-02"),
             by_patron: None,
         })),

@@ -165,6 +165,12 @@ pub enum HoldRefused {
     /// (Koha: `Koha::Exceptions::Hold::CannotSuspendFound`).
     #[error("a hold already set aside cannot be suspended")]
     SuspendSetAside,
+    /// The list's action names more holds than one action takes (holds.md, item 32).
+    #[error("more than {most} holds at once")]
+    TooManyAtOnce {
+        /// The most one action takes.
+        most: usize,
+    },
 }
 
 impl HoldRefused {
@@ -181,6 +187,7 @@ impl HoldRefused {
             Self::ItemOnLoan => "hold-error-item-on-loan",
             Self::SetAside => "hold-error-set-aside",
             Self::SuspendSetAside => "hold-error-suspend-set-aside",
+            Self::TooManyAtOnce { .. } => "waiting-error-too-many",
             Self::Rules(refusal) => match refusal {
                 HoldRefusal::PickupNotValid => "hold-error-pickup",
                 HoldRefusal::Restricted => "hold-error-restricted",
@@ -196,6 +203,12 @@ impl HoldRefused {
                     "hold-error-other-branch"
                 }
                 HoldRefusal::CannotBeTransferred => "hold-error-transfer-limit",
+                HoldRefusal::OutOfCirculation => "hold-error-out-of-circulation",
+                HoldRefusal::OnShelf => "hold-error-on-shelf",
+                HoldRefusal::OtherOnShelf => "hold-error-other-on-shelf",
+                // The desk is not held to `opacitemholds`; the API's patron is.
+                HoldRefusal::ItemChoiceNotAllowed => "hold-error-item-choice-not-allowed",
+                HoldRefusal::ItemChoiceRequired => "hold-error-item-choice-required",
             },
         }
     }

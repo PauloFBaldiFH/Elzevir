@@ -117,6 +117,8 @@ fn library(dir: &tempfile::TempDir) -> Library {
     };
     let values = [
         ("reservesallowed", "5"),
+        // Items on the shelf may be held, as at the oracle's MAIN (holds.md, item 4.8).
+        ("onshelfholds", "1"),
         ("maxissueqty", "5"),
         ("renewalsallowed", "2"),
         ("issuelength", "14"),
@@ -202,6 +204,7 @@ impl Library {
                 on_site: false,
                 confirmed: true,
                 exception: None,
+                keep_loan_period: false,
                 at: AT.parse().unwrap(),
             })),
         );

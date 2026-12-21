@@ -9,8 +9,7 @@
   <label for="checkin-barcode">{{ t.get("checkout-barcode") }}</label>
   <input type="text" id="checkin-barcode" name="barcode" maxlength="64" autocomplete="off" value="{{ barcode }}" autofocus data-scan>
   <button type="submit">{{ t.get("loans-return") }}</button>
-  <label for="checkin-desk">{{ t.get("circulation-desk") }}</label>
-  <select id="checkin-desk" name="desk">{% for desk in desks %}<option value="{{ desk.id }}"{% if desk.selected %} selected{% endif %}>{{ desk.name }}</option>{% endfor %}</select>
+  {% for desk in desks %}{% if desk.selected %}<input type="hidden" name="desk" value="{{ desk.id }}"><span class="desk-branch">{{ t.get("circulation-desk") }} {{ desk.name }}</span>{% endif %}{% endfor %}
 </form>
 <p class="form-hint">{{ t.get("checkin-hint") }} <a href="/equipe/circulacao/exemplar">{{ t.get("item-status-title") }}</a> · <a href="/equipe/circulacao/transferencias">{{ t.get("transfer-title") }}</a></p>
 {% for notice in notices %}<p class="codes-alert{% if notice.refused %} codes-refused{% endif %}" role="{% if notice.refused %}alert{% else %}status{% endif %}">{{ notice.text }}</p>{% endfor %}

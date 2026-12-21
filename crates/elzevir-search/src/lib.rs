@@ -1201,6 +1201,84 @@ mod tests {
     }
 
     #[test]
+    fn guided_discovery_call_numbers_match_any_item_of_visible_instances() {
+        use elzevir_app::discovery::interpret;
+
+        let index = indexed(
+            (1..=5)
+                .map(|id| SearchDocument {
+                    classification: Some("004.2 M57".into()),
+                    call_numbers: match id {
+                        1 => vec!["Other".into(), "004.2 m57".into()],
+                        2 => vec!["004.2 M570".into()],
+                        3 => vec!["QA 76/3".into()],
+                        4 => vec![],
+                        _ => vec!["004.2 M57".into()],
+                    },
+                    opac_hidden: id == 5,
+                    contributors: vec!["Mira".into()],
+                    ..document(id, id, None, &[], &[])
+                })
+                .collect(),
+        );
+        for (request, expected) in [
+            (r#"call number "004.2 M57""#, vec![1]),
+            (
+                r#"com número de chamada "004.2 M57" ou "QA 76/3" de "Mira""#,
+                vec![1, 3],
+            ),
+            (r#"by "Mira" except call number "004.2 M57""#, vec![2, 3, 4]),
+        ] {
+            let plan = interpret(request).unwrap();
+            assert_eq!(
+                public_hits(&index, &plan.rows, plan.years),
+                expected,
+                "{request}"
+            );
+        }
+    }
+
+    #[test]
+    fn guided_discovery_classification_distinguishes_whole_numbers_from_prefixes() {
+        use elzevir_app::discovery::interpret;
+
+        let index = indexed(
+            (1..=7)
+                .map(|id| SearchDocument {
+                    title: "869.3".into(),
+                    call_numbers: vec!["869.3".into()],
+                    classification: match id {
+                        1 => Some("869.3".into()),
+                        3 => Some("869X31".into()),
+                        4 => None,
+                        _ => Some("869.31".into()),
+                    },
+                    opac_hidden: id == 5,
+                    year: Some(if id == 6 { "1989" } else { "1990" }.into()),
+                    contributors: vec![if id == 7 { "Vale" } else { "Mira" }.into()],
+                    ..document(id, id, None, &[], &[])
+                })
+                .collect(),
+        );
+        for (request, expected) in [
+            (r#"classification "869.3""#, vec![1]),
+            (
+                r#"com classificação "869.3*" de "Mira" desde 1990"#,
+                vec![1, 2],
+            ),
+            (r#"classification "869.3" or "869X*" by "Mira""#, vec![1, 3]),
+            (r#"by "Mira" except classification "869.3*""#, vec![3, 4]),
+        ] {
+            let plan = interpret(request).unwrap();
+            assert_eq!(
+                public_hits(&index, &plan.rows, plan.years),
+                expected,
+                "{request}"
+            );
+        }
+    }
+
+    #[test]
     fn guided_discovery_issn_uses_public_identifiers_and_keeps_limits() {
         use elzevir_app::discovery::interpret;
 
@@ -1343,6 +1421,10 @@ mod tests {
         );
         assert_eq!(expected, [2, 3, 8]);
         assert_eq!(public_hits(&index, &plan.rows, plan.years), expected);
+
+        let strict = interpret(&format!("{fields} after 1990 and before 1999")).unwrap();
+        assert_eq!(strict.rows, manual.rows);
+        assert_eq!(public_hits(&index, &strict.rows, strict.years), [8]);
 
         let interval = interpret(&format!("{fields} 1994–2000")).unwrap();
         assert_eq!(interval.rows, manual.rows);

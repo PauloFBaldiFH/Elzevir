@@ -5,6 +5,7 @@ pub mod catalog;
 mod conversion;
 pub mod explanation;
 pub mod guided;
+pub mod projections;
 pub use conversion::{ConversionDiagnostic, ConversionError, SqlPosition};
 pub mod spreadsheet;
 pub mod studio;
@@ -12,8 +13,21 @@ mod summary;
 
 use elzevir_domain::catalog::BranchId;
 use jiff::civil::Date;
+use unicode_normalization::{UnicodeNormalization, char::is_combining_mark};
 
 use crate::material::ContentKind;
+
+/// Comparison text for guided requests and private title searches.
+/// Keep punctuation literal and retain the original input for display.
+#[must_use]
+pub fn search_text(text: &str) -> String {
+    let folded: String = text
+        .nfd()
+        .filter(|c| !is_combining_mark(*c))
+        .flat_map(char::to_lowercase)
+        .collect();
+    folded.split_whitespace().collect::<Vec<_>>().join(" ")
+}
 
 /// The days a report counts, both included (item 1).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

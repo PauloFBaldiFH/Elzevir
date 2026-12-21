@@ -36,6 +36,7 @@ pub(crate) fn lend_first_item(store: &ElzevirStore, patron: i64, day: &str) {
             on_site: false,
             confirmed: true,
             exception: None,
+            keep_loan_period: false,
             at: format!("{day}[America/Sao_Paulo]").parse().unwrap(),
         })),
     );

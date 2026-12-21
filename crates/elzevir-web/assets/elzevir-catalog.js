@@ -2473,6 +2473,7 @@ class ItemGridElement extends HTMLElement {
     }
     if (!current()) return this.alert(tools.dataset.changed);
     pending.values = result.values;
+    pending.pinned = { pin: result.pin ?? "", names: result.names ?? [] };
     const panel = tools.querySelector(".call-result");
     const filingLabel = tools.querySelector(".call-adjust").dataset.filing;
     const lines = result.values.map((value, i) => {
@@ -2495,10 +2496,26 @@ class ItemGridElement extends HTMLElement {
     panel.querySelector("button").focus();
   }
 
-  applyNumbers() {
+  // The server confirms that the profiles and author table sections are still those
+  // of the preview; a switch since then applies nothing (call-number.md, section 17).
+  async applyNumbers() {
     const preview = this.numberPreview;
     this.cancelNumbers();
     if (!preview?.values || !preview.current()) return this.alert(this.callTools.dataset.changed);
+    let answer;
+    try {
+      const token = this.closest(".catalog")?.dataset.csrf ?? "";
+      const response = await fetch(this.dataset.endpoint + "/chamada/vigente", {
+        method: "POST", credentials: "same-origin",
+        headers: { "Content-Type": "application/json", "X-Elzevir-Csrf": token },
+        body: JSON.stringify(preview.pinned),
+      });
+      if (response.ok) answer = await response.json();
+    } catch {
+      // The error below leaves every draft cell intact.
+    }
+    if (answer?.current !== true) return this.alert(answer?.message || this.dataset.failed);
+    if (!preview.current()) return this.alert(this.callTools.dataset.changed);
     preview.targets.forEach((row, i) => {
       this.setValue(this.cells(row)[preview.call], preview.values[i]);
       this.mark(row);

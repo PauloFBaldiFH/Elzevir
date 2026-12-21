@@ -41,13 +41,18 @@ pub struct ChoiceShown {
     pub anchor: String,
     /// The question the choice answers.
     pub question: String,
-    /// Whether the value is an amount or no limit, in place of yes or no.
-    pub money: bool,
-    /// The values of a list choice, by name with their label; empty for another type.
+    /// How the value is given: `yes_no`, `money` (an amount or no limit), `list` (one of
+    /// the options), `number` (a whole number typed) or `set` (any of the options checked,
+    /// none included).
+    pub field: &'static str,
+    /// The values of a list or set choice, by name with their label; empty for another
+    /// type.
     pub options: Vec<(&'static str, String)>,
-    /// The radio button checked: `yes`, `no`, `no_limit` or `limit`.
+    /// The radio button checked: `yes`, `no`, `no_limit`, `limit` or a value's name.
     pub picked: &'static str,
-    /// The amount shown in the field, as typed or as in force.
+    /// The values of a set choice checked.
+    pub checked: Vec<&'static str>,
+    /// The amount or number shown in the field, as typed or as in force.
     pub amount: String,
     /// The reason typed, kept when the page comes back.
     pub reason: String,
@@ -84,4 +89,33 @@ pub struct StaffExceptionReasons<'a> {
     pub reasons: Vec<(i64, String)>,
     /// How many reasons, as the table's caption says it.
     pub total: String,
+}
+
+/// `GET /equipe/admin/escolhas/matriz`: the block matrix of the desk, one row per situation
+/// (docs/specs/circulation/desk-exceptions.md, item 19).
+#[derive(Template)]
+#[template(path = "staff_block_matrix.html")]
+pub struct StaffBlockMatrix<'a> {
+    /// Interface texts.
+    pub t: &'a I18n,
+    /// The rows, in the matrix's order.
+    pub rows: Vec<MatrixRowShown>,
+    /// How many situations, as the table's caption says it.
+    pub total: String,
+    /// Whether the account may open the staff profiles, where the permission is given.
+    pub profiles_link: bool,
+}
+
+/// One row of the block matrix, as read.
+pub struct MatrixRowShown {
+    /// The situation.
+    pub situation: String,
+    /// The answer in force, with its reach for the overdue row.
+    pub answer: String,
+    /// The answers the library may choose, joined.
+    pub offered: String,
+    /// The value in force and where it comes from.
+    pub source: String,
+    /// The address of the choice that holds the answer, on the choices page.
+    pub change: String,
 }

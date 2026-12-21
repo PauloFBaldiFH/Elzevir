@@ -1902,12 +1902,68 @@ fn compact_restore_shows_the_full_receipt_id_and_time() {
 }
 
 #[test]
+fn download_history_distinguishes_local_failures_for_the_same_archive() {
+    let mut panel = interrupted_upload();
+    panel.backups.page = elzevir_panel::BackupPage::History;
+    let cases = [
+        ("storage-folder-full", "No space", "Sem espaço"),
+        (
+            "storage-folder-unavailable",
+            "Folder error",
+            "Erro na pasta",
+        ),
+        (
+            "storage-folder-unwritable",
+            "Write failed",
+            "Erro ao gravar",
+        ),
+        ("storage-failed-occupied", "File exists", "Arquivo existe"),
+        ("", "Failed", "Falhou"),
+    ];
+    if let Mode::Live(live) = &mut panel.mode {
+        let ops = &mut live.snapshot.as_mut().unwrap().operations;
+        ops.jobs.clear();
+        for (i, (state, _, _)) in cases.iter().enumerate() {
+            let job = format!("{i:032x}");
+            ops.jobs.push(elzevir_panel::Job {
+                id: job.clone(),
+                phase: None,
+                action: "dav-download",
+                state: "op-failed",
+                at: format!("2026-01-01 08:0{i} UTC"),
+            });
+            if !state.is_empty() {
+                ops.webdav_recoveries.push(elzevir_panel::WebdavAttempt {
+                    job,
+                    archive: "a".repeat(32),
+                    state,
+                });
+            }
+        }
+    }
+    for lang in ["en", "pt-BR"] {
+        let history = sized_screen(&panel, lang, 80, 24);
+        for (i, (state, en, pt)) in cases.iter().enumerate() {
+            let row = history
+                .lines()
+                .find(|row| row.contains(&format!("08:0{i}")))
+                .unwrap_or_else(|| panic!("{history}"));
+            assert!(
+                row.contains(if lang == "en" { en } else { pt }),
+                "{history}"
+            );
+            assert_eq!(row.contains("aaaaaa"), !state.is_empty(), "{history}");
+        }
+    }
+}
+
+#[test]
 fn uncertain_or_interrupted_download_guides_the_operator_even_after_reopening() {
     for (state, en, pt) in [
         (
             "op-interrupted",
-            "Ignore .partial",
-            "Ignore arquivos .partial",
+            ".partial files are not backups",
+            ".partial não são backups",
         ),
         (
             "storage-publication-uncertain",
