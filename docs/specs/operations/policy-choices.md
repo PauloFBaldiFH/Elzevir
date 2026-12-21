@@ -244,6 +244,20 @@
       answers 422 with the page and what was typed kept, the reason
       included. The undo of a money choice posts the value it restores in
       cents and needs the reason too.
+    - **Proof against the oracle.** `tools/koha-parity/debt_ceilings.pl`
+      runs Koha's own code with each preference at `""`, `0`, `0.00`, `5`,
+      `5.99`, `6` and `100` (through `OVERRIDE_SYSPREF_<name>`, so nothing is
+      written, on a fictional branch, patron, Item and loan inserted in one
+      transaction that is undone): `is_patron_inside_charge_limits`
+      (`noissuescharge`), `CanBookBeRenewed` (`FineNoRenewals`) and
+      `can_place_holds` (`maxoutstanding`) for debts of 0, 0.01, 5.99, 6.00
+      and 6.01, and `UpdateFine` (`MaxFine`) for a fine of 2.00 or 5.00 with
+      0, 3.00 or 10.00 owed in other overdue fines and the loan's own fine at
+      none or 2.00 (189 lines, recorded on Koha 26.05.06 on 2026-12-21). The
+      domain tests replay `maxoutstanding` (35 lines) and `MaxFine` (84
+      lines) through `CirculationPolicy::resolve` with the institution row at
+      the value the switch saves for each text: every answer is Koha's, the
+      fine to the cent. The other two checks replay with their choices.
 
 ## 2. Koha origins
 

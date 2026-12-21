@@ -572,9 +572,14 @@ mod tests {
             update_fine(Money(500), Some(Money(100)), Money(200), max),
             FineUpdate::Adjust(Money(200))
         );
+        // No cap charges it all; a cap of zero (Koha's `0.00`) charges nothing.
+        assert_eq!(
+            update_fine(Money(500), None, Money(0), None),
+            FineUpdate::Charge(Money(500))
+        );
         assert_eq!(
             update_fine(Money(500), None, Money(0), Some(Money(0))),
-            FineUpdate::Charge(Money(500))
+            FineUpdate::Nothing
         );
     }
 

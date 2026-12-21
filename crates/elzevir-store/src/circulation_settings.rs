@@ -19,6 +19,50 @@ use rusqlite::{Connection, params};
 
 use crate::{CommandFailed, ElzevirStore, StoreError, SubmitError, WriteTx};
 
+/// The ceilings of the group "Debt and fines" (migration 224; policy-choices.md, item 23),
+/// one column each, in cents: empty means `elzevir.toml` or Koha's default still gives the
+/// value, `-1` is the library's "No limit", and any other value is the amount, zero
+/// included (a limit of zero stops at any debt, as Koha's `0.00` does).
+const DEBT_COLUMNS: [(&str, &str); 4] = [
+    (
+        "checkout_debt_limit",
+        "ALTER TABLE circulation_settings ADD COLUMN checkout_debt_limit INTEGER
+             CHECK (checkout_debt_limit IS NULL OR checkout_debt_limit >= -1)",
+    ),
+    (
+        "renewal_debt_limit",
+        "ALTER TABLE circulation_settings ADD COLUMN renewal_debt_limit INTEGER
+             CHECK (renewal_debt_limit IS NULL OR renewal_debt_limit >= -1)",
+    ),
+    (
+        "hold_debt_limit",
+        "ALTER TABLE circulation_settings ADD COLUMN hold_debt_limit INTEGER
+             CHECK (hold_debt_limit IS NULL OR hold_debt_limit >= -1)",
+    ),
+    (
+        "overdue_fine_cap",
+        "ALTER TABLE circulation_settings ADD COLUMN overdue_fine_cap INTEGER
+             CHECK (overdue_fine_cap IS NULL OR overdue_fine_cap >= -1)",
+    ),
+];
+
+/// Migration 224: adds each ceiling's column that the row lacks, so that a step run again
+/// on a schema that already has them changes nothing.
+pub(crate) fn add_debt_columns(connection: &Connection) -> rusqlite::Result<()> {
+    for (column, sql) in DEBT_COLUMNS {
+        let present: bool = connection.query_row(
+            "SELECT EXISTS (SELECT 1 FROM pragma_table_info('circulation_settings')
+                             WHERE name = ?1)",
+            [column],
+            |row| row.get(0),
+        )?;
+        if !present {
+            connection.execute_batch(sql)?;
+        }
+    }
+    Ok(())
+}
+
 /// The value a column holds: `NULL` empties it.
 fn stored(value: Option<ChoiceValue>) -> Option<i64> {
     value.map(|value| match value {

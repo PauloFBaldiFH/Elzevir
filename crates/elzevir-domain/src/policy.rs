@@ -727,3 +727,7 @@ mod tests {
 #[cfg(test)]
 #[path = "policy_oracle.rs"]
 mod oracle;
+
+#[cfg(test)]
+#[path = "policy_debt_oracle.rs"]
+mod debt_oracle;

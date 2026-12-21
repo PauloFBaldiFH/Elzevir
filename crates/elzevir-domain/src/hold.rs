@@ -404,7 +404,7 @@ pub fn check_hold(
 /// Whether the patron may place holds at all.
 ///
 /// Koha: `Koha::Patron::can_place_holds` (with `BlockExpiredPatronOpacActions` empty).
-fn check_patron(
+pub(crate) fn check_patron(
     patron: &HoldPatron,
     holds: usize,
     settings: &HoldSettings,
