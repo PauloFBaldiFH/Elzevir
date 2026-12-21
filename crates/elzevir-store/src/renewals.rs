@@ -5,6 +5,7 @@ use elzevir_app::circulation_rules::{CirculationOutput, CirculationRefusal};
 use elzevir_app::commands::{WriteOutput, WriteRefusal};
 use elzevir_app::loans::{RenewRefusal, RenewRequest, Renewed, checked_barcode};
 use elzevir_app::patrons::{PatronOutput, PatronRefusal};
+use elzevir_app::staff::Permission;
 use elzevir_domain::auto_renewal::{AutoRenewal, RunResult, auto_renewal};
 use elzevir_domain::catalog::{BranchId, ItemId, Money, PolicyId};
 use elzevir_domain::checkout::loan_rule;
@@ -197,6 +198,34 @@ fn check(
     ))
 }
 
+/// The override and the exception are the desk exception permission's: the server refuses
+/// them from an account without it, and checks the exception's reason
+/// (desk-exceptions.md, item 17). The command line and the periodic run act without an
+/// account and keep access.
+fn check_exception(
+    connection: &Connection,
+    request: &RenewRequest,
+    actor: Option<i64>,
+) -> Result<(), CommandFailed<WriteRefusal>> {
+    if !request.override_limit && request.exception.is_none() {
+        return Ok(());
+    }
+    if let Some(actor) = actor
+        && let crate::staff_profiles::Standing::Active(granted) =
+            crate::staff_profiles::standing(connection, actor)?
+        && !granted.contains(&Permission::DeskException)
+    {
+        return Err(refused(RenewRefusal::ExceptionNotPermitted));
+    }
+    let Some(exception) = &request.exception else {
+        return Ok(());
+    };
+    let offered = crate::desk_exceptions::all(connection).map_err(storage)?;
+    exception
+        .check(&offered)
+        .map_err(|refusal| refused(RenewRefusal::ExceptionReason(refusal)))
+}
+
 /// Whether the loan of the Item may be renewed at `now`, as the staff desk asks it
 /// (without overriding the limit), writing nothing; `None` when the Item is not on loan
 /// or its patron is gone (koha-parity.md, item 7).
@@ -230,9 +259,10 @@ pub(crate) fn staff_renewal(
 /// Koha: `C4::Circulation::CanBookBeRenewed` and `C4::Circulation::AddRenewal`.
 pub(crate) fn renew(
     connection: &Connection,
-    request: &RenewRequest,
+    (request, actor): (&RenewRequest, Option<i64>),
     policy: &CirculationPolicy,
 ) -> Applied {
+    check_exception(connection, request, actor)?;
     let barcode =
         checked_barcode(&request.barcode).ok_or_else(|| refused(RenewRefusal::UnknownBarcode))?;
     let loan = find_loan(connection, barcode)
@@ -259,7 +289,7 @@ pub(crate) fn renew(
         category: Some(category),
         policy: Some(loan.policy),
     };
-    check(
+    let mut decided = check(
         connection,
         &rules,
         &loan,
@@ -267,8 +297,17 @@ pub(crate) fn renew(
         &request.at,
         (request.override_limit, policy),
     )
-    .map_err(storage)?
-    .map_err(|refusal| refused(RenewRefusal::Refused(refusal)))?;
+    .map_err(storage)?;
+    // The exception passes the overdue row only: the check runs again as if overdues did
+    // not block, so every other reason still refuses (desk-exceptions.md, item 17).
+    if request.exception.is_some() && matches!(decided, Err(RenewalRefusal::Overdue { .. })) {
+        decided = can_renew(
+            &facts(connection, &rules, &loan, at, &request.at).map_err(storage)?,
+            &policy.renewal().overdues_passed(),
+            false,
+        );
+    }
+    decided.map_err(|refusal| refused(RenewRefusal::Refused(refusal)))?;
     let (due, renewals) = apply(
         connection,
         &rules,

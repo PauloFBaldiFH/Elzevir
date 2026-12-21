@@ -2,7 +2,9 @@
 //! Only prepared Studio responses enter the audit. Never persist submitted text.
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
-use elzevir_app::reports::studio::{Download, Operation, PreviewError, Run, RunRevision};
+use elzevir_app::reports::studio::{
+    Download, Operation, PreviewError, RecentRun, Run, RunRevision,
+};
 use elzevir_app::staff::StaffId;
 use elzevir_web_templates::StudioRun;
 
@@ -86,9 +88,10 @@ pub(super) async fn release(
     }
 }
 
-pub(super) fn display((at, run): (String, Run)) -> StudioRun {
+pub(super) fn display(RecentRun { at, run, can_open }: RecentRun) -> StudioRun {
     StudioRun {
         at,
+        can_open,
         saved: run.saved.map(|s| (s.report_id, s.revision)),
         editor: if run.sql {
             "studio-sql"

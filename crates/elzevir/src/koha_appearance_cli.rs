@@ -67,6 +67,7 @@ pub(crate) fn report(prefs: &PrefsReport) -> String {
             ChoiceValue::MoneyLimit(MoneyLimit::Above(Money(cents))) => {
                 format!("{}.{:02}", cents / 100, cents % 100)
             }
+            ChoiceValue::Option(name) => name.0.to_owned(),
         };
         text.push_str("policy choices: ");
         text.push_str(info.key);

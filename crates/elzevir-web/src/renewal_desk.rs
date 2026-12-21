@@ -82,6 +82,7 @@ pub(crate) async fn renew_code(
     let command = CirculationCommand::Renew(RenewRequest {
         barcode: barcode.clone(),
         override_limit: false,
+        exception: None,
         at: now(state),
         by_patron: None,
     });

@@ -105,6 +105,22 @@
       "permission": "administration",
       "sensitivity": "patron_block",
       "consumers": ["desk", "sip2"]
+    },
+    {
+      "key": "circulation.desk_blocks.overdues_block_renewing",
+      "type": "options",
+      "options": ["allow", "block", "blockitem"],
+      "koha_default": "allow",
+      "exceptions": [],
+      "koha_origin": ["OverduesBlockRenewing"],
+      "effect": "decides",
+      "moment": "next_operations",
+      "group": "choice-group-desk-blocks",
+      "question": "choice-overdues-block-renewing",
+      "search_words": "choice-overdues-block-renewing-search",
+      "permission": "administration",
+      "sensitivity": "patron_block",
+      "consumers": ["desk", "opac", "api", "sip2", "periodic_run"]
     }
   ]
 }

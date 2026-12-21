@@ -150,6 +150,8 @@ pub struct StaffPatron<'a> {
     /// the last checkout needs an exception and the account may open one
     /// (docs/specs/circulation/desk-exceptions.md, item 10).
     pub exception: Option<Vec<(i64, String)>>,
+    /// The operation the exception form posts: `except` lends, `renew-except` renews.
+    pub exception_op: &'static str,
     /// The on-site box and whether it is ticked; `None` when the library does not lend on
     /// site (docs/specs/circulation/checkout.md, item 19).
     pub on_site: Option<bool>,
