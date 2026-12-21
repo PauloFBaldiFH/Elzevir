@@ -41,6 +41,7 @@ mod opac_item_holds;
 mod operate_by_code;
 mod part_history;
 mod patron_history;
+mod payment_sent_again;
 mod refusal_pages;
 mod report_favorites;
 mod store_access;
@@ -916,13 +917,9 @@ fn the_account_shows_the_fine_and_takes_payments_write_offs_and_settlements() {
     let form = format!("{cir}Content-Type: application/x-www-form-urlencoded\r\n");
     let action = format!("{record}/conta");
     let post = |body: &str| {
-        request(
-            address,
-            "POST",
-            &action,
-            &form,
-            &format!("csrf={token}&desk={desk}&{body}"),
-        )
+        let send = value_of(&request(address, "GET", &record, &cir, ""), "send");
+        let body = format!("csrf={token}&desk={desk}&send={send}&{body}");
+        request(address, "POST", &action, &form, &body)
     };
     assert_status(&post("op=pay&amount=abc"), 422);
     let over = post(&format!("op=pay&amount=6&line={line}"));

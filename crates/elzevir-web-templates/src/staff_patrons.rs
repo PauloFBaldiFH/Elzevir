@@ -150,6 +150,11 @@ pub struct StaffPatron<'a> {
     pub barcode: String,
     /// What the last circulation action did.
     pub notices: Vec<Notice>,
+    /// The credit the last payment made, or had made already, whose receipt is offered
+    /// beside the notice (docs/specs/circulation/account.md, item 37).
+    pub receipt: Option<i64>,
+    /// The name of this page's account form, sent back with a payment (item 37).
+    pub send: String,
     /// Whether the last checkout waits for the staff's confirmation.
     pub confirm: bool,
     /// Whether that confirmation may keep the loan period although many patrons wait

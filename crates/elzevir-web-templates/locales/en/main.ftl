@@ -3281,6 +3281,12 @@ account-error-already-void = That credit is void already; reload the record.
 account-error-note-too-long = The note may have up to 1,000 characters.
 account-error-not-voidable = Only a credit of this patron can be voided; reload the record.
 account-receipt-action = Receipt
+account-receipt-open = Open the receipt
+# The same payment form sent twice (reloading the page, two clicks): nothing is recorded again.
+account-already-recorded = Already recorded: { $amount }, on { $day } at { $time }. Nothing was recorded again.
+# A payment form that was already used, sent with another amount or another action.
+account-form-used = This form had already recorded { $amount }, on { $day } at { $time }, so what you asked for now was not recorded. Check the account below and, if it is still needed, fill it in again.
+account-error-form-used = This form had already been recorded; reload the record.
 receipt-title = { $what } receipt
 receipt-received = Received with thanks from { $name }
 receipt-for = { $what } for { $name }

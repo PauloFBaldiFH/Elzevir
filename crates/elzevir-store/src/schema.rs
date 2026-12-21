@@ -1089,6 +1089,9 @@ const MIGRATIONS: &[&str] = &[
     include_str!("administration_permissions.sql"),
     // The reach of a staff account (staff-profiles.md, item 42a).
     include_str!("staff_reach.sql"),
+    // 236: the name of the form a payment came from (account.md, item 37); the column and
+    // its index are added by `accounts::add_send_id`.
+    "",
 ];
 
 /// The migration that creates `match_keys`.
@@ -1194,6 +1197,8 @@ const OVERDUE_CHOICE_VERSION: i64 = 229;
 const CLOSED_DAYS_VERSION: i64 = 230;
 /// The migration that adds the columns of the group "Holds and loan period" (W2-20).
 const HIGH_HOLDS_VERSION: i64 = 231;
+/// The migration that adds the name of the form a payment came from (W2-07).
+const PAYMENT_SEND_VERSION: i64 = 236;
 /// Migration that drops `extra`.
 const DROP_EXTRA_VERSION: i64 = 13;
 /// Migration that adds the classes, and fills them with content, media, carrier and issuance.
@@ -1409,6 +1414,9 @@ fn apply_migrations(
             }
             if version == HIGH_HOLDS_VERSION {
                 crate::circulation_settings::add_high_holds_columns(&tx)?;
+            }
+            if version == PAYMENT_SEND_VERSION {
+                crate::accounts::add_send_id(&tx)?;
             }
             if version == NO_CODES_VERSION || version == POLICIES_VERSION || version == 61 {
                 check_foreign_keys(&tx, version)?;

@@ -63,6 +63,8 @@ pub(crate) struct Outcome {
     pub(crate) desk: Option<BranchId>,
     /// The barcode just lent, whose cord is drawn.
     pub(crate) lent: Option<String>,
+    /// The credit whose receipt is offered beside the notice (account.md, item 37).
+    pub(crate) receipt: Option<i64>,
     /// The staff asked for the whole CPF, which is logged before it is shown (§18.4).
     pub(crate) reveal_cpf: bool,
 }
@@ -546,6 +548,9 @@ pub(crate) async fn page(
         Err(response) => return response,
     };
     let serial_alerts = crate::serials::staff_alerts::patron_rows(state, session, id).await;
+    let Ok(send) = crate::security::random_token() else {
+        return StatusCode::SERVICE_UNAVAILABLE.into_response();
+    };
     let t = &state.inner.i18n;
     let situation = crate::patron_situation::shown(state, session, &situation, &suspended).await;
     // Only a refusal comes first; an action that went through may still ask for attention.
@@ -579,6 +584,8 @@ pub(crate) async fn page(
         desks,
         barcode: outcome.barcode,
         notices: outcome.notices,
+        receipt: outcome.receipt,
+        send,
         confirm: outcome.confirm,
         keep_offer: outcome.keep_offer,
         exception: outcome.exception,
