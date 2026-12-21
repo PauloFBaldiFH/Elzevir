@@ -160,6 +160,8 @@ pub struct Restored {
     pub work: Option<WorkId>,
     /// The Instance, when it came back.
     pub instance: Option<InstanceId>,
+    /// The Instance of an Item that came back alone, already in the catalog.
+    pub record: Option<InstanceId>,
     /// The Items that came back, by number.
     pub items: Vec<ItemId>,
     /// What no longer fits, in the order it was found.

@@ -49,7 +49,7 @@
 15. **Search and harvest.** The Instance is indexed again by the writer's effect. Its OAI-PMH date is that of the return.
 16. **Refusals.** Not in the bin (never deleted, already restored by someone else, or purged); description only, for now (item 21); an image written by a newer version; an Item whose Instance is not in the catalog; an Item whose branch or policy is gone. A refusal writes nothing.
 17. **Permission.** "Delete records" for a Hub, a Work or an Instance, and "Delete Items" for an Item alone: whoever may delete may restore, whoever deleted it (ADR 0026, choice 2). Koha has a permission of its own, `editcatalogue.records_restore`; here undoing one's own mistake never waits for someone else.
-18. **History.** The command is in the History of every entity it brought back, as "Restored from the bin". The Items a record lost stay named there after they return.
+18. **History.** The command is in the History of every entity it brought back, as "Restored from the bin"; an Item that came back alone shows as "Item restored from the bin" in its own History and in its record's. The Items a record lost stay named there after they return.
 
 ## 4. What the next slices bring
 

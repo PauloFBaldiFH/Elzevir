@@ -111,6 +111,9 @@ pub fn koha_permissions(flags: u64, granted: &BTreeSet<(u32, String)>) -> BTreeS
             Permission::PublicLists => sub(LISTS, "edit_public_lists"),
             Permission::LabelsAndCards => sub(TOOLS, "label_creator"),
             Permission::DeleteItems => sub(TOOLS, "items_batchdel"),
+            // Koha deletes a record with the permission that edits it (record-bin.md,
+            // item 17).
+            Permission::DeleteRecords => sub(EDIT_CATALOGUE, "edit_catalogue"),
             Permission::Budgets => sub(ACQUISITION, "period_manage"),
             Permission::Funds => sub(ACQUISITION, "budget_manage"),
             Permission::AllFunds => sub(ACQUISITION, "budget_manage_all"),

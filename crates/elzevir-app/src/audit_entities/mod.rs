@@ -433,6 +433,7 @@ fn catalog(command: &CatalogCommand, output: &CatalogOutput) -> Touched {
         | CatalogCommand::AddRelatedWork(_)
         | CatalogCommand::ChangeItems(_)
         | CatalogCommand::DeleteItems(_)
+        | CatalogCommand::Restore(_)
         | CatalogCommand::ConfirmIdentifier(_)
         | CatalogCommand::ConfirmIdentifiers(_)
         | CatalogCommand::MoveInstance(_)

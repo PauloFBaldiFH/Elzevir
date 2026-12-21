@@ -9,6 +9,7 @@ use std::collections::BTreeSet;
 
 use elzevir_domain::account::PaymentKind;
 use elzevir_domain::patron::PatronId;
+use elzevir_domain::statement::EntityKind;
 use serde::{Deserialize, Serialize};
 
 use crate::accounts::PaymentRequest;
@@ -908,6 +909,7 @@ impl WriteCommand {
             Self::Catalog(CatalogCommand::ChangeItems(_)) => "catalog.change_items",
             Self::Catalog(CatalogCommand::ChangeItemList(_)) => "catalog.change_item_list",
             Self::Catalog(CatalogCommand::DeleteItems(_)) => "catalog.delete_items",
+            Self::Catalog(CatalogCommand::Restore(_)) => "catalog.restore",
             Self::Catalog(CatalogCommand::ChangeSavedList(_)) => "catalog.change_saved_list",
             Self::Catalog(CatalogCommand::ChangeSavedSearch(_)) => "catalog.change_saved_search",
             Self::Catalog(CatalogCommand::NameCodes(_)) => "catalog.name_codes",
@@ -1069,6 +1071,14 @@ impl WriteCommand {
             Self::PrintSettings(_) => Permission::LabelsAndCards,
             // Koha: `tools.items_batchdel` (item-batches.md, item 22).
             Self::Catalog(CatalogCommand::DeleteItems(_)) => Permission::DeleteItems,
+            // Whoever may delete may restore (record-bin.md, item 17); Koha asks
+            // `editcatalogue.records_restore`.
+            Self::Catalog(CatalogCommand::Restore(restore)) => match restore.entity.entity {
+                EntityKind::Item => Permission::DeleteItems,
+                EntityKind::Hub | EntityKind::Work | EntityKind::Instance => {
+                    Permission::DeleteRecords
+                }
+            },
             // Koha: `acquisition.budget_manage` and `budget_manage_all` (budgets.md, item 15).
             Self::Budgets(command) if command.changes_a_fund() => Permission::Funds,
             // Koha: `acquisition.period_manage` (budgets.md, item 15).
@@ -1196,12 +1206,12 @@ impl WriteCommand {
                 granted.contains(&Permission::Cataloguing)
                     && granted.contains(&Permission::CirculationBackOffice)
             }
-            // Deleting the records left without Items needs the cataloguing permission too,
-            // as Koha shows `del_records` only with `edit_catalogue` (item-batches.md,
-            // item 31).
+            // Deleting the records left without Items needs the permission to delete
+            // records too, as Koha shows `del_records` only with `edit_catalogue`
+            // (item-batches.md, item 31).
             Self::Catalog(CatalogCommand::DeleteItems(deletion)) if deletion.delete_empty => {
                 granted.contains(&Permission::DeleteItems)
-                    && granted.contains(&Permission::Cataloguing)
+                    && granted.contains(&Permission::DeleteRecords)
             }
             _ => granted.contains(&self.permission()),
         }
@@ -1317,7 +1327,7 @@ mod tests {
     }
 
     #[test]
-    fn deleting_the_empty_records_needs_cataloguing_as_well() {
+    fn deleting_the_empty_records_needs_deleting_records_as_well() {
         use crate::item_deletion::ItemDeletion;
         let deletion = ItemDeletion::new(vec![elzevir_domain::catalog::ItemId(1)]).unwrap();
         let items = WriteCommand::Catalog(CatalogCommand::DeleteItems(deletion.clone()));
@@ -1327,15 +1337,37 @@ mod tests {
         let both: BTreeSet<Permission> = [
             Permission::StaffInterface,
             Permission::DeleteItems,
+            Permission::DeleteRecords,
+        ]
+        .into();
+        let cataloguer: BTreeSet<Permission> = [
+            Permission::StaffInterface,
+            Permission::DeleteItems,
             Permission::Cataloguing,
         ]
         .into();
-        let cataloguer: BTreeSet<Permission> =
-            [Permission::StaffInterface, Permission::Cataloguing].into();
         assert!(items.allowed(&deleter));
         assert!(!records.allowed(&deleter));
         assert!(records.allowed(&both));
         assert!(!records.allowed(&cataloguer));
+    }
+
+    #[test]
+    fn restoring_needs_the_permission_of_deleting() {
+        use crate::record_bin::{Restore, RestoredItems};
+        let restore = |entity| {
+            WriteCommand::Catalog(CatalogCommand::Restore(Restore {
+                entity: elzevir_domain::statement::EntityRef { entity, id: 1 },
+                items: RestoredItems::default(),
+            }))
+        };
+        for entity in [EntityKind::Hub, EntityKind::Work, EntityKind::Instance] {
+            assert_eq!(restore(entity).permission(), Permission::DeleteRecords);
+        }
+        assert_eq!(
+            restore(EntityKind::Item).permission(),
+            Permission::DeleteItems
+        );
     }
 
     #[test]
