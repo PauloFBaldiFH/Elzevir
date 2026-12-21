@@ -213,6 +213,7 @@ fn dispatch(
         WriteCommand::Board(command) => crate::board::apply(tx, command),
         WriteCommand::Content(command) => crate::contents::apply(tx, command),
         WriteCommand::Appearance(command) => crate::appearance::apply(tx, command),
+        WriteCommand::AuthorTable(command) => crate::author_tables::apply(tx, command),
         WriteCommand::CatalogSettings(command) => crate::catalog_settings::apply(tx, command),
         WriteCommand::CirculationSettings(command) => {
             crate::circulation_settings::apply(tx, command)

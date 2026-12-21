@@ -128,6 +128,7 @@ fn tables(connection: &Connection) -> Result<Vec<String>, rusqlite::Error> {
                             'record_lists', 'record_list_entries', 'record_list_sharees',
                             'record_list_invitations',
                             'print_sheets', 'printer_adjustments', 'label_designs',
+                            'author_table_versions', 'author_table_events',
                             'label_batches', 'label_batch_entries', 'label_print_defaults', 'print_images', 'catalog_settings', 'call_number_profiles', 'circulation_settings', 'desk_exception_reasons', 'branch_barcode_prefixes', 'card_designs', 'card_printed_fields', 'card_batches', 'card_batch_entries', 'card_print_defaults',
                             'budgets', 'funds', 'fund_users', 'suggestion_costs',
                             'control_numbers', 'host_keys', 'instance_hosts',

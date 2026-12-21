@@ -1066,6 +1066,8 @@ const MIGRATIONS: &[&str] = &[
     // by `circulation_settings::add_block_columns` when missing, so that tests can run the
     // step again.
     "SELECT 1;",
+    // 227. Immutable author table versions and their selection history.
+    include_str!("author_tables.sql"),
 ];
 
 /// The migration that creates `match_keys`.

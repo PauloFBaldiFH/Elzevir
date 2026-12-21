@@ -148,6 +148,13 @@ export async function checkGuidance(page, base, signOut) {
     assert.equal(await preview.getAttribute("href"), `/search?q=Mira&in=author&${key}=${year}&advanced=1`);
     assert.ok((await status.locator("li").last().innerText()).includes(year));
   }
+  await submit(filters, 'sobre "Rios" publicadas 1992–1997', 200);
+  await preview.waitFor();
+  const interval = new URL(await preview.getAttribute("href"), base).searchParams;
+  assert.equal(interval.get("year_from"), "1992");
+  assert.equal(interval.get("year_to"), "1997");
+  await submit(filters, 'about "Rivers" 1997-1992', 422);
+  assert.equal(await form.locator("a[href], li").count(), 0);
   // Show both endpoints before opening the catalog. Never guess the century.
   await submit(filters, 'sobre "Rios" na década de 1990', 200);
   await preview.waitFor();

@@ -8,7 +8,7 @@ use sha2::{Digest, Sha256};
 const FORMAT: u8 = 1;
 
 /// A verified section, with provenance and activation kept separate.
-#[derive(Serialize)]
+#[derive(Clone, PartialEq, Eq, Serialize)]
 pub struct Version {
     format: u8,
     sha256: String,
@@ -85,6 +85,15 @@ impl Check {
             sha256: digest(&content),
             content,
         })
+    }
+}
+
+impl std::fmt::Debug for Version {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Version")
+            .field("format", &self.format)
+            .field("sha256", &self.sha256)
+            .finish_non_exhaustive()
     }
 }
 

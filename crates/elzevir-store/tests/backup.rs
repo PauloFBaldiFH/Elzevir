@@ -146,11 +146,11 @@ fn inventory_report_migration_and_snapshot_keep_private_revisions() {
              DROP TABLE import_source_rows; DROP TABLE import_activities; DROP TABLE import_catalog_cursors; DROP TABLE content_versions; DROP TABLE page_former_slugs; DROP TABLE contents;
              DROP TABLE notice_short_texts;
              ALTER TABLE patrons DROP COLUMN mobile_number;
-             DROP TABLE due_notice_preferences;
-             DROP TABLE movement_receipts;
+             DROP TABLE due_notice_preferences; DROP TABLE movement_receipts;
              DROP INDEX returned_loans_by_item;
              ALTER TABLE returned_loans DROP COLUMN renewed_at;
              DROP INDEX returned_loans_by_local_day;
+             DROP TABLE author_table_events; DROP TABLE author_table_versions;
              DROP TABLE report_shares; DROP TABLE report_categories; DROP TABLE report_favorites; DROP TABLE report_branch_grants; DROP TABLE report_revisions; DROP TABLE report_definitions; PRAGMA user_version=76",
         )
         .unwrap();
