@@ -114,6 +114,7 @@ pub(crate) fn run(args: &ExportAuthoritiesArgs) -> Result<(), String> {
             kinds: args.classes.iter().map(|class| (*class).into()).collect(),
             agency: args.agency.clone(),
         },
+        only: None,
         format,
         today: jiff::Zoned::now().date(),
         batch: BATCH,

@@ -1361,6 +1361,11 @@ a.card-works { text-decoration: none; }
    to 39): a tab per class, then the rows as the unused authorities list draws them. */
 .authority-tabs { display: flex; gap: 16px; margin: 8px 0; }
 .authority-tabs a[aria-current="page"] { font-weight: 600; text-decoration: none; }
+.authority-export form { display: grid; gap: 16px; max-width: 46rem; }
+.authority-export-classes { display: flex; flex-wrap: wrap; gap: 6px 18px; }
+.authority-export-agency { display: grid; gap: 4px; margin: 0; }
+.authority-export-agency label { font-weight: 600; }
+.authority-export-agency input { max-width: 20rem; }
 .authority-list { list-style: none; margin: 12px 0; padding: 0 12px; border: 1px solid var(--elzevir-color-border); border-radius: 10px; background: var(--card-bg); }
 .authority-line { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; padding: 6px 0; border-top: 1px solid var(--elzevir-color-border); }
 .authority-line:first-child { border-top: 0; }
