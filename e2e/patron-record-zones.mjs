@@ -5,7 +5,8 @@
 // with its value, limit and source; the refusal that says the same; the desk exception by
 // permission; the payment that clears the Situation; two loans; and the next patron, with
 // nothing left of the first. Item W2-04 adds the sections and the steps by key: F9 to the
-// payment, and Ctrl+Down, Ctrl+Space and F4 to renew without leaving the barcode field.
+// payment, and Ctrl+Down, Ctrl+Space and F4 to renew without leaving the barcode field; then
+// signing out, after which "back" shows no patron, and the History that says who did what.
 //
 // Usage: node patron-record-zones.mjs <elzevir binary> [browser ...]
 import assert from "node:assert/strict";
@@ -394,6 +395,47 @@ async function check(name, browser, base, dir) {
   assert.deepEqual(audited, [["circ.checkout", 3], ["circ.pay", 1], ["circ.renew", 3], ["patrons.renew_enrolment", 1]], `${name}: the audit`);
   const reasons = rows(dir, "SELECT seq FROM audit_log WHERE kind = 'circ.checkout' AND command LIKE '%Exam week%'");
   assert.equal(reasons.length, 1, `${name}: the exception's reason is in its audit entry`);
+  await signedOut(name, page);
+  await context.close();
+  await history(name, browser, base);
+}
+
+/** Step 8. After signing out, "back" finds no patron. */
+async function signedOut(name, page) {
+  await page.click("#staff-bar .user-chip");
+  await page.click("#staff-bar form[action='/equipe/logout'] button");
+  await page.waitForURL(/\/equipe\/login$/);
+  for (let step = 1; step <= 4; step++) {
+    await page.goBack().catch(() => {});
+    await page.waitForLoadState("load");
+    const html = await page.content();
+    for (const patron of [OWING, EXPIRED]) {
+      const shown = html.includes(patron.surname) || html.includes(patron.card);
+      assert.ok(!shown, `${name}: "back" ${step} shows a patron at ${page.url()}`);
+    }
+  }
+}
+
+/** Step 9. The first patron's History: the openings, the exception with its reason and the
+ * payment, each with its account and time. */
+async function history(name, browser, base) {
+  const { context, page } = await open(browser, base, "senior", OWING.card);
+  const [section] = await page.locator("a[href='/equipe/leitores/1/historico']").all();
+  assert.ok(section, `${name}: the record leads to its History`);
+  await page.goto(`${base}/equipe/leitores/1/historico`);
+  const lines = await page.locator(".trail-list > li").evaluateAll((all) =>
+    all.map((line) => {
+      const text = (selector) => line.querySelector(selector)?.textContent ?? "";
+      return { at: line.querySelector("time")?.dateTime ?? "", who: text(".history-who"), what: text(".history-what") };
+    }),
+  );
+  const found = (who, what) => lines.filter((line) => line.who === who && what.test(line.what));
+  assert.ok(found("desk", /^Record opened/).length >= 1, `${name}: the opening by the first account`);
+  assert.ok(found("senior", /^Record opened/).length >= 2, `${name}: the openings by the second`);
+  assert.equal(found("senior", /through a desk exception: .*Exam week/).length, 1, `${name}: the exception and its reason`);
+  assert.equal(found("senior", /^Paid 6\.00$/).length, 1, `${name}: the payment`);
+  assert.equal(found("senior", /^Renewed /).length, 3, `${name}: a line for each renewal`);
+  assert.ok(lines.every((line) => /^\d{4}-\d\d-\d\dT/.test(line.at)), `${name}: each line has its time`);
   await context.close();
 }
 
@@ -408,7 +450,7 @@ for (const name of browsers) {
     } finally {
       await browser.close();
     }
-    console.log(`${name}: the Situation agrees with every answer, and the next patron finds nothing of the first`);
+    console.log(`${name}: the Situation agrees with every answer, nothing of a patron is left behind, and the History tells it all`);
   } finally {
     // The server writes its index as it stops; remove the folder after it exits.
     const exited = server.exitCode === null && server.signalCode === null ? once(server, "exit") : null;
