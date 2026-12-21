@@ -1,0 +1,10 @@
+{% extends "staff_base.html" %}
+{% block scope %}acervo{% endblock %}
+{% block title %}{{ t.get("cords") }} · {{ list.title }}{% endblock %}
+{% block content %}
+<div class="works-form cords-page">
+<p>{% if let Some(family) = list.family %}<a href="{{ family }}">{{ t.get("cords-back") }}</a>{% else %}<a href="/equipe/acervo">{{ t.get("trail-catalog-back") }}</a>{% endif %}</p>
+<h1>{{ t.get("cords") }}</h1>
+{% include "staff_cord_lines.html" %}
+</div>
+{% endblock %}

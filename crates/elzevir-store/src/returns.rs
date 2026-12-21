@@ -3,6 +3,7 @@
 
 use elzevir_app::circulation_rules::{CirculationOutput, CirculationRefusal, RuleKind};
 use elzevir_app::commands::{WriteOutput, WriteRefusal};
+use elzevir_app::holds::CheckinHold;
 use elzevir_app::item_status::LostFound;
 use elzevir_app::loans::{CheckedIn, CheckinRefusal, CheckinRequest, checked_barcode};
 use elzevir_domain::account::OverdueStatus;
@@ -44,15 +45,15 @@ fn storage(error: rusqlite::Error) -> CommandFailed<WriteRefusal> {
     StoreError::from(error).into()
 }
 
-struct Item {
-    id: i64,
-    home: BranchId,
-    holding: BranchId,
+pub(crate) struct Item {
+    pub(crate) id: i64,
+    pub(crate) home: BranchId,
+    pub(crate) holding: BranchId,
     policy: PolicyId,
     withdrawn: i64,
-    lost: i64,
+    pub(crate) lost: i64,
     replacement_price: Option<i64>,
-    instance: i64,
+    pub(crate) instance: i64,
     not_for_loan: i64,
 }
 
@@ -63,7 +64,7 @@ struct Loan {
     issued: Zoned,
 }
 
-fn find_item(connection: &Connection, barcode: &str) -> rusqlite::Result<Option<Item>> {
+pub(crate) fn find_item(connection: &Connection, barcode: &str) -> rusqlite::Result<Option<Item>> {
     connection
         .query_row(
             "SELECT id, home_branch, holding_branch, policy_id, withdrawn, lost,
@@ -139,7 +140,7 @@ fn returned_at<'a>(
 /// When the loan ended and whether the desk gave that moment, and the library's policy.
 type Late<'a> = (&'a Zoned, &'a CheckinRequest, &'a CirculationPolicy);
 
-fn open_transfer(
+pub(crate) fn open_transfer(
     connection: &Connection,
     item: i64,
 ) -> rusqlite::Result<Option<(i64, OpenTransfer)>> {
@@ -159,6 +160,29 @@ fn open_transfer(
             },
         )
         .optional()
+}
+
+/// The hold the Item answers once it is at `at`; none when it is withdrawn.
+pub(crate) fn hold_answered(
+    connection: &Connection,
+    rules: &[CirculationRule],
+    item: &Item,
+    at: BranchId,
+) -> rusqlite::Result<Option<CheckinHold>> {
+    if item.withdrawn != 0 {
+        return Ok(None);
+    }
+    let there = CheckinItem {
+        item: HoldItem {
+            id: ItemId(item.id),
+            home: item.home,
+            holding: at,
+            policy: item.policy,
+        },
+        instance: item.instance,
+        not_for_loan: item.not_for_loan,
+    };
+    hold_at_checkin(connection, rules, &there)
 }
 
 /// The `returnbranch` rule of the Item's home branch and policy.
@@ -336,21 +360,7 @@ pub(crate) fn checkin(
     let transfer = open_transfer(connection, item.id).map_err(storage)?;
     let rules = read_rules(connection).map_err(storage)?;
     // Koha looks for the hold once the Item is at the desk's branch.
-    let hold = if item.withdrawn == 0 {
-        let at_desk = CheckinItem {
-            item: HoldItem {
-                id: ItemId(item.id),
-                home: item.home,
-                holding: request.desk,
-                policy: item.policy,
-            },
-            instance: item.instance,
-            not_for_loan: item.not_for_loan,
-        };
-        hold_at_checkin(connection, &rules, &at_desk).map_err(storage)?
-    } else {
-        None
-    };
+    let hold = hold_answered(connection, &rules, &item, request.desk).map_err(storage)?;
     let policy = return_policy(&rules, &item);
     let return_to = return_branch(policy, request.desk, item.home, item.holding);
     let return_blocked =
