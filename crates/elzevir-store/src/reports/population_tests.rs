@@ -94,6 +94,12 @@ fn works_and_instances_preserve_empty_entities_and_match_the_catalog() {
 #[test]
 fn population_sources_reject_foreign_fields_and_joins() {
     for denied in [
+        "SELECT work_count FROM hubs_v1",
+        "SELECT work_count FROM work_holdings_v1",
+        "SELECT work_id FROM hub_holdings_v1",
+        "SELECT instance_id FROM hub_holdings_v1",
+        "SELECT item_id FROM hub_holdings_v1",
+        "SELECT hub_id FROM hub_holdings_v1, works_v1",
         "SELECT item_count FROM instances_v1",
         "SELECT instance_count FROM instance_holdings_v1",
         "SELECT item_id FROM instance_holdings_v1",
@@ -247,6 +253,13 @@ fn population_export_crosses_an_empty_sample_using_its_own_row_key() {
     )
     .unwrap();
     for (name, key, column, flag, expected) in [
+        (
+            "hub_holdings_v1",
+            "hub_id",
+            "work_count",
+            "has_items",
+            Some(Cell::Integer(0)),
+        ),
         (
             "hubs_v1",
             "hub_id",
@@ -895,8 +908,8 @@ fn hub_holdings_count_each_level_once_including_empty_parents() {
          CREATE TABLE items(id INTEGER PRIMARY KEY, instance_id, withdrawn);
          INSERT INTO hubs VALUES (2),(4),(6);
          INSERT INTO works VALUES (1,2),(2,2),(3,2),(4,4),(5,NULL);
-         INSERT INTO instances VALUES (10,1),(11,1),(12,2),(13,4),(14,5);
-         INSERT INTO items VALUES (1,10,0),(2,10,1),(3,12,1),(4,14,1);",
+         INSERT INTO instances VALUES (10,1),(11,1),(12,2),(13,4),(14,5),(15,2);
+         INSERT INTO items VALUES (1,10,0),(2,10,1),(3,12,1),(4,14,1),(5,15,0),(6,15,0);",
     )
     .unwrap();
     let sql = "SELECT hub_id,work_count,instance_count,item_count,withdrawn_count,has_items FROM hub_holdings_v1 ORDER BY hub_id";
@@ -917,9 +930,27 @@ fn hub_holdings_count_each_level_once_including_empty_parents() {
     assert_eq!(
         rows,
         [
-            row(&[2, 3, 3, 3, 2, 1]),
+            row(&[2, 3, 4, 5, 2, 1]),
             row(&[4, 1, 1, 0, 0, 0]),
             row(&[6, 0, 0, 0, 0, 0]),
         ]
+    );
+    let sample = studio::sample_after(&db, InventorySource::HubHoldings, None).unwrap();
+    assert_eq!(studio::preview(&sample, sql, 0).unwrap().rows, rows);
+    let totals = "SELECT SUM(work_count), SUM(instance_count), SUM(item_count), SUM(withdrawn_count) FROM hub_holdings_v1";
+    let summary = Definition::try_from_sql(totals).unwrap();
+    assert_eq!(
+        studio::preview(&sample, &summary.sql().unwrap(), 0)
+            .unwrap()
+            .rows,
+        [row(&[4, 5, 5, 2])]
+    );
+    let filter = "SELECT hub_id FROM hub_holdings_v1 WHERE work_count > :value ORDER BY hub_id";
+    let filtered = Definition::try_from_sql(filter).unwrap();
+    assert_eq!(
+        studio::preview(&sample, &filtered.sql().unwrap(), 1)
+            .unwrap()
+            .rows,
+        [row(&[2])]
     );
 }

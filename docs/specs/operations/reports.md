@@ -977,8 +977,9 @@ same undo step. Omit `group_by` without keys. Keep the original field name
 for one key and use an ordered array for several keys.
 
 For holdings, **Sum**, **Average**, **Minimum** and **Maximum** apply to
-Item and withdrawn Item counts per Work or Instance, and Instance counts
-per Work. Keep selected quantities or select the first available quantity
+Item and withdrawn Item counts per Hub, Work or Instance, Instance counts
+per Hub or Work, and Work counts per Hub. Keep selected quantities or
+select the first available quantity
 if none were selected. Undo restores the previous projection. Identifiers,
 flags and positions can group results but cannot be measured this way.
 Count zero holdings as zero. Ignore NULL operands. For an empty selection,
