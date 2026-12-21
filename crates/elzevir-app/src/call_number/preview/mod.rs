@@ -6,14 +6,16 @@ use elzevir_domain::call_number::{AuthorTable, MAX_TABLE_LINES, name_key, split_
 use serde::{Deserialize, Serialize};
 use std::{collections::BTreeMap, time::Instant};
 
+mod review;
 mod version;
+pub use review::{Baseline, Review, Submission};
 pub use version::{Refusal, Version};
 
 /// Same byte ceiling as the installed file.
 pub const MAX_BYTES: usize = 8 * 1024 * 1024;
 
 /// One-based columns. Without a sheet, a missing delimiter means printed rows.
-#[derive(Deserialize)]
+#[derive(Deserialize, Serialize)]
 pub struct Mapping {
     sheet: Option<usize>,
     delimiter: Option<Delimiter>,
@@ -244,16 +246,24 @@ pub fn check(
     map: &Mapping,
     installed: Option<&AuthorTable>,
 ) -> Result<Report, (&'static str, u64)> {
-    let start = Instant::now();
-    let limit = ("limit", 0);
-    if bytes.len() > MAX_BYTES || (map.sheet.is_none() && invalid_text(bytes)) {
-        return Err(limit);
-    }
     let baseline = map
         .section
         .as_deref()
         .map(|id| installed.and_then(|t| t.select(id)).ok_or(("missing", 0)))
         .transpose()?;
+    check_selected(bytes, map, baseline)
+}
+
+fn check_selected(
+    bytes: &[u8],
+    map: &Mapping,
+    baseline: Option<&AuthorTable>,
+) -> Result<Report, (&'static str, u64)> {
+    let start = Instant::now();
+    let limit = ("limit", 0);
+    if bytes.len() > MAX_BYTES || (map.sheet.is_none() && invalid_text(bytes)) {
+        return Err(limit);
+    }
     let mut check = Check::default();
     if map.delimiter.is_some() || map.sheet.is_some() {
         let h = map.heading.unwrap_or(1);

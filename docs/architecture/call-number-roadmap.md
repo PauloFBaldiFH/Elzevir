@@ -6,11 +6,13 @@ and [implementation decisions](05-implementation-decisions.md). It changes no
 product behavior. [The working specification](../specs/catalog/call-number.md)
 describes what ships. Keep proposed behavior here until its slice lands.
 
-**Resume at CN-03d after checking [CN-03c](https://github.com/PauloFBaldiFH/Elzevir/pull/1434) and the status of [ADR 0024](../adr/0024-author-table-versions.md).**
-Bind the reviewed profile impact to the takeover. Recheck the file baseline, mapping,
-digest, affected profiles and expected revision at apply time. Enforce
-administration and CSRF at the web boundary. Keep generation on the existing
-file until mixed ownership and CN-04 recovery are verified.
+**Resume at CN-04 after checking [CN-03d](https://github.com/PauloFBaldiFH/Elzevir/pull/1436) and the status of [ADR 0024](../adr/0024-author-table-versions.md).**
+Verify all managed versions and selected references on restore. Exercise mixed
+ownership and legacy archives through both recovery paths. Pin a revision
+per generation batch. Before enabling activation, connect the CN-03d review
+to an authenticated administrator session, resolve ownership server-side,
+require CSRF and recheck the fresh submission. Keep the current generation
+path until recovery passes.
 Do not wait for a scan, implement all phases at once or rebuild existing profiles.
 The IDs below are units of acceptance. Split them into reviewable PRs where needed.
 A slash between IDs in a dependency list means both are required.
@@ -286,4 +288,5 @@ is work in review. Confirm the merge and evidence before claiming completion.
 | CN-02b merged | 1805244a4, codex/cn02b-xlsx | [#1379](https://github.com/PauloFBaldiFH/Elzevir/pull/1379), Catalog settings | XLSX sheet choice, sparse rows, text digits, numeric warnings and formula refusal | Read only, human review pending | CN-03, version storage and rollback design with CN-04 |
 | CN-03a merged | bdc5c4772, codex/cn03-author-versions | [#1402](https://github.com/PauloFBaldiFH/Elzevir/pull/1402), section content and recovery contract | Canonical bytes, SHA-256, exact reader round trip and refusal tests | Proposed ADR, no persistence or activation | CN-03b, schema and writer with immutable versions, baseline capture and rollback tests |
 | CN-03b merged | 99b267128, codex/cn03b-version-store | [#1413](https://github.com/PauloFBaldiFH/Elzevir/pull/1413), internal SQLite history | Restart, stale writes, baseline rollback, failed writes and corrupt payloads | Proposed ADR, no user activation or live resolution | CN-03c, reviewed takeover and profile impact, then CN-04 restore checks |
-| CN-03c implemented, verify merge | e39cb2014, codex/cn03c-profile-impact | [#1434](https://github.com/PauloFBaldiFH/Elzevir/pull/1434), section comparison | Saved profile names, matching definitions checked again by the writer | Read-only preview, no activation request | CN-03d, bind reviewed file, mapping, digest, section revision and profile impact, then CN-04 |
+| CN-03c merged | e39cb2014, codex/cn03c-profile-impact | [#1434](https://github.com/PauloFBaldiFH/Elzevir/pull/1434), section comparison | Saved profile names, matching definitions checked again by the writer | Read-only preview, no activation request | CN-03d, bind reviewed file, mapping, digest, section revision and profile impact, then CN-04 |
+| CN-03d implemented, verify merge | bc4eb48d4, codex/cn03d-reviewed-import | [#1436](https://github.com/PauloFBaldiFH/Elzevir/pull/1436), internal confirmation | Reparse, validated baseline, checked revision, takeover and rollback | No activation endpoint or session binding | CN-04 recovery and resolution before exposing CN-03 activation |
