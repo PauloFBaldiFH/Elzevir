@@ -620,7 +620,8 @@ fn a_named_table_stays_selected_when_its_file_section_disappears() {
     assert_status(&post(address, &chief, path, &fields), 303);
     let compare = |suffix: &str| {
         let response = request(
-            address, "POST",
+            address,
+            "POST",
             &format!("/equipe/admin/catalogo/tabela/previa?encoding=utf8{suffix}"),
             &format!("{chief}X-CSRF-Token: {token}\r\nContent-Type: application/octet-stream\r\n"),
             "Ab 301",

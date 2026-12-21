@@ -1216,6 +1216,13 @@ document.addEventListener("submit", async (event) => {
       if (data.sheet) summary.unshift(msg("sheet-name") + " " + query.get("sheet") + "/" + data.sheets + " — " + data.sheet);
       if (data.numeric) summary.push(msg("numeric") + " (" + data.numeric + ")");
       results.querySelector("[data-counts]").textContent = summary.join(" · ");
+      const impact = results.querySelector("[data-impact]");
+      impact.hidden = !data.impact;
+      impact.textContent = "";
+      if (data.impact) {
+        const names = data.impact.names;
+        impact.textContent = names.length ? msg("profiles") + " " + names.length + " — " + names.join(" · ") : msg("unused");
+      }
       const body = results.querySelector("tbody");
       for (const entry of data.sample) {
         const row = body.insertRow();

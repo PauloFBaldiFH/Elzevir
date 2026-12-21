@@ -22,7 +22,11 @@ fn command(section: &str, expected: i64, change: Change) -> WriteCommand {
     WriteCommand::AuthorTable(Box::new(Command {
         section: section.into(),
         expected,
-        impact: elzevir_app::call_number::versions::Impact::review(section, &Default::default()).unwrap(),
+        impact: elzevir_app::call_number::versions::Impact::review(
+            section,
+            &std::collections::BTreeMap::new(),
+        )
+        .unwrap(),
         change,
     }))
 }
@@ -240,10 +244,19 @@ fn reviewed_profiles_are_rechecked_for_publication_and_rollback() {
     let store = open(&dir);
     let actor = admin(&store);
     let save = |row_version, name: &str, method| {
-        store.change(actor, CatalogSettingsCommand::Profile {
-            name: name.into(), row_version,
-            profile: Some(Box::new(Profile { method, ..Profile::default() })),
-        }).unwrap();
+        store
+            .change(
+                actor,
+                CatalogSettingsCommand::Profile {
+                    name: name.into(),
+                    row_version,
+                    profile: Some(Box::new(Profile {
+                        method,
+                        ..Profile::default()
+                    })),
+                },
+            )
+            .unwrap();
     };
     let submit = |cmd| store.submit_as(actor.0, cmd).unwrap().wait();
     submit(command("", 0, publish("Ab 001"))).unwrap();
@@ -252,11 +265,19 @@ fn reviewed_profiles_are_rechecked_for_publication_and_rollback() {
     submit(pending).unwrap();
     let rollback = command("", 2, Change::Rollback { version: 1 });
     save(2, "Study", Method::Title);
-    let stale = |cmd| assert!(matches!(submit(cmd),
-        Err(CommandFailed::Rejected(WriteRefusal::AuthorTable(Refusal::Stale)))));
+    let stale = |cmd| {
+        assert!(matches!(
+            submit(cmd),
+            Err(CommandFailed::Rejected(WriteRefusal::AuthorTable(
+                Refusal::Stale
+            )))
+        ));
+    };
     stale(rollback);
     let mut pending = command("", 2, publish("Ab 003"));
-    let WriteCommand::AuthorTable(ref mut review) = pending else {unreachable!()};
+    let WriteCommand::AuthorTable(ref mut review) = pending else {
+        panic!("expected section publication")
+    };
     review.impact = Impact::review("", &store.profiles().unwrap()).unwrap();
     assert_eq!(review.impact.names, ["Study"]);
     save(3, "Study", Method::Table);
