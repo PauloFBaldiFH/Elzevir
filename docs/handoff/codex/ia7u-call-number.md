@@ -6,3 +6,4 @@ Next: prove refusal and matching, implement markers, verify preview and workspac
 Decisions: keep punctuation and spaces. Only classification supports prefix search.
 Dead ends: none.
 How to check: run `cargo nextest run -E 'test(guided_discovery)'` and the staff guidance browser scenario.
+Tests after 731d8e336: guided_discovery_call_numbers failed on a missing plan as expected. Next implement and run the gates.

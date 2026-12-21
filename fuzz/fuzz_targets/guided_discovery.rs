@@ -51,6 +51,10 @@ fuzz_target!(|text: &str| {
                     .any(|word| matches!(word, "approximate" | "aproximado"));
                 assert_eq!(row.mode == Mode::Approximate, approximate);
             }
+            if row.field == RowField::CallNumber {
+                assert_eq!(row.mode, Mode::All);
+                assert!(!row.text.contains(['*', '?']));
+            }
             if row.field == RowField::Classification {
                 assert_eq!(row.mode, Mode::All);
                 assert!(row.text.chars().any(char::is_alphanumeric));

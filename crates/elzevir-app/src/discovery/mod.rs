@@ -742,6 +742,40 @@ mod tests {
     }
 
     #[test]
+    fn guided_discovery_call_numbers_preserve_whole_shelf_marks() {
+        for marker in [
+            "call number",
+            "with call number",
+            "número de chamada",
+            "com numero de chamada",
+        ] {
+            let text = format!(r#"{marker} “004.2  M57” ou "QA 76/3" desde 1990"#);
+            let plan = interpret(&text).unwrap();
+            assert_eq!(plan.rows.first.field, RowField::CallNumber);
+            assert_eq!(plan.rows.first.text, "004.2  M57");
+            let [other] = plan.rows.later.as_slice() else {
+                panic!("expected one alternative")
+            };
+            assert_eq!(
+                (other.field, other.operator),
+                (RowField::CallNumber, Operator::Or)
+            );
+            assert_eq!(other.text, "QA 76/3");
+            assert_eq!(plan.years, YearRange::parse(Some("1990"), None));
+        }
+        for text in [
+            r#"call number "004*""#,
+            r#"call number "004" or "Q? 76""#,
+            r#"by "Mira" except call number "8*6""#,
+            r#"call number "A" número de chamada "B""#,
+            r#"barcode "004""#,
+            r#"inventory number "004""#,
+        ] {
+            assert!(interpret(text).is_none(), "{text}");
+        }
+    }
+
+    #[test]
     fn guided_discovery_classification_keeps_each_explicit_prefix() {
         for marker in [
             "classification",
