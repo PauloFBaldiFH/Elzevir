@@ -33,6 +33,46 @@ try {
   const newReport = page.getByRole("link", {name:"New report / My reports"});
   const findColumn = page.getByRole("searchbox", {name:"Find a column", exact:true});
   const beforeColumnSearch = await definition.inputValue();
+  // Cancel a real navigation, including after an export and in the inactive editor.
+  async function stayInStudio() {
+    const prompt = page.waitForEvent("dialog", {timeout:5000}).then(async dialog => {
+      const type = dialog.type();
+      await dialog.dismiss();
+      assert.equal(type, "beforeunload");
+    });
+    await Promise.all([prompt, newReport.press("Enter")]);
+  }
+  const localName = page.locator('#report-editor [name="name"]');
+  await localName.fill("Local draft");
+  await stayInStudio();
+  assert.equal(await localName.inputValue(), "Local draft");
+  await localName.clear();
+  const localMode = page.locator('#report-editor [name="mode"]');
+  await localMode.selectOption("sql");
+  const localSql = page.locator("#studio-sql");
+  const initialSql = await localSql.inputValue();
+  await localSql.fill("SELECT item_id FROM inventory_v1");
+  await localMode.selectOption("blocks");
+  await stayInStudio();
+  await localMode.selectOption("sql");
+  assert.equal(await localSql.inputValue(), "SELECT item_id FROM inventory_v1");
+  await localSql.fill(initialSql);
+  await localMode.selectOption("blocks");
+  await page.locator("#column-holding_branch_id").press("Space");
+  const localDownload = page.waitForEvent("download");
+  await page.locator('button[value="csv"]').press("Enter");
+  await localDownload;
+  await stayInStudio();
+  assert.notEqual(await definition.inputValue(), beforeColumnSearch);
+  await page.locator("#studio-undo").press("Enter");
+  assert.equal(await definition.inputValue(), beforeColumnSearch);
+  const unexpected = [];
+  const accept = dialog => { unexpected.push(dialog.type()); return dialog.accept(); };
+  page.on("dialog", accept);
+  await newReport.press("Enter");
+  await page.waitForLoadState();
+  page.off("dialog", accept);
+  assert.deepEqual(unexpected, []);
   await findColumn.fill("BRANCH hólding");
   assert.ok(await page.locator("#column-withdrawn").isHidden());
   assert.ok(await page.locator("#column-item_id").isVisible());
