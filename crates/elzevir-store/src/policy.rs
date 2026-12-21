@@ -37,7 +37,8 @@ pub(crate) fn circulation_row(connection: &Connection) -> rusqlite::Result<Circu
                     hold_debt_limit, overdue_fine_cap, row_version, allow_fine_override,
                     all_fines_need_override, overdues_block_renewing, fines_calendar,
                     fines_include_grace_period, charge_fines_on_closed_days,
-                    suspensions_calendar, cumulative_restriction_periods
+                    suspensions_calendar, cumulative_restriction_periods,
+                    overdue_notice_calendar
                FROM circulation_settings WHERE id = 1",
             [],
             |row| {
@@ -73,6 +74,7 @@ pub(crate) fn circulation_row(connection: &Connection) -> rusqlite::Result<Circu
                     cumulative_restriction_periods: row
                         .get::<_, Option<i64>>(13)?
                         .map(|saved| saved != 0),
+                    overdue_notice_calendar: row.get::<_, Option<i64>>(14)?.map(|saved| saved != 0),
                 })
             },
         )
