@@ -124,6 +124,8 @@ struct Shown {
     next: Vec<NextBarcode>,
     /// The first branch, in name order, with a barcode prefix (item 17).
     branch: Option<String>,
+    /// Sections generation reads now, managed ones included (ADR 0024).
+    tables: elzevir_app::call_number::Tables,
 }
 
 /// The settings and what each format gives today, read together.
@@ -134,6 +136,7 @@ async fn read(
     let store = Arc::clone(store);
     let catalog = Arc::clone(&state.inner.opac.catalog);
     let today = crate::circulation::now(state).date();
+    let file = state.inner.config.author_table.clone();
     let read = move || -> Result<_, CatalogSettingsError> {
         let codes = catalog
             .codes()
@@ -157,6 +160,7 @@ async fn read(
             profiles: store.profiles()?,
             next,
             branch: first.map(|(branch, _)| codes.branch(*branch).to_owned()),
+            tables: store.author_tables(file)?,
         })
     };
     match tokio::task::spawn_blocking(read).await {
@@ -183,6 +187,7 @@ fn page(
         scopes,
         next,
         branch,
+        tables,
     } = shown;
     // Prefixes are typed on the registries page, which needs cataloguing.
     let to_branches = session.identity.can(Permission::Cataloguing);
@@ -229,14 +234,8 @@ fn page(
             .author_table
             .as_deref()
             .map(|table| inspection::inspect(table, params, shown, t)),
-        table_names: state
-            .inner
-            .config
-            .author_table
-            .iter()
-            .flat_map(|t| t.names().map(str::to_owned))
-            .collect(),
-        table_available: state.inner.config.author_table.is_some(),
+        table_names: tables.names().into_iter().map(str::to_owned).collect(),
+        table_available: tables.available(),
         formats,
         row_version: settings.row_version,
         from_file,
@@ -474,16 +473,20 @@ pub(crate) async fn profile(
     }
     let profile = match fields.action.as_str() {
         "create" | "save" if fields.profile.valid() => {
-            if fields.profile.layout.contains("{notation}")
-                && matches!(fields.profile.method, Method::Table | Method::Title)
-                && state
-                    .inner
-                    .config
-                    .author_table
-                    .as_ref()
-                    .and_then(|t| t.select(&fields.profile.table_name))
-                    .is_none()
-            {
+            let section = fields.profile.table_name.clone();
+            let check = Arc::clone(&store);
+            let file = state.inner.config.author_table.clone();
+            // A selected section that fails verification still exists; generation refuses it.
+            let present = tokio::task::spawn_blocking(move || {
+                check
+                    .author_tables(file)
+                    .map(|tables| !matches!(tables.section(&section), Ok(None)))
+            });
+            let present = match present.await {
+                Ok(Ok(present)) => present,
+                _ => return StatusCode::SERVICE_UNAVAILABLE.into_response(),
+            };
+            if fields.profile.uses_section(&fields.profile.table_name) && !present {
                 let key = if fields.profile.table_name.is_empty() {
                     "call-no-table"
                 } else {

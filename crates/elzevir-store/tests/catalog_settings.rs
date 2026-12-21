@@ -384,3 +384,5 @@ fn assigned_registry_rows_cannot_be_removed_or_reused() {
 
 #[path = "catalog_settings/versions.rs"]
 mod versions;
+#[path = "catalog_settings/resolution.rs"]
+mod resolution;

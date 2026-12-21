@@ -1,0 +1,206 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//! The author table sections generation sees: managed sections shadow the startup file
+//! (ADR 0024). A preview pins what it used so a later switch makes it stale.
+use super::Profile;
+use elzevir_domain::call_number::AuthorTable;
+use sha2::{Digest, Sha256};
+use std::collections::{BTreeMap, BTreeSet};
+use std::sync::Arc;
+
+/// A managed section whose selected content failed verification.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, thiserror::Error)]
+#[error("the selected author table version failed verification")]
+pub struct Unverified;
+
+/// The latest committed selection of one managed section.
+#[derive(Clone, Debug)]
+pub struct Managed {
+    /// Latest event of the section.
+    pub revision: i64,
+    /// Creation revision of the selected content, zero for a file baseline.
+    pub version: i64,
+    /// Digest recorded with the selected content.
+    pub sha256: String,
+    /// The verified content, or why it cannot be used.
+    pub table: Result<Arc<AuthorTable>, Unverified>,
+}
+
+/// One consistent view for a request: the startup file and every managed selection
+/// read from a single committed snapshot.
+#[derive(Clone, Debug, Default)]
+pub struct Tables {
+    file: Option<Arc<AuthorTable>>,
+    managed: BTreeMap<String, Managed>,
+}
+
+impl Tables {
+    /// The startup file alone, as before any takeover.
+    #[must_use]
+    pub fn file(file: Option<Arc<AuthorTable>>) -> Self {
+        Self {
+            file,
+            managed: BTreeMap::new(),
+        }
+    }
+
+    /// Add the selection of a managed section, read with the others.
+    #[must_use]
+    pub fn with_managed(mut self, section: String, managed: Managed) -> Self {
+        self.managed.insert(section, managed);
+        self
+    }
+
+    /// Whether any section can be selected at all.
+    #[must_use]
+    pub fn available(&self) -> bool {
+        self.file.is_some() || !self.managed.is_empty()
+    }
+
+    /// The section a profile names. A managed section never falls back to the file.
+    ///
+    /// # Errors
+    /// [`Unverified`] when the managed selection failed verification.
+    pub fn section(&self, name: &str) -> Result<Option<&AuthorTable>, Unverified> {
+        match self.managed.get(name) {
+            Some(managed) => managed.table.as_deref().map(Some).map_err(|e| *e),
+            None => Ok(self.file.as_deref().and_then(|file| file.select(name))),
+        }
+    }
+
+    /// Named sections from either source, in identifier order, without the default.
+    #[must_use]
+    pub fn names(&self) -> BTreeSet<&str> {
+        let file = self.file.iter().flat_map(|file| file.names());
+        file.chain(self.managed.keys().map(String::as_str))
+            .filter(|name| !name.is_empty())
+            .collect()
+    }
+
+    /// Fingerprint the named profiles and the state of each section they consult.
+    /// `None` when a name no longer exists, which makes any preview using it stale.
+    #[must_use]
+    pub fn pin(&self, profiles: &BTreeMap<String, Profile>, names: &BTreeSet<&str>) -> Option<String> {
+        let mut used = Vec::with_capacity(names.len());
+        for &name in names {
+            let profile = profiles.get(name)?;
+            let section = profile
+                .uses_section(&profile.table_name)
+                .then(|| self.state(&profile.table_name));
+            used.push((name, profile, section));
+        }
+        let bytes = serde_json::to_vec(&used).ok()?;
+        Some(format!("{:x}", Sha256::digest(bytes)))
+    }
+
+    /// Managed content by its event, file content by its rows, or absent.
+    fn state(&self, name: &str) -> String {
+        if let Some(m) = self.managed.get(name) {
+            return format!("managed {} {} {}", m.revision, m.version, m.sha256);
+        }
+        let Some(table) = self.file.as_deref().and_then(|file| file.select(name)) else {
+            return "absent".into();
+        };
+        // A file only changes across a restart; its rows identify what generation read.
+        let mut digest = Sha256::new();
+        for row in table.rows(0) {
+            for part in [&row.key, &row.number, &row.text] {
+                digest.update(part.as_bytes());
+                digest.update([0]);
+            }
+        }
+        format!("file {:x}", digest.finalize())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn parsed(text: &str) -> Arc<AuthorTable> {
+        Arc::new(AuthorTable::parse(text).unwrap().0)
+    }
+
+    fn managed(revision: i64, text: &str) -> Managed {
+        Managed {
+            revision,
+            version: revision,
+            sha256: format!("{revision:064}"),
+            table: Ok(parsed(text)),
+        }
+    }
+
+    fn profiles() -> BTreeMap<String, Profile> {
+        let kids = Profile {
+            table_name: "kids".into(),
+            layout: "{notation}".into(),
+            ..Profile::default()
+        };
+        let plain = Profile {
+            layout: "{class}".into(),
+            ..Profile::default()
+        };
+        [("Kids".to_owned(), kids), ("Plain".to_owned(), plain)].into()
+    }
+
+    #[test]
+    fn a_managed_section_shadows_the_file_and_never_falls_back() {
+        let file = Tables::file(Some(parsed("Ab 101\n@table kids\nAb 202\n")));
+        let lookup = |t: &Tables, s| t.section(s).unwrap().unwrap().rows(0).next().unwrap().number.clone();
+        assert_eq!(lookup(&file, "kids"), "202");
+        let view = file.clone().with_managed("kids".into(), managed(1, "Ab 303"));
+        assert_eq!(lookup(&view, "kids"), "303");
+        assert_eq!(lookup(&view, ""), "101");
+        let broken = file.with_managed(
+            "kids".into(),
+            Managed {
+                table: Err(Unverified),
+                ..managed(2, "Ab 1")
+            },
+        );
+        assert_eq!(broken.section("kids").err(), Some(Unverified));
+        assert_eq!(lookup(&broken, ""), "101");
+        assert!(broken.section("other").unwrap().is_none());
+    }
+
+    #[test]
+    fn a_new_managed_section_is_listed_without_a_file() {
+        let view = Tables::file(None).with_managed("junior".into(), managed(1, "Ab 1"));
+        assert!(view.available());
+        assert_eq!(view.names().into_iter().collect::<Vec<_>>(), ["junior"]);
+        assert!(!Tables::file(None).available());
+    }
+
+    #[test]
+    fn the_pin_changes_with_the_used_section_or_profile_only() {
+        let profiles = profiles();
+        let kids = BTreeSet::from(["Kids"]);
+        let plain = BTreeSet::from(["Plain"]);
+        let file = Tables::file(Some(parsed("Ab 101\n@table kids\nAb 202\n")));
+        let first = file.pin(&profiles, &kids).unwrap();
+        assert_eq!(file.pin(&profiles, &kids).unwrap(), first);
+        let switched = file.clone().with_managed("kids".into(), managed(1, "Ab 202"));
+        let second = switched.pin(&profiles, &kids).unwrap();
+        assert_ne!(first, second, "same rows under managed ownership is a switch");
+        let rolled = file.clone().with_managed("kids".into(), managed(2, "Ab 202"));
+        assert_ne!(rolled.pin(&profiles, &kids).unwrap(), second);
+        // A profile that consults no table ignores every table switch.
+        assert_eq!(file.pin(&profiles, &plain), switched.pin(&profiles, &plain));
+        let other = file.with_managed("other".into(), managed(1, "Ab 9"));
+        assert_eq!(other.pin(&profiles, &kids).unwrap(), first);
+        let mut edited = profiles.clone();
+        edited.get_mut("Kids").unwrap().separator = "/".into();
+        assert_ne!(other.pin(&edited, &kids).unwrap(), first);
+        assert!(other.pin(&profiles, &BTreeSet::from(["Gone"])).is_none());
+    }
+
+    #[test]
+    fn edited_file_rows_change_the_pin() {
+        let profiles = profiles();
+        let kids = BTreeSet::from(["Kids"]);
+        let before = Tables::file(Some(parsed("Ab 101\n@table kids\nAb 202\n")));
+        let after = Tables::file(Some(parsed("Ab 101\n@table kids\nAb 203\n")));
+        assert_ne!(before.pin(&profiles, &kids), after.pin(&profiles, &kids));
+        let gone = Tables::file(Some(parsed("Ab 101\n")));
+        assert_ne!(before.pin(&profiles, &kids), gone.pin(&profiles, &kids));
+    }
+}

@@ -1380,6 +1380,10 @@ fn item_grid_routes() -> Router<AppState> {
             "/equipe/acervo/instancia/{id}/exemplares/chamada",
             post(items::preview),
         )
+        .route(
+            "/equipe/acervo/instancia/{id}/exemplares/chamada/vigente",
+            post(items::current),
+        )
 }
 
 /// What runs around every route: the site blocks follow the library's day, a staff page

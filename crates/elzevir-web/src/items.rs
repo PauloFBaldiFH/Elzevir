@@ -8,7 +8,7 @@ use axum::Json;
 use axum::extract::{Path, State};
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Redirect, Response};
-use elzevir_app::call_number::{ShelfArea, ShelfProbe, suggest};
+use elzevir_app::call_number::{ShelfArea, ShelfProbe, Tables, suggest};
 use elzevir_app::catalog::{CodeLists, Named, Place};
 use elzevir_app::editing::Edit;
 use elzevir_app::export::stored_record;
@@ -178,15 +178,18 @@ pub(crate) async fn item_grid(
         let rows = items.grid_items(instance).map_err(drop)?;
         let codes = catalog.codes().map_err(drop)?;
         let profiles = settings
+            .as_ref()
             .map(|s| s.profiles())
             .transpose()
             .map_err(drop)?
             .unwrap_or_default();
-        let suggestion = match table.filter(|_| profiles.is_empty()) {
-            Some(table) => stored_record(&*records, instance)
+        let tables = author_tables(settings.as_deref(), table)?;
+        // A corrupt managed default section offers no suggestion rather than the file's.
+        let suggestion = match tables.section("").ok().flatten() {
+            Some(table) if profiles.is_empty() => stored_record(&*records, instance)
                 .map_err(drop)?
-                .and_then(|stored| suggest(&stored.record, &table).ok()),
-            None => None,
+                .and_then(|stored| suggest(&stored.record, table).ok()),
+            _ => None,
         };
         Ok::<_, ()>((view, rows, codes, suggestion, profiles))
     })
@@ -324,7 +327,7 @@ impl Preview {
         &self,
         profiles: &std::collections::BTreeMap<String, elzevir_app::call_number::Profile>,
         record: &elzevir_app::catalog::NewRecord,
-        table: Option<&elzevir_domain::call_number::AuthorTable>,
+        tables: &Tables,
         items: &dyn elzevir_app::items::ItemGridSource,
         instance: InstanceId,
     ) -> Result<serde_json::Value, elzevir_app::call_number::Issue> {
@@ -353,7 +356,7 @@ impl Preview {
                     } else {
                         &self.choice
                     };
-                    match profile.adjusted(record, table, choice, &self.adjustment) {
+                    match profile.resolved(record, tables, choice, &self.adjustment) {
                         Err(Issue::Choose(_)) if self.name.is_empty() => {
                             return Ok(json!({"chooseProfile":name}));
                         }
@@ -379,8 +382,12 @@ impl Preview {
         } else {
             items.shelf_matches(instance, &checks).ok()
         };
+        // Apply checks this against the state of the same profiles and sections.
+        let names: std::collections::BTreeSet<&str> =
+            prepared.keys().map(|name| name.as_str()).collect();
         Ok(json!({"values":values,"sources":sources,"matches":matches,
-            "entry":sources.first().and_then(|s|s.get("entry"))}))
+            "entry":sources.first().and_then(|s|s.get("entry")),
+            "pin":tables.pin(profiles, &names),"names":names}))
     }
 }
 
@@ -417,13 +424,14 @@ pub(crate) async fn preview(
     let items = Arc::clone(&state.inner.staff_ports.items);
     let result = tokio::task::spawn_blocking(move || {
         let profiles = store.profiles().map_err(drop)?;
+        let tables = author_tables(Some(&*store), table)?;
         let Some(stored) = stored_record(&*records, InstanceId(id)).map_err(drop)? else {
             return Ok::<_, ()>(Err(Issue::Layout));
         };
         Ok(body.compose(
             &profiles,
             &stored.record,
-            table.as_deref(),
+            &tables,
             &*items,
             InstanceId(id),
         ))
@@ -440,9 +448,62 @@ pub(crate) async fn preview(
         Ok(Ok(Err(Issue::Entry))) => "call-no-entry",
         Ok(Ok(Err(Issue::Value))) => "call-no-value",
         Ok(Ok(Err(Issue::Layout))) => "call-profile-stale",
+        Ok(Ok(Err(Issue::Unverified))) => "call-table-unverified",
         _ => return StatusCode::SERVICE_UNAVAILABLE.into_response(),
     };
     Json(json!({"message":state.inner.i18n.get(key)})).into_response()
+}
+
+/// One view of the installed sections for this request (ADR 0024).
+fn author_tables(
+    settings: Option<&dyn elzevir_app::catalog_settings::CatalogSettingsStore>,
+    file: Option<Arc<elzevir_domain::call_number::AuthorTable>>,
+) -> Result<Tables, ()> {
+    match settings {
+        Some(settings) => settings.author_tables(file).map_err(drop),
+        None => Ok(Tables::file(file)),
+    }
+}
+
+/// What a preview used, sent back before its values enter the draft.
+#[derive(Deserialize)]
+pub(crate) struct Pinned {
+    pin: String,
+    names: Vec<String>,
+}
+
+/// Whether a preview still matches the saved profiles and selected table sections.
+/// A switch after the preview refuses the apply; it never changes saved Items.
+pub(crate) async fn current(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Json(body): Json<Pinned>,
+) -> Response {
+    use serde_json::json;
+    if let Err(status) = authorize(&state, &headers) {
+        return status.into_response();
+    }
+    if body.pin.len() > 64 || body.names.len() > 32 || body.names.iter().any(|n| n.len() > 256) {
+        return StatusCode::UNPROCESSABLE_ENTITY.into_response();
+    }
+    let Some(store) = state.catalog_settings.clone() else {
+        return StatusCode::NOT_FOUND.into_response();
+    };
+    let table = state.inner.config.author_table.clone();
+    let read = tokio::task::spawn_blocking(move || {
+        let profiles = store.profiles().map_err(drop)?;
+        let tables = author_tables(Some(&*store), table)?;
+        let names = body.names.iter().map(String::as_str).collect();
+        Ok::<_, ()>(tables.pin(&profiles, &names).is_some_and(|pin| pin == body.pin))
+    })
+    .await;
+    match read {
+        Ok(Ok(true)) => Json(json!({"current":true})).into_response(),
+        Ok(Ok(false)) => Json(json!({"current":false,
+            "message":state.inner.i18n.get("call-preview-stale")}))
+        .into_response(),
+        _ => StatusCode::SERVICE_UNAVAILABLE.into_response(),
+    }
 }
 
 #[cfg(test)]
