@@ -7,3 +7,4 @@ Dead ends: none.
 Next: specify, reproduce, implement, verify.
 Check: cargo nextest run -E 'test(guided_discovery)', CLAUDE.md gates and browser smoke test.
 de99fd732 opened the draft. The new valid ISBN test failed with no plan. Added index, browser and fuzz assertions. Next validate each identifier row.
+0fb0548e1 added the new tests. Validate through capture_isbn without converting the search term. Next run checks.

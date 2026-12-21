@@ -53,6 +53,11 @@ pub fn interpret(text: &str) -> Option<Discovery> {
         {
             return None;
         }
+        if field == RowField::Identifier {
+            // Validate every alternative, but keep the length the operator supplied.
+            // The public index does not expand ISBN-10 to ISBN-13.
+            elzevir_domain::capture::capture_isbn(value)?;
+        }
         // A quoted year is ambiguous here. Never turn it into a place filter.
         if field == RowField::Place && !value.chars().any(char::is_alphabetic) {
             return None;
@@ -191,6 +196,7 @@ fn word_field(name: &[&str]) -> Option<RowField> {
         | ["in", "summary", "or", "notes"]
         | ["nas", "notas"]
         | ["no", "resumo", "ou", "nas", "notas"] => Some(RowField::Note),
+        ["isbn"] | ["with" | "com", "isbn"] => Some(RowField::Identifier),
         ["about" | "sobre"] => Some(RowField::Subject),
         ["person" | "pessoa"]
         | ["person", "or", "family"]
