@@ -229,8 +229,10 @@ fn mixed_dump_authority_review_and_writer_recheck_full_source_permissions() {
     db.execute_batch("INSERT INTO staff_permissions VALUES(2,'edit_patrons'),(2,'operate_desk');")
         .unwrap();
     let stamp = review().unwrap().stamp;
-    db.execute_batch("DELETE FROM staff_permissions WHERE staff_id=2 AND permission='edit_patrons'")
-        .unwrap();
+    db.execute_batch(
+        "DELETE FROM staff_permissions WHERE staff_id=2 AND permission='edit_patrons'",
+    )
+    .unwrap();
     let cmd = authority::Command {
         origin: "installation".into(),
         document,

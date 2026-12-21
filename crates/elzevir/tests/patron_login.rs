@@ -19,7 +19,7 @@ use elzevir_app::commands::{StaffCommand, WriteCommand, WriteOutput};
 use elzevir_app::patrons::{
     CategoryChange, PatronCommand, PatronFields, PatronOutput, ReadingHistory,
 };
-use elzevir_app::staff::{Permission, hash_password};
+use elzevir_app::staff::{Permission, hash_password, with_split_out};
 use elzevir_domain::mobile_number::MobileNumber;
 use elzevir_domain::patron::{Cpf, Enrolment};
 use elzevir_store::{ElzevirHandler, ElzevirStore, StoreConfig};
@@ -106,7 +106,13 @@ fn library(data: &Path) -> i64 {
             WriteCommand::Staff(StaffCommand::Create {
                 login: login.to_owned(),
                 password_hash: hash_password("synthetic-password").unwrap(),
-                permissions: [Permission::StaffInterface, permission].into(),
+                // The patrons account holds every part of the patrons permission, as the
+                // split gave it (staff-profiles.md, item 43b).
+                permissions: if permission == Permission::EditPatrons {
+                    with_split_out([Permission::StaffInterface, permission].into())
+                } else {
+                    [Permission::StaffInterface, permission].into()
+                },
             }),
         );
     }

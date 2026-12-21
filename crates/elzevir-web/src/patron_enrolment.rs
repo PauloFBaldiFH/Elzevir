@@ -64,13 +64,20 @@ pub(crate) async fn renew(
 ) -> Response {
     let base = state.inner.config.enrolment_renewal_base;
     let today = today(&state);
-    run(state, headers, id, fields, Permission::EditPatrons, move |patron, _| {
-        Ok(EnrolmentCommand::Renew {
-            patron,
-            today,
-            base,
-        })
-    })
+    run(
+        state,
+        headers,
+        id,
+        fields,
+        Permission::EditPatrons,
+        move |patron, _| {
+            Ok(EnrolmentCommand::Renew {
+                patron,
+                today,
+                base,
+            })
+        },
+    )
     .await
 }
 
@@ -82,14 +89,21 @@ pub(crate) async fn replace_card(
     Form(fields): Form<Vec<(String, String)>>,
 ) -> Response {
     let today = today(&state);
-    run(state, headers, id, fields, Permission::EditPatrons, move |patron, form| {
-        Ok(EnrolmentCommand::ReplaceCard {
-            patron,
-            cardnumber: typed_cardnumber(&form.new_cardnumber)
-                .map_err(PatronRefusal::message_key)?,
-            today,
-        })
-    })
+    run(
+        state,
+        headers,
+        id,
+        fields,
+        Permission::EditPatrons,
+        move |patron, form| {
+            Ok(EnrolmentCommand::ReplaceCard {
+                patron,
+                cardnumber: typed_cardnumber(&form.new_cardnumber)
+                    .map_err(PatronRefusal::message_key)?,
+                today,
+            })
+        },
+    )
     .await
 }
 
@@ -102,18 +116,25 @@ pub(crate) async fn merge(
     Form(fields): Form<Vec<(String, String)>>,
 ) -> Response {
     let today = today(&state);
-    run(state, headers, id, fields, Permission::MergePatrons, move |keeper, form| {
-        let cardnumber =
-            merged_cardnumber(&form.merged_cardnumber).map_err(PatronRefusal::message_key)?;
-        if !form.merge_confirmed {
-            return Err("patron-merge-unconfirmed");
-        }
-        Ok(EnrolmentCommand::Merge {
-            keeper,
-            cardnumber,
-            today,
-        })
-    })
+    run(
+        state,
+        headers,
+        id,
+        fields,
+        Permission::MergePatrons,
+        move |keeper, form| {
+            let cardnumber =
+                merged_cardnumber(&form.merged_cardnumber).map_err(PatronRefusal::message_key)?;
+            if !form.merge_confirmed {
+                return Err("patron-merge-unconfirmed");
+            }
+            Ok(EnrolmentCommand::Merge {
+                keeper,
+                cardnumber,
+                today,
+            })
+        },
+    )
     .await
 }
 

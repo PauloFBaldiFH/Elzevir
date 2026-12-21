@@ -17,7 +17,12 @@ use elzevir_store::{ElzevirHandler, ElzevirStore, StoreConfig};
 use serde_json::{Value, json};
 
 /// Every permission Staff requires to inventory mixed sources.
-const MIXED: [&str; 4] = ["staff_interface", "cataloguing", "edit_patrons", "operate_desk"];
+const MIXED: [&str; 4] = [
+    "staff_interface",
+    "cataloguing",
+    "edit_patrons",
+    "operate_desk",
+];
 /// What an operator of a set captured for patrons holds.
 const PATRONS: [&str; 2] = ["staff_interface", "edit_patrons"];
 /// A cataloguer without the patrons permission.

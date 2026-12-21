@@ -311,7 +311,10 @@ mod tests {
             profile(2, "Enrolment", &[Permission::EditPatrons]),
             profile(3, "Cataloguing", &[Permission::Cataloguing]),
         ];
-        let found = holders(&[Permission::EditPatrons, Permission::OperateDesk], &profiles);
+        let found = holders(
+            &[Permission::EditPatrons, Permission::OperateDesk],
+            &profiles,
+        );
         assert_eq!(found, ["Desk", "Enrolment"]);
         assert_eq!(quoted(&found), "“Desk”, “Enrolment”");
         assert!(holders(&[Permission::Administration], &profiles).is_empty());
