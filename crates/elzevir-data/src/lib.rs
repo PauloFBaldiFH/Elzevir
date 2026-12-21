@@ -10,6 +10,7 @@
 pub mod bibframe;
 pub mod currency;
 mod generated;
+pub mod personal_data;
 pub mod policy_choice;
 pub mod vocabulary;
 

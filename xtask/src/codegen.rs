@@ -118,6 +118,7 @@ fn all_files(root: &Path) -> Result<Vec<Generated>, String> {
             source: crate::currencies::generate(&currencies, &header(crate::currencies::JSON))?,
         },
     ];
+    files.push(personal_data(root)?);
     files.extend(
         crate::vocabularies::files(&vocabularies, VOCABULARIES_JSON, &header)?
             .into_iter()
@@ -144,6 +145,15 @@ fn all_files(root: &Path) -> Result<Vec<Generated>, String> {
         }),
     );
     Ok(files)
+}
+
+/// The declaration of personal data, validated and generated.
+fn personal_data(root: &Path) -> Result<Generated, String> {
+    let tables = crate::personal_data::read(&read_json(&root.join(crate::personal_data::JSON))?)?;
+    Ok(Generated {
+        name: "personal_data.rs".to_owned(),
+        source: crate::personal_data::generate(&tables, &header(crate::personal_data::JSON))?,
+    })
 }
 
 /// The choice registry, validated against the Koha preference inventory and the Fluent files.
@@ -269,6 +279,7 @@ fn module_index() -> String {
          pub(crate) mod marc21_framework_9xx;\n\
          pub(crate) mod marc8;\n\
          pub(crate) mod marc8_eacc;\n\
+         pub(crate) mod personal_data;\n\
          pub(crate) mod policy_choices;\n\
          pub(crate) mod search_fields;\n\
          pub(crate) mod vocabularies;\n\

@@ -6,6 +6,7 @@ use std::collections::BTreeSet;
 
 use elzevir_app::commands::WriteRefusal;
 use elzevir_app::patrons::{PatronOutput, PatronRefusal};
+use elzevir_data::personal_data::PERSONAL_TABLES;
 use elzevir_domain::patron::PatronId;
 use rusqlite::{Connection, OptionalExtension, params};
 use serde_json::Value;
@@ -32,6 +33,11 @@ const PERSONAL_KEYS: &[&str] = &[
 
 /// Item 2: refused while the patron has loans or holds; else every personal field goes,
 /// the card number becomes `anon-` and the id, and the OPAC access ends.
+///
+/// The patron's lists go with their entries, sharees and links, they stop sharing other
+/// lists, and entries they added elsewhere stay without them (docs/specs/opac/lists.md,
+/// item 27). Koha: `Koha::Virtualshelves::disown_or_delete` with
+/// `ListOwnershipUponPatronDeletion` at `delete`, its default.
 pub(crate) fn anonymize(
     connection: &Connection,
     patron: PatronId,
@@ -64,51 +70,27 @@ pub(crate) fn anonymize(
     identifiers.extend(former_identifiers(connection, patron)?);
     identifiers.extend(former_cards(connection, patron)?);
     scrub_audit_log(connection, identifiers)?;
-    for sql in [
-        // Item 3: the reading history and the ended holds stay, without the patron.
-        "UPDATE returned_loans SET patron_id = NULL WHERE patron_id = ?1",
-        "UPDATE ended_holds SET patron_id = NULL WHERE patron_id = ?1",
-        // A purchase suggestion stays for the library's history, without the reader and the
-        // note in the reader's words (docs/specs/acquisitions/suggestions.md, item 27).
-        "UPDATE suggestions SET patron_id = NULL, note = NULL WHERE patron_id = ?1",
-        // Item 4: a notice keeps what it was about, not where it went.
-        "UPDATE notices SET to_address = NULL WHERE patron_id = ?1",
-        // The values of the additional fields go with the rest of the record
-        // (docs/specs/circulation/patron-attributes.md, item 15).
-        "DELETE FROM patron_field_values WHERE patron_id = ?1",
-        // The patron's Telegram chats (docs/specs/circulation/message-preferences.md,
-        // item 27).
-        "DELETE FROM telegram_links WHERE patron_id = ?1",
-        // The numbers of replaced cards (docs/specs/circulation/patrons.md, item 30).
-        "DELETE FROM patron_former_cards WHERE patron_id = ?1",
-        // A pending link to choose a password (docs/specs/opac/patron-account.md, item 34).
-        "DELETE FROM patron_password_recovery WHERE patron_id = ?1",
-        // A request to change their details that waits (patron-account.md, item 52).
-        "DELETE FROM patron_detail_requests WHERE patron_id = ?1",
-        // The links on both sides, with the name of a guarantor outside the library
-        // (docs/specs/circulation/guarantors.md, item 7).
-        "DELETE FROM patron_guarantors WHERE guarantee_id = ?1 OR guarantor_id = ?1",
-        "UPDATE patrons SET cardnumber = 'anon-' || id, surname = '', first_name = NULL,
-                cpf = NULL, date_of_birth = NULL, email = NULL, phone = NULL, mobile_number = NULL,
-                address = NULL,
-                staff_note = NULL, password_hash = NULL, reading_history = 0,
-                anonymized_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now'),
-                row_version = row_version + 1
-         WHERE id = ?1",
-    ]
-    .into_iter()
-    // The patron's lists (docs/specs/opac/lists.md, item 27).
-    .chain(crate::patron_list_privacy::ANONYMIZED)
-    // Their new-issue alert requests (docs/specs/serials/history-and-alerts.md, item 24).
-    .chain([crate::serial_alerts::ANONYMIZED])
-    // The card batches that name them: an anonymized patron gets no card
-    // (docs/specs/circulation/patron-cards.md, item 33).
-    .chain([crate::card_batches::ANONYMIZED])
-    {
+    // The tables whose treatment the declaration of personal data decides alone (items 22
+    // to 27): the history and the ended holds stay without the patron (item 3), a notice
+    // keeps what it was about and not where it went (item 4), and the rest goes.
+    for sql in PERSONAL_TABLES.iter().filter_map(|table| table.statement) {
         connection
             .execute(sql, [patron.0])
             .map_err(StoreError::from)?;
     }
+    // Item 2: the record itself stays for statistics and the account.
+    connection
+        .execute(
+            "UPDATE patrons SET cardnumber = 'anon-' || id, surname = '', first_name = NULL,
+                    cpf = NULL, date_of_birth = NULL, email = NULL, phone = NULL,
+                    mobile_number = NULL, address = NULL, staff_note = NULL,
+                    password_hash = NULL, reading_history = 0,
+                    anonymized_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now'),
+                    row_version = row_version + 1
+             WHERE id = ?1",
+            [patron.0],
+        )
+        .map_err(StoreError::from)?;
     // Their places on routing lists, with each list numbered again
     // (docs/specs/serials/routing-lists.md, item 19).
     crate::routing_list_privacy::anonymize(connection, patron).map_err(StoreError::from)?;

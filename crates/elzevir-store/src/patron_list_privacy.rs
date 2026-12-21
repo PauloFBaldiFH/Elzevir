@@ -8,18 +8,6 @@ use elzevir_domain::record_list::ListName;
 use rusqlite::{Connection, params};
 use serde_json::{Value, json};
 
-/// Item 27: the lists `patron` owns go with their entries, sharees and links, they stop
-/// sharing other lists, and entries they added elsewhere stay without them.
-///
-/// Koha: `Koha::Virtualshelves::disown_or_delete` with `ListOwnershipUponPatronDeletion`
-/// at `delete`, its default.
-pub(crate) const ANONYMIZED: [&str; 3] = [
-    // The entries, sharees and links go with the list (`ON DELETE CASCADE`).
-    "DELETE FROM record_lists WHERE patron_id = ?1",
-    "DELETE FROM record_list_sharees WHERE patron_id = ?1",
-    "UPDATE record_list_entries SET added_by = NULL WHERE added_by = ?1",
-];
-
 /// Item 29: the lists of `merged` become `keeper`'s, numbered when a name is taken; its
 /// shares move unless `keeper` owns or shares the list already; the entries it added
 /// become `keeper`'s.
