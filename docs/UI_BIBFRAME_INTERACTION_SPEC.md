@@ -71,7 +71,7 @@ Each listing row is a **family**, the smallest connected set that makes sense to
 
   Color is never the sole cue. Each state has an icon and screen-reader text (§12). Blue and gray are additions to the sketch.
 - **Pill order**: available items first, then by inventory number. "+N" opens the grid (§5).
-- **Connecting lines**: a Bézier curve per connection, with a short relationship label ("written by," "translation of," "edition," "items") from Fluent.
+- **Connecting lines**: a Bézier curve per connection, with a short relationship label ("written by," "translation of," "edition," "items") from Fluent. The drawing has a text form: the [list of cords](specs/catalog/cord-list.md) ("Relationships") of each block, opened with `C` or from the block's link, with a line per relation, its role, and the way to the block at the other end, on the page or not.
 
 ## 3. States, 80/20 focus, and trail
 
@@ -316,7 +316,7 @@ Target: 60 FPS in transitions and perceptible response < 100 ms on a basic circu
 
 ## 12. Accessibility, language, and privacy
 
-- Listing as a `role="feed"` of `article`s. Each block is focusable with an accessible name ("Work: A Study in Scarlet, Doyle"). Connecting lines are decorative (`aria-hidden`), and the block name states the relationship ("Instance, edition of …").
+- Listing as a `role="feed"` of `article`s. Each block is focusable with an accessible name ("Work: A Study in Scarlet, Doyle"). Connecting lines are decorative (`aria-hidden`), and the list of cords says each relation in text (§2; [cord-list.md](specs/catalog/cord-list.md)), so nothing the drawing shows is only in the drawing.
 - Status indicator uses icons and text in addition to color. Both themes meet AA contrast.
 - Every drag action has a keyboard alternative (§7.1). The item grid follows the WAI-ARIA grid pattern.
 - All text comes from Fluent (English first, then pt-BR), including connecting line labels and profile field names.
@@ -336,6 +336,7 @@ Target: 60 FPS in transitions and perceptible response < 100 ms on a basic circu
 | `Ctrl+Enter` | Done (save) the block or grid batch |
 | `Ctrl+N` | New block in the focused column. With no focus, new family (continuous cataloging) |
 | `G` then `A`/`H`/`W`/`I`/`X` | Go to the family's Authorities / Hub / Work / Instance / Items (the Items of the Instance in focus first). From a closed family's row, it opens the family. With no such column (no Hub), the focus stays |
+| `C` | On a block, Items included, open its relationships ([list of cords](specs/catalog/cord-list.md)): `↑`, `↓`, `Home` and `End` go through the lines, `Enter` goes to the block at the other end, `Esc` returns to the block |
 | `M` | Merge or move mode, the alternative to dragging (§7.1) |
 | `Ctrl+D` | In the grid, copy the cell above |
 | `Alt+↑` / `Alt+↓` | Reorder the selected chip or row |

@@ -8,7 +8,7 @@ use crate::screens::{
 };
 
 /// Every declared staff screen, in registry order.
-pub(crate) static SCREENS: [Screen; 192] = [
+pub(crate) static SCREENS: [Screen; 193] = [
     Screen {
         route: "/equipe/circulacao/devolucao",
         name_key: "bar-scope-checkin",
@@ -282,6 +282,15 @@ pub(crate) static SCREENS: [Screen; 192] = [
         name_key: "module-cataloguing",
         hub: "catalog",
         kind: "worklist",
+        from: None,
+        words: &[],
+        allowed: crate::staff_bar::any_staff,
+    },
+    Screen {
+        route: "/equipe/acervo/cordas/{block}",
+        name_key: "cords",
+        hub: "catalog",
+        kind: "record",
         from: None,
         words: &[],
         allowed: crate::staff_bar::any_staff,
@@ -2108,7 +2117,7 @@ pub(crate) const HUBS: [HubEntry; 10] = [
 ];
 
 /// The keys of single screens, for the keyboard help of each (§13, §22 item 6).
-pub(crate) const SCREEN_KEYS: [ScreenKeyEntry; 13] = [
+pub(crate) const SCREEN_KEYS: [ScreenKeyEntry; 14] = [
     ScreenKeyEntry {
         screen: "/equipe/acervo",
         keys: "↑ ↓",
@@ -2137,6 +2146,12 @@ pub(crate) const SCREEN_KEYS: [ScreenKeyEntry; 13] = [
         screen: "/equipe/acervo",
         keys: "G, then A H W I X",
         label_key: "keys-block-go",
+        allowed: crate::staff_bar::any_staff,
+    },
+    ScreenKeyEntry {
+        screen: "/equipe/acervo",
+        keys: "C",
+        label_key: "keys-block-cords",
         allowed: crate::staff_bar::any_staff,
     },
     ScreenKeyEntry {
