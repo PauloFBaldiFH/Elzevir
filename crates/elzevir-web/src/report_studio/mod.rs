@@ -1240,32 +1240,8 @@ async fn choices(
     }
 }
 
-pub(crate) fn routes() -> axum::Router<AppState> {
-    use axum::routing::get;
-    let terms = |vocabulary: Vocabulary, key: &'static str| {
-        get(move |State(state), headers| {
-            choices(state, headers, None, move |reader| {
-                let terms = reader.term_choices(vocabulary)?;
-                Ok(serde_json::json!({(key): terms, "limit": MAX_OPERANDS}))
-            })
-        })
-    };
-    let headings = |class: AuthorityClass| {
-        axum::routing::post(move |state, headers, form| {
-            heading_choices(state, headers, class, form)
-        })
-        .layer(axum::extract::DefaultBodyLimit::max(2048))
-    };
+fn library_routes() -> axum::Router<AppState> {
     axum::Router::new()
-        .route(
-            "/equipe/relatorios/estudio/{id}/definicao",
-            get(transfer::download),
-        )
-        .route(
-            "/equipe/relatorios/estudio/importar",
-            axum::routing::post(transfer::import)
-                .layer(axum::extract::DefaultBodyLimit::max(40 * 1024)),
-        )
         .route(
             "/equipe/relatorios/estudio/favorito",
             axum::routing::post(|state, headers, open, Form(form): Form<FavoriteForm>| {
@@ -1300,6 +1276,35 @@ pub(crate) fn routes() -> axum::Router<AppState> {
             )
             .layer(axum::extract::DefaultBodyLimit::max(2048)),
         )
+}
+
+pub(crate) fn routes() -> axum::Router<AppState> {
+    use axum::routing::get;
+    let terms = |vocabulary: Vocabulary, key: &'static str| {
+        get(move |State(state), headers| {
+            choices(state, headers, None, move |reader| {
+                let terms = reader.term_choices(vocabulary)?;
+                Ok(serde_json::json!({(key): terms, "limit": MAX_OPERANDS}))
+            })
+        })
+    };
+    let headings = |class: AuthorityClass| {
+        axum::routing::post(move |state, headers, form| {
+            heading_choices(state, headers, class, form)
+        })
+        .layer(axum::extract::DefaultBodyLimit::max(2048))
+    };
+    axum::Router::new()
+        .route(
+            "/equipe/relatorios/estudio/{id}/definicao",
+            get(transfer::download),
+        )
+        .route(
+            "/equipe/relatorios/estudio/importar",
+            axum::routing::post(transfer::import)
+                .layer(axum::extract::DefaultBodyLimit::max(40 * 1024)),
+        )
+        .merge(library_routes())
         .route("/equipe/relatorios/estudio/modelos", get(templates::list))
         .route(
             "/equipe/relatorios/estudio/assistente",
