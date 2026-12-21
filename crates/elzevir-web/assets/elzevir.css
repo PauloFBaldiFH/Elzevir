@@ -329,6 +329,16 @@ summary.branch-chip::-webkit-details-marker { display: none; }
 #staff-help { width: min(520px, calc(100vw - 32px)); padding: 20px; border: 1px solid var(--elzevir-color-border); border-radius: 12px; background: var(--elzevir-color-surface); color: var(--elzevir-color-text); line-height: 1.5; overflow-wrap: anywhere; }
 #staff-help::backdrop { background: rgb(0 0 0 / 0.35); }
 #staff-help button { background: var(--elzevir-color-soft); color: inherit; }
+#staff-help form[hidden] { display: none; }
+#staff-help .chat-toggle { margin-block: 0.75rem; }
+.catalog-chat textarea { min-width: 0; resize: vertical; }
+.chat-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+#staff-help .chat-send { background: var(--elzevir-color-primary); color: var(--elzevir-color-primary-text); }
+.chat-turns { display: grid; gap: 0.4rem; }
+.chat-turns > div { justify-self: end; padding: 0.4rem 0.75rem; border-radius: 0.75rem; background: var(--elzevir-color-soft); }
+.catalog-chat ol { margin-block: 0.5rem; padding-inline-start: 1.5rem; }
+.catalog-chat li + li { margin-top: 0.6rem; }
+.catalog-chat li button { display: inline-flex; }
 .guided-search { margin-top: 1rem; padding-top: 1rem; border-top: 1px solid var(--elzevir-color-border); gap: 0.5rem; }
 .guided-search label { font-weight: 650; }
 .guided-search textarea, #guided-report { min-width: 0; resize: vertical; }
@@ -360,7 +370,7 @@ a.search-filter:hover, a.search-filter:focus-visible { background: var(--elzevir
 a { color: var(--elzevir-color-primary); }
 main { max-width: var(--elzevir-measure); margin: 0 auto; padding: var(--elzevir-space); }
 form { display: grid; gap: calc(var(--elzevir-space) / 2); }
-input, .guided-search textarea, #guided-report {
+input, .guided-search textarea, .catalog-chat textarea, #guided-report {
   font: inherit;
   padding: 0.5rem 0.75rem;
   border: 1px solid var(--elzevir-color-border);

@@ -224,10 +224,10 @@ Shows source → destination, **what will move** (counts: "3 Instances, 12 items
 
 ### 7.4 Quarantine
 
-- Store quarantine as a **state** on the existing table. The block gets `quarantined_at` (§10) and leaves the normal listing, appearing under "Orphans and quarantine."
-- From quarantine: **restore** (return to the listing without children), **delete permanently** (only without children), or **merge** again.
-- A scheduled task lists quarantined entities older than N days for review. It never deletes them automatically.
-- **Undo**: every merge is in `audit_log` with before and after values. "Undo" is available in the notice bar until the next action, and afterward through the audit screen.
+- Quarantine is the **bin** of [ADR 0026](adr/0026-undoing-catalog-changes-and-merging-records.md) and of the [record bin](specs/catalog/record-bin.md). A block that is deleted, or absorbed by a merge, leaves the live tables. Its whole image goes to the deleted tables, so no listing, search, export or protocol can show it by mistake. It appears under "Deleted", in the Catalog hub.
+- From the bin: **restore** (the same number, the same place in the family, with its Items and authorities; what no longer fits is listed), **delete permanently**, or **merge** again.
+- The bin's period is a choice of the library. A block past it is listed for review. It is never purged by itself unless the library turns that on (Paulo, 2026-12-21).
+- **Undo**: "Undo" is available in the notice bar until the next action, and afterward in the block's History, to whoever may do what is undone. It is a new command: the History shows the change and its undoing (roadmap items `W3-03` and `W3-04`).
 
 ## 8. Search and listing share one screen
 
@@ -250,10 +250,10 @@ Every write is a typed writer command (`WriteCommand::Catalog`) recorded in `aud
 | New Work in a Hub | `catalog.add_record` with `hub` and `relations` | `works`, `work_relations` | new record, no source record. Hub and relationships do not enter MARC yet (mapping spec, §6) |
 | New Instance of a Work | `catalog.add_instance { work, … }` (new) | `instances`, `instance_identifiers` | new record generated from scratch |
 | Edit grid cells | `catalog.save_items { instance, linhas }` (new, batched) | `items` | `952` of that Instance: altered rows keep Koha subfields (`$9`, `$6`), and new rows become new `952` fields |
-| Merge Works | `catalog.merge { level: Work, from, into, origin: Delete \| Quarantine }` (new) | `instances.work_id`, `work_relations`, `work_languages`, `work_subjects`, plus `works.quarantined_at` or `DELETE` | moved Instances export Work fields from the destination |
-| Merge Instances | same, `level: Instance` | `items.instance_id`, `instance_identifiers`. The source's `source_records` stay with the source | moved items' `952` appears in the destination record |
-| Leave an orphan | part of `merge` (`origin: Quarantine`) | `quarantined_at` | orphan is excluded from export and indexing while quarantined |
-| Restore from quarantine | `catalog.restore { level, id }` (new) | `quarantined_at = NULL` | eligible for export again |
+| Merge Works | `catalog.merge { level: Work, from, into, origin: Delete \| Quarantine }` (new) | `instances.work_id`, `work_relations`, `work_languages`, `work_subjects`; the source's image goes to `deleted_works`, or nothing is kept in a clean merge | moved Instances export Work fields from the destination |
+| Merge Instances | same, `level: Instance` | `items.instance_id`, `instance_identifiers`. The source's `source_records` stay with its image | moved items' `952` appears in the destination record |
+| Delete a block | `catalog.delete_items`, and the deletion of a record (`W3-02`) | the image goes to `deleted_hubs`, `deleted_works`, `deleted_instances` or `deleted_items`, and the row goes out | out of export and of the index while in the bin |
+| Restore from the bin | `catalog.restore { entity, items }` | the row is written back from its image, with everything linked to it | eligible for export again, as it was |
 
 Integrity rules all run in the command:
 
@@ -272,7 +272,7 @@ The sketch shows things the current schema (migration 4) does not yet store. Eac
 | Tags ("adult," "fiction") | `Tag` vocabulary in `terms` + `work_tags` | local 690 or Elzevir only (decide with Paulo) |
 | Audience | **done** (task 2.1): `works.audience`, in the OPAC | 521 |
 | Notes | **done** (task 2.1): `instance_notes` (general, contents, local), in the index and OPAC | 500, 505, 590 |
-| Quarantine | `quarantined_at TEXT` in `hubs`, `works`, `instances`, `agents` | excluded from export |
+| Quarantine | **done** (`W3-02`): the image of the entity in the deleted tables ([record bin](specs/catalog/record-bin.md)), in place of a `quarantined_at` column | excluded from export |
 | Agent variant forms (after merge) | `agent_variants (agent_id, heading)` | 400 in authority records (authorities phase) |
 | Cover | cached file per Instance, outside SQLite | — |
 | On loan (yellow) | `loans` (Phase 3) | 952 `$q` in Koha, calculated |

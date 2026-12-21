@@ -19,7 +19,12 @@ use elzevir_store::{ElzevirHandler, ElzevirStore, StoreConfig};
 use serde_json::{Value, json};
 
 /// Every permission Staff requires to inventory mixed sources.
-const MIXED: [&str; 4] = ["staff_interface", "cataloguing", "patrons", "operate_desk"];
+const MIXED: [&str; 4] = [
+    "staff_interface",
+    "cataloguing",
+    "edit_patrons",
+    "operate_desk",
+];
 
 /// Fictional catalog rows; the second has no ISBN.
 const MEMBER: &str = "id,titulo,isbn\n1,Dom Casmurro,9780306406157\n2,Iracema,\n";
