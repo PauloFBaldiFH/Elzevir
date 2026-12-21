@@ -848,3 +848,6 @@ fn preview_table_checks_access_and_preserves_the_loaded_section() {
             .contains("<strong>A001</strong>")
     );
 }
+
+#[path = "catalog_settings_page/managed_tables.rs"]
+mod managed_tables;

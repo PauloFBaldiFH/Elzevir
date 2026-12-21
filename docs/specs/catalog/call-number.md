@@ -334,3 +334,35 @@ version and a valid target within the same section for every event. Verify
 the selection against its audit record. A damaged history must not silently
 resolve from the file. Reject invalid images without repairing the source.
 Older snapshots from before migration 227 remain valid without these tables.
+
+## 17. Generation reads one view (CN-04b)
+
+Every generation path reads the author table through one view per request:
+the legacy suggestion in the Items grid, the profile preview and the check
+that a saved profile names an existing section. The view takes the startup
+file and the latest selection of every managed section from one committed
+SQLite snapshot. A managed section shadows the file section with the same ID,
+including the default section, and takes effect without a restart. A section
+that exists only under management can be selected in a profile. The settings
+inspection still shows the startup file. Showing managed content there is a
+separate slice.
+
+If the selected content of a managed section fails verification, a profile
+that consults that section refuses with its own message and nothing falls
+back to the file. Other sections and profiles that consult no table keep
+working. The legacy suggestion is then omitted. Verified content is kept in
+memory by format and digest. Content is immutable, so a cached parse is the
+same content. Damage to stored bytes after the first read in a process is
+found by the snapshot and restore checks of section 16, not by generation.
+
+Each preview returns a pin: a digest of the definitions of the profiles it
+used and, for each section they consult, the managed revision, version and
+digest, or a digest of the file section's rows, or its absence. Before Apply
+to draft fills any cell, the grid sends the pin back. The server recomputes it
+from the current profiles and view. A different pin, a removed profile or a
+section switch refuses the apply with a message that nothing was applied and
+a fresh preview is needed. Changes to other profiles or sections do not
+invalidate it. Apply still requires the draft to be unchanged since the
+preview. Saving remains a separate action. A switch never changes the call
+number of a saved Item, a draft cell or a pending preview. Generation and
+apply checks are read only. No route activates or rolls back a section.

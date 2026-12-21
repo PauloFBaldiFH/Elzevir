@@ -1272,7 +1272,7 @@ pub const KOHA_SYSPREFS: &[KohaSyspref] = &[
         default: "0",
         field: None,
         secret: false,
-        destination: SysprefDestination::ToDecide,
+        destination: SysprefDestination::Choice,
     },
     KohaSyspref {
         name: "CurbsidePickup",
@@ -5262,7 +5262,7 @@ pub const KOHA_SYSPREFS: &[KohaSyspref] = &[
         default: "noSuspensionsWhenClosed",
         field: None,
         secret: false,
-        destination: SysprefDestination::ToDecide,
+        destination: SysprefDestination::Choice,
     },
     KohaSyspref {
         name: "SvcMaxReportRows",

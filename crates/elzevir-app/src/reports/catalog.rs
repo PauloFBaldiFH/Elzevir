@@ -266,11 +266,13 @@ pub enum InventorySource {
     WorkHoldings = 13,
     /// One row per Instance with exact Item totals, including empty Instances.
     InstanceHoldings = 14,
+    /// One row per Hub with exact totals across all linked Works.
+    HubHoldings = 15,
 }
 
 impl InventorySource {
     /// Published sources understood by the SQL and block editors.
-    pub const ALL: [Self; 14] = [
+    pub const ALL: [Self; 15] = [
         Self::Inventory,
         Self::Bibliographic,
         Self::Works,
@@ -285,6 +287,7 @@ impl InventorySource {
         Self::InstanceIdentifiers,
         Self::WorkHoldings,
         Self::InstanceHoldings,
+        Self::HubHoldings,
     ];
 
     /// Source used by a saved block definition.
@@ -305,6 +308,7 @@ impl InventorySource {
             12 => Some(Self::InstanceIdentifiers),
             13 => Some(Self::WorkHoldings),
             14 => Some(Self::InstanceHoldings),
+            15 => Some(Self::HubHoldings),
             _ => None,
         }
     }
@@ -327,6 +331,7 @@ impl InventorySource {
             Self::InstanceIdentifiers => "instance_identifiers_v1",
             Self::WorkHoldings => "work_holdings_v1",
             Self::InstanceHoldings => "instance_holdings_v1",
+            Self::HubHoldings => "hub_holdings_v1",
         }
     }
 
@@ -344,7 +349,7 @@ impl InventorySource {
         match self {
             Self::Inventory | Self::Bibliographic => &[Field::ItemId],
             Self::Works | Self::WorkHoldings => &[Field::WorkId],
-            Self::Hubs => &[Field::HubId],
+            Self::Hubs | Self::HubHoldings => &[Field::HubId],
             Self::WorkSubjects => &[Field::WorkId, Field::SubjectPosition],
             Self::Subjects => &[Field::SubjectId],
             Self::WorkLanguages => &[Field::WorkId, Field::LanguagePosition],
@@ -371,9 +376,11 @@ impl InventorySource {
     pub const fn count_dimension(self) -> Field {
         match self {
             Self::Inventory | Self::Bibliographic => Field::Withdrawn,
-            Self::Works | Self::WorkHoldings | Self::Instances | Self::InstanceHoldings => {
-                Field::HasItems
-            }
+            Self::HubHoldings
+            | Self::Works
+            | Self::WorkHoldings
+            | Self::Instances
+            | Self::InstanceHoldings => Field::HasItems,
             Self::Contributions => Field::IsPrimary,
             Self::Agents => Field::HasContributions,
             Self::Hubs => Field::HasWorks,
@@ -455,6 +462,14 @@ impl InventorySource {
                 Field::LanguageId,
                 Field::LanguageCode,
                 Field::IsFirst,
+            ],
+            Self::HubHoldings => &[
+                Field::HubId,
+                Field::WorkCount,
+                Field::InstanceCount,
+                Field::ItemCount,
+                Field::WithdrawnCount,
+                Field::HasItems,
             ],
             Self::WorkHoldings => &[
                 Field::WorkId,
@@ -551,12 +566,12 @@ pub enum ColumnAggregate {
 }
 
 impl Field {
-    /// Holdings totals at the published Work or Instance grain.
+    /// Holdings totals at the published Hub, Work or Instance grain.
     #[must_use]
     pub const fn is_quantity(self) -> bool {
         matches!(
             self,
-            Self::InstanceCount | Self::ItemCount | Self::WithdrawnCount
+            Self::WorkCount | Self::InstanceCount | Self::ItemCount | Self::WithdrawnCount
         )
     }
 }
@@ -645,9 +660,11 @@ pub enum Field {
     WorkId,
     /// Catalog Hub identifier, optional when reached through a Work.
     HubId,
-    /// All Instances of the Work, including those without Items.
+    /// Works linked to the Hub, including those without Instances.
+    WorkCount,
+    /// All Instances of the selected Hub or Work, including those without Items.
     InstanceCount,
-    /// Items belonging to the selected Work or Instance, including withdrawn Items.
+    /// Items belonging to the selected Hub, Work or Instance, including withdrawn Items.
     ItemCount,
     /// Items in the total with a nonzero withdrawal flag.
     WithdrawnCount,
@@ -781,6 +798,7 @@ impl Field {
             Self::WorkId => ("work_id", "studio-work"),
             Self::HubId => ("hub_id", "studio-hub"),
             Self::Withdrawn => ("withdrawn", "studio-withdrawn"),
+            Self::WorkCount => ("work_count", "studio-work-count"),
             Self::InstanceCount => ("instance_count", "studio-instance-count"),
             Self::ItemCount => ("item_count", "studio-item-count"),
             Self::WithdrawnCount => ("withdrawn_count", "studio-withdrawn-count"),
