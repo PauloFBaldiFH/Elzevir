@@ -969,11 +969,26 @@ fn compact_meta(row: &FamilyRow) -> CompactMeta {
         })
 }
 
+/// What an authority's cord says (cord-list.md, item 15).
+struct CordRole {
+    /// The kind of link, which the OPAC shows.
+    label_key: &'static str,
+    /// The role the record gives it.
+    role: Option<String>,
+    /// Whether a role is expected of it: a contribution that is not the main entry.
+    contribution: bool,
+}
+
+/// The relator terms of a contributor, as one label; `None` when none was given.
+fn joined(roles: &[String]) -> Option<String> {
+    (!roles.is_empty()).then(|| roles.join(", "))
+}
+
 /// The cords from a Work's authorities: its main entry, other contributors and subjects,
 /// each given its block in `column` once, whichever Works name it (listing.md, item 45j).
-fn authority_cords(work: &WorkRow, column: &mut Vec<AuthorityLine>) -> Vec<Cord> {
+fn authority_cords(work: &WorkRow, column: &mut Vec<AuthorityLine>, t: &I18n) -> Vec<Cord> {
     let mut cords = Vec::new();
-    let mut add = |fields: Option<String>, line: AuthorityLine, label_key: &'static str| {
+    let mut add = |fields: Option<String>, line: AuthorityLine, says: CordRole| {
         let known = column
             .iter()
             .find(|a| a.subject == line.subject && a.name == line.name && a.fields == fields)
@@ -989,7 +1004,9 @@ fn authority_cords(work: &WorkRow, column: &mut Vec<AuthorityLine>) -> Vec<Cord>
         });
         cords.push(Cord {
             node: format!("a{key}"),
-            label_key,
+            label_key: says.label_key,
+            lacks_role: says.contribution && says.role.is_none(),
+            role: says.role,
         });
     };
     let agent_line = |name: &str, kind: AgentKind| AuthorityLine {
@@ -1004,19 +1021,27 @@ fn authority_cords(work: &WorkRow, column: &mut Vec<AuthorityLine>) -> Vec<Cord>
         let fields = work
             .main_agent
             .map(|agent| format!("/equipe/acervo/autoridade/{}/campos", agent.0));
-        let label = if work.main_entry {
-            "staff-cord-written-by"
-        } else {
-            "staff-cord-contributor"
+        let says = CordRole {
+            label_key: if work.main_entry {
+                "staff-cord-written-by"
+            } else {
+                "staff-cord-contributor"
+            },
+            role: joined(&work.main_roles),
+            contribution: !work.main_entry,
         };
-        add(fields, agent_line(name, *kind), label);
+        add(fields, agent_line(name, *kind), says);
     }
     for agent in &work.other_agents {
         let fields = Some(format!("/equipe/acervo/autoridade/{}/campos", agent.id.0));
         add(
             fields,
             agent_line(&agent.heading, agent.kind),
-            "staff-cord-contributor",
+            CordRole {
+                label_key: "staff-cord-contributor",
+                role: joined(&agent.roles),
+                contribution: true,
+            },
         );
     }
     for subject in &work.subjects {
@@ -1029,7 +1054,12 @@ fn authority_cords(work: &WorkRow, column: &mut Vec<AuthorityLine>) -> Vec<Cord>
             icon: subject_icon(subject.kind),
         };
         let fields = Some(format!("/equipe/acervo/assunto/{}/campos", subject.id.0));
-        add(fields, line, "staff-cord-about");
+        let says = CordRole {
+            label_key: "staff-cord-about",
+            role: crate::record_form::subject_names(subject.kind).map(|(_, key)| t.get(key)),
+            contribution: false,
+        };
+        add(fields, line, says);
     }
     cords
 }
@@ -1057,9 +1087,11 @@ pub(crate) fn family_line(row: &FamilyRow, codes: &CodeLists, t: &I18n) -> Famil
                 cords.push(Cord {
                     node: format!("h{}", id.0),
                     label_key: "staff-cord-work",
+                    role: None,
+                    lacks_role: false,
                 });
             }
-            cords.extend(authority_cords(work, &mut authorities));
+            cords.extend(authority_cords(work, &mut authorities, t));
             work_line(work, cords, codes, t)
         })
         .collect();

@@ -6,6 +6,9 @@
 // the list, and an edit that was not sent is never lost by following a line. No step uses
 // Tab or the pointer once the page is open, but the one that checks the link.
 //
+// The cords themselves say each role, and that one was not given (items 15 and 16); `E` on a
+// line gives it, and the canvas is read again with it (items 17 to 20).
+//
 // Usage: node catalog-cords.mjs <elzevir binary> [browser ...]
 import assert from "node:assert/strict";
 import { execFileSync, spawn } from "node:child_process";
@@ -63,6 +66,19 @@ function library() {
   for (let number = 1; number <= 60; number += 1) {
     const two = String(number).padStart(2, "0");
     records.push(marcRecord([["001", `e2ecords${number}`], author, ["245", `10\x1faDiario ${two}`]]));
+  }
+  // One Work per browser, since each gives a role that stays.
+  for (const name of browsers) {
+    records.push(
+      marcRecord([
+        ["001", `e2eroles${name}`],
+        ["100", "1 \x1faTelles, Nair\x1feauthor"],
+        ["245", `10\x1faVozes ${name}`],
+        ["651", " 4\x1faPorto Velho"],
+        ["700", "1 \x1faQuadros, Davi"],
+        ["700", "1 \x1faGusmao, Iris\x1feautora do prefacio e das notas de rodape"],
+      ]),
+    );
   }
   writeFileSync(join(dir, "records.mrc"), Buffer.concat(records));
   execFileSync(binary, ["import", "--data-dir", dir, join(dir, "records.mrc")]);
@@ -271,6 +287,83 @@ async function check(name, browser, base) {
   await context.close();
 }
 
+/** The roles on the cords, and one given by keyboard alone. */
+async function checkRoles(name, browser, base) {
+  const context = await browser.newContext({ locale: "en-US", viewport: { width: 1440, height: 900 } });
+  const page = await context.newPage();
+  const press = (key) => page.keyboard.press(key);
+  const dialog = page.locator("dialog.move-dialog");
+  const line = (start, what) => until(page, async () => (await focusedLine(page))?.startsWith(start), `${name}: ${what}`);
+  await page.goto(`${base}/equipe/login`);
+  await page.fill("#login", "admin");
+  await page.fill("#password", password);
+  await page.click("form.login button[type=submit]");
+  await page.waitForURL(`${base}/equipe`);
+  await page.goto(`${base}/equipe/acervo?q=vozes+${name}`);
+  await page.locator("summary.family-row").first().focus();
+  await press("g");
+  await press("w");
+  const work = await until(page, () => focusedBlock(page), `${name}: G W`);
+  const drawn = () => page.locator("svg.cords text").allTextContents();
+  const broken = () => page.locator("svg.cords .cord-path.missing").count();
+
+  // Each authority's cord says its role or its kind; a long one is cut, and a missing one is
+  // said and drawn apart.
+  const labels = await until(page, async () => {
+    const texts = await drawn();
+    return texts.includes("author") ? texts : undefined;
+  }, `${name}: the labels of the cords`);
+  for (const label of ["author", "no role", "place"]) assert.ok(labels.includes(label), `${name}: ${label} in ${labels}`);
+  assert.ok(labels.some((label) => /^autora.*…$/.test(label)), `${name}: a long role is cut: ${labels}`);
+  assert.equal(await broken(), 1, `${name}: one broken cord`);
+  assert.equal(await page.locator("svg.cords .cord-path.dotted").count(), 1, `${name}: the subject's cord is dotted`);
+
+  // E opens the field of the line; Esc closes it and leaves the list open.
+  await press("c");
+  await line("written by Telles", "the Work's list");
+  await press("ArrowDown");
+  await line("contribution Quadros, Davi · role not given", "the contributor of no given role");
+  const role = dialog.locator(".cord-role[open] [name=papel]");
+  await press("e");
+  await until(page, () => role.evaluate((field) => field === document.activeElement), `${name}: E goes to the field`);
+  await page.keyboard.type("tr");
+  await press("Escape");
+  await line("contribution Quadros", "Esc returns to the line");
+  assert.ok(await dialog.evaluate((element) => element.open), `${name}: Esc in the field keeps the list open`);
+  assert.equal(await dialog.locator(".cord-role[open]").count(), 0, `${name}: the field is closed`);
+
+  // The LC relators are offered; a role too long is refused with what was typed kept.
+  await press("F2");
+  await until(page, () => page.locator('#lc-relators option[value="trl"]').count(), `${name}: the relators`);
+  await role.fill("x".repeat(101));
+  await press("Enter");
+  await until(page, () => dialog.locator(".cord-role .field-error").count(), `${name}: the refusal beside the field`);
+  assert.equal(await role.inputValue(), "x".repeat(101), `${name}: what was typed is kept`);
+  await role.fill("trl");
+  await press("Enter");
+  await until(page, async () => (await focusedLine(page))?.startsWith("contribution Quadros, Davi · trl"), `${name}: the line says the role`);
+  assert.match(await dialog.textContent(), /The role was saved\./, `${name}: and the list that it was saved`);
+
+  // Closing the list reads the canvas again, on the block it was opened from.
+  await press("Escape");
+  await until(page, async () => (await broken()) === 0 && (await drawn()).includes("trl"), `${name}: the cord says the role`);
+  assert.equal(await until(page, () => focusedBlock(page), `${name}: the focus after`), work, `${name}: the focus is on the Work`);
+
+  // The public record keeps the kinds of link on one label, and no cord is drawn apart.
+  await page.goto(`${base}/search?q=vozes+${name}`);
+  const record = await page.locator('a[href^="/record/"]').first().getAttribute("href");
+  await page.goto(new URL(record, base).href);
+  const open = await until(page, async () => {
+    const texts = await drawn();
+    return texts.length > 0 ? texts : undefined;
+  }, `${name}: the cords of the public record`);
+  const said = await page.locator(".card-work").first().getAttribute("data-cord-label");
+  assert.equal(said, "written by|contribution|contribution|about", `${name}: the kinds of link of the public record`);
+  assert.ok(!open.includes("trl") && !open.includes("no role"), `${name}: no role on the public record: ${open}`);
+  assert.equal(await page.locator("svg.cords :is(.missing, .dotted)").count(), 0, `${name}: the public cords as they were`);
+  await context.close();
+}
+
 const dir = library();
 const { server, base } = await serve(dir);
 try {
@@ -279,6 +372,8 @@ try {
     try {
       await check(name, browser, base);
       console.log(`${name}: every relation is read and followed by keyboard`);
+      await checkRoles(name, browser, base);
+      console.log(`${name}: the cords say each role, and one is given by keyboard`);
     } finally {
       await browser.close();
     }

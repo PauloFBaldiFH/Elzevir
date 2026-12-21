@@ -823,6 +823,9 @@ main > #advanced-panel { --card-bg: var(--elzevir-color-surface); --text-muted: 
 .catalog.hide-auth .family-grid { grid-template-columns: var(--wh) var(--ww) var(--wi) var(--wx); }
 .catalog.hide-auth .family-grid.no-hub, .catalog.hide-auth.hide-hub .family-grid { grid-template-columns: var(--ww) var(--wi) var(--wx); }
 .family-grid.no-hub > .track-hub { display: none; }
+/* Room for the role on the cords of the Authorities column (cord-list.md, item 16). */
+.family-grid.with-roles { --wa: 1.1fr; }
+.family-grid.with-roles:not([data-focus]) > .track-auth { margin-right: 36px; }
 .catalog.hide-hub .track-hub { display: none; }
 .catalog.hide-auth .track-auth { display: none; }
 .column-toggles { display: flex; gap: 6px; }
@@ -838,6 +841,10 @@ main > #advanced-panel { --card-bg: var(--elzevir-color-surface); --text-muted: 
 .cord-path { fill: none; stroke: var(--cord); stroke-width: 2; }
 .cord-path.primary { stroke: var(--cord-primary); stroke-width: 2.2; }
 .cord-path.dashed { stroke: var(--cord-auth); stroke-dasharray: 5 4; }
+/* A subject's cord is dotted, and one whose role was not given is broken (cord-list.md,
+   items 15 and 16); the label says both in words. */
+.cord-path.dotted { stroke-dasharray: 2 4; }
+.cord-path.missing { stroke-dasharray: 12 9; opacity: 0.75; }
 .cord-port { fill: var(--work-accent); stroke: var(--card-bg); stroke-width: 2; }
 .cord-port.auth { fill: var(--auth-accent); }
 .cord-label-bg { fill: var(--cord-label-bg); stroke: var(--cord-label-border); stroke-width: 1; }
@@ -982,6 +989,7 @@ a.chip-identifier:hover { text-decoration: underline; }
   .track-editions { grid-column: auto; grid-template-columns: 1fr; }
   .track-editions > .col-header + .col-header { display: none; }
   .track-auth { flex-direction: row; flex-wrap: wrap; }
+  .family-grid.with-roles:not([data-focus]) > .track-auth { margin-right: 0; }
   .track-auth > .col-header { flex-basis: 100%; }
   /* Cards size their fields to their own width (container queries), so a card in
      this wrapping row needs a basis of its own, not the width of its content. */
@@ -1302,6 +1310,10 @@ dl.card-summary .summary-chips .chip-qualifier { color: inherit; opacity: 0.75; 
 .cord-line .badge-icon { width: 14px; height: 14px; vertical-align: -2px; color: var(--auth-accent); }
 .cord-relation { color: var(--text-muted); }
 .cord-no-role { color: var(--text-muted); font-style: italic; }
+.cord-role { margin: 2px 4px 0; font-size: 0.85rem; }
+.cord-role summary { width: fit-content; cursor: pointer; color: var(--text-muted); text-decoration: underline; text-underline-offset: 2px; }
+.cord-role form { display: flex; flex-wrap: wrap; gap: 6px; align-items: end; margin: 6px 0; }
+.cord-role .field-error { flex-basis: 100%; margin: 0; color: var(--elzevir-color-out-text); }
 .cords-page .authority-works { max-height: none; }
 a.card-works { text-decoration: none; }
 .card-links { display: flex; flex-wrap: wrap; gap: 0 6px; }

@@ -71,7 +71,7 @@ Each listing row is a **family**, the smallest connected set that makes sense to
 
   Color is never the sole cue. Each state has an icon and screen-reader text (§12). Blue and gray are additions to the sketch.
 - **Pill order**: available items first, then by inventory number. "+N" opens the grid (§5).
-- **Connecting lines**: a Bézier curve per connection, with a short relationship label ("written by," "translation of," "edition," "items") from Fluent. The drawing has a text form: the [list of cords](specs/catalog/cord-list.md) ("Relationships") of each block, opened with `C` or from the block's link, with a line per relation, its role, and the way to the block at the other end, on the page or not.
+- **Connecting lines**: a Bézier curve per connection, with a short relationship label ("written by," "translation of," "edition," "items") from Fluent. The drawing has a text form: the [list of cords](specs/catalog/cord-list.md) ("Relationships") of each block, opened with `C` or from the block's link, with a line per relation, its role, and the way to the block at the other end, on the page or not. A contributor's cord says its role, a missing role is shown as missing, and the list gives or changes it.
 
 ## 3. States, 80/20 focus, and trail
 
@@ -336,7 +336,7 @@ Target: 60 FPS in transitions and perceptible response < 100 ms on a basic circu
 | `Ctrl+Enter` | Done (save) the block or grid batch |
 | `Ctrl+N` | New block in the focused column. With no focus, new family (continuous cataloging) |
 | `G` then `A`/`H`/`W`/`I`/`X` | Go to the family's Authorities / Hub / Work / Instance / Items (the Items of the Instance in focus first). From a closed family's row, it opens the family. With no such column (no Hub), the focus stays |
-| `C` | On a block, Items included, open its relationships ([list of cords](specs/catalog/cord-list.md)): `↑`, `↓`, `Home` and `End` go through the lines, `Enter` goes to the block at the other end, `Esc` returns to the block |
+| `C` | On a block, Items included, open its relationships ([list of cords](specs/catalog/cord-list.md)): `↑`, `↓`, `Home` and `End` go through the lines, `Enter` goes to the block at the other end, `F2` or `E` gives or changes the role of a contribution, `Esc` returns to the block |
 | `M` | Merge or move mode, the alternative to dragging (§7.1) |
 | `Ctrl+D` | In the grid, copy the cell above |
 | `Alt+↑` / `Alt+↓` | Reorder the selected chip or row |

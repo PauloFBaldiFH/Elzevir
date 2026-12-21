@@ -2131,6 +2131,10 @@ fn block_routes() -> Router<AppState> {
         )
         .route("/equipe/acervo/cordas/{block}", get(cords::show))
         .route(
+            "/equipe/acervo/cordas/{block}/papel",
+            post(cords::give_role),
+        )
+        .route(
             "/equipe/acervo/instancia/{id}/partes",
             get(host_parts::dialog),
         )
