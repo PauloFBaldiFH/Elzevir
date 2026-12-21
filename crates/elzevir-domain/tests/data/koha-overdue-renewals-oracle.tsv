@@ -1,0 +1,26 @@
+# Koha 26.0506000 on the oracle: tools/koha-parity/overdue_renewals.pl
+# OverduesBlockRenewing	this_overdue	other_overdue	override	answer
+allow	0	0	0	renews
+allow	0	0	1	renews
+allow	0	1	0	renews
+allow	0	1	1	renews
+allow	1	0	0	renews
+allow	1	0	1	renews
+allow	1	1	0	renews
+allow	1	1	1	renews
+block	0	0	0	renews
+block	0	0	1	renews
+block	0	1	0	overdue
+block	0	1	1	renews
+block	1	0	0	overdue
+block	1	0	1	renews
+block	1	1	0	overdue
+block	1	1	1	renews
+blockitem	0	0	0	renews
+blockitem	0	0	1	renews
+blockitem	0	1	0	renews
+blockitem	0	1	1	renews
+blockitem	1	0	0	overdue
+blockitem	1	0	1	renews
+blockitem	1	1	0	overdue
+blockitem	1	1	1	renews

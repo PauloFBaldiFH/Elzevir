@@ -188,10 +188,43 @@ fn value_type(value: &Value, at: &str, koha_defaults: &[&str]) -> Result<String,
                 "ChoiceType::MoneyLimit {{ koha_default_cents: {cents:?} }}"
             ))
         }
+        "options" => options(value, at, koha_defaults),
         other => Err(format!(
             "{JSON}: {at}: type {other:?} is not supported yet; add it to ChoiceType first"
         )),
     }
+}
+
+/// A closed list of values, as Koha's `Choice` preferences name them, with Koha's default
+/// among them.
+fn options(value: &Value, at: &str, koha_defaults: &[&str]) -> Result<String, String> {
+    let values = strings(value, "options", at)?;
+    let snake = |name: &&str| {
+        name.chars()
+            .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '_')
+    };
+    let mut unique = values.clone();
+    unique.sort_unstable();
+    unique.dedup();
+    if values.len() < 2 || unique.len() != values.len() || !values.iter().all(snake) {
+        return Err(format!(
+            "{JSON}: {at}: `options` names at least two different lowercase values"
+        ));
+    }
+    let default = text(value, "koha_default", at)?;
+    if !values.contains(&default) {
+        return Err(format!(
+            "{JSON}: {at}: `koha_default` {default:?} is not one of the `options`"
+        ));
+    }
+    if let Some(other) = koha_defaults.iter().find(|found| **found != default) {
+        return Err(format!(
+            "{JSON}: {at}: `koha_default` is {default:?}, but Koha installs {other:?}"
+        ));
+    }
+    Ok(format!(
+        "ChoiceType::Options {{ values: &{values:?}, koha_default: {default:?} }}"
+    ))
 }
 
 /// A default amount as Koha installs it, in cents: empty and `0`, false in Perl, are no
@@ -548,6 +581,35 @@ mod tests {
         assert_eq!(cents("100"), Ok(Some(10_000)));
         assert!(cents("-1").is_err());
         assert!(cents("1.234").is_err());
+    }
+
+    #[test]
+    fn options_are_generated_with_kohas_default_among_them() {
+        let with = |options: Value, default: &str| {
+            let mut value = entry();
+            value["type"] = json!("options");
+            value["options"] = options;
+            value["koha_default"] = json!(default);
+            value["koha_origin"] = json!(["OverduesBlockRenewing"]);
+            let mut inventory = inventory();
+            inventory["sysprefs"]
+                .as_array_mut()
+                .unwrap()
+                .push(json!({ "name": "OverduesBlockRenewing", "default": "allow" }));
+            read(&json!({ "choices": [value] }), &inventory)
+        };
+        let choices = with(json!(["allow", "block", "blockitem"]), "allow").unwrap();
+        assert!(generate(&choices, "").unwrap().contains(
+            r#"ChoiceType::Options { values: &["allow", "block", "blockitem"], koha_default: "allow" }"#
+        ));
+        assert!(with(json!(["allow"]), "allow").is_err());
+        assert!(with(json!(["allow", "allow"]), "allow").is_err());
+        assert!(with(json!(["allow", "Block"]), "allow").is_err());
+        assert!(with(json!(["block", "blockitem"]), "allow").is_err());
+        assert!(matches!(
+            with(json!(["allow", "block"]), "block"),
+            Err(error) if error.contains("Koha installs")
+        ));
     }
 
     #[test]

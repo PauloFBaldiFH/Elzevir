@@ -414,6 +414,7 @@ fn renew(store: &ElzevirStore, itemnumber: u64, at: Zoned) -> Replayed {
         CirculationCommand::Renew(RenewRequest {
             barcode: item.barcode,
             override_limit: false,
+            exception: None,
             at,
             by_patron: None,
         }),

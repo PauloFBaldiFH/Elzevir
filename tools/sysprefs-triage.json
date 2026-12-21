@@ -2572,8 +2572,8 @@
       "nota": "Required parity: decide each preference individually in the circulation spec (Phase 3)."
     },
     "OverduesBlockRenewing": {
-      "destino": "revisar",
-      "nota": "Required parity: decide each preference individually in the circulation spec (Phase 3)."
+      "destino": "escolha",
+      "nota": "`circulation.desk_blocks.overdues_block_renewing` of data/elzevir/policy-choices.json, the overdue-renewal row of the block matrix (docs/specs/circulation/desk-exceptions.md), set under Administration > Policy choices; the switch saves the value Koha had."
     },
     "PassItemMarcToXSLT": {
       "destino": "revisar",

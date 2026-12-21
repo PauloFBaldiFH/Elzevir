@@ -31,7 +31,7 @@ fn turn(library: &Library, choice: Choice, on: bool) {
 }
 
 /// A staff account with `permissions` besides the staff interface and circulation.
-fn account(library: &Library, login: &str, more: &[Permission]) -> i64 {
+pub(super) fn account(library: &Library, login: &str, more: &[Permission]) -> i64 {
     let mut permissions = BTreeSet::from([Permission::StaffInterface, Permission::Circulation]);
     permissions.extend(more.iter().copied());
     match library
@@ -79,14 +79,14 @@ fn lend_as(
     }
 }
 
-fn written(note: &str) -> DeskException {
+pub(super) fn written(note: &str) -> DeskException {
     DeskException {
         reason: None,
         note: note.to_owned(),
     }
 }
 
-fn chosen(id: i64, name: &str) -> DeskException {
+pub(super) fn chosen(id: i64, name: &str) -> DeskException {
     DeskException {
         reason: Some(GivenReason {
             id: ExceptionReasonId(id),

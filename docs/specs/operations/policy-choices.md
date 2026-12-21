@@ -290,7 +290,18 @@
     `AllFinesNeedOverride`, default yes), boolean columns of the institution
     row (migration 226), read at the desk and over SIP2. The switch from Koha
     saves them like every boolean choice (item 22). Their effect and their
-    proof against the oracle are in desk exceptions, items 8 to 15.
+    proof against the oracle are in desk exceptions, items 8 to 15. Pull
+    request 3 adds the overdue-renewal row,
+    `circulation.desk_blocks.overdues_block_renewing` (Koha:
+    `OverduesBlockRenewing`, default `allow`), the first choice of the type
+    `options`: a closed list of words, declared in the registry with Koha's
+    default among them, kept as a text column whose `CHECK` holds the same
+    list (migration 229). The screen offers them as one radio button each;
+    the command refuses any other word (`WrongType`); the switch from Koha
+    saves the value only when Koha's text is exactly one of the words. Its
+    preview counts the open loans whose renewal the overdues refuse now and
+    with the value previewed. Its effect and proof are in desk exceptions,
+    items 16 to 18.
 
 ## 2. Koha origins
 

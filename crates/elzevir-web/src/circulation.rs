@@ -15,7 +15,8 @@ use elzevir_app::circulation_rules::{
 use elzevir_app::desk_exceptions::{DeskException, ExceptionReasonId, GivenReason};
 use elzevir_app::item_status::LostFound;
 use elzevir_app::loans::{
-    CheckedIn, CheckinRequest, CheckoutRefusal, CheckoutRequest, LoanDesk, RenewRequest,
+    CheckedIn, CheckinRequest, CheckoutRefusal, CheckoutRequest, LoanDesk, RenewRefusal,
+    RenewRequest,
 };
 use elzevir_app::patrons::{PatronCommand, PatronDesk};
 use elzevir_app::staff::Permission;
@@ -24,6 +25,7 @@ use elzevir_domain::checkin::{Destination, LoanOutcome, LostOutcome};
 use elzevir_domain::checkout::{Alert, Confirm};
 use elzevir_domain::hold::HoldMatch;
 use elzevir_domain::patron::{PatronId, is_expired};
+use elzevir_domain::renewal::RenewalRefusal;
 use elzevir_domain::suspension::{RestrictionKind, SuspensionEnd};
 use elzevir_web_templates::{
     AsideForm, DeskOption, I18n, Notice, RestrictionRow, StaffCheckin, StaffPatron,
@@ -48,6 +50,8 @@ pub(crate) struct Outcome {
     /// The reasons the exception form offers, when the checkout needs a desk exception and
     /// the account may open one (desk-exceptions.md, item 10).
     pub(crate) exception: Option<Vec<(i64, String)>>,
+    /// What the exception form does: lend (`except`) or renew (`renew-except`).
+    pub(crate) exception_op: &'static str,
     /// The on-site box stays ticked while a checkout waits for confirmation.
     pub(crate) on_site: bool,
     pub(crate) desk: Option<BranchId>,
@@ -505,6 +509,7 @@ pub(crate) async fn page(
         notices: outcome.notices,
         confirm: outcome.confirm,
         exception: outcome.exception,
+        exception_op: outcome.exception_op,
         on_site: state
             .inner
             .config
@@ -680,9 +685,18 @@ fn desk_command(
             exception: Some(form.exception()),
             at,
         }),
+        // The exception passes the overdue row only (desk-exceptions.md, item 17).
+        Some(("renew-except", barcode)) => CirculationCommand::Renew(RenewRequest {
+            barcode: barcode.to_owned(),
+            override_limit: false,
+            exception: Some(form.exception()),
+            at,
+            by_patron: None,
+        }),
         Some(("renew", barcode)) => CirculationCommand::Renew(RenewRequest {
             barcode: barcode.to_owned(),
             override_limit: false,
+            exception: None,
             at,
             by_patron: None,
         }),
@@ -768,14 +782,15 @@ pub(crate) async fn circulate(
                 outcome.on_site = on_site;
                 match pending {
                     Pending::Confirm => outcome.confirm = true,
-                    Pending::Exception if session.identity.can(Permission::DeskException) => {
+                    Pending::Exception(op) if session.identity.can(Permission::DeskException) => {
+                        outcome.exception_op = op;
                         outcome.exception = Some(match offered_reasons(&state).await {
                             Ok(reasons) => reasons,
                             Err(response) => return response,
                         });
                     }
                     // The lines say who can open it; no button the server would refuse.
-                    Pending::Exception => {}
+                    Pending::Exception(_) => {}
                 }
             }
         }
@@ -806,8 +821,9 @@ fn by_id_and_name(reason: elzevir_app::hold_reasons::CancellationReason) -> (i64
 enum Pending {
     /// The staff's confirmation.
     Confirm,
-    /// A desk exception with its reason (desk-exceptions.md, item 10).
-    Exception,
+    /// A desk exception with its reason, to lend (`except`) or to renew (`renew-except`)
+    /// (desk-exceptions.md, items 10 and 17).
+    Exception(&'static str),
 }
 
 /// What `refusal` waits for, if a checkout can still go through.
@@ -815,7 +831,7 @@ fn pending(refusal: &CirculationRefusal) -> Option<Pending> {
     match refusal {
         CirculationRefusal::Checkout(CheckoutRefusal::NeedsConfirmation(confirms)) => {
             Some(if confirms.iter().any(Confirm::needs_exception) {
-                Pending::Exception
+                Pending::Exception("except")
             } else {
                 Pending::Confirm
             })
@@ -824,7 +840,11 @@ fn pending(refusal: &CirculationRefusal) -> Option<Pending> {
             CheckoutRefusal::NeedsException(_)
             | CheckoutRefusal::ExceptionNotPermitted(_)
             | CheckoutRefusal::ExceptionReason(_),
-        ) => Some(Pending::Exception),
+        ) => Some(Pending::Exception("except")),
+        CirculationRefusal::Renew(
+            RenewRefusal::Refused(RenewalRefusal::Overdue { .. })
+            | RenewRefusal::ExceptionReason(_),
+        ) => Some(Pending::Exception("renew-except")),
         _ => None,
     }
 }

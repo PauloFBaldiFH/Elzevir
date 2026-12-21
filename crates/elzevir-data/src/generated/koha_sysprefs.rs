@@ -4051,7 +4051,7 @@ pub const KOHA_SYSPREFS: &[KohaSyspref] = &[
         default: "allow",
         field: None,
         secret: false,
-        destination: SysprefDestination::ToDecide,
+        destination: SysprefDestination::Choice,
     },
     KohaSyspref {
         name: "PassItemMarcToXSLT",

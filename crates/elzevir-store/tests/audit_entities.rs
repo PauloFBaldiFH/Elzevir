@@ -186,6 +186,7 @@ fn script(patron: PatronId) -> Vec<WriteCommand> {
         WriteCommand::Circulation(CirculationCommand::Renew(RenewRequest {
             barcode: "0042".to_owned(),
             override_limit: false,
+            exception: None,
             at: at("2026-03-05T10:00:00"),
             by_patron: None,
         })),
