@@ -212,6 +212,7 @@ fn checkin(library: &Library, barcode: &str) -> WriteCommand {
         barcode: barcode.to_owned(),
         desk: library.desk,
         at: now(),
+        returned: None,
     }))
 }
 
