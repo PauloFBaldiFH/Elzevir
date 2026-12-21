@@ -129,7 +129,7 @@ pub fn koha_permissions(flags: u64, granted: &BTreeSet<(u32, String)>) -> BTreeS
             Permission::Cataloguing | Permission::DeleteRecords => {
                 sub(EDIT_CATALOGUE, "edit_catalogue")
             }
-            // The parts of the circulation and fines permissions (staff-profiles.md,
+            // The parts of the circulation, fines and patrons permissions (staff-profiles.md,
             // item 43) come as the broad permission came; reading the sub-permissions of
             // item 41 is the last part of W2-06.
             Permission::OperateDesk
@@ -149,7 +149,11 @@ pub fn koha_permissions(flags: u64, granted: &BTreeSet<(u32, String)>) -> BTreeS
             Permission::ReceivePayments | Permission::WriteOff => {
                 sub(UPDATE_CHARGES, "remaining_permissions") && sub(BORROWERS, "edit_borrowers")
             }
-            Permission::Patrons => sub(BORROWERS, "edit_borrowers"),
+            Permission::SeePatrons
+            | Permission::EditPatrons
+            | Permission::MergePatrons
+            | Permission::AnonymizePatrons
+            | Permission::PatronPrivacy => sub(BORROWERS, "edit_borrowers"),
             Permission::ReportStudio | Permission::ReportSql => sub(REPORTS, "create_reports"),
             Permission::ReportExport => sub(REPORTS, "execute_reports"),
             // Koha: `serials => 1` on `serials/subscription-frequencies.pl`.
@@ -277,7 +281,11 @@ mod tests {
                 Permission::ManageRestrictions,
                 Permission::CirculationBackOffice,
                 Permission::DeskException,
-                Permission::Patrons,
+                Permission::SeePatrons,
+                Permission::EditPatrons,
+                Permission::MergePatrons,
+                Permission::AnonymizePatrons,
+                Permission::PatronPrivacy,
                 Permission::ReceivePayments,
                 Permission::WriteOff,
             ]

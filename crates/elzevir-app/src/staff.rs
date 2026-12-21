@@ -61,10 +61,34 @@ pub enum Permission {
     /// Koha: the `circulate.force_checkout` and `circulate.override_renewals` permissions,
     /// and `circulate` for the preferences the matrix gathers.
     DeskException,
-    /// May enrol and edit patrons and their categories.
+    /// May find patrons and open their records outside the desk
+    /// (docs/specs/operations/staff-profiles.md, item 41).
     ///
-    /// Koha: the `borrowers` permission.
-    Patrons,
+    /// Koha: the `borrowers.list_borrowers` permission.
+    SeePatrons,
+    /// May register and edit patrons, their categories and additional fields, guarantors,
+    /// the spreadsheet import, enrolment renewal, card batches and the requests waiting for
+    /// staff (item 41).
+    ///
+    /// Koha: the `borrowers.edit_borrowers` permission.
+    // Commands logged before the split name the broad permission, which it covered.
+    #[serde(alias = "patrons")]
+    EditPatrons,
+    /// May merge two patron records, which cannot be undone (item 41).
+    ///
+    /// Koha: the `borrowers.merge_borrowers` permission.
+    MergePatrons,
+    /// May anonymize a patron and apply the retention times, which cannot be undone
+    /// (item 41).
+    ///
+    /// Koha: the `borrowers.delete_borrowers` and `tools.delete_anonymize_patrons`
+    /// permissions.
+    AnonymizePatrons,
+    /// May export a patron's data, see a consented reading history and see who opened the
+    /// record (item 41).
+    ///
+    /// Koha: the `borrowers.view_checkout_history` and `view_holds_history` permissions.
+    PatronPrivacy,
     /// May design and preview reports on the institution-wide inventory projection.
     ReportStudio,
     /// May enter analytical SQL in the inventory studio.
@@ -237,7 +261,7 @@ pub enum Permission {
 
 impl Permission {
     /// Every permission, in the order the staff interface lists them.
-    pub const ALL: [Self; 45] = [
+    pub const ALL: [Self; 49] = [
         Self::StaffInterface,
         Self::Administration,
         Self::StaffAccounts,
@@ -270,7 +294,11 @@ impl Permission {
         Self::Holds,
         Self::ReceivePayments,
         Self::WriteOff,
-        Self::Patrons,
+        Self::SeePatrons,
+        Self::EditPatrons,
+        Self::MergePatrons,
+        Self::AnonymizePatrons,
+        Self::PatronPrivacy,
         Self::ReportStudio,
         Self::ReportSql,
         Self::ReportExport,
@@ -296,7 +324,11 @@ impl Permission {
             Self::ManageRestrictions => "manage_restrictions",
             Self::CirculationBackOffice => "circulation_back_office",
             Self::DeskException => "desk_exception",
-            Self::Patrons => "patrons",
+            Self::SeePatrons => "see_patrons",
+            Self::EditPatrons => "edit_patrons",
+            Self::MergePatrons => "merge_patrons",
+            Self::AnonymizePatrons => "anonymize_patrons",
+            Self::PatronPrivacy => "patron_privacy",
             Self::ReportStudio => "report_studio",
             Self::ReportSql => "report_sql",
             Self::ReportExport => "report_export",
@@ -348,7 +380,11 @@ impl Permission {
             "manage_restrictions" => Some(Self::ManageRestrictions),
             "circulation_back_office" => Some(Self::CirculationBackOffice),
             "desk_exception" => Some(Self::DeskException),
-            "patrons" => Some(Self::Patrons),
+            "see_patrons" => Some(Self::SeePatrons),
+            "edit_patrons" => Some(Self::EditPatrons),
+            "merge_patrons" => Some(Self::MergePatrons),
+            "anonymize_patrons" => Some(Self::AnonymizePatrons),
+            "patron_privacy" => Some(Self::PatronPrivacy),
             "report_studio" => Some(Self::ReportStudio),
             "report_sql" => Some(Self::ReportSql),
             "report_export" => Some(Self::ReportExport),
@@ -396,8 +432,8 @@ impl Permission {
     /// lists in 9.8a, labels and cards in 9.14a, deleting Items in 9.6b1, renewing and
     /// checking the expiry of subscriptions in 10.6b1, routing lists in 10.7b1, receiving orders
     /// in 11.6a1, deleting baskets in 11.4a4, basket groups in 11.4a6, the desk exception in
-    /// W1-8c, the parts of the circulation and fines permissions in W2-06, and deleting
-    /// records in W3-02), which the
+    /// W1-8c, the parts of the circulation, fines and patrons permissions in W2-06, and
+    /// deleting records in W3-02), which the
     /// command line still gives along with it, as migrations 91, 108, 117, 120, 133, 139,
     /// 142, 144, 152, 155, 156, 164, 182, 192, 200, 203, 210, 225 and the split's did
     /// for the accounts of their time
@@ -412,6 +448,12 @@ impl Permission {
                 Self::DeskException,
                 Self::ManageRestrictions,
                 Self::CirculationBackOffice,
+            ],
+            Self::EditPatrons => &[
+                Self::SeePatrons,
+                Self::MergePatrons,
+                Self::AnonymizePatrons,
+                Self::PatronPrivacy,
             ],
             Self::Cataloguing => &[
                 Self::PublicLists,
@@ -591,7 +633,7 @@ pub struct StaffIdentity {
 pub fn can_inventory_sources(permissions: &BTreeSet<Permission>) -> bool {
     [
         Permission::Cataloguing,
-        Permission::Patrons,
+        Permission::EditPatrons,
         Permission::OperateDesk,
     ]
     .iter()

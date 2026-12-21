@@ -9,7 +9,7 @@
 /equipe/acervo/importar/todos: cataloguing
 /equipe/acervo/inventario: cataloguing
 /equipe/acervo/nova: cataloguing
-/equipe/admin: administration staff_accounts purchase_suggestions currencies vendors contracts budgets funds all_funds orders all_orders invoices reopen_invoices merge_invoices delete_invoices receive cataloguing circulation_back_office patrons serial_settings
+/equipe/admin: administration staff_accounts purchase_suggestions currencies vendors contracts budgets funds all_funds orders all_orders invoices reopen_invoices merge_invoices delete_invoices receive cataloguing circulation_back_office edit_patrons serial_settings
 /equipe/admin/aparencia: administration
 /equipe/admin/aparencia/historico: administration
 /equipe/admin/avisos: administration
@@ -54,7 +54,7 @@
 /equipe/circulacao/situacoes: circulation_back_office
 /equipe/circulacao/transferencias: circulation_back_office
 /equipe/conteudo: news_and_pages
-/equipe/etiquetas: cataloguing labels_and_cards operate_desk patrons
+/equipe/etiquetas: cataloguing labels_and_cards operate_desk see_patrons
 /equipe/etiquetas/ajustes: labels_and_cards
 /equipe/etiquetas/ajustes/nova: labels_and_cards
 /equipe/etiquetas/carteirinhas: everyone
@@ -68,27 +68,27 @@
 /equipe/etiquetas/impressao: cataloguing
 /equipe/etiquetas/lotes: cataloguing
 /equipe/etiquetas/lotes/adicionar: cataloguing
-/equipe/etiquetas/lotes/carteirinhas: operate_desk patrons
-/equipe/etiquetas/lotes/carteirinhas/adicionar: operate_desk patrons
-/equipe/etiquetas/lotes/carteirinhas/impressao: operate_desk patrons
-/equipe/etiquetas/lotes/carteirinhas/novo: operate_desk patrons
+/equipe/etiquetas/lotes/carteirinhas: operate_desk see_patrons
+/equipe/etiquetas/lotes/carteirinhas/adicionar: operate_desk see_patrons
+/equipe/etiquetas/lotes/carteirinhas/impressao: operate_desk see_patrons
+/equipe/etiquetas/lotes/carteirinhas/novo: operate_desk see_patrons
 /equipe/etiquetas/lotes/faixa: cataloguing
 /equipe/etiquetas/lotes/novo: cataloguing
 /equipe/importar/autoridades: cataloguing
-/equipe/importar/leitores: patrons
-/equipe/leitores: operate_desk patrons
-/equipe/leitores/alteracoes: patrons
-/equipe/leitores/campos: patrons
-/equipe/leitores/categorias: patrons
-/equipe/leitores/novo: patrons
-/equipe/leitores/planilha: patrons
+/equipe/importar/leitores: edit_patrons
+/equipe/leitores: operate_desk see_patrons
+/equipe/leitores/alteracoes: edit_patrons
+/equipe/leitores/campos: edit_patrons
+/equipe/leitores/categorias: edit_patrons
+/equipe/leitores/novo: edit_patrons
+/equipe/leitores/planilha: edit_patrons
 /equipe/listas: public_lists
 /equipe/mapa: everyone
 /equipe/modulo/aquisicoes: purchase_suggestions currencies vendors contracts budgets funds all_funds orders all_orders invoices reopen_invoices merge_invoices delete_invoices receive basket_groups
 /equipe/modulo/autoridades: everyone
 /equipe/modulo/catalogo: everyone
 /equipe/modulo/circulacao: cataloguing operate_desk circulation_back_office holds
-/equipe/modulo/leitores: operate_desk patrons
+/equipe/modulo/leitores: operate_desk see_patrons edit_patrons
 /equipe/modulo/periodicos: create_subscriptions edit_subscriptions delete_subscriptions receive_issues claim_issues renew_subscriptions check_expiry routing_lists
 /equipe/modulo/portal: administration news_and_pages
 /equipe/modulo/relatorios: everyone

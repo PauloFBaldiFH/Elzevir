@@ -10,7 +10,7 @@ use elzevir_domain::statement::EntityKind;
 use crate::library::{Library, at, plain_record};
 
 /// The version before the bin.
-const BEFORE: i64 = 232;
+const BEFORE: i64 = 233;
 
 /// The schema as it was: the start of `tests/data/rewind_repository.sql`.
 const UNDO: &str = "

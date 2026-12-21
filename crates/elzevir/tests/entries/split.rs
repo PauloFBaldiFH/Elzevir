@@ -27,8 +27,9 @@ const BROAD: [&str; 6] = [
     "administration",
 ];
 
-/// The migration of the split.
-const SPLIT: i64 = 232;
+/// The schema version before the split's first migration (232; the patrons part is 233).
+/// Later migrations run again from here, as every migration may.
+const BEFORE_THE_SPLIT: i64 = 231;
 
 /// The record made before the split.
 const BEFORE: &str = include_str!("../snapshots/screens-before-w2-06.txt");
@@ -76,7 +77,7 @@ fn accounts(data: &Path) {
         }
     }
     connection
-        .execute_batch(&format!("PRAGMA user_version = {};", SPLIT - 1))
+        .execute_batch(&format!("PRAGMA user_version = {BEFORE_THE_SPLIT};"))
         .unwrap();
     drop(connection);
     open(data).shutdown().unwrap();

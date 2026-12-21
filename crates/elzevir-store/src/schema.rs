@@ -1083,7 +1083,9 @@ const MIGRATIONS: &[&str] = &[
     "SELECT 1;",
     // 232: the split of the circulation and fines permissions (staff-profiles.md, item 43a).
     include_str!("circulation_permissions.sql"),
-    // 233: the bin of the catalog (record-bin.md), with the columns `record_bin::add_columns`
+    // 233: the split of the patrons permission (staff-profiles.md, item 43b).
+    include_str!("patron_permissions.sql"),
+    // 234: the bin of the catalog (record-bin.md), with the columns `record_bin::add_columns`
     // adds when missing.
     include_str!("catalog_bin.sql"),
 ];
@@ -1192,7 +1194,7 @@ const CLOSED_DAYS_VERSION: i64 = 230;
 /// The migration that adds the columns of the group "Holds and loan period" (W2-20).
 const HIGH_HOLDS_VERSION: i64 = 231;
 /// The migration of the bin of the catalog (W3-02).
-const CATALOG_BIN_VERSION: i64 = 233;
+const CATALOG_BIN_VERSION: i64 = 234;
 /// Migration that drops `extra`.
 const DROP_EXTRA_VERSION: i64 = 13;
 /// Migration that adds the classes, and fills them with content, media, carrier and issuance.
