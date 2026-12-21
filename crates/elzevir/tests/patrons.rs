@@ -682,14 +682,14 @@ fn stock(data: &Path) {
     store.shutdown().unwrap();
 }
 
-/// The branch the desk select starts at.
+/// The branch the desk works at: the session's, carried by its forms, never asked.
 fn selected_desk(page: &str) -> &str {
-    page.split_once("\" selected>")
-        .unwrap()
-        .0
-        .rsplit_once("value=\"")
+    page.split_once("<input type=\"hidden\" name=\"desk\" value=\"")
         .unwrap()
         .1
+        .split_once('"')
+        .unwrap()
+        .0
 }
 
 #[test]

@@ -221,6 +221,15 @@ pub trait PatronAccounts: Send + Sync {
         ask: HistoryAsk,
     ) -> Result<Option<ReadingHistoryPage>, PatronAccountError>;
 
+    /// Everything kept about the patron, as the staff export reads it
+    /// (docs/specs/circulation/lgpd.md, item 9): the patron's own copy is the same
+    /// document (spec, item 69). `None` when the patron is gone or anonymized. Nothing is
+    /// logged.
+    ///
+    /// # Errors
+    /// [`PatronAccountError`] when storage fails.
+    fn own_data(&self, id: PatronId) -> Result<Option<serde_json::Value>, PatronAccountError>;
+
     /// Records the patron's own choice about the reading history; no staff member acts.
     ///
     /// # Errors
@@ -346,6 +355,10 @@ mod tests {
             _: PatronId,
             _: HistoryAsk,
         ) -> Result<Option<ReadingHistoryPage>, PatronAccountError> {
+            Ok(None)
+        }
+
+        fn own_data(&self, _: PatronId) -> Result<Option<serde_json::Value>, PatronAccountError> {
             Ok(None)
         }
 

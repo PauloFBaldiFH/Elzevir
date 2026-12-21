@@ -141,6 +141,7 @@ mod opac_holds;
 mod opac_hosts;
 mod opac_lists;
 mod opac_password_change;
+mod opac_privacy;
 mod opac_reading_history;
 mod opac_suggestions;
 mod order_cancel_reasons;
@@ -278,6 +279,12 @@ pub struct WebConfig {
     /// the reading history page shows nothing older
     /// (docs/specs/circulation/lgpd.md, items 12 and 21).
     pub reading_history_days: Option<u32>,
+    /// Days after the enrolment expired after which a patron is anonymized; the Privacy
+    /// page says so (docs/specs/opac/patron-account.md, item 66).
+    pub anonymize_expired_days: Option<u32>,
+    /// Days after their last change after which purchase suggestions no longer pending are
+    /// deleted; the Privacy page says so (item 66).
+    pub suggestions_days: Option<u32>,
     /// Whether patrons turn the automatic renewal of their loans on and off on the OPAC
     /// (docs/specs/circulation/automatic-renewal.md, item 16; Koha:
     /// `AllowPatronToControlAutorenewal`).
@@ -359,6 +366,8 @@ impl Default for WebConfig {
             time_zone: jiff::tz::TimeZone::UTC,
             patrons_suspend_holds: true,
             reading_history_days: None,
+            anonymize_expired_days: None,
+            suggestions_days: None,
             patrons_control_auto_renewal: false,
             on_site_checkouts: false,
             carry_notes: true,
@@ -1291,6 +1300,11 @@ impl AppState {
     }
 }
 
+/// The account pages kept outside `patron_routes`, which is at its length limit.
+fn account_pages() -> Router<AppState> {
+    opac_password_change::routes().merge(opac_privacy::routes())
+}
+
 /// All routes, with security headers on every response.
 pub fn router(state: AppState) -> Router {
     let routes = Router::new()
@@ -1386,7 +1400,7 @@ pub fn router(state: AppState) -> Router {
         .merge(content_routes())
         .merge(suggestion_routes().merge(invoice_routes()))
         .merge(appearance_routes())
-        .merge(patron_routes().merge(opac_password_change::routes()))
+        .merge(patron_routes().merge(account_pages()))
         .merge(admin_routes())
         .merge(authority_routes())
         .merge(importing::routes())

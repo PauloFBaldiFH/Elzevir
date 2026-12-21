@@ -229,38 +229,11 @@ pub fn too_many(
             return found;
         }
     }
+    if let found @ Some(_) = patron_limit(rules, query, loans) {
+        return found;
+    }
     let patron_at = RuleScopeKey { policy: None, ..at };
     let patron_max = effective_rule(rules, RuleKind::PatronMaxissueqty, &patron_at);
-    let patron_max_on_site = effective_rule(rules, RuleKind::PatronMaxonsiteissueqty, &patron_at);
-    if let Some(patron_max) = patron_max
-        && !patron_max.value.is_empty()
-    {
-        let of_branch: Vec<&CurrentLoan> = loans
-            .iter()
-            .filter(|loan| loan.branch == query.branch)
-            .collect();
-        let (total, on_site) = count(&of_branch);
-        // Koha reads the on-site limit with `|| undef`, so "0" and "" mean no limit.
-        let max_on_site = patron_max_on_site
-            .map(|rule| rule.value.as_str())
-            .filter(|value| !value.is_empty() && *value != "0");
-        let found = check_max(
-            query,
-            &Counted {
-                count: total,
-                on_site_count: on_site,
-                max: Some(&patron_max.value),
-                max_on_site,
-                rule: Some(patron_max.scope),
-                on_site_rule: None,
-                kind: RuleKind::PatronMaxissueqty,
-                on_site_kind: RuleKind::PatronMaxonsiteissueqty,
-            },
-        );
-        if found.is_some() {
-            return found;
-        }
-    }
     if max_rule.is_none() && patron_max.is_none() {
         return Some(TooMany {
             reason: TooManyReason::NoRuleDefined,
@@ -271,6 +244,50 @@ pub fn too_many(
         });
     }
     None
+}
+
+/// The limit on every loan of the patron at the checkout's branch, whatever the Item's
+/// policy (`patron_maxissueqty` and `patron_maxonsiteissueqty`), when the patron has
+/// reached it: every checkout there passes it, so the patron's situation states it
+/// (docs/specs/circulation/patrons.md, item 39). `query.policy` is not read.
+///
+/// Koha: the second `_check_max_qty` of `C4::Circulation::TooMany`.
+#[must_use]
+pub fn patron_limit(
+    rules: &[CirculationRule],
+    query: &LimitQuery,
+    loans: &[CurrentLoan],
+) -> Option<TooMany> {
+    let patron_at = RuleScopeKey {
+        branch: Some(query.branch),
+        category: Some(query.category),
+        policy: None,
+    };
+    let patron_max = effective_rule(rules, RuleKind::PatronMaxissueqty, &patron_at)
+        .filter(|rule| !rule.value.is_empty())?;
+    let patron_max_on_site = effective_rule(rules, RuleKind::PatronMaxonsiteissueqty, &patron_at);
+    let of_branch: Vec<&CurrentLoan> = loans
+        .iter()
+        .filter(|loan| loan.branch == query.branch)
+        .collect();
+    let (total, on_site) = count(&of_branch);
+    // Koha reads the on-site limit with `|| undef`, so "0" and "" mean no limit.
+    let max_on_site = patron_max_on_site
+        .map(|rule| rule.value.as_str())
+        .filter(|value| !value.is_empty() && *value != "0");
+    check_max(
+        query,
+        &Counted {
+            count: total,
+            on_site_count: on_site,
+            max: Some(&patron_max.value),
+            max_on_site,
+            rule: Some(patron_max.scope),
+            on_site_rule: None,
+            kind: RuleKind::PatronMaxissueqty,
+            on_site_kind: RuleKind::PatronMaxonsiteissueqty,
+        },
+    )
 }
 
 /// Whether `policy` has a `maxissueqty` rule of its own at the branch of `general` for its

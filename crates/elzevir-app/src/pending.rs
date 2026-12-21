@@ -2,14 +2,15 @@
 //! What waits for the circulation desk, counted for the staff home
 //! (`docs/UI_BIBFRAME_INTERACTION_SPEC.md`, §22 item 14).
 
+use elzevir_domain::catalog::BranchId;
 use jiff::Timestamp;
 
 /// The desk's pending work. Only counts: no patron is named.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct PendingCounts {
-    /// Loans past their due time whose Item is not lost.
+    /// Loans past their due time whose Item is not lost; at a branch, the loans made there.
     pub overdue: u64,
-    /// Holds waiting on the hold shelf.
+    /// Holds waiting on the hold shelf; at a branch, those to be picked up there.
     pub waiting_holds: u64,
     /// Notices queued to be printed.
     pub notices_to_print: u64,
@@ -22,20 +23,27 @@ pub struct PendingError(pub String);
 
 /// Counts the desk's pending work.
 pub trait PendingReader: Send + Sync {
-    /// The counts at `now`.
+    /// The counts at `now`, at `branch` (the session's active branch, interface §22
+    /// item 14) or at every branch. The notices to print are the library's: their queue
+    /// lists every branch.
     ///
     /// # Errors
     /// [`PendingError`] when storage fails.
-    fn pending(&self, now: Timestamp) -> Result<PendingCounts, PendingError>;
+    fn pending(
+        &self,
+        now: Timestamp,
+        branch: Option<BranchId>,
+    ) -> Result<PendingCounts, PendingError>;
 }
 
 /// The Circulation hub's work lists, each counted as its page opens (interface §22 item
 /// 19): every branch, the holds to pull from the list's opening days. Only counts.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct CirculationWork {
-    /// Rows of the list of holds to pull: Instances with Items on the shelf for holds.
+    /// Rows of the list of holds to pull: Instances with Items on the shelf for holds; at a
+    /// branch, Items on its shelves.
     pub holds_to_pull: u64,
-    /// Holds set aside and waiting for pickup, at every branch.
+    /// Holds set aside and waiting for pickup; at a branch, those to be picked up there.
     pub waiting_holds: u64,
     /// Notices queued to be printed.
     pub notices_to_print: u64,
@@ -45,11 +53,16 @@ pub struct CirculationWork {
 /// to staff whose access to its list passes (the circulation permission, and the holds
 /// permission for the waiting holds), so the port itself names no patron.
 pub trait CirculationPending: Send + Sync {
-    /// The counts on `today`.
+    /// The counts on `today`, at `branch` or at every branch, each equal to its list opened
+    /// at the same branch. The notices to print are the library's.
     ///
     /// # Errors
     /// [`PendingError`] when storage fails.
-    fn circulation_work(&self, today: jiff::civil::Date) -> Result<CirculationWork, PendingError>;
+    fn circulation_work(
+        &self,
+        today: jiff::civil::Date,
+        branch: Option<BranchId>,
+    ) -> Result<CirculationWork, PendingError>;
 }
 
 /// The Patrons hub's work lists, counted as their pages open (interface §22 item 19).
