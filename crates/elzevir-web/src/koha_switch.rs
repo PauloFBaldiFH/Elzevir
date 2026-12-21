@@ -179,6 +179,11 @@ fn preference_row(t: &I18n, line: &PreferenceLine) -> SwitchRow {
             t.get_with("koha-switch-field-refuses", "field", field)
         }
         PreferenceFate::Step(step) => t.get(step_key(*step)),
+        PreferenceFate::Choice(key) => {
+            let question = elzevir_data::policy_choice::ChoiceKey::from_key(key)
+                .map_or_else(|| key.clone(), |choice| t.get(choice.info().question));
+            t.get_with("koha-switch-choice", "choice", &question)
+        }
         PreferenceFate::NoFieldYet => t.get("koha-switch-no-field"),
         PreferenceFate::BecomesRule => t.get("koha-switch-becomes-rule"),
         PreferenceFate::LaterModule => t.get("koha-switch-later-module"),

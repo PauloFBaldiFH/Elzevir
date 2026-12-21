@@ -13,6 +13,7 @@ Koha 26.05.05 has **915 system preferences**. Elzevir assigns each one a **desti
 | Destination | Meaning | Count |
 |---|---|---|
 | `config` | Becomes a typed `elzevir.toml` key | 14 |
+| `escolha` | Becomes a policy choice of the registry (`data/elzevir/policy-choices.json`), saved by the library under Administration (evolution item `W1-8a`, ADR 0021) | 1 |
 | `regra` | Becomes editable data (circulation rule or calendar) rather than a global option | 2 |
 | `fixo` | Elzevir adopts one behavior and offers no option | 30 |
 | `interface` | Redesigned interface: becomes a design *token* or is removed | 36 |

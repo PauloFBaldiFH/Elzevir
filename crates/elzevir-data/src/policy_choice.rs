@@ -174,6 +174,25 @@ mod tests {
         }
     }
 
+    /// The triage of Koha's preferences and the registry agree: a preference is a policy
+    /// choice exactly when a choice names it as its origin (policy-choices.md, item 22).
+    #[test]
+    fn the_triage_names_every_origin_as_a_policy_choice() {
+        use crate::{KOHA_SYSPREFS, SysprefDestination};
+        let origins: Vec<&str> = ChoiceKey::ALL
+            .iter()
+            .flat_map(|choice| choice.info().koha_origin.iter().copied())
+            .collect();
+        for syspref in KOHA_SYSPREFS {
+            assert_eq!(
+                syspref.destination == SysprefDestination::Choice,
+                origins.contains(&syspref.name),
+                "{}",
+                syspref.name
+            );
+        }
+    }
+
     /// The exception by level is designed and off (ADR 0021, item 5; decision F-03).
     #[test]
     fn no_choice_allows_an_exception_before_r_03() {

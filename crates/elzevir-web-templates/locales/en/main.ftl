@@ -1804,6 +1804,7 @@ koha-switch-rule-name = { $kind } (rule { $id }; branch { $branch }, category { 
 koha-switch-to-rules = Open the circulation rules
 koha-switch-field = Written to { $field } in elzevir.toml.
 koha-switch-field-refuses = { $field } does not take this value; it is kept in [koha_legacy] for review.
+koha-switch-choice = Saved as the policy choice "{ $choice }"; see Administration > Policy choices.
 koha-switch-step-transfer-limits = Read by the switch for the branch transfer limits.
 koha-switch-step-guarantors = Read by the switch for the guarantors.
 koha-switch-step-covers = Read by the switch for the covers.
