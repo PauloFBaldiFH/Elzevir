@@ -113,7 +113,7 @@ fn submit(store: &ElzevirStore, command: WriteCommand) -> WriteOutput {
 fn library(data: &Path) {
     let store = open(data);
     for (login, permission) in [
-        ("pat", Permission::Patrons),
+        ("pat", Permission::EditPatrons),
         ("circ", Permission::OperateDesk),
     ] {
         submit(

@@ -43,7 +43,7 @@ fn institution() -> (tempfile::TempDir, ElzevirStore, rusqlite::Connection) {
                     (6, 'L-6', 'Inventada', 'Rui', 1, 1, '2026-01-01', '2027-01-01'),
                     (7, 'L-7', 'Imaginária', 'Eva', 1, 1, '2026-01-01', '2027-01-01');
          INSERT INTO staff_accounts (id, login, password_hash) VALUES (1, 'ana', 'fixture');
-         INSERT INTO staff_permissions VALUES (1, 'staff_interface'), (1, 'patrons'),
+         INSERT INTO staff_permissions VALUES (1, 'staff_interface'), (1, 'edit_patrons'),
                                              (1, 'public_lists');
          INSERT INTO works (id, title) VALUES (1, 'A fictional novel'), (2, 'A fictional atlas'),
                                              (3, 'Fictional poems');
@@ -476,7 +476,7 @@ fn the_audit_log_keeps_no_name_and_no_record_and_staff_cannot_send_the_command()
     assert!(matches!(
         sent,
         Err(CommandFailed::Rejected(WriteRefusal::NotPermitted(
-            Permission::Patrons
+            Permission::EditPatrons
         )))
     ));
     assert!(store.patron_list(OWNER, list).unwrap().is_some());

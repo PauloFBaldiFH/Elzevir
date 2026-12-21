@@ -27,7 +27,7 @@ fn late(data: &Path) -> i64 {
             permissions: [
                 Permission::StaffInterface,
                 Permission::OperateDesk,
-                Permission::Patrons,
+                Permission::EditPatrons,
                 Permission::DeskException,
             ]
             .into_iter()
