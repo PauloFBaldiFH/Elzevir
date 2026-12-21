@@ -48,7 +48,7 @@ use elzevir_domain::hold::{Found, HoldMatch, HoldRefusal};
 use elzevir_domain::long_overdue::{DEFAULT_MAX_DAYS, LongOverdueSettings};
 use elzevir_domain::patron::{Enrolment, PatronId};
 use elzevir_domain::policy::CirculationFile;
-use elzevir_domain::policy::CirculationPolicy;
+use elzevir_domain::policy::{CirculationPolicy, Source};
 use elzevir_domain::renewal::RenewalRefusal;
 use elzevir_domain::suspension::SuspensionEnd;
 use elzevir_store::{CommandFailed, ElzevirHandler, ElzevirStore, StoreConfig};
@@ -845,7 +845,7 @@ fn a_late_return_charges_its_fine_and_debts_hold_back_checkouts() {
     assert_eq!(
         library.lend("0002", "2026-12-01T10:00:00-03:00", false),
         Err(CheckoutRefusal::NeedsConfirmation(vec![Confirm::Debt(
-            Owed::against(Money(200), &CirculationPolicy::koha_defaults().debt())
+            Owed::against(Money(200), &CirculationPolicy::koha_defaults().debt(), None)
         )]))
     );
     library
@@ -859,7 +859,7 @@ fn a_late_return_charges_its_fine_and_debts_hold_back_checkouts() {
     assert_eq!(
         library.lend("0003", "2026-12-21T10:00:00-03:00", true),
         Err(CheckoutRefusal::Impossible(vec![Impossible::Debt(
-            Owed::against(Money(800), &CirculationPolicy::koha_defaults().debt())
+            Owed::against(Money(800), &CirculationPolicy::koha_defaults().debt(), None)
         )]))
     );
     // One fine per late return.
@@ -2149,6 +2149,7 @@ fn fines_over_the_limit_and_holds_block_a_renewal_and_the_opac_renews_only_its_o
         Err(RenewRefusal::Refused(RenewalRefusal::TooMuchOwing {
             owed: Money(12_000),
             limit: Money(10_000),
+            origin: Source::KohaDefault,
         }))
     );
     assert_eq!(library.renew("0001", at, true).unwrap().renewals, 1);

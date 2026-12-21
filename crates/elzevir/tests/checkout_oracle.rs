@@ -209,7 +209,7 @@ fn elzevir_keys(outcome: &Result<CheckedOut, CheckoutRefusal>) -> Keys {
                         "TOO_MANY"
                     }
                     Confirm::NotForLoan(_) => "NOT_FOR_LOAN_FORCING",
-                    Confirm::Lost(_) => "ITEM_LOST",
+                    Confirm::Lost { .. } => "ITEM_LOST",
                     Confirm::Held(HeldFor::Waiting) => "RESERVE_WAITING",
                     Confirm::Held(HeldFor::InTransit) => "TRANSFERRED",
                     Confirm::Held(HeldFor::Reserved) => "RESERVED",

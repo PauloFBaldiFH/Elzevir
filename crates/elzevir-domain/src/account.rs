@@ -9,6 +9,7 @@ use crate::checkout::perl_whole;
 use crate::circulation_rules::{CirculationRule, RuleScopeKey, effective_rule};
 use crate::due_date::LengthUnit;
 use crate::fine::FineRule;
+use crate::policy::Resolved;
 
 /// Why a patron owes something: the types Koha installs.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
@@ -405,12 +406,13 @@ pub fn rule_money(value: &str) -> Option<Money> {
 #[non_exhaustive]
 pub struct DebtSettings {
     /// `noissuescharge` (Koha: 5): above it the patron cannot borrow; zero or none never
-    /// blocks.
-    pub limit: Option<Money>,
+    /// blocks. With its source, which a refusal carries (ADR 0021, §3).
+    pub limit: Resolved<Option<Money>>,
     /// `AllowFineOverride` (Koha: off): the staff may confirm past the limit.
     pub allow_override: bool,
-    /// `AllFinesNeedOverride` (Koha: on): any debt asks the staff to confirm.
-    pub all_need_override: bool,
+    /// `AllFinesNeedOverride` (Koha: on): any debt asks the staff to confirm. With its
+    /// source, which a refusal carries.
+    pub all_need_override: Resolved<bool>,
     /// `MaxFine` (Koha: none): the most a patron owes in overdue fines.
     pub max_fine: Option<Money>,
 }
@@ -443,12 +445,13 @@ pub enum DebtCheck {
 pub fn check_debt(owed: Money, settings: &DebtSettings) -> DebtCheck {
     let over = settings
         .limit
+        .value
         .is_some_and(|limit| limit.0 != 0 && owed > limit);
     if over && settings.allow_override {
         DebtCheck::Confirm(owed)
     } else if over {
         DebtCheck::Impossible(owed)
-    } else if owed.0 > 0 && settings.all_need_override {
+    } else if owed.0 > 0 && settings.all_need_override.value {
         DebtCheck::Confirm(owed)
     } else {
         DebtCheck::Clear
@@ -613,7 +616,7 @@ mod tests {
         );
         let lenient = DebtSettings {
             allow_override: true,
-            all_need_override: false,
+            all_need_override: Resolved::koha_default(false),
             ..settings
         };
         assert_eq!(check_debt(Money(300), &lenient), DebtCheck::Clear);
@@ -622,8 +625,8 @@ mod tests {
             DebtCheck::Confirm(Money(501))
         );
         let no_limit = DebtSettings {
-            limit: Some(Money(0)),
-            all_need_override: false,
+            limit: Resolved::koha_default(Some(Money(0))),
+            all_need_override: Resolved::koha_default(false),
             ..settings
         };
         assert_eq!(check_debt(Money(10_000), &no_limit), DebtCheck::Clear);

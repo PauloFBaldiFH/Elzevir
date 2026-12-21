@@ -113,7 +113,7 @@ pub const fn renewal_answer(check: Result<(), &RenewalRefusal>) -> &'static str 
         Ok(()) => "ok",
         Err(RenewalRefusal::OnSite) => "onsite_checkout",
         Err(RenewalRefusal::TooMany { .. }) => "too_many",
-        Err(RenewalRefusal::Overdue) => "overdue",
+        Err(RenewalRefusal::Overdue { .. }) => "overdue",
         Err(RenewalRefusal::TooMuchOwing { .. }) => "too_much_owing",
         Err(RenewalRefusal::OnHold) => "on_reserve",
         Err(RenewalRefusal::TooSoon { .. }) => "too_soon",
@@ -384,11 +384,17 @@ mod tests {
                 },
                 "too_many",
             ),
-            (RenewalRefusal::Overdue, "overdue"),
+            (
+                RenewalRefusal::Overdue {
+                    origin: elzevir_domain::policy::Source::KohaDefault,
+                },
+                "overdue",
+            ),
             (
                 RenewalRefusal::TooMuchOwing {
                     owed: elzevir_domain::catalog::Money(10_001),
                     limit: elzevir_domain::catalog::Money(10_000),
+                    origin: elzevir_domain::policy::Source::KohaDefault,
                 },
                 "too_much_owing",
             ),
