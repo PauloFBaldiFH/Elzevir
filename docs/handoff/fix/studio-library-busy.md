@@ -7,3 +7,4 @@
 - Dead ends. None.
 - How to check. Delayed local responses in the Studio browser journey.
 - Coverage after 92c5e8e66. Count category POSTs during a delayed request. Check status and available actions after refresh, a simulated 503 and explicit retry.
+- Implementation after c13ce7221. Keep the live region separate from list refresh. Mark buttons unavailable without dropping focus and retain the unsent notice. Version 36.

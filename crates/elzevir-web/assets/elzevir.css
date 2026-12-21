@@ -2031,6 +2031,7 @@ main:has(.report-studio), main:has(.ready-reports) {max-width:80rem}
 #studio-blocks fieldset {margin:0}
 .studio-table table {width:100%; border-collapse:collapse}
 .studio-table th, .studio-table td {padding:.35rem .6rem; border-bottom:1px solid var(--elzevir-color-border); text-align:start; font-variant-numeric:tabular-nums}
+#studio-library [aria-disabled="true"] {opacity:.55; cursor:wait}
 .report-studio button:disabled {opacity:.55; cursor:default}
 @media (max-width:48rem) {#studio-blocks:not([hidden]) {grid-template-columns:minmax(0,1fr)}}
 .report-chart {margin-block:.8rem}

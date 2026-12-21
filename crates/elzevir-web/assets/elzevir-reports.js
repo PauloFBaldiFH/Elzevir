@@ -4,23 +4,33 @@
   "use strict";
   // Refresh just the saved list so changing a preference keeps the editor draft.
   const library = document.getElementById("studio-library");
+  let skippedChange = false;
   library?.addEventListener("submit", async event => {
     const marker = event.target;
     if (!marker.matches("[data-library-change]")) return;
     event.preventDefault();
-    if (library.hasAttribute("aria-busy")) return;
-    library.setAttribute("aria-busy", "true");
+    // Keep the live status outside the busy region and preserve keyboard focus.
+    const list = document.getElementById("studio-library-list");
+    const status = library.querySelector('[role="status"]');
+    if (list.hasAttribute("aria-busy")) {
+      skippedChange = true;
+      status.textContent = status.dataset.skipped;
+      return;
+    }
+    skippedChange = false;
+    list.setAttribute("aria-busy", "true");
+    const actions = list.querySelectorAll("[data-library-change] button");
+    for (const action of actions) action.setAttribute("aria-disabled", "true");
+    status.textContent = status.dataset.saving;
     const category = marker.querySelector('input[name="category"]');
     const submitted = category?.value;
-    const status = library.querySelector('[role="status"]');
-    status.textContent = "";
     try {
       const response = await fetch(marker.action, {
         method: "POST", body: new URLSearchParams(new FormData(marker)),
       });
       if (!response.ok) throw new Error();
       const doc = new DOMParser().parseFromString(await response.text(), "text/html");
-      const updated = doc.getElementById("studio-library");
+      const updated = doc.getElementById("studio-library-list");
       if (!updated) throw new Error();
       const focused = document.activeElement;
       const restore = library.contains(focused) && focused.id;
@@ -44,7 +54,8 @@
           if (replacement) replacement.value = input.value;
         }
       }
-      library.replaceChildren(...updated.childNodes);
+      list.replaceChildren(...updated.childNodes);
+      if (!skippedChange) status.textContent = "";
       const target = activeFilter || (restore && document.getElementById(restore));
       if (target) {
         target.focus();
@@ -55,9 +66,10 @@
         library.querySelector(category ? 'select[name="category"]' : '[name="favorites"]').focus();
       }
     } catch {
-      status.textContent = library.dataset.error;
+      status.textContent = library.dataset.error + (skippedChange ? " " + status.dataset.skipped : "");
     } finally {
-      library.removeAttribute("aria-busy");
+      for (const action of actions) action.removeAttribute("aria-disabled");
+      list.removeAttribute("aria-busy");
     }
   });
 

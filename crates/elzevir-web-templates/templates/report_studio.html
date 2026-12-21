@@ -1,6 +1,6 @@
 {% extends "staff_base.html" %}
 {% block title %}{{ t.get("studio-title") }}{% endblock %}
-{% block head %}<script src="/static/elzevir-reports.js?v=35" defer></script>{% endblock %}
+{% block head %}<script src="/static/elzevir-reports.js?v=36" defer></script>{% endblock %}
 {% block content %}
 <div class="report-studio">
 <nav><a href="/equipe/relatorios">{{ t.get("reports-title") }}</a></nav>
@@ -30,7 +30,8 @@
 <ul>{% for (key,title,rev) in received %}<li><a href="/equipe/relatorios/estudio/recebido/{{ key }}/{{ rev }}">{{ title }} · {{ t.get("studio-revision") }} {{ rev }} · {{ t.get("studio-open-draft") }}</a></li>{% endfor %}</ul>
 </details>{% endif %}
 {% if let Some(library_query) = library_query %}<details open id="studio-library" data-error="{{ t.get("studio-library-error") }}"><summary>{{ t.get("studio-mine") }}</summary>
-<div role="status"></div>
+<div role="status" data-saving="{{ t.get("studio-library-saving") }}" data-skipped="{{ t.get("studio-library-skipped") }}"></div>
+<div id="studio-library-list">
 <form method="get" class="studio-bar" action="/equipe/relatorios/estudio">
 <label>{{ t.get("studio-search") }} <input type="search" name="q" value="{{ search }}" maxlength="100"></label>
 {% if can_sql %}<label>{{ t.get("studio-method") }} <select name="method">
@@ -71,7 +72,7 @@
 <input type="hidden" name="favorite" value="{% if favorite %}false{% else %}true{% endif %}">
 <button id="favorite-{{ key }}">{% if favorite %}{{ t.get("studio-unfavorite") }}{% else %}{{ t.get("studio-favorite") }}{% endif %}<span class="visually-hidden"> · {{ title }}</span></button>
 </form></td></tr>{% endfor %}</tbody></table>{% endif %}
-</details>{% endif %}
+</div></details>{% endif %}
 {% if let Some((_, to)) = period %}
 {% if to.is_some() %}<p>{{ t.get("studio-circulation-scope") }}</p>
 {% else %}<p>{{ t.get("studio-patrons-scope") }}</p>{% endif %}
