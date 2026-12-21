@@ -110,6 +110,11 @@ pub(crate) fn current_patron(
     state.inner.patron_sessions.touch(&id)
 }
 
+/// The id of the patron session the request carries, live or not.
+pub(crate) fn session_id(headers: &HeaderMap) -> Option<String> {
+    cookie(headers, SESSION_COOKIE)
+}
+
 /// Pages with a patron's data are never stored by a cache (spec, item 11).
 pub(crate) fn no_store(mut response: Response) -> Response {
     response

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! `[opac]` of `elzevir.toml`: the OPAC's public address, password recovery,
 //! self-registration and patrons changing their details (docs/specs/opac/patron-account.md,
-//! items 28, 35, 41, 45, 47 and 50), and sharing patron lists by link
+//! items 28, 35, 41, 45, 47, 50 and 59), and sharing patron lists by link
 //! (docs/specs/opac/lists.md, item 21).
 
 use serde::Deserialize;
@@ -37,6 +37,9 @@ pub(crate) struct OpacSection {
     /// Whether patrons ask to change their details on the OPAC (Koha: `OPACPatronDetails`,
     /// on by default).
     patron_details: Option<bool>,
+    /// Whether signed-in patrons change their own password (Koha: `OpacPasswordChange`,
+    /// on by default).
+    password_change: Option<bool>,
     /// Whether their changes apply without the staff (Koha:
     /// `AutoApprovePatronProfileSettings`, off by default).
     approve_details: Option<bool>,
@@ -93,6 +96,11 @@ impl OpacSection {
         self.patron_details
             .unwrap_or(true)
             .then_some(self.approve_details.unwrap_or(false))
+    }
+
+    /// Whether signed-in patrons change their own password (item 59).
+    pub(crate) fn password_change(&self) -> bool {
+        self.password_change.unwrap_or(true)
     }
 
     /// The names of self-registration when it is on, or what is wrong: it needs the
@@ -180,6 +188,8 @@ mod tests {
         assert_eq!(OpacSection::default().details(), Some(false));
         assert_eq!(section("approve_details = true").details(), Some(true));
         assert_eq!(section("patron_details = false").details(), None);
+        assert!(OpacSection::default().password_change());
+        assert!(!section("password_change = false").password_change());
     }
 
     #[test]

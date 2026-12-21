@@ -848,6 +848,7 @@ fn web_config(settings: &server_config::Settings, loaded: &config::Loaded) -> We
         marc_order: loaded.marc_order.clone(),
         enrolment_renewal_base: policy.enrolment_renewal_base().value,
         patron_details: loaded.patron_details,
+        password_change: loaded.password_change,
         list_sharing: loaded.list_sharing.clone(),
         cataloguer: loaded.cataloguer.clone(),
         numbers: loaded.numbers.clone(),
@@ -1013,6 +1014,7 @@ fn web_app(
         .with_pending(Arc::clone(store) as _)
         .with_patron_accounts(Arc::clone(store) as _)
         .with_detail_requests(Arc::clone(store) as _)
+        .with_own_passwords(Arc::clone(store) as _)
         .with_printer(Arc::clone(&printer) as _)
         .with_label_printer(printer)
         .with_reports(Arc::clone(store) as _);

@@ -3248,6 +3248,7 @@ trail-patrons-reveal-cpf = ID number shown
 trail-patrons-anonymize = Anonymized
 trail-patrons-export = Data exported
 trail-patrons-set-password = Password changed
+trail-patrons-change-own-password = Password changed by the patron
 trail-patrons-set-reading-history = Reading history { $state ->
     [on] kept
    *[off] not kept
@@ -3781,6 +3782,10 @@ opac-password-mismatch = The two passwords are not the same.
 opac-password-gone = This link no longer works. Ask for a new one.
 opac-password-ask-again = Ask for a new link
 opac-password-done = Your password changed. You can sign in with it now.
+opac-password-change = Change password
+opac-password-current = Current password
+opac-password-wrong-current = The current password is not right.
+opac-password-changed = Your password changed. Other places where you were signed in were signed out.
 opac-registration-open = Create an account
 opac-registration-title = Create an account
 opac-registration-hint = Fill in your details and choose a password. The library confirms your registration at your next visit.
