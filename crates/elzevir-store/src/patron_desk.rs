@@ -416,6 +416,12 @@ impl PatronAccounts for ElzevirStore {
             .map_err(|error: rusqlite::Error| PatronAccountError(error.to_string()))
     }
 
+    fn own_data(&self, id: PatronId) -> Result<Option<serde_json::Value>, PatronAccountError> {
+        self.readers()
+            .read(|c| crate::patron_export::export(c, id))
+            .map_err(|error: rusqlite::Error| PatronAccountError(error.to_string()))
+    }
+
     fn account(&self, id: PatronId) -> Result<Option<PatronAccount>, PatronAccountError> {
         self.readers()
             .read(|c| {

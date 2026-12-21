@@ -387,6 +387,20 @@ pub trait LoanDesk: Send + Sync {
         patron: PatronId,
     ) -> Result<elzevir_domain::checkout::FamilyDebt, CirculationDeskError>;
 
+    /// The patron's situation at the desk's `branch` at `now`: what stops or conditions a
+    /// checkout, a renewal or a hold, asked of the operations' own checks
+    /// (docs/specs/circulation/patrons.md, items 37 to 44); `None` for an unknown patron.
+    ///
+    /// # Errors
+    ///
+    /// When storage fails.
+    fn situation(
+        &self,
+        patron: PatronId,
+        branch: BranchId,
+        now: &Zoned,
+    ) -> Result<Option<Vec<elzevir_domain::situation::SituationLine>>, CirculationDeskError>;
+
     /// The patron's account, newest line first.
     ///
     /// # Errors

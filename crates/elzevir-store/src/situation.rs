@@ -1,0 +1,75 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//! The patron's situation as the desk reads it, through the pool, from the same facts the
+//! checkout, the renewal and the hold read in the writer
+//! (docs/specs/circulation/patrons.md, items 37 to 44).
+
+use elzevir_domain::catalog::BranchId;
+use elzevir_domain::checkout::{LimitQuery, patron_limit};
+use elzevir_domain::patron::PatronId;
+use elzevir_domain::policy::CirculationPolicy;
+use elzevir_domain::situation::{SituationFacts, SituationLine, SituationSettings, situation};
+use jiff::Zoned;
+use rusqlite::Connection;
+
+use crate::accounts::owed;
+use crate::circulation_rules::read_rules;
+use crate::guarantors::family_debt;
+use crate::holds::{current_holds, hold_patron};
+use crate::loans::{current_loans, find_patron};
+use crate::renewals::{balance, zoned};
+use crate::restrictions::restricted;
+
+/// Whether a loan of the patron was due before `now`, as the renewal compares it.
+fn any_overdue(connection: &Connection, patron: PatronId, now: &Zoned) -> rusqlite::Result<bool> {
+    let mut statement = connection.prepare_cached("SELECT due FROM loans WHERE patron_id = ?1")?;
+    let dues = statement.query_map([patron.0], |row| zoned(&row.get::<_, String>(0)?, 0))?;
+    for due in dues {
+        if &due? < now {
+            return Ok(true);
+        }
+    }
+    Ok(false)
+}
+
+/// The situation of `patron` at the desk's `branch` at `now`, by `policy`; `None` for an
+/// unknown patron.
+///
+/// The loan limit is the one a checkout at `branch` passes whatever the Item's policy, as
+/// the checkout counts it for an Item held there.
+pub(crate) fn read(
+    connection: &Connection,
+    patron: PatronId,
+    branch: BranchId,
+    (now, policy): (&Zoned, &CirculationPolicy),
+) -> rusqlite::Result<Option<Vec<SituationLine>>> {
+    let Some((category, expires)) = find_patron(connection, patron)? else {
+        return Ok(None);
+    };
+    let today = now.date();
+    let Some(hold) = hold_patron(connection, patron, today)? else {
+        return Ok(None);
+    };
+    let rules = read_rules(connection)?;
+    let loans = current_loans(connection, patron)?;
+    let query = LimitQuery {
+        branch,
+        category,
+        // Not read by the patron's limit.
+        policy: elzevir_domain::catalog::PolicyId(0),
+        on_site: false,
+        switching_on_site: false,
+        on_site_counts_as_normal: true,
+    };
+    let facts = SituationFacts {
+        suspended: restricted(connection, patron, today)?,
+        expired_on: (expires < today).then_some(expires),
+        owed: owed(connection, patron)?,
+        family: family_debt(connection, patron)?,
+        limit: patron_limit(&rules, &query, &loans),
+        any_overdue: any_overdue(connection, patron, now)?,
+        balance: balance(connection, patron)?,
+        hold,
+        holds: current_holds(connection, patron)?.len(),
+    };
+    Ok(Some(situation(&facts, &SituationSettings::of(policy))))
+}
