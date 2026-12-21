@@ -1624,6 +1624,18 @@ main:has(.patron-page), main:has(.patron-list-page) { max-width: 90rem; }
 .icon-button { display: inline-grid; place-items: center; width: 36px; height: 36px; border: 1px solid var(--elzevir-color-border-strong); border-radius: 9px; color: var(--elzevir-color-text); }
 .icon-button:hover { border-color: var(--elzevir-tone-patrons); color: var(--elzevir-tone-patrons); }
 .icon-button svg { width: 18px; height: 18px; }
+.patron-zone + .patron-zone { margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--elzevir-color-border); }
+.patron-situation { margin: 12px 0 0; }
+.situation-clear { margin: 0; color: var(--elzevir-color-muted); }
+.situation-list { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.situation-line { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline; padding: 6px 10px; border-left: 4px solid var(--elzevir-color-border-strong); border-radius: 6px; background: var(--elzevir-color-canvas); }
+.situation-line.tone-refused { border-left-color: var(--elzevir-color-error); }
+.situation-line.tone-warn { border-left-color: var(--elzevir-color-warning-text); }
+.situation-operation { font-weight: 700; }
+.situation-restriction { display: inline-flex; gap: 6px; align-items: baseline; }
+.situation-why { flex-basis: 100%; font-size: 13px; }
+.situation-why p { margin: 2px 0; color: var(--elzevir-color-muted); }
+.patron-zone-operate .checkout-box { margin-top: 0; }
 .checkout-box { display: flex; gap: 10px; margin: 16px 0 0; padding: 0; border: 0; }
 .checkout-box input { flex: 1; min-width: 10rem; height: 42px; padding: 0 14px; border: 1px solid var(--elzevir-color-border-strong); border-radius: 10px; }
 .checkout-box select { height: 42px; padding: 0 10px; border: 1px solid var(--elzevir-color-border-strong); border-radius: 10px; background: var(--elzevir-color-surface); color: inherit; font: inherit; }
