@@ -11,3 +11,8 @@ Implemented section commands, migration 223, verified reads and rollback.
 Restart, concurrent writes, injected failure and corruption passed. Export and
 import digest passed. Extracted command kind after Clippy flagged function length.
 Next: verify permission coverage, schema, app/domain and migration ordering.
+
+8aa95dab7 implements the writer. 7720cbbdc merges a673d58f7 and moves storage
+after migrations 223–226. Schema replay needs IF NOT EXISTS, as exercised by
+the OCLC migration test. The test administrator needs StaffAccounts to create
+the restricted desk user. Rerunning targeted tests and CI checks.
