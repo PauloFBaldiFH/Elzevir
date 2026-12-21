@@ -479,6 +479,17 @@ impl AuthorityLine {
             .and_then(|fields| fields.strip_suffix("/campos"))
             .map(|path| format!("{path}/fundir"))
     }
+
+    /// Its block's name in the list of cords, such as `autoridade-4` (cord-list.md,
+    /// item 1).
+    #[must_use]
+    pub fn block(&self) -> Option<String> {
+        self.fields
+            .as_deref()
+            .and_then(|fields| fields.strip_prefix("/equipe/acervo/"))
+            .and_then(|path| path.strip_suffix("/campos"))
+            .map(|path| path.replace('/', "-"))
+    }
 }
 
 /// A cord from a block of the row to a Work: the node it starts at and the message key

@@ -1,0 +1,11 @@
+<p class="move-item">{% if let Some(icon) = list.icon %}<svg class="badge-icon" aria-hidden="true" focusable="false"><use href="/static/elzevir-icons.svg#{{ icon }}"></use></svg> {% endif %}<span class="move-title">{{ list.title }}</span> <span class="muted">· {{ t.get(list.kind_key) }} · {{ list.summary(t) }}</span></p>
+{% if list.lines.is_empty() %}
+<p class="muted">{{ t.get("cords-none") }}</p>
+{% else %}
+<ul class="authority-works cord-lines">
+  {% for line in list.lines %}
+  <li>{% if let Some(to) = line.to %}<a class="cord-line" href="{{ to.href }}"{% if let Some((block, family)) = to.block %} data-to="{{ block }}" data-family="{{ family }}"{% endif %}>{% else %}<span class="cord-line" tabindex="-1">{% endif %}<span class="cord-relation">{{ line.relation }}</span> {% if let Some(icon) = line.icon %}<svg class="badge-icon" aria-hidden="true" focusable="false"><use href="/static/elzevir-icons.svg#{{ icon }}"></use></svg> {% endif %}<span class="move-title">{{ line.name }}</span>{% if let Some(detail) = line.detail %} <span class="muted">· {{ detail }}</span>{% endif %}{% if line.lacks_role %} <span class="cord-no-role">· {{ t.get("cords-no-role") }}</span>{% endif %}{% if line.to.is_some() %}</a>{% else %}</span>{% endif %}</li>
+  {% endfor %}
+</ul>
+{% endif %}
+{% if list.pages > 1 %}<nav class="duplicate-pages cord-pages" aria-label="{{ t.get("cords-pages") }}">{% if list.page > 1 %}<a href="{{ list.page_link(list.page - 1) }}" rel="prev">{{ t.get("authority-duplicates-previous") }}</a>{% endif %}{% if list.page < list.pages %}<a href="{{ list.page_link(list.page + 1) }}" rel="next">{{ t.get("authority-duplicates-next") }}</a>{% endif %}</nav>{% endif %}
